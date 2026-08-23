@@ -17,6 +17,7 @@ export const colors = {
   onAccentSoft: '#2C160E',
 
   success: '#4A6361',
+  successSoft: '#CDE8E5',
   error: '#BA1A1A',
   errorSoft: '#FFDAD6',
 
