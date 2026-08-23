@@ -1,8 +1,7 @@
-/** Trappist type scale — see docs/DESIGN.md §3. Fonts loaded via @expo-google-fonts. */
+/** Trappist type scale — docs/DESIGN.md §3, reconciled with docs/stitch-design.md. */
 export const fonts = {
   serif: { 500: 'Newsreader_500Medium', 600: 'Newsreader_600SemiBold', italic: 'Newsreader_500Medium_Italic' },
   sans: { 400: 'Manrope_400Regular', 500: 'Manrope_500Medium', 600: 'Manrope_600SemiBold' },
-  stats:      { fontFamily: fonts.sans[400], fontSize: 17, lineHeight: 24, fontVariant: ["tabular-nums"] as const },
 } as const
 
 export const type = {
@@ -14,4 +13,6 @@ export const type = {
   label:      { fontFamily: fonts.sans[500], fontSize: 15, lineHeight: 20 },
   caption:    { fontFamily: fonts.sans[400], fontSize: 13, lineHeight: 18 },
   overline:   { fontFamily: fonts.sans[600], fontSize: 12, lineHeight: 16, letterSpacing: 1.2, textTransform: 'uppercase' as const },
+  /** Numbers: ages, counts, timestamps — tabular figures. */
+  stats:      { fontFamily: fonts.sans[400], fontSize: 17, lineHeight: 24, fontVariant: ['tabular-nums'] as const },
 } as const
