@@ -164,11 +164,13 @@ Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write
 - `docs/MOTION.md` — motion language ("settling paper"); tokens live in `app/src/theme/motion.ts`.
 - `docs/stitch/` — export of the Stitch project **Trappist Book Circle**
   (`projects/3503603614747880569`): all ten screens as HTML + PNG, plus the design system verbatim
-  in `docs/stitch/DESIGN-SYSTEM.md`. A snapshot — re-pull when the designs change.
+  in `docs/stitch/DESIGN-SYSTEM.md`.
 
-Open: the Stitch palette drifts from `DESIGN.md` on the surface ramp (`#fff8f4` vs `#F9F7F4`)
-because Stitch derives `namedColors` from seed colors rather than accepting fixed hexes. Plan is to
-push `DESIGN.md` up as `theme.designMd` with `overrideNeutralColor: #f9f7f4`. Details and the full
-diff: `docs/stitch/DESIGN-SYSTEM.md` → "Reconciliation". Until then `DESIGN.md` wins.
+The Stitch export is a **starting point**. It gives direction on layout and structure; some screens
+are partially broken and none of the generated markup is authoritative. We iterate on the designs
+in this repo, and the design system is not synced back up to Stitch. Where the export and
+`DESIGN.md` disagree, `DESIGN.md` wins — the differences are in any case negligible (warm off-white
+surfaces differing by at most 6–9/255 per channel; see "Reconciliation" in
+`docs/stitch/DESIGN-SYSTEM.md`).
 
 Full spec with user stories and implementation decisions: issue #1 (`spec` label).

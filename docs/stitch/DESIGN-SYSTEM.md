@@ -328,25 +328,28 @@ Depth in this design system is achieved through "Paper Stacking" rather than tra
 
 ## Reconciliation with `docs/DESIGN.md`
 
-`docs/DESIGN.md` is the authored source of truth. This export is what Stitch actually held when the
-screens above were generated, so the two drift apart until the design system is pushed back up.
+`docs/DESIGN.md` is the authored source of truth. This export is a **starting point**, not a mirror
+and not a spec: the Stitch screens are directional for layout and structure, some are partially
+broken, and nothing here should be copied verbatim into the app. We iterate on the designs from
+here in the repo; the design system is deliberately *not* synced back up to Stitch.
 
 Agreeing today: `accent #442A22` (Stitch `primary_container`), `accentSoft #FFDBD0`
 (`secondary_container`), `inkMuted #504441` (`on_surface_variant`), `inkFaint #827470` (`outline`),
 `outline #D4C3BE` (`outline_variant`), `error #BA1A1A` / `errorSoft #FFDAD6`, and white cards.
 
-Diverging:
+Differing, in practice negligibly:
 
-| Role | `DESIGN.md` | Stitch | Note |
+| Role | `DESIGN.md` | Stitch | Difference |
 |---|---|---|---|
-| Screen background | `surface #F9F7F4` | `surface #fff8f4` | Stitch's ramp is pink-warm, the authored one warm-grey |
-| Surface ramp | `#F3F0EC` `#ECE8E3` `#E5E0DA` | `#f9f2ef` `#f3ede9` `#ede7e3` `#e7e1de` | same drift across all steps |
-| Body text | `ink #1C1A18` | `on_surface #1d1b19` | one digit; different sources, not a decision |
-| On accent-soft | `onAccentSoft #2C160E` | `primary #2c160f` | as above |
+| Screen background | `#F9F7F4` (hue 36°, chroma 5/255) | `#fff8f4` (hue 22°, chroma 11/255) | max 6/255 per channel |
+| Surface ramp | `#F3F0EC` `#ECE8E3` `#E5E0DA` | `#f9f2ef` `#f3ede9` `#ede7e3` `#e7e1de` | max 6–9/255, Stitch marginally lighter |
+| Body text | `ink #1C1A18` | `on_surface #1d1b19` | 1/255 |
+| On accent-soft | `onAccentSoft #2C160E` | `primary #2c160f` | 1/255 |
 
-Cause: Stitch does not accept a fixed palette. `namedColors` is **derived** from `theme.customColor`
-(seed) plus `colorVariant` and the optional `overrideNeutralColor` / `override*Color` seeds. The
-authored guideline belongs in `theme.designMd`, and the surface ramp is steered by
-`overrideNeutralColor` — set it to `#f9f7f4` to pull the neutrals off pink and onto the warm grey.
+Both surface ramps are warm off-whites in the orange band at very low chroma; the gap is not
+visible side by side and needs no decision. Use the `DESIGN.md` values, because
+`app/src/theme/colors.ts` already does.
 
-`app/src/theme/colors.ts` follows `DESIGN.md`, not this export.
+Worth knowing if the design system is ever pushed up: Stitch does not accept a fixed palette.
+`namedColors` is derived from `theme.customColor` plus `colorVariant` and the optional
+`override*Color` seeds, and free-form guidance goes in `theme.designMd`.
