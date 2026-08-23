@@ -1,0 +1,128 @@
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;500;600&amp;family=Manrope:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: 'class', theme: { extend: { colors: { 'on-background': '#1d1b19', 'primary': '#2c160f', 'tertiary-container': '#1c3533', 'outline': '#827470', 'tertiary': '#06201e', 'outline-variant': '#d4c3be', 'on-tertiary-fixed-variant': '#334b49', 'secondary-fixed-dim': '#e1bfb5', 'on-tertiary': '#ffffff', 'primary-fixed-dim': '#e7bdb1', 'on-tertiary-fixed': '#051f1e', 'surface-container-highest': '#e7e1de', 'on-surface-variant': '#504441', 'surface-container-low': '#f9f2ef', 'on-secondary-fixed-variant': '#594139', 'surface-dim': '#dfd9d5', 'tertiary-fixed-dim': '#b1ccc9', 'inverse-on-surface': '#f6efec', 'on-surface': '#1d1b19', 'on-primary': '#ffffff', 'surface-container-high': '#ede7e3', 'inverse-primary': '#e7bdb1', 'secondary-fixed': '#ffdbd0', 'on-primary-fixed-variant': '#5d4037', 'secondary': '#735850', 'surface': '#fff8f4', 'on-secondary-fixed': '#2a1711', 'error': '#ba1a1a', 'primary-container': '#442a22', 'secondary-container': '#ffdbd0', 'inverse-surface': '#32302e', 'background': '#fff8f4', 'on-primary-fixed': '#2c160f', 'surface-container-lowest': '#ffffff', 'on-primary-container': '#b59085', 'error-container': '#ffdad6', 'on-error': '#ffffff', 'surface-tint': '#77574d', 'tertiary-fixed': '#cde8e5', 'surface-container': '#f3ede9', 'on-secondary': '#ffffff', 'on-error-container': '#93000a', 'primary-fixed': '#ffdbd0', 'on-secondary-container': '#795e56', 'surface-bright': '#fff8f4', 'on-tertiary-container': '#849e9b', 'surface-variant': '#e7e1de' }, borderRadius: { 'DEFAULT': '0.25rem', 'lg': '0.5rem', 'xl': '0.75rem', 'full': '9999px' }, spacing: { 'margin-screen': '20px', 'padding-input-v': '12px', 'padding-card': '16px', 'padding-input-h': '16px', 'gutter': '16px', 'unit': '8px' }, fontFamily: { 'title-sm': ['Newsreader'], 'stats': ['Manrope'], 'overline': ['Manrope'], 'label-md': ['Manrope'], 'display-lg': ['Newsreader'], 'headline-md': ['Newsreader'], 'body-lg': ['Manrope'], 'caption': ['Manrope'] } } } }</script><style>@layer base { body { overscroll-behavior: none; } .pt-safe { padding-top: env(safe-area-inset-top); } } ::-webkit-scrollbar { display: none; }</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface-container-low font-body-lg text-on-surface"><header class="fixed top-0 w-full z-40 bg-surface-container-low pt-safe"><div class="h-16 px-4 flex items-center gap-4"><button class="w-10 h-10 flex items-center justify-center text-primary" onclick="history.back()"><span class="material-symbols-outlined">arrow_back</span></button><h1 class="font-headline-md text-headline-md text-primary truncate">Retreat Detail</h1></div></header><main class="pt-16 min-h-screen"><div class="flex flex-col w-full h-full relative" id="bottom-sheet-container">
+<!-- Overlay / Background (Optional visual for sheet context, handled by parent usually, but included to match "over the map" feel if needed. We'll leave it transparent here as per instructions not to set bg on root, but sheet itself needs styling) -->
+<!-- Bottom Sheet Content -->
+<div class="flex flex-col w-full bg-surface-container-lowest mt-auto rounded-t-[24px] shadow-[0_-4px_24px_rgba(28,26,24,0.08)] relative z-10 pb-[100px] h-full">
+<!-- Grabber Area -->
+<div class="w-full flex justify-center pt-3 pb-2 sticky top-0 bg-surface-container-lowest z-20 rounded-t-[24px]">
+<div class="w-10 h-1.5 bg-outline-variant rounded-full"></div>
+<!-- Actions Menu -->
+<button class="absolute right-4 top-3 w-8 h-8 flex items-center justify-center text-on-surface-variant hover:bg-surface-container rounded-full transition-colors">
+<span class="material-symbols-outlined text-[20px]">more_horiz</span>
+</button>
+</div>
+<!-- Scrollable Content -->
+<div class="flex-1 overflow-y-auto px-margin-screen pb-6 space-y-8">
+<!-- Profile Header -->
+<div class="flex flex-col items-center mt-2">
+<div class="relative w-24 h-24 mb-4">
+<img alt="Profile avatar" class="w-full h-full rounded-full object-cover ring-2 ring-surface-container-lowest shadow-sm" data-alt="A candid portrait of a 28-year-old woman with warm, thoughtful eyes and loosely styled hair. Soft, natural light. Cozy, earthy color palette with a hint of terracotta. Photorealistic, warm tone." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBMbkBbDfe8SMBpF-owG3G-OHBOV6XQVYc0ThPBQRbDzY99w96D8BIV8CBB_w1ozGvIPHlbmNdwLmg_ZFm6JLIzxtVMmL2bbKFr0lgKvY5LkYws1IQAFH-jALnWX6UiZtZC4weqL-uQWifH2G0kQMm65DlNlPXvnAUo4f7vqx8oT7nH0CrInpmMpjGcBGO6daxGocyh5cfoZ3JchRmECnPNXYzRYmEvsv6M_FKBh8QY2iq0aGurcSZh"/>
+<div class="absolute bottom-0 right-0 w-6 h-6 bg-surface-container-lowest rounded-full flex items-center justify-center shadow-sm">
+<span class="w-4 h-4 bg-[#b1ccc9] rounded-full"></span>
+</div>
+</div>
+<h2 class="font-display-lg text-[30px] leading-tight text-on-surface mb-1">Clara</h2>
+<p class="font-title-sm italic text-on-surface-variant">28 · Leipzig</p>
+<p class="text-center font-body-lg text-on-surface mt-4 max-w-[280px]">
+                    Immer auf der Suche nach Büchern, die mich wochenlang nicht loslassen. Kaffee schwarz, Seiten eselsohrig.
+                </p>
+</div>
+<!-- Sections Container -->
+<div class="space-y-8">
+<!-- Section 1: Wochenenden -->
+<div class="space-y-3">
+<h3 class="font-overline text-overline text-outline tracking-widest uppercase">Wochenenden</h3>
+<div class="flex flex-wrap gap-2">
+<span class="px-4 py-2 bg-surface-container-low text-on-surface font-label-md rounded-full shadow-sm text-sm">Café Hopping</span>
+<span class="px-4 py-2 bg-surface-container-low text-on-surface font-label-md rounded-full shadow-sm text-sm">Flohmarkt</span>
+<span class="px-4 py-2 bg-surface-container-low text-on-surface font-label-md rounded-full shadow-sm text-sm">Lesen im Park</span>
+</div>
+</div>
+<!-- Section 2: Lieblingsgenre -->
+<div class="space-y-3">
+<h3 class="font-overline text-overline text-outline tracking-widest uppercase">Lieblingsgenre</h3>
+<div class="flex flex-wrap gap-2">
+<span class="px-4 py-2 bg-secondary-container text-on-secondary-container font-label-md rounded-full shadow-sm text-sm">Magical Realism</span>
+<span class="px-4 py-2 bg-surface-container-low text-on-surface font-label-md rounded-full shadow-sm text-sm">Literary Fiction</span>
+<span class="px-4 py-2 bg-surface-container-low text-on-surface font-label-md rounded-full shadow-sm text-sm">Memoirs</span>
+</div>
+</div>
+<!-- Section 3: Top 3 -->
+<div class="space-y-4">
+<h3 class="font-overline text-overline text-outline tracking-widest uppercase">Top 3 All-Time</h3>
+<div class="space-y-3">
+<div class="flex items-start gap-3 bg-surface-container-low p-3 rounded-[16px]">
+<div class="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center flex-shrink-0 text-on-surface-variant font-title-sm">1</div>
+<div>
+<p class="font-label-md text-on-surface">Der Schatten des Windes</p>
+<p class="font-caption text-on-surface-variant mt-0.5">Carlos Ruiz Zafón</p>
+</div>
+</div>
+<div class="flex items-start gap-3 bg-surface-container-low p-3 rounded-[16px]">
+<div class="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center flex-shrink-0 text-on-surface-variant font-title-sm">2</div>
+<div>
+<p class="font-label-md text-on-surface">Ein wenig Leben</p>
+<p class="font-caption text-on-surface-variant mt-0.5">Hanya Yanagihara</p>
+</div>
+</div>
+<div class="flex items-start gap-3 bg-surface-container-low p-3 rounded-[16px]">
+<div class="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center flex-shrink-0 text-on-surface-variant font-title-sm">3</div>
+<div>
+<p class="font-label-md text-on-surface">Geister</p>
+<p class="font-caption text-on-surface-variant mt-0.5">Dolly Alderton</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Section 4: Nicht Meins -->
+<div class="space-y-4">
+<h3 class="font-overline text-overline text-outline tracking-widest uppercase">Eher nicht meins</h3>
+<div class="bg-surface-container-low rounded-[16px] p-4 space-y-2">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-outline text-[18px]">close</span>
+<span class="font-body-lg text-on-surface">Hard Sci-Fi</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-outline text-[18px]">close</span>
+<span class="font-body-lg text-on-surface">True Crime Gore</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-outline text-[18px]">close</span>
+<span class="font-body-lg text-on-surface">Selbsthilfe-Gurus</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Sticky Bottom Action -->
+<div class="fixed bottom-0 left-0 w-full p-margin-screen bg-gradient-to-t from-surface-container-lowest via-surface-container-lowest to-transparent pt-12 z-20">
+<button class="w-full h-[50px] bg-primary text-on-primary rounded-full font-label-md shadow-md flex items-center justify-center gap-2 active:bg-[#ECE8E3] active:text-primary transition-colors touch-manipulation">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">favorite</span>
+                Verbinden
+            </button>
+</div>
+</div>
+</div>
+<script>
+    // Simple interactions for tactile feel
+    document.addEventListener('DOMContentLoaded', () => {
+        const chips = document.querySelectorAll('.bg-surface-container-low.rounded-full');
+        chips.forEach(chip => {
+            chip.addEventListener('click', function() {
+                // Toggle active state
+                if (this.classList.contains('bg-secondary-container')) {
+                    this.classList.remove('bg-secondary-container', 'text-on-secondary-container');
+                    this.classList.add('bg-surface-container-low', 'text-on-surface');
+                } else {
+                    this.classList.remove('bg-surface-container-low', 'text-on-surface');
+                    this.classList.add('bg-secondary-container', 'text-on-secondary-container');
+                }
+            });
+        });
+    });
+</script></main></body></html>

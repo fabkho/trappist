@@ -1,0 +1,76 @@
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;600&amp;family=Manrope:wght@400;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: 'class', theme: { extend: { colors: { 'primary': '#2c160f', 'primary-container': '#442a22', 'surface': '#fff8f4', 'surface-container-low': '#f9f2ef', 'on-surface': '#1d1b19' }, fontFamily: { 'body-lg': ['Manrope'], 'display-lg': ['Newsreader'] } } } }</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface-container-low font-body-lg text-on-surface"><main class="min-h-screen flex flex-col items-center justify-center px-margin-screen"><div class="flex flex-col w-full h-full relative overflow-hidden bg-surface">
+<div class="absolute inset-0 z-0 pointer-events-none opacity-40 mix-blend-multiply" style="background-image: radial-gradient(circle at 80% 20%, rgba(225, 191, 181, 0.4) 0%, transparent 60%), radial-gradient(circle at 20% 80%, rgba(205, 232, 229, 0.4) 0%, transparent 60%);"></div>
+<div class="flex-1 flex flex-col justify-center px-margin-screen relative z-10 max-w-[600px] mx-auto w-full pb-12 pt-8">
+<div class="flex flex-col items-center mb-12 animate-fade-in-up">
+<div class="w-16 h-16 rounded-full bg-surface-container-high flex items-center justify-center mb-6 shadow-sm relative">
+<span class="material-symbols-outlined text-primary text-3xl">menu_book</span>
+<div class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-secondary-fixed flex items-center justify-center border-2 border-surface">
+<span class="material-symbols-outlined text-on-secondary-fixed text-xs" style="font-variation-settings: 'FILL' 1;">favorite</span>
+</div>
+</div>
+<h1 class="font-display-lg text-display-lg text-primary text-center">Anmelden</h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant text-center mt-3 max-w-[280px]">Willkommen zurück in deinem literarischen Rückzugsort.</p>
+</div>
+<form class="flex flex-col gap-unit relative" onsubmit="event.preventDefault(); this.querySelector('button[type=submit]').classList.add('scale-95', 'opacity-90'); setTimeout(() =&gt; this.querySelector('button[type=submit]').classList.remove('scale-95', 'opacity-90'), 150);">
+<div class="relative group">
+<div class="absolute inset-y-0 left-0 pl-padding-input-h flex items-center pointer-events-none">
+<span class="material-symbols-outlined text-outline group-focus-within:text-primary transition-colors">mail</span>
+</div>
+<input class="w-full bg-surface-container-lowest text-on-surface font-body-lg text-body-lg rounded-[12px] py-padding-input-v pl-[48px] pr-padding-input-h border-[0.5px] border-outline-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all shadow-sm placeholder:text-outline" placeholder="E-Mail Adresse" required="" type="email"/>
+</div>
+<div class="relative group mt-2">
+<div class="absolute inset-y-0 left-0 pl-padding-input-h flex items-center pointer-events-none">
+<span class="material-symbols-outlined text-outline group-focus-within:text-primary transition-colors">lock</span>
+</div>
+<input class="w-full bg-surface-container-lowest text-on-surface font-body-lg text-body-lg rounded-[12px] py-padding-input-v pl-[48px] pr-padding-input-h border-[0.5px] border-outline-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all shadow-sm placeholder:text-outline" id="pwdInput" placeholder="Passwort" required="" type="password"/>
+<button class="absolute inset-y-0 right-0 pr-padding-input-h flex items-center text-outline hover:text-primary focus:outline-none transition-colors" onclick="const p = document.getElementById('pwdInput'); const i = this.querySelector('span'); if(p.type==='password'){p.type='text'; i.textContent='visibility_off';}else{p.type='password'; i.textContent='visibility';}" type="button">
+<span class="material-symbols-outlined text-[20px]">visibility</span>
+</button>
+</div>
+<div class="flex justify-end mt-1 mb-8">
+<button class="font-label-md text-label-md text-secondary hover:text-primary transition-colors focus:outline-none" type="button">Passwort vergessen?</button>
+</div>
+<button class="w-full h-[50px] rounded-full bg-primary text-on-primary font-label-md text-label-md flex items-center justify-center gap-2 shadow-[0_4px_20px_rgba(28,26,24,0.06)] hover:shadow-[0_6px_24px_rgba(28,26,24,0.10)] active:bg-[#ECE8E3] active:text-primary transition-all duration-200 group" type="submit">
+<span>Anmelden</span>
+<span class="material-symbols-outlined text-[20px] group-hover:translate-x-1 transition-transform">arrow_forward</span>
+</button>
+</form>
+<div class="mt-12 flex flex-col items-center">
+<div class="flex items-center w-full gap-4 mb-6">
+<div class="flex-1 h-[1px] bg-outline-variant/50"></div>
+<span class="font-caption text-caption text-outline">Oder weiter mit</span>
+<div class="flex-1 h-[1px] bg-outline-variant/50"></div>
+</div>
+<div class="flex gap-4">
+<button class="w-12 h-12 rounded-full bg-surface-container-highest flex items-center justify-center shadow-sm active:bg-[#ECE8E3] transition-colors" type="button">
+<svg class="w-5 h-5 text-on-surface-variant" fill="currentColor" viewbox="0 0 24 24">
+<path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
+<path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"></path>
+<path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"></path>
+<path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"></path>
+</svg>
+</button>
+<button class="w-12 h-12 rounded-full bg-surface-container-highest flex items-center justify-center shadow-sm active:bg-[#ECE8E3] transition-colors" type="button">
+<svg class="w-5 h-5 text-on-surface" fill="currentColor" viewbox="0 0 24 24">
+<path d="M12 2C6.477 2 2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.879V15.35H7.545v-3.35h2.893V9.584c0-2.85 1.696-4.42 4.298-4.42 1.246 0 2.552.223 2.552.223v2.812h-1.439c-1.417 0-1.859.88-1.859 1.78v2.015h3.153l-.504 3.35h-2.649v6.529C20.343 21.128 24 16.991 24 12c0-5.523-4.477-10-10-10z"></path>
+</svg>
+</button>
+</div>
+</div>
+</div>
+<style>
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in-up {
+      animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</div></main></body></html>

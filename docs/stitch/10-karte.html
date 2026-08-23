@@ -1,0 +1,138 @@
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;500;600&amp;family=Manrope:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: 'class', theme: { extend: { colors: { 'on-background': '#1d1b19', 'primary': '#2c160f', 'tertiary-container': '#1c3533', 'outline': '#827470', 'tertiary': '#06201e', 'outline-variant': '#d4c3be', 'on-tertiary-fixed-variant': '#334b49', 'secondary-fixed-dim': '#e1bfb5', 'on-tertiary': '#ffffff', 'primary-fixed-dim': '#e7bdb1', 'on-tertiary-fixed': '#051f1e', 'surface-container-highest': '#e7e1de', 'on-surface-variant': '#504441', 'surface-container-low': '#f9f2ef', 'on-secondary-fixed-variant': '#594139', 'surface-dim': '#dfd9d5', 'tertiary-fixed-dim': '#b1ccc9', 'inverse-on-surface': '#f6efec', 'on-surface': '#1d1b19', 'on-primary': '#ffffff', 'surface-container-high': '#ede7e3', 'inverse-primary': '#e7bdb1', 'secondary-fixed': '#ffdbd0', 'on-primary-fixed-variant': '#5d4037', 'secondary': '#735850', 'surface': '#fff8f4', 'on-secondary-fixed': '#2a1711', 'error': '#ba1a1a', 'primary-container': '#442a22', 'secondary-container': '#ffdbd0', 'inverse-surface': '#32302e', 'background': '#fff8f4', 'on-primary-fixed': '#2c160f', 'surface-container-lowest': '#ffffff', 'on-primary-container': '#b59085', 'error-container': '#ffdad6', 'on-error': '#ffffff', 'surface-tint': '#77574d', 'tertiary-fixed': '#cde8e5', 'surface-container': '#f3ede9', 'on-secondary': '#ffffff', 'on-error-container': '#93000a', 'primary-fixed': '#ffdbd0', 'on-secondary-container': '#795e56', 'surface-bright': '#fff8f4', 'on-tertiary-container': '#849e9b', 'surface-variant': '#e7e1de' }, borderRadius: { 'DEFAULT': '0.25rem', 'lg': '0.5rem', 'xl': '0.75rem', 'full': '9999px' }, spacing: { 'margin-screen': '20px', 'padding-input-v': '12px', 'padding-card': '16px', 'padding-input-h': '16px', 'gutter': '16px', 'unit': '8px' }, fontFamily: { 'title-sm': ['Newsreader'], 'stats': ['Manrope'], 'overline': ['Manrope'], 'label-md': ['Manrope'], 'display-lg': ['Newsreader'], 'headline-md': ['Newsreader'], 'body-lg': ['Manrope'], 'caption': ['Manrope'] } } } }</script><style>@layer base { body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; } .pb-safe { padding-bottom: env(safe-area-inset-bottom); } .pt-safe { padding-top: env(safe-area-inset-top); } } ::-webkit-scrollbar { display: none; }</style><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface-container-low font-body-lg text-on-surface"><header class="fixed top-0 w-full z-40 bg-surface-container-low pt-safe"><div class="h-20 px-margin-screen flex items-end pb-2 justify-between"><h1 class="font-display-lg text-display-lg text-primary">Karte</h1><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></header><main class="pt-20 min-h-screen pb-32"><div class="flex flex-col w-full relative h-[calc(100vh-80px)] overflow-hidden bg-surface-container-low" id="map-container">
+<!-- Header Controls Overlay -->
+<div class="absolute top-0 left-0 w-full z-20 flex flex-col gap-4 pt-4 px-margin-screen bg-gradient-to-b from-surface-container-low via-surface-container-low/90 to-transparent pb-8">
+<div class="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x pb-2">
+<button class="snap-start shrink-0 h-10 px-4 rounded-full bg-secondary-container text-on-secondary-container font-label-md flex items-center justify-center shadow-[0_4px_20px_rgba(28,26,24,0.06)] transition-colors active:bg-surface-container-highest">
+                Alle
+            </button>
+<button class="snap-start shrink-0 h-10 px-4 rounded-full bg-surface-container text-on-surface-variant font-label-md flex items-center justify-center shadow-[0_4px_20px_rgba(28,26,24,0.06)] transition-colors active:bg-surface-container-highest">
+                Mai-Wochenende
+            </button>
+<button class="snap-start shrink-0 h-10 px-4 rounded-full bg-surface-container text-on-surface-variant font-label-md flex items-center justify-center shadow-[0_4px_20px_rgba(28,26,24,0.06)] transition-colors active:bg-surface-container-highest">
+                September-Wochenende
+            </button>
+</div>
+</div>
+<!-- Map Background Area (Static API representation via data-location) -->
+<!-- Applying a sepia/muted filter style via css mixed with the placeholder image to simulate the paper-and-ink vibe -->
+<div class="absolute inset-0 w-full h-full bg-cover bg-center mix-blend-multiply opacity-80" data-location="Germany" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuAcX6j9yLrip9NMICpGK0DoeHv9QbRcqAeUS2P9T7IuyWi9tttktTHM5bYTf3FFhcu1YRLLR-mRMEARa24AjQiWnvXahXQuH2SWjGsiacDBm60AQdNkcq4p5WHryladt8NgXkm5q0-QNaE0rKw984kP6Ip1_9zG4m62VeXHaabi5oPmKxS_achjSpDrgizrPYnLAHZYpfybkLCFWGCasgQRUEHfLcinb_Yk7U1xZjclV8AGeY_8PRyM'); filter: sepia(0.3) saturate(0.6) hue-rotate(340deg) brightness(1.1) contrast(0.9);"></div>
+<!-- Map Markers Overlay -->
+<div class="absolute inset-0 w-full h-full pointer-events-none" id="marker-layer">
+<!-- Own Avatar (Köln region approx) -->
+<div class="absolute top-[55%] left-[25%] -translate-x-1/2 -translate-y-1/2 pointer-events-auto">
+<div class="relative group cursor-pointer transition-transform duration-300 hover:scale-105 active:scale-95">
+<!-- Drop shadow representing paper stacked on paper -->
+<div class="absolute inset-0 bg-black/10 rounded-full blur-[4px] translate-y-1"></div>
+<!-- Avatar image -->
+<img alt="Your Location" class="w-10 h-10 rounded-full object-cover shadow-[0_4px_20px_rgba(28,26,24,0.06)] relative z-10 border-2 border-primary-container box-content bg-surface-container-low" data-alt="Close up portrait of a young woman with warm brown eyes and natural makeup, soft natural lighting, cozy neutral colors, high quality photography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDSuMYzKqdOC51_ztz7aTwBKntfzYh94fLMGFteNlmmXQd_yYz9xwpDmMU0shzOto1W8FqwPunODcS8rscC2zS04BYDek_9XT1qAMHdtTqHUXsxy7IUJz7XbeSo9r2YJuT6p8JeX7Po8AtNJHDlCYsYy6fNzYfeU-Xhl546kfD5wlvpyptdjLaRVjNIpku64i9Ettq3teDD_uWfYMBO0Oz9NgiItPCoamzakfQ576oanlESALM2OOZa"/>
+<!-- Ripple effect pulse -->
+<div class="absolute inset-0 rounded-full border border-primary-container/30 animate-ping z-0 box-content -m-[2px]"></div>
+</div>
+</div>
+<!-- Other User Avatar (Berlin region approx) -->
+<div class="absolute top-[35%] left-[75%] -translate-x-1/2 -translate-y-1/2 pointer-events-auto">
+<div class="relative cursor-pointer transition-transform duration-300 hover:scale-105 active:scale-95">
+<div class="absolute inset-0 bg-black/10 rounded-full blur-[4px] translate-y-1"></div>
+<img alt="User Location" class="w-10 h-10 rounded-full object-cover shadow-[0_4px_20px_rgba(28,26,24,0.06)] relative z-10 border-[1.5px] border-white box-content bg-surface-container-low" data-alt="Portrait of a woman with short dark hair reading a book, soft window light, sepia and warm cream tones, minimalist composition." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBJgbNq3XhXNWqXxKSuCZzsfF9-OOYNPA-pjvFRZSZrKPXMhDFWbe7qO0c363Gch3r2TnNJkKhkReNdDgeWBn00Mws0IxrfVUWQZkyZCPJTIeuHix4baBGc-tgdSRJsrIdPQ4Xjo12gKsmRf2Ir4o1X0-I2hqBitj0wcdvtf4P0XxW0gTVhDLYueyBpIDOYSk8yyoTqTXTvfyMIpDc2-6l0DmgTDBf1R75RswfKlfa8Jz-qQAyzYhPc"/>
+</div>
+</div>
+<!-- Other User Avatar (Munich region approx) -->
+<div class="absolute top-[80%] left-[65%] -translate-x-1/2 -translate-y-1/2 pointer-events-auto">
+<div class="relative cursor-pointer transition-transform duration-300 hover:scale-105 active:scale-95">
+<div class="absolute inset-0 bg-black/10 rounded-full blur-[4px] translate-y-1"></div>
+<img alt="User Location" class="w-10 h-10 rounded-full object-cover shadow-[0_4px_20px_rgba(28,26,24,0.06)] relative z-10 border-[1.5px] border-white box-content bg-surface-container-low" data-alt="Artistic profile of a woman with glasses, warm earthy tones, matte finish, soft focus background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD6VmseE7_cVbE1nT7pyxPvQ8TWgUOYQn6N_hD2y_ZHPG1vH_ha1KqON5985nA1pWy5DW-9WrAOXuumux76R3wW7auc9s0ks5L4hugy2PZIbFKatb38bNx-ny972owqAcePXxezOJP03w7iLI6VTG_wI2kGYIEOymWNi2iLfeE3AkAfaBcNg88PVP_Mui2KcvY2ZEBpDfbD6Uk_Pp-5R_cjnIlE5CPofwk-pdeHoRqR3CdWvKads9Zz"/>
+</div>
+</div>
+<!-- Cluster (Hamburg region approx) -->
+<div class="absolute top-[25%] left-[45%] -translate-x-1/2 -translate-y-1/2 pointer-events-auto">
+<div class="relative cursor-pointer transition-transform duration-300 hover:scale-105 active:scale-95 flex items-center justify-center w-12 h-12 rounded-full bg-secondary-container/90 backdrop-blur-sm shadow-[0_4px_20px_rgba(28,26,24,0.06)] border-[1.5px] border-white box-content">
+<span class="font-stats text-stats text-on-secondary-container font-medium tracking-tight">12</span>
+</div>
+</div>
+<!-- Cluster (Frankfurt region approx) -->
+<div class="absolute top-[60%] left-[45%] -translate-x-1/2 -translate-y-1/2 pointer-events-auto">
+<div class="relative cursor-pointer transition-transform duration-300 hover:scale-105 active:scale-95 flex items-center justify-center w-[44px] h-[44px] rounded-full bg-secondary-container/90 backdrop-blur-sm shadow-[0_4px_20px_rgba(28,26,24,0.06)] border-[1.5px] border-white box-content">
+<span class="font-stats text-stats text-on-secondary-container font-medium tracking-tight">5</span>
+</div>
+</div>
+</div>
+<!-- Floating Action Button for Recentering or Actions -->
+<div class="absolute bottom-32 right-margin-screen z-20 pointer-events-auto">
+<button class="w-12 h-12 rounded-full bg-surface-container-lowest text-primary shadow-[0_6px_24px_rgba(28,26,24,0.10)] flex items-center justify-center transition-transform active:scale-95 active:bg-surface-container-highest">
+<span class="material-symbols-outlined text-[24px]">my_location</span>
+</button>
+</div>
+</div>
+<script>
+    // Simple drag simulation for the map area to feel somewhat alive
+    document.addEventListener('DOMContentLoaded', () => {
+        const markerLayer = document.getElementById('marker-layer');
+        let isDragging = false;
+        let startX, startY;
+        let currentX = 0, currentY = 0;
+        
+        const mapContainer = document.getElementById('map-container');
+
+        mapContainer.addEventListener('touchstart', (e) => {
+            isDragging = true;
+            startX = e.touches[0].clientX - currentX;
+            startY = e.touches[0].clientY - currentY;
+        }, { passive: true });
+
+        mapContainer.addEventListener('touchmove', (e) => {
+            if (!isDragging) return;
+            // Limit movement slightly to keep within reasonable bounds of screen
+            currentX = (e.touches[0].clientX - startX) * 0.5;
+            currentY = (e.touches[0].clientY - startY) * 0.5;
+            
+            // Apply bounds roughly
+            currentX = Math.max(-50, Math.min(50, currentX));
+            currentY = Math.max(-50, Math.min(50, currentY));
+
+            markerLayer.style.transform = `translate(${currentX}px, ${currentY}px)`;
+        }, { passive: true });
+
+        mapContainer.addEventListener('touchend', () => {
+            isDragging = false;
+            // Spring back slightly for a physical paper feel
+            markerLayer.style.transition = 'transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)';
+            currentX = currentX * 0.2;
+            currentY = currentY * 0.2;
+            markerLayer.style.transform = `translate(${currentX}px, ${currentY}px)`;
+            
+            setTimeout(() => {
+                markerLayer.style.transition = '';
+            }, 400);
+        });
+        
+        // Chip selection interaction
+        const chips = document.querySelectorAll('.snap-start');
+        chips.forEach(chip => {
+            chip.addEventListener('click', function() {
+                // Reset all to unselected
+                chips.forEach(c => {
+                    c.className = 'snap-start shrink-0 h-10 px-4 rounded-full bg-surface-container text-on-surface-variant font-label-md flex items-center justify-center shadow-[0_4px_20px_rgba(28,26,24,0.06)] transition-colors active:bg-surface-container-highest';
+                });
+                // Set clicked to selected
+                this.className = 'snap-start shrink-0 h-10 px-4 rounded-full bg-secondary-container text-on-secondary-container font-label-md flex items-center justify-center shadow-[0_4px_20px_rgba(28,26,24,0.06)] transition-colors active:bg-surface-container-highest';
+                
+                // Add a little bounce to markers to simulate filtering
+                markerLayer.style.transition = 'transform 0.2s ease-in-out, opacity 0.2s';
+                markerLayer.style.transform = `translate(${currentX}px, ${currentY + 10}px)`;
+                markerLayer.style.opacity = '0.5';
+                
+                setTimeout(() => {
+                     markerLayer.style.transform = `translate(${currentX}px, ${currentY}px)`;
+                     markerLayer.style.opacity = '1';
+                     setTimeout(() => markerLayer.style.transition = '', 200);
+                }, 200);
+            });
+        });
+    });
+</script></main><nav class="fixed bottom-8 left-1/2 -translate-x-1/2 w-[calc(100%-40px)] max-w-md z-50 bg-white/80 backdrop-blur-xl rounded-full shadow-[0_6px_24px_rgba(28,26,24,0.10)]" data-active-classes="text-primary-container"><div class="flex justify-around items-center h-16 px-2"><a aria-current="page" class="flex flex-col items-center gap-0.5 transition-colors duration-200 h-11 justify-center text-primary-container" data-path="karte" href="#"><span class="material-symbols-outlined text-[24px]">map</span><span class="font-label-md text-[11px] uppercase tracking-wider">Karte</span></a><a class="relative flex flex-col items-center gap-0.5 text-outline transition-colors duration-200 h-11 justify-center" data-path="inbox" href="#"><span class="material-symbols-outlined text-[24px]">mail</span><span class="font-label-md text-[11px] uppercase tracking-wider">Inbox</span><div class="absolute top-1 right-1 w-2 h-2 bg-primary-container rounded-full ring-2 ring-white/80"></div></a><a class="flex flex-col items-center gap-0.5 text-outline transition-colors duration-200 h-11 justify-center" data-path="profil" href="#"><span class="material-symbols-outlined text-[24px]">person_4</span><span class="font-label-md text-[11px] uppercase tracking-wider">Profil</span></a></div></nav></body></html>

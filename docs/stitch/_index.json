@@ -1,0 +1,92 @@
+[
+ {
+  "title": "Inbox",
+  "slug": "01-inbox",
+  "screenId": "eb611c74853e4f9a9e3fb384847f43b7",
+  "w": "780",
+  "h": "1850",
+  "html_bytes": 12833,
+  "png_bytes": 47312
+ },
+ {
+  "title": "Chat mit Mia",
+  "slug": "02-chat-mit-mia",
+  "screenId": "3d854430354f43ff97551e739e833b27",
+  "w": "780",
+  "h": "1768",
+  "html_bytes": 7298,
+  "png_bytes": 29696
+ },
+ {
+  "title": "Willkommen bei Trappist",
+  "slug": "03-willkommen-bei-trappist",
+  "screenId": "ab46036ed49c494b846f73234edbc72f",
+  "w": "780",
+  "h": "1768",
+  "html_bytes": 4425,
+  "png_bytes": 22988
+ },
+ {
+  "title": "Anmelden",
+  "slug": "04-anmelden",
+  "screenId": "7b4323a4c0b340b59a8261c74365db66",
+  "w": "780",
+  "h": "1768",
+  "html_bytes": 7125,
+  "png_bytes": 45167
+ },
+ {
+  "title": "Foto hinzuf\u00fcgen",
+  "slug": "05-foto-hinzuf-gen",
+  "screenId": "c87bc014edee41b182df8f46f610a923",
+  "w": "780",
+  "h": "1768",
+  "html_bytes": 4793,
+  "png_bytes": 17774
+ },
+ {
+  "title": "Willkommen",
+  "slug": "06-willkommen",
+  "screenId": "15912d1bcc3e4c56a8bdc8b4f6086e3b",
+  "w": "780",
+  "h": "1768",
+  "html_bytes": 8015,
+  "png_bytes": 26443
+ },
+ {
+  "title": "Mein Profil",
+  "slug": "07-mein-profil",
+  "screenId": "f53dfbda53d24cdb8565bd0f5bea7610",
+  "w": "780",
+  "h": "2184",
+  "html_bytes": 11585,
+  "png_bytes": 23951
+ },
+ {
+  "title": "Konto erstellen",
+  "slug": "08-konto-erstellen",
+  "screenId": "f877d2ccf6b64d05af26e9fc1d1b8587",
+  "w": "780",
+  "h": "1768",
+  "html_bytes": 6951,
+  "png_bytes": 29655
+ },
+ {
+  "title": "Profil-Sheet",
+  "slug": "09-profil-sheet",
+  "screenId": "8878d8a4a6204bdebcfc3df540480339",
+  "w": "780",
+  "h": "1896",
+  "html_bytes": 10701,
+  "png_bytes": 33301
+ },
+ {
+  "title": "Karte",
+  "slug": "10-karte",
+  "screenId": "e3d1d65eb33041df8e133a7bf90134fd",
+  "w": "780",
+  "h": "2024",
+  "html_bytes": 15028,
+  "png_bytes": 48127
+ }
+]
