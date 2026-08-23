@@ -144,7 +144,3 @@ Map → profile bottom sheet → (Connect) → Inbox → Chat. Profile tab → B
 - **Apple Contacts / Messages**: list rows, chat composer, toolbar pattern
 - **Apple Books**: serif titles, warm paper surfaces
 - **Fable**: warmth and generous whitespace
-
-### What to avoid
-
-No liquid glass (except the tab bar), no gradients, no glow, no inner highlights, no dark mode, no emoji, no illustrations of people, no colored icons, no more than one accent color on a screen, no dating-app patterns (no swiping, no hearts, no "match"), no custom navigation.
