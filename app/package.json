@@ -5,6 +5,7 @@
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.2",
     "@expo-google-fonts/newsreader": "^0.4.1",
+    "@supabase/supabase-js": "^2.112.3",
     "expo": "~57.0.15",
     "expo-blur": "~57.0.2",
     "expo-constants": "~57.0.13",
@@ -12,6 +13,7 @@
     "expo-haptics": "~57.0.1",
     "expo-linking": "~57.0.7",
     "expo-router": "~57.0.15",
+    "expo-secure-store": "~57.0.1",
     "expo-splash-screen": "~57.0.7",
     "expo-status-bar": "~57.0.1",
     "moti": "^0.30.0",
@@ -21,6 +23,7 @@
     "react-native-reanimated": "4.5.1",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
+    "react-native-url-polyfill": "^4.0.0",
     "react-native-worklets": "0.10.1"
   },
   "devDependencies": {

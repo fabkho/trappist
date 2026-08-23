@@ -32,7 +32,8 @@
         {
           "backgroundColor": "#F9F7F4"
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "scheme": "trappist",
     "backgroundColor": "#F9F7F4",
