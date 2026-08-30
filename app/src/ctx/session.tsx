@@ -36,10 +36,12 @@ function translateAuthError(message: string): string {
   if (m.includes('signups not allowed') || m.includes('signup is disabled')) {
     return 'Zu dieser E-Mail gibt es noch kein Konto. Registriere dich mit deinem Einladungscode.'
   }
-  if (m.includes('token has expired') || m.includes('expired')) {
-    return 'Der Code ist abgelaufen. Fordere einen neuen an.'
+  // GoTrue reports a mistyped code and a stale one identically (otp_expired),
+  // deliberately, so the endpoint cannot be used to test codes. The wording has
+  // to cover both without implying the wrong one.
+  if (m.includes('expired') || (m.includes('invalid') && m.includes('token'))) {
+    return 'Der Code stimmt nicht oder ist nicht mehr gültig. Fordere einen neuen an.'
   }
-  if (m.includes('invalid') && m.includes('token')) return 'Dieser Code stimmt nicht.'
   if (m.includes('rate limit') || m.includes('too many requests')) {
     return 'Zu viele Versuche. Bitte warte einen Moment.'
   }
