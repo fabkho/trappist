@@ -4,11 +4,20 @@ import { supabase } from '@/lib/supabase'
 
 type AuthResult = { error: string | null }
 
+/**
+ * Signup can succeed without producing a session: when email confirmation is
+ * enabled the account exists but stays dormant until the link is clicked. The
+ * caller has to render that, otherwise a successful signup looks like nothing
+ * happened.
+ */
+type SignUpResult = AuthResult & { needsConfirmation: boolean }
+
 type SessionValue = {
   session: Session | null
   isLoading: boolean
   signIn: (email: string, password: string) => Promise<AuthResult>
-  signUp: (args: { email: string; password: string; name: string; inviteCode: string }) => Promise<AuthResult>
+  signUp: (args: { email: string; password: string; name: string; inviteCode: string }) => Promise<SignUpResult>
+  resendConfirmation: (email: string) => Promise<AuthResult>
   signOut: () => Promise<void>
   requestPasswordReset: (email: string) => Promise<AuthResult>
 }
@@ -81,14 +90,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const { data: valid, error: rpcError } = await supabase.rpc('invite_code_valid', {
           p_code: code,
         })
-        if (rpcError) return { error: translateAuthError(rpcError.message) }
-        if (!valid) return { error: 'Diesen Einladungscode kennen wir nicht.' }
+        if (rpcError) return { error: translateAuthError(rpcError.message), needsConfirmation: false }
+        if (!valid) return { error: 'Diesen Einladungscode kennen wir nicht.', needsConfirmation: false }
 
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: { data: { name: name.trim(), invite_code: code } },
         })
+        if (error) return { error: translateAuthError(error.message), needsConfirmation: false }
+
+        // Supabase does not fail on a duplicate address -- it returns a user
+        // with no identities, so that signup cannot be used to discover who
+        // already has an account. For the person typing, that is still "you
+        // already have one".
+        if (data.user && data.user.identities?.length === 0) {
+          return {
+            error: 'Für diese E-Mail gibt es schon ein Konto. Melde dich an oder setze dein Passwort zurück.',
+            needsConfirmation: false,
+          }
+        }
+
+        return { error: null, needsConfirmation: data.session === null }
+      },
+
+      async resendConfirmation(email) {
+        const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim() })
         return { error: error ? translateAuthError(error.message) : null }
       },
 

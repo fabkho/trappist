@@ -12,7 +12,7 @@ const MIN_PASSWORD = 8
 
 export default function SignUp() {
   const router = useRouter()
-  const { signUp } = useSession()
+  const { signUp, resendConfirmation } = useSession()
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -20,6 +20,8 @@ export default function SignUp() {
   const [inviteCode, setInviteCode] = useState('')
   const [accepted, setAccepted] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [awaitingConfirmation, setAwaitingConfirmation] = useState(false)
+  const [resent, setResent] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>({})
   const [busy, setBusy] = useState(false)
 
@@ -48,7 +50,7 @@ export default function SignUp() {
     }
 
     setBusy(true)
-    const { error: failure } = await signUp({ email, password, name, inviteCode })
+    const { error: failure, needsConfirmation } = await signUp({ email, password, name, inviteCode })
     setBusy(false)
 
     if (failure) {
@@ -57,6 +59,50 @@ export default function SignUp() {
       return
     }
     haptic.success()
+
+    // With confirmation enabled the account exists but there is no session, so
+    // nothing else on screen would change. Say so explicitly.
+    if (needsConfirmation) setAwaitingConfirmation(true)
+  }
+
+  async function resend() {
+    const { error: failure } = await resendConfirmation(email)
+    if (failure) {
+      haptic.error()
+      setError(failure)
+      return
+    }
+    haptic.success()
+    setResent(true)
+  }
+
+  if (awaitingConfirmation) {
+    return (
+      <Screen center>
+        <View style={{ gap: space.sm }}>
+          <Text style={[type.display, { color: colors.ink }]}>Fast geschafft</Text>
+          <Text style={[type.body, { color: colors.inkMuted }]}>
+            Wir haben dir eine E-Mail an {email.trim()} geschickt. Bestätige den Link darin und melde
+            dich dann an.
+          </Text>
+          <Text style={[type.caption, { color: colors.inkFaint }]}>
+            Nichts angekommen? Sieh auch im Spam-Ordner nach.
+          </Text>
+        </View>
+
+        <FormError message={error} />
+
+        <View style={{ gap: space.sm }}>
+          <Button label="Zur Anmeldung" onPress={() => router.replace('/sign-in')} />
+          <Button
+            label={resent ? 'E-Mail erneut geschickt' : 'E-Mail erneut schicken'}
+            variant="link"
+            onPress={resend}
+            disabled={resent}
+          />
+        </View>
+      </Screen>
+    )
   }
 
   return (
