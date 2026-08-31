@@ -21,7 +21,14 @@ export function translateAuthError(message: string): string {
   if (m.includes('expired') || (m.includes('invalid') && m.includes('token'))) {
     return 'Der Code stimmt nicht oder ist nicht mehr gültig. Fordere einen neuen an.'
   }
-  if (m.includes('rate limit') || m.includes('too many requests')) {
+  // The last one is GoTrue's wording for "you asked for another mail too soon"
+  // (over_email_send_rate_limit), which the resend button on the verify screen
+  // walks into every time it is tapped twice.
+  if (
+    m.includes('rate limit') ||
+    m.includes('too many requests') ||
+    m.includes('for security purposes')
+  ) {
     return 'Zu viele Versuche. Bitte warte einen Moment.'
   }
   return 'Da ist etwas schiefgegangen. Bitte versuch es noch einmal.'
