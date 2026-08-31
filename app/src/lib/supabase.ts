@@ -1,19 +1,10 @@
 import 'react-native-url-polyfill/auto'
 import { AppState } from 'react-native'
-import { createClient } from '@supabase/supabase-js'
 import { env } from './env'
+import { createSupabaseClient } from './createSupabaseClient'
 import { secureStorage } from './secureStorage'
 
-export const supabase = createClient(env.supabaseUrl, env.supabaseAnonKey, {
-  auth: {
-    storage: secureStorage,
-    autoRefreshToken: true,
-    persistSession: true,
-    // No URL to read a session from in a native app; leaving this on makes
-    // supabase-js poke at window.location.
-    detectSessionInUrl: false,
-  },
-})
+export const supabase = createSupabaseClient(env.supabaseUrl, env.supabaseAnonKey, secureStorage)
 
 /**
  * Refresh only while the app is in front. Left running in the background the
