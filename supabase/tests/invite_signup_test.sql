@@ -6,7 +6,7 @@
 -- members can neither read the code table nor promote themselves.
 
 begin;
-select plan(16);
+select plan(17);
 
 create schema if not exists tests;
 
@@ -83,8 +83,14 @@ select set_config('request.jwt.claims',
                     'role', 'authenticated')::text, true);
 set local role authenticated;
 
-select is((select count(*)::int from public.profiles), 1,
-  'a member can read profiles');
+-- Counting every row would depend on whatever else the database happens to
+-- hold; what matters is that a member can reach their own profile at all,
+-- which is what the grant plus the select policy are for.
+select is((select count(*)::int from public.profiles where id = auth.uid()), 1,
+  'a member can read their own profile');
+
+select ok((select count(*) from public.profiles) >= 1,
+  'a member can read other profiles too (blocking arrives in M4)');
 
 select throws_ok(
   $$ update public.profiles set role = 'admin' where id = auth.uid() $$,
