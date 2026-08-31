@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: typecheck, database rules, data layer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Install
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        working-directory: app
+        run: pnpm typecheck
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      # Migrations and seed apply on start; the runner's Docker is what the
+      # local stack runs on too.
+      - name: Start Supabase
+        run: supabase start
+
+      - name: Database rules (pgTAP)
+        run: supabase test db
+
+      # The suite has defaults for a developer's own stack; in CI the ports are
+      # the same but the keys are read back rather than assumed.
+      - name: Point the suite at the stack
+        run: |
+          eval "$(supabase status -o env)"
+          {
+            echo "SUPABASE_URL=$API_URL"
+            echo "SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_DB_URL=$DB_URL"
+            echo "MAILPIT_URL=${MAILPIT_URL:-$INBUCKET_URL}"
+          } >> "$GITHUB_ENV"
+
+      - name: Data layer (vitest against the local stack)
+        working-directory: app
+        run: pnpm test
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop --no-backup
