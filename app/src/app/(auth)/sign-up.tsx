@@ -8,29 +8,23 @@ import { useSession } from '@/ctx/session'
 import { haptic } from '@/hooks/useHaptic'
 import { colors, space, type } from '@/theme'
 
-const MIN_PASSWORD = 8
-
 export default function SignUp() {
   const router = useRouter()
-  const { signUp, resendConfirmation } = useSession()
+  const { requestSignUpCode } = useSession()
 
+  const [inviteCode, setInviteCode] = useState('')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [inviteCode, setInviteCode] = useState('')
   const [accepted, setAccepted] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [awaitingConfirmation, setAwaitingConfirmation] = useState(false)
-  const [resent, setResent] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | null>>({})
   const [busy, setBusy] = useState(false)
 
   function validate() {
     const next: Record<string, string | null> = {}
+    if (inviteCode.trim().length === 0) next.inviteCode = 'Ohne Einladungscode geht es leider nicht.'
     if (name.trim().length < 2) next.name = 'Bitte gib deinen Namen ein.'
     if (!email.includes('@')) next.email = 'Bitte gib eine gültige E-Mail-Adresse ein.'
-    if (password.length < MIN_PASSWORD) next.password = `Mindestens ${MIN_PASSWORD} Zeichen.`
-    if (inviteCode.trim().length === 0) next.inviteCode = 'Ohne Einladungscode geht es leider nicht.'
     setFieldErrors(next)
     return Object.keys(next).length === 0
   }
@@ -50,7 +44,7 @@ export default function SignUp() {
     }
 
     setBusy(true)
-    const { error: failure, needsConfirmation } = await signUp({ email, password, name, inviteCode })
+    const { error: failure } = await requestSignUpCode({ email, name, inviteCode })
     setBusy(false)
 
     if (failure) {
@@ -58,51 +52,8 @@ export default function SignUp() {
       setError(failure)
       return
     }
-    haptic.success()
-
-    // With confirmation enabled the account exists but there is no session, so
-    // nothing else on screen would change. Say so explicitly.
-    if (needsConfirmation) setAwaitingConfirmation(true)
-  }
-
-  async function resend() {
-    const { error: failure } = await resendConfirmation(email)
-    if (failure) {
-      haptic.error()
-      setError(failure)
-      return
-    }
-    haptic.success()
-    setResent(true)
-  }
-
-  if (awaitingConfirmation) {
-    return (
-      <Screen center>
-        <View style={{ gap: space.sm }}>
-          <Text style={[type.display, { color: colors.ink }]}>Fast geschafft</Text>
-          <Text style={[type.body, { color: colors.inkMuted }]}>
-            Wir haben dir eine E-Mail an {email.trim()} geschickt. Bestätige den Link darin und melde
-            dich dann an.
-          </Text>
-          <Text style={[type.caption, { color: colors.inkFaint }]}>
-            Nichts angekommen? Sieh auch im Spam-Ordner nach.
-          </Text>
-        </View>
-
-        <FormError message={error} />
-
-        <View style={{ gap: space.sm }}>
-          <Button label="Zur Anmeldung" onPress={() => router.replace('/sign-in')} />
-          <Button
-            label={resent ? 'E-Mail erneut geschickt' : 'E-Mail erneut schicken'}
-            variant="link"
-            onPress={resend}
-            disabled={resent}
-          />
-        </View>
-      </Screen>
-    )
+    haptic.medium()
+    router.push({ pathname: '/verify', params: { email: email.trim(), mode: 'signup' } })
   }
 
   return (
@@ -110,7 +61,7 @@ export default function SignUp() {
       <View style={{ gap: space.sm }}>
         <Text style={[type.display, { color: colors.ink }]}>Konto erstellen</Text>
         <Text style={[type.body, { color: colors.inkMuted }]}>
-          Mit dem Code aus deiner Einladung.
+          Mit dem Code aus deiner Einladung. Ein Passwort brauchst du nicht.
         </Text>
       </View>
 
@@ -141,17 +92,7 @@ export default function SignUp() {
           autoComplete="email"
           keyboardType="email-address"
           textContentType="emailAddress"
-        />
-        <TextField
-          label="Passwort"
-          value={password}
-          onChangeText={setPassword}
-          error={fieldErrors.password}
-          secureToggle
-          autoCapitalize="none"
-          autoComplete="new-password"
-          textContentType="newPassword"
-          hint={`Mindestens ${MIN_PASSWORD} Zeichen.`}
+          hint="Hierhin schicken wir deinen Anmelde-Code."
         />
       </View>
 
@@ -160,8 +101,12 @@ export default function SignUp() {
       <FormError message={error} />
 
       <View style={{ gap: space.sm }}>
-        <Button label="Konto erstellen" onPress={submit} loading={busy} />
-        <Button label="Ich habe schon ein Konto" variant="link" onPress={() => router.push('/sign-in')} />
+        <Button label="Code anfordern" onPress={submit} loading={busy} />
+        <Button
+          label="Ich habe schon ein Konto"
+          variant="link"
+          onPress={() => router.push('/sign-in')}
+        />
       </View>
     </Screen>
   )

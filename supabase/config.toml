@@ -415,3 +415,11 @@ enabled = true
 
 # Trappist: email confirmation off locally so signup can be tested end to end
 # without opening Inbucket for every account.
+
+# Passwordless sign-in sends a 6-digit code, not a magic link: the default
+# template uses {{ .ConfirmationURL }}, which opens a browser and would need
+# deep-link handling to get back into the app. {{ .Token }} keeps the whole
+# flow inside the app.
+[auth.email.template.magic_link]
+subject = "Dein Anmelde-Code für Trappist"
+content_path = "./supabase/templates/magic_link.html"

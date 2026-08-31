@@ -10,73 +10,62 @@ import { colors, space, type } from '@/theme'
 
 export default function SignIn() {
   const router = useRouter()
-  const { signIn } = useSession()
+  const { requestSignInCode } = useSession()
 
   const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const canSubmit = email.trim().length > 0 && password.length > 0 && !busy
+  const canSubmit = email.trim().includes('@') && !busy
 
   async function submit() {
     if (!canSubmit) return
     setBusy(true)
     setError(null)
 
-    const { error: failure } = await signIn(email, password)
+    const { error: failure } = await requestSignInCode(email)
     setBusy(false)
 
     if (failure) {
       haptic.error()
       setError(failure)
+      return
     }
-    // On success the root navigator swaps groups; no navigation needed here.
+    haptic.medium()
+    router.push({ pathname: '/verify', params: { email: email.trim(), mode: 'signin' } })
   }
 
   return (
     <Screen center>
       <View style={{ gap: space.sm }}>
         <Text style={[type.display, { color: colors.ink }]}>Anmelden</Text>
-        <Text style={[type.body, { color: colors.inkMuted }]}>Schön, dass du wieder da bist.</Text>
+        <Text style={[type.body, { color: colors.inkMuted }]}>
+          Wir schicken dir einen Code — kein Passwort nötig.
+        </Text>
       </View>
 
-      <View style={{ gap: space.md }}>
-        <TextField
-          label="E-Mail"
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          autoComplete="email"
-          keyboardType="email-address"
-          textContentType="emailAddress"
-          returnKeyType="next"
-        />
-        <TextField
-          label="Passwort"
-          value={password}
-          onChangeText={setPassword}
-          secureToggle
-          autoCapitalize="none"
-          autoComplete="current-password"
-          textContentType="password"
-          returnKeyType="go"
-          onSubmitEditing={submit}
-        />
-      </View>
+      <TextField
+        label="E-Mail"
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        autoComplete="email"
+        keyboardType="email-address"
+        textContentType="emailAddress"
+        returnKeyType="go"
+        onSubmitEditing={submit}
+      />
 
       <FormError message={error} />
 
       <View style={{ gap: space.sm }}>
-        <Button label="Anmelden" onPress={submit} loading={busy} disabled={!canSubmit} />
+        <Button label="Code anfordern" onPress={submit} loading={busy} disabled={!canSubmit} />
         <Button
-          label="Passwort vergessen?"
+          label="Noch kein Konto? Registrieren"
           variant="link"
-          onPress={() => router.push('/forgot-password')}
+          onPress={() => router.push('/sign-up')}
         />
       </View>
-
-      <Button label="Noch kein Konto? Registrieren" variant="link" onPress={() => router.push('/sign-up')} />
     </Screen>
   )
 }
