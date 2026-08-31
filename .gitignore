@@ -6,3 +6,6 @@ node_modules/
 .DS_Store
 ios/
 android/
+
+# Claude Code worktrees and local agent state
+.claude/

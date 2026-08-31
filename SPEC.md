@@ -161,6 +161,24 @@ Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write
   deliberately not reused (decided 2026-08-23): no cross-project consistency needed, and Supabase
   provides social auth, realtime and push out of the box at €0 vs. ~€10/mo + ops for Laravel/Railway.
 
+## 12. Testing
+
+Two seams, both exercised against a real local Supabase rather than mocks. A good test goes
+through a boundary someone depends on and survives an internal refactor; component trees, hooks
+and query-key shapes are not that boundary.
+
+- **Database (primary)** — pgTAP in `supabase/tests/`. Invite gating, RLS, privilege grants,
+  triggers. Assertions act as a real member via `request.jwt.claims`, never as the owner, and
+  never depend on how many rows the database happens to hold.
+- **App data layer (secondary)** — Vitest in `app/tests/`, driving the module that wraps
+  supabase-js against the local stack. Sign-up, sign-in, session persistence, what one member can
+  read of another.
+
+Not tested automatically in v1: React Native component tests and device E2E. The app is validated
+by hand through TestFlight and Play internal testing with the actual group.
+
+Rationale and the full version of this: issue #1.
+
 ## 11. Design
 
 - `docs/DESIGN.md` — authored design guideline (palette, type, components). Source of truth.
