@@ -6,7 +6,10 @@ import { Button } from '@/components/ui/Button'
 import { TextField, FormError } from '@/components/ui/TextField'
 import { useSession } from '@/ctx/session'
 import { haptic } from '@/hooks/useHaptic'
+import { strings } from '@/strings'
 import { colors, space, type } from '@/theme'
+
+const t = strings.auth.signUp
 
 export default function SignUp() {
   const router = useRouter()
@@ -22,9 +25,9 @@ export default function SignUp() {
 
   function validate() {
     const next: Record<string, string | null> = {}
-    if (inviteCode.trim().length === 0) next.inviteCode = 'Ohne Einladungscode geht es leider nicht.'
-    if (name.trim().length < 2) next.name = 'Bitte gib deinen Namen ein.'
-    if (!email.includes('@')) next.email = 'Bitte gib eine gültige E-Mail-Adresse ein.'
+    if (inviteCode.trim().length === 0) next.inviteCode = t.missingInviteCode
+    if (name.trim().length < 2) next.name = t.missingName
+    if (!email.includes('@')) next.email = t.invalidEmail
     setFieldErrors(next)
     return Object.keys(next).length === 0
   }
@@ -39,7 +42,7 @@ export default function SignUp() {
     }
     if (!accepted) {
       haptic.error()
-      setError('Bitte stimme den Nutzungsbedingungen und der Datenschutzerklärung zu.')
+      setError(t.missingConsent)
       return
     }
 
@@ -59,24 +62,22 @@ export default function SignUp() {
   return (
     <Screen>
       <View style={{ gap: space.sm }}>
-        <Text style={[type.display, { color: colors.ink }]}>Konto erstellen</Text>
-        <Text style={[type.body, { color: colors.inkMuted }]}>
-          Mit dem Code aus deiner Einladung. Ein Passwort brauchst du nicht.
-        </Text>
+        <Text style={[type.display, { color: colors.ink }]}>{t.title}</Text>
+        <Text style={[type.body, { color: colors.inkMuted }]}>{t.subtitle}</Text>
       </View>
 
       <View style={{ gap: space.md }}>
         <TextField
-          label="Einladungscode"
+          label={t.inviteCode}
           value={inviteCode}
           onChangeText={setInviteCode}
           error={fieldErrors.inviteCode}
           autoCapitalize="characters"
           autoCorrect={false}
-          hint="Steht in der Nachricht von der Organisatorin."
+          hint={t.inviteCodeHint}
         />
         <TextField
-          label="Name"
+          label={t.name}
           value={name}
           onChangeText={setName}
           error={fieldErrors.name}
@@ -84,7 +85,7 @@ export default function SignUp() {
           textContentType="name"
         />
         <TextField
-          label="E-Mail"
+          label={t.email}
           value={email}
           onChangeText={setEmail}
           error={fieldErrors.email}
@@ -92,7 +93,7 @@ export default function SignUp() {
           autoComplete="email"
           keyboardType="email-address"
           textContentType="emailAddress"
-          hint="Hierhin schicken wir deinen Anmelde-Code."
+          hint={t.emailHint}
         />
       </View>
 
@@ -101,12 +102,8 @@ export default function SignUp() {
       <FormError message={error} />
 
       <View style={{ gap: space.sm }}>
-        <Button label="Code anfordern" onPress={submit} loading={busy} />
-        <Button
-          label="Ich habe schon ein Konto"
-          variant="link"
-          onPress={() => router.push('/sign-in')}
-        />
+        <Button label={t.submit} onPress={submit} loading={busy} />
+        <Button label={t.toSignIn} variant="link" onPress={() => router.push('/sign-in')} />
       </View>
     </Screen>
   )
@@ -116,10 +113,12 @@ export default function SignUp() {
 function Consent({ accepted, onToggle }: { accepted: boolean; onToggle: () => void }) {
   return (
     <View style={{ flexDirection: 'row', gap: space.md, alignItems: 'flex-start' }}>
-      <Button label={accepted ? 'Zugestimmt' : 'Zustimmen'} variant="quiet" onPress={onToggle} />
-      <Text style={[type.caption, { color: colors.inkMuted, flex: 1 }]}>
-        Ich stimme den Nutzungsbedingungen und der Datenschutzerklärung zu.
-      </Text>
+      <Button
+        label={accepted ? t.consentAccepted : t.consentAccept}
+        variant="quiet"
+        onPress={onToggle}
+      />
+      <Text style={[type.caption, { color: colors.inkMuted, flex: 1 }]}>{t.consent}</Text>
     </View>
   )
 }

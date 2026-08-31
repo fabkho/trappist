@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { Pressable, Text, TextInput, View, type TextInputProps } from 'react-native'
 import { MotiView } from 'moti'
+import { strings } from '@/strings'
 import { colors, radius, space, timing, type } from '@/theme'
+
+const t = strings.textField
 
 /**
  * One field, one rhythm: label, input, message. Spacing comes from `gap` so
@@ -69,11 +72,11 @@ export function TextField({
               onPress={() => setRevealed((r) => !r)}
               hitSlop={space.sm}
               accessibilityRole="button"
-              accessibilityLabel={revealed ? 'Passwort verbergen' : 'Passwort anzeigen'}
+              accessibilityLabel={revealed ? t.hidePassword : t.revealPassword}
               style={{ position: 'absolute', right: space.inputH }}
             >
               <Text style={[type.caption, { color: colors.inkMuted }]}>
-                {revealed ? 'Verbergen' : 'Anzeigen'}
+                {revealed ? t.hide : t.reveal}
               </Text>
             </Pressable>
           ) : null}

@@ -6,7 +6,10 @@ import { Button } from '@/components/ui/Button'
 import { TextField, FormError } from '@/components/ui/TextField'
 import { useSession } from '@/ctx/session'
 import { haptic } from '@/hooks/useHaptic'
+import { strings } from '@/strings'
 import { colors, space, type } from '@/theme'
+
+const t = strings.auth.signIn
 
 export default function SignIn() {
   const router = useRouter()
@@ -38,14 +41,12 @@ export default function SignIn() {
   return (
     <Screen center>
       <View style={{ gap: space.sm }}>
-        <Text style={[type.display, { color: colors.ink }]}>Anmelden</Text>
-        <Text style={[type.body, { color: colors.inkMuted }]}>
-          Wir schicken dir einen Code — kein Passwort nötig.
-        </Text>
+        <Text style={[type.display, { color: colors.ink }]}>{t.title}</Text>
+        <Text style={[type.body, { color: colors.inkMuted }]}>{t.subtitle}</Text>
       </View>
 
       <TextField
-        label="E-Mail"
+        label={t.email}
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
@@ -59,12 +60,8 @@ export default function SignIn() {
       <FormError message={error} />
 
       <View style={{ gap: space.sm }}>
-        <Button label="Code anfordern" onPress={submit} loading={busy} disabled={!canSubmit} />
-        <Button
-          label="Noch kein Konto? Registrieren"
-          variant="link"
-          onPress={() => router.push('/sign-up')}
-        />
+        <Button label={t.submit} onPress={submit} loading={busy} disabled={!canSubmit} />
+        <Button label={t.toSignUp} variant="link" onPress={() => router.push('/sign-up')} />
       </View>
     </Screen>
   )

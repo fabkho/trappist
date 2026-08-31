@@ -3,7 +3,10 @@ import { MotiView } from 'moti'
 import { useRouter } from 'expo-router'
 import { Screen } from '@/components/ui/Screen'
 import { Button } from '@/components/ui/Button'
+import { strings } from '@/strings'
 import { colors, space, timing, type } from '@/theme'
+
+const t = strings.auth.welcome
 
 export default function Welcome() {
   const router = useRouter()
@@ -14,8 +17,8 @@ export default function Welcome() {
       scroll={false}
       footer={
         <View style={{ gap: space.sm }}>
-          <Button label="Konto erstellen" onPress={() => router.push('/sign-up')} />
-          <Button label="Ich habe schon ein Konto" variant="link" onPress={() => router.push('/sign-in')} />
+          <Button label={t.signUp} onPress={() => router.push('/sign-up')} />
+          <Button label={t.signIn} variant="link" onPress={() => router.push('/sign-in')} />
         </View>
       }
     >
@@ -25,14 +28,9 @@ export default function Welcome() {
         transition={{ type: 'timing', ...timing.gentle }}
         style={{ gap: space.md }}
       >
-        <Text style={[type.display, { color: colors.ink }]}>Trappist</Text>
-        <Text style={[type.body, { color: colors.inkMuted }]}>
-          Der private Kreis für unsere Buch-Wochenenden. Finde heraus, wer noch dabei ist, wer in
-          deiner Nähe wohnt und was sie gerade lesen.
-        </Text>
-        <Text style={[type.caption, { color: colors.inkFaint }]}>
-          Du brauchst einen Einladungscode von der Organisatorin.
-        </Text>
+        <Text style={[type.display, { color: colors.ink }]}>{t.title}</Text>
+        <Text style={[type.body, { color: colors.inkMuted }]}>{t.body}</Text>
+        <Text style={[type.caption, { color: colors.inkFaint }]}>{t.note}</Text>
       </MotiView>
     </Screen>
   )

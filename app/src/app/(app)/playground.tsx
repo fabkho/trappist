@@ -1,7 +1,10 @@
 import { View, Text } from 'react-native'
 import { MotiView } from 'moti'
 import { Avatar } from '@/components/Avatar'
+import { strings } from '@/strings'
 import { colors, duration, easing, space, type } from '@/theme'
+
+const t = strings.playground
 
 const people = [
   { id: 'a1', name: 'Lena Meyer' }, { id: 'b2', name: 'Mia Schulz' }, { id: 'c3', name: 'Anna Koch' },
@@ -14,8 +17,8 @@ export default function Playground() {
     <View style={{ flex: 1, padding: space.screen, justifyContent: 'center', gap: space.lg }}>
       <MotiView from={{ opacity: 0, translateY: 12 }} animate={{ opacity: 1, translateY: 0 }}
         transition={{ type: 'timing', duration: duration.standard, easing: easing.outQuint }}>
-        <Text style={[type.display, { color: colors.ink }]}>Trappist</Text>
-        <Text style={[type.body, { color: colors.inkMuted, marginTop: space.sm }]}>Settling paper — Motion-Playground.</Text>
+        <Text style={[type.display, { color: colors.ink }]}>{t.title}</Text>
+        <Text style={[type.body, { color: colors.inkMuted, marginTop: space.sm }]}>{t.caption}</Text>
       </MotiView>
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         {people.map((p, i) => (

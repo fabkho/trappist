@@ -1,6 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
+import { strings } from '@/strings'
+
+const t = strings.auth.errors
 
 type AuthResult = { error: string | null }
 
@@ -24,28 +27,25 @@ export function useSession() {
 }
 
 /**
- * German messages for the failures a member can actually hit. The invite ones
- * are raised by the signup trigger (supabase/migrations) and arrive verbatim.
+ * Maps the failures a member can actually hit onto their wording in
+ * `@/strings`. The invite ones are raised by the signup trigger
+ * (supabase/migrations) and arrive verbatim.
  */
 function translateAuthError(message: string): string {
   const m = message.toLowerCase()
-  if (m.includes('invite_code_required')) return 'Bitte gib deinen Einladungscode ein.'
-  if (m.includes('invite_code_invalid')) return 'Diesen Einladungscode kennen wir nicht.'
-  if (m.includes('invite_code_expired')) return 'Dieser Einladungscode ist abgelaufen.'
-  if (m.includes('invite_code_exhausted')) return 'Dieser Einladungscode wurde bereits verwendet.'
-  if (m.includes('signups not allowed') || m.includes('signup is disabled')) {
-    return 'Zu dieser E-Mail gibt es noch kein Konto. Registriere dich mit deinem Einladungscode.'
-  }
+  if (m.includes('invite_code_required')) return t.inviteCodeRequired
+  if (m.includes('invite_code_invalid')) return t.inviteCodeInvalid
+  if (m.includes('invite_code_expired')) return t.inviteCodeExpired
+  if (m.includes('invite_code_exhausted')) return t.inviteCodeExhausted
+  if (m.includes('signups not allowed') || m.includes('signup is disabled')) return t.noAccount
   // GoTrue reports a mistyped code and a stale one identically (otp_expired),
   // deliberately, so the endpoint cannot be used to test codes. The wording has
   // to cover both without implying the wrong one.
   if (m.includes('expired') || (m.includes('invalid') && m.includes('token'))) {
-    return 'Der Code stimmt nicht oder ist nicht mehr gültig. Fordere einen neuen an.'
+    return t.codeInvalidOrExpired
   }
-  if (m.includes('rate limit') || m.includes('too many requests')) {
-    return 'Zu viele Versuche. Bitte warte einen Moment.'
-  }
-  return 'Da ist etwas schiefgegangen. Bitte versuch es noch einmal.'
+  if (m.includes('rate limit') || m.includes('too many requests')) return t.rateLimited
+  return t.unknown
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -87,7 +87,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           p_code: code,
         })
         if (rpcError) return { error: translateAuthError(rpcError.message) }
-        if (!valid) return { error: 'Diesen Einladungscode kennen wir nicht.' }
+        if (!valid) return { error: t.inviteCodeInvalid }
 
         const { error } = await supabase.auth.signInWithOtp({
           email: email.trim(),

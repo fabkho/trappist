@@ -6,9 +6,12 @@ import { Button } from '@/components/ui/Button'
 import { TextField, FormError } from '@/components/ui/TextField'
 import { useSession } from '@/ctx/session'
 import { haptic } from '@/hooks/useHaptic'
+import { strings } from '@/strings'
 import { colors, space, type } from '@/theme'
 
 const CODE_LENGTH = 6
+
+const t = strings.auth.verify
 
 /**
  * Shared by signing in and signing up — by the time we are here the account
@@ -62,19 +65,15 @@ export default function Verify() {
   return (
     <Screen center>
       <View style={{ gap: space.sm }}>
-        <Text style={[type.display, { color: colors.ink }]}>Code eingeben</Text>
-        <Text style={[type.body, { color: colors.inkMuted }]}>
-          Wir haben dir sechs Ziffern an {email} geschickt.
-        </Text>
+        <Text style={[type.display, { color: colors.ink }]}>{t.title}</Text>
+        <Text style={[type.body, { color: colors.inkMuted }]}>{t.sentTo(email)}</Text>
         {mode === 'signup' ? (
-          <Text style={[type.caption, { color: colors.inkFaint }]}>
-            Damit ist dein Konto fertig — danach geht es zu deinem Profil.
-          </Text>
+          <Text style={[type.caption, { color: colors.inkFaint }]}>{t.signUpNote}</Text>
         ) : null}
       </View>
 
       <TextField
-        label="Code"
+        label={t.code}
         value={code}
         onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, CODE_LENGTH))}
         error={error}
@@ -83,23 +82,23 @@ export default function Verify() {
         autoComplete="one-time-code"
         autoFocus
         maxLength={CODE_LENGTH}
-        placeholder="000000"
+        placeholder={t.codePlaceholder}
       />
 
       <View style={{ gap: space.sm }}>
         <Button
-          label="Bestätigen"
+          label={t.submit}
           onPress={submit}
           loading={busy}
           disabled={code.length !== CODE_LENGTH}
         />
         <Button
-          label={resent ? 'Neuer Code ist unterwegs' : 'Code erneut schicken'}
+          label={resent ? t.resent : t.resend}
           variant="link"
           onPress={resend}
           disabled={resent}
         />
-        <Button label="Andere E-Mail verwenden" variant="link" onPress={() => router.back()} />
+        <Button label={t.changeEmail} variant="link" onPress={() => router.back()} />
       </View>
     </Screen>
   )
