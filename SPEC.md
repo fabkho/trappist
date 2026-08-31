@@ -142,13 +142,16 @@ Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write
 6. **M5 Admin** — weekends, invites, members, reports.
 7. **M6 Release** — TestFlight + Play internal testing with the real group, then store release.
 
-## 9. Open Questions
+## 9. Decisions (settled 2026-08-31)
 
-- Approve every member manually in addition to invite codes?
-- Show age exactly or as range?
-- Should members see *all* members or only those sharing a weekend? (default: all)
-- Map extent: Germany only, or DACH?
-- Group chat per weekend in v2?
+- **No manual approval.** The invite code is the gate. The organizer hands codes out
+  personally, so a second approval step would add work without adding safety.
+- **Age is shown exactly.** A range reads as coyness in a group of ~50 who will meet in person.
+- **Members see everyone, not only their own weekend.** The point is the circle across weekends;
+  someone who lives nearby matters whether or not you shared a retreat with them.
+- **Germany only.** DACH can follow once the map earns its keep; the extent is one constant.
+- **No group chat.** Deferred past v1 entirely. 1:1 only, which keeps moderation to block and
+  report and avoids the question of who owns a group.
 
 ## 10. Related Repos & Decisions
 
