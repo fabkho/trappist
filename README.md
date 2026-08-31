@@ -43,12 +43,30 @@ Region is `eu-central-1` (Frankfurt) per SPEC.md §7. Email confirmations are of
 (`supabase/config.toml`) so signup can be walked end to end without opening the mailbox;
 they stay on in the hosted project.
 
+## Tests
+
+Two suites, both against the running local stack — no mocks on either side.
+
+```sh
+supabase test db          # database rules (pgTAP, supabase/tests)
+cd app && pnpm test       # the data layer the app talks through (app/tests)
+```
+
+The vitest suite signs members up and in for real: it reads the six-digit code out of the
+local mailbox at http://127.0.0.1:54324 the way a member reads it out of hers. Every run
+invents its own addresses under `@trappist.test` and removes them again afterwards, so it
+neither depends on nor disturbs whatever your database already holds. It defaults to the
+ports `supabase start` uses; `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL` and
+`MAILPIT_URL` override them. Both suites run on every pull request (.github/workflows/ci.yml).
+
 ## Layout
 
 ```
 app/            Expo app (expo-router, TypeScript)
   src/app/      routes — (auth) signed out, (app) signed in
   src/theme/    design tokens, the only home for hex values and durations
+  tests/        data-layer suite (vitest, against a local stack)
 supabase/       migrations, seed, config
+  tests/        database rules (pgTAP)
 docs/           DESIGN.md, MOTION.md, and the Stitch export
 ```

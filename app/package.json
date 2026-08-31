@@ -27,8 +27,11 @@
     "react-native-worklets": "0.10.1"
   },
   "devDependencies": {
+    "@types/pg": "^8.23.1",
     "@types/react": "~19.2.2",
-    "typescript": "~6.0.3"
+    "pg": "^8.23.0",
+    "typescript": "~6.0.3",
+    "vitest": "^4.1.11"
   },
   "scripts": {
     "start": "expo start",
@@ -36,6 +39,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "lint": "expo lint"
   },
   "private": true
