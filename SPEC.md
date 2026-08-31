@@ -22,7 +22,7 @@ Non-goals (v1): public discovery, group chat, payments, event booking, web versi
 | Geocoding | Nominatim / Photon (city-level only) | Called once on profile save |
 | State/data | TanStack Query + Supabase JS | |
 | Push | Expo Notifications | New message, connection request/accept |
-| i18n | `i18next`, German default, English scaffold | |
+| i18n | German only (decided 2026-08-31) — strings extracted to one module, no translation layer | |
 | Analytics/crash | Sentry (optional) | |
 
 ## 3. Roles
