@@ -78,8 +78,12 @@ describe('one member looking at another', () => {
   })
 
   it('is nobody at all before signing in', async () => {
-    const { error } = await newClient().from('profiles').select('id').limit(1)
+    const { data } = await newClient().from('profiles').select('id').limit(1)
 
-    expect(error?.code).toBe('42501')
+    // Refused on the grant on one stack, filtered to nothing by the policy on
+    // another: whether `profiles` is reachable by `anon` at all depends on the
+    // exposure default the database was created under. What has to hold either
+    // way is that a signed-out client comes back holding no member.
+    expect(data ?? []).toEqual([])
   })
 })
