@@ -17,7 +17,7 @@ Non-goals (v1): public discovery, group chat, payments, event booking, web versi
 |---|---|---|
 | App | React Native + **Expo** (SDK latest), TypeScript, Expo Router | One codebase, iOS + Android, EAS Build/Submit |
 | Backend | **Supabase** | Auth, Postgres, Storage, Realtime, Edge Functions |
-| Auth | Supabase Auth: email+password, Sign in with Apple, Google | Apple required by App Store when offering Google |
+| Auth | Supabase Auth: passwordless email code (OTP), later Sign in with Apple and Google | No passwords anywhere. Apple required by App Store when offering Google |
 | Map | `@maplibre/maplibre-react-native` + free tiles (OpenFreeMap or MapTiler free tier) | Bounded to Germany initially |
 | Geocoding | Nominatim / Photon (city-level only) | Called once on profile save |
 | State/data | TanStack Query + Supabase JS | |
@@ -33,10 +33,10 @@ Non-goals (v1): public discovery, group chat, payments, event booking, web versi
 ## 4. User Stories
 
 ### 4.1 Onboarding & Auth
-- U1 Sign up with email+password, Apple, or Google.
+- U1 Sign up with an email address; a six-digit code sent by mail proves it. Apple and Google follow later.
 - U2 Signup requires a valid **invite code** (admin-generated, optional expiry/uses). Prevents fake accounts.
 - U3 Accept Terms & Privacy on signup.
-- U4 Password reset via email.
+- U4 Nothing to reset: signing in on a new phone is the same six-digit code. The address is the account.
 - U5 Map/Inbox are **locked until profile is complete** (required fields below).
 
 ### 4.2 Profile (create/edit — same screen, step-wise wizard on first run)
@@ -115,7 +115,7 @@ Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write
 ## 6. Screens / Navigation
 
 ```
-(auth)   Welcome → SignIn / SignUp (invite code) → ForgotPassword
+(auth)   Welcome → SignIn / SignUp (invite code) → VerifyCode
 (onboarding) Profile wizard steps 0–7  → Done
 (tabs)   Map | Inbox | Profile
          Map → ProfileSheet
