@@ -1,0 +1,11 @@
+{
+  "name": "trappist-design-tokens",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tokens": "node build.mjs"
+  },
+  "devDependencies": {
+    "style-dictionary": "^5.0.0"
+  }
+}
