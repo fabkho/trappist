@@ -1,0 +1,4 @@
+# Supabase's public local-development anon key (iss "supabase-demo", role "anon"), identical in
+# every `supabase start` stack and published in Supabase's docs. Not a secret. It sits in the
+# Vitest support file on branch test/3-data-layer-suite (PR #34).
+app/tests/support/stack.ts:jwt:14
