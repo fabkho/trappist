@@ -13,17 +13,23 @@ Non-goals (v1): public discovery, group chat, payments, event booking, web versi
 
 ## 2. Platform & Stack
 
-| Layer | Choice | Notes |
-|---|---|---|
-| App | React Native + **Expo** (SDK latest), TypeScript, Expo Router | One codebase, iOS + Android, EAS Build/Submit |
-| Backend | **Supabase** | Auth, Postgres, Storage, Realtime, Edge Functions |
-| Auth | Supabase Auth: passwordless email code (OTP), later Sign in with Apple and Google | No passwords anywhere. Apple required by App Store when offering Google |
-| Map | `@maplibre/maplibre-react-native` + free tiles (OpenFreeMap or MapTiler free tier) | Bounded to Germany initially |
-| Geocoding | Nominatim / Photon (city-level only) | Called once on profile save |
-| State/data | TanStack Query + Supabase JS | |
-| Push | Expo Notifications | New message, connection request/accept |
-| i18n | German only (decided 2026-08-31) — strings extracted to one module, no translation layer | |
-| Analytics/crash | Sentry (optional) | |
+Two native apps, built in sequence (decided 2026-09-28): **iOS first**, then an AI-assisted port to
+Android with a parity check. The Expo client is archived on branch `archive/expo`.
+
+| Layer | iOS (now) | Android (port) | Notes |
+|---|---|---|---|
+| UI | **SwiftUI**, Swift 6 | Jetpack Compose, Kotlin | Deployment target iOS 17; designed for iOS 26+ (Liquid Glass with `#available` fallback) |
+| Project | XcodeGen (`ios/project.yml`) | Gradle | `.xcodeproj` is generated, not committed |
+| Architecture | View → `@Observable` ViewModel → Repository | View → ViewModel + StateFlow → Repository | Same names and folders on both sides so the port maps 1:1 |
+| Backend | **Supabase** via `supabase-swift` | `supabase-kt` | Auth, Postgres, Storage, Realtime, Edge Functions. All rules live in the database (RLS, triggers, RPC) |
+| Auth | Passwordless email code (OTP), later Sign in with Apple and Google | same | No passwords anywhere. Apple required by App Store when offering Google |
+| Map | MapLibre Native iOS + free tiles (OpenFreeMap or MapTiler free tier) | MapLibre Android | Bounded to Germany initially |
+| Geocoding | Nominatim / Photon (city-level only) | same | Called once on profile save |
+| Push | APNs | FCM | Sent from a Supabase Edge Function |
+| Design tokens | `design/tokens.json` → Style Dictionary → `Tokens.generated.swift` | → Compose format (added at port) | Never hand-edit generated token files |
+| i18n | German only (decided 2026-08-31) | same | No translation layer |
+| Release | fastlane → TestFlight | fastlane → Play internal testing | |
+| Analytics/crash | Sentry (optional) | same | |
 
 ## 3. Roles
 
@@ -127,20 +133,25 @@ Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write
 
 - Privacy: minimal data, no ad SDKs, EU region Supabase (Frankfurt), city-level location only.
 - Security: RLS on everything, signed image uploads, rate limit connect requests (e.g. 20/day).
-- Performance: map loads ≤50 markers instantly; images cached (`expo-image`).
+- Performance: map loads ≤50 markers instantly; images cached (`AsyncImage` + URL cache on iOS, Coil at the port).
 - Offline: read-only cache of inbox/profile; graceful errors.
 - Accessibility: dynamic font sizes, contrast, marker labels.
 - Store requirements: Sign in with Apple, account deletion, privacy labels, age 18+ (or 17+ rating).
 
 ## 8. Milestones
 
-1. **M0 Setup** — Expo project, Supabase project, auth (email/Apple/Google), invite codes, CI with EAS.
+Backend work (migrations, RLS, pgTAP) is platform-independent and lands once.
+
+1. **M0 Setup** — ✅ Supabase, invite codes, passwordless auth (backend). ✅ iOS project scaffold (XcodeGen, tokens, fonts). Open: iOS auth screens.
 2. **M1 Profile** — wizard, image upload, geocoding, gating.
 3. **M2 Map** — MapLibre, markers, clustering, profile sheet, connect request.
 4. **M3 Inbox** — requests, realtime chat, phone share, push.
 5. **M4 Safety & Settings** — block/report, delete account, export, legal pages.
 6. **M5 Admin** — weekends, invites, members, reports.
-7. **M6 Release** — TestFlight + Play internal testing with the real group, then store release.
+7. **M6 iOS release** — TestFlight with the real group, then App Store.
+8. **M7 Android port** — AI-assisted port from the iOS app as reference, `docs/parity.md` as the checklist, Maestro flows as the parity check. Then Play internal testing and store release.
+
+Every screen that lands on iOS gets its entry in `docs/parity.md` in the same PR.
 
 ## 9. Decisions (settled 2026-08-31)
 
@@ -160,22 +171,26 @@ Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write
 - `~/code/betterreads` — reading tracker (Flutter + Laravel on Railway). Different product; stack
   deliberately not reused (decided 2026-08-23): no cross-project consistency needed, and Supabase
   provides social auth, realtime and push out of the box at €0 vs. ~€10/mo + ops for Laravel/Railway.
+- Branch `archive/expo` — the Expo/React Native client up to 2026-09-28 (auth screens, theme, motion).
+  Reference only; tokens and fonts were carried over into `design/` and `ios/`.
 
 ## 12. Testing
 
-Two seams, both exercised against a real local Supabase rather than mocks. A good test goes
-through a boundary someone depends on and survives an internal refactor; component trees, hooks
-and query-key shapes are not that boundary.
+Seams exercised against a real local Supabase rather than mocks. A good test goes
+through a boundary someone depends on and survives an internal refactor; view trees and
+internal state shapes are not that boundary.
 
 - **Database (primary)** — pgTAP in `supabase/tests/`. Invite gating, RLS, privilege grants,
   triggers. Assertions act as a real member via `request.jwt.claims`, never as the owner, and
-  never depend on how many rows the database happens to hold.
-- **App data layer (secondary)** — Vitest in `app/tests/`, driving the module that wraps
-  supabase-js against the local stack. Sign-up, sign-in, session persistence, what one member can
-  read of another.
+  never depend on how many rows the database happens to hold. Shared by both apps.
+- **iOS data layer (secondary)** — Swift Testing in `ios/TrappistTests/`, driving the repositories
+  against the local stack. Sign-up, sign-in, session persistence, what one member can read of another.
+- **Parity (at port time)** — Maestro flows in YAML run the same user journeys against both apps.
+  Every interactive element carries an `accessibilityIdentifier` from day one so the flows can
+  target it on both platforms.
 
-Not tested automatically in v1: React Native component tests and device E2E. The app is validated
-by hand through TestFlight and Play internal testing with the actual group.
+Not tested automatically in v1: view snapshots. The app is validated by hand through TestFlight
+with the actual group.
 
 Rationale and the full version of this: issue #1.
 

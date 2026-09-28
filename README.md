@@ -1,21 +1,41 @@
 # Trappist
 
-Mobile app (Expo + Supabase) for a small retreat community. See [SPEC.md](SPEC.md).
+Native mobile app (SwiftUI now, Kotlin/Compose port later) on Supabase, for a small retreat
+community. See [SPEC.md](SPEC.md).
 
 ## Running it locally
 
-Needs Docker (for the local Supabase stack) and pnpm.
+Needs Xcode 26+, Docker (for the local Supabase stack), XcodeGen (`brew install xcodegen`) and
+pnpm (only for regenerating design tokens).
 
 ```sh
-supabase start                 # Postgres, Auth, Studio; applies migrations + seed
-cd app && cp .env.example .env # fill in the URL and anon key that supabase start printed
-pnpm install
-pnpm start                     # then i / a, or scan the QR code
+supabase start                                  # Postgres, Auth, Studio; applies migrations + seed
+cd ios
+cp Config/Secrets.example.xcconfig Config/Secrets.xcconfig   # paste the anon key supabase start printed
+xcodegen                                        # generates Trappist.xcodeproj from project.yml
+open Trappist.xcodeproj                         # run the Trappist scheme on a simulator
 ```
 
-`supabase start` prints the API URL and anon key. On a simulator `http://127.0.0.1:54321`
-works; on a physical device replace it with your machine's LAN IP, because the phone
-resolves localhost to itself.
+Run `xcodegen` again after adding or removing files, or after editing `project.yml`. The
+`.xcodeproj` is generated and not committed.
+
+On a simulator `http://127.0.0.1:54321` works; on a physical device use your Mac's LAN IP,
+because the phone resolves localhost to itself. In the xcconfig the URL needs the `$()` trick
+(`http:/$()/127.0.0.1:54321`) because `//` starts a comment there. The app shows what is missing
+if the config is incomplete.
+
+Tests (Swift Testing), from `ios/`:
+
+```sh
+xcodebuild -project Trappist.xcodeproj -scheme Trappist \
+  -destination 'platform=iOS Simulator,name=iPhone 17' test
+```
+
+### Design tokens
+
+`design/tokens.json` is the single source for colors, spacing, radii, type sizes and motion.
+After editing it: `cd design && pnpm install && pnpm tokens`, which rewrites
+`ios/Trappist/UI/Theme/Tokens.generated.swift`. Never edit the generated file.
 
 Studio runs at http://127.0.0.1:54323 and the local mailbox (password resets, confirmations)
 at http://127.0.0.1:54324.
@@ -46,9 +66,16 @@ they stay on in the hosted project.
 ## Layout
 
 ```
-app/            Expo app (expo-router, TypeScript)
-  src/app/      routes — (auth) signed out, (app) signed in
-  src/theme/    design tokens, the only home for hex values and durations
-supabase/       migrations, seed, config
-docs/           DESIGN.md, MOTION.md, and the Stitch export
+ios/                  iOS app (SwiftUI, XcodeGen)
+  project.yml         project spec, the source of truth for the Xcode project
+  Config/             xcconfig; Secrets.xcconfig is gitignored
+  Trappist/App/       entry point, config, root view
+  Trappist/Data/      Supabase client and repositories
+  Trappist/UI/        screens, components, theme (tokens, type, motion)
+  TrappistTests/      Swift Testing
+design/               tokens.json + Style Dictionary build
+supabase/             migrations, seed, config, pgTAP tests
+docs/                 DESIGN.md, MOTION.md, parity.md, and the Stitch export
 ```
+
+The Expo client that preceded the native app is on branch `archive/expo`.

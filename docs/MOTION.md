@@ -52,12 +52,12 @@ No shared-element transitions, parallax, skeleton shimmer (static blocks), tab-b
 confetti, or animated typing indicator beyond three dots fading.
 
 ## Implementation
-`react-native-reanimated` (worklets) is the engine; `moti` for declarative enter/exit and
-crossfades; `react-native-gesture-handler` for drag physics; `expo-haptics` for feedback;
-`expo-blur` only for the tab bar. Tokens live in `app/src/theme/motion.ts` and are the only
-source of durations/springs — no inline numbers in components.
+**iOS:** SwiftUI animations (`withAnimation`, `.animation(_:value:)`, `.transition`) with the curves in
+`ios/Trappist/UI/Theme/Motion.swift`; `DragGesture` for sheet physics; `sensoryFeedback` for haptics;
+Liquid Glass (iOS 26+) or `.ultraThinMaterial` (below) for floating chrome only. Reduce Motion via
+`@Environment(\.accessibilityReduceMotion)`.
 
-## Repo notes
-- `expo-doctor` reports a duplicate `react` because of a stray `~/node_modules` in the home
-  directory (not this repo). `metro.config.js` pins resolution to the project; remove
-  `~/node_modules` / `~/package.json` to silence it entirely.
+**Android (port):** Compose `animate*AsState` / `AnimatedVisibility` with the same tokens.
+
+Durations and springs live in `design/tokens.json` and are the only source — no inline numbers in
+views. Easing curves are defined once per platform (`Motion.swift` on iOS).
