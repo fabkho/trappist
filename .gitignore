@@ -1,11 +1,18 @@
 node_modules/
-.expo/
 .env
 .env.*
 !.env.example
 .DS_Store
-ios/
-android/
+
+# iOS — the Xcode project and Info.plist are generated from ios/project.yml (XcodeGen)
+ios/*.xcodeproj/
+ios/Trappist/Info.plist
+ios/Config/Secrets.xcconfig
+xcuserdata/
+DerivedData/
+build/
+.build/
+*.xcresult
 
 # Claude Code worktrees and local agent state
 .claude/
