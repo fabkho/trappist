@@ -1,0 +1,4 @@
+// Build settings shared by Debug and Release.
+// Secrets live in Secrets.xcconfig (gitignored). Copy Secrets.example.xcconfig to start.
+// The optional include keeps a fresh clone buildable; AppConfig reports the missing values at launch.
+#include? "Secrets.xcconfig"
