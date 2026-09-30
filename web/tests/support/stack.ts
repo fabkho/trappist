@@ -1,0 +1,170 @@
+import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import { Client as PgClient } from 'pg'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { createSupabaseClient, type SessionStorage } from '@/data/createSupabaseClient'
+
+/**
+ * Reads one value from `supabase status -o env`, run in the repo root. The anon
+ * key differs per machine and never belongs in the repo, so it is asked for
+ * rather than hardcoded.
+ */
+function localStackValue(name: string): string {
+  const repoRoot = fileURLToPath(new URL('../../..', import.meta.url))
+  const env = execFileSync('supabase', ['status', '-o', 'env'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  })
+  const match = env.match(new RegExp(`^${name}="?([^"\\n]+)"?$`, 'm'))
+  if (!match) throw new Error(`\`supabase status\` did not report ${name}. Is the stack running?`)
+  return match[1]
+}
+
+/**
+ * Coordinates for the local stack. The defaults are what `supabase start`
+ * hands out; CI overrides them from `supabase status -o env`.
+ */
+export const stack = {
+  url: process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321',
+  anonKey: process.env.SUPABASE_ANON_KEY ?? localStackValue('ANON_KEY'),
+  dbUrl: process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres',
+  mailUrl: process.env.MAILPIT_URL ?? 'http://127.0.0.1:54324',
+}
+
+/**
+ * Every address a run invents ends here, which is what makes a run independent
+ * of whatever the developer's database already holds — nothing is counted, and
+ * the teardown removes exactly this domain.
+ */
+export const TEST_DOMAIN = 'trappist.test'
+
+export function uniqueEmail(prefix: string): string {
+  return `${prefix}-${randomUUID().slice(0, 8)}@${TEST_DOMAIN}`
+}
+
+// ------------------------------------------------------------------ database
+
+/**
+ * Fixtures and assertions that no client is allowed to make: invite codes are
+ * unreachable through the API by design (the grant is revoked, see the M0
+ * migration), so the organizer's side of the world is set up over SQL.
+ */
+export async function sql<T = Record<string, unknown>>(
+  text: string,
+  params: unknown[] = [],
+): Promise<T[]> {
+  const db = new PgClient({ connectionString: stack.dbUrl })
+  await db.connect()
+  try {
+    const result = await db.query(text, params)
+    return result.rows as T[]
+  } finally {
+    await db.end()
+  }
+}
+
+type InviteFixture = { maxUses?: number; uses?: number; expiresAt?: Date | null }
+
+/** A fresh code per test, so nothing depends on the seed's stock being unused. */
+export async function createInviteCode({
+  maxUses = 1,
+  uses = 0,
+  expiresAt = null,
+}: InviteFixture = {}): Promise<string> {
+  const code = `VITEST${randomUUID().slice(0, 8).toUpperCase()}`
+  await sql(
+    `insert into public.invite_codes (code, label, max_uses, uses, expires_at)
+     values ($1, 'vitest', $2, $3, $4)`,
+    [code, maxUses, uses, expiresAt],
+  )
+  return code
+}
+
+export async function inviteCodeUses(code: string): Promise<number> {
+  const rows = await sql<{ uses: number }>(
+    'select uses from public.invite_codes where code = $1::citext',
+    [code],
+  )
+  return rows[0]?.uses ?? -1
+}
+
+export async function accountExists(email: string): Promise<boolean> {
+  const rows = await sql('select 1 from auth.users where email = $1', [email])
+  return rows.length > 0
+}
+
+// ---------------------------------------------------------------- mailbox
+
+type MailpitMessage = { ID: string; Created: string }
+
+async function mailboxFor(email: string): Promise<MailpitMessage[]> {
+  const query = encodeURIComponent(`to:${email}`)
+  const response = await fetch(`${stack.mailUrl}/api/v1/search?query=${query}`)
+  if (!response.ok) throw new Error(`Mailpit search failed: ${response.status}`)
+  const body = (await response.json()) as { messages: MailpitMessage[] }
+  return body.messages ?? []
+}
+
+export async function mailCount(email: string): Promise<number> {
+  return (await mailboxFor(email)).length
+}
+
+export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * GoTrue refuses a second mail to the same address inside
+ * `auth.email.max_frequency` (1s locally, supabase/config.toml). Tests that ask
+ * for another code for an address they have just written to wait it out.
+ */
+export const emailCooldown = () => sleep(1_500)
+
+/**
+ * Reads the six-digit code out of the mail the way a member reads it out of her
+ * inbox. Delivery is asynchronous, hence the poll.
+ */
+export async function readMailedCode(email: string, timeoutMs = 10_000): Promise<string> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const [latest] = await mailboxFor(email)
+    if (latest) {
+      const response = await fetch(`${stack.mailUrl}/api/v1/message/${latest.ID}`)
+      const body = (await response.json()) as { Text: string }
+      const match = body.Text.match(/\b(\d{6})\b/)
+      if (match) return match[1]
+      throw new Error(`No six-digit code in the mail to ${email}: ${body.Text}`)
+    }
+    await sleep(200)
+  }
+  throw new Error(`No mail arrived for ${email} within ${timeoutMs}ms`)
+}
+
+/** Anything but the code that was sent, for the mistyped-code case. */
+export function mistype(code: string): string {
+  return code
+    .split('')
+    .map((digit) => String((Number(digit) + 1) % 10))
+    .join('')
+}
+
+// ----------------------------------------------------------------- clients
+
+/** A throwaway keychain: one per client, so two members can be signed in at once. */
+export function memoryStorage(): SessionStorage {
+  const items = new Map<string, string>()
+  return {
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => {
+      items.set(key, value)
+    },
+    removeItem: (key) => {
+      items.delete(key)
+    },
+  }
+}
+
+/** The app's client, configured exactly as the app configures it. */
+export function newClient(storage: SessionStorage = memoryStorage()): SupabaseClient {
+  return createSupabaseClient(stack.url, stack.anonKey, storage)
+}
