@@ -10,8 +10,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  database:
-    name: database rules (pgTAP)
+  backend:
+    name: database rules (pgTAP) and web data layer (Vitest)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,6 +19,16 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.115.0 # pinned: "latest" resolves via the GitHub API and gets rate-limited; matches local
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
 
       # Migrations and seed apply on start; the runner's Docker is what the
       # local stack runs on too.
@@ -28,9 +38,49 @@ jobs:
       - name: Database rules (pgTAP)
         run: supabase test db
 
+      - name: Install web
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+
+      # The suite asks `supabase status` itself when these are unset; setting them
+      # here keeps the CI run explicit about which stack it talks to.
+      - name: Point the suite at the stack
+        run: |
+          eval "$(supabase status -o env)"
+          {
+            echo "SUPABASE_URL=$API_URL"
+            echo "SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_DB_URL=$DB_URL"
+            echo "MAILPIT_URL=${MAILPIT_URL:-$INBUCKET_URL}"
+          } >> "$GITHUB_ENV"
+
+      - name: Web data layer (Vitest against the local stack)
+        working-directory: web
+        run: pnpm test
+
       - name: Stop Supabase
         if: always()
         run: supabase stop --no-backup
+
+  web-build:
+    name: web builds (nuxt generate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Build
+        working-directory: web
+        run: pnpm install --frozen-lockfile && pnpm build
 
   tokens:
     name: design tokens are generated, not hand-edited
@@ -53,7 +103,7 @@ jobs:
         run: pnpm install --frozen-lockfile && pnpm tokens
 
       - name: Generated files match tokens.json
-        run: git diff --exit-code -- ios/Trappist/UI/Theme/Tokens.generated.swift
+        run: git diff --exit-code -- ios/Trappist/UI/Theme/Tokens.generated.swift web/app/assets/css/tokens.generated.css
 
-  # iOS build and tests run locally for now: this repo is private, and macOS runner
-  # minutes count 10x against the free allowance. Add an iOS job before TestFlight (#29).
+  # Not in CI yet: Playwright (web/e2e) and the parked iOS app. The iOS build would
+  # need macOS runners, whose minutes count 10x on a private repo.
