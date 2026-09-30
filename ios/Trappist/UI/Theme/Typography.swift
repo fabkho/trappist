@@ -49,7 +49,7 @@ extension View {
     func textStyle(_ style: TextStyle) -> some View {
         font(style.font)
             .lineSpacing(style.lineSpacing)
-            .tracking(style == .display ? -0.3 : style == .overline ? 1.2 : 0)
+            .tracking(style == .display ? Tokens.LetterSpacing.display : style == .overline ? Tokens.LetterSpacing.overline : 0)
             .textCase(style == .overline ? .uppercase : nil)
     }
 }
