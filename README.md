@@ -67,9 +67,12 @@ supabase link --project-ref <ref>
 supabase db push
 ```
 
-Region is `eu-central-1` (Frankfurt) per SPEC.md §7. Email confirmations are off locally
-(`supabase/config.toml`) so signup can be walked end to end without opening the mailbox;
-they stay on in the hosted project.
+Region is `eu-central-1` (Frankfurt) per SPEC.md §7. Email confirmations are on locally
+(`supabase/config.toml`), as they are in the hosted project: signing in means reading a six-digit
+code out of the mailbox anyway, and the confirmation is what finishes a signup — the invite is
+consumed and the account created then, not when the code is requested, so an address that is never
+proved costs nothing. Unfinished signups older than a day are swept up hourly by
+`public.purge_abandoned_signups()` (pg_cron).
 
 ### Making an admin
 

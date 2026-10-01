@@ -51,7 +51,9 @@ Purpose: the invite gate, reached only when the entered address has no account (
 invite code and the privacy consent; no name — the profile wizard collects that (#7).
 States: form · busy · error
 Actions → result:
-- "Code anfordern" with a live code and the box ticked → account created, code mailed → `/verify`
+- "Code anfordern" with a live code and the box ticked → code mailed → `/verify`. The invite is not
+  consumed yet and no member exists yet: that happens when the code is typed back in, so a mistyped
+  address costs nobody an invite slot. An unfinished signup is deleted after a day.
 - "Andere E-Mail" → the address is forgotten → `/sign-in`
 - opened without an address in the store (direct link, reload) → `/sign-in`
 Edge cases (exact copy):
@@ -81,6 +83,9 @@ Edge cases (exact copy):
   is cleared and refocused — a wrong code is retyped, not corrected. GoTrue words both cases alike on
   purpose, so the message covers both.
 - resend too soon: "Zu viele Versuche. Bitte warte einen Moment."
+- the invite ran out or expired between asking for the code and typing it in (the code is only
+  consumed here): "Dieser Einladungscode ist inzwischen nicht mehr gültig. Frag die Organisatorin
+  nach einem neuen." The member stays signed out and no account is created
 - non-digits are dropped as they are typed; the field holds at most six
 Native note: one field, not six. Six boxes break iOS autofill and paste; the keyboard fills a single field
 with `autocomplete="one-time-code"` (`textContentType = .oneTimeCode` on iOS) and the cells are only a drawing.

@@ -16,9 +16,16 @@ export type CodeRequest =
 // legal pages (#22) and join the checkbox then.
 const TERMS_REQUIRED = 'Bitte stimm der Datenschutzerklärung zu.'
 
+// What the signup gate (supabase/migrations) refusing at verify time reads like
+// to the member. The code was live when she asked for it and is not any more:
+// the invite is consumed when the address is proved, so somebody else can have
+// taken the last slot while the mail sat unread, or it can have expired.
+const INVITE_GONE_AT_VERIFY =
+  'Dieser Einladungscode ist inzwischen nicht mehr gültig. Frag die Organisatorin nach einem neuen.'
+
 /**
  * German messages for the failures a member can actually hit. The invite and
- * terms ones are raised by the signup trigger (supabase/migrations) and arrive
+ * terms ones are raised by the signup gate and reach us through PostgREST
  * verbatim.
  */
 export function translateAuthError(message: string): string {
@@ -28,6 +35,18 @@ export function translateAuthError(message: string): string {
   if (m.includes('invite_code_expired')) return 'Dieser Einladungscode ist abgelaufen.'
   if (m.includes('invite_code_exhausted')) return 'Dieser Einladungscode wurde bereits verwendet.'
   if (m.includes('terms_required')) return TERMS_REQUIRED
+
+  // GoTrue does not pass a trigger's message on: it answers `unexpected_failure`
+  // with a wording of its own, one per place where the gate can refuse. Both of
+  // them mean the invite gate and nothing else — it is the only thing hanging
+  // off those two writes — so they are translated into what happened rather
+  // than into "something went wrong".
+  if (m.includes('error confirming user')) return INVITE_GONE_AT_VERIFY
+  // At signup the form has already pre-flighted the code, so this is the narrow
+  // race where it goes stale in between; same wording as the pre-flight's, which
+  // deliberately does not say which way a code failed.
+  if (m.includes('database error saving new user')) return 'Diesen Einladungscode kennen wir nicht.'
+
   // GoTrue reports a mistyped code and a stale one identically (otp_expired),
   // deliberately, so the endpoint cannot be used to test codes. The wording has
   // to cover both without implying the wrong one.

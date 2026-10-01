@@ -52,6 +52,8 @@ for Android. Rules in `ios/AGENTS.md`.
   "sign in" and "sign up". Apple and Google follow later.
 - U2 An address with no account requires a valid **invite code** (admin-generated, optional
   expiry/uses). Prevents fake accounts. No name is asked here; the profile wizard collects it.
+  A use is spent when the address is proved, not when the code is asked for, so a mistyped address
+  costs nobody an invite slot; signups left unfinished for a day are deleted.
 - U3 Accept the privacy policy on signup. Trappist has no terms of use of its own yet, so the
   checkbox promises only what exists; its own Terms and Privacy pages arrive with #22 and the terms
   join the checkbox then. Enforced and recorded by the database (`accounts.terms_accepted_at`),

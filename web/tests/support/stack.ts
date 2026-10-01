@@ -97,6 +97,18 @@ export async function accountExists(email: string): Promise<boolean> {
   return rows.length > 0
 }
 
+/**
+ * Asked over SQL rather than through a client, because the point of the
+ * question is usually that there is nobody signed in to ask it as.
+ */
+export async function profileExists(email: string): Promise<boolean> {
+  const rows = await sql(
+    'select 1 from public.profiles p join auth.users u on u.id = p.id where u.email = $1',
+    [email],
+  )
+  return rows.length > 0
+}
+
 // ---------------------------------------------------------------- mailbox
 
 type MailpitMessage = { ID: string; Created: string }

@@ -7,6 +7,7 @@ import {
   inviteCodeUses,
   mailCount,
   newClient,
+  profileExists,
   readMailedCode,
   uniqueEmail,
 } from './support/stack'
@@ -70,6 +71,62 @@ describe('signup with an invite code', () => {
     expect(await auth.verifyCode(email, await readMailedCode(email))).toEqual({ error: null })
     const { data } = await client.auth.getUser()
     expect(data.user?.email).toBe(email)
+  })
+
+  it('spends nothing on a signup that is never finished', async () => {
+    const code = await createInviteCode({ maxUses: 1 })
+    const email = uniqueEmail('abandoned')
+    const auth = createAuth(newClient())
+
+    expect(await auth.requestSignUpCode({ email, inviteCode: code, acceptedTerms: true })).toEqual({
+      error: null,
+    })
+
+    // The auth user exists, because GoTrue makes it in order to mail the code —
+    // that is what lets resend work. But a mistyped address that never verifies
+    // must not cost an invite slot or leave a member nobody ever meets.
+    expect(await accountExists(email)).toBe(true)
+    expect(await inviteCodeUses(code)).toBe(0)
+    expect(await profileExists(email)).toBe(false)
+  })
+
+  it('refuses the second of two pending signups once the last slot is gone', async () => {
+    const code = await createInviteCode({ maxUses: 1 })
+    const firstEmail = uniqueEmail('race-first')
+    const secondEmail = uniqueEmail('race-second')
+    const first = createAuth(newClient())
+    const secondClient = newClient()
+    const second = createAuth(secondClient)
+
+    // Both get a code: the one use is not spoken for until somebody proves an
+    // address, so the form cannot tell them apart yet.
+    expect(
+      await first.requestSignUpCode({ email: firstEmail, inviteCode: code, acceptedTerms: true }),
+    ).toEqual({ error: null })
+    expect(
+      await second.requestSignUpCode({ email: secondEmail, inviteCode: code, acceptedTerms: true }),
+    ).toEqual({ error: null })
+    expect(await inviteCodeUses(code)).toBe(0)
+
+    // Read the second code before it is refused — the mail was sent either way.
+    const secondCode = await readMailedCode(secondEmail)
+
+    expect(await first.verifyCode(firstEmail, await readMailedCode(firstEmail))).toEqual({
+      error: null,
+    })
+    expect(await inviteCodeUses(code)).toBe(1)
+
+    // The refusal comes from the database, through GoTrue, as a sentence rather
+    // than as "something went wrong".
+    expect(await second.verifyCode(secondEmail, secondCode)).toEqual({
+      error:
+        'Dieser Einladungscode ist inzwischen nicht mehr gültig. Frag die Organisatorin nach einem neuen.',
+    })
+
+    const { data } = await secondClient.auth.getSession()
+    expect(data.session).toBeNull()
+    expect(await profileExists(secondEmail)).toBe(false)
+    expect(await inviteCodeUses(code)).toBe(1)
   })
 
   it('refuses a signup nobody agreed to, without mailing or creating anything', async () => {

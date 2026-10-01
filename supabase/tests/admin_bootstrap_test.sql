@@ -20,15 +20,27 @@ create schema if not exists tests;
 
 insert into public.invite_codes (code, label, max_uses) values ('ROLES', 'role tests', 10);
 
-create or replace function tests.signup(p_email text, p_meta jsonb)
+-- Confirmed unless a test says otherwise: an unconfirmed user is only half a
+-- signup now, because the invite is consumed and the account made when the
+-- address is proved, not when the code is asked for.
+create or replace function tests.signup(p_email text, p_meta jsonb,
+                                        p_confirmed boolean default true)
 returns uuid language plpgsql as $$
 declare v_id uuid := gen_random_uuid();
 begin
-  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data,
+                          email_confirmed_at, created_at, updated_at)
   values (v_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-          p_email, '{"terms_accepted":true}'::jsonb || p_meta, now(), now());
+          p_email, '{"terms_accepted":true}'::jsonb || p_meta,
+          case when p_confirmed then now() end, now(), now());
   return v_id;
 end;
+$$;
+
+-- What a successful verifyOtp does to the row.
+create or replace function tests.confirm(p_id uuid)
+returns void language sql as $$
+  update auth.users set email_confirmed_at = now() where id = p_id;
 $$;
 
 select tests.signup('nina@example.com', '{"name":"Nina","invite_code":"ROLES"}'::jsonb) as nina_id \gset

@@ -223,7 +223,9 @@ enable_signup = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-enable_confirmations = false
+# On, like the hosted project: with six-digit codes the mailbox is opened anyway, and the
+# confirmation is what tells the database a signup is real (the invite is consumed there).
+enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
@@ -413,13 +415,19 @@ enabled = true
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
 
-# Trappist: email confirmation off locally so signup can be tested end to end
-# without opening Inbucket for every account.
-
 # Passwordless sign-in sends a 6-digit code, not a magic link: the default
 # template uses {{ .ConfirmationURL }}, which opens a browser and would need
 # deep-link handling to get back into the app. {{ .Token }} keeps the whole
 # flow inside the app.
+#
+# Two templates because GoTrue picks by situation, not by call: with email
+# confirmations on, the first mail of a signup is the confirmation and every
+# later one the magic link. Both have to carry the same six digits, or half the
+# flow would hand out a link.
 [auth.email.template.magic_link]
+subject = "Dein Anmelde-Code für Trappist"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.confirmation]
 subject = "Dein Anmelde-Code für Trappist"
 content_path = "./supabase/templates/magic_link.html"

@@ -8,7 +8,7 @@
 -- reach — including its owner's.
 
 begin;
-select plan(28);
+select plan(41);
 
 create schema if not exists tests;
 
@@ -35,15 +35,27 @@ update public.invite_codes set uses = 0 where code = 'LASTONE';
 -- Stands in for what GoTrue inserts. The trigger reads raw_user_meta_data.
 -- Accepted terms are the default so every fixture reads like the signup form
 -- behaves; a test about the terms passes its own value and wins the merge.
-create or replace function tests.signup(p_email text, p_meta jsonb)
+-- Confirmed unless a test says otherwise: an unconfirmed user is only half a
+-- signup now, because the invite is consumed and the account made when the
+-- address is proved, not when the code is asked for.
+create or replace function tests.signup(p_email text, p_meta jsonb,
+                                        p_confirmed boolean default true)
 returns uuid language plpgsql as $$
 declare v_id uuid := gen_random_uuid();
 begin
-  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data,
+                          email_confirmed_at, created_at, updated_at)
   values (v_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-          p_email, '{"terms_accepted":true}'::jsonb || p_meta, now(), now());
+          p_email, '{"terms_accepted":true}'::jsonb || p_meta,
+          case when p_confirmed then now() end, now(), now());
   return v_id;
 end;
+$$;
+
+-- What a successful verifyOtp does to the row.
+create or replace function tests.confirm(p_id uuid)
+returns void language sql as $$
+  update auth.users set email_confirmed_at = now() where id = p_id;
 $$;
 
 select lives_ok(
@@ -96,6 +108,53 @@ select throws_ok(
 
 select is((select count(*)::int from auth.users where email = 'mallory@example.com'), 0,
   'a rejected signup leaves no user behind');
+
+-- ------------------------------------------- a signup nobody ever finishes
+
+-- GoTrue creates the auth user when the first code is requested, so this is
+-- what a mistyped address looks like until it is proved.
+select tests.signup('ghost@example.com', '{"invite_code":"GOOD"}'::jsonb, false) as ghost_id \gset
+
+select is((select uses from public.invite_codes where code = 'GOOD'), 1,
+  'asking for a code consumes no invite use');
+select is((select count(*)::int from public.profiles where id = :'ghost_id'), 0,
+  'and leaves no profile behind');
+select is((select count(*)::int from public.accounts where id = :'ghost_id'), 0,
+  'and no account');
+
+select lives_ok(format($$ select tests.confirm(%L) $$, :'ghost_id'),
+  'proving the address finishes the signup');
+select is((select uses from public.invite_codes where code = 'GOOD'), 2,
+  'the invite is consumed then, not before');
+select is((select count(*)::int from public.profiles where id = :'ghost_id'), 1,
+  'and the profile appears');
+select is((select count(*)::int from public.accounts where id = :'ghost_id'), 1,
+  'and the account with it');
+
+-- The last slot can go to somebody else while the mail sits unread, so the
+-- judgement is made again at verify time and the member is told so.
+update public.invite_codes set uses = 0 where code = 'LASTONE';
+select tests.signup('late@example.com', '{"invite_code":"LASTONE"}'::jsonb, false) as late_id \gset
+update public.invite_codes set uses = max_uses where code = 'LASTONE';
+
+select throws_ok(format($$ select tests.confirm(%L) $$, :'late_id'),
+  'invite_code_exhausted', 'a code used up in between refuses at verify, not at request');
+select is((select count(*)::int from public.accounts where id = :'late_id'), 0,
+  'and the late signup gets no account');
+
+-- --------------------------------------------------------- abandoned signups
+
+select tests.signup('stale@example.com', '{"invite_code":"GOOD"}'::jsonb, false) as stale_id \gset
+update auth.users set created_at = now() - interval '2 days' where id = :'stale_id';
+
+select public.purge_abandoned_signups();
+
+select is((select count(*)::int from auth.users where id = :'stale_id'), 0,
+  'an address never proved is swept up after a day');
+select is((select count(*)::int from auth.users where id = :'late_id'), 1,
+  'one from this hour is left alone');
+select is((select count(*)::int from auth.users where email = 'ida@example.com'), 1,
+  'and a member who proved her address is never touched');
 
 -- ---------------------------------------------------------------- table shape
 
@@ -154,6 +213,10 @@ select throws_ok(
   $$ select count(*) from public.invite_codes $$,
   '42501', 'permission denied for table invite_codes',
   'a member cannot read the invite code table');
+
+select throws_ok(
+  $$ select public.purge_abandoned_signups() $$,
+  '42501', null, 'nor sweep up other people''s unfinished signups');
 
 reset role;
 select * from finish();
