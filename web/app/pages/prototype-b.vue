@@ -3,6 +3,9 @@ import FrameB from '~/components/proto-b/FrameB.vue'
 import GlasInbox from '~/components/proto-b/glas/GlasInbox.vue'
 import GlasMap from '~/components/proto-b/glas/GlasMap.vue'
 import GlasSheet from '~/components/proto-b/glas/GlasSheet.vue'
+import MagazinInbox from '~/components/proto-b/magazin/MagazinInbox.vue'
+import MagazinMap from '~/components/proto-b/magazin/MagazinMap.vue'
+import MagazinSheet from '~/components/proto-b/magazin/MagazinSheet.vue'
 
 /**
  * Designprobe B — nur im Dev-Server. Je Richtung eine `section.pbp-row` mit
@@ -35,6 +38,22 @@ useHead({ title: 'Trappist — Designrichtungen B' })
         <FrameB label="Karte" caption="voller Anschnitt"><GlasMap /></FrameB>
         <FrameB label="Profil-Sheet" caption="Kopf aus klarem Glas"><GlasSheet /></FrameB>
         <FrameB label="Inbox" caption="Farbe aus den Fotos"><GlasInbox /></FrameB>
+      </div>
+    </section>
+
+    <section class="pbp-row">
+      <div class="pbp-row__head">
+        <span class="pbp-row__n">02</span>
+        <h2 class="pbp-row__title">Magazin</h2>
+        <p class="pbp-row__idea">
+          Die Typografie führt: Namen stehen wie Schlagzeilen, die Top 3 wie ein Inhaltsverzeichnis, und die Karte
+          besteht nur aus Linie, Papier und Schrift.
+        </p>
+      </div>
+      <div class="pbp-frames">
+        <FrameB label="Karte" caption="Titelkopf über Papier"><MagazinMap /></FrameB>
+        <FrameB label="Profil-Sheet" caption="Porträt als Aufmacher"><MagazinSheet /></FrameB>
+        <FrameB label="Inbox" caption="Register statt Liste"><MagazinInbox /></FrameB>
       </div>
     </section>
   </div>

@@ -1,0 +1,239 @@
+/* Richtung „Magazin" — eine Literaturbeilage, die in iOS 26 wohnt. Die Typografie
+   trägt alles: Namen wie Schlagzeilen, Top 3 wie ein Inhaltsverzeichnis, die Karte
+   aus Linie und Schrift. Alle Klassen sind mit `mg-` präfixiert und werden nur von
+   den Magazin-Screens importiert. */
+
+@import '@fontsource/instrument-serif/latin-400.css';
+@import '@fontsource/instrument-serif/latin-400-italic.css';
+@import '@fontsource/source-serif-4/latin-400.css';
+@import '@fontsource/source-serif-4/latin-400-italic.css';
+@import '@fontsource/source-serif-4/latin-600.css';
+@import '@fontsource/jost/latin-400.css';
+@import '@fontsource/jost/latin-500.css';
+@import '@fontsource/jost/latin-600.css';
+
+.mg {
+  --mg-paper: #f6f2ea;
+  --mg-paper-2: #fffdf8;
+  --mg-sea: #eee8dd;
+  --mg-ink: #1a1613;
+  --mg-ink-2: #4a433c;
+  --mg-ink-3: #736a60;
+  --mg-rule: rgb(26 22 19 / 0.16);
+  --mg-rule-soft: rgb(26 22 19 / 0.08);
+  --mg-accent: #a5321c;
+
+  --mg-display: 'Instrument Serif', ui-serif, Georgia, serif;
+  --mg-text: 'Source Serif 4', ui-serif, Georgia, serif;
+  --mg-micro: 'Jost', ui-sans-serif, system-ui, sans-serif;
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--mg-paper);
+  color: var(--mg-ink);
+  font-family: var(--mg-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Papier und Druck ---------- */
+
+/* Feines Korn, wie auf ungestrichenem Papier gedruckt. */
+.mg-grain::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.22;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='140' height='140' filter='url(%23g)'/></svg>");
+}
+
+/* Schwebendes Chrome: Papierweiß mit Haarlinie, nur ganz leicht Glas. */
+.mg-float {
+  background: rgb(255 253 248 / 0.82);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow:
+    inset 0 0 0 1px rgb(26 22 19 / 0.08),
+    0 10px 30px rgb(44 33 22 / 0.1),
+    0 1px 2px rgb(44 33 22 / 0.06);
+}
+
+/* Mitglieder ohne Foto bekommen die Hausschrift, nicht die Grundschrift der App. */
+.mg .pb-avatar .pb-avatar__initials {
+  font-family: var(--mg-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- Typografie ---------- */
+
+.mg-kicker {
+  margin: 0;
+  font-family: var(--mg-micro);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--mg-ink-3);
+}
+
+.mg-kicker--accent {
+  color: var(--mg-accent);
+}
+
+.mg-head {
+  margin: 0;
+  font-family: var(--mg-display);
+  font-weight: 400;
+  letter-spacing: -0.012em;
+  line-height: 0.96;
+  color: var(--mg-ink);
+}
+
+.mg-stand {
+  margin: 0;
+  font-family: var(--mg-text);
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.42;
+  color: var(--mg-ink-2);
+}
+
+.mg-meta {
+  font-family: var(--mg-micro);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--mg-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Abschnittsmarke: Label, dann eine Linie bis zum Rand. */
+.mg-section {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mg-section__line {
+  flex: 1;
+  height: 1px;
+  background: var(--mg-rule);
+}
+
+.mg-rule {
+  height: 1px;
+  background: var(--mg-rule);
+}
+
+/* Fette Oberlinie, dünne Unterlinie — der klassische Beilagen-Strich. */
+.mg-rule--double {
+  height: 4px;
+  background:
+    linear-gradient(var(--mg-ink), var(--mg-ink)) top / 100% 2px no-repeat,
+    linear-gradient(var(--mg-rule), var(--mg-rule)) bottom / 100% 1px no-repeat;
+}
+
+/* ---------- Knöpfe ---------- */
+
+.mg-btn {
+  height: 50px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 25px;
+  background: var(--mg-ink);
+  color: var(--mg-paper-2);
+  font-family: var(--mg-micro);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  box-shadow: 0 8px 22px rgb(26 22 19 / 0.22);
+  transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.mg-btn:active {
+  transform: scale(0.975);
+}
+
+.mg-btn--ghost {
+  background: transparent;
+  color: var(--mg-ink-2);
+  box-shadow: inset 0 0 0 1px var(--mg-rule);
+}
+
+.mg-round {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mg-ink);
+  background: transparent;
+  transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.mg-round:active {
+  transform: scale(0.93);
+}
+
+/* ---------- Tab-Leiste ---------- */
+
+.mg-tabbar {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 26px;
+  z-index: 40;
+  height: 62px;
+  border-radius: 31px;
+  display: flex;
+  align-items: center;
+  padding: 5px;
+}
+
+.mg-tab {
+  position: relative;
+  flex: 1;
+  height: 52px;
+  min-width: 44px;
+  border: 0;
+  background: none;
+  border-radius: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-family: var(--mg-micro);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--mg-ink-3);
+}
+
+.mg-tab--on {
+  color: var(--mg-ink);
+  background: rgb(26 22 19 / 0.055);
+  box-shadow: inset 0 0 0 1px rgb(26 22 19 / 0.06);
+}
+
+.mg-tab__dot {
+  position: absolute;
+  top: 9px;
+  right: 25px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--mg-accent);
+}
