@@ -1,0 +1,38 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { createAuth } from '@/data/auth'
+import type { SessionStorage } from '@/data/createSupabaseClient'
+import { createInviteCode, newClient, readMailedCode, uniqueEmail } from './stack'
+
+export type Member = {
+  email: string
+  name: string
+  id: string
+  client: SupabaseClient
+}
+
+/**
+ * A member who exists the only way a member can exist: an invite code, a mailed
+ * code, and the code typed back in. Tests that need someone signed in start
+ * here rather than reaching into auth.users, so the fixture itself proves the
+ * happy path still works.
+ */
+export async function signUpMember(
+  name = 'Ida Testerin',
+  storage?: SessionStorage,
+): Promise<Member> {
+  const email = uniqueEmail('member')
+  const client = storage ? newClient(storage) : newClient()
+  const auth = createAuth(client)
+
+  const inviteCode = await createInviteCode({ maxUses: 1 })
+  const requested = await auth.requestSignUpCode({ email, name, inviteCode })
+  if (requested.error) throw new Error(`Fixture signup failed: ${requested.error}`)
+
+  const verified = await auth.verifyCode(email, await readMailedCode(email))
+  if (verified.error) throw new Error(`Fixture verification failed: ${verified.error}`)
+
+  const { data } = await client.auth.getUser()
+  if (!data.user) throw new Error('Fixture signup produced no user')
+
+  return { email, name, id: data.user.id, client }
+}

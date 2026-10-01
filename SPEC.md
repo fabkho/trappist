@@ -1,6 +1,6 @@
 # Trappist — Spec Sheet (v0.1, 2026-08-23)
 
-> Working name: **Trappist** (placeholder, after TRAPPIST-1 — seven small worlds in a tight orbit). Mobile app for a small community of women
+> Working name: **Trappist** (placeholder, after TRAPPIST-1 — seven small worlds in a tight orbit). App for a small community of women
 > who attend weekend retreats (books, conversation, connection). ~10–50 users.
 
 ## 1. Goals
@@ -9,21 +9,35 @@
 - Organizer (admin) manages retreat weekends and members.
 - Small, safe, low-maintenance. Privacy-by-default.
 
-Non-goals (v1): public discovery, group chat, payments, event booking, web version.
+Non-goals (v1): public discovery, group chat, payments, event booking, desktop layouts.
 
 ## 2. Platform & Stack
 
-| Layer | Choice | Notes |
+**Web first** (decided 2026-09-28): a mobile-first web app, installable from the home screen, is the
+reference and the first thing members get. Whether native apps follow is decided after the group has
+used it (§8, M7). If they do, the order is **web → Swift → Kotlin**: Swift ported from the web
+behavior with AI help, Kotlin as a 1:1 port of Swift. The Expo client is archived on `archive/expo`.
+
+| Layer | Web (reference) | Notes |
 |---|---|---|
-| App | React Native + **Expo** (SDK latest), TypeScript, Expo Router | One codebase, iOS + Android, EAS Build/Submit |
-| Backend | **Supabase** | Auth, Postgres, Storage, Realtime, Edge Functions |
-| Auth | Supabase Auth: passwordless email code (OTP), later Sign in with Apple and Google | No passwords anywhere. Apple required by App Store when offering Google |
-| Map | `@maplibre/maplibre-react-native` + free tiles (OpenFreeMap or MapTiler free tier) | Bounded to Germany initially |
+| Framework | **Nuxt 4, SPA** (`ssr: false`), TypeScript | Everything is behind sign-in: no SEO, no server rendering. `nuxt generate` → static files |
+| Installable | `@vite-pwa/nuxt` (manifest, service worker) | Home-screen install; required for Web Push on iOS 16.4+ |
+| Architecture | Page → Pinia store → repository (`app/data/`) | Mirrors View → ViewModel → Repository, so a native port maps 1:1 |
+| Backend | **Supabase** via `@supabase/supabase-js` | Auth, Postgres, Storage, Realtime, Edge Functions. All rules live in the database (RLS, triggers, RPC) |
+| Auth | Passwordless email code (OTP), later Sign in with Apple and Google | No passwords anywhere |
+| UI | Tailwind v4, Reka UI (accessible primitives), `vaul-vue` (bottom sheets) | Mobile patterns only: tab bar, sheets, 44pt touch targets. Added as screens need them |
+| Map | MapLibre GL JS + free tiles (OpenFreeMap or MapTiler free tier) | Same library family, style and tiles a native app would use. Bounded to Germany initially |
 | Geocoding | Nominatim / Photon (city-level only) | Called once on profile save |
-| State/data | TanStack Query + Supabase JS | |
-| Push | Expo Notifications | New message, connection request/accept |
-| i18n | German only (decided 2026-08-31) — strings extracted to one module, no translation layer | |
+| Push | Web Push, sent from a Supabase Edge Function | |
+| Design tokens | `design/tokens.json` → Style Dictionary → Tailwind `@theme` CSS (and Swift) | Never hand-edit generated token files |
+| Fonts | Newsreader, Manrope via Fontsource, latin subset | Self-hosted, precached |
+| i18n | German only (decided 2026-08-31), copy in one module per platform | No translation layer |
+| Hosting | Cloudflare Pages | Same as `bookretreats` |
 | Analytics/crash | Sentry (optional) | |
+
+**Native, if built** (`ios/` is scaffolded and parked): SwiftUI, Swift 6, iOS 17 target designed for
+iOS 26+, XcodeGen, `supabase-swift`, MapLibre Native, APNs; Kotlin/Compose with `supabase-kt` and FCM
+for Android. Rules in `ios/AGENTS.md`.
 
 ## 3. Roles
 
@@ -127,20 +141,28 @@ Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write
 
 - Privacy: minimal data, no ad SDKs, EU region Supabase (Frankfurt), city-level location only.
 - Security: RLS on everything, signed image uploads, rate limit connect requests (e.g. 20/day).
-- Performance: map loads ≤50 markers instantly; images cached (`expo-image`).
-- Offline: read-only cache of inbox/profile; graceful errors.
-- Accessibility: dynamic font sizes, contrast, marker labels.
-- Store requirements: Sign in with Apple, account deletion, privacy labels, age 18+ (or 17+ rating).
+- Performance: map loads ≤50 markers instantly; avatars cached by the service worker; first load small (latin fonts only).
+- Offline: the installed app opens offline (precached shell); read-only cache of inbox/profile; graceful errors.
+- Accessibility: text scales with the browser/OS font size (type in `rem`), contrast, marker labels, keyboard and screen-reader support via Reka UI.
+- Store requirements (native only, if built): Sign in with Apple, account deletion, privacy labels, age 18+ (or 17+ rating).
 
 ## 8. Milestones
 
-1. **M0 Setup** — Expo project, Supabase project, auth (email/Apple/Google), invite codes, CI with EAS.
+Backend work (migrations, RLS, pgTAP) is platform-independent and lands once. M1–M5 are built on
+the web.
+
+1. **M0 Setup** — ✅ Supabase, invite codes, passwordless auth (backend). ✅ Web scaffold (Nuxt SPA, PWA, tokens, fonts, data-layer suite). Open: sign-in screens.
 2. **M1 Profile** — wizard, image upload, geocoding, gating.
 3. **M2 Map** — MapLibre, markers, clustering, profile sheet, connect request.
-4. **M3 Inbox** — requests, realtime chat, phone share, push.
+4. **M3 Inbox** — requests, realtime chat, phone share, Web Push.
 5. **M4 Safety & Settings** — block/report, delete account, export, legal pages.
 6. **M5 Admin** — weekends, invites, members, reports.
-7. **M6 Release** — TestFlight + Play internal testing with the real group, then store release.
+7. **M6 Release** — on Cloudflare Pages for the real group, installed from the home screen.
+8. **M7 Native decision** — after real use: stay web-only, or port. If port: Swift from the web
+   behavior (`docs/parity.md` + Playwright flows as the reference), then Kotlin as a 1:1 port of Swift,
+   Maestro flows as the parity check.
+
+Every screen that lands gets its entry in `docs/parity.md` in the same PR.
 
 ## 9. Decisions (settled 2026-08-31)
 
@@ -160,22 +182,27 @@ Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write
 - `~/code/betterreads` — reading tracker (Flutter + Laravel on Railway). Different product; stack
   deliberately not reused (decided 2026-08-23): no cross-project consistency needed, and Supabase
   provides social auth, realtime and push out of the box at €0 vs. ~€10/mo + ops for Laravel/Railway.
+- Branch `archive/expo` — the Expo/React Native client up to 2026-09-28 (auth screens, theme, motion).
+  Reference only; tokens and fonts were carried over into `design/`, `web/` and `ios/`, and the
+  data-layer suite from #34 into `web/tests/`.
 
 ## 12. Testing
 
-Two seams, both exercised against a real local Supabase rather than mocks. A good test goes
-through a boundary someone depends on and survives an internal refactor; component trees, hooks
-and query-key shapes are not that boundary.
+Seams exercised against a real local Supabase rather than mocks. A good test goes
+through a boundary someone depends on and survives an internal refactor; view trees and
+internal state shapes are not that boundary.
 
 - **Database (primary)** — pgTAP in `supabase/tests/`. Invite gating, RLS, privilege grants,
   triggers. Assertions act as a real member via `request.jwt.claims`, never as the owner, and
-  never depend on how many rows the database happens to hold.
-- **App data layer (secondary)** — Vitest in `app/tests/`, driving the module that wraps
-  supabase-js against the local stack. Sign-up, sign-in, session persistence, what one member can
-  read of another.
+  never depend on how many rows the database happens to hold. Shared by every client.
+- **Web data layer (secondary)** — Vitest in `web/tests/`, driving `web/app/data/` against the local
+  stack. Sign-up at the invite gate, sign-in, session persistence, what one member can read of another.
+  Carried over from #34; the six-digit code is read from Mailpit.
+- **User flows** — Playwright in `web/e2e/` on a phone viewport in WebKit. Together with
+  `docs/parity.md` the behavioral reference for any native port. Every interactive element carries a
+  `data-testid` (`<screen>.<element>`), the same IDs a native app would use as accessibility identifiers.
 
-Not tested automatically in v1: React Native component tests and device E2E. The app is validated
-by hand through TestFlight and Play internal testing with the actual group.
+Not tested automatically in v1: component snapshots. The app is validated by hand with the actual group.
 
 Rationale and the full version of this: issue #1.
 

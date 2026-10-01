@@ -1,23 +1,51 @@
 # Trappist
 
-Mobile app (Expo + Supabase) for a small retreat community. See [SPEC.md](SPEC.md).
+Mobile-first web app, installable from the home screen, on Supabase, for a small retreat community.
+Native apps may follow after real use (SwiftUI scaffold parked in `ios/`). See [SPEC.md](SPEC.md).
 
 ## Running it locally
 
-Needs Docker (for the local Supabase stack) and pnpm.
+Needs Docker (for the local Supabase stack), Node 24 and pnpm.
 
 ```sh
-supabase start                 # Postgres, Auth, Studio; applies migrations + seed
-cd app && cp .env.example .env # fill in the URL and anon key that supabase start printed
+supabase start                     # Postgres, Auth, Studio, Mailpit; applies migrations + seed
+cd web
+cp .env.example .env               # paste the anon key supabase start printed
 pnpm install
-pnpm start                     # then i / a, or scan the QR code
+pnpm dev                           # http://localhost:3000, best in a phone-sized viewport
 ```
 
-`supabase start` prints the API URL and anon key. On a simulator `http://127.0.0.1:54321`
-works; on a physical device replace it with your machine's LAN IP, because the phone
-resolves localhost to itself.
+Tests, from `web/` (with the stack running):
 
-Studio runs at http://127.0.0.1:54323 and the local mailbox (password resets, confirmations)
+```sh
+pnpm test                          # Vitest: data layer against the local stack, no mocks
+pnpm exec playwright install webkit # once
+pnpm e2e                           # Playwright: user flows on an iPhone viewport in WebKit
+supabase test db                   # pgTAP, from the repo root
+```
+
+The Vitest suite reads the anon key from `supabase status` unless `SUPABASE_ANON_KEY` is set, and
+reads the six-digit sign-in codes out of Mailpit.
+
+`pnpm build` runs `nuxt generate`; `.output/public` is what Cloudflare Pages serves.
+
+### Design tokens
+
+`design/tokens.json` is the single source for colors, spacing, radii, type and motion. After editing
+it: `cd design && pnpm install && pnpm tokens`, which rewrites `web/app/assets/css/tokens.generated.css`
+(a Tailwind v4 `@theme`) and `ios/Trappist/UI/Theme/Tokens.generated.swift`. Never edit the generated
+files; CI checks they match.
+
+### iOS (parked)
+
+Needs Xcode 26+ and XcodeGen (`brew install xcodegen`). From `ios/`: copy
+`Config/Secrets.example.xcconfig` to `Config/Secrets.xcconfig`, run `xcodegen`, open
+`Trappist.xcodeproj`. The URL needs the `$()` trick in xcconfig (`http:/$()/127.0.0.1:54321`)
+because `//` starts a comment there. Rules in `ios/AGENTS.md`.
+
+### Local services
+
+Studio runs at http://127.0.0.1:54323 and the local mailbox (sign-in codes, confirmations)
 at http://127.0.0.1:54324.
 
 ### Invite codes
@@ -46,9 +74,17 @@ they stay on in the hosted project.
 ## Layout
 
 ```
-app/            Expo app (expo-router, TypeScript)
-  src/app/      routes — (auth) signed out, (app) signed in
-  src/theme/    design tokens, the only home for hex values and durations
-supabase/       migrations, seed, config
-docs/           DESIGN.md, MOTION.md, and the Stitch export
+web/                  the app: Nuxt 4 SPA + PWA (the reference for every platform)
+  app/pages/          screens
+  app/data/           framework-free data layer (Supabase client, auth); Vitest drives it
+  app/composables/    useBackend() and friends
+  app/assets/css/     Tailwind entry + generated token theme
+  tests/              Vitest against the local stack
+  e2e/                Playwright user flows
+ios/                  parked SwiftUI scaffold (XcodeGen), built out only if M7 says so
+design/               tokens.json + Style Dictionary build (web CSS + Swift)
+supabase/             migrations, seed, config, pgTAP tests
+docs/                 DESIGN.md, MOTION.md, parity.md (behavioral reference), Stitch export
 ```
+
+The Expo client that came before is on branch `archive/expo`.
