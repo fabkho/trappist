@@ -11,7 +11,7 @@ const AUTH_ROUTES = ['/sign-in', '/sign-up', '/verify']
 export default defineNuxtRouteMiddleware((to) => {
   // The design playground only exists in the dev server (see nuxt.config.ts) and
   // has nothing behind it, so it stays reachable signed out.
-  if (import.meta.dev && to.path === '/prototype') return
+  if (import.meta.dev && to.path.startsWith('/prototype')) return
 
   const session = useSessionStore()
   const isAuthRoute = AUTH_ROUTES.includes(to.path)

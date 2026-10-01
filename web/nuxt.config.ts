@@ -11,7 +11,7 @@ export default defineNuxtConfig({
   modules: [
     '@pinia/nuxt',
     '@vite-pwa/nuxt',
-    // The design playground (`/prototype`) is a dev tool: dropping the route
+    // The design playgrounds (`/prototype`, `/prototype-b`) are dev tools: dropping the route
     // keeps the page and everything under `components/proto/` out of the
     // production bundle, because nothing imports them any more.
     (_options, nuxt) => {
@@ -20,7 +20,7 @@ export default defineNuxtConfig({
         const strip = (list: typeof pages) => {
           for (let i = list.length - 1; i >= 0; i--) {
             const page = list[i]!
-            if (page.path === '/prototype') list.splice(i, 1)
+            if (page.path.startsWith('/prototype')) list.splice(i, 1)
             else if (page.children?.length) strip(page.children)
           }
         }
