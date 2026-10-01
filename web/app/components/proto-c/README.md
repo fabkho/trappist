@@ -1,0 +1,145 @@
+# Runde 2 — `proto-c`
+
+The final design playground: **`/prototype-c`**, header "Runde 2". Dev-only (routes
+starting with `/prototype` are stripped from the production build and pass the auth
+middleware). Dev server runs on <http://localhost:3002> — **never start, stop or
+restart it**.
+
+Earlier rounds live in `components/proto/` (prototype A) and `components/proto-b/`
+(prototype B). You may **import** from them; never edit them.
+
+---
+
+## 1. The decision this round is built on
+
+- **Palette: Bookretreats**, identical in all three variants (values come from
+  `components/proto/theme.ts`). Light only. Corners "Weich". Tab bar "Schwebend".
+- **Design language: prototype A's.** Prototype B's Glas/Magazin/Bento *screens*
+  were rejected — with one exception: the **Inbox keeps the Bento structure**
+  (summary tiles at the top, a requests tile with stacked avatars and inline
+  accept/later, conversations as compact tiles), restyled in each variant's
+  language and in the Bookretreats palette. No clay or sage tints.
+- Three variants, differing only in how much of the flyer ("Briefpapier")
+  language they carry:
+
+| | **V1 Klar** | **V2 Briefpapier** | **V3 Mitte** |
+|---|---|---|---|
+| Type | Newsreader + Manrope | Lora italic + Poppins | Lora italic + Poppins |
+| Prose | Manrope | Lora (serif letter) | Poppins |
+| Cards / fields | solid hairline + soft shadow | dashed hairline | solid hairline + soft shadow |
+| Chips | filled | outlined pill (selected = filled accentSoft) | filled |
+| List markers | number or none | ✦ | ✦ |
+| Overlines | plain, inkFaint | accent between hairlines | accent between hairlines |
+| Bow | never | above key titles | sign-in + wizard done only |
+| Callout | plain prose | left accent bar | bar only for "Über mich" |
+| Pinstripes | never | sparingly, top edge | never |
+
+## 2. How the variant reaches your screen
+
+`kit/Frame.vue` is the only place a variant enters the tree. It puts the palette
+and the fonts on the frame as CSS variables, sets `data-variant="v1|v2|v3"`, and
+**provides** the variant. The comparison view renders the same screen three times
+side by side, so there is no global variant — always read it from the injection:
+
+```ts
+import { useVariantClasses } from '~/components/proto-c/variants'
+
+const { variant, motifs, card, heading, prose } = useVariantClasses()
+// motifs.dashed · motifs.sparkle · motifs.ruledOverlines · motifs.outlinedChips
+// motifs.bow ('none' | 'signature' | 'always') · motifs.calloutBar ('none' | 'emphasis' | 'always')
+// motifs.pinstripes · motifs.italicHeadings · motifs.serifProse
+// card    → the resting card classes
+// heading → 'font-serif' / 'font-serif italic' for names, titles, headings
+// prose   → '' / 'font-serif leading-[26px]' for running text
+```
+
+`useVariant()` and `useMotifs()` exist too. **One component renders all three
+variants** — branch on the motifs, never write three components.
+
+## 3. Adding a screen (nobody edits a shared file)
+
+1. Put the component in `screens/<group>/MyScreen.vue`. It fills the frame: the
+   root is usually `<div class="flex h-full flex-col bg-surface">`, with
+   `pt-[70px]` under the status bar and `px-[20px]` screen margin.
+2. Register it in `screens/<group>/index.ts` — **your group's file only**:
+
+```ts
+import type { ScreenGroup } from '../../registry'
+import { withProps } from '../../registry'
+import MyScreen from './MyScreen.vue'
+
+export const group: ScreenGroup = {
+  key: 'karte',
+  title: 'Karte',
+  screens: [
+    { key: 'leer', title: 'Karte', state: 'ohne Mitglieder', component: MyScreen },
+    // one component in several states:
+    { key: 'voll', title: 'Karte', state: 'acht Mitglieder',
+      component: withProps(MyScreen, { state: 'voll' }) },
+  ],
+}
+
+export default group
+```
+
+`ScreenEntry = { key, title, state, component }` — `title` is the screen's name,
+`state` the state drawn in that frame; both show above the frame and in the
+comparison dropdown. `app/pages/prototype-c.vue` imports the five group files
+(`anmeldung`, `assistent`, `karte`, `inbox`, `profil`) and renders what they hold,
+in that order. Do not touch the page, `variants.ts`, `registry.ts` or `kit/`
+unless you are adding something every group needs — and say so if you do.
+
+## 4. The kit — `components/proto-c/kit/`
+
+Use these instead of rolling your own; every one renders correctly in all three
+variants.
+
+- **`Frame.vue`** `variant, label?, caption?` — device window 393 × 852, draws the
+  status bar, provides the variant. Only the page uses it.
+- **`StatusBar.vue`** — iOS status bar; `Frame` already renders it.
+- **`NavBar.vue`** `title, large?=true, back?, sub?, bow?, signature?` — large title
+  on root tabs, inline title with back chevron otherwise; slot `trailing`.
+- **`TabBar.vue`** `active, unread?, locked?` — floating pill Karte · Inbox · Profil;
+  `locked` (array of keys) is the profile gate.
+- **`Button.vue`** `tone?='primary'|'secondary'|'tertiary'|'destructive', busy?, disabled?, block?=true`.
+- **`TextField.vue`** `label?, value?, placeholder?, state?='rest'|'focus'|'error'|'disabled', hint?, error?, multiline?`.
+- **`CodeInput.vue`** `value?, state?='rest'|'focus'|'error'` — six cells over one field.
+- **`Checkbox.vue`** `checked?` + label slot.
+- **`Chip.vue`** `selected?, floating?`.
+- **`Card.vue`** `flush?` — resting surface for grouped content.
+- **`Tile.vue`** `tone?='plain'|'accent'|'quiet', flush?` — the Bento inbox unit.
+- **`Avatar.vue`** `member, size?='xs'|'sm'|'md'|'lg'|'xl'|number, ring?='none'|'surface'|'accent'`.
+- **`Sheet.vue`** `scrim?=true` — bottom sheet with grabber; put it after the screen it covers.
+- **`Overline.vue`** `center?` — section mark.
+- **`Callout.vue`** `lead?, emphasis?, tone?` — quoted passage; `emphasis` = V3 gives it the bar too.
+- **`Bow.vue`** `signature?, size?` — `<Bow signature />` only on sign-in and the wizard's done screen.
+- **`SparkleList.vue`** `gap?` + **`SparkleItem.vue`** `index?` — ✦ list (numbers in V1 when `index` is set).
+- **`EmptyState.vue`** `icon?, title, text?` + action slot.
+
+Icons: `import Icon from '~/components/proto/Icon.vue'` — one monochrome 24 px set,
+`name` + `size` + `stroke`. No emoji, no second icon style.
+
+## 5. Mock data
+
+- `components/proto/data.ts` — members with portraits, `weekends`, `genres`,
+  `requests`, `threads`, `chat`, `mapPins`, `mapPlaces`, `byId()`.
+- `components/proto-c/data.ts` — this round's extras: `me` (Lena Sommer, 29,
+  Frankfurt — the signed-in member), `myEmail`, `inviteCode`, `organizer`,
+  `privacyUrl`. Add what your group needs here; do not duplicate `proto/data.ts`.
+
+## 6. Copy
+
+German, informal **du**, warm, short, no exclamation marks, **no emoji**.
+Sentences, not fragments, for empty states and errors. "Mitglied", never "User";
+"Wochenenden"; the organizer by name. Where a screen exists in the app, use its
+real copy: `app/copy/de.ts` for sentences, `app/data/auth.ts` for error sentences.
+See `docs/DESIGN.md` §8 and `SPEC.md` §4.
+
+## 7. Two practical notes
+
+- **Tailwind only rescans on a CSS change.** If you add a class the project has
+  never used (`text-[34px]`, `bg-ink/35`, …) and it does not take effect, run
+  `touch web/app/assets/css/main.css` — the running dev server then rebuilds the
+  stylesheet. Never restart the server.
+- Fonts are imported once by the page (`~/components/proto/fonts`); do not import
+  Fontsource CSS in a screen, and do not add packages.
