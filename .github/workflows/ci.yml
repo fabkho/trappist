@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database:
+    name: database rules (pgTAP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.115.0 # pinned: "latest" resolves via the GitHub API and gets rate-limited; matches local
+
+      # Migrations and seed apply on start; the runner's Docker is what the
+      # local stack runs on too.
+      - name: Start Supabase
+        run: supabase start
+
+      - name: Database rules (pgTAP)
+        run: supabase test db
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop --no-backup
+
+  tokens:
+    name: design tokens are generated, not hand-edited
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: design/pnpm-lock.yaml
+
+      - name: Regenerate
+        working-directory: design
+        run: pnpm install --frozen-lockfile && pnpm tokens
+
+      - name: Generated files match tokens.json
+        run: git diff --exit-code -- ios/Trappist/UI/Theme/Tokens.generated.swift
+
+  # iOS build and tests run locally for now: this repo is private, and macOS runner
+  # minutes count 10x against the free allowance. Add an iOS job before TestFlight (#29).
