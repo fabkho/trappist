@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import Avatar from './Avatar.vue'
+import Callout from './Callout.vue'
+import Overline from './Overline.vue'
 import TabBar from './TabBar.vue'
 import { byId, requests, threads } from './data'
+import { useStilClasses } from './stil'
 
 // Inbox: Anfragen zuerst (sie verlangen eine Entscheidung), darunter die Gespräche.
 defineProps<{ tabBar: string }>()
+
+const { brief, card, heading } = useStilClasses()
 </script>
 
 <template>
@@ -13,30 +18,27 @@ defineProps<{ tabBar: string }>()
       <!-- Large Title -->
       <header class="px-[20px] pt-[70px] pb-md">
         <div class="flex items-end justify-between">
-          <h1 class="font-serif text-display tracking-display font-medium text-ink">Inbox</h1>
+          <h1 class="text-display tracking-display font-medium text-ink" :class="heading">Inbox</h1>
           <span class="pb-[6px] text-caption tabular-nums text-ink-muted">3 neu</span>
         </div>
       </header>
 
       <!-- Anfragen -->
       <section class="px-[20px]">
-        <div class="flex items-center gap-sm">
-          <p class="text-overline font-semibold tracking-overline text-ink-faint uppercase">Anfragen</p>
+        <div class="flex items-center gap-sm" :class="brief ? 'pr-[2px]' : ''">
+          <Overline class="min-w-0" :class="brief ? 'flex-1' : ''">Anfragen</Overline>
           <span
-            class="flex h-[18px] min-w-[18px] items-center justify-center rounded-pill bg-accent-soft px-[5px] text-[11px] font-semibold tabular-nums text-on-accent-soft"
+            class="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-pill px-[5px] text-[11px] font-semibold tabular-nums"
+            :class="brief ? 'border border-accent text-accent' : 'bg-accent-soft text-on-accent-soft'"
             >{{ requests.length }}</span
           >
         </div>
 
-        <article
-          v-for="request in requests"
-          :key="request.memberId"
-          class="mt-sm rounded-lg border-[0.5px] border-outline/40 bg-surface-lowest p-card shadow-card"
-        >
+        <article v-for="request in requests" :key="request.memberId" class="mt-sm p-card" :class="card">
           <div class="flex items-center gap-md">
             <Avatar :member="byId(request.memberId)" :size="56" />
             <div class="min-w-0">
-              <p class="truncate font-serif text-heading font-semibold text-ink">
+              <p class="truncate text-heading font-semibold text-ink" :class="heading">
                 {{ byId(request.memberId).short }}
               </p>
               <p class="truncate text-caption tabular-nums text-ink-muted">
@@ -45,7 +47,7 @@ defineProps<{ tabBar: string }>()
             </div>
           </div>
 
-          <p class="mt-sm text-body text-ink-muted">{{ request.note }}</p>
+          <Callout class="mt-sm block" tone="muted">{{ request.note }}</Callout>
 
           <div class="mt-md flex items-center gap-sm">
             <button
@@ -61,13 +63,14 @@ defineProps<{ tabBar: string }>()
 
       <!-- Nachrichten -->
       <section class="mt-xl px-[20px]">
-        <p class="text-overline font-semibold tracking-overline text-ink-faint uppercase">Nachrichten</p>
+        <Overline>Nachrichten</Overline>
 
-        <div class="mt-sm overflow-hidden rounded-lg border-[0.5px] border-outline/40 bg-surface-lowest shadow-card">
+        <div class="mt-sm overflow-hidden" :class="card">
           <div
             v-for="thread in threads"
             :key="thread.memberId"
-            class="flex min-h-[76px] items-center gap-md border-b-[1px] border-surface-low px-card py-[12px] last:border-0"
+            class="flex min-h-[76px] items-center gap-md px-card py-[12px] last:border-0"
+            :class="brief ? 'border-b-[0.5px] border-outline/60' : 'border-b-[1px] border-surface-low'"
           >
             <span class="relative shrink-0">
               <Avatar :member="byId(thread.memberId)" :size="56" />
@@ -78,7 +81,7 @@ defineProps<{ tabBar: string }>()
             </span>
             <div class="min-w-0 flex-1">
               <div class="flex items-baseline justify-between gap-sm">
-                <p class="truncate font-serif text-heading font-semibold text-ink">
+                <p class="truncate text-heading font-semibold text-ink" :class="heading">
                   {{ byId(thread.memberId).short }}
                 </p>
                 <span class="shrink-0 text-caption tabular-nums text-ink-faint">{{ thread.time }}</span>

@@ -2,10 +2,13 @@
 import Avatar from './Avatar.vue'
 import Icon from './Icon.vue'
 import { byId, chat } from './data'
+import { useStilClasses } from './stil'
 
 // Chat: Blasen nach DESIGN.md §6 (eigene in accent, fremde in surfaceLow, 78 %
 // Maximalbreite) und die Nummernkarte als einziges Card-Element im Verlauf.
 const member = byId('mia')
+
+const { brief, card, heading } = useStilClasses()
 </script>
 
 <template>
@@ -16,7 +19,7 @@ const member = byId('mia')
     >
       <span class="flex size-11 items-center justify-center text-ink"><Icon name="chevronLeft" :size="24" /></span>
       <Avatar :member="member" :size="32" />
-      <p class="font-serif text-heading font-semibold text-ink">{{ member.short }}</p>
+      <p class="text-heading font-semibold text-ink" :class="heading">{{ member.short }}</p>
       <span class="ml-auto flex size-11 items-center justify-center text-ink-muted"
         ><Icon name="more" :size="22"
       /></span>
@@ -48,17 +51,24 @@ const member = byId('mia')
 
         <!-- Nummer teilen -->
         <div v-else class="flex" :class="bubble.mine ? 'justify-end' : 'justify-start'">
-          <div
-            class="w-[78%] rounded-lg border-[0.5px] border-outline/40 bg-surface-lowest p-card text-center shadow-card"
-          >
+          <div class="w-[78%] p-card text-center" :class="card">
             <span
-              class="mx-auto flex size-11 items-center justify-center rounded-pill bg-accent-soft text-on-accent-soft"
+              class="mx-auto flex size-11 items-center justify-center rounded-pill"
+              :class="brief ? 'border border-accent text-accent' : 'bg-accent-soft text-on-accent-soft'"
             >
               <Icon name="phone" :size="20" />
             </span>
             <p class="mt-sm text-caption text-ink-muted">Nummer teilen</p>
-            <p class="mt-[2px] text-body font-semibold tabular-nums text-ink">{{ bubble.number }}</p>
-            <div class="mt-sm flex items-center justify-center gap-md border-t-[0.5px] border-outline/40 pt-sm">
+            <p
+              class="mt-[2px] text-body font-semibold tabular-nums"
+              :class="brief ? 'text-accent' : 'text-ink'"
+            >
+              {{ bubble.number }}
+            </p>
+            <div
+              class="mt-sm flex items-center justify-center gap-md pt-sm"
+              :class="brief ? 'border-t border-dashed border-outline' : 'border-t-[0.5px] border-outline/40'"
+            >
               <button type="button" class="flex h-11 items-center gap-[6px] px-sm text-label font-medium text-accent">
                 <Icon name="copy" :size="18" />
                 Kopieren

@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import Bow from './Bow.vue'
 import Chip from './Chip.vue'
 import Icon from './Icon.vue'
+import Overline from './Overline.vue'
 import { genres } from './data'
+import { useStilClasses } from './stil'
 
 // Profil-Assistent, Schritt 5 von 8: die Top 3. Ein Feld steht im Fokus, eines
 // zeigt den Fehlerzustand, damit beide Input-States sichtbar sind (DESIGN.md §6).
@@ -11,13 +14,19 @@ const books = [
   { n: 3, title: 'Die Mittagsfrau', author: '', state: 'error' as const },
 ]
 
+const { brief, heading } = useStilClasses()
+
+// Briefpapier: ruhende Felder werden zu gestrichelten Karten, Fokus und Fehler
+// bleiben solide, damit der Zustand lesbar bleibt.
 const field = (state: 'rest' | 'focus' | 'error') => [
   'flex h-[46px] w-full items-center rounded-md bg-surface-lowest px-input-h text-body',
   state === 'focus'
     ? 'border-[1.5px] border-accent'
     : state === 'error'
       ? 'border-[1.5px] border-error'
-      : 'border-[0.5px] border-outline',
+      : brief.value
+        ? 'border border-dashed border-outline'
+        : 'border-[0.5px] border-outline',
 ]
 
 const steps = [1, 2, 3, 4, 5, 6, 7, 8]
@@ -43,8 +52,11 @@ const steps = [1, 2, 3, 4, 5, 6, 7, 8]
         />
       </div>
 
-      <h1 class="mt-lg font-serif text-title font-medium text-ink">Deine Top 3</h1>
-      <p class="mt-sm text-body text-ink-muted">
+      <Bow v-if="brief" :size="30" class="mt-lg mb-[2px] block" />
+      <h1 class="text-title font-medium text-ink" :class="[heading, brief ? 'mt-[2px]' : 'mt-lg']">
+        Deine Top 3
+      </h1>
+      <p class="mt-sm text-body text-ink-muted" :class="brief ? 'font-serif leading-[26px]' : ''">
         Drei Bücher, die du immer wieder empfiehlst. Sie stehen ganz oben auf deinem Profil.
       </p>
     </header>
@@ -52,9 +64,7 @@ const steps = [1, 2, 3, 4, 5, 6, 7, 8]
     <!-- Inhalt scrollt unter der fixierten Aktion. -->
     <div class="flex-1 overflow-y-auto px-[20px] pt-lg pb-[40px]">
       <div v-for="book in books" :key="book.n" class="mb-lg">
-        <p class="mb-[6px] text-overline font-semibold tracking-overline text-ink-faint uppercase">
-          Buch {{ book.n }}
-        </p>
+        <Overline class="mb-[6px]">Buch {{ book.n }}</Overline>
         <div :class="field(book.state === 'focus' ? 'focus' : 'rest')">
           <span class="truncate" :class="book.title ? 'text-ink' : 'text-ink-faint'">{{
             book.title || 'Titel'
@@ -72,8 +82,11 @@ const steps = [1, 2, 3, 4, 5, 6, 7, 8]
       </div>
 
       <div class="mb-lg">
-        <p class="mb-[6px] text-overline font-semibold tracking-overline text-ink-faint uppercase">Nicht meins</p>
-        <div class="flex h-[76px] w-full items-start rounded-md border-[0.5px] border-outline bg-surface-lowest px-input-h py-input-v text-body">
+        <Overline class="mb-[6px]">Nicht meins</Overline>
+        <div
+          class="flex h-[76px] w-full items-start rounded-md bg-surface-lowest px-input-h py-input-v text-body"
+          :class="brief ? 'border border-dashed border-outline' : 'border-[0.5px] border-outline'"
+        >
           <span class="text-ink">Thriller mit Serienmördern, Ratgeber über Produktivität</span>
         </div>
         <p class="mt-[6px] text-caption text-ink-faint">
@@ -82,9 +95,7 @@ const steps = [1, 2, 3, 4, 5, 6, 7, 8]
       </div>
 
       <div>
-        <p class="mb-[10px] text-overline font-semibold tracking-overline text-ink-faint uppercase">
-          Lieblingsgenre
-        </p>
+        <Overline class="mb-[10px]">Lieblingsgenre</Overline>
         <div class="flex flex-wrap gap-sm">
           <Chip v-for="genre in genres" :key="genre" :selected="genre === 'Literarische Fiktion'">{{
             genre
