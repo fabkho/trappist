@@ -13,7 +13,9 @@ import {
 /**
  * Signing in is the same six-digit code as signing up (spec 4.1 U4). The rule
  * worth holding onto is that it must never quietly create an account: the
- * invite code is the only door in.
+ * invite code is the only door in. The entry screen asks for the address alone,
+ * so this call is also what decides whether a member is signing in or about to
+ * sign up.
  */
 describe('signing in with a mailed code', () => {
   let member: Member
@@ -22,15 +24,13 @@ describe('signing in with a mailed code', () => {
     member = await signUpMember('Ida Testerin')
   })
 
-  it('turns an address with no account into an invitation to sign up', async () => {
+  it('sends an address with no account on to signup instead of failing', async () => {
     const email = uniqueEmail('stranger')
     const auth = createAuth(newClient())
 
-    const { error } = await auth.requestSignInCode(email)
-
-    expect(error).toBe(
-      'Zu dieser E-Mail gibt es noch kein Konto. Registriere dich mit deinem Einladungscode.',
-    )
+    // Not an error a member reads: the screen moves her to the invite-code step
+    // (spec 4.1 U1), and nothing has been created on the way there.
+    expect(await auth.requestCode(email)).toEqual({ kind: 'unknownEmail' })
     expect(await accountExists(email)).toBe(false)
   })
 
@@ -39,7 +39,7 @@ describe('signing in with a mailed code', () => {
     const auth = createAuth(client)
 
     await emailCooldown()
-    expect(await auth.requestSignInCode(member.email)).toEqual({ error: null })
+    expect(await auth.requestCode(member.email)).toEqual({ kind: 'sent' })
     expect(await auth.verifyCode(member.email, await readMailedCode(member.email))).toEqual({
       error: null,
     })
@@ -53,7 +53,7 @@ describe('signing in with a mailed code', () => {
     const auth = createAuth(client)
 
     await emailCooldown()
-    await auth.requestSignInCode(member.email)
+    await auth.requestCode(member.email)
     const mailed = await readMailedCode(member.email)
 
     const { error } = await auth.verifyCode(member.email, mistype(mailed))
@@ -67,11 +67,12 @@ describe('signing in with a mailed code', () => {
     const auth = createAuth(newClient())
 
     await emailCooldown()
-    expect(await auth.requestSignInCode(member.email)).toEqual({ error: null })
+    expect(await auth.requestCode(member.email)).toEqual({ kind: 'sent' })
 
     // The verify screen's resend button, tapped again straight away.
-    const { error } = await auth.requestSignInCode(member.email)
-
-    expect(error).toBe('Zu viele Versuche. Bitte warte einen Moment.')
+    expect(await auth.requestCode(member.email)).toEqual({
+      kind: 'error',
+      message: 'Zu viele Versuche. Bitte warte einen Moment.',
+    })
   })
 })

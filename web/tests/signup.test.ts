@@ -3,6 +3,7 @@ import { createAuth } from '@/data/auth'
 import {
   accountExists,
   createInviteCode,
+  emailCooldown,
   inviteCodeUses,
   mailCount,
   newClient,
@@ -23,7 +24,7 @@ describe('signup with an invite code', () => {
     const client = newClient()
     const auth = createAuth(client)
 
-    expect(await auth.requestSignUpCode({ email, name: 'Ida Testerin', inviteCode: code })).toEqual({
+    expect(await auth.requestSignUpCode({ email, inviteCode: code, acceptedTerms: true })).toEqual({
       error: null,
     })
 
@@ -33,15 +34,52 @@ describe('signup with an invite code', () => {
     expect(data.user?.email).toBe(email)
 
     // The trigger's side of the bargain, seen through the API the app uses: a
-    // profile under the name given at signup, not yet complete.
+    // profile that records the accepted terms and is waiting for the wizard —
+    // signup asks for no name (#7) and nothing is complete yet.
     const { data: profile } = await client
       .from('profiles')
-      .select('name, role, completed_at')
+      .select('name, role, completed_at, terms_accepted_at')
       .eq('id', data.user!.id)
       .single()
-    expect(profile).toEqual({ name: 'Ida Testerin', role: 'member', completed_at: null })
+    expect(profile).toMatchObject({ name: null, role: 'member', completed_at: null })
+    expect(profile?.terms_accepted_at).toBeTruthy()
 
     expect(await inviteCodeUses(code)).toBe(1)
+  })
+
+  it('mails another code when the member asks again from the verify screen', async () => {
+    const code = await createInviteCode({ maxUses: 1 })
+    const email = uniqueEmail('signup-resend')
+    const client = newClient()
+    const auth = createAuth(client)
+
+    await auth.requestSignUpCode({ email, inviteCode: code, acceptedTerms: true })
+
+    // Asking for the first code already created the account, so resending is
+    // the plain sign-in request in both flows — there is no second signup.
+    await emailCooldown()
+    expect(await auth.requestCode(email)).toEqual({ kind: 'sent' })
+
+    expect(await auth.verifyCode(email, await readMailedCode(email))).toEqual({ error: null })
+    const { data } = await client.auth.getUser()
+    expect(data.user?.email).toBe(email)
+  })
+
+  it('refuses a signup nobody agreed to, without mailing or creating anything', async () => {
+    const code = await createInviteCode({ maxUses: 1 })
+    const email = uniqueEmail('no-terms')
+    const auth = createAuth(newClient())
+
+    const { error } = await auth.requestSignUpCode({
+      email,
+      inviteCode: code,
+      acceptedTerms: false,
+    })
+
+    expect(error).toBe('Bitte akzeptiere die Nutzungsbedingungen und die Datenschutzerklärung.')
+    expect(await accountExists(email)).toBe(false)
+    expect(await mailCount(email)).toBe(0)
+    expect(await inviteCodeUses(code)).toBe(0)
   })
 
   it('refuses a code nobody handed out, without mailing or creating anything', async () => {
@@ -50,8 +88,8 @@ describe('signup with an invite code', () => {
 
     const { error } = await auth.requestSignUpCode({
       email,
-      name: 'Mallory',
       inviteCode: 'NOSUCHCODE',
+      acceptedTerms: true,
     })
 
     expect(error).toBe('Diesen Einladungscode kennen wir nicht.')
@@ -64,7 +102,11 @@ describe('signup with an invite code', () => {
     const email = uniqueEmail('expired-code')
     const auth = createAuth(newClient())
 
-    const { error } = await auth.requestSignUpCode({ email, name: 'Mallory', inviteCode: code })
+    const { error } = await auth.requestSignUpCode({
+      email,
+      inviteCode: code,
+      acceptedTerms: true,
+    })
 
     // The pre-flight only ever learns whether a code is usable — deliberately,
     // so the endpoint cannot be used to probe the code table. Expired, used up
@@ -79,7 +121,11 @@ describe('signup with an invite code', () => {
     const email = uniqueEmail('exhausted-code')
     const auth = createAuth(newClient())
 
-    const { error } = await auth.requestSignUpCode({ email, name: 'Mallory', inviteCode: code })
+    const { error } = await auth.requestSignUpCode({
+      email,
+      inviteCode: code,
+      acceptedTerms: true,
+    })
 
     expect(error).toBe('Diesen Einladungscode kennen wir nicht.')
     expect(await accountExists(email)).toBe(false)
@@ -90,7 +136,11 @@ describe('signup with an invite code', () => {
     const email = uniqueEmail('missing-code')
     const auth = createAuth(newClient())
 
-    const { error } = await auth.requestSignUpCode({ email, name: 'Mallory', inviteCode: '   ' })
+    const { error } = await auth.requestSignUpCode({
+      email,
+      inviteCode: '   ',
+      acceptedTerms: true,
+    })
 
     expect(error).toBeTruthy()
     expect(await accountExists(email)).toBe(false)

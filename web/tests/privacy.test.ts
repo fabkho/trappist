@@ -42,6 +42,7 @@ describe('one member looking at another', () => {
       'invite_code_id',
       'name',
       'role',
+      'terms_accepted_at',
       'updated_at',
     ])
 
