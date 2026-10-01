@@ -54,7 +54,7 @@ for Android. Rules in `ios/AGENTS.md`.
   expiry/uses). Prevents fake accounts. No name is asked here; the profile wizard collects it.
 - U3 Accept the privacy policy on signup. Trappist has no terms of use of its own yet, so the
   checkbox promises only what exists; its own Terms and Privacy pages arrive with #22 and the terms
-  join the checkbox then. Enforced and recorded by the database (`profiles.terms_accepted_at`),
+  join the checkbox then. Enforced and recorded by the database (`accounts.terms_accepted_at`),
   never by the client alone.
 - U4 Nothing to reset: signing in on a new phone is the same six-digit code. The address is the account.
 - U5 Map/Inbox are **locked until profile is complete** (required fields below).
@@ -108,9 +108,11 @@ for Android. Rules in `ios/AGENTS.md`.
 ## 5. Data Model (Postgres / Supabase)
 
 ```
+accounts        id (=auth.users.id), role ('member'|'admin'), invite_code_id,
+                terms_accepted_at, created_at   -- private: own row + admins
 profiles        id (=auth.users.id), name, age, city, lat, lng, jitter_lat, jitter_lng,
-                genre, bio, avatar_path, phone (private), role ('member'|'admin'),
-                terms_accepted_at, completed_at, created_at, updated_at
+                genre, bio, avatar_path, phone (private), completed_at,
+                created_at, updated_at
 books           id, profile_id, kind ('top'|'hate'), position 1..3, title, author
 weekends        id, title, starts_on, ends_on, location, is_active
 profile_weekends profile_id, weekend_id
@@ -125,6 +127,8 @@ reports         id, reporter_id, reported_id, reason, created_at, resolved_at
 ```
 
 Row-Level Security (all tables):
+- `accounts` holds what a member may do and how she got in, so it is never readable by other
+  members — only by its owner and by admins, and only `role` is ever writable (admins only).
 - Members read `profiles` except blocked/blocking pairs; `phone` column never exposed via select (view `public_profiles`).
 - `messages` readable/writable only by the two participants of an accepted connection.
 - Admin role via JWT claim; admin tables locked to admin.

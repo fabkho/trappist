@@ -78,7 +78,7 @@ signs up like any member, then someone with dashboard access promotes her from t
 (or `psql`), which runs without a member's token and is therefore trusted:
 
 ```sql
-update public.profiles set role = 'admin'
+update public.accounts set role = 'admin'
 where id = (select id from auth.users where email = 'organizer@example.com');
 ```
 

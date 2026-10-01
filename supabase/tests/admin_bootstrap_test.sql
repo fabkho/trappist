@@ -5,6 +5,11 @@
 -- member holding an anon or authenticated token must never be able to promote
 -- anyone. The member assertions act as a real member: `set local role
 -- authenticated` with a jwt claim, never as the owner.
+--
+-- The role lives on `public.accounts` now, which gives a member two walls to
+-- fail at: RLS, which never matches her row for an update, and the guard behind
+-- it, which is what still holds when RLS does not — inside a security-definer
+-- function the caller runs as the table owner.
 
 begin;
 select plan(9);
@@ -36,15 +41,15 @@ select tests.signup('ida@example.com',  '{"name":"Ida","invite_code":"ROLES"}'::
 -- No JWT at all: a migration, psql, the SQL editor. This is how the first
 -- admin is made (README).
 select lives_ok(
-  format($$ update public.profiles set role = 'admin' where id = %L $$, :'nina_id'),
+  format($$ update public.accounts set role = 'admin' where id = %L $$, :'nina_id'),
   'a server-side context without a JWT can make the first admin');
-select is((select role from public.profiles where id = :'nina_id'), 'admin',
+select is((select role from public.accounts where id = :'nina_id'), 'admin',
   'the first admin holds the role');
 
 -- service_role: an Edge Function or admin script with the secret key.
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 select lives_ok(
-  format($$ update public.profiles set role = 'admin' where id = %L $$, :'ida_id'),
+  format($$ update public.accounts set role = 'admin' where id = %L $$, :'ida_id'),
   'a service_role request can set a role');
 select set_config('request.jwt.claims', '', true);
 
@@ -54,27 +59,26 @@ select set_config('request.jwt.claims',
   json_build_object('sub', :'rosa_id', 'role', 'authenticated')::text, true);
 set local role authenticated;
 
-select throws_ok(
-  $$ update public.profiles set role = 'admin' where id = auth.uid() $$,
-  'role_change_forbidden', 'a member cannot promote themselves');
-
--- Another member's row is out of reach by RLS before the guard is consulted;
--- what matters is that the role does not move.
-update public.profiles set role = 'admin' where id = :'mira_id';
+-- Her own row is out of reach by RLS too: no update policy matches a member, so
+-- this is not an error but a no-op. The role not moving is the assertion.
+update public.accounts set role = 'admin' where id = auth.uid();
+update public.accounts set role = 'admin' where id = :'mira_id';
 reset role;
-select is((select role from public.profiles where id = :'mira_id'), 'member',
+select is((select role from public.accounts where id = :'rosa_id'), 'member',
+  'a member cannot promote themselves');
+select is((select role from public.accounts where id = :'mira_id'), 'member',
   'a member cannot promote someone else');
 
 -- The guard reads the request's claims, not the database role, so a member
 -- request stays untrusted even inside a function that runs as the owner.
 select throws_ok(
-  format($$ update public.profiles set role = 'admin' where id = %L $$, :'rosa_id'),
+  format($$ update public.accounts set role = 'admin' where id = %L $$, :'rosa_id'),
   'role_change_forbidden', 'a member request is refused even when running as the owner');
 
 -- A token without a role claim is not mistaken for a server-side context.
 select set_config('request.jwt.claims', json_build_object('sub', :'rosa_id')::text, true);
 select throws_ok(
-  format($$ update public.profiles set role = 'admin' where id = %L $$, :'rosa_id'),
+  format($$ update public.accounts set role = 'admin' where id = %L $$, :'rosa_id'),
   'role_change_forbidden', 'claims without a role are not trusted');
 
 -- ------------------------------------------------------------------ admins
@@ -84,10 +88,10 @@ select set_config('request.jwt.claims',
 set local role authenticated;
 
 select lives_ok(
-  format($$ update public.profiles set role = 'admin' where id = %L $$, :'mira_id'),
+  format($$ update public.accounts set role = 'admin' where id = %L $$, :'mira_id'),
   'an admin can promote a member');
 reset role;
-select is((select role from public.profiles where id = :'mira_id'), 'admin',
+select is((select role from public.accounts where id = :'mira_id'), 'admin',
   'the promoted member holds the role');
 
 select * from finish();

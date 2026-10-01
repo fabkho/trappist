@@ -31,7 +31,7 @@ select tests.signup('nina@example.com', '{"name":"Nina","invite_code":"WKND"}'::
 select tests.signup('rosa@example.com', '{"name":"Rosa","invite_code":"WKND"}'::jsonb) as rosa_id \gset
 select tests.signup('mira@example.com', '{"name":"Mira","invite_code":"WKND"}'::jsonb) as mira_id \gset
 
-update public.profiles set role = 'admin' where id = :'admin_id';
+update public.accounts set role = 'admin' where id = :'admin_id';
 
 insert into public.weekends (id, title, starts_on, ends_on, location, is_active) values
   ('11111111-1111-1111-1111-111111111111', 'Testwochenende Aktiv',   '2026-05-01', '2026-05-03', 'Eifel',  true),

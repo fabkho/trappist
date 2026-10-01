@@ -34,15 +34,22 @@ describe('signup with an invite code', () => {
     expect(data.user?.email).toBe(email)
 
     // The trigger's side of the bargain, seen through the API the app uses: a
-    // profile that records the accepted terms and is waiting for the wizard —
-    // signup asks for no name (#7) and nothing is complete yet.
+    // profile waiting for the wizard — signup asks for no name (#7) and nothing
+    // is complete yet — and an account that records the consent.
     const { data: profile } = await client
       .from('profiles')
-      .select('name, role, completed_at, terms_accepted_at')
+      .select('name, completed_at')
       .eq('id', data.user!.id)
       .single()
-    expect(profile).toMatchObject({ name: null, role: 'member', completed_at: null })
-    expect(profile?.terms_accepted_at).toBeTruthy()
+    expect(profile).toEqual({ name: null, completed_at: null })
+
+    const { data: account } = await client
+      .from('accounts')
+      .select('role, terms_accepted_at')
+      .eq('id', data.user!.id)
+      .single()
+    expect(account?.role).toBe('member')
+    expect(account?.terms_accepted_at).toBeTruthy()
 
     expect(await inviteCodeUses(code)).toBe(1)
   })

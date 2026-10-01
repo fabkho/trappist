@@ -2,12 +2,13 @@
 --   supabase test db
 --
 -- The rules under test are the ones a broken client must not be able to talk
--- its way past: no account without a live code and accepted terms, codes cannot
--- be over-used, and members can neither read the code table nor promote
--- themselves.
+-- its way past: no account without a live code and accepted consent, codes
+-- cannot be over-used, members can neither read the code table nor promote
+-- themselves, and what an account is allowed to do is out of every member's
+-- reach — including its owner's.
 
 begin;
-select plan(20);
+select plan(28);
 
 create schema if not exists tests;
 
@@ -54,10 +55,15 @@ select is(
    join auth.users u on u.id = p.id where u.email = 'ida@example.com'),
   1, 'a profile row is created for the new user');
 
+select is(
+  (select count(*)::int from public.accounts a
+   join auth.users u on u.id = a.id where u.email = 'ida@example.com'),
+  1, 'an account row is created alongside it');
+
 select isnt(
-  (select terms_accepted_at from public.profiles p
-   join auth.users u on u.id = p.id where u.email = 'ida@example.com'),
-  null, 'accepting the terms is recorded on the profile (spec 4.1 U3)');
+  (select terms_accepted_at from public.accounts a
+   join auth.users u on u.id = a.id where u.email = 'ida@example.com'),
+  null, 'the accepted consent is recorded on the account (spec 4.1 U3)');
 
 select is((select uses from public.invite_codes where code = 'GOOD'), 1,
   'the code is consumed exactly once');
@@ -91,6 +97,17 @@ select throws_ok(
 select is((select count(*)::int from auth.users where email = 'mallory@example.com'), 0,
   'a rejected signup leaves no user behind');
 
+-- ---------------------------------------------------------------- table shape
+
+-- Every member reads every profile, so what decides what an account may do, and
+-- how it got in, must not be sitting there.
+select hasnt_column('public', 'profiles', 'role',
+  'the role is not on the profile every member can read');
+select hasnt_column('public', 'profiles', 'invite_code_id',
+  'nor the invite the member came in on');
+select hasnt_column('public', 'profiles', 'terms_accepted_at',
+  'nor the record of her consent');
+
 -- ------------------------------------------------------------------- RLS
 
 -- Read the id while still privileged, then drop to the member role: an
@@ -109,9 +126,27 @@ select is((select count(*)::int from public.profiles where id = auth.uid()), 1,
 select ok((select count(*) from public.profiles) >= 1,
   'a member can read other profiles too (blocking arrives in M4)');
 
+select is((select count(*)::int from public.accounts where id = auth.uid()), 1,
+  'a member can read her own account');
+
+select is((select count(*)::int from public.accounts where id <> auth.uid()), 0,
+  'and nobody else''s');
+
+-- No update policy matches a member, so this is a no-op rather than an error.
+-- The role not moving is the assertion; the guard behind RLS is #33's test.
+update public.accounts set role = 'admin' where id = auth.uid();
+select is((select role from public.accounts where id = auth.uid()), 'member',
+  'a member cannot promote themselves to admin');
+
+-- Not filtered away but refused outright: the update grant names `role` alone,
+-- so the columns a member must never touch fail on privilege.
 select throws_ok(
-  $$ update public.profiles set role = 'admin' where id = auth.uid() $$,
-  'role_change_forbidden', 'a member cannot promote themselves to admin');
+  $$ update public.accounts set invite_code_id = null where id = auth.uid() $$,
+  '42501', null, 'a member cannot rewrite the invite she came in on');
+
+select throws_ok(
+  $$ update public.accounts set terms_accepted_at = now() where id = auth.uid() $$,
+  '42501', null, 'a member cannot rewrite the record of her consent');
 
 -- Not "returns no rows" but "cannot reach the table at all": the grant is
 -- revoked, so this fails on privilege before RLS is ever consulted.
