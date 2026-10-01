@@ -59,6 +59,12 @@ Signup is gated on a code. `supabase/seed.sql` creates four for local use:
 | `ONCE` | single use, for testing exhaustion |
 | `ABGELAUFEN` | already expired, for testing the error |
 
+### Dev account
+
+The seed also creates a confirmed member, **`dev@trappist.local`**, so you can sign in without
+going through signup. Enter the address; the six-digit code arrives in Mailpit
+(http://127.0.0.1:54324). Her profile is empty, the same as a member who just joined.
+
 ### Against the hosted project
 
 ```sh
