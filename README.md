@@ -71,6 +71,22 @@ Region is `eu-central-1` (Frankfurt) per SPEC.md §7. Email confirmations are of
 (`supabase/config.toml`) so signup can be walked end to end without opening the mailbox;
 they stay on in the hosted project.
 
+### Making an admin
+
+Nobody can promote themselves, and the app has no button for the first admin. The organizer
+signs up like any member, then someone with dashboard access promotes her from the SQL editor
+(or `psql`), which runs without a member's token and is therefore trusted:
+
+```sql
+update public.profiles set role = 'admin'
+where id = (select id from auth.users where email = 'organizer@example.com');
+```
+
+From then on her own account may promote others (the admin screens arrive in M5). The rule lives in
+`supabase/migrations/20261001120000_admin_bootstrap.sql`: a role change is allowed for an admin,
+for a request with no JWT (SQL editor, migrations) and for the `service_role` key; any request
+carrying a member's or visitor's token is refused, even inside a security-definer function.
+
 ## Layout
 
 ```
