@@ -12,7 +12,9 @@ export type CodeRequest =
   | { kind: 'unknownEmail' }
   | { kind: 'error'; message: string }
 
-const TERMS_REQUIRED = 'Bitte akzeptiere die Nutzungsbedingungen und die Datenschutzerklärung.'
+// Only the privacy policy for now; Trappist's own terms of use arrive with its
+// legal pages (#22) and join the checkbox then.
+const TERMS_REQUIRED = 'Bitte stimm der Datenschutzerklärung zu.'
 
 /**
  * German messages for the failures a member can actually hit. The invite and

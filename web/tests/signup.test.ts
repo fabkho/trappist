@@ -76,7 +76,7 @@ describe('signup with an invite code', () => {
       acceptedTerms: false,
     })
 
-    expect(error).toBe('Bitte akzeptiere die Nutzungsbedingungen und die Datenschutzerklärung.')
+    expect(error).toBe('Bitte stimm der Datenschutzerklärung zu.')
     expect(await accountExists(email)).toBe(false)
     expect(await mailCount(email)).toBe(0)
     expect(await inviteCodeUses(code)).toBe(0)

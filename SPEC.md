@@ -52,8 +52,10 @@ for Android. Rules in `ios/AGENTS.md`.
   "sign in" and "sign up". Apple and Google follow later.
 - U2 An address with no account requires a valid **invite code** (admin-generated, optional
   expiry/uses). Prevents fake accounts. No name is asked here; the profile wizard collects it.
-- U3 Accept Terms & Privacy on signup. Enforced and recorded by the database
-  (`profiles.terms_accepted_at`), never by the client alone.
+- U3 Accept the privacy policy on signup. Trappist has no terms of use of its own yet, so the
+  checkbox promises only what exists; its own Terms and Privacy pages arrive with #22 and the terms
+  join the checkbox then. Enforced and recorded by the database (`profiles.terms_accepted_at`),
+  never by the client alone.
 - U4 Nothing to reset: signing in on a new phone is the same six-digit code. The address is the account.
 - U5 Map/Inbox are **locked until profile is complete** (required fields below).
 
@@ -133,7 +135,7 @@ Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write
 ## 6. Screens / Navigation
 
 ```
-(auth)   SignIn (email) → SignUp (invite code + terms; unknown email only) → Verify
+(auth)   SignIn (email) → SignUp (invite code + privacy consent; unknown email only) → Verify
 (onboarding) Profile wizard steps 0–7  → Done
 (tabs)   Map | Inbox | Profile
          Map → ProfileSheet

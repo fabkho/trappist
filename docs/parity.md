@@ -48,19 +48,21 @@ Flow: `web/e2e/auth.spec.ts`
 
 ### Sign-up  (web: `app/pages/sign-up.vue`)
 Purpose: the invite gate, reached only when the entered address has no account (spec 4.1 U2, U3). Asks for the
-invite code and the terms; no name — the profile wizard collects that (#7).
+invite code and the privacy consent; no name — the profile wizard collects that (#7).
 States: form · busy · error
 Actions → result:
 - "Code anfordern" with a live code and the box ticked → account created, code mailed → `/verify`
 - "Andere E-Mail" → the address is forgotten → `/sign-in`
 - opened without an address in the store (direct link, reload) → `/sign-in`
 Edge cases (exact copy):
-- box not ticked: "Bitte akzeptiere die Nutzungsbedingungen und die Datenschutzerklärung." — nothing is
-  created or mailed; the database refuses the same signup with `terms_required`
+- box not ticked: "Bitte stimm der Datenschutzerklärung zu." — nothing is created or mailed; the
+  database refuses the same signup with `terms_required`
 - unknown, expired or used-up code, all worded alike so the form cannot be used to probe the code table:
   "Diesen Einladungscode kennen wir nicht."
 - empty code: "Bitte gib deinen Einladungscode ein."
-- the terms links point at the bookretreats site until Trappist's own legal pages exist (#22)
+- the checkbox reads "Ich habe die Datenschutzerklärung gelesen und stimme ihr zu." and links
+  bookretreats.de/privacy in a new tab. Trappist has no terms of use yet; its own Terms and Privacy
+  pages arrive with #22 and the terms join the sentence then
 IDs: `signUp.inviteCode`, `signUp.terms`, `signUp.submit`, `signUp.error`, `signUp.changeEmail`
 Flow: `web/e2e/auth.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android

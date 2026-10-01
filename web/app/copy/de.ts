@@ -24,13 +24,13 @@ export const de = {
     inviteLabel: 'Einladungscode',
     invitePlaceholder: 'z. B. RETREAT26',
     inviteHint: 'Den Code bekommst du von der Organisatorin.',
-    // In pieces because two of them are links.
+    // In pieces because the middle one is a link. Trappist has no terms of use
+    // yet, so the checkbox covers the privacy policy alone; the terms join it
+    // with its own legal pages (#22).
     terms: {
-      before: 'Ich akzeptiere die ',
-      terms: 'Nutzungsbedingungen',
-      between: ' und die ',
+      before: 'Ich habe die ',
       privacy: 'Datenschutzerklärung',
-      after: '.',
+      after: ' gelesen und stimme ihr zu.',
     },
     submit: 'Code anfordern',
     changeEmail: 'Andere E-Mail',

@@ -9,9 +9,9 @@ const session = useSessionStore()
 const inviteCode = ref('')
 const acceptedTerms = ref(false)
 
-// Trappist's own legal pages are #22. Until they exist the checkbox links the
-// bookretreats site the retreats — and these members — come from.
-const TERMS_URL = 'https://bookretreats.de/imprint'
+// Trappist has no terms of use of its own yet (#22), and bookretreats' do not
+// govern this app — so the checkbox promises only what there is: the privacy
+// policy of the site these members come from.
 const PRIVACY_URL = 'https://bookretreats.de/privacy'
 
 async function submit() {
@@ -63,10 +63,6 @@ async function changeEmail() {
         />
         <span class="text-caption text-ink-muted">
           <span>{{ de.signUp.terms.before }}</span>
-          <a :href="TERMS_URL" target="_blank" rel="noopener" class="text-accent underline">
-            {{ de.signUp.terms.terms }}
-          </a>
-          <span>{{ de.signUp.terms.between }}</span>
           <a :href="PRIVACY_URL" target="_blank" rel="noopener" class="text-accent underline">
             {{ de.signUp.terms.privacy }}
           </a>
