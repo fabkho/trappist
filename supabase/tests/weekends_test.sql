@@ -20,7 +20,7 @@ declare v_id uuid := gen_random_uuid();
 begin
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
   values (v_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-          p_email, p_meta, now(), now());
+          p_email, '{"terms_accepted":true}'::jsonb || p_meta, now(), now());
   return v_id;
 end;
 $$;

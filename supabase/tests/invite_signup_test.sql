@@ -2,11 +2,12 @@
 --   supabase test db
 --
 -- The rules under test are the ones a broken client must not be able to talk
--- its way past: no account without a live code, codes cannot be over-used, and
--- members can neither read the code table nor promote themselves.
+-- its way past: no account without a live code and accepted terms, codes cannot
+-- be over-used, and members can neither read the code table nor promote
+-- themselves.
 
 begin;
-select plan(17);
+select plan(20);
 
 create schema if not exists tests;
 
@@ -31,13 +32,15 @@ update public.invite_codes set uses = 0 where code = 'LASTONE';
 -- ------------------------------------------------------------- signup trigger
 
 -- Stands in for what GoTrue inserts. The trigger reads raw_user_meta_data.
+-- Accepted terms are the default so every fixture reads like the signup form
+-- behaves; a test about the terms passes its own value and wins the merge.
 create or replace function tests.signup(p_email text, p_meta jsonb)
 returns uuid language plpgsql as $$
 declare v_id uuid := gen_random_uuid();
 begin
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
   values (v_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-          p_email, p_meta, now(), now());
+          p_email, '{"terms_accepted":true}'::jsonb || p_meta, now(), now());
   return v_id;
 end;
 $$;
@@ -51,12 +54,26 @@ select is(
    join auth.users u on u.id = p.id where u.email = 'ida@example.com'),
   1, 'a profile row is created for the new user');
 
+select isnt(
+  (select terms_accepted_at from public.profiles p
+   join auth.users u on u.id = p.id where u.email = 'ida@example.com'),
+  null, 'accepting the terms is recorded on the profile (spec 4.1 U3)');
+
 select is((select uses from public.invite_codes where code = 'GOOD'), 1,
   'the code is consumed exactly once');
 
 select throws_ok(
   $$ select tests.signup('mallory@example.com', '{"name":"Mallory"}'::jsonb) $$,
   'invite_code_required', 'signup without a code is rejected');
+
+-- The checkbox is a client, so the refusal has to live here too.
+select throws_ok(
+  $$ select tests.signup('mallory@example.com',
+                        '{"invite_code":"GOOD","terms_accepted":false}'::jsonb) $$,
+  'terms_required', 'signup without accepted terms is rejected');
+
+select is((select uses from public.invite_codes where code = 'GOOD'), 1,
+  'a signup refused over the terms consumes no invite use');
 
 select throws_ok(
   $$ select tests.signup('mallory@example.com', '{"invite_code":"NOPE"}'::jsonb) $$,
