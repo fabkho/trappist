@@ -1,0 +1,203 @@
+/* Richtung „Bento" — alles ist eine Kachel. iOS-Widgets als Entwurfsprinzip:
+   weiche Pastelltöne auf hellem Neutral, konzentrische Radien, Druckgefühl beim
+   Antippen. Alle Klassen sind mit `bn-` präfixiert. */
+
+@import '@fontsource/poppins/latin-400.css';
+@import '@fontsource/poppins/latin-500.css';
+@import '@fontsource/poppins/latin-600.css';
+@import '@fontsource/poppins/latin-700.css';
+@import '@fontsource/fraunces/latin-400.css';
+@import '@fontsource/fraunces/latin-400-italic.css';
+@import '@fontsource/fraunces/latin-600.css';
+
+.bn {
+  --bn-base: #edeae4;
+  --bn-tile: #ffffff;
+  --bn-ink: #221f1b;
+  --bn-ink-2: #55504a;
+  --bn-ink-3: #6f6962;
+  --bn-line: rgb(34 31 27 / 0.07);
+
+  --bn-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+  --bn-serif: 'Fraunces', ui-serif, Georgia, serif;
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bn-base);
+  color: var(--bn-ink);
+  font-family: var(--bn-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.bn .pb-avatar .pb-avatar__initials {
+  font-family: var(--bn-sans);
+  font-weight: 600;
+}
+
+/* ---------- Kachel ---------- */
+
+.bn-tile {
+  position: relative;
+  border-radius: 26px;
+  background: var(--bn-tile);
+  box-shadow:
+    inset 0 0 0 1px var(--bn-line),
+    0 1px 2px rgb(34 31 27 / 0.05),
+    0 10px 24px rgb(34 31 27 / 0.06);
+}
+
+/* Taktil: die Kachel federt beim Drücken ein. */
+.bn-press {
+  border: 0;
+  text-align: left;
+  font-family: inherit;
+  color: inherit;
+  transition: transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.bn-press:active {
+  transform: scale(0.972);
+}
+
+/* Schwebendes Chrome über den Kacheln. */
+.bn-float {
+  background: rgb(255 255 255 / 0.76);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.7),
+    0 2px 6px rgb(34 31 27 / 0.08),
+    0 14px 34px rgb(34 31 27 / 0.14);
+}
+
+/* ---------- Typografie ---------- */
+
+.bn-label {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--bn-ink-3);
+}
+
+.bn-h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.028em;
+  color: var(--bn-ink);
+}
+
+.bn-num {
+  font-family: var(--bn-sans);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.92;
+}
+
+/* ---------- Knöpfe ---------- */
+
+.bn-btn {
+  height: 50px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 25px;
+  background: var(--bn-ink);
+  color: #fff;
+  font-family: var(--bn-sans);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 8px 20px rgb(34 31 27 / 0.24);
+  transition: transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.bn-btn:active {
+  transform: scale(0.975);
+}
+
+.bn-round {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--bn-ink);
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1px var(--bn-line),
+    0 2px 6px rgb(34 31 27 / 0.07);
+  transition: transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.bn-round:active {
+  transform: scale(0.93);
+}
+
+/* ---------- Tab-Leiste ---------- */
+
+.bn-tabbar {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 26px;
+  z-index: 40;
+  height: 64px;
+  border-radius: 26px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+}
+
+.bn-tab {
+  position: relative;
+  flex: 1;
+  height: 52px;
+  min-width: 44px;
+  border: 0;
+  background: none;
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-family: var(--bn-sans);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.005em;
+  color: var(--bn-ink-3);
+  transition: transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.bn-tab:active {
+  transform: scale(0.95);
+}
+
+.bn-tab--on {
+  color: #7a4428;
+  background: #f6e2d5;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgb(122 68 40 / 0.08);
+}
+
+.bn-tab__dot {
+  position: absolute;
+  top: 9px;
+  right: 28px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #c2693c;
+  box-shadow: 0 0 0 2px #fff;
+}

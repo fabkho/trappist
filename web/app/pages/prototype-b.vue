@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import BentoInbox from '~/components/proto-b/bento/BentoInbox.vue'
+import BentoMap from '~/components/proto-b/bento/BentoMap.vue'
+import BentoSheet from '~/components/proto-b/bento/BentoSheet.vue'
 import FrameB from '~/components/proto-b/FrameB.vue'
 import GlasInbox from '~/components/proto-b/glas/GlasInbox.vue'
 import GlasMap from '~/components/proto-b/glas/GlasMap.vue'
@@ -54,6 +57,22 @@ useHead({ title: 'Trappist — Designrichtungen B' })
         <FrameB label="Karte" caption="Titelkopf über Papier"><MagazinMap /></FrameB>
         <FrameB label="Profil-Sheet" caption="Porträt als Aufmacher"><MagazinSheet /></FrameB>
         <FrameB label="Inbox" caption="Register statt Liste"><MagazinInbox /></FrameB>
+      </div>
+    </section>
+
+    <section class="pbp-row">
+      <div class="pbp-row__head">
+        <span class="pbp-row__n">03</span>
+        <h2 class="pbp-row__title">Bento</h2>
+        <p class="pbp-row__idea">
+          Alles ist eine Kachel: Das Profil wird zum Raster aus Widgets in der Farbe der Leserin, die Karte zur großen
+          Kachel, über der die kleinen schweben.
+        </p>
+      </div>
+      <div class="pbp-frames">
+        <FrameB label="Karte" caption="Widgets über der Karte"><BentoMap /></FrameB>
+        <FrameB label="Profil-Sheet" caption="Raster in ihrer Farbe"><BentoSheet /></FrameB>
+        <FrameB label="Inbox" caption="Stapel aus Kacheln"><BentoInbox /></FrameB>
       </div>
     </section>
   </div>
