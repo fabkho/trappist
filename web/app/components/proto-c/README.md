@@ -35,7 +35,13 @@ Earlier rounds live in `components/proto/` (prototype A) and `components/proto-b
 | Bow | never | above key titles | sign-in + wizard done only | sign-in + wizard done only |
 | Callout | plain prose | left accent bar | bar only for "Über mich" | bar only for "Über mich" |
 | Pinstripes | never | sparingly, top edge | never | never |
-| Mein Profil | sections | sections | sections | Bento tiles, like the Inbox |
+| Mein Profil | sections | sections | sections | **wird entschieden** — A Offen · B Eine Karte · C Kopf und Zahlen · Kacheln (bisher) |
+
+After the second review V4 is deciding how much containment "Mein Profil" needs:
+the `profil` group registers the three drafts next to the Bento build. The
+connect states are no longer a specimen board either — `karte` shows the real
+sheet once per state (`ProfilSheet` takes `connect`), because the action is the
+pinned area at the bottom of the sheet, not a card.
 
 ## 2. How the variant reaches your screen
 
@@ -62,7 +68,10 @@ const { variant, motifs, card, heading, prose } = useVariantClasses()
 `useVariant()` and `useMotifs()` exist too. **One component renders every
 variant** — branch on the motifs, never write one component per variant.
 (`screens/profil/MyProfile.vue` is the single exception: V4 lays the same content
-out in Bento tiles, so that file holds both builds behind one `v-if`.)
+out in Bento tiles, so that file holds both builds behind one `v-if`. The three
+drafts V4 is choosing between live in `screens/profil/MyProfileV4.vue` with the
+sections in `ProfileBody.vue` — one `layout` prop, so the winner can be handed
+to the profile sheet later without a rewrite.)
 
 ## 3. Adding a screen (nobody edits a shared file)
 

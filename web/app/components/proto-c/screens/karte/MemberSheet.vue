@@ -17,14 +17,27 @@ import MapMarkers from './MapMarkers.vue'
 /**
  * Tapping a face opens the profile over the dimmed map (SPEC.md §4.3,
  * docs/DESIGN.md §6) — here at the large detent, so everything from the
- * weekends to "Über mich" stands on one screen. The action at the bottom is a
- * slot: the connect states and the report sheet reuse this screen.
+ * weekends to "Über mich" stands on one screen.
+ *
+ * The action at the bottom is the **pinned area of the sheet**, not a card:
+ * `connect` draws it in one of the four states of docs/DESIGN.md §6, and the
+ * `action` slot replaces it entirely where a screen needs something else.
  *
  * No bow above the name, not even in Briefpapier: the flyer's mark belongs to
  * your own moments (sign-in, the end of the wizard), and the sheet needs every
  * pixel for the five sections.
  */
-const props = defineProps<{ member: Member }>()
+const props = withDefaults(
+  defineProps<{
+    member: Member
+    /**
+     * verbinden — noch nicht verbunden · angefragt — Anfrage gesendet
+     * · eingehend — sie hat dich angefragt · verbunden — ihr schreibt euch.
+     */
+    connect?: 'verbinden' | 'angefragt' | 'eingehend' | 'verbunden'
+  }>(),
+  { connect: 'verbinden' },
+)
 
 const { heading, motifs, prose } = useVariantClasses()
 const nope = computed(() => props.member.nope.split(', '))
@@ -97,11 +110,29 @@ const nope = computed(() => props.member.nope.split(', '))
 
         <footer class="border-t-[0.5px] border-outline/50 px-[20px] pt-md pb-[30px]">
           <slot name="action">
-            <Button tone="primary">
+            <!-- Noch nicht verbunden -->
+            <Button v-if="connect === 'verbinden'" tone="primary">
               <span class="inline-flex items-center gap-sm"
                 ><Icon name="heart" :size="18" />Verbinden</span
               >
             </Button>
+
+            <!-- Anfrage gesendet: noch einmal tippen nimmt sie zurück -->
+            <template v-else-if="connect === 'angefragt'">
+              <Button tone="secondary">Angefragt</Button>
+              <p class="mt-sm text-center text-caption text-ink-faint" :class="prose">
+                Noch einmal tippen, um die Anfrage zurückzuziehen.
+              </p>
+            </template>
+
+            <!-- Sie hat dich angefragt: Annehmen und Ablehnen nebeneinander -->
+            <div v-else-if="connect === 'eingehend'" class="flex items-center gap-sm">
+              <Button tone="primary" :block="false" class="flex-1">Annehmen</Button>
+              <Button tone="tertiary" :block="false" class="w-[116px]">Ablehnen</Button>
+            </div>
+
+            <!-- Verbunden -->
+            <Button v-else tone="primary">Nachricht</Button>
           </slot>
         </footer>
       </div>

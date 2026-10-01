@@ -25,10 +25,15 @@ import { useVariantClasses } from '../../variants'
  * sich wie Geschwister lesen. Deshalb ist das hier der eine Schirm mit zwei
  * Aufbauten; alles andere (Typografie, Marken, Callout) kommt wie überall aus
  * den Motiven.
+ *
+ * `layout="kacheln"` zeichnet die Kacheln in jeder Variante — die Registry
+ * stellt diesen Aufbau neben die drei Entwürfe aus `MyProfileV4.vue`.
  */
+const props = withDefaults(defineProps<{ layout?: 'auto' | 'kacheln' }>(), { layout: 'auto' })
+
 const { variant, motifs, heading, prose } = useVariantClasses()
 
-const bento = computed(() => variant.value.key === 'v4')
+const bento = computed(() => props.layout === 'kacheln' || variant.value.key === 'v4')
 </script>
 
 <template>
