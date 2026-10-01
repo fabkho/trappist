@@ -86,6 +86,11 @@ enum Tokens {
         static let overline = CGFloat(16)
     }
 
+    enum LetterSpacing {
+        static let display = CGFloat(-0.3)
+        static let overline = CGFloat(1.2)
+    }
+
     enum Duration {
         static let quick = CGFloat(150)
         static let standard = CGFloat(280)

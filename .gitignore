@@ -16,3 +16,10 @@ build/
 
 # Claude Code worktrees and local agent state
 .claude/
+
+# Web — Nuxt build output and Playwright artifacts
+web/.nuxt/
+web/.output/
+web/dist
+web/test-results/
+web/playwright-report/
