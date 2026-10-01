@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { createAuth } from '@/data/auth'
-import type { SessionStorage } from '@/data/createSupabaseClient'
+// Relative, like stack.ts, so the Playwright suite can build a member too.
+import { createAuth } from '../../app/data/auth'
+import type { SessionStorage } from '../../app/data/createSupabaseClient'
 import { createInviteCode, newClient, readMailedCode, uniqueEmail } from './stack'
 
 export type Member = {

@@ -3,7 +3,9 @@ import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { Client as PgClient } from 'pg'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { createSupabaseClient, type SessionStorage } from '@/data/createSupabaseClient'
+// Relative rather than through the `@` alias: the Playwright suite imports these
+// helpers too, and it resolves modules without Vitest's alias config.
+import { createSupabaseClient, type SessionStorage } from '../../app/data/createSupabaseClient'
 
 /**
  * Reads one value from `supabase status -o env`, run in the repo root. The anon
