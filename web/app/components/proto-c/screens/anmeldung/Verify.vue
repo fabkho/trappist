@@ -30,7 +30,7 @@ const { heading, prose } = useVariantClasses()
     </header>
 
     <div class="flex flex-col gap-sm">
-      <Overline>{{ de.verify.codeLabel }}</Overline>
+      <Overline kind="field">{{ de.verify.codeLabel }}</Overline>
       <CodeInput :value="wrong ? '' : '408'" :state="wrong ? 'error' : 'focus'" />
       <p v-if="wrong" class="text-caption text-error">{{ WRONG_CODE }}</p>
     </div>

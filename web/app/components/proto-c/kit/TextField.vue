@@ -44,7 +44,7 @@ const box = computed(() => [
 
 <template>
   <div class="flex flex-col gap-[6px]">
-    <Overline v-if="label">{{ label }}</Overline>
+    <Overline v-if="label" kind="field">{{ label }}</Overline>
 
     <div :class="box">
       <span class="truncate" :class="state === 'disabled' ? 'text-ink-faint' : value ? 'text-ink' : 'text-ink-faint'">

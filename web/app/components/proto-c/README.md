@@ -12,40 +12,46 @@ Earlier rounds live in `components/proto/` (prototype A) and `components/proto-b
 
 ## 1. The decision this round is built on
 
-- **Palette: Bookretreats**, identical in all three variants (values come from
+- **Palette: Bookretreats**, identical in every variant (values come from
   `components/proto/theme.ts`). Light only. Corners "Weich". Tab bar "Schwebend".
 - **Design language: prototype A's.** Prototype B's Glas/Magazin/Bento *screens*
   were rejected — with one exception: the **Inbox keeps the Bento structure**
   (summary tiles at the top, a requests tile with stacked avatars and inline
   accept/later, conversations as compact tiles), restyled in each variant's
   language and in the Bookretreats palette. No clay or sage tints.
-- Three variants, differing only in how much of the flyer ("Briefpapier")
-  language they carry:
+- Four variants, differing only in how much of the flyer ("Briefpapier")
+  language they carry. V4 is V3 after the review — same typography, the ruled
+  label pulled back to form fields, "Mein Profil" rebuilt in the Inbox's tiles:
 
-| | **V1 Klar** | **V2 Briefpapier** | **V3 Mitte** |
-|---|---|---|---|
-| Type | Newsreader + Manrope | Lora italic + Poppins | Lora italic + Poppins |
-| Prose | Manrope | Lora (serif letter) | Poppins |
-| Cards / fields | solid hairline + soft shadow | dashed hairline | solid hairline + soft shadow |
-| Chips | filled | outlined pill (selected = filled accentSoft) | filled |
-| List markers | number or none | ✦ | ✦ |
-| Overlines | plain, inkFaint | accent between hairlines | accent between hairlines |
-| Bow | never | above key titles | sign-in + wizard done only |
-| Callout | plain prose | left accent bar | bar only for "Über mich" |
-| Pinstripes | never | sparingly, top edge | never |
+| | **V1 Klar** | **V2 Briefpapier** | **V3 Mitte** | **V4 Feinschliff** |
+|---|---|---|---|---|
+| Type | Newsreader + Manrope | Lora italic + Poppins | Lora italic + Poppins | Lora italic + Poppins |
+| Prose | Manrope | Lora (serif letter) | Poppins | Poppins |
+| Cards / fields | solid hairline + soft shadow | dashed hairline | solid hairline + soft shadow | solid hairline + soft shadow |
+| Chips | filled | outlined pill (selected = filled accentSoft) | filled | filled |
+| List markers | number or none | ✦ | ✦ | ✦ |
+| Field labels | plain, inkFaint | accent between hairlines | accent between hairlines | accent between hairlines |
+| Section marks | plain, inkFaint | accent between hairlines | accent between hairlines | text-caption semibold, sentence case, inkMuted |
+| Bow | never | above key titles | sign-in + wizard done only | sign-in + wizard done only |
+| Callout | plain prose | left accent bar | bar only for "Über mich" | bar only for "Über mich" |
+| Pinstripes | never | sparingly, top edge | never | never |
+| Mein Profil | sections | sections | sections | Bento tiles, like the Inbox |
 
 ## 2. How the variant reaches your screen
 
 `kit/Frame.vue` is the only place a variant enters the tree. It puts the palette
-and the fonts on the frame as CSS variables, sets `data-variant="v1|v2|v3"`, and
-**provides** the variant. The comparison view renders the same screen three times
-side by side, so there is no global variant — always read it from the injection:
+and the fonts on the frame as CSS variables, sets `data-variant="v1|v2|v3|v4"`,
+and **provides** the variant. The comparison view renders the same screen once
+per variant side by side, so there is no global variant — always read it from the
+injection:
 
 ```ts
 import { useVariantClasses } from '~/components/proto-c/variants'
 
 const { variant, motifs, card, heading, prose } = useVariantClasses()
-// motifs.dashed · motifs.sparkle · motifs.ruledOverlines · motifs.outlinedChips
+// motifs.dashed · motifs.sparkle · motifs.outlinedChips
+// motifs.ruledOverlines ('none' | 'fields' | 'all') — where an overline gets its rules:
+//   'all' every mark (V2, V3) · 'fields' only <Overline kind="field"> (V4) · 'none' never (V1)
 // motifs.bow ('none' | 'signature' | 'always') · motifs.calloutBar ('none' | 'emphasis' | 'always')
 // motifs.pinstripes · motifs.italicHeadings · motifs.serifProse
 // card    → the resting card classes
@@ -53,8 +59,10 @@ const { variant, motifs, card, heading, prose } = useVariantClasses()
 // prose   → '' / 'font-serif leading-[26px]' for running text
 ```
 
-`useVariant()` and `useMotifs()` exist too. **One component renders all three
-variants** — branch on the motifs, never write three components.
+`useVariant()` and `useMotifs()` exist too. **One component renders every
+variant** — branch on the motifs, never write one component per variant.
+(`screens/profil/MyProfile.vue` is the single exception: V4 lays the same content
+out in Bento tiles, so that file holds both builds behind one `v-if`.)
 
 ## 3. Adding a screen (nobody edits a shared file)
 
@@ -91,8 +99,8 @@ unless you are adding something every group needs — and say so if you do.
 
 ## 4. The kit — `components/proto-c/kit/`
 
-Use these instead of rolling your own; every one renders correctly in all three
-variants.
+Use these instead of rolling your own; every one renders correctly in every
+variant.
 
 - **`Frame.vue`** `variant, label?, caption?` — device window 393 × 852, draws the
   status bar, provides the variant. Only the page uses it.
@@ -110,7 +118,10 @@ variants.
 - **`Tile.vue`** `tone?='plain'|'accent'|'quiet', flush?` — the Bento inbox unit.
 - **`Avatar.vue`** `member, size?='xs'|'sm'|'md'|'lg'|'xl'|number, ring?='none'|'surface'|'accent'`.
 - **`Sheet.vue`** `scrim?=true` — bottom sheet with grabber; put it after the screen it covers.
-- **`Overline.vue`** `center?` — section mark.
+- **`Overline.vue`** `center?, kind?='field'|'section'` — the small mark above a
+  block. `kind="field"` is a form label (input, code cells, a chip group that asks
+  a question) and keeps the rules in V4; the default `"section"` only names what
+  follows and goes quiet there.
 - **`Callout.vue`** `lead?, emphasis?, tone?` — quoted passage; `emphasis` = V3 gives it the bar too.
 - **`Bow.vue`** `signature?, size?` — `<Bow signature />` only on sign-in and the wizard's done screen.
 - **`SparkleList.vue`** `gap?` + **`SparkleItem.vue`** `index?` — ✦ list (numbers in V1 when `index` is set).

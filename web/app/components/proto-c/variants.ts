@@ -1,7 +1,7 @@
 /**
- * Runde 2 — the three design variants the final look is picked from.
+ * Runde 2 — the design variants the final look is picked from.
  *
- * All three share the **Bookretreats** palette (exact values in
+ * All of them share the **Bookretreats** palette (exact values in
  * `components/proto/theme.ts`), light only, soft corners, floating tab bar.
  * They differ only in how much of the flyer ("Briefpapier") language they carry:
  *
@@ -14,17 +14,22 @@
  *   motifs that carry meaning: ✦ bullets, rule-flanked overlines, the bow on
  *   the sign-in screen and the wizard's done screen, the callout bar only for
  *   "Über mich". Solid cards, filled chips.
+ * - `v4` **Feinschliff** — V3, two corrections after the review: the
+ *   rule-flanked overline is kept for **form labels only** (where it reads as
+ *   "answer this"), section marks get their own calm label; "Mein Profil" is
+ *   rebuilt in the Inbox's Bento tiles, and Einstellungen keeps V1's quiet
+ *   grouped rows.
  *
- * A screen component is written **once** and renders all three: read the active
- * variant with `useVariant()` and branch on `variant.motifs.*`. The variant is
- * provided per device frame (`kit/Frame.vue`), never globally, so the comparison
- * view can put the same screen next to itself three times.
+ * A screen component is written **once** and renders every variant: read the
+ * active variant with `useVariant()` and branch on `variant.motifs.*`. The
+ * variant is provided per device frame (`kit/Frame.vue`), never globally, so the
+ * comparison view can put the same screen next to itself four times.
  */
 import type { ComputedRef, InjectionKey, Ref } from 'vue'
 import { computed, inject, provide } from 'vue'
 import { colorVars, palettes, radiusSets } from '~/components/proto/theme'
 
-export type VariantKey = 'v1' | 'v2' | 'v3'
+export type VariantKey = 'v1' | 'v2' | 'v3' | 'v4'
 
 export interface VariantMotifs {
   /** Cards, tiles and resting input fields are drawn with a dashed hairline. */
@@ -33,8 +38,12 @@ export interface VariantMotifs {
   outlinedChips: boolean
   /** List markers are the ✦ sparkle instead of a number or nothing. */
   sparkle: boolean
-  /** Overlines sit in the accent between hairlines instead of plain in inkFaint. */
-  ruledOverlines: boolean
+  /**
+   * Where the overline is drawn in the accent between two hairlines:
+   * `'all'` every mark, `'fields'` only form labels (`<Overline kind="field">`)
+   * — section marks then use the variant's calm section label — `'none'` never.
+   */
+  ruledOverlines: 'none' | 'fields' | 'all'
   /** `signature` = only where a screen explicitly asks for it (`<Bow signature />`). */
   bow: 'none' | 'signature' | 'always'
   /** `emphasis` = only where a screen marks the callout (`<Callout emphasis>`). */
@@ -72,7 +81,7 @@ export const variants: Variant[] = [
       dashed: false,
       outlinedChips: false,
       sparkle: false,
-      ruledOverlines: false,
+      ruledOverlines: 'none',
       bow: 'none',
       calloutBar: 'none',
       pinstripes: false,
@@ -89,7 +98,7 @@ export const variants: Variant[] = [
       dashed: true,
       outlinedChips: true,
       sparkle: true,
-      ruledOverlines: true,
+      ruledOverlines: 'all',
       bow: 'always',
       calloutBar: 'always',
       pinstripes: true,
@@ -106,7 +115,24 @@ export const variants: Variant[] = [
       dashed: false,
       outlinedChips: false,
       sparkle: true,
-      ruledOverlines: true,
+      ruledOverlines: 'all',
+      bow: 'signature',
+      calloutBar: 'emphasis',
+      pinstripes: false,
+      italicHeadings: true,
+      serifProse: false,
+    },
+  },
+  {
+    key: 'v4',
+    label: 'Feinschliff',
+    note: 'Mitte, nachgeschärft: Linien-Overline nur noch an Formularfeldern, ruhige Abschnittsmarken sonst, Mein Profil in den Kacheln der Inbox, Einstellungen so ruhig wie in Klar.',
+    fonts: { serif: LORA, sans: POPPINS },
+    motifs: {
+      dashed: false,
+      outlinedChips: false,
+      sparkle: true,
+      ruledOverlines: 'fields',
       bow: 'signature',
       calloutBar: 'emphasis',
       pinstripes: false,

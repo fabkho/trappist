@@ -28,7 +28,7 @@ const WEEKEND_ERROR = 'Wähle mindestens ein Wochenende aus.'
 
     <div class="flex flex-col gap-lg">
       <section>
-        <Overline>Wochenenden</Overline>
+        <Overline kind="field">Wochenenden</Overline>
         <div class="mt-sm flex flex-wrap gap-sm">
           <Chip v-for="weekend in shown" :key="weekend">{{ weekend }}</Chip>
         </div>
@@ -36,7 +36,7 @@ const WEEKEND_ERROR = 'Wähle mindestens ein Wochenende aus.'
       </section>
 
       <section>
-        <Overline>Lieblingsgenre</Overline>
+        <Overline kind="field">Lieblingsgenre</Overline>
         <div class="mt-sm flex flex-wrap gap-sm">
           <Chip v-for="genre in shownGenres" :key="genre" :selected="genre === 'Literarische Fiktion'">{{
             genre

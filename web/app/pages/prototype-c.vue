@@ -155,15 +155,18 @@ function set(param: string, value: string) {
           <span class="text-[12px] text-neutral-500">{{ compared.state }}</span>
         </div>
 
-        <div class="flex flex-wrap items-start gap-7">
-          <Frame
-            v-for="(entry, index) in variants"
-            :key="entry.key"
-            :variant="entry"
-            :label="`V${index + 1} ${entry.label}`"
-          >
-            <component :is="compared.component" />
-          </Frame>
+        <!-- Vier Rahmen nebeneinander; passt die Reihe nicht, scrollt sie. -->
+        <div class="-mx-6 overflow-x-auto px-6 pb-2">
+          <div class="flex w-max items-start gap-7">
+            <Frame
+              v-for="(entry, index) in variants"
+              :key="entry.key"
+              :variant="entry"
+              :label="`V${index + 1} ${entry.label}`"
+            >
+              <component :is="compared.component" />
+            </Frame>
+          </div>
         </div>
       </template>
 
