@@ -47,9 +47,13 @@ for Android. Rules in `ios/AGENTS.md`.
 ## 4. User Stories
 
 ### 4.1 Onboarding & Auth
-- U1 Sign up with an email address; a six-digit code sent by mail proves it. Apple and Google follow later.
-- U2 Signup requires a valid **invite code** (admin-generated, optional expiry/uses). Prevents fake accounts.
-- U3 Accept Terms & Privacy on signup.
+- U1 **Email first.** One screen asks for the address; a six-digit code sent by mail proves it. A known
+  address goes straight to the code, an unknown one to the invite step — nobody chooses between
+  "sign in" and "sign up". Apple and Google follow later.
+- U2 An address with no account requires a valid **invite code** (admin-generated, optional
+  expiry/uses). Prevents fake accounts. No name is asked here; the profile wizard collects it.
+- U3 Accept Terms & Privacy on signup. Enforced and recorded by the database
+  (`profiles.terms_accepted_at`), never by the client alone.
 - U4 Nothing to reset: signing in on a new phone is the same six-digit code. The address is the account.
 - U5 Map/Inbox are **locked until profile is complete** (required fields below).
 
@@ -104,7 +108,7 @@ for Android. Rules in `ios/AGENTS.md`.
 ```
 profiles        id (=auth.users.id), name, age, city, lat, lng, jitter_lat, jitter_lng,
                 genre, bio, avatar_path, phone (private), role ('member'|'admin'),
-                completed_at, created_at, updated_at
+                terms_accepted_at, completed_at, created_at, updated_at
 books           id, profile_id, kind ('top'|'hate'), position 1..3, title, author
 weekends        id, title, starts_on, ends_on, location, is_active
 profile_weekends profile_id, weekend_id
@@ -129,7 +133,7 @@ Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write
 ## 6. Screens / Navigation
 
 ```
-(auth)   Welcome → SignIn / SignUp (invite code) → VerifyCode
+(auth)   SignIn (email) → SignUp (invite code + terms; unknown email only) → Verify
 (onboarding) Profile wizard steps 0–7  → Done
 (tabs)   Map | Inbox | Profile
          Map → ProfileSheet
@@ -151,7 +155,7 @@ Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write
 Backend work (migrations, RLS, pgTAP) is platform-independent and lands once. M1–M5 are built on
 the web.
 
-1. **M0 Setup** — ✅ Supabase, invite codes, passwordless auth (backend). ✅ Web scaffold (Nuxt SPA, PWA, tokens, fonts, data-layer suite). Open: sign-in screens.
+1. **M0 Setup** — ✅ Supabase, invite codes, passwordless auth (backend). ✅ Web scaffold (Nuxt SPA, PWA, tokens, fonts, data-layer suite). ✅ Sign-in screens.
 2. **M1 Profile** — wizard, image upload, geocoding, gating.
 3. **M2 Map** — MapLibre, markers, clustering, profile sheet, connect request.
 4. **M3 Inbox** — requests, realtime chat, phone share, Web Push.
