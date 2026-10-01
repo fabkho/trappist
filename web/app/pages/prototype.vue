@@ -8,14 +8,16 @@ import ScreenProfile from '~/components/proto/ScreenProfile.vue'
 import ScreenSheet from '~/components/proto/ScreenSheet.vue'
 import ScreenWizard from '~/components/proto/ScreenWizard.vue'
 import Tokens from '~/components/proto/Tokens.vue'
-import { headingSets, palettes, radiusSets, tabBarSets, themeStyle } from '~/components/proto/theme'
+import '~/components/proto/fonts'
+import { stilKey } from '~/components/proto/stil'
+import { headingSets, palettes, radiusSets, styleSets, tabBarSets, themeStyle } from '~/components/proto/theme'
 
 /**
  * Designprobe — nur im Dev-Server. Die Route wird in `nuxt.config.ts` aus dem
  * Produktionsbuild entfernt, die globale Middleware lässt sie im Dev durch.
  *
- * Alle vier Achsen schreiben in die Query, damit eine Kombination teilbar und
- * nach dem Neuladen noch da ist: `/prototype?p=salbei&h=sans&c=klar&t=flach`.
+ * Alle fünf Achsen schreiben in die Query, damit eine Kombination teilbar und
+ * nach dem Neuladen noch da ist: `/prototype?p=salbei&h=sans&c=klar&t=flach&s=briefpapier`.
  */
 useHead({ title: 'Trappist — Designprobe' })
 
@@ -27,6 +29,7 @@ const axes = {
   heading: { param: 'h', options: headingSets },
   radius: { param: 'c', options: radiusSets },
   tabBar: { param: 't', options: tabBarSets },
+  stil: { param: 's', options: styleSets },
 } as const
 
 function current<T extends { key: string }>(options: readonly T[], param: string): T {
@@ -38,15 +41,23 @@ const palette = computed(() => current(axes.palette.options, axes.palette.param)
 const heading = computed(() => current(axes.heading.options, axes.heading.param))
 const radius = computed(() => current(axes.radius.options, axes.radius.param))
 const tabBar = computed(() => current(axes.tabBar.options, axes.tabBar.param))
+const stil = computed(() => current(axes.stil.options, axes.stil.param))
 
 const selection = computed(() => ({
   palette: palette.value.key,
   heading: heading.value.key,
   radius: radius.value.key,
   tabBar: tabBar.value.key,
+  stil: stil.value.key,
 }))
 
-const style = computed(() => themeStyle(palette.value, radius.value, heading.value))
+const style = computed(() => themeStyle(palette.value, radius.value, heading.value, stil.value))
+
+// Eine Quelle für die Stil-Variante, an der alle Schirme darunter hängen.
+provide(
+  stilKey,
+  computed(() => ({ brief: stil.value.key === 'briefpapier', serifHeadings: heading.value.key === 'serif' })),
+)
 
 const tokensOpen = computed(() => route.query.tokens === '1')
 
@@ -68,8 +79,8 @@ function toggleTokens() {
     <Controls :selection="selection" :tokens-open="tokensOpen" @select="select" @toggle-tokens="toggleTokens" />
 
     <!-- Alles unterhalb erbt die Theme-Variablen dieses Elements. -->
-    <main :style="style" class="px-6 py-7">
-      <Tokens v-if="tokensOpen" :palette="palette" :radius="radius" :heading="heading" />
+    <main :style="style" :data-stil="stil.key" class="px-6 py-7">
+      <Tokens v-if="tokensOpen" :palette="palette" :radius="radius" :heading="heading" :stil="stil" />
 
       <div class="flex items-start gap-7 overflow-x-auto pb-6">
         <Frame :index="1" label="Profil-Assistent" caption="Bücher-Schritt">

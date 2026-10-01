@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { headingSets, palettes, radiusSets, tabBarSets } from './theme'
+import { headingSets, palettes, radiusSets, styleSets, tabBarSets } from './theme'
 
 // Die Leiste gehört zum Werkzeug, nicht zum Entwurf: bewusst neutral gehalten,
 // damit sie die Flächen daneben nicht einfärbt.
@@ -15,6 +15,7 @@ const emit = defineEmits<{
 
 const axes = [
   { key: 'palette', label: 'Palette', options: palettes },
+  { key: 'stil', label: 'Stil', options: styleSets },
   { key: 'heading', label: 'Überschriften', options: headingSets },
   { key: 'radius', label: 'Ecken', options: radiusSets },
   { key: 'tabBar', label: 'Tab-Leiste', options: tabBarSets },

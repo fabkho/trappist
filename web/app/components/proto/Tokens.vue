@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import type { HeadingSet, Palette, RadiusSet } from './theme'
+import type { HeadingSet, Palette, RadiusSet, StyleSet } from './theme'
 import { spacingScale, typeScale } from './theme'
 
 // Was hinter dem steht, was man daneben sieht: Farben mit Hex, die Typoskala in
 // den tatsächlichen Schriften, Abstände und Radien der aktiven Kombination.
-const props = defineProps<{ palette: Palette; radius: RadiusSet; heading: HeadingSet }>()
+const props = defineProps<{ palette: Palette; radius: RadiusSet; heading: HeadingSet; stil: StyleSet }>()
+
+const brief = computed(() => props.stil.key === 'briefpapier')
 
 const swatches = computed(() =>
   Object.entries(props.palette.colors).map(([role, hex]) => ({ role, hex: hex.toUpperCase() })),
@@ -63,6 +65,33 @@ const swatches = computed(() =>
       <!-- Typografie -->
       <div>
         <h2 class="mb-3 text-[10px] font-semibold tracking-[0.14em] text-neutral-400 uppercase">
+          Schriftpaar · {{ stil.label }}
+        </h2>
+        <div class="mb-6 rounded-xl border border-neutral-200 bg-neutral-50/70 p-4">
+          <div class="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+            <span class="text-[12px] text-neutral-500"
+              >Serif <span class="font-medium text-neutral-800">{{ stil.pairing.serif }}</span></span
+            >
+            <span class="text-[12px] text-neutral-500"
+              >Sans <span class="font-medium text-neutral-800">{{ stil.pairing.sans }}</span></span
+            >
+            <span v-if="brief" class="text-[12px] text-neutral-500"
+              >Headings <span class="font-medium text-neutral-800">kursiv</span></span
+            >
+          </div>
+          <p class="mt-2 text-[11px] leading-[16px] text-neutral-500">{{ stil.pairing.why }}</p>
+          <p
+            class="mt-3 font-serif text-[26px] leading-[32px] text-ink"
+            :class="brief && heading.key === 'serif' ? 'italic' : ''"
+          >
+            Stille Wasser am Bodensee
+          </p>
+          <p class="mt-1 font-sans text-[15px] tabular-nums text-ink-muted">
+            32.000+ · Gesamtreichweite · Verbinden
+          </p>
+        </div>
+
+        <h2 class="mb-3 text-[10px] font-semibold tracking-[0.14em] text-neutral-400 uppercase">
           Typoskala · {{ heading.label }}
         </h2>
         <div class="flex flex-col gap-[10px]">
@@ -74,7 +103,10 @@ const swatches = computed(() =>
             <span class="w-[86px] shrink-0 text-[11px] text-neutral-400">{{ role.name }}</span>
             <span
               class="min-w-0 flex-1 truncate text-ink"
-              :class="role.family === 'serif' ? 'font-serif' : 'font-sans'"
+              :class="[
+                role.family === 'serif' ? 'font-serif' : 'font-sans',
+                role.family === 'serif' && brief && heading.key === 'serif' ? 'italic' : '',
+              ]"
               :style="{
                 fontSize: `${role.size}px`,
                 lineHeight: `${role.line}px`,
