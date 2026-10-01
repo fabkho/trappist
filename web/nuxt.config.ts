@@ -8,7 +8,26 @@ export default defineNuxtConfig({
   ssr: false,
   devtools: { enabled: true },
 
-  modules: ['@pinia/nuxt', '@vite-pwa/nuxt'],
+  modules: [
+    '@pinia/nuxt',
+    '@vite-pwa/nuxt',
+    // The design playground (`/prototype`) is a dev tool: dropping the route
+    // keeps the page and everything under `components/proto/` out of the
+    // production bundle, because nothing imports them any more.
+    (_options, nuxt) => {
+      nuxt.hook('pages:extend', (pages) => {
+        if (nuxt.options.dev) return
+        const strip = (list: typeof pages) => {
+          for (let i = list.length - 1; i >= 0; i--) {
+            const page = list[i]!
+            if (page.path === '/prototype') list.splice(i, 1)
+            else if (page.children?.length) strip(page.children)
+          }
+        }
+        strip(pages)
+      })
+    },
+  ],
   css: ['~/assets/css/main.css'],
   vite: { plugins: [tailwindcss()] },
 
