@@ -18,6 +18,15 @@
   --shadow-chrome: 0 6px 24px rgb(28 26 24 / 0.1);
 }
 
+/* The notch and the home indicator are the device's, not the design system's:
+   one utility for the screen padding so no screen inlines env() itself. */
+@utility screen-inset {
+  padding-top: calc(env(safe-area-inset-top) + var(--spacing-lg));
+  padding-bottom: calc(env(safe-area-inset-bottom) + var(--spacing-lg));
+  padding-left: calc(env(safe-area-inset-left) + var(--spacing-screen));
+  padding-right: calc(env(safe-area-inset-right) + var(--spacing-screen));
+}
+
 @layer base {
   html {
     background: var(--color-surface);
