@@ -17,3 +17,12 @@ export const GENRE_LABELS = {
   'young-adult': 'Young Adult',
   andere: 'Andere',
 } as const satisfies Record<Genre, string>
+
+/**
+ * The chosen genres as they read, in the order she picked them: the label of each key, and for
+ * "andere" her own wording (the plain label while she has not written one). The one place a genre
+ * list becomes text, so the done screen, Mein Profil and the edit summary say the same thing.
+ */
+export function genreNames(genres: readonly Genre[], other: string | null | undefined): string[] {
+  return genres.map((key) => (key === 'andere' && other ? other : GENRE_LABELS[key]))
+}

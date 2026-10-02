@@ -84,11 +84,31 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('wizard.next')).toHaveText('Weiter')
   await page.getByTestId('wizard.next').click()
 
-  // 3 Wochenenden & Genre, with a genre of her own.
+  // 3 Wochenenden & Genres: three of them, one of her own, and a fourth tap that only says the limit.
   await step(page, 'weekends-genre')
   await page.getByTestId('wizardWeekends.weekend').filter({ hasText: weekend.title }).click()
+  await expect(page.getByTestId('wizardWeekends.genreHint')).toHaveText('Bis zu drei')
+  await page.getByTestId('wizardWeekends.genre.klassiker').click()
   await page.getByTestId('wizardWeekends.genre.andere').click()
+  await expect(page.getByTestId('wizardWeekends.other')).toBeFocused()
   await page.getByTestId('wizardWeekends.other').fill('Graphic Novels')
+  await page.getByTestId('wizardWeekends.genre.lyrik').click()
+  const fourth = page.getByTestId('wizardWeekends.genre.romance')
+  await fourth.click()
+  await expect(fourth).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByTestId('wizardWeekends.genreHint')).toHaveText('Höchstens drei Genres.')
+  await expect(page.getByTestId('wizardWeekends.genreError')).toHaveCount(0)
+  await expect(
+    page.locator('[data-testid^="wizardWeekends.genre."][aria-pressed="true"]'),
+  ).toHaveCount(3)
+  // Letting one go takes the hint back and makes room.
+  await page.getByTestId('wizardWeekends.genre.lyrik').click()
+  await expect(page.getByTestId('wizardWeekends.genreHint')).toHaveText('Bis zu drei')
+  await fourth.click()
+  await expect(fourth).toHaveAttribute('aria-pressed', 'true')
+  await fourth.click()
+  await expect(fourth).toHaveAttribute('aria-pressed', 'false')
+  await page.getByTestId('wizardWeekends.genre.lyrik').click()
   await page.getByTestId('wizard.next').click()
 
   // 4 Top 3: one book is enough.
@@ -116,7 +136,12 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('wizardDone.title')).toHaveText('Dein Profil steht')
   await expect(page.getByTestId('wizardDone.name')).toHaveText('Ida Testerin')
   await expect(page.getByTestId('wizardDone.ageCity')).toHaveText(`${age} · Freiburg im Breisgau`)
-  await expect(page.getByTestId('wizardDone.genre')).toHaveText('Graphic Novels')
+  await expect(page.getByTestId('wizardDone.card')).toContainText('Lieblingsgenres')
+  await expect(page.getByTestId('wizardDone.genre')).toHaveText([
+    'Klassiker',
+    'Graphic Novels',
+    'Lyrik',
+  ])
   await expect(page.getByTestId('wizardDone.card')).toContainText(weekend.title)
   await expect(page.getByTestId('wizardDone.card').getByRole('img').locator('img')).toHaveAttribute(
     'src',
@@ -129,7 +154,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
     name: 'Ida Testerin',
     birth_year: 1990,
     city: 'Freiburg im Breisgau',
-    genre: 'andere',
+    genres: ['klassiker', 'andere', 'lyrik'],
     genre_other: 'Graphic Novels',
     bio,
     wizard_step: 'bio',
@@ -159,7 +184,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page).toHaveURL(/\/profil$/)
   await expect(page.getByText('Ida Testerin')).toBeVisible()
   await expect(page.getByText('Freiburg im Breisgau')).toBeVisible()
-  await expect(page.getByText('Graphic Novels')).toBeVisible()
+  await expect(page.getByTestId('profile.genre')).toHaveText(['Klassiker', 'Graphic Novels', 'Lyrik'])
   await expect(page.getByText('Die Unendlichkeit in einer Stunde')).toBeVisible()
 })
 
@@ -197,7 +222,7 @@ test('leaving after step 3 resumes on step 4, and a refused completion says what
   await page.getByTestId('wizard.back').click()
   await step(page, 'weekends-genre')
   await expect(page.getByTestId('wizardWeekends.genre.klassiker')).toHaveAttribute(
-    'aria-checked',
+    'aria-pressed',
     'true',
   )
   await expect(
@@ -258,9 +283,27 @@ test('an empty required step says what is missing and stays', async ({ page }) =
   await step(page, 'photo')
   await page.getByTestId('wizard.tertiary').click()
 
-  // No weekend.
+  // Nothing chosen: both questions say so. "Andere" without her word is the database's to refuse.
   await step(page, 'weekends-genre')
+  await page.getByTestId('wizard.next').click()
+  await expect(page.getByTestId('wizardWeekends.weekendsError')).toHaveText(
+    'Wähle mindestens ein Wochenende aus.',
+  )
+  await expect(page.getByTestId('wizardWeekends.genreError')).toHaveText(
+    'Bitte wähle mindestens ein Genre aus.',
+  )
+  await step(page, 'weekends-genre')
+  await page.getByTestId('wizardWeekends.genre.andere').click()
+  await expect(page.getByTestId('wizardWeekends.genreError')).toHaveCount(0)
+  await page.getByTestId('wizardWeekends.weekend').first().click()
+  await page.getByTestId('wizard.next').click()
+  await expect(page.getByTestId('wizardWeekends.otherError')).toHaveText(
+    'Bitte schreib dazu, welches Genre du meinst.',
+  )
+  await step(page, 'weekends-genre')
+  await page.getByTestId('wizardWeekends.genre.andere').click()
   await page.getByTestId('wizardWeekends.genre.lyrik').click()
+  await page.getByTestId('wizardWeekends.weekend').first().click()
   await page.getByTestId('wizard.next').click()
   await expect(page.getByTestId('wizardWeekends.weekendsError')).toHaveText(
     'Wähle mindestens ein Wochenende aus.',
@@ -314,6 +357,26 @@ test('a complete member edits a section and the minimums still hold', async ({ p
   await expect(page).toHaveURL(/\/profil$/)
   expect(await booksOf(member.email, 'top')).toEqual(['Daniel Deronda'])
 
+  // Genres: the last one cannot be let go, three can be chosen and a fourth only says the limit.
+  await page.goto('/profil/bearbeiten/weekends-genre')
+  const chosen = page.locator('[data-testid^="wizardWeekends.genre."][aria-pressed="true"]')
+  await expect(chosen).toHaveCount(1)
+  await page.getByTestId('wizardWeekends.genre.klassiker').click()
+  await page.getByTestId('wizard.next').click()
+  await expect(page.getByTestId('wizardWeekends.genreError')).toHaveText(
+    'Bitte wähle mindestens ein Genre aus.',
+  )
+  for (const key of ['lyrik', 'romance', 'sachbuch', 'klassiker']) {
+    await page.getByTestId(`wizardWeekends.genre.${key}`).click()
+  }
+  await expect(page.getByTestId('wizardWeekends.genreHint')).toHaveText('Höchstens drei Genres.')
+  await expect(chosen).toHaveCount(3)
+  await page.getByTestId('wizard.next').click()
+  await expect(page).toHaveURL(/\/profil$/)
+  expect((await profileOf(member.email)).genres).toEqual(['lyrik', 'romance', 'sachbuch'])
+  await page.goto('/profil/bearbeiten')
+  await expect(page.getByTestId('profileEdit.weekends-genre')).toContainText('Lyrik, Romance, Sachbuch')
+
   // Weekends: the last one cannot be taken away.
   await page.goto('/profil/bearbeiten/weekends-genre')
   await page.locator('[data-testid="wizardWeekends.weekend"][aria-pressed="true"]').click()
@@ -327,7 +390,7 @@ test('a complete member edits a section and the minimums still hold', async ({ p
   await page.getByTestId('wizardAbout.name').fill('')
   await page.getByTestId('wizard.next').click()
   await expect(page.getByTestId('wizardAbout.error')).toHaveText(
-    'Name, Geburtsjahr, Wohnort und Genre gehören zu deinem Profil und können nicht leer bleiben.',
+    'Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
   )
   expect((await profileOf(member.email)).name).toBe('Lena Sommer')
 

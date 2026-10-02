@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { genreNames } from '~/copy/genres'
 import { wizardCopy as copy } from '~/copy/wizard'
 import { ageFrom } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
@@ -25,11 +26,7 @@ const weekendTitles = computed(() => {
   return wizard.weekends.filter((weekend) => ids.has(weekend.id)).map((weekend) => weekend.title)
 })
 
-const genre = computed(() => {
-  const key = me.value?.genre
-  if (!key) return ''
-  return key === 'andere' ? (me.value?.genreOther ?? copy.genres.andere) : copy.genres[key]
-})
+const genres = computed(() => genreNames(me.value?.genres ?? [], me.value?.genreOther))
 
 const ageCity = computed(() =>
   me.value?.birthYear && me.value.city
@@ -84,8 +81,12 @@ const ageCity = computed(() =>
           </SparkleList>
         </template>
 
-        <SectionLabel class="mt-md">{{ copy.done.genre }}</SectionLabel>
-        <p class="mt-xs text-body text-ink" data-testid="wizardDone.genre">{{ genre }}</p>
+        <template v-if="genres.length">
+          <SectionLabel class="mt-md">{{ copy.done.genres }}</SectionLabel>
+          <SparkleList class="mt-sm" data-testid="wizardDone.genres">
+            <SparkleItem v-for="name in genres" :key="name" data-testid="wizardDone.genre">{{ name }}</SparkleItem>
+          </SparkleList>
+        </template>
       </AppCard>
     </div>
 

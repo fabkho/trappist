@@ -108,6 +108,8 @@ test.describe('a finished profile', () => {
     const filled = await completeMember(member, {
       hate: [{ title: 'Der Alchimist', author: 'Paulo Coelho' }],
       bio: 'Ich lese im Zug und im Garten.',
+      genres: ['klassiker', 'andere', 'fantasy-sf'],
+      genreOther: 'Graphic Novels',
     })
     await signIn(page, member)
     await page.getByTestId('tabs.profil').click()
@@ -121,7 +123,13 @@ test.describe('a finished profile', () => {
 
     await expect(page.getByTestId('profile.weekends')).toContainText(filled.weekendTitle)
     await expect(page.getByTestId('profile.weekendCount')).toHaveText('1')
-    await expect(page.getByTestId('profile.genre')).toContainText('Klassiker')
+    // All three, in the order she picked them, "Andere" as her own word.
+    await expect(page.getByTestId('profile.genres')).toContainText('Lieblingsgenres')
+    await expect(page.getByTestId('profile.genres').getByTestId('profile.genre')).toHaveText([
+      'Klassiker',
+      'Graphic Novels',
+      'Fantasy & Science-Fiction',
+    ])
     await expect(page.getByTestId('profile.hate')).toContainText('Der Alchimist')
     await expect(page.getByTestId('profile.top')).toContainText('Middlemarch — George Eliot')
     await expect(page.getByTestId('profile.about')).toContainText('Ich lese im Zug und im Garten.')

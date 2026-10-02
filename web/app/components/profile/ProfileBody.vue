@@ -2,7 +2,7 @@
 import type { Book } from '~/data/profile'
 import { shell } from '~/copy/shell'
 
-// The five parts of a profile — Wochenenden, Lieblingsgenre, Nicht meins, Top 3,
+// The five parts of a profile — Wochenenden, Lieblingsgenres, Nicht meins, Top 3,
 // Über mich — drawn from plain facts, so "Mein Profil" and the map's profile
 // sheet render the very same body (docs/DESIGN.md §7). It knows nothing of who
 // is looking: the head, the actions and the frame belong to the screen.
@@ -17,8 +17,8 @@ const props = withDefaults(
   defineProps<{
     /** Titles of her weekends; the count is their number. */
     weekends: string[]
-    /** Genre as it reads (label, or her own wording for "Andere"). */
-    genre: string | null
+    /** Genres as they read, up to three (label, or her own wording for "Andere"). */
+    genres: string[]
     hate: Book[]
     top: Book[]
     about: string | null
@@ -27,7 +27,7 @@ const props = withDefaults(
   { layout: 'kacheln' },
 )
 
-const hasPair = computed(() => !!props.genre || props.hate.length > 0)
+const hasPair = computed(() => props.genres.length > 0 || props.hate.length > 0)
 </script>
 
 <template>
@@ -45,10 +45,12 @@ const hasPair = computed(() => !!props.genre || props.hate.length > 0)
       </SparkleList>
     </AppTile>
 
-    <div v-if="hasPair" class="grid gap-sm" :class="genre && hate.length ? 'grid-cols-2' : 'grid-cols-1'">
-      <AppTile v-if="genre" data-testid="profile.genre">
-        <SectionLabel>{{ shell.profile.genre }}</SectionLabel>
-        <p class="mt-sm text-label text-ink">{{ genre }}</p>
+    <div v-if="hasPair" class="grid gap-sm" :class="genres.length && hate.length ? 'grid-cols-2' : 'grid-cols-1'">
+      <AppTile v-if="genres.length" data-testid="profile.genres">
+        <SectionLabel>{{ shell.profile.genres }}</SectionLabel>
+        <SparkleList class="mt-sm">
+          <SparkleItem v-for="name in genres" :key="name" :compact="hate.length > 0" data-testid="profile.genre">{{ name }}</SparkleItem>
+        </SparkleList>
       </AppTile>
 
       <AppTile v-if="hate.length" data-testid="profile.hate">
@@ -90,9 +92,11 @@ const hasPair = computed(() => !!props.genre || props.hate.length > 0)
       </SparkleList>
     </section>
 
-    <section v-if="genre" class="border-t-(length:--stroke-hairline) border-outline/50 py-md" data-testid="profile.genre">
-      <SectionLabel>{{ shell.profile.genre }}</SectionLabel>
-      <p class="mt-sm text-body text-ink">{{ genre }}</p>
+    <section v-if="genres.length" class="border-t-(length:--stroke-hairline) border-outline/50 py-md" data-testid="profile.genres">
+      <SectionLabel>{{ shell.profile.genres }}</SectionLabel>
+      <SparkleList class="mt-sm">
+        <SparkleItem v-for="name in genres" :key="name" data-testid="profile.genre">{{ name }}</SparkleItem>
+      </SparkleList>
     </section>
 
     <section v-if="top.length" class="border-t-(length:--stroke-hairline) border-outline/50 py-md" data-testid="profile.top">

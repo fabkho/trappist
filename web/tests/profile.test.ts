@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { createProfile, resumeStep, type Profile } from '@/data/profile'
+import { createProfile, resumeStep, type Genre, type Profile } from '@/data/profile'
 import { completeMember, FREIBURG, signUpMember, type Member } from './support/member'
 import { tinyJpeg, JPEG_MAGIC } from './support/photo'
 import { createWeekend } from './support/stack'
@@ -48,7 +48,7 @@ describe('the profile wizard', () => {
       name: 'Ida Testerin',
       birthYear: null,
       city: null,
-      genre: null,
+      genres: [],
       topBooks: [],
       hateBooks: [],
       weekendIds: [],
@@ -131,17 +131,42 @@ describe('the profile wizard', () => {
     expect((await own(profile)).weekendIds).toEqual([summer])
   })
 
-  it('stores a genre, and her own wording only with "andere"', async () => {
-    expect(await profile.setGenre('andere')).toEqual({
+  it('stores one to three genres, and her own wording only with "andere"', async () => {
+    expect(await profile.setGenres(['lyrik'])).toEqual({ error: null, field: null })
+    expect(await own(profile)).toMatchObject({ genres: ['lyrik'], genreOther: null })
+
+    expect(await profile.setGenres(['andere'])).toEqual({
       error: 'Bitte schreib dazu, welches Genre du meinst.',
       field: 'genreOther',
     })
-    expect(await profile.setGenre('andere', 'Graphic Novels')).toEqual({ error: null, field: null })
-    expect(await own(profile)).toMatchObject({ genre: 'andere', genreOther: 'Graphic Novels' })
+    expect(await profile.setGenres(['klassiker', 'andere', 'romance'], 'Graphic Novels')).toEqual({
+      error: null,
+      field: null,
+    })
+    // Order is kept: it is the order she picked them in.
+    expect(await own(profile)).toMatchObject({
+      genres: ['klassiker', 'andere', 'romance'],
+      genreOther: 'Graphic Novels',
+    })
 
-    await profile.setGenre('krimi-thriller', 'wird verworfen')
-    expect(await own(profile)).toMatchObject({ genre: 'krimi-thriller', genreOther: null })
+    await profile.setGenres(['krimi-thriller', 'sachbuch'], 'wird verworfen')
+    expect(await own(profile)).toMatchObject({ genres: ['krimi-thriller', 'sachbuch'], genreOther: null })
     await profile.passStep('weekends-genre')
+  })
+
+  it('refuses none, four, repeats and unknown genres, and keeps what was there', async () => {
+    const count = { error: 'Bitte wähle ein bis drei Genres aus.', field: 'genres' }
+    expect(await profile.setGenres([])).toEqual(count)
+    expect(await profile.setGenres(['lyrik', 'klassiker', 'romance', 'sachbuch'])).toEqual(count)
+    expect(await profile.setGenres(['lyrik', 'lyrik'])).toEqual({
+      error: 'Jedes Genre kannst du nur einmal wählen.',
+      field: 'genres',
+    })
+    expect(await profile.setGenres(['horror' as Genre])).toEqual({
+      error: 'Bitte wähle Genres aus der Liste.',
+      field: 'genres',
+    })
+    expect(await own(profile)).toMatchObject({ genres: ['krimi-thriller', 'sachbuch'] })
   })
 
   it('will not complete without a favourite book, and says so', async () => {
@@ -226,9 +251,15 @@ describe('the profile wizard', () => {
       field: 'weekends',
     })
     expect(await profile.setName('  ')).toEqual({
-      error: 'Name, Geburtsjahr, Wohnort und Genre gehören zu deinem Profil und können nicht leer bleiben.',
+      error: 'Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
       field: null,
     })
+    // An empty list is no way below the minimum either.
+    expect(await profile.setGenres([])).toEqual({
+      error: 'Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
+      field: null,
+    })
+    expect(await profile.setGenres(['klassiker', 'romance'])).toEqual({ error: null, field: null })
     expect(await profile.setWeekends([spring])).toEqual({ error: null, field: null })
   })
 

@@ -28,7 +28,7 @@ export const STEP_FOR_MISSING: Record<MissingField, PassableStep> = {
   name: 'about',
   birth_year: 'about',
   city: 'about',
-  genre: 'weekends-genre',
+  genres: 'weekends-genre',
   genre_other: 'weekends-genre',
   weekends: 'weekends-genre',
   top_books: 'top',
@@ -89,7 +89,7 @@ export const useWizardStore = defineStore('wizard', () => {
 
   async function saveWeekendsAndGenre(input: {
     weekendIds: string[]
-    genre: Genre | null
+    genres: Genre[]
     genreOther: string
   }): Promise<Saved> {
     const profileApi = api()
@@ -109,8 +109,8 @@ export const useWizardStore = defineStore('wizard', () => {
       input.weekendIds.filter((id) => active.has(id)),
     )
     if (weekendsSaved.error) return weekendsSaved
-    if (!input.genre) return { error: null, field: null }
-    return await profileApi.setGenre(input.genre, input.genreOther)
+    if (input.genres.length === 0) return { error: null, field: null }
+    return await profileApi.setGenres(input.genres, input.genreOther)
   }
 
   function saveBooks(kind: BookKind, items: BookInput[]): Promise<Saved> {

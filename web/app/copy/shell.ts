@@ -16,7 +16,7 @@ export const shell = {
   missing: {
     about: 'deine Angaben zu dir',
     weekends: 'deine Wochenenden',
-    genre: 'dein Lieblingsgenre',
+    genres: 'deine Lieblingsgenres',
     books: 'dein erstes Lieblingsbuch',
     nothing: 'ein paar letzte Angaben',
     sentence: (parts: string[]) => `Es fehlen noch ${listGerman(parts)}.`,
@@ -56,7 +56,7 @@ export const shell = {
     edit: 'Bearbeiten',
     editLabel: 'Profil bearbeiten',
     weekends: 'Wochenenden',
-    genre: 'Lieblingsgenre',
+    genres: 'Lieblingsgenres',
     hate: 'Nicht meins',
     top: 'Top 3',
     about: 'Über mich',

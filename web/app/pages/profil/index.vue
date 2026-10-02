@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { genreNames } from '~/copy/genres'
 import { shell } from '~/copy/shell'
 import { ageFrom } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
@@ -32,11 +33,7 @@ const meta = computed(() => {
   return parts.length ? parts.join(' · ') : null
 })
 
-const genre = computed(() => {
-  const g = p.value?.genre
-  if (!g) return null
-  return g === 'andere' && p.value?.genreOther ? p.value.genreOther : shell.genres[g]
-})
+const genres = computed(() => genreNames(p.value?.genres ?? [], p.value?.genreOther))
 </script>
 
 <template>
@@ -70,7 +67,7 @@ const genre = computed(() => {
         v-if="weekendsReady"
         layout="kacheln"
         :weekends="weekendTitles"
-        :genre="genre"
+        :genres="genres"
         :hate="p.hateBooks"
         :top="p.topBooks"
         :about="p.bio"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { genreNames } from '~/copy/genres'
 import { wizardCopy as copy } from '~/copy/wizard'
 import { ageFrom, type Book, type PassableStep } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
@@ -38,18 +39,13 @@ const titles = (books: Book[]) =>
 const summaries = computed<Record<PassableStep, string>>(() => {
   const p = me.value
   if (!p) return { about: '', photo: '', 'weekends-genre': '', top: '', hate: '', bio: '' }
-  const genre =
-    p.genre === 'andere'
-      ? (p.genreOther ?? copy.genres.andere)
-      : p.genre
-        ? copy.genres[p.genre]
-        : ''
+  const genres = genreNames(p.genres, p.genreOther).join(', ')
   return {
     photo: p.avatarUrl ? copy.edit.photoSet : copy.edit.photoNone,
     about: [p.name, p.birthYear ? String(ageFrom(p.birthYear)) : null, p.city]
       .filter(Boolean)
       .join(' · '),
-    'weekends-genre': [copy.edit.weekends(p.weekendIds.length), genre].filter(Boolean).join(' · '),
+    'weekends-genre': [copy.edit.weekends(p.weekendIds.length), genres].filter(Boolean).join(' · '),
     top: titles(p.topBooks),
     hate: titles(p.hateBooks),
     bio: p.bio || copy.edit.empty,

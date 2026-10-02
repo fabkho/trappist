@@ -23,7 +23,7 @@ const blank: Facts = {
   name: null,
   birthYear: null,
   city: null,
-  genre: null,
+  genres: [],
   genreOther: null,
   topBooks: [],
   weekendIds: [],
@@ -32,7 +32,7 @@ const blank: Facts = {
 }
 
 const about = { name: 'Ida', birthYear: 1990, city: 'Leipzig' } satisfies Partial<OwnProfile>
-const weekendsGenre = { weekendIds: ['w1'], genre: 'lyrik' } satisfies Partial<OwnProfile>
+const weekendsGenre = { weekendIds: ['w1'], genres: ['lyrik'] } satisfies Partial<OwnProfile>
 const top = { topBooks: [{ title: 'Emma', author: null }] } satisfies Partial<OwnProfile>
 
 describe('where the wizard resumes', () => {
@@ -51,9 +51,12 @@ describe('where the wizard resumes', () => {
 
   it('wants a weekend, a genre, and her own wording when the genre is "andere"', () => {
     const passed = { ...blank, ...about, wizardStep: 'weekends-genre' as const }
-    expect(resumeStep({ ...passed, genre: 'lyrik' })).toBe('weekends-genre')
-    expect(resumeStep({ ...passed, ...weekendsGenre, genre: 'andere' })).toBe('weekends-genre')
-    expect(resumeStep({ ...passed, ...weekendsGenre, genre: 'andere', genreOther: 'Comics' })).toBe('top')
+    expect(resumeStep({ ...passed, genres: ['lyrik'] })).toBe('weekends-genre')
+    expect(resumeStep({ ...passed, weekendIds: ['w1'], genres: [] })).toBe('weekends-genre')
+    expect(resumeStep({ ...passed, ...weekendsGenre, genres: ['andere'] })).toBe('weekends-genre')
+    expect(resumeStep({ ...passed, ...weekendsGenre, genres: ['lyrik', 'andere'] })).toBe('weekends-genre')
+    expect(resumeStep({ ...passed, ...weekendsGenre, genres: ['andere'], genreOther: 'Comics' })).toBe('top')
+    expect(resumeStep({ ...passed, ...weekendsGenre, genres: ['lyrik', 'klassiker', 'romance'] })).toBe('top')
   })
 
   it('wants at least one favourite book', () => {
@@ -131,7 +134,9 @@ describe('the German for every refusal', () => {
     ['new row for relation "profiles" violates check constraint "profiles_name_len"', 'Dein Name braucht 2 bis 40 Zeichen.', 'name'],
     ['location_outside_germany', 'Bitte wähle einen Ort in Deutschland.', 'city'],
     ['violates check constraint "profiles_location_complete"', 'Bitte wähle deinen Ort aus der Liste.', 'city'],
-    ['violates check constraint "profiles_genre_known"', 'Bitte wähle ein Genre aus der Liste.', 'genre'],
+    ['violates check constraint "profiles_genres_count"', 'Bitte wähle ein bis drei Genres aus.', 'genres'],
+    ['violates check constraint "profiles_genres_known"', 'Bitte wähle Genres aus der Liste.', 'genres'],
+    ['violates check constraint "profiles_genres_distinct"', 'Jedes Genre kannst du nur einmal wählen.', 'genres'],
     ['violates check constraint "profiles_genre_other_required"', 'Bitte schreib dazu, welches Genre du meinst.', 'genreOther'],
     ['violates check constraint "profiles_genre_other_len"', 'Dein Genre darf höchstens 40 Zeichen lang sein.', 'genreOther'],
     ['violates check constraint "profiles_bio_len"', 'Dein Text darf höchstens 300 Zeichen lang sein.', 'bio'],
@@ -141,7 +146,7 @@ describe('the German for every refusal', () => {
     ['top_books_required', 'Mindestens ein Lieblingsbuch gehört zu deinem Profil.', 'books'],
     ['weekends_required', 'Mindestens ein Wochenende gehört zu deinem Profil.', 'weekends'],
     ['weekend_unavailable', 'Eines dieser Wochenenden gibt es nicht mehr. Bitte wähl noch einmal aus.', 'weekends'],
-    ['profile_field_required', 'Name, Geburtsjahr, Wohnort und Genre gehören zu deinem Profil und können nicht leer bleiben.', null],
+    ['profile_field_required', 'Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.', null],
     ['mime type image/png is not supported', 'Bitte wähle ein Foto im Format JPEG oder WebP.', 'avatar'],
     ['The object exceeded the maximum allowed size', 'Das Foto ist zu groß. Es darf höchstens 2 MB haben.', 'avatar'],
     ['not_signed_in', 'Bitte melde dich noch einmal an.', null],
@@ -155,18 +160,18 @@ describe('the German for every refusal', () => {
   })
 
   it('names what is missing when completion is refused', () => {
-    const message = 'profile_incomplete: name, birth_year, city, genre, genre_other, weekends, top_books'
+    const message = 'profile_incomplete: name, birth_year, city, genres, genre_other, weekends, top_books'
     expect(parseMissing(message)).toEqual([
       'name',
       'birth_year',
       'city',
-      'genre',
+      'genres',
       'genre_other',
       'weekends',
       'top_books',
     ])
     expect(translateProfileError(message)).toBe(
-      'Für dein Profil fehlt noch: Name, Geburtsjahr, Wohnort, Lieblingsgenre, dein eigenes Genre, ' +
+      'Für dein Profil fehlt noch: Name, Geburtsjahr, Wohnort, mindestens ein Lieblingsgenre, dein eigenes Genre, ' +
         'mindestens ein Wochenende und mindestens ein Lieblingsbuch.',
     )
     expect(translateProfileError('profile_incomplete: weekends')).toBe(

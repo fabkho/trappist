@@ -52,7 +52,7 @@ export type ProfileRow = {
   name: string | null
   birth_year: number | null
   city: string | null
-  genre: string | null
+  genres: string[] | null
   genre_other: string | null
   bio: string | null
   avatar_path: string | null
@@ -63,7 +63,7 @@ export type ProfileRow = {
 /** Her row as the database holds it, read over SQL: the screens' claims checked at the source. */
 export async function profileOf(email: string): Promise<ProfileRow> {
   const [row] = await sql<ProfileRow>(
-    `select p.id, p.name, p.birth_year, p.city, p.genre, p.genre_other, p.bio, p.avatar_path,
+    `select p.id, p.name, p.birth_year, p.city, p.genres, p.genre_other, p.bio, p.avatar_path,
             p.wizard_step, p.completed_at
        from public.profiles p join auth.users u on u.id = p.id
       where u.email = $1`,

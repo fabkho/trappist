@@ -17,7 +17,7 @@ back and turns refusals into German. Screens never import from here directly —
 ## `createProfile(client)` — the signed-in member's own profile
 
 Writes resolve to `Saved = { error: string | null; field: ProfileField | null }`: `error` is the
-German sentence to show, `field` the input it belongs under (`name`, `birthYear`, `city`, `genre`,
+German sentence to show, `field` the input it belongs under (`name`, `birthYear`, `city`, `genres`,
 `genreOther`, `bio`, `books`, `weekends`, `avatar`), or `null` for a banner over the form. Nothing
 throws for something a member can cause.
 
@@ -30,7 +30,8 @@ listActiveWeekends(): Promise<Loaded<Weekend[]>>    // { id, title, startsOn, en
 saveAboutYou({ name, birthYear, city }): Promise<Saved>   // city: Place = { name, lat, lng } (a City fits)
 setName(name): Promise<Saved>
 setWeekends(ids: string[]): Promise<Saved>          // replaces the selection atomically
-setGenre(genre: Genre, other?: string): Promise<Saved>    // `other` only kept for 'andere'
+setGenres(genres: Genre[], other?: string): Promise<Saved> // 1–3 distinct keys, order kept;
+                                                    // `other` only kept with 'andere' among them
 setBooks(kind: 'top' | 'hate', items: BookInput[]): Promise<Saved>  // ≤ 3, in order, atomically
 setBio(bio: string | null): Promise<Saved>          // blank or null removes it
 passStep(step: PassableStep): Promise<Saved>        // she left this step forwards (saved or skipped)
@@ -42,7 +43,7 @@ completeProfile(): Promise<Completion>              // { completedAt } or { erro
 Pure, no client needed: `resumeStep(profile)`, `stepIsFilled(step, profile)`, `ageFrom(birthYear)`,
 `birthYearRange()` (`{ earliest, latest }` for the picker), `explainProfileError(message)` /
 `translateProfileError(message)`, `parseMissing(message)`, `avatarPublicUrl(client, path, version?)`
-(for other members' photos on the map later), and the constants `WIZARD_STEPS`, `GENRES`,
+(for other members' photos on the map later), and the constants `WIZARD_STEPS`, `GENRES`, `GENRES_MAX`,
 `BIO_MAX`, `GENRE_OTHER_MAX`, `BOOK_TITLE_MAX`, `BOOK_AUTHOR_MAX`, `BOOKS_PER_LIST`,
 `NAME_MIN`/`NAME_MAX` for counters and `maxlength`.
 
@@ -53,9 +54,13 @@ Pure, no client needed: `resumeStep(profile)`, `stepIsFilled(step, profile)`, `a
   `getOwnProfile` unchanged keeps the pin; any other point is jittered afresh. Outside Germany is
   refused (`field: 'city'`).
 - **Age.** The birth year must make her 18–99 *this year*, judged when it is written.
-- **Text.** Trimmed; blank is absent. Picking a genre other than `andere` drops `genreOther`.
+- **Genres.** One to three distinct keys from `GENRES` (`GENRES_MAX` = 3); `OwnProfile.genres` is `[]`
+  until she has chosen. Refused with `field: 'genres'`: none or four ("Bitte wähle ein bis drei Genres
+  aus."), a repeat ("Jedes Genre kannst du nur einmal wählen."), an unknown key ("Bitte wähle Genres
+  aus der Liste."). On a complete profile an empty list is the minimum rule below instead.
+- **Text.** Trimmed; blank is absent. Choosing genres without `andere` drops `genreOther`.
 - **Completion.** `completed_at` is set by `completeProfile()` only — the update grant does not
-  include it. Required: name, birth year, city, genre (+ own wording for `andere`), ≥ 1 weekend,
+  include it. Required: name, birth year, city, ≥ 1 genre (+ own wording for `andere`), ≥ 1 weekend,
   ≥ 1 top book. Photo, disliked books and bio are optional. Refused with e.g. "Für dein Profil
   fehlt noch: Geburtsjahr und mindestens ein Lieblingsbuch." and `missing: ['birth_year', 'top_books']`.
 - **Gate.** Until complete, a member reads only her own profile, books and weekend links; once
@@ -66,7 +71,7 @@ Pure, no client needed: `resumeStep(profile)`, `stepIsFilled(step, profile)`, `a
 
 A complete profile stays complete. The same setters serve the profile tab, and they refuse to drop
 below the minimum instead of quietly locking her out of the map again: emptying name/birth year/city/
-genre → "Name, Geburtsjahr, Wohnort und Genre gehören zu deinem Profil …", `setBooks('top', [])` →
+genres → "Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil …", `setBooks('top', [])` →
 "Mindestens ein Lieblingsbuch gehört zu deinem Profil.", `setWeekends([])` → "Mindestens ein
 Wochenende gehört zu deinem Profil." Direct table writes around the RPCs are refused too (deferred
 checks at commit). Swapping for other values is always fine.

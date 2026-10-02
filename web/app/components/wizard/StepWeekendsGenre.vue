@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { wizardCopy as copy } from '~/copy/wizard'
-import { GENRE_OTHER_MAX, GENRES, type Genre } from '~/data/profile'
+import { GENRE_OTHER_MAX, GENRES, GENRES_MAX, type Genre } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
 import { useWizardStore } from '~/stores/wizard'
 import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 
 /**
- * Step 3, "Wochenenden & Genre" (SPEC.md §4.2, fields 3 and 5): both are
+ * Step 3, "Wochenenden & Genres" (SPEC.md §4.2, fields 3 and 5): both are
  * taps, so they share a screen. Weekends are a multi-select of the active
- * retreat weekends (at least one), the genre a single choice; "Andere" asks
- * for her own word.
+ * retreat weekends (at least one), the genres a multi-select of one to three
+ * (a fourth tap changes nothing and says so); "Andere" asks for her own word.
  */
 const props = defineProps<{ mode: WizardMode }>()
 
@@ -19,7 +19,7 @@ const { errors, clear, take, any } = useWizardErrors()
 
 const stored = profileStore.profile
 const selected = ref<string[]>([...(stored?.weekendIds ?? [])])
-const genre = ref<Genre | null>(stored?.genre ?? null)
+const genres = ref<Genre[]>([...(stored?.genres ?? [])])
 const genreOther = ref(stored?.genreOther ?? '')
 
 onMounted(() => {
@@ -33,14 +33,28 @@ function toggleWeekend(id: string) {
     : [...selected.value, id]
 }
 
-function pickGenre(key: Genre, reveal = true) {
-  delete errors.genre
-  delete errors.genreOther
-  const opensOther = reveal && key === 'andere' && genre.value !== 'andere'
-  genre.value = key
+// Set by a tap on a fourth genre; the hint line says it calmly (not an error) until the choice changes.
+const limitReached = ref(false)
+const hasOther = computed(() => genres.value.includes('andere'))
+
+function toggleGenre(key: Genre) {
+  if (genres.value.includes(key)) {
+    genres.value = genres.value.filter((other) => other !== key)
+    limitReached.value = false
+    delete errors.genres
+    if (key === 'andere') delete errors.genreOther
+    return
+  }
+  if (genres.value.length >= GENRES_MAX) {
+    limitReached.value = true
+    return
+  }
+  limitReached.value = false
+  delete errors.genres
+  genres.value = [...genres.value, key]
   // A tap on "Andere" asks for her own word right away; the field opens below
-  // the fold. Arrowing through the group only moves the choice.
-  if (opensOther) {
+  // the fold.
+  if (key === 'andere') {
     nextTick(() => {
       const field = document.getElementById('wizard-genre-other')
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -49,18 +63,6 @@ function pickGenre(key: Genre, reveal = true) {
     })
   }
 }
-
-// The genres are one radio group: one tab stop, arrow keys move and pick.
-const genreButtons = ref<HTMLButtonElement[]>([])
-function onGenreKey(event: KeyboardEvent, index: number) {
-  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
-  if (!step) return
-  event.preventDefault()
-  const next = (index + step + GENRES.length) % GENRES.length
-  pickGenre(GENRES[next]!, false)
-  genreButtons.value[next]?.focus()
-}
-const genreTabStop = computed(() => (genre.value ? GENRES.indexOf(genre.value) : 0))
 
 // The weekends a member can still pick; retired ones she is linked to stay
 // linked on their own and are not shown.
@@ -75,13 +77,14 @@ async function save(): Promise<boolean> {
   clear()
   if (props.mode === 'wizard') {
     if (shownSelected.value.length === 0) errors.weekends = copy.weekendsGenre.weekendsMissing
-    if (!genre.value) errors.genre = copy.weekendsGenre.genreMissing
-    if (any()) return false
   }
+  // A profile never goes below one genre, in the wizard or in edit mode.
+  if (genres.value.length === 0) errors.genres = copy.weekendsGenre.genreMissing
+  if (any()) return false
   return take(
     await wizard.saveWeekendsAndGenre({
       weekendIds: shownSelected.value,
-      genre: genre.value,
+      genres: genres.value,
       genreOther: genreOther.value,
     }),
   )
@@ -144,36 +147,45 @@ defineExpose<StepHandle>({ save })
       <FieldLabel id="wizard-genre-label">{{ copy.weekendsGenre.genreLabel }}</FieldLabel>
       <div
         class="flex flex-wrap gap-sm"
-        role="radiogroup"
+        role="group"
         aria-labelledby="wizard-genre-label"
-        :aria-describedby="errors.genre ? 'wizard-genre-error' : undefined"
+        aria-describedby="wizard-genre-hint"
       >
         <button
-          v-for="(key, index) in GENRES"
+          v-for="key in GENRES"
           :key="key"
-          ref="genreButtons"
           type="button"
-          role="radio"
-          :tabindex="index === genreTabStop ? 0 : -1"
           class="rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          :aria-checked="genre === key"
+          :aria-pressed="genres.includes(key)"
           :data-testid="`wizardWeekends.genre.${key}`"
-          @click="pickGenre(key)"
-          @keydown="onGenreKey($event, index)"
+          @click="toggleGenre(key)"
         >
-          <AppChip :selected="genre === key">{{ copy.genres[key] }}</AppChip>
+          <AppChip :selected="genres.includes(key)">{{ copy.genres[key] }}</AppChip>
         </button>
       </div>
+      <!-- One line for hint and refusal, like a TextField's: the error replaces the hint, and a fourth
+           tap only says the limit again, in ink rather than red. -->
       <p
-        v-if="errors.genre"
-        id="wizard-genre-error"
+        v-if="errors.genres"
+        id="wizard-genre-hint"
         class="text-caption text-error"
+        role="alert"
         data-testid="wizardWeekends.genreError"
       >
-        {{ errors.genre }}
+        {{ errors.genres }}
+      </p>
+      <p
+        v-else
+        id="wizard-genre-hint"
+        class="text-caption"
+        :class="limitReached ? 'text-ink' : 'text-ink-faint'"
+        aria-live="polite"
+        data-testid="wizardWeekends.genreHint"
+      >
+        {{ limitReached ? copy.weekendsGenre.genreLimit : copy.weekendsGenre.genreHint }}
       </p>
 
-      <div v-if="genre === 'andere'" class="mt-sm">
+      <div v-if="hasOther" class="mt-sm">
         <TextField
           id="wizard-genre-other"
           v-model="genreOther"

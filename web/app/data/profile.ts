@@ -15,7 +15,7 @@ export type PassableStep = Exclude<WizardStep, 'done'>
 const OPTIONAL_STEPS: ReadonlySet<WizardStep> = new Set(['photo', 'hate', 'bio'])
 
 /**
- * The genre keys the database accepts (`profiles_genre_known`). The German
+ * The genre keys the database accepts (`profiles_genres_known`). The German
  * labels are copy and live with the screens' copy module.
  */
 export const GENRES = [
@@ -35,6 +35,8 @@ export type Genre = (typeof GENRES)[number]
 
 export const BIO_MAX = 300
 export const GENRE_OTHER_MAX = 40
+/** How many favourite genres she may pick (`profiles_genres_count`: one to three). */
+export const GENRES_MAX = 3
 export const BOOK_TITLE_MAX = 120
 export const BOOK_AUTHOR_MAX = 80
 export const BOOKS_PER_LIST = 3
@@ -71,7 +73,9 @@ export type OwnProfile = {
   city: string | null
   lat: number | null
   lng: number | null
-  genre: Genre | null
+  /** One to three distinct keys once chosen; empty before. */
+  genres: Genre[]
+  /** Her own wording, kept exactly when `genres` contains `andere`. */
   genreOther: string | null
   bio: string | null
   avatarPath: string | null
@@ -92,7 +96,7 @@ export type MissingField =
   | 'name'
   | 'birth_year'
   | 'city'
-  | 'genre'
+  | 'genres'
   | 'genre_other'
   | 'weekends'
   | 'top_books'
@@ -102,7 +106,7 @@ export type ProfileField =
   | 'name'
   | 'birthYear'
   | 'city'
-  | 'genre'
+  | 'genres'
   | 'genreOther'
   | 'bio'
   | 'books'
@@ -134,7 +138,7 @@ type StepFacts = Pick<
   | 'name'
   | 'birthYear'
   | 'city'
-  | 'genre'
+  | 'genres'
   | 'genreOther'
   | 'topBooks'
   | 'weekendIds'
@@ -148,7 +152,7 @@ export function stepIsFilled(step: WizardStep, p: StepFacts): boolean {
     case 'about':
       return !!p.name && p.birthYear != null && !!p.city
     case 'weekends-genre':
-      return p.weekendIds.length > 0 && !!p.genre && (p.genre !== 'andere' || !!p.genreOther)
+      return p.weekendIds.length > 0 && p.genres.length > 0 && (!p.genres.includes('andere') || !!p.genreOther)
     case 'top':
       return p.topBooks.length > 0
     default:
@@ -184,7 +188,7 @@ const MISSING_LABELS: Record<MissingField, string> = {
   name: 'Name',
   birth_year: 'Geburtsjahr',
   city: 'Wohnort',
-  genre: 'Lieblingsgenre',
+  genres: 'mindestens ein Lieblingsgenre',
   genre_other: 'dein eigenes Genre',
   weekends: 'mindestens ein Wochenende',
   top_books: 'mindestens ein Lieblingsbuch',
@@ -236,9 +240,19 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
   },
   { match: 'profiles_city_len', field: 'city', sentence: 'Bitte wähle deinen Ort aus der Liste.' },
   {
-    match: 'profiles_genre_known',
-    field: 'genre',
-    sentence: 'Bitte wähle ein Genre aus der Liste.',
+    match: 'profiles_genres_count',
+    field: 'genres',
+    sentence: 'Bitte wähle ein bis drei Genres aus.',
+  },
+  {
+    match: 'profiles_genres_known',
+    field: 'genres',
+    sentence: 'Bitte wähle Genres aus der Liste.',
+  },
+  {
+    match: 'profiles_genres_distinct',
+    field: 'genres',
+    sentence: 'Jedes Genre kannst du nur einmal wählen.',
   },
   {
     match: 'profiles_genre_other_required',
@@ -284,7 +298,7 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
   {
     match: 'profile_field_required',
     field: null,
-    sentence: 'Name, Geburtsjahr, Wohnort und Genre gehören zu deinem Profil und können nicht leer bleiben.',
+    sentence: 'Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
   },
   // Storage's own wording for the bucket's limits (supabase/migrations, avatars).
   {
@@ -344,7 +358,7 @@ type ProfileRow = {
   city: string | null
   lat: number | null
   lng: number | null
-  genre: Genre | null
+  genres: Genre[] | null
   genre_other: string | null
   bio: string | null
   avatar_path: string | null
@@ -356,7 +370,7 @@ type ProfileRow = {
 }
 
 const PROFILE_COLUMNS =
-  'id, name, birth_year, city, lat, lng, genre, genre_other, bio, avatar_path, wizard_step, ' +
+  'id, name, birth_year, city, lat, lng, genres, genre_other, bio, avatar_path, wizard_step, ' +
   'completed_at, updated_at, books(kind, position, title, author), profile_weekends(weekend_id)'
 
 const saved = (): Saved => ({ error: null, field: null })
@@ -422,7 +436,7 @@ export function createProfile(client: SupabaseClient) {
         city: data.city,
         lat: data.lat,
         lng: data.lng,
-        genre: data.genre,
+        genres: data.genres ?? [],
         genreOther: data.genre_other,
         bio: data.bio,
         avatarPath: data.avatar_path,
@@ -469,9 +483,13 @@ export function createProfile(client: SupabaseClient) {
       return update({ name })
     },
 
-    /** Genre key, and her own wording when it is `andere` (dropped otherwise). */
-    setGenre(genre: Genre, other?: string | null) {
-      return update({ genre, genre_other: genre === 'andere' ? (other ?? null) : null })
+    /**
+     * One to three distinct genre keys, and her own wording when `andere` is
+     * among them (dropped otherwise). The database refuses none, four, repeats
+     * and unknown keys; the sentence comes back as for any other write.
+     */
+    setGenres(genres: Genre[], other?: string | null) {
+      return update({ genres, genre_other: genres.includes('andere') ? (other ?? null) : null })
     },
 
     /** The bio; blank or null removes it. */

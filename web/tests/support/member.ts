@@ -54,7 +54,7 @@ export type CompletedProfile = {
   weekendTitle: string
   birthYear: number
   city: string
-  genre: Genre
+  genres: Genre[]
   top: Book[]
   hate: Book[]
   bio: string | null
@@ -70,16 +70,17 @@ export type CompletedProfile = {
  */
 export async function completeMember(
   member: Member,
-  extras: { hate?: BookInput[]; bio?: string } = {},
+  extras: { hate?: BookInput[]; bio?: string; genres?: Genre[]; genreOther?: string } = {},
 ): Promise<CompletedProfile> {
   const profile = createProfile(member.client)
   const weekendId = await createWeekend()
   const top = [{ title: 'Middlemarch', author: 'George Eliot' }]
   const hate = extras.hate ?? []
+  const genres = extras.genres ?? ['klassiker']
   const steps = [
     await profile.saveAboutYou({ name: member.name, birthYear: 1990, city: FREIBURG }),
     await profile.setWeekends([weekendId]),
-    await profile.setGenre('klassiker'),
+    await profile.setGenres(genres, extras.genreOther),
     await profile.setBooks('top', top),
     ...(hate.length ? [await profile.setBooks('hate', hate)] : []),
     ...(extras.bio ? [await profile.setBio(extras.bio)] : []),
@@ -97,7 +98,7 @@ export async function completeMember(
     weekendTitle: weekend.title,
     birthYear: 1990,
     city: FREIBURG.name,
-    genre: 'klassiker',
+    genres,
     top,
     hate: hate.map((b) => ({ title: b.title, author: b.author ?? null })),
     bio: extras.bio ?? null,
