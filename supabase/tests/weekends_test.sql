@@ -25,15 +25,13 @@ begin
 end;
 $$;
 
--- Becoming a member is the same code path the app uses; becoming an admin is
--- not, so the escalation guard is lifted for the one statement that seeds one.
+-- Becoming a member is the same code path the app uses. Becoming an admin is
+-- the server-side promotion from the README: no JWT, so the guard lets it through.
 select tests.signup('nina@example.com', '{"name":"Nina","invite_code":"WKND"}'::jsonb) as admin_id \gset
 select tests.signup('rosa@example.com', '{"name":"Rosa","invite_code":"WKND"}'::jsonb) as rosa_id \gset
 select tests.signup('mira@example.com', '{"name":"Mira","invite_code":"WKND"}'::jsonb) as mira_id \gset
 
-alter table public.profiles disable trigger profiles_forbid_role_escalation;
 update public.profiles set role = 'admin' where id = :'admin_id';
-alter table public.profiles enable trigger profiles_forbid_role_escalation;
 
 insert into public.weekends (id, title, starts_on, ends_on, location, is_active) values
   ('11111111-1111-1111-1111-111111111111', 'Testwochenende Aktiv',   '2026-05-01', '2026-05-03', 'Eifel',  true),
