@@ -9,7 +9,7 @@ import {
   profileOf,
   signInThroughScreens,
   signUpThroughScreens,
-  stubPhoton,
+  stubGeoapify,
   unlinkWeekends,
 } from './support/wizard'
 
@@ -17,8 +17,9 @@ import {
  * The profile wizard on a phone, against the real stack (#7, #8, #9): a member
  * who has just signed up walks every step, leaves halfway and comes back,
  * gets told what is missing, and later edits a section of her complete
- * profile. The city search is answered locally (`stubPhoton`); everything else
- * is the database's word. Together with docs/parity.md ("Profil-Assistent")
+ * profile. The city search is answered locally (`stubGeoapify`); everything
+ * else is the database's word. Saving happens behind her back (the save queue);
+ * wizard-optimistic.spec.ts looks at that on its own. Together with docs/parity.md ("Profil-Assistent")
  * this is the reference for a native port.
  */
 
@@ -33,6 +34,10 @@ async function fillAbout(page: Page) {
   await page.getByTestId('wizardAbout.name').fill('Ida Testerin')
   await page.getByTestId('wizardAbout.birthYear').fill('1990')
   await page.getByTestId('wizardAbout.city').fill('Freib')
+  // Geoapify's answer, named as its free plan asks.
+  await expect(page.getByTestId('wizardAbout.attribution')).toHaveText(
+    'Ortssuche: © Geoapify · © OpenStreetMap',
+  )
   await page
     .getByTestId('wizardAbout.cityResult')
     .filter({ hasText: 'Freiburg im Breisgau' })
@@ -41,7 +46,7 @@ async function fillAbout(page: Page) {
 }
 
 test('a new member walks every step and her profile is complete', async ({ page }) => {
-  const photon = await stubPhoton(page)
+  const geoapify = await stubGeoapify(page)
   const weekend = await createNamedWeekend()
   const email = await signUpThroughScreens(page)
 
@@ -55,7 +60,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await fillAbout(page)
   const age = new Date().getFullYear() - 1990
   await expect(page.getByText(`Damit bist du ${age}.`)).toBeVisible()
-  expect(photon.at(-1)).toBe('Freib')
+  expect(geoapify.at(-1)).toBe('Freib')
   await expect(page.getByTestId('wizardAbout.cityResult')).toHaveCount(0)
   await page.getByTestId('wizard.next').click()
 
@@ -191,7 +196,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
 test('leaving after step 3 resumes on step 4, and a refused completion says what is missing', async ({
   page,
 }) => {
-  await stubPhoton(page)
+  await stubGeoapify(page)
   const weekend = await createNamedWeekend()
   const email = await signUpThroughScreens(page, 'e2e-resume')
 
@@ -216,7 +221,8 @@ test('leaving after step 3 resumes on step 4, and a refused completion says what
   await page.goto('/profil/assistent')
   await step(page, 'top')
   await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 4 von 6')
-  expect((await profileOf(email)).wizard_step).toBe('weekends-genre')
+  // Sent in the background, before or after the relaunch.
+  await expect.poll(async () => (await profileOf(email)).wizard_step).toBe('weekends-genre')
 
   // What she answered before is still there when she goes back.
   await page.getByTestId('wizard.back').click()
@@ -253,7 +259,7 @@ test('leaving after step 3 resumes on step 4, and a refused completion says what
 })
 
 test('an empty required step says what is missing and stays', async ({ page }) => {
-  await stubPhoton(page)
+  await stubGeoapify(page)
   await createNamedWeekend()
   await signUpThroughScreens(page, 'e2e-invalid')
 

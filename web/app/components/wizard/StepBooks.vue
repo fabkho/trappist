@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { wizardCopy as copy } from '~/copy/wizard'
-import { BOOK_AUTHOR_MAX, BOOK_TITLE_MAX, BOOKS_PER_LIST, type BookKind } from '~/data/profile'
-import { useProfileStore } from '~/stores/profile'
+import { checkBooks } from '~/data/checks'
+import { BOOK_AUTHOR_MAX, BOOK_TITLE_MAX, type BookKind } from '~/data/profile'
 import { useWizardStore } from '~/stores/wizard'
 import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 
@@ -13,18 +13,15 @@ import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
  */
 const props = defineProps<{ mode: WizardMode; kind: BookKind }>()
 
-const profileStore = useProfileStore()
 const wizard = useWizardStore()
-const { errors, clear, take } = useWizardErrors()
+const { errors, clear, take, add, any } = useWizardErrors()
+useStepRefusal(() => props.kind, props.mode, errors)
 
-const storedBooks =
-  (props.kind === 'top' ? profileStore.profile?.topBooks : profileStore.profile?.hateBooks) ?? []
-const rows = ref(
-  Array.from({ length: BOOKS_PER_LIST }, (_, index) => ({
-    title: storedBooks[index]?.title ?? '',
-    author: storedBooks[index]?.author ?? '',
-  })),
-)
+const rows = ref(wizard.formValues(props.kind, props.mode))
+
+if (props.mode === 'wizard') {
+  watch(rows, () => wizard.edit(props.kind, rows.value), { deep: true })
+}
 
 const label = computed(() => (props.kind === 'top' ? copy.books.topLabel : copy.books.hateLabel))
 const screen = computed(() => (props.kind === 'top' ? 'wizardTop' : 'wizardHate'))
@@ -33,14 +30,19 @@ function forgetError() {
   delete errors.books
 }
 
-async function save(): Promise<boolean> {
+function save(): boolean | Promise<boolean> {
   clear()
   const filled = rows.value.filter((row) => row.title.trim() !== '')
   if (props.mode === 'wizard' && props.kind === 'top' && filled.length === 0) {
     errors.books = copy.books.topMissing
-    return false
   }
-  return take(await wizard.saveBooks(props.kind, rows.value))
+  add(checkBooks(rows.value))
+  if (any()) return false
+  if (props.mode === 'wizard') {
+    wizard.submit(props.kind, rows.value)
+    return true
+  }
+  return wizard.saveBooks(props.kind, rows.value).then(take)
 }
 
 defineExpose<StepHandle>({ save })

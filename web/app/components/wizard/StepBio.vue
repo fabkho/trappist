@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { wizardCopy as copy } from '~/copy/wizard'
+import { checkBio } from '~/data/checks'
 import { BIO_MAX } from '~/data/profile'
-import { useProfileStore } from '~/stores/profile'
 import { useWizardStore } from '~/stores/wizard'
 import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 
@@ -11,18 +11,26 @@ import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
  * asks the database to complete the profile; the page shows what is missing
  * if it refuses.
  */
-defineProps<{ mode: WizardMode }>()
+const props = defineProps<{ mode: WizardMode }>()
 
-const profileStore = useProfileStore()
 const wizard = useWizardStore()
-const { errors, clear, take } = useWizardErrors()
+const { errors, clear, take, add, any } = useWizardErrors()
+useStepRefusal(() => 'bio', props.mode, errors)
 
-const bio = ref(profileStore.profile?.bio ?? '')
+const bio = ref(wizard.formValues('bio', props.mode))
 const used = computed(() => bio.value.length)
 
-async function save(): Promise<boolean> {
+if (props.mode === 'wizard') watch(bio, () => wizard.edit('bio', bio.value))
+
+function save(): boolean | Promise<boolean> {
   clear()
-  return take(await wizard.saveBio(bio.value))
+  add(checkBio(bio.value))
+  if (any()) return false
+  if (props.mode === 'wizard') {
+    wizard.submit('bio', bio.value)
+    return true
+  }
+  return wizard.saveBio(bio.value).then(take)
 }
 
 defineExpose<StepHandle>({ save })

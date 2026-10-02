@@ -2,7 +2,7 @@
 import { wizardCopy as copy } from '~/copy/wizard'
 import { WIZARD_STEPS, type MissingField, type PassableStep, type WizardStep } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
-import { STEP_FOR_MISSING, stepBefore, useWizardStore } from '~/stores/wizard'
+import { STEP_FOR_MISSING, stepAfter, stepBefore, useWizardStore } from '~/stores/wizard'
 import {
   isWizardFormStep,
   WIZARD_OPTIONAL_STEPS,
@@ -14,9 +14,15 @@ import {
  * the six steps and `done`. One page instance for all of them (the `key`), so
  * the head and the footer stay put while the steps slide through.
  *
- * Where she may go: never past the step she has reached (`nextStep`), and
- * `done` only once the profile is complete. A complete profile is edited in
- * `/profil/bearbeiten`, so its steps lead there.
+ * "Weiter" never waits on the network (owner's decision): the step checks its
+ * form on the device, its write and `passStep` join the save queue, and the
+ * next step slides in at once. The one wait is leaving the last step, which
+ * empties the queue and completes the profile.
+ *
+ * Where she may go: never past the step she has reached (`reached`: the
+ * database's record with her draft laid over it), and `done` only once the
+ * profile is complete. A complete profile is edited in `/profil/bearbeiten`,
+ * so its steps lead there.
  */
 definePageMeta({
   layout: false,
@@ -24,9 +30,10 @@ definePageMeta({
   middleware: [
     async (to) => {
       const profileStore = useProfileStore()
-      if (!(await profileStore.ensureLoaded())) return
+      const wizard = useWizardStore()
+      if (!(await wizard.ensureReady())) return
       const step = to.params.step
-      const reached = profileStore.nextStep
+      const reached = wizard.reached
       if (step === 'done') {
         return profileStore.isComplete
           ? undefined
@@ -53,8 +60,13 @@ const position = computed(() => WIZARD_STEPS.indexOf(step.value) + 1)
 
 const handle = ref<StepHandle | null>(null)
 const frame = ref<{ revealError: () => Promise<void> } | null>(null)
-const busy = ref(false)
 const banner = ref<string | null>(null)
+
+// Leaving the last step: the queue is emptied and the profile completed. Taps
+// wait meanwhile; only if it takes longer than a moment does the footer say so.
+const finishing = ref(false)
+const finishingSlow = ref(false)
+const SLOW_FINISH_MS = 400
 
 // Forwards or back decides which way the steps slide; read before the new
 // step renders, so the transition already knows. What the last step said
@@ -77,37 +89,52 @@ const tertiaryLabel = computed(() => {
   return stepBefore(step.value) ? copy.back : null
 })
 
-async function goTo(next: WizardStep) {
-  await navigateTo(`/profil/assistent/${next}`)
+function goTo(next: WizardStep) {
+  return navigateTo(`/profil/assistent/${next}`)
 }
 
-async function back() {
+function back() {
+  if (finishing.value) return
   const previous = stepBefore(step.value)
-  if (previous) await goTo(previous)
+  if (previous) goTo(previous)
 }
 
-/** "Weiter" saves first, "Überspringen" does not; both move her past the step. */
+/**
+ * "Weiter" checks and queues the step, "Überspringen" does not; both move her
+ * past it at once. Leaving the last one finishes the profile.
+ */
 async function forward(save: boolean) {
   const current = formStep.value
   // Mid-slide the form on screen is not yet this step's: wait for it.
-  if (!current || busy.value || handle.value?.step !== current) return
-  busy.value = true
+  if (!current || finishing.value || handle.value?.step !== current) return
   banner.value = null
+  if (save && (await handle.value.save()) !== true) {
+    frame.value?.revealError()
+    return
+  }
+  if (!save) wizard.skip(current)
+  wizard.pass(current)
+  if (current === 'bio') return finish()
+  goTo(stepAfter(current))
+}
+
+async function finish() {
+  finishing.value = true
+  const slow = setTimeout(() => (finishingSlow.value = true), SLOW_FINISH_MS)
   try {
-    if (save && !(await handle.value?.save())) {
-      frame.value?.revealError()
-      return
-    }
-    const result = await wizard.leave(current)
+    const result = await wizard.finish()
     if ('error' in result) {
-      // A refused completion is listed with links below the form instead.
-      if (!wizard.completion) banner.value = result.error
+      // A refused completion is listed with links below the form, a refused
+      // write by the refusal banner; anything else is the banner's.
+      if (result.error && !wizard.completion) banner.value = result.error
       frame.value?.revealError()
       return
     }
     await goTo(result.next)
   } finally {
-    busy.value = false
+    clearTimeout(slow)
+    finishing.value = false
+    finishingSlow.value = false
   }
 }
 
@@ -132,9 +159,31 @@ const missing = computed(() =>
   })),
 )
 
+// A write the database refused after she had moved on: its sentence, and the
+// way back to the step it belongs to (where it stands under its field).
+const refusal = computed(() => {
+  const found = wizard.refusal
+  if (!found || found.step === formStep.value) return null
+  return { ...found, go: copy.saving.refusedGo(copy.steps[found.step].title) }
+})
+
+// The footer's quiet line: finishing (only once it takes a while), or saves
+// waiting for a connection.
+const status = computed(() => {
+  if (finishingSlow.value) return copy.saving.finishing
+  if (wizard.offline) return copy.saving.offline
+  return ''
+})
+
 async function retry() {
   await profileStore.load()
 }
+
+// The weekends of step 3, fetched while she is still on the first steps: the
+// step must not need the network to open, nor to be left.
+onMounted(() => {
+  if (!wizard.weekendsLoaded || wizard.weekendsError) wizard.loadWeekends()
+})
 
 onBeforeUnmount(() => {
   wizard.clearCompletion()
@@ -167,12 +216,28 @@ onBeforeUnmount(() => {
     :show-back="position > 1"
     :primary-label="primaryLabel"
     :tertiary-label="tertiaryLabel"
-    :busy="busy"
+    :waiting="finishing"
+    :status="status"
+    :status-kind="finishingSlow ? 'finishing' : wizard.offline ? 'offline' : null"
     @back="back"
     @primary="primary"
     @tertiary="tertiary"
   >
     <ErrorBanner v-if="banner" class="mb-md" data-testid="wizard.error">{{ banner }}</ErrorBanner>
+
+    <!-- A write the database refused while she was already further on. -->
+    <div v-if="refusal" class="mb-md flex flex-col gap-xs" data-testid="wizard.refusal">
+      <ErrorBanner data-testid="wizard.refusalSentence">{{ refusal.error }}</ErrorBanner>
+      <AppButton
+        tone="tertiary"
+        :block="false"
+        class="self-start"
+        data-testid="wizard.refusalGo"
+        @click="goTo(refusal.step)"
+      >
+        {{ refusal.go }}
+      </AppButton>
+    </div>
 
     <WizardStepBody ref="handle" :step="formStep" mode="wizard" />
 

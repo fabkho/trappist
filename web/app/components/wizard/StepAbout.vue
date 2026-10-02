@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { wizardCopy as copy } from '~/copy/wizard'
+import { checkAbout } from '~/data/checks'
 import { ageFrom, birthYearRange, NAME_MAX, type Place } from '~/data/profile'
-import { useProfileStore } from '~/stores/profile'
 import { useWizardStore, type City } from '~/stores/wizard'
 import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 
@@ -12,22 +12,25 @@ import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
  */
 const props = defineProps<{ mode: WizardMode }>()
 
-const profileStore = useProfileStore()
 const wizard = useWizardStore()
-const { errors, clear, take, any } = useWizardErrors()
+const { errors, clear, take, add, any } = useWizardErrors()
+useStepRefusal(() => 'about', props.mode, errors)
 
-const stored = profileStore.profile
-const name = ref(stored?.name ?? '')
-const birthYear = ref(stored?.birthYear ? String(stored.birthYear) : '')
-
-// The stored place is passed back unchanged so the pin stays where the
-// database put it; a newly picked city is jittered afresh.
-const picked = ref<Place | null>(
-  stored?.city && stored.lat != null && stored.lng != null
-    ? { name: stored.city, lat: stored.lat, lng: stored.lng }
-    : null,
-)
+// In the wizard her draft, else the stored profile. The stored place is passed
+// back unchanged so the pin stays where the database put it; a newly picked
+// city is jittered afresh.
+const start = wizard.formValues('about', props.mode)
+const name = ref(start.name)
+const birthYear = ref(start.birthYear)
+const picked = ref<Place | null>(start.city)
 const query = ref(picked.value?.name ?? '')
+
+// Every change is kept on the device at once (wizard): a killed app loses nothing.
+if (props.mode === 'wizard') {
+  watch([name, birthYear, picked], () =>
+    wizard.edit('about', { name: name.value, birthYear: birthYear.value, city: picked.value }),
+  )
+}
 
 // A sentence under a field goes as soon as she changes what it was about.
 watch(name, () => delete errors.name)
@@ -50,7 +53,8 @@ const active = ref(-1)
 let timer: ReturnType<typeof setTimeout> | undefined
 let controller: AbortController | null = null
 
-const DEBOUNCE_MS = 300
+// Geoapify answers in tens of milliseconds; a short pause still spares a request per letter.
+const DEBOUNCE_MS = 150
 const cityField = useTemplateRef<HTMLElement>('cityField')
 
 function onQuery() {
@@ -130,28 +134,35 @@ onBeforeUnmount(() => {
 
 // ------------------------------------------------------------------- saving
 
-async function save(): Promise<boolean> {
+function save(): boolean | Promise<boolean> {
   clear()
   const first = props.mode === 'wizard'
   const trimmed = name.value.trim()
   const yearText = birthYear.value.trim()
+  const yearShaped = /^\d{4}$/.test(yearText)
 
   // The first run says what is still empty before anything is sent. A complete
   // profile sends as is: the database refuses emptying a required field with
   // its own sentence (app/data/README.md, "Editing a complete profile").
   if (first && !trimmed) errors.name = copy.about.nameMissing
   if (first && !yearText) errors.birthYear = copy.about.birthYearMissing
-  else if (yearText && !/^\d{4}$/.test(yearText)) errors.birthYear = copy.about.birthYearShape
+  else if (yearText && !yearShaped) errors.birthYear = copy.about.birthYearShape
   if (!picked.value) errors.city = copy.about.cityMissing
+  // The database's own rules (length, 18 to 99), checked here first.
+  add(checkAbout({ name: trimmed, birthYear: yearShaped ? Number(yearText) : null }))
   if (any()) return false
 
-  return take(
-    await wizard.saveAbout({
+  if (first) {
+    wizard.submit('about', { name: trimmed, birthYear: yearText, city: picked.value })
+    return true
+  }
+  return wizard
+    .saveAbout({
       name: trimmed,
       birthYear: yearText ? Number(yearText) : null,
       city: picked.value!,
-    }),
-  )
+    })
+    .then(take)
 }
 
 defineExpose<StepHandle>({ save })
@@ -289,6 +300,40 @@ defineExpose<StepHandle>({ save })
             </span>
           </li>
         </ul>
+        <!-- Both services ask to be named wherever their answers are shown. -->
+        <p
+          v-if="results.length > 0 && wizard.cityProvider"
+          class="border-t-(length:--stroke-hairline) border-outline/50 px-md py-xs text-caption text-ink-faint"
+          data-testid="wizardAbout.attribution"
+        >
+          {{ copy.about.attribution }}
+          <a
+            v-if="wizard.cityProvider === 'geoapify'"
+            href="https://www.geoapify.com/"
+            target="_blank"
+            rel="noopener"
+            class="underline underline-offset-2"
+            @mousedown.prevent
+            >© Geoapify</a
+          ><a
+            v-else
+            href="https://photon.komoot.io/"
+            target="_blank"
+            rel="noopener"
+            class="underline underline-offset-2"
+            @mousedown.prevent
+            >© Photon</a
+          >
+          ·
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noopener"
+            class="underline underline-offset-2"
+            @mousedown.prevent
+            >© OpenStreetMap</a
+          >
+        </p>
       </div>
 
       <p

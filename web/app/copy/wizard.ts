@@ -17,6 +17,13 @@ export const wizardCopy = {
   loadFailed: 'Dein Profil konnte nicht geladen werden.',
   retry: 'Noch einmal versuchen',
 
+  /** The background saving (the wizard never waits on the network, except to finish). */
+  saving: {
+    offline: 'Wird gespeichert, sobald du wieder online bist.',
+    finishing: 'Einen Moment, dein Profil wird fertig …',
+    refusedGo: (title: string) => `Zu „${title}“`,
+  },
+
   steps: {
     about: {
       title: 'Über dich',
@@ -62,6 +69,8 @@ export const wizardCopy = {
     citySearching: 'Suche …',
     cityPicked: (name: string) => `${name} ausgewählt`,
     cityChange: 'Ändern',
+    /** Under the results: who answered (both ask for it). */
+    attribution: 'Ortssuche:',
   },
 
   photo: {
@@ -70,8 +79,11 @@ export const wizardCopy = {
     remove: 'Foto entfernen',
     initialsNote:
       'Bis dahin stehen deine Initialen für dich. Das reicht auch, wenn du lieber ohne Bild dabei bist.',
-    pendingNote: 'So sehen dich die anderen. Mit „Weiter“ wird es gespeichert.',
     pendingNoteEdit: 'So sehen dich die anderen. Mit „Speichern“ wird es übernommen.',
+    savingNote: 'So sehen dich die anderen.',
+    uploading: 'Dein Foto wird gespeichert …',
+    uploadWaiting: 'Dein Foto wird gespeichert, sobald du wieder online bist.',
+    uploaded: 'Dein Foto ist gespeichert.',
     removedNote: 'Dein Foto wird entfernt. Dann stehen deine Initialen für dich.',
     unreadable: 'Dieses Bild können wir nicht öffnen. Bitte wähle ein anderes.',
     avatarLabel: (name: string) => `Profilbild von ${name}`,

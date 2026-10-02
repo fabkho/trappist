@@ -25,7 +25,13 @@ const props = withDefaults(
     primaryDisabled?: boolean
     /** The quiet action under the primary one: "Überspringen" or "Zurück". */
     tertiaryLabel?: string | null
+    /** Edit mode: the primary shows a spinner while the section is sent. */
     busy?: boolean
+    /** The wizard's finish: taps wait, the label stays (no spinner); `status` says why if it takes a while. */
+    waiting?: boolean
+    /** A quiet line over the buttons, announced politely: saves waiting for a connection, a slow finish. */
+    status?: string
+    statusKind?: 'offline' | 'finishing' | null
   }>(),
   {
     lead: '',
@@ -37,6 +43,9 @@ const props = withDefaults(
     primaryDisabled: false,
     tertiaryLabel: null,
     busy: false,
+    waiting: false,
+    status: '',
+    statusKind: null,
   },
 )
 
@@ -55,6 +64,9 @@ function toTop() {
 // hear nothing: the new step's title takes it, as a page change would.
 const heading = ref<HTMLElement | null>(null)
 function announce() {
+  // Unless she is already typing in the new step: that focus stays hers.
+  const active = document.activeElement
+  if (active && active !== document.body && body.value?.contains(active)) return
   heading.value?.focus({ preventScroll: true })
 }
 
@@ -153,11 +165,27 @@ defineExpose({ revealError })
     <footer
       class="-mx-screen shrink-0 border-t-(length:--stroke-hairline) border-outline/60 bg-surface px-screen pt-md"
     >
+      <p
+        class="flex items-center justify-center gap-xs text-center text-caption text-ink-muted"
+        :class="status ? 'pb-sm' : ''"
+        role="status"
+        aria-live="polite"
+        data-testid="wizard.status"
+        :data-kind="statusKind ?? 'none'"
+      >
+        <span
+          v-if="status"
+          class="size-sm shrink-0 rounded-pill"
+          :class="statusKind === 'offline' ? 'bg-ink-faint' : 'bg-accent'"
+          aria-hidden="true"
+        />{{ status }}
+      </p>
       <AppButton
         :busy="busy"
         :disabled="primaryDisabled"
+        :aria-busy="waiting || undefined"
         data-testid="wizard.next"
-        @click="emit('primary')"
+        @click="!waiting && emit('primary')"
       >
         {{ primaryLabel }}
       </AppButton>
@@ -165,7 +193,7 @@ defineExpose({ revealError })
         v-if="tertiaryLabel"
         tone="tertiary"
         class="mt-xs"
-        :disabled="busy"
+        :disabled="busy || waiting"
         data-testid="wizard.tertiary"
         @click="emit('tertiary')"
       >

@@ -1,5 +1,6 @@
 import { useProfileStore } from '~/stores/profile'
 import { useSessionStore } from '~/stores/session'
+import { useWizardStore } from '~/stores/wizard'
 
 /** The only screens a signed-out member may see (spec 6). */
 const AUTH_ROUTES = ['/sign-in', '/sign-up', '/verify']
@@ -31,6 +32,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
     // lock her out: Karte shows the error with a retry.
     const profile = useProfileStore()
     await profile.ensureLoaded()
+    // Wizard answers still waiting on this device (a reload, a killed app)
+    // are sent from here on, whichever screen she opens.
+    useWizardStore().attach()
 
     if (!isAuthRoute && to.path !== '/') return
     const unfinished = profile.profile != null && !profile.isComplete

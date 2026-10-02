@@ -1,20 +1,21 @@
 <script setup lang="ts">
 import { wizardCopy as copy } from '~/copy/wizard'
 import { useProfileStore } from '~/stores/profile'
+import { useWizardStore } from '~/stores/wizard'
 
 /**
  * `/profil/assistent` alone: where she left off. The gate sends here, so this
- * is the one address for "finish your profile"; the step is `nextStep`, which
- * the database's record of the furthest step decides (app/data/README.md,
- * "Resuming the wizard").
+ * is the one address for "finish your profile"; the step is the wizard's
+ * `reached`: the database's record of the furthest step (app/data/README.md,
+ * "Resuming the wizard") with her draft on this device laid over it.
  */
 definePageMeta({
   layout: false,
   middleware: [
     async () => {
-      const profileStore = useProfileStore()
-      if (!(await profileStore.ensureLoaded())) return
-      return navigateTo(`/profil/assistent/${profileStore.nextStep}`, { replace: true })
+      const wizard = useWizardStore()
+      if (!(await wizard.ensureReady())) return
+      return navigateTo(`/profil/assistent/${wizard.reached}`, { replace: true })
     },
   ],
 })
