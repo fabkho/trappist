@@ -1,0 +1,193 @@
+<script setup lang="ts">
+import { wizardCopy as copy } from '~/copy/wizard'
+
+/**
+ * The bone of every wizard step and of every section in edit mode: the head
+ * (back chevron, "Schritt n von 6" and a segment per step), title and lead, a
+ * scrolling body and the footer with the primary action. Head and footer stay
+ * put; title and body slide through when the step changes (docs/MOTION.md,
+ * "Slide-through"): the outgoing step fades and moves 24 px to the left, the
+ * incoming one comes from 24 px to the right, mirrored on the way back.
+ */
+const props = withDefaults(
+  defineProps<{
+    /** Changes whenever another step is shown; drives the slide. */
+    contentKey: string
+    title: string
+    lead?: string
+    /** 1-based; no progress at all without it (edit mode). */
+    position?: number | null
+    total?: number
+    direction?: 'forward' | 'back'
+    showBack?: boolean
+    backLabel?: string
+    primaryLabel: string
+    primaryDisabled?: boolean
+    /** The quiet action under the primary one: "Überspringen" or "Zurück". */
+    tertiaryLabel?: string | null
+    busy?: boolean
+  }>(),
+  {
+    lead: '',
+    position: null,
+    total: 6,
+    direction: 'forward',
+    showBack: true,
+    backLabel: copy.back,
+    primaryDisabled: false,
+    tertiaryLabel: null,
+    busy: false,
+  },
+)
+
+const emit = defineEmits<{ back: []; primary: []; tertiary: [] }>()
+
+const segments = computed(() => Array.from({ length: props.total }, (_, index) => index + 1))
+const body = useTemplateRef<HTMLElement>('body')
+
+// A new step starts at its top, not wherever the last one was scrolled to.
+watch(
+  () => props.contentKey,
+  () => body.value?.scrollTo({ top: 0 }),
+)
+</script>
+
+<template>
+  <main class="screen-inset flex h-dvh flex-col bg-surface">
+    <header class="shrink-0">
+      <div class="flex h-(--size-touch) items-center justify-between">
+        <button
+          v-if="showBack"
+          type="button"
+          class="-ml-md flex size-(--size-touch) items-center justify-center rounded-pill text-ink focus-visible:outline-2 focus-visible:outline-accent"
+          :aria-label="backLabel"
+          data-testid="wizard.back"
+          @click="emit('back')"
+        >
+          <WizardIcon name="chevronLeft" />
+        </button>
+        <span v-else />
+        <span
+          v-if="position"
+          class="text-caption text-ink-faint tabular-nums"
+          data-testid="wizard.progress"
+        >
+          {{ copy.progress(position, total) }}
+        </span>
+      </div>
+
+      <div
+        v-if="position"
+        class="mt-xs flex gap-xs"
+        role="progressbar"
+        :aria-valuemin="1"
+        :aria-valuemax="total"
+        :aria-valuenow="position"
+        :aria-label="copy.progress(position, total)"
+      >
+        <span
+          v-for="segment in segments"
+          :key="segment"
+          class="h-xs flex-1 overflow-hidden rounded-pill bg-surface-high"
+        >
+          <span
+            class="wizard-segment block h-full origin-left rounded-pill bg-accent"
+            :class="segment <= position ? 'scale-x-100' : 'scale-x-0'"
+          />
+        </span>
+      </div>
+    </header>
+
+    <div ref="body" class="-mx-screen flex-1 overflow-x-hidden overflow-y-auto px-screen">
+      <Transition :name="`wizard-${direction}`" mode="out-in">
+        <div :key="contentKey" class="flex flex-col pt-lg pb-lg" data-testid="wizard.content" :data-step="contentKey">
+          <h1 class="font-serif text-title font-medium text-ink italic" data-testid="wizard.title">
+            {{ title }}
+          </h1>
+          <p v-if="lead" class="mt-sm text-body text-ink-muted">{{ lead }}</p>
+          <div class="mt-lg">
+            <slot />
+          </div>
+        </div>
+      </Transition>
+    </div>
+
+    <footer
+      class="-mx-screen shrink-0 border-t-(length:--stroke-hairline) border-outline/60 bg-surface px-screen pt-md"
+    >
+      <AppButton
+        :busy="busy"
+        :disabled="primaryDisabled"
+        data-testid="wizard.next"
+        @click="emit('primary')"
+      >
+        {{ primaryLabel }}
+      </AppButton>
+      <AppButton
+        v-if="tertiaryLabel"
+        tone="tertiary"
+        class="mt-xs"
+        :disabled="busy"
+        data-testid="wizard.tertiary"
+        @click="emit('tertiary')"
+      >
+        {{ tertiaryLabel }}
+      </AppButton>
+    </footer>
+  </main>
+</template>
+
+<style scoped>
+/* docs/MOTION.md: easing curves defined once. Entrances ease out over
+   `gentle`, exits ease in over the shorter `exit`. */
+.wizard-forward-enter-active,
+.wizard-back-enter-active {
+  transition:
+    opacity var(--duration-gentle) cubic-bezier(0.22, 1, 0.36, 1),
+    transform var(--duration-gentle) cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wizard-forward-leave-active,
+.wizard-back-leave-active {
+  transition:
+    opacity var(--duration-exit) cubic-bezier(0.32, 0, 0.67, 0),
+    transform var(--duration-exit) cubic-bezier(0.32, 0, 0.67, 0);
+}
+.wizard-forward-enter-from,
+.wizard-back-leave-to {
+  opacity: 0;
+  transform: translateX(var(--spacing-lg));
+}
+.wizard-forward-leave-to,
+.wizard-back-enter-from {
+  opacity: 0;
+  transform: translateX(calc(-1 * var(--spacing-lg)));
+}
+
+/* The segment that fills in grows like the progress dot of "Slide-through",
+   on the avatar spring's curve. */
+.wizard-segment {
+  transition: transform var(--duration-gentle) cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/* Reduce Motion: no movement and no spring, the crossfade stays, `gentle`
+   becomes `standard`. */
+@media (prefers-reduced-motion: reduce) {
+  .wizard-forward-enter-active,
+  .wizard-back-enter-active {
+    transition: opacity var(--duration-standard) cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .wizard-forward-leave-active,
+  .wizard-back-leave-active {
+    transition: opacity var(--duration-exit) cubic-bezier(0.32, 0, 0.67, 0);
+  }
+  .wizard-forward-enter-from,
+  .wizard-back-leave-to,
+  .wizard-forward-leave-to,
+  .wizard-back-enter-from {
+    transform: none;
+  }
+  .wizard-segment {
+    transition: none;
+  }
+}
+</style>
