@@ -148,6 +148,19 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await step(page, 'done')
   await page.getByTestId('wizardDone.toMap').click()
   await expect(page).toHaveURL(/\/karte$/)
+
+  // The whole way in, end to end: the gate is open without a reload, and the profile tab shows what
+  // the wizard saved.
+  await expect(page.getByTestId('karte.placeholder')).toBeVisible()
+  await expect(page.getByTestId('locked.karte')).toHaveCount(0)
+  await expect(page.getByTestId('tabs.karteLocked')).toHaveCount(0)
+  await expect(page.getByTestId('tabs.inboxLocked')).toHaveCount(0)
+  await page.getByTestId('tabs.profil').click()
+  await expect(page).toHaveURL(/\/profil$/)
+  await expect(page.getByText('Ida Testerin')).toBeVisible()
+  await expect(page.getByText('Freiburg im Breisgau')).toBeVisible()
+  await expect(page.getByText('Graphic Novels')).toBeVisible()
+  await expect(page.getByText('Die Unendlichkeit in einer Stunde')).toBeVisible()
 })
 
 test('leaving after step 3 resumes on step 4, and a refused completion says what is missing', async ({

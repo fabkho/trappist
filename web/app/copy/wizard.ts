@@ -1,4 +1,5 @@
-import type { Genre, MissingField, PassableStep } from '~/data/profile'
+import type { MissingField, PassableStep } from '~/data/profile'
+import { GENRE_LABELS } from './genres'
 
 /**
  * Every sentence of the profile wizard and its edit mode, German and "du"
@@ -150,17 +151,5 @@ export const wizardCopy = {
     back: 'Zurück',
   },
 
-  genres: {
-    'literarische-fiktion': 'Literarische Fiktion',
-    klassiker: 'Klassiker',
-    'krimi-thriller': 'Krimi & Thriller',
-    'fantasy-sf': 'Fantasy & Science-Fiction',
-    romance: 'Romance',
-    'historischer-roman': 'Historischer Roman',
-    sachbuch: 'Sachbuch',
-    'biografie-memoir': 'Biografie & Memoir',
-    lyrik: 'Lyrik',
-    'young-adult': 'Young Adult',
-    andere: 'Andere',
-  } satisfies Record<Genre, string>,
+  genres: GENRE_LABELS,
 }

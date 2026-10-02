@@ -1,3 +1,4 @@
+import { GENRE_LABELS } from './genres'
 /**
  * The tab shell's sentences: tab bar, the locked Karte and Inbox, the
  * placeholders, Mein Profil and Einstellungen. German, "du" (docs/DESIGN.md §9).
@@ -78,20 +79,7 @@ export const shell = {
     signOut: 'Abmelden',
   },
 
-  /** The member's Genre keys (app/data/profile.ts `GENRES`) as the screens say them. */
-  genres: {
-    'literarische-fiktion': 'Literarische Fiktion',
-    klassiker: 'Klassiker',
-    'krimi-thriller': 'Krimi & Thriller',
-    'fantasy-sf': 'Fantasy & Science-Fiction',
-    romance: 'Romance',
-    'historischer-roman': 'Historischer Roman',
-    sachbuch: 'Sachbuch',
-    'biografie-memoir': 'Biografie & Memoir',
-    lyrik: 'Lyrik',
-    'young-adult': 'Young Adult',
-    andere: 'Andere',
-  },
+  genres: GENRE_LABELS,
 } as const
 
 /** "a", "a und b", "a, b und c". */

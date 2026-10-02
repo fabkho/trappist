@@ -44,10 +44,4 @@ export const de = {
     resendIn: (seconds: number) => `Neuer Code in ${seconds} s`,
     changeEmail: 'Andere E-Mail',
   },
-
-  home: {
-    signedInAs: (email: string) => `Angemeldet als ${email}`,
-    next: 'Dein Profil richten wir als Nächstes ein.',
-    signOut: 'Abmelden',
-  },
 }
