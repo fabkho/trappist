@@ -12,6 +12,7 @@ import { CLUSTER_RADIUS, clusterPoints, expansionZoom } from './cluster'
 import { dropDelays, easeOutQuint } from './drop'
 import { GERMANY, LOCATE_ZOOM, MAX_BOUNDS, MAX_ZOOM, MIN_ZOOM, REGION_ZOOM, type LngLat } from './geo'
 import { readMotion, type MapMotion } from './motion'
+import { addObstacles, setObstacles } from './obstacles'
 import { readColors, themeStyle } from './style'
 
 /**
@@ -19,6 +20,8 @@ import { readColors, themeStyle } from './style'
  * tiles in our own style, bounded to Germany, and the members on it as faces.
  * Overlapping faces fold into clusters (`cluster.ts`) each time the camera
  * comes to rest; faces that were not on the map before arrive with Drop.
+ * Under every face lies an invisible obstacle that keeps the place names off
+ * it (`obstacles.ts`).
  */
 const props = defineProps<{
   /** Who is on the map right now (the filter applied), herself included. */
@@ -99,6 +102,8 @@ function refresh() {
     : new Map<string, number | null>()
   pins.value = next.map((pin) => ({ ...pin, delay: delays.get(pin.key) ?? null }))
   onMap = new Set(next.map((pin) => pin.key))
+  // The place names make way for the faces where they now are (`obstacles.ts`).
+  setObstacles(m, next.map((pin) => pin.lngLat))
   // After the first faces, every face that turns up later drops in (filter, cluster).
   animate = true
 }
@@ -210,7 +215,11 @@ onMounted(async () => {
     refresh()
     emit('ready')
   }
+  // The obstacles that keep the place names off the faces, before the first faces are placed.
+  instance.once('load', () => addObstacles(instance, pins.value.map((pin) => pin.lngLat)))
   instance.once('load', show)
+  // For the flows (e2e/map.spec.ts), which look at the labels MapLibre placed. Dev builds only.
+  if (import.meta.dev) (window as { __trappistMap?: MapLibreMap }).__trappistMap = instance
   fallback = setTimeout(show, 2000)
 
   instance.on('zoomend', refresh)
@@ -235,6 +244,7 @@ watch(
 
 onBeforeUnmount(() => {
   pins.value = []
+  if (import.meta.dev) delete (window as { __trappistMap?: MapLibreMap }).__trappistMap
   map.value?.remove()
   map.value = null
 })

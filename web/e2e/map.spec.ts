@@ -12,7 +12,9 @@ import { emailCooldown, mailCount, readMailedCode, sleep, TEST_DOMAIN } from '..
  *
  * She signs in once, through the screens and the mailed code, and every flow
  * reuses that session. The tiles are answered locally (empty land) except in
- * the one flow that loads OpenFreeMap for real.
+ * the two flows that load OpenFreeMap for real (the attribution, and the place
+ * names that make way for the faces). With `MAP_SHOTS=<dir>` the second one
+ * leaves screenshots there, with and without the obstacles.
  */
 
 const DEV = 'dev@trappist.local'
@@ -25,6 +27,15 @@ const IDA = { id: seedId(13), label: 'Ida Lehmann, Nürnberg' }
 const HELENA = { id: seedId(11), label: 'Helena Richter, Heidelberg' }
 const KATHARINA = { id: seedId(8), label: 'Katharina Fischer, Dresden' }
 const PAULA = { id: seedId(10), label: 'Paula Neumann, Bremen' }
+
+/** With `MAP_SHOTS=<dir>` the label flow leaves screenshots there; the names' fade (300 ms) is let finish. */
+async function mapShot(page: Page, name: string) {
+  if (!process.env.MAP_SHOTS) return
+  // The dev server's Nuxt DevTools bar is no part of the app.
+  await page.addStyleTag({ content: '#nuxt-devtools-container { display: none !important; }' })
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: `${process.env.MAP_SHOTS}/${name}.png` })
+}
 
 /**
  * Signs the dev account in through the form. Another checkout, or the sheet suite running in
@@ -86,6 +97,80 @@ async function openKarte(page: Page) {
   await expect(page.getByTestId('karte.markerMe')).toBeVisible()
 }
 
+const LABELS = ['label-city', 'label-town', 'label-village']
+const OBSTACLES = 'trappist-faces'
+
+type MapWindow = { __trappistMap?: import('maplibre-gl').Map }
+
+/** Moves the camera through the dev hook and waits until MapLibre has drawn and placed everything. */
+async function jump(page: Page, center: [number, number], zoom: number) {
+  await page.evaluate(
+    ({ center, zoom }) =>
+      new Promise<void>((resolve) => {
+        const map = (window as MapWindow).__trappistMap!
+        map.jumpTo({ center, zoom })
+        map.triggerRepaint()
+        map.once('idle', () => resolve())
+      }),
+    { center, zoom },
+  )
+}
+
+/** Waits for the map to have nothing left to load or place. */
+async function idle(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const map = (window as MapWindow).__trappistMap!
+        map.triggerRepaint()
+        map.once('idle', () => resolve())
+      }),
+  )
+}
+
+/**
+ * The place names MapLibre has placed within a marker's box (faces and clusters on screen), and how
+ * many it has placed in all. A symbol query answers with the boxes of the placed labels themselves.
+ */
+async function labelsUnderFaces(page: Page) {
+  return page.evaluate((layers) => {
+    const map = (window as MapWindow).__trappistMap!
+    const frame = map.getContainer().getBoundingClientRect()
+    const markers = [...document.querySelectorAll('[data-testid="karte.marker"], [data-testid="karte.markerMe"], [data-testid="karte.cluster"]')]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.right > frame.left && r.left < frame.right && r.bottom > frame.top && r.top < frame.bottom)
+    const under = new Set<string>()
+    for (const r of markers) {
+      const box: [[number, number], [number, number]] = [
+        [r.left - frame.left, r.top - frame.top],
+        [r.right - frame.left, r.bottom - frame.top],
+      ]
+      for (const f of map.queryRenderedFeatures(box, { layers })) under.add(String(f.properties.name))
+    }
+    return { under: [...under], placed: map.queryRenderedFeatures({ layers }).length, markers: markers.length }
+  }, LABELS)
+}
+
+/** The obstacles on screen against the markers on screen: each face and cluster has its one, in its middle. */
+async function obstaclesMatchMarkers(page: Page) {
+  return page.evaluate((layer) => {
+    const map = (window as MapWindow).__trappistMap!
+    const frame = map.getContainer().getBoundingClientRect()
+    const centres = [...document.querySelectorAll('[data-testid="karte.marker"], [data-testid="karte.markerMe"], [data-testid="karte.cluster"]')]
+      .map((el) => el.getBoundingClientRect())
+      .map((r) => ({ x: r.left + r.width / 2 - frame.left, y: r.top + r.height / 2 - frame.top }))
+      .filter((c) => c.x >= 0 && c.x <= frame.width && c.y >= 0 && c.y <= frame.height)
+    const obstacles = map
+      .queryRenderedFeatures({ layers: [layer] })
+      .map((f) => map.project((f.geometry as { coordinates: [number, number] }).coordinates))
+      .filter((o) => o.x >= 0 && o.x <= frame.width && o.y >= 0 && o.y <= frame.height)
+    const near = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y) < 2
+    const matched =
+      centres.every((c) => obstacles.some((o) => near(o, c))) && obstacles.every((o) => centres.some((c) => near(o, c)))
+    return { matched, markers: centres.length, obstacles: obstacles.length }
+  }, OBSTACLES)
+}
+
 test.describe('Karte', () => {
   test.describe.configure({ mode: 'serial' })
 
@@ -127,6 +212,45 @@ test.describe('Karte', () => {
     await expect(attribution.getByRole('link', { name: '© OpenMapTiles' })).toBeVisible()
   })
 
+  // MapLibre cannot see HTML markers, so every face and cluster stands on the map as an invisible
+  // obstacle above the place names (components/map/obstacles.ts), and a name that would lie under
+  // a face is left out. Checked on the real tiles, where the seed's members live in city centres.
+  test('place names never lie under a face, and come back when the face is gone', async ({ page }) => {
+    test.setTimeout(120_000)
+    await openKarte(page)
+    await expect(page.getByTestId('karte.canvas')).toHaveClass(/opacity-100/)
+    const cities: [string, [number, number]][] = [
+      ['leipzig', [12.3731, 51.3397]],
+      ['hamburg', [9.9937, 53.5511]],
+      ['berlin', [13.405, 52.52]],
+    ]
+    const hiddenUnder: string[] = []
+    for (const zoom of [7, 10]) {
+      for (const [city, center] of cities) {
+        await jump(page, center, zoom)
+        // The faces are folded anew for this zoom and the obstacles moved with them.
+        await expect.poll(async () => (await obstaclesMatchMarkers(page)).matched).toBe(true)
+        await idle(page)
+        await expect
+          .poll(async () => {
+            const { under, placed, markers } = await labelsUnderFaces(page)
+            return { under, some: placed > 0 && markers > 0 }
+          })
+          .toEqual({ under: [], some: true })
+        await mapShot(page, `map-z${zoom}-${city}-after`)
+
+        // Without the obstacles the same view has names under the faces: the check above means something.
+        await page.evaluate((layer) => (window as MapWindow).__trappistMap!.setLayoutProperty(layer, 'visibility', 'none'), OBSTACLES)
+        await idle(page)
+        hiddenUnder.push(...(await labelsUnderFaces(page)).under)
+        await mapShot(page, `map-z${zoom}-${city}-before`)
+        await page.evaluate((layer) => (window as MapWindow).__trappistMap!.setLayoutProperty(layer, 'visibility', 'visible'), OBSTACLES)
+        await idle(page)
+      }
+    }
+    expect(hiddenUnder).toEqual(expect.arrayContaining(['Leipzig', 'Hamburg', 'Berlin']))
+  })
+
   test.describe('with local tiles', () => {
     test.beforeEach(async ({ page }) => stubTiles(page))
 
@@ -163,6 +287,29 @@ test.describe('Karte', () => {
       await expect(marker(page, 'Johanna Krüger, Berlin')).toBeVisible()
       await expect(marker(page, 'Mira Hoffmann, Berlin')).toBeVisible()
       await expect(berlin).toHaveCount(0)
+    })
+
+    test('keeps an invisible obstacle under every face and cluster, through zoom and the filter', async ({ page }) => {
+      await openKarte(page)
+      const check = async () => {
+        await expect
+          .poll(async () => {
+            const { matched, markers, obstacles } = await obstaclesMatchMarkers(page)
+            return matched && markers > 0 && obstacles === markers
+          })
+          .toBe(true)
+      }
+      await check()
+      // Berlin's cluster opens up: two faces, two obstacles.
+      await page.locator('[data-testid="karte.cluster"][aria-label*="Johanna Krüger"]').click()
+      await expect(marker(page, 'Mira Hoffmann, Berlin')).toBeVisible()
+      await check()
+      // Back to the whole country, and the filter takes faces away and brings them back.
+      await jump(page, [10.45, 51.17], 5.5)
+      await page.getByTestId('karte.filter').filter({ hasText: 'Wintermärchen im Allgäu' }).click()
+      await check()
+      await page.getByTestId('karte.filterAll').click()
+      await check()
     })
 
     test('narrows the map to one weekend, and keeps the choice across tabs and a reload', async ({ page }) => {
