@@ -123,7 +123,8 @@ weekends        id, title, starts_on, ends_on, location, is_active
 profile_weekends profile_id, weekend_id
 invite_codes    id, code, label, max_uses, uses, expires_at, created_by
 connections     id, requester_id, addressee_id, status ('pending'|'accepted'|'declined'),
-                created_at, responded_at   -- unique(pair)
+                created_at, responded_at, withdrawn_at   -- unique(unordered pair)
+connection_request_log requester_id, requested_at   -- the 20/24 h limit; database only
 conversations   id, connection_id
 messages        id, conversation_id, sender_id, body, kind ('text'|'phone_share'|'system'),
                 created_at, read_at
@@ -136,7 +137,23 @@ Row-Level Security (all tables):
   members — only by its owner and by admins, and only `role` is ever writable (admins only).
 - **Profile gate** on `profiles`, `books`, `profile_weekends`: a member whose profile is not complete
   reads only her own rows; a complete member reads complete members only; incomplete profiles are
-  invisible to everyone but their owner; admins read everything. Blocked/blocking pairs join in M4.
+  invisible to everyone but their owner; admins read everything. The rule is one function,
+  `member_visible(id)`, which the gate policies, the map, the profile sheet and connect requests all
+  ask; blocked/blocking pairs (M4) join there.
+- The map and the profile sheet read through `map_members()` (every member she may see, herself as
+  `is_me`: name, age, city, jittered pin, photo, weekend ids) and `member_profile(id)` (what the
+  sheet shows: name, age, city, photo, weekend titles, genres, top/hate books, bio). Both apply
+  `member_visible` themselves, so an admin's map is a member's map; never an `accounts` field.
+- `connections` are written only through `request_connection(addressee)`, `respond_connection(id,
+  accept)` and `withdraw_connection(id)`, and read through `connection_state(other)` → `none |
+  requested | incoming | connected` (+ the id to act on). Requests need both members complete and
+  visible to each other, one row per pair, at most **20 per member per 24 h** (counted as sent).
+  Only the addressee answers, only the requester withdraws, both only while pending. **A decline is
+  never revealed:** the member who asked keeps seeing `requested` (asking again is refused as
+  "already asked"; withdrawing it hides it from her, and asking again after that reaches nobody);
+  the member who declined sees `none` and may ask later, which turns the row into a fresh request
+  in her direction. The two members may select their row's id, parties and date, never its status;
+  third parties nothing. `accepted` (`connected`) is the pair M3's conversations belong to.
 - Members write only their own profile, and only the columns they edit (column-level update grant).
   `completed_at` is set by `complete_profile()`, which checks the required fields (name, birth year,
   city, ≥1 genre (+ own wording for "andere"), ≥1 weekend, ≥1 top book) and names what is missing.
