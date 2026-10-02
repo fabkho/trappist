@@ -1,0 +1,561 @@
+import { defineStore } from 'pinia'
+import {
+  createChat,
+  newClientId,
+  translateChatError,
+  type ConversationInfo,
+  type Message,
+  type MessageKind,
+} from '~/data/chat'
+import { createInbox } from '~/data/inbox'
+import { isRetryable, translateProfileError } from '~/data/profile'
+import type { Loaded } from '~/data/result'
+import {
+  createSaveQueue,
+  UNEXPLAINED_ATTEMPTS,
+  type JobOutcome,
+  type QueueSnapshot,
+} from '~/data/saveQueue'
+import { compareCreated } from '~/components/chat/timeline'
+import { useRealtimeStore } from '~/stores/realtime'
+import { useSessionStore } from '~/stores/session'
+
+/** What she sends: a text, or her number (`share_phone`). */
+export type OutgoingKind = Extract<MessageKind, 'text' | 'phone_share'>
+
+/**
+ * One message on its way, as the save queue keeps it (in localStorage, so a
+ * reload or a killed app sends it later). `clientId` goes with every try: a
+ * retry after a lost answer is the same row on the server, never a second one.
+ */
+export type ChatJob = {
+  conversationId: string
+  kind: OutgoingKind
+  /** The text, or for `phone_share` the number as it was when she tapped (shown until the row is back). */
+  body: string
+  clientId: string
+  /** When she tapped, on the device's clock: where the bubble stands until the server's time replaces it. */
+  createdAt: string
+}
+
+/** A bubble as the thread draws it: a stored message, or one of hers on its way. */
+export type ChatItem = {
+  /** Stable across the optimistic bubble and the stored row: the client id (or the id of a system line). */
+  key: string
+  id: string | null
+  senderId: string | null
+  kind: MessageKind
+  body: string
+  createdAt: string
+  readAt: string | null
+  mine: boolean
+  /** `sending`: queued or on its way; `failed`: did not go out (tap to try again). */
+  delivery: 'sent' | 'sending' | 'failed'
+  /** Why it failed: the database's sentence for a refusal, else null (the generic line). */
+  error: string | null
+}
+
+type Thread = {
+  /** Stored messages, oldest first. */
+  messages: Message[]
+  /** There are older ones on the server. */
+  hasMore: boolean
+}
+
+export type ChatStatus = 'idle' | 'loading' | 'ready' | 'unavailable' | 'error'
+
+const UNAVAILABLE = translateChatError('message_conversation_unavailable')
+const SOMETHING_WRONG = translateProfileError('')
+const OFFLINE = translateProfileError('failed to fetch')
+
+const queueKey = (memberId: string) => `trappist.chatQueue.${memberId}`
+
+/** How long a new bubble keeps its entrance class (longer than the Arrive motion). */
+const FRESH_MS = 1_000
+
+/**
+ * One conversation (#16, #17) and everything she sends. Never waits on the
+ * network for her own messages:
+ *
+ * - **Optimistic send.** A tap on send makes a `clientId`, puts the message in
+ *   the chat's save queue (`data/saveQueue.ts`, the wizard's) and shows it at
+ *   once, `sending`. The queue sends in order, one at a time; no connection is
+ *   waited out (1 s, 2 s, 4 s … 30 s, at once when the device is back online),
+ *   an unexplained failure is tried five times, a refusal leaves the line. The
+ *   stored row replaces the bubble by `clientId` — from the send's answer or
+ *   from the live `message.new`, whichever comes first — so a retry after a lost
+ *   answer never shows twice. A bubble whose last try failed while the device
+ *   is online, or that was refused, reads `failed`; a tap sends it again.
+ * - **Live.** The session's one channel (`stores/realtime.ts`): `message.new`
+ *   adds hers (with the Arrive motion) and confirms her own, `message.read`
+ *   marks her bubbles read, `resync` catches up from the table
+ *   (`messagesSince` the newest she has).
+ * - **Read.** While the conversation is on screen and visible (`setVisible`),
+ *   the other member's unread messages are marked read.
+ *
+ * Threads stay cached for the session, so going back to a chat shows it at
+ * once and only catches up.
+ */
+export const useChatStore = defineStore('chat', () => {
+  const session = useSessionStore()
+  const live = useRealtimeStore()
+
+  // ------------------------------------------------------------------ state
+
+  const conversationId = ref<string | null>(null)
+  const status = ref<ChatStatus>('idle')
+  /** The sentence for `unavailable` / `error`. */
+  const error = ref<string | null>(null)
+  const infos = reactive<Record<string, ConversationInfo>>({})
+  const threads = reactive<Record<string, Thread>>({})
+  const olderStatus = ref<'idle' | 'loading' | 'error'>('idle')
+  /** What she has typed per conversation and not sent yet. */
+  const drafts = reactive<Record<string, string>>({})
+  /** Bubbles that came in just now and play their entrance (by key). */
+  const fresh = reactive(new Set<string>())
+
+  const owner = ref<string | null>(null)
+  const queueState = ref<QueueSnapshot<ChatJob> | null>(null)
+  let queue: ReturnType<typeof createSaveQueue<ChatJob>> | null = null
+
+  /** Her stored number (E.164): `undefined` until asked, `null` when there is none. */
+  const ownPhone = ref<string | null | undefined>(undefined)
+
+  /** The conversation is on screen and the page visible: what comes in is read. */
+  const visible = ref(false)
+
+  const me = computed(() => session.user?.id ?? null)
+  const info = computed(() => (conversationId.value ? (infos[conversationId.value] ?? null) : null))
+  const thread = computed(() => (conversationId.value ? (threads[conversationId.value] ?? null) : null))
+
+  /**
+   * No connection: the device says so, or her last send found none. The chat
+   * says "Keine Verbindung. Wir versuchen es gleich noch einmal." and what she
+   * writes waits in the queue until it is back.
+   */
+  const offline = computed(
+    () => !live.online || (queueState.value?.status === 'waiting' && queueState.value.lastError === OFFLINE),
+  )
+
+  function api() {
+    const client = useBackend()
+    return client ? { chat: createChat(client), inbox: createInbox(client) } : null
+  }
+
+  // ------------------------------------------------------------ the thread
+
+  function markFresh(key: string) {
+    fresh.add(key)
+    setTimeout(() => fresh.delete(key), FRESH_MS)
+  }
+
+  /** Her message with `clientId` is stored already (its row is in the thread). */
+  function delivered(job: ChatJob): boolean {
+    return !!threads[job.conversationId]?.messages.some((m) => m.clientId === job.clientId && m.senderId === me.value)
+  }
+
+  /**
+   * Puts a stored message into its thread (if that is loaded): new, or the same
+   * row again. One of hers that is still waiting in the queue (its answer was
+   * lost, the channel brought the row) leaves the queue: it has arrived.
+   */
+  function receive(message: Message): boolean {
+    if (message.clientId && message.senderId === me.value && queue) {
+      queue.remove(message.clientId)
+      queue.dismissRefusal(message.clientId)
+    }
+    const t = threads[message.conversationId]
+    if (!t) return false
+    const at = t.messages.findIndex(
+      (m) => m.id === message.id || (message.clientId !== null && m.clientId === message.clientId && m.senderId === message.senderId),
+    )
+    if (at >= 0) {
+      t.messages[at] = { ...t.messages[at]!, ...message, readAt: message.readAt ?? t.messages[at]!.readAt }
+      return false
+    }
+    // Almost always the newest; a catch-up may bring one from between.
+    let index = t.messages.length
+    while (index > 0 && compareCreated(t.messages[index - 1]!, message) > 0) index--
+    t.messages.splice(index, 0, message)
+    return true
+  }
+
+  function merge(conversation: string, messages: Message[]) {
+    for (const message of messages) receive(message)
+    if (conversation === conversationId.value) scheduleRead()
+  }
+
+  /** The open conversation as the thread draws it: stored messages, then hers on the way. */
+  const items = computed<ChatItem[]>(() => {
+    const id = conversationId.value
+    const t = thread.value
+    if (!id || !t) return []
+    const self = me.value
+    const stored = t.messages.map<ChatItem>((m) => ({
+      key: m.clientId ?? m.id,
+      id: m.id,
+      senderId: m.senderId,
+      kind: m.kind,
+      body: m.body,
+      createdAt: m.createdAt,
+      readAt: m.readAt,
+      mine: m.senderId !== null && m.senderId === self,
+      delivery: 'sent',
+      error: null,
+    }))
+    const sent = new Set(t.messages.filter((m) => m.senderId === self && m.clientId).map((m) => m.clientId))
+    const snapshot = queueState.value
+    const pending: ChatItem[] = []
+    if (snapshot) {
+      // Without a connection everything just waits (the banner says so); with
+      // one, a send that failed and waits for its next try reads as failed.
+      const waiting = offline.value
+      for (const job of snapshot.jobs) {
+        const p = job.payload
+        if (p.conversationId !== id || sent.has(p.clientId)) continue
+        const stuck = !waiting && job.attempts > 0 && job.id !== snapshot.inFlight
+        pending.push(outgoing(p, stuck ? 'failed' : 'sending', null))
+      }
+      for (const refusal of snapshot.refusals) {
+        const p = refusal.payload
+        if (p.conversationId !== id || sent.has(p.clientId)) continue
+        pending.push(outgoing(p, 'failed', refusal.error))
+      }
+      pending.sort(compareCreated)
+    }
+    return [...stored, ...pending]
+  })
+
+  function outgoing(job: ChatJob, delivery: ChatItem['delivery'], reason: string | null): ChatItem {
+    return {
+      key: job.clientId,
+      id: null,
+      senderId: me.value,
+      kind: job.kind,
+      body: job.body,
+      createdAt: job.createdAt,
+      readAt: null,
+      mine: true,
+      delivery,
+      error: reason === SOMETHING_WRONG ? null : reason,
+    }
+  }
+
+  /** Her last stored message, once the other one has read it: where "Gelesen" goes. */
+  const readKey = computed<string | null>(() => {
+    const list = items.value
+    const last = [...list].reverse().find((item) => item.mine)
+    return last && last.delivery === 'sent' && last.readAt ? last.key : null
+  })
+
+  // ------------------------------------------------------------- open / load
+
+  let generation = 0
+
+  /** Shows `id`: from the cache at once if it was open before, then from the server. */
+  async function open(id: string): Promise<void> {
+    const mine = ++generation
+    if (conversationId.value !== id) olderStatus.value = 'idle'
+    conversationId.value = id
+    error.value = null
+    status.value = threads[id] && infos[id] ? 'ready' : 'loading'
+    const repo = api()
+    if (!repo) {
+      status.value = 'error'
+      error.value = SOMETHING_WRONG
+      return
+    }
+    const cached = threads[id]
+    const newest = cached?.messages.at(-1)
+    const [head, page] = await Promise.all([
+      repo.chat.info(id),
+      newest ? repo.chat.messagesSince(id, newest.createdAt) : repo.chat.messages(id),
+    ])
+    if (mine !== generation) return
+    if (head.error !== null) {
+      status.value = head.error === UNAVAILABLE ? 'unavailable' : cached ? 'ready' : 'error'
+      error.value = head.error
+      return
+    }
+    infos[id] = head.data
+    if (page.error !== null) {
+      if (!cached) {
+        status.value = page.error === UNAVAILABLE ? 'unavailable' : 'error'
+        error.value = page.error
+        return
+      }
+    } else if (Array.isArray(page.data)) {
+      merge(id, page.data)
+    } else {
+      threads[id] = { messages: [...page.data.messages].reverse(), hasMore: page.data.hasMore }
+    }
+    status.value = 'ready'
+    scheduleRead()
+  }
+
+  /** She left the chat. The thread stays cached. */
+  function close() {
+    generation++
+    conversationId.value = null
+    status.value = 'idle'
+    visible.value = false
+    clearTimeout(readTimer)
+  }
+
+  /** The page above the oldest she has; resolves true when something was added. */
+  async function loadOlder(): Promise<boolean> {
+    const id = conversationId.value
+    const t = id ? threads[id] : null
+    if (!id || !t || !t.hasMore || olderStatus.value === 'loading') return false
+    const oldest = t.messages[0]
+    if (!oldest) return false
+    const repo = api()
+    if (!repo) return false
+    olderStatus.value = 'loading'
+    const result = await repo.chat.messages(id, { before: oldest.createdAt })
+    if (conversationId.value !== id) return false
+    if (result.error !== null) {
+      olderStatus.value = 'error'
+      return false
+    }
+    const known = new Set(t.messages.map((m) => m.id))
+    const older = [...result.data.messages].reverse().filter((m) => !known.has(m.id))
+    t.messages.unshift(...older)
+    t.hasMore = result.data.hasMore
+    olderStatus.value = 'idle'
+    return older.length > 0
+  }
+
+  /** What may have been missed while the channel was down. */
+  async function catchUp() {
+    const id = conversationId.value
+    const newest = id ? threads[id]?.messages.at(-1) : null
+    const repo = api()
+    if (!id || !newest || !repo) return
+    const result = await repo.chat.messagesSince(id, newest.createdAt)
+    if (result.error === null) merge(id, result.data)
+  }
+
+  // ------------------------------------------------------------------- read
+
+  let readTimer: ReturnType<typeof setTimeout> | undefined
+
+  function setVisible(next: boolean) {
+    visible.value = next
+    if (next) scheduleRead()
+  }
+
+  /** Marks the other one's unread messages read, a moment after they are on screen. */
+  function scheduleRead() {
+    clearTimeout(readTimer)
+    readTimer = setTimeout(() => void markRead(), 300)
+  }
+
+  async function markRead() {
+    const id = conversationId.value
+    const t = id ? threads[id] : null
+    const self = me.value
+    if (!id || !t || !self || !visible.value || status.value !== 'ready') return
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+    const unread = t.messages.filter((m) => m.senderId !== null && m.senderId !== self && !m.readAt)
+    if (unread.length === 0) return
+    const repo = api()
+    if (!repo) return
+    const upTo = unread.at(-1)!.createdAt
+    const result = await repo.chat.markRead(id, upTo)
+    if (result.error !== null) return
+    const now = new Date().toISOString()
+    for (const m of t.messages) {
+      if (m.senderId !== self && m.senderId !== null && !m.readAt && compareCreated(m, { createdAt: upTo }) <= 0) m.readAt = now
+    }
+  }
+
+  // ------------------------------------------------------------------- live
+
+  let listening = false
+  function listen() {
+    if (listening) return
+    listening = true
+    live.on('message.new', ({ message }) => {
+      const added = receive(message)
+      const open = message.conversationId === conversationId.value
+      if (!added || !open) return
+      // Hers with the Arrive motion; one of her own from another device scales in like one sent here.
+      markFresh(message.clientId ?? message.id)
+      if (message.senderId !== me.value) scheduleRead()
+    })
+    live.on('message.read', ({ conversationId: id, readerId, upTo, readAt }) => {
+      const t = threads[id]
+      if (!t) return
+      const fromHer = readerId !== me.value
+      for (const m of t.messages) {
+        if (m.readAt || m.senderId === null) continue
+        const mine = m.senderId === me.value
+        // Her reading marks my bubbles; my reading (on another device) marks hers.
+        if (mine !== fromHer) continue
+        if (compareCreated(m, { createdAt: upTo }) <= 0) m.readAt = readAt
+      }
+    })
+    live.on('resync', () => void catchUp())
+  }
+
+  // ----------------------------------------------------------------- sending
+
+  async function runJob(job: ChatJob): Promise<JobOutcome> {
+    // The live channel may have brought the row while this waited for its next try.
+    if (delivered(job)) return { ok: true }
+    const repo = api()
+    if (!repo) return { ok: false, retry: true, error: SOMETHING_WRONG, giveUpAfter: UNEXPLAINED_ATTEMPTS }
+    const result =
+      job.kind === 'phone_share'
+        ? await repo.chat.sharePhone(job.conversationId, job.clientId)
+        : await repo.chat.send(job.conversationId, job.body, job.clientId)
+    if (result.error === null) {
+      receive(result.data)
+      return { ok: true }
+    }
+    if (delivered(job)) return { ok: true }
+    if (!isRetryable({ error: result.error, field: null })) {
+      return { ok: false, retry: false, error: result.error, field: null }
+    }
+    // No connection is waited out however long it takes; what the server did
+    // not explain is tried a few times, then handed back to her.
+    return result.error === SOMETHING_WRONG
+      ? { ok: false, retry: true, error: result.error, giveUpAfter: UNEXPLAINED_ATTEMPTS }
+      : { ok: false, retry: true, error: result.error }
+  }
+
+  let kicking = false
+  /**
+   * Picks up `memberId`'s queue (what waits from a reload or a killed app goes
+   * out from here, whatever screen she is on). The realtime plugin calls it.
+   */
+  function attach(memberId: string) {
+    listen()
+    if (owner.value === memberId && queue) return
+    detach()
+    owner.value = memberId
+    queue = createSaveQueue<ChatJob>({
+      storage: import.meta.client ? window.localStorage : null,
+      storageKey: queueKey(memberId),
+      run: runJob,
+      onChange: (snapshot) => (queueState.value = snapshot),
+    })
+    queueState.value = queue.snapshot()
+    queue.start()
+    if (!kicking && import.meta.client) {
+      kicking = true
+      // Back online, or the app is being left (iOS may kill it any moment after).
+      window.addEventListener('online', () => queue?.kick())
+      window.addEventListener('pagehide', () => queue?.kick())
+      document.addEventListener('visibilitychange', () => queue?.kick())
+    }
+  }
+
+  /** Signed out, or somebody else: her queue stays on the device and stops being sent; the cache goes. */
+  function detach() {
+    queue?.stop()
+    queue = null
+    owner.value = null
+    queueState.value = null
+    ownPhone.value = undefined
+    generation++
+    conversationId.value = null
+    status.value = 'idle'
+    for (const key of Object.keys(threads)) delete threads[key]
+    for (const key of Object.keys(infos)) delete infos[key]
+    for (const key of Object.keys(drafts)) delete drafts[key]
+  }
+
+  function enqueue(kind: OutgoingKind, body: string): boolean {
+    const id = conversationId.value
+    if (!id) return false
+    if (!queue && me.value) attach(me.value)
+    if (!queue) return false
+    const clientId = newClientId()
+    markFresh(clientId)
+    queue.enqueue(clientId, { conversationId: id, kind, body, clientId, createdAt: new Date().toISOString() })
+    return true
+  }
+
+  /** Sends a text now (optimistically). Blank text is not sent. */
+  function send(text: string): boolean {
+    const body = text.trim()
+    if (!body) return false
+    return enqueue('text', body)
+  }
+
+  /** A bubble that did not go out: once more, with the same client id. */
+  function retry(key: string) {
+    if (!queue) return
+    const snapshot = queue.snapshot()
+    const refusal = snapshot.refusals.find((r) => r.key === key)
+    if (refusal) queue.enqueue(key, refusal.payload)
+    else queue.kick()
+  }
+
+  // ------------------------------------------------------------------ phone
+
+  /** Her stored number, for the share sheet (asked once per session). */
+  async function loadOwnPhone(): Promise<Loaded<string | null>> {
+    if (ownPhone.value !== undefined) return { data: ownPhone.value, error: null }
+    const repo = api()
+    if (!repo) return { data: null, error: SOMETHING_WRONG }
+    const result = await repo.chat.getOwnPhone()
+    if (result.error === null) ownPhone.value = result.data
+    return result
+  }
+
+  /** Stores what she typed (the database normalises it); resolves to the stored E.164 or the sentence. */
+  async function savePhone(input: string): Promise<Loaded<string | null>> {
+    const repo = api()
+    if (!repo) return { data: null, error: SOMETHING_WRONG }
+    const result = await repo.chat.setPhone(input)
+    if (result.error === null) ownPhone.value = result.data
+    return result
+  }
+
+  /** "Nummer teilen", confirmed: the card shows at once with her number, the share is queued. */
+  function sharePhone(): boolean {
+    if (!ownPhone.value) return false
+    return enqueue('phone_share', ownPhone.value)
+  }
+
+  // ---------------------------------------------------------- from the sheet
+
+  /** "Nachricht" in the profile sheet: the conversation with `memberId` (null when not connected). */
+  async function conversationWith(memberId: string): Promise<Loaded<string | null>> {
+    const repo = api()
+    if (!repo) return { data: null, error: SOMETHING_WRONG }
+    return repo.inbox.conversationWith(memberId)
+  }
+
+  return {
+    conversationId,
+    status,
+    error,
+    info,
+    thread,
+    items,
+    readKey,
+    offline,
+    fresh,
+    drafts,
+    olderStatus,
+    ownPhone,
+    queueState,
+    open,
+    close,
+    loadOlder,
+    catchUp,
+    setVisible,
+    attach,
+    detach,
+    send,
+    retry,
+    loadOwnPhone,
+    savePhone,
+    sharePhone,
+    conversationWith,
+  }
+})
