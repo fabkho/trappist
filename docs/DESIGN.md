@@ -1,158 +1,251 @@
 # Trappist — Design Guideline
 
-> Warm, quiet, paper-like. iOS-native structure without the liquid. People are the hero.
+> Cool paper, navy ink, one periwinkle accent. A printed invitation, not an interface.
+> People are the hero.
 
-Lineage: structure and rhythm borrowed from `betterreads` (iOS 26-style chrome, 8pt grid,
-squircle cards); palette and typography from the `bookretreats` website so the app feels like
-the retreats. Deliberately **less glass, fewer layers, fewer effects** than betterreads.
+The design is **V4 "Feinschliff"**, chosen out of the playground on the `proto/design-playground`
+branch (`/prototype-c?v=v4`, `web/app/components/proto-c/`). That prototype stays the **visual
+reference** for screens this app has not built yet; this file is the rule. Where they disagree,
+this file wins.
+
+Lineage: structure and rhythm from `betterreads` (iOS-native chrome, 8pt grid, squircle cards);
+palette, typography and ornaments from the bookretreats fair flyer, so the app feels like the
+retreats. Deliberately **less glass, fewer layers, fewer effects** than betterreads.
 
 ## 1. Principles
 
 1. **Faces first.** Avatars and names are the most important pixels on every screen. Chrome recedes.
-2. **Paper, not glass.** Surfaces are matte and opaque. Exactly one element may be translucent: the floating tab bar. Nothing else blurs.
-3. **One accent.** A single warm brown accent for primary actions. No secondary colored buttons, no gradients, no colored badges beyond unread/error.
-4. **Native where it counts.** Navigation, sheets, keyboards, haptics, text sizes follow the platform. Custom only for the map and avatars.
-5. **Calm motion.** Everything eases out; nothing bounces except a tapped avatar.
-6. **Light only** for v1. Dark mode is a later milestone — tokens are named so it can be added without redesign.
+2. **Paper, not glass.** Surfaces are matte and opaque. Exactly one element may be translucent: the
+   floating tab bar. Nothing else blurs.
+3. **One accent.** A single navy-periwinkle for primary actions. No secondary colored buttons, no
+   gradients, no colored badges beyond unread/error.
+4. **The flyer's hand, used sparingly.** Italic serif titles, ✦ list markers, the ruled field label,
+   the bow. Each has exactly one job; an ornament that decorates is a bug.
+5. **Native where it counts.** Navigation, sheets, keyboards, haptics, text sizes follow the
+   platform. Custom only for the map and avatars.
+6. **Calm motion.** Everything eases out; nothing bounces except a tapped avatar (docs/MOTION.md).
+7. **Light only** for v1. Dark mode is a later milestone — tokens are named so it can be added
+   without a redesign.
 
 ## 2. Color
 
-Derived from the Bookretreats palette (Material-style roles, warm neutrals). Hex values are the
-single source of truth for the token file in the app.
+The **Bookretreats** palette: cool paper, pale periwinkle, navy ink. `design/tokens.json` is the
+single source; the hex below is what it holds.
 
-### Surfaces (warm off-white; hierarchy by value shift, never by border)
+### Surfaces (cool off-white; hierarchy by value shift, never by border)
 | Token | Hex | Use |
 |---|---|---|
-| `surface` | `#F9F7F4` | Screen background |
-| `surfaceLowest` | `#FFFFFF` | Cards, sheets, inputs |
-| `surfaceLow` | `#F3F0EC` | Grouped list background, chips at rest |
-| `surfaceContainer` | `#ECE8E3` | Pressed state, dividers-as-bands |
-| `surfaceHigh` | `#E5E0DA` | Skeletons, disabled fills |
+| `surface` | `#F7F9FC` | Screen background |
+| `surfaceLowest` | `#FFFFFF` | Cards, tiles, sheets, inputs |
+| `surfaceLow` | `#F0F3F9` | Grouped list background, chips at rest |
+| `surfaceContainer` | `#E7ECF5` | Pressed state, dividers-as-bands |
+| `surfaceHigh` | `#DDE3EE` | Skeletons, disabled fills |
 
 ### Ink
 | Token | Hex | Use |
 |---|---|---|
-| `ink` | `#1C1A18` | Primary text (no pure black) |
-| `inkMuted` | `#504441` | Secondary text, captions |
-| `inkFaint` | `#827470` | Placeholders, tertiary |
-| `outline` | `#D4C3BE` | 0.5pt hairlines only where a value shift is not enough |
+| `ink` | `#262A3A` | Primary text (no pure black) |
+| `inkMuted` | `#545A6C` | Secondary text, captions, section labels |
+| `inkFaint` | `#79839D` | Placeholders, tertiary, disabled labels |
+| `outline` | `#B6BDCE` | Hairlines only where a value shift is not enough |
 
 ### Accent
 | Token | Hex | Use |
 |---|---|---|
-| `accent` | `#442A22` | Primary buttons, active tab, links, own map marker ring |
-| `onAccent` | `#FFFFFF` | Text on accent |
-| `accentSoft` | `#FFDBD0` | Selected chip fill, request badges, highlighted rows |
-| `onAccentSoft` | `#2C160E` | Text on accentSoft |
+| `accent` | `#3E5081` | Primary buttons, field labels, active tab, links, own map ring |
+| `onAccent` | `#FFFFFF` | Text on accent (7.9:1) |
+| `accentSoft` | `#DCE6F2` | Selected chip fill, request tile, the callout bar's ground, the bow |
+| `onAccentSoft` | `#32384C` | Text on accentSoft |
 
-### Semantic
+### Semantic and map
 | Token | Hex | Use |
 |---|---|---|
-| `success` | `#4A6361` | Connected state, delivered ticks (muted teal, low volume) |
-| `error` / `errorSoft` | `#BA1A1A` / `#FFDAD6` | Validation, destructive |
+| `success` / `successSoft` | `#4A6361` / `#CDE8E5` | Connected state, delivered ticks. Low volume |
+| `error` / `errorSoft` | `#BA1A1A` / `#FFDAD6` | Validation sentences, error banner, destructive |
+| `mapWater` | `#D5E2F2` | Water on the map; land is `surface` |
 
 ### Avatar fallback palette
-Six warm, desaturated fills for initials avatars, chosen deterministically from the user id:
-`#D4ADA1 #E1C299 #A0BAB7 #CFC5B8 #E7BDB1 #C9B8A8` with `ink` initials.
+Six warm, desaturated fills for initials avatars, picked deterministically from the member id:
+`#D4ADA1 #E1C299 #A0BAB7 #CFC5B8 #E7BDB1 #C9B8A8` with `ink` initials. They are the one warm note
+in a cool app, on purpose: faces.
 
-Rules: no gradients, no pure black, no colored text except links in `accent` and errors.
+Rules: no gradients, no pure black, no colored text except links and field labels in `accent` and
+errors in `error`.
 
 ## 3. Typography
 
+**Lora** for names, screen titles and headings — always *italic* — and for the one quoted passage,
+where it is upright. **Poppins** for everything a member operates: prose, labels, buttons, numbers.
+
 | Role | Family | Size / Line | Weight | Tracking |
 |---|---|---|---|---|
-| `display` | Newsreader | 34 / 38 | 500 | −0.5 |
-| `title` | Newsreader | 26 / 30 | 500 | −0.3 |
-| `heading` | Newsreader | 20 / 24 | 600 | 0 |
-| `body` | Manrope | 17 / 24 | 400 | 0 |
-| `bodyStrong` | Manrope | 17 / 24 | 600 | 0 |
-| `label` | Manrope | 15 / 20 | 500 | 0 |
-| `caption` | Manrope | 13 / 18 | 500 | +0.1 |
-| `overline` | Manrope | 12 / 16 | 600 | +0.8, uppercase |
+| `display` | Lora italic | 34 / 40 | 500 | −0.3 |
+| `title` | Lora italic | 24 / 32 | 500 | 0 |
+| `heading` | Lora italic | 20 / 28 | 500 | 0 |
+| `quote` | Lora upright | 17 / 26 | 400 | 0 |
+| `body` | Poppins | 17 / 24 | 400 | 0 |
+| `label` | Poppins | 15 / 20 | 500 | 0 |
+| `caption` | Poppins | 13 / 18 | 400 (600 as a section label) | 0 |
+| `overline` | Poppins | 12 / 16 | 600 | +1.6, uppercase |
 
-- Serif only for names, screen titles and headings. Everything interactive is Manrope.
-- Respect Dynamic Type / font scaling up to 1.3×; layouts must not clip.
-- Numbers (age, counts) use tabular figures.
+- Serif only for names, titles, headings and the `quote`. Everything interactive is Poppins.
+- Sizes are tokens in rem, so they follow the browser's font-size setting. Respect Dynamic Type up
+  to 1.3×; layouts must not clip.
+- Numbers (age, counts, code cells) use tabular figures.
+- Fonts are self-hosted via Fontsource, **latin subset only**: Lora 400/400i/500/500i, Poppins
+  400/500/600. Nothing else is precached.
+
+### Field label vs. section label
+The ruled label is a form signal, and loses its meaning if it marks everything.
+
+- **Field label** (`FieldLabel`) — the question a control answers: the e-mail field, the invite code,
+  the code cells, a chip group that asks something. `overline` in `accent`, uppercase, flanked by a
+  short rule on the left and a full rule on the right. It is a real `<label for>` when it belongs to
+  one control.
+- **Section label** (`SectionLabel`) — everything else: Gespräche, Top 3, Wochenenden, Konto.
+  `caption` semibold in `inkMuted`, sentence case, no rules, no uppercase.
 
 ## 4. Spacing, radius, elevation
 
-**8pt rhythm** (`4` base):
-`xs 4 · sm 8 · md 16 · lg 24 · xl 32 · xxl 48`. Screen margin `20`. Card padding `16`. List row height `56` min.
+**8pt rhythm** (`4` base): `xs 4 · sm 8 · md 16 · lg 24 · xl 32 · xxl 48`. Screen margin `20`.
+Card padding `16`. List row height `56` min. Field height `52`, button height `50`.
 
-**Radius**: `sm 8 · md 12 · lg 16 · xl 24 · pill 999`. Cards `lg`, inputs `md`, chips/buttons `pill`, sheets `xl` top corners. Use continuous (squircle) corners where the platform supports it.
+**Radius**: `sm 8 · md 12 · lg 16 · xl 24 · pill 999`. Cards `lg`, tiles `xl`, inputs and code cells
+`md`, chips/buttons `pill`, sheets `xl` top corners. Continuous (squircle) corners where the
+platform supports them.
+
+**Strokes**: `hairline 0.5` for a resting edge, `focus 1.5` for a focused or wrong field, `caret 2`.
+No other line weights.
 
 **Elevation**: two levels only.
-- Resting cards: `surfaceLowest` + 0.5pt `outline` hairline at 40% + shadow `0 4 20 rgba(28,26,24,0.06)`.
-- Floating chrome (tab bar, map sheet handle area): shadow `0 6 24 rgba(28,26,24,0.10)`.
+- Resting cards and tiles: `surfaceLowest` + a `hairline` `outline` at 50 % + `0 4 20 ink/6%`.
+- Floating chrome (tab bar, floating chips): `0 6 24 ink/10%`.
 No other shadows. No inner highlights. No borders on buttons.
 
 ## 5. Chrome
 
-- **Tab bar**: floating pill, inset 16 from edges and safe area, `surfaceLowest` at 92% opacity over a 12pt blur — the *only* translucent surface in the app. Three items: Map · Inbox · Profile. Active item: `accent` icon + label; inactive: `inkFaint`. Unread dot in `accent` on Inbox.
-- **Navigation bar**: standard large-title on root tabs, inline title with back chevron on pushed screens. Opaque `surface`, hairline on scroll only.
-- **Sheets**: native bottom sheets, `surfaceLowest`, grabber visible, detents `medium` and `large`. Profile sheet opens at `medium`.
-- **Icons**: SF Symbols on iOS, Material Symbols Rounded on Android, 24pt, weight regular. Monochrome only.
+- **Tab bar**: floating pill, inset 16 from the edges and the safe area, `surfaceLowest` at 92 % over
+  a 12pt blur — the *only* translucent surface in the app. Three items: Karte · Inbox · Profil.
+  Active: `accent` icon and label; inactive: `inkFaint`. Unread dot in `accent` on Inbox.
+- **Navigation bar**: large title on root tabs (Lora italic), inline title with a back chevron on
+  pushed screens. Opaque `surface`, hairline on scroll only.
+- **Sheets**: native bottom sheets, grabber visible, detents `medium` and `large`. The profile sheet
+  opens at `medium` and carries a **screen's `surface`**, not `surfaceLowest`, so the white tiles on
+  it still read.
+- **Icons**: one monochrome 24pt line set, weight regular (SF Symbols on iOS, Material Symbols
+  Rounded on Android). No emoji, no second icon style.
 
 ## 6. Components
 
-**Avatar** — circle, sizes `24 32 40 56 96`. Photo or initials fallback. On the map: `40`, 2pt `surfaceLowest` ring, own avatar gets an additional 2pt `accent` ring. Clusters: same circle with count in `bodyStrong` on `accentSoft`.
+**Avatar** — circle, sizes `24 32 40 56 96`. Photo or initials in Lora. On the map: `40` with a 2pt
+`surfaceLowest` ring; your own marker gets an extra `accent` ring. Clusters: the same circle with the
+count on `accentSoft`.
 
-**Button**
-- Primary: `accent` fill, `onAccent` label, pill, height 50, full width in forms.
+**Button** — four tones, no borders, pill.
+- Primary: `accent` fill, `onAccent` label, height 50, full width in forms.
 - Secondary: `surfaceLow` fill, `ink` label.
-- Tertiary: text only in `accent`.
+- Tertiary: text only in `accent`, height 44 — the quiet actions ("Andere E-Mail", resend).
 - Destructive: text only in `error`, always isolated at the bottom of a screen.
-- States: pressed = 8% ink overlay; disabled = `surfaceHigh` fill / `inkFaint` label. Loading replaces the label with a spinner; width does not change.
+- States: pressed = 8 % ink overlay; disabled = `surfaceHigh` fill / `inkFaint` label, and text-only
+  tones just go `inkFaint`. Busy replaces the label with a spinner and blocks the tap; the width does
+  not change.
 
-**Connect button states** (on profile sheet): `Connect` (primary) → `Requested` (secondary, disabled look, tap to withdraw via confirm) → `Accept` / `Decline` (primary + tertiary pair) → `Message` (primary).
+**Input** — `surfaceLowest`, radius `md`, height 52, `hairline` `outline` border, 16 horizontal
+padding, the **field label** above, error text below in `caption`/`error`. Focus and error turn the
+border into `focus` weight in `accent` / `error`. No floating labels.
 
-**Chip** — pill, `surfaceLow` at rest, `accentSoft`/`onAccentSoft` selected, `label` text. Used for weekends filter and genre selection. Single- and multi-select variants look identical; selection count is shown in the heading if needed.
+**Code input** — six `md` cells over **one** transparent field with `autocomplete="one-time-code"`.
+Six real inputs break iOS autofill and paste. The cell the next digit lands in shows a `caret`-wide
+bar in `accent`, and only while the field has the keyboard.
 
-**Input** — `surfaceLowest`, radius `md`, 0.5pt `outline` hairline, 12×16 padding, label above in `caption`/`inkMuted`, error text below in `error`. Focus: hairline becomes 1.5pt `accent`. No floating labels.
+**Checkbox** — the native control restyled: 22, radius `sm`, `focus`-weight `outline` border, filled
+`accent` with a white check when ticked. The whole 44-high row is the touch target.
 
-**Card / list row** — resting elevation, content uses `md` padding. Rows separated by `surfaceLow` band, not dividers. Chevron in `inkFaint` for navigation rows.
+**Chip** — pill, height 44, `surfaceLow`/`inkMuted` at rest, `accentSoft`/`onAccentSoft` selected,
+`label` text. Single- and multi-select look identical.
 
-**Profile sheet** — header: avatar `96` centered, name in `title`, "28 · Köln" in `label`/`inkMuted`. Sections in `overline` ("Wochenenden", "Lieblingsgenre", "Top 3", "Nicht meins", "Über mich"), content in `body`. Books as simple lines "Titel — Autorin". Connect button pinned at the bottom of the sheet.
+**Card** — resting elevation, `lg`, `card` padding. For grouped content and list rows; rows are
+separated by a `surfaceLow` band, not by dividers. Chevron in `inkFaint` on navigation rows.
 
-**Chat bubble** — own: `accent` fill / `onAccent`, radius `lg` with 4pt tail corner; other: `surfaceLow` / `ink`. Max width 78%. Timestamps in `caption` on long-press only. Phone-share message is a `surfaceLowest` card with phone icon, number in `bodyStrong`, and "Copy" / "Call" tertiary actions.
+**Tile** — the Bento unit, radius `xl`: `plain` is a resting card, `accent` the `accentSoft` fill the
+requests tile uses, `quiet` a flat `surfaceLow` block. Tiles carry the Inbox and the profile.
 
-**Empty states** — small monochrome line illustration (or SF Symbol at 48), `heading` line, one `body` sentence, optional primary action. Never more.
+**✦ list** — every list of things a member wrote (books, genres, steps) is led by the sparkle in
+`accent`, centred in the first line box. Never numbers, never bullets.
 
-**Map** — MapLibre style tuned to the palette: land `surface`, water `#E3E8E7`, roads off below zoom 9, labels in `inkMuted`, borders `outline`. No POIs. Markers are avatars only. Filter chips float at the top under the nav bar on a `surface` band.
+**Callout** — a quoted passage. Plain `body` prose by default. **Only "Über mich"** gets the
+emphasised form: a 4pt `accent` bar, `accentSoft` ground, text in the upright serif `quote`.
 
-## 7. Motion
+**Bow** — the flyer's ornament. **Exactly two places in the whole app**: above the wordmark on the
+sign-in screen, and on the profile wizard's done screen. Nowhere else, ever.
 
-| Token | Duration | Curve |
-|---|---|---|
-| `quick` | 150 ms | easeOut | press feedback, chip toggle |
-| `standard` | 280 ms | easeOutCubic | sheet open, screen transitions, crossfades |
-| `gentle` | 450 ms | easeOutQuint | map camera, marker cluster expand |
+**Error banner** — a sentence that belongs to the whole form, not to one field (the request failed,
+the config is missing): `errorSoft` ground, radius `md`, centred `caption` in `ink`, above the form.
+A sentence about one field sits under that field instead.
 
-- Avatar tap on map: scale 1 → 1.08 → 1 over `quick` with light haptic.
-- Connect accepted: button crossfades to `Message`; no confetti.
-- Respect Reduce Motion: disable scale and map fly-to, keep crossfades.
+**Empty state** — a 48pt monochrome line icon, a `heading` line, one `body` sentence, optionally one
+primary action. Never more.
 
-## 8. Language & tone (UI copy)
+**Chat bubble** — own: `accent` / `onAccent`, radius `bubble` with a 4pt tail corner; other:
+`surfaceLow` / `ink`. Max width 78 %. Timestamps in `caption` on long-press only.
 
-- Default **German**, informal **du**. English secondary.
-- Warm, short, no exclamation marks, no emoji in system copy. Sentences, not fragments, for empty states and errors.
+## 7. Profile and Inbox
+
+**Profile — "Kacheln" (decided).** "Mein Profil" and the profile sheet draw the **same body** out of
+one component; only the frame differs. The tiles, in order:
+
+1. **Wochenenden** — section label, the count right-aligned in `caption`/`inkFaint`, the titles below.
+2. **Lieblingsgenre** and **Nicht meins** side by side, two tiles in one row.
+3. **Top 3** — a ✦ list of "Titel — Autorin".
+4. **Über mich** — the emphasised callout, the one place the serif quote and the accent bar appear.
+
+"Mein Profil" adds the head with the avatar and "Bearbeiten", and the Einstellungen row below. The
+sheet adds the grabber, the ⋯ menu and the pinned action area.
+
+**Alternative: "A Offen".** The same content with no containers at all — hairlines and whitespace do
+the grouping. Documented and kept switchable with one prop; not the default.
+
+**Connect actions** live in the **pinned bottom area of the profile sheet**, unboxed — never as a
+card in the content. The states: `Verbinden` (primary) → `Angefragt` (secondary, with the hint
+sentence, tap to withdraw via confirm) → `Annehmen` / `Ablehnen` (primary + tertiary pair) →
+`Nachricht` (primary).
+
+**Inbox — Bento.** Two summary tiles at the top (what is unread, who is waiting — the second in the
+`accent` tone with the requesters' avatars stacked), then the first open request in full so it can be
+answered without a tap, then the conversations as compact tiles.
+
+## 8. Map
+
+MapLibre style tuned to the palette: land `surface`, water `mapWater`, roads off below zoom 9, labels
+in `inkMuted`, borders `outline`. No POIs. Markers are avatars only. Filter chips float at the top
+under the nav bar on a `surface` band.
+
+## 9. Language & tone (UI copy)
+
+- **German**, informal **du**. English secondary.
+- Warm, short, no exclamation marks, no emoji in system copy. Sentences, not fragments, for empty
+  states and errors.
 - Verbs on buttons: "Verbinden", "Annehmen", "Ablehnen", "Nachricht", "Nummer teilen", "Speichern".
-- Never "User"; say "Mitglied" / "member". Never "Match".
-- Weekends are "Wochenenden". The organizer is referred to by name (configurable), not "Admin", in member-facing copy.
+- Never "User"; say "Mitglied". Never "Match". Weekends are "Wochenenden". The organizer is referred
+  to by name (configurable), not "Admin".
 - Errors say what happened and what to do: "Keine Verbindung. Wir versuchen es gleich noch einmal."
 
-## 9. Accessibility
+## 10. Accessibility
 
 - Contrast ≥ 4.5:1 for text; `inkFaint` only for placeholders and non-essential labels.
-- Touch targets ≥ 44×44.
+- Touch targets ≥ 44×44, including the quiet text buttons.
+- Every field label is a real label; the sentence under a field is announced with it.
+- The italic serif is for headings and the one quote, never for running prose or for a control.
 - Every avatar marker has an accessibility label "Name, Stadt".
-- Map has a list alternative: Inbox → "Alle Mitglieder" list for screen-reader users.
+- The map has a list alternative: Inbox → "Alle Mitglieder" for screen-reader users.
 
-## 10. Don'ts
+## 11. Don'ts
 
 - No glass beyond the tab bar, no gradients, no glow, no inner highlights.
-- No more than one accent color on a screen.
-- No colored avatars rings except the own-marker ring.
-- No custom tab bar animations, no morphing pills.
-- No dark mode in v1.
+- No bow outside its two places. No ✦ as decoration. No ruled label above anything that is not a
+  form question. No callout bar outside "Über mich".
+- No dashed borders, no pinstripes — those belong to the rejected "Briefpapier" variant.
+- No more than one accent color on a screen; no colored avatar rings except the own-marker ring.
+- No hex values or arbitrary pixels in a component: if a value is missing, it becomes a token.
+- No custom tab bar animations, no morphing pills, no dark mode in v1.
 - No illustrations with people; use faces from the community instead.

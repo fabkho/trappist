@@ -25,6 +25,8 @@ ports mechanical.
 ## UI
 - Colors, spacing, radii, type sizes, durations: only from `Tokens` (generated from
   `design/tokens.json`, never edited by hand). Text via `.textStyle(_:)`, animation via `Motion`.
+- `Tokens.FontFamily` names Lora and Poppins (docs/DESIGN.md §3): both font files, Lora including
+  its italics, must be bundled and registered before this app is revived — nothing here ships them yet.
 - iOS 26 APIs (Liquid Glass etc.) behind `if #available(iOS 26, *)` with a plain fallback, see
   `UI/Components/Surface.swift`.
 - Every interactive element gets an `accessibilityIdentifier` (`<screen>.<element>`, e.g.

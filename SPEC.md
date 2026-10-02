@@ -30,7 +30,7 @@ behavior with AI help, Kotlin as a 1:1 port of Swift. The Expo client is archive
 | Geocoding | Nominatim / Photon (city-level only) | Called once on profile save |
 | Push | Web Push, sent from a Supabase Edge Function | |
 | Design tokens | `design/tokens.json` → Style Dictionary → Tailwind `@theme` CSS (and Swift) | Never hand-edit generated token files |
-| Fonts | Newsreader, Manrope via Fontsource, latin subset | Self-hosted, precached |
+| Fonts | Lora (incl. italic), Poppins via Fontsource, latin subset | Self-hosted, precached |
 | i18n | German only (decided 2026-08-31), copy in one module per platform | No translation layer |
 | Hosting | Cloudflare Pages | Same as `bookretreats` |
 | Analytics/crash | Sentry (optional) | |
@@ -220,17 +220,21 @@ Rationale and the full version of this: issue #1.
 
 ## 11. Design
 
-- `docs/DESIGN.md` — authored design guideline (palette, type, components). Source of truth.
-- `docs/MOTION.md` — motion language ("settling paper"); tokens live in `app/src/theme/motion.ts`.
+- `docs/DESIGN.md` — authored design guideline (palette, type, components). **Source of truth.**
+  It describes **V4 "Feinschliff"**: the Bookretreats palette, Lora italic and Poppins, the ruled
+  field label, the Bento tiles.
+- `docs/MOTION.md` — motion language ("settling paper"); durations and springs live in
+  `design/tokens.json`.
+- The **visual reference** for screens the app has not built yet is the design playground on the
+  `proto/design-playground` branch: `/prototype-c?v=v4`, code in `web/app/components/proto-c/`
+  (its `README.md` records the decision). It is a prototype — not production code, never imported
+  by the app, and `DESIGN.md` wins where the two disagree.
 - `docs/stitch/` — export of the Stitch project **Trappist Book Circle**
   (`projects/3503603614747880569`): all ten screens as HTML + PNG, plus the design system verbatim
   in `docs/stitch/DESIGN-SYSTEM.md`.
 
-The Stitch export is a **starting point**. It gives direction on layout and structure; some screens
-are partially broken and none of the generated markup is authoritative. We iterate on the designs
-in this repo, and the design system is not synced back up to Stitch. Where the export and
-`DESIGN.md` disagree, `DESIGN.md` wins — the differences are in any case negligible (warm off-white
-surfaces differing by at most 6–9/255 per channel; see "Reconciliation" in
-`docs/stitch/DESIGN-SYSTEM.md`).
+The Stitch export was the **starting point** for layout and structure; none of its markup is
+authoritative, and its warm off-white surfaces and font pairing are superseded by the playground's
+decision. It is kept for the screen inventory, nothing else.
 
 Full spec with user stories and implementation decisions: issue #1 (`spec` label).

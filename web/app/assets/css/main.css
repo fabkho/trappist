@@ -1,21 +1,23 @@
 @import 'tailwindcss';
 @import './tokens.generated.css';
 
-/* Latin subset only: covers German (äöüß) and keeps the precache small. */
-@import '@fontsource/newsreader/latin-500.css';
-@import '@fontsource/newsreader/latin-500-italic.css';
-@import '@fontsource/newsreader/latin-600.css';
-@import '@fontsource/manrope/latin-400.css';
-@import '@fontsource/manrope/latin-500.css';
-@import '@fontsource/manrope/latin-600.css';
+/* Latin subset only: covers German (äöüß) and keeps the precache small.
+   Lora carries the italic names, titles and the quoted passage, Poppins
+   everything a member operates (docs/DESIGN.md §3). The families themselves are
+   tokens — `--font-serif` / `--font-sans` come out of tokens.generated.css. */
+@import '@fontsource/lora/latin-400.css';
+@import '@fontsource/lora/latin-400-italic.css';
+@import '@fontsource/lora/latin-500.css';
+@import '@fontsource/lora/latin-500-italic.css';
+@import '@fontsource/poppins/latin-400.css';
+@import '@fontsource/poppins/latin-500.css';
+@import '@fontsource/poppins/latin-600.css';
 
 @theme {
-  --font-serif: 'Newsreader', ui-serif, Georgia, serif;
-  --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
-
-  /* Elevation, docs/DESIGN.md. Web-only for now; move into tokens.json if a native app needs it. */
-  --shadow-card: 0 4px 20px rgb(28 26 24 / 0.06);
-  --shadow-chrome: 0 6px 24px rgb(28 26 24 / 0.1);
+  /* Elevation, docs/DESIGN.md §4. Web-only for now; move into tokens.json if a
+     native app needs it. Tinted with the ink token, so the palette owns it. */
+  --shadow-card: 0 4px 20px color-mix(in srgb, var(--color-ink) 6%, transparent);
+  --shadow-chrome: 0 6px 24px color-mix(in srgb, var(--color-ink) 10%, transparent);
 }
 
 /* The notch and the home indicator are the device's, not the design system's:

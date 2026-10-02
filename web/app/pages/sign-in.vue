@@ -27,22 +27,25 @@ async function submit() {
 
 <template>
   <main class="screen-inset flex min-h-dvh flex-col justify-center gap-xl bg-surface">
+    <!-- The app's name as the first thing a member sees; the bow is one of the
+         two places the whole app allows it (docs/DESIGN.md §6). -->
     <header class="flex flex-col items-center gap-sm text-center">
-      <h1 class="font-serif text-display tracking-display text-ink">{{ de.app.name }}</h1>
-      <p class="text-body text-ink-muted">{{ de.signIn.intro }}</p>
+      <BowMark />
+      <h1 class="font-serif text-display font-medium tracking-display text-ink italic">
+        {{ de.app.name }}
+      </h1>
+      <p class="text-body text-balance text-ink-muted">{{ de.signIn.intro }}</p>
     </header>
 
-    <p
-      v-if="configProblem"
-      class="rounded-md bg-error-soft px-md py-sm text-center text-caption text-ink"
-      data-testid="signIn.configProblem"
-    >
+    <ErrorBanner v-if="configProblem" data-testid="signIn.configProblem">
       {{ configProblem }}
-    </p>
+    </ErrorBanner>
 
     <!-- An empty or malformed address is the browser's to complain about, in the
          member's own language; the screen only shows what the backend says. -->
     <form v-else class="flex flex-col gap-md" @submit.prevent="submit">
+      <ErrorBanner v-if="session.error" data-testid="signIn.error">{{ session.error }}</ErrorBanner>
+
       <TextField
         id="sign-in-email"
         v-model="email"
@@ -59,13 +62,9 @@ async function submit() {
         data-testid="signIn.email"
       />
 
-      <p v-if="session.error" class="text-caption text-error" data-testid="signIn.error">
-        {{ session.error }}
-      </p>
-
-      <PrimaryButton :busy="session.busy" data-testid="signIn.submit">
+      <AppButton type="submit" :busy="session.busy" data-testid="signIn.submit">
         {{ de.signIn.submit }}
-      </PrimaryButton>
+      </AppButton>
     </form>
   </main>
 </template>

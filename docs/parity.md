@@ -42,6 +42,8 @@ Edge cases:
 - anything else from the backend: "Da ist etwas schiefgegangen. Bitte versuch es noch einmal."
 - missing Supabase config: `Fehlt: <key> (web/.env)`; invalid URL: `Ungültige URL: <url>` — shown instead of
   the form, since there is nothing to sign in to
+- both sentences are a banner above the form, not a line under the field: they are about the request, not
+  about what was typed (docs/DESIGN.md §6, error banner)
 IDs: `signIn.email`, `signIn.submit`, `signIn.error`, `signIn.configProblem`
 Flow: `web/e2e/auth.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
@@ -62,6 +64,8 @@ Edge cases (exact copy):
 - unknown, expired or used-up code, all worded alike so the form cannot be used to probe the code table:
   "Diesen Einladungscode kennen wir nicht."
 - empty code: "Bitte gib deinen Einladungscode ein."
+- the three code sentences mark the field and stand under it; the terms sentence stands under the checkbox,
+  because that is the thing that has to change. Which one is where is decided when the form is submitted
 - the checkbox reads "Ich habe die Datenschutzerklärung gelesen und stimme ihr zu." and links
   bookretreats.de/privacy in a new tab. Trappist has no terms of use yet; its own Terms and Privacy
   pages arrive with #22 and the terms join the sentence then
@@ -87,6 +91,8 @@ Edge cases (exact copy):
   consumed here): "Dieser Einladungscode ist inzwischen nicht mehr gültig. Frag die Organisatorin
   nach einem neuen." The member stays signed out and no account is created
 - non-digits are dropped as they are typed; the field holds at most six
+- the cell the next digit lands in is marked and carries the caret only while the field has the keyboard;
+  after a wrong code every cell turns red and the caret stands in the first one again
 Native note: one field, not six. Six boxes break iOS autofill and paste; the keyboard fills a single field
 with `autocomplete="one-time-code"` (`textContentType = .oneTimeCode` on iOS) and the cells are only a drawing.
 IDs: `verify.code`, `verify.resend`, `verify.changeEmail`, `verify.error`
