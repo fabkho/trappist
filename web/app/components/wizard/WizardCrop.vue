@@ -81,9 +81,24 @@ async function confirm() {
           />
           <!-- The circle the avatar will show; the corners stay visible but
                dimmed, since the upload itself is the whole square. -->
-          <svg class="pointer-events-none absolute inset-0 size-full" viewBox="0 0 100 100" aria-hidden="true">
-            <path d="M0 0h100v100H0Z M50 0a50 50 0 1 0 0.001 0Z" fill-rule="evenodd" class="fill-surface/70" />
-            <circle cx="50" cy="50" r="49.75" fill="none" class="stroke-surface-lowest" stroke-width="0.5" />
+          <svg
+            class="pointer-events-none absolute inset-0 size-full"
+            viewBox="0 0 100 100"
+            aria-hidden="true"
+          >
+            <path
+              d="M0 0h100v100H0Z M50 0a50 50 0 1 0 0.001 0Z"
+              fill-rule="evenodd"
+              class="fill-surface/70"
+            />
+            <circle
+              cx="50"
+              cy="50"
+              r="49.75"
+              fill="none"
+              class="stroke-surface-lowest"
+              stroke-width="0.5"
+            />
           </svg>
         </div>
 
@@ -123,7 +138,12 @@ async function confirm() {
         <AppButton :busy="working" data-testid="wizardCrop.confirm" @click="confirm">
           {{ copy.photo.crop.confirm }}
         </AppButton>
-        <AppButton tone="tertiary" :disabled="working" data-testid="wizardCrop.cancel" @click="emit('cancel')">
+        <AppButton
+          tone="tertiary"
+          :disabled="working"
+          data-testid="wizardCrop.cancel"
+          @click="emit('cancel')"
+        >
           {{ copy.photo.crop.cancel }}
         </AppButton>
       </footer>

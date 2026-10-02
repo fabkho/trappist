@@ -17,7 +17,10 @@ import { useProfileStore } from '~/stores/profile'
 
 export type { City }
 
-const NO_BACKEND: Saved = { error: 'Da ist etwas schiefgegangen. Bitte versuch es noch einmal.', field: null }
+const NO_BACKEND: Saved = {
+  error: 'Da ist etwas schiefgegangen. Bitte versuch es noch einmal.',
+  field: null,
+}
 
 /** Which step fills in each piece `completeProfile()` can find missing. */
 export const STEP_FOR_MISSING: Record<MissingField, PassableStep> = {
@@ -70,10 +73,17 @@ export const useWizardStore = defineStore('wizard', () => {
 
   // ------------------------------------------------------------ the writes
 
-  function saveAbout(input: { name: string; birthYear: number | null; city: Place }): Promise<Saved> {
+  function saveAbout(input: {
+    name: string
+    birthYear: number | null
+    city: Place
+  }): Promise<Saved> {
     // A null birth year only reaches the database in edit mode, where it is
     // refused with the sentence about the required fields.
-    return api()?.saveAboutYou(input as { name: string; birthYear: number; city: Place }) ?? Promise.resolve(NO_BACKEND)
+    return (
+      api()?.saveAboutYou(input as { name: string; birthYear: number; city: Place }) ??
+      Promise.resolve(NO_BACKEND)
+    )
   }
 
   async function saveWeekendsAndGenre(input: {
@@ -86,7 +96,9 @@ export const useWizardStore = defineStore('wizard', () => {
     // Only active weekends can be sent; links to retired ones stay in the
     // database on their own (app/data/README.md, "Weekends").
     const active = new Set(weekends.value.map((w) => w.id))
-    const weekendsSaved = await profileApi.setWeekends(input.weekendIds.filter((id) => active.has(id)))
+    const weekendsSaved = await profileApi.setWeekends(
+      input.weekendIds.filter((id) => active.has(id)),
+    )
     if (weekendsSaved.error) return weekendsSaved
     if (!input.genre) return { error: null, field: null }
     return await profileApi.setGenre(input.genre, input.genreOther)
@@ -100,7 +112,9 @@ export const useWizardStore = defineStore('wizard', () => {
     return api()?.setBio(bio) ?? Promise.resolve(NO_BACKEND)
   }
 
-  async function savePhoto(change: { kind: 'upload'; photo: Blob } | { kind: 'remove' }): Promise<Saved> {
+  async function savePhoto(
+    change: { kind: 'upload'; photo: Blob } | { kind: 'remove' },
+  ): Promise<Saved> {
     const profileApi = api()
     if (!profileApi) return NO_BACKEND
     if (change.kind === 'remove') return await profileApi.removeAvatar()

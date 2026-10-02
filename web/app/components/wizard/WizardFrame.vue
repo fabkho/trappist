@@ -45,11 +45,27 @@ const emit = defineEmits<{ back: []; primary: []; tertiary: [] }>()
 const segments = computed(() => Array.from({ length: props.total }, (_, index) => index + 1))
 const body = useTemplateRef<HTMLElement>('body')
 
-// A new step starts at its top, not wherever the last one was scrolled to.
-watch(
-  () => props.contentKey,
-  () => body.value?.scrollTo({ top: 0 }),
-)
+// A new step starts at its top, not wherever the last one was scrolled to;
+// reset once the old one has left, so it does not jump while fading out.
+function toTop() {
+  body.value?.scrollTo({ top: 0 })
+}
+
+/**
+ * After a refused save: brings the first sentence about it into view, so a
+ * refusal below the fold (the third book, the weekends under the genres) is
+ * not missed.
+ */
+async function revealError() {
+  await nextTick()
+  const first = body.value?.querySelector(
+    '[role="alert"], [aria-invalid="true"], .text-error:not(:empty)',
+  )
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  first?.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' })
+}
+
+defineExpose({ revealError })
 </script>
 
 <template>
@@ -99,8 +115,13 @@ watch(
     </header>
 
     <div ref="body" class="-mx-screen flex-1 overflow-x-hidden overflow-y-auto px-screen">
-      <Transition :name="`wizard-${direction}`" mode="out-in">
-        <div :key="contentKey" class="flex flex-col pt-lg pb-lg" data-testid="wizard.content" :data-step="contentKey">
+      <Transition :name="`wizard-${direction}`" mode="out-in" @before-enter="toTop">
+        <div
+          :key="contentKey"
+          class="flex flex-col pt-lg pb-lg"
+          data-testid="wizard.content"
+          :data-step="contentKey"
+        >
           <h1 class="font-serif text-title font-medium text-ink italic" data-testid="wizard.title">
             {{ title }}
           </h1>

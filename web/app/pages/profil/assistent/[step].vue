@@ -3,7 +3,11 @@ import { wizardCopy as copy } from '~/copy/wizard'
 import { WIZARD_STEPS, type MissingField, type PassableStep, type WizardStep } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
 import { STEP_FOR_MISSING, stepBefore, useWizardStore } from '~/stores/wizard'
-import { isWizardFormStep, WIZARD_OPTIONAL_STEPS, type StepHandle } from '~/composables/useWizardStep'
+import {
+  isWizardFormStep,
+  WIZARD_OPTIONAL_STEPS,
+  type StepHandle,
+} from '~/composables/useWizardStep'
 
 /**
  * The first-run profile wizard (#7, #8, #9): `/profil/assistent/<step>` for
@@ -24,10 +28,14 @@ definePageMeta({
       const step = to.params.step
       const reached = profileStore.nextStep
       if (step === 'done') {
-        return profileStore.isComplete ? undefined : navigateTo(`/profil/assistent/${reached}`, { replace: true })
+        return profileStore.isComplete
+          ? undefined
+          : navigateTo(`/profil/assistent/${reached}`, { replace: true })
       }
-      if (!isWizardFormStep(step)) return navigateTo(`/profil/assistent/${reached}`, { replace: true })
-      if (profileStore.isComplete) return navigateTo(`/profil/bearbeiten/${step}`, { replace: true })
+      if (!isWizardFormStep(step))
+        return navigateTo(`/profil/assistent/${reached}`, { replace: true })
+      if (profileStore.isComplete)
+        return navigateTo(`/profil/bearbeiten/${step}`, { replace: true })
       if (WIZARD_STEPS.indexOf(step) > WIZARD_STEPS.indexOf(reached)) {
         return navigateTo(`/profil/assistent/${reached}`, { replace: true })
       }
@@ -44,6 +52,7 @@ const formStep = computed(() => (isWizardFormStep(step.value) ? step.value : nul
 const position = computed(() => WIZARD_STEPS.indexOf(step.value) + 1)
 
 const handle = ref<StepHandle | null>(null)
+const frame = ref<{ revealError: () => Promise<void> } | null>(null)
 const busy = ref(false)
 const banner = ref<string | null>(null)
 
@@ -84,11 +93,15 @@ async function forward(save: boolean) {
   busy.value = true
   banner.value = null
   try {
-    if (save && !(await handle.value?.save())) return
+    if (save && !(await handle.value?.save())) {
+      frame.value?.revealError()
+      return
+    }
     const result = await wizard.leave(current)
     if ('error' in result) {
       // A refused completion is listed with links below the form instead.
       if (!wizard.completion) banner.value = result.error
+      frame.value?.revealError()
       return
     }
     await goTo(result.next)
@@ -127,14 +140,22 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main v-if="profileStore.status === 'error'" class="screen-inset flex min-h-dvh flex-col justify-center gap-md bg-surface">
-    <ErrorBanner data-testid="wizard.loadError">{{ profileStore.error ?? copy.loadFailed }}</ErrorBanner>
-    <AppButton tone="secondary" data-testid="wizard.retry" @click="retry">{{ copy.retry }}</AppButton>
+  <main
+    v-if="profileStore.status === 'error'"
+    class="screen-inset flex min-h-dvh flex-col justify-center gap-md bg-surface"
+  >
+    <ErrorBanner data-testid="wizard.loadError">{{
+      profileStore.error ?? copy.loadFailed
+    }}</ErrorBanner>
+    <AppButton tone="secondary" data-testid="wizard.retry" @click="retry">{{
+      copy.retry
+    }}</AppButton>
   </main>
 
   <WizardDone v-else-if="step === 'done'" @to-map="navigateTo('/karte')" />
 
   <WizardFrame
+    ref="frame"
     v-else-if="formStep"
     :content-key="formStep"
     :title="copy.steps[formStep].title"
@@ -155,7 +176,11 @@ onBeforeUnmount(() => {
 
     <!-- Leaving the last step completes the profile; if the database refuses,
          this says what is missing and leads to where it is filled in. -->
-    <section v-if="wizard.completion" class="mt-lg flex flex-col gap-sm" data-testid="wizard.missing">
+    <section
+      v-if="wizard.completion"
+      class="mt-lg flex flex-col gap-sm"
+      data-testid="wizard.missing"
+    >
       <ErrorBanner data-testid="wizard.missingSentence">{{ wizard.completion.error }}</ErrorBanner>
       <AppCard flush>
         <NuxtLink

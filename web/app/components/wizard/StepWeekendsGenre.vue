@@ -69,11 +69,15 @@ defineExpose<StepHandle>({ save })
 
 <template>
   <div class="flex flex-col gap-lg">
-    <ErrorBanner v-if="errors.form" data-testid="wizardWeekends.error">{{ errors.form }}</ErrorBanner>
+    <ErrorBanner v-if="errors.form" data-testid="wizardWeekends.error">{{
+      errors.form
+    }}</ErrorBanner>
 
     <section class="flex flex-col gap-sm">
       <FieldLabel id="wizard-weekends-label">{{ copy.weekendsGenre.weekendsLabel }}</FieldLabel>
-      <p v-if="wizard.weekendsError" class="text-caption text-error" role="alert">{{ wizard.weekendsError }}</p>
+      <p v-if="wizard.weekendsError" class="text-caption text-error" role="alert">
+        {{ wizard.weekendsError }}
+      </p>
       <p
         v-else-if="wizard.weekendsLoaded && wizard.weekends.length === 0"
         class="text-body text-ink-muted"
@@ -134,7 +138,12 @@ defineExpose<StepHandle>({ save })
           <AppChip :selected="genre === key">{{ copy.genres[key] }}</AppChip>
         </button>
       </div>
-      <p v-if="errors.genre" id="wizard-genre-error" class="text-caption text-error" data-testid="wizardWeekends.genreError">
+      <p
+        v-if="errors.genre"
+        id="wizard-genre-error"
+        class="text-caption text-error"
+        data-testid="wizardWeekends.genreError"
+      >
         {{ errors.genre }}
       </p>
 

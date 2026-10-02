@@ -110,8 +110,10 @@ defineExpose<StepHandle>({
 </script>
 
 <template>
-  <div class="flex flex-col items-center gap-lg pt-md">
-    <ErrorBanner v-if="errors.form" class="w-full" data-testid="wizardPhoto.error">{{ errors.form }}</ErrorBanner>
+  <div class="flex flex-col items-center gap-md">
+    <ErrorBanner v-if="errors.form" class="w-full" data-testid="wizardPhoto.error">{{
+      errors.form
+    }}</ErrorBanner>
 
     <button
       type="button"
@@ -135,23 +137,38 @@ defineExpose<StepHandle>({
       </span>
     </button>
 
-    <p v-if="errors.avatar" class="text-center text-caption text-error" role="alert" data-testid="wizardPhoto.avatarError">
+    <p
+      v-if="errors.avatar"
+      class="text-center text-caption text-error"
+      role="alert"
+      data-testid="wizardPhoto.avatarError"
+    >
       {{ errors.avatar }}
     </p>
 
     <AppCard v-if="note && !shown" class="w-full text-center">
       <p class="text-body text-balance text-ink-muted" data-testid="wizardPhoto.note">{{ note }}</p>
     </AppCard>
-    <p v-else-if="note" class="text-center text-body text-balance text-ink-muted" data-testid="wizardPhoto.note">
+    <p
+      v-else-if="note"
+      class="text-center text-body text-balance text-ink-muted"
+      data-testid="wizardPhoto.note"
+    >
       {{ note }}
     </p>
 
     <!-- With a photo (or one about to go), the two quiet ways to change it. -->
-    <div v-if="shown || change" class="flex w-full justify-center gap-md">
+    <div v-if="shown || change" class="flex w-full flex-col items-center gap-sm">
       <AppButton tone="tertiary" :block="false" data-testid="wizardPhoto.change" @click="choose">
         {{ shown ? copy.photo.change : copy.photo.choose }}
       </AppButton>
-      <AppButton v-if="shown" tone="destructive" :block="false" data-testid="wizardPhoto.remove" @click="remove">
+      <AppButton
+        v-if="shown"
+        tone="destructive"
+        :block="false"
+        data-testid="wizardPhoto.remove"
+        @click="remove"
+      >
         {{ copy.photo.remove }}
       </AppButton>
     </div>

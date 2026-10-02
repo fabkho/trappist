@@ -17,7 +17,8 @@ definePageMeta({
       const profileStore = useProfileStore()
       if (!(await profileStore.ensureLoaded())) return
       if (!profileStore.isComplete) return navigateTo('/profil/assistent', { replace: true })
-      if (!isWizardFormStep(to.params.section)) return navigateTo('/profil/bearbeiten', { replace: true })
+      if (!isWizardFormStep(to.params.section))
+        return navigateTo('/profil/bearbeiten', { replace: true })
     },
   ],
 })
@@ -26,9 +27,12 @@ const route = useRoute()
 const profileStore = useProfileStore()
 const wizard = useWizardStore()
 
-const section = computed(() => (isWizardFormStep(route.params.section) ? route.params.section : null))
+const section = computed(() =>
+  isWizardFormStep(route.params.section) ? route.params.section : null,
+)
 
 const handle = ref<StepHandle | null>(null)
+const frame = ref<{ revealError: () => Promise<void> } | null>(null)
 const busy = ref(false)
 const primaryLabel = computed(() => handle.value?.primary?.label ?? copy.save)
 
@@ -38,7 +42,10 @@ async function save() {
   if (busy.value) return
   busy.value = true
   try {
-    if (!(await handle.value?.save())) return
+    if (!(await handle.value?.save())) {
+      frame.value?.revealError()
+      return
+    }
     await wizard.afterEdit()
     await navigateTo('/profil')
   } finally {
@@ -48,11 +55,17 @@ async function save() {
 </script>
 
 <template>
-  <main v-if="profileStore.status === 'error'" class="screen-inset flex min-h-dvh flex-col justify-center gap-md bg-surface">
-    <ErrorBanner data-testid="profileEdit.loadError">{{ profileStore.error ?? copy.loadFailed }}</ErrorBanner>
+  <main
+    v-if="profileStore.status === 'error'"
+    class="screen-inset flex min-h-dvh flex-col justify-center gap-md bg-surface"
+  >
+    <ErrorBanner data-testid="profileEdit.loadError">{{
+      profileStore.error ?? copy.loadFailed
+    }}</ErrorBanner>
   </main>
 
   <WizardFrame
+    ref="frame"
     v-else-if="section"
     :content-key="section"
     :title="copy.steps[section].title"

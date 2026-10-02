@@ -32,7 +32,9 @@ const genre = computed(() => {
 })
 
 const ageCity = computed(() =>
-  me.value?.birthYear && me.value.city ? copy.done.ageCity(ageFrom(me.value.birthYear), me.value.city) : '',
+  me.value?.birthYear && me.value.city
+    ? copy.done.ageCity(ageFrom(me.value.birthYear), me.value.city)
+    : '',
 )
 </script>
 
@@ -41,7 +43,10 @@ const ageCity = computed(() =>
     <div class="flex flex-1 flex-col justify-center gap-xl py-lg">
       <header class="flex flex-col items-center gap-sm text-center">
         <BowMark :size="36" />
-        <h1 class="font-serif text-title font-medium text-ink italic" data-testid="wizardDone.title">
+        <h1
+          class="font-serif text-title font-medium text-ink italic"
+          data-testid="wizardDone.title"
+        >
           {{ copy.done.title }}
         </h1>
         <p class="text-body text-balance text-ink-muted">{{ copy.done.lead }}</p>
@@ -50,12 +55,23 @@ const ageCity = computed(() =>
       <!-- Her own card, as the others will see it. -->
       <AppCard v-if="me" data-testid="wizardDone.card">
         <div class="flex items-center gap-md">
-          <AppAvatar :member-id="me.id" :name="me.name ?? ''" :city="me.city ?? undefined" :photo="me.avatarUrl ?? undefined" size="lg" />
+          <AppAvatar
+            :member-id="me.id"
+            :name="me.name ?? ''"
+            :city="me.city ?? undefined"
+            :photo="me.avatarUrl ?? undefined"
+            size="lg"
+          />
           <div class="min-w-0">
-            <p class="truncate font-serif text-heading font-medium text-ink italic" data-testid="wizardDone.name">
+            <p
+              class="truncate font-serif text-heading font-medium text-ink italic"
+              data-testid="wizardDone.name"
+            >
               {{ me.name }}
             </p>
-            <p class="text-label text-ink-muted tabular-nums" data-testid="wizardDone.ageCity">{{ ageCity }}</p>
+            <p class="text-label text-ink-muted tabular-nums" data-testid="wizardDone.ageCity">
+              {{ ageCity }}
+            </p>
           </div>
         </div>
 
@@ -74,7 +90,9 @@ const ageCity = computed(() =>
     </div>
 
     <footer class="pt-md">
-      <AppButton data-testid="wizardDone.toMap" @click="emit('toMap')">{{ copy.done.toMap }}</AppButton>
+      <AppButton data-testid="wizardDone.toMap" @click="emit('toMap')">{{
+        copy.done.toMap
+      }}</AppButton>
     </footer>
   </main>
 </template>

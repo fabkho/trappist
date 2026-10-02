@@ -57,7 +57,13 @@ export function initialCrop(image: Size, viewport: number): CropState {
   }
 }
 
-export function panBy(state: CropState, dx: number, dy: number, image: Size, viewport: number): CropState {
+export function panBy(
+  state: CropState,
+  dx: number,
+  dy: number,
+  image: Size,
+  viewport: number,
+): CropState {
   return clampPan({ ...state, x: state.x + dx, y: state.y + dy }, image, viewport)
 }
 
@@ -236,5 +242,15 @@ export function useCrop(viewport: () => number) {
     return { x: state.x, y: state.y, width: picture.width * scale, height: picture.height * scale }
   }
 
-  return { state, open, onPointerDown, onPointerMove, onPointerUp, onWheel, setZoom, rect, placement }
+  return {
+    state,
+    open,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onWheel,
+    setZoom,
+    rect,
+    placement,
+  }
 }

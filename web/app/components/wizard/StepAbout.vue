@@ -73,7 +73,9 @@ function onQuery() {
     // The answers open under the field; on a phone the keyboard covers the
     // lower half, so the field moves up to make room for them.
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    nextTick(() => cityField.value?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' }))
+    nextTick(() =>
+      cityField.value?.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' }),
+    )
   }
   timer = setTimeout(search, DEBOUNCE_MS)
 }
@@ -185,8 +187,14 @@ defineExpose<StepHandle>({ save })
       <FieldLabel input-id="wizard-city">{{ copy.about.cityLabel }}</FieldLabel>
 
       <div class="relative">
-        <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-input-h text-ink-faint">
-          <WizardIcon :name="picked ? 'check' : 'search'" :size="20" :class="picked ? 'text-accent' : ''" />
+        <span
+          class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-input-h text-ink-faint"
+        >
+          <WizardIcon
+            :name="picked ? 'check' : 'search'"
+            :size="20"
+            :class="picked ? 'text-accent' : ''"
+          />
         </span>
         <input
           id="wizard-city"
@@ -225,13 +233,28 @@ defineExpose<StepHandle>({ save })
         <p v-if="searching" class="px-md py-md text-caption text-ink-faint" role="status">
           {{ copy.about.citySearching }}
         </p>
-        <p v-else-if="searchError" class="px-md py-md text-caption text-error" role="alert" data-testid="wizardAbout.searchError">
+        <p
+          v-else-if="searchError"
+          class="px-md py-md text-caption text-error"
+          role="alert"
+          data-testid="wizardAbout.searchError"
+        >
           {{ searchError }}
         </p>
-        <p v-else-if="results.length === 0" class="px-md py-md text-caption text-ink-muted" role="status">
+        <p
+          v-else-if="results.length === 0"
+          class="px-md py-md text-caption text-ink-muted"
+          role="status"
+        >
           {{ copy.about.cityNone }}
         </p>
-        <ul v-else id="wizard-city-results" role="listbox" :aria-label="copy.about.cityLabel" class="list-none p-0">
+        <ul
+          v-else
+          id="wizard-city-results"
+          role="listbox"
+          :aria-label="copy.about.cityLabel"
+          class="list-none p-0"
+        >
           <li
             v-for="(city, index) in results"
             :id="`wizard-city-${index}`"
@@ -248,16 +271,27 @@ defineExpose<StepHandle>({ save })
             @click="pick(city)"
           >
             <WizardIcon name="locate" :size="18" class="text-ink-faint" />
-            <span class="min-w-0 flex-1 truncate text-body text-ink">{{ city.name }}</span>
-            <span v-if="city.region" class="max-w-1/2 shrink-0 truncate text-caption text-ink-faint">{{ city.region }}</span>
+            <span class="flex min-w-0 flex-1 flex-col py-sm">
+              <span class="truncate text-body text-ink">{{ city.name }}</span>
+              <span v-if="city.region" class="truncate text-caption text-ink-faint">{{
+                city.region
+              }}</span>
+            </span>
           </li>
         </ul>
       </div>
 
-      <p v-if="errors.city" id="wizard-city-error" class="text-caption text-error" data-testid="wizardAbout.cityError">
+      <p
+        v-if="errors.city"
+        id="wizard-city-error"
+        class="text-caption text-error"
+        data-testid="wizardAbout.cityError"
+      >
         {{ errors.city }}
       </p>
-      <p v-else id="wizard-city-hint" class="text-caption text-ink-faint">{{ copy.about.cityHint }}</p>
+      <p v-else id="wizard-city-hint" class="text-caption text-ink-faint">
+        {{ copy.about.cityHint }}
+      </p>
     </div>
   </div>
 </template>

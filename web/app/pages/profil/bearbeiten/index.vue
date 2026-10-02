@@ -32,15 +32,23 @@ onMounted(() => {
 // The photo leads, as on the profile itself; then the wizard's order.
 const order: PassableStep[] = ['photo', ...WIZARD_FORM_STEPS.filter((step) => step !== 'photo')]
 
-const titles = (books: Book[]) => (books.length ? books.map((book) => book.title).join(', ') : copy.edit.empty)
+const titles = (books: Book[]) =>
+  books.length ? books.map((book) => book.title).join(', ') : copy.edit.empty
 
 const summaries = computed<Record<PassableStep, string>>(() => {
   const p = me.value
   if (!p) return { about: '', photo: '', 'weekends-genre': '', top: '', hate: '', bio: '' }
-  const genre = p.genre === 'andere' ? (p.genreOther ?? copy.genres.andere) : p.genre ? copy.genres[p.genre] : ''
+  const genre =
+    p.genre === 'andere'
+      ? (p.genreOther ?? copy.genres.andere)
+      : p.genre
+        ? copy.genres[p.genre]
+        : ''
   return {
     photo: p.avatarUrl ? copy.edit.photoSet : copy.edit.photoNone,
-    about: [p.name, p.birthYear ? String(ageFrom(p.birthYear)) : null, p.city].filter(Boolean).join(' · '),
+    about: [p.name, p.birthYear ? String(ageFrom(p.birthYear)) : null, p.city]
+      .filter(Boolean)
+      .join(' · '),
     'weekends-genre': [copy.edit.weekends(p.weekendIds.length), genre].filter(Boolean).join(' · '),
     top: titles(p.topBooks),
     hate: titles(p.hateBooks),
@@ -60,7 +68,9 @@ const summaries = computed<Record<PassableStep, string>>(() => {
       >
         <WizardIcon name="chevronLeft" />
       </NuxtLink>
-      <h1 class="flex-1 text-center font-serif text-heading font-medium text-ink italic">{{ copy.edit.title }}</h1>
+      <h1 class="flex-1 text-center font-serif text-heading font-medium text-ink italic">
+        {{ copy.edit.title }}
+      </h1>
       <span class="-mr-md size-(--size-touch)" aria-hidden="true" />
     </header>
 

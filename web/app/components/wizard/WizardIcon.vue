@@ -16,7 +16,8 @@ const paths = {
 
 withDefaults(
   defineProps<{
-    name: 'chevronLeft' | 'chevronRight' | 'camera' | 'locate' | 'search' | 'check' | 'minus' | 'plus'
+    name:
+      'chevronLeft' | 'chevronRight' | 'camera' | 'locate' | 'search' | 'check' | 'minus' | 'plus'
     size?: number
     stroke?: number
   }>(),

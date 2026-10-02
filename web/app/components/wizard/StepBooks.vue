@@ -17,7 +17,8 @@ const profileStore = useProfileStore()
 const wizard = useWizardStore()
 const { errors, clear, take } = useWizardErrors()
 
-const storedBooks = (props.kind === 'top' ? profileStore.profile?.topBooks : profileStore.profile?.hateBooks) ?? []
+const storedBooks =
+  (props.kind === 'top' ? profileStore.profile?.topBooks : profileStore.profile?.hateBooks) ?? []
 const rows = ref(
   Array.from({ length: BOOKS_PER_LIST }, (_, index) => ({
     title: storedBooks[index]?.title ?? '',
@@ -58,50 +59,50 @@ defineExpose<StepHandle>({ save })
       :aria-describedby="errors.books ? `wizard-${kind}-error` : undefined"
     >
       <!-- One book is one grouped field: the title, a hairline, the author. -->
-      <div
-        v-for="(row, index) in rows"
-        :key="index"
-        class="overflow-hidden rounded-md bg-surface-lowest focus-within:border-(length:--stroke-focus) focus-within:border-accent"
-        :class="
-          errors.books && index === 0
-            ? 'border-(length:--stroke-focus) border-error'
-            : 'border-(length:--stroke-hairline) border-outline'
-        "
-      >
-        <input
-          v-model="row.title"
-          type="text"
-          :placeholder="copy.books.title"
-          :aria-label="copy.books.titleLabel(index + 1)"
-          :aria-invalid="errors.books && index === 0 ? true : undefined"
-          :maxlength="BOOK_TITLE_MAX"
-          autocapitalize="sentences"
-          enterkeyhint="next"
-          class="h-(--size-field) w-full bg-transparent px-input-h text-body text-ink placeholder:text-ink-faint focus:outline-none"
-          :data-testid="`${screen}.title`"
-          @input="forgetError"
-        />
-        <input
-          v-model="row.author"
-          type="text"
-          :placeholder="copy.books.author"
-          :aria-label="copy.books.authorLabel(index + 1)"
-          :maxlength="BOOK_AUTHOR_MAX"
-          autocapitalize="words"
-          enterkeyhint="next"
-          class="h-(--size-field) w-full border-t-(length:--stroke-hairline) border-outline/50 bg-transparent px-input-h text-label text-ink placeholder:text-ink-faint focus:outline-none"
-          :data-testid="`${screen}.author`"
-        />
-      </div>
+      <template v-for="(row, index) in rows" :key="index">
+        <div
+          class="overflow-hidden rounded-md bg-surface-lowest focus-within:border-(length:--stroke-focus) focus-within:border-accent"
+          :class="
+            errors.books && index === 0
+              ? 'border-(length:--stroke-focus) border-error'
+              : 'border-(length:--stroke-hairline) border-outline'
+          "
+        >
+          <input
+            v-model="row.title"
+            type="text"
+            :placeholder="copy.books.title"
+            :aria-label="copy.books.titleLabel(index + 1)"
+            :aria-invalid="errors.books && index === 0 ? true : undefined"
+            :maxlength="BOOK_TITLE_MAX"
+            autocapitalize="sentences"
+            enterkeyhint="next"
+            class="h-(--size-field) w-full bg-transparent px-input-h text-body text-ink placeholder:text-ink-faint focus:outline-none"
+            :data-testid="`${screen}.title`"
+            @input="forgetError"
+          />
+          <input
+            v-model="row.author"
+            type="text"
+            :placeholder="copy.books.author"
+            :aria-label="copy.books.authorLabel(index + 1)"
+            :maxlength="BOOK_AUTHOR_MAX"
+            autocapitalize="words"
+            enterkeyhint="next"
+            class="h-(--size-field) w-full border-t-(length:--stroke-hairline) border-outline/50 bg-transparent px-input-h text-label text-ink placeholder:text-ink-faint focus:outline-none"
+            :data-testid="`${screen}.author`"
+          />
+        </div>
+        <!-- Under the first book: that is the one to fill in. -->
+        <p
+          v-if="errors.books && index === 0"
+          :id="`wizard-${kind}-error`"
+          class="text-caption text-error"
+          :data-testid="`${screen}.booksError`"
+        >
+          {{ errors.books }}
+        </p>
+      </template>
     </div>
-
-    <p
-      v-if="errors.books"
-      :id="`wizard-${kind}-error`"
-      class="text-caption text-error"
-      :data-testid="`${screen}.booksError`"
-    >
-      {{ errors.books }}
-    </p>
   </div>
 </template>

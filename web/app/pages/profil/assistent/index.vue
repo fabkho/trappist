@@ -25,7 +25,11 @@ const profileStore = useProfileStore()
 <template>
   <!-- Only reached when the profile could not be loaded. -->
   <main class="screen-inset flex min-h-dvh flex-col justify-center gap-md bg-surface">
-    <ErrorBanner data-testid="wizard.loadError">{{ profileStore.error ?? copy.loadFailed }}</ErrorBanner>
-    <AppButton tone="secondary" data-testid="wizard.retry" @click="reloadNuxtApp()">{{ copy.retry }}</AppButton>
+    <ErrorBanner data-testid="wizard.loadError">{{
+      profileStore.error ?? copy.loadFailed
+    }}</ErrorBanner>
+    <AppButton tone="secondary" data-testid="wizard.retry" @click="reloadNuxtApp()">{{
+      copy.retry
+    }}</AppButton>
   </main>
 </template>

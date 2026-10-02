@@ -30,7 +30,9 @@ defineExpose<StepHandle>({ save })
 
 <template>
   <div class="flex flex-col gap-xs">
-    <ErrorBanner v-if="errors.form" class="mb-sm" data-testid="wizardBio.error">{{ errors.form }}</ErrorBanner>
+    <ErrorBanner v-if="errors.form" class="mb-sm" data-testid="wizardBio.error">{{
+      errors.form
+    }}</ErrorBanner>
 
     <FieldLabel input-id="wizard-bio">{{ copy.bio.label }}</FieldLabel>
     <textarea
