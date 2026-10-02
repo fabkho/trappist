@@ -10,7 +10,7 @@
 -- a decline; pages come newest first. Counts are of named rows only.
 
 begin;
-select plan(71);
+select plan(74);
 
 create schema if not exists tests;
 
@@ -150,6 +150,8 @@ select is(
   (select row(kind, body, sender_id)::text from public.messages where id = (:'m1'::public.messages).id),
   row('text', 'Hallo Bea!', :'ana_id'::uuid)::text,
   'Ana writes to Bea: a text from her, trimmed');
+select is((select array_agg(body) from public.conversation_messages(:'ab_conv')), array['Hallo Bea!', 'connected'],
+  'written in the transaction that accepted, it still comes after the system line');
 select is((public.send_message(:'ab_conv', 'Hallo Bea!', 'aaaaaaaa-0000-4000-8000-000000000001')).id,
   (:'m1'::public.messages).id, 'the same client_id again is the same message');
 select is((select count(*)::int from public.messages where client_id = 'aaaaaaaa-0000-4000-8000-000000000001'), 1,
@@ -228,6 +230,13 @@ select is(
      lateral public.send_message(:'rs_conv', 'Nachricht ' || n,
        ('cccccccc-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid)),
   30, 'thirty messages in a minute go through');
+select is(
+  (select array_agg(body order by created_at desc, id desc) from public.conversation_messages(:'rs_conv')
+    where kind = 'text'),
+  (select array_agg('Nachricht ' || n order by n desc) from generate_series(1, 30) as n),
+  'thirty written in one statement come back in the order they were written');
+select is((select count(distinct created_at)::int from public.messages where conversation_id = :'rs_conv'), 31,
+  'each at its own moment, the system line too');
 select throws_ok(format($$ select public.send_message(%L, 'Noch eine', gen_random_uuid()) $$, :'rs_conv'),
   '23514', 'message_rate_limited', 'the thirty-first is refused');
 select is((public.send_message(:'rs_conv', 'Nachricht 30', 'cccccccc-0000-4000-8000-000000000030')).body,
