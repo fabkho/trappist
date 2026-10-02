@@ -232,7 +232,9 @@ Actions → result:
   and the next step slides in at once (no request awaited, < 300 ms with the slide's exit)
 - a queued write the database refuses anyway (a rule the device cannot check, e.g. a place outside Germany) →
   on whatever step she is: banner with its sentence and "Zu „<Schritt>“"; on that step the sentence stands under
-  its field with her answers still in it; sending the step again clears it. Nothing is dropped.
+  its field with her answers still in it; sending the step again (or skipping an optional one) clears it.
+  Nothing is dropped. An error the server does not explain is tried five times, then shown the same way
+  ("Da ist etwas schiefgegangen. Bitte versuch es noch einmal.").
 - "Überspringen" (only `photo`, `hate`, `bio`) → what she typed on the step and never sent is dropped,
   `passStep(step)` is queued, → next step
 - "Zurück" (footer on required steps 3–4) and the back chevron (every step but the first) → previous step;

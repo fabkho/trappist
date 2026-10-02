@@ -154,7 +154,8 @@ The wizard never waits on the network (owner's decision); these three make that 
   Jobs are sent in order, one at a time. A send that finds no connection (`isRetryable(saved)` in
   `profile.ts`: offline, session expired, an unexplained error) stays first in line and is retried
   after 1 s, 2 s, 4 s … at most 30 s; `kick()` (online, `visibilitychange`, `pagehide`) retries at
-  once. A refusal (a rule the device did not catch) leaves the line and is kept, with its sentence and
+  once. No connection is waited out however long it takes; an unexplained error (or a send that
+  throws) is tried five times, then handed back like a refusal. A refusal (a rule the device did not catch) leaves the line and is kept, with its sentence and
   field, until the step is sent again. A newer job under the same key replaces one still waiting. The
   line is in localStorage (`trappist.saveQueue.<user id>`) after every change, so a reload or a killed
   app sends it later; every queued write replaces what it touches, so sending one twice is harmless.
