@@ -14,6 +14,12 @@ import { mailCount, readMailedCode, sleep, sql } from '../tests/support/stack'
  */
 
 const SHOTS = process.env.SHEET_SHOTS
+/** With `FOOTER_SHOTS=<dir>` the footer flows leave frames of the drag there. */
+const FOOTER_SHOTS = process.env.FOOTER_SHOTS
+
+async function shotFooter(page: Page, name: string) {
+  if (FOOTER_SHOTS) await page.screenshot({ path: `${FOOTER_SHOTS}/${name}.png` })
+}
 
 async function shot(page: Page, name: string) {
   if (!SHOTS) return
@@ -141,7 +147,7 @@ test.describe('the profile sheet', () => {
     await expect(sheet).toHaveCount(0)
   })
 
-  test('at medium shows the head and the action and no tile; at large the tiles', async ({ page }) => {
+  test('at medium shows the head over the footer and no tile; at large the tiles, the last one clear of the footer', async ({ page }) => {
     await signInAs(page, DEV)
     await openSheet(page, await idOf('greta@trappist.local'), 'Greta Hansen')
     const sheet = page.getByTestId('member.sheet')
@@ -151,41 +157,156 @@ test.describe('the profile sheet', () => {
     // Whatever the state between them (other flows may change it), its button is there.
     await expect(actions(page).locator('.member-layer[data-active] button').first()).toBeVisible()
 
-    // What the sheet shows above its pinned action ends where the head ends, and the first tile
-    // starts at or below that edge: not even its top peeks in. The action stands on the screen's floor.
+    // The footer stands on the screen's floor; the head ends where it begins, and the first tile,
+    // right under the head, starts at or below the footer's top: not even its edge peeks out.
     const viewport = page.viewportSize()!
     const head = (await page.getByTestId('member.head').boundingBox())!
-    const scroll = (await page.getByTestId('member.scroll').boundingBox())!
-    const action = (await actions(page).boundingBox())!
+    const footer = (await actions(page).boundingBox())!
     const tile = page.getByTestId('profile.weekends')
-    const tileBox = (await tile.boundingBox())!
-    const visibleBottom = scroll.y + scroll.height
-    expect(Math.abs(visibleBottom - action.y)).toBeLessThanOrEqual(1)
-    expect(Math.abs(head.y + head.height - visibleBottom)).toBeLessThanOrEqual(1)
-    expect(tileBox.y).toBeGreaterThanOrEqual(visibleBottom - 0.5)
-    expect(Math.abs(action.y + action.height - viewport.height)).toBeLessThanOrEqual(1)
-    // The grabber row is the sheet's top edge on screen: grabber, head and action are all of it.
+    expect(Math.abs(footer.y + footer.height - viewport.height)).toBeLessThanOrEqual(1)
+    expect(Math.abs(head.y + head.height - footer.y)).toBeLessThanOrEqual(1)
+    expect((await tile.boundingBox())!.y).toBeGreaterThanOrEqual(footer.y - 0.5)
+    // The grabber row is the sheet's top edge on screen: grabber, head and footer are all of it.
     const grabberRow = (await page.getByTestId('member.grabber').locator('..').boundingBox())!
-    expect(Math.abs(viewport.height - grabberRow.y - (grabberRow.height + head.height + action.height))).toBeLessThanOrEqual(2)
-    await expect(page.getByTestId('member.body')).toHaveCSS('opacity', '0')
+    expect(Math.abs(viewport.height - grabberRow.y - (grabberRow.height + head.height + footer.height))).toBeLessThanOrEqual(2)
 
-    // A tap on the grabber: large, and the tiles are there.
+    // A tap on the grabber: large; the tiles have come up from behind the footer, which has not moved.
     await page.getByTestId('member.grabber').click()
     await expect(sheet).toHaveAttribute('data-detent', 'large')
-    await expect(page.getByTestId('member.body')).toHaveCSS('opacity', '1')
-    await expect
-      .poll(async () => {
-        const box = (await tile.boundingBox())!
-        const bottom = (await page.getByTestId('member.scroll').boundingBox())!
-        return box.y + box.height <= bottom.y + bottom.height && box.y >= 0
-      })
-      .toBe(true)
+    await sleep(600)
+    expect(Math.abs((await actions(page).boundingBox())!.y - footer.y)).toBeLessThanOrEqual(1)
+    const tileBox = (await tile.boundingBox())!
+    expect(tileBox.y + tileBox.height).toBeLessThanOrEqual(footer.y)
     await expect(page.getByTestId('profile.genres')).toBeInViewport()
+
+    // Scrolled to its end, the last tile stands fully above the footer.
+    await page.getByTestId('member.scroll').evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+    const last = page.getByTestId('member.body').locator('[data-testid^="profile."]').last()
+    await expect.poll(async () => {
+      const box = (await last.boundingBox())!
+      return box.y + box.height <= footer.y && box.y >= 0
+    }).toBe(true)
+    await page.getByTestId('member.scroll').evaluate((el) => el.scrollTo({ top: 0 }))
 
     // And back down with another tap.
     await page.getByTestId('member.grabber').click()
     await expect(sheet).toHaveAttribute('data-detent', 'medium')
-    await expect(page.getByTestId('member.body')).toHaveCSS('opacity', '0')
+    await sleep(600)
+    expect((await tile.boundingBox())!.y).toBeGreaterThanOrEqual(footer.y - 0.5)
+  })
+
+  // The owner: "swiping up should look like I pull the sheet upwards, and the cards are pulled up from behind
+  // the footer". The footer stands still at every step of a slow drag, up and back down; the head follows the finger.
+  test('the footer stays put while the sheet is dragged slowly up under it and back down', async ({ page }) => {
+    await signInAs(page, DEV)
+    await openSheet(page, await idOf('clara@trappist.local'), 'Clara Weber')
+    const sheet = page.getByTestId('member.sheet')
+    const footerY = (await actions(page).boundingBox())!.y
+    const headY = async () => (await page.getByTestId('member.head').boundingBox())!.y
+    const footerAt = async () => (await actions(page).boundingBox())!.y
+
+    async function slowDrag(from: string, dy: number, name: string) {
+      const box = (await page.getByTestId(from).boundingBox())!
+      const x = box.x + box.width / 2
+      const y = box.y + Math.min(box.height / 2, 40)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      const heads: number[] = []
+      for (let i = 1; i <= 16; i++) {
+        await page.mouse.move(x, y + (dy * i) / 16)
+        await sleep(40)
+        expect(Math.abs((await footerAt()) - footerY)).toBeLessThanOrEqual(1)
+        heads.push(await headY())
+        if (FOOTER_SHOTS && i % 3 === 0) await page.screenshot({ path: `${FOOTER_SHOTS}/${name}-${String(i).padStart(2, '0')}.png` })
+      }
+      await page.mouse.up()
+      return heads
+    }
+
+    // Up: the head rises with the finger, step after step.
+    const up = await slowDrag('member.grabber', -380, 'drag-up')
+    for (let i = 1; i < up.length; i++) expect(up[i]!).toBeLessThan(up[i - 1]! + 0.5)
+    expect(up[0]! - up.at(-1)!).toBeGreaterThan(250)
+    await expect(sheet).toHaveAttribute('data-detent', 'large')
+    // Settling to large, the footer still does not move.
+    for (let i = 0; i < 8; i++) {
+      expect(Math.abs((await footerAt()) - footerY)).toBeLessThanOrEqual(1)
+      await sleep(50)
+    }
+    await shotFooter(page, 'large')
+
+    // Down again, from the head, by the way between the detents: the cards go back behind the footer.
+    // (Further down, towards closing, the footer goes down with the sheet.)
+    const down = await slowDrag('member.head', (up[0]! - up.at(-1)!) * 0.9, 'drag-down')
+    for (let i = 1; i < down.length; i++) expect(down[i]!).toBeGreaterThan(down[i - 1]! - 0.5)
+    await expect(sheet).toHaveAttribute('data-detent', 'medium')
+    await sleep(600)
+    expect(Math.abs((await footerAt()) - footerY)).toBeLessThanOrEqual(1)
+    await expect(page).toHaveURL(/mitglied=/)
+  })
+
+  test('opening and closing move the head and the footer together', async ({ page }) => {
+    await signInAs(page, DEV)
+    const clara = await idOf('clara@trappist.local')
+    await openSheet(page, clara, 'Clara Weber')
+    const sample = () =>
+      page.evaluate(() => {
+        const samples: { head: number; footer: number }[] = []
+        ;(window as { __together?: typeof samples }).__together = samples
+        const start = performance.now()
+        const tick = () => {
+          const head = document.querySelector('[data-testid="member.head"]')
+          const footer = document.querySelector('[data-testid="member.actions"]')
+          if (head && footer) samples.push({ head: head.getBoundingClientRect().bottom, footer: footer.getBoundingClientRect().top })
+          if (performance.now() - start < 900) requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      })
+    const read = () => page.evaluate(() => (window as { __together?: { head: number; footer: number }[] }).__together!)
+    const together = (samples: { head: number; footer: number }[]) => {
+      expect(samples.length).toBeGreaterThan(4)
+      const gap = samples[0]!.footer - samples[0]!.head
+      for (const s of samples) expect(Math.abs(s.footer - s.head - gap)).toBeLessThanOrEqual(1)
+      // And they did move.
+      expect(Math.max(...samples.map((s) => s.footer)) - Math.min(...samples.map((s) => s.footer))).toBeGreaterThan(50)
+    }
+
+    // Closing (Esc): both leave together.
+    await sample()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('member.sheet')).toHaveCount(0)
+    together(await read())
+
+    // Opening (the URL comes back): both rise together.
+    await page.evaluate((id) => history.pushState({}, '', `/karte?mitglied=${id}`), clara)
+    await page.goBack()
+    await sample()
+    await page.goForward()
+    await expect(page.getByTestId('member.name')).toHaveText('Clara Weber')
+    await sleep(900)
+    together(await read())
+
+    // With FOOTER_SHOTS: closing and opening again, ten times slower (the motion tokens stretched), frame by frame.
+    if (FOOTER_SHOTS) {
+      await page.evaluate(() => {
+        const root = document.documentElement.style
+        root.setProperty('--duration-standard', '2800ms')
+        root.setProperty('--duration-exit', '2000ms')
+      })
+      const frames = async (name: string, ms: number) => {
+        const start = Date.now()
+        for (let i = 0; Date.now() - start < ms; i++) {
+          await page.screenshot({ path: `${FOOTER_SHOTS}/${name}-${String(i).padStart(2, '0')}.png` })
+          await sleep(250)
+        }
+      }
+      await page.keyboard.press('Escape')
+      await frames('close', 2200)
+      await page.evaluate((id) => history.pushState({}, '', `/karte?mitglied=${id}`), clara)
+      await page.goBack()
+      await page.goForward()
+      await frames('open', 3000)
+    }
   })
 
   test('is dragged up to large and flicked down to close, and the back button closes it as well', async ({ page }) => {
