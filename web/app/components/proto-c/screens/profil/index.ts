@@ -8,38 +8,33 @@ import Settings from './Settings.vue'
  * Profil und Einstellungen (SPEC.md §4.5). Add your screens to `screens`; see
  * `components/proto-c/README.md`.
  *
- * "Mein Profil" steht viermal nebeneinander, solange V4 sich entscheidet: die
- * drei Entwürfe A/B/C aus `MyProfileV4.vue` und die bisherigen Kacheln zum
- * Vergleich. Die erste Zeile bleibt der Schirm, wie V1–V3 ihn kennen.
+ * **Entschieden:** "Mein Profil" sind die Kacheln (Bento, wie die Inbox) — der
+ * erste Rahmen. Dahinter steht "A Offen" als dokumentierte Alternative, dann
+ * die beiden verworfenen Entwürfe B und C. Denselben Körper zeichnet das
+ * Profil-Sheet in der Karte-Gruppe (`ProfileBody.vue`).
  */
 export const group: ScreenGroup = {
   key: 'profil',
   title: 'Profil',
   screens: [
-    { key: 'mein-profil', title: 'Mein Profil', state: 'alle Abschnitte gefüllt', component: MyProfile },
+    { key: 'mein-profil', title: 'Mein Profil · Kacheln', state: 'gewählt', component: MyProfile },
     {
       key: 'mein-profil-a',
-      title: 'Mein Profil · A Offen',
+      title: 'Mein Profil · A Offen (Alternative)',
       state: 'ohne Kästen',
       component: withProps(MyProfileV4, { layout: 'offen' }),
     },
     {
       key: 'mein-profil-b',
       title: 'Mein Profil · B Eine Karte',
-      state: 'eine gruppierte Karte',
+      state: 'verworfen',
       component: withProps(MyProfileV4, { layout: 'karte' }),
     },
     {
       key: 'mein-profil-c',
       title: 'Mein Profil · C Kopf und Zahlen',
-      state: 'Kopf, drei Kacheln, offene Abschnitte',
+      state: 'verworfen',
       component: withProps(MyProfileV4, { layout: 'kopf' }),
-    },
-    {
-      key: 'mein-profil-kacheln',
-      title: 'Mein Profil · Kacheln (bisher)',
-      state: 'zum Vergleich',
-      component: withProps(MyProfile, { layout: 'kacheln' }),
     },
     { key: 'einstellungen', title: 'Einstellungen', state: 'mit Konto löschen', component: Settings },
   ],

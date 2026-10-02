@@ -13,6 +13,7 @@ import SparkleList from '../../kit/SparkleList.vue'
 import TabBar from '../../kit/TabBar.vue'
 import Tile from '../../kit/Tile.vue'
 import { useVariantClasses } from '../../variants'
+import ProfileBody from './ProfileBody.vue'
 
 /**
  * Mein Profil (SPEC.md §4.5) — das eigene Gesicht zuerst, dann die Abschnitte
@@ -26,8 +27,10 @@ import { useVariantClasses } from '../../variants'
  * Aufbauten; alles andere (Typografie, Marken, Callout) kommt wie überall aus
  * den Motiven.
  *
- * `layout="kacheln"` zeichnet die Kacheln in jeder Variante — die Registry
- * stellt diesen Aufbau neben die drei Entwürfe aus `MyProfileV4.vue`.
+ * Die fünf Abschnitte selbst liegen in `ProfileBody.vue` (`layout="kacheln"`),
+ * weil das **Profil-Sheet denselben Körper zeichnet** — Mein Profil und das
+ * Sheet eines anderen Mitglieds sind seit der Entscheidung dasselbe Design.
+ * `layout="kacheln"` erzwingt die Kacheln auch in V1–V3.
  */
 const props = withDefaults(defineProps<{ layout?: 'auto' | 'kacheln' }>(), { layout: 'auto' })
 
@@ -59,46 +62,8 @@ const bento = computed(() => props.layout === 'kacheln' || variant.value.key ===
           </button>
         </Tile>
 
-        <!-- Wochenenden, mit der Zahl rechts wie die Gespräche in der Inbox -->
-        <Tile flush class="px-[14px] py-[14px]">
-          <div class="flex items-center gap-sm">
-            <Overline class="min-w-0 flex-1">Wochenenden</Overline>
-            <span class="shrink-0 text-caption tabular-nums text-ink-faint">{{ me.weekends.length }}</span>
-          </div>
-          <SparkleList class="mt-[6px]">
-            <SparkleItem v-for="weekend in me.weekends" :key="weekend">{{ weekend }}</SparkleItem>
-          </SparkleList>
-        </Tile>
-
-        <!-- Zwei kleine Kacheln nebeneinander -->
-        <div class="grid grid-cols-2 gap-sm">
-          <Tile flush class="px-[14px] py-[14px]">
-            <Overline>Lieblingsgenre</Overline>
-            <p class="mt-[6px] text-label text-ink">{{ me.genre }}</p>
-          </Tile>
-
-          <Tile flush class="px-[14px] py-[14px]">
-            <Overline>Nicht meins</Overline>
-            <p class="mt-[6px] text-label text-ink-muted">{{ me.nope }}</p>
-          </Tile>
-        </div>
-
-        <!-- Top 3 -->
-        <Tile flush class="px-[14px] py-[14px]">
-          <Overline>Top 3</Overline>
-          <SparkleList class="mt-[6px]">
-            <SparkleItem v-for="(book, index) in me.top3" :key="book.title" :index="index + 1">
-              <span class="text-ink">{{ book.title }}</span
-              ><span class="text-ink-muted"> — {{ book.author }}</span>
-            </SparkleItem>
-          </SparkleList>
-        </Tile>
-
-        <!-- Über mich -->
-        <Tile flush class="px-[14px] py-[14px]">
-          <Overline>Über mich</Overline>
-          <Callout class="mt-[6px] block" emphasis>{{ me.about }}</Callout>
-        </Tile>
+        <!-- Die fünf Abschnitte — derselbe Körper, den das Profil-Sheet zeichnet -->
+        <ProfileBody :member="me" layout="kacheln" />
 
         <!-- Einstellungen -->
         <Tile flush class="flex min-h-[52px] items-center gap-md px-[14px] py-[10px]">

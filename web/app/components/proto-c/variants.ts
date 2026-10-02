@@ -142,7 +142,11 @@ export const variants: Variant[] = [
   },
 ]
 
-export const defaultVariant: Variant = variants[0]!
+/**
+ * Entschieden: **V4 Feinschliff**. Die Seite zeigt sie, wenn kein `?v=` in der
+ * Adresse steht. V1 bis V3 bleiben über `?v=v1` erreichbar.
+ */
+export const defaultVariant: Variant = variants.find((variant) => variant.key === 'v4') ?? variants[0]!
 
 export function variantByKey(key: unknown): Variant {
   return variants.find((variant) => variant.key === key) ?? defaultVariant

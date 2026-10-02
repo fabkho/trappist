@@ -10,6 +10,30 @@ Earlier rounds live in `components/proto/` (prototype A) and `components/proto-b
 
 ---
 
+## 0. Entscheidung
+
+**V4 "Feinschliff" is the chosen variant**, and the one `/prototype-c` shows when
+no `?v=` is given; V1–V3 stay reachable with `?v=v1` … `?v=v3`.
+
+- **"Mein Profil" and the profile sheet are one design: the Kacheln** (the Bento
+  tiles of the Inbox). Both draw the same body — `screens/profil/ProfileBody.vue`
+  with `layout="kacheln"`: Wochenenden with its count and titles, Lieblingsgenre
+  and Nicht meins side by side, Top 3, Über mich as the quote. The screen adds the
+  head with "Bearbeiten" and the Einstellungen row, the sheet the grabber, the ⋯
+  and the pinned action area.
+- **"A Offen" stays available as the documented alternative.** Switching is one
+  prop: give `ProfileBody` `layout="offen"` — `withProps(ProfilSheet, { layout:
+  'offen' })` in the sheet, `withProps(MyProfileV4, { layout: 'offen' })` for "Mein
+  Profil". One frame shows A in each context; the rejected drafts B and C sit at
+  the end of the `profil` group, labelled "verworfen".
+- **The Verbindungsstatus lives in the sheet's pinned area at the bottom**, unboxed:
+  Verbinden · Angefragt with its hint · Annehmen and Ablehnen · Nachricht.
+  `ProfilSheet` takes `connect`, the `karte` group shows every state once.
+- So the white tiles read on the sheet, the V4 sheet carries a screen's surface
+  instead of the white card tone: `<Sheet surface="base">`.
+
+---
+
 ## 1. The decision this round is built on
 
 - **Palette: Bookretreats**, identical in every variant (values come from
@@ -35,13 +59,15 @@ Earlier rounds live in `components/proto/` (prototype A) and `components/proto-b
 | Bow | never | above key titles | sign-in + wizard done only | sign-in + wizard done only |
 | Callout | plain prose | left accent bar | bar only for "Über mich" | bar only for "Über mich" |
 | Pinstripes | never | sparingly, top edge | never | never |
-| Mein Profil | sections | sections | sections | **wird entschieden** — A Offen · B Eine Karte · C Kopf und Zahlen · Kacheln (bisher) |
+| Mein Profil | sections | sections | sections | **Kacheln** (Bento, wie die Inbox) |
+| Profil-Sheet | sections | sections | sections | **dieselben Kacheln** wie Mein Profil |
 
-After the second review V4 is deciding how much containment "Mein Profil" needs:
-the `profil` group registers the three drafts next to the Bento build. The
-connect states are no longer a specimen board either — `karte` shows the real
-sheet once per state (`ProfilSheet` takes `connect`), because the action is the
-pinned area at the bottom of the sheet, not a card.
+The decision is in §0: in V4 "Mein Profil" and the profile sheet carry the same
+body out of `ProfileBody.vue`, and the `profil` group shows the tiles first, then
+A Offen as the alternative, then the rejected drafts B and C. The connect states
+are no specimen board either — `karte` shows the real sheet once per state
+(`ProfilSheet` takes `connect`), because the action is the pinned area at the
+bottom of the sheet, not a card.
 
 ## 2. How the variant reaches your screen
 
@@ -67,11 +93,12 @@ const { variant, motifs, card, heading, prose } = useVariantClasses()
 
 `useVariant()` and `useMotifs()` exist too. **One component renders every
 variant** — branch on the motifs, never write one component per variant.
-(`screens/profil/MyProfile.vue` is the single exception: V4 lays the same content
-out in Bento tiles, so that file holds both builds behind one `v-if`. The three
-drafts V4 is choosing between live in `screens/profil/MyProfileV4.vue` with the
-sections in `ProfileBody.vue` — one `layout` prop, so the winner can be handed
-to the profile sheet later without a rewrite.)
+(`screens/profil/MyProfile.vue` and `screens/karte/MemberSheet.vue` are the two
+exceptions: V4 lays the same content out in Bento tiles, so both files hold two
+builds behind one `v-if`. The sections themselves live once, in
+`screens/profil/ProfileBody.vue` — one `layout` prop, gewählt ist `kacheln`,
+`offen` ist die Alternative. Die verworfenen Entwürfe B und C stehen weiter in
+`screens/profil/MyProfileV4.vue`.)
 
 ## 3. Adding a screen (nobody edits a shared file)
 
@@ -126,7 +153,9 @@ variant.
 - **`Card.vue`** `flush?` — resting surface for grouped content.
 - **`Tile.vue`** `tone?='plain'|'accent'|'quiet', flush?` — the Bento inbox unit.
 - **`Avatar.vue`** `member, size?='xs'|'sm'|'md'|'lg'|'xl'|number, ring?='none'|'surface'|'accent'`.
-- **`Sheet.vue`** `scrim?=true` — bottom sheet with grabber; put it after the screen it covers.
+- **`Sheet.vue`** `scrim?=true, surface?='lowest'|'base'` — bottom sheet with grabber;
+  put it after the screen it covers. `surface="base"` gives it a screen's surface, so
+  die weißen Kacheln darauf lesbar bleiben (V4 Profil-Sheet).
 - **`Overline.vue`** `center?, kind?='field'|'section'` — the small mark above a
   block. `kind="field"` is a form label (input, code cells, a chip group that asks
   a question) and keeps the rules in V4; the default `"section"` only names what

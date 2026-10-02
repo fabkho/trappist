@@ -13,6 +13,10 @@ import ProfilSheet from './ProfilSheet.vue'
  * The four connect states (docs/DESIGN.md §6) are four frames of the real
  * sheet, not a board of specimen buttons: the action is the pinned area at the
  * bottom of the sheet, so that is where it is shown.
+ *
+ * Since the decision the sheet carries the same body as "Mein Profil" (the
+ * Kacheln); the last sheet frame shows the documented alternative "A Offen" in
+ * the sheet's context — `layout="offen"`.
  */
 export const group: ScreenGroup = {
   key: 'karte',
@@ -38,6 +42,12 @@ export const group: ScreenGroup = {
       title: 'Profil-Sheet',
       state: 'verbunden',
       component: withProps(ProfilSheet, { connect: 'verbunden' }),
+    },
+    {
+      key: 'profil-sheet-offen',
+      title: 'Profil-Sheet · A Offen (Alternative)',
+      state: 'Abschnitte statt Kacheln',
+      component: withProps(ProfilSheet, { layout: 'offen' }),
     },
     { key: 'melden', title: 'Melden und blockieren', state: '⋯ im Profil-Sheet', component: Melden },
   ],
