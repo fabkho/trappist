@@ -24,6 +24,8 @@ Playfulness lives in exactly one place: people (avatars).
 
 ## Vocabulary
 - **Press** — scale 0.97 + 8 % ink overlay over `quick`; release via `spring.avatar` (avatars) or `quick` (rest).
+  Buttons ("Andrücken", `AppButton`): also 1 px down, released over `standard` (easeOutQuint), held at least
+  `quick`. No spinner on "Weiter": the wizard does not wait for the network.
 - **Pop** — avatar tap on map: 1 → 1.08 → 1, `spring.avatar`, light haptic. Only avatars pop.
 - **Drop** — markers arrive: opacity 0→1, translateY −12→0, `spring.avatar`, staggered by distance from map center (≤15; the rest appear instantly).
 - **Settle** — sheets/cards present with translateY + opacity (`standard`, easeOutQuint); dismiss with `exit`.

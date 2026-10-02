@@ -168,6 +168,13 @@ The web data layer over this model, and the wizard's resume rule, are described 
 ## 7. Non-Functional
 
 - Privacy: minimal data, no ad SDKs, EU region Supabase (Frankfurt), city-level location only.
+  The city search sends what she types in the field to Geoapify (an EU company; its imprint names
+  KEPTAGO Ltd, Cyprus) and, as a fallback, to Photon (komoot): the typed text and, as with any
+  request, her IP address; never her name or account. Only the city she picks is stored, and its pin
+  is jittered (4.2).
+- Offline in the profile wizard: answers are kept on the device (localStorage, per member) and sent in
+  the background, in order, until the database confirms them; "Weiter" never waits on the network,
+  only finishing the profile does.
 - Security: RLS on everything, signed image uploads, rate limit connect requests (e.g. 20/day).
 - Performance: map loads ≤50 markers instantly; avatars cached by the service worker; first load small (latin fonts only).
 - Offline: the installed app opens offline (precached shell); read-only cache of inbox/profile; graceful errors.

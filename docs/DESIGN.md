@@ -146,7 +146,9 @@ count on `accentSoft`.
 - Secondary: `surfaceLow` fill, `ink` label.
 - Tertiary: text only in `accent`, height 44 — the quiet actions ("Andere E-Mail", resend).
 - Destructive: text only in `error`, always isolated at the bottom of a screen.
-- States: pressed = 8 % ink overlay; disabled = `surfaceHigh` fill / `inkFaint` label, and text-only
+- States: pressed = "Andrücken": scale 0.97, 1 px down and the 8 % ink overlay (filled tones) over
+  `quick`, settling back over `standard`; held at least `quick` so a fast tap still shows (Reduce
+  Motion: the ink only); disabled = `surfaceHigh` fill / `inkFaint` label, and text-only
   tones just go `inkFaint`. Busy replaces the label with a spinner and blocks the tap; the width does
   not change.
 

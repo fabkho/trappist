@@ -10,7 +10,10 @@ back and turns refusals into German. Screens never import from here directly —
 | `createSupabaseClient.ts` | The one client configuration (app and tests). |
 | `auth.ts` | `createAuth(client)`: email code sign-in/up, `translateAuthError`. |
 | `profile.ts` | `createProfile(client)`: the profile wizard, profile tab and gate; pure helpers. |
-| `cities.ts` | `searchCities(query, fetchImpl?)`: city search through Photon. |
+| `cities.ts` | `searchCities(query, fetchImpl?, opts)`: city search, Geoapify with Photon as fallback. |
+| `checks.ts` | The database's rules, checked on the device before the wizard queues a write. |
+| `draft.ts` | The wizard's draft on the device: per-step answers until the database confirms them. |
+| `saveQueue.ts` | `createSaveQueue`: ordered background writes with retry, backoff, persistence. |
 | `initialsAvatar.ts` | `initialsAvatar(userId, name)`: the no-photo fallback. |
 | `result.ts` | `Loaded<T>`: `{ data, error: null } \| { data: null, error }`. |
 
@@ -112,14 +115,56 @@ theme tokens `avatar1`…`avatar6` (`bg-avatar1` … in Tailwind — write the s
 map, Tailwind cannot see a built class name). The fill is `AVATAR_FILLS[fnv1a32(id.toLowerCase()) % 6]`,
 so it never changes with her name and a native port can compute the same one.
 
-## `searchCities(query, fetchImpl?, { limit = 8, signal }?)`
+## `searchCities(query, fetchImpl?, { limit = 8, signal, geoapifyKey, onFallback, onProvider }?)`
 
-Photon (`https://photon.komoot.io/api/`), `lang=de`, Germany's bounding box, `osm_tag` filter for
-`place:city|town|village`, then only `countrycode = DE`, deduplicated by name + region. Resolves to
-`Loaded<City[]>`, `City = { name, region, lat, lng }` with `region` like "Landkreis Stade,
-Niedersachsen" (null for Berlin). Under two characters it does not ask; an aborted request (pass the
-`AbortController` signal while typing) resolves to `[]`; Photon down → "Die Ortssuche antwortet gerade
-nicht. Bitte versuch es gleich noch einmal." Pass the picked `City` straight to `saveAboutYou`.
+Resolves to `Loaded<City[]>`, `City = { name, region, lat, lng }`; pass the picked `City` straight to
+`saveAboutYou`. Under two characters it does not ask; an aborted request (pass the `AbortController`
+signal while typing) resolves to `[]`; nothing answering → "Die Ortssuche antwortet gerade nicht. Bitte
+versuch es gleich noch einmal." The contract stays when the implementation behind it changes (a table
+of our own places is plan B).
+
+- **Geoapify** (with `geoapifyKey`, the app's `NUXT_PUBLIC_GEOAPIFY_KEY`): the autocomplete,
+  `text=…&type=city&filter=countrycode:de&lang=de&format=json&limit=…&apiKey=…`. Answers in tens of
+  milliseconds. `region` is the **state** ("Niedersachsen"); two places of one name in one state also
+  get their county ("Landkreis Coburg, Bayern"); a city that is its own state (Berlin) has none. Same
+  place twice → once. `parseGeoapify(body)` is exported for its tests.
+- **Photon** (`https://photon.komoot.io/api/`) without a key, or when Geoapify fails (an error, a
+  refused key, 429 at the daily limit). `onFallback(reason)` is called then (the store logs it once in
+  dev). Germany's bounding box, `osm_tag` filter for `place:city|town|village`, then only
+  `countrycode = DE`, deduplicated by name + region; `region` like "Landkreis Stade, Niedersachsen".
+  Slow (seconds), but dev and CI work without a key.
+- `onProvider('geoapify' | 'photon')` names who answered: both ask to be credited under the results
+  ("Ortssuche: © Geoapify · © OpenStreetMap", or "© Photon").
+
+## The wizard on the device: `checks.ts`, `draft.ts`, `saveQueue.ts`
+
+The wizard never waits on the network (owner's decision); these three make that safe.
+
+- **`checks.ts`** — `checkAbout`, `checkGenres`, `checkBooks`, `checkBio`: the database's rules (name
+  2–40, birth year 18–99 this year, one to three known distinct genres, "Andere" with ≤ 40 characters,
+  book lengths, bio ≤ 300) with the database's own sentences, by field. What is merely missing (an
+  empty required field) is left to the screens. The database still enforces all of it.
+- **`draft.ts`** — her answers per step (`about`, `weekends-genre`, `top`, `hate`, `bio`) as the form
+  holds them, in localStorage under `trappist.wizardDraft.<user id>`, plus `passed`, the furthest step
+  she moved past on this device. `formValues(step, profile, draft)`: the draft wins over the stored
+  profile. `mergedFacts(profile, draft)` feeds `resumeStep`, so the wizard resumes from the device
+  too. Each change takes a new `rev`; `confirmSection(draft, step, rev)` drops a section once the
+  write made from that revision is confirmed (a newer one stays).
+- **`saveQueue.ts`** — `createSaveQueue({ run, storage, storageKey, onChange, onDone, onRefused })`.
+  Jobs are sent in order, one at a time. A send that finds no connection (`isRetryable(saved)` in
+  `profile.ts`: offline, session expired, an unexplained error) stays first in line and is retried
+  after 1 s, 2 s, 4 s … at most 30 s; `kick()` (online, `visibilitychange`, `pagehide`) retries at
+  once. A refusal (a rule the device did not catch) leaves the line and is kept, with its sentence and
+  field, until the step is sent again. A newer job under the same key replaces one still waiting. The
+  line is in localStorage (`trappist.saveQueue.<user id>`) after every change, so a reload or a killed
+  app sends it later; every queued write replaces what it touches, so sending one twice is harmless.
+  `drain()` resolves `empty` once everything went, or `waiting` as soon as a send fails for want of a
+  connection.
+
+The wizard's jobs (`app/stores/wizard.ts`): one write per step (`saveAboutYou`; `setWeekends` +
+`setGenres`; `setBooks`; `setBio`; the photo as a JPEG data URL → `uploadAvatar`, or `removeAvatar`)
+and one `passStep(step)` per step left. Leaving the last step is the only wait: `drain()`, then
+`completeProfile()`, then `getOwnProfile()`.
 
 ## Genre labels (for the copy module)
 
@@ -140,9 +185,11 @@ nicht. Bitte versuch es gleich noch einmal." Pass the picked `City` straight to 
 ## Tests
 
 `web/tests/profile.test.ts` (every call against the stack), `profile-rules.test.ts` (resume rule,
-initials, every German sentence), `cities.test.ts` (stub `fetch`; `PHOTON_LIVE=1` adds one call to
-the real Photon), `privacy.test.ts` (what members see of each other, the gate). The fixture
-`completeMember(member)` in `tests/support/member.ts` walks the required wizard through this layer.
+initials, every German sentence, what is retried), `cities.test.ts` (stub `fetch` for Geoapify, the
+fallback and Photon; `GEOAPIFY_KEY=…` adds one call to the real Geoapify, `PHOTON_LIVE=1` one to the
+real Photon), `save-queue.test.ts` (order, retry and backoff, a reload, refusals; fake clock),
+`draft.test.ts` (the draft and the device's checks), `privacy.test.ts` (what members see of each
+other, the gate). The fixture `completeMember(member)` in `tests/support/member.ts` walks the required wizard through this layer.
 
 Local stack, one trap: `supabase db reset` from a worktree without the main checkout's pinned
 versions (`supabase/.temp/{storage,postgres,gotrue,rest}-version`, `storage-migration`; gitignored)

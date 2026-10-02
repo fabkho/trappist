@@ -204,20 +204,39 @@ Flow: `web/e2e/shell.spec.ts`
 The first-run profile wizard (#7, #8, #9) and its edit mode. Six steps and a done screen at
 `/profil/assistent/<step>`, step ∈ `about`, `photo`, `weekends-genre`, `top`, `hate`, `bio`, `done`. Data
 through `useWizardStore` (`app/stores/wizard.ts`) on top of `useProfileStore` and `app/data/profile.ts`;
-copy in `app/copy/wizard.ts`. All flows: `web/e2e/wizard.spec.ts` (iPhone 15, WebKit, Photon stubbed).
+copy in `app/copy/wizard.ts`. All flows: `web/e2e/wizard.spec.ts` and `wizard-optimistic.spec.ts` (iPhone 15,
+WebKit, Geoapify and Photon stubbed).
+
+**Never waits on the network (decided).** "Weiter" checks the step on the device (`app/data/checks.ts`, the
+database's rules and sentences) and moves on at once; the step's write and `passStep` join a save queue
+(`app/data/saveQueue.ts`) that sends them in order, one at a time, in the background, retrying after 1 s, 2 s, 4 s …
+(at most 30 s; at once when back online, on `visibilitychange` and `pagehide`). Her answers live in a draft on the
+device (`app/data/draft.ts`, localStorage per member) until the database confirms them, so a reload or a killed app
+loses nothing; the draft wins over the stored profile for what the forms show and where the wizard resumes. The
+queue survives a reload too. The only wait is leaving the last step. A native port keeps the same three pieces
+(e.g. a small SQLite/UserDefaults queue and draft).
 
 ### Wizard chrome  (web: `app/pages/profil/assistent/[step].vue`, `app/components/wizard/WizardFrame.vue`)
 Purpose: the frame every step shares: where she is, how she moves on.
-States: step (head, title, lead, form, footer) · busy (primary shows a spinner, taps ignored) · banner
-(a sentence for the whole step) · profile could not be loaded (banner + "Noch einmal versuchen")
+States: step (head, title, lead, form, footer) · saves waiting for a connection (a calm line over the buttons,
+"Wird gespeichert, sobald du wieder online bist.", grey dot, `role="status"`, no modal) · a write refused after she
+moved on (banner with the database's sentence + "Zu „<Schritt>“" leading there) · finishing (taps ignored, the label
+stays, no spinner; after 400 ms the line "Einen Moment, dein Profil wird fertig …") · banner (a sentence for the
+whole step) · profile could not be loaded (banner + "Noch einmal versuchen")
 Actions → result:
-- `/profil/assistent` → the profile store's `nextStep` (`resumeStep`: the first step not yet passed, or
-  required and empty; `done` once complete). The gate sends incomplete members here.
-- "Weiter" → the step saves; refused → the sentence under its field (or a banner), the first one scrolled
-  into view, she stays; saved → `passStep(step)`, the profile is reloaded, → next step
-- "Überspringen" (only `photo`, `hate`, `bio`) → nothing is saved, `passStep(step)`, → next step
-- "Zurück" (footer on required steps 3–4) and the back chevron (every step but the first) → previous step,
-  unsaved changes on the current step are dropped
+- `/profil/assistent` → the wizard store's `reached`: `resumeStep` (the first step not yet passed, or required
+  and empty; `done` once complete) on the stored profile with her draft laid over it, so a step left offline
+  counts as passed. The gate sends incomplete members here.
+- "Weiter" → the step checks its form on the device; something wrong → the sentence under its field (or a
+  banner), the first one scrolled into view, she stays; all well → its write and `passStep(step)` are queued
+  and the next step slides in at once (no request awaited, < 300 ms with the slide's exit)
+- a queued write the database refuses anyway (a rule the device cannot check, e.g. a place outside Germany) →
+  on whatever step she is: banner with its sentence and "Zu „<Schritt>“"; on that step the sentence stands under
+  its field with her answers still in it; sending the step again clears it. Nothing is dropped.
+- "Überspringen" (only `photo`, `hate`, `bio`) → what she typed on the step and never sent is dropped,
+  `passStep(step)` is queued, → next step
+- "Zurück" (footer on required steps 3–4) and the back chevron (every step but the first) → previous step;
+  what she typed stays in the draft
 - a step ahead of `nextStep` typed in the address bar → `nextStep`; `done` before completion → `nextStep`
 - a complete profile opening a step → the same section in edit mode (`/profil/bearbeiten/<step>`)
 Motion: "Slide-through" (docs/MOTION.md): title and form leave 24 pt to the left and fade over `exit`, the next
@@ -225,11 +244,17 @@ step comes in from 24 pt to the right over `gentle`, mirrored on the way back; h
 progress segment grows from the left on the avatar spring. Reduce Motion: crossfade only, `standard`, no spring.
 Accessibility: when a step has slid in, its title takes the focus, so a screen reader announces the new step.
 Taps on the footer while the steps slide are ignored (the form on screen is not the new step's yet).
-Edge cases: "Schritt n von 6" + six segments (filled up to n); offline/refused writes use the data layer's
-sentences ("Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.", "Da ist etwas
-schiefgegangen. Bitte versuch es noch einmal.").
-IDs: `wizard.back`, `wizard.progress`, `wizard.title`, `wizard.content` (`data-step`), `wizard.next`,
-`wizard.tertiary`, `wizard.error`, `wizard.loadError`, `wizard.retry`
+Edge cases: "Schritt n von 6" + six segments (filled up to n); offline while finishing → banner "Keine
+Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist." (the queue keeps trying on its own); a
+refused write uses the data layer's sentence; a step reloaded mid-way shows the draft; a draft on a phone whose
+profile was completed elsewhere is dropped. Her typing in a step that is still sliding in keeps the focus (the
+title only takes it otherwise).
+Primary button press: "Andrücken" (`AppButton`, docs/MOTION.md): scale 0.97, 1 px down, 8 % ink, `quick`; settles
+over `standard`; Reduce Motion: ink only.
+IDs: `wizard.back`, `wizard.progress`, `wizard.title`, `wizard.content` (`data-step`), `wizard.next` (`data-pressed`
+while pressed, `aria-busy` while finishing), `wizard.tertiary`, `wizard.status` (`data-kind`: `offline`,
+`finishing`, `none`), `wizard.refusal`, `wizard.refusalSentence`, `wizard.refusalGo`, `wizard.error`,
+`wizard.loadError`, `wizard.retry`
 Flow: `web/e2e/wizard.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -240,17 +265,20 @@ search down · picked (check mark in the field)
 Actions → result:
 - birth year typed → "Damit bist du <age>." under it once it is a year that makes her 18–99, else the hint
   "Wir zeigen nur dein Alter, nie das Jahr."
-- city typed (≥ 2 letters) → Photon is asked 300 ms after the last keystroke (earlier requests aborted);
-  results show name and region ("Landkreis Stade, Niedersachsen"); tapping one picks it. Typing over a
-  picked city un-picks it.
-- "Weiter" → `saveAboutYou({ name, birthYear, city })`. The stored place is sent back unchanged when she did
-  not pick another, so her pin does not move.
+- city typed (≥ 2 letters) → Geoapify's autocomplete is asked 150 ms after the last keystroke (earlier requests
+  aborted, late answers ignored); without a key, or when Geoapify fails or is at its limit (429), Photon answers
+  instead (slower). Results show name and region (the state, "Niedersachsen"; namesakes in one state also the
+  county; Photon: "Landkreis Stade, Niedersachsen"); under them the caption "Ortssuche: © Geoapify · ©
+  OpenStreetMap" (or "© Photon"), both links. Tapping one picks it. Typing over a picked city un-picks it.
+- "Weiter" → checked on the device, then `saveAboutYou({ name, birthYear, city })` is queued. The stored place is
+  sent back unchanged when she did not pick another, so her pin does not move.
 Edge cases (exact copy):
 - empty name: "Bitte gib deinen Namen ein." · empty year: "Bitte gib dein Geburtsjahr ein." · not four digits:
   "Bitte gib dein Geburtsjahr mit vier Ziffern an." · no picked city: "Bitte wähle deinen Ort aus der Liste."
   (wizard only; checked before sending)
 - out of range: "Bitte gib ein Geburtsjahr an, mit dem du zwischen 18 und 99 Jahre alt bist." · name length:
-  "Dein Name braucht 2 bis 40 Zeichen." · outside Germany: "Bitte wähle einen Ort in Deutschland." (database)
+  "Dein Name braucht 2 bis 40 Zeichen." (checked on the device first, the database's sentences) · outside
+  Germany: "Bitte wähle einen Ort in Deutschland." (database only; comes back as a refused write)
 - Photon down: "Die Ortssuche antwortet gerade nicht. Bitte versuch es gleich noch einmal."
 - hint under the city: "Wir speichern nur den Ort und setzen deinen Punkt auf der Karte ein Stück daneben."
 - sentences go as soon as the field they are about changes
@@ -258,15 +286,17 @@ Native note: the result list is a combobox (arrow keys, Enter, Escape on web); a
 field with suggestions.
 IDs: `wizardAbout.name`, `wizardAbout.nameError`, `wizardAbout.birthYear`, `wizardAbout.birthYearError`,
 `wizardAbout.city`, `wizardAbout.cityResult`, `wizardAbout.cityError`, `wizardAbout.searchError`,
-`wizardAbout.error`
+`wizardAbout.attribution`, `wizardAbout.error`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Step 2 · Foto  (web: `app/components/wizard/StepPhoto.vue`, `WizardCrop.vue`, `app/composables/useCrop.ts`)
 Purpose: an optional photo (spec 4.2 field 0); without one her initials stand for her.
-States: initials (the `initialsAvatar` fill and letters, card "Bis dahin stehen deine Initialen für dich. Das
-reicht auch, wenn du lieber ohne Bild dabei bist.") · cropping · picked, not yet saved ("So sehen dich die
-anderen. Mit „Weiter“ wird es gespeichert.") · stored photo · removal pending ("Dein Foto wird entfernt. Dann
-stehen deine Initialen für dich.")
+States: initials (the `initialsAvatar` fill and letters, from the name she typed even before it is saved; card
+"Bis dahin stehen deine Initialen für dich. Das reicht auch, wenn du lieber ohne Bild dabei bist.") · cropping ·
+uploading (wizard: "So sehen dich die anderen.", a turning arc around the photo, "Dein Foto wird gespeichert …")
+· waiting for a connection (the arc stands, "Dein Foto wird gespeichert, sobald du wieder online bist.") · stored
+("Dein Foto ist gespeichert.") · picked, not yet saved (edit mode: "So sehen dich die anderen. Mit „Speichern“
+wird es übernommen.") · removal pending ("Dein Foto wird entfernt. Dann stehen deine Initialen für dich.")
 Actions → result:
 - "Foto wählen" (the primary button while there is no photo) or a tap on the avatar → the system picker
   (`accept="image/*"`) → the crop screen
@@ -276,14 +306,17 @@ Actions → result:
   Escape → back. The crop is a modal: the app behind it is inert, its title has the focus, focus returns after.
   A rotated phone keeps the same crop, scaled to the new square.
 - "Anderes Foto" → picker again; "Foto entfernen" → pending removal (or the picked one is dropped)
-- "Weiter" → `uploadAvatar(jpeg)` or `removeAvatar()` if something changed, then on. "Überspringen" → on, a
-  picked but unsaved photo is dropped.
+- wizard: "Übernehmen" in the crop → the JPEG is queued at once (`uploadAvatar`, kept as a data URL so a reload
+  does not lose it) and uploads in the background; "Foto entfernen" → `removeAvatar()` queued. "Weiter" and
+  "Überspringen" go on at once either way.
+- edit mode: "Speichern" → `uploadAvatar(jpeg)` or `removeAvatar()` if something changed, waited for.
 Edge cases: a file the browser cannot decode: "Dieses Bild können wir nicht öffnen. Bitte wähle ein anderes.";
 storage refusals: "Bitte wähle ein Foto im Format JPEG oder WebP." / "Das Foto ist zu groß. Es darf höchstens
 2 MB haben." (cannot happen after the resize, kept for safety)
 Native note: PHPicker / photo picker, then the same crop math (`useCrop.ts`, checked by `tests/crop.test.ts`).
 IDs: `wizardPhoto.avatar`, `wizardPhoto.initials`, `wizardPhoto.photo`, `wizardPhoto.file`, `wizardPhoto.note`,
-`wizardPhoto.change`, `wizardPhoto.remove`, `wizardPhoto.avatarError`, `wizardPhoto.error`, `wizardCrop.dialog`,
+`wizardPhoto.change`, `wizardPhoto.remove`, `wizardPhoto.uploadRing`, `wizardPhoto.uploadState` (`data-state`:
+`saving`, `waiting`, `saved`, `none`), `wizardPhoto.avatarError`, `wizardPhoto.error`, `wizardCrop.dialog`,
 `wizardCrop.area`, `wizardCrop.zoom`, `wizardCrop.zoomIn`, `wizardCrop.zoomOut`, `wizardCrop.confirm`,
 `wizardCrop.cancel`
 - [x] Web  - [ ] iOS  - [ ] Android
@@ -293,14 +326,15 @@ Purpose: the retreat weekends she was at (≥ 1) and her favourite genres (1 to 
 States: loading · weekends as chips (active weekends, newest first; multi-select) · none active ("Gerade ist
 kein Wochenende eingetragen. Frag die Organisatorin.") · genre chips under "Lieblingsgenres" (multi-select, at most three; hint "Bis zu drei" under the chips) ·
 "Andere" selected opens the "Dein Genre" field (≤ 40)
-Actions → result: "Weiter" → `setWeekends(ids)` (only active ids; links to retired weekends stay on their own),
-then `setGenres(genres, other)` (in the order picked; `other` only with "Andere"). Each genre chip is a toggle
+Actions → result: "Weiter" → checked on the device, then queued: `setWeekends(ids)` (only active ids; links to
+retired weekends stay on their own), then `setGenres(genres, other)` (in the order picked; `other` only with
+"Andere"). The weekends are fetched when the wizard opens, so the step opens and is left offline. Each genre chip is a toggle
 (`aria-pressed`). A fourth tap changes nothing: the hint line turns into "Höchstens drei Genres." (calm, ink, not
 red, announced politely) until the selection changes. Selecting "Andere" scrolls to the "Dein Genre" field and
 focuses it; unselecting it hides the field (the database drops the wording).
 Edge cases (exact copy): no weekend: "Wähle mindestens ein Wochenende aus." · no genre: "Bitte wähle mindestens ein
 Genre aus." (wizard and edit mode, before sending; replaces the hint, red) · "Andere" without words: "Bitte schreib dazu, welches Genre du meinst."
-(database) · none, four, a repeat or an unknown key (not reachable from the screen; the database's sentences):
+(checked on the device, the database's sentence) · none, four, a repeat or an unknown key (not reachable from the screen; the database's sentences):
 "Bitte wähle ein bis drei Genres aus.", "Jedes Genre kannst du nur einmal wählen.", "Bitte wähle Genres aus der
 Liste." · a weekend retired meanwhile: "Eines dieser Wochenenden gibt es nicht mehr. Bitte wähl noch
 einmal aus." · saved before the weekend list has loaded (or it failed): "Die Wochenenden laden noch. Bitte versuch
@@ -315,19 +349,22 @@ IDs: `wizardWeekends.weekend` (`aria-pressed`), `wizardWeekends.weekendsError`, 
 ### Step 4 · Top 3 and Step 5 · Nicht meins  (web: `app/components/wizard/StepBooks.vue`)
 Purpose: three favourite books (≥ 1) and up to three she could not stand (optional) (spec 4.2 fields 6, 7).
 States: three grouped fields, each a title (≤ 120) over an optional author (≤ 80)
-Actions → result: "Weiter" → `setBooks(kind, rows)`: rows without a title are left out, the order is kept,
+Actions → result: "Weiter" → `setBooks(kind, rows)` queued: rows without a title are left out, the order is kept,
 the list replaces the old one. "Nicht meins" can be skipped.
 Edge cases (exact copy): no top book: "Trag mindestens ein Lieblingsbuch ein." (wizard, under the first book,
 which turns red) · lengths: "Jedes Buch braucht einen Titel mit höchstens 120 Zeichen." / "Der Name der
-Autorin oder des Autors darf höchstens 80 Zeichen lang sein." (database)
+Autorin oder des Autors darf höchstens 80 Zeichen lang sein." (device first, the database's sentences)
 IDs: `wizardTop.title`, `wizardTop.author`, `wizardTop.booksError`, `wizardTop.error`; `wizardHate.*` alike
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Step 6 · Über mich  (web: `app/components/wizard/StepBio.vue`)
 Purpose: a short bio (≤ 300, optional) and the step that completes the profile.
 States: text area with a "n/300" counter · completion refused (banner + links)
-Actions → result: "Weiter" → `setBio(text)` (blank removes it), `passStep('bio')`, `completeProfile()`,
-profile reloaded → `done`. "Überspringen" does the same without saving the text.
+Actions → result: "Weiter" → `setBio(text)` (blank removes it) and `passStep('bio')` queued, then the one wait of
+the wizard: the queue is emptied, `completeProfile()`, profile reloaded → `done` (typically < 300 ms; "Einen Moment,
+dein Profil wird fertig …" only after 400 ms). "Überspringen" does the same without saving the text. A write
+refused on the way → its banner, no completion; offline → "Keine Verbindung. Bitte versuch es noch einmal, wenn du
+wieder online bist."
 Edge cases: completion refused → the database's sentence, e.g. "Für dein Profil fehlt noch: Geburtsjahr und
 mindestens ein Lieblingsbuch.", and one row per missing piece leading to its step ("Name ergänzen",
 "Geburtsjahr ergänzen", "Wohnort ergänzen", "Genres wählen", "Genre beschreiben", "Wochenende wählen",
@@ -354,10 +391,12 @@ States: list (Foto with the avatar, Über dich, Wochenenden & Genres, Top 3, Nic
 one-line summary, "Noch leer" when empty) · section (the step's form, no progress, "Speichern", back chevron)
 Actions → result:
 - a row → `/profil/bearbeiten/<section>`; back chevron → the list; the list's back chevron → `/profil`
-- "Speichern" → the section saves; refused → its sentence, she stays; saved → profile reloaded → `/profil`
+- "Speichern" → the section is checked on the device (the database's rules, not "missing") and sent, waited for
+  (spinner); refused → its sentence, she stays; saved → profile reloaded → `/profil`. Edit mode does not use the
+  queue or the draft.
 - the photo section without a photo offers "Foto wählen" as the primary action
 - an incomplete profile opening edit mode → `/profil/assistent`
-Edge cases (exact copy, all from the database, nothing is checked before sending here): emptying name, birth
+Edge cases (exact copy, from the database; emptying is not checked before sending here): emptying name, birth
 year, city or all genres: "Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer
 bleiben." (banner) · the last top book: "Mindestens ein Lieblingsbuch gehört zu deinem Profil." · the last
 weekend: "Mindestens ein Wochenende gehört zu deinem Profil."
