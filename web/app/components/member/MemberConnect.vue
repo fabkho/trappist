@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { member } from '~/copy/member'
+import { translateChatError } from '~/data/chat'
+import { useChatStore } from '~/stores/chat'
 import { useMemberStore } from '~/stores/member'
 import {
   ANSWER,
@@ -62,9 +64,28 @@ const pillTestId = computed(() =>
   look.value === 'none' ? 'member.connect' : look.value === 'requested' ? 'member.requestedButton' : 'member.message',
 )
 
-// Chats are M3's. Until then "Nachricht" answers with a calm note in the hint
-// line instead of leading to an empty Inbox; it goes again with the next member.
-const chatNote = ref(false)
+// "Nachricht" opens the conversation with her (`/inbox/<id>`, the chat); the
+// sheet closes because the new route has no `?mitglied`. Should the
+// conversation not be found (offline, or no longer connected), the sentence
+// shows in the hint line under the pill; it goes again with the next member.
+const chatStore = useChatStore()
+const chatError = ref<string | null>(null)
+let openingChat = false
+
+async function openChat() {
+  const memberId = store.id
+  if (!memberId || openingChat) return
+  openingChat = true
+  chatError.value = null
+  const result = await chatStore.conversationWith(memberId)
+  openingChat = false
+  if (store.id !== memberId) return
+  if (result.error !== null || !result.data) {
+    chatError.value = result.error ?? translateChatError('message_conversation_unavailable')
+    return
+  }
+  await navigateTo(`/inbox/${result.data}`)
+}
 
 // ------------------------------------------------------------------- press
 
@@ -123,7 +144,7 @@ function main(event: MouseEvent) {
     store.connect()
     mean('request')
   } else if (layer.value === 'requested') void store.askWithdraw()
-  else if (layer.value === 'connected') chatNote.value = true
+  else if (layer.value === 'connected') void openChat()
 }
 
 function accept(event: MouseEvent) {
@@ -321,7 +342,7 @@ watch(layer, (to, from) => {
 watch(
   () => store.id,
   () => {
-    chatNote.value = false
+    chatError.value = null
     run++
     motion.clear()
     sparks.value = []
@@ -387,7 +408,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="absolute inset-0 z-10 rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            :aria-describedby="look === 'requested' ? 'member-requested-hint' : look === 'connected' ? 'member-chat-note' : undefined"
+            :aria-describedby="look === 'requested' ? 'member-requested-hint' : look === 'connected' && chatError ? 'member-chat-error' : undefined"
             :data-testid="pillTestId"
             @pointerdown="down"
             @pointerup="up"
@@ -408,13 +429,13 @@ onBeforeUnmount(() => {
             {{ member.connect.requestedHint }}
           </p>
           <p
-            id="member-chat-note"
-            class="funkeln-hint"
-            :data-active="(layer === 'connected' && chatNote) || undefined"
+            id="member-chat-error"
+            class="funkeln-hint text-error"
+            :data-active="(layer === 'connected' && chatError) || undefined"
             aria-live="polite"
-            data-testid="member.chatNote"
+            data-testid="member.chatError"
           >
-            {{ chatNote ? member.connect.chatSoon : '' }}
+            {{ chatError ?? '' }}
           </p>
         </div>
       </div>
