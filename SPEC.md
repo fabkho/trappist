@@ -47,9 +47,17 @@ for Android. Rules in `ios/AGENTS.md`.
 ## 4. User Stories
 
 ### 4.1 Onboarding & Auth
-- U1 Sign up with an email address; a six-digit code sent by mail proves it. Apple and Google follow later.
-- U2 Signup requires a valid **invite code** (admin-generated, optional expiry/uses). Prevents fake accounts.
-- U3 Accept Terms & Privacy on signup.
+- U1 **Email first.** One screen asks for the address; a six-digit code sent by mail proves it. A known
+  address goes straight to the code, an unknown one to the invite step — nobody chooses between
+  "sign in" and "sign up". Apple and Google follow later.
+- U2 An address with no account requires a valid **invite code** (admin-generated, optional
+  expiry/uses). Prevents fake accounts. No name is asked here; the profile wizard collects it.
+  A use is spent when the address is proved, not when the code is asked for, so a mistyped address
+  costs nobody an invite slot; signups left unfinished for a day are deleted.
+- U3 Accept the privacy policy on signup. Trappist has no terms of use of its own yet, so the
+  checkbox promises only what exists; its own Terms and Privacy pages arrive with #22 and the terms
+  join the checkbox then. Enforced and recorded by the database (`accounts.terms_accepted_at`),
+  never by the client alone.
 - U4 Nothing to reset: signing in on a new phone is the same six-digit code. The address is the account.
 - U5 Map/Inbox are **locked until profile is complete** (required fields below).
 
@@ -102,9 +110,11 @@ for Android. Rules in `ios/AGENTS.md`.
 ## 5. Data Model (Postgres / Supabase)
 
 ```
+accounts        id (=auth.users.id), role ('member'|'admin'), invite_code_id,
+                terms_accepted_at, created_at   -- private: own row + admins
 profiles        id (=auth.users.id), name, age, city, lat, lng, jitter_lat, jitter_lng,
-                genre, bio, avatar_path, phone (private), role ('member'|'admin'),
-                completed_at, created_at, updated_at
+                genre, bio, avatar_path, phone (private), completed_at,
+                created_at, updated_at
 books           id, profile_id, kind ('top'|'hate'), position 1..3, title, author
 weekends        id, title, starts_on, ends_on, location, is_active
 profile_weekends profile_id, weekend_id
@@ -119,6 +129,8 @@ reports         id, reporter_id, reported_id, reason, created_at, resolved_at
 ```
 
 Row-Level Security (all tables):
+- `accounts` holds what a member may do and how she got in, so it is never readable by other
+  members — only by its owner and by admins, and only `role` is ever writable (admins only).
 - Members read `profiles` except blocked/blocking pairs; `phone` column never exposed via select (view `public_profiles`).
 - `messages` readable/writable only by the two participants of an accepted connection.
 - Admin role via JWT claim; admin tables locked to admin.
@@ -129,7 +141,7 @@ Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write
 ## 6. Screens / Navigation
 
 ```
-(auth)   Welcome → SignIn / SignUp (invite code) → VerifyCode
+(auth)   SignIn (email) → SignUp (invite code + privacy consent; unknown email only) → Verify
 (onboarding) Profile wizard steps 0–7  → Done
 (tabs)   Map | Inbox | Profile
          Map → ProfileSheet
@@ -151,7 +163,7 @@ Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write
 Backend work (migrations, RLS, pgTAP) is platform-independent and lands once. M1–M5 are built on
 the web.
 
-1. **M0 Setup** — ✅ Supabase, invite codes, passwordless auth (backend). ✅ Web scaffold (Nuxt SPA, PWA, tokens, fonts, data-layer suite). Open: sign-in screens.
+1. **M0 Setup** — ✅ Supabase, invite codes, passwordless auth (backend). ✅ Web scaffold (Nuxt SPA, PWA, tokens, fonts, data-layer suite). ✅ Sign-in screens.
 2. **M1 Profile** — wizard, image upload, geocoding, gating.
 3. **M2 Map** — MapLibre, markers, clustering, profile sheet, connect request.
 4. **M3 Inbox** — requests, realtime chat, phone share, Web Push.

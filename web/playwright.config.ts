@@ -1,19 +1,27 @@
 import { defineConfig, devices } from '@playwright/test'
 
+// Its own port, away from the usual dev-server range, and never reused: a run
+// that found something else listening would otherwise test that app instead.
+// A taken port fails loudly at startup.
+const PORT = 4317
+
 // User flows on a phone-sized viewport. Together with docs/parity.md these are
 // the behavioral reference for any native port (SPEC.md §8).
 export default defineConfig({
   testDir: './e2e',
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: `http://localhost:${PORT}`,
     ...devices['iPhone 15'],
     // WebKit is closest to Safari on iPhone, where most members will be.
     browserName: 'webkit',
   },
   webServer: {
-    command: 'pnpm dev',
-    url: 'http://localhost:3000',
-    reuseExistingServer: true,
+    // nuxt itself, not `pnpm dev`: stopping pnpm leaves nuxt running in its own
+    // process group, holding the port, and the run never exits.
+    command: `./node_modules/.bin/nuxt dev --port ${PORT}`,
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
+    url: `http://localhost:${PORT}`,
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 })

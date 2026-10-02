@@ -32,16 +32,13 @@ describe('one member looking at another', () => {
 
     // An allow-list rather than a list of forbidden names: a column added to
     // profiles has to be considered here before it can reach other members.
-    // `invite_code_id` is the one entry that is not public by nature — it stays
-    // readable only until the profile grows a private half (phone, spec 4.2) and
-    // members are moved onto a view.
+    // What an account may do, and how it got in, is not here at all — that
+    // lives on `accounts`, which only its owner and the admins can read.
     expect(Object.keys(data ?? {}).sort()).toEqual([
       'completed_at',
       'created_at',
       'id',
-      'invite_code_id',
       'name',
-      'role',
       'updated_at',
     ])
 
@@ -49,6 +46,40 @@ describe('one member looking at another', () => {
     expect(JSON.stringify(data)).not.toContain(berit.email)
     const { error } = await ida.client.from('profiles').select('id, email').eq('id', berit.id)
     expect(error).not.toBeNull()
+  })
+
+  it('cannot see what another member’s account is allowed to do', async () => {
+    const { data } = await ida.client.from('accounts').select('*').eq('id', berit.id)
+    expect(data ?? []).toEqual([])
+
+    // Her own is hers to read, so this is a policy narrowing the table and not
+    // the table being unreachable.
+    const { data: own } = await ida.client.from('accounts').select('role').eq('id', ida.id).single()
+    expect(own).toEqual({ role: 'member' })
+  })
+
+  it('cannot rewrite what her own account was let in on', async () => {
+    // The update grant names `role` alone, so these are refused on privilege
+    // rather than filtered away by a policy.
+    const invite = await ida.client
+      .from('accounts')
+      .update({ invite_code_id: null })
+      .eq('id', ida.id)
+    expect(invite.error?.code).toBe('42501')
+
+    const terms = await ida.client
+      .from('accounts')
+      .update({ terms_accepted_at: new Date().toISOString() })
+      .eq('id', ida.id)
+    expect(terms.error?.code).toBe('42501')
+
+    // The role she may name, but no policy lets her update any row.
+    const { data: promoted } = await ida.client
+      .from('accounts')
+      .update({ role: 'admin' })
+      .eq('id', ida.id)
+      .select()
+    expect(promoted).toEqual([])
   })
 
   it('cannot reach the invite codes at all', async () => {

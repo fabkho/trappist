@@ -19,3 +19,31 @@ insert into public.weekends (title, starts_on, ends_on, location, is_active) val
   ('Atem der Küste',                       '2026-09-04', '2026-09-11', 'Ostsee, Schleswig-Holstein',     true),
   ('Grünes Herz der Alpen',                '2026-10-20', '2026-10-28', 'Bayerische Alpen, Bayern',       true),
   ('Abgesagt — Nordsee 2026',              '2026-04-10', '2026-04-12', 'Sylt, Schleswig-Holstein',       false);
+
+-- A ready-made member for clicking through the app locally: dev@trappist.local.
+-- Sign in with the address; the six-digit code lands in Mailpit
+-- (http://127.0.0.1:54324). Inserted already confirmed, so the signup trigger
+-- admits her straight away (account + profile, one RETREAT26 use). Not on
+-- trappist.test, which the Vitest suite sweeps.
+--
+-- GoTrue scans the token columns into Go strings, so they must be '' rather
+-- than NULL, and the email identity row has to exist for code sign-in.
+insert into auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change_token_new, email_change
+) values (
+  'de000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000',
+  'authenticated', 'authenticated', 'dev@trappist.local', '', now(),
+  '{"provider":"email","providers":["email"]}',
+  '{"invite_code":"RETREAT26","terms_accepted":true}',
+  now(), now(), '', '', '', ''
+);
+
+insert into auth.identities (id, user_id, provider_id, provider, identity_data, created_at, updated_at)
+values (
+  gen_random_uuid(), 'de000000-0000-4000-8000-000000000001',
+  'de000000-0000-4000-8000-000000000001', 'email',
+  '{"sub":"de000000-0000-4000-8000-000000000001","email":"dev@trappist.local","email_verified":true}',
+  now(), now()
+);

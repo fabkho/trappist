@@ -3,7 +3,9 @@ import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { Client as PgClient } from 'pg'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { createSupabaseClient, type SessionStorage } from '@/data/createSupabaseClient'
+// Relative rather than through the `@` alias: the Playwright suite imports these
+// helpers too, and it resolves modules without Vitest's alias config.
+import { createSupabaseClient, type SessionStorage } from '../../app/data/createSupabaseClient'
 
 /**
  * Reads one value from `supabase status -o env`, run in the repo root. The anon
@@ -92,6 +94,18 @@ export async function inviteCodeUses(code: string): Promise<number> {
 
 export async function accountExists(email: string): Promise<boolean> {
   const rows = await sql('select 1 from auth.users where email = $1', [email])
+  return rows.length > 0
+}
+
+/**
+ * Asked over SQL rather than through a client, because the point of the
+ * question is usually that there is nobody signed in to ask it as.
+ */
+export async function profileExists(email: string): Promise<boolean> {
+  const rows = await sql(
+    'select 1 from public.profiles p join auth.users u on u.id = p.id where u.email = $1',
+    [email],
+  )
   return rows.length > 0
 }
 

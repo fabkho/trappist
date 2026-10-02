@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { createAuth } from '@/data/auth'
-import type { SessionStorage } from '@/data/createSupabaseClient'
+// Relative, like stack.ts, so the Playwright suite can build a member too.
+import { createAuth } from '../../app/data/auth'
+import type { SessionStorage } from '../../app/data/createSupabaseClient'
 import { createInviteCode, newClient, readMailedCode, uniqueEmail } from './stack'
 
 export type Member = {
@@ -11,10 +12,10 @@ export type Member = {
 }
 
 /**
- * A member who exists the only way a member can exist: an invite code, a mailed
- * code, and the code typed back in. Tests that need someone signed in start
- * here rather than reaching into auth.users, so the fixture itself proves the
- * happy path still works.
+ * A member who exists the only way a member can exist: an invite code, accepted
+ * terms, a mailed code, and the code typed back in. Tests that need someone
+ * signed in start here rather than reaching into auth.users, so the fixture
+ * itself proves the happy path still works.
  */
 export async function signUpMember(
   name = 'Ida Testerin',
@@ -25,7 +26,7 @@ export async function signUpMember(
   const auth = createAuth(client)
 
   const inviteCode = await createInviteCode({ maxUses: 1 })
-  const requested = await auth.requestSignUpCode({ email, name, inviteCode })
+  const requested = await auth.requestSignUpCode({ email, inviteCode, acceptedTerms: true })
   if (requested.error) throw new Error(`Fixture signup failed: ${requested.error}`)
 
   const verified = await auth.verifyCode(email, await readMailedCode(email))
@@ -33,6 +34,12 @@ export async function signUpMember(
 
   const { data } = await client.auth.getUser()
   if (!data.user) throw new Error('Fixture signup produced no user')
+
+  // Signup no longer asks for a name — the profile wizard does (#7). The
+  // fixture writes it the way the wizard will, so tests about what members see
+  // of each other have a named member to look at.
+  const { error } = await client.from('profiles').update({ name }).eq('id', data.user.id)
+  if (error) throw new Error(`Fixture could not name the member: ${error.message}`)
 
   return { email, name, id: data.user.id, client }
 }
