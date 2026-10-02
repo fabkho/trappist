@@ -36,6 +36,7 @@ import {
 } from '~/data/profile'
 import {
   createSaveQueue,
+  UNEXPLAINED_ATTEMPTS,
   type JobOutcome,
   type QueuedJob,
   type QueueSnapshot,
@@ -238,6 +239,10 @@ export const useWizardStore = defineStore('wizard', () => {
       run: runJob,
       onChange: (snapshot) => (queueState.value = snapshot),
       onDone: confirmed,
+      onRefused: (refusal) => {
+        // A refused picture is not hers yet: the preview goes, the sentence stays.
+        if (refusal.key === writeKey('photo')) setPreview(null)
+      },
     })
     queueState.value = queue.snapshot()
     listen()
@@ -251,7 +256,14 @@ export const useWizardStore = defineStore('wizard', () => {
     owner.value = null
     draft.value = emptyDraft()
     queueState.value = EMPTY_QUEUE
-    photoPreview.value = null
+    setPreview(null)
+  }
+
+  /** The preview's object URL is let go whenever it is replaced. */
+  function setPreview(url: string | null) {
+    const before = photoPreview.value
+    if (before && before !== url && before.startsWith('blob:')) URL.revokeObjectURL(before)
+    photoPreview.value = url
   }
 
   /** The profile, the draft and the queue, ready for the wizard's screens. */
@@ -289,8 +301,14 @@ export const useWizardStore = defineStore('wizard', () => {
 
   const outcome = (saved: Saved): JobOutcome => {
     if (!saved.error) return { ok: true }
-    if (isRetryable(saved)) return { ok: false, retry: true, error: saved.error }
-    return { ok: false, retry: false, error: saved.error, field: saved.field }
+    if (!isRetryable(saved)) return { ok: false, retry: false, error: saved.error, field: saved.field }
+    // No connection (or a session being refreshed) is waited out however
+    // long it takes; something the server did not explain is tried a few
+    // times, then handed back to her instead of wedging the wizard.
+    const unexplained = saved.error === NO_BACKEND.error
+    return unexplained
+      ? { ok: false, retry: true, error: saved.error, giveUpAfter: UNEXPLAINED_ATTEMPTS }
+      : { ok: false, retry: true, error: saved.error }
   }
 
   async function runJob(job: WizardJob): Promise<JobOutcome> {
@@ -378,7 +396,7 @@ export const useWizardStore = defineStore('wizard', () => {
       case 'photo':
         // Stored and patched in `runJob`; the stored URL takes over from the preview.
         if (!queueState.value.jobs.some((other) => other.key === writeKey('photo'))) {
-          photoPreview.value = null
+          setPreview(null)
         }
         break
     }
@@ -450,6 +468,8 @@ export const useWizardStore = defineStore('wizard', () => {
   function skip(step: PassableStep) {
     const pending = queueState.value.jobs.some((job) => job.key === writeKey(step))
     if (!pending && step in draft.value.sections) delete draft.value.sections[step as DraftStep]
+    // A refused answer on an optional step she now skips is answered by that.
+    queue?.dismissRefusal(writeKey(step))
   }
 
   /**
@@ -459,12 +479,12 @@ export const useWizardStore = defineStore('wizard', () => {
   async function submitPhoto(change: { kind: 'upload'; photo: Blob } | { kind: 'remove' }) {
     if (!owner.value) attach()
     if (change.kind === 'remove') {
-      photoPreview.value = null
+      setPreview(null)
       queue?.enqueue(writeKey('photo'), { kind: 'photo', change: { kind: 'remove' } })
       return
     }
     const preview = URL.createObjectURL(change.photo)
-    photoPreview.value = preview
+    setPreview(preview)
     const dataUrl = await dataUrlFromBlob(change.photo)
     // She picked again while this one was being read: that one counts.
     if (photoPreview.value !== preview) return
@@ -504,10 +524,11 @@ export const useWizardStore = defineStore('wizard', () => {
    */
   async function finish(): Promise<{ next: 'done' } | { error: string | null }> {
     const profileApi = api()
-    if (!profileApi || !queue) return { error: NO_BACKEND.error }
+    const own = queue
+    if (!profileApi || !own) return { error: NO_BACKEND.error }
     completion.value = null
 
-    const drained = await queue.drain()
+    const drained = await own.drain()
     if (drained === 'waiting') {
       return { error: queueState.value.lastError ?? wizardCopy.saving.offline }
     }
@@ -517,13 +538,15 @@ export const useWizardStore = defineStore('wizard', () => {
 
     const result = await profileApi.completeProfile()
     await profileStore.load()
+    // Signed out (or someone else signed in) meanwhile: nothing more is hers to touch.
+    if (queue !== own) return { error: null }
     if (result.error) {
       completion.value = result
       return { error: result.error }
     }
     // Everything is in the database now.
     draft.value = emptyDraft()
-    queue.clear()
+    own.clear()
     return { next: 'done' }
   }
 

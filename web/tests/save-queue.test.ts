@@ -251,6 +251,50 @@ describe('the save queue', () => {
     expect(queue.snapshot().jobs).toEqual([])
   })
 
+  it('hands back what the server keeps failing without a reason, instead of trying forever', async () => {
+    const unexplained: JobOutcome = {
+      ok: false,
+      retry: true,
+      error: 'Da ist etwas schiefgegangen. Bitte versuch es noch einmal.',
+      giveUpAfter: 3,
+    }
+    let sends = 0
+    const queue = createSaveQueue<Job>({
+      run: async () => {
+        sends += 1
+        return unexplained
+      },
+      storageKey: 'q',
+    })
+    queue.start()
+    queue.enqueue('write:bio', { name: 'bio' })
+    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(queue.snapshot().status).toBe('waiting')
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(sends).toBe(3)
+    expect(queue.snapshot()).toMatchObject({
+      jobs: [],
+      status: 'idle',
+      refusals: [{ key: 'write:bio', error: unexplained.error, field: null }],
+    })
+    // No connection is waited out however long it takes.
+    let offline = 0
+    const patient = createSaveQueue<Job>({
+      run: async () => {
+        offline += 1
+        return OFFLINE
+      },
+      storageKey: 'q2',
+    })
+    patient.start()
+    patient.enqueue('write:bio', { name: 'bio' })
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(offline).toBeGreaterThan(10)
+    expect(patient.snapshot()).toMatchObject({ status: 'waiting', refusals: [] })
+    patient.stop()
+  })
+
   it('takes a send that throws for one that found no connection', async () => {
     let calls = 0
     const queue = createSaveQueue<Job>({

@@ -80,7 +80,11 @@ export function readDraft(storage: KeyValueStorage | null | undefined, key: stri
 export function writeDraft(storage: KeyValueStorage | null | undefined, key: string, draft: Draft) {
   if (!storage) return
   try {
-    if (Object.keys(draft.sections).length === 0 && !draft.passed) storage.removeItem(key)
+    // Kept while it has handed out revisions: a write still queued must never
+    // meet a reused one.
+    if (Object.keys(draft.sections).length === 0 && !draft.passed && !draft.seq) {
+      storage.removeItem(key)
+    }
     else storage.setItem(key, JSON.stringify(draft))
   } catch {
     // Storage full or off (private mode): the draft lives on in memory.

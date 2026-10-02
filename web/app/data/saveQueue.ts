@@ -25,11 +25,19 @@ export type QueuedJob<P> = {
   attempts: number
 }
 
-/** How one send went. `retry`: try again later; otherwise a refusal with its sentence. */
+/**
+ * How one send went. `retry`: try again later; otherwise a refusal with its
+ * sentence. `giveUpAfter`: a failure that may not be the connection (the
+ * server said something nobody explained) is tried that many times, then
+ * handed back as a refusal rather than retried forever.
+ */
 export type JobOutcome =
   | { ok: true }
-  | { ok: false; retry: true; error: string }
+  | { ok: false; retry: true; error: string; giveUpAfter?: number }
   | { ok: false; retry: false; error: string; field: string | null }
+
+/** How often a send that threw, or failed unexplained, is tried before it is handed back. */
+export const UNEXPLAINED_ATTEMPTS = 5
 
 export type Refusal<P> = { key: string; payload: P; error: string; field: string | null }
 
@@ -185,10 +193,22 @@ export function createSaveQueue<P>(options: SaveQueueOptions<P>) {
     try {
       outcome = await options.run(job.payload, job)
     } catch (error) {
-      outcome = { ok: false, retry: true, error: String((error as Error)?.message ?? error) }
+      outcome = {
+        ok: false,
+        retry: true,
+        error: String((error as Error)?.message ?? error),
+        giveUpAfter: UNEXPLAINED_ATTEMPTS,
+      }
     }
     inFlight = null
     if (!running) return
+
+    const current = jobs.find((other) => other.id === job.id)
+    if (!outcome.ok && outcome.retry && current && outcome.giveUpAfter != null) {
+      if (current.attempts + 1 >= outcome.giveUpAfter) {
+        outcome = { ok: false, retry: false, error: outcome.error, field: null }
+      }
+    }
 
     if (outcome.ok) {
       jobs = jobs.filter((other) => other.id !== job.id)
@@ -197,7 +217,6 @@ export function createSaveQueue<P>(options: SaveQueueOptions<P>) {
       changed()
       options.onDone?.(job)
     } else if (outcome.retry) {
-      const current = jobs.find((other) => other.id === job.id)
       if (current) current.attempts += 1
       const delay = backoff(current?.attempts ?? 1)
       status = 'waiting'
@@ -258,6 +277,7 @@ export function createSaveQueue<P>(options: SaveQueueOptions<P>) {
       jobs = jobs.filter((job) => job.key !== key || job.id === inFlight)
       if (jobs.length === before) return false
       changed()
+      void pump()
       return true
     },
 
@@ -305,6 +325,7 @@ export function createSaveQueue<P>(options: SaveQueueOptions<P>) {
       jobs = jobs.filter((job) => job.id === inFlight)
       refusals = []
       changed()
+      void pump()
     },
   }
 }
