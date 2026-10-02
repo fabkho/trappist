@@ -421,10 +421,27 @@ test.describe('Karte', () => {
       // It only rises: no frame lower than the one before.
       for (let i = 1; i < samples.length; i++) expect(samples[i]!.top).toBeLessThanOrEqual(samples[i - 1]!.top + 0.5)
 
+      // And it leaves downwards over `exit`, not at once.
+      await page.evaluate(() => {
+        const samples: { top: number; opacity: number }[] = []
+        ;(window as { __sheetLeaving?: typeof samples }).__sheetLeaving = samples
+        const tick = () => {
+          const el = document.querySelector('[data-testid="member.sheet"]')
+          if (!el) return
+          samples.push({ top: el.getBoundingClientRect().top, opacity: Number(getComputedStyle(el).opacity) })
+          requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      })
+      await page.keyboard.press('Escape')
+      await expect(page.getByTestId('member.sheet')).toHaveCount(0)
+      const leaving = await page.evaluate(() => (window as { __sheetLeaving?: { top: number; opacity: number }[] }).__sheetLeaving!)
+      expect(leaving.length).toBeGreaterThanOrEqual(4)
+      expect(leaving.at(-1)!.top).toBeGreaterThan(leaving[0]!.top + 50)
+      expect(leaving.at(-1)!.opacity).toBeLessThan(0.9)
+
       // With MAP_SHOTS: the rise again, slowed down tenfold, as a frame sequence.
       if (process.env.MAP_SHOTS) {
-        await page.keyboard.press('Escape')
-        await expect(page.getByTestId('member.sheet')).toHaveCount(0)
         await page.addStyleTag({ content: '#nuxt-devtools-container { display: none !important; }' })
         await page.evaluate(() => {
           // Every animation that starts from now on runs at a tenth of its speed.

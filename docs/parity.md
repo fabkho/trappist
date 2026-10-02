@@ -229,8 +229,8 @@ is measured (grabber + head + action area, whole px rounded down) and set as a p
 three changes size (a resize that wraps the name, the fonts arriving, a change of the connect state); while loading,
 the placeholder head stands on the same lines; unavailable and load failure show their whole message at `medium`.
 Settle: rises from below the screen and fades in over `standard` (easeOutQuint) with the dim fading in alongside,
-however it opens (a tapped face, a link with `?mitglied=`, a reload); leaves over `exit`; Reduce Motion: a fade, no
-slide. Another member while it is open: the sheet stays, her content fades in over `standard`. The tiles fade in
+however it opens (a tapped face, a link with `?mitglied=`, a reload); leaves down and out over `exit` (ease-in)
+from wherever it is, the dim fading with it; Reduce Motion: a fade, no slide, both ways. Another member while it is open: the sheet stays, her content fades in over `standard`. The tiles fade in
 over `standard` as the sheet rises to `large` and out over `exit` on the way down (Reduce Motion: no fade). Only at
 `large` does the content scroll; at `medium` a drag up lifts the sheet. The pinned action area (see Verbinden) sits
 at the bottom of what is on screen at each detent.
@@ -239,9 +239,16 @@ Content, in order: head (photo or initials at 96 · name in Lora italic · "<age
 alternative `offen` is one prop away) then the pinned action. Never a phone number, e-mail or anything of her account:
 `getMemberProfile` does not return them. The ⋯ menu (block, report) is M4 and not drawn yet.
 Actions → result:
-- drag the sheet / flick down at `medium` / tap the dimmed map / Esc / back button → closes, `?mitglied` removed
-  (replace, no history entry of its own); a slow drag below `medium` lets go and it settles back (Vaul's physics)
-- drag up from `medium` → `large`; down from `large` → `medium`; a tap on the grabber → the other detent
+- tap the dimmed map / Esc / back button → closes, `?mitglied` removed (replace, no history entry of its own)
+- drag down, from the grabber, the head, the action area or (at `large`) content scrolled to its top: the sheet
+  follows the finger. Released more than 35 % of `medium`'s height below `medium` → closes, however slowly it was
+  dragged, from either detent, leaving from where it was let go; released less far → springs back (to `medium`
+  from `medium`; from `large` to the nearer detent). A flick down closes from `medium` and from `large` (Vaul:
+  above 2 px/ms); a quicker drag from `large` (above 0.4 px/ms) goes to `medium`
+- content at `large` that is scrolled down scrolls first; only at its top does a drag down move the sheet
+- drag up from `medium` → `large`; a tap on the grabber → the other detent
+- for half a second after it opens or reaches `large` a drag does not take the sheet (Vaul's guard against a
+  scroll that was still going)
 - her own id in the query → redirected to `/profil` (no sheet); another member while one is open → the sheet shows
   the new one, at `medium`
 Edge cases: unknown, unfinished, malformed id (later: blocked) → "Dieses Profil ist gerade nicht zu sehen." with

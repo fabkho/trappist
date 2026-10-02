@@ -72,10 +72,15 @@ async function openSheet(page: Page, id: string, name?: string) {
 }
 
 /** A finger on the grabber, moving `dy` px (negative = up) at about a human pace. */
-async function dragGrabber(page: Page, dy: number, { steps = 14, pause = 16 } = {}) {
-  const box = (await page.getByTestId('member.grabber').boundingBox())!
+async function dragGrabber(page: Page, dy: number, options: { steps?: number; pause?: number } = {}) {
+  await dragFrom(page, 'member.grabber', dy, options)
+}
+
+/** A finger on the middle of `testId`, moving `dy` px (negative = up). */
+async function dragFrom(page: Page, testId: string, dy: number, { steps = 14, pause = 16 } = {}) {
+  const box = (await page.getByTestId(testId).boundingBox())!
   const x = box.x + box.width / 2
-  const y = box.y + box.height / 2
+  const y = box.y + Math.min(box.height / 2, 40)
   await page.mouse.move(x, y)
   await page.mouse.down()
   for (let i = 1; i <= steps; i++) {
@@ -201,9 +206,8 @@ test.describe('the profile sheet', () => {
     await expect(sheet).toHaveAttribute('data-detent', 'medium')
     await sleep(700)
 
-    // A slow drag below medium lets go of it and it settles back (Vaul's physics: the lowest
-    // detent only closes on a flick); the flick down is the dismissal.
-    await dragGrabber(page, 120, { steps: 20, pause: 30 })
+    // A short slow drag below medium springs back; a flick down is a dismissal.
+    await dragGrabber(page, 40, { steps: 20, pause: 30 })
     await sleep(700)
     await expect(sheet).toHaveAttribute('data-detent', 'medium')
     await expect(page.getByTestId('member.name')).toBeVisible()
@@ -219,6 +223,62 @@ test.describe('the profile sheet', () => {
     await page.goBack()
     await expect(page).not.toHaveURL(/mitglied/)
     await expect(sheet).toHaveCount(0)
+  })
+
+  // Like an iOS sheet: past a distance below medium it closes on release however slowly it was
+  // dragged; a short drag springs back. Slow means 12 steps over about 600 ms.
+  test('closes when dragged slowly far enough down, from the grabber or the head; a short drag springs back', async ({ page }) => {
+    await signInAs(page, DEV)
+    const clara = await idOf('clara@trappist.local')
+    const sheet = page.getByTestId('member.sheet')
+    const slow = { steps: 12, pause: 50 }
+    for (let round = 0; round < 3; round++) {
+      for (const from of ['member.grabber', 'member.head']) {
+        await openSheet(page, clara, 'Clara Weber')
+        const medium = (await page.getByTestId('member.grabber').locator('..').boundingBox())!
+        const height = page.viewportSize()!.height - medium.y
+
+        // A short drag: back at medium.
+        await dragFrom(page, from, height * 0.15, slow)
+        await sleep(500)
+        await expect(sheet).toHaveAttribute('data-detent', 'medium')
+        await expect(page).toHaveURL(/mitglied=/)
+        expect(Math.abs((await page.getByTestId('member.grabber').locator('..').boundingBox())!.y - medium.y)).toBeLessThan(2)
+
+        // Half its height: closed, the query gone.
+        await dragFrom(page, from, height * 0.5, slow)
+        await expect(page).not.toHaveURL(/mitglied/)
+        await expect(sheet).toHaveCount(0)
+      }
+    }
+  })
+
+  test('from large a drag down goes to medium, from the content at its top; scrolled content scrolls first', async ({ page }) => {
+    await signInAs(page, DEV)
+    const sheet = page.getByTestId('member.sheet')
+    for (let round = 0; round < 3; round++) {
+      await openSheet(page, await idOf('clara@trappist.local'), 'Clara Weber')
+      await page.getByTestId('member.grabber').click()
+      await expect(sheet).toHaveAttribute('data-detent', 'large')
+      await sleep(700)
+
+      // The content scrolled down: a drag on it is the content's, the sheet stays.
+      const scroll = page.getByTestId('member.scroll')
+      await scroll.evaluate((el) => el.scrollTo({ top: 120 }))
+      await expect(scroll).toHaveAttribute('data-vaul-no-drag', '')
+      await dragFrom(page, 'profile.genres', 200, { steps: 12, pause: 50 })
+      await sleep(500)
+      await expect(sheet).toHaveAttribute('data-detent', 'large')
+
+      // Back at its top, the same drag on the content takes the sheet down to medium.
+      await scroll.evaluate((el) => el.scrollTo({ top: 0 }))
+      await expect(scroll).not.toHaveAttribute('data-vaul-no-drag')
+      await dragFrom(page, 'member.head', 200, { steps: 12, pause: 50 })
+      await expect(sheet).toHaveAttribute('data-detent', 'medium')
+      await expect(page).toHaveURL(/mitglied=/)
+      await page.keyboard.press('Escape')
+      await expect(sheet).toHaveCount(0)
+    }
   })
 
   test('is a fade, not a slide, with Reduce Motion', async ({ browser }) => {

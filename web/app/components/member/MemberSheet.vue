@@ -115,6 +115,50 @@ watch(
   { flush: 'post' },
 )
 
+// Closing by dragging, as on iOS (docs/parity.md, Profil-Sheet). Vaul closes from
+// its lowest detent only on a flick; a slow drag, however far, settles back. So
+// the release is looked at first: when the sheet has been dragged more than
+// CLOSE_SHARE of medium's height below medium (from either detent), it closes,
+// whatever the speed, and leaves from where the finger let go. Vaul never sees
+// that release, which leaves it thinking a drag is on; the next sheet therefore
+// gets a fresh Vaul (`generation`). Everything else (a short drag springs back,
+// a flick closes or goes to the next detent, a drag from large ends at the
+// nearer detent) stays Vaul's.
+const CLOSE_SHARE = 0.35
+const generation = ref(0)
+let stale = false
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen && stale) {
+      stale = false
+      generation.value++
+    }
+  },
+  { flush: 'pre' },
+)
+function release(event: PointerEvent) {
+  const sheet = grabber.value?.closest<HTMLElement>('[data-vaul-drawer]')
+  if (!sheet || !sheet.classList.contains('vaul-dragging')) return
+  const below = sheet.getBoundingClientRect().top - (window.innerHeight - mediumPx.value)
+  if (below <= mediumPx.value * CLOSE_SHARE) return
+  event.stopPropagation()
+  stale = true
+  emit('update:open', false)
+}
+onMounted(() => window.addEventListener('pointerup', release, true))
+onBeforeUnmount(() => window.removeEventListener('pointerup', release, true))
+
+// At large, content that has been scrolled down scrolls back up under the finger
+// before the sheet moves: Vaul leaves alone what is marked `data-vaul-no-drag`.
+const scrolled = ref(false)
+function onScroll(event: Event) {
+  scrolled.value = (event.target as HTMLElement).scrollTop > 0
+}
+watch(large, (isLarge) => {
+  if (!isLarge) scrolled.value = false
+})
+
 // From one member to the next while the sheet is open: the new one fades in.
 const scroll = ref<HTMLElement | null>(null)
 watch(
@@ -138,6 +182,7 @@ let lastMedium = 300
 
 <template>
   <DrawerRoot
+    :key="generation"
     :open="open"
     :snap-points="detents"
     :active-snap-point="activeDetent"
@@ -168,7 +213,9 @@ let lastMedium = 300
             ref="scroll"
             class="min-h-0 flex-1 overscroll-contain"
             :class="large ? 'overflow-y-auto' : 'overflow-y-hidden'"
+            :data-vaul-no-drag="large && scrolled ? '' : undefined"
             data-testid="member.scroll"
+            @scroll.passive="onScroll"
           >
             <!-- Profile. At medium only the head is in view; the tiles come with large. -->
             <template v-if="p">
@@ -268,27 +315,49 @@ let lastMedium = 300
    `standard` (easeOutQuint; played in the script) and leaves over `exit`
    (ease-in), faster. Moves between detents take `standard` as well. Vaul sets its
    own 0.5 s on the element, hence the !important. The drag physics (where it
-   lands after a release) stay Vaul's. */
+   lands after a release) stay Vaul's; while a finger holds it, it follows the
+   finger with nothing in between. */
 .member-sheet {
   transition:
     transform var(--duration-standard) cubic-bezier(0.22, 1, 0.36, 1),
     opacity var(--duration-standard) ease-out !important;
 }
+.member-sheet.vaul-dragging {
+  transition: none !important;
+}
+/* Leaving: down and out from wherever it is (no `from`: the keyframes start at
+   its current place), so a sheet dragged down leaves from under the finger. An
+   animation, not a transition: the dialog stays in the page until it ends.
+   Vaul names its own slide for a closing sheet, hence the !important. */
 .member-sheet[data-state='closed'] {
-  opacity: 0;
-  transition:
-    transform var(--duration-exit) ease-in,
-    opacity var(--duration-exit) ease-in !important;
+  transition: none !important;
+  animation: member-leave var(--duration-exit) ease-in forwards !important;
 }
 .member-overlay {
   transition: opacity var(--duration-standard) ease-out !important;
 }
 .member-overlay[data-state='closed'] {
-  transition: opacity var(--duration-exit) ease-in !important;
+  transition: none !important;
+  animation: member-dim-out var(--duration-exit) ease-in forwards !important;
+}
+@keyframes member-leave {
+  to {
+    transform: translate3d(0, 100%, 0);
+    opacity: 0;
+  }
+}
+@keyframes member-dim-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes member-fade-out {
+  to {
+    opacity: 0;
+  }
 }
 
-/* Reduce Motion: no slide, a fade. The jump of the transform is held back for
-   as long as the fade takes, so a dismissal still fades out. */
+/* Reduce Motion: no slide, a fade, coming and going. */
 @media (prefers-reduced-motion: reduce) {
   .member-sheet {
     transition:
@@ -296,9 +365,7 @@ let lastMedium = 300
       transform 0s !important;
   }
   .member-sheet[data-state='closed'] {
-    transition:
-      opacity var(--duration-exit) ease-in,
-      transform 0s linear var(--duration-exit) !important;
+    animation-name: member-fade-out !important;
   }
   .member-visible,
   .member-tiles,
