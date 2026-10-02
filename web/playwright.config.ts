@@ -2,8 +2,9 @@ import { defineConfig, devices } from '@playwright/test'
 
 // Its own port, away from the usual dev-server range, and never reused: a run
 // that found something else listening would otherwise test that app instead.
-// A taken port fails loudly at startup.
-const PORT = 4317
+// A taken port fails loudly at startup. `E2E_PORT` moves it, so two checkouts
+// (or two agents) can run their flows side by side.
+const PORT = Number(process.env.E2E_PORT ?? 4317)
 
 // User flows on a phone-sized viewport. Together with docs/parity.md these are
 // the behavioral reference for any native port (SPEC.md §8).
