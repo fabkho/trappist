@@ -128,20 +128,81 @@ choice between the wizard and the tabs.
 Flow: `web/e2e/shell.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Karte  (web: `app/pages/karte.vue`, `components/shell/ShellLocked.vue`)
-Purpose: the map of members. Until the map issue lands: the locked state for an incomplete profile, a calm
-placeholder for a complete one.
-States: locked · placeholder · profile could not be loaded (see the gate)
+### Karte  (web: `app/pages/karte.vue`, `components/map/*`, `stores/map.ts`, `assets/map/style.json`, `components/shell/ShellLocked.vue`)
+Purpose: the map of members (spec 4.3, #10, #11, #13): every complete member she may see as a face at her
+jittered city pin, herself included, with a weekend filter. Locked until her own profile is complete.
+States: locked · loading (the paper, no faces yet) · content · alone (empty state) · load failed (banner, with or
+without faces from before) · no map in this browser (no WebGL) · profile could not be loaded (see the gate)
+Layout, top to bottom:
+- a `surface` band under the notch with a hairline under it: the filter chips in one row that scrolls sideways
+  ("Alle", then the active weekends: hers first, then the others, each newest first). Chip style of DESIGN.md
+  §6: `surfaceLow`/`inkMuted` at rest, `accentSoft`/`onAccentSoft` selected, 44 high; exactly one is selected
+- the map edge to edge behind everything (MapLibre GL JS, OpenFreeMap's vector tiles, no key)
+- above the tab bar: the round "Zu meinem Ort" button (`surfaceLowest`, chrome shadow) on the right, the empty
+  state card when she is alone, and the attribution "OpenFreeMap · © OpenMapTiles · © OpenStreetMap" (links,
+  `overline` size in `inkMuted` on a small `surface` pill), all clear of the safe area
+Map style (`assets/map/style.json`, derived from OpenFreeMap's Positron): land `surface`, water and rivers
+`mapWater`, state borders `outline` at 50 %, country borders `outline`, roads only from zoom 9 (motorways and
+main roads `surfaceHigh`, minor roads from 12 `surfaceContainer`), place names (cities from 4, towns from 7,
+villages from 10) in Poppins, `inkMuted` with a `surface` halo, German names where OSM has them. No POIs, no
+icons, no buildings, no country names, no water names. Colours are design-token names in the file and become the
+tokens' values at runtime; the label fonts are the app's own Poppins files (MapLibre `font-faces`)
+Camera: opens fitting Germany between the band and the controls above the tab bar (or where she left it this
+session); whatever floats over the map is kept clear of every camera move; bounds
+SW 1.5°E 43.5°N – NE 19.5°E 58.5°N; zoom 4.5–13; no rotation, no pitch; every move the app makes eases out over
+`gentle` (easeOutQuint), Reduce Motion: `standard`; nothing bounces. The tiles fade in over `standard`
+Markers (DESIGN.md §6, MOTION.md):
+- a member: her photo or initials avatar, 40, with a 2pt `surfaceLowest` ring and the card shadow, in a 44 touch
+  target; her own face has the extra `accent` ring and is always drawn on top, never folded into a cluster
+- overlapping faces fold into a cluster: the same 40 circle on `accentSoft` with the count in `body` semibold.
+  Folding is recomputed each time the camera comes to rest: on screen, closest pair first, merged at their
+  weighted centre, until no two circles are nearer than 48 (`components/map/cluster.ts`); at zoom 13 nothing folds
+- faces that were not on the map a moment ago arrive with Drop (opacity 0→1, 12 down, `spring.avatar`), staggered
+  40 ms apart from the centre of the map outwards, at most 15; the rest appear at once. The first faces of the
+  session drop in, a return to the tab just shows them. Reduce Motion: a `standard` fade, no fall, no stagger
+- tapping a face: Pop (1 → 1.08 → 1)
 Actions → result:
-- locked: the screen behind is drawn out of focus and dimmed (a decorative picture, no member is shown), with a
-  card: lock, "Die Karte ist noch zu", "Sie öffnet sich, sobald dein Profil vollständig ist. Es fehlen noch
-  <list>." and "Profil fertig machen" → `/profil/assistent`
-- the list names only what is missing, in wizard order: "deine Angaben zu dir", "deine Wochenenden", "deine
-  Lieblingsgenres", "dein erstes Lieblingsbuch" (joined with commas and "und"; "ein paar letzte Angaben" when
-  every part is filled but the profile was never completed)
-- placeholder: map icon, "Die Karte kommt bald", "Hier siehst du bald, wer von den Wochenenden wo zu Hause ist."
-IDs: `locked.karte`, `locked.missing`, `locked.finish`, `karte.placeholder`
-Flow: `web/e2e/shell.spec.ts`
+- another member's face → the current route with `?mitglied=<her id>` (replace, no history entry); the tab
+  layout's profile sheet answers it and removes the query on close
+- her own face → `/profil`
+- a cluster → the camera flies to its centre and to the first zoom where its members come apart (+½ level, at
+  least one level deeper, at most 13); they drop in there
+- a weekend chip → only members linked to that weekend, and her own face always; "Alle" → everybody. The choice
+  is kept per member for the browser session (`sessionStorage`), across tab switches and reloads; a weekend that
+  is no longer active falls back to "Alle"
+- "Zu meinem Ort" → the camera flies to her face, at least to zoom 9
+- "Erneut laden" in the banner → loads the members again; coming back online does the same by itself
+Edge cases:
+- fewer than two members on the map → above the tab bar a card: map icon, "Noch ist niemand außer dir hier",
+  "Sobald die anderen von den Wochenenden ihr Profil fertig haben, siehst du sie hier."; under a weekend:
+  "Von diesem Wochenende ist sonst noch niemand hier", "Unter „Alle“ siehst du alle, die schon auf der Karte
+  sind." The camera keeps clear of the card: her face flies into the open part above it (at least zoom 6.5),
+  and breathes there (1 → 1.03 → 1, `ambient`; not under Reduce Motion)
+- members fail to load → a calm banner under the band (`errorSoft`, the data layer's sentence, e.g. offline:
+  "Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.") with "Erneut laden"; faces from
+  an earlier load stay on the map
+- offline → the map shows the tiles the browser has and the banner; faces wait at most 2 s for the tiles
+- weekends fail to load → only "Alle"
+- the map's own code cannot be loaded (offline before it was ever cached) → banner "Die Karte konnte nicht
+  geladen werden. Bitte versuch es noch einmal." with "Erneut laden", which tries again
+- no WebGL → banner "Die Karte lässt sich in diesem Browser nicht anzeigen.", no map, no locate button
+- locked (incomplete profile): the screen behind is drawn out of focus and dimmed (a decorative picture, no
+  member is shown), with a card: lock, "Die Karte ist noch zu", "Sie öffnet sich, sobald dein Profil vollständig
+  ist. Es fehlen noch <list>." and "Profil fertig machen" → `/profil/assistent`; the list names only what is
+  missing, in wizard order: "deine Angaben zu dir", "deine Wochenenden", "deine Lieblingsgenres", "dein erstes
+  Lieblingsbuch" (joined with commas and "und"; "ein paar letzte Angaben" when every part is filled but the
+  profile was never completed)
+Accessibility: every face is a button named "Name, Stadt"; her own adds the description "Das bist du. Öffnet
+dein Profil."; a cluster is named "<n> Mitglieder: <up to three names>[ und <k> weitere]" with "Zum Vergrößern
+tippen."; the chips are toggle buttons (`aria-pressed`) in a group "Nach Wochenende filtern"; the banner is an
+alert. The list alternative for screen readers (Inbox → "Alle Mitglieder", DESIGN.md §10) comes with the Inbox
+IDs: `karte.canvas`, `karte.marker` (each other member, `data-member-id`), `karte.markerMe`, `karte.cluster`
+(`data-count`), `karte.filterAll`, `karte.filter` (each weekend, `data-weekend-id`), `karte.locate`,
+`karte.empty`, `karte.error`, `karte.retry`, `karte.attribution`; locked: `locked.karte`, `locked.missing`,
+`locked.finish`
+Native note: MapLibre Native with the same style file (resolve the `@token` colours from the generated tokens,
+Poppins as a bundled font); the markers are native views (SwiftUI annotations) clustered by the same rule.
+Flow: `web/e2e/map.spec.ts`; locked: `web/e2e/shell.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Inbox  (web: `app/pages/inbox.vue`, `components/shell/ShellLocked.vue`)
