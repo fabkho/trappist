@@ -4,6 +4,7 @@ import {
   ageFrom,
   birthYearRange,
   explainProfileError,
+  isRetryable,
   parseMissing,
   resumeStep,
   translateProfileError,
@@ -152,11 +153,27 @@ describe('the German for every refusal', () => {
     ['not_signed_in', 'Bitte melde dich noch einmal an.', null],
     ['JWT expired', 'Bitte melde dich noch einmal an.', null],
     ['TypeError: Failed to fetch', 'Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.', null],
+    // Safari (and the installed app on iPhone) says it this way.
+    ['TypeError: Load failed', 'Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.', null],
     ['something nobody planned for', 'Da ist etwas schiefgegangen. Bitte versuch es noch einmal.', null],
   ]
 
   it.each(cases)('%s', (message, sentence, field) => {
     expect(explainProfileError(message)).toEqual({ sentence, field })
+  })
+
+  it('tells a write worth sending again from a refusal (the save queue)', () => {
+    const saved = (message: string) => {
+      const { sentence, field } = explainProfileError(message)
+      return { error: sentence, field }
+    }
+    for (const transient of ['TypeError: Load failed', 'TypeError: Failed to fetch', 'JWT expired', 'not_signed_in', 'upstream connect error']) {
+      expect(isRetryable(saved(transient)), transient).toBe(true)
+    }
+    for (const refusal of ['location_outside_germany', 'profiles_name_len', 'weekends_required', 'profile_field_required', 'mime type image/png']) {
+      expect(isRetryable(saved(refusal)), refusal).toBe(false)
+    }
+    expect(isRetryable({ error: null, field: null })).toBe(false)
   })
 
   it('names what is missing when completion is refused', () => {

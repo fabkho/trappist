@@ -324,11 +324,32 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
     sentence: 'Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.',
   },
   {
+    // Safari's word for a request that never reached the server.
+    match: 'load failed',
+    field: null,
+    sentence: 'Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.',
+  },
+  {
     match: 'network',
     field: null,
     sentence: 'Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.',
   },
 ]
+
+const OFFLINE = 'Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.'
+const SIGN_IN_AGAIN = 'Bitte melde dich noch einmal an.'
+
+/**
+ * Whether a failed write is worth sending again unchanged: no connection, an
+ * expired session (it is refreshed meanwhile) or something the database did
+ * not explain. A refusal it did explain (a rule, a missing minimum) stays a
+ * refusal however often it is sent; that one goes back to her.
+ */
+export function isRetryable(saved: Saved): boolean {
+  if (!saved.error) return false
+  if (saved.field) return false
+  return saved.error === OFFLINE || saved.error === SIGN_IN_AGAIN || saved.error === SOMETHING_WRONG
+}
 
 /** German sentence and field for a refusal from the database or storage. */
 export function explainProfileError(message: string): { sentence: string; field: ProfileField | null } {
