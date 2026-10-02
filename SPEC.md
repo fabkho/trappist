@@ -112,10 +112,13 @@ for Android. Rules in `ios/AGENTS.md`.
 ```
 accounts        id (=auth.users.id), role ('member'|'admin'), invite_code_id,
                 terms_accepted_at, created_at   -- private: own row + admins
-profiles        id (=auth.users.id), name, age, city, lat, lng, jitter_lat, jitter_lng,
-                genre, bio, avatar_path, phone (private), completed_at,
+profiles        id (=auth.users.id), name (2–40), birth_year (18–99 this year), city,
+                lat, lng (jittered ~2 km server-side, Germany only), genre (fixed keys),
+                genre_other (≤40, iff genre = 'andere'), bio (≤300), avatar_path,
+                wizard_step (furthest step passed), completed_at (server-set only),
                 created_at, updated_at
-books           id, profile_id, kind ('top'|'hate'), position 1..3, title, author
+books           id, profile_id, kind ('top'|'hate'), position 1..3, title (1–120),
+                author (≤80), created_at, updated_at   -- unique(profile, kind, position)
 weekends        id, title, starts_on, ends_on, location, is_active
 profile_weekends profile_id, weekend_id
 invite_codes    id, code, label, max_uses, uses, expires_at, created_by
@@ -131,12 +134,25 @@ reports         id, reporter_id, reported_id, reason, created_at, resolved_at
 Row-Level Security (all tables):
 - `accounts` holds what a member may do and how she got in, so it is never readable by other
   members — only by its owner and by admins, and only `role` is ever writable (admins only).
-- Members read `profiles` except blocked/blocking pairs; `phone` column never exposed via select (view `public_profiles`).
+- **Profile gate** on `profiles`, `books`, `profile_weekends`: a member whose profile is not complete
+  reads only her own rows; a complete member reads complete members only; incomplete profiles are
+  invisible to everyone but their owner; admins read everything. Blocked/blocking pairs join in M4.
+- Members write only their own profile, and only the columns they edit (column-level update grant).
+  `completed_at` is set by `complete_profile()`, which checks the required fields (name, birth year,
+  city, genre (+ own wording for "andere"), ≥1 weekend, ≥1 top book) and names what is missing.
+  A complete profile cannot be edited below that minimum.
+- Lists are replaced atomically through `set_books(kind, items)` and `set_weekends(ids)` (active
+  weekends only; links to retired weekends stay).
+- No phone number on the profile: it is asked for when a member shares it in a chat (4.4).
 - `messages` readable/writable only by the two participants of an accepted connection.
 - Admin role via JWT claim; admin tables locked to admin.
 - Signup invite-code check in an Edge Function / DB trigger.
 
-Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write.
+Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write on the own
+`{user_id}/` folder, JPEG/WebP only, ≤ 2 MB (the client crops and resizes to ≤ 1024 px first).
+
+The web data layer over this model, and the wizard's resume rule, are described in
+`web/app/data/README.md`.
 
 ## 6. Screens / Navigation
 
