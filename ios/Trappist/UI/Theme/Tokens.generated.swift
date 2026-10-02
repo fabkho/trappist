@@ -4,24 +4,24 @@ import SwiftUI
 
 enum Tokens {
     enum Color {
-        static let surface = SwiftUI.Color(red: 0.9765, green: 0.9686, blue: 0.9569)
+        static let surface = SwiftUI.Color(red: 0.9686, green: 0.9765, blue: 0.9882)
         static let surfaceLowest = SwiftUI.Color(red: 1.0000, green: 1.0000, blue: 1.0000)
-        static let surfaceLow = SwiftUI.Color(red: 0.9529, green: 0.9412, blue: 0.9255)
-        static let surfaceContainer = SwiftUI.Color(red: 0.9255, green: 0.9098, blue: 0.8902)
-        static let surfaceHigh = SwiftUI.Color(red: 0.8980, green: 0.8784, blue: 0.8549)
-        static let ink = SwiftUI.Color(red: 0.1098, green: 0.1020, blue: 0.0941)
-        static let inkMuted = SwiftUI.Color(red: 0.3137, green: 0.2667, blue: 0.2549)
-        static let inkFaint = SwiftUI.Color(red: 0.5098, green: 0.4549, blue: 0.4392)
-        static let outline = SwiftUI.Color(red: 0.8314, green: 0.7647, blue: 0.7451)
-        static let accent = SwiftUI.Color(red: 0.2667, green: 0.1647, blue: 0.1333)
+        static let surfaceLow = SwiftUI.Color(red: 0.9412, green: 0.9529, blue: 0.9765)
+        static let surfaceContainer = SwiftUI.Color(red: 0.9059, green: 0.9255, blue: 0.9608)
+        static let surfaceHigh = SwiftUI.Color(red: 0.8667, green: 0.8902, blue: 0.9333)
+        static let ink = SwiftUI.Color(red: 0.1490, green: 0.1647, blue: 0.2275)
+        static let inkMuted = SwiftUI.Color(red: 0.3294, green: 0.3529, blue: 0.4235)
+        static let inkFaint = SwiftUI.Color(red: 0.4745, green: 0.5137, blue: 0.6157)
+        static let outline = SwiftUI.Color(red: 0.7137, green: 0.7412, blue: 0.8078)
+        static let accent = SwiftUI.Color(red: 0.2431, green: 0.3137, blue: 0.5059)
         static let onAccent = SwiftUI.Color(red: 1.0000, green: 1.0000, blue: 1.0000)
-        static let accentSoft = SwiftUI.Color(red: 1.0000, green: 0.8588, blue: 0.8157)
-        static let onAccentSoft = SwiftUI.Color(red: 0.1725, green: 0.0863, blue: 0.0549)
+        static let accentSoft = SwiftUI.Color(red: 0.8627, green: 0.9020, blue: 0.9490)
+        static let onAccentSoft = SwiftUI.Color(red: 0.1961, green: 0.2196, blue: 0.2980)
         static let success = SwiftUI.Color(red: 0.2902, green: 0.3882, blue: 0.3804)
         static let successSoft = SwiftUI.Color(red: 0.8039, green: 0.9098, blue: 0.8980)
         static let error = SwiftUI.Color(red: 0.7294, green: 0.1020, blue: 0.1020)
         static let errorSoft = SwiftUI.Color(red: 1.0000, green: 0.8549, blue: 0.8392)
-        static let mapWater = SwiftUI.Color(red: 0.8902, green: 0.9098, blue: 0.9059)
+        static let mapWater = SwiftUI.Color(red: 0.8353, green: 0.8863, blue: 0.9490)
         static let avatar1 = SwiftUI.Color(red: 0.8314, green: 0.6784, blue: 0.6314)
         static let avatar2 = SwiftUI.Color(red: 0.8824, green: 0.7608, blue: 0.6000)
         static let avatar3 = SwiftUI.Color(red: 0.6275, green: 0.7294, blue: 0.7176)
@@ -42,6 +42,7 @@ enum Tokens {
         static let card = CGFloat(16)
         static let inputH = CGFloat(16)
         static let inputV = CGFloat(12)
+        static let rule = CGFloat(10)
     }
 
     enum Radius {
@@ -57,7 +58,10 @@ enum Tokens {
     enum Size {
         static let rowMin = CGFloat(56)
         static let button = CGFloat(50)
+        static let field = CGFloat(52)
         static let touch = CGFloat(44)
+        static let checkbox = CGFloat(22)
+        static let ruleStub = CGFloat(14)
         static let maxContent = CGFloat(600)
         static let avatarXs = CGFloat(24)
         static let avatarSm = CGFloat(32)
@@ -66,11 +70,23 @@ enum Tokens {
         static let avatarXl = CGFloat(96)
     }
 
+    enum Stroke {
+        static let hairline = CGFloat(0.5)
+        static let focus = CGFloat(1.5)
+        static let caret = CGFloat(2)
+    }
+
+    enum FontFamily {
+        static let serif = "Lora"
+        static let sans = "Poppins"
+    }
+
     enum FontSize {
-        static let display = CGFloat(32)
+        static let display = CGFloat(34)
         static let title = CGFloat(24)
         static let heading = CGFloat(20)
         static let body = CGFloat(17)
+        static let quote = CGFloat(17)
         static let label = CGFloat(15)
         static let caption = CGFloat(13)
         static let overline = CGFloat(12)
@@ -81,6 +97,7 @@ enum Tokens {
         static let title = CGFloat(32)
         static let heading = CGFloat(28)
         static let body = CGFloat(24)
+        static let quote = CGFloat(26)
         static let label = CGFloat(20)
         static let caption = CGFloat(18)
         static let overline = CGFloat(16)
@@ -88,7 +105,7 @@ enum Tokens {
 
     enum LetterSpacing {
         static let display = CGFloat(-0.3)
-        static let overline = CGFloat(1.2)
+        static let overline = CGFloat(1.6)
     }
 
     enum Duration {

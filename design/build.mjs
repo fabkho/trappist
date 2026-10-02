@@ -11,6 +11,12 @@ const swiftColor = (hex) => {
   return `SwiftUI.Color(red: ${c((n >> 16) & 255)}, green: ${c((n >> 8) & 255)}, blue: ${c(n & 255)})`
 }
 
+// A fontFamily token is the whole stack, most wanted first. CSS gets the stack
+// with the real family quoted; a platform that bundles the file only wants its
+// name, so Swift takes the first entry.
+const stack = (value) => (Array.isArray(value) ? value : [value])
+const cssFontStack = (value) => stack(value).map((f, i) => (i === 0 ? `'${f}'` : f)).join(', ')
+
 StyleDictionary.registerFormat({
   name: 'swiftui/tokens',
   format: ({ dictionary }) => {
@@ -18,7 +24,12 @@ StyleDictionary.registerFormat({
     for (const token of dictionary.allTokens) {
       const [group, ...rest] = token.path
       const name = rest.join('_')
-      const value = token.$type === 'color' ? swiftColor(token.$value) : `CGFloat(${token.$value})`
+      const value =
+        token.$type === 'color'
+          ? swiftColor(token.$value)
+          : token.$type === 'fontFamily'
+            ? `"${stack(token.$value)[0]}"`
+            : `CGFloat(${token.$value})`
       if (!groups.has(group)) groups.set(group, [])
       groups.get(group).push(`        static let ${name} = ${value}`)
     }
@@ -34,7 +45,14 @@ StyleDictionary.registerFormat({
 // `px-md`, `rounded-pill`, `text-caption` (with its line height) just work.
 // Durations, springs and sizes have no Tailwind namespace and stay plain variables.
 const kebab = (s) => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
-const themeNamespace = { color: 'color', space: 'spacing', radius: 'radius', fontSize: 'text', letterSpacing: 'tracking' }
+const themeNamespace = {
+  color: 'color',
+  space: 'spacing',
+  radius: 'radius',
+  fontFamily: 'font',
+  fontSize: 'text',
+  letterSpacing: 'tracking',
+}
 
 StyleDictionary.registerFormat({
   name: 'css/tailwind-theme',
@@ -50,11 +68,13 @@ StyleDictionary.registerFormat({
       const ns = themeNamespace[group]
       if (group === 'lineHeight') continue
       if (ns === 'color') theme.push(`  --color-${name}: ${token.$value};`)
+      else if (ns === 'font') theme.push(`  --font-${name}: ${cssFontStack(token.$value)};`)
       // Type in rem so it follows the browser's font-size setting; the rest in px.
       else if (ns === 'text') theme.push(`  --text-${name}: ${token.$value / 16}rem;`)
       else if (ns) theme.push(`  --${ns}-${name}: ${token.$value}px;`)
       else if (group === 'duration') root.push(`  --duration-${name}: ${token.$value}ms;`)
-      else root.push(`  --${kebab(group)}-${name}: ${token.$value}${group === 'size' ? 'px' : ''};`)
+      // Stroke widths are read back as a length (`border-(length:--stroke-hairline)`).
+      else root.push(`  --${kebab(group)}-${name}: ${token.$value}${group === 'size' || group === 'stroke' ? 'px' : ''};`)
       if (group === 'fontSize' && lineHeights.has(rest[0])) {
         theme.push(`  --text-${name}--line-height: ${lineHeights.get(rest[0]) / 16}rem;`)
       }
