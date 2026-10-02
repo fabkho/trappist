@@ -134,10 +134,13 @@ jittered city pin, herself included, with a weekend filter. Locked until her own
 States: locked · loading (the paper, no faces yet) · content · alone (empty state) · load failed (banner, with or
 without faces from before) · no map in this browser (no WebGL) · profile could not be loaded (see the gate)
 Layout, top to bottom:
-- a `surface` band under the notch with a hairline under it: the filter chips in one row that scrolls sideways
-  ("Alle", then the active weekends: hers first, then the others, each newest first). Chip style of DESIGN.md
-  §6: `surfaceLow`/`inkMuted` at rest, `accentSoft`/`onAccentSoft` selected, 44 high; exactly one is selected
-- the map edge to edge behind everything (MapLibre GL JS, OpenFreeMap's vector tiles, no key)
+- the filter chips floating over the map under the notch (no band, no hairline, no blur): one row that scrolls
+  sideways from edge to edge, the first chip inset by the screen margin ("Alle", then the active weekends: hers
+  first, then the others, each newest first). Each chip on its own ground with the chrome shadow:
+  `surfaceLowest`/`inkMuted` at rest, `accentSoft`/`onAccentSoft` selected, 44 high; exactly one is selected.
+  Only the chips take touches; between them the map is under the finger
+- the map edge to edge behind everything, up under the status bar (MapLibre GL JS, OpenFreeMap's vector tiles,
+  no key)
 - above the tab bar: the round "Zu meinem Ort" button (`surfaceLowest`, chrome shadow) on the right, the empty
   state card when she is alone, and the attribution "OpenFreeMap · © OpenMapTiles · © OpenStreetMap" (links,
   `overline` size in `inkMuted` on a small `surface` pill), all clear of the safe area
@@ -146,7 +149,14 @@ Map style (`assets/map/style.json`, derived from OpenFreeMap's Positron): land `
 main roads `surfaceHigh`, minor roads from 12 `surfaceContainer`), place names (cities from 4, towns from 7,
 villages from 10) in Poppins, `inkMuted` with a `surface` halo, German names where OSM has them. No POIs, no
 icons, no buildings, no country names, no water names. Colours are design-token names in the file and become the
-tokens' values at runtime; the label fonts are the app's own Poppins files (MapLibre `font-faces`)
+tokens' values at runtime; the label fonts are the app's own Poppins files (MapLibre `font-faces`).
+A place name never lies under a face or a cluster, not even in part: where it would, it is left out, and it comes
+back as soon as the face has moved away (another zoom folds the faces differently, the filter takes it off). On web
+every marker also stands on the map as an invisible 48 px obstacle (a GeoJSON point under a transparent icon in a
+symbol layer above the place names, `icon-allow-overlap` true, `icon-ignore-placement` false; moved whenever the
+faces are refolded or filtered, `components/map/obstacles.ts`), so MapLibre's own label placement makes way. Nor
+does a name lie under the floating chips: the strip they take at the top (with the room for their shadow) is
+covered by a grid of the same obstacles, carried back under it on every frame the map moves
 Camera: opens fitting Germany between the band and the controls above the tab bar (or where she left it this
 session); whatever floats over the map is kept clear of every camera move; bounds
 SW 1.5°E 43.5°N – NE 19.5°E 58.5°N; zoom 4.5–13; no rotation, no pitch; every move the app makes eases out over
@@ -212,26 +222,47 @@ navigates to the same path with that query. Closing it removes the query and kee
 does the same with its own navigation state: "which member is shown" is the one input, the sheet follows it.
 States: loading (static blocks, no shimmer) · profile · unavailable · profile could not be loaded
 Frame: bottom sheet (`vaul-vue` on web; the platform's own on iOS/Android), grabber, detents `medium` (opens here,
-half the screen, the map stays in view) and `large` (a little under the full height, a strip of the map above it),
-a screen's `surface` (not `surfaceLowest`, so the white tiles read), dimmed map behind. Settle: slides and fades in
-over `standard`, leaves over `exit`; Reduce Motion: a fade, no slide. Only at `large` does the content scroll; at
-`medium` a drag up lifts the sheet. The pinned action area (see Verbinden) sits at the bottom of what is on screen
-at each detent.
+the map stays in view) and `large` (a little under the full height, a strip of the map above it), a screen's
+`surface` (not `surfaceLowest`, so the white tiles read), dimmed map behind.
+The action area (see Verbinden) is a **fixed footer**: at the bottom of the screen, the sheet's width and surface, a
+hairline on top, the safe area under it, above the sheet. It stands still while the sheet moves between `medium` and
+`large`, by the finger or settling: pulling up pulls the tiles out from behind it, 1:1 with the finger (no fade). The
+head and the tiles are one column, the tiles always rendered right under the head, with room for the footer at the end
+so the last tile scrolls fully above it at `large`. The footer is no drag handle (its buttons take taps); a drag starts
+on the grabber, the head or the content. Coming in and leaving, footer and sheet move as one; dragged below `medium`
+towards closing, the footer goes down with the sheet (it holds `medium`'s place and no higher). On web the footer is
+inside the sheet (the dialog), moved back by the sheet's own offset with the same transition (`--sheet-shift`).
+`medium` is **the head only**: grabber, photo, name and "<age> · <city>" above the footer — the first tile lies just
+behind the footer, not even its top edge shows. Its height is measured (grabber + head + footer, whole px rounded
+down) and set as a px detent, again whenever one of the three changes size (a resize that wraps the name, the fonts
+arriving, a change of the connect state); while loading, the placeholder head stands on the same lines; unavailable
+and load failure (no footer) show their whole message at `medium`.
+Settle: rises from below the screen and fades in over `standard` (easeOutQuint) with the dim fading in alongside,
+however it opens (a tapped face, a link with `?mitglied=`, a reload); leaves down and out over `exit` (ease-in)
+from wherever it is, the dim fading with it; Reduce Motion: a fade, no slide, both ways. Another member while it is open: the sheet stays, her content fades in over `standard`. Only at `large` does the
+content scroll; at `medium` a drag up lifts the sheet.
 Content, in order: head (photo or initials at 96 · name in Lora italic · "<age> · <city>") then `ProfileBody` in the
 **Kacheln** layout (weekends, genres and "Nicht meins", Top 3, "Über mich"; tiles left out when empty; the documented
-alternative `offen` is one prop away) then the pinned action. Never a phone number, e-mail or anything of her account:
+alternative `offen` is one prop away), and over it all the action footer. Never a phone number, e-mail or anything of her account:
 `getMemberProfile` does not return them. The ⋯ menu (block, report) is M4 and not drawn yet.
 Actions → result:
-- drag the sheet / flick down at `medium` / tap the dimmed map / Esc / back button → closes, `?mitglied` removed
-  (replace, no history entry of its own); a slow drag below `medium` lets go and it settles back (Vaul's physics)
-- drag up from `medium` → `large`; down from `large` → `medium`
+- tap the dimmed map / Esc / back button → closes, `?mitglied` removed (replace, no history entry of its own)
+- drag down, from the grabber, the head or (at `large`) content scrolled to its top: the sheet
+  follows the finger. Released more than 35 % of `medium`'s height below `medium` → closes, however slowly it was
+  dragged, from either detent, leaving from where it was let go; released less far → springs back (to `medium`
+  from `medium`; from `large` to the nearer detent). A flick down closes from `medium` and from `large` (Vaul:
+  above 2 px/ms); a quicker drag from `large` (above 0.4 px/ms) goes to `medium`
+- content at `large` that is scrolled down scrolls first; only at its top does a drag down move the sheet
+- drag up from `medium` → `large`; a tap on the grabber → the other detent
+- for half a second after it opens or reaches `large` a drag does not take the sheet (Vaul's guard against a
+  scroll that was still going)
 - her own id in the query → redirected to `/profil` (no sheet); another member while one is open → the sheet shows
   the new one, at `medium`
 Edge cases: unknown, unfinished, malformed id (later: blocked) → "Dieses Profil ist gerade nicht zu sehen." with
 "Vielleicht ist es noch nicht fertig. Du findest die anderen Mitglieder weiter auf der Karte." and "Schließen"; no
 action area · load failure (offline, server) → the sentence in a banner and "Erneut laden" · the state of the
 connection could not be read → the action area stays a quiet placeholder and the sentence shows over it.
-IDs: `member.sheet` (`data-detent` = `medium` | `large`), `member.grabber`, `member.scroll`, `member.name`,
+IDs: `member.sheet` (`data-detent` = `medium` | `large`), `member.grabber`, `member.scroll`, `member.content`, `member.head`, `member.name`,
 `member.meta`, `member.body`, `member.skeleton`, `member.unavailable`, `member.close`, `member.loadError`,
 `member.retry`; the body's own `profile.weekends`, `profile.weekendCount`, `profile.genres`, `profile.hate`,
 `profile.top`, `profile.about`
@@ -254,6 +285,21 @@ withdrawal. There is no `declined`: a decline is never shown to the one who aske
 No re-layout (docs/MOTION.md, Crossfade): every state is laid over the others in one grid cell, so the area is as tall as
 the tallest and a change is a crossfade (in over `standard`, out over `exit`); the faded ones are `inert`. Press is the
 kit's "Andrücken".
+"Verbinden", "Angefragt" and "Nachricht" are one pill (50 high, full width) that changes with **Funkeln**
+(docs/MOTION.md has every timing): an `accent` disc, larger than the pill and clipped by it, over the `surfaceHigh`
+ground, and the three labels on top of each other. The motion starts on the tap, the request travels alongside it.
+| Change | Motion |
+|---|---|
+| tap "Verbinden" → `requested` | the disc shrinks into the tap point (640 ms); "Verbinden" rolls up out, "Angefragt" rolls in from below (200 ms in); seven ✦ rise from the tap point, fanned upward, and go out (1.3 s each, 45 ms apart, from 140 ms); the hint fades in |
+| refused while it plays (or after) → `none` | sparks in the air go out over `quick`; the disc grows back from where it went; "Angefragt" rolls down out, "Verbinden" rolls in from above; the sentence shows over the area |
+| "Zurückziehen" → `none` | no spark; the disc grows from the middle; "Angefragt" rolls down out, "Verbinden" in from above |
+| "Annehmen" → `connected` | the pair fades out, the pill fades in while its disc grows from the tap point; "Nachricht" rolls in from below; three small ✦ rise from the tap point (from 160 ms, 1.1 s) |
+| her yes found while the sheet is open (`requested` → `connected`, e.g. the state read again after a refused withdrawal) | the disc grows from the middle; "Angefragt" rolls up out, "Nachricht" in from below; three small ✦ off the middle |
+| anything else (a state read again, a refused answer) | the pill crossfades to the state |
+| Reduce Motion, every change | crossfade only: the accent fades, the labels crossfade; no sparks, no roll, no sinking press |
+The sparks are inline ✦ (the list marker's shape) in `accent` (5) and `accentSoft` (2), 10–18 px, drawn over the area and
+up over the head, never taking a tap, and removed from the page when they have gone out. The pill's accessible name is the
+state's label; the motion is decorative (`aria-hidden`).
 Optimistic: the state flips the moment she taps and is sent in the background. If the database refuses, it goes back
 and the sentence shows over the area (not in it, so nothing moves), fades after 8 s or on a tap; then the state is read
 again, because after a refusal about the pair the button was out of date (asking again: "Deine Anfrage ist schon
@@ -267,7 +313,9 @@ es nicht mehr." · "Diese Anfrage ist schon beantwortet." · "Verbinden kannst d
 vollständig ist." · "Dieses Mitglied ist gerade nicht zu erreichen." · offline: the profile layer's sentence
 IDs: `member.actions` (`data-state` = `loading` | `none` | `requested` | `withdraw` | `incoming` | `connected`),
 `member.connect`, `member.requestedButton`, `member.requestedHint`, `member.withdrawKeep`, `member.withdrawConfirm`,
-`member.withdrawAsk`, `member.accept`, `member.decline`, `member.message`, `member.chatNote`, `member.error`
+`member.withdrawAsk`, `member.accept`, `member.decline`, `member.message`, `member.chatNote`, `member.error`,
+`member.spark` (each ✦ while it flies). `member.connect`, `member.requestedButton` and `member.message` are the one pill's
+button in its three states
 Haptics (native): medium on "Verbinden" and "Annehmen", success when the pair is connected (docs/MOTION.md).
 Flow: `web/e2e/sheet.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android

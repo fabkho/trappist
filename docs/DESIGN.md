@@ -129,9 +129,16 @@ No other shadows. No inner highlights. No borders on buttons.
   Active: `accent` icon and label; inactive: `inkFaint`. Unread dot in `accent` on Inbox.
 - **Navigation bar**: large title on root tabs (Lora italic), inline title with a back chevron on
   pushed screens. Opaque `surface`, hairline on scroll only.
-- **Sheets**: native bottom sheets, grabber visible, detents `medium` and `large`. The profile sheet
-  opens at `medium` and carries a **screen's `surface`**, not `surfaceLowest`, so the white tiles on
-  it still read.
+- **Sheets**: native bottom sheets, grabber visible, detents `medium` and `large`. A sheet with
+  actions has a **fixed action footer**: the actions sit at the bottom of the screen (sheet width, the
+  sheet's surface, a hairline on top, the safe area below) and stand still while the sheet moves
+  between its detents underneath — pulling it up pulls the content out from behind the footer, with
+  the finger; the content is always there, right under the head, and leaves room for the footer at
+  its end. Footer and sheet come in and leave together; dragged below `medium` towards closing, the
+  footer goes down with the sheet. `medium` is no fraction of the screen: it is **header + action,
+  no content** — exactly as tall as the grabber, the head and the footer, so the first tile lies just
+  behind the footer and not even its top edge shows. The profile sheet opens at `medium` and carries
+  a **screen's `surface`**, not `surfaceLowest`, so the white tiles on it still read.
 - **Icons**: one monochrome 24pt line set, weight regular (SF Symbols on iOS, Material Symbols
   Rounded on Android). No emoji, no second icon style.
 
@@ -175,6 +182,13 @@ requests tile uses, `quiet` a flat `surfaceLow` block. Tiles carry the Inbox and
 **✦ list** — every list of things a member wrote (books, genres, steps) is led by the sparkle in
 `accent`, centred in the first line box. Never numbers, never bullets.
 
+**✦ on connect** — the one other place the sparkle may appear, sanctioned on its own: when a
+connection is asked for or answered, the connect pill gives off a short burst of ✦ ("Funkeln",
+MOTION.md) in `accent` and `accentSoft` — seven when she asks, three when a yes arrives — which rise,
+settle and go out within 1.5 s and are gone from the page afterwards. Never at rest, never under
+Reduce Motion, never on any other button. Everywhere else the rule stands: ✦ leads a list, nothing
+more.
+
 **Callout** — a quoted passage. Plain `body` prose by default. **Only "Über mich"** gets the
 emphasised form: a 4pt `accent` bar, `accentSoft` ground, text in the upright serif `quote`.
 
@@ -210,7 +224,8 @@ the grouping. Documented and kept switchable with one prop; not the default.
 **Connect actions** live in the **pinned bottom area of the profile sheet**, unboxed — never as a
 card in the content. The states: `Verbinden` (primary) → `Angefragt` (secondary, with the hint
 sentence, tap to withdraw via confirm) → `Annehmen` / `Ablehnen` (primary + tertiary pair) →
-`Nachricht` (primary).
+`Nachricht` (primary). `Verbinden`, `Angefragt` and `Nachricht` are one pill whose state changes
+with "Funkeln" (MOTION.md); the question and the incoming pair crossfade over it.
 
 **Inbox — Bento.** Two summary tiles at the top (what is unread, who is waiting — the second in the
 `accent` tone with the requesters' avatars stacked), then the first open request in full so it can be
@@ -219,8 +234,11 @@ answered without a tap, then the conversations as compact tiles.
 ## 8. Map
 
 MapLibre style tuned to the palette: land `surface`, water `mapWater`, roads off below zoom 9, labels
-in `inkMuted`, borders `outline`. No POIs. Markers are avatars only. Filter chips float at the top
-under the nav bar on a `surface` band.
+in `inkMuted`, borders `outline`. No POIs. Markers are avatars only. The map runs edge to edge, up
+under the status bar. **Filter chips float at the top, over the map, no band**: each chip on its own
+`surfaceLowest` (selected: `accentSoft`) with the chrome shadow, in one row inset from the edges that
+scrolls sideways, under the safe area; no blur (the tab bar stays the only translucent surface).
+Place names never lie under a marker or under the chips: they are left out there.
 
 ## 9. Language & tone (UI copy)
 
@@ -244,7 +262,7 @@ under the nav bar on a `surface` band.
 ## 11. Don'ts
 
 - No glass beyond the tab bar, no gradients, no glow, no inner highlights.
-- No bow outside its two places. No ✦ as decoration. No ruled label above anything that is not a
+- No bow outside its two places. No ✦ as decoration (the connect burst, §6, is the one exception). No ruled label above anything that is not a
   form question. No callout bar outside "Über mich".
 - No dashed borders, no pinstripes — those belong to the rejected "Briefpapier" variant.
 - No more than one accent color on a screen; no colored avatar rings except the own-marker ring.

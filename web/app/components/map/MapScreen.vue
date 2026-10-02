@@ -6,8 +6,9 @@ import { useProfileStore } from '~/stores/profile'
 
 /**
  * Karte for a complete profile (SPEC.md §4.3, docs/DESIGN.md §8): the map from
- * edge to edge, the weekend filter on a `surface` band at the top, "Zu meinem
- * Ort" and the attribution above the tab bar. A member's face opens her sheet
+ * edge to edge, up under the status bar; the weekend filter floats over it at
+ * the top as single chips, no band; "Zu meinem Ort" and the attribution above
+ * the tab bar. A member's face opens her sheet
  * (`?mitglied=<id>`, which the tab layout's sheet host answers); her own face
  * opens Profil.
  */
@@ -24,8 +25,9 @@ const unavailable = computed(() => broken.value === 'webgl')
 /** A fresh canvas after "Erneut laden", when the map's own code had failed to load. */
 const attempt = ref(0)
 
-// What the camera keeps clear: the band above; below, everything that floats
-// over the map (locate, the empty state, the attribution), which sits on the tab bar.
+// What the camera keeps clear, and the place names stay out of: the chip row
+// above; below, everything that floats over the map (locate, the empty state,
+// the attribution), which sits on the tab bar.
 const bottom = ref<HTMLElement | null>(null)
 const insets = ref({ top: 0, bottom: 0 })
 function measure() {
@@ -117,7 +119,7 @@ watch(
       @failed="broken = $event"
     />
 
-    <div ref="band" class="map-band absolute inset-x-0 top-0 z-10 border-b-(length:--stroke-hairline) border-outline/50 bg-surface pb-sm">
+    <div ref="band" class="map-band pointer-events-none absolute inset-x-0 top-0 z-10">
       <MapFilter :weekends="store.chips" :selected="store.weekendId" @select="store.select" />
     </div>
 
@@ -183,9 +185,9 @@ watch(
 </template>
 
 <style scoped>
-/* The notch above the band; the chips sit `sm` under it. */
+/* The chips float under the notch; the row itself brings the room for their shadow. */
 .map-band {
-  padding-top: calc(env(safe-area-inset-top) + var(--spacing-sm));
+  padding-top: env(safe-area-inset-top);
 }
 
 /* Just above the floating tab bar (`md` over the home indicator, a row high). */

@@ -14,6 +14,12 @@ import { mailCount, readMailedCode, sleep, sql } from '../tests/support/stack'
  */
 
 const SHOTS = process.env.SHEET_SHOTS
+/** With `FOOTER_SHOTS=<dir>` the footer flows leave frames of the drag there. */
+const FOOTER_SHOTS = process.env.FOOTER_SHOTS
+
+async function shotFooter(page: Page, name: string) {
+  if (FOOTER_SHOTS) await page.screenshot({ path: `${FOOTER_SHOTS}/${name}.png` })
+}
 
 async function shot(page: Page, name: string) {
   if (!SHOTS) return
@@ -72,10 +78,15 @@ async function openSheet(page: Page, id: string, name?: string) {
 }
 
 /** A finger on the grabber, moving `dy` px (negative = up) at about a human pace. */
-async function dragGrabber(page: Page, dy: number, { steps = 14, pause = 16 } = {}) {
-  const box = (await page.getByTestId('member.grabber').boundingBox())!
+async function dragGrabber(page: Page, dy: number, options: { steps?: number; pause?: number } = {}) {
+  await dragFrom(page, 'member.grabber', dy, options)
+}
+
+/** A finger on the middle of `testId`, moving `dy` px (negative = up). */
+async function dragFrom(page: Page, testId: string, dy: number, { steps = 14, pause = 16 } = {}) {
+  const box = (await page.getByTestId(testId).boundingBox())!
   const x = box.x + box.width / 2
-  const y = box.y + box.height / 2
+  const y = box.y + Math.min(box.height / 2, 40)
   await page.mouse.move(x, y)
   await page.mouse.down()
   for (let i = 1; i <= steps; i++) {
@@ -136,6 +147,168 @@ test.describe('the profile sheet', () => {
     await expect(sheet).toHaveCount(0)
   })
 
+  test('at medium shows the head over the footer and no tile; at large the tiles, the last one clear of the footer', async ({ page }) => {
+    await signInAs(page, DEV)
+    await openSheet(page, await idOf('greta@trappist.local'), 'Greta Hansen')
+    const sheet = page.getByTestId('member.sheet')
+    await expect(sheet).toHaveAttribute('data-detent', 'medium')
+    await expect(page.getByTestId('member.name')).toBeVisible()
+    await expect(page.getByTestId('member.meta')).toBeVisible()
+    // Whatever the state between them (other flows may change it), its button is there.
+    await expect(actions(page).locator('.member-layer[data-active] button').first()).toBeVisible()
+
+    // The footer stands on the screen's floor; the head ends where it begins, and the first tile,
+    // right under the head, starts at or below the footer's top: not even its edge peeks out.
+    const viewport = page.viewportSize()!
+    const head = (await page.getByTestId('member.head').boundingBox())!
+    const footer = (await actions(page).boundingBox())!
+    const tile = page.getByTestId('profile.weekends')
+    expect(Math.abs(footer.y + footer.height - viewport.height)).toBeLessThanOrEqual(1)
+    expect(Math.abs(head.y + head.height - footer.y)).toBeLessThanOrEqual(1)
+    expect((await tile.boundingBox())!.y).toBeGreaterThanOrEqual(footer.y - 0.5)
+    // The grabber row is the sheet's top edge on screen: grabber, head and footer are all of it.
+    const grabberRow = (await page.getByTestId('member.grabber').locator('..').boundingBox())!
+    expect(Math.abs(viewport.height - grabberRow.y - (grabberRow.height + head.height + footer.height))).toBeLessThanOrEqual(2)
+
+    // A tap on the grabber: large; the tiles have come up from behind the footer, which has not moved.
+    await page.getByTestId('member.grabber').click()
+    await expect(sheet).toHaveAttribute('data-detent', 'large')
+    await sleep(600)
+    expect(Math.abs((await actions(page).boundingBox())!.y - footer.y)).toBeLessThanOrEqual(1)
+    const tileBox = (await tile.boundingBox())!
+    expect(tileBox.y + tileBox.height).toBeLessThanOrEqual(footer.y)
+    await expect(page.getByTestId('profile.genres')).toBeInViewport()
+
+    // Scrolled to its end, the last tile stands fully above the footer.
+    await page.getByTestId('member.scroll').evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+    const last = page.getByTestId('member.body').locator('[data-testid^="profile."]').last()
+    await expect.poll(async () => {
+      const box = (await last.boundingBox())!
+      return box.y + box.height <= footer.y && box.y >= 0
+    }).toBe(true)
+    await page.getByTestId('member.scroll').evaluate((el) => el.scrollTo({ top: 0 }))
+
+    // And back down with another tap.
+    await page.getByTestId('member.grabber').click()
+    await expect(sheet).toHaveAttribute('data-detent', 'medium')
+    await sleep(600)
+    expect((await tile.boundingBox())!.y).toBeGreaterThanOrEqual(footer.y - 0.5)
+  })
+
+  // The owner: "swiping up should look like I pull the sheet upwards, and the cards are pulled up from behind
+  // the footer". The footer stands still at every step of a slow drag, up and back down; the head follows the finger.
+  test('the footer stays put while the sheet is dragged slowly up under it and back down', async ({ page }) => {
+    await signInAs(page, DEV)
+    await openSheet(page, await idOf('clara@trappist.local'), 'Clara Weber')
+    const sheet = page.getByTestId('member.sheet')
+    const footerY = (await actions(page).boundingBox())!.y
+    const headY = async () => (await page.getByTestId('member.head').boundingBox())!.y
+    const footerAt = async () => (await actions(page).boundingBox())!.y
+
+    async function slowDrag(from: string, dy: number, name: string) {
+      const box = (await page.getByTestId(from).boundingBox())!
+      const x = box.x + box.width / 2
+      const y = box.y + Math.min(box.height / 2, 40)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      const heads: number[] = []
+      for (let i = 1; i <= 16; i++) {
+        await page.mouse.move(x, y + (dy * i) / 16)
+        await sleep(40)
+        expect(Math.abs((await footerAt()) - footerY)).toBeLessThanOrEqual(1)
+        heads.push(await headY())
+        if (FOOTER_SHOTS && i % 3 === 0) await page.screenshot({ path: `${FOOTER_SHOTS}/${name}-${String(i).padStart(2, '0')}.png` })
+      }
+      await page.mouse.up()
+      return heads
+    }
+
+    // Up: the head rises with the finger, step after step.
+    const up = await slowDrag('member.grabber', -380, 'drag-up')
+    for (let i = 1; i < up.length; i++) expect(up[i]!).toBeLessThan(up[i - 1]! + 0.5)
+    expect(up[0]! - up.at(-1)!).toBeGreaterThan(250)
+    await expect(sheet).toHaveAttribute('data-detent', 'large')
+    // Settling to large, the footer still does not move.
+    for (let i = 0; i < 8; i++) {
+      expect(Math.abs((await footerAt()) - footerY)).toBeLessThanOrEqual(1)
+      await sleep(50)
+    }
+    await shotFooter(page, 'large')
+
+    // Down again, from the head, by the way between the detents: the cards go back behind the footer.
+    // (Further down, towards closing, the footer goes down with the sheet.)
+    const down = await slowDrag('member.head', (up[0]! - up.at(-1)!) * 0.9, 'drag-down')
+    for (let i = 1; i < down.length; i++) expect(down[i]!).toBeGreaterThan(down[i - 1]! - 0.5)
+    await expect(sheet).toHaveAttribute('data-detent', 'medium')
+    await sleep(600)
+    expect(Math.abs((await footerAt()) - footerY)).toBeLessThanOrEqual(1)
+    await expect(page).toHaveURL(/mitglied=/)
+  })
+
+  test('opening and closing move the head and the footer together', async ({ page }) => {
+    await signInAs(page, DEV)
+    const clara = await idOf('clara@trappist.local')
+    await openSheet(page, clara, 'Clara Weber')
+    const sample = () =>
+      page.evaluate(() => {
+        const samples: { head: number; footer: number }[] = []
+        ;(window as { __together?: typeof samples }).__together = samples
+        const start = performance.now()
+        const tick = () => {
+          const head = document.querySelector('[data-testid="member.head"]')
+          const footer = document.querySelector('[data-testid="member.actions"]')
+          if (head && footer) samples.push({ head: head.getBoundingClientRect().bottom, footer: footer.getBoundingClientRect().top })
+          if (performance.now() - start < 900) requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      })
+    const read = () => page.evaluate(() => (window as { __together?: { head: number; footer: number }[] }).__together!)
+    const together = (samples: { head: number; footer: number }[]) => {
+      expect(samples.length).toBeGreaterThan(4)
+      const gap = samples[0]!.footer - samples[0]!.head
+      for (const s of samples) expect(Math.abs(s.footer - s.head - gap)).toBeLessThanOrEqual(1)
+      // And they did move.
+      expect(Math.max(...samples.map((s) => s.footer)) - Math.min(...samples.map((s) => s.footer))).toBeGreaterThan(50)
+    }
+
+    // Closing (Esc): both leave together.
+    await sample()
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('member.sheet')).toHaveCount(0)
+    together(await read())
+
+    // Opening (the URL comes back): both rise together.
+    await page.evaluate((id) => history.pushState({}, '', `/karte?mitglied=${id}`), clara)
+    await page.goBack()
+    await sample()
+    await page.goForward()
+    await expect(page.getByTestId('member.name')).toHaveText('Clara Weber')
+    await sleep(900)
+    together(await read())
+
+    // With FOOTER_SHOTS: closing and opening again, ten times slower (the motion tokens stretched), frame by frame.
+    if (FOOTER_SHOTS) {
+      await page.evaluate(() => {
+        const root = document.documentElement.style
+        root.setProperty('--duration-standard', '2800ms')
+        root.setProperty('--duration-exit', '2000ms')
+      })
+      const frames = async (name: string, ms: number) => {
+        const start = Date.now()
+        for (let i = 0; Date.now() - start < ms; i++) {
+          await page.screenshot({ path: `${FOOTER_SHOTS}/${name}-${String(i).padStart(2, '0')}.png` })
+          await sleep(250)
+        }
+      }
+      await page.keyboard.press('Escape')
+      await frames('close', 2200)
+      await page.evaluate((id) => history.pushState({}, '', `/karte?mitglied=${id}`), clara)
+      await page.goBack()
+      await page.goForward()
+      await frames('open', 3000)
+    }
+  })
+
   test('is dragged up to large and flicked down to close, and the back button closes it as well', async ({ page }) => {
     await signInAs(page, DEV)
     const clara = await idOf('clara@trappist.local')
@@ -154,9 +327,8 @@ test.describe('the profile sheet', () => {
     await expect(sheet).toHaveAttribute('data-detent', 'medium')
     await sleep(700)
 
-    // A slow drag below medium lets go of it and it settles back (Vaul's physics: the lowest
-    // detent only closes on a flick); the flick down is the dismissal.
-    await dragGrabber(page, 120, { steps: 20, pause: 30 })
+    // A short slow drag below medium springs back; a flick down is a dismissal.
+    await dragGrabber(page, 40, { steps: 20, pause: 30 })
     await sleep(700)
     await expect(sheet).toHaveAttribute('data-detent', 'medium')
     await expect(page.getByTestId('member.name')).toBeVisible()
@@ -172,6 +344,62 @@ test.describe('the profile sheet', () => {
     await page.goBack()
     await expect(page).not.toHaveURL(/mitglied/)
     await expect(sheet).toHaveCount(0)
+  })
+
+  // Like an iOS sheet: past a distance below medium it closes on release however slowly it was
+  // dragged; a short drag springs back. Slow means 12 steps over about 600 ms.
+  test('closes when dragged slowly far enough down, from the grabber or the head; a short drag springs back', async ({ page }) => {
+    await signInAs(page, DEV)
+    const clara = await idOf('clara@trappist.local')
+    const sheet = page.getByTestId('member.sheet')
+    const slow = { steps: 12, pause: 50 }
+    for (let round = 0; round < 3; round++) {
+      for (const from of ['member.grabber', 'member.head']) {
+        await openSheet(page, clara, 'Clara Weber')
+        const medium = (await page.getByTestId('member.grabber').locator('..').boundingBox())!
+        const height = page.viewportSize()!.height - medium.y
+
+        // A short drag: back at medium.
+        await dragFrom(page, from, height * 0.15, slow)
+        await sleep(500)
+        await expect(sheet).toHaveAttribute('data-detent', 'medium')
+        await expect(page).toHaveURL(/mitglied=/)
+        expect(Math.abs((await page.getByTestId('member.grabber').locator('..').boundingBox())!.y - medium.y)).toBeLessThan(2)
+
+        // Half its height: closed, the query gone.
+        await dragFrom(page, from, height * 0.5, slow)
+        await expect(page).not.toHaveURL(/mitglied/)
+        await expect(sheet).toHaveCount(0)
+      }
+    }
+  })
+
+  test('from large a drag down goes to medium, from the content at its top; scrolled content scrolls first', async ({ page }) => {
+    await signInAs(page, DEV)
+    const sheet = page.getByTestId('member.sheet')
+    for (let round = 0; round < 3; round++) {
+      await openSheet(page, await idOf('clara@trappist.local'), 'Clara Weber')
+      await page.getByTestId('member.grabber').click()
+      await expect(sheet).toHaveAttribute('data-detent', 'large')
+      await sleep(700)
+
+      // The content scrolled down: a drag on it is the content's, the sheet stays.
+      const scroll = page.getByTestId('member.scroll')
+      await scroll.evaluate((el) => el.scrollTo({ top: 120 }))
+      await expect(scroll).toHaveAttribute('data-vaul-no-drag', '')
+      await dragFrom(page, 'profile.genres', 200, { steps: 12, pause: 50 })
+      await sleep(500)
+      await expect(sheet).toHaveAttribute('data-detent', 'large')
+
+      // Back at its top, the same drag on the content takes the sheet down to medium.
+      await scroll.evaluate((el) => el.scrollTo({ top: 0 }))
+      await expect(scroll).not.toHaveAttribute('data-vaul-no-drag')
+      await dragFrom(page, 'member.head', 200, { steps: 12, pause: 50 })
+      await expect(sheet).toHaveAttribute('data-detent', 'medium')
+      await expect(page).toHaveURL(/mitglied=/)
+      await page.keyboard.press('Escape')
+      await expect(sheet).toHaveCount(0)
+    }
   })
 
   test('is a fade, not a slide, with Reduce Motion', async ({ browser }) => {
@@ -370,5 +598,163 @@ test.describe('the connect action, between members of the test', () => {
     await page.getByTestId('member.connect').click()
     await expect(actions(page)).toHaveAttribute('data-state', 'requested')
     await expect(page.getByTestId('member.error')).toHaveCount(0)
+  })
+})
+
+// ------------------------------------------------------------------ funkeln
+
+/**
+ * "Funkeln" (docs/MOTION.md): the motion of the connect pill. The sparks are in
+ * the page only while they fly, so whether any were ever made is counted from
+ * the moment the sheet is open.
+ *
+ * With `FUNKELN_SHOTS=<dir>` the flows also leave frame sequences there.
+ */
+const FRAMES = process.env.FUNKELN_SHOTS
+
+async function countSparks(page: Page) {
+  await page.evaluate(() => {
+    const w = window as { __sparks?: number }
+    w.__sparks = 0
+    new MutationObserver((records) => {
+      for (const record of records)
+        for (const node of record.addedNodes)
+          if (node instanceof Element && node.matches('[data-testid="member.spark"]')) w.__sparks = (w.__sparks ?? 0) + 1
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+}
+const sparksMade = (page: Page) => page.evaluate(() => (window as { __sparks?: number }).__sparks ?? 0)
+
+/** The sheet at medium, frame after frame for `ms`, as fast as the browser hands them out. */
+async function frames(page: Page, name: string, ms = 1600) {
+  if (!FRAMES) return
+  const viewport = page.viewportSize()!
+  const top = (await page.getByTestId('member.grabber').locator('..').boundingBox())!.y
+  const clip = { x: 0, y: top, width: viewport.width, height: viewport.height - top }
+  const start = Date.now()
+  for (let i = 0; Date.now() - start < ms; i++) {
+    await page.screenshot({ path: `${FRAMES}/${name}-${String(i).padStart(2, '0')}.png`, clip })
+  }
+}
+
+/** The pill's resting look: which label shows. */
+const shownLabel = (page: Page) =>
+  page.evaluate(() => {
+    const labels = [...document.querySelectorAll<HTMLElement>('.funkeln-label')]
+    return labels.filter((el) => Number(getComputedStyle(el).opacity) > 0.99).map((el) => el.textContent?.trim())
+  })
+
+test.describe('Funkeln, the connect pill in motion', () => {
+  test('Verbinden: sparks rise and are gone, the pill ends at Angefragt', async ({ page }) => {
+    const [ada, bea] = [await fresh('Ada Funkelt'), await fresh('Bea Bekommt')]
+    await signInAs(page, ada.email)
+    await openSheet(page, bea.id, 'Bea Bekommt')
+    await countSparks(page)
+
+    await page.getByTestId('member.connect').click()
+    await expect(page.getByTestId('member.spark')).toHaveCount(7)
+    await expect(actions(page)).toHaveAttribute('data-state', 'requested')
+    await frames(page, 'request')
+    // Gone after the flight (1.3 s, the last one 0.4 s later).
+    await expect(page.getByTestId('member.spark')).toHaveCount(0, { timeout: 4000 })
+    expect(await sparksMade(page)).toBe(7)
+    await expect(page.getByTestId('member.requestedButton')).toHaveText('Angefragt')
+    await expect.poll(() => shownLabel(page)).toEqual(['Angefragt'])
+    await expect.poll(async () => (await createConnections(bea.client).state(ada.id)).data?.state).toBe('incoming')
+
+    // Taking it back: the calm way, no spark.
+    await countSparks(page)
+    await page.getByTestId('member.requestedButton').click()
+    await page.getByTestId('member.withdrawConfirm').click()
+    await frames(page, 'withdraw', 1000)
+    await expect(actions(page)).toHaveAttribute('data-state', 'none')
+    await expect.poll(() => shownLabel(page)).toEqual(['Verbinden'])
+    expect(await sparksMade(page)).toBe(0)
+  })
+
+  test('with Reduce Motion it is a crossfade: not one spark', async ({ browser }) => {
+    const [cara, dora] = [await fresh('Cara Ruhig'), await fresh('Dora Ruhig')]
+    const context = await browser.newContext({ ...test.info().project.use, reducedMotion: 'reduce' })
+    const page = await context.newPage()
+    try {
+      await signInAs(page, cara.email)
+      await openSheet(page, dora.id, 'Dora Ruhig')
+      await countSparks(page)
+      await page.getByTestId('member.connect').click()
+      await frames(page, 'calm-request', 800)
+      await expect(actions(page)).toHaveAttribute('data-state', 'requested')
+      await expect.poll(() => shownLabel(page)).toEqual(['Angefragt'])
+      await sleep(1500)
+      expect(await sparksMade(page)).toBe(0)
+    } finally {
+      await context.close()
+    }
+  })
+
+  test('a refusal on the way turns it back to Verbinden, with the sentence', async ({ page }) => {
+    const [eva, fia] = [await fresh('Eva Abgewiesen'), await fresh('Fia Fern')]
+    await signInAs(page, eva.email)
+    await openSheet(page, fia.id, 'Fia Fern')
+    // Refused the way the database refuses, half a second in: mid-flight.
+    await page.route('**/rest/v1/rpc/request_connection', async (route) => {
+      await sleep(500)
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify({ code: 'P0001', message: 'connection_rate_limited', details: null, hint: null }),
+      })
+    })
+    await countSparks(page)
+    await page.getByTestId('member.connect').click()
+    await expect(page.getByTestId('member.spark').first()).toBeAttached()
+    await frames(page, 'error', 1400)
+    await expect(page.getByTestId('member.error')).toContainText('Du hast in den letzten 24 Stunden schon 20 Anfragen geschickt.')
+    await expect(actions(page)).toHaveAttribute('data-state', 'none')
+    await expect(page.getByTestId('member.connect')).toBeVisible()
+    await expect(page.getByTestId('member.spark')).toHaveCount(0)
+    await expect.poll(() => shownLabel(page)).toEqual(['Verbinden'])
+    expect(await sparksMade(page)).toBe(7)
+  })
+
+  test('Annehmen: the pill fills, three sparks rise, and it is Nachricht', async ({ page }) => {
+    const [gina, hede] = [await fresh('Gina Fragt'), await fresh('Hede Nimmt')]
+    expect((await createConnections(gina.client).request(hede.id)).error).toBeNull()
+    await signInAs(page, hede.email)
+    await openSheet(page, gina.id, 'Gina Fragt')
+    await expect(actions(page)).toHaveAttribute('data-state', 'incoming')
+    await countSparks(page)
+
+    await page.getByTestId('member.accept').click()
+    await expect(actions(page)).toHaveAttribute('data-state', 'connected')
+    await frames(page, 'accept', 1400)
+    await expect(page.getByTestId('member.spark')).toHaveCount(0, { timeout: 4000 })
+    expect(await sparksMade(page)).toBe(3)
+    await expect(page.getByTestId('member.message')).toHaveText('Nachricht')
+    await expect.poll(() => shownLabel(page)).toEqual(['Nachricht'])
+    await expect.poll(async () => (await createConnections(gina.client).state(hede.id)).data?.state).toBe('connected')
+  })
+
+  test('her yes, found while the sheet is open: Angefragt becomes Nachricht with the three sparks', async ({ page }) => {
+    const [ina, jule] = [await fresh('Ina Wartet'), await fresh('Jule Sagt Ja')]
+    await signInAs(page, ina.email)
+    await openSheet(page, jule.id, 'Jule Sagt Ja')
+    await page.getByTestId('member.connect').click()
+    const hers = createConnections(jule.client)
+    await expect.poll(async () => (await hers.state(ina.id)).data?.state).toBe('incoming')
+    // She says yes while Ina still looks at "Angefragt".
+    const pending = await hers.state(ina.id)
+    expect((await hers.respond(pending.data!.id!, true)).error).toBeNull()
+    await expect(page.getByTestId('member.spark')).toHaveCount(0, { timeout: 4000 })
+
+    // Ina wants to take it back; the database says it is answered, and the state read again is hers.
+    await countSparks(page)
+    await page.getByTestId('member.requestedButton').click()
+    await page.getByTestId('member.withdrawConfirm').click()
+    await expect(actions(page)).toHaveAttribute('data-state', 'connected')
+    await frames(page, 'her-yes', 1400)
+    await expect(page.getByTestId('member.message')).toBeVisible()
+    await expect.poll(() => sparksMade(page)).toBe(3)
+    await expect.poll(() => shownLabel(page)).toEqual(['Nachricht'])
   })
 })

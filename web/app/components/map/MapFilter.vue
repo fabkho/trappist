@@ -4,7 +4,10 @@ import type { Weekend } from '~/data/profile'
 
 /**
  * The weekend filter (#13, docs/DESIGN.md §8): "Alle" and every active weekend
- * as chips in one row that scrolls sideways. One is always selected.
+ * as chips in one row that scrolls sideways. One is always selected. The chips
+ * float over the map, each on its own ground with the chrome shadow; the row
+ * runs from edge to edge, so a chip scrolls all the way out, and only the chips
+ * take touches: between them the map is under the finger.
  */
 const props = defineProps<{ weekends: Weekend[]; selected: string | null }>()
 const emit = defineEmits<{ select: [id: string | null] }>()
@@ -34,28 +37,28 @@ function choose(id: string | null) {
     ref="row"
     role="group"
     :aria-label="copy.filter.label"
-    class="filter-row flex gap-sm overflow-x-auto px-screen"
+    class="filter-row flex gap-sm overflow-x-auto px-screen pt-sm pb-lg"
   >
     <button
       type="button"
-      class="shrink-0 rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      class="pointer-events-auto shrink-0 rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       :aria-pressed="selected === null"
       data-testid="karte.filterAll"
       @click="choose(null)"
     >
-      <AppChip :selected="selected === null">{{ copy.filter.all }}</AppChip>
+      <AppChip :selected="selected === null" floating>{{ copy.filter.all }}</AppChip>
     </button>
     <button
       v-for="weekend in weekends"
       :key="weekend.id"
       type="button"
-      class="shrink-0 rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      class="pointer-events-auto shrink-0 rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       :aria-pressed="selected === weekend.id"
       :data-weekend-id="weekend.id"
       data-testid="karte.filter"
       @click="choose(weekend.id)"
     >
-      <AppChip :selected="selected === weekend.id">{{ weekend.title }}</AppChip>
+      <AppChip :selected="selected === weekend.id" floating>{{ weekend.title }}</AppChip>
     </button>
   </div>
 </template>

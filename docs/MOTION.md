@@ -29,13 +29,34 @@ Playfulness lives in exactly one place: people (avatars).
 - **Pop** — avatar tap on map: 1 → 1.08 → 1, `spring.avatar`, light haptic. Only avatars pop.
 - **Drop** — markers arrive: opacity 0→1, translateY −12→0, `spring.avatar`, staggered by distance from map center (≤15; the rest appear instantly).
 - **Settle** — sheets/cards present with translateY + opacity (`standard`, easeOutQuint); dismiss with `exit`.
-- **Crossfade** — button state (Verbinden → Angefragt → Nachricht), tab switch, image load. Never re-layout; widths fixed.
+- **Crossfade** — button state (Verbinden → Angefragt → Nachricht under Reduce Motion; otherwise Funkeln), tab switch, image load. Never re-layout; widths fixed.
 - **Slide-through** — onboarding: outgoing fades and moves −24 px, incoming from +24 px, `gentle`; progress dot grows with `spring.avatar`. Mirrored on back.
 - **Breathe** — own avatar in map empty state: scale 1→1.03→1, `ambient`.
 - **Fly** — map camera, `gentle`; tapping a cluster zooms and expands children with Drop.
 - **Arrive** — new chat message: opacity + translateY 8→0, `standard`; own messages also scale 0.96→1. Delivered tick crossfades.
 - **Count** — badge number crossfades; badge scales 0.8→1, `spring.avatar`.
 - **Shake** — form error: translateX ±6 px × 3, 300 ms total, error haptic. The only negative motion.
+- **Funkeln** — the connect pill (`MemberConnect.vue`, `funkeln.ts`). The pill's accent is a disc larger
+  than the pill, clipped by it, over the `surfaceHigh` ground of "Angefragt"; its labels lie on top of
+  each other and *roll* (out: opacity → 0 and 18 px away over `standard` easeOutCubic; in: from 18 px the
+  other side over `gentle` easeOutQuint). It starts on the tap; the request travels alongside.
+  - *Ask* (Verbinden → Angefragt): the disc, centred on the finger, shrinks to a point over 640 ms
+    easeOutCubic; "Verbinden" rolls up and out, "Angefragt" rolls in from below 200 ms later; from the
+    tap, 140 ms in, seven ✦ (10–18 px, five `accent`, two `accentSoft`) rise fanned upward 70–124 px,
+    45 ms apart, each over 1300 ms: flight easeOutQuint (there by 70 %, then 8 px further up), glint
+    easeOutCubic (opacity 0 → 1 by 18 %, held to 55 %, out by the end; scale 0.3 → 1 → 0.6; a quarter
+    turn of 20–36°).
+  - *A yes* (Annehmen, or hers found while the sheet is open): the disc grows from 0 to cover the pill
+    over 700 ms (`gentle` + 250) easeOutCubic — from the finger for Annehmen, from the middle for hers;
+    "Nachricht" rolls in from below 180 ms in; 160 ms in, three small ✦ rise 50–58 px over 1100 ms.
+  - *Take back* (after the question): no spark; the disc grows from the middle over 600 ms (80 ms late),
+    "Angefragt" rolls down and out, "Verbinden" rolls in from above 160 ms in.
+  - *Refused* (the request comes back refused, at any point): the sparks still in the air go out over
+    `quick`; the disc comes back from where it went to full size over 550 ms; "Angefragt" rolls down,
+    "Verbinden" rolls in from above 120 ms in; the sentence shows over the area. Every part starts from
+    wherever it had got to, so nothing jumps.
+  - Reduce Motion: a crossfade — the accent fades out or in over `standard`, the labels crossfade (in
+    over `standard`, out over `exit`); no sparks, no roll, the pill does not sink.
 
 ## Haptics
 | Haptic | Trigger |
@@ -51,7 +72,8 @@ Drop scales, springs, Drop stagger and Breathe. Keep crossfades. `gentle` → `s
 
 ## Explicit non-motions
 No shared-element transitions, parallax, skeleton shimmer (static blocks), tab-bar morphing,
-confetti, or animated typing indicator beyond three dots fading.
+confetti (Funkeln's few ✦ are not confetti: a handful, slow, rising and settling), or animated typing
+indicator beyond three dots fading.
 
 ## Implementation
 **iOS:** SwiftUI animations (`withAnimation`, `.animation(_:value:)`, `.transition`) with the curves in
