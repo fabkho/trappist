@@ -133,6 +133,8 @@ Actions → result:
 Motion: "Slide-through" (docs/MOTION.md): title and form leave 24 pt to the left and fade over `exit`, the next
 step comes in from 24 pt to the right over `gentle`, mirrored on the way back; head and footer stay. The new
 progress segment grows from the left on the avatar spring. Reduce Motion: crossfade only, `standard`, no spring.
+Accessibility: when a step has slid in, its title takes the focus, so a screen reader announces the new step.
+Taps on the footer while the steps slide are ignored (the form on screen is not the new step's yet).
 Edge cases: "Schritt n von 6" + six segments (filled up to n); offline/refused writes use the data layer's
 sentences ("Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.", "Da ist etwas
 schiefgegangen. Bitte versuch es noch einmal.").
@@ -180,7 +182,9 @@ Actions → result:
   (`accept="image/*"`) → the crop screen
 - crop: the picture under a round mask over the square; drag (one finger or mouse) to move, pinch / wheel /
   slider / − + to zoom (1–4×); the picture always covers the square. "Übernehmen" → the square is cut out,
-  scaled to at most 1024 px (never up) and encoded as JPEG (quality 0.86) on the device; "Abbrechen" → back
+  scaled to at most 1024 px (never up) and encoded as JPEG (quality 0.86) on the device; "Abbrechen" or
+  Escape → back. The crop is a modal: the app behind it is inert, its title has the focus, focus returns after.
+  A rotated phone keeps the same crop, scaled to the new square.
 - "Anderes Foto" → picker again; "Foto entfernen" → pending removal (or the picked one is dropped)
 - "Weiter" → `uploadAvatar(jpeg)` or `removeAvatar()` if something changed, then on. "Überspringen" → on, a
   picked but unsaved photo is dropped.
@@ -200,11 +204,12 @@ States: loading · weekends as chips (active weekends, newest first; multi-selec
 kein Wochenende eingetragen. Frag die Organisatorin.") · genre chips (single-select) · "Andere" with the
 "Dein Genre" field (≤ 40)
 Actions → result: "Weiter" → `setWeekends(ids)` (only active ids; links to retired weekends stay on their own),
-then `setGenre(genre, other)`.
+then `setGenre(genre, other)`. The genres are one radio group: one tab stop, arrow keys move and pick.
 Edge cases (exact copy): no weekend: "Wähle mindestens ein Wochenende aus." · no genre: "Bitte wähle ein Genre
 aus." (wizard, before sending) · "Andere" without words: "Bitte schreib dazu, welches Genre du meinst."
 (database) · a weekend retired meanwhile: "Eines dieser Wochenenden gibt es nicht mehr. Bitte wähl noch
-einmal aus."
+einmal aus." · saved before the weekend list has loaded (or it failed): "Die Wochenenden laden noch. Bitte versuch
+es gleich noch einmal." (nothing is sent: an empty list would unlink every weekend)
 Genre labels: Literarische Fiktion, Klassiker, Krimi & Thriller, Fantasy & Science-Fiction, Romance,
 Historischer Roman, Sachbuch, Biografie & Memoir, Lyrik, Young Adult, Andere.
 IDs: `wizardWeekends.weekend` (`aria-pressed`), `wizardWeekends.weekendsError`, `wizardWeekends.genre.<key>`

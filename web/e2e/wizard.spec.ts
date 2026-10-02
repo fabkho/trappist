@@ -66,6 +66,12 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('wizard.next')).toHaveText('Foto wählen')
   await page.getByTestId('wizardPhoto.file').setInputFiles(landscapePng())
   await expect(page.getByTestId('wizardCrop.dialog')).toBeVisible()
+  // Escape leaves the crop like "Abbrechen"; the same picture can be picked again.
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('wizardCrop.dialog')).toHaveCount(0)
+  await expect(page.getByTestId('wizardPhoto.initials')).toBeVisible()
+  await page.getByTestId('wizardPhoto.file').setInputFiles(landscapePng())
+  await expect(page.getByTestId('wizardCrop.dialog')).toBeVisible()
   await page.getByTestId('wizardCrop.zoomIn').click()
   const area = (await page.getByTestId('wizardCrop.area').boundingBox())!
   await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2)

@@ -51,6 +51,13 @@ function toTop() {
   body.value?.scrollTo({ top: 0 })
 }
 
+// The footer keeps the focus while the step changes, so a screen reader would
+// hear nothing: the new step's title takes it, as a page change would.
+const heading = ref<HTMLElement | null>(null)
+function announce() {
+  heading.value?.focus({ preventScroll: true })
+}
+
 /**
  * After a refused save: brings the first sentence about it into view, so a
  * refusal below the fold (the third book, the weekends under the genres) is
@@ -115,14 +122,24 @@ defineExpose({ revealError })
     </header>
 
     <div ref="body" class="-mx-screen flex-1 overflow-x-hidden overflow-y-auto px-screen">
-      <Transition :name="`wizard-${direction}`" mode="out-in" @before-enter="toTop">
+      <Transition
+        :name="`wizard-${direction}`"
+        mode="out-in"
+        @before-enter="toTop"
+        @after-enter="announce"
+      >
         <div
           :key="contentKey"
           class="flex flex-col pt-lg pb-lg"
           data-testid="wizard.content"
           :data-step="contentKey"
         >
-          <h1 class="font-serif text-title font-medium text-ink italic" data-testid="wizard.title">
+          <h1
+            ref="heading"
+            tabindex="-1"
+            class="font-serif text-title font-medium text-ink italic focus:outline-none"
+            data-testid="wizard.title"
+          >
             {{ title }}
           </h1>
           <p v-if="lead" class="mt-sm text-body text-ink-muted">{{ lead }}</p>

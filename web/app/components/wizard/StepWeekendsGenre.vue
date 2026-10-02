@@ -39,6 +39,18 @@ function pickGenre(key: Genre) {
   genre.value = key
 }
 
+// The genres are one radio group: one tab stop, arrow keys move and pick.
+const genreButtons = ref<HTMLButtonElement[]>([])
+function onGenreKey(event: KeyboardEvent, index: number) {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
+  if (!step) return
+  event.preventDefault()
+  const next = (index + step + GENRES.length) % GENRES.length
+  pickGenre(GENRES[next]!)
+  genreButtons.value[next]?.focus()
+}
+const genreTabStop = computed(() => (genre.value ? GENRES.indexOf(genre.value) : 0))
+
 // The weekends a member can still pick; retired ones she is linked to stay
 // linked on their own and are not shown.
 const shownSelected = computed(() =>
@@ -126,14 +138,17 @@ defineExpose<StepHandle>({ save })
         :aria-describedby="errors.genre ? 'wizard-genre-error' : undefined"
       >
         <button
-          v-for="key in GENRES"
+          v-for="(key, index) in GENRES"
           :key="key"
+          ref="genreButtons"
           type="button"
           role="radio"
+          :tabindex="index === genreTabStop ? 0 : -1"
           class="rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           :aria-checked="genre === key"
           :data-testid="`wizardWeekends.genre.${key}`"
           @click="pickGenre(key)"
+          @keydown="onGenreKey($event, index)"
         >
           <AppChip :selected="genre === key">{{ copy.genres[key] }}</AppChip>
         </button>

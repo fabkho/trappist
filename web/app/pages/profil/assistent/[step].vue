@@ -65,7 +65,7 @@ watch(
   (to, from) => {
     direction.value = WIZARD_STEPS.indexOf(to) < WIZARD_STEPS.indexOf(from) ? 'back' : 'forward'
     banner.value = null
-    if (to !== 'done') wizard.completion = null
+    if (to !== 'done') wizard.clearCompletion()
   },
   { flush: 'pre' },
 )
@@ -89,7 +89,8 @@ async function back() {
 /** "Weiter" saves first, "Überspringen" does not; both move her past the step. */
 async function forward(save: boolean) {
   const current = formStep.value
-  if (!current || busy.value) return
+  // Mid-slide the form on screen is not yet this step's: wait for it.
+  if (!current || busy.value || handle.value?.step !== current) return
   busy.value = true
   banner.value = null
   try {
@@ -111,6 +112,7 @@ async function forward(save: boolean) {
 }
 
 function primary() {
+  if (handle.value?.step !== formStep.value) return
   const takeover = handle.value?.primary
   if (takeover) takeover.run()
   else forward(true)
@@ -135,7 +137,7 @@ async function retry() {
 }
 
 onBeforeUnmount(() => {
-  wizard.completion = null
+  wizard.clearCompletion()
 })
 </script>
 

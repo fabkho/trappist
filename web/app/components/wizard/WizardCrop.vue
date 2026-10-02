@@ -11,12 +11,44 @@ const props = defineProps<{ image: HTMLImageElement }>()
 const emit = defineEmits<{ cancel: []; confirm: [photo: Blob] }>()
 
 const frame = useTemplateRef<HTMLElement>('frame')
-const viewport = () => frame.value?.clientWidth ?? 1
-const crop = useCrop(viewport)
+const title = useTemplateRef<HTMLElement>('title')
+// The square's width, observed, so the picture follows a rotated phone.
+const size = ref(0)
+const crop = useCrop(() => Math.max(1, size.value))
 const working = ref(false)
 
+let observer: ResizeObserver | undefined
+let returnFocus: HTMLElement | null = null
+
+// A modal over the whole app: the rest is inert (out of reach for focus and
+// screen readers) while it is open, Escape cancels, and focus comes back to
+// where it was.
+function onKey(event: KeyboardEvent) {
+  if (event.key === 'Escape' && !working.value) emit('cancel')
+}
+
 onMounted(() => {
+  size.value = frame.value?.clientWidth ?? 0
   crop.open({ width: props.image.naturalWidth, height: props.image.naturalHeight })
+  observer = new ResizeObserver(([entry]) => {
+    const next = entry?.contentRect.width ?? 0
+    const previous = size.value
+    size.value = next
+    crop.resize(previous, next)
+  })
+  if (frame.value) observer.observe(frame.value)
+
+  returnFocus = document.activeElement as HTMLElement | null
+  document.getElementById('__nuxt')?.setAttribute('inert', '')
+  window.addEventListener('keydown', onKey)
+  title.value?.focus()
+})
+
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  window.removeEventListener('keydown', onKey)
+  document.getElementById('__nuxt')?.removeAttribute('inert')
+  returnFocus?.focus?.()
 })
 
 const placement = computed(() => crop.placement())
@@ -48,7 +80,12 @@ async function confirm() {
       data-testid="wizardCrop.dialog"
     >
       <header class="flex flex-col gap-xs pt-sm">
-        <h2 id="wizard-crop-title" class="font-serif text-title font-medium text-ink italic">
+        <h2
+          id="wizard-crop-title"
+          ref="title"
+          tabindex="-1"
+          class="font-serif text-title font-medium text-ink italic focus:outline-none"
+        >
           {{ copy.photo.crop.title }}
         </h2>
         <p class="text-body text-ink-muted">{{ copy.photo.crop.hint }}</p>

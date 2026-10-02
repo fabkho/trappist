@@ -37,7 +37,8 @@ const busy = ref(false)
 const primaryLabel = computed(() => handle.value?.primary?.label ?? copy.save)
 
 async function save() {
-  const takeover = handle.value?.primary
+  if (!handle.value || handle.value.step !== section.value) return
+  const takeover = handle.value.primary
   if (takeover) return takeover.run()
   if (busy.value) return
   busy.value = true

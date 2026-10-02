@@ -131,7 +131,7 @@ defineExpose<StepHandle>({
         :data-testid="shown ? 'wizardPhoto.photo' : 'wizardPhoto.initials'"
       />
       <span
-        class="absolute -right-xs -bottom-xs flex size-(--size-avatar-sm) items-center justify-center rounded-pill bg-accent text-on-accent ring-4 ring-surface"
+        class="absolute -right-xs -bottom-xs flex size-(--size-avatar-sm) items-center justify-center rounded-pill bg-accent text-on-accent ring-(length:--spacing-xs) ring-surface"
       >
         <WizardIcon name="camera" :size="18" :stroke="1.7" />
       </span>

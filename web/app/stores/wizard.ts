@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { wizardCopy } from '~/copy/wizard'
 import { searchCities, type City } from '~/data/cities'
 import {
   WIZARD_STEPS,
@@ -93,6 +94,14 @@ export const useWizardStore = defineStore('wizard', () => {
   }): Promise<Saved> {
     const profileApi = api()
     if (!profileApi) return NO_BACKEND
+    // Without the catalogue every selection would look retired and be sent
+    // as none, which would unlink them all.
+    if (!weekendsLoaded.value || weekendsError.value) {
+      return {
+        error: weekendsError.value ?? wizardCopy.weekendsGenre.weekendsPending,
+        field: 'weekends',
+      }
+    }
     // Only active weekends can be sent; links to retired ones stay in the
     // database on their own (app/data/README.md, "Weekends").
     const active = new Set(weekends.value.map((w) => w.id))
@@ -161,6 +170,10 @@ export const useWizardStore = defineStore('wizard', () => {
     await profileStore.load()
   }
 
+  function clearCompletion() {
+    completion.value = null
+  }
+
   function reset() {
     weekends.value = []
     weekendsError.value = null
@@ -182,6 +195,7 @@ export const useWizardStore = defineStore('wizard', () => {
     findCities,
     leave,
     afterEdit,
+    clearCompletion,
     reset,
   }
 })

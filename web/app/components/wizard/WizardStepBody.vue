@@ -33,6 +33,9 @@ const view = computed(() => {
 })
 
 defineExpose<StepHandle>({
+  get step() {
+    return props.step
+  },
   save: async () => (inner.value ? await inner.value.save() : false),
   get primary() {
     return inner.value?.primary ?? null

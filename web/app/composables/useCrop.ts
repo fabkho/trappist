@@ -223,6 +223,13 @@ export function useCrop(viewport: () => number) {
     set(zoomAround(state, state.zoom * factor, local(event), image.value, viewport()))
   }
 
+  /** The square changed size (rotation, a resized window): the same crop, scaled along. */
+  function resize(from: number, to: number) {
+    if (!image.value || from <= 0 || to <= 0 || from === to) return
+    const ratio = to / from
+    set(clampPan({ zoom: state.zoom, x: state.x * ratio, y: state.y * ratio }, image.value, to))
+  }
+
   /** The slider: zooms around the square's centre. */
   function setZoom(zoom: number) {
     if (!image.value) return
@@ -249,6 +256,7 @@ export function useCrop(viewport: () => number) {
     onPointerMove,
     onPointerUp,
     onWheel,
+    resize,
     setZoom,
     rect,
     placement,

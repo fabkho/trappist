@@ -42,7 +42,7 @@ defineExpose<StepHandle>({ save })
       :maxlength="BIO_MAX"
       :placeholder="copy.bio.placeholder"
       :aria-invalid="errors.bio ? true : undefined"
-      aria-describedby="wizard-bio-counter wizard-bio-error"
+      :aria-describedby="errors.bio ? 'wizard-bio-counter wizard-bio-error' : 'wizard-bio-counter'"
       autocapitalize="sentences"
       class="w-full resize-none rounded-md bg-surface-lowest px-input-h py-input-v text-body text-ink placeholder:text-ink-faint focus:border-(length:--stroke-focus) focus:border-accent focus:outline-none"
       :class="
@@ -53,9 +53,15 @@ defineExpose<StepHandle>({ save })
       data-testid="wizardBio.text"
     />
     <div class="flex items-start justify-between gap-md">
-      <p id="wizard-bio-error" class="text-caption text-error" data-testid="wizardBio.bioError">
+      <p
+        v-if="errors.bio"
+        id="wizard-bio-error"
+        class="text-caption text-error"
+        data-testid="wizardBio.bioError"
+      >
         {{ errors.bio }}
       </p>
+      <span v-else />
       <p
         id="wizard-bio-counter"
         class="shrink-0 text-caption tabular-nums"

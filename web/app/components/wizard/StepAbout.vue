@@ -91,6 +91,10 @@ async function search() {
 }
 
 function pick(city: City) {
+  // A search still waiting or under way would otherwise reopen the list.
+  clearTimeout(timer)
+  controller?.abort()
+  searching.value = false
   picked.value = { name: city.name, lat: city.lat, lng: city.lng }
   query.value = city.name
   results.value = []
@@ -112,6 +116,11 @@ function onKeydown(event: KeyboardEvent) {
   } else if (event.key === 'Escape') {
     listOpen.value = false
   }
+}
+
+// Options are picked with mousedown prevented, so a blur means she left the field.
+function onBlur() {
+  listOpen.value = false
 }
 
 onBeforeUnmount(() => {
@@ -206,7 +215,7 @@ defineExpose<StepHandle>({ save })
           spellcheck="false"
           enterkeyhint="search"
           aria-autocomplete="list"
-          aria-controls="wizard-city-results"
+          :aria-controls="listOpen ? 'wizard-city-results' : undefined"
           :aria-expanded="listOpen"
           :aria-activedescendant="active >= 0 ? `wizard-city-${active}` : undefined"
           :aria-invalid="errors.city ? true : undefined"
@@ -221,6 +230,8 @@ defineExpose<StepHandle>({ save })
           data-testid="wizardAbout.city"
           @input="onQuery"
           @keydown="onKeydown"
+          @blur="onBlur"
+          @focus="listOpen = results.length > 0"
         />
       </div>
 
@@ -234,7 +245,7 @@ defineExpose<StepHandle>({ save })
           {{ copy.about.citySearching }}
         </p>
         <p
-          v-else-if="searchError"
+          v-if="!searching && searchError"
           class="px-md py-md text-caption text-error"
           role="alert"
           data-testid="wizardAbout.searchError"
@@ -242,14 +253,13 @@ defineExpose<StepHandle>({ save })
           {{ searchError }}
         </p>
         <p
-          v-else-if="results.length === 0"
+          v-else-if="!searching && results.length === 0"
           class="px-md py-md text-caption text-ink-muted"
           role="status"
         >
           {{ copy.about.cityNone }}
         </p>
         <ul
-          v-else
           id="wizard-city-results"
           role="listbox"
           :aria-label="copy.about.cityLabel"

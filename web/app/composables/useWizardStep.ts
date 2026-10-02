@@ -19,6 +19,12 @@ export type StepHandle = {
    * photo step without a photo offers "Foto wählen" instead of "Weiter".
    */
   primary?: { label: string; run: () => void } | null
+  /**
+   * Which step's form this is. While steps slide (out-in), the page's handle
+   * still points at the leaving one for a moment; a tap then must not save
+   * the old form under the new step's name.
+   */
+  step?: PassableStep
 }
 
 /** The six steps with a screen of their own, in order; `done` follows. */

@@ -88,6 +88,7 @@ export const wizardCopy = {
     weekendsLabel: 'Wochenenden',
     weekendsMissing: 'Wähle mindestens ein Wochenende aus.',
     weekendsNone: 'Gerade ist kein Wochenende eingetragen. Frag die Organisatorin.',
+    weekendsPending: 'Die Wochenenden laden noch. Bitte versuch es gleich noch einmal.',
     genreLabel: 'Lieblingsgenre',
     genreMissing: 'Bitte wähle ein Genre aus.',
     otherLabel: 'Dein Genre',
