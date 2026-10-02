@@ -35,10 +35,13 @@ test('a new address signs up with an invite code and ends up signed in', async (
   await expect(page).toHaveURL(/\/verify$/)
   await page.getByTestId('verify.code').fill(await readMailedCode(email))
 
-  await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByTestId('home.signedInAs')).toContainText(email)
+  // A new member's profile is empty, so the gate sends her to the wizard
+  // (e2e/shell.spec.ts); the wizard itself is covered by its own flow.
+  await expect(page).toHaveURL(/\/profil\/assistent/)
 
-  await page.getByTestId('home.signOut').click()
+  await page.goto('/profil/einstellungen')
+  await expect(page.getByTestId('settings.email')).toHaveText(email)
+  await page.getByTestId('settings.signOut').click()
   await expect(page).toHaveURL(/\/sign-in$/)
 })
 
@@ -56,8 +59,9 @@ test('a member signs in on a phone that has never seen her', async ({ page }) =>
 
   await page.getByTestId('verify.code').fill(await readMailedCode(member.email))
 
-  await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByTestId('home.signedInAs')).toContainText(member.email)
+  await expect(page).toHaveURL(/\/profil\/assistent/)
+  await page.goto('/profil/einstellungen')
+  await expect(page.getByTestId('settings.email')).toHaveText(member.email)
 })
 
 test('a mistyped code is refused and the field is cleared for another go', async ({ page }) => {
