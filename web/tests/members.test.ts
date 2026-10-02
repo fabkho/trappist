@@ -1,0 +1,177 @@
+import { beforeAll, describe, expect, it } from 'vitest'
+import { createMembers, MEMBER_UNAVAILABLE, type MapMember } from '@/data/members'
+import { ageFrom, createProfile } from '@/data/profile'
+import { completeMember, FREIBURG, signUpMember, type CompletedProfile, type Member } from './support/member'
+import { tinyJpeg } from './support/photo'
+
+/**
+ * The map and the profile sheet, through the data layer the screens use
+ * (#10–#13): who is on the map for whom, what a marker carries, and what the
+ * sheet shows of a member — never anything of her account. Nothing here counts
+ * the members: the local database holds others (the seed, manual testing).
+ */
+
+const KM_PER_DEGREE = 111.32
+
+/** Rough distance in km, good enough to say "within the jitter". */
+function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const dLat = (a.lat - b.lat) * KM_PER_DEGREE
+  const dLng = (a.lng - b.lng) * KM_PER_DEGREE * Math.cos((a.lat * Math.PI) / 180)
+  return Math.hypot(dLat, dLng)
+}
+
+describe('the map', () => {
+  let ida: Member
+  let berit: Member
+  let nora: Member
+  let beritFilled: CompletedProfile
+
+  beforeAll(async () => {
+    ida = await signUpMember('Ida Testerin')
+    berit = await signUpMember('Berit Beispiel')
+    nora = await signUpMember('Nora Neu')
+    await completeMember(ida)
+    beritFilled = await completeMember(berit)
+  })
+
+  const find = (list: MapMember[], id: string) => list.find((m) => m.id === id)
+
+  it('shows a complete member another complete member, with what a marker needs', async () => {
+    const { data, error } = await createMembers(ida.client).listMapMembers()
+    expect(error).toBeNull()
+    const marker = find(data!, berit.id)!
+
+    expect(marker).toEqual({
+      id: berit.id,
+      name: 'Berit Beispiel',
+      age: ageFrom(beritFilled.birthYear),
+      city: FREIBURG.name,
+      lat: expect.any(Number),
+      lng: expect.any(Number),
+      avatarUrl: null,
+      weekendIds: [beritFilled.weekendId],
+      isMe: false,
+    })
+  })
+
+  it('puts her pin near her city, never on its centre', async () => {
+    const { data } = await createMembers(ida.client).listMapMembers()
+    const marker = find(data!, berit.id)!
+    expect(kmBetween(marker, FREIBURG)).toBeLessThanOrEqual(2.05)
+    expect([marker.lat, marker.lng]).not.toEqual([FREIBURG.lat, FREIBURG.lng])
+  })
+
+  it('shows her herself, marked as herself, and only herself so', async () => {
+    const { data } = await createMembers(ida.client).listMapMembers()
+    expect(find(data!, ida.id)?.isMe).toBe(true)
+    expect(data!.filter((m) => m.isMe).map((m) => m.id)).toEqual([ida.id])
+  })
+
+  it('leaves a member who has not finished off everybody’s map', async () => {
+    const { data } = await createMembers(ida.client).listMapMembers()
+    expect(find(data!, nora.id)).toBeUndefined()
+  })
+
+  it('shows a member who has not finished nobody, not even herself', async () => {
+    expect(await createMembers(nora.client).listMapMembers()).toEqual({ data: [], error: null })
+  })
+
+  it('carries her photo, versioned like her own profile’s', async () => {
+    const own = createProfile(berit.client)
+    const uploaded = await own.uploadAvatar(tinyJpeg())
+    expect(uploaded.error).toBeNull()
+    try {
+      const { data } = await createMembers(ida.client).listMapMembers()
+      const ownUrl = (await own.getOwnProfile()).data!.avatarUrl
+      expect(find(data!, berit.id)!.avatarUrl).toBe(ownUrl)
+      expect((await createMembers(ida.client).getMemberProfile(berit.id)).data!.avatarUrl).toBe(ownUrl)
+    } finally {
+      await own.removeAvatar()
+    }
+  })
+
+  it('opens both ways the moment she finishes', async () => {
+    await completeMember(nora)
+    const seen = await createMembers(ida.client).listMapMembers()
+    expect(find(seen.data!, nora.id)?.isMe).toBe(false)
+    const sees = await createMembers(nora.client).listMapMembers()
+    expect(find(sees.data!, ida.id)).toBeDefined()
+    expect(find(sees.data!, nora.id)?.isMe).toBe(true)
+  })
+})
+
+describe('the profile sheet', () => {
+  let ida: Member
+  let berit: Member
+  let nora: Member
+  let beritFilled: CompletedProfile
+
+  beforeAll(async () => {
+    ida = await signUpMember('Ida Testerin')
+    berit = await signUpMember('Berit Beispiel')
+    nora = await signUpMember('Nora Neu')
+    await completeMember(ida)
+    beritFilled = await completeMember(berit, {
+      genres: ['lyrik', 'andere'],
+      genreOther: 'Briefromane',
+      hate: [{ title: 'Ulysses', author: 'James Joyce' }, { title: 'Moby Dick' }],
+      bio: 'Ich lese am liebsten laut vor.',
+    })
+  })
+
+  it('shows everything the sheet draws, in the shape ProfileBody takes', async () => {
+    const { data, error } = await createMembers(ida.client).getMemberProfile(berit.id)
+    expect(error).toBeNull()
+    expect(data).toEqual({
+      id: berit.id,
+      name: 'Berit Beispiel',
+      age: ageFrom(beritFilled.birthYear),
+      city: FREIBURG.name,
+      avatarUrl: null,
+      weekendTitles: [beritFilled.weekendTitle],
+      genres: ['lyrik', 'andere'],
+      genreOther: 'Briefromane',
+      topBooks: beritFilled.top,
+      hateBooks: beritFilled.hate,
+      bio: 'Ich lese am liebsten laut vor.',
+    })
+  })
+
+  it('carries nothing of her account and no way to reach her', async () => {
+    const { data } = await createMembers(ida.client).getMemberProfile(berit.id)
+    // An allow-list: anything added to the sheet has to be considered here first.
+    expect(Object.keys(data!).sort()).toEqual([
+      'age',
+      'avatarUrl',
+      'bio',
+      'city',
+      'genreOther',
+      'genres',
+      'hateBooks',
+      'id',
+      'name',
+      'topBooks',
+      'weekendTitles',
+    ])
+    expect(JSON.stringify(data)).not.toContain(berit.email)
+  })
+
+  it('does not open for a member who has not finished, nor to her', async () => {
+    expect(await createMembers(ida.client).getMemberProfile(nora.id)).toEqual({
+      data: null,
+      error: MEMBER_UNAVAILABLE,
+    })
+    expect(await createMembers(nora.client).getMemberProfile(berit.id)).toEqual({
+      data: null,
+      error: MEMBER_UNAVAILABLE,
+    })
+  })
+
+  it('reads an unknown or malformed id as nobody', async () => {
+    const members = createMembers(ida.client)
+    expect((await members.getMemberProfile('00000000-0000-4000-8000-000000000000')).error).toBe(
+      MEMBER_UNAVAILABLE,
+    )
+    expect((await members.getMemberProfile('not-an-id')).error).toBe(MEMBER_UNAVAILABLE)
+  })
+})

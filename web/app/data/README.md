@@ -10,6 +10,8 @@ back and turns refusals into German. Screens never import from here directly —
 | `createSupabaseClient.ts` | The one client configuration (app and tests). |
 | `auth.ts` | `createAuth(client)`: email code sign-in/up, `translateAuthError`. |
 | `profile.ts` | `createProfile(client)`: the profile wizard, profile tab and gate; pure helpers. |
+| `members.ts` | `createMembers(client)`: the map's markers and one member's profile sheet. |
+| `connections.ts` | `createConnections(client)`: connect requests (ask, answer, withdraw, state), `translateConnectionError`. |
 | `cities.ts` | `searchCities(query, fetchImpl?, opts)`: city search, Geoapify with Photon as fallback. |
 | `checks.ts` | The database's rules, checked on the device before the wizard queues a write. |
 | `draft.ts` | The wizard's draft on the device: per-step answers until the database confirms them. |
@@ -46,7 +48,7 @@ completeProfile(): Promise<Completion>              // { completedAt } or { erro
 Pure, no client needed: `resumeStep(profile)`, `stepIsFilled(step, profile)`, `ageFrom(birthYear)`,
 `birthYearRange()` (`{ earliest, latest }` for the picker), `explainProfileError(message)` /
 `translateProfileError(message)`, `parseMissing(message)`, `avatarPublicUrl(client, path, version?)`
-(for other members' photos on the map later), and the constants `WIZARD_STEPS`, `GENRES`, `GENRES_MAX`,
+(`members.ts` uses it for other members' photos), and the constants `WIZARD_STEPS`, `GENRES`, `GENRES_MAX`,
 `BIO_MAX`, `GENRE_OTHER_MAX`, `BOOK_TITLE_MAX`, `BOOK_AUTHOR_MAX`, `BOOKS_PER_LIST`,
 `NAME_MIN`/`NAME_MAX` for counters and `maxlength`.
 
@@ -107,6 +109,88 @@ or WebP up to 2 MB (storage refuses others: "Bitte wähle ein Foto im Format JPE
 Foto ist zu groß. Es darf höchstens 2 MB haben."). Always stored at `{user_id}/avatar.jpg`, replacing
 the previous one. `avatarUrl` is the public URL plus `?v=<updated_at>`, so a replaced photo is not
 served from a cache. Without a photo, `initialsAvatar(userId, name)` gives `{ initials, fill }`.
+
+## `createMembers(client)` — other members, on the map and in the sheet
+
+Who may see whom is one rule in the database, `member_visible(id)`: both profiles complete (blocks,
+#19, join there and nowhere else; the gate policies on `profiles`, `books`, `profile_weekends` use it
+too). An admin is no exception here: the map is the members' view, not an admin view.
+
+```ts
+const members = createMembers(useBackend()!)
+
+listMapMembers(): Promise<Loaded<MapMember[]>>        // one call (rpc map_members), sorted by name
+getMemberProfile(id): Promise<Loaded<MemberProfile>>  // rpc member_profile; MEMBER_UNAVAILABLE if not visible
+```
+
+- **`MapMember`** `{ id, name, age, city, lat, lng, avatarUrl, weekendIds, isMe }`: every member she
+  may see, **herself included** (`isMe: true`, exactly one). `lat`/`lng` are the stored jittered pin.
+  `weekendIds` are all her links, retired weekends too: the weekend filter offers active weekends
+  (`listActiveWeekends`), so a retired id just matches no chip. `avatarUrl` is versioned like
+  `getOwnProfile`'s; null → `initialsAvatar(id, name)`. A member whose own profile is not complete
+  gets `[]` — nobody, herself included (the map is locked for her anyway).
+- **`MemberProfile`** `{ id, name, age, city, avatarUrl, weekendTitles, genres, genreOther, topBooks,
+  hateBooks, bio }`: what the sheet shows (spec 4.3). Never a phone number (there is none) or anything
+  from `accounts`, no pin. `weekendTitles` come from the catalogue, newest first, retired weekends
+  included. Somebody she may not see (unfinished, unknown, a malformed id; later blocked) reads the
+  same: `error: MEMBER_UNAVAILABLE` ("Dieses Profil ist gerade nicht zu sehen.").
+- **Into `components/profile/ProfileBody.vue`:** `weekends` ← `weekendTitles`, `genres` ←
+  `genreNames(genres, genreOther)` (`app/copy/genres.ts`), `top` ← `topBooks`, `hate` ← `hateBooks`,
+  `about` ← `bio`. The sheet's head: `name`, `avatarUrl` (or initials), meta `` `${age} · ${city}` ``
+  as on Mein Profil.
+
+## `createConnections(client)` — connect requests
+
+Every call resolves to `Loaded<Connection>`, `Connection = { state, id }`: the state the button shows
+next and the id to act on it with (null for `none`), or a German sentence.
+
+```ts
+const connections = createConnections(useBackend()!)
+
+state(memberId): Promise<Loaded<Connection>>             // rpc connection_state
+request(memberId): Promise<Loaded<Connection>>           // rpc request_connection → requested
+respond(connectionId, accept): Promise<Loaded<Connection>> // rpc respond_connection → connected | none
+withdraw(connectionId): Promise<Loaded<Connection>>      // rpc withdraw_connection → none
+```
+
+| `state` | Means | Button (docs/DESIGN.md §7) | `id` for |
+|---|---|---|---|
+| `none` | nothing between them | Verbinden → `request` | — |
+| `requested` | she asked, no answer | Angefragt → confirm → `withdraw(id)` | withdraw |
+| `incoming` | the other one asked her | Annehmen / Ablehnen → `respond(id, true/false)` | answering |
+| `connected` | accepted | Nachricht | M3's conversation |
+
+**A decline is never revealed.** To the member who asked, a declined request is `requested` forever:
+asking again is refused like any waiting request ("Deine Anfrage ist schon unterwegs."), she can
+withdraw it (→ `none`), and asking once more after that "works" (→ `requested`, new id) but reaches
+nobody. The member who declined sees `none` and may ask herself later: that turns the old row into a
+fresh pending request in her direction. So nobody is asked twice by the same member after a no, and
+the no is never seen. The raw table hides it too: the two members may select only `id`,
+`requester_id`, `addressee_id`, `created_at` of their own row (not `status`), and a declined request
+she withdrew is gone for her like a deleted one.
+
+Rules, all the database's: both complete and visible to each other, not herself, one row per pair;
+only the addressee answers, only while pending; only the requester withdraws; **20 requests per
+24 hours** per member (`CONNECTION_REQUESTS_PER_DAY`), counted as sent — withdrawing does not give
+one back. After a refusal about the pair (already asked, asked by her, connected) call `state()`
+again; the button was out of date.
+
+`translateConnectionError(message)`, by key:
+
+| Key | Sentence |
+|---|---|
+| `connection_self` | Mit dir selbst kannst du dich nicht verbinden. |
+| `connection_profile_incomplete` | Verbinden kannst du dich, sobald dein Profil vollständig ist. |
+| `connection_member_unavailable` | Dieses Mitglied ist gerade nicht zu erreichen. |
+| `connection_already_requested` | Deine Anfrage ist schon unterwegs. |
+| `connection_already_connected` | Ihr seid schon verbunden. |
+| `connection_incoming_pending` | Sie hat dich schon angefragt. Du kannst ihre Anfrage annehmen. |
+| `connection_rate_limited` | Du hast in den letzten 24 Stunden schon 20 Anfragen geschickt. Bitte versuch es später noch einmal. |
+| `connection_not_found` | Diese Anfrage gibt es nicht mehr. |
+| `connection_not_pending` | Diese Anfrage ist schon beantwortet. |
+| `connection_answer_required` | Bitte nimm die Anfrage an oder lehne sie ab. |
+
+Anything else (offline, session expired, unexplained) is `translateProfileError`'s sentence.
 
 ## `initialsAvatar(userId, name)`
 
@@ -190,7 +274,8 @@ initials, every German sentence, what is retried), `cities.test.ts` (stub `fetch
 fallback and Photon; `GEOAPIFY_KEY=…` adds one call to the real Geoapify, `PHOTON_LIVE=1` one to the
 real Photon), `save-queue.test.ts` (order, retry and backoff, a reload, refusals; fake clock),
 `draft.test.ts` (the draft and the device's checks), `privacy.test.ts` (what members see of each
-other, the gate). The fixture `completeMember(member)` in `tests/support/member.ts` walks the required wizard through this layer.
+other, the gate), `members.test.ts` (the map and the sheet through the gate), `connections.test.ts`
+(ask, answer, decline unseen, withdraw, the limit) and `connection-rules.test.ts` (every sentence). The fixture `completeMember(member)` in `tests/support/member.ts` walks the required wizard through this layer.
 
 Local stack, one trap: `supabase db reset` from a worktree without the main checkout's pinned
 versions (`supabase/.temp/{storage,postgres,gotrue,rest}-version`, `storage-migration`; gitignored)
