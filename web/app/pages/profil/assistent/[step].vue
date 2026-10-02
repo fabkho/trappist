@@ -83,7 +83,9 @@ watch(
 )
 
 const optional = computed(() => WIZARD_OPTIONAL_STEPS.has(step.value))
-const primaryLabel = computed(() => handle.value?.primary?.label ?? copy.next)
+const primaryLabel = computed(
+  () => handle.value?.primary?.label ?? (step.value === 'bio' ? copy.finish : copy.next),
+)
 const tertiaryLabel = computed(() => {
   if (optional.value) return copy.skip
   return stepBefore(step.value) ? copy.back : null

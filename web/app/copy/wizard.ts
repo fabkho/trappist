@@ -12,6 +12,8 @@ export const wizardCopy = {
   progress: (step: number, total: number) => `Schritt ${step} von ${total}`,
   back: 'Zurück',
   next: 'Weiter',
+  /** The last step's button: it completes the profile instead of moving on. */
+  finish: 'Fertig',
   skip: 'Überspringen',
   save: 'Speichern',
   loadFailed: 'Dein Profil konnte nicht geladen werden.',
