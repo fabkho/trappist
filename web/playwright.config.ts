@@ -16,6 +16,14 @@ export default defineConfig({
     // WebKit is closest to Safari on iPhone, where most members will be.
     browserName: 'webkit',
   },
+  // The map and the sheet flows both sign in the seeded dev account by email code. Run side by
+  // side, the second code request for the same address is refused as too soon, so the sheet waits
+  // for the map; everything else (fresh members per test) keeps running in parallel.
+  projects: [
+    { name: 'flows', testIgnore: /(map|sheet)\.spec\.ts$/ },
+    { name: 'dev-account-map', testMatch: /map\.spec\.ts$/ },
+    { name: 'dev-account-sheet', testMatch: /sheet\.spec\.ts$/, dependencies: ['dev-account-map'] },
+  ],
   webServer: {
     // nuxt itself, not `pnpm dev`: stopping pnpm leaves nuxt running in its own
     // process group, holding the port, and the run never exits.

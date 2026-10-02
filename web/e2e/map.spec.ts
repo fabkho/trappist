@@ -27,25 +27,26 @@ const KATHARINA = { id: seedId(8), label: 'Katharina Fischer, Dresden' }
 const PAULA = { id: seedId(10), label: 'Paula Neumann, Bremen' }
 
 /**
- * Signs the dev account in through the form. Another checkout may be signing
- * her in at the same moment, and a newer code replaces hers: then try again.
+ * Signs the dev account in through the form. Another checkout, or the sheet suite running in
+ * parallel, may be signing her in at the same moment: the code request can then be refused for
+ * coming too soon after theirs, or a newer code can replace hers. Either way: wait, then try again.
  */
 async function signIn(page: Page) {
   for (let attempt = 1; ; attempt++) {
-    await emailCooldown()
-    const before = await mailCount(DEV)
-    await page.goto('/sign-in')
-    await page.getByTestId('signIn.email').fill(DEV)
-    await page.getByTestId('signIn.submit').click()
-    await expect(page).toHaveURL(/\/verify$/)
-    for (let i = 0; i < 50 && (await mailCount(DEV)) === before; i++) await sleep(200)
-    await page.getByTestId('verify.code').fill(await readMailedCode(DEV))
     try {
+      await emailCooldown()
+      const before = await mailCount(DEV)
+      await page.goto('/sign-in')
+      await page.getByTestId('signIn.email').fill(DEV)
+      await page.getByTestId('signIn.submit').click()
+      await expect(page).toHaveURL(/\/verify$/, { timeout: 10_000 })
+      for (let i = 0; i < 50 && (await mailCount(DEV)) === before; i++) await sleep(200)
+      await page.getByTestId('verify.code').fill(await readMailedCode(DEV))
       await expect(page).toHaveURL(/\/karte$/, { timeout: 10_000 })
       return
     } catch (error) {
-      if (attempt >= 3) throw error
-      await sleep(1_000 + Math.random() * 2_000)
+      if (attempt >= 4) throw error
+      await sleep(2_000 + Math.random() * 3_000)
     }
   }
 }
@@ -89,6 +90,8 @@ test.describe('Karte', () => {
   test.describe.configure({ mode: 'serial' })
 
   test.beforeAll(async ({ browser }) => {
+    // Signing in may have to wait out the email cooldown of a parallel sign-in of the same account.
+    test.setTimeout(180_000)
     // The suite's `storageState` applies to this context too: start it signed out.
     writeFileSync(SESSION, JSON.stringify({ cookies: [], origins: [] }))
     const context = await browser.newContext()
@@ -206,6 +209,31 @@ test.describe('Karte', () => {
       await page.goto('/karte')
       await page.getByTestId('karte.markerMe').click()
       await expect(page).toHaveURL(/\/profil$/)
+    })
+
+    // The whole of M2 in one go: a face on the map opens her sheet, and the request goes out from there.
+    // Withdrawn again at the end, so the seed's states stay as they are for the other flows.
+    test('a face on the map opens her sheet, and a request goes out from it', async ({ page }) => {
+      await openKarte(page)
+      await marker(page, LENA.label).click()
+      await expect(page.getByTestId('member.sheet')).toBeVisible()
+      await expect(page.getByTestId('member.name')).toHaveText('Lena Schmidt')
+      await expect(page.getByTestId('member.actions')).toHaveAttribute('data-state', 'none')
+
+      await page.getByTestId('member.connect').click()
+      await expect(page.getByTestId('member.actions')).toHaveAttribute('data-state', 'requested')
+      await expect(page.getByTestId('member.requestedButton')).toHaveText('Angefragt')
+
+      // Still requested after the sheet is closed and the face tapped again: it reached the database.
+      await page.keyboard.press('Escape')
+      await expect(page.getByTestId('member.sheet')).toHaveCount(0)
+      await expect(page).toHaveURL(/\/karte$/)
+      await marker(page, LENA.label).click()
+      await expect(page.getByTestId('member.actions')).toHaveAttribute('data-state', 'requested')
+
+      await page.getByTestId('member.requestedButton').click()
+      await page.getByTestId('member.withdrawConfirm').click()
+      await expect(page.getByTestId('member.actions')).toHaveAttribute('data-state', 'none')
     })
 
     test('"Zu meinem Ort" flies to her own face', async ({ page }) => {

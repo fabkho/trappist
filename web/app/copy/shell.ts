@@ -39,11 +39,6 @@ export const shell = {
     retry: 'Erneut laden',
   },
 
-  karte: {
-    title: 'Die Karte kommt bald',
-    text: 'Hier siehst du bald, wer von den Wochenenden wo zu Hause ist.',
-  },
-
   inbox: {
     heading: 'Inbox',
     title: 'Noch nichts los',
