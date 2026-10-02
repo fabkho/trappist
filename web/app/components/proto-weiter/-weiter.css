@@ -1,0 +1,77 @@
+/* Dev-only prototype (`/prototype/weiter`): what every "Weiter" variant shares.
+   The primary button of docs/DESIGN.md §6 — accent pill, 50 high, full width,
+   no border — and the press of docs/MOTION.md: 8 % ink over `quick`.
+   Every duration is multiplied by `--k` (1 / the speed slider). */
+
+.pw-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--size-button);
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-family: var(--font-sans);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  isolation: isolate;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.pw-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* The 8 % ink overlay of a press. */
+.pw-press {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+  background: var(--color-ink);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity calc(var(--duration-quick) * var(--k)) ease-out;
+}
+.pw-press[data-on='true'] {
+  opacity: 0.08;
+}
+
+/* A layer that fills the button and centres what it holds. */
+.pw-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.pw-spin {
+  animation: pw-spin calc(900ms * var(--k)) linear infinite;
+}
+@keyframes pw-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Crossfade (MOTION.md): entrances `standard` ease-out, exits `quick`. */
+.pw-x-enter-active {
+  transition: opacity calc(var(--duration-standard) * var(--k)) ease-out;
+}
+.pw-x-leave-active {
+  transition: opacity calc(var(--duration-quick) * var(--k)) ease-in;
+}
+.pw-x-enter-from,
+.pw-x-leave-to {
+  opacity: 0;
+}
