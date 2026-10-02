@@ -479,3 +479,161 @@ test.describe('the connect action, between members of the test', () => {
     await expect(page.getByTestId('member.error')).toHaveCount(0)
   })
 })
+
+// ------------------------------------------------------------------ funkeln
+
+/**
+ * "Funkeln" (docs/MOTION.md): the motion of the connect pill. The sparks are in
+ * the page only while they fly, so whether any were ever made is counted from
+ * the moment the sheet is open.
+ *
+ * With `FUNKELN_SHOTS=<dir>` the flows also leave frame sequences there.
+ */
+const FRAMES = process.env.FUNKELN_SHOTS
+
+async function countSparks(page: Page) {
+  await page.evaluate(() => {
+    const w = window as { __sparks?: number }
+    w.__sparks = 0
+    new MutationObserver((records) => {
+      for (const record of records)
+        for (const node of record.addedNodes)
+          if (node instanceof Element && node.matches('[data-testid="member.spark"]')) w.__sparks = (w.__sparks ?? 0) + 1
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+}
+const sparksMade = (page: Page) => page.evaluate(() => (window as { __sparks?: number }).__sparks ?? 0)
+
+/** The sheet at medium, frame after frame for `ms`, as fast as the browser hands them out. */
+async function frames(page: Page, name: string, ms = 1600) {
+  if (!FRAMES) return
+  const viewport = page.viewportSize()!
+  const top = (await page.getByTestId('member.grabber').locator('..').boundingBox())!.y
+  const clip = { x: 0, y: top, width: viewport.width, height: viewport.height - top }
+  const start = Date.now()
+  for (let i = 0; Date.now() - start < ms; i++) {
+    await page.screenshot({ path: `${FRAMES}/${name}-${String(i).padStart(2, '0')}.png`, clip })
+  }
+}
+
+/** The pill's resting look: which label shows. */
+const shownLabel = (page: Page) =>
+  page.evaluate(() => {
+    const labels = [...document.querySelectorAll<HTMLElement>('.funkeln-label')]
+    return labels.filter((el) => Number(getComputedStyle(el).opacity) > 0.99).map((el) => el.textContent?.trim())
+  })
+
+test.describe('Funkeln, the connect pill in motion', () => {
+  test('Verbinden: sparks rise and are gone, the pill ends at Angefragt', async ({ page }) => {
+    const [ada, bea] = [await fresh('Ada Funkelt'), await fresh('Bea Bekommt')]
+    await signInAs(page, ada.email)
+    await openSheet(page, bea.id, 'Bea Bekommt')
+    await countSparks(page)
+
+    await page.getByTestId('member.connect').click()
+    await expect(page.getByTestId('member.spark')).toHaveCount(7)
+    await expect(actions(page)).toHaveAttribute('data-state', 'requested')
+    await frames(page, 'request')
+    // Gone after the flight (1.3 s, the last one 0.4 s later).
+    await expect(page.getByTestId('member.spark')).toHaveCount(0, { timeout: 4000 })
+    expect(await sparksMade(page)).toBe(7)
+    await expect(page.getByTestId('member.requestedButton')).toHaveText('Angefragt')
+    await expect.poll(() => shownLabel(page)).toEqual(['Angefragt'])
+    await expect.poll(async () => (await createConnections(bea.client).state(ada.id)).data?.state).toBe('incoming')
+
+    // Taking it back: the calm way, no spark.
+    await countSparks(page)
+    await page.getByTestId('member.requestedButton').click()
+    await page.getByTestId('member.withdrawConfirm').click()
+    await frames(page, 'withdraw', 1000)
+    await expect(actions(page)).toHaveAttribute('data-state', 'none')
+    await expect.poll(() => shownLabel(page)).toEqual(['Verbinden'])
+    expect(await sparksMade(page)).toBe(0)
+  })
+
+  test('with Reduce Motion it is a crossfade: not one spark', async ({ browser }) => {
+    const [cara, dora] = [await fresh('Cara Ruhig'), await fresh('Dora Ruhig')]
+    const context = await browser.newContext({ ...test.info().project.use, reducedMotion: 'reduce' })
+    const page = await context.newPage()
+    try {
+      await signInAs(page, cara.email)
+      await openSheet(page, dora.id, 'Dora Ruhig')
+      await countSparks(page)
+      await page.getByTestId('member.connect').click()
+      await frames(page, 'calm-request', 800)
+      await expect(actions(page)).toHaveAttribute('data-state', 'requested')
+      await expect.poll(() => shownLabel(page)).toEqual(['Angefragt'])
+      await sleep(1500)
+      expect(await sparksMade(page)).toBe(0)
+    } finally {
+      await context.close()
+    }
+  })
+
+  test('a refusal on the way turns it back to Verbinden, with the sentence', async ({ page }) => {
+    const [eva, fia] = [await fresh('Eva Abgewiesen'), await fresh('Fia Fern')]
+    await signInAs(page, eva.email)
+    await openSheet(page, fia.id, 'Fia Fern')
+    // Refused the way the database refuses, half a second in: mid-flight.
+    await page.route('**/rest/v1/rpc/request_connection', async (route) => {
+      await sleep(500)
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify({ code: 'P0001', message: 'connection_rate_limited', details: null, hint: null }),
+      })
+    })
+    await countSparks(page)
+    await page.getByTestId('member.connect').click()
+    await expect(page.getByTestId('member.spark').first()).toBeAttached()
+    await frames(page, 'error', 1400)
+    await expect(page.getByTestId('member.error')).toContainText('Du hast in den letzten 24 Stunden schon 20 Anfragen geschickt.')
+    await expect(actions(page)).toHaveAttribute('data-state', 'none')
+    await expect(page.getByTestId('member.connect')).toBeVisible()
+    await expect(page.getByTestId('member.spark')).toHaveCount(0)
+    await expect.poll(() => shownLabel(page)).toEqual(['Verbinden'])
+    expect(await sparksMade(page)).toBe(7)
+  })
+
+  test('Annehmen: the pill fills, three sparks rise, and it is Nachricht', async ({ page }) => {
+    const [gina, hede] = [await fresh('Gina Fragt'), await fresh('Hede Nimmt')]
+    expect((await createConnections(gina.client).request(hede.id)).error).toBeNull()
+    await signInAs(page, hede.email)
+    await openSheet(page, gina.id, 'Gina Fragt')
+    await expect(actions(page)).toHaveAttribute('data-state', 'incoming')
+    await countSparks(page)
+
+    await page.getByTestId('member.accept').click()
+    await expect(actions(page)).toHaveAttribute('data-state', 'connected')
+    await frames(page, 'accept', 1400)
+    await expect(page.getByTestId('member.spark')).toHaveCount(0, { timeout: 4000 })
+    expect(await sparksMade(page)).toBe(3)
+    await expect(page.getByTestId('member.message')).toHaveText('Nachricht')
+    await expect.poll(() => shownLabel(page)).toEqual(['Nachricht'])
+    await expect.poll(async () => (await createConnections(gina.client).state(hede.id)).data?.state).toBe('connected')
+  })
+
+  test('her yes, found while the sheet is open: Angefragt becomes Nachricht with the three sparks', async ({ page }) => {
+    const [ina, jule] = [await fresh('Ina Wartet'), await fresh('Jule Sagt Ja')]
+    await signInAs(page, ina.email)
+    await openSheet(page, jule.id, 'Jule Sagt Ja')
+    await page.getByTestId('member.connect').click()
+    const hers = createConnections(jule.client)
+    await expect.poll(async () => (await hers.state(ina.id)).data?.state).toBe('incoming')
+    // She says yes while Ina still looks at "Angefragt".
+    const pending = await hers.state(ina.id)
+    expect((await hers.respond(pending.data!.id!, true)).error).toBeNull()
+    await expect(page.getByTestId('member.spark')).toHaveCount(0, { timeout: 4000 })
+
+    // Ina wants to take it back; the database says it is answered, and the state read again is hers.
+    await countSparks(page)
+    await page.getByTestId('member.requestedButton').click()
+    await page.getByTestId('member.withdrawConfirm').click()
+    await expect(actions(page)).toHaveAttribute('data-state', 'connected')
+    await frames(page, 'her-yes', 1400)
+    await expect(page.getByTestId('member.message')).toBeVisible()
+    await expect.poll(() => sparksMade(page)).toBe(3)
+    await expect.poll(() => shownLabel(page)).toEqual(['Nachricht'])
+  })
+})
