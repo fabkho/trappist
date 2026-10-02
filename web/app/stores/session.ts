@@ -1,6 +1,7 @@
 import type { User } from '@supabase/supabase-js'
 import { defineStore } from 'pinia'
 import { createAuth, translateAuthError, type Auth } from '~/data/auth'
+import { useProfileStore } from '~/stores/profile'
 
 export type SessionStatus = 'loading' | 'signedOut' | 'signedIn'
 
@@ -94,6 +95,10 @@ export const useSessionStore = defineStore('session', () => {
 
   /** The one way the signed-in state changes, wherever the news comes from. */
   function adopt(next: User | null) {
+    // Signing out, or someone else signing in on this phone: whatever the
+    // profile store holds belongs to the previous member and must not be shown
+    // (or gate-checked) for the next one.
+    if (!next || next.id !== user.value?.id) useProfileStore().reset()
     user.value = next
     status.value = next ? 'signedIn' : 'signedOut'
     if (next) clearPending()

@@ -28,9 +28,11 @@ export default defineNuxtConfig({
     },
   },
 
-  // Filled from NUXT_PUBLIC_SUPABASE_URL / NUXT_PUBLIC_SUPABASE_ANON_KEY (.env).
+  // Filled from NUXT_PUBLIC_SUPABASE_URL / NUXT_PUBLIC_SUPABASE_ANON_KEY and
+  // NUXT_PUBLIC_GEOAPIFY_KEY (.env). Without the Geoapify key the city search
+  // falls back to Photon (slow, but it works).
   runtimeConfig: {
-    public: { supabaseUrl: '', supabaseAnonKey: '' },
+    public: { supabaseUrl: '', supabaseAnonKey: '', geoapifyKey: '' },
   },
 
   // Installable from the home screen; required for Web Push on iOS (16.4+).

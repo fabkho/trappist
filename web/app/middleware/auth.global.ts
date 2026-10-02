@@ -1,19 +1,44 @@
+import { useProfileStore } from '~/stores/profile'
 import { useSessionStore } from '~/stores/session'
+import { useWizardStore } from '~/stores/wizard'
 
 /** The only screens a signed-out member may see (spec 6). */
 const AUTH_ROUTES = ['/sign-in', '/sign-up', '/verify']
 
+/** Where an unfinished profile is sent: the wizard resumes itself from there. */
+const WIZARD = '/profil/assistent'
+
 /**
- * Everything else is behind the code. The profile gate (map and inbox locked
- * until the wizard is finished, spec 4.1 U5) is a separate step and arrives
- * with the wizard (#5).
+ * Everything but the auth screens is behind the code (spec 6), and for a signed
+ * in member there is a second step, the profile gate (spec 4.1 U5, #5):
+ *
+ * - Signing in, and `/`, lead somewhere depending on the profile: unfinished →
+ *   the wizard, finished → Karte.
+ * - `/karte` and `/inbox` are not redirected for an unfinished profile; they
+ *   draw their locked state (`ShellGate`), so she sees what she is missing.
+ *   Mein Profil, Einstellungen and the wizard are open to everyone signed in.
+ *
+ * The profile is loaded once per session here (`ensureLoaded`); the gate reads
+ * the store, so when the wizard's `load()` flips `isComplete` the locked
+ * screens open without a reload.
  */
-export default defineNuxtRouteMiddleware((to) => {
+export default defineNuxtRouteMiddleware(async (to) => {
   const session = useSessionStore()
   const isAuthRoute = AUTH_ROUTES.includes(to.path)
 
   if (session.status === 'signedIn') {
-    return isAuthRoute ? navigateTo('/') : undefined
+    // Every way in lands here first, a relaunch at /karte included, so the gate
+    // always has a profile to read. One that cannot be loaded is no reason to
+    // lock her out: Karte shows the error with a retry.
+    const profile = useProfileStore()
+    await profile.ensureLoaded()
+    // Wizard answers still waiting on this device (a reload, a killed app)
+    // are sent from here on, whichever screen she opens.
+    useWizardStore().attach()
+
+    if (!isAuthRoute && to.path !== '/') return
+    const unfinished = profile.profile != null && !profile.isComplete
+    return navigateTo(unfinished ? WIZARD : '/karte', { replace: true })
   }
 
   // A code is in the air and the app was relaunched at the start URL: carry on

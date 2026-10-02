@@ -1,0 +1,67 @@
+<script setup lang="ts">
+import { shell } from '~/copy/shell'
+import { useProfileStore } from '~/stores/profile'
+
+// The floating pill (docs/DESIGN.md §5): `surfaceLowest` at 92 % over a blur,
+// the only translucent surface in the app. Karte and Inbox stay reachable while
+// the profile is unfinished — they open on their locked state — so a locked tab
+// is a link with a lock on it, not a dead control.
+const route = useRoute()
+const profile = useProfileStore()
+
+// Locked only once a loaded profile is unfinished; before that, or when
+// it could not be loaded, the tabs look open and the screens say what is wrong.
+const locked = computed(() => profile.profile != null && !profile.isComplete)
+
+const items = [
+  { key: 'karte', to: '/karte', icon: 'map', label: shell.tabs.karte, gated: true },
+  { key: 'inbox', to: '/inbox', icon: 'inbox', label: shell.tabs.inbox, gated: true },
+  { key: 'profil', to: '/profil', icon: 'person', label: shell.tabs.profil, gated: false },
+] as const
+
+const isActive = (to: string) => route.path === to || route.path.startsWith(`${to}/`)
+</script>
+
+<template>
+  <nav
+    :aria-label="shell.tabs.label"
+    class="tab-bar fixed inset-x-md z-20 mx-auto flex h-(--size-row-min) max-w-(--size-max-content) items-center rounded-pill bg-surface-lowest/92 shadow-chrome backdrop-blur-md"
+    data-testid="tabs.bar"
+  >
+    <NuxtLink
+      v-for="item in items"
+      :key="item.key"
+      :to="item.to"
+      :aria-label="item.gated && locked ? shell.tabs.locked(item.label) : item.label"
+      :aria-current="isActive(item.to) ? 'page' : undefined"
+      :data-testid="`tabs.${item.key}`"
+      class="flex min-h-(--size-touch) flex-1 flex-col items-center justify-center gap-xs rounded-pill focus-visible:outline-2 focus-visible:outline-accent"
+      :class="
+        item.gated && locked
+          ? 'text-ink-faint opacity-60'
+          : isActive(item.to)
+            ? 'text-accent'
+            : 'text-ink-faint'
+      "
+    >
+      <span class="relative">
+        <ShellIcon :name="item.icon" :stroke="isActive(item.to) ? 1.8 : 1.5" />
+        <span
+          v-if="item.gated && locked"
+          class="absolute -right-sm -bottom-xs flex items-center justify-center rounded-pill bg-surface-lowest text-ink-muted"
+          :data-testid="`tabs.${item.key}Locked`"
+        >
+          <ShellIcon name="lock" size="xs" :stroke="2" />
+        </span>
+      </span>
+      <span class="text-overline font-semibold tracking-overline uppercase">{{ item.label }}</span>
+    </NuxtLink>
+  </nav>
+</template>
+
+<style scoped>
+/* The home indicator is the device's: the pill floats `md` above it. */
+.tab-bar {
+  bottom: calc(env(safe-area-inset-bottom) + var(--spacing-md));
+}
+</style>

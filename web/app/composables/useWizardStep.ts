@@ -1,0 +1,106 @@
+import { reactive, watch } from 'vue'
+import type { Problems } from '~/data/checks'
+import type { PassableStep, ProfileField, Saved, WizardStep } from '~/data/profile'
+import { useWizardStore } from '~/stores/wizard'
+
+/**
+ * What the wizard's pages and its step components agree on. A step component
+ * holds its form, shows its own field errors and exposes a `StepHandle`; the
+ * page (wizard or edit mode) owns the chrome and decides what happens after a
+ * save: `passStep` and the next step in the wizard, back to `/profil` in edit.
+ *
+ * In the wizard a step's `save` checks its form on the device and hands it to
+ * the save queue: it answers at once, never after a request. In edit mode it
+ * sends and waits for the database's answer.
+ */
+
+/** `wizard`: first run, "Weiter". `edit`: one section of a complete profile, "Speichern". */
+export type WizardMode = 'wizard' | 'edit'
+
+export type StepHandle = {
+  /**
+   * Wizard: checks the form and queues its write; true when she may go on.
+   * Edit mode: sends it and resolves true once saved (or nothing to save).
+   */
+  save: () => boolean | Promise<boolean>
+  /**
+   * Takes the primary button over while the step has nothing to save: the
+   * photo step without a photo offers "Foto wählen" instead of "Weiter".
+   */
+  primary?: { label: string; run: () => void } | null
+  /**
+   * Which step's form this is. While steps slide (out-in), the page's handle
+   * still points at the leaving one for a moment; a tap then must not save
+   * the old form under the new step's name.
+   */
+  step?: PassableStep
+}
+
+/** The six steps with a screen of their own, in order; `done` follows. */
+export const WIZARD_FORM_STEPS: readonly PassableStep[] = [
+  'about',
+  'photo',
+  'weekends-genre',
+  'top',
+  'hate',
+  'bio',
+]
+
+/** Steps that may be left empty: the footer offers "Überspringen". */
+export const WIZARD_OPTIONAL_STEPS: ReadonlySet<WizardStep> = new Set(['photo', 'hate', 'bio'])
+
+export function isWizardFormStep(value: unknown): value is PassableStep {
+  return typeof value === 'string' && (WIZARD_FORM_STEPS as readonly string[]).includes(value)
+}
+
+/**
+ * The sentences of one step: each under the field it belongs to, `form` for a
+ * banner over the whole step (the data layer's `field: null`).
+ */
+export function useWizardErrors() {
+  const errors = reactive<Partial<Record<ProfileField | 'form', string>>>({})
+
+  function clear() {
+    for (const key of Object.keys(errors)) delete errors[key as ProfileField | 'form']
+  }
+
+  /** Files a refusal under its field. True when the write worked. */
+  function take(saved: Saved): boolean {
+    if (!saved.error) return true
+    errors[saved.field ?? 'form'] = saved.error
+    return false
+  }
+
+  const any = () => Object.keys(errors).length > 0
+
+  /** Files what the device's checks found (`app/data/checks.ts`), keeping a sentence already there. */
+  function add(problems: Problems) {
+    for (const [field, sentence] of Object.entries(problems)) {
+      const key = field as ProfileField
+      if (sentence && !errors[key]) errors[key] = sentence
+    }
+  }
+
+  return { errors, clear, take, add, any }
+}
+
+/**
+ * A write the database refused after the wizard had moved on: when she comes
+ * back to the step, its sentence stands under the field (or over the step), as
+ * if she had just tapped "Weiter".
+ */
+export function useStepRefusal(
+  step: () => PassableStep,
+  mode: WizardMode,
+  errors: Partial<Record<ProfileField | 'form', string>>,
+) {
+  if (mode !== 'wizard') return
+  const wizard = useWizardStore()
+  watch(
+    () => wizard.refusalFor(step()),
+    (refusal) => {
+      if (refusal) errors[refusal.field ?? 'form'] = refusal.error
+    },
+    { immediate: true },
+  )
+}

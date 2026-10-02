@@ -1,0 +1,614 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { failed, loaded, type Loaded } from './result'
+
+// ------------------------------------------------------------------ the wizard
+
+/**
+ * The wizard's steps in order (spec 4.2). `photo`, `hate` and `bio` are
+ * optional; `done` is the screen after completion, never a step one passes.
+ */
+export const WIZARD_STEPS = ['about', 'photo', 'weekends-genre', 'top', 'hate', 'bio', 'done'] as const
+export type WizardStep = (typeof WIZARD_STEPS)[number]
+/** A step a member can move past; recorded in `profiles.wizard_step`. */
+export type PassableStep = Exclude<WizardStep, 'done'>
+
+const OPTIONAL_STEPS: ReadonlySet<WizardStep> = new Set(['photo', 'hate', 'bio'])
+
+/**
+ * The genre keys the database accepts (`profiles_genres_known`). The German
+ * labels are copy and live with the screens' copy module.
+ */
+export const GENRES = [
+  'literarische-fiktion',
+  'klassiker',
+  'krimi-thriller',
+  'fantasy-sf',
+  'romance',
+  'historischer-roman',
+  'sachbuch',
+  'biografie-memoir',
+  'lyrik',
+  'young-adult',
+  'andere',
+] as const
+export type Genre = (typeof GENRES)[number]
+
+export const BIO_MAX = 300
+export const GENRE_OTHER_MAX = 40
+/** How many favourite genres she may pick (`profiles_genres_count`: one to three). */
+export const GENRES_MAX = 3
+export const BOOK_TITLE_MAX = 120
+export const BOOK_AUTHOR_MAX = 80
+export const BOOKS_PER_LIST = 3
+export const NAME_MIN = 2
+export const NAME_MAX = 40
+
+/** The object path every photo is stored under, in the `avatars` bucket. */
+export const avatarPath = (userId: string) => `${userId}/avatar.jpg`
+
+// ----------------------------------------------------------------------- types
+
+export type BookKind = 'top' | 'hate'
+export type Book = { title: string; author: string | null }
+export type BookInput = { title: string; author?: string | null }
+
+/** A picked place: what `searchCities` returns fits, so does a stored one. */
+export type Place = { name: string; lat: number; lng: number }
+
+/** One of the retreat weekends the wizard offers. */
+export type Weekend = {
+  id: string
+  title: string
+  /** ISO date, `YYYY-MM-DD`. */
+  startsOn: string
+  endsOn: string
+  location: string
+}
+
+export type OwnProfile = {
+  id: string
+  name: string | null
+  birthYear: number | null
+  /** City display name. `lat`/`lng` are the jittered pin, never the centre that was sent. */
+  city: string | null
+  lat: number | null
+  lng: number | null
+  /** One to three distinct keys once chosen; empty before. */
+  genres: Genre[]
+  /** Her own wording, kept exactly when `genres` contains `andere`. */
+  genreOther: string | null
+  bio: string | null
+  avatarPath: string | null
+  /** Public URL of the photo, versioned so a replaced photo is fetched anew; null without one. */
+  avatarUrl: string | null
+  topBooks: Book[]
+  hateBooks: Book[]
+  /** Every weekend she is linked to, retired ones included. */
+  weekendIds: string[]
+  /** The furthest step she has moved past (saved or skipped). */
+  wizardStep: PassableStep | null
+  completedAt: string | null
+  isComplete: boolean
+}
+
+/** The keys `complete_profile()` names when something required is missing. */
+export type MissingField =
+  | 'name'
+  | 'birth_year'
+  | 'city'
+  | 'genres'
+  | 'genre_other'
+  | 'weekends'
+  | 'top_books'
+
+/** Which input a sentence belongs to, so a screen can put it under that field. */
+export type ProfileField =
+  | 'name'
+  | 'birthYear'
+  | 'city'
+  | 'genres'
+  | 'genreOther'
+  | 'bio'
+  | 'books'
+  | 'weekends'
+  | 'avatar'
+
+/** A write: nothing comes back but whether it worked, and if not, where. */
+export type Saved = { error: string | null; field: ProfileField | null }
+
+export type Completion =
+  | { completedAt: string; error: null; missing: [] }
+  | { completedAt: null; error: string; missing: MissingField[] }
+
+// ------------------------------------------------------------------ the rules
+
+/** Age as the app shows it (spec 9: exactly): this year minus the birth year. */
+export function ageFrom(birthYear: number, today: Date = new Date()): number {
+  return today.getFullYear() - birthYear
+}
+
+/** The birth years the database accepts this year: 18 to 99. */
+export function birthYearRange(today: Date = new Date()): { earliest: number; latest: number } {
+  const year = today.getFullYear()
+  return { earliest: year - 99, latest: year - 18 }
+}
+
+type StepFacts = Pick<
+  OwnProfile,
+  | 'name'
+  | 'birthYear'
+  | 'city'
+  | 'genres'
+  | 'genreOther'
+  | 'topBooks'
+  | 'weekendIds'
+  | 'wizardStep'
+  | 'completedAt'
+>
+
+/** Whether a step holds what the profile needs from it. Optional steps always do. */
+export function stepIsFilled(step: WizardStep, p: StepFacts): boolean {
+  switch (step) {
+    case 'about':
+      return !!p.name && p.birthYear != null && !!p.city
+    case 'weekends-genre':
+      return p.weekendIds.length > 0 && p.genres.length > 0 && (!p.genres.includes('andere') || !!p.genreOther)
+    case 'top':
+      return p.topBooks.length > 0
+    default:
+      return OPTIONAL_STEPS.has(step) || step === 'done'
+  }
+}
+
+/**
+ * Where the wizard picks up when a member comes back (#7: "leaving mid-wizard
+ * and returning resumes where it left off").
+ *
+ * - A complete profile is `done`.
+ * - Otherwise the first step that is either not passed yet or required and
+ *   still unfilled. "Passed" is everything up to `wizardStep`, which the
+ *   screens record when she leaves a step forwards, saved or skipped. So a
+ *   skipped photo is not asked for again, and a required step left empty is.
+ * - Every step passed but not complete (completion failed or never ran) lands
+ *   on `bio`, the last step, whose "Weiter" completes the profile.
+ */
+export function resumeStep(p: StepFacts): WizardStep {
+  if (p.completedAt) return 'done'
+  const passed = p.wizardStep ? WIZARD_STEPS.indexOf(p.wizardStep) : -1
+  for (const [index, step] of WIZARD_STEPS.entries()) {
+    if (step === 'done') break
+    if (index > passed || !stepIsFilled(step, p)) return step
+  }
+  return 'bio'
+}
+
+// ------------------------------------------------------------- German errors
+
+const MISSING_LABELS: Record<MissingField, string> = {
+  name: 'Name',
+  birth_year: 'Geburtsjahr',
+  city: 'Wohnort',
+  genres: 'mindestens ein Lieblingsgenre',
+  genre_other: 'dein eigenes Genre',
+  weekends: 'mindestens ein Wochenende',
+  top_books: 'mindestens ein Lieblingsbuch',
+}
+
+function listGerman(items: string[]): string {
+  if (items.length <= 1) return items.join('')
+  return `${items.slice(0, -1).join(', ')} und ${items[items.length - 1]}`
+}
+
+/** The keys out of "profile_incomplete: birth_year, top_books". */
+export function parseMissing(message: string): MissingField[] {
+  const match = message.match(/profile_incomplete:\s*([a-z_,\s]+)/)
+  if (!match) return []
+  return match[1]
+    .split(',')
+    .map((key) => key.trim())
+    .filter((key): key is MissingField => key in MISSING_LABELS)
+}
+
+const SOMETHING_WRONG = 'Da ist etwas schiefgegangen. Bitte versuch es noch einmal.'
+
+/**
+ * Every refusal the profile can meet, keyed by what the database raises (an
+ * exception message or a constraint name) or what storage answers, with the
+ * field it belongs to. Order matters only where one key contains another.
+ */
+const RULES: Array<{ match: string; field: ProfileField | null; sentence: string }> = [
+  {
+    match: 'birth_year_out_of_range',
+    field: 'birthYear',
+    sentence: 'Bitte gib ein Geburtsjahr an, mit dem du zwischen 18 und 99 Jahre alt bist.',
+  },
+  {
+    match: 'profiles_birth_year_sane',
+    field: 'birthYear',
+    sentence: 'Bitte gib ein Geburtsjahr an, mit dem du zwischen 18 und 99 Jahre alt bist.',
+  },
+  { match: 'profiles_name_len', field: 'name', sentence: 'Dein Name braucht 2 bis 40 Zeichen.' },
+  {
+    match: 'location_outside_germany',
+    field: 'city',
+    sentence: 'Bitte wähle einen Ort in Deutschland.',
+  },
+  {
+    match: 'profiles_location_complete',
+    field: 'city',
+    sentence: 'Bitte wähle deinen Ort aus der Liste.',
+  },
+  { match: 'profiles_city_len', field: 'city', sentence: 'Bitte wähle deinen Ort aus der Liste.' },
+  {
+    match: 'profiles_genres_count',
+    field: 'genres',
+    sentence: 'Bitte wähle ein bis drei Genres aus.',
+  },
+  {
+    match: 'profiles_genres_known',
+    field: 'genres',
+    sentence: 'Bitte wähle Genres aus der Liste.',
+  },
+  {
+    match: 'profiles_genres_distinct',
+    field: 'genres',
+    sentence: 'Jedes Genre kannst du nur einmal wählen.',
+  },
+  {
+    match: 'profiles_genre_other_required',
+    field: 'genreOther',
+    sentence: 'Bitte schreib dazu, welches Genre du meinst.',
+  },
+  {
+    match: 'profiles_genre_other_len',
+    field: 'genreOther',
+    sentence: 'Dein Genre darf höchstens 40 Zeichen lang sein.',
+  },
+  {
+    match: 'profiles_bio_len',
+    field: 'bio',
+    sentence: 'Dein Text darf höchstens 300 Zeichen lang sein.',
+  },
+  {
+    match: 'books_title_len',
+    field: 'books',
+    sentence: 'Jedes Buch braucht einen Titel mit höchstens 120 Zeichen.',
+  },
+  {
+    match: 'books_author_len',
+    field: 'books',
+    sentence: 'Der Name der Autorin oder des Autors darf höchstens 80 Zeichen lang sein.',
+  },
+  { match: 'books_too_many', field: 'books', sentence: 'Höchstens drei Bücher pro Liste.' },
+  {
+    match: 'top_books_required',
+    field: 'books',
+    sentence: 'Mindestens ein Lieblingsbuch gehört zu deinem Profil.',
+  },
+  {
+    match: 'weekends_required',
+    field: 'weekends',
+    sentence: 'Mindestens ein Wochenende gehört zu deinem Profil.',
+  },
+  {
+    match: 'weekend_unavailable',
+    field: 'weekends',
+    sentence: 'Eines dieser Wochenenden gibt es nicht mehr. Bitte wähl noch einmal aus.',
+  },
+  {
+    match: 'profile_field_required',
+    field: null,
+    sentence: 'Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
+  },
+  // Storage's own wording for the bucket's limits (supabase/migrations, avatars).
+  {
+    match: 'mime type',
+    field: 'avatar',
+    sentence: 'Bitte wähle ein Foto im Format JPEG oder WebP.',
+  },
+  {
+    match: 'exceeded the maximum allowed size',
+    field: 'avatar',
+    sentence: 'Das Foto ist zu groß. Es darf höchstens 2 MB haben.',
+  },
+  { match: 'not_signed_in', field: null, sentence: 'Bitte melde dich noch einmal an.' },
+  { match: 'jwt expired', field: null, sentence: 'Bitte melde dich noch einmal an.' },
+  {
+    match: 'failed to fetch',
+    field: null,
+    sentence: 'Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.',
+  },
+  {
+    match: 'fetch failed',
+    field: null,
+    sentence: 'Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.',
+  },
+  {
+    // Safari's word for a request that never reached the server.
+    match: 'load failed',
+    field: null,
+    sentence: 'Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.',
+  },
+  {
+    match: 'network',
+    field: null,
+    sentence: 'Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.',
+  },
+]
+
+const OFFLINE = 'Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.'
+const SIGN_IN_AGAIN = 'Bitte melde dich noch einmal an.'
+
+/**
+ * Whether a failed write is worth sending again unchanged: no connection, an
+ * expired session (it is refreshed meanwhile) or something the database did
+ * not explain. A refusal it did explain (a rule, a missing minimum) stays a
+ * refusal however often it is sent; that one goes back to her.
+ */
+export function isRetryable(saved: Saved): boolean {
+  if (!saved.error) return false
+  if (saved.field) return false
+  return saved.error === OFFLINE || saved.error === SIGN_IN_AGAIN || saved.error === SOMETHING_WRONG
+}
+
+/** German sentence and field for a refusal from the database or storage. */
+export function explainProfileError(message: string): { sentence: string; field: ProfileField | null } {
+  const missing = parseMissing(message)
+  if (missing.length > 0) {
+    return {
+      sentence: `Für dein Profil fehlt noch: ${listGerman(missing.map((key) => MISSING_LABELS[key]))}.`,
+      field: null,
+    }
+  }
+  const m = message.toLowerCase()
+  const rule = RULES.find((r) => m.includes(r.match))
+  return rule ? { sentence: rule.sentence, field: rule.field } : { sentence: SOMETHING_WRONG, field: null }
+}
+
+/** Just the sentence, like `translateAuthError`. */
+export function translateProfileError(message: string): string {
+  return explainProfileError(message).sentence
+}
+
+// ----------------------------------------------------------------- the calls
+
+type ProfileRow = {
+  id: string
+  name: string | null
+  birth_year: number | null
+  city: string | null
+  lat: number | null
+  lng: number | null
+  genres: Genre[] | null
+  genre_other: string | null
+  bio: string | null
+  avatar_path: string | null
+  wizard_step: PassableStep | null
+  completed_at: string | null
+  updated_at: string
+  books: Array<{ kind: BookKind; position: number; title: string; author: string | null }>
+  profile_weekends: Array<{ weekend_id: string }>
+}
+
+const PROFILE_COLUMNS =
+  'id, name, birth_year, city, lat, lng, genres, genre_other, bio, avatar_path, wizard_step, ' +
+  'completed_at, updated_at, books(kind, position, title, author), profile_weekends(weekend_id)'
+
+const saved = (): Saved => ({ error: null, field: null })
+const refused = (message: string): Saved => {
+  const { sentence, field } = explainProfileError(message)
+  return { error: sentence, field }
+}
+
+/**
+ * The public URL of a photo. `version` (the profile's `updated_at`) goes on as a
+ * query parameter: the path never changes when a photo is replaced, so without
+ * it every cache between here and the member would keep the old face.
+ */
+export function avatarPublicUrl(
+  client: SupabaseClient,
+  path: string,
+  version?: string | null,
+): string {
+  const { publicUrl } = client.storage.from('avatars').getPublicUrl(path).data
+  return version ? `${publicUrl}?v=${encodeURIComponent(version)}` : publicUrl
+}
+
+/**
+ * Everything the profile wizard, the profile tab and the gate need, against the
+ * signed-in member's own row. Framework-free like `createAuth`: the stores own
+ * state, this owns the calls and their German. Every rule (lengths, age,
+ * jitter, who may write what, completion) is the database's; nothing here
+ * decides one, it only sends, reads back and translates.
+ */
+export function createProfile(client: SupabaseClient) {
+  async function ownId(): Promise<string | null> {
+    const { data } = await client.auth.getSession()
+    return data.session?.user.id ?? null
+  }
+
+  async function update(values: Record<string, unknown>): Promise<Saved> {
+    const id = await ownId()
+    if (!id) return refused('not_signed_in')
+    const { error } = await client.from('profiles').update(values).eq('id', id)
+    return error ? refused(error.message) : saved()
+  }
+
+  return {
+    /** Her profile with books, weekend ids, photo URL and where the wizard stands. */
+    async getOwnProfile(): Promise<Loaded<OwnProfile>> {
+      const id = await ownId()
+      if (!id) return failed(translateProfileError('not_signed_in'))
+      const { data, error } = await client
+        .from('profiles')
+        .select(PROFILE_COLUMNS)
+        .eq('id', id)
+        .single<ProfileRow>()
+      if (error || !data) return failed(translateProfileError(error?.message ?? ''))
+
+      const books = [...data.books].sort((a, b) => a.position - b.position)
+      const list = (kind: BookKind): Book[] =>
+        books.filter((b) => b.kind === kind).map(({ title, author }) => ({ title, author }))
+
+      return loaded({
+        id: data.id,
+        name: data.name,
+        birthYear: data.birth_year,
+        city: data.city,
+        lat: data.lat,
+        lng: data.lng,
+        genres: data.genres ?? [],
+        genreOther: data.genre_other,
+        bio: data.bio,
+        avatarPath: data.avatar_path,
+        avatarUrl: data.avatar_path ? avatarPublicUrl(client, data.avatar_path, data.updated_at) : null,
+        topBooks: list('top'),
+        hateBooks: list('hate'),
+        weekendIds: data.profile_weekends.map((w) => w.weekend_id),
+        wizardStep: data.wizard_step,
+        completedAt: data.completed_at,
+        isComplete: data.completed_at != null,
+      })
+    },
+
+    /** The weekends the wizard offers, newest first. */
+    async listActiveWeekends(): Promise<Loaded<Weekend[]>> {
+      const { data, error } = await client
+        .from('weekends')
+        .select('id, title, starts_on, ends_on, location')
+        .eq('is_active', true)
+        .order('starts_on', { ascending: false })
+      if (error) return failed(translateProfileError(error.message))
+      return loaded(
+        data.map((w) => ({
+          id: w.id,
+          title: w.title,
+          startsOn: w.starts_on,
+          endsOn: w.ends_on,
+          location: w.location,
+        })),
+      )
+    },
+
+    /**
+     * Step "about": name, birth year and the picked city. The database stores a
+     * pin jittered ~2 km around `city`; passing back the stored place (from
+     * `getOwnProfile`) unchanged keeps the pin where it is.
+     */
+    saveAboutYou({ name, birthYear, city }: { name: string; birthYear: number; city: Place }) {
+      return update({ name, birth_year: birthYear, city: city.name, lat: city.lat, lng: city.lng })
+    },
+
+    /** Just the name (profile tab). */
+    setName(name: string) {
+      return update({ name })
+    },
+
+    /**
+     * One to three distinct genre keys, and her own wording when `andere` is
+     * among them (dropped otherwise). The database refuses none, four, repeats
+     * and unknown keys; the sentence comes back as for any other write.
+     */
+    setGenres(genres: Genre[], other?: string | null) {
+      return update({ genres, genre_other: genres.includes('andere') ? (other ?? null) : null })
+    },
+
+    /** The bio; blank or null removes it. */
+    setBio(bio: string | null) {
+      return update({ bio })
+    },
+
+    /**
+     * Replaces her selection of active weekends, atomically. Links to weekends
+     * retired since she picked them are kept by the database.
+     */
+    async setWeekends(ids: string[]): Promise<Saved> {
+      const { error } = await client.rpc('set_weekends', { p_ids: ids })
+      return error ? refused(error.message) : saved()
+    },
+
+    /**
+     * Replaces one list (up to three, in display order), atomically. Rows with a
+     * blank title are the empty fields of the form and are left out; an author
+     * left blank is no author.
+     */
+    async setBooks(kind: BookKind, items: BookInput[]): Promise<Saved> {
+      const cleaned = items
+        .map((b) => ({ title: b.title.trim(), author: b.author?.trim() || null }))
+        .filter((b) => b.title !== '')
+      const { error } = await client.rpc('set_books', { p_kind: kind, p_items: cleaned })
+      return error ? refused(error.message) : saved()
+    },
+
+    /**
+     * Records that she moved past a step (saved or skipped). The database keeps
+     * the furthest one, so passing an earlier step again changes nothing.
+     */
+    passStep(step: PassableStep) {
+      return update({ wizard_step: step })
+    },
+
+    /**
+     * Uploads the cropped photo (JPEG or WebP, ≤ 2 MB; the screen resizes to
+     * ≤ 1024 px first) to `{user_id}/avatar.jpg`, replacing any earlier one, and
+     * points the profile at it.
+     */
+    async uploadAvatar(photo: Blob): Promise<Loaded<{ path: string; url: string }>> {
+      const id = await ownId()
+      if (!id) return failed(translateProfileError('not_signed_in'))
+      const path = avatarPath(id)
+      const contentType = photo.type || 'image/jpeg'
+      const { error: uploadError } = await client.storage
+        .from('avatars')
+        .upload(path, photo, { upsert: true, contentType, cacheControl: '3600' })
+      if (uploadError) return failed(translateProfileError(uploadError.message))
+
+      const { data, error } = await client
+        .from('profiles')
+        .update({ avatar_path: path })
+        .eq('id', id)
+        .select('updated_at')
+        .single<{ updated_at: string }>()
+      if (error || !data) return failed(translateProfileError(error?.message ?? ''))
+      return loaded({ path, url: avatarPublicUrl(client, path, data.updated_at) })
+    },
+
+    /**
+     * Deletes the photo and clears the profile's path, back to the initials.
+     * The object goes first: a profile still pointing at a photo is fixed by
+     * trying again, a photo nobody points at would linger in a public bucket.
+     */
+    async removeAvatar(): Promise<Saved> {
+      const id = await ownId()
+      if (!id) return refused('not_signed_in')
+      const { data: row } = await client
+        .from('profiles')
+        .select('avatar_path')
+        .eq('id', id)
+        .single<{ avatar_path: string | null }>()
+      const paths = [...new Set([avatarPath(id), row?.avatar_path].filter((p): p is string => !!p))]
+      const { error: removeError } = await client.storage.from('avatars').remove(paths)
+      if (removeError) return refused(removeError.message)
+      return update({ avatar_path: null })
+    },
+
+    /**
+     * Asks the database to mark the profile complete. Refused with the list of
+     * what is missing (and a sentence naming it) until everything required is
+     * there. Calling it again on a complete profile is harmless.
+     */
+    async completeProfile(): Promise<Completion> {
+      const { data, error } = await client.rpc('complete_profile')
+      if (error) {
+        return {
+          completedAt: null,
+          error: translateProfileError(error.message),
+          missing: parseMissing(error.message),
+        }
+      }
+      return { completedAt: data as string, error: null, missing: [] }
+    },
+  }
+}
+
+export type Profile = ReturnType<typeof createProfile>

@@ -40,7 +40,9 @@ export const stack = {
  * of whatever the developer's database already holds — nothing is counted, and
  * the teardown removes exactly this domain.
  */
-export const TEST_DOMAIN = 'trappist.test'
+// TEST_DOMAIN overrides it, so two checkouts can run their suites against the
+// shared local stack at once without one teardown sweeping the other's members.
+export const TEST_DOMAIN = process.env.TEST_DOMAIN || 'trappist.test'
 
 export function uniqueEmail(prefix: string): string {
   return `${prefix}-${randomUUID().slice(0, 8)}@${TEST_DOMAIN}`
@@ -78,10 +80,29 @@ export async function createInviteCode({
   const code = `VITEST${randomUUID().slice(0, 8).toUpperCase()}`
   await sql(
     `insert into public.invite_codes (code, label, max_uses, uses, expires_at)
-     values ($1, 'vitest', $2, $3, $4)`,
-    [code, maxUses, uses, expiresAt],
+     values ($1, $5, $2, $3, $4)`,
+    [code, maxUses, uses, expiresAt, TEST_INVITE_LABEL],
   )
   return code
+}
+
+/** What the global setup sweeps up: every weekend a run creates is titled so. */
+export const TEST_WEEKEND_PREFIX = `Vitest[${TEST_DOMAIN}]`
+
+/** What the global setup sweeps up: the invite codes a run creates carry this label. */
+export const TEST_INVITE_LABEL = `vitest ${TEST_DOMAIN}`
+
+/**
+ * A retreat weekend of the test's own, so the wizard's weekend step never
+ * depends on the seed's catalogue. Weekends are the organizer's, so this is SQL.
+ */
+export async function createWeekend({ active = true }: { active?: boolean } = {}): Promise<string> {
+  const rows = await sql<{ id: string }>(
+    `insert into public.weekends (title, starts_on, ends_on, location, is_active)
+     values ($1, '2026-05-01', '2026-05-03', 'Eifel', $2) returning id`,
+    [`${TEST_WEEKEND_PREFIX} ${randomUUID().slice(0, 8)}`, active],
+  )
+  return rows[0].id
 }
 
 export async function inviteCodeUses(code: string): Promise<number> {

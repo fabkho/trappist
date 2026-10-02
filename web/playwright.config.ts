@@ -2,8 +2,9 @@ import { defineConfig, devices } from '@playwright/test'
 
 // Its own port, away from the usual dev-server range, and never reused: a run
 // that found something else listening would otherwise test that app instead.
-// A taken port fails loudly at startup.
-const PORT = 4317
+// A taken port fails loudly at startup. `E2E_PORT` moves it, so two checkouts
+// (or two agents) can run their flows side by side.
+const PORT = Number(process.env.E2E_PORT ?? 4317)
 
 // User flows on a phone-sized viewport. Together with docs/parity.md these are
 // the behavioral reference for any native port (SPEC.md §8).
@@ -19,6 +20,10 @@ export default defineConfig({
     // nuxt itself, not `pnpm dev`: stopping pnpm leaves nuxt running in its own
     // process group, holding the port, and the run never exits.
     command: `./node_modules/.bin/nuxt dev --port ${PORT}`,
+    // A stand-in Geoapify key, so the city search takes the production path;
+    // the flows answer api.geoapify.com themselves (`stubGeoapify`), and a
+    // failing answer shows the fallback to Photon.
+    env: { NUXT_PUBLIC_GEOAPIFY_KEY: process.env.NUXT_PUBLIC_GEOAPIFY_KEY || 'e2e-stub-key' },
     gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,

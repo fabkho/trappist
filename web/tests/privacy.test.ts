@@ -1,11 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { signUpMember, type Member } from './support/member'
+import { completeMember, signUpMember, type Member } from './support/member'
 import { newClient } from './support/stack'
 
 /**
  * What one member may learn about another, asked through the client the app
  * ships. The map needs names; nothing else about an account is anyone else's
- * business.
+ * business. Both have finished the wizard: until then the profile gate shows a
+ * member nobody (see the end of this file).
  */
 describe('one member looking at another', () => {
   let ida: Member
@@ -14,6 +15,8 @@ describe('one member looking at another', () => {
   beforeAll(async () => {
     ida = await signUpMember('Ida Testerin')
     berit = await signUpMember('Berit Beispiel')
+    await completeMember(ida)
+    await completeMember(berit)
   })
 
   it('sees her name, because the map is made of names', async () => {
@@ -34,12 +37,22 @@ describe('one member looking at another', () => {
     // profiles has to be considered here before it can reach other members.
     // What an account may do, and how it got in, is not here at all — that
     // lives on `accounts`, which only its owner and the admins can read.
+    // The location is the jittered pin, never the centre that was picked.
     expect(Object.keys(data ?? {}).sort()).toEqual([
+      'avatar_path',
+      'bio',
+      'birth_year',
+      'city',
       'completed_at',
       'created_at',
+      'genre_other',
+      'genres',
       'id',
+      'lat',
+      'lng',
       'name',
       'updated_at',
+      'wizard_step',
     ])
 
     // The address is the account (spec 4.1 U4) and lives in auth, out of reach.
@@ -116,5 +129,44 @@ describe('one member looking at another', () => {
     // exposure default the database was created under. What has to hold either
     // way is that a signed-out client comes back holding no member.
     expect(data ?? []).toEqual([])
+  })
+})
+
+/**
+ * The profile gate (spec 4.1 U5, #5), from the client's side: the database, not
+ * the navigation, keeps a half-finished profile off everybody's map and keeps a
+ * member who has not finished from looking around.
+ */
+describe('the profile gate', () => {
+  let done: Member
+  let fresh: Member
+
+  beforeAll(async () => {
+    done = await signUpMember('Fertig Frieda')
+    fresh = await signUpMember('Neu Nora')
+    await completeMember(done)
+  })
+
+  it('hides a member who has not finished from everyone else', async () => {
+    const { data, error } = await done.client.from('profiles').select('id').eq('id', fresh.id)
+    expect(error).toBeNull()
+    expect(data).toEqual([])
+  })
+
+  it('shows a member who has not finished nobody but herself', async () => {
+    const { data: others } = await fresh.client.from('profiles').select('id').neq('id', fresh.id)
+    expect(others).toEqual([])
+    const { data: books } = await fresh.client.from('books').select('id').eq('profile_id', done.id)
+    expect(books).toEqual([])
+    const { data: own } = await fresh.client.from('profiles').select('id').eq('id', fresh.id)
+    expect(own).toEqual([{ id: fresh.id }])
+  })
+
+  it('opens both ways the moment she finishes', async () => {
+    await completeMember(fresh)
+    const { data: seen } = await done.client.from('profiles').select('id').eq('id', fresh.id)
+    expect(seen).toEqual([{ id: fresh.id }])
+    const { data: sees } = await fresh.client.from('books').select('title').eq('profile_id', done.id)
+    expect(sees).toEqual([{ title: 'Middlemarch' }])
   })
 })

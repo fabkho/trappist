@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { initialsAvatar, type AvatarFill } from '~/data/initialsAvatar'
+
 // Faces are the most important pixels on every screen (docs/DESIGN.md §1):
 // circle, photo or initials, in the five sizes of §6. The fallback fill is
 // picked from the six warm tints by the member's id, so the same member always
@@ -40,20 +42,20 @@ const rings = {
   accent: 'ring-2 ring-accent ring-offset-2 ring-offset-surface-lowest',
 } as const
 
-const initials = computed(() =>
-  props.name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join(''),
-)
+// Initials and fill come from the data layer's `initialsAvatar`, the one rule
+// every screen (and a native port) shares: first and last initial, and a fill
+// hashed from the id. The six classes are written out because Tailwind cannot
+// see a class name that is built at runtime.
+const fills: Record<AvatarFill, string> = {
+  avatar1: 'bg-avatar1',
+  avatar2: 'bg-avatar2',
+  avatar3: 'bg-avatar3',
+  avatar4: 'bg-avatar4',
+  avatar5: 'bg-avatar5',
+  avatar6: 'bg-avatar6',
+}
 
-const fill = computed(() => {
-  let hash = 0
-  for (const char of props.memberId) hash = (hash * 31 + char.charCodeAt(0)) % 6
-  return `var(--color-avatar${hash + 1})`
-})
+const fallback = computed(() => initialsAvatar(props.memberId, props.name))
 
 // The label is what a screen reader announces for a face on the map.
 const label = computed(() => (props.city ? `${props.name}, ${props.city}` : props.name))
@@ -62,12 +64,12 @@ const label = computed(() => (props.city ? `${props.name}, ${props.city}` : prop
 <template>
   <span
     class="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-pill"
-    :class="[sizes[size], rings[ring]]"
-    :style="{ background: fill, fontSize: `calc(${sizeVars[size]} * 0.36)`, lineHeight: 1 }"
+    :class="[sizes[size], rings[ring], fills[fallback.fill]]"
+    :style="{ fontSize: `calc(${sizeVars[size]} * 0.36)`, lineHeight: 1 }"
     :aria-label="label"
     role="img"
   >
     <img v-if="photo" :src="photo" alt="" class="size-full object-cover" loading="lazy" />
-    <span v-else class="font-serif font-medium text-ink" aria-hidden="true">{{ initials }}</span>
+    <span v-else class="font-serif font-medium text-ink" aria-hidden="true">{{ fallback.initials }}</span>
   </span>
 </template>

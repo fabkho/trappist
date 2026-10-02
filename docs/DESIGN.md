@@ -146,7 +146,9 @@ count on `accentSoft`.
 - Secondary: `surfaceLow` fill, `ink` label.
 - Tertiary: text only in `accent`, height 44 — the quiet actions ("Andere E-Mail", resend).
 - Destructive: text only in `error`, always isolated at the bottom of a screen.
-- States: pressed = 8 % ink overlay; disabled = `surfaceHigh` fill / `inkFaint` label, and text-only
+- States: pressed = "Andrücken": scale 0.97, 1 px down and the 8 % ink overlay (filled tones) over
+  `quick`, settling back over `standard`; held at least `quick` so a fast tap still shows (Reduce
+  Motion: the ink only); disabled = `surfaceHigh` fill / `inkFaint` label, and text-only
   tones just go `inkFaint`. Busy replaces the label with a spinner and blocks the tap; the width does
   not change.
 
@@ -195,7 +197,7 @@ primary action. Never more.
 one component; only the frame differs. The tiles, in order:
 
 1. **Wochenenden** — section label, the count right-aligned in `caption`/`inkFaint`, the titles below.
-2. **Lieblingsgenre** and **Nicht meins** side by side, two tiles in one row.
+2. **Lieblingsgenres** (up to three, a ✦ list) and **Nicht meins** side by side, two tiles in one row.
 3. **Top 3** — a ✦ list of "Titel — Autorin".
 4. **Über mich** — the emphasised callout, the one place the serif quote and the accent bar appear.
 

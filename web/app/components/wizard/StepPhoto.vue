@@ -1,0 +1,256 @@
+<script setup lang="ts">
+import { wizardCopy as copy } from '~/copy/wizard'
+import { useProfileStore } from '~/stores/profile'
+import { useWizardStore } from '~/stores/wizard'
+import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
+
+/**
+ * Step 2, "Foto" (SPEC.md §4.2, field 0, optional). Without a photo her
+ * initials on their warm fill already stand for her, and the screen says so.
+ * A picked picture is cropped square first. In the wizard it is sent the
+ * moment she takes the crop over ("Übernehmen"), in the background: the avatar
+ * shows that it is on its way and "Weiter" does not wait for it. In edit mode
+ * the change is sent with "Speichern", like every other section.
+ */
+const props = defineProps<{ mode: WizardMode }>()
+
+const profileStore = useProfileStore()
+const wizard = useWizardStore()
+const { errors, clear, take } = useWizardErrors()
+useStepRefusal(() => 'photo', props.mode, errors)
+
+const inWizard = props.mode === 'wizard'
+
+// Edit mode only: the change waiting for "Speichern".
+type Change = { kind: 'upload'; photo: Blob; url: string } | { kind: 'remove' } | null
+const change = ref<Change>(null)
+const cropping = shallowRef<HTMLImageElement | null>(null)
+const picker = useTemplateRef<HTMLInputElement>('picker')
+
+const me = computed(() => profileStore.profile)
+/** Wizard only: the photo on its way, if one is. */
+const pending = computed(() => (inWizard ? wizard.pendingPhoto : null))
+
+const shown = computed(() => {
+  if (pending.value) return pending.value.url ?? undefined
+  if (change.value?.kind === 'upload') return change.value.url
+  if (change.value?.kind === 'remove') return undefined
+  return me.value?.avatarUrl ?? undefined
+})
+
+// What the avatar says about the upload: on its way, waiting for a
+// connection, or (for a moment, to screen readers) stored.
+const uploadState = computed<'saving' | 'waiting' | 'saved' | null>(() => {
+  if (pending.value?.url) return pending.value.state
+  return justSaved.value ? 'saved' : null
+})
+const justSaved = ref(false)
+watch(
+  () => pending.value?.url ?? null,
+  (now, before) => {
+    if (now) justSaved.value = false
+    else if (before && me.value?.avatarUrl) justSaved.value = true
+  },
+)
+
+const uploadText = computed(() => {
+  if (uploadState.value === 'saving') return copy.photo.uploading
+  if (uploadState.value === 'waiting') return copy.photo.uploadWaiting
+  if (uploadState.value === 'saved') return copy.photo.uploaded
+  return ''
+})
+
+// Her name may still be on its way to the database (step 1 is saved in the
+// background); the initials follow what she typed.
+const displayName = computed(
+  () => (inWizard ? wizard.draft.sections.about?.values.name.trim() : null) || me.value?.name || '',
+)
+
+const note = computed(() => {
+  if (pending.value) return pending.value.url ? copy.photo.savingNote : copy.photo.removedNote
+  if (change.value?.kind === 'upload') return copy.photo.pendingNoteEdit
+  if (change.value?.kind === 'remove') return copy.photo.removedNote
+  return shown.value ? null : copy.photo.initialsNote
+})
+
+function choose() {
+  picker.value?.click()
+}
+
+async function onPicked(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  delete errors.avatar
+  try {
+    cropping.value = await loadImage(file)
+  } catch {
+    errors.avatar = copy.photo.unreadable
+  }
+}
+
+function closeCrop() {
+  if (cropping.value) URL.revokeObjectURL(cropping.value.src)
+  cropping.value = null
+}
+
+function onCropped(photo: Blob) {
+  closeCrop()
+  delete errors.avatar
+  delete errors.form
+  if (inWizard) {
+    wizard.submitPhoto({ kind: 'upload', photo })
+    return
+  }
+  forget()
+  change.value = { kind: 'upload', photo, url: URL.createObjectURL(photo) }
+}
+
+function remove() {
+  delete errors.avatar
+  if (inWizard) {
+    if (shown.value) wizard.submitPhoto({ kind: 'remove' })
+    return
+  }
+  forget()
+  // Nothing stored yet: dropping the picked picture is all there is to do.
+  change.value = me.value?.avatarUrl ? { kind: 'remove' } : null
+}
+
+function forget() {
+  if (change.value?.kind === 'upload') URL.revokeObjectURL(change.value.url)
+}
+
+onBeforeUnmount(() => {
+  forget()
+  closeCrop()
+})
+
+function save(): boolean | Promise<boolean> {
+  // The wizard sent the photo when she took it over; nothing waits here.
+  if (inWizard) return true
+  clear()
+  if (!change.value) return true
+  const { kind } = change.value
+  return wizard
+    .savePhoto(kind === 'upload' ? { kind, photo: (change.value as { photo: Blob }).photo } : { kind })
+    .then((saved) => {
+      const ok = take(saved)
+      if (ok) {
+        forget()
+        change.value = null
+      }
+      return ok
+    })
+}
+
+// With nothing shown and nothing to send, the step's main action is choosing.
+const primary = computed(() =>
+  !shown.value && !change.value && !pending.value ? { label: copy.photo.choose, run: choose } : null,
+)
+
+defineExpose<StepHandle>({
+  save,
+  get primary() {
+    return primary.value
+  },
+})
+</script>
+
+<template>
+  <div class="flex flex-col items-center gap-md">
+    <ErrorBanner v-if="errors.form" class="w-full" data-testid="wizardPhoto.error">{{
+      errors.form
+    }}</ErrorBanner>
+
+    <button
+      type="button"
+      class="relative rounded-pill focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+      :aria-label="shown ? copy.photo.change : copy.photo.choose"
+      data-testid="wizardPhoto.avatar"
+      @click="choose"
+    >
+      <AppAvatar
+        v-if="me"
+        :member-id="me.id"
+        :name="displayName"
+        :photo="shown"
+        size="xl"
+        :data-testid="shown ? 'wizardPhoto.photo' : 'wizardPhoto.initials'"
+      />
+      <!-- On its way: a turning arc around the photo; waiting for a
+           connection: the arc stands still. -->
+      <span
+        v-if="uploadState === 'saving' || uploadState === 'waiting'"
+        class="pointer-events-none absolute -inset-xs rounded-pill border-(length:--stroke-focus) border-accent/20 border-t-accent"
+        :class="uploadState === 'saving' ? 'animate-spin motion-reduce:animate-none' : 'border-t-ink-faint'"
+        aria-hidden="true"
+        data-testid="wizardPhoto.uploadRing"
+      />
+      <span
+        class="absolute -right-xs -bottom-xs flex size-(--size-avatar-sm) items-center justify-center rounded-pill bg-accent text-on-accent ring-(length:--spacing-xs) ring-surface"
+      >
+        <WizardIcon name="camera" :size="18" :stroke="1.7" />
+      </span>
+    </button>
+
+    <!-- Always there, so a screen reader hears the upload's state change. -->
+    <p
+      class="text-center text-caption text-ink-faint empty:hidden"
+      role="status"
+      aria-live="polite"
+      data-testid="wizardPhoto.uploadState"
+      :data-state="uploadState ?? 'none'"
+    >{{ uploadText }}</p>
+
+    <p
+      v-if="errors.avatar"
+      class="text-center text-caption text-error"
+      role="alert"
+      data-testid="wizardPhoto.avatarError"
+    >
+      {{ errors.avatar }}
+    </p>
+
+    <AppCard v-if="note && !shown" class="w-full text-center">
+      <p class="text-body text-balance text-ink-muted" data-testid="wizardPhoto.note">{{ note }}</p>
+    </AppCard>
+    <p
+      v-else-if="note"
+      class="text-center text-body text-balance text-ink-muted"
+      data-testid="wizardPhoto.note"
+    >
+      {{ note }}
+    </p>
+
+    <!-- With a photo (or one about to go), the two quiet ways to change it. -->
+    <div v-if="shown || change" class="flex w-full flex-col items-center gap-sm">
+      <AppButton tone="tertiary" :block="false" data-testid="wizardPhoto.change" @click="choose">
+        {{ shown ? copy.photo.change : copy.photo.choose }}
+      </AppButton>
+      <AppButton
+        v-if="shown"
+        tone="destructive"
+        :block="false"
+        data-testid="wizardPhoto.remove"
+        @click="remove"
+      >
+        {{ copy.photo.remove }}
+      </AppButton>
+    </div>
+
+    <input
+      ref="picker"
+      type="file"
+      accept="image/*"
+      class="sr-only"
+      tabindex="-1"
+      aria-hidden="true"
+      data-testid="wizardPhoto.file"
+      @change="onPicked"
+    />
+
+    <WizardCrop v-if="cropping" :image="cropping" @cancel="closeCrop" @confirm="onCropped" />
+  </div>
+</template>

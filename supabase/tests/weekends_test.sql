@@ -100,8 +100,10 @@ select is((select count(*)::int from public.profile_weekends
            where profile_id = auth.uid()), 1,
   'the attachment is readable back by its owner');
 
-select ok((select count(*) from public.profile_weekends where profile_id <> auth.uid()) >= 1,
-  'a member sees which weekends other members attended');
+-- Rosa's profile is not complete, so the gate shows her nobody else's links;
+-- who sees whom once complete is profile_gate_test.sql.
+select is((select count(*)::int from public.profile_weekends where profile_id = :'mira_id'), 0,
+  'a member with an incomplete profile does not see which weekends others attended');
 
 select throws_ok(
   $$ insert into public.profile_weekends (profile_id, weekend_id)
@@ -114,8 +116,13 @@ select throws_ok(
   '42501', null, 'a member cannot sign somebody else up for a weekend');
 
 delete from public.profile_weekends where profile_id = :'mira_id';
+
+-- Counted from outside the member's role: she cannot see Mira's links at all
+-- (the gate), so only a privileged look can tell whether they survived.
+reset role;
 select is((select count(*)::int from public.profile_weekends where profile_id = :'mira_id'), 1,
   'a member cannot detach somebody else');
+set local role authenticated;
 
 delete from public.profile_weekends where profile_id = auth.uid();
 select is((select count(*)::int from public.profile_weekends where profile_id = auth.uid()), 0,

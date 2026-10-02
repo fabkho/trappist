@@ -1,0 +1,355 @@
+import { beforeAll, describe, expect, it } from 'vitest'
+import { createProfile, resumeStep, type Genre, type Profile } from '@/data/profile'
+import { completeMember, FREIBURG, signUpMember, type Member } from './support/member'
+import { tinyJpeg, JPEG_MAGIC } from './support/photo'
+import { createWeekend } from './support/stack'
+
+/** Great-circle distance in km: how far the pin moved, as a map would show it. */
+function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = (d: number) => (d * Math.PI) / 180
+  const h =
+    Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2
+  return 2 * 6371 * Math.asin(Math.sqrt(h))
+}
+
+const thisYear = new Date().getFullYear()
+
+async function own(profile: Profile) {
+  const { data, error } = await profile.getOwnProfile()
+  if (!data) throw new Error(`Could not read the own profile: ${error}`)
+  return data
+}
+
+/**
+ * The wizard, one step after the other, the way its screens will call the data
+ * layer: every setter round-trips through the real database, and every refusal
+ * comes back as the German sentence the screen shows, on the field it belongs to.
+ */
+describe('the profile wizard', () => {
+  let ida: Member
+  let profile: Profile
+  let spring: string
+  let summer: string
+  let retired: string
+
+  beforeAll(async () => {
+    ida = await signUpMember('Ida Testerin')
+    profile = createProfile(ida.client)
+    spring = await createWeekend()
+    summer = await createWeekend()
+    retired = await createWeekend({ active: false })
+  })
+
+  it('starts a new member at the first step, with nothing but her name', async () => {
+    const p = await own(profile)
+    expect(p).toMatchObject({
+      id: ida.id,
+      name: 'Ida Testerin',
+      birthYear: null,
+      city: null,
+      genres: [],
+      topBooks: [],
+      hateBooks: [],
+      weekendIds: [],
+      avatarUrl: null,
+      wizardStep: null,
+      isComplete: false,
+    })
+    expect(resumeStep(p)).toBe('about')
+  })
+
+  it('saves who she is, with the pin moved off the centre she picked', async () => {
+    const saved = await profile.saveAboutYou({ name: 'Ida', birthYear: thisYear - 34, city: FREIBURG })
+    expect(saved).toEqual({ error: null, field: null })
+
+    const p = await own(profile)
+    expect(p).toMatchObject({ name: 'Ida', birthYear: thisYear - 34, city: 'Freiburg im Breisgau' })
+    expect([p.lat, p.lng]).not.toEqual([FREIBURG.lat, FREIBURG.lng])
+    expect(km(FREIBURG, { lat: p.lat!, lng: p.lng! })).toBeLessThanOrEqual(2.5)
+  })
+
+  it('keeps the pin where it is when the stored place is saved back unchanged', async () => {
+    const before = await own(profile)
+    await profile.saveAboutYou({
+      name: 'Ida',
+      birthYear: before.birthYear!,
+      city: { name: before.city!, lat: before.lat!, lng: before.lng! },
+    })
+    const after = await own(profile)
+    expect([after.lat, after.lng]).toEqual([before.lat, before.lng])
+  })
+
+  it('refuses an age outside 18–99 and a place abroad, on the field they belong to', async () => {
+    expect(await profile.saveAboutYou({ name: 'Ida', birthYear: thisYear - 17, city: FREIBURG })).toEqual({
+      error: 'Bitte gib ein Geburtsjahr an, mit dem du zwischen 18 und 99 Jahre alt bist.',
+      field: 'birthYear',
+    })
+    expect(
+      await profile.saveAboutYou({
+        name: 'Ida',
+        birthYear: thisYear - 34,
+        city: { name: 'Wien', lat: 48.2082, lng: 16.3738 },
+      }),
+    ).toEqual({ error: 'Bitte wähle einen Ort in Deutschland.', field: 'city' })
+    expect(await profile.setName('I')).toEqual({
+      error: 'Dein Name braucht 2 bis 40 Zeichen.',
+      field: 'name',
+    })
+    expect((await own(profile)).name).toBe('Ida')
+  })
+
+  it('remembers a skipped photo and resumes after it', async () => {
+    await profile.passStep('about')
+    await profile.passStep('photo')
+    expect(resumeStep(await own(profile))).toBe('weekends-genre')
+  })
+
+  it('offers the active weekends and not the retired ones', async () => {
+    const { data } = await profile.listActiveWeekends()
+    const ids = data!.map((w) => w.id)
+    expect(ids).toContain(spring)
+    expect(ids).not.toContain(retired)
+    expect(data!.find((w) => w.id === spring)).toMatchObject({
+      startsOn: '2026-05-01',
+      endsOn: '2026-05-03',
+      location: 'Eifel',
+    })
+  })
+
+  it('replaces the weekend selection, and refuses a retired one without touching it', async () => {
+    expect(await profile.setWeekends([spring, summer])).toEqual({ error: null, field: null })
+    expect((await own(profile)).weekendIds.sort()).toEqual([spring, summer].sort())
+
+    expect(await profile.setWeekends([summer])).toEqual({ error: null, field: null })
+    expect((await own(profile)).weekendIds).toEqual([summer])
+
+    expect(await profile.setWeekends([spring, retired])).toEqual({
+      error: 'Eines dieser Wochenenden gibt es nicht mehr. Bitte wähl noch einmal aus.',
+      field: 'weekends',
+    })
+    expect((await own(profile)).weekendIds).toEqual([summer])
+  })
+
+  it('stores one to three genres, and her own wording only with "andere"', async () => {
+    expect(await profile.setGenres(['lyrik'])).toEqual({ error: null, field: null })
+    expect(await own(profile)).toMatchObject({ genres: ['lyrik'], genreOther: null })
+
+    expect(await profile.setGenres(['andere'])).toEqual({
+      error: 'Bitte schreib dazu, welches Genre du meinst.',
+      field: 'genreOther',
+    })
+    expect(await profile.setGenres(['klassiker', 'andere', 'romance'], 'Graphic Novels')).toEqual({
+      error: null,
+      field: null,
+    })
+    // Order is kept: it is the order she picked them in.
+    expect(await own(profile)).toMatchObject({
+      genres: ['klassiker', 'andere', 'romance'],
+      genreOther: 'Graphic Novels',
+    })
+
+    await profile.setGenres(['krimi-thriller', 'sachbuch'], 'wird verworfen')
+    expect(await own(profile)).toMatchObject({ genres: ['krimi-thriller', 'sachbuch'], genreOther: null })
+    await profile.passStep('weekends-genre')
+  })
+
+  it('refuses none, four, repeats and unknown genres, and keeps what was there', async () => {
+    const count = { error: 'Bitte wähle ein bis drei Genres aus.', field: 'genres' }
+    expect(await profile.setGenres([])).toEqual(count)
+    expect(await profile.setGenres(['lyrik', 'klassiker', 'romance', 'sachbuch'])).toEqual(count)
+    expect(await profile.setGenres(['lyrik', 'lyrik'])).toEqual({
+      error: 'Jedes Genre kannst du nur einmal wählen.',
+      field: 'genres',
+    })
+    expect(await profile.setGenres(['horror' as Genre])).toEqual({
+      error: 'Bitte wähle Genres aus der Liste.',
+      field: 'genres',
+    })
+    expect(await own(profile)).toMatchObject({ genres: ['krimi-thriller', 'sachbuch'] })
+  })
+
+  it('will not complete without a favourite book, and says so', async () => {
+    expect(await profile.completeProfile()).toEqual({
+      completedAt: null,
+      error: 'Für dein Profil fehlt noch: mindestens ein Lieblingsbuch.',
+      missing: ['top_books'],
+    })
+    expect(resumeStep(await own(profile))).toBe('top')
+  })
+
+  it('saves a book list in order, leaving the empty fields out', async () => {
+    const saved = await profile.setBooks('top', [
+      { title: 'Middlemarch', author: 'George Eliot' },
+      { title: '   ', author: '' },
+      { title: ' Stoner ', author: ' ' },
+      { title: 'Die Wand', author: 'Marlen Haushofer' },
+    ])
+    expect(saved).toEqual({ error: null, field: null })
+    expect((await own(profile)).topBooks).toEqual([
+      { title: 'Middlemarch', author: 'George Eliot' },
+      { title: 'Stoner', author: null },
+      { title: 'Die Wand', author: 'Marlen Haushofer' },
+    ])
+  })
+
+  it('refuses a fourth book and keeps the list as it was', async () => {
+    const four = ['A', 'B', 'C', 'D'].map((title) => ({ title }))
+    expect(await profile.setBooks('top', four)).toEqual({
+      error: 'Höchstens drei Bücher pro Liste.',
+      field: 'books',
+    })
+    expect(await profile.setBooks('top', [{ title: 'x'.repeat(121) }])).toEqual({
+      error: 'Jedes Buch braucht einen Titel mit höchstens 120 Zeichen.',
+      field: 'books',
+    })
+    expect((await own(profile)).topBooks).toHaveLength(3)
+    await profile.passStep('top')
+  })
+
+  it('keeps the books she could not stand apart, and lets her empty them', async () => {
+    await profile.setBooks('hate', [{ title: 'Ulysses', author: 'James Joyce' }])
+    expect((await own(profile)).hateBooks).toEqual([{ title: 'Ulysses', author: 'James Joyce' }])
+    expect(await profile.setBooks('hate', [])).toEqual({ error: null, field: null })
+    expect((await own(profile)).hateBooks).toEqual([])
+    await profile.passStep('hate')
+    expect(resumeStep(await own(profile))).toBe('bio')
+  })
+
+  it('saves a bio up to 300 characters', async () => {
+    expect(await profile.setBio('Liest am liebsten draußen.')).toEqual({ error: null, field: null })
+    expect((await own(profile)).bio).toBe('Liest am liebsten draußen.')
+    expect(await profile.setBio('x'.repeat(301))).toEqual({
+      error: 'Dein Text darf höchstens 300 Zeichen lang sein.',
+      field: 'bio',
+    })
+    expect(await profile.setBio('   ')).toEqual({ error: null, field: null })
+    expect((await own(profile)).bio).toBeNull()
+  })
+
+  it('completes once everything required is there, and resumes at done', async () => {
+    const completion = await profile.completeProfile()
+    expect(completion.error).toBeNull()
+    expect(completion.completedAt).toEqual(expect.any(String))
+
+    const p = await own(profile)
+    expect(p.isComplete).toBe(true)
+    expect(p.completedAt).toBe(completion.completedAt)
+    expect(resumeStep(p)).toBe('done')
+
+    // Again: harmless, same moment.
+    expect((await profile.completeProfile()).completedAt).toBe(completion.completedAt)
+  })
+
+  it('keeps a complete profile from being edited below the minimum', async () => {
+    expect(await profile.setBooks('top', [])).toEqual({
+      error: 'Mindestens ein Lieblingsbuch gehört zu deinem Profil.',
+      field: 'books',
+    })
+    expect(await profile.setWeekends([])).toEqual({
+      error: 'Mindestens ein Wochenende gehört zu deinem Profil.',
+      field: 'weekends',
+    })
+    expect(await profile.setName('  ')).toEqual({
+      error: 'Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
+      field: null,
+    })
+    // An empty list is no way below the minimum either.
+    expect(await profile.setGenres([])).toEqual({
+      error: 'Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
+      field: null,
+    })
+    expect(await profile.setGenres(['klassiker', 'romance'])).toEqual({ error: null, field: null })
+    expect(await profile.setWeekends([spring])).toEqual({ error: null, field: null })
+  })
+
+  it('leaves completing to the database: a member cannot write it herself', async () => {
+    const { error } = await ida.client.from('profiles').update({ completed_at: null }).eq('id', ida.id)
+    expect(error?.code).toBe('42501')
+    expect((await own(profile)).isComplete).toBe(true)
+  })
+})
+
+describe('the profile photo', () => {
+  let ida: Member
+  let berit: Member
+  let profile: Profile
+
+  beforeAll(async () => {
+    ida = await signUpMember('Ida Testerin')
+    berit = await signUpMember('Berit Beispiel')
+    profile = createProfile(ida.client)
+  })
+
+  it('uploads the cropped photo and serves it publicly', async () => {
+    const { data, error } = await profile.uploadAvatar(tinyJpeg())
+    expect(error).toBeNull()
+    expect(data!.path).toBe(`${ida.id}/avatar.jpg`)
+
+    const p = await own(profile)
+    expect(p.avatarPath).toBe(`${ida.id}/avatar.jpg`)
+    expect(p.avatarUrl).toBe(data!.url)
+
+    // Public read: no session, no key, just the URL an <img> would load.
+    const response = await fetch(data!.url)
+    expect(response.status).toBe(200)
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    expect([...bytes.slice(0, 3)]).toEqual(JPEG_MAGIC)
+  })
+
+  it('replaces it in place, under a new URL so no cache keeps the old one', async () => {
+    const before = (await own(profile)).avatarUrl
+    const { data, error } = await profile.uploadAvatar(tinyJpeg())
+    expect(error).toBeNull()
+    expect(data!.url).not.toBe(before)
+    expect(data!.path).toBe(`${ida.id}/avatar.jpg`)
+  })
+
+  it('refuses anything but JPEG or WebP, and anything over 2 MB', async () => {
+    const png = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' })
+    expect(await profile.uploadAvatar(png)).toEqual({
+      data: null,
+      error: 'Bitte wähle ein Foto im Format JPEG oder WebP.',
+    })
+
+    const huge = new Blob([new Uint8Array(2 * 1024 * 1024 + 1)], { type: 'image/jpeg' })
+    expect(await profile.uploadAvatar(huge)).toEqual({
+      data: null,
+      error: 'Das Foto ist zu groß. Es darf höchstens 2 MB haben.',
+    })
+  })
+
+  it('cannot be overwritten by another member', async () => {
+    const { error } = await berit.client.storage
+      .from('avatars')
+      .upload(`${ida.id}/avatar.jpg`, tinyJpeg(), { upsert: true, contentType: 'image/jpeg' })
+    expect(error).not.toBeNull()
+
+    const { error: removeError, data } = await berit.client.storage
+      .from('avatars')
+      .remove([`${ida.id}/avatar.jpg`])
+    // Storage answers a delete it may not do with "nothing deleted", not an error.
+    expect(removeError === null ? data : []).toEqual([])
+    expect((await fetch((await own(profile)).avatarUrl!)).status).toBe(200)
+  })
+
+  it('goes back to the initials when removed: object and path both gone', async () => {
+    const url = (await own(profile)).avatarUrl!
+    expect(await profile.removeAvatar()).toEqual({ error: null, field: null })
+
+    const p = await own(profile)
+    expect(p.avatarPath).toBeNull()
+    expect(p.avatarUrl).toBeNull()
+    expect((await fetch(url)).ok).toBe(false)
+  })
+})
+
+describe('a member completed by the fixture', () => {
+  it('is complete, which is what the other suites build on', async () => {
+    const member = await signUpMember('Fixture Frieda')
+    await completeMember(member)
+    const p = await own(createProfile(member.client))
+    expect(p.isComplete).toBe(true)
+    expect(resumeStep(p)).toBe('done')
+  })
+})
