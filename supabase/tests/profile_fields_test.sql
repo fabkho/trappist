@@ -2,12 +2,12 @@
 --   supabase test db
 --
 -- What a client must not be able to get past by sending something else: the
--- age range, the jittered location, the genre list, the lengths, and the
+-- age range, the jittered location, the genre list (one to three), the lengths, and the
 -- columns a member may write at all. Acting as a real member throughout:
 -- `set local role authenticated` with a jwt claim.
 
 begin;
-select plan(36);
+select plan(45);
 
 create schema if not exists tests;
 
@@ -133,23 +133,51 @@ select throws_ok(
   format($$ update public.profiles set birth_year = %s where id = auth.uid() $$, :this_year - 100),
   'birth_year_out_of_range', 'one who turns 100 is out of range');
 
--- genre
+-- genres: one to three distinct keys from the list
 select throws_ok(
-  $$ update public.profiles set genre = 'horror' where id = auth.uid() $$,
+  $$ update public.profiles set genres = '{}' where id = auth.uid() $$,
+  '23514', null, 'no genres at all is refused: null is "not chosen yet", an empty list is nothing');
+select lives_ok(
+  $$ update public.profiles set genres = array['lyrik'] where id = auth.uid() $$,
+  'one genre is fine');
+select lives_ok(
+  $$ update public.profiles set genres = array['lyrik', 'klassiker', 'romance'] where id = auth.uid() $$,
+  'three are fine');
+select throws_ok(
+  $$ update public.profiles set genres = array['lyrik', 'klassiker', 'romance', 'sachbuch'] where id = auth.uid() $$,
+  '23514', null, 'a fourth is refused');
+select throws_ok(
+  $$ update public.profiles set genres = array['lyrik', 'lyrik'] where id = auth.uid() $$,
+  '23514', null, 'the same genre twice is refused');
+select throws_ok(
+  $$ update public.profiles set genres = array['horror'] where id = auth.uid() $$,
   '23514', null, 'a genre outside the list is refused');
 select throws_ok(
-  $$ update public.profiles set genre = 'andere' where id = auth.uid() $$,
+  $$ update public.profiles set genres = array['lyrik', 'horror'] where id = auth.uid() $$,
+  '23514', null, 'also next to a listed one');
+select throws_ok(
+  $$ update public.profiles set genres = array['lyrik', null] where id = auth.uid() $$,
+  '23514', null, 'a null among them is refused');
+select throws_ok(
+  $$ update public.profiles set genres = array['andere'] where id = auth.uid() $$,
   '23514', null, '"andere" without her own wording is refused');
 select throws_ok(
-  format($$ update public.profiles set genre = 'andere', genre_other = %L where id = auth.uid() $$,
+  $$ update public.profiles set genres = array['lyrik', 'andere'] where id = auth.uid() $$,
+  '23514', null, 'also as one of three');
+select throws_ok(
+  format($$ update public.profiles set genres = array['andere'], genre_other = %L where id = auth.uid() $$,
          repeat('x', 41)),
   '23514', null, 'her own wording is at most 40 characters');
 select lives_ok(
-  $$ update public.profiles set genre = 'andere', genre_other = 'Graphic Novels' where id = auth.uid() $$,
-  '"andere" with her own wording is fine');
-update public.profiles set genre = 'krimi-thriller' where id = auth.uid();
+  $$ update public.profiles set genres = array['lyrik', 'andere', 'klassiker'], genre_other = 'Graphic Novels'
+     where id = auth.uid() $$,
+  '"andere" with her own wording is fine, among three genres');
+select is((select genre_other from public.profiles where id = auth.uid()), 'Graphic Novels',
+  'and the wording is kept');
+update public.profiles set genres = array['krimi-thriller', 'lyrik'], genre_other = 'wird verworfen'
+  where id = auth.uid();
 select is((select genre_other from public.profiles where id = auth.uid()), null,
-  'picking a listed genre drops her own wording');
+  'without "andere" among the genres, her own wording is dropped');
 
 -- lengths
 select throws_ok(

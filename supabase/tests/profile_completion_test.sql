@@ -7,7 +7,7 @@
 -- catalogue. A complete profile cannot be edited below the minimum.
 
 begin;
-select plan(30);
+select plan(31);
 
 create schema if not exists tests;
 
@@ -50,7 +50,7 @@ select tests.act_as(:'ida_id');
 
 select throws_ok(
   $$ select public.complete_profile() $$,
-  'profile_incomplete: name, birth_year, city, genre, weekends, top_books',
+  'profile_incomplete: name, birth_year, city, genres, weekends, top_books',
   'a fresh profile is refused, with everything it lacks named');
 
 -- ------------------------------------------------------------- set_weekends
@@ -106,7 +106,7 @@ select results_eq(
 
 -- Everything but the name; then each field in turn is the only one missing.
 update public.profiles
-  set birth_year = 1990, city = 'Leipzig', lat = 51.3397, lng = 12.3731, genre = 'lyrik'
+  set birth_year = 1990, city = 'Leipzig', lat = 51.3397, lng = 12.3731, genres = array['lyrik']
   where id = auth.uid();
 select public.set_books('top', '[{"title":"Die Blechtrommel"}]');
 
@@ -121,13 +121,13 @@ update public.profiles set birth_year = 1990, city = null, lat = null, lng = nul
 select throws_ok($$ select public.complete_profile() $$,
   'profile_incomplete: city', 'a missing city is named');
 
-update public.profiles set city = 'Leipzig', lat = 51.3397, lng = 12.3731, genre = null where id = auth.uid();
+update public.profiles set city = 'Leipzig', lat = 51.3397, lng = 12.3731, genres = null where id = auth.uid();
 select throws_ok($$ select public.complete_profile() $$,
-  'profile_incomplete: genre', 'a missing genre is named');
+  'profile_incomplete: genres', 'missing genres are named');
 
 -- "andere" without her own wording cannot even be stored (profile_fields_test),
 -- so it never reaches completion; the key exists for completeness of the list.
-update public.profiles set genre = 'andere', genre_other = 'Comics' where id = auth.uid();
+update public.profiles set genres = array['andere'], genre_other = 'Comics' where id = auth.uid();
 reset role;
 delete from public.profile_weekends where profile_id = :'ida_id';
 select tests.act_as(:'ida_id');
@@ -163,8 +163,10 @@ select throws_ok($$ update public.profiles set birth_year = null where id = auth
   'profile_field_required', 'nor drop its birth year');
 select throws_ok($$ update public.profiles set city = null, lat = null, lng = null where id = auth.uid() $$,
   'profile_field_required', 'nor its city');
-select throws_ok($$ update public.profiles set genre = null where id = auth.uid() $$,
-  'profile_field_required', 'nor its genre');
+select throws_ok($$ update public.profiles set genres = null where id = auth.uid() $$,
+  'profile_field_required', 'nor its genres');
+select throws_ok($$ update public.profiles set genres = '{}' where id = auth.uid() $$,
+  '23514', null, 'and an empty list is no way around it');
 select lives_ok($$ update public.profiles set bio = null, avatar_path = null where id = auth.uid() $$,
   'the optional fields stay optional');
 
