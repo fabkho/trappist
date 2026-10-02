@@ -33,10 +33,21 @@ function toggleWeekend(id: string) {
     : [...selected.value, id]
 }
 
-function pickGenre(key: Genre) {
+function pickGenre(key: Genre, reveal = true) {
   delete errors.genre
   delete errors.genreOther
+  const opensOther = reveal && key === 'andere' && genre.value !== 'andere'
   genre.value = key
+  // A tap on "Andere" asks for her own word right away; the field opens below
+  // the fold. Arrowing through the group only moves the choice.
+  if (opensOther) {
+    nextTick(() => {
+      const field = document.getElementById('wizard-genre-other')
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      field?.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' })
+      field?.focus({ preventScroll: true })
+    })
+  }
 }
 
 // The genres are one radio group: one tab stop, arrow keys move and pick.
@@ -46,7 +57,7 @@ function onGenreKey(event: KeyboardEvent, index: number) {
   if (!step) return
   event.preventDefault()
   const next = (index + step + GENRES.length) % GENRES.length
-  pickGenre(GENRES[next]!)
+  pickGenre(GENRES[next]!, false)
   genreButtons.value[next]?.focus()
 }
 const genreTabStop = computed(() => (genre.value ? GENRES.indexOf(genre.value) : 0))

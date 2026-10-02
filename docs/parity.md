@@ -205,6 +205,7 @@ kein Wochenende eingetragen. Frag die Organisatorin.") · genre chips (single-se
 "Dein Genre" field (≤ 40)
 Actions → result: "Weiter" → `setWeekends(ids)` (only active ids; links to retired weekends stay on their own),
 then `setGenre(genre, other)`. The genres are one radio group: one tab stop, arrow keys move and pick.
+Tapping "Andere" scrolls to the "Dein Genre" field and focuses it.
 Edge cases (exact copy): no weekend: "Wähle mindestens ein Wochenende aus." · no genre: "Bitte wähle ein Genre
 aus." (wizard, before sending) · "Andere" without words: "Bitte schreib dazu, welches Genre du meinst."
 (database) · a weekend retired meanwhile: "Eines dieser Wochenenden gibt es nicht mehr. Bitte wähl noch
