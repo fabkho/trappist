@@ -320,17 +320,75 @@ Haptics (native): medium on "Verbinden" and "Annehmen", success when the pair is
 Flow: `web/e2e/sheet.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Inbox  (web: `app/pages/inbox.vue`, `components/shell/ShellLocked.vue`)
-Purpose: requests and conversations. Until their issues land: the locked state, and a placeholder.
-States: locked · placeholder
+### Inbox  (web: `app/pages/inbox/index.vue`, `components/inbox/*`, `stores/inbox.ts`, `copy/inbox.ts`, `components/shell/ShellLocked.vue`, `ShellTabBar.vue`)
+Purpose: requests both ways and the conversations (SPEC §4.4, #15), in the Bento layout of docs/DESIGN.md §7; and the
+unread dot on the Inbox tab. The chat itself is `/inbox/<conversationId>` (its own entry).
+States: locked · loading (skeleton: the two tiles, a request, three rows, pulsing unless Reduce Motion) · error ·
+empty · content (any mix of incoming requests, requests she sent, conversations)
+Layout, top to bottom (content): large title "Inbox" · two summary tiles · "Anfragen an dich" (count) · "Von dir
+angefragt" (count) · "Gespräche" (count). A section without rows is left out, except "Gespräche", which then holds
+the hint tile.
+- summary tile 1: the unread total in the serif, "ungelesen", and "von <first name>, <time>" of the newest unread
+  message; nothing unread → "0" and "Alles gelesen".
+- summary tile 2 (accent tone, `quiet` when nothing waits): up to three requesters' faces stacked, "N Anfragen" /
+  "warten auf dich" ("1 Anfrage" / "wartet auf dich"); none → "Keine Anfragen" / "Nichts offen".
+- incoming request (full tile): face, name (serif italic), city, "Annehmen" (primary) and "Ablehnen" (quiet text).
+- request she sent (compact tile): face, name, city, "Angefragt" (secondary pill).
+- conversation (compact tile, by last activity, newest first): face, name, last message, time, and an accent count
+  (99+ above 99) when something is unread — the preview is then bold — else a chevron. Preview: the data layer's text
+  (`inbox.lastMessage.preview`: the message, "Telefonnummer geteilt", "Ihr seid jetzt verbunden."), "Du: " in front of
+  her own text messages; no message → "Noch keine Nachricht". Time: today "10:42", yesterday "Gestern", within the
+  last week the weekday ("Mo"), older "12.03." (this year) or "12.03.25". Device-local time.
 Actions → result:
+- tile (anywhere but the face) → `/inbox/<conversationId>` (a conversation the accept has only just opened has no
+  id for the moment the database takes to answer and cannot be tapped)
+- face or name of a request, face of a conversation → her sheet: `?mitglied=<member id>` on `/inbox` (replace, like
+  the map). When the sheet closes the inbox is read again (she may have answered there).
+- "Annehmen" → optimistic: the request leaves the list and the conversation ("Ihr seid jetzt verbunden.", now) enters
+  at the top at once; the answer goes to the database (the conversation is created by a trigger); then the inbox is
+  read again, which gives the row its id and its real data. A refusal puts everything back where it was and shows its
+  sentence above the tiles (`inbox.actionError`), e.g. "Diese Anfrage gibt es nicht mehr." / "Diese Anfrage ist schon
+  beantwortet." (data layer, `translateConnectionError`).
+- "Ablehnen" → the request is gone for her at once; nothing replaces it, nobody is told. The one who asked still sees
+  "Angefragt" (the database never reveals a decline). A refusal puts it back with the sentence.
+- "Angefragt" → the tile asks "Anfrage zurückziehen?" with "Behalten" (secondary) and "Zurückziehen" (destructive).
+  "Zurückziehen" → the request is gone at once (the other member no longer has it); a refusal puts it back with the
+  sentence. "Behalten" closes the question.
+- "Zur Karte" in the empty state → `/karte`; "Erneut laden" in the error state reads the inbox again.
+Empty states: nothing at all (no requests either way, no conversations) → no tiles, no dot; calm V4 state in the middle:
+inbox icon, "Noch keine Nachrichten", "Sobald du dich mit einem Mitglied verbindest, findest du eure Gespräche hier.",
+"Zur Karte". Only requests → tiles and requests as above, and under "Gespräche" a quiet tile "Noch keine Gespräche" /
+"Sobald ihr euch verbunden habt, schreibt ihr hier."
+Motion (docs/MOTION.md): a row or block that appears settles in (opacity + 8 px rise, `standard`); one that goes
+fades (`exit`, ease-in) out of the flow while the rest slides into the gap (`standard`); Reduce Motion keeps the
+fades and drops the movement. The leaving element is pinned where it stood.
+Tab dot (all tabs, not on the locked state): an accent dot on the Inbox icon when something is unread or a request
+waits for her (`inbox_summary().hasNews`); the tab's accessible name is then "Inbox, es gibt Neues". Its counts live in
+the inbox store: filled from `inbox_summary` on entering the tabs, on every route change away from `/inbox`, when the
+app returns to the foreground and every 15 s; the Inbox page's own reads and optimistic answers keep them current
+while it is open (accepting, declining drop the waiting count at once). So the dot drops after she has read a chat
+when she moves on, and when she comes back to `/inbox`.
+Live updates: the store's `applyEvent(event)` takes the events of `data/realtime.ts` — `message.new` patches the row
+(preview, time, unread +1 unless it is hers or the system line) and moves it to the top, `message.read` by herself
+zeroes the count, `inbox.changed` reads the inbox again; an unknown conversation reads it again; `resync()` after a
+reconnect. Until the realtime store is merged, the timers above do the job.
+Edge cases: an inbox that cannot be read while something is already shown keeps showing it (quietly); with nothing
+shown: "Deine Inbox konnte nicht geladen werden. Bitte versuch es noch einmal." (or the data layer's sentence) and
+"Erneut laden". A second member on the same device starts from nothing. An answer in flight holds back any read that
+returns meanwhile, so the optimistic state is never undone by a stale list.
 - locked: as Karte, with a picture of the inbox's tiles behind the card: "Die Inbox ist noch zu", "Anfragen und
   Nachrichten gibt es, sobald dein Profil vollständig ist. Es fehlen noch <list>." and "Profil fertig machen"
   → `/profil/assistent`
-- placeholder: large title "Inbox", inbox icon, "Noch nichts los", "Sobald dich jemand anfragt oder dir schreibt,
-  findest du es hier."
-IDs: `locked.inbox`, `locked.missing`, `locked.finish`, `inbox.placeholder`
-Flow: `web/e2e/shell.spec.ts`
+IDs: `locked.inbox`, `locked.missing`, `locked.finish`, `inbox.skeleton`, `inbox.error`, `inbox.retry`, `inbox.empty`,
+`inbox.toMap`, `inbox.content`, `inbox.actionError`, `inbox.summary`, `inbox.unreadCount`, `inbox.unreadLabel`,
+`inbox.unreadFrom`, `inbox.requestFaces`, `inbox.requestCount`, `inbox.incoming`, `inbox.request`,
+`inbox.requestMember`, `inbox.requestName`, `inbox.accept`, `inbox.decline`, `inbox.outgoing`, `inbox.sent`,
+`inbox.sentMember`, `inbox.sentName`, `inbox.sentButton`, `inbox.withdrawAsk`, `inbox.withdrawKeep`,
+`inbox.withdrawConfirm`, `inbox.conversations`, `inbox.noConversations`, `inbox.conversation`
+(`data-conversation-id`, `data-member-id`, `data-unread`), `inbox.conversationLink`, `inbox.conversationAvatar`,
+`inbox.conversationName`, `inbox.conversationTime`, `inbox.conversationPreview`, `inbox.unreadBadge`, `tabs.inboxDot`
+Flow: `web/e2e/inbox.spec.ts` (empty, only requests, accept, decline with a second device, withdraw, sheet, order and
+unread and dot, tap on a tile), `web/e2e/shell.spec.ts` (locked); `web/tests/inbox-time.test.ts` (the time column)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Mein Profil  (web: `app/pages/profil/index.vue`, `components/profile/*`)
