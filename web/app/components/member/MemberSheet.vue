@@ -22,14 +22,17 @@ const store = useMemberStore()
 // `large` is a share of the screen: a little under 1, so the map keeps a strip
 // above it (and Vaul only lets a sheet be dragged down from where it is slid
 // down a little). `medium` is no share at all: it is exactly the grabber, the
-// head and the pinned action area, so not even the top edge of a tile shows
-// (DESIGN.md §5). Those three are measured and the detent is set in px, again
-// whenever one of them changes size: a resize that wraps the name, the fonts
-// arriving, another connect state. Vaul takes px detents as strings.
+// head and the action footer, so the first tile, right under the head, lies
+// just behind the footer and not even its top edge shows (DESIGN.md §5). Those
+// three are measured and the detent is set in px, again whenever one of them
+// changes size: a resize that wraps the name, the fonts arriving, another
+// connect state. Vaul takes px detents as strings.
 const LARGE = 0.92
 const grabber = ref<HTMLElement | null>(null)
 const head = ref<HTMLElement | null>(null)
 const actions = ref<{ $el: HTMLElement } | null>(null)
+/** The footer's height: the content leaves that much room at its end, so the last tile scrolls clear of it. */
+const footerHeight = ref(0)
 
 // The last measure, kept across members, so the next sheet starts where the last one stood.
 const mediumPx = ref(lastMedium)
@@ -53,7 +56,9 @@ watch(
 
 function measure() {
   if (!head.value) return
-  const parts = [grabber.value, head.value, actions.value?.$el ?? null]
+  const footer = actions.value?.$el ?? null
+  footerHeight.value = footer ? Math.ceil(footer.getBoundingClientRect().height) : 0
+  const parts = [grabber.value, head.value, footer]
   const height = parts.reduce((sum, el) => sum + (el ? el.getBoundingClientRect().height : 0), 0)
   // Whole pixels, rounded down: a part of a pixel too many would show the top edge of a tile;
   // one too few only takes it off the head's bottom padding.
@@ -76,6 +81,59 @@ watch(
 )
 onMounted(() => void document.fonts?.ready.then(measure))
 onBeforeUnmount(() => observer?.disconnect())
+
+// The action footer (DESIGN.md §5) stands still at the bottom of the screen
+// while the sheet moves under it between medium and large: the cards are pulled
+// up from behind it. It has to live inside the sheet (the dialog: focus, the
+// screen reader, a tap on it is no tap outside), and Vaul moves the sheet with a
+// transform, so the footer is moved back by the same amount: `--sheet-shift`,
+// the sheet's own offset, set the moment Vaul sets it (a MutationObserver runs
+// before the frame is drawn) and eased with the same transition, so the two add
+// up to nothing at every instant. Below medium the shift stops at medium's
+// offset: dragged towards closing, the footer goes down with the sheet. While the
+// sheet comes in or leaves, the shift holds, so both move together.
+let sheetEl: HTMLElement | null = null
+let styleObserver: MutationObserver | undefined
+function offsetOf(sheet: HTMLElement): number | null {
+  const match = /translate3d\(\s*[^,]+,\s*(-?[\d.]+)px/.exec(sheet.style.transform)
+  return match ? Number(match[1]) : null
+}
+let placed: HTMLElement | null = null
+function shiftFooter() {
+  const footer = actions.value?.$el
+  if (!sheetEl || !footer || sheetEl.getAttribute('data-state') === 'closed') return
+  const atMedium = window.innerHeight - mediumPx.value
+  const offset = offsetOf(sheetEl) ?? atMedium
+  const shift = `${Math.min(offset, atMedium)}px`
+  if (footer === placed) {
+    footer.style.setProperty('--sheet-shift', shift)
+    return
+  }
+  // A new footer (the sheet has just opened) is put in its place at once, not eased there.
+  placed = footer
+  footer.style.transition = 'none'
+  footer.style.setProperty('--sheet-shift', shift)
+  void footer.offsetHeight
+  footer.style.removeProperty('transition')
+}
+watch(
+  [grabber, () => actions.value?.$el as HTMLElement | undefined],
+  ([el]) => {
+    styleObserver?.disconnect()
+    sheetEl = el?.closest<HTMLElement>('[data-vaul-drawer]') ?? null
+    if (!sheetEl) return
+    styleObserver = new MutationObserver(shiftFooter)
+    styleObserver.observe(sheetEl, { attributes: true, attributeFilter: ['style'] })
+    shiftFooter()
+  },
+  { flush: 'post' },
+)
+watch(mediumPx, shiftFooter, { flush: 'post' })
+onMounted(() => window.addEventListener('resize', shiftFooter))
+onBeforeUnmount(() => {
+  styleObserver?.disconnect()
+  window.removeEventListener('resize', shiftFooter)
+})
 
 // A tap on the grabber goes from one detent to the other; the end of a drag is no tap.
 let pressedAt: { x: number; y: number } | null = null
@@ -202,9 +260,9 @@ let lastMedium = 300
         <DrawerTitle class="sr-only">{{ copy.sheetLabel(p?.name ?? null) }}</DrawerTitle>
         <DrawerDescription class="sr-only">{{ copy.grabber }}</DrawerDescription>
 
-        <!-- Only the part of the sheet that is on screen: the sheet is slid down to its detent,
-             so the pinned action must sit at the bottom of the visible part. -->
-        <div class="member-visible flex flex-col" :class="large ? 'member-visible-large' : 'member-visible-medium'">
+        <!-- The part of the sheet that can come on screen: large's height. At medium the sheet is
+             slid further down and the content below the head lies behind the footer. -->
+        <div class="member-visible flex flex-col">
           <div ref="grabber" class="flex shrink-0 justify-center pt-sm pb-xs" aria-hidden="true" @pointerdown="press" @click="toggle">
             <span class="h-xs w-xl rounded-pill bg-outline" data-testid="member.grabber" />
           </div>
@@ -217,65 +275,73 @@ let lastMedium = 300
             data-testid="member.scroll"
             @scroll.passive="onScroll"
           >
-            <!-- Profile. At medium only the head is in view; the tiles come with large. -->
-            <template v-if="p">
-              <header ref="head" class="flex flex-col items-center px-screen pt-sm pb-md text-center" data-testid="member.head">
-                <ProfileAvatar :member-id="p.id" :name="p.name" :photo="p.avatarUrl" size="xl" />
-                <h2 class="mt-sm font-serif text-title font-medium break-words text-ink italic" data-testid="member.name">
-                  {{ p.name }}
-                </h2>
-                <p class="text-label tabular-nums text-ink-muted" data-testid="member.meta">{{ meta }}</p>
-              </header>
-              <div class="member-tiles px-screen pb-md" :data-shown="large || undefined" data-testid="member.body">
-                <ProfileBody
-                  layout="kacheln"
-                  :weekends="p.weekendTitles"
-                  :genres="genres"
-                  :hate="p.hateBooks"
-                  :top="p.topBooks"
-                  :about="p.bio"
-                />
-              </div>
-            </template>
-
-            <!-- Loading: static blocks, no shimmer (docs/MOTION.md). The head's blocks stand on
-                 the same lines as the real head, so medium keeps its height when she arrives. -->
-            <div v-else-if="store.status === 'loading'" :aria-label="copy.loading" role="status" data-testid="member.skeleton">
-              <div ref="head" class="flex flex-col items-center px-screen pt-sm pb-md">
-                <div class="size-(--size-avatar-xl) rounded-pill bg-surface-container" />
-                <div class="mt-sm flex w-full items-center justify-center font-serif text-title">
-                  &#8203;<span class="h-lg w-1/2 rounded-md bg-surface-container" />
+            <div :style="{ paddingBottom: `${footerHeight}px` }" data-testid="member.content">
+              <!-- Profile: the head, and the tiles right under it, behind the footer until the sheet is pulled up. -->
+              <template v-if="p">
+                <header ref="head" class="flex flex-col items-center px-screen pt-sm pb-md text-center" data-testid="member.head">
+                  <ProfileAvatar :member-id="p.id" :name="p.name" :photo="p.avatarUrl" size="xl" />
+                  <h2 class="mt-sm font-serif text-title font-medium break-words text-ink italic" data-testid="member.name">
+                    {{ p.name }}
+                  </h2>
+                  <p class="text-label tabular-nums text-ink-muted" data-testid="member.meta">{{ meta }}</p>
+                </header>
+                <div class="px-screen pb-md" data-testid="member.body">
+                  <ProfileBody
+                    layout="kacheln"
+                    :weekends="p.weekendTitles"
+                    :genres="genres"
+                    :hate="p.hateBooks"
+                    :top="p.topBooks"
+                    :about="p.bio"
+                  />
                 </div>
-                <div class="flex w-full items-center justify-center text-label">
-                  &#8203;<span class="h-md w-xxl rounded-md bg-surface-container" />
+              </template>
+
+              <!-- Loading: static blocks, no shimmer (docs/MOTION.md). The head's blocks stand on
+                   the same lines as the real head, so medium keeps its height when she arrives. -->
+              <div v-else-if="store.status === 'loading'" :aria-label="copy.loading" role="status" data-testid="member.skeleton">
+                <div ref="head" class="flex flex-col items-center px-screen pt-sm pb-md">
+                  <div class="size-(--size-avatar-xl) rounded-pill bg-surface-container" />
+                  <div class="mt-sm flex w-full items-center justify-center font-serif text-title">
+                    &#8203;<span class="h-lg w-1/2 rounded-md bg-surface-container" />
+                  </div>
+                  <div class="flex w-full items-center justify-center text-label">
+                    &#8203;<span class="h-md w-xxl rounded-md bg-surface-container" />
+                  </div>
+                </div>
+                <div class="flex flex-col gap-sm px-screen">
+                  <div class="h-xxl rounded-xl bg-surface-container" />
+                  <div class="h-xxl rounded-xl bg-surface-container" />
                 </div>
               </div>
-              <div class="member-tiles flex flex-col gap-sm px-screen" :data-shown="large || undefined">
-                <div class="h-xxl rounded-xl bg-surface-container" />
-                <div class="h-xxl rounded-xl bg-surface-container" />
+
+              <!-- Not to be seen (unfinished, gone, later: blocked): calm, and a way out -->
+              <div v-else-if="store.status === 'unavailable'" ref="head" class="flex flex-col items-center px-screen pt-lg pb-lg text-center" data-testid="member.unavailable">
+                <h2 class="font-serif text-heading font-medium text-ink italic">{{ copy.unavailable.title }}</h2>
+                <p class="mt-sm text-body text-ink-muted">{{ copy.unavailable.text }}</p>
+                <AppButton tone="tertiary" :block="false" class="mt-md" data-testid="member.close" @click="emit('update:open', false)">
+                  {{ copy.unavailable.close }}
+                </AppButton>
               </div>
-            </div>
 
-            <!-- Not to be seen (unfinished, gone, later: blocked): calm, and a way out -->
-            <div v-else-if="store.status === 'unavailable'" ref="head" class="flex flex-col items-center px-screen pt-lg pb-lg text-center" data-testid="member.unavailable">
-              <h2 class="font-serif text-heading font-medium text-ink italic">{{ copy.unavailable.title }}</h2>
-              <p class="mt-sm text-body text-ink-muted">{{ copy.unavailable.text }}</p>
-              <AppButton tone="tertiary" :block="false" class="mt-md" data-testid="member.close" @click="emit('update:open', false)">
-                {{ copy.unavailable.close }}
-              </AppButton>
-            </div>
-
-            <!-- Could not be loaded (offline, server) -->
-            <div v-else-if="store.status === 'error'" ref="head" class="flex flex-col gap-md px-screen pt-md pb-md" data-testid="member.loadError">
-              <ErrorBanner>{{ store.error }}</ErrorBanner>
-              <AppButton tone="secondary" data-testid="member.retry" @click="store.open(store.id!)">
-                {{ copy.loadFailed.retry }}
-              </AppButton>
+              <!-- Could not be loaded (offline, server) -->
+              <div v-else-if="store.status === 'error'" ref="head" class="flex flex-col gap-md px-screen pt-md pb-md" data-testid="member.loadError">
+                <ErrorBanner>{{ store.error }}</ErrorBanner>
+                <AppButton tone="secondary" data-testid="member.retry" @click="store.open(store.id!)">
+                  {{ copy.loadFailed.retry }}
+                </AppButton>
+              </div>
             </div>
           </div>
-
-          <MemberConnect v-if="store.status === 'loading' || store.status === 'ready'" ref="actions" class="shrink-0" />
         </div>
+
+        <!-- The action footer: at the bottom of the screen, still while the sheet moves under it. -->
+        <MemberConnect
+          v-if="store.status === 'loading' || store.status === 'ready'"
+          ref="actions"
+          class="member-footer absolute inset-x-0 bottom-0 z-20"
+          data-vaul-no-drag
+        />
       </DrawerContent>
     </DrawerPortal>
   </DrawerRoot>
@@ -286,29 +352,22 @@ let lastMedium = 300
 .member-sheet {
   height: 100dvh;
 }
-/* What is on screen: the measured px of medium, or large's share of the screen,
-   so the pinned action sits at the bottom of what can be seen. Moves with the detent over `standard`, in
-   step with the sheet's own slide. */
+/* What can come on screen: large's share of it. Pulled up from medium, the
+   content under the head comes out from behind the footer, with the finger. */
 .member-visible {
-  transition: height var(--duration-standard) cubic-bezier(0.22, 1, 0.36, 1);
-}
-.member-visible-medium {
-  height: var(--detent-medium);
-}
-.member-visible-large {
   height: calc(var(--detent-large) * 100dvh);
 }
 
-/* The tiles are out of view at medium (below the head, clipped) and invisible as
-   well, so nothing of them shows while the sheet settles. They fade in as the
-   sheet rises to large and out, faster, on the way down. */
-.member-tiles {
-  opacity: 0;
-  transition: opacity var(--duration-exit) ease-in;
+/* The footer, moved back by the sheet's own offset (see the script) with the
+   sheet's own transition, so it stands still while the sheet moves. Not while a
+   finger drags (no transition then), and not while the sheet leaves. */
+.member-footer {
+  transform: translate3d(0, calc(-1 * var(--sheet-shift, 0px)), 0);
+  transition: transform var(--duration-standard) cubic-bezier(0.22, 1, 0.36, 1);
 }
-.member-tiles[data-shown] {
-  opacity: 1;
-  transition: opacity var(--duration-standard) ease-out;
+.member-sheet.vaul-dragging .member-footer,
+.member-sheet[data-state='closed'] .member-footer {
+  transition: none;
 }
 
 /* docs/MOTION.md, "Settle": the sheet arrives with a slide and a fade over
@@ -367,9 +426,7 @@ let lastMedium = 300
   .member-sheet[data-state='closed'] {
     animation-name: member-fade-out !important;
   }
-  .member-visible,
-  .member-tiles,
-  .member-tiles[data-shown] {
+  .member-footer {
     transition: none;
   }
 }

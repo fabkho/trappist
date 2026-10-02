@@ -33,6 +33,10 @@ import {
 // store is optimistic and flips the state the moment she taps, so the motion
 // starts on the tap and the request travels alongside it; this renders the
 // state and forwards taps. A refusal's sentence shows over the area, not in it.
+//
+// The sheet places the area: it is the footer fixed at the bottom of the
+// screen (MemberSheet.vue), positioned absolutely, which is what the sentence
+// and the sparks are placed against.
 const store = useMemberStore()
 
 type Layer = 'loading' | 'none' | 'requested' | 'withdraw' | 'incoming' | 'connected'
@@ -333,7 +337,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="root"
-    class="member-connect relative border-t-(length:--stroke-hairline) border-outline/50 bg-surface px-screen pt-md"
+    class="member-connect border-t-(length:--stroke-hairline) border-outline/50 bg-surface px-screen pt-md"
     role="group"
     :aria-label="member.connect.area"
     data-testid="member.actions"
