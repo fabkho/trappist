@@ -182,8 +182,10 @@ set local role authenticated;
 select is((select count(*)::int from public.profiles where id = auth.uid()), 1,
   'a member can read their own profile');
 
-select ok((select count(*) from public.profiles) >= 1,
-  'a member can read other profiles too (blocking arrives in M4)');
+-- A new member has not been through the wizard, so the profile gate shows her
+-- nobody else yet (profile_gate_test.sql has both sides of it).
+select is((select count(*)::int from public.profiles where id <> auth.uid()), 0,
+  'a member who has not finished her profile reads no other profile');
 
 select is((select count(*)::int from public.accounts where id = auth.uid()), 1,
   'a member can read her own account');
