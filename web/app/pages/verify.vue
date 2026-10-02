@@ -8,7 +8,7 @@ const session = useSessionStore()
 // code suggestion fills a single field with autocomplete="one-time-code", and
 // the cells below are only a drawing of it.
 const code = ref('')
-const input = useTemplateRef<HTMLInputElement>('codeInput')
+const input = useTemplateRef<{ focus: () => void }>('codeInput')
 
 const RESEND_AFTER_MS = 60_000
 const now = ref(Date.now())
@@ -64,67 +64,40 @@ async function changeEmail() {
 <template>
   <main class="screen-inset flex min-h-dvh flex-col justify-center gap-xl bg-surface">
     <header class="flex flex-col gap-sm">
-      <h1 class="font-serif text-title text-ink">{{ de.verify.title }}</h1>
+      <h1 class="font-serif text-title font-medium text-ink italic">{{ de.verify.title }}</h1>
       <p class="text-body text-ink-muted">{{ de.verify.sentTo(session.pending?.email ?? '') }}</p>
     </header>
 
-    <form class="flex flex-col gap-md" @submit.prevent="submit">
-      <label for="verify-code" class="text-caption text-ink-muted">{{ de.verify.codeLabel }}</label>
+    <form class="flex flex-col gap-sm" @submit.prevent="submit">
+      <FieldLabel input-id="verify-code">{{ de.verify.codeLabel }}</FieldLabel>
 
-      <div class="relative">
-        <div class="flex gap-sm" aria-hidden="true">
-          <span
-            v-for="cell in 6"
-            :key="cell"
-            class="flex h-(--size-button) flex-1 items-center justify-center rounded-md border bg-surface-lowest text-heading tabular-nums text-ink"
-            :class="cell - 1 === code.length ? 'border-accent' : 'border-outline'"
-          >
-            {{ code[cell - 1] ?? '' }}
-          </span>
-        </div>
-        <!-- Transparent rather than hidden: the field has to stay a real,
-             visible input for the keyboard's code suggestion to offer itself. -->
-        <input
-          id="verify-code"
-          ref="codeInput"
-          v-model="code"
-          type="text"
-          inputmode="numeric"
-          autocomplete="one-time-code"
-          autocapitalize="off"
-          autocorrect="off"
-          spellcheck="false"
-          enterkeyhint="go"
-          maxlength="6"
-          class="absolute inset-0 h-full w-full bg-transparent text-center text-heading tracking-display text-transparent caret-transparent outline-none"
-          data-testid="verify.code"
-        />
-      </div>
+      <CodeInput
+        id="verify-code"
+        ref="codeInput"
+        v-model="code"
+        :invalid="Boolean(session.error)"
+        data-testid="verify.code"
+      />
 
       <p v-if="session.error" class="text-caption text-error" data-testid="verify.error">
         {{ session.error }}
       </p>
     </form>
 
-    <div class="flex flex-col items-center gap-sm">
-      <button
-        type="button"
-        class="min-h-(--size-touch) text-label text-accent disabled:text-ink-faint"
+    <div class="flex flex-col items-center gap-xs">
+      <AppButton
+        tone="tertiary"
+        :block="false"
         :disabled="secondsUntilResend > 0 || session.busy"
         data-testid="verify.resend"
         @click="resend"
       >
         {{ secondsUntilResend > 0 ? de.verify.resendIn(secondsUntilResend) : de.verify.resend }}
-      </button>
+      </AppButton>
 
-      <button
-        type="button"
-        class="min-h-(--size-touch) text-label text-accent"
-        data-testid="verify.changeEmail"
-        @click="changeEmail"
-      >
+      <AppButton tone="tertiary" :block="false" data-testid="verify.changeEmail" @click="changeEmail">
         {{ de.verify.changeEmail }}
-      </button>
+      </AppButton>
     </div>
   </main>
 </template>

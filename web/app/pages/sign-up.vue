@@ -31,7 +31,7 @@ async function changeEmail() {
 <template>
   <main class="screen-inset flex min-h-dvh flex-col justify-center gap-xl bg-surface">
     <header class="flex flex-col gap-sm">
-      <h1 class="font-serif text-title text-ink">{{ de.signUp.title }}</h1>
+      <h1 class="font-serif text-title font-medium text-ink italic">{{ de.signUp.title }}</h1>
       <p class="text-body text-ink-muted">
         {{ de.signUp.intro(session.signUpEmail ?? '') }} {{ de.signUp.hint }}
       </p>
@@ -54,38 +54,31 @@ async function changeEmail() {
         data-testid="signUp.inviteCode"
       />
 
-      <label class="flex min-h-(--size-touch) items-start gap-sm py-xs">
-        <input
-          v-model="acceptedTerms"
-          type="checkbox"
-          class="mt-xs size-lg shrink-0 accent-accent"
-          data-testid="signUp.terms"
-        />
-        <span class="text-caption text-ink-muted">
-          <span>{{ de.signUp.terms.before }}</span>
-          <a :href="PRIVACY_URL" target="_blank" rel="noopener" class="text-accent underline">
-            {{ de.signUp.terms.privacy }}
-          </a>
-          <span>{{ de.signUp.terms.after }}</span>
-        </span>
-      </label>
+      <AppCheckbox v-model="acceptedTerms" data-testid="signUp.terms">
+        <span>{{ de.signUp.terms.before }}</span
+        ><a :href="PRIVACY_URL" target="_blank" rel="noopener" class="text-accent underline">{{
+          de.signUp.terms.privacy
+        }}</a
+        ><span>{{ de.signUp.terms.after }}</span>
+      </AppCheckbox>
 
       <p v-if="session.error" class="text-caption text-error" data-testid="signUp.error">
         {{ session.error }}
       </p>
 
-      <PrimaryButton :busy="session.busy" data-testid="signUp.submit">
+      <AppButton type="submit" :busy="session.busy" data-testid="signUp.submit">
         {{ de.signUp.submit }}
-      </PrimaryButton>
+      </AppButton>
     </form>
 
-    <button
-      type="button"
-      class="min-h-(--size-touch) text-label text-accent"
+    <AppButton
+      tone="tertiary"
+      :block="false"
+      class="self-center"
       data-testid="signUp.changeEmail"
       @click="changeEmail"
     >
       {{ de.signUp.changeEmail }}
-    </button>
+    </AppButton>
   </main>
 </template>
