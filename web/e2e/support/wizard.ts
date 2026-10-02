@@ -1,0 +1,234 @@
+import { randomUUID } from 'node:crypto'
+import { deflateSync } from 'node:zlib'
+import { expect, type Page } from '@playwright/test'
+import {
+  createInviteCode,
+  readMailedCode,
+  sql,
+  TEST_WEEKEND_PREFIX,
+  uniqueEmail,
+} from '../../tests/support/stack'
+
+/**
+ * What the wizard flows share: a member who signed up through the screens, a
+ * weekend of the test's own, a fixed answer from the city search and a
+ * picture to upload. Everything a flow creates carries the run's TEST_DOMAIN
+ * or weekend prefix, so the Vitest teardown sweeps it.
+ */
+
+// ------------------------------------------------------------------ people
+
+/** A fresh address through the real way in: invite, consent, mailed code. Ends signed in. */
+export async function signUpThroughScreens(page: Page, prefix = 'e2e-wizard'): Promise<string> {
+  const email = uniqueEmail(prefix)
+  const invite = await createInviteCode({ maxUses: 1 })
+
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/sign-in$/)
+  await page.getByTestId('signIn.email').fill(email)
+  await page.getByTestId('signIn.submit').click()
+  await expect(page).toHaveURL(/\/sign-up$/)
+  await page.getByTestId('signUp.inviteCode').fill(invite)
+  await page.getByTestId('signUp.terms').check()
+  await page.getByTestId('signUp.submit').click()
+  await expect(page).toHaveURL(/\/verify$/)
+  await page.getByTestId('verify.code').fill(await readMailedCode(email))
+  await expect(page).not.toHaveURL(/\/(verify|sign-in|sign-up)$/)
+  return email
+}
+
+/** Signs a member in who already exists (made by a Node fixture). */
+export async function signInThroughScreens(page: Page, email: string): Promise<void> {
+  await page.goto('/')
+  await page.getByTestId('signIn.email').fill(email)
+  await page.getByTestId('signIn.submit').click()
+  await expect(page).toHaveURL(/\/verify$/)
+  await page.getByTestId('verify.code').fill(await readMailedCode(email))
+  await expect(page).not.toHaveURL(/\/(verify|sign-in|sign-up)$/)
+}
+
+export type ProfileRow = {
+  id: string
+  name: string | null
+  birth_year: number | null
+  city: string | null
+  genre: string | null
+  genre_other: string | null
+  bio: string | null
+  avatar_path: string | null
+  wizard_step: string | null
+  completed_at: Date | null
+}
+
+/** Her row as the database holds it, read over SQL: the screens' claims checked at the source. */
+export async function profileOf(email: string): Promise<ProfileRow> {
+  const [row] = await sql<ProfileRow>(
+    `select p.id, p.name, p.birth_year, p.city, p.genre, p.genre_other, p.bio, p.avatar_path,
+            p.wizard_step, p.completed_at
+       from public.profiles p join auth.users u on u.id = p.id
+      where u.email = $1`,
+    [email],
+  )
+  if (!row) throw new Error(`No profile for ${email}`)
+  return row
+}
+
+export async function booksOf(email: string, kind: 'top' | 'hate'): Promise<string[]> {
+  const rows = await sql<{ title: string }>(
+    `select b.title from public.books b join auth.users u on u.id = b.profile_id
+      where u.email = $1 and b.kind = $2 order by b.position`,
+    [email, kind],
+  )
+  return rows.map((row) => row.title)
+}
+
+export async function avatarObject(
+  userId: string,
+): Promise<{ mimetype: string; size: number } | null> {
+  const [row] = await sql<{ mimetype: string; size: string }>(
+    `select metadata->>'mimetype' as mimetype, metadata->>'size' as size
+       from storage.objects where bucket_id = 'avatars' and name = $1`,
+    [`${userId}/avatar.jpg`],
+  )
+  return row ? { mimetype: row.mimetype, size: Number(row.size) } : null
+}
+
+// ---------------------------------------------------------------- weekends
+
+/** Takes her weekends away behind her back, the way an organizer's cleanup would. */
+export async function unlinkWeekends(email: string): Promise<void> {
+  await sql(
+    `delete from public.profile_weekends
+      where profile_id = (select id from auth.users where email = $1)`,
+    [email],
+  )
+}
+
+/** An active weekend with a title the flow can find among the seed's. */
+export async function createNamedWeekend(): Promise<{ id: string; title: string }> {
+  const title = `${TEST_WEEKEND_PREFIX} Lesewochenende ${randomUUID().slice(0, 6)}`
+  const [row] = await sql<{ id: string }>(
+    `insert into public.weekends (title, starts_on, ends_on, location, is_active)
+     values ($1, '2026-05-01', '2026-05-03', 'Eifel', true) returning id`,
+    [title],
+  )
+  return { id: row!.id, title }
+}
+
+// -------------------------------------------------------------- city search
+
+/**
+ * Photon, answered locally: the flows never reach the internet. The shape is
+ * Photon's own GeoJSON, so the data layer's parsing is exercised as it is.
+ */
+export const PHOTON_ANSWER = {
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [7.8494005, 47.9960901] },
+      properties: {
+        name: 'Freiburg im Breisgau',
+        osm_key: 'place',
+        osm_value: 'city',
+        countrycode: 'DE',
+        state: 'Baden-Württemberg',
+      },
+    },
+    {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [9.2908, 53.8247] },
+      properties: {
+        name: 'Freiburg (Elbe)',
+        osm_key: 'place',
+        osm_value: 'village',
+        countrycode: 'DE',
+        county: 'Landkreis Stade',
+        state: 'Niedersachsen',
+      },
+    },
+    {
+      type: 'Feature',
+      geometry: { type: 'Point', coordinates: [13.3399, 50.9119] },
+      properties: {
+        name: 'Freiberg',
+        osm_key: 'place',
+        osm_value: 'town',
+        countrycode: 'DE',
+        county: 'Landkreis Mittelsachsen',
+        state: 'Sachsen',
+      },
+    },
+  ],
+}
+
+export async function stubPhoton(page: Page): Promise<string[]> {
+  const asked: string[] = []
+  await page.route('https://photon.komoot.io/api/**', async (route) => {
+    asked.push(new URL(route.request().url()).searchParams.get('q') ?? '')
+    await route.fulfill({ json: PHOTON_ANSWER, headers: { 'access-control-allow-origin': '*' } })
+  })
+  return asked
+}
+
+// ------------------------------------------------------------------ picture
+
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+  let c = n
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+  return c >>> 0
+})
+
+function crc32(bytes: Buffer): number {
+  let c = 0xffffffff
+  for (const byte of bytes) c = CRC_TABLE[(c ^ byte) & 0xff]! ^ (c >>> 8)
+  return (c ^ 0xffffffff) >>> 0
+}
+
+function chunk(type: string, data: Buffer): Buffer {
+  const length = Buffer.alloc(4)
+  length.writeUInt32BE(data.length)
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data])
+  const crc = Buffer.alloc(4)
+  crc.writeUInt32BE(crc32(body))
+  return Buffer.concat([length, body, crc])
+}
+
+/**
+ * A landscape PNG made on the spot (1600 × 1200, two warm bands and a circle),
+ * so the crop has something to cut and the resize something to shrink: the
+ * upload has to come out as a JPEG of at most 1024 px.
+ */
+export function landscapePng(
+  width = 1600,
+  height = 1200,
+): { name: string; mimeType: string; buffer: Buffer } {
+  const raw = Buffer.alloc((width * 3 + 1) * height)
+  for (let y = 0; y < height; y++) {
+    const row = y * (width * 3 + 1)
+    raw[row] = 0
+    for (let x = 0; x < width; x++) {
+      const inCircle = (x - width / 2) ** 2 + (y - height / 2) ** 2 < (height / 4) ** 2
+      const [r, g, b] = inCircle
+        ? [62, 80, 129]
+        : y < height / 2
+          ? [212, 173, 161]
+          : [160, 186, 183]
+      raw[row + 1 + x * 3] = r
+      raw[row + 2 + x * 3] = g
+      raw[row + 3 + x * 3] = b
+    }
+  }
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(width, 0)
+  header.writeUInt32BE(height, 4)
+  header[8] = 8 // bit depth
+  header[9] = 2 // truecolour
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+  return { name: 'urlaub.png', mimeType: 'image/png', buffer: png }
+}

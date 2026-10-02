@@ -1,0 +1,166 @@
+import type { Genre, MissingField, PassableStep } from '~/data/profile'
+
+/**
+ * Every sentence of the profile wizard and its edit mode, German and "du"
+ * (docs/DESIGN.md §9). The refusals of the database are not here: they live in
+ * app/data/profile.ts next to the calls that raise them. What is here are the
+ * screens' own words, including the few checks the wizard makes before it
+ * sends anything (a step left empty).
+ */
+export const wizardCopy = {
+  progress: (step: number, total: number) => `Schritt ${step} von ${total}`,
+  back: 'Zurück',
+  next: 'Weiter',
+  skip: 'Überspringen',
+  save: 'Speichern',
+  loadFailed: 'Dein Profil konnte nicht geladen werden.',
+  retry: 'Noch einmal versuchen',
+
+  steps: {
+    about: {
+      title: 'Über dich',
+      lead: 'Nur das Nötigste: wie du heißt, wann du geboren bist und wo du wohnst.',
+    },
+    photo: {
+      title: 'Dein Foto',
+      lead: 'Ein Foto macht es leichter, dich auf der Karte wiederzuerkennen. Du kannst es jederzeit ändern.',
+    },
+    'weekends-genre': {
+      title: 'Wochenenden und Genre',
+      lead: 'Wo wir uns schon begegnet sein könnten, und was du am liebsten liest.',
+    },
+    top: {
+      title: 'Deine Top 3',
+      lead: 'Die Bücher, die du allen in die Hand drücken würdest. Eins reicht für den Anfang.',
+    },
+    hate: {
+      title: 'Nicht meins',
+      lead: 'Bis zu drei Bücher, mit denen du nichts anfangen konntest. Das darf auch leer bleiben.',
+    },
+    bio: {
+      title: 'Über mich',
+      lead: 'Ein paar Sätze, die die anderen über dich lesen. Wie du liest, was dich gerade beschäftigt.',
+    },
+  } satisfies Record<PassableStep, { title: string; lead: string }>,
+
+  about: {
+    nameLabel: 'Name',
+    namePlaceholder: 'Vor- und Nachname',
+    nameMissing: 'Bitte gib deinen Namen ein.',
+    birthYearLabel: 'Geburtsjahr',
+    birthYearPlaceholder: (example: number) => `z. B. ${example}`,
+    birthYearMissing: 'Bitte gib dein Geburtsjahr ein.',
+    birthYearShape: 'Bitte gib dein Geburtsjahr mit vier Ziffern an.',
+    age: (age: number) => `Damit bist du ${age}.`,
+    birthYearHint: 'Wir zeigen nur dein Alter, nie das Jahr.',
+    cityLabel: 'Wohnort',
+    cityPlaceholder: 'Stadt oder Ort suchen',
+    cityMissing: 'Bitte wähle deinen Ort aus der Liste.',
+    cityHint: 'Wir speichern nur den Ort und setzen deinen Punkt auf der Karte ein Stück daneben.',
+    cityNone: 'Kein Ort in Deutschland gefunden.',
+    citySearching: 'Suche …',
+    cityPicked: (name: string) => `${name} ausgewählt`,
+    cityChange: 'Ändern',
+  },
+
+  photo: {
+    choose: 'Foto wählen',
+    change: 'Anderes Foto',
+    remove: 'Foto entfernen',
+    initialsNote:
+      'Bis dahin stehen deine Initialen für dich. Das reicht auch, wenn du lieber ohne Bild dabei bist.',
+    pendingNote: 'So sehen dich die anderen. Mit „Weiter“ wird es gespeichert.',
+    pendingNoteEdit: 'So sehen dich die anderen. Mit „Speichern“ wird es übernommen.',
+    removedNote: 'Dein Foto wird entfernt. Dann stehen deine Initialen für dich.',
+    unreadable: 'Dieses Bild können wir nicht öffnen. Bitte wähle ein anderes.',
+    avatarLabel: (name: string) => `Profilbild von ${name}`,
+    crop: {
+      title: 'Ausschnitt wählen',
+      hint: 'Verschieben und zoomen, bis es passt.',
+      zoom: 'Zoom',
+      cancel: 'Abbrechen',
+      confirm: 'Übernehmen',
+      area: 'Bildausschnitt. Mit einem Finger verschieben, mit zwei zoomen.',
+    },
+  },
+
+  weekendsGenre: {
+    weekendsLabel: 'Wochenenden',
+    weekendsMissing: 'Wähle mindestens ein Wochenende aus.',
+    weekendsNone: 'Gerade ist kein Wochenende eingetragen. Frag die Organisatorin.',
+    weekendsPending: 'Die Wochenenden laden noch. Bitte versuch es gleich noch einmal.',
+    genreLabel: 'Lieblingsgenre',
+    genreMissing: 'Bitte wähle ein Genre aus.',
+    otherLabel: 'Dein Genre',
+    otherPlaceholder: 'z. B. Graphic Novels',
+  },
+
+  books: {
+    topLabel: 'Lieblingsbücher',
+    hateLabel: 'Nicht meins',
+    title: 'Titel',
+    author: 'Autorin oder Autor (optional)',
+    titleLabel: (index: number) => `Buch ${index}, Titel`,
+    authorLabel: (index: number) => `Buch ${index}, Autorin oder Autor`,
+    topMissing: 'Trag mindestens ein Lieblingsbuch ein.',
+  },
+
+  bio: {
+    label: 'Über mich',
+    placeholder: 'Ich lese am liebsten …',
+    counter: (used: number, max: number) => `${used}/${max}`,
+    missingIntro: 'Bevor die Karte aufgeht, fehlt noch etwas:',
+  },
+
+  /** Where each missing piece is filled in, for the links under a refused completion. */
+  missingLinks: {
+    name: 'Name ergänzen',
+    birth_year: 'Geburtsjahr ergänzen',
+    city: 'Wohnort ergänzen',
+    genre: 'Genre wählen',
+    genre_other: 'Genre beschreiben',
+    weekends: 'Wochenende wählen',
+    top_books: 'Lieblingsbuch eintragen',
+  } satisfies Record<MissingField, string>,
+
+  done: {
+    title: 'Dein Profil steht',
+    lead: 'Die Karte ist jetzt für dich offen. Du siehst, wer sonst auf deinen Wochenenden war, und kannst die Ersten anschreiben.',
+    weekends: 'Wochenenden',
+    genre: 'Lieblingsgenre',
+    toMap: 'Zur Karte',
+    ageCity: (age: number, city: string) => `${age} · ${city}`,
+  },
+
+  edit: {
+    title: 'Profil bearbeiten',
+    toProfile: 'Zurück zum Profil',
+    sections: {
+      photo: 'Foto',
+      about: 'Über dich',
+      'weekends-genre': 'Wochenenden & Genre',
+      top: 'Top 3',
+      hate: 'Nicht meins',
+      bio: 'Über mich',
+    } satisfies Record<PassableStep, string>,
+    empty: 'Noch leer',
+    photoSet: 'Foto gesetzt',
+    photoNone: 'Noch kein Foto, deine Initialen stehen für dich',
+    weekends: (count: number) => (count === 1 ? '1 Wochenende' : `${count} Wochenenden`),
+    back: 'Zurück',
+  },
+
+  genres: {
+    'literarische-fiktion': 'Literarische Fiktion',
+    klassiker: 'Klassiker',
+    'krimi-thriller': 'Krimi & Thriller',
+    'fantasy-sf': 'Fantasy & Science-Fiction',
+    romance: 'Romance',
+    'historischer-roman': 'Historischer Roman',
+    sachbuch: 'Sachbuch',
+    'biografie-memoir': 'Biografie & Memoir',
+    lyrik: 'Lyrik',
+    'young-adult': 'Young Adult',
+    andere: 'Andere',
+  } satisfies Record<Genre, string>,
+}
