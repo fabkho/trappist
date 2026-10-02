@@ -1,0 +1,374 @@
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { createConnections } from '../app/data/connections'
+import { completeMember, signUpMember, type Member } from '../tests/support/member'
+import { mailCount, readMailedCode, sleep, sql } from '../tests/support/stack'
+
+/**
+ * The profile sheet and the connect request on a phone (#12, #14). The sheet is
+ * opened the way the map will open it: by navigating to `?mitglied=<id>`. The
+ * seed's accounts (Dev with Katharina, Johanna, Anna, Greta) show every state
+ * as it is; changes are made with members of the test's own, so the seed stays
+ * as it was (the one flow that answers Johanna's request puts it back).
+ *
+ * With `SHEET_SHOTS=<dir>` the flows also leave screenshots there.
+ */
+
+const SHOTS = process.env.SHEET_SHOTS
+
+async function shot(page: Page, name: string) {
+  if (!SHOTS) return
+  // Let the last crossfade and the settle finish: a screenshot is a still.
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: `${SHOTS}/${name}.png` })
+}
+
+const DEV = 'dev@trappist.local'
+
+/** A seeded member's id, read over SQL: ids are random per reset. */
+async function idOf(email: string): Promise<string> {
+  const [row] = await sql<{ id: string }>('select id from auth.users where email = $1', [email])
+  if (!row) throw new Error(`No account for ${email}`)
+  return row.id
+}
+
+/** Signs `email` in through the form, reading the code of the mail that this sign-in sends. */
+async function signInAs(page: Page, email: string) {
+  // The dev server's Nuxt DevTools bar sits over the bottom of the screen, where the action area is.
+  await page.addInitScript(() => {
+    addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style')
+      style.textContent = '#nuxt-devtools-container { display: none !important; }'
+      document.head.append(style)
+    })
+  })
+  const before = await mailCount(email)
+  await page.goto('/')
+  await page.getByTestId('signIn.email').fill(email)
+  await page.getByTestId('signIn.submit').click()
+  await expect(page).toHaveURL(/\/verify$/)
+  // The latest mail is the previous sign-in's until the new one lands.
+  for (let i = 0; i < 50 && (await mailCount(email)) === before; i++) await sleep(200)
+  await page.getByTestId('verify.code').fill(await readMailedCode(email))
+  await expect(page).not.toHaveURL(/\/(verify|sign-in|sign-up)$/)
+  // Tab shell and her own profile are there: the sheet can be told from her own id.
+  await expect(page.getByTestId('tabs.bar')).toBeVisible()
+}
+
+async function signedInContext(browser: Browser, email: string): Promise<{ context: BrowserContext; page: Page }> {
+  const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, ...test.info().project.use })
+  const page = await context.newPage()
+  await signInAs(page, email)
+  return { context, page }
+}
+
+/** Opens the sheet of `id` the way the map does and waits for the member to be shown. */
+async function openSheet(page: Page, id: string, name?: string) {
+  await page.goto(`/karte?mitglied=${id}`)
+  await expect(page.getByTestId('member.sheet')).toBeVisible()
+  if (name) await expect(page.getByTestId('member.name')).toHaveText(name)
+  await expect(page.getByTestId('member.actions')).toHaveAttribute('data-state', /^(none|requested|incoming|connected)$/)
+  // Let the settle finish: a drag or a screenshot needs the sheet to stand still.
+  await page.waitForTimeout(600)
+}
+
+/** A finger on the grabber, moving `dy` px (negative = up) at about a human pace. */
+async function dragGrabber(page: Page, dy: number, { steps = 14, pause = 16 } = {}) {
+  const box = (await page.getByTestId('member.grabber').boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  for (let i = 1; i <= steps; i++) {
+    await page.mouse.move(x, y + (dy * i) / steps)
+    await page.waitForTimeout(pause)
+  }
+  await page.mouse.up()
+}
+
+const actions = (page: Page) => page.getByTestId('member.actions')
+
+/** A complete member of the test's own, with something to read in every tile. */
+async function fresh(name: string): Promise<Member> {
+  const member = await signUpMember(name)
+  await completeMember(member, {
+    hate: [{ title: 'Der Alchimist', author: 'Paulo Coelho' }],
+    bio: 'Ich lese im Zug und vergesse die Haltestelle.',
+  })
+  return member
+}
+
+// -------------------------------------------------------------------- sheet
+
+test.describe('the profile sheet', () => {
+  test('opens from ?mitglied= with the Kacheln, never a phone number, and closes with the query', async ({ page }) => {
+    await signInAs(page, DEV)
+    const clara = await idOf('clara@trappist.local')
+
+    await page.goto(`/karte?mitglied=${clara}`)
+    const sheet = page.getByTestId('member.sheet')
+    await expect(sheet).toBeVisible()
+
+    // Skeleton first or content at once; either way the member arrives.
+    await expect(page.getByTestId('member.name')).toHaveText('Clara Weber')
+    const age = new Date().getFullYear() - 1987
+    await expect(page.getByTestId('member.meta')).toHaveText(`${age} · Hamburg`)
+    await expect(page.getByTestId('profile.initials')).toHaveText('CW')
+
+    // The same body as Mein Profil, in tiles.
+    await expect(page.getByTestId('profile.weekends')).toContainText('Meeresrauschen und Marguerite Duras')
+    await expect(page.getByTestId('profile.weekendCount')).toHaveText('2')
+    await expect(page.getByTestId('profile.genres')).toContainText('Literarische Fiktion')
+    await expect(page.getByTestId('profile.hate')).toContainText('Ulysses')
+    await expect(page.getByTestId('profile.top')).toContainText('Middlemarch')
+    await expect(page.getByTestId('profile.about')).toContainText('Lese am liebsten an der Elbe')
+
+    // Opens at medium; nothing of her account or a phone number is in it.
+    await expect(sheet).toHaveAttribute('data-detent', 'medium')
+    const text = (await sheet.innerText()).toLowerCase()
+    for (const word of ['telefon', 'nummer', 'tel:']) expect(text).not.toContain(word)
+    expect(await sheet.locator('a[href^="tel:"]').count()).toBe(0)
+    await shot(page, '01-sheet-medium')
+
+    // Esc closes it and takes the query away; the tab behind is still Karte.
+    await page.keyboard.press('Escape')
+    await expect(page).not.toHaveURL(/mitglied/)
+    await expect(page).toHaveURL(/\/karte$/)
+    await expect(sheet).toHaveCount(0)
+  })
+
+  test('is dragged up to large and flicked down to close, and the back button closes it as well', async ({ page }) => {
+    await signInAs(page, DEV)
+    const clara = await idOf('clara@trappist.local')
+    await openSheet(page, clara, 'Clara Weber')
+    const sheet = page.getByTestId('member.sheet')
+    await expect(sheet).toHaveAttribute('data-detent', 'medium')
+
+    // Up: the large detent.
+    await dragGrabber(page, -360)
+    await expect(sheet).toHaveAttribute('data-detent', 'large')
+    await sleep(700)
+    await shot(page, '02-sheet-large')
+
+    // Down by the height between the detents: back at medium.
+    await dragGrabber(page, 330)
+    await expect(sheet).toHaveAttribute('data-detent', 'medium')
+    await sleep(700)
+
+    // A slow drag below medium lets go of it and it settles back (Vaul's physics: the lowest
+    // detent only closes on a flick); the flick down is the dismissal.
+    await dragGrabber(page, 120, { steps: 20, pause: 30 })
+    await sleep(700)
+    await expect(sheet).toHaveAttribute('data-detent', 'medium')
+    await expect(page.getByTestId('member.name')).toBeVisible()
+    await dragGrabber(page, 250, { steps: 5, pause: 8 })
+    await expect(page).not.toHaveURL(/mitglied/)
+    await expect(sheet).toHaveCount(0)
+
+    // The back button: with the query pushed as an entry (the Inbox will do that), going back closes it.
+    await page.evaluate((id) => history.pushState({}, '', `/karte?mitglied=${id}`), clara)
+    await page.goBack()
+    await page.goForward()
+    await expect(sheet).toBeVisible()
+    await page.goBack()
+    await expect(page).not.toHaveURL(/mitglied/)
+    await expect(sheet).toHaveCount(0)
+  })
+
+  test('is a fade, not a slide, with Reduce Motion', async ({ browser }) => {
+    const context = await browser.newContext({ ...test.info().project.use, reducedMotion: 'reduce' })
+    const page = await context.newPage()
+    try {
+      await signInAs(page, DEV)
+      await openSheet(page, await idOf('clara@trappist.local'), 'Clara Weber')
+      const sheet = page.getByTestId('member.sheet')
+      await expect(sheet).toBeVisible()
+      // The transform is not animated; the opacity is.
+      const transition = await sheet.evaluate((el) => getComputedStyle(el).transitionProperty)
+      expect(transition).toContain('opacity')
+      const transformDuration = await sheet.evaluate((el) => getComputedStyle(el).transitionDuration.split(', ').at(-1))
+      expect(transformDuration).toBe('0s')
+      await page.keyboard.press('Escape')
+      await expect(sheet).toHaveCount(0)
+    } finally {
+      await context.close()
+    }
+  })
+
+  test('sends her own id to Mein Profil, and shows a calm message for somebody who is not to be seen', async ({ page }) => {
+    await signInAs(page, DEV)
+    await page.goto(`/karte?mitglied=${await idOf(DEV)}`)
+    await expect(page).toHaveURL(/\/profil$/)
+    await expect(page.getByTestId('member.sheet')).toHaveCount(0)
+
+    // Unknown, and not even an id: both read as nobody.
+    for (const unknown of ['00000000-0000-4000-8000-000000000000', 'kein-mitglied']) {
+      await page.goto(`/karte?mitglied=${unknown}`)
+      await expect(page.getByTestId('member.unavailable')).toContainText('Dieses Profil ist gerade nicht zu sehen.')
+      await expect(page.getByTestId('member.actions')).toHaveCount(0)
+      await shot(page, `09-unavailable-${unknown.startsWith('0') ? 'unknown' : 'malformed'}`)
+      await page.getByTestId('member.close').click()
+      await expect(page).not.toHaveURL(/mitglied/)
+      await expect(page.getByTestId('member.sheet')).toHaveCount(0)
+    }
+  })
+})
+
+// ------------------------------------------------------------------ connect
+
+test.describe('the connect action, as the seed has it', () => {
+  test.beforeEach(async ({ page }) => {
+    await signInAs(page, DEV)
+  })
+
+  test('Katharina: Angefragt, with the hint', async ({ page }) => {
+    await openSheet(page, await idOf('katharina@trappist.local'), 'Katharina Fischer')
+    await expect(actions(page)).toHaveAttribute('data-state', 'requested')
+    await expect(page.getByTestId('member.requestedButton')).toHaveText('Angefragt')
+    await expect(page.getByTestId('member.requestedHint')).toHaveText('Noch einmal tippen, um die Anfrage zurückzuziehen.')
+    await expect(page.getByTestId('member.connect')).toBeHidden()
+    await shot(page, '03-state-requested')
+  })
+
+  test('Anna: connected, "Nachricht" answers with a calm note until chats exist', async ({ page }) => {
+    await openSheet(page, await idOf('anna@trappist.local'), 'Anna Becker')
+    await expect(actions(page)).toHaveAttribute('data-state', 'connected')
+    await expect(page.getByTestId('member.message')).toHaveText('Nachricht')
+    await shot(page, '05-state-connected')
+
+    await page.getByTestId('member.message').click()
+    await expect(page.getByTestId('member.chatNote')).toHaveText('Chats kommen bald.')
+    // It stays on the sheet: nothing was navigated away.
+    await expect(page.getByTestId('member.sheet')).toBeVisible()
+    await shot(page, '05b-state-connected-note')
+  })
+
+  test('Greta, whose request Dev declined: nothing between them, Verbinden', async ({ page }) => {
+    await openSheet(page, await idOf('greta@trappist.local'), 'Greta Hansen')
+    await expect(actions(page)).toHaveAttribute('data-state', 'none')
+    await expect(page.getByTestId('member.connect')).toHaveText('Verbinden')
+  })
+
+  test('Johanna asked Dev: Annehmen and Ablehnen; accepting connects (and is put back)', async ({ page }) => {
+    const johanna = await idOf('johanna@trappist.local')
+    const dev = await idOf(DEV)
+    try {
+      await openSheet(page, johanna, 'Johanna Krüger')
+      await expect(actions(page)).toHaveAttribute('data-state', 'incoming')
+      await expect(page.getByTestId('member.accept')).toHaveText('Annehmen')
+      await expect(page.getByTestId('member.decline')).toHaveText('Ablehnen')
+      await shot(page, '04-state-incoming')
+
+      await page.getByTestId('member.accept').click()
+      await expect(actions(page)).toHaveAttribute('data-state', 'connected')
+      await expect(page.getByTestId('member.message')).toBeVisible()
+
+      // Really connected: a fresh read says so too.
+      await page.reload()
+      await expect(page.getByTestId('member.name')).toHaveText('Johanna Krüger')
+      await expect(actions(page)).toHaveAttribute('data-state', 'connected')
+    } finally {
+      await sql(
+        `update public.connections set status = 'pending', responded_at = null
+          where requester_id = $1 and addressee_id = $2`,
+        [johanna, dev],
+      )
+    }
+  })
+})
+
+test.describe('the connect action, between members of the test', () => {
+  test('Verbinden → Angefragt → confirm → withdrawn → Verbinden, and the confirm can be declined', async ({ page }) => {
+    const [ida, berit] = [await fresh('Ida Anfragerin'), await fresh('Berit Adressatin')]
+    await signInAs(page, ida.email)
+    await openSheet(page, berit.id, 'Berit Adressatin')
+
+    await expect(actions(page)).toHaveAttribute('data-state', 'none')
+    await shot(page, '06-state-none')
+
+    // The height of the area is the same in every state: nothing moves.
+    const heightNone = (await actions(page).boundingBox())!.height
+
+    await page.getByTestId('member.connect').click()
+    await expect(actions(page)).toHaveAttribute('data-state', 'requested')
+    await expect(page.getByTestId('member.requestedButton')).toBeVisible()
+    expect((await actions(page).boundingBox())!.height).toBe(heightNone)
+
+    // It is on the server: berit sees it as incoming.
+    const hers = createConnections(berit.client)
+    await expect.poll(async () => (await hers.state(ida.id)).data?.state).toBe('incoming')
+
+    // First tap asks, "Behalten" keeps the request.
+    await page.getByTestId('member.requestedButton').click()
+    await expect(actions(page)).toHaveAttribute('data-state', 'withdraw')
+    await expect(page.getByTestId('member.withdrawAsk')).toHaveText('Anfrage zurückziehen?')
+    expect((await actions(page).boundingBox())!.height).toBe(heightNone)
+    await shot(page, '07-withdraw-confirm')
+    await page.getByTestId('member.withdrawKeep').click()
+    await expect(actions(page)).toHaveAttribute('data-state', 'requested')
+
+    // Second time: withdrawn.
+    await page.getByTestId('member.requestedButton').click()
+    await page.getByTestId('member.withdrawConfirm').click()
+    await expect(actions(page)).toHaveAttribute('data-state', 'none')
+    await expect(page.getByTestId('member.connect')).toBeVisible()
+    await expect.poll(async () => (await hers.state(ida.id)).data?.state).toBe('none')
+  })
+
+  test('a decline from the addressee: she sees none, the requester keeps seeing Angefragt', async ({ page, browser }) => {
+    const [karla, lotte] = [await fresh('Karla Fragt'), await fresh('Lotte Lehnt')]
+    await signInAs(page, karla.email)
+    await openSheet(page, lotte.id, 'Lotte Lehnt')
+    await page.getByTestId('member.connect').click()
+    await expect(actions(page)).toHaveAttribute('data-state', 'requested')
+    // Wait until it has arrived: the first state of the other side reads it.
+    const hers = createConnections(lotte.client)
+    await expect.poll(async () => (await hers.state(karla.id)).data?.state).toBe('incoming')
+
+    const other = await signedInContext(browser, lotte.email)
+    try {
+      await openSheet(other.page, karla.id, 'Karla Fragt')
+      await expect(actions(other.page)).toHaveAttribute('data-state', 'incoming')
+      await other.page.getByTestId('member.decline').click()
+      await expect(actions(other.page)).toHaveAttribute('data-state', 'none')
+      await expect(other.page.getByTestId('member.connect')).toBeVisible()
+      await shot(other.page, '08-declined-addressee')
+    } finally {
+      await other.context.close()
+    }
+
+    // Nothing has changed for the one who asked, however often she looks.
+    await page.reload()
+    await expect(page.getByTestId('member.name')).toHaveText('Lotte Lehnt')
+    await expect(actions(page)).toHaveAttribute('data-state', 'requested')
+    await expect(page.getByTestId('member.requestedHint')).toBeVisible()
+  })
+
+  test('a refusal puts the state back with the sentence (the rate limit, answered by the stack)', async ({ page }) => {
+    const [mia, nele] = [await fresh('Mia Muss Warten'), await fresh('Nele Neugierig')]
+    await signInAs(page, mia.email)
+    await openSheet(page, nele.id, 'Nele Neugierig')
+
+    // The database counts twenty a day; to reach it the request is refused the way it refuses.
+    await page.route('**/rest/v1/rpc/request_connection', async (route) => {
+      await route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify({ code: 'P0001', message: 'connection_rate_limited', details: null, hint: null }),
+      })
+    })
+    await page.getByTestId('member.connect').click()
+    await expect(page.getByTestId('member.error')).toContainText(
+      'Du hast in den letzten 24 Stunden schon 20 Anfragen geschickt. Bitte versuch es später noch einmal.',
+    )
+    await expect(actions(page)).toHaveAttribute('data-state', 'none')
+    await expect(page.getByTestId('member.connect')).toBeVisible()
+    await shot(page, '10-error-reverted')
+
+    // The next try (the stack answers for itself again) clears it and goes through.
+    await page.unroute('**/rest/v1/rpc/request_connection')
+    await page.getByTestId('member.connect').click()
+    await expect(actions(page)).toHaveAttribute('data-state', 'requested')
+    await expect(page.getByTestId('member.error')).toHaveCount(0)
+  })
+})

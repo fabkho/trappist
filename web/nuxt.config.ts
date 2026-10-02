@@ -10,7 +10,12 @@ export default defineNuxtConfig({
 
   modules: ['@pinia/nuxt', '@vite-pwa/nuxt'],
   css: ['~/assets/css/main.css'],
-  vite: { plugins: [tailwindcss()] },
+  vite: {
+    plugins: [tailwindcss()],
+    // Pre-bundled up front: otherwise the first visit to /karte in dev stops to
+    // re-optimise it and reloads the page.
+    optimizeDeps: { include: ['maplibre-gl'] },
+  },
 
   app: {
     head: {

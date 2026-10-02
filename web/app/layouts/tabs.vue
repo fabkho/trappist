@@ -11,6 +11,7 @@
       <slot />
     </div>
     <ShellTabBar />
+    <MemberSheetHost />
   </div>
 </template>
 

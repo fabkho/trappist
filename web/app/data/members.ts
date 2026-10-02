@@ -1,0 +1,149 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { failed, loaded, type Loaded } from './result'
+import { avatarPublicUrl, translateProfileError, type Book, type Genre } from './profile'
+
+// -------------------------------------------------------------------- types
+
+/**
+ * One marker on the map (spec 4.3): every complete member the signed-in member
+ * may see, herself included (`isMe`). From `map_members()`.
+ */
+export type MapMember = {
+  id: string
+  name: string
+  /** This year minus her birth year (spec 9: shown exactly), computed by the database. */
+  age: number
+  city: string
+  /** The jittered pin (~2 km around the city centre she picked), never the centre. */
+  lat: number
+  lng: number
+  /** Public URL of her photo, versioned like `getOwnProfile`'s; null → `initialsAvatar(id, name)`. */
+  avatarUrl: string | null
+  /** Every weekend she is linked to (retired ones too): the weekend filter matches on these. */
+  weekendIds: string[]
+  /** The signed-in member's own marker. */
+  isMe: boolean
+}
+
+/**
+ * What the profile sheet shows of one member (spec 4.3, #12). Never a phone
+ * number (there is none) and never anything of her account.
+ *
+ * Into `components/profile/ProfileBody.vue`:
+ *   weekends ← weekendTitles · genres ← genreNames(genres, genreOther) (app/copy/genres.ts)
+ *   top ← topBooks · hate ← hateBooks · about ← bio
+ * and the head: name, avatarUrl (or initials), meta = `${age} · ${city}`.
+ */
+export type MemberProfile = {
+  id: string
+  name: string
+  age: number
+  city: string
+  avatarUrl: string | null
+  /** Titles of the weekends she went to, newest first, retired ones included. */
+  weekendTitles: string[]
+  /** One to three keys in her order; the labels are copy (`genreNames`). */
+  genres: Genre[]
+  /** Her own wording, exactly when `genres` contains `andere`. */
+  genreOther: string | null
+  topBooks: Book[]
+  hateBooks: Book[]
+  bio: string | null
+}
+
+// ----------------------------------------------------------------- the calls
+
+type MapMemberRow = {
+  id: string
+  name: string
+  age: number
+  city: string
+  lat: number
+  lng: number
+  avatar_path: string | null
+  updated_at: string
+  weekend_ids: string[]
+  is_me: boolean
+}
+
+type MemberProfileRow = {
+  id: string
+  name: string
+  age: number
+  city: string
+  avatar_path: string | null
+  updated_at: string
+  weekend_titles: string[]
+  genres: Genre[]
+  genre_other: string | null
+  top_books: Book[]
+  hate_books: Book[]
+  bio: string | null
+}
+
+/** The profile sheet of somebody she cannot see (unfinished, gone, later: blocked) or who does not exist. */
+export const MEMBER_UNAVAILABLE = 'Dieses Profil ist gerade nicht zu sehen.'
+
+/**
+ * Other members, as the map and the profile sheet show them. Framework-free like
+ * `createProfile`; who may see whom is the database's rule (`member_visible()`):
+ * a member whose own profile is not complete gets nobody, herself included.
+ */
+export function createMembers(client: SupabaseClient) {
+  const url = (path: string | null, version: string) =>
+    path ? avatarPublicUrl(client, path, version) : null
+
+  return {
+    /**
+     * Every member she may see, herself included (`isMe`), in one call: ~50
+     * rows, sorted by name. Empty while her own profile is not complete.
+     */
+    async listMapMembers(): Promise<Loaded<MapMember[]>> {
+      const { data, error } = await client.rpc('map_members')
+      if (error) return failed(translateProfileError(error.message))
+      return loaded(
+        (data as MapMemberRow[]).map((m) => ({
+          id: m.id,
+          name: m.name,
+          age: m.age,
+          city: m.city,
+          lat: m.lat,
+          lng: m.lng,
+          avatarUrl: url(m.avatar_path, m.updated_at),
+          weekendIds: m.weekend_ids,
+          isMe: m.is_me,
+        })),
+      )
+    },
+
+    /**
+     * One member's sheet. Somebody she may not see reads the same as nobody:
+     * `MEMBER_UNAVAILABLE`. Her own works once she is complete (the map sends
+     * her to the Profil tab instead, but nothing breaks if it does not).
+     */
+    async getMemberProfile(id: string): Promise<Loaded<MemberProfile>> {
+      const { data, error } = await client.rpc('member_profile', { p_id: id }).maybeSingle<MemberProfileRow>()
+      if (error) {
+        // A malformed id is no member either.
+        if (error.code === '22P02') return failed(MEMBER_UNAVAILABLE)
+        return failed(translateProfileError(error.message))
+      }
+      if (!data) return failed(MEMBER_UNAVAILABLE)
+      return loaded({
+        id: data.id,
+        name: data.name,
+        age: data.age,
+        city: data.city,
+        avatarUrl: url(data.avatar_path, data.updated_at),
+        weekendTitles: data.weekend_titles,
+        genres: data.genres,
+        genreOther: data.genre_other,
+        topBooks: data.top_books.map(({ title, author }) => ({ title, author: author ?? null })),
+        hateBooks: data.hate_books.map(({ title, author }) => ({ title, author: author ?? null })),
+        bio: data.bio,
+      })
+    },
+  }
+}
+
+export type Members = ReturnType<typeof createMembers>

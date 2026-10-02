@@ -128,20 +128,148 @@ choice between the wizard and the tabs.
 Flow: `web/e2e/shell.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Karte  (web: `app/pages/karte.vue`, `components/shell/ShellLocked.vue`)
-Purpose: the map of members. Until the map issue lands: the locked state for an incomplete profile, a calm
-placeholder for a complete one.
-States: locked · placeholder · profile could not be loaded (see the gate)
+### Karte  (web: `app/pages/karte.vue`, `components/map/*`, `stores/map.ts`, `assets/map/style.json`, `components/shell/ShellLocked.vue`)
+Purpose: the map of members (spec 4.3, #10, #11, #13): every complete member she may see as a face at her
+jittered city pin, herself included, with a weekend filter. Locked until her own profile is complete.
+States: locked · loading (the paper, no faces yet) · content · alone (empty state) · load failed (banner, with or
+without faces from before) · no map in this browser (no WebGL) · profile could not be loaded (see the gate)
+Layout, top to bottom:
+- a `surface` band under the notch with a hairline under it: the filter chips in one row that scrolls sideways
+  ("Alle", then the active weekends: hers first, then the others, each newest first). Chip style of DESIGN.md
+  §6: `surfaceLow`/`inkMuted` at rest, `accentSoft`/`onAccentSoft` selected, 44 high; exactly one is selected
+- the map edge to edge behind everything (MapLibre GL JS, OpenFreeMap's vector tiles, no key)
+- above the tab bar: the round "Zu meinem Ort" button (`surfaceLowest`, chrome shadow) on the right, the empty
+  state card when she is alone, and the attribution "OpenFreeMap · © OpenMapTiles · © OpenStreetMap" (links,
+  `overline` size in `inkMuted` on a small `surface` pill), all clear of the safe area
+Map style (`assets/map/style.json`, derived from OpenFreeMap's Positron): land `surface`, water and rivers
+`mapWater`, state borders `outline` at 50 %, country borders `outline`, roads only from zoom 9 (motorways and
+main roads `surfaceHigh`, minor roads from 12 `surfaceContainer`), place names (cities from 4, towns from 7,
+villages from 10) in Poppins, `inkMuted` with a `surface` halo, German names where OSM has them. No POIs, no
+icons, no buildings, no country names, no water names. Colours are design-token names in the file and become the
+tokens' values at runtime; the label fonts are the app's own Poppins files (MapLibre `font-faces`)
+Camera: opens fitting Germany between the band and the controls above the tab bar (or where she left it this
+session); whatever floats over the map is kept clear of every camera move; bounds
+SW 1.5°E 43.5°N – NE 19.5°E 58.5°N; zoom 4.5–13; no rotation, no pitch; every move the app makes eases out over
+`gentle` (easeOutQuint), Reduce Motion: `standard`; nothing bounces. The tiles fade in over `standard`
+Markers (DESIGN.md §6, MOTION.md):
+- a member: her photo or initials avatar, 40, with a 2pt `surfaceLowest` ring and the card shadow, in a 44 touch
+  target; her own face has the extra `accent` ring and is always drawn on top, never folded into a cluster
+- overlapping faces fold into a cluster: the same 40 circle on `accentSoft` with the count in `body` semibold.
+  Folding is recomputed each time the camera comes to rest: on screen, closest pair first, merged at their
+  weighted centre, until no two circles are nearer than 48 (`components/map/cluster.ts`); at zoom 13 nothing folds
+- faces that were not on the map a moment ago arrive with Drop (opacity 0→1, 12 down, `spring.avatar`), staggered
+  40 ms apart from the centre of the map outwards, at most 15; the rest appear at once. The first faces of the
+  session drop in, a return to the tab just shows them. Reduce Motion: a `standard` fade, no fall, no stagger
+- tapping a face: Pop (1 → 1.08 → 1)
 Actions → result:
-- locked: the screen behind is drawn out of focus and dimmed (a decorative picture, no member is shown), with a
-  card: lock, "Die Karte ist noch zu", "Sie öffnet sich, sobald dein Profil vollständig ist. Es fehlen noch
-  <list>." and "Profil fertig machen" → `/profil/assistent`
-- the list names only what is missing, in wizard order: "deine Angaben zu dir", "deine Wochenenden", "deine
-  Lieblingsgenres", "dein erstes Lieblingsbuch" (joined with commas and "und"; "ein paar letzte Angaben" when
-  every part is filled but the profile was never completed)
-- placeholder: map icon, "Die Karte kommt bald", "Hier siehst du bald, wer von den Wochenenden wo zu Hause ist."
-IDs: `locked.karte`, `locked.missing`, `locked.finish`, `karte.placeholder`
-Flow: `web/e2e/shell.spec.ts`
+- another member's face → the current route with `?mitglied=<her id>` (replace, no history entry); the tab
+  layout's profile sheet answers it and removes the query on close
+- her own face → `/profil`
+- a cluster → the camera flies to its centre and to the first zoom where its members come apart (+½ level, at
+  least one level deeper, at most 13); they drop in there
+- a weekend chip → only members linked to that weekend, and her own face always; "Alle" → everybody. The choice
+  is kept per member for the browser session (`sessionStorage`), across tab switches and reloads; a weekend that
+  is no longer active falls back to "Alle"
+- "Zu meinem Ort" → the camera flies to her face, at least to zoom 9
+- "Erneut laden" in the banner → loads the members again; coming back online does the same by itself
+Edge cases:
+- fewer than two members on the map → above the tab bar a card: map icon, "Noch ist niemand außer dir hier",
+  "Sobald die anderen von den Wochenenden ihr Profil fertig haben, siehst du sie hier."; under a weekend:
+  "Von diesem Wochenende ist sonst noch niemand hier", "Unter „Alle“ siehst du alle, die schon auf der Karte
+  sind." The camera keeps clear of the card: her face flies into the open part above it (at least zoom 6.5),
+  and breathes there (1 → 1.03 → 1, `ambient`; not under Reduce Motion)
+- members fail to load → a calm banner under the band (`errorSoft`, the data layer's sentence, e.g. offline:
+  "Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.") with "Erneut laden"; faces from
+  an earlier load stay on the map
+- offline → the map shows the tiles the browser has and the banner; faces wait at most 2 s for the tiles
+- weekends fail to load → only "Alle"
+- the map's own code cannot be loaded (offline before it was ever cached) → banner "Die Karte konnte nicht
+  geladen werden. Bitte versuch es noch einmal." with "Erneut laden", which tries again
+- no WebGL → banner "Die Karte lässt sich in diesem Browser nicht anzeigen.", no map, no locate button
+- locked (incomplete profile): the screen behind is drawn out of focus and dimmed (a decorative picture, no
+  member is shown), with a card: lock, "Die Karte ist noch zu", "Sie öffnet sich, sobald dein Profil vollständig
+  ist. Es fehlen noch <list>." and "Profil fertig machen" → `/profil/assistent`; the list names only what is
+  missing, in wizard order: "deine Angaben zu dir", "deine Wochenenden", "deine Lieblingsgenres", "dein erstes
+  Lieblingsbuch" (joined with commas and "und"; "ein paar letzte Angaben" when every part is filled but the
+  profile was never completed)
+Accessibility: every face is a button named "Name, Stadt"; her own adds the description "Das bist du. Öffnet
+dein Profil."; a cluster is named "<n> Mitglieder: <up to three names>[ und <k> weitere]" with "Zum Vergrößern
+tippen."; the chips are toggle buttons (`aria-pressed`) in a group "Nach Wochenende filtern"; the banner is an
+alert. The list alternative for screen readers (Inbox → "Alle Mitglieder", DESIGN.md §10) comes with the Inbox
+IDs: `karte.canvas`, `karte.marker` (each other member, `data-member-id`), `karte.markerMe`, `karte.cluster`
+(`data-count`), `karte.filterAll`, `karte.filter` (each weekend, `data-weekend-id`), `karte.locate`,
+`karte.empty`, `karte.error`, `karte.retry`, `karte.attribution`; locked: `locked.karte`, `locked.missing`,
+`locked.finish`
+Native note: MapLibre Native with the same style file (resolve the `@token` colours from the generated tokens,
+Poppins as a bundled font); the markers are native views (SwiftUI annotations) clustered by the same rule.
+Flow: `web/e2e/map.spec.ts`; locked: `web/e2e/shell.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Profil-Sheet  (web: `components/member/MemberSheetHost.vue`, `MemberSheet.vue`, `stores/member.ts`, `copy/member.ts`)
+Purpose: another member's profile over whatever tab she is on (#12, spec 4.3). It is the route that opens it: the sheet
+is open exactly while the URL has `?mitglied=<member id>`, from any tab; a marker (Karte) or a row (Inbox, M3) only
+navigates to the same path with that query. Closing it removes the query and keeps the rest of the URL. A native app
+does the same with its own navigation state: "which member is shown" is the one input, the sheet follows it.
+States: loading (static blocks, no shimmer) · profile · unavailable · profile could not be loaded
+Frame: bottom sheet (`vaul-vue` on web; the platform's own on iOS/Android), grabber, detents `medium` (opens here,
+half the screen, the map stays in view) and `large` (a little under the full height, a strip of the map above it),
+a screen's `surface` (not `surfaceLowest`, so the white tiles read), dimmed map behind. Settle: slides and fades in
+over `standard`, leaves over `exit`; Reduce Motion: a fade, no slide. Only at `large` does the content scroll; at
+`medium` a drag up lifts the sheet. The pinned action area (see Verbinden) sits at the bottom of what is on screen
+at each detent.
+Content, in order: head (photo or initials at 96 · name in Lora italic · "<age> · <city>") then `ProfileBody` in the
+**Kacheln** layout (weekends, genres and "Nicht meins", Top 3, "Über mich"; tiles left out when empty; the documented
+alternative `offen` is one prop away) then the pinned action. Never a phone number, e-mail or anything of her account:
+`getMemberProfile` does not return them. The ⋯ menu (block, report) is M4 and not drawn yet.
+Actions → result:
+- drag the sheet / flick down at `medium` / tap the dimmed map / Esc / back button → closes, `?mitglied` removed
+  (replace, no history entry of its own); a slow drag below `medium` lets go and it settles back (Vaul's physics)
+- drag up from `medium` → `large`; down from `large` → `medium`
+- her own id in the query → redirected to `/profil` (no sheet); another member while one is open → the sheet shows
+  the new one, at `medium`
+Edge cases: unknown, unfinished, malformed id (later: blocked) → "Dieses Profil ist gerade nicht zu sehen." with
+"Vielleicht ist es noch nicht fertig. Du findest die anderen Mitglieder weiter auf der Karte." and "Schließen"; no
+action area · load failure (offline, server) → the sentence in a banner and "Erneut laden" · the state of the
+connection could not be read → the action area stays a quiet placeholder and the sentence shows over it.
+IDs: `member.sheet` (`data-detent` = `medium` | `large`), `member.grabber`, `member.scroll`, `member.name`,
+`member.meta`, `member.body`, `member.skeleton`, `member.unavailable`, `member.close`, `member.loadError`,
+`member.retry`; the body's own `profile.weekends`, `profile.weekendCount`, `profile.genres`, `profile.hate`,
+`profile.top`, `profile.about`
+Flow: `web/e2e/sheet.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Verbinden  (web: `components/member/MemberConnect.vue`, `stores/member.ts`, `data/connections.ts`)
+Purpose: ask a member to connect, answer a request, take it back (#14, spec 4.4). The pinned, unboxed action area of
+the profile sheet — a hairline above, no card around the buttons (docs/DESIGN.md §6/§7).
+States, from `connection_state()`: `none` · `requested` · `incoming` · `connected`, plus the question before a
+withdrawal. There is no `declined`: a decline is never shown to the one who asked.
+| State | Shows | Tap → |
+|---|---|---|
+| (not read yet) | a quiet pill of the button's height | — |
+| `none` | primary "Verbinden" (heart) | → `requested` |
+| `requested` | secondary in the disabled look, still tappable: "Angefragt", under it "Noch einmal tippen, um die Anfrage zurückzuziehen." | asks (below) |
+| (asking) | "Behalten" (secondary) · "Zurückziehen" (destructive), under them "Anfrage zurückziehen?" | "Behalten" → `requested`; "Zurückziehen" → `none` |
+| `incoming` | primary "Annehmen" + tertiary "Ablehnen" side by side | → `connected` / → `none` |
+| `connected` | primary "Nachricht" | M3: the conversation. Until it exists: the calm note "Chats kommen bald." fades in under the button; nothing is navigated |
+No re-layout (docs/MOTION.md, Crossfade): every state is laid over the others in one grid cell, so the area is as tall as
+the tallest and a change is a crossfade (in over `standard`, out over `exit`); the faded ones are `inert`. Press is the
+kit's "Andrücken".
+Optimistic: the state flips the moment she taps and is sent in the background. If the database refuses, it goes back
+and the sentence shows over the area (not in it, so nothing moves), fades after 8 s or on a tap; then the state is read
+again, because after a refusal about the pair the button was out of date (asking again: "Deine Anfrage ist schon
+unterwegs."; she was asked in the meantime → `incoming`). A tap on "Angefragt" while the request is still on its way
+waits for it, so there is an id to withdraw by. A decline reads `none` to the addressee (she may ask herself later);
+the requester keeps seeing `requested`, withdraws it and may ask again — it reaches nobody.
+Edge cases (exact copy, `translateConnectionError`): rate limit "Du hast in den letzten 24 Stunden schon 20 Anfragen
+geschickt. Bitte versuch es später noch einmal." (twenty a day, counted as sent; withdrawing gives none back) ·
+"Ihr seid schon verbunden." · "Sie hat dich schon angefragt. Du kannst ihre Anfrage annehmen." · "Diese Anfrage gibt
+es nicht mehr." · "Diese Anfrage ist schon beantwortet." · "Verbinden kannst du dich, sobald dein Profil
+vollständig ist." · "Dieses Mitglied ist gerade nicht zu erreichen." · offline: the profile layer's sentence
+IDs: `member.actions` (`data-state` = `loading` | `none` | `requested` | `withdraw` | `incoming` | `connected`),
+`member.connect`, `member.requestedButton`, `member.requestedHint`, `member.withdrawKeep`, `member.withdrawConfirm`,
+`member.withdrawAsk`, `member.accept`, `member.decline`, `member.message`, `member.chatNote`, `member.error`
+Haptics (native): medium on "Verbinden" and "Annehmen", success when the pair is connected (docs/MOTION.md).
+Flow: `web/e2e/sheet.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Inbox  (web: `app/pages/inbox.vue`, `components/shell/ShellLocked.vue`)
