@@ -177,6 +177,13 @@ requests tile uses, `quiet` a flat `surfaceLow` block. Tiles carry the Inbox and
 **✦ list** — every list of things a member wrote (books, genres, steps) is led by the sparkle in
 `accent`, centred in the first line box. Never numbers, never bullets.
 
+**✦ on connect** — the one other place the sparkle may appear, sanctioned on its own: when a
+connection is asked for or answered, the connect pill gives off a short burst of ✦ ("Funkeln",
+MOTION.md) in `accent` and `accentSoft` — seven when she asks, three when a yes arrives — which rise,
+settle and go out within 1.5 s and are gone from the page afterwards. Never at rest, never under
+Reduce Motion, never on any other button. Everywhere else the rule stands: ✦ leads a list, nothing
+more.
+
 **Callout** — a quoted passage. Plain `body` prose by default. **Only "Über mich"** gets the
 emphasised form: a 4pt `accent` bar, `accentSoft` ground, text in the upright serif `quote`.
 
@@ -212,7 +219,8 @@ the grouping. Documented and kept switchable with one prop; not the default.
 **Connect actions** live in the **pinned bottom area of the profile sheet**, unboxed — never as a
 card in the content. The states: `Verbinden` (primary) → `Angefragt` (secondary, with the hint
 sentence, tap to withdraw via confirm) → `Annehmen` / `Ablehnen` (primary + tertiary pair) →
-`Nachricht` (primary).
+`Nachricht` (primary). `Verbinden`, `Angefragt` and `Nachricht` are one pill whose state changes
+with "Funkeln" (MOTION.md); the question and the incoming pair crossfade over it.
 
 **Inbox — Bento.** Two summary tiles at the top (what is unread, who is waiting — the second in the
 `accent` tone with the requesters' avatars stacked), then the first open request in full so it can be
@@ -249,7 +257,7 @@ Place names never lie under a marker or under the chips: they are left out there
 ## 11. Don'ts
 
 - No glass beyond the tab bar, no gradients, no glow, no inner highlights.
-- No bow outside its two places. No ✦ as decoration. No ruled label above anything that is not a
+- No bow outside its two places. No ✦ as decoration (the connect burst, §6, is the one exception). No ruled label above anything that is not a
   form question. No callout bar outside "Über mich".
 - No dashed borders, no pinstripes — those belong to the rejected "Briefpapier" variant.
 - No more than one accent color on a screen; no colored avatar rings except the own-marker ring.

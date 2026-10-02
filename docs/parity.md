@@ -278,6 +278,21 @@ withdrawal. There is no `declined`: a decline is never shown to the one who aske
 No re-layout (docs/MOTION.md, Crossfade): every state is laid over the others in one grid cell, so the area is as tall as
 the tallest and a change is a crossfade (in over `standard`, out over `exit`); the faded ones are `inert`. Press is the
 kit's "Andrücken".
+"Verbinden", "Angefragt" and "Nachricht" are one pill (50 high, full width) that changes with **Funkeln**
+(docs/MOTION.md has every timing): an `accent` disc, larger than the pill and clipped by it, over the `surfaceHigh`
+ground, and the three labels on top of each other. The motion starts on the tap, the request travels alongside it.
+| Change | Motion |
+|---|---|
+| tap "Verbinden" → `requested` | the disc shrinks into the tap point (640 ms); "Verbinden" rolls up out, "Angefragt" rolls in from below (200 ms in); seven ✦ rise from the tap point, fanned upward, and go out (1.3 s each, 45 ms apart, from 140 ms); the hint fades in |
+| refused while it plays (or after) → `none` | sparks in the air go out over `quick`; the disc grows back from where it went; "Angefragt" rolls down out, "Verbinden" rolls in from above; the sentence shows over the area |
+| "Zurückziehen" → `none` | no spark; the disc grows from the middle; "Angefragt" rolls down out, "Verbinden" in from above |
+| "Annehmen" → `connected` | the pair fades out, the pill fades in while its disc grows from the tap point; "Nachricht" rolls in from below; three small ✦ rise from the tap point (from 160 ms, 1.1 s) |
+| her yes found while the sheet is open (`requested` → `connected`, e.g. the state read again after a refused withdrawal) | the disc grows from the middle; "Angefragt" rolls up out, "Nachricht" in from below; three small ✦ off the middle |
+| anything else (a state read again, a refused answer) | the pill crossfades to the state |
+| Reduce Motion, every change | crossfade only: the accent fades, the labels crossfade; no sparks, no roll, no sinking press |
+The sparks are inline ✦ (the list marker's shape) in `accent` (5) and `accentSoft` (2), 10–18 px, drawn over the area and
+up over the head, never taking a tap, and removed from the page when they have gone out. The pill's accessible name is the
+state's label; the motion is decorative (`aria-hidden`).
 Optimistic: the state flips the moment she taps and is sent in the background. If the database refuses, it goes back
 and the sentence shows over the area (not in it, so nothing moves), fades after 8 s or on a tap; then the state is read
 again, because after a refusal about the pair the button was out of date (asking again: "Deine Anfrage ist schon
@@ -291,7 +306,9 @@ es nicht mehr." · "Diese Anfrage ist schon beantwortet." · "Verbinden kannst d
 vollständig ist." · "Dieses Mitglied ist gerade nicht zu erreichen." · offline: the profile layer's sentence
 IDs: `member.actions` (`data-state` = `loading` | `none` | `requested` | `withdraw` | `incoming` | `connected`),
 `member.connect`, `member.requestedButton`, `member.requestedHint`, `member.withdrawKeep`, `member.withdrawConfirm`,
-`member.withdrawAsk`, `member.accept`, `member.decline`, `member.message`, `member.chatNote`, `member.error`
+`member.withdrawAsk`, `member.accept`, `member.decline`, `member.message`, `member.chatNote`, `member.error`,
+`member.spark` (each ✦ while it flies). `member.connect`, `member.requestedButton` and `member.message` are the one pill's
+button in its three states
 Haptics (native): medium on "Verbinden" and "Annehmen", success when the pair is connected (docs/MOTION.md).
 Flow: `web/e2e/sheet.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
