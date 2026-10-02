@@ -1,0 +1,280 @@
+import { expect, test, type Page } from '@playwright/test'
+import { completeMember, signUpMember } from '../tests/support/member'
+import { emailCooldown } from '../tests/support/stack'
+import {
+  avatarObject,
+  booksOf,
+  createNamedWeekend,
+  landscapePng,
+  profileOf,
+  signInThroughScreens,
+  signUpThroughScreens,
+  stubPhoton,
+} from './support/wizard'
+
+/**
+ * The profile wizard on a phone, against the real stack (#7, #8, #9): a member
+ * who has just signed up walks every step, leaves halfway and comes back,
+ * gets told what is missing, and later edits a section of her complete
+ * profile. The city search is answered locally (`stubPhoton`); everything else
+ * is the database's word. Together with docs/parity.md ("Profil-Assistent")
+ * this is the reference for a native port.
+ */
+
+/** On `name`, and its form is in (the slide-through has finished), so taps reach it. */
+async function step(page: Page, name: string) {
+  await expect(page).toHaveURL(new RegExp(`/profil/assistent/${name}$`))
+  if (name !== 'done') await expect(page.locator(`[data-testid="wizard.content"][data-step="${name}"]`)).toBeVisible()
+}
+
+async function fillAbout(page: Page) {
+  await page.getByTestId('wizardAbout.name').fill('Ida Testerin')
+  await page.getByTestId('wizardAbout.birthYear').fill('1990')
+  await page.getByTestId('wizardAbout.city').fill('Freib')
+  await page.getByTestId('wizardAbout.cityResult').filter({ hasText: 'Freiburg im Breisgau' }).click()
+  await expect(page.getByTestId('wizardAbout.city')).toHaveValue('Freiburg im Breisgau')
+}
+
+test('a new member walks every step and her profile is complete', async ({ page }) => {
+  const photon = await stubPhoton(page)
+  const weekend = await createNamedWeekend()
+  const email = await signUpThroughScreens(page)
+
+  // The gate's address: it picks up where she is, which is the start.
+  await page.goto('/profil/assistent')
+  await step(page, 'about')
+  await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 1 von 6')
+  await expect(page.getByTestId('wizard.back')).toHaveCount(0)
+
+  // 1 Über dich: the age follows the year, the city is a picked search result.
+  await fillAbout(page)
+  const age = new Date().getFullYear() - 1990
+  await expect(page.getByText(`Damit bist du ${age}.`)).toBeVisible()
+  expect(photon.at(-1)).toBe('Freib')
+  await expect(page.getByTestId('wizardAbout.cityResult')).toHaveCount(0)
+  await page.getByTestId('wizard.next').click()
+
+  // 2 Foto: the initials stand in until a picture is picked, cropped and saved.
+  await step(page, 'photo')
+  await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 2 von 6')
+  await expect(page.getByTestId('wizardPhoto.initials')).toHaveText('IT')
+  await expect(page.getByTestId('wizard.next')).toHaveText('Foto wählen')
+  await page.getByTestId('wizardPhoto.file').setInputFiles(landscapePng())
+  await expect(page.getByTestId('wizardCrop.dialog')).toBeVisible()
+  await page.getByTestId('wizardCrop.zoomIn').click()
+  const area = (await page.getByTestId('wizardCrop.area').boundingBox())!
+  await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(area.x + area.width / 2 + 40, area.y + area.height / 2 + 20, { steps: 5 })
+  await page.mouse.up()
+  await page.getByTestId('wizardCrop.confirm').click()
+  await expect(page.getByTestId('wizardCrop.dialog')).toHaveCount(0)
+  await expect(page.getByTestId('wizardPhoto.photo')).toBeVisible()
+  await expect(page.getByTestId('wizard.next')).toHaveText('Weiter')
+  await page.getByTestId('wizard.next').click()
+
+  // 3 Wochenenden & Genre, with a genre of her own.
+  await step(page, 'weekends-genre')
+  await page.getByTestId('wizardWeekends.weekend').filter({ hasText: weekend.title }).click()
+  await page.getByTestId('wizardWeekends.genre.andere').click()
+  await page.getByTestId('wizardWeekends.other').fill('Graphic Novels')
+  await page.getByTestId('wizard.next').click()
+
+  // 4 Top 3: one book is enough.
+  await step(page, 'top')
+  await page.getByTestId('wizardTop.title').first().fill('Die Unendlichkeit in einer Stunde')
+  await page.getByTestId('wizardTop.author').first().fill('Judith Schalansky')
+  await page.getByTestId('wizard.next').click()
+
+  // 5 Nicht meins: optional, but she has one.
+  await step(page, 'hate')
+  await expect(page.getByTestId('wizard.tertiary')).toHaveText('Überspringen')
+  await page.getByTestId('wizardHate.title').first().fill('Ratgeber')
+  await page.getByTestId('wizard.next').click()
+
+  // 6 Über mich: counted as she types; leaving it completes the profile.
+  await step(page, 'bio')
+  await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 6 von 6')
+  const bio = 'Ich lese langsam und doppelt.'
+  await page.getByTestId('wizardBio.text').fill(bio)
+  await expect(page.getByTestId('wizardBio.counter')).toHaveText(`${bio.length}/300`)
+  await page.getByTestId('wizard.next').click()
+
+  // Fertig: her own card, as the others will see it.
+  await step(page, 'done')
+  await expect(page.getByTestId('wizardDone.title')).toHaveText('Dein Profil steht')
+  await expect(page.getByTestId('wizardDone.name')).toHaveText('Ida Testerin')
+  await expect(page.getByTestId('wizardDone.ageCity')).toHaveText(`${age} · Freiburg im Breisgau`)
+  await expect(page.getByTestId('wizardDone.genre')).toHaveText('Graphic Novels')
+  await expect(page.getByTestId('wizardDone.card')).toContainText(weekend.title)
+  await expect(page.getByTestId('wizardDone.card').getByRole('img').locator('img')).toHaveAttribute('src', /avatar\.jpg\?v=/)
+
+  // The database agrees: complete, the photo a JPEG, every answer where it belongs.
+  const row = await profileOf(email)
+  expect(row).toMatchObject({
+    name: 'Ida Testerin',
+    birth_year: 1990,
+    city: 'Freiburg im Breisgau',
+    genre: 'andere',
+    genre_other: 'Graphic Novels',
+    bio,
+    wizard_step: 'bio',
+    avatar_path: `${row.id}/avatar.jpg`,
+  })
+  expect(row.completed_at).not.toBeNull()
+  expect(await booksOf(email, 'top')).toEqual(['Die Unendlichkeit in einer Stunde'])
+  expect(await booksOf(email, 'hate')).toEqual(['Ratgeber'])
+  const photo = await avatarObject(row.id)
+  expect(photo?.mimetype).toBe('image/jpeg')
+  expect(photo!.size).toBeGreaterThan(0)
+  expect(photo!.size).toBeLessThan(2 * 1024 * 1024)
+
+  // The way back in now leads to the end, and the end to the map.
+  await page.goto('/profil/assistent')
+  await step(page, 'done')
+  await page.getByTestId('wizardDone.toMap').click()
+  await expect(page).toHaveURL(/\/karte$/)
+})
+
+test('leaving after step 3 and coming back resumes on step 4', async ({ page }) => {
+  await stubPhoton(page)
+  const weekend = await createNamedWeekend()
+  const email = await signUpThroughScreens(page, 'e2e-resume')
+
+  await page.goto('/profil/assistent')
+  await step(page, 'about')
+  await fillAbout(page)
+  await page.getByTestId('wizard.next').click()
+
+  // The photo is skipped, which counts as passing it.
+  await step(page, 'photo')
+  await page.getByTestId('wizard.tertiary').click()
+
+  await step(page, 'weekends-genre')
+  await page.getByTestId('wizardWeekends.weekend').filter({ hasText: weekend.title }).click()
+  await page.getByTestId('wizardWeekends.genre.klassiker').click()
+  await page.getByTestId('wizard.next').click()
+  await step(page, 'top')
+
+  // She leaves, the app is relaunched, she comes back by the gate's address.
+  await page.goto('/')
+  await page.reload()
+  await page.goto('/profil/assistent')
+  await step(page, 'top')
+  await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 4 von 6')
+  expect((await profileOf(email)).wizard_step).toBe('weekends-genre')
+
+  // What she answered before is still there when she goes back.
+  await page.getByTestId('wizard.back').click()
+  await step(page, 'weekends-genre')
+  await expect(page.getByTestId('wizardWeekends.genre.klassiker')).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByTestId('wizardWeekends.weekend').filter({ hasText: weekend.title })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+
+  // Steps ahead of where she is cannot be jumped to.
+  await page.goto('/profil/assistent/bio')
+  await step(page, 'top')
+})
+
+test('an empty required step says what is missing and stays', async ({ page }) => {
+  await stubPhoton(page)
+  await createNamedWeekend()
+  await signUpThroughScreens(page, 'e2e-invalid')
+
+  // Edit mode is for complete profiles; she is sent to finish the wizard.
+  await page.goto('/profil/bearbeiten')
+  await step(page, 'about')
+
+  await page.getByTestId('wizard.next').click()
+  await expect(page.getByTestId('wizardAbout.nameError')).toHaveText('Bitte gib deinen Namen ein.')
+  await expect(page.getByTestId('wizardAbout.birthYearError')).toHaveText('Bitte gib dein Geburtsjahr ein.')
+  await expect(page.getByTestId('wizardAbout.cityError')).toHaveText('Bitte wähle deinen Ort aus der Liste.')
+  await step(page, 'about')
+
+  // The database judges the age: 18 to 99 this year.
+  await fillAbout(page)
+  await page.getByTestId('wizardAbout.birthYear').fill(String(new Date().getFullYear() - 10))
+  await page.getByTestId('wizard.next').click()
+  await expect(page.getByTestId('wizardAbout.birthYearError')).toHaveText(
+    'Bitte gib ein Geburtsjahr an, mit dem du zwischen 18 und 99 Jahre alt bist.',
+  )
+  await page.getByTestId('wizardAbout.birthYear').fill('1990')
+  await page.getByTestId('wizard.next').click()
+  await step(page, 'photo')
+  await page.getByTestId('wizard.tertiary').click()
+
+  // No weekend.
+  await step(page, 'weekends-genre')
+  await page.getByTestId('wizardWeekends.genre.lyrik').click()
+  await page.getByTestId('wizard.next').click()
+  await expect(page.getByTestId('wizardWeekends.weekendsError')).toHaveText('Wähle mindestens ein Wochenende aus.')
+  await step(page, 'weekends-genre')
+  await page.getByTestId('wizardWeekends.weekend').first().click()
+  await expect(page.getByTestId('wizardWeekends.weekendsError')).toHaveCount(0)
+  await page.getByTestId('wizard.next').click()
+
+  // An empty top list.
+  await step(page, 'top')
+  await page.getByTestId('wizard.next').click()
+  await expect(page.getByTestId('wizardTop.booksError')).toHaveText('Trag mindestens ein Lieblingsbuch ein.')
+  await step(page, 'top')
+  await page.getByTestId('wizardTop.title').first().fill('Middlemarch')
+  await page.getByTestId('wizard.next').click()
+  await step(page, 'hate')
+})
+
+test('a complete member edits a section and the minimums still hold', async ({ page }) => {
+  const member = await signUpMember('Lena Sommer')
+  await completeMember(member)
+  await emailCooldown()
+  await signInThroughScreens(page, member.email)
+
+  await page.goto('/profil/bearbeiten')
+  for (const section of ['photo', 'about', 'weekends-genre', 'top', 'hate', 'bio']) {
+    await expect(page.getByTestId(`profileEdit.${section}`)).toBeVisible()
+  }
+  await expect(page.getByTestId('profileEdit.top')).toContainText('Middlemarch')
+
+  // A complete profile's steps open in edit mode, not in the wizard.
+  await page.goto('/profil/assistent/top')
+  await expect(page).toHaveURL(/\/profil\/bearbeiten\/top$/)
+  await page.goto('/profil/bearbeiten')
+
+  // Top 3: emptied, the database refuses with its own sentence.
+  await page.getByTestId('profileEdit.top').click()
+  await expect(page).toHaveURL(/\/profil\/bearbeiten\/top$/)
+  await expect(page.getByTestId('wizard.progress')).toHaveCount(0)
+  await expect(page.getByTestId('wizard.next')).toHaveText('Speichern')
+  await page.getByTestId('wizardTop.title').first().fill('')
+  await page.getByTestId('wizard.next').click()
+  await expect(page.getByTestId('wizardTop.booksError')).toHaveText(
+    'Mindestens ein Lieblingsbuch gehört zu deinem Profil.',
+  )
+  await page.getByTestId('wizardTop.title').first().fill('Daniel Deronda')
+  await page.getByTestId('wizard.next').click()
+  await expect(page).toHaveURL(/\/profil$/)
+  expect(await booksOf(member.email, 'top')).toEqual(['Daniel Deronda'])
+
+  // Weekends: the last one cannot be taken away.
+  await page.goto('/profil/bearbeiten/weekends-genre')
+  await page.locator('[data-testid="wizardWeekends.weekend"][aria-pressed="true"]').click()
+  await page.getByTestId('wizard.next').click()
+  await expect(page.getByTestId('wizardWeekends.weekendsError')).toHaveText(
+    'Mindestens ein Wochenende gehört zu deinem Profil.',
+  )
+
+  // Name: neither can a required field be emptied.
+  await page.goto('/profil/bearbeiten/about')
+  await page.getByTestId('wizardAbout.name').fill('')
+  await page.getByTestId('wizard.next').click()
+  await expect(page.getByTestId('wizardAbout.error')).toHaveText(
+    'Name, Geburtsjahr, Wohnort und Genre gehören zu deinem Profil und können nicht leer bleiben.',
+  )
+  expect((await profileOf(member.email)).name).toBe('Lena Sommer')
+
+  // The back chevron leads to the list.
+  await page.getByTestId('wizard.back').click()
+  await expect(page).toHaveURL(/\/profil\/bearbeiten$/)
+})
