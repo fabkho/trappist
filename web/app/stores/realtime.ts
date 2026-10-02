@@ -89,45 +89,60 @@ export const useRealtimeStore = defineStore('realtime', () => {
     return channel
   }
 
-  function close() {
+  /**
+   * Leaves the current channel and resolves once it is gone: supabase-js hands
+   * back the same channel for the same topic while the old one is still
+   * there, so a new join has to wait for the leave.
+   */
+  function close(): Promise<void> {
     generation++
     const current = channel
     channel = null
-    if (current) void current.unsubscribe()
+    return current ? current.unsubscribe().catch(() => {}) : Promise.resolve()
   }
 
   /** Joins `id`'s channel (harmless when it is already hers and alive). */
-  function start(id: string) {
+  async function start(id: string) {
     listen()
     if (memberId.value === id && channel && status.value !== 'refused' && status.value !== 'closed') return
-    close()
+    memberId.value = id
+    const mine = generation + 1
+    await close()
+    // Signed out or somebody else in the meantime.
+    if (generation !== mine || memberId.value !== id) return
     open(id)
   }
 
   /** Leaves the channel: sign-out, or somebody else signing in. */
   async function stop() {
-    const current = channel
-    generation++
-    channel = null
     memberId.value = null
     status.value = 'idle'
-    if (current) await current.unsubscribe()
+    await close()
   }
 
   /**
    * Back online, or back from the background: a channel that is not live is
    * replaced, and once it is live everybody reads what they may have missed.
+   * `online` and `visibilitychange` often come together: one revival at a time.
    */
+  let reviving = false
   async function revive() {
     const id = memberId.value
-    if (!id) return
+    if (!id || reviving) return
     if (status.value === 'live') {
       emit({ type: 'resync' })
       return
     }
-    close()
-    const fresh = open(id)
-    if (fresh && (await fresh.ready) && channel === fresh) emit({ type: 'resync' })
+    reviving = true
+    try {
+      const mine = generation + 1
+      await close()
+      if (generation !== mine || memberId.value !== id) return
+      const fresh = open(id)
+      if (fresh && (await fresh.ready) && channel === fresh) emit({ type: 'resync' })
+    } finally {
+      reviving = false
+    }
   }
 
   let listening = false

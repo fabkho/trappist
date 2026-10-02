@@ -121,6 +121,13 @@ export const useChatStore = defineStore('chat', () => {
   /** Her stored number (E.164): `undefined` until asked, `null` when there is none. */
   const ownPhone = ref<string | null | undefined>(undefined)
 
+  /**
+   * How far the other member has read in each conversation (the newest
+   * `message.read` from her): one of mine that reaches the thread only after
+   * her read (a slow answer) is read all the same.
+   */
+  const herReads: Record<string, { upTo: string; readAt: string }> = {}
+
   /** The conversation is on screen and the page visible: what comes in is read. */
   const visible = ref(false)
 
@@ -166,6 +173,10 @@ export const useChatStore = defineStore('chat', () => {
     }
     const t = threads[message.conversationId]
     if (!t) return false
+    const read = herReads[message.conversationId]
+    if (read && !message.readAt && message.senderId === me.value && compareCreated(message, { createdAt: read.upTo }) <= 0) {
+      message = { ...message, readAt: read.readAt }
+    }
     const at = t.messages.findIndex(
       (m) => m.id === message.id || (message.clientId !== null && m.clientId === message.clientId && m.senderId === message.senderId),
     )
@@ -265,29 +276,31 @@ export const useChatStore = defineStore('chat', () => {
       error.value = SOMETHING_WRONG
       return
     }
-    const cached = threads[id]
-    const newest = cached?.messages.at(-1)
-    const [head, page] = await Promise.all([
+    // A thread held from an earlier visit shows at once and only catches up.
+    // Otherwise an empty one takes what arrives live while the first page loads.
+    const held = threads[id]?.messages.length ? threads[id]! : null
+    if (!threads[id]) threads[id] = { messages: [], hasMore: false }
+    const newest = held?.messages.at(-1)
+    const [head, page, since] = await Promise.all([
       repo.chat.info(id),
-      newest ? repo.chat.messagesSince(id, newest.createdAt) : repo.chat.messages(id),
+      // The newest page: the thread the first time; on a return, the read states as they are now.
+      repo.chat.messages(id),
+      newest ? repo.chat.messagesSince(id, newest.createdAt) : Promise.resolve(null),
     ])
     if (mine !== generation) return
-    if (head.error !== null) {
-      status.value = head.error === UNAVAILABLE ? 'unavailable' : cached ? 'ready' : 'error'
-      error.value = head.error
+    const failed = head.error ?? (held ? null : page.error)
+    if (failed !== null) {
+      if (!held) delete threads[id]
+      status.value = failed === UNAVAILABLE ? 'unavailable' : held ? 'ready' : 'error'
+      error.value = failed
       return
     }
-    infos[id] = head.data
-    if (page.error !== null) {
-      if (!cached) {
-        status.value = page.error === UNAVAILABLE ? 'unavailable' : 'error'
-        error.value = page.error
-        return
-      }
-    } else if (Array.isArray(page.data)) {
-      merge(id, page.data)
-    } else {
-      threads[id] = { messages: [...page.data.messages].reverse(), hasMore: page.data.hasMore }
+    infos[id] = head.data!
+    const t = threads[id]!
+    if (since && since.error === null) merge(id, since.data)
+    if (page.error === null) {
+      merge(id, [...page.data.messages].reverse())
+      if (!held) t.hasMore = page.data.hasMore
     }
     status.value = 'ready'
     scheduleRead()
@@ -326,14 +339,19 @@ export const useChatStore = defineStore('chat', () => {
     return older.length > 0
   }
 
-  /** What may have been missed while the channel was down. */
+  /**
+   * What may have been missed while the channel was down: the messages after
+   * the newest she has, and the newest page again for its read states (a
+   * `message.read` that never came).
+   */
   async function catchUp() {
     const id = conversationId.value
     const newest = id ? threads[id]?.messages.at(-1) : null
     const repo = api()
     if (!id || !newest || !repo) return
-    const result = await repo.chat.messagesSince(id, newest.createdAt)
-    if (result.error === null) merge(id, result.data)
+    const [since, page] = await Promise.all([repo.chat.messagesSince(id, newest.createdAt), repo.chat.messages(id)])
+    if (since.error === null) merge(id, since.data)
+    if (page.error === null) merge(id, [...page.data.messages].reverse())
   }
 
   // ------------------------------------------------------------------- read
@@ -385,9 +403,13 @@ export const useChatStore = defineStore('chat', () => {
       if (message.senderId !== me.value) scheduleRead()
     })
     live.on('message.read', ({ conversationId: id, readerId, upTo, readAt }) => {
+      const fromHer = readerId !== me.value
+      const before = herReads[id]
+      if (fromHer && (!before || compareCreated({ createdAt: upTo }, { createdAt: before.upTo }) > 0)) {
+        herReads[id] = { upTo, readAt }
+      }
       const t = threads[id]
       if (!t) return
-      const fromHer = readerId !== me.value
       for (const m of t.messages) {
         if (m.readAt || m.senderId === null) continue
         const mine = m.senderId === me.value
@@ -433,7 +455,9 @@ export const useChatStore = defineStore('chat', () => {
   function attach(memberId: string) {
     listen()
     if (owner.value === memberId && queue) return
-    detach()
+    // Somebody else's state goes; a first attach keeps what this member has open.
+    if (owner.value !== null && owner.value !== memberId) detach()
+    queue?.stop()
     owner.value = memberId
     queue = createSaveQueue<ChatJob>({
       storage: import.meta.client ? window.localStorage : null,
@@ -465,6 +489,7 @@ export const useChatStore = defineStore('chat', () => {
     for (const key of Object.keys(threads)) delete threads[key]
     for (const key of Object.keys(infos)) delete infos[key]
     for (const key of Object.keys(drafts)) delete drafts[key]
+    for (const key of Object.keys(herReads)) delete herReads[key]
   }
 
   function enqueue(kind: OutgoingKind, body: string): boolean {

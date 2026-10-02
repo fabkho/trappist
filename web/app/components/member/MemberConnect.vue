@@ -77,8 +77,7 @@ async function openChat() {
   if (!memberId || openingChat) return
   openingChat = true
   chatError.value = null
-  const result = await chatStore.conversationWith(memberId)
-  openingChat = false
+  const result = await chatStore.conversationWith(memberId).finally(() => (openingChat = false))
   if (store.id !== memberId) return
   if (result.error !== null || !result.data) {
     chatError.value = result.error ?? translateChatError('message_conversation_unavailable')
