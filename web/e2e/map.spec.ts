@@ -395,6 +395,55 @@ test.describe('Karte', () => {
       await expect(page.getByTestId('member.actions')).toHaveAttribute('data-state', 'none')
     })
 
+    // MOTION.md "Settle": a tapped face's sheet rises from below, it is not just there.
+    test('a tapped face\'s sheet rises in from below', async ({ page }) => {
+      await openKarte(page)
+      await page.evaluate(() => {
+        const samples: { t: number; top: number }[] = []
+        ;(window as { __sheetTops?: typeof samples }).__sheetTops = samples
+        const tick = () => {
+          const el = document.querySelector('[data-testid="member.sheet"]')
+          if (el) samples.push({ t: performance.now(), top: el.getBoundingClientRect().top })
+          if (samples.length < 60) requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      })
+      await marker(page, LENA.label).click()
+      await expect(page.getByTestId('member.name')).toHaveText('Lena Schmidt')
+      await expect.poll(() => page.evaluate(() => (window as { __sheetTops?: unknown[] }).__sheetTops!.length)).toBe(60)
+      const samples = await page.evaluate(() => (window as { __sheetTops?: { t: number; top: number }[] }).__sheetTops!)
+      const first = samples[0]!
+      const settled = samples.at(-1)!.top
+      // Its first frame is well below where it comes to rest, and it moves over the first 200 ms.
+      expect(first.top).toBeGreaterThan(settled + 50)
+      const early = new Set(samples.filter((s) => s.t - first.t <= 200).map((s) => Math.round(s.top)))
+      expect(early.size).toBeGreaterThanOrEqual(3)
+      // It only rises: no frame lower than the one before.
+      for (let i = 1; i < samples.length; i++) expect(samples[i]!.top).toBeLessThanOrEqual(samples[i - 1]!.top + 0.5)
+
+      // With MAP_SHOTS: the rise again, slowed down tenfold, as a frame sequence.
+      if (process.env.MAP_SHOTS) {
+        await page.keyboard.press('Escape')
+        await expect(page.getByTestId('member.sheet')).toHaveCount(0)
+        await page.addStyleTag({ content: '#nuxt-devtools-container { display: none !important; }' })
+        await page.evaluate(() => {
+          // Every animation that starts from now on runs at a tenth of its speed.
+          const original = Element.prototype.animate
+          Element.prototype.animate = function (...args: Parameters<typeof original>) {
+            const animation = original.apply(this, args)
+            animation.playbackRate = 0.1
+            return animation
+          }
+        })
+        await marker(page, LENA.label).click()
+        await page.getByTestId('member.sheet').waitFor()
+        for (let i = 0; i < 6; i++) {
+          await page.screenshot({ path: `${process.env.MAP_SHOTS}/sheet-rise-${i}.png` })
+          await page.waitForTimeout(450)
+        }
+      }
+    })
+
     test('"Zu meinem Ort" flies to her own face', async ({ page }) => {
       await openKarte(page)
       const locate = page.getByRole('button', { name: 'Zu meinem Ort' })

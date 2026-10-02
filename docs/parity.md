@@ -228,7 +228,9 @@ photo, name and "<age> · <city>", and the pinned action area under it — no ti
 is measured (grabber + head + action area, whole px rounded down) and set as a px detent, again whenever one of the
 three changes size (a resize that wraps the name, the fonts arriving, a change of the connect state); while loading,
 the placeholder head stands on the same lines; unavailable and load failure show their whole message at `medium`.
-Settle: slides and fades in over `standard`, leaves over `exit`; Reduce Motion: a fade, no slide. The tiles fade in
+Settle: rises from below the screen and fades in over `standard` (easeOutQuint) with the dim fading in alongside,
+however it opens (a tapped face, a link with `?mitglied=`, a reload); leaves over `exit`; Reduce Motion: a fade, no
+slide. Another member while it is open: the sheet stays, her content fades in over `standard`. The tiles fade in
 over `standard` as the sheet rises to `large` and out over `exit` on the way down (Reduce Motion: no fade). Only at
 `large` does the content scroll; at `medium` a drag up lifts the sheet. The pinned action area (see Verbinden) sits
 at the bottom of what is on screen at each detent.

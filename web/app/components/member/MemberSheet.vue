@@ -14,7 +14,7 @@ import { useMemberStore } from '~/stores/member'
 // area underneath. The ⋯ menu (block, report) belongs to M4 and is left out.
 // A member's phone number or private fields never get here: `getMemberProfile`
 // does not return them.
-defineProps<{ open: boolean }>()
+const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ 'update:open': [open: boolean] }>()
 
 const store = useMemberStore()
@@ -89,6 +89,43 @@ function toggle(event: MouseEvent) {
   level.value = large.value ? 'medium' : 'large'
 }
 
+// MOTION.md "Settle": the sheet rises from below and fades in over `standard`
+// (easeOutQuint), the dim fades in alongside; Reduce Motion: the fade alone. Vaul
+// puts the sheet straight at its detent before the first frame, so there is no
+// change for a transition to follow: the rise is played from below to wherever
+// the sheet stands (an implicit end keyframe), every time a sheet appears — a
+// tapped face, a link with `?mitglied=`, a reload. It ends where Vaul has the
+// detent even if medium is measured anew while it plays. Leaving is CSS (`exit`).
+const SETTLE = 'cubic-bezier(0.22, 1, 0.36, 1)'
+function settle() {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const standard = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--duration-standard')) || 0
+  return { reduced, standard }
+}
+watch(
+  grabber,
+  (el) => {
+    const sheet = el?.closest<HTMLElement>('[data-vaul-drawer]')
+    if (!sheet) return
+    const { reduced, standard } = settle()
+    const from = reduced ? { opacity: 0, offset: 0 } : { transform: 'translate3d(0, 100%, 0)', opacity: 0, offset: 0 }
+    sheet.animate([from], { duration: standard, easing: SETTLE })
+    document.querySelector<HTMLElement>('.member-overlay')?.animate([{ opacity: 0, offset: 0 }], { duration: standard, easing: 'ease-out' })
+  },
+  { flush: 'post' },
+)
+
+// From one member to the next while the sheet is open: the new one fades in.
+const scroll = ref<HTMLElement | null>(null)
+watch(
+  () => store.id,
+  (id, before) => {
+    if (!id || !before || !props.open) return
+    const { standard } = settle()
+    scroll.value?.animate([{ opacity: 0, offset: 0 }], { duration: standard, easing: 'ease-out' })
+  },
+)
+
 const p = computed(() => store.profile)
 const meta = computed(() => (p.value ? `${p.value.age} · ${p.value.city}` : null))
 const genres = computed(() => (p.value ? genreNames(p.value.genres, p.value.genreOther) : []))
@@ -128,6 +165,7 @@ let lastMedium = 300
           </div>
 
           <div
+            ref="scroll"
             class="min-h-0 flex-1 overscroll-contain"
             :class="large ? 'overflow-y-auto' : 'overflow-y-hidden'"
             data-testid="member.scroll"
@@ -227,14 +265,14 @@ let lastMedium = 300
 }
 
 /* docs/MOTION.md, "Settle": the sheet arrives with a slide and a fade over
-   `standard` (easeOutQuint) and leaves over `exit` (ease-in), faster. Vaul sets
-   its own 0.5 s on the element, hence the !important. The drag physics (where it
+   `standard` (easeOutQuint; played in the script) and leaves over `exit`
+   (ease-in), faster. Moves between detents take `standard` as well. Vaul sets its
+   own 0.5 s on the element, hence the !important. The drag physics (where it
    lands after a release) stay Vaul's. */
 .member-sheet {
   transition:
     transform var(--duration-standard) cubic-bezier(0.22, 1, 0.36, 1),
     opacity var(--duration-standard) ease-out !important;
-  animation: member-settle-in var(--duration-standard) ease-out;
 }
 .member-sheet[data-state='closed'] {
   opacity: 0;
@@ -247,14 +285,6 @@ let lastMedium = 300
 }
 .member-overlay[data-state='closed'] {
   transition: opacity var(--duration-exit) ease-in !important;
-}
-@keyframes member-settle-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 /* Reduce Motion: no slide, a fade. The jump of the transform is held back for
