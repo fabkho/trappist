@@ -1,0 +1,267 @@
+<script setup lang="ts">
+import 'maplibre-gl/dist/maplibre-gl.css'
+import type { Map as MapLibreMap, Marker } from 'maplibre-gl'
+import baseStyle from '~/assets/map/style.json'
+// The very files the page's own Poppins comes from (main.css), so the labels
+// cost no second download. Through the path: the package only exports its CSS.
+import poppinsRegular from '~~/node_modules/@fontsource/poppins/files/poppins-latin-400-normal.woff2?url'
+import poppinsMedium from '~~/node_modules/@fontsource/poppins/files/poppins-latin-500-normal.woff2?url'
+import type { MapMember } from '~/data/members'
+import type { Camera } from '~/stores/map'
+import { CLUSTER_RADIUS, clusterPoints, expansionZoom } from './cluster'
+import { dropDelays, easeOutQuint } from './drop'
+import { GERMANY, LOCATE_ZOOM, MAX_BOUNDS, MAX_ZOOM, MIN_ZOOM, REGION_ZOOM, type LngLat } from './geo'
+import { readMotion, type MapMotion } from './motion'
+import { readColors, themeStyle } from './style'
+
+/**
+ * The map itself (docs/DESIGN.md §8, #10, #11): MapLibre on OpenFreeMap's
+ * tiles in our own style, bounded to Germany, and the members on it as faces.
+ * Overlapping faces fold into clusters (`cluster.ts`) each time the camera
+ * comes to rest; faces that were not on the map before arrive with Drop.
+ */
+const props = defineProps<{
+  /** Who is on the map right now (the filter applied), herself included. */
+  members: MapMember[]
+  /** Where to start; Germany as a whole without one. */
+  camera: Camera | null
+  /** Space the chrome takes at the top and the bottom, which the camera keeps clear. */
+  insets: { top: number; bottom: number }
+  /** Drop the first faces in (the first visit this session), or just show them. */
+  dropFirst: boolean
+  /** She is alone on the map: her face breathes. */
+  lonely: boolean
+}>()
+
+const emit = defineEmits<{
+  open: [member: MapMember]
+  camera: [camera: Camera]
+  /** The style and the first tiles are there. */
+  ready: []
+  /** No map: the map code could not be loaded (`load`), or this browser cannot draw it (`webgl`). */
+  failed: [reason: 'load' | 'webgl']
+}>()
+
+/** What is on the map: a face or a cluster, and when it drops in (`null`: it is just there). */
+type Placement =
+  | { key: string; kind: 'member'; lngLat: LngLat; member: MapMember }
+  | { key: string; kind: 'cluster'; lngLat: LngLat; members: MapMember[] }
+type Pin = Placement & { delay: number | null }
+
+const container = ref<HTMLElement | null>(null)
+const map = shallowRef<MapLibreMap | null>(null)
+const markerClass = shallowRef<typeof Marker | null>(null)
+const motion = shallowRef<MapMotion | null>(null)
+/** The style is drawn: the canvas fades in and the faces come. */
+const shown = ref(false)
+const pins = shallowRef<Pin[]>([])
+
+/** Keys on the map a moment ago; anything new drops in. */
+let onMap = new Set<string>()
+let animate = props.dropFirst
+
+const MARGIN = 16
+
+function padding() {
+  return { top: props.insets.top, bottom: props.insets.bottom, left: 0, right: 0 }
+}
+
+/** The faces for the current zoom: her own always on its own, the others folded where they overlap. */
+function refresh() {
+  const m = map.value
+  if (!m || !shown.value || !motion.value) return
+  const zoom = m.getZoom()
+  const byId = new Map(props.members.map((member) => [member.id, member]))
+  const others = props.members.filter((member) => !member.isMe)
+  const radius = zoom >= MAX_ZOOM - 0.01 ? 0 : CLUSTER_RADIUS
+  const groups = clusterPoints(
+    others.map((o) => ({ id: o.id, lng: o.lng, lat: o.lat })),
+    zoom,
+    radius,
+  )
+  const own = props.members.find((member) => member.isMe)
+
+  const next: Placement[] = groups.map((g) =>
+    g.ids.length === 1
+      ? { key: g.key, kind: 'member' as const, lngLat: g.lngLat, member: byId.get(g.ids[0]!)! }
+      : { key: g.key, kind: 'cluster' as const, lngLat: g.lngLat, members: g.ids.map((id) => byId.get(id)!) },
+  )
+  if (own) next.push({ key: own.id, kind: 'member', lngLat: [own.lng, own.lat], member: own })
+
+  const fresh = next.filter((pin) => !onMap.has(pin.key))
+  const centre = m.project(m.getCenter())
+  const delays = animate
+    ? dropDelays(
+        fresh.map((pin) => ({ key: pin.key, ...m.project(pin.lngLat) })),
+        centre,
+        motion.value.step,
+      )
+    : new Map<string, number | null>()
+  pins.value = next.map((pin) => ({ ...pin, delay: delays.get(pin.key) ?? null }))
+  onMap = new Set(next.map((pin) => pin.key))
+  // After the first faces, every face that turns up later drops in (filter, cluster).
+  animate = true
+}
+
+function fly(center: LngLat, zoom: number) {
+  map.value?.easeTo({
+    center,
+    zoom,
+    duration: motion.value?.fly,
+    easing: easeOutQuint,
+    padding: padding(),
+    // Our own Reduce Motion rule (shorter, never none) instead of MapLibre's.
+    essential: true,
+  })
+}
+
+function tap(pin: Pin) {
+  const m = map.value
+  if (!m) return
+  if (pin.kind === 'member') {
+    emit('open', pin.member)
+    return
+  }
+  const zoom = expansionZoom(
+    pin.members.map((o) => ({ id: o.id, lng: o.lng, lat: o.lat })),
+    m.getZoom(),
+    MAX_ZOOM,
+  )
+  fly(pin.lngLat, zoom)
+}
+
+/** "Zu meinem Ort": her own face in the middle, at least at city level. */
+function locate() {
+  const own = props.members.find((member) => member.isMe)
+  if (!own || !map.value) return
+  fly([own.lng, own.lat], Math.max(map.value.getZoom(), LOCATE_ZOOM))
+}
+
+/**
+ * Her face into the middle of what the empty state leaves open, at least at
+ * region level: further out, the bounds would hold the camera back.
+ */
+function centre() {
+  const own = props.members.find((member) => member.isMe)
+  if (!own || !map.value) return
+  fly([own.lng, own.lat], Math.max(map.value.getZoom(), REGION_ZOOM))
+}
+
+defineExpose({ locate, centre })
+
+onMounted(async () => {
+  let maplibre: typeof import('maplibre-gl')
+  let worker: { default: string }
+  try {
+    ;[maplibre, worker] = await Promise.all([
+      import('maplibre-gl'),
+      import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
+    ])
+  } catch {
+    // Offline before the map's code was ever cached, or a deploy replaced it.
+    if (container.value) emit('failed', 'load')
+    return
+  }
+  if (!container.value) return
+  maplibre.setWorkerUrl(worker.default)
+  markerClass.value = maplibre.Marker
+  motion.value = readMotion(document.documentElement)
+
+  let instance: MapLibreMap
+  try {
+    instance = new maplibre.Map({
+      container: container.value,
+      style: themeStyle(
+        baseStyle,
+        readColors(document.documentElement),
+        { 'Poppins Regular': poppinsRegular, 'Poppins Medium': poppinsMedium },
+      ),
+      center: props.camera?.center ?? [10.45, 51.17],
+      zoom: props.camera?.zoom ?? MIN_ZOOM,
+      maxBounds: MAX_BOUNDS,
+      minZoom: MIN_ZOOM,
+      maxZoom: MAX_ZOOM,
+      attributionControl: false,
+      renderWorldCopies: false,
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+      // Our Reduce Motion rule applies (MOTION.md), not MapLibre's.
+      reduceMotion: false,
+    })
+  } catch {
+    emit('failed', 'webgl')
+    return
+  }
+  instance.touchZoomRotate.disableRotation()
+  instance.keyboard.disableRotation()
+  // The chrome's room first, so every camera move after it centres in the open part.
+  instance.setPadding(padding())
+  if (props.camera) instance.jumpTo({ center: props.camera.center, zoom: props.camera.zoom })
+  else instance.fitBounds(GERMANY, { padding: MARGIN, animate: false })
+  map.value = instance
+
+  // The faces wait for the land under them; offline, for a moment at most.
+  let fallback: ReturnType<typeof setTimeout> | undefined
+  const show = () => {
+    if (shown.value) return
+    clearTimeout(fallback)
+    shown.value = true
+    refresh()
+    emit('ready')
+  }
+  instance.once('load', show)
+  fallback = setTimeout(show, 2000)
+
+  instance.on('zoomend', refresh)
+  instance.on('moveend', () => {
+    const c = instance.getCenter()
+    emit('camera', { center: [c.lng, c.lat], zoom: instance.getZoom() })
+  })
+})
+
+watch(
+  () => props.members,
+  () => refresh(),
+)
+
+// The chrome changed (the empty state came or went): the open part of the map
+// glides to its new place rather than jumping.
+watch(
+  () => props.insets,
+  () =>
+    map.value?.easeTo({ padding: padding(), duration: motion.value?.fly, easing: easeOutQuint, essential: true }),
+)
+
+onBeforeUnmount(() => {
+  pins.value = []
+  map.value?.remove()
+  map.value = null
+})
+</script>
+
+<template>
+  <div class="absolute inset-0 bg-surface">
+    <div
+      ref="container"
+      class="size-full transition-opacity duration-(--duration-standard) ease-out"
+      :class="shown ? 'opacity-100' : 'opacity-0'"
+      data-testid="karte.canvas"
+    />
+    <template v-if="map && markerClass && motion">
+      <MapPin
+        v-for="pin in pins"
+        :key="pin.key"
+        :map="map"
+        :marker-class="markerClass"
+        :lng-lat="pin.lngLat"
+        :member="pin.kind === 'member' ? pin.member : undefined"
+        :members="pin.kind === 'cluster' ? pin.members : undefined"
+        :motion="motion"
+        :delay="pin.delay"
+        :breathe="lonely && pin.kind === 'member' && pin.member.isMe"
+        @tap="tap(pin)"
+      />
+    </template>
+  </div>
+</template>
