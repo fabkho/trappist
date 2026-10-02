@@ -63,7 +63,16 @@ Signup is gated on a code. `supabase/seed.sql` creates four for local use:
 
 The seed also creates a confirmed member, **`dev@trappist.local`**, so you can sign in without
 going through signup. Enter the address; the six-digit code arrives in Mailpit
-(http://127.0.0.1:54324). Her profile is empty, the same as a member who just joined.
+(http://127.0.0.1:54324). Her profile is **complete** ("Dev Testerin", Leipzig), so she is on the
+map and the map is open to her; to walk the wizard, sign up a new member with `RETREAT26`.
+
+Twelve complete demo members live next to her, spread across Germany (Hamburg, two in Berlin,
+München, Köln, Freiburg, Dresden, Münster, Bremen, Heidelberg, Kiel, Nürnberg; `clara@`,
+`johanna@`, `mira@`, … `@trappist.local`, all able to sign in the same way), with initials avatars,
+books, genres and short bios. From the dev account's side the profile sheet shows every connect
+state: Johanna asked her (`incoming`), she asked Katharina (`requested`), she and Anna are
+connected, and she declined Greta (`none` to her; signed in as Greta it still reads `requested`).
+`supabase/seed.sql` lists them all.
 
 ### Against the hosted project
 
