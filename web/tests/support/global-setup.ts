@@ -1,4 +1,4 @@
-import { sql, stack, TEST_DOMAIN, TEST_WEEKEND_PREFIX } from './stack'
+import { sql, stack, TEST_DOMAIN, TEST_INVITE_LABEL, TEST_WEEKEND_PREFIX } from './stack'
 
 /**
  * The developer's local database holds accounts from manual testing, and a run
@@ -23,7 +23,7 @@ async function sweep() {
   // Profiles, books and weekend links cascade from auth.users; invite codes and
   // weekends are marked by their fixtures.
   await sql('delete from auth.users where email like $1', [`%@${TEST_DOMAIN}`])
-  await sql("delete from public.invite_codes where label = 'vitest'")
+  await sql('delete from public.invite_codes where label = $1', [TEST_INVITE_LABEL])
   await sql('delete from public.weekends where title like $1', [`${TEST_WEEKEND_PREFIX} %`])
 }
 
