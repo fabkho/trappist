@@ -221,8 +221,11 @@ answered without a tap, then the conversations as compact tiles.
 ## 8. Map
 
 MapLibre style tuned to the palette: land `surface`, water `mapWater`, roads off below zoom 9, labels
-in `inkMuted`, borders `outline`. No POIs. Markers are avatars only. Filter chips float at the top
-under the nav bar on a `surface` band.
+in `inkMuted`, borders `outline`. No POIs. Markers are avatars only. The map runs edge to edge, up
+under the status bar. **Filter chips float at the top, over the map, no band**: each chip on its own
+`surfaceLowest` (selected: `accentSoft`) with the chrome shadow, in one row inset from the edges that
+scrolls sideways, under the safe area; no blur (the tab bar stays the only translucent surface).
+Place names never lie under a marker or under the chips: they are left out there.
 
 ## 9. Language & tone (UI copy)
 

@@ -12,7 +12,7 @@ import { CLUSTER_RADIUS, clusterPoints, expansionZoom } from './cluster'
 import { dropDelays, easeOutQuint } from './drop'
 import { GERMANY, LOCATE_ZOOM, MAX_BOUNDS, MAX_ZOOM, MIN_ZOOM, REGION_ZOOM, type LngLat } from './geo'
 import { readMotion, type MapMotion } from './motion'
-import { addObstacles, setObstacles } from './obstacles'
+import { addObstacles, setObstacles, setShelter, shelterGrid } from './obstacles'
 import { readColors, themeStyle } from './style'
 
 /**
@@ -106,6 +106,25 @@ function refresh() {
   setObstacles(m, next.map((pin) => pin.lngLat))
   // After the first faces, every face that turns up later drops in (filter, cluster).
   animate = true
+}
+
+/** Where the obstacles under the chip row go: the strip above the top inset, as map points now. */
+function shelter(m: MapLibreMap): LngLat[] {
+  const { clientWidth } = m.getContainer()
+  return shelterGrid(clientWidth, props.insets.top).map(({ x, y }) => {
+    const p = m.unproject([x, y])
+    return [p.lng, p.lat]
+  })
+}
+
+/** The map moved under the chips: their obstacles back under them, once a frame at most. */
+let shelterFrame = 0
+function moveShelter() {
+  if (shelterFrame) return
+  shelterFrame = requestAnimationFrame(() => {
+    shelterFrame = 0
+    if (map.value) setShelter(map.value, shelter(map.value))
+  })
 }
 
 function fly(center: LngLat, zoom: number) {
@@ -216,7 +235,9 @@ onMounted(async () => {
     emit('ready')
   }
   // The obstacles that keep the place names off the faces, before the first faces are placed.
-  instance.once('load', () => addObstacles(instance, pins.value.map((pin) => pin.lngLat)))
+  instance.once('load', () => addObstacles(instance, pins.value.map((pin) => pin.lngLat), shelter(instance)))
+  instance.on('move', moveShelter)
+  instance.on('resize', moveShelter)
   instance.once('load', show)
   // For the flows (e2e/map.spec.ts), which look at the labels MapLibre placed. Dev builds only.
   if (import.meta.dev) (window as { __trappistMap?: MapLibreMap }).__trappistMap = instance
@@ -238,12 +259,15 @@ watch(
 // glides to its new place rather than jumping.
 watch(
   () => props.insets,
-  () =>
-    map.value?.easeTo({ padding: padding(), duration: motion.value?.fly, easing: easeOutQuint, essential: true }),
+  () => {
+    map.value?.easeTo({ padding: padding(), duration: motion.value?.fly, easing: easeOutQuint, essential: true })
+    moveShelter()
+  },
 )
 
 onBeforeUnmount(() => {
   pins.value = []
+  cancelAnimationFrame(shelterFrame)
   if (import.meta.dev) delete (window as { __trappistMap?: MapLibreMap }).__trappistMap
   map.value?.remove()
   map.value = null

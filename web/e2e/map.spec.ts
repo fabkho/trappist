@@ -147,6 +147,16 @@ async function labelsUnderFaces(page: Page) {
       ]
       for (const f of map.queryRenderedFeatures(box, { layers })) under.add(String(f.properties.name))
     }
+    // The chips floating over the top of the map count as well.
+    for (const el of document.querySelectorAll('[data-testid="karte.filterAll"], [data-testid="karte.filter"]')) {
+      const r = el.getBoundingClientRect()
+      if (r.right <= frame.left || r.left >= frame.right) continue
+      const box: [[number, number], [number, number]] = [
+        [Math.max(r.left, frame.left) - frame.left, r.top - frame.top],
+        [Math.min(r.right, frame.right) - frame.left, r.bottom - frame.top],
+      ]
+      for (const f of map.queryRenderedFeatures(box, { layers })) under.add(`chip: ${String(f.properties.name)}`)
+    }
     return { under: [...under], placed: map.queryRenderedFeatures({ layers }).length, markers: markers.length }
   }, LABELS)
 }
@@ -249,6 +259,8 @@ test.describe('Karte', () => {
       }
     }
     expect(hiddenUnder).toEqual(expect.arrayContaining(['Leipzig', 'Hamburg', 'Berlin']))
+    await page.getByTestId('karte.filterAll').scrollIntoViewIfNeeded()
+    await mapShot(page, 'map-floating-chips')
   })
 
   test.describe('with local tiles', () => {

@@ -134,10 +134,13 @@ jittered city pin, herself included, with a weekend filter. Locked until her own
 States: locked · loading (the paper, no faces yet) · content · alone (empty state) · load failed (banner, with or
 without faces from before) · no map in this browser (no WebGL) · profile could not be loaded (see the gate)
 Layout, top to bottom:
-- a `surface` band under the notch with a hairline under it: the filter chips in one row that scrolls sideways
-  ("Alle", then the active weekends: hers first, then the others, each newest first). Chip style of DESIGN.md
-  §6: `surfaceLow`/`inkMuted` at rest, `accentSoft`/`onAccentSoft` selected, 44 high; exactly one is selected
-- the map edge to edge behind everything (MapLibre GL JS, OpenFreeMap's vector tiles, no key)
+- the filter chips floating over the map under the notch (no band, no hairline, no blur): one row that scrolls
+  sideways from edge to edge, the first chip inset by the screen margin ("Alle", then the active weekends: hers
+  first, then the others, each newest first). Each chip on its own ground with the chrome shadow:
+  `surfaceLowest`/`inkMuted` at rest, `accentSoft`/`onAccentSoft` selected, 44 high; exactly one is selected.
+  Only the chips take touches; between them the map is under the finger
+- the map edge to edge behind everything, up under the status bar (MapLibre GL JS, OpenFreeMap's vector tiles,
+  no key)
 - above the tab bar: the round "Zu meinem Ort" button (`surfaceLowest`, chrome shadow) on the right, the empty
   state card when she is alone, and the attribution "OpenFreeMap · © OpenMapTiles · © OpenStreetMap" (links,
   `overline` size in `inkMuted` on a small `surface` pill), all clear of the safe area
@@ -151,7 +154,9 @@ A place name never lies under a face or a cluster, not even in part: where it wo
 back as soon as the face has moved away (another zoom folds the faces differently, the filter takes it off). On web
 every marker also stands on the map as an invisible 48 px obstacle (a GeoJSON point under a transparent icon in a
 symbol layer above the place names, `icon-allow-overlap` true, `icon-ignore-placement` false; moved whenever the
-faces are refolded or filtered, `components/map/obstacles.ts`), so MapLibre's own label placement makes way
+faces are refolded or filtered, `components/map/obstacles.ts`), so MapLibre's own label placement makes way. Nor
+does a name lie under the floating chips: the strip they take at the top (with the room for their shadow) is
+covered by a grid of the same obstacles, carried back under it on every frame the map moves
 Camera: opens fitting Germany between the band and the controls above the tab bar (or where she left it this
 session); whatever floats over the map is kept clear of every camera move; bounds
 SW 1.5°E 43.5°N – NE 19.5°E 58.5°N; zoom 4.5–13; no rotation, no pitch; every move the app makes eases out over
