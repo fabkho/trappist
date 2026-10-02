@@ -37,7 +37,7 @@ test.describe('an unfinished profile', () => {
     await expect(page.getByTestId('tabs.karteLocked')).toBeVisible()
     await expect(page.getByTestId('tabs.inboxLocked')).toBeVisible()
     await expect(page.getByTestId('tabs.profilLocked')).toHaveCount(0)
-    await expect(page.getByTestId('karte.placeholder')).toHaveCount(0)
+    await expect(page.getByTestId('karte.canvas')).toHaveCount(0)
 
     await page.getByTestId('tabs.inbox').click()
     await expect(page).toHaveURL(/\/inbox$/)
@@ -85,7 +85,7 @@ test.describe('a finished profile', () => {
     await signIn(page, member)
 
     await expect(page).toHaveURL(/\/karte$/)
-    await expect(page.getByTestId('karte.placeholder')).toBeVisible()
+    await expect(page.getByTestId('karte.markerMe')).toBeVisible()
     await expect(page.getByTestId('tabs.karteLocked')).toHaveCount(0)
     await expect(page.getByTestId('tabs.inboxLocked')).toHaveCount(0)
     await expect(page.getByTestId('tabs.karte')).toHaveAttribute('aria-current', 'page')
@@ -190,6 +190,6 @@ test('the gate opens when the profile flips to complete, without a reload', asyn
   })
 
   await expect(page.getByTestId('locked.karte')).toHaveCount(0)
-  await expect(page.getByTestId('karte.placeholder')).toBeVisible()
+  await expect(page.getByTestId('karte.markerMe')).toBeVisible()
   await expect(page.getByTestId('tabs.karteLocked')).toHaveCount(0)
 })
