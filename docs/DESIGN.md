@@ -129,9 +129,11 @@ No other shadows. No inner highlights. No borders on buttons.
   Active: `accent` icon and label; inactive: `inkFaint`. Unread dot in `accent` on Inbox.
 - **Navigation bar**: large title on root tabs (Lora italic), inline title with a back chevron on
   pushed screens. Opaque `surface`, hairline on scroll only.
-- **Sheets**: native bottom sheets, grabber visible, detents `medium` and `large`. The profile sheet
-  opens at `medium` and carries a **screen's `surface`**, not `surfaceLowest`, so the white tiles on
-  it still read.
+- **Sheets**: native bottom sheets, grabber visible, detents `medium` and `large`. `medium` is no
+  fraction of the screen: it is **header + action, no content** — exactly as tall as the grabber, the
+  head and the pinned action area, so not even the top edge of the first tile shows; the content comes
+  with `large`. The profile sheet opens at `medium` and carries a **screen's `surface`**, not
+  `surfaceLowest`, so the white tiles on it still read.
 - **Icons**: one monochrome 24pt line set, weight regular (SF Symbols on iOS, Material Symbols
   Rounded on Android). No emoji, no second icon style.
 

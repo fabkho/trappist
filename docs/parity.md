@@ -146,7 +146,12 @@ Map style (`assets/map/style.json`, derived from OpenFreeMap's Positron): land `
 main roads `surfaceHigh`, minor roads from 12 `surfaceContainer`), place names (cities from 4, towns from 7,
 villages from 10) in Poppins, `inkMuted` with a `surface` halo, German names where OSM has them. No POIs, no
 icons, no buildings, no country names, no water names. Colours are design-token names in the file and become the
-tokens' values at runtime; the label fonts are the app's own Poppins files (MapLibre `font-faces`)
+tokens' values at runtime; the label fonts are the app's own Poppins files (MapLibre `font-faces`).
+A place name never lies under a face or a cluster, not even in part: where it would, it is left out, and it comes
+back as soon as the face has moved away (another zoom folds the faces differently, the filter takes it off). On web
+every marker also stands on the map as an invisible 48 px obstacle (a GeoJSON point under a transparent icon in a
+symbol layer above the place names, `icon-allow-overlap` true, `icon-ignore-placement` false; moved whenever the
+faces are refolded or filtered, `components/map/obstacles.ts`), so MapLibre's own label placement makes way
 Camera: opens fitting Germany between the band and the controls above the tab bar (or where she left it this
 session); whatever floats over the map is kept clear of every camera move; bounds
 SW 1.5°E 43.5°N – NE 19.5°E 58.5°N; zoom 4.5–13; no rotation, no pitch; every move the app makes eases out over
@@ -212,11 +217,16 @@ navigates to the same path with that query. Closing it removes the query and kee
 does the same with its own navigation state: "which member is shown" is the one input, the sheet follows it.
 States: loading (static blocks, no shimmer) · profile · unavailable · profile could not be loaded
 Frame: bottom sheet (`vaul-vue` on web; the platform's own on iOS/Android), grabber, detents `medium` (opens here,
-half the screen, the map stays in view) and `large` (a little under the full height, a strip of the map above it),
-a screen's `surface` (not `surfaceLowest`, so the white tiles read), dimmed map behind. Settle: slides and fades in
-over `standard`, leaves over `exit`; Reduce Motion: a fade, no slide. Only at `large` does the content scroll; at
-`medium` a drag up lifts the sheet. The pinned action area (see Verbinden) sits at the bottom of what is on screen
-at each detent.
+the map stays in view) and `large` (a little under the full height, a strip of the map above it), a screen's
+`surface` (not `surfaceLowest`, so the white tiles read), dimmed map behind. `medium` is **the head only**: grabber,
+photo, name and "<age> · <city>", and the pinned action area under it — no tile, not even its top edge. Its height
+is measured (grabber + head + action area, whole px rounded down) and set as a px detent, again whenever one of the
+three changes size (a resize that wraps the name, the fonts arriving, a change of the connect state); while loading,
+the placeholder head stands on the same lines; unavailable and load failure show their whole message at `medium`.
+Settle: slides and fades in over `standard`, leaves over `exit`; Reduce Motion: a fade, no slide. The tiles fade in
+over `standard` as the sheet rises to `large` and out over `exit` on the way down (Reduce Motion: no fade). Only at
+`large` does the content scroll; at `medium` a drag up lifts the sheet. The pinned action area (see Verbinden) sits
+at the bottom of what is on screen at each detent.
 Content, in order: head (photo or initials at 96 · name in Lora italic · "<age> · <city>") then `ProfileBody` in the
 **Kacheln** layout (weekends, genres and "Nicht meins", Top 3, "Über mich"; tiles left out when empty; the documented
 alternative `offen` is one prop away) then the pinned action. Never a phone number, e-mail or anything of her account:
@@ -224,14 +234,14 @@ alternative `offen` is one prop away) then the pinned action. Never a phone numb
 Actions → result:
 - drag the sheet / flick down at `medium` / tap the dimmed map / Esc / back button → closes, `?mitglied` removed
   (replace, no history entry of its own); a slow drag below `medium` lets go and it settles back (Vaul's physics)
-- drag up from `medium` → `large`; down from `large` → `medium`
+- drag up from `medium` → `large`; down from `large` → `medium`; a tap on the grabber → the other detent
 - her own id in the query → redirected to `/profil` (no sheet); another member while one is open → the sheet shows
   the new one, at `medium`
 Edge cases: unknown, unfinished, malformed id (later: blocked) → "Dieses Profil ist gerade nicht zu sehen." with
 "Vielleicht ist es noch nicht fertig. Du findest die anderen Mitglieder weiter auf der Karte." and "Schließen"; no
 action area · load failure (offline, server) → the sentence in a banner and "Erneut laden" · the state of the
 connection could not be read → the action area stays a quiet placeholder and the sentence shows over it.
-IDs: `member.sheet` (`data-detent` = `medium` | `large`), `member.grabber`, `member.scroll`, `member.name`,
+IDs: `member.sheet` (`data-detent` = `medium` | `large`), `member.grabber`, `member.scroll`, `member.head`, `member.name`,
 `member.meta`, `member.body`, `member.skeleton`, `member.unavailable`, `member.close`, `member.loadError`,
 `member.retry`; the body's own `profile.weekends`, `profile.weekendCount`, `profile.genres`, `profile.hate`,
 `profile.top`, `profile.about`
