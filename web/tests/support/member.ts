@@ -1,8 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 // Relative, like stack.ts, so the Playwright suite can build a member too.
 import { createAuth } from '../../app/data/auth'
+import { createProfile } from '../../app/data/profile'
 import type { SessionStorage } from '../../app/data/createSupabaseClient'
-import { createInviteCode, newClient, readMailedCode, uniqueEmail } from './stack'
+import { createInviteCode, createWeekend, newClient, readMailedCode, uniqueEmail } from './stack'
 
 export type Member = {
   email: string
@@ -42,4 +43,28 @@ export async function signUpMember(
   if (error) throw new Error(`Fixture could not name the member: ${error.message}`)
 
   return { email, name, id: data.user.id, client }
+}
+
+/** Freiburg im Breisgau's centre, as Photon reports it. */
+export const FREIBURG = { name: 'Freiburg im Breisgau', lat: 47.9960901, lng: 7.8494005 }
+
+/**
+ * Walks a member through the required half of the wizard the way the screens
+ * will, through the data layer, and completes her profile. Tests about what
+ * complete members see of each other start here; the fixture failing is the
+ * wizard's happy path failing.
+ */
+export async function completeMember(member: Member): Promise<void> {
+  const profile = createProfile(member.client)
+  const weekendId = await createWeekend()
+  const steps = [
+    await profile.saveAboutYou({ name: member.name, birthYear: 1990, city: FREIBURG }),
+    await profile.setWeekends([weekendId]),
+    await profile.setGenre('klassiker'),
+    await profile.setBooks('top', [{ title: 'Middlemarch', author: 'George Eliot' }]),
+  ]
+  const failedStep = steps.find((s) => s.error)
+  if (failedStep) throw new Error(`Fixture could not fill the profile: ${failedStep.error}`)
+  const { error } = await profile.completeProfile()
+  if (error) throw new Error(`Fixture could not complete the profile: ${error}`)
 }

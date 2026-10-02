@@ -84,6 +84,22 @@ export async function createInviteCode({
   return code
 }
 
+/** What the global setup sweeps up: every weekend a run creates is titled so. */
+export const TEST_WEEKEND_PREFIX = 'Vitest'
+
+/**
+ * A retreat weekend of the test's own, so the wizard's weekend step never
+ * depends on the seed's catalogue. Weekends are the organizer's, so this is SQL.
+ */
+export async function createWeekend({ active = true }: { active?: boolean } = {}): Promise<string> {
+  const rows = await sql<{ id: string }>(
+    `insert into public.weekends (title, starts_on, ends_on, location, is_active)
+     values ($1, '2026-05-01', '2026-05-03', 'Eifel', $2) returning id`,
+    [`${TEST_WEEKEND_PREFIX} ${randomUUID().slice(0, 8)}`, active],
+  )
+  return rows[0].id
+}
+
 export async function inviteCodeUses(code: string): Promise<number> {
   const rows = await sql<{ uses: number }>(
     'select uses from public.invite_codes where code = $1::citext',
