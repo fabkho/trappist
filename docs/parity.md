@@ -390,8 +390,10 @@ Sending never waits (optimistic, `stores/chat.ts`):
 Live (`stores/realtime.ts`): one private channel per session, `member:<her id>`, joined when she is signed in (app start,
 sign-in) and left on sign-out; the inbox and the chat listen to it. `message.new` adds hers and confirms mine (also from
 her other devices), `message.read` marks mine read. Back online, or back from the background (> 2 s away) or a channel
-that dropped: the channel is renewed if it is not live and everybody reads what was missed from the tables
-(`messagesSince` the newest she has).
+that dropped: the channel is renewed if it is not live (after the old one is gone) and everybody reads what was missed
+from the tables (`messagesSince` the newest she has, and the newest page again for read states that never came).
+Reopening a chat from this session shows it at once and catches up the same way; what arrives while a chat loads for
+the first time is kept.
 Offline: no connection (the device says so, or a send found none) → "Keine Verbindung. Wir versuchen es gleich noch
 einmal." in `caption`/`inkMuted` on `surfaceContainer` under the head; what she writes is queued (the bubbles show as
 on their way, not as failed) and goes out when she is back; the line goes.
