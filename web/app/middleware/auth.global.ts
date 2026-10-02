@@ -23,6 +23,10 @@ const WIZARD = '/profil/assistent'
  * screens open without a reload.
  */
 export default defineNuxtRouteMiddleware(async (to) => {
+  // Dev-only design prototypes (`/prototype/*`, absent from the build) are
+  // static and open without a session.
+  if (import.meta.dev && to.path.startsWith('/prototype')) return
+
   const session = useSessionStore()
   const isAuthRoute = AUTH_ROUTES.includes(to.path)
 

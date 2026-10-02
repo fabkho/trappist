@@ -1,0 +1,70 @@
+/* Dev-only prototype (`/prototype/verbinden`): what every connect option shares.
+   The pill of docs/DESIGN.md §6 — 50 high, full width, no border — with its
+   states as layers on top of each other, so a state change never re-lays out
+   (docs/MOTION.md, "Crossfade"). Every duration in CSS is multiplied by `--k`
+   (1 / the speed slider); WAAPI gets the same factor from the phone. */
+
+.pc-pill {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: var(--size-button);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  isolation: isolate;
+  font-family: var(--font-sans);
+  font-size: var(--text-label);
+  line-height: var(--text-label--line-height);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* The two grounds: primary (`accent`) and the switched-off "Angefragt"
+   (`surfaceHigh`). Only their opacity changes. */
+.pc-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+/* The 8 % ink of a press ("Andrücken"); the movement is the phone's. */
+.pc-ink {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  border-radius: inherit;
+  background: var(--color-ink);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity calc(var(--duration-quick) * var(--k)) ease-out;
+}
+.pc-ink[data-on='true'] {
+  opacity: 0.08;
+}
+
+/* A label layer: fills the pill and centres what it holds. */
+.pc-label {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-sm);
+  pointer-events: none;
+}
+
+/* Hidden at rest: every look after "Verbinden" is held by an animation. */
+.pc-off {
+  opacity: 0;
+}
+
+/* Something that travels over the screen: placed by its transform alone. */
+.pc-fly {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
