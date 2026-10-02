@@ -69,7 +69,7 @@ for Android. Rules in `ios/AGENTS.md`.
 | 2 | Age | integer 18–99 (or birth year) | yes |
 | 3 | Weekends | multi-select from admin-defined retreat weekends | yes (≥1) |
 | 4 | Location | city search → pick one result; stored as city name + lat/lng | yes |
-| 5 | Favorite genre | single select from fixed list (+ "other") | yes |
+| 5 | Favorite genres | multi-select from fixed list, 1 to 3 (+ "other" with free text) | yes (≥1) |
 | 6 | Top 3 books | 3 × free text (title, optional author) | yes (≥1) |
 | 7 | 3 books I couldn't stand | 3 × free text | no |
 | 8 | Short bio | text ≤300 chars | no |
@@ -113,8 +113,8 @@ for Android. Rules in `ios/AGENTS.md`.
 accounts        id (=auth.users.id), role ('member'|'admin'), invite_code_id,
                 terms_accepted_at, created_at   -- private: own row + admins
 profiles        id (=auth.users.id), name (2–40), birth_year (18–99 this year), city,
-                lat, lng (jittered ~2 km server-side, Germany only), genre (fixed keys),
-                genre_other (≤40, iff genre = 'andere'), bio (≤300), avatar_path,
+                lat, lng (jittered ~2 km server-side, Germany only), genres (1–3 distinct fixed keys),
+                genre_other (≤40, iff 'andere' ∈ genres), bio (≤300), avatar_path,
                 wizard_step (furthest step passed), completed_at (server-set only),
                 created_at, updated_at
 books           id, profile_id, kind ('top'|'hate'), position 1..3, title (1–120),
@@ -139,7 +139,7 @@ Row-Level Security (all tables):
   invisible to everyone but their owner; admins read everything. Blocked/blocking pairs join in M4.
 - Members write only their own profile, and only the columns they edit (column-level update grant).
   `completed_at` is set by `complete_profile()`, which checks the required fields (name, birth year,
-  city, genre (+ own wording for "andere"), ≥1 weekend, ≥1 top book) and names what is missing.
+  city, ≥1 genre (+ own wording for "andere"), ≥1 weekend, ≥1 top book) and names what is missing.
   A complete profile cannot be edited below that minimum.
 - Lists are replaced atomically through `set_books(kind, items)` and `set_weekends(ids)` (active
   weekends only; links to retired weekends stay).

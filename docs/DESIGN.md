@@ -195,7 +195,7 @@ primary action. Never more.
 one component; only the frame differs. The tiles, in order:
 
 1. **Wochenenden** — section label, the count right-aligned in `caption`/`inkFaint`, the titles below.
-2. **Lieblingsgenre** and **Nicht meins** side by side, two tiles in one row.
+2. **Lieblingsgenres** (up to three, a ✦ list) and **Nicht meins** side by side, two tiles in one row.
 3. **Top 3** — a ✦ list of "Titel — Autorin".
 4. **Über mich** — the emphasised callout, the one place the serif quote and the accent bar appear.
 

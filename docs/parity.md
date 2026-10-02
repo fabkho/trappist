@@ -136,8 +136,8 @@ Actions → result:
 - locked: the screen behind is drawn out of focus and dimmed (a decorative picture, no member is shown), with a
   card: lock, "Die Karte ist noch zu", "Sie öffnet sich, sobald dein Profil vollständig ist. Es fehlen noch
   <list>." and "Profil fertig machen" → `/profil/assistent`
-- the list names only what is missing, in wizard order: "deine Angaben zu dir", "deine Wochenenden", "dein
-  Lieblingsgenre", "dein erstes Lieblingsbuch" (joined with commas and "und"; "ein paar letzte Angaben" when
+- the list names only what is missing, in wizard order: "deine Angaben zu dir", "deine Wochenenden", "deine
+  Lieblingsgenres", "dein erstes Lieblingsbuch" (joined with commas and "und"; "ein paar letzte Angaben" when
   every part is filled but the profile was never completed)
 - placeholder: map icon, "Die Karte kommt bald", "Hier siehst du bald, wer von den Wochenenden wo zu Hause ist."
 IDs: `locked.karte`, `locked.missing`, `locked.finish`, `karte.placeholder`
@@ -170,8 +170,8 @@ Content, in order (tiles are left out when there is nothing in them):
   abgeschlossen hast." with "Profil fertig machen" → `/profil/assistent`
 - Wochenenden: the count right-aligned, the titles in a ✦ list (ids resolved through the active weekends; a
   retired weekend has no title and is not listed)
-- Lieblingsgenre and Nicht meins side by side (genre label, or her own wording for "Andere"; Nicht meins lists
-  titles with the author under each)
+- Lieblingsgenres and Nicht meins side by side (up to three genres in a ✦ list in the order she picked them, each a
+  label or her own wording for "Andere"; Nicht meins lists titles with the author under each)
 - Top 3: ✦ list "Titel — Autorin"
 - Über mich: the emphasised callout (serif quote, accent bar)
 - Einstellungen: a row tile → `/profil/einstellungen`
@@ -179,7 +179,7 @@ Edge cases: no name yet → "Dein Name fehlt noch"; no photo → initials; weeke
 konnten nicht geladen werden." above the tiles; profile fails to load → "Dein Profil konnte nicht geladen
 werden. Bitte versuch es noch einmal." with "Erneut laden"
 IDs: `profile.name`, `profile.meta`, `profile.photo`, `profile.initials`, `profile.edit`, `profile.unfinished`,
-`profile.finish`, `profile.weekends`, `profile.weekendCount`, `profile.genre`, `profile.hate`, `profile.top`,
+`profile.finish`, `profile.weekends`, `profile.weekendCount`, `profile.genres` (the tile), `profile.genre` (each line), `profile.hate`, `profile.top`,
 `profile.about`, `profile.settings`, `profile.weekendsError`, `profile.error`, `profile.retry`
 Flow: `web/e2e/shell.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
@@ -288,23 +288,27 @@ IDs: `wizardPhoto.avatar`, `wizardPhoto.initials`, `wizardPhoto.photo`, `wizardP
 `wizardCrop.cancel`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Step 3 · Wochenenden & Genre  (web: `app/components/wizard/StepWeekendsGenre.vue`)
-Purpose: the retreat weekends she was at (≥ 1) and her favourite genre (spec 4.2 fields 3, 5).
+### Step 3 · Wochenenden & Genres  (web: `app/components/wizard/StepWeekendsGenre.vue`)
+Purpose: the retreat weekends she was at (≥ 1) and her favourite genres (1 to 3; spec 4.2 fields 3, 5).
 States: loading · weekends as chips (active weekends, newest first; multi-select) · none active ("Gerade ist
-kein Wochenende eingetragen. Frag die Organisatorin.") · genre chips (single-select) · "Andere" with the
-"Dein Genre" field (≤ 40)
+kein Wochenende eingetragen. Frag die Organisatorin.") · genre chips under "Lieblingsgenres" (multi-select, at most three; hint "Bis zu drei" under the chips) ·
+"Andere" selected opens the "Dein Genre" field (≤ 40)
 Actions → result: "Weiter" → `setWeekends(ids)` (only active ids; links to retired weekends stay on their own),
-then `setGenre(genre, other)`. The genres are one radio group: one tab stop, arrow keys move and pick.
-Tapping "Andere" scrolls to the "Dein Genre" field and focuses it.
-Edge cases (exact copy): no weekend: "Wähle mindestens ein Wochenende aus." · no genre: "Bitte wähle ein Genre
-aus." (wizard, before sending) · "Andere" without words: "Bitte schreib dazu, welches Genre du meinst."
-(database) · a weekend retired meanwhile: "Eines dieser Wochenenden gibt es nicht mehr. Bitte wähl noch
+then `setGenres(genres, other)` (in the order picked; `other` only with "Andere"). Each genre chip is a toggle
+(`aria-pressed`). A fourth tap changes nothing: the hint line turns into "Höchstens drei Genres." (calm, ink, not
+red, announced politely) until the selection changes. Selecting "Andere" scrolls to the "Dein Genre" field and
+focuses it; unselecting it hides the field (the database drops the wording).
+Edge cases (exact copy): no weekend: "Wähle mindestens ein Wochenende aus." · no genre: "Bitte wähle mindestens ein
+Genre aus." (wizard and edit mode, before sending; replaces the hint, red) · "Andere" without words: "Bitte schreib dazu, welches Genre du meinst."
+(database) · none, four, a repeat or an unknown key (not reachable from the screen; the database's sentences):
+"Bitte wähle ein bis drei Genres aus.", "Jedes Genre kannst du nur einmal wählen.", "Bitte wähle Genres aus der
+Liste." · a weekend retired meanwhile: "Eines dieser Wochenenden gibt es nicht mehr. Bitte wähl noch
 einmal aus." · saved before the weekend list has loaded (or it failed): "Die Wochenenden laden noch. Bitte versuch
 es gleich noch einmal." (nothing is sent: an empty list would unlink every weekend)
 Genre labels: Literarische Fiktion, Klassiker, Krimi & Thriller, Fantasy & Science-Fiction, Romance,
 Historischer Roman, Sachbuch, Biografie & Memoir, Lyrik, Young Adult, Andere.
 IDs: `wizardWeekends.weekend` (`aria-pressed`), `wizardWeekends.weekendsError`, `wizardWeekends.genre.<key>`
-(`aria-checked`), `wizardWeekends.genreError`, `wizardWeekends.other`, `wizardWeekends.otherError`,
+(`aria-pressed`), `wizardWeekends.genreHint`, `wizardWeekends.genreError`, `wizardWeekends.other`, `wizardWeekends.otherError`,
 `wizardWeekends.none`, `wizardWeekends.error`
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -326,7 +330,7 @@ Actions → result: "Weiter" → `setBio(text)` (blank removes it), `passStep('b
 profile reloaded → `done`. "Überspringen" does the same without saving the text.
 Edge cases: completion refused → the database's sentence, e.g. "Für dein Profil fehlt noch: Geburtsjahr und
 mindestens ein Lieblingsbuch.", and one row per missing piece leading to its step ("Name ergänzen",
-"Geburtsjahr ergänzen", "Wohnort ergänzen", "Genre wählen", "Genre beschreiben", "Wochenende wählen",
+"Geburtsjahr ergänzen", "Wohnort ergänzen", "Genres wählen", "Genre beschreiben", "Wochenende wählen",
 "Lieblingsbuch eintragen"). Too long: "Dein Text darf höchstens 300 Zeichen lang sein." (cannot be typed,
 `maxlength`).
 IDs: `wizardBio.text`, `wizardBio.counter`, `wizardBio.bioError`, `wizardBio.error`, `wizard.missing`,
@@ -337,16 +341,16 @@ IDs: `wizardBio.text`, `wizardBio.counter`, `wizardBio.bioError`, `wizardBio.err
 Purpose: the end of the wizard; the map is open now (spec 4.1 U5). One of the two places of the bow.
 States: the bow, "Dein Profil steht", "Die Karte ist jetzt für dich offen. Du siehst, wer sonst auf deinen
 Wochenenden war, und kannst die Ersten anschreiben.", her own card (avatar or initials, name, "<age> · <city>",
-Wochenenden as a ✦ list, Lieblingsgenre — her own word for "Andere")
+Wochenenden as a ✦ list, Lieblingsgenres as a ✦ list — all chosen, her own word for "Andere")
 Actions → result: "Zur Karte" → `/karte`. The profile was reloaded before this screen, so the gate is open
 without a reload. Reached only with a complete profile; `/profil/assistent` leads here from then on.
 IDs: `wizardDone.screen`, `wizardDone.title`, `wizardDone.card`, `wizardDone.name`, `wizardDone.ageCity`,
-`wizardDone.genre`, `wizardDone.toMap`
+`wizardDone.genres` (the list), `wizardDone.genre` (each line), `wizardDone.toMap`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Profil bearbeiten  (web: `app/pages/profil/bearbeiten/index.vue`, `[section].vue`)
 Purpose: edit a complete profile one section at a time, in the wizard's own forms.
-States: list (Foto with the avatar, Über dich, Wochenenden & Genre, Top 3, Nicht meins, Über mich — each with a
+States: list (Foto with the avatar, Über dich, Wochenenden & Genres, Top 3, Nicht meins, Über mich — each with a
 one-line summary, "Noch leer" when empty) · section (the step's form, no progress, "Speichern", back chevron)
 Actions → result:
 - a row → `/profil/bearbeiten/<section>`; back chevron → the list; the list's back chevron → `/profil`
@@ -354,7 +358,7 @@ Actions → result:
 - the photo section without a photo offers "Foto wählen" as the primary action
 - an incomplete profile opening edit mode → `/profil/assistent`
 Edge cases (exact copy, all from the database, nothing is checked before sending here): emptying name, birth
-year, city or genre: "Name, Geburtsjahr, Wohnort und Genre gehören zu deinem Profil und können nicht leer
+year, city or all genres: "Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer
 bleiben." (banner) · the last top book: "Mindestens ein Lieblingsbuch gehört zu deinem Profil." · the last
 weekend: "Mindestens ein Wochenende gehört zu deinem Profil."
 IDs: `profileEdit.back`, `profileEdit.<section>`, `profileEdit.loadError`; inside a section the wizard's IDs
