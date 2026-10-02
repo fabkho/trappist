@@ -77,7 +77,8 @@ Flow: `web/e2e/auth.spec.ts`
 Purpose: the six-digit code from the mail, for both flows (spec 4.1 U1, U4).
 States: waiting for the code · busy · error · resend locked (60 s countdown)
 Actions → result:
-- sixth digit typed or pasted → verified automatically, no button → `/`
+- sixth digit typed or pasted → verified automatically, no button → `/`, which the gate sends on: the wizard for an
+  incomplete profile, Karte for a complete one (see Tab bar and the profile gate)
 - "Code noch einmal senden" (enabled 60 s after the last one) → another code to the same address
 - "Andere E-Mail" → the pending address is dropped → `/sign-in`
 - relaunch or reload → the address survives (localStorage `trappist.pendingSignIn`, one hour, matching
@@ -99,12 +100,101 @@ IDs: `verify.code`, `verify.resend`, `verify.changeEmail`, `verify.error`
 Flow: `web/e2e/auth.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Home placeholder  (web: `app/pages/index.vue`, iOS: `App/RootView.swift`)
-Purpose: temporary signed-in screen until the tabs and the profile wizard land (#5). Proves the session
-survived the way in.
-States: signed in (wordmark, "Angemeldet als <email>")
-Actions → result: "Abmelden" → session ends → `/sign-in`. Signed out anywhere (expired token, another tab) →
-`/sign-in` as well.
-IDs: `home.signedInAs`, `home.signOut`
-Flow: `web/e2e/auth.spec.ts`
-- [x] Web  - [ ] iOS  - [ ] Android (the iOS root view still shows the config status)
+### Tab bar and the profile gate  (web: `app/layouts/tabs.vue`, `components/shell/ShellTabBar.vue`, `middleware/auth.global.ts`)
+Purpose: the frame of the signed-in app (Karte · Inbox · Profil) and the rule that keeps Karte and Inbox closed
+until the profile is complete (spec 4.1 U5, #5). The wizard (`/profil/assistent/**`) is not inside the frame.
+States: tabs open · Karte and Inbox locked (profile loaded and not complete)
+Actions → result:
+- a tab → that screen, as a crossfade (docs/MOTION.md); the active tab is `accent`, the rest `inkFaint`, and
+  the pill itself stays where it is
+- a locked tab (a small lock on its icon, announced "Karte, gesperrt") is still a link: it opens the locked screen
+- the pill floats 16 above the safe area, inset 16 from the sides, `surfaceLowest` at 92 % over a 12 blur: the
+  only translucent surface in the app
+Gate rules (route middleware, runs on every navigation):
+- signed out → only `/sign-in`, `/sign-up`, `/verify` (unchanged)
+- signed in → the profile is loaded once per session (`ensureLoaded`) before the route resolves, so a relaunch at
+  `/karte` has it too; the store is emptied on sign-out and when another member signs in
+- signed in on `/sign-in`, `/sign-up`, `/verify` or `/` → profile not complete: `/profil/assistent`; complete:
+  `/karte`. Nothing else is redirected: an incomplete member can open Karte and Inbox (they draw the locked
+  state), Profil, Einstellungen and the wizard
+- the locked state reads the store, so when the wizard calls `load()` and `isComplete` turns true, the locked
+  screens and the lock badges disappear without a reload
+Edge cases: profile cannot be loaded (offline, server) → nobody is locked out by a failure: Karte and Inbox
+show "Dein Profil konnte nicht geladen werden. Bitte versuch es noch einmal." with "Erneut laden"
+IDs: `tabs.bar`, `tabs.karte`, `tabs.inbox`, `tabs.profil`, `tabs.karteLocked`, `tabs.inboxLocked`,
+`gate.error`, `gate.retry`
+Native note: the tab bar is the platform's (`TabView`, Liquid Glass on iOS 26+); the gate is the root view's
+choice between the wizard and the tabs.
+Flow: `web/e2e/shell.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Karte  (web: `app/pages/karte.vue`, `components/shell/ShellLocked.vue`)
+Purpose: the map of members. Until the map issue lands: the locked state for an incomplete profile, a calm
+placeholder for a complete one.
+States: locked · placeholder · profile could not be loaded (see the gate)
+Actions → result:
+- locked: the screen behind is drawn out of focus and dimmed (a decorative picture, no member is shown), with a
+  card: lock, "Die Karte ist noch zu", "Sie öffnet sich, sobald dein Profil vollständig ist. Es fehlen noch
+  <list>." and "Profil fertig machen" → `/profil/assistent`
+- the list names only what is missing, in wizard order: "deine Angaben zu dir", "deine Wochenenden", "dein
+  Lieblingsgenre", "dein erstes Lieblingsbuch" (joined with commas and "und"; "ein paar letzte Angaben" when
+  every part is filled but the profile was never completed)
+- placeholder: map icon, "Die Karte kommt bald", "Hier siehst du bald, wer von den Wochenenden wo zu Hause ist."
+IDs: `locked.karte`, `locked.missing`, `locked.finish`, `karte.placeholder`
+Flow: `web/e2e/shell.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Inbox  (web: `app/pages/inbox.vue`, `components/shell/ShellLocked.vue`)
+Purpose: requests and conversations. Until their issues land: the locked state, and a placeholder.
+States: locked · placeholder
+Actions → result:
+- locked: as Karte, with a picture of the inbox's tiles behind the card: "Die Inbox ist noch zu", "Anfragen und
+  Nachrichten gibt es, sobald dein Profil vollständig ist. Es fehlen noch <list>." and "Profil fertig machen"
+  → `/profil/assistent`
+- placeholder: large title "Inbox", inbox icon, "Noch nichts los", "Sobald dich jemand anfragt oder dir schreibt,
+  findest du es hier."
+IDs: `locked.inbox`, `locked.missing`, `locked.finish`, `inbox.placeholder`
+Flow: `web/e2e/shell.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Mein Profil  (web: `app/pages/profil/index.vue`, `components/profile/*`)
+Purpose: her own profile in the "Kacheln" layout (docs/DESIGN.md §7). The body is one component
+(`ProfileBody`, prop `layout`: `kacheln`, or the documented alternative `offen`) that the map's profile sheet
+draws with someone else's facts; the head, "Bearbeiten" and the settings row belong to this screen.
+States: complete · incomplete (what she has so far) · profile could not be loaded
+Content, in order (tiles are left out when there is nothing in them):
+- head: photo, or her initials on the warm fill picked from her id (`initialsAvatar`); name in Lora italic;
+  "<age> · <city>" where age = this year minus birth year; "Bearbeiten" (complete members only) →
+  `/profil/bearbeiten`
+- incomplete only: accent tile "Dein Profil ist noch nicht fertig" / "Karte und Inbox öffnen sich, sobald du es
+  abgeschlossen hast." with "Profil fertig machen" → `/profil/assistent`
+- Wochenenden: the count right-aligned, the titles in a ✦ list (ids resolved through the active weekends; a
+  retired weekend has no title and is not listed)
+- Lieblingsgenre and Nicht meins side by side (genre label, or her own wording for "Andere"; Nicht meins lists
+  titles with the author under each)
+- Top 3: ✦ list "Titel — Autorin"
+- Über mich: the emphasised callout (serif quote, accent bar)
+- Einstellungen: a row tile → `/profil/einstellungen`
+Edge cases: no name yet → "Dein Name fehlt noch"; no photo → initials; weekends fail to load → "Deine Wochenenden
+konnten nicht geladen werden." above the tiles; profile fails to load → "Dein Profil konnte nicht geladen
+werden. Bitte versuch es noch einmal." with "Erneut laden"
+IDs: `profile.name`, `profile.meta`, `profile.photo`, `profile.initials`, `profile.edit`, `profile.unfinished`,
+`profile.finish`, `profile.weekends`, `profile.weekendCount`, `profile.genre`, `profile.hate`, `profile.top`,
+`profile.about`, `profile.settings`, `profile.weekendsError`, `profile.error`, `profile.retry`
+Flow: `web/e2e/shell.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Einstellungen  (web: `app/pages/profil/einstellungen.vue`)
+Purpose: account and legal. Pushed from Mein Profil, with the tab bar (Profil active) and a back chevron.
+States: content
+Actions → result:
+- Konto: the E-Mail she signed in with (shown, not editable)
+- Rechtliches: "Datenschutz" → bookretreats.de/privacy, "Impressum" → bookretreats.de/imprint, both in a new tab
+- "Abmelden" → the session ends, the profile store is emptied → `/sign-in`. Signed out anywhere else (expired
+  token, another tab) → `/sign-in` as well
+- left out until their issues land, rather than shown as dead controls: Benachrichtigungen, Datenexport,
+  Konto löschen
+- back chevron → `/profil`
+IDs: `shell.back`, `settings.email`, `settings.privacy`, `settings.imprint`, `settings.signOut`
+Flow: `web/e2e/shell.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
