@@ -4,7 +4,7 @@ import { failed, loaded, type Loaded } from './result'
 export type City = {
   /** Display name, e.g. "Freiburg im Breisgau". */
   name: string
-  /** What tells two places of the same name apart: "Landkreis Stade, Niedersachsen". Null when Photon has neither. */
+  /** What tells two places of the same name apart: the state ("Niedersachsen"), with Photon also the county. Null for a city that is its own state. */
   region: string | null
   /** The place's centre. The database jitters it on save; it is never stored as is. */
   lat: number
@@ -65,20 +65,119 @@ export function parsePhoton(body: unknown, limit = 8): City[] {
   return cities
 }
 
-/**
- * Searches German cities, towns and villages by name through Photon
- * (komoot's OSM geocoder), in German. `fetchImpl` is the seam for tests and
- * defaults to the platform's fetch. An aborted search (the member typed on)
- * resolves to no results rather than an error.
- */
-export async function searchCities(
-  query: string,
-  fetchImpl: typeof fetch = (input, init) => globalThis.fetch(input, init),
-  { limit = 8, signal }: { limit?: number; signal?: AbortSignal } = {},
-): Promise<Loaded<City[]>> {
-  const q = query.trim()
-  if (q.length < MIN_QUERY_LENGTH) return loaded([])
+// ------------------------------------------------------------------ Geoapify
 
+/**
+ * Geoapify's autocomplete (an EU company, OSM data): the search members use.
+ * Photon's public server takes seconds per query; Geoapify answers in tens of
+ * milliseconds, so typing feels like a search. It needs a key (public, limited
+ * to our origins in the Geoapify dashboard); without one, or when it fails,
+ * the search falls back to Photon. A later switch to a table of our own only
+ * replaces what is behind `searchCities`.
+ */
+export const GEOAPIFY_URL = 'https://api.geoapify.com/v1/geocode/autocomplete'
+
+type GeoapifyResult = {
+  name?: string
+  city?: string
+  county?: string
+  state?: string
+  country_code?: string
+  result_type?: string
+  lat?: number
+  lon?: number
+}
+
+/**
+ * Geoapify's answer (`format=json`) as the about step needs it. Exported for
+ * its tests. `region` is the state, which tells the usual namesakes apart
+ * ("Freiburg im Breisgau, Baden-Württemberg" / "Freiburg (Elbe), Niedersachsen");
+ * only two places of one name in one state also show their county. A place
+ * that is its own state (Berlin, Hamburg) has no region.
+ */
+export function parseGeoapify(body: unknown, limit = 8): City[] {
+  const results = (body as { results?: GeoapifyResult[] } | null)?.results ?? []
+  type Found = City & { county: string | null; state: string | null }
+  const found: Found[] = []
+  const seen = new Set<string>()
+  for (const r of results) {
+    const name = r.city ?? r.name
+    if (!name || typeof r.lat !== 'number' || typeof r.lon !== 'number') continue
+    if (r.country_code?.toLowerCase() !== 'de') continue
+    if (r.result_type && r.result_type !== 'city') continue
+    const state = r.state && r.state !== name ? r.state : null
+    const county = r.county && r.county !== name ? r.county : null
+    // The same place can come back twice (as the city and as its municipality).
+    const key = `${name}|${state ?? ''}|${county ?? ''}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    found.push({ name, region: state, lat: r.lat, lng: r.lon, county, state })
+    if (found.length === limit) break
+  }
+  // Namesakes within one state: the county is what tells them apart.
+  const perNameAndState = new Map<string, number>()
+  for (const f of found) {
+    const key = `${f.name}|${f.state ?? ''}`
+    perNameAndState.set(key, (perNameAndState.get(key) ?? 0) + 1)
+  }
+  return found.map(({ name, lat, lng, county, state }) => {
+    const twins = (perNameAndState.get(`${name}|${state ?? ''}`) ?? 0) > 1
+    const region = twins ? [county, state].filter(Boolean).join(', ') || null : state
+    return { name, region, lat, lng }
+  })
+}
+
+// ------------------------------------------------------------- the search
+
+/** Who answered a search: the attribution under the results names it. */
+export type CitySearchProvider = 'geoapify' | 'photon'
+
+export type CitySearchOptions = {
+  limit?: number
+  signal?: AbortSignal
+  /** Geoapify's public key; without one, Photon is asked. */
+  geoapifyKey?: string | null
+  /** Called when Geoapify was configured but failed and Photon answered instead. */
+  onFallback?: (reason: string) => void
+  /** Called with whoever answered, for the attribution. */
+  onProvider?: (provider: CitySearchProvider) => void
+}
+
+const isAbort = (error: unknown) => (error as { name?: string })?.name === 'AbortError'
+
+/** The aborted search, the answer, or why Geoapify could not give one. */
+async function askGeoapify(
+  q: string,
+  key: string,
+  fetchImpl: typeof fetch,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<{ aborted: true } | { cities: City[] } | { failure: string }> {
+  const url = new URL(GEOAPIFY_URL)
+  url.searchParams.set('text', q)
+  url.searchParams.set('type', 'city')
+  url.searchParams.set('filter', 'countrycode:de')
+  url.searchParams.set('lang', 'de')
+  url.searchParams.set('format', 'json')
+  // Asked for a few more: the de-duplication thins them out.
+  url.searchParams.set('limit', String(Math.min(limit * 2, 20)))
+  url.searchParams.set('apiKey', key)
+  try {
+    const response = await fetchImpl(url.toString(), { signal })
+    if (!response.ok) return { failure: `HTTP ${response.status}` }
+    return { cities: parseGeoapify(await response.json(), limit) }
+  } catch (error) {
+    if (isAbort(error)) return { aborted: true }
+    return { failure: String((error as Error)?.message ?? error) }
+  }
+}
+
+async function askPhoton(
+  q: string,
+  fetchImpl: typeof fetch,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<Loaded<City[]>> {
   const url = new URL(PHOTON_URL)
   url.searchParams.set('q', q)
   url.searchParams.set('lang', 'de')
@@ -92,7 +191,37 @@ export async function searchCities(
     if (!response.ok) return failed(SEARCH_UNAVAILABLE)
     return loaded(parsePhoton(await response.json(), limit))
   } catch (error) {
-    if ((error as { name?: string })?.name === 'AbortError') return loaded([])
+    if (isAbort(error)) return loaded([])
     return failed(SEARCH_UNAVAILABLE)
   }
+}
+
+/**
+ * Searches German cities, towns and villages by name, in German: Geoapify when
+ * a key is given, Photon (komoot's OSM geocoder) without one or when Geoapify
+ * fails (an error, a refused key, its daily limit: 429). `fetchImpl` is the
+ * seam for tests and defaults to the platform's fetch. An aborted search (the
+ * member typed on) resolves to no results rather than an error.
+ */
+export async function searchCities(
+  query: string,
+  fetchImpl: typeof fetch = (input, init) => globalThis.fetch(input, init),
+  { limit = 8, signal, geoapifyKey, onFallback, onProvider }: CitySearchOptions = {},
+): Promise<Loaded<City[]>> {
+  const q = query.trim()
+  if (q.length < MIN_QUERY_LENGTH) return loaded([])
+
+  const key = geoapifyKey?.trim()
+  if (key) {
+    const answer = await askGeoapify(q, key, fetchImpl, limit, signal)
+    if ('aborted' in answer) return loaded([])
+    if ('cities' in answer) {
+      onProvider?.('geoapify')
+      return loaded(answer.cities)
+    }
+    onFallback?.(answer.failure)
+  }
+  const result = await askPhoton(q, fetchImpl, limit, signal)
+  if (!result.error && !signal?.aborted) onProvider?.('photon')
+  return result
 }

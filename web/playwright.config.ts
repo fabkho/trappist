@@ -20,6 +20,10 @@ export default defineConfig({
     // nuxt itself, not `pnpm dev`: stopping pnpm leaves nuxt running in its own
     // process group, holding the port, and the run never exits.
     command: `./node_modules/.bin/nuxt dev --port ${PORT}`,
+    // A stand-in Geoapify key, so the city search takes the production path;
+    // the flows answer api.geoapify.com themselves (`stubGeoapify`), and a
+    // failing answer shows the fallback to Photon.
+    env: { NUXT_PUBLIC_GEOAPIFY_KEY: process.env.NUXT_PUBLIC_GEOAPIFY_KEY || 'e2e-stub-key' },
     gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,

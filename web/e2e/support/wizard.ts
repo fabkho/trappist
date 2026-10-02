@@ -171,6 +171,65 @@ export async function stubPhoton(page: Page): Promise<string[]> {
   return asked
 }
 
+/**
+ * Geoapify's autocomplete (`format=json`), answered locally. The e2e server
+ * runs with a stand-in key (playwright.config.ts), so every search goes here
+ * first, as in production. `status` other than 200 makes it fail, to see the
+ * fallback to Photon. Places can be added, e.g. one the database will refuse.
+ */
+export const GEOAPIFY_ANSWER = {
+  results: [
+    {
+      city: 'Freiburg im Breisgau',
+      county: 'Freiburg im Breisgau',
+      state: 'Baden-Württemberg',
+      country_code: 'de',
+      result_type: 'city',
+      lat: 47.9960901,
+      lon: 7.8494005,
+    },
+    {
+      city: 'Freiburg (Elbe)',
+      county: 'Landkreis Stade',
+      state: 'Niedersachsen',
+      country_code: 'de',
+      result_type: 'city',
+      lat: 53.8247,
+      lon: 9.2908,
+    },
+    {
+      city: 'Freiberg',
+      county: 'Landkreis Mittelsachsen',
+      state: 'Sachsen',
+      country_code: 'de',
+      result_type: 'city',
+      lat: 50.9119,
+      lon: 13.3399,
+    },
+  ],
+  query: { text: 'Freib' },
+}
+
+export async function stubGeoapify(
+  page: Page,
+  { status = 200, extra = [] }: { status?: number; extra?: object[] } = {},
+): Promise<string[]> {
+  const asked: string[] = []
+  await page.route('https://api.geoapify.com/v1/geocode/autocomplete**', async (route) => {
+    asked.push(new URL(route.request().url()).searchParams.get('text') ?? '')
+    const headers = { 'access-control-allow-origin': '*' }
+    if (status !== 200) {
+      await route.fulfill({ status, json: { message: 'stubbed failure' }, headers })
+      return
+    }
+    await route.fulfill({
+      json: { ...GEOAPIFY_ANSWER, results: [...GEOAPIFY_ANSWER.results, ...extra] },
+      headers,
+    })
+  })
+  return asked
+}
+
 // ------------------------------------------------------------------ picture
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
