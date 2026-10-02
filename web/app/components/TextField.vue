@@ -5,7 +5,15 @@
 // to the input, which is what a screen and a test both want to reach.
 defineOptions({ inheritAttrs: false })
 
-const props = defineProps<{ id: string; label: string; hint?: string; error?: string }>()
+// `errorTestid` lets a screen keep its own id on the sentence (`signUp.error`)
+// even though the field is the one that draws it.
+const props = defineProps<{
+  id: string
+  label: string
+  hint?: string
+  error?: string
+  errorTestid?: string
+}>()
 
 const value = defineModel<string>({ required: true })
 
@@ -34,7 +42,9 @@ const describedBy = computed(() => {
       "
     />
 
-    <p v-if="error" :id="`${id}-error`" class="text-caption text-error">{{ error }}</p>
+    <p v-if="error" :id="`${id}-error`" :data-testid="errorTestid" class="text-caption text-error">
+      {{ error }}
+    </p>
     <p v-else-if="hint" :id="`${id}-hint`" class="text-caption text-ink-faint">{{ hint }}</p>
   </div>
 </template>

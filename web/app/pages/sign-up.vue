@@ -14,7 +14,14 @@ const acceptedTerms = ref(false)
 // policy of the site these members come from.
 const PRIVACY_URL = 'https://bookretreats.de/privacy'
 
+// Three of the four sentences this form can raise are about the code, and the
+// fourth is raised before the code is ever looked at: an unticked box owns the
+// error that follows. Noting the slot at submit time keeps the sentence next to
+// the thing that has to change, without the screen reading the copy.
+const errorSlot = ref<'code' | 'terms'>('code')
+
 async function submit() {
+  errorSlot.value = acceptedTerms.value ? 'code' : 'terms'
   const next = await session.submitSignUp({
     inviteCode: inviteCode.value,
     acceptedTerms: acceptedTerms.value,
@@ -44,6 +51,8 @@ async function changeEmail() {
         :label="de.signUp.inviteLabel"
         :placeholder="de.signUp.invitePlaceholder"
         :hint="de.signUp.inviteHint"
+        :error="errorSlot === 'code' ? (session.error ?? undefined) : undefined"
+        error-testid="signUp.error"
         type="text"
         autocomplete="off"
         autocapitalize="characters"
@@ -62,7 +71,11 @@ async function changeEmail() {
         ><span>{{ de.signUp.terms.after }}</span>
       </AppCheckbox>
 
-      <p v-if="session.error" class="text-caption text-error" data-testid="signUp.error">
+      <p
+        v-if="errorSlot === 'terms' && session.error"
+        class="text-caption text-error"
+        data-testid="signUp.error"
+      >
         {{ session.error }}
       </p>
 

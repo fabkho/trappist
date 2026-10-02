@@ -64,6 +64,8 @@ Edge cases (exact copy):
 - unknown, expired or used-up code, all worded alike so the form cannot be used to probe the code table:
   "Diesen Einladungscode kennen wir nicht."
 - empty code: "Bitte gib deinen Einladungscode ein."
+- the three code sentences mark the field and stand under it; the terms sentence stands under the checkbox,
+  because that is the thing that has to change. Which one is where is decided when the form is submitted
 - the checkbox reads "Ich habe die Datenschutzerklärung gelesen und stimme ihr zu." and links
   bookretreats.de/privacy in a new tab. Trappist has no terms of use yet; its own Terms and Privacy
   pages arrive with #22 and the terms join the sentence then
