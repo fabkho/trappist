@@ -92,14 +92,14 @@ test.describe('a finished profile', () => {
 
     await page.getByTestId('tabs.inbox').click()
     await expect(page).toHaveURL(/\/inbox$/)
-    await expect(page.getByTestId('inbox.placeholder')).toBeVisible()
+    await expect(page.getByTestId('inbox.empty')).toBeVisible()
     await expect(page.getByTestId('tabs.inbox')).toHaveAttribute('aria-current', 'page')
 
     // `/` leads on to Karte, and so does a relaunch at a tab: no flash of the lock.
     await page.goto('/')
     await expect(page).toHaveURL(/\/karte$/)
     await page.goto('/inbox')
-    await expect(page.getByTestId('inbox.placeholder')).toBeVisible()
+    await expect(page.getByTestId('inbox.empty')).toBeVisible()
     await expect(page.getByTestId('locked.inbox')).toHaveCount(0)
   })
 
