@@ -1,0 +1,136 @@
+<script setup lang="ts">
+import type { Map as MapLibreMap, Marker } from 'maplibre-gl'
+import { map as copy } from '~/copy/map'
+import type { MapMember } from '~/data/members'
+import type { LngLat } from './geo'
+import { DROP_OFFSET } from './drop'
+import type { MapMotion } from './motion'
+
+/**
+ * One marker on the map (docs/DESIGN.md §6): a member's face, 40 with the
+ * 2pt `surfaceLowest` ring, her own with the extra `accent` ring, or a cluster
+ * — the same circle carrying the count on `accentSoft`. A MapLibre Marker
+ * holds the element and moves it with the camera; Vue draws what is in it
+ * through a Teleport, so the face is the kit's `AppAvatar`.
+ */
+const props = defineProps<{
+  map: MapLibreMap
+  markerClass: typeof Marker
+  lngLat: LngLat
+  /** A single member; a cluster passes `members` instead. */
+  member?: MapMember
+  members?: MapMember[]
+  motion: MapMotion
+  /** Drop on arrival after this many ms; `null`/absent: just there. */
+  delay?: number | null
+  /** MOTION.md "Breathe": her own face while she is alone on the map. */
+  breathe?: boolean
+}>()
+
+const emit = defineEmits<{ tap: [] }>()
+
+const el = document.createElement('div')
+const marker = new props.markerClass({ element: el, anchor: 'center' }).setLngLat(props.lngLat)
+// Her own face stays on top of anything it overlaps; clusters above single faces.
+el.style.zIndex = props.member?.isMe ? '2' : props.members ? '1' : '0'
+marker.addTo(props.map)
+
+watch(
+  () => props.lngLat,
+  (lngLat) => marker.setLngLat(lngLat),
+)
+
+const body = ref<HTMLElement | null>(null)
+
+onMounted(() => {
+  if (props.delay == null || !body.value) return
+  const { reduced, spring, standard } = props.motion
+  // Reduce Motion keeps the fade and drops the fall, the spring and the stagger.
+  if (reduced) {
+    body.value.animate([{ opacity: 0 }, { opacity: 1 }], { duration: standard, easing: 'ease-out', fill: 'backwards' })
+    return
+  }
+  body.value.animate(
+    [
+      { opacity: 0, transform: `translateY(-${DROP_OFFSET}px)` },
+      { opacity: 1, transform: 'translateY(0)' },
+    ],
+    { duration: spring.duration, delay: props.delay, easing: spring.easing, fill: 'backwards' },
+  )
+})
+
+onBeforeUnmount(() => marker.remove())
+
+/** MOTION.md "Pop": a tapped face answers 1 → 1.08 → 1 on the avatar spring. */
+function tap() {
+  if (body.value && !props.motion.reduced) {
+    body.value.animate(
+      [{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: 0.25 }, { transform: 'scale(1)' }],
+      { duration: props.motion.spring.duration, easing: 'ease-out' },
+    )
+  }
+  emit('tap')
+}
+
+const label = computed(() =>
+  props.member
+    ? copy.marker.label(props.member.name, props.member.city)
+    : copy.marker.cluster((props.members ?? []).map((m) => m.name)),
+)
+/** What the tap does, where it is not just "open her profile". */
+const hint = computed(() => (props.member ? (props.member.isMe ? copy.marker.me : null) : copy.marker.clusterHint))
+const hintId = useId()
+</script>
+
+<template>
+  <Teleport :to="el">
+    <button
+      type="button"
+      class="flex size-(--size-touch) items-center justify-center rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      :aria-label="label"
+      :aria-describedby="hint ? hintId : undefined"
+      :data-testid="member ? (member.isMe ? 'karte.markerMe' : 'karte.marker') : 'karte.cluster'"
+      :data-member-id="member?.id"
+      :data-count="members?.length"
+      @click="tap"
+    >
+      <span ref="body" class="block" :class="breathe ? 'pin-breathe' : ''">
+        <AppAvatar
+          v-if="member"
+          :member-id="member.id"
+          :name="member.name"
+          :photo="member.avatarUrl ?? undefined"
+          size="md"
+          :ring="member.isMe ? 'accent' : 'surface'"
+          class="shadow-card"
+          aria-hidden="true"
+        />
+        <span
+          v-else
+          class="flex size-(--size-avatar-md) items-center justify-center rounded-pill bg-accent-soft text-body font-semibold text-on-accent-soft tabular-nums shadow-card ring-2 ring-surface-lowest"
+          aria-hidden="true"
+        >
+          {{ members?.length }}
+        </span>
+      </span>
+      <span v-if="hint" :id="hintId" class="sr-only">{{ hint }}</span>
+    </button>
+  </Teleport>
+</template>
+
+<style scoped>
+/* MOTION.md "Breathe": the one ambient animation, her face while she is alone. */
+.pin-breathe {
+  animation: breathe var(--duration-ambient) ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    transform: scale(1.03);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pin-breathe {
+    animation: none;
+  }
+}
+</style>

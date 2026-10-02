@@ -1,0 +1,38 @@
+import type { MapMember } from '../../data/members'
+import type { Weekend } from '../../data/profile'
+
+/**
+ * The weekend filter (#13) and the empty state's rule (#10), as plain
+ * functions so Vitest drives them in plain Node. `null` is "Alle".
+ */
+
+/**
+ * Who is on the map under a filter: everybody linked to the weekend, and
+ * always herself — her own pin is where the map starts from, even under a
+ * weekend she did not attend.
+ */
+export function membersFor(members: MapMember[], weekendId: string | null): MapMember[] {
+  if (!weekendId) return members
+  return members.filter((m) => m.isMe || m.weekendIds.includes(weekendId))
+}
+
+/** SPEC.md §4.3: the empty state shows while fewer than two members are on the map. */
+export const isLonely = (visible: MapMember[]) => visible.length < 2
+
+/**
+ * The chips after "Alle": the weekends she went to first, then the others,
+ * each part in the catalogue's order (newest first).
+ */
+export function orderWeekends(weekends: Weekend[], own: string[]): Weekend[] {
+  const mine = new Set(own)
+  return [...weekends.filter((w) => mine.has(w.id)), ...weekends.filter((w) => !mine.has(w.id))]
+}
+
+/**
+ * A saved selection only comes back while its weekend still has a chip; a
+ * retired or unknown one falls back to "Alle".
+ */
+export function restoreFilter(saved: string | null, weekends: Weekend[]): string | null {
+  if (!saved) return null
+  return weekends.some((w) => w.id === saved) ? saved : null
+}
