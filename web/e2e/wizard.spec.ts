@@ -10,6 +10,7 @@ import {
   signInThroughScreens,
   signUpThroughScreens,
   stubPhoton,
+  unlinkWeekends,
 } from './support/wizard'
 
 /**
@@ -24,14 +25,18 @@ import {
 /** On `name`, and its form is in (the slide-through has finished), so taps reach it. */
 async function step(page: Page, name: string) {
   await expect(page).toHaveURL(new RegExp(`/profil/assistent/${name}$`))
-  if (name !== 'done') await expect(page.locator(`[data-testid="wizard.content"][data-step="${name}"]`)).toBeVisible()
+  if (name !== 'done')
+    await expect(page.locator(`[data-testid="wizard.content"][data-step="${name}"]`)).toBeVisible()
 }
 
 async function fillAbout(page: Page) {
   await page.getByTestId('wizardAbout.name').fill('Ida Testerin')
   await page.getByTestId('wizardAbout.birthYear').fill('1990')
   await page.getByTestId('wizardAbout.city').fill('Freib')
-  await page.getByTestId('wizardAbout.cityResult').filter({ hasText: 'Freiburg im Breisgau' }).click()
+  await page
+    .getByTestId('wizardAbout.cityResult')
+    .filter({ hasText: 'Freiburg im Breisgau' })
+    .click()
   await expect(page.getByTestId('wizardAbout.city')).toHaveValue('Freiburg im Breisgau')
 }
 
@@ -107,7 +112,10 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('wizardDone.ageCity')).toHaveText(`${age} · Freiburg im Breisgau`)
   await expect(page.getByTestId('wizardDone.genre')).toHaveText('Graphic Novels')
   await expect(page.getByTestId('wizardDone.card')).toContainText(weekend.title)
-  await expect(page.getByTestId('wizardDone.card').getByRole('img').locator('img')).toHaveAttribute('src', /avatar\.jpg\?v=/)
+  await expect(page.getByTestId('wizardDone.card').getByRole('img').locator('img')).toHaveAttribute(
+    'src',
+    /avatar\.jpg\?v=/,
+  )
 
   // The database agrees: complete, the photo a JPEG, every answer where it belongs.
   const row = await profileOf(email)
@@ -136,7 +144,9 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page).toHaveURL(/\/karte$/)
 })
 
-test('leaving after step 3 and coming back resumes on step 4', async ({ page }) => {
+test('leaving after step 3 resumes on step 4, and a refused completion says what is missing', async ({
+  page,
+}) => {
   await stubPhoton(page)
   const weekend = await createNamedWeekend()
   const email = await signUpThroughScreens(page, 'e2e-resume')
@@ -167,15 +177,35 @@ test('leaving after step 3 and coming back resumes on step 4', async ({ page }) 
   // What she answered before is still there when she goes back.
   await page.getByTestId('wizard.back').click()
   await step(page, 'weekends-genre')
-  await expect(page.getByTestId('wizardWeekends.genre.klassiker')).toHaveAttribute('aria-checked', 'true')
-  await expect(page.getByTestId('wizardWeekends.weekend').filter({ hasText: weekend.title })).toHaveAttribute(
-    'aria-pressed',
+  await expect(page.getByTestId('wizardWeekends.genre.klassiker')).toHaveAttribute(
+    'aria-checked',
     'true',
   )
+  await expect(
+    page.getByTestId('wizardWeekends.weekend').filter({ hasText: weekend.title }),
+  ).toHaveAttribute('aria-pressed', 'true')
 
   // Steps ahead of where she is cannot be jumped to.
   await page.goto('/profil/assistent/bio')
   await step(page, 'top')
+
+  // On to the end; meanwhile her weekend link is gone (an organizer cleaned up). The
+  // database refuses to complete and the last step says what is missing.
+  await page.getByTestId('wizardTop.title').first().fill('Middlemarch')
+  await page.getByTestId('wizard.next').click()
+  await step(page, 'hate')
+  await page.getByTestId('wizard.tertiary').click()
+  await step(page, 'bio')
+  await unlinkWeekends(email)
+  await page.getByTestId('wizard.tertiary').click()
+  await expect(page.getByTestId('wizard.missingSentence')).toHaveText(
+    'Für dein Profil fehlt noch: mindestens ein Wochenende.',
+  )
+  await step(page, 'bio')
+  expect((await profileOf(email)).completed_at).toBeNull()
+  await page.getByTestId('wizard.missing.weekends').click()
+  await step(page, 'weekends-genre')
+  await expect(page.getByTestId('wizard.missing')).toHaveCount(0)
 })
 
 test('an empty required step says what is missing and stays', async ({ page }) => {
@@ -189,8 +219,12 @@ test('an empty required step says what is missing and stays', async ({ page }) =
 
   await page.getByTestId('wizard.next').click()
   await expect(page.getByTestId('wizardAbout.nameError')).toHaveText('Bitte gib deinen Namen ein.')
-  await expect(page.getByTestId('wizardAbout.birthYearError')).toHaveText('Bitte gib dein Geburtsjahr ein.')
-  await expect(page.getByTestId('wizardAbout.cityError')).toHaveText('Bitte wähle deinen Ort aus der Liste.')
+  await expect(page.getByTestId('wizardAbout.birthYearError')).toHaveText(
+    'Bitte gib dein Geburtsjahr ein.',
+  )
+  await expect(page.getByTestId('wizardAbout.cityError')).toHaveText(
+    'Bitte wähle deinen Ort aus der Liste.',
+  )
   await step(page, 'about')
 
   // The database judges the age: 18 to 99 this year.
@@ -209,7 +243,9 @@ test('an empty required step says what is missing and stays', async ({ page }) =
   await step(page, 'weekends-genre')
   await page.getByTestId('wizardWeekends.genre.lyrik').click()
   await page.getByTestId('wizard.next').click()
-  await expect(page.getByTestId('wizardWeekends.weekendsError')).toHaveText('Wähle mindestens ein Wochenende aus.')
+  await expect(page.getByTestId('wizardWeekends.weekendsError')).toHaveText(
+    'Wähle mindestens ein Wochenende aus.',
+  )
   await step(page, 'weekends-genre')
   await page.getByTestId('wizardWeekends.weekend').first().click()
   await expect(page.getByTestId('wizardWeekends.weekendsError')).toHaveCount(0)
@@ -218,7 +254,9 @@ test('an empty required step says what is missing and stays', async ({ page }) =
   // An empty top list.
   await step(page, 'top')
   await page.getByTestId('wizard.next').click()
-  await expect(page.getByTestId('wizardTop.booksError')).toHaveText('Trag mindestens ein Lieblingsbuch ein.')
+  await expect(page.getByTestId('wizardTop.booksError')).toHaveText(
+    'Trag mindestens ein Lieblingsbuch ein.',
+  )
   await step(page, 'top')
   await page.getByTestId('wizardTop.title').first().fill('Middlemarch')
   await page.getByTestId('wizard.next').click()

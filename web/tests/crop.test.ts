@@ -77,6 +77,9 @@ describe('crop geometry', () => {
   })
 
   it('reads a pinch as distance and middle', () => {
-    expect(pinch({ x: 0, y: 0 }, { x: 30, y: 40 })).toEqual({ distance: 50, middle: { x: 15, y: 20 } })
+    expect(pinch({ x: 0, y: 0 }, { x: 30, y: 40 })).toEqual({
+      distance: 50,
+      middle: { x: 15, y: 20 },
+    })
   })
 })

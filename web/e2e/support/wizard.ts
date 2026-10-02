@@ -82,7 +82,9 @@ export async function booksOf(email: string, kind: 'top' | 'hate'): Promise<stri
   return rows.map((row) => row.title)
 }
 
-export async function avatarObject(userId: string): Promise<{ mimetype: string; size: number } | null> {
+export async function avatarObject(
+  userId: string,
+): Promise<{ mimetype: string; size: number } | null> {
   const [row] = await sql<{ mimetype: string; size: string }>(
     `select metadata->>'mimetype' as mimetype, metadata->>'size' as size
        from storage.objects where bucket_id = 'avatars' and name = $1`,
@@ -92,6 +94,15 @@ export async function avatarObject(userId: string): Promise<{ mimetype: string; 
 }
 
 // ---------------------------------------------------------------- weekends
+
+/** Takes her weekends away behind her back, the way an organizer's cleanup would. */
+export async function unlinkWeekends(email: string): Promise<void> {
+  await sql(
+    `delete from public.profile_weekends
+      where profile_id = (select id from auth.users where email = $1)`,
+    [email],
+  )
+}
 
 /** An active weekend with a title the flow can find among the seed's. */
 export async function createNamedWeekend(): Promise<{ id: string; title: string }> {
@@ -188,14 +199,21 @@ function chunk(type: string, data: Buffer): Buffer {
  * so the crop has something to cut and the resize something to shrink: the
  * upload has to come out as a JPEG of at most 1024 px.
  */
-export function landscapePng(width = 1600, height = 1200): { name: string; mimeType: string; buffer: Buffer } {
+export function landscapePng(
+  width = 1600,
+  height = 1200,
+): { name: string; mimeType: string; buffer: Buffer } {
   const raw = Buffer.alloc((width * 3 + 1) * height)
   for (let y = 0; y < height; y++) {
     const row = y * (width * 3 + 1)
     raw[row] = 0
     for (let x = 0; x < width; x++) {
       const inCircle = (x - width / 2) ** 2 + (y - height / 2) ** 2 < (height / 4) ** 2
-      const [r, g, b] = inCircle ? [62, 80, 129] : y < height / 2 ? [212, 173, 161] : [160, 186, 183]
+      const [r, g, b] = inCircle
+        ? [62, 80, 129]
+        : y < height / 2
+          ? [212, 173, 161]
+          : [160, 186, 183]
       raw[row + 1 + x * 3] = r
       raw[row + 2 + x * 3] = g
       raw[row + 3 + x * 3] = b
