@@ -19,44 +19,103 @@ const emit = defineEmits<{ 'update:open': [open: boolean] }>()
 
 const store = useMemberStore()
 
-// Fractions of the screen that show. The sheet is a full-height surface slid down
-// to a detent, so `large` is a little under 1: the map keeps a strip above it, and
-// Vaul only lets a sheet be dragged down from where it is slid down a little.
-const MEDIUM = 0.5
+// `large` is a share of the screen: a little under 1, so the map keeps a strip
+// above it (and Vaul only lets a sheet be dragged down from where it is slid
+// down a little). `medium` is no share at all: it is exactly the grabber, the
+// head and the pinned action area, so not even the top edge of a tile shows
+// (DESIGN.md §5). Those three are measured and the detent is set in px, again
+// whenever one of them changes size: a resize that wraps the name, the fonts
+// arriving, another connect state. Vaul takes px detents as strings.
 const LARGE = 0.92
-const detents = [MEDIUM, LARGE]
-const detent = ref<number | string>(MEDIUM)
+const grabber = ref<HTMLElement | null>(null)
+const head = ref<HTMLElement | null>(null)
+const actions = ref<{ $el: HTMLElement } | null>(null)
+
+// The last measure, kept across members, so the next sheet starts where the last one stood.
+const mediumPx = ref(lastMedium)
+const medium = computed(() => `${mediumPx.value}px`)
+const detents = computed(() => [medium.value, LARGE])
+
+type Level = 'medium' | 'large'
+const level = ref<Level>('medium')
+const activeDetent = computed(() => (level.value === 'large' ? LARGE : medium.value))
+const large = computed(() => level.value === 'large')
+
+function onDetent(value: number | string | null) {
+  level.value = value === LARGE ? 'large' : 'medium'
+}
 
 // Every member opens at medium, whatever the last one was left at.
 watch(
   () => store.id,
-  () => (detent.value = MEDIUM),
+  () => (level.value = 'medium'),
 )
 
-const large = computed(() => detent.value === LARGE)
+function measure() {
+  if (!head.value) return
+  const parts = [grabber.value, head.value, actions.value?.$el ?? null]
+  const height = parts.reduce((sum, el) => sum + (el ? el.getBoundingClientRect().height : 0), 0)
+  // Whole pixels, rounded down: a part of a pixel too many would show the top edge of a tile;
+  // one too few only takes it off the head's bottom padding.
+  // Never as tall as large: on a very small screen the two would be one.
+  const ceiling = Math.floor(window.innerHeight * (LARGE - 0.1))
+  const next = Math.min(Math.floor(height), ceiling)
+  if (next > 0 && next !== mediumPx.value) mediumPx.value = lastMedium = next
+}
+
+let observer: ResizeObserver | undefined
+watch(
+  [grabber, head, () => actions.value?.$el as HTMLElement | undefined],
+  (elements) => {
+    observer?.disconnect()
+    observer ??= new ResizeObserver(measure)
+    for (const el of elements) if (el instanceof HTMLElement) observer.observe(el)
+    measure()
+  },
+  { flush: 'post' },
+)
+onMounted(() => void document.fonts?.ready.then(measure))
+onBeforeUnmount(() => observer?.disconnect())
+
+// A tap on the grabber goes from one detent to the other; the end of a drag is no tap.
+let pressedAt: { x: number; y: number } | null = null
+function press(event: PointerEvent) {
+  pressedAt = { x: event.clientX, y: event.clientY }
+}
+function toggle(event: MouseEvent) {
+  const moved = pressedAt ? Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) : 0
+  pressedAt = null
+  if (moved > 8) return
+  level.value = large.value ? 'medium' : 'large'
+}
 
 const p = computed(() => store.profile)
 const meta = computed(() => (p.value ? `${p.value.age} · ${p.value.city}` : null))
 const genres = computed(() => (p.value ? genreNames(p.value.genres, p.value.genreOther) : []))
 </script>
 
+<script lang="ts">
+/** Grabber, head and action area as last measured; a first guess before the first sheet. */
+let lastMedium = 300
+</script>
+
 <template>
   <DrawerRoot
     :open="open"
     :snap-points="detents"
-    :active-snap-point="detent"
+    :active-snap-point="activeDetent"
     :fade-from-index="0"
     :close-threshold="0.3"
     @update:open="emit('update:open', $event)"
-    @update:active-snap-point="detent = $event"
+    @update:active-snap-point="onDetent"
   >
     <DrawerPortal>
       <DrawerOverlay class="member-overlay fixed inset-0 z-40 bg-ink/35" />
       <DrawerContent
         class="member-sheet fixed inset-x-0 bottom-0 z-50 mx-auto max-w-(--size-max-content) rounded-t-(--radius-sheet-large) bg-surface shadow-chrome outline-none"
         data-testid="member.sheet"
-        :data-detent="large ? 'large' : 'medium'"
-        :style="{ '--detent-medium': MEDIUM, '--detent-large': LARGE }"
+        :data-detent="level"
+        :style="{ '--detent-medium': medium, '--detent-large': LARGE }"
       >
         <DrawerTitle class="sr-only">{{ copy.sheetLabel(p?.name ?? null) }}</DrawerTitle>
         <DrawerDescription class="sr-only">{{ copy.grabber }}</DrawerDescription>
@@ -64,7 +123,7 @@ const genres = computed(() => (p.value ? genreNames(p.value.genres, p.value.genr
         <!-- Only the part of the sheet that is on screen: the sheet is slid down to its detent,
              so the pinned action must sit at the bottom of the visible part. -->
         <div class="member-visible flex flex-col" :class="large ? 'member-visible-large' : 'member-visible-medium'">
-          <div class="flex shrink-0 justify-center pt-sm pb-xs" aria-hidden="true">
+          <div ref="grabber" class="flex shrink-0 justify-center pt-sm pb-xs" aria-hidden="true" @pointerdown="press" @click="toggle">
             <span class="h-xs w-xl rounded-pill bg-outline" data-testid="member.grabber" />
           </div>
 
@@ -73,16 +132,16 @@ const genres = computed(() => (p.value ? genreNames(p.value.genres, p.value.genr
             :class="large ? 'overflow-y-auto' : 'overflow-y-hidden'"
             data-testid="member.scroll"
           >
-            <!-- Profile -->
+            <!-- Profile. At medium only the head is in view; the tiles come with large. -->
             <template v-if="p">
-              <header class="flex flex-col items-center px-screen pt-sm text-center">
+              <header ref="head" class="flex flex-col items-center px-screen pt-sm pb-md text-center" data-testid="member.head">
                 <ProfileAvatar :member-id="p.id" :name="p.name" :photo="p.avatarUrl" size="xl" />
                 <h2 class="mt-sm font-serif text-title font-medium break-words text-ink italic" data-testid="member.name">
                   {{ p.name }}
                 </h2>
                 <p class="text-label tabular-nums text-ink-muted" data-testid="member.meta">{{ meta }}</p>
               </header>
-              <div class="px-screen pt-md pb-md" data-testid="member.body">
+              <div class="member-tiles px-screen pb-md" :data-shown="large || undefined" data-testid="member.body">
                 <ProfileBody
                   layout="kacheln"
                   :weekends="p.weekendTitles"
@@ -94,21 +153,26 @@ const genres = computed(() => (p.value ? genreNames(p.value.genres, p.value.genr
               </div>
             </template>
 
-            <!-- Loading: static blocks, no shimmer (docs/MOTION.md) -->
-            <div v-else-if="store.status === 'loading'" class="px-screen pt-sm" :aria-label="copy.loading" role="status" data-testid="member.skeleton">
-              <div class="flex flex-col items-center">
+            <!-- Loading: static blocks, no shimmer (docs/MOTION.md). The head's blocks stand on
+                 the same lines as the real head, so medium keeps its height when she arrives. -->
+            <div v-else-if="store.status === 'loading'" :aria-label="copy.loading" role="status" data-testid="member.skeleton">
+              <div ref="head" class="flex flex-col items-center px-screen pt-sm pb-md">
                 <div class="size-(--size-avatar-xl) rounded-pill bg-surface-container" />
-                <div class="mt-sm h-lg w-(--size-max-content) max-w-1/2 rounded-md bg-surface-container" />
-                <div class="mt-xs h-md w-xxl rounded-md bg-surface-container" />
+                <div class="mt-sm flex w-full items-center justify-center font-serif text-title">
+                  &#8203;<span class="h-lg w-1/2 rounded-md bg-surface-container" />
+                </div>
+                <div class="flex w-full items-center justify-center text-label">
+                  &#8203;<span class="h-md w-xxl rounded-md bg-surface-container" />
+                </div>
               </div>
-              <div class="mt-md flex flex-col gap-sm">
+              <div class="member-tiles flex flex-col gap-sm px-screen" :data-shown="large || undefined">
                 <div class="h-xxl rounded-xl bg-surface-container" />
                 <div class="h-xxl rounded-xl bg-surface-container" />
               </div>
             </div>
 
             <!-- Not to be seen (unfinished, gone, later: blocked): calm, and a way out -->
-            <div v-else-if="store.status === 'unavailable'" class="flex flex-col items-center px-screen pt-lg pb-lg text-center" data-testid="member.unavailable">
+            <div v-else-if="store.status === 'unavailable'" ref="head" class="flex flex-col items-center px-screen pt-lg pb-lg text-center" data-testid="member.unavailable">
               <h2 class="font-serif text-heading font-medium text-ink italic">{{ copy.unavailable.title }}</h2>
               <p class="mt-sm text-body text-ink-muted">{{ copy.unavailable.text }}</p>
               <AppButton tone="tertiary" :block="false" class="mt-md" data-testid="member.close" @click="emit('update:open', false)">
@@ -117,7 +181,7 @@ const genres = computed(() => (p.value ? genreNames(p.value.genres, p.value.genr
             </div>
 
             <!-- Could not be loaded (offline, server) -->
-            <div v-else-if="store.status === 'error'" class="flex flex-col gap-md px-screen pt-md pb-md" data-testid="member.loadError">
+            <div v-else-if="store.status === 'error'" ref="head" class="flex flex-col gap-md px-screen pt-md pb-md" data-testid="member.loadError">
               <ErrorBanner>{{ store.error }}</ErrorBanner>
               <AppButton tone="secondary" data-testid="member.retry" @click="store.open(store.id!)">
                 {{ copy.loadFailed.retry }}
@@ -125,7 +189,7 @@ const genres = computed(() => (p.value ? genreNames(p.value.genres, p.value.genr
             </div>
           </div>
 
-          <MemberConnect v-if="store.status === 'loading' || store.status === 'ready'" class="shrink-0" />
+          <MemberConnect v-if="store.status === 'loading' || store.status === 'ready'" ref="actions" class="shrink-0" />
         </div>
       </DrawerContent>
     </DrawerPortal>
@@ -137,17 +201,29 @@ const genres = computed(() => (p.value ? genreNames(p.value.genres, p.value.genr
 .member-sheet {
   height: 100dvh;
 }
-/* What is on screen: its detent's share of the screen, so the pinned action sits
-   at the bottom of what can be seen. Moves with the detent over `standard`, in
+/* What is on screen: the measured px of medium, or large's share of the screen,
+   so the pinned action sits at the bottom of what can be seen. Moves with the detent over `standard`, in
    step with the sheet's own slide. */
 .member-visible {
   transition: height var(--duration-standard) cubic-bezier(0.22, 1, 0.36, 1);
 }
 .member-visible-medium {
-  height: calc(var(--detent-medium) * 100dvh);
+  height: var(--detent-medium);
 }
 .member-visible-large {
   height: calc(var(--detent-large) * 100dvh);
+}
+
+/* The tiles are out of view at medium (below the head, clipped) and invisible as
+   well, so nothing of them shows while the sheet settles. They fade in as the
+   sheet rises to large and out, faster, on the way down. */
+.member-tiles {
+  opacity: 0;
+  transition: opacity var(--duration-exit) ease-in;
+}
+.member-tiles[data-shown] {
+  opacity: 1;
+  transition: opacity var(--duration-standard) ease-out;
 }
 
 /* docs/MOTION.md, "Settle": the sheet arrives with a slide and a fade over
@@ -194,7 +270,9 @@ const genres = computed(() => (p.value ? genreNames(p.value.genres, p.value.genr
       opacity var(--duration-exit) ease-in,
       transform 0s linear var(--duration-exit) !important;
   }
-  .member-visible {
+  .member-visible,
+  .member-tiles,
+  .member-tiles[data-shown] {
     transition: none;
   }
 }

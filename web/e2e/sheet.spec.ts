@@ -136,6 +136,53 @@ test.describe('the profile sheet', () => {
     await expect(sheet).toHaveCount(0)
   })
 
+  test('at medium shows the head and the action and no tile; at large the tiles', async ({ page }) => {
+    await signInAs(page, DEV)
+    await openSheet(page, await idOf('greta@trappist.local'), 'Greta Hansen')
+    const sheet = page.getByTestId('member.sheet')
+    await expect(sheet).toHaveAttribute('data-detent', 'medium')
+    await expect(page.getByTestId('member.name')).toBeVisible()
+    await expect(page.getByTestId('member.meta')).toBeVisible()
+    // Whatever the state between them (other flows may change it), its button is there.
+    await expect(actions(page).locator('.member-layer[data-active] button').first()).toBeVisible()
+
+    // What the sheet shows above its pinned action ends where the head ends, and the first tile
+    // starts at or below that edge: not even its top peeks in. The action stands on the screen's floor.
+    const viewport = page.viewportSize()!
+    const head = (await page.getByTestId('member.head').boundingBox())!
+    const scroll = (await page.getByTestId('member.scroll').boundingBox())!
+    const action = (await actions(page).boundingBox())!
+    const tile = page.getByTestId('profile.weekends')
+    const tileBox = (await tile.boundingBox())!
+    const visibleBottom = scroll.y + scroll.height
+    expect(Math.abs(visibleBottom - action.y)).toBeLessThanOrEqual(1)
+    expect(Math.abs(head.y + head.height - visibleBottom)).toBeLessThanOrEqual(1)
+    expect(tileBox.y).toBeGreaterThanOrEqual(visibleBottom - 0.5)
+    expect(Math.abs(action.y + action.height - viewport.height)).toBeLessThanOrEqual(1)
+    // The grabber row is the sheet's top edge on screen: grabber, head and action are all of it.
+    const grabberRow = (await page.getByTestId('member.grabber').locator('..').boundingBox())!
+    expect(Math.abs(viewport.height - grabberRow.y - (grabberRow.height + head.height + action.height))).toBeLessThanOrEqual(2)
+    await expect(page.getByTestId('member.body')).toHaveCSS('opacity', '0')
+
+    // A tap on the grabber: large, and the tiles are there.
+    await page.getByTestId('member.grabber').click()
+    await expect(sheet).toHaveAttribute('data-detent', 'large')
+    await expect(page.getByTestId('member.body')).toHaveCSS('opacity', '1')
+    await expect
+      .poll(async () => {
+        const box = (await tile.boundingBox())!
+        const bottom = (await page.getByTestId('member.scroll').boundingBox())!
+        return box.y + box.height <= bottom.y + bottom.height && box.y >= 0
+      })
+      .toBe(true)
+    await expect(page.getByTestId('profile.genres')).toBeInViewport()
+
+    // And back down with another tap.
+    await page.getByTestId('member.grabber').click()
+    await expect(sheet).toHaveAttribute('data-detent', 'medium')
+    await expect(page.getByTestId('member.body')).toHaveCSS('opacity', '0')
+  })
+
   test('is dragged up to large and flicked down to close, and the back button closes it as well', async ({ page }) => {
     await signInAs(page, DEV)
     const clara = await idOf('clara@trappist.local')
