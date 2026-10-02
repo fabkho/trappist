@@ -223,24 +223,31 @@ does the same with its own navigation state: "which member is shown" is the one 
 States: loading (static blocks, no shimmer) · profile · unavailable · profile could not be loaded
 Frame: bottom sheet (`vaul-vue` on web; the platform's own on iOS/Android), grabber, detents `medium` (opens here,
 the map stays in view) and `large` (a little under the full height, a strip of the map above it), a screen's
-`surface` (not `surfaceLowest`, so the white tiles read), dimmed map behind. `medium` is **the head only**: grabber,
-photo, name and "<age> · <city>", and the pinned action area under it — no tile, not even its top edge. Its height
-is measured (grabber + head + action area, whole px rounded down) and set as a px detent, again whenever one of the
-three changes size (a resize that wraps the name, the fonts arriving, a change of the connect state); while loading,
-the placeholder head stands on the same lines; unavailable and load failure show their whole message at `medium`.
+`surface` (not `surfaceLowest`, so the white tiles read), dimmed map behind.
+The action area (see Verbinden) is a **fixed footer**: at the bottom of the screen, the sheet's width and surface, a
+hairline on top, the safe area under it, above the sheet. It stands still while the sheet moves between `medium` and
+`large`, by the finger or settling: pulling up pulls the tiles out from behind it, 1:1 with the finger (no fade). The
+head and the tiles are one column, the tiles always rendered right under the head, with room for the footer at the end
+so the last tile scrolls fully above it at `large`. The footer is no drag handle (its buttons take taps); a drag starts
+on the grabber, the head or the content. Coming in and leaving, footer and sheet move as one; dragged below `medium`
+towards closing, the footer goes down with the sheet (it holds `medium`'s place and no higher). On web the footer is
+inside the sheet (the dialog), moved back by the sheet's own offset with the same transition (`--sheet-shift`).
+`medium` is **the head only**: grabber, photo, name and "<age> · <city>" above the footer — the first tile lies just
+behind the footer, not even its top edge shows. Its height is measured (grabber + head + footer, whole px rounded
+down) and set as a px detent, again whenever one of the three changes size (a resize that wraps the name, the fonts
+arriving, a change of the connect state); while loading, the placeholder head stands on the same lines; unavailable
+and load failure (no footer) show their whole message at `medium`.
 Settle: rises from below the screen and fades in over `standard` (easeOutQuint) with the dim fading in alongside,
 however it opens (a tapped face, a link with `?mitglied=`, a reload); leaves down and out over `exit` (ease-in)
-from wherever it is, the dim fading with it; Reduce Motion: a fade, no slide, both ways. Another member while it is open: the sheet stays, her content fades in over `standard`. The tiles fade in
-over `standard` as the sheet rises to `large` and out over `exit` on the way down (Reduce Motion: no fade). Only at
-`large` does the content scroll; at `medium` a drag up lifts the sheet. The pinned action area (see Verbinden) sits
-at the bottom of what is on screen at each detent.
+from wherever it is, the dim fading with it; Reduce Motion: a fade, no slide, both ways. Another member while it is open: the sheet stays, her content fades in over `standard`. Only at `large` does the
+content scroll; at `medium` a drag up lifts the sheet.
 Content, in order: head (photo or initials at 96 · name in Lora italic · "<age> · <city>") then `ProfileBody` in the
 **Kacheln** layout (weekends, genres and "Nicht meins", Top 3, "Über mich"; tiles left out when empty; the documented
-alternative `offen` is one prop away) then the pinned action. Never a phone number, e-mail or anything of her account:
+alternative `offen` is one prop away), and over it all the action footer. Never a phone number, e-mail or anything of her account:
 `getMemberProfile` does not return them. The ⋯ menu (block, report) is M4 and not drawn yet.
 Actions → result:
 - tap the dimmed map / Esc / back button → closes, `?mitglied` removed (replace, no history entry of its own)
-- drag down, from the grabber, the head, the action area or (at `large`) content scrolled to its top: the sheet
+- drag down, from the grabber, the head or (at `large`) content scrolled to its top: the sheet
   follows the finger. Released more than 35 % of `medium`'s height below `medium` → closes, however slowly it was
   dragged, from either detent, leaving from where it was let go; released less far → springs back (to `medium`
   from `medium`; from `large` to the nearer detent). A flick down closes from `medium` and from `large` (Vaul:
@@ -255,7 +262,7 @@ Edge cases: unknown, unfinished, malformed id (later: blocked) → "Dieses Profi
 "Vielleicht ist es noch nicht fertig. Du findest die anderen Mitglieder weiter auf der Karte." and "Schließen"; no
 action area · load failure (offline, server) → the sentence in a banner and "Erneut laden" · the state of the
 connection could not be read → the action area stays a quiet placeholder and the sentence shows over it.
-IDs: `member.sheet` (`data-detent` = `medium` | `large`), `member.grabber`, `member.scroll`, `member.head`, `member.name`,
+IDs: `member.sheet` (`data-detent` = `medium` | `large`), `member.grabber`, `member.scroll`, `member.content`, `member.head`, `member.name`,
 `member.meta`, `member.body`, `member.skeleton`, `member.unavailable`, `member.close`, `member.loadError`,
 `member.retry`; the body's own `profile.weekends`, `profile.weekendCount`, `profile.genres`, `profile.hate`,
 `profile.top`, `profile.about`
