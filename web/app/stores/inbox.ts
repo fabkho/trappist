@@ -29,10 +29,10 @@ const POLL_MS = 15_000
  * Answers are optimistic: the row moves the moment she taps and comes back,
  * with the data layer's sentence, when the database refuses. Live updates:
  * `applyEvent(event)` takes the events of `data/realtime.ts` and `resync()` is
- * what a reconnect calls — hooking the realtime store in is
- * `watch(() => realtime.event, (e) => e && inbox.applyEvent(e))` and
- * `realtime.onResync(inbox.resync)`. Until then `follow()` polls and reads again
- * when the app comes back to the foreground.
+ * what a reconnect calls; the tab bar feeds both from the realtime store
+ * (`components/shell/ShellTabBar.vue`). `follow()` keeps the owner and reads again
+ * when the app comes back to the foreground; its slow poll is off while the live
+ * channel runs.
  */
 export const useInboxStore = defineStore('inbox', () => {
   const ownerId = ref<string | null>(null)
@@ -305,7 +305,13 @@ export const useInboxStore = defineStore('inbox', () => {
    * `onInbox`: whether the Inbox itself is on screen, which reads the whole
    * inbox instead of just the counts.
    */
-  function follow(memberId: string, onInbox: () => boolean): () => void {
+  function follow(
+    memberId: string,
+    onInbox: () => boolean,
+    // With the live channel feeding `applyEvent`, the clock is not needed; it stays
+    // available for a session without one.
+    { poll = true }: { poll?: boolean } = {},
+  ): () => void {
     if (ownerId.value !== memberId) {
       reset()
       ownerId.value = memberId
@@ -314,7 +320,7 @@ export const useInboxStore = defineStore('inbox', () => {
     stopFocus?.()
     void refreshSummary()
     clearInterval(timer)
-    timer = setInterval(tick, POLL_MS)
+    if (poll) timer = setInterval(tick, POLL_MS)
     const onVisible = () => {
       if (document.visibilityState === 'visible') tick()
     }

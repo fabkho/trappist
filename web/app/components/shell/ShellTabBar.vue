@@ -2,6 +2,7 @@
 import { inbox as inboxCopy } from '~/copy/inbox'
 import { shell } from '~/copy/shell'
 import { useInboxStore } from '~/stores/inbox'
+import { useRealtimeStore } from '~/stores/realtime'
 import { useProfileStore } from '~/stores/profile'
 import { useSessionStore } from '~/stores/session'
 
@@ -31,11 +32,24 @@ watch(
   ([id, isLocked]) => {
     stopFollowing?.()
     stopFollowing = null
-    if (id && !isLocked) stopFollowing = inbox.follow(id, () => route.path === '/inbox')
+    if (id && !isLocked) {
+      stopFollowing = inbox.follow(id, () => route.path === '/inbox', { poll: false })
+    }
   },
   { immediate: true },
 )
 onBeforeUnmount(() => stopFollowing?.())
+
+// Live: the member's channel (stores/realtime.ts) patches the inbox as messages,
+// reads and requests happen, and a resync after a drop reads it again.
+const realtime = useRealtimeStore()
+const stopLive = [
+  realtime.on('message.new', (event) => inbox.applyEvent(event)),
+  realtime.on('message.read', (event) => inbox.applyEvent(event)),
+  realtime.on('inbox.changed', (event) => inbox.applyEvent(event)),
+  realtime.on('resync', () => inbox.resync()),
+]
+onBeforeUnmount(() => stopLive.forEach((stop) => stop()))
 
 // The Inbox page reads the whole inbox itself; any other page only the counts,
 // which is what makes the dot drop after a chat was read.

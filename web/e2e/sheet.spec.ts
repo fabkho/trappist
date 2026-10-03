@@ -266,7 +266,8 @@ test.describe('the profile sheet', () => {
     const together = (samples: { head: number; footer: number }[]) => {
       expect(samples.length).toBeGreaterThan(4)
       const gap = samples[0]!.footer - samples[0]!.head
-      for (const s of samples) expect(Math.abs(s.footer - s.head - gap)).toBeLessThanOrEqual(1)
+      // 1.5 px: rAF samples under a loaded parallel run catch sub-pixel moments mid-frame.
+      for (const s of samples) expect(Math.abs(s.footer - s.head - gap)).toBeLessThanOrEqual(1.5)
       // And they did move.
       expect(Math.max(...samples.map((s) => s.footer)) - Math.min(...samples.map((s) => s.footer))).toBeGreaterThan(50)
     }

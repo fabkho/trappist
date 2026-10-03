@@ -245,6 +245,25 @@ test.describe('requests', () => {
 })
 
 test.describe('conversations', () => {
+  // No polling any more: only the member's live channel can move the row and the dot.
+  test('a message arriving while she looks at the inbox moves the row up and counts it, live', async ({ page }) => {
+    const bea = await member('Bea Live')
+    const anna = await member('Anna Früher')
+    const cora = await member('Cora Später')
+    const annasChat = await connectMembers(anna, bea)
+    await connectMembers(cora, bea)
+    await signIn(page, bea)
+    await inboxOf(page)
+    await expect(tile(page, 'Cora Später')).toBeVisible()
+
+    await say(anna, annasChat, 'Bist du am Samstag da?')
+
+    const first = page.getByTestId('inbox.conversation').first()
+    await expect(first).toContainText('Anna Früher', { timeout: 10_000 })
+    await expect(first).toContainText('Bist du am Samstag da?')
+    await expect(page.getByTestId('tabs.inboxDot')).toBeVisible()
+  })
+
   test('by last activity, with unread counts, a dot that follows them, and a tap that opens the chat', async ({ page }) => {
     const bea = await member('Bea Gespräch')
     const anna = await member('Anna Zuerst')
