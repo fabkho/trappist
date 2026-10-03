@@ -7,7 +7,8 @@ import { formatPhone } from './timeline'
 // like a bubble would be. The number in `body` semibold with tabular figures,
 // and two quiet actions: "Kopieren" (the E.164 form to the clipboard) and
 // "Anrufen" (a `tel:` link). Hers and mine look the same; only the label says
-// whose it is.
+// whose it is. A number a member who deleted her account had shared is
+// cleared (`''`, #21): the card stays, saying so, without the two actions.
 const props = defineProps<{ number: string; mine: boolean }>()
 
 const shown = computed(() => formatPhone(props.number))
@@ -42,8 +43,9 @@ onBeforeUnmount(() => clearTimeout(reset))
       <ChatIcon name="phone" size="sm" />
     </span>
     <p class="mt-sm text-caption text-ink-muted">{{ mine ? chat.phoneCard.mine : chat.phoneCard.label }}</p>
-    <p class="mt-xs text-body font-semibold text-ink tabular-nums select-all" data-testid="chat.phoneNumber">{{ shown }}</p>
-    <div class="mt-sm flex items-center justify-center gap-md border-t-(length:--stroke-hairline) border-outline/40 pt-sm">
+    <p v-if="!number" class="mt-xs text-body text-ink-faint" data-testid="chat.phoneGone">{{ chat.departed.phoneGone }}</p>
+    <p v-else class="mt-xs text-body font-semibold text-ink tabular-nums select-all" data-testid="chat.phoneNumber">{{ shown }}</p>
+    <div v-if="number" class="mt-sm flex items-center justify-center gap-md border-t-(length:--stroke-hairline) border-outline/40 pt-sm">
       <button
         type="button"
         class="flex h-(--size-touch) items-center gap-xs px-sm text-label font-medium text-accent focus-visible:outline-2 focus-visible:outline-accent"

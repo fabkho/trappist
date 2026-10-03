@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { systemText } from '~/data/chat'
+import { DELETED_MEMBER_NAME, isFromDeletedMember, systemText } from '~/data/chat'
 import { chat } from '~/copy/chat'
 import type { ChatItem } from '~/stores/chat'
 import { clockTime } from './timeline'
@@ -14,9 +14,14 @@ import { clockTime } from './timeline'
 // shows under it. Mine that did not go out sends again on a tap: the bubble,
 // or the reason under it, which is the named button. "Gelesen" goes under my
 // last message once she has read it (the thread decides which).
-const props = defineProps<{ item: ChatItem; read: boolean; fresh: boolean }>()
+//
+// A line of a member who deleted her account (`senderId` null, not a system
+// line, #21) stands on her side as before; the first of a run is signed
+// "Gelöschtes Mitglied" above the bubble (`signed`, the thread decides).
+const props = defineProps<{ item: ChatItem; read: boolean; fresh: boolean; signed?: boolean }>()
 const emit = defineEmits<{ retry: [key: string] }>()
 
+const departed = computed(() => isFromDeletedMember(props.item))
 const at = computed(() => new Date(props.item.createdAt))
 const time = computed(() => clockTime(at.value))
 
@@ -76,7 +81,11 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
     :data-delivery="item.delivery"
     :data-kind="item.kind"
     :data-key="item.key"
+    :data-departed="departed || undefined"
   >
+    <p v-if="departed && signed" class="px-xs pb-xs text-caption text-ink-faint" data-testid="chat.departedName">
+      {{ DELETED_MEMBER_NAME }}
+    </p>
     <div
       class="max-w-[78%] transition-opacity duration-(--duration-quick)"
       :class="[item.kind === 'phone_share' ? 'w-[78%]' : '', item.delivery === 'sending' ? 'opacity-70' : '', failed ? 'cursor-pointer' : '']"

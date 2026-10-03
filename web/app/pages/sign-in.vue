@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import { de } from '~/copy/de'
+import { settings } from '~/copy/settings'
 import { useSessionStore } from '~/stores/session'
+import { useSettingsStore } from '~/stores/settings'
 
 // The whole entry: an address, nothing else. Whether it leads to a code or to
 // the invite step is the backend's answer, not a choice the member has to make
 // (spec 4.1 U1).
 const session = useSessionStore()
 const email = ref('')
+
+// Right after she deleted her account (#21): one calm line, once.
+const account = useSettingsStore()
+const farewell = account.farewell
+onBeforeUnmount(() => account.clearFarewell())
 
 // A build without a usable Supabase config has nothing to sign in to, so the
 // screen says what is missing instead of offering a form that cannot work.
@@ -36,6 +43,10 @@ async function submit() {
       </h1>
       <p class="text-body text-balance text-ink-muted">{{ de.signIn.intro }}</p>
     </header>
+
+    <p v-if="farewell" class="text-center text-body text-balance text-ink-muted" role="status" data-testid="signIn.farewell">
+      {{ settings.farewell }}
+    </p>
 
     <ErrorBanner v-if="configProblem" data-testid="signIn.configProblem">
       {{ configProblem }}

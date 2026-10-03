@@ -1,0 +1,79 @@
+import { NOTIFICATION_LABELS } from '~/data/notifications'
+
+/**
+ * Einstellungen, deleting the account and the legal pages (#21, #22). German,
+ * "du" (docs/DESIGN.md §9). The sentences the database refuses with come from
+ * the data layer (`translateAccountError`, `translateProfileError`), not from here.
+ * The legal texts themselves live in `app/content/legal/`.
+ */
+export const settings = {
+  title: 'Einstellungen',
+  back: 'Zurück zum Profil',
+
+  notifications: {
+    heading: 'Benachrichtigungen',
+    /** The three switches, named like the data layer names them. */
+    labels: NOTIFICATION_LABELS,
+    /** Under the switches: push (#18) is not built yet, so nothing arrives today. */
+    hint: 'Push-Benachrichtigungen kommen mit dem nächsten Update. Was du hier einstellst, gilt dann schon.',
+    loadFailed: 'Deine Benachrichtigungen konnten nicht geladen werden.',
+    retry: 'Erneut laden',
+    /** A switch that did not save goes back; this says so. */
+    saveFailed: (label: string) => `„${label}“ konnte nicht gespeichert werden. Bitte versuch es noch einmal.`,
+  },
+
+  account: {
+    heading: 'Konto',
+    email: 'E-Mail',
+    edit: 'Profil bearbeiten',
+    blocked: 'Blockierte Mitglieder',
+    export: 'Meine Daten exportieren',
+    exportHint: 'Alles, was Trappist über dich speichert, als JSON-Datei: dein Profil, deine Bücher, Verbindungen und Nachrichten. Nichts von anderen Mitgliedern.',
+    exporting: 'Deine Daten werden zusammengestellt …',
+    exported: (filename: string) => `Gespeichert als ${filename}.`,
+  },
+
+  legal: {
+    heading: 'Rechtliches',
+    privacy: 'Datenschutz',
+    terms: 'Nutzungsbedingungen',
+    imprint: 'Impressum',
+  },
+
+  signOut: 'Abmelden',
+  deleteAccount: 'Konto löschen',
+  deleteHint: 'Dein Profil und alles, was dazugehört, wird endgültig gelöscht.',
+
+  /** The screen behind "Konto löschen". */
+  delete: {
+    title: 'Konto löschen',
+    back: 'Zurück zu den Einstellungen',
+    lead: 'Wenn du dein Konto löschst, passiert Folgendes:',
+    what: [
+      'Dein Profil, dein Foto, deine Bücher und Wochenenden werden gelöscht.',
+      'Deine Verbindungen und offenen Anfragen verschwinden.',
+      'Deine Nachrichten bleiben bei den Mitgliedern, denen du geschrieben hast, ohne deinen Namen und dein Foto: Dort steht dann „Gelöschtes Mitglied“. Eine Nummer, die du geteilt hast, wird entfernt.',
+      'Du wirst abgemeldet. Mit derselben E-Mail kannst du später neu anfangen, aber nur mit einem neuen Einladungscode und einem leeren Profil.',
+    ],
+    final: 'Das lässt sich nicht rückgängig machen.',
+    exportFirst: 'Vorher deine Daten sichern?',
+    exportLink: 'Meine Daten exportieren',
+    confirmWord: 'LÖSCHEN',
+    confirmLabel: 'Zur Bestätigung tippe LÖSCHEN',
+    confirmHint: 'Erst dann lässt sich dein Konto löschen.',
+    submit: 'Konto endgültig löschen',
+    cancel: 'Abbrechen',
+  },
+
+  /** On the sign-in screen, right after the account is gone. */
+  farewell: 'Dein Konto ist gelöscht. Danke, dass du dabei warst. Mach’s gut.',
+
+  /** The legal pages' frame. */
+  legalPage: {
+    back: 'Zurück',
+    draft: 'Entwurf, noch nicht rechtsverbindlich',
+    draftText: 'Dieser Text ist eine Vorlage. Die Angaben in eckigen Klammern werden noch ergänzt.',
+    updated: (date: string) => `Stand: ${date}`,
+    close: 'Schließen',
+  },
+} as const

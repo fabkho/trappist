@@ -159,8 +159,9 @@ test.describe('a finished profile', () => {
     await page.getByTestId('profile.settings').click()
     await expect(page).toHaveURL(/\/profil\/einstellungen$/)
     await expect(page.getByTestId('settings.email')).toHaveText(member.email)
-    await expect(page.getByTestId('settings.privacy')).toHaveAttribute('href', 'https://bookretreats.de/privacy')
-    await expect(page.getByTestId('settings.imprint')).toHaveAttribute('href', 'https://bookretreats.de/imprint')
+    // The legal pages are the app's own since #22 (e2e/settings.spec.ts).
+    await expect(page.getByTestId('settings.privacy')).toHaveAttribute('href', '/rechtliches/datenschutz')
+    await expect(page.getByTestId('settings.imprint')).toHaveAttribute('href', '/rechtliches/impressum')
     await expect(page.getByTestId('tabs.profil')).toHaveAttribute('aria-current', 'page')
 
     await page.getByTestId('settings.signOut').click()
