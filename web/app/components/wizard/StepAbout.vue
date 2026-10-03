@@ -130,7 +130,7 @@ onBeforeUnmount(() => {
 
 // ------------------------------------------------------------------- saving
 
-function save(): boolean | Promise<boolean> {
+function save(): boolean {
   clear()
   const first = props.mode === 'wizard'
   const trimmed = name.value.trim()
@@ -152,13 +152,10 @@ function save(): boolean | Promise<boolean> {
     wizard.submit('about', { name: trimmed, birthDate: dateText, city: picked.value })
     return true
   }
-  return wizard
-    .saveAbout({
-      name: trimmed,
-      birthDate: dateText || null,
-      city: picked.value!,
-    })
-    .then(take)
+  // Edit mode: queued and shown at once; an empty field is the database's to refuse, later.
+  return take(
+    wizard.submitEdit('about', { name: trimmed, birthDate: dateText, city: picked.value }),
+  )
 }
 
 defineExpose<StepHandle>({ save })

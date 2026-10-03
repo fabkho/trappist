@@ -213,7 +213,8 @@ export const useSettingsStore = defineStore('settings', () => {
     const keys: string[] = []
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i)
-      if (key?.startsWith('trappist.') && key.endsWith(`.${id}`)) keys.push(key)
+      // `….<id>`, or `….<id>.<tab>` for what is kept per tab (the chat's send queue).
+      if (key?.startsWith('trappist.') && (key.endsWith(`.${id}`) || key.includes(`.${id}.`))) keys.push(key)
     }
     for (const key of keys) storage.removeItem(key)
   }

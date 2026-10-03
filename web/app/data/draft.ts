@@ -100,7 +100,7 @@ export function furthest(a: PassableStep | null, b: PassableStep | null): Passab
   return WIZARD_STEPS.indexOf(a) >= WIZARD_STEPS.indexOf(b) ? a : b
 }
 
-const rowsFrom = (books: Book[]): BookRow[] =>
+export const rowsFrom = (books: Book[]): BookRow[] =>
   Array.from({ length: BOOKS_PER_LIST }, (_, index) => ({
     title: books[index]?.title ?? '',
     author: books[index]?.author ?? '',

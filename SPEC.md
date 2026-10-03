@@ -27,7 +27,7 @@ behavior with AI help, Kotlin as a 1:1 port of Swift. The Expo client is archive
 | Auth | Passwordless email code (OTP), later Sign in with Apple and Google | No passwords anywhere |
 | UI | Tailwind v4, Reka UI (accessible primitives), `vaul-vue` (bottom sheets) | Mobile patterns only: tab bar, sheets, 44pt touch targets. Added as screens need them |
 | Map | MapLibre GL JS + free tiles (OpenFreeMap or MapTiler free tier) | Same library family, style and tiles a native app would use. Bounded to Germany initially |
-| Geocoding | Nominatim / Photon (city-level only) | Called once on profile save |
+| Geocoding | Geoapify autocomplete (key `NUXT_PUBLIC_GEOAPIFY_KEY`), Photon as the fallback (city-level only) | Asked while she types in the city field; only the picked city is stored (§7, `web/app/data/cities.ts`) |
 | Push | Web Push, sent from a Supabase Edge Function | |
 | Design tokens | `design/tokens.json` → Style Dictionary → Tailwind `@theme` CSS (and Swift) | Never hand-edit generated token files |
 | Fonts | Lora (incl. italic), Poppins via Fontsource, latin subset | Self-hosted, precached |

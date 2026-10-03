@@ -133,8 +133,11 @@ function save(): boolean | Promise<boolean> {
   clear()
   if (!change.value) return true
   const { kind } = change.value
+  // Queued and shown on the profile at once; the stored picture replaces it when it is there.
   return wizard
-    .savePhoto(kind === 'upload' ? { kind, photo: (change.value as { photo: Blob }).photo } : { kind })
+    .submitEditPhoto(
+      kind === 'upload' ? { kind, photo: (change.value as { photo: Blob }).photo } : { kind },
+    )
     .then((saved) => {
       const ok = take(saved)
       if (ok) {
