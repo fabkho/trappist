@@ -140,8 +140,9 @@ function pin(element: Element) {
               <SectionLabel class="min-w-0 flex-1">{{ copy.conversations.heading }}</SectionLabel>
               <span class="shrink-0 text-caption text-ink-faint tabular-nums">{{ store.conversations.length }}</span>
             </div>
+            <!-- A member who left (#21) has no id any more: her conversation is keyed by its own. -->
             <TransitionGroup v-if="store.conversations.length" tag="ul" name="inbox-row" class="relative flex flex-col gap-sm" @before-leave="pin">
-              <li v-for="conversation in store.conversations" :key="conversation.memberId">
+              <li v-for="conversation in store.conversations" :key="conversation.memberId ?? `departed:${conversation.conversationId}`">
                 <InboxConversationTile :conversation="conversation" @member="openMember(conversation.memberId)" />
               </li>
             </TransitionGroup>

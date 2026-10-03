@@ -73,4 +73,11 @@ export const chat = {
     cancel: 'Abbrechen',
     empty: 'Gib deine Nummer ein.',
   },
+
+  /** A conversation whose member deleted her account (#21): read-only, her lines signed "Gelöschtes Mitglied". */
+  departed: {
+    readOnly: 'Sie hat ihr Konto gelöscht. Ihr könnt euch nicht mehr schreiben, eure Nachrichten bleiben hier.',
+    /** The phone card of a number she had shared: it was removed with her account. */
+    phoneGone: 'Nicht mehr verfügbar',
+  },
 }
