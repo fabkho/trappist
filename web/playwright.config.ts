@@ -10,6 +10,8 @@ const PORT = Number(process.env.E2E_PORT ?? 4317)
 // the behavioral reference for any native port (SPEC.md §8).
 export default defineConfig({
   testDir: './e2e',
+  // Sweeps the run's fixtures (and stale ones of any run) off the shared stack before and after.
+  globalSetup: './e2e/support/global-sweep.ts',
   use: {
     baseURL: `http://localhost:${PORT}`,
     ...devices['iPhone 15'],
