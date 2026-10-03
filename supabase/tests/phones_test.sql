@@ -47,7 +47,7 @@ begin
   v_id := tests.signup(lower(p_name) || '-' || gen_random_uuid() || '@example.com',
                        jsonb_build_object('name', p_name, 'invite_code', 'PHONES'));
   update public.profiles
-     set birth_year = 1985, city = 'Leipzig', lat = 51.3397, lng = 12.3731, genres = array['lyrik']
+     set birth_date = '1985-06-15', city = 'Leipzig', lat = 51.3397, lng = 12.3731, genres = array['lyrik']
    where id = v_id;
   insert into public.profile_weekends (profile_id, weekend_id)
     values (v_id, 'ffffffff-0000-4000-8000-000000000001');
@@ -103,7 +103,9 @@ select tests.act_as(:'bea_id');
 
 select is(public.own_phone(), null, 'Bea''s own_phone is hers (none), never Ana''s');
 select throws_ok($$ select * from public.member_phones $$, '42501', null, 'Bea cannot read the table');
-select is((select count(*)::int from public.profiles p where p::text like '%15123456789%'), 0,
+select is((select count(*)::int from public.profiles p
+            where concat_ws(' ', p.name, p.city, p.bio, p.genre_other, p.avatar_path, p.wizard_step)
+                  like '%15123456789%'), 0,
   'no profile row carries the number');
 select is((select count(*)::int from public.map_members() m where m::text like '%15123456789%'), 0,
   'nor does the map');

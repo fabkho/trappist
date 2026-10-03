@@ -22,7 +22,7 @@ const used = computed(() => bio.value.length)
 
 if (props.mode === 'wizard') watch(bio, () => wizard.edit('bio', bio.value))
 
-function save(): boolean | Promise<boolean> {
+function save(): boolean {
   clear()
   add(checkBio(bio.value))
   if (any()) return false
@@ -30,7 +30,7 @@ function save(): boolean | Promise<boolean> {
     wizard.submit('bio', bio.value)
     return true
   }
-  return wizard.saveBio(bio.value).then(take)
+  return take(wizard.submitEdit('bio', bio.value))
 }
 
 defineExpose<StepHandle>({ save })

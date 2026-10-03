@@ -41,7 +41,7 @@ $$;
 create or replace function tests.fill(p_id uuid)
 returns void language sql as $$
   update public.profiles
-    set birth_year = 1988, city = 'Hamburg', lat = 53.5511, lng = 9.9937, genres = array['romance']
+    set birth_date = '1988-06-15', city = 'Hamburg', lat = 53.5511, lng = 9.9937, genres = array['romance']
     where id = p_id;
   insert into public.profile_weekends (profile_id, weekend_id)
     values (p_id, 'bbbbbbbb-0000-4000-8000-000000000001');

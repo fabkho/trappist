@@ -57,12 +57,12 @@ export const wizardCopy = {
     nameLabel: 'Name',
     namePlaceholder: 'Vor- und Nachname',
     nameMissing: 'Bitte gib deinen Namen ein.',
-    birthYearLabel: 'Geburtsjahr',
-    birthYearPlaceholder: (example: number) => `z. B. ${example}`,
-    birthYearMissing: 'Bitte gib dein Geburtsjahr ein.',
-    birthYearShape: 'Bitte gib dein Geburtsjahr mit vier Ziffern an.',
+    birthDateLabel: 'Geburtstag',
+    birthDateMissing: 'Bitte gib dein Geburtsdatum ein.',
+    birthDateShape: 'Bitte gib dein Geburtsdatum vollständig an.',
     age: (age: number) => `Damit bist du ${age}.`,
-    birthYearHint: 'Wir zeigen nur dein Alter, nie das Jahr.',
+    /** Under the field, always: who sees what of it (SPEC.md §4.2, field 2). */
+    birthDateNote: 'Nur die Orga sieht dein Datum, die anderen sehen dein Alter.',
     cityLabel: 'Wohnort',
     cityPlaceholder: 'Stadt oder Ort suchen',
     cityMissing: 'Bitte wähle deinen Ort aus der Liste.',
@@ -132,7 +132,7 @@ export const wizardCopy = {
   /** Where each missing piece is filled in, for the links under a refused completion. */
   missingLinks: {
     name: 'Name ergänzen',
-    birth_year: 'Geburtsjahr ergänzen',
+    birth_date: 'Geburtsdatum ergänzen',
     city: 'Wohnort ergänzen',
     genres: 'Genres wählen',
     genre_other: 'Genre beschreiben',

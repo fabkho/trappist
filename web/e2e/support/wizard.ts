@@ -50,7 +50,8 @@ export async function signInThroughScreens(page: Page, email: string): Promise<v
 export type ProfileRow = {
   id: string
   name: string | null
-  birth_year: number | null
+  /** ISO `YYYY-MM-DD`. */
+  birth_date: string | null
   city: string | null
   genres: string[] | null
   genre_other: string | null
@@ -63,7 +64,7 @@ export type ProfileRow = {
 /** Her row as the database holds it, read over SQL: the screens' claims checked at the source. */
 export async function profileOf(email: string): Promise<ProfileRow> {
   const [row] = await sql<ProfileRow>(
-    `select p.id, p.name, p.birth_year, p.city, p.genres, p.genre_other, p.bio, p.avatar_path,
+    `select p.id, p.name, to_char(p.birth_date, 'YYYY-MM-DD') as birth_date, p.city, p.genres, p.genre_other, p.bio, p.avatar_path,
             p.wizard_step, p.completed_at
        from public.profiles p join auth.users u on u.id = p.id
       where u.email = $1`,

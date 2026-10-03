@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { initialsAvatar, AVATAR_FILLS } from '@/data/initialsAvatar'
 import {
   ageFrom,
-  birthYearRange,
+  birthDateInRange,
+  birthDateRange,
+  birthdayIn,
   explainProfileError,
   isRetryable,
   parseMissing,
@@ -22,7 +24,7 @@ type Facts = Parameters<typeof resumeStep>[0]
 
 const blank: Facts = {
   name: null,
-  birthYear: null,
+  birthDate: null,
   city: null,
   genres: [],
   genreOther: null,
@@ -32,7 +34,7 @@ const blank: Facts = {
   completedAt: null,
 }
 
-const about = { name: 'Ida', birthYear: 1990, city: 'Leipzig' } satisfies Partial<OwnProfile>
+const about = { name: 'Ida', birthDate: '1990-06-15', city: 'Leipzig' } satisfies Partial<OwnProfile>
 const weekendsGenre = { weekendIds: ['w1'], genres: ['lyrik'] } satisfies Partial<OwnProfile>
 const top = { topBooks: [{ title: 'Emma', author: null }] } satisfies Partial<OwnProfile>
 
@@ -85,13 +87,30 @@ describe('where the wizard resumes', () => {
 })
 
 describe('age', () => {
-  it('is this year minus the birth year, exactly (spec 9)', () => {
-    expect(ageFrom(1990, new Date('2026-01-01T12:00:00'))).toBe(36)
-    expect(ageFrom(1990, new Date('2026-12-31T12:00:00'))).toBe(36)
+  it('is exact (spec 9): completed years, turning on her birthday', () => {
+    expect(ageFrom('1990-06-15', new Date('2026-06-14T12:00:00'))).toBe(35)
+    expect(ageFrom('1990-06-15', new Date('2026-06-15T12:00:00'))).toBe(36)
+    expect(ageFrom('1990-06-15', new Date('2026-12-31T12:00:00'))).toBe(36)
   })
 
-  it('offers the birth years the database accepts: 18 to 99 this year', () => {
-    expect(birthYearRange(new Date('2026-06-01T12:00:00'))).toEqual({ earliest: 1927, latest: 2008 })
+  it('counts a 29 February birthday on the 28th in a common year, like the database', () => {
+    expect(birthdayIn('2000-02-29', 2027)).toBe('2027-02-28')
+    expect(birthdayIn('2000-02-29', 2028)).toBe('2028-02-29')
+    expect(ageFrom('2000-02-29', new Date('2027-02-27T12:00:00'))).toBe(26)
+    expect(ageFrom('2000-02-29', new Date('2027-02-28T12:00:00'))).toBe(27)
+    expect(ageFrom('2000-02-29', new Date('2028-02-28T12:00:00'))).toBe(27)
+    expect(ageFrom('2000-02-29', new Date('2028-02-29T12:00:00'))).toBe(28)
+  })
+
+  it('offers the dates the database accepts: 18 to 99 years old today', () => {
+    const today = new Date('2026-06-01T12:00:00')
+    expect(birthDateRange(today)).toEqual({ earliest: '1926-06-02', latest: '2008-06-01' })
+    expect(birthDateInRange('2008-06-01', today)).toBe(true)
+    expect(birthDateInRange('2008-06-02', today)).toBe(false)
+    expect(birthDateInRange('1926-06-02', today)).toBe(true)
+    expect(birthDateInRange('1926-06-01', today)).toBe(false)
+    expect(birthDateInRange('1990-02-30', today)).toBe(false)
+    expect(birthDateRange(new Date('2028-02-29T12:00:00'))).toEqual({ earliest: '1928-03-01', latest: '2010-02-28' })
   })
 })
 
@@ -131,7 +150,8 @@ describe('the initials avatar', () => {
 
 describe('the German for every refusal', () => {
   const cases: Array<[string, string, string | null]> = [
-    ['birth_year_out_of_range', 'Bitte gib ein Geburtsjahr an, mit dem du zwischen 18 und 99 Jahre alt bist.', 'birthYear'],
+    ['birth_date_out_of_range', 'Bitte gib ein Geburtsdatum an, mit dem du zwischen 18 und 99 Jahre alt bist.', 'birthDate'],
+    ['account_banned', 'Dein Konto ist gesperrt. Wende dich bitte an die Organisatorin.', null],
     ['new row for relation "profiles" violates check constraint "profiles_name_len"', 'Dein Name braucht 2 bis 40 Zeichen.', 'name'],
     ['location_outside_germany', 'Bitte wähle einen Ort in Deutschland.', 'city'],
     ['violates check constraint "profiles_location_complete"', 'Bitte wähle deinen Ort aus der Liste.', 'city'],
@@ -147,7 +167,7 @@ describe('the German for every refusal', () => {
     ['top_books_required', 'Mindestens ein Lieblingsbuch gehört zu deinem Profil.', 'books'],
     ['weekends_required', 'Mindestens ein Wochenende gehört zu deinem Profil.', 'weekends'],
     ['weekend_unavailable', 'Eines dieser Wochenenden gibt es nicht mehr. Bitte wähl noch einmal aus.', 'weekends'],
-    ['profile_field_required', 'Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.', null],
+    ['profile_field_required', 'Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.', null],
     ['mime type image/png is not supported', 'Bitte wähle ein Foto im Format JPEG oder WebP.', 'avatar'],
     ['The object exceeded the maximum allowed size', 'Das Foto ist zu groß. Es darf höchstens 2 MB haben.', 'avatar'],
     ['not_signed_in', 'Bitte melde dich noch einmal an.', null],
@@ -177,10 +197,10 @@ describe('the German for every refusal', () => {
   })
 
   it('names what is missing when completion is refused', () => {
-    const message = 'profile_incomplete: name, birth_year, city, genres, genre_other, weekends, top_books'
+    const message = 'profile_incomplete: name, birth_date, city, genres, genre_other, weekends, top_books'
     expect(parseMissing(message)).toEqual([
       'name',
-      'birth_year',
+      'birth_date',
       'city',
       'genres',
       'genre_other',
@@ -188,7 +208,7 @@ describe('the German for every refusal', () => {
       'top_books',
     ])
     expect(translateProfileError(message)).toBe(
-      'Für dein Profil fehlt noch: Name, Geburtsjahr, Wohnort, mindestens ein Lieblingsgenre, dein eigenes Genre, ' +
+      'Für dein Profil fehlt noch: Name, Geburtsdatum, Wohnort, mindestens ein Lieblingsgenre, dein eigenes Genre, ' +
         'mindestens ein Wochenende und mindestens ein Lieblingsbuch.',
     )
     expect(translateProfileError('profile_incomplete: weekends')).toBe(

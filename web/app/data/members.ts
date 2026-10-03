@@ -11,7 +11,7 @@ import { avatarPublicUrl, translateProfileError, type Book, type Genre } from '.
 export type MapMember = {
   id: string
   name: string
-  /** This year minus her birth year (spec 9: shown exactly), computed by the database. */
+  /** Her exact age (spec 9), computed by the database. Never her date of birth. */
   age: number
   city: string
   /** The jittered pin (~2 km around the city centre she picked), never the centre. */
@@ -23,6 +23,8 @@ export type MapMember = {
   weekendIds: string[]
   /** The signed-in member's own marker. */
   isMe: boolean
+  /** She is the host (Gastgeberin): the app shows a small label. */
+  isHost: boolean
 }
 
 /**
@@ -49,6 +51,8 @@ export type MemberProfile = {
   topBooks: Book[]
   hateBooks: Book[]
   bio: string | null
+  /** She is the host (Gastgeberin): the sheet shows a small label. */
+  isHost: boolean
 }
 
 // ----------------------------------------------------------------- the calls
@@ -64,6 +68,7 @@ type MapMemberRow = {
   updated_at: string
   weekend_ids: string[]
   is_me: boolean
+  is_host: boolean
 }
 
 type MemberProfileRow = {
@@ -79,6 +84,7 @@ type MemberProfileRow = {
   top_books: Book[]
   hate_books: Book[]
   bio: string | null
+  is_host: boolean
 }
 
 /** The profile sheet of somebody she cannot see (unfinished, gone, later: blocked) or who does not exist. */
@@ -112,6 +118,7 @@ export function createMembers(client: SupabaseClient) {
           avatarUrl: url(m.avatar_path, m.updated_at),
           weekendIds: m.weekend_ids,
           isMe: m.is_me,
+          isHost: m.is_host,
         })),
       )
     },
@@ -141,6 +148,7 @@ export function createMembers(client: SupabaseClient) {
         topBooks: data.top_books.map(({ title, author }) => ({ title, author: author ?? null })),
         hateBooks: data.hate_books.map(({ title, author }) => ({ title, author: author ?? null })),
         bio: data.bio,
+        isHost: data.is_host,
       })
     },
   }

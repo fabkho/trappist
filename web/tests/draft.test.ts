@@ -31,7 +31,7 @@ function memoryStorage(): KeyValueStorage {
 const stored: OwnProfile = {
   id: 'ida',
   name: 'Ida Testerin',
-  birthYear: 1990,
+  birthDate: '1990-06-15',
   city: 'Freiburg im Breisgau',
   lat: 47.99,
   lng: 7.85,
@@ -53,11 +53,11 @@ describe('the draft', () => {
     const draft = emptyDraft()
     expect(formValues('about', stored, draft)).toEqual({
       name: 'Ida Testerin',
-      birthYear: '1990',
+      birthDate: '1990-06-15',
       city: { name: 'Freiburg im Breisgau', lat: 47.99, lng: 7.85 },
     })
-    editSection(draft, 'about', { name: 'Ida T.', birthYear: '1991', city: null })
-    expect(formValues('about', stored, draft)).toEqual({ name: 'Ida T.', birthYear: '1991', city: null })
+    editSection(draft, 'about', { name: 'Ida T.', birthDate: '1991-02-03', city: null })
+    expect(formValues('about', stored, draft)).toEqual({ name: 'Ida T.', birthDate: '1991-02-03', city: null })
     expect(formValues('top', stored, draft)).toEqual([
       { title: '', author: '' },
       { title: '', author: '' },
@@ -90,7 +90,7 @@ describe('the draft', () => {
     expect(mergedFacts({ ...stored, wizardStep: 'hate' }, draft).wizardStep).toBe('hate')
 
     // A required answer she emptied in the draft sends her back there.
-    editSection(draft, 'about', { name: '', birthYear: '1990', city: null })
+    editSection(draft, 'about', { name: '', birthDate: '1990-06-15', city: null })
     expect(resumeStep(mergedFacts(stored, draft))).toBe('about')
   })
 
@@ -135,21 +135,22 @@ describe('the draft', () => {
 describe('the rules checked before sending', () => {
   const today = new Date('2026-06-01T12:00:00')
 
-  it('says what the database would say about name and birth year', () => {
-    expect(checkAbout({ name: 'Ida', birthYear: 1990 }, today)).toEqual({})
-    expect(checkAbout({ name: ' I ', birthYear: null }, today)).toEqual({
+  it('says what the database would say about name and date of birth', () => {
+    expect(checkAbout({ name: 'Ida', birthDate: '1990-06-15' }, today)).toEqual({})
+    expect(checkAbout({ name: ' I ', birthDate: null }, today)).toEqual({
       name: 'Dein Name braucht 2 bis 40 Zeichen.',
     })
-    expect(checkAbout({ name: 'x'.repeat(41), birthYear: 2016 }, today)).toEqual({
+    expect(checkAbout({ name: 'x'.repeat(41), birthDate: '2016-01-01' }, today)).toEqual({
       name: 'Dein Name braucht 2 bis 40 Zeichen.',
-      birthYear: 'Bitte gib ein Geburtsjahr an, mit dem du zwischen 18 und 99 Jahre alt bist.',
+      birthDate: 'Bitte gib ein Geburtsdatum an, mit dem du zwischen 18 und 99 Jahre alt bist.',
     })
-    // 18 to 99 this year: 2008 and 1927 still count.
-    expect(checkAbout({ name: 'Ida', birthYear: 2008 }, today)).toEqual({})
-    expect(checkAbout({ name: 'Ida', birthYear: 1927 }, today)).toEqual({})
-    expect(checkAbout({ name: 'Ida', birthYear: 1926 }, today).birthYear).toBeDefined()
+    // 18 to 99 today: 18 today and 99 until tomorrow still count.
+    expect(checkAbout({ name: 'Ida', birthDate: '2008-06-01' }, today)).toEqual({})
+    expect(checkAbout({ name: 'Ida', birthDate: '2008-06-02' }, today).birthDate).toBeDefined()
+    expect(checkAbout({ name: 'Ida', birthDate: '1926-06-02' }, today)).toEqual({})
+    expect(checkAbout({ name: 'Ida', birthDate: '1926-06-01' }, today).birthDate).toBeDefined()
     // Empty is the screen's to say (it depends on the mode).
-    expect(checkAbout({ name: '', birthYear: null }, today)).toEqual({})
+    expect(checkAbout({ name: '', birthDate: null }, today)).toEqual({})
   })
 
   it('checks genres and her own word for Andere', () => {

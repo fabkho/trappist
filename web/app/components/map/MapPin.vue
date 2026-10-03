@@ -74,7 +74,9 @@ function tap() {
 
 const label = computed(() =>
   props.member
-    ? copy.marker.label(props.member.name, props.member.city)
+    ? props.member.isHost
+      ? copy.marker.hostLabel(props.member.name, props.member.city)
+      : copy.marker.label(props.member.name, props.member.city)
     : copy.marker.cluster((props.members ?? []).map((m) => m.name)),
 )
 /** What the tap does, where it is not just "open her profile". */

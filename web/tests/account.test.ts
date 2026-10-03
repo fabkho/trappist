@@ -71,6 +71,7 @@ describe('deleting her account', () => {
       name: 'Gelöschtes Mitglied',
       avatarUrl: null,
       departed: true,
+      isHost: false,
     })
     const page = (await chat.messages(conversation)).data!.messages
     const text = page.find((m) => m.id === idaText)!

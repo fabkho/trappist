@@ -27,7 +27,7 @@ behavior with AI help, Kotlin as a 1:1 port of Swift. The Expo client is archive
 | Auth | Passwordless email code (OTP), later Sign in with Apple and Google | No passwords anywhere |
 | UI | Tailwind v4, Reka UI (accessible primitives), `vaul-vue` (bottom sheets) | Mobile patterns only: tab bar, sheets, 44pt touch targets. Added as screens need them |
 | Map | MapLibre GL JS + free tiles (OpenFreeMap or MapTiler free tier) | Same library family, style and tiles a native app would use. Bounded to Germany initially |
-| Geocoding | Nominatim / Photon (city-level only) | Called once on profile save |
+| Geocoding | Geoapify autocomplete (key `NUXT_PUBLIC_GEOAPIFY_KEY`), Photon as the fallback (city-level only) | Asked while she types in the city field; only the picked city is stored (§7, `web/app/data/cities.ts`) |
 | Push | Web Push, sent from a Supabase Edge Function | |
 | Design tokens | `design/tokens.json` → Style Dictionary → Tailwind `@theme` CSS (and Swift) | Never hand-edit generated token files |
 | Fonts | Lora (incl. italic), Poppins via Fontsource, latin subset | Self-hosted, precached |
@@ -42,7 +42,12 @@ for Android. Rules in `ios/AGENTS.md`.
 ## 3. Roles
 
 - **Member** — default after signup.
-- **Admin** — organizer. Manages weekends, invite codes, users, reports.
+- **Admin** ("Orga") — organizer. Manages weekends, invite codes, members, reports in the Orga tab.
+  Needs no profile of her own: the owner's admin account never completes one and stays invisible to
+  members. Made server-side only (README "Making an admin").
+- **Host** ("Gastgeberin") — at most one admin who is also the host: members see a small
+  "Gastgeberin" label next to her, and she alone may write to a member without a connection
+  (birthday wishes, a question about a weekend). Set server-side only (README "Making the host").
 
 ## 4. User Stories
 
@@ -60,13 +65,15 @@ for Android. Rules in `ios/AGENTS.md`.
   never by the client alone.
 - U4 Nothing to reset: signing in on a new phone is the same six-digit code. The address is the account.
 - U5 Map/Inbox are **locked until profile is complete** (required fields below).
+- U6 The invite QR code encodes `/sign-in?code=<CODE>`; the signup step's invite field is prefilled
+  from it. A banned address (4.6) cannot sign up, and a banned member's code is refused at sign-in.
 
 ### 4.2 Profile (create/edit — same screen, step-wise wizard on first run)
 | # | Field | Type | Required |
 |---|---|---|---|
 | 0 | Photo | Image upload (crop to square, resized ≤1024px) or generated fallback avatar (initials + color) | no |
 | 1 | Name | text, 2–40 chars | yes |
-| 2 | Age | integer 18–99 (or birth year) | yes |
+| 2 | Date of birth | full date; 18–99 years old on the day it is written. Members see only the exact age, never the date; the Orga sees birthdays | yes |
 | 3 | Weekends | multi-select from admin-defined retreat weekends | yes (≥1) |
 | 4 | Location | city search → pick one result; stored as city name + lat/lng | yes |
 | 5 | Favorite genres | multi-select from fixed list, 1 to 3 (+ "other" with free text) | yes (≥1) |
@@ -101,18 +108,34 @@ for Android. Rules in `ios/AGENTS.md`.
 - **Export my data** (JSON email) — GDPR.
 - Links: Terms, Privacy, Imprint.
 
-### 4.6 Admin (inside app, admin role only; Settings → "Admin")
-- CRUD retreat weekends (title, start/end date, location, active flag).
-- Generate invite codes (label, max uses, expiry), see usage.
-- Member list: search, view, remove/ban.
-- Reports queue.
+### 4.6 Orga (inside the app, admins only: a 4th tab "Orga")
+- Built as variant C "Liste" with A's tiles as the head (`fabkho/proto-orga`): an overview (counts,
+  today's and this week's birthdays with "Gratulieren", the next weekend), then grouped rows into
+  every section. A member's tab bar stays at three; `my_role()` says which.
+- Weekends: create, edit, retire (active flag); upcoming / past / retired with attendee counts; who went.
+- Invite codes: label, max uses, optional expiry and weekend, a readable generated code (`STILLE26`) or
+  her own; usage, remaining, who joined with it; revoke (refused at signup like an expired code); a QR.
+- Members: search, filters (all, incomplete, admin, banned), one member's profile and account facts
+  (address, joined, invite, birthday, role, host, reports about her).
+- **Ban** ("Sperren"): the account is locked (data kept, reversible) and the address blocked. From that
+  moment she is invisible to everyone, every request of hers is refused (her old token too), she
+  cannot sign in again, and her address cannot sign up again. Not herself, not the host, not the last
+  admin. "Entsperren" reverses it.
+- Reports: the queue, one report (reason, note, whether it came from a chat), mark as done. **The Orga
+  cannot read chats**, not even reported ones.
+- Birthdays: who has one in a range, the age she turns; the **host** congratulates by opening a
+  conversation with her (no connection needed). Other admins cannot.
+- Protokoll: every change an admin makes (who, what, about whom, when).
+- No "make Orga" in the app: admin and host are set server-side only.
 
 ## 5. Data Model (Postgres / Supabase)
 
 ```
 accounts        id (=auth.users.id), role ('member'|'admin'), invite_code_id,
-                terms_accepted_at, created_at   -- private: own row + admins
-profiles        id (=auth.users.id), name (2–40), birth_year (18–99 this year), city,
+                terms_accepted_at, created_at, is_host (≤ 1, an admin; server-side only),
+                banned_at, banned_by, ban_reason   -- private: own row + admins
+banned_emails   email (citext pk), banned_at, banned_by, member_id   -- the database's only
+profiles        id (=auth.users.id), name (2–40), birth_date (18–99 today; never readable by members), city,
                 lat, lng (jittered ~2 km server-side, Germany only), genres (1–3 distinct fixed keys),
                 genre_other (≤40, iff 'andere' ∈ genres), bio (≤300), avatar_path,
                 wizard_step (furthest step passed), completed_at (server-set only),
@@ -121,20 +144,23 @@ books           id, profile_id, kind ('top'|'hate'), position 1..3, title (1–1
                 author (≤80), created_at, updated_at   -- unique(profile, kind, position)
 weekends        id, title, starts_on, ends_on, location, is_active
 profile_weekends profile_id, weekend_id
-invite_codes    id, code, label, max_uses, uses, expires_at, created_by
+invite_codes    id, code, label, max_uses, uses, expires_at, created_by, weekend_id, revoked_at, revoked_by
 connections     id, requester_id, addressee_id, status ('pending'|'accepted'|'declined'),
                 created_at, responded_at, withdrawn_at   -- unique(unordered pair)
 connection_request_log requester_id, requested_at   -- the 20/24 h limit; database only
 conversations   id, connection_id (unique; accepted only; null once a member deleted her account),
-                member_a, member_b (the two, smaller id first; null once deleted), created_at, last_message_at
+                member_a, member_b (the two, smaller id first; null once deleted), created_at, last_message_at,
+                kind ('connection'|'host': opened by the host without a connection)
 messages        id, conversation_id, sender_id (null: system, or a member who deleted her account), body,
-                kind ('text'|'phone_share'|'system'), client_id (device's, unique per sender),
+                kind ('text'|'phone_share'|'system': 'connected'|'host_opened'), client_id (device's, unique per sender),
                 created_at, read_at   -- a deleted member's phone_share body is ''
 member_phones   profile_id, phone (E.164), updated_at   -- private: nobody reads it, not even admins
 blocks          blocker_id, blocked_id, created_at   -- pk (blocker, blocked); the blocker reads her own rows only
 reports         id, reporter_id (null once she deleted her account), reported_id, reason ('belaestigung'|
                 'spam'|'unangemessen'|'fake'|'sonstiges'), note (≤ 1000), conversation_id (nullable),
-                created_at, resolved_at   -- admins read; written only by report_member()
+                created_at, resolved_at, resolved_by   -- admins read; written only by report_member() and
+                admin_resolve_report()
+admin_log       id, at, actor_id, actor_label, action, target_id, target_label, detail   -- the Protokoll
 notification_prefs profile_id, requests, messages, accepts (all default true), updated_at
                 -- private: only get_/set_notification_prefs() as her; no row = all on
 ```
@@ -162,7 +188,7 @@ Row-Level Security (all tables):
   in her direction. The two members may select their row's id, parties and date, never its status;
   third parties nothing. `accepted` (`connected`) is the pair M3's conversations belong to.
 - Members write only their own profile, and only the columns they edit (column-level update grant).
-  `completed_at` is set by `complete_profile()`, which checks the required fields (name, birth year,
+  `completed_at` is set by `complete_profile()`, which checks the required fields (name, date of birth,
   city, ≥1 genre (+ own wording for "andere"), ≥1 weekend, ≥1 top book) and names what is missing.
   A complete profile cannot be edited below that minimum.
 - Lists are replaced atomically through `set_books(kind, items)` and `set_weekends(ids)` (active
@@ -228,7 +254,38 @@ Row-Level Security (all tables):
   to both members of the conversation, `inbox.changed` (other member, new state) to each member whose
   own view of a connection changed — never to the member whose request was declined. A policy on
   `realtime.messages` lets a member join her own topic only; nobody but the database sends on it.
-- Admin role via JWT claim; admin tables locked to admin.
+- **Date of birth** (M5): `profiles.birth_date` is outside the table's select grant (every other column
+  is granted by name), so no member reads it, not even her own through the table: she reads hers with
+  `own_birth_date()`, every member path shows `age_from(birth_date)` (exact; a 29 February birthday
+  turns on the 28th in a common year, `birthday_in()`), admins read dates through the Orga functions.
+- **Host** (M5): `accounts.is_host`, at most one (unique partial index), always an admin (check), not
+  banned; no grant covers it and a trigger refuses a change from any request with a member's or
+  admin's token (server-side only). `is_host` is shown wherever members see a person (`map_members`,
+  `member_profile`, `inbox()` rows and requests, `conversation_info`). `host_open_conversation(member)`
+  → conversation id (the host only, `host_only` otherwise, admins included; idempotent; the member must
+  be visible both ways, so a block by her stops it): a `kind = 'host'` conversation with no connection,
+  opened by a `host_opened` system line; both write with `send_message` under the usual rules. If the two
+  connect later, the connection joins it. "Departed" is asked of `conversation_departed()` (a member
+  is gone), no longer of `connection_id is null`.
+- **Ban** (M5): `visible_between()` is false when either member is banned, so every read path hides
+  her both ways; `is_admin()` is false for a banned admin; connection state reads `none`, her pending
+  requests cannot be answered. Every PostgREST request of a banned member is refused before it runs
+  (`api_request_guard()`, `pgrst.db_pre_request` on the `authenticator` role for this database:
+  `account_banned`, 403), Realtime and Storage through restrictive policies (`caller_banned()`).
+  `ban_member` sets `auth.users.banned_until` (100 years ahead; GoTrue cannot read `infinity`) and ends
+  her sessions, so GoTrue refuses her refresh and her next code (`user_banned`); her address goes into
+  `banned_emails`, which the signup and confirmation triggers refuse (`email_banned`), also for a new
+  account. `unban_member` clears all of it.
+- **Orga functions** (M5), security definer, `admin_only` for anyone but an admin who is not banned,
+  none needing her profile, every change logged to `admin_log`: `my_role()` (anyone: is_admin,
+  is_host), `admin_overview()`, `admin_birthdays(from, to)` (year wrap, 29 February), `admin_weekends()`,
+  `admin_save_weekend(id, title, starts_on, ends_on, location, is_active)`, `admin_weekend_attendees(id)`,
+  `admin_invites()`, `admin_create_invite(label, max_uses, expires_at, weekend_id, code)`,
+  `admin_invite(id)` (who joined), `admin_revoke_invite(id)`, `admin_members(search, filter)`,
+  `admin_member(id)`, `admin_reports(include_resolved)`, `admin_report(id)` (never chat content),
+  `admin_resolve_report(id)`, `ban_member(id, reason)`, `unban_member(id)`,
+  `admin_log_entries(limit, before)`. Admins cannot read conversations (not a party). Invite codes stay
+  unreadable to members (no grant); a revoked one is refused at signup (`invite_code_revoked`).
 - Signup invite-code check in an Edge Function / DB trigger.
 
 Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write on the own
@@ -242,10 +299,11 @@ The web data layer over this model, and the wizard's resume rule, are described 
 ```
 (auth)   SignIn (email) → SignUp (invite code + privacy consent; unknown email only) → Verify
 (onboarding) Profile wizard steps 0–7  → Done
-(tabs)   Map | Inbox | Profile
+(tabs)   Map | Inbox | Profile | Orga(*)
          Map → ProfileSheet
          Inbox → Chat
-         Profile → Edit / Settings / Admin(*)
+         Profile → Edit / Settings
+         Orga → Weekends / Invites / Members / Reports / Birthdays / Protokoll   (*) admins only
 ```
 
 ## 7. Non-Functional
@@ -322,6 +380,24 @@ Decided for M4 (#19, #20, #21; 2026-12-01, by the worker building it, for the ow
   email delivery waits for SMTP.
 - **Notification settings** are three switches (requests, messages, accepts), all on by default,
   private to her; a toggle sends only its own switch.
+
+Decided for M5 (#23–#26; the owner's decisions, and the worker's where marked):
+
+- **Full date of birth, required, never shown.** Members see the exact age only; the Orga sees
+  birthdays (to congratulate). A 29 February birthday is on the 28th in a common year, for the list
+  and for the age alike (worker).
+- **A host, separate from admin.** At most one, an admin, set server-side only; a public label for
+  members. Only she writes to a member without a connection; the conversation then follows the usual
+  rules, the member may answer or block her. It stays when the role moves on (worker).
+- **The Orga cannot read chats**, not even reported ones: a report says whether it came from a chat.
+- **Ban = locked + address blocked**, reversible, immediate everywhere (the database refuses an old
+  token at once; GoTrue refuses refresh and sign-in). Nothing is deleted; pending requests are kept
+  but invisible and cannot be answered (worker). Not the host, not herself, not the last admin.
+- **No "make Orga" in the app.** Admin and host are set server-side; the role guard of #33 stays.
+- **The Protokoll logs changes, not reads** (worker): weekends saved or retired, codes made or revoked,
+  bans lifted or set, reports resolved.
+- **"Incomplete" means members still in the wizard**: an admin without a profile is not counted or
+  listed as incomplete (worker).
 
 ## 10. Related Repos & Decisions
 

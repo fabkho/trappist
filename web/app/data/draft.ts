@@ -1,5 +1,6 @@
 import {
   BOOKS_PER_LIST,
+  parseIsoDate,
   WIZARD_STEPS,
   type Book,
   type BookInput,
@@ -23,7 +24,8 @@ import type { KeyValueStorage } from './saveQueue'
  * the form shows and for where the wizard resumes (`mergedFacts`).
  */
 
-export type AboutValues = { name: string; birthYear: string; city: Place | null }
+/** `birthDate`: ISO `YYYY-MM-DD` as the date field gives it, '' while empty. */
+export type AboutValues = { name: string; birthDate: string; city: Place | null }
 export type WeekendsGenreValues = { weekendIds: string[]; genres: Genre[]; genreOther: string }
 export type BookRow = { title: string; author: string }
 
@@ -98,7 +100,7 @@ export function furthest(a: PassableStep | null, b: PassableStep | null): Passab
   return WIZARD_STEPS.indexOf(a) >= WIZARD_STEPS.indexOf(b) ? a : b
 }
 
-const rowsFrom = (books: Book[]): BookRow[] =>
+export const rowsFrom = (books: Book[]): BookRow[] =>
   Array.from({ length: BOOKS_PER_LIST }, (_, index) => ({
     title: books[index]?.title ?? '',
     author: books[index]?.author ?? '',
@@ -109,7 +111,7 @@ export function storedValues<S extends DraftStep>(step: S, p: OwnProfile | null)
   const values: { [K in DraftStep]: () => DraftValues[K] } = {
     about: () => ({
       name: p?.name ?? '',
-      birthYear: p?.birthYear ? String(p.birthYear) : '',
+      birthDate: p?.birthDate ?? '',
       // The stored place goes back unchanged so the pin stays where the
       // database put it; a newly picked city is jittered afresh.
       city:
@@ -148,7 +150,7 @@ export const bookInputs = (rows: readonly BookRow[]): BookInput[] =>
 type Facts = Pick<
   OwnProfile,
   | 'name'
-  | 'birthYear'
+  | 'birthDate'
   | 'city'
   | 'genres'
   | 'genreOther'
@@ -166,7 +168,7 @@ type Facts = Pick<
 export function mergedFacts(p: OwnProfile, draft: Draft): Facts {
   const facts: Facts = {
     name: p.name,
-    birthYear: p.birthYear,
+    birthDate: p.birthDate,
     city: p.city,
     genres: p.genres,
     genreOther: p.genreOther,
@@ -178,9 +180,10 @@ export function mergedFacts(p: OwnProfile, draft: Draft): Facts {
   const { about, top } = draft.sections
   const weekendsGenre = draft.sections['weekends-genre']
   if (about) {
-    const year = about.values.birthYear.trim()
+    // A draft kept from before the full date (it held a year) has none.
+    const date = (about.values.birthDate ?? '').trim()
     facts.name = about.values.name.trim() || null
-    facts.birthYear = /^\d{4}$/.test(year) ? Number(year) : null
+    facts.birthDate = parseIsoDate(date) ? date : null
     facts.city = about.values.city?.name ?? null
   }
   if (weekendsGenre) {

@@ -62,6 +62,8 @@ export type ConversationInfo = {
   /** Public URL of her photo, versioned; null → `initialsAvatar(memberId, name)` (or a neutral one when departed). */
   avatarUrl: string | null
   departed: boolean
+  /** She is the host (Gastgeberin): a small label in the chat's head. */
+  isHost: boolean
 }
 
 /** The longest text message (characters, after trimming). The database decides. */
@@ -74,6 +76,8 @@ export const MESSAGES_PER_MINUTE = 30
 /** What a system message's key says. */
 export const SYSTEM_TEXTS: Record<string, string> = {
   connected: 'Ihr seid jetzt verbunden.',
+  // The host opened this conversation without a connection (host_open_conversation).
+  host_opened: 'Die Gastgeberin hat dieses Gespräch begonnen.',
 }
 
 /** The sentence for a system message (its `body` is a key). */
@@ -109,6 +113,12 @@ const RULES: Array<{ match: string; sentence: string }> = [
     sentence: 'Das sieht nicht nach einer Telefonnummer aus. Bitte gib sie mit Vorwahl ein, z. B. 0151 23456789.',
   },
   { match: 'phone_missing', sentence: 'Gib zuerst deine Telefonnummer ein, dann kannst du sie teilen.' },
+  { match: 'host_only', sentence: 'Nur die Gastgeberin kann ein Gespräch ohne Verbindung beginnen.' },
+  {
+    match: 'host_profile_incomplete',
+    sentence: 'Vervollständige zuerst dein Profil, dann kannst du anderen schreiben.',
+  },
+  { match: 'host_member_unavailable', sentence: 'Diesem Mitglied kannst du gerade nicht schreiben.' },
 ]
 
 /** German sentence for a refusal from the chat functions (send, read, page, phone). */
@@ -245,6 +255,7 @@ export function createChat(client: SupabaseClient) {
           name: string | null
           avatar_path: string | null
           updated_at: string | null
+          is_host: boolean
         }>()
       if (error && error.code !== '22P02') return failed(translateChatError(error.message))
       if (!data) return failed(translateChatError('message_conversation_unavailable'))
@@ -256,7 +267,25 @@ export function createChat(client: SupabaseClient) {
         avatarUrl:
           data.avatar_path && data.updated_at ? avatarPublicUrl(client, data.avatar_path, data.updated_at) : null,
         departed,
+        isHost: data.is_host,
       })
+    },
+
+    /**
+     * The host only ("Gratulieren", "Schreiben"): opens a conversation with a
+     * member without a connection, or finds the one the two already have, and
+     * resolves to its id. She writes into it with `send` like into any other;
+     * the member answers there. Refused for everyone else ("Nur die
+     * Gastgeberin …"), and for a member she cannot see, blocked either way
+     * included ("Diesem Mitglied kannst du gerade nicht schreiben.").
+     */
+    async hostOpen(memberId: string): Promise<Loaded<string>> {
+      const { data, error } = await client.rpc('host_open_conversation', { p_member: memberId })
+      if (error) {
+        if (error.code === '22P02') return failed(translateChatError('host_member_unavailable'))
+        return failed(translateChatError(error.message))
+      }
+      return loaded(data as string)
     },
 
     /**

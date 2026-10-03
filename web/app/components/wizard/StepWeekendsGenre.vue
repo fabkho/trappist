@@ -84,7 +84,7 @@ const shownSelected = computed(() =>
 const dateFormat = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' })
 const when = (startsOn: string) => dateFormat.format(new Date(`${startsOn}T12:00:00`))
 
-function save(): boolean | Promise<boolean> {
+function save(): boolean {
   clear()
   if (props.mode === 'wizard') {
     if (shownSelected.value.length === 0) errors.weekends = copy.weekendsGenre.weekendsMissing
@@ -100,17 +100,17 @@ function save(): boolean | Promise<boolean> {
     genres: genres.value,
     genreOther: genreOther.value,
   }
+  // Without the catalogue every selection would look retired and be sent as
+  // none, which would unlink them all.
+  if (!wizard.weekendsLoaded || wizard.weekendsError) {
+    errors.weekends = wizard.weekendsError ?? copy.weekendsGenre.weekendsPending
+    return false
+  }
   if (props.mode === 'wizard') {
-    // Without the catalogue every selection would look retired and be sent as
-    // none, which would unlink them all.
-    if (!wizard.weekendsLoaded || wizard.weekendsError) {
-      errors.weekends = wizard.weekendsError ?? copy.weekendsGenre.weekendsPending
-      return false
-    }
     wizard.submit('weekends-genre', values)
     return true
   }
-  return wizard.saveWeekendsAndGenre(values).then(take)
+  return take(wizard.submitEdit('weekends-genre', values))
 }
 
 defineExpose<StepHandle>({ save })

@@ -44,13 +44,14 @@ describe('the map', () => {
     expect(marker).toEqual({
       id: berit.id,
       name: 'Berit Beispiel',
-      age: ageFrom(beritFilled.birthYear),
+      age: ageFrom(beritFilled.birthDate),
       city: FREIBURG.name,
       lat: expect.any(Number),
       lng: expect.any(Number),
       avatarUrl: null,
       weekendIds: [beritFilled.weekendId],
       isMe: false,
+      isHost: false,
     })
   })
 
@@ -125,7 +126,7 @@ describe('the profile sheet', () => {
     expect(data).toEqual({
       id: berit.id,
       name: 'Berit Beispiel',
-      age: ageFrom(beritFilled.birthYear),
+      age: ageFrom(beritFilled.birthDate),
       city: FREIBURG.name,
       avatarUrl: null,
       weekendTitles: [beritFilled.weekendTitle],
@@ -134,12 +135,14 @@ describe('the profile sheet', () => {
       topBooks: beritFilled.top,
       hateBooks: beritFilled.hate,
       bio: 'Ich lese am liebsten laut vor.',
+      isHost: false,
     })
   })
 
   it('carries nothing of her account and no way to reach her', async () => {
     const { data } = await createMembers(ida.client).getMemberProfile(berit.id)
     // An allow-list: anything added to the sheet has to be considered here first.
+    // isHost is a public fact (the "Gastgeberin" label), not an account field.
     expect(Object.keys(data!).sort()).toEqual([
       'age',
       'avatarUrl',
@@ -149,6 +152,7 @@ describe('the profile sheet', () => {
       'genres',
       'hateBooks',
       'id',
+      'isHost',
       'name',
       'topBooks',
       'weekendTitles',

@@ -42,7 +42,7 @@ const summaries = computed<Record<PassableStep, string>>(() => {
   const genres = genreNames(p.genres, p.genreOther).join(', ')
   return {
     photo: p.avatarUrl ? copy.edit.photoSet : copy.edit.photoNone,
-    about: [p.name, p.birthYear ? String(ageFrom(p.birthYear)) : null, p.city]
+    about: [p.name, p.birthDate ? String(ageFrom(p.birthDate)) : null, p.city]
       .filter(Boolean)
       .join(' · '),
     'weekends-genre': [copy.edit.weekends(p.weekendIds.length), genres].filter(Boolean).join(' · '),

@@ -9,19 +9,16 @@ import { useWizardStore } from '~/stores/wizard'
  * page (wizard or edit mode) owns the chrome and decides what happens after a
  * save: `passStep` and the next step in the wizard, back to `/profil` in edit.
  *
- * In the wizard a step's `save` checks its form on the device and hands it to
- * the save queue: it answers at once, never after a request. In edit mode it
- * sends and waits for the database's answer.
+ * A step's `save` checks its form on the device and hands it to the save
+ * queue: it answers at once, never after a request, in the wizard and in edit
+ * mode alike. The database's answer comes later (`useStepRefusal`).
  */
 
 /** `wizard`: first run, "Weiter". `edit`: one section of a complete profile, "Speichern". */
 export type WizardMode = 'wizard' | 'edit'
 
 export type StepHandle = {
-  /**
-   * Wizard: checks the form and queues its write; true when she may go on.
-   * Edit mode: sends it and resolves true once saved (or nothing to save).
-   */
+  /** Checks the form and queues its write; true when she may go on (or leave, in edit mode). */
   save: () => boolean | Promise<boolean>
   /**
    * Takes the primary button over while the step has nothing to save: the
@@ -85,16 +82,16 @@ export function useWizardErrors() {
 }
 
 /**
- * A write the database refused after the wizard had moved on: when she comes
- * back to the step, its sentence stands under the field (or over the step), as
- * if she had just tapped "Weiter".
+ * A write the database refused after she had moved on (the wizard) or left
+ * (edit mode): when she comes back to the step, its sentence stands under the
+ * field (or over the step), as if she had just tapped "Weiter" / "Speichern".
+ * In edit mode the form shows what she had entered (`wizard.formValues`).
  */
 export function useStepRefusal(
   step: () => PassableStep,
-  mode: WizardMode,
+  _mode: WizardMode,
   errors: Partial<Record<ProfileField | 'form', string>>,
 ) {
-  if (mode !== 'wizard') return
   const wizard = useWizardStore()
   watch(
     () => wizard.refusalFor(step()),

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { inbox as inboxCopy } from '~/copy/inbox'
+import { orga as orgaCopy } from '~/copy/orga'
 import { shell } from '~/copy/shell'
 import { useInboxStore } from '~/stores/inbox'
+import { useOrgaStore } from '~/stores/orga'
 import { useRealtimeStore } from '~/stores/realtime'
 import { useProfileStore } from '~/stores/profile'
 import { useSessionStore } from '~/stores/session'
@@ -60,11 +62,35 @@ watch(
   },
 )
 
-const items = [
-  { key: 'karte', to: '/karte', icon: 'map', label: shell.tabs.karte, gated: true },
-  { key: 'inbox', to: '/inbox', icon: 'inbox', label: shell.tabs.inbox, gated: true },
-  { key: 'profil', to: '/profil', icon: 'person', label: shell.tabs.profil, gated: false },
-] as const
+// The 4th tab, Orga (spec 4.6, #23): only for admins (`my_role()`, read with the
+// profile by the route middleware), never behind the profile gate — an admin
+// without a profile uses it too. Its dot: a report is open. Read again on every
+// tab change, like the Inbox's counts.
+const orgaStore = useOrgaStore()
+const showOrgaDot = computed(() => orgaStore.reportsOpen > 0)
+watch(
+  () => [route.path, orgaStore.isAdmin] as const,
+  ([path, isAdmin]) => {
+    if (isAdmin && path !== '/orga') void orgaStore.refreshDot()
+  },
+  { immediate: true },
+)
+
+type TabItem = { key: 'karte' | 'inbox' | 'profil' | 'orga'; to: string; label: string; gated: boolean }
+const items = computed<TabItem[]>(() => [
+  { key: 'karte', to: '/karte', label: shell.tabs.karte, gated: true },
+  { key: 'inbox', to: '/inbox', label: shell.tabs.inbox, gated: true },
+  { key: 'profil', to: '/profil', label: shell.tabs.profil, gated: false },
+  ...(orgaStore.isAdmin ? [{ key: 'orga', to: '/orga', label: orgaCopy.tab, gated: false } as const] : []),
+])
+const icons = { karte: 'map', inbox: 'inbox', profil: 'person' } as const
+
+function ariaLabel(item: TabItem): string {
+  if (item.gated && locked.value) return shell.tabs.locked(item.label)
+  if (item.key === 'inbox' && showDot.value) return inboxCopy.tabNews(item.label)
+  if (item.key === 'orga' && showOrgaDot.value) return orgaCopy.tabNews(item.label)
+  return item.label
+}
 
 const isActive = (to: string) => route.path === to || route.path.startsWith(`${to}/`)
 </script>
@@ -79,13 +105,7 @@ const isActive = (to: string) => route.path === to || route.path.startsWith(`${t
       v-for="item in items"
       :key="item.key"
       :to="item.to"
-      :aria-label="
-        item.gated && locked
-          ? shell.tabs.locked(item.label)
-          : item.key === 'inbox' && showDot
-            ? inboxCopy.tabNews(item.label)
-            : item.label
-      "
+      :aria-label="ariaLabel(item)"
       :aria-current="isActive(item.to) ? 'page' : undefined"
       :data-testid="`tabs.${item.key}`"
       class="flex min-h-(--size-touch) flex-1 flex-col items-center justify-center gap-xs rounded-pill focus-visible:outline-2 focus-visible:outline-accent"
@@ -98,11 +118,17 @@ const isActive = (to: string) => route.path === to || route.path.startsWith(`${t
       "
     >
       <span class="relative">
-        <ShellIcon :name="item.icon" :stroke="isActive(item.to) ? 1.8 : 1.5" />
+        <OrgaCoreIcon v-if="item.key === 'orga'" name="orga" :stroke="isActive(item.to) ? 1.8 : 1.5" />
+        <ShellIcon v-else :name="icons[item.key as keyof typeof icons]" :stroke="isActive(item.to) ? 1.8 : 1.5" />
         <span
           v-if="item.key === 'inbox' && showDot"
           class="absolute -top-xs -right-xs size-sm rounded-pill bg-accent ring-2 ring-surface-lowest"
           data-testid="tabs.inboxDot"
+        />
+        <span
+          v-if="item.key === 'orga' && showOrgaDot"
+          class="absolute -top-xs -right-xs size-sm rounded-pill bg-accent ring-2 ring-surface-lowest"
+          data-testid="tabs.orgaDot"
         />
         <span
           v-if="item.gated && locked"

@@ -18,13 +18,16 @@ export type DataExport = {
     id: string
     email: string
     role: 'member' | 'admin'
+    /** She is the host (Gastgeberin). */
+    is_host: boolean
     created_at: string
     terms_accepted_at: string
     invite: { code: string; label: string | null } | null
   }
   profile: {
     name: string | null
-    birth_year: number | null
+    /** Her own date of birth, ISO `YYYY-MM-DD`. */
+    birth_date: string | null
     city: string | null
     lat: number | null
     lng: number | null

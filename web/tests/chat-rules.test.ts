@@ -19,6 +19,10 @@ describe('what a refused message says', () => {
       'Das sieht nicht nach einer Telefonnummer aus. Bitte gib sie mit Vorwahl ein, z. B. 0151 23456789.',
     ],
     ['phone_missing', 'Gib zuerst deine Telefonnummer ein, dann kannst du sie teilen.'],
+    ['host_only', 'Nur die Gastgeberin kann ein Gespräch ohne Verbindung beginnen.'],
+    ['host_profile_incomplete', 'Vervollständige zuerst dein Profil, dann kannst du anderen schreiben.'],
+    ['host_member_unavailable', 'Diesem Mitglied kannst du gerade nicht schreiben.'],
+    ['account_banned', 'Dein Konto ist gesperrt. Wende dich bitte an die Organisatorin.'],
     ['not_signed_in', 'Bitte melde dich noch einmal an.'],
     ['TypeError: Failed to fetch', 'Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.'],
     ['something nobody planned for', 'Da ist etwas schiefgegangen. Bitte versuch es noch einmal.'],
@@ -36,6 +40,7 @@ describe('what a refused message says', () => {
 describe('a message as the app reads it', () => {
   it('words the system line', () => {
     expect(systemText('connected')).toBe('Ihr seid jetzt verbunden.')
+    expect(systemText('host_opened')).toBe('Die Gastgeberin hat dieses Gespräch begonnen.')
     expect(systemText('unknown')).toBe('')
   })
 

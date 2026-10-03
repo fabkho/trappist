@@ -17,6 +17,8 @@ export type InboxConversation = {
   memberId: string | null
   /** Her name, or "Gelöschtes Mitglied" when `departed`. */
   name: string
+  /** She is the host (Gastgeberin); the conversation may have no connection behind it. */
+  isHost: boolean
   /** Public URL of her photo, versioned; null → `initialsAvatar(memberId, name)` (a neutral one when departed). */
   avatarUrl: string | null
   /**
@@ -50,6 +52,8 @@ export type InboxRequest = {
   name: string
   avatarUrl: string | null
   city: string
+  /** She is the host (Gastgeberin). */
+  isHost: boolean
   /** ISO timestamp the request was made. */
   requestedAt: string
 }
@@ -88,6 +92,7 @@ type ConversationRow = {
   name: string | null
   avatar_path: string | null
   updated_at: string | null
+  is_host: boolean
   departed: boolean
   last_message_at: string
   last_kind: MessageKind | null
@@ -104,6 +109,7 @@ type RequestRow = {
   avatar_path: string | null
   updated_at: string
   city: string
+  is_host: boolean
   requested_at: string
 }
 
@@ -133,6 +139,7 @@ export function createInbox(client: SupabaseClient) {
     name: r.name,
     avatarUrl: url(r.avatar_path, r.updated_at),
     city: r.city,
+    isHost: r.is_host,
     requestedAt: r.requested_at,
   })
 
@@ -146,6 +153,7 @@ export function createInbox(client: SupabaseClient) {
           conversationId: c.conversation_id,
           memberId: c.member_id,
           name: c.departed ? DELETED_MEMBER_NAME : (c.name ?? ''),
+          isHost: c.is_host,
           avatarUrl: c.updated_at ? url(c.avatar_path, c.updated_at) : null,
           departed: c.departed,
           lastMessage:
@@ -183,7 +191,7 @@ export function createInbox(client: SupabaseClient) {
 
     /**
      * The conversation with `memberId` ("Nachricht" in the profile sheet), or
-     * null when the two are not connected.
+     * null when there is none: not connected, and not opened by the host.
      */
     async conversationWith(memberId: string): Promise<Loaded<string | null>> {
       const { data, error } = await client.rpc('conversation_with', { p_member: memberId })

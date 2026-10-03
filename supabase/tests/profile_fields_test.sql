@@ -7,7 +7,7 @@
 -- `set local role authenticated` with a jwt claim.
 
 begin;
-select plan(45);
+select plan(46);
 
 create schema if not exists tests;
 
@@ -40,7 +40,7 @@ grant execute on function tests.km(float8, float8, float8, float8) to authentica
 select tests.signup('rosa@example.com', '{"name":"Rosa","invite_code":"FIELDS"}'::jsonb) as rosa_id \gset
 select tests.signup('mira@example.com', '{"name":"Mira","invite_code":"FIELDS"}'::jsonb) as mira_id \gset
 
-select extract(year from now() at time zone 'Europe/Berlin')::int as this_year \gset
+select (now() at time zone 'Europe/Berlin')::date as today \gset
 
 -- Freiburg im Breisgau, as Photon reports its centre.
 \set f_lat 47.9960901
@@ -119,19 +119,22 @@ select throws_ok(
   $$ update public.profiles set lat = 50.1, lng = null where id = auth.uid() $$,
   '23514', null, 'half a coordinate is refused');
 
--- birth year
+-- date of birth: 18 to 99 years old on the day it is written
 select throws_ok(
-  format($$ update public.profiles set birth_year = %s where id = auth.uid() $$, :this_year - 17),
-  'birth_year_out_of_range', 'a member who turns 17 this year is too young');
+  format($$ update public.profiles set birth_date = %L where id = auth.uid() $$, (:'today'::date - interval '18 years' + interval '1 day')::date),
+  'birth_date_out_of_range', 'a member who turns 18 tomorrow is too young');
 select lives_ok(
-  format($$ update public.profiles set birth_year = %s where id = auth.uid() $$, :this_year - 18),
-  'one who turns 18 this year is not');
+  format($$ update public.profiles set birth_date = %L where id = auth.uid() $$, (:'today'::date - interval '18 years')::date),
+  'one who turns 18 today is not');
 select lives_ok(
-  format($$ update public.profiles set birth_year = %s where id = auth.uid() $$, :this_year - 99),
-  'nor one who turns 99');
+  format($$ update public.profiles set birth_date = %L where id = auth.uid() $$, (:'today'::date - interval '100 years' + interval '1 day')::date),
+  'nor one who is 99 until tomorrow');
 select throws_ok(
-  format($$ update public.profiles set birth_year = %s where id = auth.uid() $$, :this_year - 100),
-  'birth_year_out_of_range', 'one who turns 100 is out of range');
+  format($$ update public.profiles set birth_date = %L where id = auth.uid() $$, (:'today'::date - interval '100 years')::date),
+  'birth_date_out_of_range', 'one who turns 100 today is out of range');
+select throws_ok(
+  format($$ update public.profiles set birth_date = %L where id = auth.uid() $$, (:'today'::date + 1)),
+  'birth_date_out_of_range', 'a date still to come is no age');
 
 -- genres: one to three distinct keys from the list
 select throws_ok(

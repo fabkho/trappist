@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { genreNames } from '~/copy/genres'
 import { shell } from '~/copy/shell'
+import { wizardCopy } from '~/copy/wizard'
 import { ageFrom } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
+import { useWizardStore } from '~/stores/wizard'
 
 definePageMeta({ layout: 'tabs', pageTransition: { name: 'tab', mode: 'out-in' } })
 useHead({ title: shell.profile.heading })
@@ -11,6 +13,14 @@ useHead({ title: shell.profile.heading })
 // the titles come from the list of weekends the wizard offers.
 const store = useProfileStore()
 const p = computed(() => store.profile)
+
+// Edits go to the save queue and the profile shows them at once (Profil
+// bearbeiten never waits). Whatever the database answers later lands here:
+// a refusal as a banner that leads back to the section, no connection as the
+// calm line that it will be saved once she is back online.
+const wizard = useWizardStore()
+const refusal = computed(() => (p.value?.isComplete ? wizard.editRefusal : null))
+const saving = computed(() => (p.value?.isComplete && wizard.offline ? wizardCopy.saving.offline : ''))
 
 const weekendTitles = ref<string[]>([])
 const weekendsReady = ref(false)
@@ -27,7 +37,7 @@ onMounted(loadWeekends)
 
 const meta = computed(() => {
   const parts = [
-    p.value?.birthYear != null ? String(ageFrom(p.value.birthYear)) : null,
+    p.value?.birthDate ? String(ageFrom(p.value.birthDate)) : null,
     p.value?.city ?? null,
   ].filter(Boolean)
   return parts.length ? parts.join(' · ') : null
@@ -48,6 +58,36 @@ const genres = computed(() => genreNames(p.value?.genres ?? [], p.value?.genreOt
         :meta="meta"
         :edit-to="p.isComplete ? '/profil/bearbeiten' : undefined"
       />
+
+      <div v-if="refusal" class="flex flex-col gap-xs" data-testid="profile.refusal">
+        <ErrorBanner data-testid="profile.refusalSentence">{{ refusal.error }}</ErrorBanner>
+        <div class="flex items-center gap-md">
+          <NuxtLink
+            :to="`/profil/bearbeiten/${refusal.step}`"
+            class="inline-flex min-h-(--size-touch) items-center text-body text-accent focus-visible:outline-2 focus-visible:outline-accent"
+            data-testid="profile.refusalGo"
+          >
+            {{ wizardCopy.saving.refusedGo(wizardCopy.edit.sections[refusal.step]) }}
+          </NuxtLink>
+          <button
+            type="button"
+            class="inline-flex min-h-(--size-touch) items-center text-body text-ink-muted focus-visible:outline-2 focus-visible:outline-accent"
+            data-testid="profile.refusalDismiss"
+            @click="wizard.dismissRefusal(refusal.step)"
+          >
+            {{ shell.profile.refusedDismiss }}
+          </button>
+        </div>
+      </div>
+
+      <p
+        v-if="saving"
+        class="text-center text-caption text-ink-muted"
+        role="status"
+        data-testid="profile.saving"
+      >
+        {{ saving }}
+      </p>
 
       <AppTile v-if="!p.isComplete" tone="accent" data-testid="profile.unfinished">
         <h2 class="font-serif text-heading font-medium italic">{{ shell.profile.incomplete.title }}</h2>

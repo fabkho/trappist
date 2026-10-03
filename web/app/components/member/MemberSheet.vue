@@ -293,6 +293,7 @@ let lastMedium = 300
                   <h2 class="mt-sm font-serif text-title font-medium break-words text-ink italic" data-testid="member.name">
                     {{ p.name }}
                   </h2>
+                  <MemberHostBadge v-if="p.isHost" class="mt-xs" />
                   <p class="text-label tabular-nums text-ink-muted" data-testid="member.meta">{{ meta }}</p>
                 </header>
                 <div class="px-screen pb-md" data-testid="member.body">

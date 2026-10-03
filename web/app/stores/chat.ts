@@ -8,10 +8,12 @@ import {
   type MessageKind,
 } from '~/data/chat'
 import { createInbox } from '~/data/inbox'
+import { claimQueue, type TabQueue } from '~/data/queueOwnership'
 import { isRetryable, translateProfileError } from '~/data/profile'
 import type { Loaded } from '~/data/result'
 import {
   createSaveQueue,
+  parseStoredQueue,
   UNEXPLAINED_ATTEMPTS,
   type JobOutcome,
   type QueueSnapshot,
@@ -68,7 +70,16 @@ const UNAVAILABLE = translateChatError('message_conversation_unavailable')
 const SOMETHING_WRONG = translateProfileError('')
 const OFFLINE = translateProfileError('failed to fetch')
 
+/**
+ * Where her unsent messages are kept. With Web Locks each tab has a key of its
+ * own, `<this>.<tab id>`, and takes over the keys of closed tabs; without them
+ * the single key is shared by all tabs, as it was. How and why:
+ * `app/data/queueOwnership.ts`.
+ */
 const queueKey = (memberId: string) => `trappist.chatQueue.${memberId}`
+
+/** How often a tab looks for the queue of a tab that is gone, besides when it comes online or back into view. */
+const ORPHAN_SWEEP_MS = 10_000
 
 /** How long a new bubble keeps its entrance class (longer than the Arrive motion). */
 const FRESH_MS = 1_000
@@ -117,6 +128,11 @@ export const useChatStore = defineStore('chat', () => {
   const owner = ref<string | null>(null)
   const queueState = ref<QueueSnapshot<ChatJob> | null>(null)
   let queue: ReturnType<typeof createSaveQueue<ChatJob>> | null = null
+  /** This tab's claim on its own queue key (null: no Web Locks, the shared key is used). */
+  let tabQueue: TabQueue | null = null
+  /** Settles once `attach` has made the queue (claiming the key is asynchronous). */
+  let ready: Promise<void> = Promise.resolve()
+  let attachment = 0
 
   /** Her stored number (E.164): `undefined` until asked, `null` when there is none. */
   const ownPhone = ref<string | null | undefined>(undefined)
@@ -467,35 +483,90 @@ export const useChatStore = defineStore('chat', () => {
   /**
    * Picks up `memberId`'s queue (what waits from a reload or a killed app goes
    * out from here, whatever screen she is on). The realtime plugin calls it.
+   * The tab first claims a queue key of its own, then takes over the lines of
+   * tabs that are gone (`queueOwnership.ts`); a message sent in between waits
+   * for that (`ready`), a few milliseconds.
    */
   function attach(memberId: string) {
     listen()
-    if (owner.value === memberId && queue) return
+    if (owner.value === memberId) return
     // Somebody else's state goes; a first attach keeps what this member has open.
     if (owner.value !== null && owner.value !== memberId) detach()
     queue?.stop()
     owner.value = memberId
+    const mine = ++attachment
+    ready = openQueue(memberId, mine)
+  }
+
+  async function openQueue(memberId: string, mine: number) {
+    const storage = import.meta.client ? window.localStorage : null
+    let key = queueKey(memberId)
+    let claimed: TabQueue | null = null
+    if (storage && typeof navigator !== 'undefined' && navigator.locks) {
+      try {
+        claimed = await claimQueue({
+          storage,
+          locks: navigator.locks,
+          tabStorage: window.sessionStorage,
+          prefix: queueKey(memberId),
+        })
+        key = claimed.key
+      } catch {
+        claimed = null // the shared key, as before
+      }
+    }
+    if (mine !== attachment) {
+      claimed?.release() // signed out, or somebody else, while the claim was under way
+      return
+    }
+    tabQueue = claimed
     queue = createSaveQueue<ChatJob>({
-      storage: import.meta.client ? window.localStorage : null,
-      storageKey: queueKey(memberId),
+      storage,
+      storageKey: key,
       run: runJob,
       onChange: (snapshot) => (queueState.value = snapshot),
     })
     queueState.value = queue.snapshot()
     queue.start()
+    void adoptOrphans()
     if (!kicking && import.meta.client) {
       kicking = true
       // Back online, or the app is being left (iOS may kill it any moment after).
-      window.addEventListener('online', () => queue?.kick())
+      // Coming back is also when a tab that was closed offline has left its line behind.
+      window.addEventListener('online', () => {
+        queue?.kick()
+        void adoptOrphans()
+      })
       window.addEventListener('pagehide', () => queue?.kick())
-      document.addEventListener('visibilitychange', () => queue?.kick())
+      document.addEventListener('visibilitychange', () => {
+        queue?.kick()
+        if (document.visibilityState === 'visible') void adoptOrphans()
+      })
+      window.setInterval(() => void adoptOrphans(), ORPHAN_SWEEP_MS)
+    }
+  }
+
+  /** The lines of this member's closed tabs become this tab's (a no-op without Web Locks). */
+  async function adoptOrphans() {
+    const own = queue
+    if (!tabQueue || !own) return
+    try {
+      await tabQueue.adoptOrphans((raw) => {
+        const stored = parseStoredQueue<ChatJob>(raw)
+        own.adopt(stored.jobs, stored.refusals)
+      })
+    } catch {
+      // Storage unavailable: the next sweep tries again.
     }
   }
 
   /** Signed out, or somebody else: her queue stays on the device and stops being sent; the cache goes. */
   function detach() {
+    attachment++
     queue?.stop()
     queue = null
+    tabQueue?.release()
+    tabQueue = null
     owner.value = null
     queueState.value = null
     ownPhone.value = undefined
@@ -511,11 +582,13 @@ export const useChatStore = defineStore('chat', () => {
   function enqueue(kind: OutgoingKind, body: string): boolean {
     const id = conversationId.value
     if (!id) return false
-    if (!queue && me.value) attach(me.value)
-    if (!queue) return false
+    if (!owner.value && me.value) attach(me.value)
+    if (!owner.value) return false
     const clientId = newClientId()
     markFresh(clientId)
-    queue.enqueue(clientId, { conversationId: id, kind, body, clientId, createdAt: new Date().toISOString() })
+    const job: ChatJob = { conversationId: id, kind, body, clientId, createdAt: new Date().toISOString() }
+    if (queue) queue.enqueue(clientId, job)
+    else void ready.then(() => queue?.enqueue(clientId, job)) // the tab is still claiming its queue
     return true
   }
 

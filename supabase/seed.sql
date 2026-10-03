@@ -23,7 +23,7 @@ insert into public.weekends (title, starts_on, ends_on, location, is_active) val
 -- ------------------------------------------------------------------ members
 --
 -- A ready-made member for clicking through the app locally, dev@trappist.local,
--- and twelve demo members spread across Germany so the map is not empty. Sign
+-- and fourteen demo members spread across Germany so the map is not empty. Sign
 -- in with any of their addresses; the six-digit code lands in Mailpit
 -- (http://127.0.0.1:54324). Inserted already confirmed, so the signup trigger
 -- admits each straight away (account + profile, one RETREAT26 use). Not on
@@ -31,6 +31,13 @@ insert into public.weekends (title, starts_on, ends_on, location, is_active) val
 --
 -- All of them are complete, the dev account included: she is on the map and
 -- the map is open to her. To see the wizard, sign up a new member instead.
+--
+-- Birthdays are spread around the day the seed runs (`birthday_in_days`: 0 is
+-- today, 1 tomorrow, negative ones are past), so the Orga's birthday views are
+-- never empty locally; the year is the one below. Dev's is in three days.
+--
+-- Two more for the Orga (M5): Nina Sommer (nina@trappist.local), admin and the
+-- host (Gastgeberin), and Sandra Klein, banned by Nina (see the Orga section).
 --
 -- Their pins go through the same jitter as everybody's: the city centres below
 -- are written like the wizard writes them and the profiles_prepare trigger
@@ -44,6 +51,7 @@ create temporary table seed_members (
   email       text not null,
   name        text not null,
   birth_year  integer not null,
+  birthday_in_days integer not null,
   city        text not null,
   lat         double precision not null,
   lng         double precision not null,
@@ -56,69 +64,87 @@ create temporary table seed_members (
 );
 
 insert into seed_members
-  (n, email, name, birth_year, city, lat, lng, genres, genre_other, bio, weekends, top_books, hate_books)
+  (n, email, name, birth_year, birthday_in_days, city, lat, lng, genres, genre_other, bio, weekends, top_books, hate_books)
 values
-  (1, 'dev@trappist.local', 'Dev Testerin', 1990, 'Leipzig', 51.3397, 12.3731,
+  (1, 'dev@trappist.local', 'Dev Testerin', 1990, 3, 'Leipzig', 51.3397, 12.3731,
    array['klassiker'], null, 'Das Konto zum Ausprobieren. Liest alles, was die Tests hergeben.',
    array['Volumne 16', 'Die Stille des Waldes'],
    '[{"title":"Emma","author":"Jane Austen"},{"title":"Der Zauberberg","author":"Thomas Mann"}]', '[]'),
-  (2, 'clara@trappist.local', 'Clara Weber', 1987, 'Hamburg', 53.5511, 9.9937,
+  (2, 'clara@trappist.local', 'Clara Weber', 1987, 0, 'Hamburg', 53.5511, 9.9937,
    array['literarische-fiktion', 'klassiker'], null, 'Lese am liebsten an der Elbe, mit Tee und ohne Handy.',
    array['Meeresrauschen und Marguerite Duras', 'Atem der Küste'],
    '[{"title":"Middlemarch","author":"George Eliot"},{"title":"Die Wand","author":"Marlen Haushofer"}]',
    '[{"title":"Ulysses","author":"James Joyce"}]'),
-  (3, 'johanna@trappist.local', 'Johanna Krüger', 1992, 'Berlin', 52.5200, 13.4050,
+  (3, 'johanna@trappist.local', 'Johanna Krüger', 1992, 5, 'Berlin', 52.5200, 13.4050,
    array['romance', 'young-adult'], null, 'Buchhändlerin in Kreuzberg. Ich empfehle zu viel und bereue nichts.',
    array['Volumne 16', 'Die Stille des Waldes'],
    '[{"title":"Stolz und Vorurteil","author":"Jane Austen"},{"title":"Normale Menschen","author":"Sally Rooney"}]',
    '[{"title":"Der Alchimist","author":"Paulo Coelho"}]'),
-  (4, 'mira@trappist.local', 'Mira Hoffmann', 1985, 'Berlin', 52.5200, 13.4050,
+  (4, 'mira@trappist.local', 'Mira Hoffmann', 1985, 12, 'Berlin', 52.5200, 13.4050,
    array['krimi-thriller'], null, null,
    array['Volumne 16'],
    '[{"title":"Der Schatten des Windes","author":"Carlos Ruiz Zafón"}]', '[]'),
-  (5, 'lena@trappist.local', 'Lena Schmidt', 1979, 'München', 48.1374, 11.5755,
+  (5, 'lena@trappist.local', 'Lena Schmidt', 1979, 25, 'München', 48.1374, 11.5755,
    array['historischer-roman', 'biografie-memoir'], null, 'Bergwandern, Hörbücher und abends ein dickes Buch.',
    array['Wintermärchen im Allgäu', 'Grünes Herz der Alpen'],
    '[{"title":"Die Säulen der Erde","author":"Ken Follett"},{"title":"Becoming","author":"Michelle Obama"}]',
    '[{"title":"Shades of Grey","author":"E. L. James"}]'),
-  (6, 'sophie@trappist.local', 'Sophie Wagner', 1995, 'Köln', 50.9375, 6.9603,
+  (6, 'sophie@trappist.local', 'Sophie Wagner', 1995, -20, 'Köln', 50.9375, 6.9603,
    array['fantasy-sf', 'andere'], 'Graphic Novels', 'Ich zeichne, was ich lese.',
    array['Ein Austen-Herbst im Schwarzwald'],
    '[{"title":"Der Herr der Ringe","author":"J. R. R. Tolkien"},{"title":"Die unendliche Geschichte","author":"Michael Ende"}]',
    '[]'),
-  (7, 'anna@trappist.local', 'Anna Becker', 1983, 'Freiburg im Breisgau', 47.9990, 7.8421,
+  (7, 'anna@trappist.local', 'Anna Becker', 1983, 1, 'Freiburg im Breisgau', 47.9990, 7.8421,
    array['lyrik', 'klassiker'], null, 'Lyrik zum Frühstück, Romane zum Abendessen.',
    array['Ein Austen-Herbst im Schwarzwald', 'Die Stille des Waldes'],
    '[{"title":"Effi Briest","author":"Theodor Fontane"}]',
    '[{"title":"Moby Dick","author":"Herman Melville"}]'),
-  (8, 'katharina@trappist.local', 'Katharina Fischer', 1990, 'Dresden', 51.0504, 13.7373,
+  (8, 'katharina@trappist.local', 'Katharina Fischer', 1990, 45, 'Dresden', 51.0504, 13.7373,
    array['sachbuch', 'literarische-fiktion'], null, 'Ärztin, Leserin, Gärtnerin. Meistens in dieser Reihenfolge.',
    array['Volumne 16'],
    '[{"title":"Unterleuten","author":"Juli Zeh"},{"title":"Eine kurze Geschichte der Menschheit","author":"Yuval Noah Harari"}]',
    '[]'),
-  (9, 'marie@trappist.local', 'Marie Schulz', 1988, 'Münster', 51.9607, 7.6261,
+  (9, 'marie@trappist.local', 'Marie Schulz', 1988, 90, 'Münster', 51.9607, 7.6261,
    array['krimi-thriller', 'romance'], null, 'Fahrrad, Krimi, Kaffee.',
    array['Meeresrauschen und Marguerite Duras'],
    '[{"title":"Gone Girl","author":"Gillian Flynn"}]',
    '[{"title":"Faust","author":"Johann Wolfgang von Goethe"}]'),
-  (10, 'paula@trappist.local', 'Paula Neumann', 1998, 'Bremen', 53.0793, 8.8017,
+  (10, 'paula@trappist.local', 'Paula Neumann', 1998, 140, 'Bremen', 53.0793, 8.8017,
    array['young-adult', 'fantasy-sf'], null, 'Ich studiere Germanistik und lese trotzdem gern.',
    array['Atem der Küste'],
    '[{"title":"Das Lied der Krähen","author":"Leigh Bardugo"},{"title":"Momo","author":"Michael Ende"}]', '[]'),
-  (11, 'helena@trappist.local', 'Helena Richter', 1962, 'Heidelberg', 49.3988, 8.6724,
+  (11, 'helena@trappist.local', 'Helena Richter', 1962, 200, 'Heidelberg', 49.3988, 8.6724,
    array['klassiker', 'biografie-memoir'], null, 'Lehrerin im Ruhestand. Endlich Zeit für die langen Bücher.',
    array['Stille Wasser am Bodensee', 'Ein Austen-Herbst im Schwarzwald'],
    '[{"title":"Anna Karenina","author":"Leo Tolstoi"},{"title":"Meine geniale Freundin","author":"Elena Ferrante"}]',
    '[{"title":"Der Fänger im Roggen","author":"J. D. Salinger"}]'),
-  (12, 'greta@trappist.local', 'Greta Hansen', 1993, 'Kiel', 54.3233, 10.1228,
+  (12, 'greta@trappist.local', 'Greta Hansen', 1993, 260, 'Kiel', 54.3233, 10.1228,
    array['literarische-fiktion'], null, 'Segeln im Sommer, lesen im Winter.',
    array['Meeresrauschen und Marguerite Duras', 'Atem der Küste'],
    '[{"title":"Mittagsstunde","author":"Dörte Hansen"}]', '[]'),
-  (13, 'ida@trappist.local', 'Ida Lehmann', 1981, 'Nürnberg', 49.4521, 11.0767,
+  (13, 'ida@trappist.local', 'Ida Lehmann', 1981, 320, 'Nürnberg', 49.4521, 11.0767,
    array['historischer-roman', 'lyrik'], null, null,
    array['Grünes Herz der Alpen'],
    '[{"title":"Der Name der Rose","author":"Umberto Eco"}]',
-   '[{"title":"Der Process","author":"Franz Kafka"}]');
+   '[{"title":"Der Process","author":"Franz Kafka"}]'),
+  (14, 'nina@trappist.local', 'Nina Sommer', 1984, 60, 'Kassel', 51.3127, 9.4797,
+   array['literarische-fiktion', 'klassiker'], null, 'Ich organisiere die Wochenenden und freue mich auf jede von euch.',
+   array['Stille Wasser am Bodensee', 'Volumne 16', 'Die Stille des Waldes', 'Atem der Küste'],
+   '[{"title":"Middlemarch","author":"George Eliot"},{"title":"Die Wellen","author":"Virginia Woolf"}]', '[]'),
+  (15, 'sandra@trappist.local', 'Sandra Klein', 1976, 30, 'Wiesbaden', 50.0782, 8.2398,
+   array['sachbuch'], null, 'Netzwerkerin.',
+   array['Wintermärchen im Allgäu'],
+   '[{"title":"Die Kunst des klaren Denkens","author":"Rolf Dobelli"}]', '[]');
+
+-- Her birthday `days` from today, in `year`; a 29 February that lands in a
+-- common year becomes the 28th.
+create or replace function pg_temp.seed_birth_date(year integer, days integer) returns date language sql as $$
+  select make_date(year, extract(month from d)::int,
+                   least(extract(day from d)::int,
+                         extract(day from (make_date(year, extract(month from d)::int, 1)
+                                           + interval '1 month' - interval '1 day'))::int))
+    from (select (now() at time zone 'Europe/Berlin')::date + days as d) t;
+$$;
 
 -- de000000-0000-4000-8000-0000000000NN, the dev account being 01.
 create or replace function pg_temp.seed_id(n integer) returns uuid language sql immutable as $$
@@ -151,7 +177,8 @@ on conflict do nothing;
 -- The wizard's answers, written as the wizard writes them: the city centre goes
 -- in, the trigger stores a jittered pin.
 update public.profiles p
-   set name = d.name, birth_year = d.birth_year, city = d.city, lat = d.lat, lng = d.lng,
+   set name = d.name, birth_date = pg_temp.seed_birth_date(d.birth_year, d.birthday_in_days),
+       city = d.city, lat = d.lat, lng = d.lng,
        genres = d.genres, genre_other = d.genre_other, bio = d.bio, wizard_step = 'bio'
   from seed_members d
  where p.id = pg_temp.seed_id(d.n);
@@ -296,3 +323,159 @@ update public.conversations v
  where s.conversation_id = v.id and s.kind = 'system';
 
 drop table seed_messages;
+
+-- --------------------------------------------------------------------- Orga
+--
+-- The Orga tab's world (M5), from the members above:
+--   nina@trappist.local   Nina Sommer, admin and the host (Gastgeberin), with a
+--                         complete profile; she wrote to Dev as host (a host
+--                         conversation, no connection), unread by Dev.
+--   orga@trappist.local   an admin who never completes a profile, like the
+--                         owner's own account: invisible to members, the Orga
+--                         tab works for her all the same.
+--   Sandra Klein          banned by Nina ten days ago (after Greta's report);
+--                         her address may not sign up again.
+-- dev@trappist.local stays a normal member.
+-- Invite codes with usage (STILLE26 active and used by three, KUESTE26 new,
+-- VOLUMNE16 used up and expired, AUSTEN25 revoked), four reports (three open,
+-- one from a chat; Greta's about Sandra resolved), a few Protokoll lines.
+--
+-- Safe to run again on its own (it redefines seed_id): every insert is guarded.
+-- Run as the database owner (no JWT), the only way roles and the host are set.
+
+create or replace function pg_temp.seed_id(n integer) returns uuid language sql immutable as $$
+  select ('de000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid;
+$$;
+
+insert into auth.users (
+  id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change_token_new, email_change
+)
+values (pg_temp.seed_id(16), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+        'orga@trappist.local', '', now(), '{"provider":"email","providers":["email"]}',
+        jsonb_build_object('invite_code', 'RETREAT26', 'terms_accepted', true), now(), now(), '', '', '', '')
+on conflict (id) do nothing;
+
+insert into auth.identities (id, user_id, provider_id, provider, identity_data, created_at, updated_at)
+values (gen_random_uuid(), pg_temp.seed_id(16), pg_temp.seed_id(16)::text, 'email',
+        jsonb_build_object('sub', pg_temp.seed_id(16), 'email', 'orga@trappist.local', 'email_verified', true),
+        now(), now())
+on conflict do nothing;
+
+update public.accounts set role = 'admin'
+ where id in (pg_temp.seed_id(14), pg_temp.seed_id(16)) and role <> 'admin';
+-- Nina hosts, unless this stack has a host already.
+update public.accounts set is_host = true
+ where id = pg_temp.seed_id(14) and not exists (select 1 from public.accounts where is_host);
+
+-- ------------------------------------------------------------- invite codes
+
+insert into public.invite_codes
+  (code, label, max_uses, uses, expires_at, weekend_id, created_by, created_at, revoked_at, revoked_by)
+select v.code, v.label, v.max_uses, v.uses, v.expires_at,
+       (select w.id from public.weekends w where w.title = v.weekend order by w.created_at limit 1),
+       pg_temp.seed_id(14), now() - v.age, v.revoked_at,
+       case when v.revoked_at is not null then pg_temp.seed_id(14) end
+  from (values
+    ('STILLE26',  'Die Stille des Waldes', 20, 3, now() + interval '60 days',  'Die Stille des Waldes',
+     interval '20 days', null::timestamptz),
+    ('KUESTE26',  'Atem der Küste',        20, 0, now() + interval '120 days', 'Atem der Küste',
+     interval '5 days', null),
+    ('VOLUMNE16', 'Volumne 16',             2, 2, now() - interval '30 days',  'Volumne 16',
+     interval '90 days', null),
+    ('AUSTEN25',  'Ein Austen-Herbst',     15, 2, null,                        'Ein Austen-Herbst im Schwarzwald',
+     interval '300 days', now() - interval '60 days')
+  ) as v(code, label, max_uses, uses, expires_at, weekend, age, revoked_at)
+on conflict (code) do nothing;
+
+-- Who came in on which: "who joined with it" on the code's page.
+update public.accounts a
+   set invite_code_id = (select id from public.invite_codes where code = j.code)
+  from (values (3, 'STILLE26'), (7, 'STILLE26'), (10, 'STILLE26'),
+               (4, 'VOLUMNE16'), (8, 'VOLUMNE16'),
+               (6, 'AUSTEN25'), (11, 'AUSTEN25')) as j(n, code)
+ where a.id = pg_temp.seed_id(j.n);
+
+-- ------------------------------------------------------------------ reports
+
+-- Lena and Marie are connected (their conversation is where Lena's report
+-- comes from); nobody can read it but the two of them.
+insert into public.connections (requester_id, addressee_id, status, created_at, responded_at) values
+  (pg_temp.seed_id(5), pg_temp.seed_id(9), 'accepted', now() - interval '10 days', now() - interval '9 days')
+on conflict do nothing;
+
+insert into public.reports (reporter_id, reported_id, reason, note, conversation_id, created_at, resolved_at, resolved_by)
+select pg_temp.seed_id(r.reporter), pg_temp.seed_id(r.reported), r.reason, r.note,
+       case when r.from_chat then (select v.id from public.conversations v
+                                    where v.member_a = least(pg_temp.seed_id(r.reporter), pg_temp.seed_id(r.reported))
+                                      and v.member_b = greatest(pg_temp.seed_id(r.reporter), pg_temp.seed_id(r.reported))
+                                    limit 1) end,
+       now() - r.age, case when r.resolved then now() - interval '10 days' end,
+       case when r.resolved then pg_temp.seed_id(14) end
+  from (values
+    (5, 9, 'belaestigung', 'Sie schreibt mir jeden Abend, obwohl ich gesagt habe, dass ich gerade keine Zeit habe.',
+     true, interval '1 day', false),
+    (2, 10, 'spam', 'Hat mir nach dem ersten Hallo einen Link zu ihrem Lese-Coaching geschickt.',
+     false, interval '5 hours', false),
+    (8, 13, 'fake', null, false, interval '2 days', false),
+    (12, 15, 'spam', 'Wirbt für ein Netzwerk-Marketing mit Büchern.', false, interval '12 days', true)
+  ) as r(reporter, reported, reason, note, from_chat, age, resolved)
+ where not exists (select 1 from public.reports x
+                    where x.reporter_id = pg_temp.seed_id(r.reporter) and x.reported_id = pg_temp.seed_id(r.reported)
+                      and x.reason = r.reason);
+
+-- ---------------------------------------------------------------- the ban
+
+update public.accounts
+   set banned_at = now() - interval '10 days', banned_by = pg_temp.seed_id(14), ban_reason = 'Spam oder Werbung'
+ where id = pg_temp.seed_id(15) and banned_at is null;
+insert into public.banned_emails (email, banned_at, banned_by, member_id)
+values ('sandra@trappist.local', now() - interval '10 days', pg_temp.seed_id(14), pg_temp.seed_id(15))
+on conflict (email) do nothing;
+update auth.users set banned_until = now() + interval '100 years'
+ where id = pg_temp.seed_id(15) and banned_until is null;
+
+-- ------------------------------------------------------------- Protokoll
+
+insert into public.admin_log (at, actor_id, actor_label, action, target_id, target_label, detail)
+select now() - l.age, pg_temp.seed_id(14), 'Nina Sommer', l.action, l.target_id, l.target_label, l.detail
+  from (values
+    (interval '300 days', 'invite_created', (select id from public.invite_codes where code = 'AUSTEN25'), 'AUSTEN25',
+     '{"max_uses": 15}'::jsonb),
+    (interval '60 days', 'invite_revoked', (select id from public.invite_codes where code = 'AUSTEN25'), 'AUSTEN25',
+     '{}'::jsonb),
+    (interval '20 days', 'invite_created', (select id from public.invite_codes where code = 'STILLE26'), 'STILLE26',
+     '{"max_uses": 20}'::jsonb),
+    (interval '10 days', 'report_resolved',
+     (select id from public.reports where reported_id = pg_temp.seed_id(15) limit 1), 'Sandra Klein',
+     '{"reason": "spam"}'::jsonb),
+    (interval '10 days' - interval '1 minute', 'member_banned', pg_temp.seed_id(15), 'Sandra Klein',
+     '{"reason": "Spam oder Werbung"}'::jsonb),
+    (interval '5 days', 'invite_created', (select id from public.invite_codes where code = 'KUESTE26'), 'KUESTE26',
+     '{"max_uses": 20}'::jsonb)
+  ) as l(age, action, target_id, target_label, detail)
+ where not exists (select 1 from public.admin_log where actor_id = pg_temp.seed_id(14));
+
+-- --------------------------------------------- the host writes to Dev
+
+insert into public.conversations (kind, member_a, member_b, created_at, last_message_at)
+select 'host', least(pg_temp.seed_id(1), pg_temp.seed_id(14)), greatest(pg_temp.seed_id(1), pg_temp.seed_id(14)),
+       now() - interval '1 day', now() - interval '1 day'
+ where not exists (select 1 from public.conversations
+                    where member_a = least(pg_temp.seed_id(1), pg_temp.seed_id(14))
+                      and member_b = greatest(pg_temp.seed_id(1), pg_temp.seed_id(14)));
+
+insert into public.messages (conversation_id, sender_id, kind, body, client_id, created_at)
+select v.id, m.sender, m.kind, m.body, m.client_id, now() - m.age
+  from public.conversations v
+  cross join (values
+    (null::uuid, 'system', 'host_opened', null::uuid, interval '1 day'),
+    (pg_temp.seed_id(14), 'text',
+     'Hallo Dev! Schön, dass du im Juni bei der Stille des Waldes dabei bist. Wenn du Fragen zur Anreise hast, schreib mir einfach hier.',
+     '5eed0000-0000-4000-8000-000000000101'::uuid, interval '1 day' - interval '1 minute')
+  ) as m(sender, kind, body, client_id, age)
+ where v.kind = 'host'
+   and v.member_a = least(pg_temp.seed_id(1), pg_temp.seed_id(14))
+   and v.member_b = greatest(pg_temp.seed_id(1), pg_temp.seed_id(14))
+   and not exists (select 1 from public.messages x where x.conversation_id = v.id and x.kind = m.kind);

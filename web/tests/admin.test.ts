@@ -1,0 +1,331 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  ADMIN_ERROR_KEYS,
+  LOG_ACTIONS,
+  createAdmin,
+  inviteCodeFromQuery,
+  inviteLink,
+  translateAdminError,
+} from '@/data/admin'
+import { createAuth } from '@/data/auth'
+import { createChat, newClientId } from '@/data/chat'
+import { createInbox } from '@/data/inbox'
+import { createMembers } from '@/data/members'
+import { createSafety } from '@/data/safety'
+import { completeMember, signUpMember, type Member } from './support/member'
+import { connectMembers } from './support/conversation'
+import {
+  TEST_INVITE_LABEL,
+  TEST_WEEKEND_PREFIX,
+  newClient,
+  readMailedCode,
+  sql,
+  uniqueEmail,
+} from './support/stack'
+
+/**
+ * The Orga tab's data layer against the real stack (#23–#26). The organizer
+ * here is an admin who never completes a profile, the way the owner's own
+ * account is: every call has to work for her. Every path is covered in full by
+ * supabase/tests/orga_test.sql and host_and_ban_test.sql; here each is walked
+ * once from the client, with the German a screen shows.
+ */
+
+/** Makes a member an admin the way the README says: server-side, no token. */
+const makeAdmin = (m: Member) => sql(`update public.accounts set role = 'admin' where id = $1`, [m.id])
+
+const isoDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+describe('the Orga', () => {
+  let orga: Member
+  let ida: Member
+  let berit: Member
+  let admin: ReturnType<typeof createAdmin>
+
+  beforeAll(async () => {
+    orga = await signUpMember('Orga Testerin')
+    await makeAdmin(orga)
+    // Like the owner's own account: an admin who never fills in a profile, not
+    // even a name. The Orga area names her by her address.
+    await sql('update public.profiles set name = null where id = $1', [orga.id])
+    ida = await signUpMember('Ida Testerin')
+    berit = await signUpMember('Berit Beispiel')
+    for (const m of [ida, berit]) await completeMember(m)
+    admin = createAdmin(orga.client)
+  })
+
+  it('tells the tab bar who is an admin', async () => {
+    expect(await admin.myRole()).toEqual({ data: { isAdmin: true, isHost: false }, error: null })
+    expect(await createAdmin(ida.client).myRole()).toEqual({ data: { isAdmin: false, isHost: false }, error: null })
+  })
+
+  it('refuses a member everything, in German', async () => {
+    const member = createAdmin(ida.client)
+    const refused = 'Das kann nur die Orga.'
+    expect((await member.overview()).error).toBe(refused)
+    expect((await member.weekends()).error).toBe(refused)
+    expect((await member.invites()).error).toBe(refused)
+    expect((await member.members()).error).toBe(refused)
+    expect((await member.reports()).error).toBe(refused)
+    expect((await member.logEntries()).error).toBe(refused)
+    expect((await member.ban(berit.id)).error).toBe(refused)
+    expect((await member.createInvite({ label: TEST_INVITE_LABEL, maxUses: 1 })).error).toBe(refused)
+  })
+
+  it('opens on the overview, without a profile of her own', async () => {
+    const { data, error } = await admin.overview()
+    expect(error).toBeNull()
+    expect(Object.keys(data!).sort()).toEqual([
+      'birthdaysThisWeek',
+      'birthdaysToday',
+      'invitesActive',
+      'membersBanned',
+      'membersComplete',
+      'membersIncomplete',
+      'membersNewThisWeek',
+      'nextWeekend',
+      'reportsOpen',
+    ])
+    expect(data!.membersComplete).toBeGreaterThanOrEqual(2)
+  })
+
+  it('lists birthdays with the age she turns, and reads the date', async () => {
+    // completeMember writes 15 June 1990.
+    const year = new Date().getFullYear()
+    const from = `${year}-06-01`
+    const { data } = await admin.birthdays(from, `${year}-06-30`)
+    expect(data!.find((b) => b.memberId === ida.id)).toMatchObject({
+      name: 'Ida Testerin',
+      birthDate: '1990-06-15',
+      birthday: `${year}-06-15`,
+      turning: year - 1990,
+    })
+    expect((await admin.birthdays(`${year}-06-30`, `${year}-06-01`)).error).toBe(
+      'Bitte wähle einen Zeitraum von höchstens einem Jahr.',
+    )
+  })
+
+  it('makes, changes and retires a weekend; lists who went', async () => {
+    const today = new Date()
+    const inAMonth = isoDay(new Date(today.getFullYear(), today.getMonth() + 1, today.getDate()))
+    const title = `${TEST_WEEKEND_PREFIX} Orga`
+    const saved = await admin.saveWeekend({ title, startsOn: inAMonth, endsOn: inAMonth, location: 'Harz', isActive: true })
+    expect(saved.error).toBeNull()
+    const id = saved.data!
+
+    let list = (await admin.weekends()).data!
+    expect(list.find((w) => w.id === id)).toMatchObject({ title, state: 'upcoming', attendees: 0, isActive: true })
+
+    expect(
+      (await admin.saveWeekend({ id, title, startsOn: inAMonth, endsOn: inAMonth, location: 'Harz', isActive: false }))
+        .data,
+    ).toBe(id)
+    list = (await admin.weekends()).data!
+    expect(list.find((w) => w.id === id)?.state).toBe('retired')
+
+    expect(
+      (await admin.saveWeekend({ title: 'X', startsOn: inAMonth, endsOn: inAMonth, location: 'Harz', isActive: true }))
+        .error,
+    ).toBe('Der Titel braucht 2 bis 80 Zeichen.')
+
+    const [linked] = await sql<{ weekend_id: string }>(
+      'select weekend_id from public.profile_weekends where profile_id = $1 limit 1',
+      [ida.id],
+    )
+    const attendees = (await admin.weekendAttendees(linked.weekend_id)).data!
+    expect(attendees.find((a) => a.memberId === ida.id)).toMatchObject({ name: 'Ida Testerin', completed: true })
+  })
+
+  it('makes a readable invite code, shows who joined with it, and revokes it', async () => {
+    const made = await admin.createInvite({ label: TEST_INVITE_LABEL, maxUses: 3 })
+    expect(made.error).toBeNull()
+    expect(made.data!.code).toMatch(/^VITEST\d{2}(-\d+)?$/)
+
+    // Somebody signs up with it, the way the QR's link prefills it.
+    const link = inviteLink(made.data!.code, 'https://trappist.app/')
+    expect(link).toBe(`https://trappist.app/sign-in?code=${made.data!.code}`)
+    expect(inviteCodeFromQuery(new URL(link).search)).toBe(made.data!.code)
+    const email = uniqueEmail('qr')
+    const client = newClient()
+    const auth = createAuth(client)
+    expect(
+      await auth.requestSignUpCode({ email, inviteCode: inviteCodeFromQuery(new URL(link).search)!, acceptedTerms: true }),
+    ).toEqual({ error: null })
+    expect(await auth.verifyCode(email, await readMailedCode(email))).toEqual({ error: null })
+
+    const detail = (await admin.invite(made.data!.id)).data!
+    expect(detail).toMatchObject({ code: made.data!.code, uses: 1, remaining: 2, state: 'active', label: TEST_INVITE_LABEL })
+    expect(detail.joined.map((j) => j.email)).toEqual([email])
+    expect(detail.createdByName).toBe(orga.email)
+
+    expect(await admin.revokeInvite(made.data!.id)).toEqual({ error: null })
+    expect((await admin.invites()).data!.find((i) => i.id === made.data!.id)?.state).toBe('revoked')
+    const late = uniqueEmail('late')
+    expect(
+      (await createAuth(newClient()).requestSignUpCode({ email: late, inviteCode: made.data!.code, acceptedTerms: true }))
+        .error,
+    ).toBe('Diesen Einladungscode kennen wir nicht.')
+
+    expect((await admin.createInvite({ label: TEST_INVITE_LABEL, maxUses: 1, code: made.data!.code })).error).toBe(
+      'Diesen Code gibt es schon. Bitte wähle einen anderen.',
+    )
+    expect((await admin.createInvite({ label: TEST_INVITE_LABEL, maxUses: 0 })).error).toBe(
+      'Ein Code gilt für 1 bis 1000 Anmeldungen.',
+    )
+  })
+
+  it('finds members and shows one with her account facts', async () => {
+    const found = (await admin.members({ search: 'Berit Beispiel' })).data!
+    expect(found.find((m) => m.id === berit.id)).toMatchObject({
+      email: berit.email,
+      role: 'member',
+      completed: true,
+      banned: false,
+      isHost: false,
+    })
+    expect((await admin.members({ filter: 'admin' })).data!.some((m) => m.id === orga.id)).toBe(true)
+
+    const one = (await admin.member(berit.id)).data!
+    expect(one).toMatchObject({
+      email: berit.email,
+      name: 'Berit Beispiel',
+      birthDate: '1990-06-15',
+      completed: true,
+      banned: false,
+      reports: 0,
+    })
+    expect(one.invite?.code).toMatch(/^VITEST/)
+  })
+
+  it('reads a report without its chat and resolves it', async () => {
+    const conversation = await connectMembers(ida, berit)
+    await createChat(berit.client).send(conversation, 'Etwas Privates', newClientId())
+    expect(await createSafety(ida.client).report(berit.id, {
+        reason: 'belaestigung',
+        note: 'Bitte schau es dir an.',
+        conversationId: conversation,
+      })).toEqual({
+      error: null,
+    })
+
+    const queue = (await admin.reports()).data!
+    const report = queue.find((r) => r.reporter?.id === ida.id && r.reported.id === berit.id)!
+    expect(report).toMatchObject({ reason: 'belaestigung', fromChat: true, resolvedAt: null })
+
+    const detail = (await admin.report(report.id)).data!
+    expect(detail).toMatchObject({ note: 'Bitte schau es dir an.', fromChat: true, reportedReports: 1 })
+    expect(JSON.stringify(detail)).not.toContain('Etwas Privates')
+    expect((await createChat(orga.client).messages(conversation)).error).toBe(
+      'Dieses Gespräch ist gerade nicht verfügbar.',
+    )
+
+    expect(await admin.resolveReport(report.id)).toEqual({ error: null })
+    expect((await admin.reports()).data!.some((r) => r.id === report.id)).toBe(false)
+    expect((await admin.reports({ includeResolved: true })).data!.find((r) => r.id === report.id)?.resolvedByName).toBe(
+      orga.email,
+    )
+  })
+
+  it('bans and unbans, and keeps the Protokoll', async () => {
+    expect(await admin.ban(berit.id, 'Test')).toEqual({ error: null })
+    expect((await createMembers(ida.client).getMemberProfile(berit.id)).error).toBe(
+      'Dieses Profil ist gerade nicht zu sehen.',
+    )
+    expect((await admin.member(berit.id)).data).toMatchObject({ banned: true, banReason: 'Test', bannedByName: orga.email })
+    expect((await admin.ban(orga.id)).error).toBe('Du kannst dich nicht selbst sperren.')
+
+    expect(await admin.unban(berit.id)).toEqual({ error: null })
+    expect((await createMembers(ida.client).getMemberProfile(berit.id)).error).toBeNull()
+
+    const log = (await admin.logEntries({ limit: 200 })).data!
+    const mine = log.filter((l) => l.actorId === orga.id)
+    expect(mine.map((l) => l.action)).toEqual(
+      expect.arrayContaining(['weekend_created', 'weekend_retired', 'invite_created', 'invite_revoked',
+                              'report_resolved', 'member_banned', 'member_unbanned']),
+    )
+    expect(mine.every((l) => l.actorName === orga.email)).toBe(true)
+    expect(mine.find((l) => l.action === 'member_banned')).toMatchObject({ targetId: berit.id, targetLabel: 'Berit Beispiel' })
+    const older = (await admin.logEntries({ limit: 1, before: mine[0].at })).data!
+    expect(older.every((l) => l.at < mine[0].at)).toBe(true)
+  })
+
+  it('has a German sentence for every refusal', () => {
+    for (const key of ADMIN_ERROR_KEYS) {
+      expect(translateAdminError(key)).not.toBe('Da ist etwas schiefgegangen. Bitte versuch es noch einmal.')
+    }
+    expect(LOG_ACTIONS).toHaveLength(9)
+  })
+})
+
+describe('the host', () => {
+  let nina: Member
+  let olga: Member
+  let ida: Member
+  let previousHost: string | null = null
+
+  beforeAll(async () => {
+    nina = await signUpMember('Nina Gastgeberin')
+    olga = await signUpMember('Olga Orga')
+    ida = await signUpMember('Ida Testerin')
+    for (const m of [nina, olga, ida]) await completeMember(m)
+    await makeAdmin(nina)
+    await makeAdmin(olga)
+    // The host is made server-side (README). The seed's host steps aside for
+    // the test and comes back after it.
+    const [host] = await sql<{ id: string }>('select id from public.accounts where is_host')
+    previousHost = host?.id ?? null
+    await sql('update public.accounts set is_host = false where is_host')
+    await sql('update public.accounts set is_host = true where id = $1', [nina.id])
+  })
+
+  afterAll(async () => {
+    await sql('update public.accounts set is_host = false where id = $1', [nina.id])
+    if (previousHost) await sql('update public.accounts set is_host = true where id = $1', [previousHost])
+  })
+
+  it('is shown to members as the Gastgeberin', async () => {
+    const map = (await createMembers(ida.client).listMapMembers()).data!
+    expect(map.find((m) => m.id === nina.id)?.isHost).toBe(true)
+    expect(map.find((m) => m.id === olga.id)?.isHost).toBe(false)
+    expect((await createMembers(ida.client).getMemberProfile(nina.id)).data?.isHost).toBe(true)
+    expect(await createAdmin(nina.client).myRole()).toEqual({ data: { isAdmin: true, isHost: true }, error: null })
+  })
+
+  it('writes to a member without a connection, and the member answers', async () => {
+    const opened = await createChat(nina.client).hostOpen(ida.id)
+    expect(opened.error).toBeNull()
+    expect((await createChat(nina.client).hostOpen(ida.id)).data).toBe(opened.data)
+
+    expect((await createChat(nina.client).send(opened.data!, 'Alles Gute zum Geburtstag!', newClientId())).error).toBeNull()
+
+    const inbox = (await createInbox(ida.client).inbox()).data!
+    const row = inbox.conversations.find((c) => c.conversationId === opened.data)!
+    expect(row).toMatchObject({ memberId: nina.id, name: 'Nina Gastgeberin', isHost: true, departed: false, unread: 1 })
+    expect((await createChat(ida.client).info(opened.data!)).data).toMatchObject({ isHost: true, departed: false })
+    expect((await createInbox(ida.client).conversationWith(nina.id)).data).toBe(opened.data)
+
+    const page = (await createChat(ida.client).messages(opened.data!)).data!.messages
+    expect(page.some((m) => m.kind === 'system' && m.body === 'host_opened')).toBe(true)
+    expect((await createChat(ida.client).send(opened.data!, 'Danke!', newClientId())).error).toBeNull()
+  })
+
+  it('is the only one who can', async () => {
+    expect((await createChat(olga.client).hostOpen(ida.id)).error).toBe(
+      'Nur die Gastgeberin kann ein Gespräch ohne Verbindung beginnen.',
+    )
+    expect((await createChat(ida.client).hostOpen(olga.id)).error).toBe(
+      'Nur die Gastgeberin kann ein Gespräch ohne Verbindung beginnen.',
+    )
+  })
+
+  it('can be blocked like anybody', async () => {
+    expect(await createSafety(ida.client).block(nina.id)).toEqual({ error: null })
+    expect((await createChat(nina.client).hostOpen(ida.id)).error).toBe('Diesem Mitglied kannst du gerade nicht schreiben.')
+    expect(await createSafety(ida.client).unblock(nina.id)).toEqual({ error: null })
+  })
+
+  it('cannot be banned', async () => {
+    expect((await createAdmin(olga.client).ban(nina.id)).error).toBe('Die Gastgeberin kann nicht gesperrt werden.')
+  })
+})

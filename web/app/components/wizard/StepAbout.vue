@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { wizardCopy as copy } from '~/copy/wizard'
 import { checkAbout } from '~/data/checks'
-import { ageFrom, birthYearRange, NAME_MAX, type Place } from '~/data/profile'
+import { ageFrom, birthDateInRange, birthDateRange, NAME_MAX, parseIsoDate, type Place } from '~/data/profile'
 import { useWizardStore, type City } from '~/stores/wizard'
 import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 
 /**
- * Step 1, "Über dich": name, birth year and the city (SPEC.md §4.2, fields 1,
- * 2, 4). The age is shown as soon as the year is plausible; the city is a
+ * Step 1, "Über dich": name, date of birth and the city (SPEC.md §4.2, fields
+ * 1, 2, 4). The age is shown as soon as the date is plausible; the city is a
  * search, never a GPS fix, and only a picked result counts.
  */
 const props = defineProps<{ mode: WizardMode }>()
@@ -21,27 +21,23 @@ useStepRefusal(() => 'about', props.mode, errors)
 // city is jittered afresh.
 const start = wizard.formValues('about', props.mode)
 const name = ref(start.name)
-const birthYear = ref(start.birthYear)
+const birthDate = ref(start.birthDate)
 const picked = ref<Place | null>(start.city)
 const query = ref(picked.value?.name ?? '')
 
 // Every change is kept on the device at once (wizard): a killed app loses nothing.
 if (props.mode === 'wizard') {
-  watch([name, birthYear, picked], () =>
-    wizard.edit('about', { name: name.value, birthYear: birthYear.value, city: picked.value }),
+  watch([name, birthDate, picked], () =>
+    wizard.edit('about', { name: name.value, birthDate: birthDate.value, city: picked.value }),
   )
 }
 
 // A sentence under a field goes as soon as she changes what it was about.
 watch(name, () => delete errors.name)
-watch(birthYear, () => delete errors.birthYear)
+watch(birthDate, () => delete errors.birthDate)
 
-const range = birthYearRange()
-const age = computed(() => {
-  if (!/^\d{4}$/.test(birthYear.value)) return null
-  const year = Number(birthYear.value)
-  return year >= range.earliest && year <= range.latest ? ageFrom(year) : null
-})
+const range = birthDateRange()
+const age = computed(() => (birthDateInRange(birthDate.value) ? ageFrom(birthDate.value) : null))
 
 // ------------------------------------------------------------ the city search
 
@@ -134,35 +130,32 @@ onBeforeUnmount(() => {
 
 // ------------------------------------------------------------------- saving
 
-function save(): boolean | Promise<boolean> {
+function save(): boolean {
   clear()
   const first = props.mode === 'wizard'
   const trimmed = name.value.trim()
-  const yearText = birthYear.value.trim()
-  const yearShaped = /^\d{4}$/.test(yearText)
+  const dateText = birthDate.value.trim()
+  const dateShaped = parseIsoDate(dateText) !== null
 
   // The first run says what is still empty before anything is sent. A complete
   // profile sends as is: the database refuses emptying a required field with
   // its own sentence (app/data/README.md, "Editing a complete profile").
   if (first && !trimmed) errors.name = copy.about.nameMissing
-  if (first && !yearText) errors.birthYear = copy.about.birthYearMissing
-  else if (yearText && !yearShaped) errors.birthYear = copy.about.birthYearShape
+  if (first && !dateText) errors.birthDate = copy.about.birthDateMissing
+  else if (dateText && !dateShaped) errors.birthDate = copy.about.birthDateShape
   if (!picked.value) errors.city = copy.about.cityMissing
   // The database's own rules (length, 18 to 99), checked here first.
-  add(checkAbout({ name: trimmed, birthYear: yearShaped ? Number(yearText) : null }))
+  add(checkAbout({ name: trimmed, birthDate: dateShaped ? dateText : null }))
   if (any()) return false
 
   if (first) {
-    wizard.submit('about', { name: trimmed, birthYear: yearText, city: picked.value })
+    wizard.submit('about', { name: trimmed, birthDate: dateText, city: picked.value })
     return true
   }
-  return wizard
-    .saveAbout({
-      name: trimmed,
-      birthYear: yearText ? Number(yearText) : null,
-      city: picked.value!,
-    })
-    .then(take)
+  // Edit mode: queued and shown at once; an empty field is the database's to refuse, later.
+  return take(
+    wizard.submitEdit('about', { name: trimmed, birthDate: dateText, city: picked.value }),
+  )
 }
 
 defineExpose<StepHandle>({ save })
@@ -187,20 +180,20 @@ defineExpose<StepHandle>({ save })
     />
 
     <TextField
-      id="wizard-birth-year"
-      v-model="birthYear"
-      :label="copy.about.birthYearLabel"
-      :placeholder="copy.about.birthYearPlaceholder(range.latest - 12)"
-      :error="errors.birthYear"
-      :hint="age != null ? copy.about.age(age) : copy.about.birthYearHint"
-      error-testid="wizardAbout.birthYearError"
-      inputmode="numeric"
-      pattern="[0-9]*"
-      autocomplete="bday-year"
-      maxlength="4"
+      id="wizard-birth-date"
+      v-model="birthDate"
+      type="date"
+      :min="range.earliest"
+      :max="range.latest"
+      :label="copy.about.birthDateLabel"
+      :error="errors.birthDate"
+      :hint="age != null ? copy.about.age(age) : undefined"
+      :note="copy.about.birthDateNote"
+      error-testid="wizardAbout.birthDateError"
+      autocomplete="bday"
       enterkeyhint="next"
-      class="tabular-nums"
-      data-testid="wizardAbout.birthYear"
+      aria-required="true"
+      data-testid="wizardAbout.birthDate"
     />
 
     <div ref="cityField" class="flex scroll-mt-md flex-col gap-xs">

@@ -45,6 +45,9 @@ export async function signUpMember(
   return { email, name, id: data.user.id, client }
 }
 
+/** The date of birth `completeMember` writes. */
+export const FIXTURE_BIRTH_DATE = '1990-06-15'
+
 /** Freiburg im Breisgau's centre, as Photon reports it. */
 export const FREIBURG = { name: 'Freiburg im Breisgau', lat: 47.9960901, lng: 7.8494005 }
 
@@ -52,7 +55,8 @@ export const FREIBURG = { name: 'Freiburg im Breisgau', lat: 47.9960901, lng: 7.
 export type CompletedProfile = {
   weekendId: string
   weekendTitle: string
-  birthYear: number
+  /** ISO; members see only the age it makes. */
+  birthDate: string
   city: string
   genres: Genre[]
   top: Book[]
@@ -78,7 +82,7 @@ export async function completeMember(
   const hate = extras.hate ?? []
   const genres = extras.genres ?? ['klassiker']
   const steps = [
-    await profile.saveAboutYou({ name: member.name, birthYear: 1990, city: FREIBURG }),
+    await profile.saveAboutYou({ name: member.name, birthDate: FIXTURE_BIRTH_DATE, city: FREIBURG }),
     await profile.setWeekends([weekendId]),
     await profile.setGenres(genres, extras.genreOther),
     await profile.setBooks('top', top),
@@ -96,7 +100,7 @@ export async function completeMember(
   return {
     weekendId,
     weekendTitle: weekend.title,
-    birthYear: 1990,
+    birthDate: FIXTURE_BIRTH_DATE,
     city: FREIBURG.name,
     genres,
     top,

@@ -7,7 +7,8 @@ import { useSessionStore } from '~/stores/session'
 // middleware sends anyone else back): the invite code and the terms are the
 // last thing between a stranger and an account (spec 4.1 U2, U3).
 const session = useSessionStore()
-const inviteCode = ref('')
+// Prefilled from an invite link the sign-in screen was opened with; still hers to change.
+const inviteCode = ref(session.rememberedInvite() ?? '')
 const acceptedTerms = ref(false)
 
 // The checkbox links the app's own privacy policy (#22, `/rechtliches/datenschutz`,

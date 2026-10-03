@@ -12,6 +12,7 @@ import {
   furthest,
   mergedFacts,
   readDraft,
+  rowsFrom,
   storedValues,
   writeDraft,
   type Draft,
@@ -55,7 +56,7 @@ const NO_BACKEND: Saved = {
 /** Which step fills in each piece `completeProfile()` can find missing. */
 export const STEP_FOR_MISSING: Record<MissingField, PassableStep> = {
   name: 'about',
-  birth_year: 'about',
+  birth_date: 'about',
   city: 'about',
   genres: 'weekends-genre',
   genre_other: 'weekends-genre',
@@ -83,8 +84,8 @@ export type PhotoChange = { kind: 'upload'; dataUrl: string } | { kind: 'remove'
  * One write of the wizard, as it waits in the save queue (and in
  * localStorage). `rev` ties it to the draft section it was made from.
  */
-export type WizardJob =
-  | { kind: 'about'; rev: number; name: string; birthYear: number; city: Place }
+export type WizardJob = (
+  | { kind: 'about'; rev: number; name: string; birthDate: string | null; city: Place }
   | {
       kind: 'weekends-genre'
       rev: number
@@ -96,6 +97,16 @@ export type WizardJob =
   | { kind: 'bio'; rev: number; bio: string }
   | { kind: 'photo'; change: PhotoChange }
   | { kind: 'pass'; step: PassableStep }
+) & {
+  /**
+   * Made in edit mode (a complete profile): the profile store already shows
+   * it, so a refusal puts the stored profile back (`restoreProfile`), and the
+   * sentence goes to the banner on `/profil` instead of the wizard's footer.
+   * Only a birth year of `null` is possible here, and only edit mode sends it:
+   * the database refuses it with the sentence about the required fields.
+   */
+  edit?: true
+}
 
 const writeKey = (step: PassableStep) => `write:${step}`
 const passKey = (step: PassableStep) => `pass:${step}`
@@ -136,6 +147,32 @@ function dataUrlFromBlob(blob: Blob): Promise<string> {
   })
 }
 
+/** A queued write as the form of its step shows it (null for a job with no form). */
+function valuesOfJob<S extends DraftStep>(step: S, job: WizardJob): DraftValues[S] | null {
+  switch (job.kind) {
+    case 'about':
+      return {
+        name: job.name,
+        birthDate: job.birthDate ?? '',
+        city: job.city,
+      } as DraftValues[S]
+    case 'weekends-genre':
+      return {
+        weekendIds: [...job.weekendIds],
+        genres: [...job.genres],
+        genreOther: job.genreOther,
+      } as DraftValues[S]
+    case 'books':
+      return rowsFrom(
+        booksFrom(job.items.map((item) => ({ title: item.title, author: item.author ?? '' }))),
+      ) as DraftValues[S]
+    case 'bio':
+      return job.bio as DraftValues[S]
+    default:
+      return null
+  }
+}
+
 const EMPTY_QUEUE: QueueSnapshot<WizardJob> = {
   jobs: [],
   inFlight: null,
@@ -156,8 +193,10 @@ const EMPTY_QUEUE: QueueSnapshot<WizardJob> = {
  * - the weekend catalogue, the city search, and the one wait left: `finish()`
  *   after the last step, which empties the queue and completes the profile.
  *
- * Edit mode (`/profil/bearbeiten`) still writes directly and waits: one
- * section, then back to the profile, with the database's answer on screen.
+ * Edit mode (`/profil/bearbeiten`) is just as quick: `submitEdit` puts the same
+ * write in the same queue, patches the stored profile at once and the page
+ * goes back to `/profil`. A refusal comes later, as `editRefusal` (the banner
+ * on the profile, leading back to the section); offline shows `offline` there.
  */
 export const useWizardStore = defineStore('wizard', () => {
   const profileStore = useProfileStore()
@@ -242,9 +281,15 @@ export const useWizardStore = defineStore('wizard', () => {
       onRefused: (refusal) => {
         // A refused picture is not hers yet: the preview goes, the sentence stays.
         if (refusal.key === writeKey('photo')) setPreview(null)
+        // An edit was shown at once; the profile goes back to what the database holds.
+        if (refusal.payload.edit) void restoreProfile()
       },
     })
     queueState.value = queue.snapshot()
+    // Edits that were still waiting when the app closed show again on the profile.
+    for (const waiting of queueState.value.jobs) {
+      if (waiting.payload.edit) applyToProfile(waiting.payload, true)
+    }
     listen()
     queue.start()
     return true
@@ -284,10 +329,18 @@ export const useWizardStore = defineStore('wizard', () => {
     return resumeStep(mergedFacts(p, draft.value))
   })
 
-  /** What a step's form starts from: in the wizard her draft, in edit mode the stored profile. */
+  /**
+   * What a step's form starts from: in the wizard her draft, in edit mode the
+   * stored profile (which already shows an edit still on its way), or, when the
+   * database refused her last edit of the step, what she had entered.
+   */
   function formValues<S extends DraftStep>(step: S, mode: WizardMode): DraftValues[S] {
-    return mode === 'wizard'
-      ? draftFormValues(step, profileStore.profile, draft.value)
+    if (mode === 'wizard') return draftFormValues(step, profileStore.profile, draft.value)
+    const refused = queueState.value.refusals.find(
+      (r) => r.payload.edit && stepOfJob(r.payload) === step,
+    )
+    return refused
+      ? (valuesOfJob(step, refused.payload) ?? storedValues(step, profileStore.profile))
       : storedValues(step, profileStore.profile)
   }
 
@@ -317,7 +370,11 @@ export const useWizardStore = defineStore('wizard', () => {
     switch (job.kind) {
       case 'about':
         return outcome(
-          await profileApi.saveAboutYou({ name: job.name, birthYear: job.birthYear, city: job.city }),
+          await profileApi.saveAboutYou({
+            name: job.name,
+            birthDate: job.birthDate as string,
+            city: job.city,
+          }),
         )
       case 'weekends-genre': {
         const saved = await profileApi.setWeekends(job.weekendIds)
@@ -354,17 +411,16 @@ export const useWizardStore = defineStore('wizard', () => {
   }
 
   /**
-   * A write went through. The stored profile is brought up to it here instead
-   * of reloaded (no round trip), and the draft section it came from leaves
-   * the draft unless she has changed it since.
+   * What a write changes in the stored profile, applied here instead of
+   * reloaded (no round trip). The wizard does it once the database has
+   * confirmed; edit mode does it at once and takes it back if refused.
    */
-  function confirmed(queued: QueuedJob<WizardJob>) {
-    const job = queued.payload
+  function applyToProfile(job: WizardJob, optimistic = false) {
     switch (job.kind) {
       case 'about':
         patchProfile({
           name: job.name.trim(),
-          birthYear: job.birthYear,
+          birthDate: job.birthDate,
           city: job.city.name,
           lat: job.city.lat,
           lng: job.city.lng,
@@ -372,14 +428,19 @@ export const useWizardStore = defineStore('wizard', () => {
         break
       case 'weekends-genre': {
         // Links to retired weekends stay in the database; keep them here too.
-        const active = new Set(weekends.value.map((w) => w.id))
-        const retired = (profileStore.profile?.weekendIds ?? []).filter((id) => !active.has(id))
+        // Without the catalogue they cannot be told apart: the ids stay as stored.
         const hasOther = job.genres.includes('andere')
-        patchProfile({
-          weekendIds: [...new Set([...job.weekendIds, ...retired])],
+        const genres = {
           genres: [...job.genres],
           genreOther: hasOther ? job.genreOther.trim() || null : null,
-        })
+        }
+        if (!weekendsLoaded.value) {
+          patchProfile(genres)
+          break
+        }
+        const active = new Set(weekends.value.map((w) => w.id))
+        const retired = (profileStore.profile?.weekendIds ?? []).filter((id) => !active.has(id))
+        patchProfile({ weekendIds: [...new Set([...job.weekendIds, ...retired])], ...genres })
         break
       }
       case 'books': {
@@ -394,16 +455,79 @@ export const useWizardStore = defineStore('wizard', () => {
         patchProfile({ wizardStep: furthest(profileStore.profile?.wizardStep ?? null, job.step) })
         break
       case 'photo':
-        // Stored and patched in `runJob`; the stored URL takes over from the preview.
-        if (!queueState.value.jobs.some((other) => other.key === writeKey('photo'))) {
-          setPreview(null)
+        // Edit mode shows the picture (or its absence) at once; once stored, `runJob`
+        // has patched the stored one, and the wizard's preview covers the gap.
+        if (optimistic) {
+          patchProfile({ avatarUrl: job.change.kind === 'upload' ? job.change.dataUrl : null })
         }
         break
+    }
+  }
+
+  /**
+   * A write went through. The draft section it came from leaves the draft
+   * unless she has changed it since.
+   */
+  function confirmed(queued: QueuedJob<WizardJob>) {
+    const job = queued.payload
+    applyToProfile(job)
+    if (job.kind === 'photo') {
+      // Stored and patched in `runJob`; the stored URL takes over from the preview.
+      if (!queueState.value.jobs.some((other) => other.key === writeKey('photo'))) setPreview(null)
     }
     if ('rev' in job) confirmSection(draft.value, stepOfJob(job) as DraftStep, job.rev)
   }
 
+  /** The database refused an edit: the stored profile comes back, with the edits still waiting laid over it. */
+  async function restoreProfile(): Promise<void> {
+    const profileApi = api()
+    const id = owner.value
+    if (!profileApi || !id) return
+    const result = await profileApi.getOwnProfile()
+    if (result.error || !result.data || owner.value !== id) return
+    profileStore.profile = result.data
+    for (const waiting of queue?.snapshot().jobs ?? []) {
+      if (waiting.payload.edit) applyToProfile(waiting.payload, true)
+    }
+  }
+
   // ------------------------------------------------- what the steps call
+
+  /** The write a step's checked form comes to. */
+  function jobFor<S extends DraftStep>(step: S, values: DraftValues[S], rev: number): WizardJob {
+    switch (step) {
+      case 'about': {
+        const v = values as DraftValues['about']
+        const date = v.birthDate.trim()
+        return {
+          kind: 'about',
+          rev,
+          name: v.name.trim(),
+          // Empty only in edit mode, where the database refuses it with its own sentence.
+          birthDate: date || null,
+          city: v.city!,
+        }
+      }
+      case 'weekends-genre': {
+        const v = values as DraftValues['weekends-genre']
+        // Only active weekends can be sent; links to retired ones stay in the
+        // database on their own (app/data/README.md, "Weekends").
+        const active = new Set(weekends.value.map((w) => w.id))
+        return {
+          kind: 'weekends-genre',
+          rev,
+          weekendIds: v.weekendIds.filter((id) => active.has(id)),
+          genres: [...v.genres],
+          genreOther: v.genreOther,
+        }
+      }
+      case 'top':
+      case 'hate':
+        return { kind: 'books', rev, list: step, items: bookInputs(values as DraftValues['top']) }
+      default:
+        return { kind: 'bio', rev, bio: values as string }
+    }
+  }
 
   /**
    * "Weiter" on a step whose form she has checked (wizard): the draft keeps
@@ -412,46 +536,45 @@ export const useWizardStore = defineStore('wizard', () => {
   function submit<S extends DraftStep>(step: S, values: DraftValues[S]) {
     if (!owner.value) attach()
     const rev = editSection(draft.value, step, values)
-    let job: WizardJob
-    switch (step) {
-      case 'about': {
-        const v = values as DraftValues['about']
-        job = {
-          kind: 'about',
-          rev,
-          name: v.name.trim(),
-          birthYear: Number(v.birthYear.trim()),
-          city: v.city!,
-        }
-        break
-      }
-      case 'weekends-genre': {
-        const v = values as DraftValues['weekends-genre']
-        // Only active weekends can be sent; links to retired ones stay in the
-        // database on their own (app/data/README.md, "Weekends").
-        const active = new Set(weekends.value.map((w) => w.id))
-        job = {
-          kind: 'weekends-genre',
-          rev,
-          weekendIds: v.weekendIds.filter((id) => active.has(id)),
-          genres: [...v.genres],
-          genreOther: v.genreOther,
-        }
-        break
-      }
-      case 'top':
-      case 'hate':
-        job = {
-          kind: 'books',
-          rev,
-          list: step,
-          items: bookInputs(values as DraftValues['top']),
-        }
-        break
-      default:
-        job = { kind: 'bio', rev, bio: values as string }
+    queue?.enqueue(writeKey(step), jobFor(step, values, rev))
+  }
+
+  /**
+   * "Speichern" in edit mode, after the form's own checks: the same write as
+   * the wizard's goes through the same queue, and the stored profile shows it
+   * at once, so the page can go back to `/profil` without a wait. The
+   * database's answer comes later: a refusal puts the profile back and waits
+   * in `editRefusal` for the banner; no connection shows `offline`.
+   * Only a missing queue (nobody signed in) or a catalogue that is not there
+   * yet answers with a sentence right away.
+   */
+  function submitEdit<S extends DraftStep>(step: S, values: DraftValues[S]): Saved {
+    if (!owner.value) attach()
+    if (!queue) return NO_BACKEND
+    if (step === 'weekends-genre' && (!weekendsLoaded.value || weekendsError.value)) {
+      // Without the catalogue every selection would look retired and be sent as none.
+      return { error: weekendsError.value ?? wizardCopy.weekendsGenre.weekendsPending, field: 'weekends' }
     }
-    queue?.enqueue(writeKey(step), job)
+    const job = { ...jobFor(step, values, 0), edit: true as const }
+    queue.enqueue(writeKey(step), job)
+    applyToProfile(job, true)
+    return { error: null, field: null }
+  }
+
+  /** The picture chosen (or removed) in edit mode: like `submitEdit`, as soon as it is read. */
+  async function submitEditPhoto(
+    change: { kind: 'upload'; photo: Blob } | { kind: 'remove' },
+  ): Promise<Saved> {
+    if (!owner.value) attach()
+    if (!queue) return NO_BACKEND
+    const queued: PhotoChange =
+      change.kind === 'remove'
+        ? { kind: 'remove' }
+        : { kind: 'upload', dataUrl: await dataUrlFromBlob(change.photo) }
+    const job: WizardJob = { kind: 'photo', change: queued, edit: true }
+    queue.enqueue(writeKey('photo'), job)
+    applyToProfile(job, true)
+    return { error: null, field: null }
   }
 
   /** She moves past `step` (saved or skipped): recorded here at once, in the database in turn. */
@@ -501,11 +624,22 @@ export const useWizardStore = defineStore('wizard', () => {
     return { url, state: job && waiting ? 'waiting' : 'saving' }
   })
 
-  /** The first write the database refused and she has not answered yet. */
+  const asRefusal = (r: { payload: WizardJob; error: string; field: string | null }): StepRefusal => ({
+    step: stepOfJob(r.payload),
+    error: r.error,
+    field: r.field as ProfileField | null,
+  })
+
+  /** The first wizard write the database refused and she has not answered yet. */
   const refusal = computed<StepRefusal | null>(() => {
-    const first = queueState.value.refusals[0]
-    if (!first) return null
-    return { step: stepOfJob(first.payload), error: first.error, field: first.field as ProfileField | null }
+    const first = queueState.value.refusals.find((r) => !r.payload.edit)
+    return first ? asRefusal(first) : null
+  })
+
+  /** The first edit of a complete profile the database refused: the banner on `/profil`. */
+  const editRefusal = computed<StepRefusal | null>(() => {
+    const first = queueState.value.refusals.find((r) => r.payload.edit)
+    return first ? asRefusal(first) : null
   })
 
   function refusalFor(step: PassableStep): StepRefusal | null {
@@ -550,65 +684,7 @@ export const useWizardStore = defineStore('wizard', () => {
     return { next: 'done' }
   }
 
-  // --------------------------------------------- edit mode and the search
-
-  function saveAbout(input: {
-    name: string
-    birthYear: number | null
-    city: Place
-  }): Promise<Saved> {
-    // A null birth year only reaches the database in edit mode, where it is
-    // refused with the sentence about the required fields.
-    return (
-      api()?.saveAboutYou(input as { name: string; birthYear: number; city: Place }) ??
-      Promise.resolve(NO_BACKEND)
-    )
-  }
-
-  async function saveWeekendsAndGenre(input: {
-    weekendIds: string[]
-    genres: Genre[]
-    genreOther: string
-  }): Promise<Saved> {
-    const profileApi = api()
-    if (!profileApi) return NO_BACKEND
-    if (!weekendsLoaded.value || weekendsError.value) {
-      return {
-        error: weekendsError.value ?? wizardCopy.weekendsGenre.weekendsPending,
-        field: 'weekends',
-      }
-    }
-    const active = new Set(weekends.value.map((w) => w.id))
-    const weekendsSaved = await profileApi.setWeekends(
-      input.weekendIds.filter((id) => active.has(id)),
-    )
-    if (weekendsSaved.error) return weekendsSaved
-    if (input.genres.length === 0) return { error: null, field: null }
-    return await profileApi.setGenres(input.genres, input.genreOther)
-  }
-
-  function saveBooks(kind: BookKind, items: BookInput[]): Promise<Saved> {
-    return api()?.setBooks(kind, items) ?? Promise.resolve(NO_BACKEND)
-  }
-
-  function saveBio(bio: string): Promise<Saved> {
-    return api()?.setBio(bio) ?? Promise.resolve(NO_BACKEND)
-  }
-
-  async function savePhoto(
-    change: { kind: 'upload'; photo: Blob } | { kind: 'remove' },
-  ): Promise<Saved> {
-    const profileApi = api()
-    if (!profileApi) return NO_BACKEND
-    if (change.kind === 'remove') return await profileApi.removeAvatar()
-    const result = await profileApi.uploadAvatar(change.photo)
-    return result.error ? { error: result.error, field: 'avatar' } : { error: null, field: null }
-  }
-
-  /** Edit mode: a section was saved; the profile tab reads the fresh profile. */
-  async function afterEdit(): Promise<void> {
-    await profileStore.load()
-  }
+  // ------------------------------------------------------ the city search
 
   /** Who answered the last city search, for the attribution under the results. */
   const cityProvider = ref<CitySearchProvider | null>(null)
@@ -659,6 +735,7 @@ export const useWizardStore = defineStore('wizard', () => {
     reached,
     pendingPhoto,
     refusal,
+    editRefusal,
     offline,
     cityProvider,
     loadWeekends,
@@ -667,19 +744,15 @@ export const useWizardStore = defineStore('wizard', () => {
     formValues,
     edit,
     submit,
+    submitEdit,
+    submitEditPhoto,
     pass,
     skip,
     submitPhoto,
     refusalFor,
     dismissRefusal,
     finish,
-    saveAbout,
-    saveWeekendsAndGenre,
-    saveBooks,
-    saveBio,
-    savePhoto,
     findCities,
-    afterEdit,
     clearCompletion,
     reset,
   }

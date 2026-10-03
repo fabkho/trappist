@@ -281,8 +281,9 @@ test.describe('Karte', () => {
       }
       // Faces are 40 with a 44 touch target.
       const box = await marker(page, LENA.label).boundingBox()
-      expect(box?.width).toBeGreaterThanOrEqual(44)
-      expect(box?.height).toBeGreaterThanOrEqual(44)
+      // Rounded: the box lands on sub-pixel positions (43.99998 seen), still a 44 px target.
+      expect(Math.round(box?.width ?? 0)).toBeGreaterThanOrEqual(44)
+      expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44)
     })
 
     test('folds overlapping faces into a cluster that flies in and opens up when tapped', async ({ page }) => {

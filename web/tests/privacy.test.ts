@@ -30,18 +30,16 @@ describe('one member looking at another', () => {
     expect(data).toEqual({ id: berit.id, name: 'Berit Beispiel' })
   })
 
-  it('sees only the columns a member is meant to see, and no way to her address', async () => {
-    const { data } = await ida.client.from('profiles').select('*').eq('id', berit.id).single()
-
-    // An allow-list rather than a list of forbidden names: a column added to
-    // profiles has to be considered here before it can reach other members.
+  it('sees only the columns a member is meant to see, never a date of birth, and no way to her address', async () => {
+    // An allow-list rather than a list of forbidden names: the select grant on
+    // profiles names its columns, so a column added to the table has to be
+    // granted here before it can reach other members, and `*` is refused.
     // What an account may do, and how it got in, is not here at all — that
     // lives on `accounts`, which only its owner and the admins can read.
     // The location is the jittered pin, never the centre that was picked.
-    expect(Object.keys(data ?? {}).sort()).toEqual([
+    const visible = [
       'avatar_path',
       'bio',
-      'birth_year',
       'city',
       'completed_at',
       'created_at',
@@ -53,7 +51,23 @@ describe('one member looking at another', () => {
       'name',
       'updated_at',
       'wizard_step',
-    ])
+    ]
+    const { data, error: allowed } = await ida.client
+      .from('profiles')
+      .select(visible.join(', '))
+      .eq('id', berit.id)
+      .single()
+    expect(allowed).toBeNull()
+    expect(Object.keys(data ?? {}).sort()).toEqual(visible)
+
+    const { error: star } = await ida.client.from('profiles').select('*').eq('id', berit.id)
+    expect(star?.message).toMatch(/permission denied/)
+
+    // The date of birth: members see the age only (spec 9), hers included.
+    const { error: other } = await ida.client.from('profiles').select('birth_date').eq('id', berit.id)
+    expect(other?.message).toMatch(/permission denied/)
+    const { error: own } = await ida.client.from('profiles').select('birth_date').eq('id', ida.id)
+    expect(own?.message).toMatch(/permission denied/)
 
     // The address is the account (spec 4.1 U4) and lives in auth, out of reach.
     expect(JSON.stringify(data)).not.toContain(berit.email)
@@ -108,7 +122,7 @@ describe('one member looking at another', () => {
       .from('profiles')
       .update({ name: 'Umbenannt' })
       .eq('id', berit.id)
-      .select()
+      .select('id, name')
 
     expect(error).toBeNull()
     expect(data).toEqual([])
