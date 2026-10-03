@@ -996,8 +996,9 @@ Actions → result:
   her 18–99: "Damit bist du <age>." (exact age); always under that: "Nur die Orga sieht dein Datum, die anderen sehen
   dein Alter." Required (`aria-required`).
 - city typed (≥ 2 letters) → Geoapify's autocomplete is asked 150 ms after the last keystroke (earlier requests
-  aborted, late answers ignored); without a key, or when Geoapify fails or is at its limit (429), Photon answers
-  instead (slower). Results show name and region (the state, "Niedersachsen"; namesakes in one state also the
+  aborted, late answers ignored); only without a key (dev, CI) does Photon answer instead (slower). With a
+  key, a failing Geoapify (error, 429) is reported, never handed to Photon (#47: the privacy policy names
+  Geoapify alone). Results show name and region (the state, "Niedersachsen"; namesakes in one state also the
   county; Photon: "Landkreis Stade, Niedersachsen"); under them the caption "Ortssuche: © Geoapify · ©
   OpenStreetMap" (or "© Photon"), both links. Tapping one picks it. Typing over a picked city un-picks it.
 - "Weiter" → checked on the device, then `saveAboutYou({ name, birthDate, city })` (`birthDate` ISO `YYYY-MM-DD`) is queued. The stored place is
@@ -1009,7 +1010,7 @@ Edge cases (exact copy):
 - out of range (picked or typed past `min`/`max`): "Bitte gib ein Geburtsdatum an, mit dem du zwischen 18 und 99 Jahre alt bist." · name length:
   "Dein Name braucht 2 bis 40 Zeichen." (checked on the device first, the database's sentences) · outside
   Germany: "Bitte wähle einen Ort in Deutschland." (database only; comes back as a refused write)
-- Photon down: "Die Ortssuche antwortet gerade nicht. Bitte versuch es gleich noch einmal."
+- search down (Geoapify failing with a key, or Photon without one): "Die Ortssuche antwortet gerade nicht. Bitte versuch es gleich noch einmal."
 - hint under the city: "Wir speichern nur den Ort und setzen deinen Punkt auf der Karte ein Stück daneben."
 - sentences go as soon as the field they are about changes
 Native note: the result list is a combobox (arrow keys, Enter, Escape on web); a native port uses its search

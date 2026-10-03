@@ -175,8 +175,9 @@ export async function stubPhoton(page: Page): Promise<string[]> {
 /**
  * Geoapify's autocomplete (`format=json`), answered locally. The e2e server
  * runs with a stand-in key (playwright.config.ts), so every search goes here
- * first, as in production. `status` other than 200 makes it fail, to see the
- * fallback to Photon. Places can be added, e.g. one the database will refuse.
+ * first, as in production. `status` other than 200 makes it fail (the search
+ * then says it is unavailable; with a key, Photon is never asked). Places can
+ * be added, e.g. one the database will refuse.
  */
 export const GEOAPIFY_ANSWER = {
   results: [

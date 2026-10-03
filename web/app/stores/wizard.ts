@@ -700,11 +700,8 @@ export const useWizardStore = defineStore('wizard', () => {
       signal,
       geoapifyKey: key,
       onProvider: (provider) => (cityProvider.value = provider),
-      onFallback: (reason) => {
-        if (import.meta.dev && !saidFallback) {
-          saidFallback = true
-          console.info(`[Ortssuche] Geoapify antwortet nicht (${reason}), Photon springt ein.`)
-        }
+      onFailure: (reason) => {
+        if (import.meta.dev) console.info(`[Ortssuche] Geoapify antwortet nicht (${reason}).`)
       },
     })
   }

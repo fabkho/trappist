@@ -27,7 +27,7 @@ behavior with AI help, Kotlin as a 1:1 port of Swift. The Expo client is archive
 | Auth | Passwordless email code (OTP), later Sign in with Apple and Google | No passwords anywhere |
 | UI | Tailwind v4, Reka UI (accessible primitives), `vaul-vue` (bottom sheets) | Mobile patterns only: tab bar, sheets, 44pt touch targets. Added as screens need them |
 | Map | MapLibre GL JS + free tiles (OpenFreeMap or MapTiler free tier) | Same library family, style and tiles a native app would use. Bounded to Germany initially |
-| Geocoding | Geoapify autocomplete (key `NUXT_PUBLIC_GEOAPIFY_KEY`), Photon as the fallback (city-level only) | Asked while she types in the city field; only the picked city is stored (§7, `web/app/data/cities.ts`) |
+| Geocoding | Geoapify autocomplete (key `NUXT_PUBLIC_GEOAPIFY_KEY`); Photon only without a key, in dev and CI (city-level only) | Asked while she types in the city field; only the picked city is stored (§7, `web/app/data/cities.ts`) |
 | Push | Web Push, sent from a Supabase Edge Function | |
 | Design tokens | `design/tokens.json` → Style Dictionary → Tailwind `@theme` CSS (and Swift) | Never hand-edit generated token files |
 | Fonts | Lora (incl. italic), Poppins via Fontsource, latin subset | Self-hosted, precached |
@@ -310,8 +310,8 @@ The web data layer over this model, and the wizard's resume rule, are described 
 
 - Privacy: minimal data, no ad SDKs, EU region Supabase (Frankfurt), city-level location only.
   The city search sends what she types in the field to Geoapify (an EU company; its imprint names
-  KEPTAGO Ltd, Cyprus) and, as a fallback, to Photon (komoot): the typed text and, as with any
-  request, her IP address; never her name or account. Only the city she picks is stored, and its pin
+  KEPTAGO Ltd, Cyprus), and in production only there (no Photon fallback with a key, #47): the typed
+  text and, as with any request, her IP address; never her name or account. Only the city she picks is stored, and its pin
   is jittered (4.2).
 - Offline in the profile wizard: answers are kept on the device (localStorage, per member) and sent in
   the background, in order, until the database confirms them; "Weiter" never waits on the network,

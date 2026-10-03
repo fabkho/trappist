@@ -317,7 +317,7 @@ test('a reload mid-wizard keeps what she typed, sent or not', async ({ page }) =
   expect((await profileOf(email)).name).toBe('Ida Testerin')
 })
 
-test('the city search names Geoapify, and falls back to Photon when Geoapify fails', async ({
+test('the city search names Geoapify, and never falls back to Photon when Geoapify fails', async ({
   page,
 }) => {
   const geoapify = await stubGeoapify(page)
@@ -344,14 +344,12 @@ test('the city search names Geoapify, and falls back to Photon when Geoapify fai
   await page.waitForTimeout(400) // the field's smooth scroll settling, for the picture
   await page.screenshot({ path: `${SHOTS}/city-results.png` })
 
-  // Geoapify at its daily limit: Photon answers instead (slower, same list).
+  // Geoapify at its daily limit: the search says so; Photon is never asked
+  // (#47: with a key, the privacy policy names Geoapify alone).
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await stubGeoapify(page, { status: 429 })
   const photon = await stubPhoton(page)
   await page.getByTestId('wizardAbout.city').fill('Freibu')
-  await expect(attribution).toHaveText('Ortssuche: © Photon · © OpenStreetMap')
-  await expect(page.getByTestId('wizardAbout.cityResult').first()).toContainText(
-    'Freiburg im Breisgau',
-  )
-  expect(photon).toEqual(['Freibu'])
+  await expect(page.getByText('Die Ortssuche antwortet gerade nicht.', { exact: false })).toBeVisible()
+  expect(photon).toEqual([])
 })

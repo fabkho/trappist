@@ -19,7 +19,7 @@ back and turns refusals into German. Screens never import from here directly —
 | `account.ts` | `createAccount(client)`: delete her account (photo, database, session), export her data as a file. |
 | `notifications.ts` | `createNotificationPrefs(client)`: the three notification toggles. |
 | `admin.ts` | `createAdmin(client)`: the Orga tab (overview, birthdays, weekends, invites, members, reports, ban, Protokoll) and `myRole()`; `inviteLink`, `inviteCodeFromQuery`, `translateAdminError`. |
-| `cities.ts` | `searchCities(query, fetchImpl?, opts)`: city search, Geoapify with Photon as fallback. |
+| `cities.ts` | `searchCities(query, fetchImpl?, opts)`: city search, Geoapify (with a key) or Photon (without). |
 | `checks.ts` | The database's rules, checked on the device before the wizard queues a write. |
 | `draft.ts` | The wizard's draft on the device: per-step answers until the database confirms them. |
 | `saveQueue.ts` | `createSaveQueue`: ordered background writes with retry, backoff, persistence. |
@@ -567,7 +567,7 @@ theme tokens `avatar1`…`avatar6` (`bg-avatar1` … in Tailwind — write the s
 map, Tailwind cannot see a built class name). The fill is `AVATAR_FILLS[fnv1a32(id.toLowerCase()) % 6]`,
 so it never changes with her name and a native port can compute the same one.
 
-## `searchCities(query, fetchImpl?, { limit = 8, signal, geoapifyKey, onFallback, onProvider }?)`
+## `searchCities(query, fetchImpl?, { limit = 8, signal, geoapifyKey, onFailure, onProvider }?)`
 
 Resolves to `Loaded<City[]>`, `City = { name, region, lat, lng }`; pass the picked `City` straight to
 `saveAboutYou`. Under two characters it does not ask; an aborted request (pass the `AbortController`
@@ -580,9 +580,10 @@ of our own places is plan B).
   milliseconds. `region` is the **state** ("Niedersachsen"); two places of one name in one state also
   get their county ("Landkreis Coburg, Bayern"); a city that is its own state (Berlin) has none. Same
   place twice → once. `parseGeoapify(body)` is exported for its tests.
-- **Photon** (`https://photon.komoot.io/api/`) without a key, or when Geoapify fails (an error, a
-  refused key, 429 at the daily limit). `onFallback(reason)` is called then (the store logs it once in
-  dev). Germany's bounding box, `osm_tag` filter for `place:city|town|village`, then only
+- **Photon** (`https://photon.komoot.io/api/`) only without a key (dev, CI). With a key, a failing
+  Geoapify (an error, a refused key, 429 at the daily limit) is **not** handed to Photon: the search
+  reports itself unavailable and `onFailure(reason)` is called (the store logs it in dev). Owner's
+  decision (#47): production names one place-search provider in its privacy policy. Germany's bounding box, `osm_tag` filter for `place:city|town|village`, then only
   `countrycode = DE`, deduplicated by name + region; `region` like "Landkreis Stade, Niedersachsen".
   Slow (seconds), but dev and CI work without a key.
 - `onProvider('geoapify' | 'photon')` names who answered: both ask to be credited under the results
@@ -638,8 +639,8 @@ and one `passStep(step)` per step left. Leaving the last step is the only wait: 
 ## Tests
 
 `web/tests/profile.test.ts` (every call against the stack), `profile-rules.test.ts` (resume rule,
-initials, every German sentence, what is retried), `cities.test.ts` (stub `fetch` for Geoapify, the
-fallback and Photon; `GEOAPIFY_KEY=…` adds one call to the real Geoapify, `PHOTON_LIVE=1` one to the
+initials, every German sentence, what is retried), `cities.test.ts` (stub `fetch` for Geoapify,
+no fallback with a key, and Photon without one; `GEOAPIFY_KEY=…` adds one call to the real Geoapify, `PHOTON_LIVE=1` one to the
 real Photon), `save-queue.test.ts` (order, retry and backoff, a reload, refusals; fake clock),
 `draft.test.ts` (the draft and the device's checks), `privacy.test.ts` (what members see of each
 other, the gate), `members.test.ts` (the map and the sheet through the gate), `connections.test.ts`

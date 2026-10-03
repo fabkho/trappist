@@ -234,20 +234,23 @@ describe('searching through Geoapify (with a key)', () => {
     ['a refused key (401)', async () => new Response('{}', { status: 401 })],
     ['no connection to it', async (): Promise<Response> => { throw new TypeError('fetch failed') }],
     ['a broken answer', async () => new Response('<html>', { status: 200 })],
-  ])('falls back to Photon on %s, and says so once', async (_, geoapify) => {
+  ])('never hands the search to Photon on %s, and says so in German', async (_, geoapify) => {
+    // #47: with a key (production) the privacy policy names Geoapify alone.
     const { fetchImpl, asked } = twoServices(geoapify)
     const reasons: string[] = []
     const providers: string[] = []
     const result = await searchCities('Freiburg', fetchImpl, {
       geoapifyKey: 'test-key',
-      onFallback: (reason) => reasons.push(reason),
+      onFailure: (reason) => reasons.push(reason),
       onProvider: (p) => providers.push(p),
     })
-    expect(asked).toEqual(['geoapify', 'photon'])
-    expect(result.error).toBeNull()
-    expect(result.data!.map((c) => c.name)).toContain('Freiburg im Breisgau')
+    expect(asked).toEqual(['geoapify'])
+    expect(result).toEqual({
+      data: null,
+      error: 'Die Ortssuche antwortet gerade nicht. Bitte versuch es gleich noch einmal.',
+    })
     expect(reasons).toHaveLength(1)
-    expect(providers).toEqual(['photon'])
+    expect(providers).toEqual([])
   })
 
   it('asks Photon straight away without a key', async () => {
@@ -270,9 +273,9 @@ describe('searching through Geoapify (with a key)', () => {
     expect(asked).toEqual(['geoapify'])
   })
 
-  it('says so in German when neither answers', async () => {
+  it('says so in German when Photon does not answer either (no key)', async () => {
     const down = (async () => new Response('', { status: 503 })) as typeof fetch
-    expect(await searchCities('Freiburg', down, { geoapifyKey: 'test-key' })).toEqual({
+    expect(await searchCities('Freiburg', down, { geoapifyKey: null })).toEqual({
       data: null,
       error: 'Die Ortssuche antwortet gerade nicht. Bitte versuch es gleich noch einmal.',
     })
@@ -281,12 +284,12 @@ describe('searching through Geoapify (with a key)', () => {
 
 describe.skipIf(!process.env.GEOAPIFY_KEY)('the real Geoapify (GEOAPIFY_KEY=…)', () => {
   it('finds Freiburg im Breisgau, and only German places', async () => {
-    let fellBack = false
+    let failed = false
     const { data, error } = await searchCities('Freiburg', undefined, {
       geoapifyKey: process.env.GEOAPIFY_KEY,
-      onFallback: () => (fellBack = true),
+      onFailure: () => (failed = true),
     })
-    expect(fellBack).toBe(false)
+    expect(failed).toBe(false)
     expect(error).toBeNull()
     expect(data!.map((c) => c.name)).toContain('Freiburg im Breisgau')
     for (const city of data!) {
