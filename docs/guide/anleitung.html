@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>Trappist auf dein Handy</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      /*
+        The guide wears the app's own clothes: docs/DESIGN.md §2 (cool paper, navy ink,
+        one periwinkle accent), §3 (Lora italic for titles, Poppins for everything else),
+        §4 (8pt rhythm, hairlines, two elevations). The fonts are the app's own files,
+        copied out of web/node_modules/@fontsource into ./fonts — nothing is fetched.
+      */
+      @font-face {
+        font-family: 'Lora';
+        font-style: italic;
+        font-weight: 500;
+        font-display: block;
+        src: url('fonts/lora-latin-500-italic.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Lora';
+        font-style: normal;
+        font-weight: 400;
+        font-display: block;
+        src: url('fonts/lora-latin-400-normal.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Poppins';
+        font-style: normal;
+        font-weight: 400;
+        font-display: block;
+        src: url('fonts/poppins-latin-400-normal.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Poppins';
+        font-style: normal;
+        font-weight: 500;
+        font-display: block;
+        src: url('fonts/poppins-latin-500-normal.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Poppins';
+        font-style: normal;
+        font-weight: 600;
+        font-display: block;
+        src: url('fonts/poppins-latin-600-normal.woff2') format('woff2');
+      }
+
+      :root {
+        --surface: #f7f9fc;
+        --surface-lowest: #ffffff;
+        --surface-low: #f0f3f9;
+        --ink: #262a3a;
+        --ink-muted: #545a6c;
+        --ink-faint: #79839d;
+        --outline: #b6bdce;
+        --accent: #3e5081;
+        --accent-soft: #dce6f2;
+        --on-accent-soft: #32384c;
+      }
+
+      /*
+        A phone-shaped page (100 × 200 mm), not A4: the guide is read in WhatsApp, on a
+        phone, where the viewer fits a page to the screen. On A4 this type would land at
+        about 7 px on a phone; this way it lands at about 15 px. The sheet is taller than
+        9:16 so that a step's words and its picture stand on the same page.
+      */
+      @page {
+        size: 100mm 200mm;
+        margin: 10mm 9mm;
+      }
+
+      html {
+        background: var(--surface);
+      }
+
+      body {
+        margin: 0;
+        background: var(--surface);
+        color: var(--ink);
+        font-family: 'Poppins', system-ui, sans-serif;
+        font-size: 11pt;
+        line-height: 1.45;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      /* On screen the sheet is shown as one tall column, the width of the page. */
+      @media screen {
+        body {
+          max-width: 82mm;
+          margin: 0 auto;
+          padding: 10mm 9mm;
+        }
+      }
+
+      p {
+        margin: 0 0 3mm;
+      }
+
+      strong {
+        font-weight: 600;
+      }
+
+      a {
+        color: var(--accent);
+        word-break: break-word;
+      }
+
+      /* ---------------------------------------------------------------- head */
+
+      .wordmark {
+        font-family: 'Lora', serif;
+        font-style: italic;
+        font-weight: 500;
+        font-size: 22pt;
+        line-height: 1.1;
+        margin: 0 0 2mm;
+      }
+
+      .lead {
+        color: var(--ink-muted);
+      }
+
+      .link-card {
+        background: var(--accent-soft);
+        color: var(--on-accent-soft);
+        border-radius: 4mm;
+        padding: 3.5mm 4mm;
+        margin: 4mm 0 6mm;
+        text-align: center;
+      }
+
+      .link-card .overline {
+        display: block;
+        margin-bottom: 1mm;
+      }
+
+      .link-card .url {
+        font-weight: 600;
+        word-break: break-all;
+      }
+
+      .overline {
+        font-size: 7.5pt;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+
+      /* --------------------------------------------------------------- steps */
+
+      /*
+        Every step starts its own page, the head included: page one is then a cover, which
+        is also the thumbnail WhatsApp shows of the file.
+      */
+      section {
+        break-before: page;
+      }
+
+      h2 {
+        font-family: 'Lora', serif;
+        font-style: italic;
+        font-weight: 500;
+        font-size: 16pt;
+        line-height: 1.25;
+        margin: 1mm 0 3mm;
+        break-after: avoid;
+      }
+
+      h3 {
+        font-family: 'Poppins', sans-serif;
+        font-size: 11pt;
+        font-weight: 600;
+        margin: 5mm 0 2mm;
+        break-after: avoid;
+      }
+
+      /* A line that introduces the picture under it must not be left behind on the page before. */
+      .keep-with-next {
+        break-after: avoid;
+      }
+
+      /* One wizard step per page: its words, then its picture, nothing cut in half. */
+      .profil h3 {
+        break-before: page;
+        margin-top: 0;
+      }
+
+      ol,
+      ul {
+        margin: 0 0 3mm;
+        padding-left: 5mm;
+      }
+
+      li {
+        margin-bottom: 1.5mm;
+      }
+
+      .note {
+        background: var(--surface-lowest);
+        border: 0.2mm solid rgba(182, 189, 206, 0.5);
+        border-radius: 4mm;
+        padding: 3.5mm 4mm;
+        margin: 0 0 4mm;
+        color: var(--ink-muted);
+        font-size: 10pt;
+      }
+
+      .note p:last-child {
+        margin-bottom: 0;
+      }
+
+      .note--accent {
+        background: var(--accent-soft);
+        border-color: transparent;
+        color: var(--on-accent-soft);
+      }
+
+      /* ----------------------------------------------------------- pictures */
+
+      figure {
+        margin: 0 0 4mm;
+        break-inside: avoid;
+        text-align: center;
+      }
+
+      figure img {
+        width: 62mm;
+        display: block;
+        margin: 0 auto 2mm;
+        border-radius: 5mm;
+        border: 0.2mm solid rgba(182, 189, 206, 0.5);
+        box-shadow: 0 1mm 3mm rgba(38, 42, 58, 0.06);
+      }
+
+      figcaption {
+        font-size: 9pt;
+        color: var(--ink-faint);
+      }
+
+      /*
+        The two install screens cannot be photographed by a robot (they are Safari's and
+        Chrome's own menus), so they stand here as marked gaps until the owner drops a
+        phone screenshot into img/ — see docs/guide/README.md.
+      */
+      .placeholder {
+        background: var(--accent-soft);
+        border-radius: 5mm;
+        padding: 6mm 5mm;
+        margin: 0 0 4mm;
+        text-align: center;
+        color: var(--on-accent-soft);
+        break-inside: avoid;
+      }
+
+      .placeholder .overline {
+        display: block;
+        margin-bottom: 2mm;
+      }
+
+      .placeholder .what {
+        font-weight: 500;
+      }
+
+      .placeholder .file {
+        display: block;
+        margin-top: 2mm;
+        font-size: 8.5pt;
+        color: var(--ink-muted);
+      }
+
+      /* ----------------------------------------------------------------- end */
+
+      .help p {
+        margin-bottom: 3mm;
+      }
+
+      .signature {
+        margin-top: 6mm;
+        padding-top: 3mm;
+        border-top: 0.2mm solid rgba(182, 189, 206, 0.5);
+        font-size: 9pt;
+        color: var(--ink-faint);
+        text-align: center;
+      }
+    </style>
+  </head>
+
+  <body>
+    <header>
+      <h1 class="wordmark">Trappist auf dein Handy</h1>
+      <p class="lead">
+        Trappist ist unsere kleine App für die Bücher-Wochenenden: eine Karte mit den anderen,
+        ihre Lieblingsbücher, und ein Platz zum Schreiben. Sie kommt nicht aus dem App Store —
+        du legst sie dir selbst auf den Home-Bildschirm. Das dauert fünf Minuten.
+      </p>
+      <p class="lead">Du brauchst den Link und deinen Einladungscode von Nina.</p>
+      <div class="link-card">
+        <span class="overline">Der Link</span>
+        <span class="url">app.bookretreats-with-nina.com</span>
+      </div>
+    </header>
+
+    <section>
+      <span class="overline">Schritt 1</span>
+      <h2>Den Link im richtigen Browser öffnen</h2>
+      <p>
+        <strong>iPhone:</strong> in <strong>Safari</strong> öffnen. Tippst du den Link in Instagram
+        oder WhatsApp an, geht er oft im kleinen Browser dieser App auf — dort lässt sich Trappist
+        nicht einrichten. Tipp dann auf die drei Punkte und wähle <strong>„In Safari öffnen“</strong>.
+      </p>
+      <p>
+        <strong>Android:</strong> in <strong>Chrome</strong> öffnen, auch hier nicht im Browser von
+        Instagram oder WhatsApp. Dort heißt es meist <strong>„In Chrome öffnen“</strong>.
+      </p>
+      <div class="placeholder" data-shot="img/20-in-safari-oeffnen.png">
+        <span class="overline">Screenshot folgt</span>
+        <span class="what">„In Safari öffnen“ aus dem Browser von WhatsApp heraus</span>
+        <span class="file">img/20-in-safari-oeffnen.png</span>
+      </div>
+    </section>
+
+    <section>
+      <span class="overline">Schritt 2</span>
+      <h2>Zuerst auf den Home-Bildschirm legen</h2>
+      <div class="note note--accent">
+        <p>
+          Mach das, <strong>bevor</strong> du dich anmeldest. Auf dem iPhone ist die App vom
+          Home-Bildschirm eine eigene kleine Welt: sie merkt sich ihre Anmeldung getrennt von
+          Safari. Wer sich erst in Safari anmeldet und die App danach hinzufügt, meldet sich dort
+          noch einmal an — mit einem zweiten Code.
+        </p>
+      </div>
+
+      <h3>iPhone, in Safari</h3>
+      <ol>
+        <li>Unten in der Mitte auf das <strong>Teilen-Symbol</strong> (Quadrat mit Pfeil nach oben).</li>
+        <li>In der Liste nach unten zu <strong>„Zum Home-Bildschirm“</strong>.</li>
+        <li>Oben rechts auf <strong>„Hinzufügen“</strong>.</li>
+      </ol>
+      <div class="placeholder" data-shot="img/21-zum-home-bildschirm.png">
+        <span class="overline">Screenshot folgt</span>
+        <span class="what">Safari → Teilen → „Zum Home-Bildschirm“</span>
+        <span class="file">img/21-zum-home-bildschirm.png</span>
+      </div>
+
+      <h3>Android, in Chrome</h3>
+      <ol>
+        <li>Oben rechts auf das <strong>Menü</strong> (drei Punkte untereinander).</li>
+        <li>
+          <strong>„App installieren“</strong> — je nach Handy heißt es
+          <strong>„Zum Startbildschirm hinzufügen“</strong>.
+        </li>
+        <li>Bestätigen, fertig.</li>
+      </ol>
+      <div class="placeholder" data-shot="img/22-app-installieren.png">
+        <span class="overline">Screenshot folgt</span>
+        <span class="what">Chrome → Menü → „App installieren“</span>
+        <span class="file">img/22-app-installieren.png</span>
+      </div>
+
+      <p>
+        Trappist liegt jetzt als rundes Symbol zwischen deinen anderen Apps.
+        <strong>Von dort aus machst du weiter</strong>, nicht mehr im Browser.
+      </p>
+    </section>
+
+    <section>
+      <span class="overline">Schritt 3</span>
+      <h2>Anmelden</h2>
+      <p>Öffne Trappist über das Symbol auf dem Home-Bildschirm.</p>
+      <p>
+        <strong>Deine E-Mail-Adresse eingeben</strong> und auf <strong>„Weiter“</strong> tippen.
+        Ein Passwort gibt es nicht — du bekommst jedes Mal einen Code per E-Mail.
+      </p>
+      <figure>
+        <img src="img/01-anmelden.png" alt="Die Anmeldung mit dem Feld für die E-Mail-Adresse" />
+        <figcaption>Deine Adresse, dann „Weiter“.</figcaption>
+      </figure>
+
+      <p>
+        <strong>Einladungscode eintragen.</strong> Weil deine Adresse noch kein Konto hat, fragt
+        Trappist nach dem Code von Nina. Setz darunter das Häkchen bei der Datenschutzerklärung —
+        ein Tipp auf das Wort öffnet sie. Dann <strong>„Code anfordern“</strong>.
+      </p>
+      <figure>
+        <img
+          src="img/02-einladungscode.png"
+          alt="Der Einladungscode und das Häkchen bei der Datenschutzerklärung"
+        />
+        <figcaption>Dein Code steht auf der Einladung.</figcaption>
+      </figure>
+
+      <p>
+        <strong>Den sechsstelligen Code eingeben.</strong> Er kommt per E-Mail von
+        <strong>Trappist &lt;login@bookretreats-with-nina.com&gt;</strong>. Tipp die sechs Ziffern
+        ein — sobald die letzte steht, geht es von allein weiter.
+      </p>
+      <figure>
+        <img src="img/03-code.png" alt="Die sechs Felder für den Code aus der E-Mail" />
+        <figcaption>Der Code gilt eine Stunde.</figcaption>
+      </figure>
+      <div class="note">
+        <p>
+          Keine E-Mail da? Schau im Spam-Ordner. Nach einer Minute kannst du unten
+          <strong>„Code noch einmal senden“</strong> antippen. Vertippt bei der Adresse?
+          <strong>„Andere E-Mail“</strong> bringt dich zurück.
+        </p>
+      </div>
+    </section>
+
+    <section class="profil">
+      <span class="overline">Schritt 4</span>
+      <h2>Dein Profil, in sechs Schritten</h2>
+      <p>
+        Danach führt dich die App durch dein Profil. Die Karte geht auf, sobald es steht. Oben
+        siehst du immer, wo du bist („Schritt 3 von 6“), mit dem Pfeil links kommst du zurück.
+      </p>
+      <div class="note note--accent">
+        <p>
+          Nichts davon ist für immer: Alles, was du hier einträgst, kannst du später in deinem
+          Profil unter <strong>„Bearbeiten“</strong> ändern.
+        </p>
+      </div>
+      <p>Auf den nächsten Seiten steht jeder Schritt einzeln.</p>
+
+      <h3>1 · Über dich</h3>
+      <p>
+        Name, Geburtstag, Wohnort. Den Ort tippst du an und wählst ihn aus der Liste. Gespeichert
+        wird <strong>nur der Ort</strong>, und dein Punkt sitzt auf der Karte ein Stück daneben.
+        Dein Geburtsdatum sieht <strong>nur die Orga</strong>, die anderen sehen dein Alter.
+      </p>
+      <figure>
+        <img src="img/04-ueber-dich.png" alt="Schritt 1: Name, Geburtstag und Wohnort" />
+      </figure>
+
+      <h3>2 · Dein Foto</h3>
+      <p>
+        Darf sein, muss nicht. Mit <strong>„Foto wählen“</strong> suchst du ein Bild aus und
+        schiebst den Ausschnitt zurecht; mit <strong>„Überspringen“</strong> stehen deine Initialen
+        für dich. Ändern kannst du es jederzeit.
+      </p>
+      <figure>
+        <img src="img/05-foto.png" alt="Schritt 2: das Foto, oder die Initialen" />
+      </figure>
+
+      <h3>3 · Wochenenden und Genres</h3>
+      <p>Tipp die Wochenenden an, auf denen du warst — mindestens eins.</p>
+      <figure>
+        <img src="img/06-wochenenden-genres.png" alt="Schritt 3: die Wochenenden zum Antippen" />
+      </figure>
+      <p class="keep-with-next">Weiter unten auf der Seite: bis zu drei Lieblingsgenres.</p>
+      <figure>
+        <img src="img/07-genres.png" alt="Schritt 3: die Genres, bis zu drei" />
+      </figure>
+
+      <h3>4 · Deine Top 3</h3>
+      <p>
+        Die Bücher, die du allen in die Hand drücken würdest. Eins reicht für den Anfang, die
+        Autorin ist freiwillig.
+      </p>
+      <figure>
+        <img src="img/08-top-3.png" alt="Schritt 4: Titel und Autorin deiner Lieblingsbücher" />
+      </figure>
+
+      <h3>5 · Nicht meins</h3>
+      <p>
+        Bis zu drei Bücher, mit denen du nichts anfangen konntest. Darf auch leer bleiben — dafür
+        ist <strong>„Überspringen“</strong> da.
+      </p>
+      <figure>
+        <img src="img/09-nicht-meins.png" alt="Schritt 5: Nicht meins" />
+      </figure>
+
+      <h3>6 · Über mich</h3>
+      <p>
+        Ein paar Sätze, die die anderen über dich lesen. Dann unten auf
+        <strong>„Fertig“</strong>.
+      </p>
+      <figure>
+        <img src="img/10-ueber-mich.png" alt="Schritt 6: ein paar Sätze über dich" />
+      </figure>
+
+      <h3>Fertig</h3>
+      <p>
+        Du siehst deine eigene Karte, so wie die anderen sie sehen. Mit
+        <strong>„Zur Karte“</strong> bist du drin.
+      </p>
+      <figure>
+        <img src="img/11-fertig.png" alt="Der letzte Schritt: Dein Profil steht" />
+      </figure>
+    </section>
+
+    <section class="help">
+      <span class="overline">Hilfe</span>
+      <h2>Wenn etwas klemmt</h2>
+      <p>
+        <strong>Der Code kommt nicht an.</strong> Schau im Spam-Ordner nach einer Mail von
+        Trappist &lt;login@bookretreats-with-nina.com&gt;. Warte eine Minute, dann kannst du unten
+        „Code noch einmal senden“ antippen. Er gilt eine Stunde; danach forderst du einen neuen an.
+      </p>
+      <p>
+        <strong>Falsche E-Mail-Adresse eingegeben.</strong> Tipp auf „Andere E-Mail“ und fang noch
+        einmal an. Es ist nichts passiert, und dein Einladungscode ist nicht verbraucht.
+      </p>
+      <p>
+        <strong>Die App fragt wieder nach einem Code.</strong> Dann bist du im Browser statt in der
+        App vom Home-Bildschirm. Schließ den Browser und öffne Trappist über das Symbol.
+      </p>
+      <p>
+        <strong>Alles andere:</strong> schreib Nina —
+        <a href="mailto:keepupwithnina@web.de">keepupwithnina@web.de</a>.
+      </p>
+      <p class="signature">Trappist · nur für uns · bookretreats-with-nina.com</p>
+    </section>
+  </body>
+</html>
