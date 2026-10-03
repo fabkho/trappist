@@ -741,6 +741,178 @@ Flow: `web/e2e/settings.spec.ts` (from settings, offline; from sign-up; signed o
 `web/tests/legal.test.ts` (the Markdown reader, the documents)
 - [x] Web  - [ ] iOS  - [ ] Android
 
+## Orga (core)
+
+The admin area (spec 4.6; #23 entry, #25, #26; prototype `proto-orga`, variant C "Liste" with variant A's tiles as
+the head of the Übersicht). Every screen is a pushed screen inside the tab frame (Orga active), back chevron in the
+nav bar; on a wide screen the column is centred, there is no desktop design. Everything comes from `createAdmin`
+(`app/data/admin.ts`) through `stores/orga.ts`; the database refuses anybody but an admin ("Das kann nur die Orga.").
+Admins never read chats: nothing on these screens shows a message. Wording: `copy/orga.ts`. Rows are the
+Einstellungen rows (56 high, icon in `inkMuted`, a `surfaceLow` band between rows, chevron in `inkFaint` on rows
+that lead somewhere, counts trailing in `inkFaint`, the open-reports count as the `accent` pill). Geburtstage,
+Wochenenden and Einladungen are the "Orga (content)" screens; the Übersicht links to them.
+
+### Orga-Tab  (web: `components/shell/ShellTabBar.vue`, `middleware/auth.global.ts`, `stores/orga.ts`)
+Purpose: the 4th tab, for admins only, and the guard on `/orga/**`.
+Role: `my_role()` → `{ isAdmin, isHost }`, read once per signed-in member by the route middleware next to the profile
+(`useOrgaStore().ensureRole()`), emptied on sign-out and when another member signs in. A failed read counts as no
+admin (no tab, `/orga` closed) and is read again on the next navigation. Admin and host are set in the SQL editor;
+there is no "Zur Orga machen" in the app.
+Tab bar: admins get a 4th item "ORGA" (clipboard-with-check icon) after Profil; members keep three. Never locked by
+the profile gate. Its dot (`accent`, like Inbox's) shows while a report is open (`overview.reportsOpen`, read again
+on every tab change); then the tab is announced "Orga, offene Meldungen".
+Gate rules (added to "Tab bar and the profile gate"):
+- `/orga` and `/orga/**`: an admin goes through, with or without a profile; anybody else → `/karte` (replace)
+- signed in on `/`, `/sign-in`, `/sign-up`, `/verify`: an admin whose profile is not complete → `/orga` (instead of the
+  wizard); everybody else as before. Karte and Inbox stay locked for her as for anyone without a profile.
+- a banned member (her old token refused, the profile load answers "Dein Konto ist gesperrt. Wende dich bitte an die
+  Organisatorin.") is signed out on her next navigation → `/sign-in`, which shows that sentence in its banner
+IDs: `tabs.orga`, `tabs.orgaDot`, `signIn.error`
+Flow: `web/e2e/orga-core.spec.ts` (a member: no tab, `/orga` → Karte; `orga@trappist.local`: `/` → Übersicht)
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Übersicht  (web: `app/pages/orga/index.vue`, `components/orga/core/*`)
+Purpose: the Orga tab's root: what is going on, and the way into every section.
+States: loading (five grey 56-high blocks) · could not be loaded (banner with the sentence, "Erneut laden") · content
+(read again each time the screen opens; what is there stays while it reads)
+Head: the large title "Orga" and under it today ("Samstag, 3. Oktober"). Then the tiles (variant A):
+- two half-width tiles: Mitglieder (the count of complete profiles in large Lora, "Mitglieder", up to three faces of
+  who joined in the last seven days and "<n> neu") → `/orga/mitglieder`; offene Meldungen (`accentSoft` while one is
+  open, else `surfaceLow`; the count, "offene Meldung(en)", "neueste heute, 09:33" or "nichts offen") → `/orga/meldungen`
+- "Geburtstag heute" (cake, today's date): each member whose birthday it is (complete, not banned), the first with a
+  56 face, name in Lora, "wird 39 · Hamburg" and, for the host only, a full-width "Gratulieren"; any further one on a
+  line of her own with a secondary "Gratulieren". The face and name → her member page. Nobody: "Heute hat niemand
+  Geburtstag." At the foot on `surfaceLow`: "Diese Woche" and up to three faces with "So, 4." (the six days after
+  today), or "Keine weiteren in den nächsten sechs Tagen." → `/orga/geburtstage`
+- "Nächstes Wochenende": "in 17 Tagen" / "morgen" / "läuft gerade", the title in Lora, "20.–28. Oktober 2026 ·
+  <Ort>", up to five faces of who is linked and "<n> dabei"; none planned: "Gerade ist kein Wochenende geplant."
+  → `/orga/wochenenden`
+Then the groups (variant C):
+- Kreis: Mitglieder (count) → `/orga/mitglieder`; Neu diese Woche (count) → `?ansicht=neu`; Profil unvollständig
+  (count; members, not admins, still in the wizard) → `?ansicht=unvollstaendig`; Gesperrt (count) →
+  `?ansicht=gesperrt`; Geburtstage ("<n> diese Woche", today included) → `/orga/geburtstage`
+- Wochenenden: the next one (title, dates · "<n> dabei") and "Alle Wochenenden" → `/orga/wochenenden`
+- Einladungen: Codes "<n> aktiv" (not revoked, not expired, not used up) → `/orga/einladungen`
+- Sicherheit: Meldungen (the `accent` count pill while one is open) → `/orga/meldungen`; Protokoll ("Zuletzt: Nina,
+  heute, 15:42" or "Noch nichts eingetragen") → `/orga/protokoll`
+"Gratulieren" (host only) → the conversation she already has with that member, else `chat.hostOpen(memberId)` opens one
+(starts with "Die Gastgeberin hat dieses Gespräch begonnen.") → `/inbox/<id>`. Refused: the chat layer's sentence in
+`error` under the tile ("Diesem Mitglied kannst du gerade nicht schreiben.", …).
+Counts come from `admin.overview()`; faces from `admin.members()`, `admin.weekendAttendees()`; the newest report from
+`admin.reports()`, the last line from `admin.logEntries({ limit: 1 })`.
+IDs: `orga.screen` (`data-status`), `orga.date`, `orga.loading`, `orga.loadError`, `orga.retry`, `orga.tileMembers`,
+`orga.membersCount`, `orga.membersNew`, `orga.tileReports`, `orga.reportsCount`, `orga.birthdayTile`, `orga.birthday`,
+`orga.birthdayMember`, `orga.birthdayName`, `orga.congratulate`, `orga.noBirthday`, `orga.writeError`,
+`orga.birthdaysWeek`, `orga.tileWeekend`, `orga.weekendTitle`, `orga.weekendAttendees`, `orga.rowMembers`,
+`orga.rowNew`, `orga.rowIncomplete`, `orga.rowBanned`, `orga.rowBirthdays`, `orga.rowNextWeekend`, `orga.rowWeekends`,
+`orga.rowInvites`, `orga.invitesActive`, `orga.rowReports`, `orga.rowLog`
+Flow: `web/e2e/orga-core.spec.ts` (Nina: the counts, a fixture member's birthday today, "Gratulieren" opens a host
+conversation; `orga@trappist.local`: no "Gratulieren")
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Mitglieder  (web: `app/pages/orga/mitglieder/index.vue`, `[id].vue`, `components/orga/core/CoreBanSheet.vue`)
+Purpose: find a member, see what only the Orga sees, write to her (host), ban and unban (#25).
+List: a search field ("Suchen"; name, address, city; asks a quarter second after the last keystroke) and a segmented
+choice Alle · Unvollständig · Orga · Gesperrt (a radio group; the arrow keys move). The choice is in the address
+(`?ansicht=unvollstaendig|orga|gesperrt`; `?ansicht=neu` is "Alle" joined in the last seven days, labelled "Neu diese
+Woche", with "Alle" under it to leave). One card of rows, by name: face, name in Lora (an admin without a name: her
+address, upright), city (or her address), and on the right: "Gastgeberin" (`accentSoft`) or "Orga", "gesperrt"
+(`errorSoft`) or "unvollständig". Under the card "<n> Mitglieder"; with a search "Treffer" and the count above.
+"Alle" is everybody not banned. Empty: "Niemand passt zu „…“." / "Niemand ist gesperrt." / "Alle haben ihr Profil
+fertig." / "Diese Woche ist niemand dazugekommen.". A banned row is dimmed. A row → `/orga/mitglieder/<id>`.
+Member (back → the list): a card with her face (56; greyed when banned), name, "<Alter> · <Stadt>" or "Profil
+unvollständig", the badges. Then:
+- banned: "Sperre": Gesperrt seit (date, lock in `error`), Von (who), Grund (if given), "Sperre aufheben" (accent);
+  note "Mit <address> kann sich niemand neu anmelden, solange die Sperre gilt." "Sperre aufheben" → `unban` (the row
+  reads "Sperre wird aufgehoben" meanwhile) → the page shows her unbanned; she may sign in again, is back on the map
+  and in the inboxes. Refused: the sentence under the card.
+- not banned, for the host only and only for a complete member who is not herself: "Kontakt": "Nachricht schreiben"
+  and, on her birthday, "Zum Geburtstag gratulieren" → as "Gratulieren" on the Übersicht (`/inbox/<id>`)
+- "Konto": E-Mail (her address), Mitglied seit, Einladung (code, its label), Geburtstag (full date or "fehlt"), Rolle
+  ("Mitglied", "Orga", "Orga · Gastgeberin"), Meldungen über sie ("keine", "2", "2, 1 offen"; with reports →
+  `/orga/meldungen?mitglied=<id>`); note "Geburtstag und E-Mail sieht nur die Orga."
+- "Profil": "Es fehlen noch: Geburtsdatum, Wohnort, …." while she is in the wizard; her profile in the Kacheln
+  (`ProfileBody`: Wochenenden, Lieblingsgenres, Nicht meins, Top 3, Über mich), dimmed when banned; nothing filled in:
+  "Sie hat noch nichts von ihrem Profil ausgefüllt."
+- at the foot, alone, in `error`: "<Vorname> sperren", under it "Sperrt das Konto und die E-Mail-Adresse. Lässt sich
+  jederzeit aufheben."
+The ban question (a card at the bottom over the dim, like the block question): the lock on `errorSoft`, "<Vorname>
+sperren?", "Ihr Konto wird gesperrt: <Vorname> kann sich nicht mehr anmelden und verschwindet von der Karte und aus
+allen Inboxen. Ihre Daten bleiben erhalten.", "Ihre Adresse <address> wird für neue Anmeldungen blockiert.", "Du kannst
+die Sperre jederzeit aufheben.", the field "Grund (freiwillig)" (hint "Nur die Orga sieht ihn. Höchstens 500
+Zeichen."), "Abbrechen" (secondary) and "Sperren" (`error`, busy while sent). Esc, a tap on the dim or "Abbrechen"
+close it. "Sperren" waits for the database: banned → the card closes, the page shows the ban. Refused: the sentence in
+a banner in the card, the card stays: "Du kannst dich nicht selbst sperren." · "Die Gastgeberin kann nicht gesperrt
+werden." · "Die letzte Organisatorin kann nicht gesperrt werden." · "Der Grund darf höchstens 500 Zeichen lang sein."
+(The button is offered for everybody; the database decides.) Settle animation as the safety sheet (Reduce Motion: a fade).
+What a ban does (database): signed out everywhere, every request with her old token refused, invisible to everyone at
+once (map, sheet, inbox, chats), her address refused at sign-up; nothing is deleted. Her next screen signs her out
+(see Orga-Tab), a new code is refused at "Verify" with "Dein Konto ist gesperrt. Wende dich bitte an die Organisatorin."
+IDs: `orgaMembers.screen` (`data-status`, `data-view`), `orgaMembers.search`, `orgaMembers.filter`,
+`orgaMembers.filter.all|incomplete|admin|banned`, `orgaMembers.list`, `orgaMembers.row` (`data-member-id`),
+`orgaMembers.name`, `orgaMembers.badgeHost`, `orgaMembers.badgeAdmin`, `orgaMembers.badgeBanned`,
+`orgaMembers.badgeIncomplete`, `orgaMembers.empty`, `orgaMembers.showAll`, `orgaMembers.loading`,
+`orgaMembers.loadError`, `orgaMembers.retry`; `orgaMember.screen` (`data-status`), `orgaMember.name`,
+`orgaMember.meta`, `orgaMember.badgeHost`, `orgaMember.badgeBanned`, `orgaMember.ban`, `orgaMember.bannedAt`,
+`orgaMember.bannedBy`, `orgaMember.banReason`, `orgaMember.unban`, `orgaMember.unbanError`, `orgaMember.write`,
+`orgaMember.congratulate`, `orgaMember.writeError`, `orgaMember.account`, `orgaMember.email`, `orgaMember.joined`,
+`orgaMember.invite`, `orgaMember.birthday`, `orgaMember.role`, `orgaMember.reportsRow`, `orgaMember.reports`,
+`orgaMember.profile`, `orgaMember.missing`, `orgaMember.banStart`; `orgaBan.sheet`, `orgaBan.title`,
+`orgaBan.account`, `orgaBan.email`, `orgaBan.reason`, `orgaBan.error`, `orgaBan.cancel`, `orgaBan.confirm`
+Flow: `web/e2e/orga-core.spec.ts` (search and filters; a fixture member banned: gone from another member's map,
+signed out on her phone, her code refused, her address blocked; unbanned: all back; herself and the host refused)
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Meldungen  (web: `app/pages/orga/meldungen/index.vue`, `[id].vue`)
+Purpose: the reports queue and one report (#26). The chat behind a report stays private, also for the Orga.
+List: segmented Offen · Erledigt with their counts (in the address: `?status=erledigt`). One card of rows, newest
+first: the reported member's face and name in Lora, when ("heute", "gestern", "1. Okt."), and "<Grund> · von
+<Vorname>" ("von anonym" once the reporter deleted her account); done ones "Erledigt von <Vorname>, <wann>". Under
+the card: "Den Chat dahinter kann niemand lesen, auch die Orga nicht." `?mitglied=<id>` (from her member page)
+narrows it to her, with "Meldungen über <Name>" and "Alle Meldungen zeigen". Empty: "Nichts offen" / "Wenn ein
+Mitglied jemanden meldet, steht es hier." · "Noch nichts erledigt" / "Erledigte Meldungen bleiben hier stehen, mit
+Namen und Datum." A row → `/orga/meldungen/<id>`.
+Report (back → the list): the reported member (face, name, "gesperrt" when she is) and "Profil ansehen" →
+`/orga/mitglieder/<id>`, note "Erste Meldung über <Vorname>" / "<n> Meldungen über <Vorname>"; when done, "Ergebnis":
+"Erledigt", "von <Name> · heute, 15:41" (and "<Vorname> ist gesperrt. Ihre Daten bleiben erhalten." if she is);
+"Meldung": Grund, Gemeldet von (her full name, or "anonym" with "Die Melderin hat ihr Konto gelöscht."), Zeitpunkt;
+"Notiz": her note (or "Ohne Notiz."), then the lock and "Aus einem Chat gemeldet" + "Der Chat bleibt privat. Niemand
+kann ihn öffnen, auch die Orga nicht." (or "Über das Profil gemeldet" + "Die Orga sieht nur den Grund und die Notiz.").
+Open: "Erledigt" (primary) with "Wird mit deinem Namen und dem Datum abgelegt." → optimistic: the Ergebnis with her
+name (or her address without a profile) and now shows at once, the button goes; refused → back, the sentence in a
+banner. Then "Nachricht an <Vorname>" (tertiary, host only, not for a banned member) → her conversation or `hostOpen`
+→ `/inbox/<id>`; "<Vorname> sperren" (`error`, not when she is banned) → the ban question (above). A ban does not
+close the report.
+IDs: `orgaReports.screen` (`data-status`, `data-segment`), `orgaReports.segment`, `orgaReports.segment.open|resolved`,
+`orgaReports.about`, `orgaReports.showAll`, `orgaReports.list`, `orgaReports.row` (`data-report-id`),
+`orgaReports.name`, `orgaReports.when`, `orgaReports.sub`, `orgaReports.empty`, `orgaReports.loading`,
+`orgaReports.loadError`, `orgaReports.retry`; `orgaReport.screen` (`data-status`, `data-resolved`),
+`orgaReport.reported`, `orgaReport.bannedBadge`, `orgaReport.viewProfile`, `orgaReport.result`,
+`orgaReport.resolved`, `orgaReport.reason`, `orgaReport.reporter`, `orgaReport.at`, `orgaReport.note`,
+`orgaReport.origin`, `orgaReport.originTitle`, `orgaReport.privacy`, `orgaReport.resolve`, `orgaReport.resolveError`,
+`orgaReport.write`, `orgaReport.writeError`, `orgaReport.ban`
+Flow: `web/e2e/orga-core.spec.ts` (a report from a chat shows no message of it; a deleted reporter reads "anonym";
+"Erledigt" stores Nina and the time)
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Protokoll  (web: `app/pages/orga/protokoll.vue`)
+Purpose: what the Orga changed (#26). The database writes each line; reading is not logged; no member's words in it.
+Content: newest first, grouped by month ("Oktober 2026"), each line an icon and "<Vorname> <was>" (her first name in
+Lora, else her address, else "Jemand") with "heute, 15:41" under it (`LOG_ACTIONS`): `weekend_created` hat „…“
+angelegt · `weekend_updated` hat „…“ bearbeitet · `weekend_retired` hat „…“ ausgeblendet · `weekend_restored` hat „…“
+wieder eingeblendet · `invite_created` hat den Code … erstellt · `invite_revoked` hat den Code … widerrufen ·
+`member_banned` hat … gesperrt (with "· Grund: …") · `member_unbanned` hat die Sperre von … aufgehoben ·
+`report_resolved` hat eine Meldung über … als erledigt markiert. The target as it was named then; gone: "ein
+gelöschtes Mitglied". A ban or unban line → the member, a resolved report → the report. 50 lines a page; "Ältere
+laden" while a full page came back (the page before the oldest line). Under it: "Hier steht, was die Orga tut. Was
+Mitglieder einander schreiben, steht nie darin." Empty: "Noch nichts eingetragen" / "Sobald die Orga etwas ändert,
+steht es hier."
+IDs: `orgaLog.screen` (`data-status`), `orgaLog.list`, `orgaLog.month`, `orgaLog.entry` (`data-action`),
+`orgaLog.text`, `orgaLog.when`, `orgaLog.more`, `orgaLog.moreError`, `orgaLog.caption`, `orgaLog.empty`,
+`orgaLog.loading`, `orgaLog.loadError`, `orgaLog.retry`
+Flow: `web/e2e/orga-core.spec.ts` (the ban with its reason, the unban and the resolved report)
+- [x] Web  - [ ] iOS  - [ ] Android
+
 ## Profil-Assistent
 
 The first-run profile wizard (#7, #8, #9) and its edit mode. Six steps and a done screen at
