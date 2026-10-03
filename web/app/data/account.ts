@@ -1,0 +1,189 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { done, failed, loaded, refusedWith, type Done, type Loaded } from './result'
+import { avatarPath, translateProfileError } from './profile'
+
+// -------------------------------------------------------------------- types
+
+/**
+ * Everything the database holds about her (#21), as `export_my_data()` returns
+ * it: format `trappist-export-1`. Timestamps are ISO strings. Other members
+ * appear only by id and name (connections, conversations, blocks); a number
+ * another member shared with her is left out (`body: null`), reports are not
+ * part of it, and a request of hers that was declined reads `requested`.
+ */
+export type DataExport = {
+  format: 'trappist-export-1'
+  exported_at: string
+  account: {
+    id: string
+    email: string
+    role: 'member' | 'admin'
+    created_at: string
+    terms_accepted_at: string
+    invite: { code: string; label: string | null } | null
+  }
+  profile: {
+    name: string | null
+    birth_year: number | null
+    city: string | null
+    lat: number | null
+    lng: number | null
+    genres: string[]
+    genre_other: string | null
+    bio: string | null
+    avatar_path: string | null
+    wizard_step: string | null
+    completed_at: string | null
+    created_at: string
+    updated_at: string
+  }
+  books: Array<{
+    kind: 'top' | 'hate'
+    position: number
+    title: string
+    author: string | null
+    created_at: string
+    updated_at: string
+  }>
+  weekends: Array<{ title: string; starts_on: string; ends_on: string; location: string | null }>
+  connections: Array<{
+    member_id: string
+    member_name: string | null
+    state: 'requested' | 'incoming' | 'connected' | 'declined'
+    requested_by_me: boolean
+    created_at: string
+    responded_at: string | null
+  }>
+  conversations: Array<{
+    conversation_id: string
+    /** Null when the other member deleted her account. */
+    member_id: string | null
+    member_name: string | null
+    created_at: string
+    messages: Array<{
+      from_me: boolean
+      kind: 'text' | 'phone_share' | 'system'
+      /** Null for a number another member shared with her. */
+      body: string | null
+      created_at: string
+      read_at: string | null
+    }>
+  }>
+  phone: string | null
+  blocks: Array<{ member_id: string; member_name: string | null; created_at: string }>
+  notification_prefs: { requests: boolean; messages: boolean; accepts: boolean; updated_at: string | null }
+}
+
+/** The export, ready to offer as a download: the document, its text and a file name. */
+export type ExportFile = {
+  data: DataExport
+  /** Pretty-printed JSON, what goes into the file. */
+  json: string
+  /** `trappist-daten-YYYY-MM-DD.json`, the day in Germany. */
+  filename: string
+  mimeType: 'application/json'
+}
+
+// ------------------------------------------------------------- German errors
+
+const RULES: Array<{ match: string; sentence: string }> = [
+  {
+    match: 'account_last_admin',
+    sentence:
+      'Du bist die einzige Organisatorin. Mach zuerst eine andere zur Admin, dann kannst du dein Konto löschen.',
+  },
+]
+
+/** German sentence for a refusal from the account functions. */
+export function translateAccountError(message: string): string {
+  const m = message.toLowerCase()
+  return RULES.find((r) => m.includes(r.match))?.sentence ?? translateProfileError(message)
+}
+
+/** The keys `translateAccountError` knows, for tests and parity docs. */
+export const ACCOUNT_ERROR_KEYS = RULES.map((r) => r.match)
+
+// ----------------------------------------------------------------- helpers
+
+/** The export's file name for a day: `trappist-daten-2026-12-01.json`, the date in Germany. */
+export function exportFilename(at: Date = new Date()): string {
+  // en-CA writes dates as YYYY-MM-DD.
+  const day = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Berlin',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(at)
+  return `trappist-daten-${day}.json`
+}
+
+// ----------------------------------------------------------------- the calls
+
+/**
+ * Her account itself (spec 4.5, #21): deleting it and exporting her data.
+ * Framework-free like `createProfile`; the database holds every rule.
+ */
+export function createAccount(client: SupabaseClient) {
+  return {
+    /**
+     * Deletes her account for good, then signs this device out.
+     *
+     * 1. Her photo goes first, through the Storage API (the database may not
+     *    delete storage objects itself; a row deleted in SQL would leave the
+     *    file behind): everything in her `avatars/{id}/` folder.
+     * 2. `delete_my_account()`: her auth user and everything that hangs off it.
+     *    Her messages stay for the members she wrote to, anonymised.
+     * 3. A local sign-out: the session died with the user on the server.
+     *
+     * Refused only for the last admin (and when offline); then nothing is
+     * deleted except the photo, and the profile no longer points at it.
+     * On success supabase-js reports `SIGNED_OUT` like after "Abmelden".
+     */
+    async deleteAccount(): Promise<Done> {
+      const { data: auth, error: userError } = await client.auth.getUser()
+      if (!auth.user) {
+        // No session on this device reads as signed out; anything else (offline) as itself.
+        const signedOut = !userError || /session missing/i.test(userError.message)
+        return refusedWith(translateAccountError(signedOut ? 'not_signed_in' : userError.message))
+      }
+      const id = auth.user.id
+
+      const avatars = client.storage.from('avatars')
+      const { data: objects, error: listError } = await avatars.list(id)
+      if (listError) return refusedWith(translateAccountError(listError.message))
+      const paths = [...new Set([avatarPath(id), ...(objects ?? []).map((o) => `${id}/${o.name}`)])]
+      const { error: removeError } = await avatars.remove(paths)
+      if (removeError) return refusedWith(translateAccountError(removeError.message))
+
+      const { error } = await client.rpc('delete_my_account')
+      if (error) {
+        // The photo is gone; the profile must not keep pointing at it.
+        await client.from('profiles').update({ avatar_path: null }).eq('id', id)
+        return refusedWith(translateAccountError(error.message))
+      }
+
+      await client.auth.signOut({ scope: 'local' })
+      return done()
+    },
+
+    /**
+     * Everything the database holds about her as one JSON document, ready to
+     * download ("Meine Daten exportieren"). There is no mail yet, so the app
+     * hands her the file: `new Blob([file.json], { type: file.mimeType })`
+     * under `file.filename`.
+     */
+    async exportData(): Promise<Loaded<ExportFile>> {
+      const { data, error } = await client.rpc('export_my_data')
+      if (error || !data) return failed(translateAccountError(error?.message ?? ''))
+      const document = data as DataExport
+      return loaded({
+        data: document,
+        json: JSON.stringify(document, null, 2),
+        filename: exportFilename(new Date(document.exported_at)),
+        mimeType: 'application/json',
+      })
+    },
+  }
+}
+
+export type Account = ReturnType<typeof createAccount>
