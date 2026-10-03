@@ -10,6 +10,10 @@ import { useSettingsStore } from '~/stores/settings'
 const session = useSessionStore()
 const email = ref('')
 
+// An invite link (`/sign-in?code=STILLE26`, the QR on a weekend's handout): the
+// code is kept for the signup step, which only a new address reaches (spec 4.1 U6).
+session.rememberInviteFrom(useRoute().query)
+
 // Right after she deleted her account (#21): one calm line, once.
 const account = useSettingsStore()
 const farewell = account.farewell
