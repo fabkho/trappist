@@ -80,7 +80,8 @@ test('the notification switches start on, change at once and stay changed', asyn
   const accepts = page.getByTestId('settings.pref.accepts')
   for (const sw of [requests, messages, accepts]) await expect(sw).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByRole('switch', { name: 'Neue Nachrichten' })).toBeVisible()
-  await expect(page.getByTestId('settings.pushHint')).toContainText('nächsten Update')
+  // With a VAPID key (playwright.config.ts) push is offered: the switches hold for every device (#18).
+  await expect(page.getByTestId('settings.pushHint')).toContainText('alle Geräte')
   await shot(page, '01-settings')
 
   // The switch itself, and the row's label: both flip it.

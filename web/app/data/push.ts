@@ -89,6 +89,10 @@ export function browserPushPlatform(): PushPlatform {
     requestPermission: () => win.Notification.requestPermission(),
     async pushManager() {
       if (!('serviceWorker' in nav)) return null
+      // The worker that already runs the app answers at once; only a page the
+      // worker has not taken over yet waits for it (and not for ever: in dev there is none).
+      const now = await nav.serviceWorker.getRegistration().catch(() => undefined)
+      if (now?.pushManager) return now.pushManager as unknown as BrowserPushManager
       const registration = await Promise.race([
         nav.serviceWorker.ready,
         new Promise<null>((resolve) => setTimeout(() => resolve(null), WORKER_WAIT_MS)),
@@ -219,6 +223,7 @@ export function createPush(client: SupabaseClient, options: PushOptions) {
     /** "Ausschalten" on this device: the database forgets it, the browser too. */
     async disable(): Promise<Loaded<PushState>> {
       storage.removeItem(key)
+      if (!platform.supported || platform.permission() !== 'granted') return loaded(await state())
       const sub = await current().catch(() => null)
       if (!sub) return loaded('off')
       const error = await forget(sub.endpoint)
@@ -234,7 +239,8 @@ export function createPush(client: SupabaseClient, options: PushOptions) {
      */
     async signOut(): Promise<void> {
       storage.removeItem(key)
-      if (!platform.supported) return
+      // Without the permission there is no subscription to take along.
+      if (!platform.supported || platform.permission() !== 'granted') return
       const sub = await current().catch(() => null)
       if (!sub) return
       await forget(sub.endpoint).catch(() => null)
@@ -244,7 +250,7 @@ export function createPush(client: SupabaseClient, options: PushOptions) {
     /** Her account is gone (the rows went with it): the browser forgets too. */
     async forgetLocally(): Promise<void> {
       storage.removeItem(key)
-      if (!platform.supported) return
+      if (!platform.supported || platform.permission() !== 'granted') return
       const sub = await current().catch(() => null)
       await sub?.unsubscribe().catch(() => false)
     },

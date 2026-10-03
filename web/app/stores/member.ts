@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { createConnections, type Connection } from '~/data/connections'
 import { createMembers, MEMBER_UNAVAILABLE, type MemberProfile } from '~/data/members'
 import type { Loaded } from '~/data/result'
+import { usePushStore } from '~/stores/push'
 
 export type MemberStatus = 'idle' | 'loading' | 'ready' | 'unavailable' | 'error'
 
@@ -146,7 +147,12 @@ export const useMemberStore = defineStore('member', () => {
   function connect() {
     const memberId = id.value
     if (!memberId || connection.value.state !== 'none') return
-    return act({ state: 'requested', id: null }, (a) => a.connections.request(memberId))
+    return act({ state: 'requested', id: null }, async (a) => {
+      const result = await a.connections.request(memberId)
+      // A request that went out is the moment to offer push notifications (#18).
+      if (result.error === null) usePushStore().noteMoment()
+      return result
+    })
   }
 
   /** The first tap on "Angefragt": ask before the request is taken back. */

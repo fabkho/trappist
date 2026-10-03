@@ -5,6 +5,8 @@
 const props = withDefaults(defineProps<{ name: keyof typeof shapes; size?: 'sm' | 'md' }>(), { size: 'md' })
 
 const shapes = {
+  bell: '<path d="M6.2 16.6v-5.4a5.8 5.8 0 0 1 11.6 0v5.4l1.6 1.8H4.6l1.6-1.8Z"/><path d="M10 20.4a2.2 2.2 0 0 0 4 0"/>',
+  close: '<path d="m6.8 6.8 10.4 10.4M17.2 6.8 6.8 17.2"/>',
   heart:
     '<path d="M12 19.6s-7.4-4.3-7.4-9.6a4.2 4.2 0 0 1 7.4-2.7A4.2 4.2 0 0 1 19.4 10c0 5.3-7.4 9.6-7.4 9.6Z"/>',
   check: '<circle cx="12" cy="12" r="8.4"/><path d="m8.4 12.2 2.4 2.4 4.8-5"/>',

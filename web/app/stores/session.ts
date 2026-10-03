@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { inviteCodeFromQuery } from '~/data/admin'
 import { createAuth, translateAuthError, type Auth } from '~/data/auth'
 import { useProfileStore } from '~/stores/profile'
+import { usePushStore } from '~/stores/push'
 import { useRealtimeStore } from '~/stores/realtime'
 
 export type SessionStatus = 'loading' | 'signedOut' | 'signedIn'
@@ -235,6 +236,8 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   async function signOut() {
+    // This device's push subscription goes first, while her session may still delete it (#18).
+    await usePushStore().signOut()
     await useRealtimeStore().stop()
     await auth()?.signOut()
     adopt(null)
