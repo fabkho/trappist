@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { inbox } from '~/copy/inbox'
+import { member as memberCopy } from '~/copy/member'
 import type { ShownConversation } from '~/stores/inbox'
 import { activityLabel } from './time'
 
@@ -59,7 +60,7 @@ const linkClass =
           v-if="openable"
           :to="`/inbox/${conversation.conversationId}`"
           :class="linkClass"
-          :aria-label="`${inbox.conversations.open(conversation.name)}${unread ? `, ${inbox.conversations.unread(unread)}` : ''}`"
+          :aria-label="`${inbox.conversations.open(conversation.isHost ? `${conversation.name}, ${memberCopy.host}` : conversation.name)}${unread ? `, ${inbox.conversations.unread(unread)}` : ''}`"
           data-testid="inbox.conversationLink"
         >
           {{ conversation.name }}
@@ -69,13 +70,17 @@ const linkClass =
         </span>
         <span class="shrink-0 text-caption text-ink-faint tabular-nums" data-testid="inbox.conversationTime">{{ time }}</span>
       </div>
-      <p
-        class="truncate text-caption"
-        :class="unread ? 'font-semibold text-ink' : 'text-ink-muted'"
-        data-testid="inbox.conversationPreview"
-      >
-        {{ preview }}
-      </p>
+      <!-- The host's label leads the second line, so her name keeps the first. -->
+      <div class="flex min-w-0 items-center gap-xs">
+        <MemberHostBadge v-if="conversation.isHost && !departed" />
+        <p
+          class="min-w-0 truncate text-caption"
+          :class="unread ? 'font-semibold text-ink' : 'text-ink-muted'"
+          data-testid="inbox.conversationPreview"
+        >
+          {{ preview }}
+        </p>
+      </div>
     </div>
 
     <span

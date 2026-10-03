@@ -14,6 +14,8 @@ export const map = {
   marker: {
     /** docs/DESIGN.md §10: every avatar marker is announced "Name, Stadt". */
     label: (name: string, city: string) => `${name}, ${city}`,
+    /** The host (SPEC.md §3): "Nina Sommer, Gastgeberin, Kassel". */
+    hostLabel: (name: string, city: string) => `${name}, Gastgeberin, ${city}`,
     me: 'Das bist du. Öffnet dein Profil.',
     cluster: (names: string[]) => {
       const shown = names.slice(0, 3).join(', ')

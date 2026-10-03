@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { chat } from '~/copy/chat'
+import { member as memberCopy } from '~/copy/member'
 import { timeline, type TimelineRow } from '~/components/chat/timeline'
 import { useChatStore, type ChatItem } from '~/stores/chat'
 
@@ -191,12 +192,13 @@ const phoneOpen = ref(false)
           v-else-if="store.info"
           type="button"
           class="flex min-h-(--size-touch) min-w-0 items-center gap-sm pr-sm focus-visible:outline-2 focus-visible:outline-accent"
-          :aria-label="chat.openProfile(store.info.name)"
+          :aria-label="chat.openProfile(store.info.isHost ? `${store.info.name}, ${memberCopy.host}` : store.info.name)"
           data-testid="chat.profile"
           @click="openProfile"
         >
           <AppAvatar :member-id="store.info.memberId" :name="store.info.name" :photo="store.info.avatarUrl ?? undefined" size="sm" />
           <span class="truncate font-serif text-heading font-medium text-ink italic" data-testid="chat.name">{{ store.info.name }}</span>
+          <MemberHostBadge v-if="store.info.isHost" />
         </button>
         <span v-else class="flex items-center gap-sm" aria-hidden="true">
           <span class="size-(--size-avatar-sm) rounded-pill bg-surface-high" />
