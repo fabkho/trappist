@@ -34,7 +34,7 @@ Wir verarbeiten deine Daten, damit die App funktioniert: damit du dich anmelden 
 
 ## Wo deine Daten liegen
 
-Die Datenbank, die Anmeldung und die Fotos liegen bei **Supabase** (Supabase Inc.) in einem Rechenzentrum in der EU, in Frankfurt am Main. Mit Supabase besteht ein Vertrag zur Auftragsverarbeitung. [Hinweis auf den Vertrag und die Standardvertragsklauseln ergänzen]
+Die Datenbank, die Anmeldung und die Fotos liegen bei **Supabase** (Supabase Pte. Ltd., Singapur) in der Region Frankfurt am Main (Amazon Web Services, eu-central-1). Ein Projekt in einer festen EU-Region hält Datenbank, Anmeldung und Fotos in dieser Region; Sicherungen, Protokolle und Unterauftragnehmer von Supabase können davon abweichen. [prüfen: Region des Produktiv-Projekts bestätigen; Auftragsverarbeitungsvertrag (DPA) mit Supabase abgeschlossen? Standardvertragsklauseln für den Zugriff aus Drittländern ergänzen]
 
 Die Anmelde-Codes verschickt [E-Mail-Dienst] an deine E-Mail-Adresse.
 
@@ -42,8 +42,9 @@ Die App selbst liegt bei [Hosting-Anbieter, z. B. Cloudflare Pages]. Beim Laden 
 
 ## Dienste, die die App benutzt
 
-- **Ortssuche (Geoapify):** Wenn du im Profil deine Stadt suchst, geht das, was du tippst, an Geoapify (Geoapify GmbH, Deutschland). Antwortet Geoapify nicht, fragt die App Photon (komoot GmbH, Deutschland). Mit dem Suchbegriff wird deine IP-Adresse übertragen, sonst nichts.
-- **Kartenbilder (OpenFreeMap):** Die Karte lädt ihre Kacheln von OpenFreeMap. Dabei wird deine IP-Adresse übertragen. Welche Mitglieder auf der Karte stehen, erfährt OpenFreeMap nicht.
+- **Ortssuche (Geoapify):** Wenn du im Profil deine Stadt suchst, geht das, was du tippst, an Geoapify. Betreiber ist KEPTAGO LTD in Paphos, Zypern (EU). Geoapify speichert nach eigener Angabe für jede Anfrage den Inhalt der Anfrage, die Kopfzeilen deines Browsers, deine IP-Adresse und die Uhrzeit, in der Regel höchstens 24 Stunden, und betreibt seine Server bei Hetzner in EU-Rechenzentren. Für die Auslieferung nutzt Geoapify nach eigener Angabe Cloudflare. Deinen Namen und dein Konto schickt die App nicht mit.
+- **Ortssuche, falls Geoapify nicht antwortet (Photon):** Dann fragt die App Photon, den öffentlichen Suchdienst der komoot GmbH in Schönefeld, Deutschland. Auch dabei gehen das, was du tippst, und deine IP-Adresse an den Dienst. [prüfen: komoot nennt in seiner allgemeinen Datenschutzerklärung den Photon-Dienst nicht; Protokollierung und Speicherdauer bei komoot klären]
+- **Kartenbilder (OpenFreeMap):** Die Karte lädt ihre Kacheln von OpenFreeMap (Hyperknot Software Kft., Ungarn, EU). Dabei geht eine Anfrage von deinem Gerät dorthin, und die angefragten Kacheln verraten ungefähr, welchen Kartenausschnitt du ansiehst. OpenFreeMap speichert nach eigener Angabe in seinen gewöhnlichen Protokollen keine IP-Adressen, nur Browser-Typ, Betriebssystem, die verweisende Seite und die Uhrzeit; bei einem Angriff oder Missbrauch kann es IP-Adressen bis zu 30 Tage lang protokollieren. Als Auslieferungsnetz nutzt OpenFreeMap möglicherweise Cloudflare. Welche Mitglieder auf der Karte stehen, erfährt OpenFreeMap nicht.
 - **Schriften** sind in der App enthalten und werden nicht von fremden Servern geladen.
 
 ## Kein Tracking
