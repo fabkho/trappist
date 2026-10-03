@@ -27,7 +27,8 @@ supabase test db                   # pgTAP, from the repo root
 The Vitest suite reads the anon key from `supabase status` unless `SUPABASE_ANON_KEY` is set, and
 reads the six-digit sign-in codes out of Mailpit.
 
-`pnpm build` runs `nuxt generate`; `.output/public` is what Cloudflare Pages serves.
+`pnpm build` runs `nuxt generate` into `.output/public` locally; on Cloudflare Pages the build writes
+`web/dist`, which is what Pages serves (see [Production](#production)).
 
 ### Design tokens
 
@@ -83,20 +84,69 @@ with usage (`STILLE26` active and used by three, `KUESTE26` new, `VOLUMNE16` use
 `AUSTEN25` revoked), four reports (one from a chat, one resolved) and a few Protokoll lines come
 with them. `dev@trappist.local` stays a normal member.
 
-### Against the hosted project
+### Production
+
+Live at **https://app.bookretreats-with-nina.com** since 2026-10-03 (#29), set up like Libellus
+(fabkho/libellus#18). Nothing here needs a secret in the repo.
+
+| Piece | Where | Notes |
+|---|---|---|
+| App | Cloudflare Pages project `trappist` | GitHub integration: `main` → production, every PR → a preview (`<hash>.trappist.pages.dev`, with a comment on the PR) |
+| Database, auth, photos | Supabase project `trappist` (`mtgmjgogkmjhsdzsuegl`), org "bookretreats", `eu-central-1` | Free plan, kept awake by `.github/workflows/keepalive.yml` (repo variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) |
+| Sign-in mail | Resend, domain `bookretreats-with-nina.com` (region Ireland) | Sender `Trappist <login@bookretreats-with-nina.com>`, custom SMTP in Supabase |
+| Domain | Cloudflare zone `bookretreats-with-nina.com` | `app` CNAME → `trappist.pages.dev` (proxied) |
+| City search | Geoapify, project "trappist" | Key restricted by Allowed HTTP Origins |
+
+**Pages build settings:** root `web`, command `pnpm build`, output `dist` (Nitro's Cloudflare Pages
+preset writes there on Pages, not to `.output/public`), no Wrangler config. Environment variables,
+the same for Production and Preview: `NODE_VERSION=24`, `NUXT_PUBLIC_SUPABASE_URL`,
+`NUXT_PUBLIC_SUPABASE_ANON_KEY`, `NUXT_PUBLIC_GEOAPIFY_KEY`. All three are public by design (they ship
+in the bundle): the database is protected by RLS and the RPCs' own checks, the Geoapify key by its
+allowed origins (`https://app.bookretreats-with-nina.com`, `^https://([a-z0-9-]+\.)?trappist\.pages\.dev$`,
+`http://localhost:3002`). **Previews talk to the production database**, as Libellus's do: sign in
+there with your own account only.
+
+**Migrations** are pushed by hand, never by CI, and never with the seed:
 
 ```sh
 supabase login
-supabase link --project-ref <ref>
+supabase link --project-ref mtgmjgogkmjhsdzsuegl
+supabase db push --dry-run   # read the list first
 supabase db push
 ```
 
-Region is `eu-central-1` (Frankfurt) per SPEC.md §7. Email confirmations are on locally
-(`supabase/config.toml`), as they are in the hosted project: signing in means reading a six-digit
-code out of the mailbox anyway, and the confirmation is what finishes a signup — the invite is
-consumed and the account created then, not when the code is requested, so an address that is never
-proved costs nothing. Unfinished signups older than a day are swept up hourly by
-`public.purge_abandoned_signups()` (pg_cron).
+A migration that changes the ban guard (`pgrst.db_pre_request`) needs
+`notify pgrst, 'reload config';` in the SQL editor afterwards.
+
+**Auth and database settings** live in `deploy/supabase/config.toml`, the hosted project's own small
+config (site URL, redirect URLs, confirmations on, six-digit codes valid an hour, the two German
+templates from `supabase/templates/magic_link.html`, SMTP, 100 mails an hour, SSL enforced). It
+declares only what it means to manage; `config push` leaves everything else alone:
+
+```sh
+supabase config diff --workdir deploy --project-ref mtgmjgogkmjhsdzsuegl
+supabase config push --workdir deploy --project-ref mtgmjgogkmjhsdzsuegl
+```
+
+The SMTP password (the Resend key) is not in the file: with `RESEND_SMTP_KEY` unset, `push` reports
+it "not set" and keeps the hosted one. It was put there by Resend's Supabase integration. Turning on
+SSL enforcement restarts the database (about two minutes).
+
+**Mail DNS** (zone `bookretreats-with-nina.com`): DKIM at `resend._domainkey`, SPF and the bounce MX
+on `send.` (Resend's envelope domain), `_dmarc` at `v=DMARC1; p=none;` (raise to `p=quarantine`
+after a few clean weeks), and `v=spf1 -all` on the apex, which sends no mail itself. The website's
+"Coming Soon Gate" redirect rule in that zone matches only the apex and `www`, so `app.` is not
+caught by it.
+
+Email confirmations are on locally (`supabase/config.toml`), as they are in the hosted project:
+signing in means reading a six-digit code out of the mailbox anyway, and the confirmation is what
+finishes a signup — the invite is consumed and the account created then, not when the code is
+requested, so an address that is never proved costs nothing. Unfinished signups older than a day are
+swept up hourly by `public.purge_abandoned_signups()` (pg_cron).
+
+**First accounts:** the owner (`fabian@fabkho.dev`) signed up with the one-off code `START26` and
+was made admin from the SQL editor (below); Nina gets admin and host the same way. Weekends are
+entered by Nina in Orga → Wochenenden; members cannot finish a profile before there is one.
 
 ### Making an admin
 
@@ -162,6 +212,7 @@ web/                  the app: Nuxt 4 SPA + PWA (the reference for every platfor
 ios/                  parked SwiftUI scaffold (XcodeGen), built out only if M7 says so
 design/               tokens.json + Style Dictionary build (web CSS + Swift)
 supabase/             migrations, seed, config, pgTAP tests
+deploy/supabase/      the hosted project's Auth and database settings (`supabase config push`)
 docs/                 DESIGN.md, MOTION.md, parity.md (behavioral reference), Stitch export
 ```
 

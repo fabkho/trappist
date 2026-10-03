@@ -1,0 +1,48 @@
+# The hosted project's Auth and database settings, as pushed with `supabase config push`.
+# Only what is declared here is compared and pushed; everything else in the hosted
+# project is left alone. This is not the local config (that is ../../supabase/config.toml,
+# full of local-only values: localhost URLs, Mailpit, a 2-mails-an-hour limit).
+#
+#   supabase config diff --workdir deploy --project-ref mtgmjgogkmjhsdzsuegl
+#   supabase config push --workdir deploy --project-ref mtgmjgogkmjhsdzsuegl
+#
+# The SMTP password is the Resend API key the Resend→Supabase integration set. It is
+# never in the repo: with RESEND_SMTP_KEY unset, push reports it "not set" and leaves
+# the hosted value untouched. See README "Production".
+
+project_id = "trappist"
+
+[db.ssl_enforcement]
+enabled = true
+
+[auth]
+site_url = "https://app.bookretreats-with-nina.com"
+additional_redirect_urls = ["https://app.bookretreats-with-nina.com/**"]
+
+[auth.rate_limit]
+email_sent = 100
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+otp_length = 6
+otp_expiry = 3600
+
+# Both templates carry the six-digit code: with confirmations on, the first mail of a
+# signup is the confirmation, every later one the magic link (see ../../supabase/config.toml).
+[auth.email.template.magic_link]
+subject = "Dein Anmelde-Code für Trappist"
+content_path = "../supabase/templates/magic_link.html"
+
+[auth.email.template.confirmation]
+subject = "Dein Anmelde-Code für Trappist"
+content_path = "../supabase/templates/magic_link.html"
+
+[auth.email.smtp]
+enabled = true
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(RESEND_SMTP_KEY)"
+admin_email = "login@bookretreats-with-nina.com"
+sender_name = "Trappist"
