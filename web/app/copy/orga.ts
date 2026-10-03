@@ -29,6 +29,8 @@ export const orga = {
     birthdayToday: 'Geburtstag heute',
     noBirthdayToday: 'Heute hat niemand Geburtstag.',
     turning: (age: number, city: string) => (city ? `wird ${age} · ${city}` : `wird ${age}`),
+    today: 'Heute',
+    turningToday: (age: number) => `Geburtstag, wird ${age}`,
     congratulate: 'Gratulieren',
     congratulateLabel: (name: string) => `${name} gratulieren`,
     thisWeek: 'Diese Woche',

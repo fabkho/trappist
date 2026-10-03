@@ -793,37 +793,28 @@ Flow: `web/e2e/orga-core.spec.ts` (a member: no tab, `/orga` → Karte; `orga@tr
 Purpose: the Orga tab's root: what is going on, and the way into every section.
 States: loading (five grey 56-high blocks) · could not be loaded (banner with the sentence, "Erneut laden") · content
 (read again each time the screen opens; what is there stays while it reads)
-Head: the large title "Orga" and under it today ("Samstag, 3. Oktober"). Then the tiles (variant A):
-- two half-width tiles: Mitglieder (the count of complete profiles in large Lora, "Mitglieder", up to three faces of
-  who joined in the last seven days and "<n> neu") → `/orga/mitglieder`; offene Meldungen (`accentSoft` while one is
-  open, else `surfaceLow`; the count, "offene Meldung(en)", "neueste heute, 09:33" or "nichts offen") → `/orga/meldungen`
-- "Geburtstag heute" (cake, today's date): each member whose birthday it is (complete, not banned), the first with a
-  56 face, name in Lora, "wird 39 · Hamburg" and, for the host only, a full-width "Gratulieren"; any further one on a
-  line of her own with a secondary "Gratulieren". The face and name → her member page. Nobody: "Heute hat niemand
-  Geburtstag." At the foot on `surfaceLow`: "Diese Woche" and up to three faces with "So, 4." (the six days after
-  today), or "Keine weiteren in den nächsten sechs Tagen." → `/orga/geburtstage`
-- "Nächstes Wochenende": "in 17 Tagen" / "morgen" / "läuft gerade", the title in Lora, "20.–28. Oktober 2026 ·
-  <Ort>", up to five faces of who is linked and "<n> dabei"; none planned: "Gerade ist kein Wochenende geplant."
-  → `/orga/wochenenden`
-Then the groups (variant C):
+Head: the large title "Orga" and under it today ("Samstag, 3. Oktober"). Everything below is variant C (the owner's
+choice): grouped rows like Einstellungen, counts trailing.
+- Heute: each member whose birthday it is today (complete, not banned) as a row: a 32 face, her name in Lora,
+  "Geburtstag, wird 39" (name and face → her member page) and, for the host only, a tertiary "Gratulieren" at the row's
+  end; nobody: a muted row "Heute hat niemand Geburtstag."; then "Geburtstage" ("<n> diese Woche", today included)
+  → `/orga/geburtstage`
+Then the other groups:
 - Kreis: Mitglieder (count) → `/orga/mitglieder`; Neu diese Woche (count) → `?ansicht=neu`; Profil unvollständig
   (count; members, not admins, still in the wizard) → `?ansicht=unvollstaendig`; Gesperrt (count) →
-  `?ansicht=gesperrt`; Geburtstage ("<n> diese Woche", today included) → `/orga/geburtstage`
+  `?ansicht=gesperrt`
 - Wochenenden: the next one (title, dates · "<n> dabei") and "Alle Wochenenden" → `/orga/wochenenden`
 - Einladungen: Codes "<n> aktiv" (not revoked, not expired, not used up) → `/orga/einladungen`
 - Sicherheit: Meldungen (the `accent` count pill while one is open) → `/orga/meldungen`; Protokoll ("Zuletzt: Nina,
   heute, 15:42" or "Noch nichts eingetragen") → `/orga/protokoll`
 "Gratulieren" (host only) → the conversation she already has with that member, else `chat.hostOpen(memberId)` opens one
 (starts with "Die Gastgeberin hat dieses Gespräch begonnen.") → `/inbox/<id>`. Refused: the chat layer's sentence in
-`error` under the tile ("Diesem Mitglied kannst du gerade nicht schreiben.", …).
-Counts come from `admin.overview()`; faces from `admin.members()`, `admin.weekendAttendees()`; the newest report from
-`admin.reports()`, the last line from `admin.logEntries({ limit: 1 })`.
-IDs: `orga.screen` (`data-status`), `orga.date`, `orga.loading`, `orga.loadError`, `orga.retry`, `orga.tileMembers`,
-`orga.membersCount`, `orga.membersNew`, `orga.tileReports`, `orga.reportsCount`, `orga.birthdayTile`, `orga.birthday`,
-`orga.birthdayMember`, `orga.birthdayName`, `orga.congratulate`, `orga.noBirthday`, `orga.writeError`,
-`orga.birthdaysWeek`, `orga.tileWeekend`, `orga.weekendTitle`, `orga.weekendAttendees`, `orga.rowMembers`,
-`orga.rowNew`, `orga.rowIncomplete`, `orga.rowBanned`, `orga.rowBirthdays`, `orga.rowNextWeekend`, `orga.rowWeekends`,
-`orga.rowInvites`, `orga.invitesActive`, `orga.rowReports`, `orga.rowLog`
+`error` under the Heute group ("Diesem Mitglied kannst du gerade nicht schreiben.", …).
+Counts come from `admin.overview()`; the last line from `admin.logEntries({ limit: 1 })`.
+IDs: `orga.screen` (`data-status`), `orga.date`, `orga.loading`, `orga.loadError`, `orga.retry`, `orga.birthday`,
+`orga.birthdayMember`, `orga.birthdayName`, `orga.congratulate`, `orga.noBirthday`, `orga.writeError`, `orga.rowBirthdays`,
+`orga.rowMembers`, `orga.membersCount`, `orga.rowNew`, `orga.rowIncomplete`, `orga.rowBanned`, `orga.rowNextWeekend`,
+`orga.rowWeekends`, `orga.rowInvites`, `orga.invitesActive`, `orga.rowReports`, `orga.reportsCount`, `orga.rowLog`
 Flow: `web/e2e/orga-core.spec.ts` (Nina: the counts, a fixture member's birthday today, "Gratulieren" opens a host
 conversation; `orga@trappist.local`: no "Gratulieren")
 - [x] Web  - [ ] iOS  - [ ] Android
