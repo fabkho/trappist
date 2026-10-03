@@ -27,9 +27,8 @@ export const member = {
     requestedHint: 'Noch einmal tippen, um die Anfrage zurückzuziehen.',
     accept: 'Annehmen',
     decline: 'Ablehnen',
+    /** Opens the chat with her (`/inbox/<conversation id>`). */
     message: 'Nachricht',
-    /** Chats are M3's: until then "Nachricht" says so instead of leading somewhere empty. */
-    chatSoon: 'Chats kommen bald.',
 
     /** The withdraw confirmation, in the place of the hint. */
     withdrawAsk: 'Anfrage zurückziehen?',

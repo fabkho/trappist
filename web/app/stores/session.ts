@@ -2,6 +2,7 @@ import type { User } from '@supabase/supabase-js'
 import { defineStore } from 'pinia'
 import { createAuth, translateAuthError, type Auth } from '~/data/auth'
 import { useProfileStore } from '~/stores/profile'
+import { useRealtimeStore } from '~/stores/realtime'
 
 export type SessionStatus = 'loading' | 'signedOut' | 'signedIn'
 
@@ -196,6 +197,7 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   async function signOut() {
+    await useRealtimeStore().stop()
     await auth()?.signOut()
     adopt(null)
   }

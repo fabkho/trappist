@@ -1,0 +1,166 @@
+<script setup lang="ts">
+import { systemText } from '~/data/chat'
+import { chat } from '~/copy/chat'
+import type { ChatItem } from '~/stores/chat'
+import { clockTime } from './timeline'
+
+// One message of the thread (docs/DESIGN.md §6 "Chat bubble", docs/MOTION.md
+// "Arrive"). Hers: `surfaceLow` / `ink` on the left; mine: `accent` /
+// `onAccent` on the right; both 78 % wide at most, radius `bubble` with a
+// 4 pt tail corner on the speaker's side. A system line sits centred and quiet,
+// a shared number is the phone card. The time shows on a long press only.
+//
+// Mine on its way is a touch lighter; held up long enough, "Wird gesendet …"
+// shows under it. Mine that did not go out sends again on a tap: the bubble,
+// or the reason under it, which is the named button. "Gelesen" goes under my
+// last message once she has read it (the thread decides which).
+const props = defineProps<{ item: ChatItem; read: boolean; fresh: boolean }>()
+const emit = defineEmits<{ retry: [key: string] }>()
+
+const at = computed(() => new Date(props.item.createdAt))
+const time = computed(() => clockTime(at.value))
+
+const failed = computed(() => props.item.delivery === 'failed')
+const failedText = computed(() => (props.item.error ? `${props.item.error} ${chat.retryHint}` : chat.failed))
+
+// "Wird gesendet …" only once a send is taking a while, so a quick one never flickers.
+const slow = ref(false)
+let slowTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  () => props.item.delivery,
+  (delivery) => {
+    clearTimeout(slowTimer)
+    slow.value = false
+    if (delivery === 'sending') slowTimer = setTimeout(() => (slow.value = true), 1_500)
+  },
+  { immediate: true },
+)
+
+// Long press: the time under the bubble, until the next long press.
+const showTime = ref(false)
+let pressTimer: ReturnType<typeof setTimeout> | undefined
+function pressStart(event: PointerEvent) {
+  if (event.button > 0) return
+  clearTimeout(pressTimer)
+  pressTimer = setTimeout(() => (showTime.value = !showTime.value), 450)
+}
+function pressEnd() {
+  clearTimeout(pressTimer)
+}
+
+onBeforeUnmount(() => {
+  clearTimeout(slowTimer)
+  clearTimeout(pressTimer)
+})
+
+const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-own' : 'chat-arrive') : ''))
+</script>
+
+<template>
+  <!-- A system line: centred, quiet, no bubble. -->
+  <p
+    v-if="item.kind === 'system'"
+    class="px-lg py-xs text-center text-caption text-ink-faint"
+    :class="entrance"
+    data-testid="chat.system"
+  >
+    {{ systemText(item.body) }}
+  </p>
+
+  <div
+    v-else
+    class="flex flex-col"
+    :class="[item.mine ? 'items-end' : 'items-start', entrance]"
+    data-testid="chat.message"
+    :data-mine="item.mine || undefined"
+    :data-delivery="item.delivery"
+    :data-kind="item.kind"
+    :data-key="item.key"
+  >
+    <div
+      class="max-w-[78%] transition-opacity duration-(--duration-quick)"
+      :class="[item.kind === 'phone_share' ? 'w-[78%]' : '', item.delivery === 'sending' ? 'opacity-70' : '', failed ? 'cursor-pointer' : '']"
+      @click="failed && item.kind === 'text' && emit('retry', item.key)"
+      @pointerdown="pressStart"
+      @pointerup="pressEnd"
+      @pointercancel="pressEnd"
+      @pointerleave="pressEnd"
+      @contextmenu.prevent
+    >
+      <ChatPhoneCard v-if="item.kind === 'phone_share'" :number="item.body" :mine="item.mine" />
+      <p
+        v-else
+        class="rounded-bubble px-md py-sm text-body break-words whitespace-pre-wrap"
+        :class="
+          item.mine
+            ? 'rounded-br-(--spacing-xs) bg-accent text-on-accent'
+            : 'rounded-bl-(--spacing-xs) bg-surface-low text-ink'
+        "
+        data-testid="chat.bubble"
+      >
+        {{ item.body }}
+      </p>
+    </div>
+
+    <time
+      :datetime="item.createdAt"
+      class="px-xs pt-xs text-caption text-ink-faint tabular-nums"
+      :class="showTime ? '' : 'sr-only'"
+      data-testid="chat.time"
+    >
+      {{ time }}
+    </time>
+    <!-- The bubble takes the tap too; this is the named button (and the only one under a card). -->
+    <button
+      v-if="failed"
+      type="button"
+      class="min-h-(--size-touch) max-w-[78%] px-xs text-right text-caption text-error focus-visible:outline-2 focus-visible:outline-accent"
+      data-testid="chat.retry"
+      @click="emit('retry', item.key)"
+    >
+      <span role="status" data-testid="chat.failed">{{ failedText }}</span>
+    </button>
+    <p v-else-if="item.delivery === 'sending' && slow" class="px-xs pt-xs text-caption text-ink-faint" data-testid="chat.sending">
+      {{ chat.sending }}
+    </p>
+    <p v-else-if="read" class="px-xs pt-xs text-caption text-ink-faint" data-testid="chat.read">
+      {{ chat.read }}
+    </p>
+  </div>
+</template>
+
+<style>
+/* docs/MOTION.md, "Arrive": a new message rises 8 px and fades in over
+   `standard`, ease-out; mine also scale in from 0.96, from the corner they
+   grow out of. Reduce Motion keeps the fade and drops the movement. */
+@keyframes chat-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(var(--spacing-sm));
+  }
+}
+@keyframes chat-arrive-own {
+  from {
+    opacity: 0;
+    transform: translateY(var(--spacing-sm)) scale(0.96);
+  }
+}
+@keyframes chat-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.chat-arrive {
+  animation: chat-arrive var(--duration-standard) cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+.chat-arrive-own {
+  transform-origin: bottom right;
+  animation: chat-arrive-own var(--duration-standard) cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-arrive,
+  .chat-arrive-own {
+    animation: chat-fade-in var(--duration-standard) ease-out both;
+  }
+}
+</style>
