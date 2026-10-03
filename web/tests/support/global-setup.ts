@@ -1,12 +1,30 @@
 import { sql, stack, TEST_DOMAIN, TEST_INVITE_LABEL, TEST_WEEKEND_PREFIX } from './stack'
 
 /**
+ * How old another run's fixtures must be before this run sweeps them too. A
+ * run takes minutes; a crashed or abandoned one (any checkout, any
+ * TEST_DOMAIN) would otherwise leave its members, codes and weekends on the
+ * shared stack for good, and enough leftover weekends push the real ones past
+ * PostgREST's 1000-row limit (the map's filter chips lose them). A parallel
+ * run younger than this is never touched.
+ */
+export const STALE_AFTER = '6 hours'
+
+/**
  * The developer's local database holds accounts from manual testing, and a run
  * that failed halfway holds its own. Sweeping before and after keeps a run from
  * inheriting either — combined with a unique address per test, nothing a test
- * asserts depends on what was there first.
+ * asserts depends on what was there first. This run's own fixtures go
+ * whatever their age; any test domain's (`*.test`, `vitest …`, `Vitest[…]`)
+ * once they are older than STALE_AFTER.
  */
 async function sweep() {
+  const users = `
+    select id from auth.users
+     where email like $1
+        or (email like '%.test' and created_at < now() - interval '${STALE_AFTER}')`
+  const params = [`%@${TEST_DOMAIN}`]
+
   // Photos are removed through the API by the tests that upload them; a run
   // that died in between leaves the row behind, which only SQL can reach (the
   // storage schema refuses direct deletes unless asked to). Before the users,
@@ -17,14 +35,35 @@ async function sweep() {
     delete from storage.objects
      where bucket_id = 'avatars'
        and (storage.foldername(name))[1] in
-           (select id::text from auth.users where email like '%@${TEST_DOMAIN}');
+           (select id::text from auth.users
+             where email like '%@${TEST_DOMAIN}'
+                or (email like '%.test' and created_at < now() - interval '${STALE_AFTER}'));
     commit;
   `)
+  // The Protokoll lines of the swept admins, and the addresses bans blocked
+  // (they outlive the accounts on purpose).
+  await sql(`delete from public.admin_log where actor_id in (${users})`, params)
+  await sql(
+    `delete from public.banned_emails
+      where email like $1
+         or (email like '%.test' and banned_at < now() - interval '${STALE_AFTER}')`,
+    params,
+  )
   // Profiles, books and weekend links cascade from auth.users; invite codes and
   // weekends are marked by their fixtures.
-  await sql('delete from auth.users where email like $1', [`%@${TEST_DOMAIN}`])
-  await sql('delete from public.invite_codes where label = $1', [TEST_INVITE_LABEL])
-  await sql('delete from public.weekends where title like $1', [`${TEST_WEEKEND_PREFIX} %`])
+  await sql(`delete from auth.users where id in (${users})`, params)
+  await sql(
+    `delete from public.invite_codes
+      where label = $1
+         or (label like 'vitest %' and created_at < now() - interval '${STALE_AFTER}')`,
+    [TEST_INVITE_LABEL],
+  )
+  await sql(
+    `delete from public.weekends
+      where title like $1
+         or (title like 'Vitest[%' and created_at < now() - interval '${STALE_AFTER}')`,
+    [`${TEST_WEEKEND_PREFIX} %`],
+  )
 }
 
 export async function setup() {
