@@ -387,6 +387,12 @@ deno_version = 2
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
+# Web Push (#18). Called by the database (pg_net), never by a member: no JWT,
+# the function checks the shared secret in `x-push-secret` instead (Vault's
+# push_webhook_secret = the function's PUSH_WEBHOOK_SECRET).
+[functions.push]
+verify_jwt = false
+
 [analytics]
 enabled = false
 port = 54327

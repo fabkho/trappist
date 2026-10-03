@@ -1,0 +1,115 @@
+// Edge Function `push` (#18): sends one push event to the recipient's devices.
+//
+// Called by the database only (pg_net, trigger push_events_dispatch) with
+// {"event_id": "<uuid>"} and the shared secret in `x-push-secret`; JWT
+// verification is off for this function (supabase/config.toml), the secret is
+// the check. It asks the database once more whether the push is still wanted
+// (a block, a ban, a switch turned off since), encrypts the payload for each
+// device (RFC 8291, aes128gcm), signs the request with VAPID (RFC 8292) and
+// posts it to the device's push service (RFC 8030). A device the push service
+// answers 404/410 for is forgotten; the event is marked sent or failed.
+//
+// Environment (README: "Push notifications locally", "Production: enabling push"):
+//   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY  the pair from `npx web-push generate-vapid-keys`
+//   VAPID_SUBJECT                        mailto: of the operator (VAPID's contact)
+//   PUSH_WEBHOOK_SECRET                  the same value as Vault's push_webhook_secret
+//   PUSH_EXTRA_ENDPOINT_HOSTS            local tests only: hosts allowed besides the push services
+//   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY  provided by the runtime
+
+import { ApplicationServer, importVapidKeys, PushMessageError, Urgency } from 'jsr:@negrel/webpush@0.5.0'
+import { buildPayload, type Delivery, endpointAllowed, parseHosts, secretsMatch, vapidJwks } from './payload.ts'
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** A day: news older than that is no news any more. */
+const TTL_SECONDS = 24 * 60 * 60
+
+const env = (name: string) => Deno.env.get(name) ?? ''
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+/** A database function as the service role (PostgREST). */
+async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
+  const key = env('SUPABASE_SERVICE_ROLE_KEY')
+  const res = await fetch(`${env('SUPABASE_URL')}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args),
+  })
+  if (!res.ok) throw new Error(`${name}: ${res.status} ${await res.text()}`)
+  const text = await res.text()
+  return (text ? JSON.parse(text) : null) as T
+}
+
+let vapidKeys: Promise<CryptoKeyPair> | null = null
+function loadVapidKeys(): Promise<CryptoKeyPair> {
+  vapidKeys ??= importVapidKeys(vapidJwks(env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY')))
+  return vapidKeys
+}
+
+const stripPadding = (value: string) => value.replace(/=+$/, '')
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' })
+
+  const secret = env('PUSH_WEBHOOK_SECRET')
+  if (!secret || !(await secretsMatch(req.headers.get('x-push-secret') ?? '', secret))) {
+    return json(401, { error: 'unauthorized' })
+  }
+
+  const body = await req.json().catch(() => null)
+  const eventId = body?.event_id
+  if (typeof eventId !== 'string' || !UUID.test(eventId)) return json(400, { error: 'event_id_required' })
+
+  const delivery = await rpc<Delivery | null>('push_delivery', { p_event: eventId })
+  if (!delivery) return json(200, { status: 'unknown_or_done' })
+
+  if (!delivery.wanted) {
+    await rpc('push_delivered', { p_event: eventId, p_error: 'not_wanted', p_gone: [] })
+    return json(200, { status: 'not_wanted' })
+  }
+
+  const payload = new TextEncoder().encode(JSON.stringify(buildPayload(delivery)))
+  const extraHosts = parseHosts(env('PUSH_EXTRA_ENDPOINT_HOSTS'))
+  const keys = await loadVapidKeys()
+  const subject = env('VAPID_SUBJECT')
+
+  let sent = 0
+  const gone: string[] = []
+  const errors: string[] = []
+
+  for (const sub of delivery.subscriptions) {
+    if (!endpointAllowed(sub.endpoint, extraHosts)) {
+      errors.push('endpoint_not_allowed')
+      continue
+    }
+    try {
+      // A fresh application-server key per message (RFC 8291 §3.1).
+      const server = await ApplicationServer.new({ contactInformation: subject, vapidKeys: keys })
+      const subscriber = server.subscribe({
+        endpoint: sub.endpoint,
+        keys: { p256dh: stripPadding(sub.p256dh), auth: stripPadding(sub.auth) },
+      })
+      await subscriber.pushMessage(payload.slice().buffer, {
+        ttl: TTL_SECONDS,
+        urgency: delivery.kind === 'message' ? Urgency.High : Urgency.Normal,
+      })
+      sent++
+    } catch (error) {
+      if (error instanceof PushMessageError) {
+        const status = error.response.status
+        await error.response.body?.cancel().catch(() => {})
+        if (status === 404 || status === 410) gone.push(sub.id)
+        else errors.push(`push_service_${status}`)
+      } else {
+        errors.push(error instanceof Error ? error.message : String(error))
+      }
+    }
+  }
+
+  const failure = sent > 0 ? null : (errors[0] ?? (gone.length ? 'subscriptions_gone' : 'no_subscriptions'))
+  await rpc('push_delivered', { p_event: eventId, p_error: failure, p_gone: gone })
+  return json(200, { status: failure ? 'failed' : 'sent', sent, gone: gone.length, errors })
+})
