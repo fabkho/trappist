@@ -30,7 +30,7 @@ function forgetError() {
   delete errors.books
 }
 
-function save(): boolean | Promise<boolean> {
+function save(): boolean {
   clear()
   const filled = rows.value.filter((row) => row.title.trim() !== '')
   if (props.mode === 'wizard' && props.kind === 'top' && filled.length === 0) {
@@ -42,7 +42,7 @@ function save(): boolean | Promise<boolean> {
     wizard.submit(props.kind, rows.value)
     return true
   }
-  return wizard.saveBooks(props.kind, rows.value).then(take)
+  return take(wizard.submitEdit(props.kind, rows.value))
 }
 
 defineExpose<StepHandle>({ save })

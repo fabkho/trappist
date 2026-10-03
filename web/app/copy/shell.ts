@@ -61,6 +61,8 @@ export const shell = {
       text: 'Karte und Inbox öffnen sich, sobald du es abgeschlossen hast.',
     },
     weekendsLoadFailed: 'Deine Wochenenden konnten nicht geladen werden.',
+    /** An edit the database refused after she had left the form: the banner leads back to it. */
+    refusedDismiss: 'Ausblenden',
   },
 
   genres: GENRE_LABELS,

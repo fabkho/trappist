@@ -617,10 +617,17 @@ Content, in order (tiles are left out when there is nothing in them):
 Edge cases: no name yet → "Dein Name fehlt noch"; no photo → initials; weekends fail to load → "Deine Wochenenden
 konnten nicht geladen werden." above the tiles; profile fails to load → "Dein Profil konnte nicht geladen
 werden. Bitte versuch es noch einmal." with "Erneut laden"
+- after an edit (see Profil bearbeiten), under the head: a refused edit → the database's sentence in an error banner
+  with "Zu „<Abschnitt>“" (→ `/profil/bearbeiten/<section>`, where the form shows what she had entered) and
+  "Ausblenden" (dismisses it); it survives a reload (kept with the queue) until answered or dismissed. Edits still
+  waiting for a connection → the quiet line "Wird gespeichert, sobald du wieder online bist." (centered, `caption`,
+  `inkMuted`) above the tiles; both only for a complete profile.
 IDs: `profile.name`, `profile.meta`, `profile.photo`, `profile.initials`, `profile.edit`, `profile.unfinished`,
 `profile.finish`, `profile.weekends`, `profile.weekendCount`, `profile.genres` (the tile), `profile.genre` (each line), `profile.hate`, `profile.top`,
-`profile.about`, `profile.settings`, `profile.weekendsError`, `profile.error`, `profile.retry`
-Flow: `web/e2e/shell.spec.ts`
+`profile.about`, `profile.settings`, `profile.weekendsError`, `profile.error`, `profile.retry`,
+`profile.refusal` (the block), `profile.refusalSentence`, `profile.refusalGo`, `profile.refusalDismiss`,
+`profile.saving`
+Flow: `web/e2e/shell.spec.ts`, `web/e2e/edit-optimistic.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Einstellungen  (web: `app/pages/profil/einstellungen/index.vue`, `components/settings/*`, `stores/settings.ts`, `copy/settings.ts`)
@@ -739,7 +746,9 @@ database's rules and sentences) and moves on at once; the step's write and `pass
 (at most 30 s; at once when back online, on `visibilitychange` and `pagehide`). Her answers live in a draft on the
 device (`app/data/draft.ts`, localStorage per member) until the database confirms them, so a reload or a killed app
 loses nothing; the draft wins over the stored profile for what the forms show and where the wizard resumes. The
-queue survives a reload too. The only wait is leaving the last step. A native port keeps the same three pieces
+queue survives a reload too. The only wait is leaving the last step. Edit mode (Profil bearbeiten) uses the same
+queue: its writes are flagged `edit`, show on the profile at once, and a refusal puts the stored profile back
+(`web/e2e/edit-optimistic.spec.ts`). A native port keeps the same three pieces
 (e.g. a small SQLite/UserDefaults queue and draft).
 
 ### Wizard chrome  (web: `app/pages/profil/assistent/[step].vue`, `app/components/wizard/WizardFrame.vue`)
@@ -837,7 +846,8 @@ Actions → result:
 - wizard: "Übernehmen" in the crop → the JPEG is queued at once (`uploadAvatar`, kept as a data URL so a reload
   does not lose it) and uploads in the background; "Foto entfernen" → `removeAvatar()` queued. "Weiter" and
   "Überspringen" go on at once either way.
-- edit mode: "Speichern" → `uploadAvatar(jpeg)` or `removeAvatar()` if something changed, waited for.
+- edit mode: "Speichern" → `uploadAvatar(jpeg)` or `removeAvatar()` if something changed, queued like the
+  wizard's (the JPEG as a data URL) and shown on `/profil` at once; "Speichern" returns immediately.
 Edge cases: a file the browser cannot decode: "Dieses Bild können wir nicht öffnen. Bitte wähle ein anderes.";
 storage refusals: "Bitte wähle ein Foto im Format JPEG oder WebP." / "Das Foto ist zu groß. Es darf höchstens
 2 MB haben." (cannot happen after the resize, kept for safety)
@@ -919,13 +929,19 @@ States: list (Foto with the avatar, Über dich, Wochenenden & Genres, Top 3, Nic
 one-line summary, "Noch leer" when empty) · section (the step's form, no progress, "Speichern", back chevron)
 Actions → result:
 - a row → `/profil/bearbeiten/<section>`; back chevron → the list; the list's back chevron → `/profil`
-- "Speichern" → the section is checked on the device (the database's rules, not "missing") and sent, waited for
-  (spinner); refused → its sentence, she stays; saved → profile reloaded → `/profil`. Edit mode does not use the
-  queue or the draft.
+- "Speichern" never waits (like "Weiter"): the section is checked on the device (the database's rules, not
+  "missing"; a wrong field says so and she stays), its write joins the same save queue as the wizard's
+  (`useWizardStore.submitEdit`), the stored profile is updated at once and she is on `/profil` showing the change,
+  whatever the network does (tested with every write answering 2 s late). No draft in edit mode: the form starts
+  from the stored profile. The database's answer comes later and shows on `/profil` (see Mein Profil): a refusal
+  puts the profile back and leads back to the section, offline shows the calm line.
+- back in a section whose last edit was refused → the form shows what she had entered, the database's sentence
+  under its field (or over the form), as if she had just tapped "Speichern"; saving again answers it.
 - the photo section without a photo offers "Foto wählen" as the primary action
 - an incomplete profile opening edit mode → `/profil/assistent`
-Edge cases (exact copy, from the database; emptying is not checked before sending here): emptying name, birth
-year, city or all genres: "Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer
+Edge cases (exact copy, from the database, shown on `/profil` after the fact; emptying is not checked before
+queueing here, except "at least one genre" and the weekend catalogue not being loaded yet, which answer on the
+device as in the wizard): emptying name, birth year, city or all genres: "Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer
 bleiben." (banner) · the last top book: "Mindestens ein Lieblingsbuch gehört zu deinem Profil." · the last
 weekend: "Mindestens ein Wochenende gehört zu deinem Profil."
 IDs: `profileEdit.back`, `profileEdit.<section>`, `profileEdit.loadError`; inside a section the wizard's IDs
