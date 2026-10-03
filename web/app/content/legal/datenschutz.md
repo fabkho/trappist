@@ -1,12 +1,15 @@
 # Datenschutzerklärung
 
-Trappist ist eine private App für die Teilnehmerinnen der Bücher-Wochenenden von [Name der Veranstaltung / bookretreats.de]. Hier steht, welche Daten die App über dich speichert, wo sie liegen, wer sie sieht und was du damit machen kannst.
+Trappist ist eine private App für die Teilnehmerinnen der Bücher-Wochenenden von [Bookretreats with Nina](https://bookretreats-with-nina.com). Hier steht, welche Daten die App über dich speichert, wo sie liegen, wer sie sieht und was du damit machen kannst.
 
 ## Wer verantwortlich ist
 
-[Name der Betreiberin]
-[Anschrift]
-E-Mail: [E-Mail]
+Nina Gülpen
+Bergstraße 30a
+52525 Heinsberg
+E-Mail: keepupwithnina@web.de
+
+Technisch betreut wird die App von Fabian Kirchhoff, im Auftrag von Nina Gülpen. Er richtet die Dienste unten ein und kümmert sich um Betrieb, Fehler und Sicherheit.
 
 Einen Datenschutzbeauftragten gibt es nicht; dazu sind wir nicht verpflichtet. Bei Fragen schreib uns an die Adresse oben.
 
@@ -30,20 +33,20 @@ Wir verarbeiten deine Daten, damit die App funktioniert: damit du dich anmelden 
 - **Andere Mitglieder** sehen dein Profil erst, wenn ihr eigenes vollständig ist. Sie sehen dein Alter statt deines Geburtsjahres, nie deine E-Mail-Adresse.
 - **Nachrichten** lesen nur ihr beide. Eine geteilte Nummer sieht nur das Mitglied, mit dem du sie teilst.
 - **Die Organisatorin** liest Meldungen über Mitglieder. Deine Nachrichten und deine Benachrichtigungs-Einstellungen liest sie nicht.
+- **Der technische Betreuer** kann technisch auf die Datenbank zugreifen. Er sieht deine Daten nur, soweit es für den Betrieb, eine Fehlerbehebung oder die Sicherheit der App nötig ist, und gibt sie nicht weiter.
 - **Niemand sonst.** Wir verkaufen keine Daten und zeigen keine Werbung.
 
 ## Wo deine Daten liegen
 
-Die Datenbank, die Anmeldung und die Fotos liegen bei **Supabase** (Supabase Pte. Ltd., Singapur) in der Region Frankfurt am Main (Amazon Web Services, eu-central-1). Ein Projekt in einer festen EU-Region hält Datenbank, Anmeldung und Fotos in dieser Region; Sicherungen, Protokolle und Unterauftragnehmer von Supabase können davon abweichen. [prüfen: Region des Produktiv-Projekts bestätigen; Auftragsverarbeitungsvertrag (DPA) mit Supabase abgeschlossen? Standardvertragsklauseln für den Zugriff aus Drittländern ergänzen]
+Die Datenbank, die Anmeldung und die Fotos liegen bei **Supabase** (Supabase Pte. Ltd., Singapur) in der Region Frankfurt am Main (Amazon Web Services, eu-central-1). Ein Projekt in einer festen EU-Region hält Datenbank, Anmeldung und Fotos in dieser Region; Sicherungen, Protokolle und Unterauftragnehmer von Supabase können davon abweichen. Supabase verarbeitet die Daten in unserem Auftrag nach seinem Auftragsverarbeitungsvertrag (Art. 28 DSGVO); für Zugriffe von außerhalb der EU gelten die Standardvertragsklauseln der EU-Kommission, die Teil dieses Vertrags sind.
 
-Die Anmelde-Codes verschickt [E-Mail-Dienst] an deine E-Mail-Adresse.
+Die Anmelde-Codes verschickt **Resend** (Plus Five Five, Inc., San Francisco, USA) an deine E-Mail-Adresse. Dafür gehen deine E-Mail-Adresse und der Inhalt der Mail an Resend. Resend speichert E-Mails und Protokolle nach eigener Angabe 30 Tage lang, in den USA. Resend ist nach dem EU-US Data Privacy Framework zertifiziert; zusätzlich gelten die Standardvertragsklauseln der EU-Kommission aus seinem Auftragsverarbeitungsvertrag.
 
-Die App selbst liegt bei [Hosting-Anbieter, z. B. Cloudflare Pages]. Beim Laden der App wird deine IP-Adresse kurz verarbeitet, damit die Seite ausgeliefert werden kann; wir werten sie nicht aus.
+Die App selbst liegt bei **Cloudflare Pages** (Cloudflare, Inc., San Francisco, USA). Beim Laden der App wird deine IP-Adresse kurz verarbeitet, damit die Seite ausgeliefert und vor Angriffen geschützt werden kann; wir werten sie nicht aus. Cloudflare ist nach dem EU-US Data Privacy Framework zertifiziert; sein Auftragsverarbeitungsvertrag enthält für den Fall, dass das nicht mehr gilt, die Standardvertragsklauseln der EU-Kommission.
 
 ## Dienste, die die App benutzt
 
-- **Ortssuche (Geoapify):** Wenn du im Profil deine Stadt suchst, geht das, was du tippst, an Geoapify. Betreiber ist KEPTAGO LTD in Paphos, Zypern (EU). Geoapify speichert nach eigener Angabe für jede Anfrage den Inhalt der Anfrage, die Kopfzeilen deines Browsers, deine IP-Adresse und die Uhrzeit, in der Regel höchstens 24 Stunden, und betreibt seine Server bei Hetzner in EU-Rechenzentren. Für die Auslieferung nutzt Geoapify nach eigener Angabe Cloudflare. Deinen Namen und dein Konto schickt die App nicht mit.
-- **Ortssuche, falls Geoapify nicht antwortet (Photon):** Dann fragt die App Photon, den öffentlichen Suchdienst der komoot GmbH in Schönefeld, Deutschland. Auch dabei gehen das, was du tippst, und deine IP-Adresse an den Dienst. [prüfen: komoot nennt in seiner allgemeinen Datenschutzerklärung den Photon-Dienst nicht; Protokollierung und Speicherdauer bei komoot klären]
+- **Ortssuche (Geoapify):** Wenn du im Profil deine Stadt suchst, geht das, was du tippst, an Geoapify. Betreiber ist KEPTAGO LTD in Paphos, Zypern (EU). Geoapify speichert nach eigener Angabe für jede Anfrage den Inhalt der Anfrage, die Kopfzeilen deines Browsers, deine IP-Adresse und die Uhrzeit, in der Regel höchstens 24 Stunden, und betreibt seine Server bei Hetzner in EU-Rechenzentren. Für die Auslieferung nutzt Geoapify nach eigener Angabe Cloudflare. Deinen Namen und dein Konto schickt die App nicht mit. Andere Suchdienste fragt die App nicht.
 - **Kartenbilder (OpenFreeMap):** Die Karte lädt ihre Kacheln von OpenFreeMap (Hyperknot Software Kft., Ungarn, EU). Dabei geht eine Anfrage von deinem Gerät dorthin, und die angefragten Kacheln verraten ungefähr, welchen Kartenausschnitt du ansiehst. OpenFreeMap speichert nach eigener Angabe in seinen gewöhnlichen Protokollen keine IP-Adressen, nur Browser-Typ, Betriebssystem, die verweisende Seite und die Uhrzeit; bei einem Angriff oder Missbrauch kann es IP-Adressen bis zu 30 Tage lang protokollieren. Als Auslieferungsnetz nutzt OpenFreeMap möglicherweise Cloudflare. Welche Mitglieder auf der Karte stehen, erfährt OpenFreeMap nicht.
 - **Schriften** sind in der App enthalten und werden nicht von fremden Servern geladen.
 
@@ -63,7 +66,12 @@ Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Vera
 - **Ändern:** Profil → „Bearbeiten“.
 - **Löschen:** Einstellungen → „Konto löschen“. Das geht sofort und lässt sich nicht rückgängig machen.
 
-Für alles andere schreib an [E-Mail]. Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel bei [zuständige Aufsichtsbehörde].
+Für alles andere schreib an keepupwithnina@web.de. Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel bei der für uns zuständigen:
+
+Landesbeauftragte für Datenschutz und Informationsfreiheit Nordrhein-Westfalen
+Kavalleriestraße 2–4
+40213 Düsseldorf
+[www.ldi.nrw.de](https://www.ldi.nrw.de)
 
 ## Änderungen
 
