@@ -15,12 +15,15 @@ back and turns refusals into German. Screens never import from here directly —
 | `inbox.ts` | `createInbox(client)`: the inbox (conversations, requests both ways), the tab dot's counts, `conversationWith`. |
 | `chat.ts` | `createChat(client)`: one conversation (pages, send, read, phone sharing), `translateChatError`. |
 | `realtime.ts` | `subscribeToMember(client, memberId, handlers)`: her private live channel, typed events. |
+| `safety.ts` | `createSafety(client)`: block, unblock, the block list, report; `translateSafetyError`. |
+| `account.ts` | `createAccount(client)`: delete her account (photo, database, session), export her data as a file. |
+| `notifications.ts` | `createNotificationPrefs(client)`: the three notification toggles. |
 | `cities.ts` | `searchCities(query, fetchImpl?, opts)`: city search, Geoapify with Photon as fallback. |
 | `checks.ts` | The database's rules, checked on the device before the wizard queues a write. |
 | `draft.ts` | The wizard's draft on the device: per-step answers until the database confirms them. |
 | `saveQueue.ts` | `createSaveQueue`: ordered background writes with retry, backoff, persistence. |
 | `initialsAvatar.ts` | `initialsAvatar(userId, name)`: the no-photo fallback. |
-| `result.ts` | `Loaded<T>`: `{ data, error: null } \| { data: null, error }`. |
+| `result.ts` | `Loaded<T>`: `{ data, error: null } \| { data: null, error }`; `Done`: `{ error: string \| null }`. |
 
 ## `createProfile(client)` — the signed-in member's own profile
 
@@ -213,7 +216,8 @@ type Inbox = {
   unreadTotal: number
 }
 type InboxConversation = {
-  conversationId, memberId, name, avatarUrl: string | null,   // null → initialsAvatar(memberId, name)
+  conversationId, memberId: string | null, name, avatarUrl: string | null,   // null → initialsAvatar(memberId, name)
+  departed: boolean,                   // she deleted her account: memberId null, name "Gelöschtes Mitglied", read-only
   lastMessage: { kind: 'text' | 'phone_share' | 'system', preview: string, at: string, mine: boolean } | null,
   unread: number                       // the other member's messages she has not read
 }
@@ -232,7 +236,11 @@ type InboxSummary = { unreadTotal, unreadConversations, incomingRequests, hasNew
   `incoming`.
 - Unread counts only messages from the other member with no `read_at`; her own and the system line
   never count. `unreadTotal` is their sum.
-- A conversation, request or member she may not see (unfinished, later blocked, #19) is not listed.
+- A conversation, request or member she may not see (unfinished, blocked either way, #19) is not
+  listed. A conversation whose other member **deleted her account** (#21) stays, `departed: true`:
+  `memberId` and `avatarUrl` null, `name` "Gelöschtes Mitglied" (`DELETED_MEMBER_NAME`), her lines
+  still there and still counted as unread until read; there is no profile to open and nothing can be
+  sent (the chat shows no composer). When the other member deletes her account too, it is gone.
 
 ## `createChat(client)` — one conversation (#16, #17)
 
@@ -243,7 +251,7 @@ messages(conversationId, { before?, limit = 50 }?): Promise<Loaded<MessagePage>>
 messagesSince(conversationId, after): Promise<Loaded<Message[]>>  // oldest first, ≤ 200: the catch-up
 send(conversationId, body, clientId): Promise<Loaded<Message>>    // rpc send_message
 markRead(conversationId, upTo?): Promise<Loaded<number>>          // rpc mark_read → newly read
-info(conversationId): Promise<Loaded<ConversationInfo>>           // { conversationId, memberId, name, avatarUrl }
+info(conversationId): Promise<Loaded<ConversationInfo>>           // { conversationId, memberId, name, avatarUrl, departed }
 sharePhone(conversationId, clientId): Promise<Loaded<Message>>    // rpc share_phone
 setPhone(phone | null): Promise<Loaded<string | null>>            // rpc set_phone → E.164, null removes
 getOwnPhone(): Promise<Loaded<string | null>>                     // rpc own_phone
@@ -252,7 +260,7 @@ getOwnPhone(): Promise<Loaded<string | null>>                     // rpc own_pho
 ```ts
 type Message = {
   id, conversationId,
-  senderId: string | null,             // null: a system line
+  senderId: string | null,             // null: a system line, or (text/phone_share) a member who left
   kind: 'text' | 'phone_share' | 'system',
   body: string,                        // text | the shared number (E.164) | a system key
   clientId: string | null,             // the sending device's id; null for system lines
@@ -269,8 +277,8 @@ type MessagePage = { messages: Message[]; hasMore: boolean }
   (and to the live `message.new` from her other devices) by `clientId`. The body is trimmed; 1–2000
   characters (`MESSAGE_MAX`). **30 messages per minute** per member (`MESSAGES_PER_MINUTE`, texts and
   shared numbers together); a retry of one already sent never counts.
-- **Who may write.** Only the two members of a connected pair who can see each other (both complete;
-  blocks, #19, will end it there). Everything else — a stranger, a third member, a pending, declined
+- **Who may write.** Only the two members of a connected pair who can see each other (both complete,
+  no block either way, #19). Everything else — a stranger, a third member, a pending, declined
   or withdrawn request, an unfinished member, no such conversation — is one sentence,
   "Dieses Gespräch ist gerade nicht verfügbar.", so nothing is learned from the refusal.
 - **Reading.** `markRead(id)` once the chat is on screen and visible; it marks the other member's
@@ -287,6 +295,12 @@ type MessagePage = { messages: Message[]; hasMore: boolean }
   changes or removal leave it; sharing again shares the new one). Without a stored number it is
   refused ("Gib zuerst deine Telefonnummer ein …"): call `setPhone` first, then share. Render
   `phone_share` as a number card with "Anrufen" (`tel:${body}`) and "Kopieren".
+- **A member who left (#21).** `info(id).departed`: the other member deleted her account. The
+  conversation is read-only (`send`/`sharePhone` are refused with the unavailable sentence;
+  `messages`, `messagesSince` and `markRead` work). Her messages have `senderId: null`
+  (`isFromDeletedMember(m)`: not a system line) — draw them on her side, signed "Gelöschtes
+  Mitglied"; a number she had shared is cleared (`body: ''`), so draw the card without "Anrufen".
+  Unread counts them (`kind !== 'system'` and not hers), so `markRead` clears them.
 
 `translateChatError(message)` (also used by `createInbox`), by key:
 
@@ -337,6 +351,11 @@ read_at }`; `message.read` → `{ conversation_id, reader_id, up_to, read_at }`;
   refused (`status` `refused`, `ready` → false, not retried). There is no insert policy: nobody but
   the database sends on a member topic. On the hosted project, also switch off "Allow public access"
   in the Realtime settings.
+- **A block never travels.** Nothing crosses a block: no `message.new`, `message.read` or
+  `inbox.changed` between the two, neither when it is set nor when it is lifted. Only the member who
+  blocks hears it, on her own devices: `inbox.changed` with `state: 'none'` on a block, the state now
+  on an unblock. When a member deletes her account, the members she was connected with get
+  `inbox.changed` `none` for her: reload `inbox()`, the conversation is there as `departed`.
 - **A decline never travels.** `inbox.changed` goes only to a member whose view (`connection_view`)
   changed, so the member whose request was declined does not even get an event.
 - **Missed events.** Broadcast only reaches a connected device. supabase-js rejoins by itself after a
@@ -344,6 +363,95 @@ read_at }`; `message.read` → `{ conversation_id, reader_id, up_to, read_at }`;
   `messagesSince(id, newest.createdAt)`; drop duplicates by `id`. A Realtime server that was idle
   starts streaming a moment after the first join, so `onResync` also fires once
   `COLD_START_RESYNC_MS` (3 s) after the first `live`. The tables are the source of truth.
+
+## `createSafety(client)` — block and report (#19, #20)
+
+```ts
+const safety = createSafety(useBackend()!)
+
+block(memberId): Promise<Done>                     // rpc block_member; twice is harmless
+unblock(memberId): Promise<Done>                   // rpc unblock_member; twice is harmless
+listBlocks(): Promise<Loaded<BlockedMember[]>>     // rpc my_blocks: { memberId, name, avatarUrl, blockedAt }, newest first
+report(memberId, { reason, note?, conversationId? }): Promise<Done>   // rpc report_member
+```
+
+- **A block works both ways and is never revealed.** From the moment she blocks, the two do not
+  exist for each other: map, profile sheet, connection state (`none`), requests, inbox, the chat and
+  its live events, in both directions. Pending requests between them are withdrawn (gone on both
+  sides; after an unblock either may ask afresh). A connection stays, and so does its conversation:
+  hidden from both inboxes while the block stands, back with its whole history after `unblock`
+  (unless the other one blocks her too). The member who was blocked gets the sentences she would get
+  for a member who left ("Dieses Gespräch ist gerade nicht verfügbar.", "Dieses Mitglied ist gerade
+  nicht zu erreichen."), no event, no row. Blocking somebody who blocked her first works (refusing
+  would tell her). After `block`/`unblock` reload the map and the inbox; her own other devices get
+  `inbox.changed` for that member (`none` on a block, the state now on an unblock).
+- **A report goes to the organizer only.** Reasons are keys (`REPORT_REASONS`), worded by
+  `REPORT_REASON_LABELS`: `belaestigung` Belästigung, `spam` Spam oder Werbung, `unangemessen`
+  Unangemessene Inhalte, `fake` Falsches Profil, `sonstiges` Etwas anderes. `note` is optional
+  (trimmed, ≤ 1000, `REPORT_NOTE_MAX`; blank is none); `conversationId` attaches their conversation
+  when reported from the chat (also after blocking her). She cannot read a report back and the
+  reported member never learns of it. At most 5 in 24 hours (`REPORTS_PER_DAY`). Offer to block
+  afterwards (#20). The organizer's queue is `admin_reports()` (M5 builds the screen).
+
+`translateSafetyError(message)`, by key:
+
+| Key | Sentence |
+|---|---|
+| `block_self` | Dich selbst kannst du nicht blockieren. |
+| `block_member_unavailable` | Dieses Mitglied gibt es nicht mehr. |
+| `report_self` | Dich selbst kannst du nicht melden. |
+| `report_reason_invalid` | Bitte wähle einen Grund aus. |
+| `report_note_too_long` | Deine Nachricht an die Organisatorin darf höchstens 1000 Zeichen lang sein. |
+| `report_member_unavailable` | Dieses Mitglied gibt es nicht mehr. |
+| `report_conversation_invalid` | Das Gespräch konnte nicht angehängt werden. Bitte versuch es noch einmal. |
+| `report_rate_limited` | Du hast in den letzten 24 Stunden schon 5 Meldungen geschickt. Wenn es dringend ist, wende dich bitte direkt an die Organisatorin. |
+
+## `createAccount(client)` — delete her account, export her data (#21)
+
+```ts
+const account = createAccount(useBackend()!)
+
+deleteAccount(): Promise<Done>                     // photo (Storage API) → rpc delete_my_account → local sign-out
+exportData(): Promise<Loaded<ExportFile>>          // rpc export_my_data → { data, json, filename, mimeType }
+```
+
+- **Deleting** is for good. Her photo goes first, through the Storage API (everything in
+  `avatars/{id}/`): Supabase refuses to delete storage objects in SQL (`storage.protect_delete`), and a
+  row deleted that way would leave the file behind. Then `delete_my_account()` deletes her auth user,
+  and with it her account, profile, books, weekends, connections and requests, blocks (hers and
+  against her), phone, notification settings and reports about her; reports she made stay for the
+  organizer, from nobody. Her messages stay with the members she wrote to, anonymised (see
+  `createChat`, "A member who left"). Then this device signs out locally (`SIGNED_OUT`). Refused for
+  the last admin (`account_last_admin`); then only the photo is gone, and the profile no longer points
+  at it.
+- **Exporting** returns one JSON document of her own rows (format `trappist-export-1`): `account`
+  (id, email, role, created_at, terms_accepted_at, invite `{ code, label }`), `profile` (every field),
+  `books`, `weekends` (by title and dates), `connections` (`member_id`, `member_name`, `state`:
+  `requested | incoming | connected | declined`, `requested_by_me`, dates), `conversations` (with
+  `member_id`/`member_name`, null when she left, and every message `{ from_me, kind, body, created_at,
+  read_at }`), `phone`, `blocks`, `notification_prefs`. Never another member's private data: a number
+  another member shared with her is `body: null`, no reports, no addresses; a request of hers that was
+  declined reads `requested`, as everywhere. There is no mail yet, so the app offers it as a download:
+  `new Blob([file.json], { type: file.mimeType })` saved as `file.filename`
+  (`trappist-daten-YYYY-MM-DD.json`, the day in Germany; `exportFilename(date)`).
+
+`translateAccountError(message)`: `account_last_admin` → "Du bist die einzige Organisatorin. Mach
+zuerst eine andere zur Admin, dann kannst du dein Konto löschen."; everything else is the profile
+layer's sentence.
+
+## `createNotificationPrefs(client)` — notification toggles (#21)
+
+```ts
+const prefs = createNotificationPrefs(useBackend()!)
+
+get(): Promise<Loaded<NotificationPrefs>>          // { requests, messages, accepts, updatedAt }
+set({ requests?, messages?, accepts? }): Promise<Loaded<NotificationPrefs>>   // only what is given changes
+```
+
+All on until she turns one off (`updatedAt` null while she never did). Labels in order
+(`NOTIFICATION_LABELS`): `requests` Neue Anfragen, `messages` Neue Nachrichten, `accepts` Angenommene
+Anfragen. Private to her: no member and no admin reads them; Web Push (#18) asks the table before it
+sends.
 
 ## `initialsAvatar(userId, name)`
 
@@ -431,7 +539,9 @@ other, the gate), `members.test.ts` (the map and the sheet through the gate), `c
 (ask, answer, decline unseen, withdraw, the limit), `connection-rules.test.ts` (every sentence),
 `inbox.test.ts` (rows, previews, unread, requests both ways, `conversationWith`), `chat.test.ts`
 (send once per `clientId`, refusals, the limit, a third member, paging and catch-up, phone sharing),
-`realtime.test.ts` (a real round trip: one member sends, the other's channel has `message.new` within
+`safety.test.ts` (both sides of a block, its end, a report nobody but the organizer reads, the
+limit), `account.test.ts` (deleting with a photo, the other side's departed conversation, the export
+file), `notifications.test.ts` (the toggles), `realtime.test.ts` (a real round trip: one member sends, the other's channel has `message.new` within
 seconds; reads, accepts, a refused join, a resync after a drop) and `chat-rules.test.ts` (every
 sentence). `tests/support/conversation.ts` connects two members and returns their conversation. The fixture `completeMember(member)` in `tests/support/member.ts` walks the required wizard through this layer.
 
