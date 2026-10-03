@@ -32,7 +32,7 @@ export default defineConfig({
     command: `./node_modules/.bin/nuxt dev --port ${PORT}`,
     // A stand-in Geoapify key, so the city search takes the production path;
     // the flows answer api.geoapify.com themselves (`stubGeoapify`), and a
-    // failing answer shows the fallback to Photon.
+    // failing answer shows the search unavailable (no Photon with a key, #47).
     env: { NUXT_PUBLIC_GEOAPIFY_KEY: process.env.NUXT_PUBLIC_GEOAPIFY_KEY || 'e2e-stub-key' },
     gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
     url: `http://localhost:${PORT}`,

@@ -71,9 +71,11 @@ export function parsePhoton(body: unknown, limit = 8): City[] {
  * Geoapify's autocomplete (an EU company, OSM data): the search members use.
  * Photon's public server takes seconds per query; Geoapify answers in tens of
  * milliseconds, so typing feels like a search. It needs a key (public, limited
- * to our origins in the Geoapify dashboard); without one, or when it fails,
- * the search falls back to Photon. A later switch to a table of our own only
- * replaces what is behind `searchCities`.
+ * to our origins in the Geoapify dashboard). With a key (production), Geoapify
+ * is the only service asked: when it fails, the search says so rather than
+ * falling back to Photon, so the privacy policy names one place-search
+ * provider (#47). Without a key (dev, CI), Photon answers. A later switch to a
+ * table of our own only replaces what is behind `searchCities`.
  */
 export const GEOAPIFY_URL = 'https://api.geoapify.com/v1/geocode/autocomplete'
 
@@ -137,8 +139,8 @@ export type CitySearchOptions = {
   signal?: AbortSignal
   /** Geoapify's public key; without one, Photon is asked. */
   geoapifyKey?: string | null
-  /** Called when Geoapify was configured but failed and Photon answered instead. */
-  onFallback?: (reason: string) => void
+  /** Called when Geoapify was asked but failed (the search then reports the failure). */
+  onFailure?: (reason: string) => void
   /** Called with whoever answered, for the attribution. */
   onProvider?: (provider: CitySearchProvider) => void
 }
@@ -198,15 +200,16 @@ async function askPhoton(
 
 /**
  * Searches German cities, towns and villages by name, in German: Geoapify when
- * a key is given, Photon (komoot's OSM geocoder) without one or when Geoapify
- * fails (an error, a refused key, its daily limit: 429). `fetchImpl` is the
+ * a key is given, Photon (komoot's OSM geocoder) only without one. A failing
+ * Geoapify (an error, a refused key, its daily limit: 429) is reported as the
+ * search being unavailable, never handed to Photon. `fetchImpl` is the
  * seam for tests and defaults to the platform's fetch. An aborted search (the
  * member typed on) resolves to no results rather than an error.
  */
 export async function searchCities(
   query: string,
   fetchImpl: typeof fetch = (input, init) => globalThis.fetch(input, init),
-  { limit = 8, signal, geoapifyKey, onFallback, onProvider }: CitySearchOptions = {},
+  { limit = 8, signal, geoapifyKey, onFailure, onProvider }: CitySearchOptions = {},
 ): Promise<Loaded<City[]>> {
   const q = query.trim()
   if (q.length < MIN_QUERY_LENGTH) return loaded([])
@@ -219,7 +222,8 @@ export async function searchCities(
       onProvider?.('geoapify')
       return loaded(answer.cities)
     }
-    onFallback?.(answer.failure)
+    onFailure?.(answer.failure)
+    return failed(SEARCH_UNAVAILABLE)
   }
   const result = await askPhoton(q, fetchImpl, limit, signal)
   if (!result.error && !signal?.aborted) onProvider?.('photon')

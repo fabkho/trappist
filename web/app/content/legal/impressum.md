@@ -2,21 +2,25 @@
 
 ## Angaben nach § 5 DDG
 
-[Name der Betreiberin]
-[Anschrift]
+Nina Gülpen
+Bergstraße 30a
+52525 Heinsberg
 
 ## Kontakt
 
-E-Mail: [E-Mail]
-Telefon: [Telefonnummer, optional]
+E-Mail: keepupwithnina@web.de
 
 ## Verantwortlich für den Inhalt
 
-Verantwortlich nach § 18 Abs. 2 MStV: [Name der Betreiberin], [Anschrift]
+Verantwortlich nach § 18 Abs. 2 MStV: Nina Gülpen, Bergstraße 30a, 52525 Heinsberg
+
+## Technische Betreuung
+
+Fabian Kirchhoff, im Auftrag von Nina Gülpen
 
 ## Hinweis
 
-Trappist ist eine private App für die Teilnehmerinnen der Bücher-Wochenenden von [Name der Veranstaltung / bookretreats.de] und nur mit Einladung nutzbar. Für die Inhalte, die Mitglieder in ihre Profile und Nachrichten schreiben, sind die Mitglieder selbst verantwortlich.
+Trappist ist eine private App für die Teilnehmerinnen der Bücher-Wochenenden von [Bookretreats with Nina](https://bookretreats-with-nina.com) und nur mit Einladung nutzbar. Für die Inhalte, die Mitglieder in ihre Profile und Nachrichten schreiben, sind die Mitglieder selbst verantwortlich.
 
 ## Kartendaten
 

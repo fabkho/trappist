@@ -1,17 +1,17 @@
 # Nutzungsbedingungen
 
-Trappist ist eine private App für die Teilnehmerinnen der Bücher-Wochenenden von [Name der Veranstaltung / bookretreats.de]. Damit sie ein freundlicher Ort bleibt, gelten diese Bedingungen.
+Trappist ist eine private App für die Teilnehmerinnen der Bücher-Wochenenden von [Bookretreats with Nina](https://bookretreats-with-nina.com). Damit sie ein freundlicher Ort bleibt, gelten diese Bedingungen.
 
 ## Wer die App anbietet
 
-[Name der Betreiberin], [Anschrift], E-Mail: [E-Mail]
+Nina Gülpen, Bergstraße 30a, 52525 Heinsberg, E-Mail: keepupwithnina@web.de
 
 ## Wer mitmachen kann
 
 - Mitglied wirst du nur mit einem Einladungscode der Organisatorin.
 - Du musst mindestens 18 Jahre alt sein.
 - Ein Konto ist für eine Person. Gib es nicht weiter.
-- Die App ist kostenlos. [Hinweis ergänzen, falls sich das ändert]
+- Die App ist kostenlos.
 
 ## Wie wir miteinander umgehen
 
@@ -35,7 +35,7 @@ Du kannst dein Konto jederzeit in den Einstellungen löschen. Was dabei passiert
 
 ## Haftung
 
-Wir bemühen uns, dass die App funktioniert, können das aber nicht jederzeit versprechen. Für Inhalte, die Mitglieder schreiben, sind die Mitglieder selbst verantwortlich. Wir haften unbeschränkt bei Vorsatz und grober Fahrlässigkeit sowie bei Verletzung von Leben, Körper und Gesundheit; im Übrigen nur nach den gesetzlichen Vorschriften. [Haftungsklausel juristisch prüfen lassen]
+Wir bemühen uns, dass die App funktioniert, können das aber nicht jederzeit versprechen. Für Inhalte, die Mitglieder schreiben, sind die Mitglieder selbst verantwortlich. Wir haften unbeschränkt bei Vorsatz und grober Fahrlässigkeit sowie bei Verletzung von Leben, Körper und Gesundheit; im Übrigen nur nach den gesetzlichen Vorschriften.
 
 ## Änderungen
 
