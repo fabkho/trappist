@@ -16,6 +16,10 @@ export type CodeRequest =
 // legal pages (#22) and join the checkbox then.
 const TERMS_REQUIRED = 'Bitte stimm der Datenschutzerklärung zu.'
 
+// A banned account (spec 4.6): GoTrue refuses the code and every refresh, the
+// database every request she still makes with an old token.
+export const ACCOUNT_BANNED = 'Dein Konto ist gesperrt. Wende dich bitte an die Organisatorin.'
+
 // What the signup gate (supabase/migrations) refusing at verify time reads like
 // to the member. The code was live when she asked for it and is not any more:
 // the invite is consumed when the address is proved, so somebody else can have
@@ -34,6 +38,14 @@ export function translateAuthError(message: string): string {
   if (m.includes('invite_code_invalid')) return 'Diesen Einladungscode kennen wir nicht.'
   if (m.includes('invite_code_expired')) return 'Dieser Einladungscode ist abgelaufen.'
   if (m.includes('invite_code_exhausted')) return 'Dieser Einladungscode wurde bereits verwendet.'
+  // Withdrawn by the organizer: refused like an expired one.
+  if (m.includes('invite_code_revoked')) return 'Dieser Einladungscode gilt nicht mehr.'
+  // A banned account (GoTrue's user_banned: "User is banned", "Invalid Refresh
+  // Token: User Banned") or her old token refused by the database.
+  if (m.includes('user_banned') || m.includes('user is banned') || m.includes('user banned') ||
+      m.includes('account_banned')) {
+    return ACCOUNT_BANNED
+  }
   if (m.includes('terms_required')) return TERMS_REQUIRED
 
   // GoTrue does not pass a trigger's message on: it answers `unexpected_failure`

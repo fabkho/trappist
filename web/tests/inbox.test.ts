@@ -49,6 +49,7 @@ describe('the inbox', () => {
         name: 'Carla Inbox',
         avatarUrl: null,
         departed: false,
+        isHost: false,
         lastMessage: { kind: 'text', preview: 'Bis Samstag!', at: expect.any(String), mine: false },
         unread: 2,
       },
@@ -58,6 +59,7 @@ describe('the inbox', () => {
         name: 'Berit Inbox',
         avatarUrl: null,
         departed: false,
+        isHost: false,
         lastMessage: { kind: 'text', preview: 'Hallo Berit', at: expect.any(String), mine: true },
         unread: 0,
       },
@@ -103,6 +105,7 @@ describe('the inbox', () => {
         name: 'Dora Inbox',
         avatarUrl: null,
         city: 'Freiburg im Breisgau',
+        isHost: false,
         requestedAt: expect.any(String),
       },
     ])
