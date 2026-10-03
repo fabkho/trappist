@@ -244,7 +244,7 @@ content scroll; at `medium` a drag up lifts the sheet.
 Content, in order: head (photo or initials at 96 · name in Lora italic · "<age> · <city>") then `ProfileBody` in the
 **Kacheln** layout (weekends, genres and "Nicht meins", Top 3, "Über mich"; tiles left out when empty; the documented
 alternative `offen` is one prop away), and over it all the action footer. Never a phone number, e-mail or anything of her account:
-`getMemberProfile` does not return them. The ⋯ menu (block, report) is M4 and not drawn yet.
+`getMemberProfile` does not return them. The ⋯ button in the head's top-right corner (`member.menu`, 44 pt, shown with the profile only) opens the action sheet of "Blockieren und Melden" below.
 Actions → result:
 - tap the dimmed map / Esc / back button → closes, `?mitglied` removed (replace, no history entry of its own)
 - drag down, from the grabber, the head or (at `large`) content scrolled to its top: the sheet
@@ -503,6 +503,73 @@ IDs: `chat.phoneSheet` (`data-step`), `chat.phoneInput`, `chat.phoneError`, `cha
 `chat.phoneConfirmText`, `chat.phoneShare`, `chat.phoneChange`, `chat.phoneCancel`, `chat.phoneCard`,
 `chat.phoneNumber`, `chat.phoneCopy`, `chat.phoneCopyFailed`, `chat.phoneCall`
 Flow: `web/e2e/chat.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Blockieren und Melden  (web: `components/safety/*`, `stores/safety.ts`, `copy/safety.ts`, `data/safety.ts`; the "⋯" in `components/member/MemberSheet.vue` and the chat head in `app/pages/inbox/[id].vue`)
+Purpose: block a member or report her to the organizer, from her profile sheet or from the chat with her (#19, #20,
+spec 4.4). Silent: the other member is never told and nothing on her side can show that it happened.
+States: the "⋯" (`member.menu` in the sheet's head corner, `chat.menu` at the right end of the chat head; absent in a
+conversation whose member left, and while the profile is not shown) · action sheet · the question before a block · the
+report sheet · the thank-you with the offer to block
+Action sheet (V4, prototype "Melden und blockieren"): two white cards over the dim, margin around them, at the bottom.
+First card: the line "Beim Blockieren verschwindet ihr füreinander von der Karte, und euer Chat endet.", then
+"Blockieren" and "Melden", both text in `error`; second card: "Abbrechen". Rises over `standard` (easeOutQuint) with the dim
+fading in, leaves over `exit` (ease-in); Reduce Motion: a fade. Esc, a tap on the dim, "Abbrechen" → closes, nothing happened.
+Actions → result:
+- "Blockieren" → the first card becomes the question: "<Vorname> blockieren?", "Wenn du <Vorname> blockierst, verschwindet
+  ihr füreinander von der Karte, und euer Chat endet. <Vorname> erfährt es nicht. Du kannst es jederzeit in den Einstellungen
+  rückgängig machen.", "Abbrechen" (secondary) and "Blockieren" (destructive). A block is never one tap.
+- "Blockieren" (confirmed) → optimistic: the sheet closes, she is gone from the map and the inbox (conversation, requests
+  both ways, the counts of the tab dot) before the database answers. From the profile sheet: `?mitglied` goes (a sheet
+  opened over a chat of hers leaves the chat as well). From the chat: `/inbox`. Then the map and the inbox are read again.
+  Refused or offline → everything is back, the sheet reopens at the question with the sentence in a banner
+  ("Dieses Mitglied gibt es nicht mehr." / the offline sentence), and the place she was in is restored.
+- "Melden" → the report sheet (a bottom sheet, grabber, drag to close): "<Vorname> melden", "Deine Meldung sieht nur die
+  Organisatorin. <Vorname> erfährt nichts davon.", "Worum geht es?" with five chips, one chosen at a time (radio):
+  `belaestigung` Belästigung · `spam` Spam oder Werbung · `unangemessen` Unangemessene Inhalte · `fake` Falsches Profil ·
+  `sonstiges` Etwas anderes; "Möchtest du etwas ergänzen? (freiwillig)" – a note, at most 1000 characters (the field stops
+  there), counter "n / 1000" under it; "Melden" (primary, spinner while it is sent), "Abbrechen".
+- "Melden" without a reason → "Bitte wähle einen Grund aus." under the chips, nothing sent.
+- sent → the same sheet turns into the thank-you: "Danke, dass du es uns sagst.", "Die Organisatorin schaut sich deine
+  Meldung an.", a card "Auch blockieren?" – "Dann verschwindet ihr füreinander von der Karte, und euer Chat endet.
+  <Vorname> erfährt es nicht." – with "Blockieren" (destructive, this is the block's confirmation: it blocks as above), and
+  "Nicht jetzt" → closes; reported, not blocked.
+- From the chat (or from a profile sheet opened over that chat) the conversation id is sent with the report.
+- The report sheet refused (five a day: "Du hast in den letzten 24 Stunden schon 5 Meldungen geschickt. Wenn es dringend
+  ist, wende dich bitte direkt an die Organisatorin.", or offline) → the sentence in a banner above the buttons; the
+  sheet and what she typed stay.
+Edge cases: nobody can see from the app that she was blocked or reported: the blocked member's inbox loses the
+conversation, her sheet of the blocker reads "Dieses Profil ist gerade nicht zu sehen.", a chat she still had open refuses a
+message with "Dieses Gespräch ist gerade nicht verfügbar." (the same as for a member who left) · a conversation whose member
+deleted her account has no "⋯" (read-only, `departed`) · the sheets are `modal` layers above the profile sheet.
+IDs: `member.menu`, `chat.menu`, `safety.sheet` (`data-step`: `menu` | `confirm`), `safety.explain`, `safety.block`,
+`safety.report`, `safety.cancel`, `safety.confirm`, `safety.confirmText`, `safety.confirmCancel`, `safety.confirmBlock`,
+`safety.error`, `safety.reportSheet` (`data-step`: `report` | `thanks`), `safety.reason.<key>`, `safety.reasonError`,
+`safety.note`, `safety.noteCount`, `safety.submit`, `safety.reportCancel`, `safety.thanks`, `safety.offerText`,
+`safety.offerBlock`, `safety.later`
+Flow: `web/e2e/safety.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Blockierte Mitglieder  (web: `app/pages/profil/blockiert.vue` at `/profil/einstellungen/blockiert`, `stores/safety.ts`, `copy/safety.ts`)
+Purpose: see whom she has blocked and lift a block (#19, spec 4.5). Reached from the row "Blockierte Mitglieder" in
+Einstellungen. (The file sits next to the other profile pages, not in a folder `einstellungen/`: `einstellungen.vue` has no
+`<NuxtPage />`, so a child file would never draw. The route is set in the page's `definePageMeta`.)
+States: loading (two static blocks) · empty ("Niemand blockiert" / "Wen du blockierst, findest du hier und kannst es
+jederzeit rückgängig machen.", shield icon) · list · load failure (banner + "Erneut laden")
+List: the sentence "Ihr seht euch gegenseitig nicht auf der Karte, und euer Chat ruht. Die Mitglieder erfahren davon
+nichts.", then one tile per blocked member, newest block first: face (photo or initials), name in Lora italic, "Freigeben".
+Actions → result:
+- "Freigeben" → the tile asks in place: "<Vorname> freigeben? Dann seht ihr euch wieder auf der Karte, und euer Chat ist wieder
+  da. <Vorname> erfährt es nicht." with "Abbrechen" (keeps the block) and "Freigeben" (primary)
+- "Freigeben" (confirmed) → optimistic: the tile is gone at once, the map and the inbox are read again (the kept
+  conversation is back with its history). Refused → the tile returns, the sentence in a banner above the list.
+- back chevron → `/profil/einstellungen`
+Edge cases: a member who deleted her account is not on the list (a block goes with her) · the list is read afresh each
+time the page opens and belongs to the signed-in member only.
+IDs: `blocked.screen` (`data-status`), `blocked.loading`, `blocked.loadError`, `blocked.retry`, `blocked.empty`,
+`blocked.intro`, `blocked.list`, `blocked.item`, `blocked.name`, `blocked.unblock`, `blocked.ask`, `blocked.keep`,
+`blocked.confirm`, `blocked.error`; `shell.back`, `shell.title`
+Flow: `web/e2e/safety.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Mein Profil  (web: `app/pages/profil/index.vue`, `components/profile/*`)
