@@ -108,6 +108,7 @@ const sub = 'Donnerstag, 14. Mai'
             </div>
             <div class="flex flex-col gap-xs">
               <p class="text-caption text-ink">aktive Codes</p>
+              <p class="-mt-xs text-caption text-ink-muted">zuletzt gestern genutzt</p>
               <OUsage :uses="CODES[0]!.uses + CODES[1]!.uses" :max="CODES[0]!.maxUses + CODES[1]!.maxUses" />
             </div>
           </AppTile>
@@ -116,7 +117,10 @@ const sub = 'Donnerstag, 14. Mai'
               <p class="font-serif text-title leading-none font-medium text-ink tabular-nums">{{ INCOMPLETE.length }}</p>
               <span class="text-ink-muted"><OIcon name="pencil" size="sm" /></span>
             </div>
-            <p class="text-caption text-ink">Profile unvollständig</p>
+            <div>
+              <p class="text-caption text-ink">Profile unvollständig</p>
+              <p class="text-caption text-ink-muted">Ida, Julia, Nora</p>
+            </div>
           </AppTile>
         </div>
 
@@ -166,7 +170,7 @@ const sub = 'Donnerstag, 14. Mai'
             <template #lead>
               <span class="flex size-(--size-avatar-md) items-center justify-center rounded-pill bg-accent-soft text-accent"><OIcon name="flag" size="sm" /></span>
             </template>
-            <template #sub>über {{ reported.map((m) => firstName(m.name)).filter((n, i, a) => a.indexOf(n) === i).join(' und ') }} · neueste {{ fmtWhen(lastReport.at) }}</template>
+            <template #sub>über {{ reported.map((m) => firstName(m.name)).filter((n, i, a) => a.indexOf(n) === i).join(' und ') }}</template>
           </ORow>
           <ORow :title="`${NEW_THIS_WEEK.length} neue Mitglieder`">
             <template #lead>
@@ -199,10 +203,12 @@ const sub = 'Donnerstag, 14. Mai'
           </ORow>
         </OGroup>
 
-        <div class="flex flex-wrap gap-sm">
-          <OPill icon="plus">Neuer Code</OPill>
-          <OPill icon="qr">QR für Juni</OPill>
-          <OPill icon="history">Protokoll</OPill>
+        <div class="flex flex-col items-start gap-sm">
+          <div class="flex gap-sm">
+            <OPill icon="plus">Neuer Code</OPill>
+            <OPill icon="qr">QR für Juni</OPill>
+          </div>
+          <OPill tone="tertiary" icon="history">Protokoll ansehen</OPill>
         </div>
       </div>
     </template>
