@@ -9,7 +9,7 @@
 -- no reports. A decline stays hidden from the member who asked.
 
 begin;
-select plan(25);
+select plan(27);
 
 create schema if not exists tests;
 
@@ -73,6 +73,8 @@ select public.request_connection(:'bea_id') as ab_conn \gset
 select public.request_connection(:'dora_id') as ad_conn \gset
 select public.set_phone('0151 11111111');
 select public.set_notification_prefs(p_messages => false);
+select public.save_push_subscription('https://push.example.test/ana-device-export', repeat('B', 87), repeat('a', 22),
+  'Mozilla/5.0 (iPhone) Testgerät');
 select tests.act_as(:'bea_id');
 select public.respond_connection(:'ab_conn', true);
 select public.conversation_with(:'ana_id') as ab_conv \gset
@@ -125,6 +127,11 @@ select is((:'ana_export'::jsonb) #>> '{conversations,0,member_name}', 'Bea', 'na
 select is((:'ana_export'::jsonb) ->> 'phone', '+4915111111111', 'her own stored number');
 select is((:'ana_export'::jsonb) #>> '{blocks,0,member_name}', 'Eva', 'whom she blocked');
 select is((:'ana_export'::jsonb) #>> '{notification_prefs,messages}', 'false', 'her notification settings');
+select is((select array_agg(k order by k) from jsonb_object_keys((:'ana_export'::jsonb) #> '{push_devices,0}') k)
+          || ((:'ana_export'::jsonb) #>> '{push_devices,0,user_agent}'),
+  array['created_at', 'last_used_at', 'user_agent', 'Mozilla/5.0 (iPhone) Testgerät'],
+  'the devices she gets push notifications on: when, which browser');
+select ok(position('ana-device-export' in :'ana_export') = 0, 'never the address at the push service, nor its keys');
 
 select ok(position('+491702222222' in :'ana_export') = 0, 'Bea''s number appears nowhere');
 select ok(position(:'bea_email' in :'ana_export') = 0, 'nor Bea''s address');
