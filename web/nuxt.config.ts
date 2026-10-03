@@ -9,6 +9,16 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
 
   modules: ['@pinia/nuxt', '@vite-pwa/nuxt'],
+
+  // Design prototypes under `pages/prototype/` exist in `nuxt dev` only.
+  hooks: {
+    'pages:extend'(pages) {
+      if (process.env.NODE_ENV !== 'production') return
+      for (let i = pages.length - 1; i >= 0; i--) {
+        if (pages[i]!.path.startsWith('/prototype')) pages.splice(i, 1)
+      }
+    },
+  },
   css: ['~/assets/css/main.css'],
   vite: {
     plugins: [tailwindcss()],

@@ -26,6 +26,10 @@ const WIZARD = '/profil/assistent'
  * screens open without a reload.
  */
 export default defineNuxtRouteMiddleware(async (to) => {
+  // Dev-only design prototypes (`/prototype/*`, absent from the build) are
+  // static and open without a session.
+  if (import.meta.dev && to.path.startsWith('/prototype')) return
+
   // The legal pages (#22) are for everyone, signed in or not: the privacy policy
   // is read before there is an account. They need nothing loaded (and open offline).
   if (to.path.startsWith(PUBLIC_PREFIX)) return
