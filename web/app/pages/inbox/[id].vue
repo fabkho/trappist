@@ -193,6 +193,15 @@ const phoneOpen = ref(false)
           <span class="size-(--size-avatar-sm) rounded-pill bg-surface-high" />
           <span class="h-md w-xxl rounded-sm bg-surface-high" />
         </span>
+        <!-- The ⋯ menu (block, report); not in a conversation whose member left. -->
+        <SafetyMenuButton
+          v-if="store.info?.memberId && !store.info.departed"
+          :member-id="store.info.memberId"
+          :name="store.info.name"
+          :conversation-id="id"
+          class="ml-auto"
+          data-testid="chat.menu"
+        />
       </div>
     </header>
 
