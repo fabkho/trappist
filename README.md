@@ -72,7 +72,16 @@ München, Köln, Freiburg, Dresden, Münster, Bremen, Heidelberg, Kiel, Nürnber
 books, genres and short bios. From the dev account's side the profile sheet shows every connect
 state: Johanna asked her (`incoming`), she asked Katharina (`requested`), she and Anna are
 connected, and she declined Greta (`none` to her; signed in as Greta it still reads `requested`).
-`supabase/seed.sql` lists them all.
+`supabase/seed.sql` lists them all. Their birthdays are spread around the day the seed runs (one
+today, others this week and month), so the Orga's birthday views are never empty locally.
+
+For the Orga tab (M5) the seed adds **`nina@trappist.local`** (Nina Sommer, Kassel), admin **and the
+host** (Gastgeberin), who has written to the dev account as host; **`orga@trappist.local`**, an admin
+who never completes a profile (like the owner's own account: invisible to members, the Orga tab works
+all the same); and Sandra Klein (`sandra@`), banned by Nina, whose sign-in is refused. Invite codes
+with usage (`STILLE26` active and used by three, `KUESTE26` new, `VOLUMNE16` used up and expired,
+`AUSTEN25` revoked), four reports (one from a chat, one resolved) and a few Protokoll lines come
+with them. `dev@trappist.local` stays a normal member.
 
 ### Against the hosted project
 
@@ -100,10 +109,45 @@ update public.accounts set role = 'admin'
 where id = (select id from auth.users where email = 'organizer@example.com');
 ```
 
-From then on her own account may promote others (the admin screens arrive in M5). The rule lives in
+From then on her own account may promote others through the table (there is deliberately no "make
+Orga" button in the app). The rule lives in
 `supabase/migrations/20261001120000_admin_bootstrap.sql`: a role change is allowed for an admin,
 for a request with no JWT (SQL editor, migrations) and for the `service_role` key; any request
 carrying a member's or visitor's token is refused, even inside a security-definer function.
+
+### Making the host (Gastgeberin)
+
+The host is an admin with one more power: she may open a conversation with any member without a
+connection ("Gratulieren", "Schreiben"); members see a small "Gastgeberin" next to her. There is
+**at most one**, she **must be an admin**, and she is set **only server-side**, the same way as the
+first admin — no grant covers `accounts.is_host`, and a guard refuses the change from any request
+carrying a member's or admin's token:
+
+```sql
+-- Hand the role over (one statement: at most one host at any moment).
+update public.accounts set is_host = (id = (select id from auth.users where email = 'host@example.com'))
+where is_host or id = (select id from auth.users where email = 'host@example.com');
+```
+
+She needs a complete profile to write to anyone, she cannot be banned, and demoting her to member is
+refused while she is the host. A member may block her like anybody else; the conversation is then
+gone for both, as with any block.
+
+### Banning a member
+
+`ban_member(id, reason)` (the Orga tab's "Sperren") locks the account without deleting anything and
+blocks her address: she is invisible to everyone at once, every request her old token still makes is
+refused by PostgREST's pre-request guard (`public.api_request_guard`, set on the `authenticator` role
+for this database by the migration), GoTrue refuses her refresh and her next code
+(`auth.users.banned_until`, a far-future time — GoTrue cannot read `infinity`), and her address may
+not sign up again, also after her account is gone (`public.banned_emails`). `unban_member(id)`
+reverses all of it. Nobody bans herself, the host, or the last admin.
+
+### Invite links and QR codes
+
+The QR code the Orga tab shows for an invite encodes `/sign-in?code=<CODE>` on the app's origin
+(`inviteLink(code, origin)` in `web/app/data/admin.ts`); the sign-in screen takes the code from the
+query (`inviteCodeFromQuery`) and prefills the invite field of the signup step with it.
 
 ## Layout
 

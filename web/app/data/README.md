@@ -13,11 +13,12 @@ back and turns refusals into German. Screens never import from here directly —
 | `members.ts` | `createMembers(client)`: the map's markers and one member's profile sheet. |
 | `connections.ts` | `createConnections(client)`: connect requests (ask, answer, withdraw, state), `translateConnectionError`. |
 | `inbox.ts` | `createInbox(client)`: the inbox (conversations, requests both ways), the tab dot's counts, `conversationWith`. |
-| `chat.ts` | `createChat(client)`: one conversation (pages, send, read, phone sharing), `translateChatError`. |
+| `chat.ts` | `createChat(client)`: one conversation (pages, send, read, phone sharing, the host's `hostOpen`), `translateChatError`. |
 | `realtime.ts` | `subscribeToMember(client, memberId, handlers)`: her private live channel, typed events. |
 | `safety.ts` | `createSafety(client)`: block, unblock, the block list, report; `translateSafetyError`. |
 | `account.ts` | `createAccount(client)`: delete her account (photo, database, session), export her data as a file. |
 | `notifications.ts` | `createNotificationPrefs(client)`: the three notification toggles. |
+| `admin.ts` | `createAdmin(client)`: the Orga tab (overview, birthdays, weekends, invites, members, reports, ban, Protokoll) and `myRole()`; `inviteLink`, `inviteCodeFromQuery`, `translateAdminError`. |
 | `cities.ts` | `searchCities(query, fetchImpl?, opts)`: city search, Geoapify with Photon as fallback. |
 | `checks.ts` | The database's rules, checked on the device before the wizard queues a write. |
 | `draft.ts` | The wizard's draft on the device: per-step answers until the database confirms them. |
@@ -28,17 +29,17 @@ back and turns refusals into German. Screens never import from here directly —
 ## `createProfile(client)` — the signed-in member's own profile
 
 Writes resolve to `Saved = { error: string | null; field: ProfileField | null }`: `error` is the
-German sentence to show, `field` the input it belongs under (`name`, `birthYear`, `city`, `genres`,
+German sentence to show, `field` the input it belongs under (`name`, `birthDate`, `city`, `genres`,
 `genreOther`, `bio`, `books`, `weekends`, `avatar`), or `null` for a banner over the form. Nothing
 throws for something a member can cause.
 
 ```ts
 const profile = createProfile(useBackend()!)
 
-getOwnProfile(): Promise<Loaded<OwnProfile>>        // fields, topBooks/hateBooks, weekendIds,
-                                                    // avatarUrl, wizardStep, completedAt, isComplete
+getOwnProfile(): Promise<Loaded<OwnProfile>>        // fields (birthDate: ISO, hers only), topBooks/hateBooks,
+                                                    // weekendIds, avatarUrl, wizardStep, completedAt, isComplete
 listActiveWeekends(): Promise<Loaded<Weekend[]>>    // { id, title, startsOn, endsOn, location }, newest first
-saveAboutYou({ name, birthYear, city }): Promise<Saved>   // city: Place = { name, lat, lng } (a City fits)
+saveAboutYou({ name, birthDate, city }): Promise<Saved>   // birthDate 'YYYY-MM-DD'; city: Place = { name, lat, lng }
 setName(name): Promise<Saved>
 setWeekends(ids: string[]): Promise<Saved>          // replaces the selection atomically
 setGenres(genres: Genre[], other?: string): Promise<Saved> // 1–3 distinct keys, order kept;
@@ -51,8 +52,10 @@ removeAvatar(): Promise<Saved>                      // object and avatar_path bo
 completeProfile(): Promise<Completion>              // { completedAt } or { error, missing: MissingField[] }
 ```
 
-Pure, no client needed: `resumeStep(profile)`, `stepIsFilled(step, profile)`, `ageFrom(birthYear)`,
-`birthYearRange()` (`{ earliest, latest }` for the picker), `explainProfileError(message)` /
+Pure, no client needed: `resumeStep(profile)`, `stepIsFilled(step, profile)`, `ageFrom(birthDate)`
+(exact, as the database counts it), `birthdayIn(birthDate, year)` (29 February on the 28th in a common
+year), `birthDateRange()` (`{ earliest, latest }`, ISO, for a date input's `min`/`max`),
+`birthDateInRange(birthDate)`, `parseIsoDate`, `todayIso`, `explainProfileError(message)` /
 `translateProfileError(message)`, `parseMissing(message)`, `avatarPublicUrl(client, path, version?)`
 (`members.ts` uses it for other members' photos), and the constants `WIZARD_STEPS`, `GENRES`, `GENRES_MAX`,
 `BIO_MAX`, `GENRE_OTHER_MAX`, `BOOK_TITLE_MAX`, `BOOK_AUTHOR_MAX`, `BOOKS_PER_LIST`,
@@ -64,16 +67,21 @@ Pure, no client needed: `resumeStep(profile)`, `stepIsFilled(step, profile)`, `a
   within ~2 km instead (rounded to 6 decimals) and never the centre. Saving back the stored place from
   `getOwnProfile` unchanged keeps the pin; any other point is jittered afresh. Outside Germany is
   refused (`field: 'city'`).
-- **Age.** The birth year must make her 18–99 *this year*, judged when it is written.
+- **Date of birth (M5).** The full date, required. It must make her 18–99 years old *today*, judged
+  when it is written ("Bitte gib ein Geburtsdatum an, mit dem du zwischen 18 und 99 Jahre alt bist.",
+  `field: 'birthDate'`). **Members only ever see the age** (`age_from`, exact): the column is outside
+  the table's select grant, so nobody reads it from `profiles` — not even she; `getOwnProfile` reads
+  hers through `own_birth_date()` (a GET). Admins read dates through the Orga functions only. Existing
+  rows were migrated to 1 January of their year (the age the year gave).
 - **Genres.** One to three distinct keys from `GENRES` (`GENRES_MAX` = 3); `OwnProfile.genres` is `[]`
   until she has chosen. Refused with `field: 'genres'`: none or four ("Bitte wähle ein bis drei Genres
   aus."), a repeat ("Jedes Genre kannst du nur einmal wählen."), an unknown key ("Bitte wähle Genres
   aus der Liste."). On a complete profile an empty list is the minimum rule below instead.
 - **Text.** Trimmed; blank is absent. Choosing genres without `andere` drops `genreOther`.
 - **Completion.** `completed_at` is set by `completeProfile()` only — the update grant does not
-  include it. Required: name, birth year, city, ≥ 1 genre (+ own wording for `andere`), ≥ 1 weekend,
+  include it. Required: name, date of birth, city, ≥ 1 genre (+ own wording for `andere`), ≥ 1 weekend,
   ≥ 1 top book. Photo, disliked books and bio are optional. Refused with e.g. "Für dein Profil
-  fehlt noch: Geburtsjahr und mindestens ein Lieblingsbuch." and `missing: ['birth_year', 'top_books']`.
+  fehlt noch: Geburtsdatum und mindestens ein Lieblingsbuch." and `missing: ['birth_date', 'top_books']`.
 - **Gate.** Until complete, a member reads only her own profile, books and weekend links; once
   complete she reads every *complete* member. Incomplete profiles are invisible to everyone but their
   owner. Admins read everything. The navigation gate (#5) sits on top of this, not instead of it.
@@ -81,8 +89,8 @@ Pure, no client needed: `resumeStep(profile)`, `stepIsFilled(step, profile)`, `a
 ### Editing a complete profile (decided)
 
 A complete profile stays complete. The same setters serve the profile tab, and they refuse to drop
-below the minimum instead of quietly locking her out of the map again: emptying name/birth year/city/
-genres → "Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil …", `setBooks('top', [])` →
+below the minimum instead of quietly locking her out of the map again: emptying name/date of birth/city/
+genres → "Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil …", `setBooks('top', [])` →
 "Mindestens ein Lieblingsbuch gehört zu deinem Profil.", `setWeekends([])` → "Mindestens ein
 Wochenende gehört zu deinem Profil." Direct table writes around the RPCs are refused too (deferred
 checks at commit). Swapping for other values is always fine.
@@ -129,14 +137,14 @@ listMapMembers(): Promise<Loaded<MapMember[]>>        // one call (rpc map_membe
 getMemberProfile(id): Promise<Loaded<MemberProfile>>  // rpc member_profile; MEMBER_UNAVAILABLE if not visible
 ```
 
-- **`MapMember`** `{ id, name, age, city, lat, lng, avatarUrl, weekendIds, isMe }`: every member she
+- **`MapMember`** `{ id, name, age, city, lat, lng, avatarUrl, weekendIds, isMe, isHost }`: every member she
   may see, **herself included** (`isMe: true`, exactly one). `lat`/`lng` are the stored jittered pin.
   `weekendIds` are all her links, retired weekends too: the weekend filter offers active weekends
   (`listActiveWeekends`), so a retired id just matches no chip. `avatarUrl` is versioned like
   `getOwnProfile`'s; null → `initialsAvatar(id, name)`. A member whose own profile is not complete
   gets `[]` — nobody, herself included (the map is locked for her anyway).
 - **`MemberProfile`** `{ id, name, age, city, avatarUrl, weekendTitles, genres, genreOther, topBooks,
-  hateBooks, bio }`: what the sheet shows (spec 4.3). Never a phone number (there is none) or anything
+  hateBooks, bio, isHost }`: what the sheet shows (spec 4.3). Never a phone number (there is none) or anything
   from `accounts`, no pin. `weekendTitles` come from the catalogue, newest first, retired weekends
   included. Somebody she may not see (unfinished, unknown, a malformed id; later blocked) reads the
   same: `error: MEMBER_UNAVAILABLE` ("Dieses Profil ist gerade nicht zu sehen.").
@@ -144,6 +152,9 @@ getMemberProfile(id): Promise<Loaded<MemberProfile>>  // rpc member_profile; MEM
   `genreNames(genres, genreOther)` (`app/copy/genres.ts`), `top` ← `topBooks`, `hate` ← `hateBooks`,
   `about` ← `bio`. The sheet's head: `name`, `avatarUrl` (or initials), meta `` `${age} · ${city}` ``
   as on Mein Profil.
+- **`isHost`** (M5) is a public fact: she is the Gastgeberin, and the screens show a small label. It
+  is the only account fact a member sees; never a role, never a date of birth (`age` is computed by
+  the database). A **banned** member is invisible like an unfinished one, both ways.
 
 ## `createConnections(client)` — connect requests
 
@@ -217,11 +228,12 @@ type Inbox = {
 }
 type InboxConversation = {
   conversationId, memberId: string | null, name, avatarUrl: string | null,   // null → initialsAvatar(memberId, name)
+  isHost: boolean,                     // she is the Gastgeberin (the conversation may have no connection)
   departed: boolean,                   // she deleted her account: memberId null, name "Gelöschtes Mitglied", read-only
   lastMessage: { kind: 'text' | 'phone_share' | 'system', preview: string, at: string, mine: boolean } | null,
   unread: number                       // the other member's messages she has not read
 }
-type InboxRequest = { connectionId, memberId, name, avatarUrl, city, requestedAt }
+type InboxRequest = { connectionId, memberId, name, avatarUrl, city, isHost, requestedAt }
 type InboxSummary = { unreadTotal, unreadConversations, incomingRequests, hasNews }  // hasNews → the dot
 ```
 
@@ -251,7 +263,8 @@ messages(conversationId, { before?, limit = 50 }?): Promise<Loaded<MessagePage>>
 messagesSince(conversationId, after): Promise<Loaded<Message[]>>  // oldest first, ≤ 200: the catch-up
 send(conversationId, body, clientId): Promise<Loaded<Message>>    // rpc send_message
 markRead(conversationId, upTo?): Promise<Loaded<number>>          // rpc mark_read → newly read
-info(conversationId): Promise<Loaded<ConversationInfo>>           // { conversationId, memberId, name, avatarUrl, departed }
+info(conversationId): Promise<Loaded<ConversationInfo>>           // { conversationId, memberId, name, avatarUrl, departed, isHost }
+hostOpen(memberId): Promise<Loaded<string>>                       // the host only: rpc host_open_conversation
 sharePhone(conversationId, clientId): Promise<Loaded<Message>>    // rpc share_phone
 setPhone(phone | null): Promise<Loaded<string | null>>            // rpc set_phone → E.164, null removes
 getOwnPhone(): Promise<Loaded<string | null>>                     // rpc own_phone
@@ -277,15 +290,15 @@ type MessagePage = { messages: Message[]; hasMore: boolean }
   (and to the live `message.new` from her other devices) by `clientId`. The body is trimmed; 1–2000
   characters (`MESSAGE_MAX`). **30 messages per minute** per member (`MESSAGES_PER_MINUTE`, texts and
   shared numbers together); a retry of one already sent never counts.
-- **Who may write.** Only the two members of a connected pair who can see each other (both complete,
-  no block either way, #19). Everything else — a stranger, a third member, a pending, declined
+- **Who may write.** Only the two members of a connected pair — or of a conversation the host opened
+  (M5) — who can see each other (both complete, no block either way, #19, neither banned). Everything else — a stranger, a third member, a pending, declined
   or withdrawn request, an unfinished member, no such conversation — is one sentence,
   "Dieses Gespräch ist gerade nicht verfügbar.", so nothing is learned from the refusal.
 - **Reading.** `markRead(id)` once the chat is on screen and visible; it marks the other member's
   messages up to `upTo` (default now) and never her own. Whether the sender is shown "Gelesen" is the
   chat screen's decision; the data is there (`readAt`, live `message.read`).
-- **System lines.** `systemText(body)` words them; today one key, `connected` → "Ihr seid jetzt
-  verbunden." (`SYSTEM_TEXTS`). The database stores the key, the app the words.
+- **System lines.** `systemText(body)` words them (`SYSTEM_TEXTS`): `connected` → "Ihr seid jetzt
+  verbunden.", `host_opened` → "Die Gastgeberin hat dieses Gespräch begonnen." (M5). The database stores the key, the app the words.
 - **Phone number (#17).** Never on the profile and never readable by anyone through any table, view,
   the map, the sheet, the inbox or an admin: it is stored privately (`member_phones`, no grant, no
   policy) and read back only by her (`getOwnPhone`, to prefill the share dialog). `setPhone` accepts
@@ -301,6 +314,15 @@ type MessagePage = { messages: Message[]; hasMore: boolean }
   (`isFromDeletedMember(m)`: not a system line) — draw them on her side, signed "Gelöschtes
   Mitglied"; a number she had shared is cleared (`body: ''`), so draw the card without "Anrufen".
   Unread counts them (`kind !== 'system'` and not hers), so `markRead` clears them.
+- **The host (M5).** `hostOpen(memberId)` is the Gastgeberin's alone ("Gratulieren", "Schreiben" in
+  the Orga tab): it opens a conversation with any member she can see, without a connection, or
+  resolves to the one the two already have (idempotent; `conversationWith` finds it as well). It starts
+  with a `host_opened` system line; then both write with `send` under the usual rules (rate limit,
+  `clientId`). The member may block her like anybody. If the two connect later, the connection joins
+  this conversation (one per pair). Refused for every other member and every other admin ("Nur die
+  Gastgeberin kann ein Gespräch ohne Verbindung beginnen."), for somebody she cannot see ("Diesem
+  Mitglied kannst du gerade nicht schreiben."), while her own profile is not complete.
+  `info(id).isHost` / inbox `isHost` tell the screens to show "Gastgeberin".
 
 `translateChatError(message)` (also used by `createInbox`), by key:
 
@@ -314,6 +336,10 @@ type MessagePage = { messages: Message[]; hasMore: boolean }
 | `message_client_id_reused` | Die Nachricht konnte nicht gesendet werden. Bitte versuch es noch einmal. |
 | `phone_invalid` | Das sieht nicht nach einer Telefonnummer aus. Bitte gib sie mit Vorwahl ein, z. B. 0151 23456789. |
 | `phone_missing` | Gib zuerst deine Telefonnummer ein, dann kannst du sie teilen. |
+| `host_only` | Nur die Gastgeberin kann ein Gespräch ohne Verbindung beginnen. |
+| `host_profile_incomplete` | Vervollständige zuerst dein Profil, dann kannst du anderen schreiben. |
+| `host_member_unavailable` | Diesem Mitglied kannst du gerade nicht schreiben. |
+| `account_banned` | Dein Konto ist gesperrt. Wende dich bitte an die Organisatorin. (any layer: her old token) |
 
 Anything else (offline, session expired, unexplained) is `translateProfileError`'s sentence; offline
 and "Da ist etwas schiefgegangen" are worth retrying with the same `clientId`, the keys above are not.
@@ -406,6 +432,87 @@ report(memberId, { reason, note?, conversationId? }): Promise<Done>   // rpc rep
 | `report_conversation_invalid` | Das Gespräch konnte nicht angehängt werden. Bitte versuch es noch einmal. |
 | `report_rate_limited` | Du hast in den letzten 24 Stunden schon 5 Meldungen geschickt. Wenn es dringend ist, wende dich bitte direkt an die Organisatorin. |
 
+## `createAdmin(client)` — the Orga tab (M5; #23–#26)
+
+Every call is a database function that refuses anybody but an admin who is not banned ("Das kann nur
+die Orga.") and that **needs no profile of hers**: the owner's own admin account never completes one
+(it stays invisible to members) and uses all of it. Admins **cannot read chats**, not even reported
+ones; nothing here returns a message. Every change is logged by the database (the Protokoll); reading
+is not. Admin and host are set server-side only (root `README.md`), there is no "make Orga" here.
+
+```ts
+const admin = createAdmin(useBackend()!)
+
+myRole(): Promise<Loaded<{ isAdmin, isHost }>>        // anyone signed in: the 4th tab, the host's powers
+overview(): Promise<Loaded<Overview>>                 // membersComplete, membersNewThisWeek, membersIncomplete,
+                                                      // membersBanned, reportsOpen, invitesActive,
+                                                      // birthdaysToday, birthdaysThisWeek (next 6 days), nextWeekend
+birthdays(from, to): Promise<Loaded<Birthday[]>>      // ISO, ≤ 1 year, across a new year; soonest first
+weekends(): Promise<Loaded<AdminWeekend[]>>           // upcoming (soonest first), past (newest first), retired
+saveWeekend({ id?, title, startsOn, endsOn, location, isActive }): Promise<Loaded<string>>  // → id
+weekendAttendees(weekendId): Promise<Loaded<Attendee[]>>
+invites(): Promise<Loaded<Invite[]>>                  // active first; state active | used_up | expired | revoked
+invite(id): Promise<Loaded<InviteDetail>>             // + joined: [{ memberId, name, email, joinedAt, … }]
+createInvite({ label?, maxUses, expiresAt?, weekendId?, code? }): Promise<Loaded<{ id, code }>>
+revokeInvite(id): Promise<Done>                       // idempotent; signup refuses it like an expired one
+members({ search?, filter? }): Promise<Loaded<AdminMemberRow[]>>  // filter all | incomplete | admin | banned
+member(id): Promise<Loaded<AdminMember>>              // account, profile (birthDate, age), ban, reports about her
+ban(memberId, reason?): Promise<Done>                 // "Sperren"; idempotent
+unban(memberId): Promise<Done>
+reports({ includeResolved? }): Promise<Loaded<AdminReport[]>>     // open ones newest first
+report(id): Promise<Loaded<AdminReportDetail>>        // reason, note, fromChat (never the chat), both members
+resolveReport(id): Promise<Done>                      // idempotent
+logEntries({ limit = 50, before? }): Promise<Loaded<LogEntry[]>>  // the Protokoll, newest first
+```
+
+- **Birthdays.** `Birthday = { memberId, name, avatarUrl, city, birthDate, birthday, turning }`:
+  `birthday` is the day inside the range (29 February on the 28th in a common year), `turning` the
+  age she becomes. Complete members who are not banned. Admins are the only ones who read dates.
+- **Members.** `all` is everyone not banned; `incomplete` members (not admins) still in the wizard —
+  an admin without a profile is not "stuck"; `admin`; `banned`. The search matches name, address and
+  city. `AdminMember.missing` lists what the wizard still lacks (`complete_profile`'s keys).
+- **Invite codes.** Without `code` the database makes a readable one from the weekend's title or
+  the label and the year (`STILLE26`, `STILLE26-2` when taken); with one it is upper-cased and must
+  be 4–32 of A–Z, 0–9 and `-`, and free. A revoked code is refused at signup (the form's pre-flight
+  calls it unknown). Codes stay unreadable to members (no grant on the table). The QR on a handout
+  is `inviteLink(code, origin)` → `${origin}/sign-in?code=CODE`; the sign-in screen reads it back with
+  `inviteCodeFromQuery(route.query)` and prefills the signup step's invite field.
+- **Ban.** `ban(id, reason?)`: locked (nothing deleted), invisible to everyone at once, her old token
+  refused on every request ("Dein Konto ist gesperrt. …"), GoTrue refuses her refresh and her next
+  code (`translateAuthError` → the same sentence), her address may not sign up again. Not herself,
+  not the host, not the last admin. `unban` reverses it all.
+- **Reports.** `fromChat` says whether it came from a chat; the chat itself stays private (the
+  admin is no party to it). `reporter` is null once the reporter deleted her account.
+- **Protokoll.** `LogEntry = { id, at, actorId, actorName, action, targetId, targetLabel, detail }`;
+  `action` one of `LOG_ACTIONS` (`weekend_created`, `weekend_updated`, `weekend_retired`,
+  `weekend_restored`, `invite_created`, `invite_revoked`, `member_banned`, `member_unbanned`,
+  `report_resolved`); `actorName` is her name, or her address when she has none; `targetLabel` the
+  weekend's title, the code or the member's name as it was. Page with `before: last.at`.
+
+`translateAdminError(message)` (`ADMIN_ERROR_KEYS`), by key:
+
+| Key | Sentence |
+|---|---|
+| `admin_only` | Das kann nur die Orga. |
+| `admin_range_invalid` | Bitte wähle einen Zeitraum von höchstens einem Jahr. |
+| `admin_filter_invalid` | Diese Auswahl gibt es nicht. |
+| `admin_weekend_title_invalid` | Der Titel braucht 2 bis 80 Zeichen. |
+| `admin_weekend_location_invalid` | Der Ort braucht 2 bis 80 Zeichen. |
+| `admin_weekend_dates_invalid` | Das Wochenende kann nicht vor seinem Beginn enden. |
+| `admin_weekend_unavailable` | Dieses Wochenende gibt es nicht mehr. |
+| `admin_invite_label_too_long` | Die Bezeichnung darf höchstens 80 Zeichen lang sein. |
+| `admin_invite_max_uses_invalid` | Ein Code gilt für 1 bis 1000 Anmeldungen. |
+| `admin_invite_expiry_past` | Das Ablaufdatum muss in der Zukunft liegen. |
+| `admin_invite_code_invalid` | Ein Code hat 4 bis 32 Zeichen: Buchstaben, Ziffern und Bindestriche. |
+| `admin_invite_code_taken` | Diesen Code gibt es schon. Bitte wähle einen anderen. |
+| `admin_invite_unavailable` | Diesen Einladungscode gibt es nicht mehr. |
+| `admin_member_unavailable` | Dieses Mitglied gibt es nicht mehr. |
+| `admin_ban_self` | Du kannst dich nicht selbst sperren. |
+| `admin_ban_host` | Die Gastgeberin kann nicht gesperrt werden. |
+| `admin_ban_last_admin` | Die letzte Organisatorin kann nicht gesperrt werden. |
+| `admin_ban_reason_too_long` | Der Grund darf höchstens 500 Zeichen lang sein. |
+| `admin_report_unavailable` | Diese Meldung gibt es nicht mehr. |
+
 ## `createAccount(client)` — delete her account, export her data (#21)
 
 ```ts
@@ -486,7 +593,7 @@ of our own places is plan B).
 The wizard never waits on the network (owner's decision); these three make that safe.
 
 - **`checks.ts`** — `checkAbout`, `checkGenres`, `checkBooks`, `checkBio`: the database's rules (name
-  2–40, birth year 18–99 this year, one to three known distinct genres, "Andere" with ≤ 40 characters,
+  2–40, a date of birth that makes her 18–99 today, one to three known distinct genres, "Andere" with ≤ 40 characters,
   book lengths, bio ≤ 300) with the database's own sentences, by field. What is merely missing (an
   empty required field) is left to the screens. The database still enforces all of it.
 - **`draft.ts`** — her answers per step (`about`, `weekends-genre`, `top`, `hate`, `bio`) as the form
@@ -543,7 +650,11 @@ other, the gate), `members.test.ts` (the map and the sheet through the gate), `c
 limit), `account.test.ts` (deleting with a photo, the other side's departed conversation, the export
 file), `notifications.test.ts` (the toggles), `realtime.test.ts` (a real round trip: one member sends, the other's channel has `message.new` within
 seconds; reads, accepts, a refused join, a resync after a drop) and `chat-rules.test.ts` (every
-sentence). `tests/support/conversation.ts` connects two members and returns their conversation. The fixture `completeMember(member)` in `tests/support/member.ts` walks the required wizard through this layer.
+sentence), `admin.test.ts` (the Orga tab as an admin without a profile, a member refused, the host's
+conversation) and `ban.test.ts` (a ban through the real stack: her old token refused by the
+pre-request guard, GoTrue refusing her refresh and code, her address refused at signup, an unban).
+The global setup sweeps this run's fixtures (`TEST_DOMAIN`) and any test domain's that are older than
+six hours (`STALE_AFTER`), so a crashed run never piles up on the shared stack. `tests/support/conversation.ts` connects two members and returns their conversation. The fixture `completeMember(member)` in `tests/support/member.ts` walks the required wizard through this layer.
 
 Local stack, one trap: `supabase db reset` from a worktree without the main checkout's pinned
 versions (`supabase/.temp/{storage,postgres,gotrue,rest}-version`, `storage-migration`; gitignored)
