@@ -8,9 +8,10 @@ import { useTab } from '../-variant'
  * the one translucent surface). A member's bar keeps its three items; Nina's gets
  * the Orga tab, with the accent dot while a report is open, like Inbox's.
  */
-const props = withDefaults(defineProps<{ active: 'karte' | 'inbox' | 'profil' | 'orga'; admin?: boolean }>(), {
-  admin: true,
-})
+const props = withDefaults(
+  defineProps<{ active: 'karte' | 'inbox' | 'profil' | 'orga'; admin?: boolean; label?: string; inline?: boolean; dot?: boolean }>(),
+  { admin: true, inline: false, dot: true },
+)
 
 const tab = useTab()
 
@@ -18,14 +19,15 @@ const items = computed(() => [
   { key: 'karte', icon: 'map', label: 'Karte', dot: false },
   { key: 'inbox', icon: 'inbox', label: 'Inbox', dot: true },
   { key: 'profil', icon: 'person', label: 'Profil', dot: false },
-  ...(props.admin ? [{ key: 'orga', icon: 'orga', label: tab.value.label, dot: OPEN_REPORTS.length > 0 }] : []),
+  ...(props.admin ? [{ key: 'orga', icon: 'orga', label: props.label ?? tab.value.label, dot: props.dot && OPEN_REPORTS.length > 0 }] : []),
 ] as const)
 </script>
 
 <template>
   <nav
     aria-label="Hauptnavigation"
-    class="o-tab-bar absolute inset-x-md z-20 mx-auto flex h-(--size-row-min) max-w-(--size-max-content) items-center rounded-pill bg-surface-lowest/92 shadow-chrome backdrop-blur-md"
+    class="z-20 mx-auto flex h-(--size-row-min) max-w-(--size-max-content) items-center rounded-pill bg-surface-lowest/92 shadow-chrome backdrop-blur-md"
+    :class="inline ? 'relative w-full' : 'o-tab-bar absolute inset-x-md'"
   >
     <span
       v-for="item in items"

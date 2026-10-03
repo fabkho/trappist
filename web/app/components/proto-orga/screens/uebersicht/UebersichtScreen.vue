@@ -14,6 +14,7 @@ import {
 import { useVariant } from '../../-variant'
 
 /** Übersicht, the root of the Orga tab: the counts, today's birthdays, the next weekend, the ways in. */
+const props = withDefaults(defineProps<{ scroll?: number }>(), { scroll: 0 })
 const v = useVariant()
 
 const today = BIRTHDAY_TODAY[0]!
@@ -26,7 +27,7 @@ const sub = 'Donnerstag, 14. Mai'
 </script>
 
 <template>
-  <OScreen>
+  <OScreen :scroll="props.scroll">
     <!-- ────────────────────────────── A · Kacheln ────────────────────────────── -->
     <template v-if="v === 'A'">
       <OHeader title="Übersicht" section="uebersicht" :sub="sub" />

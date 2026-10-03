@@ -1,9 +1,15 @@
 import type { Group } from '../../-registry'
+import TabProfil from './TabProfil.vue'
+import TabNamen from './TabNamen.vue'
 
-// Screens of the Tab-Leiste section; each component reads the frame's variant (A, B, C).
+// The fourth tab: who gets it, and what it is called. The same in A, B and C.
 export default {
   key: 'tableiste',
   title: 'Tab-Leiste',
-  note: 'Der vierte Tab, nur für die Orga',
-  screens: [],
+  note: 'in allen drei Varianten gleich',
+  screens: [
+    { key: 'orga', title: 'Mein Profil', state: 'Nina: vier Tabs, Punkt bei offener Meldung', component: TabProfil },
+    { key: 'mitglied', title: 'Mein Profil', state: 'Ein Mitglied: drei Tabs wie bisher', component: TabProfil, props: { admin: false } },
+    { key: 'namen', title: 'Tab-Leiste', state: 'Vorschläge für den Namen', component: TabNamen },
+  ],
 } satisfies Group

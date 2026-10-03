@@ -30,7 +30,8 @@ provideFrame(toRef(props, 'variant'), toRef(props, 'device'))
       >
         <slot />
 
-        <!-- Status bar -->
+        <!-- Status bar: opaque, like the installed app's (status-bar-style default) -->
+        <div class="pointer-events-none absolute inset-x-0 top-0 z-30 h-[54px] bg-surface" />
         <div class="pointer-events-none absolute inset-x-0 top-0 z-50 flex h-[54px] items-center justify-between px-[30px] pt-[6px]">
           <span class="font-sans text-[15px] font-semibold text-ink tabular-nums">9:41</span>
           <span class="flex items-center gap-[5px] text-ink">
