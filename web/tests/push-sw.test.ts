@@ -40,7 +40,7 @@ describe('a push → the notification', () => {
         body: 'Ida hat dir geschrieben.',
         tag: 'chat:0b8a7b0c-1111-4222-8333-444455556666',
         icon: '/icon-192.png',
-        badge: '/icon-192.png',
+        badge: '/badge-96.png',
         data: { url: '/inbox/0b8a7b0c-1111-4222-8333-444455556666' },
       },
     })

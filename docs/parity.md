@@ -743,7 +743,8 @@ What it says (German, exact; first name only, never the message text):
 | message | "Neue Nachricht" | "<Vorname> hat dir geschrieben." | the chat, `/inbox/<conversation id>` | `chat:<conversation id>` |
 | request | "Neue Anfrage" | "<Vorname> möchte sich mit dir verbinden." | `/inbox` | `request` |
 | accept | "Anfrage angenommen" | "<Vorname> hat deine Anfrage angenommen." | the chat the accept opened | `chat:<conversation id>` |
-A name the database no longer has reads "Ein Mitglied". Icon and badge: the app icon. Anything unreadable still shows
+A name the database no longer has reads "Ein Mitglied". Icon: the app icon; badge (Android's status bar): the
+app's mark in white on transparent (`public/badge-96.png`). Anything unreadable still shows
 "Trappist" / "Es gibt Neues für dich." (`/inbox`): Safari drops a web app that receives a push without showing one.
 Tap: an open window of the app is focused and taken to the address by the app's router (no reload); with none open,
 the app opens there. Addresses outside the app are never opened (→ `/inbox`).

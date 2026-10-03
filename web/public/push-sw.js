@@ -17,7 +17,8 @@
 
   var FALLBACK = { title: 'Trappist', body: 'Es gibt Neues für dich.', url: '/inbox', tag: 'trappist' }
   var ICON = '/icon-192.png'
-  var BADGE = '/icon-192.png'
+  /** Android draws the badge from its alpha only: a white mark on transparent (public/badge-96.png). */
+  var BADGE = '/badge-96.png'
   /** The message an open window gets to go somewhere (plugins/push.client.ts listens). */
   var OPEN_MESSAGE = 'trappist:push-open'
 
