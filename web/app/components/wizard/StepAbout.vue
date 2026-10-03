@@ -187,11 +187,12 @@ defineExpose<StepHandle>({ save })
       :max="range.latest"
       :label="copy.about.birthDateLabel"
       :error="errors.birthDate"
-      :hint="age != null ? copy.about.age(age) : copy.about.birthDateHint"
+      :hint="age != null ? copy.about.age(age) : undefined"
+      :note="copy.about.birthDateNote"
       error-testid="wizardAbout.birthDateError"
       autocomplete="bday"
       enterkeyhint="next"
-      class="tabular-nums"
+      aria-required="true"
       data-testid="wizardAbout.birthDate"
     />
 
