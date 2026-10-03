@@ -29,8 +29,8 @@ const weekendTitles = computed(() => {
 const genres = computed(() => genreNames(me.value?.genres ?? [], me.value?.genreOther))
 
 const ageCity = computed(() =>
-  me.value?.birthYear && me.value.city
-    ? copy.done.ageCity(ageFrom(me.value.birthYear), me.value.city)
+  me.value?.birthDate && me.value.city
+    ? copy.done.ageCity(ageFrom(me.value.birthDate), me.value.city)
     : '',
 )
 </script>

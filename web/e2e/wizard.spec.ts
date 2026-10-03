@@ -32,7 +32,7 @@ async function step(page: Page, name: string) {
 
 async function fillAbout(page: Page) {
   await page.getByTestId('wizardAbout.name').fill('Ida Testerin')
-  await page.getByTestId('wizardAbout.birthYear').fill('1990')
+  await page.getByTestId('wizardAbout.birthDate').fill('1990-06-15')
   await page.getByTestId('wizardAbout.city').fill('Freib')
   // Geoapify's answer, named as its free plan asks.
   await expect(page.getByTestId('wizardAbout.attribution')).toHaveText(
@@ -157,7 +157,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
   const row = await profileOf(email)
   expect(row).toMatchObject({
     name: 'Ida Testerin',
-    birth_year: 1990,
+    birth_date: '1990-06-15',
     city: 'Freiburg im Breisgau',
     genres: ['klassiker', 'andere', 'lyrik'],
     genre_other: 'Graphic Novels',
@@ -269,22 +269,22 @@ test('an empty required step says what is missing and stays', async ({ page }) =
 
   await page.getByTestId('wizard.next').click()
   await expect(page.getByTestId('wizardAbout.nameError')).toHaveText('Bitte gib deinen Namen ein.')
-  await expect(page.getByTestId('wizardAbout.birthYearError')).toHaveText(
-    'Bitte gib dein Geburtsjahr ein.',
+  await expect(page.getByTestId('wizardAbout.birthDateError')).toHaveText(
+    'Bitte gib dein Geburtsdatum ein.',
   )
   await expect(page.getByTestId('wizardAbout.cityError')).toHaveText(
     'Bitte wähle deinen Ort aus der Liste.',
   )
   await step(page, 'about')
 
-  // The database judges the age: 18 to 99 this year.
+  // The database judges the age: 18 to 99 today.
   await fillAbout(page)
-  await page.getByTestId('wizardAbout.birthYear').fill(String(new Date().getFullYear() - 10))
+  await page.getByTestId('wizardAbout.birthDate').fill(`${new Date().getFullYear() - 10}-01-01`)
   await page.getByTestId('wizard.next').click()
-  await expect(page.getByTestId('wizardAbout.birthYearError')).toHaveText(
-    'Bitte gib ein Geburtsjahr an, mit dem du zwischen 18 und 99 Jahre alt bist.',
+  await expect(page.getByTestId('wizardAbout.birthDateError')).toHaveText(
+    'Bitte gib ein Geburtsdatum an, mit dem du zwischen 18 und 99 Jahre alt bist.',
   )
-  await page.getByTestId('wizardAbout.birthYear').fill('1990')
+  await page.getByTestId('wizardAbout.birthDate').fill('1990-06-15')
   await page.getByTestId('wizard.next').click()
   await step(page, 'photo')
   await page.getByTestId('wizard.tertiary').click()
@@ -396,7 +396,7 @@ test('a complete member edits a section and the minimums still hold', async ({ p
   await page.getByTestId('wizardAbout.name').fill('')
   await page.getByTestId('wizard.next').click()
   await expect(page.getByTestId('wizardAbout.error')).toHaveText(
-    'Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
+    'Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
   )
   expect((await profileOf(member.email)).name).toBe('Lena Sommer')
 

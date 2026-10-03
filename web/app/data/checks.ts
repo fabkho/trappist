@@ -3,7 +3,7 @@ import {
   BOOK_AUTHOR_MAX,
   BOOK_TITLE_MAX,
   BOOKS_PER_LIST,
-  birthYearRange,
+  birthDateInRange,
   explainProfileError,
   GENRE_OTHER_MAX,
   GENRES,
@@ -33,7 +33,7 @@ export type Problems = Partial<Record<ProfileField, string>>
 const sentence = (key: string) => explainProfileError(key).sentence
 
 export function checkAbout(
-  { name, birthYear }: { name: string; birthYear: number | null },
+  { name, birthDate }: { name: string; birthDate: string | null },
   today: Date = new Date(),
 ): Problems {
   const problems: Problems = {}
@@ -41,11 +41,8 @@ export function checkAbout(
   if (trimmed && (trimmed.length < NAME_MIN || trimmed.length > NAME_MAX)) {
     problems.name = sentence('profiles_name_len')
   }
-  if (birthYear != null) {
-    const { earliest, latest } = birthYearRange(today)
-    if (!Number.isInteger(birthYear) || birthYear < earliest || birthYear > latest) {
-      problems.birthYear = sentence('birth_year_out_of_range')
-    }
+  if (birthDate != null && birthDate !== '' && !birthDateInRange(birthDate, today)) {
+    problems.birthDate = sentence('birth_date_out_of_range')
   }
   return problems
 }

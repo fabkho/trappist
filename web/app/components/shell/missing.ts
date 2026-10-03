@@ -9,7 +9,7 @@ import { shell } from '~/copy/shell'
 export function missingParts(p: OwnProfile | null): string[] {
   if (!p) return [shell.missing.about]
   const parts: string[] = []
-  if (!p.name || p.birthYear == null || !p.city) parts.push(shell.missing.about)
+  if (!p.name || !p.birthDate || !p.city) parts.push(shell.missing.about)
   if (p.weekendIds.length === 0) parts.push(shell.missing.weekends)
   if (p.genres.length === 0 || (p.genres.includes('andere') && !p.genreOther)) parts.push(shell.missing.genres)
   if (p.topBooks.length === 0) parts.push(shell.missing.books)

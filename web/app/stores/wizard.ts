@@ -55,7 +55,7 @@ const NO_BACKEND: Saved = {
 /** Which step fills in each piece `completeProfile()` can find missing. */
 export const STEP_FOR_MISSING: Record<MissingField, PassableStep> = {
   name: 'about',
-  birth_year: 'about',
+  birth_date: 'about',
   city: 'about',
   genres: 'weekends-genre',
   genre_other: 'weekends-genre',
@@ -84,7 +84,7 @@ export type PhotoChange = { kind: 'upload'; dataUrl: string } | { kind: 'remove'
  * localStorage). `rev` ties it to the draft section it was made from.
  */
 export type WizardJob =
-  | { kind: 'about'; rev: number; name: string; birthYear: number; city: Place }
+  | { kind: 'about'; rev: number; name: string; birthDate: string; city: Place }
   | {
       kind: 'weekends-genre'
       rev: number
@@ -317,7 +317,7 @@ export const useWizardStore = defineStore('wizard', () => {
     switch (job.kind) {
       case 'about':
         return outcome(
-          await profileApi.saveAboutYou({ name: job.name, birthYear: job.birthYear, city: job.city }),
+          await profileApi.saveAboutYou({ name: job.name, birthDate: job.birthDate, city: job.city }),
         )
       case 'weekends-genre': {
         const saved = await profileApi.setWeekends(job.weekendIds)
@@ -364,7 +364,7 @@ export const useWizardStore = defineStore('wizard', () => {
       case 'about':
         patchProfile({
           name: job.name.trim(),
-          birthYear: job.birthYear,
+          birthDate: job.birthDate,
           city: job.city.name,
           lat: job.city.lat,
           lng: job.city.lng,
@@ -420,7 +420,7 @@ export const useWizardStore = defineStore('wizard', () => {
           kind: 'about',
           rev,
           name: v.name.trim(),
-          birthYear: Number(v.birthYear.trim()),
+          birthDate: v.birthDate.trim(),
           city: v.city!,
         }
         break
@@ -554,13 +554,13 @@ export const useWizardStore = defineStore('wizard', () => {
 
   function saveAbout(input: {
     name: string
-    birthYear: number | null
+    birthDate: string | null
     city: Place
   }): Promise<Saved> {
-    // A null birth year only reaches the database in edit mode, where it is
+    // A null date of birth only reaches the database in edit mode, where it is
     // refused with the sentence about the required fields.
     return (
-      api()?.saveAboutYou(input as { name: string; birthYear: number; city: Place }) ??
+      api()?.saveAboutYou(input as { name: string; birthDate: string; city: Place }) ??
       Promise.resolve(NO_BACKEND)
     )
   }

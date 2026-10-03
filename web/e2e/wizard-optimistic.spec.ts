@@ -31,7 +31,7 @@ async function step(page: Page, name: string) {
 
 async function fillAbout(page: Page, city = 'Freiburg im Breisgau') {
   await page.getByTestId('wizardAbout.name').fill('Ida Testerin')
-  await page.getByTestId('wizardAbout.birthYear').fill('1990')
+  await page.getByTestId('wizardAbout.birthDate').fill('1990-06-15')
   await page.getByTestId('wizardAbout.city').fill('Freib')
   await page.getByTestId('wizardAbout.cityResult').filter({ hasText: city }).click()
   await expect(page.getByTestId('wizardAbout.city')).toHaveValue(city)
@@ -149,7 +149,7 @@ test('every Weiter is instant while each save takes 2 s, and Fertig waits for al
   const row = await profileOf(email)
   expect(row).toMatchObject({
     name: 'Ida Testerin',
-    birth_year: 1990,
+    birth_date: '1990-06-15',
     city: 'Freiburg im Breisgau',
     genres: ['krimi-thriller'],
     bio: 'Ich lese langsam.',

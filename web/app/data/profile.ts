@@ -68,7 +68,12 @@ export type Weekend = {
 export type OwnProfile = {
   id: string
   name: string | null
-  birthYear: number | null
+  /**
+   * Her date of birth, ISO `YYYY-MM-DD`; null before she gave it. Hers only:
+   * read through `own_birth_date()`, never out of the table, and nobody else
+   * ever sees it (they see `ageFrom`, computed by the database).
+   */
+  birthDate: string | null
   /** City display name. `lat`/`lng` are the jittered pin, never the centre that was sent. */
   city: string | null
   lat: number | null
@@ -94,7 +99,7 @@ export type OwnProfile = {
 /** The keys `complete_profile()` names when something required is missing. */
 export type MissingField =
   | 'name'
-  | 'birth_year'
+  | 'birth_date'
   | 'city'
   | 'genres'
   | 'genre_other'
@@ -104,7 +109,7 @@ export type MissingField =
 /** Which input a sentence belongs to, so a screen can put it under that field. */
 export type ProfileField =
   | 'name'
-  | 'birthYear'
+  | 'birthDate'
   | 'city'
   | 'genres'
   | 'genreOther'
@@ -122,21 +127,74 @@ export type Completion =
 
 // ------------------------------------------------------------------ the rules
 
-/** Age as the app shows it (spec 9: exactly): this year minus the birth year. */
-export function ageFrom(birthYear: number, today: Date = new Date()): number {
-  return today.getFullYear() - birthYear
+const isLeapYear = (year: number) => year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+const pad = (n: number, width = 2) => String(n).padStart(width, '0')
+const isoDay = (year: number, month: number, day: number) => `${pad(year, 4)}-${pad(month)}-${pad(day)}`
+
+/** `YYYY-MM-DD` as numbers, or null when it is not a real day. */
+export function parseIsoDate(iso: string): { year: number; month: number; day: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim())
+  if (!match) return null
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])]
+  const date = new Date(Date.UTC(year, month - 1, day))
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null
+  return { year, month, day }
 }
 
-/** The birth years the database accepts this year: 18 to 99. */
-export function birthYearRange(today: Date = new Date()): { earliest: number; latest: number } {
+/** Today on the device, as `YYYY-MM-DD`. */
+export const todayIso = (today: Date = new Date()) =>
+  isoDay(today.getFullYear(), today.getMonth() + 1, today.getDate())
+
+/**
+ * Her birthday in `year`, as `public.birthday_in()` places it: born on 29
+ * February, she has it on the 28th in a common year.
+ */
+export function birthdayIn(birthDate: string, year: number): string {
+  const born = parseIsoDate(birthDate)
+  if (!born) throw new Error(`Not a date: ${birthDate}`)
+  if (born.month === 2 && born.day === 29 && !isLeapYear(year)) return isoDay(year, 2, 28)
+  return isoDay(year, born.month, born.day)
+}
+
+/**
+ * Age as the app shows it (spec 9: exactly), the same sum as
+ * `public.age_from()`: completed years, turning on her birthday.
+ */
+export function ageFrom(birthDate: string, today: Date = new Date()): number {
+  const born = parseIsoDate(birthDate)
+  if (!born) throw new Error(`Not a date: ${birthDate}`)
   const year = today.getFullYear()
-  return { earliest: year - 99, latest: year - 18 }
+  return year - born.year - (todayIso(today) < birthdayIn(birthDate, year) ? 1 : 0)
+}
+
+/**
+ * The dates of birth the database accepts today (`birth_date_out_of_range`):
+ * 18 to 99 years old. `earliest` is the oldest (99 until tomorrow), `latest`
+ * the youngest (18 today); both ISO, inclusive, for a date input's min and max.
+ */
+export function birthDateRange(today: Date = new Date()): { earliest: string; latest: string } {
+  const [year, month, day] = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
+  // The day she turns 18 today: born 18 years ago today (29 February → the 28th).
+  const latest = month === 2 && day === 29 && !isLeapYear(year - 18) ? isoDay(year - 18, 2, 28) : isoDay(year - 18, month, day)
+  // 100 years ago tomorrow is the oldest date that is still 99 today.
+  const hundred = new Date(Date.UTC(year - 100, month - 1, day))
+  if (hundred.getUTCMonth() !== month - 1) hundred.setUTCDate(0)
+  hundred.setUTCDate(hundred.getUTCDate() + 1)
+  const earliest = isoDay(hundred.getUTCFullYear(), hundred.getUTCMonth() + 1, hundred.getUTCDate())
+  return { earliest, latest }
+}
+
+/** Whether `birthDate` is a real day the database accepts today (18 to 99). */
+export function birthDateInRange(birthDate: string, today: Date = new Date()): boolean {
+  if (!parseIsoDate(birthDate)) return false
+  const { earliest, latest } = birthDateRange(today)
+  return birthDate >= earliest && birthDate <= latest
 }
 
 type StepFacts = Pick<
   OwnProfile,
   | 'name'
-  | 'birthYear'
+  | 'birthDate'
   | 'city'
   | 'genres'
   | 'genreOther'
@@ -150,7 +208,7 @@ type StepFacts = Pick<
 export function stepIsFilled(step: WizardStep, p: StepFacts): boolean {
   switch (step) {
     case 'about':
-      return !!p.name && p.birthYear != null && !!p.city
+      return !!p.name && !!p.birthDate && !!p.city
     case 'weekends-genre':
       return p.weekendIds.length > 0 && p.genres.length > 0 && (!p.genres.includes('andere') || !!p.genreOther)
     case 'top':
@@ -186,7 +244,7 @@ export function resumeStep(p: StepFacts): WizardStep {
 
 const MISSING_LABELS: Record<MissingField, string> = {
   name: 'Name',
-  birth_year: 'Geburtsjahr',
+  birth_date: 'Geburtsdatum',
   city: 'Wohnort',
   genres: 'mindestens ein Lieblingsgenre',
   genre_other: 'dein eigenes Genre',
@@ -199,7 +257,7 @@ function listGerman(items: string[]): string {
   return `${items.slice(0, -1).join(', ')} und ${items[items.length - 1]}`
 }
 
-/** The keys out of "profile_incomplete: birth_year, top_books". */
+/** The keys out of "profile_incomplete: birth_date, top_books". */
 export function parseMissing(message: string): MissingField[] {
   const match = message.match(/profile_incomplete:\s*([a-z_,\s]+)/)
   if (!match) return []
@@ -218,14 +276,14 @@ const SOMETHING_WRONG = 'Da ist etwas schiefgegangen. Bitte versuch es noch einm
  */
 const RULES: Array<{ match: string; field: ProfileField | null; sentence: string }> = [
   {
-    match: 'birth_year_out_of_range',
-    field: 'birthYear',
-    sentence: 'Bitte gib ein Geburtsjahr an, mit dem du zwischen 18 und 99 Jahre alt bist.',
+    match: 'birth_date_out_of_range',
+    field: 'birthDate',
+    sentence: 'Bitte gib ein Geburtsdatum an, mit dem du zwischen 18 und 99 Jahre alt bist.',
   },
   {
-    match: 'profiles_birth_year_sane',
-    field: 'birthYear',
-    sentence: 'Bitte gib ein Geburtsjahr an, mit dem du zwischen 18 und 99 Jahre alt bist.',
+    match: 'profiles_birth_date_sane',
+    field: 'birthDate',
+    sentence: 'Bitte gib ein Geburtsdatum an, mit dem du zwischen 18 und 99 Jahre alt bist.',
   },
   { match: 'profiles_name_len', field: 'name', sentence: 'Dein Name braucht 2 bis 40 Zeichen.' },
   {
@@ -298,7 +356,7 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
   {
     match: 'profile_field_required',
     field: null,
-    sentence: 'Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
+    sentence: 'Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
   },
   // Storage's own wording for the bucket's limits (supabase/migrations, avatars).
   {
@@ -312,6 +370,12 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
     sentence: 'Das Foto ist zu groß. Es darf höchstens 2 MB haben.',
   },
   { match: 'not_signed_in', field: null, sentence: 'Bitte melde dich noch einmal an.' },
+  // A banned member's old token, refused before anything runs (api_request_guard).
+  {
+    match: 'account_banned',
+    field: null,
+    sentence: 'Dein Konto ist gesperrt. Wende dich bitte an die Organisatorin.',
+  },
   { match: 'jwt expired', field: null, sentence: 'Bitte melde dich noch einmal an.' },
   {
     match: 'failed to fetch',
@@ -375,7 +439,6 @@ export function translateProfileError(message: string): string {
 type ProfileRow = {
   id: string
   name: string | null
-  birth_year: number | null
   city: string | null
   lat: number | null
   lng: number | null
@@ -391,7 +454,7 @@ type ProfileRow = {
 }
 
 const PROFILE_COLUMNS =
-  'id, name, birth_year, city, lat, lng, genres, genre_other, bio, avatar_path, wizard_step, ' +
+  'id, name, city, lat, lng, genres, genre_other, bio, avatar_path, wizard_step, ' +
   'completed_at, updated_at, books(kind, position, title, author), profile_weekends(weekend_id)'
 
 const saved = (): Saved => ({ error: null, field: null })
@@ -439,12 +502,15 @@ export function createProfile(client: SupabaseClient) {
     async getOwnProfile(): Promise<Loaded<OwnProfile>> {
       const id = await ownId()
       if (!id) return failed(translateProfileError('not_signed_in'))
-      const { data, error } = await client
-        .from('profiles')
-        .select(PROFILE_COLUMNS)
-        .eq('id', id)
-        .single<ProfileRow>()
+      // The date of birth is outside the table's select grant (members see ages
+      // only), so hers comes back through its own function, at the same time.
+      const [{ data, error }, birthDate] = await Promise.all([
+        client.from('profiles').select(PROFILE_COLUMNS).eq('id', id).single<ProfileRow>(),
+        // A read: GET, like the table's, so it goes through wherever reads do.
+        client.rpc('own_birth_date', undefined, { get: true }),
+      ])
       if (error || !data) return failed(translateProfileError(error?.message ?? ''))
+      if (birthDate.error) return failed(translateProfileError(birthDate.error.message))
 
       const books = [...data.books].sort((a, b) => a.position - b.position)
       const list = (kind: BookKind): Book[] =>
@@ -453,7 +519,7 @@ export function createProfile(client: SupabaseClient) {
       return loaded({
         id: data.id,
         name: data.name,
-        birthYear: data.birth_year,
+        birthDate: (birthDate.data as string | null) ?? null,
         city: data.city,
         lat: data.lat,
         lng: data.lng,
@@ -491,12 +557,12 @@ export function createProfile(client: SupabaseClient) {
     },
 
     /**
-     * Step "about": name, birth year and the picked city. The database stores a
+     * Step "about": name, date of birth (ISO `YYYY-MM-DD`) and the picked city. The database stores a
      * pin jittered ~2 km around `city`; passing back the stored place (from
      * `getOwnProfile`) unchanged keeps the pin where it is.
      */
-    saveAboutYou({ name, birthYear, city }: { name: string; birthYear: number; city: Place }) {
-      return update({ name, birth_year: birthYear, city: city.name, lat: city.lat, lng: city.lng })
+    saveAboutYou({ name, birthDate, city }: { name: string; birthDate: string; city: Place }) {
+      return update({ name, birth_date: birthDate, city: city.name, lat: city.lat, lng: city.lng })
     },
 
     /** Just the name (profile tab). */

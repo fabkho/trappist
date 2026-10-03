@@ -14,6 +14,8 @@ function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }): n
 }
 
 const thisYear = new Date().getFullYear()
+/** A date of birth that makes her 34 today: 1 January has always passed. */
+const born34 = `${thisYear - 34}-01-01`
 
 async function own(profile: Profile) {
   const { data, error } = await profile.getOwnProfile()
@@ -46,7 +48,7 @@ describe('the profile wizard', () => {
     expect(p).toMatchObject({
       id: ida.id,
       name: 'Ida Testerin',
-      birthYear: null,
+      birthDate: null,
       city: null,
       genres: [],
       topBooks: [],
@@ -60,11 +62,11 @@ describe('the profile wizard', () => {
   })
 
   it('saves who she is, with the pin moved off the centre she picked', async () => {
-    const saved = await profile.saveAboutYou({ name: 'Ida', birthYear: thisYear - 34, city: FREIBURG })
+    const saved = await profile.saveAboutYou({ name: 'Ida', birthDate: born34, city: FREIBURG })
     expect(saved).toEqual({ error: null, field: null })
 
     const p = await own(profile)
-    expect(p).toMatchObject({ name: 'Ida', birthYear: thisYear - 34, city: 'Freiburg im Breisgau' })
+    expect(p).toMatchObject({ name: 'Ida', birthDate: born34, city: 'Freiburg im Breisgau' })
     expect([p.lat, p.lng]).not.toEqual([FREIBURG.lat, FREIBURG.lng])
     expect(km(FREIBURG, { lat: p.lat!, lng: p.lng! })).toBeLessThanOrEqual(2.5)
   })
@@ -73,7 +75,7 @@ describe('the profile wizard', () => {
     const before = await own(profile)
     await profile.saveAboutYou({
       name: 'Ida',
-      birthYear: before.birthYear!,
+      birthDate: before.birthDate!,
       city: { name: before.city!, lat: before.lat!, lng: before.lng! },
     })
     const after = await own(profile)
@@ -81,14 +83,16 @@ describe('the profile wizard', () => {
   })
 
   it('refuses an age outside 18–99 and a place abroad, on the field they belong to', async () => {
-    expect(await profile.saveAboutYou({ name: 'Ida', birthYear: thisYear - 17, city: FREIBURG })).toEqual({
-      error: 'Bitte gib ein Geburtsjahr an, mit dem du zwischen 18 und 99 Jahre alt bist.',
-      field: 'birthYear',
+    expect(
+      await profile.saveAboutYou({ name: 'Ida', birthDate: `${thisYear - 17}-01-01`, city: FREIBURG }),
+    ).toEqual({
+      error: 'Bitte gib ein Geburtsdatum an, mit dem du zwischen 18 und 99 Jahre alt bist.',
+      field: 'birthDate',
     })
     expect(
       await profile.saveAboutYou({
         name: 'Ida',
-        birthYear: thisYear - 34,
+        birthDate: born34,
         city: { name: 'Wien', lat: 48.2082, lng: 16.3738 },
       }),
     ).toEqual({ error: 'Bitte wähle einen Ort in Deutschland.', field: 'city' })
@@ -251,12 +255,12 @@ describe('the profile wizard', () => {
       field: 'weekends',
     })
     expect(await profile.setName('  ')).toEqual({
-      error: 'Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
+      error: 'Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
       field: null,
     })
     // An empty list is no way below the minimum either.
     expect(await profile.setGenres([])).toEqual({
-      error: 'Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
+      error: 'Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
       field: null,
     })
     expect(await profile.setGenres(['klassiker', 'romance'])).toEqual({ error: null, field: null })

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
 import { emailCooldown, mailCount, readMailedCode, sleep } from '../tests/support/stack'
+import { ageFrom } from '../app/data/profile'
 
 /**
  * The signed-in shell on a phone: the gate (spec 4.1 U5, #5), the tab bar, Mein
@@ -115,7 +116,7 @@ test.describe('a finished profile', () => {
     await page.getByTestId('tabs.profil').click()
     await expect(page).toHaveURL(/\/profil$/)
 
-    const age = new Date().getFullYear() - filled.birthYear
+    const age = ageFrom(filled.birthDate)
     await expect(page.getByTestId('profile.name')).toHaveText('Ida Testerin')
     await expect(page.getByTestId('profile.meta')).toHaveText(`${age} · ${filled.city}`)
     await expect(page.getByTestId('profile.initials')).toHaveText('IT')

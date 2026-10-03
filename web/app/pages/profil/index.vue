@@ -27,7 +27,7 @@ onMounted(loadWeekends)
 
 const meta = computed(() => {
   const parts = [
-    p.value?.birthYear != null ? String(ageFrom(p.value.birthYear)) : null,
+    p.value?.birthDate ? String(ageFrom(p.value.birthDate)) : null,
     p.value?.city ?? null,
   ].filter(Boolean)
   return parts.length ? parts.join(' · ') : null
