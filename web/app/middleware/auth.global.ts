@@ -5,6 +5,9 @@ import { useWizardStore } from '~/stores/wizard'
 /** The only screens a signed-out member may see (spec 6). */
 const AUTH_ROUTES = ['/sign-in', '/sign-up', '/verify']
 
+/** Open to everyone: Datenschutz, Nutzungsbedingungen, Impressum. */
+const PUBLIC_PREFIX = '/rechtliches/'
+
 /** Where an unfinished profile is sent: the wizard resumes itself from there. */
 const WIZARD = '/profil/assistent'
 
@@ -23,6 +26,10 @@ const WIZARD = '/profil/assistent'
  * screens open without a reload.
  */
 export default defineNuxtRouteMiddleware(async (to) => {
+  // The legal pages (#22) are for everyone, signed in or not: the privacy policy
+  // is read before there is an account. They need nothing loaded (and open offline).
+  if (to.path.startsWith(PUBLIC_PREFIX)) return
+
   const session = useSessionStore()
   const isAuthRoute = AUTH_ROUTES.includes(to.path)
 
