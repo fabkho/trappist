@@ -45,7 +45,13 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
 
 let vapidKeys: Promise<CryptoKeyPair> | null = null
 function loadVapidKeys(): Promise<CryptoKeyPair> {
-  vapidKeys ??= importVapidKeys(vapidJwks(env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY')))
+  vapidKeys ??= Promise.resolve()
+    .then(() => importVapidKeys(vapidJwks(env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'))))
+    .catch((error) => {
+      // Not kept: the next event tries again (after the secrets are fixed).
+      vapidKeys = null
+      throw error
+    })
   return vapidKeys
 }
 
@@ -71,6 +77,18 @@ Deno.serve(async (req) => {
     return json(200, { status: 'not_wanted' })
   }
 
+  try {
+    return await send(eventId, delivery)
+  } catch (error) {
+    // Whatever went wrong (keys, the database, the library) is written on the
+    // event, so `select … from push_events` shows it; pg_net does not retry.
+    const message = error instanceof Error ? error.message : String(error)
+    await rpc('push_delivered', { p_event: eventId, p_error: message.slice(0, 500), p_gone: [] }).catch(() => {})
+    return json(500, { status: 'error', error: message })
+  }
+})
+
+async function send(eventId: string, delivery: Delivery): Promise<Response> {
   const payload = new TextEncoder().encode(JSON.stringify(buildPayload(delivery)))
   const extraHosts = parseHosts(env('PUSH_EXTRA_ENDPOINT_HOSTS'))
   const keys = await loadVapidKeys()
@@ -112,4 +130,4 @@ Deno.serve(async (req) => {
   const failure = sent > 0 ? null : (errors[0] ?? (gone.length ? 'subscriptions_gone' : 'no_subscriptions'))
   await rpc('push_delivered', { p_event: eventId, p_error: failure, p_gone: gone })
   return json(200, { status: failure ? 'failed' : 'sent', sent, gone: gone.length, errors })
-})
+}

@@ -12,7 +12,7 @@
 -- Counts are of named rows only.
 
 begin;
-select plan(58);
+select plan(60);
 
 create schema if not exists tests;
 
@@ -150,6 +150,16 @@ select public.save_push_subscription('https://push.example.test/shared-device', 
 select tests.as_server();
 select is((select profile_id from public.push_subscriptions where endpoint = 'https://push.example.test/shared-device'),
   :'bea_id'::uuid, 'an address another account left on the device moves to the one who saves it');
+
+-- Knowing the address is not enough: with other keys it stays Bea's, silently.
+select tests.act_as(:'cleo_id');
+select lives_ok($$ select public.save_push_subscription('https://push.example.test/shared-device', repeat('D', 87),
+                                                       repeat('d', 22), 'Fremd') $$,
+  'saving somebody else''s address with other keys says nothing');
+select tests.as_server();
+select is((select row(profile_id, p256dh)::text from public.push_subscriptions
+            where endpoint = 'https://push.example.test/shared-device'),
+  row(:'bea_id'::uuid, repeat('C', 87))::text, 'and takes nothing over');
 
 select tests.act_as(:'ana_id');
 select lives_ok($$ select public.delete_push_subscription('https://push.example.test/shared-device') $$,

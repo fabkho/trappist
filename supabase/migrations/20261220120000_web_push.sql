@@ -358,7 +358,10 @@ begin
   end if;
 
   -- One device, one address: if the member before her on this device left it
-  -- behind, it is hers now (and new to her).
+  -- behind, it is hers now (and new to her). Only for the device itself: it
+  -- presents the same keys, as the browser's subscription is the same one.
+  -- Somebody else's endpoint with other keys is left alone without a word,
+  -- so knowing an address is not enough to take it over.
   insert into public.push_subscriptions as s (profile_id, endpoint, p256dh, auth, user_agent)
   values (v_uid, p_endpoint, p_p256dh, p_auth, left(nullif(btrim(p_user_agent), ''), 500))
   on conflict (endpoint) do update
@@ -367,7 +370,9 @@ begin
         auth         = excluded.auth,
         user_agent   = excluded.user_agent,
         created_at   = case when s.profile_id = excluded.profile_id then s.created_at else now() end,
-        last_used_at = now();
+        last_used_at = now()
+    where s.profile_id = excluded.profile_id
+       or (s.p256dh = excluded.p256dh and s.auth = excluded.auth);
 
   -- At most push_devices_max() devices; the longest unused go.
   delete from public.push_subscriptions
@@ -380,7 +385,8 @@ $$;
 
 comment on function public.save_push_subscription(text, text, text, text) is
   'Stores (or confirms) the caller''s push subscription on this device: endpoint, keys, the browser''s user '
-  'agent. Upsert by endpoint; an endpoint another account on the same device left behind becomes hers. '
+  'agent. Upsert by endpoint; an endpoint another account on the same device left behind becomes hers (same '
+  'keys: the same browser subscription; with other keys it is left alone). '
   'At most 10 per member (the longest unused go). Raises not_signed_in, account_banned, '
   'push_subscription_invalid.';
 

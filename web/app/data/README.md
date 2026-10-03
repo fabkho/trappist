@@ -574,7 +574,7 @@ state(): Promise<PushState>            // 'unconfigured' | 'install' | 'unsuppor
 enable(): Promise<Loaded<PushState>>   // only from a tap: asks, subscribes (VAPID key), save_push_subscription
 disable(): Promise<Loaded<PushState>>  // delete_push_subscription + the browser's unsubscribe()
 signOut(): Promise<void>               // the same before the session goes; never fails the sign-out
-forgetLocally(): Promise<void>         // after the account is gone (the rows went with it)
+                                       // (deleting the account signs out too: the rows went with it, the browser forgets)
 resync(): Promise<PushState>           // every start: confirm, renew a dropped subscription, forget an old address
 ```
 

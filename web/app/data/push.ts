@@ -247,14 +247,6 @@ export function createPush(client: SupabaseClient, options: PushOptions) {
       await sub.unsubscribe().catch(() => false)
     },
 
-    /** Her account is gone (the rows went with it): the browser forgets too. */
-    async forgetLocally(): Promise<void> {
-      storage.removeItem(key)
-      if (!platform.supported || platform.permission() !== 'granted') return
-      const sub = await current().catch(() => null)
-      await sub?.unsubscribe().catch(() => false)
-    },
-
     /**
      * On every start while she is signed in: if she switched push on here and
      * the browser still allows it, the subscription is confirmed (last used,

@@ -128,11 +128,6 @@ export const usePushStore = defineStore('push', () => {
     prompt.value = 'none'
   }
 
-  /** Her account is gone: the browser forgets its subscription too. */
-  async function forgetLocally(): Promise<void> {
-    await repo()?.forgetLocally().catch(() => undefined)
-  }
-
   // ---------------------------------------------------------------- prompt
 
   /** She sent a connect request or a message from this device. */
@@ -167,7 +162,6 @@ export const usePushStore = defineStore('push', () => {
     disable,
     resync,
     signOut,
-    forgetLocally,
     noteMoment,
     dismissPrompt: settlePrompt,
   }
