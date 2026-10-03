@@ -217,8 +217,8 @@ select code as made_code, id as made_id
 select is(:'made_code'::text, 'ORGAWOCH26', 'a readable code from the weekend''s title and year');
 select is((select code from public.admin_create_invite(null, 5, null, '0a0a0a0a-0000-4000-8000-000000000001')),
   'ORGAWOCH26-2', 'taken, it is numbered');
-select is((select code from public.admin_create_invite('Die Stille des Waldes', 5)),
-  'STILLE' || to_char(now() at time zone 'Europe/Berlin', 'YY'),
+select is((select code from public.admin_create_invite('Ein Zauberwald für uns', 5)),
+  'ZAUBERWA' || to_char(now() at time zone 'Europe/Berlin', 'YY'),
   'from a label: its first word that says something');
 select is((select code from public.admin_create_invite('Persönlich', 3, null, null, 'eigen-code-7')),
   'EIGEN-CODE-7', 'or her own, upper-cased');
