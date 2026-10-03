@@ -35,7 +35,7 @@ const promoted = computed(() => LOG.find((l) => l.icon === 'crown' && l.what.inc
 
 const facts = computed(() => [
   { icon: 'calendar', label: 'Mitglied seit', value: fmtDate(m.value.joined) },
-  { icon: 'ticket', label: 'Eingeladen mit', value: m.value.code === '—' ? 'Gründerin' : m.value.code, sub: code.value?.label },
+  { icon: 'ticket', label: 'Einladung', value: m.value.code === '—' ? 'Gründerin' : m.value.code, sub: code.value?.label },
   {
     icon: 'cake',
     label: 'Geburtstag',
@@ -81,7 +81,7 @@ const lastOrga = computed(() => isAdmin.value && ORGA.length === 1)
           </div>
           <div v-if="!banned" class="flex gap-sm">
             <AppButton :block="false" class="flex-1">Nachricht</AppButton>
-            <AppButton tone="secondary" :block="false" class="flex-1">{{ isAdmin ? 'Orga-Rechte …' : 'Zur Orga' }}</AppButton>
+            <AppButton tone="secondary" :block="false" class="flex-1">{{ isAdmin ? 'Orga entziehen' : 'Zur Orga' }}</AppButton>
           </div>
         </AppTile>
 

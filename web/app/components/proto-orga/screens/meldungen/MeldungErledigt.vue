@@ -71,7 +71,7 @@ const what = computed(() =>
             </div>
           </div>
           <div class="flex items-center gap-sm border-t-(length:--stroke-hairline) border-outline/50 px-card py-sm text-accent">
-            <span class="flex-1 text-label font-medium">{{ banned ? 'Entsperren' : 'Profil ansehen' }}</span>
+            <span class="flex-1 text-label font-medium">{{ banned ? 'Sperre aufheben' : 'Profil ansehen' }}</span>
             <OIcon name="chevronRight" size="sm" />
           </div>
         </AppTile>
@@ -117,7 +117,7 @@ const what = computed(() =>
                 {{ banned ? `Gesperrt seit ${fmtDate(done.at)}` : member.city }}
               </p>
             </div>
-            <span class="shrink-0 text-label font-medium text-accent">{{ banned ? 'Entsperren' : 'Profil' }}</span>
+            <span class="shrink-0 text-label font-medium text-accent">{{ banned ? 'Sperre aufheben' : 'Profil' }}</span>
           </div>
         </div>
 
@@ -153,7 +153,7 @@ const what = computed(() =>
             <template #lead><OAvatar :member="member" /></template>
             <p class="truncate font-serif text-body font-semibold text-ink italic">{{ member.name }}</p>
           </ORow>
-          <ORow v-if="banned" title="Entsperren" accent>
+          <ORow v-if="banned" title="Sperre aufheben" accent>
             <template #lead><span class="text-accent"><OIcon name="unlock" /></span></template>
           </ORow>
         </OGroup>

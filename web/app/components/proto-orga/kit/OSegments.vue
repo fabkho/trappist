@@ -8,7 +8,7 @@ import type { SegmentKey } from '../-variant'
  * accent count while reports are open (the one badge colour, unread/attention).
  * Scrolls sideways when the five do not fit.
  */
-const props = defineProps<{ active: SegmentKey }>()
+const props = defineProps<{ active: SegmentKey; noReports?: boolean }>()
 
 // The active section is always in view: the strip starts scrolled to it.
 const strip = ref<HTMLElement>()
@@ -30,20 +30,22 @@ const items: { key: SegmentKey; label: string; count?: number }[] = [
 
 <template>
   <nav ref="strip" class="o-scroll -mx-screen mb-lg overflow-x-auto px-screen" aria-label="Bereiche">
-    <div class="flex w-max gap-xs rounded-pill bg-surface-low p-xs">
-      <span
-        v-for="item in items"
-        :key="item.key"
-        class="flex h-(--size-touch) items-center gap-xs rounded-pill px-md text-label font-medium whitespace-nowrap"
-        :class="item.key === active ? 'bg-surface-lowest text-ink shadow-card' : 'text-ink-muted'"
-        :aria-current="item.key === active ? 'page' : undefined"
-      >
-        {{ item.label }}
+    <div class="w-max pr-screen">
+      <div class="flex w-max gap-xs rounded-pill bg-surface-low p-xs">
         <span
-          v-if="item.count"
-          class="flex h-lg min-w-lg items-center justify-center rounded-pill bg-accent px-xs text-overline font-semibold text-on-accent tabular-nums"
-        >{{ item.count }}</span>
-      </span>
+          v-for="item in items"
+          :key="item.key"
+          class="flex h-(--size-touch) items-center gap-xs rounded-pill px-md text-label font-medium whitespace-nowrap"
+          :class="item.key === active ? 'bg-surface-lowest text-ink shadow-card' : 'text-ink-muted'"
+          :aria-current="item.key === active ? 'page' : undefined"
+        >
+          {{ item.label }}
+          <span
+            v-if="item.count && !noReports"
+            class="flex h-lg min-w-lg items-center justify-center rounded-pill bg-accent px-xs text-overline font-semibold text-on-accent tabular-nums"
+          >{{ item.count }}</span>
+        </span>
+      </div>
     </div>
   </nav>
 </template>

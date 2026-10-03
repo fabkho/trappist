@@ -11,7 +11,7 @@ import { useTab, useVariant, type SegmentKey } from '../-variant'
  *   segment strip with this section active.
  * The overview itself is a root screen in all three.
  */
-const props = defineProps<{ title: string; section?: SegmentKey; sub?: string }>()
+const props = defineProps<{ title: string; section?: SegmentKey; sub?: string; noReports?: boolean }>()
 
 const v = useVariant()
 const tab = useTab()
@@ -24,7 +24,7 @@ const root = computed(() => props.section === 'uebersicht' || (v.value === 'B' &
     <ONav :title="tab.label" :sub="sub">
       <template #action><slot name="action" /></template>
     </ONav>
-    <OSegments v-if="v === 'B' && section" :active="section" />
+    <OSegments v-if="v === 'B' && section" :active="section" :no-reports="noReports" />
   </template>
   <ONav v-else :title="title" back>
     <template #action><slot name="action" /></template>

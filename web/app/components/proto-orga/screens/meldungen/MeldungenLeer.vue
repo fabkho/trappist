@@ -21,10 +21,10 @@ const TEXT = 'Meldet ein Mitglied jemanden, liegt die Meldung hier, bis du dich 
 </script>
 
 <template>
-  <OScreen :scroll="scroll">
+  <OScreen :scroll="scroll" no-reports>
     <!-- ────────────────────────────── A · Kacheln ────────────────────────────── -->
     <template v-if="v === 'A'">
-      <OHeader title="Meldungen" section="meldungen" />
+      <OHeader title="Meldungen" section="meldungen" no-reports />
 
       <div class="flex flex-col gap-lg">
         <AppTile class="flex flex-col items-center gap-sm px-md py-lg text-center">
@@ -44,7 +44,7 @@ const TEXT = 'Meldet ein Mitglied jemanden, liegt die Meldung hier, bis du dich 
 
     <!-- ─────────────────────────── B · Abschnitte ──────────────────────────── -->
     <template v-else-if="v === 'B'">
-      <OHeader title="Meldungen" section="meldungen" />
+      <OHeader title="Meldungen" section="meldungen" no-reports />
 
       <div class="flex flex-col gap-lg">
         <div class="flex flex-col items-center gap-sm px-md py-lg text-center">
@@ -64,7 +64,7 @@ const TEXT = 'Meldet ein Mitglied jemanden, liegt die Meldung hier, bis du dich 
 
     <!-- ──────────────────────────── C · Liste ──────────────────────────────── -->
     <template v-else>
-      <OHeader title="Meldungen" section="meldungen" />
+      <OHeader title="Meldungen" section="meldungen" no-reports />
 
       <div class="flex flex-col gap-lg">
         <div class="flex flex-col items-center gap-sm px-md py-lg text-center">

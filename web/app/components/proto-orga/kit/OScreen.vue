@@ -14,8 +14,10 @@ const props = withDefaults(
     scroll?: number
     /** A screen with its own footer (a form's save button) instead of the tab bar. */
     bare?: boolean
+    /** No open report in this state: the Orga tab loses its dot. */
+    noReports?: boolean
   }>(),
-  { tab: 'orga', admin: true, scroll: 0, bare: false },
+  { tab: 'orga', admin: true, scroll: 0, bare: false, noReports: false },
 )
 
 const scroller = ref<HTMLElement>()
@@ -32,7 +34,7 @@ onMounted(() => {
       </div>
     </div>
     <slot name="footer" />
-    <OTabBar v-if="tab && !bare" :active="tab" :admin="admin" />
+    <OTabBar v-if="tab && !bare" :active="tab" :admin="admin" :dot="!noReports" />
     <slot name="overlay" />
   </div>
 </template>

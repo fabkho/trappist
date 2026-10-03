@@ -161,7 +161,7 @@ function set(param: string, value: string) {
       <div class="-mx-6 overflow-x-auto px-6 pb-2">
         <div class="flex w-max items-start gap-7" :class="compared.device === 'desktop' ? 'flex-col' : ''">
           <div v-for="entry in VARIANTS" :key="entry.key" class="flex flex-col gap-3" :data-testid="`protoOrga.compare.${entry.key}`">
-            <div class="min-h-[68px] max-w-[413px] pl-2">
+            <div class="min-h-[84px] max-w-[413px] pl-2">
               <p class="text-[13px] font-semibold text-neutral-800">{{ entry.key }} {{ entry.name }}</p>
               <p class="text-[12px] text-neutral-500">{{ entry.idea }}</p>
             </div>
