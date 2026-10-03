@@ -60,9 +60,10 @@ export function buildPayload(d: Pick<Delivery, 'kind' | 'conversation_id' | 'act
 }
 
 /**
- * The push services the browsers our members use talk to (Apple, Google,
- * Mozilla, Microsoft). Anything else is not sent to: a subscription is written
- * by a member's device, and the function must not be made to post anywhere.
+ * The push services the privacy policy names (Apple, Google, Mozilla: Safari,
+ * Chrome and Android browsers, Firefox). Anything else is not sent to: a
+ * subscription is written by a member's device, and the function must not be
+ * made to post anywhere.
  * `extraHosts` (PUSH_EXTRA_ENDPOINT_HOSTS) adds hosts for local tests, where
  * plain http is allowed too.
  */
@@ -73,7 +74,6 @@ const PUSH_SERVICE_HOSTS = [
   /^android\.googleapis\.com$/,
   /^updates\.push\.services\.mozilla\.com$/,
   /^[a-z0-9-]+\.push\.services\.mozilla\.com$/,
-  /^[a-z0-9-]+\.notify\.windows\.com$/,
 ]
 
 export function endpointAllowed(endpoint: string, extraHosts: string[] = []): boolean {

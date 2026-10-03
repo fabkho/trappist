@@ -20,7 +20,7 @@ Einen Datenschutzbeauftragten gibt es nicht; dazu sind wir nicht verpflichtet. B
 - **Verbindungen und Nachrichten:** wen du angefragt hast und wer dich, wer verbunden ist, eure Nachrichten und wann sie gelesen wurden.
 - **Deine Telefonnummer**, nur wenn du sie in einem Chat teilst. Sie steht nie in deinem Profil.
 - **Sicherheit:** wen du blockiert hast, und Meldungen, die du über andere Mitglieder schickst.
-- **Deine Benachrichtigungs-Einstellungen.**
+- **Deine Benachrichtigungs-Einstellungen** und, wenn du Push-Benachrichtigungen einschaltest, für jedes Gerät seine Push-Adresse (unten).
 
 Deinen genauen Standort speichert die App nicht. Auf der Karte stehst du am Mittelpunkt deiner Stadt.
 
@@ -50,13 +50,29 @@ Die App selbst liegt bei **Cloudflare Pages** (Cloudflare, Inc., San Francisco, 
 - **Kartenbilder (OpenFreeMap):** Die Karte lädt ihre Kacheln von OpenFreeMap (Hyperknot Software Kft., Ungarn, EU). Dabei geht eine Anfrage von deinem Gerät dorthin, und die angefragten Kacheln verraten ungefähr, welchen Kartenausschnitt du ansiehst. OpenFreeMap speichert nach eigener Angabe in seinen gewöhnlichen Protokollen keine IP-Adressen, nur Browser-Typ, Betriebssystem, die verweisende Seite und die Uhrzeit; bei einem Angriff oder Missbrauch kann es IP-Adressen bis zu 30 Tage lang protokollieren. Als Auslieferungsnetz nutzt OpenFreeMap möglicherweise Cloudflare. Welche Mitglieder auf der Karte stehen, erfährt OpenFreeMap nicht.
 - **Schriften** sind in der App enthalten und werden nicht von fremden Servern geladen.
 
+## Push-Benachrichtigungen
+
+Push-Benachrichtigungen sind aus, bis du sie selbst einschaltest: in den Einstellungen mit „Benachrichtigungen aktivieren“ und der Frage deines Geräts, ob Trappist dir Mitteilungen schicken darf. Dann legt dein Browser beim Push-Dienst seines Herstellers eine Push-Adresse für dieses Gerät an:
+
+- auf dem iPhone und iPad und in Safari bei **Apple** (Apple Push Notification service; für Nutzerinnen in der EU ist Apple Distribution International Limited, Irland, verantwortlich),
+- in Chrome und den meisten Browsern auf Android bei **Google** (Firebase Cloud Messaging; Google Ireland Limited, Irland),
+- in Firefox bei **Mozilla** (Mozilla Corporation, USA); Firefox auf Android leitet dabei über Google weiter.
+
+Diese Push-Dienste gehören zu deinem Gerät oder Browser; ihre Hersteller verarbeiten Daten nach ihren eigenen Datenschutzerklärungen, auch außerhalb der EU.
+
+Wir speichern die Push-Adresse mit den zwei Schlüsseln, die dein Gerät dafür erzeugt, dazu die Kennung deines Browsers (User-Agent) und wann du die Benachrichtigungen eingeschaltet und die App zuletzt geöffnet hast, bei Supabase. Was wir an diese Adresse schicken, ist Ende-zu-Ende verschlüsselt (nach dem Standard RFC 8291): Lesen kann es nur dein Gerät. Der Push-Dienst sieht nur, dass für diese Adresse etwas ankommt, wann und wie groß es ist. Ist dein Gerät gerade nicht erreichbar, bitten wir den Push-Dienst, es höchstens einen Tag aufzubewahren.
+
+Eine Benachrichtigung zeigt nur den Vornamen des Mitglieds und was passiert ist: „Ida hat dir geschrieben.“, „Ida möchte sich mit dir verbinden.“ oder „Ida hat deine Anfrage angenommen.“ Den Text einer Nachricht zeigt sie nie. Welche dieser drei Arten du bekommst, stellst du in den Einstellungen ein. Damit wir Fehler bemerken, merkt sich die App jede verschickte Benachrichtigung ohne Inhalt (an wen, von wem, welche Art, wann) sieben Tage lang.
+
+Die Push-Adresse bleibt gespeichert, bis du die Benachrichtigungen auf diesem Gerät ausschaltest (Einstellungen → „Auf diesem Gerät ausschalten“), dich abmeldest oder dein Konto löschst, oder bis der Push-Dienst sie für ungültig erklärt. Ausschalten kannst du sie auch in den Einstellungen deines Geräts oder Browsers, auf dem iPhone unter „Mitteilungen“ › „Trappist“. Grundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du mit dem Einschalten gibst und mit dem Ausschalten jederzeit widerrufst.
+
 ## Kein Tracking
 
-Die App benutzt keine Analyse-Werkzeuge, keine Werbe-Cookies und kein Tracking. Auf deinem Gerät speichert sie nur, was sie zum Funktionieren braucht: deine Anmeldung, angefangene Profilangaben und Nachrichten, die noch nicht gesendet sind.
+Die App benutzt keine Analyse-Werkzeuge, keine Werbe-Cookies und kein Tracking. Auf deinem Gerät speichert sie nur, was sie zum Funktionieren braucht: deine Anmeldung, angefangene Profilangaben, Nachrichten, die noch nicht gesendet sind, und ob du Push-Benachrichtigungen auf diesem Gerät eingeschaltet hast.
 
 ## Wie lange wir Daten speichern
 
-Solange du dein Konto hast. Löschst du es, löschen wir dein Konto, dein Profil, dein Foto, deine Bücher, Verbindungen, Anfragen, Sperren, deine Telefonnummer und deine Einstellungen sofort. Deine Nachrichten bleiben bei den Mitgliedern, denen du geschrieben hast, ohne deinen Namen: Dort steht dann „Gelöschtes Mitglied“. Eine Nummer, die du geteilt hast, wird entfernt. Meldungen, die du geschickt hast, bleiben ohne deinen Namen für die Organisatorin erhalten. Eine angefangene Anmeldung, die nie bestätigt wurde, löschen wir nach einem Tag.
+Solange du dein Konto hast. Löschst du es, löschen wir dein Konto, dein Profil, dein Foto, deine Bücher, Verbindungen, Anfragen, Sperren, deine Telefonnummer, deine Einstellungen und die Push-Adressen deiner Geräte sofort. Deine Nachrichten bleiben bei den Mitgliedern, denen du geschrieben hast, ohne deinen Namen: Dort steht dann „Gelöschtes Mitglied“. Eine Nummer, die du geteilt hast, wird entfernt. Meldungen, die du geschickt hast, bleiben ohne deinen Namen für die Organisatorin erhalten. Eine angefangene Anmeldung, die nie bestätigt wurde, löschen wir nach einem Tag.
 
 ## Deine Rechte
 

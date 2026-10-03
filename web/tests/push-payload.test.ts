@@ -54,12 +54,11 @@ describe('the payload', () => {
 })
 
 describe('where the function sends', () => {
-  it('only to the browsers’ push services, over https', () => {
+  it('only to the push services the privacy policy names, over https', () => {
     for (const ok of [
       'https://web.push.apple.com/QGuQ',
       'https://fcm.googleapis.com/fcm/send/abc',
       'https://updates.push.services.mozilla.com/wpush/v2/x',
-      'https://wns2-par02p.notify.windows.com/w/?token=x',
     ]) {
       expect(endpointAllowed(ok), ok).toBe(true)
     }
@@ -68,6 +67,7 @@ describe('where the function sends', () => {
       'https://kong:8000/rest/v1/',
       'https://evil.example/fcm.googleapis.com',
       'https://fcm.googleapis.com.evil.example/x',
+      'https://wns2-par02p.notify.windows.com/w/?token=x', // not named in the privacy policy
       'kein URL',
     ]) {
       expect(endpointAllowed(no), no).toBe(false)

@@ -163,6 +163,10 @@ reports         id, reporter_id (null once she deleted her account), reported_id
 admin_log       id, at, actor_id, actor_label, action, target_id, target_label, detail   -- the Protokoll
 notification_prefs profile_id, requests, messages, accepts (all default true), updated_at
                 -- private: only get_/set_notification_prefs() as her; no row = all on
+push_subscriptions id, profile_id, endpoint (unique), p256dh, auth, user_agent, created_at, last_used_at
+                -- one per device; private: only save_/delete_push_subscription() as her, the push function
+push_events     id, recipient, kind ('message'|'request'|'accept'), actor, conversation_id, created_at,
+                sent_at, error   -- written by triggers only; swept after 7 days
 ```
 
 Row-Level Security (all tables):
@@ -248,6 +252,19 @@ Row-Level Security (all tables):
   it as a download (no mail yet).
 - **Notification settings** (#21, for push #18): `get_notification_prefs()` (always one row, all on by
   default) and `set_notification_prefs(requests, messages, accepts)` (null leaves a switch as it is).
+- **Web Push** (#18): a member's devices are `push_subscriptions`, written only by
+  `save_push_subscription(endpoint, p256dh, auth, user_agent)` (upsert by endpoint: a device another account left
+  behind becomes hers; at most 10 per member) and `delete_push_subscription(endpoint)` (her own only); a banned
+  member is refused. Triggers decide who hears of what and write `push_events`: a member's message → the other member
+  of the conversation, a request → the member asked (also a declined row turned into a fresh request her way), an
+  accept → the member who asked; never for a decline, a withdrawal or a declined request asked again, never across a
+  block either way or a ban, never without a device, never with her switch off (`push_wanted()`, the one rule). A
+  failing trigger never stops the write. Each event goes to the Edge Function `push` through pg_net with a shared
+  secret (`push_function_url`, `push_webhook_secret` in Vault; nothing is sent without them), which asks the rule again
+  (`push_delivery()`, service role only), sends an RFC 8291-encrypted, VAPID-signed push with the sender's first name
+  and the kind only (never the text) to the browsers' push services (Apple, Google, Mozilla), forgets devices answered
+  404/410 and marks the event (`push_delivered()`). Old events are swept daily (pg_cron). The export lists her devices
+  (added, last confirmed, browser; never address or keys); they go with her account.
 - **Unread** is any message that is not a system line and not hers (anonymised ones count).
 - **Realtime**: one private Broadcast channel per member, `member:<id>`, fed by triggers
   (`realtime.send`): `message.new` (the message row) and `message.read` (conversation, reader, up to)
