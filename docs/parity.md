@@ -448,12 +448,20 @@ right on the keyboard, the head stays at the top, and the thread keeps its newes
 comes or goes. A native app does the same with its keyboard insets.
 Sending never waits (optimistic, `stores/chat.ts`):
 - send → a `clientId` (`newClientId()`), the message in the chat's save queue (`data/saveQueue.ts`, kept in
-  localStorage `trappist.chatQueue.<her id>`), the bubble at once, a touch lighter (70 %); after 1.5 s still on its
+  localStorage under the tab's own key `trappist.chatQueue.<her id>.<tab id>`), the bubble at once, a touch lighter (70 %); after 1.5 s still on its
   way: "Wird gesendet …" under it.
 - The queue sends in order, one at a time, with the same `clientId` every try. No connection: waited out however long
   (1 s, 2 s, 4 s … 30 s; at once when the device is back online, the app is shown or hidden); an unexplained failure
   is tried five times, then handed back; a refusal leaves the line at once. A reload or a killed app sends what waits
   as soon as she is signed in again, on any screen.
+- Several tabs (or an installed app next to a browser tab) of one member never share a line: each tab writes only
+  its own key, so a message queued offline in one cannot be overwritten by the other. The key belongs to the page
+  that holds a Web Lock of the same name (`navigator.locks`, `data/queueOwnership.ts`); the tab id lives in
+  `sessionStorage`, so a reload finds its line again. A key whose lock nobody holds is a closed or killed tab's
+  leftover: a tab that is still open takes its messages over (when it comes back online, into view, and every 10 s),
+  one tab only, then deletes the key. Same `clientId`s, so even a message sent twice is stored once. Without Web
+  Locks the single key `trappist.chatQueue.<her id>` is shared, as before. Deleting the account removes every key
+  of hers. Native: a queue per process/scene in the shared store, claimed by a lock file or an app-group lock.
 - The stored row replaces the bubble by `clientId` — from the answer, or from the live `message.new` if the answer was
   lost (then the queued retry is dropped). The server stores one row per `clientId`, so nothing ever shows twice.
 - Failed (the last try failed with a connection, or refused): the bubble at full strength, under it in `error`
@@ -491,7 +499,8 @@ is up), `chat.head`, `chat.back`, `chat.profile`, `chat.name`, `chat.offline`, `
 `data-key` = client id, `data-departed`), `chat.departedName`, `chat.bubble`, `chat.time`, `chat.sending`,
 `chat.read`, `chat.retry`, `chat.failed`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
 `chat.readOnly`, `chat.phoneGone`; `chat.profile` carries `data-departed` when she left
-Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts), `web/e2e/settings.spec.ts` (a member who left);
+Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts), `web/e2e/chat-tabs.spec.ts` (two tabs of one
+member queueing offline), `web/e2e/settings.spec.ts` (a member who left);
 helpers `web/tests/chat-timeline.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 

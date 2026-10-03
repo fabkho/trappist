@@ -92,19 +92,27 @@ export function backoffDelay(attempt: number): number {
   return Math.min(BACKOFF_BASE_MS * 2 ** Math.max(0, attempt - 1), BACKOFF_MAX_MS)
 }
 
-type Stored<P> = { v: 1; jobs: QueuedJob<P>[]; refusals: Refusal<P>[] }
+export type Stored<P> = { v: 1; jobs: QueuedJob<P>[]; refusals: Refusal<P>[] }
 
-function read<P>(storage: KeyValueStorage | null | undefined, key: string): Stored<P> {
+/** What a queue left in storage (nothing usable reads as an empty line). */
+export function parseStoredQueue<P>(raw: string | null | undefined): Stored<P> {
   const empty: Stored<P> = { v: 1, jobs: [], refusals: [] }
-  if (!storage) return empty
+  if (!raw) return empty
   try {
-    const raw = storage.getItem(key)
-    if (!raw) return empty
     const parsed = JSON.parse(raw) as Stored<P>
     if (parsed?.v !== 1 || !Array.isArray(parsed.jobs)) return empty
     return { v: 1, jobs: parsed.jobs, refusals: Array.isArray(parsed.refusals) ? parsed.refusals : [] }
   } catch {
     return empty
+  }
+}
+
+function read<P>(storage: KeyValueStorage | null | undefined, key: string): Stored<P> {
+  if (!storage) return parseStoredQueue<P>(null)
+  try {
+    return parseStoredQueue<P>(storage.getItem(key))
+  } catch {
+    return parseStoredQueue<P>(null)
   }
 }
 
@@ -269,6 +277,31 @@ export function createSaveQueue<P>(options: SaveQueueOptions<P>) {
       changed()
       void pump()
       return { ...job }
+    },
+
+    /**
+     * Takes over the line of a queue whose owner is gone (a closed tab, see
+     * `queueOwnership.ts`). Its jobs go ahead of everything still waiting here
+     * (they were written first), behind the one on its way; a job whose key is
+     * already in line, or refused, here is the same write and is not taken
+     * twice. Its refusals stay refusals. Returns how many jobs came in.
+     */
+    adopt(adopted: readonly QueuedJob<P>[], adoptedRefusals: readonly Refusal<P>[] = []): number {
+      const known = new Set(jobs.map((job) => job.key))
+      const fresh = adopted
+        .filter((job) => !known.has(job.key))
+        .map((job) => ({ ...job, attempts: 0 }))
+      const sentNow = jobs.filter((job) => job.id === inFlight)
+      const rest = jobs.filter((job) => job.id !== inFlight)
+      jobs = [...sentNow, ...fresh, ...rest]
+      const refusedKeys = new Set(refusals.map((refusal) => refusal.key))
+      const refused = adoptedRefusals.filter(
+        (refusal) => !refusedKeys.has(refusal.key) && !jobs.some((job) => job.key === refusal.key),
+      )
+      refusals = [...refusals, ...refused]
+      if (fresh.length || refused.length) changed()
+      void pump()
+      return fresh.length
     },
 
     /** Takes a job that has not left yet out of line (true if there was one). */
