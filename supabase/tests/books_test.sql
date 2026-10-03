@@ -131,7 +131,7 @@ insert into public.weekends (id, title, starts_on, ends_on, location)
 insert into public.profile_weekends (profile_id, weekend_id)
   values (:'rosa_id', '33333333-3333-3333-3333-333333333333');
 update public.profiles
-  set birth_year = 1985, city = 'Köln', lat = 50.9375, lng = 6.9603, genres = array['klassiker'],
+  set birth_date = '1985-06-15', city = 'Köln', lat = 50.9375, lng = 6.9603, genres = array['klassiker'],
       completed_at = now()
   where id = :'rosa_id';
 

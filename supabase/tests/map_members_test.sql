@@ -40,7 +40,7 @@ $$;
 create or replace function tests.fill(p_id uuid)
 returns void language sql as $$
   update public.profiles
-    set birth_year = 1988, city = 'Hamburg', lat = 53.5511, lng = 9.9937, genres = array['romance']
+    set birth_date = '1988-06-15', city = 'Hamburg', lat = 53.5511, lng = 9.9937, genres = array['romance']
     where id = p_id;
   insert into public.profile_weekends (profile_id, weekend_id)
     values (p_id, 'cccccccc-0000-4000-8000-000000000001');
@@ -65,7 +65,7 @@ select tests.fill(:'cleo_id');
 -- retired since she picked it.
 update public.profiles
    set genres = array['lyrik', 'andere'], genre_other = 'Briefromane', bio = 'Lese gern laut vor.',
-       avatar_path = :'bea_id' || '/avatar.jpg', city = 'Kiel', lat = 54.3233, lng = 10.1228, birth_year = 1979
+       avatar_path = :'bea_id' || '/avatar.jpg', city = 'Kiel', lat = 54.3233, lng = 10.1228, birth_date = '1979-06-15'
  where id = :'bea_id';
 insert into public.profile_weekends (profile_id, weekend_id)
   values (:'bea_id', 'cccccccc-0000-4000-8000-000000000002');
@@ -84,12 +84,12 @@ update public.accounts set role = 'admin' where id = :'nina_id';
 
 select is(
   (select proargnames from pg_proc where oid = 'public.map_members()'::regprocedure),
-  array['id', 'name', 'age', 'city', 'lat', 'lng', 'avatar_path', 'updated_at', 'weekend_ids', 'is_me'],
+  array['id', 'name', 'age', 'city', 'lat', 'lng', 'avatar_path', 'updated_at', 'weekend_ids', 'is_me', 'is_host'],
   'map_members() returns what a marker needs, and nothing of the account');
 select is(
   (select proargnames from pg_proc where oid = 'public.member_profile(uuid)'::regprocedure),
   array['p_id', 'id', 'name', 'age', 'city', 'avatar_path', 'updated_at', 'weekend_titles', 'genres',
-        'genre_other', 'top_books', 'hate_books', 'bio'],
+        'genre_other', 'top_books', 'hate_books', 'bio', 'is_host'],
   'member_profile() returns what the sheet draws: no phone, no role, no invite, no consent, no pin');
 select ok(not has_function_privilege('anon', 'public.map_members()', 'execute'),
   'a visitor cannot call map_members()');
@@ -129,8 +129,8 @@ select is((select count(*)::int from public.member_profile(gen_random_uuid())), 
 
 select is(
   (select row(name, age, city)::text from public.map_members() where id = :'bea_id'),
-  row('Bea', extract(year from now() at time zone 'Europe/Berlin')::int - 1979, 'Kiel')::text,
-  'a marker carries her name, her age this year and her city');
+  row('Bea', extract(year from age((now() at time zone 'Europe/Berlin')::date, date '1979-06-15'))::int, 'Kiel')::text,
+  'a marker carries her name, her exact age and her city');
 select is(
   (select row(m.lat, m.lng)::text from public.map_members() m where m.id = :'bea_id'),
   (select row(p.lat, p.lng)::text from public.profiles p where p.id = :'bea_id'),
@@ -148,7 +148,7 @@ select is(
 -- ------------------------------------------------------------- the sheet
 
 select is((select row(name, age, city, avatar_path)::text from public.member_profile(:'bea_id')),
-  row('Bea', extract(year from now() at time zone 'Europe/Berlin')::int - 1979, 'Kiel',
+  row('Bea', extract(year from age((now() at time zone 'Europe/Berlin')::date, date '1979-06-15'))::int, 'Kiel',
       :'bea_id' || '/avatar.jpg')::text,
   'the sheet''s head: name, age, city, photo');
 select is((select weekend_titles from public.member_profile(:'bea_id')),

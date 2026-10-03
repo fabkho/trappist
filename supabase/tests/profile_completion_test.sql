@@ -50,7 +50,7 @@ select tests.act_as(:'ida_id');
 
 select throws_ok(
   $$ select public.complete_profile() $$,
-  'profile_incomplete: name, birth_year, city, genres, weekends, top_books',
+  'profile_incomplete: name, birth_date, city, genres, weekends, top_books',
   'a fresh profile is refused, with everything it lacks named');
 
 -- ------------------------------------------------------------- set_weekends
@@ -106,18 +106,18 @@ select results_eq(
 
 -- Everything but the name; then each field in turn is the only one missing.
 update public.profiles
-  set birth_year = 1990, city = 'Leipzig', lat = 51.3397, lng = 12.3731, genres = array['lyrik']
+  set birth_date = '1990-06-15', city = 'Leipzig', lat = 51.3397, lng = 12.3731, genres = array['lyrik']
   where id = auth.uid();
 select public.set_books('top', '[{"title":"Die Blechtrommel"}]');
 
 select throws_ok($$ select public.complete_profile() $$,
   'profile_incomplete: name', 'a missing name is named');
 
-update public.profiles set name = 'Ida', birth_year = null where id = auth.uid();
+update public.profiles set name = 'Ida', birth_date = null where id = auth.uid();
 select throws_ok($$ select public.complete_profile() $$,
-  'profile_incomplete: birth_year', 'a missing birth year is named');
+  'profile_incomplete: birth_date', 'a missing date of birth is named');
 
-update public.profiles set birth_year = 1990, city = null, lat = null, lng = null where id = auth.uid();
+update public.profiles set birth_date = '1990-06-15', city = null, lat = null, lng = null where id = auth.uid();
 select throws_ok($$ select public.complete_profile() $$,
   'profile_incomplete: city', 'a missing city is named');
 
@@ -159,7 +159,7 @@ select lives_ok(
 
 select throws_ok($$ update public.profiles set name = '  ' where id = auth.uid() $$,
   'profile_field_required', 'nor blank its name');
-select throws_ok($$ update public.profiles set birth_year = null where id = auth.uid() $$,
+select throws_ok($$ update public.profiles set birth_date = null where id = auth.uid() $$,
   'profile_field_required', 'nor drop its birth year');
 select throws_ok($$ update public.profiles set city = null, lat = null, lng = null where id = auth.uid() $$,
   'profile_field_required', 'nor its city');

@@ -47,7 +47,7 @@ begin
   v_id := tests.signup(lower(p_name) || '-' || gen_random_uuid() || '@example.com',
                        jsonb_build_object('name', p_name, 'invite_code', 'REPORTS'));
   update public.profiles
-     set birth_year = 1985, city = 'Leipzig', lat = 51.3397, lng = 12.3731, genres = array['lyrik']
+     set birth_date = '1985-06-15', city = 'Leipzig', lat = 51.3397, lng = 12.3731, genres = array['lyrik']
    where id = v_id;
   insert into public.profile_weekends (profile_id, weekend_id)
     values (v_id, '4e904e90-0000-4000-8000-000000000001');
