@@ -281,7 +281,7 @@ withdrawal. There is no `declined`: a decline is never shown to the one who aske
 | `requested` | secondary in the disabled look, still tappable: "Angefragt", under it "Noch einmal tippen, um die Anfrage zurückzuziehen." | asks (below) |
 | (asking) | "Behalten" (secondary) · "Zurückziehen" (destructive), under them "Anfrage zurückziehen?" | "Behalten" → `requested`; "Zurückziehen" → `none` |
 | `incoming` | primary "Annehmen" + tertiary "Ablehnen" side by side | → `connected` / → `none` |
-| `connected` | primary "Nachricht" | M3: the conversation. Until it exists: the calm note "Chats kommen bald." fades in under the button; nothing is navigated |
+| `connected` | primary "Nachricht" | the chat with her, `/inbox/<conversation id>` (`conversationWith(memberId)`); the sheet closes with the query. Not found (offline, no longer connected): the sentence fades in under the pill in `error`, nothing is navigated (see Chat) |
 No re-layout (docs/MOTION.md, Crossfade): every state is laid over the others in one grid cell, so the area is as tall as
 the tallest and a change is a crossfade (in over `standard`, out over `exit`); the faded ones are `inert`. Press is the
 kit's "Andrücken".
@@ -313,24 +313,196 @@ es nicht mehr." · "Diese Anfrage ist schon beantwortet." · "Verbinden kannst d
 vollständig ist." · "Dieses Mitglied ist gerade nicht zu erreichen." · offline: the profile layer's sentence
 IDs: `member.actions` (`data-state` = `loading` | `none` | `requested` | `withdraw` | `incoming` | `connected`),
 `member.connect`, `member.requestedButton`, `member.requestedHint`, `member.withdrawKeep`, `member.withdrawConfirm`,
-`member.withdrawAsk`, `member.accept`, `member.decline`, `member.message`, `member.chatNote`, `member.error`,
+`member.withdrawAsk`, `member.accept`, `member.decline`, `member.message`, `member.chatError`, `member.error`,
 `member.spark` (each ✦ while it flies). `member.connect`, `member.requestedButton` and `member.message` are the one pill's
 button in its three states
 Haptics (native): medium on "Verbinden" and "Annehmen", success when the pair is connected (docs/MOTION.md).
 Flow: `web/e2e/sheet.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Inbox  (web: `app/pages/inbox.vue`, `components/shell/ShellLocked.vue`)
-Purpose: requests and conversations. Until their issues land: the locked state, and a placeholder.
-States: locked · placeholder
+### Inbox  (web: `app/pages/inbox/index.vue`, `components/inbox/*`, `stores/inbox.ts`, `copy/inbox.ts`, `components/shell/ShellLocked.vue`, `ShellTabBar.vue`)
+Purpose: requests both ways and the conversations (SPEC §4.4, #15), in the Bento layout of docs/DESIGN.md §7; and the
+unread dot on the Inbox tab. The chat itself is `/inbox/<conversationId>` (its own entry).
+States: locked · loading (skeleton: the two tiles, a request, three rows, pulsing unless Reduce Motion) · error ·
+empty · content (any mix of incoming requests, requests she sent, conversations)
+Layout, top to bottom (content): large title "Inbox" · two summary tiles · "Anfragen an dich" (count) · "Von dir
+angefragt" (count) · "Gespräche" (count). A section without rows is left out, except "Gespräche", which then holds
+the hint tile.
+- summary tile 1: the unread total in the serif, "ungelesen", and "von <first name>, <time>" of the newest unread
+  message; nothing unread → "0" and "Alles gelesen".
+- summary tile 2 (accent tone, `quiet` when nothing waits): up to three requesters' faces stacked, "N Anfragen" /
+  "warten auf dich" ("1 Anfrage" / "wartet auf dich"); none → "Keine Anfragen" / "Nichts offen".
+- incoming request (full tile): face, name (serif italic), city, "Annehmen" (primary) and "Ablehnen" (quiet text).
+- request she sent (compact tile): face, name, city, "Angefragt" (secondary pill).
+- conversation (compact tile, by last activity, newest first): face, name, last message, time, and an accent count
+  (99+ above 99) when something is unread — the preview is then bold — else a chevron. Preview: the data layer's text
+  (`inbox.lastMessage.preview`: the message, "Telefonnummer geteilt", "Ihr seid jetzt verbunden."), "Du: " in front of
+  her own text messages; no message → "Noch keine Nachricht". Time: today "10:42", yesterday "Gestern", within the
+  last week the weekday ("Mo"), older "12.03." (this year) or "12.03.25". Device-local time.
 Actions → result:
+- tile (anywhere but the face) → `/inbox/<conversationId>` (a conversation the accept has only just opened has no
+  id for the moment the database takes to answer and cannot be tapped)
+- face or name of a request, face of a conversation → her sheet: `?mitglied=<member id>` on `/inbox` (replace, like
+  the map). When the sheet closes the inbox is read again (she may have answered there).
+- "Annehmen" → optimistic: the request leaves the list and the conversation ("Ihr seid jetzt verbunden.", now) enters
+  at the top at once; the answer goes to the database (the conversation is created by a trigger); then the inbox is
+  read again, which gives the row its id and its real data. A refusal puts everything back where it was and shows its
+  sentence above the tiles (`inbox.actionError`), e.g. "Diese Anfrage gibt es nicht mehr." / "Diese Anfrage ist schon
+  beantwortet." (data layer, `translateConnectionError`).
+- "Ablehnen" → the request is gone for her at once; nothing replaces it, nobody is told. The one who asked still sees
+  "Angefragt" (the database never reveals a decline). A refusal puts it back with the sentence.
+- "Angefragt" → the tile asks "Anfrage zurückziehen?" with "Behalten" (secondary) and "Zurückziehen" (destructive).
+  "Zurückziehen" → the request is gone at once (the other member no longer has it); a refusal puts it back with the
+  sentence. "Behalten" closes the question.
+- "Zur Karte" in the empty state → `/karte`; "Erneut laden" in the error state reads the inbox again.
+Empty states: nothing at all (no requests either way, no conversations) → no tiles, no dot; calm V4 state in the middle:
+inbox icon, "Noch keine Nachrichten", "Sobald du dich mit einem Mitglied verbindest, findest du eure Gespräche hier.",
+"Zur Karte". Only requests → tiles and requests as above, and under "Gespräche" a quiet tile "Noch keine Gespräche" /
+"Sobald ihr euch verbunden habt, schreibt ihr hier."
+Motion (docs/MOTION.md): a row or block that appears settles in (opacity + 8 px rise, `standard`); one that goes
+fades (`exit`, ease-in) out of the flow while the rest slides into the gap (`standard`); Reduce Motion keeps the
+fades and drops the movement. The leaving element is pinned where it stood.
+Tab dot (all tabs, not on the locked state): an accent dot on the Inbox icon when something is unread or a request
+waits for her (`inbox_summary().hasNews`); the tab's accessible name is then "Inbox, es gibt Neues". Its counts live in
+the inbox store: filled from `inbox_summary` on entering the tabs, on every route change away from `/inbox`, when the
+app returns to the foreground and every 15 s; the Inbox page's own reads and optimistic answers keep them current
+while it is open (accepting, declining drop the waiting count at once). So the dot drops after she has read a chat
+when she moves on, and when she comes back to `/inbox`.
+Live updates: the store's `applyEvent(event)` takes the events of `data/realtime.ts` — `message.new` patches the row
+(preview, time, unread +1 unless it is hers or the system line) and moves it to the top, `message.read` by herself
+zeroes the count, `inbox.changed` reads the inbox again; an unknown conversation reads it again; `resync()` after a
+reconnect. Until the realtime store is merged, the timers above do the job.
+Edge cases: an inbox that cannot be read while something is already shown keeps showing it (quietly); with nothing
+shown: "Deine Inbox konnte nicht geladen werden. Bitte versuch es noch einmal." (or the data layer's sentence) and
+"Erneut laden". A second member on the same device starts from nothing. An answer in flight holds back any read that
+returns meanwhile, so the optimistic state is never undone by a stale list.
 - locked: as Karte, with a picture of the inbox's tiles behind the card: "Die Inbox ist noch zu", "Anfragen und
   Nachrichten gibt es, sobald dein Profil vollständig ist. Es fehlen noch <list>." and "Profil fertig machen"
   → `/profil/assistent`
-- placeholder: large title "Inbox", inbox icon, "Noch nichts los", "Sobald dich jemand anfragt oder dir schreibt,
-  findest du es hier."
-IDs: `locked.inbox`, `locked.missing`, `locked.finish`, `inbox.placeholder`
-Flow: `web/e2e/shell.spec.ts`
+IDs: `locked.inbox`, `locked.missing`, `locked.finish`, `inbox.skeleton`, `inbox.error`, `inbox.retry`, `inbox.empty`,
+`inbox.toMap`, `inbox.content`, `inbox.actionError`, `inbox.summary`, `inbox.unreadCount`, `inbox.unreadLabel`,
+`inbox.unreadFrom`, `inbox.requestFaces`, `inbox.requestCount`, `inbox.incoming`, `inbox.request`,
+`inbox.requestMember`, `inbox.requestName`, `inbox.accept`, `inbox.decline`, `inbox.outgoing`, `inbox.sent`,
+`inbox.sentMember`, `inbox.sentName`, `inbox.sentButton`, `inbox.withdrawAsk`, `inbox.withdrawKeep`,
+`inbox.withdrawConfirm`, `inbox.conversations`, `inbox.noConversations`, `inbox.conversation`
+(`data-conversation-id`, `data-member-id`, `data-unread`), `inbox.conversationLink`, `inbox.conversationAvatar`,
+`inbox.conversationName`, `inbox.conversationTime`, `inbox.conversationPreview`, `inbox.unreadBadge`, `tabs.inboxDot`
+Flow: `web/e2e/inbox.spec.ts` (empty, only requests, accept, decline with a second device, withdraw, sheet, order and
+unread and dot, tap on a tile), `web/e2e/shell.spec.ts` (locked); `web/tests/inbox-time.test.ts` (the time column)
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Chat  (web: `app/pages/inbox/[id].vue`, `components/chat/*`, `stores/chat.ts`, `stores/realtime.ts`, `copy/chat.ts`)
+Purpose: one conversation between two connected members, live (#16, spec 4.4). Opened by its id: an inbox row, or
+"Nachricht" in her profile sheet (`conversationWith(memberId)` → `/inbox/<conversation id>`, the sheet closes).
+A pushed screen without the tab bar.
+States: loading (static bubble blocks, no shimmer) · thread · unavailable · could not be loaded · offline (a line under
+the head, on top of any of them)
+Frame (prototype "Inbox · Chat"): inline head on `surface` with a hairline under it, under the safe area: back chevron
+(→ `/inbox`), her face at 32 and her name in Lora italic `heading`; face and name are one button that opens her profile
+sheet (`?mitglied=<her id>`, replace) over the chat. The thread scrolls between the head and the composer, the newest
+at the bottom; a short thread sits at the bottom too.
+Thread:
+- Day separators before the first message of each calendar day (the device's): "Heute", "Gestern", the weekday within
+  the last week ("Montag"), then the date ("4. März"), with the year once it is not this one ("24. Dezember 2025")
+  (`components/chat/timeline.ts`: `dayLabel`, `timeline`). "Heute" becomes "Gestern" at midnight with the chat open.
+- Bubbles (docs/DESIGN.md §6): mine `accent`/`onAccent` on the right, hers `surfaceLow`/`ink` on the left, `body`, max
+  78 % wide, radius `bubble` with a 4 pt tail corner on the speaker's side. A message right under one from the same
+  person sits closer (`xs`), otherwise `sm`. The time ("9:05", 24 h) under a bubble on a long press only (450 ms;
+  again hides it); always there for a screen reader.
+- System line (`systemText(key)`, today "Ihr seid jetzt verbunden."): centred `caption` in `inkFaint`, no bubble.
+- A shared number: the phone card (see Nummer teilen), on the sharer's side, 78 % wide.
+- Read: "Gelesen" (`caption`, `inkFaint`) under **my last message only**, once she has read it (`readAt`, live
+  `message.read`); nothing for "delivered". Her messages are marked read (`markRead` up to the newest of hers) while
+  the chat is on screen and the page visible: on opening, when one arrives, when the app comes back.
+- Paging: 50 at a time, newest first. Scrolled near the top (160 px), the 50 before come in above (`before` = the
+  oldest's `createdAt` exactly as it came); what she was reading stays where it was. While a page loads: "Ältere
+  Nachrichten werden geladen"; failed: "Ältere Nachrichten konnten nicht geladen werden. Erneut laden" (a tap retries).
+- Scrolling: at the bottom it stays at the bottom when a message comes in; scrolled up, it stays where she reads.
+  Her own message always brings her to the bottom.
+Motion (docs/MOTION.md, Arrive): a message that comes in while the chat is open rises 8 px and fades in over `standard`
+(easeOutCubic); mine, the moment I send, also scale in from 0.96 (from the bottom right). Not on opening, not on paging.
+Reduce Motion: the fade only. The offline line crossfades in (`standard`) and out (`exit`).
+Composer: a hairline above, `surface`, the safe area below (dropped while the keyboard is up). "Nummer teilen" as a
+quiet chip (`surfaceLow`, `caption`, phone icon; 44 touch target) above the field. The field (`surfaceLowest`, hairline
+`outline`, radius `bubble`, `body`, placeholder "Nachricht", max 2000 characters) grows with the text up to five lines,
+then scrolls. The send button is a 44 circle: `accent` with text, `surfaceHigh`/`inkFaint` without (a tap does
+nothing). Return sends on a desktop keyboard only (fine pointer that can hover; Shift+Return is a new line); on a
+phone Return is a new line and the button sends. Tapping send keeps the keyboard up. The unsent text stays per
+conversation for the session.
+Keyboard (iOS): the screen is laid on the visual viewport (`visualViewport` height and offset), so the composer sits
+right on the keyboard, the head stays at the top, and the thread keeps its newest message in view when the keyboard
+comes or goes. A native app does the same with its keyboard insets.
+Sending never waits (optimistic, `stores/chat.ts`):
+- send → a `clientId` (`newClientId()`), the message in the chat's save queue (`data/saveQueue.ts`, kept in
+  localStorage `trappist.chatQueue.<her id>`), the bubble at once, a touch lighter (70 %); after 1.5 s still on its
+  way: "Wird gesendet …" under it.
+- The queue sends in order, one at a time, with the same `clientId` every try. No connection: waited out however long
+  (1 s, 2 s, 4 s … 30 s; at once when the device is back online, the app is shown or hidden); an unexplained failure
+  is tried five times, then handed back; a refusal leaves the line at once. A reload or a killed app sends what waits
+  as soon as she is signed in again, on any screen.
+- The stored row replaces the bubble by `clientId` — from the answer, or from the live `message.new` if the answer was
+  lost (then the queued retry is dropped). The server stores one row per `clientId`, so nothing ever shows twice.
+- Failed (the last try failed with a connection, or refused): the bubble at full strength, under it in `error`
+  "Nicht gesendet. Tippen, um es noch einmal zu versuchen." — for a refusal the database's sentence followed by
+  "Tippen, um es noch einmal zu versuchen." A tap on the bubble or the line sends it again (same `clientId`).
+Live (`stores/realtime.ts`): one private channel per session, `member:<her id>`, joined when she is signed in (app start,
+sign-in) and left on sign-out; the inbox and the chat listen to it. `message.new` adds hers and confirms mine (also from
+her other devices), `message.read` marks mine read. Back online, or back from the background (> 2 s away) or a channel
+that dropped: the channel is renewed if it is not live (after the old one is gone) and everybody reads what was missed
+from the tables (`messagesSince` the newest she has, and the newest page again for read states that never came).
+Reopening a chat from this session shows it at once and catches up the same way; what arrives while a chat loads for
+the first time is kept.
+Offline: no connection (the device says so, or a send found none) → "Keine Verbindung. Wir versuchen es gleich noch
+einmal." in `caption`/`inkMuted` on `surfaceContainer` under the head; what she writes is queued (the bubbles show as
+on their way, not as failed) and goes out when she is back; the line goes.
+Edge cases (exact copy, `translateChatError`): not hers, not connected (any more), no such conversation → unavailable:
+"Dieses Gespräch ist gerade nicht verfügbar." with "Vielleicht seid ihr nicht mehr verbunden. Deine anderen Gespräche
+findest du in der Inbox." and "Zur Inbox"; no composer · could not be loaded → the sentence in a banner and
+"Erneut laden" · "Schreib zuerst etwas." (not reachable: blank text is not sent) · "Eine Nachricht darf höchstens 2000
+Zeichen lang sein." (the field stops at 2000) · rate limit "Du hast gerade sehr viele Nachrichten geschickt. Bitte
+warte einen Moment." (30 a minute, texts and numbers together) · "Die Nachricht konnte nicht gesendet werden. Bitte
+versuch es noch einmal." · offline/expired session: the profile layer's sentences, waited out.
+IDs: `chat.screen` (`data-status` = `loading` | `ready` | `unavailable` | `error`; `data-keyboard` while the keyboard
+is up), `chat.head`, `chat.back`, `chat.profile`, `chat.name`, `chat.offline`, `chat.list`, `chat.loading`,
+`chat.unavailable`, `chat.toInbox`, `chat.loadError`, `chat.reload`, `chat.thread`, `chat.older`, `chat.olderRetry`,
+`chat.day`, `chat.system`, `chat.message` (`data-mine`, `data-delivery` = `sent` | `sending` | `failed`, `data-kind`,
+`data-key` = client id), `chat.bubble`, `chat.time`, `chat.sending`, `chat.read`, `chat.retry`, `chat.failed`,
+`chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`
+Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts); helpers `web/tests/chat-timeline.test.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Nummer teilen  (web: `components/chat/ChatPhoneSheet.vue`, `ChatPhoneCard.vue`, `stores/chat.ts`, `data/chat.ts`)
+Purpose: in one chat, she deliberately shares her phone number, once, as a card (#17, spec 4.4). Never on the profile,
+the map, the sheet, the inbox; never shown automatically.
+States (the sheet, `data-step`): loading (her stored number is asked for once a session) · enter · confirm · error
+Actions → result:
+- "Nummer teilen" in the composer → a bottom sheet (grabber, `surface`, dimmed chat, the safe area under it).
+- No number stored → **enter**: title "Deine Telefonnummer", "Sie steht nirgends in deinem Profil. Du teilst sie nur in
+  den Chats, in denen du es willst.", the field "Telefonnummer" (`type=tel`, `autocomplete=tel`; hint "Mit Vorwahl,
+  z. B. 0151 23456789"), "Weiter" (primary, busy while it is stored) and "Abbrechen" (tertiary). Empty → "Gib deine
+  Nummer ein." under the field. "Weiter" stores it privately (`setPhone`; the database normalises: `0151 2345 6789` →
+  `+4915123456789`, a leading 0 is German, `0043…`/`+43 …` kept) → confirm. Refused → the sentence under the field.
+- Number stored → **confirm** straight away: title "Nummer teilen?", the number written out (`formatPhone`,
+  `+49 151 2345 6789`) in `body` semibold, "Deine Nummer wird nur in diesem Chat geteilt.", "Nummer teilen" (primary),
+  "Andere Nummer" (tertiary → enter, prefilled) and "Abbrechen" (tertiary).
+- "Nummer teilen" → the sheet closes, the card appears at once on my side (sending like a message, `share_phone` with a
+  `clientId` through the same queue) and reaches her live. What is shared is the number as it is at that moment (a
+  snapshot); changing it later shares the new one next time and leaves the old card.
+- Drag down, the dim, Esc, "Abbrechen" → closes; nothing is shared.
+Card (docs/DESIGN.md §6, the one card in the thread): `surfaceLowest`, radius `lg`, the resting elevation, centred: a 44
+`accentSoft` circle with the phone icon, "Deine Nummer" (mine) / "Telefonnummer" (hers) in `caption`/`inkMuted`, the
+number in `body` semibold with tabular figures (selectable), a hairline, then two tertiary actions with icons:
+"Kopieren" (the E.164 form to the clipboard; "Kopiert" with a check for 2 s; failing: "Kopieren hat nicht geklappt.
+Halte die Nummer gedrückt, um sie zu markieren.") and "Anrufen" (`tel:+49…`). In the inbox list it reads "Telefonnummer
+geteilt", never the number.
+Edge cases (exact copy): "Das sieht nicht nach einer Telefonnummer aus. Bitte gib sie mit Vorwahl ein, z. B. 0151
+23456789." · "Gib zuerst deine Telefonnummer ein, dann kannst du sie teilen." (a share without a stored number; the sheet
+asks first, so only on a race) · loading her number fails → the sentence in a banner and "Abbrechen" · offline: the
+card waits in the queue like a message.
+IDs: `chat.phoneSheet` (`data-step`), `chat.phoneInput`, `chat.phoneError`, `chat.phoneNext`, `chat.phoneConfirmNumber`,
+`chat.phoneConfirmText`, `chat.phoneShare`, `chat.phoneChange`, `chat.phoneCancel`, `chat.phoneCard`,
+`chat.phoneNumber`, `chat.phoneCopy`, `chat.phoneCopyFailed`, `chat.phoneCall`
+Flow: `web/e2e/chat.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Mein Profil  (web: `app/pages/profil/index.vue`, `components/profile/*`)

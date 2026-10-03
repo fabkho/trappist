@@ -195,6 +195,7 @@ update public.profiles set completed_at = coalesce(completed_at, now())
 --   Johanna → Dev, pending            Dev sees `incoming` (Annehmen / Ablehnen)
 --   Dev → Katharina, pending          Dev sees `requested` (Angefragt)
 --   Dev ↔ Anna, accepted              Dev sees `connected` (Nachricht)
+--   Mira → Dev, accepted              Dev sees `connected` (a second conversation)
 --   Greta → Dev, declined by Dev      Dev sees `none`; signed in as Greta it
 --                                     still reads `requested` (a decline is never shown)
 -- Everybody else: `none`.
@@ -202,8 +203,96 @@ update public.profiles set completed_at = coalesce(completed_at, now())
 insert into public.connections (requester_id, addressee_id, status, responded_at) values
   (pg_temp.seed_id(3), pg_temp.seed_id(1), 'pending',  null),
   (pg_temp.seed_id(1), pg_temp.seed_id(8), 'pending',  null),
-  (pg_temp.seed_id(1), pg_temp.seed_id(7), 'accepted', now()),
+  (pg_temp.seed_id(1), pg_temp.seed_id(7), 'accepted', now() - interval '6 days'),
   (pg_temp.seed_id(12), pg_temp.seed_id(1), 'declined', now())
 on conflict do nothing;
 
 drop table seed_members;
+
+-- ------------------------------------------------------------ conversations
+--
+-- The database opens a conversation for every accepted pair (with its
+-- "Ihr seid jetzt verbunden." line). Two of them get a history, so the inbox
+-- has rows to sort and the chat something to page through:
+--   Dev ↔ Anna   twelve messages over five days, Anna's number shared (a
+--                phone_share, from the range reserved for fiction, 030 23125…),
+--                and her last line still unread by Dev.
+--   Dev ↔ Mira   three messages two weeks ago, the last one Dev's, all read.
+-- Anna's number is also stored as hers (member_phones), as if she had typed it.
+--
+-- Safe to run again on its own (it redefines seed_id): messages carry fixed
+-- client_ids, and `on conflict do nothing` keeps what is there.
+
+create or replace function pg_temp.seed_id(n integer) returns uuid language sql immutable as $$
+  select ('de000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid;
+$$;
+
+insert into public.connections (requester_id, addressee_id, status, created_at, responded_at) values
+  (pg_temp.seed_id(4), pg_temp.seed_id(1), 'accepted', now() - interval '16 days', now() - interval '15 days')
+on conflict do nothing;
+
+insert into public.member_phones (profile_id, phone) values (pg_temp.seed_id(7), '+493023125123')
+on conflict (profile_id) do nothing;
+
+create temporary table seed_messages (
+  n         integer primary key,
+  other     integer not null,       -- the demo member the dev account talks to
+  from_dev  boolean not null,
+  kind      text not null default 'text',
+  body      text not null,
+  ago       interval not null,
+  unread    boolean not null default false
+);
+
+insert into seed_messages (n, other, from_dev, kind, body, ago, unread) values
+  ( 1, 7, false, 'text', 'Hallo! Wie schön, dass wir uns jetzt hier schreiben können. Wie war deine Heimfahrt aus dem Schwarzwald?', '5 days 20 hours', false),
+  ( 2, 7, true,  'text', 'Lang, aber mit Effi Briest im Zug gar nicht so schlecht.', '5 days 19 hours', false),
+  ( 3, 7, false, 'text', 'Du hast es also wirklich angefangen!', '5 days 18 hours', false),
+  ( 4, 7, true,  'text', 'Ja, ich bin bei Kapitel zwölf und schon ganz traurig.', '4 days 6 hours', false),
+  ( 5, 7, false, 'text', 'Das wird nicht besser, ich warne dich.', '4 days 5 hours', false),
+  ( 6, 7, true,  'text', 'Fährst du im Juni wieder mit zur Stille des Waldes?', '4 days 4 hours', false),
+  ( 7, 7, false, 'text', 'Ja! Ich habe mich gestern angemeldet.', '3 days 8 hours', false),
+  ( 8, 7, true,  'text', 'Wunderbar. Wollen wir zusammen mit dem Zug fahren?', '3 days 7 hours', false),
+  ( 9, 7, false, 'text', 'Gern. Ich steige in Freiburg ein, du in Leipzig?', '3 days 6 hours', false),
+  (10, 7, true,  'text', 'Genau. Ich schaue mir die Verbindungen an und melde mich.', '2 days 3 hours', false),
+  (11, 7, false, 'phone_share', '+493023125123', '2 days 2 hours', false),
+  (12, 7, false, 'text', 'Ruf einfach an, wenn du eine Verbindung gefunden hast.', '2 days 2 hours' - interval '1 minute', false),
+  (13, 7, true,  'text', 'Mach ich. Bis bald!', '1 day 4 hours', false),
+  (14, 7, false, 'text', 'Bringst du das Buch mit?', '2 hours', true),
+  (21, 4, false, 'text', 'Hast du schon den neuen Zafón gelesen?', '14 days 3 hours', false),
+  (22, 4, true,  'text', 'Noch nicht, aber er liegt schon auf dem Nachttisch.', '14 days 2 hours', false),
+  (23, 4, true,  'text', 'Gern, bis dann!', '14 days 1 hour', false);
+
+insert into public.messages (conversation_id, sender_id, kind, body, client_id, created_at, read_at)
+select v.id,
+       case when m.from_dev then pg_temp.seed_id(1) else pg_temp.seed_id(m.other) end,
+       m.kind, m.body,
+       ('5eed0000-0000-4000-8000-' || lpad(m.n::text, 12, '0'))::uuid,
+       now() - m.ago,
+       case when m.unread then null else now() - m.ago + interval '10 minutes' end
+  from seed_messages m
+  join public.connections c
+    on least(c.requester_id, c.addressee_id) = least(pg_temp.seed_id(1), pg_temp.seed_id(m.other))
+   and greatest(c.requester_id, c.addressee_id) = greatest(pg_temp.seed_id(1), pg_temp.seed_id(m.other))
+   and c.status = 'accepted'
+  join public.conversations v on v.connection_id = c.id
+ order by m.n
+on conflict (sender_id, client_id) do nothing;
+
+-- A conversation opened today (the pair was connected before the history was
+-- written) gets its first line moved before its first message.
+update public.messages s
+   set created_at = f.first_at - interval '1 hour'
+  from (select conversation_id, min(created_at) as first_at
+          from public.messages where kind <> 'system' group by conversation_id) f
+ where s.conversation_id = f.conversation_id
+   and s.kind = 'system'
+   and s.created_at >= f.first_at
+   and s.conversation_id in (select conversation_id from public.messages
+                              where client_id::text like '5eed0000-0000-4000-8000-%');
+update public.conversations v
+   set created_at = least(v.created_at, s.created_at)
+  from public.messages s
+ where s.conversation_id = v.id and s.kind = 'system';
+
+drop table seed_messages;

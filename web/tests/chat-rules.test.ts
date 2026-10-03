@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest'
+import { CHAT_ERROR_KEYS, systemText, toMessage, translateChatError } from '@/data/chat'
+
+/**
+ * The German for every refusal the chat and phone functions raise. The
+ * refusals themselves are produced for real in chat.test.ts and pgTAP; here
+ * each key gets its sentence, as PostgREST hands the message over.
+ */
+describe('what a refused message says', () => {
+  const cases: Array<[string, string]> = [
+    ['message_conversation_unavailable', 'Dieses Gespräch ist gerade nicht verfügbar.'],
+    ['message_empty', 'Schreib zuerst etwas.'],
+    ['message_too_long', 'Eine Nachricht darf höchstens 2000 Zeichen lang sein.'],
+    ['message_rate_limited', 'Du hast gerade sehr viele Nachrichten geschickt. Bitte warte einen Moment.'],
+    ['message_client_id_required', 'Die Nachricht konnte nicht gesendet werden. Bitte versuch es noch einmal.'],
+    ['message_client_id_reused', 'Die Nachricht konnte nicht gesendet werden. Bitte versuch es noch einmal.'],
+    [
+      'phone_invalid',
+      'Das sieht nicht nach einer Telefonnummer aus. Bitte gib sie mit Vorwahl ein, z. B. 0151 23456789.',
+    ],
+    ['phone_missing', 'Gib zuerst deine Telefonnummer ein, dann kannst du sie teilen.'],
+    ['not_signed_in', 'Bitte melde dich noch einmal an.'],
+    ['TypeError: Failed to fetch', 'Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.'],
+    ['something nobody planned for', 'Da ist etwas schiefgegangen. Bitte versuch es noch einmal.'],
+  ]
+
+  it.each(cases)('%s', (key, sentence) => {
+    expect(translateChatError(key)).toBe(sentence)
+  })
+
+  it('has a sentence for every key the database raises', () => {
+    expect(CHAT_ERROR_KEYS.every((key) => cases.some(([k]) => k === key))).toBe(true)
+  })
+})
+
+describe('a message as the app reads it', () => {
+  it('words the system line', () => {
+    expect(systemText('connected')).toBe('Ihr seid jetzt verbunden.')
+    expect(systemText('unknown')).toBe('')
+  })
+
+  it('maps a row to camelCase', () => {
+    expect(
+      toMessage({
+        id: 'm',
+        conversation_id: 'c',
+        sender_id: 's',
+        kind: 'text',
+        body: 'Hallo',
+        client_id: 'k',
+        created_at: 't',
+        read_at: null,
+      }),
+    ).toEqual({
+      id: 'm',
+      conversationId: 'c',
+      senderId: 's',
+      kind: 'text',
+      body: 'Hallo',
+      clientId: 'k',
+      createdAt: 't',
+      readAt: null,
+    })
+  })
+})

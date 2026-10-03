@@ -1,0 +1,190 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { failed, loaded, type Loaded } from './result'
+import { avatarPublicUrl } from './profile'
+import { systemText, translateChatError, type MessageKind } from './chat'
+
+// -------------------------------------------------------------------- types
+
+/**
+ * One conversation in the inbox (spec 4.4, #15), newest activity first. The
+ * last message is already worded for the row: `preview` is the text itself, the
+ * system line ("Ihr seid jetzt verbunden.") or, for a shared number,
+ * "Telefonnummer geteilt" (the number itself never goes into the list).
+ */
+export type InboxConversation = {
+  conversationId: string
+  memberId: string
+  name: string
+  /** Public URL of her photo, versioned; null → `initialsAvatar(memberId, name)`. */
+  avatarUrl: string | null
+  lastMessage: {
+    kind: MessageKind
+    /** One line for the row; the screen prefixes "Du: " when `mine`. */
+    preview: string
+    /** ISO timestamp of the last message. */
+    at: string
+    /** She sent it herself. */
+    mine: boolean
+  } | null
+  /** Messages from the other member she has not read yet. */
+  unread: number
+}
+
+/**
+ * A pending request, either way. Incoming ones are answered with
+ * `createConnections(client).respond(connectionId, accept)`, outgoing ones
+ * ("Angefragt") taken back with `.withdraw(connectionId)`. A declined request
+ * stays outgoing for the member who asked (a decline is never revealed) and
+ * disappears for the member who declined.
+ */
+export type InboxRequest = {
+  connectionId: string
+  memberId: string
+  name: string
+  avatarUrl: string | null
+  city: string
+  /** ISO timestamp the request was made. */
+  requestedAt: string
+}
+
+export type Inbox = {
+  conversations: InboxConversation[]
+  incoming: InboxRequest[]
+  outgoing: InboxRequest[]
+  /** Sum of `unread` over all conversations. */
+  unreadTotal: number
+}
+
+/** The tab dot's counts. `hasNews`: something unread or a request waiting for her. */
+export type InboxSummary = {
+  unreadTotal: number
+  unreadConversations: number
+  incomingRequests: number
+  hasNews: boolean
+}
+
+/** What a shared number reads as in the inbox list. */
+export const PHONE_SHARED_PREVIEW = 'Telefonnummer geteilt'
+
+/** One line for the inbox row from the last message's kind and body. */
+export function messagePreview(kind: MessageKind, body: string | null): string {
+  if (kind === 'phone_share') return PHONE_SHARED_PREVIEW
+  if (kind === 'system') return systemText(body ?? '')
+  return (body ?? '').replace(/\s+/g, ' ').trim()
+}
+
+// ------------------------------------------------------------------- rows
+
+type ConversationRow = {
+  conversation_id: string
+  member_id: string
+  name: string
+  avatar_path: string | null
+  updated_at: string
+  last_message_at: string
+  last_kind: MessageKind | null
+  last_body: string | null
+  last_at: string | null
+  last_mine: boolean
+  unread: number
+}
+
+type RequestRow = {
+  connection_id: string
+  member_id: string
+  name: string
+  avatar_path: string | null
+  updated_at: string
+  city: string
+  requested_at: string
+}
+
+type InboxRow = {
+  conversations: ConversationRow[]
+  incoming: RequestRow[]
+  outgoing: RequestRow[]
+  unread_total: number
+}
+
+// ----------------------------------------------------------------- the calls
+
+/**
+ * The inbox tab (spec 4.4, #15): conversations by last activity and pending
+ * requests both ways, in one call, plus the counts for the tab dot. Framework-
+ * free like `createProfile`. Live updates come from `realtime.ts`
+ * (`message.new`, `message.read`, `inbox.changed`); after one, either patch the
+ * store or call `inbox()` again.
+ */
+export function createInbox(client: SupabaseClient) {
+  const url = (path: string | null, version: string) =>
+    path ? avatarPublicUrl(client, path, version) : null
+
+  const request = (r: RequestRow): InboxRequest => ({
+    connectionId: r.connection_id,
+    memberId: r.member_id,
+    name: r.name,
+    avatarUrl: url(r.avatar_path, r.updated_at),
+    city: r.city,
+    requestedAt: r.requested_at,
+  })
+
+  return {
+    async inbox(): Promise<Loaded<Inbox>> {
+      const { data, error } = await client.rpc('inbox')
+      if (error || !data) return failed(translateChatError(error?.message ?? ''))
+      const row = data as InboxRow
+      return loaded({
+        conversations: row.conversations.map((c) => ({
+          conversationId: c.conversation_id,
+          memberId: c.member_id,
+          name: c.name,
+          avatarUrl: url(c.avatar_path, c.updated_at),
+          lastMessage:
+            c.last_kind && c.last_at
+              ? {
+                  kind: c.last_kind,
+                  preview: messagePreview(c.last_kind, c.last_body),
+                  at: c.last_at,
+                  mine: c.last_mine,
+                }
+              : null,
+          unread: c.unread,
+        })),
+        incoming: row.incoming.map(request),
+        outgoing: row.outgoing.map(request),
+        unreadTotal: row.unread_total,
+      })
+    },
+
+    /** Just the counts (cheaper than `inbox()`), for the tab dot. */
+    async summary(): Promise<Loaded<InboxSummary>> {
+      const { data, error } = await client.rpc('inbox_summary').single<{
+        unread_total: number
+        unread_conversations: number
+        incoming_requests: number
+      }>()
+      if (error || !data) return failed(translateChatError(error?.message ?? ''))
+      return loaded({
+        unreadTotal: data.unread_total,
+        unreadConversations: data.unread_conversations,
+        incomingRequests: data.incoming_requests,
+        hasNews: data.unread_total > 0 || data.incoming_requests > 0,
+      })
+    },
+
+    /**
+     * The conversation with `memberId` ("Nachricht" in the profile sheet), or
+     * null when the two are not connected.
+     */
+    async conversationWith(memberId: string): Promise<Loaded<string | null>> {
+      const { data, error } = await client.rpc('conversation_with', { p_member: memberId })
+      if (error) {
+        if (error.code === '22P02') return loaded(null)
+        return failed(translateChatError(error.message))
+      }
+      return loaded((data as string | null) ?? null)
+    },
+  }
+}
+
+export type InboxRepository = ReturnType<typeof createInbox>

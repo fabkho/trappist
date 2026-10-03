@@ -1,0 +1,182 @@
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js'
+import type { ConnectionState } from './connections'
+import { toMessage, type Message, type MessageRow } from './chat'
+
+// -------------------------------------------------------------------- types
+
+/**
+ * Everything live arrives on one private channel per member, `member:<her id>`
+ * (spec 4.4, #15, #16). The database sends it (Broadcast from triggers) and
+ * decides what each event says; only she may join her topic (Realtime
+ * Authorization) and nobody may send on it but the database.
+ *
+ * - `message.new`: a message in one of her conversations, hers included (her
+ *   other devices; match an optimistic bubble by `clientId`).
+ * - `message.read`: `readerId` has read the other member's messages in
+ *   `conversationId` up to `upTo` (inclusive). From the other member: her
+ *   bubbles up to then are read. From herself (another device): her unread
+ *   count there drops.
+ * - `inbox.changed`: her connection with `memberId` now reads `state` (as
+ *   `createConnections().state()` would say): a new request, an accept (the
+ *   conversation exists by then), a withdrawn one. Only sent when her own view
+ *   changed, so a decline never reaches the member who asked.
+ */
+export type RealtimeEvent =
+  | { type: 'message.new'; message: Message }
+  | { type: 'message.read'; conversationId: string; readerId: string; upTo: string; readAt: string }
+  | { type: 'inbox.changed'; memberId: string; state: ConnectionState }
+
+/**
+ * - `connecting`: joining for the first time.
+ * - `live`: joined; events arrive.
+ * - `reconnecting`: the connection dropped; supabase-js rejoins by itself. When
+ *   it is `live` again, `onResync` fires: read what was missed.
+ * - `refused`: the database would not let her join (not signed in, or not her
+ *   topic). Nothing is retried; subscribe again after signing in.
+ * - `closed`: unsubscribed.
+ */
+export type ChannelStatus = 'connecting' | 'live' | 'reconnecting' | 'refused' | 'closed'
+
+export type MemberChannelHandlers = {
+  onEvent: (event: RealtimeEvent) => void
+  onStatus?: (status: ChannelStatus) => void
+  /**
+   * Read from the tables what may have been missed: fires when the channel is
+   * live again after a drop, and once `COLD_START_RESYNC_MS` after the first
+   * join (a Realtime server that was idle starts streaming the database's
+   * broadcasts a moment after the join; what was written in that moment only
+   * the tables have).
+   */
+  onResync?: () => void
+}
+
+/** How long after the first join the cold-start catch-up fires. */
+export const COLD_START_RESYNC_MS = 3_000
+
+export type MemberChannel = {
+  /** Resolves true once live, false if refused (never rejects). */
+  ready: Promise<boolean>
+  status: () => ChannelStatus
+  unsubscribe: () => Promise<void>
+}
+
+/** Her private topic. */
+export const memberTopic = (memberId: string) => `member:${memberId}`
+
+// ----------------------------------------------------------------- payloads
+
+type ReadPayload = { conversation_id: string; reader_id: string; up_to: string; read_at: string }
+type InboxPayload = { member_id: string; state: ConnectionState }
+
+/** A broadcast payload as a typed event; null for anything this layer does not know. */
+export function toRealtimeEvent(event: string, payload: unknown): RealtimeEvent | null {
+  if (!payload || typeof payload !== 'object') return null
+  switch (event) {
+    case 'message.new':
+      return { type: 'message.new', message: toMessage(payload as MessageRow) }
+    case 'message.read': {
+      const p = payload as ReadPayload
+      return {
+        type: 'message.read',
+        conversationId: p.conversation_id,
+        readerId: p.reader_id,
+        upTo: p.up_to,
+        readAt: p.read_at,
+      }
+    }
+    case 'inbox.changed': {
+      const p = payload as InboxPayload
+      return { type: 'inbox.changed', memberId: p.member_id, state: p.state }
+    }
+    default:
+      return null
+  }
+}
+
+// ---------------------------------------------------------------- subscribe
+
+/**
+ * Joins the signed-in member's private channel. One per signed-in device is
+ * enough: the inbox, the tab dot and an open chat all listen to it. Call it
+ * after sign-in with her own id (anybody else's is refused) and `unsubscribe()`
+ * on sign-out.
+ */
+export function subscribeToMember(
+  client: SupabaseClient,
+  memberId: string,
+  { onEvent, onStatus, onResync }: MemberChannelHandlers,
+): MemberChannel {
+  let status: ChannelStatus = 'connecting'
+  let wasLive = false
+  let channel: RealtimeChannel | null = null
+  let coldStart: ReturnType<typeof setTimeout> | null = null
+  let settle: (live: boolean) => void = () => {}
+  const ready = new Promise<boolean>((resolve) => {
+    settle = resolve
+  })
+
+  const set = (next: ChannelStatus) => {
+    if (next === status) return
+    status = next
+    onStatus?.(next)
+  }
+
+  const start = async () => {
+    // Private channels are authorised with her access token; supabase-js
+    // keeps it current on refresh, this makes sure the first join has it.
+    await client.realtime.setAuth()
+    if (status === 'closed') return
+    channel = client.channel(memberTopic(memberId), { config: { private: true } })
+    channel.on('broadcast', { event: '*' }, (message: { event: string; payload: unknown }) => {
+      const event = toRealtimeEvent(message.event, message.payload)
+      if (event) onEvent(event)
+    })
+    channel.subscribe((state, error) => {
+      if (status === 'closed' || status === 'refused') return
+      if (state === 'SUBSCRIBED') {
+        set('live')
+        if (wasLive) {
+          onResync?.()
+        } else {
+          coldStart = setTimeout(() => {
+            coldStart = null
+            if (status === 'live') onResync?.()
+          }, COLD_START_RESYNC_MS)
+        }
+        wasLive = true
+        settle(true)
+      } else if (state === 'CHANNEL_ERROR' && /unauthori[sz]ed|permission/i.test(error?.message ?? '')) {
+        // The database said no: retrying will not change that.
+        set('refused')
+        settle(false)
+        const refused = channel
+        channel = null
+        if (refused) void client.removeChannel(refused)
+      } else if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT') {
+        set(wasLive ? 'reconnecting' : 'connecting')
+      } else if (state === 'CLOSED') {
+        // Closed by the server or the socket; supabase-js rejoins.
+        set(wasLive ? 'reconnecting' : 'connecting')
+      }
+    })
+  }
+
+  void start().catch(() => {
+    set('refused')
+    settle(false)
+  })
+
+  return {
+    ready,
+    status: () => status,
+    async unsubscribe() {
+      set('closed')
+      settle(false)
+      if (coldStart) clearTimeout(coldStart)
+      coldStart = null
+      const current = channel
+      channel = null
+      if (current) await client.removeChannel(current)
+    },
+  }
+}

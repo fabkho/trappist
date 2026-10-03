@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import { inbox as inboxCopy } from '~/copy/inbox'
 import { shell } from '~/copy/shell'
+import { useInboxStore } from '~/stores/inbox'
+import { useRealtimeStore } from '~/stores/realtime'
 import { useProfileStore } from '~/stores/profile'
+import { useSessionStore } from '~/stores/session'
 
 // The floating pill (docs/DESIGN.md §5): `surfaceLowest` at 92 % over a blur,
 // the only translucent surface in the app. Karte and Inbox stay reachable while
@@ -12,6 +16,49 @@ const profile = useProfileStore()
 // Locked only once a loaded profile is unfinished; before that, or when
 // it could not be loaded, the tabs look open and the screens say what is wrong.
 const locked = computed(() => profile.profile != null && !profile.isComplete)
+
+// The dot on Inbox (docs/DESIGN.md §5): something unread, or a request waiting.
+// The inbox store keeps the counts; here they are only kept current while the
+// tabs are on screen — it reads the counts again on every tab change, when the
+// app comes back to the foreground and on a slow clock (live events: store).
+const inbox = useInboxStore()
+const session = useSessionStore()
+const memberId = computed(() => session.user?.id ?? profile.profile?.id ?? null)
+const showDot = computed(() => !locked.value && inbox.hasNews)
+
+let stopFollowing: (() => void) | null = null
+watch(
+  [memberId, locked],
+  ([id, isLocked]) => {
+    stopFollowing?.()
+    stopFollowing = null
+    if (id && !isLocked) {
+      stopFollowing = inbox.follow(id, () => route.path === '/inbox', { poll: false })
+    }
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => stopFollowing?.())
+
+// Live: the member's channel (stores/realtime.ts) patches the inbox as messages,
+// reads and requests happen, and a resync after a drop reads it again.
+const realtime = useRealtimeStore()
+const stopLive = [
+  realtime.on('message.new', (event) => inbox.applyEvent(event)),
+  realtime.on('message.read', (event) => inbox.applyEvent(event)),
+  realtime.on('inbox.changed', (event) => inbox.applyEvent(event)),
+  realtime.on('resync', () => inbox.resync()),
+]
+onBeforeUnmount(() => stopLive.forEach((stop) => stop()))
+
+// The Inbox page reads the whole inbox itself; any other page only the counts,
+// which is what makes the dot drop after a chat was read.
+watch(
+  () => route.path,
+  (path) => {
+    if (path !== '/inbox' && memberId.value && !locked.value) void inbox.refreshSummary()
+  },
+)
 
 const items = [
   { key: 'karte', to: '/karte', icon: 'map', label: shell.tabs.karte, gated: true },
@@ -32,7 +79,13 @@ const isActive = (to: string) => route.path === to || route.path.startsWith(`${t
       v-for="item in items"
       :key="item.key"
       :to="item.to"
-      :aria-label="item.gated && locked ? shell.tabs.locked(item.label) : item.label"
+      :aria-label="
+        item.gated && locked
+          ? shell.tabs.locked(item.label)
+          : item.key === 'inbox' && showDot
+            ? inboxCopy.tabNews(item.label)
+            : item.label
+      "
       :aria-current="isActive(item.to) ? 'page' : undefined"
       :data-testid="`tabs.${item.key}`"
       class="flex min-h-(--size-touch) flex-1 flex-col items-center justify-center gap-xs rounded-pill focus-visible:outline-2 focus-visible:outline-accent"
@@ -46,6 +99,11 @@ const isActive = (to: string) => route.path === to || route.path.startsWith(`${t
     >
       <span class="relative">
         <ShellIcon :name="item.icon" :stroke="isActive(item.to) ? 1.8 : 1.5" />
+        <span
+          v-if="item.key === 'inbox' && showDot"
+          class="absolute -top-xs -right-xs size-sm rounded-pill bg-accent ring-2 ring-surface-lowest"
+          data-testid="tabs.inboxDot"
+        />
         <span
           v-if="item.gated && locked"
           class="absolute -right-sm -bottom-xs flex items-center justify-center rounded-pill bg-surface-lowest text-ink-muted"

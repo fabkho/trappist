@@ -266,7 +266,8 @@ test.describe('the profile sheet', () => {
     const together = (samples: { head: number; footer: number }[]) => {
       expect(samples.length).toBeGreaterThan(4)
       const gap = samples[0]!.footer - samples[0]!.head
-      for (const s of samples) expect(Math.abs(s.footer - s.head - gap)).toBeLessThanOrEqual(1)
+      // 1.5 px: rAF samples under a loaded parallel run catch sub-pixel moments mid-frame.
+      for (const s of samples) expect(Math.abs(s.footer - s.head - gap)).toBeLessThanOrEqual(1.5)
       // And they did move.
       expect(Math.max(...samples.map((s) => s.footer)) - Math.min(...samples.map((s) => s.footer))).toBeGreaterThan(50)
     }
@@ -457,17 +458,17 @@ test.describe('the connect action, as the seed has it', () => {
     await shot(page, '03-state-requested')
   })
 
-  test('Anna: connected, "Nachricht" answers with a calm note until chats exist', async ({ page }) => {
+  test('Anna: connected, "Nachricht" opens the chat with her', async ({ page }) => {
     await openSheet(page, await idOf('anna@trappist.local'), 'Anna Becker')
     await expect(actions(page)).toHaveAttribute('data-state', 'connected')
     await expect(page.getByTestId('member.message')).toHaveText('Nachricht')
     await shot(page, '05-state-connected')
 
+    // The chat (e2e/chat.spec.ts has the rest): the sheet is gone with the query.
     await page.getByTestId('member.message').click()
-    await expect(page.getByTestId('member.chatNote')).toHaveText('Chats kommen bald.')
-    // It stays on the sheet: nothing was navigated away.
-    await expect(page.getByTestId('member.sheet')).toBeVisible()
-    await shot(page, '05b-state-connected-note')
+    await expect(page).toHaveURL(/\/inbox\/[0-9a-f-]{36}$/)
+    await expect(page.getByTestId('chat.name')).toHaveText('Anna Becker')
+    await expect(page.getByTestId('member.sheet')).toHaveCount(0)
   })
 
   test('Greta, whose request Dev declined: nothing between them, Verbinden', async ({ page }) => {

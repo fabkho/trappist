@@ -125,9 +125,10 @@ invite_codes    id, code, label, max_uses, uses, expires_at, created_by
 connections     id, requester_id, addressee_id, status ('pending'|'accepted'|'declined'),
                 created_at, responded_at, withdrawn_at   -- unique(unordered pair)
 connection_request_log requester_id, requested_at   -- the 20/24 h limit; database only
-conversations   id, connection_id
-messages        id, conversation_id, sender_id, body, kind ('text'|'phone_share'|'system'),
-                created_at, read_at
+conversations   id, connection_id (unique; accepted only), created_at, last_message_at
+messages        id, conversation_id, sender_id (null: system), body, kind ('text'|'phone_share'|'system'),
+                client_id (device's, unique per sender), created_at, read_at
+member_phones   profile_id, phone (E.164), updated_at   -- private: nobody reads it, not even admins
 blocks          blocker_id, blocked_id, created_at
 reports         id, reporter_id, reported_id, reason, created_at, resolved_at
 ```
@@ -160,8 +161,33 @@ Row-Level Security (all tables):
   A complete profile cannot be edited below that minimum.
 - Lists are replaced atomically through `set_books(kind, items)` and `set_weekends(ids)` (active
   weekends only; links to retired weekends stay).
-- No phone number on the profile: it is asked for when a member shares it in a chat (4.4).
-- `messages` readable/writable only by the two participants of an accepted connection.
+- No phone number on the profile: it is asked for when a member shares it in a chat (4.4). She
+  stores it with `set_phone(phone)` (normalised to E.164, German numbers to +49) in `member_phones`,
+  which has no grant and no policy: only `own_phone()` reads it back, to her. `share_phone(conversation,
+  client_id)` posts a `phone_share` message carrying the number as it is at that moment into that one
+  conversation (a snapshot); it never comes out of `profiles`, `map_members()`, `member_profile()`,
+  the inbox or another member's channel.
+- **Conversations** are opened by the database when a connection becomes `accepted` (a trigger, also
+  for a row written accepted), one per pair, with a `system` message whose body is the key `connected`
+  (the app words it "Ihr seid jetzt verbunden."); never for pending, declined or withdrawn requests.
+  The two members read `conversations` and `messages` through one rule, `conversation_party(id)`:
+  the connection is accepted, she is one of its two, and the two may see each other both ways
+  (`visible_between(viewer, member)`, the rule `member_visible(id)` asks from the caller's side, so
+  blocks, #19, end a chat there). Nobody writes either table: `send_message(conversation, body,
+  client_id)` (trimmed, 1–2000 characters, idempotent on the sender's `client_id`, **30 messages per
+  minute** per sender), `mark_read(conversation, up_to)` (the other member's messages only),
+  `conversation_messages(conversation, before, limit = 50, after)` (newest first),
+  `conversation_with(member)`, `conversation_info(conversation)`, and `inbox()` / `inbox_summary()`
+  (conversations by last activity with the last line and unread count; pending requests both ways as
+  `connection_view` tells them, so a decline stays hidden; the unread total). Every refusal raises a
+  key (`message_conversation_unavailable`, `message_empty`, `message_too_long`,
+  `message_rate_limited`, `message_client_id_required`, `message_client_id_reused`, `phone_invalid`,
+  `phone_missing`).
+- **Realtime**: one private Broadcast channel per member, `member:<id>`, fed by triggers
+  (`realtime.send`): `message.new` (the message row) and `message.read` (conversation, reader, up to)
+  to both members of the conversation, `inbox.changed` (other member, new state) to each member whose
+  own view of a connection changed — never to the member whose request was declined. A policy on
+  `realtime.messages` lets a member join her own topic only; nobody but the database sends on it.
 - Admin role via JWT claim; admin tables locked to admin.
 - Signup invite-code check in an Edge Function / DB trigger.
 

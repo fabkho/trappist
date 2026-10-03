@@ -12,6 +12,9 @@ back and turns refusals into German. Screens never import from here directly —
 | `profile.ts` | `createProfile(client)`: the profile wizard, profile tab and gate; pure helpers. |
 | `members.ts` | `createMembers(client)`: the map's markers and one member's profile sheet. |
 | `connections.ts` | `createConnections(client)`: connect requests (ask, answer, withdraw, state), `translateConnectionError`. |
+| `inbox.ts` | `createInbox(client)`: the inbox (conversations, requests both ways), the tab dot's counts, `conversationWith`. |
+| `chat.ts` | `createChat(client)`: one conversation (pages, send, read, phone sharing), `translateChatError`. |
+| `realtime.ts` | `subscribeToMember(client, memberId, handlers)`: her private live channel, typed events. |
 | `cities.ts` | `searchCities(query, fetchImpl?, opts)`: city search, Geoapify with Photon as fallback. |
 | `checks.ts` | The database's rules, checked on the device before the wizard queues a write. |
 | `draft.ts` | The wizard's draft on the device: per-step answers until the database confirms them. |
@@ -192,6 +195,156 @@ again; the button was out of date.
 
 Anything else (offline, session expired, unexplained) is `translateProfileError`'s sentence.
 
+## `createInbox(client)` — the inbox tab (#15)
+
+```ts
+const inbox = createInbox(useBackend()!)
+
+inbox(): Promise<Loaded<Inbox>>                    // rpc inbox
+summary(): Promise<Loaded<InboxSummary>>           // rpc inbox_summary: the tab dot
+conversationWith(memberId): Promise<Loaded<string | null>>  // rpc conversation_with: "Nachricht"
+```
+
+```ts
+type Inbox = {
+  conversations: InboxConversation[]   // newest activity first
+  incoming: InboxRequest[]             // pending, asked her; newest first
+  outgoing: InboxRequest[]             // pending as she sees it ("Angefragt"); newest first
+  unreadTotal: number
+}
+type InboxConversation = {
+  conversationId, memberId, name, avatarUrl: string | null,   // null → initialsAvatar(memberId, name)
+  lastMessage: { kind: 'text' | 'phone_share' | 'system', preview: string, at: string, mine: boolean } | null,
+  unread: number                       // the other member's messages she has not read
+}
+type InboxRequest = { connectionId, memberId, name, avatarUrl, city, requestedAt }
+type InboxSummary = { unreadTotal, unreadConversations, incomingRequests, hasNews }  // hasNews → the dot
+```
+
+- `preview` is worded already: the text (whitespace folded; the database sends the first 200
+  characters), "Telefonnummer geteilt" for a shared number (`PHONE_SHARED_PREVIEW`; the number never
+  goes into the list), "Ihr seid jetzt verbunden." for the line that opens a conversation. The screen
+  prefixes "Du: " when `mine`. `messagePreview(kind, body)` is the same rule, for a row patched from a
+  live `message.new`.
+- Requests are answered and taken back with `createConnections`: `respond(connectionId, accept)` for
+  incoming, `withdraw(connectionId)` for outgoing. **A decline is never revealed** here either: a
+  request she sent that was declined stays in `outgoing`; the member who declined no longer has it in
+  `incoming`.
+- Unread counts only messages from the other member with no `read_at`; her own and the system line
+  never count. `unreadTotal` is their sum.
+- A conversation, request or member she may not see (unfinished, later blocked, #19) is not listed.
+
+## `createChat(client)` — one conversation (#16, #17)
+
+```ts
+const chat = createChat(useBackend()!)
+
+messages(conversationId, { before?, limit = 50 }?): Promise<Loaded<MessagePage>>  // newest first
+messagesSince(conversationId, after): Promise<Loaded<Message[]>>  // oldest first, ≤ 200: the catch-up
+send(conversationId, body, clientId): Promise<Loaded<Message>>    // rpc send_message
+markRead(conversationId, upTo?): Promise<Loaded<number>>          // rpc mark_read → newly read
+info(conversationId): Promise<Loaded<ConversationInfo>>           // { conversationId, memberId, name, avatarUrl }
+sharePhone(conversationId, clientId): Promise<Loaded<Message>>    // rpc share_phone
+setPhone(phone | null): Promise<Loaded<string | null>>            // rpc set_phone → E.164, null removes
+getOwnPhone(): Promise<Loaded<string | null>>                     // rpc own_phone
+```
+
+```ts
+type Message = {
+  id, conversationId,
+  senderId: string | null,             // null: a system line
+  kind: 'text' | 'phone_share' | 'system',
+  body: string,                        // text | the shared number (E.164) | a system key
+  clientId: string | null,             // the sending device's id; null for system lines
+  createdAt: string, readAt: string | null
+}
+type MessagePage = { messages: Message[]; hasMore: boolean }
+```
+
+- **Paging.** `messages(id)` is the newest 50; `messages(id, { before: oldest.createdAt })` the 50
+  before. Pass `createdAt` back exactly as it came (microseconds; not through `Date`).
+- **Sending.** Make a `clientId` per message (`newClientId()`) when she taps send, keep it with the
+  queued job, and send it with every try: a retry after a lost answer resolves to the **same row**
+  (`unique (sender_id, client_id)`), never a second message. Match the optimistic bubble to the row
+  (and to the live `message.new` from her other devices) by `clientId`. The body is trimmed; 1–2000
+  characters (`MESSAGE_MAX`). **30 messages per minute** per member (`MESSAGES_PER_MINUTE`, texts and
+  shared numbers together); a retry of one already sent never counts.
+- **Who may write.** Only the two members of a connected pair who can see each other (both complete;
+  blocks, #19, will end it there). Everything else — a stranger, a third member, a pending, declined
+  or withdrawn request, an unfinished member, no such conversation — is one sentence,
+  "Dieses Gespräch ist gerade nicht verfügbar.", so nothing is learned from the refusal.
+- **Reading.** `markRead(id)` once the chat is on screen and visible; it marks the other member's
+  messages up to `upTo` (default now) and never her own. Whether the sender is shown "Gelesen" is the
+  chat screen's decision; the data is there (`readAt`, live `message.read`).
+- **System lines.** `systemText(body)` words them; today one key, `connected` → "Ihr seid jetzt
+  verbunden." (`SYSTEM_TEXTS`). The database stores the key, the app the words.
+- **Phone number (#17).** Never on the profile and never readable by anyone through any table, view,
+  the map, the sheet, the inbox or an admin: it is stored privately (`member_phones`, no grant, no
+  policy) and read back only by her (`getOwnPhone`, to prefill the share dialog). `setPhone` accepts
+  what she types — `0151 2345 6789`, `+49 (0)30 123 45-67`, `0043 664 1234567` — and returns the stored
+  E.164 form (`+4915123456789`; a leading 0 is German). `sharePhone(id, clientId)` posts a
+  `phone_share` message with the number **as it is now** into that one conversation (a snapshot: later
+  changes or removal leave it; sharing again shares the new one). Without a stored number it is
+  refused ("Gib zuerst deine Telefonnummer ein …"): call `setPhone` first, then share. Render
+  `phone_share` as a number card with "Anrufen" (`tel:${body}`) and "Kopieren".
+
+`translateChatError(message)` (also used by `createInbox`), by key:
+
+| Key | Sentence |
+|---|---|
+| `message_conversation_unavailable` | Dieses Gespräch ist gerade nicht verfügbar. |
+| `message_empty` | Schreib zuerst etwas. |
+| `message_too_long` | Eine Nachricht darf höchstens 2000 Zeichen lang sein. |
+| `message_rate_limited` | Du hast gerade sehr viele Nachrichten geschickt. Bitte warte einen Moment. |
+| `message_client_id_required` | Die Nachricht konnte nicht gesendet werden. Bitte versuch es noch einmal. |
+| `message_client_id_reused` | Die Nachricht konnte nicht gesendet werden. Bitte versuch es noch einmal. |
+| `phone_invalid` | Das sieht nicht nach einer Telefonnummer aus. Bitte gib sie mit Vorwahl ein, z. B. 0151 23456789. |
+| `phone_missing` | Gib zuerst deine Telefonnummer ein, dann kannst du sie teilen. |
+
+Anything else (offline, session expired, unexplained) is `translateProfileError`'s sentence; offline
+and "Da ist etwas schiefgegangen" are worth retrying with the same `clientId`, the keys above are not.
+
+## `subscribeToMember(client, memberId, handlers)` — live (#15, #16)
+
+One private Realtime channel per member, topic **`member:<her id>`** (`memberTopic(id)`). The database
+broadcasts into it from triggers and decides what each event says; one subscription per signed-in
+device feeds the inbox, the tab dot and an open chat.
+
+```ts
+const live = subscribeToMember(useBackend()!, myId, {
+  onEvent(event: RealtimeEvent) {},
+  onStatus(status: 'connecting' | 'live' | 'reconnecting' | 'refused' | 'closed') {},
+  onResync() {},          // reload from the tables: after a drop, and once 3 s after the first join
+})
+await live.ready          // true once live, false if refused; never rejects
+live.status()
+await live.unsubscribe()  // on sign-out
+```
+
+| `event.type` | Fields | Sent to | When |
+|---|---|---|---|
+| `message.new` | `message: Message` (the whole row) | both members of the conversation | any message, hers included (her other devices; match by `clientId`), the system line of a new conversation, a shared number |
+| `message.read` | `conversationId, readerId, upTo, readAt` | both members | `readerId` read the other's messages up to `upTo` (the newest just read, inclusive) |
+| `inbox.changed` | `memberId, state` (`none \| requested \| incoming \| connected`) | each member whose own view of the pair changed | a request arrives or is sent, accepted (the conversation exists by then), withdrawn, declined (to the member who declined only) |
+
+On the wire (the broadcast payloads, snake_case; each also carries an `id` of the broadcast itself):
+`message.new` → the `messages` row `{ id, conversation_id, sender_id, kind, body, client_id, created_at,
+read_at }`; `message.read` → `{ conversation_id, reader_id, up_to, read_at }`; `inbox.changed` →
+`{ member_id, state }`. `toRealtimeEvent(event, payload)` maps them.
+
+- **Authorised by the database.** Joining a private channel is a select on `realtime.messages`
+  as her; the policy allows only `realtime.topic() = 'member:' || auth.uid()`. Anybody else's topic is
+  refused (`status` `refused`, `ready` → false, not retried). There is no insert policy: nobody but
+  the database sends on a member topic. On the hosted project, also switch off "Allow public access"
+  in the Realtime settings.
+- **A decline never travels.** `inbox.changed` goes only to a member whose view (`connection_view`)
+  changed, so the member whose request was declined does not even get an event.
+- **Missed events.** Broadcast only reaches a connected device. supabase-js rejoins by itself after a
+  drop (`reconnecting` → `live`), then `onResync` fires: reload `inbox()` and, for an open chat,
+  `messagesSince(id, newest.createdAt)`; drop duplicates by `id`. A Realtime server that was idle
+  starts streaming a moment after the first join, so `onResync` also fires once
+  `COLD_START_RESYNC_MS` (3 s) after the first `live`. The tables are the source of truth.
+
 ## `initialsAvatar(userId, name)`
 
 `{ initials: 'IT', fill: 'avatar3' }`: first and last initial, uppercased; `fill` is one of the six
@@ -275,7 +428,12 @@ fallback and Photon; `GEOAPIFY_KEY=…` adds one call to the real Geoapify, `PHO
 real Photon), `save-queue.test.ts` (order, retry and backoff, a reload, refusals; fake clock),
 `draft.test.ts` (the draft and the device's checks), `privacy.test.ts` (what members see of each
 other, the gate), `members.test.ts` (the map and the sheet through the gate), `connections.test.ts`
-(ask, answer, decline unseen, withdraw, the limit) and `connection-rules.test.ts` (every sentence). The fixture `completeMember(member)` in `tests/support/member.ts` walks the required wizard through this layer.
+(ask, answer, decline unseen, withdraw, the limit), `connection-rules.test.ts` (every sentence),
+`inbox.test.ts` (rows, previews, unread, requests both ways, `conversationWith`), `chat.test.ts`
+(send once per `clientId`, refusals, the limit, a third member, paging and catch-up, phone sharing),
+`realtime.test.ts` (a real round trip: one member sends, the other's channel has `message.new` within
+seconds; reads, accepts, a refused join, a resync after a drop) and `chat-rules.test.ts` (every
+sentence). `tests/support/conversation.ts` connects two members and returns their conversation. The fixture `completeMember(member)` in `tests/support/member.ts` walks the required wizard through this layer.
 
 Local stack, one trap: `supabase db reset` from a worktree without the main checkout's pinned
 versions (`supabase/.temp/{storage,postgres,gotrue,rest}-version`, `storage-migration`; gitignored)
