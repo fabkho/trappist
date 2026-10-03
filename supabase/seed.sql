@@ -127,7 +127,7 @@ values
    array['Grünes Herz der Alpen'],
    '[{"title":"Der Name der Rose","author":"Umberto Eco"}]',
    '[{"title":"Der Process","author":"Franz Kafka"}]'),
-  (14, 'nina@trappist.local', 'Nina Sommer', 1984, 60, 'Potsdam', 52.3906, 13.0645,
+  (14, 'nina@trappist.local', 'Nina Sommer', 1984, 60, 'Kassel', 51.3127, 9.4797,
    array['literarische-fiktion', 'klassiker'], null, 'Ich organisiere die Wochenenden und freue mich auf jede von euch.',
    array['Stille Wasser am Bodensee', 'Volumne 16', 'Die Stille des Waldes', 'Atem der Küste'],
    '[{"title":"Middlemarch","author":"George Eliot"},{"title":"Die Wellen","author":"Virginia Woolf"}]', '[]'),
