@@ -28,8 +28,11 @@ defineEmits<{
     >
       <AppAvatar :member-id="request.memberId" :name="request.name" :photo="request.avatarUrl ?? undefined" size="md" />
       <span class="min-w-0 flex-1">
-        <span class="block truncate font-serif text-heading font-medium text-ink italic" data-testid="inbox.requestName">
-          {{ request.name }}
+        <span class="flex min-w-0 items-center gap-xs">
+          <span class="truncate font-serif text-heading font-medium text-ink italic" data-testid="inbox.requestName">
+            {{ request.name }}
+          </span>
+          <MemberHostBadge v-if="request.isHost" />
         </span>
         <span class="block truncate text-caption text-ink-muted">{{ request.city }}</span>
       </span>

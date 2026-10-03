@@ -47,6 +47,10 @@ Edge cases:
 - right after she deleted her account (Konto löschen): one calm line between the intro and the form, in `body`/
   `inkMuted`, centred: "Dein Konto ist gelöscht. Danke, dass du dabei warst. Mach’s gut." Shown once: gone when she
   leaves the screen (`stores/settings.ts`, `farewell`), not after a reload
+- an invite link (`/sign-in?code=STILLE26`, what the QR on a weekend's handout encodes, `inviteLink(code, origin)`):
+  the code is read with `inviteCodeFromQuery` (trimmed, upper-cased) and kept for this tab in sessionStorage
+  (`trappist.inviteCode`), so the signup step can prefill it if the address turns out to be new; a known address goes
+  to `/verify` as always and never sees it (M5, spec 4.1 U6)
 IDs: `signIn.email`, `signIn.submit`, `signIn.error`, `signIn.configProblem`, `signIn.farewell`
 Flow: `web/e2e/auth.spec.ts`; the farewell in `web/e2e/settings.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
@@ -75,6 +79,9 @@ Edge cases (exact copy):
   the code she typed is still there afterwards. Tapping the link does not tick the box. Bundled, so it opens offline.
   The terms of use exist as a draft page (`/rechtliches/nutzungsbedingungen`) but do not join the sentence until they
   are final (owner's call; the wording and the consent are unchanged)
+- opened after an invite link: the invite field starts with the link's code (still editable; a reload keeps it);
+  once the signup code is mailed the remembered code is forgotten. A revoked code is refused like an unknown one:
+  "Diesen Einladungscode kennen wir nicht."
 IDs: `signUp.inviteCode`, `signUp.terms`, `signUp.privacy`, `signUp.submit`, `signUp.error`, `signUp.changeEmail`,
 `legal.sheet`, `legal.sheetClose`
 Flow: `web/e2e/auth.spec.ts`; the privacy sheet in `web/e2e/settings.spec.ts`
@@ -214,6 +221,7 @@ Accessibility: every face is a button named "Name, Stadt"; her own adds the desc
 dein Profil."; a cluster is named "<n> Mitglieder: <up to three names>[ und <k> weitere]" with "Zum Vergrößern
 tippen."; the chips are toggle buttons (`aria-pressed`) in a group "Nach Wochenende filtern"; the banner is an
 alert. The list alternative for screen readers (Inbox → "Alle Mitglieder", DESIGN.md §10) comes with the Inbox
+- the host's marker is announced "Nina Sommer, Gastgeberin, Kassel" (name, the role, the city; M5)
 IDs: `karte.canvas`, `karte.marker` (each other member, `data-member-id`), `karte.markerMe`, `karte.cluster`
 (`data-count`), `karte.filterAll`, `karte.filter` (each weekend, `data-weekend-id`), `karte.locate`,
 `karte.empty`, `karte.error`, `karte.retry`, `karte.attribution`; locked: `locked.karte`, `locked.missing`,
@@ -270,6 +278,8 @@ Edge cases: unknown, unfinished, malformed id (later: blocked) → "Dieses Profi
 "Vielleicht ist es noch nicht fertig. Du findest die anderen Mitglieder weiter auf der Karte." and "Schließen"; no
 action area · load failure (offline, server) → the sentence in a banner and "Erneut laden" · the state of the
 connection could not be read → the action area stays a quiet placeholder and the sentence shows over it.
+- the host (Gastgeberin, `isHost`, at most one): a small "Gastgeberin" label (`accentSoft` pill, Poppins overline)
+  under her name in the head (M5)
 IDs: `member.sheet` (`data-detent` = `medium` | `large`), `member.grabber`, `member.scroll`, `member.content`, `member.head`, `member.name`,
 `member.meta`, `member.body`, `member.skeleton`, `member.unavailable`, `member.close`, `member.loadError`,
 `member.retry`; the body's own `profile.weekends`, `profile.weekendCount`, `profile.genres`, `profile.hate`,
@@ -391,6 +401,10 @@ returns meanwhile, so the optimistic state is never undone by a stale list.
 - locked: as Karte, with a picture of the inbox's tiles behind the card: "Die Inbox ist noch zu", "Anfragen und
   Nachrichten gibt es, sobald dein Profil vollständig ist. Es fehlen noch <list>." and "Profil fertig machen"
   → `/profil/assistent`
+- a conversation with the host (Gastgeberin): her name on the first line, the "Gastgeberin" label leads the second
+  line before the preview; the link's label reads "… Nina Sommer, Gastgeberin …". A conversation the host opened
+  without a connection (`kind = host`, "Gratulieren") is listed and opens like any other (M5); a request from her
+  carries the label next to her name
 IDs: `locked.inbox`, `locked.missing`, `locked.finish`, `inbox.skeleton`, `inbox.error`, `inbox.retry`, `inbox.empty`,
 `inbox.toMap`, `inbox.content`, `inbox.actionError`, `inbox.summary`, `inbox.unreadCount`, `inbox.unreadLabel`,
 `inbox.unreadFrom`, `inbox.requestFaces`, `inbox.requestCount`, `inbox.incoming`, `inbox.request`,
@@ -492,6 +506,10 @@ findest du in der Inbox." and "Zur Inbox"; no composer · could not be loaded �
 Zeichen lang sein." (the field stops at 2000) · rate limit "Du hast gerade sehr viele Nachrichten geschickt. Bitte
 warte einen Moment." (30 a minute, texts and numbers together) · "Die Nachricht konnte nicht gesendet werden. Bitte
 versuch es noch einmal." · offline/expired session: the profile layer's sentences, waited out.
+- with the host: the "Gastgeberin" label next to her name in the head (the profile button's label "… , Gastgeberin").
+  A conversation she opened without a connection starts with the system line "Die Gastgeberin hat dieses Gespräch
+  begonnen." (`SYSTEM_TEXTS.host_opened`) and is written in like any other (M5). Bubbles carry no sender line in a
+  1:1 chat, so there is no label in them
 IDs: `chat.screen` (`data-status` = `loading` | `ready` | `unavailable` | `error`; `data-keyboard` while the keyboard
 is up), `chat.head`, `chat.back`, `chat.profile`, `chat.name`, `chat.offline`, `chat.list`, `chat.loading`,
 `chat.unavailable`, `chat.toInbox`, `chat.loadError`, `chat.reload`, `chat.thread`, `chat.older`, `chat.olderRetry`,
@@ -612,7 +630,7 @@ draws with someone else's facts; the head, "Bearbeiten" and the settings row bel
 States: complete · incomplete (what she has so far) · profile could not be loaded
 Content, in order (tiles are left out when there is nothing in them):
 - head: photo, or her initials on the warm fill picked from her id (`initialsAvatar`); name in Lora italic;
-  "<age> · <city>" where age = this year minus birth year; "Bearbeiten" (complete members only) →
+  "<age> · <city>" where age is exact, counted from her date of birth (`ageFrom`, as the database counts it); "Bearbeiten" (complete members only) →
   `/profil/bearbeiten`
 - incomplete only: accent tile "Dein Profil ist noch nicht fertig" / "Karte und Inbox öffnen sich, sobald du es
   abgeschlossen hast." with "Profil fertig machen" → `/profil/assistent`
@@ -977,24 +995,27 @@ Flow: `web/e2e/wizard.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Step 1 · Über dich  (web: `app/components/wizard/StepAbout.vue`)
-Purpose: name, birth year and the city (spec 4.2 fields 1, 2, 4).
+Purpose: name, date of birth ("Geburtstag") and the city (spec 4.2 fields 1, 2, 4).
 States: empty · filled · searching ("Suche …") · results · no results ("Kein Ort in Deutschland gefunden.") ·
 search down · picked (check mark in the field)
 Actions → result:
-- birth year typed → "Damit bist du <age>." under it once it is a year that makes her 18–99, else the hint
-  "Wir zeigen nur dein Alter, nie das Jahr."
+- "Geburtstag" is the platform's date picker (native `type="date"`: the wheel on iOS, the calendar on Android) drawn
+  as the kit's text field: the ruled field label, the value on the left, a calendar mark on the right, the whole field
+  opens the picker; `min`/`max` from `birthDateRange()` (99 until tomorrow … 18 today). Under it, once the date makes
+  her 18–99: "Damit bist du <age>." (exact age); always under that: "Nur die Orga sieht dein Datum, die anderen sehen
+  dein Alter." Required (`aria-required`).
 - city typed (≥ 2 letters) → Geoapify's autocomplete is asked 150 ms after the last keystroke (earlier requests
   aborted, late answers ignored); without a key, or when Geoapify fails or is at its limit (429), Photon answers
   instead (slower). Results show name and region (the state, "Niedersachsen"; namesakes in one state also the
   county; Photon: "Landkreis Stade, Niedersachsen"); under them the caption "Ortssuche: © Geoapify · ©
   OpenStreetMap" (or "© Photon"), both links. Tapping one picks it. Typing over a picked city un-picks it.
-- "Weiter" → checked on the device, then `saveAboutYou({ name, birthYear, city })` is queued. The stored place is
+- "Weiter" → checked on the device, then `saveAboutYou({ name, birthDate, city })` (`birthDate` ISO `YYYY-MM-DD`) is queued. The stored place is
   sent back unchanged when she did not pick another, so her pin does not move.
 Edge cases (exact copy):
-- empty name: "Bitte gib deinen Namen ein." · empty year: "Bitte gib dein Geburtsjahr ein." · not four digits:
-  "Bitte gib dein Geburtsjahr mit vier Ziffern an." · no picked city: "Bitte wähle deinen Ort aus der Liste."
+- empty name: "Bitte gib deinen Namen ein." · empty date: "Bitte gib dein Geburtsdatum ein." · not a whole date:
+  "Bitte gib dein Geburtsdatum vollständig an." · no picked city: "Bitte wähle deinen Ort aus der Liste."
   (wizard only; checked before sending)
-- out of range: "Bitte gib ein Geburtsjahr an, mit dem du zwischen 18 und 99 Jahre alt bist." · name length:
+- out of range (picked or typed past `min`/`max`): "Bitte gib ein Geburtsdatum an, mit dem du zwischen 18 und 99 Jahre alt bist." · name length:
   "Dein Name braucht 2 bis 40 Zeichen." (checked on the device first, the database's sentences) · outside
   Germany: "Bitte wähle einen Ort in Deutschland." (database only; comes back as a refused write)
 - Photon down: "Die Ortssuche antwortet gerade nicht. Bitte versuch es gleich noch einmal."
@@ -1002,7 +1023,8 @@ Edge cases (exact copy):
 - sentences go as soon as the field they are about changes
 Native note: the result list is a combobox (arrow keys, Enter, Escape on web); a native port uses its search
 field with suggestions.
-IDs: `wizardAbout.name`, `wizardAbout.nameError`, `wizardAbout.birthYear`, `wizardAbout.birthYearError`,
+IDs: `wizardAbout.name`, `wizardAbout.nameError`, `wizardAbout.birthDate`, `wizardAbout.birthDateHint` (the age), `wizardAbout.birthDateNote`,
+`wizardAbout.birthDateError`,
 `wizardAbout.city`, `wizardAbout.cityResult`, `wizardAbout.cityError`, `wizardAbout.searchError`,
 `wizardAbout.attribution`, `wizardAbout.error`
 - [x] Web  - [ ] iOS  - [ ] Android
@@ -1084,9 +1106,9 @@ the wizard: the queue is emptied, `completeProfile()`, profile reloaded → `don
 dein Profil wird fertig …" only after 400 ms). "Überspringen" does the same without saving the text. A write
 refused on the way → its banner, no completion; offline → "Keine Verbindung. Bitte versuch es noch einmal, wenn du
 wieder online bist."
-Edge cases: completion refused → the database's sentence, e.g. "Für dein Profil fehlt noch: Geburtsjahr und
+Edge cases: completion refused → the database's sentence, e.g. "Für dein Profil fehlt noch: Geburtsdatum und
 mindestens ein Lieblingsbuch.", and one row per missing piece leading to its step ("Name ergänzen",
-"Geburtsjahr ergänzen", "Wohnort ergänzen", "Genres wählen", "Genre beschreiben", "Wochenende wählen",
+"Geburtsdatum ergänzen", "Wohnort ergänzen", "Genres wählen", "Genre beschreiben", "Wochenende wählen",
 "Lieblingsbuch eintragen"). Too long: "Dein Text darf höchstens 300 Zeichen lang sein." (cannot be typed,
 `maxlength`).
 IDs: `wizardBio.text`, `wizardBio.counter`, `wizardBio.bioError`, `wizardBio.error`, `wizard.missing`,
@@ -1122,7 +1144,7 @@ Actions → result:
 - an incomplete profile opening edit mode → `/profil/assistent`
 Edge cases (exact copy, from the database, shown on `/profil` after the fact; emptying is not checked before
 queueing here, except "at least one genre" and the weekend catalogue not being loaded yet, which answer on the
-device as in the wizard): emptying name, birth year, city or all genres: "Name, Geburtsjahr, Wohnort und Genres gehören zu deinem Profil und können nicht leer
+device as in the wizard): emptying name, date of birth, city or all genres: "Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer
 bleiben." (banner) · the last top book: "Mindestens ein Lieblingsbuch gehört zu deinem Profil." · the last
 weekend: "Mindestens ein Wochenende gehört zu deinem Profil."
 IDs: `profileEdit.back`, `profileEdit.<section>`, `profileEdit.loadError`; inside a section the wizard's IDs
@@ -1131,8 +1153,144 @@ IDs: `profileEdit.back`, `profileEdit.<section>`, `profileEdit.loadError`; insid
 Deviations from the prototype (`proto-c/screens/assistent`), on purpose:
 - Six steps, not the prototype's ten fields: the owner's order (Über dich first, photo second, no phone number),
   so the counter reads "Schritt n von 6".
-- Age is asked as a birth year (decided), with the resulting age shown under it.
+- Age is asked as the full date of birth (M5, owner's decision; it was a birth year before), with the exact age shown
+  under it; only the Orga sees the date.
 - Optional steps say "Überspringen" (not "Später"); required steps keep the prototype's "Zurück" under "Weiter".
 - City results show the region on a second line instead of right-aligned: German regions ("Landkreis Stade,
   Niedersachsen") are too long to share a line with the name.
 - "Weiter" is never disabled for an empty step: it says what is missing instead, which a screen reader announces.
+
+## Orga · Inhalte (M5; #23, #24)
+
+The admins' 4th tab "Orga" (SPEC.md §4.6), its content sections: Geburtstage, Wochenenden, Einladungen. Built as
+the Orga prototype's variant C "Liste" (`fabkho/proto-orga`): grouped rows on one card per group like
+Einstellungen, the quiet section label with a trailing count, a chevron where a row leads somewhere. Every screen is
+pushed from the Übersicht (`/orga`, back chevron "Zurück zur Orga") and draws the tab bar. Every call is an admin
+function (`createAdmin`); the database refuses anyone else ("Das kann nur die Orga."), the route guard is the
+Übersicht's. Loading: static blocks, no shimmer; a failed load: the data layer's sentence as a banner and "Noch
+einmal versuchen". Rows: `ContentGroup` + `ContentRow` (`components/orga/content/`).
+
+### Geburtstage  (web: `app/pages/orga/geburtstage.vue`, `components/orga/content/ContentCalendar.vue`, `stores/orga-content.ts`)
+Purpose: who has her birthday soon, and the host's way to congratulate.
+States: loading · content · nothing until the month is over · error; the month view loads per month
+Content, in order:
+- "Heute": face (40), name in Lora italic, "Geburtstag, wird <age>"; for the host only a trailing "Gratulieren"
+- "Diese Woche" (the six days after today, count): face (32), name, "wird <age>", the day "Sa, 16. Mai"
+- "Diesen Monat" (the rest of this month after that week, count): the same rows
+- none of the three: the cake, "Gerade keine Geburtstage", "In diesem Monat hat niemand mehr Geburtstag. Im
+  Kalender siehst du die nächsten."
+- "Monat": a card with "Oktober 2026", ‹ › (44 each, "Vorheriger Monat", "Nächster Monat"), Monday-first weeks
+  (MO … SO), each day with the first face of who has her birthday then (32, "+n" for more), today on `accentSoft`
+  with the face ringed in `accent`, days gone by faint; a month without any: "In diesem Monat hat niemand
+  Geburtstag." Each day is announced "16. Oktober 2026: Paula Neumann, Greta Hansen"
+- under it: "Nur die Orga sieht die Geburtstage. Die anderen sehen nur das Alter."; for an admin who is not the
+  host also "Gratulieren kann nur die Gastgeberin: sie schreibt aus ihrem eigenen Namen."
+Data: `admin.birthdays(today, max(today + 6, end of month))` for the rows, `admin.birthdays(first, last)` per
+shown month; `birthday` is the day inside the range (29 February on the 28th in a common year), `turning` the age.
+Actions → result: a row or a face → `/orga/mitglieder/<id>` · "Gratulieren" (host, `my_role().isHost`) →
+`chat.hostOpen(memberId)` (finds the conversation if there is one) → `/inbox/<id>`, where the conversation starts
+with "Die Gastgeberin hat dieses Gespräch begonnen."; refused → the sentence as a banner over the lists ("Nur die
+Gastgeberin kann ein Gespräch ohne Verbindung beginnen.", "Diesem Mitglied kannst du gerade nicht schreiben.",
+"Vervollständige zuerst dein Profil, dann kannst du anderen schreiben.")
+IDs: `birthdays.screen` (`data-status`), `birthdays.today`, `birthdays.week`, `birthdays.later`, `birthdays.row`
+(`data-member-id`, `data-date`), `birthdays.rowDate`, `birthdays.congratulate`, `birthdays.congratulateError`,
+`birthdays.empty`, `birthdays.month` (`data-month` `YYYY-MM`), `birthdays.monthTitle`, `birthdays.prevMonth`,
+`birthdays.nextMonth`, `birthdays.day` (`data-date`, `data-count`, `aria-current="date"` today),
+`birthdays.dayFace`, `birthdays.monthEmpty`, `birthdays.privacy`, `birthdays.hostOnly`, `birthdays.error`,
+`birthdays.retry`, `orga.rowLink`, `orga.groupCount`
+Flow: `web/e2e/orga-content.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Wochenenden  (web: `app/pages/orga/wochenenden/index.vue`, `neu.vue`, `[id].vue`, `components/orga/content/ContentWeekendForm.vue`)
+Purpose: the retreat weekends members pick in their profile: create, edit, end, and who went.
+List: "Kommend" (soonest first; always shown, with "+ Neues Wochenende" at its foot), "Vergangen" (newest first),
+"Beendet" (with "Beendete Wochenenden bleiben in den Profilen stehen, aber niemand kann sie mehr auswählen."),
+as `admin.weekends()` sorts them; each row: calendar icon (crossed out when ended), title in Lora italic,
+"14.–16. Juni 2026 · Schwarzwald", the attendee count trailing, chevron → `/orga/wochenenden/<id>`.
+Form (new and edit): Titel, Beginn and Ende side by side (the date picker as in the wizard; Ende's `min` is
+Beginn), Ort, each under a ruled field label; a new one also "Aktiv" (switch, on) with "Aktiv heißt: Es steht im
+Profil zur Auswahl. Beendet heißt: Wer es schon gewählt hat, behält es, aber niemand kann es mehr auswählen."
+"Wochenende anlegen" (new) → `admin.saveWeekend` → the new weekend replaces the form (`replace`); "Speichern"
+(edit) → "Gespeichert." under the button.
+Edge cases (exact copy, under the field): empty title "Bitte gib einen Titel ein." · empty place "Bitte gib einen Ort
+ein." · no start "Bitte wähle den Beginn." · no end "Bitte wähle das Ende." · end before start "Das Wochenende kann
+nicht vor seinem Beginn enden." · 2–80 characters "Der Titel braucht 2 bis 80 Zeichen." / "Der Ort braucht 2 bis 80
+Zeichen." (checked on the device, the database's sentences; the database's refusal lands under the same field) ·
+gone "Dieses Wochenende gibt es nicht mehr."
+One weekend: the dates and "<n> Teilnehmerinnen", a "beendet" pill when ended; the form; "Teilnehmerinnen"
+(`admin.weekendAttendees`, count): face, name (or "Noch ohne Namen"), city, "unvollständig" for a member still in
+the wizard, chevron → `/orga/mitglieder/<id>`; none: "Noch hat niemand dieses Wochenende in ihrem Profil." At the
+foot, alone: "Wochenende beenden" (`error`) with "Es bleibt in den Profilen stehen, kann aber nicht mehr
+ausgewählt werden." → the question „<Titel>“ beenden? / "Wer es schon in ihrem Profil hat, behält es. Neu
+auswählen kann es niemand mehr. Du kannst es jederzeit wieder aktivieren." / "Abbrechen" · "Beenden" (`error`);
+confirmed → optimistic (the row moves to "Beendet" at once, back with the sentence when refused), "Das Wochenende
+ist beendet." An ended weekend offers "Wieder aktivieren" (tertiary) → "Das Wochenende ist wieder aktiv."
+IDs: `weekends.screen`, `weekends.group.upcoming|past|retired`, `weekends.row` (`data-weekend-id`, `data-state`),
+`weekends.rowCount`, `weekends.add`, `weekendNew.screen`, `weekendForm`, `weekendForm.title|start|end|location|active`,
+`weekendForm.titleError|startError|endError|locationError`, `weekendForm.error`, `weekendForm.save`,
+`weekendForm.saved`, `weekend.screen` (`data-active`), `weekend.summary`, `weekend.retiredBadge`,
+`weekend.attendees`, `weekend.attendee` (`data-member-id`), `weekend.attendeesEmpty`, `weekend.retire`,
+`weekend.retireConfirm` (+ `.cancel`, `.confirm`, `.error`), `weekend.restore`, `weekend.actionNote`,
+`weekend.actionError`, `weekend.unavailable`
+Flow: `web/e2e/orga-content.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Einladungen  (web: `app/pages/orga/einladungen/index.vue`, `neu.vue`, `[id].vue`, `components/orga/content/ContentQr.vue`)
+Purpose: invite codes: make one, show its QR code at a weekend, see who came in with it, revoke it.
+List: "Aktiv" (count, "+ Neuer Code" at its foot), "Nicht mehr nutzbar" (count, with "Widerrufene, abgelaufene und
+aufgebrauchte Codes bleiben stehen, damit du siehst, wer über sie dazugekommen ist."); each row: ticket icon, the
+code (tracked, semibold), its label (else the weekend's title, else "Ohne Bezeichnung"), trailing the state pill
+(aktiv on `accentSoft`; aufgebraucht · abgelaufen · widerrufen on `surfaceLow`) over a thin usage bar and "3 von
+20", chevron → `/orga/einladungen/<id>`. Announced "<code>, <label>, <state>, 3 von 20 Anmeldungen genutzt".
+Neuer Code: "Wer den Code hat, kommt in den Kreis." · Bezeichnung (optional) · Code (optional, upper-cased,
+placeholder "Wird erzeugt", "Leer lassen: Wir machen einen lesbaren Code aus Wochenende oder Bezeichnung, z. B.
+STILLE26.") · Wie oft nutzbar (− number + , 1 to 1000, default 20) · Gültig bis (optional date, from tomorrow; the
+end of that day in Germany) · Wochenende (optional; active weekends, "Keins") · "Der Code gilt sofort. …" ·
+"Code erstellen" → `admin.createInvite` → the code's screen replaces the form.
+Edge cases (exact copy, under the field; device first, the database's sentences): "Ein Code hat 4 bis 32 Zeichen:
+Buchstaben, Ziffern und Bindestriche." · "Diesen Code gibt es schon. Bitte wähle einen anderen." (database only) ·
+"Ein Code gilt für 1 bis 1000 Anmeldungen." · "Das Ablaufdatum muss in der Zukunft liegen." · "Die Bezeichnung darf
+höchstens 80 Zeichen lang sein."
+One code: a card with the QR code (inline SVG, `ink` on white, a quiet zone of two modules, error correction M) of
+`inviteLink(code, location.origin)` = `<origin>/sign-in?code=<CODE>`, the code large, the link without the scheme,
+the state pill; under it "Zeig den Code am Wochenende; wer ihn scannt, landet direkt bei der Anmeldung." (revoked:
+"Widerrufen am <Tag>. Wer sich damit anmelden will, wird abgewiesen."; the card fades). "Teilen" → the Web Share
+sheet with title "Einladung zu Trappist", text "Mit dem Code <CODE> kommst du in den Kreis:" and the link; no share
+sheet (or it fails) → the link is copied, "Link kopiert."; closing the sheet says nothing. "Code kopieren" →
+"Kopiert." Copying refused: "Kopieren hat nicht geklappt. Halte den Code gedrückt, um ihn zu markieren." (the code is
+`select-all`). "Einladung": the weekend (→ `/orga/wochenenden/<id>`), the label, "Genutzt" (bar, "0 von 3"),
+"Gültig bis" (the day, or "Kein Ablauf"), "Erstellt von" "<name or address>, <day>". "Damit dazugekommen" (count):
+face, name (or address), "seit <day>", "gesperrt"/"unvollständig" → `/orga/mitglieder/<id>`; none: "Noch niemand."
+At the foot, alone, unless revoked: "Code widerrufen" (`error`), "Danach kann sich niemand mehr damit anmelden. Wer
+schon dabei ist, bleibt." → the question "<CODE> widerrufen?" / "Mit diesem Code kann sich dann niemand mehr
+anmelden. Wer schon dabei ist, bleibt im Kreis." / "Abbrechen" · "Widerrufen" (`error`) → `admin.revokeInvite`
+(waits; idempotent) → the state reads "widerrufen", "Der Code ist widerrufen." Signup refuses it from then on like an
+unknown code ("Diesen Einladungscode kennen wir nicht.").
+IDs: `invites.screen`, `invites.group.active|ended`, `invites.row` (`data-invite-id`, `data-code`, `data-state`),
+`invites.rowState`, `invites.rowUsage`, `invites.add`, `inviteNew.screen`, `inviteNew.label|code|maxUses|
+maxUsesDown|maxUsesUp|expires|weekend|submit`, `inviteNew.labelError|codeError|maxUsesError|expiresError`,
+`inviteNew.error`, `invite.screen` (`data-state`), `invite.qr` (`data-payload` = the link, `data-modules`),
+`invite.qrPath`, `invite.code`, `invite.link`, `invite.state`, `invite.share`, `invite.copy`, `invite.feedback`,
+`invite.facts`, `invite.weekend`, `invite.label`, `invite.usage`, `invite.expires`, `invite.createdBy`,
+`invite.joined`, `invite.joinedRow`, `invite.joinedEmpty`, `invite.revoke`, `invite.revokeConfirm` (+ `.cancel`,
+`.confirm`, `.error`)
+Flow: `web/e2e/orga-content.spec.ts` (the QR's path is compared with `uqr`'s encoding of the link)
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Gastgeberin label  (web: `components/member/MemberHostBadge.vue`)
+Purpose: members see who the host is (SPEC.md §3), wherever they see her: the profile sheet's head, the chat's
+head, the inbox's conversation and request tiles, the map marker's label ("Nina Sommer, Gastgeberin, Kassel").
+A small pill "Gastgeberin" (`accentSoft`, `onAccentSoft`, Poppins overline, semibold), from `isHost`. Only she
+congratulates and writes to members without a connection; her messages come from her own name and photo.
+IDs: `member.hostBadge`
+Flow: `web/e2e/orga-content.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+Deviations from the prototype (`fabkho/proto-orga`), on purpose:
+- Birthdays are full dates (M5), so the prototype's "Ohne Geburtstag" row and "Nur Tag und Monat" are gone; the
+  congratulation comes from Nina herself with the "Gastgeberin" label, not from "Orga".
+- "Ausgeblendet" is "Beendet", and ending a weekend is its own action with a question, not the edit form's switch
+  (a new weekend still picks "Aktiv").
+- The QR link is `/sign-in?code=…` (the data layer's `inviteLink`), not `/?code=…`; no "Neu würfeln" (the database
+  makes the readable code when the field is left empty).
+- "Neuer Code" is a pushed page, not a sheet, so the flow has an address and a back chevron.

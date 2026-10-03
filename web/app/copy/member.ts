@@ -8,6 +8,8 @@ export const member = {
   sheetLabel: (name: string | null) => (name ? `Profil von ${name}` : 'Profil'),
   grabber: 'Ziehen, um das Profil zu schließen',
   loading: 'Profil wird geladen',
+  /** The small label next to the host's name (SPEC.md §3), wherever members see her. */
+  host: 'Gastgeberin',
 
   /** `getMemberProfile` refused (unfinished, gone, later: blocked): calm, and a way out. */
   unavailable: {

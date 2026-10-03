@@ -1,5 +1,6 @@
 import type { User } from '@supabase/supabase-js'
 import { defineStore } from 'pinia'
+import { inviteCodeFromQuery } from '~/data/admin'
 import { createAuth, translateAuthError, type Auth } from '~/data/auth'
 import { useProfileStore } from '~/stores/profile'
 import { useRealtimeStore } from '~/stores/realtime'
@@ -14,6 +15,13 @@ export type PendingCode = {
 }
 
 const PENDING_KEY = 'trappist.pendingSignIn'
+
+/**
+ * The code of an invite link (`/sign-in?code=STILLE26`, the QR on a weekend's
+ * handout). Per tab and session: it only has to survive the step from the
+ * address to the signup screen, and a reload in between.
+ */
+const INVITE_KEY = 'trappist.inviteCode'
 
 // otp_expiry in supabase/config.toml. After that the stored address only leads
 // to a code that no longer works, so it is dropped rather than restored.
@@ -34,6 +42,34 @@ export const useSessionStore = defineStore('session', () => {
   // The address the signup screen is working on. Not persisted: unlike a
   // mailed code, nothing has been sent yet, so a relaunch starts over.
   const signUpEmail = ref<string | null>(null)
+
+  /** The code an invite link brought, for the signup screen's invite field. */
+  const inviteFromLink = ref<string | null>(null)
+
+  /**
+   * The sign-in screen hands over its query. A link with a code remembers it
+   * (sessionStorage), so the signup step can prefill it if the address turns
+   * out to be new; a known address signs in and never sees it.
+   */
+  function rememberInviteFrom(query: Record<string, unknown>) {
+    const code = inviteCodeFromQuery(query)
+    if (code) {
+      inviteFromLink.value = code
+      if (import.meta.client) window.sessionStorage.setItem(INVITE_KEY, code)
+    }
+  }
+
+  /** What the signup screen starts its invite field with (still editable). */
+  function rememberedInvite(): string | null {
+    if (inviteFromLink.value) return inviteFromLink.value
+    if (!import.meta.client) return null
+    return inviteCodeFromQuery({ code: window.sessionStorage.getItem(INVITE_KEY) ?? '' })
+  }
+
+  function forgetInvite() {
+    inviteFromLink.value = null
+    if (import.meta.client) window.sessionStorage.removeItem(INVITE_KEY)
+  }
 
   function auth(): Auth | null {
     const client = useBackend()
@@ -148,6 +184,8 @@ export const useSessionStore = defineStore('session', () => {
         return null
       }
       setPending({ email: address, flow: 'signUp', sentAt: Date.now() })
+      // The account exists now (its code is in the mail): the link has done its job.
+      forgetInvite()
       return 'verify'
     })
   }
@@ -207,8 +245,12 @@ export const useSessionStore = defineStore('session', () => {
     user,
     pending,
     signUpEmail,
+    inviteFromLink,
     error,
     busy,
+    rememberInviteFrom,
+    rememberedInvite,
+    forgetInvite,
     adopt,
     restore,
     submitEmail,
