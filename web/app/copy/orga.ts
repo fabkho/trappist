@@ -1,0 +1,227 @@
+import type { LogAction, MemberFilter } from '~/data/admin'
+
+/**
+ * The Orga tab's core screens (spec 4.6, #23 entry, #25, #26): the tab, the
+ * Übersicht, Mitglieder, Meldungen and the Protokoll. German, "du"
+ * (docs/DESIGN.md §9). The database's refusals come worded from the data layer
+ * (`translateAdminError`, `translateChatError`), not from here. Geburtstage,
+ * Wochenenden and Einladungen have their own module (`copy/orga-content.ts`).
+ */
+
+const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
+
+export const orga = {
+  tab: 'Orga',
+  /** The tab's name while a report is open. */
+  tabNews: (tab: string) => `${tab}, offene Meldungen`,
+  back: 'Zurück zur Übersicht',
+  loadFailed: 'Das konnte nicht geladen werden. Bitte versuch es noch einmal.',
+  retry: 'Erneut laden',
+  loading: 'Wird geladen',
+
+  overview: {
+    title: 'Orga',
+    members: 'Mitglieder',
+    newCount: (n: number) => `${n} neu`,
+    reportsOpen: (n: number) => (n === 1 ? 'offene Meldung' : 'offene Meldungen'),
+    newestReport: (when: string) => `neueste ${when}`,
+    noReports: 'nichts offen',
+    birthdayToday: 'Geburtstag heute',
+    noBirthdayToday: 'Heute hat niemand Geburtstag.',
+    turning: (age: number, city: string) => (city ? `wird ${age} · ${city}` : `wird ${age}`),
+    congratulate: 'Gratulieren',
+    congratulateLabel: (name: string) => `${name} gratulieren`,
+    thisWeek: 'Diese Woche',
+    nobodyThisWeek: 'Keine weiteren in den nächsten sechs Tagen.',
+    nextWeekend: 'Nächstes Wochenende',
+    noWeekend: 'Gerade ist kein Wochenende geplant.',
+    inDays: (n: number) => (n <= 0 ? 'läuft gerade' : n === 1 ? 'morgen' : `in ${n} Tagen`),
+    attendees: (n: number) => `${n} dabei`,
+
+    circle: 'Kreis',
+    rowMembers: 'Mitglieder',
+    rowNew: 'Neu diese Woche',
+    rowIncomplete: 'Profil unvollständig',
+    rowBanned: 'Gesperrt',
+    rowBirthdays: 'Geburtstage',
+    birthdaysWeek: (n: number) => `${n} diese Woche`,
+
+    weekends: 'Wochenenden',
+    allWeekends: 'Alle Wochenenden',
+
+    invites: 'Einladungen',
+    codes: 'Codes',
+    codesActive: (n: number) => `${n} aktiv`,
+
+    safety: 'Sicherheit',
+    reports: 'Meldungen',
+    reportsBadge: (n: number) => plural(n, 'offene Meldung', 'offene Meldungen'),
+    log: 'Protokoll',
+    lastLog: (who: string, when: string) => `Zuletzt: ${who}, ${when}`,
+    emptyLog: 'Noch nichts eingetragen',
+  },
+
+  members: {
+    title: 'Mitglieder',
+    search: 'Suchen',
+    searchLabel: 'Mitglieder suchen nach Name, E-Mail oder Stadt',
+    filtersLabel: 'Auswahl',
+    filters: {
+      all: 'Alle',
+      incomplete: 'Unvollständig',
+      admin: 'Orga',
+      banned: 'Gesperrt',
+    } satisfies Record<MemberFilter, string>,
+    newThisWeek: 'Neu diese Woche',
+    hits: 'Treffer',
+    count: (n: number) => plural(n, 'Mitglied', 'Mitglieder'),
+    empty: {
+      all: 'Noch keine Mitglieder.',
+      incomplete: 'Alle haben ihr Profil fertig.',
+      admin: 'Niemand aus der Orga gefunden.',
+      banned: 'Niemand ist gesperrt.',
+      search: (q: string) => `Niemand passt zu „${q}“.`,
+      neu: 'Diese Woche ist niemand dazugekommen.',
+    },
+    noName: 'Noch ohne Namen',
+    badges: {
+      host: 'Gastgeberin',
+      admin: 'Orga',
+      banned: 'gesperrt',
+      incomplete: 'unvollständig',
+    },
+  },
+
+  member: {
+    title: 'Mitglied',
+    back: 'Zurück zu den Mitgliedern',
+    contact: 'Kontakt',
+    write: 'Nachricht schreiben',
+    congratulate: 'Zum Geburtstag gratulieren',
+    account: 'Konto',
+    email: 'E-Mail',
+    joined: 'Mitglied seit',
+    invite: 'Einladung',
+    noInvite: 'ohne Code',
+    birthday: 'Geburtstag',
+    noBirthday: 'fehlt',
+    role: 'Rolle',
+    roles: { member: 'Mitglied', admin: 'Orga', host: 'Orga · Gastgeberin' },
+    reports: 'Meldungen über sie',
+    reportsValue: (all: number, open: number) => (all === 0 ? 'keine' : open > 0 ? `${all}, ${open} offen` : String(all)),
+    privateNote: 'Geburtstag und E-Mail sieht nur die Orga.',
+    profile: 'Profil',
+    incomplete: 'Profil unvollständig',
+    missing: (parts: string[]) => `Es fehlen noch: ${parts.join(', ')}.`,
+    missingKeys: {
+      name: 'Name',
+      birth_date: 'Geburtsdatum',
+      city: 'Wohnort',
+      genres: 'Lieblingsgenres',
+      genre_other: 'das eigene Genre',
+      weekends: 'Wochenenden',
+      top_books: 'Lieblingsbuch',
+    } as Record<string, string>,
+    emptyProfile: 'Sie hat noch nichts von ihrem Profil ausgefüllt.',
+
+    ban: {
+      heading: 'Sperre',
+      since: 'Gesperrt seit',
+      by: 'Von',
+      reason: 'Grund',
+      lift: 'Sperre aufheben',
+      lifting: 'Sperre wird aufgehoben',
+      note: (email: string) => `Mit ${email} kann sich niemand neu anmelden, solange die Sperre gilt.`,
+      action: (first: string) => `${first} sperren`,
+      hint: 'Sperrt das Konto und die E-Mail-Adresse. Lässt sich jederzeit aufheben.',
+    },
+  },
+
+  /** The question before a ban (member detail and report detail). */
+  banSheet: {
+    title: (first: string) => `${first} sperren?`,
+    account: (first: string) =>
+      `Ihr Konto wird gesperrt: ${first} kann sich nicht mehr anmelden und verschwindet von der Karte und aus allen Inboxen. Ihre Daten bleiben erhalten.`,
+    email: 'Ihre Adresse',
+    emailBlocked: 'wird für neue Anmeldungen blockiert.',
+    reversible: 'Du kannst die Sperre jederzeit aufheben.',
+    reasonLabel: 'Grund (freiwillig)',
+    reasonHint: 'Nur die Orga sieht ihn. Höchstens 500 Zeichen.',
+    cancel: 'Abbrechen',
+    confirm: 'Sperren',
+  },
+
+  reports: {
+    title: 'Meldungen',
+    segmentsLabel: 'Meldungen anzeigen',
+    open: 'Offen',
+    resolved: 'Erledigt',
+    about: (name: string) => `Meldungen über ${name}`,
+    showAll: 'Alle Meldungen zeigen',
+    anonymous: 'anonym',
+    from: (reporter: string) => `von ${reporter}`,
+    resolvedBy: (who: string, when: string) => `Erledigt von ${who}, ${when}`,
+    privacy: 'Den Chat dahinter kann niemand lesen, auch die Orga nicht.',
+    emptyOpen: { title: 'Nichts offen', text: 'Wenn ein Mitglied jemanden meldet, steht es hier.' },
+    emptyResolved: { title: 'Noch nichts erledigt', text: 'Erledigte Meldungen bleiben hier stehen, mit Namen und Datum.' },
+  },
+
+  report: {
+    title: 'Meldung',
+    back: 'Zurück zu den Meldungen',
+    viewProfile: 'Profil ansehen',
+    reportsAbout: (n: number, first: string) => (n <= 1 ? `Erste Meldung über ${first}` : `${n} Meldungen über ${first}`),
+    result: 'Ergebnis',
+    resolvedTitle: 'Erledigt',
+    resolvedLine: (who: string, when: string) => `von ${who} · ${when}`,
+    bannedNow: (first: string) => `${first} ist gesperrt. Ihre Daten bleiben erhalten.`,
+    details: 'Meldung',
+    reason: 'Grund',
+    reporter: 'Gemeldet von',
+    reporterGone: 'anonym',
+    reporterGoneNote: 'Die Melderin hat ihr Konto gelöscht.',
+    at: 'Zeitpunkt',
+    note: 'Notiz',
+    noNote: 'Ohne Notiz.',
+    fromChat: 'Aus einem Chat gemeldet',
+    fromProfile: 'Über das Profil gemeldet',
+    privacy: 'Der Chat bleibt privat. Niemand kann ihn öffnen, auch die Orga nicht.',
+    privacyProfile: 'Die Orga sieht nur den Grund und die Notiz.',
+    resolve: 'Erledigt',
+    resolveHint: 'Wird mit deinem Namen und dem Datum abgelegt.',
+    write: (first: string) => `Nachricht an ${first}`,
+    ban: (first: string) => `${first} sperren`,
+  },
+
+  log: {
+    title: 'Protokoll',
+    more: 'Ältere laden',
+    end: 'Das ist alles.',
+    caption: 'Hier steht, was die Orga tut. Was Mitglieder einander schreiben, steht nie darin.',
+    empty: { title: 'Noch nichts eingetragen', text: 'Sobald die Orga etwas ändert, steht es hier.' },
+    someone: 'Jemand',
+    /** What happened, after her name: "Nina hat „Atem der Küste“ bearbeitet". */
+    actions: {
+      weekend_created: (t: string) => `hat „${t}“ angelegt`,
+      weekend_updated: (t: string) => `hat „${t}“ bearbeitet`,
+      weekend_retired: (t: string) => `hat „${t}“ ausgeblendet`,
+      weekend_restored: (t: string) => `hat „${t}“ wieder eingeblendet`,
+      invite_created: (t: string) => `hat den Code ${t} erstellt`,
+      invite_revoked: (t: string) => `hat den Code ${t} widerrufen`,
+      member_banned: (t: string) => `hat ${t} gesperrt`,
+      member_unbanned: (t: string) => `hat die Sperre von ${t} aufgehoben`,
+      report_resolved: (t: string) => `hat eine Meldung über ${t} als erledigt markiert`,
+    } satisfies Record<LogAction, (target: string) => string>,
+    reason: (r: string) => `Grund: ${r}`,
+    unknownTarget: 'ein gelöschtes Mitglied',
+  },
+
+  time: {
+    today: 'heute',
+    yesterday: 'gestern',
+    months: ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
+    monthsShort: ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'],
+    weekdays: ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'],
+    weekdaysShort: ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'],
+  },
+}
