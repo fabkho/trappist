@@ -44,7 +44,9 @@ async function shot(page: Page, name: string) {
   mkdirSync(dir, { recursive: true })
   await page.addStyleTag({ content: '#nuxt-devtools-container { display: none !important; }' })
   await page.waitForTimeout(400)
-  await page.screenshot({ path: join(dir, `${name}.png`), fullPage: true })
+  // The whole page, unless the shared stack's leftovers make it a scroll of hundreds of rows.
+  const tall = await page.evaluate(() => document.documentElement.scrollHeight > 2400)
+  await page.screenshot({ path: join(dir, `${name}.png`), fullPage: !tall })
 }
 
 /**
