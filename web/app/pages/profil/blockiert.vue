@@ -7,9 +7,11 @@ import { useSessionStore } from '~/stores/session'
 // first — face, name, "Freigeben" with a question in the row. Reached from the
 // row in Einstellungen.
 //
-// The route is `/profil/einstellungen/blockiert`. The file is not under
-// `profil/einstellungen/` because `profil/einstellungen.vue` is a page without a
-// `<NuxtPage />`: a file in that folder would be its child route and never draw.
+// The route is `/profil/einstellungen/blockiert`, set below. The file sits beside
+// the other profile pages because, while `profil/einstellungen.vue` is a page
+// without a `<NuxtPage />`, a file in a folder `einstellungen/` would be its
+// child route and never draw. Once the settings page is `einstellungen/index.vue`
+// this can move to `einstellungen/blockiert.vue`; the explicit path stays valid.
 definePageMeta({
   layout: 'tabs',
   path: '/profil/einstellungen/blockiert',

@@ -552,8 +552,8 @@ Flow: `web/e2e/safety.spec.ts`
 
 ### Blockierte Mitglieder  (web: `app/pages/profil/blockiert.vue` at `/profil/einstellungen/blockiert`, `stores/safety.ts`, `copy/safety.ts`)
 Purpose: see whom she has blocked and lift a block (#19, spec 4.5). Reached from the row "Blockierte Mitglieder" in
-Einstellungen. (The file sits next to the other profile pages, not in a folder `einstellungen/`: `einstellungen.vue` has no
-`<NuxtPage />`, so a child file would never draw. The route is set in the page's `definePageMeta`.)
+Einstellungen. (The file sits next to the other profile pages; the route is set in the page's `definePageMeta`. It may move into
+`pages/profil/einstellungen/` once the settings page is `einstellungen/index.vue`.)
 States: loading (two static blocks) · empty ("Niemand blockiert" / "Wen du blockierst, findest du hier und kannst es
 jederzeit rückgängig machen.", shield icon) · list · load failure (banner + "Erneut laden")
 List: the sentence "Ihr seht euch gegenseitig nicht auf der Karte, und euer Chat ruht. Die Mitglieder erfahren davon
