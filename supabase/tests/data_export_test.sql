@@ -1,0 +1,152 @@
+-- Data export (#21):
+--   supabase test db
+--
+-- As real members: export_my_data() is one JSON document with her own rows
+-- (account facts, profile, books, weekends, connections with the other
+-- member's name, her conversations with their messages, her phone, her
+-- blocks, her notification settings) and nothing of anybody else's private
+-- data: no other member's number (not even one shared with her), no address,
+-- no reports. A decline stays hidden from the member who asked.
+
+begin;
+select plan(25);
+
+create schema if not exists tests;
+
+insert into public.invite_codes (code, label, max_uses) values ('EXPORT', 'Exportwochenende', 50);
+create or replace function tests.signup(p_email text, p_meta jsonb)
+returns uuid language plpgsql as $$
+declare v_id uuid := gen_random_uuid();
+begin
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data,
+                          email_confirmed_at, created_at, updated_at)
+  values (v_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+          p_email, '{"terms_accepted":true}'::jsonb || p_meta, now(), now(), now());
+  return v_id;
+end;
+$$;
+
+create or replace function tests.act_as(p_id uuid)
+returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', p_id, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+end;
+$$;
+
+
+insert into public.weekends (id, title, starts_on, ends_on, location)
+  values ('e8e8e8e8-0000-4000-8000-000000000001', 'Exportwochenende am See', '2026-05-01', '2026-05-03', 'Eifel');
+
+create or replace function tests.member(p_name text)
+returns uuid language plpgsql as $$
+declare v_id uuid;
+begin
+  v_id := tests.signup(lower(p_name) || '-' || gen_random_uuid() || '@example.com',
+                       jsonb_build_object('name', p_name, 'invite_code', 'EXPORT'));
+  update public.profiles
+     set birth_year = 1985, city = 'Leipzig', lat = 51.3397, lng = 12.3731, genres = array['lyrik'],
+         bio = 'Liest ' || p_name
+   where id = v_id;
+  insert into public.profile_weekends (profile_id, weekend_id)
+    values (v_id, 'e8e8e8e8-0000-4000-8000-000000000001');
+  insert into public.books (profile_id, kind, position, title, author) values (v_id, 'top', 1, 'Emma', 'Jane Austen');
+  update public.profiles set completed_at = now() where id = v_id;
+  return v_id;
+end;
+$$;
+
+select tests.member('Ana')  as ana_id \gset
+select tests.member('Bea')  as bea_id \gset
+select tests.member('Cleo') as cleo_id \gset
+select tests.member('Dora') as dora_id \gset
+select tests.member('Eva')  as eva_id \gset
+select email as bea_email from auth.users where id = :'bea_id' \gset
+select email as ana_email from auth.users where id = :'ana_id' \gset
+grant usage on schema tests to authenticated;
+
+-- Ana and Bea talk and both share their numbers; Cleo asked Ana, who declined;
+-- Ana asked Dora, who declined; Ana blocked Eva; reports both ways.
+select tests.act_as(:'ana_id');
+select public.request_connection(:'bea_id') as ab_conn \gset
+select public.request_connection(:'dora_id') as ad_conn \gset
+select public.set_phone('0151 11111111');
+select public.set_notification_prefs(p_messages => false);
+select tests.act_as(:'bea_id');
+select public.respond_connection(:'ab_conn', true);
+select public.conversation_with(:'ana_id') as ab_conv \gset
+select public.set_phone('0170 2222222');
+select public.send_message(:'ab_conv', 'Hallo Ana', gen_random_uuid());
+select public.share_phone(:'ab_conv', gen_random_uuid());
+select public.report_member(:'ana_id', 'spam', 'Bericht über Ana');
+select tests.act_as(:'cleo_id');
+select public.request_connection(:'ana_id') as ca_conn \gset
+select tests.act_as(:'dora_id');
+select public.respond_connection(:'ad_conn', false);
+select tests.act_as(:'ana_id');
+select public.respond_connection(:'ca_conn', false);
+select public.send_message(:'ab_conv', 'Hallo Bea', gen_random_uuid());
+select public.share_phone(:'ab_conv', gen_random_uuid());
+select public.block_member(:'eva_id');
+select public.report_member(:'bea_id', 'sonstiges', 'Bericht über Bea');
+
+-- --------------------------------------------------------------- her export
+
+select ok(not has_function_privilege('anon', 'public.export_my_data()', 'execute'), 'a visitor exports nothing');
+
+select public.export_my_data() as ana_export \gset
+
+select is((:'ana_export'::jsonb) ->> 'format', 'trappist-export-1', 'a versioned format');
+select is((:'ana_export'::jsonb) #>> '{account,email}', :'ana_email',
+  'her address');
+select is((:'ana_export'::jsonb) #>> '{account,role}', 'member', 'her role');
+select is((:'ana_export'::jsonb) #>> '{account,invite,code}', 'EXPORT', 'the invite she came in on');
+select isnt((:'ana_export'::jsonb) #>> '{account,terms_accepted_at}', null, 'when she gave her consent');
+select is((:'ana_export'::jsonb) #>> '{profile,name}', 'Ana', 'her profile');
+select is((:'ana_export'::jsonb) #>> '{profile,bio}', 'Liest Ana', 'all of it');
+select is((:'ana_export'::jsonb) -> 'books', jsonb_build_array(jsonb_build_object(
+    'kind', 'top', 'position', 1, 'title', 'Emma', 'author', 'Jane Austen',
+    'created_at', (:'ana_export'::jsonb) #> '{books,0,created_at}',
+    'updated_at', (:'ana_export'::jsonb) #> '{books,0,updated_at}')), 'her books');
+select is((:'ana_export'::jsonb) #>> '{weekends,0,title}', 'Exportwochenende am See', 'her weekends, by title');
+select is(
+  (select jsonb_object_agg(e ->> 'member_name', e ->> 'state') from jsonb_array_elements((:'ana_export'::jsonb) -> 'connections') e),
+  jsonb_build_object('Bea', 'connected', 'Cleo', 'declined', 'Dora', 'requested'),
+  'connections by the other member''s name: the one she declined says so, the one that declined her stays requested');
+select is(
+  (select array_agg(row(m ->> 'from_me', m ->> 'kind', m ->> 'body')::text order by m ->> 'created_at')
+     from jsonb_array_elements((:'ana_export'::jsonb) #> '{conversations,0,messages}') m),
+  array[row('false', 'system', 'connected')::text, row('false', 'text', 'Hallo Ana')::text,
+        row('false', 'phone_share', null)::text, row('true', 'text', 'Hallo Bea')::text,
+        row('true', 'phone_share', '+4915111111111')::text],
+  'her conversation with every message; the number Bea shared is not in it, hers is');
+select is((:'ana_export'::jsonb) #>> '{conversations,0,member_name}', 'Bea', 'named by who it is with');
+select is((:'ana_export'::jsonb) ->> 'phone', '+4915111111111', 'her own stored number');
+select is((:'ana_export'::jsonb) #>> '{blocks,0,member_name}', 'Eva', 'whom she blocked');
+select is((:'ana_export'::jsonb) #>> '{notification_prefs,messages}', 'false', 'her notification settings');
+
+select ok(position('+491702222222' in :'ana_export') = 0, 'Bea''s number appears nowhere');
+select ok(position(:'bea_email' in :'ana_export') = 0, 'nor Bea''s address');
+select ok(position('Bericht' in :'ana_export') = 0, 'nor any report, hers or about her');
+select ok(not ((:'ana_export'::jsonb) ? 'reports'), 'there is no reports section');
+
+-- -------------------------------------------------------- the other sides
+
+select tests.act_as(:'bea_id');
+select is(public.export_my_data() ->> 'phone', '+491702222222', 'Bea''s own export has her number');
+select ok(position('+4915111111111' in public.export_my_data()::text) = 0,
+  'Ana''s number is not in Bea''s export either');
+select tests.act_as(:'dora_id');
+select is((select e ->> 'state' from jsonb_array_elements(public.export_my_data() -> 'connections') e
+            where e ->> 'member_name' = 'Ana'), 'declined', 'Dora''s export says she declined Ana');
+select tests.act_as(:'eva_id');
+select is(jsonb_array_length(public.export_my_data() -> 'blocks'), 0, 'Eva''s export shows no block against her');
+
+reset role;
+select set_config('request.jwt.claims', '', true);
+select throws_ok($$ select public.export_my_data() $$, '42501', 'not_signed_in',
+  'without a member there is nothing to export');
+
+select * from finish();
+rollback;

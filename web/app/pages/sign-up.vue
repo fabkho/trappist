@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { de } from '~/copy/de'
+import { legalPath } from '~/content/legal'
 import { useSessionStore } from '~/stores/session'
 
 // Only reached when the entry screen found no account for the address (the
@@ -9,10 +10,10 @@ const session = useSessionStore()
 const inviteCode = ref('')
 const acceptedTerms = ref(false)
 
-// Trappist has no terms of use of its own yet (#22), and bookretreats' do not
-// govern this app — so the checkbox promises only what there is: the privacy
-// policy of the site these members come from.
-const PRIVACY_URL = 'https://bookretreats.de/privacy'
+// The checkbox links the app's own privacy policy (#22, `/rechtliches/datenschutz`,
+// bundled, so it opens offline). It opens over the form as a sheet, so the code
+// she typed is still there when she closes it; the link's address is the page.
+const privacyOpen = ref(false)
 
 // Three of the four sentences this form can raise are about the code, and the
 // fourth is raised before the code is ever looked at: an unticked box owns the
@@ -65,7 +66,12 @@ async function changeEmail() {
 
       <AppCheckbox v-model="acceptedTerms" data-testid="signUp.terms">
         <span>{{ de.signUp.terms.before }}</span
-        ><a :href="PRIVACY_URL" target="_blank" rel="noopener" class="text-accent underline">{{
+        ><a
+          :href="legalPath('datenschutz')"
+          class="text-accent underline"
+          data-testid="signUp.privacy"
+          @click.prevent="privacyOpen = true"
+          >{{
           de.signUp.terms.privacy
         }}</a
         ><span>{{ de.signUp.terms.after }}</span>
@@ -93,5 +99,7 @@ async function changeEmail() {
     >
       {{ de.signUp.changeEmail }}
     </AppButton>
+
+    <SettingsLegalSheet v-model:open="privacyOpen" slug="datenschutz" />
   </main>
 </template>

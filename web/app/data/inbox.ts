@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { failed, loaded, type Loaded } from './result'
 import { avatarPublicUrl } from './profile'
-import { systemText, translateChatError, type MessageKind } from './chat'
+import { DELETED_MEMBER_NAME, systemText, translateChatError, type MessageKind } from './chat'
 
 // -------------------------------------------------------------------- types
 
@@ -13,10 +13,17 @@ import { systemText, translateChatError, type MessageKind } from './chat'
  */
 export type InboxConversation = {
   conversationId: string
-  memberId: string
+  /** Null when she deleted her account (`departed`). */
+  memberId: string | null
+  /** Her name, or "Gelöschtes Mitglied" when `departed`. */
   name: string
-  /** Public URL of her photo, versioned; null → `initialsAvatar(memberId, name)`. */
+  /** Public URL of her photo, versioned; null → `initialsAvatar(memberId, name)` (a neutral one when departed). */
   avatarUrl: string | null
+  /**
+   * She deleted her account (#21): the conversation stays, read-only, her
+   * messages anonymised. No profile to open, no composer in the chat.
+   */
+  departed: boolean
   lastMessage: {
     kind: MessageKind
     /** One line for the row; the screen prefixes "Du: " when `mine`. */
@@ -77,10 +84,11 @@ export function messagePreview(kind: MessageKind, body: string | null): string {
 
 type ConversationRow = {
   conversation_id: string
-  member_id: string
-  name: string
+  member_id: string | null
+  name: string | null
   avatar_path: string | null
-  updated_at: string
+  updated_at: string | null
+  departed: boolean
   last_message_at: string
   last_kind: MessageKind | null
   last_body: string | null
@@ -137,8 +145,9 @@ export function createInbox(client: SupabaseClient) {
         conversations: row.conversations.map((c) => ({
           conversationId: c.conversation_id,
           memberId: c.member_id,
-          name: c.name,
-          avatarUrl: url(c.avatar_path, c.updated_at),
+          name: c.departed ? DELETED_MEMBER_NAME : (c.name ?? ''),
+          avatarUrl: c.updated_at ? url(c.avatar_path, c.updated_at) : null,
+          departed: c.departed,
           lastMessage:
             c.last_kind && c.last_at
               ? {

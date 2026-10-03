@@ -306,6 +306,14 @@ export const useChatStore = defineStore('chat', () => {
     scheduleRead()
   }
 
+  /** Who the conversation is with, again; kept only when it could be read. */
+  async function refreshInfo(id: string) {
+    const repo = api()
+    if (!repo) return
+    const head = await repo.chat.info(id)
+    if (head.error === null) infos[id] = head.data
+  }
+
   /** She left the chat. The thread stays cached. */
   function close() {
     generation++
@@ -375,7 +383,8 @@ export const useChatStore = defineStore('chat', () => {
     const self = me.value
     if (!id || !t || !self || !visible.value || status.value !== 'ready') return
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
-    const unread = t.messages.filter((m) => m.senderId !== null && m.senderId !== self && !m.readAt)
+    // Hers, a departed member's (`senderId` null) included; never a system line.
+    const unread = t.messages.filter((m) => m.kind !== 'system' && m.senderId !== self && !m.readAt)
     if (unread.length === 0) return
     const repo = api()
     if (!repo) return
@@ -384,7 +393,7 @@ export const useChatStore = defineStore('chat', () => {
     if (result.error !== null) return
     const now = new Date().toISOString()
     for (const m of t.messages) {
-      if (m.senderId !== self && m.senderId !== null && !m.readAt && compareCreated(m, { createdAt: upTo }) <= 0) m.readAt = now
+      if (m.kind !== 'system' && m.senderId !== self && !m.readAt && compareCreated(m, { createdAt: upTo }) <= 0) m.readAt = now
     }
   }
 
@@ -411,7 +420,7 @@ export const useChatStore = defineStore('chat', () => {
       const t = threads[id]
       if (!t) return
       for (const m of t.messages) {
-        if (m.readAt || m.senderId === null) continue
+        if (m.readAt || m.kind === 'system') continue
         const mine = m.senderId === me.value
         // Her reading marks my bubbles; my reading (on another device) marks hers.
         if (mine !== fromHer) continue
@@ -419,6 +428,13 @@ export const useChatStore = defineStore('chat', () => {
       }
     })
     live.on('resync', () => void catchUp())
+    // The member of the open chat deleted her account (#21): the head turns
+    // into "Gelöschtes Mitglied" and the composer into the read-only line.
+    live.on('inbox.changed', ({ memberId, state }) => {
+      const id = conversationId.value
+      if (state !== 'none' || !id || infos[id]?.memberId !== memberId) return
+      void refreshInfo(id)
+    })
   }
 
   // ----------------------------------------------------------------- sending

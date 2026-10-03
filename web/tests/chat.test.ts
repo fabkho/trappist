@@ -161,7 +161,7 @@ describe('a conversation', () => {
 
   it('knows who it is with', async () => {
     expect(await createChat(ida.client).info(conversation)).toEqual({
-      data: { conversationId: conversation, memberId: berit.id, name: 'Berit Beispiel', avatarUrl: null },
+      data: { conversationId: conversation, memberId: berit.id, name: 'Berit Beispiel', avatarUrl: null, departed: false },
       error: null,
     })
   })

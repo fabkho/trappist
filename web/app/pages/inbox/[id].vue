@@ -13,6 +13,10 @@ import { useChatStore, type ChatItem } from '~/stores/chat'
 // keyboard comes up the screen is as tall as what is left above it, the
 // composer sits right on the keyboard and the thread keeps its newest message
 // in view; with the keyboard up, the composer drops the home indicator's room.
+//
+// A conversation whose member deleted her account (`info.departed`, #21) is
+// read-only: her face is a neutral one that opens nothing, her lines are
+// signed "Gelöschtes Mitglied", and a quiet line takes the composer's place.
 definePageMeta({ layout: false })
 
 const route = useRoute()
@@ -178,8 +182,13 @@ const phoneOpen = ref(false)
         >
           <ShellIcon name="chevronLeft" />
         </NuxtLink>
+        <!-- She deleted her account (#21): no profile to open, a neutral face. -->
+        <span v-if="store.info?.departed" class="flex min-h-(--size-touch) min-w-0 items-center gap-sm pr-sm" data-testid="chat.profile" data-departed="true">
+          <AppAvatar :member-id="null" :name="store.info.name" size="sm" />
+          <span class="truncate font-serif text-heading font-medium text-ink-muted italic" data-testid="chat.name">{{ store.info.name }}</span>
+        </span>
         <button
-          v-if="store.info"
+          v-else-if="store.info"
           type="button"
           class="flex min-h-(--size-touch) min-w-0 items-center gap-sm pr-sm focus-visible:outline-2 focus-visible:outline-accent"
           :aria-label="chat.openProfile(store.info.name)"
@@ -193,6 +202,15 @@ const phoneOpen = ref(false)
           <span class="size-(--size-avatar-sm) rounded-pill bg-surface-high" />
           <span class="h-md w-xxl rounded-sm bg-surface-high" />
         </span>
+        <!-- The ⋯ menu (block, report); not in a conversation whose member left. -->
+        <SafetyMenuButton
+          v-if="store.info?.memberId && !store.info.departed"
+          :member-id="store.info.memberId"
+          :name="store.info.name"
+          :conversation-id="id"
+          class="ml-auto"
+          data-testid="chat.menu"
+        />
       </div>
     </header>
 
@@ -259,6 +277,7 @@ const phoneOpen = ref(false)
               :item="itemOf(row)!"
               :read="row.key === store.readKey"
               :fresh="store.fresh.has(row.key)"
+              :signed="!follows(index)"
               @retry="store.retry"
             />
           </li>
@@ -266,8 +285,18 @@ const phoneOpen = ref(false)
       </ol>
     </div>
 
+    <!-- Read-only once she deleted her account (#21): one quiet line instead of the composer. -->
+    <footer
+      v-if="store.status === 'ready' && store.info?.departed"
+      class="chat-composer shrink-0 border-t-(length:--stroke-hairline) border-outline/60 bg-surface px-md pt-sm"
+      data-testid="chat.readOnly"
+    >
+      <p class="mx-auto max-w-(--size-max-content) py-xs text-center text-caption text-ink-muted" role="status">
+        {{ chat.departed.readOnly }}
+      </p>
+    </footer>
     <ChatComposer
-      v-if="store.status === 'ready'"
+      v-else-if="store.status === 'ready'"
       v-model="draft"
       @send="send"
       @share-phone="phoneOpen = true"

@@ -125,12 +125,18 @@ invite_codes    id, code, label, max_uses, uses, expires_at, created_by
 connections     id, requester_id, addressee_id, status ('pending'|'accepted'|'declined'),
                 created_at, responded_at, withdrawn_at   -- unique(unordered pair)
 connection_request_log requester_id, requested_at   -- the 20/24 h limit; database only
-conversations   id, connection_id (unique; accepted only), created_at, last_message_at
-messages        id, conversation_id, sender_id (null: system), body, kind ('text'|'phone_share'|'system'),
-                client_id (device's, unique per sender), created_at, read_at
+conversations   id, connection_id (unique; accepted only; null once a member deleted her account),
+                member_a, member_b (the two, smaller id first; null once deleted), created_at, last_message_at
+messages        id, conversation_id, sender_id (null: system, or a member who deleted her account), body,
+                kind ('text'|'phone_share'|'system'), client_id (device's, unique per sender),
+                created_at, read_at   -- a deleted member's phone_share body is ''
 member_phones   profile_id, phone (E.164), updated_at   -- private: nobody reads it, not even admins
-blocks          blocker_id, blocked_id, created_at
-reports         id, reporter_id, reported_id, reason, created_at, resolved_at
+blocks          blocker_id, blocked_id, created_at   -- pk (blocker, blocked); the blocker reads her own rows only
+reports         id, reporter_id (null once she deleted her account), reported_id, reason ('belaestigung'|
+                'spam'|'unangemessen'|'fake'|'sonstiges'), note (≤ 1000), conversation_id (nullable),
+                created_at, resolved_at   -- admins read; written only by report_member()
+notification_prefs profile_id, requests, messages, accepts (all default true), updated_at
+                -- private: only get_/set_notification_prefs() as her; no row = all on
 ```
 
 Row-Level Security (all tables):
@@ -183,6 +189,40 @@ Row-Level Security (all tables):
   key (`message_conversation_unavailable`, `message_empty`, `message_too_long`,
   `message_rate_limited`, `message_client_id_required`, `message_client_id_reused`, `phone_invalid`,
   `phone_missing`).
+- **Blocks** (#19) join the one rule: `visible_between(viewer, member)` is false when either blocked the
+  other, so every read path above (gate policies, map, sheet, connection state → `none`, requests,
+  inbox, conversations, messages, sending, reading, live events) hides the two from each other, both
+  ways. Written only by `block_member(id)` (idempotent; deletes pending requests between the two,
+  keeps an accepted connection and its conversation, hidden from both while blocked) and
+  `unblock_member(id)` (the kept conversation is back with its history); `my_blocks()` lists hers with
+  name and photo. Never revealed: the blocked member cannot read the table, `blocked_between()` is the
+  database's alone, refusals are the neutral ones (`message_conversation_unavailable`,
+  `connection_member_unavailable`), and no event reaches her, neither on block nor on unblock; she may
+  block the blocker back. Only the blocker's own devices hear `inbox.changed`.
+- **Reports** (#20): `report_member(id, reason, note, conversation)` (reason a known key, note trimmed
+  ≤ 1000, the conversation theirs if given; any existing member, visible or not, so a block neither
+  stops nor reveals it; **5 per reporter per 24 h**). Readable by admins only (RLS `is_admin()`, and
+  `admin_reports(include_resolved)` with both names); never by the reporter, never by the reported,
+  no event. Resolving is M5's.
+- **Deleting an account** (#21): `delete_my_account()` deletes her auth user; everything hangs off it by
+  cascade (account, profile, books, weekend links, connections, request log, blocks both ways, phone,
+  notification settings, reports about her; reports she made keep `reporter_id` null). A trigger
+  before the profile goes anonymises her messages (`sender_id` null, a `phone_share` body cleared), so
+  any way of deleting a member does the same. Conversations outlive her: `connection_id` is set null,
+  the other member still reads it (`conversation_party`), it stays in her inbox as `departed`
+  (`member_id` null; the app says "Gelöschtes Mitglied") and nobody writes into it any more
+  (`conversation_partner` is null). It goes when the second member goes too, and with her if a block
+  hid it. The last admin is refused (`account_last_admin`). Her photo is removed through the Storage
+  API by the client first (`storage.protect_delete` refuses SQL deletes).
+- **Export** (#21): `export_my_data()` → one JSON document (`trappist-export-1`) of her own rows:
+  account (email, role, consent, invite code + label), profile, books, weekends, connections with the
+  other member's name (a decline she received reads `requested`; one she gave, `declined`),
+  conversations with every message (`from_me`; a number another member shared is `null`), her phone,
+  her blocks, her notification settings. No other member's private data, no reports. The app offers
+  it as a download (no mail yet).
+- **Notification settings** (#21, for push #18): `get_notification_prefs()` (always one row, all on by
+  default) and `set_notification_prefs(requests, messages, accepts)` (null leaves a switch as it is).
+- **Unread** is any message that is not a system line and not hers (anonymised ones count).
 - **Realtime**: one private Broadcast channel per member, `member:<id>`, fed by triggers
   (`realtime.send`): `message.new` (the message row) and `message.read` (conversation, reader, up to)
   to both members of the conversation, `inbox.changed` (other member, new state) to each member whose
@@ -252,6 +292,36 @@ Every screen that lands gets its entry in `docs/parity.md` in the same PR.
 - **Germany only.** DACH can follow once the map earns its keep; the extent is one constant.
 - **No group chat.** Deferred past v1 entirely. 1:1 only, which keeps moderation to block and
   report and avoids the question of who owns a group.
+
+Decided for M4 (#19, #20, #21; 2026-12-01, by the worker building it, for the owner to confirm):
+
+- **A block is symmetric and silent.** Either direction hides both members from each other on every
+  path; the blocked member sees the blocker as if she had left, gets only neutral refusals and no
+  event, and may block back. The one thing she could notice is a conversation disappearing from her
+  inbox (a member who deletes her account leaves it there as "Gelöschtes Mitglied"); hiding it is the
+  point of a block, so that stays.
+- **Blocking keeps the conversation, inert.** Kept with its connection, hidden from both inboxes and
+  closed to sending and reading while blocked; unblocking brings it back with its history. Pending
+  requests between the two are deleted instead (unblocking starts from nothing; either may ask
+  again); a declined row stays declined. If one of the two deletes her account while a block stands,
+  the conversation is deleted with her: it could never be shown again.
+- **Reports**: five reasons (Belästigung, Spam oder Werbung, Unangemessene Inhalte, Falsches Profil,
+  Etwas anderes), an optional note to the organizer, the conversation attached from the chat; five per
+  member per 24 h ("wende dich direkt an die Organisatorin" beyond that). A report about a member
+  goes with her account; a report by a member who deletes hers stays, anonymous.
+- **Deleting an account leaves the other side's history.** Her texts stay word for word under
+  "Gelöschtes Mitglied" (spec 4.5: anonymise the other side's chat); a number she shared is cleared;
+  the conversation becomes read-only and still counts unread lines until read.
+- **The last admin cannot delete her account.** Nobody could read reports or make invite codes after
+  her; she makes another member admin first (today in SQL, README; M5 brings the screen).
+- **Her photo is deleted by the client, before the database.** Supabase forbids deleting storage
+  objects in SQL; if the database then refuses (last admin, offline), the photo is gone and the profile
+  is pointed back to the initials, never at a missing file.
+- **The export holds her own rows only**, no other member's number (even one shared with her), no
+  reports, and keeps a decline hidden from the member who asked. JSON as a download in the app;
+  email delivery waits for SMTP.
+- **Notification settings** are three switches (requests, messages, accepts), all on by default,
+  private to her; a toggle sends only its own switch.
 
 ## 10. Related Repos & Decisions
 

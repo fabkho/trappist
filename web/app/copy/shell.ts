@@ -1,7 +1,7 @@
 import { GENRE_LABELS } from './genres'
 /**
  * The tab shell's sentences: tab bar, the locked Karte and Inbox, the
- * placeholders, Mein Profil and Einstellungen. German, "du" (docs/DESIGN.md §9).
+ * placeholders and Mein Profil (Einstellungen: `copy/settings.ts`). German, "du" (docs/DESIGN.md §9).
  */
 export const shell = {
   tabs: {
@@ -63,17 +63,6 @@ export const shell = {
     weekendsLoadFailed: 'Deine Wochenenden konnten nicht geladen werden.',
   },
 
-  settings: {
-    title: 'Einstellungen',
-    back: 'Zurück zum Profil',
-    account: 'Konto',
-    email: 'E-Mail',
-    legal: 'Rechtliches',
-    privacy: 'Datenschutz',
-    imprint: 'Impressum',
-    signOut: 'Abmelden',
-  },
-
   genres: GENRE_LABELS,
 } as const
 
@@ -82,8 +71,3 @@ function listGerman(items: string[]): string {
   if (items.length <= 1) return items.join('')
   return `${items.slice(0, -1).join(', ')} und ${items[items.length - 1]}`
 }
-
-export const LEGAL_LINKS = {
-  privacy: 'https://bookretreats.de/privacy',
-  imprint: 'https://bookretreats.de/imprint',
-} as const

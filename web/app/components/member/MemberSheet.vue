@@ -11,7 +11,8 @@ import { useMemberStore } from '~/stores/member'
 //
 // Content: the head (face at 96, name in Lora italic, "34 · Leipzig"), the same
 // `ProfileBody` as "Mein Profil" in the Kacheln layout, and the pinned action
-// area underneath. The ⋯ menu (block, report) belongs to M4 and is left out.
+// area underneath, and the ⋯ menu (block, report; `components/safety/`) in the
+// corner of the head.
 // A member's phone number or private fields never get here: `getMemberProfile`
 // does not return them.
 const props = defineProps<{ open: boolean }>()
@@ -262,7 +263,16 @@ let lastMedium = 300
 
         <!-- The part of the sheet that can come on screen: large's height. At medium the sheet is
              slid further down and the content below the head lies behind the footer. -->
-        <div class="member-visible flex flex-col">
+        <div class="member-visible relative flex flex-col">
+          <!-- The ⋯ menu (block, report): in the head's corner, level with the grabber. It is no drag handle. -->
+          <SafetyMenuButton
+            v-if="p"
+            :member-id="p.id"
+            :name="p.name"
+            class="absolute top-xs right-xs z-10"
+            data-vaul-no-drag
+            data-testid="member.menu"
+          />
           <div ref="grabber" class="flex shrink-0 justify-center pt-sm pb-xs" aria-hidden="true" @pointerdown="press" @click="toggle">
             <span class="h-xs w-xl rounded-pill bg-outline" data-testid="member.grabber" />
           </div>
@@ -345,6 +355,8 @@ let lastMedium = 300
       </DrawerContent>
     </DrawerPortal>
   </DrawerRoot>
+  <!-- The ⋯ menu's action sheet and report sheet, over this one (and over a chat). -->
+  <SafetyHost />
 </template>
 
 <style>

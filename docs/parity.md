@@ -44,8 +44,11 @@ Edge cases:
   the form, since there is nothing to sign in to
 - both sentences are a banner above the form, not a line under the field: they are about the request, not
   about what was typed (docs/DESIGN.md §6, error banner)
-IDs: `signIn.email`, `signIn.submit`, `signIn.error`, `signIn.configProblem`
-Flow: `web/e2e/auth.spec.ts`
+- right after she deleted her account (Konto löschen): one calm line between the intro and the form, in `body`/
+  `inkMuted`, centred: "Dein Konto ist gelöscht. Danke, dass du dabei warst. Mach’s gut." Shown once: gone when she
+  leaves the screen (`stores/settings.ts`, `farewell`), not after a reload
+IDs: `signIn.email`, `signIn.submit`, `signIn.error`, `signIn.configProblem`, `signIn.farewell`
+Flow: `web/e2e/auth.spec.ts`; the farewell in `web/e2e/settings.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Sign-up  (web: `app/pages/sign-up.vue`)
@@ -66,11 +69,15 @@ Edge cases (exact copy):
 - empty code: "Bitte gib deinen Einladungscode ein."
 - the three code sentences mark the field and stand under it; the terms sentence stands under the checkbox,
   because that is the thing that has to change. Which one is where is decided when the form is submitted
-- the checkbox reads "Ich habe die Datenschutzerklärung gelesen und stimme ihr zu." and links
-  bookretreats.de/privacy in a new tab. Trappist has no terms of use yet; its own Terms and Privacy
-  pages arrive with #22 and the terms join the sentence then
-IDs: `signUp.inviteCode`, `signUp.terms`, `signUp.submit`, `signUp.error`, `signUp.changeEmail`
-Flow: `web/e2e/auth.spec.ts`
+- the checkbox reads "Ich habe die Datenschutzerklärung gelesen und stimme ihr zu."; "Datenschutzerklärung" is
+  the app's own privacy policy (#22, address `/rechtliches/datenschutz`), opened over the form as a large sheet
+  (`components/settings/LegalSheet.vue`: grabber, the same document as the page, "Schließen" in the fixed footer), so
+  the code she typed is still there afterwards. Tapping the link does not tick the box. Bundled, so it opens offline.
+  The terms of use exist as a draft page (`/rechtliches/nutzungsbedingungen`) but do not join the sentence until they
+  are final (owner's call; the wording and the consent are unchanged)
+IDs: `signUp.inviteCode`, `signUp.terms`, `signUp.privacy`, `signUp.submit`, `signUp.error`, `signUp.changeEmail`,
+`legal.sheet`, `legal.sheetClose`
+Flow: `web/e2e/auth.spec.ts`; the privacy sheet in `web/e2e/settings.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Verify  (web: `app/pages/verify.vue`)
@@ -112,6 +119,7 @@ Actions → result:
   only translucent surface in the app
 Gate rules (route middleware, runs on every navigation):
 - signed out → only `/sign-in`, `/sign-up`, `/verify` (unchanged)
+- `/rechtliches/*` (the legal pages, #22) → open to everybody, signed in or not, with nothing loaded first
 - signed in → the profile is loaded once per session (`ensureLoaded`) before the route resolves, so a relaunch at
   `/karte` has it too; the store is emptied on sign-out and when another member signs in
 - signed in on `/sign-in`, `/sign-up`, `/verify` or `/` → profile not complete: `/profil/assistent`; complete:
@@ -244,7 +252,7 @@ content scroll; at `medium` a drag up lifts the sheet.
 Content, in order: head (photo or initials at 96 · name in Lora italic · "<age> · <city>") then `ProfileBody` in the
 **Kacheln** layout (weekends, genres and "Nicht meins", Top 3, "Über mich"; tiles left out when empty; the documented
 alternative `offen` is one prop away), and over it all the action footer. Never a phone number, e-mail or anything of her account:
-`getMemberProfile` does not return them. The ⋯ menu (block, report) is M4 and not drawn yet.
+`getMemberProfile` does not return them. The ⋯ button in the head's top-right corner (`member.menu`, 44 pt, shown with the profile only) opens the action sheet of "Blockieren und Melden" below.
 Actions → result:
 - tap the dimmed map / Esc / back button → closes, `?mitglied` removed (replace, no history entry of its own)
 - drag down, from the grabber, the head or (at `large`) content scrolled to its top: the sheet
@@ -376,6 +384,10 @@ Edge cases: an inbox that cannot be read while something is already shown keeps 
 shown: "Deine Inbox konnte nicht geladen werden. Bitte versuch es noch einmal." (or the data layer's sentence) and
 "Erneut laden". A second member on the same device starts from nothing. An answer in flight holds back any read that
 returns meanwhile, so the optimistic state is never undone by a stale list.
+- a conversation whose member deleted her account (`departed`, #21): the tile stays, named "Gelöschtes Mitglied",
+  with a neutral face (`surfaceHigh`, the outline of a person in `inkFaint`, no initials, no colour of hers) that is
+  not a button (there is no profile); the tile still opens the chat, read-only. Her unread lines count like any. The
+  unread tile says "von Gelöschtes Mitglied, <time>" (the name is not shortened to "Gelöschtes")
 - locked: as Karte, with a picture of the inbox's tiles behind the card: "Die Inbox ist noch zu", "Anfragen und
   Nachrichten gibt es, sobald dein Profil vollständig ist. Es fehlen noch <list>." and "Profil fertig machen"
   → `/profil/assistent`
@@ -385,10 +397,12 @@ IDs: `locked.inbox`, `locked.missing`, `locked.finish`, `inbox.skeleton`, `inbox
 `inbox.requestMember`, `inbox.requestName`, `inbox.accept`, `inbox.decline`, `inbox.outgoing`, `inbox.sent`,
 `inbox.sentMember`, `inbox.sentName`, `inbox.sentButton`, `inbox.withdrawAsk`, `inbox.withdrawKeep`,
 `inbox.withdrawConfirm`, `inbox.conversations`, `inbox.noConversations`, `inbox.conversation`
-(`data-conversation-id`, `data-member-id`, `data-unread`), `inbox.conversationLink`, `inbox.conversationAvatar`,
+(`data-conversation-id`, `data-member-id`, `data-unread`, `data-departed`), `inbox.conversationLink`,
+`inbox.conversationAvatar` (with `avatar.departed` inside for a departed member),
 `inbox.conversationName`, `inbox.conversationTime`, `inbox.conversationPreview`, `inbox.unreadBadge`, `tabs.inboxDot`
 Flow: `web/e2e/inbox.spec.ts` (empty, only requests, accept, decline with a second device, withdraw, sheet, order and
-unread and dot, tap on a tile), `web/e2e/shell.spec.ts` (locked); `web/tests/inbox-time.test.ts` (the time column)
+unread and dot, tap on a tile), `web/e2e/shell.spec.ts` (locked), `web/e2e/settings.spec.ts` (a departed member);
+`web/tests/inbox-time.test.ts` (the time column)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Chat  (web: `app/pages/inbox/[id].vue`, `components/chat/*`, `stores/chat.ts`, `stores/realtime.ts`, `copy/chat.ts`)
@@ -455,6 +469,14 @@ the first time is kept.
 Offline: no connection (the device says so, or a send found none) → "Keine Verbindung. Wir versuchen es gleich noch
 einmal." in `caption`/`inkMuted` on `surfaceContainer` under the head; what she writes is queued (the bubbles show as
 on their way, not as failed) and goes out when she is back; the line goes.
+A member who left (#21, `info.departed`): the other member deleted her account. The head shows a neutral face
+(`surfaceHigh`, a person's outline, no initials) and "Gelöschtes Mitglied" in `inkMuted`, and is not a button (no
+profile; no ⋯ menu either). Her lines stay on her side; the first of each run is signed "Gelöschtes Mitglied"
+(`caption`, `inkFaint`) above the bubble. A number she had shared shows its card with "Nicht mehr verfügbar" and no
+"Kopieren"/"Anrufen". Instead of the composer one quiet line (`caption`, `inkMuted`, centred, hairline above, safe
+area below): "Sie hat ihr Konto gelöscht. Ihr könnt euch nicht mehr schreiben, eure Nachrichten bleiben hier." Her
+unread lines are marked read like any (they count as unread until then). If she deletes while the chat is open, the
+`inbox.changed` `none` for her makes the chat read who it is with again, and it turns read-only in place.
 Edge cases (exact copy, `translateChatError`): not hers, not connected (any more), no such conversation → unavailable:
 "Dieses Gespräch ist gerade nicht verfügbar." with "Vielleicht seid ihr nicht mehr verbunden. Deine anderen Gespräche
 findest du in der Inbox." and "Zur Inbox"; no composer · could not be loaded → the sentence in a banner and
@@ -466,9 +488,11 @@ IDs: `chat.screen` (`data-status` = `loading` | `ready` | `unavailable` | `error
 is up), `chat.head`, `chat.back`, `chat.profile`, `chat.name`, `chat.offline`, `chat.list`, `chat.loading`,
 `chat.unavailable`, `chat.toInbox`, `chat.loadError`, `chat.reload`, `chat.thread`, `chat.older`, `chat.olderRetry`,
 `chat.day`, `chat.system`, `chat.message` (`data-mine`, `data-delivery` = `sent` | `sending` | `failed`, `data-kind`,
-`data-key` = client id), `chat.bubble`, `chat.time`, `chat.sending`, `chat.read`, `chat.retry`, `chat.failed`,
-`chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`
-Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts); helpers `web/tests/chat-timeline.test.ts`
+`data-key` = client id, `data-departed`), `chat.departedName`, `chat.bubble`, `chat.time`, `chat.sending`,
+`chat.read`, `chat.retry`, `chat.failed`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
+`chat.readOnly`, `chat.phoneGone`; `chat.profile` carries `data-departed` when she left
+Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts), `web/e2e/settings.spec.ts` (a member who left);
+helpers `web/tests/chat-timeline.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Nummer teilen  (web: `components/chat/ChatPhoneSheet.vue`, `ChatPhoneCard.vue`, `stores/chat.ts`, `data/chat.ts`)
@@ -505,6 +529,73 @@ IDs: `chat.phoneSheet` (`data-step`), `chat.phoneInput`, `chat.phoneError`, `cha
 Flow: `web/e2e/chat.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
+### Blockieren und Melden  (web: `components/safety/*`, `stores/safety.ts`, `copy/safety.ts`, `data/safety.ts`; the "⋯" in `components/member/MemberSheet.vue` and the chat head in `app/pages/inbox/[id].vue`)
+Purpose: block a member or report her to the organizer, from her profile sheet or from the chat with her (#19, #20,
+spec 4.4). Silent: the other member is never told and nothing on her side can show that it happened.
+States: the "⋯" (`member.menu` in the sheet's head corner, `chat.menu` at the right end of the chat head; absent in a
+conversation whose member left, and while the profile is not shown) · action sheet · the question before a block · the
+report sheet · the thank-you with the offer to block
+Action sheet (V4, prototype "Melden und blockieren"): two white cards over the dim, margin around them, at the bottom.
+First card: the line "Beim Blockieren verschwindet ihr füreinander von der Karte, und euer Chat endet.", then
+"Blockieren" and "Melden", both text in `error`; second card: "Abbrechen". Rises over `standard` (easeOutQuint) with the dim
+fading in, leaves over `exit` (ease-in); Reduce Motion: a fade. Esc, a tap on the dim, "Abbrechen" → closes, nothing happened.
+Actions → result:
+- "Blockieren" → the first card becomes the question: "<Vorname> blockieren?", "Wenn du <Vorname> blockierst, verschwindet
+  ihr füreinander von der Karte, und euer Chat endet. <Vorname> erfährt es nicht. Du kannst es jederzeit in den Einstellungen
+  rückgängig machen.", "Abbrechen" (secondary) and "Blockieren" (destructive). A block is never one tap.
+- "Blockieren" (confirmed) → optimistic: the sheet closes, she is gone from the map and the inbox (conversation, requests
+  both ways, the counts of the tab dot) before the database answers. From the profile sheet: `?mitglied` goes (a sheet
+  opened over a chat of hers leaves the chat as well). From the chat: `/inbox`. Then the map and the inbox are read again.
+  Refused or offline → everything is back, the sheet reopens at the question with the sentence in a banner
+  ("Dieses Mitglied gibt es nicht mehr." / the offline sentence), and the place she was in is restored.
+- "Melden" → the report sheet (a bottom sheet, grabber, drag to close): "<Vorname> melden", "Deine Meldung sieht nur die
+  Organisatorin. <Vorname> erfährt nichts davon.", "Worum geht es?" with five chips, one chosen at a time (radio):
+  `belaestigung` Belästigung · `spam` Spam oder Werbung · `unangemessen` Unangemessene Inhalte · `fake` Falsches Profil ·
+  `sonstiges` Etwas anderes; "Möchtest du etwas ergänzen? (freiwillig)" – a note, at most 1000 characters (the field stops
+  there), counter "n / 1000" under it; "Melden" (primary, spinner while it is sent), "Abbrechen".
+- "Melden" without a reason → "Bitte wähle einen Grund aus." under the chips, nothing sent.
+- sent → the same sheet turns into the thank-you: "Danke, dass du es uns sagst.", "Die Organisatorin schaut sich deine
+  Meldung an.", a card "Auch blockieren?" – "Dann verschwindet ihr füreinander von der Karte, und euer Chat endet.
+  <Vorname> erfährt es nicht." – with "Blockieren" (destructive, this is the block's confirmation: it blocks as above), and
+  "Nicht jetzt" → closes; reported, not blocked.
+- From the chat (or from a profile sheet opened over that chat) the conversation id is sent with the report.
+- The report sheet refused (five a day: "Du hast in den letzten 24 Stunden schon 5 Meldungen geschickt. Wenn es dringend
+  ist, wende dich bitte direkt an die Organisatorin.", or offline) → the sentence in a banner above the buttons; the
+  sheet and what she typed stay.
+Edge cases: nobody can see from the app that she was blocked or reported: the blocked member's inbox loses the
+conversation, her sheet of the blocker reads "Dieses Profil ist gerade nicht zu sehen.", a chat she still had open refuses a
+message with "Dieses Gespräch ist gerade nicht verfügbar." (the same as for a member who left) · a conversation whose member
+deleted her account has no "⋯" (read-only, `departed`) · the sheets are `modal` layers above the profile sheet.
+IDs: `member.menu`, `chat.menu`, `safety.sheet` (`data-step`: `menu` | `confirm`), `safety.explain`, `safety.block`,
+`safety.report`, `safety.cancel`, `safety.confirm`, `safety.confirmText`, `safety.confirmCancel`, `safety.confirmBlock`,
+`safety.error`, `safety.reportSheet` (`data-step`: `report` | `thanks`), `safety.reason.<key>`, `safety.reasonError`,
+`safety.note`, `safety.noteCount`, `safety.submit`, `safety.reportCancel`, `safety.thanks`, `safety.offerText`,
+`safety.offerBlock`, `safety.later`
+Flow: `web/e2e/safety.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Blockierte Mitglieder  (web: `app/pages/profil/blockiert.vue` at `/profil/einstellungen/blockiert`, `stores/safety.ts`, `copy/safety.ts`)
+Purpose: see whom she has blocked and lift a block (#19, spec 4.5). Reached from the row "Blockierte Mitglieder" in
+Einstellungen. (The file sits next to the other profile pages; the route is set in the page's `definePageMeta`. It may move into
+`pages/profil/einstellungen/` once the settings page is `einstellungen/index.vue`.)
+States: loading (two static blocks) · empty ("Niemand blockiert" / "Wen du blockierst, findest du hier und kannst es
+jederzeit rückgängig machen.", shield icon) · list · load failure (banner + "Erneut laden")
+List: the sentence "Ihr seht euch gegenseitig nicht auf der Karte, und euer Chat ruht. Die Mitglieder erfahren davon
+nichts.", then one tile per blocked member, newest block first: face (photo or initials), name in Lora italic, "Freigeben".
+Actions → result:
+- "Freigeben" → the tile asks in place: "<Vorname> freigeben? Dann seht ihr euch wieder auf der Karte, und euer Chat ist wieder
+  da. <Vorname> erfährt es nicht." with "Abbrechen" (keeps the block) and "Freigeben" (primary)
+- "Freigeben" (confirmed) → optimistic: the tile is gone at once, the map and the inbox are read again (the kept
+  conversation is back with its history). Refused → the tile returns, the sentence in a banner above the list.
+- back chevron → `/profil/einstellungen`
+Edge cases: a member who deleted her account is not on the list (a block goes with her) · the list is read afresh each
+time the page opens and belongs to the signed-in member only.
+IDs: `blocked.screen` (`data-status`), `blocked.loading`, `blocked.loadError`, `blocked.retry`, `blocked.empty`,
+`blocked.intro`, `blocked.list`, `blocked.item`, `blocked.name`, `blocked.unblock`, `blocked.ask`, `blocked.keep`,
+`blocked.confirm`, `blocked.error`; `shell.back`, `shell.title`
+Flow: `web/e2e/safety.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
 ### Mein Profil  (web: `app/pages/profil/index.vue`, `components/profile/*`)
 Purpose: her own profile in the "Kacheln" layout (docs/DESIGN.md §7). The body is one component
 (`ProfileBody`, prop `layout`: `kacheln`, or the documented alternative `offen`) that the map's profile sheet
@@ -532,19 +623,106 @@ IDs: `profile.name`, `profile.meta`, `profile.photo`, `profile.initials`, `profi
 Flow: `web/e2e/shell.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Einstellungen  (web: `app/pages/profil/einstellungen.vue`)
-Purpose: account and legal. Pushed from Mein Profil, with the tab bar (Profil active) and a back chevron.
-States: content
-Actions → result:
-- Konto: the E-Mail she signed in with (shown, not editable)
-- Rechtliches: "Datenschutz" → bookretreats.de/privacy, "Impressum" → bookretreats.de/imprint, both in a new tab
-- "Abmelden" → the session ends, the profile store is emptied → `/sign-in`. Signed out anywhere else (expired
-  token, another tab) → `/sign-in` as well
-- left out until their issues land, rather than shown as dead controls: Benachrichtigungen, Datenexport,
-  Konto löschen
-- back chevron → `/profil`
-IDs: `shell.back`, `settings.email`, `settings.privacy`, `settings.imprint`, `settings.signOut`
-Flow: `web/e2e/shell.spec.ts`
+### Einstellungen  (web: `app/pages/profil/einstellungen/index.vue`, `components/settings/*`, `stores/settings.ts`, `copy/settings.ts`)
+Purpose: her notifications, her account, the legal pages, signing out and deleting the account (spec 4.5, #21, #22;
+prototype V4 "Einstellungen"). Pushed from Mein Profil, with the tab bar (Profil active) and a back chevron (→ `/profil`).
+The file is `einstellungen/index.vue` so `/profil/einstellungen/blockiert` is a page of its own, not a child.
+Frame: groups with a quiet label (`SectionLabel`) over a flush card of 56-high rows (icon in `inkMuted`, `body`, a
+`surfaceLow` band between rows, a chevron in `inkFaint` on navigation rows).
+States: notifications loading (grey pills in place of the switches) · ready · could not be loaded (banner "Deine
+Benachrichtigungen konnten nicht geladen werden." and "Erneut laden"; the rest of the screen works)
+Benachrichtigungen:
+- three switches, in this order: "Neue Anfragen" (heart), "Neue Nachrichten" (inbox), "Angenommene Anfragen" (check
+  circle); all on until she turns one off (`createNotificationPrefs`: `get`, `set`). The whole row is the switch's
+  label, so a tap anywhere on it flips it. Switch: Reka UI `Switch` (`role="switch"`, `aria-checked`), track 52 × 32,
+  `accent` on, `surfaceHigh` off, a white thumb that slides over `quick` (Reduce Motion: no slide).
+- optimistic: it flips at once and sends only that switch (`set({ messages: false })`). The answer (all three as
+  stored) is taken for the switches with no tap on its way; a tap's own answer counts only if it answers her latest
+  tap. Refused (offline): the switch goes back to what the database has and under the card in `error`:
+  "„<Label>“ konnte nicht gespeichert werden. Bitte versuch es noch einmal." The next tap clears it.
+- under the card, quiet (`caption`, `inkFaint`): "Push-Benachrichtigungen kommen mit dem nächsten Update. Was du hier
+  einstellst, gilt dann schon." (Web Push is #18; it reads these switches before it sends.)
+Konto:
+- "E-Mail" with the address she signed in with (shown, not editable)
+- "Profil bearbeiten" → `/profil/bearbeiten`
+- "Blockierte Mitglieder" → `/profil/einstellungen/blockiert` (the list and unblocking: see that screen)
+- "Meine Daten exportieren" (download icon), under it: "Alles, was Trappist über dich speichert, als JSON-Datei: dein
+  Profil, deine Bücher, Verbindungen und Nachrichten. Nichts von anderen Mitgliedern." A tap → "Deine Daten werden
+  zusammengestellt …" with a spinner, the row disabled → `exportData()` → the file is saved on the device (a `Blob`,
+  an `<a download>`), named `trappist-daten-YYYY-MM-DD.json` (the day in Germany) → "Gespeichert als <file>." Refused
+  (offline …): the data layer's sentence in `error` in the same place. The file holds only her own rows (format
+  `trappist-export-1`, see `app/data/README.md`): a number another member shared with her is `null`, no other
+  member's address. A native app hands the same JSON to the share sheet.
+Rechtliches: "Datenschutz" (lock), "Nutzungsbedingungen" (document), "Impressum" (book) → `/rechtliches/<slug>` in
+the app. They load with this screen (`preloadRouteComponents`), so they open even without a connection.
+"Abmelden" (tertiary) → the session ends, the profile store is emptied → `/sign-in`. Signed out anywhere else
+(expired token, another tab) → `/sign-in` as well.
+At the foot, alone, in `error` (docs/DESIGN.md §6): "Konto löschen", under it "Dein Profil und alles, was dazugehört,
+wird endgültig gelöscht." → `/profil/konto-loeschen`.
+IDs: `shell.back`, `settings.notifications` (`data-status` = `idle` | `loading` | `ready` | `error`),
+`settings.pref.requests`, `settings.pref.messages`, `settings.pref.accepts`, `settings.prefFailed`,
+`settings.prefsError`, `settings.prefsRetry`, `settings.pushHint`, `settings.email`, `settings.editProfile`,
+`settings.blocked`, `settings.export`, `settings.exportLine`, `settings.privacy`, `settings.terms`,
+`settings.imprint`, `settings.signOut`, `settings.deleteAccount`
+Flow: `web/e2e/settings.spec.ts` (switches persist, a refused switch, the export file), `web/e2e/shell.spec.ts`
+(sign-out)
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Konto löschen  (web: `app/pages/profil/konto-loeschen.vue`, `stores/settings.ts`, `data/account.ts`)
+Purpose: she deletes her account for good, knowing exactly what happens (spec 4.5, #21, required by Apple). Pushed
+from Einstellungen, with the tab bar; back chevron → `/profil/einstellungen`.
+Content: a card: "Wenn du dein Konto löschst, passiert Folgendes:" and a list:
+- "Dein Profil, dein Foto, deine Bücher und Wochenenden werden gelöscht."
+- "Deine Verbindungen und offenen Anfragen verschwinden."
+- "Deine Nachrichten bleiben bei den Mitgliedern, denen du geschrieben hast, ohne deinen Namen und dein Foto: Dort
+  steht dann „Gelöschtes Mitglied“. Eine Nummer, die du geteilt hast, wird entfernt."
+- "Du wirst abgemeldet. Mit derselben E-Mail kannst du später neu anfangen, aber nur mit einem neuen Einladungscode
+  und einem leeren Profil."
+and in `error`, semibold: "Das lässt sich nicht rückgängig machen."
+Then "Vorher deine Daten sichern?" with "Meine Daten exportieren" (secondary; the same export as in Einstellungen, its
+line under it).
+Confirm (decided: a typed word, not a 3 s hold; it works with every keyboard, switch control and screen reader, and
+cannot happen by accident): the field "Zur Bestätigung tippe LÖSCHEN" (hint "Erst dann lässt sich dein Konto
+löschen.", autocapitalised). "Konto endgültig löschen" (destructive, text in `error`, alone at the foot) is disabled
+until the field says LÖSCHEN (trimmed, any case: "löschen" counts, "LÖSCHE" does not). "Abbrechen" (secondary) →
+`/profil/einstellungen`.
+Actions → result: "Konto endgültig löschen" → spinner, the button blocked → `deleteAccount()`: her photo (Storage API),
+then the database (her account and everything that hangs off it; her messages stay anonymised), then this device
+signs out → everything this device kept under her id is removed (wizard draft, save queues in localStorage) → the
+live channel ends → `/sign-in` with the farewell line (see Sign-in). The other member's view: Inbox and Chat, "A
+member who left".
+Edge cases: offline or any refusal → the sentence in a banner above the buttons, she stays signed in, nothing is
+deleted (at most her photo, and the profile then no longer points at it); the last organizer: "Du bist die einzige
+Organisatorin. Mach zuerst eine andere zur Admin, dann kannst du dein Konto löschen." · Signing up again later with
+the same address is a new account: invite code, consent, code, an empty profile and the wizard from the start.
+IDs: `deleteAccount.screen`, `deleteAccount.what`, `deleteAccount.final`, `deleteAccount.export`,
+`deleteAccount.exportLine`, `deleteAccount.confirm`, `deleteAccount.error`, `deleteAccount.cancel`,
+`deleteAccount.submit`, `signIn.farewell`
+Flow: `web/e2e/settings.spec.ts` (end to end: confirm, gone from the database and the device, the farewell, Berit's
+read-only conversation, her address a new account)
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Rechtliches  (web: `app/pages/rechtliches/[dokument].vue`, `components/settings/LegalDocument.vue`, `app/content/legal/*`)
+Purpose: Datenschutz, Nutzungsbedingungen and Impressum in the app (#22), readable before there is an account and
+without a connection.
+Addresses: `/rechtliches/datenschutz`, `/rechtliches/nutzungsbedingungen`, `/rechtliches/impressum` (anything else
+under `/rechtliches/` → the privacy policy). Open to everybody, signed in or not: the middleware lets them through
+before anything else and loads nothing for them.
+Frame: a pushed screen without the tab bar: back chevron (→ where she came from; opened directly: Einstellungen when
+signed in, `/sign-in` when not) and the short title ("Datenschutz") in Lora italic `heading`. Then the text: while it
+is a draft, a banner on `errorSoft`: "Entwurf, noch nicht rechtsverbindlich" / "Dieser Text ist eine Vorlage. Die
+Angaben in eckigen Klammern werden noch ergänzt."; the document's own title in Lora italic `title`; sections with
+semibold `body` headings; paragraphs and lists in `body`/`inkMuted`; placeholders ("[Name der Betreiberin]",
+"[Anschrift]", "[E-Mail]" …) marked on `accentSoft`; at the end "Stand: 3. Oktober 2026" (`caption`, `inkFaint`).
+Content: Markdown files in `web/app/content/legal/`, bundled into the app (no request; precached with the app, so a
+cold start offline opens them through the service worker's app shell). Drafts for now: the owner fills the
+placeholders, sets `draft: false`; `web/tests/legal.test.ts` fails while a final text still has a placeholder. Kept in
+step with bookretreats.de as described in `web/app/content/legal/README.md` (one source here). A native app bundles
+the same Markdown files.
+IDs: `legal.screen` (`data-slug`), `legal.back`, `legal.title`, `legal.document`, `legal.draft`, `legal.heading`,
+`legal.placeholder`, `legal.updated`; on sign-up `legal.sheet`, `legal.sheetClose`
+Flow: `web/e2e/settings.spec.ts` (from settings, offline; from sign-up; signed out by address);
+`web/tests/legal.test.ts` (the Markdown reader, the documents)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ## Profil-Assistent

@@ -9,6 +9,9 @@ import { activityLabel } from './time'
 // chat; the face opens her sheet, so it sits above the link that stretches over
 // the tile. A conversation the accept has only just opened has no id yet and
 // cannot be opened for the moment it takes the database to answer.
+// A conversation whose member deleted her account (`departed`, #21) still
+// opens (read-only) under "Gelöschtes Mitglied", with a neutral face that
+// opens nothing: there is no profile any more.
 const props = defineProps<{ conversation: ShownConversation }>()
 defineEmits<{ member: [] }>()
 
@@ -19,6 +22,7 @@ const preview = computed(() => {
 })
 const time = computed(() => (props.conversation.lastMessage ? activityLabel(props.conversation.lastMessage.at) : ''))
 const unread = computed(() => props.conversation.unread)
+const departed = computed(() => props.conversation.departed)
 const openable = computed(() => !props.conversation.pending && props.conversation.conversationId !== '')
 const linkClass =
   'truncate font-serif text-body font-semibold text-ink italic after:absolute after:inset-0 after:rounded-xl focus-visible:outline-2 focus-visible:outline-accent'
@@ -32,9 +36,14 @@ const linkClass =
     :data-conversation-id="conversation.conversationId"
     :data-member-id="conversation.memberId"
     :data-unread="unread"
+    :data-departed="departed || undefined"
     :aria-busy="conversation.pending || undefined"
   >
+    <span v-if="departed" class="flex size-(--size-touch) shrink-0 items-center justify-center" data-testid="inbox.conversationAvatar">
+      <AppAvatar :member-id="null" :name="conversation.name" size="md" />
+    </span>
     <button
+      v-else
       type="button"
       class="relative z-10 flex size-(--size-touch) shrink-0 items-center justify-center rounded-pill focus-visible:outline-2 focus-visible:outline-accent"
       :aria-label="inbox.requests.openSheet(conversation.name)"

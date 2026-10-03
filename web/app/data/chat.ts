@@ -19,6 +19,11 @@ export type MessageKind = (typeof MESSAGE_KINDS)[number]
  * - `system`: `senderId` is null and `body` is a key; `systemText(body)` words it
  *   (`connected` → "Ihr seid jetzt verbunden.").
  *
+ * A `text` or `phone_share` with `senderId` null was written by a member who
+ * has since deleted her account (`isFromDeletedMember`): show it as hers,
+ * signed "Gelöschtes Mitglied" (`DELETED_MEMBER_NAME`). Her shared number is
+ * cleared then (`body` is ''), so a card with nothing to call.
+ *
  * `clientId` is the id the sending device made up: match an optimistic bubble
  * to its row with it. `readAt` is set once the other member has read it.
  */
@@ -36,13 +41,27 @@ export type Message = {
 /** A page of a conversation, newest first. `hasMore`: there are older ones (page again with `before`). */
 export type MessagePage = { messages: Message[]; hasMore: boolean }
 
-/** Who a conversation is with: the chat's head. */
+/** What the app calls a member who deleted her account (#21), in the chat and in the inbox. */
+export const DELETED_MEMBER_NAME = 'Gelöschtes Mitglied'
+
+/** A message whose writer deleted her account: anonymised, but still the other side's. */
+export function isFromDeletedMember(message: Pick<Message, 'senderId' | 'kind'>): boolean {
+  return message.senderId === null && message.kind !== 'system'
+}
+
+/**
+ * Who a conversation is with: the chat's head. `departed`: she deleted her
+ * account; `memberId` is null, `name` is "Gelöschtes Mitglied", there is no
+ * photo, and the conversation is read-only (sending is refused): show it
+ * without the composer and without a profile to open.
+ */
 export type ConversationInfo = {
   conversationId: string
-  memberId: string
+  memberId: string | null
   name: string
-  /** Public URL of her photo, versioned; null → `initialsAvatar(memberId, name)`. */
+  /** Public URL of her photo, versioned; null → `initialsAvatar(memberId, name)` (or a neutral one when departed). */
   avatarUrl: string | null
+  departed: boolean
 }
 
 /** The longest text message (characters, after trimming). The database decides. */
@@ -213,24 +232,30 @@ export function createChat(client: SupabaseClient) {
       return loaded(data as number)
     },
 
-    /** Who the conversation is with (for the chat's head when opened by its id). */
+    /**
+     * Who the conversation is with (for the chat's head when opened by its id).
+     * `departed` when she deleted her account: read it, never write into it.
+     */
     async info(conversationId: string): Promise<Loaded<ConversationInfo>> {
       const { data, error } = await client
         .rpc('conversation_info', { p_conversation: conversationId })
         .maybeSingle<{
           conversation_id: string
-          member_id: string
-          name: string
+          member_id: string | null
+          name: string | null
           avatar_path: string | null
-          updated_at: string
+          updated_at: string | null
         }>()
       if (error && error.code !== '22P02') return failed(translateChatError(error.message))
       if (!data) return failed(translateChatError('message_conversation_unavailable'))
+      const departed = data.member_id === null
       return loaded({
         conversationId: data.conversation_id,
         memberId: data.member_id,
-        name: data.name,
-        avatarUrl: data.avatar_path ? avatarPublicUrl(client, data.avatar_path, data.updated_at) : null,
+        name: departed ? DELETED_MEMBER_NAME : (data.name ?? ''),
+        avatarUrl:
+          data.avatar_path && data.updated_at ? avatarPublicUrl(client, data.avatar_path, data.updated_at) : null,
+        departed,
       })
     },
 

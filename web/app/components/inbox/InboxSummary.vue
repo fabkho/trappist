@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { inbox } from '~/copy/inbox'
+import { DELETED_MEMBER_NAME } from '~/data/chat'
 import type { InboxRequest } from '~/data/inbox'
 
 // The two tiles at the top of the Inbox (docs/DESIGN.md §7): what is unread, and
@@ -15,6 +16,9 @@ const props = defineProps<{
 /** Three faces fit a half-width tile; the count says the rest. */
 const faces = computed(() => props.requests.slice(0, 3))
 const waiting = computed(() => props.requests.length)
+
+/** Her first name; "Gelöschtes Mitglied" (#21) is no name and stays whole. */
+const shortName = (name: string) => (name === DELETED_MEMBER_NAME ? name : (name.split(' ')[0] ?? name))
 </script>
 
 <template>
@@ -28,7 +32,7 @@ const waiting = computed(() => props.requests.length)
           {{ unread > 0 ? inbox.summary.unread : inbox.summary.allRead }}
         </p>
         <p v-if="unread > 0 && latest" class="truncate text-caption text-ink-muted" data-testid="inbox.unreadFrom">
-          {{ inbox.summary.unreadFrom(latest.name.split(' ')[0] ?? latest.name, latest.time) }}
+          {{ inbox.summary.unreadFrom(shortName(latest.name), latest.time) }}
         </p>
       </div>
     </AppTile>

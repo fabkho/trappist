@@ -7,8 +7,11 @@ import { initialsAvatar, type AvatarFill } from '~/data/initialsAvatar'
 // gets the same one — on every screen and on every device.
 const props = withDefaults(
   defineProps<{
-    /** Identifies the member for the fallback fill; her id, not her name. */
-    memberId: string
+    /**
+     * Identifies the member for the fallback fill; her id, not her name. Null
+     * for a member who deleted her account (#21): a neutral face, no initials.
+     */
+    memberId: string | null
     name: string
     city?: string
     photo?: string
@@ -55,7 +58,7 @@ const fills: Record<AvatarFill, string> = {
   avatar6: 'bg-avatar6',
 }
 
-const fallback = computed(() => initialsAvatar(props.memberId, props.name))
+const fallback = computed(() => (props.memberId ? initialsAvatar(props.memberId, props.name) : null))
 
 // The label is what a screen reader announces for a face on the map.
 const label = computed(() => (props.city ? `${props.name}, ${props.city}` : props.name))
@@ -64,12 +67,17 @@ const label = computed(() => (props.city ? `${props.name}, ${props.city}` : prop
 <template>
   <span
     class="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-pill"
-    :class="[sizes[size], rings[ring], fills[fallback.fill]]"
+    :class="[sizes[size], rings[ring], fallback ? fills[fallback.fill] : 'bg-surface-high text-ink-faint']"
     :style="{ fontSize: `calc(${sizeVars[size]} * 0.36)`, lineHeight: 1 }"
     :aria-label="label"
     role="img"
   >
     <img v-if="photo" :src="photo" alt="" class="size-full object-cover" loading="lazy" />
-    <span v-else class="font-serif font-medium text-ink" aria-hidden="true">{{ fallback.initials }}</span>
+    <span v-else-if="fallback" class="font-serif font-medium text-ink" aria-hidden="true">{{ fallback.initials }}</span>
+    <!-- Nobody any more: the outline of a person, no colour of hers. -->
+    <svg v-else class="size-3/5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" data-testid="avatar.departed">
+      <circle cx="12" cy="8.2" r="3.7" />
+      <path d="M4.8 20c1.3-3.6 3.9-5.4 7.2-5.4s5.9 1.8 7.2 5.4" />
+    </svg>
   </span>
 </template>
