@@ -151,7 +151,7 @@ without faces from before) · no map in this browser (no WebGL) · profile could
 Layout, top to bottom:
 - the filter chips floating over the map under the notch (no band, no hairline, no blur): one row that scrolls
   sideways from edge to edge, the first chip inset by the screen margin ("Alle", then the active weekends: hers
-  first, then the others, each newest first). Each chip on its own ground with the chrome shadow:
+  first, then the others, each newest first; for the host, who is at all of them, simply newest first). Each chip on its own ground with the chrome shadow:
   `surfaceLowest`/`inkMuted` at rest, `accentSoft`/`onAccentSoft` selected, 44 high; exactly one is selected.
   Only the chips take touches; between them the map is under the finger
 - the map edge to edge behind everything, up under the status bar (MapLibre GL JS, OpenFreeMap's vector tiles,
@@ -192,7 +192,8 @@ Actions → result:
 - her own face → `/profil`
 - a cluster → the camera flies to its centre and to the first zoom where its members come apart (+½ level, at
   least one level deeper, at most 13); they drop in there
-- a weekend chip → only members linked to that weekend, and her own face always; "Alle" → everybody. The choice
+- a weekend chip → only members linked to that weekend, the host (Gastgeberin, `isHost`: she is at every weekend,
+  picked or not) and her own face always; "Alle" → everybody. The choice
   is kept per member for the browser session (`sessionStorage`), across tab switches and reloads; a weekend that
   is no longer active falls back to "Alle"
 - "Zu meinem Ort" → the camera flies to her face, at least to zoom 9
@@ -279,12 +280,13 @@ Edge cases: unknown, unfinished, malformed id (later: blocked) → "Dieses Profi
 action area · load failure (offline, server) → the sentence in a banner and "Erneut laden" · the state of the
 connection could not be read → the action area stays a quiet placeholder and the sentence shows over it.
 - the host (Gastgeberin, `isHost`, at most one): a small "Gastgeberin" label (`accentSoft` pill, Poppins overline)
-  under her name in the head (M5)
+  under her name in the head (M5); in the body her Wochenenden tile holds the one line "Bei allen Wochenenden dabei,
+  als Gastgeberin" (no count, no titles; weekends she picked before are not shown)
 IDs: `member.sheet` (`data-detent` = `medium` | `large`), `member.grabber`, `member.scroll`, `member.content`, `member.head`, `member.name`,
 `member.meta`, `member.body`, `member.skeleton`, `member.unavailable`, `member.close`, `member.loadError`,
-`member.retry`; the body's own `profile.weekends`, `profile.weekendCount`, `profile.genres`, `profile.hate`,
-`profile.top`, `profile.about`
-Flow: `web/e2e/sheet.spec.ts`
+`member.retry`; the body's own `profile.weekends`, `profile.weekendCount`, `profile.weekendsHost`, `profile.genres`,
+`profile.hate`, `profile.top`, `profile.about`
+Flow: `web/e2e/sheet.spec.ts`, `web/e2e/host.spec.ts` (the host's line)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Verbinden  (web: `components/member/MemberConnect.vue`, `stores/member.ts`, `data/connections.ts`)
@@ -644,7 +646,9 @@ Content, in order (tiles are left out when there is nothing in them):
 - incomplete only: accent tile "Dein Profil ist noch nicht fertig" / "Karte und Inbox öffnen sich, sobald du es
   abgeschlossen hast." with "Profil fertig machen" → `/profil/assistent`
 - Wochenenden: the count right-aligned, the titles in a ✦ list (ids resolved through the active weekends; a
-  retired weekend has no title and is not listed)
+  retired weekend has no title and is not listed). The host (Gastgeberin) picks none: her tile holds the one line
+  "Bei allen Wochenenden dabei, als Gastgeberin" (`body`, `inkMuted`; no count; weekends she picked before are not
+  shown, and the list is not even loaded)
 - Lieblingsgenres and Nicht meins side by side (up to three genres in a ✦ list in the order she picked them, each a
   label or her own wording for "Andere"; Nicht meins lists titles with the author under each)
 - Top 3: ✦ list "Titel — Autorin"
@@ -659,11 +663,11 @@ werden. Bitte versuch es noch einmal." with "Erneut laden"
   waiting for a connection → the quiet line "Wird gespeichert, sobald du wieder online bist." (centered, `caption`,
   `inkMuted`) above the tiles; both only for a complete profile.
 IDs: `profile.name`, `profile.meta`, `profile.photo`, `profile.initials`, `profile.edit`, `profile.unfinished`,
-`profile.finish`, `profile.weekends`, `profile.weekendCount`, `profile.genres` (the tile), `profile.genre` (each line), `profile.hate`, `profile.top`,
+`profile.finish`, `profile.weekends`, `profile.weekendCount`, `profile.weekendsHost` (the host's line), `profile.genres` (the tile), `profile.genre` (each line), `profile.hate`, `profile.top`,
 `profile.about`, `profile.settings`, `profile.weekendsError`, `profile.error`, `profile.retry`,
 `profile.refusal` (the block), `profile.refusalSentence`, `profile.refusalGo`, `profile.refusalDismiss`,
 `profile.saving`
-Flow: `web/e2e/shell.spec.ts`, `web/e2e/edit-optimistic.spec.ts`
+Flow: `web/e2e/shell.spec.ts`, `web/e2e/edit-optimistic.spec.ts`, `web/e2e/host.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Einstellungen  (web: `app/pages/profil/einstellungen/index.vue`, `components/settings/*`, `stores/settings.ts`, `copy/settings.ts`)
@@ -896,7 +900,8 @@ unvollständig", the badges. Then:
   ("Mitglied", "Orga", "Orga · Gastgeberin"), Meldungen über sie ("keine", "2", "2, 1 offen"; with reports →
   `/orga/meldungen?mitglied=<id>`); note "Geburtstag und E-Mail sieht nur die Orga."
 - "Profil": "Es fehlen noch: Geburtsdatum, Wohnort, …." while she is in the wizard; her profile in the Kacheln
-  (`ProfileBody`: Wochenenden, Lieblingsgenres, Nicht meins, Top 3, Über mich), dimmed when banned; nothing filled in:
+  (`ProfileBody`: Wochenenden, Lieblingsgenres, Nicht meins, Top 3, Über mich; for the host the Wochenenden tile is
+  the line "Bei allen Wochenenden dabei, als Gastgeberin"), dimmed when banned; nothing filled in:
   "Sie hat noch nichts von ihrem Profil ausgefüllt."
 - at the foot, alone, in `error`: "<Vorname> sperren", under it "Sperrt das Konto und die E-Mail-Adresse. Lässt sich
   jederzeit aufheben."
@@ -1110,13 +1115,16 @@ IDs: `wizardPhoto.avatar`, `wizardPhoto.initials`, `wizardPhoto.photo`, `wizardP
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Step 3 · Wochenenden & Genres  (web: `app/components/wizard/StepWeekendsGenre.vue`)
-Purpose: the retreat weekends she was at (≥ 1) and her favourite genres (1 to 3; spec 4.2 fields 3, 5).
+Purpose: the retreat weekends she was at (≥ 1) and her favourite genres (1 to 3; spec 4.2 fields 3, 5). The host
+(Gastgeberin, `isHost`) is at every weekend and picks none.
 States: loading · weekends as chips (active weekends, newest first; multi-select) · none active ("Gerade ist
-kein Wochenende eingetragen. Frag die Organisatorin.") · genre chips under "Lieblingsgenres" (multi-select, at most three; hint "Bis zu drei" under the chips) ·
+kein Wochenende eingetragen. Frag die Organisatorin.") · the host: under "Wochenenden" no chips, only the line "Als
+Gastgeberin bist du bei allen Wochenenden dabei." (`body`, `inkMuted`) · genre chips under "Lieblingsgenres" (multi-select, at most three; hint "Bis zu drei" under the chips) ·
 "Andere" selected opens the "Dein Genre" field (≤ 40)
 Actions → result: "Weiter" → checked on the device, then queued: `setWeekends(ids)` (only active ids; links to
 retired weekends stay on their own), then `setGenres(genres, other)` (in the order picked; `other` only with
-"Andere"). The weekends are fetched when the wizard opens, so the step opens and is left offline. Each genre chip is a toggle
+"Andere"). The host: "Weiter" asks for genres only, and her weekends are not sent at all (no `setWeekends`; links
+she has stay); the weekend list is neither needed nor waited for. Same in Profil bearbeiten. The weekends are fetched when the wizard opens, so the step opens and is left offline. Each genre chip is a toggle
 (`aria-pressed`). A fourth tap changes nothing: the hint line turns into "Höchstens drei Genres." (calm, ink, not
 red, announced politely) until the selection changes. Selecting "Andere" scrolls to the "Dein Genre" field and
 focuses it; unselecting it hides the field (the database drops the wording).
@@ -1129,7 +1137,7 @@ einmal aus." · saved before the weekend list has loaded (or it failed): "Die Wo
 es gleich noch einmal." (nothing is sent: an empty list would unlink every weekend)
 Genre labels: Literarische Fiktion, Klassiker, Krimi & Thriller, Fantasy & Science-Fiction, Romance,
 Historischer Roman, Sachbuch, Biografie & Memoir, Lyrik, Young Adult, Andere.
-IDs: `wizardWeekends.weekend` (`aria-pressed`), `wizardWeekends.weekendsError`, `wizardWeekends.genre.<key>`
+IDs: `wizardWeekends.weekend` (`aria-pressed`), `wizardWeekends.weekendsError`, `wizardWeekends.host`, `wizardWeekends.genre.<key>`
 (`aria-pressed`), `wizardWeekends.genreHint`, `wizardWeekends.genreError`, `wizardWeekends.other`, `wizardWeekends.otherError`,
 `wizardWeekends.none`, `wizardWeekends.error`
 - [x] Web  - [ ] iOS  - [ ] Android
@@ -1166,17 +1174,19 @@ IDs: `wizardBio.text`, `wizardBio.counter`, `wizardBio.bioError`, `wizardBio.err
 Purpose: the end of the wizard; the map is open now (spec 4.1 U5). One of the two places of the bow.
 States: the bow, "Dein Profil steht", "Die Karte ist jetzt für dich offen. Du siehst, wer sonst auf deinen
 Wochenenden war, und kannst die Ersten anschreiben.", her own card (avatar or initials, name, "<age> · <city>",
-Wochenenden as a ✦ list, Lieblingsgenres as a ✦ list — all chosen, her own word for "Andere")
+Wochenenden as a ✦ list — for the host the line "Bei allen Wochenenden dabei, als Gastgeberin" —, Lieblingsgenres as
+a ✦ list — all chosen, her own word for "Andere")
 Actions → result: "Zur Karte" → `/karte`. The profile was reloaded before this screen, so the gate is open
 without a reload. Reached only with a complete profile; `/profil/assistent` leads here from then on.
 IDs: `wizardDone.screen`, `wizardDone.title`, `wizardDone.card`, `wizardDone.name`, `wizardDone.ageCity`,
-`wizardDone.genres` (the list), `wizardDone.genre` (each line), `wizardDone.toMap`
+`wizardDone.genres` (the list), `wizardDone.genre` (each line), `wizardDone.weekendsHost`, `wizardDone.toMap`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Profil bearbeiten  (web: `app/pages/profil/bearbeiten/index.vue`, `[section].vue`)
 Purpose: edit a complete profile one section at a time, in the wizard's own forms.
 States: list (Foto with the avatar, Über dich, Wochenenden & Genres, Top 3, Nicht meins, Über mich — each with a
-one-line summary, "Noch leer" when empty) · section (the step's form, no progress, "Speichern", back chevron)
+one-line summary, "Noch leer" when empty; Wochenenden & Genres reads "<n> Wochenenden · <genres>", for the host
+"Alle Wochenenden · <genres>") · section (the step's form, no progress, "Speichern", back chevron)
 Actions → result:
 - a row → `/profil/bearbeiten/<section>`; back chevron → the list; the list's back chevron → `/profil`
 - "Speichern" never waits (like "Weiter"): the section is checked on the device (the database's rules, not
@@ -1193,7 +1203,7 @@ Edge cases (exact copy, from the database, shown on `/profil` after the fact; em
 queueing here, except "at least one genre" and the weekend catalogue not being loaded yet, which answer on the
 device as in the wizard): emptying name, date of birth, city or all genres: "Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer
 bleiben." (banner) · the last top book: "Mindestens ein Lieblingsbuch gehört zu deinem Profil." · the last
-weekend: "Mindestens ein Wochenende gehört zu deinem Profil."
+weekend: "Mindestens ein Wochenende gehört zu deinem Profil." (never for the host)
 IDs: `profileEdit.back`, `profileEdit.<section>`, `profileEdit.loadError`; inside a section the wizard's IDs
 - [x] Web  - [ ] iOS  - [ ] Android
 

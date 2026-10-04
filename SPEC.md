@@ -47,7 +47,8 @@ for Android. Rules in `ios/AGENTS.md`.
   members. Made server-side only (README "Making an admin").
 - **Host** ("Gastgeberin") — at most one admin who is also the host: members see a small
   "Gastgeberin" label next to her, and she alone may write to a member without a connection
-  (birthday wishes, a question about a weekend). Set server-side only (README "Making the host").
+  (birthday wishes, a question about a weekend). She hosts every weekend, so she picks none (4.2).
+  Set server-side only (README "Making the host").
 
 ## 4. User Stories
 
@@ -74,7 +75,7 @@ for Android. Rules in `ios/AGENTS.md`.
 | 0 | Photo | Image upload (crop to square, resized ≤1024px) or generated fallback avatar (initials + color) | no |
 | 1 | Name | text, 2–40 chars | yes |
 | 2 | Date of birth | full date; 18–99 years old on the day it is written. Members see only the exact age, never the date; the Orga sees birthdays | yes |
-| 3 | Weekends | multi-select from admin-defined retreat weekends | yes (≥1) |
+| 3 | Weekends | multi-select from admin-defined retreat weekends | yes (≥1); not for the host, who is at every weekend and picks none |
 | 4 | Location | city search → pick one result; stored as city name + lat/lng | yes |
 | 5 | Favorite genres | multi-select from fixed list, 1 to 3 (+ "other" with free text) | yes (≥1) |
 | 6 | Top 3 books | 3 × free text (title, optional author) | yes (≥1) |
@@ -88,8 +89,9 @@ for Android. Rules in `ios/AGENTS.md`.
 ### 4.3 Map (tab 1)
 - Map of Germany, members shown as circular avatar markers at their (jittered) city position.
 - Clustering when markers overlap (MapLibre cluster layer).
-- Filter chip: "All" / by weekend.
-- Tap avatar → bottom sheet with profile (photo, name, age, city, weekends, genre, top/hate books, bio).
+- Filter chip: "All" / by weekend. The host appears under every weekend.
+- Tap avatar → bottom sheet with profile (photo, name, age, city, weekends, genre, top/hate books, bio). For the
+  host, one line ("Bei allen Wochenenden dabei, als Gastgeberin") stands instead of her weekends.
 - Primary button: **Connect** (states: Connect / Requested / Connected → "Message").
 - Own avatar highlighted; tapping it opens Profile tab.
 - Empty state when <2 members.
@@ -194,7 +196,9 @@ Row-Level Security (all tables):
 - Members write only their own profile, and only the columns they edit (column-level update grant).
   `completed_at` is set by `complete_profile()`, which checks the required fields (name, date of birth,
   city, ≥1 genre (+ own wording for "andere"), ≥1 weekend, ≥1 top book) and names what is missing.
-  A complete profile cannot be edited below that minimum.
+  A complete profile cannot be edited below that minimum. The host (`accounts.is_host`) needs no weekend:
+  `profile_missing()` does not name it for her, and `set_weekends` and the `profile_weekends` delete trigger let
+  her keep none (the exemption follows the flag).
 - Lists are replaced atomically through `set_books(kind, items)` and `set_weekends(ids)` (active
   weekends only; links to retired weekends stay).
 - No phone number on the profile: it is asked for when a member shares it in a chat (4.4). She
