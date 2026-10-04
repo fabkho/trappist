@@ -40,6 +40,12 @@ const isOrgaRoute = (path: string) => path === '/orga' || path.startsWith('/orga
  * profile with it. She is signed out here, and the sign-in screen says why.
  */
 export default defineNuxtRouteMiddleware(async (to) => {
+  // `/sign-in/?code=X` (a host that adds a trailing slash) is `/sign-in?code=X`: drop the slash
+  // and keep the query, so an invite link's code is never lost on the way to the gate below.
+  if (to.path.length > 1 && to.path.endsWith('/')) {
+    return navigateTo({ path: to.path.replace(/\/+$/, ''), query: to.query, hash: to.hash }, { replace: true })
+  }
+
   // The legal pages (#22) are for everyone, signed in or not: the privacy policy
   // is read before there is an account. They need nothing loaded (and open offline).
   if (to.path.startsWith(PUBLIC_PREFIX)) return
