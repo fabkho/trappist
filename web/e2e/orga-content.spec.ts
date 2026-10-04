@@ -421,6 +421,16 @@ test.describe('Orga · Inhalte, for members', () => {
     await other.context().close()
   })
 
+  test('an invite link with a trailing slash keeps its code (Cloudflare Pages adds one for folders)', async ({ page }) => {
+    const code = await createInviteCode({ maxUses: 1 })
+    await page.goto(`/sign-in/?code=${code}`)
+    await expect(page).toHaveURL(new RegExp(`/sign-in\\?code=${code}$`))
+    await page.getByTestId('signIn.email').fill(uniqueEmail('slash'))
+    await page.getByTestId('signIn.submit').click()
+    await expect(page).toHaveURL(/\/sign-up$/)
+    await expect(page.getByTestId('signUp.inviteCode')).toHaveValue(code)
+  })
+
   test('the wizard asks for the birthday: the age under it, the note, an out-of-range date refused', async ({ page }) => {
     const member = await signUpMember('Wanda Wizard')
     await signInWithSession(page, member)

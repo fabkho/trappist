@@ -64,8 +64,13 @@ export default defineNuxtConfig({
   // and invite links got a "not found"). Without it, Pages serves the app (index.html) with 200
   // for every route: an SPA. Nuxt adds /404.html to the prerendered routes for `nuxt generate`;
   // leave it out. (200.html stays: other static hosts use it as the SPA fallback.)
+  //
+  // No crawling either: with crawled links Nuxt also wrote sign-in/index.html, sign-up/ and
+  // verify/ (the same SPA shell), and Pages redirects /sign-in?code=X to /sign-in/?code=X for a
+  // folder; the route guard then sent the trailing-slash address on to /sign-in and the invite
+  // link's code was lost. Only index.html (and 200.html) are written now; every route is the SPA.
   nitro: {
-    prerender: { ignore: ['/404.html'] },
+    prerender: { crawlLinks: false, ignore: ['/404.html'] },
   },
 
   // Filled from NUXT_PUBLIC_SUPABASE_URL / NUXT_PUBLIC_SUPABASE_ANON_KEY and
