@@ -91,6 +91,8 @@ export const orga = {
       admin: 'Orga',
       banned: 'gesperrt',
       incomplete: 'unvollständig',
+      /** An admin who hid her profile from members (Einstellungen). */
+      hidden: 'verborgen',
     },
   },
 
@@ -213,6 +215,9 @@ export const orga = {
       member_banned: (t: string) => `hat ${t} gesperrt`,
       member_unbanned: (t: string) => `hat die Sperre von ${t} aufgehoben`,
       report_resolved: (t: string) => `hat eine Meldung über ${t} als erledigt markiert`,
+      // About herself: the target is her own name.
+      profile_hidden: () => 'hat sich für Mitglieder ausgeblendet',
+      profile_shown: () => 'ist für Mitglieder wieder sichtbar',
     } satisfies Record<LogAction, (target: string) => string>,
     reason: (r: string) => `Grund: ${r}`,
     unknownTarget: 'ein gelöschtes Mitglied',

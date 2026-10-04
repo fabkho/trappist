@@ -238,6 +238,27 @@ dabei, als Gastgeberin" instead of her weekends (any she picked before stay stor
 over keeps her profile complete; her next edit of her weekends asks her for one again, like everybody's.
 A member may block her like anybody else; the conversation is then gone for both, as with any block.
 
+### Hiding an admin
+
+An admin may hide her own profile from members without removing it: Einstellungen → Sichtbarkeit →
+"Für Mitglieder sichtbar" (on by default). Useful for the owner's account, which completes a profile to
+try the app with somebody and is hidden again once the app is public. Hidden (`accounts.hidden`, written only
+by `set_profile_hidden(hidden)`) she reads like an unfinished profile to every member and every other
+admin: not on the map, her sheet does not open ("Dieses Profil ist gerade nicht zu sehen."), nobody can
+ask her to connect. She still sees everybody, but asks nobody to connect while hidden. What already exists
+stays: her conversations keep working on both sides (the inbox shows her name; her sheet does not open from
+the chat), pending requests to or from her may still be answered or withdrawn, push is unchanged. The Orga
+sees her as before, marked "verborgen", and the Protokoll lists each change.
+
+Members get no switch (`admin_only`), and **the host cannot hide** (`host_cannot_hide`): members must
+always reach her, so her settings show no switch either. Server-side the flag needs the admin role and
+excludes the host (check constraints), so to demote a hidden admin or make her the host, show her first:
+
+```sql
+update public.accounts set hidden = false
+where id = (select id from auth.users where email = 'organizer@example.com');
+```
+
 ### Banning a member
 
 `ban_member(id, reason)` (the Orga tab's "Sperren") locks the account without deleting anything and

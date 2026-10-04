@@ -145,7 +145,7 @@ Flow: `web/e2e/shell.spec.ts`
 
 ### Karte  (web: `app/pages/karte.vue`, `components/map/*`, `stores/map.ts`, `assets/map/style.json`, `components/shell/ShellLocked.vue`)
 Purpose: the map of members (spec 4.3, #10, #11, #13): every complete member she may see as a face at her
-jittered city pin, herself included, with a weekend filter. Locked until her own profile is complete.
+jittered city pin, herself included (never an admin who hid her profile, see Einstellungen), with a weekend filter. Locked until her own profile is complete.
 States: locked · loading (the paper, no faces yet) · content · alone (empty state) · load failed (banner, with or
 without faces from before) · no map in this browser (no WebGL) · profile could not be loaded (see the gate)
 Layout, top to bottom:
@@ -275,7 +275,8 @@ Actions → result:
   scroll that was still going)
 - her own id in the query → redirected to `/profil` (no sheet); another member while one is open → the sheet shows
   the new one, at `medium`
-Edge cases: unknown, unfinished, malformed id (later: blocked) → "Dieses Profil ist gerade nicht zu sehen." with
+Edge cases: unknown, unfinished, malformed id, blocked, an admin who hid her profile (also from a chat with her) →
+"Dieses Profil ist gerade nicht zu sehen." with
 "Vielleicht ist es noch nicht fertig. Du findest die anderen Mitglieder weiter auf der Karte." and "Schließen"; no
 action area · load failure (offline, server) → the sentence in a banner and "Erneut laden" · the state of the
 connection could not be read → the action area stays a quiet placeholder and the sentence shows over it.
@@ -330,7 +331,9 @@ Edge cases (exact copy, `translateConnectionError`): rate limit "Du hast in den 
 geschickt. Bitte versuch es später noch einmal." (twenty a day, counted as sent; withdrawing gives none back) ·
 "Ihr seid schon verbunden." · "Sie hat dich schon angefragt. Du kannst ihre Anfrage annehmen." · "Diese Anfrage gibt
 es nicht mehr." · "Diese Anfrage ist schon beantwortet." · "Verbinden kannst du dich, sobald dein Profil
-vollständig ist." · "Dieses Mitglied ist gerade nicht zu erreichen." · offline: the profile layer's sentence
+vollständig ist." · "Dieses Mitglied ist gerade nicht zu erreichen." (also: she hid her profile) · an admin who hid her
+own profile asks: "Du bist für Mitglieder ausgeblendet. Mach dich in den Einstellungen sichtbar, um jemanden
+anzufragen." · offline: the profile layer's sentence
 IDs: `member.actions` (`data-state` = `loading` | `none` | `requested` | `withdraw` | `incoming` | `connected`),
 `member.connect`, `member.requestedButton`, `member.requestedHint`, `member.withdrawKeep`, `member.withdrawConfirm`,
 `member.withdrawAsk`, `member.accept`, `member.decline`, `member.message`, `member.chatError`, `member.error`,
@@ -643,6 +646,9 @@ Content, in order (tiles are left out when there is nothing in them):
 - head: photo, or her initials on the warm fill picked from her id (`initialsAvatar`); name in Lora italic;
   "<age> · <city>" where age is exact, counted from her date of birth (`ageFrom`, as the database counts it); "Bearbeiten" (complete members only) →
   `/profil/bearbeiten`
+- an admin who hid her profile (Einstellungen, Sichtbarkeit) only: under the head, centered, a quiet link (eye
+  crossed out, `caption`, `inkMuted`, 44 high) "Für Mitglieder ausgeblendet" → `/profil/einstellungen`. It follows
+  the switch without a reload.
 - incomplete only: accent tile "Dein Profil ist noch nicht fertig" / "Karte und Inbox öffnen sich, sobald du es
   abgeschlossen hast." with "Profil fertig machen" → `/profil/assistent`
 - Wochenenden: the count right-aligned, the titles in a ✦ list (ids resolved through the active weekends; a
@@ -666,8 +672,8 @@ IDs: `profile.name`, `profile.meta`, `profile.photo`, `profile.initials`, `profi
 `profile.finish`, `profile.weekends`, `profile.weekendCount`, `profile.weekendsHost` (the host's line), `profile.genres` (the tile), `profile.genre` (each line), `profile.hate`, `profile.top`,
 `profile.about`, `profile.settings`, `profile.weekendsError`, `profile.error`, `profile.retry`,
 `profile.refusal` (the block), `profile.refusalSentence`, `profile.refusalGo`, `profile.refusalDismiss`,
-`profile.saving`
-Flow: `web/e2e/shell.spec.ts`, `web/e2e/edit-optimistic.spec.ts`, `web/e2e/host.spec.ts`
+`profile.saving`, `profile.hidden`
+Flow: `web/e2e/shell.spec.ts`, `web/e2e/edit-optimistic.spec.ts`, `web/e2e/host.spec.ts`, `web/e2e/hidden.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Einstellungen  (web: `app/pages/profil/einstellungen/index.vue`, `components/settings/*`, `stores/settings.ts`, `copy/settings.ts`)
@@ -705,6 +711,20 @@ Benachrichtigungen:
   Bitte öffne sie neu und versuch es noch einmal.", the browser refused: "Benachrichtigungen ließen sich nicht
   einschalten. Bitte versuch es noch einmal.") shows under the action in `error`. The state is read again when the screen
   opens and when the app comes back to the foreground. Native: the same card over APNs/FCM device tokens.
+Sichtbarkeit (admins only, never the host: members must reach her; a member or the host sees no such group):
+- one row, the whole row the switch's label: an eye (crossed out while hidden), "Für Mitglieder sichtbar", the
+  switch (on = visible, the default). Under the card, quiet (`caption`, `inkFaint`): "Ausgeblendet sehen dich
+  Mitglieder weder auf der Karte noch als Profil. Die Orga sieht dich weiter." While the flag is read: a grey pill in
+  place of the switch (her own profile's copy shows meanwhile).
+- optimistic like the notification switches (`createAccount`: `getHidden`, `setHidden`): it flips at once; only the
+  answer to her latest tap counts. Refused (offline) → the switch goes back to what the database has and the data
+  layer's sentence shows under the card in `error` (`translateAccountError`: a member "Ausblenden kann sich nur die
+  Orga.", the host "Als Gastgeberin bleibst du für alle sichtbar: Mitglieder müssen dich erreichen können.", offline
+  the profile layer's sentence); the next tap clears it. What the database confirms reaches Mein Profil too.
+- off (hidden), she reads to members like an unfinished profile: not on the map (not even under a weekend filter),
+  the sheet "Dieses Profil ist gerade nicht zu sehen.", nobody can ask her; she still sees everybody but asks nobody
+  (Verbinden). Her conversations and pending requests stay on both sides; push is unchanged. Each change is a
+  Protokoll line.
 Konto:
 - "E-Mail" with the address she signed in with (shown, not editable)
 - "Profil bearbeiten" → `/profil/bearbeiten`
@@ -727,10 +747,13 @@ IDs: `shell.back`, `settings.notifications` (`data-status` = `idle` | `loading` 
 (`data-state` = `loading` | `install` | `unsupported` | `off` | `blocked` | `on`), `settings.pushLine`, `settings.pushHow`,
 `settings.pushEnable`, `settings.pushDisable`, `settings.pushError`,
 `settings.pref.requests`, `settings.pref.messages`, `settings.pref.accepts`, `settings.prefFailed`,
-`settings.prefsError`, `settings.prefsRetry`, `settings.pushHint`, `settings.email`, `settings.editProfile`,
+`settings.prefsError`, `settings.prefsRetry`, `settings.pushHint`, `settings.visibility` (the group),
+`settings.visible` (the switch), `settings.visibleError`, `settings.visibleNote`, `settings.email`, `settings.editProfile`,
 `settings.blocked`, `settings.export`, `settings.exportLine`, `settings.privacy`, `settings.terms`,
 `settings.imprint`, `settings.signOut`, `settings.deleteAccount`
-Flow: `web/e2e/settings.spec.ts` (switches persist, a refused switch, the export file), `web/e2e/shell.spec.ts`
+Flow: `web/e2e/settings.spec.ts` (switches persist, a refused switch, the export file), `web/e2e/hidden.spec.ts`
+(an admin hides and shows herself, it persists across a reload, a member's map and sheet follow, a refused switch, no
+switch for a member), `web/e2e/shell.spec.ts`
 (sign-out), `web/e2e/push.spec.ts` (the device card in every state, on and off again, sign-out deletes the subscription)
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -884,12 +907,13 @@ List: a search field ("Suchen"; name, address, city; asks a quarter second after
 choice Alle · Unvollständig · Orga · Gesperrt (a radio group; the arrow keys move). The choice is in the address
 (`?ansicht=unvollstaendig|orga|gesperrt`; `?ansicht=neu` is "Alle" joined in the last seven days, labelled "Neu diese
 Woche", with "Alle" under it to leave). One card of rows, by name: face, name in Lora (an admin without a name: her
-address, upright), city (or her address), and on the right: "Gastgeberin" (`accentSoft`) or "Orga", "gesperrt"
+address, upright), city (or her address), and on the right: "Gastgeberin" (`accentSoft`) or "Orga", "verborgen"
+(an admin who hid her profile from members), "gesperrt"
 (`errorSoft`) or "unvollständig". Under the card "<n> Mitglieder"; with a search "Treffer" and the count above.
 "Alle" is everybody not banned. Empty: "Niemand passt zu „…“." / "Niemand ist gesperrt." / "Alle haben ihr Profil
 fertig." / "Diese Woche ist niemand dazugekommen.". A banned row is dimmed. A row → `/orga/mitglieder/<id>`.
 Member (back → the list): a card with her face (56; greyed when banned), name, "<Alter> · <Stadt>" or "Profil
-unvollständig", the badges. Then:
+unvollständig", the badges ("verborgen" as in the list). Then:
 - banned: "Sperre": Gesperrt seit (date, lock in `error`), Von (who), Grund (if given), "Sperre aufheben" (accent);
   note "Mit <address> kann sich niemand neu anmelden, solange die Sperre gilt." "Sperre aufheben" → `unban` (the row
   reads "Sperre wird aufgehoben" meanwhile) → the page shows her unbanned; she may sign in again, is back on the map
@@ -920,9 +944,9 @@ once (map, sheet, inbox, chats), her address refused at sign-up; nothing is dele
 IDs: `orgaMembers.screen` (`data-status`, `data-view`), `orgaMembers.search`, `orgaMembers.filter`,
 `orgaMembers.filter.all|incomplete|admin|banned`, `orgaMembers.list`, `orgaMembers.row` (`data-member-id`),
 `orgaMembers.name`, `orgaMembers.badgeHost`, `orgaMembers.badgeAdmin`, `orgaMembers.badgeBanned`,
-`orgaMembers.badgeIncomplete`, `orgaMembers.empty`, `orgaMembers.showAll`, `orgaMembers.loading`,
+`orgaMembers.badgeIncomplete`, `orgaMembers.badgeHidden`, `orgaMembers.empty`, `orgaMembers.showAll`, `orgaMembers.loading`,
 `orgaMembers.loadError`, `orgaMembers.retry`; `orgaMember.screen` (`data-status`), `orgaMember.name`,
-`orgaMember.meta`, `orgaMember.badgeHost`, `orgaMember.badgeBanned`, `orgaMember.ban`, `orgaMember.bannedAt`,
+`orgaMember.meta`, `orgaMember.badgeHost`, `orgaMember.badgeHidden`, `orgaMember.badgeBanned`, `orgaMember.ban`, `orgaMember.bannedAt`,
 `orgaMember.bannedBy`, `orgaMember.banReason`, `orgaMember.unban`, `orgaMember.unbanError`, `orgaMember.write`,
 `orgaMember.congratulate`, `orgaMember.writeError`, `orgaMember.account`, `orgaMember.email`, `orgaMember.joined`,
 `orgaMember.invite`, `orgaMember.birthday`, `orgaMember.role`, `orgaMember.reportsRow`, `orgaMember.reports`,
@@ -971,8 +995,9 @@ Lora, else her address, else "Jemand") with "heute, 15:41" under it (`LOG_ACTION
 angelegt · `weekend_updated` hat „…“ bearbeitet · `weekend_retired` hat „…“ ausgeblendet · `weekend_restored` hat „…“
 wieder eingeblendet · `invite_created` hat den Code … erstellt · `invite_revoked` hat den Code … widerrufen ·
 `member_banned` hat … gesperrt (with "· Grund: …") · `member_unbanned` hat die Sperre von … aufgehoben ·
-`report_resolved` hat eine Meldung über … als erledigt markiert. The target as it was named then; gone: "ein
-gelöschtes Mitglied". A ban or unban line → the member, a resolved report → the report. 50 lines a page; "Ältere
+`report_resolved` hat eine Meldung über … als erledigt markiert · `profile_hidden` hat sich für Mitglieder
+ausgeblendet (eye crossed out) · `profile_shown` ist für Mitglieder wieder sichtbar (eye). The target as it was named then; gone: "ein
+gelöschtes Mitglied". A ban or unban line and a hide or show line → the member, a resolved report → the report. 50 lines a page; "Ältere
 laden" while a full page came back (the page before the oldest line). Under it: "Hier steht, was die Orga tut. Was
 Mitglieder einander schreiben, steht nie darin." Empty: "Noch nichts eingetragen" / "Sobald die Orga etwas ändert,
 steht es hier."

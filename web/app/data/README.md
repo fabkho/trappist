@@ -16,7 +16,7 @@ back and turns refusals into German. Screens never import from here directly —
 | `chat.ts` | `createChat(client)`: one conversation (pages, send, read, phone sharing, the host's `hostOpen`), `translateChatError`. |
 | `realtime.ts` | `subscribeToMember(client, memberId, handlers)`: her private live channel, typed events. |
 | `safety.ts` | `createSafety(client)`: block, unblock, the block list, report; `translateSafetyError`. |
-| `account.ts` | `createAccount(client)`: delete her account (photo, database, session), export her data as a file. |
+| `account.ts` | `createAccount(client)`: delete her account (photo, database, session), export her data as a file, hide an admin's profile from members. |
 | `notifications.ts` | `createNotificationPrefs(client)`: the three notification toggles. |
 | `admin.ts` | `createAdmin(client)`: the Orga tab (overview, birthdays, weekends, invites, members, reports, ban, Protokoll) and `myRole()`; `inviteLink`, `inviteCodeFromQuery`, `translateAdminError`. |
 | `cities.ts` | `searchCities(query, fetchImpl?, opts)`: city search, Geoapify (with a key) or Photon (without). |
@@ -199,6 +199,7 @@ again; the button was out of date.
 | `connection_self` | Mit dir selbst kannst du dich nicht verbinden. |
 | `connection_profile_incomplete` | Verbinden kannst du dich, sobald dein Profil vollständig ist. |
 | `connection_member_unavailable` | Dieses Mitglied ist gerade nicht zu erreichen. |
+| `connection_requester_hidden` | Du bist für Mitglieder ausgeblendet. Mach dich in den Einstellungen sichtbar, um jemanden anzufragen. |
 | `connection_already_requested` | Deine Anfrage ist schon unterwegs. |
 | `connection_already_connected` | Ihr seid schon verbunden. |
 | `connection_incoming_pending` | Sie hat dich schon angefragt. Du kannst ihre Anfrage annehmen. |
@@ -470,7 +471,8 @@ logEntries({ limit = 50, before? }): Promise<Loaded<LogEntry[]>>  // the Protoko
   age she becomes. Complete members who are not banned. Admins are the only ones who read dates.
 - **Members.** `all` is everyone not banned; `incomplete` members (not admins) still in the wizard —
   an admin without a profile is not "stuck"; `admin`; `banned`. The search matches name, address and
-  city. `AdminMember.missing` lists what the wizard still lacks (`complete_profile`'s keys).
+  city. `AdminMember.missing` lists what the wizard still lacks (`complete_profile`'s keys). `hidden`
+  (rows and the member) marks an admin who hid her profile from members ("verborgen").
 - **Invite codes.** Without `code` the database makes a readable one from the weekend's title or
   the label and the year (`STILLE26`, `STILLE26-2` when taken); with one it is upper-cased and must
   be 4–32 of A–Z, 0–9 and `-`, and free. A revoked code is refused at signup (the form's pre-flight
@@ -486,7 +488,8 @@ logEntries({ limit = 50, before? }): Promise<Loaded<LogEntry[]>>  // the Protoko
 - **Protokoll.** `LogEntry = { id, at, actorId, actorName, action, targetId, targetLabel, detail }`;
   `action` one of `LOG_ACTIONS` (`weekend_created`, `weekend_updated`, `weekend_retired`,
   `weekend_restored`, `invite_created`, `invite_revoked`, `member_banned`, `member_unbanned`,
-  `report_resolved`); `actorName` is her name, or her address when she has none; `targetLabel` the
+  `report_resolved`, `profile_hidden`, `profile_shown`: an admin hid or showed her own profile, target
+  herself); `actorName` is her name, or her address when she has none; `targetLabel` the
   weekend's title, the code or the member's name as it was. Page with `before: last.at`.
 
 `translateAdminError(message)` (`ADMIN_ERROR_KEYS`), by key:
@@ -513,14 +516,21 @@ logEntries({ limit = 50, before? }): Promise<Loaded<LogEntry[]>>  // the Protoko
 | `admin_ban_reason_too_long` | Der Grund darf höchstens 500 Zeichen lang sein. |
 | `admin_report_unavailable` | Diese Meldung gibt es nicht mehr. |
 
-## `createAccount(client)` — delete her account, export her data (#21)
+## `createAccount(client)` — delete her account, export her data (#21), hide an admin's profile
 
 ```ts
 const account = createAccount(useBackend()!)
 
 deleteAccount(): Promise<Done>                     // photo (Storage API) → rpc delete_my_account → local sign-out
 exportData(): Promise<Loaded<ExportFile>>          // rpc export_my_data → { data, json, filename, mimeType }
+getHidden(): Promise<Loaded<boolean>>               // her own accounts.hidden (false for every member)
+setHidden(hidden: boolean): Promise<Loaded<boolean>> // rpc set_profile_hidden → the flag as stored
 ```
+
+- **Hiding** (admins only, never the host; Einstellungen "Für Mitglieder sichtbar"): hidden, she reads to
+  members like an unfinished profile (no map, no sheet, no request to her) and asks nobody herself
+  (`connection_requester_hidden`); her conversations and pending requests stay. `getOwnProfile()`
+  carries it as `isHidden` for Mein Profil's line.
 
 - **Deleting** is for good. Her photo goes first, through the Storage API (everything in
   `avatars/{id}/`): Supabase refuses to delete storage objects in SQL (`storage.protect_delete`), and a
@@ -532,7 +542,7 @@ exportData(): Promise<Loaded<ExportFile>>          // rpc export_my_data → { d
   the last admin (`account_last_admin`); then only the photo is gone, and the profile no longer points
   at it.
 - **Exporting** returns one JSON document of her own rows (format `trappist-export-1`): `account`
-  (id, email, role, created_at, terms_accepted_at, invite `{ code, label }`), `profile` (every field),
+  (id, email, role, is_host, hidden, created_at, terms_accepted_at, invite `{ code, label }`), `profile` (every field),
   `books`, `weekends` (by title and dates), `connections` (`member_id`, `member_name`, `state`:
   `requested | incoming | connected | declined`, `requested_by_me`, dates), `conversations` (with
   `member_id`/`member_name`, null when she left, and every message `{ from_me, kind, body, created_at,
@@ -543,8 +553,9 @@ exportData(): Promise<Loaded<ExportFile>>          // rpc export_my_data → { d
   (`trappist-daten-YYYY-MM-DD.json`, the day in Germany; `exportFilename(date)`).
 
 `translateAccountError(message)`: `account_last_admin` → "Du bist die einzige Organisatorin. Mach
-zuerst eine andere zur Admin, dann kannst du dein Konto löschen."; everything else is the profile
-layer's sentence.
+zuerst eine andere zur Admin, dann kannst du dein Konto löschen."; `admin_only` → "Ausblenden kann sich
+nur die Orga."; `host_cannot_hide` → "Als Gastgeberin bleibst du für alle sichtbar: Mitglieder müssen dich
+erreichen können."; everything else is the profile layer's sentence.
 
 ## `createNotificationPrefs(client)` — notification toggles (#21)
 

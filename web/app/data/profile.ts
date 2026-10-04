@@ -99,6 +99,11 @@ export type OwnProfile = {
    * picks none and her profile shows one line instead of weekend chips.
    */
   isHost: boolean
+  /**
+   * An admin who hid her profile from members (`accounts.hidden`, Einstellungen):
+   * her profile tab says so. Always false for a member.
+   */
+  isHidden: boolean
 }
 
 /** The keys `complete_profile()` names when something required is missing. */
@@ -517,12 +522,17 @@ export function createProfile(client: SupabaseClient) {
       if (!id) return failed(translateProfileError('not_signed_in'))
       // The date of birth is outside the table's select grant (members see ages
       // only), so hers comes back through its own function, at the same time;
-      // so does whether she is the host (her own account row), who needs no weekend.
+      // so does whether she is the host (her own account row), who needs no weekend,
+      // and whether she hid her profile from members (an admin's switch).
       const [{ data, error }, birthDate, account] = await Promise.all([
         client.from('profiles').select(PROFILE_COLUMNS).eq('id', id).single<ProfileRow>(),
         // A read: GET, like the table's, so it goes through wherever reads do.
         client.rpc('own_birth_date', undefined, { get: true }),
-        client.from('accounts').select('is_host').eq('id', id).maybeSingle<{ is_host: boolean }>(),
+        client
+          .from('accounts')
+          .select('is_host, hidden')
+          .eq('id', id)
+          .maybeSingle<{ is_host: boolean; hidden: boolean }>(),
       ])
       if (error || !data) return failed(translateProfileError(error?.message ?? ''))
       if (birthDate.error) return failed(translateProfileError(birthDate.error.message))
@@ -551,6 +561,7 @@ export function createProfile(client: SupabaseClient) {
         completedAt: data.completed_at,
         isComplete: data.completed_at != null,
         isHost: account.data?.is_host === true,
+        isHidden: account.data?.hidden === true,
       })
     },
 

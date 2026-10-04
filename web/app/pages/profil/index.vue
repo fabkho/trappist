@@ -64,6 +64,17 @@ const genres = computed(() => genreNames(p.value?.genres ?? [], p.value?.genreOt
         :edit-to="p.isComplete ? '/profil/bearbeiten' : undefined"
       />
 
+      <!-- An admin who hid her profile (Einstellungen): members do not see her. -->
+      <NuxtLink
+        v-if="p.isHidden"
+        to="/profil/einstellungen"
+        class="inline-flex min-h-(--size-touch) items-center gap-xs self-center rounded-pill px-md text-caption text-ink-muted focus-visible:outline-2 focus-visible:outline-accent"
+        data-testid="profile.hidden"
+      >
+        <SettingsIcon name="eyeOff" size="sm" />
+        {{ shell.profile.hidden }}
+      </NuxtLink>
+
       <div v-if="refusal" class="flex flex-col gap-xs" data-testid="profile.refusal">
         <ErrorBanner data-testid="profile.refusalSentence">{{ refusal.error }}</ErrorBanner>
         <div class="flex items-center gap-md">
