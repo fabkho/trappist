@@ -16,7 +16,7 @@ Einen Datenschutzbeauftragten gibt es nicht; dazu sind wir nicht verpflichtet. B
 ## Welche Daten wir speichern
 
 - **Dein Konto:** deine E-Mail-Adresse, der Einladungscode, mit dem du dich angemeldet hast, wann du der Datenschutzerklärung zugestimmt hast und deine Rolle (Mitglied oder Organisatorin).
-- **Dein Profil:** dein Name, dein Geburtsjahr (die App zeigt nur dein Alter), deine Stadt mit ihrem Mittelpunkt, deine Wochenenden, deine Lieblingsgenres, deine Bücher, dein Text „Über mich“ und, wenn du eins hochlädst, dein Foto.
+- **Dein Profil:** dein Name, dein Geburtsdatum (die anderen Mitglieder sehen nur dein Alter), deine Stadt mit ihrem Mittelpunkt, deine Wochenenden, deine Lieblingsgenres, deine Bücher, dein Text „Über mich“ und, wenn du eins hochlädst, dein Foto.
 - **Verbindungen und Nachrichten:** wen du angefragt hast und wer dich, wer verbunden ist, eure Nachrichten und wann sie gelesen wurden.
 - **Deine Telefonnummer**, nur wenn du sie in einem Chat teilst. Sie steht nie in deinem Profil.
 - **Sicherheit:** wen du blockiert hast, und Meldungen, die du über andere Mitglieder schickst.
@@ -26,13 +26,14 @@ Deinen genauen Standort speichert die App nicht. Auf der Karte stehst du am Mitt
 
 ## Wofür und auf welcher Grundlage
 
-Wir verarbeiten deine Daten, damit die App funktioniert: damit du dich anmelden kannst, die anderen Mitglieder dich auf der Karte finden, ihr euch verbinden und schreiben könnt (Art. 6 Abs. 1 lit. b DSGVO, die Nutzung der App). Dein Geburtsjahr, deine Stadt und dein Foto gibst du freiwillig an, mit deiner Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Meldungen und Sperren verarbeiten wir, um die Gemeinschaft zu schützen (Art. 6 Abs. 1 lit. f DSGVO).
+Wir verarbeiten deine Daten, damit die App funktioniert: damit du dich anmelden kannst, die anderen Mitglieder dich auf der Karte finden, ihr euch verbinden und schreiben könnt, und damit die Orga dir zum Geburtstag gratulieren kann (Art. 6 Abs. 1 lit. b DSGVO, die Nutzung der App). Dein Foto gibst du freiwillig an, mit deiner Einwilligung (Art. 6 Abs. 1 lit. a DSGVO); ebenso die Benachrichtigungen auf deinen Geräten. Meldungen und Sperren verarbeiten wir, um die Gemeinschaft zu schützen (Art. 6 Abs. 1 lit. f DSGVO).
 
 ## Wer deine Daten sieht
 
-- **Andere Mitglieder** sehen dein Profil erst, wenn ihr eigenes vollständig ist. Sie sehen dein Alter statt deines Geburtsjahres, nie deine E-Mail-Adresse.
+- **Andere Mitglieder** sehen dein Profil erst, wenn ihr eigenes vollständig ist. Sie sehen dein Alter statt deines Geburtsdatums, nie deine E-Mail-Adresse.
 - **Nachrichten** lesen nur ihr beide. Eine geteilte Nummer sieht nur das Mitglied, mit dem du sie teilst.
-- **Die Organisatorin** liest Meldungen über Mitglieder. Deine Nachrichten und deine Benachrichtigungs-Einstellungen liest sie nicht.
+- **Die Orga** (Nina Gülpen und der technische Betreuer) sieht in der App, was sie für die Gemeinschaft braucht: deine E-Mail-Adresse, dein Geburtsdatum (für die Geburtstage), wann und mit welchem Einladungscode du dazugekommen bist, wann du der Datenschutzerklärung zugestimmt hast, dein Profil und ob es vollständig ist, und Meldungen über Mitglieder. Deine Nachrichten (außer denen an sie selbst), deine Telefonnummer und deine Benachrichtigungs-Einstellungen sieht sie nicht.
+- **Die Gastgeberin** (Nina Gülpen) kann dir auch ohne Verbindung schreiben, zum Beispiel zum Geburtstag.
 - **Der technische Betreuer** kann technisch auf die Datenbank zugreifen. Er sieht deine Daten nur, soweit es für den Betrieb, eine Fehlerbehebung oder die Sicherheit der App nötig ist, und gibt sie nicht weiter.
 - **Niemand sonst.** Wir verkaufen keine Daten und zeigen keine Werbung.
 
@@ -72,7 +73,7 @@ Die App benutzt keine Analyse-Werkzeuge, keine Werbe-Cookies und kein Tracking. 
 
 ## Wie lange wir Daten speichern
 
-Solange du dein Konto hast. Löschst du es, löschen wir dein Konto, dein Profil, dein Foto, deine Bücher, Verbindungen, Anfragen, Sperren, deine Telefonnummer, deine Einstellungen und die Push-Adressen deiner Geräte sofort. Deine Nachrichten bleiben bei den Mitgliedern, denen du geschrieben hast, ohne deinen Namen: Dort steht dann „Gelöschtes Mitglied“. Eine Nummer, die du geteilt hast, wird entfernt. Meldungen, die du geschickt hast, bleiben ohne deinen Namen für die Organisatorin erhalten. Eine angefangene Anmeldung, die nie bestätigt wurde, löschen wir nach einem Tag.
+Solange du dein Konto hast. Löschst du es, löschen wir dein Konto, dein Profil, dein Foto, deine Bücher, Verbindungen, Anfragen, Sperren, deine Telefonnummer, deine Einstellungen und die Push-Adressen deiner Geräte sofort. Deine Nachrichten bleiben bei den Mitgliedern, denen du geschrieben hast, ohne deinen Namen: Dort steht dann „Gelöschtes Mitglied“. Eine Nummer, die du geteilt hast, wird entfernt. Meldungen, die du geschickt hast, bleiben ohne deinen Namen für die Orga erhalten. Wurde dein Konto gesperrt, bleibt deine E-Mail-Adresse auch nach dem Löschen auf einer Sperrliste, damit sie sich nicht neu anmelden kann, und die Sperre steht mit deinem Namen im Protokoll der Orga. Eine angefangene Anmeldung, die nie bestätigt wurde, löschen wir nach einem Tag.
 
 ## Deine Rechte
 
