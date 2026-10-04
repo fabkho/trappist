@@ -35,9 +35,11 @@ export default defineNuxtConfig({
 
   // Filled from NUXT_PUBLIC_SUPABASE_URL / NUXT_PUBLIC_SUPABASE_ANON_KEY and
   // NUXT_PUBLIC_GEOAPIFY_KEY (.env). Without the Geoapify key the city search
-  // falls back to Photon (slow, but it works).
+  // falls back to Photon (slow, but it works). NUXT_PUBLIC_VAPID_PUBLIC_KEY is
+  // the public half of the Web Push key pair (#18); without it the app offers
+  // no push notifications at all.
   runtimeConfig: {
-    public: { supabaseUrl: '', supabaseAnonKey: '', geoapifyKey: '' },
+    public: { supabaseUrl: '', supabaseAnonKey: '', geoapifyKey: '', vapidPublicKey: '' },
   },
 
   // Installable from the home screen; required for Web Push on iOS (16.4+).
@@ -62,6 +64,10 @@ export default defineNuxtConfig({
       // The module's defaults only picked up the build-meta JSON under `nuxt generate`;
       // the app shell, chunks and fonts have to be listed to be precached.
       globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+      // Web Push (#18): the `push` and `notificationclick` listeners, a static
+      // script next to the generated worker (public/push-sw.js). generateSW
+      // stays; its precache is untouched.
+      importScripts: ['/push-sw.js'],
     },
     devOptions: { enabled: false },
   },

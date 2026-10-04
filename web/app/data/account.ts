@@ -75,6 +75,8 @@ export type DataExport = {
   phone: string | null
   blocks: Array<{ member_id: string; member_name: string | null; created_at: string }>
   notification_prefs: { requests: boolean; messages: boolean; accepts: boolean; updated_at: string | null }
+  /** The devices she gets push notifications on (#18): when added, last confirmed, which browser. Never the address or keys. */
+  push_devices: Array<{ created_at: string; last_used_at: string; user_agent: string | null }>
 }
 
 /** The export, ready to offer as a download: the document, its text and a file name. */

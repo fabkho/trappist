@@ -479,3 +479,16 @@ select v.id, m.sender, m.kind, m.body, m.client_id, now() - m.age
    and v.member_a = least(pg_temp.seed_id(1), pg_temp.seed_id(14))
    and v.member_b = greatest(pg_temp.seed_id(1), pg_temp.seed_id(14))
    and not exists (select 1 from public.messages x where x.conversation_id = v.id and x.kind = m.kind);
+
+-- ------------------------------------------------- Web Push (#18), local
+
+-- Where the database hands push events over: the Edge Function `push` through
+-- the stack's API gateway (as seen from the database container), and the
+-- shared secret it checks. Local values only, nothing secret about them; the
+-- function gets the same secret from `supabase functions serve --env-file`
+-- (README, "Push notifications locally"). Production has its own (README,
+-- "Production: enabling push").
+select vault.create_secret('http://kong:8000/functions/v1/push', 'push_function_url')
+ where not exists (select 1 from vault.secrets where name = 'push_function_url');
+select vault.create_secret('local-push-webhook-secret', 'push_webhook_secret')
+ where not exists (select 1 from vault.secrets where name = 'push_webhook_secret');

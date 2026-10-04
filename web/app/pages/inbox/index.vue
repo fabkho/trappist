@@ -90,6 +90,8 @@ function pin(element: Element) {
 
       <div v-else-if="content" class="flex flex-col gap-md">
         <ErrorBanner v-if="store.actionError" data-testid="inbox.actionError">{{ store.actionError }}</ErrorBanner>
+        <!-- Push notifications, asked once after her first request or message (#18). -->
+        <InboxPushPrompt />
 
         <TransitionGroup tag="div" name="inbox-block" @before-leave="pin" class="relative flex flex-col gap-md" data-testid="inbox.content">
           <InboxSummary

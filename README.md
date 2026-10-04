@@ -30,6 +30,36 @@ reads the six-digit sign-in codes out of Mailpit.
 `pnpm build` runs `nuxt generate` into `.output/public` locally; on Cloudflare Pages the build writes
 `web/dist`, which is what Pages serves (see [Production](#production)).
 
+### Push notifications locally
+
+Web Push (#18) is sent by the Edge Function `supabase/functions/push`, which the database calls through pg_net
+for every push event (`supabase/seed.sql` puts the local address `http://kong:8000/functions/v1/push` and the
+local secret `local-push-webhook-secret` into Vault; on a stack set up before, the delivery test adds them).
+The function needs a VAPID key pair and the secret, given to `functions serve` from a file outside the repo
+(never a file called `.env`):
+
+```sh
+npx web-push generate-vapid-keys --json        # once; a pair for your machine only
+cat > /tmp/trappist-push-local-secrets <<'SECRETS'
+VAPID_PUBLIC_KEY=<publicKey from above>
+VAPID_PRIVATE_KEY=<privateKey from above>
+VAPID_SUBJECT=mailto:keepupwithnina@web.de
+PUSH_WEBHOOK_SECRET=local-push-webhook-secret
+PUSH_EXTRA_ENDPOINT_HOSTS=host.docker.internal
+SECRETS
+supabase functions serve --env-file /tmp/trappist-push-local-secrets   # repo root; Ctrl-C stops it
+```
+
+`PUSH_EXTRA_ENDPOINT_HOSTS` lets the function post to the delivery test's capture server on this machine;
+otherwise it sends only to Apple's, Google's and Mozilla's push services. With the function served,
+`pnpm test` also runs `tests/push-delivery.test.ts`: a message sent through the app's RPC arrives at a local
+"device", is decrypted and checked (first name, no text), and a 410 deletes the subscription. Without it that
+file is skipped and says so. For the app, put the public key in `web/.env` as `NUXT_PUBLIC_VAPID_PUBLIC_KEY`
+(empty: no push UI). The Playwright flows use the development key
+`BMNun7aR1NjIFUBW1DtHaW0M3jPuixLPUONC0-BpAke6gcRApY1sn6dlM8-oxjpcnRBVDneTf8U7I12nFh8LSF0` (public, local only;
+its private half was never committed) and stand in for the browser's push side. A real phone needs HTTPS: test
+on a Pages preview against production, see below.
+
 ### Design tokens
 
 `design/tokens.json` is the single source for colors, spacing, radii, type and motion. After editing
@@ -100,11 +130,33 @@ Live at **https://app.bookretreats-with-nina.com** since 2026-10-03 (#29), set u
 **Pages build settings:** root `web`, command `pnpm build`, output `dist` (Nitro's Cloudflare Pages
 preset writes there on Pages, not to `.output/public`), no Wrangler config. Environment variables,
 the same for Production and Preview: `NODE_VERSION=24`, `NUXT_PUBLIC_SUPABASE_URL`,
-`NUXT_PUBLIC_SUPABASE_ANON_KEY`, `NUXT_PUBLIC_GEOAPIFY_KEY`. All three are public by design (they ship
+`NUXT_PUBLIC_SUPABASE_ANON_KEY`, `NUXT_PUBLIC_GEOAPIFY_KEY`, and once push is enabled (below)
+`NUXT_PUBLIC_VAPID_PUBLIC_KEY`. All of them are public by design (they ship
 in the bundle): the database is protected by RLS and the RPCs' own checks, the Geoapify key by its
 allowed origins (`https://app.bookretreats-with-nina.com`, `^https://([a-z0-9-]+\.)?trappist\.pages\.dev$`,
 `http://localhost:3002`). **Previews talk to the production database**, as Libellus's do: sign in
 there with your own account only.
+
+**Production: enabling push** (#18). Until these are done the app shows no push UI and the database posts
+nothing; they can be done in any order, push works once all are in:
+
+1. Generate the VAPID pair yourself, on your machine: `npx web-push generate-vapid-keys`. The private key
+   goes nowhere but the next step (not into the repo, not into a chat, not to an agent).
+2. Function secrets (you type the private key):
+   `supabase secrets set --project-ref mtgmjgogkmjhsdzsuegl VAPID_PRIVATE_KEY=… VAPID_PUBLIC_KEY=… VAPID_SUBJECT=mailto:keepupwithnina@web.de PUSH_WEBHOOK_SECRET=…`
+   where `PUSH_WEBHOOK_SECRET` is a fresh random value (`openssl rand -hex 32`).
+3. `supabase db push` (the migration `20261220120000_web_push.sql`: tables, triggers, pg_net, the daily sweep).
+4. `supabase functions deploy push --project-ref mtgmjgogkmjhsdzsuegl` (`verify_jwt = false` comes from
+   `supabase/config.toml`; the function checks the secret instead).
+5. The two Vault values, in the SQL editor (the same secret as in step 2):
+   ```sql
+   select vault.create_secret('https://mtgmjgogkmjhsdzsuegl.supabase.co/functions/v1/push', 'push_function_url');
+   select vault.create_secret('<the PUSH_WEBHOOK_SECRET>', 'push_webhook_secret');
+   ```
+6. Cloudflare Pages, Production and Preview: `NUXT_PUBLIC_VAPID_PUBLIC_KEY=<the public key>`, then redeploy.
+7. Test on a real iPhone (the app installed from the home screen, iOS 16.4+) and an Android phone: Einstellungen →
+   "Benachrichtigungen aktivieren", then have a second account write, ask and accept. `select kind, sent_at, error
+   from push_events order by created_at desc limit 10` shows what was sent.
 
 **Migrations** are pushed by hand, never by CI, and never with the seed:
 

@@ -2,6 +2,8 @@
 import { settings } from '~/copy/settings'
 import { LEGAL_SLUGS, legalPath } from '~/content/legal'
 import { NOTIFICATION_KINDS, type NotificationKind } from '~/data/notifications'
+import { push as pushCopy } from '~/copy/push'
+import { usePushStore } from '~/stores/push'
 import { useSessionStore } from '~/stores/session'
 import { useSettingsStore } from '~/stores/settings'
 
@@ -16,9 +18,11 @@ useHead({ title: settings.title })
 
 const session = useSessionStore()
 const store = useSettingsStore()
+const push = usePushStore()
 
 onMounted(() => {
   void store.loadPrefs()
+  void push.refresh()
   // The legal pages load with this one, so they open offline even on a device
   // whose service worker has not cached the app yet (and in dev, where there is none).
   for (const slug of LEGAL_SLUGS) void preloadRouteComponents(legalPath(slug))
@@ -67,6 +71,9 @@ const linkClass = `${rowClass} focus-visible:outline-2 focus-visible:-outline-of
       <section class="flex flex-col gap-sm" data-testid="settings.notifications" :data-status="store.prefsStatus">
         <SectionLabel>{{ settings.notifications.heading }}</SectionLabel>
 
+        <!-- Push on this device (#18), above the switches. -->
+        <SettingsPushDevice />
+
         <div v-if="store.prefsStatus === 'error'" class="flex flex-col gap-sm">
           <ErrorBanner data-testid="settings.prefsError">{{ settings.notifications.loadFailed }}</ErrorBanner>
           <AppButton tone="secondary" data-testid="settings.prefsRetry" @click="store.loadPrefs()">
@@ -106,7 +113,9 @@ const linkClass = `${rowClass} focus-visible:outline-2 focus-visible:-outline-of
         <p v-if="failedSentence" class="text-caption text-error" role="alert" data-testid="settings.prefFailed">
           {{ failedSentence }}
         </p>
-        <p class="text-caption text-ink-faint" data-testid="settings.pushHint">{{ settings.notifications.hint }}</p>
+        <p class="text-caption text-ink-faint" data-testid="settings.pushHint">
+          {{ push.configured ? pushCopy.hintOn : settings.notifications.hint }}
+        </p>
       </section>
 
       <!-- Konto -->

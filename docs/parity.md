@@ -386,6 +386,13 @@ the inbox store: filled from `inbox_summary` on entering the tabs, on every rout
 app returns to the foreground and every 15 s; the Inbox page's own reads and optimistic answers keep them current
 while it is open (accepting, declining drop the waiting count at once). So the dot drops after she has read a chat
 when she moves on, and when she comes back to `/inbox`.
+Push prompt (#18): one card at the top of the content, above the tiles (an `accent` tile, never a dialog): a bell,
+"Benachrichtigungen einschalten?" (`body`, semibold), "Dann erfährst du gleich, wenn dir jemand antwortet, auch wenn die
+App zu ist.", primary "Benachrichtigungen aktivieren" (the browser asks → the card goes, whatever she answers) and
+tertiary "Nicht jetzt" (the card goes for good on this device). It appears only after a meaningful moment — her first
+connect request or message sent from this device (never on first launch) — once per device and member
+(`trappist.pushPrompt.<id>` in localStorage), and only while push is possible here and off (device state `off`; never
+on an iPhone in Safari, never when blocked or already on).
 Live updates: the store's `applyEvent(event)` takes the events of `data/realtime.ts` — `message.new` patches the row
 (preview, time, unread +1 unless it is hers or the system line) and moves it to the top, `message.read` by herself
 zeroes the count, `inbox.changed` reads the inbox again; an unknown conversation reads it again; `resync()` after a
@@ -413,9 +420,11 @@ IDs: `locked.inbox`, `locked.missing`, `locked.finish`, `inbox.skeleton`, `inbox
 `inbox.withdrawConfirm`, `inbox.conversations`, `inbox.noConversations`, `inbox.conversation`
 (`data-conversation-id`, `data-member-id`, `data-unread`, `data-departed`), `inbox.conversationLink`,
 `inbox.conversationAvatar` (with `avatar.departed` inside for a departed member),
-`inbox.conversationName`, `inbox.conversationTime`, `inbox.conversationPreview`, `inbox.unreadBadge`, `tabs.inboxDot`
+`inbox.conversationName`, `inbox.conversationTime`, `inbox.conversationPreview`, `inbox.unreadBadge`, `tabs.inboxDot`,
+`inbox.pushPrompt`, `inbox.pushPromptEnable`, `inbox.pushPromptDismiss`, `inbox.pushPromptError`
 Flow: `web/e2e/inbox.spec.ts` (empty, only requests, accept, decline with a second device, withdraw, sheet, order and
-unread and dot, tap on a tile), `web/e2e/shell.spec.ts` (locked), `web/e2e/settings.spec.ts` (a departed member);
+unread and dot, tap on a tile), `web/e2e/shell.spec.ts` (locked), `web/e2e/settings.spec.ts` (a departed member),
+`web/e2e/push.spec.ts` (the push prompt after a first message / request, "Nicht jetzt" for good, never in Safari);
 `web/tests/inbox-time.test.ts` (the time column)
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -674,8 +683,24 @@ Benachrichtigungen:
   stored) is taken for the switches with no tap on its way; a tap's own answer counts only if it answers her latest
   tap. Refused (offline): the switch goes back to what the database has and under the card in `error`:
   "„<Label>“ konnte nicht gespeichert werden. Bitte versuch es noch einmal." The next tap clears it.
-- under the card, quiet (`caption`, `inkFaint`): "Push-Benachrichtigungen kommen mit dem nächsten Update. Was du hier
-  einstellst, gilt dann schon." (Web Push is #18; it reads these switches before it sends.)
+- under the card, quiet (`caption`, `inkFaint`): "Die Schalter gelten für alle Geräte, auf denen du Benachrichtigungen
+  eingeschaltet hast." Without a VAPID key in the app (`NUXT_PUBLIC_VAPID_PUBLIC_KEY` empty) the device card below is
+  not shown and the line stays "Push-Benachrichtigungen kommen mit dem nächsten Update. Was du hier einstellst, gilt dann
+  schon." The push function reads these switches before it sends (#18).
+- above the switches, its own card: push on **this device** (#18; `stores/push.ts`, `data/push.ts`), a bell, "Auf
+  diesem Gerät" and one `caption` line (`inkMuted`) for the state, then the state's one action:
+  | State (`settings.push` `data-state`) | Line | Action |
+  |---|---|---|
+  | `loading` | a grey pill | — |
+  | `install` (iPhone/iPad, not opened from the home screen) | "Auf dem iPhone geht das nur in der App vom Home-Bildschirm." and under it "Öffne Trappist in Safari, tippe auf „Teilen“ und dann auf „Zum Home-Bildschirm“. In der App schaltest du Benachrichtigungen dann hier ein." | — |
+  | `unsupported` | "Dieser Browser kann keine Benachrichtigungen empfangen." | — |
+  | `off` | "Erfahre gleich, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn die App zu ist." | primary "Benachrichtigungen aktivieren" → the browser asks (only ever from this tap or the Inbox card) → `on`, or `blocked` on a "no" |
+  | `blocked` (the browser's permission is "denied") | "Benachrichtigungen sind für Trappist in den Einstellungen ausgeschaltet." and under it, on an iPhone/iPad "Erlauben kannst du sie wieder in den Einstellungen deines iPhones unter „Mitteilungen“ › „Trappist“.", elsewhere "Erlauben kannst du sie wieder in den Einstellungen deines Browsers: Tippe auf das Symbol links neben der Adresse und dann auf „Berechtigungen“ › „Benachrichtigungen“." | — |
+  | `on` (subscribed, for her, on this device) | "Benachrichtigungen sind an." | tertiary "Auf diesem Gerät ausschalten" → the subscription is deleted (database and browser) → `off` |
+  A failure (no connection, no service worker yet: "Benachrichtigungen gehen erst, wenn die App einmal ganz geladen ist.
+  Bitte öffne sie neu und versuch es noch einmal.", the browser refused: "Benachrichtigungen ließen sich nicht
+  einschalten. Bitte versuch es noch einmal.") shows under the action in `error`. The state is read again when the screen
+  opens and when the app comes back to the foreground. Native: the same card over APNs/FCM device tokens.
 Konto:
 - "E-Mail" with the address she signed in with (shown, not editable)
 - "Profil bearbeiten" → `/profil/bearbeiten`
@@ -689,17 +714,47 @@ Konto:
   member's address. A native app hands the same JSON to the share sheet.
 Rechtliches: "Datenschutz" (lock), "Nutzungsbedingungen" (document), "Impressum" (book) → `/rechtliches/<slug>` in
 the app. They load with this screen (`preloadRouteComponents`), so they open even without a connection.
-"Abmelden" (tertiary) → the session ends, the profile store is emptied → `/sign-in`. Signed out anywhere else
+"Abmelden" (tertiary) → this device's push subscription is deleted first (database, then the browser's), then the
+session ends, the profile store is emptied → `/sign-in`. Signed out anywhere else
 (expired token, another tab) → `/sign-in` as well.
 At the foot, alone, in `error` (docs/DESIGN.md §6): "Konto löschen", under it "Dein Profil und alles, was dazugehört,
 wird endgültig gelöscht." → `/profil/konto-loeschen`.
-IDs: `shell.back`, `settings.notifications` (`data-status` = `idle` | `loading` | `ready` | `error`),
+IDs: `shell.back`, `settings.notifications` (`data-status` = `idle` | `loading` | `ready` | `error`), `settings.push`
+(`data-state` = `loading` | `install` | `unsupported` | `off` | `blocked` | `on`), `settings.pushLine`, `settings.pushHow`,
+`settings.pushEnable`, `settings.pushDisable`, `settings.pushError`,
 `settings.pref.requests`, `settings.pref.messages`, `settings.pref.accepts`, `settings.prefFailed`,
 `settings.prefsError`, `settings.prefsRetry`, `settings.pushHint`, `settings.email`, `settings.editProfile`,
 `settings.blocked`, `settings.export`, `settings.exportLine`, `settings.privacy`, `settings.terms`,
 `settings.imprint`, `settings.signOut`, `settings.deleteAccount`
 Flow: `web/e2e/settings.spec.ts` (switches persist, a refused switch, the export file), `web/e2e/shell.spec.ts`
-(sign-out)
+(sign-out), `web/e2e/push.spec.ts` (the device card in every state, on and off again, sign-out deletes the subscription)
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Push-Benachrichtigungen  (web: `public/push-sw.js`, `plugins/push.client.ts`, `stores/push.ts`, `data/push.ts`; server: `supabase/functions/push/`)
+Purpose: tell her about a new message, a request for her and her request accepted, also with the app closed (#18,
+spec 4.5). Web Push (VAPID); on iOS only in the app opened from the home screen (16.4+), after she allowed it.
+Who gets one (the database's triggers, `push_events`): a message → the other member of the conversation (not for the
+"connected" line); a request → the member asked; an accept → the member who asked. Never for a decline, a withdrawal or
+a declined request asked again, never across a block (either way) or a ban, never without a device, never when her
+switch for that kind is off (Einstellungen). Checked again when it is sent.
+What it says (German, exact; first name only, never the message text):
+| Kind | Title | Body | Tap opens | Tag (replaces) |
+|---|---|---|---|---|
+| message | "Neue Nachricht" | "<Vorname> hat dir geschrieben." | the chat, `/inbox/<conversation id>` | `chat:<conversation id>` |
+| request | "Neue Anfrage" | "<Vorname> möchte sich mit dir verbinden." | `/inbox` | `request` |
+| accept | "Anfrage angenommen" | "<Vorname> hat deine Anfrage angenommen." | the chat the accept opened | `chat:<conversation id>` |
+A name the database no longer has reads "Ein Mitglied". Icon: the app icon; badge (Android's status bar): the
+app's mark in white on transparent (`public/badge-96.png`). Anything unreadable still shows
+"Trappist" / "Es gibt Neues für dich." (`/inbox`): Safari drops a web app that receives a push without showing one.
+Tap: an open window of the app is focused and taken to the address by the app's router (no reload); with none open,
+the app opens there. Addresses outside the app are never opened (→ `/inbox`).
+Device: switched on in Einstellungen or from the Inbox card (above); confirmed on every start while she is signed in
+(a new subscription the browser made is saved, the old address forgotten); deleted on "Auf diesem Gerät ausschalten",
+on sign-out (before the session goes) and with the account. Another member signing in on the same device starts with
+it off; switching it on moves the device to her.
+Native: APNs/FCM device tokens instead of Web Push subscriptions, the same copy, tags (thread identifiers) and taps.
+Flow: `web/tests/push-delivery.test.ts` (the server path end to end), `web/tests/push-sw.test.ts`,
+`web/tests/push-payload.test.ts`, `web/tests/push.test.ts`, `web/e2e/push.spec.ts`; pgTAP `supabase/tests/push_test.sql`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Konto löschen  (web: `app/pages/profil/konto-loeschen.vue`, `stores/settings.ts`, `data/account.ts`)

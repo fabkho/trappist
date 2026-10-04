@@ -1,0 +1,35 @@
+/**
+ * Push notifications on this device (#18): the row in Einstellungen and the
+ * one gentle prompt in the Inbox. German, "du" (docs/DESIGN.md §9). What the
+ * notifications themselves say is the push function's
+ * (supabase/functions/push/payload.ts); docs/parity.md lists both.
+ */
+export const push = {
+  device: {
+    title: 'Auf diesem Gerät',
+    on: 'Benachrichtigungen sind an.',
+    off: 'Erfahre gleich, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn die App zu ist.',
+    enable: 'Benachrichtigungen aktivieren',
+    disable: 'Auf diesem Gerät ausschalten',
+    install: 'Auf dem iPhone geht das nur in der App vom Home-Bildschirm.',
+    installHow:
+      'Öffne Trappist in Safari, tippe auf „Teilen“ und dann auf „Zum Home-Bildschirm“. In der App schaltest du Benachrichtigungen dann hier ein.',
+    unsupported: 'Dieser Browser kann keine Benachrichtigungen empfangen.',
+    blocked: 'Benachrichtigungen sind für Trappist in den Einstellungen ausgeschaltet.',
+    blockedHowIos: 'Erlauben kannst du sie wieder in den Einstellungen deines iPhones unter „Mitteilungen“ › „Trappist“.',
+    blockedHowOther:
+      'Erlauben kannst du sie wieder in den Einstellungen deines Browsers: Tippe auf das Symbol links neben der Adresse und dann auf „Berechtigungen“ › „Benachrichtigungen“.',
+    loading: 'Benachrichtigungen auf diesem Gerät',
+  },
+
+  /** Under the three switches. */
+  hintOn: 'Die Schalter gelten für alle Geräte, auf denen du Benachrichtigungen eingeschaltet hast.',
+
+  /** The card in the Inbox after her first request or message. */
+  prompt: {
+    title: 'Benachrichtigungen einschalten?',
+    text: 'Dann erfährst du gleich, wenn dir jemand antwortet, auch wenn die App zu ist.',
+    enable: 'Benachrichtigungen aktivieren',
+    dismiss: 'Nicht jetzt',
+  },
+} as const

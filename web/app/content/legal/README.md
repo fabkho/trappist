@@ -21,8 +21,9 @@ still has one). Owner's decisions:
 - **Liability clause** in the Nutzungsbedingungen: kept as written (standard wording), no legal review.
 - **Supervisory authority:** LDI NRW (Heinsberg is in NRW).
 
-If any of the processors below changes (or push notifications arrive, #18), the Datenschutz changes
-with it, with a new `updated` date in `index.ts`.
+If any of the processors below changes, the Datenschutz changes with it, with a new `updated` date in
+`index.ts`. Push notifications (#18) arrived on 2026-10-03: the section "Push-Benachrichtigungen" and the
+sources below.
 
 ## Third parties named in the Datenschutz: checked 2026-10-03
 
@@ -57,6 +58,32 @@ Each statement was read on the provider's own page.
   covers self-serve plans; EU-U.S. DPF certified (https://www.cloudflare.com/privacypolicy/), the DPA
   falls back to the SCCs (Module Two) should that lapse. Visitor metadata: mostly IP addresses, kept
   for a limited time (https://www.cloudflare.com/trust-hub/gdpr/).
+- **Push services** (#18, checked 2026-10-03). Which service a browser uses, its operator and what it
+  sees. Not confirmed on the providers' own pages, so not claimed in the text: the exact Apple host
+  `web.push.apple.com` (Apple documents `*.push.apple.com`), what Apple stores and for how long, a push
+  section in Chrome's or Firefox's current privacy notices.
+  - **Apple:** Web Push on iOS/iPadOS uses APNs ("Web Push on iOS and iPadOS uses the same Apple Push
+    Notification service that powers native push on all Apple devices",
+    https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/); endpoints under
+    `https://*.push.apple.com`, and "Safari doesn't support invisible push notifications … If you don't,
+    Safari revokes the push notification permission for your site"
+    (https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers).
+    EEA data controlled by Apple Distribution International Limited, Ireland (https://www.apple.com/legal/privacy/en-ww/).
+  - **Google:** Chrome's Web Push goes through Firebase Cloud Messaging, origin `fcm.googleapis.com`
+    (https://developer.chrome.com/blog/web-push-interop-wins); FCM stores an undelivered message at most
+    for its lifespan, 0 to 28 days (https://firebase.google.com/docs/cloud-messaging/customize-messages/setting-message-lifespan;
+    the function asks for one day, `TTL: 86400`). EEA services: Google Ireland Limited
+    (https://policies.google.com/privacy).
+  - **Mozilla:** Firefox's push service is Autopush, endpoints `https://updates.push.services.mozilla.com/…`
+    (https://mozilla-services.github.io/autopush-rs/http.html), operated by Mozilla Corporation
+    (https://www.mozilla.org/en-US/privacy/firefox/). Firefox for Android relays through Firebase Cloud
+    Messaging (https://firefox-source-docs.mozilla.org/dom/push/index.html), hence "leitet über Google weiter".
+  - **Encryption:** RFC 8291 "provides confidentiality and integrity for messages sent from an application
+    server to a user agent"; §7: "The timing and length of communication cannot be hidden from the push
+    service" (https://www.rfc-editor.org/rfc/rfc8291). RFC 8030 §5.2: TTL "suggests how long a push message
+    is retained by the push service" (https://www.rfc-editor.org/rfc/rfc8030).
+  - The function sends only to these three services' hosts (`supabase/functions/push/payload.ts`); Edge's
+    Windows push service is not used, so it is not named.
 - **LDI NRW**: Landesbeauftragte für Datenschutz und Informationsfreiheit Nordrhein-Westfalen,
   Kavalleriestraße 2–4, 40213 Düsseldorf (https://www.ldi.nrw.de/impressum).
 

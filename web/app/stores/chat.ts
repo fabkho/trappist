@@ -19,6 +19,7 @@ import {
   type QueueSnapshot,
 } from '~/data/saveQueue'
 import { compareCreated } from '~/components/chat/timeline'
+import { usePushStore } from '~/stores/push'
 import { useRealtimeStore } from '~/stores/realtime'
 import { useSessionStore } from '~/stores/session'
 
@@ -466,6 +467,8 @@ export const useChatStore = defineStore('chat', () => {
         : await repo.chat.send(job.conversationId, job.body, job.clientId)
     if (result.error === null) {
       receive(result.data)
+      // Her message went out: the moment to offer push notifications (#18).
+      usePushStore().noteMoment()
       return { ok: true }
     }
     if (delivered(job)) return { ok: true }

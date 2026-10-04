@@ -560,6 +560,30 @@ All on until she turns one off (`updatedAt` null while she never did). Labels in
 Anfragen. Private to her: no member and no admin reads them; Web Push (#18) asks the table before it
 sends.
 
+## `createPush(client, { publicKey, platform, storage, memberId })` — push on this device (#18)
+
+```ts
+const push = createPush(useBackend()!, {
+  publicKey: config.public.vapidPublicKey,   // empty → 'unconfigured', nothing shown
+  platform: browserPushPlatform(),           // tests pass a stand-in (tests/support/push.ts)
+  storage: window.localStorage,              // remembers per member that she switched it on here
+  memberId,
+})
+
+state(): Promise<PushState>            // 'unconfigured' | 'install' | 'unsupported' | 'blocked' | 'off' | 'on'; asks nothing
+enable(): Promise<Loaded<PushState>>   // only from a tap: asks, subscribes (VAPID key), save_push_subscription
+disable(): Promise<Loaded<PushState>>  // delete_push_subscription + the browser's unsubscribe()
+signOut(): Promise<void>               // the same before the session goes; never fails the sign-out
+                                       // (deleting the account signs out too: the rows went with it, the browser forgets)
+resync(): Promise<PushState>           // every start: confirm, renew a dropped subscription, forget an old address
+```
+
+`install` is an iPhone or iPad outside the home-screen app (`isIos`, `isStandalone`): Safari has push only
+there. `blocked` is the browser's "denied"; only its settings undo it. A "no" to the question is `blocked`,
+not an error. The device is one row per endpoint: another member switching it on on the same browser takes
+it over. The notifications themselves (copy, tags, where a tap leads) are the push function's
+(`supabase/functions/push/payload.ts`) and the service worker's (`public/push-sw.js`).
+
 ## `initialsAvatar(userId, name)`
 
 `{ initials: 'IT', fill: 'avatar3' }`: first and last initial, uppercased; `fill` is one of the six

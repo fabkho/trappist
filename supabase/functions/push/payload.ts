@@ -1,0 +1,142 @@
+// What a push says, and to whom it may go (#18). Plain TypeScript without
+// Deno or npm imports, so the web app's Vitest suite reads it too
+// (web/tests/push-payload.test.ts).
+//
+// The copy is German, "du", in the app's tone (docs/DESIGN.md §9). It lives
+// here, not in web/app/copy, because a deployed function cannot import the
+// app; docs/parity.md ("Push-Benachrichtigungen") records the same sentences.
+// Never the message text: the sender's first name and the kind of news only
+// (the privacy policy says so).
+
+export type PushKind = 'message' | 'request' | 'accept'
+
+/** One event as `push_delivery()` hands it to the function. */
+export type Delivery = {
+  id: string
+  kind: PushKind
+  conversation_id: string | null
+  wanted: boolean
+  actor_first_name: string | null
+  subscriptions: { id: string; endpoint: string; p256dh: string; auth: string }[]
+}
+
+/** The JSON the service worker (web/public/push-sw.js) turns into a notification. */
+export type PushPayload = {
+  kind: PushKind
+  title: string
+  body: string
+  /** Where a tap leads, inside the app. */
+  url: string
+  /** Pushes with the same tag replace each other on the device. */
+  tag: string
+}
+
+/** Said instead of a name the database no longer has. */
+export const SOMEBODY = 'Ein Mitglied'
+
+export const PUSH_COPY: Record<PushKind, { title: string; body: (name: string) => string }> = {
+  message: { title: 'Neue Nachricht', body: (name) => `${name} hat dir geschrieben.` },
+  request: { title: 'Neue Anfrage', body: (name) => `${name} möchte sich mit dir verbinden.` },
+  accept: { title: 'Anfrage angenommen', body: (name) => `${name} hat deine Anfrage angenommen.` },
+}
+
+/**
+ * The notification for one event. A message and an accept open the chat
+ * (`/inbox/<conversation id>`, the app's route) and share one tag per
+ * conversation, so a second message replaces the first; a request opens the
+ * inbox, and the newest request replaces an older one.
+ */
+export function buildPayload(d: Pick<Delivery, 'kind' | 'conversation_id' | 'actor_first_name'>): PushPayload {
+  const name = d.actor_first_name?.trim() || SOMEBODY
+  const copy = PUSH_COPY[d.kind]
+  const chat = d.kind !== 'request' && d.conversation_id ? d.conversation_id : null
+  return {
+    kind: d.kind,
+    title: copy.title,
+    body: copy.body(name),
+    url: chat ? `/inbox/${chat}` : '/inbox',
+    tag: chat ? `chat:${chat}` : d.kind,
+  }
+}
+
+/**
+ * The push services the privacy policy names (Apple, Google, Mozilla: Safari,
+ * Chrome and Android browsers, Firefox). Anything else is not sent to: a
+ * subscription is written by a member's device, and the function must not be
+ * made to post anywhere.
+ * `extraHosts` (PUSH_EXTRA_ENDPOINT_HOSTS) adds hosts for local tests, where
+ * plain http is allowed too.
+ */
+const PUSH_SERVICE_HOSTS = [
+  /^web\.push\.apple\.com$/,
+  /^[a-z0-9-]+\.push\.apple\.com$/,
+  /^fcm\.googleapis\.com$/,
+  /^android\.googleapis\.com$/,
+  /^updates\.push\.services\.mozilla\.com$/,
+  /^[a-z0-9-]+\.push\.services\.mozilla\.com$/,
+]
+
+export function endpointAllowed(endpoint: string, extraHosts: string[] = []): boolean {
+  let url: URL
+  try {
+    url = new URL(endpoint)
+  } catch {
+    return false
+  }
+  const host = url.hostname.toLowerCase()
+  if (extraHosts.includes(host)) return url.protocol === 'https:' || url.protocol === 'http:'
+  return url.protocol === 'https:' && PUSH_SERVICE_HOSTS.some((re) => re.test(host))
+}
+
+/** "a, b" → ['a', 'b'] (lowercase, blanks dropped). */
+export function parseHosts(value: string | undefined): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean)
+}
+
+/**
+ * A VAPID key pair as `npx web-push generate-vapid-keys` prints it (the public
+ * key as the raw uncompressed point, the private key as the raw scalar, both
+ * base64url) → the JWKs WebCrypto imports.
+ */
+export function vapidJwks(publicKey: string, privateKey: string): { publicKey: JsonWebKey; privateKey: JsonWebKey } {
+  const raw = fromBase64Url(publicKey)
+  if (raw.length !== 65 || raw[0] !== 4) throw new Error('VAPID_PUBLIC_KEY is not an uncompressed P-256 point')
+  const d = fromBase64Url(privateKey)
+  if (d.length !== 32) throw new Error('VAPID_PRIVATE_KEY is not a P-256 private key')
+  const x = toBase64Url(raw.slice(1, 33))
+  const y = toBase64Url(raw.slice(33, 65))
+  const base = { kty: 'EC', crv: 'P-256', x, y, ext: true }
+  return { publicKey: { ...base }, privateKey: { ...base, d: toBase64Url(d) } }
+}
+
+export function fromBase64Url(value: string): Uint8Array {
+  const b64 = value.trim().replace(/=+$/, '').replace(/-/g, '+').replace(/_/g, '/')
+  const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4)
+  const bin = atob(padded)
+  const out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+  return out
+}
+
+export function toBase64Url(bytes: Uint8Array): string {
+  let bin = ''
+  for (const b of bytes) bin += String.fromCharCode(b)
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+/** Equal strings, compared in constant time (hashes of both, so the length leaks nothing either). */
+export async function secretsMatch(given: string, expected: string): Promise<boolean> {
+  const enc = new TextEncoder()
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(given)),
+    crypto.subtle.digest('SHA-256', enc.encode(expected)),
+  ])
+  const x = new Uint8Array(a)
+  const y = new Uint8Array(b)
+  let diff = 0
+  for (let i = 0; i < x.length; i++) diff |= x[i]! ^ y[i]!
+  return diff === 0 && expected.length > 0
+}

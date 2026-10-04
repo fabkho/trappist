@@ -54,7 +54,9 @@ describe('the legal documents', () => {
 
   it('the privacy policy names what the app really uses', () => {
     const text = LEGAL_DOCUMENTS.datenschutz.markdown
-    for (const name of ['Supabase', 'Frankfurt', 'Geoapify', 'OpenFreeMap', 'Kein Tracking', 'Meine Daten exportieren', 'Konto löschen', 'Gelöschtes Mitglied']) {
+    for (const name of ['Supabase', 'Frankfurt', 'Geoapify', 'OpenFreeMap', 'Kein Tracking', 'Meine Daten exportieren', 'Konto löschen', 'Gelöschtes Mitglied',
+      // Push notifications (#18): the three push services, the encryption, how to switch it off.
+      'Push-Benachrichtigungen', 'Apple', 'Google', 'Mozilla', 'RFC 8291', 'Auf diesem Gerät ausschalten']) {
       expect(text).toContain(name)
     }
   })

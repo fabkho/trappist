@@ -10,7 +10,7 @@
 -- goes with her. The last admin cannot leave. Counts are of named rows only.
 
 begin;
-select plan(48);
+select plan(49);
 
 create schema if not exists tests;
 
@@ -97,6 +97,7 @@ select tests.connect(:'gaby_id', :'ana_id') as ga_conv \gset
 select tests.act_as(:'ana_id');
 select public.set_phone('0151 23456789');
 select public.set_notification_prefs(p_messages => false);
+select public.save_push_subscription('https://push.example.test/ana-device-deletion', repeat('B', 87), repeat('a', 22), 'Testgerät');
 select (public.send_message(:'ab_conv', 'Hallo Bea, schön dich zu sehen', gen_random_uuid())).id as ana_text \gset
 select (public.share_phone(:'ab_conv', gen_random_uuid())).id as ana_phone \gset
 select public.request_connection(:'dora_id') as ad_conn \gset
@@ -161,6 +162,8 @@ select is((select count(*)::int from public.blocks where :'ana_id' in (blocker_i
 select is((select count(*)::int from public.member_phones where profile_id = :'ana_id'), 0, 'her phone');
 select is((select count(*)::int from public.notification_prefs where profile_id = :'ana_id'), 0,
   'her notification settings');
+select is((select count(*)::int from public.push_subscriptions where profile_id = :'ana_id'), 0,
+  'and the devices she got push notifications on');
 select is((select count(*)::int from public.reports where reported_id = :'ana_id'), 0, 'reports about her');
 select is((select reporter_id from public.reports where reported_id = :'bea_id' and note = 'nur ein Test'), null,
   'a report she made stays for the organizer, from nobody');
