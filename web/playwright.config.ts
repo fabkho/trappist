@@ -21,10 +21,15 @@ export default defineConfig({
   // The map and the sheet flows both sign in the seeded dev account by email code. Run side by
   // side, the second code request for the same address is refused as too soon, so the sheet waits
   // for the map; everything else (fresh members per test) keeps running in parallel.
+  //
+  // host.spec.ts makes a member of its own the host for one flow (one host at most, so the seed's
+  // Nina steps aside meanwhile). Side by side with the Orga flows, which need Nina as the host, either
+  // could fail; it runs after all of them. Alone: `pnpm e2e --project host --no-deps`.
   projects: [
-    { name: 'flows', testIgnore: /(map|sheet)\.spec\.ts$/ },
+    { name: 'flows', testIgnore: /(map|sheet|host)\.spec\.ts$/ },
     { name: 'dev-account-map', testMatch: /map\.spec\.ts$/ },
     { name: 'dev-account-sheet', testMatch: /sheet\.spec\.ts$/, dependencies: ['dev-account-map'] },
+    { name: 'host', testMatch: /host\.spec\.ts$/, dependencies: ['flows', 'dev-account-sheet'] },
   ],
   webServer: {
     // nuxt itself, not `pnpm dev`: stopping pnpm leaves nuxt running in its own

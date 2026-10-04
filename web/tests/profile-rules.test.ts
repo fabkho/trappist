@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { missingParts } from '@/components/shell/missing'
+import { shell } from '@/copy/shell'
 import { initialsAvatar, AVATAR_FILLS } from '@/data/initialsAvatar'
 import {
   ageFrom,
@@ -9,7 +11,9 @@ import {
   isRetryable,
   parseMissing,
   resumeStep,
+  stepIsFilled,
   translateProfileError,
+  weekendsFilled,
   type OwnProfile,
 } from '@/data/profile'
 
@@ -83,6 +87,34 @@ describe('where the wizard resumes', () => {
 
   it('is done once the profile is complete, whatever else is recorded', () => {
     expect(resumeStep({ ...blank, completedAt: '2026-10-02T12:00:00Z' })).toBe('done')
+  })
+})
+
+describe('the host and her weekends (she is at all of them)', () => {
+  const genresOnly = { ...blank, ...about, genres: ['lyrik' as const], wizardStep: 'weekends-genre' as const }
+
+  it('fills her weekends without a single one; a member needs at least one', () => {
+    expect(weekendsFilled({ weekendIds: [], isHost: true })).toBe(true)
+    expect(weekendsFilled({ weekendIds: [], isHost: false })).toBe(false)
+    expect(weekendsFilled({ weekendIds: [] })).toBe(false)
+    expect(weekendsFilled({ weekendIds: ['w1'] })).toBe(true)
+  })
+
+  it('lets the host past "Wochenenden und Genres" with genres only, and keeps a member there', () => {
+    expect(stepIsFilled('weekends-genre', { ...genresOnly, isHost: true })).toBe(true)
+    expect(resumeStep({ ...genresOnly, isHost: true })).toBe('top')
+    expect(stepIsFilled('weekends-genre', { ...genresOnly, isHost: false })).toBe(false)
+    expect(resumeStep({ ...genresOnly, isHost: false })).toBe('weekends-genre')
+  })
+
+  it('still wants a genre from the host', () => {
+    expect(resumeStep({ ...genresOnly, genres: [], isHost: true })).toBe('weekends-genre')
+  })
+
+  it('does not name weekends among what the host still lacks on the locked screens', () => {
+    const p = { ...blank, ...about, genres: ['lyrik'], topBooks: top.topBooks } as unknown as OwnProfile
+    expect(missingParts({ ...p, isHost: true })).toEqual([shell.missing.nothing])
+    expect(missingParts({ ...p, isHost: false })).toEqual([shell.missing.weekends])
   })
 })
 

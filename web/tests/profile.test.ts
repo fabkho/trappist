@@ -1,8 +1,8 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createProfile, resumeStep, type Genre, type Profile } from '@/data/profile'
 import { completeMember, FREIBURG, signUpMember, type Member } from './support/member'
 import { tinyJpeg, JPEG_MAGIC } from './support/photo'
-import { createWeekend } from './support/stack'
+import { createWeekend, sql } from './support/stack'
 
 /** Great-circle distance in km: how far the pin moved, as a map would show it. */
 function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -57,6 +57,7 @@ describe('the profile wizard', () => {
       avatarUrl: null,
       wizardStep: null,
       isComplete: false,
+      isHost: false,
     })
     expect(resumeStep(p)).toBe('about')
   })
@@ -355,5 +356,70 @@ describe('a member completed by the fixture', () => {
     const p = await own(createProfile(member.client))
     expect(p.isComplete).toBe(true)
     expect(resumeStep(p)).toBe('done')
+  })
+})
+
+/**
+ * The host (Gastgeberin) is at every weekend, so she picks none (SPEC.md §4.2):
+ * her profile completes without a weekend and she may clear the ones she
+ * picked; a member still may not. The host is made server-side (README); the
+ * seed's host steps aside for these tests and comes back after them.
+ */
+describe('the host and her weekends', () => {
+  let nina: Member
+  let previousHost: string | null = null
+
+  beforeAll(async () => {
+    nina = await signUpMember('Nina Gastgeberin')
+    const [host] = await sql<{ id: string }>('select id from public.accounts where is_host')
+    previousHost = host?.id ?? null
+    await sql(`update public.accounts set role = 'admin' where id = $1`, [nina.id])
+    await sql('update public.accounts set is_host = false where is_host')
+    await sql('update public.accounts set is_host = true where id = $1', [nina.id])
+  })
+
+  afterAll(async () => {
+    await sql('update public.accounts set is_host = false where id = $1', [nina.id])
+    if (previousHost) await sql('update public.accounts set is_host = true where id = $1', [previousHost])
+  })
+
+  it('reads as the host in her own profile; a member does not', async () => {
+    expect((await own(createProfile(nina.client))).isHost).toBe(true)
+    const ida = await signUpMember('Ida Testerin')
+    expect((await own(createProfile(ida.client))).isHost).toBe(false)
+  })
+
+  it('completes her profile without a weekend, where a member is told to pick one', async () => {
+    const profile = createProfile(nina.client)
+    expect(await profile.saveAboutYou({ name: 'Nina', birthDate: born34, city: FREIBURG })).toEqual({ error: null, field: null })
+    expect(await profile.setGenres(['lyrik'])).toEqual({ error: null, field: null })
+    expect(await profile.setBooks('top', [{ title: 'Emma', author: null }])).toEqual({ error: null, field: null })
+    const completion = await profile.completeProfile()
+    expect(completion.error).toBeNull()
+    const p = await own(profile)
+    expect(p).toMatchObject({ isComplete: true, isHost: true, weekendIds: [] })
+    expect(resumeStep(p)).toBe('done')
+
+    const ida = await signUpMember('Ida Testerin')
+    const member = createProfile(ida.client)
+    await member.saveAboutYou({ name: 'Ida', birthDate: born34, city: FREIBURG })
+    await member.setGenres(['lyrik'])
+    await member.setBooks('top', [{ title: 'Emma', author: null }])
+    expect(await member.completeProfile()).toMatchObject({ completedAt: null, missing: ['weekends'] })
+  })
+
+  it('may clear the weekends she picked once complete; a member may not', async () => {
+    const weekend = await createWeekend()
+    const profile = createProfile(nina.client)
+    expect(await profile.setWeekends([weekend])).toEqual({ error: null, field: null })
+    expect(await profile.setWeekends([])).toEqual({ error: null, field: null })
+    expect((await own(profile)).weekendIds).toEqual([])
+
+    const frieda = await signUpMember('Frieda Testerin')
+    await completeMember(frieda)
+    expect(await createProfile(frieda.client).setWeekends([])).toEqual({
+      error: 'Mindestens ein Wochenende gehört zu deinem Profil.',
+      field: 'weekends',
+    })
   })
 })

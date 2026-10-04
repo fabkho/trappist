@@ -10,6 +10,8 @@ import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
  * taps, so they share a screen. Weekends are a multi-select of the active
  * retreat weekends (at least one), the genres a multi-select of one to three
  * (a fourth tap changes nothing and says so); "Andere" asks for her own word.
+ * The host (Gastgeberin) is at every weekend: one line instead of the picker,
+ * nothing to pick, and her weekends are not sent.
  */
 const props = defineProps<{ mode: WizardMode }>()
 
@@ -33,8 +35,8 @@ if (props.mode === 'wizard') {
 }
 
 onMounted(() => {
-  // Fetched when the wizard opened; again if that failed (offline then).
-  if (!wizard.weekendsLoaded || wizard.weekendsError) wizard.loadWeekends()
+  // Fetched when the wizard opened; again if that failed (offline then). The host needs none.
+  if (!wizard.isHost && (!wizard.weekendsLoaded || wizard.weekendsError)) wizard.loadWeekends()
 })
 
 function toggleWeekend(id: string) {
@@ -86,7 +88,7 @@ const when = (startsOn: string) => dateFormat.format(new Date(`${startsOn}T12:00
 
 function save(): boolean {
   clear()
-  if (props.mode === 'wizard') {
+  if (props.mode === 'wizard' && !wizard.isHost) {
     if (shownSelected.value.length === 0) errors.weekends = copy.weekendsGenre.weekendsMissing
   }
   // A profile never goes below one genre, in the wizard or in edit mode.
@@ -101,8 +103,8 @@ function save(): boolean {
     genreOther: genreOther.value,
   }
   // Without the catalogue every selection would look retired and be sent as
-  // none, which would unlink them all.
-  if (!wizard.weekendsLoaded || wizard.weekendsError) {
+  // none, which would unlink them all. The host sends no weekends at all.
+  if (!wizard.isHost && (!wizard.weekendsLoaded || wizard.weekendsError)) {
     errors.weekends = wizard.weekendsError ?? copy.weekendsGenre.weekendsPending
     return false
   }
@@ -124,7 +126,10 @@ defineExpose<StepHandle>({ save })
 
     <section class="flex flex-col gap-sm">
       <FieldLabel id="wizard-weekends-label">{{ copy.weekendsGenre.weekendsLabel }}</FieldLabel>
-      <p v-if="wizard.weekendsError" class="text-caption text-error" role="alert">
+      <p v-if="wizard.isHost" class="text-body text-ink-muted" data-testid="wizardWeekends.host">
+        {{ copy.weekendsGenre.weekendsHost }}
+      </p>
+      <p v-else-if="wizard.weekendsError" class="text-caption text-error" role="alert">
         {{ wizard.weekendsError }}
       </p>
       <p

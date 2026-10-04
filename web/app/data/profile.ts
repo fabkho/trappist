@@ -94,6 +94,11 @@ export type OwnProfile = {
   wizardStep: PassableStep | null
   completedAt: string | null
   isComplete: boolean
+  /**
+   * She is the host (Gastgeberin, `accounts.is_host`): at every weekend, so she
+   * picks none and her profile shows one line instead of weekend chips.
+   */
+  isHost: boolean
 }
 
 /** The keys `complete_profile()` names when something required is missing. */
@@ -202,7 +207,15 @@ type StepFacts = Pick<
   | 'weekendIds'
   | 'wizardStep'
   | 'completedAt'
->
+> & {
+  /** The host needs no weekend (`profile_missing()`); absent reads as a member. */
+  isHost?: boolean
+}
+
+/** Whether her weekends are filled: at least one, or none needed because she is the host. */
+export function weekendsFilled(p: { weekendIds: readonly string[]; isHost?: boolean }): boolean {
+  return p.isHost === true || p.weekendIds.length > 0
+}
 
 /** Whether a step holds what the profile needs from it. Optional steps always do. */
 export function stepIsFilled(step: WizardStep, p: StepFacts): boolean {
@@ -210,7 +223,7 @@ export function stepIsFilled(step: WizardStep, p: StepFacts): boolean {
     case 'about':
       return !!p.name && !!p.birthDate && !!p.city
     case 'weekends-genre':
-      return p.weekendIds.length > 0 && p.genres.length > 0 && (!p.genres.includes('andere') || !!p.genreOther)
+      return weekendsFilled(p) && p.genres.length > 0 && (!p.genres.includes('andere') || !!p.genreOther)
     case 'top':
       return p.topBooks.length > 0
     default:
@@ -503,14 +516,17 @@ export function createProfile(client: SupabaseClient) {
       const id = await ownId()
       if (!id) return failed(translateProfileError('not_signed_in'))
       // The date of birth is outside the table's select grant (members see ages
-      // only), so hers comes back through its own function, at the same time.
-      const [{ data, error }, birthDate] = await Promise.all([
+      // only), so hers comes back through its own function, at the same time;
+      // so does whether she is the host (her own account row), who needs no weekend.
+      const [{ data, error }, birthDate, account] = await Promise.all([
         client.from('profiles').select(PROFILE_COLUMNS).eq('id', id).single<ProfileRow>(),
         // A read: GET, like the table's, so it goes through wherever reads do.
         client.rpc('own_birth_date', undefined, { get: true }),
+        client.from('accounts').select('is_host').eq('id', id).maybeSingle<{ is_host: boolean }>(),
       ])
       if (error || !data) return failed(translateProfileError(error?.message ?? ''))
       if (birthDate.error) return failed(translateProfileError(birthDate.error.message))
+      if (account.error) return failed(translateProfileError(account.error.message))
 
       const books = [...data.books].sort((a, b) => a.position - b.position)
       const list = (kind: BookKind): Book[] =>
@@ -534,6 +550,7 @@ export function createProfile(client: SupabaseClient) {
         wizardStep: data.wizard_step,
         completedAt: data.completed_at,
         isComplete: data.completed_at != null,
+        isHost: account.data?.is_host === true,
       })
     },
 

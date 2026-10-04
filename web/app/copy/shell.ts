@@ -51,6 +51,8 @@ export const shell = {
     edit: 'Bearbeiten',
     editLabel: 'Profil bearbeiten',
     weekends: 'Wochenenden',
+    /** The host's weekends part, on her own profile and on her sheet: instead of the chips. */
+    weekendsHost: 'Bei allen Wochenenden dabei, als Gastgeberin',
     genres: 'Lieblingsgenres',
     hate: 'Nicht meins',
     top: 'Top 3',

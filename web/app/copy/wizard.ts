@@ -104,6 +104,8 @@ export const wizardCopy = {
     weekendsMissing: 'Wähle mindestens ein Wochenende aus.',
     weekendsNone: 'Gerade ist kein Wochenende eingetragen. Frag die Organisatorin.',
     weekendsPending: 'Die Wochenenden laden noch. Bitte versuch es gleich noch einmal.',
+    /** The host picks none: she is at every weekend. Instead of the picker. */
+    weekendsHost: 'Als Gastgeberin bist du bei allen Wochenenden dabei.',
     genreLabel: 'Lieblingsgenres',
     genreHint: 'Bis zu drei',
     genreLimit: 'Höchstens drei Genres.',
@@ -164,6 +166,8 @@ export const wizardCopy = {
     photoSet: 'Foto gesetzt',
     photoNone: 'Noch kein Foto, deine Initialen stehen für dich',
     weekends: (count: number) => (count === 1 ? '1 Wochenende' : `${count} Wochenenden`),
+    /** The host's summary line: she picks none. */
+    weekendsHost: 'Alle Wochenenden',
     back: 'Zurück',
   },
 
