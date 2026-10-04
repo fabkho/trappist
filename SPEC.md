@@ -44,7 +44,8 @@ for Android. Rules in `ios/AGENTS.md`.
 - **Member** — default after signup.
 - **Admin** ("Orga") — organizer. Manages weekends, invite codes, members, reports in the Orga tab.
   Needs no profile of her own: the owner's admin account never completes one and stays invisible to
-  members. Made server-side only (README "Making an admin").
+  members. Made server-side only (README "Making an admin"). An admin who does complete one may **hide
+  it from members** in her settings (4.5), and show it again; the host cannot.
 - **Host** ("Gastgeberin") — at most one admin who is also the host: members see a small
   "Gastgeberin" label next to her, and she alone may write to a member without a connection
   (birthday wishes, a question about a weekend). She hosts every weekend, so she picks none (4.2).
@@ -109,6 +110,12 @@ for Android. Rules in `ios/AGENTS.md`.
 - **Delete account** (in-app, required by Apple): removes profile, photo, messages; anonymizes the other side's chat.
 - **Export my data** (JSON email) — GDPR.
 - Links: Terms, Privacy, Imprint.
+- **"Für Mitglieder sichtbar"** (admins only, not the host; on by default): an admin hides her profile from
+  members without removing it (the owner's account: visible while trying the app with somebody, hidden once
+  it is public). Hidden, members (and other admins on their map) see her exactly as an unfinished profile:
+  not on the map, no sheet, no request to her; she still sees everybody but asks nobody while hidden.
+  Existing conversations and pending requests stay on both sides; the Orga still sees her ("verborgen").
+  Her profile tab says "Für Mitglieder ausgeblendet". The host must stay reachable and cannot hide.
 
 ### 4.6 Orga (inside the app, admins only: a 4th tab "Orga")
 - Built as variant C "Liste" with A's tiles as the head (`fabkho/proto-orga`): an overview (counts,
@@ -118,7 +125,8 @@ for Android. Rules in `ios/AGENTS.md`.
 - Invite codes: label, max uses, optional expiry and weekend, a readable generated code (`STILLE26`) or
   her own; usage, remaining, who joined with it; revoke (refused at signup like an expired code); a QR.
 - Members: search, filters (all, incomplete, admin, banned), one member's profile and account facts
-  (address, joined, invite, birthday, role, host, reports about her).
+  (address, joined, invite, birthday, role, host, reports about her); an admin who hid her profile is
+  marked "verborgen".
 - **Ban** ("Sperren"): the account is locked (data kept, reversible) and the address blocked. From that
   moment she is invisible to everyone, every request of hers is refused (her old token too), she
   cannot sign in again, and her address cannot sign up again. Not herself, not the host, not the last
@@ -127,7 +135,8 @@ for Android. Rules in `ios/AGENTS.md`.
   cannot read chats**, not even reported ones.
 - Birthdays: who has one in a range, the age she turns; the **host** congratulates by opening a
   conversation with her (no connection needed). Other admins cannot.
-- Protokoll: every change an admin makes (who, what, about whom, when).
+- Protokoll: every change an admin makes (who, what, about whom, when), hiding or showing her own
+  profile included.
 - No "make Orga" in the app: admin and host are set server-side only.
 
 ## 5. Data Model (Postgres / Supabase)
@@ -135,7 +144,8 @@ for Android. Rules in `ios/AGENTS.md`.
 ```
 accounts        id (=auth.users.id), role ('member'|'admin'), invite_code_id,
                 terms_accepted_at, created_at, is_host (≤ 1, an admin; server-side only),
-                banned_at, banned_by, ban_reason   -- private: own row + admins
+                banned_at, banned_by, ban_reason, hidden (an admin's profile hidden from members; never
+                the host; set_profile_hidden() only)   -- private: own row + admins
 banned_emails   email (citext pk), banned_at, banned_by, member_id   -- the database's only
 profiles        id (=auth.users.id), name (2–40), birth_date (18–99 today; never readable by members), city,
                 lat, lng (jittered ~2 km server-side, Germany only), genres (1–3 distinct fixed keys),
@@ -178,7 +188,9 @@ Row-Level Security (all tables):
   reads only her own rows; a complete member reads complete members only; incomplete profiles are
   invisible to everyone but their owner; admins read everything. The rule is one function,
   `member_visible(id)`, which the gate policies, the map, the profile sheet and connect requests all
-  ask; blocked/blocking pairs (M4) join there.
+  ask; blocked/blocking pairs (M4) join there. An admin who hid her profile (`accounts.hidden`) is
+  invisible there too, to everyone but herself; what already exists between two members asks
+  `visible_between` alone and ignores the flag (below).
 - The map and the profile sheet read through `map_members()` (every member she may see, herself as
   `is_me`: name, age, city, jittered pin, photo, weekend ids) and `member_profile(id)` (what the
   sheet shows: name, age, city, photo, weekend titles, genres, top/hate books, bio). Both apply
@@ -249,7 +261,7 @@ Row-Level Security (all tables):
   hid it. The last admin is refused (`account_last_admin`). Her photo is removed through the Storage
   API by the client first (`storage.protect_delete` refuses SQL deletes).
 - **Export** (#21): `export_my_data()` → one JSON document (`trappist-export-1`) of her own rows:
-  account (email, role, consent, invite code + label), profile, books, weekends, connections with the
+  account (email, role, host, hidden, consent, invite code + label), profile, books, weekends, connections with the
   other member's name (a decline she received reads `requested`; one she gave, `declined`),
   conversations with every message (`from_me`; a number another member shared is `null`), her phone,
   her blocks, her notification settings. No other member's private data, no reports. The app offers
@@ -297,6 +309,15 @@ Row-Level Security (all tables):
   her sessions, so GoTrue refuses her refresh and her next code (`user_banned`); her address goes into
   `banned_emails`, which the signup and confirmation triggers refuse (`email_banned`), also for a new
   account. `unban_member` clears all of it.
+- **Hidden admin**: `accounts.hidden`, written only by `set_profile_hidden(hidden)` → the flag as stored
+  (an admin about her own account; `admin_only` for a member or a banned admin, `host_cannot_hide` for the
+  host; idempotent; each change logged as `profile_hidden` / `profile_shown`). Checks: only an admin
+  (`accounts_hidden_is_admin`), never the host (`accounts_host_not_hidden`). `member_visible(id)` adds `not
+  hidden` for anybody but the caller, so the gate policies, `map_members()`, `member_profile()`,
+  `request_connection()` and the connections select policy hide her. `visible_between()` does not: her
+  conversations (`conversation_party`, `inbox()`, `conversation_info`, sending, reading, Realtime), pending
+  requests (answering, withdrawing) and push (`push_wanted()`) are unchanged. While hidden she asks nobody
+  (`connection_requester_hidden`). `admin_members()` and `admin_member()` carry `hidden`; so does the export.
 - **Orga functions** (M5), security definer, `admin_only` for anyone but an admin who is not banned,
   none needing her profile, every change logged to `admin_log`: `my_role()` (anyone: is_admin,
   is_host), `admin_overview()`, `admin_birthdays(from, to)` (year wrap, 29 February), `admin_weekends()`,
@@ -419,6 +440,18 @@ Decided for M5 (#23–#26; the owner's decisions, and the worker's where marked)
   bans lifted or set, reports resolved.
 - **"Incomplete" means members still in the wizard**: an admin without a profile is not counted or
   listed as incomplete (worker).
+
+Decided for hiding an admin (the owner's decision, and the worker's where marked):
+
+- **An admin may hide her profile from members**, kept and reversible, in her settings; default visible.
+  Never the host, who must stay reachable. The Orga still sees her, marked "verborgen".
+- **Hidden reads like an unfinished profile** (map, sheet, requests, the gate), for other admins' maps too;
+  **what exists stays**: her conversations work on both sides, pending requests can be answered (worker).
+- **A hidden admin asks nobody to connect** (worker): her request would come from somebody whose profile
+  cannot be opened.
+- **The flag lives on `accounts`** (worker), next to role, host and ban: a fact about the account that only
+  an admin may hold, private to her and the Orga; a `profiles` column would be readable by every member who
+  sees the row.
 
 ## 10. Related Repos & Decisions
 
