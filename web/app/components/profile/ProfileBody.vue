@@ -13,10 +13,15 @@ import { shell } from '~/copy/shell'
 //
 // A part with nothing in it is left out, which is how an unfinished profile
 // shows "what she has so far"; a finished one always has the required parts.
+// The host (Gastgeberin) picks no weekends: she is at all of them, so her
+// weekends part is one line instead of the chips (any she picked before are
+// not shown).
 const props = withDefaults(
   defineProps<{
-    /** Titles of her weekends; the count is their number. */
+    /** Titles of her weekends; the count is their number. Ignored for the host. */
     weekends: string[]
+    /** She is the host: "Bei allen Wochenenden dabei, als Gastgeberin" instead of her weekends. */
+    host?: boolean
     /** Genres as they read, up to three (label, or her own wording for "Andere"). */
     genres: string[]
     hate: Book[]
@@ -24,7 +29,7 @@ const props = withDefaults(
     about: string | null
     layout?: 'kacheln' | 'offen'
   }>(),
-  { layout: 'kacheln' },
+  { layout: 'kacheln', host: false },
 )
 
 const hasPair = computed(() => props.genres.length > 0 || props.hate.length > 0)
@@ -33,7 +38,11 @@ const hasPair = computed(() => props.genres.length > 0 || props.hate.length > 0)
 <template>
   <!-- Kacheln -->
   <div v-if="layout === 'kacheln'" class="flex flex-col gap-sm">
-    <AppTile v-if="weekends.length" data-testid="profile.weekends">
+    <AppTile v-if="host" data-testid="profile.weekends">
+      <SectionLabel>{{ shell.profile.weekends }}</SectionLabel>
+      <p class="mt-sm text-body text-ink-muted" data-testid="profile.weekendsHost">{{ shell.profile.weekendsHost }}</p>
+    </AppTile>
+    <AppTile v-else-if="weekends.length" data-testid="profile.weekends">
       <div class="flex items-center gap-sm">
         <SectionLabel class="min-w-0 flex-1">{{ shell.profile.weekends }}</SectionLabel>
         <span class="shrink-0 text-caption tabular-nums text-ink-faint" data-testid="profile.weekendCount">
@@ -82,7 +91,11 @@ const hasPair = computed(() => props.genres.length > 0 || props.hate.length > 0)
 
   <!-- Offen -->
   <div v-else class="flex flex-col">
-    <section v-if="weekends.length" class="border-t-(length:--stroke-hairline) border-outline/50 py-md" data-testid="profile.weekends">
+    <section v-if="host" class="border-t-(length:--stroke-hairline) border-outline/50 py-md" data-testid="profile.weekends">
+      <SectionLabel>{{ shell.profile.weekends }}</SectionLabel>
+      <p class="mt-sm text-body text-ink-muted" data-testid="profile.weekendsHost">{{ shell.profile.weekendsHost }}</p>
+    </section>
+    <section v-else-if="weekends.length" class="border-t-(length:--stroke-hairline) border-outline/50 py-md" data-testid="profile.weekends">
       <div class="flex items-center gap-sm">
         <SectionLabel class="min-w-0 flex-1">{{ shell.profile.weekends }}</SectionLabel>
         <span class="shrink-0 text-caption tabular-nums text-ink-faint">{{ weekends.length }}</span>

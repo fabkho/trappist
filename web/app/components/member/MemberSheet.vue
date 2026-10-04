@@ -300,6 +300,7 @@ let lastMedium = 300
                   <ProfileBody
                     layout="kacheln"
                     :weekends="p.weekendTitles"
+                    :host="p.isHost"
                     :genres="genres"
                     :hate="p.hateBooks"
                     :top="p.topBooks"

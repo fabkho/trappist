@@ -46,6 +46,7 @@ const stored: OwnProfile = {
   wizardStep: 'about',
   completedAt: null,
   isComplete: false,
+  isHost: false,
 }
 
 describe('the draft', () => {

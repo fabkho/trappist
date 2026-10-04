@@ -32,8 +32,10 @@ export const useMapStore = defineStore('map', () => {
   const me = computed(() => members.value.find((m) => m.isMe) ?? null)
   const visible = computed(() => membersFor(members.value, weekendId.value))
   const lonely = computed(() => status.value === 'ready' && isLonely(visible.value))
-  /** The chips after "Alle": her own weekends first. */
-  const chips = computed(() => orderWeekends(weekends.value, me.value?.weekendIds ?? []))
+  /** The chips after "Alle": her own weekends first (the host is at all of them: the catalogue's order). */
+  const chips = computed(() =>
+    orderWeekends(weekends.value, me.value && !me.value.isHost ? me.value.weekendIds : []),
+  )
 
   /** The data layer for the current session. Null without a configured backend. */
   function api() {

@@ -142,7 +142,7 @@ describe('springEasing', () => {
 
 // ------------------------------------------------------------ the filter
 
-const member = (id: string, weekendIds: string[], isMe = false): MapMember => ({
+const member = (id: string, weekendIds: string[], isMe = false, isHost = false): MapMember => ({
   id,
   name: id,
   age: 30,
@@ -152,6 +152,7 @@ const member = (id: string, weekendIds: string[], isMe = false): MapMember => ({
   avatarUrl: null,
   weekendIds,
   isMe,
+  isHost,
 })
 
 const weekend = (id: string): Weekend => ({
@@ -175,6 +176,12 @@ describe('the weekend filter', () => {
     expect(membersFor([me, anna, clara], 'w2')).toEqual([me, anna, clara])
     expect(membersFor([me, anna, clara], 'w1')).toEqual([me, anna])
     expect(membersFor([me, anna, clara], 'w3')).toEqual([me])
+  })
+
+  it('shows the host under every weekend, picked or not (she is at all of them)', () => {
+    const nina = member('nina', [], false, true)
+    expect(membersFor([me, anna, clara, nina], 'w1')).toEqual([me, anna, nina])
+    expect(membersFor([me, anna, clara, nina], 'w3')).toEqual([me, nina])
   })
 
   it('calls the map lonely below two members', () => {

@@ -45,7 +45,9 @@ const summaries = computed<Record<PassableStep, string>>(() => {
     about: [p.name, p.birthDate ? String(ageFrom(p.birthDate)) : null, p.city]
       .filter(Boolean)
       .join(' · '),
-    'weekends-genre': [copy.edit.weekends(p.weekendIds.length), genres].filter(Boolean).join(' · '),
+    'weekends-genre': [p.isHost ? copy.edit.weekendsHost : copy.edit.weekends(p.weekendIds.length), genres]
+      .filter(Boolean)
+      .join(' · '),
     top: titles(p.topBooks),
     hate: titles(p.hateBooks),
     bio: p.bio || copy.edit.empty,

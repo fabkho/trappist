@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { genreNames } from '~/copy/genres'
+import { shell } from '~/copy/shell'
 import { wizardCopy as copy } from '~/copy/wizard'
 import { ageFrom } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
@@ -74,7 +75,11 @@ const ageCity = computed(() =>
 
         <div class="my-md border-t-(length:--stroke-hairline) border-outline/50" />
 
-        <template v-if="weekendTitles.length">
+        <template v-if="me.isHost">
+          <SectionLabel>{{ copy.done.weekends }}</SectionLabel>
+          <p class="mt-sm text-body text-ink-muted" data-testid="wizardDone.weekendsHost">{{ shell.profile.weekendsHost }}</p>
+        </template>
+        <template v-else-if="weekendTitles.length">
           <SectionLabel>{{ copy.done.weekends }}</SectionLabel>
           <SparkleList class="mt-sm">
             <SparkleItem v-for="title in weekendTitles" :key="title">{{ title }}</SparkleItem>

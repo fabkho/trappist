@@ -232,8 +232,11 @@ where is_host or id = (select id from auth.users where email = 'host@example.com
 ```
 
 She needs a complete profile to write to anyone, she cannot be banned, and demoting her to member is
-refused while she is the host. A member may block her like anybody else; the conversation is then
-gone for both, as with any block.
+refused while she is the host. She needs **no weekends**: she is at all of them, so the wizard shows her one
+line instead of the weekend picker, her profile completes without one, and members see "Bei allen Wochenenden
+dabei, als Gastgeberin" instead of her weekends (any she picked before stay stored, unshown). Handing the role
+over keeps her profile complete; her next edit of her weekends asks her for one again, like everybody's.
+A member may block her like anybody else; the conversation is then gone for both, as with any block.
 
 ### Banning a member
 

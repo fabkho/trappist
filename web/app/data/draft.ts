@@ -158,6 +158,7 @@ type Facts = Pick<
   | 'weekendIds'
   | 'wizardStep'
   | 'completedAt'
+  | 'isHost'
 >
 
 /**
@@ -176,6 +177,7 @@ export function mergedFacts(p: OwnProfile, draft: Draft): Facts {
     weekendIds: p.weekendIds,
     wizardStep: furthest(p.wizardStep, draft.passed),
     completedAt: p.completedAt,
+    isHost: p.isHost,
   }
   const { about, top } = draft.sections
   const weekendsGenre = draft.sections['weekends-genre']

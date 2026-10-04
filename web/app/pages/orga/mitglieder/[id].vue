@@ -63,6 +63,8 @@ const profile = computed(() => {
   if (!v) return null
   return {
     weekends: v.weekendTitles,
+    // The host is at every weekend: one line instead of her weekends.
+    host: v.isHost,
     genres: genreNames(v.genres, v.genreOther),
     hate: v.hateBooks,
     top: v.topBooks,
@@ -71,7 +73,7 @@ const profile = computed(() => {
 })
 const hasProfile = computed(() => {
   const p = profile.value
-  return !!p && (p.weekends.length > 0 || p.genres.length > 0 || p.hate.length > 0 || p.top.length > 0 || !!p.about)
+  return !!p && (p.weekends.length > 0 || p.host || p.genres.length > 0 || p.hate.length > 0 || p.top.length > 0 || !!p.about)
 })
 
 async function write() {

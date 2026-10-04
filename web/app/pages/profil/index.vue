@@ -10,7 +10,8 @@ definePageMeta({ layout: 'tabs', pageTransition: { name: 'tab', mode: 'out-in' }
 useHead({ title: shell.profile.heading })
 
 // Mein Profil, "Kacheln" (docs/DESIGN.md §7). The weekends are stored as ids;
-// the titles come from the list of weekends the wizard offers.
+// the titles come from the list of weekends the wizard offers. The host's
+// weekends part is one line instead (she is at every weekend), so she needs no list.
 const store = useProfileStore()
 const p = computed(() => store.profile)
 
@@ -27,6 +28,10 @@ const weekendsReady = ref(false)
 const weekendsFailed = ref(false)
 
 async function loadWeekends() {
+  if (p.value?.isHost) {
+    weekendsReady.value = true
+    return
+  }
   const result = await store.api()?.listActiveWeekends()
   weekendsFailed.value = !result || !!result.error
   const own = new Set(p.value?.weekendIds ?? [])
@@ -107,6 +112,7 @@ const genres = computed(() => genreNames(p.value?.genres ?? [], p.value?.genreOt
         v-if="weekendsReady"
         layout="kacheln"
         :weekends="weekendTitles"
+        :host="p.isHost"
         :genres="genres"
         :hate="p.hateBooks"
         :top="p.topBooks"

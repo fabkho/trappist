@@ -89,7 +89,8 @@ export type WizardJob = (
   | {
       kind: 'weekends-genre'
       rev: number
-      weekendIds: string[]
+      /** Null for the host: she is at every weekend, picks none, and her links are left as they are. */
+      weekendIds: string[] | null
       genres: Genre[]
       genreOther: string
     }
@@ -158,7 +159,7 @@ function valuesOfJob<S extends DraftStep>(step: S, job: WizardJob): DraftValues[
       } as DraftValues[S]
     case 'weekends-genre':
       return {
-        weekendIds: [...job.weekendIds],
+        weekendIds: [...(job.weekendIds ?? [])],
         genres: [...job.genres],
         genreOther: job.genreOther,
       } as DraftValues[S]
@@ -205,6 +206,8 @@ export const useWizardStore = defineStore('wizard', () => {
   const weekends = ref<Weekend[]>([])
   const weekendsError = ref<string | null>(null)
   const weekendsLoaded = ref(false)
+  /** The host is at every weekend: no picker, nothing to pick, no weekend sent (SPEC.md §4.2). */
+  const isHost = computed(() => profileStore.profile?.isHost === true)
 
   /** The refusal of the last completion, with what is missing; cleared on the next try. */
   const completion = ref<Extract<Completion, { completedAt: null }> | null>(null)
@@ -377,8 +380,10 @@ export const useWizardStore = defineStore('wizard', () => {
           }),
         )
       case 'weekends-genre': {
-        const saved = await profileApi.setWeekends(job.weekendIds)
-        if (saved.error) return outcome(saved)
+        if (job.weekendIds) {
+          const saved = await profileApi.setWeekends(job.weekendIds)
+          if (saved.error) return outcome(saved)
+        }
         return outcome(await profileApi.setGenres(job.genres, job.genreOther))
       }
       case 'books':
@@ -434,7 +439,8 @@ export const useWizardStore = defineStore('wizard', () => {
           genres: [...job.genres],
           genreOther: hasOther ? job.genreOther.trim() || null : null,
         }
-        if (!weekendsLoaded.value) {
+        // The host's weekends are not sent (null), so they stay as stored.
+        if (!weekendsLoaded.value || !job.weekendIds) {
           patchProfile(genres)
           break
         }
@@ -512,11 +518,12 @@ export const useWizardStore = defineStore('wizard', () => {
         const v = values as DraftValues['weekends-genre']
         // Only active weekends can be sent; links to retired ones stay in the
         // database on their own (app/data/README.md, "Weekends").
+        // The host picks none: her weekends are not sent at all (SPEC.md §4.2).
         const active = new Set(weekends.value.map((w) => w.id))
         return {
           kind: 'weekends-genre',
           rev,
-          weekendIds: v.weekendIds.filter((id) => active.has(id)),
+          weekendIds: isHost.value ? null : v.weekendIds.filter((id) => active.has(id)),
           genres: [...v.genres],
           genreOther: v.genreOther,
         }
@@ -551,8 +558,9 @@ export const useWizardStore = defineStore('wizard', () => {
   function submitEdit<S extends DraftStep>(step: S, values: DraftValues[S]): Saved {
     if (!owner.value) attach()
     if (!queue) return NO_BACKEND
-    if (step === 'weekends-genre' && (!weekendsLoaded.value || weekendsError.value)) {
+    if (step === 'weekends-genre' && !isHost.value && (!weekendsLoaded.value || weekendsError.value)) {
       // Without the catalogue every selection would look retired and be sent as none.
+      // The host sends none, so she needs no catalogue.
       return { error: weekendsError.value ?? wizardCopy.weekendsGenre.weekendsPending, field: 'weekends' }
     }
     const job = { ...jobFor(step, values, 0), edit: true as const }
@@ -726,6 +734,7 @@ export const useWizardStore = defineStore('wizard', () => {
     weekends,
     weekendsError,
     weekendsLoaded,
+    isHost,
     completion,
     draft,
     queueState,

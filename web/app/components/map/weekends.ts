@@ -7,13 +7,14 @@ import type { Weekend } from '../../data/profile'
  */
 
 /**
- * Who is on the map under a filter: everybody linked to the weekend, and
- * always herself — her own pin is where the map starts from, even under a
- * weekend she did not attend.
+ * Who is on the map under a filter: everybody linked to the weekend, the host
+ * (Gastgeberin, at every weekend whether she picked it or not), and always
+ * herself — her own pin is where the map starts from, even under a weekend she
+ * did not attend.
  */
 export function membersFor(members: MapMember[], weekendId: string | null): MapMember[] {
   if (!weekendId) return members
-  return members.filter((m) => m.isMe || m.weekendIds.includes(weekendId))
+  return members.filter((m) => m.isMe || m.isHost || m.weekendIds.includes(weekendId))
 }
 
 /** SPEC.md §4.3: the empty state shows while fewer than two members are on the map. */
