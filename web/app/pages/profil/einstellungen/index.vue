@@ -3,13 +3,15 @@ import { settings } from '~/copy/settings'
 import { LEGAL_SLUGS, legalPath } from '~/content/legal'
 import { NOTIFICATION_KINDS, type NotificationKind } from '~/data/notifications'
 import { push as pushCopy } from '~/copy/push'
+import { useOrgaStore } from '~/stores/orga'
 import { usePushStore } from '~/stores/push'
 import { useSessionStore } from '~/stores/session'
 import { useSettingsStore } from '~/stores/settings'
 
 // Einstellungen (spec 4.5, #21, #22; prototype V4 "Einstellungen"): grouped rows
 // on cards. Benachrichtigungen (three switches, optimistic), Konto (address,
-// edit, blocked members, the data export), Rechtliches (the in-app legal
+// edit, blocked members, the data export), for an admin who is not the host
+// Sichtbarkeit ("Für Mitglieder sichtbar", optimistic), Rechtliches (the in-app legal
 // pages), "Abmelden", and "Konto löschen" alone at the foot in `error`
 // (docs/DESIGN.md §6). This file is `einstellungen/index.vue` so that
 // `einstellungen/blockiert.vue` is a page of its own, not a child of this one.
@@ -19,6 +21,17 @@ useHead({ title: settings.title })
 const session = useSessionStore()
 const store = useSettingsStore()
 const push = usePushStore()
+const orga = useOrgaStore()
+
+// Only an admin may hide her profile, and never the host: members must reach her.
+const canHide = computed(() => orga.isAdmin && !orga.isHost)
+watch(
+  canHide,
+  (can) => {
+    if (can) void store.loadHidden()
+  },
+  { immediate: true },
+)
 
 onMounted(() => {
   void store.loadPrefs()
@@ -116,6 +129,34 @@ const linkClass = `${rowClass} focus-visible:outline-2 focus-visible:-outline-of
         <p class="text-caption text-ink-faint" data-testid="settings.pushHint">
           {{ push.configured ? pushCopy.hintOn : settings.notifications.hint }}
         </p>
+      </section>
+
+      <!-- Sichtbarkeit: admins only, not the host -->
+      <section v-if="canHide" class="flex flex-col gap-sm" data-testid="settings.visibility">
+        <SectionLabel>{{ settings.visibility.heading }}</SectionLabel>
+        <AppCard flush class="overflow-hidden">
+          <label for="settings-visible" :class="rowClass" class="cursor-pointer">
+            <span class="text-ink-muted"><SettingsIcon :name="store.hidden ? 'eyeOff' : 'eye'" /></span>
+            <span class="flex-1 text-body text-ink">{{ settings.visibility.label }}</span>
+            <SettingsSwitch
+              v-if="store.hidden !== null"
+              id="settings-visible"
+              :model-value="!store.hidden"
+              data-testid="settings.visible"
+              @update:model-value="(value: boolean) => store.setVisible(value)"
+            />
+            <span
+              v-else
+              class="h-(--spacing-xl) w-(--size-field) shrink-0 rounded-pill bg-surface-high"
+              role="status"
+              :aria-label="settings.visibility.label"
+            />
+          </label>
+        </AppCard>
+        <p v-if="store.hiddenError" class="text-caption text-error" role="alert" data-testid="settings.visibleError">
+          {{ store.hiddenError }}
+        </p>
+        <p class="text-caption text-ink-faint" data-testid="settings.visibleNote">{{ settings.visibility.note }}</p>
       </section>
 
       <!-- Konto -->

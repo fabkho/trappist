@@ -119,6 +119,7 @@ function ban() {
           <p class="mt-xs flex flex-wrap gap-xs">
             <OrgaCoreBadge v-if="m.isHost" tone="accent" data-testid="orgaMember.badgeHost">{{ orga.members.badges.host }}</OrgaCoreBadge>
             <OrgaCoreBadge v-else-if="m.role === 'admin'">{{ orga.members.badges.admin }}</OrgaCoreBadge>
+            <OrgaCoreBadge v-if="m.hidden" data-testid="orgaMember.badgeHidden">{{ orga.members.badges.hidden }}</OrgaCoreBadge>
             <OrgaCoreBadge v-if="m.banned" tone="error" data-testid="orgaMember.badgeBanned">{{ orga.members.badges.banned }}</OrgaCoreBadge>
           </p>
         </div>

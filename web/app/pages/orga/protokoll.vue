@@ -29,7 +29,7 @@ const months = computed(() => {
   return groups
 })
 
-const ICONS: Record<LogAction, 'calendar' | 'ticket' | 'ban' | 'unlock' | 'checkCircle'> = {
+const ICONS: Record<LogAction, 'calendar' | 'ticket' | 'ban' | 'unlock' | 'checkCircle' | 'eye' | 'eyeOff'> = {
   weekend_created: 'calendar',
   weekend_updated: 'calendar',
   weekend_retired: 'calendar',
@@ -39,6 +39,8 @@ const ICONS: Record<LogAction, 'calendar' | 'ticket' | 'ban' | 'unlock' | 'check
   member_banned: 'ban',
   member_unbanned: 'unlock',
   report_resolved: 'checkCircle',
+  profile_hidden: 'eyeOff',
+  profile_shown: 'eye',
 }
 
 const actor = (e: LogEntry) => firstName(e.actorName) || e.actorName || orga.log.someone
@@ -49,6 +51,7 @@ const reason = (e: LogEntry) =>
 function linkOf(e: LogEntry): string | undefined {
   if (!e.targetId) return undefined
   if (e.action === 'member_banned' || e.action === 'member_unbanned') return `/orga/mitglieder/${e.targetId}`
+  if (e.action === 'profile_hidden' || e.action === 'profile_shown') return `/orga/mitglieder/${e.targetId}`
   if (e.action === 'report_resolved') return `/orga/meldungen/${e.targetId}`
   return undefined
 }

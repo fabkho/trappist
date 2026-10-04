@@ -20,6 +20,8 @@ export type DataExport = {
     role: 'member' | 'admin'
     /** She is the host (Gastgeberin). */
     is_host: boolean
+    /** An admin who hid her profile from members (Einstellungen, "Für Mitglieder sichtbar" off). */
+    hidden: boolean
     created_at: string
     terms_accepted_at: string
     invite: { code: string; label: string | null } | null
@@ -97,6 +99,12 @@ const RULES: Array<{ match: string; sentence: string }> = [
     sentence:
       'Du bist die einzige Organisatorin. Mach zuerst eine andere zur Admin, dann kannst du dein Konto löschen.',
   },
+  // Only an admin may hide her profile; the switch is shown to admins only.
+  { match: 'admin_only', sentence: 'Ausblenden kann sich nur die Orga.' },
+  {
+    match: 'host_cannot_hide',
+    sentence: 'Als Gastgeberin bleibst du für alle sichtbar: Mitglieder müssen dich erreichen können.',
+  },
 ]
 
 /** German sentence for a refusal from the account functions. */
@@ -125,7 +133,8 @@ export function exportFilename(at: Date = new Date()): string {
 // ----------------------------------------------------------------- the calls
 
 /**
- * Her account itself (spec 4.5, #21): deleting it and exporting her data.
+ * Her account itself (spec 4.5, #21): deleting it, exporting her data and, for
+ * an admin, hiding her profile from members.
  * Framework-free like `createProfile`; the database holds every rule.
  */
 export function createAccount(client: SupabaseClient) {
@@ -169,6 +178,35 @@ export function createAccount(client: SupabaseClient) {
 
       await client.auth.signOut({ scope: 'local' })
       return done()
+    },
+
+    /**
+     * Whether she hid her profile from members (an admin only; always false
+     * for everyone else). Read from her own account row.
+     */
+    async getHidden(): Promise<Loaded<boolean>> {
+      const { data: auth } = await client.auth.getSession()
+      const id = auth.session?.user.id
+      if (!id) return failed(translateAccountError('not_signed_in'))
+      const { data, error } = await client
+        .from('accounts')
+        .select('hidden')
+        .eq('id', id)
+        .maybeSingle<{ hidden: boolean }>()
+      if (error) return failed(translateAccountError(error.message))
+      return loaded(data?.hidden === true)
+    },
+
+    /**
+     * Hides her profile from members (`true`) or shows it again (`false`),
+     * for an admin only (Einstellungen, "Für Mitglieder sichtbar"). Hidden,
+     * she is off the map, her sheet does not open and nobody can ask her to
+     * connect; her conversations stay. Resolves to the flag as stored.
+     */
+    async setHidden(hidden: boolean): Promise<Loaded<boolean>> {
+      const { data, error } = await client.rpc('set_profile_hidden', { p_hidden: hidden })
+      if (error || typeof data !== 'boolean') return failed(translateAccountError(error?.message ?? ''))
+      return loaded(data)
     },
 
     /**

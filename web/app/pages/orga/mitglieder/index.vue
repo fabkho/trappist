@@ -132,6 +132,7 @@ const displayName = (m: AdminMemberRow) => m.name ?? m.email
             <span class="flex shrink-0 flex-col items-end gap-xs">
               <OrgaCoreBadge v-if="m.isHost" tone="accent" data-testid="orgaMembers.badgeHost">{{ orga.members.badges.host }}</OrgaCoreBadge>
               <OrgaCoreBadge v-else-if="m.role === 'admin'" data-testid="orgaMembers.badgeAdmin">{{ orga.members.badges.admin }}</OrgaCoreBadge>
+              <OrgaCoreBadge v-if="m.hidden" data-testid="orgaMembers.badgeHidden">{{ orga.members.badges.hidden }}</OrgaCoreBadge>
               <OrgaCoreBadge v-if="m.banned" tone="error" data-testid="orgaMembers.badgeBanned">{{ orga.members.badges.banned }}</OrgaCoreBadge>
               <OrgaCoreBadge v-else-if="!m.completed && m.role !== 'admin'" data-testid="orgaMembers.badgeIncomplete">
                 {{ orga.members.badges.incomplete }}

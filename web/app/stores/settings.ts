@@ -7,6 +7,7 @@ import {
   type NotificationPrefs,
 } from '~/data/notifications'
 import { translateProfileError } from '~/data/profile'
+import { useProfileStore } from '~/stores/profile'
 import { useSessionStore } from '~/stores/session'
 
 export type PrefsStatus = 'idle' | 'loading' | 'ready' | 'error'
@@ -24,6 +25,11 @@ const SOMETHING_WRONG = translateProfileError('')
  *   nobody is changing right now; for the tapped one only if it is the answer
  *   to her latest tap. A refusal (offline) puts the switch back where the
  *   database has it, with a sentence under the group.
+ * - **"Für Mitglieder sichtbar"** (admins only, never the host): the same
+ *   optimistic switch over `accounts.hidden` (`setHidden`), on = visible. A
+ *   refusal puts it back with the database's sentence under it. What the
+ *   database confirms is written into her own profile too, so Mein Profil
+ *   shows "Für Mitglieder ausgeblendet" without a reload.
  * - **The export** is a download made on the device: `exportData()` →
  *   `Blob` → an `<a download>` click, saved as `trappist-daten-YYYY-MM-DD.json`.
  * - **Deleting** goes through `deleteAccount()` (photo, database, local
@@ -122,6 +128,82 @@ export const useSettingsStore = defineStore('settings', () => {
     prefs.value = next
   }
 
+  // -------------------------------------------------------------- visibility
+
+  /** Whether she hid her profile from members; null until read. */
+  const hidden = ref<boolean | null>(null)
+  const hiddenOwner = ref<string | null>(null)
+  /** The sentence of her last switch that did not save. */
+  const hiddenError = ref<string | null>(null)
+  /** What the database last confirmed: where a failed tap goes back to. */
+  let hiddenConfirmed: boolean | null = null
+  let hiddenTaps = 0
+  let hiddenInFlight: number | null = null
+
+  /** Mein Profil follows what the database stored. */
+  function tellProfile(value: boolean) {
+    const profile = useProfileStore()
+    if (profile.profile && profile.profile.id === hiddenOwner.value && profile.profile.isHidden !== value) {
+      profile.profile = { ...profile.profile, isHidden: value }
+    }
+  }
+
+  /** Reads the flag (again). Her own profile's copy shows meanwhile. */
+  async function loadHidden(): Promise<void> {
+    const owner = session.user?.id ?? null
+    if (hiddenOwner.value !== owner) {
+      hiddenOwner.value = owner
+      hiddenConfirmed = null
+      hiddenError.value = null
+      const own = useProfileStore().profile
+      hidden.value = own && own.id === owner ? own.isHidden : null
+    }
+    const repo = accountApi()
+    if (!repo || !owner) return
+    const result = await repo.getHidden()
+    if (hiddenOwner.value !== owner || result.error !== null) return
+    hiddenConfirmed = result.data
+    // A tap on its way keeps what she tapped.
+    if (hiddenInFlight === null) hidden.value = result.data
+    tellProfile(result.data)
+  }
+
+  /** "Für Mitglieder sichtbar": `visible` true shows her, false hides her. At once; sent in the background. */
+  async function setVisible(visible: boolean): Promise<void> {
+    const repo = accountApi()
+    const owner = hiddenOwner.value
+    if (!repo || !owner || hidden.value === null) return
+    const tap = ++hiddenTaps
+    hiddenInFlight = tap
+    hidden.value = !visible
+    hiddenError.value = null
+
+    const result = await repo.setHidden(!visible)
+    if (hiddenOwner.value !== owner) return
+    const latest = hiddenInFlight === tap
+    if (latest) hiddenInFlight = null
+
+    if (result.error !== null) {
+      // Only her latest tap decides; an older one that failed is overtaken.
+      if (latest) {
+        hidden.value = hiddenConfirmed ?? visible
+        hiddenError.value = result.error
+      }
+      return
+    }
+    hiddenConfirmed = result.data
+    if (latest) hidden.value = result.data
+    tellProfile(result.data)
+  }
+
+  function resetHidden() {
+    hidden.value = null
+    hiddenOwner.value = null
+    hiddenConfirmed = null
+    hiddenInFlight = null
+    hiddenError.value = null
+  }
+
   // ------------------------------------------------------------------ export
 
   const exportBusy = ref(false)
@@ -198,6 +280,7 @@ export const useSettingsStore = defineStore('settings', () => {
       }
       forgetDevice(id)
       resetPrefs()
+      resetHidden()
       // The data layer signed out locally; this ends the live channel and empties the stores.
       await session.signOut()
       return true
@@ -241,6 +324,11 @@ export const useSettingsStore = defineStore('settings', () => {
     prefFailed,
     loadPrefs,
     setPref,
+    hidden,
+    hiddenError,
+    loadHidden,
+    setVisible,
+    resetHidden,
     exportBusy,
     exportError,
     exportedAs,

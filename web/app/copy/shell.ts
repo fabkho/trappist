@@ -58,6 +58,8 @@ export const shell = {
     top: 'Top 3',
     about: 'Über mich',
     settings: 'Einstellungen',
+    /** An admin who hid her profile from members (Einstellungen): a quiet line under the head. */
+    hidden: 'Für Mitglieder ausgeblendet',
     incomplete: {
       title: 'Dein Profil ist noch nicht fertig',
       text: 'Karte und Inbox öffnen sich, sobald du es abgeschlossen hast.',

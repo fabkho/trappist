@@ -22,6 +22,13 @@ export const settings = {
     saveFailed: (label: string) => `„${label}“ konnte nicht gespeichert werden. Bitte versuch es noch einmal.`,
   },
 
+  /** Admins only, never the host: whether members see her at all (`accounts.hidden`). */
+  visibility: {
+    heading: 'Sichtbarkeit',
+    label: 'Für Mitglieder sichtbar',
+    note: 'Ausgeblendet sehen dich Mitglieder weder auf der Karte noch als Profil. Die Orga sieht dich weiter.',
+  },
+
   account: {
     heading: 'Konto',
     email: 'E-Mail',

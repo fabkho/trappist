@@ -147,6 +147,8 @@ export type AdminMemberRow = {
   completed: boolean
   banned: boolean
   joinedAt: string
+  /** An admin who hid her profile from members ("verborgen"): the Orga still sees her. */
+  hidden: boolean
 }
 
 /** One member for the organizer (`admin_member`): never her chats, never her phone. */
@@ -155,6 +157,8 @@ export type AdminMember = {
   email: string
   role: 'member' | 'admin'
   isHost: boolean
+  /** An admin who hid her profile from members ("verborgen"). */
+  hidden: boolean
   joinedAt: string
   termsAcceptedAt: string
   invite: { id: string; code: string; label: string | null } | null
@@ -217,6 +221,8 @@ export const LOG_ACTIONS = [
   'member_banned',
   'member_unbanned',
   'report_resolved',
+  'profile_hidden',
+  'profile_shown',
 ] as const
 export type LogAction = (typeof LOG_ACTIONS)[number]
 
@@ -384,6 +390,7 @@ type MemberRow = {
   city: string | null
   role: 'member' | 'admin'
   is_host: boolean
+  hidden: boolean
   completed: boolean
   banned: boolean
   joined_at: string
@@ -394,6 +401,7 @@ type MemberDetailRow = {
   email: string
   role: 'member' | 'admin'
   is_host: boolean
+  hidden: boolean
   joined_at: string
   terms_accepted_at: string
   invite: { id: string; code: string; label: string | null } | null
@@ -714,6 +722,7 @@ export function createAdmin(client: SupabaseClient) {
           completed: m.completed,
           banned: m.banned,
           joinedAt: m.joined_at,
+          hidden: m.hidden === true,
         })),
       )
     },
@@ -728,6 +737,7 @@ export function createAdmin(client: SupabaseClient) {
         email: m.email,
         role: m.role,
         isHost: m.is_host,
+        hidden: m.hidden === true,
         joinedAt: m.joined_at,
         termsAcceptedAt: m.terms_accepted_at,
         invite: m.invite,

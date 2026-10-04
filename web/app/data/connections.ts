@@ -42,6 +42,11 @@ const RULES: Array<{ match: string; sentence: string }> = [
     sentence: 'Verbinden kannst du dich, sobald dein Profil vollständig ist.',
   },
   { match: 'connection_member_unavailable', sentence: 'Dieses Mitglied ist gerade nicht zu erreichen.' },
+  {
+    // An admin who hid her profile: her request would come from nobody anyone can open.
+    match: 'connection_requester_hidden',
+    sentence: 'Du bist für Mitglieder ausgeblendet. Mach dich in den Einstellungen sichtbar, um jemanden anzufragen.',
+  },
   { match: 'connection_already_requested', sentence: 'Deine Anfrage ist schon unterwegs.' },
   { match: 'connection_already_connected', sentence: 'Ihr seid schon verbunden.' },
   {
