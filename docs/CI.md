@@ -40,10 +40,9 @@ branch is protected by required checks, so a skip never blocks a merge.
 
 ## Keep Supabase awake
 
-`.github/workflows/keepalive.yml` reads one row from the hosted database once a day (06:17 UTC), because the
-free Supabase plan pauses a project after about a week without activity. It is one billed minute a day, about
-30 a month. The free plan's pause limit is 7 days, so every 3 days (`17 6 */3 * *`, about 10 minutes a month)
-would keep the project awake as well; the owner chose daily, so it stays daily.
+`.github/workflows/keepalive.yml` reads one row from the hosted database every 3 days (`17 6 */3 * *`, 06:17 UTC),
+because the free Supabase plan pauses a project after 7 days without activity. It is one billed minute a run,
+about 10 a month (it was daily, about 30). Days 31 and 1 can make two runs a day apart; the gap never exceeds 3 days.
 
 ## Estimated minutes
 
@@ -60,11 +59,11 @@ about 3 (estimated, not measured: CI could not start when this was written, see 
 | Pull request push, design tokens only | 6 | **2** (changes 1 + statics 1) |
 | Merge to `main`, code | 6 | **1** (statics) |
 | Merge to `main`, docs only | 6 | **0** |
-| Keep-awake ping, per month | 30 | 30 |
+| Keep-awake ping, per month | 30 | **10** |
 
 Per month, as a rough scenario of 20 merged pull requests with 1.5 pushes each (30 runs, a tenth docs only
 or tokens only): before about 30 × 6 + 20 × 6 = **300** plus 30 for the ping; after about 30 × 4.5 + 20 × 1 =
-**155** plus 30 for the ping. The 5-day burst that hit the cap (≈ 290 minutes, database ≈ 190) would cost
+**155** plus 10 for the ping. The 5-day burst that hit the cap (≈ 290 minutes, database ≈ 190) would cost
 about half.
 
 The biggest remaining line is `backend` on every push to a pull request that touches `web/**` or `supabase/**`.
