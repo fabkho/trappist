@@ -67,6 +67,8 @@ it: `cd design && pnpm install && pnpm tokens`, which rewrites `web/app/assets/c
 (a Tailwind v4 `@theme`) and `ios/Trappist/UI/Theme/Tokens.generated.swift`. Never edit the generated
 files; CI checks they match.
 
+What CI runs and when (and how many Actions minutes that costs): [docs/CI.md](docs/CI.md).
+
 ### iOS (parked)
 
 Needs Xcode 26+ and XcodeGen (`brew install xcodegen`). From `ios/`: copy
@@ -289,7 +291,7 @@ ios/                  parked SwiftUI scaffold (XcodeGen), built out only if M7 s
 design/               tokens.json + Style Dictionary build (web CSS + Swift)
 supabase/             migrations, seed, config, pgTAP tests
 deploy/supabase/      the hosted project's Auth and database settings (`supabase config push`)
-docs/                 DESIGN.md, MOTION.md, parity.md (behavioral reference), Stitch export
+docs/                 CI.md (what runs when), DESIGN.md, MOTION.md, parity.md (behavioral reference), Stitch export
 ```
 
 The Expo client that came before is on branch `archive/expo`.
