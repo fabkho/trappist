@@ -1,6 +1,8 @@
-# Trappist auf dein Handy
+![Das Symbol der App: ein blaues B mit einer Schleife](img/00-icon.png)
 
-Trappist ist unsere kleine App für die Bücher-Wochenenden: eine Karte mit den anderen,
+# Bookretreats auf dein Handy
+
+Bookretreats ist unsere kleine App für die Bücher-Wochenenden: eine Karte mit den anderen,
 ihre Lieblingsbücher, und ein Platz zum Schreiben. Sie wird nicht aus dem App Store geladen —
 du legst sie dir in vier Schritten selbst auf den Home-Bildschirm.
 
@@ -13,7 +15,7 @@ Du brauchst dafür: **den Link**, **deinen Einladungscode** von Nina und ungefä
 ## 1. Den Link im richtigen Browser öffnen
 
 **iPhone:** in **Safari** öffnen. Wenn du den Link in Instagram oder WhatsApp antippst, geht er
-oft im kleinen Browser dieser App auf — dort lässt sich Trappist nicht einrichten. Tipp dann
+oft im kleinen Browser dieser App auf — dort lässt sich Bookretreats nicht einrichten. Tipp dann
 unten rechts auf die drei Punkte (oder oben rechts auf das Symbol) und wähle **„In Safari öffnen“**.
 
 **Android:** in **Chrome** öffnen, ebenso nicht im Browser von Instagram oder WhatsApp.
@@ -42,7 +44,7 @@ Code anfordern.
 2. Wähle **„App installieren“** — je nach Handy heißt es **„Zum Startbildschirm hinzufügen“**.
 3. Noch einmal bestätigen, fertig.
 
-Trappist liegt jetzt als rundes Symbol zwischen deinen anderen Apps.
+Bookretreats liegt jetzt als Symbol zwischen deinen anderen Apps: das blaue B mit der Schleife.
 **Von dort aus machst du weiter**, nicht mehr im Browser.
 
 > **Screenshot folgt:** Safari → Teilen → „Zum Home-Bildschirm“ — `img/21-zum-home-bildschirm.png`
@@ -53,21 +55,21 @@ Trappist liegt jetzt als rundes Symbol zwischen deinen anderen Apps.
 
 ## 3. Anmelden
 
-Öffne Trappist über das Symbol auf dem Home-Bildschirm.
+Öffne Bookretreats über das Symbol auf dem Home-Bildschirm.
 
 **a) Deine E-Mail-Adresse eingeben** und auf **„Weiter“** tippen.
 Ein Passwort gibt es nicht — du bekommst jedes Mal einen Code per E-Mail.
 
 ![Die Anmeldung mit dem E-Mail-Feld](img/01-anmelden.png)
 
-**b) Einladungscode eintragen.** Weil deine Adresse noch kein Konto hat, fragt Trappist nach dem
+**b) Einladungscode eintragen.** Weil deine Adresse noch kein Konto hat, fragt Bookretreats nach dem
 Code, den du von Nina bekommen hast. Setz darunter das Häkchen bei der Datenschutzerklärung
 (du kannst sie vorher lesen, ein Tipp auf das Wort öffnet sie). Dann **„Code anfordern“**.
 
 ![Der Einladungscode und das Häkchen bei der Datenschutzerklärung](img/02-einladungscode.png)
 
 **c) Den sechsstelligen Code eingeben.** Er kommt per E-Mail von
-**Trappist &lt;login@bookretreats-with-nina.com&gt;**. Tipp die sechs Ziffern ein — sobald die
+**Bookretreats &lt;login@bookretreats-with-nina.com&gt;**. Tipp die sechs Ziffern ein — sobald die
 letzte steht, geht es von allein weiter.
 
 ![Die sechs Felder für den Code aus der E-Mail](img/03-code.png)
@@ -132,13 +134,13 @@ Dann unten auf **„Fertig“**.
 ## Wenn etwas klemmt
 
 **Der Code kommt nicht an.** Schau im Spam-Ordner nach einer Mail von
-*Trappist &lt;login@bookretreats-with-nina.com&gt;*. Warte eine Minute, dann kannst du unten
+*Bookretreats &lt;login@bookretreats-with-nina.com&gt;*. Warte eine Minute, dann kannst du unten
 **„Code noch einmal senden“** antippen. Er gilt eine Stunde; danach forderst du einfach einen neuen an.
 
 **Falsche E-Mail-Adresse eingegeben.** Tipp auf **„Andere E-Mail“** und fang noch einmal an.
 Es ist nichts passiert und dein Einladungscode ist nicht verbraucht.
 
 **Die App fragt wieder nach einem Code.** Dann bist du gerade im Browser statt in der App vom
-Home-Bildschirm. Schließ den Browser und öffne Trappist über das Symbol.
+Home-Bildschirm. Schließ den Browser und öffne Bookretreats über das Symbol.
 
 **Alles andere:** schreib Nina — **keepupwithnina@web.de**.

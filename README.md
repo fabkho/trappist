@@ -1,5 +1,8 @@
 # Trappist
 
+The repo's name. Members know the app as **Bookretreats** (the name, icon and wordmark: docs/DESIGN.md §6,
+[docs/brand/](docs/brand/README.md)); "Trappist" never appears where a member sees it.
+
 Mobile-first web app, installable from the home screen, on Supabase, for a small retreat community.
 Native apps may follow after real use (SwiftUI scaffold parked in `ios/`). See [SPEC.md](SPEC.md).
 
@@ -162,7 +165,7 @@ Live at **https://app.bookretreats-with-nina.com** since 2026-10-03 (#29), set u
 |---|---|---|
 | App | Cloudflare Pages project `trappist` | GitHub integration: `main` → production, every PR → a preview (`<hash>.trappist.pages.dev`, with a comment on the PR) |
 | Database, auth, photos | Supabase project `trappist` (`mtgmjgogkmjhsdzsuegl`), org "bookretreats", `eu-central-1` | Free plan, kept awake by `.github/workflows/keepalive.yml` (repo variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) |
-| Sign-in mail | Resend, domain `bookretreats-with-nina.com` (region Ireland) | Sender `Trappist <login@bookretreats-with-nina.com>`, custom SMTP in Supabase |
+| Sign-in mail | Resend, domain `bookretreats-with-nina.com` (region Ireland) | Sender `Bookretreats <login@bookretreats-with-nina.com>`, custom SMTP in Supabase |
 | Domain | Cloudflare zone `bookretreats-with-nina.com` | `app` CNAME → `trappist.pages.dev` (proxied) |
 | City search | Geoapify, project "trappist" | Key restricted by Allowed HTTP Origins |
 

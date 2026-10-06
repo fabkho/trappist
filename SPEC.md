@@ -1,6 +1,7 @@
 # Trappist — Spec Sheet (v0.1, 2026-08-23)
 
-> Working name: **Trappist** (placeholder, after TRAPPIST-1 — seven small worlds in a tight orbit). App for a small community of women
+> Working name: **Trappist** (placeholder, after TRAPPIST-1 — seven small worlds in a tight orbit; now only the repo's name, the
+> public name is **Bookretreats**, docs/DESIGN.md §6). App for a small community of women
 > who attend weekend retreats (books, conversation, connection). ~10–50 users.
 
 ## 1. Goals

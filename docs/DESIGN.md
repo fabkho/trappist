@@ -192,8 +192,24 @@ more.
 **Callout** — a quoted passage. Plain `body` prose by default. **Only "Über mich"** gets the
 emphasised form: a 4pt `accent` bar, `accentSoft` ground, text in the upright serif `quote`.
 
-**Bow** — the flyer's ornament. **Exactly two places in the whole app**: above the wordmark on the
-sign-in screen, and on the profile wizard's done screen. Nowhere else, ever.
+**Bow** — the flyer's ornament. **Exactly two places inside the app**: on the B of the wordmark on the
+sign-in screen, and on the profile wizard's done screen. Nowhere else in the app, ever. Outside the app it
+belongs to the brand (below): the app icon and the wordmark carry it, so does everything made from them
+(the link preview, the install guide's cover).
+
+**Brand** — the name, the icon and the wordmark; the masters and how they were chosen live in
+[docs/brand/](brand/README.md).
+- **Name.** The public name is **Bookretreats** (in full "Bookretreats with Nina"). "Trappist" is only the
+  repo's and the code's name (identifiers, storage keys, test ids) and never appears where a member sees
+  it: screens, titles, the manifest, mails, notifications, file names, the guide. The home-screen label is
+  "Bookretreats".
+- **Icon** (`docs/brand/bookretreats-icon.svg`, variant 4a): the Lora italic B in `accent` on `surface`,
+  the bow on its top left corner like a hair bow (`accentSoft` fill, `accent` line). The PNGs in
+  `web/public/` are generated from it (`node ../docs/brand/app-icons.mjs` from `web/`); never edit them
+  by hand. The maskable icon keeps the motif inside the central 80 % circle.
+- **Wordmark** (`docs/brand/bookretreats-wordmark.svg`): "Bookretreats" in Lora italic 500 in `ink`, the
+  same bow on its B, "with Nina" under it in the `overline` style in `accent`. Outlined, no font needed. In
+  the app (sign-in) the word is the SVG and "with Nina" is set as text, so it stays legible.
 
 **Error banner** — a sentence that belongs to the whole form, not to one field (the request failed,
 the config is missing): `errorSoft` ground, radius `md`, centred `caption` in `ink`, above the form.

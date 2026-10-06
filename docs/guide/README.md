@@ -9,7 +9,7 @@ QR — most likely over WhatsApp. Everything it is made of lives here.
 | `anleitung.html` | the sheet itself: the app's colours, the app's fonts, numbered steps |
 | `anleitung.pdf` | what is sent (built from the HTML) |
 | `build.mjs` | renders the HTML to the PDF |
-| `img/` | the screenshots (`01…11` from the app, `20…22` the phone's own menus) |
+| `img/` | the screenshots (`01…11` from the app, `20…22` the phone's own menus) and `00-icon.png`, the app icon for the cover (a copy of `web/public/apple-touch-icon.png`) |
 | `fonts/` | Lora and Poppins, copied out of `web/node_modules/@fontsource`, SIL OFL (licences next to them) |
 
 The page is **100 × 200 mm**, not A4. The guide is read on a phone, where a PDF viewer fits a page
