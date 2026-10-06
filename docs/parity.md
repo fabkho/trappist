@@ -57,7 +57,10 @@ Flow: `web/e2e/auth.spec.ts`; the farewell in `web/e2e/settings.spec.ts`
 
 ### Sign-up  (web: `app/pages/sign-up.vue`)
 Purpose: the invite gate, reached only when the entered address has no account (spec 4.1 U2, U3). Asks for the
-invite code and the privacy consent; no name — the profile wizard collects that (#7).
+invite code and the privacy consent; no name — the profile wizard collects that (#7). The code is her weekend's:
+signing up with it gives her that weekend (once the address is proved), so the hint under the field reads "Den
+Code deines Wochenendes bekommst du von der Organisatorin. Er bringt dein Wochenende gleich mit." A code without a
+weekend (the Orga's) admits her without one.
 States: form · busy · error
 Actions → result:
 - "Code anfordern" with a live code and the box ticked → code mailed → `/verify`. The invite is not
@@ -215,9 +218,9 @@ Edge cases:
 - locked (incomplete profile): the screen behind is drawn out of focus and dimmed (a decorative picture, no
   member is shown), with a card: lock, "Die Karte ist noch zu", "Sie öffnet sich, sobald dein Profil vollständig
   ist. Es fehlen noch <list>." and "Profil fertig machen" → `/profil/assistent`; the list names only what is
-  missing, in wizard order: "deine Angaben zu dir", "deine Wochenenden", "deine Lieblingsgenres", "dein erstes
+  missing, in wizard order: "deine Angaben zu dir", "deine Lieblingsgenres", "dein erstes
   Lieblingsbuch" (joined with commas and "und"; "ein paar letzte Angaben" when every part is filled but the
-  profile was never completed)
+  profile was never completed). Never her weekends: they come from codes and are not required
 Accessibility: every face is a button named "Name, Stadt"; her own adds the description "Das bist du. Öffnet
 dein Profil."; a cluster is named "<n> Mitglieder: <up to three names>[ und <k> weitere]" with "Zum Vergrößern
 tippen."; the chips are toggle buttons (`aria-pressed`) in a group "Nach Wochenende filtern"; the banner is an
@@ -653,17 +656,16 @@ Content, in order (tiles are left out when there is nothing in them):
   the switch without a reload.
 - incomplete only: accent tile "Dein Profil ist noch nicht fertig" / "Karte und Inbox öffnen sich, sobald du es
   abgeschlossen hast." with "Profil fertig machen" → `/profil/assistent`
-- Wochenenden: the count right-aligned, the titles in a ✦ list (ids resolved through the active weekends; a
-  retired weekend has no title and is not listed). The host (Gastgeberin) picks none: her tile holds the one line
-  "Bei allen Wochenenden dabei, als Gastgeberin" (`body`, `inkMuted`; no count; weekends she picked before are not
-  shown, and the list is not even loaded)
+- Wochenenden: the count right-aligned, the titles in a ✦ list (`OwnProfile.weekends`, read with the profile; a
+  retired weekend is not readable to members and is not listed; none → no tile). The host (Gastgeberin): her tile
+  holds the one line "Bei allen Wochenenden dabei, als Gastgeberin" (`body`, `inkMuted`; no count; weekends she has
+  are not shown)
 - Lieblingsgenres and Nicht meins side by side (up to three genres in a ✦ list in the order she picked them, each a
   label or her own wording for "Andere"; Nicht meins lists titles with the author under each)
 - Top 3: ✦ list "Titel — Autorin"
 - Über mich: the emphasised callout (serif quote, accent bar)
 - Einstellungen: a row tile → `/profil/einstellungen`
-Edge cases: no name yet → "Dein Name fehlt noch"; no photo → initials; weekends fail to load → "Deine Wochenenden
-konnten nicht geladen werden." above the tiles; profile fails to load → "Dein Profil konnte nicht geladen
+Edge cases: no name yet → "Dein Name fehlt noch"; no photo → initials; profile fails to load → "Dein Profil konnte nicht geladen
 werden. Bitte versuch es noch einmal." with "Erneut laden"
 - after an edit (see Profil bearbeiten), under the head: a refused edit → the database's sentence in an error banner
   with "Zu „<Abschnitt>“" (→ `/profil/bearbeiten/<section>`, where the form shows what she had entered) and
@@ -672,7 +674,7 @@ werden. Bitte versuch es noch einmal." with "Erneut laden"
   `inkMuted`) above the tiles; both only for a complete profile.
 IDs: `profile.name`, `profile.meta`, `profile.photo`, `profile.initials`, `profile.edit`, `profile.unfinished`,
 `profile.finish`, `profile.weekends`, `profile.weekendCount`, `profile.weekendsHost` (the host's line), `profile.genres` (the tile), `profile.genre` (each line), `profile.hate`, `profile.top`,
-`profile.about`, `profile.settings`, `profile.weekendsError`, `profile.error`, `profile.retry`,
+`profile.about`, `profile.settings`, `profile.error`, `profile.retry`,
 `profile.refusal` (the block), `profile.refusalSentence`, `profile.refusalGo`, `profile.refusalDismiss`,
 `profile.saving`, `profile.hidden`
 Flow: `web/e2e/shell.spec.ts`, `web/e2e/edit-optimistic.spec.ts`, `web/e2e/host.spec.ts`, `web/e2e/hidden.spec.ts`
@@ -925,10 +927,19 @@ unvollständig", the badges ("verborgen" as in the list). Then:
 - "Konto": E-Mail (her address), Mitglied seit, Einladung (code, its label), Geburtstag (full date or "fehlt"), Rolle
   ("Mitglied", "Orga", "Orga · Gastgeberin"), Meldungen über sie ("keine", "2", "2, 1 offen"; with reports →
   `/orga/meldungen?mitglied=<id>`); note "Geburtstag und E-Mail sieht nur die Orga."
+- "Wochenenden" (count): her weekends, newest first, each a row (calendar icon, title, "1.–3. Mai 2026", "· beendet"
+  for a retired one) with "Entfernen" (`error`, trailing; aria-label „<Titel>“ entfernen) → `admin.removeMemberWeekend`
+  (waits; the row dims meanwhile; her last one may go, a weekend is not required) → the page is read again. None:
+  "Noch bei keinem Wochenende" (muted). "+ Wochenende hinzufügen" (accent) opens the choice in the same card: "Welches
+  Wochenende?", the active weekends she does not have (as `admin.weekends()` orders them: upcoming soonest first,
+  then past), each "+ <Titel>" with its dates → `admin.addMemberWeekend` (waits) → the choice closes, the list shows
+  it; "Abbrechen" closes it; all of them hers: "Sie ist schon bei allen Wochenenden eingetragen." Note under the card:
+  "Kommen über ihren Einladungscode. Was du hier änderst, steht im Protokoll." Refused (e.g. "Dieses Wochenende gibt es
+  nicht mehr.", "Das kann nur die Orga."): the sentence under the card. The host: the one row "Bei allen Wochenenden
+  dabei, als Gastgeberin", no add, no remove.
 - "Profil": "Es fehlen noch: Geburtsdatum, Wohnort, …." while she is in the wizard; her profile in the Kacheln
-  (`ProfileBody`: Wochenenden, Lieblingsgenres, Nicht meins, Top 3, Über mich; for the host the Wochenenden tile is
-  the line "Bei allen Wochenenden dabei, als Gastgeberin"), dimmed when banned; nothing filled in:
-  "Sie hat noch nichts von ihrem Profil ausgefüllt."
+  (`ProfileBody`: Lieblingsgenres, Nicht meins, Top 3, Über mich; her weekends stand in their own group above),
+  dimmed when banned; nothing filled in: "Sie hat noch nichts von ihrem Profil ausgefüllt."
 - at the foot, alone, in `error`: "<Vorname> sperren", under it "Sperrt das Konto und die E-Mail-Adresse. Lässt sich
   jederzeit aufheben."
 The ban question (a card at the bottom over the dim, like the block question): the lock on `errorSoft`, "<Vorname>
@@ -952,10 +963,15 @@ IDs: `orgaMembers.screen` (`data-status`, `data-view`), `orgaMembers.search`, `o
 `orgaMember.bannedBy`, `orgaMember.banReason`, `orgaMember.unban`, `orgaMember.unbanError`, `orgaMember.write`,
 `orgaMember.congratulate`, `orgaMember.writeError`, `orgaMember.account`, `orgaMember.email`, `orgaMember.joined`,
 `orgaMember.invite`, `orgaMember.birthday`, `orgaMember.role`, `orgaMember.reportsRow`, `orgaMember.reports`,
-`orgaMember.profile`, `orgaMember.missing`, `orgaMember.banStart`; `orgaBan.sheet`, `orgaBan.title`,
+`orgaMember.weekends` (the group), `orgaMember.weekend` (`data-weekend`), `orgaMember.weekendRemove`,
+`orgaMember.weekendsNone`, `orgaMember.weekendsHost`, `orgaMember.weekendAdd`, `orgaMember.weekendPick`,
+`orgaMember.weekendOption` (`data-weekend`), `orgaMember.weekendAllAdded`, `orgaMember.weekendCancel`,
+`orgaMember.weekendError`, `orgaMember.profile`, `orgaMember.missing`, `orgaMember.banStart`; `orgaBan.sheet`, `orgaBan.title`,
 `orgaBan.account`, `orgaBan.email`, `orgaBan.reason`, `orgaBan.error`, `orgaBan.cancel`, `orgaBan.confirm`
 Flow: `web/e2e/orga-core.spec.ts` (search and filters; a fixture member banned: gone from another member's map,
-signed out on her phone, her code refused, her address blocked; unbanned: all back; herself and the host refused)
+signed out on her phone, her code refused, her address blocked; unbanned: all back; herself and the host refused);
+`web/e2e/invite-weekends.spec.ts` (a weekend added and removed, both in the Protokoll); `web/e2e/host.spec.ts` (the
+host's line)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Meldungen  (web: `app/pages/orga/meldungen/index.vue`, `[id].vue`)
@@ -998,8 +1014,11 @@ angelegt · `weekend_updated` hat „…“ bearbeitet · `weekend_retired` hat 
 wieder eingeblendet · `invite_created` hat den Code … erstellt · `invite_revoked` hat den Code … widerrufen ·
 `member_banned` hat … gesperrt (with "· Grund: …") · `member_unbanned` hat die Sperre von … aufgehoben ·
 `report_resolved` hat eine Meldung über … als erledigt markiert · `profile_hidden` hat sich für Mitglieder
-ausgeblendet (eye crossed out) · `profile_shown` ist für Mitglieder wieder sichtbar (eye). The target as it was named then; gone: "ein
-gelöschtes Mitglied". A ban or unban line and a hide or show line → the member, a resolved report → the report. 50 lines a page; "Ältere
+ausgeblendet (eye crossed out) · `profile_shown` ist für Mitglieder wieder sichtbar (eye) · `member_weekend_added` hat
+<Name> zu „<Wochenende>“ hinzugefügt · `member_weekend_removed` hat <Name> aus „<Wochenende>“ entfernt (calendar; the
+weekend's title as it was, from the line's detail). The target as it was named then; gone: "ein
+gelöschtes Mitglied". A ban or unban line, a hide or show line and a weekend line → the member, a resolved report →
+the report. 50 lines a page; "Ältere
 laden" while a full page came back (the page before the oldest line). Under it: "Hier steht, was die Orga tut. Was
 Mitglieder einander schreiben, steht nie darin." Empty: "Noch nichts eingetragen" / "Sobald die Orga etwas ändert,
 steht es hier."
@@ -1142,31 +1161,39 @@ IDs: `wizardPhoto.avatar`, `wizardPhoto.initials`, `wizardPhoto.photo`, `wizardP
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Step 3 · Wochenenden & Genres  (web: `app/components/wizard/StepWeekendsGenre.vue`)
-Purpose: the retreat weekends she was at (≥ 1) and her favourite genres (1 to 3; spec 4.2 fields 3, 5). The host
-(Gastgeberin, `isHost`) is at every weekend and picks none.
-States: loading · weekends as chips (active weekends, newest first; multi-select) · none active ("Gerade ist
-kein Wochenende eingetragen. Frag die Organisatorin.") · the host: under "Wochenenden" no chips, only the line "Als
-Gastgeberin bist du bei allen Wochenenden dabei." (`body`, `inkMuted`) · genre chips under "Lieblingsgenres" (multi-select, at most three; hint "Bis zu drei" under the chips) ·
+Purpose: her retreat weekends, read-only, and her favourite genres (1 to 3; spec 4.2 fields 3, 5). **Her weekends
+come from her invite code** (and the Orga), never from her: she cannot pick or remove one here.
+Name: kept as "Wochenenden und Genres" (title; lead "Wo wir uns begegnet sind, und was du am liebsten liest."),
+considered "Genres und Wochenenden" and decided against: her weekends stand first, as the greeting her code brings,
+and the genres are what she does on the step. In Profil bearbeiten the row stays "Wochenenden & Genres".
+States: under "Deine Wochenenden": her weekends as chips (`OwnProfile.weekends`, newest first; selected look,
+not buttons, each "<Titel>, <Monat Jahr>" for a screen reader) with the quiet line "Über deinen Einladungscode. Fehlt
+eins, trägt die Orga es nach." (`caption`, `inkFaint`) · none (she joined with a code of the Orga's): one calm line
+"Noch kein Wochenende. Später kannst du im Profil den Code deines Wochenendes einlösen, oder die Orga trägt es für
+dich ein." (in Profil bearbeiten: "Noch kein Wochenende. Den Code deines Wochenendes löst du unter „Profil
+bearbeiten“ ein.") · the host: only the line "Als Gastgeberin bist du bei allen Wochenenden dabei." (`body`,
+`inkMuted`) · genre chips under "Lieblingsgenres" (multi-select, at most three; hint "Bis zu drei" under the chips) ·
 "Andere" selected opens the "Dein Genre" field (≤ 40)
-Actions → result: "Weiter" → checked on the device, then queued: `setWeekends(ids)` (only active ids; links to
-retired weekends stay on their own), then `setGenres(genres, other)` (in the order picked; `other` only with
-"Andere"). The host: "Weiter" asks for genres only, and her weekends are not sent at all (no `setWeekends`; links
-she has stay); the weekend list is neither needed nor waited for. Same in Profil bearbeiten. The weekends are fetched when the wizard opens, so the step opens and is left offline. Each genre chip is a toggle
-(`aria-pressed`). A fourth tap changes nothing: the hint line turns into "Höchstens drei Genres." (calm, ink, not
-red, announced politely) until the selection changes. Selecting "Andere" scrolls to the "Dein Genre" field and
-focuses it; unselecting it hides the field (the database drops the wording).
-Edge cases (exact copy): no weekend: "Wähle mindestens ein Wochenende aus." · no genre: "Bitte wähle mindestens ein
-Genre aus." (wizard and edit mode, before sending; replaces the hint, red) · "Andere" without words: "Bitte schreib dazu, welches Genre du meinst."
-(checked on the device, the database's sentence) · none, four, a repeat or an unknown key (not reachable from the screen; the database's sentences):
-"Bitte wähle ein bis drei Genres aus.", "Jedes Genre kannst du nur einmal wählen.", "Bitte wähle Genres aus der
-Liste." · a weekend retired meanwhile: "Eines dieser Wochenenden gibt es nicht mehr. Bitte wähl noch
-einmal aus." · saved before the weekend list has loaded (or it failed): "Die Wochenenden laden noch. Bitte versuch
-es gleich noch einmal." (nothing is sent: an empty list would unlink every weekend)
+Actions → result: "Weiter" → checked on the device (genres only), then queued: `setGenres(genres, other)` (in the
+order picked; `other` only with "Andere"). Her weekends are never sent, by anyone's profile; nothing on this step
+waits for the network. Same in Profil bearbeiten. Each genre chip is a toggle (`aria-pressed`). A fourth tap changes
+nothing: the hint line turns into "Höchstens drei Genres." (calm, ink, not red, announced politely) until the
+selection changes. Selecting "Andere" scrolls to the "Dein Genre" field and focuses it; unselecting it hides the
+field (the database drops the wording).
+Edge cases (exact copy): no genre: "Bitte wähle mindestens ein Genre aus." (wizard and edit mode, before sending;
+replaces the hint, red) · "Andere" without words: "Bitte schreib dazu, welches Genre du meinst." (checked on the
+device, the database's sentence) · none, four, a repeat or an unknown key (not reachable from the screen; the
+database's sentences): "Bitte wähle ein bis drei Genres aus.", "Jedes Genre kannst du nur einmal wählen.", "Bitte
+wähle Genres aus der Liste." · a weekend retired by the Orga is not readable to members and is not shown (it stays
+linked). A weekend is never missing: completing does not ask for one.
 Genre labels: Literarische Fiktion, Klassiker, Krimi & Thriller, Fantasy & Science-Fiction, Romance,
 Historischer Roman, Sachbuch, Biografie & Memoir, Lyrik, Young Adult, Andere.
-IDs: `wizardWeekends.weekend` (`aria-pressed`), `wizardWeekends.weekendsError`, `wizardWeekends.host`, `wizardWeekends.genre.<key>`
-(`aria-pressed`), `wizardWeekends.genreHint`, `wizardWeekends.genreError`, `wizardWeekends.other`, `wizardWeekends.otherError`,
-`wizardWeekends.none`, `wizardWeekends.error`
+IDs: `wizardWeekends.list`, `wizardWeekends.weekend` (a chip, not a button), `wizardWeekends.source`,
+`wizardWeekends.none`, `wizardWeekends.host`, `wizardWeekends.genre.<key>` (`aria-pressed`),
+`wizardWeekends.genreHint`, `wizardWeekends.genreError`, `wizardWeekends.other`, `wizardWeekends.otherError`,
+`wizardWeekends.error`
+Flow: `web/e2e/wizard.spec.ts` (signed up with a weekend's code: that weekend read-only; with an Orga code: the calm
+line), `web/e2e/invite-weekends.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Step 4 · Top 3 and Step 5 · Nicht meins  (web: `app/components/wizard/StepBooks.vue`)
@@ -1190,8 +1217,8 @@ refused on the way → its banner, no completion; offline → "Keine Verbindung.
 wieder online bist."
 Edge cases: completion refused → the database's sentence, e.g. "Für dein Profil fehlt noch: Geburtsdatum und
 mindestens ein Lieblingsbuch.", and one row per missing piece leading to its step ("Name ergänzen",
-"Geburtsdatum ergänzen", "Wohnort ergänzen", "Genres wählen", "Genre beschreiben", "Wochenende wählen",
-"Lieblingsbuch eintragen"). Too long: "Dein Text darf höchstens 300 Zeichen lang sein." (cannot be typed,
+"Geburtsdatum ergänzen", "Wohnort ergänzen", "Genres wählen", "Genre beschreiben", "Lieblingsbuch
+eintragen"; never a weekend). Too long: "Dein Text darf höchstens 300 Zeichen lang sein." (cannot be typed,
 `maxlength`).
 IDs: `wizardBio.text`, `wizardBio.counter`, `wizardBio.bioError`, `wizardBio.error`, `wizard.missing`,
 `wizard.missingSentence`, `wizard.missing.<field>`
@@ -1225,8 +1252,12 @@ the done screen).
 ### Profil bearbeiten  (web: `app/pages/profil/bearbeiten/index.vue`, `[section].vue`)
 Purpose: edit a complete profile one section at a time, in the wizard's own forms.
 States: list (Foto with the avatar, Über dich, Wochenenden & Genres, Top 3, Nicht meins, Über mich — each with a
-one-line summary, "Noch leer" when empty; Wochenenden & Genres reads "<n> Wochenenden · <genres>", for the host
-"Alle Wochenenden · <genres>") · section (the step's form, no progress, "Speichern", back chevron)
+one-line summary, "Noch leer" when empty; Wochenenden & Genres reads "<n> Wochenenden · <genres>" ("1 Wochenende",
+none: "Noch kein Wochenende"), for the host "Alle Wochenenden · <genres>") · under the list "Deine Wochenenden" (not
+for the host): her weekends as chips (none: "Noch kein Wochenende. Mit dem Code deines Wochenendes kommt es dazu."),
+then "Einladungscode einlösen" (ruled field label; placeholder "z. B. STILLE26"; hint "Warst du noch bei einem
+anderen Wochenende? Mit seinem Code kommt es dazu."; upper-case keyboard, no autocorrect) and "Einlösen" (secondary)
+· section (the step's form, no progress, "Speichern", back chevron)
 Actions → result:
 - a row → `/profil/bearbeiten/<section>`; back chevron → the list; the list's back chevron → `/profil`
 - "Speichern" never waits (like "Weiter"): the section is checked on the device (the database's rules, not
@@ -1239,12 +1270,25 @@ Actions → result:
   under its field (or over the form), as if she had just tapped "Speichern"; saving again answers it.
 - the photo section without a photo offers "Foto wählen" as the primary action
 - an incomplete profile opening edit mode → `/profil/assistent`
+- "Einlösen" (or Return) → `redeemInvite(code)`, waited for (the button busy): the code's weekend becomes hers (one
+  use of the code, like a signup) → the chip appears at once (newest first), the field empties, and under the button
+  „<Titel>“ gehört jetzt zu deinem Profil." (`caption`, `ink`, announced). Refused → the sentence under the field
+  (red, the field marked), nothing changes; typing again clears it. Exact copy: blank "Bitte gib einen
+  Einladungscode ein." · unknown "Diesen Einladungscode kennen wir nicht." · no weekend (an Orga code) "Dieser Code
+  gehört zu keinem Wochenende. Frag die Orga nach dem Code deines Wochenendes." · already hers "Dieses Wochenende
+  gehört schon zu deinem Profil." · revoked "Dieser Einladungscode gilt nicht mehr." · expired "Dieser Einladungscode
+  ist abgelaufen." · used up "Dieser Einladungscode ist schon aufgebraucht." Case and blanks around the code do not
+  matter.
 Edge cases (exact copy, from the database, shown on `/profil` after the fact; emptying is not checked before
-queueing here, except "at least one genre" and the weekend catalogue not being loaded yet, which answer on the
-device as in the wizard): emptying name, date of birth, city or all genres: "Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer
-bleiben." (banner) · the last top book: "Mindestens ein Lieblingsbuch gehört zu deinem Profil." · the last
-weekend: "Mindestens ein Wochenende gehört zu deinem Profil." (never for the host)
-IDs: `profileEdit.back`, `profileEdit.<section>`, `profileEdit.loadError`; inside a section the wizard's IDs
+queueing here, except "at least one genre", which answers on the device as in the wizard): emptying name, date of
+birth, city or all genres: "Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer
+bleiben." (banner) · the last top book: "Mindestens ein Lieblingsbuch gehört zu deinem Profil." Her weekends cannot
+be emptied by her (there is nothing to remove; only the Orga removes one).
+IDs: `profileEdit.back`, `profileEdit.<section>`, `profileEdit.loadError`, `profileEdit.weekends` (the block),
+`profileEdit.weekend` (each chip), `profileEdit.weekendsNone`, `profileEdit.redeemCode`, `profileEdit.redeemCodeHint`,
+`profileEdit.redeemError`, `profileEdit.redeemSubmit`, `profileEdit.redeemDone`; inside a section the wizard's IDs
+Flow: `web/e2e/wizard.spec.ts`, `web/e2e/invite-weekends.spec.ts` (redeemed; unknown, Orga code and already hers
+refused), `web/e2e/edit-optimistic.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 Deviations from the prototype (`proto-c/screens/assistent`), on purpose:
@@ -1299,14 +1343,16 @@ Flow: `web/e2e/orga-content.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Wochenenden  (web: `app/pages/orga/wochenenden/index.vue`, `neu.vue`, `[id].vue`, `components/orga/content/ContentWeekendForm.vue`)
-Purpose: the retreat weekends members pick in their profile: create, edit, end, and who went.
+Purpose: the retreat weekends (past ones too): create, edit, end, who went, and the shortcut to its invite code.
+Members get a weekend from its code (or from the Orga on their member page), never by picking it.
 List: "Kommend" (soonest first; always shown, with "+ Neues Wochenende" at its foot), "Vergangen" (newest first),
-"Beendet" (with "Beendete Wochenenden bleiben in den Profilen stehen, aber niemand kann sie mehr auswählen."),
+"Beendet" (with "Beendete Wochenenden bleiben in den Profilen stehen, aber niemand wird mehr dazu eingetragen."),
 as `admin.weekends()` sorts them; each row: calendar icon (crossed out when ended), title in Lora italic,
 "14.–16. Juni 2026 · Schwarzwald", the attendee count trailing, chevron → `/orga/wochenenden/<id>`.
 Form (new and edit): Titel, Beginn and Ende side by side (the date picker as in the wizard; Ende's `min` is
-Beginn), Ort, each under a ruled field label; a new one also "Aktiv" (switch, on) with "Aktiv heißt: Es steht im
-Profil zur Auswahl. Beendet heißt: Wer es schon gewählt hat, behält es, aber niemand kann es mehr auswählen."
+Beginn), Ort, each under a ruled field label; a new one also "Aktiv" (switch, on) with "Aktiv heißt: Du kannst
+Codes dafür erstellen und Mitglieder dazu eintragen. Beendet heißt: Wer es schon hat, behält es, aber niemand kommt
+mehr dazu."
 "Wochenende anlegen" (new) → `admin.saveWeekend` → the new weekend replaces the form (`replace`); "Speichern"
 (edit) → "Gespeichert." under the button.
 Edge cases (exact copy, under the field): empty title "Bitte gib einen Titel ein." · empty place "Bitte gib einen Ort
@@ -1314,26 +1360,32 @@ ein." · no start "Bitte wähle den Beginn." · no end "Bitte wähle das Ende." 
 nicht vor seinem Beginn enden." · 2–80 characters "Der Titel braucht 2 bis 80 Zeichen." / "Der Ort braucht 2 bis 80
 Zeichen." (checked on the device, the database's sentences; the database's refusal lands under the same field) ·
 gone "Dieses Wochenende gibt es nicht mehr."
-One weekend: the dates and "<n> Teilnehmerinnen", a "beendet" pill when ended; the form; "Teilnehmerinnen"
+One weekend: the dates and "<n> Teilnehmerinnen", a "beendet" pill when ended; the form; for an active weekend one
+row "Einladung für dieses Wochenende" (ticket, accent) with "Wer sich mit dem Code anmeldet oder ihn im Profil
+einlöst, hat dieses Wochenende." → `/orga/einladungen/neu?wochenende=<id>` (Neuer Code with it preselected);
+"Teilnehmerinnen"
 (`admin.weekendAttendees`, count): face, name (or "Noch ohne Namen"), city, "unvollständig" for a member still in
-the wizard, chevron → `/orga/mitglieder/<id>`; none: "Noch hat niemand dieses Wochenende in ihrem Profil." At the
-foot, alone: "Wochenende beenden" (`error`) with "Es bleibt in den Profilen stehen, kann aber nicht mehr
-ausgewählt werden." → the question „<Titel>“ beenden? / "Wer es schon in ihrem Profil hat, behält es. Neu
-auswählen kann es niemand mehr. Du kannst es jederzeit wieder aktivieren." / "Abbrechen" · "Beenden" (`error`);
+the wizard, chevron → `/orga/mitglieder/<id>`; none: "Noch hat niemand dieses Wochenende in ihrem Profil. Es kommt
+über seinen Einladungscode dazu." At the foot, alone: "Wochenende beenden" (`error`) with "Es bleibt in den Profilen
+stehen, aber niemand wird mehr dazu eingetragen." → the question „<Titel>“ beenden? / "Wer es schon in ihrem Profil
+hat, behält es. Neu eintragen kannst du niemanden mehr. Du kannst es jederzeit wieder aktivieren." / "Abbrechen" · "Beenden" (`error`);
 confirmed → optimistic (the row moves to "Beendet" at once, back with the sentence when refused), "Das Wochenende
 ist beendet." An ended weekend offers "Wieder aktivieren" (tertiary) → "Das Wochenende ist wieder aktiv."
 IDs: `weekends.screen`, `weekends.group.upcoming|past|retired`, `weekends.row` (`data-weekend-id`, `data-state`),
 `weekends.rowCount`, `weekends.add`, `weekendNew.screen`, `weekendForm`, `weekendForm.title|start|end|location|active`,
 `weekendForm.titleError|startError|endError|locationError`, `weekendForm.error`, `weekendForm.save`,
 `weekendForm.saved`, `weekend.screen` (`data-active`), `weekend.summary`, `weekend.retiredBadge`,
-`weekend.attendees`, `weekend.attendee` (`data-member-id`), `weekend.attendeesEmpty`, `weekend.retire`,
+`weekend.inviteGroup`, `weekend.invite`, `weekend.attendees`, `weekend.attendee` (`data-member-id`),
+`weekend.attendeesEmpty`, `weekend.retire`,
 `weekend.retireConfirm` (+ `.cancel`, `.confirm`, `.error`), `weekend.restore`, `weekend.actionNote`,
 `weekend.actionError`, `weekend.unavailable`
-Flow: `web/e2e/orga-content.spec.ts`
+Flow: `web/e2e/orga-content.spec.ts`; the shortcut in `web/e2e/invite-weekends.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Einladungen  (web: `app/pages/orga/einladungen/index.vue`, `neu.vue`, `[id].vue`, `components/orga/content/ContentQr.vue`)
-Purpose: invite codes: make one, show its QR code at a weekend, see who came in with it, revoke it.
+Purpose: invite codes: make one for a weekend, show its QR code there, see who came in with it (and who redeemed it
+in her profile), revoke it. A code gives its weekend to whoever signs up with it or redeems it; a code without a
+weekend is the Orga's own (onboarding another admin): it admits and gives none, and cannot be redeemed.
 List: "Aktiv" (count, "+ Neuer Code" at its foot), "Nicht mehr nutzbar" (count, with "Widerrufene, abgelaufene und
 aufgebrauchte Codes bleiben stehen, damit du siehst, wer über sie dazugekommen ist."); each row: ticket icon, the
 code (tracked, semibold), its label (else the weekend's title, else "Ohne Bezeichnung"), trailing the state pill
@@ -1342,12 +1394,19 @@ code (tracked, semibold), its label (else the weekend's title, else "Ohne Bezeic
 Neuer Code: "Wer den Code hat, kommt in den Kreis." · Bezeichnung (optional) · Code (optional, upper-cased,
 placeholder "Wird erzeugt", "Leer lassen: Wir machen einen lesbaren Code aus Wochenende oder Bezeichnung, z. B.
 STILLE26.") · Wie oft nutzbar (− number + , 1 to 1000, default 20) · Gültig bis (optional date, from tomorrow; the
-end of that day in Germany) · Wochenende (optional; active weekends, "Keins") · "Der Code gilt sofort. …" ·
+end of that day in Germany) · Wochenende: the active weekends (upcoming soonest first, then past) and, last, the
+explicit "Ohne Wochenende (nur für die Orga)"; **preselected**: the weekend of `?wochenende=<id>` (from the weekend's
+page), else the first one offered; without any weekend only "Ohne Wochenende" is left. Until the weekends are there
+the field is disabled ("Wird geladen"). Hint under it: with a weekend "Wer sich mit dem Code anmeldet oder ihn im
+Profil einlöst, hat dieses Wochenende."; without "Ein Code ohne Wochenende gibt keins und lässt sich im Profil nicht
+einlösen. Für die Orga, z. B. eine neue Organisatorin."; no weekend exists "Noch kein Wochenende angelegt. Ein Code
+ohne Wochenende ist nur für die Orga gedacht." · "Der Code gilt sofort. …" ·
 "Code erstellen" → `admin.createInvite` → the code's screen replaces the form.
 Edge cases (exact copy, under the field; device first, the database's sentences): "Ein Code hat 4 bis 32 Zeichen:
 Buchstaben, Ziffern und Bindestriche." · "Diesen Code gibt es schon. Bitte wähle einen anderen." (database only) ·
 "Ein Code gilt für 1 bis 1000 Anmeldungen." · "Das Ablaufdatum muss in der Zukunft liegen." · "Die Bezeichnung darf
-höchstens 80 Zeichen lang sein."
+höchstens 80 Zeichen lang sein." · submitted before the weekends loaded (or they failed): "Das konnte nicht geladen
+werden. Bitte versuch es noch einmal." (banner; never a code without a weekend by accident)
 One code: a card with the QR code (inline SVG, `ink` on white, a quiet zone of two modules, error correction M) of
 `inviteLink(code, location.origin)` = `<origin>/sign-in?code=<CODE>`, the code large, the link without the scheme,
 the state pill; under it "Zeig den Code am Wochenende; wer ihn scannt, landet direkt bei der Anmeldung." (revoked:
@@ -1355,9 +1414,12 @@ the state pill; under it "Zeig den Code am Wochenende; wer ihn scannt, landet di
 sheet with title "Einladung zu Trappist", text "Mit dem Code <CODE> kommst du in den Kreis:" and the link; no share
 sheet (or it fails) → the link is copied, "Link kopiert."; closing the sheet says nothing. "Code kopieren" →
 "Kopiert." Copying refused: "Kopieren hat nicht geklappt. Halte den Code gedrückt, um ihn zu markieren." (the code is
-`select-all`). "Einladung": the weekend (→ `/orga/wochenenden/<id>`), the label, "Genutzt" (bar, "0 von 3"),
+`select-all`). "Einladung": the weekend (→ `/orga/wochenenden/<id>`; none: "Ohne Wochenende (nur für die Orga)",
+calendar crossed out), the label, "Genutzt" (bar, "0 von 3"),
 "Gültig bis" (the day, or "Kein Ablauf"), "Erstellt von" "<name or address>, <day>". "Damit dazugekommen" (count):
 face, name (or address), "seit <day>", "gesperrt"/"unvollständig" → `/orga/mitglieder/<id>`; none: "Noch niemand."
+"Im Profil eingelöst" (count; only when somebody did): face, name, "am <day>", "gesperrt" → the member; so every use
+of a code has a name.
 At the foot, alone, unless revoked: "Code widerrufen" (`error`), "Danach kann sich niemand mehr damit anmelden. Wer
 schon dabei ist, bleibt." → the question "<CODE> widerrufen?" / "Mit diesem Code kann sich dann niemand mehr
 anmelden. Wer schon dabei ist, bleibt im Kreis." / "Abbrechen" · "Widerrufen" (`error`) → `admin.revokeInvite`
@@ -1369,9 +1431,11 @@ maxUsesDown|maxUsesUp|expires|weekend|submit`, `inviteNew.labelError|codeError|m
 `inviteNew.error`, `invite.screen` (`data-state`), `invite.qr` (`data-payload` = the link, `data-modules`),
 `invite.qrPath`, `invite.code`, `invite.link`, `invite.state`, `invite.share`, `invite.copy`, `invite.feedback`,
 `invite.facts`, `invite.weekend`, `invite.label`, `invite.usage`, `invite.expires`, `invite.createdBy`,
-`invite.joined`, `invite.joinedRow`, `invite.joinedEmpty`, `invite.revoke`, `invite.revokeConfirm` (+ `.cancel`,
+`invite.noWeekend`, `invite.joined`, `invite.joinedRow`, `invite.joinedEmpty`, `invite.redeemed`,
+`invite.redeemedRow` (`data-member-id`), `inviteNew.weekendHint`, `invite.revoke`, `invite.revokeConfirm` (+ `.cancel`,
 `.confirm`, `.error`)
-Flow: `web/e2e/orga-content.spec.ts` (the QR's path is compared with `uqr`'s encoding of the link)
+Flow: `web/e2e/orga-content.spec.ts` (the QR's path is compared with `uqr`'s encoding of the link);
+`web/e2e/invite-weekends.spec.ts` (Neuer Code with a weekend from its page, and without one)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Gastgeberin label  (web: `components/member/MemberHostBadge.vue`)

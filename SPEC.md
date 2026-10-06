@@ -48,7 +48,7 @@ for Android. Rules in `ios/AGENTS.md`.
   it from members** in her settings (4.5), and show it again; the host cannot.
 - **Host** ("Gastgeberin") — at most one admin who is also the host: members see a small
   "Gastgeberin" label next to her, and she alone may write to a member without a connection
-  (birthday wishes, a question about a weekend). She hosts every weekend, so she picks none (4.2).
+  (birthday wishes, a question about a weekend). She hosts every weekend, so she needs none (4.2).
   Set server-side only (README "Making the host").
 
 ## 4. User Stories
@@ -59,6 +59,9 @@ for Android. Rules in `ios/AGENTS.md`.
   "sign in" and "sign up". Apple and Google follow later.
 - U2 An address with no account requires a valid **invite code** (admin-generated, optional
   expiry/uses). Prevents fake accounts. No name is asked here; the profile wizard collects it.
+  **Each code belongs to a weekend** (one code shared by everyone of that weekend): signing up with
+  it gives her that weekend. A code without a weekend is the Orga's own (onboarding another admin): it
+  admits and gives none.
   A use is spent when the address is proved, not when the code is asked for, so a mistyped address
   costs nobody an invite slot; signups left unfinished for a day are deleted.
 - U3 Accept the privacy policy on signup. Trappist has no terms of use of its own yet, so the
@@ -76,7 +79,7 @@ for Android. Rules in `ios/AGENTS.md`.
 | 0 | Photo | Image upload (crop to square, resized ≤1024px) or generated fallback avatar (initials + color) | no |
 | 1 | Name | text, 2–40 chars | yes |
 | 2 | Date of birth | full date; 18–99 years old on the day it is written. Members see only the exact age, never the date; the Orga sees birthdays | yes |
-| 3 | Weekends | multi-select from admin-defined retreat weekends | yes (≥1); not for the host, who is at every weekend and picks none |
+| 3 | Weekends | read-only: from her invite code(s) and the Orga; she never picks or removes one. Another weekend's code is redeemed in Profil bearbeiten ("Einladungscode einlösen") | no (someone who joined with an Orga code has none until a code or the Orga adds one); the host is at every weekend |
 | 4 | Location | city search → pick one result; stored as city name + lat/lng | yes |
 | 5 | Favorite genres | multi-select from fixed list, 1 to 3 (+ "other" with free text) | yes (≥1) |
 | 6 | Top 3 books | 3 × free text (title, optional author) | yes (≥1) |
@@ -84,6 +87,11 @@ for Android. Rules in `ios/AGENTS.md`.
 | 8 | Short bio | text ≤300 chars | no |
 | 9 | Phone number | stored privately, only shared via explicit action (see 4.4) | no |
 
+- **Weekends come from invite codes.** The wizard's step "Wochenenden und Genres" shows hers as chips
+  ("Über deinen Einladungscode"), or one calm line when she has none; the host's line is unchanged.
+  "Einladungscode einlösen" (Profil bearbeiten) adds another weekend's code: one use of the code, like
+  a signup; refused when the code is unknown, revoked, expired, used up, has no weekend, or the weekend
+  is already hers.
 - **No live GPS.** Location is a city picked once; no background tracking.
 - Map pin is **jittered ±~2 km** around the city center so home addresses are never inferable.
 
@@ -121,12 +129,16 @@ for Android. Rules in `ios/AGENTS.md`.
 - Built as variant C "Liste" with A's tiles as the head (`fabkho/proto-orga`): an overview (counts,
   today's and this week's birthdays with "Gratulieren", the next weekend), then grouped rows into
   every section. A member's tab bar stays at three; `my_role()` says which.
-- Weekends: create, edit, retire (active flag); upcoming / past / retired with attendee counts; who went.
-- Invite codes: label, max uses, optional expiry and weekend, a readable generated code (`STILLE26`) or
-  her own; usage, remaining, who joined with it; revoke (refused at signup like an expired code); a QR.
+- Weekends: create (past ones too), edit, retire (active flag); upcoming / past / retired with attendee
+  counts; who went; "Einladung für dieses Wochenende" (a new code with it preselected).
+- Invite codes: label, max uses, optional expiry, the weekend it belongs to (preselected; "Ohne
+  Wochenende (nur für die Orga)" is the explicit exception), a readable generated code (`STILLE26`) or
+  her own; usage, remaining, who joined with it and who redeemed it; revoke (refused at signup like an
+  expired code); a QR.
 - Members: search, filters (all, incomplete, admin, banned), one member's profile and account facts
-  (address, joined, invite, birthday, role, host, reports about her); an admin who hid her profile is
-  marked "verborgen".
+  (address, joined, invite, birthday, role, host, reports about her); her weekends, where the Orga adds
+  one (from the active weekends) or removes one, logged in the Protokoll; an admin who hid her profile
+  is marked "verborgen".
 - **Ban** ("Sperren"): the account is locked (data kept, reversible) and the address blocked. From that
   moment she is invisible to everyone, every request of hers is refused (her old token too), she
   cannot sign in again, and her address cannot sign up again. Not herself, not the host, not the last
@@ -155,8 +167,10 @@ profiles        id (=auth.users.id), name (2–40), birth_date (18–99 today; n
 books           id, profile_id, kind ('top'|'hate'), position 1..3, title (1–120),
                 author (≤80), created_at, updated_at   -- unique(profile, kind, position)
 weekends        id, title, starts_on, ends_on, location, is_active
-profile_weekends profile_id, weekend_id
-invite_codes    id, code, label, max_uses, uses, expires_at, created_by, weekend_id, revoked_at, revoked_by
+profile_weekends profile_id, weekend_id   -- written by signup (the code's weekend), redeem_invite, the Orga
+invite_codes    id, code, label, max_uses, uses, expires_at, created_by, weekend_id (the weekend it gives;
+                null: an Orga code), revoked_at, revoked_by
+invite_redemptions invite_code_id, account_id, weekend_id, redeemed_at   -- "Einladungscode einlösen"
 connections     id, requester_id, addressee_id, status ('pending'|'accepted'|'declined'),
                 created_at, responded_at, withdrawn_at   -- unique(unordered pair)
 connection_request_log requester_id, requested_at   -- the 20/24 h limit; database only
@@ -207,12 +221,15 @@ Row-Level Security (all tables):
   third parties nothing. `accepted` (`connected`) is the pair M3's conversations belong to.
 - Members write only their own profile, and only the columns they edit (column-level update grant).
   `completed_at` is set by `complete_profile()`, which checks the required fields (name, date of birth,
-  city, ≥1 genre (+ own wording for "andere"), ≥1 weekend, ≥1 top book) and names what is missing.
-  A complete profile cannot be edited below that minimum. The host (`accounts.is_host`) needs no weekend:
-  `profile_missing()` does not name it for her, and `set_weekends` and the `profile_weekends` delete trigger let
-  her keep none (the exemption follows the flag).
-- Lists are replaced atomically through `set_books(kind, items)` and `set_weekends(ids)` (active
-  weekends only; links to retired weekends stay).
+  city, ≥1 genre (+ own wording for "andere"), ≥1 top book) and names what is missing. A weekend is not
+  among them. A complete profile cannot be edited below that minimum.
+- **Weekends come from invite codes** (`20261231120000_weekends_from_invites.sql`): `admit_user()` links
+  the code's weekend when the code is paid for (on confirmation); `redeem_invite(code)` (a member, not
+  banned) adds another weekend's code for one use, recorded in `invite_redemptions`; the Orga's
+  `admin_add_member_weekend(member, weekend)` (active weekends) and `admin_remove_member_weekend(member,
+  weekend)` change them, logged. Members have no insert/delete on `profile_weekends` and no
+  `set_weekends` any more.
+- Book lists are replaced atomically through `set_books(kind, items)`.
 - No phone number on the profile: it is asked for when a member shares it in a chat (4.4). She
   stores it with `set_phone(phone)` (normalised to E.164, German numbers to +49) in `member_phones`,
   which has no grant and no policy: only `own_phone()` reads it back, to her. `share_phone(conversation,
@@ -323,8 +340,9 @@ Row-Level Security (all tables):
   is_host), `admin_overview()`, `admin_birthdays(from, to)` (year wrap, 29 February), `admin_weekends()`,
   `admin_save_weekend(id, title, starts_on, ends_on, location, is_active)`, `admin_weekend_attendees(id)`,
   `admin_invites()`, `admin_create_invite(label, max_uses, expires_at, weekend_id, code)`,
-  `admin_invite(id)` (who joined), `admin_revoke_invite(id)`, `admin_members(search, filter)`,
-  `admin_member(id)`, `admin_reports(include_resolved)`, `admin_report(id)` (never chat content),
+  `admin_invite(id)` (who joined, who redeemed), `admin_revoke_invite(id)`, `admin_members(search, filter)`,
+  `admin_member(id)` (with her weekends), `admin_add_member_weekend(member, weekend)`,
+  `admin_remove_member_weekend(member, weekend)`, `admin_reports(include_resolved)`, `admin_report(id)` (never chat content),
   `admin_resolve_report(id)`, `ban_member(id, reason)`, `unban_member(id)`,
   `admin_log_entries(limit, before)`. Admins cannot read conversations (not a party). Invite codes stay
   unreadable to members (no grant); a revoked one is refused at signup (`invite_code_revoked`).
@@ -437,7 +455,7 @@ Decided for M5 (#23–#26; the owner's decisions, and the worker's where marked)
   but invisible and cannot be answered (worker). Not the host, not herself, not the last admin.
 - **No "make Orga" in the app.** Admin and host are set server-side; the role guard of #33 stays.
 - **The Protokoll logs changes, not reads** (worker): weekends saved or retired, codes made or revoked,
-  bans lifted or set, reports resolved.
+  bans lifted or set, reports resolved, weekends added to or removed from a member.
 - **"Incomplete" means members still in the wizard**: an admin without a profile is not counted or
   listed as incomplete (worker).
 
@@ -452,6 +470,22 @@ Decided for hiding an admin (the owner's decision, and the worker's where marked
 - **The flag lives on `accounts`** (worker), next to role, host and ban: a fact about the account that only
   an admin may hold, private to her and the Orga; a `profiles` column would be readable by every member who
   sees the row.
+
+Decided for weekends from invite codes (the owner's decisions, and the worker's where marked):
+
+- **Each invite code belongs to a weekend**, one code shared by everyone of that weekend (max uses and
+  expiry as before); Nina creates weekends, also past ones, and a code for each.
+- **Signing up with a weekend's code assigns that weekend.** Members no longer pick weekends and cannot
+  remove them; a weekend is no longer required for a complete profile.
+- **"Einladungscode einlösen"** in Profil bearbeiten adds another weekend's code: one use, refused when
+  expired, revoked, used up, unknown or already hers; a code without a weekend cannot be redeemed.
+  Redemptions are recorded so every use of a code has a name on its Orga page (worker).
+- **The Orga adds and removes weekends on a member**, logged; only active weekends are offered (worker).
+- **Codes without a weekend stay possible for the Orga** (onboarding another admin); in "Neuer Code" a
+  weekend is the preselected choice and "Ohne Wochenende (nur für die Orga)" the explicit option.
+- **The host** keeps "bei allen Wochenenden dabei".
+- **The wizard step keeps its name** "Wochenenden und Genres" (worker): her weekends stand first,
+  read-only, as a greeting from her code; the genres are what she does on the step.
 
 ## 10. Related Repos & Decisions
 

@@ -69,19 +69,26 @@ export async function sql<T = Record<string, unknown>>(
   }
 }
 
-type InviteFixture = { maxUses?: number; uses?: number; expiresAt?: Date | null }
+type InviteFixture = {
+  maxUses?: number
+  uses?: number
+  expiresAt?: Date | null
+  /** The weekend the code belongs to (signing up with it or redeeming it links her); none by default. */
+  weekendId?: string | null
+}
 
 /** A fresh code per test, so nothing depends on the seed's stock being unused. */
 export async function createInviteCode({
   maxUses = 1,
   uses = 0,
   expiresAt = null,
+  weekendId = null,
 }: InviteFixture = {}): Promise<string> {
   const code = `VITEST${randomUUID().slice(0, 8).toUpperCase()}`
   await sql(
-    `insert into public.invite_codes (code, label, max_uses, uses, expires_at)
-     values ($1, $5, $2, $3, $4)`,
-    [code, maxUses, uses, expiresAt, TEST_INVITE_LABEL],
+    `insert into public.invite_codes (code, label, max_uses, uses, expires_at, weekend_id)
+     values ($1, $5, $2, $3, $4, $6)`,
+    [code, maxUses, uses, expiresAt, TEST_INVITE_LABEL, weekendId],
   )
   return code
 }

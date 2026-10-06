@@ -3,13 +3,14 @@ import { genreNames } from '~/copy/genres'
 import { wizardCopy as copy } from '~/copy/wizard'
 import { ageFrom, type Book, type PassableStep } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
-import { useWizardStore } from '~/stores/wizard'
 import { WIZARD_FORM_STEPS } from '~/composables/useWizardStep'
 
 /**
  * Edit mode (#7): the wizard's sections as rows, each opening its step with
  * "Speichern" instead of "Weiter". Only for a complete profile; an incomplete
- * one is finished in the wizard first.
+ * one is finished in the wizard first. Below them "Deine Wochenenden": hers,
+ * read-only, and "Einladungscode einlösen" for another weekend (not for the
+ * host, who is at every weekend).
  */
 definePageMeta({
   layout: false,
@@ -23,12 +24,7 @@ definePageMeta({
 })
 
 const profileStore = useProfileStore()
-const wizard = useWizardStore()
 const me = computed(() => profileStore.profile)
-
-onMounted(() => {
-  if (!wizard.weekendsLoaded) wizard.loadWeekends()
-})
 
 // The photo leads, as on the profile itself; then the wizard's order.
 const order: PassableStep[] = ['photo', ...WIZARD_FORM_STEPS.filter((step) => step !== 'photo')]
@@ -45,7 +41,14 @@ const summaries = computed<Record<PassableStep, string>>(() => {
     about: [p.name, p.birthDate ? String(ageFrom(p.birthDate)) : null, p.city]
       .filter(Boolean)
       .join(' · '),
-    'weekends-genre': [p.isHost ? copy.edit.weekendsHost : copy.edit.weekends(p.weekendIds.length), genres]
+    'weekends-genre': [
+      p.isHost
+        ? copy.edit.weekendsHost
+        : p.weekends.length
+          ? copy.edit.weekends(p.weekends.length)
+          : copy.edit.weekendsNone,
+      genres,
+    ]
       .filter(Boolean)
       .join(' · '),
     top: titles(p.topBooks),
@@ -99,5 +102,7 @@ const summaries = computed<Record<PassableStep, string>>(() => {
         <WizardIcon name="chevronRight" :size="20" class="text-ink-faint" />
       </NuxtLink>
     </AppCard>
+
+    <ProfileRedeemInvite v-if="me && !me.isHost && profileStore.status !== 'error'" />
   </main>
 </template>

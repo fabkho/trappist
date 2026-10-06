@@ -1,4 +1,4 @@
-import { weekendsFilled, type OwnProfile } from '../../data/profile'
+import type { OwnProfile } from '../../data/profile'
 import { shell } from '../../copy/shell'
 
 /**
@@ -10,8 +10,7 @@ export function missingParts(p: OwnProfile | null): string[] {
   if (!p) return [shell.missing.about]
   const parts: string[] = []
   if (!p.name || !p.birthDate || !p.city) parts.push(shell.missing.about)
-  // The host is at every weekend and picks none.
-  if (!weekendsFilled(p)) parts.push(shell.missing.weekends)
+  // No weekend: they come from invite codes and the Orga, never missing.
   if (p.genres.length === 0 || (p.genres.includes('andere') && !p.genreOther)) parts.push(shell.missing.genres)
   if (p.topBooks.length === 0) parts.push(shell.missing.books)
   return parts.length > 0 ? parts : [shell.missing.nothing]

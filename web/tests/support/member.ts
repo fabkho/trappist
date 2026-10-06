@@ -21,12 +21,14 @@ export type Member = {
 export async function signUpMember(
   name = 'Ida Testerin',
   storage?: SessionStorage,
+  { weekendId = null }: { weekendId?: string | null } = {},
 ): Promise<Member> {
   const email = uniqueEmail('member')
   const client = storage ? newClient(storage) : newClient()
   const auth = createAuth(client)
 
-  const inviteCode = await createInviteCode({ maxUses: 1 })
+  // A code without a weekend unless one is asked for: then the code links her to it.
+  const inviteCode = await createInviteCode({ maxUses: 1, weekendId })
   const requested = await auth.requestSignUpCode({ email, inviteCode, acceptedTerms: true })
   if (requested.error) throw new Error(`Fixture signup failed: ${requested.error}`)
 
@@ -43,6 +45,13 @@ export async function signUpMember(
   if (error) throw new Error(`Fixture could not name the member: ${error.message}`)
 
   return { email, name, id: data.user.id, client }
+}
+
+/** Links her to a weekend the way a member gets one later: that weekend's code, redeemed. */
+async function redeemWeekend(profile: ReturnType<typeof createProfile>, weekendId: string) {
+  const code = await createInviteCode({ maxUses: 1, weekendId })
+  const result = await profile.redeemInvite(code)
+  return { error: result.error }
 }
 
 /** The date of birth `completeMember` writes. */
@@ -66,7 +75,9 @@ export type CompletedProfile = {
 
 /**
  * Walks a member through the required half of the wizard the way the screens
- * will, through the data layer, and completes her profile. Tests about what
+ * will, through the data layer, and completes her profile. Her weekend comes
+ * the way a member's does: a weekend's invite code, redeemed from her profile
+ * (the fixture's signup code has none). Tests about what
  * complete members see of each other start here; the fixture failing is the
  * wizard's happy path failing. `extras` also fills the optional parts
  * ("Nicht meins", "Über mich"); the photo stays out, tests that need one call
@@ -83,7 +94,7 @@ export async function completeMember(
   const genres = extras.genres ?? ['klassiker']
   const steps = [
     await profile.saveAboutYou({ name: member.name, birthDate: FIXTURE_BIRTH_DATE, city: FREIBURG }),
-    await profile.setWeekends([weekendId]),
+    await redeemWeekend(profile, weekendId),
     await profile.setGenres(genres, extras.genreOther),
     await profile.setBooks('top', top),
     ...(hate.length ? [await profile.setBooks('hate', hate)] : []),

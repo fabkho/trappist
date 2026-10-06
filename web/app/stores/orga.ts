@@ -6,6 +6,7 @@ import {
   type AdminMemberRow,
   type AdminReport,
   type AdminReportDetail,
+  type AdminWeekend,
   type Attendee,
   type LogEntry,
   type MemberFilter,
@@ -212,6 +213,7 @@ export const useOrgaStore = defineStore('orga', () => {
       member.value = null
       writeError.value = null
       unbanError.value = null
+      memberWeekendError.value = null
     }
     memberStatus.value = member.value ? 'ready' : 'loading'
     const result = await admin.member(id)
@@ -289,12 +291,60 @@ export const useOrgaStore = defineStore('orga', () => {
     return true
   }
 
-  /** What a ban or an unban changes on the screens that may be open. */
+  /** What a ban, an unban or a weekend change changes on the screens that may be open. */
   async function afterMemberChange(memberId: string) {
     const reloads: Promise<unknown>[] = [refreshDot()]
     if (member.value?.id === memberId) reloads.push(loadMember(memberId))
     if (report.value?.reported.id === memberId) reloads.push(loadReport(report.value.id))
     await Promise.all(reloads)
+  }
+
+  // ------------------------------------------------ her weekends (#Orga)
+
+  /** The weekends the Orga can add a member to: the active ones, as `admin_weekends()` orders them. */
+  const weekendOptions = ref<AdminWeekend[]>([])
+  const weekendOptionsStatus = ref<LoadStatus>('idle')
+  /** The weekend being added or removed right now, so its row can say so. */
+  const memberWeekendBusy = ref<string | null>(null)
+  const memberWeekendError = ref<string | null>(null)
+
+  async function loadWeekendOptions(): Promise<void> {
+    const admin = api()
+    if (!admin) return
+    weekendOptionsStatus.value = 'loading'
+    const result = await admin.weekends()
+    if (result.error !== null) {
+      memberWeekendError.value = result.error
+      weekendOptionsStatus.value = 'error'
+      return
+    }
+    weekendOptions.value = result.data.filter((w) => w.isActive)
+    weekendOptionsStatus.value = 'ready'
+  }
+
+  /**
+   * Orga → Mitglied: links her to a weekend, or unlinks her (logged in the
+   * Protokoll). Waited for, then her page is read again; a refusal stays in
+   * `memberWeekendError` under the list.
+   */
+  async function changeMemberWeekend(memberId: string, weekendId: string, add: boolean): Promise<boolean> {
+    const admin = api()
+    if (!admin || memberWeekendBusy.value) return false
+    memberWeekendBusy.value = weekendId
+    memberWeekendError.value = null
+    try {
+      const { error } = add
+        ? await admin.addMemberWeekend(memberId, weekendId)
+        : await admin.removeMemberWeekend(memberId, weekendId)
+      if (error) {
+        memberWeekendError.value = error
+        return false
+      }
+      await afterMemberChange(memberId)
+      return true
+    } finally {
+      memberWeekendBusy.value = null
+    }
   }
 
   // --------------------------------------------------- the host writes
@@ -454,6 +504,10 @@ export const useOrgaStore = defineStore('orga', () => {
     membersStatus.value = 'idle'
     member.value = null
     memberStatus.value = 'idle'
+    weekendOptions.value = []
+    weekendOptionsStatus.value = 'idle'
+    memberWeekendBusy.value = null
+    memberWeekendError.value = null
     banTarget.value = null
     reports.value = []
     reportsStatus.value = 'idle'
@@ -491,6 +545,12 @@ export const useOrgaStore = defineStore('orga', () => {
     memberStatus,
     memberError,
     loadMember,
+    weekendOptions,
+    weekendOptionsStatus,
+    memberWeekendBusy,
+    memberWeekendError,
+    loadWeekendOptions,
+    changeMemberWeekend,
     banTarget,
     banReason,
     banError,

@@ -124,7 +124,7 @@ test('offline, Speichern still returns at once and says it will save once she is
   await expect(page).toHaveURL(/\/profil$/, { timeout: 1_500 })
   await expect(page.getByTestId('profile.saving')).toHaveText(OFFLINE_LINE, { timeout: 10_000 })
   expect((await profileOf(member.email)).bio).toBe('Früher.')
-  // The profile already holds it (the weekend titles of the body need the network).
+  // The profile already holds it.
   await page.getByTestId('profile.edit').click()
   await expect(page.getByTestId('profileEdit.bio')).toContainText('Im Zug geschrieben.')
 

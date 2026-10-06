@@ -15,7 +15,6 @@ export const shell = {
   // The parts of an unfinished profile the gate names, in the order the wizard asks for them.
   missing: {
     about: 'deine Angaben zu dir',
-    weekends: 'deine Wochenenden',
     genres: 'deine Lieblingsgenres',
     books: 'dein erstes Lieblingsbuch',
     nothing: 'ein paar letzte Angaben',
@@ -64,7 +63,6 @@ export const shell = {
       title: 'Dein Profil ist noch nicht fertig',
       text: 'Karte und Inbox öffnen sich, sobald du es abgeschlossen hast.',
     },
-    weekendsLoadFailed: 'Deine Wochenenden konnten nicht geladen werden.',
     /** An edit the database refused after she had left the form: the banner leads back to it. */
     refusedDismiss: 'Ausblenden',
   },
