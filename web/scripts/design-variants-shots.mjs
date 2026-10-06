@@ -71,8 +71,11 @@ async function screens() {
     { key: 'profil', label: 'Mein Profil', as: 'dev', path: '/profil' },
     { key: 'mehr', label: 'Mehr über dich', as: 'dev', path: '/profil/bearbeiten/more' },
     { key: 'genre', label: 'Wochenenden & Genre', as: 'dev', path: '/profil/bearbeiten/weekends-genre' },
+    { key: 'bearbeiten', label: 'Profil bearbeiten', as: 'dev', path: '/profil/bearbeiten' },
     { key: 'einstellungen', label: 'Einstellungen', as: 'dev', path: '/profil/einstellungen' },
     { key: 'orga', label: 'Orga', as: 'nina', path: '/orga' },
+    { key: 'wochenenden', label: 'Orga · Wochenenden', as: 'nina', path: '/orga/wochenenden' },
+    { key: 'mitglieder', label: 'Orga · Mitglieder', as: 'nina', path: '/orga/mitglieder' },
   ]
 }
 
@@ -223,8 +226,8 @@ async function compose(list) {
     img { width: 390px; display: block; border-radius: 22px; box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 8px 24px rgb(0 0 0 / .10); }`
   const head = `<tr><td></td>${THEMES.map((t) => `<th>${labelOf(t)}</th>`).join('')}</tr>`
   const row = (s) => `<tr><td class="row">${s.label}</td>${THEMES.map((t) => `<td>${img(t, s.key)}</td>`).join('')}</tr>`
-  const render = async (rows, path) => {
-    await page.setContent(`<style>${css}</style><table>${head}${rows}</table>`)
+  const render = async (rows, path, bare = false) => {
+    await page.setContent(`<style>${css}</style><table>${bare ? '' : head}${rows}</table>`)
     const box = await page.locator('table').boundingBox()
     await page.setViewportSize({ width: Math.ceil(box.width + 64), height: Math.ceil(box.height + 64) })
     await page.screenshot({ path, fullPage: true })
@@ -232,8 +235,20 @@ async function compose(list) {
   }
   const name = process.env.COMPARE ?? 'compare'
   for (const s of list) await render(row(s), join(OUT, `${name}-${s.key}.png`))
-  if (!process.env.SCREENS) await render(list.map(row).join(''), join(OUT, `${name}.png`))
+  if (!process.env.SCREENS) {
+    // TRANSPOSE=1: one row per column (look/layout), the screens side by side: easier to read
+    // for two or three columns over many screens.
+    const sheet = process.env.TRANSPOSE
+      ? `<tr><td></td>${list.map((s) => `<th>${s.label}</th>`).join('')}</tr>` +
+        THEMES.map((t) => `<tr><td class="row">${labelOf(t)}</td>${list.map((s) => `<td>${img(t, s.key)}</td>`).join('')}</tr>`).join('')
+      : list.map(row).join('')
+    await render(sheet, join(OUT, `${name}.png`), !!process.env.TRANSPOSE)
+  }
   await browser.close()
 }
 
-compose(await shoot())
+// NO_SHOOT=1 only composes the sheets again from the shots already taken.
+const taken = process.env.NO_SHOOT
+  ? (await screens()).filter((s) => !process.env.SCREENS || process.env.SCREENS.split(',').includes(s.key))
+  : await shoot()
+await compose(taken)
