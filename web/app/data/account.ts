@@ -144,7 +144,10 @@ export function createAccount(client: SupabaseClient) {
      *
      * 1. Her photo goes first, through the Storage API (the database may not
      *    delete storage objects itself; a row deleted in SQL would leave the
-     *    file behind): everything in her `avatars/{id}/` folder.
+     *    file behind): everything in her `avatars/{id}/` folder, and her
+     *    pictures in the chats (`my_chat_media()`: her photos and the GIFs
+     *    stored for her in `chat-media`). Her media messages stay for the other
+     *    member as "Foto entfernt" / "GIF entfernt".
      * 2. `delete_my_account()`: her auth user and everything that hangs off it.
      *    Her messages stay for the members she wrote to, anonymised.
      * 3. A local sign-out: the session died with the user on the server.
@@ -168,6 +171,14 @@ export function createAccount(client: SupabaseClient) {
       const paths = [...new Set([avatarPath(id), ...(objects ?? []).map((o) => `${id}/${o.name}`)])]
       const { error: removeError } = await avatars.remove(paths)
       if (removeError) return refusedWith(translateAccountError(removeError.message))
+
+      const { data: media, error: mediaError } = await client.rpc('my_chat_media')
+      if (mediaError) return refusedWith(translateAccountError(mediaError.message))
+      const mediaPaths = (media as string[] | null) ?? []
+      for (let i = 0; i < mediaPaths.length; i += 100) {
+        const { error: chatError } = await client.storage.from('chat-media').remove(mediaPaths.slice(i, i + 100))
+        if (chatError) return refusedWith(translateAccountError(chatError.message))
+      }
 
       const { error } = await client.rpc('delete_my_account')
       if (error) {

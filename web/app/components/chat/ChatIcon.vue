@@ -12,6 +12,9 @@ const shapes = {
   copy: '<rect x="8.6" y="8.6" width="11" height="11" rx="2.4"/><path d="M15.4 8.6V6.4a2 2 0 0 0-2-2H6.4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2.2"/>',
   send: '<path d="M20.2 3.8 10.4 13.6"/><path d="m20.2 3.8-6.3 16.4-3.5-6.6-6.6-3.5 16.4-6.3Z"/>',
   check: '<path d="m5 12.5 4.4 4.4L19 7.3"/>',
+  photo:
+    '<rect x="3.8" y="5" width="16.4" height="14" rx="2.6"/><circle cx="9" cy="10" r="1.6"/><path d="m4.6 17.4 4.6-4.4 3.4 3 2.6-2.4 4.2 4"/>',
+  close: '<path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/>',
 } as const
 
 const sizes = {

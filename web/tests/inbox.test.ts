@@ -150,4 +150,8 @@ describe('the inbox row’s preview', () => {
   ] as const)('%s', (kind, body, preview) => {
     expect(messagePreview(kind, body)).toBe(preview)
   })
+  it('a picture: "Foto" or "GIF", never a thumbnail', () => {
+    expect(messagePreview('media', '', 'image')).toBe('Foto')
+    expect(messagePreview('media', '', 'gif')).toBe('GIF')
+  })
 })

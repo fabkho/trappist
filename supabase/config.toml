@@ -393,6 +393,12 @@ deno_version = 2
 [functions.push]
 verify_jwt = false
 
+# The chat's GIF picker (search, previews, copying a chosen GIF into chat-media).
+# Called by members from the app: the gateway verifies their JWT, the function
+# asks gifs_allowed() with it. Needs GIPHY_API_KEY (README "Production: enabling GIFs").
+[functions.gifs]
+verify_jwt = true
+
 [analytics]
 enabled = false
 port = 54327

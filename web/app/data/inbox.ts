@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { failed, loaded, type Loaded } from './result'
 import { avatarPublicUrl } from './profile'
-import { DELETED_MEMBER_NAME, systemText, translateChatError, type MessageKind } from './chat'
+import { DELETED_MEMBER_NAME, systemText, translateChatError, type MediaKind, type MessageKind } from './chat'
 
 // -------------------------------------------------------------------- types
 
@@ -76,10 +76,13 @@ export type InboxSummary = {
 
 /** What a shared number reads as in the inbox list. */
 export const PHONE_SHARED_PREVIEW = 'Telefonnummer geteilt'
+/** What a picture reads as in the inbox list (never a thumbnail). */
+export const MEDIA_PREVIEW: Record<MediaKind, string> = { image: 'Foto', gif: 'GIF' }
 
-/** One line for the inbox row from the last message's kind and body. */
-export function messagePreview(kind: MessageKind, body: string | null): string {
+/** One line for the inbox row from the last message's kind and body (and its picture's kind). */
+export function messagePreview(kind: MessageKind, body: string | null, media: MediaKind | null = null): string {
   if (kind === 'phone_share') return PHONE_SHARED_PREVIEW
+  if (kind === 'media') return MEDIA_PREVIEW[media ?? 'image']
   if (kind === 'system') return systemText(body ?? '')
   return (body ?? '').replace(/\s+/g, ' ').trim()
 }
@@ -97,6 +100,7 @@ type ConversationRow = {
   last_message_at: string
   last_kind: MessageKind | null
   last_body: string | null
+  last_media_kind?: MediaKind | null
   last_at: string | null
   last_mine: boolean
   unread: number
@@ -160,7 +164,7 @@ export function createInbox(client: SupabaseClient) {
             c.last_kind && c.last_at
               ? {
                   kind: c.last_kind,
-                  preview: messagePreview(c.last_kind, c.last_body),
+                  preview: messagePreview(c.last_kind, c.last_body, c.last_media_kind ?? null),
                   at: c.last_at,
                   mine: c.last_mine,
                 }

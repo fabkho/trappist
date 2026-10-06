@@ -47,6 +47,54 @@ export const chat = {
     placeholder: 'Nachricht',
     send: 'Senden',
     sharePhone: 'Nummer teilen',
+    /** The two picture actions next to "Nummer teilen". */
+    photo: 'Foto',
+    photoLabel: 'Foto aus deiner Galerie schicken',
+    gif: 'GIF',
+    gifLabel: 'GIF suchen und schicken',
+  },
+
+  /** A picked photo that cannot be sent (before anything is uploaded). */
+  photoErrors: {
+    type: 'Bitte wähle ein Foto (JPEG, PNG, WebP) oder ein GIF.',
+    unreadable: 'Dieses Bild können wir nicht öffnen. Bitte wähle ein anderes.',
+    too_large: 'Das Bild ist zu groß. Bitte wähle ein kleineres.',
+  },
+
+  /** A picture in the thread. */
+  media: {
+    photo: (mine: boolean) => (mine ? 'Dein Foto' : 'Foto'),
+    gif: (mine: boolean) => (mine ? 'Dein GIF' : 'GIF'),
+    open: 'Groß ansehen',
+    loading: 'Bild wird geladen',
+    /** Its sender deleted her account: the picture went with her. */
+    photoRemoved: 'Foto entfernt',
+    gifRemoved: 'GIF entfernt',
+    /** The signed URL failed (expired, gone): one more try on a tap. */
+    unavailable: 'Bild gerade nicht verfügbar',
+  },
+
+  /** Full screen. */
+  viewer: {
+    label: 'Bild',
+    close: 'Schließen',
+  },
+
+  /** The GIF picker (a sheet over the chat). */
+  gifPicker: {
+    title: 'GIF schicken',
+    search: 'GIFs suchen',
+    placeholder: 'Suchen, z. B. Freude',
+    trending: 'Gerade beliebt',
+    results: (q: string) => `Zu „${q}“`,
+    none: (q: string) => `Kein GIF zu „${q}“.`,
+    more: 'Mehr laden',
+    loading: 'GIFs werden geladen',
+    close: 'Schließen',
+    pick: 'Schicken',
+    /** Alt text of the official mark GIPHY's terms ask for. */
+    powered: 'Powered by GIPHY',
+    retry: 'Erneut laden',
   },
 
   /** The phone-share card in the thread (docs/DESIGN.md §6). */
