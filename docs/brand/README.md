@@ -1,6 +1,6 @@
 # Bookretreats — logo and app icon variants
 
-Six directions for the logo and the PWA app icon, plus three variations of the monogram (4a–4c), for
+Six directions for the logo and the PWA app icon, plus four variations of the monogram (4a, 4d–4f), for
 the owner and Nina to pick from. The public name
 is **Bookretreats** (in full "Bookretreats with Nina"); "Trappist" is only the internal project name,
 so the wordmarks and the home-screen label say Bookretreats. Nothing here is
@@ -53,18 +53,22 @@ name is set in it), so the icon and the app feel like one hand; the bow makes th
 up well small: at 29 px the B alone still reads. Lockup: "Bookretreats" wearing the same little bow
 on its B, with "with Nina" under it, a natural logo for invitations and the website.
 
-Three variations of 4, same B and same bow, to settle the details before a final pick:
+Variations of 4, same B and same bow, to settle the details before a final pick. 4a came out of a first
+round (with a rosé bow and a framed initial, both dropped); 4d–4f build on 4 and 4a:
 
 - **4a · Papier** (`4a-monogramm-papier`) — navy B on the app's surface, the bow drawn like the
-  flyer's (pale fill, navy line): the sign-in screen as an icon. Light and calm, but the quietest of
-  the four next to colourful apps, and on a white background its edge disappears.
-- **4b · Rosé** (`4b-monogramm-rose`) — as 4, with the bow in rosé (`#E7BDB1`, the avatars' warm
-  note). Warmer and a touch more playful; the bow is the part that carries furthest at 29 px.
-- **4c · Initiale** (`4c-monogramm-initiale`) — the B in a pale frame like the initial on a
-  printed invitation, the bow tied on top of the frame, as the flyer sets its bow above a title. The
-  most formal; the frame line fades below 40 px and the B is smaller than in 4.
+  flyer's (pale fill, navy line): the sign-in screen as an icon. Light and calm, but quieter than 4
+  next to colourful apps, and on a white background its edge disappears.
+- **4d · Hellblau** (`4d-monogramm-hellblau`) — between 4 and 4a: navy B on the app's pale
+  periwinkle, the bow white with a navy line. Light like 4a, but the tile keeps a colour of its own on
+  a white or light wallpaper.
+- **4e · Fein** (`4e-monogramm-fein`) — 4a with the B in Lora 500, the wordmark's own weight,
+  instead of 700. More elegant and closer to the app's titles; a little less punch at 29 px.
+- **4f · Einfarbig** (`4f-monogramm-einfarbig`) — 4a in one colour: the bow solid navy, cut out of
+  the B by paper-coloured lines. The firmest bow at small sizes, and a mark that also works as a
+  stamp, an embossing or a single-colour print.
 
-All four share the wordmark lockup of 4. `compare.html?only=4` shows just this family.
+All of them share the wordmark lockup of 4. `compare.html?only=4` shows just this family.
 
 **5 · Teestunde** (`5-teestunde`) — A navy cup of tea steaming on a book, on rosé (`#E7BDB1`, one of
 the avatar colours: the app's one warm note, kept for faces). The retreat afternoon in one picture,

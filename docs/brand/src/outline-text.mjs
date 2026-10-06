@@ -18,6 +18,7 @@ const font = (fam, w, style) => fontkit.openSync(`${files}${fam}/files/${fam}-la
 const TEXTS = {
   wordmark: [font('lora', 500, 'italic'), 'Bookretreats', -0.01],
   B700: [font('lora', 700, 'italic'), 'B', 0],
+  B500: [font('lora', 500, 'italic'), 'B', 0],
   tagline: [font('poppins', 500, 'normal'), 'WITH NINA', 0.3],
 }
 

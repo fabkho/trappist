@@ -165,8 +165,8 @@ const bookPin = (() => {
 // x ≈ 110, y ≈ −700.
 const BOW_AT = { x: 118, y: -690 }
 /** The B with its hair bow, centred together on the icon. */
-function hairBowB({ ground, letter, bowFill, bowInk, title, size = 680, bw = 320 }) {
-  const t = TEXT.B700
+function hairBowB({ ground, letter, bowFill, bowInk, title, glyph = 'B700', size = 680, bw = 320 }) {
+  const t = TEXT[glyph]
   const k = size / 1000
   // centre B + bow together: the bow reaches bw/2 left of its knot and ~0.3 bw above it
   const left = Math.min(t.left, BOW_AT.x - bw / 2 / k)
@@ -176,7 +176,7 @@ function hairBowB({ ground, letter, bowFill, bowInk, title, size = 680, bw = 320
   const x = gx + (t.left - left) * k // left ink edge of the B
   const y = gy - top * k // baseline
   return icon(ground,
-    text('B700', { x, y, size, fill: letter }) +
+    text(glyph, { x, y, size, fill: letter }) +
     bow({ cx: x + (BOW_AT.x - t.left) * k, cy: y + BOW_AT.y * k, w: bw, fill: bowFill, cut: bowInk, cutW: 1.0, line: bowInk, lineW: 0.8, rotate: -24 }),
     `Bookretreats · ${title}`)
 }
@@ -199,7 +199,7 @@ const monogramm = {
   },
 }
 
-// 4a–4c · Three variations of the monogram, same B, same bow.
+// 4a, 4d–4f · Variations of the monogram, same B, same bow.
 
 // 4a · On paper: navy B on the app's surface, the bow drawn like the flyer's
 // (pale fill, navy line). The sign-in screen, as an icon.
@@ -209,32 +209,28 @@ const monogrammPapier = {
   icon: () => hairBowB({ ground: C.surface, letter: C.accent, bowFill: C.accentSoft, bowInk: C.accent, title: 'Monogramm B, Papier' }),
 }
 
-// 4b · Rosé bow: as 4, but the bow in the avatars' warm rosé, the one warm
-// note on navy; it also carries further at small sizes.
-const monogrammRose = {
-  slug: '4b-monogramm-rose',
-  name: 'Monogramm B · Rosé',
-  icon: () => hairBowB({ ground: C.accent, letter: C.white, bowFill: C.rose, bowInk: C.accent, title: 'Monogramm B, Rosé' }),
+// 4d · Pale periwinkle: between 4 and 4a. Navy B on accent-soft, the bow
+// white with a navy line, so the tile still has a colour of its own.
+const monogrammHellblau = {
+  slug: '4d-monogramm-hellblau',
+  name: 'Monogramm B · Hellblau',
+  icon: () => hairBowB({ ground: C.accentSoft, letter: C.accent, bowFill: C.white, bowInk: C.accent, title: 'Monogramm B, Hellblau' }),
 }
 
-// 4c · Initial: the B framed like the initial on a printed invitation, the
-// bow tied on the top of the frame (as the flyer sets its bow above a title).
-const monogrammInitiale = {
-  slug: '4c-monogramm-initiale',
-  name: 'Monogramm B · Initiale',
-  icon: () => {
-    const f = 268 // half the frame's side: its corners stay inside the safe zone
-    const size = 500
-    const t = TEXT.B700
-    const k = size / 1000
-    const x = 512 - ((t.right - t.left) * k) / 2 - 6
-    const y = 512 + ((t.bottom - t.top) * k) / 2 + 28
-    return icon(C.accent,
-      `<rect x="${512 - f}" y="${512 - f}" width="${2 * f}" height="${2 * f}" rx="44" fill="none" stroke="${C.accentSoft}" stroke-width="14"/>` +
-      text('B700', { x, y, size, fill: C.white }) +
-      bow({ cx: 512, cy: 512 - f + 4, w: 330, fill: C.accentSoft, cut: C.accent, cutW: 1.3, line: C.accent, lineW: 0.8 }),
-      'Bookretreats · Monogramm B, Initiale')
-  },
+// 4e · Finer: 4a with the B in Lora 500, the wordmark's own weight, instead of
+// 700: more elegant, a little less punch at small sizes.
+const monogrammFein = {
+  slug: '4e-monogramm-fein',
+  name: 'Monogramm B · Fein',
+  icon: () => hairBowB({ ground: C.surface, letter: C.accent, bowFill: C.accentSoft, bowInk: C.accent, glyph: 'B500', title: 'Monogramm B, Fein' }),
+}
+
+// 4f · One colour: 4a with a solid navy bow, cut out of the B by paper-coloured
+// lines. A mark that works as a stamp, an embossing or a single-colour print.
+const monogrammEinfarbig = {
+  slug: '4f-monogramm-einfarbig',
+  name: 'Monogramm B · Einfarbig',
+  icon: () => hairBowB({ ground: C.surface, letter: C.accent, bowFill: C.accent, bowInk: C.surface, title: 'Monogramm B, Einfarbig' }),
 }
 
 // 5 · Tea and a book: the retreat afternoon.
@@ -291,6 +287,6 @@ const siegel = (() => {
 
 export const VARIANTS = [
   schleife, buchSchleife, bookPin,
-  monogramm, monogrammPapier, monogrammRose, monogrammInitiale,
+  monogramm, monogrammPapier, monogrammHellblau, monogrammFein, monogrammEinfarbig,
   teestunde, siegel,
 ]
