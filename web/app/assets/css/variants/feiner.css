@@ -1,0 +1,62 @@
+/* Feiner — today, refined (the "Feinschliff" spirit taken one step further).
+   Same palette family, same fonts, same components. Calmer contrast (ink a shade
+   softer, outline lighter), a little more air (card, screen, row), finer hairlines,
+   softer two-layer shadows, and one radius for every resting surface (cards and
+   tiles 20, fields 14). */
+
+html[data-theme='feiner'] {
+  --color-surface: #f8fafc;
+  --color-surface-lowest: #ffffff;
+  --color-surface-low: #f1f4f8;
+  --color-surface-container: #e8ecf3;
+  --color-surface-high: #dfe4ec;
+  --color-ink: #2b2f3e;
+  --color-ink-muted: #5d6374;
+  --color-ink-faint: #868ea4;
+  --color-outline: #c6ccd9;
+  --color-accent: #42548a;
+  --color-accent-soft: #e2e9f4;
+  --color-on-accent-soft: #34405e;
+  --color-map-water: #dae5f2;
+
+  --spacing-card: 20px;
+  --spacing-screen: 22px;
+  --spacing-rule: 12px;
+  --size-row-min: 60px;
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 20px;
+  --radius-bubble: 20px;
+  --radius-sheet-large: 24px;
+
+  --tracking-display: -0.5px;
+  --tracking-overline: 1.3px;
+}
+
+/* Softer elevation: a contact shadow and a wide, faint one instead of one 6 % blur. */
+[data-theme='feiner'] .shadow-card {
+  --tw-shadow: 0 1px 2px color-mix(in srgb, var(--color-ink) 4%, transparent),
+    0 8px 28px color-mix(in srgb, var(--color-ink) 4%, transparent);
+}
+[data-theme='feiner'] .shadow-chrome {
+  --tw-shadow: 0 1px 3px color-mix(in srgb, var(--color-ink) 5%, transparent),
+    0 10px 30px color-mix(in srgb, var(--color-ink) 7%, transparent);
+}
+
+/* Hairlines a step fainter where cards and groups draw them. */
+[data-theme='feiner'] .border-outline\/50 {
+  border-color: color-mix(in oklab, var(--color-outline) 40%, transparent);
+}
+[data-theme='feiner'] .border-outline\/60 {
+  border-color: color-mix(in oklab, var(--color-outline) 45%, transparent);
+}
+
+/* The ruled field label: the rules lighter, so the label reads, not the lines. */
+[data-theme='feiner'] .text-overline.tracking-overline.text-accent {
+  font-weight: 500;
+}
+[data-theme='feiner'] .gap-rule > .h-px.bg-outline {
+  opacity: 0.7;
+}

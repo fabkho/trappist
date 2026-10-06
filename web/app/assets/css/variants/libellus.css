@@ -1,0 +1,177 @@
+/* Libellus — the look of fabkho/libellus (its design/tokens.json, light theme "Day")
+   on Bookretreats' screens. A look test: the wordmark, the icon and the avatars'
+   warm fills stay Bookretreats'.
+
+   - Warm paper (#f4f0e9), raised cards a shade lighter, warm near-black ink with
+     its muted and faint steps as alpha, hairlines as warm alpha.
+   - Geist for the interface, Geist Mono for the small uppercase eyebrows and the
+     tab labels' place, Newsreader (upright, 500) for names and titles; a tab's
+     large title is Geist, as Libellus sets "Library".
+   - The one lit thing is the lamp amber (accent): the active tab's dot, selected
+     chips, switches, focus, links. The primary button is ink, not accent.
+   - Cards: 20 radius, raised surface, a half-pixel inner ring and a warm, wide shadow.
+   - Smaller, tighter type (Libellus' body is 15; here 16, a step bigger for
+     Bookretreats' readers). */
+
+html[data-theme='libellus'] {
+  --color-surface: #f4f0e9;
+  --color-surface-lowest: #fbf9f5;
+  --color-surface-low: #eae5dd;
+  --color-surface-container: #e3ddd4;
+  --color-surface-high: #dbd4ca;
+  --color-ink: #1c1915;
+  --color-ink-muted: rgb(28 25 21 / 0.64);
+  --color-ink-faint: rgb(28 25 21 / 0.45);
+  --color-outline: rgb(40 30 20 / 0.17);
+  --color-accent: #b8782a;
+  --color-on-accent: #f8f5ef;
+  --color-accent-soft: rgb(184 120 42 / 0.12);
+  --color-on-accent-soft: #1c1915;
+  --color-success: #4f7a3c;
+  --color-success-soft: rgb(79 122 60 / 0.12);
+  --color-error: #c2452a;
+  --color-error-soft: rgb(194 69 42 / 0.1);
+  --color-map-water: #d9dcd6;
+
+  --font-sans: 'Geist', -apple-system, system-ui, sans-serif;
+  --font-serif: 'Newsreader', Georgia, serif;
+  --font-mono: 'Geist Mono', ui-monospace, monospace;
+
+  --text-display: 1.75rem;
+  --text-display--line-height: 2.125rem;
+  --text-title: 1.5rem;
+  --text-title--line-height: 1.75rem;
+  --text-heading: 1.3125rem;
+  --text-heading--line-height: 1.5rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.375rem;
+  --text-label: 0.9375rem;
+  --text-label--line-height: 1.25rem;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.125rem;
+  --text-overline: 0.65625rem;
+  --text-overline--line-height: 0.75rem;
+  --tracking-display: -0.03em;
+  --tracking-overline: 0.12em;
+
+  --spacing-card: 18px;
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 20px;
+  --radius-bubble: 20px;
+  --radius-sheet-large: 30px;
+  --stroke-focus: 2px;
+
+  -webkit-font-smoothing: antialiased;
+}
+html[data-theme='libellus'] body {
+  letter-spacing: -0.005em;
+}
+
+/* Depth: Libellus' `raised` and `float`, and its `edge` (a half-pixel inner ring). */
+[data-theme='libellus'] .shadow-card {
+  --tw-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 14px 34px rgb(60 40 20 / 0.1);
+}
+[data-theme='libellus'] .border-outline\/50.shadow-card,
+[data-theme='libellus'] .border-outline\/60 {
+  border-color: rgb(40 30 20 / 0.1);
+}
+[data-theme='libellus'] .shadow-chrome {
+  --tw-shadow: 0 12px 30px rgb(60 40 20 / 0.16);
+}
+
+/* The tab bar: a glass capsule, icons only, the active one in ink with the lamp's dot. */
+[data-theme='libellus'] .tab-bar {
+  background: rgb(251 249 245 / 0.78);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+  box-shadow: inset 0 0 0 0.5px rgb(40 30 20 / 0.17), 0 12px 30px rgb(60 40 20 / 0.18);
+  left: 50%;
+  right: auto;
+  width: min(300px, calc(100% - 2 * var(--spacing-md)));
+  transform: translateX(-50%);
+  height: 62px;
+}
+[data-theme='libellus'] .tab-bar > a > span:last-child {
+  display: none;
+}
+[data-theme='libellus'] .tab-bar > a {
+  position: relative;
+}
+[data-theme='libellus'] .tab-bar > a[aria-current='page'] {
+  color: var(--color-ink);
+}
+[data-theme='libellus'] .tab-bar > a[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 999px;
+  background: var(--color-accent);
+}
+
+/* The primary button is ink; the lamp is kept for what is lit. */
+[data-theme='libellus'] .app-button.bg-accent {
+  background: var(--color-ink);
+  color: #f8f5ef;
+  box-shadow: 0 6px 18px rgb(60 40 20 / 0.22);
+}
+[data-theme='libellus'] .app-button.bg-surface-low {
+  background: rgb(40 30 20 / 0.085);
+}
+/* The other ink-filled actions: the profile sheet's Verbinden/Nachricht, the own chat
+   bubble, the send button. Counts and switches keep the lamp (they are what is lit). */
+[data-theme='libellus'] .funkeln-disc.bg-accent,
+[data-theme='libellus'] [data-testid='chat.bubble'].bg-accent,
+[data-theme='libellus'] button.bg-accent.text-on-accent.rounded-pill {
+  background: var(--color-ink);
+  color: #f8f5ef;
+}
+
+/* Titles: a tab's large title in Geist; names and inline titles in Newsreader, upright. */
+[data-theme='libellus'] h1.font-serif.text-display {
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-weight: 500;
+}
+[data-theme='libellus'] .font-serif.italic {
+  font-style: normal;
+}
+
+/* Eyebrows: the section mark and the field label in Geist Mono, uppercase, faint. */
+[data-theme='libellus'] p.text-caption.font-semibold.text-ink-muted {
+  font-family: var(--font-mono);
+  font-size: 0.65625rem;
+  line-height: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-ink-faint);
+}
+[data-theme='libellus'] .text-overline.tracking-overline.uppercase:not(h1 > *) {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--color-ink-faint);
+}
+[data-theme='libellus'] .gap-rule > .h-px.bg-outline:first-child {
+  display: none;
+}
+[data-theme='libellus'] .gap-rule > .h-px.bg-outline {
+  height: 0.5px;
+}
+
+/* Initials in mono, as Libellus' avatar sets them (the warm fills stay). */
+[data-theme='libellus'] span[role='img'].rounded-pill > span.font-serif {
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+/* Figures: counts and dates in tabular mono. */
+[data-theme='libellus'] .tabular-nums {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+}

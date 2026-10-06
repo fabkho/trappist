@@ -1,0 +1,21 @@
+/* Design variants — dev only (nuxt.config.ts `$development.css`), never in `pnpm build`.
+   docs/design-variants/README.md has what each one changes. A variant is an override of
+   the generated tokens on `html[data-theme="<key>"]` (design-variants/plugin.client.ts sets
+   it), plus a few hooks where a token can't say it, keyed on the utility classes the
+   components already carry. `heute` has no file: it is the tokens as they are. */
+
+/* Libellus' families (devDependencies, so the production precache never sees them). */
+@import '@fontsource/geist/latin-300.css';
+@import '@fontsource/geist/latin-400.css';
+@import '@fontsource/geist/latin-500.css';
+@import '@fontsource/geist/latin-600.css';
+@import '@fontsource/geist-mono/latin-400.css';
+@import '@fontsource/geist-mono/latin-500.css';
+@import '@fontsource/newsreader/latin-400.css';
+@import '@fontsource/newsreader/latin-500.css';
+@import '@fontsource/newsreader/latin-400-italic.css';
+@import '@fontsource/newsreader/latin-500-italic.css';
+
+@import './feiner.css';
+@import './briefpapier.css';
+@import './libellus.css';

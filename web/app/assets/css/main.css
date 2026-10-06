@@ -1,6 +1,12 @@
 @import 'tailwindcss';
 @import './tokens.generated.css';
 
+/* The dev-only design variants (docs/design-variants/README.md) are no source of utilities:
+   what their files say must not reach the production CSS. */
+@source not '../../design-variants';
+@source not './variants';
+@source not '../../../scripts';
+
 /* Latin subset only: covers German (äöüß) and keeps the precache small.
    Lora carries the italic names, titles and the quoted passage, Poppins
    everything a member operates (docs/DESIGN.md §3). The families themselves are

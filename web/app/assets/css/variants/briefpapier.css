@@ -1,0 +1,66 @@
+/* Briefpapier — more of the flyer and the brand. The cool app paper turns into
+   writing paper (a faint ivory, so the navy ink and the periwinkle of the bow read
+   like ink on a card), cards are printed rather than floating (a hairline, no
+   shadow), chips at rest are outlined pills, and Lora carries a little more: the
+   section marks, the intro sentence of a form, the quoted passage. */
+
+html[data-theme='briefpapier'] {
+  --color-surface: #faf8f3;
+  --color-surface-lowest: #fffefb;
+  --color-surface-low: #f2f0ea;
+  --color-surface-container: #e9e7e0;
+  --color-surface-high: #dfddd5;
+  --color-ink: #262a3a;
+  --color-ink-muted: #545a6c;
+  --color-ink-faint: #81879a;
+  --color-outline: #bcc3d6;
+  --color-accent: #3e5081;
+  --color-accent-soft: #dbe3f3;
+  --color-on-accent-soft: #2f3a5c;
+  --color-map-water: #d6e1f1;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-bubble: 18px;
+
+  --text-display: 2.375rem;
+  --text-display--line-height: 2.75rem;
+}
+
+/* Printed, not floating: a periwinkle hairline instead of the shadow. */
+[data-theme='briefpapier'] .shadow-card {
+  --tw-shadow: 0 0 #0000;
+}
+[data-theme='briefpapier'] .border-outline\/50,
+[data-theme='briefpapier'] .border-outline\/60 {
+  border-color: color-mix(in oklab, var(--color-outline) 85%, transparent);
+}
+[data-theme='briefpapier'] .border-outline\/50.shadow-card {
+  border-width: 0.75px;
+}
+[data-theme='briefpapier'] .shadow-chrome {
+  --tw-shadow: 0 4px 16px color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+
+/* Chips at rest: outlined pills (selected stays the periwinkle fill). */
+[data-theme='briefpapier'] .rounded-pill.px-md.text-label.bg-surface-low {
+  background: transparent;
+  box-shadow: inset 0 0 0 0.75px var(--color-outline);
+}
+
+/* Section marks in Lora italic, the editorial voice of the flyer. */
+[data-theme='briefpapier'] p.text-caption.font-semibold.text-ink-muted {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: var(--text-label);
+  color: var(--color-accent);
+}
+
+/* The screen title's intro sentence and the quote: serif, upright. */
+[data-theme='briefpapier'] header + p.text-body,
+[data-theme='briefpapier'] h1 + p.text-body {
+  font-family: var(--font-serif);
+}

@@ -18,6 +18,13 @@ export default defineNuxtConfig({
 
   modules: ['@pinia/nuxt', '@vite-pwa/nuxt'],
   css: ['~/assets/css/main.css'],
+
+  // Design variants (docs/design-variants/README.md): dev only. `pnpm dev` loads the variant
+  // CSS after main.css and floats a picker (`?theme=<key>`); `pnpm build` never sees either.
+  $development: {
+    css: ['~/assets/css/variants/index.css'],
+    plugins: ['~/design-variants/plugin.client.ts'],
+  },
   vite: {
     plugins: [tailwindcss()],
     // Pre-bundled up front: otherwise the first visit to /karte in dev stops to
