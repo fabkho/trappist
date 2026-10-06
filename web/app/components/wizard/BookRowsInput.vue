@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { wizardCopy as copy } from '~/copy/wizard'
+import type { BookSuggestion } from '~/data/bookSearch'
 import type { BookRow } from '~/data/draft'
-import { BOOK_AUTHOR_MAX, BOOK_TITLE_MAX } from '~/data/profile'
+import { BOOK_AUTHOR_MAX } from '~/data/profile'
+import BookTitleField from './BookTitleField.vue'
 
 /**
  * Three rows of a title and an optional author: every book list of the
- * profile (Top 3, Nicht meins, SuB-Leichen) is typed in here. One component on
- * purpose: a book search (combo box) is to replace the plain title field
- * later, for all lists at once, without touching the steps. The rows are the
- * form as is; rows without a title are left out when the list is saved.
+ * profile (Top 3, Nicht meins, SuB-Leichen) is typed in here. The title field
+ * is the book search (BookTitleField.vue, a combo box): picking a suggestion
+ * fills title and author, typing anything else keeps what she typed. The rows
+ * are the form as is; rows without a title are left out when the list is saved.
  */
 defineProps<{
   /** The `data-testid` prefix: `<screen>.title`, `<screen>.author`, `<screen>.booksError`. */
@@ -19,6 +21,11 @@ defineProps<{
 }>()
 const emit = defineEmits<{ input: [] }>()
 const rows = defineModel<BookRow[]>({ required: true })
+
+/** A picked suggestion fills the author too (an unknown author leaves hers as it was). */
+function picked(row: BookRow, book: BookSuggestion) {
+  if (book.author) row.author = book.author.slice(0, BOOK_AUTHOR_MAX)
+}
 </script>
 
 <template>
@@ -38,18 +45,14 @@ const rows = defineModel<BookRow[]>({ required: true })
             : 'border-(length:--stroke-hairline) border-outline'
         "
       >
-        <input
+        <BookTitleField
           v-model="row.title"
-          type="text"
           :placeholder="copy.books.title"
-          :aria-label="copy.books.titleLabel(index + 1)"
-          :aria-invalid="error && index === 0 ? true : undefined"
-          :maxlength="BOOK_TITLE_MAX"
-          autocapitalize="sentences"
-          enterkeyhint="next"
-          class="h-(--size-field) w-full bg-transparent px-input-h text-body text-ink placeholder:text-ink-faint focus:outline-none"
-          :data-testid="`${screen}.title`"
+          :label="copy.books.titleLabel(index + 1)"
+          :invalid="!!error && index === 0"
+          :testid="`${screen}.title`"
           @input="emit('input')"
+          @pick="picked(row, $event)"
         />
         <input
           v-model="row.author"

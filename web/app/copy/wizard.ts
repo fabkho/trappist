@@ -130,6 +130,16 @@ export const wizardCopy = {
     titleLabel: (index: number) => `Buch ${index}, Titel`,
     authorLabel: (index: number) => `Buch ${index}, Autorin oder Autor`,
     topMissing: 'Trag mindestens ein Lieblingsbuch ein.',
+    /** The book search under a title field (BookTitleField.vue). */
+    search: {
+      label: 'Vorschläge',
+      searching: 'Suche passende Bücher …',
+      none: 'Nichts gefunden. Du kannst den Titel einfach so eintragen.',
+      found: (count: number) => (count === 1 ? '1 Vorschlag' : `${count} Vorschläge`),
+      /** One suggestion as a screen reader reads it. */
+      option: (title: string, author: string, year: number | null) =>
+        [title, author && `von ${author}`, year && String(year)].filter(Boolean).join(', '),
+    },
   },
 
   bio: {

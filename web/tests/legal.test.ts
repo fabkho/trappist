@@ -58,7 +58,9 @@ describe('the legal documents', () => {
       // Push notifications (#18): the three push services, the encryption, how to switch it off.
       'Push-Benachrichtigungen', 'Apple', 'Google', 'Mozilla', 'RFC 8291', 'Auf diesem Gerät ausschalten',
       // Photos and GIFs in the chat: GIPHY, and that only the search words reach it.
-      'GIPHY, Inc.', 'Shutterstock', 'nur deine Suchwörter', 'Foto entfernt']) {
+      'GIPHY, Inc.', 'Shutterstock', 'nur deine Suchwörter', 'Foto entfernt',
+      // The book search: both catalogues, and that only the typed words reach them.
+      'Apple Inc.', 'Open Library', 'Internet Archive', 'nur die Wörter, die du in das Titelfeld tippst']) {
       expect(text).toContain(name)
     }
   })

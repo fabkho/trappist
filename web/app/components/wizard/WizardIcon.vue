@@ -12,12 +12,13 @@ const paths = {
   check: '<path d="m5.2 12.6 4.6 4.6L18.8 7"/>',
   minus: '<path d="M5.2 12h13.6"/>',
   plus: '<path d="M12 5.2v13.6M5.2 12h13.6"/>',
+  book: '<path d="M6 4.6h10.6a1.4 1.4 0 0 1 1.4 1.4v13.4H7.6A1.6 1.6 0 0 1 6 17.8V4.6Z"/><path d="M6 17.8a1.6 1.6 0 0 1 1.6-1.6H18"/>',
 } as const
 
 withDefaults(
   defineProps<{
     name:
-      'chevronLeft' | 'chevronRight' | 'camera' | 'locate' | 'search' | 'check' | 'minus' | 'plus'
+      'chevronLeft' | 'chevronRight' | 'camera' | 'locate' | 'search' | 'check' | 'minus' | 'plus' | 'book'
     size?: number
     stroke?: number
   }>(),

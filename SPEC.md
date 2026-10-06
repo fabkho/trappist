@@ -83,7 +83,7 @@ for Android. Rules in `ios/AGENTS.md`.
 | 3 | Weekends | read-only: from her invite code(s) and the Orga; she never picks or removes one. Another weekend's code is redeemed in Profil bearbeiten ("Einladungscode einlösen") | no (someone who joined with an Orga code has none until a code or the Orga adds one); the host is at every weekend |
 | 4 | Location | city search → pick one result; stored as city name + lat/lng | yes |
 | 5 | Favorite genres | multi-select from fixed list, 1 to 3 (+ "other" with free text) | yes (≥1) |
-| 6 | Top 3 books | 3 × free text (title, optional author) | yes (≥1) |
+| 6 | Top 3 books | 3 × title (free text with a book search: suggestions fill title and author) + optional author | yes (≥1) |
 | 7 | 3 books I couldn't stand | 3 × free text | no |
 | 8 | Short bio | text ≤300 chars | no |
 | 9 | Phone number | stored privately, only shared via explicit action (see 4.4) | no |
@@ -415,6 +415,9 @@ The web data layer over this model, and the wizard's resume rule, are described 
   KEPTAGO Ltd, Cyprus), and in production only there (no Photon fallback with a key, #47): the typed
   text and, as with any request, her IP address; never her name or account. Only the city she picks is stored, and its pin
   is jittered (4.2).
+  The book search (4.2, field 6) asks Apple Books and Open Library only through our Edge Function `books`: the
+  words typed into a title field, from our server; never her IP, token or account. Covers come through the
+  function too.
   GIFs (#chat media): the phone never talks to GIPHY (GIPHY, Inc., New York, a Shutterstock company); the
   Edge Function `gifs` sends only the search words and GIF ids, from our server, never her IP, token or
   account. A photo's EXIF never leaves the device (canvas re-encode, then the JPEG's APP1/APP13 segments
@@ -538,7 +541,22 @@ Decided for „Mehr über dich" (the owner's decisions after Nina's test, and th
 - **All optional**, a last wizard step (skippable) and the same section in Profil bearbeiten.
 - **Structured values** for a later matching; Lieblingsgenres, Top 3 and Nicht meins are not duplicated.
 - **SuB-Leichen are a third book list** (`books.kind = 'sub'`, `set_books`) (worker); one input component for every
-  book list, so a book search can replace it later.
+  book list (`BookRowsInput`), which now carries the book search.
+
+Decided for the book search (the owner's request; the worker's decisions where marked):
+
+- **Every book list** (Top 3, Nicht meins, SuB-Leichen) searches as she types the title: suggestions with cover,
+  title, author and year; a pick fills title and author; free text always stays possible and is saved as typed.
+- **Sources from Libellus** (the owner's other app; its approach and ranking code, MIT): Apple Books (iTunes Search
+  API, German storefront) and Open Library (German language hint), merged into one row per book (main title and
+  first author), ranked by how well the query matches, summaries and calendars down, at most eight (worker).
+- **Through our own Edge Function `books`** (worker, like the GIF search): the phone never talks to Apple or Open
+  Library; only the typed words reach them, from our server; covers are streamed through the function. Libellus
+  asks them from the browser (all three allow cross-origin reads, a personal app); there was no reason to keep that
+  here. No key is needed.
+- **Nothing new is stored** (worker): no external id. A picked book is title and author like a typed one; a later
+  matching can compare normalised title and first author (the key the search already de-duplicates by), which works
+  for typed books too, while an id would only exist for picked ones and tie the data to one catalogue.
 - **Instagram and Goodreads/READO only for connected members**, like a shared phone number: a table nobody reads
   directly and an RPC that checks the connection, not after a block (worker). The Instagram handle is normalised
   (no @, no URL, lower case) and linked to `https://instagram.com/<handle>`.
