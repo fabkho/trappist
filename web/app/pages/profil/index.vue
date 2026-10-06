@@ -9,9 +9,9 @@ import { useWizardStore } from '~/stores/wizard'
 definePageMeta({ layout: 'tabs', pageTransition: { name: 'tab', mode: 'out-in' } })
 useHead({ title: shell.profile.heading })
 
-// Mein Profil, "Kacheln" (docs/DESIGN.md §7). The weekends are stored as ids;
-// the titles come from the list of weekends the wizard offers. The host's
-// weekends part is one line instead (she is at every weekend), so she needs no list.
+// Mein Profil, "Kacheln" (docs/DESIGN.md §7). Her weekends come with the profile
+// (the ones her invite codes and the Orga gave her). The host's weekends part is
+// one line instead (she is at every weekend).
 const store = useProfileStore()
 const p = computed(() => store.profile)
 
@@ -23,22 +23,7 @@ const wizard = useWizardStore()
 const refusal = computed(() => (p.value?.isComplete ? wizard.editRefusal : null))
 const saving = computed(() => (p.value?.isComplete && wizard.offline ? wizardCopy.saving.offline : ''))
 
-const weekendTitles = ref<string[]>([])
-const weekendsReady = ref(false)
-const weekendsFailed = ref(false)
-
-async function loadWeekends() {
-  if (p.value?.isHost) {
-    weekendsReady.value = true
-    return
-  }
-  const result = await store.api()?.listActiveWeekends()
-  weekendsFailed.value = !result || !!result.error
-  const own = new Set(p.value?.weekendIds ?? [])
-  weekendTitles.value = (result?.data ?? []).filter((w) => own.has(w.id)).map((w) => w.title)
-  weekendsReady.value = true
-}
-onMounted(loadWeekends)
+const weekendTitles = computed(() => (p.value?.weekends ?? []).map((w) => w.title))
 
 const meta = computed(() => {
   const parts = [
@@ -115,12 +100,7 @@ const genres = computed(() => genreNames(p.value?.genres ?? [], p.value?.genreOt
         </div>
       </AppTile>
 
-      <ErrorBanner v-if="weekendsFailed" data-testid="profile.weekendsError">
-        {{ shell.profile.weekendsLoadFailed }}
-      </ErrorBanner>
-
       <ProfileBody
-        v-if="weekendsReady"
         layout="kacheln"
         :weekends="weekendTitles"
         :host="p.isHost"

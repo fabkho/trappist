@@ -90,6 +90,12 @@ export type OwnProfile = {
   hateBooks: Book[]
   /** Every weekend she is linked to, retired ones included. */
   weekendIds: string[]
+  /**
+   * Her weekends as she sees them, newest first: the ones she got from her
+   * invite code(s) or from the Orga. Retired weekends are not readable to members
+   * and left out (their ids stay in `weekendIds`). She never sets them herself.
+   */
+  weekends: Weekend[]
   /** The furthest step she has moved past (saved or skipped). */
   wizardStep: PassableStep | null
   completedAt: string | null
@@ -113,7 +119,6 @@ export type MissingField =
   | 'city'
   | 'genres'
   | 'genre_other'
-  | 'weekends'
   | 'top_books'
 
 /** Which input a sentence belongs to, so a screen can put it under that field. */
@@ -125,7 +130,7 @@ export type ProfileField =
   | 'genreOther'
   | 'bio'
   | 'books'
-  | 'weekends'
+  | 'invite'
   | 'avatar'
 
 /** A write: nothing comes back but whether it worked, and if not, where. */
@@ -209,18 +214,10 @@ type StepFacts = Pick<
   | 'genres'
   | 'genreOther'
   | 'topBooks'
-  | 'weekendIds'
   | 'wizardStep'
   | 'completedAt'
-> & {
-  /** The host needs no weekend (`profile_missing()`); absent reads as a member. */
-  isHost?: boolean
-}
+>
 
-/** Whether her weekends are filled: at least one, or none needed because she is the host. */
-export function weekendsFilled(p: { weekendIds: readonly string[]; isHost?: boolean }): boolean {
-  return p.isHost === true || p.weekendIds.length > 0
-}
 
 /** Whether a step holds what the profile needs from it. Optional steps always do. */
 export function stepIsFilled(step: WizardStep, p: StepFacts): boolean {
@@ -228,7 +225,7 @@ export function stepIsFilled(step: WizardStep, p: StepFacts): boolean {
     case 'about':
       return !!p.name && !!p.birthDate && !!p.city
     case 'weekends-genre':
-      return weekendsFilled(p) && p.genres.length > 0 && (!p.genres.includes('andere') || !!p.genreOther)
+      return p.genres.length > 0 && (!p.genres.includes('andere') || !!p.genreOther)
     case 'top':
       return p.topBooks.length > 0
     default:
@@ -266,7 +263,6 @@ const MISSING_LABELS: Record<MissingField, string> = {
   city: 'Wohnort',
   genres: 'mindestens ein Lieblingsgenre',
   genre_other: 'dein eigenes Genre',
-  weekends: 'mindestens ein Wochenende',
   top_books: 'mindestens ein Lieblingsbuch',
 }
 
@@ -361,16 +357,26 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
     field: 'books',
     sentence: 'Mindestens ein Lieblingsbuch gehört zu deinem Profil.',
   },
+  // Redeeming another weekend's code (Profil bearbeiten, "Einladungscode einlösen").
+  { match: 'invite_code_required', field: 'invite', sentence: 'Bitte gib einen Einladungscode ein.' },
+  { match: 'invite_code_invalid', field: 'invite', sentence: 'Diesen Einladungscode kennen wir nicht.' },
   {
-    match: 'weekends_required',
-    field: 'weekends',
-    sentence: 'Mindestens ein Wochenende gehört zu deinem Profil.',
+    match: 'invite_code_no_weekend',
+    field: 'invite',
+    sentence: 'Dieser Code gehört zu keinem Wochenende. Frag die Orga nach dem Code deines Wochenendes.',
   },
   {
-    match: 'weekend_unavailable',
-    field: 'weekends',
-    sentence: 'Eines dieser Wochenenden gibt es nicht mehr. Bitte wähl noch einmal aus.',
+    match: 'invite_weekend_already_yours',
+    field: 'invite',
+    sentence: 'Dieses Wochenende gehört schon zu deinem Profil.',
   },
+  { match: 'invite_code_expired', field: 'invite', sentence: 'Dieser Einladungscode ist abgelaufen.' },
+  {
+    match: 'invite_code_exhausted',
+    field: 'invite',
+    sentence: 'Dieser Einladungscode ist schon aufgebraucht.',
+  },
+  { match: 'invite_code_revoked', field: 'invite', sentence: 'Dieser Einladungscode gilt nicht mehr.' },
   {
     match: 'profile_field_required',
     field: null,
@@ -468,12 +474,28 @@ type ProfileRow = {
   completed_at: string | null
   updated_at: string
   books: Array<{ kind: BookKind; position: number; title: string; author: string | null }>
-  profile_weekends: Array<{ weekend_id: string }>
+  profile_weekends: Array<{ weekend_id: string; weekends: WeekendRow | null }>
 }
 
+type WeekendRow = { id: string; title: string; starts_on: string; ends_on: string; location: string }
+
+const weekendFrom = (w: WeekendRow): Weekend => ({
+  id: w.id,
+  title: w.title,
+  startsOn: w.starts_on,
+  endsOn: w.ends_on,
+  location: w.location,
+})
+
+/** Newest first, as the wizard and the profile list them. */
+const newestFirst = (a: Weekend, b: Weekend) => b.startsOn.localeCompare(a.startsOn) || a.title.localeCompare(b.title)
+
+// Her links with the weekend each points at; a retired weekend is not readable
+// to members and comes back as null.
 const PROFILE_COLUMNS =
   'id, name, city, lat, lng, genres, genre_other, bio, avatar_path, wizard_step, ' +
-  'completed_at, updated_at, books(kind, position, title, author), profile_weekends(weekend_id)'
+  'completed_at, updated_at, books(kind, position, title, author), ' +
+  'profile_weekends(weekend_id, weekends(id, title, starts_on, ends_on, location))'
 
 const saved = (): Saved => ({ error: null, field: null })
 const refused = (message: string): Saved => {
@@ -557,6 +579,9 @@ export function createProfile(client: SupabaseClient) {
         topBooks: list('top'),
         hateBooks: list('hate'),
         weekendIds: data.profile_weekends.map((w) => w.weekend_id),
+        weekends: data.profile_weekends
+          .flatMap((w) => (w.weekends ? [weekendFrom(w.weekends)] : []))
+          .sort(newestFirst),
         wizardStep: data.wizard_step,
         completedAt: data.completed_at,
         isComplete: data.completed_at != null,
@@ -565,7 +590,7 @@ export function createProfile(client: SupabaseClient) {
       })
     },
 
-    /** The weekends the wizard offers, newest first. */
+    /** The active weekends, newest first: the map's filter chips, the titles of her own. */
     async listActiveWeekends(): Promise<Loaded<Weekend[]>> {
       const { data, error } = await client
         .from('weekends')
@@ -573,15 +598,7 @@ export function createProfile(client: SupabaseClient) {
         .eq('is_active', true)
         .order('starts_on', { ascending: false })
       if (error) return failed(translateProfileError(error.message))
-      return loaded(
-        data.map((w) => ({
-          id: w.id,
-          title: w.title,
-          startsOn: w.starts_on,
-          endsOn: w.ends_on,
-          location: w.location,
-        })),
-      )
+      return loaded(data.map(weekendFrom))
     },
 
     /**
@@ -613,12 +630,16 @@ export function createProfile(client: SupabaseClient) {
     },
 
     /**
-     * Replaces her selection of active weekends, atomically. Links to weekends
-     * retired since she picked them are kept by the database.
+     * "Einladungscode einlösen": another weekend's invite code (any case, blanks
+     * around it do not matter) makes that weekend hers, for one use of the code.
+     * Resolves to the weekend; refused in German when the code is unknown,
+     * revoked, expired, used up, has no weekend (an Orga code) or the weekend is
+     * already hers. Her weekends are never set any other way by her.
      */
-    async setWeekends(ids: string[]): Promise<Saved> {
-      const { error } = await client.rpc('set_weekends', { p_ids: ids })
-      return error ? refused(error.message) : saved()
+    async redeemInvite(code: string): Promise<Loaded<Weekend>> {
+      const { data, error } = await client.rpc('redeem_invite', { p_code: code })
+      if (error) return failed(translateProfileError(error.message))
+      return loaded(weekendFrom(data as WeekendRow))
     },
 
     /**

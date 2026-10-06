@@ -2,48 +2,39 @@
 import { wizardCopy as copy } from '~/copy/wizard'
 import { checkGenres } from '~/data/checks'
 import { GENRE_OTHER_MAX, GENRES, GENRES_MAX, type Genre } from '~/data/profile'
+import { useProfileStore } from '~/stores/profile'
 import { useWizardStore } from '~/stores/wizard'
 import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 
 /**
- * Step 3, "Wochenenden & Genres" (SPEC.md §4.2, fields 3 and 5): both are
- * taps, so they share a screen. Weekends are a multi-select of the active
- * retreat weekends (at least one), the genres a multi-select of one to three
- * (a fourth tap changes nothing and says so); "Andere" asks for her own word.
- * The host (Gastgeberin) is at every weekend: one line instead of the picker,
- * nothing to pick, and her weekends are not sent.
+ * Step 3, "Genres und Wochenenden" (SPEC.md §4.2, fields 3 and 5). The genres
+ * are a multi-select of one to three (a fourth tap changes nothing and says
+ * so); "Andere" asks for her own word. Her weekends are read-only: they come
+ * from her invite code (and from the Orga), so they stand below as chips with
+ * where they came from, or one calm line when she has none. The host
+ * (Gastgeberin) is at every weekend: one line instead. Another weekend's code
+ * is redeemed on Profil bearbeiten itself (ProfileRedeemInvite), not here.
  */
 const props = defineProps<{ mode: WizardMode }>()
 
 const wizard = useWizardStore()
+const profileStore = useProfileStore()
+/** Hers, newest first, as the database linked them; never edited here. */
+const myWeekends = computed(() => profileStore.profile?.weekends ?? [])
 const { errors, clear, take, add, any } = useWizardErrors()
 useStepRefusal(() => 'weekends-genre', props.mode, errors)
 
 const start = wizard.formValues('weekends-genre', props.mode)
-const selected = ref<string[]>(start.weekendIds)
 const genres = ref<Genre[]>(start.genres)
 const genreOther = ref(start.genreOther)
 
 if (props.mode === 'wizard') {
-  watch([selected, genres, genreOther], () =>
+  watch([genres, genreOther], () =>
     wizard.edit('weekends-genre', {
-      weekendIds: selected.value,
       genres: genres.value,
       genreOther: genreOther.value,
     }),
   )
-}
-
-onMounted(() => {
-  // Fetched when the wizard opened; again if that failed (offline then). The host needs none.
-  if (!wizard.isHost && (!wizard.weekendsLoaded || wizard.weekendsError)) wizard.loadWeekends()
-})
-
-function toggleWeekend(id: string) {
-  delete errors.weekends
-  selected.value = selected.value.includes(id)
-    ? selected.value.filter((other) => other !== id)
-    : [...selected.value, id]
 }
 
 // Set by a tap on a fourth genre; the hint line says it calmly (not an error) until the choice changes.
@@ -77,20 +68,11 @@ function toggleGenre(key: Genre) {
   }
 }
 
-// The weekends a member can still pick; retired ones she is linked to stay
-// linked on their own and are not shown.
-const shownSelected = computed(() =>
-  selected.value.filter((id) => wizard.weekends.some((weekend) => weekend.id === id)),
-)
-
 const dateFormat = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' })
 const when = (startsOn: string) => dateFormat.format(new Date(`${startsOn}T12:00:00`))
 
 function save(): boolean {
   clear()
-  if (props.mode === 'wizard' && !wizard.isHost) {
-    if (shownSelected.value.length === 0) errors.weekends = copy.weekendsGenre.weekendsMissing
-  }
   // A profile never goes below one genre, in the wizard or in edit mode.
   if (genres.value.length === 0) errors.genres = copy.weekendsGenre.genreMissing
   // "Andere" needs her own word, at most 40 characters (the database's rules).
@@ -98,15 +80,8 @@ function save(): boolean {
   if (any()) return false
 
   const values = {
-    weekendIds: shownSelected.value,
     genres: genres.value,
     genreOther: genreOther.value,
-  }
-  // Without the catalogue every selection would look retired and be sent as
-  // none, which would unlink them all. The host sends no weekends at all.
-  if (!wizard.isHost && (!wizard.weekendsLoaded || wizard.weekendsError)) {
-    errors.weekends = wizard.weekendsError ?? copy.weekendsGenre.weekendsPending
-    return false
   }
   if (props.mode === 'wizard') {
     wizard.submit('weekends-genre', values)
@@ -123,53 +98,6 @@ defineExpose<StepHandle>({ save })
     <ErrorBanner v-if="errors.form" data-testid="wizardWeekends.error">{{
       errors.form
     }}</ErrorBanner>
-
-    <section class="flex flex-col gap-sm">
-      <FieldLabel id="wizard-weekends-label">{{ copy.weekendsGenre.weekendsLabel }}</FieldLabel>
-      <p v-if="wizard.isHost" class="text-body text-ink-muted" data-testid="wizardWeekends.host">
-        {{ copy.weekendsGenre.weekendsHost }}
-      </p>
-      <p v-else-if="wizard.weekendsError" class="text-caption text-error" role="alert">
-        {{ wizard.weekendsError }}
-      </p>
-      <p
-        v-else-if="wizard.weekendsLoaded && wizard.weekends.length === 0"
-        class="text-body text-ink-muted"
-        data-testid="wizardWeekends.none"
-      >
-        {{ copy.weekendsGenre.weekendsNone }}
-      </p>
-      <div
-        v-else
-        class="flex flex-wrap gap-sm"
-        role="group"
-        aria-labelledby="wizard-weekends-label"
-        :aria-describedby="errors.weekends ? 'wizard-weekends-error' : undefined"
-      >
-        <button
-          v-for="weekend in wizard.weekends"
-          :key="weekend.id"
-          type="button"
-          class="max-w-full rounded-pill text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          :aria-pressed="selected.includes(weekend.id)"
-          :aria-label="`${weekend.title}, ${when(weekend.startsOn)}`"
-          data-testid="wizardWeekends.weekend"
-          @click="toggleWeekend(weekend.id)"
-        >
-          <AppChip :selected="selected.includes(weekend.id)" class="max-w-full">
-            <span class="truncate">{{ weekend.title }}</span>
-          </AppChip>
-        </button>
-      </div>
-      <p
-        v-if="errors.weekends"
-        id="wizard-weekends-error"
-        class="text-caption text-error"
-        data-testid="wizardWeekends.weekendsError"
-      >
-        {{ errors.weekends }}
-      </p>
-    </section>
 
     <section class="flex flex-col gap-sm">
       <FieldLabel id="wizard-genre-label">{{ copy.weekendsGenre.genreLabel }}</FieldLabel>
@@ -226,6 +154,35 @@ defineExpose<StepHandle>({ save })
           data-testid="wizardWeekends.other"
         />
       </div>
+    </section>
+
+    <!-- Read-only: her weekends come from her invite code and the Orga (SPEC.md §4.2). -->
+    <section class="flex flex-col gap-sm" aria-labelledby="wizard-weekends-label">
+      <FieldLabel id="wizard-weekends-label">{{ copy.weekendsGenre.weekendsLabel }}</FieldLabel>
+      <p v-if="wizard.isHost" class="text-body text-ink-muted" data-testid="wizardWeekends.host">
+        {{ copy.weekendsGenre.weekendsHost }}
+      </p>
+      <template v-else-if="myWeekends.length">
+        <ul class="flex flex-wrap gap-sm" data-testid="wizardWeekends.list">
+          <li
+            v-for="weekend in myWeekends"
+            :key="weekend.id"
+            class="max-w-full"
+            :aria-label="`${weekend.title}, ${when(weekend.startsOn)}`"
+            data-testid="wizardWeekends.weekend"
+          >
+            <AppChip selected class="max-w-full">
+              <span class="truncate">{{ weekend.title }}</span>
+            </AppChip>
+          </li>
+        </ul>
+        <p class="text-caption text-ink-faint" data-testid="wizardWeekends.source">
+          {{ copy.weekendsGenre.weekendsSource }}
+        </p>
+      </template>
+      <p v-else class="text-body text-ink-muted" data-testid="wizardWeekends.none">
+        {{ mode === 'edit' ? copy.weekendsGenre.weekendsNoneEdit : copy.weekendsGenre.weekendsNone }}
+      </p>
     </section>
   </div>
 </template>

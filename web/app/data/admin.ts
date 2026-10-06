@@ -61,7 +61,7 @@ export type AdminWeekend = {
   startsOn: string
   endsOn: string
   location: string
-  /** Offered in the wizard. Retiring keeps every member's link. */
+  /** Offered to the Orga for new links and on the map's chips. Retiring keeps every member's link. */
   isActive: boolean
   state: WeekendState
   attendees: number
@@ -118,7 +118,11 @@ export type InviteJoined = {
   banned: boolean
 }
 
-export type InviteDetail = Invite & { joined: InviteJoined[] }
+/**
+ * One code and every use of it: who joined with it, and who redeemed it from
+ * her profile ("Einladungscode einlösen"; `joinedAt` is when she redeemed it).
+ */
+export type InviteDetail = Invite & { joined: InviteJoined[]; redeemed: InviteJoined[] }
 
 /**
  * A new code. Without `code` the database makes a readable one from the
@@ -151,6 +155,17 @@ export type AdminMemberRow = {
   hidden: boolean
 }
 
+/** A weekend a member is linked to, as the Orga sees it (retired ones too). */
+export type MemberWeekend = {
+  id: string
+  title: string
+  /** ISO dates. */
+  startsOn: string
+  endsOn: string
+  /** False for a retired weekend: still hers, no longer offered. */
+  isActive: boolean
+}
+
 /** One member for the organizer (`admin_member`): never her chats, never her phone. */
 export type AdminMember = {
   id: string
@@ -173,6 +188,8 @@ export type AdminMember = {
   /** What the wizard still lacks (keys of `complete_profile`: name, birth_date, city, …). */
   missing: string[]
   weekendTitles: string[]
+  /** Her weekends, newest first, with what the Orga needs to remove one. */
+  weekends: MemberWeekend[]
   genres: Genre[]
   genreOther: string | null
   topBooks: Book[]
@@ -223,6 +240,8 @@ export const LOG_ACTIONS = [
   'report_resolved',
   'profile_hidden',
   'profile_shown',
+  'member_weekend_added',
+  'member_weekend_removed',
 ] as const
 export type LogAction = (typeof LOG_ACTIONS)[number]
 
@@ -368,17 +387,21 @@ type InviteRow = {
   created_by_name: string | null
 }
 
+type JoinedRow = {
+  member_id: string
+  name: string | null
+  email: string
+  avatar_path: string | null
+  updated_at: string | null
+  joined_at: string
+  completed: boolean
+  banned: boolean
+}
+
 type InviteDetailRow = InviteRow & {
-  joined: Array<{
-    member_id: string
-    name: string | null
-    email: string
-    avatar_path: string | null
-    updated_at: string | null
-    joined_at: string
-    completed: boolean
-    banned: boolean
-  }>
+  joined: JoinedRow[]
+  /** Absent from a database before codes could be redeemed. */
+  redeemed?: JoinedRow[]
 }
 
 type MemberRow = {
@@ -415,6 +438,7 @@ type MemberDetailRow = {
   completed_at: string | null
   missing: string[]
   weekend_titles: string[]
+  weekends?: Array<{ id: string; title: string; starts_on: string; ends_on: string; is_active: boolean }>
   genres: Genre[]
   genre_other: string | null
   top_books: Array<{ title: string; author: string | null }>
@@ -663,23 +687,21 @@ export function createAdmin(client: SupabaseClient) {
       return result.error !== null ? result : loaded(result.data.map(invite))
     },
 
-    /** One code and who joined with it (newest first). */
+    /** One code, who joined with it and who redeemed it (newest first). */
     async invite(id: string): Promise<Loaded<InviteDetail>> {
       const result = await call<InviteDetailRow>('admin_invite', { p_id: id })
       if (result.error !== null) return result
       const r = result.data
-      return loaded({
-        ...invite(r),
-        joined: r.joined.map((j) => ({
-          memberId: j.member_id,
-          name: j.name,
-          email: j.email,
-          avatarUrl: url(j.avatar_path, j.updated_at),
-          joinedAt: j.joined_at,
-          completed: j.completed,
-          banned: j.banned,
-        })),
+      const joined = (j: JoinedRow): InviteJoined => ({
+        memberId: j.member_id,
+        name: j.name,
+        email: j.email,
+        avatarUrl: url(j.avatar_path, j.updated_at),
+        joinedAt: j.joined_at,
+        completed: j.completed,
+        banned: j.banned,
       })
+      return loaded({ ...invite(r), joined: r.joined.map(joined), redeemed: (r.redeemed ?? []).map(joined) })
     },
 
     /** Makes a code (her own or a readable generated one); resolves to its id and code. */
@@ -750,6 +772,13 @@ export function createAdmin(client: SupabaseClient) {
         completedAt: m.completed_at,
         missing: m.missing,
         weekendTitles: m.weekend_titles,
+        weekends: (m.weekends ?? []).map((w) => ({
+          id: w.id,
+          title: w.title,
+          startsOn: w.starts_on,
+          endsOn: w.ends_on,
+          isActive: w.is_active,
+        })),
         genres: m.genres,
         genreOther: m.genre_other,
         topBooks: m.top_books.map((b) => ({ title: b.title, author: b.author ?? null })),
@@ -777,6 +806,22 @@ export function createAdmin(client: SupabaseClient) {
     /** Lifts a ban: everything is back, she may sign in again. Idempotent. */
     unban(memberId: string): Promise<Done> {
       return act('unban_member', { p_member: memberId })
+    },
+
+    /**
+     * Links a member to an active weekend (Orga → Mitglied). Idempotent: she
+     * already has it, nothing changes and nothing is logged. Logged otherwise.
+     */
+    addMemberWeekend(memberId: string, weekendId: string): Promise<Done> {
+      return act('admin_add_member_weekend', { p_member: memberId, p_weekend: weekendId })
+    },
+
+    /**
+     * Unlinks a member from a weekend (retired ones too); her last one may go,
+     * a weekend is not required. Idempotent, logged when it changed something.
+     */
+    removeMemberWeekend(memberId: string, weekendId: string): Promise<Done> {
+      return act('admin_remove_member_weekend', { p_member: memberId, p_weekend: weekendId })
     },
 
     // ------------------------------------------------------------- reports

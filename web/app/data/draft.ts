@@ -26,7 +26,8 @@ import type { KeyValueStorage } from './saveQueue'
 
 /** `birthDate`: ISO `YYYY-MM-DD` as the date field gives it, '' while empty. */
 export type AboutValues = { name: string; birthDate: string; city: Place | null }
-export type WeekendsGenreValues = { weekendIds: string[]; genres: Genre[]; genreOther: string }
+/** Her weekends are not in it: they come from invite codes and the Orga, never from this form. */
+export type WeekendsGenreValues = { genres: Genre[]; genreOther: string }
 export type BookRow = { title: string; author: string }
 
 export type DraftValues = {
@@ -118,7 +119,6 @@ export function storedValues<S extends DraftStep>(step: S, p: OwnProfile | null)
         p?.city && p.lat != null && p.lng != null ? { name: p.city, lat: p.lat, lng: p.lng } : null,
     }),
     'weekends-genre': () => ({
-      weekendIds: [...(p?.weekendIds ?? [])],
       genres: [...(p?.genres ?? [])],
       genreOther: p?.genreOther ?? '',
     }),
@@ -155,7 +155,6 @@ type Facts = Pick<
   | 'genres'
   | 'genreOther'
   | 'topBooks'
-  | 'weekendIds'
   | 'wizardStep'
   | 'completedAt'
   | 'isHost'
@@ -174,7 +173,6 @@ export function mergedFacts(p: OwnProfile, draft: Draft): Facts {
     genres: p.genres,
     genreOther: p.genreOther,
     topBooks: p.topBooks,
-    weekendIds: p.weekendIds,
     wizardStep: furthest(p.wizardStep, draft.passed),
     completedAt: p.completedAt,
     isHost: p.isHost,
@@ -189,7 +187,6 @@ export function mergedFacts(p: OwnProfile, draft: Draft): Facts {
     facts.city = about.values.city?.name ?? null
   }
   if (weekendsGenre) {
-    facts.weekendIds = weekendsGenre.values.weekendIds
     facts.genres = weekendsGenre.values.genres
     facts.genreOther = weekendsGenre.values.genreOther.trim() || null
   }

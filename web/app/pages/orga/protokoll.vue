@@ -41,10 +41,12 @@ const ICONS: Record<LogAction, 'calendar' | 'ticket' | 'ban' | 'unlock' | 'check
   report_resolved: 'checkCircle',
   profile_hidden: 'eyeOff',
   profile_shown: 'eye',
+  member_weekend_added: 'calendar',
+  member_weekend_removed: 'calendar',
 }
 
 const actor = (e: LogEntry) => firstName(e.actorName) || e.actorName || orga.log.someone
-const what = (e: LogEntry) => orga.log.actions[e.action](e.targetLabel ?? orga.log.unknownTarget)
+const what = (e: LogEntry) => orga.log.actions[e.action](e.targetLabel ?? orga.log.unknownTarget, e.detail ?? {})
 const reason = (e: LogEntry) =>
   e.action === 'member_banned' && typeof e.detail.reason === 'string' && e.detail.reason ? orga.log.reason(e.detail.reason) : null
 
@@ -52,6 +54,7 @@ function linkOf(e: LogEntry): string | undefined {
   if (!e.targetId) return undefined
   if (e.action === 'member_banned' || e.action === 'member_unbanned') return `/orga/mitglieder/${e.targetId}`
   if (e.action === 'profile_hidden' || e.action === 'profile_shown') return `/orga/mitglieder/${e.targetId}`
+  if (e.action === 'member_weekend_added' || e.action === 'member_weekend_removed') return `/orga/mitglieder/${e.targetId}`
   if (e.action === 'report_resolved') return `/orga/meldungen/${e.targetId}`
   return undefined
 }

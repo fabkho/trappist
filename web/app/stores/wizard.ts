@@ -60,7 +60,6 @@ export const STEP_FOR_MISSING: Record<MissingField, PassableStep> = {
   city: 'about',
   genres: 'weekends-genre',
   genre_other: 'weekends-genre',
-  weekends: 'weekends-genre',
   top_books: 'top',
 }
 
@@ -89,8 +88,7 @@ export type WizardJob = (
   | {
       kind: 'weekends-genre'
       rev: number
-      /** Null for the host: she is at every weekend, picks none, and her links are left as they are. */
-      weekendIds: string[] | null
+      /** Her weekends are not sent: they come from invite codes and the Orga (SPEC.md §4.2). */
       genres: Genre[]
       genreOther: string
     }
@@ -159,7 +157,6 @@ function valuesOfJob<S extends DraftStep>(step: S, job: WizardJob): DraftValues[
       } as DraftValues[S]
     case 'weekends-genre':
       return {
-        weekendIds: [...(job.weekendIds ?? [])],
         genres: [...job.genres],
         genreOther: job.genreOther,
       } as DraftValues[S]
@@ -191,7 +188,9 @@ const EMPTY_QUEUE: QueueSnapshot<WizardJob> = {
  *   (`app/data/draft.ts`), so the forms and the resume rule see them at once;
  * - the **save queue**: every step's write and `passStep`, sent in order in
  *   the background (`app/data/saveQueue.ts`), so "Weiter" never waits;
- * - the weekend catalogue, the city search, and the one wait left: `finish()`
+ * - the weekend catalogue (for titles only: her weekends come from invite
+ *   codes and the Orga, the wizard shows them read-only), the city search, and
+ *   the one wait left: `finish()`
  *   after the last step, which empties the queue and completes the profile.
  *
  * Edit mode (`/profil/bearbeiten`) is just as quick: `submitEdit` puts the same
@@ -206,7 +205,7 @@ export const useWizardStore = defineStore('wizard', () => {
   const weekends = ref<Weekend[]>([])
   const weekendsError = ref<string | null>(null)
   const weekendsLoaded = ref(false)
-  /** The host is at every weekend: no picker, nothing to pick, no weekend sent (SPEC.md §4.2). */
+  /** The host is at every weekend: one line instead of her weekends (SPEC.md §4.2). */
   const isHost = computed(() => profileStore.profile?.isHost === true)
 
   /** The refusal of the last completion, with what is missing; cleared on the next try. */
@@ -379,13 +378,10 @@ export const useWizardStore = defineStore('wizard', () => {
             city: job.city,
           }),
         )
-      case 'weekends-genre': {
-        if (job.weekendIds) {
-          const saved = await profileApi.setWeekends(job.weekendIds)
-          if (saved.error) return outcome(saved)
-        }
+      case 'weekends-genre':
+        // A job queued before weekends came from codes may still carry weekend
+        // ids: they are not sent, only the genres are.
         return outcome(await profileApi.setGenres(job.genres, job.genreOther))
-      }
       case 'books':
         return outcome(await profileApi.setBooks(job.list, job.items))
       case 'bio':
@@ -432,21 +428,11 @@ export const useWizardStore = defineStore('wizard', () => {
         })
         break
       case 'weekends-genre': {
-        // Links to retired weekends stay in the database; keep them here too.
-        // Without the catalogue they cannot be told apart: the ids stay as stored.
         const hasOther = job.genres.includes('andere')
-        const genres = {
+        patchProfile({
           genres: [...job.genres],
           genreOther: hasOther ? job.genreOther.trim() || null : null,
-        }
-        // The host's weekends are not sent (null), so they stay as stored.
-        if (!weekendsLoaded.value || !job.weekendIds) {
-          patchProfile(genres)
-          break
-        }
-        const active = new Set(weekends.value.map((w) => w.id))
-        const retired = (profileStore.profile?.weekendIds ?? []).filter((id) => !active.has(id))
-        patchProfile({ weekendIds: [...new Set([...job.weekendIds, ...retired])], ...genres })
+        })
         break
       }
       case 'books': {
@@ -516,14 +502,10 @@ export const useWizardStore = defineStore('wizard', () => {
       }
       case 'weekends-genre': {
         const v = values as DraftValues['weekends-genre']
-        // Only active weekends can be sent; links to retired ones stay in the
-        // database on their own (app/data/README.md, "Weekends").
-        // The host picks none: her weekends are not sent at all (SPEC.md §4.2).
-        const active = new Set(weekends.value.map((w) => w.id))
+        // Only the genres: her weekends come from codes and the Orga (SPEC.md §4.2).
         return {
           kind: 'weekends-genre',
           rev,
-          weekendIds: isHost.value ? null : v.weekendIds.filter((id) => active.has(id)),
           genres: [...v.genres],
           genreOther: v.genreOther,
         }
@@ -552,17 +534,11 @@ export const useWizardStore = defineStore('wizard', () => {
    * at once, so the page can go back to `/profil` without a wait. The
    * database's answer comes later: a refusal puts the profile back and waits
    * in `editRefusal` for the banner; no connection shows `offline`.
-   * Only a missing queue (nobody signed in) or a catalogue that is not there
-   * yet answers with a sentence right away.
+   * Only a missing queue (nobody signed in) answers with a sentence right away.
    */
   function submitEdit<S extends DraftStep>(step: S, values: DraftValues[S]): Saved {
     if (!owner.value) attach()
     if (!queue) return NO_BACKEND
-    if (step === 'weekends-genre' && !isHost.value && (!weekendsLoaded.value || weekendsError.value)) {
-      // Without the catalogue every selection would look retired and be sent as none.
-      // The host sends none, so she needs no catalogue.
-      return { error: weekendsError.value ?? wizardCopy.weekendsGenre.weekendsPending, field: 'weekends' }
-    }
     const job = { ...jobFor(step, values, 0), edit: true as const }
     queue.enqueue(writeKey(step), job)
     applyToProfile(job, true)

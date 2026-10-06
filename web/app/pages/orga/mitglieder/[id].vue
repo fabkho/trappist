@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { calendarDay, firstName, fmtDate } from '~/components/orga/core/format'
+import ContentIcon from '~/components/orga/content/ContentIcon.vue'
+import { calendarDay, firstName, fmtDate, fmtRange } from '~/components/orga/core/format'
 import { genreNames } from '~/copy/genres'
 import { orga } from '~/copy/orga'
 import { useOrgaStore } from '~/stores/orga'
@@ -10,6 +11,9 @@ import { useSessionStore } from '~/stores/session'
 // birthday "Zum Geburtstag gratulieren"); what only the Orga sees (E-Mail,
 // Mitglied seit, Einladung, Geburtstag, Rolle, Meldungen über sie); her profile
 // in the Kacheln (`ProfileBody`); and at the foot, alone in `error`, "… sperren".
+// Her weekends stand in their own group above the profile: the Orga removes
+// one there and adds one of the active weekends (logged in the Protokoll); the
+// host is at every weekend and has one line instead.
 // A banned member shows the ban instead of the contact, with "Sperre
 // aufheben". Never her chats, never her phone: the database gives neither.
 definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' } })
@@ -58,13 +62,42 @@ const missing = computed(() => {
   return orga.member.missing(v.missing.map((k) => orga.member.missingKeys[k] ?? k))
 })
 
+// ------------------------------------------------------------ her weekends
+
+const picking = ref(false)
+watch(id, () => {
+  picking.value = false
+})
+
+/** The active weekends she is not linked to yet, as the Orga may add them. */
+const addable = computed(() => {
+  const mine = new Set(m.value?.weekends.map((w) => w.id) ?? [])
+  return store.weekendOptions.filter((w) => !mine.has(w.id))
+})
+
+function startPicking() {
+  picking.value = true
+  store.memberWeekendError = null
+  void store.loadWeekendOptions()
+}
+
+async function addWeekend(weekendId: string) {
+  if (!m.value) return
+  if (await store.changeMemberWeekend(m.value.id, weekendId, true)) picking.value = false
+}
+
+async function removeWeekend(weekendId: string) {
+  if (!m.value) return
+  await store.changeMemberWeekend(m.value.id, weekendId, false)
+}
+
 const profile = computed(() => {
   const v = m.value
   if (!v) return null
   return {
-    weekends: v.weekendTitles,
-    // The host is at every weekend: one line instead of her weekends.
-    host: v.isHost,
+    // Her weekends have their own group above (with add and remove).
+    weekends: [],
+    host: false,
     genres: genreNames(v.genres, v.genreOther),
     hate: v.hateBooks,
     top: v.topBooks,
@@ -73,7 +106,7 @@ const profile = computed(() => {
 })
 const hasProfile = computed(() => {
   const p = profile.value
-  return !!p && (p.weekends.length > 0 || p.host || p.genres.length > 0 || p.hate.length > 0 || p.top.length > 0 || !!p.about)
+  return !!p && (p.genres.length > 0 || p.hate.length > 0 || p.top.length > 0 || !!p.about)
 })
 
 async function write() {
@@ -220,6 +253,81 @@ function ban() {
           </template>
         </OrgaCoreRow>
       </OrgaCoreGroup>
+
+      <!-- Wochenenden: hers, removable; add one of the active ones -->
+      <OrgaCoreGroup
+        :label="orga.member.weekends.heading"
+        :count="m.isHost ? undefined : m.weekends.length"
+        :note="m.isHost ? undefined : orga.member.weekends.note"
+        data-testid="orgaMember.weekends"
+      >
+        <OrgaCoreRow v-if="m.isHost" :title="orga.member.weekends.host" data-testid="orgaMember.weekendsHost">
+          <template #lead><OrgaCoreIcon name="calendar" /></template>
+        </OrgaCoreRow>
+        <template v-else>
+          <OrgaCoreRow
+            v-for="w in m.weekends"
+            :key="w.id"
+            :title="w.title"
+            :sub="w.isActive ? fmtRange(w.startsOn, w.endsOn) : `${fmtRange(w.startsOn, w.endsOn)} · ${orga.member.weekends.retired}`"
+            :muted="store.memberWeekendBusy === w.id"
+            data-testid="orgaMember.weekend"
+            :data-weekend="w.id"
+          >
+            <template #lead><OrgaCoreIcon name="calendar" /></template>
+            <template #trail>
+              <button
+                type="button"
+                class="-mr-sm flex h-(--size-touch) shrink-0 items-center rounded-pill px-sm text-label font-medium text-error focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+                :aria-label="orga.member.weekends.removeLabel(w.title)"
+                :disabled="store.memberWeekendBusy !== null"
+                data-testid="orgaMember.weekendRemove"
+                @click="removeWeekend(w.id)"
+              >
+                {{ orga.member.weekends.remove }}
+              </button>
+            </template>
+          </OrgaCoreRow>
+          <OrgaCoreRow v-if="m.weekends.length === 0 && !picking" :title="orga.member.weekends.none" muted data-testid="orgaMember.weekendsNone">
+            <template #lead><OrgaCoreIcon name="calendar" /></template>
+          </OrgaCoreRow>
+
+          <template v-if="picking">
+            <OrgaCoreRow :title="orga.member.weekends.pick" muted data-testid="orgaMember.weekendPick" />
+            <p v-if="store.weekendOptionsStatus === 'loading' && !store.weekendOptions.length" class="px-card py-sm text-caption text-ink-muted">
+              {{ orga.loading }}
+            </p>
+            <p
+              v-else-if="store.weekendOptionsStatus === 'ready' && addable.length === 0"
+              class="px-card py-sm text-caption text-ink-muted"
+              data-testid="orgaMember.weekendAllAdded"
+            >
+              {{ orga.member.weekends.allAdded }}
+            </p>
+            <OrgaCoreRow
+              v-for="w in addable"
+              :key="w.id"
+              button
+              :title="w.title"
+              :sub="fmtRange(w.startsOn, w.endsOn)"
+              :disabled="store.memberWeekendBusy !== null"
+              :aria-label="orga.member.weekends.addLabel(w.title)"
+              data-testid="orgaMember.weekendOption"
+              :data-weekend="w.id"
+              @click="addWeekend(w.id)"
+            >
+              <template #lead><span class="text-accent"><ContentIcon name="plus" /></span></template>
+            </OrgaCoreRow>
+            <OrgaCoreRow button accent :title="orga.member.weekends.cancel" data-testid="orgaMember.weekendCancel" @click="picking = false" />
+          </template>
+          <OrgaCoreRow v-else button accent :title="orga.member.weekends.add" data-testid="orgaMember.weekendAdd" @click="startPicking">
+            <template #lead><ContentIcon name="plus" /></template>
+          </OrgaCoreRow>
+        </template>
+      </OrgaCoreGroup>
+      <p v-if="store.memberWeekendError" class="-mt-md px-xs text-caption text-error" role="alert" data-testid="orgaMember.weekendError">
+        {{ store.memberWeekendError }}
+      </p>
 
       <!-- Profil -->
       <section class="flex flex-col gap-sm" :class="m.banned ? 'opacity-60' : ''" data-testid="orgaMember.profile">

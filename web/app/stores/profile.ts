@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
-import { createProfile, resumeStep, type OwnProfile, type WizardStep } from '~/data/profile'
+import { createProfile, resumeStep, type OwnProfile, type Weekend, type WizardStep } from '~/data/profile'
+import { failed, type Loaded } from '~/data/result'
 
 export type ProfileStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -55,6 +56,26 @@ export const useProfileStore = defineStore('profile', () => {
     return await load()
   }
 
+  /**
+   * "Einladungscode einlösen" (Profil bearbeiten): another weekend's code makes
+   * that weekend hers. On success it joins her weekends here at once, newest
+   * first; a refusal is the database's, in German, and changes nothing.
+   */
+  async function redeemInvite(code: string): Promise<Loaded<Weekend>> {
+    const profileApi = api()
+    if (!profileApi) return failed('Da ist etwas schiefgegangen. Bitte versuch es noch einmal.')
+    const result = await profileApi.redeemInvite(code)
+    const p = profile.value
+    if (result.data && p) {
+      const weekend = result.data
+      p.weekendIds = [...new Set([...p.weekendIds, weekend.id])]
+      p.weekends = [...p.weekends.filter((w) => w.id !== weekend.id), weekend].sort(
+        (a, b) => b.startsOn.localeCompare(a.startsOn) || a.title.localeCompare(b.title),
+      )
+    }
+    return result
+  }
+
   /** Forget everything, e.g. on sign-out, so the next member starts clean. */
   function reset() {
     profile.value = null
@@ -62,5 +83,5 @@ export const useProfileStore = defineStore('profile', () => {
     error.value = null
   }
 
-  return { profile, status, error, isComplete, nextStep, api, load, ensureLoaded, reset }
+  return { profile, status, error, isComplete, nextStep, api, load, ensureLoaded, redeemInvite, reset }
 })

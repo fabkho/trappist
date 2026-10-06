@@ -36,8 +36,8 @@ export const wizardCopy = {
       lead: 'Ein Foto macht es leichter, dich auf der Karte wiederzuerkennen. Du kannst es jederzeit ändern.',
     },
     'weekends-genre': {
-      title: 'Wochenenden und Genres',
-      lead: 'Wo wir uns schon begegnet sein könnten, und was du am liebsten liest.',
+      title: 'Genres und Wochenenden',
+      lead: 'Was du am liebsten liest. Deine Wochenenden bringt dein Einladungscode mit.',
     },
     top: {
       title: 'Deine Top 3',
@@ -100,11 +100,15 @@ export const wizardCopy = {
   },
 
   weekendsGenre: {
-    weekendsLabel: 'Wochenenden',
-    weekendsMissing: 'Wähle mindestens ein Wochenende aus.',
-    weekendsNone: 'Gerade ist kein Wochenende eingetragen. Frag die Organisatorin.',
-    weekendsPending: 'Die Wochenenden laden noch. Bitte versuch es gleich noch einmal.',
-    /** The host picks none: she is at every weekend. Instead of the picker. */
+    weekendsLabel: 'Deine Wochenenden',
+    /** Under her weekends (read-only): where they came from. */
+    weekendsSource: 'Über deinen Einladungscode. Fehlt eins, trägt die Orga es nach.',
+    /** No weekend yet (she joined with a code of the Orga's): in the wizard … */
+    weekendsNone:
+      'Noch kein Wochenende. Später kannst du im Profil den Code deines Wochenendes einlösen, oder die Orga trägt es für dich ein.',
+    /** … and when editing: the field to redeem one is on Profil bearbeiten. */
+    weekendsNoneEdit: 'Noch kein Wochenende. Den Code deines Wochenendes löst du unter „Profil bearbeiten“ ein.',
+    /** The host is at every weekend: instead of her weekends. */
     weekendsHost: 'Als Gastgeberin bist du bei allen Wochenenden dabei.',
     genreLabel: 'Lieblingsgenres',
     genreHint: 'Bis zu drei',
@@ -138,7 +142,6 @@ export const wizardCopy = {
     city: 'Wohnort ergänzen',
     genres: 'Genres wählen',
     genre_other: 'Genre beschreiben',
-    weekends: 'Wochenende wählen',
     top_books: 'Lieblingsbuch eintragen',
   } satisfies Record<MissingField, string>,
 
@@ -157,7 +160,7 @@ export const wizardCopy = {
     sections: {
       photo: 'Foto',
       about: 'Über dich',
-      'weekends-genre': 'Wochenenden & Genres',
+      'weekends-genre': 'Genres & Wochenenden',
       top: 'Top 3',
       hate: 'Nicht meins',
       bio: 'Über mich',
@@ -166,9 +169,23 @@ export const wizardCopy = {
     photoSet: 'Foto gesetzt',
     photoNone: 'Noch kein Foto, deine Initialen stehen für dich',
     weekends: (count: number) => (count === 1 ? '1 Wochenende' : `${count} Wochenenden`),
-    /** The host's summary line: she picks none. */
+    /** The host's summary line: she is at all of them. */
     weekendsHost: 'Alle Wochenenden',
+    /** None yet. */
+    weekendsNone: 'Noch kein Wochenende',
     back: 'Zurück',
+  },
+
+  /** "Einladungscode einlösen" in Profil bearbeiten: another weekend's code adds that weekend. */
+  redeem: {
+    title: 'Deine Wochenenden',
+    none: 'Noch kein Wochenende. Mit dem Code deines Wochenendes kommt es dazu.',
+    label: 'Einladungscode einlösen',
+    hint: 'Warst du noch bei einem anderen Wochenende? Mit seinem Code kommt es dazu.',
+    placeholder: 'z. B. STILLE26',
+    submit: 'Einlösen',
+    missing: 'Bitte gib einen Einladungscode ein.',
+    added: (title: string) => `„${title}“ gehört jetzt zu deinem Profil.`,
   },
 
   genres: GENRE_LABELS,

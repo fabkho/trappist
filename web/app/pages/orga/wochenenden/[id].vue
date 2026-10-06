@@ -5,15 +5,18 @@ import { useOrgaContentStore } from '~/stores/orga-content'
 import ContentBadge from '~/components/orga/content/ContentBadge.vue'
 import ContentConfirm from '~/components/orga/content/ContentConfirm.vue'
 import ContentGroup from '~/components/orga/content/ContentGroup.vue'
+import ContentIcon from '~/components/orga/content/ContentIcon.vue'
 import ContentRow from '~/components/orga/content/ContentRow.vue'
 import ContentWeekendForm from '~/components/orga/content/ContentWeekendForm.vue'
 import { dateRange } from '~/components/orga/content/format'
 
-// One weekend (SPEC.md §4.6, #24): the form (Titel, Beginn, Ende, Ort), who has
-// it in her profile (faces → the member detail), and at the foot, alone and in
-// `error`, "Wochenende beenden" behind a question: it stays on every profile
-// that has it, nobody can pick it any more (`is_active` false). A retired
-// weekend offers "Wieder aktivieren" instead. Both are optimistic.
+// One weekend (SPEC.md §4.6, #24): the form (Titel, Beginn, Ende, Ort), the
+// shortcut "Einladung für dieses Wochenende" (Neuer Code with it preselected;
+// active weekends only), who has it in her profile (faces → the member detail),
+// and at the foot, alone and in `error`, "Wochenende beenden" behind a
+// question: it stays on every profile that has it, nobody is added to it any
+// more (`is_active` false). A retired weekend offers "Wieder aktivieren"
+// instead. Both are optimistic.
 definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' } })
 
 const route = useRoute()
@@ -78,6 +81,19 @@ const unavailable = computed(() => store.weekendsStatus === 'ready' && !weekend.
       </div>
 
       <ContentWeekendForm :key="weekend.id" :weekend="weekend" />
+
+      <!-- Its code: members get a weekend through its invite code. -->
+      <ContentGroup v-if="!retired" data-testid="weekend.inviteGroup">
+        <ContentRow
+          :to="`/orga/einladungen/neu?wochenende=${weekend.id}`"
+          :title="copy.weekends.invite"
+          :sub="copy.weekends.inviteHint"
+          tone="accent"
+          data-testid="weekend.invite"
+        >
+          <template #lead><span class="text-accent"><ContentIcon name="ticket" /></span></template>
+        </ContentRow>
+      </ContentGroup>
 
       <!-- Teilnehmerinnen -->
       <ContentGroup

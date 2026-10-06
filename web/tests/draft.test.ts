@@ -43,6 +43,7 @@ const stored: OwnProfile = {
   topBooks: [],
   hateBooks: [],
   weekendIds: [],
+  weekends: [],
   wizardStep: 'about',
   completedAt: null,
   isComplete: false,
@@ -73,7 +74,6 @@ describe('the draft', () => {
     // Photo skipped, step 3 filled, both still on their way to the database.
     draft.passed = 'photo'
     editSection(draft, 'weekends-genre', {
-      weekendIds: ['w1'],
       genres: ['klassiker', 'andere'],
       genreOther: ' Graphic Novels ',
     })
@@ -81,7 +81,6 @@ describe('the draft', () => {
     const facts = mergedFacts(stored, draft)
     expect(facts).toMatchObject({
       wizardStep: 'weekends-genre',
-      weekendIds: ['w1'],
       genres: ['klassiker', 'andere'],
       genreOther: 'Graphic Novels',
     })

@@ -12,11 +12,13 @@ import { createChat, newClientId } from '@/data/chat'
 import { createInbox } from '@/data/inbox'
 import { createMembers } from '@/data/members'
 import { createSafety } from '@/data/safety'
+import { createProfile } from '@/data/profile'
 import { completeMember, signUpMember, type Member } from './support/member'
 import { connectMembers } from './support/conversation'
 import {
   TEST_INVITE_LABEL,
   TEST_WEEKEND_PREFIX,
+  createWeekend,
   newClient,
   readMailedCode,
   sql,
@@ -175,6 +177,63 @@ describe('the Orga', () => {
     )
   })
 
+  it('makes a code for a weekend that brings the weekend along, and names who redeemed it', async () => {
+    const weekend = await createWeekend()
+    const made = await admin.createInvite({ label: TEST_INVITE_LABEL, maxUses: 5, weekendId: weekend })
+    expect(made.error).toBeNull()
+
+    // Somebody new signs up with it: the weekend is hers from the start.
+    const email = uniqueEmail('wkcode')
+    const client = newClient()
+    const auth = createAuth(client)
+    expect(await auth.requestSignUpCode({ email, inviteCode: made.data!.code, acceptedTerms: true })).toEqual({ error: null })
+    expect(await auth.verifyCode(email, await readMailedCode(email))).toEqual({ error: null })
+    const own = (await createProfile(client).getOwnProfile()).data!
+    expect(own.weekendIds).toEqual([weekend])
+
+    // Somebody already in redeems it from her profile.
+    const redeemed = await createProfile(berit.client).redeemInvite(made.data!.code)
+    expect(redeemed.data?.id).toBe(weekend)
+
+    const detail = (await admin.invite(made.data!.id)).data!
+    expect(detail).toMatchObject({ uses: 2, weekendId: weekend })
+    expect(detail.joined.map((j) => j.email)).toEqual([email])
+    expect(detail.redeemed.map((j) => j.memberId)).toEqual([berit.id])
+  })
+
+  it('adds and removes a weekend on a member, and the Protokoll says so', async () => {
+    const weekend = await createWeekend()
+    const before = (await admin.member(ida.id)).data!
+    expect(before.weekends.some((w) => w.id === weekend)).toBe(false)
+
+    expect(await admin.addMemberWeekend(ida.id, weekend)).toEqual({ error: null })
+    const added = (await admin.member(ida.id)).data!
+    expect(added.weekends.find((w) => w.id === weekend)).toMatchObject({
+      startsOn: '2026-05-01',
+      endsOn: '2026-05-03',
+      isActive: true,
+    })
+    // Again: nothing changes, nothing is refused.
+    expect(await admin.addMemberWeekend(ida.id, weekend)).toEqual({ error: null })
+
+    expect(await admin.removeMemberWeekend(ida.id, weekend)).toEqual({ error: null })
+    expect((await admin.member(ida.id)).data!.weekends.some((w) => w.id === weekend)).toBe(false)
+
+    const log = (await admin.logEntries({ limit: 50 })).data!.filter((l) => l.actorId === orga.id)
+    const added_ = log.find((l) => l.action === 'member_weekend_added' && l.detail.weekend_id === weekend)
+    const removed = log.find((l) => l.action === 'member_weekend_removed' && l.detail.weekend_id === weekend)
+    expect(added_).toMatchObject({ targetId: ida.id, targetLabel: 'Ida Testerin' })
+    expect(String(added_!.detail.weekend_title)).toContain(TEST_WEEKEND_PREFIX)
+    expect(removed).toMatchObject({ targetId: ida.id })
+    expect(log.filter((l) => l.action === 'member_weekend_added' && l.detail.weekend_id === weekend)).toHaveLength(1)
+
+    const retired = await createWeekend({ active: false })
+    expect((await admin.addMemberWeekend(ida.id, retired)).error).toBe('Dieses Wochenende gibt es nicht mehr.')
+    // A member cannot do it, not even for herself.
+    expect((await createAdmin(ida.client).addMemberWeekend(ida.id, weekend)).error).toBe('Das kann nur die Orga.')
+    expect((await createAdmin(ida.client).removeMemberWeekend(ida.id, weekend)).error).toBe('Das kann nur die Orga.')
+  })
+
   it('finds members and shows one with her account facts', async () => {
     const found = (await admin.members({ search: 'Berit Beispiel' })).data!
     expect(found.find((m) => m.id === berit.id)).toMatchObject({
@@ -254,7 +313,7 @@ describe('the Orga', () => {
     for (const key of ADMIN_ERROR_KEYS) {
       expect(translateAdminError(key)).not.toBe('Da ist etwas schiefgegangen. Bitte versuch es noch einmal.')
     }
-    expect(LOG_ACTIONS).toHaveLength(11)
+    expect(LOG_ACTIONS).toHaveLength(13)
   })
 })
 

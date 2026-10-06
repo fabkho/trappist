@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { orga } from '~/copy/orga'
 import { orgaContent as copy } from '~/copy/orga-content'
 import { translateAdminError } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
@@ -7,7 +8,11 @@ import { addDays, endOfDayInGermany, todayIso } from '~/components/orga/content/
 
 // Neuer Code (SPEC.md §4.6, #24; Orga prototype C "Neuer Code"): Bezeichnung,
 // the code (empty: the database makes a readable one, `STILLE26`), how often it
-// may be used, optionally an expiry and a weekend. The device checks the
+// may be used, optionally an expiry, and the weekend it belongs to: whoever
+// signs up with it, or redeems it in her profile, gets that weekend. The weekend
+// is the normal choice and comes preselected (`?wochenende=<id>` from a
+// weekend's page, else the first one offered); "Ohne Wochenende (nur für die
+// Orga)" is the explicit exception, for onboarding another admin. The device checks the
 // database's rules with the data layer's sentences, the database checks them
 // again (a taken code is only known there). Once made, the code opens with its
 // QR code in place of this screen.
@@ -15,6 +20,7 @@ definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' 
 useHead({ title: copy.invites.newTitle })
 
 const store = useOrgaContentStore()
+const route = useRoute()
 onMounted(() => {
   if (store.weekendsStatus !== 'ready') void store.loadWeekends()
 })
@@ -24,11 +30,25 @@ const label = ref('')
 const code = ref('')
 const maxUses = ref(20)
 const expiresOn = ref('')
-const weekendId = ref('')
+/** The weekend's id; '' is "Ohne Wochenende", null until a choice was made or preselected. */
+const weekendId = ref<string | null>(null)
+const NO_WEEKEND = ''
 
-/** Weekends a code can still be for: active ones, coming first. */
+/** Weekends a code can still be for: active ones, coming first (soonest), then past ones (newest). */
 const weekendOptions = computed(() =>
   store.weekends.filter((w) => w.isActive).sort((a, b) => (a.state === b.state ? 0 : a.state === 'upcoming' ? -1 : 1)),
+)
+
+// Preselected once the weekends are there: the one asked for, else the first.
+// Without any weekend, only "Ohne Wochenende" is left.
+watch(
+  [weekendOptions, () => store.weekendsStatus],
+  () => {
+    if (weekendId.value !== null || store.weekendsStatus !== 'ready') return
+    const asked = typeof route.query.wochenende === 'string' ? route.query.wochenende : null
+    weekendId.value = weekendOptions.value.find((w) => w.id === asked)?.id ?? weekendOptions.value[0]?.id ?? NO_WEEKEND
+  },
+  { immediate: true },
 )
 
 type Field = 'label' | 'code' | 'maxUses' | 'expires' | 'form'
@@ -56,6 +76,8 @@ function check(): boolean {
     errors.maxUses = translateAdminError('admin_invite_max_uses_invalid')
   }
   if (expiresOn.value && expiresOn.value < todayIso()) errors.expires = translateAdminError('admin_invite_expiry_past')
+  // Not chosen yet (the weekends did not load): never a code without a weekend by accident.
+  if (weekendId.value === null) errors.form = orga.loadFailed
   return Object.keys(errors).length === 0
 }
 
@@ -166,18 +188,28 @@ const stepClass =
           <select
             id="invite-weekend"
             v-model="weekendId"
+            :disabled="weekendId === null"
             aria-describedby="invite-weekend-hint"
             class="h-(--size-field) w-full appearance-none truncate rounded-md border-(length:--stroke-hairline) border-outline bg-surface-lowest pr-xxl pl-input-h text-body text-ink focus:border-(length:--stroke-focus) focus:border-accent focus:outline-none"
             data-testid="inviteNew.weekend"
           >
-            <option value="">{{ copy.invites.weekendNone }}</option>
+            <option v-if="weekendId === null" :value="null">{{ orga.loading }}</option>
             <option v-for="w in weekendOptions" :key="w.id" :value="w.id">{{ w.title }}</option>
+            <option :value="NO_WEEKEND">{{ copy.invites.weekendNone }}</option>
           </select>
           <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-input-h text-ink-faint" aria-hidden="true">
             <ContentIcon name="chevronRight" size="sm" class="rotate-90" />
           </span>
         </div>
-        <p id="invite-weekend-hint" class="text-caption text-ink-faint">{{ copy.invites.weekendHint }}</p>
+        <p id="invite-weekend-hint" class="text-caption text-ink-faint" data-testid="inviteNew.weekendHint">
+          {{
+            weekendId !== NO_WEEKEND
+              ? copy.invites.weekendHint
+              : weekendOptions.length
+                ? copy.invites.weekendNoneHint
+                : copy.invites.weekendEmpty
+          }}
+        </p>
       </div>
 
       <p class="text-caption text-ink-faint">{{ copy.invites.createNote }}</p>

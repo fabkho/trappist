@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createProfile, resumeStep, type Genre, type Profile } from '@/data/profile'
+import { createProfile, resumeStep, stepIsFilled, type Genre, type Profile } from '@/data/profile'
 import { completeMember, FREIBURG, signUpMember, type Member } from './support/member'
 import { tinyJpeg, JPEG_MAGIC } from './support/photo'
-import { createWeekend, sql } from './support/stack'
+import { createInviteCode, createWeekend, inviteCodeUses, sql } from './support/stack'
 
 /** Great-circle distance in km: how far the pin moved, as a map would show it. */
 function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -54,6 +54,7 @@ describe('the profile wizard', () => {
       topBooks: [],
       hateBooks: [],
       weekendIds: [],
+      weekends: [],
       avatarUrl: null,
       wizardStep: null,
       isComplete: false,
@@ -122,18 +123,54 @@ describe('the profile wizard', () => {
     })
   })
 
-  it('replaces the weekend selection, and refuses a retired one without touching it', async () => {
-    expect(await profile.setWeekends([spring, summer])).toEqual({ error: null, field: null })
-    expect((await own(profile)).weekendIds.sort()).toEqual([spring, summer].sort())
+  it('has no way to set her own weekends: they come from codes', async () => {
+    expect('setWeekends' in profile).toBe(false)
+    const { error } = await ida.client.from('profile_weekends').insert({ profile_id: ida.id, weekend_id: spring })
+    expect(error?.code).toBe('42501')
+    expect((await own(profile)).weekendIds).toEqual([])
+  })
 
-    expect(await profile.setWeekends([summer])).toEqual({ error: null, field: null })
-    expect((await own(profile)).weekendIds).toEqual([summer])
+  it('redeems a weekend\'s invite code: the weekend is hers, for one use of the code', async () => {
+    const code = await createInviteCode({ maxUses: 5, weekendId: summer })
+    const redeemed = await profile.redeemInvite(`  ${code.toLowerCase()} `)
+    expect(redeemed.error).toBeNull()
+    expect(redeemed.data).toMatchObject({ id: summer, startsOn: '2026-05-01', location: 'Eifel' })
+    const p = await own(profile)
+    expect(p.weekendIds).toEqual([summer])
+    expect(p.weekends.map((w) => w.id)).toEqual([summer])
+    expect(await inviteCodeUses(code)).toBe(1)
+  })
 
-    expect(await profile.setWeekends([spring, retired])).toEqual({
-      error: 'Eines dieser Wochenenden gibt es nicht mehr. Bitte wähl noch einmal aus.',
-      field: 'weekends',
-    })
+  it('refuses every code that cannot give her a weekend, in German, and changes nothing', async () => {
+    const used = await createInviteCode({ maxUses: 1, uses: 1, weekendId: spring })
+    const expired = await createInviteCode({ maxUses: 5, expiresAt: new Date(Date.now() - 86_400_000), weekendId: spring })
+    const orga = await createInviteCode({ maxUses: 5 })
+    const again = await createInviteCode({ maxUses: 5, weekendId: summer })
+    const revoked = await createInviteCode({ maxUses: 5, weekendId: spring })
+    await sql('update public.invite_codes set revoked_at = now() where code = $1', [revoked])
+
+    const cases: Array<[string, string]> = [
+      ['NIEGEHOERT', 'Diesen Einladungscode kennen wir nicht.'],
+      ['   ', 'Bitte gib einen Einladungscode ein.'],
+      [used, 'Dieser Einladungscode ist schon aufgebraucht.'],
+      [expired, 'Dieser Einladungscode ist abgelaufen.'],
+      [revoked, 'Dieser Einladungscode gilt nicht mehr.'],
+      [orga, 'Dieser Code gehört zu keinem Wochenende. Frag die Orga nach dem Code deines Wochenendes.'],
+      [again, 'Dieses Wochenende gehört schon zu deinem Profil.'],
+    ]
+    for (const [code, sentence] of cases) {
+      expect(await profile.redeemInvite(code), code).toEqual({ data: null, error: sentence })
+    }
     expect((await own(profile)).weekendIds).toEqual([summer])
+    expect(await inviteCodeUses(again)).toBe(0)
+  })
+
+  it('reads a retired weekend she has as an id, not as a weekend she sees', async () => {
+    await sql('insert into public.profile_weekends (profile_id, weekend_id) values ($1, $2)', [ida.id, retired])
+    const p = await own(profile)
+    expect(p.weekendIds.sort()).toEqual([summer, retired].sort())
+    expect(p.weekends.map((w) => w.id)).toEqual([summer])
+    await sql('delete from public.profile_weekends where profile_id = $1 and weekend_id = $2', [ida.id, retired])
   })
 
   it('stores one to three genres, and her own wording only with "andere"', async () => {
@@ -251,10 +288,6 @@ describe('the profile wizard', () => {
       error: 'Mindestens ein Lieblingsbuch gehört zu deinem Profil.',
       field: 'books',
     })
-    expect(await profile.setWeekends([])).toEqual({
-      error: 'Mindestens ein Wochenende gehört zu deinem Profil.',
-      field: 'weekends',
-    })
     expect(await profile.setName('  ')).toEqual({
       error: 'Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
       field: null,
@@ -265,13 +298,27 @@ describe('the profile wizard', () => {
       field: null,
     })
     expect(await profile.setGenres(['klassiker', 'romance'])).toEqual({ error: null, field: null })
-    expect(await profile.setWeekends([spring])).toEqual({ error: null, field: null })
   })
 
   it('leaves completing to the database: a member cannot write it herself', async () => {
     const { error } = await ida.client.from('profiles').update({ completed_at: null }).eq('id', ida.id)
     expect(error?.code).toBe('42501')
     expect((await own(profile)).isComplete).toBe(true)
+  })
+})
+
+describe('weekends from invite codes', () => {
+  it('gives whoever signs up with a weekend\'s code that weekend, read-only and ready for the wizard', async () => {
+    const weekend = await createWeekend()
+    const lotte = await signUpMember('Lotte Testerin', undefined, { weekendId: weekend })
+    const p = await own(createProfile(lotte.client))
+    expect(p.weekendIds).toEqual([weekend])
+    expect(p.weekends).toEqual([
+      expect.objectContaining({ id: weekend, startsOn: '2026-05-01', endsOn: '2026-05-03', location: 'Eifel' }),
+    ])
+    // The weekends step asks nothing of her weekends: genres fill it.
+    expect(stepIsFilled('weekends-genre', { ...p, genres: [] })).toBe(false)
+    expect(stepIsFilled('weekends-genre', { ...p, genres: ['lyrik'] })).toBe(true)
   })
 })
 
@@ -389,7 +436,7 @@ describe('the host and her weekends', () => {
     expect((await own(createProfile(ida.client))).isHost).toBe(false)
   })
 
-  it('completes her profile without a weekend, where a member is told to pick one', async () => {
+  it('completes her profile without a weekend, and so does a member now', async () => {
     const profile = createProfile(nina.client)
     expect(await profile.saveAboutYou({ name: 'Nina', birthDate: born34, city: FREIBURG })).toEqual({ error: null, field: null })
     expect(await profile.setGenres(['lyrik'])).toEqual({ error: null, field: null })
@@ -405,21 +452,8 @@ describe('the host and her weekends', () => {
     await member.saveAboutYou({ name: 'Ida', birthDate: born34, city: FREIBURG })
     await member.setGenres(['lyrik'])
     await member.setBooks('top', [{ title: 'Emma', author: null }])
-    expect(await member.completeProfile()).toMatchObject({ completedAt: null, missing: ['weekends'] })
-  })
-
-  it('may clear the weekends she picked once complete; a member may not', async () => {
-    const weekend = await createWeekend()
-    const profile = createProfile(nina.client)
-    expect(await profile.setWeekends([weekend])).toEqual({ error: null, field: null })
-    expect(await profile.setWeekends([])).toEqual({ error: null, field: null })
-    expect((await own(profile)).weekendIds).toEqual([])
-
-    const frieda = await signUpMember('Frieda Testerin')
-    await completeMember(frieda)
-    expect(await createProfile(frieda.client).setWeekends([])).toEqual({
-      error: 'Mindestens ein Wochenende gehört zu deinem Profil.',
-      field: 'weekends',
-    })
+    // Signed up with a code without a weekend: she has none, and needs none.
+    expect(await member.completeProfile()).toMatchObject({ error: null, missing: [] })
+    expect((await own(member)).weekendIds).toEqual([])
   })
 })

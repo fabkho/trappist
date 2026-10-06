@@ -158,6 +158,9 @@ async function revoke() {
           <template #lead><span class="text-ink-muted"><ContentIcon name="calendar" /></span></template>
           {{ invite.weekendTitle }}
         </ContentRow>
+        <ContentRow v-else :title="copy.invites.noWeekend" tone="muted" :chevron="false" data-testid="invite.noWeekend">
+          <template #lead><span class="text-ink-muted"><ContentIcon name="calendarOff" /></span></template>
+        </ContentRow>
         <ContentRow v-if="invite.label" :title="invite.label" :chevron="false" data-testid="invite.label">
           <template #lead><span class="text-ink-muted"><ContentIcon name="ticket" /></span></template>
         </ContentRow>
@@ -209,6 +212,33 @@ async function revoke() {
           <template #sub>{{ copy.invites.joinedSub(dayInGermany(m.joinedAt)) }}</template>
           <template v-if="m.banned || !m.completed" #trail>
             <span class="text-caption text-ink-faint">{{ m.banned ? copy.invites.banned : copy.incomplete }}</span>
+          </template>
+        </ContentRow>
+      </ContentGroup>
+
+      <!-- Redeemed from a profile ("Einladungscode einlösen"): every use has a name. -->
+      <ContentGroup
+        v-if="invite.redeemed.length"
+        :label="copy.invites.redeemed"
+        :count="invite.redeemed.length"
+        data-testid="invite.redeemed"
+      >
+        <ContentRow
+          v-for="m in invite.redeemed"
+          :key="m.memberId"
+          :to="`/orga/mitglieder/${m.memberId}`"
+          :label="copy.openMember(m.name ?? m.email)"
+          :name="!!m.name"
+          data-testid="invite.redeemedRow"
+          :data-member-id="m.memberId"
+        >
+          <template #lead>
+            <AppAvatar :member-id="m.memberId" :name="m.name ?? m.email" :photo="m.avatarUrl ?? undefined" size="sm" aria-hidden="true" />
+          </template>
+          {{ m.name ?? m.email }}
+          <template #sub>{{ copy.invites.redeemedSub(dayInGermany(m.joinedAt)) }}</template>
+          <template v-if="m.banned" #trail>
+            <span class="text-caption text-ink-faint">{{ copy.invites.banned }}</span>
           </template>
         </ContentRow>
       </ContentGroup>

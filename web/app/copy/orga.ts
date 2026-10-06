@@ -123,10 +123,25 @@ export const orga = {
       city: 'Wohnort',
       genres: 'Lieblingsgenres',
       genre_other: 'das eigene Genre',
-      weekends: 'Wochenenden',
       top_books: 'Lieblingsbuch',
     } as Record<string, string>,
     emptyProfile: 'Sie hat noch nichts von ihrem Profil ausgefüllt.',
+
+    /** Her weekends: from her invite code(s), and what the Orga adds or removes here. */
+    weekends: {
+      heading: 'Wochenenden',
+      note: 'Kommen über ihren Einladungscode. Was du hier änderst, steht im Protokoll.',
+      none: 'Noch bei keinem Wochenende',
+      host: 'Bei allen Wochenenden dabei, als Gastgeberin',
+      retired: 'beendet',
+      remove: 'Entfernen',
+      removeLabel: (title: string) => `„${title}“ entfernen`,
+      add: 'Wochenende hinzufügen',
+      pick: 'Welches Wochenende?',
+      cancel: 'Abbrechen',
+      addLabel: (title: string) => `„${title}“ hinzufügen`,
+      allAdded: 'Sie ist schon bei allen Wochenenden eingetragen.',
+    },
 
     ban: {
       heading: 'Sperre',
@@ -218,7 +233,12 @@ export const orga = {
       // About herself: the target is her own name.
       profile_hidden: () => 'hat sich für Mitglieder ausgeblendet',
       profile_shown: () => 'ist für Mitglieder wieder sichtbar',
-    } satisfies Record<LogAction, (target: string) => string>,
+      // The weekend's title as it was, from the line's detail.
+      member_weekend_added: (t: string, d: Record<string, unknown>) =>
+        `hat ${t} zu „${typeof d.weekend_title === 'string' ? d.weekend_title : 'einem Wochenende'}“ hinzugefügt`,
+      member_weekend_removed: (t: string, d: Record<string, unknown>) =>
+        `hat ${t} aus „${typeof d.weekend_title === 'string' ? d.weekend_title : 'einem Wochenende'}“ entfernt`,
+    } satisfies Record<LogAction, (target: string, detail: Record<string, unknown>) => string>,
     reason: (r: string) => `Grund: ${r}`,
     unknownTarget: 'ein gelöschtes Mitglied',
   },

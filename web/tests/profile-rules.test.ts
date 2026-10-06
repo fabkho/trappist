@@ -13,7 +13,6 @@ import {
   resumeStep,
   stepIsFilled,
   translateProfileError,
-  weekendsFilled,
   type OwnProfile,
 } from '@/data/profile'
 
@@ -33,13 +32,12 @@ const blank: Facts = {
   genres: [],
   genreOther: null,
   topBooks: [],
-  weekendIds: [],
   wizardStep: null,
   completedAt: null,
 }
 
 const about = { name: 'Ida', birthDate: '1990-06-15', city: 'Leipzig' } satisfies Partial<OwnProfile>
-const weekendsGenre = { weekendIds: ['w1'], genres: ['lyrik'] } satisfies Partial<OwnProfile>
+const weekendsGenre = { genres: ['lyrik'] } satisfies Partial<OwnProfile>
 const top = { topBooks: [{ title: 'Emma', author: null }] } satisfies Partial<OwnProfile>
 
 describe('where the wizard resumes', () => {
@@ -56,10 +54,10 @@ describe('where the wizard resumes', () => {
     expect(resumeStep({ ...blank, ...about, wizardStep: 'photo' })).toBe('weekends-genre')
   })
 
-  it('wants a weekend, a genre, and her own wording when the genre is "andere"', () => {
+  it('wants a genre, and her own wording when the genre is "andere"; never a weekend (they come from codes)', () => {
     const passed = { ...blank, ...about, wizardStep: 'weekends-genre' as const }
-    expect(resumeStep({ ...passed, genres: ['lyrik'] })).toBe('weekends-genre')
-    expect(resumeStep({ ...passed, weekendIds: ['w1'], genres: [] })).toBe('weekends-genre')
+    expect(resumeStep({ ...passed, genres: ['lyrik'] })).toBe('top')
+    expect(resumeStep({ ...passed, genres: [] })).toBe('weekends-genre')
     expect(resumeStep({ ...passed, ...weekendsGenre, genres: ['andere'] })).toBe('weekends-genre')
     expect(resumeStep({ ...passed, ...weekendsGenre, genres: ['lyrik', 'andere'] })).toBe('weekends-genre')
     expect(resumeStep({ ...passed, ...weekendsGenre, genres: ['andere'], genreOther: 'Comics' })).toBe('top')
@@ -90,31 +88,22 @@ describe('where the wizard resumes', () => {
   })
 })
 
-describe('the host and her weekends (she is at all of them)', () => {
+describe('weekends are not hers to fill', () => {
   const genresOnly = { ...blank, ...about, genres: ['lyrik' as const], wizardStep: 'weekends-genre' as const }
 
-  it('fills her weekends without a single one; a member needs at least one', () => {
-    expect(weekendsFilled({ weekendIds: [], isHost: true })).toBe(true)
-    expect(weekendsFilled({ weekendIds: [], isHost: false })).toBe(false)
-    expect(weekendsFilled({ weekendIds: [] })).toBe(false)
-    expect(weekendsFilled({ weekendIds: ['w1'] })).toBe(true)
+  it('lets a member and the host past "Genres und Wochenenden" with genres only', () => {
+    expect(stepIsFilled('weekends-genre', genresOnly)).toBe(true)
+    expect(resumeStep(genresOnly)).toBe('top')
   })
 
-  it('lets the host past "Wochenenden und Genres" with genres only, and keeps a member there', () => {
-    expect(stepIsFilled('weekends-genre', { ...genresOnly, isHost: true })).toBe(true)
-    expect(resumeStep({ ...genresOnly, isHost: true })).toBe('top')
-    expect(stepIsFilled('weekends-genre', { ...genresOnly, isHost: false })).toBe(false)
-    expect(resumeStep({ ...genresOnly, isHost: false })).toBe('weekends-genre')
+  it('still wants a genre', () => {
+    expect(resumeStep({ ...genresOnly, genres: [] })).toBe('weekends-genre')
   })
 
-  it('still wants a genre from the host', () => {
-    expect(resumeStep({ ...genresOnly, genres: [], isHost: true })).toBe('weekends-genre')
-  })
-
-  it('does not name weekends among what the host still lacks on the locked screens', () => {
-    const p = { ...blank, ...about, genres: ['lyrik'], topBooks: top.topBooks } as unknown as OwnProfile
+  it('never names weekends among what is still missing on the locked screens', () => {
+    const p = { ...blank, ...about, genres: ['lyrik'], topBooks: top.topBooks, weekendIds: [] } as unknown as OwnProfile
     expect(missingParts({ ...p, isHost: true })).toEqual([shell.missing.nothing])
-    expect(missingParts({ ...p, isHost: false })).toEqual([shell.missing.weekends])
+    expect(missingParts({ ...p, isHost: false })).toEqual([shell.missing.nothing])
   })
 })
 
@@ -197,8 +186,13 @@ describe('the German for every refusal', () => {
     ['violates check constraint "books_author_len"', 'Der Name der Autorin oder des Autors darf höchstens 80 Zeichen lang sein.', 'books'],
     ['books_too_many', 'Höchstens drei Bücher pro Liste.', 'books'],
     ['top_books_required', 'Mindestens ein Lieblingsbuch gehört zu deinem Profil.', 'books'],
-    ['weekends_required', 'Mindestens ein Wochenende gehört zu deinem Profil.', 'weekends'],
-    ['weekend_unavailable', 'Eines dieser Wochenenden gibt es nicht mehr. Bitte wähl noch einmal aus.', 'weekends'],
+    ['invite_code_required', 'Bitte gib einen Einladungscode ein.', 'invite'],
+    ['invite_code_invalid', 'Diesen Einladungscode kennen wir nicht.', 'invite'],
+    ['invite_code_no_weekend', 'Dieser Code gehört zu keinem Wochenende. Frag die Orga nach dem Code deines Wochenendes.', 'invite'],
+    ['invite_weekend_already_yours', 'Dieses Wochenende gehört schon zu deinem Profil.', 'invite'],
+    ['invite_code_expired', 'Dieser Einladungscode ist abgelaufen.', 'invite'],
+    ['invite_code_exhausted', 'Dieser Einladungscode ist schon aufgebraucht.', 'invite'],
+    ['invite_code_revoked', 'Dieser Einladungscode gilt nicht mehr.', 'invite'],
     ['profile_field_required', 'Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.', null],
     ['mime type image/png is not supported', 'Bitte wähle ein Foto im Format JPEG oder WebP.', 'avatar'],
     ['The object exceeded the maximum allowed size', 'Das Foto ist zu groß. Es darf höchstens 2 MB haben.', 'avatar'],
@@ -222,29 +216,21 @@ describe('the German for every refusal', () => {
     for (const transient of ['TypeError: Load failed', 'TypeError: Failed to fetch', 'JWT expired', 'not_signed_in', 'upstream connect error']) {
       expect(isRetryable(saved(transient)), transient).toBe(true)
     }
-    for (const refusal of ['location_outside_germany', 'profiles_name_len', 'weekends_required', 'profile_field_required', 'mime type image/png']) {
+    for (const refusal of ['location_outside_germany', 'profiles_name_len', 'invite_code_expired', 'profile_field_required', 'mime type image/png']) {
       expect(isRetryable(saved(refusal)), refusal).toBe(false)
     }
     expect(isRetryable({ error: null, field: null })).toBe(false)
   })
 
   it('names what is missing when completion is refused', () => {
-    const message = 'profile_incomplete: name, birth_date, city, genres, genre_other, weekends, top_books'
-    expect(parseMissing(message)).toEqual([
-      'name',
-      'birth_date',
-      'city',
-      'genres',
-      'genre_other',
-      'weekends',
-      'top_books',
-    ])
+    const message = 'profile_incomplete: name, birth_date, city, genres, genre_other, top_books'
+    expect(parseMissing(message)).toEqual(['name', 'birth_date', 'city', 'genres', 'genre_other', 'top_books'])
     expect(translateProfileError(message)).toBe(
-      'Für dein Profil fehlt noch: Name, Geburtsdatum, Wohnort, mindestens ein Lieblingsgenre, dein eigenes Genre, ' +
-        'mindestens ein Wochenende und mindestens ein Lieblingsbuch.',
+      'Für dein Profil fehlt noch: Name, Geburtsdatum, Wohnort, mindestens ein Lieblingsgenre, dein eigenes Genre ' +
+        'und mindestens ein Lieblingsbuch.',
     )
-    expect(translateProfileError('profile_incomplete: weekends')).toBe(
-      'Für dein Profil fehlt noch: mindestens ein Wochenende.',
+    expect(translateProfileError('profile_incomplete: top_books')).toBe(
+      'Für dein Profil fehlt noch: mindestens ein Lieblingsbuch.',
     )
   })
 })

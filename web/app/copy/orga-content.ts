@@ -48,7 +48,7 @@ export const orgaContent = {
     groups: { upcoming: 'Kommend', past: 'Vergangen', retired: 'Beendet' } satisfies Record<WeekendState, string>,
     add: 'Neues Wochenende',
     attendeesCount: (n: number) => (n === 1 ? '1 Teilnehmerin' : `${n} Teilnehmerinnen`),
-    retiredNote: 'Beendete Wochenenden bleiben in den Profilen stehen, aber niemand kann sie mehr auswählen.',
+    retiredNote: 'Beendete Wochenenden bleiben in den Profilen stehen, aber niemand wird mehr dazu eingetragen.',
     empty: 'Noch kein Wochenende eingetragen.',
 
     newTitle: 'Neues Wochenende',
@@ -61,7 +61,7 @@ export const orgaContent = {
     locationPlaceholder: 'z. B. Schwarzwald',
     activeLabel: 'Aktiv',
     activeHint:
-      'Aktiv heißt: Es steht im Profil zur Auswahl. Beendet heißt: Wer es schon gewählt hat, behält es, aber niemand kann es mehr auswählen.',
+      'Aktiv heißt: Du kannst Codes dafür erstellen und Mitglieder dazu eintragen. Beendet heißt: Wer es schon hat, behält es, aber niemand kommt mehr dazu.',
     titleMissing: 'Bitte gib einen Titel ein.',
     locationMissing: 'Bitte gib einen Ort ein.',
     startMissing: 'Bitte wähle den Beginn.',
@@ -69,12 +69,15 @@ export const orgaContent = {
     create: 'Wochenende anlegen',
     created: 'Das Wochenende ist angelegt.',
     attendees: 'Teilnehmerinnen',
-    attendeesEmpty: 'Noch hat niemand dieses Wochenende in ihrem Profil.',
+    attendeesEmpty: 'Noch hat niemand dieses Wochenende in ihrem Profil. Es kommt über seinen Einladungscode dazu.',
+    /** The shortcut on a weekend's page: "Neuer Code" with this weekend preselected. */
+    invite: 'Einladung für dieses Wochenende',
+    inviteHint: 'Wer sich mit dem Code anmeldet oder ihn im Profil einlöst, hat dieses Wochenende.',
     retire: 'Wochenende beenden',
-    retireHint: 'Es bleibt in den Profilen stehen, kann aber nicht mehr ausgewählt werden.',
+    retireHint: 'Es bleibt in den Profilen stehen, aber niemand wird mehr dazu eingetragen.',
     retireTitle: (title: string) => `„${title}“ beenden?`,
     retireText:
-      'Wer es schon in ihrem Profil hat, behält es. Neu auswählen kann es niemand mehr. Du kannst es jederzeit wieder aktivieren.',
+      'Wer es schon in ihrem Profil hat, behält es. Neu eintragen kannst du niemanden mehr. Du kannst es jederzeit wieder aktivieren.',
     retireConfirm: 'Beenden',
     retired: 'Das Wochenende ist beendet.',
     restore: 'Wieder aktivieren',
@@ -114,8 +117,11 @@ export const orgaContent = {
     expiresLabel: 'Gültig bis',
     expiresHint: 'Optional. Leer: ohne Ablauf.',
     weekendLabel: 'Wochenende',
-    weekendNone: 'Keins',
-    weekendHint: 'Optional. Der Code gehört dann zu diesem Wochenende.',
+    /** The explicit choice for a code that gives no weekend (onboarding another admin, say). */
+    weekendNone: 'Ohne Wochenende (nur für die Orga)',
+    weekendHint: 'Wer sich mit dem Code anmeldet oder ihn im Profil einlöst, hat dieses Wochenende.',
+    weekendNoneHint: 'Ein Code ohne Wochenende gibt keins und lässt sich im Profil nicht einlösen. Für die Orga, z. B. eine neue Organisatorin.',
+    weekendEmpty: 'Noch kein Wochenende angelegt. Ein Code ohne Wochenende ist nur für die Orga gedacht.',
     createNote: 'Der Code gilt sofort. Du findest ihn danach bei den Einladungen, mit QR-Code zum Zeigen.',
     create: 'Code erstellen',
 
@@ -138,6 +144,10 @@ export const orgaContent = {
     createdByValue: (name: string, date: string) => `${name}, ${date}`,
     joined: 'Damit dazugekommen',
     joinedEmpty: 'Noch niemand.',
+    /** Who redeemed the code from her profile ("Einladungscode einlösen"). */
+    redeemed: 'Im Profil eingelöst',
+    redeemedSub: (date: string) => `am ${date}`,
+    noWeekend: 'Ohne Wochenende (nur für die Orga)',
     joinedSub: (date: string) => `seit ${date}`,
     banned: 'gesperrt',
     revoke: 'Code widerrufen',
