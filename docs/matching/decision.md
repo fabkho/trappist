@@ -89,13 +89,19 @@ SPEC.md §4.4 and §6 (tab name, sections), docs/DESIGN.md §5 (tab bar: Karte �
 exception), docs/parity.md (the Inbox screen), the guide (docs/guide/anleitung.md) where it says
 „Inbox“. Route `/inbox` may stay as the path or become `/friends` (open).
 
-## Open questions
+## Answered (Fabian, 2026-10-06)
 
-Left to the implementation (Fabian accepted the proposals as they stand):
-
-1. Route: keep `/inbox` (and the push deep links) or move to `/friends` with a redirect?
-2. Follow-up push: both members, or only the one who did not cause it?
-3. Age: keep the small weight or drop it?
-4. Titles across languages („Pride and Prejudice“ / „Stolz und Vorurteil“): accept the gap for now,
-   or store the Open Library work key when a book comes from the book search?
-5. Calibration: one look at the real distribution (aggregates only) before tuning the weights.
+1. **Route:** move to `/friends`, with `/inbox` (and `/inbox/<id>`) redirecting there, so existing push
+   deep links and bookmarks keep working.
+2. **Follow-up push:** only the member who did *not* cause the new fit (e.g. the long-time member
+   when a newcomer completes her profile).
+3. **Age:** dropped from the score entirely.
+4. **Titles across languages:** a work id does **not** solve it. Checked against Open Library: „Pride
+   and Prejudice“ (`/works/OL66554W`) and „Stolz und Vorurteil“ (`/works/OL41655717W`, and a second
+   one) are separate works, and so are „I Am Legend“ / „Ich bin Legende“ and „Der Zauberberg“ /
+   „The Magic Mountain“; even one language often has several works. Apple Books has no work grouping
+   at all. So: the **author** is the bridge (folded author names: „Ihr mögt beide Jane Austen“ as a
+   reason, weaker than the same book). A cross-language link (e.g. Wikidata's work item, which carries
+   labels in both languages) stays a later idea, not part of this version.
+5. **Calibration:** two weeks after go-live, one look at the real distribution (aggregates only, no
+   names), then tune the weights.
