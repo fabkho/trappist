@@ -9,7 +9,7 @@ QR — most likely over WhatsApp. Everything it is made of lives here.
 | `anleitung.html` | the sheet itself: the app's colours, the app's fonts, numbered steps |
 | `anleitung.pdf` | what is sent (built from the HTML) |
 | `build.mjs` | renders the HTML to the PDF |
-| `img/` | the screenshots (`01…11` from the app, `20…22` the phone's own menus) and `00-icon.png`, the app icon for the cover (a copy of `web/public/apple-touch-icon.png`) |
+| `img/` | the screenshots (`01…14` from the app, `20…22` the phone's own menus) and `00-icon.png`, the app icon for the cover (a copy of `web/public/apple-touch-icon.png`) |
 | `fonts/` | Lora and Poppins, copied out of `web/node_modules/@fontsource`, SIL OFL (licences next to them) |
 
 The page is **100 × 200 mm**, not A4. The guide is read on a phone, where a PDF viewer fits a page
@@ -45,11 +45,13 @@ A tall phone screenshot of about 800 px wide is plenty; crop away what is not th
 If a picture should be dropped instead of filled in, delete its `<div class="placeholder" …>` from
 `anleitung.html` and the `> **Screenshot folgt:** …` line from `anleitung.md`.
 
-## The app screenshots (`01…11`)
+## The app screenshots (`01…14`)
 
 They come from `web/e2e/guide.spec.ts`, a Playwright run against the **local** stack that walks a
-fictional member (Ida from Freiburg) through sign-in, the invite code, the mailed code and all six
-wizard steps on an iPhone 13 viewport. It is skipped unless `GUIDE_SHOTS` is set, so a normal
+fictional member (Ida from Freiburg) through sign-in, the invite code, the mailed code, all seven
+wizard steps and the done screen with its offer to switch notifications on, on an iPhone 13 viewport.
+The run opens the app as from the home screen, on a phone that can do push (the browser's push side
+is stood in for, `e2e/support/push.ts`), so the done screen shows the one-tap offer. It is skipped unless `GUIDE_SHOTS` is set, so a normal
 `pnpm e2e` never writes here.
 
 ```sh
@@ -59,16 +61,17 @@ cd ~/code/trappist && supabase status -o env \
   | sed -e 's/^API_URL=/export NUXT_PUBLIC_SUPABASE_URL=/' \
         -e 's/^ANON_KEY=/export NUXT_PUBLIC_SUPABASE_ANON_KEY=/' > /tmp/guide-env.sh
 cd web && source /tmp/guide-env.sh
-GUIDE_SHOTS=$PWD/../docs/guide/img E2E_PORT=4395 NUXT_IGNORE_LOCK=1 \
+GUIDE_SHOTS=$PWD/../docs/guide/img E2E_PORT=4424 NUXT_IGNORE_LOCK=1 \
   ./node_modules/.bin/playwright test e2e/guide.spec.ts --project=flows
 node ../docs/guide/build.mjs
 ```
 
 Two things in those pictures are dressed for the reader, and nothing else is: the address reads
 `ida.b@beispiel.de` (the run itself uses a fixture address on the test domain, which the sweep
-removes afterwards), and the invite field shows `RETREAT26`, the everyday code, while the signup is
-made with a code the run created for itself — so the seed's stock of `RETREAT26` is not used up.
-Both are in the spec, with the reason next to them.
+removes afterwards), and the invite field shows `STILLE26`, a weekend's code like the ones Nina hands
+out, while the signup is made with a code the run created for itself, bound to the same seeded weekend
+(„Die Stille des Waldes“) — so her weekend arrives with the code as it does for a member (#60), and
+no seed code is used up. Both are in the spec, with the reason next to them.
 
 If the app's wording changes, run the spec again and read the sentences in `anleitung.md` and
 `anleitung.html` against `web/app/copy/*.ts` and `docs/parity.md`: every button name in the guide is
