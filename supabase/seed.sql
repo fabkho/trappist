@@ -199,6 +199,47 @@ select pg_temp.seed_id(d.n), l.kind, b.ord, b.item ->> 'title', b.item ->> 'auth
   cross join lateral jsonb_array_elements(l.items) with ordinality as b(item, ord)
 on conflict (profile_id, kind, position) do nothing;
 
+-- "Mehr über dich" (all optional), for a few of them, so the sheets look lived in.
+-- Anna and Clara also have the two handles; the dev account is connected to
+-- Anna, so her sheet shows them there, and nobody else's does.
+update public.profiles p
+   set top_screens = m.screens, reading_language = m.lang, drinks = m.drinks, drink_other = m.drink_other,
+       emojis = m.emojis, hobbies = m.hobbies, hobby_other = m.hobby_other
+  from (values
+    (1, array['Gilmore Girls', 'Stolz und Vorurteil (2005)'], 'mixed', array['kaffee', 'tee'], null,
+        array['📚', '☕', '🌿'], array['wandern', 'kochen'], null),
+    (2, array['Normal People'], 'en', array['tee'], null,
+        array['🌊', '📖'], array['schwimmen', 'reisen', 'fotografie'], null),
+    (3, array['Bridgerton', 'Little Women', 'Fleabag'], 'mixed', array['matcha', 'andere'], 'Chai Latte',
+        array['💜', '✨', '📚'], array['yoga', 'tanzen', 'andere'], 'Podcasts'),
+    (5, array['Der Bergdoktor'], 'de', array['kaffee'], null,
+        array['⛰️'], array['wandern', 'radfahren'], null),
+    (6, array['Arcane', 'Studio Ghibli'], 'en', array['red-bull'], null,
+        array['🎨', '🐉'], array['malen'], null),
+    (7, array['Babylon Berlin', 'Call the Midwife'], 'de', array['tee', 'kaffee'], null,
+        array['🌸', '☕', '📜'], array['garten', 'backen', 'musik'], null),
+    (14, array['Downton Abbey'], 'mixed', array['kaffee'], null,
+        array['📚', '🍷'], array['reisen', 'kochen'], null)
+  ) as m(n, screens, lang, drinks, drink_other, emojis, hobbies, hobby_other)
+ where p.id = pg_temp.seed_id(m.n);
+
+insert into public.books (profile_id, kind, position, title, author)
+select pg_temp.seed_id(s.n), 'sub', s.pos, s.title, s.author
+  from (values
+    (1, 1, 'Krieg und Frieden', 'Leo Tolstoi'),
+    (1, 2, 'Der Mann ohne Eigenschaften', 'Robert Musil'),
+    (3, 1, 'Unendlicher Spaß', 'David Foster Wallace'),
+    (7, 1, 'Die Buddenbrooks', 'Thomas Mann'),
+    (7, 2, 'Infinite Jest', null),
+    (14, 1, 'Ulysses', 'James Joyce')
+  ) as s(n, pos, title, author)
+on conflict (profile_id, kind, position) do nothing;
+
+insert into public.profile_handles (profile_id, instagram, goodreads)
+values (pg_temp.seed_id(7), 'anna.liest.lyrik', 'Anna Becker'),
+       (pg_temp.seed_id(2), 'clara.an.der.elbe', null)
+on conflict (profile_id) do nothing;
+
 -- Completed only if the database agrees nothing is missing; a typo in a weekend
 -- title above fails the seed loudly instead of leaving a member off the map.
 do $$
