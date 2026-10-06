@@ -79,15 +79,15 @@ const schleife = {
   slug: '1-schleife',
   name: 'Die Schleife',
   icon: () =>
-    icon(C.accent, bow({ cx: 512, cy: 478, w: 740, fill: C.accentSoft, cut: C.accent, cutW: 0.7, line: C.accent, lineW: 0.75 }), 'Trappist · Die Schleife'),
+    icon(C.accent, bow({ cx: 512, cy: 478, w: 740, fill: C.accentSoft, cut: C.accent, cutW: 0.7, line: C.accent, lineW: 0.75 }), 'Bookretreats · Die Schleife'),
   lockup: () => {
-    const W = 1200
-    const tw = textWidth('wordmark', 200)
-    return svg(W, 560,
+    const tw = textWidth('wordmark', 180)
+    const W = Math.round(tw + 160)
+    return svg(W, 540,
       bow({ cx: W / 2, cy: 120, w: 230, fill: C.accentSoft, cut: C.accent, cutW: 1.1, line: C.accent, lineW: 1.1 }) +
-      text('wordmark', { x: (W - tw) / 2, y: 400, size: 200, fill: C.ink }) +
-      text('tagline', { x: (W - textWidth('tagline', 30)) / 2, y: 500, size: 30, fill: C.accent }),
-      'Trappist · Die Schleife, Wortmarke')
+      text('wordmark', { x: (W - tw) / 2, y: 390, size: 180, fill: C.ink }) +
+      text('tagline', { x: (W - textWidth('tagline', 30)) / 2, y: 480, size: 30, fill: C.accent }),
+      'Bookretreats · Die Schleife, Wortmarke')
   },
 }
 
@@ -110,7 +110,7 @@ const buchSchleife = (() => {
   return {
     slug: '2-buch-mit-schleife',
     name: 'Buch mit Schleife',
-    icon: () => icon(C.accentSoft, body, 'Trappist · Buch mit Schleife'),
+    icon: () => icon(C.accentSoft, body, 'Bookretreats · Buch mit Schleife'),
   }
 })()
 
@@ -143,7 +143,7 @@ const bookPin = (() => {
   return {
     slug: '3-buch-pin',
     name: 'Buch-Pin',
-    icon: () => icon(C.surface, body(), 'Trappist · Buch-Pin'),
+    icon: () => icon(C.surface, body(), 'Bookretreats · Buch-Pin'),
     lockup: () => {
       const tw = textWidth('wordmark', 190)
       const W = 300 + tw + 60
@@ -155,40 +155,46 @@ const bookPin = (() => {
         `<path d="M512 352V556" stroke="${C.accent}" stroke-width="12" stroke-linecap="round"/></g>` +
         text('wordmark', { x: 300, y: 250, size: 190, fill: C.ink }) +
         text('tagline', { x: 306, y: 346, size: 25.5, fill: C.accent }),
-        'Trappist · Buch-Pin, Wortmarke')
+        'Bookretreats · Buch-Pin, Wortmarke')
     },
   }
 })()
 
-// 4 · Monogram: Lora italic T, a bow tied round its neck.
-// In the T's own units (1000 / em, baseline 0) the stem runs centred on
-// x ≈ 335 below the crossbar; the bow's loops stay under the bar (y ≈ −633).
+// 4 · Monogram: Lora italic B with the bow on its top left corner, worn like
+// a hair bow. In the B's own units (1000 / em, baseline 0) that corner is at
+// x ≈ 110, y ≈ −700.
+const BOW_AT = { x: 118, y: -690 }
 const monogramm = {
   slug: '4-monogramm',
-  name: 'Monogramm T',
+  name: 'Monogramm B',
   icon: () => {
     const size = 680
-    const t = TEXT.T700
+    const bw = 320 // bow width in px
+    const t = TEXT.B700
     const k = size / 1000
-    const inkW = (t.right - t.left) * k
-    const inkH = (t.bottom - t.top) * k
-    const x = 512 - inkW / 2
-    const y = 512 + inkH / 2 + 10
+    // centre B + bow together: the bow reaches bw/2 left of its knot and ~0.3 bw above it
+    const left = Math.min(t.left, BOW_AT.x - bw / 2 / k)
+    const top = Math.min(t.top, BOW_AT.y - (0.3 * bw) / k)
+    const gx = 512 - ((t.right - left) * k) / 2
+    const gy = 512 - ((t.bottom - top) * k) / 2
+    const x = gx + (t.left - left) * k // left ink edge of the B
+    const y = gy - top * k // baseline
     return icon(C.accent,
-      text('T700', { x, y, size, fill: C.white }) +
-      bow({ cx: x + (334 - t.left) * k, cy: y - 462 * k, w: 340, fill: C.accentSoft, cut: C.accent, cutW: 0.9, line: C.accent, lineW: 0.8, rotate: -4 }),
-      'Trappist · Monogramm T')
+      text('B700', { x, y, size, fill: C.white }) +
+      bow({ cx: x + (BOW_AT.x - t.left) * k, cy: y + BOW_AT.y * k, w: bw, fill: C.accentSoft, cut: C.accent, cutW: 1.0, line: C.accent, lineW: 0.8, rotate: -24 }),
+      'Bookretreats · Monogramm B')
   },
   lockup: () => {
-    const size = 220
+    const size = 200
     const t = TEXT.wordmark
     const k = size / 1000
     const tw = textWidth('wordmark', size)
-    const W = Math.round(tw + 120)
-    return svg(W, 400,
-      text('wordmark', { x: 60, y: 300, size, fill: C.ink }) +
-      bow({ cx: 60 + (326 - t.left) * k, cy: 300 - 490 * k, w: 100, fill: C.accentSoft, cut: C.ink, cutW: 1.3, line: C.ink, lineW: 1.2, rotate: -4 }),
-      'Trappist · Monogramm, Wortmarke')
+    const W = Math.round(tw + 140)
+    return svg(W, 420,
+      text('wordmark', { x: 80, y: 280, size, fill: C.ink }) +
+      bow({ cx: 80 + (BOW_AT.x - t.left) * k, cy: 280 + (BOW_AT.y - 40) * k, w: 92, fill: C.accentSoft, cut: C.ink, cutW: 1.4, line: C.ink, lineW: 1.3, rotate: -24 }) +
+      text('tagline', { x: 84, y: 370, size: 26, fill: C.accent }),
+      'Bookretreats · Monogramm, Wortmarke')
   },
 }
 
@@ -209,7 +215,7 @@ const teestunde = (() => {
   return {
     slug: '5-teestunde',
     name: 'Teestunde',
-    icon: () => icon(C.rose, body, 'Trappist · Teestunde'),
+    icon: () => icon(C.rose, body, 'Bookretreats · Teestunde'),
   }
 })()
 
@@ -240,7 +246,7 @@ const siegel = (() => {
   return {
     slug: '6-siegel',
     name: 'Das Siegel',
-    icon: () => icon(C.accentSoft, body, 'Trappist · Das Siegel'),
+    icon: () => icon(C.accentSoft, body, 'Bookretreats · Das Siegel'),
   }
 })()
 

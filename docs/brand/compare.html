@@ -11,7 +11,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>Trappist · Logo-Varianten</title>
+<title>Bookretreats · Logo-Varianten</title>
 <style>
   @font-face { font-family: Lora; font-style: italic; font-weight: 500;
     src: url('../../web/node_modules/@fontsource/lora/files/lora-latin-500-italic.woff2') format('woff2'); }
@@ -109,8 +109,8 @@ const VARIANTS = [
     pitch: 'A book wrapped like a present, the bow on the ribbon cross. Books given and swapped between friends; tilted a touch so it feels handled, not printed.' },
   { slug: '3-buch-pin', name: 'Buch-Pin', lockup: true,
     pitch: 'A map pin with an open book in its head: says what the app does (who reads where) at a glance. The most legible at 29 px, the least \u201cNina\u201d.' },
-  { slug: '4-monogramm', name: 'Monogramm T', lockup: true,
-    pitch: 'The Lora italic T of the wordmark, white on navy, with the bow tied round its neck. Bookish and personal; the wordmark lockup ties the bow on its T too.' },
+  { slug: '4-monogramm', name: 'Monogramm B', lockup: true,
+    pitch: 'The Lora italic B of the wordmark, white on navy, the bow worn on its corner like a hair bow. Bookish and personal; the wordmark wears the same bow on its B.' },
   { slug: '5-teestunde', name: 'Teestunde', lockup: false,
     pitch: 'A cup of tea steaming on a book, on the app\u2019s warm rosé (an avatar colour). The retreat afternoon in one picture; the warmest, the least \u201capp\u201d.' },
   { slug: '6-siegel', name: 'Das Siegel', lockup: false,
@@ -142,20 +142,20 @@ const glyph = (shape, size, colour) => {
 const ph = ([label, colour, shape], size, kind) =>
   `<div class="app"><div class="tile ph" style="background:${colour}">${glyph(shape, size, colour)}</div>` +
   (kind === 'dock' ? '' : `<div class="lbl">${label}</div>`) + `</div>`
-const trappist = (v) => `<div class="app"><div class="tile"><img src="variants/${v.slug}/icon.svg" alt=""></div><div class="lbl">Trappist</div></div>`
+const ours = (v) => `<div class="app"><div class="tile"><img src="variants/${v.slug}/icon.svg" alt=""></div><div class="lbl">Bookretreats</div></div>`
 
-// The Trappist icon sits in the second row, third column: among the others.
+// Our icon sits in the second row, third column: among the others.
 const HERE = 6
 function ios(v, mode) {
   const apps = APPS.slice(0, 23).map((a) => ph(a, 60))
-  apps.splice(HERE, 0, trappist(v))
+  apps.splice(HERE, 0, ours(v))
   return `<div class="ios ${mode}"><div class="status"><span>9:41</span><span>●●● ▮</span></div>` +
     `<div class="grid">${apps.join('')}</div>` +
     `<div class="dock">${DOCK.map((a) => ph(a, 60, 'dock')).join('')}</div></div>`
 }
 function android(v) {
   const apps = APPS.slice(4, 19).map((a) => ph(a, 58))
-  apps.splice(HERE, 0, trappist(v))
+  apps.splice(HERE, 0, ours(v))
   return `<div class="android"><div class="status"><span>9:41</span><span>▾ ▮</span></div>` +
     `<div class="clock">9:41</div><div class="date">Samstag, 12. Oktober</div>` +
     `<div class="grid">${apps.join('')}</div>` +
@@ -184,9 +184,9 @@ const sheet = document.getElementById('sheet')
 if (mock) {
   const v = VARIANTS.find((x) => x.slug === mock)
   document.body.classList.add('mock')
-  sheet.innerHTML = `<header><h1>Trappist · ${v.name}</h1></header>${phones(v)}`
+  sheet.innerHTML = `<header><h1>Bookretreats · ${v.name}</h1></header>${phones(v)}`
 } else {
-  sheet.innerHTML = `<header><h1>Trappist · Logo-Varianten</h1>
+  sheet.innerHTML = `<header><h1>Bookretreats · Logo-Varianten</h1>
     <p>Six directions for the app icon, judged where it matters: as a PWA icon on a home screen. Small sizes are at their real pixel size (1×). The iOS screens are at 1 pt = 1 px with the system corner mask; the Android screen crops every icon to the maskable safe zone (the central 80 % circle) and masks it round, the worst case a launcher may apply.</p></header>` +
     VARIANTS.map(row).join('')
 }

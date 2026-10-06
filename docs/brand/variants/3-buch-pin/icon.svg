@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><title>Trappist · Buch-Pin</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><title>Bookretreats · Buch-Pin</title>
 <rect width="1024" height="1024" fill="#F7F9FC"/>
 <g transform="translate(0 0) scale(1)"><ellipse cx="512" cy="852" rx="120" ry="30" fill="#DCE6F2"/><path d="M512 850L307.22698169694496 593.4380952380952A262 262 0 1 1 716.7730183030551 593.4380952380952Z" fill="#3E5081"/><path d="M500.45 350.4C450.95 316.16 396.5 311.88 347 329V525.88C396.5 513.04 450.95 521.6 500.45 551.56ZM523.55 350.4C573.05 316.16 627.5 311.88 677 329V525.88C627.5 513.04 573.05 521.6 523.55 551.56Z" fill="#FFFFFF"/><path d="M512 352V556" stroke="#3E5081" stroke-width="12" stroke-linecap="round"/></g>
 </svg>

@@ -1,6 +1,8 @@
-# Trappist — logo and app icon variants
+# Bookretreats — logo and app icon variants
 
-Six directions for the logo and the PWA app icon, for the owner and Nina to pick from. Nothing here is
+Six directions for the logo and the PWA app icon, for the owner and Nina to pick from. The public name
+is **Bookretreats** (in full "Bookretreats with Nina"); "Trappist" is only the internal project name,
+so the wordmarks and the home-screen label say Bookretreats. Nothing here is
 wired into the app yet: the manifest and `web/public/` still carry the placeholder icons, and applying
 the chosen one is a follow-up.
 
@@ -29,8 +31,8 @@ may apply.
 on navy. The flyer's thin outline bow would vanish at 29 px, so it is redrawn heavier: fuller loops, a
 knot with a waist, notched tails, two fold lines that only show large. It is the one mark the women
 already know from Nina's weekends, so the icon says "the retreat" before it says "an app", and no
-other app on their phone looks like it. Lockup: the bow above the Lora italic wordmark, as on the
-sign-in screen. Adopting it means extending DESIGN.md §6 (the bow's two places are inside the app;
+other app on their phone looks like it. Lockup: the bow above "Bookretreats" in Lora italic with
+"with Nina" under it, as on the flyer and the sign-in screen. Adopting it means extending DESIGN.md §6 (the bow's two places are inside the app;
 the icon is outside it).
 
 **2 · Buch mit Schleife** (`2-buch-mit-schleife`) — A navy book wrapped like a present: a ribbon cross
@@ -44,11 +46,11 @@ says what the app does (who reads where, on a map) and is the most legible of th
 is also the most generic: book-plus-pin is a familiar idea, it has no trace of Nina or the retreats,
 and the light ground is quiet next to colourful apps. Lockup: pin left of the wordmark.
 
-**4 · Monogramm T** (`4-monogramm`) — The Lora italic "T" of the wordmark, white on navy, with the
-bow tied round its neck under the crossbar. The serif italic is the app's voice (every title and name
-is set in it), so the icon and the app feel like one hand; the bow makes the T theirs. It holds up
-well small: at 29 px the T alone still reads. Lockup: the wordmark with the same little bow tied on
-its T, a natural logo for invitations and the website.
+**4 · Monogramm B** (`4-monogramm`) — The Lora italic "B" of the wordmark, white on navy, with the
+bow on its top left corner, worn like a hair bow. The serif italic is the app's voice (every title and
+name is set in it), so the icon and the app feel like one hand; the bow makes the B theirs. It holds
+up well small: at 29 px the B alone still reads. Lockup: "Bookretreats" wearing the same little bow
+on its B, with "with Nina" under it, a natural logo for invitations and the website.
 
 **5 · Teestunde** (`5-teestunde`) — A navy cup of tea steaming on a book, on rosé (`#E7BDB1`, one of
 the avatar colours: the app's one warm note, kept for faces). The retreat afternoon in one picture,
@@ -57,15 +59,15 @@ one that tells least about the app itself (map, members) and leans on a colour t
 for people.
 
 **6 · Das Siegel** (`6-siegel`, wildcard) — An envelope sealed with a navy wax seal that carries the
-bow. Trappist is invite-only and wants to feel like "a printed invitation, not an interface"
+bow. Bookretreats is invite-only and wants to feel like "a printed invitation, not an interface"
 (DESIGN.md): this is that idea taken literally. Charming at 180 and 120 px; below 60 px the envelope
 lines fade and it becomes a dark dot on a white card, so it works better as an invitation or
 sticker motif than as the app icon.
 
-**Recommendation:** 1 · Die Schleife for the icon, with 4's bow-on-the-T wordmark as the logo for
+**Recommendation:** 1 · Die Schleife for the icon, with 4's bow-on-the-B wordmark as the logo for
 everything with room for text. The bow is the only element the group already owns, it keeps its
 silhouette down to 29 px, and navy with pale periwinkle stands out on light and dark wallpapers alike.
-If the bow alone feels too much like a gift shop, 4 · Monogramm T is the runner-up: same palette, more
+If the bow alone feels too much like a gift shop, 4 · Monogramm B is the runner-up: same palette, more
 bookish, just as legible.
 
 ## Rebuild
@@ -81,7 +83,7 @@ review only, copies the sheet and one home-screen mockup per variant (`<slug>-mo
 `/tmp/logo-shots/`. `compare.html` can also be opened directly in a browser;
 `compare.html?mock=<slug>` shows one variant's home screens.
 
-The outlined text (wordmark, the monogram T, the tagline) comes from `src/text-paths.json`. Only when a
+The outlined text (the wordmark, the monogram B, "with Nina") comes from `src/text-paths.json`. Only when a
 text changes does it need regenerating, with fontkit, which the app does not depend on:
 
 ```sh

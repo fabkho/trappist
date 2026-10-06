@@ -16,9 +16,9 @@ const font = (fam, w, style) => fontkit.openSync(`${files}${fam}/files/${fam}-la
 
 // key → [font, text, letterSpacing in em]
 const TEXTS = {
-  wordmark: [font('lora', 500, 'italic'), 'Trappist', -0.01],
-  T700: [font('lora', 700, 'italic'), 'T', 0],
-  tagline: [font('poppins', 500, 'normal'), 'BOOKRETREATS WITH NINA', 0.16],
+  wordmark: [font('lora', 500, 'italic'), 'Bookretreats', -0.01],
+  B700: [font('lora', 700, 'italic'), 'B', 0],
+  tagline: [font('poppins', 500, 'normal'), 'WITH NINA', 0.3],
 }
 
 const r = (n) => Math.round(n * 10) / 10
