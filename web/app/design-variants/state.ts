@@ -15,14 +15,17 @@ export type DesignLayout = (typeof LAYOUTS)[number]['key']
 
 export const LAYOUT_STORAGE_KEY = 'bookretreats.designLayout'
 
+/** What `pnpm dev` shows without `?layout=`: B, the language under review (the owner's wish). */
+export const DEFAULT_LAYOUT: DesignLayout = 'b'
+
 const isLayout = (value: unknown): value is DesignLayout => LAYOUTS.some((layout) => layout.key === value)
 
 function initial(): DesignLayout {
-  if (typeof window === 'undefined') return 'heute'
+  if (typeof window === 'undefined') return DEFAULT_LAYOUT
   const fromUrl = new URL(window.location.href).searchParams.get('layout')
   if (isLayout(fromUrl)) sessionStorage.setItem(LAYOUT_STORAGE_KEY, fromUrl)
   const stored = sessionStorage.getItem(LAYOUT_STORAGE_KEY)
-  return isLayout(stored) ? stored : 'heute'
+  return isLayout(stored) ? stored : DEFAULT_LAYOUT
 }
 
 export const designLayout = ref<DesignLayout>(initial())
