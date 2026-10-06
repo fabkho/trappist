@@ -1,6 +1,8 @@
 # Matching — decision
 
-Decided by Fabian in the design round. This is the input for the implementation task.
+Decided by Fabian in the design round. This is the input for the implementation task: a **first
+minimal version**. Confirmed by Fabian: variant B named „Friends“, no number, the host is never
+suggested, opt-out on by default, the high-fit push as a separate follow-up task.
 Background: [ideas.md](ideas.md), [scoring.md](scoring.md), prototype:
 [prototypes/g-friends.html](prototypes/g-friends.html) (all variants: [prototypes/index.html](prototypes/index.html)).
 
@@ -89,10 +91,11 @@ exception), docs/parity.md (the Inbox screen), the guide (docs/guide/anleitung.m
 
 ## Open questions
 
+Left to the implementation (Fabian accepted the proposals as they stand):
+
 1. Route: keep `/inbox` (and the push deep links) or move to `/friends` with a redirect?
-2. Opt-out default: on for everyone (proposed), or ask once with a short explanation?
-3. Follow-up push: both members, or only the one who did not cause it?
-4. Age: keep the small weight or drop it?
-5. Titles across languages („Pride and Prejudice“ / „Stolz und Vorurteil“): accept the gap for now,
+2. Follow-up push: both members, or only the one who did not cause it?
+3. Age: keep the small weight or drop it?
+4. Titles across languages („Pride and Prejudice“ / „Stolz und Vorurteil“): accept the gap for now,
    or store the Open Library work key when a book comes from the book search?
-6. Calibration: one look at the real distribution (aggregates only) before tuning the weights.
+5. Calibration: one look at the real distribution (aggregates only) before tuning the weights.
