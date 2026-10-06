@@ -34,6 +34,10 @@ export const SHOTS = [
   ['e2-lies-mal-mit-inbox', 'e-lies-mal-mit.html', ''],
   ['f1-lesezirkel', 'f-lesezirkel.html', ''],
   ['f2-lesezirkel-detail', 'f-lesezirkel.html', 'zirkel=0'],
+  ['g1-friends', 'g-friends.html', ''],
+  ['g2-friends-unten', 'g-friends.html', '', { scroll: 760 }],
+  ['g3-friends-push', 'g-friends.html', 'push=1'],
+  ['g4-friends-sheet', 'g-friends.html', 'open=top'],
   ['x1-sparse-viewer', 'a-tab-leserinnen.html', 'me=sparse'],
 ]
 
