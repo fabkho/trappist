@@ -10,6 +10,7 @@ back and turns refusals into German. Screens never import from here directly —
 | `createSupabaseClient.ts` | The one client configuration (app and tests). |
 | `auth.ts` | `createAuth(client)`: email code sign-in/up, `translateAuthError`. |
 | `profile.ts` | `createProfile(client)`: the profile wizard, profile tab and gate; pure helpers. |
+| `more.ts` | "Mehr über dich": the keys (drinks, hobbies, reading languages), limits, `isSingleEmoji`, `parseEmojis`, `normaliseInstagram`, `instagramUrl`, the shapes `MoreAboutMe` and `Handles`. |
 | `members.ts` | `createMembers(client)`: the map's markers and one member's profile sheet. |
 | `connections.ts` | `createConnections(client)`: connect requests (ask, answer, withdraw, state), `translateConnectionError`. |
 | `inbox.ts` | `createInbox(client)`: the inbox (conversations, requests both ways), the tab dot's counts, `conversationWith`. |
@@ -38,6 +39,7 @@ const profile = createProfile(useBackend()!)
 
 getOwnProfile(): Promise<Loaded<OwnProfile>>        // fields (birthDate: ISO, hers only), topBooks/hateBooks,
                                                     // weekendIds, weekends (hers, readable ones), avatarUrl,
+                                                    // more (MoreAboutMe), handles (her Instagram, Goodreads/READO),
                                                     // wizardStep, completedAt, isComplete
 listActiveWeekends(): Promise<Loaded<Weekend[]>>    // { id, title, startsOn, endsOn, location }, newest first
 redeemInvite(code): Promise<Loaded<Weekend>>        // "Einladungscode einlösen": the code's weekend becomes hers
@@ -51,6 +53,9 @@ passStep(step: PassableStep): Promise<Saved>        // she left this step forwar
 uploadAvatar(photo: Blob): Promise<Loaded<{ path, url }>>  // JPEG/WebP ≤ 2 MB → {user_id}/avatar.jpg
 removeAvatar(): Promise<Saved>                      // object and avatar_path both gone
 completeProfile(): Promise<Completion>              // { completedAt } or { error, missing: MissingField[] }
+setMore(more: MoreFields): Promise<Saved>           // "Mehr über dich", the public fields; [] / blank = not given
+setHandles({ instagram, goodreads }): Promise<Loaded<Handles>>  // connected members only see them; both blank removes
+saveMore(input: MoreInput): Promise<Saved>          // the whole step: setMore + setBooks('sub') + setHandles
 ```
 
 Pure, no client needed: `resumeStep(profile)`, `stepIsFilled(step, profile)`, `ageFrom(birthDate)`
@@ -159,7 +164,8 @@ getMemberProfile(id): Promise<Loaded<MemberProfile>>  // rpc member_profile; MEM
   `getOwnProfile`'s; null → `initialsAvatar(id, name)`. A member whose own profile is not complete
   gets `[]` — nobody, herself included (the map is locked for her anyway).
 - **`MemberProfile`** `{ id, name, age, city, avatarUrl, weekendTitles, genres, genreOther, topBooks,
-  hateBooks, bio, isHost }`: what the sheet shows (spec 4.3). Never a phone number (there is none) or anything
+  hateBooks, bio, isHost, more, handles }`: what the sheet shows (spec 4.3). `handles` (Instagram,
+  Goodreads/READO) come from `member_handles()` and are null unless the two are connected (and see each other). Never a phone number (there is none) or anything
   from `accounts`, no pin. `weekendTitles` come from the catalogue, newest first, retired weekends
   included. Somebody she may not see (unfinished, unknown, a malformed id; later blocked) reads the
   same: `error: MEMBER_UNAVAILABLE` ("Dieses Profil ist gerade nicht zu sehen.").

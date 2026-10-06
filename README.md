@@ -118,7 +118,9 @@ München, Köln, Freiburg, Dresden, Münster, Bremen, Heidelberg, Kiel, Nürnber
 books, genres and short bios. From the dev account's side the profile sheet shows every connect
 state: Johanna asked her (`incoming`), she asked Katharina (`requested`), she and Anna are
 connected, and she declined Greta (`none` to her; signed in as Greta it still reads `requested`).
-`supabase/seed.sql` lists them all. Their birthdays are spread around the day the seed runs (one
+`supabase/seed.sql` lists them all. A few of them (the dev account, Clara, Johanna, Lena, Sophie, Anna, Nina) have
+"Mehr über dich" filled in; Anna and Clara also an Instagram handle, and since the dev account is connected to Anna,
+her sheet shows it there and nobody else's does. Their birthdays are spread around the day the seed runs (one
 today, others this week and month), so the Orga's birthday views are never empty locally.
 
 For the Orga tab (M5) the seed adds **`nina@trappist.local`** (Nina Sommer, Kassel), admin **and the

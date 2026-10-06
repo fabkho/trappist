@@ -86,12 +86,17 @@ for Android. Rules in `ios/AGENTS.md`.
 | 7 | 3 books I couldn't stand | 3 × free text | no |
 | 8 | Short bio | text ≤300 chars | no |
 | 9 | Phone number | stored privately, only shared via explicit action (see 4.4) | no |
+| 10 | „Mehr über dich" (wizard's last step, also in Profil bearbeiten) | Top 3 Serien & Filme (≤3 titles) · SuB-Leichen (≤3 books, title + optional author) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 of Kaffee, Matcha, Tee, Red Bull + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from a fixed list + "Andere") · Instagram handle and Goodreads/READO name (only connected members see these two) | no, every one |
 
 - **Weekends come from invite codes.** The wizard's step "Wochenenden und Genres" shows hers as chips
   ("Über deinen Einladungscode"), or one calm line when she has none; the host's line is unchanged.
   "Einladungscode einlösen" (Profil bearbeiten) adds another weekend's code: one use of the code, like
   a signup; refused when the code is unknown, revoked, expired, used up, has no weekend, or the weekend
   is already hers.
+- **„Mehr über dich" is structured** (keys for suggestions, free text only for "Andere"), so a later matching can
+  compare profiles field by field. The suggestion lists live in one place in the web data layer
+  (`app/data/more.ts`) and in the database's checks. Instagram and Goodreads/READO are shown only to members she is
+  connected with (and the Orga), never on the map; the public fields follow the profile gate like the rest.
 - **No live GPS.** Location is a city picked once; no background tracking.
 - Map pin is **jittered ±~2 km** around the city center so home addresses are never inferable.
 
@@ -171,6 +176,11 @@ profile_weekends profile_id, weekend_id   -- written by signup (the code's weeke
 invite_codes    id, code, label, max_uses, uses, expires_at, created_by, weekend_id (the weekend it gives;
                 null: an Orga code), revoked_at, revoked_by
 invite_redemptions invite_code_id, account_id, weekend_id, redeemed_at   -- "Einladungscode einlösen"
+profiles (+)    top_screens text[] (≤3), reading_language ('de'|'en'|'mixed'), drinks text[] (≤3 keys) + drink_other,
+                emojis text[] (≤3, one emoji each), hobbies text[] (≤5 keys) + hobby_other   -- „Mehr über dich"
+books (+)       kind 'sub': SuB-Leichen, ≤3
+profile_handles profile_id, instagram (normalised handle), goodreads (≤40)   -- no grant: set_handles(),
+                member_handles(id) (herself, or connected and visible both ways), admin_member()
 connections     id, requester_id, addressee_id, status ('pending'|'accepted'|'declined'),
                 created_at, responded_at, withdrawn_at   -- unique(unordered pair)
 connection_request_log requester_id, requested_at   -- the 20/24 h limit; database only
@@ -278,7 +288,8 @@ Row-Level Security (all tables):
   hid it. The last admin is refused (`account_last_admin`). Her photo is removed through the Storage
   API by the client first (`storage.protect_delete` refuses SQL deletes).
 - **Export** (#21): `export_my_data()` → one JSON document (`trappist-export-1`) of her own rows:
-  account (email, role, host, hidden, consent, invite code + label), profile, books, weekends, connections with the
+  account (email, role, host, hidden, consent, invite code + label), profile (with „Mehr über dich"), books (top,
+  hate, sub), her Instagram and Goodreads/READO (`handles`), weekends, connections with the
   other member's name (a decline she received reads `requested`; one she gave, `declined`),
   conversations with every message (`from_me`; a number another member shared is `null`), her phone,
   her blocks, her notification settings. No other member's private data, no reports. The app offers
@@ -486,6 +497,20 @@ Decided for weekends from invite codes (the owner's decisions, and the worker's 
 - **The host** keeps "bei allen Wochenenden dabei".
 - **The wizard step keeps its name** "Wochenenden und Genres" (worker): her weekends stand first,
   read-only, as a greeting from her code; the genres are what she does on the step.
+
+Decided for „Mehr über dich" (the owner's decisions after Nina's test, and the worker's where marked):
+
+- **All optional**, a last wizard step (skippable) and the same section in Profil bearbeiten.
+- **Structured values** for a later matching; Lieblingsgenres, Top 3 and Nicht meins are not duplicated.
+- **SuB-Leichen are a third book list** (`books.kind = 'sub'`, `set_books`) (worker); one input component for every
+  book list, so a book search can replace it later.
+- **Instagram and Goodreads/READO only for connected members**, like a shared phone number: a table nobody reads
+  directly and an RPC that checks the connection, not after a block (worker). The Instagram handle is normalised
+  (no @, no URL, lower case) and linked to `https://instagram.com/<handle>`.
+- **Emojis are validated as single emojis** on the device (grapheme clusters) and in the database (code point
+  ranges, ZWJ sequences, flags, keycaps) (worker).
+- **Leaving the last step completes the profile**, whether filled or skipped (worker); the step counter reads
+  "Schritt n von 7".
 
 ## 10. Related Repos & Decisions
 

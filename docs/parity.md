@@ -262,8 +262,14 @@ however it opens (a tapped face, a link with `?mitglied=`, a reload); leaves dow
 from wherever it is, the dim fading with it; Reduce Motion: a fade, no slide, both ways. Another member while it is open: the sheet stays, her content fades in over `standard`. Only at `large` does the
 content scroll; at `medium` a drag up lifts the sheet.
 Content, in order: head (photo or initials at 96 · name in Lora italic · "<age> · <city>") then `ProfileBody` in the
-**Kacheln** layout (weekends, genres and "Nicht meins", Top 3, "Über mich"; tiles left out when empty; the documented
-alternative `offen` is one prop away), and over it all the action footer. Never a phone number, e-mail or anything of her account:
+**Kacheln** layout (weekends, genres and "Nicht meins", Top 3, "Mehr über dich"'s reading part, "Über mich", the
+rest of "Mehr über dich"; tiles left out when empty; the documented alternative `offen` is one prop away), and over it
+all the action footer. "Mehr über dich" (when filled in; each part left out when empty): after Top 3 the tiles "SuB-Leichen" (✦ "Titel —
+Autorin") and "Top 3 Serien & Filme" (✦ titles); after "Über mich" "Lesesprache" (Deutsch · Englisch · Gemischt)
+beside "Lieblings-Emojis" (the emojis in a row, `heading` size), "Drink der Wahl" beside "Hobbys" (✦ lists, "Andere"
+as her own word), and "Online": "Instagram" with "@<handle>" as a link to `https://instagram.com/<handle>` (new
+tab) and "Goodreads oder READO" with her name there. **"Online" only while the two are connected** (`member_handles`, an
+accepted connection and no block): for anybody else the tile is simply not there, the same as when she gave none. Never a phone number, e-mail or anything of her account:
 `getMemberProfile` does not return them. The ⋯ button in the head's top-right corner (`member.menu`, 44 pt, shown with the profile only) opens the action sheet of "Blockieren und Melden" below.
 Actions → result:
 - tap the dimmed map / Esc / back button → closes, `?mitglied` removed (replace, no history entry of its own)
@@ -289,8 +295,11 @@ connection could not be read → the action area stays a quiet placeholder and t
 IDs: `member.sheet` (`data-detent` = `medium` | `large`), `member.grabber`, `member.scroll`, `member.content`, `member.head`, `member.name`,
 `member.meta`, `member.body`, `member.skeleton`, `member.unavailable`, `member.close`, `member.loadError`,
 `member.retry`; the body's own `profile.weekends`, `profile.weekendCount`, `profile.weekendsHost`, `profile.genres`,
-`profile.hate`, `profile.top`, `profile.about`
-Flow: `web/e2e/sheet.spec.ts`, `web/e2e/host.spec.ts` (the host's line)
+`profile.hate`, `profile.top`, `profile.about`, `profile.sub`, `profile.screens`, `profile.screen`,
+`profile.readingLanguage`, `profile.emojis`, `profile.emoji`, `profile.drinks`, `profile.drink`, `profile.hobbies`,
+`profile.hobby`, `profile.online`, `profile.instagram`, `profile.goodreads`
+Flow: `web/e2e/sheet.spec.ts`, `web/e2e/host.spec.ts` (the host's line), `web/e2e/more.spec.ts` (a connected member
+sees Instagram and Goodreads/READO, one who is not does not)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Verbinden  (web: `components/member/MemberConnect.vue`, `stores/member.ts`, `data/connections.ts`)
@@ -663,7 +672,10 @@ Content, in order (tiles are left out when there is nothing in them):
 - Lieblingsgenres and Nicht meins side by side (up to three genres in a ✦ list in the order she picked them, each a
   label or her own wording for "Andere"; Nicht meins lists titles with the author under each)
 - Top 3: ✦ list "Titel — Autorin"
+- "Mehr über dich", reading part: SuB-Leichen, Top 3 Serien & Filme (as on the sheet)
 - Über mich: the emphasised callout (serif quote, accent bar)
+- "Mehr über dich", the rest: Lesesprache beside Lieblings-Emojis, Drink der Wahl beside Hobbys, "Online" with her
+  Instagram (link) and Goodreads/READO and under them, lock icon, "Nur für Mitglieder, mit denen du verbunden bist."
 - Einstellungen: a row tile → `/profil/einstellungen`
 Edge cases: no name yet → "Dein Name fehlt noch"; no photo → initials; profile fails to load → "Dein Profil konnte nicht geladen
 werden. Bitte versuch es noch einmal." with "Erneut laden"
@@ -676,8 +688,8 @@ IDs: `profile.name`, `profile.meta`, `profile.photo`, `profile.initials`, `profi
 `profile.finish`, `profile.weekends`, `profile.weekendCount`, `profile.weekendsHost` (the host's line), `profile.genres` (the tile), `profile.genre` (each line), `profile.hate`, `profile.top`,
 `profile.about`, `profile.settings`, `profile.error`, `profile.retry`,
 `profile.refusal` (the block), `profile.refusalSentence`, `profile.refusalGo`, `profile.refusalDismiss`,
-`profile.saving`, `profile.hidden`
-Flow: `web/e2e/shell.spec.ts`, `web/e2e/edit-optimistic.spec.ts`, `web/e2e/host.spec.ts`, `web/e2e/hidden.spec.ts`
+`profile.saving`, `profile.hidden`, the "Mehr über dich" IDs of the sheet and `profile.onlineNote`
+Flow: `web/e2e/more.spec.ts`, `web/e2e/shell.spec.ts`, `web/e2e/edit-optimistic.spec.ts`, `web/e2e/host.spec.ts`, `web/e2e/hidden.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Einstellungen  (web: `app/pages/profil/einstellungen/index.vue`, `components/settings/*`, `stores/settings.ts`, `copy/settings.ts`)
@@ -938,7 +950,8 @@ unvollständig", the badges ("verborgen" as in the list). Then:
   nicht mehr.", "Das kann nur die Orga."): the sentence under the card. The host: the one row "Bei allen Wochenenden
   dabei, als Gastgeberin", no add, no remove.
 - "Profil": "Es fehlen noch: Geburtsdatum, Wohnort, …." while she is in the wizard; her profile in the Kacheln
-  (`ProfileBody`: Lieblingsgenres, Nicht meins, Top 3, Über mich; her weekends stand in their own group above),
+  (`ProfileBody`: Lieblingsgenres, Nicht meins, Top 3, "Mehr über dich" and Über mich, with "Online" — her Instagram
+  and Goodreads/READO — as the Orga sees every field; her weekends stand in their own group above),
   dimmed when banned; nothing filled in: "Sie hat noch nichts von ihrem Profil ausgefüllt."
 - at the foot, alone, in `error`: "<Vorname> sperren", under it "Sperrt das Konto und die E-Mail-Adresse. Lässt sich
   jederzeit aufheben."
@@ -1030,8 +1043,9 @@ Flow: `web/e2e/orga-core.spec.ts` (the ban with its reason, the unban and the re
 
 ## Profil-Assistent
 
-The first-run profile wizard (#7, #8, #9) and its edit mode. Six steps and a done screen at
-`/profil/assistent/<step>`, step ∈ `about`, `photo`, `weekends-genre`, `top`, `hate`, `bio`, `done`. Data
+The first-run profile wizard (#7, #8, #9) and its edit mode. Seven steps and a done screen at
+`/profil/assistent/<step>`, step ∈ `about`, `photo`, `weekends-genre`, `top`, `hate`, `bio`, `more`, `done`. The
+last one, "Mehr über dich", is optional; leaving it ("Fertig" or "Überspringen") completes the profile. Data
 through `useWizardStore` (`app/stores/wizard.ts`) on top of `useProfileStore` and `app/data/profile.ts`;
 copy in `app/copy/wizard.ts`. All flows: `web/e2e/wizard.spec.ts` and `wizard-optimistic.spec.ts` (iPhone 15,
 WebKit, Geoapify and Photon stubbed).
@@ -1066,7 +1080,7 @@ Actions → result:
   its field with her answers still in it; sending the step again (or skipping an optional one) clears it.
   Nothing is dropped. An error the server does not explain is tried five times, then shown the same way
   ("Da ist etwas schiefgegangen. Bitte versuch es noch einmal.").
-- "Überspringen" (only `photo`, `hate`, `bio`) → what she typed on the step and never sent is dropped,
+- "Überspringen" (only `photo`, `hate`, `bio`, `more`) → what she typed on the step and never sent is dropped,
   `passStep(step)` is queued, → next step
 - "Zurück" (footer on required steps 3–4) and the back chevron (every step but the first) → previous step;
   what she typed stays in the draft
@@ -1077,7 +1091,7 @@ step comes in from 24 pt to the right over `gentle`, mirrored on the way back; h
 progress segment grows from the left on the avatar spring. Reduce Motion: crossfade only, `standard`, no spring.
 Accessibility: when a step has slid in, its title takes the focus, so a screen reader announces the new step.
 Taps on the footer while the steps slide are ignored (the form on screen is not the new step's yet).
-Edge cases: "Schritt n von 6" + six segments (filled up to n); offline while finishing → banner "Keine
+Edge cases: "Schritt n von 7" + seven segments (filled up to n); offline while finishing → banner "Keine
 Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist." (the queue keeps trying on its own); a
 refused write uses the data layer's sentence; a step reloaded mid-way shows the draft; a draft on a phone whose
 profile was completed elsewhere is dropped. Her typing in a step that is still sliding in keeps the focus (the
@@ -1208,20 +1222,65 @@ IDs: `wizardTop.title`, `wizardTop.author`, `wizardTop.booksError`, `wizardTop.e
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Step 6 · Über mich  (web: `app/components/wizard/StepBio.vue`)
-Purpose: a short bio (≤ 300, optional) and the step that completes the profile.
-States: text area with a "n/300" counter · completion refused (banner + links)
-Actions → result: "Weiter" → `setBio(text)` (blank removes it) and `passStep('bio')` queued, then the one wait of
-the wizard: the queue is emptied, `completeProfile()`, profile reloaded → `done` (typically < 300 ms; "Einen Moment,
-dein Profil wird fertig …" only after 400 ms). "Überspringen" does the same without saving the text. A write
-refused on the way → its banner, no completion; offline → "Keine Verbindung. Bitte versuch es noch einmal, wenn du
-wieder online bist."
-Edge cases: completion refused → the database's sentence, e.g. "Für dein Profil fehlt noch: Geburtsdatum und
-mindestens ein Lieblingsbuch.", and one row per missing piece leading to its step ("Name ergänzen",
-"Geburtsdatum ergänzen", "Wohnort ergänzen", "Genres wählen", "Genre beschreiben", "Lieblingsbuch
-eintragen"; never a weekend). Too long: "Dein Text darf höchstens 300 Zeichen lang sein." (cannot be typed,
-`maxlength`).
-IDs: `wizardBio.text`, `wizardBio.counter`, `wizardBio.bioError`, `wizardBio.error`, `wizard.missing`,
-`wizard.missingSentence`, `wizard.missing.<field>`
+Purpose: a short bio (≤ 300, optional).
+States: text area with a "n/300" counter
+Actions → result: "Weiter" → `setBio(text)` (blank removes it) and `passStep('bio')` queued → "Mehr über dich".
+"Überspringen" does the same without saving the text.
+Edge cases: too long: "Dein Text darf höchstens 300 Zeichen lang sein." (cannot be typed, `maxlength`).
+IDs: `wizardBio.text`, `wizardBio.counter`, `wizardBio.bioError`, `wizardBio.error`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Step 7 · Mehr über dich  (web: `app/components/wizard/StepMore.vue`, `BookRowsInput.vue`, `app/data/more.ts`, `app/copy/more.ts`)
+Purpose: what else she likes to tell, all optional (owner's decision after Nina's test), stored structured (keys for
+the suggestions, free text only for "Andere") for a later matching by field; and the step that completes the profile.
+Title "Mehr über dich", lead "Alles freiwillig. Was du hier erzählst, macht es leichter, ins Gespräch zu kommen."
+Primary "Fertig", tertiary "Überspringen".
+Fields, in order (each under a ruled field label):
+- "Top 3 Serien & Filme": three fields, placeholder "Serie oder Film", ≤ 120 each (one list for both)
+- "SuB-Leichen", hint "Bücher, die zu lange ungelesen rumliegen.": three rows of title + "Autorin oder Autor
+  (optional)", exactly like Top 3 / Nicht meins (`BookRowsInput`, shared by every book list so a book search can
+  replace the title field later in one place; stored as `books` kind `sub`)
+- "Lesesprache": chips Deutsch · Englisch · Gemischt, a radio group (`aria-checked`); a tap on the chosen one
+  clears it
+- "Drink der Wahl": chips Kaffee · Matcha · Tee · Red Bull · Andere, up to three (hint "Bis zu drei"; a fourth tap
+  changes nothing and the hint says "Höchstens drei Drinks.", calm, ink); "Andere" opens "Dein Drink" (placeholder
+  "z. B. Chai Latte", ≤ 40)
+- "Top 3 Lieblings-Emojis": one field, placeholder "z. B. 📚☕🌿", hint "Bis zu drei, mit der Emoji-Tastatur."; read as
+  characters the way a person counts them (grapheme clusters), spaces ignored, a repeat once; each must be exactly
+  one emoji (a ZWJ family, a skin tone, a flag and a keycap each count as one)
+- "Hobbys": chips Laufen · Yoga · Wandern · Radfahren · Schwimmen · Kochen · Backen · Reisen · Handarbeit · Musik ·
+  Fotografie · Garten · Malen · Tanzen · Andere, up to five (hint "Bis zu fünf", limit "Höchstens fünf Hobbys.");
+  "Andere" opens "Dein Hobby" (placeholder "z. B. Podcasts", ≤ 40)
+- "Online", lock icon, "Sehen nur Mitglieder, mit denen du verbunden bist.": "Instagram" (placeholder "@deinname";
+  her handle typed with or without @, or a pasted profile link; stored as the bare lower-case handle) and "Goodreads
+  oder READO" (placeholder "Dein Name dort", ≤ 40)
+Actions → result: "Fertig" → the form checked on the device (`checkMore`); all well → one queued write
+(`saveMore`: the profile fields, `setBooks('sub')`, `setHandles`) and `passStep('more')`, then the one wait of the
+wizard: the queue is emptied, `completeProfile()`, profile reloaded → `done` (typically < 300 ms; "Einen Moment,
+dein Profil wird fertig …" only after 400 ms). "Überspringen" does the same without saving anything of the step. A
+write refused on the way → its banner, no completion; offline → "Keine Verbindung. Bitte versuch es noch einmal, wenn
+du wieder online bist." In Profil bearbeiten the same form with "Speichern" (see there).
+Edge cases (exact copy, under the field; device first, the database's sentences): "Bis zu drei verschiedene Titel,
+jeder höchstens 120 Zeichen lang." · "Bis zu drei verschiedene Emojis, nur Emojis." · "Bitte schreib dazu, welchen
+Drink du meinst." · "Dein Drink darf höchstens 40 Zeichen lang sein." · "Bitte schreib dazu, welches Hobby du
+meinst." · "Dein Hobby darf höchstens 40 Zeichen lang sein." · "Das ist kein Instagram-Name. Erlaubt sind Buchstaben,
+Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen." · "Dein Goodreads- oder READO-Name darf höchstens 40 Zeichen
+lang sein." · the book rows' sentences as on Top 3; not reachable from the screen (database only): "Höchstens drei
+Drinks.", "Bitte wähle Drinks aus der Liste.", "Jeden Drink kannst du nur einmal wählen.", "Höchstens fünf Hobbys.",
+"Bitte wähle Hobbys aus der Liste.", "Jedes Hobby kannst du nur einmal wählen.", "Bitte wähle Deutsch, Englisch oder
+gemischt.". Completion refused → the database's sentence, e.g. "Für dein Profil fehlt noch: Geburtsdatum und
+mindestens ein Lieblingsbuch.", and one row per missing piece leading to its step ("Name ergänzen", "Geburtsdatum
+ergänzen", "Wohnort ergänzen", "Genres wählen", "Genre beschreiben", "Lieblingsbuch eintragen"; never a weekend,
+never anything of this step).
+IDs: `wizardMore.screen` (each title field), `wizardMore.screensError`, `wizardMore.sub.title`,
+`wizardMore.sub.author`, `wizardMore.sub.booksError`, `wizardMore.language.<de|en|mixed>` (`aria-checked`),
+`wizardMore.drink.<key>` (`aria-pressed`), `wizardMore.drinksHint`, `wizardMore.drinkOther`,
+`wizardMore.drinkOtherError`, `wizardMore.emojis`, `wizardMore.emojisHint`, `wizardMore.emojisError`,
+`wizardMore.hobby.<key>` (`aria-pressed`), `wizardMore.hobbiesHint`, `wizardMore.hobbyOther`,
+`wizardMore.hobbyOtherError`, `wizardMore.onlineNote`, `wizardMore.instagram`, `wizardMore.instagramError`,
+`wizardMore.goodreads`, `wizardMore.goodreadsError`, `wizardMore.error`, `wizard.missing`, `wizard.missingSentence`,
+`wizard.missing.<field>`
+Flow: `web/e2e/more.spec.ts` (filled, a fourth drink, a wrong handle; skipped), `web/e2e/wizard.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Fertig  (web: `app/components/wizard/WizardDone.vue`)
@@ -1251,8 +1310,9 @@ the done screen).
 
 ### Profil bearbeiten  (web: `app/pages/profil/bearbeiten/index.vue`, `[section].vue`)
 Purpose: edit a complete profile one section at a time, in the wizard's own forms.
-States: list (Foto with the avatar, Über dich, Wochenenden & Genres, Top 3, Nicht meins, Über mich — each with a
-one-line summary, "Noch leer" when empty; Wochenenden & Genres reads "<n> Wochenenden · <genres>" ("1 Wochenende",
+States: list (Foto with the avatar, Über dich, Wochenenden & Genres, Top 3, Nicht meins, Über mich, Mehr über dich —
+each with a one-line summary, "Noch leer" when empty; Mehr über dich reads "<her emojis> · <n> Angaben" ("1 Angabe";
+the emojis left out without any), counting the parts she filled in; Wochenenden & Genres reads "<n> Wochenenden · <genres>" ("1 Wochenende",
 none: "Noch kein Wochenende"), for the host "Alle Wochenenden · <genres>") · under the list "Deine Wochenenden" (not
 for the host): her weekends as chips (none: "Noch kein Wochenende. Mit dem Code deines Wochenendes kommt es dazu."),
 then "Einladungscode einlösen" (ruled field label; placeholder "z. B. STILLE26"; hint "Warst du noch bei einem
@@ -1292,8 +1352,8 @@ refused), `web/e2e/edit-optimistic.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 Deviations from the prototype (`proto-c/screens/assistent`), on purpose:
-- Six steps, not the prototype's ten fields: the owner's order (Über dich first, photo second, no phone number),
-  so the counter reads "Schritt n von 6".
+- Seven steps, not the prototype's ten fields: the owner's order (Über dich first, photo second, no phone number,
+  "Mehr über dich" last and optional), so the counter reads "Schritt n von 7".
 - Age is asked as the full date of birth (M5, owner's decision; it was a birth year before), with the exact age shown
   under it; only the Orga sees the date.
 - Optional steps say "Überspringen" (not "Später"); required steps keep the prototype's "Zurück" under "Weiter".
