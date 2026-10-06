@@ -114,6 +114,14 @@ for Android. Rules in `ios/AGENTS.md`.
 - Connect = **request**; recipient accepts or declines. Only connected members can chat.
 - Inbox lists: pending requests (incoming/outgoing) + conversations, sorted by last activity, unread badge.
 - 1:1 chat: text messages, realtime (Supabase Realtime), read receipts optional.
+- **Photos and GIFs** in the chat: "Foto" picks one from her gallery (scaled on the device to ≤ 1600 px and
+  ≤ 2 MB, re-encoded as JPEG, so no EXIF: no place, camera or time); "GIF" opens a picker (search, trending
+  when empty, GIPHY, rating PG, the "Powered by GIPHY" mark in the picker). The phone never talks to GIPHY:
+  the Edge Function `gifs` searches, proxies previews and copies the chosen GIF into our storage, so only
+  the search words (and GIF ids) reach GIPHY, from our server. Pictures live in the private bucket
+  `chat-media`, readable by the two members of the conversation only (blocks and bans end it). Sent
+  optimistically like a text, with retry. Inbox: "Foto" / "GIF"; push: "Ida hat dir ein Foto geschickt." /
+  "… ein GIF geschickt."
 - **Share phone number** action inside chat: sends a system message containing your number (one-tap, reversible by not sharing; never auto-shown).
 - Block user (hides them from map, ends chat). Report user (reason → admin).
 
@@ -188,8 +196,9 @@ conversations   id, connection_id (unique; accepted only; null once a member del
                 member_a, member_b (the two, smaller id first; null once deleted), created_at, last_message_at,
                 kind ('connection'|'host': opened by the host without a connection)
 messages        id, conversation_id, sender_id (null: system, or a member who deleted her account), body,
-                kind ('text'|'phone_share'|'system': 'connected'|'host_opened'), client_id (device's, unique per sender),
-                created_at, read_at   -- a deleted member's phone_share body is ''
+                kind ('text'|'phone_share'|'system': 'connected'|'host_opened'|'media'), client_id (device's, unique per sender),
+                created_at, read_at, media_kind ('image'|'gif'), media_path (unique; in `chat-media`),
+                media_width, media_height   -- a deleted member's phone_share body is '', her media_path null
 member_phones   profile_id, phone (E.164), updated_at   -- private: nobody reads it, not even admins
 blocks          blocker_id, blocked_id, created_at   -- pk (blocker, blocked); the blocker reads her own rows only
 reports         id, reporter_id (null once she deleted her account), reported_id, reason ('belaestigung'|
@@ -262,6 +271,27 @@ Row-Level Security (all tables):
   key (`message_conversation_unavailable`, `message_empty`, `message_too_long`,
   `message_rate_limited`, `message_client_id_required`, `message_client_id_reused`, `phone_invalid`,
   `phone_missing`).
+- **Photos and GIFs** (`20270112120000_chat_media.sql`): a `media` message carries `media_kind`
+  ('image'|'gif'), `media_path`, `media_width`, `media_height` (`messages_media_shape`: all four for
+  `media`, none otherwise; the body is empty). The objects live in the private bucket `chat-media` (2 MB,
+  JPEG/WebP/GIF) at `{conversation}/{sender}/{uuid}.{jpg|webp|gif}`. Storage policies: select when
+  `conversation_party(folder 1)` (the same rule as the messages, so a block, a ban or a departed member's
+  closed conversation make them unreadable), insert only into her own folder of a conversation she may
+  write in, delete her own folder, no update. `send_media(conversation, kind, path, width, height,
+  client_id)` (also through `post_message`'s four optional media arguments) is idempotent on the
+  `client_id` first, then checks kind, size (1–4096), the path's shape, conversation and sender folder,
+  that the object exists with a matching type and that no other message uses it; keys
+  `media_kind_unknown`, `media_size_invalid`, `media_path_invalid`, `media_missing`,
+  `media_type_invalid`. GIFs come through the Edge Function `gifs` (JWT verified; `gifs_allowed()`:
+  signed in, a profile, not banned; `chat_media_post_allowed(conversation)` for storing): actions
+  `search`/`trending` (12 a page, rating `pg`, trending cached 10 minutes) return only id and preview size;
+  `GET ?preview=<id>` streams the preview; `send` fetches the GIF by id (≤ 2 MB rendition) and stores it
+  in her folder with the service role. Env: `GIPHY_API_KEY`, `GIPHY_API_BASE`, `GIPHY_MEDIA_BASE` (the
+  last two for the local stub). `inbox()` adds `last_media_kind`, push events carry `media`, and
+  `export_my_data()` lists each picture's path (not the bytes). Deleting the account removes her objects
+  (the app deletes `my_chat_media()` through the Storage API first; the trigger nulls `media_path`, so
+  the other member sees "Foto entfernt"/"GIF entfernt"). Not yet swept: objects of conversations that
+  were deleted and uploads never sent (unreadable, but stored).
 - **Blocks** (#19) join the one rule: `visible_between(viewer, member)` is false when either blocked the
   other, so every read path above (gate policies, map, sheet, connection state → `none`, requests,
   inbox, conversations, messages, sending, reading, live events) hides the two from each other, both
@@ -384,6 +414,10 @@ The web data layer over this model, and the wizard's resume rule, are described 
   KEPTAGO Ltd, Cyprus), and in production only there (no Photon fallback with a key, #47): the typed
   text and, as with any request, her IP address; never her name or account. Only the city she picks is stored, and its pin
   is jittered (4.2).
+  GIFs (#chat media): the phone never talks to GIPHY (GIPHY, Inc., New York, a Shutterstock company); the
+  Edge Function `gifs` sends only the search words and GIF ids, from our server, never her IP, token or
+  account. A photo's EXIF never leaves the device (canvas re-encode, then the JPEG's APP1/APP13 segments
+  dropped, checked on the stored object in `web/e2e/chat-media.spec.ts`).
 - Offline in the profile wizard: answers are kept on the device (localStorage, per member) and sent in
   the background, in order, until the database confirms them; "Weiter" never waits on the network,
   only finishing the profile does.
