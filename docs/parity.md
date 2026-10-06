@@ -397,7 +397,9 @@ App zu ist.", primary "Benachrichtigungen aktivieren" (the browser asks → the 
 tertiary "Nicht jetzt" (the card goes for good on this device). It appears only after a meaningful moment — her first
 connect request or message sent from this device (never on first launch) — once per device and member
 (`trappist.pushPrompt.<id>` in localStorage), and only while push is possible here and off (device state `off`; never
-on an iPhone in Safari, never when blocked or already on).
+on an iPhone in Safari, never when blocked or already on). The offer on the end of sign-up (Fertig) settles the same
+memory: whoever tapped "Benachrichtigungen aktivieren" or "Später" there is not asked here. The card is the shared
+`PushOfferCard` (`place="inbox"`).
 Live updates: the store's `applyEvent(event)` takes the events of `data/realtime.ts` — `message.new` patches the row
 (preview, time, unread +1 unless it is hers or the system line) and moves it to the top, `message.read` by herself
 zeroes the count, `inbox.changed` reads the inbox again; an unknown conversation reads it again; `resync()` after a
@@ -1204,7 +1206,20 @@ a ✦ list — all chosen, her own word for "Andere")
 Actions → result: "Zur Karte" → `/karte`. The profile was reloaded before this screen, so the gate is open
 without a reload. Reached only with a complete profile; `/profil/assistent` leads here from then on.
 IDs: `wizardDone.screen`, `wizardDone.title`, `wizardDone.card`, `wizardDone.name`, `wizardDone.ageCity`,
-`wizardDone.genres` (the list), `wizardDone.genre` (each line), `wizardDone.weekendsHost`, `wizardDone.toMap`
+`wizardDone.genres` (the list), `wizardDone.genre` (each line), `wizardDone.weekendsHost`, `wizardDone.toMap`,
+`wizardDone.push`, `wizardDone.pushEnable`, `wizardDone.pushLater`, `wizardDone.pushError`, `wizardDone.pushInstall`
+Push offer (#18; `components/push/PushOfferCard.vue`, `place="done"`): below her card, above "Zur Karte", one `accent`
+tile (never a dialog) — browsers only ask after a tap (iOS strictly), so sign-up ends with that tap. A bell, "Nichts
+verpassen" (`body`, semibold), "Erfahre gleich, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn
+die App zu ist.", primary "Benachrichtigungen aktivieren" (`wizardDone.pushEnable`: one tap → the browser asks →
+subscribed on this device; the card goes, whatever she answers; a failure shows the data layer's sentence in
+`wizardDone.pushError` and the card stays) and tertiary "Später" (`wizardDone.pushLater`: the card goes, nothing is
+asked). Either way the Inbox prompt counts as settled (`trappist.pushPrompt.<id>` = `dismissed`), so she is never asked
+twice; Einstellungen still has the switch. Shown only while push is possible here and off (device state `off`) and
+the app has a VAPID key. On an iPhone in Safari outside the home-screen app (state `install`) the tile is a quiet one
+with the existing line "Auf dem iPhone geht das nur in der App vom Home-Bildschirm." (`wizardDone.pushInstall`, no
+button, no link, not settled). Blocked, unsupported, already on: nothing. Flow: `web/e2e/push.spec.ts` (the offer on
+the done screen).
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Profil bearbeiten  (web: `app/pages/profil/bearbeiten/index.vue`, `[section].vue`)

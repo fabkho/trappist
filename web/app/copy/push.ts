@@ -1,6 +1,6 @@
 /**
  * Push notifications on this device (#18): the row in Einstellungen and the
- * one gentle prompt in the Inbox. German, "du" (docs/DESIGN.md §9). What the
+ * one gentle prompt in the Inbox, and the offer at the end of sign-up. German, "du" (docs/DESIGN.md §9). What the
  * notifications themselves say is the push function's
  * (supabase/functions/push/payload.ts); docs/parity.md lists both.
  */
@@ -31,5 +31,13 @@ export const push = {
     text: 'Dann erfährst du gleich, wenn dir jemand antwortet, auch wenn die App zu ist.',
     enable: 'Benachrichtigungen aktivieren',
     dismiss: 'Nicht jetzt',
+  },
+
+  /** The offer at the end of sign-up (the wizard's done screen); in an iPhone's Safari `device.install` is its one line. */
+  offer: {
+    title: 'Nichts verpassen',
+    text: 'Erfahre gleich, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn die App zu ist.',
+    enable: 'Benachrichtigungen aktivieren',
+    later: 'Später',
   },
 } as const
