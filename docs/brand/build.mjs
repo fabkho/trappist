@@ -2,6 +2,7 @@
 //   node ../docs/brand/build.mjs
 //
 // 1. writes every variant's SVG masters (src/variants.mjs → variants/<slug>/)
+//    and copies the chosen icon and wordmark to bookretreats-*.svg
 // 2. renders compare.html to compare.png (the whole sheet, 1×, so the small
 //    sizes are at their real pixel size)
 // 3. copies the sheet to /tmp/logo-shots/ and renders compare.html?mock=<slug>
@@ -26,6 +27,9 @@ for (const v of VARIANTS) {
   writeFileSync(here(`./variants/${v.slug}/icon.svg`), v.icon())
   if (v.lockup) writeFileSync(here(`./variants/${v.slug}/lockup.svg`), v.lockup())
 }
+// The decision (README.md): 4a is the app icon, 4's lockup the wordmark.
+copyFileSync(here('./variants/4a-monogramm-papier/icon.svg'), here('./bookretreats-icon.svg'))
+copyFileSync(here('./variants/4-monogramm/lockup.svg'), here('./bookretreats-wordmark.svg'))
 console.log(`wrote ${VARIANTS.length} variants`)
 
 mkdirSync(SHOTS, { recursive: true })

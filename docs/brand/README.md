@@ -1,11 +1,29 @@
-# Bookretreats — logo and app icon variants
+# Bookretreats — logo and app icon
 
-Six directions for the logo and the PWA app icon, plus four variations of the monogram (4a, 4d–4f), for
-the owner and Nina to pick from. The public name
-is **Bookretreats** (in full "Bookretreats with Nina"); "Trappist" is only the internal project name,
-so the wordmarks and the home-screen label say Bookretreats. Nothing here is
-wired into the app yet: the manifest and `web/public/` still carry the placeholder icons, and applying
-the chosen one is a follow-up.
+The public name is **Bookretreats** (in full "Bookretreats with Nina"); "Trappist" is only the internal
+project name, so the wordmarks and the home-screen label say Bookretreats.
+
+## Decision: 4a · Monogramm B, Papier
+
+![The chosen icon](bookretreats-icon.svg)
+
+The chosen app icon is **4a**: the Lora italic B in navy on the app's paper surface, wearing the
+flyer's bow on its top left corner like a hair bow. The logo for everything with room for text is the
+wordmark of the same family: "Bookretreats" in Lora italic with the same bow on its B and "with Nina"
+under it.
+
+- `bookretreats-icon.svg`: the app icon master (a copy of `variants/4a-monogramm-papier/icon.svg`).
+- `bookretreats-wordmark.svg`: the wordmark (a copy of `variants/4-monogramm/lockup.svg`).
+
+Nothing is wired into the app yet: the manifest and `web/public/` still carry the placeholder icons.
+Applying it is the follow-up: PNGs at 192 and 512 (`any` and `maskable`; the motif already sits in the
+safe zone), the 180 apple-touch-icon, the favicon, the iOS app's icon set, and DESIGN.md §6, which
+today allows the bow in exactly two places inside the app and needs to name the icon and the logo.
+
+## How it was chosen
+
+Six directions for the logo and the PWA app icon, plus four variations of the monogram (4a, 4d–4f),
+judged as PWA icons on iPhone and Android home screens.
 
 ![The comparison sheet](compare.png)
 
@@ -82,11 +100,8 @@ bow. Bookretreats is invite-only and wants to feel like "a printed invitation, n
 lines fade and it becomes a dark dot on a white card, so it works better as an invitation or
 sticker motif than as the app icon.
 
-**Recommendation:** 1 · Die Schleife for the icon, with 4's bow-on-the-B wordmark as the logo for
-everything with room for text. The bow is the only element the group already owns, it keeps its
-silhouette down to 29 px, and navy with pale periwinkle stands out on light and dark wallpapers alike.
-If the bow alone feels too much like a gift shop, 4 · Monogramm B is the runner-up: same palette, more
-bookish, just as legible.
+The first recommendation was 1 · Die Schleife, with 4 as the runner-up; the owner preferred the
+monogram, and of its variations picked 4a (see the decision above).
 
 ## Rebuild
 
@@ -96,7 +111,8 @@ From `web/` (with `npm ci` done, so Playwright and the Fontsource files are ther
 node ../docs/brand/build.mjs
 ```
 
-It writes every SVG master from `src/variants.mjs`, renders `compare.html` to `compare.png` and, for
+It writes every SVG master from `src/variants.mjs` (and copies the chosen ones to
+`bookretreats-icon.svg` and `bookretreats-wordmark.svg`), renders `compare.html` to `compare.png` and, for
 review only, copies the sheet, the monogram family's sheet (`compare-monogramm.png`) and one home-screen mockup per variant (`<slug>-mockup.png`, 2×) to
 `/tmp/logo-shots/`. `compare.html` can also be opened directly in a browser;
 `compare.html?mock=<slug>` shows one variant's home screens.
