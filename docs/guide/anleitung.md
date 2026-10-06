@@ -63,7 +63,8 @@ Ein Passwort gibt es nicht — du bekommst jedes Mal einen Code per E-Mail.
 ![Die Anmeldung mit dem E-Mail-Feld](img/01-anmelden.png)
 
 **b) Einladungscode eintragen.** Weil deine Adresse noch kein Konto hat, fragt Bookretreats nach dem
-Code, den du von Nina bekommen hast. Setz darunter das Häkchen bei der Datenschutzerklärung
+Code, den du von Nina bekommen hast. Es ist der Code **deines Wochenendes**: er bringt das Wochenende
+gleich mit, du musst es später nicht heraussuchen. Setz darunter das Häkchen bei der Datenschutzerklärung
 (du kannst sie vorher lesen, ein Tipp auf das Wort öffnet sie). Dann **„Code anfordern“**.
 
 ![Der Einladungscode und das Häkchen bei der Datenschutzerklärung](img/02-einladungscode.png)
@@ -81,10 +82,11 @@ letzte steht, geht es von allein weiter.
 
 ---
 
-## 4. Dein Profil, in sechs Schritten
+## 4. Dein Profil, in sieben Schritten
 
 Danach führt dich die App durch dein Profil. Die Karte geht auf, sobald es steht. Oben siehst du
-immer, wo du bist („Schritt 3 von 6“), und mit dem Pfeil links kommst du zurück.
+immer, wo du bist („Schritt 3 von 7“), und mit dem Pfeil links kommst du zurück. Der siebte Schritt
+ist ganz freiwillig.
 
 Nichts davon ist für immer: Alles, was du hier einträgst, kannst du später in deinem Profil unter
 **„Bearbeiten“** ändern.
@@ -101,12 +103,14 @@ schiebst den Ausschnitt zurecht; mit **„Überspringen“** stehen deine Initia
 
 ![Schritt 2: das Foto oder die Initialen](img/05-foto.png)
 
-**Schritt 3 — Wochenenden und Genres.** Tipp die Wochenenden an, auf denen du warst
-(mindestens eins) …
+**Schritt 3 — Wochenenden und Genres.** Dein Wochenende steht schon da: es kam mit deinem
+Einladungscode, hier musst du nichts auswählen. Fehlt eins, auf dem du warst, trägt die Orga es nach;
+den Code eines weiteren Wochenendes kannst du auch später in deinem Profil unter **„Bearbeiten“**
+einlösen …
 
-![Schritt 3: die Wochenenden zum Antippen](img/06-wochenenden-genres.png)
+![Schritt 3: dein Wochenende, mit deinem Einladungscode gekommen](img/06-wochenenden-genres.png)
 
-… und weiter unten bis zu drei Lieblingsgenres.
+… und darunter wählst du bis zu drei Lieblingsgenres.
 
 ![Schritt 3: die Genres, bis zu drei](img/07-genres.png)
 
@@ -121,13 +125,37 @@ Darf auch leer bleiben — dafür ist **„Überspringen“** da.
 ![Schritt 5: Nicht meins](img/09-nicht-meins.png)
 
 **Schritt 6 — Über mich.** Ein paar Sätze, die die anderen über dich lesen.
-Dann unten auf **„Fertig“**.
 
 ![Schritt 6: ein paar Sätze über dich](img/10-ueber-mich.png)
 
-**Fertig.** Du siehst deine eigene Karte, so wie die anderen sie sehen. Mit **„Zur Karte“** bist du drin.
+**Schritt 7 — Mehr über dich.** Alles freiwillig, und alles, was ins Gespräch hilft: deine
+Lieblingsserien und -filme, deine SuB-Leichen (die Bücher, die zu lange ungelesen rumliegen), deine
+Lesesprache …
 
-![Dein Profil steht](img/11-fertig.png)
+![Schritt 7: Serien und Filme, SuB-Leichen, Lesesprache](img/11-mehr-ueber-dich.png)
+
+… dein Drink der Wahl, deine Lieblings-Emojis, deine Hobbys.
+
+![Schritt 7: Drink, Emojis, Hobbys](img/12-mehr-ueber-dich-unten.png)
+
+Ganz unten noch Instagram und Goodreads — die sehen nur die, mit denen du verbunden bist. Dann unten
+auf **„Fertig“**; mit **„Überspringen“** bleibt der Schritt leer, und du kannst ihn später ausfüllen.
+
+**Fertig.** Du siehst deine eigene Karte, so wie die anderen sie sehen.
+
+![Dein Profil steht](img/13-fertig.png)
+
+**Benachrichtigungen.** Darunter fragt dich die App einmal: **„Nichts verpassen“**. Tipp auf
+**„Benachrichtigungen aktivieren“** und erlaube es, wenn dein Handy fragt.
+
+![Nichts verpassen: Benachrichtigungen mit einem Tipp einschalten](img/14-benachrichtigungen.png)
+
+Dann erfährst du gleich, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn die
+App zu ist. Mit **„Später“** geht es auch ohne; einschalten kannst du sie jederzeit im Profil unter
+**„Einstellungen“**. Auf dem iPhone geht das nur in der App vom Home-Bildschirm — noch ein Grund,
+sie zuerst dort hinzulegen.
+
+Mit **„Zur Karte“** bist du drin.
 
 ---
 
