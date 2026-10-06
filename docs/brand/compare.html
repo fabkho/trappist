@@ -1,0 +1,211 @@
+<!doctype html>
+<!-- The logo/app-icon comparison sheet. Rebuild the PNGs with
+     `node ../docs/brand/build.mjs` from web/ (docs/brand/README.md).
+     Open it directly in a browser to look at it live.
+
+     compare.html            the whole sheet: per variant the 1024 master, the
+                             maskable check, the small sizes at their real pixel
+                             size, an iOS home screen (light and dark wallpaper)
+                             and an Android home screen (circle mask).
+     compare.html?mock=<slug> the three home screens of one variant only.
+     compare.html?only=4      the sheet for the variants whose slug starts with 4. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Bookretreats · Logo-Varianten</title>
+<style>
+  @font-face { font-family: Lora; font-style: italic; font-weight: 500;
+    src: url('../../web/node_modules/@fontsource/lora/files/lora-latin-500-italic.woff2') format('woff2'); }
+  @font-face { font-family: Poppins; font-weight: 400;
+    src: url('../../web/node_modules/@fontsource/poppins/files/poppins-latin-400-normal.woff2') format('woff2'); }
+  @font-face { font-family: Poppins; font-weight: 600;
+    src: url('../../web/node_modules/@fontsource/poppins/files/poppins-latin-600-normal.woff2') format('woff2'); }
+
+  :root { --accent: #3E5081; --soft: #DCE6F2; --surface: #F7F9FC; --ink: #262A3A; --muted: #545A6C; --outline: #B6BDCE; }
+  html, body { margin: 0; }
+  body { background: var(--surface); color: var(--ink); font: 15px/1.45 Poppins, system-ui, sans-serif; }
+  h1, h2 { font-family: Lora, serif; font-style: italic; font-weight: 500; margin: 0; }
+  .sheet { width: max-content; padding: 48px 56px 64px; }
+  .sheet > header { margin-bottom: 32px; }
+  .sheet > header h1 { font-size: 44px; }
+  .sheet > header p { margin: 6px 0 0; color: var(--muted); max-width: 1400px; }
+  .label { font-size: 12px; font-weight: 600; letter-spacing: 1.6px; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+
+  .row { display: grid; grid-template-columns: 300px 260px 560px auto; gap: 40px; align-items: start;
+         padding: 36px 0; border-top: 0.5px solid var(--outline); }
+  .row .num { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 1px; }
+  .row h2 { font-size: 30px; margin: 2px 0 10px; }
+  .row .pitch { margin: 0 0 20px; color: var(--muted); }
+  .lockup { display: block; max-width: 300px; max-height: 120px; background: #fff; border-radius: 12px; padding: 14px; box-sizing: border-box; }
+
+  .master img { display: block; width: 260px; height: 260px; outline: 0.5px solid var(--outline); }
+  .safe { position: relative; width: 260px; height: 260px; margin-top: 16px; }
+  .safe img { display: block; width: 100%; height: 100%; opacity: .55; outline: 0.5px solid var(--outline); }
+  .safe svg { position: absolute; inset: 0; }
+
+  .sizes { border-radius: 16px; padding: 20px; display: flex; gap: 18px; align-items: flex-end; }
+  .sizes.light { background: #fff; }
+  .sizes.dark { background: #1C1C1E; margin-top: 12px; }
+  .sizes figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .sizes figcaption { font-size: 11px; color: #8E8E93; }
+  .sizes img { display: block; }
+
+  .phones { display: flex; gap: 28px; }
+
+  /* iOS home screen, at 1 pt = 1 px: 60 pt icons, 4 × 6 grid, dock. */
+  .ios { width: 393px; height: 852px; border-radius: 48px; overflow: hidden; position: relative;
+         font-family: -apple-system, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+  .ios.light { background: linear-gradient(160deg, #E9E2D8 0%, #D9DEE8 55%, #C9D3E2 100%); }
+  .ios.dark { background: linear-gradient(160deg, #1D2333 0%, #121520 60%, #0B0C12 100%); }
+  .ios .status { height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 0 34px;
+                 font-weight: 600; font-size: 16px; }
+  .ios.light .status, .ios.light .lbl { color: #1C1C1E; }
+  .ios.dark .status, .ios.dark .lbl { color: #fff; }
+  .ios .grid { display: grid; grid-template-columns: repeat(4, 60px); justify-content: space-between;
+               row-gap: 26px; padding: 22px 27px 0; }
+  .ios .app { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .ios .tile { width: 60px; height: 60px; border-radius: 13.4px; overflow: hidden; }
+  .ios .tile img { width: 100%; height: 100%; display: block; }
+  .ios .lbl { font-size: 11.5px; line-height: 1; width: 76px; text-align: center; white-space: nowrap; }
+  .ios.light .lbl { text-shadow: none; }
+  .ios.dark .tile.ph { filter: brightness(.82); }
+  .ios .dock { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 94px; border-radius: 34px;
+               display: grid; grid-template-columns: repeat(4, 60px); justify-content: space-between; align-items: center; padding: 0 17px; }
+  .ios.light .dock { background: rgba(255,255,255,.38); }
+  .ios.dark .dock { background: rgba(255,255,255,.12); }
+
+  /* Android home screen (Pixel launcher): circle mask, worst-case crop to the
+     maskable safe zone, i.e. only the central 80 % circle is visible. */
+  .android { width: 393px; height: 852px; border-radius: 34px; overflow: hidden; position: relative;
+             background: linear-gradient(170deg, #CFD8D3 0%, #A9BBB4 60%, #8EA39C 100%);
+             font-family: Roboto, 'Google Sans', system-ui, sans-serif; color: #1B1F1E; }
+  .android .status { height: 40px; display: flex; justify-content: space-between; align-items: center; padding: 0 24px; font-size: 14px; }
+  .android .clock { font-size: 64px; font-weight: 300; padding: 26px 24px 0; line-height: 1; }
+  .android .date { font-size: 15px; padding: 8px 26px 0; }
+  .android .grid { display: grid; grid-template-columns: repeat(4, 58px); justify-content: space-between; row-gap: 24px;
+                   padding: 64px 30px 0; }
+  .android .app { display: flex; flex-direction: column; align-items: center; gap: 7px; }
+  .android .tile { width: 58px; height: 58px; border-radius: 50%; overflow: hidden; position: relative; }
+  .android .tile img { position: absolute; width: 125%; height: 125%; left: -12.5%; top: -12.5%; display: block; }
+  .android .lbl { font-size: 12px; line-height: 1; width: 76px; text-align: center; white-space: nowrap; }
+  .android .search { position: absolute; left: 22px; right: 22px; bottom: 34px; height: 54px; border-radius: 27px; background: rgba(255,255,255,.75); }
+  .android .hotseat { position: absolute; left: 30px; right: 30px; bottom: 110px; display: grid; grid-template-columns: repeat(4, 58px); justify-content: space-between; }
+
+  /* Neutral placeholder apps: flat tiles in mid tones with a simple glyph. */
+  .ph { display: grid; place-items: center; }
+  .ph i { display: block; }
+
+  body.mock .sheet { padding: 28px; }
+  body.mock .sheet > header { margin-bottom: 18px; }
+  body.mock .sheet > header h1 { font-size: 30px; }
+</style>
+</head>
+<body>
+<div class="sheet" id="sheet"></div>
+<script>
+const VARIANTS = [
+  { slug: '1-schleife', name: 'Die Schleife', lockup: true,
+    pitch: 'The flyer\u2019s bow on its own, redrawn heavier for icon sizes: pale periwinkle on navy. The one thing the women already know from Nina\u2019s retreats.' },
+  { slug: '2-buch-mit-schleife', name: 'Buch mit Schleife', lockup: false,
+    pitch: 'A book wrapped like a present, the bow on the ribbon cross. Books given and swapped between friends; tilted a touch so it feels handled, not printed.' },
+  { slug: '3-buch-pin', name: 'Buch-Pin', lockup: true,
+    pitch: 'A map pin with an open book in its head: says what the app does (who reads where) at a glance. The most legible at 29 px, the least \u201cNina\u201d.' },
+  { slug: '4-monogramm', name: 'Monogramm B', lockup: true,
+    pitch: 'The Lora italic B of the wordmark, white on navy, the bow worn on its corner like a hair bow. Bookish and personal; the wordmark wears the same bow on its B.' },
+  { slug: '4a-monogramm-papier', name: 'Monogramm B · Papier', lockup: false,
+    pitch: 'Variation of 4 on paper: navy B on the app\u2019s surface, the bow drawn like the flyer\u2019s (pale fill, navy line). The sign-in screen as an icon; light and calm, but quieter among colourful apps.' },
+  { slug: '4d-monogramm-hellblau', name: 'Monogramm B · Hellblau', lockup: false,
+    pitch: 'Between 4 and 4a: navy B on the app\u2019s pale periwinkle, the bow white with a navy line. Light like 4a, but the tile keeps a colour of its own on a white or light wallpaper.' },
+  { slug: '4e-monogramm-fein', name: 'Monogramm B · Fein', lockup: false,
+    pitch: '4a with the B in Lora 500, the weight of the wordmark, instead of 700. More elegant and closer to the app\u2019s titles; a little less punch at 29 px.' },
+  { slug: '4f-monogramm-einfarbig', name: 'Monogramm B · Einfarbig', lockup: false,
+    pitch: '4a in one colour: the bow solid navy, cut out of the B by paper-coloured lines. The firmest bow at small sizes, and a mark that also works as a stamp or single-colour print.' },
+  { slug: '5-teestunde', name: 'Teestunde', lockup: false,
+    pitch: 'A cup of tea steaming on a book, on the app\u2019s warm rosé (an avatar colour). The retreat afternoon in one picture; the warmest, the least \u201capp\u201d.' },
+  { slug: '6-siegel', name: 'Das Siegel', lockup: false,
+    pitch: 'Wildcard: an envelope closed with a navy wax seal that carries the bow. Invite-only, a printed invitation, a letter between friends.' },
+]
+
+// Where a variant's SVG comes from: the file next to this page, or, in the
+// self-contained copy build.mjs writes for sharing, a data URI in INLINE.
+const src = (v, file) => window.INLINE?.[`${v.slug}/${file}`] ?? `variants/${v.slug}/${file}.svg`
+
+// Placeholder apps: [label, tile colour, glyph shape]. Mid tones so they look
+// like real apps without competing with a real brand.
+const APPS = [
+  ['Kalender', '#E8E8EA', 'sq'], ['Fotos', '#F0B44C', 'ci'], ['Kamera', '#8E8E93', 'ci'], ['Mail', '#4A90D9', 'bar'],
+  ['Uhr', '#2C2C2E', 'ci'], ['Wetter', '#5AA9E6', 'ci'], ['Karten', '#7DBF8A', 'tri'], ['Notizen', '#F5D35B', 'bar'],
+  ['Musik', '#E5566B', 'tri'], ['Podcasts', '#9B6BD1', 'ci'], ['Bücher', '#EE8A3C', 'sq'], ['Banking', '#2F6E5E', 'sq'],
+  ['WhatsApp', '#3DB86A', 'ci'], ['Bahn', '#C9372C', 'bar'], ['Spotify', '#1F1F1F', 'ci'], ['Strava', '#E86A33', 'tri'],
+  ['Health', '#F2F2F4', 'tri'], ['Wallet', '#1C1C1E', 'bar'], ['Notes+', '#6E7FD0', 'sq'], ['Lesen', '#B8A27A', 'bar'],
+  ['Rezepte', '#D9A066', 'ci'], ['Shop', '#3A7BD5', 'sq'], ['Garten', '#6FA06A', 'tri'],
+]
+const DOCK = [['Telefon', '#4CC764', 'ci'], ['Safari', '#3E8EDE', 'ci'], ['Nachrichten', '#4CC764', 'bar'], ['Musik', '#E5566B', 'tri']]
+
+// A glyph in white, or in dark grey on the few pale tiles.
+const PALE = ['#E8E8EA', '#F2F2F4', '#F5D35B']
+const glyph = (shape, size, colour) => {
+  const s = Math.round(size * 0.42)
+  const bg = `background:${PALE.includes(colour) ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.92)'}`
+  if (shape === 'ci') return `<i style="${bg};width:${s}px;height:${s}px;border-radius:50%"></i>`
+  if (shape === 'bar') return `<i style="${bg};width:${s}px;height:${Math.round(s * 0.38)}px;border-radius:${s}px"></i>`
+  if (shape === 'tri') return `<i style="${bg};width:${s}px;height:${s}px;clip-path:polygon(50% 8%,96% 92%,4% 92%)"></i>`
+  return `<i style="${bg};width:${s}px;height:${s}px;border-radius:${Math.round(s * 0.22)}px"></i>`
+}
+const ph = ([label, colour, shape], size, kind) =>
+  `<div class="app"><div class="tile ph" style="background:${colour}">${glyph(shape, size, colour)}</div>` +
+  (kind === 'dock' ? '' : `<div class="lbl">${label}</div>`) + `</div>`
+const ours = (v) => `<div class="app"><div class="tile"><img src="${src(v, 'icon')}" alt=""></div><div class="lbl">Bookretreats</div></div>`
+
+// Our icon sits in the second row, third column: among the others.
+const HERE = 6
+function ios(v, mode) {
+  const apps = APPS.slice(0, 23).map((a) => ph(a, 60))
+  apps.splice(HERE, 0, ours(v))
+  return `<div class="ios ${mode}"><div class="status"><span>9:41</span><span>●●● ▮</span></div>` +
+    `<div class="grid">${apps.join('')}</div>` +
+    `<div class="dock">${DOCK.map((a) => ph(a, 60, 'dock')).join('')}</div></div>`
+}
+function android(v) {
+  const apps = APPS.slice(4, 19).map((a) => ph(a, 58))
+  apps.splice(HERE, 0, ours(v))
+  return `<div class="android"><div class="status"><span>9:41</span><span>▾ ▮</span></div>` +
+    `<div class="clock">9:41</div><div class="date">Samstag, 12. Oktober</div>` +
+    `<div class="grid">${apps.join('')}</div>` +
+    `<div class="hotseat">${DOCK.map((a) => ph(a, 58, 'dock')).join('')}</div><div class="search"></div></div>`
+}
+const phones = (v) => `<div class="phones">${ios(v, 'light')}${ios(v, 'dark')}${android(v)}</div>`
+
+const SIZES = [180, 120, 60, 40, 29]
+const sizes = (v, mode) => `<div class="sizes ${mode}">` + SIZES.map((n) =>
+  `<figure><img src="${src(v, 'icon')}" width="${n}" height="${n}" style="border-radius:${(n * 0.2237).toFixed(1)}px" alt=""><figcaption>${n}</figcaption></figure>`).join('') + `</div>`
+
+const safe = (v) => `<div class="safe"><img src="${src(v, 'icon')}" alt="">` +
+  `<svg viewBox="0 0 1024 1024"><circle cx="512" cy="512" r="409.6" fill="none" stroke="#BA1A1A" stroke-width="6" stroke-dasharray="18 14"/></svg></div>`
+
+const row = (v) => `<section class="row">
+  <div><div class="num">${v.slug.split('-')[0].padStart(2, '0')} · ${v.slug}</div><h2>${v.name}</h2><p class="pitch">${v.pitch}</p>
+    ${v.lockup ? `<div class="label">Wortmarke</div><img class="lockup" src="${src(v, 'lockup')}" alt="">` : ''}</div>
+  <div class="master"><div class="label">Master 1024</div><img src="${src(v, 'icon')}" alt="">
+    <div class="label" style="margin-top:18px">Maskable: 80 % safe zone</div>${safe(v)}</div>
+  <div><div class="label">Real pixel sizes</div>${sizes(v, 'light')}${sizes(v, 'dark')}</div>
+  <div><div class="label">iOS light · iOS dark · Android (safe-zone crop)</div>${phones(v)}</div>
+</section>`
+
+const params = new URLSearchParams(location.search)
+const mock = params.get('mock')
+// ?only=4 limits the sheet to the variants whose slug starts with that prefix
+const only = params.get('only')
+const sheet = document.getElementById('sheet')
+if (mock) {
+  const v = VARIANTS.find((x) => x.slug === mock)
+  document.body.classList.add('mock')
+  sheet.innerHTML = `<header><h1>Bookretreats · ${v.name}</h1></header>${phones(v)}`
+} else {
+  sheet.innerHTML = `<header><h1>Bookretreats · Logo-Varianten</h1>
+    <p>Six directions for the app icon (04 with four variations: 4a, 4d–4f), judged where it matters: as a PWA icon on a home screen. Small sizes are at their real pixel size (1×). The iOS screens are at 1 pt = 1 px with the system corner mask; the Android screen crops every icon to the maskable safe zone (the central 80 % circle) and masks it round, the worst case a launcher may apply.</p></header>` +
+    VARIANTS.filter((v) => !only || v.slug.startsWith(only)).map(row).join('')
+}
+</script>
+</body>
+</html>
