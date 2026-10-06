@@ -30,18 +30,19 @@ back and turns refusals into German. Screens never import from here directly —
 
 Writes resolve to `Saved = { error: string | null; field: ProfileField | null }`: `error` is the
 German sentence to show, `field` the input it belongs under (`name`, `birthDate`, `city`, `genres`,
-`genreOther`, `bio`, `books`, `weekends`, `avatar`), or `null` for a banner over the form. Nothing
+`genreOther`, `bio`, `books`, `invite`, `avatar`), or `null` for a banner over the form. Nothing
 throws for something a member can cause.
 
 ```ts
 const profile = createProfile(useBackend()!)
 
 getOwnProfile(): Promise<Loaded<OwnProfile>>        // fields (birthDate: ISO, hers only), topBooks/hateBooks,
-                                                    // weekendIds, avatarUrl, wizardStep, completedAt, isComplete
+                                                    // weekendIds, weekends (hers, readable ones), avatarUrl,
+                                                    // wizardStep, completedAt, isComplete
 listActiveWeekends(): Promise<Loaded<Weekend[]>>    // { id, title, startsOn, endsOn, location }, newest first
+redeemInvite(code): Promise<Loaded<Weekend>>        // "Einladungscode einlösen": the code's weekend becomes hers
 saveAboutYou({ name, birthDate, city }): Promise<Saved>   // birthDate 'YYYY-MM-DD'; city: Place = { name, lat, lng }
 setName(name): Promise<Saved>
-setWeekends(ids: string[]): Promise<Saved>          // replaces the selection atomically
 setGenres(genres: Genre[], other?: string): Promise<Saved> // 1–3 distinct keys, order kept;
                                                     // `other` only kept with 'andere' among them
 setBooks(kind: 'top' | 'hate', items: BookInput[]): Promise<Saved>  // ≤ 3, in order, atomically
@@ -79,8 +80,9 @@ year), `birthDateRange()` (`{ earliest, latest }`, ISO, for a date input's `min`
   aus der Liste."). On a complete profile an empty list is the minimum rule below instead.
 - **Text.** Trimmed; blank is absent. Choosing genres without `andere` drops `genreOther`.
 - **Completion.** `completed_at` is set by `completeProfile()` only — the update grant does not
-  include it. Required: name, date of birth, city, ≥ 1 genre (+ own wording for `andere`), ≥ 1 weekend,
-  ≥ 1 top book. Photo, disliked books and bio are optional. Refused with e.g. "Für dein Profil
+  include it. Required: name, date of birth, city, ≥ 1 genre (+ own wording for `andere`), ≥ 1 top
+  book. No weekend: they come from invite codes and the Orga (below), so someone who joined with a
+  code of the Orga's completes without one. Photo, disliked books and bio are optional. Refused with e.g. "Für dein Profil
   fehlt noch: Geburtsdatum und mindestens ein Lieblingsbuch." and `missing: ['birth_date', 'top_books']`.
 - **Gate.** Until complete, a member reads only her own profile, books and weekend links; once
   complete she reads every *complete* member. Incomplete profiles are invisible to everyone but their
@@ -91,16 +93,29 @@ year), `birthDateRange()` (`{ earliest, latest }`, ISO, for a date input's `min`
 A complete profile stays complete. The same setters serve the profile tab, and they refuse to drop
 below the minimum instead of quietly locking her out of the map again: emptying name/date of birth/city/
 genres → "Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil …", `setBooks('top', [])` →
-"Mindestens ein Lieblingsbuch gehört zu deinem Profil.", `setWeekends([])` → "Mindestens ein
-Wochenende gehört zu deinem Profil." Direct table writes around the RPCs are refused too (deferred
-checks at commit). Swapping for other values is always fine.
+"Mindestens ein Lieblingsbuch gehört zu deinem Profil." Direct table writes around the RPCs are
+refused too (deferred checks at commit). Swapping for other values is always fine.
 
 ### Weekends
 
-`setWeekends(ids)` replaces her selection among the **active** weekends; every id must be active
-(else `field: 'weekends'`, nothing changes). Links to weekends retired after she picked them are kept
-(the picker never offers them, so she cannot mean to remove them) and count towards the minimum;
-they appear in `weekendIds` but not in `listActiveWeekends()`.
+**Weekends come from invite codes, not from her** (decided). Each invite code may belong
+to a weekend: signing up with it links her to that weekend (when the code is paid for, on
+confirmation), and `redeemInvite(code)` ("Einladungscode einlösen", Profil bearbeiten) adds another
+weekend's code later, for one use of the code. She has no way to pick, swap or remove them: no
+setter, and `profile_weekends` takes no insert or delete from her. The Orga adds and removes them
+(`addMemberWeekend` / `removeMemberWeekend` in `admin.ts`, logged). `OwnProfile.weekends` are hers as
+she can read them, newest first; a retired weekend is unreadable to members, so it is in
+`weekendIds` but not in `weekends`. Refusals of `redeemInvite`, all `field: 'invite'`:
+
+| Key | Sentence |
+|---|---|
+| `invite_code_required` | Bitte gib einen Einladungscode ein. |
+| `invite_code_invalid` | Diesen Einladungscode kennen wir nicht. |
+| `invite_code_no_weekend` | Dieser Code gehört zu keinem Wochenende. Frag die Orga nach dem Code deines Wochenendes. |
+| `invite_weekend_already_yours` | Dieses Wochenende gehört schon zu deinem Profil. |
+| `invite_code_revoked` | Dieser Einladungscode gilt nicht mehr. |
+| `invite_code_expired` | Dieser Einladungscode ist abgelaufen. |
+| `invite_code_exhausted` | Dieser Einladungscode ist schon aufgebraucht. |
 
 ### Resuming the wizard (`resumeStep`)
 
@@ -453,11 +468,14 @@ weekends(): Promise<Loaded<AdminWeekend[]>>           // upcoming (soonest first
 saveWeekend({ id?, title, startsOn, endsOn, location, isActive }): Promise<Loaded<string>>  // → id
 weekendAttendees(weekendId): Promise<Loaded<Attendee[]>>
 invites(): Promise<Loaded<Invite[]>>                  // active first; state active | used_up | expired | revoked
-invite(id): Promise<Loaded<InviteDetail>>             // + joined: [{ memberId, name, email, joinedAt, … }]
+invite(id): Promise<Loaded<InviteDetail>>             // + joined: [{ memberId, name, email, joinedAt, … }],
+                                                      //   redeemed: the same, joinedAt = when she redeemed it
 createInvite({ label?, maxUses, expiresAt?, weekendId?, code? }): Promise<Loaded<{ id, code }>>
 revokeInvite(id): Promise<Done>                       // idempotent; signup refuses it like an expired one
 members({ search?, filter? }): Promise<Loaded<AdminMemberRow[]>>  // filter all | incomplete | admin | banned
-member(id): Promise<Loaded<AdminMember>>              // account, profile (birthDate, age), ban, reports about her
+member(id): Promise<Loaded<AdminMember>>              // account, profile (birthDate, age, weekends), ban, reports
+addMemberWeekend(memberId, weekendId): Promise<Done>  // an active weekend; idempotent; logged
+removeMemberWeekend(memberId, weekendId): Promise<Done> // her last one may go; idempotent; logged
 ban(memberId, reason?): Promise<Done>                 // "Sperren"; idempotent
 unban(memberId): Promise<Done>
 reports({ includeResolved? }): Promise<Loaded<AdminReport[]>>     // open ones newest first
@@ -477,7 +495,10 @@ logEntries({ limit = 50, before? }): Promise<Loaded<LogEntry[]>>  // the Protoko
   the label and the year (`STILLE26`, `STILLE26-2` when taken); with one it is upper-cased and must
   be 4–32 of A–Z, 0–9 and `-`, and free. A revoked code is refused at signup (the form's pre-flight
   calls it unknown). Codes stay unreadable to members (no grant on the table). The QR on a handout
-  is `inviteLink(code, origin)` → `${origin}/sign-in?code=CODE`; the sign-in screen reads it back with
+  is `inviteLink(code, origin)` → `${origin}/sign-in?code=CODE`. A code with a weekend gives that
+  weekend to whoever signs up with it or redeems it; one without (the Orga's own) gives none and
+  cannot be redeemed. `AdminMember.weekends` are `{ id, title, startsOn, endsOn, isActive }`, newest
+  first; the sign-in screen reads it back with
   `inviteCodeFromQuery(route.query)` and prefills the signup step's invite field.
 - **Ban.** `ban(id, reason?)`: locked (nothing deleted), invisible to everyone at once, her old token
   refused on every request ("Dein Konto ist gesperrt. …"), GoTrue refuses her refresh and her next
@@ -489,7 +510,8 @@ logEntries({ limit = 50, before? }): Promise<Loaded<LogEntry[]>>  // the Protoko
   `action` one of `LOG_ACTIONS` (`weekend_created`, `weekend_updated`, `weekend_retired`,
   `weekend_restored`, `invite_created`, `invite_revoked`, `member_banned`, `member_unbanned`,
   `report_resolved`, `profile_hidden`, `profile_shown`: an admin hid or showed her own profile, target
-  herself); `actorName` is her name, or her address when she has none; `targetLabel` the
+  herself; `member_weekend_added`, `member_weekend_removed`: target the member, `detail.weekend_id` and
+  `detail.weekend_title`); `actorName` is her name, or her address when she has none; `targetLabel` the
   weekend's title, the code or the member's name as it was. Page with `before: last.at`.
 
 `translateAdminError(message)` (`ADMIN_ERROR_KEYS`), by key:
@@ -650,8 +672,8 @@ The wizard never waits on the network (owner's decision); these three make that 
   `drain()` resolves `empty` once everything went, or `waiting` as soon as a send fails for want of a
   connection.
 
-The wizard's jobs (`app/stores/wizard.ts`): one write per step (`saveAboutYou`; `setWeekends` +
-`setGenres`; `setBooks`; `setBio`; the photo as a JPEG data URL → `uploadAvatar`, or `removeAvatar`)
+The wizard's jobs (`app/stores/wizard.ts`): one write per step (`saveAboutYou`; `setGenres` (her
+weekends are never sent); `setBooks`; `setBio`; the photo as a JPEG data URL → `uploadAvatar`, or `removeAvatar`)
 and one `passStep(step)` per step left. Leaving the last step is the only wait: `drain()`, then
 `completeProfile()`, then `getOwnProfile()`.
 

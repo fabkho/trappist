@@ -83,21 +83,34 @@ at http://127.0.0.1:54324.
 
 ### Invite codes
 
-Signup is gated on a code. `supabase/seed.sql` creates four for local use:
+Signup is gated on a code, and **a code belongs to a weekend**: whoever signs up with a weekend's
+code has that weekend from the start, and members never pick weekends themselves. A member who was
+at another weekend enters its code under Profil bearbeiten → "Einladungscode einlösen" (one use of
+the code, like a signup); the Orga adds and removes weekends on a member (Orga → Mitglied, logged in
+the Protokoll). A code **without** a weekend is for the Orga's own purposes (onboarding another
+admin): it admits, gives no weekend and cannot be redeemed; a profile completes without a weekend.
+In Orga → Einladungen → Neuer Code the weekend is preselected (from a weekend's page: "Einladung für
+dieses Wochenende"), "Ohne Wochenende (nur für die Orga)" is the explicit exception.
+
+`supabase/seed.sql` creates these for local use:
 
 | Code | Behaviour |
 |---|---|
-| `RETREAT26` | 100 uses, never expires — the everyday one |
-| `MAI2026` | 10 uses, expires in 90 days |
+| `RETREAT26` | 100 uses, never expires, **no weekend** — the everyday one for walking the wizard |
+| `WALD-LOKAL` | 1000 uses, never expires, weekend "Die Stille des Waldes" — signs up with a weekend, or redeem it |
+| `MAI2026` | 10 uses, expires in 90 days, no weekend |
 | `ONCE` | single use, for testing exhaustion |
 | `ABGELAUFEN` | already expired, for testing the error |
+
+The Orga's demo codes further down (`STILLE26`, `KUESTE26`, …) belong to their weekends too.
 
 ### Dev account
 
 The seed also creates a confirmed member, **`dev@trappist.local`**, so you can sign in without
 going through signup. Enter the address; the six-digit code arrives in Mailpit
 (http://127.0.0.1:54324). Her profile is **complete** ("Dev Testerin", Leipzig), so she is on the
-map and the map is open to her; to walk the wizard, sign up a new member with `RETREAT26`.
+map and the map is open to her; to walk the wizard, sign up a new member with `RETREAT26` (no
+weekend) or `WALD-LOKAL` (with one).
 
 Twelve complete demo members live next to her, spread across Germany (Hamburg, two in Berlin,
 München, Köln, Freiburg, Dresden, Münster, Bremen, Heidelberg, Kiel, Nürnberg; `clara@`,
@@ -200,7 +213,9 @@ swept up hourly by `public.purge_abandoned_signups()` (pg_cron).
 
 **First accounts:** the owner (`fabian@fabkho.dev`) signed up with the one-off code `START26` and
 was made admin from the SQL editor (below); Nina gets admin and host the same way. Weekends are
-entered by Nina in Orga → Wochenenden; members cannot finish a profile before there is one.
+entered by Nina in Orga → Wochenenden (past ones too), each with its invite code ("Einladung für
+dieses Wochenende"); whoever signs up with it has that weekend. A code without a weekend
+is the Orga's: it gives none, and a profile completes without one.
 
 ### Making an admin
 
@@ -235,9 +250,9 @@ where is_host or id = (select id from auth.users where email = 'host@example.com
 
 She needs a complete profile to write to anyone, she cannot be banned, and demoting her to member is
 refused while she is the host. She needs **no weekends**: she is at all of them, so the wizard shows her one
-line instead of the weekend picker, her profile completes without one, and members see "Bei allen Wochenenden
-dabei, als Gastgeberin" instead of her weekends (any she picked before stay stored, unshown). Handing the role
-over keeps her profile complete; her next edit of her weekends asks her for one again, like everybody's.
+line instead of her weekends, her profile completes without one, and members see "Bei allen Wochenenden
+dabei, als Gastgeberin" instead of her weekends (any she has stay stored, unshown). Handing the role
+over keeps her profile complete; from then on her weekends are the ones she has, like everybody's.
 A member may block her like anybody else; the conversation is then gone for both, as with any block.
 
 ### Hiding an admin
