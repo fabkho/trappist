@@ -399,6 +399,10 @@ verify_jwt = false
 [functions.gifs]
 verify_jwt = true
 
+# The book search in the profile's book lists (supabase/functions/books): signed-in members only.
+[functions.books]
+verify_jwt = true
+
 [analytics]
 enabled = false
 port = 54327

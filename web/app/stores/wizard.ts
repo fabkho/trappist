@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { wizardCopy } from '~/copy/wizard'
+import { createBookSearch, type BookSearch, type BookSuggestion } from '~/data/bookSearch'
 import { searchCities, type City, type CitySearchProvider } from '~/data/cities'
 import {
   bookInputs,
@@ -680,6 +681,27 @@ export const useWizardStore = defineStore('wizard', () => {
     return { next: 'done' }
   }
 
+  // ------------------------------------------------------ the book search
+
+  let bookSearch: BookSearch | null = null
+  const books = () => {
+    if (!bookSearch) {
+      const client = useBackend()
+      if (client) bookSearch = createBookSearch(client)
+    }
+    return bookSearch
+  }
+
+  /** Suggestions for a title in any book list (Top 3, Nicht meins, SuB-Leichen); empty when there are none. */
+  function findBooks(text: string, signal?: AbortSignal): Promise<BookSuggestion[]> {
+    return books()?.search(text, signal) ?? Promise.resolve([])
+  }
+
+  /** A suggestion's cover as an object URL, through our function; null without one. */
+  function bookCover(url: string): Promise<string | null> {
+    return books()?.cover(url) ?? Promise.resolve(null)
+  }
+
   // ------------------------------------------------------ the city search
 
   /** Who answered the last city search, for the attribution under the results. */
@@ -747,6 +769,8 @@ export const useWizardStore = defineStore('wizard', () => {
     dismissRefusal,
     finish,
     findCities,
+    findBooks,
+    bookCover,
     clearCompletion,
     reset,
   }
