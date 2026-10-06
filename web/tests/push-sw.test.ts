@@ -49,7 +49,7 @@ describe('a push → the notification', () => {
   it('always shows something, whatever arrived (Safari drops a web app that stays silent)', () => {
     for (const raw of [null, undefined, '', 'kein JSON', 42, {}]) {
       const n = notificationFromPush(raw)
-      expect(n.title).toBe('Trappist')
+      expect(n.title).toBe('Bookretreats')
       expect(n.options.body).toBe('Es gibt Neues für dich.')
       expect(n.options.data.url).toBe('/inbox')
     }

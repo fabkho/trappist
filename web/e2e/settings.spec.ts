@@ -135,7 +135,7 @@ test('the export downloads her data as JSON, and nothing of the others', async (
   await expect(page.getByTestId('settings.exportLine')).toContainText('Nichts von anderen Mitgliedern')
 
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('settings.export').click()])
-  expect(download.suggestedFilename()).toMatch(/^trappist-daten-\d{4}-\d{2}-\d{2}\.json$/)
+  expect(download.suggestedFilename()).toMatch(/^bookretreats-daten-\d{4}-\d{2}-\d{2}\.json$/)
   await expect(page.getByTestId('settings.exportLine')).toHaveText(`Gespeichert als ${download.suggestedFilename()}.`)
 
   const text = await readFile((await download.path())!, 'utf8')

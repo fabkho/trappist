@@ -113,7 +113,7 @@ describe('exporting her data', () => {
     const file = await createAccount(carla.client).exportData()
     expect(file.error).toBeNull()
     const { data, json, filename, mimeType } = file.data!
-    expect(filename).toMatch(/^trappist-daten-\d{4}-\d{2}-\d{2}\.json$/)
+    expect(filename).toMatch(/^bookretreats-daten-\d{4}-\d{2}-\d{2}\.json$/)
     expect(mimeType).toBe('application/json')
     expect(JSON.parse(json)).toEqual(data)
 
@@ -136,8 +136,8 @@ describe('exporting her data', () => {
   })
 
   it('names the file by the day in Germany', () => {
-    expect(exportFilename(new Date('2026-12-31T23:30:00Z'))).toBe('trappist-daten-2027-01-01.json')
-    expect(exportFilename(new Date('2026-06-15T12:00:00Z'))).toBe('trappist-daten-2026-06-15.json')
+    expect(exportFilename(new Date('2026-12-31T23:30:00Z'))).toBe('bookretreats-daten-2027-01-01.json')
+    expect(exportFilename(new Date('2026-06-15T12:00:00Z'))).toBe('bookretreats-daten-2026-06-15.json')
   })
 })
 

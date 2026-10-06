@@ -578,7 +578,7 @@ setHidden(hidden: boolean): Promise<Loaded<boolean>> // rpc set_profile_hidden �
   another member shared with her is `body: null`, no reports, no addresses; a request of hers that was
   declined reads `requested`, as everywhere. There is no mail yet, so the app offers it as a download:
   `new Blob([file.json], { type: file.mimeType })` saved as `file.filename`
-  (`trappist-daten-YYYY-MM-DD.json`, the day in Germany; `exportFilename(date)`).
+  (`bookretreats-daten-YYYY-MM-DD.json`, the day in Germany; `exportFilename(date)`).
 
 `translateAccountError(message)`: `account_last_admin` → "Du bist die einzige Organisatorin. Mach
 zuerst eine andere zur Admin, dann kannst du dein Konto löschen."; `admin_only` → "Ausblenden kann sich

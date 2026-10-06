@@ -31,7 +31,7 @@ const SOMETHING_WRONG = translateProfileError('')
  *   database confirms is written into her own profile too, so Mein Profil
  *   shows "Für Mitglieder ausgeblendet" without a reload.
  * - **The export** is a download made on the device: `exportData()` →
- *   `Blob` → an `<a download>` click, saved as `trappist-daten-YYYY-MM-DD.json`.
+ *   `Blob` → an `<a download>` click, saved as `bookretreats-daten-YYYY-MM-DD.json`.
  * - **Deleting** goes through `deleteAccount()` (photo, database, local
  *   sign-out). Supabase then reports `SIGNED_OUT`, which the session plugin
  *   turns into `/sign-in`; `farewell` is up by then, so that screen says goodbye.

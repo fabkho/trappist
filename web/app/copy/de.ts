@@ -4,8 +4,10 @@
  * raise them, where the test suite checks their exact wording.
  */
 export const de = {
+  // The public name (docs/DESIGN.md §6); "Trappist" is only the repo's.
   app: {
-    name: 'Trappist',
+    name: 'Bookretreats',
+    tagline: 'with Nina',
   },
 
   signIn: {

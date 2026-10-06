@@ -13,10 +13,10 @@ export const push = {
     disable: 'Auf diesem Gerät ausschalten',
     install: 'Auf dem iPhone geht das nur in der App vom Home-Bildschirm.',
     installHow:
-      'Öffne Trappist in Safari, tippe auf „Teilen“ und dann auf „Zum Home-Bildschirm“. In der App schaltest du Benachrichtigungen dann hier ein.',
+      'Öffne Bookretreats in Safari, tippe auf „Teilen“ und dann auf „Zum Home-Bildschirm“. In der App schaltest du Benachrichtigungen dann hier ein.',
     unsupported: 'Dieser Browser kann keine Benachrichtigungen empfangen.',
-    blocked: 'Benachrichtigungen sind für Trappist in den Einstellungen ausgeschaltet.',
-    blockedHowIos: 'Erlauben kannst du sie wieder in den Einstellungen deines iPhones unter „Mitteilungen“ › „Trappist“.',
+    blocked: 'Benachrichtigungen sind für Bookretreats in den Einstellungen ausgeschaltet.',
+    blockedHowIos: 'Erlauben kannst du sie wieder in den Einstellungen deines iPhones unter „Mitteilungen“ › „Bookretreats“.',
     blockedHowOther:
       'Erlauben kannst du sie wieder in den Einstellungen deines Browsers: Tippe auf das Symbol links neben der Adresse und dann auf „Berechtigungen“ › „Benachrichtigungen“.',
     loading: 'Benachrichtigungen auf diesem Gerät',

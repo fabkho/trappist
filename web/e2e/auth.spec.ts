@@ -21,6 +21,11 @@ test('a new address signs up with an invite code and ends up signed in', async (
 
   await page.goto('/')
   await expect(page).toHaveURL(/\/sign-in$/)
+  // The public name, never the repo's (docs/DESIGN.md §6): the wordmark is the heading, the
+  // document title says it too.
+  await expect(page.getByRole('heading', { level: 1, name: 'Bookretreats with Nina' })).toBeVisible()
+  await expect(page).toHaveTitle('Bookretreats')
+  await expect(page.locator('body')).not.toContainText('Trappist')
 
   // One entry screen: the address decides what comes next, nobody picks.
   await page.getByTestId('signIn.email').fill(email)

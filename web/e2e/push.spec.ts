@@ -93,10 +93,10 @@ test.describe('the device row in Einstellungen', () => {
     await page.getByTestId('settings.pushEnable').click()
     await expect(row(page)).toHaveAttribute('data-state', 'blocked')
     await expect(page.getByTestId('settings.pushLine')).toHaveText(
-      'Benachrichtigungen sind für Trappist in den Einstellungen ausgeschaltet.',
+      'Benachrichtigungen sind für Bookretreats in den Einstellungen ausgeschaltet.',
     )
     await expect(page.getByTestId('settings.pushHow')).toHaveText(
-      'Erlauben kannst du sie wieder in den Einstellungen deines iPhones unter „Mitteilungen“ › „Trappist“.',
+      'Erlauben kannst du sie wieder in den Einstellungen deines iPhones unter „Mitteilungen“ › „Bookretreats“.',
     )
     expect(await devices(ida)).toEqual([])
     await shot(page, 'settings-blocked')

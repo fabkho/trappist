@@ -35,7 +35,7 @@ export const settings = {
     edit: 'Profil bearbeiten',
     blocked: 'Blockierte Mitglieder',
     export: 'Meine Daten exportieren',
-    exportHint: 'Alles, was Trappist über dich speichert, als JSON-Datei: dein Profil, deine Bücher, Verbindungen und Nachrichten. Nichts von anderen Mitgliedern.',
+    exportHint: 'Alles, was Bookretreats über dich speichert, als JSON-Datei: dein Profil, deine Bücher, Verbindungen und Nachrichten. Nichts von anderen Mitgliedern.',
     exporting: 'Deine Daten werden zusammengestellt …',
     exported: (filename: string) => `Gespeichert als ${filename}.`,
   },
