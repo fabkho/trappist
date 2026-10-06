@@ -3,6 +3,7 @@ import { de } from '~/copy/de'
 import { settings } from '~/copy/settings'
 import { useSessionStore } from '~/stores/session'
 import { useSettingsStore } from '~/stores/settings'
+import wordmark from '~/assets/brand/wordmark.svg'
 
 // The whole entry: an address, nothing else. Whether it leads to a code or to
 // the invite step is the backend's answer, not a choice the member has to make
@@ -38,12 +39,13 @@ async function submit() {
 
 <template>
   <main class="screen-inset flex min-h-dvh flex-col justify-center gap-xl bg-surface">
-    <!-- The app's name as the first thing a member sees; the bow is one of the
-         two places the whole app allows it (docs/DESIGN.md §6). -->
+    <!-- The wordmark as the first thing a member sees: "Bookretreats" with the
+         bow on its B (docs/brand, the bow's place on this screen: docs/DESIGN.md §6),
+         "with Nina" under it as text, so it stays legible at this size. -->
     <header class="flex flex-col items-center gap-sm text-center">
-      <BowMark />
-      <h1 class="font-serif text-display font-medium tracking-display text-ink italic">
-        {{ de.app.name }}
+      <h1 class="flex flex-col items-center gap-xs" data-testid="signIn.wordmark">
+        <img :src="wordmark" :alt="de.app.name" class="h-xxl w-auto">
+        <span class="text-overline font-semibold tracking-overline text-accent uppercase">{{ de.app.tagline }}</span>
       </h1>
       <p class="text-body text-balance text-ink-muted">{{ de.signIn.intro }}</p>
     </header>

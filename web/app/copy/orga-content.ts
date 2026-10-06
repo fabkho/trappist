@@ -129,7 +129,7 @@ export const orgaContent = {
     qrLabel: (code: string) => `QR-Code für den Code ${code}`,
     sentence: 'Zeig den Code am Wochenende; wer ihn scannt, landet direkt bei der Anmeldung.',
     share: 'Teilen',
-    shareTitle: 'Einladung zu Trappist',
+    shareTitle: 'Einladung zu Bookretreats',
     shareText: (code: string) => `Mit dem Code ${code} kommst du in den Kreis:`,
     copyCode: 'Code kopieren',
     copied: 'Kopiert.',

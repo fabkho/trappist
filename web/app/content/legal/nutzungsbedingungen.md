@@ -1,6 +1,6 @@
 # Nutzungsbedingungen
 
-Trappist ist eine private App für die Teilnehmerinnen der Bücher-Wochenenden von [Bookretreats with Nina](https://bookretreats-with-nina.com). Damit sie ein freundlicher Ort bleibt, gelten diese Bedingungen.
+Bookretreats ist die private App für die Teilnehmerinnen der Bücher-Wochenenden von [Bookretreats with Nina](https://bookretreats-with-nina.com). Damit sie ein freundlicher Ort bleibt, gelten diese Bedingungen.
 
 ## Wer die App anbietet
 

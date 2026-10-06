@@ -86,7 +86,7 @@ export type ExportFile = {
   data: DataExport
   /** Pretty-printed JSON, what goes into the file. */
   json: string
-  /** `trappist-daten-YYYY-MM-DD.json`, the day in Germany. */
+  /** `bookretreats-daten-YYYY-MM-DD.json`, the day in Germany. */
   filename: string
   mimeType: 'application/json'
 }
@@ -118,7 +118,7 @@ export const ACCOUNT_ERROR_KEYS = RULES.map((r) => r.match)
 
 // ----------------------------------------------------------------- helpers
 
-/** The export's file name for a day: `trappist-daten-2026-12-01.json`, the date in Germany. */
+/** The export's file name for a day: `bookretreats-daten-2026-12-01.json`, the date in Germany. */
 export function exportFilename(at: Date = new Date()): string {
   // en-CA writes dates as YYYY-MM-DD.
   const day = new Intl.DateTimeFormat('en-CA', {
@@ -127,7 +127,7 @@ export function exportFilename(at: Date = new Date()): string {
     month: '2-digit',
     day: '2-digit',
   }).format(at)
-  return `trappist-daten-${day}.json`
+  return `bookretreats-daten-${day}.json`
 }
 
 // ----------------------------------------------------------------- the calls

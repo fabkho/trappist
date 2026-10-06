@@ -1,14 +1,14 @@
 import tailwindcss from '@tailwindcss/vite'
 
-// Trappist web — the reference app (SPEC.md §2). Everything sits behind the
+// Bookretreats web (repo name: trappist) — the reference app (SPEC.md §2). Everything sits behind the
 // sign-in, so there is nothing to render on the server: SPA, built to static
 // files for Cloudflare Pages.
 // What a shared link shows (Open Graph); see app.head below.
 const PREVIEW = {
   url: 'https://app.bookretreats-with-nina.com/',
-  title: 'Trappist',
+  title: 'Bookretreats',
   description: 'Die App für die Bücher-Wochenenden von Bookretreats with Nina: die anderen Leserinnen auf der Karte, ihre Lieblingsbücher und ein Platz zum Schreiben. Nur mit Einladung.',
-  imageAlt: 'Trappist, mit der Schleife von Bookretreats with Nina',
+  imageAlt: 'Bookretreats with Nina: das B mit der Schleife und der Schriftzug',
 }
 
 export default defineNuxtConfig({
@@ -28,7 +28,8 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'de' },
-      title: 'Trappist',
+      // The public name is Bookretreats; "Trappist" is only the repo's (docs/DESIGN.md §6).
+      title: 'Bookretreats',
       meta: [
         // viewport-fit=cover so the installed app can draw under the notch;
         // screens pad with env(safe-area-inset-*).
@@ -36,13 +37,15 @@ export default defineNuxtConfig({
         { name: 'theme-color', content: '#F7F9FC' },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
+        // The label under the icon on an iPhone's home screen.
+        { name: 'apple-mobile-web-app-title', content: 'Bookretreats' },
         // The link preview (Open Graph) WhatsApp, iMessage and co. build when an invite link is
         // shared. They read the static HTML without running the app, so the tags live here, the
         // same for every address. The image is web/og/og.html, rendered to public/og.png
         // (`node og/build.mjs`); its URL must be absolute.
         { name: 'description', content: PREVIEW.description },
         { property: 'og:type', content: 'website' },
-        { property: 'og:site_name', content: 'Trappist' },
+        { property: 'og:site_name', content: 'Bookretreats' },
         { property: 'og:locale', content: 'de_DE' },
         { property: 'og:title', content: PREVIEW.title },
         { property: 'og:description', content: PREVIEW.description },
@@ -55,7 +58,13 @@ export default defineNuxtConfig({
         // Private and invite-only: previews yes, search engines no.
         { name: 'robots', content: 'noindex, nofollow' },
       ],
-      link: [{ rel: 'apple-touch-icon', href: '/icon-180.png' }],
+      // The icons come from docs/brand (`node ../docs/brand/app-icons.mjs`): the chosen 4a.
+      link: [
+        { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
+        { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+        { rel: 'icon', href: '/favicon-32.png', type: 'image/png', sizes: '32x32' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      ],
     },
   },
 
@@ -86,17 +95,19 @@ export default defineNuxtConfig({
   pwa: {
     registerType: 'autoUpdate',
     manifest: {
-      name: 'Trappist',
-      short_name: 'Trappist',
+      // name: the install dialogs; short_name: the label under the icon (Android).
+      name: 'Bookretreats with Nina',
+      short_name: 'Bookretreats',
       lang: 'de',
       display: 'standalone',
       orientation: 'portrait',
       background_color: '#F7F9FC',
       theme_color: '#F7F9FC',
       icons: [
-        { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-        { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
-        { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        // The motif inside the central 80 % circle, so a launcher's mask never cuts into it.
+        { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
       ],
     },
     workbox: {

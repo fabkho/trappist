@@ -1,6 +1,6 @@
 # Datenschutzerklärung
 
-Trappist ist eine private App für die Teilnehmerinnen der Bücher-Wochenenden von [Bookretreats with Nina](https://bookretreats-with-nina.com). Hier steht, welche Daten die App über dich speichert, wo sie liegen, wer sie sieht und was du damit machen kannst.
+Bookretreats ist die private App für die Teilnehmerinnen der Bücher-Wochenenden von [Bookretreats with Nina](https://bookretreats-with-nina.com). Hier steht, welche Daten die App über dich speichert, wo sie liegen, wer sie sieht und was du damit machen kannst.
 
 ## Wer verantwortlich ist
 
@@ -57,7 +57,7 @@ Die App selbst liegt bei **Cloudflare Pages** (Cloudflare, Inc., San Francisco, 
 
 ## Push-Benachrichtigungen
 
-Push-Benachrichtigungen sind aus, bis du sie selbst einschaltest: in den Einstellungen mit „Benachrichtigungen aktivieren“ und der Frage deines Geräts, ob Trappist dir Mitteilungen schicken darf. Dann legt dein Browser beim Push-Dienst seines Herstellers eine Push-Adresse für dieses Gerät an:
+Push-Benachrichtigungen sind aus, bis du sie selbst einschaltest: in den Einstellungen mit „Benachrichtigungen aktivieren“ und der Frage deines Geräts, ob Bookretreats dir Mitteilungen schicken darf. Dann legt dein Browser beim Push-Dienst seines Herstellers eine Push-Adresse für dieses Gerät an:
 
 - auf dem iPhone und iPad und in Safari bei **Apple** (Apple Push Notification service; für Nutzerinnen in der EU ist Apple Distribution International Limited, Irland, verantwortlich),
 - in Chrome und den meisten Browsern auf Android bei **Google** (Firebase Cloud Messaging; Google Ireland Limited, Irland),
@@ -69,7 +69,7 @@ Wir speichern die Push-Adresse mit den zwei Schlüsseln, die dein Gerät dafür 
 
 Eine Benachrichtigung zeigt nur den Vornamen des Mitglieds und was passiert ist: „Ida hat dir geschrieben.“, „Ida möchte sich mit dir verbinden.“ oder „Ida hat deine Anfrage angenommen.“ Den Text einer Nachricht zeigt sie nie. Welche dieser drei Arten du bekommst, stellst du in den Einstellungen ein. Damit wir Fehler bemerken, merkt sich die App jede verschickte Benachrichtigung ohne Inhalt (an wen, von wem, welche Art, wann) sieben Tage lang.
 
-Die Push-Adresse bleibt gespeichert, bis du die Benachrichtigungen auf diesem Gerät ausschaltest (Einstellungen → „Auf diesem Gerät ausschalten“), dich abmeldest oder dein Konto löschst, oder bis der Push-Dienst sie für ungültig erklärt. Ausschalten kannst du sie auch in den Einstellungen deines Geräts oder Browsers, auf dem iPhone unter „Mitteilungen“ › „Trappist“. Grundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du mit dem Einschalten gibst und mit dem Ausschalten jederzeit widerrufst.
+Die Push-Adresse bleibt gespeichert, bis du die Benachrichtigungen auf diesem Gerät ausschaltest (Einstellungen → „Auf diesem Gerät ausschalten“), dich abmeldest oder dein Konto löschst, oder bis der Push-Dienst sie für ungültig erklärt. Ausschalten kannst du sie auch in den Einstellungen deines Geräts oder Browsers, auf dem iPhone unter „Mitteilungen“ › „Bookretreats“. Grundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du mit dem Einschalten gibst und mit dem Ausschalten jederzeit widerrufst.
 
 ## Kein Tracking
 

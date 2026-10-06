@@ -15,7 +15,7 @@
 ;(function (scope) {
   'use strict'
 
-  var FALLBACK = { title: 'Trappist', body: 'Es gibt Neues für dich.', url: '/inbox', tag: 'trappist' }
+  var FALLBACK = { title: 'Bookretreats', body: 'Es gibt Neues für dich.', url: '/inbox', tag: 'trappist' }
   var ICON = '/icon-192.png'
   /** Android draws the badge from its alpha only: a white mark on transparent (public/badge-96.png). */
   var BADGE = '/badge-96.png'

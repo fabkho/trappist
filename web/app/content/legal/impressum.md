@@ -20,7 +20,7 @@ Fabian Kirchhoff, im Auftrag von Nina Gülpen
 
 ## Hinweis
 
-Trappist ist eine private App für die Teilnehmerinnen der Bücher-Wochenenden von [Bookretreats with Nina](https://bookretreats-with-nina.com) und nur mit Einladung nutzbar. Für die Inhalte, die Mitglieder in ihre Profile und Nachrichten schreiben, sind die Mitglieder selbst verantwortlich.
+Bookretreats ist die private App für die Teilnehmerinnen der Bücher-Wochenenden von [Bookretreats with Nina](https://bookretreats-with-nina.com) und nur mit Einladung nutzbar. Für die Inhalte, die Mitglieder in ihre Profile und Nachrichten schreiben, sind die Mitglieder selbst verantwortlich.
 
 ## Kartendaten
 

@@ -31,11 +31,11 @@ otp_expiry = 3600
 # Both templates carry the six-digit code: with confirmations on, the first mail of a
 # signup is the confirmation, every later one the magic link (see ../../supabase/config.toml).
 [auth.email.template.magic_link]
-subject = "Dein Anmelde-Code für Trappist"
+subject = "Dein Anmelde-Code für Bookretreats"
 content_path = "../supabase/templates/magic_link.html"
 
 [auth.email.template.confirmation]
-subject = "Dein Anmelde-Code für Trappist"
+subject = "Dein Anmelde-Code für Bookretreats"
 content_path = "../supabase/templates/magic_link.html"
 
 [auth.email.smtp]
@@ -45,4 +45,4 @@ port = 465
 user = "resend"
 pass = "env(RESEND_SMTP_KEY)"
 admin_email = "login@bookretreats-with-nina.com"
-sender_name = "Trappist"
+sender_name = "Bookretreats"

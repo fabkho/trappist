@@ -30,6 +30,9 @@ Flow: `web/e2e/<flow>.spec.ts`
 ### Sign-in  (web: `app/pages/sign-in.vue`)
 Purpose: the way in. One address, nothing else — whether it leads to a code or to the invite step is the
 backend's answer, not a choice the member makes (spec 4.1 U1).
+Head: the wordmark „Bookretreats“ (the bow on its B, `assets/brand/wordmark.svg` from docs/brand) as the
+heading, „with Nina“ under it in the overline style; accessible name "Bookretreats with Nina"
+(`signIn.wordmark`). One of the two places of the bow.
 States: form · busy (button shows a spinner, second tap ignored) · error · config problem (form is replaced)
 Actions → result:
 - "Weiter" with an address that has an account → a six-digit code is mailed → `/verify`
@@ -757,10 +760,10 @@ Benachrichtigungen:
   | State (`settings.push` `data-state`) | Line | Action |
   |---|---|---|
   | `loading` | a grey pill | — |
-  | `install` (iPhone/iPad, not opened from the home screen) | "Auf dem iPhone geht das nur in der App vom Home-Bildschirm." and under it "Öffne Trappist in Safari, tippe auf „Teilen“ und dann auf „Zum Home-Bildschirm“. In der App schaltest du Benachrichtigungen dann hier ein." | — |
+  | `install` (iPhone/iPad, not opened from the home screen) | "Auf dem iPhone geht das nur in der App vom Home-Bildschirm." and under it "Öffne Bookretreats in Safari, tippe auf „Teilen“ und dann auf „Zum Home-Bildschirm“. In der App schaltest du Benachrichtigungen dann hier ein." | — |
   | `unsupported` | "Dieser Browser kann keine Benachrichtigungen empfangen." | — |
   | `off` | "Erfahre gleich, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn die App zu ist." | primary "Benachrichtigungen aktivieren" → the browser asks (only ever from this tap or the Inbox card) → `on`, or `blocked` on a "no" |
-  | `blocked` (the browser's permission is "denied") | "Benachrichtigungen sind für Trappist in den Einstellungen ausgeschaltet." and under it, on an iPhone/iPad "Erlauben kannst du sie wieder in den Einstellungen deines iPhones unter „Mitteilungen“ › „Trappist“.", elsewhere "Erlauben kannst du sie wieder in den Einstellungen deines Browsers: Tippe auf das Symbol links neben der Adresse und dann auf „Berechtigungen“ › „Benachrichtigungen“." | — |
+  | `blocked` (the browser's permission is "denied") | "Benachrichtigungen sind für Bookretreats in den Einstellungen ausgeschaltet." and under it, on an iPhone/iPad "Erlauben kannst du sie wieder in den Einstellungen deines iPhones unter „Mitteilungen“ › „Bookretreats“.", elsewhere "Erlauben kannst du sie wieder in den Einstellungen deines Browsers: Tippe auf das Symbol links neben der Adresse und dann auf „Berechtigungen“ › „Benachrichtigungen“." | — |
   | `on` (subscribed, for her, on this device) | "Benachrichtigungen sind an." | tertiary "Auf diesem Gerät ausschalten" → the subscription is deleted (database and browser) → `off` |
   A failure (no connection, no service worker yet: "Benachrichtigungen gehen erst, wenn die App einmal ganz geladen ist.
   Bitte öffne sie neu und versuch es noch einmal.", the browser refused: "Benachrichtigungen ließen sich nicht
@@ -784,10 +787,10 @@ Konto:
 - "E-Mail" with the address she signed in with (shown, not editable)
 - "Profil bearbeiten" → `/profil/bearbeiten`
 - "Blockierte Mitglieder" → `/profil/einstellungen/blockiert` (the list and unblocking: see that screen)
-- "Meine Daten exportieren" (download icon), under it: "Alles, was Trappist über dich speichert, als JSON-Datei: dein
+- "Meine Daten exportieren" (download icon), under it: "Alles, was Bookretreats über dich speichert, als JSON-Datei: dein
   Profil, deine Bücher, Verbindungen und Nachrichten. Nichts von anderen Mitgliedern." A tap → "Deine Daten werden
   zusammengestellt …" with a spinner, the row disabled → `exportData()` → the file is saved on the device (a `Blob`,
-  an `<a download>`), named `trappist-daten-YYYY-MM-DD.json` (the day in Germany) → "Gespeichert als <file>." Refused
+  an `<a download>`), named `bookretreats-daten-YYYY-MM-DD.json` (the day in Germany) → "Gespeichert als <file>." Refused
   (offline …): the data layer's sentence in `error` in the same place. The file holds only her own rows (format
   `trappist-export-1`, see `app/data/README.md`): a number another member shared with her is `null`, no other
   member's address. A native app hands the same JSON to the share sheet.
@@ -827,7 +830,7 @@ What it says (German, exact; first name only, never the message text):
 | accept | "Anfrage angenommen" | "<Vorname> hat deine Anfrage angenommen." | the chat the accept opened | `chat:<conversation id>` |
 A name the database no longer has reads "Ein Mitglied". Icon: the app icon; badge (Android's status bar): the
 app's mark in white on transparent (`public/badge-96.png`). Anything unreadable still shows
-"Trappist" / "Es gibt Neues für dich." (`/inbox`): Safari drops a web app that receives a push without showing one.
+"Bookretreats" / "Es gibt Neues für dich." (`/inbox`): Safari drops a web app that receives a push without showing one.
 Tap: an open window of the app is focused and taken to the address by the app's router (no reload); with none open,
 the app opens there. Addresses outside the app are never opened (→ `/inbox`).
 Device: switched on in Einstellungen or from the Inbox card (above); confirmed on every start while she is signed in
@@ -1510,7 +1513,7 @@ One code: a card with the QR code (inline SVG, `ink` on white, a quiet zone of t
 `inviteLink(code, location.origin)` = `<origin>/sign-in?code=<CODE>`, the code large, the link without the scheme,
 the state pill; under it "Zeig den Code am Wochenende; wer ihn scannt, landet direkt bei der Anmeldung." (revoked:
 "Widerrufen am <Tag>. Wer sich damit anmelden will, wird abgewiesen."; the card fades). "Teilen" → the Web Share
-sheet with title "Einladung zu Trappist", text "Mit dem Code <CODE> kommst du in den Kreis:" and the link; no share
+sheet with title "Einladung zu Bookretreats", text "Mit dem Code <CODE> kommst du in den Kreis:" and the link; no share
 sheet (or it fails) → the link is copied, "Link kopiert."; closing the sheet says nothing. "Code kopieren" →
 "Kopiert." Copying refused: "Kopieren hat nicht geklappt. Halte den Code gedrückt, um ihn zu markieren." (the code is
 `select-all`). "Einladung": the weekend (→ `/orga/wochenenden/<id>`; none: "Ohne Wochenende (nur für die Orga)",

@@ -15,10 +15,18 @@ under it.
 - `bookretreats-icon.svg`: the app icon master (a copy of `variants/4a-monogramm-papier/icon.svg`).
 - `bookretreats-wordmark.svg`: the wordmark (a copy of `variants/4-monogramm/lockup.svg`).
 
-Nothing is wired into the app yet: the manifest and `web/public/` still carry the placeholder icons.
-Applying it is the follow-up: PNGs at 192 and 512 (`any` and `maskable`; the motif already sits in the
-safe zone), the 180 apple-touch-icon, the favicon, the iOS app's icon set, and DESIGN.md §6, which
-today allows the bow in exactly two places inside the app and needs to name the icon and the logo.
+In the app (the rules: docs/DESIGN.md §6, Brand):
+
+- `web/public/`: the icons generated from the master by `app-icons.mjs` (below): `icon-192.png` and
+  `icon-512.png` (manifest, `any`, the motif a little larger), `icon-maskable-512.png` (manifest,
+  `maskable`, the master as is), `apple-touch-icon.png` (180, opaque), `favicon.ico` (16/32/48),
+  `favicon-32.png`, `favicon.svg`, and `badge-96.png` (the push badge, the B and its bow in white on
+  transparent).
+- `web/app/assets/brand/wordmark.svg`: the word "Bookretreats" of the wordmark, for the sign-in screen
+  (which sets "with Nina" as text under it).
+- `web/public/og.png`: the link preview, `web/og/og.html` with the icon and the wordmark.
+
+Not yet: the parked iOS app (`ios/`) still has its own name and no icon set.
 
 ## How it was chosen
 
@@ -105,7 +113,7 @@ monogram, and of its variations picked 4a (see the decision above).
 
 ## Rebuild
 
-From `web/` (with `npm ci` done, so Playwright and the Fontsource files are there):
+From `web/` (with `pnpm install` done, so Playwright and the Fontsource files are there):
 
 ```sh
 node ../docs/brand/build.mjs
@@ -116,6 +124,15 @@ It writes every SVG master from `src/variants.mjs` (and copies the chosen ones t
 review only, copies the sheet, the monogram family's sheet (`compare-monogramm.png`) and one home-screen mockup per variant (`<slug>-mockup.png`, 2×) to
 `/tmp/logo-shots/`. `compare.html` can also be opened directly in a browser;
 `compare.html?mock=<slug>` shows one variant's home screens.
+
+The app's icons, after a change to the chosen master:
+
+```sh
+node ../docs/brand/app-icons.mjs    # web/public/ icons, web/app/assets/brand/wordmark.svg
+node og/build.mjs                   # web/public/og.png
+```
+
+`compare.html?mock=app` shows the generated PNGs on the home-screen mockups.
 
 The outlined text (the wordmark, the monogram B, "with Nina") comes from `src/text-paths.json`. Only when a
 text changes does it need regenerating, with fontkit, which the app does not depend on:
