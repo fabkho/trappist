@@ -11,12 +11,11 @@ import CAvatar from '../ui/CAvatar.vue'
 import CButton from '../ui/CButton.vue'
 import CRow from '../ui/CRow.vue'
 import CRowGroup from '../ui/CRowGroup.vue'
-import CTopBar from '../ui/CTopBar.vue'
 import CProfileBody from '../profile/CProfileBody.vue'
 
-// Mein Profil in layout C: Libellus' Profile (`pages/profile/index.vue`). The avatar in every
-// tab's header opens it, as a pushed screen lit by a cover — her first favourite book — with a
-// round glass back button over that light. Then B's hero (her face in a ring, her name, one mono
+// Mein Profil in layout C: Libellus' Profile (`pages/profile/index.vue`), as a tab of its own
+// (the owner turned down Libellus' avatar in the header), lit by a cover — her first favourite
+// book. Then B's hero (her face in a ring, her name, one mono
 // line about her), her figures and her books as covers (CProfileBody, the same body the member
 // sheet draws), and at the end the account rows the way Libellus keeps them: Bearbeiten,
 // Einstellungen. Figures and covers, never sentences.
@@ -24,7 +23,6 @@ import CProfileBody from '../profile/CProfileBody.vue'
 // The logic is pages/profil/index.vue's, unchanged.
 useHead({ title: shell.profile.heading })
 
-const router = useRouter()
 const store = useProfileStore()
 const p = computed(() => store.profile)
 
@@ -45,17 +43,13 @@ const meta = computed(() => {
 /** The light of the page: her first favourite book's cloth, as a book page is lit by its cover. */
 const light = computed(() => p.value?.topBooks[0]?.title ?? p.value?.name ?? null)
 
-// The Profile belongs to whatever tab it was opened from: back by history when there is one.
-function back() {
-  if (window.history.state?.back) router.back()
-  else void navigateTo('/inbox')
-}
 </script>
 
 <template>
   <div class="relative min-h-dvh">
     <CAmbient :title="light" />
-    <CTopBar :back-label="shell.tabs.profil" back-testid="profile.back" @back="back" />
+    <!-- A tab again (the owner): no back button, only the room of Libellus' controls row. -->
+    <div class="bar-top"><div class="h-(--size-touch)" /></div>
 
     <div v-if="p" class="relative">
       <!-- The hero: her face in a ring, her name, one line, and the Library-style mono line. -->

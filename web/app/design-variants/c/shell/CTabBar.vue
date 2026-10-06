@@ -15,9 +15,9 @@ import CIcon from '../ui/CIcon.vue'
 // off the screen edge, and it slides away while the member reads down and comes back on a short
 // scroll up. The current tab is full ink with a bolder stroke and a lamp dot, the others recede.
 //
-// Bookretreats' tabs are Karte and Friends (plus Orga for admins) — there is no Profil tab: as
-// in Libellus the member's own avatar sits at the trailing edge of every tab's header and opens
-// it (CTabsLayout). Everything else is ShellTabBar's logic, forked unchanged: the inbox follow,
+// Bookretreats' tabs: Karte, Friends, Profil (plus Orga for admins). Libellus opens the profile
+// from an avatar in the header instead; the owner turned that down (it fights the map's filter
+// chips), so Profil is a tab as today. Everything else is ShellTabBar's logic, forked unchanged: the inbox follow,
 // the realtime events, the dots, the locked state and the Orga dot.
 const route = useRoute()
 const profile = useProfileStore()
@@ -75,13 +75,14 @@ watch(
   { immediate: true },
 )
 
-type TabItem = { key: 'karte' | 'inbox' | 'orga'; to: string; label: string; gated: boolean }
+type TabItem = { key: 'karte' | 'inbox' | 'profil' | 'orga'; to: string; label: string; gated: boolean }
 const items = computed<TabItem[]>(() => [
   { key: 'karte', to: '/karte', label: shell.tabs.karte, gated: true },
   { key: 'inbox', to: '/inbox', label: 'Friends', gated: true },
+  { key: 'profil', to: '/profil', label: shell.tabs.profil, gated: false },
   ...(orgaStore.isAdmin ? [{ key: 'orga', to: '/orga', label: orgaCopy.tab, gated: false } as const] : []),
 ])
-const icons = { karte: 'map', inbox: 'people', orga: 'orga' } as const
+const icons = { karte: 'map', inbox: 'people', profil: 'person', orga: 'orga' } as const
 
 function ariaLabel(item: TabItem): string {
   if (item.gated && locked.value) return shell.tabs.locked(item.label)

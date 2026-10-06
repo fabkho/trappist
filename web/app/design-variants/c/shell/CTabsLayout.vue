@@ -1,21 +1,18 @@
 <script setup lang="ts">
 import { shell } from '~/copy/shell'
 import { useProfileStore } from '~/stores/profile'
-import CAvatar from '../ui/CAvatar.vue'
 import CTabBar from './CTabBar.vue'
 
 // The signed-in shell in layout C: Libellus' tabs layout (`layouts/tabs.vue` + `shell/Header.vue`).
 // A phone layout first; on a wide screen the same column of `maxContent` with hairlines left and
-// right. The page's header is iOS's Large Title bar — under the safe area a 44 pt controls row
-// with only the avatar at the trailing edge (it opens /profil, as Libellus' opens the Profile),
-// then the title block: on Friends a mono date eyebrow over the greeting, as Libellus heads
-// Home. The tab bar floats over it all with nothing behind it.
+// right. The page's header is Libellus' Large Title block: on Friends a mono date eyebrow over
+// the greeting, as Libellus heads Home. Libellus also puts the member's avatar at the trailing
+// edge of a controls row (it opens the Profile); the owner turned that down, Profil is a tab. The tab bar floats over it all with nothing behind it.
 //
 // The top scroll edge: a thin veil of the room colour at the very top once something has
 // scrolled under it, so a status bar's clock stays legible. It never takes a tap.
 //
-// A pushed screen (`/profil`: CProfilPage) draws its own top bar over its light instead of the
-// header, edge to edge; screens that are not rebuilt in C yet keep the column's padding and
+// Mein Profil (`/profil`: CProfilPage) draws its own light edge to edge, without the header; screens that are not rebuilt in C yet keep the column's padding and
 // their own nav bar.
 const route = useRoute()
 const profile = useProfileStore()
@@ -28,12 +25,11 @@ const screen = computed(() => {
   if (path.startsWith('/orga')) return 'orga' as const
   return null
 })
-/** The Profile: lit by its own light, with its own top bar, edge to edge. */
+/** The Profile: lit by its own light, edge to edge. */
 const pushed = computed(() => route.path === '/profil')
-// Karte keeps its own chrome for now (the map fills the screen and carries the weekend chips at
-// the top): its Libellus header, the avatar floating over the map, comes with the map's own pass.
-// Orga gets the avatar row but no title block yet: that screen still draws its own title.
-const header = computed(() => screen.value === 'friends' || screen.value === 'orga')
+// Karte keeps its own chrome (the map fills the screen and carries the weekend chips at the top);
+// Orga draws its own head.
+const header = computed(() => screen.value === 'friends')
 const titleBlock = computed(() => screen.value === 'friends')
 
 const name = computed(() => profile.profile?.name ?? null)
@@ -65,7 +61,6 @@ const today = computed(() => {
 const title = computed(() => (screen.value === 'friends' ? greeting.value : ''))
 const eyebrow = computed(() => (screen.value === 'friends' ? today.value : null))
 
-const initialsName = computed(() => name.value ?? '')
 
 const scrolled = ref(false)
 const measureScroll = () => (scrolled.value = window.scrollY > 0)
@@ -81,17 +76,9 @@ onUnmounted(() => window.removeEventListener('scroll', measureScroll))
     class="safe-x mx-auto flex min-h-dvh w-full max-w-(--size-max-content) flex-col bg-surface sm:border-x-(length:--stroke-hairline) sm:border-hairline"
   >
     <header v-if="header" class="bar-top relative z-20 px-screen" data-testid="shell.header">
-      <div class="flex h-(--size-touch) items-center justify-end gap-sm">
-        <NuxtLink
-          to="/profil"
-          :aria-label="shell.tabs.profil"
-          class="-mr-sm flex size-(--size-touch) shrink-0 items-center justify-center"
-          data-testid="shell.avatar"
-        >
-          <CAvatar :member-id="profile.profile?.id ?? null" :name="initialsName" :photo="profile.profile?.avatarUrl" />
-        </NuxtLink>
-      </div>
-      <div v-if="titleBlock" class="flex min-w-0 flex-col gap-sm py-bar">
+      <!-- No controls row with an avatar (the owner: Profil is a tab again): the title block
+           starts right under the status bar. -->
+      <div v-if="titleBlock" class="flex min-w-0 flex-col gap-sm pt-lg pb-bar">
         <p v-if="eyebrow" class="eyebrow" data-testid="shell.date">{{ eyebrow }}</p>
         <h1
           class="truncate"
