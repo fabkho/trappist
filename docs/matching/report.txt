@@ -1,0 +1,176 @@
+# 50 fictional members, 1225 pairs
+
+## A. Naive: Jaccard per field, equal weights, empty = different
+min 1 % · p10 6 % · p25 9 % · median 12 % · p75 16 % · p90 21 % · max 39 % · sd 6.0
+  0–  5 ████████                                           64
+  5– 10 █████████████████████████████████████████████████  399
+ 10– 15 ██████████████████████████████████████████████████ 407
+ 15– 20 █████████████████████████                          206
+ 20– 25 ████████████                                       95
+ 25– 30 █████                                              38
+ 30– 35 ██                                                 13
+ 35– 40                                                    3
+ 40– 45                                                    0
+ 45– 50                                                    0
+ 50– 55                                                    0
+ 55– 60                                                    0
+
+## B. Weighted, rarity, empty = unknown, no prior
+min 1 % · p10 4 % · p25 10 % · median 17 % · p75 26 % · p90 34 % · max 65 % · sd 11.2
+  0–  5 ███████████████████████████████████                161
+  5– 10 ██████████████████████████████                     138
+ 10– 15 ██████████████████████████████████████████████████ 227
+ 15– 20 ███████████████████████████████████████            178
+ 20– 25 ████████████████████████████████████████           183
+ 25– 30 ███████████████████████████████                    142
+ 30– 35 ███████████████████                                85
+ 35– 40 ███████████████                                    68
+ 40– 45 ████                                               20
+ 45– 50 ███                                                13
+ 50– 55 █                                                  5
+ 55– 60 █                                                  4
+ 60– 65                                                    0
+ 65– 70                                                    1
+ 70– 75                                                    0
+ 75– 80                                                    0
+ 80– 85                                                    0
+ 85– 90                                                    0
+ 90– 95                                                    0
+ 95–100                                                    0
+
+## C. B + prior (the proposal)
+min 4 % · p10 7 % · p25 12 % · median 17 % · p75 24 % · p90 31 % · max 56 % · sd 8.8
+  0–  5 █                                                  6
+  5– 10 ██████████████████████████████████████████████     228
+ 10– 15 █████████████████████████████████████████████████  243
+ 15– 20 ██████████████████████████████████████████████████ 247
+ 20– 25 ████████████████████████████████████████████       217
+ 25– 30 ██████████████████████████████                     148
+ 30– 35 ██████████████████                                 88
+ 35– 40 ██████                                             29
+ 40– 45 ██                                                 12
+ 45– 50 █                                                  6
+ 50– 55                                                    0
+ 55– 60                                                    1
+ 60– 65                                                    0
+ 65– 70                                                    0
+ 70– 75                                                    0
+ 75– 80                                                    0
+
+## C shown as "stretched" percentage (median → 50 %, best → ~95 %)
+  0– 10 ██                                                 12
+ 10– 20 ████████████████████████                           168
+ 20– 30 ████████████████                                   110
+ 30– 40 ██████████████████████                             153
+ 40– 50 ███████████████████████                            164
+ 50– 60 ██████████████████████████████████████████████████ 354
+ 60– 70 ████████████████████████████                       201
+ 70– 80 ████████                                           54
+ 80– 90 █                                                  8
+ 90–100                                                    1
+
+## C shown as words (tiers), share of pairs
+Viel gemeinsam               204  17 %
+Einiges gemeinsam            463  38 %
+Etwas gemeinsam              335  27 %
+Noch nicht viel bekannt      223  18 %
+
+## Per member: best, 5th best, median of her list (C), and how many with ≥1 strong reason
+Hannah Haas            full     klassik    best  56 %  5th  29 %  median  21 %  strong 20
+Laura Yilmaz           some     klassik    best  56 %  5th  33 %  median  25 %  strong 32
+Katharina Fink         some     sachbuch   best  50 %  5th  35 %  median  25 %  strong 25
+Tanja Jansen           some     gegenwart  best  50 %  5th  37 %  median  21 %  strong 21
+Marie Rademacher       minimal  klassik    best  49 %  5th  34 %  median  21 %  strong 22
+Sarah Tietjen          some     krimi      best  49 %  5th  33 %  median  19 %  strong 25
+Isabel Lorenz          full     klassik    best  49 %  5th  34 %  median  19 %  strong 23
+Julia Pohl             minimal  sachbuch   best  49 %  5th  35 %  median  16 %  strong 19
+Ida Lindner            minimal  klassik    best  48 %  5th  30 %  median  15 %  strong 23
+Insa Kessler           some     klassik    best  47 %  5th  34 %  median  16 %  strong 17
+Svenja Lorenz          full     gegenwart  best  47 %  5th  31 %  median  19 %  strong 22
+Paula Claßen           full     romantasy  best  45 %  5th  34 %  median  20 %  strong 33
+Antonia Brandt         minimal  herz       best  45 %  5th  34 %  median  14 %  strong 17
+Nora Pohl              minimal  sachbuch   best  45 %  5th  28 %  median  17 %  strong 19
+Rieke Möller           some     gegenwart  best  45 %  5th  31 %  median  16 %  strong 20
+Frauke Friedrichs      some     gegenwart  best  44 %  5th  38 %  median  17 %  strong 18
+Maren Grote            some     sachbuch   best  43 %  5th  31 %  median  20 %  strong 27
+Esther Reuter          full     sachbuch   best  43 %  5th  33 %  median  18 %  strong 28
+Fenja Zander           minimal  romantasy  best  42 %  5th  27 %  median  14 %  strong 20
+Alina Lorenz           full     gegenwart  best  42 %  5th  33 %  median  20 %  strong 18
+Hanna Ostermann        full     krimi      best  42 %  5th  32 %  median  19 %  strong 30
+Birte Martens          some     gegenwart  best  41 %  5th  30 %  median  18 %  strong 25
+Malin Brockmann        full     klassik    best  41 %  5th  29 %  median  18 %  strong 22
+Tanja Friedrichs       some     sachbuch   best  41 %  5th  27 %  median  15 %  strong 17
+Esther Sauer           some     gegenwart  best  41 %  5th  28 %  median  20 %  strong  1
+Merle Kessler          some     krimi      best  41 %  5th  34 %  median  22 %  strong 28
+Miriam Pohl            minimal  gegenwart  best  41 %  5th  31 %  median  19 %  strong 22
+Gesa Friedrichs        full     romantasy  best  40 %  5th  26 %  median  14 %  strong 13
+Selin Kaya             minimal  sachbuch   best  40 %  5th  23 %  median  14 %  strong 10
+Isabel Fink            minimal  gegenwart  best  39 %  5th  29 %  median  14 %  strong 14
+Nele Tietjen           full     krimi      best  39 %  5th  30 %  median  19 %  strong 20
+Theresa Imhoff         full     klassik    best  39 %  5th  26 %  median  13 %  strong 12
+Sophie Sauer           some     krimi      best  39 %  5th  34 %  median  21 %  strong 26
+Franziska Wendt        full     gegenwart  best  39 %  5th  30 %  median  17 %  strong 21
+Esther Tietjen         full     sachbuch   best  39 %  5th  33 %  median  20 %  strong 24
+Carla Fink             some     herz       best  39 %  5th  32 %  median  21 %  strong 27
+Kerstin Claßen         some     klassik    best  39 %  5th  29 %  median  16 %  strong 11
+Gesa Claßen            full     gegenwart  best  38 %  5th  33 %  median  21 %  strong 35
+Ida Schuster           some     klassik    best  38 %  5th  33 %  median  21 %  strong 33
+Carla Heinemann        some     herz       best  38 %  5th  28 %  median  17 %  strong 18
+Zoe Petersen           minimal  romantasy  best  38 %  5th  26 %  median  13 %  strong  7
+Judith Pohl            full     krimi      best  35 %  5th  30 %  median  20 %  strong 18
+Lena Heinemann         minimal  herz       best  35 %  5th  27 %  median  13 %  strong 15
+Miriam Neumann         full     sachbuch   best  35 %  5th  32 %  median  15 %  strong 19
+Ronja Jansen           full     gegenwart  best  33 %  5th  31 %  median  20 %  strong 27
+Lotta Reuter           minimal  krimi      best  33 %  5th  28 %  median  15 %  strong 16
+Maren Pohl             full     gegenwart  best  31 %  5th  29 %  median  16 %  strong 20
+Anna Brockmann         full     romantasy  best  30 %  5th  27 %  median  16 %  strong 23
+Lea Claßen             minimal  gegenwart  best  30 %  5th  25 %  median  15 %  strong  6
+Birte Möller           minimal  herz       best  29 %  5th  23 %  median  19 %  strong 25
+
+## Cold start: by how much she filled in
+full     n=19  avg best 40 %  avg median 18 %  avg members with a strong reason 22.5
+some     n=17  avg best 44 %  avg median 19 %  avg members with a strong reason 21.8
+minimal  n=14  avg best 40 %  avg median 16 %  avg members with a strong reason 16.8
+
+## Sanity: 26 % of everyone's top 3 share her (hidden) reading persona; chance would be ~17 %.
+
+## How often each kind of reason appears (ordered pairs)
+genres      1492  61 %
+weekends     688  28 %
+drinks       330  13 %
+hobbies      242  10 %
+books        238  10 %
+emojis       216  9 %
+hate         196  8 %
+distance     150  6 %
+language     130  5 %
+screens       98  4 %
+sub           70  3 %
+spark         28  1 %
+
+## Best pair: Hannah Haas → Laura Yilmaz, 56 %
+  books     s=0.74 w=5
+  weekends  s=0.80 w=3
+  genres    s=1.00 w=3
+  hate      s=0.00 w=2
+  language  s=1.00 w=1
+  drinks    s=0.67 w=0.5
+  distance  s=0.04 w=1.5
+  age       s=0.56 w=0.5
+  ✦ Ihr liebt beide „Das lyrische Stenogrammheft“.
+  ✦ Ihr wart beide bei „Ein Austen-Herbst im Schwarzwald“.
+  ✦ Ihr lest beide gern Klassiker, Historischer Roman und Literarische Fiktion.
+  ✦ Ihr lest beide mal auf Deutsch, mal auf Englisch.
+  ✦ Beim Lesen trinkt ihr beide am liebsten Tee.
+
+## Lesezirkel candidates (a book ≥3 members love or have on their SuB): 24
+  Ein wenig Leben                          2 lieben es, 4 auf dem SuB
+  Babel                                    1 lieben es, 4 auf dem SuB
+  Die Säulen der Erde                      1 lieben es, 4 auf dem SuB
+  22 Bahnen                                4 lieben es, 0 auf dem SuB
+  Altes Land                               4 lieben es, 0 auf dem SuB
+  Anna Karenina                            0 lieben es, 4 auf dem SuB
+  Der Gesang der Flusskrebse               4 lieben es, 0 auf dem SuB
+  Eine Frage der Chemie                    4 lieben es, 0 auf dem SuB
+  Unsichtbare Frauen                       1 lieben es, 3 auf dem SuB
+  Vom Ende der Einsamkeit                  4 lieben es, 0 auf dem SuB

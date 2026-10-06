@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="proto.css">
+<script src="data.js"></script>
+<script src="proto.js"></script>
+</head>
+<body>
+<script>
+const { M, state, others, avatar, esc, fit, reasons, connection, mount, openSheet, q } = P
+const filter = q.get('filter') ?? 'alle'
+const TOP = 8
+
+mount({
+  notes: {
+    kicker: 'Prototyp A',
+    title: 'Eigener Tab „Leserinnen“',
+    html: `<p>Ein vierter Tab zwischen Karte und Inbox. Oben ein Vorschlag der Woche, darunter die acht, mit denen du am meisten teilst, jeweils mit den Gründen. Alle anderen stehen darunter <b>alphabetisch</b>, damit niemand sieht, dass sie „ganz unten“ steht.</p>
+      <ul><li>Tippen öffnet das Profil-Sheet mit „Was euch verbindet“.</li><li>Die Chips filtern nach Art der Gemeinsamkeit.</li><li>Kosten: ein Tab mehr (vier statt drei), eine neue Liste.</li></ul>`,
+  },
+  tabs: P.TABS.four,
+  active: 'leserinnen',
+  render(screen) {
+    const all = others().filter(({ m }) => connection(state.me, m.id) !== 'connected')
+    const match = ({ p }) => filter === 'alle' || p.r.some(([f]) => f === filter)
+    const weekly = all[0]
+    const top = all.filter(match).filter((x) => filter !== 'alle' || x !== weekly).filter(({ p }) => p.r.some(([f]) => f !== 'spark')).slice(0, TOP)
+    const rest = all.filter((x) => !top.includes(x) && (filter !== 'alle' || x !== weekly)).sort((a, b) => a.m.name.localeCompare(b.m.name))
+    const chips = [['alle', 'Alle'], ['books', 'Gleiche Bücher'], ['weekends', 'Gleiches Wochenende'], ['distance', 'In der Nähe'], ['hate', 'Gleiches „Nicht meins“']]
+
+    screen.innerHTML = `
+      <h1 class="display navtitle">Leserinnen</h1>
+      <div class="chips" style="margin-bottom:16px">${chips.map(([k, l]) => `<button class="chip" aria-pressed="${filter === k}" data-f="${k}">${l}</button>`).join('')}</div>
+
+      ${filter === 'alle' ? `
+      <section class="tile accentTile" data-open="${weekly.m.id}" style="margin-bottom:24px;cursor:pointer">
+        <p class="section" style="color:var(--onAccentSoft)">Diese Woche</p>
+        <div class="row" style="margin-top:10px">${avatar(weekly.m, 56)}<div class="grow"><p class="name big">Lies mal mit ${esc(P.first(weekly.m))}</p><p class="caption muted" style="margin:0">${esc(weekly.m.city)}</p></div></div>
+        <ul class="sparkle label" style="margin-top:12px">${reasons(weekly.p, 2).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+      </section>` : ''}
+
+      <h2 class="section" style="margin:0 0 8px">${filter === 'alle' ? 'Am meisten gemeinsam' : chips.find(([k]) => k === filter)[1]}</h2>
+      <div class="gap-sm">
+        ${top.map(({ m, p }) => `
+          <article class="card" data-open="${m.id}" style="cursor:pointer">
+            <div class="row">${avatar(m, 48)}
+              <div class="grow"><p class="name">${esc(m.name)}</p><p class="caption muted tnum" style="margin:0">${m.age} · ${esc(m.city)}</p></div>
+              ${fit(p) ? `<span class="pill">${esc(fit(p))}</span>` : ''}
+            </div>
+            <ul class="sparkle caption" style="margin-top:10px;color:var(--inkMuted)">${reasons(p, 2).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+          </article>`).join('') || `<p class="body muted">Hier ist noch niemand. Je mehr ihr in eure Profile schreibt, desto mehr findet sich.</p>`}
+      </div>
+
+      <h2 class="section" style="margin:24px 0 8px">Alle Leserinnen</h2>
+      <div class="card" style="padding:4px 16px">
+        ${rest.map(({ m }) => `<div class="row" data-open="${m.id}" style="min-height:56px;cursor:pointer;border-bottom:var(--hair)">${avatar(m, 32)}<span class="label grow">${esc(m.name)}</span><span class="caption faint">${esc(m.city)}</span></div>`).join('')}
+      </div>
+      <p class="caption faint" style="margin:16px 4px 0">Du entscheidest in den Einstellungen, ob du hier vorgeschlagen wirst.</p>`
+
+    screen.querySelectorAll('[data-open]').forEach((el) => (el.onclick = () => openSheet(P.byId[el.dataset.open])))
+    screen.querySelectorAll('[data-f]').forEach((el) => (el.onclick = () => P.setParam('filter', el.dataset.f)))
+  },
+})
+</script>
+</body>
+</html>
