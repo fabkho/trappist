@@ -8,10 +8,9 @@ import { stubGeoapify } from './support/wizard'
 /**
  * The host needs no weekends (SPEC.md §4.2, docs/parity.md): Nina is the host
  * (`accounts.is_host`) and at every weekend, so the wizard and "Profil
- * bearbeiten" show her one line instead of the weekend picker, "Weiter" needs
- * no weekend from her, and wherever her profile is shown, one line stands
- * instead of her weekend chips. That a member still has to pick one is
- * wizard.spec.ts's ("tells her what is missing").
+ * bearbeiten" show her one line instead of her weekends (a member's come
+ * read-only from her invite code, wizard.spec.ts), and wherever her profile is
+ * shown, one line stands instead of her weekend chips.
  *
  * The second flow makes a member of its own the host for its length (one host
  * at most: the seed's Nina steps aside and comes back after it), so this file
@@ -144,6 +143,8 @@ test.describe('the host herself', () => {
     // Profil bearbeiten: the same line, and saving the step needs no weekend.
     await page.goto('/profil/bearbeiten')
     await expect(page.getByTestId('profileEdit.weekends-genre')).toContainText('Alle Wochenenden · Lyrik')
+    // Nothing to redeem: she is at every weekend.
+    await expect(page.getByTestId('profileEdit.weekends')).toHaveCount(0)
     await page.goto('/profil/bearbeiten/weekends-genre')
     await expect(page.getByTestId('wizardWeekends.host')).toBeVisible()
     await expect(page.getByTestId('wizardWeekends.weekend')).toHaveCount(0)
@@ -155,8 +156,9 @@ test.describe('the host herself', () => {
       .toEqual(['lyrik', 'klassiker'])
     await expect(page.getByTestId('profile.refusal')).toHaveCount(0)
 
-    // The Orga's member page (she is an admin) shows the same line.
+    // The Orga's member page (she is an admin) shows the same line, in place of her weekends.
     await page.goto(`/orga/mitglieder/${host.id}`)
-    await expect(page.getByTestId('profile.weekendsHost')).toHaveText(HOST_LINE)
+    await expect(page.getByTestId('orgaMember.weekendsHost')).toHaveText(HOST_LINE)
+    await expect(page.getByTestId('orgaMember.weekendAdd')).toHaveCount(0)
   })
 })

@@ -83,7 +83,7 @@ test('every Weiter is instant while each save takes 2 s, and Fertig waits for al
   test.setTimeout(120_000)
   await stubGeoapify(page)
   const weekend = await createNamedWeekend()
-  const email = await signUpThroughScreens(page, 'e2e-instant')
+  const email = await signUpThroughScreens(page, 'e2e-instant', { weekendId: weekend.id })
   await slowWrites(page, 2_000)
 
   await page.goto('/profil/assistent')
@@ -100,7 +100,7 @@ test('every Weiter is instant while each save takes 2 s, and Fertig waits for al
   await page.getByTestId('wizard.tertiary').click()
 
   await step(page, 'weekends-genre')
-  await page.getByTestId('wizardWeekends.weekend').filter({ hasText: weekend.title }).click()
+  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveText([weekend.title])
   await page.getByTestId('wizardWeekends.genre.krimi-thriller').click()
   waits['weekends-genre'] = await timedNext(page, 'top')
 
@@ -167,7 +167,7 @@ test('offline during steps 2 to 4: she goes on, and it all arrives once she is b
   test.setTimeout(90_000)
   await stubGeoapify(page)
   const weekend = await createNamedWeekend()
-  const email = await signUpThroughScreens(page, 'e2e-offline')
+  const email = await signUpThroughScreens(page, 'e2e-offline', { weekendId: weekend.id })
 
   await page.goto('/profil/assistent')
   await step(page, 'about')
@@ -179,7 +179,7 @@ test('offline during steps 2 to 4: she goes on, and it all arrives once she is b
   await context.setOffline(true)
   await page.getByTestId('wizard.tertiary').click()
   await step(page, 'weekends-genre')
-  await page.getByTestId('wizardWeekends.weekend').filter({ hasText: weekend.title }).click()
+  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveText([weekend.title])
   await page.getByTestId('wizardWeekends.genre.lyrik').click()
   await page.getByTestId('wizard.next').click()
   await step(page, 'top')
@@ -229,7 +229,6 @@ test('a write the server refuses is surfaced with its sentence and the way back'
       },
     ],
   })
-  await createNamedWeekend()
   const email = await signUpThroughScreens(page, 'e2e-refused')
 
   await page.goto('/profil/assistent')
@@ -265,7 +264,7 @@ test('a write the server refuses is surfaced with its sentence and the way back'
 test('a reload mid-wizard keeps what she typed, sent or not', async ({ page }) => {
   await stubGeoapify(page)
   const weekend = await createNamedWeekend()
-  const email = await signUpThroughScreens(page, 'e2e-reload')
+  const email = await signUpThroughScreens(page, 'e2e-reload', { weekendId: weekend.id })
   // Nothing reaches the database in this test: the draft alone has to carry it.
   await page.route('**/rest/v1/**', (route) =>
     route.request().method() === 'GET' ? route.fallback() : route.abort('internetdisconnected'),
@@ -278,16 +277,14 @@ test('a reload mid-wizard keeps what she typed, sent or not', async ({ page }) =
   await step(page, 'photo')
   await page.getByTestId('wizard.tertiary').click()
   await step(page, 'weekends-genre')
-  await page.getByTestId('wizardWeekends.weekend').filter({ hasText: weekend.title }).click()
+  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveText([weekend.title])
   await page.getByTestId('wizardWeekends.genre.romance').click()
 
   // Mid-step, nothing tapped yet: the app is reloaded (or iOS killed it).
   await page.reload()
   await step(page, 'weekends-genre')
   await expect(page.getByTestId('wizardWeekends.genre.romance')).toHaveAttribute('aria-pressed', 'true')
-  await expect(
-    page.getByTestId('wizardWeekends.weekend').filter({ hasText: weekend.title }),
-  ).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveText([weekend.title])
   await page.getByTestId('wizard.next').click()
   await step(page, 'top')
   await page.getByTestId('wizardTop.title').first().fill('Orlando')

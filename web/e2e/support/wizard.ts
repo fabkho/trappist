@@ -18,10 +18,18 @@ import {
 
 // ------------------------------------------------------------------ people
 
-/** A fresh address through the real way in: invite, consent, mailed code. Ends signed in. */
-export async function signUpThroughScreens(page: Page, prefix = 'e2e-wizard'): Promise<string> {
+/**
+ * A fresh address through the real way in: invite, consent, mailed code. Ends
+ * signed in. With `weekendId` the invite code belongs to that weekend, so she
+ * has it from the start; without, the code is one of the Orga's (no weekend).
+ */
+export async function signUpThroughScreens(
+  page: Page,
+  prefix = 'e2e-wizard',
+  { weekendId = null }: { weekendId?: string | null } = {},
+): Promise<string> {
   const email = uniqueEmail(prefix)
-  const invite = await createInviteCode({ maxUses: 1 })
+  const invite = await createInviteCode({ maxUses: 1, weekendId })
 
   await page.goto('/')
   await expect(page).toHaveURL(/\/sign-in$/)
@@ -96,11 +104,11 @@ export async function avatarObject(
 
 // ---------------------------------------------------------------- weekends
 
-/** Takes her weekends away behind her back, the way an organizer's cleanup would. */
-export async function unlinkWeekends(email: string): Promise<void> {
+/** Takes her favourite books away behind her back, so completing finds one missing. */
+export async function dropTopBooks(email: string): Promise<void> {
   await sql(
-    `delete from public.profile_weekends
-      where profile_id = (select id from auth.users where email = $1)`,
+    `delete from public.books
+      where kind = 'top' and profile_id = (select id from auth.users where email = $1)`,
     [email],
   )
 }

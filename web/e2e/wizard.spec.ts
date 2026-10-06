@@ -10,7 +10,7 @@ import {
   signInThroughScreens,
   signUpThroughScreens,
   stubGeoapify,
-  unlinkWeekends,
+  dropTopBooks,
 } from './support/wizard'
 
 /**
@@ -48,7 +48,8 @@ async function fillAbout(page: Page) {
 test('a new member walks every step and her profile is complete', async ({ page }) => {
   const geoapify = await stubGeoapify(page)
   const weekend = await createNamedWeekend()
-  const email = await signUpThroughScreens(page)
+  // Her code belongs to that weekend: she has it before the wizard opens.
+  const email = await signUpThroughScreens(page, 'e2e-wizard', { weekendId: weekend.id })
 
   // The gate's address: it picks up where she is, which is the start.
   await page.goto('/profil/assistent')
@@ -91,7 +92,12 @@ test('a new member walks every step and her profile is complete', async ({ page 
 
   // 3 Wochenenden & Genres: three of them, one of her own, and a fourth tap that only says the limit.
   await step(page, 'weekends-genre')
-  await page.getByTestId('wizardWeekends.weekend').filter({ hasText: weekend.title }).click()
+  // Her weekend, read-only: from her invite code, nothing to tap.
+  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveText([weekend.title])
+  await expect(page.getByTestId('wizardWeekends.weekend').locator('button')).toHaveCount(0)
+  await expect(page.getByTestId('wizardWeekends.source')).toHaveText(
+    'Über deinen Einladungscode. Fehlt eins, trägt die Orga es nach.',
+  )
   await expect(page.getByTestId('wizardWeekends.genreHint')).toHaveText('Bis zu drei')
   await page.getByTestId('wizardWeekends.genre.klassiker').click()
   await page.getByTestId('wizardWeekends.genre.andere').click()
@@ -197,7 +203,7 @@ test('leaving after step 3 resumes on step 4, and a refused completion says what
   page,
 }) => {
   await stubGeoapify(page)
-  const weekend = await createNamedWeekend()
+  // Signed up with a code of the Orga's: no weekend, and none needed.
   const email = await signUpThroughScreens(page, 'e2e-resume')
 
   await page.goto('/profil/assistent')
@@ -210,7 +216,10 @@ test('leaving after step 3 resumes on step 4, and a refused completion says what
   await page.getByTestId('wizard.tertiary').click()
 
   await step(page, 'weekends-genre')
-  await page.getByTestId('wizardWeekends.weekend').filter({ hasText: weekend.title }).click()
+  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveCount(0)
+  await expect(page.getByTestId('wizardWeekends.none')).toHaveText(
+    'Noch kein Wochenende. Später kannst du im Profil den Code deines Wochenendes einlösen, oder die Orga trägt es für dich ein.',
+  )
   await page.getByTestId('wizardWeekends.genre.klassiker').click()
   await page.getByTestId('wizard.next').click()
   await step(page, 'top')
@@ -231,36 +240,33 @@ test('leaving after step 3 resumes on step 4, and a refused completion says what
     'aria-pressed',
     'true',
   )
-  await expect(
-    page.getByTestId('wizardWeekends.weekend').filter({ hasText: weekend.title }),
-  ).toHaveAttribute('aria-pressed', 'true')
 
   // Steps ahead of where she is cannot be jumped to.
   await page.goto('/profil/assistent/bio')
   await step(page, 'top')
 
-  // On to the end; meanwhile her weekend link is gone (an organizer cleaned up). The
+  // On to the end; meanwhile her favourite book is gone (another phone emptied it). The
   // database refuses to complete and the last step says what is missing.
   await page.getByTestId('wizardTop.title').first().fill('Middlemarch')
   await page.getByTestId('wizard.next').click()
   await step(page, 'hate')
   await page.getByTestId('wizard.tertiary').click()
   await step(page, 'bio')
-  await unlinkWeekends(email)
+  await expect.poll(() => booksOf(email, 'top')).toEqual(['Middlemarch'])
+  await dropTopBooks(email)
   await page.getByTestId('wizard.tertiary').click()
   await expect(page.getByTestId('wizard.missingSentence')).toHaveText(
-    'Für dein Profil fehlt noch: mindestens ein Wochenende.',
+    'Für dein Profil fehlt noch: mindestens ein Lieblingsbuch.',
   )
   await step(page, 'bio')
   expect((await profileOf(email)).completed_at).toBeNull()
-  await page.getByTestId('wizard.missing.weekends').click()
-  await step(page, 'weekends-genre')
+  await page.getByTestId('wizard.missing.top_books').click()
+  await step(page, 'top')
   await expect(page.getByTestId('wizard.missing')).toHaveCount(0)
 })
 
 test('an empty required step says what is missing and stays', async ({ page }) => {
   await stubGeoapify(page)
-  await createNamedWeekend()
   await signUpThroughScreens(page, 'e2e-invalid')
 
   // Edit mode is for complete profiles; she is sent to finish the wizard.
@@ -289,19 +295,16 @@ test('an empty required step says what is missing and stays', async ({ page }) =
   await step(page, 'photo')
   await page.getByTestId('wizard.tertiary').click()
 
-  // Nothing chosen: both questions say so. "Andere" without her word is the database's to refuse.
+  // No genre: the question says so (her weekends are not asked: they come from codes).
+  // "Andere" without her word is the database's to refuse.
   await step(page, 'weekends-genre')
   await page.getByTestId('wizard.next').click()
-  await expect(page.getByTestId('wizardWeekends.weekendsError')).toHaveText(
-    'Wähle mindestens ein Wochenende aus.',
-  )
   await expect(page.getByTestId('wizardWeekends.genreError')).toHaveText(
     'Bitte wähle mindestens ein Genre aus.',
   )
   await step(page, 'weekends-genre')
   await page.getByTestId('wizardWeekends.genre.andere').click()
   await expect(page.getByTestId('wizardWeekends.genreError')).toHaveCount(0)
-  await page.getByTestId('wizardWeekends.weekend').first().click()
   await page.getByTestId('wizard.next').click()
   await expect(page.getByTestId('wizardWeekends.otherError')).toHaveText(
     'Bitte schreib dazu, welches Genre du meinst.',
@@ -309,14 +312,6 @@ test('an empty required step says what is missing and stays', async ({ page }) =
   await step(page, 'weekends-genre')
   await page.getByTestId('wizardWeekends.genre.andere').click()
   await page.getByTestId('wizardWeekends.genre.lyrik').click()
-  await page.getByTestId('wizardWeekends.weekend').first().click()
-  await page.getByTestId('wizard.next').click()
-  await expect(page.getByTestId('wizardWeekends.weekendsError')).toHaveText(
-    'Wähle mindestens ein Wochenende aus.',
-  )
-  await step(page, 'weekends-genre')
-  await page.getByTestId('wizardWeekends.weekend').first().click()
-  await expect(page.getByTestId('wizardWeekends.weekendsError')).toHaveCount(0)
   await page.getByTestId('wizard.next').click()
 
   // An empty top list.
@@ -396,17 +391,10 @@ test('a complete member edits a section and the minimums still hold', async ({ p
   await page.goto('/profil/bearbeiten')
   await expect(page.getByTestId('profileEdit.weekends-genre')).toContainText('Lyrik, Romance, Sachbuch')
 
-  // Weekends: the last one cannot be taken away. Refused later, the profile keeps it.
+  // Weekends: hers, read-only, nothing to take away here.
   await page.goto('/profil/bearbeiten/weekends-genre')
-  await page.locator('[data-testid="wizardWeekends.weekend"][aria-pressed="true"]').click()
-  await page.getByTestId('wizard.next').click()
-  await expect(page).toHaveURL(/\/profil$/)
-  await expect(page.getByTestId('profile.refusalSentence')).toHaveText(
-    'Mindestens ein Wochenende gehört zu deinem Profil.',
-  )
-  await expect(page.getByTestId('profile.refusalGo')).toHaveText('Zu „Wochenenden & Genres“')
-  await page.getByTestId('profile.refusalDismiss').click()
-  await expect(page.getByTestId('profile.refusal')).toHaveCount(0)
+  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveCount(1)
+  await expect(page.getByTestId('wizardWeekends.weekend').locator('button')).toHaveCount(0)
 
   // Name: neither can a required field be emptied.
   await page.goto('/profil/bearbeiten/about')
