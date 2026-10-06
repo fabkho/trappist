@@ -19,6 +19,7 @@ Einen Datenschutzbeauftragten gibt es nicht; dazu sind wir nicht verpflichtet. B
 - **Dein Profil:** dein Name, dein Geburtsdatum (die anderen Mitglieder sehen nur dein Alter), deine Stadt mit ihrem Mittelpunkt, deine Wochenenden, deine Lieblingsgenres, deine Bücher, dein Text „Über mich“ und, wenn du eins hochlädst, dein Foto.
 - **„Mehr über dich“, alles freiwillig:** deine Top 3 Serien und Filme, deine SuB-Leichen (Bücher, die zu lange ungelesen rumliegen), deine Lesesprache, dein Drink der Wahl, deine Lieblings-Emojis, deine Hobbys und, wenn du sie einträgst, dein Instagram-Name und dein Name bei Goodreads oder READO.
 - **Verbindungen und Nachrichten:** wen du angefragt hast und wer dich, wer verbunden ist, eure Nachrichten und wann sie gelesen wurden.
+- **Fotos und GIFs in Chats:** Fotos, die du aus deiner Galerie schickst, und GIFs, die du im GIF-Auswahlfenster wählst, mit ihrer Größe in Pixeln. Ein Foto verkleinert die App schon auf deinem Gerät (höchstens 1600 Pixel an der langen Seite) und speichert es neu, dabei fallen alle Metadaten weg: Ort, Kamera, Aufnahmezeit. Ein gewähltes GIF kopieren wir zu uns, damit die andere es nur von uns lädt.
 - **Deine Telefonnummer**, nur wenn du sie in einem Chat teilst. Sie steht nie in deinem Profil.
 - **Sicherheit:** wen du blockiert hast, und Meldungen, die du über andere Mitglieder schickst.
 - **Deine Benachrichtigungs-Einstellungen** und, wenn du Push-Benachrichtigungen einschaltest, für jedes Gerät seine Push-Adresse (unten).
@@ -33,7 +34,7 @@ Wir verarbeiten deine Daten, damit die App funktioniert: damit du dich anmelden 
 
 - **Andere Mitglieder** sehen dein Profil erst, wenn ihr eigenes vollständig ist. Sie sehen dein Alter statt deines Geburtsdatums, nie deine E-Mail-Adresse.
 - **Deinen Instagram-Namen und deinen Goodreads- oder READO-Namen** sehen nur Mitglieder, mit denen du verbunden bist, nie auf der Karte und nie andere Mitglieder. Blockiert ihr euch, sind sie weg.
-- **Nachrichten** lesen nur ihr beide. Eine geteilte Nummer sieht nur das Mitglied, mit dem du sie teilst.
+- **Nachrichten** lesen nur ihr beide, auch Fotos und GIFs: Sie liegen in einem nicht öffentlichen Speicher, den nur die zwei Mitglieder eines Chats lesen können, und die App zeigt sie über Links, die nach 15 Minuten ablaufen. Nach einer Sperre oder einer Blockierung sind sie für niemanden mehr abrufbar. Eine geteilte Nummer sieht nur das Mitglied, mit dem du sie teilst.
 - **Die Orga** (Nina Gülpen und der technische Betreuer) sieht in der App, was sie für die Gemeinschaft braucht: deine E-Mail-Adresse, dein Geburtsdatum (für die Geburtstage), wann und mit welchem Einladungscode du dazugekommen bist, wann du der Datenschutzerklärung zugestimmt hast, dein Profil (mit „Mehr über dich“, auch Instagram und Goodreads/READO) und ob es vollständig ist, und Meldungen über Mitglieder. Deine Nachrichten (außer denen an sie selbst), deine Telefonnummer und deine Benachrichtigungs-Einstellungen sieht sie nicht.
 - **Die Gastgeberin** (Nina Gülpen) kann dir auch ohne Verbindung schreiben, zum Beispiel zum Geburtstag.
 - **Der technische Betreuer** kann technisch auf die Datenbank zugreifen. Er sieht deine Daten nur, soweit es für den Betrieb, eine Fehlerbehebung oder die Sicherheit der App nötig ist, und gibt sie nicht weiter.
@@ -51,6 +52,7 @@ Die App selbst liegt bei **Cloudflare Pages** (Cloudflare, Inc., San Francisco, 
 
 - **Ortssuche (Geoapify):** Wenn du im Profil deine Stadt suchst, geht das, was du tippst, an Geoapify. Betreiber ist KEPTAGO LTD in Paphos, Zypern (EU). Geoapify speichert nach eigener Angabe für jede Anfrage den Inhalt der Anfrage, die Kopfzeilen deines Browsers, deine IP-Adresse und die Uhrzeit, in der Regel höchstens 24 Stunden, und betreibt seine Server bei Hetzner in EU-Rechenzentren. Für die Auslieferung nutzt Geoapify nach eigener Angabe Cloudflare. Deinen Namen und dein Konto schickt die App nicht mit. Andere Suchdienste fragt die App nicht.
 - **Kartenbilder (OpenFreeMap):** Die Karte lädt ihre Kacheln von OpenFreeMap (Hyperknot Software Kft., Ungarn, EU). Dabei geht eine Anfrage von deinem Gerät dorthin, und die angefragten Kacheln verraten ungefähr, welchen Kartenausschnitt du ansiehst. OpenFreeMap speichert nach eigener Angabe in seinen gewöhnlichen Protokollen keine IP-Adressen, nur Browser-Typ, Betriebssystem, die verweisende Seite und die Uhrzeit; bei einem Angriff oder Missbrauch kann es IP-Adressen bis zu 30 Tage lang protokollieren. Als Auslieferungsnetz nutzt OpenFreeMap möglicherweise Cloudflare. Welche Mitglieder auf der Karte stehen, erfährt OpenFreeMap nicht.
+- **GIFs (GIPHY):** Die GIF-Suche im Chat benutzt GIPHY (GIPHY, Inc., New York, USA, ein Unternehmen der Shutterstock-Gruppe). Dein Gerät spricht dabei nie mit GIPHY: Die Suche, die Vorschaubilder und das gewählte GIF laufen über unseren Server bei Supabase. An GIPHY gehen nur deine Suchwörter, von unserem Server aus, ohne deine IP-Adresse, deinen Namen oder dein Konto; GIPHY sieht die Adresse unseres Servers. Das GIF, das du schickst, kopieren wir in unseren Speicher; die andere lädt es nur von dort. Gezeigt werden nur GIFs, die GIPHY als „PG“ einstuft.
 - **Schriften** sind in der App enthalten und werden nicht von fremden Servern geladen.
 
 ## Push-Benachrichtigungen
@@ -75,13 +77,13 @@ Die App benutzt keine Analyse-Werkzeuge, keine Werbe-Cookies und kein Tracking. 
 
 ## Wie lange wir Daten speichern
 
-Solange du dein Konto hast. Löschst du es, löschen wir dein Konto, dein Profil, dein Foto, deine Bücher, Verbindungen, Anfragen, Sperren, deine Telefonnummer, deine Einstellungen und die Push-Adressen deiner Geräte sofort. Deine Nachrichten bleiben bei den Mitgliedern, denen du geschrieben hast, ohne deinen Namen: Dort steht dann „Gelöschtes Mitglied“. Eine Nummer, die du geteilt hast, wird entfernt. Meldungen, die du geschickt hast, bleiben ohne deinen Namen für die Orga erhalten. Wurde dein Konto gesperrt, bleibt deine E-Mail-Adresse auch nach dem Löschen auf einer Sperrliste, damit sie sich nicht neu anmelden kann, und die Sperre steht mit deinem Namen im Protokoll der Orga. Eine angefangene Anmeldung, die nie bestätigt wurde, löschen wir nach einem Tag.
+Solange du dein Konto hast. Löschst du es, löschen wir dein Konto, dein Profil, dein Foto, deine Bücher, Verbindungen, Anfragen, Sperren, deine Telefonnummer, deine Einstellungen und die Push-Adressen deiner Geräte sofort. Deine Nachrichten bleiben bei den Mitgliedern, denen du geschrieben hast, ohne deinen Namen: Dort steht dann „Gelöschtes Mitglied“. Eine Nummer, die du geteilt hast, wird entfernt, ebenso deine Fotos und GIFs: An ihrer Stelle steht dann „Foto entfernt“ oder „GIF entfernt“. Meldungen, die du geschickt hast, bleiben ohne deinen Namen für die Orga erhalten. Wurde dein Konto gesperrt, bleibt deine E-Mail-Adresse auch nach dem Löschen auf einer Sperrliste, damit sie sich nicht neu anmelden kann, und die Sperre steht mit deinem Namen im Protokoll der Orga. Eine angefangene Anmeldung, die nie bestätigt wurde, löschen wir nach einem Tag.
 
 ## Deine Rechte
 
 Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch (Art. 15 bis 21 DSGVO). Eine Einwilligung kannst du jederzeit widerrufen. Vieles davon geht direkt in der App:
 
-- **Daten ansehen und mitnehmen:** Einstellungen → „Meine Daten exportieren“ lädt alles, was die App über dich speichert, als JSON-Datei herunter.
+- **Daten ansehen und mitnehmen:** Einstellungen → „Meine Daten exportieren“ lädt alles, was die App über dich speichert, als JSON-Datei herunter. Fotos und GIFs stehen darin mit ihrem Speicherort, nicht als Bild.
 - **Ändern:** Profil → „Bearbeiten“.
 - **Löschen:** Einstellungen → „Konto löschen“. Das geht sofort und lässt sich nicht rückgängig machen.
 

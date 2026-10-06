@@ -19,7 +19,26 @@ import { clockTime } from './timeline'
 // line, #21) stands on her side as before; the first of a run is signed
 // "Gelöschtes Mitglied" above the bubble (`signed`, the thread decides).
 const props = defineProps<{ item: ChatItem; read: boolean; fresh: boolean; signed?: boolean }>()
-const emit = defineEmits<{ retry: [key: string] }>()
+const emit = defineEmits<{ retry: [key: string]; open: [item: ChatItem] }>()
+
+// A picture keeps its shape before it loads: as wide as 70 % of the thread or
+// as wide as its shape allows at 20 rem high, whichever is less.
+const mediaStyle = computed(() => {
+  const m = props.item.media
+  if (!m) return undefined
+  const ratio = m.width / m.height
+  return { aspectRatio: `${m.width} / ${m.height}`, width: `min(70vw, calc(20rem * ${ratio.toFixed(4)}))` }
+})
+const mediaLabel = computed(() =>
+  props.item.media?.kind === 'gif' ? chat.media.gif(props.item.mine) : chat.media.photo(props.item.mine),
+)
+const broken = ref(false)
+watch(() => props.item.media?.url, () => (broken.value = false))
+
+function tapMedia() {
+  if (failed.value) return emit('retry', props.item.key)
+  if (props.item.media?.url && !broken.value) emit('open', props.item)
+}
 
 const departed = computed(() => isFromDeletedMember(props.item))
 const at = computed(() => new Date(props.item.createdAt))
@@ -97,6 +116,40 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
       @contextmenu.prevent
     >
       <ChatPhoneCard v-if="item.kind === 'phone_share'" :number="item.body" :mine="item.mine" />
+      <!-- A picture: gone with its sender, or the image (tap: full screen). -->
+      <p
+        v-else-if="item.kind === 'media' && item.media?.removed"
+        class="rounded-bubble border-(length:--stroke-hairline) border-outline/60 px-md py-sm text-caption text-ink-faint italic"
+        data-testid="chat.mediaRemoved"
+      >
+        {{ item.media.kind === 'gif' ? chat.media.gifRemoved : chat.media.photoRemoved }}
+      </p>
+      <button
+        v-else-if="item.kind === 'media' && item.media"
+        type="button"
+        class="relative block overflow-hidden rounded-bubble bg-surface-high focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        :class="item.mine ? 'rounded-br-(--spacing-xs)' : 'rounded-bl-(--spacing-xs)'"
+        :style="mediaStyle"
+        :aria-label="`${mediaLabel}. ${chat.media.open}`"
+        data-testid="chat.media"
+        :data-media-kind="item.media.kind"
+        :data-loaded="(!!item.media.url && !broken) || undefined"
+        @click.stop="tapMedia"
+      >
+        <img
+          v-if="item.media.url && !broken"
+          :src="item.media.url"
+          :alt="mediaLabel"
+          class="size-full object-cover"
+          draggable="false"
+          data-testid="chat.mediaImage"
+          @error="broken = true"
+        />
+        <span v-else-if="broken" class="flex size-full items-center justify-center px-sm text-center text-caption text-ink-faint">
+          {{ chat.media.unavailable }}
+        </span>
+        <span v-else class="sr-only" role="status">{{ chat.media.loading }}</span>
+      </button>
       <p
         v-else
         class="rounded-bubble px-md py-sm text-body break-words whitespace-pre-wrap"

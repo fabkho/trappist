@@ -10,11 +10,16 @@
 
 export type PushKind = 'message' | 'request' | 'accept'
 
+/** A message with a picture (photo or GIF): the push names it instead of "hat dir geschrieben". */
+export type PushMedia = 'image' | 'gif'
+
 /** One event as `push_delivery()` hands it to the function. */
 export type Delivery = {
   id: string
   kind: PushKind
   conversation_id: string | null
+  /** A message with a picture; null (or absent from an older database) for anything else. */
+  media?: PushMedia | null
   wanted: boolean
   actor_first_name: string | null
   subscriptions: { id: string; endpoint: string; p256dh: string; auth: string }[]
@@ -40,20 +45,29 @@ export const PUSH_COPY: Record<PushKind, { title: string; body: (name: string) =
   accept: { title: 'Anfrage angenommen', body: (name) => `${name} hat deine Anfrage angenommen.` },
 }
 
+/** A message that is a picture: what it was, never the picture. */
+export const PUSH_MEDIA_COPY: Record<PushMedia, (name: string) => string> = {
+  image: (name) => `${name} hat dir ein Foto geschickt.`,
+  gif: (name) => `${name} hat dir ein GIF geschickt.`,
+}
+
 /**
  * The notification for one event. A message and an accept open the chat
  * (`/inbox/<conversation id>`, the app's route) and share one tag per
  * conversation, so a second message replaces the first; a request opens the
  * inbox, and the newest request replaces an older one.
  */
-export function buildPayload(d: Pick<Delivery, 'kind' | 'conversation_id' | 'actor_first_name'>): PushPayload {
+export function buildPayload(
+  d: Pick<Delivery, 'kind' | 'conversation_id' | 'actor_first_name'> & { media?: PushMedia | null },
+): PushPayload {
   const name = d.actor_first_name?.trim() || SOMEBODY
   const copy = PUSH_COPY[d.kind]
   const chat = d.kind !== 'request' && d.conversation_id ? d.conversation_id : null
+  const media = d.kind === 'message' && d.media ? PUSH_MEDIA_COPY[d.media] : null
   return {
     kind: d.kind,
     title: copy.title,
-    body: copy.body(name),
+    body: media ? media(name) : copy.body(name),
     url: chat ? `/inbox/${chat}` : '/inbox',
     tag: chat ? `chat:${chat}` : d.kind,
   }

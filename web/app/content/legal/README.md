@@ -53,6 +53,23 @@ Each statement was read on the provider's own page.
   All account data, email metadata and logs are stored in the US regardless of sending region
   (https://resend.com/docs/dashboard/domains/regions). Email and log data are kept 30 days
   (https://resend.com/security/gdpr).
+- **GIPHY** (the chat's GIF search, owner's decision, checked 2026-10-06): the privacy policy
+  (https://support.giphy.com/hc/en-us/articles/360032872931-GIPHY-Privacy-Policy) and the user
+  terms (https://support.giphy.com/hc/en-us/articles/360020027752-GIPHY-User-Terms-of-Service) name
+  **Giphy, Inc.**; the API terms
+  (https://support.giphy.com/hc/en-us/articles/360028134111-GIPHY-API-Terms-of-Service) ask for the
+  "Powered by GIPHY" mark where the API is used (the official marks:
+  https://media.giphy.com/giphy-attribution-marks.zip, linked from https://developers.giphy.com/docs/api/;
+  `web/public/powered-by-giphy.png` is `Poweredby_640px-White_HorizText.png` from it). GIPHY, Inc. is a
+  wholly-owned subsidiary of **Shutterstock, Inc.** (New York) since 23 June 2023 (Shutterstock's 8-K/A,
+  https://www.sec.gov/Archives/edgar/data/1549346/000154934623000035/sstk-20230830.htm; GIPHY's own
+  press release of 29 Oct 2024 says so too). giphy.com's support pages answered 403 to a direct fetch;
+  the entity and wording above come from their indexed text, worth a look in a browser before the
+  next change. What reaches GIPHY: only the search words (and the ids of GIFs whose previews or file
+  are fetched), from the Edge Function's server, never a member's IP, token or account; the GIPHY
+  docs say trending "must be made from the client side", which this design deliberately does not do
+  (a privacy decision; mention it when applying for the production key). No DPA: GIPHY receives no
+  personal data of members.
 - **Cloudflare** (Pages, hosting): Cloudflare, Inc., 101 Townsend Street, San Francisco, USA, the
   data importer in its customer DPA (https://www.cloudflare.com/cloudflare-customer-dpa/), which
   covers self-serve plans; EU-U.S. DPF certified (https://www.cloudflare.com/privacypolicy/), the DPA

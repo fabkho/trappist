@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { MESSAGE_MAX } from '~/data/chat'
+import { PHOTO_ACCEPT } from '~/data/chatPhoto'
 import { chat } from '~/copy/chat'
 
-// The composer (prototype "Inbox · Chat"): the one quick action of the chat,
-// "Nummer teilen", as a quiet chip above the field; the field grows with what
+// The composer (prototype "Inbox · Chat"): the chat's quick actions as quiet
+// chips above the field — "Foto" (her gallery: the phone's own picker), "GIF"
+// (our GIF picker; keyboard GIFs cannot work, Chrome on Android refuses
+// inserting images from the keyboard into a web page) and "Nummer teilen"; the field grows with what
 // she writes up to five lines, then scrolls; the send button is the accent
 // circle. Sending never waits: the store shows the message at once.
 //
@@ -11,7 +14,16 @@ import { chat } from '~/copy/chat'
 // a phone it is a new line, and the button sends. A tap on the button keeps the
 // keyboard up (the field keeps the focus), so she can write the next one.
 const text = defineModel<string>({ required: true })
-const emit = defineEmits<{ send: []; sharePhone: [] }>()
+const emit = defineEmits<{ send: []; sharePhone: []; photo: [file: File]; gif: [] }>()
+
+const picker = ref<HTMLInputElement | null>(null)
+function picked(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  // The same photo may be picked again later.
+  input.value = ''
+  if (file) emit('photo', file)
+}
 
 const field = ref<HTMLTextAreaElement | null>(null)
 const canSend = computed(() => text.value.trim().length > 0)
@@ -64,17 +76,52 @@ defineExpose({ focus: () => field.value?.focus() })
     data-testid="chat.composer"
   >
     <div class="mx-auto max-w-(--size-max-content)">
-      <button
-        type="button"
-        class="mb-sm flex min-h-(--size-touch) items-center"
-        data-testid="chat.sharePhone"
-        @click="emit('sharePhone')"
-      >
-        <span class="flex items-center gap-xs rounded-pill bg-surface-low px-sm py-xs text-caption font-medium text-ink-muted">
-          <ChatIcon name="phone" size="xs" />
-          {{ chat.composer.sharePhone }}
-        </span>
-      </button>
+      <div class="mb-sm flex flex-wrap items-center gap-xs">
+        <button
+          type="button"
+          class="flex min-h-(--size-touch) items-center"
+          :aria-label="chat.composer.photoLabel"
+          data-testid="chat.photo"
+          @click="picker?.click()"
+        >
+          <span class="flex items-center gap-xs rounded-pill bg-surface-low px-sm py-xs text-caption font-medium text-ink-muted">
+            <ChatIcon name="photo" size="xs" />
+            {{ chat.composer.photo }}
+          </span>
+        </button>
+        <input
+          ref="picker"
+          type="file"
+          :accept="PHOTO_ACCEPT"
+          class="sr-only"
+          tabindex="-1"
+          aria-hidden="true"
+          data-testid="chat.photoInput"
+          @change="picked"
+        />
+        <button
+          type="button"
+          class="flex min-h-(--size-touch) items-center"
+          :aria-label="chat.composer.gifLabel"
+          data-testid="chat.gifButton"
+          @click="emit('gif')"
+        >
+          <span class="flex items-center rounded-pill bg-surface-low px-sm py-xs text-caption font-semibold text-ink-muted">
+            {{ chat.composer.gif }}
+          </span>
+        </button>
+        <button
+          type="button"
+          class="flex min-h-(--size-touch) items-center"
+          data-testid="chat.sharePhone"
+          @click="emit('sharePhone')"
+        >
+          <span class="flex items-center gap-xs rounded-pill bg-surface-low px-sm py-xs text-caption font-medium text-ink-muted">
+            <ChatIcon name="phone" size="xs" />
+            {{ chat.composer.sharePhone }}
+          </span>
+        </button>
+      </div>
 
       <form class="flex items-end gap-sm" @submit.prevent="submit">
         <label for="chat-input" class="sr-only">{{ chat.composer.label }}</label>

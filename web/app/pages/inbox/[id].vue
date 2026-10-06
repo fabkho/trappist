@@ -2,6 +2,7 @@
 import { chat } from '~/copy/chat'
 import { member as memberCopy } from '~/copy/member'
 import { timeline, type TimelineRow } from '~/components/chat/timeline'
+import type { GifItem } from '~/data/chat'
 import { useChatStore, type ChatItem } from '~/stores/chat'
 
 // One conversation (#16, #17; prototype "Inbox · Chat"; docs/parity.md, Chat).
@@ -162,6 +163,40 @@ function send() {
 }
 
 const phoneOpen = ref(false)
+
+// ------------------------------------------------------- photos and GIFs
+
+const gifOpen = ref(false)
+/** Why a picked photo could not be sent (shown over the composer until the next try). */
+const mediaError = ref<string | null>(null)
+
+async function sendPhoto(file: File) {
+  mediaError.value = null
+  mediaError.value = await store.sendPhoto(file)
+}
+
+function openGifs() {
+  mediaError.value = null
+  gifOpen.value = true
+}
+
+function sendGif(gif: GifItem, preview: string | null) {
+  store.sendGif(gif, preview)
+}
+
+// Her own picture sent: the thread goes to the newest.
+watch(
+  () => store.sentAt,
+  () => {
+    stick = true
+    void nextTick(toBottom)
+  },
+)
+
+const viewing = ref<ChatItem | null>(null)
+const viewingLabel = computed(() =>
+  viewing.value?.media?.kind === 'gif' ? chat.media.gif(viewing.value.mine) : chat.media.photo(!!viewing.value?.mine),
+)
 </script>
 
 <template>
@@ -281,6 +316,7 @@ const phoneOpen = ref(false)
               :fresh="store.fresh.has(row.key)"
               :signed="!follows(index)"
               @retry="store.retry"
+              @open="viewing = $event"
             />
           </li>
         </template>
@@ -297,14 +333,27 @@ const phoneOpen = ref(false)
         {{ chat.departed.readOnly }}
       </p>
     </footer>
-    <ChatComposer
-      v-else-if="store.status === 'ready'"
-      v-model="draft"
-      @send="send"
-      @share-phone="phoneOpen = true"
-    />
+    <template v-else-if="store.status === 'ready'">
+      <p
+        v-if="mediaError"
+        class="shrink-0 bg-surface px-md pt-sm text-center text-caption text-error"
+        role="alert"
+        data-testid="chat.mediaError"
+      >
+        {{ mediaError }}
+      </p>
+      <ChatComposer
+        v-model="draft"
+        @send="send"
+        @share-phone="phoneOpen = true"
+        @photo="sendPhoto"
+        @gif="openGifs"
+      />
+    </template>
 
     <ChatPhoneSheet v-model:open="phoneOpen" />
+    <ChatGifPicker v-model:open="gifOpen" @pick="sendGif" />
+    <ChatMediaViewer :url="viewing?.media?.url ?? null" :label="viewingLabel" @close="viewing = null" />
     <MemberSheetHost />
   </div>
 </template>

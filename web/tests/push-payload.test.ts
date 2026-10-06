@@ -27,6 +27,25 @@ describe('the payload', () => {
     })
   })
 
+  it('a photo or a GIF: what it was, never the picture, the chat', () => {
+    expect(buildPayload({ kind: 'message', conversation_id: CONV, actor_first_name: 'Ida', media: 'image' })).toMatchObject({
+      title: 'Neue Nachricht',
+      body: 'Ida hat dir ein Foto geschickt.',
+      url: `/inbox/${CONV}`,
+      tag: `chat:${CONV}`,
+    })
+    expect(buildPayload({ kind: 'message', conversation_id: CONV, actor_first_name: 'Ida', media: 'gif' }).body).toBe(
+      'Ida hat dir ein GIF geschickt.',
+    )
+    expect(buildPayload({ kind: 'message', conversation_id: CONV, actor_first_name: null, media: 'gif' }).body).toBe(
+      'Ein Mitglied hat dir ein GIF geschickt.',
+    )
+    // Only a message has a picture.
+    expect(buildPayload({ kind: 'accept', conversation_id: CONV, actor_first_name: 'Ida', media: 'gif' }).body).toBe(
+      'Ida hat deine Anfrage angenommen.',
+    )
+  })
+
   it('a request: the inbox, and the newest request replaces an older one', () => {
     expect(buildPayload({ kind: 'request', conversation_id: null, actor_first_name: 'Mia' })).toEqual({
       kind: 'request',

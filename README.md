@@ -60,6 +60,28 @@ file is skipped and says so. For the app, put the public key in `web/.env` as `N
 its private half was never committed) and stand in for the browser's push side. A real phone needs HTTPS: test
 on a Pages preview against production, see below.
 
+### GIFs locally
+
+The GIF picker needs the Edge Function `gifs` served. `functions serve` serves `push` too, so one secrets
+file covers both: the push lines above plus the GIPHY ones. For the tests, point it at the stub
+`tests/gifs.test.ts` starts on port 54398 while it runs:
+
+```sh
+cp /tmp/trappist-push-local-secrets /tmp/trappist-media-local-secrets
+cat >> /tmp/trappist-media-local-secrets <<'SECRETS'
+GIPHY_API_KEY=local-test-key
+GIPHY_API_BASE=http://host.docker.internal:54398
+GIPHY_MEDIA_BASE=http://host.docker.internal:54398
+SECRETS
+supabase functions serve --env-file /tmp/trappist-media-local-secrets
+```
+
+With that served, `pnpm test` runs `tests/gifs.test.ts` against it (search, preview, send, the refusals);
+without it that part is skipped and says so. To browse real GIFs in the app instead, use your own beta key
+and leave out the two `_BASE` lines. The Playwright flow (`e2e/chat-media.spec.ts`) stubs the function in the
+browser and needs nothing served. `supabase functions serve` takes the place of the stack's own
+edge-runtime container; after stopping it, `supabase start` brings that back.
+
 ### Design tokens
 
 `design/tokens.json` is the single source for colors, spacing, radii, type and motion. After editing
@@ -174,6 +196,20 @@ nothing; they can be done in any order, push works once all are in:
 7. Test on a real iPhone (the app installed from the home screen, iOS 16.4+) and an Android phone: Einstellungen →
    "Benachrichtigungen aktivieren", then have a second account write, ask and accept. `select kind, sent_at, error
    from push_events order by created_at desc limit 10` shows what was sent.
+
+**Production: enabling GIFs.** The chat's GIF picker asks our Edge Function `gifs`, never GIPHY directly.
+Until it is deployed with a key the picker says GIPHY is not answering; photos work without it.
+
+1. Get a GIPHY API key (https://developers.giphy.com/dashboard/, an "API" app, not the SDK). A new key is a beta
+   key (limited requests an hour); apply for a production key from the dashboard once the picker runs, with
+   screenshots showing the "Powered by GIPHY" mark. Mention that searches and trending go through our server
+   on purpose (privacy), not from the client as GIPHY's docs suggest.
+2. `supabase secrets set --project-ref mtgmjgogkmjhsdzsuegl GIPHY_API_KEY=…` (you type it; not in the repo).
+3. `supabase db push` (the migration `20270112120000_chat_media.sql`: the `chat-media` bucket, its policies,
+   `send_media`).
+4. `supabase functions deploy gifs --project-ref mtgmjgogkmjhsdzsuegl` (`verify_jwt = true` from
+   `supabase/config.toml`; the function also checks that she is a member and not banned).
+5. On a phone: open a chat → "GIF", search, send; the other side sees it, the inbox says "GIF".
 
 **Migrations** are pushed by hand, never by CI, and never with the seed:
 

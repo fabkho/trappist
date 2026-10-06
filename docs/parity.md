@@ -534,6 +534,40 @@ findest du in der Inbox." and "Zur Inbox"; no composer · could not be loaded �
 Zeichen lang sein." (the field stops at 2000) · rate limit "Du hast gerade sehr viele Nachrichten geschickt. Bitte
 warte einen Moment." (30 a minute, texts and numbers together) · "Die Nachricht konnte nicht gesendet werden. Bitte
 versuch es noch einmal." · offline/expired session: the profile layer's sentences, waited out.
+Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatMessage.vue`, `ChatMediaViewer.vue`,
+`data/chatPhoto.ts`, `data/chat.ts`; server: `supabase/functions/gifs/`):
+- Composer chips, before "Nummer teilen": "Foto" (photo icon; label "Foto aus deiner Galerie schicken") opens the
+  gallery (`accept` JPEG, PNG, WebP, GIF; on iOS the system picker, which hands HEIC photos over as JPEG) and "GIF"
+  (label "GIF suchen und schicken") opens the picker. Part of the composer, so gone with it when she has left.
+- A photo is scaled on the device to at most 1600 px on the long side and re-encoded as JPEG (quality 0.86, 0.78,
+  0.68, then 80 % smaller, until ≤ 2 MB), its metadata dropped; a gallery GIF ≤ 2 MB is sent as it is. Refused
+  before anything is sent, in a line in `error` over the composer (`chat.mediaError`): "Bitte wähle ein Foto (JPEG, PNG, WebP) oder ein GIF." ·
+  "Dieses Bild können wir nicht öffnen. Bitte wähle ein anderes." · "Das Bild ist zu groß. Bitte wähle ein kleineres."
+- The GIF picker is a sheet (vaul) over the chat: title "GIF schicken" (Lora italic) and a close "×" ("Schließen"); a
+  search field ("GIFs suchen", placeholder "Suchen, z. B. Freude", clear button); empty: "Gerade beliebt" (trending),
+  typing: "Zu „Freude“" after 400 ms of quiet; two columns of previews in their own proportions (radius `md`,
+  `surfaceHigh` until loaded); "Mehr laden" at the end while there are more (12 a page); none: "Kein GIF zu „…“.";
+  failed: the sentence in a banner and "Erneut laden"; at the bottom, always, the official "Powered by GIPHY" mark
+  (`/powered-by-giphy.png`, alt "Powered by GIPHY"). A tap on a GIF ("Schicken") closes the sheet and sends it.
+  Previews come through our function, never from GIPHY.
+- In the thread a picture is a rounded bubble (radius `bubble` with the speaker's tail corner; as wide as 20 rem
+  high would make it, at most 70 % of the screen) in its own aspect ratio, `object-cover`, `surfaceHigh` while it loads; mine on the right, hers on the left; label
+  "Dein Foto" / "Foto" / "Dein GIF" / "GIF". The image comes from a signed URL (15 minutes); one that fails reads
+  "Bild gerade nicht verfügbar" and a tap tries again. A tap on a loaded one opens it full screen ("Groß ansehen").
+- Full screen (`ChatMediaViewer`): `ink` background over everything, the picture fitted (`object-contain`), a white
+  "×" top right ("Schließen"); Escape closes it too.
+- Sending works like a text (optimistic, same queue, same retry): the bubble at once from the local picture, 70 %
+  until stored, "Nicht gesendet. Tippen, um es noch einmal zu versuchen." on failure (an upload that never finished
+  is uploaded again on the tap).
+- Her account deleted: her pictures are removed; in their place "Foto entfernt" / "GIF entfernt" (`caption`,
+  `inkFaint`, italic, hairline-bordered, on her side).
+- Errors (`translateChatError`): "Das Bild konnte nicht gesendet werden. Bitte versuch es noch einmal." · "Das Bild
+  ist nicht angekommen. Bitte versuch es noch einmal." · "Bitte schick ein Foto als JPEG, WebP oder PNG oder ein
+  GIF." · "Das Bild ist zu groß. Es darf höchstens 2 MB haben." · "GIFs kannst du gerade nicht verschicken." ·
+  "GIPHY antwortet gerade nicht. Bitte versuch es gleich noch einmal." · "Dieses GIF ist zu groß. Bitte nimm ein
+  anderes."
+- Inbox row: "Foto" / "GIF" as the last line. Push: "Ida hat dir ein Foto geschickt." / "Ida hat dir ein GIF
+  geschickt."
 - with the host: the "Gastgeberin" label next to her name in the head (the profile button's label "… , Gastgeberin").
   A conversation she opened without a connection starts with the system line "Die Gastgeberin hat dieses Gespräch
   begonnen." (`SYSTEM_TEXTS.host_opened`) and is written in like any other (M5). Bubbles carry no sender line in a
@@ -544,10 +578,15 @@ is up), `chat.head`, `chat.back`, `chat.profile`, `chat.name`, `chat.offline`, `
 `chat.day`, `chat.system`, `chat.message` (`data-mine`, `data-delivery` = `sent` | `sending` | `failed`, `data-kind`,
 `data-key` = client id, `data-departed`), `chat.departedName`, `chat.bubble`, `chat.time`, `chat.sending`,
 `chat.read`, `chat.retry`, `chat.failed`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
-`chat.readOnly`, `chat.phoneGone`; `chat.profile` carries `data-departed` when she left
-Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts), `web/e2e/chat-tabs.spec.ts` (two tabs of one
+`chat.readOnly`, `chat.phoneGone`; `chat.profile` carries `data-departed` when she left;
+photos and GIFs: `chat.photo`, `chat.photoInput`, `chat.gifButton`, `chat.mediaError`, `chat.media` (`data-media-kind`
+= `image` | `gif`, `data-loaded`), `chat.mediaImage`, `chat.mediaRemoved`, `chat.viewer`, `chat.viewerImage`,
+`chat.viewerClose`, `chat.gifPicker`, `chat.gifClose`, `chat.gifSearch`, `chat.gifHeading`, `chat.gifResults`,
+`chat.gif` (`data-id`), `chat.gifMore`, `chat.gifNone`, `chat.gifError`, `chat.gifRetry`, `chat.giphyMark`
+Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts), `web/e2e/chat-media.spec.ts` (a photo and a GIF
+on both sides, EXIF gone, full screen, the inbox lines), `web/e2e/chat-tabs.spec.ts` (two tabs of one
 member queueing offline), `web/e2e/settings.spec.ts` (a member who left);
-helpers `web/tests/chat-timeline.test.ts`
+helpers `web/tests/chat-timeline.test.ts`, `web/tests/chat-media.test.ts`, `web/tests/gifs.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Nummer teilen  (web: `components/chat/ChatPhoneSheet.vue`, `ChatPhoneCard.vue`, `stores/chat.ts`, `data/chat.ts`)

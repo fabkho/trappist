@@ -22,6 +22,16 @@ describe('what a refused message says', () => {
     ['host_only', 'Nur die Gastgeberin kann ein Gespräch ohne Verbindung beginnen.'],
     ['host_profile_incomplete', 'Vervollständige zuerst dein Profil, dann kannst du anderen schreiben.'],
     ['host_member_unavailable', 'Diesem Mitglied kannst du gerade nicht schreiben.'],
+    ['media_kind_unknown', 'Das Bild konnte nicht gesendet werden. Bitte versuch es noch einmal.'],
+    ['media_size_invalid', 'Das Bild konnte nicht gesendet werden. Bitte versuch es noch einmal.'],
+    ['media_path_invalid', 'Das Bild konnte nicht gesendet werden. Bitte versuch es noch einmal.'],
+    ['media_missing', 'Das Bild ist nicht angekommen. Bitte versuch es noch einmal.'],
+    ['media_type_invalid', 'Bitte schick ein Foto als JPEG, WebP oder PNG oder ein GIF.'],
+    ['exceeded the maximum allowed size', 'Das Bild ist zu groß. Es darf höchstens 2 MB haben.'],
+    ['mime type', 'Bitte schick ein Foto als JPEG, WebP oder PNG oder ein GIF.'],
+    ['gifs_not_allowed', 'GIFs kannst du gerade nicht verschicken.'],
+    ['giphy_unavailable', 'GIPHY antwortet gerade nicht. Bitte versuch es gleich noch einmal.'],
+    ['gif_too_large', 'Dieses GIF ist zu groß. Bitte nimm ein anderes.'],
     ['account_banned', 'Dein Konto ist gesperrt. Wende dich bitte an die Organisatorin.'],
     ['not_signed_in', 'Bitte melde dich noch einmal an.'],
     ['TypeError: Failed to fetch', 'Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.'],
@@ -65,6 +75,7 @@ describe('a message as the app reads it', () => {
       clientId: 'k',
       createdAt: 't',
       readAt: null,
+      media: null,
     })
   })
 })

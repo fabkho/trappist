@@ -56,7 +56,9 @@ describe('the legal documents', () => {
     const text = LEGAL_DOCUMENTS.datenschutz.markdown
     for (const name of ['Supabase', 'Frankfurt', 'Geoapify', 'OpenFreeMap', 'Kein Tracking', 'Meine Daten exportieren', 'Konto löschen', 'Gelöschtes Mitglied',
       // Push notifications (#18): the three push services, the encryption, how to switch it off.
-      'Push-Benachrichtigungen', 'Apple', 'Google', 'Mozilla', 'RFC 8291', 'Auf diesem Gerät ausschalten']) {
+      'Push-Benachrichtigungen', 'Apple', 'Google', 'Mozilla', 'RFC 8291', 'Auf diesem Gerät ausschalten',
+      // Photos and GIFs in the chat: GIPHY, and that only the search words reach it.
+      'GIPHY, Inc.', 'Shutterstock', 'nur deine Suchwörter', 'Foto entfernt']) {
       expect(text).toContain(name)
     }
   })

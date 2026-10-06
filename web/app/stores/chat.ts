@@ -4,9 +4,13 @@ import {
   newClientId,
   translateChatError,
   type ConversationInfo,
+  type GifItem,
+  type MediaKind,
   type Message,
   type MessageKind,
 } from '~/data/chat'
+import { PhotoError, preparePhoto } from '~/data/chatPhoto'
+import { chat as chatCopy } from '~/copy/chat'
 import { createInbox } from '~/data/inbox'
 import { claimQueue, type TabQueue } from '~/data/queueOwnership'
 import { isRetryable, translateProfileError } from '~/data/profile'
@@ -23,8 +27,18 @@ import { usePushStore } from '~/stores/push'
 import { useRealtimeStore } from '~/stores/realtime'
 import { useSessionStore } from '~/stores/session'
 
-/** What she sends: a text, or her number (`share_phone`). */
-export type OutgoingKind = Extract<MessageKind, 'text' | 'phone_share'>
+/** What she sends: a text, her number (`share_phone`), or a picture already stored (`send_media`). */
+export type OutgoingKind = Extract<MessageKind, 'text' | 'phone_share' | 'media'>
+
+/** A picture on its way, as the queue keeps it: already in `chat-media`, only the message is left to post. */
+export type JobMedia = { kind: MediaKind; path: string; width: number; height: number }
+
+/**
+ * A picture as a bubble draws it: `url` to show (a short-lived signed URL, or
+ * the local preview while hers is on its way), null while it is being fetched;
+ * `removed` when its sender deleted her account.
+ */
+export type ItemMedia = { kind: MediaKind; url: string | null; width: number; height: number; removed: boolean }
 
 /**
  * One message on its way, as the save queue keeps it (in localStorage, so a
@@ -39,6 +53,8 @@ export type ChatJob = {
   clientId: string
   /** When she tapped, on the device's clock: where the bubble stands until the server's time replaces it. */
   createdAt: string
+  /** `media`: the stored picture to post. */
+  media?: JobMedia
 }
 
 /** A bubble as the thread draws it: a stored message, or one of hers on its way. */
@@ -56,6 +72,29 @@ export type ChatItem = {
   delivery: 'sent' | 'sending' | 'failed'
   /** Why it failed: the database's sentence for a refusal, else null (the generic line). */
   error: string | null
+  /** A photo or GIF; null for any other message. */
+  media: ItemMedia | null
+}
+
+/**
+ * A picture before it is stored: a photo being prepared and uploaded, a GIF
+ * being copied by the function. Kept in memory only (a reload drops it: the
+ * bytes are too big for the device's storage); once stored, the message joins
+ * the queue like a text.
+ */
+type Upload = {
+  conversationId: string
+  clientId: string
+  kind: MediaKind
+  createdAt: string
+  /** Object URL of what she picked, shown in the bubble meanwhile. */
+  preview: string | null
+  width: number
+  height: number
+  status: 'uploading' | 'failed'
+  error: string | null
+  /** Stores it (again, on a retry); resolves to the stored picture. */
+  store: () => Promise<Loaded<JobMedia>>
 }
 
 type Thread = {
@@ -134,6 +173,13 @@ export const useChatStore = defineStore('chat', () => {
   /** Settles once `attach` has made the queue (claiming the key is asynchronous). */
   let ready: Promise<void> = Promise.resolve()
   let attachment = 0
+
+  /** Pictures on their way to storage, by client id. */
+  const uploads = reactive<Record<string, Upload>>({})
+  /** Signed URLs of the pictures she has seen, by path, with when they were made. */
+  const mediaUrls = reactive<Record<string, { url: string; at: number }>>({})
+  /** Her own picture as she picked it, by client id: shown until the stored one's URL is there. */
+  const localPreviews = reactive<Record<string, string>>({})
 
   /** Her stored number (E.164): `undefined` until asked, `null` when there is none. */
   const ownPhone = ref<string | null | undefined>(undefined)
@@ -230,6 +276,17 @@ export const useChatStore = defineStore('chat', () => {
       mine: m.senderId !== null && m.senderId === self,
       delivery: 'sent',
       error: null,
+      media: m.media
+        ? {
+            kind: m.media.kind,
+            url: m.media.path
+              ? (mediaUrls[m.media.path]?.url ?? (m.clientId ? (localPreviews[m.clientId] ?? null) : null))
+              : null,
+            width: m.media.width,
+            height: m.media.height,
+            removed: !m.media.path,
+          }
+        : null,
     }))
     const sent = new Set(t.messages.filter((m) => m.senderId === self && m.clientId).map((m) => m.clientId))
     const snapshot = queueState.value
@@ -249,8 +306,24 @@ export const useChatStore = defineStore('chat', () => {
         if (p.conversationId !== id || sent.has(p.clientId)) continue
         pending.push(outgoing(p, 'failed', refusal.error))
       }
-      pending.sort(compareCreated)
     }
+    for (const upload of Object.values(uploads)) {
+      if (upload.conversationId !== id) continue
+      pending.push({
+        key: upload.clientId,
+        id: null,
+        senderId: self,
+        kind: 'media',
+        body: '',
+        createdAt: upload.createdAt,
+        readAt: null,
+        mine: true,
+        delivery: upload.status === 'failed' ? 'failed' : 'sending',
+        error: upload.error,
+        media: { kind: upload.kind, url: upload.preview, width: upload.width, height: upload.height, removed: false },
+      })
+    }
+    pending.sort(compareCreated)
     return [...stored, ...pending]
   })
 
@@ -266,7 +339,155 @@ export const useChatStore = defineStore('chat', () => {
       mine: true,
       delivery,
       error: reason === SOMETHING_WRONG ? null : reason,
+      media: job.media
+        ? {
+            kind: job.media.kind,
+            url: mediaUrls[job.media.path]?.url ?? localPreviews[job.clientId] ?? null,
+            width: job.media.width,
+            height: job.media.height,
+            removed: false,
+          }
+        : null,
     }
+  }
+
+  // ---------------------------------------------------------------- pictures
+
+  /** Signed URLs live 15 minutes; asked again after 12. */
+  const URL_FRESH_MS = 12 * 60_000
+  let urlsAsked = new Set<string>()
+
+  /** Fetches signed URLs for the open thread's pictures it does not have (fresh) yet. */
+  async function resolveMedia() {
+    const id = conversationId.value
+    const t = id ? threads[id] : null
+    const repo = api()
+    if (!t || !repo) return
+    const now = Date.now()
+    const wanted = new Set<string>()
+    for (const m of t.messages) {
+      const path = m.media?.path
+      if (path && !urlsAsked.has(path) && (!mediaUrls[path] || now - mediaUrls[path]!.at > URL_FRESH_MS)) wanted.add(path)
+    }
+    for (const job of queueState.value?.jobs ?? []) {
+      const path = job.payload.media?.path
+      if (path && job.payload.conversationId === id && !urlsAsked.has(path) && !mediaUrls[path]) wanted.add(path)
+    }
+    if (wanted.size === 0) return
+    const paths = [...wanted]
+    for (const path of paths) urlsAsked.add(path)
+    const result = await repo.chat.mediaUrls(paths)
+    for (const path of paths) urlsAsked.delete(path)
+    if (result.error !== null) return
+    const at = Date.now()
+    for (const [path, url] of Object.entries(result.data)) mediaUrls[path] = { url, at }
+  }
+
+  watch(
+    () => [conversationId.value, thread.value?.messages.length, queueState.value?.jobs.length] as const,
+    () => void resolveMedia(),
+  )
+
+  /** Starts storing a picture; once stored, its message joins the queue like a text. */
+  async function startUpload(upload: Upload) {
+    upload.status = 'uploading'
+    upload.error = null
+    const result = await upload.store()
+    const current = uploads[upload.clientId]
+    if (!current) return
+    if (result.error !== null) {
+      current.status = 'failed'
+      current.error = result.error === SOMETHING_WRONG ? null : result.error
+      return
+    }
+    delete uploads[upload.clientId]
+    if (upload.preview) localPreviews[upload.clientId] = upload.preview
+    const job: ChatJob = {
+      conversationId: upload.conversationId,
+      kind: 'media',
+      body: '',
+      clientId: upload.clientId,
+      createdAt: upload.createdAt,
+      media: result.data,
+    }
+    if (queue) queue.enqueue(upload.clientId, job)
+    else void ready.then(() => queue?.enqueue(upload.clientId, job))
+  }
+
+  function beginUpload(
+    kind: MediaKind,
+    size: { width: number; height: number },
+    preview: string | null,
+    store: Upload['store'],
+  ): boolean {
+    const id = conversationId.value
+    if (!id) return false
+    if (!owner.value && me.value) attach(me.value)
+    if (!owner.value) return false
+    const clientId = newClientId()
+    markFresh(clientId)
+    uploads[clientId] = {
+      conversationId: id,
+      clientId,
+      kind,
+      createdAt: new Date().toISOString(),
+      preview,
+      width: size.width,
+      height: size.height,
+      status: 'uploading',
+      error: null,
+      store,
+    }
+    void startUpload(uploads[clientId]!)
+    return true
+  }
+
+  /**
+   * "Foto": the picked file is made ready on the phone (≤ 1600 px, JPEG, no
+   * EXIF), shown at once, uploaded into the conversation's folder and posted.
+   * Resolves to a sentence when the file cannot be sent at all.
+   */
+  async function sendPhoto(file: File): Promise<string | null> {
+    const id = conversationId.value
+    const repo = api()
+    if (!id || !repo) return SOMETHING_WRONG
+    let prepared
+    try {
+      prepared = await preparePhoto(file)
+    } catch (error) {
+      const reason = error instanceof PhotoError ? error.reason : 'unreadable'
+      return chatCopy.photoErrors[reason]
+    }
+    const preview = URL.createObjectURL(prepared.blob)
+    const conversation = id
+    beginUpload(prepared.kind, prepared, preview, async () => {
+      const stored = await repo.chat.uploadPhoto(conversation, prepared.blob)
+      return stored.error !== null
+        ? stored
+        : { data: { kind: prepared.kind, path: stored.data, width: prepared.width, height: prepared.height }, error: null }
+    })
+    stick()
+    return null
+  }
+
+  /** A GIF from the picker: shown at once with its preview, copied by the function, posted. */
+  function sendGif(gif: GifItem, preview: string | null): boolean {
+    const id = conversationId.value
+    const repo = api()
+    if (!id || !repo) return false
+    const conversation = id
+    const started = beginUpload('gif', gif, preview, async () => {
+      const stored = await repo.chat.storeGif(conversation, gif.id)
+      return stored.error !== null ? stored : { data: { kind: 'gif', ...stored.data }, error: null }
+    })
+    if (started) stick()
+    return started
+  }
+
+  /** The page keeps the thread at its newest when she sends; it listens for this. */
+  const sentAt = ref(0)
+  function stick() {
+    sentAt.value = Date.now()
   }
 
   /** Her last stored message, once the other one has read it: where "Gelesen" goes. */
@@ -464,7 +685,9 @@ export const useChatStore = defineStore('chat', () => {
     const result =
       job.kind === 'phone_share'
         ? await repo.chat.sharePhone(job.conversationId, job.clientId)
-        : await repo.chat.send(job.conversationId, job.body, job.clientId)
+        : job.kind === 'media' && job.media
+          ? await repo.chat.sendMedia(job.conversationId, job.media, job.clientId)
+          : await repo.chat.send(job.conversationId, job.body, job.clientId)
     if (result.error === null) {
       receive(result.data)
       // Her message went out: the moment to offer push notifications (#18).
@@ -580,6 +803,13 @@ export const useChatStore = defineStore('chat', () => {
     for (const key of Object.keys(infos)) delete infos[key]
     for (const key of Object.keys(drafts)) delete drafts[key]
     for (const key of Object.keys(herReads)) delete herReads[key]
+    for (const key of Object.keys(uploads)) delete uploads[key]
+    for (const key of Object.keys(mediaUrls)) delete mediaUrls[key]
+    for (const [key, url] of Object.entries(localPreviews)) {
+      URL.revokeObjectURL(url)
+      delete localPreviews[key]
+    }
+    urlsAsked = new Set()
   }
 
   function enqueue(kind: OutgoingKind, body: string): boolean {
@@ -604,6 +834,11 @@ export const useChatStore = defineStore('chat', () => {
 
   /** A bubble that did not go out: once more, with the same client id. */
   function retry(key: string) {
+    const upload = uploads[key]
+    if (upload) {
+      if (upload.status === 'failed') void startUpload(upload)
+      return
+    }
     if (!queue) return
     const snapshot = queue.snapshot()
     const refusal = snapshot.refusals.find((r) => r.key === key)
@@ -669,7 +904,12 @@ export const useChatStore = defineStore('chat', () => {
     attach,
     detach,
     send,
+    sendPhoto,
+    sendGif,
+    sentAt,
     retry,
+    gifs: (q: string, offset = 0) => api()?.chat.gifs(q, offset) ?? Promise.resolve({ data: null, error: SOMETHING_WRONG }),
+    gifPreview: (gifId: string) => api()?.chat.gifPreview(gifId) ?? Promise.resolve({ data: null, error: SOMETHING_WRONG }),
     loadOwnPhone,
     savePhone,
     sharePhone,
