@@ -178,6 +178,12 @@ jobs:
             web/pnpm-lock.yaml
             design/pnpm-lock.yaml
 
+      # The hosted project's config (deploy/supabase) carries its own copy of the
+      # sign-in mail: the Supabase CLI refuses a template outside its workdir.
+      # Seconds, always: the two must never drift apart.
+      - name: The hosted sign-in mail is the local one
+        run: cmp supabase/templates/magic_link.html deploy/supabase/templates/magic_link.html
+
       # First, so the diff below sees only what the generator wrote.
       - name: Design tokens are generated, not hand-edited
         if: ${{ env.RUN_TOKENS == 'true' }}

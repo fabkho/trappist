@@ -228,7 +228,8 @@ A migration that changes the ban guard (`pgrst.db_pre_request`) needs
 
 **Auth and database settings** live in `deploy/supabase/config.toml`, the hosted project's own small
 config (site URL, redirect URLs, confirmations on, six-digit codes valid an hour, the two German
-templates from `supabase/templates/magic_link.html`, SMTP, 100 mails an hour, SSL enforced). It
+templates from `supabase/templates/magic_link.html`, copied to `deploy/supabase/templates/` because the CLI
+refuses paths outside its workdir (CI checks the copy is identical), SMTP, 100 mails an hour, SSL enforced). It
 declares only what it means to manage; `config push` leaves everything else alone:
 
 ```sh
