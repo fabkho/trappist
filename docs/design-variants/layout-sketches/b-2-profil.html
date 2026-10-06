@@ -1,0 +1,104 @@
+<!doctype html>
+<!-- Design language B, sheet 2: her own profile and editing it. Seed data of the dev account
+     (Dev Testerin, Leipzig). Rendered by web/scripts/design-variants-sketches.mjs. -->
+<html lang="de">
+<head><meta charset="utf-8"><link rel="stylesheet" href="sprache-b.css"></head>
+<body>
+<h1>Sprache B · 2 — Mein Profil und Bearbeiten</h1>
+<p class="intro">Ihr eigenes Profil ist dasselbe Regal wie das Sheet. Bearbeiten zeigt in jeder Zeile schon, was drinsteht (die Cover, die Emojis); Bücher werden auf einem Brett mit Lücken bearbeitet, die Suche schlägt mit Cover vor.</p>
+<div class="sheet">
+
+<!-- Mein Profil -->
+<section class="col">
+  <h2>Mein Profil</h2>
+  <p class="what">Die Heldin ist sie selbst, wie die anderen sie sehen, mit „Bearbeiten“. Darunter dasselbe Regal wie im Sheet. Einstellungen als letzte Zeile.</p>
+  <div class="phone">
+    <div class="eyebrow">So sehen dich die anderen</div>
+    <div class="hero" style="--glow: rgb(201 184 168 / .55)">
+      <div class="who"><span class="av" style="width:72px;height:72px;font-size:26px;background:var(--a6)">DT</span><div style="flex:1"><div class="name big">Dev Testerin</div><div class="cap">36 · Leipzig</div><span class="btn soft sm" style="margin-top:8px">✎ Bearbeiten</span></div></div>
+      <p class="quote" style="margin-top:14px">Das Konto zum Ausprobieren. Liest alles, was die Tests hergeben.</p>
+    </div>
+    <div class="facts" style="margin-top:14px"><div class="fact"><b>Gemischt</b><span>liest sie</span></div><div class="fact"><b>📚 ☕ 🌿</b><span>Emojis</span></div><div class="fact"><b>2</b><span>Wochenenden</span></div></div>
+    <div class="label"><span>Top 3</span><span>2 von 3</span></div>
+    <div class="shelf board"><div class="book"><span class="cover w96 c-emma"></span></div><div class="book"><span class="cover w96 c-zauberberg"></span></div><div class="slot">+</div></div>
+    <div class="label"><span>SuB-Leichen</span></div>
+    <div class="spines"><div class="spine" style="width:270px"><span class="cover w22 c-krieg"></span>Krieg und Frieden<small>Tolstoi</small></div><div class="spine" style="width:330px;margin-left:12px"><span class="cover w22 c-musil"></span>Der Mann ohne Eigenschaften<small>Musil</small></div></div>
+    <div class="label"><span>Mag sie</span></div>
+    <div class="chips"><span class="chip soft">Klassiker</span><span class="chip">Wandern</span><span class="chip">Kochen</span><span class="chip line">☕ Kaffee</span><span class="chip line">🍵 Tee</span></div>
+    <div class="label"><span>Serien &amp; Filme</span></div>
+    <div class="chips"><span class="chip line">▶ Gilmore Girls</span><span class="chip line">▶ Stolz und Vorurteil (2005)</span></div>
+    <div class="row last" style="margin-top:14px;border-top:.5px solid var(--hair)"><span class="ic">⚙︎</span><div class="body"><div class="txt t">Einstellungen</div><span class="chev">›</span></div></div>
+    <div class="tabbar"><span>KARTE</span><span>FRIENDS</span><span class="on">PROFIL</span></div>
+  </div>
+</section>
+
+<!-- Bearbeiten -->
+<section class="col">
+  <h2>Profil bearbeiten</h2>
+  <p class="what">Keine Box mehr, Zeilen. Jede Zeile zeigt, was schon drin ist: die Cover der Top 3, die Emojis, die Wochenenden als Gesichterstapel. Der Einladungscode als kleine Heldin unten, weil er etwas Neues bringt.</p>
+  <div class="phone">
+    <span class="back">‹</span>
+    <div class="eyebrow">Mein Profil</div>
+    <div class="title">Bearbeiten</div>
+    <div style="margin-top:14px">
+      <div class="row"><span class="av s48" style="background:var(--a6)">DT</span><div class="body"><div class="txt"><div class="t">Foto</div><div class="cap faint">Noch kein Foto, deine Initialen stehen da</div></div><span class="chev">›</span></div></div>
+      <div class="row"><span class="ic">✎</span><div class="body"><div class="txt"><div class="t">Über dich</div><div class="cap faint">Dev Testerin · 36 · Leipzig</div></div><span class="chev">›</span></div></div>
+      <div class="row"><span class="ic">◷</span><div class="body"><div class="txt"><div class="t">Wochenenden &amp; Genres</div><div class="cap faint">2 Wochenenden · Klassiker</div></div><span class="chev">›</span></div></div>
+      <div class="row"><span class="ic">✦</span><div class="body"><div class="txt"><div class="t">Top 3</div><div class="cap faint">Emma, Der Zauberberg</div></div><span class="cover w22 c-emma"></span><span class="cover w22 c-zauberberg"></span><span class="chev">›</span></div></div>
+      <div class="row"><span class="ic">✕</span><div class="body"><div class="txt"><div class="t">Nicht meins</div><div class="cap faint">Noch leer</div></div><span class="chev">›</span></div></div>
+      <div class="row"><span class="ic">❝</span><div class="body"><div class="txt"><div class="t">Über mich</div><div class="cap faint" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Das Konto zum Ausprobieren. Liest alles …</div></div><span class="chev">›</span></div></div>
+      <div class="row last"><span class="ic">＋</span><div class="body"><div class="txt"><div class="t">Mehr über dich</div><div class="cap faint">6 Angaben</div></div><span style="font-size:18px">📚☕🌿</span><span class="chev">›</span></div></div>
+    </div>
+    <div class="label"><span>Deine Wochenenden</span><span>2</span></div>
+    <div class="chips"><span class="chip soft">Die Stille des Waldes</span><span class="chip soft">Volumne 16</span></div>
+    <div class="hero" style="margin-top:18px;--glow: rgb(220 230 242 / .9)"><div class="t" style="font-size:16px;font-weight:500">Warst du noch bei einem Wochenende?</div><div class="cap">Mit seinem Einladungscode kommt es dazu.</div><div style="display:flex;gap:8px;margin-top:12px"><div class="search" style="flex:1;background:var(--low)">z. B. STILLE26</div><span class="btn primary sm" style="height:44px">Einlösen</span></div></div>
+  </div>
+</section>
+
+<!-- Top 3 -->
+<section class="col">
+  <h2>Top 3 bearbeiten</h2>
+  <p class="what">Die Top 3 als Brett mit drei Plätzen. Ein leerer Platz öffnet die Suche; sie schlägt mit Cover vor, und das gewählte Cover wird mitgespeichert. Ziehen ändert die Reihenfolge.</p>
+  <div class="phone">
+    <span class="back">‹</span>
+    <div class="eyebrow">Profil bearbeiten</div>
+    <div class="title">Deine Top 3</div>
+    <p class="lead">Die Bücher, die du allen in die Hand drücken würdest.</p>
+    <div class="shelf board" style="margin-top:20px"><div class="book"><span class="cover w96 c-emma"></span><div class="bt">Emma</div><div class="ba">Jane Austen</div></div><div class="book"><span class="cover w96 c-zauberberg"></span><div class="bt">Der Zauberberg</div><div class="ba">Thomas Mann</div></div><div class="book"><div class="slot" style="border-color:var(--accent);color:var(--accent)">+</div><div class="bt faint">Platz 3</div></div></div>
+    <div class="flabel">Drittes Buch</div>
+    <div class="field focus">Stolz und Vor<span style="border-right:2px solid var(--accent)"></span></div>
+    <div class="suggest">
+      <div class="row"><span class="cover w28 c-stolz"></span><div class="body"><div class="txt"><div class="t i" style="font-style:italic">Stolz und Vorurteil</div><div class="cap">Jane Austen · 1813</div></div></div></div>
+      <div class="row"><span class="cover w28" style="background:var(--a4)"></span><div class="body"><div class="txt"><div class="t i">Stolz und Vorurteil und Zombies</div><div class="cap">Seth Grahame-Smith · 2009</div></div></div></div>
+      <div class="row last"><span class="cover w28 c-normal"></span><div class="body"><div class="txt"><div class="t i">Stolz und Vorurteil (Hörbuch)</div><div class="cap">Jane Austen · 2016</div></div></div></div>
+    </div>
+    <div class="footer"><span class="btn primary block">Speichern</span></div>
+  </div>
+</section>
+
+<!-- Mehr über dich -->
+<section class="col">
+  <h2>Mehr über dich</h2>
+  <p class="what">Ein Fragebogen in Abschnitten mit Lora-Überschrift, statt Feld unter Feld. Die SuB-Leichen als Stapel mit „+“, Serien als Chips, Lesesprache als Schalter, Drinks und Hobbys als Chips zum Antippen.</p>
+  <div class="phone">
+    <span class="back">‹</span>
+    <div class="eyebrow">Alles freiwillig</div>
+    <div class="title">Mehr über dich</div>
+    <p class="lead">Was du hier erzählst, macht es leichter, ins Gespräch zu kommen.</p>
+    <div class="label" style="font:italic 500 20px/28px var(--serif);color:var(--ink)"><span>Was bei dir liegen bleibt</span></div>
+    <div class="spines"><div class="spine" style="width:270px"><span class="cover w22 c-krieg"></span>Krieg und Frieden<small>Tolstoi</small></div><div class="spine" style="width:330px;margin-left:12px"><span class="cover w22 c-musil"></span>Der Mann ohne Eigenschaften<small>Musil</small></div><div class="spine" style="width:200px;margin-left:4px;border-style:dashed;box-shadow:none;background:none;color:var(--accent);font:500 14px var(--sans);padding-left:14px">+ SuB-Leiche</div></div>
+    <div class="label" style="font:italic 500 20px/28px var(--serif);color:var(--ink)"><span>Was du schaust</span></div>
+    <div class="chips"><span class="chip line">▶ Gilmore Girls ✕</span><span class="chip line">▶ Stolz und Vorurteil (2005) ✕</span><span class="chip" style="color:var(--accent)">+ Serie oder Film</span></div>
+    <div class="label" style="font:italic 500 20px/28px var(--serif);color:var(--ink)"><span>Wie du liest</span></div>
+    <div class="seg"><span>Deutsch</span><span>Englisch</span><span class="on">Gemischt</span></div>
+    <div class="label" style="font:italic 500 20px/28px var(--serif);color:var(--ink)"><span>Was du trinkst</span><span style="font:400 13px var(--sans)">bis zu drei</span></div>
+    <div class="chips"><span class="chip soft">☕ Kaffee</span><span class="chip">🍵 Matcha</span><span class="chip soft">🫖 Tee</span><span class="chip">⚡ Red Bull</span><span class="chip">Andere</span></div>
+    <div class="label" style="font:italic 500 20px/28px var(--serif);color:var(--ink)"><span>Was du sonst gern machst</span><span style="font:400 13px var(--sans)">bis zu fünf</span></div>
+    <div class="chips"><span class="chip">Laufen</span><span class="chip">Yoga</span><span class="chip soft">Wandern</span><span class="chip">Radfahren</span><span class="chip soft">Kochen</span><span class="chip">Backen</span></div>
+    <div class="footer"><span class="btn primary block">Speichern</span></div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,218 @@
+<!doctype html>
+<!-- Three layouts for the Friends tab (today's Inbox, docs/matching/decision.md on branch
+     fabkho/bookretreats-matching: summary, requests to her with reasons, her sent requests,
+     conversations, "Vielleicht passt ihr zusammen", all members), as the seed's dev account
+     sees it. The suggestions (Lena, Sophie, Greta) and their reasons are made up; covers are
+     Apple Books artwork. Static HTML in today's tokens and fonts: a sketch to choose from.
+     Rendered to friends.png by web/scripts/design-variants-sketches.mjs. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Lora; font-style: normal; font-weight: 400; src: url(../../../web/node_modules/@fontsource/lora/files/lora-latin-400-normal.woff2); }
+@font-face { font-family: Lora; font-style: italic; font-weight: 400; src: url(../../../web/node_modules/@fontsource/lora/files/lora-latin-400-italic.woff2); }
+@font-face { font-family: Lora; font-style: normal; font-weight: 500; src: url(../../../web/node_modules/@fontsource/lora/files/lora-latin-500-normal.woff2); }
+@font-face { font-family: Lora; font-style: italic; font-weight: 500; src: url(../../../web/node_modules/@fontsource/lora/files/lora-latin-500-italic.woff2); }
+@font-face { font-family: Poppins; font-weight: 400; src: url(../../../web/node_modules/@fontsource/poppins/files/poppins-latin-400-normal.woff2); }
+@font-face { font-family: Poppins; font-weight: 500; src: url(../../../web/node_modules/@fontsource/poppins/files/poppins-latin-500-normal.woff2); }
+@font-face { font-family: Poppins; font-weight: 600; src: url(../../../web/node_modules/@fontsource/poppins/files/poppins-latin-600-normal.woff2); }
+:root {
+  --surface: #F7F9FC; --lowest: #FFFFFF; --low: #F0F3F9; --container: #E7ECF5; --high: #DDE3EE;
+  --ink: #262A3A; --muted: #545A6C; --faint: #79839D; --outline: #B6BDCE; --hair: rgb(182 189 206 / .55);
+  --accent: #3E5081; --accent-soft: #DCE6F2; --on-soft: #32384C;
+  --a1: #D4ADA1; --a2: #E1C299; --a3: #A0BAB7; --a4: #CFC5B8; --a5: #E7BDB1; --a6: #C9B8A8;
+  --serif: Lora, Georgia, serif; --sans: Poppins, system-ui, sans-serif;
+  --card: 0 4px 20px rgb(38 42 58 / 0.06); --chrome: 0 6px 24px rgb(38 42 58 / 0.10);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9E7E3; font-family: var(--sans); color: var(--ink); padding: 36px; display: flex; gap: 36px; align-items: flex-start; -webkit-font-smoothing: antialiased; }
+.col { width: 390px; }
+.col > h2 { font: 600 20px/1.2 var(--sans); margin-bottom: 4px; color: #222; }
+.col > p.what { font: 400 13px/1.45 var(--sans); color: #555; margin-bottom: 14px; min-height: 94px; }
+.phone { width: 390px; height: 1180px; position: relative; background: var(--surface); border-radius: 28px; overflow: hidden; box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 10px 30px rgb(0 0 0 / .10); padding: 28px 20px 100px; }
+.title { font: italic 500 34px/40px var(--serif); letter-spacing: -.3px; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--faint); }
+.label { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 600; color: var(--muted); margin: 26px 0 10px; }
+.label span:last-child { font-weight: 400; color: var(--faint); }
+.av { border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-family: var(--serif); font-weight: 500; color: var(--ink); flex-shrink: 0; }
+.name { font: italic 500 17px/22px var(--serif); }
+.cap { font-size: 13px; line-height: 18px; color: var(--muted); }
+.faint { color: var(--faint); }
+.btn { height: 44px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; padding: 0 20px; }
+.btn.primary { background: var(--accent); color: #fff; }
+.btn.quiet { color: var(--accent); }
+.btn.soft { background: var(--low); color: var(--ink); }
+.btn.sm { height: 34px; font-size: 13px; padding: 0 14px; }
+.cover { border-radius: 2px 4px 4px 2px; background-size: cover; background-position: center; box-shadow: 0 1px 2px rgb(0 0 0 / .18), 0 6px 14px rgb(38 42 58 / .16); flex-shrink: 0; }
+.tabbar { position: absolute; left: 16px; right: 16px; bottom: 22px; height: 56px; border-radius: 999px; background: rgb(255 255 255 / .92); box-shadow: var(--chrome); display: flex; align-items: center; }
+.tabbar span { flex: 1; text-align: center; font-size: 11px; font-weight: 600; letter-spacing: 1.4px; color: var(--faint); }
+.tabbar span.on { color: var(--accent); }
+.dot { width: 9px; height: 9px; border-radius: 99px; background: var(--accent); flex-shrink: 0; }
+.stack { display: flex; }
+.stack .av { box-shadow: 0 0 0 2px var(--surface); }
+.stack .av + .av { margin-left: -10px; }
+
+/* rows: hairline inset under the text, not under the face (Libellus' rows) */
+.row { display: flex; gap: 14px; align-items: center; }
+.row .body { flex: 1; min-width: 0; padding: 12px 0; border-bottom: .5px solid var(--hair); display: flex; gap: 10px; align-items: center; }
+.row:last-child .body { border-bottom: 0; }
+.row .txt { flex: 1; min-width: 0; }
+.row .prev { font-size: 14px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .prev.unread { color: var(--ink); font-weight: 500; }
+.row .time { font-size: 12px; color: var(--faint); align-self: flex-start; padding-top: 3px; font-variant-numeric: tabular-nums; }
+.host { font: 500 10px/1 var(--sans); letter-spacing: 1px; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); border-radius: 99px; padding: 3px 7px; margin-left: 6px; vertical-align: 2px; font-style: normal; }
+
+/* A — Liste */
+.seg { display: flex; gap: 22px; border-bottom: .5px solid var(--outline); margin-top: 18px; }
+.seg span { padding: 10px 0; font-size: 16px; color: var(--faint); }
+.seg span small { font-size: 13px; margin-left: 3px; color: var(--faint); }
+.seg span.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+.a-req { display: flex; gap: 14px; align-items: center; padding: 14px 0 6px; }
+.why { display: flex; gap: 8px; align-items: center; font-size: 13px; line-height: 18px; color: var(--muted); }
+.why b { font-weight: 500; color: var(--ink); }
+.shelf { display: flex; gap: 12px; overflow: hidden; margin-right: -20px; }
+.sug { width: 148px; flex-shrink: 0; background: var(--lowest); border-radius: 20px; border: .5px solid var(--hair); box-shadow: var(--card); padding: 14px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+
+/* B — Heute */
+.hero { margin-top: 10px; border-radius: 24px; background: var(--lowest); border: .5px solid var(--hair); box-shadow: 0 14px 34px rgb(38 42 58 / .08); padding: 18px; position: relative; overflow: hidden; }
+.hero::before { content: ''; position: absolute; inset: -40% 30% 40% -30%; background: radial-gradient(closest-side, rgb(225 194 153 / .45), transparent); }
+.hero > * { position: relative; }
+.hero .who { display: flex; gap: 14px; align-items: center; }
+.hero .reasons { margin-top: 14px; display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 14px; background: rgb(240 243 249 / .8); }
+.hero .acts { display: flex; gap: 8px; margin-top: 14px; }
+.figure { display: flex; align-items: center; gap: 12px; border-top: .5px solid var(--hair); border-bottom: .5px solid var(--hair); padding: 14px 0; margin-top: 22px; }
+.figure .n { font: 300 40px/1 var(--sans); letter-spacing: -1.5px; }
+.b-sug { width: 160px; flex-shrink: 0; }
+.b-sug .art { position: relative; height: 150px; display: flex; align-items: flex-end; }
+.b-sug .art .cover { width: 96px; height: 144px; }
+.b-sug .art .av { position: absolute; left: 76px; bottom: -6px; box-shadow: 0 0 0 3px var(--surface); }
+
+/* C — Kreis */
+.ring-row { display: flex; gap: 14px; margin: 18px -20px 0 0; overflow: hidden; }
+.ring { width: 70px; flex-shrink: 0; text-align: center; }
+.ring .av { box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 4.5px var(--accent); }
+.ring.cand .av { box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 3.5px var(--outline); }
+.ring .nm { font-size: 12px; line-height: 16px; margin-top: 8px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ring .tag { font-size: 10px; color: var(--accent); font-weight: 600; letter-spacing: .6px; text-transform: uppercase; }
+.ring.cand .tag { color: var(--faint); }
+.c-req { margin-top: 18px; background: var(--accent-soft); border-radius: 20px; padding: 14px 16px; display: flex; gap: 12px; align-items: center; color: var(--on-soft); }
+.c-row .prev { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 4px; border-radius: 999px; font-size: 14px; background: var(--low); color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ────────────────────────────── A ── -->
+<section class="col">
+  <h2>A · Liste</h2>
+  <p class="what">Wie Libellus' Bibliothek: keine Kacheln, Zeilen mit Haarlinie unter dem Text. Oben Reiter mit Zahlen (Gespräche · Anfragen · Angefragt) statt drei Abschnitten untereinander. Die Anfrage an dich steht über den Gesprächen, mit Grund. Vorschläge als Regal aus kleinen Karten.</p>
+  <div class="phone">
+    <div class="title">Friends</div>
+    <div class="seg"><span class="on">Gespräche <small>3</small></span><span>Anfragen <small>1</small></span><span>Angefragt <small>6</small></span></div>
+
+    <div class="a-req">
+      <span class="av" style="width:52px;height:52px;font-size:18px;background:var(--a2)">JK</span>
+      <div style="flex:1;min-width:0">
+        <div class="name">Johanna Krüger <span class="cap" style="font-family:var(--sans);font-style:normal">möchte dich kennenlernen</span></div>
+        <div class="why" style="margin-top:4px">✦ <span>Ihr wart beide bei <b>Die Stille des Waldes</b></span></div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;padding:6px 0 14px 66px;border-bottom:.5px solid var(--hair)"><span class="btn primary sm">Annehmen</span><span class="btn quiet sm">Ablehnen</span></div>
+
+    <div style="margin-top:6px">
+      <div class="row"><span class="av" style="width:52px;height:52px;font-size:18px;background:var(--a4)">NS</span><div class="body"><div class="txt"><div class="name">Nina Sommer<span class="host">Gastgeberin</span></div><div class="prev unread">Hallo Dev! Schön, dass du im Juni bei der Stille …</div></div><span class="time">Fr</span><span class="dot"></span></div></div>
+      <div class="row"><span class="av" style="width:52px;height:52px;font-size:18px;background:var(--a6)">AB</span><div class="body"><div class="txt"><div class="name">Anna Becker</div><div class="prev">Bringst du das Buch mit?</div></div><span class="time">Fr</span></div></div>
+      <div class="row"><span class="av" style="width:52px;height:52px;font-size:18px;background:var(--a5)">MH</span><div class="body"><div class="txt"><div class="name">Mira Hoffmann</div><div class="prev">Du: Gern, bis dann!</div></div><span class="time">18. Sep</span></div></div>
+    </div>
+
+    <div class="label"><span>Vielleicht passt ihr zusammen</span><span>Alle Mitglieder ›</span></div>
+    <div class="shelf">
+      <div class="sug"><span class="av" style="width:64px;height:64px;font-size:22px;background:var(--a3)">LH</span><div class="name" style="margin-top:4px">Lena Hartmann</div><div class="cap">Köln</div><div class="cap faint" style="margin-top:4px">Ihr liebt beide <i>Emma</i></div><span class="btn soft sm" style="margin-top:8px">Ansehen</span></div>
+      <div class="sug"><span class="av" style="width:64px;height:64px;font-size:22px;background:var(--a1)">SW</span><div class="name" style="margin-top:4px">Sophie Wagner</div><div class="cap">Dresden</div><div class="cap faint" style="margin-top:4px">Beide bei <i>Volumne 16</i></div><span class="btn soft sm" style="margin-top:8px">Ansehen</span></div>
+      <div class="sug"><span class="av" style="width:64px;height:64px;font-size:22px;background:var(--a2)">GN</span><div class="name" style="margin-top:4px">Greta Neumann</div><div class="cap">Bremen</div><div class="cap faint" style="margin-top:4px">Thomas Mann</div><span class="btn soft sm" style="margin-top:8px">Ansehen</span></div>
+    </div>
+    <div class="tabbar"><span>KARTE</span><span class="on">FRIENDS</span><span>PROFIL</span></div>
+  </div>
+</section>
+
+<!-- ────────────────────────────── B ── -->
+<section class="col">
+  <h2>B · Heute</h2>
+  <p class="what">Wie Libellus' Home: oben das Eine, das gerade zählt (Johannas Anfrage) als große Karte mit dem Grund und dem gemeinsamen Buch. Darunter eine Kennzahl „Ungelesen“, die Gespräche als Zeilen, die offenen Anfragen als eine Zeile mit Gesichtern, und Vorschläge mit dem Buch, das euch verbindet, als Cover.</p>
+  <div class="phone">
+    <div class="eyebrow">Dienstag · 6. Oktober</div>
+    <div class="title" style="margin-top:4px">Friends</div>
+
+    <div class="label" style="margin-top:22px"><span>Wartet auf dich</span><span>1</span></div>
+    <div class="hero">
+      <div class="who"><span class="av" style="width:64px;height:64px;font-size:22px;background:var(--a2)">JK</span><div><div class="name" style="font-size:21px;line-height:26px">Johanna Krüger</div><div class="cap">Berlin · möchte dich kennenlernen</div></div></div>
+      <div class="reasons">
+        <span class="cover" style="width:38px;height:57px;background-image:url(https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/21/b2/3a/21b23a27-427d-87d8-01d2-bf974105f745/9783961307098.jpg/400x600bb.jpg)"></span>
+        <div class="cap" style="color:var(--ink)">Ihr liebt beide <i style="font-family:var(--serif)">Der Zauberberg</i><br><span class="faint">und wart bei Die Stille des Waldes</span></div>
+      </div>
+      <div class="acts"><span class="btn primary" style="flex:1">Annehmen</span><span class="btn quiet">Ablehnen</span></div>
+    </div>
+
+    <div class="figure">
+      <div style="flex:1"><div style="font-size:16px">Ungelesen</div><div class="cap faint">von Nina, Fr</div></div>
+      <span class="n">1</span><span class="faint">›</span>
+    </div>
+
+    <div class="label"><span>Gespräche</span><span>3</span></div>
+    <div class="row"><span class="av" style="width:48px;height:48px;font-size:17px;background:var(--a4)">NS</span><div class="body"><div class="txt"><div class="name">Nina Sommer<span class="host">Gastgeberin</span></div><div class="prev unread">Hallo Dev! Schön, dass du im Juni …</div></div><span class="time">Fr</span><span class="dot"></span></div></div>
+    <div class="row"><span class="av" style="width:48px;height:48px;font-size:17px;background:var(--a6)">AB</span><div class="body"><div class="txt"><div class="name">Anna Becker</div><div class="prev">Bringst du das Buch mit?</div></div><span class="time">Fr</span></div></div>
+    <div class="row"><span class="av" style="width:48px;height:48px;font-size:17px;background:var(--a5)">MH</span><div class="body"><div class="txt"><div class="name">Mira Hoffmann</div><div class="prev">Du: Gern, bis dann!</div></div><span class="time">18. Sep</span></div></div>
+
+    <div class="row" style="margin-top:8px;border-top:.5px solid var(--hair)"><div class="body" style="border-bottom:0"><div class="stack"><span class="av" style="width:30px;height:30px;font-size:11px;background:var(--a3)">HR</span><span class="av" style="width:30px;height:30px;font-size:11px;background:var(--a1)">IL</span><span class="av" style="width:30px;height:30px;font-size:11px;background:var(--a2)">MS</span><span class="av" style="width:30px;height:30px;font-size:11px;background:var(--a3)">CW</span></div><div class="txt" style="font-size:15px">Von dir angefragt</div><span class="cap faint">6 ›</span></div></div>
+
+    <div class="label"><span>Vielleicht passt ihr zusammen</span><span>Alle ›</span></div>
+    <div class="shelf">
+      <div class="b-sug"><div class="art"><span class="cover" style="background-image:url(https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/d2/fb/ee/d2fbee5c-b4d6-4710-fb1a-51ee7ca27d52/BKS-WW-ABC-Emma-Jane_Austen.png/400x600bb.jpg)"></span><span class="av" style="width:46px;height:46px;font-size:16px;background:var(--a3)">LH</span></div><div class="name" style="margin-top:12px">Lena Hartmann</div><div class="cap">Köln · liebt auch <i>Emma</i></div></div>
+      <div class="b-sug"><div class="art"><span class="cover" style="background-image:url(https://is1-ssl.mzstatic.com/image/thumb/Publication116/v4/9a/a0/4e/9aa04e4b-209b-b3c5-2f7a-af7d1410148f/9783641152390.jpg/400x600bb.jpg)"></span><span class="av" style="width:46px;height:46px;font-size:16px;background:var(--a1)">SW</span></div><div class="name" style="margin-top:12px">Sophie Wagner</div><div class="cap">Dresden · <i>Altes Land</i></div></div>
+      <div class="b-sug"><div class="art"><span class="cover" style="background-image:url(https://is1-ssl.mzstatic.com/image/thumb/Publication126/v4/a0/8c/b2/a08cb2be-0a80-912b-aff4-563d4ae5a0c6/1041660083.jpg/400x600bb.jpg)"></span><span class="av" style="width:46px;height:46px;font-size:16px;background:var(--a2)">GN</span></div><div class="name" style="margin-top:12px">Greta Neumann</div><div class="cap">Bremen</div></div>
+    </div>
+    <div class="tabbar"><span>KARTE</span><span class="on">FRIENDS</span><span>PROFIL</span></div>
+  </div>
+</section>
+
+<!-- ────────────────────────────── C ── -->
+<section class="col">
+  <h2>C · Kreis</h2>
+  <p class="what">Menschen zuerst, wie eine Reihe Gesichter: oben die, die dich angefragt haben (Ring in der Akzentfarbe), dann die Vorschläge (leiser Ring) zum Durchwischen. Darunter nur noch Gespräche mit zwei Zeilen Vorschau. Die gesendeten Anfragen ganz unten als Gesichter-Chips.</p>
+  <div class="phone">
+    <div class="title">Friends</div>
+    <div class="ring-row">
+      <div class="ring"><span class="av" style="width:64px;height:64px;font-size:22px;background:var(--a2)">JK</span><div class="nm">Johanna</div><div class="tag">Anfrage</div></div>
+      <div class="ring cand"><span class="av" style="width:64px;height:64px;font-size:22px;background:var(--a3)">LH</span><div class="nm">Lena</div><div class="tag">Emma</div></div>
+      <div class="ring cand"><span class="av" style="width:64px;height:64px;font-size:22px;background:var(--a1)">SW</span><div class="nm">Sophie</div><div class="tag">Volumne 16</div></div>
+      <div class="ring cand"><span class="av" style="width:64px;height:64px;font-size:22px;background:var(--a2)">GN</span><div class="nm">Greta</div><div class="tag">Bremen</div></div>
+      <div class="ring cand"><span class="av" style="width:64px;height:64px;font-size:22px;background:var(--low);color:var(--faint);font-family:var(--sans)">⋯</span><div class="nm faint">Alle</div></div>
+    </div>
+
+    <div class="c-req">
+      <span class="av" style="width:44px;height:44px;font-size:16px;background:var(--a2)">JK</span>
+      <div style="flex:1;min-width:0"><div style="font-size:14px;font-weight:500">Johanna möchte dich kennenlernen</div><div class="cap" style="color:var(--on-soft)">Ihr wart beide bei Die Stille des Waldes</div></div>
+      <span class="btn primary sm">Ansehen</span>
+    </div>
+
+    <div class="label"><span>Gespräche</span><span>3</span></div>
+    <div class="row c-row"><span class="av" style="width:56px;height:56px;font-size:19px;background:var(--a4)">NS</span><div class="body"><div class="txt"><div class="name">Nina Sommer<span class="host">Gastgeberin</span></div><div class="prev unread">Hallo Dev! Schön, dass du im Juni bei der Stille des Waldes dabei warst. Magst du mir sagen …</div></div><span class="time">Fr</span></div></div>
+    <div class="row c-row"><span class="av" style="width:56px;height:56px;font-size:19px;background:var(--a6)">AB</span><div class="body"><div class="txt"><div class="name">Anna Becker</div><div class="prev">Bringst du das Buch mit?</div></div><span class="time">Fr</span></div></div>
+    <div class="row c-row"><span class="av" style="width:56px;height:56px;font-size:19px;background:var(--a5)">MH</span><div class="body"><div class="txt"><div class="name">Mira Hoffmann</div><div class="prev">Du: Gern, bis dann!</div></div><span class="time">18. Sep</span></div></div>
+
+    <div class="label"><span>Von dir angefragt</span><span>6</span></div>
+    <div class="chips">
+      <span class="chip"><span class="av" style="width:32px;height:32px;font-size:12px;background:var(--a3)">HR</span>Helena</span>
+      <span class="chip"><span class="av" style="width:32px;height:32px;font-size:12px;background:var(--a1)">IL</span>Ida</span>
+      <span class="chip"><span class="av" style="width:32px;height:32px;font-size:12px;background:var(--a2)">MS</span>Marie</span>
+      <span class="chip"><span class="av" style="width:32px;height:32px;font-size:12px;background:var(--a3)">CW</span>Clara</span>
+      <span class="chip"><span class="av" style="width:32px;height:32px;font-size:12px;background:var(--a5)">KF</span>Katharina</span>
+      <span class="chip"><span class="av" style="width:32px;height:32px;font-size:12px;background:var(--a6)">PN</span>Paula</span>
+    </div>
+    <div class="tabbar"><span>KARTE</span><span class="on">FRIENDS</span><span>PROFIL</span></div>
+  </div>
+</section>
+
+</body>
+</html>

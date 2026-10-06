@@ -1,0 +1,234 @@
+<!doctype html>
+<!-- Three sketches of a re-laid-out profile (the member sheet's body, Mein Profil the same),
+     in today's tokens and fonts, with one member's facts (Anna Becker from the seed, her Top 3
+     filled up so the shelf has three books). Static HTML, not the app: a sketch to choose from.
+     Rendered to profil.png by ../../../web/scripts/design-variants-sketches.mjs. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Lora; font-style: normal; font-weight: 400; src: url(../../../web/node_modules/@fontsource/lora/files/lora-latin-400-normal.woff2); }
+@font-face { font-family: Lora; font-style: italic; font-weight: 400; src: url(../../../web/node_modules/@fontsource/lora/files/lora-latin-400-italic.woff2); }
+@font-face { font-family: Lora; font-style: normal; font-weight: 500; src: url(../../../web/node_modules/@fontsource/lora/files/lora-latin-500-normal.woff2); }
+@font-face { font-family: Lora; font-style: italic; font-weight: 500; src: url(../../../web/node_modules/@fontsource/lora/files/lora-latin-500-italic.woff2); }
+@font-face { font-family: Poppins; font-weight: 400; src: url(../../../web/node_modules/@fontsource/poppins/files/poppins-latin-400-normal.woff2); }
+@font-face { font-family: Poppins; font-weight: 500; src: url(../../../web/node_modules/@fontsource/poppins/files/poppins-latin-500-normal.woff2); }
+@font-face { font-family: Poppins; font-weight: 600; src: url(../../../web/node_modules/@fontsource/poppins/files/poppins-latin-600-normal.woff2); }
+:root {
+  --surface: #F7F9FC; --lowest: #FFFFFF; --low: #F0F3F9; --container: #E7ECF5; --high: #DDE3EE;
+  --ink: #262A3A; --muted: #545A6C; --faint: #79839D; --outline: #B6BDCE;
+  --accent: #3E5081; --accent-soft: #DCE6F2; --on-soft: #32384C;
+  --a1: #D4ADA1; --a2: #E1C299; --a3: #A0BAB7; --a4: #CFC5B8; --a5: #E7BDB1; --a6: #C9B8A8;
+  --serif: Lora, Georgia, serif; --sans: Poppins, system-ui, sans-serif;
+  --card: 0 4px 20px rgb(38 42 58 / 0.06);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9E7E3; font-family: var(--sans); color: var(--ink); padding: 36px; display: flex; gap: 36px; align-items: flex-start; -webkit-font-smoothing: antialiased; }
+.col { width: 390px; }
+.col > h2 { font: 600 20px/1.2 var(--sans); margin-bottom: 4px; color: #222; }
+.col > p.what { font: 400 13px/1.45 var(--sans); color: #555; margin-bottom: 14px; min-height: 76px; }
+.phone { width: 390px; background: var(--surface); border-radius: 28px; overflow: hidden; box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 10px 30px rgb(0 0 0 / .10); padding: 10px 20px 36px; }
+.grabber { width: 36px; height: 4px; border-radius: 99px; background: var(--outline); margin: 0 auto 14px; }
+.avatar { border-radius: 999px; background: var(--a6); display: flex; align-items: center; justify-content: center; font-family: var(--serif); font-weight: 500; color: var(--ink); flex-shrink: 0; }
+.name { font: italic 500 24px/32px var(--serif); }
+.meta { font-size: 15px; color: var(--muted); }
+.serif-i { font-family: var(--serif); font-style: italic; }
+.cap { font-size: 13px; line-height: 18px; color: var(--muted); }
+.faint { color: var(--faint); }
+.chip { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 500; background: var(--low); color: var(--muted); white-space: nowrap; }
+.chip.soft { background: var(--accent-soft); color: var(--on-soft); }
+.chip.line { background: transparent; box-shadow: inset 0 0 0 0.75px var(--outline); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.button { height: 50px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 500; font-size: 15px; display: flex; align-items: center; justify-content: center; margin-top: 28px; }
+.link { color: var(--accent); font-weight: 500; }
+
+/* A — Brief */
+.a-head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.a-quote { font: italic 400 21px/31px var(--serif); text-align: center; color: var(--ink); margin: 22px 8px 0; text-wrap: balance; }
+.a-quote::before { content: '✦'; display: block; font-style: normal; font-size: 12px; color: var(--accent); margin-bottom: 8px; }
+.a-facts { display: grid; grid-template-columns: 1fr 1fr 1fr; margin: 26px 0 6px; border-top: .5px solid var(--outline); border-bottom: .5px solid var(--outline); }
+.a-facts div { padding: 12px 6px; text-align: center; }
+.a-facts div + div { border-left: .5px solid var(--outline); }
+.a-facts dt { font-size: 12px; color: var(--faint); }
+.a-facts dd { font-size: 15px; font-weight: 500; margin-top: 2px; }
+.a-sec { margin-top: 26px; }
+.a-sec h3 { font: italic 500 20px/28px var(--serif); margin-bottom: 8px; }
+.a-list { list-style: none; }
+.a-list li { display: flex; gap: 14px; align-items: baseline; padding: 9px 0; border-top: .5px solid color-mix(in srgb, var(--outline) 60%, transparent); }
+.a-list li:first-child { border-top: 0; }
+.a-list .n { font: italic 500 22px/1 var(--serif); color: var(--accent); width: 16px; }
+.a-list .t { font-size: 17px; }
+.a-list .au { font-size: 13px; color: var(--muted); display: block; }
+.a-prose { font-size: 17px; line-height: 26px; color: var(--ink); }
+.a-prose em { font-family: var(--serif); font-style: italic; }
+
+/* B — Regal */
+.b-head { display: flex; gap: 16px; align-items: center; }
+.b-quote { margin-top: 18px; padding: 2px 0 2px 14px; border-left: 3px solid var(--accent); font: 400 17px/26px var(--serif); color: var(--on-soft); }
+.b-facts { display: flex; gap: 8px; margin-top: 18px; }
+.b-fact { flex: 1; background: var(--lowest); border-radius: 14px; box-shadow: var(--card); border: .5px solid rgb(182 189 206 / .5); padding: 10px 12px; }
+.b-fact b { display: block; font-size: 16px; font-weight: 500; }
+.b-fact span { font-size: 12px; color: var(--faint); }
+.b-sec { margin-top: 24px; }
+.b-sec .lbl { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 10px; }
+.shelf { display: flex; gap: 12px; padding: 0 4px 10px; border-bottom: 3px solid var(--container); box-shadow: 0 6px 8px -6px rgb(38 42 58 / .25); }
+.cover { width: 98px; height: 147px; border-radius: 3px 6px 6px 3px; padding: 12px 10px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: inset 4px 0 0 rgb(0 0 0 / .08), 0 6px 14px rgb(38 42 58 / .18); color: var(--ink); }
+.cover .ct { font: italic 500 15px/19px var(--serif); }
+.cover .ca { font-size: 10px; line-height: 13px; color: rgb(38 42 58 / .7); text-transform: uppercase; letter-spacing: .08em; }
+.stack { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.spine { height: 30px; border-radius: 3px; display: flex; align-items: center; padding: 0 12px; font: italic 500 14px/1 var(--serif); box-shadow: 0 2px 4px rgb(38 42 58 / .12); }
+.spine small { font: 400 10px/1 var(--sans); text-transform: uppercase; letter-spacing: .08em; margin-left: auto; padding-left: 12px; opacity: .7; }
+
+/* C — Fragen */
+.c-hero { height: 250px; border-radius: 24px; background: linear-gradient(180deg, var(--a6), #B9A693); position: relative; display: flex; align-items: flex-start; padding-top: 30px; justify-content: center; font: 500 76px/1 var(--serif); color: rgb(38 42 58 / .85); overflow: hidden; }
+.c-hero .who { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 18px 14px; background: linear-gradient(180deg, transparent, rgb(38 42 58 / .45)); color: #fff; text-align: left; }
+.c-hero .who b { display: block; font: italic 500 28px/34px var(--serif); }
+.c-hero .who span { font: 400 14px/20px var(--sans); opacity: .92; }
+.c-chips { margin-top: 14px; }
+.c-card { margin-top: 12px; background: var(--lowest); border-radius: 24px; border: .5px solid rgb(182 189 206 / .5); box-shadow: var(--card); padding: 18px 18px 20px; }
+.c-card .q { font-size: 13px; font-weight: 600; color: var(--muted); }
+.c-card .ans { font: italic 500 24px/31px var(--serif); margin-top: 6px; }
+.c-card .ans small { display: block; font: 400 14px/20px var(--sans); color: var(--muted); margin-top: 2px; }
+.c-card .ans.quote { font: 400 21px/30px var(--serif); font-style: normal; }
+.c-grid { display: grid; grid-template-columns: 1fr 1fr; margin-top: 12px; background: var(--lowest); border-radius: 24px; border: .5px solid rgb(182 189 206 / .5); box-shadow: var(--card); overflow: hidden; }
+.c-grid div { padding: 14px 18px; }
+.c-grid div:nth-child(odd) { border-right: .5px solid rgb(182 189 206 / .5); }
+.c-grid div:nth-child(n+3) { border-top: .5px solid rgb(182 189 206 / .5); }
+.c-grid dt { font-size: 12px; color: var(--faint); }
+.c-grid dd { font-size: 15px; font-weight: 500; margin-top: 2px; }
+</style>
+</head>
+<body>
+
+<!-- ────────────────────────────── A ── -->
+<section class="col">
+  <h2>A · Brief</h2>
+  <p class="what">Eine fließende Seite statt Kacheln. Ihr „Über mich“ steht als Zitat direkt unter dem Namen, darunter eine Faktenleiste. Bücher als nummerierte Liste mit Lora-Ziffern, Genres und „Nicht meins“ als Satz, Serien und Hobbys im Fließtext.</p>
+  <div class="phone">
+    <div class="grabber"></div>
+    <div class="a-head">
+      <div class="avatar" style="width:96px;height:96px;font-size:34px">AB</div>
+      <div class="name" style="margin-top:8px">Anna Becker</div>
+      <div class="meta">43 · Freiburg im Breisgau</div>
+    </div>
+    <p class="a-quote">Lyrik zum Frühstück, Romane zum Abendessen.</p>
+    <dl class="a-facts">
+      <div><dt>Liest auf</dt><dd>Deutsch</dd></div>
+      <div><dt>Trinkt</dt><dd>Tee, Kaffee</dd></div>
+      <div><dt>Emojis</dt><dd>🌸 ☕ 📜</dd></div>
+    </dl>
+
+    <div class="a-sec">
+      <h3>Lieblingsbücher</h3>
+      <ol class="a-list">
+        <li><span class="n">1</span><span><span class="t">Effi Briest</span><span class="au">Theodor Fontane</span></span></li>
+        <li><span class="n">2</span><span><span class="t">Die Wand</span><span class="au">Marlen Haushofer</span></span></li>
+        <li><span class="n">3</span><span><span class="t">Middlemarch</span><span class="au">George Eliot</span></span></li>
+      </ol>
+    </div>
+
+    <div class="a-sec">
+      <h3>Was sie liest</h3>
+      <p class="a-prose">Am liebsten <em>Lyrik</em> und <em>Klassiker</em>. Nicht ihr Fall: <em>Moby Dick</em>. Auf dem Stapel warten <em>Die Buddenbrooks</em> und <em>Infinite Jest</em>.</p>
+    </div>
+
+    <div class="a-sec">
+      <h3>Sonst so</h3>
+      <p class="a-prose">Schaut <em>Babylon Berlin</em> und <em>Call the Midwife</em>. In ihrer Freizeit: Garten, Backen, Musik.</p>
+    </div>
+
+    <div class="a-sec">
+      <h3>Wochenenden</h3>
+      <div class="chips"><span class="chip soft">Die Stille des Waldes</span><span class="chip soft">Ein Austen-Herbst im Schwarzwald</span></div>
+    </div>
+
+    <div class="a-sec">
+      <h3>Online</h3>
+      <p class="a-prose">Instagram <span class="link">@anna.liest</span></p>
+    </div>
+    <div class="button">Nachricht</div>
+  </div>
+</section>
+
+<!-- ────────────────────────────── B ── -->
+<section class="col">
+  <h2>B · Regal</h2>
+  <p class="what">Bücher als Bücher: die Top 3 als kleine Cover auf einem Regalbrett, die SuB-Leichen als Stapel aus Buchrücken. Alles, was sie mag (Genres, Hobbys, Drinks), als eine Chip-Wolke, Sprache und Emojis als kompakte Fakten oben.</p>
+  <div class="phone">
+    <div class="grabber"></div>
+    <div class="b-head">
+      <div class="avatar" style="width:72px;height:72px;font-size:26px">AB</div>
+      <div><div class="name">Anna Becker</div><div class="meta">43 · Freiburg im Breisgau</div></div>
+    </div>
+    <p class="b-quote">Lyrik zum Frühstück, Romane zum Abendessen.</p>
+    <div class="b-facts">
+      <div class="b-fact"><b>Deutsch</b><span>liest sie</span></div>
+      <div class="b-fact"><b>🌸 ☕ 📜</b><span>Emojis</span></div>
+      <div class="b-fact"><b>2</b><span>Wochenenden</span></div>
+    </div>
+
+    <div class="b-sec">
+      <div class="lbl"><span>Top 3</span></div>
+      <div class="shelf">
+        <div class="cover" style="background:var(--a3)"><span class="ct">Effi Briest</span><span class="ca">Fontane</span></div>
+        <div class="cover" style="background:var(--a2)"><span class="ct">Die Wand</span><span class="ca">Haushofer</span></div>
+        <div class="cover" style="background:var(--a5)"><span class="ct">Middle&shy;march</span><span class="ca">Eliot</span></div>
+      </div>
+    </div>
+
+    <div class="b-sec">
+      <div class="lbl"><span>SuB-Leichen</span><span class="faint" style="font-weight:400">Nicht meins: Moby Dick</span></div>
+      <div class="stack">
+        <div class="spine" style="background:var(--a4);width:250px">Die Buddenbrooks<small>Mann</small></div>
+        <div class="spine" style="background:var(--a1);width:300px;margin-left:14px">Infinite Jest</div>
+      </div>
+    </div>
+
+    <div class="b-sec">
+      <div class="lbl"><span>Mag sie</span></div>
+      <div class="chips">
+        <span class="chip soft">Lyrik</span><span class="chip soft">Klassiker</span>
+        <span class="chip">Garten</span><span class="chip">Backen</span><span class="chip">Musik</span>
+        <span class="chip line">🍵 Tee</span><span class="chip line">☕ Kaffee</span>
+      </div>
+    </div>
+
+    <div class="b-sec">
+      <div class="lbl"><span>Serien &amp; Filme</span></div>
+      <div class="chips"><span class="chip line">▶ Babylon Berlin</span><span class="chip line">▶ Call the Midwife</span></div>
+    </div>
+
+    <div class="b-sec">
+      <div class="lbl"><span>Wochenenden</span></div>
+      <div class="chips"><span class="chip soft">Die Stille des Waldes</span><span class="chip soft">Ein Austen-Herbst im Schwarzwald</span></div>
+    </div>
+    <div class="button">Nachricht</div>
+  </div>
+</section>
+
+<!-- ────────────────────────────── C ── -->
+<section class="col">
+  <h2>C · Fragen</h2>
+  <p class="what">Gesicht zuerst: ein großes Bild mit Name, dann wenige große Karten, jede eine Frage mit ihrer Antwort in Lora („Mein Lieblingsbuch“, „Liegt zu lange auf meinem Stapel“). Der Rest als ein Faktenraster, Genres als Chips unter dem Bild.</p>
+  <div class="phone">
+    <div class="grabber"></div>
+    <div class="c-hero">AB<div class="who"><b>Anna Becker</b><span>43 · Freiburg im Breisgau</span></div></div>
+    <div class="chips c-chips"><span class="chip soft">Lyrik</span><span class="chip soft">Klassiker</span><span class="chip">2 Wochenenden</span></div>
+
+    <div class="c-card"><div class="q">Über mich</div><div class="ans quote">Lyrik zum Frühstück, Romane zum Abendessen.</div></div>
+    <div class="c-card"><div class="q">Mein Lieblingsbuch</div><div class="ans">Effi Briest<small>Theodor Fontane · dazu Die Wand, Middlemarch</small></div></div>
+    <div class="c-card"><div class="q">Liegt zu lange auf meinem Stapel</div><div class="ans">Die Buddenbrooks<small>und Infinite Jest</small></div></div>
+    <div class="c-card"><div class="q">Gar nicht mein Ding</div><div class="ans">Moby Dick<small>Herman Melville</small></div></div>
+    <dl class="c-grid">
+      <div><dt>Liest auf</dt><dd>Deutsch</dd></div>
+      <div><dt>Emojis</dt><dd>🌸 ☕ 📜</dd></div>
+      <div><dt>Trinkt</dt><dd>Tee, Kaffee</dd></div>
+      <div><dt>Hobbys</dt><dd>Garten, Backen, Musik</dd></div>
+    </dl>
+    <div class="c-card"><div class="q">Gerade im Stream</div><div class="ans">Babylon Berlin<small>und Call the Midwife</small></div></div>
+    <div class="button">Nachricht</div>
+  </div>
+</section>
+
+</body>
+</html>

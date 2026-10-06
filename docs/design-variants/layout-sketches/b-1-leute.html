@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- Design language B, sheet 1: the pages between members. Seed data of the dev account; the
+     suggestions and Anna's second and third book are made up. Rendered by
+     web/scripts/design-variants-sketches.mjs. -->
+<html lang="de">
+<head><meta charset="utf-8"><link rel="stylesheet" href="sprache-b.css"></head>
+<body>
+<h1>Sprache B · 1 — Friends, Chat, Profil-Sheet</h1>
+<p class="intro">Eine Heldin pro Screen (die Anfrage, das, was euch verbindet, ihr Gesicht), Listen als Zeilen statt Kacheln, Zahlen als Kennzahlen, Bücher immer als Cover.</p>
+<div class="sheet">
+
+<!-- Friends -->
+<section class="col">
+  <h2>Friends</h2>
+  <p class="what">Wie gewählt: oben das, was auf dich wartet, mit dem gemeinsamen Buch. „Ungelesen“ als Kennzahl, Gespräche als Zeilen, die offenen Anfragen als eine Zeile mit Gesichtern, Vorschläge mit ihrem Buch als Cover.</p>
+  <div class="phone">
+    <div class="eyebrow">Dienstag · 6. Oktober</div>
+    <div class="title">Friends</div>
+    <div class="label" style="margin-top:22px"><span>Wartet auf dich</span><span>1</span></div>
+    <div class="hero">
+      <div class="who"><span class="av s64" style="background:var(--a2)">JK</span><div><div class="name big">Johanna Krüger</div><div class="cap">Berlin · möchte dich kennenlernen</div></div></div>
+      <div class="well"><span class="cover w40 c-zauberberg"></span><div class="cap" style="color:var(--ink)">Ihr liebt beide <span class="i">Der Zauberberg</span><br><span class="faint">und wart bei Die Stille des Waldes</span></div></div>
+      <div class="acts"><span class="btn primary" style="flex:1">Annehmen</span><span class="btn quiet">Ablehnen</span></div>
+    </div>
+    <div class="figure first" style="margin-top:22px"><div class="t">Ungelesen<div class="cap faint">von Nina, Fr</div></div><span class="n">1</span><span class="chev">›</span></div>
+    <div class="label"><span>Gespräche</span><span>3</span></div>
+    <div class="row"><span class="av s48" style="background:var(--a4)">NS</span><div class="body"><div class="txt"><div class="name">Nina Sommer<span class="host">Gastgeberin</span></div><div class="prev unread">Hallo Dev! Schön, dass du im Juni …</div></div><span class="time">Fr</span><span class="dot"></span></div></div>
+    <div class="row"><span class="av s48" style="background:var(--a6)">AB</span><div class="body"><div class="txt"><div class="name">Anna Becker</div><div class="prev">Bringst du das Buch mit?</div></div><span class="time">Fr</span></div></div>
+    <div class="row"><span class="av s48" style="background:var(--a5)">MH</span><div class="body"><div class="txt"><div class="name">Mira Hoffmann</div><div class="prev">Du: Gern, bis dann!</div></div><span class="time">18. Sep</span></div></div>
+    <div class="row last"><div class="body"><div class="stack"><span class="av s30" style="background:var(--a3)">HR</span><span class="av s30" style="background:var(--a1)">IL</span><span class="av s30" style="background:var(--a2)">MS</span><span class="av s30" style="background:var(--a3)">CW</span></div><div class="txt t">Von dir angefragt</div><span class="cap faint">6</span><span class="chev">›</span></div></div>
+    <div class="label"><span>Vielleicht passt ihr zusammen</span><span>Alle Mitglieder ›</span></div>
+    <div class="shelf">
+      <div style="width:150px;flex-shrink:0"><div style="position:relative;height:144px"><span class="cover w96 c-emma"></span><span class="av s48" style="position:absolute;left:74px;bottom:-6px;background:var(--a3);box-shadow:0 0 0 3px var(--surface)">LH</span></div><div class="name" style="margin-top:12px">Lena Hartmann</div><div class="cap">Köln · liebt auch <span class="i">Emma</span></div></div>
+      <div style="width:150px;flex-shrink:0"><div style="position:relative;height:144px"><span class="cover w96 c-altesland"></span><span class="av s48" style="position:absolute;left:74px;bottom:-6px;background:var(--a1);box-shadow:0 0 0 3px var(--surface)">SW</span></div><div class="name" style="margin-top:12px">Sophie Wagner</div><div class="cap">Dresden · <span class="i">Altes Land</span></div></div>
+      <div style="width:150px;flex-shrink:0"><div style="position:relative;height:144px"><span class="cover w96 c-krieg"></span></div></div>
+    </div>
+    <div class="tabbar"><span>KARTE</span><span class="on">FRIENDS</span><span>PROFIL</span></div>
+  </div>
+</section>
+
+<!-- Chat -->
+<section class="col">
+  <h2>Chat</h2>
+  <p class="what">Der Anfang des Gesprächs ist eine kleine Heldin: ihr Gesicht, seit wann ihr verbunden seid, das Buch, das euch verbindet. Danach Blasen wie heute; Fotos und GIFs groß. Kopf mit Gesicht und Name, der zum Profil führt.</p>
+  <div class="phone" style="padding-top:14px">
+    <div style="display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:.5px solid var(--hair);margin:0 -20px;padding-left:16px;padding-right:16px"><span class="back" style="margin:0">‹</span><span class="av s40" style="background:var(--a6)">AB</span><div style="flex:1"><div class="name">Anna Becker</div><div class="cap faint" style="font-size:12px">Freiburg · Profil ansehen</div></div><span class="faint">⋯</span></div>
+    <div class="hero" style="--glow: rgb(201 184 168 / .5); text-align:center; margin-top:16px">
+      <span class="av s64" style="background:var(--a6)">AB</span>
+      <div class="name big" style="margin-top:8px">Du und Anna</div>
+      <div class="cap">seit 2. Oktober verbunden</div>
+      <div class="well" style="text-align:left"><span class="cover w40 c-effi"></span><div class="cap" style="color:var(--ink)">Sie liebt <span class="i">Effi Briest</span>,<br><span class="faint">du warst auch bei Die Stille des Waldes</span></div></div>
+    </div>
+    <div class="daymark">Freitag</div>
+    <div class="bubble in">Hast du Lust, im November mit ins Allgäu zu kommen?</div>
+    <div class="bubble out">Sehr gern! Ich schau mal, ob ich frei bekomme.</div>
+    <div class="bubble in">Bringst du das Buch mit?</div>
+    <div style="margin-top:8px;width:230px;height:172px;border-radius:22px;border-bottom-left-radius:6px;background:linear-gradient(180deg,#f3d9b8,#e9b98f 40%,#8fa7b9 62%,#3f5a48 63%,#22352a)"></div>
+    <div class="bubble out">Wie schön! Genau so stelle ich mir das Wochenende vor.</div>
+    <div class="cap faint" style="text-align:right;margin-top:4px">Gelesen</div>
+    <div class="footer" style="display:flex;gap:8px;align-items:center"><span class="chip" style="height:32px;font-size:13px">Foto</span><span class="chip" style="height:32px;font-size:13px">GIF</span><div class="search" style="flex:1;background:var(--lowest);box-shadow:inset 0 0 0 .5px var(--outline)">Nachricht</div></div>
+  </div>
+</section>
+
+<!-- Profile sheet -->
+<section class="col">
+  <h2>Profil-Sheet (Regal)</h2>
+  <p class="what">Das Profil von gestern als Regal: Kopf mit Zitat, drei kleine Fakten, „Was euch verbindet“ als Heldin, die Top 3 als Cover auf einem Brett, die SuB-Leichen als Stapel, alles Gemochte als Chips. Mein Profil sieht genauso aus.</p>
+  <div class="phone sheetview">
+    <div class="sheetbody">
+      <div class="grabber"></div>
+      <div class="who"><span class="av" style="width:72px;height:72px;font-size:26px;background:var(--a6)">AB</span><div><div class="name big">Anna Becker</div><div class="cap">43 · Freiburg im Breisgau</div></div><span class="faint" style="margin-left:auto;align-self:flex-start">⋯</span></div>
+      <p class="quote" style="margin-top:16px">Lyrik zum Frühstück, Romane zum Abendessen.</p>
+      <div class="facts" style="margin-top:16px"><div class="fact"><b>Deutsch</b><span>liest sie</span></div><div class="fact"><b>🌸 ☕ 📜</b><span>Emojis</span></div><div class="fact"><b>2</b><span>Wochenenden</span></div></div>
+      <div class="hero" style="--glow: rgb(160 186 183 / .45)"><div class="cap" style="font-weight:600">Was euch verbindet</div><div class="well" style="background:none;padding:0;margin-top:10px"><span class="cover w40 c-effi"></span><div style="font-size:15px;line-height:22px">Ihr wart beide bei <span class="i">Die Stille des Waldes</span> und mögt <span class="i">Klassiker</span>.</div></div></div>
+      <div class="label"><span>Top 3</span></div>
+      <div class="shelf board">
+        <div class="book"><span class="cover w96 c-effi"></span></div>
+        <div class="book"><span class="cover w96 c-wand"></span></div>
+        <div class="book"><span class="cover w96 c-middlemarch"></span></div>
+      </div>
+      <div class="label"><span>SuB-Leichen</span><span>Nicht meins: <span class="i">Moby Dick</span></span></div>
+      <div class="spines"><div class="spine" style="width:260px"><span class="cover w22 c-buddenbrooks"></span>Buddenbrooks<small>Mann</small></div><div class="spine" style="width:300px;margin-left:16px"><span class="cover w22 c-jest"></span>Infinite Jest<small>Wallace</small></div></div>
+      <div class="label"><span>Mag sie</span></div>
+      <div class="chips"><span class="chip soft">Lyrik</span><span class="chip soft">Klassiker</span><span class="chip">Garten</span><span class="chip">Backen</span><span class="chip">Musik</span><span class="chip line">🍵 Tee</span><span class="chip line">☕ Kaffee</span></div>
+      <div class="footer"><span class="btn primary block">Nachricht</span></div>
+    </div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>
