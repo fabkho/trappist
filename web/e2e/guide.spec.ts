@@ -1,14 +1,16 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { devices, expect, test, type Page } from '@playwright/test'
-import { createInviteCode, readMailedCode, uniqueEmail } from '../tests/support/stack'
+import { createInviteCode, readMailedCode, sql, uniqueEmail } from '../tests/support/stack'
+import { stubPush } from './support/push'
 import { stubGeoapify } from './support/wizard'
 
 /**
  * The screenshots for the members' install guide (`docs/guide/`, #29): one
  * fictional member, Ida from Freiburg, walks the whole way in — address,
- * invite code, mailed code, every step of the profile wizard — and every
- * screen she sees is written to `GUIDE_SHOTS`.
+ * invite code, mailed code, all seven steps of the profile wizard, the done
+ * screen with its offer to switch notifications on — and every screen she sees
+ * is written to `GUIDE_SHOTS`.
  *
  * It is a screenshot run, not an assertion suite (wizard.spec.ts and
  * auth.spec.ts are that), so it only waits for what it has to photograph.
@@ -17,22 +19,23 @@ import { stubGeoapify } from './support/wizard'
  *
  *   cd web
  *   source /tmp/guide-env.sh   # NUXT_PUBLIC_SUPABASE_URL / _ANON_KEY from `supabase status`
- *   GUIDE_SHOTS=$PWD/../docs/guide/img E2E_PORT=4395 NUXT_IGNORE_LOCK=1 \
+ *   GUIDE_SHOTS=$PWD/../docs/guide/img E2E_PORT=4424 NUXT_IGNORE_LOCK=1 \
  *     ./node_modules/.bin/playwright test e2e/guide.spec.ts --project=flows
  *
  * Her address carries the run's TEST_DOMAIN, so the global sweep takes her
- * away again; nothing of the seed is touched (the weekend she picks is only
- * linked to her, and the invite she really signs up with is the run's own).
+ * away again. Nothing of the seed is used up: her weekend comes with the code
+ * she signs up with (#60), and that code is the run's own, bound to a seeded
+ * weekend; the seed's codes keep their stock.
  */
 
 const SHOTS = process.env.GUIDE_SHOTS
 
 /** What the pictures show instead of a fixture's address — the guide is read by members. */
 const SHOWN_EMAIL = 'ida.b@beispiel.de'
-/** The everyday invite code of the hosted app; the one in the pictures (README, seed). */
-const SHOWN_INVITE = 'RETREAT26'
-/** A seeded weekend, so the chip in the picture has a real retreat's name. */
-const WEEKEND = 'Ein Austen-Herbst im Schwarzwald'
+/** A weekend's code, the kind Nina hands out (seed: STILLE26 brings "Die Stille des Waldes"). */
+const SHOWN_INVITE = 'STILLE26'
+/** The seeded weekend that code brings, so the chip in the picture has a real retreat's name. */
+const WEEKEND = 'Die Stille des Waldes'
 /** The city `stubGeoapify` answers with, and the one the pictures show. */
 const CITY = 'Freiburg im Breisgau'
 
@@ -84,6 +87,9 @@ test.describe('Anleitung', () => {
   test('Ida walks the whole way in, and every screen is photographed', async ({ page }) => {
     test.setTimeout(180_000)
     await stubGeoapify(page)
+    // She opens the app from the home screen, as the guide tells her to, on a phone that
+    // can do push: the done screen then offers notifications in one tap (#59).
+    await stubPush(page, { supported: true, standalone: true, permission: 'default' })
     // The dev server's devtools button would sit in the corner of every picture.
     await page.addInitScript(() => {
       addEventListener('DOMContentLoaded', () => {
@@ -94,7 +100,12 @@ test.describe('Anleitung', () => {
     })
 
     const email = uniqueEmail('ida')
-    const invite = await createInviteCode({ maxUses: 1 })
+    // A code of the run's own, bound to the seeded weekend: signing up brings the weekend.
+    const [weekend] = await sql<{ id: string }>(
+      'select id from public.weekends where title = $1 order by created_at limit 1',
+      [WEEKEND],
+    )
+    const invite = await createInviteCode({ maxUses: 1, weekendId: weekend.id })
 
     // 1 — the way in: one address, nothing else.
     await page.goto('/')
@@ -139,17 +150,19 @@ test.describe('Anleitung', () => {
     await shot(page, '05-foto')
     await page.getByTestId('wizard.tertiary').click()
 
-    // 6 — Wochenenden und Genres: a seeded weekend and three genres.
+    // 6 — Wochenenden und Genres: the weekend came with her code (read-only), three genres.
     await expect(
       page.locator('[data-testid="wizard.content"][data-step="weekends-genre"]'),
     ).toBeVisible()
-    await page.getByTestId('wizardWeekends.weekend').filter({ hasText: WEEKEND }).first().click()
+    await expect(page.getByTestId('wizardWeekends.weekend')).toHaveText([WEEKEND])
+    await expect(page.getByTestId('wizardWeekends.source')).toBeVisible()
     for (const genre of ['literarische-fiktion', 'klassiker', 'biografie-memoir']) {
       await page.getByTestId(`wizardWeekends.genre.${genre}`).click()
     }
     await shot(page, '06-wochenenden-genres')
-    // The genres are the lower half of the same step, so they get their own picture.
-    await page.getByTestId('wizardWeekends.genre.literarische-fiktion').scrollIntoViewIfNeeded()
+    // The genres are the lower half of the same step, so they get their own picture,
+    // scrolled down to the last one she picked.
+    await page.getByTestId('wizardWeekends.genre.biografie-memoir').scrollIntoViewIfNeeded()
     await shot(page, '07-genres', { keepScroll: true })
     await page.getByTestId('wizard.next').click()
 
@@ -178,16 +191,31 @@ test.describe('Anleitung', () => {
     await shot(page, '10-ueber-mich')
     await page.getByTestId('wizard.next').click()
 
-    // 9b — Mehr über dich, the last step, all optional; its button finishes the profile.
+    // 10 — Mehr über dich, the seventh and last step, all optional; its button finishes
+    // the profile. A little of it, so the picture shows what kind of things go here.
     await expect(page.locator('[data-testid="wizard.content"][data-step="more"]')).toBeVisible()
+    await page.getByTestId('wizardMore.screen').first().fill('Gilmore Girls')
+    await page.getByTestId('wizardMore.sub.title').first().fill('Krieg und Frieden')
+    await page.getByTestId('wizardMore.sub.author').first().fill('Lew Tolstoi')
+    await page.getByTestId('wizardMore.language.de').click()
     await page.getByTestId('wizardMore.drink.tee').click()
+    await page.getByTestId('wizardMore.emojis').fill('📚🌲☕')
+    await page.getByTestId('wizardMore.hobby.wandern').click()
+    await page.getByTestId('wizardMore.hobby.handarbeit').click()
     await expect(page.getByTestId('wizard.next')).toHaveText('Fertig')
-    await shot(page, '10b-mehr-ueber-dich')
+    await shot(page, '11-mehr-ueber-dich')
+    // The lower half: drink, emojis, hobbies.
+    await page.getByTestId('wizardMore.drink.tee').scrollIntoViewIfNeeded()
+    await shot(page, '12-mehr-ueber-dich-unten', { keepScroll: true })
     await page.getByTestId('wizard.next').click()
 
-    // 10 — Fertig: her own card, as the others will see it.
+    // 11 — Fertig: her own card, as the others will see it, and under it the one offer
+    // to switch notifications on.
     await expect(page).toHaveURL(/\/profil\/assistent\/done$/)
     await expect(page.getByTestId('wizardDone.title')).toHaveText('Dein Profil steht')
-    await shot(page, '11-fertig')
+    await expect(page.getByTestId('wizardDone.push')).toBeVisible()
+    await shot(page, '13-fertig')
+    await page.getByTestId('wizardDone.push').scrollIntoViewIfNeeded()
+    await shot(page, '14-benachrichtigungen', { keepScroll: true })
   })
 })
