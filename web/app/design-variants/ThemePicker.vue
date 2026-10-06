@@ -32,12 +32,13 @@ function pickLayout(key: DesignLayout) {
   window.history.replaceState(window.history.state, '', url)
 }
 
-/** Alt+1 … Alt+4 pick a look, Alt+L flips the layout, without opening the picker. */
+/** Alt+1 … Alt+4 pick a look, Alt+L steps through the layouts, without opening the picker. */
 function onKey(event: KeyboardEvent) {
   if (!event.altKey) return
   if (event.code === 'KeyL') {
     event.preventDefault()
-    pickLayout(designLayout.value === 'b' ? 'heute' : 'b')
+    const keys = LAYOUTS.map((layout) => layout.key)
+    pickLayout(keys[(keys.indexOf(designLayout.value) + 1) % keys.length]!)
     return
   }
   const index = Number(event.code.replace('Digit', '')) - 1
@@ -76,11 +77,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         :title="`Layout ${layout.label} (Alt+L)`"
         @click="pickLayout(layout.key)"
       >
-        {{ layout.key === 'heute' ? 'Layout heute' : 'Layout B' }}
+        {{ `Layout ${layout.label}` }}
       </button>
     </template>
     <button type="button" class="dvp__toggle" :title="open ? 'Zuklappen' : 'Design-Variante wählen'" @click="open = !open">
-      {{ open ? '×' : `${designVariants.find((variant) => variant.key === current)?.label ?? current} · ${designLayout === 'b' ? 'B' : 'heute'}` }}
+      {{ open ? '×' : `${designVariants.find((variant) => variant.key === current)?.label ?? current} · ${designLayout === 'heute' ? 'heute' : designLayout.toUpperCase()}` }}
     </button>
   </div>
 </template>

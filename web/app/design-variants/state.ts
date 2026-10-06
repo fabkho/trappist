@@ -3,13 +3,15 @@ import { ref } from 'vue'
 /**
  * The layout axis of the design variants (docs/design-variants/README.md), next to the look
  * (`data-theme`): `heute` renders the app's own components, `b` the components of design
- * language B (`design-variants/b/`), which the dev-only Vite plugin (`vite.ts`) switches in
- * for the originals it lists. `?layout=b` picks it and sessionStorage keeps it for the tab.
+ * language B (`design-variants/b/`), `c` those of language C, Libellus' own, all in
+ * (`design-variants/c/`), which the dev-only Vite plugin (`vite.ts`) switches in for the
+ * originals it lists (an original without a C or B version renders as it is). `?layout=b` picks it and sessionStorage keeps it for the tab.
  * Module state, so the switch modules, the picker and B's components share one ref.
  */
 export const LAYOUTS = [
   { key: 'heute', label: 'Heute' },
   { key: 'b', label: 'B' },
+  { key: 'c', label: 'C' },
 ] as const
 export type DesignLayout = (typeof LAYOUTS)[number]['key']
 

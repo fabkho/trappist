@@ -14,25 +14,36 @@ import type { Plugin } from 'vite'
  */
 const app = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url))
 
-/** Original (under app/) → its B version (under app/design-variants/b/). */
-const PAIRS: Record<string, string> = {
-  'components/profile/ProfileBody.vue': 'design-variants/b/profile/BProfileBody.vue',
-  'pages/profil/index.vue': 'design-variants/b/pages/BProfilPage.vue',
-  'pages/inbox/index.vue': 'design-variants/b/pages/BFriendsPage.vue',
-  'pages/inbox/[id].vue': 'design-variants/b/pages/BChatPage.vue',
-  'pages/profil/bearbeiten/index.vue': 'design-variants/b/pages/BBearbeitenPage.vue',
-  'pages/profil/einstellungen/index.vue': 'design-variants/b/pages/BEinstellungenPage.vue',
-  'pages/orga/index.vue': 'design-variants/b/pages/BOrgaPage.vue',
-  'pages/orga/wochenenden/index.vue': 'design-variants/b/pages/BOrgaWochenendenPage.vue',
-  'pages/orga/mitglieder/index.vue': 'design-variants/b/pages/BOrgaMitgliederPage.vue',
+/** Original (under app/) → its B and/or C version (under app/design-variants/). */
+const PAIRS: Record<string, { b?: string; c?: string }> = {
+  'components/profile/ProfileBody.vue': { b: 'design-variants/b/profile/BProfileBody.vue', c: 'design-variants/c/profile/CProfileBody.vue' },
+  'components/shell/ShellTabBar.vue': { c: 'design-variants/c/shell/CTabBar.vue' },
+  'components/member/MemberSheet.vue': { c: 'design-variants/c/member/CMemberSheet.vue' },
+  'layouts/tabs.vue': { c: 'design-variants/c/shell/CTabsLayout.vue' },
+  'pages/sign-in.vue': { c: 'design-variants/c/pages/CSignInPage.vue' },
+  'pages/verify.vue': { c: 'design-variants/c/pages/CVerifyPage.vue' },
+  'pages/karte.vue': { c: 'design-variants/c/pages/CKartePage.vue' },
+  'pages/profil/index.vue': { b: 'design-variants/b/pages/BProfilPage.vue', c: 'design-variants/c/pages/CProfilPage.vue' },
+  'pages/inbox/index.vue': { b: 'design-variants/b/pages/BFriendsPage.vue', c: 'design-variants/c/pages/CFriendsPage.vue' },
+  'pages/inbox/[id].vue': { b: 'design-variants/b/pages/BChatPage.vue', c: 'design-variants/c/pages/CChatPage.vue' },
+  'pages/profil/bearbeiten/index.vue': { b: 'design-variants/b/pages/BBearbeitenPage.vue', c: 'design-variants/c/pages/CBearbeitenPage.vue' },
+  'pages/profil/einstellungen/index.vue': { b: 'design-variants/b/pages/BEinstellungenPage.vue', c: 'design-variants/c/pages/CEinstellungenPage.vue' },
+  'pages/orga/index.vue': { b: 'design-variants/b/pages/BOrgaPage.vue', c: 'design-variants/c/pages/COrgaPage.vue' },
+  'pages/orga/wochenenden/index.vue': { b: 'design-variants/b/pages/BOrgaWochenendenPage.vue' },
+  'pages/orga/mitglieder/index.vue': { b: 'design-variants/b/pages/BOrgaMitgliederPage.vue' },
 }
 
 const SWITCH = '\0design-layout:'
 
 export function designLayoutSwitch(): Plugin {
   const state = app('design-variants/state.ts')
-  const pairs = new Map(Object.entries(PAIRS).map(([original, b]) => [app(original), app(b)]))
-  const alternatives = new Set(pairs.values())
+  const pairs = new Map(
+    Object.entries(PAIRS).map(([original, alt]) => [
+      app(original),
+      { b: alt.b ? app(alt.b) : null, c: alt.c ? app(alt.c) : null },
+    ]),
+  )
+  const alternatives = new Set([...pairs.values()].flatMap((alt) => [alt.b, alt.c]).filter(Boolean))
   return {
     name: 'design-variants:layout-switch',
     enforce: 'pre',
@@ -46,17 +57,18 @@ export function designLayoutSwitch(): Plugin {
     load(id) {
       if (!id.startsWith(SWITCH)) return null
       const original = id.slice(SWITCH.length)
-      const b = pairs.get(original)!
+      const alt = pairs.get(original)!
       return [
         `import { defineComponent, h } from 'vue'`,
         `import Original from ${JSON.stringify(original)}`,
-        `import Alternative from ${JSON.stringify(b)}`,
+        alt.b ? `import B from ${JSON.stringify(alt.b)}` : `const B = Original`,
+        alt.c ? `import C from ${JSON.stringify(alt.c)}` : `const C = Original`,
         `import { designLayout } from ${JSON.stringify(state)}`,
         `export default defineComponent({`,
         `  name: 'DesignLayoutSwitch',`,
         `  inheritAttrs: false,`,
         `  setup(_, { attrs, slots }) {`,
-        `    return () => h(designLayout.value === 'b' ? Alternative : Original, attrs, slots)`,
+        `    return () => h(designLayout.value === 'b' ? B : designLayout.value === 'c' ? C : Original, attrs, slots)`,
         `  },`,
         `})`,
       ].join('\n')

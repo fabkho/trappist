@@ -23,7 +23,8 @@ export default defineNuxtConfig({
   // Design variants (docs/design-variants/README.md): dev only. `pnpm dev` loads the variant
   // CSS after main.css and floats a picker (`?theme=<key>`); `pnpm build` never sees either.
   $development: {
-    css: ['~/assets/css/variants/index.css'],
+    // layout-c.css is its own Tailwind entry: utilities for design-variants/c only (Libellus' theme).
+    css: ['~/assets/css/variants/index.css', '~/assets/css/variants/layout-c.css'],
     plugins: ['~/design-variants/plugin.client.ts'],
     // Layout B (`?layout=b`): its components stand in for the listed originals (vite.ts).
     vite: { plugins: [designLayoutSwitch()] },
