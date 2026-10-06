@@ -11,6 +11,7 @@ import { useSessionStore } from '~/stores/session'
 import { useSettingsStore } from '~/stores/settings'
 import BHead from '../kit/BHead.vue'
 import BHero from '../kit/BHero.vue'
+import BGroup from '../kit/BGroup.vue'
 import BLabel from '../kit/BLabel.vue'
 import BRow from '../kit/BRow.vue'
 
@@ -100,7 +101,7 @@ const lastKind = NOTIFICATION_KINDS[NOTIFICATION_KINDS.length - 1]
     <section data-testid="settings.notifications" :data-status="store.prefsStatus">
       <BLabel>{{ settings.notifications.heading }}</BLabel>
 
-      <!-- Push on this device (#18), above the switches; the original card, without its box. -->
+      <!-- Push on this device (#18), above the switches: the original card. -->
       <div class="b-set__push"><SettingsPushDevice /></div>
 
       <div v-if="store.prefsStatus === 'error'" class="b-set__stack">
@@ -110,7 +111,7 @@ const lastKind = NOTIFICATION_KINDS[NOTIFICATION_KINDS.length - 1]
         </AppButton>
       </div>
 
-      <template v-else>
+      <BGroup v-else>
         <label v-for="kind in NOTIFICATION_KINDS" :key="kind" :for="`settings-pref-${kind}`" class="b-set__switch">
           <BRow :last="kind === lastKind">
             <template #lead>
@@ -130,7 +131,7 @@ const lastKind = NOTIFICATION_KINDS[NOTIFICATION_KINDS.length - 1]
             </template>
           </BRow>
         </label>
-      </template>
+      </BGroup>
 
       <p v-if="failedSentence" class="b-set__note b-set__note--error" role="alert" data-testid="settings.prefFailed">
         {{ failedSentence }}
@@ -143,6 +144,7 @@ const lastKind = NOTIFICATION_KINDS[NOTIFICATION_KINDS.length - 1]
     <!-- Sichtbarkeit: admins only, not the host -->
     <section v-if="canHide" data-testid="settings.visibility">
       <BLabel>{{ settings.visibility.heading }}</BLabel>
+      <BGroup>
       <label for="settings-visible" class="b-set__switch">
         <BRow last>
           <template #lead><SettingsIcon :name="store.hidden ? 'eyeOff' : 'eye'" /></template>
@@ -159,6 +161,7 @@ const lastKind = NOTIFICATION_KINDS[NOTIFICATION_KINDS.length - 1]
           </template>
         </BRow>
       </label>
+      </BGroup>
       <p v-if="store.hiddenError" class="b-set__note b-set__note--error" role="alert" data-testid="settings.visibleError">
         {{ store.hiddenError }}
       </p>
@@ -169,6 +172,7 @@ const lastKind = NOTIFICATION_KINDS[NOTIFICATION_KINDS.length - 1]
     <section>
       <BLabel>{{ settings.account.heading }}</BLabel>
 
+      <BGroup>
       <BRow to="/profil/bearbeiten" chevron data-testid="settings.editProfile">
         <template #lead><ShellIcon name="pencil" /></template>
         {{ settings.account.edit }}
@@ -212,11 +216,13 @@ const lastKind = NOTIFICATION_KINDS[NOTIFICATION_KINDS.length - 1]
         </template>
         {{ settings.signOut }}
       </BRow>
+      </BGroup>
     </section>
 
     <!-- Rechtliches -->
     <section>
       <BLabel>{{ settings.legal.heading }}</BLabel>
+      <BGroup>
       <BRow
         v-for="(row, index) in legalRows"
         :key="row.slug"
@@ -231,14 +237,17 @@ const lastKind = NOTIFICATION_KINDS[NOTIFICATION_KINDS.length - 1]
         </template>
         {{ row.label }}
       </BRow>
+      </BGroup>
     </section>
 
     <!-- Alone at the foot, in `error` (docs/DESIGN.md §6). -->
     <section class="b-set__danger">
+      <BGroup>
       <BRow to="/profil/konto-loeschen" last data-testid="settings.deleteAccount">
         <template #lead><SettingsIcon name="close" /></template>
         {{ settings.deleteAccount }}
       </BRow>
+      </BGroup>
       <p class="b-set__note">{{ settings.deleteHint }}</p>
     </section>
   </div>
@@ -289,26 +298,9 @@ const lastKind = NOTIFICATION_KINDS[NOTIFICATION_KINDS.length - 1]
   background: var(--color-surface-high);
 }
 
-/* The original push card (#18), without its box: in language B a list has no white box. */
-.b-set__push :deep([data-testid='settings.push']) {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.b-set__push :deep([data-testid='settings.push'] > div:first-child) {
-  padding-left: 0;
-  padding-right: 0;
-  gap: var(--spacing-md);
-}
-.b-set__push :deep([data-testid='settings.push'] > div:first-child > span:first-child) {
-  min-width: var(--size-avatar-md);
-  justify-content: center;
-}
-.b-set__push :deep([data-testid='settings.push'] > div:not(:first-child)),
-.b-set__push :deep([data-testid='settings.push'] > p) {
-  padding-left: 0;
-  padding-right: 0;
+/* The original push card (#18) keeps its own white card: settings are grouped in white (owner). */
+.b-set__push {
+  margin-bottom: var(--spacing-sm);
 }
 
 .b-set__stack {

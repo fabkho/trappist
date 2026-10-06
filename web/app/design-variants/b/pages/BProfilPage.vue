@@ -6,6 +6,7 @@ import { wizardCopy } from '~/copy/wizard'
 import { ageFrom } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
 import { useWizardStore } from '~/stores/wizard'
+import BGroup from '../kit/BGroup.vue'
 import BHero from '../kit/BHero.vue'
 import BRow from '../kit/BRow.vue'
 import BProfileBody from '../profile/BProfileBody.vue'
@@ -89,12 +90,12 @@ const genres = computed(() => genreNames(p.value?.genres ?? [], p.value?.genreOt
         />
       </div>
 
-      <div class="b-me__settings">
+      <BGroup class="b-me__settings">
         <BRow to="/profil/einstellungen" chevron last data-testid="profile.settings">
           <template #lead><ShellIcon name="gear" /></template>
           {{ shell.profile.settings }}
         </BRow>
-      </div>
+      </BGroup>
     </template>
 
     <div v-else class="b-me__error">
@@ -201,6 +202,5 @@ const genres = computed(() => genreNames(p.value?.genres ?? [], p.value?.genreOt
 }
 .b-me__settings {
   margin-top: var(--spacing-lg);
-  border-top: var(--stroke-hairline) solid color-mix(in oklab, var(--color-outline) 55%, transparent);
 }
 </style>

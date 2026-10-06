@@ -6,11 +6,14 @@ import { clothOf, useCover } from './covers'
 // until then, and for a book nobody knows, a cloth in one of the avatar tints with the title
 // set in Lora, so the shelf never has a hole. 2:3, a spine shadow and a soft drop.
 const props = withDefaults(
-  defineProps<{ title: string; author?: string | null; size?: 'xs' | 'sm' | 'md' | 'lg' }>(),
-  { author: null, size: 'lg' },
+  defineProps<{ title: string; author?: string | null; size?: 'xs' | 'sm' | 'md' | 'lg'; kind?: 'book' | 'screen' }>(),
+  { author: null, size: 'lg', kind: 'book' },
 )
 
-const url = useCover(() => ({ title: props.title, author: props.author }))
+const url = useCover(
+  () => ({ title: props.title, author: props.author }),
+  () => props.kind,
+)
 const cloth = computed(() => clothOf(props.title))
 const lettered = computed(() => props.size === 'md' || props.size === 'lg')
 </script>

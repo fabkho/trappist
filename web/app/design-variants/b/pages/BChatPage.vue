@@ -613,6 +613,8 @@ const viewingLabel = computed(() =>
   text-align: center;
 }
 .b-chat__glow {
+  /* No gradient (the owner: gradients look poor in a light-only app). */
+  display: none;
   position: absolute;
   top: -140px;
   right: -80px;

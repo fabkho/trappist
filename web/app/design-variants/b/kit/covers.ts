@@ -64,8 +64,65 @@ export function coverUrl(title: string, author: string | null): Promise<string |
   return loading
 }
 
-/** `undefined` while it is looked up, then the URL or null. */
-export function useCover(book: () => { title: string; author: string | null } | null): Ref<string | null | undefined> {
+type SeasonHit = { collectionName?: string; artworkUrl100?: string }
+
+/** A series' artwork from Apple (TV seasons: square art), matched on the title. */
+async function seasonArt(title: string): Promise<string | null> {
+  const response = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(title)}&media=tvShow&entity=tvSeason&country=de&limit=10`)
+  if (!response.ok) return null
+  const { results } = (await response.json()) as { results: SeasonHit[] }
+  const wanted = fold(title)
+  const hit = results.find((r) => fold(r.collectionName).startsWith(wanted))
+  return hit?.artworkUrl100?.replace('100x100bb', '600x600bb') ?? null
+}
+
+/** A film's or series' poster from Wikipedia's lead image (Apple's movie search answers nothing). */
+type WikiPage = { title: string; thumbnail?: { source: string }; langlinks?: { '*': string }[] }
+
+async function wiki(lang: string, params: Record<string, string>): Promise<WikiPage[]> {
+  const query = new URLSearchParams({ action: 'query', ...params, prop: 'pageimages|langlinks', lllang: 'en', piprop: 'thumbnail', pithumbsize: '400', pilicense: 'any', format: 'json', origin: '*' })
+  const response = await fetch(`https://${lang}.wikipedia.org/w/api.php?${query}`)
+  if (!response.ok) return []
+  const data = (await response.json()) as { query?: { pages?: Record<string, WikiPage> } }
+  return Object.values(data.query?.pages ?? {})
+}
+
+/** German title as typed ("Stolz und Vorurteil (2005)") → its German article → the English one, whose lead image is the poster. */
+async function wikipediaPoster(title: string): Promise<string | null> {
+  const found = await wiki('de', { generator: 'search', gsrsearch: title, gsrlimit: '5' })
+  const page = found.find((p) => fold(p.title) === fold(title)) ?? found.find((p) => fold(p.title).startsWith(fold(title)))
+  if (page?.thumbnail) return page.thumbnail.source
+  const english = page?.langlinks?.[0]?.['*'] ?? null
+  const pages = english ? await wiki('en', { titles: english }) : await wiki('en', { generator: 'search', gsrsearch: title, gsrlimit: '1' })
+  return pages[0]?.thumbnail?.source ?? null
+}
+
+/** The poster of a series or film (Serien & Filme), by its title; "(2005)" marks a film. */
+export function posterUrl(title: string): Promise<string | null> {
+  const key = `screen|${fold(title)}`
+  const stored = sessionStorage.getItem(STORE + key)
+  if (stored !== null) return Promise.resolve(stored || null)
+  let loading = pending.get(key)
+  if (!loading) {
+    loading = (async () => {
+      const year = title.match(/\((\d{4})\)\s*$/)?.[1]
+      const base = title.replace(/\s*\(\d{4}\)\s*$/, '')
+      const url = year
+        ? ((await wikipediaPoster(title).catch(() => null)) ?? (await seasonArt(base).catch(() => null)))
+        : ((await seasonArt(base).catch(() => null)) ?? (await wikipediaPoster(title).catch(() => null)))
+      sessionStorage.setItem(STORE + key, url ?? '')
+      return url
+    })()
+    pending.set(key, loading)
+  }
+  return loading
+}
+
+/** `undefined` while it is looked up, then the URL or null. `screen` looks for a poster instead. */
+export function useCover(
+  book: () => { title: string; author: string | null } | null,
+  kind: () => 'book' | 'screen' = () => 'book',
+): Ref<string | null | undefined> {
   const url = ref<string | null | undefined>(undefined)
   watchEffect((onCleanup) => {
     const current = book()
@@ -76,7 +133,8 @@ export function useCover(book: () => { title: string; author: string | null } | 
       url.value = null
       return
     }
-    void coverUrl(current.title, current.author).then((found) => {
+    const lookup = kind() === 'screen' ? posterUrl(current.title) : coverUrl(current.title, current.author)
+    void lookup.then((found) => {
       if (!stale) url.value = found
     })
   })

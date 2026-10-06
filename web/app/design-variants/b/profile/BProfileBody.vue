@@ -13,8 +13,7 @@ import BCover from '../kit/BCover.vue'
 import BFacts from '../kit/BFacts.vue'
 import BHero from '../kit/BHero.vue'
 import BLabel from '../kit/BLabel.vue'
-import BShelf from '../kit/BShelf.vue'
-import BSpines from '../kit/BSpines.vue'
+import BBookShelf from '../kit/BBookShelf.vue'
 import { reasonsBetween, type Side } from '../kit/reasons'
 
 // "Regal" (design language B, the owner's pick from layout-sketches/profil.png): the profile as a
@@ -105,19 +104,14 @@ const sharedBook = computed(() => reasons.value.find((reason) => reason.book)?.b
 
     <template v-if="top.length">
       <BLabel :count="own && top.length < 3 ? `${top.length} von 3` : null">{{ shell.profile.top }}</BLabel>
-      <BShelf board data-testid="profile.top">
-        <figure v-for="book in top" :key="book.title" class="b-body__book">
-          <BCover :title="book.title" :author="book.author" size="lg" />
-          <figcaption class="b-body__book-title">{{ book.title }}</figcaption>
-          <figcaption v-if="book.author" class="b-body__book-author">{{ book.author }}</figcaption>
-        </figure>
+      <BBookShelf :items="top" data-testid="profile.top">
         <NuxtLink v-if="own && top.length < 3" to="/profil/bearbeiten/top" class="b-body__slot" aria-label="Top 3 ergänzen">+</NuxtLink>
-      </BShelf>
+      </BBookShelf>
     </template>
 
     <template v-if="sub.length">
       <BLabel>{{ moreCopy.sub }}</BLabel>
-      <BSpines :books="sub" data-testid="profile.sub" />
+      <BBookShelf :items="sub" data-testid="profile.sub" />
     </template>
 
     <template v-if="hate.length">
@@ -144,9 +138,7 @@ const sharedBook = computed(() => reasons.value.find((reason) => reason.book)?.b
 
     <template v-if="screens.length">
       <BLabel>{{ moreCopy.screens }}</BLabel>
-      <BChips data-testid="profile.screens">
-        <BChip v-for="title in screens" :key="title" tone="line" data-testid="profile.screen">▶ {{ title }}</BChip>
-      </BChips>
+      <BBookShelf :items="screens.map((title) => ({ title }))" kind="screen" data-testid="profile.screens" />
     </template>
 
     <template v-if="host || weekends.length">

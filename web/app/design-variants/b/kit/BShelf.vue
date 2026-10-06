@@ -25,9 +25,8 @@ defineProps<{ board?: boolean }>()
 }
 .b-shelf--board {
   margin-right: 0;
-  padding: var(--spacing-xs) var(--spacing-xs) var(--spacing-rule);
+  padding: var(--spacing-sm) var(--spacing-xs) var(--spacing-rule);
   border-bottom: 3px solid var(--color-surface-container);
   box-shadow: 0 6px 8px -6px color-mix(in srgb, var(--color-ink) 25%, transparent);
-  overflow: visible;
 }
 </style>

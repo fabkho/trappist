@@ -32,6 +32,7 @@ const tag = computed(() => (props.to ? NuxtLink : props.button ? 'button' : 'div
   width: 100%;
   align-items: center;
   gap: var(--spacing-md);
+  padding-left: var(--b-row-inset, 0);
   color: var(--color-ink);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -59,7 +60,7 @@ div.b-row {
   min-height: var(--size-row-min);
   align-items: center;
   gap: var(--spacing-rule);
-  padding: var(--spacing-rule) 0;
+  padding: var(--spacing-rule) var(--b-row-inset, 0) var(--spacing-rule) 0;
   border-bottom: var(--stroke-hairline) solid color-mix(in oklab, var(--color-outline) 55%, transparent);
 }
 .b-row__body--last {

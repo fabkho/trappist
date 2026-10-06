@@ -7,6 +7,7 @@ import { ageFrom, type Book, type OwnProfile, type PassableStep } from '~/data/p
 import { useProfileStore } from '~/stores/profile'
 import { WIZARD_FORM_STEPS } from '~/composables/useWizardStep'
 import BCover from '../kit/BCover.vue'
+import BGroup from '../kit/BGroup.vue'
 import BHead from '../kit/BHead.vue'
 import BRow from '../kit/BRow.vue'
 import BRedeemInvite from '../profile/BRedeemInvite.vue'
@@ -96,7 +97,7 @@ const emojis = computed(() => me.value?.more.emojis ?? [])
     </ErrorBanner>
 
     <template v-else-if="me">
-      <div class="b-edit__rows">
+      <BGroup class="b-edit__rows">
         <BRow
           v-for="(section, index) in order"
           :key="section"
@@ -144,7 +145,7 @@ const emojis = computed(() => me.value?.more.emojis ?? [])
             <span v-else-if="section === 'more' && emojis.length" class="b-edit__emojis">{{ emojis.join('') }}</span>
           </template>
         </BRow>
-      </div>
+      </BGroup>
 
       <BRedeemInvite v-if="!me.isHost" class="b-edit__weekends" />
     </template>

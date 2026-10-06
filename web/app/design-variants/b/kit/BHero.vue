@@ -3,8 +3,9 @@ import { computed } from 'vue'
 import { initialsAvatar } from '~/data/initialsAvatar'
 
 // The one thing that matters on a screen (design language B): a raised card, 24 corners, a
-// wide soft shadow and a glow in the colour of whoever it is about (her avatar tint, from her
-// id, as the avatar picks it), or the accent's pale tone. One per screen.
+// wide soft shadow. One per screen. No gradient (the owner, after the first click-through:
+// gradients look poor in a light-only app), so `memberId`/`name`/`glow` no longer tint it;
+// they stay as props so the screens need no change.
 const props = defineProps<{ memberId?: string | null; name?: string | null; glow?: string; center?: boolean }>()
 
 const tint = computed(() => {
@@ -29,19 +30,10 @@ const tint = computed(() => {
   background: var(--color-surface-lowest);
   border: var(--stroke-hairline) solid color-mix(in oklab, var(--color-outline) 50%, transparent);
   box-shadow: 0 14px 34px color-mix(in srgb, var(--color-ink) 8%, transparent);
-  isolation: isolate;
 }
-.b-hero::before {
-  content: '';
-  position: absolute;
-  inset: -40% 30% 40% -30%;
-  z-index: -1;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--b-glow) 60%, transparent), transparent);
-}
+
 .b-hero--center {
   text-align: center;
 }
-.b-hero--center::before {
-  inset: -50% 10% 30% 10%;
-}
+
 </style>
