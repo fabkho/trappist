@@ -8,6 +8,7 @@
                              size, an iOS home screen (light and dark wallpaper)
                              and an Android home screen (circle mask).
      compare.html?mock=<slug> the three home screens of one variant only.
+     compare.html?mock=app    the same with the app's real PNGs from web/public.
      compare.html?only=4      the sheet for the variants whose slug starts with 4. -->
 <html lang="de">
 <head>
@@ -155,20 +156,21 @@ const glyph = (shape, size, colour) => {
 const ph = ([label, colour, shape], size, kind) =>
   `<div class="app"><div class="tile ph" style="background:${colour}">${glyph(shape, size, colour)}</div>` +
   (kind === 'dock' ? '' : `<div class="lbl">${label}</div>`) + `</div>`
-const ours = (v) => `<div class="app"><div class="tile"><img src="${src(v, 'icon')}" alt=""></div><div class="lbl">Bookretreats</div></div>`
+// A variant may bring its own rendered PNG per platform (the app's real icons, below).
+const ours = (v, platform) => `<div class="app"><div class="tile"><img src="${v.png?.[platform] ?? src(v, 'icon')}" alt=""></div><div class="lbl">Bookretreats</div></div>`
 
 // Our icon sits in the second row, third column: among the others.
 const HERE = 6
 function ios(v, mode) {
   const apps = APPS.slice(0, 23).map((a) => ph(a, 60))
-  apps.splice(HERE, 0, ours(v))
+  apps.splice(HERE, 0, ours(v, 'ios'))
   return `<div class="ios ${mode}"><div class="status"><span>9:41</span><span>●●● ▮</span></div>` +
     `<div class="grid">${apps.join('')}</div>` +
     `<div class="dock">${DOCK.map((a) => ph(a, 60, 'dock')).join('')}</div></div>`
 }
 function android(v) {
   const apps = APPS.slice(4, 19).map((a) => ph(a, 58))
-  apps.splice(HERE, 0, ours(v))
+  apps.splice(HERE, 0, ours(v, 'android'))
   return `<div class="android"><div class="status"><span>9:41</span><span>▾ ▮</span></div>` +
     `<div class="clock">9:41</div><div class="date">Samstag, 12. Oktober</div>` +
     `<div class="grid">${apps.join('')}</div>` +
@@ -198,7 +200,11 @@ const mock = params.get('mock')
 const only = params.get('only')
 const sheet = document.getElementById('sheet')
 if (mock) {
-  const v = VARIANTS.find((x) => x.slug === mock)
+  // ?mock=app: the PNGs the app ships (web/public, `node ../docs/brand/app-icons.mjs`), as
+  // iOS and Android get them: the apple-touch-icon, and the maskable icon under the round mask.
+  const APP = { slug: 'app', name: 'die App-Icons aus web/public',
+    png: { ios: '../../web/public/apple-touch-icon.png', android: '../../web/public/icon-maskable-512.png' } }
+  const v = mock === 'app' ? APP : VARIANTS.find((x) => x.slug === mock)
   document.body.classList.add('mock')
   sheet.innerHTML = `<header><h1>Bookretreats · ${v.name}</h1></header>${phones(v)}`
 } else {

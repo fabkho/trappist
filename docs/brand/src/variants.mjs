@@ -186,16 +186,22 @@ const monogramm = {
   name: 'Monogramm B',
   icon: () => hairBowB({ ground: C.accent, letter: C.white, bowFill: C.accentSoft, bowInk: C.accent, title: 'Monogramm B' }),
   lockup: () => {
+    // Drawn on a 200 px type size, then cropped to the ink with a small margin
+    // (the bow reaches up and left of the B), so it drops into a page as is.
     const size = 200
     const t = TEXT.wordmark
     const k = size / 1000
-    const tw = textWidth('wordmark', size)
-    const W = Math.round(tw + 140)
-    return svg(W, 420,
+    // ink box measured in a browser (getBBox): x 44…1193, y 93…370
+    const crop = { x: 36, y: 85 }
+    const W = 1193 + 8 - crop.x
+    const H = 293
+    return svg(W, H,
+      `<g transform="translate(${-crop.x} ${-crop.y})">` +
       text('wordmark', { x: 80, y: 280, size, fill: C.ink }) +
       bow({ cx: 80 + (BOW_AT.x - t.left) * k, cy: 280 + (BOW_AT.y - 40) * k, w: 92, fill: C.accentSoft, cut: C.ink, cutW: 1.4, line: C.ink, lineW: 1.3, rotate: -24 }) +
-      text('tagline', { x: 84, y: 370, size: 26, fill: C.accent }),
-      'Bookretreats · Monogramm, Wortmarke')
+      text('tagline', { x: 84, y: 370, size: 26, fill: C.accent }) +
+      `</g>`,
+      'Bookretreats with Nina')
   },
 }
 
