@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>GIF-Test</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; margin: 16px; background: #F7F9FC; color: #262A3A; }
+  h1 { font-size: 20px; } h2 { font-size: 15px; margin: 18px 0 6px; }
+  .field { min-height: 56px; padding: 10px; border: 1px solid #79839D; border-radius: 12px; background: #fff; }
+  textarea.field { width: 100%; box-sizing: border-box; font: inherit; }
+  #log { margin-top: 18px; font: 13px/1.4 ui-monospace, monospace; white-space: pre-wrap; background: #E7ECF5; padding: 10px; border-radius: 12px; }
+  #got img { max-width: 160px; margin: 6px 6px 0 0; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>Trappist · GIF-Test</h1>
+<p>Tippe in ein Feld, öffne in der Tastatur GIFs oder Sticker und tippe eins an. Oder kopiere ein GIF und füge es ein (lange drücken → Einsetzen). Dann schick Fabian einen Screenshot vom Protokoll unten.</p>
+<h2>1 · Feld (contenteditable)</h2>
+<div id="ce" class="field" contenteditable="true"></div>
+<h2>2 · Textfeld (textarea)</h2>
+<textarea id="ta" class="field" rows="2"></textarea>
+<div id="got"></div>
+<div id="log">Protokoll:\n</div>
+<script>
+  const log = (m) => { document.getElementById('log').textContent += m + '\n' }
+  log('Browser: ' + navigator.userAgent)
+  const show = (blob, where) => {
+    const url = URL.createObjectURL(blob)
+    const img = new Image(); img.src = url; img.title = where
+    document.getElementById('got').append(img)
+    log('✅ Bild angekommen (' + where + '): ' + blob.type + ', ' + Math.round(blob.size / 1024) + ' KB')
+  }
+  for (const id of ['ce', 'ta']) {
+    const el = document.getElementById(id)
+    el.addEventListener('paste', (e) => {
+      const items = [...(e.clipboardData?.items ?? [])]
+      log(id + ' paste: ' + (items.map((i) => i.kind + ':' + i.type).join(', ') || 'leer'))
+      for (const i of items) if (i.kind === 'file') { const f = i.getAsFile(); if (f) { e.preventDefault(); show(f, id + '/paste') } }
+    })
+    el.addEventListener('beforeinput', (e) => {
+      const files = [...(e.dataTransfer?.files ?? [])]
+      const types = e.dataTransfer ? [...e.dataTransfer.types].join(',') : '-'
+      log(id + ' beforeinput: ' + e.inputType + ' data=' + (e.data ?? '') + ' types=' + types + ' files=' + files.length)
+      for (const f of files) if (f.type.startsWith('image/')) { e.preventDefault(); show(f, id + '/beforeinput') }
+      const html = e.dataTransfer?.getData?.('text/html')
+      if (html) log('  html: ' + html.slice(0, 160))
+    })
+    el.addEventListener('drop', (e) => {
+      const files = [...(e.dataTransfer?.files ?? [])]
+      log(id + ' drop: files=' + files.length)
+      for (const f of files) if (f.type.startsWith('image/')) { e.preventDefault(); show(f, id + '/drop') }
+    })
+    el.addEventListener('input', () => {
+      const imgs = id === 'ce' ? [...el.querySelectorAll('img')] : []
+      for (const img of imgs) { log('ce: <img> eingefügt: ' + img.src.slice(0, 120)); img.remove() }
+    })
+  }
+</script>
+</body>
+</html>
