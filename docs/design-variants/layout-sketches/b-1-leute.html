@@ -3,7 +3,25 @@
      suggestions and Anna's second and third book are made up. Rendered by
      web/scripts/design-variants-sketches.mjs. -->
 <html lang="de">
-<head><meta charset="utf-8"><link rel="stylesheet" href="sprache-b.css"></head>
+<head><meta charset="utf-8"><link rel="stylesheet" href="sprache-b.css">
+<style>
+.chat { padding: 0; }
+.stream { position: absolute; left: 0; right: 0; padding: 0 16px; }
+.photo { width: 240px; height: 180px; border-radius: 22px; border-bottom-left-radius: 6px; margin-top: 6px; background: url(../../../web/scripts/design-variants-photo.jpg) center/cover; }
+.gif { width: 200px; height: 150px; border-radius: 22px; border-bottom-right-radius: 6px; margin: 6px 0 0 auto; background: linear-gradient(135deg, #e7bdb1, #c9b8a8 40%, #a0bab7); position: relative; }
+.gif::after { content: 'GIF'; position: absolute; left: 10px; bottom: 10px; font: 600 11px/1 var(--sans); letter-spacing: 1px; color: #fff; background: rgb(38 42 58 / .45); padding: 4px 7px; border-radius: 99px; }
+.veil { position: absolute; left: 0; right: 0; top: 0; height: 64px; background: linear-gradient(var(--surface), transparent); z-index: 4; pointer-events: none; }
+.top { position: absolute; left: 0; right: 0; top: 14px; display: flex; align-items: center; gap: 8px; padding: 0 12px; z-index: 6; }
+.pill { height: 44px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px 0 4px; }
+.composer { position: absolute; left: 12px; right: 12px; bottom: 21px; display: flex; align-items: flex-end; gap: 8px; z-index: 6; }
+.field { flex: 1; min-height: 50px; border-radius: 26px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 18px; color: var(--faint); font-size: 17px; border: 0; }
+.send { width: 38px; height: 38px; border-radius: 99px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.send.off { background: var(--high); color: var(--faint); }
+.ico { width: 22px; height: 22px; color: var(--muted); flex-shrink: 0; }
+.gchip { height: 34px; border-radius: 99px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 13px; font-weight: 500; color: var(--ink); }
+.state { position: absolute; top: 8px; right: 12px; font: 600 10px/1 var(--sans); letter-spacing: 1px; text-transform: uppercase; color: var(--faint); z-index: 7; }
+</style>
+</head>
 <body>
 <h1>Sprache B · 1 — Friends, Chat, Profil-Sheet</h1>
 <p class="intro">Eine Heldin pro Screen (die Anfrage, das, was euch verbindet, ihr Gesicht), Listen als Zeilen statt Kacheln, Zahlen als Kennzahlen, Bücher immer als Cover.</p>
@@ -38,28 +56,37 @@
   </div>
 </section>
 
-<!-- Chat -->
+<!-- Chat: variant 3 "Bühne" from b-4-chat.html, the owner's pick -->
+<!-- ─────────────── 3a ─────────────── -->
 <section class="col">
-  <h2>Chat</h2>
-  <p class="what">Der Anfang des Gesprächs ist eine kleine Heldin: ihr Gesicht, seit wann ihr verbunden seid, das Buch, das euch verbindet. Danach Blasen wie heute; Fotos und GIFs groß. Kopf mit Gesicht und Name, der zum Profil führt.</p>
-  <div class="phone" style="padding-top:14px">
-    <div style="display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:.5px solid var(--hair);margin:0 -20px;padding-left:16px;padding-right:16px"><span class="back" style="margin:0">‹</span><span class="av s40" style="background:var(--a6)">AB</span><div style="flex:1"><div class="name">Anna Becker</div><div class="cap faint" style="font-size:12px">Freiburg · Profil ansehen</div></div><span class="faint">⋯</span></div>
-    <div class="hero" style="--glow: rgb(201 184 168 / .5); text-align:center; margin-top:16px">
-      <span class="av s64" style="background:var(--a6)">AB</span>
-      <div class="name big" style="margin-top:8px">Du und Anna</div>
-      <div class="cap">seit 2. Oktober verbunden</div>
-      <div class="well" style="text-align:left"><span class="cover w40 c-effi"></span><div class="cap" style="color:var(--ink)">Sie liebt <span class="i">Effi Briest</span>,<br><span class="faint">du warst auch bei Die Stille des Waldes</span></div></div>
+  <h2>Chat (Bühne)</h2>
+  <p class="what">Der Chat beginnt mit ihr: Gesicht, Name, seit wann ihr verbunden seid und was euch verbindet, im Schimmer ihrer Farbe. Nur die runden Glasknöpfe schweben darüber. Unten eine Glaskapsel; Foto, GIF und Nummer teilen stehen als kleine Glas-Chips darüber, solange das Feld leer ist.</p>
+  <div class="phone chat">
+    <div style="position:absolute;inset:0 0 auto;height:420px;background:radial-gradient(60% 70% at 50% 15%, rgb(201 184 168 / .55), transparent)"></div>
+    <div class="stream" style="top:70px">
+      <div style="text-align:center">
+        <span class="av" style="width:88px;height:88px;font-size:31px;background:var(--a6)">AB</span>
+        <div class="name" style="font-size:26px;line-height:32px;margin-top:10px">Anna Becker</div>
+        <div class="cap">Freiburg im Breisgau · verbunden seit 2. Oktober</div>
+        <div style="display:inline-flex;gap:10px;align-items:center;margin-top:14px;padding:8px 14px 8px 8px;border-radius:16px" class="glass"><span class="cover w28 c-effi"></span><span class="cap" style="color:var(--ink);text-align:left">Ihr wart beide bei<br><span class="i">Die Stille des Waldes</span></span></div>
+      </div>
+      <div class="daymark" style="margin-top:22px">Freitag</div>
+      <div class="bubble in">Hast du Lust, im November mit ins Allgäu zu kommen?</div>
+      <div class="bubble out">Sehr gern! Ich schau mal, ob ich frei bekomme.</div>
+      <div class="photo"></div>
+      <div class="bubble in">So sah es letztes Mal am See aus 🌅</div>
     </div>
-    <div class="daymark">Freitag</div>
-    <div class="bubble in">Hast du Lust, im November mit ins Allgäu zu kommen?</div>
-    <div class="bubble out">Sehr gern! Ich schau mal, ob ich frei bekomme.</div>
-    <div class="bubble in">Bringst du das Buch mit?</div>
-    <div style="margin-top:8px;width:230px;height:172px;border-radius:22px;border-bottom-left-radius:6px;background:linear-gradient(180deg,#f3d9b8,#e9b98f 40%,#8fa7b9 62%,#3f5a48 63%,#22352a)"></div>
-    <div class="bubble out">Wie schön! Genau so stelle ich mir das Wochenende vor.</div>
-    <div class="cap faint" style="text-align:right;margin-top:4px">Gelesen</div>
-    <div class="footer" style="display:flex;gap:8px;align-items:center"><span class="chip" style="height:32px;font-size:13px">Foto</span><span class="chip" style="height:32px;font-size:13px">GIF</span><div class="search" style="flex:1;background:var(--lowest);box-shadow:inset 0 0 0 .5px var(--outline)">Nachricht</div></div>
+    <div class="top" style="justify-content:space-between">
+      <span class="round"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m14.5 5-7 7 7 7"/></svg></span>
+      <span class="round"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg></span>
+    </div>
+    <div class="composer" style="flex-direction:column;align-items:stretch">
+      <div style="display:flex;gap:6px"><span class="gchip glass">Foto</span><span class="gchip glass">GIF</span><span class="gchip glass">Nummer teilen</span></div>
+      <div class="field glass">Nachricht<span style="flex:1"></span><span class="send off"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span></div>
+    </div>
   </div>
 </section>
+
 
 <!-- Profile sheet -->
 <section class="col">
