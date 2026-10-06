@@ -7,7 +7,9 @@
 // 3. copies the sheet to /tmp/logo-shots/ and renders compare.html?mock=<slug>
 //    to /tmp/logo-shots/<slug>-mockup.png (2×), one home-screen set per variant
 //    (review only: the mockups are not committed)
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
+// 4. writes /tmp/logo-shots/bookretreats-logos.html, compare.html with the
+//    SVGs and fonts inlined: one self-contained file to share (Orca artifact)
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { VARIANTS } from './src/variants.mjs'
@@ -46,3 +48,17 @@ for (const v of VARIANTS) {
   await shoot(`${html.href}?mock=${v.slug}`, `${SHOTS}/${v.slug}-mockup.png`, 2)
 }
 await browser.close()
+
+// The self-contained copy: fonts as data URIs, every SVG in window.INLINE.
+const dataUri = (type, buf) => `data:${type};base64,${Buffer.from(buf).toString('base64')}`
+const inline = {}
+for (const v of VARIANTS) {
+  inline[`${v.slug}/icon`] = dataUri('image/svg+xml', v.icon())
+  if (v.lockup) inline[`${v.slug}/lockup`] = dataUri('image/svg+xml', v.lockup())
+}
+const standalone = readFileSync(html, 'utf8')
+  .replace(/url\('(\.\.\/\.\.\/web\/node_modules\/[^']+\.woff2)'\)/g, (_, rel) =>
+    `url('${dataUri('font/woff2', readFileSync(new URL(rel, html)))}')`)
+  .replace('<script>', `<script>window.INLINE = ${JSON.stringify(inline)}</script>\n<script>`)
+writeFileSync(`${SHOTS}/bookretreats-logos.html`, standalone)
+console.log(`wrote ${SHOTS}/bookretreats-logos.html`)

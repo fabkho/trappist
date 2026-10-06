@@ -117,6 +117,10 @@ const VARIANTS = [
     pitch: 'Wildcard: an envelope closed with a navy wax seal that carries the bow. Invite-only, a printed invitation, a letter between friends.' },
 ]
 
+// Where a variant's SVG comes from: the file next to this page, or, in the
+// self-contained copy build.mjs writes for sharing, a data URI in INLINE.
+const src = (v, file) => window.INLINE?.[`${v.slug}/${file}`] ?? `variants/${v.slug}/${file}.svg`
+
 // Placeholder apps: [label, tile colour, glyph shape]. Mid tones so they look
 // like real apps without competing with a real brand.
 const APPS = [
@@ -142,7 +146,7 @@ const glyph = (shape, size, colour) => {
 const ph = ([label, colour, shape], size, kind) =>
   `<div class="app"><div class="tile ph" style="background:${colour}">${glyph(shape, size, colour)}</div>` +
   (kind === 'dock' ? '' : `<div class="lbl">${label}</div>`) + `</div>`
-const ours = (v) => `<div class="app"><div class="tile"><img src="variants/${v.slug}/icon.svg" alt=""></div><div class="lbl">Bookretreats</div></div>`
+const ours = (v) => `<div class="app"><div class="tile"><img src="${src(v, 'icon')}" alt=""></div><div class="lbl">Bookretreats</div></div>`
 
 // Our icon sits in the second row, third column: among the others.
 const HERE = 6
@@ -165,15 +169,15 @@ const phones = (v) => `<div class="phones">${ios(v, 'light')}${ios(v, 'dark')}${
 
 const SIZES = [180, 120, 60, 40, 29]
 const sizes = (v, mode) => `<div class="sizes ${mode}">` + SIZES.map((n) =>
-  `<figure><img src="variants/${v.slug}/icon.svg" width="${n}" height="${n}" style="border-radius:${(n * 0.2237).toFixed(1)}px" alt=""><figcaption>${n}</figcaption></figure>`).join('') + `</div>`
+  `<figure><img src="${src(v, 'icon')}" width="${n}" height="${n}" style="border-radius:${(n * 0.2237).toFixed(1)}px" alt=""><figcaption>${n}</figcaption></figure>`).join('') + `</div>`
 
-const safe = (v) => `<div class="safe"><img src="variants/${v.slug}/icon.svg" alt="">` +
+const safe = (v) => `<div class="safe"><img src="${src(v, 'icon')}" alt="">` +
   `<svg viewBox="0 0 1024 1024"><circle cx="512" cy="512" r="409.6" fill="none" stroke="#BA1A1A" stroke-width="6" stroke-dasharray="18 14"/></svg></div>`
 
 const row = (v, i) => `<section class="row">
   <div><div class="num">${String(i + 1).padStart(2, '0')} · ${v.slug}</div><h2>${v.name}</h2><p class="pitch">${v.pitch}</p>
-    ${v.lockup ? `<div class="label">Wortmarke</div><img class="lockup" src="variants/${v.slug}/lockup.svg" alt="">` : ''}</div>
-  <div class="master"><div class="label">Master 1024</div><img src="variants/${v.slug}/icon.svg" alt="">
+    ${v.lockup ? `<div class="label">Wortmarke</div><img class="lockup" src="${src(v, 'lockup')}" alt="">` : ''}</div>
+  <div class="master"><div class="label">Master 1024</div><img src="${src(v, 'icon')}" alt="">
     <div class="label" style="margin-top:18px">Maskable: 80 % safe zone</div>${safe(v)}</div>
   <div><div class="label">Real pixel sizes</div>${sizes(v, 'light')}${sizes(v, 'dark')}</div>
   <div><div class="label">iOS light · iOS dark · Android (safe-zone crop)</div>${phones(v)}</div>
