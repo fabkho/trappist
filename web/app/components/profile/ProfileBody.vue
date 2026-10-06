@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import type { Book } from '~/data/profile'
+import type { Handles, MoreAboutMe } from '~/data/more'
 import { shell } from '~/copy/shell'
 
-// The five parts of a profile — Wochenenden, Lieblingsgenres, Nicht meins, Top 3,
-// Über mich — drawn from plain facts, so "Mein Profil" and the map's profile
+// The parts of a profile — Wochenenden, Lieblingsgenres, Nicht meins, Top 3,
+// "Mehr über dich" (SuB-Leichen, Serien & Filme; after Über mich: Lesesprache,
+// Emojis, Drink, Hobbys, Online), Über mich — drawn from plain facts, so "Mein Profil" and the map's profile
 // sheet render the very same body (docs/DESIGN.md §7). It knows nothing of who
 // is looking: the head, the actions and the frame belong to the screen.
 //
@@ -27,9 +29,15 @@ const props = withDefaults(
     hate: Book[]
     top: Book[]
     about: string | null
+    /** "Mehr über dich" (optional fields); absent or empty parts are not shown. */
+    more?: MoreAboutMe | null
+    /** Instagram and Goodreads/READO, only where the viewer may see them (connected, herself, the Orga). */
+    handles?: Handles | null
+    /** Her own profile: the handles say who else sees them. */
+    own?: boolean
     layout?: 'kacheln' | 'offen'
   }>(),
-  { layout: 'kacheln', host: false },
+  { layout: 'kacheln', host: false, more: null, handles: null, own: false },
 )
 
 const hasPair = computed(() => props.genres.length > 0 || props.hate.length > 0)
@@ -83,10 +91,14 @@ const hasPair = computed(() => props.genres.length > 0 || props.hate.length > 0)
       </SparkleList>
     </AppTile>
 
+    <ProfileMore v-if="more" :more="more" part="reading" />
+
     <AppTile v-if="about" data-testid="profile.about">
       <SectionLabel>{{ shell.profile.about }}</SectionLabel>
       <AppCallout class="mt-sm block" emphasis>{{ about }}</AppCallout>
     </AppTile>
+
+    <ProfileMore v-if="more" :more="more" :handles="handles" :own="own" part="rest" />
   </div>
 
   <!-- Offen -->
@@ -127,9 +139,13 @@ const hasPair = computed(() => props.genres.length > 0 || props.hate.length > 0)
       <p class="mt-sm text-body text-ink-muted">{{ hate.map((b) => b.title).join(', ') }}</p>
     </section>
 
+    <ProfileMore v-if="more" :more="more" part="reading" layout="offen" />
+
     <section v-if="about" class="border-t-(length:--stroke-hairline) border-outline/50 py-md" data-testid="profile.about">
       <SectionLabel>{{ shell.profile.about }}</SectionLabel>
       <AppCallout class="mt-sm block" emphasis>{{ about }}</AppCallout>
     </section>
+
+    <ProfileMore v-if="more" :more="more" :handles="handles" :own="own" part="rest" layout="offen" />
   </div>
 </template>

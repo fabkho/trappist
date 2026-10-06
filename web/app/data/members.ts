@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { failed, loaded, type Loaded } from './result'
 import { avatarPublicUrl, translateProfileError, type Book, type Genre } from './profile'
+import { moreFromRow, type Handles, type MoreAboutMe, type MoreBook } from './more'
 
 // -------------------------------------------------------------------- types
 
@@ -53,6 +54,13 @@ export type MemberProfile = {
   bio: string | null
   /** She is the host (Gastgeberin): the sheet shows a small label. */
   isHost: boolean
+  /** "Mehr über dich", the public half (empty lists and nulls when not given). */
+  more: MoreAboutMe
+  /**
+   * Her Instagram and Goodreads/READO: only while the two are connected
+   * (`member_handles()`); null otherwise, and when she gave none.
+   */
+  handles: Handles | null
 }
 
 // ----------------------------------------------------------------- the calls
@@ -85,6 +93,14 @@ type MemberProfileRow = {
   hate_books: Book[]
   bio: string | null
   is_host: boolean
+  sub_books: MoreBook[]
+  top_screens: string[]
+  reading_language: string | null
+  drinks: string[]
+  drink_other: string | null
+  emojis: string[]
+  hobbies: string[]
+  hobby_other: string | null
 }
 
 /** The profile sheet of somebody she cannot see (unfinished, gone, later: blocked) or who does not exist. */
@@ -129,7 +145,13 @@ export function createMembers(client: SupabaseClient) {
      * her to the Profil tab instead, but nothing breaks if it does not).
      */
     async getMemberProfile(id: string): Promise<Loaded<MemberProfile>> {
-      const { data, error } = await client.rpc('member_profile', { p_id: id }).maybeSingle<MemberProfileRow>()
+      // Her handles come only while the two are connected: their own call, no row otherwise.
+      const [{ data, error }, handles] = await Promise.all([
+        client.rpc('member_profile', { p_id: id }).maybeSingle<MemberProfileRow>(),
+        client
+          .rpc('member_handles', { p_id: id }, { get: true })
+          .maybeSingle<{ instagram: string | null; goodreads: string | null }>(),
+      ])
       if (error) {
         // A malformed id is no member either.
         if (error.code === '22P02') return failed(MEMBER_UNAVAILABLE)
@@ -149,6 +171,11 @@ export function createMembers(client: SupabaseClient) {
         hateBooks: data.hate_books.map(({ title, author }) => ({ title, author: author ?? null })),
         bio: data.bio,
         isHost: data.is_host,
+        more: moreFromRow(data),
+        handles:
+          handles.data && (handles.data.instagram || handles.data.goodreads)
+            ? { instagram: handles.data.instagram, goodreads: handles.data.goodreads }
+            : null,
       })
     },
   }

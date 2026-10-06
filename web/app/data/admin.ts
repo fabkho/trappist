@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { done, failed, loaded, refusedWith, type Done, type Loaded } from './result'
 import { avatarPublicUrl, translateProfileError, type Book, type Genre } from './profile'
+import { moreFromRow, type Handles, type MoreAboutMe } from './more'
 import type { ReportReason } from './safety'
 
 // ======================================================================= types
@@ -188,6 +189,10 @@ export type AdminMember = {
   /** What the wizard still lacks (keys of `complete_profile`: name, birth_date, city, …). */
   missing: string[]
   weekendTitles: string[]
+  /** "Mehr über dich", the public half. */
+  more: MoreAboutMe
+  /** Her Instagram and Goodreads/READO: the Orga sees them like the other fields. */
+  handles: Handles
   /** Her weekends, newest first, with what the Orga needs to remove one. */
   weekends: MemberWeekend[]
   genres: Genre[]
@@ -438,6 +443,16 @@ type MemberDetailRow = {
   completed_at: string | null
   missing: string[]
   weekend_titles: string[]
+  sub_books?: Array<{ title: string; author: string | null }>
+  top_screens?: string[]
+  reading_language?: string | null
+  drinks?: string[]
+  drink_other?: string | null
+  emojis?: string[]
+  hobbies?: string[]
+  hobby_other?: string | null
+  instagram?: string | null
+  goodreads?: string | null
   weekends?: Array<{ id: string; title: string; starts_on: string; ends_on: string; is_active: boolean }>
   genres: Genre[]
   genre_other: string | null
@@ -772,6 +787,8 @@ export function createAdmin(client: SupabaseClient) {
         completedAt: m.completed_at,
         missing: m.missing,
         weekendTitles: m.weekend_titles,
+        more: moreFromRow(m),
+        handles: { instagram: m.instagram ?? null, goodreads: m.goodreads ?? null },
         weekends: (m.weekends ?? []).map((w) => ({
           id: w.id,
           title: w.title,

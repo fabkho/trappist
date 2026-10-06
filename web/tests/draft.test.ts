@@ -10,6 +10,7 @@ import {
   readDraft,
   writeDraft,
 } from '@/data/draft'
+import { NO_HANDLES, NO_MORE } from '@/data/more'
 import { resumeStep, type OwnProfile } from '@/data/profile'
 import type { KeyValueStorage } from '@/data/saveQueue'
 
@@ -44,6 +45,8 @@ const stored: OwnProfile = {
   hateBooks: [],
   weekendIds: [],
   weekends: [],
+  more: NO_MORE,
+  handles: NO_HANDLES,
   wizardStep: 'about',
   completedAt: null,
   isComplete: false,

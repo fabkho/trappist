@@ -7,9 +7,8 @@ import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 
 /**
  * Step 6, "Über mich" (SPEC.md §4.2, field 8, optional): a few sentences, at
- * most 300 characters, counted as she types. Leaving it is where the wizard
- * asks the database to complete the profile; the page shows what is missing
- * if it refuses.
+ * most 300 characters, counted as she types. "Mehr über dich" follows; leaving
+ * that one completes the profile.
  */
 const props = defineProps<{ mode: WizardMode }>()
 

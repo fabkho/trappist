@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { wizardCopy as copy } from '~/copy/wizard'
-import { WIZARD_STEPS, type MissingField, type PassableStep, type WizardStep } from '~/data/profile'
+import { LAST_STEP, WIZARD_STEPS, type MissingField, type PassableStep, type WizardStep } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
 import { STEP_FOR_MISSING, stepAfter, stepBefore, useWizardStore } from '~/stores/wizard'
 import {
@@ -11,7 +11,7 @@ import {
 
 /**
  * The first-run profile wizard (#7, #8, #9): `/profil/assistent/<step>` for
- * the six steps and `done`. One page instance for all of them (the `key`), so
+ * the seven steps and `done`. One page instance for all of them (the `key`), so
  * the head and the footer stay put while the steps slide through.
  *
  * "Weiter" never waits on the network (owner's decision): the step checks its
@@ -84,7 +84,7 @@ watch(
 
 const optional = computed(() => WIZARD_OPTIONAL_STEPS.has(step.value))
 const primaryLabel = computed(
-  () => handle.value?.primary?.label ?? (step.value === 'bio' ? copy.finish : copy.next),
+  () => handle.value?.primary?.label ?? (step.value === LAST_STEP ? copy.finish : copy.next),
 )
 const tertiaryLabel = computed(() => {
   if (optional.value) return copy.skip
@@ -116,7 +116,7 @@ async function forward(save: boolean) {
   }
   if (!save) wizard.skip(current)
   wizard.pass(current)
-  if (current === 'bio') return finish()
+  if (current === LAST_STEP) return finish()
   goTo(stepAfter(current))
 }
 

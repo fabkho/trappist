@@ -51,6 +51,10 @@ export const wizardCopy = {
       title: 'Über mich',
       lead: 'Ein paar Sätze, die die anderen über dich lesen. Wie du liest, was dich gerade beschäftigt.',
     },
+    more: {
+      title: 'Mehr über dich',
+      lead: 'Alles freiwillig. Was du hier erzählst, macht es leichter, ins Gespräch zu kommen.',
+    },
   } satisfies Record<PassableStep, { title: string; lead: string }>,
 
   about: {
@@ -164,6 +168,7 @@ export const wizardCopy = {
       top: 'Top 3',
       hate: 'Nicht meins',
       bio: 'Über mich',
+      more: 'Mehr über dich',
     } satisfies Record<PassableStep, string>,
     empty: 'Noch leer',
     photoSet: 'Foto gesetzt',

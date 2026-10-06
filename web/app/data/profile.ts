@@ -1,18 +1,23 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { failed, loaded, type Loaded } from './result'
+import { moreFromRow, type Handles, type MoreAboutMe } from './more'
 
 // ------------------------------------------------------------------ the wizard
 
 /**
- * The wizard's steps in order (spec 4.2). `photo`, `hate` and `bio` are
- * optional; `done` is the screen after completion, never a step one passes.
+ * The wizard's steps in order (spec 4.2). `photo`, `hate`, `bio` and `more`
+ * ("Mehr über dich") are optional; `done` is the screen after completion,
+ * never a step one passes. Leaving the last one, `more`, completes the profile.
  */
-export const WIZARD_STEPS = ['about', 'photo', 'weekends-genre', 'top', 'hate', 'bio', 'done'] as const
+export const WIZARD_STEPS = ['about', 'photo', 'weekends-genre', 'top', 'hate', 'bio', 'more', 'done'] as const
 export type WizardStep = (typeof WIZARD_STEPS)[number]
 /** A step a member can move past; recorded in `profiles.wizard_step`. */
 export type PassableStep = Exclude<WizardStep, 'done'>
 
-const OPTIONAL_STEPS: ReadonlySet<WizardStep> = new Set(['photo', 'hate', 'bio'])
+const OPTIONAL_STEPS: ReadonlySet<WizardStep> = new Set(['photo', 'hate', 'bio', 'more'])
+
+/** The last step: its "Weiter" (or "Überspringen") completes the profile. */
+export const LAST_STEP: PassableStep = 'more'
 
 /**
  * The genre keys the database accepts (`profiles_genres_known`). The German
@@ -48,7 +53,8 @@ export const avatarPath = (userId: string) => `${userId}/avatar.jpg`
 
 // ----------------------------------------------------------------------- types
 
-export type BookKind = 'top' | 'hate'
+/** `sub`: SuB-Leichen, the books lying unread too long ("Mehr über dich"). */
+export type BookKind = 'top' | 'hate' | 'sub'
 export type Book = { title: string; author: string | null }
 export type BookInput = { title: string; author?: string | null }
 
@@ -64,6 +70,27 @@ export type Weekend = {
   endsOn: string
   location: string
 }
+
+/** The public half of "Mehr über dich" as it is written (SuB-Leichen and handles apart). */
+export type MoreFields = Pick<
+  MoreAboutMe,
+  'screens' | 'readingLanguage' | 'drinks' | 'drinkOther' | 'emojis' | 'hobbies' | 'hobbyOther'
+>
+
+export type HandlesInput = { instagram: string | null; goodreads: string | null }
+
+/** The step "Mehr über dich" as one write (`saveMore`). */
+export type MoreInput = MoreFields & HandlesInput & { subBooks: BookInput[] }
+
+const moreColumns = (more: MoreFields) => ({
+  top_screens: more.screens.map((t) => t.trim()).filter((t) => t !== ''),
+  reading_language: more.readingLanguage,
+  drinks: more.drinks,
+  drink_other: more.drinks.includes('andere') ? more.drinkOther : null,
+  emojis: more.emojis,
+  hobbies: more.hobbies,
+  hobby_other: more.hobbies.includes('andere') ? more.hobbyOther : null,
+})
 
 export type OwnProfile = {
   id: string
@@ -88,6 +115,10 @@ export type OwnProfile = {
   avatarUrl: string | null
   topBooks: Book[]
   hateBooks: Book[]
+  /** "Mehr über dich", the public half (empty lists and nulls when not given). */
+  more: MoreAboutMe
+  /** Her Instagram and Goodreads/READO: only members she is connected with see them. */
+  handles: Handles
   /** Every weekend she is linked to, retired ones included. */
   weekendIds: string[]
   /**
@@ -132,6 +163,16 @@ export type ProfileField =
   | 'books'
   | 'invite'
   | 'avatar'
+  // "Mehr über dich"
+  | 'screens'
+  | 'readingLanguage'
+  | 'drinks'
+  | 'drinkOther'
+  | 'emojis'
+  | 'hobbies'
+  | 'hobbyOther'
+  | 'instagram'
+  | 'goodreads'
 
 /** A write: nothing comes back but whether it worked, and if not, where. */
 export type Saved = { error: string | null; field: ProfileField | null }
@@ -243,7 +284,7 @@ export function stepIsFilled(step: WizardStep, p: StepFacts): boolean {
  *   screens record when she leaves a step forwards, saved or skipped. So a
  *   skipped photo is not asked for again, and a required step left empty is.
  * - Every step passed but not complete (completion failed or never ran) lands
- *   on `bio`, the last step, whose "Weiter" completes the profile.
+ *   on `more`, the last step, whose "Weiter" completes the profile.
  */
 export function resumeStep(p: StepFacts): WizardStep {
   if (p.completedAt) return 'done'
@@ -252,7 +293,7 @@ export function resumeStep(p: StepFacts): WizardStep {
     if (step === 'done') break
     if (index > passed || !stepIsFilled(step, p)) return step
   }
-  return 'bio'
+  return LAST_STEP
 }
 
 // ------------------------------------------------------------- German errors
@@ -357,6 +398,26 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
     field: 'books',
     sentence: 'Mindestens ein Lieblingsbuch gehört zu deinem Profil.',
   },
+  // "Mehr über dich" (constraint names; the database's own rules).
+  { match: 'profiles_top_screens_valid', field: 'screens', sentence: 'Bis zu drei verschiedene Titel, jeder höchstens 120 Zeichen lang.' },
+  { match: 'profiles_reading_language_known', field: 'readingLanguage', sentence: 'Bitte wähle Deutsch, Englisch oder gemischt.' },
+  { match: 'profiles_drinks_count', field: 'drinks', sentence: 'Höchstens drei Drinks.' },
+  { match: 'profiles_drinks_known', field: 'drinks', sentence: 'Bitte wähle Drinks aus der Liste.' },
+  { match: 'profiles_drinks_distinct', field: 'drinks', sentence: 'Jeden Drink kannst du nur einmal wählen.' },
+  { match: 'profiles_drink_other_required', field: 'drinkOther', sentence: 'Bitte schreib dazu, welchen Drink du meinst.' },
+  { match: 'profiles_drink_other_len', field: 'drinkOther', sentence: 'Dein Drink darf höchstens 40 Zeichen lang sein.' },
+  { match: 'profiles_emojis_valid', field: 'emojis', sentence: 'Bis zu drei verschiedene Emojis, nur Emojis.' },
+  { match: 'profiles_hobbies_count', field: 'hobbies', sentence: 'Höchstens fünf Hobbys.' },
+  { match: 'profiles_hobbies_known', field: 'hobbies', sentence: 'Bitte wähle Hobbys aus der Liste.' },
+  { match: 'profiles_hobbies_distinct', field: 'hobbies', sentence: 'Jedes Hobby kannst du nur einmal wählen.' },
+  { match: 'profiles_hobby_other_required', field: 'hobbyOther', sentence: 'Bitte schreib dazu, welches Hobby du meinst.' },
+  { match: 'profiles_hobby_other_len', field: 'hobbyOther', sentence: 'Dein Hobby darf höchstens 40 Zeichen lang sein.' },
+  {
+    match: 'instagram_invalid',
+    field: 'instagram',
+    sentence: 'Das ist kein Instagram-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen.',
+  },
+  { match: 'goodreads_too_long', field: 'goodreads', sentence: 'Dein Goodreads- oder READO-Name darf höchstens 40 Zeichen lang sein.' },
   // Redeeming another weekend's code (Profil bearbeiten, "Einladungscode einlösen").
   { match: 'invite_code_required', field: 'invite', sentence: 'Bitte gib einen Einladungscode ein.' },
   { match: 'invite_code_invalid', field: 'invite', sentence: 'Diesen Einladungscode kennen wir nicht.' },
@@ -474,6 +535,13 @@ type ProfileRow = {
   completed_at: string | null
   updated_at: string
   books: Array<{ kind: BookKind; position: number; title: string; author: string | null }>
+  top_screens: string[] | null
+  reading_language: string | null
+  drinks: string[] | null
+  drink_other: string | null
+  emojis: string[] | null
+  hobbies: string[] | null
+  hobby_other: string | null
   profile_weekends: Array<{ weekend_id: string; weekends: WeekendRow | null }>
 }
 
@@ -494,6 +562,7 @@ const newestFirst = (a: Weekend, b: Weekend) => b.startsOn.localeCompare(a.start
 // to members and comes back as null.
 const PROFILE_COLUMNS =
   'id, name, city, lat, lng, genres, genre_other, bio, avatar_path, wizard_step, ' +
+  'top_screens, reading_language, drinks, drink_other, emojis, hobbies, hobby_other, ' +
   'completed_at, updated_at, books(kind, position, title, author), ' +
   'profile_weekends(weekend_id, weekends(id, title, starts_on, ends_on, location))'
 
@@ -530,6 +599,23 @@ export function createProfile(client: SupabaseClient) {
     return data.session?.user.id ?? null
   }
 
+  async function writeBooks(kind: BookKind, items: BookInput[]): Promise<Saved> {
+    const cleaned = items
+      .map((b) => ({ title: b.title.trim(), author: b.author?.trim() || null }))
+      .filter((b) => b.title !== '')
+    const { error } = await client.rpc('set_books', { p_kind: kind, p_items: cleaned })
+    return error ? refused(error.message) : saved()
+  }
+
+  function handlesCall(handles: HandlesInput) {
+    return client
+      .rpc('set_handles', {
+        p_instagram: handles.instagram?.trim() || null,
+        p_goodreads: handles.goodreads?.trim() || null,
+      })
+      .single<Handles>()
+  }
+
   async function update(values: Record<string, unknown>): Promise<Saved> {
     const id = await ownId()
     if (!id) return refused('not_signed_in')
@@ -546,7 +632,9 @@ export function createProfile(client: SupabaseClient) {
       // only), so hers comes back through its own function, at the same time;
       // so does whether she is the host (her own account row), who needs no weekend,
       // and whether she hid her profile from members (an admin's switch).
-      const [{ data, error }, birthDate, account] = await Promise.all([
+      // Her Instagram and Goodreads/READO are in a table nobody reads directly:
+      // member_handles() answers her about herself.
+      const [{ data, error }, birthDate, account, handles] = await Promise.all([
         client.from('profiles').select(PROFILE_COLUMNS).eq('id', id).single<ProfileRow>(),
         // A read: GET, like the table's, so it goes through wherever reads do.
         client.rpc('own_birth_date', undefined, { get: true }),
@@ -555,10 +643,14 @@ export function createProfile(client: SupabaseClient) {
           .select('is_host, hidden')
           .eq('id', id)
           .maybeSingle<{ is_host: boolean; hidden: boolean }>(),
+        client
+          .rpc('member_handles', { p_id: id }, { get: true })
+          .maybeSingle<{ instagram: string | null; goodreads: string | null }>(),
       ])
       if (error || !data) return failed(translateProfileError(error?.message ?? ''))
       if (birthDate.error) return failed(translateProfileError(birthDate.error.message))
       if (account.error) return failed(translateProfileError(account.error.message))
+      if (handles.error) return failed(translateProfileError(handles.error.message))
 
       const books = [...data.books].sort((a, b) => a.position - b.position)
       const list = (kind: BookKind): Book[] =>
@@ -578,6 +670,8 @@ export function createProfile(client: SupabaseClient) {
         avatarUrl: data.avatar_path ? avatarPublicUrl(client, data.avatar_path, data.updated_at) : null,
         topBooks: list('top'),
         hateBooks: list('hate'),
+        more: moreFromRow({ ...data, sub_books: list('sub') }),
+        handles: { instagram: handles.data?.instagram ?? null, goodreads: handles.data?.goodreads ?? null },
         weekendIds: data.profile_weekends.map((w) => w.weekend_id),
         weekends: data.profile_weekends
           .flatMap((w) => (w.weekends ? [weekendFrom(w.weekends)] : []))
@@ -630,6 +724,40 @@ export function createProfile(client: SupabaseClient) {
     },
 
     /**
+     * "Mehr über dich", the public part (SuB-Leichen go through `setBooks('sub')`):
+     * empty lists and blanks are "not given"; her own word only with `andere`.
+     */
+    setMore(more: MoreFields) {
+      return update(moreColumns(more))
+    },
+
+    /**
+     * Her Instagram (typed, with @, or a pasted profile link) and Goodreads/READO
+     * name, seen only by members she is connected with. Both blank removes them.
+     * Resolves to what was stored (the handle normalised).
+     */
+    async setHandles(handles: HandlesInput): Promise<Loaded<Handles>> {
+      const { data, error } = await handlesCall(handles)
+      if (error || !data) return failed(translateProfileError(error?.message ?? ''))
+      return loaded({ instagram: data.instagram, goodreads: data.goodreads })
+    },
+
+    /**
+     * The whole step "Mehr über dich" in one go, as the wizard and Profil
+     * bearbeiten send it: the public fields, the SuB-Leichen, the handles. Each
+     * part replaces what it touches, so sending it again is harmless; the first
+     * refusal stops it, with its sentence and field.
+     */
+    async saveMore(input: MoreInput): Promise<Saved> {
+      const fields = await update(moreColumns(input))
+      if (fields.error) return fields
+      const books = await writeBooks('sub', input.subBooks)
+      if (books.error) return books
+      const { error } = await handlesCall(input)
+      return error ? refused(error.message) : saved()
+    },
+
+    /**
      * "Einladungscode einlösen": another weekend's invite code (any case, blanks
      * around it do not matter) makes that weekend hers, for one use of the code.
      * Resolves to the weekend; refused in German when the code is unknown,
@@ -647,12 +775,8 @@ export function createProfile(client: SupabaseClient) {
      * blank title are the empty fields of the form and are left out; an author
      * left blank is no author.
      */
-    async setBooks(kind: BookKind, items: BookInput[]): Promise<Saved> {
-      const cleaned = items
-        .map((b) => ({ title: b.title.trim(), author: b.author?.trim() || null }))
-        .filter((b) => b.title !== '')
-      const { error } = await client.rpc('set_books', { p_kind: kind, p_items: cleaned })
-      return error ? refused(error.message) : saved()
+    setBooks(kind: BookKind, items: BookInput[]): Promise<Saved> {
+      return writeBooks(kind, items)
     },
 
     /**
