@@ -121,7 +121,7 @@ test.describe('the profile sheet', () => {
 
     // Skeleton first or content at once; either way the member arrives.
     await expect(page.getByTestId('member.name')).toHaveText('Clara Weber')
-    const age = new Date().getFullYear() - 1987
+    const age = new Date().getFullYear() - 1995
     await expect(page.getByTestId('member.meta')).toHaveText(`${age} · Hamburg`)
     await expect(page.getByTestId('profile.initials')).toHaveText('CW')
 

@@ -31,112 +31,267 @@ insert into public.weekends (title, starts_on, ends_on, location, is_active) val
 -- admits each straight away (account + profile, one RETREAT26 use). Not on
 -- trappist.test, which the Vitest suite sweeps.
 --
--- All of them are complete, the dev account included: she is on the map and
--- the map is open to her. To see the wizard, sign up a new member instead.
+-- They are meant to look like the real group: German women between 23 and 33,
+-- who read Romance first (Romantasy, New Adult, Young Adult, now and then a
+-- Krimi or a Klassiker), with real, popular books. All of them are complete and
+-- filled in to the last optional field ("Mehr über dich", both handles), the
+-- dev account included: she is on the map and the map is open to her. To see
+-- the wizard, sign up a new member instead. Only the photo is missing: initials
+-- avatars.
+--
+-- The overlaps are on purpose, so matching has something to find (README, "Dev
+-- account"): shared Top 3 books, weekends, "Nicht meins" and series, and two
+-- members (Ida, Helena) who share next to nothing with the rest.
 --
 -- Birthdays are spread around the day the seed runs (`birthday_in_days`: 0 is
 -- today, 1 tomorrow, negative ones are past), so the Orga's birthday views are
--- never empty locally; the year is the one below. Dev's is in three days.
+-- never empty locally; only the year is fixed. Dev's is in three days.
 --
 -- Two more for the Orga (M5): Nina Sommer (nina@trappist.local), admin and the
 -- host (Gastgeberin), and Sandra Klein, banned by Nina (see the Orga section).
 --
 -- Their pins go through the same jitter as everybody's: the city centres below
 -- are written like the wizard writes them and the profiles_prepare trigger
--- moves each ~2 km, afresh on every reset. No photos: initials avatars.
+-- moves each ~2 km, afresh on every reset (and not again when this section is
+-- run on its own: a pin that is still near its centre is left where it is).
 --
--- `on conflict do nothing` keeps this section safe to run again on its own
--- against a stack that already has the dev account.
+-- Safe to run again on its own, against a stack that already has the members:
+-- the profile fields, weekends, books and handles are upserted (and what the
+-- seed no longer lists is deleted), always only for the ids below, the
+-- @trappist.local members. Run it with
+--   sed -n '/^create temporary table seed_members/,/^drop table seed_members;/p' supabase/seed.sql \
+--     | docker exec -i supabase_db_trappist psql -U postgres -v ON_ERROR_STOP=1
+-- (the whole file is for a fresh `supabase db reset`).
+--
+-- Handles are made up and meant to look it: nobody owns them as far as the
+-- seed knows, and the app only shows them as text.
 
 create temporary table seed_members (
-  n           integer primary key,
-  email       text not null,
-  name        text not null,
-  birth_year  integer not null,
+  n            integer primary key,
+  email        text not null,
+  name         text not null,
+  birth_year   integer not null,
   birthday_in_days integer not null,
-  city        text not null,
-  lat         double precision not null,
-  lng         double precision not null,
-  genres      text[] not null,
-  genre_other text,
-  bio         text,
-  weekends    text[] not null,
-  top_books   jsonb not null,
-  hate_books  jsonb not null default '[]'
+  city         text not null,
+  lat          double precision not null,
+  lng          double precision not null,
+  genres       text[] not null,
+  genre_other  text,
+  bio          text not null,
+  weekends     text[] not null,
+  top_books    jsonb not null,
+  hate_books   jsonb not null,
+  sub_books    jsonb not null,
+  top_screens  text[] not null,
+  reading_language text not null,
+  drinks       text[] not null,
+  drink_other  text,
+  emojis       text[] not null,
+  hobbies      text[] not null,
+  hobby_other  text,
+  instagram    text not null,
+  goodreads    text not null
 );
 
 insert into seed_members
-  (n, email, name, birth_year, birthday_in_days, city, lat, lng, genres, genre_other, bio, weekends, top_books, hate_books)
+  (n, email, name, birth_year, birthday_in_days, city, lat, lng, genres, genre_other, bio, weekends,
+   top_books, hate_books, sub_books, top_screens, reading_language, drinks, drink_other, emojis,
+   hobbies, hobby_other, instagram, goodreads)
 values
-  (1, 'dev@trappist.local', 'Dev Testerin', 1990, 3, 'Leipzig', 51.3397, 12.3731,
-   array['klassiker'], null, 'Das Konto zum Ausprobieren. Liest alles, was die Tests hergeben.',
+  -- Dev: the account to click through the app with; her taste is the middle of the group.
+  (1, 'dev@trappist.local', 'Dev Testerin', 1997, 3, 'Leipzig', 51.3397, 12.3731,
+   array['romance', 'young-adult', 'klassiker'], null,
+   'Das Konto zum Ausprobieren, aber der SuB ist echt. Romance, Tee und Gilmore Girls auf Dauerschleife. Wenn du mir ein Buch empfehlen willst: immer her damit!',
    array['Volumne 16', 'Die Stille des Waldes'],
-   '[{"title":"Emma","author":"Jane Austen"},{"title":"Der Zauberberg","author":"Thomas Mann"}]', '[]'),
-  (2, 'clara@trappist.local', 'Clara Weber', 1987, 0, 'Hamburg', 53.5511, 9.9937,
-   array['literarische-fiktion', 'klassiker'], null, 'Lese am liebsten an der Elbe, mit Tee und ohne Handy.',
+   '[{"title":"Book Lovers","author":"Emily Henry"},{"title":"Stolz und Vorurteil","author":"Jane Austen"},{"title":"Daisy Jones & The Six","author":"Taylor Jenkins Reid"}]',
+   '[{"title":"Biss zum Morgengrauen","author":"Stephenie Meyer"}]',
+   '[{"title":"Krieg und Frieden","author":"Leo Tolstoi"},{"title":"Der Graf von Monte Christo","author":"Alexandre Dumas"}]',
+   array['Gilmore Girls', 'Stolz und Vorurteil (2005)', 'Bridgerton'], 'mixed',
+   array['kaffee', 'tee'], null, array['📚', '☕', '✨'],
+   array['wandern', 'kochen', 'musik', 'andere'], 'Journaling',
+   'dev.liest.und.testet', 'Dev Testerin'),
+
+  -- Clara: the classics reader of the group, who lets Romance in when it is clever.
+  (2, 'clara@trappist.local', 'Clara Weber', 1995, 0, 'Hamburg', 53.5511, 9.9937,
+   array['literarische-fiktion', 'romance', 'klassiker'], null,
+   'Lese am liebsten an der Elbe, mit Tee und ohne Handy. Rooney und Austen gehen immer, ein bisschen Romance zwischendurch auch.',
    array['Meeresrauschen und Marguerite Duras', 'Atem der Küste'],
-   '[{"title":"Middlemarch","author":"George Eliot"},{"title":"Die Wand","author":"Marlen Haushofer"}]',
-   '[{"title":"Ulysses","author":"James Joyce"}]'),
-  (3, 'johanna@trappist.local', 'Johanna Krüger', 1992, 5, 'Berlin', 52.5200, 13.4050,
-   array['romance', 'young-adult'], null, 'Buchhändlerin in Kreuzberg. Ich empfehle zu viel und bereue nichts.',
+   '[{"title":"Middlemarch","author":"George Eliot"},{"title":"Normale Menschen","author":"Sally Rooney"},{"title":"Überredung","author":"Jane Austen"}]',
+   '[{"title":"Ulysses","author":"James Joyce"},{"title":"Der Alchimist","author":"Paulo Coelho"}]',
+   '[{"title":"Anna Karenina","author":"Leo Tolstoi"}]',
+   array['Normal People', 'Fleabag', 'Anne with an E'], 'en',
+   array['tee'], null, array['🌊', '📖', '🕯️'],
+   array['schwimmen', 'reisen', 'fotografie'], null,
+   'clara.an.der.elbe', 'Clara W.'),
+
+  -- Johanna: bookseller in Kreuzberg; shares the most with Dev (Austen, Volumne 16, both weekends).
+  (3, 'johanna@trappist.local', 'Johanna Krüger', 1993, 5, 'Berlin', 52.5200, 13.4050,
+   array['romance', 'young-adult', 'andere'], 'New Adult',
+   'Buchhändlerin in Kreuzberg. Ich empfehle zu viel und bereue nichts. Mein Herz gehört New Adult, Austen und allem, bei dem man nachts um drei noch "nur ein Kapitel" liest.',
    array['Volumne 16', 'Die Stille des Waldes'],
-   '[{"title":"Stolz und Vorurteil","author":"Jane Austen"},{"title":"Normale Menschen","author":"Sally Rooney"}]',
-   '[{"title":"Der Alchimist","author":"Paulo Coelho"}]'),
-  (4, 'mira@trappist.local', 'Mira Hoffmann', 1985, 12, 'Berlin', 52.5200, 13.4050,
-   array['krimi-thriller'], null, null,
+   '[{"title":"Stolz und Vorurteil","author":"Jane Austen"},{"title":"Normale Menschen","author":"Sally Rooney"},{"title":"Save Me","author":"Mona Kasten"}]',
+   '[{"title":"Der Alchimist","author":"Paulo Coelho"},{"title":"Fifty Shades of Grey","author":"E. L. James"}]',
+   '[{"title":"Unendlicher Spaß","author":"David Foster Wallace"}]',
+   array['Bridgerton', 'Normal People', 'Little Women'], 'mixed',
+   array['matcha', 'andere'], 'Chai Latte', array['💕', '📚', '🥀'],
+   array['yoga', 'tanzen', 'andere'], 'Podcasts',
+   'johanna.empfiehlt.zuviel', 'Johanna Krüger'),
+
+  -- Mira: thrillers with a little love in them; with Marie and Katharina she shares Verity and Gone Girl.
+  (4, 'mira@trappist.local', 'Mira Hoffmann', 1999, 12, 'Berlin', 52.5200, 13.4050,
+   array['krimi-thriller', 'romance', 'andere'], 'Dark Romance',
+   'Tagsüber Projektmanagerin, nachts Verdächtige sammeln. Ein Thriller mit einem kleinen Liebesplot ist mein perfektes Wochenende. Spoiler bitte nur, wenn du mich hasst.',
    array['Volumne 16'],
-   '[{"title":"Der Schatten des Windes","author":"Carlos Ruiz Zafón"}]', '[]'),
-  (5, 'lena@trappist.local', 'Lena Schmidt', 1979, 25, 'München', 48.1374, 11.5755,
-   array['historischer-roman', 'biografie-memoir'], null, 'Bergwandern, Hörbücher und abends ein dickes Buch.',
+   '[{"title":"Verity","author":"Colleen Hoover"},{"title":"Der Schatten des Windes","author":"Carlos Ruiz Zafón"},{"title":"Gone Girl","author":"Gillian Flynn"}]',
+   '[{"title":"Der Alchimist","author":"Paulo Coelho"}]',
+   '[{"title":"Das Parfum","author":"Patrick Süskind"}]',
+   array['Sherlock', 'Big Little Lies', 'Killing Eve'], 'de',
+   array['kaffee', 'andere'], 'Cold Brew', array['🖤', '🍷', '🕯️'],
+   array['laufen', 'kochen', 'andere'], 'Escape Rooms',
+   'mira.mordsmaessig.liest', 'Mira H.'),
+
+  -- Lena: Romantasy, the only demo member of "Wintermärchen im Allgäu" (map tests rely on it).
+  (5, 'lena@trappist.local', 'Lena Schmidt', 1996, 25, 'München', 48.1374, 11.5755,
+   array['fantasy-sf', 'romance', 'andere'], 'Romantasy',
+   'Unter der Woche im Büro, am Wochenende in den Bergen oder in Fantasy-Welten. Drachen, Fae und ein Enemies-to-Lovers gehen immer. Das Hörbuch kommt mit auf den Gipfel.',
    array['Wintermärchen im Allgäu', 'Grünes Herz der Alpen'],
-   '[{"title":"Die Säulen der Erde","author":"Ken Follett"},{"title":"Becoming","author":"Michelle Obama"}]',
-   '[{"title":"Shades of Grey","author":"E. L. James"}]'),
-  (6, 'sophie@trappist.local', 'Sophie Wagner', 1995, -20, 'Köln', 50.9375, 6.9603,
-   array['fantasy-sf', 'andere'], 'Graphic Novels', 'Ich zeichne, was ich lese.',
-   array['Ein Austen-Herbst im Schwarzwald'],
-   '[{"title":"Der Herr der Ringe","author":"J. R. R. Tolkien"},{"title":"Die unendliche Geschichte","author":"Michael Ende"}]',
-   '[]'),
-  (7, 'anna@trappist.local', 'Anna Becker', 1983, 1, 'Freiburg im Breisgau', 47.9990, 7.8421,
-   array['lyrik', 'klassiker'], null, 'Lyrik zum Frühstück, Romane zum Abendessen.',
+   '[{"title":"Fourth Wing","author":"Rebecca Yarros"},{"title":"Das Reich der sieben Höfe – Dornen und Rosen","author":"Sarah J. Maas"},{"title":"Throne of Glass","author":"Sarah J. Maas"}]',
+   '[{"title":"Fifty Shades of Grey","author":"E. L. James"}]',
+   '[{"title":"Outlander – Feuer und Stein","author":"Diana Gabaldon"},{"title":"Die Säulen der Erde","author":"Ken Follett"}]',
+   array['Outlander', 'Das Haus des Drachen', 'Shadow and Bone'], 'en',
+   array['kaffee', 'matcha'], null, array['🐉', '⛰️', '🔥'],
+   array['wandern', 'radfahren', 'yoga'], null,
+   'lena.liest.romantasy.bergluft', 'Lena S.'),
+
+  -- Sophie: fantasy and graphic novels; reads what Lena and Paula read.
+  (6, 'sophie@trappist.local', 'Sophie Wagner', 2001, -20, 'Köln', 50.9375, 6.9603,
+   array['fantasy-sf', 'young-adult', 'andere'], 'Graphic Novels',
+   'Ich zeichne, was ich lese: Fanart ist meine Therapie. Romantasy, Graphic Novels und viel zu viele Lesezeichen. Frag mich nach meinem Hype-Regal!',
+   array['Ein Austen-Herbst im Schwarzwald', 'Atem der Küste'],
+   '[{"title":"Throne of Glass","author":"Sarah J. Maas"},{"title":"Das Lied der Krähen","author":"Leigh Bardugo"},{"title":"Heartstopper","author":"Alice Oseman"}]',
+   '[{"title":"Faust","author":"Johann Wolfgang von Goethe"}]',
+   '[{"title":"Der Herr der Ringe","author":"J. R. R. Tolkien"}]',
+   array['Heartstopper', 'Arcane', 'Wednesday'], 'en',
+   array['red-bull', 'andere'], 'Bubble Tea', array['🎨', '🐉', '💜'],
+   array['malen', 'fotografie', 'musik', 'andere'], 'Gaming',
+   'sophie.zeichnet.fantasy', 'Sophie W.'),
+
+  -- Anna: connected to Dev; her chat with Dev talks about Effi Briest and the Stille des Waldes.
+  (7, 'anna@trappist.local', 'Anna Becker', 1994, 1, 'Freiburg im Breisgau', 47.9990, 7.8421,
+   array['klassiker', 'romance', 'lyrik'], null,
+   'Lyrik zum Frühstück, Romane zum Abendessen. Meine Lieblingsbücher haben meistens einen Briefwechsel und eine Landpartie. Im Zug immer mit Buch.',
    array['Ein Austen-Herbst im Schwarzwald', 'Die Stille des Waldes'],
-   '[{"title":"Effi Briest","author":"Theodor Fontane"}]',
-   '[{"title":"Moby Dick","author":"Herman Melville"}]'),
-  (8, 'katharina@trappist.local', 'Katharina Fischer', 1990, 45, 'Dresden', 51.0504, 13.7373,
-   array['sachbuch', 'literarische-fiktion'], null, 'Ärztin, Leserin, Gärtnerin. Meistens in dieser Reihenfolge.',
+   '[{"title":"Effi Briest","author":"Theodor Fontane"},{"title":"Stolz und Vorurteil","author":"Jane Austen"},{"title":"Gespräche mit Freunden","author":"Sally Rooney"}]',
+   '[{"title":"Moby Dick","author":"Herman Melville"}]',
+   '[{"title":"Die Buddenbrooks","author":"Thomas Mann"},{"title":"Infinite Jest","author":"David Foster Wallace"}]',
+   array['Stolz und Vorurteil (1995)', 'Downton Abbey', 'Gilmore Girls'], 'de',
+   array['tee', 'kaffee'], null, array['🌸', '☕', '📜'],
+   array['garten', 'backen', 'musik'], null,
+   'anna.liest.lyrik', 'Anna Becker'),
+
+  -- Katharina: Dev asked her (pending); Romance after the night shift.
+  (8, 'katharina@trappist.local', 'Katharina Fischer', 1994, 45, 'Dresden', 51.0504, 13.7373,
+   array['romance', 'krimi-thriller', 'sachbuch'], null,
+   'Assistenzärztin, Leserin, Gärtnerin, meistens in dieser Reihenfolge. Nach dem Dienst brauche ich Liebesromane, die gut ausgehen. Taschentücher liegen bereit.',
    array['Volumne 16'],
-   '[{"title":"Unterleuten","author":"Juli Zeh"},{"title":"Eine kurze Geschichte der Menschheit","author":"Yuval Noah Harari"}]',
-   '[]'),
-  (9, 'marie@trappist.local', 'Marie Schulz', 1988, 90, 'Münster', 51.9607, 7.6261,
-   array['krimi-thriller', 'romance'], null, 'Fahrrad, Krimi, Kaffee.',
-   array['Meeresrauschen und Marguerite Duras'],
-   '[{"title":"Gone Girl","author":"Gillian Flynn"}]',
-   '[{"title":"Faust","author":"Johann Wolfgang von Goethe"}]'),
-  (10, 'paula@trappist.local', 'Paula Neumann', 1998, 140, 'Bremen', 53.0793, 8.8017,
-   array['young-adult', 'fantasy-sf'], null, 'Ich studiere Germanistik und lese trotzdem gern.',
-   array['Atem der Küste'],
-   '[{"title":"Das Lied der Krähen","author":"Leigh Bardugo"},{"title":"Momo","author":"Michael Ende"}]', '[]'),
-  (11, 'helena@trappist.local', 'Helena Richter', 1962, 200, 'Heidelberg', 49.3988, 8.6724,
-   array['klassiker', 'biografie-memoir'], null, 'Lehrerin im Ruhestand. Endlich Zeit für die langen Bücher.',
+   '[{"title":"Ein ganzes halbes Jahr","author":"Jojo Moyes"},{"title":"Die Nachtigall","author":"Kristin Hannah"},{"title":"Nur noch ein einziges Mal","author":"Colleen Hoover"}]',
+   '[{"title":"Biss zum Morgengrauen","author":"Stephenie Meyer"}]',
+   '[{"title":"Eine kurze Geschichte der Menschheit","author":"Yuval Noah Harari"}]',
+   array['Virgin River', 'Grey''s Anatomy', 'Bridgerton'], 'de',
+   array['kaffee', 'tee'], null, array['🌿', '☕', '💕'],
+   array['garten', 'laufen', 'backen'], null,
+   'kathi.liest.nach.dem.dienst', 'Kathi F.'),
+
+  -- Marie: Krimi and Hoover; Lena's report about her comes from their chat (Orga section).
+  (9, 'marie@trappist.local', 'Marie Schulz', 1998, 90, 'Münster', 51.9607, 7.6261,
+   array['krimi-thriller', 'romance', 'young-adult'], null,
+   'Fahrrad, Krimi, Kaffee, in beliebiger Reihenfolge. Ich lese Thriller bis zum Schluss und Romance heimlich auch. Münster hat mehr Buchläden als Berge, mir ist es recht.',
+   array['Meeresrauschen und Marguerite Duras', 'Volumne 16'],
+   '[{"title":"Verity","author":"Colleen Hoover"},{"title":"Nur noch ein einziges Mal","author":"Colleen Hoover"},{"title":"The Love Hypothesis","author":"Ali Hazelwood"}]',
+   '[{"title":"Faust","author":"Johann Wolfgang von Goethe"}]',
+   '[{"title":"Es","author":"Stephen King"}]',
+   array['Pretty Little Liars', 'Emily in Paris', 'Big Little Lies'], 'de',
+   array['kaffee', 'andere'], 'Iced Latte', array['🚲', '☕', '🔍'],
+   array['radfahren', 'laufen', 'andere'], 'Bouldern',
+   'marie.mordsbuecher.muenster', 'Marie Schulz'),
+
+  -- Paula: the youngest; Romantasy and Young Adult, studies Germanistik.
+  (10, 'paula@trappist.local', 'Paula Neumann', 2002, 140, 'Bremen', 53.0793, 8.8017,
+   array['young-adult', 'fantasy-sf', 'romance'], null,
+   'Ich studiere Germanistik und lese trotzdem gern, ja wirklich. Nach dem Pflichtprogramm gibt es Romantasy ohne schlechtes Gewissen. Ich suche Leute für Buddy Reads!',
+   array['Atem der Küste', 'Grünes Herz der Alpen'],
+   '[{"title":"Das Lied der Krähen","author":"Leigh Bardugo"},{"title":"Fourth Wing","author":"Rebecca Yarros"},{"title":"Heartstopper","author":"Alice Oseman"}]',
+   '[{"title":"Faust","author":"Johann Wolfgang von Goethe"},{"title":"Biss zum Morgengrauen","author":"Stephenie Meyer"}]',
+   '[{"title":"Der Herr der Ringe","author":"J. R. R. Tolkien"},{"title":"Der letzte erste Blick","author":"Bianca Iosivoni"}]',
+   array['Heartstopper', 'Shadow and Bone', 'Gossip Girl'], 'mixed',
+   array['matcha', 'tee', 'andere'], 'Chai Latte', array['🦋', '✨', '🌙'],
+   array['tanzen', 'malen', 'andere'], 'Cosplay',
+   'paula.liest.romantasy.hb', 'Paula N.'),
+
+  -- Helena: slow, thick, Victorian; shares next to nothing (only weekends) with the rest.
+  (11, 'helena@trappist.local', 'Helena Richter', 1996, 200, 'Heidelberg', 49.3988, 8.6724,
+   array['klassiker', 'historischer-roman', 'romance'], null,
+   'Referendarin für Deutsch und Geschichte, innerlich immer noch in einem viktorianischen Landhaus. Ich lese langsam, dick und gern bei Kerzenlicht. Der Tee geht auf mich.',
    array['Stille Wasser am Bodensee', 'Ein Austen-Herbst im Schwarzwald'],
-   '[{"title":"Anna Karenina","author":"Leo Tolstoi"},{"title":"Meine geniale Freundin","author":"Elena Ferrante"}]',
-   '[{"title":"Der Fänger im Roggen","author":"J. D. Salinger"}]'),
-  (12, 'greta@trappist.local', 'Greta Hansen', 1993, 260, 'Kiel', 54.3233, 10.1228,
-   array['literarische-fiktion'], null, 'Segeln im Sommer, lesen im Winter.',
+   '[{"title":"Jane Eyre","author":"Charlotte Brontë"},{"title":"Meine geniale Freundin","author":"Elena Ferrante"},{"title":"Das Lied des Achill","author":"Madeline Miller"}]',
+   '[{"title":"Der Fänger im Roggen","author":"J. D. Salinger"}]',
+   '[{"title":"Anna Karenina","author":"Leo Tolstoi"},{"title":"Die Elenden","author":"Victor Hugo"}]',
+   array['Little Women', 'Mord mit Aussicht', 'Anne with an E'], 'de',
+   array['tee', 'andere'], 'Heißer Kakao', array['🕯️', '🍂', '📖'],
+   array['reisen', 'handarbeit', 'musik'], null,
+   'helena.hinter.dicken.buechern', 'Helena R.'),
+
+  -- Greta: Kiel; Dev declined her request. Rooney and Henry on the beach.
+  (12, 'greta@trappist.local', 'Greta Hansen', 1995, 260, 'Kiel', 54.3233, 10.1228,
+   array['literarische-fiktion', 'romance', 'historischer-roman'], null,
+   'Segeln im Sommer, lesen im Winter, dazwischen Küstenwind. Ich mag Bücher, die nach Meer riechen, und Liebesgeschichten, die nicht kitschig werden.',
    array['Meeresrauschen und Marguerite Duras', 'Atem der Küste'],
-   '[{"title":"Mittagsstunde","author":"Dörte Hansen"}]', '[]'),
-  (13, 'ida@trappist.local', 'Ida Lehmann', 1981, 320, 'Nürnberg', 49.4521, 11.0767,
-   array['historischer-roman', 'lyrik'], null, null,
+   '[{"title":"Mittagsstunde","author":"Dörte Hansen"},{"title":"Normale Menschen","author":"Sally Rooney"},{"title":"Happy Place","author":"Emily Henry"}]',
+   '[{"title":"Fifty Shades of Grey","author":"E. L. James"}]',
+   '[{"title":"Das Lied des Achill","author":"Madeline Miller"}]',
+   array['Normal People', 'Gilmore Girls', 'One Tree Hill'], 'mixed',
+   array['tee', 'kaffee'], null, array['⛵', '🌊', '🤍'],
+   array['schwimmen', 'reisen', 'andere'], 'Segeln',
+   'greta.liest.am.kieler.hafen', 'Greta H.'),
+
+  -- Ida: Dark Academia from Nürnberg; shares next to nothing (only a weekend with Lena and Paula).
+  (13, 'ida@trappist.local', 'Ida Lehmann', 2000, 320, 'Nürnberg', 49.4521, 11.0767,
+   array['historischer-roman', 'krimi-thriller', 'andere'], 'Dark Academia',
+   'Antiquariat, Archive und alte Bibliotheken: Ich lese gern, wo es nach Papier riecht. Dark Academia, Krimis mit Geschichte und ein Buch pro Jahr, das mich zerstört.',
    array['Grünes Herz der Alpen'],
-   '[{"title":"Der Name der Rose","author":"Umberto Eco"}]',
-   '[{"title":"Der Process","author":"Franz Kafka"}]'),
-  (14, 'nina@trappist.local', 'Nina Sommer', 1984, 60, 'Kassel', 51.3127, 9.4797,
-   array['literarische-fiktion', 'klassiker'], null, 'Ich organisiere die Wochenenden und freue mich auf jede von euch.',
+   '[{"title":"Der Name der Rose","author":"Umberto Eco"},{"title":"Die geheime Geschichte","author":"Donna Tartt"},{"title":"Das Parfum","author":"Patrick Süskind"}]',
+   '[{"title":"Sofies Welt","author":"Jostein Gaarder"}]',
+   '[{"title":"Babel","author":"R. F. Kuang"},{"title":"Der Graf von Monte Christo","author":"Alexandre Dumas"}]',
+   array['Sherlock', 'Dark', 'The Haunting of Bly Manor'], 'mixed',
+   array['tee', 'andere'], 'Rotwein', array['🗝️', '🦉', '🥀'],
+   array['fotografie', 'andere'], 'Brettspiele',
+   'ida.im.dunklen.archiv', 'Ida L.'),
+
+  -- Nina: the host (Gastgeberin), admin; at all four weekends that matter to the demo.
+  (14, 'nina@trappist.local', 'Nina Sommer', 1993, 60, 'Kassel', 51.3127, 9.4797,
+   array['romance', 'literarische-fiktion', 'klassiker'], null,
+   'Ich organisiere die Wochenenden und freue mich auf jede von euch. Ein Plaid, ein Buch und ein warmer Kaffee: mehr braucht es nicht. Schreib mir, wenn du Fragen hast!',
    array['Stille Wasser am Bodensee', 'Volumne 16', 'Die Stille des Waldes', 'Atem der Küste'],
-   '[{"title":"Middlemarch","author":"George Eliot"},{"title":"Die Wellen","author":"Virginia Woolf"}]', '[]'),
-  (15, 'sandra@trappist.local', 'Sandra Klein', 1976, 30, 'Wiesbaden', 50.0782, 8.2398,
-   array['sachbuch'], null, 'Netzwerkerin.',
+   '[{"title":"Emma","author":"Jane Austen"},{"title":"Daisy Jones & The Six","author":"Taylor Jenkins Reid"},{"title":"Die sieben Männer der Evelyn Hugo","author":"Taylor Jenkins Reid"}]',
+   '[{"title":"Homo Faber","author":"Max Frisch"}]',
+   '[{"title":"Ulysses","author":"James Joyce"}]',
+   array['Gilmore Girls', 'Bridgerton', 'Virgin River'], 'mixed',
+   array['kaffee', 'tee'], null, array['📚', '🌻', '💕'],
+   array['wandern', 'kochen', 'reisen'], null,
+   'nina.sommer.lesewochenende', 'Nina Sommer'),
+
+  -- Sandra: banned by Nina (Orga section), a Netzwerkerin with Sachbücher; nothing in common with anybody.
+  (15, 'sandra@trappist.local', 'Sandra Klein', 1994, 30, 'Wiesbaden', 50.0782, 8.2398,
+   array['sachbuch', 'biografie-memoir', 'andere'], 'Business & Mindset',
+   'Netzwerkerin, immer unterwegs. Bücher über Mindset und Gewohnheiten, manchmal auch ein Roman im Urlaub.',
    array['Wintermärchen im Allgäu'],
-   '[{"title":"Die Kunst des klaren Denkens","author":"Rolf Dobelli"}]', '[]');
+   '[{"title":"Die Kunst des klaren Denkens","author":"Rolf Dobelli"},{"title":"Atomic Habits","author":"James Clear"},{"title":"Mindset","author":"Carol S. Dweck"}]',
+   '[{"title":"Fifty Shades of Grey","author":"E. L. James"}]',
+   '[{"title":"Die 7 Wege zur Effektivität","author":"Stephen R. Covey"}]',
+   array['Die Höhle der Löwen', 'Suits'], 'de',
+   array['matcha', 'kaffee'], null, array['💼', '✨'],
+   array['laufen', 'yoga'], null,
+   'sandra.netzwerkt.mit.buch', 'Sandra K.');
 
 -- Her birthday `days` from today, in `year`; a 29 February that lands in a
 -- common year becomes the 28th.
@@ -177,11 +332,20 @@ select gen_random_uuid(), pg_temp.seed_id(n), pg_temp.seed_id(n)::text, 'email',
 on conflict do nothing;
 
 -- The wizard's answers, written as the wizard writes them: the city centre goes
--- in, the trigger stores a jittered pin.
+-- in, the trigger stores a jittered pin (kept when she already has one near the
+-- centre, so running this section again does not move anybody).
 update public.profiles p
    set name = d.name, birth_date = pg_temp.seed_birth_date(d.birth_year, d.birthday_in_days),
-       city = d.city, lat = d.lat, lng = d.lng,
-       genres = d.genres, genre_other = d.genre_other, bio = d.bio, wizard_step = 'bio'
+       city = d.city,
+       lat = case when abs(coalesce(p.lat, 0) - d.lat) < 0.06 and abs(coalesce(p.lng, 0) - d.lng) < 0.06
+                  then p.lat else d.lat end,
+       lng = case when abs(coalesce(p.lat, 0) - d.lat) < 0.06 and abs(coalesce(p.lng, 0) - d.lng) < 0.06
+                  then p.lng else d.lng end,
+       genres = d.genres, genre_other = d.genre_other, bio = d.bio, wizard_step = 'more',
+       -- "Mehr über dich"
+       top_screens = d.top_screens, reading_language = d.reading_language,
+       drinks = d.drinks, drink_other = d.drink_other,
+       emojis = d.emojis, hobbies = d.hobbies, hobby_other = d.hobby_other
   from seed_members d
  where p.id = pg_temp.seed_id(d.n);
 
@@ -192,53 +356,39 @@ select pg_temp.seed_id(d.n), w.id
   join public.weekends w on w.title = t.title
 on conflict do nothing;
 
-insert into public.books (profile_id, kind, position, title, author)
-select pg_temp.seed_id(d.n), l.kind, b.ord, b.item ->> 'title', b.item ->> 'author'
+-- Weekends the seed no longer gives them.
+delete from public.profile_weekends pw
+ using seed_members d
+ where pw.profile_id = pg_temp.seed_id(d.n)
+   and not exists (select 1 from public.weekends w
+                    where w.id = pw.weekend_id and w.title = any(d.weekends));
+
+-- Top 3, "Nicht meins" and SuB-Leichen. Upserted by slot, then the slots the seed
+-- no longer fills are deleted (after the upsert, so a complete profile never
+-- stands without a top book).
+create temporary table seed_books as
+select pg_temp.seed_id(d.n) as profile_id, l.kind, b.ord::smallint as position,
+       b.item ->> 'title' as title, b.item ->> 'author' as author
   from seed_members d
-  cross join lateral (values ('top', d.top_books), ('hate', d.hate_books)) as l(kind, items)
-  cross join lateral jsonb_array_elements(l.items) with ordinality as b(item, ord)
-on conflict (profile_id, kind, position) do nothing;
-
--- "Mehr über dich" (all optional), for a few of them, so the sheets look lived in.
--- Anna and Clara also have the two handles; the dev account is connected to
--- Anna, so her sheet shows them there, and nobody else's does.
-update public.profiles p
-   set top_screens = m.screens, reading_language = m.lang, drinks = m.drinks, drink_other = m.drink_other,
-       emojis = m.emojis, hobbies = m.hobbies, hobby_other = m.hobby_other
-  from (values
-    (1, array['Gilmore Girls', 'Stolz und Vorurteil (2005)'], 'mixed', array['kaffee', 'tee'], null,
-        array['📚', '☕', '🌿'], array['wandern', 'kochen'], null),
-    (2, array['Normal People'], 'en', array['tee'], null,
-        array['🌊', '📖'], array['schwimmen', 'reisen', 'fotografie'], null),
-    (3, array['Bridgerton', 'Little Women', 'Fleabag'], 'mixed', array['matcha', 'andere'], 'Chai Latte',
-        array['💜', '✨', '📚'], array['yoga', 'tanzen', 'andere'], 'Podcasts'),
-    (5, array['Der Bergdoktor'], 'de', array['kaffee'], null,
-        array['⛰️'], array['wandern', 'radfahren'], null),
-    (6, array['Arcane', 'Studio Ghibli'], 'en', array['red-bull'], null,
-        array['🎨', '🐉'], array['malen'], null),
-    (7, array['Babylon Berlin', 'Call the Midwife'], 'de', array['tee', 'kaffee'], null,
-        array['🌸', '☕', '📜'], array['garten', 'backen', 'musik'], null),
-    (14, array['Downton Abbey'], 'mixed', array['kaffee'], null,
-        array['📚', '🍷'], array['reisen', 'kochen'], null)
-  ) as m(n, screens, lang, drinks, drink_other, emojis, hobbies, hobby_other)
- where p.id = pg_temp.seed_id(m.n);
+  cross join lateral (values ('top', d.top_books), ('hate', d.hate_books), ('sub', d.sub_books)) as l(kind, items)
+  cross join lateral jsonb_array_elements(l.items) with ordinality as b(item, ord);
 
 insert into public.books (profile_id, kind, position, title, author)
-select pg_temp.seed_id(s.n), 'sub', s.pos, s.title, s.author
-  from (values
-    (1, 1, 'Krieg und Frieden', 'Leo Tolstoi'),
-    (1, 2, 'Der Mann ohne Eigenschaften', 'Robert Musil'),
-    (3, 1, 'Unendlicher Spaß', 'David Foster Wallace'),
-    (7, 1, 'Die Buddenbrooks', 'Thomas Mann'),
-    (7, 2, 'Infinite Jest', null),
-    (14, 1, 'Ulysses', 'James Joyce')
-  ) as s(n, pos, title, author)
-on conflict (profile_id, kind, position) do nothing;
+select profile_id, kind, position, title, author from seed_books
+on conflict (profile_id, kind, position) do update set title = excluded.title, author = excluded.author;
 
+delete from public.books b
+ where b.profile_id in (select pg_temp.seed_id(n) from seed_members)
+   and not exists (select 1 from seed_books s
+                    where s.profile_id = b.profile_id and s.kind = b.kind and s.position = b.position);
+
+drop table seed_books;
+
+-- Instagram and Goodreads/READO: visible only to members she is connected with
+-- (the dev account is connected to Anna and Mira, so those sheets show them there).
 insert into public.profile_handles (profile_id, instagram, goodreads)
-values (pg_temp.seed_id(7), 'anna.liest.lyrik', 'Anna Becker'),
-       (pg_temp.seed_id(2), 'clara.an.der.elbe', null)
-on conflict (profile_id) do nothing;
+select pg_temp.seed_id(n), instagram, goodreads from seed_members
+on conflict (profile_id) do update set instagram = excluded.instagram, goodreads = excluded.goodreads;
 
 -- Completed only if the database agrees nothing is missing; a typo in a weekend
 -- title above fails the seed loudly instead of leaving a member off the map.
