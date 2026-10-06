@@ -1,0 +1,173 @@
+<!doctype html>
+<!-- Layout C (Libellus all in): three ideas for the top of a member's profile in the sheet the map
+     opens, so what she likes (genres, hobbies, drinks, reading language, emojis) moves up from the
+     low, wide rows at the end into the head. Anna Becker from the seed; Libellus' light tokens and
+     fonts; no gradients. Rendered by web/scripts/design-variants-sketches.mjs. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Geist; font-weight: 300; src: url(../../../web/node_modules/@fontsource/geist/files/geist-latin-300-normal.woff2); }
+@font-face { font-family: Geist; font-weight: 400; src: url(../../../web/node_modules/@fontsource/geist/files/geist-latin-400-normal.woff2); }
+@font-face { font-family: Geist; font-weight: 500; src: url(../../../web/node_modules/@fontsource/geist/files/geist-latin-500-normal.woff2); }
+@font-face { font-family: Geist; font-weight: 600; src: url(../../../web/node_modules/@fontsource/geist/files/geist-latin-600-normal.woff2); }
+@font-face { font-family: 'Geist Mono'; font-weight: 400; src: url(../../../web/node_modules/@fontsource/geist-mono/files/geist-mono-latin-400-normal.woff2); }
+@font-face { font-family: 'Geist Mono'; font-weight: 500; src: url(../../../web/node_modules/@fontsource/geist-mono/files/geist-mono-latin-500-normal.woff2); }
+@font-face { font-family: Newsreader; font-weight: 400; src: url(../../../web/node_modules/@fontsource/newsreader/files/newsreader-latin-400-normal.woff2); }
+@font-face { font-family: Newsreader; font-weight: 500; src: url(../../../web/node_modules/@fontsource/newsreader/files/newsreader-latin-500-normal.woff2); }
+@font-face { font-family: Newsreader; font-style: italic; font-weight: 400; src: url(../../../web/node_modules/@fontsource/newsreader/files/newsreader-latin-400-italic.woff2); }
+:root {
+  --surface: #f4f0e9; --raised: #fbf9f5; --ink: #1c1915; --muted: rgb(28 25 21 / .74); --faint: rgb(28 25 21 / .62); --ghost: rgb(28 25 21 / .2);
+  --hair: rgb(40 30 20 / .1); --hair-strong: rgb(40 30 20 / .17); --fill: rgb(40 30 20 / .05); --fill-strong: rgb(40 30 20 / .085);
+  --accent: #b8782a; --accent-soft: rgb(184 120 42 / .12);
+  --sans: Geist, system-ui, sans-serif; --mono: 'Geist Mono', ui-monospace, monospace; --serif: Newsreader, Georgia, serif;
+  --raised-shadow: inset 0 1px 0 rgb(255 255 255 / .6), 0 14px 34px rgb(60 40 20 / .14);
+  --cover-shadow: 0 10px 24px rgb(60 40 20 / .22), 0 2px 5px rgb(60 40 20 / .18);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #E9E7E3; font-family: var(--sans); color: var(--ink); padding: 36px; width: max-content; -webkit-font-smoothing: antialiased; letter-spacing: -.005em; }
+body > h1 { font: 600 24px/1.2 var(--sans); color: #222; letter-spacing: 0; }
+body > p.intro { font: 400 14px/1.5 var(--sans); color: #555; margin: 6px 0 24px; max-width: 1240px; }
+.sheet { display: flex; gap: 36px; align-items: flex-start; }
+.col { width: 390px; }
+.col > h2 { font: 600 18px/1.2 var(--sans); margin-bottom: 4px; color: #222; letter-spacing: 0; }
+.col > p.what { font: 400 13px/1.45 var(--sans); color: #555; margin-bottom: 14px; min-height: 96px; letter-spacing: 0; }
+.phone { width: 390px; height: 1080px; position: relative; overflow: hidden; border-radius: 28px; background: #c9c2b6; box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 10px 30px rgb(0 0 0 / .10); padding-top: 54px; }
+.body { position: relative; height: 100%; background: var(--surface); border-radius: 30px 30px 0 0; padding: 10px 20px 110px; box-shadow: 0 -20px 50px rgb(60 40 20 / .16); }
+.grabber { width: 36px; height: 5px; border-radius: 99px; background: var(--ghost); margin: 0 auto 6px; }
+.more { position: absolute; right: 18px; top: 14px; color: var(--muted); font-size: 18px; letter-spacing: 2px; }
+.footer { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 20px 30px; background: var(--surface); border-top: .5px solid var(--hair); }
+.btn { height: 50px; border-radius: 99px; background: var(--ink); color: #f8f5ef; font: 500 16px/50px var(--sans); text-align: center; box-shadow: 0 6px 18px rgb(60 40 20 / .22); }
+.eyebrow { font: 500 10.5px/12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.meta { font: 400 11px/14px var(--mono); color: var(--faint); letter-spacing: .02em; }
+.ring { border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; font-family: var(--mono); color: var(--ink); background: var(--raised); box-shadow: inset 0 0 0 .5px var(--hair-strong), var(--cover-shadow); flex-shrink: 0; }
+.title { font: 500 24px/27px var(--sans); letter-spacing: -.025em; }
+.quote { font: italic 400 17px/24px var(--serif); color: var(--ink); }
+.card { background: var(--raised); border-radius: 20px; box-shadow: inset 0 0 0 .5px var(--hair-strong), var(--raised-shadow); padding: 16px; }
+.cover { display: inline-block; flex-shrink: 0; border-radius: 2.5px 3.5px 3.5px 2.5px; background-size: cover; background-position: center; box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .12), var(--cover-shadow); aspect-ratio: 2/3; }
+.sec { display: flex; justify-content: space-between; align-items: center; height: 44px; margin-top: 10px; }
+.shelf { display: flex; gap: 12px; overflow: hidden; margin-right: -20px; }
+.book { width: 82px; flex-shrink: 0; }
+.book .t { font: 500 13px/16px var(--serif); margin-top: 8px; }
+.book .a { font: 400 11px/14px var(--sans); color: var(--faint); margin-top: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { height: 32px; padding: 0 12px; border-radius: 99px; display: inline-flex; align-items: center; gap: 6px; font: 400 14px/1 var(--sans); background: var(--fill); color: var(--ink); }
+.chip.lit { background: var(--accent-soft); color: #6b4512; }
+.chip.ring2 { background: transparent; box-shadow: inset 0 0 0 .5px var(--hair-strong); }
+.chip.mono { font: 500 10.5px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.rowgroup { background: var(--raised); border-radius: 14px; box-shadow: inset 0 0 0 .5px var(--hair); overflow: hidden; }
+.rowgroup .r { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; font-size: 15px; position: relative; }
+.rowgroup .r + .r::before { content: ''; position: absolute; top: 0; left: 14px; right: 0; height: .5px; background: var(--hair); }
+.c-effi { background-image: url(https://is1-ssl.mzstatic.com/image/thumb/Publication124/v4/a2/53/9a/a2539a80-b72f-1b39-c2ba-2138e12f9169/PD_Effi_Briest-Adj.jpg/400x600bb.jpg); }
+.c-buddenbrooks { background-image: url(https://is1-ssl.mzstatic.com/image/thumb/Publication211/v4/cd/68/dc/cd68dcad-695c-0cff-c5c2-e0108548c8dd/9789358481051.jpg/400x600bb.jpg); }
+.c-jest { background-image: url(https://is1-ssl.mzstatic.com/image/thumb/Publication221/v4/3a/4d/84/3a4d848c-9dda-7dc1-7094-9121df377b7c/9780748130986.jpg/400x600bb.jpg); }
+.c-moby { background-image: url(https://is1-ssl.mzstatic.com/image/thumb/Publication124/v4/86/3b/e8/863be839-33da-5316-d5f3-6a636dd991cf/PD_Moby_Dick-Adj.jpg/400x600bb.jpg); }
+.c-babylon { background-image: url(https://is1-ssl.mzstatic.com/image/thumb/Video124/v4/e5/95/9d/e5959d48-af32-4298-bd29-dd5d942cc0a7/pr_source.jpg/600x600bb.jpg); }
+.c-midwife { background-image: url(https://is1-ssl.mzstatic.com/image/thumb/Video221/v4/7a/af/38/7aaf38b6-e511-4d44-7d48-a90b6de822c0/Call_The_Midwife_Christmas_Special_2024_3000x3000.png/600x600bb.jpg); }
+
+/* 2 · Steckbrief */
+.fan { position: relative; width: 210px; height: 150px; margin: 6px auto 0; }
+.fan .cover { position: absolute; width: 78px; bottom: 18px; }
+.facts { display: grid; grid-template-columns: 92px 1fr; border-top: .5px solid var(--hair-strong); }
+.facts dt, .facts dd { padding: 11px 0; border-bottom: .5px solid var(--hair); }
+.facts dt { font: 500 10.5px/20px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+.facts dd { font-size: 15px; line-height: 20px; }
+
+/* 3 · Raster */
+.grid { display: grid; grid-template-columns: 1fr 1fr; border-top: .5px solid var(--hair-strong); border-bottom: .5px solid var(--hair-strong); }
+.grid > div { padding: 14px 0; }
+.grid > div:nth-child(odd) { padding-right: 14px; border-right: .5px solid var(--hair); }
+.grid > div:nth-child(even) { padding-left: 14px; }
+.grid > div:nth-child(-n+2) { border-bottom: .5px solid var(--hair); }
+.grid .v { font: 500 19px/23px var(--serif); margin-top: 6px; }
+</style>
+</head>
+<body>
+<h1>Layout C · Profil-Sheet — drei Ideen für den Kopf</h1>
+<p class="intro">Heute stehen ihre Vorlieben (Genres, Hobbys, Drinks, Lesesprache, Emojis) als niedrige, breite Zeilen ganz unten. Alle drei Ideen holen sie nach oben, in den Kopf, und lassen dafür nichts doppelt: Was oben steht, kommt unten nicht noch einmal. Darunter in allen dreien gleich: „Was euch verbindet“, dann ihre Bücher als Regal, die Wochenenden.</p>
+<div class="sheet">
+
+<!-- ───── 1 ───── -->
+<section class="col">
+  <h2>1 · Visitenkarte</h2>
+  <p class="what">Der Kopf linksbündig wie eine Visitenkarte: Gesicht, Name, Ort, ihre drei Emojis groß daneben, ihr Satz darunter. Gleich darunter alles, was sie mag, als eine Chip-Wolke: Genres in der Lampenfarbe, Hobbys auf Fill, Drinks mit Ring, die Lesesprache als Mono-Marke.</p>
+  <div class="phone"><div class="body">
+    <div class="grabber"></div><span class="more">···</span>
+    <div style="display:flex;gap:14px;align-items:center;margin-top:18px">
+      <span class="ring" style="width:72px;height:72px;font-size:22px">AB</span>
+      <div style="flex:1;min-width:0"><div class="title">Anna Becker</div><div class="meta" style="margin-top:4px">43 · FREIBURG IM BREISGAU</div></div>
+      <span style="font-size:26px;letter-spacing:2px;align-self:flex-start;margin-top:6px">🌸☕📜</span>
+    </div>
+    <p class="quote" style="margin-top:16px">Lyrik zum Frühstück, Romane zum Abendessen.</p>
+    <div class="chips" style="margin-top:16px">
+      <span class="chip lit">Lyrik</span><span class="chip lit">Klassiker</span>
+      <span class="chip">Garten</span><span class="chip">Backen</span><span class="chip">Musik</span>
+      <span class="chip ring2">🍵 Tee</span><span class="chip ring2">☕ Kaffee</span>
+      <span class="chip ring2 mono">liest Deutsch</span>
+    </div>
+    <div class="card" style="margin-top:22px"><div class="eyebrow">Was euch verbindet</div><div style="display:flex;gap:12px;align-items:center;margin-top:10px"><span class="cover c-effi" style="width:34px"></span><div><div style="font:500 16px/21px var(--serif)">Ihr wart beide bei Die Stille des Waldes</div><div style="font-size:13px;color:var(--muted);margin-top:2px">und lest beide gern Klassiker</div></div></div></div>
+    <div class="sec"><span class="eyebrow">Top 3</span></div>
+    <div class="shelf"><div class="book"><span class="cover c-effi" style="width:82px"></span><div class="t">Effi Briest</div><div class="a">Theodor Fontane</div></div></div>
+    <div class="sec"><span class="eyebrow">SuB-Leichen</span></div>
+    <div class="shelf"><div class="book"><span class="cover c-buddenbrooks" style="width:82px"></span><div class="t">Buddenbrooks</div><div class="a">Thomas Mann</div></div><div class="book"><span class="cover c-jest" style="width:82px"></span><div class="t">Infinite Jest</div></div></div>
+    <div class="footer"><div class="btn">Nachricht</div></div>
+  </div></div>
+</section>
+
+<!-- ───── 2 ───── -->
+<section class="col">
+  <h2>2 · Steckbrief</h2>
+  <p class="what">Wie Libellus' Buchseite: oben ihr Gesicht vor einem kleinen Fächer ihrer Bücher, Name und Ort, ihr Satz. Darunter ein Steckbrief wie die Fakten eines Buchs: links die Mono-Bezeichnung, rechts der Wert, Zeile für Zeile mit Haarlinie. Liest sich wie ein Datenblatt, schnell zu überfliegen.</p>
+  <div class="phone"><div class="body">
+    <div class="grabber"></div><span class="more">···</span>
+    <div class="fan">
+      <span class="cover c-buddenbrooks" style="left:22px;transform:rotate(-9deg)"></span>
+      <span class="cover c-jest" style="right:22px;transform:rotate(9deg)"></span>
+      <span class="cover c-effi" style="left:66px;bottom:24px;z-index:1"></span>
+      <span class="ring" style="position:absolute;left:69px;bottom:-14px;width:72px;height:72px;font-size:22px;z-index:2;box-shadow:inset 0 0 0 .5px var(--hair-strong),0 0 0 4px var(--surface),var(--cover-shadow)">AB</span>
+    </div>
+    <div style="text-align:center;margin-top:24px"><div class="title">Anna Becker</div><div class="meta" style="margin-top:4px">43 · FREIBURG IM BREISGAU</div></div>
+    <p class="quote" style="text-align:center;margin:14px 10px 0">Lyrik zum Frühstück, Romane zum Abendessen.</p>
+    <dl class="facts" style="margin-top:18px">
+      <dt>Liest</dt><dd>Lyrik, Klassiker · auf Deutsch</dd>
+      <dt>Trinkt</dt><dd>Tee, Kaffee</dd>
+      <dt>Hobbys</dt><dd>Garten, Backen, Musik</dd>
+      <dt>Emojis</dt><dd style="letter-spacing:3px">🌸☕📜</dd>
+      <dt>Dabei</dt><dd>Die Stille des Waldes, Ein Austen-Herbst im Schwarzwald</dd>
+    </dl>
+    <div class="card" style="margin-top:20px"><div class="eyebrow">Was euch verbindet</div><div style="font:500 16px/21px var(--serif);margin-top:8px">Ihr wart beide bei Die Stille des Waldes</div><div style="font-size:13px;color:var(--muted);margin-top:2px">und lest beide gern Klassiker</div></div>
+    <div class="sec"><span class="eyebrow">Ihre Bücher</span></div>
+    <div class="shelf"><div class="book"><span class="cover c-effi" style="width:82px"></span><div class="t">Effi Briest</div><div class="a">Top 3</div></div><div class="book"><span class="cover c-buddenbrooks" style="width:82px"></span><div class="t">Buddenbrooks</div><div class="a">SuB</div></div><div class="book"><span class="cover c-jest" style="width:82px"></span><div class="t">Infinite Jest</div><div class="a">SuB</div></div></div>
+    <div class="footer"><div class="btn">Nachricht</div></div>
+  </div></div>
+</section>
+
+<!-- ───── 3 ───── -->
+<section class="col">
+  <h2>3 · Raster</h2>
+  <p class="what">Libellus' Raster aus dem Profil, aber mit Wörtern statt Zahlen: vier Felder zwischen Haarlinien (Liest gern, Trinkt, Hobbys, Lesesprache), jeweils groß in Newsreader. Ihre Emojis unter dem Namen. Sehr ruhig und gleichmäßig, das Raster ist die Heldin des Kopfs.</p>
+  <div class="phone"><div class="body">
+    <div class="grabber"></div><span class="more">···</span>
+    <div style="text-align:center;margin-top:16px">
+      <span class="ring" style="width:88px;height:88px;font-size:26px">AB</span>
+      <div class="title" style="margin-top:12px">Anna Becker</div>
+      <div class="meta" style="margin-top:4px">43 · FREIBURG IM BREISGAU</div>
+      <div style="font-size:24px;letter-spacing:6px;margin-top:10px">🌸☕📜</div>
+    </div>
+    <p class="quote" style="text-align:center;margin:12px 10px 0">Lyrik zum Frühstück, Romane zum Abendessen.</p>
+    <div class="grid" style="margin-top:18px">
+      <div><div class="eyebrow">Liest gern</div><div class="v">Lyrik, Klassiker</div></div>
+      <div><div class="eyebrow">Trinkt</div><div class="v">Tee &amp; Kaffee</div></div>
+      <div><div class="eyebrow">Hobbys</div><div class="v">Garten, Backen, Musik</div></div>
+      <div><div class="eyebrow">Liest auf</div><div class="v">Deutsch</div></div>
+    </div>
+    <div class="card" style="margin-top:20px"><div class="eyebrow">Was euch verbindet</div><div style="font:500 16px/21px var(--serif);margin-top:8px">Ihr wart beide bei Die Stille des Waldes</div><div style="font-size:13px;color:var(--muted);margin-top:2px">und lest beide gern Klassiker</div></div>
+    <div class="sec"><span class="eyebrow">Top 3</span></div>
+    <div class="shelf"><div class="book"><span class="cover c-effi" style="width:82px"></span><div class="t">Effi Briest</div><div class="a">Theodor Fontane</div></div></div>
+    <div class="footer"><div class="btn">Nachricht</div></div>
+  </div></div>
+</section>
+
+</div>
+</body>
+</html>
