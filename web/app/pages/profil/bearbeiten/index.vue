@@ -42,12 +42,12 @@ const summaries = computed<Record<PassableStep, string>>(() => {
       .filter(Boolean)
       .join(' · '),
     'weekends-genre': [
-      genres,
       p.isHost
         ? copy.edit.weekendsHost
         : p.weekends.length
           ? copy.edit.weekends(p.weekends.length)
           : copy.edit.weekendsNone,
+      genres,
     ]
       .filter(Boolean)
       .join(' · '),

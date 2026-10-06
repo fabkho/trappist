@@ -7,11 +7,11 @@ import { useWizardStore } from '~/stores/wizard'
 import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 
 /**
- * Step 3, "Genres und Wochenenden" (SPEC.md §4.2, fields 3 and 5). The genres
- * are a multi-select of one to three (a fourth tap changes nothing and says
- * so); "Andere" asks for her own word. Her weekends are read-only: they come
- * from her invite code (and from the Orga), so they stand below as chips with
- * where they came from, or one calm line when she has none. The host
+ * Step 3, "Wochenenden und Genres" (SPEC.md §4.2, fields 3 and 5). Her
+ * weekends are read-only: they come from her invite code (and from the Orga),
+ * so they stand first as chips with where they came from, or one calm line
+ * when she has none. The genres are a multi-select of one to three (a fourth
+ * tap changes nothing and says so); "Andere" asks for her own word. The host
  * (Gastgeberin) is at every weekend: one line instead. Another weekend's code
  * is redeemed on Profil bearbeiten itself (ProfileRedeemInvite), not here.
  */
@@ -99,6 +99,35 @@ defineExpose<StepHandle>({ save })
       errors.form
     }}</ErrorBanner>
 
+    <!-- Read-only: her weekends come from her invite code and the Orga (SPEC.md §4.2). -->
+    <section class="flex flex-col gap-sm" aria-labelledby="wizard-weekends-label">
+      <FieldLabel id="wizard-weekends-label">{{ copy.weekendsGenre.weekendsLabel }}</FieldLabel>
+      <p v-if="wizard.isHost" class="text-body text-ink-muted" data-testid="wizardWeekends.host">
+        {{ copy.weekendsGenre.weekendsHost }}
+      </p>
+      <template v-else-if="myWeekends.length">
+        <ul class="flex flex-wrap gap-sm" data-testid="wizardWeekends.list">
+          <li
+            v-for="weekend in myWeekends"
+            :key="weekend.id"
+            class="max-w-full"
+            :aria-label="`${weekend.title}, ${when(weekend.startsOn)}`"
+            data-testid="wizardWeekends.weekend"
+          >
+            <AppChip selected class="max-w-full">
+              <span class="truncate">{{ weekend.title }}</span>
+            </AppChip>
+          </li>
+        </ul>
+        <p class="text-caption text-ink-faint" data-testid="wizardWeekends.source">
+          {{ copy.weekendsGenre.weekendsSource }}
+        </p>
+      </template>
+      <p v-else class="text-body text-ink-muted" data-testid="wizardWeekends.none">
+        {{ mode === 'edit' ? copy.weekendsGenre.weekendsNoneEdit : copy.weekendsGenre.weekendsNone }}
+      </p>
+    </section>
+
     <section class="flex flex-col gap-sm">
       <FieldLabel id="wizard-genre-label">{{ copy.weekendsGenre.genreLabel }}</FieldLabel>
       <div
@@ -156,33 +185,5 @@ defineExpose<StepHandle>({ save })
       </div>
     </section>
 
-    <!-- Read-only: her weekends come from her invite code and the Orga (SPEC.md §4.2). -->
-    <section class="flex flex-col gap-sm" aria-labelledby="wizard-weekends-label">
-      <FieldLabel id="wizard-weekends-label">{{ copy.weekendsGenre.weekendsLabel }}</FieldLabel>
-      <p v-if="wizard.isHost" class="text-body text-ink-muted" data-testid="wizardWeekends.host">
-        {{ copy.weekendsGenre.weekendsHost }}
-      </p>
-      <template v-else-if="myWeekends.length">
-        <ul class="flex flex-wrap gap-sm" data-testid="wizardWeekends.list">
-          <li
-            v-for="weekend in myWeekends"
-            :key="weekend.id"
-            class="max-w-full"
-            :aria-label="`${weekend.title}, ${when(weekend.startsOn)}`"
-            data-testid="wizardWeekends.weekend"
-          >
-            <AppChip selected class="max-w-full">
-              <span class="truncate">{{ weekend.title }}</span>
-            </AppChip>
-          </li>
-        </ul>
-        <p class="text-caption text-ink-faint" data-testid="wizardWeekends.source">
-          {{ copy.weekendsGenre.weekendsSource }}
-        </p>
-      </template>
-      <p v-else class="text-body text-ink-muted" data-testid="wizardWeekends.none">
-        {{ mode === 'edit' ? copy.weekendsGenre.weekendsNoneEdit : copy.weekendsGenre.weekendsNone }}
-      </p>
-    </section>
   </div>
 </template>

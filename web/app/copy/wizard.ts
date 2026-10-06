@@ -36,8 +36,8 @@ export const wizardCopy = {
       lead: 'Ein Foto macht es leichter, dich auf der Karte wiederzuerkennen. Du kannst es jederzeit ändern.',
     },
     'weekends-genre': {
-      title: 'Genres und Wochenenden',
-      lead: 'Was du am liebsten liest. Deine Wochenenden bringt dein Einladungscode mit.',
+      title: 'Wochenenden und Genres',
+      lead: 'Wo wir uns begegnet sind, und was du am liebsten liest.',
     },
     top: {
       title: 'Deine Top 3',
@@ -160,7 +160,7 @@ export const wizardCopy = {
     sections: {
       photo: 'Foto',
       about: 'Über dich',
-      'weekends-genre': 'Genres & Wochenenden',
+      'weekends-genre': 'Wochenenden & Genres',
       top: 'Top 3',
       hate: 'Nicht meins',
       bio: 'Über mich',
