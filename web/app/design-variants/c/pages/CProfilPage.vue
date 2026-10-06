@@ -59,17 +59,13 @@ const light = computed(() => p.value?.topBooks[0]?.title ?? p.value?.name ?? nul
     <div class="bar-top"><div class="h-(--size-touch)" /></div>
 
     <div v-if="p" class="relative">
-      <!-- The hero: her face in a ring, her name, one line, and the Library-style mono line. -->
+      <!-- The hero: her face in a ring, her name, one line (no counts: the owner). -->
       <section class="flex flex-col items-center px-xl pt-sm text-center" data-testid="profile.head">
         <CAvatar :member-id="p.id" :name="p.name" :photo="p.avatarUrl" size="xl" class="shadow-cover" />
         <h1 class="mt-md max-w-full truncate text-title" data-testid="profile.name">
           {{ p.name ?? shell.profile.unnamed }}
         </h1>
         <p v-if="meta" class="mt-xs text-body text-ink-muted" data-testid="profile.meta">{{ meta }}</p>
-        <p class="eyebrow mt-sm">
-          {{ p.topBooks.length }} Top · {{ p.more.subBooks.length }} SuB · {{ p.isHost ? 'alle' : p.weekends.length }}
-          Wochenenden
-        </p>
         <NuxtLink
           v-if="p.isHidden"
           to="/profil/einstellungen"
