@@ -113,6 +113,10 @@ test('every Weiter is instant while each save takes 2 s, and Fertig waits for al
   waits.hate = await timedNext(page, 'bio')
 
   await step(page, 'bio')
+  await page.getByTestId('wizardBio.text').fill('Ich lese langsam.')
+  waits.bio = await timedNext(page, 'more')
+
+  await step(page, 'more')
   // The press: the button sinks under the finger ("Andrücken"), no spinner.
   const next = page.getByTestId('wizard.next')
   await next.hover()
@@ -132,7 +136,7 @@ test('every Weiter is instant while each save takes 2 s, and Fertig waits for al
 
   // Fertig: the one wait. The queue is still sending; after a moment the
   // footer says so, quietly.
-  await page.getByTestId('wizardBio.text').fill('Ich lese langsam.')
+  await page.getByTestId('wizardMore.drink.tee').click()
   await next.click()
   await expect(page.getByTestId('wizard.status')).toHaveAttribute('data-kind', 'finishing')
   await expect(page.getByTestId('wizard.status')).toHaveText('Einen Moment, dein Profil wird fertig …')
@@ -153,7 +157,7 @@ test('every Weiter is instant while each save takes 2 s, and Fertig waits for al
     city: 'Freiburg im Breisgau',
     genres: ['krimi-thriller'],
     bio: 'Ich lese langsam.',
-    wizard_step: 'bio',
+    wizard_step: 'more',
   })
   expect(row.completed_at).not.toBeNull()
   expect(await booksOf(email, 'top')).toEqual(['Middlemarch'])
@@ -207,6 +211,8 @@ test('offline during steps 2 to 4: she goes on, and it all arrives once she is b
 
   await page.getByTestId('wizard.tertiary').click()
   await step(page, 'bio')
+  await page.getByTestId('wizard.tertiary').click()
+  await step(page, 'more')
   await page.getByTestId('wizard.tertiary').click()
   await step(page, 'done')
   expect((await profileOf(email)).completed_at).not.toBeNull()

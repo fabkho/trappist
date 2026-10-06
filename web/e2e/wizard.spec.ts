@@ -54,7 +54,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
   // The gate's address: it picks up where she is, which is the start.
   await page.goto('/profil/assistent')
   await step(page, 'about')
-  await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 1 von 6')
+  await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 1 von 7')
   await expect(page.getByTestId('wizard.back')).toHaveCount(0)
 
   // 1 Über dich: the age follows the year, the city is a picked search result.
@@ -67,7 +67,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
 
   // 2 Foto: the initials stand in until a picture is picked, cropped and saved.
   await step(page, 'photo')
-  await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 2 von 6')
+  await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 2 von 7')
   await expect(page.getByTestId('wizardPhoto.initials')).toHaveText('IT')
   await expect(page.getByTestId('wizard.next')).toHaveText('Foto wählen')
   await page.getByTestId('wizardPhoto.file').setInputFiles(landscapePng())
@@ -134,12 +134,39 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await page.getByTestId('wizardHate.title').first().fill('Ratgeber')
   await page.getByTestId('wizard.next').click()
 
-  // 6 Über mich: counted as she types; leaving it completes the profile.
+  // 6 Über mich: counted as she types.
   await step(page, 'bio')
-  await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 6 von 6')
+  await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 6 von 7')
+  await expect(page.getByTestId('wizard.next')).toHaveText('Weiter')
   const bio = 'Ich lese langsam und doppelt.'
   await page.getByTestId('wizardBio.text').fill(bio)
   await expect(page.getByTestId('wizardBio.counter')).toHaveText(`${bio.length}/300`)
+  await page.getByTestId('wizard.next').click()
+
+  // 7 Mehr über dich: all optional; leaving it completes the profile.
+  await step(page, 'more')
+  await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 7 von 7')
+  await expect(page.getByTestId('wizard.tertiary')).toHaveText('Überspringen')
+  await expect(page.getByTestId('wizard.next')).toHaveText('Fertig')
+  await page.getByTestId('wizardMore.screen').nth(0).fill('Fleabag')
+  await page.getByTestId('wizardMore.screen').nth(1).fill('Arcane')
+  await page.getByTestId('wizardMore.sub.title').first().fill('Krieg und Frieden')
+  await page.getByTestId('wizardMore.sub.author').first().fill('Leo Tolstoi')
+  await page.getByTestId('wizardMore.language.mixed').click()
+  await expect(page.getByTestId('wizardMore.language.mixed')).toHaveAttribute('aria-checked', 'true')
+  await page.getByTestId('wizardMore.drink.matcha').click()
+  await page.getByTestId('wizardMore.drink.andere').click()
+  await page.getByTestId('wizardMore.drinkOther').fill('Chai Latte')
+  // A word is no emoji: said under the field, she stays.
+  await page.getByTestId('wizardMore.emojis').fill('📚 ok')
+  await page.getByTestId('wizardMore.hobby.yoga').click()
+  await page.getByTestId('wizardMore.hobby.wandern').click()
+  await page.getByTestId('wizardMore.instagram').fill('https://www.instagram.com/Ida.Liest/')
+  await page.getByTestId('wizardMore.goodreads').fill('Ida T.')
+  await page.getByTestId('wizard.next').click()
+  await expect(page.getByTestId('wizardMore.emojisError')).toHaveText('Bis zu drei verschiedene Emojis, nur Emojis.')
+  await step(page, 'more')
+  await page.getByTestId('wizardMore.emojis').fill('📚 ☕ 🌿')
   await page.getByTestId('wizard.next').click()
 
   // Fertig: her own card, as the others will see it.
@@ -168,7 +195,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
     genres: ['klassiker', 'andere', 'lyrik'],
     genre_other: 'Graphic Novels',
     bio,
-    wizard_step: 'bio',
+    wizard_step: 'more',
     avatar_path: `${row.id}/avatar.jpg`,
   })
   expect(row.completed_at).not.toBeNull()
@@ -197,6 +224,17 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByText('Freiburg im Breisgau')).toBeVisible()
   await expect(page.getByTestId('profile.genre')).toHaveText(['Klassiker', 'Graphic Novels', 'Lyrik'])
   await expect(page.getByText('Die Unendlichkeit in einer Stunde')).toBeVisible()
+  // "Mehr über dich" on her own profile; the handles with who sees them.
+  await expect(page.getByTestId('profile.screen')).toHaveText(['Fleabag', 'Arcane'])
+  await expect(page.getByTestId('profile.sub')).toContainText('Krieg und Frieden — Leo Tolstoi')
+  await expect(page.getByTestId('profile.readingLanguage')).toContainText('Gemischt')
+  await expect(page.getByTestId('profile.emoji')).toHaveText(['📚', '☕', '🌿'])
+  await expect(page.getByTestId('profile.drink')).toHaveText(['Matcha', 'Chai Latte'])
+  await expect(page.getByTestId('profile.hobby')).toHaveText(['Yoga', 'Wandern'])
+  await expect(page.getByTestId('profile.instagram')).toHaveText('@ida.liest')
+  await expect(page.getByTestId('profile.instagram')).toHaveAttribute('href', 'https://instagram.com/ida.liest')
+  await expect(page.getByTestId('profile.goodreads')).toHaveText('Ida T.')
+  await expect(page.getByTestId('profile.onlineNote')).toHaveText('Nur für Mitglieder, mit denen du verbunden bist.')
 })
 
 test('leaving after step 3 resumes on step 4, and a refused completion says what is missing', async ({
@@ -229,7 +267,7 @@ test('leaving after step 3 resumes on step 4, and a refused completion says what
   await page.reload()
   await page.goto('/profil/assistent')
   await step(page, 'top')
-  await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 4 von 6')
+  await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 4 von 7')
   // Sent in the background, before or after the relaunch.
   await expect.poll(async () => (await profileOf(email)).wizard_step).toBe('weekends-genre')
 
@@ -252,13 +290,16 @@ test('leaving after step 3 resumes on step 4, and a refused completion says what
   await step(page, 'hate')
   await page.getByTestId('wizard.tertiary').click()
   await step(page, 'bio')
+  await page.getByTestId('wizard.tertiary').click()
+  // "Mehr über dich" skipped: the last step, so skipping it completes.
+  await step(page, 'more')
   await expect.poll(() => booksOf(email, 'top')).toEqual(['Middlemarch'])
   await dropTopBooks(email)
   await page.getByTestId('wizard.tertiary').click()
   await expect(page.getByTestId('wizard.missingSentence')).toHaveText(
     'Für dein Profil fehlt noch: mindestens ein Lieblingsbuch.',
   )
-  await step(page, 'bio')
+  await step(page, 'more')
   expect((await profileOf(email)).completed_at).toBeNull()
   await page.getByTestId('wizard.missing.top_books').click()
   await step(page, 'top')

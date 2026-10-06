@@ -108,6 +108,9 @@ const genres = computed(() => genreNames(p.value?.genres ?? [], p.value?.genreOt
         :hate="p.hateBooks"
         :top="p.topBooks"
         :about="p.bio"
+        :more="p.more"
+        :handles="p.handles"
+        own
       />
 
       <NuxtLink

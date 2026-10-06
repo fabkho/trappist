@@ -120,6 +120,9 @@ test.describe('the host herself', () => {
     await step(page, 'bio')
     await page.getByTestId('wizard.next').click()
 
+    await step(page, 'more')
+    await page.getByTestId('wizard.tertiary').click()
+
     await step(page, 'done')
     await expect(page.getByTestId('wizardDone.title')).toHaveText('Dein Profil steht')
     await expect(page.getByTestId('wizardDone.weekendsHost')).toHaveText(HOST_LINE)

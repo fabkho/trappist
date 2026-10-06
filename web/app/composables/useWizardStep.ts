@@ -33,7 +33,7 @@ export type StepHandle = {
   step?: PassableStep
 }
 
-/** The six steps with a screen of their own, in order; `done` follows. */
+/** The seven steps with a screen of their own, in order; `done` follows. */
 export const WIZARD_FORM_STEPS: readonly PassableStep[] = [
   'about',
   'photo',
@@ -41,10 +41,11 @@ export const WIZARD_FORM_STEPS: readonly PassableStep[] = [
   'top',
   'hate',
   'bio',
+  'more',
 ]
 
 /** Steps that may be left empty: the footer offers "Überspringen". */
-export const WIZARD_OPTIONAL_STEPS: ReadonlySet<WizardStep> = new Set(['photo', 'hate', 'bio'])
+export const WIZARD_OPTIONAL_STEPS: ReadonlySet<WizardStep> = new Set(['photo', 'hate', 'bio', 'more'])
 
 export function isWizardFormStep(value: unknown): value is PassableStep {
   return typeof value === 'string' && (WIZARD_FORM_STEPS as readonly string[]).includes(value)

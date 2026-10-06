@@ -14,6 +14,17 @@ import {
   type Genre,
   type ProfileField,
 } from './profile'
+import type { MoreValues } from './draft'
+import {
+  DRINKS_MAX,
+  GOODREADS_MAX,
+  HOBBIES_MAX,
+  normaliseInstagram,
+  OTHER_MAX,
+  parseEmojis,
+  SCREEN_TITLE_MAX,
+  SCREENS_MAX,
+} from './more'
 
 /**
  * The database's rules, checked on the device before anything is sent, so a
@@ -79,4 +90,35 @@ export function checkBooks(items: readonly BookInput[]): Problems {
 
 export function checkBio(bio: string | null): Problems {
   return (bio?.trim().length ?? 0) > BIO_MAX ? { bio: sentence('profiles_bio_len') } : {}
+}
+
+/**
+ * "Mehr über dich" as its form holds it. Every field may stay empty; what is
+ * filled in must hold the database's rules (the same sentences).
+ */
+export function checkMore(v: MoreValues): Problems {
+  const problems: Problems = {}
+  const titles = v.screens.map((t) => t.trim()).filter((t) => t !== '')
+  if (titles.length > SCREENS_MAX || titles.some((t) => t.length > SCREEN_TITLE_MAX) || new Set(titles).size !== titles.length) {
+    problems.screens = sentence('profiles_top_screens_valid')
+  }
+  Object.assign(problems, checkBooks(v.subBooks))
+  if (new Set(v.drinks).size !== v.drinks.length) problems.drinks = sentence('profiles_drinks_distinct')
+  else if (v.drinks.length > DRINKS_MAX) problems.drinks = sentence('profiles_drinks_count')
+  if (v.drinks.includes('andere')) {
+    const own = v.drinkOther.trim()
+    if (!own) problems.drinkOther = sentence('profiles_drink_other_required')
+    else if (own.length > OTHER_MAX) problems.drinkOther = sentence('profiles_drink_other_len')
+  }
+  if (parseEmojis(v.emojis).problem) problems.emojis = sentence('profiles_emojis_valid')
+  if (new Set(v.hobbies).size !== v.hobbies.length) problems.hobbies = sentence('profiles_hobbies_distinct')
+  else if (v.hobbies.length > HOBBIES_MAX) problems.hobbies = sentence('profiles_hobbies_count')
+  if (v.hobbies.includes('andere')) {
+    const own = v.hobbyOther.trim()
+    if (!own) problems.hobbyOther = sentence('profiles_hobby_other_required')
+    else if (own.length > OTHER_MAX) problems.hobbyOther = sentence('profiles_hobby_other_len')
+  }
+  if (normaliseInstagram(v.instagram) === null) problems.instagram = sentence('instagram_invalid')
+  if (v.goodreads.trim().length > GOODREADS_MAX) problems.goodreads = sentence('goodreads_too_long')
+  return problems
 }

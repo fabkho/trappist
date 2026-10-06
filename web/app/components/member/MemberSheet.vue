@@ -305,6 +305,8 @@ let lastMedium = 300
                     :hate="p.hateBooks"
                     :top="p.topBooks"
                     :about="p.bio"
+                    :more="p.more"
+                    :handles="p.handles"
                   />
                 </div>
               </template>

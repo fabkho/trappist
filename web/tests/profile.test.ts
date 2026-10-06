@@ -3,6 +3,7 @@ import { createProfile, resumeStep, stepIsFilled, type Genre, type Profile } fro
 import { completeMember, FREIBURG, signUpMember, type Member } from './support/member'
 import { tinyJpeg, JPEG_MAGIC } from './support/photo'
 import { createInviteCode, createWeekend, inviteCodeUses, sql } from './support/stack'
+import { DRINKS, HOBBIES, NO_HANDLES, NO_MORE } from '@/data/more'
 
 /** Great-circle distance in km: how far the pin moved, as a map would show it. */
 function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -455,5 +456,90 @@ describe('the host and her weekends', () => {
     // Signed up with a code without a weekend: she has none, and needs none.
     expect(await member.completeProfile()).toMatchObject({ error: null, missing: [] })
     expect((await own(member)).weekendIds).toEqual([])
+  })
+})
+
+describe('Mehr über dich', () => {
+  let lena: Member
+  let profile: Profile
+
+  beforeAll(async () => {
+    lena = await signUpMember('Lena Mehr')
+    profile = createProfile(lena.client)
+  })
+
+  it('starts empty: every field is optional', async () => {
+    const p = await own(profile)
+    expect(p.more).toEqual(NO_MORE)
+    expect(p.handles).toEqual(NO_HANDLES)
+  })
+
+  it('saves the whole step and reads every field back', async () => {
+    const saved = await profile.saveMore({
+      screens: ['Fleabag', 'Arcane'],
+      subBooks: [{ title: 'Krieg und Frieden', author: 'Leo Tolstoi' }, { title: 'Ulysses', author: '' }],
+      readingLanguage: 'mixed',
+      drinks: ['matcha', 'andere'],
+      drinkOther: 'Chai Latte',
+      emojis: ['📚', '👩🏽‍💻', '🇩🇪'],
+      hobbies: ['yoga', 'wandern', 'andere'],
+      hobbyOther: 'Podcasts',
+      instagram: 'https://www.instagram.com/Lena.Liest/',
+      goodreads: 'Lena M.',
+    })
+    expect(saved).toEqual({ error: null, field: null })
+    const p = await own(profile)
+    expect(p.more).toEqual({
+      screens: ['Fleabag', 'Arcane'],
+      subBooks: [
+        { title: 'Krieg und Frieden', author: 'Leo Tolstoi' },
+        { title: 'Ulysses', author: null },
+      ],
+      readingLanguage: 'mixed',
+      drinks: ['matcha', 'andere'],
+      drinkOther: 'Chai Latte',
+      emojis: ['📚', '👩🏽‍💻', '🇩🇪'],
+      hobbies: ['yoga', 'wandern', 'andere'],
+      hobbyOther: 'Podcasts',
+    })
+    // The handle as Instagram has it: no URL, lower case.
+    expect(p.handles).toEqual({ instagram: 'lena.liest', goodreads: 'Lena M.' })
+  })
+
+  it('refuses what the rules do not allow, on the field it belongs to', async () => {
+    expect(await profile.setMore({ ...NO_MORE, emojis: ['📚📚'] })).toEqual({
+      error: 'Bis zu drei verschiedene Emojis, nur Emojis.',
+      field: 'emojis',
+    })
+    expect(await profile.setMore({ ...NO_MORE, drinks: ['andere'], drinkOther: null })).toEqual({
+      error: 'Bitte schreib dazu, welchen Drink du meinst.',
+      field: 'drinkOther',
+    })
+    expect((await profile.setHandles({ instagram: 'lena liest', goodreads: null })).error).toBe(
+      'Das ist kein Instagram-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen.',
+    )
+    expect(
+      await profile.saveMore({ ...NO_MORE, subBooks: [], instagram: 'lena', goodreads: 'x'.repeat(41) }),
+    ).toEqual({ error: 'Dein Goodreads- oder READO-Name darf höchstens 40 Zeichen lang sein.', field: 'goodreads' })
+  })
+
+  it('clears it all again', async () => {
+    expect(await profile.saveMore({ ...NO_MORE, subBooks: [], instagram: '', goodreads: ' ' })).toEqual({
+      error: null,
+      field: null,
+    })
+    const p = await own(profile)
+    expect(p.more).toEqual(NO_MORE)
+    expect(p.handles).toEqual(NO_HANDLES)
+  })
+
+  it('knows the same drinks and hobbies as the database', async () => {
+    const [row] = await sql<{ drinks: string; hobbies: string }>(
+      `select pg_get_constraintdef((select oid from pg_constraint where conname = 'profiles_drinks_known')) as drinks,
+              pg_get_constraintdef((select oid from pg_constraint where conname = 'profiles_hobbies_known')) as hobbies`,
+    )
+    const keys = (def: string) => [...def.matchAll(/'([a-z-]+)'::text/g)].map((m) => m[1]).sort()
+    expect(keys(row!.drinks)).toEqual([...DRINKS].sort())
+    expect(keys(row!.hobbies)).toEqual([...HOBBIES].sort())
   })
 })

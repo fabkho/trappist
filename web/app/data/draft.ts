@@ -5,10 +5,21 @@ import {
   type Book,
   type BookInput,
   type Genre,
+  type MoreInput,
   type OwnProfile,
   type PassableStep,
   type Place,
 } from './profile'
+import {
+  normaliseInstagram,
+  parseEmojis,
+  SCREENS_MAX,
+  type Drink,
+  type Handles,
+  type Hobby,
+  type MoreAboutMe,
+  type ReadingLanguage,
+} from './more'
 import type { KeyValueStorage } from './saveQueue'
 
 /**
@@ -29,6 +40,22 @@ export type AboutValues = { name: string; birthDate: string; city: Place | null 
 /** Her weekends are not in it: they come from invite codes and the Orga, never from this form. */
 export type WeekendsGenreValues = { genres: Genre[]; genreOther: string }
 export type BookRow = { title: string; author: string }
+/**
+ * "Mehr über dich" as its form holds it: three title fields, three book rows,
+ * the emojis as she typed them (checked on "Weiter"), the handles as typed.
+ */
+export type MoreValues = {
+  screens: string[]
+  subBooks: BookRow[]
+  readingLanguage: ReadingLanguage | null
+  drinks: Drink[]
+  drinkOther: string
+  emojis: string
+  hobbies: Hobby[]
+  hobbyOther: string
+  instagram: string
+  goodreads: string
+}
 
 export type DraftValues = {
   about: AboutValues
@@ -36,9 +63,10 @@ export type DraftValues = {
   top: BookRow[]
   hate: BookRow[]
   bio: string
+  more: MoreValues
 }
 export type DraftStep = keyof DraftValues
-export const DRAFT_STEPS: readonly DraftStep[] = ['about', 'weekends-genre', 'top', 'hate', 'bio']
+export const DRAFT_STEPS: readonly DraftStep[] = ['about', 'weekends-genre', 'top', 'hate', 'bio', 'more']
 
 export type DraftSection<S extends DraftStep = DraftStep> = {
   values: DraftValues[S]
@@ -125,6 +153,18 @@ export function storedValues<S extends DraftStep>(step: S, p: OwnProfile | null)
     top: () => rowsFrom(p?.topBooks ?? []),
     hate: () => rowsFrom(p?.hateBooks ?? []),
     bio: () => p?.bio ?? '',
+    more: () => ({
+      screens: Array.from({ length: SCREENS_MAX }, (_, i) => p?.more.screens[i] ?? ''),
+      subBooks: rowsFrom(p?.more.subBooks ?? []),
+      readingLanguage: p?.more.readingLanguage ?? null,
+      drinks: [...(p?.more.drinks ?? [])],
+      drinkOther: p?.more.drinkOther ?? '',
+      emojis: (p?.more.emojis ?? []).join(' '),
+      hobbies: [...(p?.more.hobbies ?? [])],
+      hobbyOther: p?.more.hobbyOther ?? '',
+      instagram: p?.handles.instagram ?? '',
+      goodreads: p?.handles.goodreads ?? '',
+    }),
   }
   return values[step]()
 }
@@ -217,4 +257,40 @@ export function confirmSection(draft: Draft, step: DraftStep, rev: number): bool
   if (draft.sections[step]?.rev !== rev) return false
   delete draft.sections[step]
   return true
+}
+
+// ----------------------------------------------------------- Mehr über dich
+
+/** The step's form as the write it becomes (`createProfile().saveMore`). */
+export function moreInput(v: MoreValues): MoreInput {
+  return {
+    screens: v.screens.map((t) => t.trim()).filter((t) => t !== ''),
+    subBooks: bookInputs(v.subBooks),
+    readingLanguage: v.readingLanguage,
+    drinks: [...v.drinks],
+    drinkOther: v.drinks.includes('andere') ? v.drinkOther.trim() || null : null,
+    emojis: parseEmojis(v.emojis).emojis,
+    hobbies: [...v.hobbies],
+    hobbyOther: v.hobbies.includes('andere') ? v.hobbyOther.trim() || null : null,
+    instagram: v.instagram.trim() || null,
+    goodreads: v.goodreads.trim() || null,
+  }
+}
+
+/** What the profile shows of the form at once (edit mode), before the database has it. */
+export function moreShown(v: MoreValues): { more: MoreAboutMe; handles: Handles } {
+  const input = moreInput(v)
+  return {
+    more: {
+      screens: input.screens,
+      subBooks: booksFrom(v.subBooks),
+      readingLanguage: input.readingLanguage,
+      drinks: input.drinks,
+      drinkOther: input.drinkOther,
+      emojis: input.emojis,
+      hobbies: input.hobbies,
+      hobbyOther: input.hobbyOther,
+    },
+    handles: { instagram: normaliseInstagram(input.instagram) || null, goodreads: input.goodreads },
+  }
 }

@@ -11,6 +11,8 @@ import {
   formValues as draftFormValues,
   furthest,
   mergedFacts,
+  moreInput,
+  moreShown,
   readDraft,
   rowsFrom,
   storedValues,
@@ -24,7 +26,6 @@ import {
   resumeStep,
   WIZARD_STEPS,
   type BookInput,
-  type BookKind,
   type Completion,
   type Genre,
   type MissingField,
@@ -92,8 +93,10 @@ export type WizardJob = (
       genres: Genre[]
       genreOther: string
     }
-  | { kind: 'books'; rev: number; list: BookKind; items: BookInput[] }
+  | { kind: 'books'; rev: number; list: 'top' | 'hate'; items: BookInput[] }
   | { kind: 'bio'; rev: number; bio: string }
+  /** "Mehr über dich" as its form held it; sent as one `saveMore`. */
+  | { kind: 'more'; rev: number; values: DraftValues['more'] }
   | { kind: 'photo'; change: PhotoChange }
   | { kind: 'pass'; step: PassableStep }
 ) & {
@@ -166,6 +169,8 @@ function valuesOfJob<S extends DraftStep>(step: S, job: WizardJob): DraftValues[
       ) as DraftValues[S]
     case 'bio':
       return job.bio as DraftValues[S]
+    case 'more':
+      return JSON.parse(JSON.stringify(job.values)) as DraftValues[S]
     default:
       return null
   }
@@ -386,6 +391,8 @@ export const useWizardStore = defineStore('wizard', () => {
         return outcome(await profileApi.setBooks(job.list, job.items))
       case 'bio':
         return outcome(await profileApi.setBio(job.bio))
+      case 'more':
+        return outcome(await profileApi.saveMore(moreInput(job.values)))
       case 'pass':
         return outcome(await profileApi.passStep(job.step))
       case 'photo': {
@@ -442,6 +449,9 @@ export const useWizardStore = defineStore('wizard', () => {
       }
       case 'bio':
         patchProfile({ bio: job.bio.trim() || null })
+        break
+      case 'more':
+        patchProfile(moreShown(job.values))
         break
       case 'pass':
         patchProfile({ wizardStep: furthest(profileStore.profile?.wizardStep ?? null, job.step) })
@@ -513,6 +523,8 @@ export const useWizardStore = defineStore('wizard', () => {
       case 'top':
       case 'hate':
         return { kind: 'books', rev, list: step, items: bookInputs(values as DraftValues['top']) }
+      case 'more':
+        return { kind: 'more', rev, values: JSON.parse(JSON.stringify(values)) as DraftValues['more'] }
       default:
         return { kind: 'bio', rev, bio: values as string }
     }

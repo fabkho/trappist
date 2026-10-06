@@ -2,6 +2,7 @@
 import ContentIcon from '~/components/orga/content/ContentIcon.vue'
 import { calendarDay, firstName, fmtDate, fmtRange } from '~/components/orga/core/format'
 import { genreNames } from '~/copy/genres'
+import { hasHandles, hasMore } from '~/data/more'
 import { orga } from '~/copy/orga'
 import { useOrgaStore } from '~/stores/orga'
 import { useSessionStore } from '~/stores/session'
@@ -102,11 +103,13 @@ const profile = computed(() => {
     hate: v.hateBooks,
     top: v.topBooks,
     about: v.bio,
+    more: v.more,
+    handles: v.handles,
   }
 })
 const hasProfile = computed(() => {
   const p = profile.value
-  return !!p && (p.genres.length > 0 || p.hate.length > 0 || p.top.length > 0 || !!p.about)
+  return !!p && (p.genres.length > 0 || p.hate.length > 0 || p.top.length > 0 || !!p.about || hasMore(p.more) || hasHandles(p.handles))
 })
 
 async function write() {

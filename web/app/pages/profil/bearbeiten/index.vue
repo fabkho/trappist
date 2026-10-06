@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { genreNames } from '~/copy/genres'
+import { moreCopy } from '~/copy/more'
 import { wizardCopy as copy } from '~/copy/wizard'
-import { ageFrom, type Book, type PassableStep } from '~/data/profile'
+import { ageFrom, type Book, type OwnProfile, type PassableStep } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
 import { WIZARD_FORM_STEPS } from '~/composables/useWizardStep'
 
@@ -29,12 +30,29 @@ const me = computed(() => profileStore.profile)
 // The photo leads, as on the profile itself; then the wizard's order.
 const order: PassableStep[] = ['photo', ...WIZARD_FORM_STEPS.filter((step) => step !== 'photo')]
 
+// "Mehr über dich": her emojis lead if she has any, then how many parts she filled in.
+function moreSummary(p: OwnProfile): string {
+  const m = p.more
+  const parts = [
+    m.screens.length,
+    m.subBooks.length,
+    m.readingLanguage ? 1 : 0,
+    m.drinks.length,
+    m.emojis.length,
+    m.hobbies.length,
+    p.handles.instagram ? 1 : 0,
+    p.handles.goodreads ? 1 : 0,
+  ].filter((n) => n > 0).length
+  if (parts === 0) return copy.edit.empty
+  return [m.emojis.join(''), moreCopy.summary(parts)].filter(Boolean).join(' · ')
+}
+
 const titles = (books: Book[]) =>
   books.length ? books.map((book) => book.title).join(', ') : copy.edit.empty
 
 const summaries = computed<Record<PassableStep, string>>(() => {
   const p = me.value
-  if (!p) return { about: '', photo: '', 'weekends-genre': '', top: '', hate: '', bio: '' }
+  if (!p) return { about: '', photo: '', 'weekends-genre': '', top: '', hate: '', bio: '', more: '' }
   const genres = genreNames(p.genres, p.genreOther).join(', ')
   return {
     photo: p.avatarUrl ? copy.edit.photoSet : copy.edit.photoNone,
@@ -54,6 +72,7 @@ const summaries = computed<Record<PassableStep, string>>(() => {
     top: titles(p.topBooks),
     hate: titles(p.hateBooks),
     bio: p.bio || copy.edit.empty,
+    more: moreSummary(p),
   }
 })
 </script>

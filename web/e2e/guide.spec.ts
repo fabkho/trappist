@@ -170,13 +170,19 @@ test.describe('Anleitung', () => {
     await shot(page, '09-nicht-meins')
     await page.getByTestId('wizard.next').click()
 
-    // 9 — Über mich, the last step; its button finishes the profile.
+    // 9 — Über mich.
     await expect(page.locator('[data-testid="wizard.content"][data-step="bio"]')).toBeVisible()
     await page
       .getByTestId('wizardBio.text')
       .fill('Ich lese langsam, am liebsten abends. Gerade wieder Middlemarch, zum dritten Mal.')
-    await expect(page.getByTestId('wizard.next')).toHaveText('Fertig')
     await shot(page, '10-ueber-mich')
+    await page.getByTestId('wizard.next').click()
+
+    // 9b — Mehr über dich, the last step, all optional; its button finishes the profile.
+    await expect(page.locator('[data-testid="wizard.content"][data-step="more"]')).toBeVisible()
+    await page.getByTestId('wizardMore.drink.tee').click()
+    await expect(page.getByTestId('wizard.next')).toHaveText('Fertig')
+    await shot(page, '10b-mehr-ueber-dich')
     await page.getByTestId('wizard.next').click()
 
     // 10 — Fertig: her own card, as the others will see it.

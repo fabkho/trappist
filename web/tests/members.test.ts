@@ -1,8 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createMembers, MEMBER_UNAVAILABLE, type MapMember } from '@/data/members'
 import { ageFrom, createProfile } from '@/data/profile'
+import { NO_MORE } from '@/data/more'
 import { completeMember, FREIBURG, signUpMember, type CompletedProfile, type Member } from './support/member'
 import { tinyJpeg } from './support/photo'
+import { connectMembers } from './support/conversation'
 
 /**
  * The map and the profile sheet, through the data layer the screens use
@@ -136,6 +138,9 @@ describe('the profile sheet', () => {
       hateBooks: beritFilled.hate,
       bio: 'Ich lese am liebsten laut vor.',
       isHost: false,
+      more: NO_MORE,
+      // Not connected: no handles.
+      handles: null,
     })
   })
 
@@ -150,9 +155,11 @@ describe('the profile sheet', () => {
       'city',
       'genreOther',
       'genres',
+      'handles',
       'hateBooks',
       'id',
       'isHost',
+      'more',
       'name',
       'topBooks',
       'weekendTitles',
@@ -177,5 +184,53 @@ describe('the profile sheet', () => {
       MEMBER_UNAVAILABLE,
     )
     expect((await members.getMemberProfile('not-an-id')).error).toBe(MEMBER_UNAVAILABLE)
+  })
+})
+
+describe('Mehr über dich on the sheet', () => {
+  let ida: Member
+  let berit: Member
+  let nora: Member
+
+  beforeAll(async () => {
+    ida = await signUpMember('Ida Testerin')
+    berit = await signUpMember('Berit Beispiel')
+    nora = await signUpMember('Nora Nachbarin')
+    for (const m of [ida, berit, nora]) await completeMember(m)
+    const saved = await createProfile(berit.client).saveMore({
+      screens: ['Fleabag'],
+      subBooks: [{ title: 'Ulysses', author: 'James Joyce' }],
+      readingLanguage: 'de',
+      drinks: ['tee'],
+      drinkOther: null,
+      emojis: ['🌊'],
+      hobbies: ['schwimmen'],
+      hobbyOther: null,
+      instagram: '@berit.liest',
+      goodreads: 'Berit B.',
+    })
+    if (saved.error) throw new Error(saved.error)
+    await connectMembers(ida, berit)
+  })
+
+  it('shows the public fields to everybody who may see her', async () => {
+    const { data } = await createMembers(nora.client).getMemberProfile(berit.id)
+    expect(data!.more).toMatchObject({
+      screens: ['Fleabag'],
+      subBooks: [{ title: 'Ulysses', author: 'James Joyce' }],
+      readingLanguage: 'de',
+      emojis: ['🌊'],
+    })
+  })
+
+  it('shows Instagram and Goodreads/READO to a connected member only', async () => {
+    expect((await createMembers(ida.client).getMemberProfile(berit.id)).data!.handles).toEqual({
+      instagram: 'berit.liest',
+      goodreads: 'Berit B.',
+    })
+    expect((await createMembers(nora.client).getMemberProfile(berit.id)).data!.handles).toBeNull()
+    // And never on the map.
+    const { data: map } = await createMembers(ida.client).listMapMembers()
+    expect(JSON.stringify(map)).not.toContain('berit.liest')
   })
 })

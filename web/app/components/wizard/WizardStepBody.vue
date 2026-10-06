@@ -4,6 +4,7 @@ import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 import StepAbout from './StepAbout.vue'
 import StepBio from './StepBio.vue'
 import StepBooks from './StepBooks.vue'
+import StepMore from './StepMore.vue'
 import StepPhoto from './StepPhoto.vue'
 import StepWeekendsGenre from './StepWeekendsGenre.vue'
 
@@ -27,6 +28,8 @@ const view = computed(() => {
       return { component: StepBooks, props: { kind: 'top' } }
     case 'hate':
       return { component: StepBooks, props: { kind: 'hate' } }
+    case 'more':
+      return { component: StepMore, props: {} }
     default:
       return { component: StepBio, props: {} }
   }

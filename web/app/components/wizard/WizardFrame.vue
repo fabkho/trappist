@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { wizardCopy as copy } from '~/copy/wizard'
+import { WIZARD_FORM_STEPS } from '~/composables/useWizardStep'
 
 /**
  * The bone of every wizard step and of every section in edit mode: the head
- * (back chevron, "Schritt n von 6" and a segment per step), title and lead, a
+ * (back chevron, "Schritt n von 7" and a segment per step), title and lead, a
  * scrolling body and the footer with the primary action. Head and footer stay
  * put; title and body slide through when the step changes (docs/MOTION.md,
  * "Slide-through"): the outgoing step fades and moves 24 px to the left, the
@@ -36,7 +37,7 @@ const props = withDefaults(
   {
     lead: '',
     position: null,
-    total: 6,
+    total: WIZARD_FORM_STEPS.length,
     direction: 'forward',
     showBack: true,
     backLabel: copy.back,

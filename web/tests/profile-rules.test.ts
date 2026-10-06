@@ -70,12 +70,13 @@ describe('where the wizard resumes', () => {
     expect(resumeStep({ ...passed, ...top })).toBe('hate')
   })
 
-  it('lets the books she could not stand and the bio be skipped', () => {
+  it('lets the books she could not stand, the bio and "Mehr über dich" be skipped', () => {
     const filled = { ...blank, ...about, ...weekendsGenre, ...top }
     expect(resumeStep({ ...filled, wizardStep: 'hate' })).toBe('bio')
+    expect(resumeStep({ ...filled, wizardStep: 'bio' })).toBe('more')
     // Everything passed and filled, but completing never went through: the
     // last step, whose "Weiter" completes.
-    expect(resumeStep({ ...filled, wizardStep: 'bio' })).toBe('bio')
+    expect(resumeStep({ ...filled, wizardStep: 'more' })).toBe('more')
   })
 
   it('goes back to the first gap, not to the furthest step', () => {
