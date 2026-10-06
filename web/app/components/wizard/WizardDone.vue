@@ -93,6 +93,8 @@ const ageCity = computed(() =>
           </SparkleList>
         </template>
       </AppCard>
+
+      <PushOfferCard place="done" />
     </div>
 
     <footer class="pt-md">

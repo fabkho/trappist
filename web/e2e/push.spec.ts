@@ -20,7 +20,7 @@ async function shot(page: Page, name: string, locator?: string) {
   if (!SHOTS) return
   await page.waitForTimeout(500)
   if (locator) await page.getByTestId(locator).scrollIntoViewIfNeeded()
-  await page.screenshot({ path: `${SHOTS}/${name}.png` })
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: name.startsWith('done') })
 }
 
 async function member(name: string): Promise<Member> {
@@ -190,5 +190,96 @@ test.describe('the one prompt in the Inbox', () => {
     await page.getByTestId('chat.back').click()
     await expect(page.getByTestId('inbox.content')).toBeVisible()
     await expect(page.getByTestId('inbox.pushPrompt')).toHaveCount(0)
+  })
+})
+
+// ---------------------------------------------------------- end of sign-up
+
+test.describe('the offer on the done screen', () => {
+  async function openDone(page: Page, m: Member, stub: PushStub) {
+    await stubPush(page, stub)
+    await signInWithSession(page, m)
+    await page.goto('/profil/assistent/done')
+    await expect(page.getByTestId('wizardDone.title')).toBeVisible()
+  }
+
+  test('one tap switches it on, and the Inbox never asks again', async ({ page }) => {
+    const ida = await member('Ida Fertig')
+    await openDone(page, ida, {})
+    const card = page.getByTestId('wizardDone.push')
+    await expect(card).toBeVisible()
+    await expect(card).toContainText('Nichts verpassen')
+    await expect(card).toContainText('Erfahre gleich, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn die App zu ist.')
+    await expect(page.getByTestId('wizardDone.pushLater')).toHaveText('Später')
+    expect((await pushSeen(page)).asked).toBe(0)
+    await shot(page, 'done-offer')
+
+    await page.getByTestId('wizardDone.pushEnable').click()
+    await expect(card).toHaveCount(0)
+    expect((await pushSeen(page)).asked).toBe(1)
+    expect(await devices(ida)).toHaveLength(1)
+    await shot(page, 'done-on')
+
+    await page.goto('/profil/einstellungen')
+    await expect(row(page)).toHaveAttribute('data-state', 'on')
+  })
+
+  test('"Später" puts it away for good, the Inbox card included', async ({ page }) => {
+    const ida = await member('Ida Später')
+    const lena = await member('Lena Später')
+    await openDone(page, ida, {})
+    await page.getByTestId('wizardDone.pushLater').click()
+    await expect(page.getByTestId('wizardDone.push')).toHaveCount(0)
+    expect((await pushSeen(page)).asked).toBe(0)
+    expect(await devices(ida)).toEqual([])
+
+    await page.goto('/profil/assistent/done')
+    await expect(page.getByTestId('wizardDone.title')).toBeVisible()
+    await expect(page.getByTestId('wizardDone.push')).toHaveCount(0)
+
+    // Her first request later on: no Inbox card either.
+    await page.goto(`/inbox?mitglied=${lena.id}`)
+    await page.getByTestId('member.connect').click()
+    await expect(page.getByTestId('member.actions')).toHaveAttribute('data-state', 'requested')
+    await expect.poll(() => sql('select 1 from public.connections where requester_id = $1', [ida.id])).toHaveLength(1)
+    await page.goto('/inbox')
+    await expect(page.getByTestId('inbox.content')).toBeVisible()
+    await expect(page.getByTestId('inbox.pushPrompt')).toHaveCount(0)
+  })
+
+  test('on an iPhone in Safari: the install line, no button', async ({ page }) => {
+    const ida = await member('Ida Fertig Safari')
+    await openDone(page, ida, { supported: false, standalone: false })
+    const line = page.getByTestId('wizardDone.pushInstall')
+    await expect(line).toHaveText('Auf dem iPhone geht das nur in der App vom Home-Bildschirm.')
+    await expect(page.getByTestId('wizardDone.push')).toHaveCount(0)
+    await expect(page.getByTestId('wizardDone.pushEnable')).toHaveCount(0)
+    await shot(page, 'done-install')
+  })
+
+  test('blocked: nothing', async ({ page }) => {
+    const ida = await member('Ida Fertig Blockiert')
+    await openDone(page, ida, { permission: 'denied' })
+    await expect(page.getByTestId('wizardDone.toMap')).toBeVisible()
+    await expect(page.getByTestId('wizardDone.push')).toHaveCount(0)
+    await expect(page.getByTestId('wizardDone.pushInstall')).toHaveCount(0)
+  })
+
+  test('a browser without push: nothing', async ({ page }) => {
+    const ida = await member('Ida Fertig Alt')
+    await openDone(page, ida, { supported: false, standalone: true })
+    await expect(page.getByTestId('wizardDone.toMap')).toBeVisible()
+    await expect(page.getByTestId('wizardDone.push')).toHaveCount(0)
+    await expect(page.getByTestId('wizardDone.pushInstall')).toHaveCount(0)
+  })
+
+  test('already on: nothing', async ({ page }) => {
+    const ida = await member('Ida Fertig Schon An')
+    await openSettings(page, ida, {})
+    await page.getByTestId('settings.pushEnable').click()
+    await expect(row(page)).toHaveAttribute('data-state', 'on')
+    await page.goto('/profil/assistent/done')
+    await expect(page.getByTestId('wizardDone.toMap')).toBeVisible()
+    await expect(page.getByTestId('wizardDone.push')).toHaveCount(0)
   })
 })

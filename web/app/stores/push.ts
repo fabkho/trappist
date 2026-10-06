@@ -20,6 +20,9 @@ const promptKey = (memberId: string) => `trappist.pushPrompt.${memberId}`
  *   her first connect request or message sent from this device (`noteMoment`),
  *   never on first launch. It shows only while push is possible and off; "Nicht
  *   jetzt" puts it away for good on this device.
+ * - **The offer** at the end of sign-up (the wizard's done screen, `PushOfferCard`) is the same
+ *   question one tap earlier: "Benachrichtigungen aktivieren" or "Später". Either settles the prompt
+ *   above, so the Inbox never asks again. In Safari on an iPhone it is the install line instead.
  * - **On every start** (plugins/push.client.ts) `resync` confirms or renews her
  *   subscription, if she switched push on here.
  * - **Signing out** deletes this device's subscription first, while her session
@@ -150,6 +153,15 @@ export const usePushStore = defineStore('push', () => {
   /** The card shows: the moment came, it was not put away, and push is possible but off. */
   const promptVisible = computed(() => prompt.value === 'due' && status.value === 'off')
 
+  /**
+   * The offer on the wizard's done screen: push is possible but off here, and she has not answered
+   * it (or the Inbox card) yet. The same memory as the prompt, so she is never asked twice.
+   */
+  const offerVisible = computed(() => configured.value && prompt.value !== 'dismissed' && status.value === 'off')
+
+  /** The done screen in an iPhone's Safari: the app has to be on the home screen first (a line, no action). */
+  const offerInstall = computed(() => configured.value && status.value === 'install')
+
   return {
     configured,
     status,
@@ -157,6 +169,8 @@ export const usePushStore = defineStore('push', () => {
     error,
     ios,
     promptVisible,
+    offerVisible,
+    offerInstall,
     refresh,
     enable,
     disable,
