@@ -1,5 +1,7 @@
 -- Local development seed. Never runs against a hosted project.
 
+-- Codes without a weekend: whoever signs up with one has no weekend until a
+-- weekend's code or the Orga gives her one (weekend-bound codes further down).
 insert into public.invite_codes (code, label, max_uses, expires_at) values
   ('RETREAT26', 'Local dev — reusable',        100, null),
   ('MAI2026',   'Mai-Wochenende 2026',          10, now() + interval '90 days'),
@@ -385,7 +387,11 @@ select v.code, v.label, v.max_uses, v.uses, v.expires_at,
     ('VOLUMNE16', 'Volumne 16',             2, 2, now() - interval '30 days',  'Volumne 16',
      interval '90 days', null),
     ('AUSTEN25',  'Ein Austen-Herbst',     15, 2, null,                        'Ein Austen-Herbst im Schwarzwald',
-     interval '300 days', now() - interval '60 days')
+     interval '300 days', now() - interval '60 days'),
+    -- Reusable for local signups that should arrive with a weekend (RETREAT26
+    -- above has none: an Orga code). Redeemable in Profil bearbeiten too.
+    ('WALD-LOKAL', 'Lokal: Die Stille des Waldes', 1000, 0, null,         'Die Stille des Waldes',
+     interval '1 day', null)
   ) as v(code, label, max_uses, uses, expires_at, weekend, age, revoked_at)
 on conflict (code) do nothing;
 
