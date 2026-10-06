@@ -7,13 +7,13 @@ import { ageFrom } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
 import { useWizardStore } from '~/stores/wizard'
 import CAmbient from '../ui/CAmbient.vue'
-import CAvatar from '../ui/CAvatar.vue'
 import CButton from '../ui/CButton.vue'
 import CRow from '../ui/CRow.vue'
 import CRowGroup from '../ui/CRowGroup.vue'
 import CSwitch from '../ui/CSwitch.vue'
 import { cTheme, setCTheme } from '../theme/theme'
 import CProfileBody from '../profile/CProfileBody.vue'
+import CProfileHead from '../profile/CProfileHead.vue'
 
 // Mein Profil in layout C: Libellus' Profile (`pages/profile/index.vue`), as a tab of its own
 // (the owner turned down Libellus' avatar in the header), lit by a cover — her first favourite
@@ -43,7 +43,7 @@ const genres = computed(() => genreNames(p.value?.genres ?? [], p.value?.genreOt
 
 /** The one mono line under her name: her age, her town, her reading language. */
 const meta = computed(() => {
-  const parts = [p.value?.birthDate ? `${ageFrom(p.value.birthDate)} Jahre` : null, p.value?.city ?? null].filter(Boolean)
+  const parts = [p.value?.birthDate ? ageFrom(p.value.birthDate) : null, p.value?.city ?? null].filter(Boolean)
   return parts.join(' · ')
 })
 
@@ -59,21 +59,27 @@ const light = computed(() => p.value?.topBooks[0]?.title ?? p.value?.name ?? nul
     <div class="bar-top"><div class="h-(--size-touch)" /></div>
 
     <div v-if="p" class="relative">
-      <!-- The hero: her face in a ring, her name, one line (no counts: the owner). -->
-      <section class="flex flex-col items-center px-xl pt-sm text-center" data-testid="profile.head">
-        <CAvatar :member-id="p.id" :name="p.name" :photo="p.avatarUrl" size="xl" class="shadow-cover" />
-        <h1 class="mt-md max-w-full truncate text-title" data-testid="profile.name">
-          {{ p.name ?? shell.profile.unnamed }}
-        </h1>
-        <p v-if="meta" class="mt-xs text-body text-ink-muted" data-testid="profile.meta">{{ meta }}</p>
-        <NuxtLink
-          v-if="p.isHidden"
-          to="/profil/einstellungen"
-          class="mt-sm inline-flex min-h-(--size-touch) items-center gap-xs text-caption text-ink-faint"
-          data-testid="profile.hidden"
+      <!-- The hero (the owner's option 4): her face, name, age · town, her emojis, her words. -->
+      <section class="px-xl pt-sm" data-testid="profile.head">
+        <CProfileHead
+          :member-id="p.id"
+          :name="p.name ?? shell.profile.unnamed"
+          :photo="p.avatarUrl"
+          :meta="meta || null"
+          :emojis="p.more?.emojis ?? []"
+          :about="p.bio"
+          heading="h1"
+          testid="profile"
         >
-          {{ shell.profile.hidden }}
-        </NuxtLink>
+          <NuxtLink
+            v-if="p.isHidden"
+            to="/profil/einstellungen"
+            class="mt-xs inline-flex min-h-(--size-touch) items-center gap-xs text-caption text-ink-faint"
+            data-testid="profile.hidden"
+          >
+            {{ shell.profile.hidden }}
+          </NuxtLink>
+        </CProfileHead>
       </section>
 
       <div class="flex flex-col gap-xl px-screen pt-xl">

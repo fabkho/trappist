@@ -3,10 +3,10 @@ import { DrawerContent, DrawerDescription, DrawerOverlay, DrawerPortal, DrawerRo
 import { genreNames } from '~/copy/genres'
 import { member as copy } from '~/copy/member'
 import { useMemberStore } from '~/stores/member'
-import CAvatar from '../ui/CAvatar.vue'
 import CButton from '../ui/CButton.vue'
 import CAmbient from '../ui/CAmbient.vue'
 import CProfileBody from '../profile/CProfileBody.vue'
+import CProfileHead from '../profile/CProfileHead.vue'
 
 // Another member's profile in layout C: Libellus' sheet over the map (or the Friends screen),
 // holding the book-page look — the light of the book you share at the top, her face in a
@@ -265,11 +265,18 @@ let lastMedium = 300
             <div :style="{ paddingBottom: `${footerHeight}px` }" data-testid="member.content">
               <!-- Her profile: the hero, then the same body her own Profil shows. -->
               <template v-if="p">
-                <header ref="head" class="flex flex-col items-center px-screen pt-ms pb-lg text-center" data-testid="member.head">
-                  <CAvatar :member-id="p.id" :name="p.name" :photo="p.avatarUrl" size="xl" class="shadow-cover" />
-                  <h2 class="mt-md max-w-full truncate text-title" data-testid="member.name">{{ p.name }}</h2>
-                  <MemberHostBadge v-if="p.isHost" class="mt-xs" />
-                  <p class="figures mt-xs text-meta text-ink-faint" data-testid="member.meta">{{ meta }}</p>
+                <header ref="head" class="px-screen pt-ms pb-lg" data-testid="member.head">
+                  <CProfileHead
+                    :member-id="p.id"
+                    :name="p.name"
+                    :photo="p.avatarUrl"
+                    :meta="meta"
+                    :emojis="p.more?.emojis ?? []"
+                    :about="p.bio"
+                    testid="member"
+                  >
+                    <MemberHostBadge v-if="p.isHost" class="mt-xs" />
+                  </CProfileHead>
                 </header>
                 <div class="px-screen pb-md" data-testid="member.body">
                   <CProfileBody

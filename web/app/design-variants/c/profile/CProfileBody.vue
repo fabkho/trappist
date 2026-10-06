@@ -10,20 +10,18 @@ import { useProfileStore } from '~/stores/profile'
 import CAmbient from '../ui/CAmbient.vue'
 import CCover from '../ui/CCover.vue'
 import CIcon from '../ui/CIcon.vue'
-import CRow from '../ui/CRow.vue'
-import CRowGroup from '../ui/CRowGroup.vue'
 import { reasonsBetween, type Side } from '../../b/kit/reasons'
 
-// The parts of a profile in layout C, in Libellus' language: her words as the serif line a book
-// page gives a quote, her books as covers on shelves that scroll sideways (Home's "Want to read"), and everything else as
-// Libellus' grouped rows — label on the left, value on the right. What the two of you share
-// rides on a raised card lit by that book's cover, as Home's Currently reading card is lit.
+// The body of a profile in layout C (the owner's option 4 of layout-sketches/c-profil), under
+// CProfileHead: a facts sheet as Libellus' book page lists a book's facts (what she reads, drinks,
+// does, where she was, where to find her), what the two of you share on a raised card lit by that
+// book's cover, her books on one shelf (Top 3, then SuB, each named), her screens, what is not hers.
 //
 // Same props as the app's ProfileBody, so "Mein Profil" and the member sheet render this body
 // unchanged; `layout` is ignored (Libellus has one way of showing a profile).
 //
-// No counts (the owner: what she reads and where she was matters, not how many): Libellus'
-// four figures and the numbers beside the section labels are gone, and nothing is said twice.
+// No counts (the owner: what she reads and where she was matters, not how many), and nothing is
+// said twice: her emojis and her words stand only in the head, her weekends only in the facts.
 const props = withDefaults(
   defineProps<{
     weekends: string[]
@@ -45,7 +43,6 @@ const screens = computed(() => props.more?.screens ?? [])
 const hobbies = computed(() => (props.more ? hobbyNames(props.more) : []))
 const drinks = computed(() => (props.more ? drinkNames(props.more) : []))
 const language = computed(() => (props.more?.readingLanguage ? READING_LANGUAGE_LABELS[props.more.readingLanguage] : null))
-const emojis = computed(() => props.more?.emojis ?? [])
 
 // What the two share: her side from the props (and the sheet's member for her city), mine from
 // my own profile. Not on my own profile.
@@ -76,11 +73,46 @@ const reasons = computed(() => {
 })
 const sharedBook = computed(() => reasons.value.find((reason) => reason.book)?.book ?? null)
 
-const likes = computed(() => props.genres.length + hobbies.value.length + drinks.value.length > 0)
+/** The facts sheet, in the order of the owner's sketch: what she reads, drinks, does, where she was, where to find her. */
+type Fact = { label: string; value: string; testid?: string; href?: string; aria?: string }
+const facts = computed<Fact[]>(() => {
+  const list: Fact[] = []
+  const reads = [props.genres.join(', '), props.more?.readingLanguage === 'mixed' ? 'auf Deutsch & Englisch' : language.value ? `auf ${language.value}` : null].filter(Boolean).join(' · ')
+  if (reads) list.push({ label: 'Liest', value: reads, testid: 'profile.genre' })
+  if (drinks.value.length) list.push({ label: 'Trinkt', value: drinks.value.join(', ') })
+  if (hobbies.value.length) list.push({ label: moreCopy.hobbies, value: hobbies.value.join(', ') })
+  if (props.host) list.push({ label: 'Dabei', value: shell.profile.weekendsHost, testid: 'profile.weekendsHost' })
+  else if (props.weekends.length) list.push({ label: 'Dabei', value: props.weekends.join(', '), testid: 'profile.weekends' })
+  if (props.handles?.instagram) {
+    list.push({
+      label: 'Instagram',
+      value: moreCopy.instagramLink(props.handles.instagram),
+      href: instagramUrl(props.handles.instagram),
+      aria: moreCopy.instagramLabel(props.handles.instagram),
+      testid: 'profile.instagram',
+    })
+  }
+  if (props.handles?.goodreads) list.push({ label: 'Goodreads', value: props.handles.goodreads, testid: 'profile.goodreads' })
+  return list
+})
 </script>
 
 <template>
   <div class="flex flex-col gap-xl">
+    <!-- The facts sheet, as Libellus' book page lists a book's facts: a mono label on the left, the
+         value on the right, a hairline under each. Everything she likes, where she was and where
+         to find her, once. Her emojis and her words stand in the head (CProfileHead). -->
+    <dl v-if="facts.length" class="facts" data-testid="profile.facts">
+      <template v-for="fact in facts" :key="fact.label">
+        <dt class="eyebrow">{{ fact.label }}</dt>
+        <dd class="text-subhead text-ink" :data-testid="fact.testid">
+          <a v-if="fact.href" :href="fact.href" target="_blank" rel="noopener" class="underline decoration-hairline-strong underline-offset-4" :aria-label="fact.aria">{{ fact.value }}</a>
+          <template v-else>{{ fact.value }}</template>
+        </dd>
+      </template>
+    </dl>
+    <p v-if="own && handles && (handles.instagram || handles.goodreads)" class="-mt-lg text-caption text-ink-faint">{{ moreCopy.onlineOwnNote }}</p>
+
     <!-- What the two of you share, on a card lit by that book. -->
     <article
       v-if="!own"
@@ -102,20 +134,17 @@ const likes = computed(() => props.genres.length + hobbies.value.length + drinks
       </p>
     </article>
 
-    <!-- Her own words. -->
-    <p v-if="about" class="quote text-callout text-ink" data-testid="profile.about">{{ about }}</p>
-
-    <!-- Her books, as covers on a shelf. -->
-    <section v-if="top.length" data-testid="profile.top">
+    <!-- Her books on one shelf: the Top 3 first, then the SuB, each named under its title. -->
+    <section v-if="top.length || sub.length || own" data-testid="profile.books">
       <div class="flex h-(--size-touch) items-center justify-between">
-        <h2 class="eyebrow">{{ shell.profile.top }}</h2>
+        <h2 class="eyebrow">{{ own ? 'Deine Bücher' : 'Ihre Bücher' }}</h2>
       </div>
       <div class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-sm pb-xs">
-        <div v-for="book in top" :key="book.title" class="flex w-(--size-cover-lg) shrink-0 flex-col gap-sm">
+        <div v-for="book in top" :key="`top-${book.title}`" class="flex w-(--size-cover-lg) shrink-0 flex-col gap-sm" data-testid="profile.top">
           <CCover :title="book.title" :author="book.author" size="lg" glow decorative />
           <span class="flex flex-col gap-xxs">
             <span class="book-title line-clamp-2 text-caption text-ink">{{ book.title }}</span>
-            <span v-if="book.author" class="line-clamp-1 text-meta text-ink-faint">{{ book.author }}</span>
+            <span class="text-meta text-ink-faint">{{ shell.profile.top }}</span>
           </span>
         </div>
         <NuxtLink
@@ -126,17 +155,24 @@ const likes = computed(() => props.genres.length + hobbies.value.length + drinks
         >
           <CIcon name="plus" :size="20" />
         </NuxtLink>
+        <div v-for="book in sub" :key="`sub-${book.title}`" class="flex w-(--size-cover-lg) shrink-0 flex-col gap-sm" data-testid="profile.sub">
+          <CCover :title="book.title" :author="book.author" size="lg" decorative />
+          <span class="flex flex-col gap-xxs">
+            <span class="book-title line-clamp-2 text-caption text-ink">{{ book.title }}</span>
+            <span class="text-meta text-ink-faint">SuB</span>
+          </span>
+        </div>
       </div>
     </section>
 
-    <section v-if="sub.length" data-testid="profile.sub">
+    <section v-if="screens.length" data-testid="profile.screens">
       <div class="flex h-(--size-touch) items-center justify-between">
-        <h2 class="eyebrow">{{ moreCopy.sub }}</h2>
+        <h2 class="eyebrow">Serien &amp; Filme</h2>
       </div>
       <div class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-sm pb-xs">
-        <div v-for="book in sub" :key="book.title" class="flex w-(--size-cover-md) shrink-0 flex-col gap-sm">
-          <CCover :title="book.title" :author="book.author" size="md" decorative />
-          <span class="book-title line-clamp-2 text-meta text-ink-muted">{{ book.title }}</span>
+        <div v-for="title in screens" :key="title" class="flex w-(--size-cover-md) shrink-0 flex-col gap-sm">
+          <CCover :title="title" kind="screen" size="md" decorative />
+          <span class="book-title line-clamp-2 text-meta text-ink-muted">{{ title }}</span>
         </div>
       </div>
     </section>
@@ -155,71 +191,28 @@ const likes = computed(() => props.genres.length + hobbies.value.length + drinks
         </li>
       </ul>
     </section>
-
-    <section v-if="screens.length" data-testid="profile.screens">
-      <div class="flex h-(--size-touch) items-center justify-between">
-        <h2 class="eyebrow">{{ moreCopy.screens }}</h2>
-      </div>
-      <div class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-sm pb-xs">
-        <div v-for="title in screens" :key="title" class="flex w-(--size-cover-md) shrink-0 flex-col gap-sm">
-          <CCover :title="title" kind="screen" size="md" decorative />
-          <span class="book-title line-clamp-2 text-meta text-ink-muted">{{ title }}</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- Everything else as Libellus' grouped rows. -->
-    <section v-if="likes || emojis.length" data-testid="profile.genres">
-      <div class="flex h-(--size-touch) items-center">
-        <h2 class="eyebrow">{{ own ? 'Was du magst' : 'Mag sie' }}</h2>
-      </div>
-      <CRowGroup>
-        <CRow v-if="genres.length" :label="shell.profile.genres" :value="genres.join(', ')" data-testid="profile.genre" />
-        <CRow v-if="hobbies.length" :label="moreCopy.hobbies" :value="hobbies.join(', ')" />
-        <CRow v-if="drinks.length" :label="moreCopy.drinks" :value="drinks.join(', ')" />
-        <CRow v-if="language" :label="moreCopy.readingLanguage" :value="language" />
-        <CRow v-if="emojis.length" :label="moreCopy.emojisShort" :value="emojis.join(' ')" />
-      </CRowGroup>
-    </section>
-
-    <section v-if="host || weekends.length">
-      <div class="flex h-(--size-touch) items-center justify-between">
-        <h2 class="eyebrow">{{ shell.profile.weekends }}</h2>
-      </div>
-      <p v-if="host" class="text-subhead text-ink-muted" data-testid="profile.weekendsHost">{{ shell.profile.weekendsHost }}</p>
-      <CRowGroup v-else data-testid="profile.weekends">
-        <CRow v-for="title in weekends" :key="title" icon="calendar" :label="title" />
-      </CRowGroup>
-    </section>
-
-    <section v-if="handles && (handles.instagram || handles.goodreads)">
-      <div class="flex h-(--size-touch) items-center">
-        <h2 class="eyebrow">{{ moreCopy.online }}</h2>
-      </div>
-      <CRowGroup data-testid="profile.online">
-        <CRow
-          v-if="handles.instagram"
-          label="Instagram"
-          :to="instagramUrl(handles.instagram)"
-          chevron
-          mono
-          :value="moreCopy.instagramLink(handles.instagram)"
-          :aria-label="moreCopy.instagramLabel(handles.instagram)"
-          data-testid="profile.instagram"
-        />
-        <CRow v-if="handles.goodreads" label="Goodreads" mono :value="handles.goodreads" data-testid="profile.goodreads" />
-      </CRowGroup>
-      <p v-if="own" class="pt-sm text-caption text-ink-faint">{{ moreCopy.onlineOwnNote }}</p>
-    </section>
   </div>
 </template>
 
 <style scoped>
-/* Her own words, set the way Libellus sets what a member writes: the serif, in italic. */
-.quote {
-  font-family: var(--font-serif);
-  font-style: italic;
+/* Libellus' book facts: a mono label column, the value beside it, a hairline under each pair. */
+.facts {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
   margin: 0;
+  border-top: var(--stroke-hairline) solid var(--color-hairline-strong);
+}
+.facts dt,
+.facts dd {
+  margin: 0;
+  padding-block: 11px;
+  border-bottom: var(--stroke-hairline) solid var(--color-hairline);
+}
+.facts dt {
+  line-height: 20px;
+}
+.facts dd {
+  line-height: 20px;
 }
 
 /* A book she cannot stand: the cover a little withdrawn. */
