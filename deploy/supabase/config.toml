@@ -30,13 +30,15 @@ otp_expiry = 3600
 
 # Both templates carry the six-digit code: with confirmations on, the first mail of a
 # signup is the confirmation, every later one the magic link (see ../../supabase/config.toml).
+# The template is a COPY of supabase/templates/magic_link.html (the CLI refuses paths
+# outside this workdir); CI checks that the two are identical. Edit both.
 [auth.email.template.magic_link]
 subject = "Dein Anmelde-Code für Bookretreats"
-content_path = "../supabase/templates/magic_link.html"
+content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.template.confirmation]
 subject = "Dein Anmelde-Code für Bookretreats"
-content_path = "../supabase/templates/magic_link.html"
+content_path = "./supabase/templates/magic_link.html"
 
 [auth.email.smtp]
 enabled = true
