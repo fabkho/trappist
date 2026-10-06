@@ -3,11 +3,12 @@
 --
 -- complete_profile() is the only way `completed_at` is set: it says which
 -- required field is missing, one by one, and stamps the profile once nothing
--- is. set_weekends replaces a selection atomically and only from the active
--- catalogue. A complete profile cannot be edited below the minimum.
+-- is. A weekend is not among them: weekends come from invite codes and the Orga
+-- (invite_weekends_test.sql). A complete profile cannot be edited below the
+-- minimum.
 
 begin;
-select plan(31);
+select plan(20);
 
 create schema if not exists tests;
 
@@ -50,57 +51,14 @@ select tests.act_as(:'ida_id');
 
 select throws_ok(
   $$ select public.complete_profile() $$,
-  'profile_incomplete: name, birth_date, city, genres, weekends, top_books',
+  'profile_incomplete: name, birth_date, city, genres, top_books',
   'a fresh profile is refused, with everything it lacks named');
 
--- ------------------------------------------------------------- set_weekends
-
-select lives_ok(
-  $$ select public.set_weekends(array['aaaaaaaa-0000-4000-8000-000000000001',
-                                      'aaaaaaaa-0000-4000-8000-000000000002',
-                                      'aaaaaaaa-0000-4000-8000-000000000002']::uuid[]) $$,
-  'a member picks two weekends (a double tap included)');
-select results_eq(
-  $$ select weekend_id::text from public.profile_weekends where profile_id = auth.uid() order by 1 $$,
-  $$ values ('aaaaaaaa-0000-4000-8000-000000000001'), ('aaaaaaaa-0000-4000-8000-000000000002') $$,
-  'both are hers, once each');
-
-select lives_ok(
-  $$ select public.set_weekends(array['aaaaaaaa-0000-4000-8000-000000000002']::uuid[]) $$,
-  'changing her mind');
-select results_eq(
-  $$ select weekend_id::text from public.profile_weekends where profile_id = auth.uid() $$,
-  $$ values ('aaaaaaaa-0000-4000-8000-000000000002') $$,
-  'leaves exactly the new selection');
+-- --------------------------------------------------- her weekends are not hers to set
 
 select throws_ok(
-  $$ select public.set_weekends(array['aaaaaaaa-0000-4000-8000-000000000001',
-                                      'aaaaaaaa-0000-4000-8000-000000000003']::uuid[]) $$,
-  'weekend_unavailable', 'a retired weekend cannot be picked');
-select throws_ok(
-  $$ select public.set_weekends(array[gen_random_uuid()]) $$,
-  'weekend_unavailable', 'nor one that does not exist');
-select results_eq(
-  $$ select weekend_id::text from public.profile_weekends where profile_id = auth.uid() $$,
-  $$ values ('aaaaaaaa-0000-4000-8000-000000000002') $$,
-  'a refused selection changes nothing');
-
-select lives_ok($$ select public.set_weekends('{}') $$,
-  'before her profile is complete she may clear it');
-select is((select count(*)::int from public.profile_weekends where profile_id = auth.uid()), 0,
-  'and it is cleared');
-
--- A link to a weekend that was retired after she picked it.
-reset role;
-insert into public.profile_weekends (profile_id, weekend_id)
-  values (:'ida_id', 'aaaaaaaa-0000-4000-8000-000000000003');
-select tests.act_as(:'ida_id');
-
-select public.set_weekends(array['aaaaaaaa-0000-4000-8000-000000000001']::uuid[]);
-select results_eq(
-  $$ select weekend_id::text from public.profile_weekends where profile_id = auth.uid() order by 1 $$,
-  $$ values ('aaaaaaaa-0000-4000-8000-000000000001'), ('aaaaaaaa-0000-4000-8000-000000000003') $$,
-  'a retired weekend she already had stays: the picker never offered it to remove');
+  $$ select public.set_weekends(array['aaaaaaaa-0000-4000-8000-000000000001']::uuid[]) $$,
+  '42883', null, 'there is no set_weekends any more');
 
 -- ----------------------------------------------- each missing field, one by one
 
@@ -128,13 +86,6 @@ select throws_ok($$ select public.complete_profile() $$,
 -- "andere" without her own wording cannot even be stored (profile_fields_test),
 -- so it never reaches completion; the key exists for completeness of the list.
 update public.profiles set genres = array['andere'], genre_other = 'Comics' where id = auth.uid();
-reset role;
-delete from public.profile_weekends where profile_id = :'ida_id';
-select tests.act_as(:'ida_id');
-select throws_ok($$ select public.complete_profile() $$,
-  'profile_incomplete: weekends', 'no weekend is named');
-
-select public.set_weekends(array['aaaaaaaa-0000-4000-8000-000000000001']::uuid[]);
 select public.set_books('top', '[]');
 select throws_ok($$ select public.complete_profile() $$,
   'profile_incomplete: top_books', 'no favourite book is named');
@@ -143,19 +94,15 @@ select throws_ok($$ select public.complete_profile() $$,
 
 select public.set_books('top', '[{"title":"Die Blechtrommel"}]');
 
-select isnt(public.complete_profile(), null, 'with everything there, the profile completes');
+select is((select count(*)::int from public.profile_weekends where profile_id = auth.uid()), 0,
+  'she has no weekend (her code had none)');
+select isnt(public.complete_profile(), null, 'with everything there, the profile completes, weekend or not');
 select isnt((select completed_at from public.profiles where id = auth.uid()), null,
   'and says so');
 select is(public.complete_profile(), (select completed_at from public.profiles where id = auth.uid()),
   'finishing again keeps the moment it was first finished');
 
 -- ------------------------------------------------- a complete profile stays so
-
-select throws_ok($$ select public.set_weekends('{}') $$,
-  'weekends_required', 'a complete profile cannot clear its weekends');
-select lives_ok(
-  $$ select public.set_weekends(array['aaaaaaaa-0000-4000-8000-000000000002']::uuid[]) $$,
-  'but can swap them');
 
 select throws_ok($$ update public.profiles set name = '  ' where id = auth.uid() $$,
   'profile_field_required', 'nor blank its name');
@@ -170,23 +117,15 @@ select throws_ok($$ update public.profiles set genres = '{}' where id = auth.uid
 select lives_ok($$ update public.profiles set bio = null, avatar_path = null where id = auth.uid() $$,
   'the optional fields stay optional');
 
--- Straight at the table, past set_weekends: refused at commit, brought forward here.
--- The retired weekend is hers too, so it goes first.
-set constraints all immediate;
-select throws_ok(
-  $$ delete from public.profile_weekends where profile_id = auth.uid() $$,
-  'weekends_required', 'deleting the last weekend link directly is refused too');
-set constraints all deferred;
-
--- The organizer deleting a weekend outright is not the member's doing.
+-- The Orga may take a complete member's last weekend: none is required.
 reset role;
-set constraints all immediate;
-delete from public.profile_weekends
-  where profile_id = :'ida_id' and weekend_id = 'aaaaaaaa-0000-4000-8000-000000000003';
-select lives_ok(
-  $$ delete from public.weekends where id = 'aaaaaaaa-0000-4000-8000-000000000002' $$,
-  'a weekend deleted outright takes its links along, even a complete member''s last');
-set constraints all deferred;
+insert into public.profile_weekends (profile_id, weekend_id)
+  values (:'ida_id', 'aaaaaaaa-0000-4000-8000-000000000002');
+delete from public.profile_weekends where profile_id = :'ida_id';
+select is((select count(*)::int from public.profile_weekends where profile_id = :'ida_id'), 0,
+  'a complete profile may lose its last weekend link');
+select isnt((select completed_at from public.profiles where id = :'ida_id'), null,
+  'and stays complete');
 
 -- ---------------------------------------------------------------- as a visitor
 

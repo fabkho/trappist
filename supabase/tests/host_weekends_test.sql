@@ -1,15 +1,15 @@
 -- The host needs no weekends (spec 4.2, 4.6):
 --   supabase test db
 --
--- The host (accounts.is_host) is at every weekend, so for her alone a weekend
--- is not required: profile_missing() does not name it, complete_profile()
--- completes her profile without one, and once complete she may clear her
--- selection (set_weekends) or delete her last link (the deferred constraint
--- trigger). A member who is not the host still cannot. The seed's host steps
+-- The host (accounts.is_host) is at every weekend. Since weekends come from
+-- invite codes (20261231120000_weekends_from_invites.sql) nobody needs one to
+-- complete a profile, so what is left to hold is that the host stays as she
+-- was: is_host_account() says so, she completes without a weekend, and a
+-- weekend link she has does not change any of that. The seed's host steps
 -- aside for the length of the transaction (one host at most).
 
 begin;
-select plan(16);
+select plan(8);
 
 create schema if not exists tests;
 
@@ -66,55 +66,29 @@ update public.accounts set role = 'admin', is_host = true where id = :'host_id';
 
 select is(public.profile_missing(:'host_id'), '{}'::text[],
   'the host lacks nothing without a weekend');
-select is(public.profile_missing(:'mia_id'), array['weekends'],
-  'a member without one still lacks her weekends');
+select is(public.profile_missing(:'mia_id'), '{}'::text[],
+  'nor does a member any more: weekends come from codes');
+select is(public.is_host_account(:'host_id'), true, 'the host is still the host');
+select is(public.is_host_account(:'mia_id'), false, 'and the member is not');
 
 -- ------------------------------------------------------------ complete_profile
 
-select tests.act_as(:'mia_id');
-select throws_ok($$ select public.complete_profile() $$,
-  'profile_incomplete: weekends', 'a member cannot complete her profile without a weekend');
-
-reset role;
 select tests.act_as(:'host_id');
 select lives_ok($$ select public.complete_profile() $$,
   'the host completes hers without one');
 select isnt((select completed_at from public.profiles where id = auth.uid()), null,
   'and it is complete');
 
--- ----------------------------------------------------- set_weekends, deletes
+-- ---------------------------------------------- a link she has changes nothing
 
-select lives_ok($$ select public.set_weekends(array['5c5c5c5c-0000-4000-8000-000000000001']::uuid[]) $$,
-  'the host may still pick a weekend');
-select lives_ok($$ select public.set_weekends('{}') $$,
-  'and clear her selection again once complete');
-select is((select count(*)::int from public.profile_weekends where profile_id = auth.uid()), 0,
-  'leaving none');
-
-select lives_ok($$ select public.set_weekends(array['5c5c5c5c-0000-4000-8000-000000000001']::uuid[]) $$,
-  'picked again');
--- Straight at the table: refused at commit for a member, brought forward here.
-set constraints all immediate;
-select lives_ok($$ delete from public.profile_weekends where profile_id = auth.uid() $$,
-  'the host may delete her last link directly');
-set constraints all deferred;
-select is((select count(*)::int from public.profile_weekends where profile_id = auth.uid()), 0,
-  'and it is gone');
-
--- The member, complete with one weekend, may not go below it.
 reset role;
-select tests.act_as(:'mia_id');
-select lives_ok($$ select public.set_weekends(array['5c5c5c5c-0000-4000-8000-000000000001']::uuid[]) $$,
-  'a member picks her weekend');
-select lives_ok($$ select public.complete_profile() $$, 'and completes her profile');
-select throws_ok($$ select public.set_weekends('{}') $$,
-  'weekends_required', 'a member still cannot clear her weekends');
-set constraints all immediate;
-select throws_ok($$ delete from public.profile_weekends where profile_id = auth.uid() $$,
-  'weekends_required', 'nor delete her last one');
-set constraints all deferred;
-select is((select count(*)::int from public.profile_weekends where profile_id = auth.uid()), 1,
-  'which she keeps');
+insert into public.profile_weekends (profile_id, weekend_id)
+  values (:'host_id', '5c5c5c5c-0000-4000-8000-000000000001');
+delete from public.profile_weekends where profile_id = :'host_id';
+select is((select count(*)::int from public.profile_weekends where profile_id = :'host_id'), 0,
+  'the Orga may take a link of hers away');
+select isnt((select completed_at from public.profiles where id = :'host_id'), null,
+  'and she stays complete');
 
 select * from finish();
 rollback;

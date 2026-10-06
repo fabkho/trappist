@@ -6,7 +6,7 @@
 -- below runs under `set local role authenticated` with a jwt claim set.
 
 begin;
-select plan(16);
+select plan(15);
 
 create schema if not exists tests;
 
@@ -91,14 +91,16 @@ delete from public.weekends where id = '11111111-1111-1111-1111-111111111111';
 select is((select title from public.weekends where id = '11111111-1111-1111-1111-111111111111'),
   'Testwochenende Aktiv', 'a member can neither rename nor delete a weekend');
 
-select lives_ok(
+-- Her weekends come from invite codes and the Orga (invite_weekends_test.sql):
+-- the table is read-only to a member, her own rows included.
+select throws_ok(
   $$ insert into public.profile_weekends (profile_id, weekend_id)
      values (auth.uid(), '11111111-1111-1111-1111-111111111111') $$,
-  'a member can attach themselves to an active weekend');
+  '42501', null, 'a member cannot attach herself to a weekend');
 
 select is((select count(*)::int from public.profile_weekends
-           where profile_id = auth.uid()), 1,
-  'the attachment is readable back by its owner');
+           where profile_id = auth.uid()), 0,
+  'so she has none she did not get');
 
 -- Rosa's profile is not complete, so the gate shows her nobody else's links;
 -- who sees whom once complete is profile_gate_test.sql.
@@ -106,27 +108,22 @@ select is((select count(*)::int from public.profile_weekends where profile_id = 
   'a member with an incomplete profile does not see which weekends others attended');
 
 select throws_ok(
-  $$ insert into public.profile_weekends (profile_id, weekend_id)
-     values (auth.uid(), '22222222-2222-2222-2222-222222222222') $$,
-  '42501', null, 'a member cannot attach themselves to a retired weekend');
-
-select throws_ok(
   format($$ insert into public.profile_weekends (profile_id, weekend_id)
             values (%L, '11111111-1111-1111-1111-111111111111') $$, :'admin_id'),
   '42501', null, 'a member cannot sign somebody else up for a weekend');
 
-delete from public.profile_weekends where profile_id = :'mira_id';
+select throws_ok(
+  format($$ delete from public.profile_weekends where profile_id = %L $$, :'mira_id'),
+  '42501', null, 'a member cannot detach somebody else');
 
--- Counted from outside the member's role: she cannot see Mira's links at all
--- (the gate), so only a privileged look can tell whether they survived.
 reset role;
-select is((select count(*)::int from public.profile_weekends where profile_id = :'mira_id'), 1,
-  'a member cannot detach somebody else');
+insert into public.profile_weekends (profile_id, weekend_id)
+  values (:'rosa_id', '11111111-1111-1111-1111-111111111111');
 set local role authenticated;
 
-delete from public.profile_weekends where profile_id = auth.uid();
-select is((select count(*)::int from public.profile_weekends where profile_id = auth.uid()), 0,
-  'a member can detach themselves again');
+select throws_ok(
+  $$ delete from public.profile_weekends where profile_id = auth.uid() $$,
+  '42501', null, 'nor detach herself');
 
 -- ------------------------------------------------------------- as the admin
 
