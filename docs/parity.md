@@ -1263,6 +1263,43 @@ Autorin oder des Autors darf höchstens 80 Zeichen lang sein." (device first, th
 IDs: `wizardTop.title`, `wizardTop.author`, `wizardTop.booksError`, `wizardTop.error`; `wizardHate.*` alike
 - [x] Web  - [ ] iOS  - [ ] Android
 
+### Buchsuche  (web: `app/components/wizard/BookTitleField.vue` in `BookRowsInput.vue`, `app/data/bookSearch.ts`, `stores/wizard.ts`; server: `supabase/functions/books/`)
+Purpose: in every book list (Top 3, Nicht meins, SuB-Leichen; wizard and Profil bearbeiten) the title field
+suggests books, so she need not remember the author. A pick fills title and author; free text stays possible.
+Pattern: a WAI-ARIA combo box (the city search's, `StepAbout.vue`): the title field is `role="combobox"`,
+`aria-autocomplete="list"`, `aria-expanded`, `aria-controls` (while open), `aria-activedescendant`; the list is a
+`listbox` ("Vorschläge") of `option`s, each read as "<Titel>, von <Autor>, <Jahr>". A polite status line says
+"3 Vorschläge" / "1 Vorschlag" / the none line.
+Search: from two characters (trimmed), after 300 ms without typing; a newer query aborts the one under way; an
+answer is remembered for the session (and ten minutes on the server). The function asks Apple Books (German
+storefront) and Open Library (German hint, last word as a prefix: "Leg" finds "Legend") and answers at most eight
+rows, one per book (main title and first author): the title the query matches (an Open Library work: its German
+edition's title where there is one), a genre-only subtitle ("Roman", "Thriller") and edition notes ("(Enhanced
+Edition)") dropped, the first author (Apple's translators dropped; two Open Library authors as "A und B", more as
+"A u. a."), the earliest year any source knows, Apple's cover before Open Library's. Ranked like Libellus: exact
+title, title and author, title start, words; summaries, study guides and calendars last. Any failure is an empty
+list: the field never shows an error.
+States (under the title, inside the grouped field, above the author; in the page's flow): closed · first search
+under way: "Suche passende Bücher …" (`caption`, `inkFaint`) · suggestions: rows (min 56) with the cover 36 × 54
+(`radius-sm`, `surfaceHigh` with a book icon until it loads, or without a cover), the title (`body`, two lines at
+most) and "Autor · Jahr" (`caption`, `inkMuted`); a newer search under way dims the old rows (60 %) · nothing:
+"Nichts gefunden. Du kannst den Titel einfach so eintragen." (`caption`, `inkMuted`).
+Keyboard (iPhone): the list is as tall as the visual viewport leaves under the field (at least ~3 rows) and
+scrolls inside; if it would reach under the keyboard, the field scrolls to the top of the step's body
+(smooth; instant with Reduce Motion).
+Actions → result: tap a row (mousedown prevented, so the keyboard stays) → title and author filled (an unknown
+author leaves hers), list closed, the step's error cleared · Arrow Down/Up move the active row (wrapping), Return
+picks it (without an active row Return does nothing new) · Escape closes · leaving the field closes; coming back
+to it with the same text shows the same rows again · typing on reopens and searches.
+Saving: unchanged: title (≤ 120) and author (≤ 80) as they stand, `setBooks`/`saveMore`; nothing marks a book as
+picked.
+IDs: on the title field's id `<screen>.title` (e.g. `wizardTop.title`, `wizardHate.title`, `wizardMore.sub.title`):
+`<screen>.titleSuggestions` (the open list), `<screen>.titleSuggestion` (a row), `<screen>.titleSuggestionCover`,
+`<screen>.titleSearching`, `<screen>.titleNone`
+Flow: `web/e2e/book-search.spec.ts` (function stubbed in the browser); function and data layer:
+`web/tests/books.test.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
 ### Step 6 · Über mich  (web: `app/components/wizard/StepBio.vue`)
 Purpose: a short bio (≤ 300, optional).
 States: text area with a "n/300" counter
@@ -1280,8 +1317,8 @@ Primary "Fertig", tertiary "Überspringen".
 Fields, in order (each under a ruled field label):
 - "Top 3 Serien & Filme": three fields, placeholder "Serie oder Film", ≤ 120 each (one list for both)
 - "SuB-Leichen", hint "Bücher, die zu lange ungelesen rumliegen.": three rows of title + "Autorin oder Autor
-  (optional)", exactly like Top 3 / Nicht meins (`BookRowsInput`, shared by every book list so a book search can
-  replace the title field later in one place; stored as `books` kind `sub`)
+  (optional)", exactly like Top 3 / Nicht meins (`BookRowsInput`, shared by every book list, with the book search,
+  see "Buchsuche"; stored as `books` kind `sub`)
 - "Lesesprache": chips Deutsch · Englisch · Gemischt, a radio group (`aria-checked`); a tap on the chosen one
   clears it
 - "Drink der Wahl": chips Kaffee · Matcha · Tee · Red Bull · Andere, up to three (hint "Bis zu drei"; a fourth tap

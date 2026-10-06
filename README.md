@@ -85,6 +85,28 @@ and leave out the two `_BASE` lines. The Playwright flow (`e2e/chat-media.spec.t
 browser and needs nothing served. `supabase functions serve` takes the place of the stack's own
 edge-runtime container; after stopping it, `supabase start` brings that back.
 
+### Book search locally
+
+The book lists' search is the Edge Function `books` (no key). Served as above, it asks the real Apple Books
+and Open Library. For the tests, point it at the stub `tests/books.test.ts` starts on port 54397, and shorten
+its memory so a second run asks the stub again (same file, same `functions serve`):
+
+```sh
+cat >> /tmp/trappist-media-local-secrets <<'SECRETS'
+BOOKS_APPLE_BASE=http://host.docker.internal:54397/apple
+BOOKS_OPENLIBRARY_BASE=http://host.docker.internal:54397/openlibrary
+BOOKS_COVERS_BASE=http://host.docker.internal:54397/covers
+BOOKS_ANSWER_MS=3000
+BOOKS_APPLE_REST_MS=3000
+SECRETS
+supabase functions serve --env-file /tmp/trappist-media-local-secrets
+```
+
+With that served, `pnpm test` runs the function part of `tests/books.test.ts` (query, ranking, a failing
+source, covers, who may ask); without it that part is skipped and says so. The Playwright flow
+(`e2e/book-search.spec.ts`) stubs the function in the browser. Without the function served at all the
+fields work as before, just without suggestions.
+
 ### Design tokens
 
 `design/tokens.json` is the single source for colors, spacing, radii, type and motion. After editing
@@ -213,6 +235,17 @@ Until it is deployed with a key the picker says GIPHY is not answering; photos w
 4. `supabase functions deploy gifs --project-ref mtgmjgogkmjhsdzsuegl` (`verify_jwt = true` from
    `supabase/config.toml`; the function also checks that she is a member and not banned).
 5. On a phone: open a chat → "GIF", search, send; the other side sees it, the inbox says "GIF".
+
+**Production: enabling the book search.** The book lists ask our Edge Function `books`, never Apple or Open
+Library directly. No key, no secret. Until it is deployed the fields work without suggestions.
+
+1. `supabase db push` (the migration `20270119120000_book_search.sql`: `books_allowed()`).
+2. `supabase functions deploy books --project-ref mtgmjgogkmjhsdzsuegl` (`verify_jwt = true` from
+   `supabase/config.toml`; the function also checks that she has a profile and is not banned).
+3. On a phone: Profil bearbeiten → Top 3, type "I am Leg"; "I Am Legend, Richard Matheson · 1954" comes up
+   with its cover; a tap fills both fields. Apple allows about 20 searches a minute from our server; the
+   function remembers answers for ten minutes and leaves Apple alone for a minute after a refusal (Open
+   Library answers alone then).
 
 **Migrations** are pushed by hand, never by CI, and never with the seed:
 

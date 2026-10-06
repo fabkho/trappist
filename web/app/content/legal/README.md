@@ -70,6 +70,24 @@ Each statement was read on the provider's own page.
   docs say trending "must be made from the client side", which this design deliberately does not do
   (a privacy decision; mention it when applying for the production key). No DPA: GIPHY receives no
   personal data of members.
+- **Apple Books and Open Library** (the book search in the book lists, checked 2026-10-08): the Edge
+  Function `books` asks both from our server; the phone talks to neither, and covers are streamed
+  through the function. What reaches them: the words typed into a title field (Open Library gets the
+  last word as a prefix, `Leg*`), the cover URLs of the suggestions, our server's address and Open
+  Library's requested `User-Agent` (app name and the controller's email); never a member's IP, token,
+  name or account. No DPA: neither receives personal data of members.
+  - Apple: the iTunes Search API (https://performance-partners.apple.com/search-api) is Apple's;
+    "limited to approximately 20 calls per minute (subject to change)", hence the function's answer
+    cache and its rest after a 403/429. Apple's privacy policy (https://www.apple.com/legal/privacy/en-ww/)
+    names Apple Distribution International Limited (Ireland) as controller for personal data of
+    people in the EEA; the Datenschutz names Apple Inc. as the API's operator, since what it gets is
+    our server's request, not a member's data. The Search API's documentation frames it as a way to
+    promote store content (affiliates); Libellus, the owner's other app, uses it the same way.
+  - Open Library: "a project of the non-profit Internet Archive" (https://openlibrary.org/about), a
+    501(c)(3) in San Francisco. Its API guidelines (https://openlibrary.org/developers/api) ask for a
+    `User-Agent` with the app's name and a contact email (then 3 requests a second instead of 1) and
+    for caching; covers by cover id are not rate limited (https://openlibrary.org/dev/docs/api/covers,
+    which also asks not to crawl them and appreciates a courtesy link).
 - **Cloudflare** (Pages, hosting): Cloudflare, Inc., 101 Townsend Street, San Francisco, USA, the
   data importer in its customer DPA (https://www.cloudflare.com/cloudflare-customer-dpa/), which
   covers self-serve plans; EU-U.S. DPF certified (https://www.cloudflare.com/privacypolicy/), the DPA
