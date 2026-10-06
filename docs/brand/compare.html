@@ -7,7 +7,8 @@
                              maskable check, the small sizes at their real pixel
                              size, an iOS home screen (light and dark wallpaper)
                              and an Android home screen (circle mask).
-     compare.html?mock=<slug> the three home screens of one variant only. -->
+     compare.html?mock=<slug> the three home screens of one variant only.
+     compare.html?only=4      the sheet for the variants whose slug starts with 4. -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -111,6 +112,12 @@ const VARIANTS = [
     pitch: 'A map pin with an open book in its head: says what the app does (who reads where) at a glance. The most legible at 29 px, the least \u201cNina\u201d.' },
   { slug: '4-monogramm', name: 'Monogramm B', lockup: true,
     pitch: 'The Lora italic B of the wordmark, white on navy, the bow worn on its corner like a hair bow. Bookish and personal; the wordmark wears the same bow on its B.' },
+  { slug: '4a-monogramm-papier', name: 'Monogramm B · Papier', lockup: false,
+    pitch: 'Variation of 4 on paper: navy B on the app\u2019s surface, the bow drawn like the flyer\u2019s (pale fill, navy line). The sign-in screen as an icon; light and calm, but quieter among colourful apps.' },
+  { slug: '4b-monogramm-rose', name: 'Monogramm B · Rosé', lockup: false,
+    pitch: 'Variation of 4 with the bow in rosé, the avatars\u2019 warm note, on navy. Warmer and a touch more playful, and the bow still carries at 29 px.' },
+  { slug: '4c-monogramm-initiale', name: 'Monogramm B · Initiale', lockup: false,
+    pitch: 'Variation of 4 as an initial: the B in a pale frame like the initial on a printed invitation, the bow tied on top of the frame. The most formal; the frame line fades below 40 px.' },
   { slug: '5-teestunde', name: 'Teestunde', lockup: false,
     pitch: 'A cup of tea steaming on a book, on the app\u2019s warm rosé (an avatar colour). The retreat afternoon in one picture; the warmest, the least \u201capp\u201d.' },
   { slug: '6-siegel', name: 'Das Siegel', lockup: false,
@@ -174,8 +181,8 @@ const sizes = (v, mode) => `<div class="sizes ${mode}">` + SIZES.map((n) =>
 const safe = (v) => `<div class="safe"><img src="${src(v, 'icon')}" alt="">` +
   `<svg viewBox="0 0 1024 1024"><circle cx="512" cy="512" r="409.6" fill="none" stroke="#BA1A1A" stroke-width="6" stroke-dasharray="18 14"/></svg></div>`
 
-const row = (v, i) => `<section class="row">
-  <div><div class="num">${String(i + 1).padStart(2, '0')} · ${v.slug}</div><h2>${v.name}</h2><p class="pitch">${v.pitch}</p>
+const row = (v) => `<section class="row">
+  <div><div class="num">${v.slug.split('-')[0].padStart(2, '0')} · ${v.slug}</div><h2>${v.name}</h2><p class="pitch">${v.pitch}</p>
     ${v.lockup ? `<div class="label">Wortmarke</div><img class="lockup" src="${src(v, 'lockup')}" alt="">` : ''}</div>
   <div class="master"><div class="label">Master 1024</div><img src="${src(v, 'icon')}" alt="">
     <div class="label" style="margin-top:18px">Maskable: 80 % safe zone</div>${safe(v)}</div>
@@ -183,7 +190,10 @@ const row = (v, i) => `<section class="row">
   <div><div class="label">iOS light · iOS dark · Android (safe-zone crop)</div>${phones(v)}</div>
 </section>`
 
-const mock = new URLSearchParams(location.search).get('mock')
+const params = new URLSearchParams(location.search)
+const mock = params.get('mock')
+// ?only=4 limits the sheet to the variants whose slug starts with that prefix
+const only = params.get('only')
 const sheet = document.getElementById('sheet')
 if (mock) {
   const v = VARIANTS.find((x) => x.slug === mock)
@@ -191,8 +201,8 @@ if (mock) {
   sheet.innerHTML = `<header><h1>Bookretreats · ${v.name}</h1></header>${phones(v)}`
 } else {
   sheet.innerHTML = `<header><h1>Bookretreats · Logo-Varianten</h1>
-    <p>Six directions for the app icon, judged where it matters: as a PWA icon on a home screen. Small sizes are at their real pixel size (1×). The iOS screens are at 1 pt = 1 px with the system corner mask; the Android screen crops every icon to the maskable safe zone (the central 80 % circle) and masks it round, the worst case a launcher may apply.</p></header>` +
-    VARIANTS.map(row).join('')
+    <p>Six directions for the app icon (04 with three variations: 4a–4c), judged where it matters: as a PWA icon on a home screen. Small sizes are at their real pixel size (1×). The iOS screens are at 1 pt = 1 px with the system corner mask; the Android screen crops every icon to the maskable safe zone (the central 80 % circle) and masks it round, the worst case a launcher may apply.</p></header>` +
+    VARIANTS.filter((v) => !only || v.slug.startsWith(only)).map(row).join('')
 }
 </script>
 </body>

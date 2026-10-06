@@ -1,6 +1,7 @@
 # Bookretreats — logo and app icon variants
 
-Six directions for the logo and the PWA app icon, for the owner and Nina to pick from. The public name
+Six directions for the logo and the PWA app icon, plus three variations of the monogram (4a–4c), for
+the owner and Nina to pick from. The public name
 is **Bookretreats** (in full "Bookretreats with Nina"); "Trappist" is only the internal project name,
 so the wordmarks and the home-screen label say Bookretreats. Nothing here is
 wired into the app yet: the manifest and `web/public/` still carry the placeholder icons, and applying
@@ -52,6 +53,19 @@ name is set in it), so the icon and the app feel like one hand; the bow makes th
 up well small: at 29 px the B alone still reads. Lockup: "Bookretreats" wearing the same little bow
 on its B, with "with Nina" under it, a natural logo for invitations and the website.
 
+Three variations of 4, same B and same bow, to settle the details before a final pick:
+
+- **4a · Papier** (`4a-monogramm-papier`) — navy B on the app's surface, the bow drawn like the
+  flyer's (pale fill, navy line): the sign-in screen as an icon. Light and calm, but the quietest of
+  the four next to colourful apps, and on a white background its edge disappears.
+- **4b · Rosé** (`4b-monogramm-rose`) — as 4, with the bow in rosé (`#E7BDB1`, the avatars' warm
+  note). Warmer and a touch more playful; the bow is the part that carries furthest at 29 px.
+- **4c · Initiale** (`4c-monogramm-initiale`) — the B in a pale frame like the initial on a
+  printed invitation, the bow tied on top of the frame, as the flyer sets its bow above a title. The
+  most formal; the frame line fades below 40 px and the B is smaller than in 4.
+
+All four share the wordmark lockup of 4. `compare.html?only=4` shows just this family.
+
 **5 · Teestunde** (`5-teestunde`) — A navy cup of tea steaming on a book, on rosé (`#E7BDB1`, one of
 the avatar colours: the app's one warm note, kept for faces). The retreat afternoon in one picture,
 the warmest and least "tech" of the six; the soft ground stands out from both wallpapers. It is the
@@ -79,7 +93,7 @@ node ../docs/brand/build.mjs
 ```
 
 It writes every SVG master from `src/variants.mjs`, renders `compare.html` to `compare.png` and, for
-review only, copies the sheet and one home-screen mockup per variant (`<slug>-mockup.png`, 2×) to
+review only, copies the sheet, the monogram family's sheet (`compare-monogramm.png`) and one home-screen mockup per variant (`<slug>-mockup.png`, 2×) to
 `/tmp/logo-shots/`. `compare.html` can also be opened directly in a browser;
 `compare.html?mock=<slug>` shows one variant's home screens.
 

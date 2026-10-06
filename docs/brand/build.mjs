@@ -44,6 +44,8 @@ async function shoot(url, out, scale) {
 
 await shoot(html.href, here('./compare.png'), 1)
 copyFileSync(here('./compare.png'), `${SHOTS}/compare.png`)
+// the monogram family (4 and its variations 4a–4c) on one sheet
+await shoot(`${html.href}?only=4`, `${SHOTS}/compare-monogramm.png`, 1)
 for (const v of VARIANTS) {
   await shoot(`${html.href}?mock=${v.slug}`, `${SHOTS}/${v.slug}-mockup.png`, 2)
 }
