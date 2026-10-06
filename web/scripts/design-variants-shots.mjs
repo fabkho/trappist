@@ -27,7 +27,13 @@ const MAIL = process.env.MAILPIT_URL ?? 'http://127.0.0.1:54324'
 const DB = process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 const VARIANTS = ['heute', 'feiner', 'briefpapier', 'libellus']
 const LABELS = { heute: 'Heute', feiner: 'Feiner', briefpapier: 'Briefpapier', libellus: 'Libellus' }
+// A column is a look, optionally with a layout: `heute`, `libellus`, `heute+b` (layout B).
 const THEMES = process.env.THEMES ? process.env.THEMES.split(',') : VARIANTS
+const dirOf = (column) => column.replace('+', '-')
+const labelOf = (column) => {
+  const [theme, layout] = column.split('+')
+  return `${LABELS[theme] ?? theme}${layout ? ` · Layout ${layout.toUpperCase()}` : ''}`
+}
 
 async function sql(text, params = []) {
   const db = new pg.Client({ connectionString: DB })
@@ -184,16 +190,18 @@ async function shoot() {
     if (account === 'dev') await withChatMedia(sessions[account].page, devId)
   }
   for (const theme of THEMES) {
-    mkdirSync(join(OUT, theme), { recursive: true })
+    mkdirSync(join(OUT, dirOf(theme)), { recursive: true })
     for (const screen of list) {
       const { page } = sessions[screen.as]
       const url = new URL(screen.path, BASE)
-      url.searchParams.set('theme', theme)
+      const [look, layout] = theme.split('+')
+      url.searchParams.set('theme', look)
+      url.searchParams.set('layout', layout ?? 'heute')
       // A fresh document per shot: the map and the sheet start from their first frame.
       await page.goto('about:blank')
       await page.goto(url.toString())
       await settle(page, screen.wait)
-      await page.screenshot({ path: join(OUT, theme, `${screen.key}.png`) })
+      await page.screenshot({ path: join(OUT, dirOf(theme), `${screen.key}.png`) })
       console.log(`${theme}/${screen.key}`)
     }
   }
@@ -206,14 +214,14 @@ async function compose(list) {
   const browser = await webkit.launch()
   const page = await browser.newPage({ deviceScaleFactor: 1 })
   const img = (theme, screen) =>
-    `<img src="data:image/png;base64,${readFileSync(join(OUT, theme, `${screen}.png`)).toString('base64')}">`
+    `<img src="data:image/png;base64,${readFileSync(join(OUT, dirOf(theme), `${screen}.png`)).toString('base64')}">`
   const css = `
     body { margin: 0; padding: 32px; background: #ECEAE6; font: 500 15px/1.3 ui-sans-serif, system-ui, sans-serif; color: #222; }
     table { border-collapse: separate; border-spacing: 20px 14px; }
     th { font-size: 18px; text-align: left; padding: 0 0 4px; }
     td.row { font-size: 14px; color: #555; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; }
     img { width: 390px; display: block; border-radius: 22px; box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 8px 24px rgb(0 0 0 / .10); }`
-  const head = `<tr><td></td>${THEMES.map((t) => `<th>${LABELS[t] ?? t}</th>`).join('')}</tr>`
+  const head = `<tr><td></td>${THEMES.map((t) => `<th>${labelOf(t)}</th>`).join('')}</tr>`
   const row = (s) => `<tr><td class="row">${s.label}</td>${THEMES.map((t) => `<td>${img(t, s.key)}</td>`).join('')}</tr>`
   const render = async (rows, path) => {
     await page.setContent(`<style>${css}</style><table>${head}${rows}</table>`)
@@ -222,8 +230,9 @@ async function compose(list) {
     await page.screenshot({ path, fullPage: true })
     console.log(path)
   }
-  for (const s of list) await render(row(s), join(OUT, `compare-${s.key}.png`))
-  if (!process.env.SCREENS) await render(list.map(row).join(''), join(OUT, 'compare.png'))
+  const name = process.env.COMPARE ?? 'compare'
+  for (const s of list) await render(row(s), join(OUT, `${name}-${s.key}.png`))
+  if (!process.env.SCREENS) await render(list.map(row).join(''), join(OUT, `${name}.png`))
   await browser.close()
 }
 

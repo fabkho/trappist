@@ -1,0 +1,36 @@
+import { ref } from 'vue'
+
+/**
+ * The layout axis of the design variants (docs/design-variants/README.md), next to the look
+ * (`data-theme`): `heute` renders the app's own components, `b` the components of design
+ * language B (`design-variants/b/`), which the dev-only Vite plugin (`vite.ts`) switches in
+ * for the originals it lists. `?layout=b` picks it and sessionStorage keeps it for the tab.
+ * Module state, so the switch modules, the picker and B's components share one ref.
+ */
+export const LAYOUTS = [
+  { key: 'heute', label: 'Heute' },
+  { key: 'b', label: 'B' },
+] as const
+export type DesignLayout = (typeof LAYOUTS)[number]['key']
+
+export const LAYOUT_STORAGE_KEY = 'bookretreats.designLayout'
+
+const isLayout = (value: unknown): value is DesignLayout => LAYOUTS.some((layout) => layout.key === value)
+
+function initial(): DesignLayout {
+  if (typeof window === 'undefined') return 'heute'
+  const fromUrl = new URL(window.location.href).searchParams.get('layout')
+  if (isLayout(fromUrl)) sessionStorage.setItem(LAYOUT_STORAGE_KEY, fromUrl)
+  const stored = sessionStorage.getItem(LAYOUT_STORAGE_KEY)
+  return isLayout(stored) ? stored : 'heute'
+}
+
+export const designLayout = ref<DesignLayout>(initial())
+
+export function setDesignLayout(key: DesignLayout) {
+  designLayout.value = key
+  sessionStorage.setItem(LAYOUT_STORAGE_KEY, key)
+  document.documentElement.dataset.layout = key
+}
+
+if (typeof document !== 'undefined') document.documentElement.dataset.layout = designLayout.value

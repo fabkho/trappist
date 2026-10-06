@@ -1,4 +1,5 @@
 import tailwindcss from '@tailwindcss/vite'
+import { designLayoutSwitch } from './app/design-variants/vite'
 
 // Bookretreats web (repo name: trappist) — the reference app (SPEC.md §2). Everything sits behind the
 // sign-in, so there is nothing to render on the server: SPA, built to static
@@ -24,6 +25,8 @@ export default defineNuxtConfig({
   $development: {
     css: ['~/assets/css/variants/index.css'],
     plugins: ['~/design-variants/plugin.client.ts'],
+    // Layout B (`?layout=b`): its components stand in for the listed originals (vite.ts).
+    vite: { plugins: [designLayoutSwitch()] },
   },
   vite: {
     plugins: [tailwindcss()],

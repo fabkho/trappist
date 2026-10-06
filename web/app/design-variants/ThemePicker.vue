@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { DEFAULT_VARIANT, STORAGE_KEY, designVariants } from './variants'
+import { LAYOUTS, designLayout, setDesignLayout, type DesignLayout } from './state'
 
 /**
  * The dev-only design-variant switch (plugin.client.ts mounts it as an app of
@@ -24,9 +25,21 @@ function pick(key: string) {
   current.value = key
 }
 
-/** Alt+1 … Alt+4 pick a variant without opening the picker. */
+function pickLayout(key: DesignLayout) {
+  setDesignLayout(key)
+  const url = new URL(window.location.href)
+  url.searchParams.set('layout', key)
+  window.history.replaceState(window.history.state, '', url)
+}
+
+/** Alt+1 … Alt+4 pick a look, Alt+L flips the layout, without opening the picker. */
 function onKey(event: KeyboardEvent) {
   if (!event.altKey) return
+  if (event.code === 'KeyL') {
+    event.preventDefault()
+    pickLayout(designLayout.value === 'b' ? 'heute' : 'b')
+    return
+  }
   const index = Number(event.code.replace('Digit', '')) - 1
   const variant = designVariants[index]
   if (variant) {
@@ -53,9 +66,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       >
         {{ variant.label }}
       </button>
+      <span class="dvp__sep" />
+      <button
+        v-for="layout in LAYOUTS"
+        :key="layout.key"
+        type="button"
+        class="dvp__item"
+        :class="{ 'dvp__item--on': layout.key === designLayout }"
+        :title="`Layout ${layout.label} (Alt+L)`"
+        @click="pickLayout(layout.key)"
+      >
+        {{ layout.key === 'heute' ? 'Layout heute' : 'Layout B' }}
+      </button>
     </template>
     <button type="button" class="dvp__toggle" :title="open ? 'Zuklappen' : 'Design-Variante wählen'" @click="open = !open">
-      {{ open ? '×' : designVariants.find((variant) => variant.key === current)?.label ?? current }}
+      {{ open ? '×' : `${designVariants.find((variant) => variant.key === current)?.label ?? current} · ${designLayout === 'b' ? 'B' : 'heute'}` }}
     </button>
   </div>
 </template>
@@ -70,11 +95,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   display: flex;
   gap: 4px;
   padding: 3px;
-  border-radius: 999px;
+  border-radius: 18px;
   background: rgb(20 20 20 / 0.82);
   font: 500 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
   letter-spacing: 0;
   box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: calc(100vw - 12px);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
@@ -93,6 +121,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   background: #fff;
   color: #111 !important;
   opacity: 1;
+}
+.dvp__sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 4px 2px;
+  background: rgb(255 255 255 / 0.3);
 }
 .dvp__toggle {
   opacity: 0.9;
