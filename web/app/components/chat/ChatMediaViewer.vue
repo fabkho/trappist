@@ -36,7 +36,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       data-testid="chat.viewer"
       @click.self="emit('close')"
     >
-      <img :src="url" :alt="label" class="max-h-full max-w-full object-contain" data-testid="chat.viewerImage" />
+      <img :src="url" :alt="label" class="size-full object-contain" data-testid="chat.viewerImage" />
       <button
         ref="closer"
         type="button"

@@ -2,10 +2,13 @@
  * A photo from her gallery, made ready for the chat on her phone before it is
  * uploaded (owner's decision): at most 1600 px on the long edge, re-encoded as
  * JPEG (WebKit encodes no WebP) at the best quality that stays ≤ 2 MB. Drawing
- * it through a canvas and encoding it anew keeps only the pixels: no EXIF, so
- * no location, no camera, no time (verified by `hasMetadata` in the tests and
- * on the stored object in web/e2e/chat-media.spec.ts). A GIF from the gallery
- * stays a GIF (it may move; GIFs carry no EXIF) if it is small enough.
+ * it through a canvas and encoding it anew keeps only the pixels, so nothing of
+ * the original's EXIF (location, camera, time) survives; but Safari's encoder
+ * writes a small EXIF and Photoshop block of its own, so the encoded JPEG is
+ * cleaned once more (`stripJpegMetadata`: every APP1, APP12, APP13 and comment
+ * segment goes). Verified by `hasMetadata` in the tests and on the stored
+ * object in web/e2e/chat-media.spec.ts. A GIF from the gallery stays a GIF (it
+ * may move; GIFs carry no EXIF) if it is small enough.
  *
  * Framework-free; `preparePhoto` needs a browser (createImageBitmap, canvas),
  * the size rules and the metadata check run anywhere.
@@ -73,6 +76,37 @@ export function hasMetadata(bytes: Uint8Array): boolean {
   return false
 }
 
+/**
+ * A JPEG without its metadata segments: APP1 (EXIF, XMP), APP12, APP13
+ * (Photoshop/IPTC) and comments are dropped; JFIF, the colour profile (APP2)
+ * and Adobe's APP14 stay (the picture needs them to look the same). Anything
+ * that is not a well-formed JPEG comes back unchanged.
+ */
+export function stripJpegMetadata(bytes: Uint8Array): Uint8Array {
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes
+  const keep: Uint8Array[] = [bytes.slice(0, 2)]
+  let i = 2
+  while (i + 4 <= bytes.length) {
+    if (bytes[i] !== 0xff) return bytes
+    const marker = bytes[i + 1]!
+    if (marker === 0xda) {
+      keep.push(bytes.slice(i))
+      const out = new Uint8Array(keep.reduce((n, part) => n + part.length, 0))
+      let at = 0
+      for (const part of keep) {
+        out.set(part, at)
+        at += part.length
+      }
+      return out
+    }
+    const length = (bytes[i + 2]! << 8) | bytes[i + 3]!
+    const drop = marker === 0xe1 || marker === 0xec || marker === 0xed || marker === 0xfe
+    if (!drop) keep.push(bytes.slice(i, i + 2 + length))
+    i += 2 + length
+  }
+  return bytes
+}
+
 async function decode(file: Blob): Promise<{ source: CanvasImageSource; width: number; height: number; close: () => void }> {
   try {
     // Turned the way it was taken (EXIF orientation), before the EXIF goes.
@@ -123,7 +157,9 @@ export async function preparePhoto(file: Blob): Promise<PreparedPhoto> {
       for (const quality of [0.86, 0.78, 0.68]) {
         const blob = await encode(canvas, quality)
         if (!blob) throw new PhotoError('unreadable')
-        if (blob.size <= PHOTO_MAX_BYTES) return { blob, ...size, kind: 'image' }
+        if (blob.size > PHOTO_MAX_BYTES) continue
+        const clean = stripJpegMetadata(new Uint8Array(await blob.arrayBuffer()))
+        return { blob: new Blob([clean], { type: 'image/jpeg' }), ...size, kind: 'image' }
       }
       size = fitWithin(size.width, size.height, Math.round(Math.max(size.width, size.height) * 0.8))
     }

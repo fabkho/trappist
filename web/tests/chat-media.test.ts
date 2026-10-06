@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createChat, imageType, toMessage } from '@/data/chat'
-import { fitWithin, hasMetadata, PHOTO_MAX_EDGE } from '@/data/chatPhoto'
+import { fitWithin, hasMetadata, PHOTO_MAX_EDGE, stripJpegMetadata } from '@/data/chatPhoto'
 import { createInbox } from '@/data/inbox'
 import { connectMembers } from './support/conversation'
 import { completeMember, signUpMember, type Member } from './support/member'
@@ -31,6 +31,18 @@ describe('preparing a photo (pure parts)', () => {
     const length = (withExif[app1 + 2]! << 8) | withExif[app1 + 3]!
     const clean = new Uint8Array([...withExif.slice(0, app1), ...withExif.slice(app1 + 2 + length)])
     expect(hasMetadata(clean)).toBe(false)
+  })
+
+  it('strips what an encoder writes of its own (EXIF, Photoshop), keeps the picture', async () => {
+    const original = new Uint8Array(await tinyJpeg().arrayBuffer())
+    const stripped = stripJpegMetadata(original)
+    expect(hasMetadata(stripped)).toBe(false)
+    expect([...stripped.slice(0, 2)]).toEqual([0xff, 0xd8])
+    // The image data (from the start of scan on) is untouched.
+    const sos = (b: Uint8Array) => b.findIndex((v, i) => v === 0xff && b[i + 1] === 0xda)
+    expect(Buffer.from(stripped.slice(sos(stripped)))).toEqual(Buffer.from(original.slice(sos(original))))
+    expect(stripped.length).toBeLessThan(original.length)
+    expect(stripJpegMetadata(new Uint8Array([1, 2, 3]))).toEqual(new Uint8Array([1, 2, 3]))
   })
 
   it('reads an image type from its first bytes', () => {
