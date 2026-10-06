@@ -1,0 +1,89 @@
+# Trappist — logo and app icon variants
+
+Six directions for the logo and the PWA app icon, for the owner and Nina to pick from. Nothing here is
+wired into the app yet: the manifest and `web/public/` still carry the placeholder icons, and applying
+the chosen one is a follow-up.
+
+![The comparison sheet](compare.png)
+
+Every variant lives in `variants/<n>-<slug>/`:
+
+- `icon.svg`: the master, 1024 × 1024, full bleed, square corners (iOS rounds them itself; Android
+  masks to its own shape). Every motif sits inside the central 80 % circle, Android's maskable safe
+  zone, so one file serves as the `any` and the `maskable` icon.
+- `lockup.svg`: the wordmark lockup, where the direction has one.
+
+Colours are the app's tokens (`design/tokens.json`): accent `#3E5081`, accent-soft `#DCE6F2`, surface
+`#F7F9FC`, ink `#262A3A`, plus `outline` for hairlines; one variant borrows a warm avatar colour. Text is
+outlined from the app's own Lora and Poppins (Fontsource), so no SVG depends on a font.
+
+`compare.png` shows, per variant: the master, the maskable check with the safe zone drawn in, the icon
+at 180, 120, 60, 40 and 29 px at their real pixel size on white and on black, an iOS home screen
+(4 × 6 grid of neutral placeholder apps plus dock, 1 pt = 1 px, light and dark wallpaper) and an
+Android home screen that crops the icon to the safe zone and masks it round, the worst case a launcher
+may apply.
+
+## The variants
+
+**1 · Die Schleife** (`1-schleife`) — The bow from the bookretreats flyer on its own, pale periwinkle
+on navy. The flyer's thin outline bow would vanish at 29 px, so it is redrawn heavier: fuller loops, a
+knot with a waist, notched tails, two fold lines that only show large. It is the one mark the women
+already know from Nina's weekends, so the icon says "the retreat" before it says "an app", and no
+other app on their phone looks like it. Lockup: the bow above the Lora italic wordmark, as on the
+sign-in screen. Adopting it means extending DESIGN.md §6 (the bow's two places are inside the app;
+the icon is outside it).
+
+**2 · Buch mit Schleife** (`2-buch-mit-schleife`) — A navy book wrapped like a present: a ribbon cross
+in accent-soft, a white bow on top, the page block peeking out at the edge, the whole thing tilted a
+few degrees so it looks handled rather than printed. Books given, lent and swapped between friends is
+what the weekends are about. Its weakness: at 40 px and below the page edges disappear and it reads as
+a gift box more than as a book.
+
+**3 · Buch-Pin** (`3-buch-pin`) — A map pin whose head holds an open book, navy on paper white. It
+says what the app does (who reads where, on a map) and is the most legible of the six at 29 px. It
+is also the most generic: book-plus-pin is a familiar idea, it has no trace of Nina or the retreats,
+and the light ground is quiet next to colourful apps. Lockup: pin left of the wordmark.
+
+**4 · Monogramm T** (`4-monogramm`) — The Lora italic "T" of the wordmark, white on navy, with the
+bow tied round its neck under the crossbar. The serif italic is the app's voice (every title and name
+is set in it), so the icon and the app feel like one hand; the bow makes the T theirs. It holds up
+well small: at 29 px the T alone still reads. Lockup: the wordmark with the same little bow tied on
+its T, a natural logo for invitations and the website.
+
+**5 · Teestunde** (`5-teestunde`) — A navy cup of tea steaming on a book, on rosé (`#E7BDB1`, one of
+the avatar colours: the app's one warm note, kept for faces). The retreat afternoon in one picture,
+the warmest and least "tech" of the six; the soft ground stands out from both wallpapers. It is the
+one that tells least about the app itself (map, members) and leans on a colour the design reserves
+for people.
+
+**6 · Das Siegel** (`6-siegel`, wildcard) — An envelope sealed with a navy wax seal that carries the
+bow. Trappist is invite-only and wants to feel like "a printed invitation, not an interface"
+(DESIGN.md): this is that idea taken literally. Charming at 180 and 120 px; below 60 px the envelope
+lines fade and it becomes a dark dot on a white card, so it works better as an invitation or
+sticker motif than as the app icon.
+
+**Recommendation:** 1 · Die Schleife for the icon, with 4's bow-on-the-T wordmark as the logo for
+everything with room for text. The bow is the only element the group already owns, it keeps its
+silhouette down to 29 px, and navy with pale periwinkle stands out on light and dark wallpapers alike.
+If the bow alone feels too much like a gift shop, 4 · Monogramm T is the runner-up: same palette, more
+bookish, just as legible.
+
+## Rebuild
+
+From `web/` (with `npm ci` done, so Playwright and the Fontsource files are there):
+
+```sh
+node ../docs/brand/build.mjs
+```
+
+It writes every SVG master from `src/variants.mjs`, renders `compare.html` to `compare.png` and, for
+review only, copies the sheet and one home-screen mockup per variant (`<slug>-mockup.png`, 2×) to
+`/tmp/logo-shots/`. `compare.html` can also be opened directly in a browser;
+`compare.html?mock=<slug>` shows one variant's home screens.
+
+The outlined text (wordmark, the monogram T, the tagline) comes from `src/text-paths.json`. Only when a
+text changes does it need regenerating, with fontkit, which the app does not depend on:
+
+```sh
+FONTKIT=/path/to/node_modules/fontkit node ../docs/brand/src/outline-text.mjs
+```

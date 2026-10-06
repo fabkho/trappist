@@ -1,0 +1,48 @@
+// Builds the logo variants and the comparison sheet. Run from web/:
+//   node ../docs/brand/build.mjs
+//
+// 1. writes every variant's SVG masters (src/variants.mjs → variants/<slug>/)
+// 2. renders compare.html to compare.png (the whole sheet, 1×, so the small
+//    sizes are at their real pixel size)
+// 3. copies the sheet to /tmp/logo-shots/ and renders compare.html?mock=<slug>
+//    to /tmp/logo-shots/<slug>-mockup.png (2×), one home-screen set per variant
+//    (review only: the mockups are not committed)
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
+import { VARIANTS } from './src/variants.mjs'
+
+// Playwright lives in web/node_modules, not next to this script.
+const require = createRequire(new URL('../../web/package.json', import.meta.url))
+const { chromium } = require('@playwright/test')
+
+const here = (p) => fileURLToPath(new URL(p, import.meta.url))
+const SHOTS = '/tmp/logo-shots'
+
+for (const v of VARIANTS) {
+  mkdirSync(here(`./variants/${v.slug}/`), { recursive: true })
+  writeFileSync(here(`./variants/${v.slug}/icon.svg`), v.icon())
+  if (v.lockup) writeFileSync(here(`./variants/${v.slug}/lockup.svg`), v.lockup())
+}
+console.log(`wrote ${VARIANTS.length} variants`)
+
+mkdirSync(SHOTS, { recursive: true })
+const html = new URL('./compare.html', import.meta.url)
+const browser = await chromium.launch()
+
+async function shoot(url, out, scale) {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: scale })
+  await page.goto(url)
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0))
+  await page.locator('#sheet').screenshot({ path: out })
+  await page.close()
+  console.log(`wrote ${out}`)
+}
+
+await shoot(html.href, here('./compare.png'), 1)
+copyFileSync(here('./compare.png'), `${SHOTS}/compare.png`)
+for (const v of VARIANTS) {
+  await shoot(`${html.href}?mock=${v.slug}`, `${SHOTS}/${v.slug}-mockup.png`, 2)
+}
+await browser.close()
