@@ -1,6 +1,8 @@
 import { createApp } from 'vue'
 import ThemePicker from './ThemePicker.vue'
 import { DEFAULT_VARIANT, STORAGE_KEY, isVariant } from './variants'
+// Layout C's own theme switch (Mein Profil): puts the stored choice on <html> before the app mounts.
+import './c/theme/theme'
 
 /**
  * Dev only (nuxt.config.ts `$development.plugins`): puts the chosen design

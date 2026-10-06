@@ -1,0 +1,63 @@
+/* Layout C's second theme, "Blau" (design-variants/c/theme/theme.ts, the switch on Mein Profil):
+   Bookretreats' own palette, as layout A (today) has it — cool paper, navy ink, the accent's
+   navy-periwinkle and the bow's pale periwinkle — on Libellus' roles. Only colours and the
+   colour of the shadows; type, radii, spacing and every component stay layout C's.
+   Values from design/tokens.json: surface #F7F9FC, surfaceLowest #FFFFFF, surfaceLow #F0F3F9,
+   surfaceContainer #E7ECF5, surfaceHigh #DDE3EE, ink #262A3A, inkMuted #545A6C, inkFaint
+   #79839D, outline #B6BDCE, accent #3E5081, accentSoft #DCE6F2, onAccentSoft #32384C,
+   error #BA1A1A, success #4A6361, mapWater #D5E2F2. Dev only, like the rest of layout C. */
+
+html[data-layout='c'][data-c-theme='blau'] {
+  --color-surface: #f7f9fc;
+  --color-surface-raised: #ffffff;
+  --color-surface-sheet: #ffffff;
+  --color-surface-stage: #1e2232;
+  --color-glass: rgb(255 255 255 / 0.78);
+  --color-fill: rgb(38 42 58 / 0.05);
+  --color-fill-strong: rgb(38 42 58 / 0.085);
+  --color-hairline: rgb(38 42 58 / 0.1);
+  --color-hairline-strong: rgb(38 42 58 / 0.17);
+  --color-ink: #262a3a;
+  --color-ink-muted: #545a6c;
+  --color-ink-faint: #79839d;
+  --color-ink-ghost: rgb(38 42 58 / 0.2);
+  --color-on-ink: #ffffff;
+  --color-accent: #3e5081;
+  --color-accent-ink: #32384c;
+  --color-accent-soft: #dce6f2;
+  --color-lamp-light: rgb(220 230 242 / 0.45);
+  --color-lamp-cone: rgb(220 230 242 / 0.55);
+  --color-lamp-glow: rgb(255 255 255 / 0.6);
+  --color-star: #3e5081;
+  --color-star-track: rgb(38 42 58 / 0.2);
+  --color-success: #4a6361;
+  --color-error: #ba1a1a;
+  --color-error-soft: #ffdad6;
+  --color-scrim: rgb(30 34 50 / 0.38);
+  --color-veil: rgb(247 249 252 / 0.55);
+  --color-cloth1: #3e5081;
+  --color-cloth2: #32384c;
+  --color-cloth3: #4a6361;
+  --color-cloth4: #545a6c;
+  --color-cloth5: #2f3a5c;
+  --color-cloth6: #5b4a5e;
+  --color-cloth-ink: #dce6f2;
+
+  --elevation-raised: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 14px 34px rgb(38 42 58 / 0.1);
+  --elevation-cover: 0 10px 24px rgb(38 42 58 / 0.2), 0 2px 5px rgb(38 42 58 / 0.16);
+  --elevation-float: 0 12px 30px rgb(38 42 58 / 0.14);
+  --elevation-button: 0 6px 18px rgb(38 42 58 / 0.2);
+  --elevation-palette: 0 -10px 50px rgb(38 42 58 / 0.1), 0 12px 30px rgb(38 42 58 / 0.14);
+  --elevation-sheet: 0 -20px 50px rgb(38 42 58 / 0.12);
+
+  /* Bookretreats' own role names, back to their own values. */
+  --color-surface-lowest: #ffffff;
+  --color-surface-low: #f0f3f9;
+  --color-surface-container: #e7ecf5;
+  --color-surface-high: #dde3ee;
+  --color-outline: #b6bdce;
+  --color-on-accent: #ffffff;
+  --color-on-accent-soft: #32384c;
+  --color-success-soft: #cde8e5;
+  --color-map-water: #d5e2f2;
+}

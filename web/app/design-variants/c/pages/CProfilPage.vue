@@ -11,6 +11,8 @@ import CAvatar from '../ui/CAvatar.vue'
 import CButton from '../ui/CButton.vue'
 import CRow from '../ui/CRow.vue'
 import CRowGroup from '../ui/CRowGroup.vue'
+import CSwitch from '../ui/CSwitch.vue'
+import { cTheme, setCTheme } from '../theme/theme'
 import CProfileBody from '../profile/CProfileBody.vue'
 
 // Mein Profil in layout C: Libellus' Profile (`pages/profile/index.vue`), as a tab of its own
@@ -30,6 +32,11 @@ const p = computed(() => store.profile)
 const wizard = useWizardStore()
 const refusal = computed(() => (p.value?.isComplete ? wizard.editRefusal : null))
 const saving = computed(() => (p.value?.isComplete && wizard.offline ? wizardCopy.saving.offline : ''))
+
+const blau = computed(() => cTheme.value === 'blau')
+function toggleTheme() {
+  setCTheme(blau.value ? 'papier' : 'blau')
+}
 
 const weekendTitles = computed(() => (p.value?.weekends ?? []).map((w) => w.title))
 const genres = computed(() => genreNames(p.value?.genres ?? [], p.value?.genreOther))
@@ -138,6 +145,16 @@ const light = computed(() => p.value?.topBooks[0]?.title ?? p.value?.name ?? nul
               data-testid="profile.edit"
             />
             <CRow to="/profil/einstellungen" icon="gear" :label="shell.profile.settings" chevron data-testid="profile.settings" />
+            <!-- The theme, as Libellus' Dark mode row: Papier (Libellus' light) or Blau (Bookretreats'
+                 own colours). Only colours change, never the layout. -->
+            <CRow as="button" role="switch" :aria-checked="blau" label="Blaues Theme" data-testid="profile.theme" @click="toggleTheme">
+              <template #lead>
+                <svg class="size-[18px] text-ink-faint" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3.5c3.6 4.1 5.6 7.3 5.6 9.9a5.6 5.6 0 0 1-11.2 0c0-2.6 2-5.8 5.6-9.9Z" />
+                </svg>
+              </template>
+              <CSwitch :on="blau" />
+            </CRow>
           </CRowGroup>
         </section>
       </div>
