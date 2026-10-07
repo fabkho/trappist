@@ -2,13 +2,15 @@
 import { genreNames } from '~/copy/genres'
 import { shell } from '~/copy/shell'
 import { wizardCopy as copy } from '~/copy/wizard'
-import { booksFrom, moreShown, type BookRow } from '~/data/draft'
+import { booksFrom, moreShown, type BookRow, type DraftStep, type DraftValues } from '~/data/draft'
 import { ageFrom, birthDateInRange, type Book, type PassableStep } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
 import { useWizardStore } from '~/stores/wizard'
+import { LIVE_FORM, type WizardMode } from '~/composables/useWizardStep'
 
 /**
- * The top of every wizard step (the owner's direction B of docs/design-sketches/assistent):
+ * The top of every wizard step (the owner's direction B of docs/design-sketches/assistent) and of
+ * every section of Profil bearbeiten (the owner's A of docs/design-sketches/bearbeiten):
  * her profile as the others will see it, growing while she answers. It is drawn from her
  * draft with the stored profile under it, so what she types stands here at once, and from the
  * profile's own parts (ProfileBody), so it looks exactly like Mein Profil and the member sheet.
@@ -21,19 +23,25 @@ import { useWizardStore } from '~/stores/wizard'
  *   age · town in a row) and the part below it: what she reads, her shelf with the empty
  *   places, the books that are not hers, her emojis and the rest of the facts.
  */
-const props = defineProps<{ step: PassableStep }>()
+const props = withDefaults(defineProps<{ step: PassableStep; mode?: WizardMode }>(), { mode: 'wizard' })
 
 const profileStore = useProfileStore()
 const wizard = useWizardStore()
 const p = computed(() => profileStore.profile)
 
-// Her draft over the stored profile, per step, as the forms hold it.
-const about = computed(() => wizard.formValues('about', 'wizard'))
-const genresForm = computed(() => wizard.formValues('weekends-genre', 'wizard'))
-const topRows = computed(() => wizard.formValues('top', 'wizard'))
-const hateRows = computed(() => wizard.formValues('hate', 'wizard'))
-const bio = computed(() => wizard.formValues('bio', 'wizard').trim())
-const moreForm = computed(() => wizard.formValues('more', 'wizard'))
+// What each part shows: in the wizard her draft over the stored profile (the forms write the
+// draft); in Profil bearbeiten the section's form as she types (LIVE_FORM, provided by the page),
+// the rest as stored.
+const live = inject(LIVE_FORM, null)
+function values<S extends DraftStep>(step: S): DraftValues[S] {
+  return (live?.[step] as DraftValues[S] | undefined) ?? wizard.formValues(step, props.mode)
+}
+const about = computed(() => values('about'))
+const genresForm = computed(() => values('weekends-genre'))
+const topRows = computed(() => values('top'))
+const hateRows = computed(() => values('hate'))
+const bio = computed(() => values('bio').trim())
+const moreForm = computed(() => values('more'))
 
 const name = computed(() => about.value.name.trim() || p.value?.name || '')
 const meta = computed(() => {
@@ -43,7 +51,7 @@ const meta = computed(() => {
   return parts.length ? parts.join(' · ') : null
 })
 const photo = computed(() => {
-  const pending = wizard.pendingPhoto
+  const pending = props.mode === 'wizard' ? wizard.pendingPhoto : null
   if (pending) return pending.url
   return p.value?.avatarUrl ?? null
 })

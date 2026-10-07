@@ -27,6 +27,7 @@ useStepRefusal(() => 'weekends-genre', props.mode, errors)
 const start = wizard.formValues('weekends-genre', props.mode)
 const genres = ref<Genre[]>(start.genres)
 const genreOther = ref(start.genreOther)
+useLiveForm('weekends-genre', props.mode, () => ({ genres: genres.value, genreOther: genreOther.value }))
 
 if (props.mode === 'wizard') {
   watch([genres, genreOther], () =>
