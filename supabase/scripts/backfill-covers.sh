@@ -8,18 +8,21 @@
 #   SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_SERVICE_ROLE_KEY=<legacy service_role JWT> \
 #     supabase/scripts/backfill-covers.sh
 #
-# The key is the project's service role key (a JWT, not the new sb_secret_ key: the function gateway checks a
-# JWT). It is only ever the bearer token of this one request; it is not stored or printed.
+# SUPABASE_SERVICE_ROLE_KEY is the project's legacy service role key (a JWT: the function gateway only lets a
+# JWT through as the bearer). On the hosted project the function's own key is the new secret key
+# (sb_secret_…): pass it as SUPABASE_SECRET_KEY too, it goes in the `apikey` header (locally it defaults to the
+# JWT). Neither key is stored or printed.
 set -euo pipefail
 
 : "${SUPABASE_URL:?set SUPABASE_URL (the project URL, no trailing slash)}"
 : "${SUPABASE_SERVICE_ROLE_KEY:?set SUPABASE_SERVICE_ROLE_KEY (the service role JWT)}"
+APIKEY="${SUPABASE_SECRET_KEY:-$SUPABASE_SERVICE_ROLE_KEY}"
 LIMIT="${LIMIT:-30}"
 
 call() {
   curl -sS --fail-with-body -X POST "$SUPABASE_URL/functions/v1/books" \
     -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
-    -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+    -H "apikey: $APIKEY" \
     -H 'Content-Type: application/json' \
     -d "$1"
 }

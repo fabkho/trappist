@@ -393,10 +393,16 @@ Deno.serve(async (req) => {
     if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' })
     const body = await req.json().catch(() => null)
 
-    // The backfill is the operator's: the service role key as the bearer token, nothing else.
+    // The backfill is the operator's: the service role key, nothing else. On the hosted project the
+    // runtime's SUPABASE_SERVICE_ROLE_KEY is the new secret key (sb_secret_…), while the gateway
+    // (verify_jwt) only lets a JWT through as the bearer: so the operator sends the legacy service role
+    // JWT as the bearer and the secret key as `apikey`. Either header matching the runtime's key is enough
+    // (locally both are the same JWT).
     if (body && typeof body === 'object' && 'backfill' in body) {
       const bearer = authorization.replace(/^Bearer\s+/i, '')
-      if (!(await secretsMatch(bearer, serviceKey()))) return json(403, { error: 'not_allowed' })
+      const apikey = req.headers.get('apikey') ?? ''
+      const operator = (await secretsMatch(bearer, serviceKey())) || (apikey !== '' && (await secretsMatch(apikey, serviceKey())))
+      if (!operator) return json(403, { error: 'not_allowed' })
       return json(200, await backfill(body.backfill).catch((e) => ({ error: String(e) })))
     }
 
