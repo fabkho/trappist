@@ -79,6 +79,8 @@ export const orga = {
     newThisWeek: 'Neu diese Woche',
     hits: 'Treffer',
     count: (n: number) => plural(n, 'Mitglied', 'Mitglieder'),
+    /** The eyebrow over the title while all are shown. */
+    inCircle: (n: number) => `${n} im Kreis`,
     empty: {
       all: 'Noch keine Mitglieder.',
       incomplete: 'Alle haben ihr Profil fertig.',
@@ -104,6 +106,9 @@ export const orga = {
     contact: 'Kontakt',
     write: 'Nachricht schreiben',
     congratulate: 'Zum Geburtstag gratulieren',
+    /** The two quiet pills under her head. */
+    writeShort: 'Nachricht',
+    congratulateShort: 'Gratulieren',
     account: 'Konto',
     email: 'E-Mail',
     joined: 'Mitglied seit',
@@ -193,11 +198,11 @@ export const orga = {
     viewProfile: 'Profil ansehen',
     reportsAbout: (n: number, first: string) => (n <= 1 ? `Erste Meldung über ${first}` : `${n} Meldungen über ${first}`),
     result: 'Ergebnis',
-    resolvedTitle: 'Erledigt',
     resolvedLine: (who: string, when: string) => `von ${who} · ${when}`,
     bannedNow: (first: string) => `${first} ist gesperrt. Ihre Daten bleiben erhalten.`,
-    details: 'Meldung',
-    reason: 'Grund',
+    /** The mono line over the reason, which is the title. */
+    eyebrow: (resolved: boolean) => `Meldung · ${resolved ? 'erledigt' : 'offen'}`,
+    where: 'Wo',
     reporter: 'Gemeldet von',
     reporterGone: 'anonym',
     reporterGoneNote: 'Die Melderin hat ihr Konto gelöscht.',

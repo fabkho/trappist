@@ -102,6 +102,8 @@ export const orgaContent = {
     } satisfies Record<InviteState, string>,
     usage: (uses: number, max: number) => `${uses} von ${max}`,
     usageLabel: (uses: number, max: number) => `${uses} von ${max} Anmeldungen genutzt`,
+    /** The mono figure beside the usage line. */
+    usageShort: (uses: number, max: number) => `${uses}/${max}`,
     noLabel: 'Ohne Bezeichnung',
 
     newTitle: 'Neuer Code',
@@ -131,7 +133,8 @@ export const orgaContent = {
     share: 'Teilen',
     shareTitle: 'Einladung zu Bookretreats',
     shareText: (code: string) => `Mit dem Code ${code} kommst du in den Kreis:`,
-    copyCode: 'Code kopieren',
+    /** The quiet button beside "Teilen": it copies the code. */
+    copyCode: 'Kopieren',
     copied: 'Kopiert.',
     linkCopied: 'Link kopiert.',
     copyFailed: 'Kopieren hat nicht geklappt. Halte den Code gedrückt, um ihn zu markieren.',
