@@ -57,6 +57,10 @@ export const shell = {
     top: 'Top 3',
     about: 'Über mich',
     settings: 'Einstellungen',
+    /** The group at the end of Mein Profil: Einstellungen and the theme. */
+    account: 'Konto',
+    /** The theme switch (utils/theme.ts): on is Blau, Bookretreats' own colours; off is Papier. */
+    themeBlau: 'Blaues Theme',
     /** An admin who hid her profile from members (Einstellungen): a quiet line under the head. */
     hidden: 'Für Mitglieder ausgeblendet',
     incomplete: {

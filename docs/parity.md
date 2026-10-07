@@ -168,9 +168,10 @@ Layout, top to bottom:
 Map style (`assets/map/style.json`, derived from OpenFreeMap's Positron): land `surface`, water and rivers
 `mapWater`, state borders `outline` at 50 %, country borders `outline`, roads only from zoom 9 (motorways and
 main roads `surfaceHigh`, minor roads from 12 `surfaceContainer`), place names (cities from 4, towns from 7,
-villages from 10) in Poppins, `inkMuted` with a `surface` halo, German names where OSM has them. No POIs, no
+villages from 10) in Geist, `inkMuted` with a `surface` halo, German names where OSM has them. No POIs, no
 icons, no buildings, no country names, no water names. Colours are design-token names in the file and become the
-tokens' values at runtime; the label fonts are the app's own Poppins files (MapLibre `font-faces`).
+tokens' values at runtime (the theme's: Papier or Blau, read when the map is made); the label fonts are the app's
+own Geist files (MapLibre `font-faces`).
 A place name never lies under a face or a cluster, not even in part: where it would, it is left out, and it comes
 back as soon as the face has moved away (another zoom folds the faces differently, the filter takes it off). On web
 every marker also stands on the map as an invisible 48 px obstacle (a GeoJSON point under a transparent icon in a
@@ -234,7 +235,7 @@ IDs: `karte.canvas`, `karte.marker` (each other member, `data-member-id`), `kart
 `karte.empty`, `karte.error`, `karte.retry`, `karte.attribution`; locked: `locked.karte`, `locked.missing`,
 `locked.finish`
 Native note: MapLibre Native with the same style file (resolve the `@token` colours from the generated tokens,
-Poppins as a bundled font); the markers are native views (SwiftUI annotations) clustered by the same rule.
+Geist as a bundled font); the markers are native views (SwiftUI annotations) clustered by the same rule.
 Flow: `web/e2e/map.spec.ts` (faces and attribution, the weekend filter, a face opens the sheet and a request goes out); locked: `web/e2e/shell.spec.ts`; clusters, the filter, the obstacles under the faces: `web/tests/map-helpers.test.ts`; a failed load, being alone: `web/tests/map-store.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -698,7 +699,7 @@ Flow: `web/e2e/safety.spec.ts` ("Freigeben" asks first); a refused one: `web/tes
 ### Mein Profil  (web: `app/pages/profil/index.vue`, `components/profile/*`)
 Purpose: her own profile in the "Kacheln" layout (docs/DESIGN.md §7). The body is one component
 (`ProfileBody`, prop `layout`: `kacheln`, or the documented alternative `offen`) that the map's profile sheet
-draws with someone else's facts; the head, "Bearbeiten" and the settings row belong to this screen.
+draws with someone else's facts; the head, "Bearbeiten" and the Konto group belong to this screen.
 States: complete · incomplete (what she has so far) · profile could not be loaded
 Content, in order (tiles are left out when there is nothing in them):
 - head: photo, or her initials on the warm fill picked from her id (`initialsAvatar`); name in Lora italic;
@@ -720,7 +721,10 @@ Content, in order (tiles are left out when there is nothing in them):
 - Über mich: the emphasised callout (serif quote, accent bar)
 - "Mehr über dich", the rest: Lesesprache beside Lieblings-Emojis, Drink der Wahl beside Hobbys, "Online" with her
   Instagram (link) and Goodreads/READO and under them, lock icon, "Nur für Mitglieder, mit denen du verbunden bist."
-- Einstellungen: a row tile → `/profil/einstellungen`
+- Konto (eyebrow, then one group of rows, layout C): "Einstellungen" (gear, chevron) → `/profil/einstellungen`;
+  "Blaues Theme" (drop, a switch row): on is the Blau theme, off is Papier (the default). The theme is a setting of
+  this device (local storage `bookretreats.theme`, never the database, kept through sign-out), switches at once
+  without a reload, and is on the page before the first paint on the next start. Only colours change, never layout.
 Edge cases: no name yet → "Dein Name fehlt noch"; no photo → initials; profile fails to load → "Dein Profil konnte nicht geladen
 werden. Bitte versuch es noch einmal." with "Erneut laden"
 - after an edit (see Profil bearbeiten), under the head: a refused edit → the database's sentence in an error banner
@@ -730,7 +734,7 @@ werden. Bitte versuch es noch einmal." with "Erneut laden"
   `inkMuted`) above the tiles; both only for a complete profile.
 IDs: `profile.name`, `profile.meta`, `profile.photo`, `profile.initials`, `profile.edit`, `profile.unfinished`,
 `profile.finish`, `profile.weekends`, `profile.weekendCount`, `profile.weekendsHost` (the host's line), `profile.genres` (the tile), `profile.genre` (each line), `profile.hate`, `profile.top`,
-`profile.about`, `profile.settings`, `profile.error`, `profile.retry`,
+`profile.about`, `profile.settings`, `profile.theme` (the switch row, `role=switch`, `aria-checked`), `profile.error`, `profile.retry`,
 `profile.refusal` (the block), `profile.refusalSentence`, `profile.refusalGo`, `profile.refusalDismiss`,
 `profile.saving`, `profile.hidden`, the "Mehr über dich" IDs of the sheet and `profile.onlineNote`
 Flow: `web/e2e/shell.spec.ts`, `web/e2e/edit-optimistic.spec.ts`, `web/e2e/host.spec.ts`, `web/e2e/hidden.spec.ts`; "Mehr über dich" and its checks: `web/tests/more.test.ts`, `web/tests/profile.test.ts`; a refused edit: `web/tests/save-queue.test.ts`

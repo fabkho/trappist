@@ -26,6 +26,11 @@ behavior explicit and its layers clean.
 - Colors, spacing, radii, type: only Tailwind utilities from the generated theme (`bg-surface`,
   `px-md`, `rounded-pill`, `text-caption`). Never hex values or arbitrary px in components. Tokens come
   from `design/tokens.json` (`cd design && pnpm tokens`); never edit `tokens.generated.css`.
+- Shared UI (layout C): the `Ui*` components, composables and utilities of `layers/ui` (Libellus'
+  design system as a Nuxt layer). Read `layers/ui/README.md` first: the layer imports nothing from
+  the app, reads tokens only as CSS variables, and every change against Libellus is listed there.
+  Two colour themes (Papier, Blau) on `html[data-theme]` (`utils/theme.ts`); never style per theme
+  in a component.
 - Accessible primitives from Reka UI for dialogs, menus, comboboxes.
 - Every interactive element gets `data-testid="<screen>.<element>"`.
 - Copy is German, "du" form, in one module.

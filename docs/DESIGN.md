@@ -12,6 +12,15 @@ Lineage: structure and rhythm from `betterreads` (iOS-native chrome, 8pt grid, s
 palette, typography and ornaments from the bookretreats fair flyer, so the app feels like the
 retreats. Deliberately **less glass, fewer layers, fewer effects** than betterreads.
 
+> **Moving to layout C (port plan, docs/design-variants on the prototype branch).** Since step 2
+> the colours, type and shared components are Libellus' design system: `design/tokens.json` (two
+> colour themes, **Papier** — the default — and **Blau**, Bookretreats' own palette; only colours
+> change between them), Geist / Geist Mono / Newsreader instead of Poppins / Lora, and the shared
+> UI layer `web/layers/ui` (its README is the contract and the list of `Ui*` components). Screens
+> not ported yet keep their structure and wear the new colours and type through the legacy role
+> names in tokens.json. This guideline is rewritten for layout C in step 8; where it disagrees
+> with tokens.json or the layer's README, those win.
+
 ## 1. Principles
 
 1. **Faces first.** Avatars and names are the most important pixels on every screen. Chrome recedes.

@@ -1,39 +1,34 @@
 @import 'tailwindcss';
 @import './tokens.generated.css';
+/* Latin subset only, and only the weights the design uses: covers German (äöüß) and keeps the
+   precache small. The families are tokens; `--font-sans|mono|serif` come out of
+   tokens.generated.css (docs/DESIGN.md §3).
+   Geist: 300 large figures, 400 text, 500 titles and buttons, 600 sheet titles.
+   Geist Mono: 400 meta lines, 500 eyebrows.
+   Newsreader: what people write and book titles, 400 and 500, upright and italic (a member's
+   name is set in its italic). The three most used are preloaded (nuxt.config.ts). */
+@import '@fontsource/geist/latin-300.css';
+@import '@fontsource/geist/latin-400.css';
+@import '@fontsource/geist/latin-500.css';
+@import '@fontsource/geist/latin-600.css';
+@import '@fontsource/geist-mono/latin-400.css';
+@import '@fontsource/geist-mono/latin-500.css';
+@import '@fontsource/newsreader/latin-400.css';
+@import '@fontsource/newsreader/latin-500.css';
+@import '@fontsource/newsreader/latin-400-italic.css';
+@import '@fontsource/newsreader/latin-500-italic.css';
 
-/* Latin subset only: covers German (äöüß) and keeps the precache small.
-   Lora carries the italic names, titles and the quoted passage, Poppins
-   everything a member operates (docs/DESIGN.md §3). The families themselves are
-   tokens — `--font-serif` / `--font-sans` come out of tokens.generated.css. */
-@import '@fontsource/lora/latin-400.css';
-@import '@fontsource/lora/latin-400-italic.css';
-@import '@fontsource/lora/latin-500.css';
-@import '@fontsource/lora/latin-500-italic.css';
-@import '@fontsource/poppins/latin-400.css';
-@import '@fontsource/poppins/latin-500.css';
-@import '@fontsource/poppins/latin-600.css';
+/* The UI layer (layers/ui/README.md): Libellus' utilities (glass, edge, eyebrow, figures,
+   bar-top, float-bottom, skeleton, wave, arrive, …), base styles, keyframes and the global
+   Reduce Motion rule, resolved against this app's tokens. `@source` makes Tailwind read the
+   layer's components for the classes they use. */
+@import '../../../layers/ui/assets/css/ui.css';
+@source '../../../layers/ui';
 
 @theme {
-  /* Elevation, docs/DESIGN.md §4. Web-only for now; move into tokens.json if a
-     native app needs it. Tinted with the ink token, so the palette owns it. */
+  /* Legacy elevation (docs/DESIGN.md §4) for the screens not ported yet; the new ones use the
+     token shadows (`shadow-raised`, `shadow-float`, …). Tinted with the ink token, so each theme
+     owns it. Port-plan step 8 removes them. */
   --shadow-card: 0 4px 20px color-mix(in srgb, var(--color-ink) 6%, transparent);
   --shadow-chrome: 0 6px 24px color-mix(in srgb, var(--color-ink) 10%, transparent);
-}
-
-/* The notch and the home indicator are the device's, not the design system's:
-   one utility for the screen padding so no screen inlines env() itself. */
-@utility screen-inset {
-  padding-top: calc(env(safe-area-inset-top) + var(--spacing-lg));
-  padding-bottom: calc(env(safe-area-inset-bottom) + var(--spacing-lg));
-  padding-left: calc(env(safe-area-inset-left) + var(--spacing-screen));
-  padding-right: calc(env(safe-area-inset-right) + var(--spacing-screen));
-}
-
-@layer base {
-  html {
-    background: var(--color-surface);
-    color: var(--color-ink);
-    font-family: var(--font-sans);
-    -webkit-tap-highlight-color: transparent;
-  }
 }

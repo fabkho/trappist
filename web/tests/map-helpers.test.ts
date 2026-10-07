@@ -242,17 +242,17 @@ describe('the map style', () => {
 
   it('becomes a MapLibre style with the palette and the app fonts put in', () => {
     const colors = Object.fromEntries(Object.keys(MAP_TOKENS).map((t) => [t, tokenValue(t)!])) as MapColors
-    const themed = themeStyle(style, colors, { 'Poppins Regular': '/r.woff2', 'Poppins Medium': '/m.woff2' })
+    const themed = themeStyle(style, colors, { 'Geist Regular': '/r.woff2', 'Geist Medium': '/m.woff2' })
     expect(tokenRefs(themed)).toEqual([])
     expect(themed.layers[0]).toMatchObject({ paint: { 'background-color': tokenValue('surface') } })
-    expect(themed['font-faces']).toEqual({ 'Poppins Regular': '/r.woff2', 'Poppins Medium': '/m.woff2' })
+    expect(themed['font-faces']).toEqual({ 'Geist Regular': '/r.woff2', 'Geist Medium': '/m.woff2' })
     // The source stays OpenFreeMap's, keyless.
     expect(themed.sources.openmaptiles).toEqual({ type: 'vector', url: 'https://tiles.openfreemap.org/planet' })
   })
 
   it('refuses a token the palette does not have', () => {
     const colors = Object.fromEntries(Object.keys(MAP_TOKENS).map((t) => [t, '#000'])) as MapColors
-    expect(() => themeStyle({ paint: { x: '@hotPink' } }, colors, { 'Poppins Regular': '', 'Poppins Medium': '' })).toThrow(
+    expect(() => themeStyle({ paint: { x: '@hotPink' } }, colors, { 'Geist Regular': '', 'Geist Medium': '' })).toThrow(
       /unknown token: @hotPink/,
     )
   })

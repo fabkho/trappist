@@ -4,6 +4,7 @@ import { shell } from '~/copy/shell'
 import { wizardCopy } from '~/copy/wizard'
 import { ageFrom } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
+import { useThemeStore } from '~/stores/theme'
 import { useWizardStore } from '~/stores/wizard'
 
 definePageMeta({ layout: 'tabs', pageTransition: { name: 'tab', mode: 'out-in' } })
@@ -34,6 +35,13 @@ const meta = computed(() => {
 })
 
 const genres = computed(() => genreNames(p.value?.genres ?? [], p.value?.genreOther))
+
+// The theme switch: on is Blau, off is Papier (stores/theme.ts keeps it on this device).
+const theme = useThemeStore()
+const blau = computed({
+  get: () => theme.theme === 'blau',
+  set: (on: boolean) => theme.set(on ? 'blau' : 'papier'),
+})
 </script>
 
 <template>
@@ -113,19 +121,18 @@ const genres = computed(() => genreNames(p.value?.genres ?? [], p.value?.genreOt
         own
       />
 
-      <NuxtLink
-        to="/profil/einstellungen"
-        class="block rounded-xl focus-visible:outline-2 focus-visible:outline-accent"
-        data-testid="profile.settings"
-      >
-        <AppTile flush>
-          <span class="flex min-h-(--size-row-min) items-center gap-md px-card">
-            <span class="text-ink-muted"><ShellIcon name="gear" /></span>
-            <span class="flex-1 text-body text-ink">{{ shell.profile.settings }}</span>
-            <span class="text-ink-faint"><ShellIcon name="chevronRight" size="sm" /></span>
-          </span>
-        </AppTile>
-      </NuxtLink>
+      <!-- The account at the end, as Libellus keeps it (layout C): Einstellungen, and the theme as
+           Libellus' Dark mode row: Papier (Libellus' light) or Blau (Bookretreats' own colours).
+           Only colours change, never the layout (utils/theme.ts). -->
+      <section class="mt-sm" aria-labelledby="profile-account">
+        <div class="flex h-(--size-touch) items-center">
+          <h2 id="profile-account" class="eyebrow">{{ shell.profile.account }}</h2>
+        </div>
+        <UiRowGroup>
+          <UiRow to="/profil/einstellungen" icon="gear" :label="shell.profile.settings" chevron data-testid="profile.settings" />
+          <UiSwitchRow v-model="blau" icon="drop" :label="shell.profile.themeBlau" testid="profile.theme" />
+        </UiRowGroup>
+      </section>
     </div>
 
     <div v-else class="flex flex-col gap-md">
