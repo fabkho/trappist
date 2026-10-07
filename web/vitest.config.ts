@@ -38,6 +38,8 @@ export default defineConfig({
           name: 'unit',
           include: unitFiles,
           environment: 'node',
+          // `pnpm test` runs this project first, then `stack` (they differ in workers).
+          sequence: { groupOrder: 0 },
         },
       },
       {
@@ -46,11 +48,17 @@ export default defineConfig({
           name: 'stack',
           include: stackFiles,
           environment: 'node',
+          sequence: { groupOrder: 1 },
           globalSetup: ['./tests/support/global-setup.ts'],
           // Every test talks to one shared stack and one shared mailbox, and GoTrue
           // rate-limits sign-ins per IP. Running the files in sequence keeps the
           // suite well under those limits and the failures readable.
           fileParallelism: false,
+          // One module graph for all files instead of one per file: the stores, the
+          // data layer and supabase-js are imported once (locally 63 → 48 s, a sixth
+          // of the CPU). Safe because every file builds its own clients and Pinia
+          // (tests/support/nuxt.ts) and nothing keeps state at module level.
+          isolate: false,
           // Mail delivery and a handful of round trips per test; the default 5s is
           // tight on a cold stack.
           testTimeout: 30_000,
