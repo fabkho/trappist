@@ -23,6 +23,10 @@ import { ANSWER, BURST, CUE, ROLL, createMotion, discAt, funkelnTokens, sparkFra
 // The sheet places the area: it is the footer fixed at the bottom of the
 // screen (MemberSheet.vue), positioned absolutely, which is what the sentence
 // and the sparks are placed against.
+//
+// Layout C: the area stands on the sheet's own surface under a hairline, and the
+// one action of a sheet is ink on the room (Libellus' primary), not the lamp: the
+// "accent" of Funkeln below is drawn in ink. The motion is untouched.
 const store = useMemberStore()
 
 type Layer = 'loading' | 'none' | 'requested' | 'withdraw' | 'incoming' | 'connected'
@@ -328,7 +332,7 @@ onBeforeUnmount(() => motion.clear())
 <template>
   <div
     ref="root"
-    class="member-connect border-t-(length:--stroke-hairline) border-outline/50 bg-surface px-screen pt-md"
+    class="member-connect border-t-(length:--stroke-hairline) border-hairline bg-surface-sheet px-screen pt-md"
     role="group"
     :aria-label="member.connect.area"
     data-testid="member.actions"
@@ -349,7 +353,7 @@ onBeforeUnmount(() => motion.clear())
     <div class="grid">
       <!-- Not read yet: a quiet pill of the same height. -->
       <div class="member-layer" :data-active="layer === 'loading' || undefined" :inert="layer !== 'loading'" aria-hidden="true">
-        <div class="h-(--size-button) rounded-pill bg-surface-container" data-testid="member.connectLoading" />
+        <UiSkeleton class="h-(--size-button) rounded-pill" data-testid="member.connectLoading" />
       </div>
 
       <!-- none · requested · connected: one pill, and the line under it -->
@@ -359,9 +363,9 @@ onBeforeUnmount(() => motion.clear())
           class="funkeln-pill relative isolate h-(--size-button) overflow-hidden rounded-pill text-label font-medium whitespace-nowrap select-none"
           :data-look="look"
         >
-          <span class="absolute inset-0 bg-surface-high" aria-hidden="true" />
-          <span ref="disc" class="funkeln-disc bg-accent" aria-hidden="true" />
-          <span ref="labelNone" class="funkeln-label funkeln-label-none text-on-accent" aria-hidden="true">
+          <span class="absolute inset-0 bg-fill-strong" aria-hidden="true" />
+          <span ref="disc" class="funkeln-disc bg-ink" aria-hidden="true" />
+          <span ref="labelNone" class="funkeln-label funkeln-label-none text-on-ink" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 20.2s-7.6-4.4-7.6-10.1A4.3 4.3 0 0 1 12 7.5a4.3 4.3 0 0 1 7.6 2.6c0 5.7-7.6 10.1-7.6 10.1Z" />
             </svg>
@@ -370,7 +374,7 @@ onBeforeUnmount(() => motion.clear())
           <span ref="labelRequested" class="funkeln-label funkeln-label-requested text-ink-faint" aria-hidden="true">
             {{ member.connect.requested }}
           </span>
-          <span ref="labelConnected" class="funkeln-label funkeln-label-connected text-on-accent" aria-hidden="true">
+          <span ref="labelConnected" class="funkeln-label funkeln-label-connected text-on-ink" aria-hidden="true">
             {{ member.connect.message }}
           </span>
           <button
@@ -408,12 +412,12 @@ onBeforeUnmount(() => motion.clear())
       <!-- the question before taking it back -->
       <div class="member-layer" :data-active="layer === 'withdraw' || undefined" :inert="layer !== 'withdraw'" role="group" :aria-label="member.connect.withdrawAsk">
         <div class="flex items-center gap-sm">
-          <AppButton tone="secondary" :block="false" class="flex-1" data-testid="member.withdrawKeep" @click="store.keepRequest()">
+          <UiButton tone="secondary" class="flex-1" data-testid="member.withdrawKeep" @click="store.keepRequest()">
             {{ member.connect.withdrawKeep }}
-          </AppButton>
-          <AppButton tone="destructive" :block="false" class="flex-1" data-testid="member.withdrawConfirm" @click="store.withdraw()">
+          </UiButton>
+          <UiButton tone="danger" class="flex-1" data-testid="member.withdrawConfirm" @click="store.withdraw()">
             {{ member.connect.withdraw }}
-          </AppButton>
+          </UiButton>
         </div>
         <p class="mt-sm text-center text-caption text-ink-faint" data-testid="member.withdrawAsk">
           {{ member.connect.withdrawAsk }}
@@ -423,12 +427,12 @@ onBeforeUnmount(() => motion.clear())
       <!-- incoming -->
       <div class="member-layer" :data-active="layer === 'incoming' || undefined" :inert="layer !== 'incoming'" @pointerdown.capture="touch">
         <div class="flex items-center gap-sm">
-          <AppButton :block="false" class="flex-2" data-testid="member.accept" @click="accept">
+          <UiButton class="flex-2" data-testid="member.accept" @click="accept">
             {{ member.connect.accept }}
-          </AppButton>
-          <AppButton tone="tertiary" :block="false" class="flex-1" data-testid="member.decline" @click="store.respond(false)">
+          </UiButton>
+          <UiButton tone="secondary" class="flex-1" data-testid="member.decline" @click="store.respond(false)">
             {{ member.connect.decline }}
-          </AppButton>
+          </UiButton>
         </div>
       </div>
     </div>
@@ -438,7 +442,7 @@ onBeforeUnmount(() => motion.clear())
       <span v-for="f in sparks" :key="f.id" class="funkeln-fly" :data-spark="f.id" data-testid="member.spark">
         <span
           class="funkeln-spark"
-          :class="f.spark.soft ? 'text-accent-soft' : 'text-accent'"
+          :class="f.spark.soft ? 'text-fill-strong' : 'text-ink'"
           :style="{ '--spark': `${f.spark.size}px` }"
         >
           <SparkleMark :size="f.spark.size" />

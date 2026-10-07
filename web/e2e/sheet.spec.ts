@@ -105,12 +105,14 @@ test('the sheet opens from ?mitglied= with her tiles, never a phone number, and 
   await expect(page.getByTestId('member.meta')).toHaveText(`${age} · Hamburg`)
   await expect(page.getByTestId('profile.initials')).toHaveText('CW')
 
-  // The same body as Mein Profil, in tiles.
+  // The same head and body as Mein Profil: her words, the facts, her books on one shelf, Nicht meins;
+  // and what the two share (`shared_with()`), which her own profile never shows.
+  await expect(page.getByTestId('profile.about')).toContainText('Lese am liebsten an der Elbe')
   await expect(page.getByTestId('profile.weekends')).toContainText('Meeresrauschen und Marguerite Duras')
   await expect(page.getByTestId('profile.genres')).toContainText('Literarische Fiktion')
+  await expect(page.getByTestId('profile.books')).toContainText('Middlemarch')
   await expect(page.getByTestId('profile.hate')).toContainText('Ulysses')
-  await expect(page.getByTestId('profile.top')).toContainText('Middlemarch')
-  await expect(page.getByTestId('profile.about')).toContainText('Lese am liebsten an der Elbe')
+  await expect(page.getByTestId('profile.shared')).toContainText('Was euch verbindet')
 
   // Opens at medium; nothing of her account or a phone number is in it.
   await expect(sheet).toHaveAttribute('data-detent', 'medium')

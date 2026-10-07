@@ -10,9 +10,12 @@ import { useWizardStore } from '~/stores/wizard'
 definePageMeta({ layout: 'tabs' })
 useHead({ title: shell.profile.heading })
 
-// Mein Profil, "Kacheln" (docs/DESIGN.md §7). Her weekends come with the profile
-// (the ones her invite codes and the Orga gave her). The host's weekends part is
-// one line instead (she is at every weekend).
+// Mein Profil (layout C): a tab of its own (no avatar in a header), Libellus' Profile. The
+// head of the owner's option 4 (ProfileHead: her face, name, age · town, her emojis, her
+// words), the same body the member sheet draws (ProfileBody: the facts, her books on one
+// shelf, her screens, Nicht meins), and at the end the account the way Libellus keeps it:
+// Bearbeiten, Einstellungen and the theme. Her weekends come with the profile (the ones her
+// invite codes and the Orga gave her); the host's are one line (she is at every weekend).
 const store = useProfileStore()
 const p = computed(() => store.profile)
 
@@ -26,6 +29,7 @@ const saving = computed(() => (p.value?.isComplete && wizard.offline ? wizardCop
 
 const weekendTitles = computed(() => (p.value?.weekends ?? []).map((w) => w.title))
 
+/** The one mono line under her name: her age, her town. */
 const meta = computed(() => {
   const parts = [
     p.value?.birthDate ? String(ageFrom(p.value.birthDate)) : null,
@@ -46,100 +50,105 @@ const blau = computed({
 
 <template>
   <div>
-    <h1 class="sr-only">{{ shell.profile.heading }}</h1>
-
-    <div v-if="p" class="flex flex-col gap-sm">
-      <ProfileHead
-        :member-id="p.id"
-        :name="p.name"
-        :photo="p.avatarUrl"
-        :meta="meta"
-        :edit-to="p.isComplete ? '/profil/bearbeiten' : undefined"
-      />
-
-      <!-- An admin who hid her profile (Einstellungen): members do not see her. -->
-      <NuxtLink
-        v-if="p.isHidden"
-        to="/profil/einstellungen"
-        class="inline-flex min-h-(--size-touch) items-center gap-xs self-center rounded-pill px-md text-caption text-ink-muted focus-visible:outline-2 focus-visible:outline-accent"
-        data-testid="profile.hidden"
-      >
-        <SettingsIcon name="eyeOff" size="sm" />
-        {{ shell.profile.hidden }}
-      </NuxtLink>
-
-      <div v-if="refusal" class="flex flex-col gap-xs" data-testid="profile.refusal">
-        <ErrorBanner data-testid="profile.refusalSentence">{{ refusal.error }}</ErrorBanner>
-        <div class="flex items-center gap-md">
+    <div v-if="p" class="flex flex-col">
+      <!-- The head (the owner's option 4): her face, name, age · town, her emojis, her words. A tab
+           page owns its top (layouts/tabs.vue): the head clears the status bar itself. -->
+      <section class="bar-top px-md" data-testid="profile.head">
+        <ProfileHead
+          :member-id="p.id"
+          :name="p.name ?? shell.profile.unnamed"
+          :photo="p.avatarUrl"
+          :meta="meta"
+          :emojis="p.more?.emojis ?? []"
+          :about="p.bio"
+          heading="h1"
+          testid="profile"
+        >
+          <!-- An admin who hid her profile (Einstellungen): members do not see her. -->
           <NuxtLink
-            :to="`/profil/bearbeiten/${refusal.step}`"
-            class="inline-flex min-h-(--size-touch) items-center text-body text-accent focus-visible:outline-2 focus-visible:outline-accent"
-            data-testid="profile.refusalGo"
+            v-if="p.isHidden"
+            to="/profil/einstellungen"
+            class="mt-xs inline-flex min-h-(--size-touch) items-center gap-xs text-caption text-ink-faint"
+            data-testid="profile.hidden"
           >
-            {{ wizardCopy.saving.refusedGo(wizardCopy.edit.sections[refusal.step]) }}
+            <UiIcon name="eyeOff" :size="15" />
+            {{ shell.profile.hidden }}
           </NuxtLink>
-          <button
-            type="button"
-            class="inline-flex min-h-(--size-touch) items-center text-body text-ink-muted focus-visible:outline-2 focus-visible:outline-accent"
-            data-testid="profile.refusalDismiss"
-            @click="wizard.dismissRefusal(refusal.step)"
-          >
-            {{ shell.profile.refusedDismiss }}
-          </button>
-        </div>
-      </div>
-
-      <p
-        v-if="saving"
-        class="text-center text-caption text-ink-muted"
-        role="status"
-        data-testid="profile.saving"
-      >
-        {{ saving }}
-      </p>
-
-      <AppTile v-if="!p.isComplete" tone="accent" data-testid="profile.unfinished">
-        <h2 class="font-serif text-heading font-medium italic">{{ shell.profile.incomplete.title }}</h2>
-        <p class="mt-xs text-body text-on-accent-soft">{{ shell.profile.incomplete.text }}</p>
-        <div class="mt-md">
-          <AppButton data-testid="profile.finish" @click="navigateTo('/profil/assistent')">
-            {{ shell.locked.finish }}
-          </AppButton>
-        </div>
-      </AppTile>
-
-      <ProfileBody
-        layout="kacheln"
-        :weekends="weekendTitles"
-        :host="p.isHost"
-        :genres="genres"
-        :hate="p.hateBooks"
-        :top="p.topBooks"
-        :about="p.bio"
-        :more="p.more"
-        :handles="p.handles"
-        own
-      />
-
-      <!-- The account at the end, as Libellus keeps it (layout C): Einstellungen, and the theme as
-           Libellus' Dark mode row: Papier (Libellus' light) or Blau (Bookretreats' own colours).
-           Only colours change, never the layout (utils/theme.ts). -->
-      <section class="mt-sm" aria-labelledby="profile-account">
-        <div class="flex h-(--size-touch) items-center">
-          <h2 id="profile-account" class="eyebrow">{{ shell.profile.account }}</h2>
-        </div>
-        <UiRowGroup>
-          <UiRow to="/profil/einstellungen" icon="gear" :label="shell.profile.settings" chevron data-testid="profile.settings" />
-          <UiSwitchRow v-model="blau" icon="drop" :label="shell.profile.themeBlau" testid="profile.theme" />
-        </UiRowGroup>
+        </ProfileHead>
       </section>
+
+      <div class="flex flex-col gap-xl pt-xl">
+        <div v-if="refusal" class="flex flex-col gap-xs" data-testid="profile.refusal">
+          <ErrorBanner data-testid="profile.refusalSentence">{{ refusal.error }}</ErrorBanner>
+          <div class="flex items-center gap-md">
+            <NuxtLink
+              :to="`/profil/bearbeiten/${refusal.step}`"
+              class="inline-flex min-h-(--size-touch) items-center text-body text-accent-ink"
+              data-testid="profile.refusalGo"
+            >
+              {{ wizardCopy.saving.refusedGo(wizardCopy.edit.sections[refusal.step]) }}
+            </NuxtLink>
+            <button
+              type="button"
+              class="inline-flex min-h-(--size-touch) items-center text-body text-ink-muted"
+              data-testid="profile.refusalDismiss"
+              @click="wizard.dismissRefusal(refusal.step)"
+            >
+              {{ shell.profile.refusedDismiss }}
+            </button>
+          </div>
+        </div>
+
+        <p v-if="saving" class="text-center text-caption text-ink-muted" role="status" data-testid="profile.saving">
+          {{ saving }}
+        </p>
+
+        <section
+          v-if="!p.isComplete"
+          class="flex flex-col items-start gap-ms rounded-lg bg-surface-raised p-inset shadow-raised edge-faint"
+          data-testid="profile.unfinished"
+        >
+          <h2 class="book-title text-callout">{{ shell.profile.incomplete.title }}</h2>
+          <p class="text-subhead text-ink-muted">{{ shell.profile.incomplete.text }}</p>
+          <UiButton size="md" data-testid="profile.finish" @click="navigateTo('/profil/assistent')">
+            {{ shell.locked.finish }}
+          </UiButton>
+        </section>
+
+        <ProfileBody
+          :weekends="weekendTitles"
+          :host="p.isHost"
+          :genres="genres"
+          :hate="p.hateBooks"
+          :top="p.topBooks"
+          :about="p.bio"
+          :more="p.more"
+          :handles="p.handles"
+          own
+          with-head
+        />
+
+        <!-- The account at the end, as Libellus keeps it: Bearbeiten, Einstellungen, and the theme as
+             Libellus' Dark mode row: Papier (Libellus' light) or Blau (Bookretreats' own colours).
+             Only colours change, never the layout (utils/theme.ts). -->
+        <section aria-labelledby="profile-account">
+          <div class="flex h-(--size-touch) items-center">
+            <h2 id="profile-account" class="eyebrow">{{ shell.profile.account }}</h2>
+          </div>
+          <UiRowGroup>
+            <UiRow v-if="p.isComplete" to="/profil/bearbeiten" icon="pencil" :label="shell.profile.edit" chevron data-testid="profile.edit" />
+            <UiRow to="/profil/einstellungen" icon="gear" :label="shell.profile.settings" chevron data-testid="profile.settings" />
+            <UiSwitchRow v-model="blau" icon="drop" :label="shell.profile.themeBlau" testid="profile.theme" />
+          </UiRowGroup>
+        </section>
+      </div>
     </div>
 
-    <div v-else class="flex flex-col gap-md">
+    <div v-else class="flex flex-col gap-md pt-xl">
       <ErrorBanner data-testid="profile.error">{{ shell.loadFailed.banner }}</ErrorBanner>
-      <AppButton tone="secondary" data-testid="profile.retry" @click="store.load()">
+      <UiButton tone="secondary" size="md" data-testid="profile.retry" @click="store.load()">
         {{ shell.loadFailed.retry }}
-      </AppButton>
+      </UiButton>
     </div>
   </div>
 </template>

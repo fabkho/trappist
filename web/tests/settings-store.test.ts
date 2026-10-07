@@ -103,3 +103,44 @@ describe('"Für Mitglieder sichtbar"', () => {
     expect(settings.hidden).toBe(false)
   })
 })
+
+describe('„In Vorschlägen erscheinen“', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    closeApp()
+  })
+
+  const stored = async (m: Member) =>
+    (await sql<{ in_suggestions: boolean }>('select in_suggestions from public.accounts where id = $1', [m.id]))[0]!.in_suggestions
+
+  it('starts on, and switches off and on again when the database takes it', async () => {
+    const ida = await signUpMember('Ida Vorschlag')
+    const settings = settingsFor(ida)
+    await settings.loadInSuggestions()
+    expect(settings.inSuggestions).toBe(true)
+
+    const saving = settings.setInSuggestions(false)
+    expect(settings.inSuggestions).toBe(false)
+    await saving
+    expect(settings.inSuggestionsError).toBeNull()
+    expect(await stored(ida)).toBe(false)
+
+    await settings.setInSuggestions(true)
+    expect(settings.inSuggestions).toBe(true)
+    expect(await stored(ida)).toBe(true)
+  })
+
+  it('that cannot be saved goes back and says so, and the database still has it on', async () => {
+    const ida = await signUpMember('Ida Ohne Netz')
+    const settings = settingsFor(ida)
+    await settings.loadInSuggestions()
+
+    offline(ida)
+    const saving = settings.setInSuggestions(false)
+    expect(settings.inSuggestions).toBe(false)
+    await saving
+    expect(settings.inSuggestions).toBe(true)
+    expect(settings.inSuggestionsError).toBe('„In Vorschlägen erscheinen“ konnte nicht gespeichert werden. Bitte versuch es noch einmal.')
+    expect(await stored(ida)).toBe(true)
+  })
+})

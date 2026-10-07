@@ -1,26 +1,29 @@
 <script setup lang="ts">
-import type { Book } from '~/data/profile'
-import type { Handles, MoreAboutMe } from '~/data/more'
 import { shell } from '~/copy/shell'
+import { drinkNames, hobbyNames, moreCopy } from '~/copy/more'
+import type { Reason } from '~/data/matching'
+import { instagramUrl, type Handles, type MoreAboutMe } from '~/data/more'
+import type { Book } from '~/data/profile'
 
-// The parts of a profile — Wochenenden, Lieblingsgenres, Nicht meins, Top 3,
-// "Mehr über dich" (SuB-Leichen, Serien & Filme; after Über mich: Lesesprache,
-// Emojis, Drink, Hobbys, Online), Über mich — drawn from plain facts, so "Mein Profil" and the map's profile
-// sheet render the very same body (docs/DESIGN.md §7). It knows nothing of who
-// is looking: the head, the actions and the frame belong to the screen.
+// The body of a profile (layout C, the owner's option 4 of layout-sketches/c-profil), under
+// ProfileHead on Mein Profil and the member sheet, alone in the Orga's member detail:
 //
-// - `kacheln` (decided): the Inbox's Bento tiles.
-// - `offen`: the documented alternative — no containers, hairlines and
-//   whitespace group. Kept switchable with this one prop, not the default.
+// - a facts sheet, as Libellus' book page lists a book's facts: what she reads, drinks, does,
+//   where she was, where to find her (the handles only where the viewer may see them:
+//   herself, a connected member, the Orga);
+// - „Was euch verbindet“ (ProfileShared), when the screen passes `shared` (the sheet only);
+// - her books on one shelf, „Ihre / Deine Bücher“: the Top 3 first, then the SuB, each
+//   labelled under its title;
+// - Serien & Filme as posters; Nicht meins as quiet rows.
 //
-// A part with nothing in it is left out, which is how an unfinished profile
-// shows "what she has so far"; a finished one always has the required parts.
-// The host (Gastgeberin) picks no weekends: she is at all of them, so her
-// weekends part is one line instead of the chips (any she picked before are
-// not shown).
+// No counts (the owner: which books and weekends, not how many), and nothing is said twice:
+// with `withHead` her emojis and her words stand in the head above, so the body leaves them
+// out; without a head (the Orga's member detail) it shows them first. A part with nothing in
+// it is left out. The host picks no weekends: „Dabei“ says she is at all of them.
+// `layout` is the old Kacheln / Offen switch, kept for callers and ignored.
 const props = withDefaults(
   defineProps<{
-    /** Titles of her weekends; the count is their number. Ignored for the host. */
+    /** Titles of her weekends. Ignored for the host. */
     weekends: string[]
     /** She is the host: "Bei allen Wochenenden dabei, als Gastgeberin" instead of her weekends. */
     host?: boolean
@@ -33,119 +36,222 @@ const props = withDefaults(
     more?: MoreAboutMe | null
     /** Instagram and Goodreads/READO, only where the viewer may see them (connected, herself, the Orga). */
     handles?: Handles | null
-    /** Her own profile: the handles say who else sees them. */
+    /** Her own profile: „Deine Bücher“, the way to fill up the Top 3, who else sees the handles. */
     own?: boolean
+    /** ProfileHead stands above and carries her emojis and her words. */
+    withHead?: boolean
+    /** „Was euch verbindet“ (`sharedWith()`): undefined or null shows no card, [] the quiet sentence. */
+    shared?: readonly Reason[] | null
     layout?: 'kacheln' | 'offen'
   }>(),
-  { layout: 'kacheln', host: false, more: null, handles: null, own: false },
+  { host: false, more: null, handles: null, own: false, withHead: false, shared: null, layout: 'kacheln' },
 )
 
-const hasPair = computed(() => props.genres.length > 0 || props.hate.length > 0)
+const facts = shell.profile.facts
+const sub = computed(() => props.more?.subBooks ?? [])
+const screens = computed(() => props.more?.screens ?? [])
+const posters = computed(() => props.more?.screenCovers ?? [])
+const hobbies = computed(() => (props.more ? hobbyNames(props.more) : []))
+const drinks = computed(() => (props.more ? drinkNames(props.more) : []))
+const language = computed(() => (props.more?.readingLanguage ? facts.readsIn(props.more.readingLanguage) : null))
+const emojis = computed(() => (props.withHead ? [] : (props.more?.emojis ?? [])))
+const instagram = computed(() => props.handles?.instagram || null)
+const goodreads = computed(() => props.handles?.goodreads || null)
+const weekendsShown = computed(() => props.host || props.weekends.length > 0)
+const hasFacts = computed(
+  () =>
+    props.genres.length > 0 ||
+    !!language.value ||
+    drinks.value.length > 0 ||
+    hobbies.value.length > 0 ||
+    weekendsShown.value ||
+    !!instagram.value ||
+    !!goodreads.value,
+)
+/** Everything she named, for the shared book's cover. */
+const books = computed(() => [...props.top, ...sub.value, ...props.hate])
 </script>
 
 <template>
-  <!-- Kacheln -->
-  <div v-if="layout === 'kacheln'" class="flex flex-col gap-sm">
-    <AppTile v-if="host" data-testid="profile.weekends">
-      <SectionLabel>{{ shell.profile.weekends }}</SectionLabel>
-      <p class="mt-sm text-body text-ink-muted" data-testid="profile.weekendsHost">{{ shell.profile.weekendsHost }}</p>
-    </AppTile>
-    <AppTile v-else-if="weekends.length" data-testid="profile.weekends">
-      <div class="flex items-center gap-sm">
-        <SectionLabel class="min-w-0 flex-1">{{ shell.profile.weekends }}</SectionLabel>
-        <span class="shrink-0 text-caption tabular-nums text-ink-faint" data-testid="profile.weekendCount">
-          {{ weekends.length }}
-        </span>
-      </div>
-      <SparkleList class="mt-sm">
-        <SparkleItem v-for="title in weekends" :key="title">{{ title }}</SparkleItem>
-      </SparkleList>
-    </AppTile>
-
-    <div v-if="hasPair" class="grid gap-sm" :class="genres.length && hate.length ? 'grid-cols-2' : 'grid-cols-1'">
-      <AppTile v-if="genres.length" data-testid="profile.genres">
-        <SectionLabel>{{ shell.profile.genres }}</SectionLabel>
-        <SparkleList class="mt-sm">
-          <SparkleItem v-for="name in genres" :key="name" :compact="hate.length > 0" data-testid="profile.genre">{{ name }}</SparkleItem>
-        </SparkleList>
-      </AppTile>
-
-      <AppTile v-if="hate.length" data-testid="profile.hate">
-        <SectionLabel>{{ shell.profile.hate }}</SectionLabel>
-        <ul class="mt-sm flex list-none flex-col gap-xs p-0">
-          <li v-for="book in hate" :key="book.title" class="text-label text-ink-muted">
-            {{ book.title }}
-            <span v-if="book.author" class="block text-caption text-ink-faint">{{ book.author }}</span>
-          </li>
-        </ul>
-      </AppTile>
+  <div class="flex flex-col gap-xl">
+    <!-- Without a head above (the Orga): her emojis and her words first. -->
+    <div v-if="!withHead && (emojis.length || about)" class="flex flex-col gap-sm">
+      <p v-if="emojis.length" class="body-emojis" :aria-label="emojis.join(' ')" data-testid="profile.emojis">
+        <span v-for="emoji in emojis" :key="emoji" aria-hidden="true" data-testid="profile.emoji">{{ emoji }}</span>
+      </p>
+      <p v-if="about" class="body-quote text-callout text-ink" data-testid="profile.about">{{ about }}</p>
     </div>
 
-    <AppTile v-if="top.length" data-testid="profile.top">
-      <SectionLabel>{{ shell.profile.top }}</SectionLabel>
-      <SparkleList class="mt-sm">
-        <SparkleItem v-for="book in top" :key="book.title">
-          <span class="text-ink">{{ book.title }}</span>
-          <span v-if="book.author" class="text-ink-muted"> — {{ book.author }}</span>
-        </SparkleItem>
-      </SparkleList>
-    </AppTile>
+    <!-- The facts sheet: a mono label on the left, the value on the right, a hairline under each. -->
+    <div v-if="hasFacts" class="flex flex-col gap-sm">
+      <dl class="facts" data-testid="profile.facts">
+        <template v-if="genres.length || language">
+          <dt class="eyebrow">{{ facts.reads }}</dt>
+          <dd class="text-subhead text-ink" data-testid="profile.genres">
+            <template v-for="(name, index) in genres" :key="name">
+              <template v-if="index">, </template><span data-testid="profile.genre">{{ name }}</span>
+            </template>
+            <template v-if="language">
+              <template v-if="genres.length"> · </template><span data-testid="profile.readingLanguage">{{ language }}</span>
+            </template>
+          </dd>
+        </template>
+        <template v-if="drinks.length">
+          <dt class="eyebrow">{{ facts.drinks }}</dt>
+          <dd class="text-subhead text-ink" data-testid="profile.drinks">
+            <template v-for="(name, index) in drinks" :key="name">
+              <template v-if="index">, </template><span data-testid="profile.drink">{{ name }}</span>
+            </template>
+          </dd>
+        </template>
+        <template v-if="hobbies.length">
+          <dt class="eyebrow">{{ facts.hobbies }}</dt>
+          <dd class="text-subhead text-ink" data-testid="profile.hobbies">
+            <template v-for="(name, index) in hobbies" :key="name">
+              <template v-if="index">, </template><span data-testid="profile.hobby">{{ name }}</span>
+            </template>
+          </dd>
+        </template>
+        <template v-if="weekendsShown">
+          <dt class="eyebrow">{{ facts.weekends }}</dt>
+          <dd v-if="host" class="text-subhead text-ink" data-testid="profile.weekends">
+            <span data-testid="profile.weekendsHost">{{ shell.profile.weekendsHost }}</span>
+          </dd>
+          <dd v-else class="text-subhead text-ink" data-testid="profile.weekends">{{ weekends.join(', ') }}</dd>
+        </template>
+        <template v-if="instagram">
+          <dt class="eyebrow">{{ facts.instagram }}</dt>
+          <dd class="min-w-0 text-subhead text-ink">
+            <a
+              :href="instagramUrl(instagram)"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline decoration-hairline-strong underline-offset-4"
+              :aria-label="moreCopy.instagramLabel(instagram)"
+              data-testid="profile.instagram"
+            >
+              {{ moreCopy.instagramLink(instagram) }}
+            </a>
+          </dd>
+        </template>
+        <template v-if="goodreads">
+          <dt class="eyebrow">{{ facts.goodreads }}</dt>
+          <dd class="min-w-0 truncate text-subhead text-ink" data-testid="profile.goodreads">{{ goodreads }}</dd>
+        </template>
+      </dl>
+      <p v-if="own && (instagram || goodreads)" class="text-caption text-ink-faint" data-testid="profile.onlineNote">
+        {{ moreCopy.onlineOwnNote }}
+      </p>
+    </div>
 
-    <ProfileMore v-if="more" :more="more" part="reading" />
+    <ProfileShared v-if="shared" :reasons="shared" :books="books" />
 
-    <AppTile v-if="about" data-testid="profile.about">
-      <SectionLabel>{{ shell.profile.about }}</SectionLabel>
-      <AppCallout class="mt-sm block" emphasis>{{ about }}</AppCallout>
-    </AppTile>
-
-    <ProfileMore v-if="more" :more="more" :handles="handles" :own="own" part="rest" />
-  </div>
-
-  <!-- Offen -->
-  <div v-else class="flex flex-col">
-    <section v-if="host" class="border-t-(length:--stroke-hairline) border-outline/50 py-md" data-testid="profile.weekends">
-      <SectionLabel>{{ shell.profile.weekends }}</SectionLabel>
-      <p class="mt-sm text-body text-ink-muted" data-testid="profile.weekendsHost">{{ shell.profile.weekendsHost }}</p>
-    </section>
-    <section v-else-if="weekends.length" class="border-t-(length:--stroke-hairline) border-outline/50 py-md" data-testid="profile.weekends">
-      <div class="flex items-center gap-sm">
-        <SectionLabel class="min-w-0 flex-1">{{ shell.profile.weekends }}</SectionLabel>
-        <span class="shrink-0 text-caption tabular-nums text-ink-faint">{{ weekends.length }}</span>
+    <!-- Her books on one shelf: the Top 3 first, then the SuB, each named under its title. -->
+    <section v-if="top.length || sub.length || own" data-testid="profile.books">
+      <div class="flex h-(--size-touch) items-center">
+        <h2 class="eyebrow">{{ own ? shell.profile.books.own : shell.profile.books.hers }}</h2>
       </div>
-      <SparkleList class="mt-sm">
-        <SparkleItem v-for="title in weekends" :key="title">{{ title }}</SparkleItem>
-      </SparkleList>
+      <div class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-sm pb-xs">
+        <div v-for="book in top" :key="`top-${book.title}`" class="flex w-(--size-cover-lg) shrink-0 flex-col gap-sm" data-testid="profile.top">
+          <UiCover :title="book.title" :authors="book.author ? [book.author] : []" :src="book.cover ?? null" size="lg" glow decorative />
+          <span class="flex flex-col gap-xxs">
+            <span class="book-title line-clamp-2 text-caption text-ink">{{ book.title }}</span>
+            <span class="text-meta text-ink-faint">{{ shell.profile.top }}</span>
+          </span>
+        </div>
+        <NuxtLink
+          v-if="own && top.length < 3"
+          to="/profil/bearbeiten/top"
+          class="flex aspect-2/3 w-(--size-cover-lg) shrink-0 items-center justify-center rounded-cover border border-dashed border-hairline-strong text-ink-faint"
+          :aria-label="shell.profile.books.addTop"
+          data-testid="profile.addTop"
+        >
+          <UiIcon name="plus" :size="20" />
+        </NuxtLink>
+        <div v-for="book in sub" :key="`sub-${book.title}`" class="flex w-(--size-cover-lg) shrink-0 flex-col gap-sm" data-testid="profile.sub">
+          <UiCover :title="book.title" :authors="book.author ? [book.author] : []" :src="book.cover ?? null" size="lg" decorative />
+          <span class="flex flex-col gap-xxs">
+            <span class="book-title line-clamp-2 text-caption text-ink">{{ book.title }}</span>
+            <span class="text-meta text-ink-faint">{{ shell.profile.books.sub }}</span>
+          </span>
+        </div>
+      </div>
     </section>
 
-    <section v-if="genres.length" class="border-t-(length:--stroke-hairline) border-outline/50 py-md" data-testid="profile.genres">
-      <SectionLabel>{{ shell.profile.genres }}</SectionLabel>
-      <SparkleList class="mt-sm">
-        <SparkleItem v-for="name in genres" :key="name" data-testid="profile.genre">{{ name }}</SparkleItem>
-      </SparkleList>
+    <section v-if="screens.length" data-testid="profile.screens">
+      <div class="flex h-(--size-touch) items-center">
+        <h2 class="eyebrow">{{ shell.profile.screens }}</h2>
+      </div>
+      <div class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-sm pb-xs">
+        <div v-for="(title, index) in screens" :key="title" class="flex w-(--size-cover-md) shrink-0 flex-col gap-sm">
+          <UiCover :title="title" :src="posters[index] ?? null" kind="screen" size="md" decorative />
+          <span class="book-title line-clamp-2 text-meta text-ink-muted" data-testid="profile.screen">{{ title }}</span>
+        </div>
+      </div>
     </section>
 
-    <section v-if="top.length" class="border-t-(length:--stroke-hairline) border-outline/50 py-md" data-testid="profile.top">
-      <SectionLabel>{{ shell.profile.top }}</SectionLabel>
-      <SparkleList class="mt-sm">
-        <SparkleItem v-for="book in top" :key="book.title">
-          <span class="text-ink">{{ book.title }}</span>
-          <span v-if="book.author" class="text-ink-muted"> — {{ book.author }}</span>
-        </SparkleItem>
-      </SparkleList>
+    <section v-if="hate.length" data-testid="profile.hate">
+      <div class="flex h-(--size-touch) items-center">
+        <h2 class="eyebrow">{{ shell.profile.hate }}</h2>
+      </div>
+      <ul class="flex flex-col">
+        <li v-for="book in hate" :key="book.title" class="hate-row flex items-center gap-ms py-ms">
+          <UiCover :title="book.title" :authors="book.author ? [book.author] : []" :src="book.cover ?? null" size="sm" class="faded" decorative />
+          <span class="flex min-w-0 flex-col">
+            <span class="book-title truncate text-callout text-ink-muted">{{ book.title }}</span>
+            <span v-if="book.author" class="truncate text-caption text-ink-faint">{{ book.author }}</span>
+          </span>
+        </li>
+      </ul>
     </section>
-
-    <section v-if="hate.length" class="border-t-(length:--stroke-hairline) border-outline/50 py-md" data-testid="profile.hate">
-      <SectionLabel>{{ shell.profile.hate }}</SectionLabel>
-      <p class="mt-sm text-body text-ink-muted">{{ hate.map((b) => b.title).join(', ') }}</p>
-    </section>
-
-    <ProfileMore v-if="more" :more="more" part="reading" layout="offen" />
-
-    <section v-if="about" class="border-t-(length:--stroke-hairline) border-outline/50 py-md" data-testid="profile.about">
-      <SectionLabel>{{ shell.profile.about }}</SectionLabel>
-      <AppCallout class="mt-sm block" emphasis>{{ about }}</AppCallout>
-    </section>
-
-    <ProfileMore v-if="more" :more="more" :handles="handles" :own="own" part="rest" layout="offen" />
   </div>
 </template>
+
+<style scoped>
+/* Libellus' book facts: a mono label column, the value beside it, a hairline under each pair. */
+.facts {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  margin: 0;
+  border-top: var(--stroke-hairline) solid var(--color-hairline-strong);
+}
+.facts dt,
+.facts dd {
+  margin: 0;
+  padding-block: 11px;
+  line-height: 20px;
+  border-bottom: var(--stroke-hairline) solid var(--color-hairline);
+}
+
+/* Her emojis and words, where no head above carries them. */
+.body-emojis {
+  display: flex;
+  gap: 0.35em;
+  font-size: 24px;
+  line-height: 1.2;
+}
+.body-quote {
+  font-family: var(--font-serif);
+  font-style: italic;
+}
+
+/* A book she cannot stand: the cover a little withdrawn. */
+.faded {
+  filter: grayscale(0.55);
+  opacity: 0.85;
+}
+
+/* Libellus' inset divider under the text. */
+.hate-row {
+  position: relative;
+}
+.hate-row + .hate-row::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(var(--size-cover-sm) + var(--spacing-ms));
+  height: var(--stroke-hairline);
+  content: '';
+  background: var(--color-hairline);
+}
+</style>

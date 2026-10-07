@@ -22,6 +22,11 @@ export const settings = {
     saveFailed: (label: string) => `„${label}“ konnte nicht gespeichert werden. Bitte versuch es noch einmal.`,
   },
 
+  /** „In Vorschlägen erscheinen“ (copy/matching.ts has the switch's words): the group's eyebrow. */
+  suggestions: {
+    heading: 'Vorschläge',
+  },
+
   /** Admins only, never the host: whether members see her at all (`accounts.hidden`). */
   visibility: {
     heading: 'Sichtbarkeit',

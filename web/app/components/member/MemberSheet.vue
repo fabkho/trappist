@@ -5,15 +5,15 @@ import { member as copy } from '~/copy/member'
 import { useMemberStore } from '~/stores/member'
 import { LARGE, closesOnRelease, mediumHeight } from './detents'
 
-// The profile sheet (#12, docs/DESIGN.md §5/§7): a bottom sheet with drag-to-
-// dismiss physics from `vaul-vue`, the grabber, and the two detents `medium`
-// (opens here, the map stays in view) and `large`. It carries a screen's
-// `surface`, not `surfaceLowest`, so the white Kacheln of the body still read.
+// The profile sheet (#12, docs/DESIGN.md §5/§7; layout C): Libellus' sheet chrome
+// (`surfaceSheet`, the sheet corners, the grabber, the scrim) with drag-to-dismiss
+// physics from `vaul-vue` and the two detents `medium` (opens here: grabber, head
+// and footer, the map stays in view) and `large` (everything).
 //
-// Content: the head (face at 96, name in the serif italic, "34 · Leipzig"), the same
-// `ProfileBody` as "Mein Profil" in the Kacheln layout, and the pinned action
-// area underneath, and the ⋯ menu (block, report; `components/safety/`) in the
-// corner of the head.
+// Content: the same head (ProfileHead, the owner's option 4) and body (ProfileBody)
+// as Mein Profil, with „Was euch verbindet“ from `sharedWith()` (the member store),
+// the pinned action footer underneath (MemberConnect: the connect states), and the
+// ⋯ menu (block, report; `components/safety/`) in the corner of the head.
 // A member's phone number or private fields never get here: `getMemberProfile`
 // does not return them.
 const props = defineProps<{ open: boolean }>()
@@ -255,9 +255,9 @@ let lastMedium = 300
     @update:active-snap-point="onDetent"
   >
     <DrawerPortal>
-      <DrawerOverlay class="member-overlay fixed inset-0 z-40 bg-ink/35" />
+      <DrawerOverlay class="member-overlay fixed inset-0 z-40 bg-scrim" />
       <DrawerContent
-        class="member-sheet fixed inset-x-0 bottom-0 z-50 mx-auto max-w-(--size-max-content) rounded-t-(--radius-sheet-large) bg-surface shadow-chrome outline-none"
+        class="member-sheet fixed inset-x-0 bottom-0 z-50 mx-auto max-w-(--size-max-content) rounded-t-sheet bg-surface-sheet shadow-sheet outline-none"
         data-testid="member.sheet"
         :data-detent="level"
         :style="{ '--detent-medium': medium, '--detent-large': LARGE }"
@@ -267,42 +267,47 @@ let lastMedium = 300
 
         <!-- The part of the sheet that can come on screen: large's height. At medium the sheet is
              slid further down and the content below the head lies behind the footer. -->
-        <div class="member-visible relative flex flex-col">
+        <div class="member-visible relative flex flex-col overflow-hidden rounded-t-sheet">
           <!-- The ⋯ menu (block, report): in the head's corner, level with the grabber. It is no drag handle. -->
           <SafetyMenuButton
             v-if="p"
             :member-id="p.id"
             :name="p.name"
-            class="absolute top-xs right-xs z-10"
+            class="absolute top-sm right-xs z-10"
             data-vaul-no-drag
             data-testid="member.menu"
           />
-          <div ref="grabber" class="flex shrink-0 justify-center pt-sm pb-xs" aria-hidden="true" @pointerdown="press" @click="toggle">
-            <span class="h-xs w-xl rounded-pill bg-outline" data-testid="member.grabber" />
+          <div ref="grabber" class="relative flex shrink-0 justify-center pt-(--spacing-grabber) pb-sm" aria-hidden="true" @pointerdown="press" @click="toggle">
+            <span class="h-(--size-grabber-height) w-(--size-grabber) rounded-pill bg-ink-ghost" data-testid="member.grabber" />
           </div>
 
           <div
             ref="scroll"
-            class="min-h-0 flex-1 overscroll-contain"
+            class="relative min-h-0 flex-1 overscroll-contain"
             :class="large ? 'overflow-y-auto' : 'overflow-y-hidden'"
             :data-vaul-no-drag="large && scrolled ? '' : undefined"
             data-testid="member.scroll"
             @scroll.passive="onScroll"
           >
             <div :style="{ paddingBottom: `${footerHeight}px` }" data-testid="member.content">
-              <!-- Profile: the head, and the tiles right under it, behind the footer until the sheet is pulled up. -->
+              <!-- Her profile: the head (ProfileHead, as on Mein Profil), then the same body,
+                   right under the head and behind the footer until the sheet is pulled up. -->
               <template v-if="p">
-                <header ref="head" class="flex flex-col items-center px-screen pt-sm pb-md text-center" data-testid="member.head">
-                  <ProfileAvatar :member-id="p.id" :name="p.name" :photo="p.avatarUrl" size="xl" />
-                  <h2 class="mt-sm font-serif text-title font-medium break-words text-ink italic" data-testid="member.name">
-                    {{ p.name }}
-                  </h2>
-                  <MemberHostBadge v-if="p.isHost" class="mt-xs" />
-                  <p class="text-label tabular-nums text-ink-muted" data-testid="member.meta">{{ meta }}</p>
+                <header ref="head" class="px-screen pt-ms pb-lg" data-testid="member.head">
+                  <ProfileHead
+                    :member-id="p.id"
+                    :name="p.name"
+                    :photo="p.avatarUrl"
+                    :meta="meta"
+                    :emojis="p.more.emojis"
+                    :about="p.bio"
+                    testid="member"
+                  >
+                    <MemberHostBadge v-if="p.isHost" class="mt-xs" />
+                  </ProfileHead>
                 </header>
                 <div class="px-screen pb-md" data-testid="member.body">
                   <ProfileBody
-                    layout="kacheln"
                     :weekends="p.weekendTitles"
                     :host="p.isHost"
                     :genres="genres"
@@ -311,43 +316,46 @@ let lastMedium = 300
                     :about="p.bio"
                     :more="p.more"
                     :handles="p.handles"
+                    :shared="store.shared"
+                    with-head
                   />
                 </div>
               </template>
 
-              <!-- Loading: static blocks, no shimmer (docs/MOTION.md). The head's blocks stand on
-                   the same lines as the real head, so medium keeps its height when she arrives. -->
+              <!-- Loading: Libellus' quiet placeholders in the wave, on the lines the real head
+                   uses, so medium keeps its height when she arrives. -->
               <div v-else-if="store.status === 'loading'" :aria-label="copy.loading" role="status" data-testid="member.skeleton">
-                <div ref="head" class="flex flex-col items-center px-screen pt-sm pb-md">
-                  <div class="size-(--size-avatar-xl) rounded-pill bg-surface-container" />
-                  <div class="mt-sm flex w-full items-center justify-center font-serif text-title">
-                    &#8203;<span class="h-lg w-1/2 rounded-md bg-surface-container" />
-                  </div>
-                  <div class="flex w-full items-center justify-center text-label">
-                    &#8203;<span class="h-md w-xxl rounded-md bg-surface-container" />
-                  </div>
+                <div ref="head" class="flex flex-col items-center px-screen pt-ms pb-lg">
+                  <UiSkeleton class="size-(--size-cover-md) rounded-pill" />
+                  <UiSkeleton class="mt-md h-lg w-1/2" :wave="0.1" />
+                  <UiSkeleton class="mt-xs h-md w-xxl" :wave="0.2" />
                 </div>
-                <div class="flex flex-col gap-sm px-screen">
-                  <div class="h-xxl rounded-xl bg-surface-container" />
-                  <div class="h-xxl rounded-xl bg-surface-container" />
+                <div class="flex flex-col gap-ms px-screen">
+                  <UiSkeleton class="block h-xxl w-full" />
+                  <UiSkeleton class="block h-xxl w-full" :wave="0.15" />
                 </div>
               </div>
 
-              <!-- Not to be seen (unfinished, gone, later: blocked): calm, and a way out -->
-              <div v-else-if="store.status === 'unavailable'" ref="head" class="flex flex-col items-center px-screen pt-lg pb-lg text-center" data-testid="member.unavailable">
-                <h2 class="font-serif text-heading font-medium text-ink italic">{{ copy.unavailable.title }}</h2>
-                <p class="mt-sm text-body text-ink-muted">{{ copy.unavailable.text }}</p>
-                <AppButton tone="tertiary" :block="false" class="mt-md" data-testid="member.close" @click="emit('update:open', false)">
+              <!-- Not to be seen (unfinished, gone, later: blocked): calm, and a way out. -->
+              <div
+                v-else-if="store.status === 'unavailable'"
+                ref="head"
+                class="flex flex-col items-center px-screen pt-lg pb-lg text-center"
+                data-testid="member.unavailable"
+              >
+                <h2 class="book-title text-headline">{{ copy.unavailable.title }}</h2>
+                <p class="mt-sm text-subhead text-ink-muted">{{ copy.unavailable.text }}</p>
+                <UiButton tone="secondary" size="md" class="mt-md" data-testid="member.close" @click="emit('update:open', false)">
                   {{ copy.unavailable.close }}
-                </AppButton>
+                </UiButton>
               </div>
 
-              <!-- Could not be loaded (offline, server) -->
+              <!-- Could not be loaded (offline, server). -->
               <div v-else-if="store.status === 'error'" ref="head" class="flex flex-col gap-md px-screen pt-md pb-md" data-testid="member.loadError">
                 <ErrorBanner>{{ store.error }}</ErrorBanner>
-                <AppButton tone="secondary" data-testid="member.retry" @click="store.open(store.id!)">
+                <UiButton tone="secondary" size="md" data-testid="member.retry" @click="store.open(store.id!)">
                   {{ copy.loadFailed.retry }}
-                </AppButton>
+                </UiButton>
               </div>
             </div>
           </div>
