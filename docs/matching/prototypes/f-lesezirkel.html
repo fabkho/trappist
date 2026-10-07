@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="proto.css">
+<script src="data.js"></script>
+<script src="proto.js"></script>
+</head>
+<body>
+<script>
+const { M, state, avatar, esc, mount, openSheet, q, byId, first, icon } = P
+const open = q.get('zirkel')
+
+mount({
+  notes: {
+    kicker: 'Prototyp F',
+    title: 'Lesezirkel statt Paare',
+    html: `<p>Nicht „wer passt zu wem“, sondern „wer liest dasselbe“: jedes Buch, das drei oder mehr lieben oder auf dem SuB haben, ist ein möglicher Zirkel. Wer es liebt, kann die anderen überzeugen; wer es ungelesen hat, findet Mitleserinnen.</p>
+      <ul><li>Kein Vergleich zwischen zwei Menschen, also nichts, was kränken kann.</li><li>Nutzt die SuB-Leichen, die sonst nur Deko sind.</li><li>Kosten: <b>Gruppenchat gibt es noch nicht</b> — größter Umbau von allen. Kleinere Stufe: der Zirkel ist nur eine Liste, man verbindet sich einzeln.</li><li>Auf den Fake-Daten: ${M.circles.length} Zirkel mit ≥ 3 Leuten.</li></ul>`,
+  },
+  tabs: [P.TABS.four[0], { ...P.TABS.four[1], label: 'Lesezirkel', icon: 'book' }, P.TABS.four[2], P.TABS.four[3]],
+  active: 'leserinnen',
+  controls: ['me'],
+  render(screen) {
+    const me = state.me
+    const mine = M.circles.map((c, i) => ({ c, i })).filter(({ c }) => c.love.includes(me) || c.sub.includes(me))
+    const rest = M.circles.map((c, i) => ({ c, i })).filter((x) => !mine.includes(x))
+    const relation = (c) => (c.love.includes(me) ? 'Du liebst es.' : c.sub.includes(me) ? 'Liegt auf deinem SuB.' : '')
+    const counts = (c) => [c.love.length ? `${c.love.length} ${c.love.length === 1 ? 'liebt' : 'lieben'} es` : '', c.sub.length ? `${c.sub.length} auf dem SuB` : ''].filter(Boolean).join(' · ')
+    const card = ({ c, i }) => `<article class="card" data-z="${i}" style="cursor:pointer">
+      <div class="row" style="align-items:flex-start"><div class="grow"><p class="heading" style="font-size:18px;line-height:24px">${esc(c.title)}</p>${c.author ? `<p class="caption muted" style="margin:0">${esc(c.author)}</p>` : ''}</div><span class="faint" style="margin-top:2px">${icon('chevronRight', 18)}</span></div>
+      <div class="row" style="margin-top:12px"><div class="stack">${[...c.love, ...c.sub].filter((id) => id !== me).slice(0, 5).map((id) => avatar(byId[id], 28)).join('')}</div><span class="caption muted grow">${counts(c)}</span></div>
+      ${relation(c) ? `<p class="caption" style="margin:8px 0 0;color:var(--accent);font-weight:600">${relation(c)}</p>` : ''}
+    </article>`
+
+    if (open != null && M.circles[open]) {
+      const c = M.circles[open]
+      const row = (id, note) => `<div class="row" data-open="${id}" style="min-height:56px;border-bottom:var(--hair);cursor:pointer">${avatar(byId[id], 40)}<div class="grow"><p class="name">${esc(byId[id].name)}${id === me ? ' (du)' : ''}</p><p class="caption muted" style="margin:0">${esc(byId[id].city)}</p></div><span class="caption faint">${note}</span></div>`
+      screen.innerHTML = `<div class="row" style="margin:4px -8px 8px;color:var(--accent)"><a href="?${(() => { const b = new URLSearchParams(q); b.delete('zirkel'); return b })()}" class="row label" style="gap:2px;color:var(--accent);text-decoration:none">${icon('chevronLeft', 22)}Lesezirkel</a></div>
+        <h1 class="title" style="margin-top:8px">${esc(c.title)}</h1>${c.author ? `<p class="body muted" style="margin:2px 0 16px">${esc(c.author)}</p>` : ''}
+        ${c.love.length ? `<h2 class="section" style="margin:16px 0 4px">Lieben es</h2><div class="card" style="padding:0 16px">${c.love.map((id) => row(id, 'Top 3')).join('')}</div>` : ''}
+        ${c.sub.length ? `<h2 class="section" style="margin:20px 0 4px">Haben es noch vor sich</h2><div class="card" style="padding:0 16px">${c.sub.map((id) => row(id, 'SuB')).join('')}</div>` : ''}
+        <div style="margin-top:24px"><button class="btn primary block">${c.love.includes(me) || c.sub.includes(me) ? 'Zirkel-Chat öffnen' : 'Mitlesen'}</button>
+        <p class="caption muted" style="text-align:center;margin:8px 0 0">Alle hier sehen, dass du mitliest. Austreten geht jederzeit.</p></div>`
+    } else {
+      screen.innerHTML = `<h1 class="display navtitle">Lesezirkel</h1>
+        <p class="body muted" style="margin:-4px 0 16px">Bücher, die mehrere von euch lieben oder noch lesen wollen.</p>
+        ${mine.length ? `<h2 class="section" style="margin:0 0 8px">Deine Bücher</h2><div class="gap-sm">${mine.map(card).join('')}</div>` : `<section class="tile quiet"><p class="section">Deine Bücher</p><p class="caption muted" style="margin:6px 0 0">Noch kein Buch von dir in einem Zirkel. Trag SuB-Leichen in dein Profil ein, dann finden sich Mitleserinnen.</p></section>`}
+        <h2 class="section" style="margin:24px 0 8px">Weitere Zirkel</h2><div class="gap-sm">${rest.slice(0, 8).map(card).join('')}</div>`
+    }
+    screen.querySelectorAll('[data-z]').forEach((el) => (el.onclick = () => P.setParam('zirkel', el.dataset.z)))
+    screen.querySelectorAll('[data-open]').forEach((el) => (el.onclick = () => el.dataset.open !== me && openSheet(byId[el.dataset.open], { fit: 'line' })))
+  },
+})
+</script>
+</body>
+</html>

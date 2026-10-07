@@ -1,0 +1,2808 @@
+[
+  {
+    "id": "m01",
+    "name": "Isabel Fink",
+    "age": 38,
+    "city": "Kassel",
+    "lat": 51.3253,
+    "lng": 9.4979,
+    "persona": "gegenwart",
+    "tier": "minimal",
+    "weekends": [
+      "Grünes Herz der Alpen"
+    ],
+    "genres": [
+      "literarische-fiktion",
+      "historischer-roman",
+      "andere"
+    ],
+    "genreOther": "Märchen",
+    "top": [
+      {
+        "title": "Stolz und Vorurteil",
+        "author": "Jane Austen"
+      },
+      {
+        "title": "22 Bahnen",
+        "author": "Caroline Wahl"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Twilight",
+        "author": "Stephenie Meyer"
+      }
+    ],
+    "bio": "Romane über Menschen, die an Küchentischen sitzen und reden. Mehr brauche ich nicht.",
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m02",
+    "name": "Kerstin Claßen",
+    "age": 34,
+    "city": "Münster",
+    "lat": 51.9572,
+    "lng": 7.6063,
+    "persona": "klassik",
+    "tier": "some",
+    "weekends": [
+      "Atem der Küste"
+    ],
+    "genres": [
+      "klassiker",
+      "literarische-fiktion",
+      "historischer-roman"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Die Therapie",
+        "author": null
+      },
+      {
+        "title": "Kairos",
+        "author": "Jenny Erpenbeck"
+      },
+      {
+        "title": "Der Schwarm",
+        "author": "Frank Schätzing"
+      }
+    ],
+    "hate": [
+      {
+        "title": "It Ends with Us",
+        "author": "Colleen Hoover"
+      }
+    ],
+    "bio": "Austen im Herbst, Fontane im Winter, dazwischen Gedichte.",
+    "screens": [
+      "The Crown",
+      "Stolz und Vorurteil",
+      "Sinn und Sinnlichkeit"
+    ],
+    "subBooks": [],
+    "readingLanguage": "mixed",
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [
+      "☕"
+    ],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m03",
+    "name": "Zoe Petersen",
+    "age": 41,
+    "city": "Kiel",
+    "lat": 54.3155,
+    "lng": 10.1517,
+    "persona": "romantasy",
+    "tier": "minimal",
+    "weekends": [
+      "Grünes Herz der Alpen"
+    ],
+    "genres": [
+      "literarische-fiktion",
+      "fantasy-sf"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Six of Crows",
+        "author": null
+      }
+    ],
+    "hate": [],
+    "bio": null,
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m04",
+    "name": "Alina Lorenz",
+    "age": 39,
+    "city": "Freiburg im Breisgau",
+    "lat": 48.0171,
+    "lng": 7.8313,
+    "persona": "gegenwart",
+    "tier": "full",
+    "weekends": [
+      "Volumne 16"
+    ],
+    "genres": [
+      "literarische-fiktion",
+      "historischer-roman"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Über Menschen",
+        "author": null
+      },
+      {
+        "title": "Altes Land",
+        "author": "Dörte Hansen"
+      },
+      {
+        "title": "Die Mittagsfrau",
+        "author": "Julia Franck"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Ulysses",
+        "author": null
+      }
+    ],
+    "bio": "Romane über Menschen, die an Küchentischen sitzen und reden. Mehr brauche ich nicht.",
+    "screens": [
+      "Gilmore Girls",
+      "Babylon Berlin",
+      "Notting Hill"
+    ],
+    "subBooks": [
+      {
+        "title": "Die Brüder Karamasow",
+        "author": "Fjodor Dostojewski"
+      }
+    ],
+    "readingLanguage": "mixed",
+    "drinks": [
+      "tee"
+    ],
+    "drinkOther": null,
+    "emojis": [
+      "🔪",
+      "💛",
+      "🐉"
+    ],
+    "hobbies": [
+      "musik",
+      "fotografie",
+      "garten",
+      "tanzen"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m05",
+    "name": "Maren Grote",
+    "age": 53,
+    "city": "Köln",
+    "lat": 50.9299,
+    "lng": 6.9757,
+    "persona": "sachbuch",
+    "tier": "some",
+    "weekends": [
+      "Meeresrauschen und Marguerite Duras",
+      "Atem der Küste"
+    ],
+    "genres": [
+      "sachbuch",
+      "literarische-fiktion",
+      "krimi-thriller"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Das geheime Leben der Bäume",
+        "author": "Peter Wohlleben"
+      },
+      {
+        "title": "Meine geniale Freundin",
+        "author": "Elena Ferrante"
+      },
+      {
+        "title": "Darm mit Charme",
+        "author": "Giulia Enders"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Shades of Grey",
+        "author": "E. L. James"
+      }
+    ],
+    "bio": "Biografien von Frauen, die niemand kennt und alle kennen sollten.",
+    "screens": [
+      "Die Schule der magischen Tiere"
+    ],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m06",
+    "name": "Nora Pohl",
+    "age": 28,
+    "city": "Berlin",
+    "lat": 52.5006,
+    "lng": 13.4221,
+    "persona": "sachbuch",
+    "tier": "minimal",
+    "weekends": [
+      "Meeresrauschen und Marguerite Duras"
+    ],
+    "genres": [
+      "sachbuch",
+      "biografie-memoir"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Vom Ende der Einsamkeit",
+        "author": "Benedict Wells"
+      },
+      {
+        "title": "Die stille Patientin",
+        "author": null
+      }
+    ],
+    "hate": [],
+    "bio": "Sachbücher unterwegs, Romane im Bett.",
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m07",
+    "name": "Ida Schuster",
+    "age": 31,
+    "city": "Bremen",
+    "lat": 53.0776,
+    "lng": 8.8174,
+    "persona": "klassik",
+    "tier": "some",
+    "weekends": [
+      "Meeresrauschen und Marguerite Duras",
+      "Volumne 16"
+    ],
+    "genres": [
+      "lyrik",
+      "literarische-fiktion",
+      "krimi-thriller"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Der Gesang der Flusskrebse",
+        "author": "Delia Owens"
+      },
+      {
+        "title": "Stolz und Vorurteil",
+        "author": null
+      },
+      {
+        "title": "Der Report der Magd",
+        "author": "Margaret Atwood"
+      }
+    ],
+    "hate": [
+      {
+        "title": "It Ends with Us",
+        "author": null
+      },
+      {
+        "title": "Ulysses",
+        "author": "James Joyce"
+      }
+    ],
+    "bio": "Ich lese am liebsten die Großen, die schon hundert Jahre durchgehalten haben.",
+    "screens": [
+      "Notting Hill",
+      "Sinn und Sinnlichkeit"
+    ],
+    "subBooks": [
+      {
+        "title": "Babel",
+        "author": "R. F. Kuang"
+      },
+      {
+        "title": "Ein wenig Leben",
+        "author": null
+      },
+      {
+        "title": "Unsichtbare Frauen",
+        "author": null
+      }
+    ],
+    "readingLanguage": null,
+    "drinks": [
+      "kaffee",
+      "matcha"
+    ],
+    "drinkOther": null,
+    "emojis": [
+      "🏔️",
+      "🫶",
+      "🔪"
+    ],
+    "hobbies": [
+      "garten",
+      "musik"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m08",
+    "name": "Ronja Jansen",
+    "age": 36,
+    "city": "Hamburg",
+    "lat": 53.5456,
+    "lng": 9.9771,
+    "persona": "gegenwart",
+    "tier": "full",
+    "weekends": [
+      "Meeresrauschen und Marguerite Duras"
+    ],
+    "genres": [
+      "fantasy-sf",
+      "romance",
+      "sachbuch"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Kleine Frauen",
+        "author": "Louisa May Alcott"
+      },
+      {
+        "title": "Ein wenig Leben",
+        "author": "Hanya Yanagihara"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Ulysses",
+        "author": "James Joyce"
+      },
+      {
+        "title": "Shades of Grey",
+        "author": null
+      }
+    ],
+    "bio": "Ich lese, was gerade auf der Longlist steht, und streite gern darüber.",
+    "screens": [
+      "Mamma Mia",
+      "Friends"
+    ],
+    "subBooks": [
+      {
+        "title": "Eine kurze Geschichte der Menschheit",
+        "author": "Yuval Noah Harari"
+      },
+      {
+        "title": "Die Brüder Karamasow",
+        "author": null
+      },
+      {
+        "title": "Die Säulen der Erde",
+        "author": null
+      }
+    ],
+    "readingLanguage": "de",
+    "drinks": [
+      "tee"
+    ],
+    "drinkOther": null,
+    "emojis": [
+      "🕯️",
+      "✨",
+      "☕"
+    ],
+    "hobbies": [
+      "wandern",
+      "backen",
+      "laufen",
+      "reisen"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m09",
+    "name": "Maren Pohl",
+    "age": 33,
+    "city": "Bamberg",
+    "lat": 49.8862,
+    "lng": 10.9045,
+    "persona": "gegenwart",
+    "tier": "full",
+    "weekends": [
+      "Ein Austen-Herbst im Schwarzwald",
+      "Stille Wasser am Bodensee"
+    ],
+    "genres": [
+      "klassiker",
+      "biografie-memoir"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Mord im Orientexpress",
+        "author": null
+      },
+      {
+        "title": "Atomic Habits",
+        "author": "James Clear"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Faust II",
+        "author": "Johann Wolfgang von Goethe"
+      },
+      {
+        "title": "Homo faber",
+        "author": null
+      },
+      {
+        "title": "Twilight",
+        "author": "Stephenie Meyer"
+      }
+    ],
+    "bio": "Ich lese, was gerade auf der Longlist steht, und streite gern darüber.",
+    "screens": [
+      "Normal People"
+    ],
+    "subBooks": [
+      {
+        "title": "Der Zauberberg",
+        "author": "Thomas Mann"
+      }
+    ],
+    "readingLanguage": "de",
+    "drinks": [
+      "andere"
+    ],
+    "drinkOther": "Weißwein",
+    "emojis": [
+      "✨",
+      "☕"
+    ],
+    "hobbies": [
+      "backen",
+      "musik",
+      "handarbeit"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m10",
+    "name": "Lea Claßen",
+    "age": 39,
+    "city": "Tübingen",
+    "lat": 48.5341,
+    "lng": 9.0467,
+    "persona": "gegenwart",
+    "tier": "minimal",
+    "weekends": [],
+    "genres": [
+      "literarische-fiktion"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Die Tribute von Panem",
+        "author": "Suzanne Collins"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Der Alchimist",
+        "author": null
+      }
+    ],
+    "bio": null,
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m11",
+    "name": "Katharina Fink",
+    "age": 32,
+    "city": "Leipzig",
+    "lat": 51.3347,
+    "lng": 12.3775,
+    "persona": "sachbuch",
+    "tier": "some",
+    "weekends": [
+      "Wintermärchen im Allgäu",
+      "Ein Austen-Herbst im Schwarzwald"
+    ],
+    "genres": [
+      "sachbuch",
+      "biografie-memoir",
+      "literarische-fiktion"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Wovon wir leben",
+        "author": "Dörte Hansen"
+      },
+      {
+        "title": "Eine Frage der Chemie",
+        "author": "Bonnie Garmus"
+      },
+      {
+        "title": "Bridgerton: Der Duke und ich",
+        "author": "Julia Quinn"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Der Zauberberg",
+        "author": "Thomas Mann"
+      }
+    ],
+    "bio": "Ich will nach jedem Buch etwas mehr über die Welt wissen.",
+    "screens": [
+      "Little Women",
+      "Notting Hill"
+    ],
+    "subBooks": [],
+    "readingLanguage": "mixed",
+    "drinks": [
+      "matcha"
+    ],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m12",
+    "name": "Nele Tietjen",
+    "age": 40,
+    "city": "Düsseldorf",
+    "lat": 51.2217,
+    "lng": 6.7973,
+    "persona": "krimi",
+    "tier": "full",
+    "weekends": [
+      "Volumne 16"
+    ],
+    "genres": [
+      "literarische-fiktion",
+      "krimi-thriller",
+      "klassiker"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Mord im Orientexpress",
+        "author": "Agatha Christie"
+      },
+      {
+        "title": "Mrs Dalloway",
+        "author": "Virginia Woolf"
+      },
+      {
+        "title": "Eine Frage der Chemie",
+        "author": "Bonnie Garmus"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Der Alchimist",
+        "author": null
+      },
+      {
+        "title": "Die Therapie",
+        "author": null
+      }
+    ],
+    "bio": "Skandinavische Krimis im Winter, Cosy Crime im Sommer.",
+    "screens": [
+      "Only Murders in the Building",
+      "Broadchurch"
+    ],
+    "subBooks": [
+      {
+        "title": "Die Brüder Karamasow",
+        "author": "Fjodor Dostojewski"
+      }
+    ],
+    "readingLanguage": "de",
+    "drinks": [
+      "matcha",
+      "kaffee"
+    ],
+    "drinkOther": null,
+    "emojis": [
+      "📚"
+    ],
+    "hobbies": [
+      "reisen",
+      "schwimmen",
+      "musik"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m13",
+    "name": "Sophie Sauer",
+    "age": 34,
+    "city": "Tübingen",
+    "lat": 48.5159,
+    "lng": 9.0315,
+    "persona": "krimi",
+    "tier": "some",
+    "weekends": [
+      "Wintermärchen im Allgäu",
+      "Ein Austen-Herbst im Schwarzwald"
+    ],
+    "genres": [
+      "romance",
+      "sachbuch",
+      "krimi-thriller"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Der Schwarm",
+        "author": "Frank Schätzing"
+      },
+      {
+        "title": "Der Donnerstagsmordclub",
+        "author": "Richard Osman"
+      },
+      {
+        "title": "Der Gesang der Flusskrebse",
+        "author": "Delia Owens"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Der Zauberberg",
+        "author": null
+      }
+    ],
+    "bio": "Ich errate den Mörder spätestens auf Seite hundert. Meistens.",
+    "screens": [],
+    "subBooks": [
+      {
+        "title": "Krieg und Frieden",
+        "author": "Lew Tolstoi"
+      }
+    ],
+    "readingLanguage": "de",
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [
+      "🙈",
+      "☕"
+    ],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m14",
+    "name": "Esther Reuter",
+    "age": 39,
+    "city": "Köln",
+    "lat": 50.9197,
+    "lng": 6.9841,
+    "persona": "sachbuch",
+    "tier": "full",
+    "weekends": [
+      "Volumne 16",
+      "Die Stille des Waldes"
+    ],
+    "genres": [
+      "klassiker",
+      "biografie-memoir",
+      "sachbuch"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Das geheime Leben der Bäume",
+        "author": "Peter Wohlleben"
+      },
+      {
+        "title": "Kleine Frauen",
+        "author": "Louisa May Alcott"
+      },
+      {
+        "title": "Im Grunde gut",
+        "author": null
+      }
+    ],
+    "hate": [
+      {
+        "title": "Shades of Grey",
+        "author": null
+      },
+      {
+        "title": "Effi Briest",
+        "author": "Theodor Fontane"
+      },
+      {
+        "title": "Der Fänger im Roggen",
+        "author": null
+      }
+    ],
+    "bio": "Biografien von Frauen, die niemand kennt und alle kennen sollten.",
+    "screens": [
+      "The Crown"
+    ],
+    "subBooks": [
+      {
+        "title": "Das Reich der sieben Höfe",
+        "author": "Sarah J. Maas"
+      },
+      {
+        "title": "Anna Karenina",
+        "author": null
+      }
+    ],
+    "readingLanguage": "en",
+    "drinks": [
+      "matcha",
+      "andere"
+    ],
+    "drinkOther": "Aperol",
+    "emojis": [
+      "📚",
+      "☕"
+    ],
+    "hobbies": [
+      "kochen",
+      "laufen",
+      "malen",
+      "reisen"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m15",
+    "name": "Lotta Reuter",
+    "age": 45,
+    "city": "Rostock",
+    "lat": 54.0899,
+    "lng": 12.0872,
+    "persona": "krimi",
+    "tier": "minimal",
+    "weekends": [
+      "Meeresrauschen und Marguerite Duras"
+    ],
+    "genres": [
+      "historischer-roman"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Der Donnerstagsmordclub",
+        "author": "Richard Osman"
+      },
+      {
+        "title": "Das Café am Rande der Welt",
+        "author": "John Strelecky"
+      }
+    ],
+    "hate": [],
+    "bio": null,
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m16",
+    "name": "Frauke Friedrichs",
+    "age": 37,
+    "city": "Berlin",
+    "lat": 52.5213,
+    "lng": 13.3967,
+    "persona": "gegenwart",
+    "tier": "some",
+    "weekends": [
+      "Atem der Küste"
+    ],
+    "genres": [
+      "literarische-fiktion",
+      "sachbuch",
+      "biografie-memoir"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Tod auf dem Nil",
+        "author": "Agatha Christie"
+      },
+      {
+        "title": "Mittagsstunde",
+        "author": "Dörte Hansen"
+      },
+      {
+        "title": "Altes Land",
+        "author": "Dörte Hansen"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Moby Dick",
+        "author": null
+      }
+    ],
+    "bio": "Romane über Menschen, die an Küchentischen sitzen und reden. Mehr brauche ich nicht.",
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": "mixed",
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [
+      "🍷"
+    ],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m17",
+    "name": "Isabel Lorenz",
+    "age": 36,
+    "city": "Köln",
+    "lat": 50.9313,
+    "lng": 6.9517,
+    "persona": "klassik",
+    "tier": "full",
+    "weekends": [
+      "Die Stille des Waldes",
+      "Stille Wasser am Bodensee"
+    ],
+    "genres": [
+      "sachbuch",
+      "klassiker",
+      "literarische-fiktion"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Der Donnerstagsmordclub",
+        "author": "Richard Osman"
+      },
+      {
+        "title": "Vom Ende der Einsamkeit",
+        "author": "Benedict Wells"
+      },
+      {
+        "title": "Blaue Frau",
+        "author": "Antje Rávik Strubel"
+      }
+    ],
+    "hate": [
+      {
+        "title": "It Ends with Us",
+        "author": "Colleen Hoover"
+      }
+    ],
+    "bio": "Ein Sessel, ein dicker Klassiker und niemand, der mich stört.",
+    "screens": [
+      "Stolz und Vorurteil",
+      "Downton Abbey",
+      "Friends"
+    ],
+    "subBooks": [
+      {
+        "title": "Ulysses",
+        "author": null
+      },
+      {
+        "title": "Anna Karenina",
+        "author": "Lew Tolstoi"
+      },
+      {
+        "title": "Der Schwarm",
+        "author": null
+      }
+    ],
+    "readingLanguage": "de",
+    "drinks": [
+      "tee"
+    ],
+    "drinkOther": null,
+    "emojis": [
+      "🫶",
+      "✨",
+      "🙈"
+    ],
+    "hobbies": [
+      "musik",
+      "wandern",
+      "radfahren"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m18",
+    "name": "Rieke Möller",
+    "age": 25,
+    "city": "Berlin",
+    "lat": 52.5122,
+    "lng": 13.4116,
+    "persona": "gegenwart",
+    "tier": "some",
+    "weekends": [
+      "Volumne 16"
+    ],
+    "genres": [
+      "literarische-fiktion",
+      "klassiker",
+      "biografie-memoir"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "22 Bahnen",
+        "author": "Caroline Wahl"
+      },
+      {
+        "title": "Vom Ende der Einsamkeit",
+        "author": "Benedict Wells"
+      },
+      {
+        "title": "Mädchen, Frau etc.",
+        "author": "Bernardine Evaristo"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Der Fänger im Roggen",
+        "author": null
+      }
+    ],
+    "bio": "Ich lese, was gerade auf der Longlist steht, und streite gern darüber.",
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m19",
+    "name": "Malin Brockmann",
+    "age": 39,
+    "city": "Potsdam",
+    "lat": 52.3832,
+    "lng": 13.092,
+    "persona": "klassik",
+    "tier": "full",
+    "weekends": [
+      "Volumne 16",
+      "Ein Austen-Herbst im Schwarzwald"
+    ],
+    "genres": [
+      "literarische-fiktion",
+      "fantasy-sf"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Babel",
+        "author": "R. F. Kuang"
+      },
+      {
+        "title": "Stolz und Vorurteil",
+        "author": "Jane Austen"
+      },
+      {
+        "title": "Das unsichtbare Leben der Addie LaRue",
+        "author": null
+      }
+    ],
+    "hate": [
+      {
+        "title": "Twilight",
+        "author": "Stephenie Meyer"
+      }
+    ],
+    "bio": "Austen im Herbst, Fontane im Winter, dazwischen Gedichte.",
+    "screens": [
+      "Mamma Mia",
+      "Stolz und Vorurteil"
+    ],
+    "subBooks": [
+      {
+        "title": "Krieg und Frieden",
+        "author": "Lew Tolstoi"
+      },
+      {
+        "title": "Middlemarch",
+        "author": null
+      }
+    ],
+    "readingLanguage": "en",
+    "drinks": [
+      "kaffee",
+      "tee"
+    ],
+    "drinkOther": null,
+    "emojis": [
+      "✨",
+      "🌿",
+      "🌸"
+    ],
+    "hobbies": [
+      "laufen",
+      "garten",
+      "reisen"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m20",
+    "name": "Merle Kessler",
+    "age": 37,
+    "city": "Hamburg",
+    "lat": 53.5327,
+    "lng": 9.9785,
+    "persona": "krimi",
+    "tier": "some",
+    "weekends": [
+      "Wintermärchen im Allgäu",
+      "Atem der Küste",
+      "Die Stille des Waldes"
+    ],
+    "genres": [
+      "literarische-fiktion",
+      "sachbuch"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Dampfnudelblues",
+        "author": "Rita Falk"
+      },
+      {
+        "title": "Was man von hier aus sehen kann",
+        "author": "Mariana Leky"
+      },
+      {
+        "title": "Tiefe Wunden",
+        "author": "Nele Neuhaus"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Ulysses",
+        "author": null
+      }
+    ],
+    "bio": "Ich errate den Mörder spätestens auf Seite hundert. Meistens.",
+    "screens": [
+      "Only Murders in the Building",
+      "Notting Hill"
+    ],
+    "subBooks": [],
+    "readingLanguage": "de",
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [
+      "musik",
+      "andere",
+      "radfahren",
+      "kochen"
+    ],
+    "hobbyOther": "Puzzeln"
+  },
+  {
+    "id": "m21",
+    "name": "Tanja Friedrichs",
+    "age": 29,
+    "city": "Frankfurt am Main",
+    "lat": 50.1041,
+    "lng": 8.6655,
+    "persona": "sachbuch",
+    "tier": "some",
+    "weekends": [
+      "Wintermärchen im Allgäu"
+    ],
+    "genres": [
+      "young-adult",
+      "sachbuch",
+      "romance"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Über Menschen",
+        "author": null
+      },
+      {
+        "title": "Becoming",
+        "author": "Michelle Obama"
+      },
+      {
+        "title": "Die Mittagsfrau",
+        "author": "Julia Franck"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Die Therapie",
+        "author": "Sebastian Fitzek"
+      }
+    ],
+    "bio": "Ich will nach jedem Buch etwas mehr über die Welt wissen.",
+    "screens": [
+      "Friends",
+      "Die Schule der magischen Tiere"
+    ],
+    "subBooks": [
+      {
+        "title": "Ein wenig Leben",
+        "author": "Hanya Yanagihara"
+      }
+    ],
+    "readingLanguage": "en",
+    "drinks": [
+      "matcha",
+      "kaffee"
+    ],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [
+      "garten",
+      "yoga",
+      "handarbeit",
+      "reisen"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m22",
+    "name": "Paula Claßen",
+    "age": 45,
+    "city": "München",
+    "lat": 48.1237,
+    "lng": 11.5817,
+    "persona": "romantasy",
+    "tier": "full",
+    "weekends": [
+      "Meeresrauschen und Marguerite Duras",
+      "Ein Austen-Herbst im Schwarzwald",
+      "Stille Wasser am Bodensee"
+    ],
+    "genres": [
+      "fantasy-sf",
+      "romance",
+      "literarische-fiktion"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Legends & Lattes",
+        "author": "Travis Baldree"
+      },
+      {
+        "title": "Throne of Glass",
+        "author": "Sarah J. Maas"
+      },
+      {
+        "title": "It Ends with Us",
+        "author": "Colleen Hoover"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Der Fänger im Roggen",
+        "author": "J. D. Salinger"
+      },
+      {
+        "title": "Moby Dick",
+        "author": null
+      },
+      {
+        "title": "Der Steppenwolf",
+        "author": null
+      }
+    ],
+    "bio": "Mein SuB ist größer als meine Wohnung, und ich bereue nichts.",
+    "screens": [
+      "Outlander"
+    ],
+    "subBooks": [
+      {
+        "title": "Hundert Jahre Einsamkeit",
+        "author": null
+      }
+    ],
+    "readingLanguage": "mixed",
+    "drinks": [
+      "matcha"
+    ],
+    "drinkOther": null,
+    "emojis": [
+      "🥐"
+    ],
+    "hobbies": [
+      "yoga",
+      "handarbeit",
+      "musik"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m23",
+    "name": "Hanna Ostermann",
+    "age": 56,
+    "city": "Marburg",
+    "lat": 50.7927,
+    "lng": 8.7493,
+    "persona": "krimi",
+    "tier": "full",
+    "weekends": [
+      "Wintermärchen im Allgäu",
+      "Meeresrauschen und Marguerite Duras"
+    ],
+    "genres": [
+      "historischer-roman",
+      "krimi-thriller"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Dampfnudelblues",
+        "author": "Rita Falk"
+      },
+      {
+        "title": "Becoming",
+        "author": "Michelle Obama"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Der Alchimist",
+        "author": null
+      }
+    ],
+    "bio": "Ich errate den Mörder spätestens auf Seite hundert. Meistens.",
+    "screens": [
+      "Broadchurch",
+      "Sherlock"
+    ],
+    "subBooks": [
+      {
+        "title": "Babel",
+        "author": "R. F. Kuang"
+      },
+      {
+        "title": "Unsichtbare Frauen",
+        "author": "Caroline Criado-Perez"
+      },
+      {
+        "title": "Anna Karenina",
+        "author": "Lew Tolstoi"
+      }
+    ],
+    "readingLanguage": "mixed",
+    "drinks": [
+      "tee",
+      "kaffee"
+    ],
+    "drinkOther": null,
+    "emojis": [
+      "✨",
+      "🌸"
+    ],
+    "hobbies": [
+      "malen",
+      "wandern"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m24",
+    "name": "Lena Heinemann",
+    "age": 34,
+    "city": "Berlin",
+    "lat": 52.5014,
+    "lng": 13.4245,
+    "persona": "herz",
+    "tier": "minimal",
+    "weekends": [
+      "Die Stille des Waldes"
+    ],
+    "genres": [
+      "historischer-roman"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Der Report der Magd",
+        "author": "Margaret Atwood"
+      },
+      {
+        "title": "Die Säulen der Erde",
+        "author": "Ken Follett"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Ulysses",
+        "author": null
+      }
+    ],
+    "bio": null,
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m25",
+    "name": "Insa Kessler",
+    "age": 41,
+    "city": "Hamburg",
+    "lat": 53.5314,
+    "lng": 9.9726,
+    "persona": "klassik",
+    "tier": "some",
+    "weekends": [
+      "Grünes Herz der Alpen"
+    ],
+    "genres": [
+      "literarische-fiktion",
+      "romance",
+      "young-adult"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Altes Land",
+        "author": "Dörte Hansen"
+      },
+      {
+        "title": "Hamnet",
+        "author": "Maggie O’Farrell"
+      },
+      {
+        "title": "Eine Frage der Chemie",
+        "author": null
+      }
+    ],
+    "hate": [
+      {
+        "title": "Fourth Wing",
+        "author": null
+      }
+    ],
+    "bio": "Ich lese am liebsten die Großen, die schon hundert Jahre durchgehalten haben.",
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": "mixed",
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m26",
+    "name": "Marie Rademacher",
+    "age": 38,
+    "city": "Freiburg im Breisgau",
+    "lat": 48.0109,
+    "lng": 7.8469,
+    "persona": "klassik",
+    "tier": "minimal",
+    "weekends": [
+      "Wintermärchen im Allgäu",
+      "Die Stille des Waldes",
+      "Stille Wasser am Bodensee"
+    ],
+    "genres": [
+      "literarische-fiktion",
+      "historischer-roman"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Rebecca",
+        "author": "Daphne du Maurier"
+      },
+      {
+        "title": "Harry Potter und der Stein der Weisen",
+        "author": "J. K. Rowling"
+      }
+    ],
+    "hate": [],
+    "bio": "Austen im Herbst, Fontane im Winter, dazwischen Gedichte.",
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m27",
+    "name": "Gesa Friedrichs",
+    "age": 45,
+    "city": "Heidelberg",
+    "lat": 49.4046,
+    "lng": 8.6536,
+    "persona": "romantasy",
+    "tier": "full",
+    "weekends": [],
+    "genres": [
+      "fantasy-sf",
+      "krimi-thriller",
+      "romance"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Iron Flame",
+        "author": "Rebecca Yarros"
+      },
+      {
+        "title": "Tod auf dem Nil",
+        "author": "Agatha Christie"
+      },
+      {
+        "title": "Heartstopper",
+        "author": "Alice Oseman"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Das Café am Rande der Welt",
+        "author": "John Strelecky"
+      },
+      {
+        "title": "Effi Briest",
+        "author": null
+      },
+      {
+        "title": "Moby Dick",
+        "author": "Herman Melville"
+      }
+    ],
+    "bio": "Ich annotiere mit Klebezetteln in fünf Farben.",
+    "screens": [
+      "Outlander",
+      "Bridgerton",
+      "Wednesday"
+    ],
+    "subBooks": [
+      {
+        "title": "Der Zauberberg",
+        "author": "Thomas Mann"
+      },
+      {
+        "title": "Anna Karenina",
+        "author": "Lew Tolstoi"
+      }
+    ],
+    "readingLanguage": "en",
+    "drinks": [
+      "kaffee"
+    ],
+    "drinkOther": null,
+    "emojis": [
+      "💛",
+      "📚"
+    ],
+    "hobbies": [
+      "andere",
+      "fotografie",
+      "wandern",
+      "kochen"
+    ],
+    "hobbyOther": "Bouldern"
+  },
+  {
+    "id": "m28",
+    "name": "Svenja Lorenz",
+    "age": 28,
+    "city": "Köln",
+    "lat": 50.9566,
+    "lng": 6.961,
+    "persona": "gegenwart",
+    "tier": "full",
+    "weekends": [
+      "Grünes Herz der Alpen"
+    ],
+    "genres": [
+      "historischer-roman",
+      "literarische-fiktion",
+      "sachbuch"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Die Bücherdiebin",
+        "author": "Markus Zusak"
+      },
+      {
+        "title": "Eine Frage der Chemie",
+        "author": "Bonnie Garmus"
+      },
+      {
+        "title": "Hamnet",
+        "author": "Maggie O’Farrell"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Ulysses",
+        "author": "James Joyce"
+      }
+    ],
+    "bio": "Ich lese, was gerade auf der Longlist steht, und streite gern darüber.",
+    "screens": [
+      "The Bear"
+    ],
+    "subBooks": [
+      {
+        "title": "Babel",
+        "author": "R. F. Kuang"
+      },
+      {
+        "title": "Ein wenig Leben",
+        "author": "Hanya Yanagihara"
+      }
+    ],
+    "readingLanguage": "de",
+    "drinks": [
+      "tee",
+      "andere"
+    ],
+    "drinkOther": "Rooibos",
+    "emojis": [
+      "📚"
+    ],
+    "hobbies": [
+      "fotografie",
+      "wandern",
+      "kochen",
+      "reisen"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m29",
+    "name": "Gesa Claßen",
+    "age": 58,
+    "city": "Münster",
+    "lat": 51.9491,
+    "lng": 7.6298,
+    "persona": "gegenwart",
+    "tier": "full",
+    "weekends": [
+      "Grünes Herz der Alpen",
+      "Meeresrauschen und Marguerite Duras",
+      "Ein Austen-Herbst im Schwarzwald"
+    ],
+    "genres": [
+      "historischer-roman",
+      "sachbuch"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Altes Land",
+        "author": "Dörte Hansen"
+      },
+      {
+        "title": "Normale Menschen",
+        "author": "Sally Rooney"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Moby Dick",
+        "author": "Herman Melville"
+      },
+      {
+        "title": "Shades of Grey",
+        "author": null
+      }
+    ],
+    "bio": "Romane über Menschen, die an Küchentischen sitzen und reden. Mehr brauche ich nicht.",
+    "screens": [
+      "Succession"
+    ],
+    "subBooks": [
+      {
+        "title": "Die Säulen der Erde",
+        "author": "Ken Follett"
+      }
+    ],
+    "readingLanguage": "de",
+    "drinks": [
+      "andere",
+      "kaffee"
+    ],
+    "drinkOther": "Rooibos",
+    "emojis": [
+      "📚",
+      "🐈"
+    ],
+    "hobbies": [
+      "handarbeit"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m30",
+    "name": "Hannah Haas",
+    "age": 30,
+    "city": "Stuttgart",
+    "lat": 48.7598,
+    "lng": 9.1984,
+    "persona": "klassik",
+    "tier": "full",
+    "weekends": [
+      "Ein Austen-Herbst im Schwarzwald"
+    ],
+    "genres": [
+      "klassiker",
+      "historischer-roman",
+      "literarische-fiktion"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Die Wand",
+        "author": "Marlen Haushofer"
+      },
+      {
+        "title": "Effi Briest",
+        "author": "Theodor Fontane"
+      },
+      {
+        "title": "Das lyrische Stenogrammheft",
+        "author": "Mascha Kaléko"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Twilight",
+        "author": "Stephenie Meyer"
+      },
+      {
+        "title": "Der Fänger im Roggen",
+        "author": "J. D. Salinger"
+      }
+    ],
+    "bio": "Ich lese am liebsten die Großen, die schon hundert Jahre durchgehalten haben.",
+    "screens": [
+      "Fleabag",
+      "Stolz und Vorurteil",
+      "Anne with an E"
+    ],
+    "subBooks": [
+      {
+        "title": "Babel",
+        "author": "R. F. Kuang"
+      },
+      {
+        "title": "Hundert Jahre Einsamkeit",
+        "author": "Gabriel García Márquez"
+      },
+      {
+        "title": "Unsichtbare Frauen",
+        "author": null
+      }
+    ],
+    "readingLanguage": "mixed",
+    "drinks": [
+      "tee"
+    ],
+    "drinkOther": null,
+    "emojis": [
+      "📚"
+    ],
+    "hobbies": [
+      "malen",
+      "kochen",
+      "yoga",
+      "wandern"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m31",
+    "name": "Birte Martens",
+    "age": 32,
+    "city": "Leipzig",
+    "lat": 51.3387,
+    "lng": 12.378,
+    "persona": "gegenwart",
+    "tier": "some",
+    "weekends": [
+      "Grünes Herz der Alpen",
+      "Meeresrauschen und Marguerite Duras"
+    ],
+    "genres": [
+      "literarische-fiktion",
+      "klassiker",
+      "krimi-thriller"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Becoming",
+        "author": "Michelle Obama"
+      },
+      {
+        "title": "Im Grunde gut",
+        "author": "Rutger Bregman"
+      },
+      {
+        "title": "Die Mitternachtsbibliothek",
+        "author": "Matt Haig"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Die Therapie",
+        "author": "Sebastian Fitzek"
+      }
+    ],
+    "bio": "Romane über Menschen, die an Küchentischen sitzen und reden. Mehr brauche ich nicht.",
+    "screens": [
+      "Succession"
+    ],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [
+      "kaffee",
+      "red-bull"
+    ],
+    "drinkOther": null,
+    "emojis": [
+      "✨",
+      "🌿"
+    ],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m32",
+    "name": "Fenja Zander",
+    "age": 35,
+    "city": "München",
+    "lat": 48.1297,
+    "lng": 11.5569,
+    "persona": "romantasy",
+    "tier": "minimal",
+    "weekends": [
+      "Meeresrauschen und Marguerite Duras"
+    ],
+    "genres": [
+      "romance"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Sturmhöhe",
+        "author": "Emily Brontë"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Der Fänger im Roggen",
+        "author": "J. D. Salinger"
+      }
+    ],
+    "bio": null,
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m33",
+    "name": "Selin Kaya",
+    "age": 35,
+    "city": "Potsdam",
+    "lat": 52.4027,
+    "lng": 13.0553,
+    "persona": "sachbuch",
+    "tier": "minimal",
+    "weekends": [
+      "Atem der Küste"
+    ],
+    "genres": [
+      "klassiker"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Wovon wir leben",
+        "author": "Dörte Hansen"
+      },
+      {
+        "title": "Rebecca",
+        "author": "Daphne du Maurier"
+      }
+    ],
+    "hate": [],
+    "bio": "Ich will nach jedem Buch etwas mehr über die Welt wissen.",
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m34",
+    "name": "Sarah Tietjen",
+    "age": 50,
+    "city": "Hamburg",
+    "lat": 53.5391,
+    "lng": 9.9712,
+    "persona": "krimi",
+    "tier": "some",
+    "weekends": [
+      "Atem der Küste",
+      "Volumne 16",
+      "Die Stille des Waldes"
+    ],
+    "genres": [
+      "historischer-roman",
+      "krimi-thriller",
+      "sachbuch"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Harry Potter und der Stein der Weisen",
+        "author": "J. K. Rowling"
+      },
+      {
+        "title": "Die Mitternachtsbibliothek",
+        "author": "Matt Haig"
+      },
+      {
+        "title": "Gone Girl",
+        "author": "Gillian Flynn"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Fourth Wing",
+        "author": null
+      },
+      {
+        "title": "Effi Briest",
+        "author": "Theodor Fontane"
+      }
+    ],
+    "bio": "Skandinavische Krimis im Winter, Cosy Crime im Sommer.",
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [
+      "💛",
+      "🔪",
+      "🫶"
+    ],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m35",
+    "name": "Tanja Jansen",
+    "age": 35,
+    "city": "Tübingen",
+    "lat": 48.5187,
+    "lng": 9.0601,
+    "persona": "gegenwart",
+    "tier": "some",
+    "weekends": [
+      "Wintermärchen im Allgäu",
+      "Grünes Herz der Alpen"
+    ],
+    "genres": [
+      "sachbuch",
+      "biografie-memoir",
+      "literarische-fiktion"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Über Menschen",
+        "author": "Juli Zeh"
+      },
+      {
+        "title": "Unsichtbare Frauen",
+        "author": "Caroline Criado-Perez"
+      },
+      {
+        "title": "Mittagsstunde",
+        "author": "Dörte Hansen"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Der Steppenwolf",
+        "author": "Hermann Hesse"
+      }
+    ],
+    "bio": "Ich lese, was gerade auf der Longlist steht, und streite gern darüber.",
+    "screens": [
+      "The Bear",
+      "Notting Hill"
+    ],
+    "subBooks": [],
+    "readingLanguage": "mixed",
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [
+      "📚"
+    ],
+    "hobbies": [
+      "musik",
+      "garten",
+      "andere"
+    ],
+    "hobbyOther": "Theater"
+  },
+  {
+    "id": "m36",
+    "name": "Franziska Wendt",
+    "age": 28,
+    "city": "München",
+    "lat": 48.1167,
+    "lng": 11.6026,
+    "persona": "gegenwart",
+    "tier": "full",
+    "weekends": [
+      "Wintermärchen im Allgäu"
+    ],
+    "genres": [
+      "historischer-roman",
+      "sachbuch",
+      "biografie-memoir"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Darm mit Charme",
+        "author": "Giulia Enders"
+      },
+      {
+        "title": "22 Bahnen",
+        "author": "Caroline Wahl"
+      },
+      {
+        "title": "Der Gesang der Flusskrebse",
+        "author": null
+      }
+    ],
+    "hate": [
+      {
+        "title": "Das Café am Rande der Welt",
+        "author": "John Strelecky"
+      }
+    ],
+    "bio": "Romane über Menschen, die an Küchentischen sitzen und reden. Mehr brauche ich nicht.",
+    "screens": [
+      "Babylon Berlin",
+      "The Bear"
+    ],
+    "subBooks": [
+      {
+        "title": "Eine kurze Geschichte der Menschheit",
+        "author": null
+      }
+    ],
+    "readingLanguage": "en",
+    "drinks": [
+      "matcha",
+      "tee"
+    ],
+    "drinkOther": null,
+    "emojis": [
+      "☕",
+      "✨",
+      "📚"
+    ],
+    "hobbies": [
+      "yoga",
+      "kochen"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m37",
+    "name": "Birte Möller",
+    "age": 42,
+    "city": "Köln",
+    "lat": 50.9477,
+    "lng": 6.9783,
+    "persona": "herz",
+    "tier": "minimal",
+    "weekends": [
+      "Ein Austen-Herbst im Schwarzwald",
+      "Meeresrauschen und Marguerite Duras"
+    ],
+    "genres": [
+      "young-adult"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Das Lavendelzimmer",
+        "author": "Nina George"
+      }
+    ],
+    "hate": [],
+    "bio": "Ich mag Bücher, nach denen man sich besser fühlt als vorher.",
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m38",
+    "name": "Anna Brockmann",
+    "age": 45,
+    "city": "Frankfurt am Main",
+    "lat": 50.1115,
+    "lng": 8.695,
+    "persona": "romantasy",
+    "tier": "full",
+    "weekends": [
+      "Wintermärchen im Allgäu",
+      "Stille Wasser am Bodensee"
+    ],
+    "genres": [
+      "krimi-thriller",
+      "young-adult"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Der Nachtzirkus",
+        "author": "Erin Morgenstern"
+      },
+      {
+        "title": "Der Herr der Ringe",
+        "author": "J. R. R. Tolkien"
+      },
+      {
+        "title": "22 Bahnen",
+        "author": "Caroline Wahl"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Effi Briest",
+        "author": null
+      },
+      {
+        "title": "Faust II",
+        "author": "Johann Wolfgang von Goethe"
+      },
+      {
+        "title": "Fourth Wing",
+        "author": null
+      }
+    ],
+    "bio": "Drachen, Feen und ein bisschen Herzschmerz. Gern auf Englisch und gern bis drei Uhr nachts.",
+    "screens": [
+      "Harry Potter",
+      "Gilmore Girls"
+    ],
+    "subBooks": [
+      {
+        "title": "Der Zauberberg",
+        "author": "Thomas Mann"
+      }
+    ],
+    "readingLanguage": "de",
+    "drinks": [
+      "matcha",
+      "tee"
+    ],
+    "drinkOther": null,
+    "emojis": [
+      "🐈"
+    ],
+    "hobbies": [
+      "laufen"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m39",
+    "name": "Ida Lindner",
+    "age": 30,
+    "city": "Rostock",
+    "lat": 54.1018,
+    "lng": 12.1019,
+    "persona": "klassik",
+    "tier": "minimal",
+    "weekends": [
+      "Meeresrauschen und Marguerite Duras",
+      "Die Stille des Waldes"
+    ],
+    "genres": [
+      "lyrik",
+      "literarische-fiktion"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Harry Potter und der Stein der Weisen",
+        "author": "J. K. Rowling"
+      },
+      {
+        "title": "Das Gewicht der Worte",
+        "author": null
+      }
+    ],
+    "hate": [
+      {
+        "title": "Moby Dick",
+        "author": "Herman Melville"
+      }
+    ],
+    "bio": "Ein Sessel, ein dicker Klassiker und niemand, der mich stört.",
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m40",
+    "name": "Esther Tietjen",
+    "age": 44,
+    "city": "Stuttgart",
+    "lat": 48.7812,
+    "lng": 9.158,
+    "persona": "sachbuch",
+    "tier": "full",
+    "weekends": [
+      "Atem der Küste",
+      "Ein Austen-Herbst im Schwarzwald"
+    ],
+    "genres": [
+      "sachbuch",
+      "romance",
+      "biografie-memoir"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Book Lovers",
+        "author": null
+      },
+      {
+        "title": "Ein ganzes halbes Jahr",
+        "author": "Jojo Moyes"
+      },
+      {
+        "title": "Wer wir sind",
+        "author": "Lena Gorelik"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Fourth Wing",
+        "author": "Rebecca Yarros"
+      },
+      {
+        "title": "Faust II",
+        "author": "Johann Wolfgang von Goethe"
+      }
+    ],
+    "bio": "Biografien von Frauen, die niemand kennt und alle kennen sollten.",
+    "screens": [
+      "Unorthodox"
+    ],
+    "subBooks": [
+      {
+        "title": "Das Reich der sieben Höfe",
+        "author": "Sarah J. Maas"
+      },
+      {
+        "title": "Die Säulen der Erde",
+        "author": "Ken Follett"
+      }
+    ],
+    "readingLanguage": "de",
+    "drinks": [
+      "matcha",
+      "tee"
+    ],
+    "drinkOther": null,
+    "emojis": [
+      "💛",
+      "🔪",
+      "🐈"
+    ],
+    "hobbies": [
+      "laufen",
+      "wandern",
+      "kochen"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m41",
+    "name": "Theresa Imhoff",
+    "age": 30,
+    "city": "Dresden",
+    "lat": 51.0412,
+    "lng": 13.7079,
+    "persona": "klassik",
+    "tier": "full",
+    "weekends": [
+      "Volumne 16"
+    ],
+    "genres": [
+      "klassiker",
+      "lyrik",
+      "romance"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Mrs Dalloway",
+        "author": "Virginia Woolf"
+      },
+      {
+        "title": "Das lyrische Stenogrammheft",
+        "author": "Mascha Kaléko"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Das Café am Rande der Welt",
+        "author": "John Strelecky"
+      }
+    ],
+    "bio": "Ein Sessel, ein dicker Klassiker und niemand, der mich stört.",
+    "screens": [
+      "Fleabag"
+    ],
+    "subBooks": [
+      {
+        "title": "Der Herr der Ringe",
+        "author": "J. R. R. Tolkien"
+      }
+    ],
+    "readingLanguage": "de",
+    "drinks": [
+      "tee"
+    ],
+    "drinkOther": null,
+    "emojis": [
+      "📚",
+      "🫶"
+    ],
+    "hobbies": [
+      "reisen",
+      "fotografie",
+      "yoga"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m42",
+    "name": "Carla Fink",
+    "age": 55,
+    "city": "Berlin",
+    "lat": 52.5387,
+    "lng": 13.4137,
+    "persona": "herz",
+    "tier": "some",
+    "weekends": [
+      "Meeresrauschen und Marguerite Duras",
+      "Wintermärchen im Allgäu"
+    ],
+    "genres": [
+      "literarische-fiktion",
+      "romance"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Unterleuten",
+        "author": "Juli Zeh"
+      },
+      {
+        "title": "Ein ganzes halbes Jahr",
+        "author": null
+      },
+      {
+        "title": "Love, Rosie",
+        "author": "Cecelia Ahern"
+      }
+    ],
+    "hate": [],
+    "bio": "Liebesromane, Familiengeschichten und alles mit einem Café darin.",
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": "de",
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m43",
+    "name": "Miriam Pohl",
+    "age": 38,
+    "city": "Hamburg",
+    "lat": 53.5606,
+    "lng": 10.0017,
+    "persona": "gegenwart",
+    "tier": "minimal",
+    "weekends": [
+      "Meeresrauschen und Marguerite Duras",
+      "Atem der Küste"
+    ],
+    "genres": [
+      "literarische-fiktion"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Atomic Habits",
+        "author": null
+      }
+    ],
+    "hate": [],
+    "bio": "Romane über Menschen, die an Küchentischen sitzen und reden. Mehr brauche ich nicht.",
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m44",
+    "name": "Laura Yilmaz",
+    "age": 41,
+    "city": "Bremen",
+    "lat": 53.0766,
+    "lng": 8.8302,
+    "persona": "klassik",
+    "tier": "some",
+    "weekends": [
+      "Ein Austen-Herbst im Schwarzwald",
+      "Wintermärchen im Allgäu",
+      "Meeresrauschen und Marguerite Duras"
+    ],
+    "genres": [
+      "historischer-roman",
+      "klassiker",
+      "literarische-fiktion"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Sturmhöhe",
+        "author": "Emily Brontë"
+      },
+      {
+        "title": "Das lyrische Stenogrammheft",
+        "author": "Mascha Kaléko"
+      },
+      {
+        "title": "Mein Jahr der Ruhe und Entspannung",
+        "author": "Ottessa Moshfegh"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Der Alchimist",
+        "author": null
+      }
+    ],
+    "bio": "Austen im Herbst, Fontane im Winter, dazwischen Gedichte.",
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": "mixed",
+    "drinks": [
+      "kaffee",
+      "tee"
+    ],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m45",
+    "name": "Judith Pohl",
+    "age": 39,
+    "city": "Frankfurt am Main",
+    "lat": 50.0939,
+    "lng": 8.6936,
+    "persona": "krimi",
+    "tier": "full",
+    "weekends": [
+      "Die Stille des Waldes"
+    ],
+    "genres": [
+      "literarische-fiktion",
+      "krimi-thriller"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Ein wenig Leben",
+        "author": "Hanya Yanagihara"
+      },
+      {
+        "title": "Mord im Orientexpress",
+        "author": "Agatha Christie"
+      },
+      {
+        "title": "Ein ganzes halbes Jahr",
+        "author": "Jojo Moyes"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Der kleine Prinz",
+        "author": null
+      },
+      {
+        "title": "Effi Briest",
+        "author": "Theodor Fontane"
+      }
+    ],
+    "bio": "Ein guter Thriller und Tee, dann bin ich für niemanden zu sprechen.",
+    "screens": [
+      "Notting Hill",
+      "The Crown"
+    ],
+    "subBooks": [
+      {
+        "title": "Krieg und Frieden",
+        "author": "Lew Tolstoi"
+      },
+      {
+        "title": "Die Säulen der Erde",
+        "author": "Ken Follett"
+      }
+    ],
+    "readingLanguage": "mixed",
+    "drinks": [
+      "kaffee",
+      "tee"
+    ],
+    "drinkOther": null,
+    "emojis": [
+      "🐈"
+    ],
+    "hobbies": [
+      "backen"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m46",
+    "name": "Esther Sauer",
+    "age": 36,
+    "city": "Karlsruhe",
+    "lat": 49.005,
+    "lng": 8.3857,
+    "persona": "gegenwart",
+    "tier": "some",
+    "weekends": [],
+    "genres": [
+      "literarische-fiktion",
+      "biografie-memoir",
+      "romance"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Eine kurze Geschichte der Menschheit",
+        "author": "Yuval Noah Harari"
+      },
+      {
+        "title": "Meine geniale Freundin",
+        "author": "Elena Ferrante"
+      },
+      {
+        "title": "Die Frau in Gold",
+        "author": "Anne Stern"
+      }
+    ],
+    "hate": [],
+    "bio": "Ich lese, was gerade auf der Longlist steht, und streite gern darüber.",
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": "de",
+    "drinks": [
+      "kaffee",
+      "matcha"
+    ],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m47",
+    "name": "Miriam Neumann",
+    "age": 42,
+    "city": "Würzburg",
+    "lat": 49.8054,
+    "lng": 9.9406,
+    "persona": "sachbuch",
+    "tier": "full",
+    "weekends": [
+      "Volumne 16"
+    ],
+    "genres": [
+      "klassiker",
+      "sachbuch"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Normale Menschen",
+        "author": "Sally Rooney"
+      },
+      {
+        "title": "Die sieben Männer der Evelyn Hugo",
+        "author": "Taylor Jenkins Reid"
+      },
+      {
+        "title": "Der Gesang der Flusskrebse",
+        "author": null
+      }
+    ],
+    "hate": [
+      {
+        "title": "Der Fänger im Roggen",
+        "author": "J. D. Salinger"
+      },
+      {
+        "title": "Shades of Grey",
+        "author": "E. L. James"
+      }
+    ],
+    "bio": "Sachbücher unterwegs, Romane im Bett.",
+    "screens": [
+      "Fleabag"
+    ],
+    "subBooks": [
+      {
+        "title": "Ein wenig Leben",
+        "author": "Hanya Yanagihara"
+      }
+    ],
+    "readingLanguage": "de",
+    "drinks": [
+      "andere"
+    ],
+    "drinkOther": "Weißwein",
+    "emojis": [
+      "🫶",
+      "🌿"
+    ],
+    "hobbies": [
+      "tanzen",
+      "backen",
+      "fotografie"
+    ],
+    "hobbyOther": null
+  },
+  {
+    "id": "m48",
+    "name": "Carla Heinemann",
+    "age": 34,
+    "city": "Bremen",
+    "lat": 53.0669,
+    "lng": 8.8307,
+    "persona": "herz",
+    "tier": "some",
+    "weekends": [
+      "Stille Wasser am Bodensee"
+    ],
+    "genres": [
+      "krimi-thriller",
+      "literarische-fiktion",
+      "historischer-roman"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Bridgerton: Der Duke und ich",
+        "author": "Julia Quinn"
+      },
+      {
+        "title": "Beach Read",
+        "author": "Emily Henry"
+      },
+      {
+        "title": "Tiefe Wunden",
+        "author": "Nele Neuhaus"
+      }
+    ],
+    "hate": [
+      {
+        "title": "Shades of Grey",
+        "author": "E. L. James"
+      },
+      {
+        "title": "Der Alchimist",
+        "author": "Paulo Coelho"
+      }
+    ],
+    "bio": "Happy End bitte, das Leben ist schon kompliziert genug.",
+    "screens": [
+      "Notting Hill",
+      "Gilmore Girls"
+    ],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [
+      "🍷",
+      "🌿",
+      "📚"
+    ],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m49",
+    "name": "Julia Pohl",
+    "age": 44,
+    "city": "München",
+    "lat": 48.124,
+    "lng": 11.6066,
+    "persona": "sachbuch",
+    "tier": "minimal",
+    "weekends": [
+      "Ein Austen-Herbst im Schwarzwald",
+      "Stille Wasser am Bodensee"
+    ],
+    "genres": [
+      "sachbuch",
+      "romance"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Vom Ende der Einsamkeit",
+        "author": "Benedict Wells"
+      }
+    ],
+    "hate": [],
+    "bio": null,
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  },
+  {
+    "id": "m50",
+    "name": "Antonia Brandt",
+    "age": 26,
+    "city": "Leipzig",
+    "lat": 51.3319,
+    "lng": 12.3944,
+    "persona": "herz",
+    "tier": "minimal",
+    "weekends": [
+      "Ein Austen-Herbst im Schwarzwald",
+      "Grünes Herz der Alpen"
+    ],
+    "genres": [
+      "fantasy-sf",
+      "literarische-fiktion"
+    ],
+    "genreOther": null,
+    "top": [
+      {
+        "title": "Das Reich der sieben Höfe",
+        "author": "Sarah J. Maas"
+      }
+    ],
+    "hate": [],
+    "bio": "Ich mag Bücher, nach denen man sich besser fühlt als vorher.",
+    "screens": [],
+    "subBooks": [],
+    "readingLanguage": null,
+    "drinks": [],
+    "drinkOther": null,
+    "emojis": [],
+    "hobbies": [],
+    "hobbyOther": null
+  }
+]

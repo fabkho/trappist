@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="proto.css">
+<script src="data.js"></script>
+<script src="proto.js"></script>
+<script src="proto-map.js"></script>
+</head>
+<body>
+<script>
+const { M, state, others, avatar, esc, fit, reasons, mount, openSheet, q, me } = P
+const chip = q.get('chip') ?? 'passt'
+const WEEKENDS = [...new Set(M.members.flatMap((m) => m.weekends))]
+
+mount({
+  notes: {
+    kicker: 'Prototyp C',
+    title: 'Auf der Karte: „Passt zu dir“',
+    html: `<p>Kein neuer Ort: neben den Wochenend-Filtern gibt es einen Chip „Passt zu dir“. Dann bleiben nur die Leserinnen als Gesicht stehen, mit denen du viel teilst; alle anderen werden zu kleinen Punkten. Unten steht, wie viele es sind, und wer am besten passt.</p>
+      <ul><li>Passt zum Kern der App: die Karte ist der Startbildschirm.</li><li>Nähe wird sichtbar, ohne dass sie zählt („In deiner Nähe und viel gemeinsam“).</li><li>Schwäche: zeigt nicht, <i>warum</i>, bis man tippt.</li></ul>`,
+  },
+  tabs: P.TABS.classic,
+  active: 'karte',
+  render(screen, phone) {
+    screen.style.padding = '0'
+    screen.parentElement.classList.add('onmap')
+    screen.style.overflow = 'hidden'
+    const list = others()
+    const good = new Set(list.filter(({ p }) => p.d.tier === 'viel').map(({ m }) => m.id))
+    const fitting = (m) => (chip === 'passt' ? good.has(m.id) : chip === 'alle' ? true : m.weekends.includes(chip))
+    // Best first, so the clustering keeps the best face on top.
+    const ordered = [me(), ...list.map(({ m }) => m)]
+    PMap.render(screen, ordered, {
+      meId: state.me,
+      fitting,
+      badge: (m) => (chip === 'passt' && state.zahl !== 'keine' && state.zahl !== 'worte' ? fit(P.pair(state.me, m.id)).replace(' %', '') : ''),
+      onTap: (m) => (m.id === state.me ? null : openSheet(m)),
+    })
+    const chips = [['alle', 'Alle'], ['passt', 'Passt zu dir'], ...WEEKENDS.slice(0, 4).map((w) => [w, w])]
+    screen.insertAdjacentHTML('beforeend', `<div class="maptop"><div class="chips floating">${chips.map(([k, l]) => `<button class="chip" aria-pressed="${chip === k}" data-chip="${esc(k)}">${esc(l)}</button>`).join('')}</div></div>`)
+    if (chip === 'passt') {
+      const best = list[0]
+      screen.insertAdjacentHTML('beforeend', `<div style="position:absolute;left:16px;right:16px;bottom:104px;z-index:15">
+        <button class="tile" data-open="${best.m.id}" style="width:100%;text-align:left;display:flex;gap:12px;align-items:center;box-shadow:var(--float)">
+          ${avatar(best.m, 48)}<span class="grow"><span class="caption muted" style="display:block">${good.size} Leserinnen mit viel gemeinsam</span><span class="name" style="display:block">Am meisten: ${esc(best.m.name)}</span><span class="caption muted ellipsis" style="display:block">${esc(reasons(best.p, 1)[0] ?? '')}</span></span>
+          <span class="faint">${P.icon('chevronRight', 20)}</span>
+        </button></div>`)
+    }
+    screen.querySelectorAll('[data-chip]').forEach((el) => (el.onclick = () => P.setParam('chip', el.dataset.chip)))
+    screen.querySelectorAll('[data-open]').forEach((el) => (el.onclick = () => openSheet(P.byId[el.dataset.open])))
+  },
+})
+</script>
+</body>
+</html>

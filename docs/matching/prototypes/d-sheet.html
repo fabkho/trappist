@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="proto.css">
+<script src="data.js"></script>
+<script src="proto.js"></script>
+<script src="proto-map.js"></script>
+</head>
+<body>
+<script>
+const { M, state, others, mount, openSheet, q, me } = P
+const fitMode = q.get('fit') ?? 'tile'
+P.setSheetDefaults({ fit: fitMode })
+
+mount({
+  notes: {
+    kicker: 'Prototyp D',
+    title: 'Nur im Profil-Sheet',
+    html: `<p>Die leiseste Variante: keine Liste, kein Ranking, keine neue Navigation. Wer ein Profil öffnet (von der Karte, aus einer Anfrage), sieht, was sie mit dieser Person teilt. Drei Abstufungen:</p>
+      <ul><li><b>Kachel</b> „Was euch verbindet“ über dem Profil.</li><li><b>Zeile</b>: ein Satz unter dem Namen, „und 3 weitere Gemeinsamkeiten“.</li><li><b>Markiert</b>: nichts Neues, nur die geteilten Bücher, Genres, Wochenenden im Profil hinterlegt.</li></ul>
+      <p>Lässt sich mit jeder anderen Variante kombinieren. Tippe auf der Karte auf ein Gesicht.</p>`,
+  },
+  tabs: P.TABS.classic,
+  active: 'karte',
+  extraControls: `<label>Im Sheet</label><div class="seg" data-param="fit">${[['tile', 'Kachel'], ['line', 'Zeile'], ['marks', 'Markiert'], ['none', 'Wie heute']].map(([k, l]) => `<button aria-pressed="${fitMode === k}" data-v="${k}">${l}</button>`).join('')}</div>`,
+  render(screen) {
+    screen.style.padding = '0'
+    screen.parentElement.classList.add('onmap')
+    screen.style.overflow = 'hidden'
+    PMap.render(screen, [me(), ...others().map(({ m }) => m)], { meId: state.me, onTap: (m) => m.id !== state.me && openSheet(m) })
+    if (!q.get('open')) setTimeout(() => openSheet(others()[0].m), 300)
+  },
+})
+</script>
+</body>
+</html>

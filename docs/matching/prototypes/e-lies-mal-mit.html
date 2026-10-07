@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="proto.css">
+<script src="data.js"></script>
+<script src="proto.js"></script>
+</head>
+<body>
+<script>
+const { M, state, others, avatar, esc, fit, reasons, connection, mount, openSheet, q, first } = P
+const week = Number(q.get('woche') ?? 1)
+const push = q.get('push') === '1'
+
+/** A first sentence she could send, from the strongest reason. */
+function opener(p, m) {
+  const [field, text] = p.r.find(([f]) => f !== 'spark') ?? []
+  const title = text?.match(/„([^“]+)“/)?.[1]
+  if (field === 'books' && title) return `Frag ${first(m)}, was sie an „${title}“ so mag.`
+  if (field === 'weekends' && title) return `Ihr wart beide bei „${title}“. Was ist ihr davon geblieben?`
+  if (field === 'hate' && title) return `Lästert gemeinsam über „${title}“.`
+  if (field === 'sub' && title) return `Wer von euch fängt „${title}“ zuerst an?`
+  return `Frag ${first(m)}, was sie gerade liest.`
+}
+
+mount({
+  notes: {
+    kicker: 'Prototyp E',
+    title: '„Lies mal mit …“ — einmal die Woche',
+    html: `<p>Statt einer Liste: <b>ein</b> Vorschlag pro Woche, sonntags als Push und oben in der Inbox. Mit dem Grund und einem Satz zum Anfangen. Wer nicht will, tippt „Nicht jetzt“; nächste Woche kommt jemand anderes.</p>
+      <ul><li>Kein Ranking sichtbar, keine Zahl, niemand ist „unten“.</li><li>Fühlt sich an wie Nina, die zwei Leute einander vorstellt.</li><li>Braucht: Push (gibt es), einen wöchentlichen Job, eine Merkliste „schon vorgeschlagen“.</li><li>Schwäche: bei 50 Leuten sind die guten Vorschläge nach ein paar Monaten aufgebraucht — dann eben seltener.</li></ul>`,
+  },
+  tabs: P.TABS.classic,
+  active: 'inbox',
+  extraControls: `<label>Woche</label><div class="seg" data-param="woche">${[1, 2, 3, 4, 5].map((w) => `<button aria-pressed="${week === w}" data-v="${w}">${w}</button>`).join('')}</div>
+    <label>Push</label><div class="seg" data-param="push">${[['0', 'Aus'], ['1', 'Sonntag, 10 Uhr']].map(([k, l]) => `<button aria-pressed="${(push ? '1' : '0') === k}" data-v="${k}">${l}</button>`).join('')}</div>`,
+  render(screen, phone) {
+    const pool = others().filter(({ m, p }) => connection(state.me, m.id) === 'none' && p.r.some(([f]) => f !== 'spark'))
+    const pick = pool[(week - 1) % Math.max(1, pool.length)]
+    const connected = others().filter(({ m }) => connection(state.me, m.id) === 'connected')
+
+    screen.innerHTML = `<h1 class="display navtitle">Inbox</h1>
+      ${pick ? `<section class="tile accentTile" style="margin-bottom:8px">
+        <div class="row"><p class="section grow" style="color:var(--onAccentSoft)">Diese Woche</p>${fit(pick.p) ? `<span class="pill" style="background:var(--surfaceLowest)">${esc(fit(pick.p))}</span>` : ''}</div>
+        <div style="text-align:center;margin:12px 0 4px">${avatar(pick.m, 72)}<p class="title" style="margin-top:8px">Lies mal mit ${esc(first(pick.m))}</p><p class="caption muted" style="margin:0">${pick.m.age} · ${esc(pick.m.city)}</p></div>
+        <ul class="sparkle label" style="margin-top:12px">${reasons(pick.p, 3).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+        <p class="caption" style="margin:12px 0 0;color:var(--inkMuted)">Zum Anfangen: ${esc(opener(pick.p, pick.m))}</p>
+        <div style="display:flex;gap:8px;margin-top:14px"><button class="btn tertiary" style="flex:1">Nicht jetzt</button><button class="btn primary small" style="flex:2;height:44px" data-open="${pick.m.id}">Profil ansehen</button></div>
+      </section>` : `<section class="tile quiet" style="margin-bottom:8px"><p class="section">Diese Woche</p><p class="caption muted" style="margin:6px 0 0">Diese Woche haben wir niemanden für dich. Je mehr in deinem Profil steht, desto eher findet sich jemand.</p></section>`}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:24px">
+        <section class="tile"><p class="section">Übersicht</p><p class="title tnum" style="margin-top:6px">2</p><p class="caption muted" style="margin:0">ungelesen</p></section>
+        <section class="tile quiet"><p class="section">Anfragen</p><p class="caption muted" style="margin:30px 0 0">Nichts offen</p></section>
+      </div>
+      <h2 class="section" style="margin:0 0 8px">Gespräche</h2>
+      <div class="gap-sm">${connected.slice(0, 4).map(({ m }, i) => `<article class="card" style="padding:12px 16px"><div class="row">${avatar(m, 40)}<div class="grow"><p class="name">${esc(m.name)}</p><p class="caption muted ellipsis" style="margin:0">${['Das klingt wunderbar, bis morgen!', 'Hast du das letzte Kapitel schon gelesen?', 'Foto', 'Danke für die Empfehlung!'][i]}</p></div></div></article>`).join('')}</div>`
+
+    if (push && pick) {
+      phone.insertAdjacentHTML('beforeend', `<div class="push" style="position:absolute;left:10px;right:10px;top:58px;z-index:45;background:rgb(245 246 250 / 96%);border-radius:22px;padding:12px 14px;box-shadow:0 10px 30px rgb(20 24 40 / 18%);display:flex;gap:10px;align-items:flex-start">
+        <img src="../../brand/bookretreats-icon.svg" width="38" height="38" style="border-radius:9px;flex:none;background:var(--surface)" alt="">
+        <div class="grow"><div class="row" style="gap:6px"><b class="caption grow" style="font-weight:600">Bookretreats</b><span class="caption faint">jetzt</span></div>
+        <p class="caption" style="margin:0"><b style="font-weight:600">Diese Woche: Lies mal mit ${esc(first(pick.m))}</b><br>${esc(reasons(pick.p, 1)[0] ?? '')}</p></div></div>`)
+      phone.querySelector('.push').onclick = (e) => e.currentTarget.remove()
+    }
+    screen.querySelectorAll('[data-open]').forEach((el) => (el.onclick = () => openSheet(P.byId[el.dataset.open])))
+  },
+})
+</script>
+</body>
+</html>
