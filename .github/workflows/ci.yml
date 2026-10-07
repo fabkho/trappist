@@ -9,8 +9,11 @@ name: CI
 #                     without a runner, so a docs, design or iOS change costs 0)
 #   workflow_dispatch `check`, by hand (Actions tab, or
 #                     `gh workflow run CI --ref <branch>`)
-#   push to main      nothing: the merged pull request already ran `check` on
-#                     the merge result.
+#   push to main      nothing, except when the merge changed web/pnpm-lock.yaml:
+#                     then `pnpm cache` fills the dependency cache pull requests
+#                     read (a cache saved on a pull request is that pull request's
+#                     own). The merged pull request already ran `check` on the
+#                     merge result; release.yml takes the minute a merge costs.
 #
 # The design tokens and the mail template have their own workflow (tokens.yml).
 # A new push to a pull request cancels the run still going for it.
@@ -23,10 +26,14 @@ on:
       # Nothing in `check` reads these: the Playwright flows run by hand (docs/CI.md).
       - '!**/*.md'
       - '!web/e2e/**'
+  push:
+    branches: [main]
+    paths:
+      - 'web/pnpm-lock.yaml'
   workflow_dispatch:
 
 # One run per pull request: a push, a force-pushed rebase or a re-run cancels the
-# one before it. A manual run has its own group per commit.
+# one before it. A run on main (or a manual one) has its own group per commit.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -41,6 +48,7 @@ jobs:
   # the job about as long as the database part alone.
   check:
     name: web build, database rules (pgTAP) and Vitest
+    if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -126,6 +134,32 @@ jobs:
         run: pnpm test
 
       # No "supabase stop" step: the runner is thrown away anyway and it cost ~20 s.
+
+  # A merge that changed the lockfile: fill the pnpm cache under main, the one
+  # scope every pull request can read (about 30 s, one billed minute, only on such
+  # a merge). Same key as `check` (setup-node hashes web/pnpm-lock.yaml).
+  pnpm-cache:
+    name: pnpm cache for pull requests
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      # Downloads the lockfile's packages into the store, which setup-node saves.
+      - name: Fill the pnpm store
+        working-directory: web
+        run: pnpm fetch --frozen-lockfile
 
   # Not in CI: Playwright (web/e2e, 47 flows) and the parked iOS app. Playwright would add
   # about 6 to 8 billed minutes to a pull request (WebKit and its system libraries about 2,
