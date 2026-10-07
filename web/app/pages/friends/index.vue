@@ -5,8 +5,8 @@ import { aboutHer, andSentence, matching as matchingCopy, reasonSentence, senten
 import { member as memberCopy } from '~/copy/member'
 import { shell } from '~/copy/shell'
 import { DELETED_MEMBER_NAME } from '~/data/chat'
-import { coverFrom, createMatching, reasonBook, type Reason } from '~/data/matching'
-import { createMembers, type MapMember } from '~/data/members'
+import { coverFrom, reasonBook, type Reason } from '~/data/matching'
+import type { MapMember } from '~/data/members'
 import { useInboxStore } from '~/stores/inbox'
 import { useMapStore } from '~/stores/map'
 import { useProfileStore } from '~/stores/profile'
@@ -62,7 +62,7 @@ watch(
   (now, before) => {
     if (before && !now) {
       void store.load()
-      void loadSuggestions()
+      loadSuggestions()
     }
   },
 )
@@ -142,10 +142,6 @@ watch(
 
 // ---------------------------------------- „Was euch verbindet“, suggestions
 
-const client = useBackend()
-const matching = client ? createMatching(client) : null
-const members = client ? createMembers(client) : null
-
 /** Her own books, where the stored cover of a book you share is found. */
 const myBooks = computed(() => {
   const mine = profile.profile
@@ -155,17 +151,11 @@ const myBooks = computed(() => {
 const firstRequest = computed(() => store.incoming[0] ?? null)
 const restRequests = computed(() => store.incoming.slice(1))
 
-/** What you share with the first one who asked; null while unknown or nothing to say. */
-const shared = ref<{ memberId: string; reasons: Reason[] } | null>(null)
+// What you share with the first one who asked: read when she comes to the top.
 watch(
   () => firstRequest.value?.memberId ?? null,
-  async (id) => {
-    if (shared.value?.memberId !== id) shared.value = null
-    if (!id || !matching) return
-    const result = await matching.sharedWith(id)
-    if (result.error === null && result.data && firstRequest.value?.memberId === id) {
-      shared.value = { memberId: id, reasons: result.data }
-    }
+  (id) => {
+    if (id) void store.loadShared(id)
   },
   { immediate: true },
 )
@@ -183,7 +173,8 @@ function bookOf(reasons: readonly Reason[], ...lists: Parameters<typeof coverFro
 
 /** The card's lines: the strongest reason (its book title in the serif) and the next one run on. */
 const bond = computed(() => {
-  const reasons = (shared.value?.reasons ?? []).filter((r) => r.kind !== 'spark').slice(0, 2)
+  const id = firstRequest.value?.memberId
+  const reasons = ((id && store.shared[id]) || []).filter((r) => r.kind !== 'spark').slice(0, 2)
   if (!reasons[0]) return null
   return {
     lead: sentenceParts(reasonSentence(reasons[0])),
@@ -191,15 +182,6 @@ const bond = computed(() => {
     book: bookOf(reasons),
   }
 })
-
-/** One cover on the shelf: who, why in a line, and the book on it (else a quiet board with her face). */
-type Suggestion = {
-  memberId: string
-  name: string
-  avatarUrl: string | null
-  line: string | null
-  book: Shelved | null
-}
 
 /** Everybody already in her lists, and she herself: no suggestion for them (the database knows, but answers just given may not have reached it). */
 const known = computed(() => {
@@ -211,41 +193,33 @@ const known = computed(() => {
   return ids
 })
 
-const found = ref<Suggestion[]>([])
-const suggestions = computed(() => found.value.filter((one) => !known.value.has(one.memberId)))
-
-let suggestionsSeq = 0
-async function loadSuggestions() {
-  if (!matching || !members || !profile.isComplete) return
-  const seq = ++suggestionsSeq
-  const result = await matching.suggestions()
-  if (result.error !== null || seq !== suggestionsSeq) return
-  // Her name, face and books come with her profile; one that cannot be read is left out.
-  const profiles = await Promise.all(result.data.map((one) => members.getMemberProfile(one.memberId)))
-  if (seq !== suggestionsSeq) return
-  found.value = result.data.flatMap((one, index) => {
-    const her = profiles[index]
-    if (!her || her.error !== null) return []
-    const first = her.data.topBooks[0]
-    return [
-      {
-        memberId: one.memberId,
-        name: her.data.name,
-        avatarUrl: her.data.avatarUrl,
-        line: aboutHer(one.reasons),
+/** One cover on the shelf: who, why in a line, and the book on it (else a quiet board with her face). */
+const suggestions = computed(() =>
+  store.suggestions
+    .filter((one) => !known.value.has(one.memberId))
+    .map(({ memberId: id, reasons, profile: her }) => {
+      const first = her.topBooks[0]
+      return {
+        memberId: id,
+        name: her.name,
+        avatarUrl: her.avatarUrl,
+        line: aboutHer(reasons),
         // The book you share; where what you share is no book, the first one she loves, so the
         // shelf is covers all the way.
         book:
-          bookOf(one.reasons, her.data.topBooks, her.data.hateBooks, her.data.more.subBooks) ??
+          bookOf(reasons, her.topBooks, her.hateBooks, her.more.subBooks) ??
           (first ? { title: first.title, author: first.author, cover: first.cover ?? null } : null),
-      },
-    ]
-  })
+      }
+    }),
+)
+
+function loadSuggestions() {
+  if (profile.isComplete) void store.loadSuggestions()
 }
 watch(
   () => [profile.isComplete, store.status === 'ready'] as const,
   ([complete, ready], before) => {
-    if (complete && ready && !(before?.[0] && before?.[1])) void loadSuggestions()
+    if (complete && ready && !(before?.[0] && before?.[1])) loadSuggestions()
   },
   { immediate: true },
 )
@@ -268,7 +242,7 @@ const memberLabel = (m: MapMember) =>
 <template>
   <div>
     <!-- Libellus' Large Title block, as Home heads itself: the date in mono over the greeting. -->
-    <header class="flex min-w-0 flex-col gap-sm pb-bar" data-testid="shell.header">
+    <header class="bar-top mb-lg flex min-w-0 flex-col gap-sm pb-bar" data-testid="shell.header">
       <p class="eyebrow" data-testid="shell.date">{{ today }}</p>
       <h1 class="truncate text-title" data-testid="shell.title">{{ greeting }}</h1>
     </header>
@@ -292,7 +266,7 @@ const memberLabel = (m: MapMember) =>
         <UiButton tone="secondary" size="md" data-testid="inbox.retry" @click="store.load()">{{ copy.retry }}</UiButton>
       </div>
 
-      <div v-else-if="empty" class="pt-xl" data-testid="inbox.empty">
+      <div v-else-if="empty" class="pt-xl">
         <UiEmptyState screen="inbox" :title="copy.empty.title" :text="copy.empty.text">
           <UiButton size="md" data-testid="inbox.toMap" @click="navigateTo('/karte')">{{ copy.empty.toMap }}</UiButton>
         </UiEmptyState>

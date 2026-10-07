@@ -7,6 +7,8 @@ import {
   type InboxConversation,
   type InboxRequest,
 } from '~/data/inbox'
+import { createMatching, type Reason } from '~/data/matching'
+import { createMembers, type MemberProfile } from '~/data/members'
 import type { RealtimeEvent } from '~/data/realtime'
 import { inbox as copy } from '~/copy/inbox'
 
@@ -17,6 +19,9 @@ export type InboxStatus = 'idle' | 'loading' | 'ready' | 'error'
  * after the answer, so until the inbox is read again it has no id to open.
  */
 export type ShownConversation = InboxConversation & { pending?: boolean }
+
+/** One of „Vielleicht passt ihr zusammen“: the reasons, and her profile for her name, face and books. */
+export type SuggestedMember = { memberId: string; reasons: Reason[]; profile: MemberProfile }
 
 /** How often the inbox / the tab dot are read again while no live channel feeds them. */
 const POLL_MS = 15_000
@@ -73,7 +78,14 @@ export const useInboxStore = defineStore('inbox', () => {
 
   function api() {
     const client = useBackend()
-    return client ? { inbox: createInbox(client), connections: createConnections(client) } : null
+    return client
+      ? {
+          inbox: createInbox(client),
+          connections: createConnections(client),
+          matching: createMatching(client),
+          members: createMembers(client),
+        }
+      : null
   }
 
   function reset() {
@@ -86,9 +98,12 @@ export const useInboxStore = defineStore('inbox', () => {
     confirmingWithdraw.value = null
     unreadTotal.value = 0
     incomingTotal.value = 0
+    suggestions.value = []
+    shared.value = {}
     inFlight = 0
     loadSeq++
     summarySeq++
+    suggestionsSeq++
   }
 
   function adopt(data: Inbox) {
@@ -143,6 +158,43 @@ export const useInboxStore = defineStore('inbox', () => {
     if (seq !== summarySeq || result.error !== null || inFlight > 0) return
     unreadTotal.value = result.data.unreadTotal
     incomingTotal.value = result.data.incomingRequests
+  }
+
+  // ---------------------------------------- what you share, who might fit
+
+  /**
+   * „Vielleicht passt ihr zusammen“ (docs/matching/decision.md): up to six,
+   * best first, each with her profile (name, face, the books for her cover).
+   * The database leaves out whom she knows; one whose profile cannot be read
+   * is left out too. Kept across visits, read again quietly.
+   */
+  const suggestions = ref<SuggestedMember[]>([])
+  /** „Was euch verbindet“ per member, as the database said it; null: nothing to say about her. */
+  const shared = ref<Record<string, Reason[] | null>>({})
+  let suggestionsSeq = 0
+
+  async function loadSuggestions() {
+    const data = api()
+    if (!data) return
+    const seq = ++suggestionsSeq
+    const result = await data.matching.suggestions()
+    if (result.error !== null || seq !== suggestionsSeq) return
+    const profiles = await Promise.all(result.data.map((one) => data.members.getMemberProfile(one.memberId)))
+    if (seq !== suggestionsSeq) return
+    suggestions.value = result.data.flatMap((one, index) => {
+      const profile = profiles[index]
+      return profile && profile.error === null ? [{ ...one, profile: profile.data }] : []
+    })
+  }
+
+  /** What she shares with one member (a request's card); kept, read again on every call. */
+  async function loadShared(memberId: string) {
+    const data = api()
+    if (!data) return
+    const owner = ownerId.value
+    const result = await data.matching.sharedWith(memberId)
+    if (result.error !== null || owner !== ownerId.value) return
+    shared.value = { ...shared.value, [memberId]: result.data }
   }
 
   // ------------------------------------------------------------- answering
@@ -354,9 +406,13 @@ export const useInboxStore = defineStore('inbox', () => {
     hasNews,
     isEmpty,
     latestUnread,
+    suggestions,
+    shared,
     open,
     load,
     refreshSummary,
+    loadSuggestions,
+    loadShared,
     accept,
     decline,
     askWithdraw,

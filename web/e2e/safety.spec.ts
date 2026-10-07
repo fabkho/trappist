@@ -32,7 +32,7 @@ async function pair(): Promise<{ ida: Member; berit: Member; conversation: strin
 const tile = (page: Page, name: string) => page.getByTestId('inbox.conversation').filter({ hasText: name })
 
 async function openChat(page: Page, conversation: string, name: string) {
-  await page.goto(`/inbox/${conversation}`)
+  await page.goto(`/friends/${conversation}`)
   await expect(page.getByTestId('chat.screen')).toHaveAttribute('data-status', 'ready')
   await expect(page.getByTestId('chat.name')).toHaveText(name)
 }
@@ -50,7 +50,7 @@ test('block from the chat: the question, then the chat ends in the inbox', async
   await expect(page.getByTestId('safety.sheet')).toBeVisible()
   await page.getByTestId('safety.block').click()
   await page.getByTestId('safety.confirmBlock').click()
-  await expect(page).toHaveURL(/\/inbox$/)
+  await expect(page).toHaveURL(/\/friends$/)
   await expect(tile(page, berit.name)).toHaveCount(0)
   await expect.poll(() => blockCount(ida)).toBe(1)
 })
@@ -74,7 +74,7 @@ test('report from the chat: the conversation goes along, then "Auch blockieren?"
   expect(row).toMatchObject({ reported_id: berit.id, reason: 'spam', note: 'Schickt mir ständig Links.', conversation_id: conversation })
 
   await page.getByTestId('safety.offerBlock').click()
-  await expect(page).toHaveURL(/\/inbox$/)
+  await expect(page).toHaveURL(/\/friends$/)
   await expect(tile(page, berit.name)).toHaveCount(0)
   await expect.poll(() => blockCount(ida)).toBe(1)
 })

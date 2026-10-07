@@ -5,8 +5,9 @@ import { completeMember, signUpMember, type Member } from '../tests/support/memb
 import { emailCooldown, mailCount, readMailedCode, sleep } from '../tests/support/stack'
 
 /**
- * The Inbox on a phone (SPEC.md §4.4, #15): the empty state, and a request
- * accepted, declined or withdrawn. Members are fresh and complete, made through
+ * Friends on a phone (SPEC.md §4.4, #15; the tab was the Inbox, the test ids
+ * keep its name): the empty state, and a request accepted, declined or
+ * withdrawn; the old `/inbox` addresses still lead there. Members are fresh and complete, made through
  * the data layer; only the way in is driven through the screens. The seeded dev
  * account is not used. Order, unread counts and the live move-up of a row are
  * rules (tests/inbox.test.ts, tests/inbox-store.test.ts).
@@ -51,7 +52,7 @@ async function otherDevice(browser: Browser, m: Member): Promise<{ context: Brow
 
 async function inboxOf(page: Page) {
   await page.getByTestId('tabs.inbox').click()
-  await expect(page).toHaveURL(/\/inbox$/)
+  await expect(page).toHaveURL(/\/friends$/)
 }
 
 const tile = (page: Page, name: string) => page.getByTestId('inbox.conversation').filter({ hasText: name })
@@ -71,14 +72,14 @@ test.describe('nothing yet', () => {
     await signIn(page, lena)
     await inboxOf(page)
 
-    await expect(page.getByTestId('shell.title')).toHaveText('Inbox')
-    await expect(page.getByTestId('inbox.empty')).toBeVisible()
-    await expect(page.getByTestId('inbox.empty')).toContainText('Noch keine Nachrichten')
+    await expect(page.getByTestId('tabs.inbox')).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByTestId('shell.title')).toContainText('Lena')
+    await expect(page.getByTestId('inbox.emptyTitle')).toHaveText('Noch keine Nachrichten')
     await expect(page.getByTestId('inbox.empty')).toContainText(
       'Sobald du dich mit einem Mitglied verbindest, findest du eure Gespräche hier.',
     )
-    // Nothing to count yet: no tiles, no dot.
-    await expect(page.getByTestId('inbox.summary')).toHaveCount(0)
+    // Nothing to count yet: no tally, no dot.
+    await expect(page.getByTestId('inbox.unread')).toHaveCount(0)
     await expect(page.getByTestId('tabs.inboxDot')).toHaveCount(0)
 
     await page.getByTestId('inbox.toMap').click()
@@ -96,7 +97,7 @@ test.describe('requests', () => {
     await signIn(page, bea)
     await inboxOf(page)
     await expect(request(page, 'Anna Fragt')).toBeVisible()
-    await expect(page.getByTestId('inbox.requestCount')).toHaveText('1 Anfrage')
+    await expect(page.getByTestId('inbox.incoming')).toBeVisible()
     await expect(page.getByTestId('tabs.inboxDot')).toBeVisible()
     await expect(page.getByTestId('inbox.noConversations')).toBeVisible()
 
@@ -111,19 +112,27 @@ test.describe('requests', () => {
     const link = tile(page, 'Anna Fragt').getByTestId('inbox.conversationLink')
     await expect(link).toBeVisible()
     const conversation = (await inboxData(bea)).conversations[0]!.conversationId
-    await expect(link).toHaveAttribute('href', `/inbox/${conversation}`)
+    await expect(link).toHaveAttribute('href', `/friends/${conversation}`)
     // Nothing is waiting any more, and the system line is not news.
     await expect(page.getByTestId('tabs.inboxDot')).toHaveCount(0)
-    await expect(page.getByTestId('inbox.requestCount')).toHaveText('Keine Anfragen')
+    await expect(page.getByTestId('inbox.incoming')).toHaveCount(0)
 
     // Anna sees the same conversation.
     expect((await inboxData(anna)).conversations.map((c) => c.conversationId)).toEqual([conversation])
 
     // And it opens.
     await link.click()
-    await expect(page).toHaveURL(new RegExp(`/inbox/${conversation}$`))
+    await expect(page).toHaveURL(new RegExp(`/friends/${conversation}$`))
     await expect(page.getByTestId('chat.screen')).toHaveAttribute('data-status', 'ready')
     await expect(page.getByTestId('chat.name')).toHaveText('Anna Fragt')
+
+    // A push notification's old address (`/inbox/<id>`) opens the same chat, and `/inbox` Friends.
+    await page.goto(`/inbox/${conversation}`)
+    await expect(page).toHaveURL(new RegExp(`/friends/${conversation}$`))
+    await expect(page.getByTestId('chat.screen')).toHaveAttribute('data-status', 'ready')
+    await page.goto('/inbox')
+    await expect(page).toHaveURL(/\/friends$/)
+    await expect(tile(page, 'Anna Fragt')).toBeVisible()
   })
 
   test('declining removes the request for her, while the one who asked still sees "Angefragt"', async ({
@@ -149,6 +158,7 @@ test.describe('requests', () => {
     const { context, page: evas } = await otherDevice(browser, eva)
     try {
       await inboxOf(evas)
+      await evas.getByTestId('inbox.outgoing').click()
       await expect(sent(evas, 'Dora Lehnt').getByTestId('inbox.sentButton')).toHaveText('Angefragt')
       await expect(evas.getByTestId('inbox.conversation')).toHaveCount(0)
     } finally {
@@ -163,6 +173,10 @@ test.describe('requests', () => {
 
     await signIn(page, fine)
     await inboxOf(page)
+    // Her sent requests are one row of faces until she opens it.
+    await expect(sent(page, 'Gerda Gefragt')).toHaveCount(0)
+    await page.getByTestId('inbox.outgoing').click()
+    await expect(page.getByTestId('inbox.outgoing')).toHaveAttribute('aria-expanded', 'true')
     await expect(sent(page, 'Gerda Gefragt')).toBeVisible()
 
     // "Behalten" leaves it as it was.

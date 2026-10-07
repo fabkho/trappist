@@ -53,7 +53,7 @@ async function contextFor(browser: Browser, member: Member): Promise<{ context: 
 
 /** Opens the chat and waits until the thread is there. */
 async function openChat(page: Page, conversation: string, name: string) {
-  await page.goto(`/inbox/${conversation}`)
+  await page.goto(`/friends/${conversation}`)
   await expect(page.getByTestId('chat.screen')).toHaveAttribute('data-status', 'ready')
   await expect(page.getByTestId('chat.name')).toHaveText(name)
 }

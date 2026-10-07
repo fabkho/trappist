@@ -40,7 +40,7 @@ async function contextFor(browser: Browser, member: Member): Promise<{ context: 
 }
 
 async function openChat(page: Page, conversation: string, name: string) {
-  await page.goto(`/inbox/${conversation}`)
+  await page.goto(`/friends/${conversation}`)
   await expect(page.getByTestId('chat.screen')).toHaveAttribute('data-status', 'ready')
   await expect(page.getByTestId('chat.name')).toHaveText(name)
 }
@@ -140,7 +140,7 @@ test('a photo from the gallery and a GIF from the picker arrive on both sides, a
     expect(asked).toContain('send')
 
     // The GIF as the last message reads "GIF" in her inbox.
-    await b.page.goto('/inbox')
+    await b.page.goto('/friends')
     await expect(
       b.page.getByTestId('inbox.conversation').filter({ hasText: ida.name }).getByTestId('inbox.conversationPreview'),
     ).toContainText('GIF')
