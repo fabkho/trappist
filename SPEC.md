@@ -417,7 +417,9 @@ The web data layer over this model, and the wizard's resume rule, are described 
   is jittered (4.2).
   The book search (4.2, field 6) asks Apple Books and Open Library only through our Edge Function `books`: the
   words typed into a title field, from our server; never her IP, token or account. Covers come through the
-  function too.
+  function too, and are kept: a picked book's cover, and the poster of a Top 3 series or film (looked up on Apple TV
+  and Wikipedia when she saves it, by title only), are copied once into our own Storage bucket `covers`, so no phone
+  asks Apple, the Internet Archive or Wikipedia for a picture (migration `20270126120000_book_covers.sql`).
   GIFs (#chat media): the phone never talks to GIPHY (GIPHY, Inc., New York, a Shutterstock company); the
   Edge Function `gifs` sends only the search words and GIF ids, from our server, never her IP, token or
   account. A photo's EXIF never leaves the device (canvas re-encode, then the JPEG's APP1/APP13 segments
@@ -554,9 +556,14 @@ Decided for the book search (the owner's request; the worker's decisions where m
   Library; only the typed words reach them, from our server; covers are streamed through the function. Libellus
   asks them from the browser (all three allow cross-origin reads, a personal app); there was no reason to keep that
   here. No key is needed.
-- **Nothing new is stored** (worker): no external id. A picked book is title and author like a typed one; a later
-  matching can compare normalised title and first author (the key the search already de-duplicates by), which works
-  for typed books too, while an id would only exist for picked ones and tie the data to one catalogue.
+- **No external id is stored** (worker). A picked book is title and author like a typed one; a later matching can
+  compare normalised title and first author (the key the search already de-duplicates by), which works for typed
+  books too, while an id would only exist for picked ones and tie the data to one catalogue. Since the design port
+  the **cover** is kept with the book: `books.cover`, the path of our own copy in the public bucket `covers`
+  (not the catalogue's URL, which would make every viewer's phone talk to Apple, and changes), made by the function
+  when a suggestion is picked (`{store}`), filled for older rows by an operator's backfill. A series' or film's
+  poster lives in `screen_posters` by title (a shared cache, no member in it) and is read beside
+  `profiles.top_screens`.
 - **Instagram and Goodreads/READO only for connected members**, like a shared phone number: a table nobody reads
   directly and an RPC that checks the connection, not after a block (worker). The Instagram handle is normalised
   (no @, no URL, lower case) and linked to `https://instagram.com/<handle>`.

@@ -96,6 +96,7 @@ cat >> /tmp/trappist-media-local-secrets <<'SECRETS'
 BOOKS_APPLE_BASE=http://host.docker.internal:54397/apple
 BOOKS_OPENLIBRARY_BASE=http://host.docker.internal:54397/openlibrary
 BOOKS_COVERS_BASE=http://host.docker.internal:54397/covers
+SCREENS_WIKI_BASE=http://host.docker.internal:54397/wiki
 BOOKS_ANSWER_MS=3000
 BOOKS_APPLE_REST_MS=3000
 SECRETS
@@ -103,7 +104,7 @@ supabase functions serve --env-file /tmp/trappist-media-local-secrets
 ```
 
 With that served, `pnpm test` runs the function part of `tests/books.test.ts` (query, ranking, a failing
-source, covers, who may ask); without it that part is skipped and says so. The Playwright flow
+source, covers, who may ask, keeping a cover and a poster, the backfill); without it that part is skipped and says so. The Playwright flow
 (`e2e/book-search.spec.ts`) stubs the function in the browser. Without the function served at all the
 fields work as before, just without suggestions.
 
@@ -246,6 +247,44 @@ Library directly. No key, no secret. Until it is deployed the fields work withou
    with its cover; a tap fills both fields. Apple allows about 20 searches a minute from our server; the
    function remembers answers for ten minutes and leaves Apple alone for a minute after a refusal (Open
    Library answers alone then).
+
+**Production: covers kept with the book.** A picked book's cover and a series' or film's poster are copied by the
+same Edge Function `books` into our own public Storage bucket `covers` (no key, no secret; Privacy: what it asks and
+what reaches whom is in the legal README). Until step 3 has run, books and titles saved earlier show the
+generated cloth instead of a cover.
+
+1. `supabase db push` (the migration `20270126120000_book_covers.sql`: the bucket `covers`, `books.cover`,
+   `screen_posters`, `screen_covers()`, the service-only functions, `set_books`, `member_profile`,
+   `export_my_data`). Read `supabase db push --dry-run` first.
+2. `supabase functions deploy books --project-ref mtgmjgogkmjhsdzsuegl` (the same function as the book search; it
+   gains `store`, `screens` and `backfill`). Nothing to configure: it uses `SUPABASE_SERVICE_ROLE_KEY`, which the
+   runtime provides.
+3. **Covers: backfill**, once, for the rows that exist already (the project's service role key is the Dashboard's
+   Project Settings → API Keys → *Legacy* `service_role`; the function gateway wants the JWT form):
+
+   ```sh
+   SUPABASE_URL=https://mtgmjgogkmjhsdzsuegl.supabase.co SUPABASE_SERVICE_ROLE_KEY=… \
+     supabase/scripts/backfill-covers.sh
+   ```
+
+   It asks `POST /functions/v1/books {"backfill": {"limit": 30, "offset": n, "only": "books"|"screens"}}` round
+   after round: each book without a cover is searched like a member's typing ("title author", Apple Books, then
+   Open Library; the best hit whose title is the same is kept), each series or film title without a poster is
+   looked up (Apple TV, Wikipedia), and the rows are filled. Safe to repeat; Apple's 20 calls a minute apply, so a
+   production-sized run takes minutes, not seconds (Open Library answers alone while Apple rests). It prints a line
+   per round and ends with the counts (and says so if some titles could not be looked up because Apple was resting:
+   wait a minute and run it again, it only does what is left). Books the catalogues do not know stay without a cover (the cloth) and are
+   skipped by `next_offset`; a series with no poster is remembered for a week.
+4. Check: `select count(*) filter (where cover is null), count(*) from public.books;` and
+   `select count(*) filter (where cover is null), count(*) from public.screen_posters;` in the SQL editor.
+5. On a phone: pick a book suggestion in Top 3, save; the book has its cover in "Mein Profil" (once the screens
+   draw them).
+
+Locally, the tests point the function at the same stub as the book search; the Wikipedia part needs one more line in
+the secrets file (`SCREENS_WIKI_BASE=http://host.docker.internal:54397/wiki`, see "Book search locally"). To fill the
+seeded members' covers from the real Apple, Open Library and Wikipedia, serve the function with a secrets file
+**without** the `BOOKS_*` / `SCREENS_*` lines and run the script against `http://127.0.0.1:54321` with the local
+service role key (`supabase status -o env | grep SERVICE_ROLE_KEY`).
 
 **Migrations** are pushed by hand, never by CI, and never with the seed:
 
