@@ -32,21 +32,18 @@ Reference shots of C: `layout-c.png` (all screens in a row) and `layout-c-<scree
 | Shared UI | A Nuxt layer for the base components and the design system, built **inside this repo** first, shaped so it can move to its own package and Libellus can adopt it later. Libellus is not touched now. (Issue #70.) |
 | E2E tests | Trimmed to the critical journeys while porting; the rest move to Vitest or go (port-plan step 1). |
 
-## Still open (ask the owner before the step that needs it)
+## Answered after the round (owner, 2026-10-07)
 
-1. **Lichtscheine** — Libellus' soft cover-coloured glow (`CAmbient`) behind the profile head, on
-   the first request card, on „Was euch verbindet“ and the Orga's birthday card. The owner
-   rejected gradient cards in B. Keep in C or drop?
-2. **Map band** — the owner sees a lighter band behind the weekend chips on the map in C. Not
-   reproducible headless; the band element has no background. Needs a look in his browser.
-3. **Theme switch placement** — now at the end of Mein Profil („Konto“ group). Owner said „in
-   the settings“: move to Einstellungen („Darstellung“)?
-4. **Tab transitions** — Libellus has none between tabs (instant, kept alive); the prototype
-   crossfades. Follow Libellus?
-5. **Springs on the map** — Bookretreats' marker drop / avatar pop use springs; Libellus forbids
-   overshoot. Keep the map's springs as the one exception, or settle them too?
-6. **Orga figures** — the Orga Übersicht keeps counts (15 Mitglieder, 16 neu, …) as Libellus'
-   figure cells. Fine there?
+| Question | Answer |
+|---|---|
+| E2E cut (port-plan step 1) | Approved as listed. |
+| Lichtscheine (Libellus' cover-coloured glow, `Ambient`) | **Off in Bookretreats, on in Libellus** — a property of the theme, not of the components. Bookretreats' themes carry no gradients; another app's theme may. The layer keeps `UiAmbient`; the theme decides (Libellus' `--opacity-glow` token: 0 in Papier and Blau). |
+| Theme switch placement | Stays where it is: the „Konto“ group at the end of Mein Profil. |
+| Transitions between tabs | None for now (as Libellus: instant). |
+| Springs on the map (marker drop, avatar pop) | **Kept, as a documented exception.** The motion system covers ~90 %; expressive moments may break its rules, and those exceptions are part of the system too — named tokens and a section in MOTION.md, not ad-hoc values. |
+| Counts in the Orga Übersicht | Kept. |
+| The lighter band behind the map chips | Not now; looked at later, outside this plan. |
+| Changing the design system while porting | Allowed in steps 2 and 3 where something is clearly better, but **without refactoring much**: Libellus moves onto the layer later and should need few changes and not break. |
 
 ## Follow-ups outside the design
 

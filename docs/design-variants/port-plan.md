@@ -26,6 +26,10 @@ the owner wants. **Read the whole file before starting any step.**
   `docs/MOTION.md`, `design/tokens.json`, `design/build.mjs`, `web/app/components/ui/`,
   `web/app/assets/css/main.css`, `web/app/utils/motion.ts`, `web/app/composables/`.
   **Read-only. Do not change Libellus.**
+- Looking at screens: `node web/scripts/peek.mjs <dev|nina|anon> "<path>"` (on the prototype
+  branch; copy it into the port branch) screenshots the running dev server as a seeded account
+  with a fresh session, read-only (`PEEK_SCALE=2`, `PEEK_FULL=0`, `PEEK_TAP=<testid>`,
+  `PEEK_EVAL=<js>`).
 - Running the prototype for comparison: `cd web && source /tmp/design-env.sh &&
   NUXT_IGNORE_LOCK=1 pnpm dev --port 4430` in the prototype worktree, then `?layout=c`.
 
@@ -45,8 +49,8 @@ the owner wants. **Read the whole file before starting any step.**
   4. Screenshots of every touched screen sent to the owner **before** the PR is called done; his
      feedback is folded in. Talk to him in German.
   5. `docs/parity.md` updated for changed states / copy / ids.
-- When a step needs one of the **open questions** in decision.md answered, ask the owner at the
-  start of that step, not at the end.
+- The owner's answers to the round's open questions are in decision.md („Answered after the
+  round“). Anything new that needs his call: ask at the start of the step, not at the end.
 
 ### What the owner wants (collected in the design round — keep to it)
 
@@ -54,7 +58,8 @@ the owner wants. **Read the whole file before starting any step.**
   chrome that floats (tab bar, top buttons, composer, chips on the map), covers as objects with a
   shadow, the serif (Newsreader) for what people write and for book titles, Geist Mono for
   eyebrows / meta lines.
-- **No gradient cards.** (The soft cover glow is an open question, see decision.md.)
+- **No gradients** in Bookretreats — no gradient cards, and Libellus' soft cover glow
+  (`Ambient`) is off. That is a theme property: Libellus' themes keep the glow.
 - **No counts where the content matters**: show *which* books and weekends, not how many.
   **Nothing said twice on one screen.**
 - Settings and lists as iOS-style grouped containers (Libellus' `RowGroup`); long explanations as
@@ -79,7 +84,7 @@ silently break otherwise.* Rule for deleting: animation detail, physics, pixel l
 permutation of a pure decision (→ unit test), an RLS / RPC rule (→ Vitest/pgTAP, often already
 there — check `web/tests` and `supabase/tests` before writing one).
 
-Proposed cut (≈153 → ≈45). **Owner approves the list before deleting.**
+The cut (≈153 → ≈45), **approved by the owner**:
 
 | Spec | Keep (merge where noted) | Move to Vitest / unit | Delete |
 |---|---|---|---|
@@ -117,6 +122,13 @@ Today's screens keep their structure but already wear C's colours and type (exac
 prototype shows for screens it did not rebuild).
 
 ### The layer (decision: build it here, don't touch Libellus)
+
+**Compatibility with Libellus comes first.** Libellus moves onto this layer later and must need
+few changes and not break. So: keep Libellus' component names, props, slots, emitted events,
+CSS utility names and token names. Improvements are welcome where something is clearly better
+(the owner's words), but **additive** — a new optional prop, a new token, a fixed bug — not a
+renamed or reshaped API. Every deviation from Libellus goes into a „Changes against Libellus“
+list in the layer's README, so the later migration is a checklist.
 
 - Location: `web/layers/ui/` (Nuxt 4 picks up `~~/layers/*` automatically). Its own
   `nuxt.config.ts`, `components/`, `composables/`, `utils/`, `assets/css/`, `README.md`.
@@ -162,8 +174,11 @@ prototype shows for screens it did not rebuild).
 - CI's „Design tokens are generated“ check and the iOS Swift output must keep working (the iOS
   app is parked, but `Tokens.generated.swift` is still generated).
 - Theme switch: `data-theme` set **before first paint** (inline head script reading
-  localStorage, key `bookretreats.theme`), so there is no flash. UI in Einstellungen or Profil
-  per open question 3.
+  localStorage, key `bookretreats.theme`), so there is no flash. The switch stays where the
+  prototype has it: the „Konto“ group at the end of Mein Profil.
+- **Decorations are theme properties.** Libellus' cover glow (`UiAmbient`) is driven by its
+  `--opacity-glow` token: 0 in Papier and Blau (Bookretreats has no gradients), Libellus keeps
+  its value. Components never decide this themselves.
 - Fonts: `@fontsource/geist`, `geist-mono`, `newsreader` as **dependencies** (they are dev
   dependencies on the prototype branch); preload the weights used; check the PWA precache.
 
@@ -174,14 +189,19 @@ prototype shows for screens it did not rebuild).
 Bookretreats has things Libellus doesn't (the map, the member sheet, the chat).
 
 - **Laws** (Libellus): arrive slow, leave fast; move only what changed; follow the finger; state
-  before motion. No overshoot.
+  before motion. No overshoot — **except** where the system names an exception.
+- **Exceptions are part of the system** (owner): the rules cover ~90 %; expressive moments may
+  break them, but only as named tokens and a section „Exceptions“ in MOTION.md, never as ad-hoc
+  values in a component. Bookretreats' exceptions: the map's marker **drop** and the avatar
+  **pop** (springs, overshoot allowed), the Verbinden / Annehmen **sparks**. Keep `spring.avatar`
+  (and whatever else they use) as tokens in an `expressive` group.
 - **Tokens** into `design/tokens.json` (`$type: duration` and `cubicBezier`):
   - Durations: `instant` 100, `quick` 150, `standard` **250** (today 280), `exit` 200,
     `sheet` 380, `sheetExit` 260, `overlay` 340, `overlayExit` 240, `keyboard` 250,
     `caret` 1100, `wave` 1600.
   - Easings: `standard` (0.2,0,0,1), `exit` (0.4,0,1,1), `sheet` (0.32,0.72,0,1),
     `keyboard` (0.1,0.76,0.55,0.9), `wave` (0.45,0,0.55,1).
-  - Bookretreats-only: `gentle` (map camera), and the map springs if open question 5 keeps them.
+  - Bookretreats-only: `gentle` (map camera) and the expressive group (springs for drop / pop).
 - **Replace every hard-coded `cubic-bezier`** (12 files today) and raw `ease-out` / `ease-in`
   with tokens. `components/map/motion.ts` uses `Number.parseFloat` on durations, which breaks on
   minified `.25s` — use Libellus' `parseDuration` / `durationToken` / `easingToken`.
@@ -191,8 +211,8 @@ Bookretreats has things Libellus doesn't (the map, the member sheet, the chat).
   „Von dir angefragt“), `ListMotion` for rows coming and going (accepted requests, new
   conversations), `arrive` once after loading (`useArrival`), the skeleton `wave`, the switch knob,
   the code-input caret, the tab bar hiding on scroll, keyboard-following composer.
-- **Routes**: Libellus has no transition between tabs (instant, keep-alive) — open question 4.
-  Pushed screens: Libellus uses the View Transitions API for the profile push
+- **Routes**: no transition between tabs (owner: as Libellus, instant, keep-alive); the
+  prototype's tab crossfade goes. Pushed screens: Libellus uses the View Transitions API for the profile push
   (`plugins/profile-transition.client.ts`, `main.css` `page-fade-in/out`, `page-rise/sink`) and
   WAAPI for interruptible flights; pick per push and write it down.
 - **Member sheet**: keeps vaul-vue (it needs snap points: medium shows the head over the footer,
@@ -230,18 +250,17 @@ Bookretreats has things Libellus doesn't (the map, the member sheet, the chat).
 - Profil bearbeiten: `c/pages/CBearbeitenPage.vue` (one group whose rows show their content,
   weekends, invite code card). Back → `/profil`.
 - Einstellungen: `c/pages/CEinstellungenPage.vue` + `c/settings/` (row groups, switch rows,
-  captions under groups, „Konto löschen“ alone at the foot). Back → `/profil`. Theme switch here
-  if open question 3 says so.
+  captions under groups, „Konto löschen“ alone at the foot). Back → `/profil`. (The theme switch
+  stays in Mein Profil, not here.)
 
 ## 6. Sign-in, Karte, Orga Übersicht
 
 - Sign-in / verify: `c/auth/CAuthFrame.vue` (tilted wall of cloth boards, veil, serif
   wordmark), `CCodeInput.vue`, `c/pages/CSignInPage.vue`, `CVerifyPage.vue`. Sign-up gets the
   same frame.
-- Karte: `c/pages/CKartePage.vue` — the original map in C's palette, no avatar over it. Fix the
-  map band (open question 2) here.
+- Karte: `c/pages/CKartePage.vue` — the original map in C's palette, no avatar over it.
 - Orga Übersicht: `c/pages/COrgaPage.vue` (date eyebrow + large title, birthday card, Kreis
-  figures, next weekend card, Sicherheit / Einladungen groups).
+  figures — the counts stay here, owner — next weekend card, Sicherheit / Einladungen groups).
 
 ## 7. Screens the prototype never built — a small design round first
 
@@ -268,10 +287,7 @@ on the prototype branch), show the owner, build the chosen one. Most will simply
 Polish happens **in the real app, after the port** (polishing the prototype would be done twice).
 Same loop as the design round: screenshots → owner → fixes, screen by screen. Start list:
 
-- Open questions 1-6 in decision.md, if not settled during the port.
-- Map band behind the chips (question 2).
 - Profile shelves without stored covers look poorer than the prototype — covers backend.
-- Orga figure cells vs. the „no counts“ rule (question 6).
 - Empty and loading states of every rebuilt screen (skeleton wave, `EmptyState` art).
 - Blau theme pass: every screen once in Blau (the prototype checked Papier more than Blau).
 - Motion pass on a real iPhone (sheet, keyboard, tab bar hide, press).
