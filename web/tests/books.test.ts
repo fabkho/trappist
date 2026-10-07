@@ -3,6 +3,8 @@ import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { bookQuery, createBookSearch, isAbort } from '@/data/bookSearch'
+import { createMembers } from '@/data/members'
+import { createProfile } from '@/data/profile'
 import {
   appleArtwork,
   appleSearchUrl,
@@ -23,8 +25,8 @@ import {
   type AppleItem,
   type OpenLibraryDoc,
 } from '../../supabase/functions/books/catalog'
-import { signUpMember, type Member } from './support/member'
-import { sql, stack } from './support/stack'
+import { completeMember, signUpMember, type Member } from './support/member'
+import { serviceRoleKey, sql, stack } from './support/stack'
 
 /**
  * The book search behind every book list of the profile: the Edge Function
@@ -340,7 +342,11 @@ describe.skipIf(!ready)('the function, against an Apple/Open Library stub', () =
         res.writeHead(status, { 'Content-Type': 'application/json' })
         res.end(JSON.stringify(body))
       }
-      if (url.pathname.startsWith('/apple/art/') || url.pathname.startsWith('/covers/b/id/')) {
+      if (
+        url.pathname.startsWith('/apple/art/') ||
+        url.pathname.startsWith('/covers/b/id/') ||
+        url.pathname.startsWith('/wiki/img/')
+      ) {
         res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': COVER.length })
         res.end(COVER)
         return
@@ -351,6 +357,31 @@ describe.skipIf(!ready)('the function, against an Apple/Open Library stub', () =
         return
       }
       const q = url.searchParams.get('term') ?? url.searchParams.get('q') ?? ''
+      if (url.pathname === '/apple/search' && url.searchParams.get('media') === 'tvShow') {
+        // Apple TV: a season of any series whose title starts with "Serie A", none for the rest.
+        return send(200, q.startsWith('Serie A')
+          ? { results: [{ collectionName: `${q}, Staffel 1`, artworkUrl100: `${STUB}/apple/art/tv-${encodeURIComponent(q)}.jpg/100x100bb.jpg` }] }
+          : { results: [] })
+      }
+      if (url.pathname.startsWith('/wiki/') && url.pathname.endsWith('/w/api.php')) {
+        // Wikipedia: the German article of "Film B (2005)" has a lead image; "Serie C" has none but links to an
+        // English article that does.
+        const lang = url.pathname.split('/')[2]
+        const search = url.searchParams.get('gsrsearch') ?? ''
+        const titles = url.searchParams.get('titles') ?? ''
+        const pages: Record<string, unknown> = {}
+        if (lang === 'de' && search.startsWith('Film B')) {
+          pages['1'] = { title: search, thumbnail: { source: `${STUB}/wiki/img/film-b.jpg` } }
+        } else if (lang === 'de' && search.startsWith('Serie C')) {
+          pages['2'] = { title: search, langlinks: [{ lang: 'en', '*': `${search} (TV series)` }] }
+        } else if (lang === 'en' && titles.startsWith('Serie C')) {
+          pages['3'] = { title: titles, thumbnail: { source: `${STUB}/wiki/img/serie-c.jpg` } }
+        }
+        return send(200, { query: { pages } })
+      }
+      if (url.pathname === '/apple/search' && q.startsWith('0 Rückfüllung')) {
+        return send(200, { results: [appleItem(q.replace(' Richard Matheson', ''), 'Richard Matheson', '1954-08-01T00:00:00Z', 77)] })
+      }
       if (url.pathname === '/apple/search') {
         if (appleDown.has(q)) return send(q.includes('429') ? 429 : 503, {})
         return send(200, /leg/i.test(q) ? APPLE_LEGEND : { results: [] })
@@ -450,6 +481,164 @@ describe.skipIf(!ready)('the function, against an Apple/Open Library stub', () =
     const banned = await signUpMember('Berta Gesperrt')
     await sql('update public.accounts set banned_at = now() where id = $1', [banned.id])
     expect((await post(banned, { q: 'I am Leg' })).status).toBe(403)
+  })
+
+  // ------------------------------------------------ covers stored with the book
+
+  const COVER_PATH = /^books\/[0-9a-f]{32}\.jpg$/
+  const run = Math.random().toString(36).slice(2, 8)
+  const publicObject = (path: string) => fetch(`${stack.url}/storage/v1/object/public/covers/${path}`)
+  const posters = async (member: Member) => (await createProfile(member.client).getOwnProfile()).data!.more
+
+  it('keeps the picked suggestion\'s cover in our bucket, at the size the shelves need, once', async () => {
+    asked.length = 0
+    const source = `${STUB}/apple/art/12.jpg/120x180bb.jpg`
+    const kept = await (await post(wanda, { store: source })).json()
+    expect(kept.cover).toMatch(COVER_PATH)
+    // Apple's artwork URL names its size: the copy is the larger one, fetched by our server alone.
+    const fetched = asked.filter((a) => a.path.startsWith('/apple/art/'))
+    expect(fetched.map((a) => a.path)).toEqual(['/apple/art/12.jpg/400x600bb.jpg'])
+    expect(JSON.stringify(fetched[0]!.headers)).not.toContain(wanda.id)
+    const object = await publicObject(kept.cover)
+    expect(object.status).toBe(200)
+    expect(object.headers.get('content-type')).toBe('image/jpeg')
+    expect(Buffer.from(await object.arrayBuffer())).toEqual(COVER)
+    // The same picture is the same file, however many members pick it.
+    expect((await (await post(wanda, { store: source })).json()).cover).toBe(kept.cover)
+  })
+
+  it('keeps nothing from anywhere else, nothing that is no picture, nothing for a stranger', async () => {
+    expect(await (await post(wanda, { store: 'https://example.com/cover.jpg' })).json()).toEqual({ cover: null })
+    expect(await (await post(wanda, { store: `${STUB}/covers/html` })).json()).toEqual({ cover: null })
+    expect(await (await post(wanda, { store: `${STUB}/covers/missing.jpg` })).json()).toEqual({ cover: null })
+    expect([401, 403]).toContain((await post(null, { store: `${STUB}/covers/b/id/102-M.jpg` })).status)
+    const banned = await signUpMember('Berta Gesperrt Zwei')
+    await sql('update public.accounts set banned_at = now() where id = $1', [banned.id])
+    expect((await post(banned, { store: `${STUB}/covers/b/id/102-M.jpg` })).status).toBe(403)
+  })
+
+  it('saves a picked book with our copy, keeps it when the list is saved again, and shows it to others', async () => {
+    const cora = await signUpMember('Cora Cover')
+    await completeMember(cora)
+    const viewer = await signUpMember('Vera Viewer')
+    await completeMember(viewer)
+    const profile = createProfile(cora.client)
+    const coverSource = `${STUB}/covers/b/id/102-M.jpg`
+
+    expect(
+      await profile.setBooks('top', [
+        { title: 'I Am Legend', author: 'Richard Matheson', coverSource },
+        { title: 'Middlemarch', author: 'George Eliot' },
+      ]),
+    ).toEqual({ error: null, field: null })
+    const own = (await profile.getOwnProfile()).data!
+    const stored = own.topBooks[0]!.cover!
+    expect(stored).toMatch(/\/storage\/v1\/object\/public\/covers\/books\/[0-9a-f]{32}\.jpg$/)
+    expect(own.topBooks[1]!.cover).toBeNull()
+    expect(Buffer.from(await (await fetch(stored)).arrayBuffer())).toEqual(COVER)
+    // No remote URL ever reaches the row.
+    const [{ cover }] = await sql<{ cover: string }>('select cover from public.books where profile_id = $1 and position = 1 and kind = $2', [cora.id, 'top'])
+    expect(cover).toMatch(COVER_PATH)
+
+    // The list saved again as the form would send it (no cover source): the cover stays, reordered or not.
+    await profile.setBooks('top', [{ title: 'Middlemarch', author: 'George Eliot' }, { title: 'I Am Legend', author: 'Richard Matheson' }])
+    expect((await profile.getOwnProfile()).data!.topBooks.map((b) => b.cover)).toEqual([null, stored])
+
+    // A source that cannot be kept never blocks the save: the book is saved without a cover.
+    expect(await profile.setBooks('hate', [{ title: 'Ulysses', coverSource: 'https://example.com/x.jpg' }])).toEqual({ error: null, field: null })
+    expect((await profile.getOwnProfile()).data!.hateBooks).toEqual([{ title: 'Ulysses', author: null, cover: null }])
+
+    // And another member's sheet carries it.
+    const sheet = (await createMembers(viewer.client).getMemberProfile(cora.id)).data!
+    expect(sheet.topBooks[1]!.cover).toBe(stored)
+    expect(sheet.topBooks[0]!.cover).toBeNull()
+  })
+
+  it('looks up the poster of a series or film when she saves it, once, and keeps our copy', async () => {
+    const dora = await signUpMember('Dora Poster')
+    await completeMember(dora)
+    const viewer = await signUpMember('Willi Viewer')
+    await completeMember(viewer)
+    const profile = createProfile(dora.client)
+    const series = `Serie A ${run}`
+    const film = `Film B ${run} (2005)`
+    const english = `Serie C ${run}`
+    const unknown = `Nirgends ${run}`
+
+    asked.length = 0
+    const more = { ...(await posters(dora)), screens: [series, film, english] }
+    expect(await profile.setMore(more)).toEqual({ error: null, field: null })
+    const [first, second, third] = (await posters(dora)).screenCovers
+    for (const url of [first, second, third]) {
+      expect(url).toMatch(/\/storage\/v1\/object\/public\/covers\/screens\/[0-9a-f]{32}\.jpg$/)
+      expect((await fetch(url!)).status).toBe(200)
+    }
+    // A series asks Apple TV first; a film marked with its year, Wikipedia first; without a German image
+    // Wikipedia's English article is followed.
+    const tv = asked.filter((a) => a.path === '/apple/search' && a.query.media === 'tvShow')
+    expect(tv.map((a) => a.query.term)).toContain(series)
+    expect(tv.map((a) => a.query.term)).not.toContain(`Film B ${run}`) // found on Wikipedia, Apple is not asked
+    expect(asked.some((a) => a.path === '/wiki/de/w/api.php' && a.query.gsrsearch === film)).toBe(true)
+    expect(asked.some((a) => a.path === '/wiki/en/w/api.php' && a.query.titles === `${english} (TV series)`)).toBe(true)
+    for (const call of asked) {
+      expect(JSON.stringify(call.headers)).not.toContain(dora.id)
+      expect(call.headers.authorization).toBeUndefined()
+    }
+
+    // Saved again: nobody is asked for what is known.
+    asked.length = 0
+    await profile.setMore({ ...more, screens: [film, series] })
+    expect(asked).toEqual([])
+    expect((await posters(dora)).screenCovers).toEqual([second, first])
+
+    // A title without a poster is remembered as such for a week, not asked for on every save.
+    await profile.setMore({ ...more, screens: [unknown] })
+    expect((await posters(dora)).screenCovers).toEqual([null])
+    asked.length = 0
+    await profile.setMore({ ...more, screens: [unknown, series] })
+    expect(asked).toEqual([])
+
+    // Other members see them with her sheet; her export names the paths.
+    const sheet = (await createMembers(viewer.client).getMemberProfile(dora.id)).data!
+    expect(sheet.more.screens).toEqual([unknown, series])
+    expect(sheet.more.screenCovers).toEqual([null, first])
+    const exported = (await dora.client.rpc('export_my_data')).data
+    expect(exported.profile.top_screen_covers).toEqual([null, first!.split('/covers/')[1]])
+  })
+
+  it('does the backfill for the operator only: the best hit\'s cover for each book without one', async () => {
+    // Books that sort before every other one (digits), so a round of two is these two and nobody else's.
+    const found = `0 Rückfüllung ${run}`
+    const unknown = `0 Stumm ${run}`
+    const bea = await signUpMember('Bea Backfill')
+    await completeMember(bea)
+    for (const [position, title] of [found, unknown].entries()) {
+      await sql(
+        "insert into public.books (profile_id, kind, position, title, author) values ($1, 'sub', $2, $3, 'Richard Matheson')",
+        [bea.id, position + 1, title],
+      )
+    }
+    const ask = (token: string, body: unknown) =>
+      fetch(`${stack.url}/functions/v1/books`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: stack.anonKey, Authorization: `Bearer ${token}` },
+        body: JSON.stringify(body),
+      })
+    const coverOf = async (title: string) =>
+      (await sql<{ cover: string | null }>('select cover from public.books where title = $1', [title]))[0]!.cover
+
+    // A member's token is no key to it, nor is the anon key.
+    expect((await ask(await tokenOf(bea), { backfill: { limit: 2, only: 'books' } })).status).toBe(403)
+    expect((await ask(stack.anonKey, { backfill: { limit: 2, only: 'books' } })).status).toBe(403)
+    expect(await coverOf(found)).toBeNull()
+
+    const round = await (await ask(serviceRoleKey(), { backfill: { limit: 2, only: 'books' } })).json()
+    // One is a book the catalogue knows, the other one it does not: that one is left for the caller to skip.
+    expect(round.books).toMatchObject({ stored: 1, missing: 1, deferred: 0, next_offset: 1 })
+    expect(await coverOf(found)).toMatch(COVER_PATH)
+    expect(await coverOf(unknown)).toBeNull()
+    expect((await publicObject((await coverOf(found))!)).status).toBe(200)
+    expect(round.screens).toMatchObject({ stored: 0, none: 0 })
   })
 
   // Last: Apple stays resting for BOOKS_APPLE_REST_MS (the local secrets shorten the minute).

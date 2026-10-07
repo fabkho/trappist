@@ -24,6 +24,11 @@ function localStackValue(name: string): string {
   return match[1]
 }
 
+/** The service role key, for the few tests that act as the server (the covers backfill). Never the app's. */
+export function serviceRoleKey(): string {
+  return process.env.SUPABASE_SERVICE_ROLE_KEY ?? localStackValue('SERVICE_ROLE_KEY')
+}
+
 /**
  * Coordinates for the local stack. The defaults are what `supabase start`
  * hands out; CI overrides them from `supabase status -o env`.

@@ -7,6 +7,16 @@
 //                          an empty list when the sources fail (free typing always works)
 //   GET  ?cover=<url>    the cover's bytes, fetched by the function from Apple's
 //                        or Open Library's cover hosts only
+//   POST {store: <url>}  the cover of a picked suggestion, fetched once from those hosts and
+//                        kept in our own bucket `covers` → {cover: "books/<hash>.jpg"} (null when it
+//                        could not be kept); the app passes the path on to set_books()
+//   POST {screens: [t]}  the posters of up to three series or film titles (Apple TV, then
+//                        Wikipedia; the other way round for "Title (2005)", a film), looked up
+//                        once per title and kept in `covers` → {stored: n}
+//   POST {backfill: {limit?, offset?, only?}}
+//                        SERVICE ROLE ONLY (the secret key as the bearer token): gives the books
+//                        without a cover the best catalogue hit's cover and the screen titles without
+//                        one a poster; see README "Covers: backfill" for the loop
 //
 // Only for a signed-in member with a profile who is not banned (JWT verified
 // by the gateway; books_allowed() asked with her token; the wizard uses it
@@ -20,11 +30,16 @@
 //   BOOKS_ANSWER_MS         how long an answer is remembered, default 600000 (10 min)
 //   BOOKS_APPLE_REST_MS     how long Apple is left alone after a 403/429, default 60000
 //                           (the tests shorten both, so a second run asks again)
-//   SUPABASE_URL, SUPABASE_ANON_KEY  provided by the runtime
+//   SCREENS_WIKI_BASE       default https://<lang>.wikipedia.org/w/api.php; a base is
+//                           <base>/<lang>/w/api.php (the tests point it at a stub)
+//   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY  provided by the runtime
+//                           (the service role key writes the bucket and the cover columns)
 //
-// Search logic, ranking and de-duplication: catalog.ts (from Libellus).
+// Search logic, ranking and de-duplication: catalog.ts (from Libellus). Names, matching and query URLs of
+// the stored covers: covers.ts.
 
 import {
+  appleArtwork,
   appleSearchUrl,
   cleanQuery,
   coverHostAllowed,
@@ -38,17 +53,39 @@ import {
   type BookHit,
   type Candidate,
 } from './catalog.ts'
+import {
+  cleanScreenTitles,
+  englishTitle,
+  imageExtension,
+  MIME,
+  nameHash,
+  pickWikiArticle,
+  posterFromSeasons,
+  sameBook,
+  seasonSearchUrl,
+  splitYear,
+  storedPath,
+  thumbnailOf,
+  wikiEndpoint,
+  wikiPages,
+  wikiQueryUrl,
+  COVER_SIZE,
+  secretsMatch,
+  type StoredKind,
+  type WikiPage,
+} from './covers.ts'
 
 const env = (name: string) => Deno.env.get(name) ?? ''
 const appleBase = () => env('BOOKS_APPLE_BASE') || 'https://itunes.apple.com'
 const openLibraryBase = () => env('BOOKS_OPENLIBRARY_BASE') || 'https://openlibrary.org'
 const coversBase = () => env('BOOKS_COVERS_BASE') || 'https://covers.openlibrary.org'
+const wikiBase = () => env('SCREENS_WIKI_BASE')
 /** The stub's host, when the tests point the bases at one; real hosts need no exception. */
 const extraHosts = () =>
-  [appleBase(), openLibraryBase(), coversBase()].flatMap((base) => {
+  [appleBase(), openLibraryBase(), coversBase(), wikiBase() || 'https://de.wikipedia.org'].flatMap((base) => {
     try {
       const host = new URL(base).hostname
-      return /(^|\.)(apple\.com|openlibrary\.org)$/.test(host) ? [] : [host]
+      return /(^|\.)(apple\.com|openlibrary\.org|wikipedia\.org)$/.test(host) ? [] : [host]
     } catch {
       return []
     }
@@ -144,18 +181,27 @@ async function search(q: string): Promise<BookHit[]> {
 
 // ------------------------------------------------------------- covers
 
-async function cover(url: string): Promise<Response> {
+/** The bytes of a cover from one of the cover hosts (and wherever it redirects to); null for anything else. */
+async function fetchImage(url: string): Promise<Uint8Array<ArrayBuffer> | null> {
   const hosts = extraHosts()
-  if (!coverHostAllowed(url, hosts)) return json(400, { error: 'bad_request' })
+  if (!coverHostAllowed(url, hosts)) return null
   const res = await fetch(url, {
     headers: { 'User-Agent': USER_AGENT },
     signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS),
   })
   // Open Library redirects to the Internet Archive; wherever it lands must be a cover host too.
-  if (!res.ok || !res.body || !coverHostAllowed(res.url || url, hosts)) return json(404, { error: 'not_found' })
-  if (Number(res.headers.get('content-length') ?? '0') > MAX_COVER_BYTES) return json(404, { error: 'not_found' })
+  if (!res.ok || !res.body || !coverHostAllowed(res.url || url, hosts)) return null
+  if (Number(res.headers.get('content-length') ?? '0') > MAX_COVER_BYTES) return null
   const bytes = new Uint8Array(await res.arrayBuffer())
-  if (bytes.length > MAX_COVER_BYTES || !looksLikeImage(bytes)) return json(404, { error: 'not_found' })
+  if (bytes.length > MAX_COVER_BYTES || !looksLikeImage(bytes)) return null
+  return bytes
+}
+
+async function cover(url: string): Promise<Response> {
+  const hosts = extraHosts()
+  if (!coverHostAllowed(url, hosts)) return json(400, { error: 'bad_request' })
+  const bytes = await fetchImage(url)
+  if (!bytes) return json(404, { error: 'not_found' })
   // As octet-stream: supabase-js hands the app a Blob for that; the app sniffs the type.
   return new Response(bytes, {
     status: 200,
@@ -163,25 +209,214 @@ async function cover(url: string): Promise<Response> {
   })
 }
 
+// ------------------------------------------------- our copy of a cover
+
+const serviceKey = () => env('SUPABASE_SERVICE_ROLE_KEY')
+
+/** A database function as the service role (PostgREST). */
+async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
+  const key = serviceKey()
+  const res = await fetch(`${env('SUPABASE_URL')}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args),
+    signal: AbortSignal.timeout(10_000),
+  })
+  if (!res.ok) throw new Error(`${name}: ${res.status} ${await res.text()}`)
+  const text = await res.text()
+  return (text ? JSON.parse(text) : null) as T
+}
+
+/**
+ * Fetches the cover once, from our server, and keeps our own copy in the bucket `covers` under a name made of
+ * `nameFrom` (so the same book or title is one file, however often it is picked). The path to save with the
+ * book, or null when the source did not give an image the bucket takes. Apple's artwork is asked for at the
+ * size the shelves need, not the thumbnail's.
+ */
+async function storeCover(source: string, kind: StoredKind, nameFrom: string = source): Promise<string | null> {
+  const url = kind === 'books' ? appleArtwork(source, COVER_SIZE.width, COVER_SIZE.height) : source
+  const bytes = await fetchImage(url)
+  const ext = bytes ? imageExtension(bytes) : null
+  if (!bytes || !ext) return null
+  const path = storedPath(kind, await nameHash(kind === 'books' ? url : nameFrom), ext)
+  const key = serviceKey()
+  const res = await fetch(`${env('SUPABASE_URL')}/storage/v1/object/covers/${path}`, {
+    method: 'POST',
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': MIME[ext], 'x-upsert': 'true', 'Cache-Control': 'max-age=31536000' },
+    body: bytes,
+    signal: AbortSignal.timeout(10_000),
+  })
+  if (!res.ok) throw new Error(`storage: ${res.status} ${await res.text()}`)
+  await res.body?.cancel()
+  return path
+}
+
+// ----------------------------------------------------- series and films
+
+const askWiki = async (lang: string, params: Record<string, string>): Promise<WikiPage[]> =>
+  wikiPages(await ask(wikiQueryUrl(wikiEndpoint(wikiBase(), lang), params), { 'User-Agent': USER_AGENT }))
+
+/** Apple TV's season art: square, matched on the title. */
+async function appleTvPoster(title: string): Promise<string | null> {
+  if (Date.now() < appleRestingUntil) throw new Error('resting')
+  return posterFromSeasons(await ask(seasonSearchUrl(appleBase(), title)), title)
+}
+
+/** The lead image of the German article the title names, else of the English one it links to. */
+async function wikipediaPoster(title: string): Promise<string | null> {
+  const found = await askWiki('de', { generator: 'search', gsrsearch: title, gsrlimit: '5' })
+  const page = pickWikiArticle(found, title)
+  const direct = thumbnailOf(page)
+  if (direct) return direct
+  const english = englishTitle(page)
+  const pages = english
+    ? await askWiki('en', { titles: english })
+    : await askWiki('en', { generator: 'search', gsrsearch: title, gsrlimit: '1' })
+  return thumbnailOf(pages[0])
+}
+
+/** The poster's URL; `failed` when a source broke and none of the others had one (so: not a verdict, ask again). */
+async function findPoster(title: string): Promise<{ url: string | null; failed: boolean }> {
+  const { base, year } = splitYear(title)
+  const order = year
+    ? [() => wikipediaPoster(title), () => appleTvPoster(base)]
+    : [() => appleTvPoster(base), () => wikipediaPoster(title)]
+  let failed = false
+  for (const look of order) {
+    try {
+      const url = await look()
+      if (url) return { url, failed: false }
+    } catch {
+      failed = true
+    }
+  }
+  return { url: null, failed }
+}
+
+/**
+ * Posters for titles nobody has looked up lately: found, copied into our bucket, remembered by title (also
+ * "none", for a week). A title whose sources failed is not remembered, so the next save asks again.
+ */
+async function ensurePosters(titles: string[], until = Infinity): Promise<{ stored: number; none: number; failed: number; deferred: number }> {
+  const todo = titles.length ? await rpc<string[]>('screens_to_look_up', { p_titles: titles }) : []
+  const result = { stored: 0, none: 0, failed: 0, deferred: 0 }
+  for (const title of todo) {
+    if (Date.now() > until) {
+      result.deferred++
+      continue
+    }
+    try {
+      const { url, failed } = await findPoster(title)
+      const path = url ? await storeCover(url, 'screens', title.toLowerCase().replace(/\s+/g, ' ')) : null
+      if (path) {
+        await rpc('store_screen_poster', { p_title: title, p_cover: path })
+        result.stored++
+      } else if (!failed && !url) {
+        await rpc('store_screen_poster', { p_title: title, p_cover: null })
+        result.none++
+      } else {
+        result.failed++
+      }
+    } catch {
+      result.failed++
+    }
+  }
+  return result
+}
+
+// --------------------------------------------------------------- backfill
+
+/** A call stops starting new lookups after this long (an Edge Function lives 150 s at the least). */
+const BACKFILL_BUDGET_MS = 100_000
+const BACKFILL_LIMIT = 40
+
+/**
+ * One round of the one-off backfill: the books without a cover search the catalogue for the best hit and keep
+ * its cover; the screen titles without a poster get one. `next_offset` and `remaining` tell the caller whether
+ * and from where to ask again (README, "Covers: backfill"). `only` is `books` or `screens`: just that half.
+ */
+async function backfill(options: unknown): Promise<Record<string, unknown>> {
+  const o = (options ?? {}) as { limit?: unknown; offset?: unknown; only?: unknown }
+  const only = o.only === 'books' || o.only === 'screens' ? o.only : null
+  const limit = Math.min(100, Math.max(1, Math.floor(Number(o.limit)) || BACKFILL_LIMIT))
+  const offset = Math.max(0, Math.floor(Number(o.offset)) || 0)
+  const until = Date.now() + BACKFILL_BUDGET_MS
+  const todo = await rpc<{ books: { title: string; author: string | null }[]; books_total: number; screens: string[] }>(
+    'covers_todo',
+    { p_limit: limit, p_offset: offset },
+  )
+
+  const books = { stored: 0, missing: 0, deferred: 0 }
+  for (const book of only === 'screens' ? [] : todo.books) {
+    if (Date.now() > until) {
+      books.deferred++
+      continue
+    }
+    try {
+      const q = cleanQuery(`${book.title} ${book.author ?? ''}`)
+      const hit = q ? (await search(q)).find((item) => item.cover && sameBook(book.title, item.title)) : undefined
+      const path = hit?.cover ? await storeCover(hit.cover, 'books') : null
+      if (path && (await rpc<number>('attach_book_cover', { p_title: book.title, p_author: book.author, p_cover: path })) > 0) {
+        books.stored++
+      } else {
+        books.missing++
+      }
+    } catch {
+      books.missing++
+    }
+  }
+  const screens = await ensurePosters(only === 'books' ? [] : todo.screens, until)
+  return {
+    books: {
+      ...books,
+      next_offset: offset + books.missing,
+      remaining: only === 'screens' ? 0 : Math.max(0, todo.books_total - offset - todo.books.length) + books.deferred,
+    },
+    screens: { ...screens, remaining: screens.deferred },
+  }
+}
+
 // ------------------------------------------------------------- the door
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
   const authorization = req.headers.get('authorization') ?? ''
-  if (!authorization || !(await memberAllowed(authorization))) return json(403, { error: 'not_allowed' })
+  if (!authorization) return json(403, { error: 'not_allowed' })
 
+  let failure: Record<string, unknown> = { items: [] }
   try {
     if (req.method === 'GET') {
+      if (!(await memberAllowed(authorization))) return json(403, { error: 'not_allowed' })
       const url = new URL(req.url).searchParams.get('cover')
       return url ? await cover(url) : json(400, { error: 'bad_request' })
     }
     if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' })
     const body = await req.json().catch(() => null)
+
+    // The backfill is the operator's: the service role key as the bearer token, nothing else.
+    if (body && typeof body === 'object' && 'backfill' in body) {
+      const bearer = authorization.replace(/^Bearer\s+/i, '')
+      if (!(await secretsMatch(bearer, serviceKey()))) return json(403, { error: 'not_allowed' })
+      return json(200, await backfill(body.backfill).catch((e) => ({ error: String(e) })))
+    }
+
+    if (!(await memberAllowed(authorization))) return json(403, { error: 'not_allowed' })
+    if (typeof body?.store === 'string') {
+      failure = { cover: null }
+      // The picked suggestion's cover, kept by us; null when it cannot be (the book is saved without).
+      const path = coverHostAllowed(body.store, extraHosts()) ? await storeCover(body.store, 'books').catch(() => null) : null
+      return json(200, { cover: path })
+    }
+    if (body && 'screens' in body) {
+      failure = { stored: 0 }
+      return json(200, { stored: (await ensurePosters(cleanScreenTitles(body.screens))).stored })
+    }
     const q = cleanQuery(body?.q)
     if (!q) return json(200, { items: [] })
     return json(200, { items: await search(q) })
   } catch {
     // Whatever went wrong stays here; the field keeps working without suggestions.
-    return req.method === 'GET' ? json(404, { error: 'not_found' }) : json(200, { items: [] })
+    if (req.method === 'GET') return json(404, { error: 'not_found' })
+    return json(200, failure)
   }
 })

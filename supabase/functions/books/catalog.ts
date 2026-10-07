@@ -476,14 +476,14 @@ export function mergeBooks(query: string, answers: { apple?: readonly Candidate[
 
 // ---------------------------------------------------------------- covers
 
-/** The cover hosts the function fetches from: Apple's CDN, Open Library's covers and the Internet Archive it redirects to. */
+/** The cover hosts the function fetches from: Apple's CDN, Open Library's covers and the Internet Archive it redirects to, and Wikimedia (a series' poster). */
 export function coverHostAllowed(url: string, extraHosts: readonly string[] = []): boolean {
   try {
     const parsed = new URL(url)
     const host = parsed.hostname
     if (extraHosts.includes(host)) return parsed.protocol === 'http:' || parsed.protocol === 'https:'
     if (parsed.protocol !== 'https:') return false
-    return /(^|\.)mzstatic\.com$/.test(host) || host === 'covers.openlibrary.org' || /(^|\.)archive\.org$/.test(host)
+    return /(^|\.)mzstatic\.com$/.test(host) || host === 'covers.openlibrary.org' || /(^|\.)archive\.org$/.test(host) || /(^|\.)wikimedia\.org$/.test(host)
   } catch {
     return false
   }
