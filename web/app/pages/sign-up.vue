@@ -6,6 +6,10 @@ import { useSessionStore } from '~/stores/session'
 // Only reached when the entry screen found no account for the address (the
 // middleware sends anyone else back): the invite code and the terms are the
 // last thing between a stranger and an account (spec 4.1 U2, U3).
+//
+// The same way in as Anmelden (AuthFrame): the wall, the veil, the wordmark; then the
+// screen's eyebrow, the address it is about, the code as one field with its rule, the box
+// for the privacy policy and the ink pill. "Andere E-Mail" is the way out at the foot.
 const session = useSessionStore()
 // Prefilled from an invite link the sign-in screen was opened with; still hers to change.
 const inviteCode = ref(session.rememberedInvite() ?? '')
@@ -38,22 +42,22 @@ async function changeEmail() {
 </script>
 
 <template>
-  <main class="screen-inset flex min-h-dvh flex-col justify-center gap-xl bg-surface">
-    <header class="flex flex-col gap-sm">
-      <h1 class="font-serif text-title font-medium text-ink italic">{{ de.signUp.title }}</h1>
-      <p class="text-body text-ink-muted">
+  <AuthFrame screen="signUp">
+    <div class="flex flex-col gap-sm">
+      <h2 class="eyebrow" data-testid="signUp.title">{{ de.signUp.title }}</h2>
+      <p class="text-subhead text-balance text-ink-muted">
         {{ de.signUp.intro(session.signUpEmail ?? '') }} {{ de.signUp.hint }}
       </p>
-    </header>
+    </div>
 
     <form class="flex flex-col gap-md" @submit.prevent="submit">
-      <TextField
+      <UiField
         id="sign-up-invite-code"
         v-model="inviteCode"
         :label="de.signUp.inviteLabel"
         :placeholder="de.signUp.invitePlaceholder"
         :hint="de.signUp.inviteHint"
-        :error="errorSlot === 'code' ? (session.error ?? undefined) : undefined"
+        :error="errorSlot === 'code' ? session.error : undefined"
         error-testid="signUp.error"
         type="text"
         autocomplete="off"
@@ -69,38 +73,33 @@ async function changeEmail() {
         <span>{{ de.signUp.terms.before }}</span
         ><a
           :href="legalPath('datenschutz')"
-          class="text-accent underline"
+          class="text-ink underline decoration-ink-ghost underline-offset-4"
           data-testid="signUp.privacy"
           @click.prevent="privacyOpen = true"
-          >{{
-          de.signUp.terms.privacy
-        }}</a
+          >{{ de.signUp.terms.privacy }}</a
         ><span>{{ de.signUp.terms.after }}</span>
       </AppCheckbox>
 
-      <p
-        v-if="errorSlot === 'terms' && session.error"
-        class="text-caption text-error"
-        data-testid="signUp.error"
-      >
+      <p v-if="errorSlot === 'terms' && session.error" class="text-footnote text-error" role="alert" data-testid="signUp.error">
         {{ session.error }}
       </p>
 
-      <AppButton type="submit" :busy="session.busy" data-testid="signUp.submit">
+      <UiButton type="submit" block :disabled="session.busy" :aria-busy="session.busy" data-testid="signUp.submit">
         {{ de.signUp.submit }}
-      </AppButton>
+      </UiButton>
     </form>
 
-    <AppButton
-      tone="tertiary"
-      :block="false"
-      class="self-center"
-      data-testid="signUp.changeEmail"
-      @click="changeEmail"
-    >
-      {{ de.signUp.changeEmail }}
-    </AppButton>
+    <template #footer>
+      <button
+        type="button"
+        class="min-h-(--size-touch) px-md text-ink underline decoration-ink-ghost underline-offset-4"
+        data-testid="signUp.changeEmail"
+        @click="changeEmail"
+      >
+        {{ de.signUp.changeEmail }}
+      </button>
+    </template>
 
     <SettingsLegalSheet v-model:open="privacyOpen" slug="datenschutz" />
-  </main>
+  </AuthFrame>
 </template>

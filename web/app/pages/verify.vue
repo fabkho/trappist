@@ -2,6 +2,9 @@
 import { de } from '~/copy/de'
 import { useSessionStore } from '~/stores/session'
 
+// Dein Code: the same way in as Anmelden (AuthFrame) — the wall, the veil, the wordmark — with
+// the screen's eyebrow, the address the code went to, Libellus' six cells, and the one quiet
+// pill that sends another code. "Andere E-Mail" is the way out at the foot.
 const session = useSessionStore()
 
 // One input, not six. Six boxes break iOS autofill and paste: the keyboard's
@@ -62,14 +65,16 @@ async function changeEmail() {
 </script>
 
 <template>
-  <main class="screen-inset flex min-h-dvh flex-col justify-center gap-xl bg-surface">
-    <header class="flex flex-col gap-sm">
-      <h1 class="font-serif text-title font-medium text-ink italic">{{ de.verify.title }}</h1>
-      <p class="text-body text-ink-muted">{{ de.verify.sentTo(session.pending?.email ?? '') }}</p>
-    </header>
+  <AuthFrame screen="verify">
+    <div class="flex flex-col gap-sm">
+      <h2 class="eyebrow" data-testid="verify.title">{{ de.verify.title }}</h2>
+      <p class="text-subhead text-ink-muted" data-testid="verify.sentTo">
+        {{ de.verify.sentTo(session.pending?.email ?? '') }}
+      </p>
+    </div>
 
     <form class="flex flex-col gap-sm" @submit.prevent="submit">
-      <FieldLabel input-id="verify-code">{{ de.verify.codeLabel }}</FieldLabel>
+      <label for="verify-code" class="text-footnote text-ink-faint">{{ de.verify.codeLabel }}</label>
 
       <CodeInput
         id="verify-code"
@@ -79,25 +84,34 @@ async function changeEmail() {
         data-testid="verify.code"
       />
 
-      <p v-if="session.error" class="text-caption text-error" data-testid="verify.error">
+      <p v-if="session.error" class="text-footnote text-error" role="alert" data-testid="verify.error">
         {{ session.error }}
       </p>
     </form>
 
-    <div class="flex flex-col items-center gap-xs">
-      <AppButton
-        tone="tertiary"
-        :block="false"
+    <div class="flex flex-col items-center">
+      <UiButton
+        tone="quiet"
+        size="md"
         :disabled="secondsUntilResend > 0 || session.busy"
         data-testid="verify.resend"
         @click="resend"
       >
-        {{ secondsUntilResend > 0 ? de.verify.resendIn(secondsUntilResend) : de.verify.resend }}
-      </AppButton>
-
-      <AppButton tone="tertiary" :block="false" data-testid="verify.changeEmail" @click="changeEmail">
-        {{ de.verify.changeEmail }}
-      </AppButton>
+        <span class="tabular-nums">
+          {{ secondsUntilResend > 0 ? de.verify.resendIn(secondsUntilResend) : de.verify.resend }}
+        </span>
+      </UiButton>
     </div>
-  </main>
+
+    <template #footer>
+      <button
+        type="button"
+        class="min-h-(--size-touch) px-md text-ink underline decoration-ink-ghost underline-offset-4"
+        data-testid="verify.changeEmail"
+        @click="changeEmail"
+      >
+        {{ de.verify.changeEmail }}
+      </button>
+    </template>
+  </AuthFrame>
 </template>
