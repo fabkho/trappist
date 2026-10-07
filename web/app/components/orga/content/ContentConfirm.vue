@@ -3,7 +3,7 @@ import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRo
 
 // The question before something that cannot be taken back in one tap
 // (Widerrufen, Beenden; prototype "Widerrufen", docs/DESIGN.md §6): one white
-// card at the foot of the screen, the title in Lora, what it means, then
+// card at the foot of the screen, the title in the serif, what it means, then
 // "Abbrechen" and the confirming action in `error` side by side. Esc and a tap
 // on the dim cancel. The same motion as the block question (`SafetyActionSheet`).
 defineProps<{

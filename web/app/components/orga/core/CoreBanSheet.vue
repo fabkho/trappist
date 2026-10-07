@@ -6,7 +6,7 @@ import { firstName } from './format'
 
 // The question before a ban (Orga prototype, "… sperren?"), in the safety
 // sheet's form (`SafetyActionSheet`): one white card at the bottom over the dim,
-// the lock in `errorSoft`, the title in Lora, what a ban does — the account
+// the lock in `errorSoft`, the title in the serif, what a ban does — the account
 // locked, her address blocked for new sign-ups, reversible — an optional reason,
 // then "Abbrechen" and the confirming "Sperren" in `error` side by side, so a
 // ban is never one tap. A refusal (the host, the last admin, herself) stays in

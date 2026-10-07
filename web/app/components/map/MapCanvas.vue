@@ -2,10 +2,10 @@
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl'
 import baseStyle from '~/assets/map/style.json'
-// The very files the page's own Poppins comes from (main.css), so the labels
+// The very files the page's own Geist comes from (main.css), so the labels
 // cost no second download. Through the path: the package only exports its CSS.
-import poppinsRegular from '~~/node_modules/@fontsource/poppins/files/poppins-latin-400-normal.woff2?url'
-import poppinsMedium from '~~/node_modules/@fontsource/poppins/files/poppins-latin-500-normal.woff2?url'
+import geistRegular from '~~/node_modules/@fontsource/geist/files/geist-latin-400-normal.woff2?url'
+import geistMedium from '~~/node_modules/@fontsource/geist/files/geist-latin-500-normal.woff2?url'
 import type { MapMember } from '~/data/members'
 import type { Camera } from '~/stores/map'
 import { CLUSTER_RADIUS, clusterPoints, expansionZoom } from './cluster'
@@ -198,7 +198,7 @@ onMounted(async () => {
       style: themeStyle(
         baseStyle,
         readColors(document.documentElement),
-        { 'Poppins Regular': poppinsRegular, 'Poppins Medium': poppinsMedium },
+        { 'Geist Regular': geistRegular, 'Geist Medium': geistMedium },
       ),
       center: props.camera?.center ?? [10.45, 51.17],
       zoom: props.camera?.zoom ?? MIN_ZOOM,

@@ -2,7 +2,7 @@
 import { shell } from '~/copy/shell'
 
 // The head tile of "Mein Profil" (docs/DESIGN.md §7): her face, her name in
-// Lora italic, "age · city", and the way to edit. The map's profile sheet has
+// the serif italic, "age · city", and the way to edit. The map's profile sheet has
 // a head of its own (grabber, ⋯ menu), so this is not part of `ProfileBody`.
 defineProps<{
   memberId: string

@@ -188,10 +188,11 @@ jobs:
       - name: Design tokens are generated, not hand-edited
         if: ${{ env.RUN_TOKENS == 'true' }}
         working-directory: design
+        # Builds both files (web CSS, iOS Swift) into a scratch directory and compares them with
+        # the committed ones (design/build.mjs --check).
         run: |
           pnpm install --frozen-lockfile
-          pnpm tokens
-          git diff --exit-code -- ../ios/Trappist/UI/Theme/Tokens.generated.swift ../web/app/assets/css/tokens.generated.css
+          pnpm tokens:check
 
       - name: Web builds (nuxt generate)
         if: ${{ !cancelled() && env.RUN_WEB == 'true' }}

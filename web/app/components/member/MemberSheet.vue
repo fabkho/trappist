@@ -9,7 +9,7 @@ import { useMemberStore } from '~/stores/member'
 // (opens here, the map stays in view) and `large`. It carries a screen's
 // `surface`, not `surfaceLowest`, so the white Kacheln of the body still read.
 //
-// Content: the head (face at 96, name in Lora italic, "34 · Leipzig"), the same
+// Content: the head (face at 96, name in the serif italic, "34 · Leipzig"), the same
 // `ProfileBody` as "Mein Profil" in the Kacheln layout, and the pinned action
 // area underneath, and the ⋯ menu (block, report; `components/safety/`) in the
 // corner of the head.

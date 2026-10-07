@@ -6,7 +6,7 @@ import type { StyleSpecification } from 'maplibre-gl'
  * 9 and place names. It names colours as `@<token>` instead of hex, so the
  * palette stays in `design/tokens.json`: `themeStyle` puts the generated
  * tokens' values in, read off the page (`--color-<token>`), and hands MapLibre
- * the app's own Poppins files as `font-faces` for the labels.
+ * the app's own Geist files as `font-faces` for the labels.
  * Framework-free, so Vitest drives it in plain Node.
  */
 
@@ -27,7 +27,7 @@ export type MapToken = keyof typeof MAP_TOKENS
 export type MapColors = Record<MapToken, string>
 
 /** The fonts the style's `text-font` names; the URLs are the app's own woff2 files. */
-export const MAP_FONTS = ['Poppins Regular', 'Poppins Medium'] as const
+export const MAP_FONTS = ['Geist Regular', 'Geist Medium'] as const
 export type MapFonts = Record<(typeof MAP_FONTS)[number], string>
 
 const isToken = (value: string): value is MapToken => value in MAP_TOKENS

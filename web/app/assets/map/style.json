@@ -3,7 +3,7 @@
   "name": "Trappist Papier",
   "metadata": {
     "trappist:derivedFrom": "https://tiles.openfreemap.org/styles/positron",
-    "trappist:rules": "docs/DESIGN.md §8. Colours are '@<token>' and become the design tokens' values at runtime (components/map/style.ts); fonts are the app's Poppins, handed in as font-faces. No sprite: no icons, no POIs. Positron's country names, water names, states, buildings, landcover, rail and road shields are left out; roads start at zoom 9."
+    "trappist:rules": "docs/DESIGN.md §8. Colours are '@<token>' and become the design tokens' values at runtime (components/map/style.ts); fonts are the app's Geist, handed in as font-faces. No sprite: no icons, no POIs. Positron's country names, water names, states, buildings, landcover, rail and road shields are left out; roads start at zoom 9."
   },
   "sources": {
     "openmaptiles": {
@@ -399,7 +399,7 @@
           ]
         ],
         "text-font": [
-          "Poppins Regular"
+          "Geist Regular"
         ],
         "text-size": [
           "interpolate",
@@ -449,7 +449,7 @@
           ]
         ],
         "text-font": [
-          "Poppins Regular"
+          "Geist Regular"
         ],
         "text-size": [
           "interpolate",
@@ -503,7 +503,7 @@
           ]
         ],
         "text-font": [
-          "Poppins Medium"
+          "Geist Medium"
         ],
         "text-size": [
           "interpolate",

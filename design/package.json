@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "tokens": "node build.mjs"
+    "tokens": "node build.mjs",
+    "tokens:check": "node build.mjs --check"
   },
   "devDependencies": {
     "style-dictionary": "^5.0.0"

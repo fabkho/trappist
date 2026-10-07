@@ -5,7 +5,7 @@ import { MEMBER_VIEW_PARAMS, memberViewFromParam, useOrgaStore, type MemberView 
 
 // Mitglieder (spec 4.6, #25; Orga prototype C "Liste"): a search over name,
 // address and city, the four filters as a segmented choice (Alle,
-// Unvollständig, Orga, Gesperrt), then one card of rows: face, name in Lora,
+// Unvollständig, Orga, Gesperrt), then one card of rows: face, name in the serif,
 // city, and what sets her apart (Gastgeberin, Orga, gesperrt, unvollständig).
 // The filter lives in the address (`?ansicht=gesperrt`), so the Übersicht's
 // rows lead straight into one and a back tap keeps it. "Neu diese Woche" is

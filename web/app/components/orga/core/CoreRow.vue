@@ -2,7 +2,7 @@
 // One row of a `OrgaCoreGroup` (Einstellungen's row: 56 high, `card` inset, an
 // icon or a face on the left, a chevron in `inkFaint` when it leads somewhere).
 // A link with `to`, a button with `button` (emits `click`), else a plain line.
-// `name` sets the title in Lora italic, the way every member's name is set;
+// `name` sets the title in the serif italic, the way every member's name is set;
 // `accent` is a quiet action ("Sperre aufheben"), `danger` one in `error`.
 // Attributes (data-testid, aria-*) land on the row itself.
 const props = withDefaults(

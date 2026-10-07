@@ -1,4 +1,17 @@
+import { readFileSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
+import { themeBootScript, type ThemeColors } from './app/utils/theme'
+
+// The browser chrome, the installed app's status bar and its splash take their colour from the
+// same token source as the CSS: the room's surface, per theme (design/tokens.json).
+const tokens = JSON.parse(readFileSync(new URL('../design/tokens.json', import.meta.url), 'utf8'))
+const surface: ThemeColors = tokens.color.surface.$value
+if (!surface?.papier || !surface?.blau) throw new Error('design/tokens.json: color.surface needs a papier and a blau value')
+
+// The fonts asked for with the page instead of once the stylesheet is read (main.css loads them
+// all): the interface's text and titles and a member's name in the serif italic. Matched by the
+// file names Fontsource gives them.
+const PRELOADED_FONTS = /^(geist-latin-(400|500)-normal|newsreader-latin-500-italic)\.[\w-]+\.woff2$/
 
 // Bookretreats web (repo name: trappist) — the reference app (SPEC.md §2). Everything sits behind the
 // sign-in, so there is nothing to render on the server: SPA, built to static
@@ -34,7 +47,8 @@ export default defineNuxtConfig({
         // viewport-fit=cover so the installed app can draw under the notch;
         // screens pad with env(safe-area-inset-*).
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-        { name: 'theme-color', content: '#F7F9FC' },
+        // Papier's surface in the static HTML; the theme plugin follows the chosen theme.
+        { name: 'theme-color', content: surface.papier },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
         // The label under the icon on an iPhone's home screen.
@@ -58,6 +72,9 @@ export default defineNuxtConfig({
         // Private and invite-only: previews yes, search engines no.
         { name: 'robots', content: 'noindex, nofollow' },
       ],
+      // Before anything else in <head>: puts the stored theme on <html> before the first paint,
+      // so the app never flashes the other theme while it boots (utils/theme.ts).
+      script: [{ key: 'theme-boot', innerHTML: themeBootScript(), tagPosition: 'head', tagPriority: 'critical' }],
       // The icons come from docs/brand (`node ../docs/brand/app-icons.mjs`): the chosen 4a.
       link: [
         { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
@@ -82,6 +99,25 @@ export default defineNuxtConfig({
     prerender: { crawlLinks: false, ignore: ['/404.html'] },
   },
 
+  // The theme store repaints the theme-color tag with these when the member switches the theme
+  // (stores/theme.ts).
+  appConfig: { themeColors: surface },
+
+  hooks: {
+    // Font preloads (main.css): the build's manifest lists the entry stylesheet's fonts; the
+    // three in PRELOADED_FONTS are marked for preloading, so the page asks for them at once
+    // (`<link rel="preload" as="font" crossorigin>`) instead of after parsing the CSS.
+    'build:manifest'(manifest) {
+      for (const record of Object.values(manifest)) {
+        if (PRELOADED_FONTS.test(record.file?.split('/').pop() ?? '')) {
+          record.preload = true
+          record.resourceType = 'font'
+          record.mimeType = 'font/woff2'
+        }
+      }
+    },
+  },
+
   // Filled from NUXT_PUBLIC_SUPABASE_URL / NUXT_PUBLIC_SUPABASE_ANON_KEY and
   // NUXT_PUBLIC_GEOAPIFY_KEY (.env). Without the Geoapify key the city search
   // falls back to Photon (slow, but it works). NUXT_PUBLIC_VAPID_PUBLIC_KEY is
@@ -101,8 +137,9 @@ export default defineNuxtConfig({
       lang: 'de',
       display: 'standalone',
       orientation: 'portrait',
-      background_color: '#F7F9FC',
-      theme_color: '#F7F9FC',
+      // The splash and the title bar of the installed app: the default theme's surface.
+      background_color: surface.papier,
+      theme_color: surface.papier,
       icons: [
         { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
         { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
