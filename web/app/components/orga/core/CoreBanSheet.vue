@@ -81,49 +81,40 @@ async function confirm() {
   padding-bottom: calc(env(safe-area-inset-bottom) + var(--spacing-sm));
 }
 
-/* docs/MOTION.md, "Settle": the card rises and fades in over `standard`
-   (easeOutQuint), the dim alongside; it leaves over `exit` (ease-in).
-   Reduce Motion: a fade, no slide. */
+/* docs/MOTION.md, Sheet: the card rise from below the screen edge over `sheet` on the
+   `sheet` curve, the scrim fades in alongside; they leave over `sheetExit` on the
+   `exit` curve. Animations, not transitions: the dialog stays in the page until
+   they end. With Reduce Motion the global rule makes them 1 ms. */
 .ban-sheet[data-state='open'] {
-  animation: ban-rise var(--duration-standard) cubic-bezier(0.22, 1, 0.36, 1);
+  animation: ban-rise var(--duration-sheet) var(--ease-sheet);
 }
 .ban-sheet[data-state='closed'] {
-  animation: ban-leave var(--duration-exit) ease-in forwards;
+  animation: ban-leave var(--duration-sheet-exit) var(--ease-exit) forwards;
 }
 .ban-overlay[data-state='open'] {
-  animation: ban-fade-in var(--duration-standard) ease-out;
+  animation: ban-scrim-in var(--duration-sheet) var(--ease-standard);
 }
 .ban-overlay[data-state='closed'] {
-  animation: ban-fade-out var(--duration-exit) ease-in forwards;
+  animation: ban-scrim-out var(--duration-sheet-exit) var(--ease-exit) forwards;
 }
 @keyframes ban-rise {
   from {
     transform: translate3d(0, 100%, 0);
-    opacity: 0;
   }
 }
 @keyframes ban-leave {
   to {
     transform: translate3d(0, 100%, 0);
-    opacity: 0;
   }
 }
-@keyframes ban-fade-in {
+@keyframes ban-scrim-in {
   from {
     opacity: 0;
   }
 }
-@keyframes ban-fade-out {
+@keyframes ban-scrim-out {
   to {
     opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ban-sheet[data-state='open'] {
-    animation-name: ban-fade-in;
-  }
-  .ban-sheet[data-state='closed'] {
-    animation-name: ban-fade-out;
   }
 }
 </style>

@@ -59,12 +59,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   margin-top: calc(env(safe-area-inset-top) + var(--spacing-sm));
   margin-right: calc(env(safe-area-inset-right) + var(--spacing-sm));
 }
-/* A crossfade, both ways (docs/MOTION.md); Reduce Motion keeps it (a fade only). */
+/* An overlay: it fades in over `standard`, out over `exit` (docs/MOTION.md). */
 .chat-viewer-enter-active {
-  transition: opacity var(--duration-standard) ease-out;
+  transition: opacity var(--duration-standard) var(--ease-standard);
 }
 .chat-viewer-leave-active {
-  transition: opacity var(--duration-exit) ease-in;
+  transition: opacity var(--duration-exit) var(--ease-exit);
 }
 .chat-viewer-enter-from,
 .chat-viewer-leave-to {

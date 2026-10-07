@@ -125,8 +125,12 @@ Purpose: the frame of the signed-in app (Karte · Inbox · Profil) and the rule 
 until the profile is complete (spec 4.1 U5, #5). The wizard (`/profil/assistent/**`) is not inside the frame.
 States: tabs open · Karte and Inbox locked (profile loaded and not complete)
 Actions → result:
-- a tab → that screen, as a crossfade (docs/MOTION.md); the active tab is `accent`, the rest `inkFaint`, and
+- a tab → that screen, at once, no transition (docs/MOTION.md, Tab); the active tab is `accent`, the rest `inkFaint`, and
   the pill itself stays where it is
+- a screen pushed from another (down its path: Einstellungen, Profil bearbeiten, the chat from Inbox, the Orga's
+  screens; Konto löschen and Rechtliches count as under Einstellungen) → it fades in and rises 16 over `standard` while
+  the one left fades out; Back (up the path) fades it out and sinks it over `exit`; the pill stays (docs/MOTION.md,
+  Push; View Transitions, none with Reduce Motion or without the API)
 - a locked tab (a small lock on its icon, announced "Karte, gesperrt") is still a link: it opens the locked screen
 - the pill floats 16 above the safe area, inset 16 from the sides, `surfaceLowest` at 92 % over a 12 blur: the
   only translucent surface in the app
@@ -182,14 +186,14 @@ covered by a grid of the same obstacles, carried back under it on every frame th
 Camera: opens fitting Germany between the band and the controls above the tab bar (or where she left it this
 session); whatever floats over the map is kept clear of every camera move; bounds
 SW 1.5°E 43.5°N – NE 19.5°E 58.5°N; zoom 4.5–13; no rotation, no pitch; every move the app makes eases out over
-`gentle` (easeOutQuint), Reduce Motion: `standard`; nothing bounces. The tiles fade in over `standard`
+`gentle` on the `gentle` curve, Reduce Motion: `standard`; nothing bounces. The tiles fade in over `standard`
 Markers (DESIGN.md §6, MOTION.md):
 - a member: her photo or initials avatar, 40, with a 2pt `surfaceLowest` ring and the card shadow, in a 44 touch
   target; her own face has the extra `accent` ring and is always drawn on top, never folded into a cluster
 - overlapping faces fold into a cluster: the same 40 circle on `accentSoft` with the count in `body` semibold.
   Folding is recomputed each time the camera comes to rest: on screen, closest pair first, merged at their
   weighted centre, until no two circles are nearer than 48 (`components/map/cluster.ts`); at zoom 13 nothing folds
-- faces that were not on the map a moment ago arrive with Drop (opacity 0→1, 12 down, `spring.avatar`), staggered
+- faces that were not on the map a moment ago arrive with Drop (opacity 0→1, 12 down, the avatar spring, a named exception in docs/MOTION.md), staggered
   40 ms apart from the centre of the map outwards, at most 15; the rest appear at once. The first faces of the
   session drop in, a return to the tab just shows them. Reduce Motion: a `standard` fade, no fall, no stagger
 - tapping a face: Pop (1 → 1.08 → 1)
@@ -261,9 +265,9 @@ behind the footer, not even its top edge shows. Its height is measured (grabber 
 down) and set as a px detent, again whenever one of the three changes size (a resize that wraps the name, the fonts
 arriving, a change of the connect state); while loading, the placeholder head stands on the same lines; unavailable
 and load failure (no footer) show their whole message at `medium`.
-Settle: rises from below the screen and fades in over `standard` (easeOutQuint) with the dim fading in alongside,
-however it opens (a tapped face, a link with `?mitglied=`, a reload); leaves down and out over `exit` (ease-in)
-from wherever it is, the dim fading with it; Reduce Motion: a fade, no slide, both ways. Another member while it is open: the sheet stays, her content fades in over `standard`. Only at `large` does the
+Sheet (docs/MOTION.md): rises from below the screen over `sheet` on the `sheet` curve with the dim fading in alongside,
+however it opens (a tapped face, a link with `?mitglied=`, a reload); leaves down and out over `sheetExit` (`exit` curve)
+from wherever it is, the dim fading with it; moves between detents over `sheet`; Reduce Motion: a crossfade in, gone at once. Another member while it is open: the sheet stays, her content fades in over `standard`. Only at `large` does the
 content scroll; at `medium` a drag up lifts the sheet.
 Content, in order: head (photo or initials at 96 · name in Lora italic · "<age> · <city>") then `ProfileBody` in the
 **Kacheln** layout (weekends, genres and "Nicht meins", Top 3, "Mehr über dich"'s reading part, "Über mich", the
@@ -320,8 +324,8 @@ withdrawal. There is no `declined`: a decline is never shown to the one who aske
 | `incoming` | primary "Annehmen" + tertiary "Ablehnen" side by side | → `connected` / → `none` |
 | `connected` | primary "Nachricht" | the chat with her, `/inbox/<conversation id>` (`conversationWith(memberId)`); the sheet closes with the query. Not found (offline, no longer connected): the sentence fades in under the pill in `error`, nothing is navigated (see Chat) |
 No re-layout (docs/MOTION.md, Crossfade): every state is laid over the others in one grid cell, so the area is as tall as
-the tallest and a change is a crossfade (in over `standard`, out over `exit`); the faded ones are `inert`. Press is the
-kit's "Andrücken".
+the tallest and a change is a crossfade (in over `standard`, out over `exit`); the faded ones are `inert`. Press: the pill
+scales to 0.97 over `instant` (docs/MOTION.md, Press).
 "Verbinden", "Angefragt" and "Nachricht" are one pill (50 high, full width) that changes with **Funkeln**
 (docs/MOTION.md has every timing): an `accent` disc, larger than the pill and clipped by it, over the `surfaceHigh`
 ground, and the three labels on top of each other. The motion starts on the tap, the request travels alongside it.
@@ -333,7 +337,7 @@ ground, and the three labels on top of each other. The motion starts on the tap,
 | "Annehmen" → `connected` | the pair fades out, the pill fades in while its disc grows from the tap point; "Nachricht" rolls in from below; three small ✦ rise from the tap point (from 160 ms, 1.1 s) |
 | her yes found while the sheet is open (`requested` → `connected`, e.g. the state read again after a refused withdrawal) | the disc grows from the middle; "Angefragt" rolls up out, "Nachricht" in from below; three small ✦ off the middle |
 | anything else (a state read again, a refused answer) | the pill crossfades to the state |
-| Reduce Motion, every change | crossfade only: the accent fades, the labels crossfade; no sparks, no roll, no sinking press |
+| Reduce Motion, every change | crossfade only: the accent fades, the labels crossfade; no sparks, no roll, no press scale |
 The sparks are inline ✦ (the list marker's shape) in `accent` (5) and `accentSoft` (2), 10–18 px, drawn over the area and
 up over the head, never taking a tap, and removed from the page when they have gone out. The pill's accessible name is the
 state's label; the motion is decorative (`aria-hidden`).
@@ -398,9 +402,9 @@ Empty states: nothing at all (no requests either way, no conversations) → no t
 inbox icon, "Noch keine Nachrichten", "Sobald du dich mit einem Mitglied verbindest, findest du eure Gespräche hier.",
 "Zur Karte". Only requests → tiles and requests as above, and under "Gespräche" a quiet tile "Noch keine Gespräche" /
 "Sobald ihr euch verbunden habt, schreibt ihr hier."
-Motion (docs/MOTION.md): a row or block that appears settles in (opacity + 8 px rise, `standard`); one that goes
-fades (`exit`, ease-in) out of the flow while the rest slides into the gap (`standard`); Reduce Motion keeps the
-fades and drops the movement. The leaving element is pinned where it stood.
+Motion (docs/MOTION.md, A list changes; `UiListMotion`): a row or block that appears opens its room and fades in over
+`standard`; one that goes fades over `exit` while its room closes over `standard`, so the rest slides up; rows that change
+places move over `standard`. Reduce Motion: the list simply changes.
 Tab dot (all tabs, not on the locked state): an accent dot on the Inbox icon when something is unread or a request
 waits for her (`inbox_summary().hasNews`); the tab's accessible name is then "Inbox, es gibt Neues". Its counts live in
 the inbox store: filled from `inbox_summary` on entering the tabs, on every route change away from `/inbox`, when the
@@ -480,8 +484,8 @@ Thread:
 - Scrolling: at the bottom it stays at the bottom when a message comes in; scrolled up, it stays where she reads.
   Her own message always brings her to the bottom.
 Motion (docs/MOTION.md, Arrive): a message that comes in while the chat is open rises 8 px and fades in over `standard`
-(easeOutCubic); mine, the moment I send, also scale in from 0.96 (from the bottom right). Not on opening, not on paging.
-Reduce Motion: the fade only. The offline line crossfades in (`standard`) and out (`exit`).
+(`standard` curve); mine, the moment I send, also scale in from 0.96 (from the bottom right). Not on opening, not on paging.
+Reduce Motion: it is simply there. The offline line crossfades in (`standard`) and out (`exit`).
 Composer: a hairline above, `surface`, the safe area below (dropped while the keyboard is up). "Nummer teilen" as a
 quiet chip (`surfaceLow`, `caption`, phone icon; 44 touch target) above the field. The field (`surfaceLowest`, hairline
 `outline`, radius `bubble`, `body`, placeholder "Nachricht", max 2000 characters) grows with the text up to five lines,
@@ -637,8 +641,8 @@ conversation whose member left, and while the profile is not shown) · action sh
 report sheet · the thank-you with the offer to block
 Action sheet (V4, prototype "Melden und blockieren"): two white cards over the dim, margin around them, at the bottom.
 First card: the line "Beim Blockieren verschwindet ihr füreinander von der Karte, und euer Chat endet.", then
-"Blockieren" and "Melden", both text in `error`; second card: "Abbrechen". Rises over `standard` (easeOutQuint) with the dim
-fading in, leaves over `exit` (ease-in); Reduce Motion: a fade. Esc, a tap on the dim, "Abbrechen" → closes, nothing happened.
+"Blockieren" and "Melden", both text in `error`; second card: "Abbrechen". Rises over `sheet` (`sheet` curve) with the dim
+fading in, leaves over `sheetExit` (`exit` curve); Reduce Motion: at once. Esc, a tap on the dim, "Abbrechen" → closes, nothing happened.
 Actions → result:
 - "Blockieren" → the first card becomes the question: "<Vorname> blockieren?", "Wenn du <Vorname> blockierst, verschwindet
   ihr füreinander von der Karte, und euer Chat endet. <Vorname> erfährt es nicht. Du kannst es jederzeit in den Einstellungen
@@ -752,7 +756,7 @@ Benachrichtigungen:
 - three switches, in this order: "Neue Anfragen" (heart), "Neue Nachrichten" (inbox), "Angenommene Anfragen" (check
   circle); all on until she turns one off (`createNotificationPrefs`: `get`, `set`). The whole row is the switch's
   label, so a tap anywhere on it flips it. Switch: Reka UI `Switch` (`role="switch"`, `aria-checked`), track 52 × 32,
-  `accent` on, `surfaceHigh` off, a white thumb that slides over `quick` (Reduce Motion: no slide).
+  `accent` on, `surfaceHigh` off, a white thumb that slides over `quick` on the `standard` curve (Reduce Motion: at once).
 - optimistic: it flips at once and sends only that switch (`set({ messages: false })`). The answer (all three as
   stored) is taken for the switches with no tap on its way; a tap's own answer counts only if it answers her latest
   tap. Refused (offline): the switch goes back to what the database has and under the card in `error`:
@@ -1012,7 +1016,7 @@ Zeichen."), "Abbrechen" (secondary) and "Sperren" (`error`, busy while sent). Es
 close it. "Sperren" waits for the database: banned → the card closes, the page shows the ban. Refused: the sentence in
 a banner in the card, the card stays: "Du kannst dich nicht selbst sperren." · "Die Gastgeberin kann nicht gesperrt
 werden." · "Die letzte Organisatorin kann nicht gesperrt werden." · "Der Grund darf höchstens 500 Zeichen lang sein."
-(The button is offered for everybody; the database decides.) Settle animation as the safety sheet (Reduce Motion: a fade).
+(The button is offered for everybody; the database decides.) Rises and leaves as the safety sheet (docs/MOTION.md, Sheet; Reduce Motion: at once).
 What a ban does (database): signed out everywhere, every request with her old token refused, invisible to everyone at
 once (map, sheet, inbox, chats), her address refused at sign-up; nothing is deleted. Her next screen signs her out
 (see Orga-Tab), a new code is refused at "Verify" with "Dein Konto ist gesperrt. Wende dich bitte an die Organisatorin."
@@ -1136,9 +1140,9 @@ Actions → result:
   what she typed stays in the draft
 - a step ahead of `nextStep` typed in the address bar → `nextStep`; `done` before completion → `nextStep`
 - a complete profile opening a step → the same section in edit mode (`/profil/bearbeiten/<step>`)
-Motion: "Slide-through" (docs/MOTION.md): title and form leave 24 pt to the left and fade over `exit`, the next
-step comes in from 24 pt to the right over `gentle`, mirrored on the way back; head and footer stay. The new
-progress segment grows from the left on the avatar spring. Reduce Motion: crossfade only, `standard`, no spring.
+Motion (docs/MOTION.md, Wizard step): title and form leave 24 pt to the left and fade over `exit`, the next
+step comes in from 24 pt to the right over `standard`, mirrored on the way back; head and footer stay. The new
+progress segment grows from the left over `standard`, no overshoot. Reduce Motion: the step changes at once.
 Accessibility: when a step has slid in, its title takes the focus, so a screen reader announces the new step.
 Taps on the footer while the steps slide are ignored (the form on screen is not the new step's yet).
 Edge cases: "Schritt n von 7" + seven segments (filled up to n); offline while finishing → banner "Keine
@@ -1146,8 +1150,8 @@ Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist." (the queu
 refused write uses the data layer's sentence; a step reloaded mid-way shows the draft; a draft on a phone whose
 profile was completed elsewhere is dropped. Her typing in a step that is still sliding in keeps the focus (the
 title only takes it otherwise).
-Primary button press: "Andrücken" (`AppButton`, docs/MOTION.md): scale 0.97, 1 px down, 8 % ink, `quick`; settles
-over `standard`; Reduce Motion: ink only.
+Primary button press (`AppButton`, docs/MOTION.md, Press): scale 0.97 over `instant` while the finger is on it, no
+colour flash; Reduce Motion: at once.
 IDs: `wizard.back`, `wizard.progress`, `wizard.title`, `wizard.content` (`data-step`), `wizard.next` (`data-pressed`
 while pressed, `aria-busy` while finishing), `wizard.tertiary`, `wizard.status` (`data-kind`: `offline`,
 `finishing`, `none`), `wizard.refusal`, `wizard.refusalSentence`, `wizard.refusalGo`, `wizard.error`,

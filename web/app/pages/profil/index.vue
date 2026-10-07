@@ -7,7 +7,7 @@ import { useProfileStore } from '~/stores/profile'
 import { useThemeStore } from '~/stores/theme'
 import { useWizardStore } from '~/stores/wizard'
 
-definePageMeta({ layout: 'tabs', pageTransition: { name: 'tab', mode: 'out-in' } })
+definePageMeta({ layout: 'tabs' })
 useHead({ title: shell.profile.heading })
 
 // Mein Profil, "Kacheln" (docs/DESIGN.md §7). Her weekends come with the profile

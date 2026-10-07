@@ -9,7 +9,7 @@ import geistMedium from '~~/node_modules/@fontsource/geist/files/geist-latin-500
 import type { MapMember } from '~/data/members'
 import type { Camera } from '~/stores/map'
 import { CLUSTER_RADIUS, clusterPoints, expansionZoom } from './cluster'
-import { dropDelays, easeOutQuint } from './drop'
+import { dropDelays } from './drop'
 import { GERMANY, LOCATE_ZOOM, MAX_BOUNDS, MAX_ZOOM, MIN_ZOOM, REGION_ZOOM, type LngLat } from './geo'
 import { readMotion, type MapMotion } from './motion'
 import { addObstacles, setObstacles, setShelter, shelterGrid } from './obstacles'
@@ -132,7 +132,7 @@ function fly(center: LngLat, zoom: number) {
     center,
     zoom,
     duration: motion.value?.fly,
-    easing: easeOutQuint,
+    easing: motion.value?.flyEasing,
     padding: padding(),
     // Our own Reduce Motion rule (shorter, never none) instead of MapLibre's.
     essential: true,
@@ -260,7 +260,7 @@ watch(
 watch(
   () => props.insets,
   () => {
-    map.value?.easeTo({ padding: padding(), duration: motion.value?.fly, easing: easeOutQuint, essential: true })
+    map.value?.easeTo({ padding: padding(), duration: motion.value?.fly, easing: motion.value?.flyEasing, essential: true })
     moveShelter()
   },
 )
@@ -278,7 +278,7 @@ onBeforeUnmount(() => {
   <div class="absolute inset-0 bg-surface">
     <div
       ref="container"
-      class="size-full transition-opacity duration-(--duration-standard) ease-out"
+      class="size-full transition-opacity duration-(--duration-standard) ease-standard"
       :class="shown ? 'opacity-100' : 'opacity-0'"
       data-testid="karte.canvas"
     />

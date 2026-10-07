@@ -11,7 +11,7 @@ import { useOrgaStore } from '~/stores/orga'
 // first name, or "anonym" once her account is gone), and when. Erledigt rows
 // say who closed them and when. `?mitglied=<id>` narrows it to the reports
 // about one member (from her page). The chats behind them stay private.
-definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' } })
+definePageMeta({ layout: 'tabs' })
 useHead({ title: orga.reports.title })
 
 const store = useOrgaStore()

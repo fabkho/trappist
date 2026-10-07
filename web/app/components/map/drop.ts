@@ -1,6 +1,8 @@
 /**
- * docs/MOTION.md "Drop": markers arrive with opacity 0→1 and translateY −12→0
- * on `spring.avatar`, staggered by their distance from the centre of the map —
+ * docs/MOTION.md, Exceptions, "Drop": markers arrive with opacity 0→1 and
+ * translateY −12→0 on the avatar spring (`expressive.avatarStiffness` /
+ * `avatarDamping`, the one overshoot), staggered by their distance from the
+ * centre of the map (`expressive.dropStep` apart) —
  * at most 15 of them; the rest appear at once, so fifty faces never queue up.
  * Framework-free, so Vitest drives it in plain Node.
  */
@@ -29,7 +31,7 @@ export function dropDelays(
 }
 
 /**
- * A spring as a CSS easing: `spring.avatar` (stiffness 400, damping 22, mass 1)
+ * A spring as a CSS easing: the avatar spring (stiffness 400, damping 22, mass 1)
  * overshoots a little and settles, which `linear()` can draw point by point.
  * `duration` is when it stays within half a percent of rest.
  */
@@ -58,6 +60,3 @@ export function springEasing(
   )
   return { easing: `linear(${values.join(', ')})`, duration: Math.round(seconds * 1000) }
 }
-
-/** MOTION.md's `easeOutQuint`, the `gentle` curve the camera flies on. */
-export const easeOutQuint = (t: number) => 1 - (1 - t) ** 5

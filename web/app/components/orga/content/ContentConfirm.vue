@@ -49,43 +49,40 @@ const emit = defineEmits<{ cancel: []; confirm: [] }>()
 .orga-confirm {
   padding-bottom: calc(env(safe-area-inset-bottom) + var(--spacing-sm));
 }
-/* docs/MOTION.md, "Settle": up from below over `standard`, away over `exit`. */
+/* docs/MOTION.md, Sheet: the card rise from below the screen edge over `sheet` on the
+   `sheet` curve, the scrim fades in alongside; they leave over `sheetExit` on the
+   `exit` curve. Animations, not transitions: the dialog stays in the page until
+   they end. With Reduce Motion the global rule makes them 1 ms. */
 .orga-confirm[data-state='open'] {
-  animation: orga-confirm-rise var(--duration-standard) cubic-bezier(0.22, 1, 0.36, 1);
+  animation: orga-confirm-rise var(--duration-sheet) var(--ease-sheet);
 }
 .orga-confirm[data-state='closed'] {
-  animation: orga-confirm-leave var(--duration-exit) ease-in forwards;
+  animation: orga-confirm-leave var(--duration-sheet-exit) var(--ease-exit) forwards;
 }
 .orga-confirm-overlay[data-state='open'] {
-  animation: orga-confirm-fade var(--duration-standard) ease-out;
+  animation: orga-confirm-scrim-in var(--duration-sheet) var(--ease-standard);
 }
 .orga-confirm-overlay[data-state='closed'] {
-  animation: orga-confirm-fade var(--duration-exit) ease-in reverse forwards;
+  animation: orga-confirm-scrim-out var(--duration-sheet-exit) var(--ease-exit) forwards;
 }
 @keyframes orga-confirm-rise {
   from {
     transform: translate3d(0, 100%, 0);
-    opacity: 0;
   }
 }
 @keyframes orga-confirm-leave {
   to {
     transform: translate3d(0, 100%, 0);
-    opacity: 0;
   }
 }
-@keyframes orga-confirm-fade {
+@keyframes orga-confirm-scrim-in {
   from {
     opacity: 0;
   }
 }
-/* Reduce Motion: a fade, no slide. */
-@media (prefers-reduced-motion: reduce) {
-  .orga-confirm[data-state='open'] {
-    animation: orga-confirm-fade var(--duration-standard) ease-out;
-  }
-  .orga-confirm[data-state='closed'] {
-    animation: orga-confirm-fade var(--duration-exit) ease-in reverse forwards;
+@keyframes orga-confirm-scrim-out {
+  to {
+    opacity: 0;
   }
 }
 </style>

@@ -9,7 +9,7 @@ import { membersPath, useOrgaStore } from '~/stores/orga'
 // then Kreis, Wochenenden, Einladungen and Sicherheit, each row with its count.
 // Admins only (the route middleware); an admin without a profile of her own gets
 // it all the same.
-definePageMeta({ layout: 'tabs', pageTransition: { name: 'tab', mode: 'out-in' } })
+definePageMeta({ layout: 'tabs' })
 useHead({ title: orga.tab })
 
 const store = useOrgaStore()

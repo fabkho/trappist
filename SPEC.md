@@ -609,8 +609,8 @@ Rationale and the full version of this: issue #1.
 - `docs/DESIGN.md` — authored design guideline (palette, type, components). **Source of truth.**
   It describes **V4 "Feinschliff"**: the Bookretreats palette, Lora italic and Poppins, the ruled
   field label, the Bento tiles.
-- `docs/MOTION.md` — motion language ("settling paper"); durations and springs live in
-  `design/tokens.json`.
+- `docs/MOTION.md` — motion language (Libellus' system since layout C, its named exceptions);
+  durations, curves and the exceptions' springs live in `design/tokens.json`.
 - The **visual reference** for screens the app has not built yet is the design playground on the
   `proto/design-playground` branch: `/prototype-c?v=v4`, code in `web/app/components/proto-c/`
   (its `README.md` records the decision). It is a prototype — not production code, never imported

@@ -367,10 +367,10 @@ const viewingLabel = computed(() =>
 
 /* The offline line comes and goes with a crossfade (docs/MOTION.md). */
 .chat-offline-enter-active {
-  transition: opacity var(--duration-standard) ease-out;
+  transition: opacity var(--duration-standard) var(--ease-standard);
 }
 .chat-offline-leave-active {
-  transition: opacity var(--duration-exit) ease-in;
+  transition: opacity var(--duration-exit) var(--ease-exit);
 }
 .chat-offline-enter-from,
 .chat-offline-leave-to {

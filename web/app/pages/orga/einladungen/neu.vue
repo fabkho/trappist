@@ -16,7 +16,7 @@ import { addDays, endOfDayInGermany, todayIso } from '~/components/orga/content/
 // database's rules with the data layer's sentences, the database checks them
 // again (a taken code is only known there). Once made, the code opens with its
 // QR code in place of this screen.
-definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' } })
+definePageMeta({ layout: 'tabs' })
 useHead({ title: copy.invites.newTitle })
 
 const store = useOrgaContentStore()

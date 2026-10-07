@@ -13,30 +13,71 @@
  * mid-flight without a jump.
  */
 
-// docs/MOTION.md tokens, for WAAPI (CSS reads the same values from the theme).
-export const DURATION = { quick: 150, standard: 280, gentle: 450, exit: 200 } as const
-export const EASE = {
-  /** easeOut — press feedback, crossfades in. */
-  out: 'cubic-bezier(0, 0, 0.58, 1)',
-  /** easeOutCubic — `standard`. */
-  outCubic: 'cubic-bezier(0.33, 1, 0.68, 1)',
-  /** easeOutQuint — `gentle`. */
-  outQuint: 'cubic-bezier(0.22, 1, 0.36, 1)',
-  /** easeIn — `exit`. */
-  in: 'cubic-bezier(0.32, 0, 0.67, 0)',
+import { parseDuration } from '#ui/utils/motion'
+
+/**
+ * Funkeln's tokens (docs/MOTION.md, Exceptions, Funkeln): Libellus' `quick`,
+ * `standard` and `exit` with their curves for the crossfades, and the named
+ * exception's own durations and curves (`expressive.*` in design/tokens.json).
+ * Read from the page at each run, so the script carries no duration of its own.
+ */
+export function funkelnTokens(root: Element = document.documentElement) {
+  const css = getComputedStyle(root)
+  const value = (name: string) => css.getPropertyValue(name).trim()
+  const ms = (name: string) => parseDuration(value(name))
+  const curve = (name: string) => value(name) || 'linear'
+  return {
+    quick: ms('--duration-quick'),
+    standard: ms('--duration-standard'),
+    exit: ms('--duration-exit'),
+    easeStandard: curve('--ease-standard'),
+    easeExit: curve('--ease-exit'),
+    /** The ink running into the finger (Verbinden). */
+    drain: ms('--expressive-drain'),
+    /** The ink growing to cover the pill (a yes). */
+    fill: ms('--expressive-fill'),
+    /** The ink coming back from the middle (taken back). */
+    takeBack: ms('--expressive-take-back'),
+    /** The ink coming back from where it went (refused). */
+    refuse: ms('--expressive-refuse'),
+    /** A label rolling in (one rolls out over `standard`). */
+    rollIn: ms('--expressive-roll-in'),
+    sparks: ms('--expressive-sparks'),
+    sparksDelay: ms('--expressive-sparks-delay'),
+    sparkStagger: ms('--expressive-spark-stagger'),
+    answerSparks: ms('--expressive-answer-sparks'),
+    answerDelay: ms('--expressive-answer-delay'),
+    /** A ✦ rising, a label rolling in (easeOutQuint). */
+    flight: curve('--expressive-flight'),
+    /** The ink, a label rolling out, a ✦ glinting (easeOutCubic). */
+    glint: curve('--expressive-glint'),
+  }
+}
+
+export type FunkelnTokens = ReturnType<typeof funkelnTokens>
+
+/**
+ * The choreography's offsets within the exception, in ms after the tap: when
+ * the new label starts rolling in, per change, and when the ink starts coming
+ * back on a take-back. The motion's shape, written down once here and in
+ * docs/MOTION.md, not values of their own anywhere else.
+ */
+export const CUE = {
+  /** Verbinden → Angefragt: "Angefragt" rolls in once "Verbinden" is on its way out. */
+  requested: 200,
+  /** Refused: "Verbinden" comes back. */
+  refused: 120,
+  /** Taken back: the ink starts filling, then "Verbinden" rolls in. */
+  takeBackInk: 80,
+  takenBack: 160,
+  /** A yes: "Nachricht" rolls in. */
+  connected: 180,
+  /** The crossfade of Reduce Motion: the new label a moment after the old one starts going. */
+  crossfade: 60,
 } as const
 
-/** The ink running into the finger. */
-export const DRAIN_MS = 640
 /** How far a label rolls, px. */
 export const ROLL = 18
-/** The sparks of a request: their flight, the delay after the tap, the stagger between them. */
-export const BURST_MS = 1300
-export const BURST_DELAY = 140
-export const SPARK_STAGGER = 45
-/** Her yes: the pill fills, a moment later three small sparks rise off it. */
-export const ANSWER_MS = 1100
-export const ANSWER_DELAY = 160
 
 export interface Spark {
   /** Direction in degrees: 0 is right, −90 straight up. */
@@ -138,7 +179,7 @@ export function createMotion() {
     release(el, keys)
     const animation = el.animate(frames, {
       duration: ms,
-      easing: options.easing ?? EASE.outCubic,
+      easing: options.easing ?? 'linear',
       delay: options.delay ?? 0,
       fill: 'both',
     })

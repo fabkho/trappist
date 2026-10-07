@@ -44,10 +44,10 @@ const body = ref<HTMLElement | null>(null)
 
 onMounted(() => {
   if (props.delay == null || !body.value) return
-  const { reduced, spring, standard } = props.motion
-  // Reduce Motion keeps the fade and drops the fall, the spring and the stagger.
+  const { reduced, spring, standard, standardEasing } = props.motion
+  // Reduce Motion: a crossfade, without the fall, the spring and the stagger.
   if (reduced) {
-    body.value.animate([{ opacity: 0 }, { opacity: 1 }], { duration: standard, easing: 'ease-out', fill: 'backwards' })
+    body.value.animate([{ opacity: 0 }, { opacity: 1 }], { duration: standard, easing: standardEasing, fill: 'backwards' })
     return
   }
   body.value.animate(
@@ -61,12 +61,21 @@ onMounted(() => {
 
 onBeforeUnmount(() => marker.remove())
 
-/** MOTION.md "Pop": a tapped face answers 1 → 1.08 → 1 on the avatar spring. */
+/**
+ * docs/MOTION.md, Exceptions, "Pop": a tapped face swells to 1.08 on the
+ * `standard` curve and settles back on the avatar spring, overshooting a little.
+ */
 function tap() {
   if (body.value && !props.motion.reduced) {
+    const { spring, standard, standardEasing } = props.motion
+    const total = standard + spring.duration
     body.value.animate(
-      [{ transform: 'scale(1)' }, { transform: 'scale(1.08)', offset: 0.25 }, { transform: 'scale(1)' }],
-      { duration: props.motion.spring.duration, easing: 'ease-out' },
+      [
+        { transform: 'scale(1)', easing: standardEasing },
+        { transform: 'scale(1.08)', offset: standard / total, easing: spring.easing },
+        { transform: 'scale(1)' },
+      ],
+      { duration: total },
     )
   }
   emit('tap')
@@ -121,9 +130,10 @@ const hintId = useId()
 </template>
 
 <style scoped>
-/* MOTION.md "Breathe": the one ambient animation, her face while she is alone. */
+/* docs/MOTION.md, Exceptions, "Breathe": the one loop besides the loading wave, her face
+   while she is alone on the map, on the `wave` curve. Reduce Motion: it stands still. */
 .pin-breathe {
-  animation: breathe var(--duration-ambient) ease-in-out infinite;
+  animation: breathe var(--expressive-breathe) var(--ease-wave) infinite;
 }
 @keyframes breathe {
   50% {

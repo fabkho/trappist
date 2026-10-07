@@ -189,9 +189,7 @@
   --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-keyboard: cubic-bezier(0.1, 0.76, 0.55, 0.9);
   --ease-wave: cubic-bezier(0.45, 0, 0.55, 1);
-  --ease-in: cubic-bezier(0.4, 0, 1, 1);
-  --ease-out: cubic-bezier(0, 0, 0.2, 1);
-  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-gentle: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root {
@@ -242,8 +240,7 @@
   --stroke-caret: 2px;
   --duration-instant: 100ms;
   --duration-quick: 150ms;
-  --duration-standard: 280ms;
-  --duration-gentle: 450ms;
+  --duration-standard: 250ms;
   --duration-exit: 200ms;
   --duration-sheet: 380ms;
   --duration-sheet-exit: 260ms;
@@ -252,12 +249,23 @@
   --duration-keyboard: 250ms;
   --duration-caret: 1100ms;
   --duration-wave: 1600ms;
-  --duration-ambient: 2400ms;
-  --duration-stagger-step: 40ms;
-  --spring-avatar-stiffness: 400;
-  --spring-avatar-damping: 22;
-  --spring-sheet-stiffness: 300;
-  --spring-sheet-damping: 30;
+  --duration-gentle: 450ms;
+  --expressive-avatar-stiffness: 400;
+  --expressive-avatar-damping: 22;
+  --expressive-drop-step: 40ms;
+  --expressive-breathe: 2400ms;
+  --expressive-drain: 640ms;
+  --expressive-fill: 700ms;
+  --expressive-take-back: 600ms;
+  --expressive-refuse: 550ms;
+  --expressive-roll-in: 450ms;
+  --expressive-sparks: 1300ms;
+  --expressive-sparks-delay: 140ms;
+  --expressive-spark-stagger: 45ms;
+  --expressive-answer-sparks: 1100ms;
+  --expressive-answer-delay: 160ms;
+  --expressive-flight: cubic-bezier(0.22, 1, 0.36, 1);
+  --expressive-glint: cubic-bezier(0.33, 1, 0.68, 1);
 }
 
 /* papier (the default; here for an element that puts itself back into it). */

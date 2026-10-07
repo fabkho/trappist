@@ -31,6 +31,10 @@ behavior explicit and its layers clean.
   the app, reads tokens only as CSS variables, and every change against Libellus is listed there.
   Two colour themes (Papier, Blau) on `html[data-theme]` (`utils/theme.ts`); never style per theme
   in a component.
+- Motion: only the tokens (`--duration-*`, `ease-*` / `--ease-*`, the named exceptions in
+  `--expressive-*`); never a `cubic-bezier()`, a raw `ease-in/out` or a millisecond in a component
+  (`tests/motion.test.ts` checks). Script motion reads them with `durationToken` / `easingToken`
+  (`parseDuration`: the built CSS writes `.25s`). docs/MOTION.md says which one and why.
 - Accessible primitives from Reka UI for dialogs, menus, comboboxes.
 - Every interactive element gets `data-testid="<screen>.<element>"`.
 - Copy is German, "du" form, in one module.

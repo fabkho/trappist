@@ -3,23 +3,7 @@ import { member } from '~/copy/member'
 import { translateChatError } from '~/data/chat'
 import { useChatStore } from '~/stores/chat'
 import { useMemberStore } from '~/stores/member'
-import {
-  ANSWER,
-  ANSWER_DELAY,
-  ANSWER_MS,
-  BURST,
-  BURST_DELAY,
-  BURST_MS,
-  DRAIN_MS,
-  DURATION,
-  EASE,
-  ROLL,
-  SPARK_STAGGER,
-  createMotion,
-  discAt,
-  sparkFrames,
-  type Spark,
-} from './funkeln'
+import { ANSWER, BURST, CUE, ROLL, createMotion, discAt, funkelnTokens, sparkFrames, type FunkelnTokens, type Spark } from './funkeln'
 
 // The pinned action area of the sheet (docs/DESIGN.md §6/§7): unboxed, never a
 // card in the content. The four states of the connect request, plus the
@@ -102,24 +86,11 @@ function touch(event: PointerEvent) {
   tap = box ? { x: event.clientX - box.left, y: event.clientY - box.top } : null
 }
 
-// "Andrücken" (AppButton): the pill sinks under the finger over `quick` and
-// settles back over `standard`; a short tap is held for `quick`.
-const pressed = ref(false)
-let pressedAt = 0
-let lift: ReturnType<typeof setTimeout> | undefined
+// Press (docs/MOTION.md): the pill scales to 0.97 over `instant` while the finger
+// is on it (`:active`, CSS); the tap's place is kept for the ink.
 function down(event: PointerEvent) {
   if (event.button > 0) return
   touch(event)
-  clearTimeout(lift)
-  pressed.value = true
-  pressedAt = performance.now()
-}
-function up() {
-  if (!pressed.value) return
-  const rest = DURATION.quick - (performance.now() - pressedAt)
-  clearTimeout(lift)
-  if (rest > 0) lift = setTimeout(() => (pressed.value = false), rest)
-  else pressed.value = false
 }
 
 // ------------------------------------------------------------------- taps
@@ -157,7 +128,9 @@ function accept(event: MouseEvent) {
 const motion = createMotion()
 let run = 0
 
-const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const calm = () => prefersReducedMotion()
+/** The tokens of the run under way (read again at each change: funkeln.ts). */
+let t: FunkelnTokens = import.meta.client ? funkelnTokens() : ({} as FunkelnTokens)
 
 /** The pill's middle and the tap, in the area's pixels; the tap falls back to the middle. */
 function geometry() {
@@ -170,7 +143,7 @@ function geometry() {
 }
 
 const rollOut = (el: HTMLElement | null, dir: 1 | -1, delay = 0) =>
-  motion.to(el, { opacity: 0, transform: `translateY(${-dir * ROLL}px)` }, DURATION.standard, { easing: EASE.outCubic, delay })
+  motion.to(el, { opacity: 0, transform: `translateY(${-dir * ROLL}px)` }, t.standard, { easing: t.glint, delay })
 const rollIn = (el: HTMLElement | null, dir: 1 | -1, delay = 0) =>
   motion.animate(
     el,
@@ -178,14 +151,14 @@ const rollIn = (el: HTMLElement | null, dir: 1 | -1, delay = 0) =>
       { opacity: 0, transform: `translateY(${dir * ROLL}px)` },
       { opacity: 1, transform: 'translateY(0)' },
     ],
-    DURATION.gentle,
-    { easing: EASE.outQuint, delay },
+    t.rollIn,
+    { easing: t.flight, delay },
   )
 
 /** The calm fallback of every change: the accent and the labels crossfade, nothing moves. */
 function crossfade(to: Look) {
   motion.set(disc.value, discAt(0, 0, 1))
-  motion.to(disc.value, { opacity: to === 'requested' ? 0 : 1 }, DURATION.standard, { easing: EASE.out })
+  motion.to(disc.value, { opacity: to === 'requested' ? 0 : 1 }, t.standard, { easing: t.easeStandard })
   const labels: [HTMLElement | null, Look][] = [
     [labelNone.value, 'none'],
     [labelRequested.value, 'requested'],
@@ -194,9 +167,9 @@ function crossfade(to: Look) {
   for (const [el, own] of labels) {
     if (!el) continue
     const entering = own === to
-    motion.to(el, { opacity: entering ? 1 : 0, transform: 'translateY(0)' }, entering ? DURATION.standard : DURATION.exit, {
-      easing: entering ? EASE.out : EASE.in,
-      delay: entering ? 60 : 0,
+    motion.to(el, { opacity: entering ? 1 : 0, transform: 'translateY(0)' }, entering ? t.standard : t.exit, {
+      easing: entering ? t.easeStandard : t.easeExit,
+      delay: entering ? CUE.crossfade : 0,
     })
   }
 }
@@ -214,7 +187,7 @@ let sparkId = 0
 const sky = ref<HTMLElement | null>(null)
 
 async function burst(set: Spark[], x: number, y: number, delay: number, ms: number) {
-  const flying = set.map((spark, i) => ({ id: ++sparkId, spark, x, y, delay: delay + i * SPARK_STAGGER, ms }))
+  const flying = set.map((spark, i) => ({ id: ++sparkId, spark, x, y, delay: delay + i * t.sparkStagger, ms }))
   sparks.value = [...sparks.value, ...flying]
   await nextTick()
   for (const f of flying) {
@@ -222,8 +195,8 @@ async function burst(set: Spark[], x: number, y: number, delay: number, ms: numb
     const inner = outer?.firstElementChild
     if (!outer || !inner) continue
     const { flight, glint } = sparkFrames(f.spark, f.x, f.y)
-    outer.animate(flight, { duration: f.ms, delay: f.delay, easing: EASE.outQuint, fill: 'both' })
-    inner.animate(glint, { duration: f.ms, delay: f.delay, easing: EASE.outCubic, fill: 'both' })
+    outer.animate(flight, { duration: f.ms, delay: f.delay, easing: t.flight, fill: 'both' })
+    inner.animate(glint, { duration: f.ms, delay: f.delay, easing: t.glint, fill: 'both' })
   }
   const last = Math.max(...flying.map((f) => f.delay + f.ms))
   const ids = new Set(flying.map((f) => f.id))
@@ -237,13 +210,14 @@ function douse() {
     const opacity = getComputedStyle(el).opacity
     const transform = getComputedStyle(el).transform
     for (const animation of el.getAnimations()) animation.cancel()
-    el.animate([{ opacity, transform }, { opacity: 0, transform }], { duration: DURATION.quick, easing: EASE.out, fill: 'both' })
+    el.animate([{ opacity, transform }, { opacity: 0, transform }], { duration: t.quick, easing: t.easeExit, fill: 'both' })
   }
-  setTimeout(() => (sparks.value = []), DURATION.quick + 50)
+  setTimeout(() => (sparks.value = []), t.quick + 50)
 }
 
 function play(from: Layer, to: Layer, why: typeof intent) {
   const id = ++run
+  t = funkelnTokens()
   const g = geometry()
   if (!g) {
     motion.clear()
@@ -264,12 +238,12 @@ function play(from: Layer, to: Layer, why: typeof intent) {
     lastTap = g.offset
     // The ink runs together under the finger…
     motion.set(disc.value, { ...discAt(g.offset.dx, g.offset.dy, 1), opacity: 1 })
-    motion.to(disc.value, discAt(g.offset.dx, g.offset.dy, 0), DRAIN_MS, { easing: EASE.outCubic })
+    motion.to(disc.value, discAt(g.offset.dx, g.offset.dy, 0), t.drain, { easing: t.glint })
     // …"Verbinden" rolls up and away, "Angefragt" rolls in from below…
     rollOut(labelNone.value, 1)
-    rollIn(labelRequested.value, 1, 200)
+    rollIn(labelRequested.value, 1, CUE.requested)
     // …and the ink leaves it as a few ✦, rising, slowing, going out.
-    void burst(BURST, g.tap.x, g.tap.y, BURST_DELAY, BURST_MS)
+    void burst(BURST, g.tap.x, g.tap.y, t.sparksDelay, t.sparks)
     void settle(id)
     return
   }
@@ -277,9 +251,9 @@ function play(from: Layer, to: Layer, why: typeof intent) {
   // Refused: the sparks go out at once, the ink comes back from where it went.
   if (from === 'requested' && to === 'none') {
     douse()
-    motion.to(disc.value, { ...discAt(lastTap.dx, lastTap.dy, 1), opacity: 1 }, DURATION.gentle + 100, { easing: EASE.outCubic })
+    motion.to(disc.value, { ...discAt(lastTap.dx, lastTap.dy, 1), opacity: 1 }, t.refuse, { easing: t.glint })
     rollOut(labelRequested.value, -1)
-    rollIn(labelNone.value, -1, 120)
+    rollIn(labelNone.value, -1, CUE.refused)
     void settle(id)
     return
   }
@@ -287,10 +261,10 @@ function play(from: Layer, to: Layer, why: typeof intent) {
   // Taken back: the quiet way, it fills from the middle and rolls down, no spark.
   if (from === 'withdraw' && to === 'none') {
     motion.set(disc.value, { ...discAt(0, 0, 0), opacity: 1 })
-    motion.to(disc.value, discAt(0, 0, 1), DURATION.gentle + 150, { easing: EASE.outCubic, delay: 80 })
+    motion.to(disc.value, discAt(0, 0, 1), t.takeBack, { easing: t.glint, delay: CUE.takeBackInk })
     motion.set(labelRequested.value, { opacity: 1, transform: 'translateY(0)' })
     rollOut(labelRequested.value, -1)
-    rollIn(labelNone.value, -1, 160)
+    rollIn(labelNone.value, -1, CUE.takenBack)
     void settle(id)
     return
   }
@@ -300,15 +274,15 @@ function play(from: Layer, to: Layer, why: typeof intent) {
     const mine = from === 'incoming' && why === 'accept'
     const origin = mine ? g.offset : { dx: 0, dy: 0 }
     motion.set(disc.value, { ...discAt(origin.dx, origin.dy, 0), opacity: 1 })
-    motion.to(disc.value, discAt(origin.dx, origin.dy, 1), DURATION.gentle + 250, { easing: EASE.outCubic })
+    motion.to(disc.value, discAt(origin.dx, origin.dy, 1), t.fill, { easing: t.glint })
     if (from === 'incoming') {
       // The pill comes in under "Annehmen": nothing of it to roll away.
       motion.set(labelNone.value, { opacity: 0 })
       motion.set(labelRequested.value, { opacity: 0 })
     } else rollOut(labelRequested.value, 1)
-    rollIn(labelConnected.value, 1, 180)
+    rollIn(labelConnected.value, 1, CUE.connected)
     const at = mine ? g.tap : { x: g.centre.x, y: g.centre.y - 10 }
-    void burst(ANSWER, at.x, at.y, ANSWER_DELAY, ANSWER_MS)
+    void burst(ANSWER, at.x, at.y, t.answerDelay, t.answerSparks)
     void settle(id)
     return
   }
@@ -348,10 +322,7 @@ watch(
   },
 )
 
-onBeforeUnmount(() => {
-  clearTimeout(lift)
-  motion.clear()
-})
+onBeforeUnmount(() => motion.clear())
 </script>
 
 <template>
@@ -387,7 +358,6 @@ onBeforeUnmount(() => {
           ref="pill"
           class="funkeln-pill relative isolate h-(--size-button) overflow-hidden rounded-pill text-label font-medium whitespace-nowrap select-none"
           :data-look="look"
-          :data-pressed="pressed || undefined"
         >
           <span class="absolute inset-0 bg-surface-high" aria-hidden="true" />
           <span ref="disc" class="funkeln-disc bg-accent" aria-hidden="true" />
@@ -403,16 +373,12 @@ onBeforeUnmount(() => {
           <span ref="labelConnected" class="funkeln-label funkeln-label-connected text-on-accent" aria-hidden="true">
             {{ member.connect.message }}
           </span>
-          <span class="funkeln-ink" aria-hidden="true" />
           <button
             type="button"
             class="absolute inset-0 z-10 rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             :aria-describedby="look === 'requested' ? 'member-requested-hint' : look === 'connected' && chatError ? 'member-chat-error' : undefined"
             :data-testid="pillTestId"
             @pointerdown="down"
-            @pointerup="up"
-            @pointercancel="up"
-            @pointerleave="up"
             @click="main"
           >
             <span class="sr-only">{{ pillLabel }}</span>
@@ -486,7 +452,7 @@ onBeforeUnmount(() => {
 /* All layers share the one grid cell; the tallest sets the height. The
    incoming one fades in over `standard`, the outgoing one out over `exit`
    (docs/MOTION.md). `visibility` goes last, so a faded layer can no longer be
-   focused or tapped. Reduce Motion keeps this: crossfades stay. */
+   focused or tapped. With Reduce Motion they swap at once (the global rule). */
 .member-connect {
   padding-bottom: calc(env(safe-area-inset-bottom) + var(--spacing-md));
 }
@@ -495,40 +461,25 @@ onBeforeUnmount(() => {
   opacity: 0;
   visibility: hidden;
   transition:
-    opacity var(--duration-exit) ease-in,
+    opacity var(--duration-exit) var(--ease-exit),
     visibility 0s linear var(--duration-exit);
 }
 .member-layer[data-active] {
   opacity: 1;
   visibility: visible;
   transition:
-    opacity var(--duration-standard) ease-out,
+    opacity var(--duration-standard) var(--ease-standard),
     visibility 0s;
 }
 
-/* "Andrücken" on the pill: sinks over `quick`, settles back over `standard`. */
+/* Press: 0.97 over `instant` while the finger is on the pill's button. */
 .funkeln-pill {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition: transform var(--duration-standard) cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--duration-instant) var(--ease-standard);
 }
-.funkeln-pill[data-pressed] {
-  transform: translateY(1px) scale(0.97);
-  transition-duration: var(--duration-quick);
-  transition-timing-function: cubic-bezier(0, 0, 0.58, 1);
-}
-.funkeln-ink {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  border-radius: inherit;
-  background: var(--color-ink);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--duration-quick) ease-out;
-}
-.funkeln-pill[data-pressed] .funkeln-ink {
-  opacity: 0.08;
+.funkeln-pill:has(> button:active) {
+  transform: scale(0.97);
 }
 
 /* The accent as a disc larger than any pill's diagonal: at scale 1 it covers the
@@ -575,14 +526,14 @@ onBeforeUnmount(() => {
   opacity: 0;
   visibility: hidden;
   transition:
-    opacity var(--duration-exit) ease-in,
+    opacity var(--duration-exit) var(--ease-exit),
     visibility 0s linear var(--duration-exit);
 }
 .funkeln-hint[data-active] {
   opacity: 1;
   visibility: visible;
   transition:
-    opacity var(--duration-standard) ease-out var(--duration-quick),
+    opacity var(--duration-standard) var(--ease-standard) var(--duration-quick),
     visibility 0s;
 }
 
@@ -612,22 +563,14 @@ onBeforeUnmount(() => {
 }
 
 .member-note-enter-active {
-  transition: opacity var(--duration-standard) ease-out;
+  transition: opacity var(--duration-standard) var(--ease-standard);
 }
 .member-note-leave-active {
-  transition: opacity var(--duration-exit) ease-in;
+  transition: opacity var(--duration-exit) var(--ease-exit);
 }
 .member-note-enter-from,
 .member-note-leave-to {
   opacity: 0;
 }
 
-/* Reduce Motion: the press only inks, the button does not move. */
-@media (prefers-reduced-motion: reduce) {
-  .funkeln-pill,
-  .funkeln-pill[data-pressed] {
-    transform: none;
-    transition: none;
-  }
-}
 </style>
