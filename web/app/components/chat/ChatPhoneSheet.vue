@@ -87,20 +87,18 @@ const title = computed(() => (step.value === 'confirm' ? chat.phoneSheet.confirm
       <!-- First time: her number, stored privately. -->
       <form v-else-if="step === 'enter'" class="flex flex-col gap-md" novalidate @submit.prevent="save">
         <p class="text-body text-ink-muted">{{ chat.phoneSheet.enterText }}</p>
-        <div class="flex flex-col gap-xs">
-          <UiField
-            id="chat-phone"
-            v-model="input"
-            :label="chat.phoneSheet.field"
-            :error="fieldError"
-            error-testid="chat.phoneError"
-            type="tel"
-            inputmode="tel"
-            autocomplete="tel"
-            data-testid="chat.phoneInput"
-          />
-          <p class="text-footnote text-ink-faint">{{ chat.phoneSheet.fieldHint }}</p>
-        </div>
+        <UiField
+          id="chat-phone"
+          v-model="input"
+          :label="chat.phoneSheet.field"
+          :hint="chat.phoneSheet.fieldHint"
+          :error="fieldError"
+          error-testid="chat.phoneError"
+          type="tel"
+          inputmode="tel"
+          autocomplete="tel"
+          data-testid="chat.phoneInput"
+        />
         <UiButton type="submit" block :disabled="busy" data-testid="chat.phoneNext">{{ chat.phoneSheet.next }}</UiButton>
       </form>
 

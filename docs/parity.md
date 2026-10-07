@@ -681,7 +681,7 @@ Actions → result:
   `sheetExit`).
 - No number stored → **enter**: title "Deine Telefonnummer", "Sie steht nirgends in deinem Profil. Du teilst sie nur in
   den Chats, in denen du es willst.", the field "Telefonnummer" (`type=tel`, `autocomplete=tel`; hint "Mit Vorwahl,
-  z. B. 0151 23456789" under it), "Weiter" (primary, disabled while it is stored). Empty → "Gib deine
+  z. B. 0151 23456789" under it, the error in its place while there is one), "Weiter" (primary, disabled while it is stored). Empty → "Gib deine
   Nummer ein." under the field. "Weiter" stores it privately (`setPhone`; the database normalises: `0151 2345 6789` →
   `+4915123456789`, a leading 0 is German, `0043…`/`+43 …` kept) → confirm. Refused → the sentence under the field.
 - Number stored → **confirm** straight away: title "Nummer teilen?", the number written out (`formatPhone`,
