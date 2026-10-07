@@ -18,28 +18,28 @@ enum TextStyle {
 
     var font: Font {
         switch self {
-        case .display: .custom(FontName.serifSemiBold, size: Tokens.FontSize.display, relativeTo: .largeTitle)
-        case .title: .custom(FontName.serifMedium, size: Tokens.FontSize.title, relativeTo: .title)
-        case .heading: .custom(FontName.serifMedium, size: Tokens.FontSize.heading, relativeTo: .title3)
-        case .body: .custom(FontName.sansRegular, size: Tokens.FontSize.body, relativeTo: .body)
-        case .bodyStrong: .custom(FontName.sansSemiBold, size: Tokens.FontSize.body, relativeTo: .body)
-        case .label: .custom(FontName.sansMedium, size: Tokens.FontSize.label, relativeTo: .subheadline)
-        case .caption: .custom(FontName.sansRegular, size: Tokens.FontSize.caption, relativeTo: .caption)
-        case .overline: .custom(FontName.sansSemiBold, size: Tokens.FontSize.overline, relativeTo: .caption2)
-        case .stats: .custom(FontName.sansRegular, size: Tokens.FontSize.body, relativeTo: .body).monospacedDigit()
+        case .display: .custom(FontName.serifSemiBold, size: Tokens.Text.display.size, relativeTo: .largeTitle)
+        case .title: .custom(FontName.serifMedium, size: Tokens.Text.title.size, relativeTo: .title)
+        case .heading: .custom(FontName.serifMedium, size: Tokens.Text.heading.size, relativeTo: .title3)
+        case .body: .custom(FontName.sansRegular, size: Tokens.Text.body.size, relativeTo: .body)
+        case .bodyStrong: .custom(FontName.sansSemiBold, size: Tokens.Text.body.size, relativeTo: .body)
+        case .label: .custom(FontName.sansMedium, size: Tokens.Text.label.size, relativeTo: .subheadline)
+        case .caption: .custom(FontName.sansRegular, size: Tokens.Text.caption.size, relativeTo: .caption)
+        case .overline: .custom(FontName.sansSemiBold, size: Tokens.Text.overline.size, relativeTo: .caption2)
+        case .stats: .custom(FontName.sansRegular, size: Tokens.Text.body.size, relativeTo: .body).monospacedDigit()
         }
     }
 
     /// Extra space between lines so the rendered line height matches the token.
     var lineSpacing: CGFloat {
         switch self {
-        case .display: Tokens.LineHeight.display - Tokens.FontSize.display
-        case .title: Tokens.LineHeight.title - Tokens.FontSize.title
-        case .heading: Tokens.LineHeight.heading - Tokens.FontSize.heading
-        case .body, .bodyStrong, .stats: Tokens.LineHeight.body - Tokens.FontSize.body
-        case .label: Tokens.LineHeight.label - Tokens.FontSize.label
-        case .caption: Tokens.LineHeight.caption - Tokens.FontSize.caption
-        case .overline: Tokens.LineHeight.overline - Tokens.FontSize.overline
+        case .display: Tokens.Text.display.lineHeight - Tokens.Text.display.size
+        case .title: Tokens.Text.title.lineHeight - Tokens.Text.title.size
+        case .heading: Tokens.Text.heading.lineHeight - Tokens.Text.heading.size
+        case .body, .bodyStrong, .stats: Tokens.Text.body.lineHeight - Tokens.Text.body.size
+        case .label: Tokens.Text.label.lineHeight - Tokens.Text.label.size
+        case .caption: Tokens.Text.caption.lineHeight - Tokens.Text.caption.size
+        case .overline: Tokens.Text.overline.lineHeight - Tokens.Text.overline.size
         }
     }
 }

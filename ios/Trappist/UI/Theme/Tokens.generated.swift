@@ -3,124 +3,238 @@
 import SwiftUI
 
 enum Tokens {
+    /// One step of the type scale. Tracking is in points, line height the full line.
+    struct TextStyle {
+        let size: CGFloat
+        let lineHeight: CGFloat
+        let tracking: CGFloat
+        let weight: SwiftUI.Font.Weight
+    }
+
+    /// A cubic Bézier timing curve (x1, y1, x2, y2), as CSS cubic-bezier().
+    struct TimingCurve {
+        let x1: Double, y1: Double, x2: Double, y2: Double
+    }
+
     enum Color {
-        static let surface = SwiftUI.Color(red: 0.9686, green: 0.9765, blue: 0.9882)
-        static let surfaceLowest = SwiftUI.Color(red: 1.0000, green: 1.0000, blue: 1.0000)
-        static let surfaceLow = SwiftUI.Color(red: 0.9412, green: 0.9529, blue: 0.9765)
-        static let surfaceContainer = SwiftUI.Color(red: 0.9059, green: 0.9255, blue: 0.9608)
-        static let surfaceHigh = SwiftUI.Color(red: 0.8667, green: 0.8902, blue: 0.9333)
-        static let ink = SwiftUI.Color(red: 0.1490, green: 0.1647, blue: 0.2275)
-        static let inkMuted = SwiftUI.Color(red: 0.3294, green: 0.3529, blue: 0.4235)
-        static let inkFaint = SwiftUI.Color(red: 0.4745, green: 0.5137, blue: 0.6157)
-        static let outline = SwiftUI.Color(red: 0.7137, green: 0.7412, blue: 0.8078)
-        static let accent = SwiftUI.Color(red: 0.2431, green: 0.3137, blue: 0.5059)
-        static let onAccent = SwiftUI.Color(red: 1.0000, green: 1.0000, blue: 1.0000)
-        static let accentSoft = SwiftUI.Color(red: 0.8627, green: 0.9020, blue: 0.9490)
-        static let onAccentSoft = SwiftUI.Color(red: 0.1961, green: 0.2196, blue: 0.2980)
-        static let success = SwiftUI.Color(red: 0.2902, green: 0.3882, blue: 0.3804)
-        static let successSoft = SwiftUI.Color(red: 0.8039, green: 0.9098, blue: 0.8980)
-        static let error = SwiftUI.Color(red: 0.7294, green: 0.1020, blue: 0.1020)
-        static let errorSoft = SwiftUI.Color(red: 1.0000, green: 0.8549, blue: 0.8392)
-        static let mapWater = SwiftUI.Color(red: 0.8353, green: 0.8863, blue: 0.9490)
-        static let avatar1 = SwiftUI.Color(red: 0.8314, green: 0.6784, blue: 0.6314)
-        static let avatar2 = SwiftUI.Color(red: 0.8824, green: 0.7608, blue: 0.6000)
-        static let avatar3 = SwiftUI.Color(red: 0.6275, green: 0.7294, blue: 0.7176)
-        static let avatar4 = SwiftUI.Color(red: 0.8118, green: 0.7725, blue: 0.7216)
-        static let avatar5 = SwiftUI.Color(red: 0.9059, green: 0.7412, blue: 0.6941)
-        static let avatar6 = SwiftUI.Color(red: 0.7882, green: 0.7216, blue: 0.6588)
+        static let surface = SwiftUI.Color(.sRGB, red: 0.9569, green: 0.9412, blue: 0.9137, opacity: 1)
+        static let surfaceRaised = SwiftUI.Color(.sRGB, red: 0.9843, green: 0.9765, blue: 0.9608, opacity: 1)
+        static let surfaceSheet = SwiftUI.Color(.sRGB, red: 0.9843, green: 0.9765, blue: 0.9608, opacity: 1)
+        static let surfaceStage = SwiftUI.Color(.sRGB, red: 0.1020, green: 0.0902, blue: 0.0784, opacity: 1)
+        static let glass = SwiftUI.Color(.sRGB, red: 0.9843, green: 0.9765, blue: 0.9608, opacity: 0.78)
+        static let fill = SwiftUI.Color(.sRGB, red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.05)
+        static let fillStrong = SwiftUI.Color(.sRGB, red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.085)
+        static let hairline = SwiftUI.Color(.sRGB, red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.1)
+        static let hairlineStrong = SwiftUI.Color(.sRGB, red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.17)
+        static let ink = SwiftUI.Color(.sRGB, red: 0.1098, green: 0.0980, blue: 0.0824, opacity: 1)
+        static let inkMuted = SwiftUI.Color(.sRGB, red: 0.1098, green: 0.0980, blue: 0.0824, opacity: 0.74)
+        static let inkFaint = SwiftUI.Color(.sRGB, red: 0.1098, green: 0.0980, blue: 0.0824, opacity: 0.62)
+        static let inkGhost = SwiftUI.Color(.sRGB, red: 0.1098, green: 0.0980, blue: 0.0824, opacity: 0.2)
+        static let onInk = SwiftUI.Color(.sRGB, red: 0.9725, green: 0.9608, blue: 0.9373, opacity: 1)
+        static let accent = SwiftUI.Color(.sRGB, red: 0.7216, green: 0.4706, blue: 0.1647, opacity: 1)
+        static let accentInk = SwiftUI.Color(.sRGB, red: 0.5176, green: 0.3294, blue: 0.0941, opacity: 1)
+        static let accentSoft = SwiftUI.Color(.sRGB, red: 0.7216, green: 0.4706, blue: 0.1647, opacity: 0.12)
+        static let lampLight = SwiftUI.Color(.sRGB, red: 0.9373, green: 0.7176, blue: 0.4078, opacity: 0.16)
+        static let lampCone = SwiftUI.Color(.sRGB, red: 0.9373, green: 0.7176, blue: 0.4078, opacity: 0.22)
+        static let lampGlow = SwiftUI.Color(.sRGB, red: 1.0000, green: 1.0000, blue: 1.0000, opacity: 0.5)
+        static let success = SwiftUI.Color(.sRGB, red: 0.3098, green: 0.4784, blue: 0.2353, opacity: 1)
+        static let error = SwiftUI.Color(.sRGB, red: 0.6902, green: 0.2275, blue: 0.1255, opacity: 1)
+        static let errorSoft = SwiftUI.Color(.sRGB, red: 0.7608, green: 0.2706, blue: 0.1647, opacity: 0.1)
+        static let scrim = SwiftUI.Color(.sRGB, red: 0.1020, green: 0.0784, blue: 0.0549, opacity: 0.38)
+        static let veil = SwiftUI.Color(.sRGB, red: 0.9569, green: 0.9412, blue: 0.9137, opacity: 0.55)
+        static let cloth1 = SwiftUI.Color(.sRGB, red: 0.2314, green: 0.1412, blue: 0.1882, opacity: 1)
+        static let cloth2 = SwiftUI.Color(.sRGB, red: 0.1333, green: 0.1882, blue: 0.2471, opacity: 1)
+        static let cloth3 = SwiftUI.Color(.sRGB, red: 0.1725, green: 0.2275, blue: 0.1804, opacity: 1)
+        static let cloth4 = SwiftUI.Color(.sRGB, red: 0.2902, green: 0.1961, blue: 0.1255, opacity: 1)
+        static let cloth5 = SwiftUI.Color(.sRGB, red: 0.1882, green: 0.1608, blue: 0.2471, opacity: 1)
+        static let cloth6 = SwiftUI.Color(.sRGB, red: 0.2902, green: 0.1490, blue: 0.1412, opacity: 1)
+        static let clothInk = SwiftUI.Color(.sRGB, red: 0.9451, green: 0.8902, blue: 0.7843, opacity: 1)
+        static let mapWater = SwiftUI.Color(.sRGB, red: 0.8510, green: 0.8627, blue: 0.8392, opacity: 1)
+        static let avatar1 = SwiftUI.Color(.sRGB, red: 0.8314, green: 0.6784, blue: 0.6314, opacity: 1)
+        static let avatar2 = SwiftUI.Color(.sRGB, red: 0.8824, green: 0.7608, blue: 0.6000, opacity: 1)
+        static let avatar3 = SwiftUI.Color(.sRGB, red: 0.6275, green: 0.7294, blue: 0.7176, opacity: 1)
+        static let avatar4 = SwiftUI.Color(.sRGB, red: 0.8118, green: 0.7725, blue: 0.7216, opacity: 1)
+        static let avatar5 = SwiftUI.Color(.sRGB, red: 0.9059, green: 0.7412, blue: 0.6941, opacity: 1)
+        static let avatar6 = SwiftUI.Color(.sRGB, red: 0.7882, green: 0.7216, blue: 0.6588, opacity: 1)
+        static let surfaceLowest = SwiftUI.Color(.sRGB, red: 0.9843, green: 0.9765, blue: 0.9608, opacity: 1)
+        static let surfaceLow = SwiftUI.Color(.sRGB, red: 0.9216, green: 0.9020, blue: 0.8706, opacity: 1)
+        static let surfaceContainer = SwiftUI.Color(.sRGB, red: 0.8902, green: 0.8667, blue: 0.8314, opacity: 1)
+        static let surfaceHigh = SwiftUI.Color(.sRGB, red: 0.8588, green: 0.8314, blue: 0.7922, opacity: 1)
+        static let outline = SwiftUI.Color(.sRGB, red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.17)
+        static let onAccent = SwiftUI.Color(.sRGB, red: 0.9725, green: 0.9608, blue: 0.9373, opacity: 1)
+        static let onAccentSoft = SwiftUI.Color(.sRGB, red: 0.1098, green: 0.0980, blue: 0.0824, opacity: 1)
+        static let successSoft = SwiftUI.Color(.sRGB, red: 0.3098, green: 0.4784, blue: 0.2353, opacity: 0.12)
+    }
+
+    enum Opacity {
+        static let glow: CGFloat = 0
+        static let halo: CGFloat = 0
+    }
+
+    enum Blur {
+        static let glass: CGFloat = 22
+        static let chrome: CGFloat = 18
+        static let veil: CGFloat = 7
+        static let halo: CGFloat = 26
+        static let sm: CGFloat = 8
+        static let md: CGFloat = 12
     }
 
     enum Space {
-        static let xs = CGFloat(4)
-        static let sm = CGFloat(8)
-        static let md = CGFloat(16)
-        static let lg = CGFloat(24)
-        static let xl = CGFloat(32)
-        static let xxl = CGFloat(48)
-        static let screen = CGFloat(20)
-        static let screenTablet = CGFloat(40)
-        static let card = CGFloat(16)
-        static let inputH = CGFloat(16)
-        static let inputV = CGFloat(12)
-        static let rule = CGFloat(10)
+        static let xxs: CGFloat = 2
+        static let xs: CGFloat = 4
+        static let sm: CGFloat = 8
+        static let bar: CGFloat = 10
+        static let barTop: CGFloat = 8
+        static let ms: CGFloat = 12
+        static let inset: CGFloat = 14
+        static let md: CGFloat = 16
+        static let ml: CGFloat = 20
+        static let lg: CGFloat = 24
+        static let xl: CGFloat = 32
+        static let xxl: CGFloat = 48
+        static let xxxl: CGFloat = 64
+        static let screen: CGFloat = 20
+        static let tabBarDrop: CGFloat = 13
+        static let grabber: CGFloat = 5
+        static let floatAbove: CGFloat = 16
+        static let screenTablet: CGFloat = 40
+        static let card: CGFloat = 16
+        static let inputH: CGFloat = 16
+        static let inputV: CGFloat = 12
+        static let rule: CGFloat = 10
     }
 
     enum Radius {
-        static let sm = CGFloat(8)
-        static let md = CGFloat(12)
-        static let lg = CGFloat(16)
-        static let xl = CGFloat(24)
-        static let bubble = CGFloat(22)
-        static let sheetLarge = CGFloat(28)
-        static let pill = CGFloat(999)
+        static let coverSm: CGFloat = 2.5
+        static let cover: CGFloat = 3.5
+        static let coverLg: CGFloat = 5
+        static let sm: CGFloat = 8
+        static let md: CGFloat = 14
+        static let field: CGFloat = 18
+        static let lg: CGFloat = 20
+        static let xl: CGFloat = 24
+        static let sheet: CGFloat = 30
+        static let pill: CGFloat = 999
+        static let bubble: CGFloat = 22
+        static let sheetLarge: CGFloat = 28
     }
 
     enum Size {
-        static let rowMin = CGFloat(56)
-        static let button = CGFloat(50)
-        static let field = CGFloat(52)
-        static let touch = CGFloat(44)
-        static let checkbox = CGFloat(22)
-        static let ruleStub = CGFloat(14)
-        static let maxContent = CGFloat(600)
-        static let avatarXs = CGFloat(24)
-        static let avatarSm = CGFloat(32)
-        static let avatarMd = CGFloat(40)
-        static let avatarLg = CGFloat(56)
-        static let avatarXl = CGFloat(96)
+        static let touch: CGFloat = 44
+        static let maxContent: CGFloat = 480
+        static let avatar: CGFloat = 32
+        static let tab: CGFloat = 72
+        static let tabBar: CGFloat = 62
+        static let tabIcon: CGFloat = 26
+        static let button: CGFloat = 50
+        static let buttonMd: CGFloat = 40
+        static let buttonSm: CGFloat = 32
+        static let row: CGFloat = 48
+        static let menu: CGFloat = 272
+        static let `switch`: CGFloat = 40
+        static let switchThumb: CGFloat = 20
+        static let grabber: CGFloat = 36
+        static let grabberHeight: CGFloat = 5
+        static let emptyArt: CGFloat = 250
+        static let coverXs: CGFloat = 30
+        static let coverSm: CGFloat = 40
+        static let coverMd: CGFloat = 72
+        static let coverLg: CGFloat = 82
+        static let coverXl: CGFloat = 140
+        static let rowMin: CGFloat = 56
+        static let field: CGFloat = 52
+        static let checkbox: CGFloat = 22
+        static let ruleStub: CGFloat = 14
+        static let avatarXs: CGFloat = 24
+        static let avatarSm: CGFloat = 32
+        static let avatarMd: CGFloat = 40
+        static let avatarLg: CGFloat = 56
+        static let avatarXl: CGFloat = 96
     }
 
     enum Stroke {
-        static let hairline = CGFloat(0.5)
-        static let focus = CGFloat(1.5)
-        static let caret = CGFloat(2)
+        static let hairline: CGFloat = 0.5
+        static let rule: CGFloat = 1
+        static let focus: CGFloat = 2
+        static let icon: CGFloat = 1.5
+        static let iconBold: CGFloat = 1.7
+        static let caret: CGFloat = 2
     }
 
     enum FontFamily {
-        static let serif = "Lora"
-        static let sans = "Poppins"
+        static let sans = "Geist"
+        static let mono = "Geist Mono"
+        static let serif = "Newsreader"
     }
 
-    enum FontSize {
-        static let display = CGFloat(34)
-        static let title = CGFloat(24)
-        static let heading = CGFloat(20)
-        static let body = CGFloat(17)
-        static let quote = CGFloat(17)
-        static let label = CGFloat(15)
-        static let caption = CGFloat(13)
-        static let overline = CGFloat(12)
-    }
-
-    enum LineHeight {
-        static let display = CGFloat(40)
-        static let title = CGFloat(32)
-        static let heading = CGFloat(28)
-        static let body = CGFloat(24)
-        static let quote = CGFloat(26)
-        static let label = CGFloat(20)
-        static let caption = CGFloat(18)
-        static let overline = CGFloat(16)
+    enum FontWeight {
+        static let light: SwiftUI.Font.Weight = .light
+        static let regular: SwiftUI.Font.Weight = .regular
+        static let medium: SwiftUI.Font.Weight = .medium
+        static let semibold: SwiftUI.Font.Weight = .semibold
     }
 
     enum LetterSpacing {
-        static let display = CGFloat(-0.3)
-        static let overline = CGFloat(1.6)
+        static let display: CGFloat = -0.3
+        static let overline: CGFloat = 1.6
+    }
+
+    enum Text {
+        static let wordmark = TextStyle(size: 54, lineHeight: 54, tracking: -1.08, weight: .regular)
+        static let figure = TextStyle(size: 44, lineHeight: 44, tracking: -1.76, weight: .light)
+        static let largeTitle = TextStyle(size: 28, lineHeight: 34, tracking: -0.84, weight: .medium)
+        static let title = TextStyle(size: 24, lineHeight: 27, tracking: -0.6, weight: .medium)
+        static let headline = TextStyle(size: 24, lineHeight: 29, tracking: -0.24, weight: .medium)
+        static let bookTitle = TextStyle(size: 21, lineHeight: 24, tracking: -0.21, weight: .medium)
+        static let input = TextStyle(size: 19, lineHeight: 24, tracking: -0.285, weight: .regular)
+        static let callout = TextStyle(size: 17, lineHeight: 22, tracking: -0.255, weight: .regular)
+        static let bodyLarge = TextStyle(size: 16, lineHeight: 22, tracking: -0.16, weight: .regular)
+        static let body = TextStyle(size: 15, lineHeight: 20, tracking: -0.075, weight: .regular)
+        static let subhead = TextStyle(size: 14.5, lineHeight: 21, tracking: -0.0725, weight: .regular)
+        static let caption = TextStyle(size: 13, lineHeight: 18, tracking: 0, weight: .regular)
+        static let footnote = TextStyle(size: 12.5, lineHeight: 16, tracking: 0, weight: .regular)
+        static let meta = TextStyle(size: 11, lineHeight: 14, tracking: 0, weight: .regular)
+        static let eyebrow = TextStyle(size: 10.5, lineHeight: 12, tracking: 1.26, weight: .medium)
+        static let display = TextStyle(size: 34, lineHeight: 40, tracking: 0, weight: .regular)
+        static let heading = TextStyle(size: 20, lineHeight: 28, tracking: 0, weight: .regular)
+        static let quote = TextStyle(size: 17, lineHeight: 26, tracking: 0, weight: .regular)
+        static let label = TextStyle(size: 15, lineHeight: 20, tracking: 0, weight: .regular)
+        static let overline = TextStyle(size: 12, lineHeight: 16, tracking: 0, weight: .regular)
     }
 
     enum Duration {
-        static let quick = CGFloat(150)
-        static let standard = CGFloat(280)
-        static let gentle = CGFloat(450)
-        static let exit = CGFloat(200)
-        static let ambient = CGFloat(2400)
-        static let staggerStep = CGFloat(40)
+        static let instant: TimeInterval = 0.1
+        static let quick: TimeInterval = 0.15
+        static let standard: TimeInterval = 0.28
+        static let gentle: TimeInterval = 0.45
+        static let exit: TimeInterval = 0.2
+        static let sheet: TimeInterval = 0.38
+        static let sheetExit: TimeInterval = 0.26
+        static let overlay: TimeInterval = 0.34
+        static let overlayExit: TimeInterval = 0.24
+        static let keyboard: TimeInterval = 0.25
+        static let caret: TimeInterval = 1.1
+        static let wave: TimeInterval = 1.6
+        static let ambient: TimeInterval = 2.4
+        static let staggerStep: TimeInterval = 0.04
+    }
+
+    enum Easing {
+        static let standard = TimingCurve(x1: 0.2, y1: 0, x2: 0, y2: 1)
+        static let exit = TimingCurve(x1: 0.4, y1: 0, x2: 1, y2: 1)
+        static let sheet = TimingCurve(x1: 0.32, y1: 0.72, x2: 0, y2: 1)
+        static let keyboard = TimingCurve(x1: 0.1, y1: 0.76, x2: 0.55, y2: 0.9)
+        static let wave = TimingCurve(x1: 0.45, y1: 0, x2: 0.55, y2: 1)
+        static let `in` = TimingCurve(x1: 0.4, y1: 0, x2: 1, y2: 1)
+        static let out = TimingCurve(x1: 0, y1: 0, x2: 0.2, y2: 1)
+        static let inOut = TimingCurve(x1: 0.4, y1: 0, x2: 0.2, y2: 1)
     }
 
     enum Spring {
-        static let avatarStiffness = CGFloat(400)
-        static let avatarDamping = CGFloat(22)
-        static let sheetStiffness = CGFloat(300)
-        static let sheetDamping = CGFloat(30)
+        static let avatarStiffness: CGFloat = 400
+        static let avatarDamping: CGFloat = 22
+        static let sheetStiffness: CGFloat = 300
+        static let sheetDamping: CGFloat = 30
     }
 }
