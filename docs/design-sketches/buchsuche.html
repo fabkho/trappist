@@ -1,0 +1,135 @@
+<!doctype html>
+<!-- Port step 7, group 1 follow-up: three ways to show the book search's suggestions in the
+     wizard's Top 3 (and every book list), after Libellus' search palette. The page behind A and C
+     is the real Top 3 step (shots/). Rendered by web/scripts/design-sketches.mjs. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || 'papier'</script>
+<link rel="stylesheet" href="_tokens.css">
+<link rel="stylesheet" href="_sketch.css">
+<style>
+.behind { position: absolute; inset: 0; background: url(shots/papier-top.png) top left / 390px 844px no-repeat; }
+html[data-theme='blau'] .behind { background-image: url(shots/blau-top.png); }
+.veil { position: absolute; inset: 0; background: var(--color-veil); -webkit-backdrop-filter: blur(var(--blur-veil)); backdrop-filter: blur(var(--blur-veil)); }
+.kbd { height: 300px; }
+
+/* Libellus' search row: cover sm, serif title, author, the year in mono, a round + */
+.hit { display: flex; align-items: center; gap: var(--spacing-ms); min-height: 64px; padding: 6px 4px 6px 16px; }
+.hit .t { font-family: var(--font-serif); font-weight: 500; font-size: var(--text-body); line-height: 19px; }
+.hit .a { font-size: var(--text-caption); line-height: 16px; color: var(--color-ink-faint); }
+.hit .y { font-family: var(--font-mono); font-size: var(--text-meta); color: var(--color-ink-faint); margin-top: 2px; }
+.plus { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.plus span { width: 32px; height: 32px; border-radius: 99px; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong); }
+.typed { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; color: var(--color-ink-muted); font-size: var(--text-subhead); }
+
+/* A · the palette over the page, right above the keyboard */
+.palette { position: absolute; left: 12px; right: 12px; bottom: 312px; background: var(--color-surface-raised); border-radius: var(--radius-xl); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong), var(--elevation-palette); overflow: hidden; }
+.query { height: var(--size-query); display: flex; align-items: center; gap: 8px; padding: 0 14px 0 16px; border-top: var(--stroke-hairline) solid var(--color-hairline); }
+.query .q { flex: 1; font-size: var(--text-callout); line-height: 22px; }
+.clear { width: 20px; height: 20px; border-radius: 99px; background: var(--color-fill-strong); display: flex; align-items: center; justify-content: center; color: var(--color-ink-muted); }
+.clear svg.i { width: 12px; height: 12px; stroke-width: 1.7; }
+.sep { width: 0.5px; height: 20px; background: var(--color-hairline-strong); margin: 0 4px; }
+
+/* B · inline: the box of the third book, opened */
+.sheetpage { position: absolute; inset: 47px 0 0; background: var(--color-surface-sheet); padding: 0 20px; }
+.box { background: var(--color-fill); border-radius: var(--radius-md); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline); }
+.box.on { box-shadow: inset 0 0 0 1px var(--color-accent); }
+.box .row { display: flex; gap: 12px; padding-left: 14px; }
+.box .ti { height: 48px; display: flex; align-items: center; font-family: var(--font-serif); font-weight: 500; font-size: var(--text-callout); }
+.box .au { height: 44px; display: flex; align-items: center; border-top: var(--stroke-hairline) solid var(--color-hairline); color: var(--color-ink-muted); font-size: var(--text-subhead); }
+.slot { width: 30px; aspect-ratio: 2/3; border-radius: 3px; border: 1px dashed var(--color-hairline-strong); display: flex; align-items: center; justify-content: center; font: 400 11px var(--font-mono); color: var(--color-ink-faint); }
+.dots { display: flex; gap: 4px; align-items: center; } .dots i { width: 4px; height: 4px; border-radius: 9px; background: var(--color-ink); } .dots i.n { width: 16px; background: var(--color-accent); } .dots i.g { background: var(--color-ink-ghost); }
+
+/* C · a sheet of its own */
+.ssheet { position: absolute; left: 0; right: 0; top: 64px; bottom: 0; background: var(--color-surface-sheet); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--elevation-sheet); padding: 0 20px; }
+.ssheet .head { height: 52px; display: flex; align-items: center; justify-content: space-between; }
+.searchfield { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: var(--radius-field); background: var(--color-fill-strong); }
+</style>
+</head>
+<body>
+<h1>Buchsuche · drei Varianten (nach Libellus' Suchpalette)</h1>
+<p class="intro">Dieselbe Suche wie heute (Titel tippen, Vorschläge von Apple Books / Open Library über unsere Function, Tipp übernimmt Titel, Autorin und Cover, „nichts gefunden“ speichert trotzdem), nur anders gezeigt. Alle drei mit Libellus' Ergebniszeile: Cover, Titel in der Serifen, Autorin, das Jahr in Mono, ein runder Plus-Knopf; ganz ans Ende (bzw. nächst der Eingabe) eine Zeile „… so eintragen“ für das, was nicht gefunden wird. Gezeigt mit offener Tastatur, so wie man sie benutzt. Gilt dann für alle Bücherlisten: Top 3, Nicht meins, SuB-Leichen (Assistent und Profil bearbeiten).</p>
+
+<section class="variant">
+<div class="row-of-phones">
+
+<!-- ═════════ A ═════════ -->
+<div class="shot" style="width:390px">
+  <h2 style="font:600 19px/1.2 var(--font-sans);margin-bottom:4px">A · Die Palette (Libellus pur)</h2>
+  <p class="what" style="font-size:13.5px;line-height:1.5;color:#555;margin-bottom:14px;min-height:150px">Ein Tipp auf einen Buchplatz öffnet Libellus' Suchpalette über der Seite: die Seite bleibt stehen, verschwommen und verschleiert; die Palette sitzt direkt über der Tastatur, die Eingabe unten, die Treffer darüber, der beste direkt an der Eingabe. „Abbrechen“ oder ein Tipp daneben schließt sie. Am weitesten weg von der Hand, wie bei Libellus.</p>
+  <div class="phone">
+    <div class="behind" style="filter:blur(7px)"></div><div class="veil"></div>
+    <div class="status" style="position:relative"><span>9:41</span><i></i></div>
+    <div class="palette">
+      <div class="typed" style="justify-content:center;font-size:var(--text-footnote);color:var(--color-ink-faint);min-height:40px;padding-top:6px">Nichts dabei? Dann trag den Titel einfach so ein.</div>
+      <div class="hit"><span class="cover cloth" style="width:40px;background:var(--color-cloth5)"></span><div class="grow"><div class="t">Daisy Miller</div><div class="a">Henry James</div><div class="y">1878</div></div><span class="plus"><span><i data-i="plus"></i></span></span></div>
+      <div class="hit"><span class="cover cloth" style="width:40px;background:var(--color-cloth2)"></span><div class="grow"><div class="t">Daisy Jones and the Six</div><div class="a">Taylor Jenkins Reid</div><div class="y">2021</div></div><span class="plus"><span><i data-i="plus"></i></span></span></div>
+      <div class="hit"><span class="cover c-daisy" style="width:40px"></span><div class="grow"><div class="t">Daisy Jones &amp; The Six</div><div class="a">Taylor Jenkins Reid</div><div class="y">2019</div></div><span class="plus"><span><i data-i="plus"></i></span></span></div>
+      <div class="typed"><i data-i="pencil" class="faint"></i><span>„Daisy Jo“ so eintragen</span></div>
+      <div class="query"><span class="accent"><i data-i="search"></i></span><span class="q">Daisy Jo<span class="caret"></span></span><span class="clear"><i data-i="close"></i></span><span class="sep"></span><span class="muted">Abbrechen</span></div>
+    </div>
+    <div class="kbd"></div>
+  </div>
+</div>
+
+<!-- ═════════ B ═════════ -->
+<div class="shot" style="width:390px">
+  <h2 style="font:600 19px/1.2 var(--font-sans);margin-bottom:4px">B · Im Kasten, ruhiger</h2>
+  <p class="what" style="font-size:13.5px;line-height:1.5;color:#555;margin-bottom:14px;min-height:150px">Bleibt, wo es heute ist: im Kasten des Buchs, zwischen Titel und Autorin, die Seite scrollt das Feld nach oben. Aber ohne verschachtelte graue Kästchen: dieselben Ergebniszeilen wie Libellus, auf dem Papier des Kastens, durch eine Haarlinie vom Titel getrennt; beim Suchen die Wellen-Platzhalter von Libellus statt „Suche …“. Am wenigsten Umbau.</p>
+  <div class="phone">
+    <div class="status"><span>9:41</span><i></i></div>
+    <div class="sheetpage">
+      <div class="box" style="margin-top:6px"><div class="row"><span style="padding-top:9px"><span class="cover c-stolz" style="width:30px"></span></span><div class="grow"><div class="ti">Stolz und Vorurteil</div><div class="au">Jane Austen</div></div></div></div>
+      <div class="box on" style="margin-top:8px">
+        <div class="row"><span style="padding-top:9px"><span class="slot">3</span></span><div class="grow"><div class="ti">Daisy Jo<span class="caret"></span></div></div></div>
+        <div style="border-top:var(--stroke-hairline) solid var(--color-hairline);margin-left:56px"></div>
+        <div style="margin-left:40px">
+          <div class="hit"><span class="cover c-daisy" style="width:40px"></span><div class="grow"><div class="t">Daisy Jones &amp; The Six</div><div class="a">Taylor Jenkins Reid</div><div class="y">2019</div></div><span class="plus"><span><i data-i="plus"></i></span></span></div>
+          <div class="hit"><span class="cover cloth" style="width:40px;background:var(--color-cloth2)"></span><div class="grow"><div class="t">Daisy Jones and the Six</div><div class="a">Taylor Jenkins Reid</div><div class="y">2021</div></div><span class="plus"><span><i data-i="plus"></i></span></span></div>
+          <div class="hit"><span class="cover cloth" style="width:40px;background:var(--color-cloth5)"></span><div class="grow"><div class="t">Daisy Miller</div><div class="a">Henry James</div><div class="y">1878</div></div><span class="plus"><span><i data-i="plus"></i></span></span></div>
+        </div>
+        <div class="row" style="padding-left:56px"><div class="grow"><div class="au">Autorin oder Autor (optional)</div></div></div>
+      </div>
+    </div>
+    <div class="kbd"></div>
+  </div>
+</div>
+
+<!-- ═════════ C ═════════ -->
+<div class="shot" style="width:390px">
+  <h2 style="font:600 19px/1.2 var(--font-sans);margin-bottom:4px">C · Ein eigenes Sheet</h2>
+  <p class="what" style="font-size:13.5px;line-height:1.5;color:#555;margin-bottom:14px;min-height:150px">Ein Tipp auf einen Buchplatz öffnet ein Sheet „Buch 3“ (UiSheet: Abbrechen · Titel · Fertig, nach unten wischen schließt): oben das Suchfeld, darunter die Treffer als Libellus-Zeilen, zuerst die Zeile zum Selbst-Eintragen. Wählt sie einen Treffer, schließt das Sheet und das Buch steht im Kasten (mit Cover); die Autorin bleibt im Kasten änderbar. Viel Platz für Treffer, die Seite darunter bleibt ruhig.</p>
+  <div class="phone">
+    <div class="behind"></div><div class="scrim"></div>
+    <div class="status" style="position:relative;color:#fff"><span>9:41</span><i></i></div>
+    <div class="ssheet">
+      <div class="grabber"></div>
+      <div class="head"><span class="muted">Abbrechen</span><span style="font-weight:500">Buch 3</span><span class="ghost">Fertig</span></div>
+      <div class="searchfield"><span class="accent"><i data-i="search"></i></span><span class="grow" style="font-size:var(--text-callout)">Daisy Jo<span class="caret"></span></span><span class="clear"><i data-i="close"></i></span></div>
+      <div style="margin:6px -16px 0 -16px">
+        <div class="typed"><i data-i="pencil" class="faint"></i><span>„Daisy Jo“ so eintragen</span></div>
+        <div class="hit"><span class="cover c-daisy" style="width:40px"></span><div class="grow"><div class="t">Daisy Jones &amp; The Six</div><div class="a">Taylor Jenkins Reid</div><div class="y">2019</div></div><span class="plus"><span><i data-i="plus"></i></span></span></div>
+        <div class="hit"><span class="cover cloth" style="width:40px;background:var(--color-cloth2)"></span><div class="grow"><div class="t">Daisy Jones and the Six</div><div class="a">Taylor Jenkins Reid</div><div class="y">2021</div></div><span class="plus"><span><i data-i="plus"></i></span></span></div>
+        <div class="hit"><span class="cover cloth" style="width:40px;background:var(--color-cloth5)"></span><div class="grow"><div class="t">Daisy Miller</div><div class="a">Henry James</div><div class="y">1878</div></div><span class="plus"><span><i data-i="plus"></i></span></span></div>
+      </div>
+    </div>
+    <div class="kbd"></div>
+  </div>
+</div>
+
+</div></section>
+
+<script>
+const I = {
+  search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.5 4.5"/>',
+  close: '<path d="m7 7 10 10M17 7 7 17"/>',
+  plus: '<path d="M12 5.5v13M5.5 12h13"/>',
+  pencil: '<path d="M15.5 5.5 18.5 8.5 9 18H6v-3z"/>',
+}
+for (const el of document.querySelectorAll('i[data-i]')) {
+  el.outerHTML = `<svg class="i ${el.className}" viewBox="0 0 24 24">${I[el.dataset.i]}</svg>`
+}
+</script>
+</body>
+</html>
