@@ -51,6 +51,11 @@ jobs:
     if: github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      # The CLI pulls its images from GitHub's registry instead of its default,
+      # AWS's public registry, which throttled nearly every run's pulls
+      # ("toomanyrequests: Rate exceeded", retried after 4 and 8 s).
+      SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
     steps:
       - uses: actions/checkout@v7
 
@@ -66,17 +71,17 @@ jobs:
       # Supabase images are not cached: restoring a docker-save tarball measured
       # slower than a plain pull. The exit code lands in a file for "Wait for
       # Supabase" below: a later step is another shell and cannot `wait` for it.
-      #
-      # The images come from GitHub's registry (ghcr.io) instead of the CLI's
-      # default, AWS's public registry, which throttled the pulls of nearly every
-      # run ("toomanyrequests: Rate exceeded", retried after 4 and 8 s).
+      # Each line of its log gets the time, so a slow start shows where it was slow.
+      # Alongside it, the image `supabase test db` runs pgTAP in (pg_prove, the
+      # CLI's pinned tag), so that step does not pull it later.
       - name: Start Supabase (in the background)
-        env:
-          SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
         run: |
           (
+            set -o pipefail
             started=$SECONDS code=0
-            supabase start -x studio,imgproxy,edge-runtime,logflare,vector,postgres-meta || code=$?
+            docker pull -q "$SUPABASE_INTERNAL_IMAGE_REGISTRY/supabase/pg_prove:3.36" > /dev/null 2>&1 &
+            supabase start -x studio,imgproxy,edge-runtime,logflare,vector,postgres-meta 2>&1 |
+              perl -MPOSIX -ne '$| = 1; print strftime("%T ", gmtime), $_' || code=$?
             echo "supabase start took $((SECONDS - started)) s"
             echo "$code" > "$RUNNER_TEMP/supabase-start.exit"
           ) > "$RUNNER_TEMP/supabase-start.log" 2>&1 < /dev/null &
