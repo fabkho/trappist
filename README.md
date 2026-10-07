@@ -159,16 +159,45 @@ going through signup. Enter the address; the six-digit code arrives in Mailpit
 map and the map is open to her; to walk the wizard, sign up a new member with `RETREAT26` (no
 weekend) or `WALD-LOKAL` (with one).
 
-Twelve complete demo members live next to her, spread across Germany (Hamburg, two in Berlin,
-München, Köln, Freiburg, Dresden, Münster, Bremen, Heidelberg, Kiel, Nürnberg; `clara@`,
-`johanna@`, `mira@`, … `@trappist.local`, all able to sign in the same way), with initials avatars,
-books, genres and short bios. From the dev account's side the profile sheet shows every connect
-state: Johanna asked her (`incoming`), she asked Katharina (`requested`), she and Anna are
-connected, and she declined Greta (`none` to her; signed in as Greta it still reads `requested`).
-`supabase/seed.sql` lists them all. A few of them (the dev account, Clara, Johanna, Lena, Sophie, Anna, Nina) have
-"Mehr über dich" filled in; Anna and Clara also an Instagram handle, and since the dev account is connected to Anna,
-her sheet shows it there and nobody else's does. Their birthdays are spread around the day the seed runs (one
-today, others this week and month), so the Orga's birthday views are never empty locally.
+Fourteen more complete demo members live next to her, spread across Germany (`clara@`, `johanna@`,
+`mira@`, … `@trappist.local`, all able to sign in the same way), with initials avatars (no photos). They
+are made to look like the real group: women between 24 and 32, Romance first (Romantasy, New Adult,
+Young Adult, now and then a Krimi or a Klassiker), with real, popular books. **Every profile field is
+filled** (genres, Top 3, "Nicht meins", SuB-Leichen, Serien & Filme, Lesesprache, Drinks, Emojis, Hobbys,
+bio, Instagram and Goodreads/READO; the handles are made up) and each has one to four weekends. Their
+birthdays are spread around the day the seed runs (one today, others this week and month), so the
+Orga's birthday views are never empty locally; only the year is fixed.
+
+| Member | City | Reads | Good for demoing |
+|---|---|---|---|
+| Dev Testerin (`dev@`) | Leipzig | Romance, Young Adult, Klassiker | The account to click with; Volumne 16 and Die Stille des Waldes |
+| Clara Weber | Hamburg | Literarische Fiktion, Romance | Austen and Rooney; the sheet tests read her (Middlemarch, Ulysses, "an der Elbe") |
+| Johanna Krüger | Berlin | Romance, New Adult | Shares the most with Dev: *Stolz und Vorurteil*, Volumne 16 and Die Stille des Waldes; *Normale Menschen* with Clara and Greta; asked Dev (`incoming`) |
+| Mira Hoffmann | Berlin | Krimi, Romance, Dark Romance | *Verity* with Marie, *Der Alchimist* "Nicht meins" with Johanna and Clara; connected to Dev |
+| Lena Schmidt | München | Romantasy | The only member of Wintermärchen im Allgäu (map filter test); *Fourth Wing* with Paula, *Throne of Glass* with Sophie, *Fifty Shades* "Nicht meins" with Johanna and Greta |
+| Sophie Wagner | Köln | Fantasy, Graphic Novels | *Throne of Glass* (Lena), *Das Lied der Krähen* and *Heartstopper* (Paula) |
+| Anna Becker | Freiburg | Klassiker, Romance, Lyrik | Connected to Dev (chat, her number, her handles); *Stolz und Vorurteil* with Dev and Johanna, *Gilmore Girls* with Dev |
+| Katharina Fischer | Dresden | Romance, Krimi | Dev asked her (`requested`); *Nur noch ein einziges Mal* with Marie, *Biss zum Morgengrauen* "Nicht meins" with Dev and Paula |
+| Marie Schulz | Münster | Krimi, Romance | *Verity* with Mira, Hoover with Katharina, Meeresrauschen with Clara and Greta |
+| Paula Neumann | Bremen | Young Adult, Romantasy | The youngest (24); *Fourth Wing* (Lena), *Faust* "Nicht meins" with Marie and Sophie |
+| Helena Richter | Heidelberg | Klassiker, Historisch | Shares next to nothing with the rest, only two weekends |
+| Greta Hansen | Kiel | Literarische Fiktion, Romance | Dev declined her (`none`; as Greta it reads `requested`); *Normale Menschen* with Clara and Johanna |
+| Ida Lehmann | Nürnberg | Dark Academia, Krimi | Shares next to nothing, only Grünes Herz der Alpen with Lena and Paula |
+| Nina Sommer (`nina@`) | Kassel | Romance, Literarische Fiktion | The host; *Daisy Jones & The Six* with Dev |
+| Sandra Klein | Wiesbaden | Sachbuch, Business | Banned; nothing in common with anybody |
+
+From the dev account's side the profile sheet shows every connect state: Johanna asked her
+(`incoming`), she asked Katharina (`requested`), she and Anna and Mira are connected, and she declined
+Greta. Instagram and Goodreads/READO are only shown to connected members, so on Dev's side they appear
+on Anna's and Mira's sheets and on nobody else's. `supabase/seed.sql` lists them all.
+
+To refresh the members on a running stack (after a change to the seed, with no `supabase db reset`),
+run just that section; it is safe to run again and only touches the `@trappist.local` members:
+
+```sh
+sed -n '/^create temporary table seed_members/,/^drop table seed_members;/p' supabase/seed.sql \
+  | docker exec -i supabase_db_trappist psql -U postgres -v ON_ERROR_STOP=1
+```
 
 For the Orga tab (M5) the seed adds **`nina@trappist.local`** (Nina Sommer, Kassel), admin **and the
 host** (Gastgeberin), who has written to the dev account as host; **`orga@trappist.local`**, an admin
