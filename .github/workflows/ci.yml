@@ -94,8 +94,16 @@ jobs:
         working-directory: web
         run: pnpm build
 
-      # Every step from here runs even if the build failed, so one run reports
+      # Every step from here runs even if an earlier one failed, so one run reports
       # every broken check.
+
+      # The files that need no stack (pure rules, stores with the Nuxt stand-in),
+      # while the stack is still starting.
+      - name: Vitest, unit (no stack)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: web
+        run: pnpm test:unit
+
       - name: Wait for Supabase
         id: stack
         if: ${{ !cancelled() }}
@@ -128,10 +136,10 @@ jobs:
             echo "MAILPIT_URL=${MAILPIT_URL:-$INBUCKET_URL}"
           } >> "$GITHUB_ENV"
 
-      - name: Web data layer (Vitest against the local stack)
+      - name: Vitest, data layer and stores against the local stack
         if: ${{ !cancelled() && steps.stack.outcome == 'success' && steps.install.outcome == 'success' }}
         working-directory: web
-        run: pnpm test
+        run: pnpm test:stack
 
       # No "supabase stop" step: the runner is thrown away anyway and it cost ~20 s.
 

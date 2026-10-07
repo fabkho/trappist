@@ -8,6 +8,8 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:stack": "vitest run --project stack",
     "test:watch": "vitest",
     "e2e": "playwright test",
     "guide": "playwright test -c playwright.guide.config.ts"

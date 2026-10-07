@@ -22,6 +22,7 @@ Tests, from `web/` (with the stack running):
 
 ```sh
 pnpm test                          # Vitest: data layer, stores and route guard against the local stack, no mocks
+pnpm test:unit                     # only the files that need no stack (pure rules, stores with the Nuxt stand-in)
 pnpm exec playwright install webkit # once
 pnpm e2e                           # Playwright: the critical journeys on an iPhone viewport in WebKit (≈ 1 min)
 pnpm guide                         # the install guide's screenshots (docs/guide/README.md), not a test
