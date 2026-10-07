@@ -16,7 +16,6 @@ import CCover from '../ui/CCover.vue'
 import CAmbient from '../ui/CAmbient.vue'
 import CIcon from '../ui/CIcon.vue'
 import CEmptyState from '../ui/CEmptyState.vue'
-import { answerDemo, isDemoRequest, withDemoRequests } from '../demo'
 import { reasonsBetween, summary, type Reason, type Side } from '../../b/kit/reasons'
 
 // Friends in layout C: Libellus' Home (`pages/index.vue`). The header (CTabsLayout) carries the
@@ -75,8 +74,8 @@ const shortName = (name: string) => (name === DELETED_MEMBER_NAME ? name : (name
 
 const loading = computed(() => store.isEmpty && (store.status === 'idle' || store.status === 'loading'))
 const failed = computed(() => store.isEmpty && store.status === 'error')
-const empty = computed(() => store.isEmpty && store.status === 'ready' && !incoming.value.length)
-const content = computed(() => !store.isEmpty || incoming.value.length > 0)
+const empty = computed(() => store.isEmpty && store.status === 'ready')
+const content = computed(() => !store.isEmpty)
 
 // ------------------------------------------------------- conversations (rows)
 
@@ -142,18 +141,8 @@ const sideOf = (her: MemberProfile): Side => ({
   city: her.city,
 })
 
-// The requests waiting for her, with the picker's two demo requests ahead when it is on (c/demo.ts).
-const incoming = computed(() => withDemoRequests(store.incoming))
-const firstRequest = computed(() => incoming.value[0] ?? null)
-const restRequests = computed(() => incoming.value.slice(1))
-function accept(connectionId: string) {
-  if (isDemoRequest(connectionId)) answerDemo(connectionId)
-  else void store.accept(connectionId)
-}
-function decline(connectionId: string) {
-  if (isDemoRequest(connectionId)) answerDemo(connectionId)
-  else void store.decline(connectionId)
-}
+const firstRequest = computed(() => store.incoming[0] ?? null)
+const restRequests = computed(() => store.incoming.slice(1))
 
 const herProfile = ref<MemberProfile | null>(null)
 watch(
@@ -193,7 +182,7 @@ type Suggestion = { member: MapMember; reasons: Reason[]; book: Book | null }
 const known = computed(() => {
   const ids = new Set<string>()
   if (memberId.value) ids.add(memberId.value)
-  for (const request of incoming.value) ids.add(request.memberId)
+  for (const request of store.incoming) ids.add(request.memberId)
   for (const request of store.outgoing) ids.add(request.memberId)
   for (const conversation of store.conversations) if (conversation.memberId) ids.add(conversation.memberId)
   return ids
@@ -281,7 +270,7 @@ function alsoLine(reasons: Reason[]): { lead: string; em: string | null } {
         <section v-if="firstRequest" data-testid="inbox.incoming">
           <div class="flex h-(--size-touch) items-center justify-between">
             <h2 class="eyebrow">Wartet auf dich</h2>
-            <span class="eyebrow text-ink-faint">{{ incoming.length }}</span>
+            <span class="eyebrow text-ink-faint">{{ store.incoming.length }}</span>
           </div>
 
           <article
@@ -335,10 +324,10 @@ function alsoLine(reasons: Reason[]): { lead: string; em: string | null } {
             </div>
 
             <div class="relative mt-md flex items-center justify-end gap-sm">
-              <CButton tone="plain" size="sm" data-testid="inbox.decline" @click="decline(firstRequest.connectionId)">
+              <CButton tone="plain" size="sm" data-testid="inbox.decline" @click="store.decline(firstRequest.connectionId)">
                 {{ copy.requests.decline }}
               </CButton>
-              <CButton size="sm" data-testid="inbox.accept" @click="accept(firstRequest.connectionId)">
+              <CButton size="sm" data-testid="inbox.accept" @click="store.accept(firstRequest.connectionId)">
                 <CIcon name="check" :size="15" bold />
                 {{ copy.requests.accept }}
               </CButton>
@@ -368,10 +357,10 @@ function alsoLine(reasons: Reason[]): { lead: string; em: string | null } {
                 <span class="truncate text-caption text-ink-faint">{{ request.city }} · möchte dich kennenlernen</span>
               </span>
               <span class="flex shrink-0 items-center gap-xs">
-                <CButton tone="plain" size="sm" data-testid="inbox.decline" @click="decline(request.connectionId)">
+                <CButton tone="plain" size="sm" data-testid="inbox.decline" @click="store.decline(request.connectionId)">
                   {{ copy.requests.decline }}
                 </CButton>
-                <CButton tone="quiet" size="sm" data-testid="inbox.accept" @click="accept(request.connectionId)">
+                <CButton tone="quiet" size="sm" data-testid="inbox.accept" @click="store.accept(request.connectionId)">
                   {{ copy.requests.accept }}
                 </CButton>
               </span>
