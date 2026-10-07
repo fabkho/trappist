@@ -1278,8 +1278,9 @@ Flow: `web/e2e/wizard.spec.ts`; what an empty step says: `web/tests/profile-rule
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Vorschau  (web: `app/components/wizard/WizardPreview.vue`, on `ProfileBody.vue`)
-Purpose: the top of every step: her profile as the others will see it, drawn from her draft over the stored
-profile, so what she types stands there at once. The same parts as Mein Profil and the member sheet (the facts
+Purpose: the top of every step (and of every section of Profil bearbeiten): her profile as the others will see it,
+drawn from her draft over the stored profile (in Profil bearbeiten: from the section's form as she types, the rest
+as stored), so what she types stands there at once. The same parts as Mein Profil and the member sheet (the facts
 sheet, the shelf, Nicht meins), so it looks exactly like them. Each step shows the head and only the part it fills
 (nothing said twice):
 - Über dich, Über mich: the full head, centred: her face (`xl`, initials until there is a photo), her name, "<age> ·
@@ -1578,9 +1579,11 @@ any "<n> Angaben" ("1 Angabe"), counting the parts she filled in; "Noch leer" wh
 Wochenenden" (not for the host): her weekends as read-only rows (calendar, title; none: "Noch kein Wochenende. Mit dem
 Code deines Wochenendes kommt es dazu."), then one raised card: "Warst du noch bei einem anderen Wochenende? Mit seinem
 Code kommt es dazu." (serif), the field "Einladungscode einlösen" (placeholder "z. B. STILLE26"; upper-case keyboard,
-no autocorrect) and "Einlösen" (quiet pill) beside it · section (the step's form, the wizard's fields, pills and book
-search, on the page under its large title, no preview and no progress, "Speichern", the round back button; its own
-design round is still to come)
+no autocorrect) and "Einlösen" (quiet pill) beside it · section (the owner's A of `docs/design-sketches/bearbeiten`: the wizard's
+own frame — her profile on top with the part this section changes, following the form as she types (the
+"Vorschau", fed by the section's form through `LIVE_FORM`; the rest as stored), the step's form as a sheet under
+it with its eyebrow and lead, no progress, "Speichern" (or "Foto wählen" on Foto without a photo), the round
+back button; on Foto her face in the preview is the button)
 Actions → result:
 - a row → `/profil/bearbeiten/<section>`; back chevron → the list; the list's back chevron → `/profil`
 - "Speichern" never waits (like "Weiter"): the section is checked on the device (the database's rules, not

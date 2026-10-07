@@ -2,11 +2,14 @@
 import { wizardCopy as copy } from '~/copy/wizard'
 import { useProfileStore } from '~/stores/profile'
 import { useWizardStore } from '~/stores/wizard'
-import { isWizardFormStep, type StepHandle } from '~/composables/useWizardStep'
+import type { DraftValues } from '~/data/draft'
+import { isWizardFormStep, LIVE_FORM, type StepHandle } from '~/composables/useWizardStep'
 
 /**
- * One section of a complete profile, in the wizard's own form: the same step,
- * "Speichern" instead of "Weiter", no progress. Like the wizard it never waits
+ * One section of a complete profile, in the wizard's own frame and form (the owner's A of
+ * docs/design-sketches/bearbeiten): her profile on top with the part this section changes,
+ * following the form as she types (WizardPreview, fed through LIVE_FORM), the form as a sheet
+ * under it, "Speichern" instead of "Weiter", no progress. Like the wizard it never waits
  * on the network: the form is checked on the device, its write joins the save
  * queue, the profile shows it at once and she is back on `/profil` right away.
  * The required minimums still hold: the database refuses emptying them, and its
@@ -32,6 +35,13 @@ const wizard = useWizardStore()
 const section = computed(() =>
   isWizardFormStep(route.params.section) ? route.params.section : null,
 )
+
+// What the section's form holds right now, for the preview above it (the step writes it).
+const live = reactive<Partial<DraftValues>>({})
+provide(LIVE_FORM, live)
+watch(section, () => {
+  for (const key of Object.keys(live)) delete live[key as keyof DraftValues]
+})
 
 const handle = ref<StepHandle | null>(null)
 const frame = ref<{ revealError: () => Promise<void> } | null>(null)
@@ -78,6 +88,10 @@ async function save() {
     @back="navigateTo('/profil/bearbeiten')"
     @primary="save"
   >
+    <template #preview>
+      <WizardPreview :step="section" mode="edit" />
+    </template>
+
     <WizardStepBody ref="handle" :step="section" mode="edit" />
   </WizardFrame>
 </template>

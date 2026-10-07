@@ -33,6 +33,7 @@ const { errors, clear, take, add, any } = useWizardErrors()
 useStepRefusal(() => 'more', props.mode, errors)
 
 const form = reactive<MoreValues>(wizard.formValues('more', props.mode))
+useLiveForm('more', props.mode, () => form)
 
 if (props.mode === 'wizard') {
   watch(form, () => wizard.edit('more', JSON.parse(JSON.stringify(form)) as MoreValues), { deep: true })

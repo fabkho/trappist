@@ -18,6 +18,7 @@ useStepRefusal(() => 'bio', props.mode, errors)
 
 const bio = ref(wizard.formValues('bio', props.mode))
 const used = computed(() => bio.value.length)
+useLiveForm('bio', props.mode, () => bio.value)
 
 if (props.mode === 'wizard') watch(bio, () => wizard.edit('bio', bio.value))
 

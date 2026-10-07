@@ -18,6 +18,7 @@ const { errors, clear, take, add, any } = useWizardErrors()
 useStepRefusal(() => props.kind, props.mode, errors)
 
 const rows = ref(wizard.formValues(props.kind, props.mode))
+useLiveForm(props.kind, props.mode, () => rows.value)
 
 if (props.mode === 'wizard') {
   watch(rows, () => wizard.edit(props.kind, rows.value), { deep: true })

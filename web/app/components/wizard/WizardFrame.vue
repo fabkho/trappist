@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { wizardCopy as copy } from '~/copy/wizard'
-import { WIZARD_FORM_STEPS } from '~/composables/useWizardStep'
+import { PREVIEW_SHOWN, WIZARD_FORM_STEPS } from '~/composables/useWizardStep'
 
 /**
  * The bone of every wizard step and of every section in edit mode.
  *
- * In the wizard (the owner's direction B, docs/design-sketches/assistent): the `preview` slot on
+ * With a preview (the wizard: the owner's direction B, docs/design-sketches/assistent): the `preview` slot on
  * top shows her profile growing (WizardPreview); the step's form lies under it as a sheet, its
  * title a mono eyebrow with the progress as dots beside it, then the lead and the fields; the
  * footer (the quiet status line, the primary pill, „Überspringen“ / „Zurück“) continues the
  * sheet at the bottom. A round glass back button floats top left.
  *
- * Without a preview (edit mode, until its own design round): the screen's large title, the
- * lead and the form on the page.
+ * Profil bearbeiten uses the same frame with the preview (the owner's A of
+ * docs/design-sketches/bearbeiten), without progress. Without a preview: the screen's large title,
+ * the lead and the form on the page.
  *
  * Head and footer stay put; the step (preview and sheet) slides through when it changes
  * (docs/MOTION.md, "Wizard step"): the outgoing step fades and moves `lg` to the left, the
@@ -61,6 +62,7 @@ const props = withDefaults(
 const emit = defineEmits<{ back: []; primary: []; tertiary: [] }>()
 const slots = defineSlots<{ default(): unknown; preview?(): unknown }>()
 const sheet = computed(() => !!slots.preview)
+provide(PREVIEW_SHOWN, sheet)
 
 const dots = computed(() => Array.from({ length: props.total }, (_, index) => index + 1))
 const body = useTemplateRef<HTMLElement>('body')
@@ -156,7 +158,7 @@ defineExpose({ revealError })
             </section>
           </template>
 
-          <!-- Edit mode: the page's own title and the form. -->
+          <!-- Without a preview: the page's own title and the form. -->
           <div v-else class="bar-top px-screen pb-lg">
             <div class="pt-(--size-touch)">
               <h1
