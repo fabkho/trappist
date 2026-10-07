@@ -6,7 +6,11 @@ looking at pictures. Two independent axes:
 
 - **Look** (`?theme=`): colours, type, radii, shadows, as overrides of the generated tokens.
 - **Layout** (`?layout=`): the component language, the screens' structure. `b` is design
-  language B, the owner's pick from the sketches below.
+  language B, the owner's pick from the sketches below; `c` is Libellus' language all in.
+
+**Outcome: layout C was chosen** and is being ported into the app — see [decision.md](decision.md)
+and the handoff plan [port-plan.md](port-plan.md). Reference shots: `layout-c.png`,
+`layout-c-<screen>.png`, `layout-sketches/c-profil.png`.
 
 Everything here is **dev only**. `pnpm build` produces the same files as without it (checked:
 every JS and CSS asset identical, only the build id and the prerender timestamp differ).
@@ -118,12 +122,30 @@ weekends, Nicht meins, SuB, authors, genres, city, series, hobbies, drinks). It 
 matching task's `shared_with()` (`docs/matching/decision.md` on branch
 `fabkho/bookretreats-matching`); the suggestions on Friends are the same idea in the browser.
 
+## Layout C
+
+Libellus' design language all in (`?layout=c`, Alt+L cycles heute → B → C): Libellus' tokens and
+fonts (Geist, Geist Mono, Newsreader) under `html[data-layout='c']`
+(`web/app/assets/css/variants/layout-c.css`, its own Tailwind entry, dev only), and its
+components ported as `web/app/design-variants/c/ui/` (`CButton`, `CRow`, `CRowGroup`, `CSheet`, …).
+Same switch as B (`vite.ts` `PAIRS`, the `c` entries); C files fork the originals' logic.
+
+Built: tab shell (floating glass tab bar with Profil as a tab), Friends, chat, Karte, Mein Profil,
+the profile sheet, Profil bearbeiten, Einstellungen, sign-in / verify, the Orga's Übersicht. Not
+built (C's colours only): wizard, edit sections, Orga sub-screens, Blockiert, Konto löschen,
+Rechtliches, sign-up.
+
+Theme switch (C only, end of Mein Profil): **Papier** (Libellus light) or **Blau**
+(`layout-c-blau.css`, Bookretreats' palette); `c/theme/theme.ts`, localStorage
+`bookretreats.cTheme`, `<html data-c-theme>`.
+
 ## Comparison shots
 
 ```sh
 cd web
 node scripts/design-variants-shots.mjs                                   # every look, every screen
 THEMES=heute,heute+b COMPARE=layout-b node scripts/design-variants-shots.mjs   # today vs. layout B
+THEMES=heute+c COMPARE=layout-c TRANSPOSE=1 node scripts/design-variants-shots.mjs # layout C reference row
 node scripts/design-variants-sketches.mjs                               # re-render the HTML sketches
 ```
 
