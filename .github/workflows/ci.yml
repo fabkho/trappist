@@ -66,11 +66,18 @@ jobs:
       # Supabase images are not cached: restoring a docker-save tarball measured
       # slower than a plain pull. The exit code lands in a file for "Wait for
       # Supabase" below: a later step is another shell and cannot `wait` for it.
+      #
+      # The images come from GitHub's registry (ghcr.io) instead of the CLI's
+      # default, AWS's public registry, which throttled the pulls of nearly every
+      # run ("toomanyrequests: Rate exceeded", retried after 4 and 8 s).
       - name: Start Supabase (in the background)
+        env:
+          SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
         run: |
           (
-            code=0
+            started=$SECONDS code=0
             supabase start -x studio,imgproxy,edge-runtime,logflare,vector,postgres-meta || code=$?
+            echo "supabase start took $((SECONDS - started)) s"
             echo "$code" > "$RUNNER_TEMP/supabase-start.exit"
           ) > "$RUNNER_TEMP/supabase-start.log" 2>&1 < /dev/null &
 
