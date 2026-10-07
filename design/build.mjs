@@ -147,8 +147,8 @@ StyleDictionary.registerFormat({
 // Tailwind v4 theme: token groups map onto Tailwind's namespaces, so `bg-surface`,
 // `px-md`, `rounded-pill`, `text-caption` (with its line height, tracking and
 // weight), `shadow-float`, `backdrop-blur-glass`, `ease-sheet` just work. Durations,
-// sizes, strokes, springs and opacities have no Tailwind namespace and stay plain
-// variables.
+// sizes, strokes, opacities and the expressive motion tokens have no Tailwind
+// namespace and stay plain variables.
 //
 // Themes: the default theme's values are the defaults (Tailwind puts @theme on
 // :root). Every theme overrides the same variables under [data-theme='<name>'],
@@ -170,7 +170,8 @@ const themeNamespace = {
 // exist: `bg-red-500` or `rounded-xl` from the default theme cannot creep in.
 const resetNamespaces = ['color', 'shadow', 'blur', 'radius', 'font', 'font-weight', 'text', 'ease', 'tracking', 'leading', 'inset-shadow', 'drop-shadow']
 // Number groups whose values have no unit (everything else is px).
-const unitless = new Set(['opacity', 'spring'])
+const unitless = new Set(['opacity', 'expressive'])
+const cubicBezier = (value) => `cubic-bezier(${value.map((n) => num(n)).join(', ')})`
 
 const cssFontStack = (value) => stack(value).map((f, i) => (i === 0 ? `'${f}'` : f)).join(', ')
 const rem = (px) => `${num(px / 16, 5)}rem`
@@ -204,13 +205,16 @@ function cssDeclarations(token, theme) {
       return lines
     }
     case 'easing':
-      return [[`--ease-${name}`, `cubic-bezier(${value.map((n) => num(n)).join(', ')})`]]
+      return [[`--ease-${name}`, cubicBezier(value)]]
     case 'duration':
       return [[`--duration-${name}`, `${value}ms`]]
     // Sizes and strokes are read back as a length (`size-(--size-touch)`,
-    // `border-(length:--stroke-hairline)`).
+    // `border-(length:--stroke-hairline)`). A group of its own that mixes types
+    // (`expressive`) says by `$type` what each value is.
     default: {
       const variable = ns ? `--${ns}-${name}` : `--${kebab(group)}-${name}`
+      if (token.$type === 'duration') return [[variable, `${value}ms`]]
+      if (token.$type === 'cubicBezier') return [[variable, cubicBezier(value)]]
       return [[variable, unitless.has(group) ? num(value) : `${num(value)}px`]]
     }
   }

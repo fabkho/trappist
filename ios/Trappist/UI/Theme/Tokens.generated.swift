@@ -207,8 +207,7 @@ enum Tokens {
     enum Duration {
         static let instant: TimeInterval = 0.1
         static let quick: TimeInterval = 0.15
-        static let standard: TimeInterval = 0.28
-        static let gentle: TimeInterval = 0.45
+        static let standard: TimeInterval = 0.25
         static let exit: TimeInterval = 0.2
         static let sheet: TimeInterval = 0.38
         static let sheetExit: TimeInterval = 0.26
@@ -217,8 +216,7 @@ enum Tokens {
         static let keyboard: TimeInterval = 0.25
         static let caret: TimeInterval = 1.1
         static let wave: TimeInterval = 1.6
-        static let ambient: TimeInterval = 2.4
-        static let staggerStep: TimeInterval = 0.04
+        static let gentle: TimeInterval = 0.45
     }
 
     enum Easing {
@@ -227,15 +225,25 @@ enum Tokens {
         static let sheet = TimingCurve(x1: 0.32, y1: 0.72, x2: 0, y2: 1)
         static let keyboard = TimingCurve(x1: 0.1, y1: 0.76, x2: 0.55, y2: 0.9)
         static let wave = TimingCurve(x1: 0.45, y1: 0, x2: 0.55, y2: 1)
-        static let `in` = TimingCurve(x1: 0.4, y1: 0, x2: 1, y2: 1)
-        static let out = TimingCurve(x1: 0, y1: 0, x2: 0.2, y2: 1)
-        static let inOut = TimingCurve(x1: 0.4, y1: 0, x2: 0.2, y2: 1)
+        static let gentle = TimingCurve(x1: 0.22, y1: 1, x2: 0.36, y2: 1)
     }
 
-    enum Spring {
+    enum Expressive {
         static let avatarStiffness: CGFloat = 400
         static let avatarDamping: CGFloat = 22
-        static let sheetStiffness: CGFloat = 300
-        static let sheetDamping: CGFloat = 30
+        static let dropStep: TimeInterval = 0.04
+        static let breathe: TimeInterval = 2.4
+        static let drain: TimeInterval = 0.64
+        static let fill: TimeInterval = 0.7
+        static let takeBack: TimeInterval = 0.6
+        static let refuse: TimeInterval = 0.55
+        static let rollIn: TimeInterval = 0.45
+        static let sparks: TimeInterval = 1.3
+        static let sparksDelay: TimeInterval = 0.14
+        static let sparkStagger: TimeInterval = 0.045
+        static let answerSparks: TimeInterval = 1.1
+        static let answerDelay: TimeInterval = 0.16
+        static let flight = TimingCurve(x1: 0.22, y1: 1, x2: 0.36, y2: 1)
+        static let glint = TimingCurve(x1: 0.33, y1: 1, x2: 0.68, y2: 1)
     }
 }

@@ -1,22 +1,31 @@
 import SwiftUI
 
-/// Motion language "settling paper" — docs/MOTION.md. The only home for
-/// animation curves; views reference these, never inline numbers.
+/// Libellus' motion language — docs/MOTION.md. The only home for animation
+/// curves; views reference these, never inline numbers. Durations and curves
+/// come from the generated tokens (`Tokens.Duration`, `Tokens.Easing`).
 enum Motion {
-    static let quick = Animation.easeOut(duration: Tokens.Duration.quick)
-    static let standard = Animation.timingCurve(0.33, 1, 0.68, 1, duration: Tokens.Duration.standard) // out-cubic
-    static let gentle = Animation.timingCurve(0.22, 1, 0.36, 1, duration: Tokens.Duration.gentle) // out-quint
-    static let exit = Animation.easeIn(duration: Tokens.Duration.exit)
-    static let ambient = Animation.easeInOut(duration: Tokens.Duration.ambient)
+    private static func curve(_ c: Tokens.TimingCurve, _ duration: TimeInterval) -> Animation {
+        .timingCurve(c.x1, c.y1, c.x2, c.y2, duration: duration)
+    }
 
-    /// The only overshoot in the app — avatars, markers, badges.
+    static let instant = curve(Tokens.Easing.standard, Tokens.Duration.instant)
+    static let quick = curve(Tokens.Easing.standard, Tokens.Duration.quick)
+    static let standard = curve(Tokens.Easing.standard, Tokens.Duration.standard)
+    static let exit = curve(Tokens.Easing.exit, Tokens.Duration.exit)
+    static let sheet = curve(Tokens.Easing.sheet, Tokens.Duration.sheet)
+    static let sheetExit = curve(Tokens.Easing.exit, Tokens.Duration.sheetExit)
+    /// The map's camera.
+    static let gentle = curve(Tokens.Easing.gentle, Tokens.Duration.gentle)
+
+    // Exceptions (docs/MOTION.md): the only motions that may overshoot or loop.
+
+    /// A marker's drop and an avatar's pop.
     static let avatar = Animation.interpolatingSpring(
-        stiffness: Double(Tokens.Spring.avatarStiffness), damping: Double(Tokens.Spring.avatarDamping))
-    /// Bottom-sheet release. No overshoot.
-    static let sheet = Animation.interpolatingSpring(
-        stiffness: Double(Tokens.Spring.sheetStiffness), damping: Double(Tokens.Spring.sheetDamping))
+        stiffness: Double(Tokens.Expressive.avatarStiffness), damping: Double(Tokens.Expressive.avatarDamping))
+    /// Her own face breathing on the map while she is alone there.
+    static let breathe = curve(Tokens.Easing.wave, Tokens.Expressive.breathe)
 
-    static func stagger(_ index: Int, max: Int = 8) -> Double {
-        Tokens.Duration.staggerStep * Double(min(index, max))
+    static func stagger(_ index: Int, max: Int = 15) -> Double {
+        Tokens.Expressive.dropStep * Double(min(index, max))
     }
 }
