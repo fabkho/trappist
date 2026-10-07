@@ -213,11 +213,14 @@ with them. `dev@trappist.local` stays a normal member.
 ### Production
 
 Live at **https://app.bookretreats-with-nina.com** since 2026-10-03 (#29), set up like Libellus
-(fabkho/libellus#18). Nothing here needs a secret in the repo.
+(fabkho/libellus#18). Nothing here needs a secret in the repo. What is live is the latest **release**
+(below, "Releases"), not `main`: a release brings the migrations, the edge functions and the web app out
+together. The steps in this section that are not a migration or a function deploy (secrets, Vault values, a
+backfill, the auth settings) stay by hand: the release pull request says to check here before merging it.
 
 | Piece | Where | Notes |
 |---|---|---|
-| App | Cloudflare Pages project `trappist` | GitHub integration: `main` → production, every PR → a preview (`<hash>.trappist.pages.dev`, with a comment on the PR) |
+| App | Cloudflare Pages project `trappist` | GitHub integration: the branch `production` (moved by a release) → production; every other branch, `main` included (`main.trappist.pages.dev`), and every PR → a preview (`<hash>.trappist.pages.dev`, with a comment on the PR) |
 | Database, auth, photos | Supabase project `trappist` (`mtgmjgogkmjhsdzsuegl`), org "bookretreats", `eu-central-1` | Free plan, kept awake by `.github/workflows/keepalive.yml` (repo variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) |
 | Sign-in mail | Resend, domain `bookretreats-with-nina.com` (region Ireland) | Sender `Bookretreats <login@bookretreats-with-nina.com>`, custom SMTP in Supabase |
 | Domain | Cloudflare zone `bookretreats-with-nina.com` | `app` CNAME → `trappist.pages.dev` (proxied) |
@@ -317,7 +320,11 @@ seeded members' covers from the real Apple, Open Library and Wikipedia, serve th
 **without** the `BOOKS_*` / `SCREENS_*` lines and run the script against `http://127.0.0.1:54321` with the local
 service role key (`supabase status -o env | grep SERVICE_ROLE_KEY`).
 
-**Migrations** are pushed by hand, never by CI, and never with the seed:
+**Migrations and edge functions** go out with a release (below): `db push --include-all` (never the
+seed) and `functions deploy --use-api` for every function. The enabling steps above that say
+`supabase db push` or `supabase functions deploy` are what a release does now; their other steps
+(secrets, Vault, the backfill, a test on a phone) are still by hand. By hand, if ever needed (a release is
+the normal way):
 
 ```sh
 supabase login
@@ -326,8 +333,9 @@ supabase db push --dry-run   # read the list first
 supabase db push
 ```
 
-A migration that changes the ban guard (`pgrst.db_pre_request`) needs
-`notify pgrst, 'reload config';` in the SQL editor afterwards.
+A migration that changes the ban guard (`pgrst.db_pre_request`) carries its own
+`notify pgrst, 'reload config';` at the end (delivered when the migration commits), so the release needs
+no SQL editor step afterwards.
 
 **Auth and database settings** live in `deploy/supabase/config.toml`, the hosted project's own small
 config (site URL, redirect URLs, confirmations on, six-digit codes valid an hour, the two German
@@ -339,6 +347,9 @@ declares only what it means to manage; `config push` leaves everything else alon
 supabase config diff --workdir deploy --project-ref mtgmjgogkmjhsdzsuegl
 supabase config push --workdir deploy --project-ref mtgmjgogkmjhsdzsuegl
 ```
+
+Every release runs the `diff` and shows it in its summary ("Auth settings"); it never runs `push`, which
+stays by hand.
 
 The SMTP password (the Resend key) is not in the file: with `RESEND_SMTP_KEY` unset, `push` reports
 it "not set" and keeps the hosted one. It was put there by Resend's Supabase integration. Turning on
@@ -361,6 +372,84 @@ was made admin from the SQL editor (below); Nina gets admin and host the same wa
 entered by Nina in Orga → Wochenenden (past ones too), each with its invite code ("Einladung für
 dieses Wochenende"); whoever signs up with it has that weekend. A code without a weekend
 is the Orga's: it gives none, and a profile completes without one.
+
+### Releases
+
+Merging a pull request into `main` changes nothing members see. Production moves only with a
+**release**: a version (`vX.Y.Z`, semantic), its notes in `CHANGELOG.md`, and one workflow run that
+brings the database, the edge functions and the web app to it, in that order.
+`.github/workflows/release.yml` does it, as in Libellus; [release-please](https://github.com/googleapis/release-please)
+writes the version and the notes from the conventional commits. Nothing in the app shows the notes:
+they are written for the owner and the agents (commit subjects are English, members read German).
+
+**How to release**
+
+1. Merge pull requests into `main` as before. On every code merge release-please updates one open pull
+   request, **"chore(main): release x.y.z"**: `CHANGELOG.md` with a section for the next version,
+   `version.txt` and `.release-please-manifest.json`. A `fix:` or `perf:` makes a patch, a `feat:` a
+   minor, a `!` or a `BREAKING CHANGE:` footer a major. The notes list *Features*, *Fixes*, *Performance*
+   and *Reverts*; `docs`, `test`, `ci`, `build`, `refactor`, `style` and `chore` are left out
+   (`release-please-config.json`). A merge that changes only docs, Markdown or `deploy/` starts no run;
+   its commits join the release pull request with the next code merge. A commit with a
+   `Release-As: 2.0.0` footer forces a version.
+2. When `main` is ready to ship, read the release pull request and **check this README's "Production"
+   for one-off steps** the merged work needs (a function secret, a Vault value, a backfill, an auth
+   setting in `deploy/supabase/config.toml`); do the ones that must come first. Then **merge it**.
+   Release-please rewrites it on every merge, so a hand edit to its branch lasts only until the next one.
+3. The push of that merge runs the workflow again. Its first job tags `vX.Y.Z` and creates the GitHub
+   release. Its second job, **deploy**, in the GitHub environment `production`:
+   1. checks that the tag is on `main` and that `production` only moves forward;
+   2. links the hosted project (`SUPABASE_PROJECT_REF`), prints `supabase db push --linked --include-all
+      --dry-run`, then applies it (never the seed). A failure stops here: nothing else changes;
+   3. deploys every function under `supabase/functions/` (`books`, `gifs`, `push`) with
+      `supabase functions deploy <name> --use-api`; `verify_jwt` comes from `supabase/config.toml`
+      (`push` false, `gifs` and `books` true). Their secrets are not touched;
+   4. moves the branch **`production`** to the tag with the environment's deploy key. Cloudflare Pages
+      builds `production` as the live site; the build shows as the Pages check on the tagged commit;
+   5. compares the hosted auth settings with `deploy/supabase/config.toml` (read-only);
+   6. writes a summary on the run: the migrations applied, the functions deployed, where `production`
+      points, where to watch the Pages build, and the auth settings that differ (push those by hand,
+      above).
+
+The database goes first because the web app is built for the schema it ships with: change the schema
+in steps the running app survives (add a column before the app reads it, drop it a release after the
+app stopped). `main`'s preview (`main.trappist.pages.dev`) and the pull request previews talk to the
+production database too, so between releases they can be ahead of its schema.
+
+The release pull request runs no CI (`ci.yml` and `tokens.yml` ignore its files, and a pull request
+opened with the workflow's own token starts no workflow anyway).
+
+**Retry and rollback.** Actions → Release → **Run workflow** (from `main`), or:
+
+```sh
+gh workflow run release.yml -f tag=v1.4.0                       # deploy v1.4.0 again (a retry)
+gh workflow run release.yml -f tag=v1.3.2 -f migrations=false   # roll back to v1.3.2
+```
+
+A **retry** after a failed run picks up where it failed: applied migrations are no longer pending, the
+functions are deployed again, `production` moves forward or stays. A **rollback** deploys the older tag's
+functions and moves `production` back to it (only a manual run may move it backwards), so Pages builds
+the older web app. **Migrations only go forward**: run a rollback with `migrations` off (with it on, the
+dry run fails before anything changes when the database has migrations the older tag does not know).
+When a migration itself was the mistake, write a new one that undoes it and release that (a `fix:`).
+For the web app alone, Pages has a one-click rollback (Workers & Pages → trappist → Deployments → ⋯ →
+Rollback); the next release replaces it. Either way about one billed minute or none (docs/CI.md).
+
+**What it needs (set up once):**
+
+| Where | What |
+| --- | --- |
+| Settings → Actions → General → Workflow permissions | **Allow GitHub Actions to create and approve pull requests** on, so release-please can open its pull request. |
+| Settings → Environments → **`production`** | Deployment branches: **`main`** only (a manual run from another branch is refused). No reviewers: merging the release pull request is the approval. |
+| `production` → secret `SUPABASE_ACCESS_TOKEN` | A Supabase access token ("trappist release") of an account that manages the project. The CLI logs in to the database with a temporary role through it, so no database password is needed (`SUPABASE_DB_PASSWORD`, optional, is used instead when set). |
+| `production` → secret `PRODUCTION_DEPLOY_KEY` | The private half of an SSH key whose public half is a **deploy key with write access** ("production branch deploy"). It moves `production`: the run's own `GITHUB_TOKEN` stays read-only, and GitHub refuses a `GITHUB_TOKEN` push that brings changed workflow files to a branch. |
+| `production` → variable `SUPABASE_PROJECT_REF` | `mtgmjgogkmjhsdzsuegl` |
+| Cloudflare Pages → trappist → Settings → Builds → Branch control | **Production branch: `production`**; previews for every other branch. |
+
+Only the deploy job reads the environment's secrets; release-please has `contents`, `pull-requests` and
+`issues: write` and nothing else; both run only in `fabkho/trappist`, never on a pull request. One deploy
+runs at a time and none is cancelled. Versioning started at **1.0.0**: `main` when releases began
+(`bootstrap-sha` in `release-please-config.json`, the `1.0.0` entry in `CHANGELOG.md`).
 
 ### Making an admin
 
