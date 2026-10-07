@@ -1031,13 +1031,30 @@ Flow: `web/e2e/settings.spec.ts` (from settings, offline); open signed out by ad
 ## Orga (core)
 
 The admin area (spec 4.6; #23 entry, #25, #26; prototype `proto-orga`, variant C "Liste" with variant A's tiles as
-the head of the Übersicht). Every screen is a pushed screen inside the tab frame (Orga active), back chevron in the
-nav bar; on a wide screen the column is centred, there is no desktop design. Everything comes from `createAdmin`
-(`app/data/admin.ts`) through `stores/orga.ts`; the database refuses anybody but an admin ("Das kann nur die Orga.").
-Admins never read chats: nothing on these screens shows a message. Wording: `copy/orga.ts`. Rows are the
-Einstellungen rows (56 high, icon in `inkMuted`, a `surfaceLow` band between rows, chevron in `inkFaint` on rows
-that lead somewhere, counts trailing in `inkFaint`, the open-reports count as the `accent` pill). Geburtstage,
-Wochenenden and Einladungen are the "Orga (content)" screens; the Übersicht links to them.
+the head of the Übersicht; every screen in layout C, `docs/design-sketches/orga`). Every screen is a pushed screen
+inside the tab frame (Orga active); on a wide screen the column is centred, there is no desktop design. Everything
+comes from `createAdmin` (`app/data/admin.ts`) through `stores/orga.ts`; the database refuses anybody but an admin
+("Das kann nur die Orga."). Admins never read chats: nothing on these screens shows a message. Wording: `copy/orga.ts`.
+Frame (layout C, `docs/design-sketches/orga`): every sub-screen sits in `OrgaCoreScreen`
+(`components/orga/core/CoreScreen.vue`): the layer's top bar (`UiTopBar`) with the round glass back button (a button,
+not a link: `shell.back`, to the same place as before), then the large title (`shell.title`) with, where the screen has
+one, a mono eyebrow over it (`orga.eyebrow`). A screen whose subject is its content — a member, a weekend, an invite
+code — puts a short title in the bar instead ("Mitglied", "Wochenende", "Einladung") and has no large title; a report
+has its reason as the large title (`orgaReport.reason`) under the eyebrow "Meldung · offen". Under the head the content
+stacks in `lg` gaps.
+Groups (`OrgaCoreGroup`, `OrgaContentGroup`): a mono eyebrow label with its count at the end, one row group (`fill`
+with a hairline edge, inset hairlines between the rows) and a caption under it (`caption`, `inkMuted`). Rows: a row
+high, a face or an icon in `inkFaint` on the left, the name in Geist (no serif italic), the sub line in mono `inkFaint`,
+counts and marks at the end, the ghost chevron where a row leads somewhere; an ended or banned row is dimmed. Badges
+(`OrgaCoreBadge`, `OrgaContentBadge`) are mono uppercase marks: what is live or wants attention (Gastgeberin, aktiv) on
+`accentSoft`, a ban on `errorSoft` in `error`, every other a hairline ring; the word is the badge, never colour alone.
+Actions: no orange. One ink pill per screen is the main action, a secondary one is a quiet pill, and a destructive one
+stands alone at the foot as a text button in `error` with its sentence under it. The confirmations (Widerrufen,
+Beenden, the ban) are Libellus' `UiConfirm`: the question in the serif, the action in `error`, "Abbrechen" (quiet)
+under it; the scrim, Escape and the system Back cancel.
+States: loading is row-high placeholders in the skeleton wave (`<screen>.loading`); a failed load shows the sentence
+in a banner and "Erneut laden" (secondary pill), `<screen>.loadError` and `<screen>.retry`. Geburtstage, Wochenenden
+and Einladungen are the "Orga (content)" screens; the Übersicht links to them.
 
 ### Orga-Tab  (web: `components/shell/ShellTabBar.vue`, `middleware/auth.global.ts`, `stores/orga.ts`)
 Purpose: the 4th tab, for admins only, and the guard on `/orga/**`.
@@ -1096,59 +1113,74 @@ opens a host conversation); the counts: `web/tests/admin.test.ts`
 
 ### Mitglieder  (web: `app/pages/orga/mitglieder/index.vue`, `[id].vue`, `components/orga/core/CoreBanSheet.vue`)
 Purpose: find a member, see what only the Orga sees, write to her (host), ban and unban (#25).
-List: a search field ("Suchen"; name, address, city; asks a quarter second after the last keystroke) and a segmented
-choice Alle · Unvollständig · Orga · Gesperrt (a radio group; the arrow keys move). The choice is in the address
+Frame (layout C, `docs/design-sketches/orga`): `OrgaCoreScreen` as under "Orga (core)": the round glass back button
+(→ `/orga`), the large title "Mitglieder"; while everybody is shown and nothing is searched, the mono eyebrow
+"<n> im Kreis" over the title (`orga.eyebrow`).
+List: the round search (the layer's quiet pill with the search mark in `inkFaint`: "Suchen"; name, address, city; asks
+a quarter second after the last keystroke) and under it the filters as `UiSegmented` Alle · Unvollständig · Orga ·
+Gesperrt (a radio group; the arrow keys move). The choice is in the address
 (`?ansicht=unvollstaendig|orga|gesperrt`; `?ansicht=neu` is "Alle" joined in the last seven days, labelled "Neu diese
-Woche", with "Alle" under it to leave). One card of rows, by name: face, name in Lora (an admin without a name: her
-address, upright), city (or her address), and on the right: "Gastgeberin" (`accentSoft`) or "Orga", "verborgen"
-(an admin who hid her profile from members), "gesperrt"
-(`errorSoft`) or "unvollständig". Under the card "<n> Mitglieder"; with a search "Treffer" and the count above.
-"Alle" is everybody not banned. Empty: "Niemand passt zu „…“." / "Niemand ist gesperrt." / "Alle haben ihr Profil
-fertig." / "Diese Woche ist niemand dazugekommen.". A banned row is dimmed. A row → `/orga/mitglieder/<id>`.
-Member (back → the list): a card with her face (56; greyed when banned), name, "<Alter> · <Stadt>" or "Profil
-unvollständig", the badges ("verborgen" as in the list). Then:
-- banned: "Sperre": Gesperrt seit (date, lock in `error`), Von (who), Grund (if given), "Sperre aufheben" (accent);
-  note "Mit <address> kann sich niemand neu anmelden, solange die Sperre gilt." "Sperre aufheben" → `unban` (the row
-  reads "Sperre wird aufgehoben" meanwhile) → the page shows her unbanned; she may sign in again, is back on the map
-  and in the inboxes. Refused: the sentence under the card.
-- not banned, for the host only and only for a complete member who is not herself: "Kontakt": "Nachricht schreiben"
-  and, on her birthday, "Zum Geburtstag gratulieren" → as "Gratulieren" on the Übersicht (`/friends/<id>`)
-- "Konto": E-Mail (her address), Mitglied seit, Einladung (code, its label), Geburtstag (full date or "fehlt"), Rolle
-  ("Mitglied", "Orga", "Orga · Gastgeberin"), Meldungen über sie ("keine", "2", "2, 1 offen"; with reports →
-  `/orga/meldungen?mitglied=<id>`); note "Geburtstag und E-Mail sieht nur die Orga."
-- "Wochenenden" (count): her weekends, newest first, each a row (calendar icon, title, "1.–3. Mai 2026", "· beendet"
-  for a retired one) with "Entfernen" (`error`, trailing; aria-label „<Titel>“ entfernen) → `admin.removeMemberWeekend`
-  (waits; the row dims meanwhile; her last one may go, a weekend is not required) → the page is read again. None:
-  "Noch bei keinem Wochenende" (muted). "+ Wochenende hinzufügen" (accent) opens the choice in the same card: "Welches
-  Wochenende?", the active weekends she does not have (as `admin.weekends()` orders them: upcoming soonest first,
-  then past), each "+ <Titel>" with its dates → `admin.addMemberWeekend` (waits) → the choice closes, the list shows
-  it; "Abbrechen" closes it; all of them hers: "Sie ist schon bei allen Wochenenden eingetragen." Note under the card:
-  "Kommen über ihren Einladungscode. Was du hier änderst, steht im Protokoll." Refused (e.g. "Dieses Wochenende gibt es
-  nicht mehr.", "Das kann nur die Orga."): the sentence under the card. The host: the one row "Bei allen Wochenenden
-  dabei, als Gastgeberin", no add, no remove.
-- "Profil": "Es fehlen noch: Geburtsdatum, Wohnort, …." while she is in the wizard; her profile in the Kacheln
+Woche" with its count in the group's eyebrow, and a quiet pill "Alle" under the list to leave). One row group, by
+name: face (`sm`), name in Geist (an admin without a name: her address), city in mono `inkFaint` (or her address), and
+on the right, stacked, the marks: "Gastgeberin" (`accentSoft`) or "Orga", "verborgen" (an admin who hid her profile
+from members), "gesperrt" (`errorSoft`) or "unvollständig" (a hairline ring). With a search the group's eyebrow reads
+"Treffer" with the count; the count note under the list is gone (the eyebrow over the title says it).
+"Alle" is everybody not banned. Empty (centred, `inkMuted`): "Niemand passt zu „…“." / "Niemand ist gesperrt." / "Alle
+haben ihr Profil fertig." / "Diese Woche ist niemand dazugekommen.". A banned row is dimmed. Loading: six row-high
+placeholders in the skeleton wave. A row → `/orga/mitglieder/<id>`.
+Member (frame: the bar's short title "Mitglied" and the back button → the list; no large title): the head as in the
+profile — her face (`xl`; greyed when banned), her name in the serif (an address, if she has no name), mono `inkFaint`
+"<Alter> · <Stadt>" or "Profil unvollständig", the badges ("verborgen" as in the list) under it. Then:
+- not banned, for the host only and only for a complete member who is not herself: two quiet pills side by side under
+  the head, "Nachricht" (the chat mark) and, on her birthday, "Gratulieren" (the cake; for a screen reader "Zum
+  Geburtstag gratulieren") → as "Gratulieren" on the Übersicht (`/friends/<id>`); refused: the sentence under the pills
+  in `error`. (The group "Kontakt" with "Nachricht schreiben" is gone.)
+- banned: the group "Sperre": Gesperrt seit (date, the lock), Von (who), Grund (if given, in mono under its
+  label), "Sperre aufheben" (a row in ink, the open lock; the row reads "Sperre wird aufgehoben" meanwhile); caption
+  "Mit <address> kann sich niemand neu anmelden, solange die Sperre gilt." "Sperre aufheben" → `unban` → the page shows
+  her unbanned; she may sign in again, is back on the map and in the inboxes. Refused: the sentence under the group in
+  `error`.
+- "Konto": a row group: E-Mail (her address in mono under the label), Mitglied seit, Einladung (code in mono, its label
+  under it), Geburtstag (full date or "fehlt"), Rolle ("Mitglied", "Orga", "Orga · Gastgeberin"), Meldungen über sie
+  ("keine", "2", "2, 1 offen"; with reports → `/orga/meldungen?mitglied=<id>`, with the chevron); caption "Geburtstag
+  und E-Mail sieht nur die Orga."
+- "Wochenenden" (count): her weekends, newest first, a row group, each a row (calendar mark, title, "1.–3. Mai 2026" in
+  mono, "· beendet" for a retired one) with "Entfernen" (a text button in `error`, trailing; aria-label „<Titel>“
+  entfernen) → `admin.removeMemberWeekend` (waits; the row dims meanwhile; her last one may go, a weekend is not
+  required) → the page is read again. None: "Noch bei keinem Wochenende" (muted). "+ Wochenende hinzufügen" (the last
+  row, in ink) opens the choice in the same group: "Welches Wochenende?", the active weekends she does not have (as
+  `admin.weekends()` orders them: upcoming soonest first, then past), each "+ <Titel>" with its dates in mono →
+  `admin.addMemberWeekend` (waits) → the choice closes, the list shows it; "Abbrechen" (a row in ink) closes it; all of
+  them hers: "Sie ist schon bei allen Wochenenden eingetragen." Caption under the group: "Kommen über ihren
+  Einladungscode. Was du hier änderst, steht im Protokoll." Refused (e.g. "Dieses Wochenende gibt es nicht mehr.", "Das
+  kann nur die Orga."): the sentence under the group in `error`. The host: the one row "Bei allen Wochenenden dabei,
+  als Gastgeberin", no count, no caption, no add, no remove.
+- "Profil" (eyebrow): "Es fehlen noch: Geburtsdatum, Wohnort, …." while she is in the wizard; her profile in the Kacheln
   (`ProfileBody`: Lieblingsgenres, Nicht meins, Top 3, "Mehr über dich" and Über mich, with "Online" — her Instagram
-  and Goodreads/READO — as the Orga sees every field; her weekends stand in their own group above),
-  dimmed when banned; nothing filled in: "Sie hat noch nichts von ihrem Profil ausgefüllt."
-- at the foot, alone, in `error`: "<Vorname> sperren", under it "Sperrt das Konto und die E-Mail-Adresse. Lässt sich
-  jederzeit aufheben."
-The ban question (a card at the bottom over the dim, like the block question): the lock on `errorSoft`, "<Vorname>
-sperren?", "Ihr Konto wird gesperrt: <Vorname> kann sich nicht mehr anmelden und verschwindet von der Karte und aus
-allen Inboxen. Ihre Daten bleiben erhalten.", "Ihre Adresse <address> wird für neue Anmeldungen blockiert.", "Du kannst
-die Sperre jederzeit aufheben.", the field "Grund (freiwillig)" (hint "Nur die Orga sieht ihn. Höchstens 500
-Zeichen."), "Abbrechen" (secondary) and "Sperren" (`error`, busy while sent). Esc, a tap on the dim or "Abbrechen"
-close it. "Sperren" waits for the database: banned → the card closes, the page shows the ban. Refused: the sentence in
-a banner in the card, the card stays: "Du kannst dich nicht selbst sperren." · "Die Gastgeberin kann nicht gesperrt
-werden." · "Die letzte Organisatorin kann nicht gesperrt werden." · "Der Grund darf höchstens 500 Zeichen lang sein."
-(The button is offered for everybody; the database decides.) Rises and leaves as the safety sheet (docs/MOTION.md, Sheet; Reduce Motion: at once).
+  and Goodreads/READO — as the Orga sees every field; her weekends stand in their own group above), dimmed when
+  banned; nothing filled in: "Sie hat noch nichts von ihrem Profil ausgefüllt."
+- at the foot, alone, a text button in `error`: "<Vorname> sperren", under it "Sperrt das Konto und die
+  E-Mail-Adresse. Lässt sich jederzeit aufheben."
+The ban question (Libellus' `UiConfirm`, a card at the bottom over the scrim, like the block question): "<Vorname>
+sperren?" in the serif, "Ihr Konto wird gesperrt: <Vorname> kann sich nicht mehr anmelden und verschwindet von der
+Karte und aus allen Inboxen. Ihre Daten bleiben erhalten.", "Ihre Adresse <address> wird für neue Anmeldungen
+blockiert.", "Du kannst die Sperre jederzeit aufheben." (`inkFaint`), and in UiConfirm's default slot the layer's
+field `UiField` "Grund (freiwillig)" (hint "Nur die Orga sieht ihn. Höchstens 500 Zeichen."); then "Sperren" (`error`,
+busy while sent) and "Abbrechen" (quiet) under it. Esc, the scrim, the system Back or "Abbrechen" close it. "Sperren"
+waits for the database: banned → the dialog closes, the page shows the ban. Refused: the sentence in `error` inside the
+dialog, which stays: "Du kannst dich nicht selbst sperren." · "Die Gastgeberin kann nicht gesperrt werden." · "Die
+letzte Organisatorin kann nicht gesperrt werden." · "Der Grund darf höchstens 500 Zeichen lang sein." (The button is
+offered for everybody; the database decides.) Rises and leaves as every `UiConfirm` (Reduce Motion: at once).
 What a ban does (database): signed out everywhere, every request with her old token refused, invisible to everyone at
 once (map, sheet, inbox, chats), her address refused at sign-up; nothing is deleted. Her next screen signs her out
 (see Orga-Tab), a new code is refused at "Verify" with "Dein Konto ist gesperrt. Wende dich bitte an die Organisatorin."
-IDs: `orgaMembers.screen` (`data-status`, `data-view`), `orgaMembers.search`, `orgaMembers.filter`,
+IDs: `shell.back`, `shell.title`, `orga.eyebrow` (the frame); `orgaMembers.screen` (`data-status`, `data-view`),
+`orgaMembers.search`, `orgaMembers.filter`,
 `orgaMembers.filter.all|incomplete|admin|banned`, `orgaMembers.list`, `orgaMembers.row` (`data-member-id`),
 `orgaMembers.name`, `orgaMembers.badgeHost`, `orgaMembers.badgeAdmin`, `orgaMembers.badgeBanned`,
 `orgaMembers.badgeIncomplete`, `orgaMembers.badgeHidden`, `orgaMembers.empty`, `orgaMembers.showAll`, `orgaMembers.loading`,
-`orgaMembers.loadError`, `orgaMembers.retry`; `orgaMember.screen` (`data-status`), `orgaMember.name`,
+`orgaMembers.loadError`, `orgaMembers.retry`; `orgaMember.screen` (`data-status`), `orgaMember.loading`,
+`orgaMember.loadError`, `orgaMember.retry`, `orgaMember.name`,
 `orgaMember.meta`, `orgaMember.badgeHost`, `orgaMember.badgeHidden`, `orgaMember.badgeBanned`, `orgaMember.ban`, `orgaMember.bannedAt`,
 `orgaMember.bannedBy`, `orgaMember.banReason`, `orgaMember.unban`, `orgaMember.unbanError`, `orgaMember.write`,
 `orgaMember.congratulate`, `orgaMember.writeError`, `orgaMember.account`, `orgaMember.email`, `orgaMember.joined`,
@@ -1156,8 +1188,9 @@ IDs: `orgaMembers.screen` (`data-status`, `data-view`), `orgaMembers.search`, `o
 `orgaMember.weekends` (the group), `orgaMember.weekend` (`data-weekend`), `orgaMember.weekendRemove`,
 `orgaMember.weekendsNone`, `orgaMember.weekendsHost`, `orgaMember.weekendAdd`, `orgaMember.weekendPick`,
 `orgaMember.weekendOption` (`data-weekend`), `orgaMember.weekendAllAdded`, `orgaMember.weekendCancel`,
-`orgaMember.weekendError`, `orgaMember.profile`, `orgaMember.missing`, `orgaMember.banStart`; `orgaBan.sheet`, `orgaBan.title`,
-`orgaBan.account`, `orgaBan.email`, `orgaBan.reason`, `orgaBan.error`, `orgaBan.cancel`, `orgaBan.confirm`
+`orgaMember.weekendError`, `orgaMember.profile`, `orgaMember.missing`, `orgaMember.banStart`; `orgaBan` (the dialog;
+was `orgaBan.sheet`), `orgaBan.title`, `orgaBan.account`, `orgaBan.email`, `orgaBan.reason`, `orgaBan.error`,
+`orgaBan.cancel`, `orgaBan.confirm`
 Flow: `web/e2e/orga-core.spec.ts` (a fixture member banned: gone from another member's map, signed out on her phone,
 her code refused, her address blocked; unbanned: all back); search and filters, herself and the host refused:
 `web/tests/admin.test.ts`;
@@ -1167,30 +1200,42 @@ host's line)
 
 ### Meldungen  (web: `app/pages/orga/meldungen/index.vue`, `[id].vue`)
 Purpose: the reports queue and one report (#26). The chat behind a report stays private, also for the Orga.
-List: segmented Offen · Erledigt with their counts (in the address: `?status=erledigt`). One card of rows, newest
-first: the reported member's face and name in Lora, when ("heute", "gestern", "1. Okt."), and "<Grund> · von
-<Vorname>" ("von anonym" once the reporter deleted her account); done ones "Erledigt von <Vorname>, <wann>". Under
-the card: "Den Chat dahinter kann niemand lesen, auch die Orga nicht." `?mitglied=<id>` (from her member page)
-narrows it to her, with "Meldungen über <Name>" and "Alle Meldungen zeigen". Empty: "Nichts offen" / "Wenn ein
-Mitglied jemanden meldet, steht es hier." · "Noch nichts erledigt" / "Erledigte Meldungen bleiben hier stehen, mit
-Namen und Datum." A row → `/orga/meldungen/<id>`.
-Report (back → the list): the reported member (face, name, "gesperrt" when she is) and "Profil ansehen" →
-`/orga/mitglieder/<id>`, note "Erste Meldung über <Vorname>" / "<n> Meldungen über <Vorname>"; when done, "Ergebnis":
-"Erledigt", "von <Name> · heute, 15:41" (and "<Vorname> ist gesperrt. Ihre Daten bleiben erhalten." if she is);
-"Meldung": Grund, Gemeldet von (her full name, or "anonym" with "Die Melderin hat ihr Konto gelöscht."), Zeitpunkt;
-"Notiz": her note (or "Ohne Notiz."), then the lock and "Aus einem Chat gemeldet" + "Der Chat bleibt privat. Niemand
-kann ihn öffnen, auch die Orga nicht." (or "Über das Profil gemeldet" + "Die Orga sieht nur den Grund und die Notiz.").
-Open: "Erledigt" (primary) with "Wird mit deinem Namen und dem Datum abgelegt." → optimistic: the Ergebnis with her
-name (or her address without a profile) and now shows at once, the button goes; refused → back, the sentence in a
-banner. Then "Nachricht an <Vorname>" (tertiary, host only, not for a banned member) → her conversation or `hostOpen`
-→ `/friends/<id>`; "<Vorname> sperren" (`error`, not when she is banned) → the ban question (above). A ban does not
-close the report.
-IDs: `orgaReports.screen` (`data-status`, `data-segment`), `orgaReports.segment`, `orgaReports.segment.open|resolved`,
+Frame (layout C, `docs/design-sketches/orga`): `OrgaCoreScreen` as under "Orga (core)": the round glass back button
+(→ `/orga`), the large title "Meldungen".
+List: `UiSegmented` Offen · Erledigt with their counts after the word in mono `inkFaint` (in the address:
+`?status=erledigt`). One row group, newest first: the reported member's face (`sm`) and name in Geist, under it in mono
+`inkFaint` "<Grund> · von <Vorname>" ("von anonym" once the reporter deleted her account) — done ones "Erledigt von
+<Vorname>, <wann>" — and at the end when, in mono ("heute", "gestern", "1. Okt."), then the chevron. Under the group
+the caption: "Den Chat dahinter kann niemand lesen, auch die Orga nicht." `?mitglied=<id>` (from her member page)
+narrows it to her, with "Meldungen über <Name>" and "Alle Meldungen zeigen" (a small quiet pill). Empty (centred):
+"Nichts offen" / "Wenn ein Mitglied jemanden meldet, steht es hier." · "Noch nichts erledigt" / "Erledigte Meldungen
+bleiben hier stehen, mit Namen und Datum." Loading: three row-high placeholders in the skeleton wave. A row →
+`/orga/meldungen/<id>`.
+Report (frame: the back button → the list; the mono eyebrow "Meldung · offen" or "Meldung · erledigt" (`orga.eyebrow`)
+over the reason as the large title, `orgaReport.reason`; the separate "Grund" row is gone). Then:
+- the reported member, one row in its own group: her face (`sm`, greyed when banned), her name, mono `inkFaint` "Erste
+  Meldung über <Vorname>" / "<n> Meldungen über <Vorname>", the "gesperrt" mark (`errorSoft`) when she is; the whole row
+  → `/orga/mitglieder/<id>` (the row "Profil ansehen" is gone, `orgaReport.viewProfile` is the row)
+- when done, the group "Ergebnis": one row with a check, "von <Name> · heute, 15:41" (and under the group "<Vorname> ist
+  gesperrt. Ihre Daten bleiben erhalten." if she is)
+- the facts, a group without a label: Gemeldet von (her full name, or "anonym" with "Die Melderin hat ihr Konto
+  gelöscht." under the label), Zeitpunkt, and Wo: "Aus einem Chat gemeldet" or "Über das Profil gemeldet"
+- "Notiz" (eyebrow): her note as a quote in the serif (or "Ohne Notiz." plain, `inkMuted`), under it the plain line
+  "Der Chat bleibt privat. Niemand kann ihn öffnen, auch die Orga nicht." (or, for a report from a profile, "Die Orga
+  sieht nur den Grund und die Notiz."); the lock mark is gone.
+Open: "Erledigt" (the ink pill, full width) with "Wird mit deinem Namen und dem Datum abgelegt." under it → optimistic:
+the Ergebnis with her name (or her address without a profile) and now shows at once, the button goes; refused → back,
+the sentence in a banner. Then "Nachricht an <Vorname>" (quiet pill, host only, not for a banned member) → her
+conversation or `hostOpen` → `/friends/<id>`; "<Vorname> sperren" (a text button in `error` at the foot, not when she is
+banned) → the ban question (see Mitglieder, `UiConfirm`). A ban does not close the report.
+IDs: `shell.back`, `shell.title`, `orga.eyebrow` (the frame); `orgaReports.screen` (`data-status`, `data-segment`),
+`orgaReports.segment`, `orgaReports.segment.open|resolved`,
 `orgaReports.about`, `orgaReports.showAll`, `orgaReports.list`, `orgaReports.row` (`data-report-id`),
 `orgaReports.name`, `orgaReports.when`, `orgaReports.sub`, `orgaReports.empty`, `orgaReports.loading`,
 `orgaReports.loadError`, `orgaReports.retry`; `orgaReport.screen` (`data-status`, `data-resolved`),
+`orgaReport.loading`, `orgaReport.loadError`, `orgaReport.retry`,
 `orgaReport.reported`, `orgaReport.bannedBadge`, `orgaReport.viewProfile`, `orgaReport.result`,
-`orgaReport.resolved`, `orgaReport.reason`, `orgaReport.reporter`, `orgaReport.at`, `orgaReport.note`,
+`orgaReport.resolved`, `orgaReport.reason` (the large title), `orgaReport.reporter`, `orgaReport.at`, `orgaReport.note`,
 `orgaReport.origin`, `orgaReport.originTitle`, `orgaReport.privacy`, `orgaReport.resolve`, `orgaReport.resolveError`,
 `orgaReport.write`, `orgaReport.writeError`, `orgaReport.ban`
 Flow: `web/e2e/orga-core.spec.ts` (a report from a chat shows no message of it; a deleted reporter reads "anonym";
@@ -1199,21 +1244,26 @@ Flow: `web/e2e/orga-core.spec.ts` (a report from a chat shows no message of it; 
 
 ### Protokoll  (web: `app/pages/orga/protokoll.vue`)
 Purpose: what the Orga changed (#26). The database writes each line; reading is not logged; no member's words in it.
-Content: newest first, grouped by month ("Oktober 2026"), each line an icon and "<Vorname> <was>" (her first name in
-Lora, else her address, else "Jemand") with "heute, 15:41" under it (`LOG_ACTIONS`): `weekend_created` hat „…“
-angelegt · `weekend_updated` hat „…“ bearbeitet · `weekend_retired` hat „…“ ausgeblendet · `weekend_restored` hat „…“
-wieder eingeblendet · `invite_created` hat den Code … erstellt · `invite_revoked` hat den Code … widerrufen ·
-`member_banned` hat … gesperrt (with "· Grund: …") · `member_unbanned` hat die Sperre von … aufgehoben ·
-`report_resolved` hat eine Meldung über … als erledigt markiert · `profile_hidden` hat sich für Mitglieder
-ausgeblendet (eye crossed out) · `profile_shown` ist für Mitglieder wieder sichtbar (eye) · `member_weekend_added` hat
-<Name> zu „<Wochenende>“ hinzugefügt · `member_weekend_removed` hat <Name> aus „<Wochenende>“ entfernt (calendar; the
-weekend's title as it was, from the line's detail). The target as it was named then; gone: "ein
-gelöschtes Mitglied". A ban or unban line, a hide or show line and a weekend line → the member, a resolved report →
-the report. 50 lines a page; "Ältere
-laden" while a full page came back (the page before the oldest line). Under it: "Hier steht, was die Orga tut. Was
-Mitglieder einander schreiben, steht nie darin." Empty: "Noch nichts eingetragen" / "Sobald die Orga etwas ändert,
-steht es hier."
-IDs: `orgaLog.screen` (`data-status`), `orgaLog.list`, `orgaLog.month`, `orgaLog.entry` (`data-action`),
+Frame (layout C, `docs/design-sketches/orga`): `OrgaCoreScreen` as under "Orga (core)": the round glass back button
+(→ `/orga`), the large title "Protokoll".
+Content: newest first, a quiet timeline grouped by day: each day a section (`orgaLog.month`) under a mono eyebrow
+("heute · 7. Okt.", "gestern · 6. Okt.", "3. Okt.", with the year when it is not this one). Each line has the time in
+mono `inkFaint` on the left ("15:41", all `orgaLog.when` holds) and the sentence on the right, "<Vorname> <was>" (her
+first name in medium Geist, else her address, else "Jemand"; no icons), a hairline between the lines (`LOG_ACTIONS`):
+`weekend_created` hat „…“ angelegt · `weekend_updated` hat „…“ bearbeitet · `weekend_retired` hat „…“ ausgeblendet ·
+`weekend_restored` hat „…“ wieder eingeblendet · `invite_created` hat den Code … erstellt · `invite_revoked` hat den
+Code … widerrufen · `member_banned` hat … gesperrt (with "· Grund: …", in mono `inkFaint` under the sentence) ·
+`member_unbanned` hat die Sperre von … aufgehoben · `report_resolved` hat eine Meldung über … als erledigt markiert ·
+`profile_hidden` hat sich für Mitglieder ausgeblendet · `profile_shown` ist für Mitglieder wieder sichtbar ·
+`member_weekend_added` hat <Name> zu „<Wochenende>“ hinzugefügt · `member_weekend_removed` hat <Name> aus
+„<Wochenende>“ entfernt (the weekend's title as it was, from the line's detail). The target as it was named then; gone:
+"ein gelöschtes Mitglied". A ban or unban line, a hide or show line and a weekend line → the member, a resolved report →
+the report (the whole line is the link). 50 lines a page; "Ältere laden" (secondary pill) while a full page came back
+(the page before the oldest line). Under it: "Hier steht, was die Orga tut. Was Mitglieder einander schreiben, steht nie
+darin." Empty (centred): "Noch nichts eingetragen" / "Sobald die Orga etwas ändert, steht es hier." Loading: five
+row-high placeholders in the skeleton wave.
+IDs: `shell.back`, `shell.title` (the frame); `orgaLog.screen` (`data-status`), `orgaLog.list`, `orgaLog.month` (a day),
+`orgaLog.entry` (`data-action`),
 `orgaLog.text`, `orgaLog.when`, `orgaLog.more`, `orgaLog.moreError`, `orgaLog.caption`, `orgaLog.empty`,
 `orgaLog.loading`, `orgaLog.loadError`, `orgaLog.retry`
 Flow: `web/e2e/orga-core.spec.ts` (the ban with its reason, the unban and the resolved report)
@@ -1644,28 +1694,40 @@ Deviations from the prototype (`proto-c/screens/assistent`), on purpose:
 ## Orga · Inhalte (M5; #23, #24)
 
 The admins' 4th tab "Orga" (SPEC.md §4.6), its content sections: Geburtstage, Wochenenden, Einladungen. Built as
-the Orga prototype's variant C "Liste" (`fabkho/proto-orga`): grouped rows on one card per group like
-Einstellungen, the quiet section label with a trailing count, a chevron where a row leads somewhere. Every screen is
-pushed from the Übersicht (`/orga`, back chevron "Zurück zur Orga") and draws the tab bar. Every call is an admin
-function (`createAdmin`); the database refuses anyone else ("Das kann nur die Orga."), the route guard is the
-Übersicht's. Loading: static blocks, no shimmer; a failed load: the data layer's sentence as a banner and "Noch
-einmal versuchen". Rows: `ContentGroup` + `ContentRow` (`components/orga/content/`).
+the Orga prototype's variant C "Liste" (`fabkho/proto-orga`) and drawn in layout C (`docs/design-sketches/orga`) with the
+frame described under "Orga (core)" (`OrgaCoreScreen`): grouped rows on one row group each, the mono eyebrow label with
+its count at the end, the caption under it, the ghost chevron where a row leads somewhere. Every screen is pushed from
+the Übersicht (`/orga`, the round glass back button "Zurück zur Orga", a button: `shell.back`) and draws the tab bar.
+Every call is an admin function (`createAdmin`); the database refuses anyone else ("Das kann nur die Orga."), the route
+guard is the Übersicht's. Loading: row-high placeholders in the skeleton wave (`<screen>.loading`); a failed list or detail load:
+the data layer's sentence as a banner and "Erneut laden" (secondary pill), `<screen>.loadError` and `<screen>.retry`
+(Geburtstage keeps its own `birthdays.error` banner and "Noch einmal versuchen", `birthdays.retry`). Rows:
+`ContentGroup` + `ContentRow` (`components/orga/content/`); marks: `ContentBadge` (mono uppercase: `live` on
+`accentSoft`, `ended` a hairline ring); the questions before Widerrufen and Beenden: `ContentConfirm` on `UiConfirm`.
 
 ### Geburtstage  (web: `app/pages/orga/geburtstage.vue`, `components/orga/content/ContentCalendar.vue`, `stores/orga-content.ts`)
 Purpose: who has her birthday soon, and the host's way to congratulate.
-States: loading · content · nothing until the month is over · error; the month view loads per month
+Frame (layout C, `docs/design-sketches/orga`): the round glass back button (→ `/orga`), the large title "Geburtstage".
+States: loading (three row-high placeholders in the skeleton wave, `birthdays.loading`) · content · nothing until the
+month is over · error (the sentence in a banner, "Noch einmal versuchen" as a secondary pill); the month view loads per
+month
 Content, in order:
-- "Heute": face (40), name in Lora italic, "Geburtstag, wird <age>"; for the host only a trailing "Gratulieren"
-- "Diese Woche" (the six days after today, count): face (32), name, "wird <age>", the day "Sa, 16. Mai"
+- "Heute" (mono eyebrow): a raised card per member (`surfaceRaised`, hairline edge): face (`md`), name in the serif,
+  "Geburtstag, wird <age>"; for the host only a small "Gratulieren" pill at the card's end: the one ink pill when a
+  single member has her birthday, secondary when several do, so the screen keeps one lit pill (without it, a ghost
+  chevron)
+- "Diese Woche" (the six days after today, count): a row group: face (`sm`), name in Geist, "wird <age>" in mono
+  `inkFaint`, the day "Sa, 16. Mai" in mono at the end
 - "Diesen Monat" (the rest of this month after that week, count): the same rows
-- none of the three: the cake, "Gerade keine Geburtstage", "In diesem Monat hat niemand mehr Geburtstag. Im
-  Kalender siehst du die nächsten."
-- "Monat": a card with "Oktober 2026", ‹ › (44 each, "Vorheriger Monat", "Nächster Monat"), Monday-first weeks
-  (MO … SO), each day with the first face of who has her birthday then (32, "+n" for more), today on `accentSoft`
-  with the face ringed in `accent`, days gone by faint; a month without any: "In diesem Monat hat niemand
-  Geburtstag." Each day is announced "16. Oktober 2026: Paula Neumann, Greta Hansen"
-- under it: "Nur die Orga sieht die Geburtstage. Die anderen sehen nur das Alter."; for an admin who is not the
-  host also "Gratulieren kann nur die Gastgeberin: sie schreibt aus ihrem eigenen Namen."
+- none of the three: "Gerade keine Geburtstage", "In diesem Monat hat niemand mehr Geburtstag. Im Kalender siehst du
+  die nächsten." (centred, no picture)
+- "Monat": a calendar without a card: the headline "Oktober 2026" (`headline`) with two round buttons ‹ › ("Vorheriger
+  Monat", "Nächster Monat"), the weekdays in mono eyebrows (MO … SO), Monday-first weeks with the day numbers in mono,
+  today an ink disc (`ink`, `onInk`), days gone by `inkFaint`; under a day the first face of who has her birthday then
+  (`xs`; "+n" for more, a small `accent` disc on it), faces of past days dimmed; a month without any: "In diesem Monat
+  hat niemand Geburtstag." Each day is announced "16. Oktober 2026: Paula Neumann, Greta Hansen"
+- under it, as the caption: "Nur die Orga sieht die Geburtstage. Die anderen sehen nur das Alter."; for an admin who is
+  not the host also "Gratulieren kann nur die Gastgeberin: sie schreibt aus ihrem eigenen Namen."
 Data: `admin.birthdays(today, max(today + 6, end of month))` for the rows, `admin.birthdays(first, last)` per
 shown month; `birthday` is the day inside the range (29 February on the 28th in a common year), `turning` the age.
 Actions → result: a row or a face → `/orga/mitglieder/<id>` · "Gratulieren" (host, `my_role().isHost`) →
@@ -1673,48 +1735,59 @@ Actions → result: a row or a face → `/orga/mitglieder/<id>` · "Gratulieren"
 with "Die Gastgeberin hat dieses Gespräch begonnen."; refused → the sentence as a banner over the lists ("Nur die
 Gastgeberin kann ein Gespräch ohne Verbindung beginnen.", "Diesem Mitglied kannst du gerade nicht schreiben.",
 "Vervollständige zuerst dein Profil, dann kannst du anderen schreiben.")
-IDs: `birthdays.screen` (`data-status`), `birthdays.today`, `birthdays.week`, `birthdays.later`, `birthdays.row`
+IDs: `shell.back`, `shell.title` (the frame); `birthdays.screen` (`data-status`), `birthdays.loading`,
+`birthdays.today`, `birthdays.week`, `birthdays.later`, `birthdays.row`
 (`data-member-id`, `data-date`), `birthdays.rowDate`, `birthdays.congratulate`, `birthdays.congratulateError`,
 `birthdays.empty`, `birthdays.month` (`data-month` `YYYY-MM`), `birthdays.monthTitle`, `birthdays.prevMonth`,
 `birthdays.nextMonth`, `birthdays.day` (`data-date`, `data-count`, `aria-current="date"` today),
-`birthdays.dayFace`, `birthdays.monthEmpty`, `birthdays.privacy`, `birthdays.hostOnly`, `birthdays.error`,
-`birthdays.retry`, `orga.rowLink`, `orga.groupCount`
+`birthdays.dayFace`, `birthdays.monthEmpty`, `birthdays.monthError`, `birthdays.privacy`, `birthdays.hostOnly`,
+`birthdays.error`, `birthdays.retry`, `orga.rowLink`, `orga.groupCount`
 Flow: `web/e2e/orga-content.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Wochenenden  (web: `app/pages/orga/wochenenden/index.vue`, `neu.vue`, `[id].vue`, `components/orga/content/ContentWeekendForm.vue`)
 Purpose: the retreat weekends (past ones too): create, edit, end, who went, and the shortcut to its invite code.
 Members get a weekend from its code (or from the Orga on their member page), never by picking it.
-List: "Kommend" (soonest first; always shown, with "+ Neues Wochenende" at its foot), "Vergangen" (newest first),
-"Beendet" (with "Beendete Wochenenden bleiben in den Profilen stehen, aber niemand wird mehr dazu eingetragen."),
-as `admin.weekends()` sorts them; each row: calendar icon (crossed out when ended), title in Lora italic,
-"14.–16. Juni 2026 · Schwarzwald", the attendee count trailing, chevron → `/orga/wochenenden/<id>`.
-Form (new and edit): Titel, Beginn and Ende side by side (the date picker as in the wizard; Ende's `min` is
-Beginn), Ort, each under a ruled field label; a new one also "Aktiv" (switch, on) with "Aktiv heißt: Du kannst
-Codes dafür erstellen und Mitglieder dazu eintragen. Beendet heißt: Wer es schon hat, behält es, aber niemand kommt
-mehr dazu."
-"Wochenende anlegen" (new) → `admin.saveWeekend` → the new weekend replaces the form (`replace`); "Speichern"
-(edit) → "Gespeichert." under the button.
+List (frame: the round glass back button → `/orga`, the large title "Wochenenden"): row groups "Kommend" (soonest first;
+always shown, with "+ Neues Wochenende" as its last row, in ink), "Vergangen" (newest first), "Beendet" (with the caption
+"Beendete Wochenenden bleiben in den Profilen stehen, aber niemand wird mehr dazu eingetragen."), as `admin.weekends()`
+sorts them, each with its count; each row: calendar mark in `inkFaint` (crossed out when ended), title in Geist,
+"14.–16. Juni 2026 · Schwarzwald" in mono `inkFaint` under it, the attendee count in mono at the end, ghost chevron →
+`/orga/wochenenden/<id>`; past and ended rows are set in `inkMuted`. Loading: three row-high placeholders in the skeleton wave.
+Form (new and edit; the new one has the back button → the list and the large title "Neues Wochenende"): the layer's
+`UiField` for Titel and Ort; Beginn and Ende side by side as the platform's date inputs flattened into fields (the whole
+field opens the picker), in mono, an empty one `inkFaint` (the platform still writes a date into it; Ende's `min` is
+Beginn); a new one also "Aktiv" as a switch row (`UiSwitchRow`, on) with "Aktiv heißt: Du kannst Codes dafür erstellen
+und Mitglieder dazu eintragen. Beendet heißt: Wer es schon hat, behält es, aber niemand kommt mehr dazu." under it.
+One ink pill at the foot, full width: "Wochenende anlegen" (new) → `admin.saveWeekend` → the new weekend replaces the form
+(`replace`); on a stored weekend "Speichern" only shows once something differs from it (title or place trimmed, the
+dates) → "Gespeichert." under the button.
 Edge cases (exact copy, under the field): empty title "Bitte gib einen Titel ein." · empty place "Bitte gib einen Ort
 ein." · no start "Bitte wähle den Beginn." · no end "Bitte wähle das Ende." · end before start "Das Wochenende kann
 nicht vor seinem Beginn enden." · 2–80 characters "Der Titel braucht 2 bis 80 Zeichen." / "Der Ort braucht 2 bis 80
 Zeichen." (checked on the device, the database's sentences; the database's refusal lands under the same field) ·
 gone "Dieses Wochenende gibt es nicht mehr."
-One weekend: the dates and "<n> Teilnehmerinnen", a "beendet" pill when ended; the form; for an active weekend one
-row "Einladung für dieses Wochenende" (ticket, accent) with "Wer sich mit dem Code anmeldet oder ihn im Profil
-einlöst, hat dieses Wochenende." → `/orga/einladungen/neu?wochenende=<id>` (Neuer Code with it preselected);
-"Teilnehmerinnen"
-(`admin.weekendAttendees`, count): face, name (or "Noch ohne Namen"), city, "unvollständig" for a member still in
-the wizard, chevron → `/orga/mitglieder/<id>`; none: "Noch hat niemand dieses Wochenende in ihrem Profil. Es kommt
-über seinen Einladungscode dazu." At the foot, alone: "Wochenende beenden" (`error`) with "Es bleibt in den Profilen
-stehen, aber niemand wird mehr dazu eingetragen." → the question „<Titel>“ beenden? / "Wer es schon in ihrem Profil
-hat, behält es. Neu eintragen kannst du niemanden mehr. Du kannst es jederzeit wieder aktivieren." / "Abbrechen" · "Beenden" (`error`);
-confirmed → optimistic (the row moves to "Beendet" at once, back with the sentence when refused), "Das Wochenende
-ist beendet." An ended weekend offers "Wieder aktivieren" (tertiary) → "Das Wochenende ist wieder aktiv."
-IDs: `weekends.screen`, `weekends.group.upcoming|past|retired`, `weekends.row` (`data-weekend-id`, `data-state`),
+One weekend (frame: the bar's short title "Wochenende", the back button → the list; no large title): over the form the
+mono eyebrow "14.–16. Juni 2026 · <n> Teilnehmerinnen" and, when ended, a "beendet" mark (hairline ring); the form; for an
+active weekend one row "Einladung für dieses Wochenende" (ticket, chevron) in its own group, with "Wer sich mit dem Code
+anmeldet oder ihn im Profil einlöst, hat dieses Wochenende." as its caption → `/orga/einladungen/neu?wochenende=<id>`
+(Neuer Code with it preselected); "Teilnehmerinnen" (`admin.weekendAttendees`, count): a row group: face (`sm`), name (or
+"Noch ohne Namen"), city in mono, "unvollständig" (mark) for a member still in the wizard, chevron →
+`/orga/mitglieder/<id>`; none: "Noch hat niemand dieses Wochenende in ihrem Profil. Es kommt über seinen Einladungscode
+dazu." At the foot, alone: "Wochenende beenden" (a text button in `error`) with "Es bleibt in den Profilen stehen,
+aber niemand wird mehr dazu eingetragen." under it → the question (`UiConfirm`) „<Titel>“ beenden? / "Wer es schon in
+ihrem Profil hat, behält es. Neu eintragen kannst du niemanden mehr. Du kannst es jederzeit wieder aktivieren." /
+"Beenden" (`error`) and "Abbrechen" (quiet; also the scrim, Escape, the system Back); confirmed → optimistic (the row
+moves to "Beendet" at once, back with the sentence when refused), "Das Wochenende ist beendet." An ended weekend offers
+"Wieder aktivieren" (quiet pill, with "Beendete Wochenenden bleiben in den Profilen stehen, aber niemand wird mehr dazu
+eingetragen." under it) → "Das Wochenende ist wieder aktiv."
+IDs: `shell.back`, `shell.title` (the frame; the weekend's bar title has no `shell.title`); `weekends.screen`,
+`weekends.loading`, `weekends.loadError`, `weekends.retry`, `weekends.group.upcoming|past|retired`, `weekends.row`
+(`data-weekend-id`, `data-state`),
 `weekends.rowCount`, `weekends.add`, `weekendNew.screen`, `weekendForm`, `weekendForm.title|start|end|location|active`,
 `weekendForm.titleError|startError|endError|locationError`, `weekendForm.error`, `weekendForm.save`,
-`weekendForm.saved`, `weekend.screen` (`data-active`), `weekend.summary`, `weekend.retiredBadge`,
+`weekendForm.saved`, `weekend.screen` (`data-active`), `weekend.loading`, `weekend.loadError`, `weekend.retry`,
+`weekend.summary`, `weekend.retiredBadge`,
 `weekend.inviteGroup`, `weekend.invite`, `weekend.attendees`, `weekend.attendee` (`data-member-id`),
 `weekend.attendeesEmpty`, `weekend.retire`,
 `weekend.retireConfirm` (+ `.cancel`, `.confirm`, `.error`), `weekend.restore`, `weekend.actionNote`,
@@ -1726,49 +1799,62 @@ Flow: `web/e2e/orga-content.spec.ts`; the shortcut in `web/e2e/invite-weekends.s
 Purpose: invite codes: make one for a weekend, show its QR code there, see who came in with it (and who redeemed it
 in her profile), revoke it. A code gives its weekend to whoever signs up with it or redeems it; a code without a
 weekend is the Orga's own (onboarding another admin): it admits and gives none, and cannot be redeemed.
-List: "Aktiv" (count, "+ Neuer Code" at its foot), "Nicht mehr nutzbar" (count, with "Widerrufene, abgelaufene und
-aufgebrauchte Codes bleiben stehen, damit du siehst, wer über sie dazugekommen ist."); each row: ticket icon, the
-code (tracked, semibold), its label (else the weekend's title, else "Ohne Bezeichnung"), trailing the state pill
-(aktiv on `accentSoft`; aufgebraucht · abgelaufen · widerrufen on `surfaceLow`) over a thin usage bar and "3 von
-20", chevron → `/orga/einladungen/<id>`. Announced "<code>, <label>, <state>, 3 von 20 Anmeldungen genutzt".
-Neuer Code: "Wer den Code hat, kommt in den Kreis." · Bezeichnung (optional) · Code (optional, upper-cased,
-placeholder "Wird erzeugt", "Leer lassen: Wir machen einen lesbaren Code aus Wochenende oder Bezeichnung, z. B.
-STILLE26.") · Wie oft nutzbar (− number + , 1 to 1000, default 20) · Gültig bis (optional date, from tomorrow; the
-end of that day in Germany) · Wochenende: the active weekends (upcoming soonest first, then past) and, last, the
-explicit "Ohne Wochenende (nur für die Orga)"; **preselected**: the weekend of `?wochenende=<id>` (from the weekend's
-page), else the first one offered; without any weekend only "Ohne Wochenende" is left. Until the weekends are there
-the field is disabled ("Wird geladen"). Hint under it: with a weekend "Wer sich mit dem Code anmeldet oder ihn im
-Profil einlöst, hat dieses Wochenende."; without "Ein Code ohne Wochenende gibt keins und lässt sich im Profil nicht
-einlösen. Für die Orga, z. B. eine neue Organisatorin."; no weekend exists "Noch kein Wochenende angelegt. Ein Code
-ohne Wochenende ist nur für die Orga gedacht." · "Der Code gilt sofort. …" ·
-"Code erstellen" → `admin.createInvite` → the code's screen replaces the form.
+List (frame: the round glass back button → `/orga`, the large title "Einladungen"): row groups "Aktiv" (count, "+ Neuer
+Code" as its last row, in ink) and "Nicht mehr nutzbar" (count, with the caption "Widerrufene, abgelaufene und
+aufgebrauchte Codes bleiben stehen, damit du siehst, wer über sie dazugekommen ist."); each row: ticket mark, the code
+in mono, letter-spaced, its label (else the weekend's title, else "Ohne Bezeichnung") in mono `inkFaint` under it, and
+at the end the state mark (aktiv on `accentSoft`; aufgebraucht · abgelaufen · widerrufen a hairline ring) over the
+usage: a 2px line (`ContentUsage`: the used part in `accent` while the code lives, `inkFaint` once it has ended) and
+"3/20" in mono; ghost chevron → `/orga/einladungen/<id>`; ended rows are set in `inkMuted`. Announced "<code>, <label>, <state>,
+3 von 20 Anmeldungen genutzt". Loading: three row-high placeholders in the skeleton wave.
+Neuer Code (frame: the back button → the list, the large title "Neuer Code", under it "Wer den Code hat, kommt in den
+Kreis." in `inkMuted`): the layer's `UiField` for Bezeichnung (optional) and Code (optional, upper-cased, in mono
+letter-spaced, placeholder "Wird erzeugt", hint "Leer lassen: Wir machen einen lesbaren Code aus Wochenende oder
+Bezeichnung, z. B. STILLE26.") · Wie oft nutzbar (the label, and at the end a stepper: round − and + buttons around
+the number, which stays a real input; 1 to 1000, default 20) · Gültig bis (optional date, a flattened native date input
+in mono, faint when empty, from tomorrow; the end of that day in Germany; hint "Optional. Leer: ohne Ablauf.") ·
+Wochenende: a row in a row group (calendar mark, the label, the select at the end) with the active weekends (upcoming
+soonest first, then past) and, last, the explicit "Ohne Wochenende (nur für die Orga)"; **preselected**: the weekend of
+`?wochenende=<id>` (from the weekend's page), else the first one offered; without any weekend only "Ohne Wochenende" is
+left. Until the weekends are there the field is disabled ("Wird geladen"). Hint under it: with a weekend "Wer sich mit
+dem Code anmeldet oder ihn im Profil einlöst, hat dieses Wochenende."; without "Ein Code ohne Wochenende gibt keins
+und lässt sich im Profil nicht einlösen. Für die Orga, z. B. eine neue Organisatorin."; no weekend exists "Noch kein
+Wochenende angelegt. Ein Code ohne Wochenende ist nur für die Orga gedacht." · "Code erstellen" (the one ink pill, full
+width, at the foot) → `admin.createInvite` → the code's screen replaces the form; under the button "Der Code gilt
+sofort. …".
 Edge cases (exact copy, under the field; device first, the database's sentences): "Ein Code hat 4 bis 32 Zeichen:
 Buchstaben, Ziffern und Bindestriche." · "Diesen Code gibt es schon. Bitte wähle einen anderen." (database only) ·
 "Ein Code gilt für 1 bis 1000 Anmeldungen." · "Das Ablaufdatum muss in der Zukunft liegen." · "Die Bezeichnung darf
 höchstens 80 Zeichen lang sein." · submitted before the weekends loaded (or they failed): "Das konnte nicht geladen
 werden. Bitte versuch es noch einmal." (banner; never a code without a weekend by accident)
-One code: a card with the QR code (inline SVG, `ink` on white, a quiet zone of two modules, error correction M) of
-`inviteLink(code, location.origin)` = `<origin>/sign-in?code=<CODE>`, the code large, the link without the scheme,
-the state pill; under it "Zeig den Code am Wochenende; wer ihn scannt, landet direkt bei der Anmeldung." (revoked:
-"Widerrufen am <Tag>. Wer sich damit anmelden will, wird abgewiesen."; the card fades). "Teilen" → the Web Share
-sheet with title "Einladung zu Bookretreats", text "Mit dem Code <CODE> kommst du in den Kreis:" and the link; no share
-sheet (or it fails) → the link is copied, "Link kopiert."; closing the sheet says nothing. "Code kopieren" →
-"Kopiert." Copying refused: "Kopieren hat nicht geklappt. Halte den Code gedrückt, um ihn zu markieren." (the code is
-`select-all`). "Einladung": the weekend (→ `/orga/wochenenden/<id>`; none: "Ohne Wochenende (nur für die Orga)",
-calendar crossed out), the label, "Genutzt" (bar, "0 von 3"),
-"Gültig bis" (the day, or "Kein Ablauf"), "Erstellt von" "<name or address>, <day>". "Damit dazugekommen" (count):
-face, name (or address), "seit <day>", "gesperrt"/"unvollständig" → `/orga/mitglieder/<id>`; none: "Noch niemand."
-"Im Profil eingelöst" (count; only when somebody did): face, name, "am <day>", "gesperrt" → the member; so every use
-of a code has a name.
-At the foot, alone, unless revoked: "Code widerrufen" (`error`), "Danach kann sich niemand mehr damit anmelden. Wer
-schon dabei ist, bleibt." → the question "<CODE> widerrufen?" / "Mit diesem Code kann sich dann niemand mehr
-anmelden. Wer schon dabei ist, bleibt im Kreis." / "Abbrechen" · "Widerrufen" (`error`) → `admin.revokeInvite`
-(waits; idempotent) → the state reads "widerrufen", "Der Code ist widerrufen." Signup refuses it from then on like an
-unknown code ("Diesen Einladungscode kennen wir nicht.").
-IDs: `invites.screen`, `invites.group.active|ended`, `invites.row` (`data-invite-id`, `data-code`, `data-state`),
+One code (frame: the bar's short title "Einladung", the back button → the list; no large title): a raised card
+(`surfaceRaised`, hairline edge) with the QR code (inline SVG, `ink` on white, a quiet zone of two modules, error
+correction M) of `inviteLink(code, location.origin)` = `<origin>/sign-in?code=<CODE>`, the code large in mono,
+letter-spaced, the state mark and the link without the scheme in mono under it; under the card "Zeig den Code am
+Wochenende; wer ihn scannt, landet direkt bei der Anmeldung." (revoked: "Widerrufen am <Tag>. Wer sich damit anmelden
+will, wird abgewiesen."; the card fades). Under it two pills side by side: "Teilen" (ink) → the Web Share sheet with
+title "Einladung zu Bookretreats", text "Mit dem Code <CODE> kommst du in den Kreis:" and the link; no share sheet (or
+it fails) → the link is copied, "Link kopiert."; closing the sheet says nothing. "Kopieren" (quiet; was "Code
+kopieren") → "Kopiert." Copying refused: "Kopieren hat nicht geklappt. Halte den Code gedrückt, um ihn zu markieren."
+(the code is `select-all`). Then a row group: "Wochenende" (→ `/orga/wochenenden/<id>`; none: "Ohne Wochenende (nur für
+die Orga)", muted), "Bezeichnung" (when it has one), "Genutzt" (the 2px line and "0/3" in mono; a screen reader
+gets "0 von 3" in `invite.usage`), "Gültig bis" (the day, or "Kein Ablauf"), "Erstellt von" "<name or address>, <day>".
+"Damit dazugekommen" (count): a row group: face, name (or address), "seit <day>", "gesperrt"/"unvollständig" (mark) →
+`/orga/mitglieder/<id>`; none: "Noch niemand." "Im Profil eingelöst" (count; only when somebody did): face, name, "am
+<day>", "gesperrt" → the member; so every use of a code has a name.
+At the foot, alone, unless revoked: "Code widerrufen" (a text button in `error`), under it "Danach kann sich niemand
+mehr damit anmelden. Wer schon dabei ist, bleibt." → the question (`UiConfirm`) "<CODE> widerrufen?" / "Mit diesem
+Code kann sich dann niemand mehr anmelden. Wer schon dabei ist, bleibt im Kreis." / "Widerrufen" (`error`) and
+"Abbrechen" (quiet; also the scrim, Escape, the system Back) → `admin.revokeInvite` (waits; idempotent) → the state
+reads "widerrufen", "Der Code ist widerrufen." Signup refuses it from then on like an unknown code ("Diesen
+Einladungscode kennen wir nicht.").
+IDs: `shell.back`, `shell.title` (the frame; the code's bar title has no `shell.title`); `invites.screen`,
+`invites.loading`, `invites.loadError`, `invites.retry`, `invites.group.active|ended`, `invites.row` (`data-invite-id`,
+`data-code`, `data-state`),
 `invites.rowState`, `invites.rowUsage`, `invites.add`, `inviteNew.screen`, `inviteNew.label|code|maxUses|
 maxUsesDown|maxUsesUp|expires|weekend|submit`, `inviteNew.labelError|codeError|maxUsesError|expiresError`,
-`inviteNew.error`, `invite.screen` (`data-state`), `invite.qr` (`data-payload` = the link, `data-modules`),
+`inviteNew.error`, `invite.screen` (`data-state`), `invite.loading`, `invite.loadError`, `invite.retry`,
+`invite.qr` (`data-payload` = the link, `data-modules`),
 `invite.qrPath`, `invite.code`, `invite.link`, `invite.state`, `invite.share`, `invite.copy`, `invite.feedback`,
 `invite.facts`, `invite.weekend`, `invite.label`, `invite.usage`, `invite.expires`, `invite.createdBy`,
 `invite.noWeekend`, `invite.joined`, `invite.joinedRow`, `invite.joinedEmpty`, `invite.redeemed`,
