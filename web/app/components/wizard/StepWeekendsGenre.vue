@@ -94,32 +94,28 @@ defineExpose<StepHandle>({ save })
 </script>
 
 <template>
-  <div class="flex flex-col gap-lg">
-    <ErrorBanner v-if="errors.form" data-testid="wizardWeekends.error">{{
-      errors.form
-    }}</ErrorBanner>
+  <div class="flex flex-col gap-xl">
+    <ErrorBanner v-if="errors.form" data-testid="wizardWeekends.error">{{ errors.form }}</ErrorBanner>
 
     <!-- Read-only: her weekends come from her invite code and the Orga (SPEC.md §4.2). -->
     <section class="flex flex-col gap-sm" aria-labelledby="wizard-weekends-label">
-      <FieldLabel id="wizard-weekends-label">{{ copy.weekendsGenre.weekendsLabel }}</FieldLabel>
+      <h2 id="wizard-weekends-label" class="eyebrow">{{ copy.weekendsGenre.weekendsLabel }}</h2>
       <p v-if="wizard.isHost" class="text-body text-ink-muted" data-testid="wizardWeekends.host">
         {{ copy.weekendsGenre.weekendsHost }}
       </p>
       <template v-else-if="myWeekends.length">
-        <ul class="flex flex-wrap gap-sm" data-testid="wizardWeekends.list">
+        <UiRowGroup as="ul" data-testid="wizardWeekends.list">
           <li
             v-for="weekend in myWeekends"
             :key="weekend.id"
-            class="max-w-full"
+            class="weekend-item"
             :aria-label="`${weekend.title}, ${when(weekend.startsOn)}`"
             data-testid="wizardWeekends.weekend"
           >
-            <AppChip selected class="max-w-full">
-              <span class="truncate">{{ weekend.title }}</span>
-            </AppChip>
+            <UiRow :label="weekend.title" icon="calendar" />
           </li>
-        </ul>
-        <p class="text-caption text-ink-faint" data-testid="wizardWeekends.source">
+        </UiRowGroup>
+        <p class="text-caption text-ink-muted" data-testid="wizardWeekends.source">
           {{ copy.weekendsGenre.weekendsSource }}
         </p>
       </template>
@@ -128,32 +124,26 @@ defineExpose<StepHandle>({ save })
       </p>
     </section>
 
-    <section class="flex flex-col gap-sm">
-      <FieldLabel id="wizard-genre-label">{{ copy.weekendsGenre.genreLabel }}</FieldLabel>
-      <div
-        class="flex flex-wrap gap-sm"
-        role="group"
-        aria-labelledby="wizard-genre-label"
-        aria-describedby="wizard-genre-hint"
-      >
-        <button
+    <!-- The genres: a choice of one to three; a fourth tap says the limit. -->
+    <section class="flex flex-col gap-ms">
+      <h2 id="wizard-genre-label" class="eyebrow">{{ copy.weekendsGenre.genreLabel }}</h2>
+      <div class="flex flex-wrap gap-sm" role="group" aria-labelledby="wizard-genre-label" aria-describedby="wizard-genre-hint">
+        <UiPill
           v-for="key in GENRES"
           :key="key"
-          type="button"
-          class="rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          :aria-pressed="genres.includes(key)"
+          :pressed="genres.includes(key)"
           :data-testid="`wizardWeekends.genre.${key}`"
           @click="toggleGenre(key)"
         >
-          <AppChip :selected="genres.includes(key)">{{ copy.genres[key] }}</AppChip>
-        </button>
+          {{ copy.genres[key] }}
+        </UiPill>
       </div>
-      <!-- One line for hint and refusal, like a TextField's: the error replaces the hint, and a fourth
+      <!-- One line for hint and refusal, like a field's: the error replaces the hint, and a fourth
            tap only says the limit again, in ink rather than red. -->
       <p
         v-if="errors.genres"
         id="wizard-genre-hint"
-        class="text-caption text-error"
+        class="text-footnote text-error"
         role="alert"
         data-testid="wizardWeekends.genreError"
       >
@@ -162,7 +152,7 @@ defineExpose<StepHandle>({ save })
       <p
         v-else
         id="wizard-genre-hint"
-        class="text-caption"
+        class="text-footnote"
         :class="limitReached ? 'text-ink' : 'text-ink-faint'"
         aria-live="polite"
         data-testid="wizardWeekends.genreHint"
@@ -170,20 +160,36 @@ defineExpose<StepHandle>({ save })
         {{ limitReached ? copy.weekendsGenre.genreLimit : copy.weekendsGenre.genreHint }}
       </p>
 
-      <div v-if="hasOther" class="mt-sm">
-        <TextField
-          id="wizard-genre-other"
-          v-model="genreOther"
-          :label="copy.weekendsGenre.otherLabel"
-          :placeholder="copy.weekendsGenre.otherPlaceholder"
-          :error="errors.genreOther"
-          error-testid="wizardWeekends.otherError"
-          :maxlength="GENRE_OTHER_MAX"
-          enterkeyhint="done"
-          data-testid="wizardWeekends.other"
-        />
-      </div>
+      <UiField
+        v-if="hasOther"
+        id="wizard-genre-other"
+        v-model="genreOther"
+        class="mt-sm"
+        :label="copy.weekendsGenre.otherLabel"
+        :placeholder="copy.weekendsGenre.otherPlaceholder"
+        :error="errors.genreOther"
+        error-testid="wizardWeekends.otherError"
+        :maxlength="GENRE_OTHER_MAX"
+        enterkeyhint="done"
+        data-testid="wizardWeekends.other"
+      />
     </section>
 
   </div>
 </template>
+
+<style scoped>
+/* Each row stands in a list item, so UiRow's own divider (row after row) is drawn here. */
+.weekend-item + .weekend-item {
+  position: relative;
+}
+.weekend-item + .weekend-item::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--spacing-inset);
+  height: var(--stroke-hairline);
+  background: var(--color-hairline-strong);
+  content: '';
+}
+</style>

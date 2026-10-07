@@ -130,8 +130,22 @@ export const wizardCopy = {
     titleLabel: (index: number) => `Buch ${index}, Titel`,
     authorLabel: (index: number) => `Buch ${index}, Autorin oder Autor`,
     topMissing: 'Trag mindestens ein Lieblingsbuch ein.',
-    /** The book search under a title field (BookTitleField.vue). */
+    /** The book search, a palette over the page (BookSearchPalette.vue). */
+    /** A filled book's way out of the list (the ✕ in its box). */
+    remove: (index: number) => `Buch ${index} entfernen`,
+    /** The book search: Libellus' palette over the page (BookSearchPalette.vue). */
     search: {
+      /** The palette's name for assistive tech. */
+      dialog: (index: number) => `Buch ${index} suchen`,
+      placeholder: 'Titel suchen',
+      cancel: 'Abbrechen',
+      clear: 'Eingabe löschen',
+      /** Before two characters are typed. */
+      empty: 'Tippe einen Titel, wir suchen das Buch dazu.',
+      /** The way to take what she typed as it is, next to the query. */
+      typed: (title: string) => `„${title}“ so eintragen`,
+      /** At the far end of the results. */
+      hint: 'Nichts dabei? Dann trag den Titel einfach so ein.',
       label: 'Vorschläge',
       searching: 'Suche passende Bücher …',
       none: 'Nichts gefunden. Du kannst den Titel einfach so eintragen.',
@@ -159,13 +173,17 @@ export const wizardCopy = {
     top_books: 'Lieblingsbuch eintragen',
   } satisfies Record<MissingField, string>,
 
+  /** The top of every step: her profile as it grows (WizardPreview). */
+  preview: {
+    label: 'So sehen dich die anderen',
+  },
+
   done: {
     title: 'Dein Profil steht',
+    /** Over her profile on the last screen. */
+    seen: 'So sehen dich die anderen.',
     lead: 'Die Karte ist jetzt für dich offen. Du siehst, wer sonst auf deinen Wochenenden war, und kannst die Ersten anschreiben.',
-    weekends: 'Wochenenden',
-    genres: 'Lieblingsgenres',
     toMap: 'Zur Karte',
-    ageCity: (age: number, city: string) => `${age} · ${city}`,
   },
 
   edit: {

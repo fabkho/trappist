@@ -162,10 +162,10 @@ defineExpose<StepHandle>({ save })
 </script>
 
 <template>
-  <div class="flex flex-col gap-md">
+  <div class="flex flex-col gap-lg">
     <ErrorBanner v-if="errors.form" data-testid="wizardAbout.error">{{ errors.form }}</ErrorBanner>
 
-    <TextField
+    <UiField
       id="wizard-name"
       v-model="name"
       :label="copy.about.nameLabel"
@@ -179,16 +179,18 @@ defineExpose<StepHandle>({ save })
       data-testid="wizardAbout.name"
     />
 
-    <TextField
+    <!-- The platform's own date picker (the wheel on iOS), drawn as a field. Under it: her age
+         once the date is whole, and always who sees what of it (SPEC.md §4.2, field 2). -->
+    <UiField
       id="wizard-birth-date"
       v-model="birthDate"
       type="date"
+      class="wizard-date"
       :min="range.earliest"
       :max="range.latest"
       :label="copy.about.birthDateLabel"
       :error="errors.birthDate"
-      :hint="age != null ? copy.about.age(age) : undefined"
-      :note="copy.about.birthDateNote"
+      :hint="age != null ? `${copy.about.age(age)} ${copy.about.birthDateNote}` : copy.about.birthDateNote"
       error-testid="wizardAbout.birthDateError"
       autocomplete="bday"
       enterkeyhint="next"
@@ -197,17 +199,11 @@ defineExpose<StepHandle>({ save })
     />
 
     <div ref="cityField" class="flex scroll-mt-md flex-col gap-xs">
-      <FieldLabel input-id="wizard-city">{{ copy.about.cityLabel }}</FieldLabel>
+      <label for="wizard-city" class="text-footnote text-ink-faint">{{ copy.about.cityLabel }}</label>
 
       <div class="relative">
-        <span
-          class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-input-h text-ink-faint"
-        >
-          <WizardIcon
-            :name="picked ? 'check' : 'search'"
-            :size="20"
-            :class="picked ? 'text-accent' : ''"
-          />
+        <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pb-xs" :class="picked ? 'text-accent' : 'text-ink-faint'">
+          <UiIcon :name="picked ? 'check' : 'search'" :size="18" />
         </span>
         <input
           id="wizard-city"
@@ -225,12 +221,8 @@ defineExpose<StepHandle>({ save })
           :aria-invalid="errors.city ? true : undefined"
           :aria-describedby="errors.city ? 'wizard-city-error' : 'wizard-city-hint'"
           :placeholder="copy.about.cityPlaceholder"
-          class="h-(--size-field) w-full rounded-md bg-surface-lowest pr-input-h pl-xxl text-body text-ink placeholder:text-ink-faint focus:border-(length:--stroke-focus) focus:border-accent focus:outline-none"
-          :class="
-            errors.city
-              ? 'border-(length:--stroke-focus) border-error'
-              : 'border-(length:--stroke-hairline) border-outline'
-          "
+          class="min-h-(--size-touch) w-full border-b-(length:--stroke-rule) bg-transparent pb-xs pl-xl text-input text-ink caret-accent outline-none transition-colors duration-(--duration-quick) ease-standard placeholder:text-ink-faint"
+          :class="errors.city ? 'border-error' : 'border-hairline-strong focus:border-accent'"
           data-testid="wizardAbout.city"
           @input="onQuery"
           @keydown="onKeydown"
@@ -239,64 +231,49 @@ defineExpose<StepHandle>({ save })
         />
       </div>
 
-      <!-- The search's answers, one city per row: name, and the region that
-           tells two places of the same name apart. -->
-      <div
-        v-if="listOpen"
-        class="overflow-hidden rounded-lg border-(length:--stroke-hairline) border-outline/50 bg-surface-lowest shadow-card"
-      >
-        <p v-if="searching" class="px-md py-md text-caption text-ink-faint" role="status">
-          {{ copy.about.citySearching }}
-        </p>
-        <p
-          v-if="!searching && searchError"
-          class="px-md py-md text-caption text-error"
-          role="alert"
-          data-testid="wizardAbout.searchError"
-        >
-          {{ searchError }}
-        </p>
-        <p
-          v-else-if="!searching && results.length === 0"
-          class="px-md py-md text-caption text-ink-muted"
-          role="status"
-        >
-          {{ copy.about.cityNone }}
-        </p>
-        <ul
-          id="wizard-city-results"
-          role="listbox"
-          :aria-label="copy.about.cityLabel"
-          class="list-none p-0"
-        >
-          <li
-            v-for="(city, index) in results"
-            :id="`wizard-city-${index}`"
-            :key="`${city.name}|${city.region}`"
-            role="option"
-            :aria-selected="index === active"
-            class="flex min-h-(--size-field) cursor-pointer items-center gap-sm px-md"
-            :class="[
-              index ? 'border-t-(length:--stroke-hairline) border-outline/50' : '',
-              index === active ? 'bg-surface-low' : '',
-            ]"
-            data-testid="wizardAbout.cityResult"
-            @mousedown.prevent
-            @click="pick(city)"
+      <!-- The search's answers, one place per row: the name, and the region that tells two places
+           of the same name apart. -->
+      <div v-if="listOpen" class="mt-xs flex flex-col gap-xs">
+        <UiRowGroup>
+          <p v-if="searching" class="px-inset py-ms text-caption text-ink-faint" role="status">
+            {{ copy.about.citySearching }}
+          </p>
+          <p
+            v-if="!searching && searchError"
+            class="px-inset py-ms text-caption text-error"
+            role="alert"
+            data-testid="wizardAbout.searchError"
           >
-            <WizardIcon name="locate" :size="18" class="text-ink-faint" />
-            <span class="flex min-w-0 flex-1 flex-col py-sm">
-              <span class="truncate text-body text-ink">{{ city.name }}</span>
-              <span v-if="city.region" class="truncate text-caption text-ink-faint">{{
-                city.region
-              }}</span>
-            </span>
-          </li>
-        </ul>
+            {{ searchError }}
+          </p>
+          <p v-else-if="!searching && results.length === 0" class="px-inset py-ms text-caption text-ink-muted" role="status">
+            {{ copy.about.cityNone }}
+          </p>
+          <ul id="wizard-city-results" role="listbox" :aria-label="copy.about.cityLabel" class="list-none p-0">
+            <li
+              v-for="(city, index) in results"
+              :id="`wizard-city-${index}`"
+              :key="`${city.name}|${city.region}`"
+              role="option"
+              :aria-selected="index === active"
+              class="city-row relative flex min-h-(--size-row) cursor-pointer items-center gap-ms px-inset"
+              :class="index === active ? 'bg-fill-strong' : 'hover:bg-fill'"
+              data-testid="wizardAbout.cityResult"
+              @mousedown.prevent
+              @click="pick(city)"
+            >
+              <UiIcon name="map" :size="18" class="text-ink-faint" />
+              <span class="flex min-w-0 flex-1 flex-col py-sm">
+                <span class="truncate text-body text-ink">{{ city.name }}</span>
+                <span v-if="city.region" class="truncate text-caption text-ink-faint">{{ city.region }}</span>
+              </span>
+            </li>
+          </ul>
+        </UiRowGroup>
         <!-- Both services ask to be named wherever their answers are shown. -->
         <p
           v-if="results.length > 0 && wizard.cityProvider"
-          class="border-t-(length:--stroke-hairline) border-outline/50 px-md py-xs text-caption text-ink-faint"
+          class="text-footnote text-ink-faint"
           data-testid="wizardAbout.attribution"
         >
           {{ copy.about.attribution }}
@@ -329,17 +306,55 @@ defineExpose<StepHandle>({ save })
         </p>
       </div>
 
-      <p
-        v-if="errors.city"
-        id="wizard-city-error"
-        class="text-caption text-error"
-        data-testid="wizardAbout.cityError"
-      >
+      <p v-if="errors.city" id="wizard-city-error" class="text-footnote text-error" data-testid="wizardAbout.cityError">
         {{ errors.city }}
       </p>
-      <p v-else id="wizard-city-hint" class="text-caption text-ink-faint">
+      <p v-else id="wizard-city-hint" class="text-footnote text-ink-faint">
         {{ copy.about.cityHint }}
       </p>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* The rows' hairline divider, inset under the text (UiRow's). */
+.city-row + .city-row::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--spacing-inset);
+  height: var(--stroke-hairline);
+  background-color: var(--color-hairline);
+  content: '';
+}
+</style>
+
+<style>
+/* The platform's date input, flattened into the field: WebKit centres the value and sizes the
+   box itself, Chromium draws its own picker button; the whole field is the button. Global: the class lands on
+   UiField's <input>, outside this component's scope. */
+input.wizard-date {
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  position: relative;
+}
+input.wizard-date::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}
+input.wizard-date::-webkit-datetime-edit {
+  padding: 0;
+}
+input.wizard-date::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+</style>

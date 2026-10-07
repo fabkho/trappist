@@ -163,40 +163,45 @@ defineExpose<StepHandle>({
 
 <template>
   <div class="flex flex-col items-center gap-md">
-    <ErrorBanner v-if="errors.form" class="w-full" data-testid="wizardPhoto.error">{{
-      errors.form
-    }}</ErrorBanner>
+    <ErrorBanner v-if="errors.form" class="w-full" data-testid="wizardPhoto.error">{{ errors.form }}</ErrorBanner>
 
-    <button
-      type="button"
-      class="relative rounded-pill focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
-      :aria-label="shown ? copy.photo.change : copy.photo.choose"
-      data-testid="wizardPhoto.avatar"
-      @click="choose"
-    >
-      <AppAvatar
-        v-if="me"
-        :member-id="me.id"
-        :name="displayName"
-        :photo="shown"
-        size="xl"
-        :data-testid="shown ? 'wizardPhoto.photo' : 'wizardPhoto.initials'"
-      />
-      <!-- On its way: a turning arc around the photo; waiting for a
-           connection: the arc stands still. -->
-      <span
-        v-if="uploadState === 'saving' || uploadState === 'waiting'"
-        class="pointer-events-none absolute -inset-xs rounded-pill border-(length:--stroke-focus) border-accent/20 border-t-accent"
-        :class="uploadState === 'saving' ? 'animate-spin motion-reduce:animate-none' : 'border-t-ink-faint'"
-        aria-hidden="true"
-        data-testid="wizardPhoto.uploadRing"
-      />
-      <span
-        class="absolute -right-xs -bottom-xs flex size-(--size-avatar-sm) items-center justify-center rounded-pill bg-accent text-on-accent ring-(length:--spacing-xs) ring-surface"
+    <!-- Her face is the button. In the wizard it stands in the profile above the sheet (the
+         preview's place for it); in edit mode here, on top. -->
+    <Teleport to="#wizard-preview-face" :disabled="!inWizard" defer>
+      <button
+        type="button"
+        class="relative rounded-pill focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+        :aria-label="shown ? copy.photo.change : copy.photo.choose"
+        data-testid="wizardPhoto.avatar"
+        @click="choose"
       >
-        <WizardIcon name="camera" :size="18" :stroke="1.7" />
-      </span>
-    </button>
+        <span class="inline-flex rounded-pill shadow-cover">
+          <MemberAvatar
+            v-if="me"
+            :member-id="me.id"
+            :name="displayName"
+            :photo="shown"
+            size="xl"
+            solid
+            :data-testid="shown ? 'wizardPhoto.photo' : 'wizardPhoto.initials'"
+          />
+        </span>
+        <!-- On its way: a turning arc around the photo; waiting for a connection: the arc stands still. -->
+        <span
+          v-if="uploadState === 'saving' || uploadState === 'waiting'"
+          class="pointer-events-none absolute -inset-xs rounded-pill border-(length:--stroke-focus) border-accent/20 border-t-accent"
+          :class="uploadState === 'saving' ? 'animate-spin motion-reduce:animate-none' : 'border-t-ink-faint'"
+          aria-hidden="true"
+          data-testid="wizardPhoto.uploadRing"
+        />
+        <span
+          class="absolute -right-xs -bottom-xs flex size-(--size-button-sm) items-center justify-center rounded-pill bg-ink text-on-ink ring-(length:--spacing-xs) ring-surface"
+          aria-hidden="true"
+        >
+          <UiIcon name="camera" :size="16" />
+        </span>
+      </button>
+    </Teleport>
 
     <!-- Always there, so a screen reader hears the upload's state change. -->
     <p
@@ -206,41 +211,19 @@ defineExpose<StepHandle>({
       data-testid="wizardPhoto.uploadState"
       :data-state="uploadState ?? 'none'"
     >{{ uploadText }}</p>
-
-    <p
-      v-if="errors.avatar"
-      class="text-center text-caption text-error"
-      role="alert"
-      data-testid="wizardPhoto.avatarError"
-    >
+    <p v-if="errors.avatar" class="text-center text-caption text-error" role="alert" data-testid="wizardPhoto.avatarError">
       {{ errors.avatar }}
     </p>
-
-    <AppCard v-if="note && !shown" class="w-full text-center">
-      <p class="text-body text-balance text-ink-muted" data-testid="wizardPhoto.note">{{ note }}</p>
-    </AppCard>
-    <p
-      v-else-if="note"
-      class="text-center text-body text-balance text-ink-muted"
-      data-testid="wizardPhoto.note"
-    >
-      {{ note }}
-    </p>
+    <p v-if="note" class="text-center text-body text-balance text-ink-muted" data-testid="wizardPhoto.note">{{ note }}</p>
 
     <!-- With a photo (or one about to go), the two quiet ways to change it. -->
-    <div v-if="shown || change" class="flex w-full flex-col items-center gap-sm">
-      <AppButton tone="tertiary" :block="false" data-testid="wizardPhoto.change" @click="choose">
+    <div v-if="shown || change" class="flex flex-wrap justify-center gap-sm">
+      <UiButton tone="quiet" size="md" data-testid="wizardPhoto.change" @click="choose">
         {{ shown ? copy.photo.change : copy.photo.choose }}
-      </AppButton>
-      <AppButton
-        v-if="shown"
-        tone="destructive"
-        :block="false"
-        data-testid="wizardPhoto.remove"
-        @click="remove"
-      >
+      </UiButton>
+      <UiButton v-if="shown" tone="danger" size="md" data-testid="wizardPhoto.remove" @click="remove">
         {{ copy.photo.remove }}
-      </AppButton>
+      </UiButton>
     </div>
 
     <input

@@ -43,8 +43,14 @@ const props = withDefaults(
     /** „Was euch verbindet“ (`sharedWith()`): undefined or null shows no card, [] the quiet sentence. */
     shared?: readonly Reason[] | null
     layout?: 'kacheln' | 'offen'
+    /**
+     * Her own shelf's empty places while the Top 3 is not full: `link` (the default) one dashed place that
+     * leads to Profil bearbeiten, `slots` every empty place as a quiet dashed outline (the wizard's
+     * preview, where the form is right below), `none` nothing.
+     */
+    addTop?: 'link' | 'slots' | 'none'
   }>(),
-  { host: false, more: null, handles: null, own: false, withHead: false, shared: null, layout: 'kacheln' },
+  { host: false, more: null, handles: null, own: false, withHead: false, shared: null, layout: 'kacheln', addTop: 'link' },
 )
 
 const facts = shell.profile.facts
@@ -147,7 +153,7 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
     <ProfileShared v-if="shared" :reasons="shared" :books="books" />
 
     <!-- Her books on one shelf: the Top 3 first, then the SuB, each named under its title. -->
-    <section v-if="top.length || sub.length || own" data-testid="profile.books">
+    <section v-if="top.length || sub.length || (own && addTop !== 'none')" data-testid="profile.books">
       <div class="flex h-(--size-touch) items-center">
         <h2 class="eyebrow">{{ own ? shell.profile.books.own : shell.profile.books.hers }}</h2>
       </div>
@@ -160,7 +166,7 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
           </span>
         </div>
         <NuxtLink
-          v-if="own && top.length < 3"
+          v-if="own && addTop === 'link' && top.length < 3"
           to="/profil/bearbeiten/top"
           class="flex aspect-2/3 w-(--size-cover-lg) shrink-0 items-center justify-center rounded-cover border border-dashed border-hairline-strong text-ink-faint"
           :aria-label="shell.profile.books.addTop"
@@ -168,6 +174,14 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
         >
           <UiIcon name="plus" :size="20" />
         </NuxtLink>
+        <template v-else-if="own && addTop === 'slots'">
+          <span
+            v-for="place in Math.max(0, 3 - top.length)"
+            :key="`slot-${place}`"
+            class="aspect-2/3 w-(--size-cover-lg) shrink-0 self-start rounded-cover border border-dashed border-hairline-strong"
+            aria-hidden="true"
+          />
+        </template>
         <div v-for="book in sub" :key="`sub-${book.title}`" class="flex w-(--size-cover-lg) shrink-0 flex-col gap-sm" data-testid="profile.sub">
           <UiCover :title="book.title" :authors="book.author ? [book.author] : []" :src="book.cover ?? null" size="lg" decorative />
           <span class="flex flex-col gap-xxs">

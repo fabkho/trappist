@@ -200,9 +200,7 @@ onBeforeUnmount(() => {
     <ErrorBanner data-testid="wizard.loadError">{{
       profileStore.error ?? copy.loadFailed
     }}</ErrorBanner>
-    <AppButton tone="secondary" data-testid="wizard.retry" @click="retry">{{
-      copy.retry
-    }}</AppButton>
+    <UiButton tone="secondary" block data-testid="wizard.retry" @click="retry">{{ copy.retry }}</UiButton>
   </main>
 
   <WizardDone v-else-if="step === 'done'" @to-map="navigateTo('/karte')" />
@@ -225,20 +223,18 @@ onBeforeUnmount(() => {
     @primary="primary"
     @tertiary="tertiary"
   >
+    <template #preview>
+      <WizardPreview :step="formStep" />
+    </template>
+
     <ErrorBanner v-if="banner" class="mb-md" data-testid="wizard.error">{{ banner }}</ErrorBanner>
 
     <!-- A write the database refused while she was already further on. -->
-    <div v-if="refusal" class="mb-md flex flex-col gap-xs" data-testid="wizard.refusal">
-      <ErrorBanner data-testid="wizard.refusalSentence">{{ refusal.error }}</ErrorBanner>
-      <AppButton
-        tone="tertiary"
-        :block="false"
-        class="self-start"
-        data-testid="wizard.refusalGo"
-        @click="goTo(refusal.step)"
-      >
+    <div v-if="refusal" class="mb-md flex flex-col items-start gap-xs" data-testid="wizard.refusal">
+      <ErrorBanner class="self-stretch" data-testid="wizard.refusalSentence">{{ refusal.error }}</ErrorBanner>
+      <UiButton tone="plain" size="md" data-testid="wizard.refusalGo" @click="goTo(refusal.step)">
         {{ refusal.go }}
-      </AppButton>
+      </UiButton>
     </div>
 
     <WizardStepBody ref="handle" :step="formStep" mode="wizard" />
@@ -251,19 +247,16 @@ onBeforeUnmount(() => {
       data-testid="wizard.missing"
     >
       <ErrorBanner data-testid="wizard.missingSentence">{{ wizard.completion.error }}</ErrorBanner>
-      <AppCard flush>
-        <NuxtLink
-          v-for="(entry, index) in missing"
+      <UiRowGroup>
+        <UiRow
+          v-for="entry in missing"
           :key="entry.key"
+          :label="entry.label"
           :to="`/profil/assistent/${entry.step}`"
-          class="flex min-h-(--size-row-min) items-center gap-sm px-md text-body text-accent"
-          :class="index ? 'border-t-(length:--stroke-hairline) border-outline/50' : ''"
+          chevron
           :data-testid="`wizard.missing.${entry.key}`"
-        >
-          <span class="flex-1">{{ entry.label }}</span>
-          <WizardIcon name="chevronRight" :size="20" class="text-ink-faint" />
-        </NuxtLink>
-      </AppCard>
+        />
+      </UiRowGroup>
     </section>
   </WizardFrame>
 </template>

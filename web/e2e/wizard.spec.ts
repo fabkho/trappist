@@ -8,6 +8,7 @@ import {
   signUpThroughScreens,
   stubGeoapify,
   dropTopBooks,
+  enterBook,
 } from './support/wizard'
 
 /**
@@ -122,14 +123,14 @@ test('a new member walks every step and her profile is complete', async ({ page 
 
   // 4 Top 3: one book is enough.
   await step(page, 'top')
-  await page.getByTestId('wizardTop.title').first().fill('Die Unendlichkeit in einer Stunde')
+  await enterBook(page, 'wizardTop.title', 0, 'Die Unendlichkeit in einer Stunde')
   await page.getByTestId('wizardTop.author').first().fill('Judith Schalansky')
   await page.getByTestId('wizard.next').click()
 
   // 5 Nicht meins: optional, but she has one.
   await step(page, 'hate')
   await expect(page.getByTestId('wizard.tertiary')).toHaveText('Überspringen')
-  await page.getByTestId('wizardHate.title').first().fill('Ratgeber')
+  await enterBook(page, 'wizardHate.title', 0, 'Ratgeber')
   await page.getByTestId('wizard.next').click()
 
   // 6 Über mich: counted as she types.
@@ -148,7 +149,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('wizard.next')).toHaveText('Fertig')
   await page.getByTestId('wizardMore.screen').nth(0).fill('Fleabag')
   await page.getByTestId('wizardMore.screen').nth(1).fill('Arcane')
-  await page.getByTestId('wizardMore.sub.title').first().fill('Krieg und Frieden')
+  await enterBook(page, 'wizardMore.sub.title', 0, 'Krieg und Frieden')
   await page.getByTestId('wizardMore.sub.author').first().fill('Leo Tolstoi')
   await page.getByTestId('wizardMore.language.mixed').click()
   await expect(page.getByTestId('wizardMore.language.mixed')).toHaveAttribute('aria-checked', 'true')
@@ -171,9 +172,8 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await step(page, 'done')
   await expect(page.getByTestId('wizardDone.title')).toHaveText('Dein Profil steht')
   await expect(page.getByTestId('wizardDone.name')).toHaveText('Ida Testerin')
-  await expect(page.getByTestId('wizardDone.ageCity')).toHaveText(`${age} · Freiburg im Breisgau`)
-  await expect(page.getByTestId('wizardDone.card')).toContainText('Lieblingsgenres')
-  await expect(page.getByTestId('wizardDone.genre')).toHaveText([
+  await expect(page.getByTestId('wizardDone.meta')).toHaveText(`${age} · Freiburg im Breisgau`)
+  await expect(page.getByTestId('wizardDone.card').getByTestId('profile.genre')).toHaveText([
     'Klassiker',
     'Graphic Novels',
     'Lyrik',
@@ -284,7 +284,7 @@ test('leaving after step 3 resumes on step 4, and a refused completion says what
 
   // On to the end; meanwhile her favourite book is gone (another phone emptied it). The
   // database refuses to complete and the last step says what is missing.
-  await page.getByTestId('wizardTop.title').first().fill('Middlemarch')
+  await enterBook(page, 'wizardTop.title', 0, 'Middlemarch')
   await page.getByTestId('wizard.next').click()
   await step(page, 'hate')
   await page.getByTestId('wizard.tertiary').click()

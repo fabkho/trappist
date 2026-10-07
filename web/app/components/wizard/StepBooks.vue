@@ -52,7 +52,8 @@ defineExpose<StepHandle>({ save })
   <div class="flex flex-col gap-sm">
     <ErrorBanner v-if="errors.form" :data-testid="`${screen}.error`">{{ errors.form }}</ErrorBanner>
 
-    <FieldLabel :id="`wizard-${kind}-label`">{{ label }}</FieldLabel>
+    <!-- The title above says it already; the label is for the group's name. -->
+    <h2 :id="`wizard-${kind}-label`" class="sr-only">{{ label }}</h2>
 
     <BookRowsInput
       v-model="rows"

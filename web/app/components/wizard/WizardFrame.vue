@@ -3,12 +3,20 @@ import { wizardCopy as copy } from '~/copy/wizard'
 import { WIZARD_FORM_STEPS } from '~/composables/useWizardStep'
 
 /**
- * The bone of every wizard step and of every section in edit mode: the head
- * (back chevron, "Schritt n von 7" and a segment per step), title and lead, a
- * scrolling body and the footer with the primary action. Head and footer stay
- * put; title and body slide through when the step changes (docs/MOTION.md,
- * "Slide-through"): the outgoing step fades and moves 24 px to the left, the
- * incoming one comes from 24 px to the right, mirrored on the way back.
+ * The bone of every wizard step and of every section in edit mode.
+ *
+ * In the wizard (the owner's direction B, docs/design-sketches/assistent): the `preview` slot on
+ * top shows her profile growing (WizardPreview); the step's form lies under it as a sheet, its
+ * title a mono eyebrow with the progress as dots beside it, then the lead and the fields; the
+ * footer (the quiet status line, the primary pill, „Überspringen“ / „Zurück“) continues the
+ * sheet at the bottom. A round glass back button floats top left.
+ *
+ * Without a preview (edit mode, until its own design round): the screen's large title, the
+ * lead and the form on the page.
+ *
+ * Head and footer stay put; the step (preview and sheet) slides through when it changes
+ * (docs/MOTION.md, "Wizard step"): the outgoing step fades and moves `lg` to the left, the
+ * incoming one comes from `lg` to the right, mirrored on the way back.
  */
 const props = withDefaults(
   defineProps<{
@@ -26,9 +34,9 @@ const props = withDefaults(
     primaryDisabled?: boolean
     /** The quiet action under the primary one: "Überspringen" or "Zurück". */
     tertiaryLabel?: string | null
-    /** Edit mode: the primary shows a spinner while the section is sent. */
+    /** Edit mode: the primary waits (disabled, `aria-busy`) while the section is sent. */
     busy?: boolean
-    /** The wizard's finish: taps wait, the label stays (no spinner); `status` says why if it takes a while. */
+    /** The wizard's finish: taps wait, the label stays; `status` says why if it takes a while. */
     waiting?: boolean
     /** A quiet line over the buttons, announced politely: saves waiting for a connection, a slow finish. */
     status?: string
@@ -51,8 +59,10 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{ back: []; primary: []; tertiary: [] }>()
+const slots = defineSlots<{ default(): unknown; preview?(): unknown }>()
+const sheet = computed(() => !!slots.preview)
 
-const segments = computed(() => Array.from({ length: props.total }, (_, index) => index + 1))
+const dots = computed(() => Array.from({ length: props.total }, (_, index) => index + 1))
 const body = useTemplateRef<HTMLElement>('body')
 
 // A new step starts at its top, not wherever the last one was scrolled to;
@@ -89,83 +99,85 @@ defineExpose({ revealError })
 </script>
 
 <template>
-  <main class="screen-inset flex h-dvh flex-col bg-surface">
-    <header class="shrink-0">
-      <div class="flex h-(--size-touch) items-center justify-between">
-        <button
+  <main class="safe-x flex h-dvh flex-col" :class="sheet ? 'bg-surface-sheet' : 'bg-surface'">
+    <!-- Back floats over the preview, pinned under the status bar. -->
+    <div class="bar-top pointer-events-none fixed inset-x-0 top-0 z-30 mx-auto max-w-(--size-max-content)">
+      <div class="flex h-(--size-touch) items-center px-inset">
+        <UiRoundButton
           v-if="showBack"
-          type="button"
-          class="-ml-md flex size-(--size-touch) items-center justify-center rounded-pill text-ink focus-visible:outline-2 focus-visible:outline-accent"
-          :aria-label="backLabel"
+          class="pointer-events-auto"
+          icon="back"
+          :label="backLabel"
           data-testid="wizard.back"
           @click="emit('back')"
-        >
-          <WizardIcon name="chevronLeft" />
-        </button>
-        <span v-else />
-        <span
-          v-if="position"
-          class="text-caption text-ink-faint tabular-nums"
-          data-testid="wizard.progress"
-        >
-          {{ copy.progress(position, total) }}
-        </span>
+        />
       </div>
+    </div>
 
-      <div
-        v-if="position"
-        class="mt-xs flex gap-xs"
-        role="progressbar"
-        :aria-valuemin="1"
-        :aria-valuemax="total"
-        :aria-valuenow="position"
-        :aria-label="copy.progress(position, total)"
-      >
-        <span
-          v-for="segment in segments"
-          :key="segment"
-          class="h-xs flex-1 overflow-hidden rounded-pill bg-surface-high"
-        >
-          <span
-            class="wizard-segment block h-full origin-left rounded-pill bg-accent"
-            :class="segment <= position ? 'scale-x-100' : 'scale-x-0'"
-          />
-        </span>
-      </div>
-    </header>
+    <div ref="body" class="flex flex-1 flex-col overflow-x-hidden overflow-y-auto" :class="sheet ? 'bg-surface' : ''">
+      <Transition :name="`wizard-${direction}`" mode="out-in" @before-enter="toTop" @after-enter="announce">
+        <div :key="contentKey" class="flex flex-1 flex-col" data-testid="wizard.content" :data-step="contentKey">
+          <!-- The wizard: her profile above, the step's form as a sheet below. -->
+          <template v-if="sheet">
+            <div class="bar-top px-screen pb-xl">
+              <div class="pt-(--size-touch)">
+                <slot name="preview" />
+              </div>
+            </div>
+            <section class="wizard-sheet flex flex-1 flex-col bg-surface-sheet px-screen pt-lg pb-lg">
+              <div class="flex min-h-(--size-touch) items-center justify-between gap-md">
+                <h1 ref="heading" tabindex="-1" class="eyebrow focus:outline-none" data-testid="wizard.title">
+                  {{ title }}
+                </h1>
+                <span
+                  v-if="position"
+                  class="flex shrink-0 items-center gap-xs"
+                  role="progressbar"
+                  :aria-valuemin="1"
+                  :aria-valuemax="total"
+                  :aria-valuenow="position"
+                  :aria-label="copy.progress(position, total)"
+                  data-testid="wizard.progress"
+                >
+                  <span class="sr-only">{{ copy.progress(position, total) }}</span>
+                  <span
+                    v-for="dot in dots"
+                    :key="dot"
+                    class="wizard-dot h-(--spacing-xs) rounded-pill"
+                    :class="dot === position ? 'w-(--spacing-md) bg-accent' : dot < position ? 'w-(--spacing-xs) bg-ink' : 'w-(--spacing-xs) bg-ink-ghost'"
+                    aria-hidden="true"
+                  />
+                </span>
+              </div>
+              <p v-if="lead" class="mt-xs text-body text-ink-muted">{{ lead }}</p>
+              <div class="mt-lg">
+                <slot />
+              </div>
+            </section>
+          </template>
 
-    <div ref="body" class="-mx-screen flex-1 overflow-x-hidden overflow-y-auto px-screen">
-      <Transition
-        :name="`wizard-${direction}`"
-        mode="out-in"
-        @before-enter="toTop"
-        @after-enter="announce"
-      >
-        <div
-          :key="contentKey"
-          class="flex flex-col pt-lg pb-lg"
-          data-testid="wizard.content"
-          :data-step="contentKey"
-        >
-          <h1
-            ref="heading"
-            tabindex="-1"
-            class="font-serif text-title font-medium text-ink italic focus:outline-none"
-            data-testid="wizard.title"
-          >
-            {{ title }}
-          </h1>
-          <p v-if="lead" class="mt-sm text-body text-ink-muted">{{ lead }}</p>
-          <div class="mt-lg">
-            <slot />
+          <!-- Edit mode: the page's own title and the form. -->
+          <div v-else class="bar-top px-screen pb-lg">
+            <div class="pt-(--size-touch)">
+              <h1
+                ref="heading"
+                tabindex="-1"
+                class="mt-md text-large-title text-ink focus:outline-none"
+                data-testid="wizard.title"
+              >
+                {{ title }}
+              </h1>
+              <p v-if="lead" class="mt-xs text-body-large text-ink-muted">{{ lead }}</p>
+              <div class="mt-xl">
+                <slot />
+              </div>
+            </div>
           </div>
         </div>
       </Transition>
     </div>
 
-    <footer
-      class="-mx-screen shrink-0 border-t-(length:--stroke-hairline) border-outline/60 bg-surface px-screen pt-md"
-    >
+    <footer class="shrink-0 px-screen pt-ms pb-[max(var(--safe-area-bottom),var(--spacing-md))]" :class="sheet ? 'bg-surface-sheet' : 'bg-surface'">
       <p
         class="flex items-center justify-center gap-xs text-center text-caption text-ink-muted"
         :class="status ? 'pb-sm' : ''"
@@ -181,30 +193,41 @@ defineExpose({ revealError })
           aria-hidden="true"
         />{{ status }}
       </p>
-      <AppButton
-        :busy="busy"
-        :disabled="primaryDisabled"
-        :aria-busy="waiting || undefined"
+      <UiButton
+        block
+        :disabled="primaryDisabled || busy"
+        :aria-busy="busy || waiting || undefined"
         data-testid="wizard.next"
         @click="!waiting && emit('primary')"
       >
         {{ primaryLabel }}
-      </AppButton>
-      <AppButton
+      </UiButton>
+      <UiButton
         v-if="tertiaryLabel"
-        tone="tertiary"
+        tone="plain"
+        block
         class="mt-xs"
         :disabled="busy || waiting"
         data-testid="wizard.tertiary"
         @click="emit('tertiary')"
       >
         {{ tertiaryLabel }}
-      </AppButton>
+      </UiButton>
     </footer>
   </main>
 </template>
 
 <style scoped>
+/* The form lies on the profile as a sheet: its rounded top edge throws Libellus' sheet shadow up
+   onto the page above. */
+.wizard-sheet {
+  border-top-left-radius: var(--radius-sheet);
+  border-top-right-radius: var(--radius-sheet);
+  box-shadow:
+    var(--elevation-sheet),
+    inset 0 var(--stroke-hairline) 0 var(--color-hairline);
+}
+
 /* docs/MOTION.md, Wizard step: the next step comes in from the side it lies on,
    `lg` away, fading in over `standard`; the step left goes the other way over
    `exit`, quicker. With Reduce Motion the step changes at once. */
@@ -231,8 +254,10 @@ defineExpose({ revealError })
   transform: translateX(calc(-1 * var(--spacing-lg)));
 }
 
-/* The segment of the progress that fills in grows over `standard`, no overshoot. */
-.wizard-segment {
-  transition: transform var(--duration-standard) var(--ease-standard);
+/* The progress: the step she is on stretches into a short accent bar. */
+.wizard-dot {
+  transition:
+    width var(--duration-standard) var(--ease-standard),
+    background-color var(--duration-standard) var(--ease-standard);
 }
 </style>

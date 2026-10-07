@@ -32,25 +32,30 @@ onMounted(() => {
 </script>
 
 <template>
-  <AppTile v-if="visible" tone="accent" class="flex flex-col gap-sm" :data-testid="id.card">
-    <div class="flex items-start gap-sm">
-      <span class="pt-xs"><SettingsIcon name="bell" /></span>
-      <div class="min-w-0 flex-1">
-        <p class="text-body font-semibold">{{ title }}</p>
-        <p class="text-caption">{{ text }}</p>
+  <section
+    v-if="visible"
+    class="flex items-start gap-ms rounded-lg bg-surface-raised p-inset shadow-raised edge-faint"
+    :data-testid="id.card"
+  >
+    <UiIcon name="bell" :size="20" class="mt-xxs shrink-0 text-accent" />
+    <div class="flex min-w-0 flex-1 flex-col gap-xxs">
+      <p class="text-body font-medium text-ink">{{ title }}</p>
+      <p class="text-caption text-ink-muted">{{ text }}</p>
+      <div class="mt-sm flex flex-wrap gap-sm">
+        <UiButton tone="quiet" size="sm" :disabled="store.busy" :aria-busy="store.busy || undefined" :data-testid="id.enable" @click="store.enable()">
+          {{ enable }}
+        </UiButton>
+        <UiButton tone="plain" size="sm" :data-testid="id.dismiss" @click="store.dismissPrompt()">{{ dismiss }}</UiButton>
       </div>
+      <p v-if="store.error" class="mt-xs text-caption text-error" role="alert" :data-testid="id.error">{{ store.error }}</p>
     </div>
-    <AppButton :busy="store.busy" :data-testid="id.enable" @click="store.enable()">{{ enable }}</AppButton>
-    <AppButton tone="tertiary" :data-testid="id.dismiss" @click="store.dismissPrompt()">{{ dismiss }}</AppButton>
-    <p v-if="store.error" class="text-caption text-error" role="alert" :data-testid="id.error">{{ store.error }}</p>
-  </AppTile>
-  <AppTile
+  </section>
+  <p
     v-else-if="isDone && store.offerInstall"
-    tone="quiet"
-    class="flex items-start gap-sm"
+    class="flex items-start gap-ms text-caption text-ink-muted"
     data-testid="wizardDone.pushInstall"
   >
-    <span class="pt-xs"><SettingsIcon name="bell" /></span>
-    <p class="min-w-0 flex-1 text-caption">{{ copy.device.install }}</p>
-  </AppTile>
+    <UiIcon name="bell" :size="18" class="shrink-0 text-ink-faint" />
+    <span class="min-w-0 flex-1">{{ copy.device.install }}</span>
+  </p>
 </template>
