@@ -26,11 +26,10 @@
 @source '../../../layers/ui';
 
 @theme {
-  /* Legacy elevation (docs/DESIGN.md §4) for the screens not ported yet; the new ones use the
-     token shadows (`shadow-raised`, `shadow-float`, …). Tinted with the ink token, so each theme
-     owns it. Port-plan step 8 removes them. */
+  /* Legacy elevation of the chat's phone card; everything else uses the token shadows
+     (`shadow-raised`, `shadow-float`, …). Tinted with the ink token, so each theme owns it
+     (docs/parity.md, "Leftovers for polish"). */
   --shadow-card: 0 4px 20px color-mix(in srgb, var(--color-ink) 6%, transparent);
-  --shadow-chrome: 0 6px 24px color-mix(in srgb, var(--color-ink) 10%, transparent);
 }
 
 /* The Orga's date inputs in UiField (Neuer Code, the weekend form): the platform's date input
@@ -90,8 +89,7 @@ input.orga-date::-webkit-calendar-picker-indicator {
   --default-transition-timing-function: var(--ease-standard);
 }
 
-/* Vaul (the member sheet; the GIF picker, Nummer teilen, Melden and the legal
-   sheet until they move to UiSheet) runs on the sheet tokens instead of its own
+/* Vaul (the member sheet, the one sheet not on UiSheet) runs on the sheet tokens instead of its own
    0.5 s: a sheet rises over `sheet` on the `sheet` curve and falls away over
    `sheetExit` on the `exit` curve, the scrim alongside (docs/MOTION.md, Sheet).
    Vaul injects its own stylesheet after this one, with the same selectors, and
