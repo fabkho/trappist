@@ -81,7 +81,7 @@ const byDay = computed(() => {
               />
               <span
                 v-if="byDay.get(cell.iso)!.length > 1"
-                class="absolute -right-xs -bottom-xs flex size-md items-center justify-center rounded-pill bg-accent figures text-meta leading-none text-on-accent"
+                class="absolute -right-xs -bottom-xs flex size-md items-center justify-center rounded-pill bg-accent figures text-meta leading-none text-on-ink"
                 aria-hidden="true"
               >
                 +{{ byDay.get(cell.iso)!.length - 1 }}

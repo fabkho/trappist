@@ -167,7 +167,7 @@ export const orga = {
   banSheet: {
     title: (first: string) => `${first} sperren?`,
     account: (first: string) =>
-      `Ihr Konto wird gesperrt: ${first} kann sich nicht mehr anmelden und verschwindet von der Karte und aus allen Inboxen. Ihre Daten bleiben erhalten.`,
+      `Ihr Konto wird gesperrt: ${first} kann sich nicht mehr anmelden und verschwindet von der Karte und aus den Friends der anderen. Ihre Daten bleiben erhalten.`,
     email: 'Ihre Adresse',
     emailBlocked: 'wird für neue Anmeldungen blockiert.',
     reversible: 'Du kannst die Sperre jederzeit aufheben.',

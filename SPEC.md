@@ -70,7 +70,7 @@ for Android. Rules in `ios/AGENTS.md`.
   join the checkbox then. Enforced and recorded by the database (`accounts.terms_accepted_at`),
   never by the client alone.
 - U4 Nothing to reset: signing in on a new phone is the same six-digit code. The address is the account.
-- U5 Map/Inbox are **locked until profile is complete** (required fields below).
+- U5 Map/Friends are **locked until profile is complete** (required fields below).
 - U6 The invite QR code encodes `/sign-in?code=<CODE>`; the signup step's invite field is prefilled
   from it. A banned address (4.6) cannot sign up, and a banned member's code is refused at sign-in.
 
@@ -111,9 +111,9 @@ for Android. Rules in `ios/AGENTS.md`.
 - Own avatar highlighted; tapping it opens Profile tab.
 - Empty state when <2 members.
 
-### 4.4 Connections & Inbox (tab 2)
+### 4.4 Connections & Friends (tab 2, `/friends`; it was the Inbox)
 - Connect = **request**; recipient accepts or declines. Only connected members can chat.
-- Inbox lists: pending requests (incoming/outgoing) + conversations, sorted by last activity, unread badge.
+- Friends lists: pending requests (incoming/outgoing) + conversations, sorted by last activity, unread badge.
 - 1:1 chat: text messages, realtime (Supabase Realtime), read receipts optional.
 - **Photos and GIFs** in the chat: "Foto" picks one from her gallery (scaled on the device to ≤ 1600 px and
   ≤ 2 MB, re-encoded as JPEG, so no EXIF: no place, camera or time); "GIF" opens a picker (search, trending
@@ -121,7 +121,7 @@ for Android. Rules in `ios/AGENTS.md`.
   the Edge Function `gifs` searches, proxies previews and copies the chosen GIF into our storage, so only
   the search words (and GIF ids) reach GIPHY, from our server. Pictures live in the private bucket
   `chat-media`, readable by the two members of the conversation only (blocks and bans end it). Sent
-  optimistically like a text, with retry. Inbox: "Foto" / "GIF"; push: "Ida hat dir ein Foto geschickt." /
+  optimistically like a text, with retry. Friends: "Foto" / "GIF"; push: "Ida hat dir ein Foto geschickt." /
   "… ein GIF geschickt."
 - **Share phone number** action inside chat: sends a system message containing your number (one-tap, reversible by not sharing; never auto-shown).
 - Block user (hides them from map, ends chat). Report user (reason → admin).
@@ -401,9 +401,9 @@ The web data layer over this model, and the wizard's resume rule, are described 
 ```
 (auth)   SignIn (email) → SignUp (invite code + privacy consent; unknown email only) → Verify
 (onboarding) Profile wizard steps 0–7  → Done
-(tabs)   Map | Inbox | Profile | Orga(*)
+(tabs)   Map | Friends | Profile | Orga(*)   (routes /karte /friends /profil /orga)
          Map → ProfileSheet
-         Inbox → Chat
+         Friends → Chat
          Profile → Edit / Settings
          Orga → Weekends / Invites / Members / Reports / Birthdays / Protokoll   (*) admins only
 ```
@@ -441,7 +441,7 @@ the web.
 1. **M0 Setup** — ✅ Supabase, invite codes, passwordless auth (backend). ✅ Web scaffold (Nuxt SPA, PWA, tokens, fonts, data-layer suite). ✅ Sign-in screens.
 2. **M1 Profile** — wizard, image upload, geocoding, gating.
 3. **M2 Map** — MapLibre, markers, clustering, profile sheet, connect request.
-4. **M3 Inbox** — requests, realtime chat, phone share, Web Push.
+4. **M3 Friends** (then the Inbox) — requests, realtime chat, phone share, Web Push.
 5. **M4 Safety & Settings** — block/report, delete account, export, legal pages.
 6. **M5 Admin** — weekends, invites, members, reports.
 7. **M6 Release** — on Cloudflare Pages for the real group, installed from the home screen.

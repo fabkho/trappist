@@ -31,7 +31,7 @@ const path = computed(() => {
     :data-modules="qr.size"
     data-testid="invite.qr"
   >
-    <rect x="-2" y="-2" :width="qr.size + 4" :height="qr.size + 4" class="fill-surface-lowest" />
+    <rect x="-2" y="-2" :width="qr.size + 4" :height="qr.size + 4" class="fill-surface-raised" />
     <path :d="path" class="fill-ink" data-testid="invite.qrPath" />
   </svg>
 </template>
