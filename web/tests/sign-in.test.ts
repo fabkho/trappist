@@ -21,7 +21,7 @@ describe('signing in with a mailed code', () => {
   let member: Member
 
   beforeAll(async () => {
-    member = await signUpMember('Ida Testerin')
+    member = await signUpMember('Ida Testerin', undefined, { mailed: true })
   })
 
   it('sends an address with no account on to signup instead of failing', async () => {

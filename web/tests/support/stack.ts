@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { Client as PgClient } from 'pg'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 // Relative rather than through the `@` alias: the Playwright suite imports these
 // helpers too, and it resolves modules without Vitest's alias config.
 import { createSupabaseClient, type SessionStorage } from '../../app/data/createSupabaseClient'
@@ -24,9 +24,27 @@ function localStackValue(name: string): string {
   return match[1]
 }
 
-/** The service role key, for the few tests that act as the server (the covers backfill). Never the app's. */
+let cachedServiceRoleKey: string | undefined
+
+/**
+ * The service role key, for what only the server may do: the covers backfill, and
+ * the member fixture's sign-in code (`adminClient`). Never the app's. Asked of
+ * `supabase status` once per test file at most.
+ */
 export function serviceRoleKey(): string {
-  return process.env.SUPABASE_SERVICE_ROLE_KEY ?? localStackValue('SERVICE_ROLE_KEY')
+  cachedServiceRoleKey ??=
+    process.env.SUPABASE_SERVICE_ROLE_KEY ?? localStackValue('SERVICE_ROLE_KEY')
+  return cachedServiceRoleKey
+}
+
+let cachedAdmin: SupabaseClient | undefined
+
+/** A client with the service role key and no session of its own, for the admin API. */
+export function adminClient(): SupabaseClient {
+  cachedAdmin ??= createClient(stack.url, serviceRoleKey(), {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  return cachedAdmin
 }
 
 /**

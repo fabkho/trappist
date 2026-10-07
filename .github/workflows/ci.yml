@@ -124,7 +124,9 @@ jobs:
         run: supabase test db
 
       # The suite asks `supabase status` itself when these are unset; setting them
-      # here keeps the CI run explicit about which stack it talks to.
+      # here keeps the CI run explicit about which stack it talks to. The service
+      # role key is the local stack's (the member fixture asks the admin API for
+      # sign-in codes); it is printed by `supabase status` and protects nothing.
       - name: Point the suite at the stack
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
@@ -133,6 +135,7 @@ jobs:
             echo "SUPABASE_URL=$API_URL"
             echo "SUPABASE_ANON_KEY=$ANON_KEY"
             echo "SUPABASE_DB_URL=$DB_URL"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
             echo "MAILPIT_URL=${MAILPIT_URL:-$INBUCKET_URL}"
           } >> "$GITHUB_ENV"
 

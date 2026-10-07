@@ -15,7 +15,7 @@ describe('the pending address', () => {
   afterEach(closeApp)
 
   it('survives the app being relaunched, and the code can still be used', async () => {
-    const member = await signUpMember('Ida Neustart')
+    const member = await signUpMember('Ida Neustart', undefined, { mailed: true })
     const device = newDevice()
 
     launchApp(device, { backend: newClient() })
@@ -51,7 +51,7 @@ describe('the pending address', () => {
   })
 
   it('goes with "Andere E-Mail"', async () => {
-    const member = await signUpMember('Ida Andere')
+    const member = await signUpMember('Ida Andere', undefined, { mailed: true })
     const device = newDevice()
     launchApp(device, { backend: newClient() })
     const session = useSessionStore()
