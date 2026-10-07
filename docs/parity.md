@@ -90,9 +90,12 @@ Edge cases (exact copy):
 - empty code: "Bitte gib deinen Einladungscode ein."
 - the three code sentences mark the field and stand under it; the terms sentence stands under the checkbox,
   because that is the thing that has to change. Which one is where is decided when the form is submitted
-- the checkbox reads "Ich habe die Datenschutzerklärung gelesen und stimme ihr zu."; "Datenschutzerklärung" is
-  the app's own privacy policy (#22, address `/rechtliches/datenschutz`), opened over the form as a large sheet
-  (`components/settings/LegalSheet.vue`: grabber, the same document as the page, "Schließen" in the fixed footer), so
+- the checkbox (layout C: `UiCheckbox`, Libellus' round check — a hairline ring, ticked an `accent` disc with the
+  tick — over the native checkbox; the whole row ticks it) reads "Ich habe die Datenschutzerklärung gelesen und stimme
+  ihr zu."; "Datenschutzerklärung" is
+  the app's own privacy policy (#22, address `/rechtliches/datenschutz`), opened over the form in the layer's sheet
+  (`components/settings/LegalSheet.vue` on `UiSheet`: grabber, the short title, "Fertig" at the right and no Cancel, the
+  same document as the page with its title at `title` size, scrolling; swipe down, scrim, Escape close it too), so
   the code she typed is still there afterwards. Tapping the link does not tick the box. Bundled, so it opens offline.
   The terms of use exist as a draft page (`/rechtliches/nutzungsbedingungen`) but do not join the sentence until they
   are final (owner's call; the wording and the consent are unchanged)
@@ -100,7 +103,7 @@ Edge cases (exact copy):
   once the signup code is mailed the remembered code is forgotten. A revoked code is refused like an unknown one:
   "Diesen Einladungscode kennen wir nicht."
 IDs: `signUp.wordmark`, `signUp.title`, `signUp.inviteCode`, `signUp.terms`, `signUp.privacy`, `signUp.submit`, `signUp.error`, `signUp.changeEmail`,
-`legal.sheet`, `legal.sheetClose`
+`legal.sheet`, `legal.sheet.action`
 Flow: `web/e2e/auth.spec.ts`; the legal pages in `web/e2e/settings.spec.ts`, open signed out: `web/tests/route-guard.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -720,27 +723,30 @@ spec 4.4). Silent: the other member is never told and nothing on her side can sh
 States: the "⋯" (`member.menu` in the sheet's head corner, `chat.menu` at the right end of the chat head; absent in a
 conversation whose member left, and while the profile is not shown) · action sheet · the question before a block · the
 report sheet · the thank-you with the offer to block
-Action sheet (V4, prototype "Melden und blockieren"): two white cards over the dim, margin around them, at the bottom.
+Action sheet (V4, prototype "Melden und blockieren"; layout C: `surfaceRaised` cards with the hairline edge and the
+sheet shadow over the `scrim`): two cards, margin around them, at the bottom.
 First card: the line "Beim Blockieren verschwindet ihr füreinander von der Karte, und euer Chat endet.", then
 "Blockieren" and "Melden", both text in `error`; second card: "Abbrechen". Rises over `sheet` (`sheet` curve) with the dim
 fading in, leaves over `sheetExit` (`exit` curve); Reduce Motion: at once. Esc, a tap on the dim, "Abbrechen" → closes, nothing happened.
 Actions → result:
 - "Blockieren" → the first card becomes the question: "<Vorname> blockieren?", "Wenn du <Vorname> blockierst, verschwindet
   ihr füreinander von der Karte, und euer Chat endet. <Vorname> erfährt es nicht. Du kannst es jederzeit in den Einstellungen
-  rückgängig machen.", "Abbrechen" (secondary) and "Blockieren" (destructive). A block is never one tap.
+  rückgängig machen." (the question in the serif, `headline`), then, as Libellus' confirmation, "Blockieren" (danger pill)
+and "Abbrechen" (quiet pill) under it. A block is never one tap.
 - "Blockieren" (confirmed) → optimistic: the sheet closes, she is gone from the map and the inbox (conversation, requests
   both ways, the counts of the tab dot) before the database answers. From the profile sheet: `?mitglied` goes (a sheet
   opened over a chat of hers leaves the chat as well). From the chat: `/friends`. Then the map and Friends are read again.
   Refused or offline → everything is back, the sheet reopens at the question with the sentence in a banner
   ("Dieses Mitglied gibt es nicht mehr." / the offline sentence), and the place she was in is restored.
-- "Melden" → the report sheet (a bottom sheet, grabber, drag to close): "<Vorname> melden", "Deine Meldung sieht nur die
+- "Melden" → the report sheet (a bottom sheet on `surfaceSheet`, grabber, drag to close; its titles in the serif): "<Vorname> melden", "Deine Meldung sieht nur die
   Organisatorin. <Vorname> erfährt nichts davon.", "Worum geht es?" with five chips, one chosen at a time (radio):
   `belaestigung` Belästigung · `spam` Spam oder Werbung · `unangemessen` Unangemessene Inhalte · `fake` Falsches Profil ·
-  `sonstiges` Etwas anderes; "Möchtest du etwas ergänzen? (freiwillig)" – a note, at most 1000 characters (the field stops
-  there), counter "n / 1000" under it; "Melden" (primary, spinner while it is sent), "Abbrechen".
+  `sonstiges` Etwas anderes (the reasons as `UiPill`s, radio; the heading a mono eyebrow); "Möchtest du etwas ergänzen?
+  (freiwillig)" – a note in the layer's text area (her words in the serif italic), at most 1000 characters (the field
+  stops there), counter "n / 1000" in mono under it; "Melden" (the ink pill; `aria-busy` while it is sent), "Abbrechen" (plain).
 - "Melden" without a reason → "Bitte wähle einen Grund aus." under the chips, nothing sent.
 - sent → the same sheet turns into the thank-you: "Danke, dass du es uns sagst.", "Die Organisatorin schaut sich deine
-  Meldung an.", a card "Auch blockieren?" – "Dann verschwindet ihr füreinander von der Karte, und euer Chat endet.
+  Meldung an.", a raised card "Auch blockieren?" – "Dann verschwindet ihr füreinander von der Karte, und euer Chat endet.
   <Vorname> erfährt es nicht." – with "Blockieren" (destructive, this is the block's confirmation: it blocks as above), and
   "Nicht jetzt" → closes; reported, not blocked.
 - From the chat (or from a profile sheet opened over that chat) the conversation id is sent with the report.
@@ -763,21 +769,26 @@ Flow: `web/e2e/safety.spec.ts` (block from the chat, report with its conversatio
 Purpose: see whom she has blocked and lift a block (#19, spec 4.5). Reached from the row "Blockierte Mitglieder" in
 Einstellungen. (The file sits next to the other profile pages; the route is set in the page's `definePageMeta`. It may move into
 `pages/profil/einstellungen/` once the settings page is `einstellungen/index.vue`.)
-States: loading (two static blocks) · empty ("Niemand blockiert" / "Wen du blockierst, findest du hier und kannst es
-jederzeit rückgängig machen.", shield icon) · list · load failure (banner + "Erneut laden")
+Frame (layout C, `docs/design-sketches/sicherheit`): as Einstellungen — the round glass back button (→ `/profil/einstellungen`),
+the large title "Blockierte Mitglieder", the tab bar.
+States: loading (two row-high placeholders in the skeleton wave) · empty (Libellus' empty state, a shield drawn in hairlines
+for its art: "Niemand blockiert" in the serif / "Wen du blockierst, findest du hier und kannst es jederzeit rückgängig
+machen.") · list · load failure (banner + "Erneut laden")
 List: the sentence "Ihr seht euch gegenseitig nicht auf der Karte, und euer Chat ruht. Die Mitglieder erfahren davon
-nichts.", then one tile per blocked member, newest block first: face (photo or initials), name in Lora italic, "Freigeben".
+nichts." (`body`, `inkMuted`), then one row group, a row per blocked member, newest block first: her face (`sm`, photo or
+initials), her name, "Freigeben" (quiet pill, `sm`).
 Actions → result:
-- "Freigeben" → the tile asks in place: "<Vorname> freigeben? Dann seht ihr euch wieder auf der Karte, und euer Chat ist wieder
-  da. <Vorname> erfährt es nicht." with "Abbrechen" (keeps the block) and "Freigeben" (primary)
-- "Freigeben" (confirmed) → optimistic: the tile is gone at once, the map and the inbox are read again (the kept
-  conversation is back with its history). Refused → the tile returns, the sentence in a banner above the list.
-- back chevron → `/profil/einstellungen`
+- "Freigeben" → Libellus' confirmation (`UiConfirm`, its action in ink: it can be taken back): "<Vorname> freigeben?" (serif),
+  "Dann seht ihr euch wieder auf der Karte, und euer Chat ist wieder da. <Vorname> erfährt es nicht.", "Freigeben" (ink
+  pill) and "Abbrechen" (quiet; also the scrim, Escape, the system Back) — Abbrechen keeps the block
+- "Freigeben" (confirmed) → optimistic: the row leaves at once (the list closes up over `standard`, `UiListMotion`), the
+  map and the inbox are read again (the kept conversation is back with its history). Refused → the row returns, the
+  sentence in a banner above the list.
 Edge cases: a member who deleted her account is not on the list (a block goes with her) · the list is read afresh each
 time the page opens and belongs to the signed-in member only.
-IDs: `blocked.screen` (`data-status`), `blocked.loading`, `blocked.loadError`, `blocked.retry`, `blocked.empty`,
-`blocked.intro`, `blocked.list`, `blocked.item`, `blocked.name`, `blocked.unblock`, `blocked.ask`, `blocked.keep`,
-`blocked.confirm`, `blocked.error`; `shell.back`, `shell.title`
+IDs: `blocked.screen` (`data-status`), `blocked.back`, `blocked.title`, `blocked.loading`, `blocked.loadError`,
+`blocked.retry`, `blocked.emptyTitle`, `blocked.empty`, `blocked.intro`, `blocked.list`, `blocked.item`, `blocked.name`,
+`blocked.unblock`, `blocked.dialog` (`.title`, `.text`, `.confirm`, `.cancel`), `blocked.error`
 Flow: `web/e2e/safety.spec.ts` ("Freigeben" asks first); a refused one: `web/tests/safety-store.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -959,23 +970,24 @@ Flow: `web/tests/push-delivery.test.ts` (the server path end to end), `web/tests
 
 ### Konto löschen  (web: `app/pages/profil/konto-loeschen.vue`, `stores/settings.ts`, `data/account.ts`)
 Purpose: she deletes her account for good, knowing exactly what happens (spec 4.5, #21, required by Apple). Pushed
-from Einstellungen, with the tab bar; back chevron → `/profil/einstellungen`.
-Content: a card: "Wenn du dein Konto löschst, passiert Folgendes:" and a list:
+from Einstellungen, with the tab bar; the round glass back button → `/profil/einstellungen`.
+Content (layout C, `docs/design-sketches/sicherheit`): the large title "Konto löschen", under it "Wenn du dein Konto
+löschst, passiert Folgendes:", then one row group, a line per row with its mark (trash, people, chat, sign-out):
 - "Dein Profil, dein Foto, deine Bücher und Wochenenden werden gelöscht."
 - "Deine Verbindungen und offenen Anfragen verschwinden."
 - "Deine Nachrichten bleiben bei den Mitgliedern, denen du geschrieben hast, ohne deinen Namen und dein Foto: Dort
   steht dann „Gelöschtes Mitglied“. Eine Nummer, die du geteilt hast, wird entfernt."
 - "Du wirst abgemeldet. Mit derselben E-Mail kannst du später neu anfangen, aber nur mit einem neuen Einladungscode
   und einem leeren Profil."
-and in `error`, semibold: "Das lässt sich nicht rückgängig machen."
-Then "Vorher deine Daten sichern?" with "Meine Daten exportieren" (secondary; the same export as in Einstellungen, its
-line under it).
+and under the group in `error`: "Das lässt sich nicht rückgängig machen."
+Then the eyebrow "Vorher deine Daten sichern?" over one row "Meine Daten exportieren" (the download mark; a spinner in it
+while the export runs; the same export as in Einstellungen, its line under it).
 Confirm (decided: a typed word, not a 3 s hold; it works with every keyboard, switch control and screen reader, and
-cannot happen by accident): the field "Zur Bestätigung tippe LÖSCHEN" (hint "Erst dann lässt sich dein Konto
-löschen.", autocapitalised). "Konto endgültig löschen" (destructive, text in `error`, alone at the foot) is disabled
-until the field says LÖSCHEN (trimmed, any case: "löschen" counts, "LÖSCHE" does not). "Abbrechen" (secondary) →
-`/profil/einstellungen`.
-Actions → result: "Konto endgültig löschen" → spinner, the button blocked → `deleteAccount()`: her photo (Storage API),
+cannot happen by accident): the layer's field "Zur Bestätigung tippe LÖSCHEN" (placeholder "LÖSCHEN", hint "Erst dann
+lässt sich dein Konto löschen.", autocapitalised). "Konto endgültig löschen" (the danger pill, full width, at the foot)
+is disabled until the field says LÖSCHEN (trimmed, any case: "löschen" counts, "LÖSCHE" does not). "Abbrechen" (plain,
+under it) → `/profil/einstellungen`.
+Actions → result: "Konto endgültig löschen" → the button blocked (`aria-busy`) → `deleteAccount()`: her photo (Storage API),
 then the database (her account and everything that hangs off it; her messages stay anonymised), then this device
 signs out → everything this device kept under her id is removed (wizard draft, save queues in localStorage) → the
 live channel ends → `/sign-in` with the farewell line (see Sign-in). The other member's view: Friends and Chat, "A
@@ -984,7 +996,7 @@ Edge cases: offline or any refusal → the sentence in a banner above the button
 deleted (at most her photo, and the profile then no longer points at it); the last organizer: "Du bist die einzige
 Organisatorin. Mach zuerst eine andere zur Admin, dann kannst du dein Konto löschen." · Signing up again later with
 the same address is a new account: invite code, consent, code, an empty profile and the wizard from the start.
-IDs: `deleteAccount.screen`, `deleteAccount.what`, `deleteAccount.final`, `deleteAccount.export`,
+IDs: `deleteAccount.screen`, `deleteAccount.back`, `deleteAccount.title`, `deleteAccount.what`, `deleteAccount.final`, `deleteAccount.export`,
 `deleteAccount.exportLine`, `deleteAccount.confirm`, `deleteAccount.error`, `deleteAccount.cancel`,
 `deleteAccount.submit`, `signIn.farewell`
 Flow: `web/e2e/settings.spec.ts` (end to end: confirm, gone from the database and the device, the farewell, Berit's
@@ -997,19 +1009,21 @@ without a connection.
 Addresses: `/rechtliches/datenschutz`, `/rechtliches/nutzungsbedingungen`, `/rechtliches/impressum` (anything else
 under `/rechtliches/` → the privacy policy). Open to everybody, signed in or not: the middleware lets them through
 before anything else and loads nothing for them.
-Frame: a pushed screen without the tab bar: back chevron (→ where she came from; opened directly: Einstellungen when
-signed in, `/sign-in` when not) and the short title ("Datenschutz") in Lora italic `heading`. Then the text: while it
-is a draft, a banner on `errorSoft`: "Entwurf, noch nicht rechtsverbindlich" / "Dieser Text ist eine Vorlage. Die
-Angaben in eckigen Klammern werden noch ergänzt."; the document's own title in Lora italic `title`; sections with
-semibold `body` headings; paragraphs and lists in `body`/`inkMuted`; placeholders ("[Name der Betreiberin]",
-"[Anschrift]", "[E-Mail]" …) marked on `accentSoft`; at the end "Stand: 3. Oktober 2026" (`caption`, `inkFaint`).
+Frame (layout C, `docs/design-sketches/sicherheit`): a pushed screen without the tab bar: the layer's top bar — the
+round glass back button (→ where she came from; opened directly: Einstellungen when signed in, `/sign-in` when not)
+and the short title ("Datenschutz", `body` medium, centred). Then the text (`LegalDocument`): "Stand: 7. Oktober 2026"
+as a mono eyebrow; while it is a draft, a banner on `errorSoft`: "Entwurf, noch nicht rechtsverbindlich" / "Dieser Text
+ist eine Vorlage. Die Angaben in eckigen Klammern werden noch ergänzt."; the document's own title as the large title;
+each section under a hairline with its heading in `callout` medium; paragraphs and lists in `body`/`inkMuted`; links in
+`accentInk`, underlined; placeholders ("[Name der Betreiberin]", "[Anschrift]", "[E-Mail]" …) marked on `accentSoft`.
 Content: Markdown files in `web/app/content/legal/`, bundled into the app (no request; precached with the app, so a
 cold start offline opens them through the service worker's app shell). Drafts for now: the owner fills the
 placeholders, sets `draft: false`; `web/tests/legal.test.ts` fails while a final text still has a placeholder. Kept in
 step with bookretreats.de as described in `web/app/content/legal/README.md` (one source here). A native app bundles
 the same Markdown files.
-IDs: `legal.screen` (`data-slug`), `legal.back`, `legal.title`, `legal.document`, `legal.draft`, `legal.heading`,
-`legal.placeholder`, `legal.updated`; on sign-up `legal.sheet`, `legal.sheetClose`
+IDs: `legal.screen` (`data-slug`), `legal.back`, `legal.document`, `legal.draft`, `legal.heading`,
+`legal.placeholder`, `legal.updated`; on sign-up `legal.sheet`, `legal.sheet.action` (the short title is the top
+bar's heading)
 Flow: `web/e2e/settings.spec.ts` (from settings, offline); open signed out by address: `web/tests/route-guard.test.ts`;
 `web/tests/legal.test.ts` (the Markdown reader, the documents)
 - [x] Web  - [ ] iOS  - [ ] Android
