@@ -23,7 +23,6 @@ export const safety = {
     explain: 'Beim Blockieren verschwindet ihr füreinander von der Karte, und euer Chat endet.',
     block: 'Blockieren',
     report: 'Melden',
-    cancel: 'Abbrechen',
   },
 
   /** The question before a block. */
@@ -32,7 +31,6 @@ export const safety = {
     text: (name: string) =>
       `Wenn du ${firstName(name)} blockierst, verschwindet ihr füreinander von der Karte, und euer Chat endet. ${firstName(name)} erfährt es nicht. Du kannst es jederzeit in den Einstellungen rückgängig machen.`,
     confirm: 'Blockieren',
-    cancel: 'Abbrechen',
   },
 
   /** The report sheet. */
@@ -46,11 +44,12 @@ export const safety = {
     notePlaceholder: 'Was ist passiert?',
     noteCounter: (used: number, max: number) => `${used} / ${max}`,
     submit: 'Melden',
-    cancel: 'Abbrechen',
   },
 
   /** After the report: thanks, and the offer to block (#20). */
   thanks: {
+    sheetTitle: 'Danke',
+    done: 'Fertig',
     title: 'Danke, dass du es uns sagst.',
     text: 'Die Organisatorin schaut sich deine Meldung an.',
     offerTitle: 'Auch blockieren?',
