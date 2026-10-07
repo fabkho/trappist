@@ -151,6 +151,8 @@ test.describe('requests', () => {
     // Nothing else appears: no conversation, no notice.
     await expect(page.getByTestId('inbox.empty')).toBeVisible()
     await expect(page.getByTestId('tabs.inboxDot')).toHaveCount(0)
+    // The screen did not wait for the database; once it has the answer, a reload shows the same.
+    await expect.poll(async () => (await inboxData(dora)).incoming.length).toBe(0)
     await page.reload()
     await expect(page.getByTestId('inbox.empty')).toBeVisible()
 

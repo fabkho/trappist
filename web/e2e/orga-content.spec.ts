@@ -194,7 +194,7 @@ test.describe('Orga · Inhalte, as the host', () => {
     await expect(tile.getByTestId('member.hostBadge')).toHaveText('Gastgeberin')
     await tile.getByTestId('inbox.conversationLink').click()
     await expect(hers).toHaveURL(new RegExp(`/friends/${conversationId}$`))
-    await expect(hers.getByTestId('chat.head').getByTestId('member.hostBadge')).toHaveText('Gastgeberin')
+    await expect(hers.getByTestId('chat.profile').getByTestId('member.hostBadge')).toHaveText('Gastgeberin')
     await expect(hers.getByText('Die Gastgeberin hat dieses Gespräch begonnen.')).toBeVisible()
     await expect(hers.getByText('Alles Gute zum Geburtstag!')).toBeVisible()
     // She answers like in any conversation.
