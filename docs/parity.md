@@ -135,34 +135,44 @@ IDs: `verify.wordmark`, `verify.title`, `verify.sentTo`, `verify.code`, `verify.
 Flow: `web/e2e/auth.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Tab bar and the profile gate  (web: `app/layouts/tabs.vue`, `components/shell/ShellTabBar.vue`, `middleware/auth.global.ts`)
-Purpose: the frame of the signed-in app (Karte · Inbox · Profil) and the rule that keeps Karte and Inbox closed
-until the profile is complete (spec 4.1 U5, #5). The wizard (`/profil/assistent/**`) is not inside the frame.
-States: tabs open · Karte and Inbox locked (profile loaded and not complete)
+### Tab bar and the profile gate  (web: `app/layouts/tabs.vue`, `components/shell/ShellTabBar.vue` on the layer's `UiTabBar`, `middleware/auth.global.ts`)
+Purpose: the frame of the signed-in app (Karte · Friends · Profil, · Orga for admins) and the rule that keeps Karte
+and Friends closed until the profile is complete (spec 4.1 U5, #5). The wizard (`/profil/assistent/**`) is not inside
+the frame. Layout C (port-plan step 4): Libellus' tabs layout, no avatar in a header (Profil is a tab).
+States: tabs open · Karte and Friends locked (profile loaded and not complete)
+Frame: one column of `maxContent` on `surface` (hairlines left and right on a wide screen). Every tab page gets the
+screen's margins (`screen`), `lg` above and the tab bar's room below; the status bar's room is the page's own (its head
+carries `bar-top`; Friends: the date eyebrow and the greeting). A thin veil of the room colour (`shell.scrollEdge`)
+sits under the status bar once something has scrolled under it.
 Actions → result:
-- a tab → that screen, at once, no transition (docs/MOTION.md, Tab); the active tab is `accent`, the rest `inkFaint`, and
-  the pill itself stays where it is
-- a screen pushed from another (down its path: Einstellungen, Profil bearbeiten, the chat from Inbox, the Orga's
+- a tab → that screen, at once, no transition (docs/MOTION.md, Tab); the active tab is full `ink` with a bolder stroke
+  and an accent dot under the icon, the rest `inkFaint`; the bar stays where it is. The tab already showing, tapped
+  again → its page scrolls back to the top
+- reading down → the bar slides away (`exit`); a short scroll up, the top or the end of the page bring it back
+  (`standard`); never while a sheet or dialog is open, never with Reduce Motion, never once focus is in it
+- a screen pushed from another (down its path: Einstellungen, Profil bearbeiten, the chat from Friends, the Orga's
   screens; Konto löschen and Rechtliches count as under Einstellungen) → it fades in and rises 16 over `standard` while
   the one left fades out; Back (up the path) fades it out and sinks it over `exit`; the pill stays (docs/MOTION.md,
   Push; View Transitions, none with Reduce Motion or without the API)
 - a locked tab (a small lock on its icon, announced "Karte, gesperrt") is still a link: it opens the locked screen
-- the pill floats 16 above the safe area, inset 16 from the sides, `surfaceLowest` at 92 % over a 12 blur: the
-  only translucent surface in the app
+- the bar is a small glass capsule (`glass`, `edge`, `shadowFloat`) of 72 pt tabs with 26 px icons, 62 tall,
+  floating `floatAbove` over the content with nothing behind it; labels are for assistive tech only (the tab's name)
 Gate rules (route middleware, runs on every navigation):
 - signed out → only `/sign-in`, `/sign-up`, `/verify` (unchanged)
 - `/rechtliches/*` (the legal pages, #22) → open to everybody, signed in or not, with nothing loaded first
 - signed in → the profile is loaded once per session (`ensureLoaded`) before the route resolves, so a relaunch at
   `/karte` has it too; the store is emptied on sign-out and when another member signs in
 - signed in on `/sign-in`, `/sign-up`, `/verify` or `/` → profile not complete: `/profil/assistent`; complete:
-  `/karte`. Nothing else is redirected: an incomplete member can open Karte and Inbox (they draw the locked
+  `/karte`. Nothing else is redirected: an incomplete member can open Karte and Friends (they draw the locked
   state), Profil, Einstellungen and the wizard
 - the locked state reads the store, so when the wizard calls `load()` and `isComplete` turns true, the locked
   screens and the lock badges disappear without a reload
-Edge cases: profile cannot be loaded (offline, server) → nobody is locked out by a failure: Karte and Inbox
+- `/inbox` and `/inbox/<id>` (the Inbox's old addresses, still in older push notifications and bookmarks) →
+  `/friends` and `/friends/<id>`, query and hash kept
+Edge cases: profile cannot be loaded (offline, server) → nobody is locked out by a failure: Karte and Friends
 show "Dein Profil konnte nicht geladen werden. Bitte versuch es noch einmal." with "Erneut laden"
-IDs: `tabs.bar`, `tabs.karte`, `tabs.inbox`, `tabs.profil`, `tabs.karteLocked`, `tabs.inboxLocked`,
-`gate.error`, `gate.retry`
+IDs: `tabs.bar` (`data-away` while slid away), `tabs.karte`, `tabs.inbox` (Friends: the id keeps the old name),
+`tabs.profil`, `tabs.orga`, `tabs.karteLocked`, `tabs.inboxLocked`, `shell.scrollEdge`, `gate.error`, `gate.retry`
 Native note: the tab bar is the platform's (`TabView`, Liquid Glass on iOS 26+); the gate is the root view's
 choice between the wizard and the tabs.
 Flow: `web/e2e/shell.spec.ts` (unfinished: wizard, locked tabs, the gate opens; finished: Karte, sign-out); where each address leads: `web/tests/route-guard.test.ts`
@@ -250,7 +260,7 @@ Edge cases:
 Accessibility: every face is a button named "Name, Stadt"; her own adds the description "Das bist du. Öffnet
 dein Profil."; a cluster is named "<n> Mitglieder: <up to three names>[ und <k> weitere]" with "Zum Vergrößern
 tippen."; the chips are toggle buttons (`aria-pressed`) in a group "Nach Wochenende filtern"; the banner is an
-alert. The list alternative for screen readers (Inbox → "Alle Mitglieder", DESIGN.md §10) comes with the Inbox
+alert. The list alternative for screen readers: Friends → „Alle Mitglieder“ (DESIGN.md §10, see Friends)
 - the host's marker is announced "Nina Sommer, Gastgeberin, Kassel" (name, the role, the city; M5)
 IDs: `karte.canvas`, `karte.marker` (each other member, `data-member-id`), `karte.markerMe`, `karte.cluster`
 (`data-count`), `karte.filterAll`, `karte.filter` (each weekend, `data-weekend-id`), `karte.locate`,
@@ -263,7 +273,7 @@ Flow: `web/e2e/map.spec.ts` (faces and attribution, the weekend filter, a face o
 
 ### Profil-Sheet  (web: `components/member/MemberSheetHost.vue`, `MemberSheet.vue`, `stores/member.ts`, `copy/member.ts`)
 Purpose: another member's profile over whatever tab she is on (#12, spec 4.3). It is the route that opens it: the sheet
-is open exactly while the URL has `?mitglied=<member id>`, from any tab; a marker (Karte) or a row (Inbox, M3) only
+is open exactly while the URL has `?mitglied=<member id>`, from any tab; a marker (Karte) or a row (Friends, M3) only
 navigates to the same path with that query. Closing it removes the query and keeps the rest of the URL. A native app
 does the same with its own navigation state: "which member is shown" is the one input, the sheet follows it.
 States: loading (static blocks, no shimmer) · profile · unavailable · profile could not be loaded
@@ -340,7 +350,7 @@ withdrawal. There is no `declined`: a decline is never shown to the one who aske
 | `requested` | secondary in the disabled look, still tappable: "Angefragt", under it "Noch einmal tippen, um die Anfrage zurückzuziehen." | asks (below) |
 | (asking) | "Behalten" (secondary) · "Zurückziehen" (destructive), under them "Anfrage zurückziehen?" | "Behalten" → `requested`; "Zurückziehen" → `none` |
 | `incoming` | primary "Annehmen" + tertiary "Ablehnen" side by side | → `connected` / → `none` |
-| `connected` | primary "Nachricht" | the chat with her, `/inbox/<conversation id>` (`conversationWith(memberId)`); the sheet closes with the query. Not found (offline, no longer connected): the sentence fades in under the pill in `error`, nothing is navigated (see Chat) |
+| `connected` | primary "Nachricht" | the chat with her, `/friends/<conversation id>` (`conversationWith(memberId)`); the sheet closes with the query. Not found (offline, no longer connected): the sentence fades in under the pill in `error`, nothing is navigated (see Chat) |
 No re-layout (docs/MOTION.md, Crossfade): every state is laid over the others in one grid cell, so the area is as tall as
 the tallest and a change is a crossfade (in over `standard`, out over `exit`); the faded ones are `inert`. Press: the pill
 scales to 0.97 over `instant` (docs/MOTION.md, Press).
@@ -381,55 +391,79 @@ Haptics (native): medium on "Verbinden" and "Annehmen", success when the pair is
 Flow: `web/e2e/sheet.spec.ts` (Verbinden → Angefragt → withdraw, Annehmen → Nachricht); refusals: `web/tests/connection-rules.test.ts`, `web/tests/connections.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Inbox  (web: `app/pages/inbox/index.vue`, `components/inbox/*`, `stores/inbox.ts`, `copy/inbox.ts`, `components/shell/ShellLocked.vue`, `ShellTabBar.vue`)
-Purpose: requests both ways and the conversations (SPEC §4.4, #15), in the Bento layout of docs/DESIGN.md §7; and the
-unread dot on the Inbox tab. The chat itself is `/inbox/<conversationId>` (its own entry).
-States: locked · loading (skeleton: the two tiles, a request, three rows, pulsing unless Reduce Motion) · error ·
-empty · content (any mix of incoming requests, requests she sent, conversations)
-Layout, top to bottom (content): large title "Inbox" · two summary tiles · "Anfragen an dich" (count) · "Von dir
-angefragt" (count) · "Gespräche" (count). A section without rows is left out, except "Gespräche", which then holds
-the hint tile.
-- summary tile 1: the unread total in the serif, "ungelesen", and "von <first name>, <time>" of the newest unread
-  message; nothing unread → "0" and "Alles gelesen".
-- summary tile 2 (accent tone, `quiet` when nothing waits): up to three requesters' faces stacked, "N Anfragen" /
-  "warten auf dich" ("1 Anfrage" / "wartet auf dich"); none → "Keine Anfragen" / "Nichts offen".
-- incoming request (full tile): face, name (serif italic), city, "Annehmen" (primary) and "Ablehnen" (quiet text).
-- request she sent (compact tile): face, name, city, "Angefragt" (secondary pill).
-- conversation (compact tile, by last activity, newest first): face, name, last message, time, and an accent count
-  (99+ above 99) when something is unread — the preview is then bold — else a chevron. Preview: the data layer's text
-  (`inbox.lastMessage.preview`: the message, "Telefonnummer geteilt", "Ihr seid jetzt verbunden."), "Du: " in front of
-  her own text messages; no message → "Noch keine Nachricht". Time: today "10:42", yesterday "Gestern", within the
-  last week the weekday ("Mo"), older "12.03." (this year) or "12.03.25". Device-local time.
+### Friends  (web: `app/pages/friends/index.vue`, `stores/inbox.ts`, `copy/inbox.ts`, `copy/matching.ts`, `data/matching.ts`, `components/shell/ShellLocked.vue`, `ShellTabBar.vue`)
+Purpose: everything between members (SPEC §4.4, #15; docs/matching/decision.md): requests both ways, the
+conversations, who she might like, and everybody as a list; and the dot on the tab. The tab was the Inbox; its name is
+„Friends“, English on purpose in the German UI. The route is `/friends`; `/inbox` redirects there (see the tab bar).
+The chat itself is `/friends/<conversationId>` (its own entry). Layout C (port-plan step 4): Libellus' Home.
+States: locked · loading (skeleton: a card and three rows on the `wave`) · error · empty · content (any mix of
+incoming requests, requests she sent, conversations)
+Layout, top to bottom: the head (`bar-top`): the date in mono as an eyebrow ("Mittwoch · 7. Okt.", Berlin time) over
+the greeting in `title` ("Guten Morgen" before 11, "Guten Tag" before 18, "Guten Abend", "Gute Nacht" before 5, with
+her first name: "Guten Abend, Dev"); it changes with the clock while the screen is open. Then (content):
+1. "Wartet auf dich" (eyebrow, the count at the right): the first request as a raised card (`surfaceRaised`,
+   `shadowRaised`, radius `lg`): her face at `xl`, her name in `bookTitle` (the host's label after it), "möchte dich
+   kennenlernen", her city in mono; „Was euch verbindet“ (eyebrow) with the cover of the book it is about (`UiCover` sm,
+   the stored cover of her copy or yours, else the cloth) and the strongest reason (`shared_with()`, the sentence of
+   `copy/matching.ts` with the book title set in the serif, without quotes), the second run on in `caption` ("und wart
+   beide bei …"); nothing in common or nothing to say → no such line; then "Ablehnen" (plain) and "✓ Annehmen"
+   (primary pill). Everybody else who asked: rows under the card (face `lg`, name, "<city> · möchte dich
+   kennenlernen", "Ablehnen" plain, "Annehmen" quiet).
+2. "Von dir angefragt": one row with up to three of their faces stacked (solid fill, cut out of each other), the label
+   and the count, a chevron; a tap unfolds the rows (`UiReveal`, the chevron turns): face, name, city, "Angefragt"
+   (plain). Closed again on a tap; it closes by itself when none is left.
+3. Unread (only while something is unread): Home's tally between two hairlines: "Ungelesen", one accent mark per
+   unread message (up to 20, every fifth spaced), "von <first name>, <time>" of the newest, the figure at the right;
+   a tap opens the newest unread conversation.
+4. "Gespräche" (eyebrow, the count at the right): Libellus rows by last activity, newest first: face `lg`, name, the
+   last line (`caption`; `ink` and medium while unread), the time in mono at the top right and an accent dot while
+   unread; inset hairlines between rows. Preview: the data layer's text (`inbox.lastMessage.preview`: the message,
+   "Telefonnummer geteilt", "Ihr seid jetzt verbunden.", "Foto", "GIF"), "Du: " in front of her own text messages;
+   no message → "Noch keine Nachricht". Time: today "10:42", yesterday "Gestern", within the last week the weekday
+   ("Mo"), older "12.03." (this year) or "12.03.25". Device-local time. None yet → "Noch keine Gespräche" (serif) /
+   "Sobald ihr euch verbunden habt, schreibt ihr hier."
+5. „Vielleicht passt ihr zusammen“ (only with suggestions; `member_suggestions()`, up to six, best first; never a
+   number, never a ranking, never the word „Match“): a sideways shelf of covers (`coverLg`): the book you share (its
+   stored cover, else the cloth), or where what you share is no book the first of her Top 3; her face (`sm`, solid)
+   on the cover's corner; without any book a quiet board with her face. Under it her name and the strongest reason
+   worded about her (`aboutHer`: "liebt auch ‚Altes Land‘" with the title in the serif, "war auch bei der Stille des
+   Waldes", "wohnt auch in Köln" …), two lines at most. Members she already has a request or a conversation with are
+   left out (the database does that; the screen also drops whom she has just answered).
+6. „Alle Mitglieder“: the list alternative to the map (docs/DESIGN.md §10): one row (people icon, chevron) after a
+   hairline that unfolds (`UiReveal`) into every member she can see on the map, by name: face `md`, name (the host's
+   label), city in mono; each row is a button named "<Name>, <Stadt>" ("…, Gastgeberin, …" for the host). While it
+   loads "Mitglieder werden geladen"; failed "Die Mitglieder konnten nicht geladen werden." with "Erneut versuchen".
 Actions → result:
-- tile (anywhere but the face) → `/inbox/<conversationId>` (a conversation the accept has only just opened has no
-  id for the moment the database takes to answer and cannot be tapped)
-- face or name of a request, face of a conversation → her sheet: `?mitglied=<member id>` on `/inbox` (replace, like
-  the map). When the sheet closes the inbox is read again (she may have answered there).
+- a conversation row (anywhere but the face) → `/friends/<conversationId>` (a conversation the accept has only just
+  opened has no id for the moment the database takes to answer and cannot be tapped)
+- a face (request, sent request, conversation), a suggestion, a member of „Alle Mitglieder“ → her sheet:
+  `?mitglied=<member id>` on `/friends` (replace, like the map). When the sheet closes Friends is read again, the
+  suggestions with it (she may have answered or asked there).
 - "Annehmen" → optimistic: the request leaves the list and the conversation ("Ihr seid jetzt verbunden.", now) enters
-  at the top at once; the answer goes to the database (the conversation is created by a trigger); then the inbox is
+  at the top at once; the answer goes to the database (the conversation is created by a trigger); then Friends is
   read again, which gives the row its id and its real data. A refusal puts everything back where it was and shows its
-  sentence above the tiles (`inbox.actionError`), e.g. "Diese Anfrage gibt es nicht mehr." / "Diese Anfrage ist schon
-  beantwortet." (data layer, `translateConnectionError`).
+  sentence above the content (`inbox.actionError`), e.g. "Diese Anfrage gibt es nicht mehr." / "Diese Anfrage ist schon
+  beantwortet." (data layer, `translateConnectionError`). The next request becomes the card.
 - "Ablehnen" → the request is gone for her at once; nothing replaces it, nobody is told. The one who asked still sees
   "Angefragt" (the database never reveals a decline). A refusal puts it back with the sentence.
-- "Angefragt" → the tile asks "Anfrage zurückziehen?" with "Behalten" (secondary) and "Zurückziehen" (destructive).
-  "Zurückziehen" → the request is gone at once (the other member no longer has it); a refusal puts it back with the
-  sentence. "Behalten" closes the question.
-- "Zur Karte" in the empty state → `/karte`; "Erneut laden" in the error state reads the inbox again.
-Empty states: nothing at all (no requests either way, no conversations) → no tiles, no dot; calm V4 state in the middle:
-inbox icon, "Noch keine Nachrichten", "Sobald du dich mit einem Mitglied verbindest, findest du eure Gespräche hier.",
-"Zur Karte". Only requests → tiles and requests as above, and under "Gespräche" a quiet tile "Noch keine Gespräche" /
-"Sobald ihr euch verbunden habt, schreibt ihr hier."
+- "Angefragt" → the row asks "Anfrage zurückziehen?" (for assistive tech; on screen the two buttons) with "Behalten"
+  (plain) and "Zurückziehen" (destructive). "Zurückziehen" → the request is gone at once (the other member no longer
+  has it); a refusal puts it back with the sentence. "Behalten" closes the question.
+- "Zur Karte" in the empty state → `/karte`; "Erneut laden" in the error state reads Friends again.
+Empty states: nothing at all (no requests either way, no conversations) → the head, then Libellus' empty state (the
+lamp over a shelf), "Noch keine Nachrichten", "Sobald du dich mit einem Mitglied verbindest, findest du eure Gespräche
+hier.", "Zur Karte"; no dot.
 Motion (docs/MOTION.md, A list changes; `UiListMotion`): a row or block that appears opens its room and fades in over
 `standard`; one that goes fades over `exit` while its room closes over `standard`, so the rest slides up; rows that change
-places move over `standard`. Reduce Motion: the list simply changes.
-Tab dot (all tabs, not on the locked state): an accent dot on the Inbox icon when something is unread or a request
-waits for her (`inbox_summary().hasNews`); the tab's accessible name is then "Inbox, es gibt Neues". Its counts live in
-the inbox store: filled from `inbox_summary` on entering the tabs, on every route change away from `/inbox`, when the
-app returns to the foreground and every 15 s; the Inbox page's own reads and optimistic answers keep them current
+places move over `standard`. Unfolding rows (`UiReveal`): their room opens over `standard` and closes over `exit`.
+Reduce Motion: the list simply changes; an unfolding row crossfades.
+Tab dot (all tabs, not on the locked state): an accent dot on the Friends icon when something is unread or a request
+waits for her (`inbox_summary().hasNews`); the tab's accessible name is then "Friends, es gibt Neues". Its counts live in
+the inbox store: filled from `inbox_summary` on entering the tabs, on every route change away from `/friends`, when the
+app returns to the foreground and every 15 s; the page's own reads and optimistic answers keep them current
 while it is open (accepting, declining drop the waiting count at once). So the dot drops after she has read a chat
-when she moves on, and when she comes back to `/inbox`.
-Push prompt (#18): one card at the top of the content, above the tiles (an `accent` tile, never a dialog): a bell,
+when she moves on, and when she comes back to `/friends`.
+Push prompt (#18): one card at the top of the content, above the requests (an `accent` tile, never a dialog): a bell,
 "Benachrichtigungen einschalten?" (`body`, semibold), "Dann erfährst du gleich, wenn dir jemand antwortet, auch wenn die
 App zu ist.", primary "Benachrichtigungen aktivieren" (the browser asks → the card goes, whatever she answers) and
 tertiary "Nicht jetzt" (the card goes for good on this device). It appears only after a meaningful moment — her first
@@ -443,52 +477,67 @@ Live updates: the store's `applyEvent(event)` takes the events of `data/realtime
 zeroes the count, `inbox.changed` reads the inbox again; an unknown conversation reads it again; `resync()` after a
 reconnect. Until the realtime store is merged, the timers above do the job.
 Edge cases: an inbox that cannot be read while something is already shown keeps showing it (quietly); with nothing
-shown: "Deine Inbox konnte nicht geladen werden. Bitte versuch es noch einmal." (or the data layer's sentence) and
+shown: "Friends konnte nicht geladen werden. Bitte versuch es noch einmal." (or the data layer's sentence) and
 "Erneut laden". A second member on the same device starts from nothing. An answer in flight holds back any read that
 returns meanwhile, so the optimistic state is never undone by a stale list.
-- a conversation whose member deleted her account (`departed`, #21): the tile stays, named "Gelöschtes Mitglied",
-  with a neutral face (`surfaceHigh`, the outline of a person in `inkFaint`, no initials, no colour of hers) that is
-  not a button (there is no profile); the tile still opens the chat, read-only. Her unread lines count like any. The
-  unread tile says "von Gelöschtes Mitglied, <time>" (the name is not shortened to "Gelöschtes")
-- locked: as Karte, with a picture of the inbox's tiles behind the card: "Die Inbox ist noch zu", "Anfragen und
+- a conversation whose member deleted her account (`departed`, #21): the row stays, named "Gelöschtes Mitglied",
+  with a neutral face (the quiet fill, the outline of a person in `inkFaint`, no initials) that is not a button
+  (there is no profile); the row still opens the chat, read-only. Her unread lines count like any. The tally says
+  "von Gelöschtes Mitglied, <time>" (the name is not shortened to "Gelöschtes")
+- locked: as Karte, with a picture of the old inbox's tiles behind the card: "Friends ist noch zu", "Anfragen und
   Nachrichten gibt es, sobald dein Profil vollständig ist. Es fehlen noch <list>." and "Profil fertig machen"
   → `/profil/assistent`
-- a conversation with the host (Gastgeberin): her name on the first line, the "Gastgeberin" label leads the second
-  line before the preview; the link's label reads "… Nina Sommer, Gastgeberin …". A conversation the host opened
+- a conversation with the host (Gastgeberin): the "Gastgeberin" label after her name; the link's label reads
+  "… Nina Sommer, Gastgeberin …". She is never suggested (the database leaves her out). A conversation the host opened
   without a connection (`kind = host`, "Gratulieren") is listed and opens like any other (M5); a request from her
   carries the label next to her name
-IDs: `locked.inbox`, `locked.missing`, `locked.finish`, `inbox.skeleton`, `inbox.error`, `inbox.retry`, `inbox.empty`,
-`inbox.toMap`, `inbox.content`, `inbox.actionError`, `inbox.summary`, `inbox.unreadCount`, `inbox.unreadLabel`,
-`inbox.unreadFrom`, `inbox.requestFaces`, `inbox.requestCount`, `inbox.incoming`, `inbox.request`,
-`inbox.requestMember`, `inbox.requestName`, `inbox.accept`, `inbox.decline`, `inbox.outgoing`, `inbox.sent`,
+IDs (they keep the Inbox's name): `shell.header`, `shell.date`, `shell.title`, `locked.inbox`, `locked.missing`,
+`locked.finish`, `inbox.skeleton`, `inbox.error`, `inbox.retry`, `inbox.emptyTitle`, `inbox.empty`,
+`inbox.toMap`, `inbox.content`, `inbox.actionError`, `inbox.unread`, `inbox.unreadCount`, `inbox.unreadLabel`,
+`inbox.unreadFrom`, `inbox.incoming`, `inbox.request` (`data-member-id`; the first is the card),
+`inbox.requestMember`, `inbox.requestName`, `inbox.requestShared`, `inbox.accept`, `inbox.decline`,
+`inbox.outgoing` (`aria-expanded`), `inbox.sentList`, `inbox.sent`,
 `inbox.sentMember`, `inbox.sentName`, `inbox.sentButton`, `inbox.withdrawAsk`, `inbox.withdrawKeep`,
 `inbox.withdrawConfirm`, `inbox.conversations`, `inbox.noConversations`, `inbox.conversation`
 (`data-conversation-id`, `data-member-id`, `data-unread`, `data-departed`), `inbox.conversationLink`,
 `inbox.conversationAvatar` (with `avatar.departed` inside for a departed member),
 `inbox.conversationName`, `inbox.conversationTime`, `inbox.conversationPreview`, `inbox.unreadBadge`, `tabs.inboxDot`,
+`inbox.suggestions`, `inbox.suggestion` (`data-member-id`), `inbox.allMembers` (`aria-expanded`), `inbox.memberList`,
+`inbox.member` (`data-member-id`),
 `inbox.pushPrompt`, `inbox.pushPromptEnable`, `inbox.pushPromptDismiss`, `inbox.pushPromptError`
-Flow: `web/e2e/inbox.spec.ts` (empty, accept → chat, decline with a second device, withdraw), `web/e2e/shell.spec.ts`
+Flow: `web/e2e/inbox.spec.ts` (empty, accept → chat and the `/inbox` redirects, decline with a second device, withdraw from the unfolded row), `web/e2e/shell.spec.ts`
 (locked), `web/e2e/settings.spec.ts` (a departed member); order, unread counts and the live move-up of a row:
 `web/tests/inbox.test.ts`, `web/tests/inbox-store.test.ts`; the push prompt after a first message / request, "Nicht jetzt"
-for good, never in Safari: `web/tests/push-prompt.test.ts`; `web/tests/inbox-time.test.ts` (the time column)
+for good, never in Safari: `web/tests/push-prompt.test.ts`; `web/tests/inbox-time.test.ts` (the time column); the
+reasons and suggestions: `web/tests/matching.test.ts`, their sentences: `web/tests/matching-copy.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Chat  (web: `app/pages/inbox/[id].vue`, `components/chat/*`, `stores/chat.ts`, `stores/realtime.ts`, `copy/chat.ts`)
+### Chat  (web: `app/pages/friends/[id].vue`, `components/chat/*`, `stores/chat.ts`, `stores/realtime.ts`, `copy/chat.ts`)
 Purpose: one conversation between two connected members, live (#16, spec 4.4). Opened by its id: an inbox row, or
-"Nachricht" in her profile sheet (`conversationWith(memberId)` → `/inbox/<conversation id>`, the sheet closes).
-A pushed screen without the tab bar.
+"Nachricht" in her profile sheet (`conversationWith(memberId)` → `/friends/<conversation id>`, the sheet closes);
+`/inbox/<id>` (older push notifications) redirects there. A pushed screen without the tab bar. Layout C (port-plan
+step 4): Libellus' chrome floating over one long page.
 States: loading (static bubble blocks, no shimmer) · thread · unavailable · could not be loaded · offline (a line under
 the head, on top of any of them)
-Frame (prototype "Inbox · Chat"): inline head on `surface` with a hairline under it, under the safe area: back chevron
-(→ `/inbox`), her face at 32 and her name in Lora italic `heading`; face and name are one button that opens her profile
-sheet (`?mitglied=<her id>`, replace) over the chat. The thread scrolls between the head and the composer, the newest
-at the bottom; a short thread sits at the bottom too.
+Frame: the thread fills the screen and scrolls under the chrome. At the top, round glass buttons (`UiRoundButton`)
+over a veil of the room colour under the status bar: back on the left (→ `/friends`, up to the parent, never back
+through history; "Zurück zu Friends") and the ⋯ on the right (block, report; not with a member who left). Once the
+head has scrolled away her name takes the middle of the bar (`body`, medium; it fades in over `standard`, out over
+`exit`) and opens her profile sheet (`?mitglied=<her id>`, replace) over the chat.
+Head (above the first message, once the beginning of the conversation is loaded): a book page's head, centred: her
+face at `xl` (solid, with a cover's shadow), her name in `title` (the host's label after it), one mono line "<her
+city> · seit <day of the first message>" ("Freiburg im Breisgau · seit 27. Sept.", the year once it is not this one;
+the host's head says only her city), and „Was euch verbindet“ as a raised card (`shared_with()`: the strongest reason
+with the book title in the serif and the book's cover, the second run on in `caption`; nothing for the host, nothing
+when they share nothing). Face and name are one button that opens her profile sheet. The head grows in late (her
+city and the reasons are fetched); at the newest message the thread stays at the newest while it does.
 Thread:
 - Day separators before the first message of each calendar day (the device's): "Heute", "Gestern", the weekday within
   the last week ("Montag"), then the date ("4. März"), with the year once it is not this one ("24. Dezember 2025")
   (`components/chat/timeline.ts`: `dayLabel`, `timeline`). "Heute" becomes "Gestern" at midnight with the chat open.
-- Bubbles (docs/DESIGN.md §6): mine `accent`/`onAccent` on the right, hers `surfaceLow`/`ink` on the left, `body`, max
-  78 % wide, radius `bubble` with a 4 pt tail corner on the speaker's side. A message right under one from the same
+- Bubbles (Libellus' manner, layout C): mine `ink`/`onInk` on the right, hers `fillStrong`/`ink` on the left, `body`,
+  max 78 % wide, radius `lg` with a short (`sm`) corner on the speaker's side; pictures in the same frame (radius
+  `md`). The marks under a bubble (time, "Gelesen", "Wird gesendet …") are mono `meta`; day separators are mono eyebrows. A message right under one from the same
   person sits closer (`xs`), otherwise `sm`. The time ("9:05", 24 h) under a bubble on a long press only (450 ms;
   again hides it); always there for a screen reader.
 - System line (`systemText(key)`, today "Ihr seid jetzt verbunden."): centred `caption` in `inkFaint`, no bubble.
@@ -504,11 +553,13 @@ Thread:
 Motion (docs/MOTION.md, Arrive): a message that comes in while the chat is open rises 8 px and fades in over `standard`
 (`standard` curve); mine, the moment I send, also scale in from 0.96 (from the bottom right). Not on opening, not on paging.
 Reduce Motion: it is simply there. The offline line crossfades in (`standard`) and out (`exit`).
-Composer: a hairline above, `surface`, the safe area below (dropped while the keyboard is up). "Nummer teilen" as a
-quiet chip (`surfaceLow`, `caption`, phone icon; 44 touch target) above the field. The field (`surfaceLowest`, hairline
-`outline`, radius `bubble`, `body`, placeholder "Nachricht", max 2000 characters) grows with the text up to five lines,
-then scrolls. The send button is a 44 circle: `accent` with text, `surfaceHigh`/`inkFaint` without (a tap does
-nothing). Return sends on a desktop keyboard only (fine pointer that can hover; Shift+Return is a new line); on a
+Composer (Libellus' palette row, floating where the tab bar floats, `floatAbove` over the safe area, `sm` while the
+keyboard is up): a glass capsule (`glass`, `edge`, `shadowPalette`) holding the field and send. "Foto", "GIF" and
+"Nummer teilen" float above it as small glass pills (`caption`, icons; a 44 touch target) and stay there while she
+types. The field (transparent, `body`, placeholder "Nachricht", max 2000 characters) grows with the text up to five
+lines, then scrolls. The send button is a 40 circle: `ink` with `onInk` and a shadow when there is text, nothing but
+an `inkGhost` arrow without (a tap does nothing). The thread keeps as much room under its last message as the
+composer is tall. Return sends on a desktop keyboard only (fine pointer that can hover; Shift+Return is a new line); on a
 phone Return is a new line and the button sends. Tapping send keeps the keyboard up. The unsent text stays per
 conversation for the session.
 Keyboard (iOS): the screen is laid on the visual viewport (`visualViewport` height and offset), so the composer sits
@@ -543,19 +594,19 @@ from the tables (`messagesSince` the newest she has, and the newest page again f
 Reopening a chat from this session shows it at once and catches up the same way; what arrives while a chat loads for
 the first time is kept.
 Offline: no connection (the device says so, or a send found none) → "Keine Verbindung. Wir versuchen es gleich noch
-einmal." in `caption`/`inkMuted` on `surfaceContainer` under the head; what she writes is queued (the bubbles show as
+einmal." in `caption`/`inkMuted` as a glass pill under the top buttons; what she writes is queued (the bubbles show as
 on their way, not as failed) and goes out when she is back; the line goes.
 A member who left (#21, `info.departed`): the other member deleted her account. The head shows a neutral face
-(`surfaceHigh`, a person's outline, no initials) and "Gelöschtes Mitglied" in `inkMuted`, and is not a button (no
+(the quiet fill, a person's outline, no initials) and "Gelöschtes Mitglied" in `inkMuted`, and is not a button (no
 profile; no ⋯ menu either). Her lines stay on her side; the first of each run is signed "Gelöschtes Mitglied"
 (`caption`, `inkFaint`) above the bubble. A number she had shared shows its card with "Nicht mehr verfügbar" and no
-"Kopieren"/"Anrufen". Instead of the composer one quiet line (`caption`, `inkMuted`, centred, hairline above, safe
-area below): "Sie hat ihr Konto gelöscht. Ihr könnt euch nicht mehr schreiben, eure Nachrichten bleiben hier." Her
+"Kopieren"/"Anrufen". Instead of the composer one quiet line on glass (`caption`, `inkMuted`, centred, floating where
+the composer floats): "Sie hat ihr Konto gelöscht. Ihr könnt euch nicht mehr schreiben, eure Nachrichten bleiben hier." Her
 unread lines are marked read like any (they count as unread until then). If she deletes while the chat is open, the
 `inbox.changed` `none` for her makes the chat read who it is with again, and it turns read-only in place.
 Edge cases (exact copy, `translateChatError`): not hers, not connected (any more), no such conversation → unavailable:
 "Dieses Gespräch ist gerade nicht verfügbar." with "Vielleicht seid ihr nicht mehr verbunden. Deine anderen Gespräche
-findest du in der Inbox." and "Zur Inbox"; no composer · could not be loaded → the sentence in a banner and
+findest du in Friends." and "Zu Friends"; no composer · could not be loaded → the sentence in a banner and
 "Erneut laden" · "Schreib zuerst etwas." (not reachable: blank text is not sent) · "Eine Nachricht darf höchstens 2000
 Zeichen lang sein." (the field stops at 2000) · rate limit "Du hast gerade sehr viele Nachrichten geschickt. Bitte
 warte einen Moment." (30 a minute, texts and numbers together) · "Die Nachricht konnte nicht gesendet werden. Bitte
@@ -569,11 +620,12 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   0.68, then 80 % smaller, until ≤ 2 MB), its metadata dropped; a gallery GIF ≤ 2 MB is sent as it is. Refused
   before anything is sent, in a line in `error` over the composer (`chat.mediaError`): "Bitte wähle ein Foto (JPEG, PNG, WebP) oder ein GIF." ·
   "Dieses Bild können wir nicht öffnen. Bitte wähle ein anderes." · "Das Bild ist zu groß. Bitte wähle ein kleineres."
-- The GIF picker is a sheet (vaul) over the chat: title "GIF schicken" (Lora italic) and a close "×" ("Schließen"); a
-  search field ("GIFs suchen", placeholder "Suchen, z. B. Freude", clear button); empty: "Gerade beliebt" (trending),
+- The GIF picker is a sheet (`UiSheet`, opening tall) over the chat: "Abbrechen" and the title "GIF schicken" in its
+  title row; a search field that stays at the top while the grid scrolls ("GIFs suchen", placeholder "Suchen, z. B.
+  Freude", on the quiet fill); a mono eyebrow over the grid: empty: "Gerade beliebt" (trending),
   typing: "Zu „Freude“" after 400 ms of quiet; two columns of previews in their own proportions (radius `md`,
-  `surfaceHigh` until loaded); "Mehr laden" at the end while there are more (12 a page); none: "Kein GIF zu „…“.";
-  failed: the sentence in a banner and "Erneut laden"; at the bottom, always, the official "Powered by GIPHY" mark
+  the quiet fill until loaded); "Mehr laden" at the end while there are more (12 a page); none: "Kein GIF zu „…“.";
+  failed: the sentence in a banner and "Erneut laden"; at the foot of the sheet, always in view, the official "Powered by GIPHY" mark
   (`/powered-by-giphy.png`, alt "Powered by GIPHY"). A tap on a GIF ("Schicken") closes the sheet and sends it.
   Previews come through our function, never from GIPHY.
 - In the thread a picture is a rounded bubble (radius `bubble` with the speaker's tail corner; as wide as 20 rem
@@ -592,22 +644,24 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   GIF." · "Das Bild ist zu groß. Es darf höchstens 2 MB haben." · "GIFs kannst du gerade nicht verschicken." ·
   "GIPHY antwortet gerade nicht. Bitte versuch es gleich noch einmal." · "Dieses GIF ist zu groß. Bitte nimm ein
   anderes."
-- Inbox row: "Foto" / "GIF" as the last line. Push: "Ida hat dir ein Foto geschickt." / "Ida hat dir ein GIF
+- Friends row: "Foto" / "GIF" as the last line. Push: "Ida hat dir ein Foto geschickt." / "Ida hat dir ein GIF
   geschickt."
 - with the host: the "Gastgeberin" label next to her name in the head (the profile button's label "… , Gastgeberin").
   A conversation she opened without a connection starts with the system line "Die Gastgeberin hat dieses Gespräch
   begonnen." (`SYSTEM_TEXTS.host_opened`) and is written in like any other (M5). Bubbles carry no sender line in a
   1:1 chat, so there is no label in them
 IDs: `chat.screen` (`data-status` = `loading` | `ready` | `unavailable` | `error`; `data-keyboard` while the keyboard
-is up), `chat.head`, `chat.back`, `chat.profile`, `chat.name`, `chat.offline`, `chat.list`, `chat.loading`,
+is up), `chat.head`, `chat.back`, `chat.menu`, `chat.profile`, `chat.name` (both on the head while it is loaded,
+else in the bar), `chat.stage`, `chat.stageMeta`, `chat.bond`, `chat.offline`, `chat.list`, `chat.loading`,
 `chat.unavailable`, `chat.toInbox`, `chat.loadError`, `chat.reload`, `chat.thread`, `chat.older`, `chat.olderRetry`,
 `chat.day`, `chat.system`, `chat.message` (`data-mine`, `data-delivery` = `sent` | `sending` | `failed`, `data-kind`,
 `data-key` = client id, `data-departed`), `chat.departedName`, `chat.bubble`, `chat.time`, `chat.sending`,
-`chat.read`, `chat.retry`, `chat.failed`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
+`chat.read`, `chat.retry`, `chat.failed`, `chat.actions`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
 `chat.readOnly`, `chat.phoneGone`; `chat.profile` carries `data-departed` when she left;
 photos and GIFs: `chat.photo`, `chat.photoInput`, `chat.gifButton`, `chat.mediaError`, `chat.media` (`data-media-kind`
 = `image` | `gif`, `data-loaded`), `chat.mediaImage`, `chat.mediaRemoved`, `chat.viewer`, `chat.viewerImage`,
-`chat.viewerClose`, `chat.gifPicker`, `chat.gifClose`, `chat.gifSearch`, `chat.gifHeading`, `chat.gifResults`,
+`chat.viewerClose`, `chat.gifPicker` (the panel), `chat.gifPicker.cancel`, `chat.gifSearch`, `chat.gifHeading`,
+`chat.gifResults` (`data-status`),
 `chat.gif` (`data-id`), `chat.gifMore`, `chat.gifNone`, `chat.gifError`, `chat.gifRetry`, `chat.giphyMark`
 Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts: live send and read, a slow or failing server and
 the retry, offline, a shared number), `web/e2e/chat-media.spec.ts` (a photo and a GIF on both sides, EXIF gone, full
@@ -620,21 +674,23 @@ helpers `web/tests/chat-timeline.test.ts`, `web/tests/chat-media.test.ts`, `web/
 ### Nummer teilen  (web: `components/chat/ChatPhoneSheet.vue`, `ChatPhoneCard.vue`, `stores/chat.ts`, `data/chat.ts`)
 Purpose: in one chat, she deliberately shares her phone number, once, as a card (#17, spec 4.4). Never on the profile,
 the map, the sheet, the inbox; never shown automatically.
-States (the sheet, `data-step`): loading (her stored number is asked for once a session) · enter · confirm · error
+States (the sheet's content, `data-step`): loading (her stored number is asked for once a session) · enter · confirm · error
 Actions → result:
-- "Nummer teilen" in the composer → a bottom sheet (grabber, `surface`, dimmed chat, the safe area under it).
+- "Nummer teilen" in the composer → a bottom sheet (`UiSheet`: grabber, the title row with "Abbrechen" at the left and
+  the step's title in the middle, the scrim over the chat, the safe area under it; it rises over `sheet`, leaves over
+  `sheetExit`).
 - No number stored → **enter**: title "Deine Telefonnummer", "Sie steht nirgends in deinem Profil. Du teilst sie nur in
   den Chats, in denen du es willst.", the field "Telefonnummer" (`type=tel`, `autocomplete=tel`; hint "Mit Vorwahl,
-  z. B. 0151 23456789"), "Weiter" (primary, busy while it is stored) and "Abbrechen" (tertiary). Empty → "Gib deine
+  z. B. 0151 23456789" under it), "Weiter" (primary, disabled while it is stored). Empty → "Gib deine
   Nummer ein." under the field. "Weiter" stores it privately (`setPhone`; the database normalises: `0151 2345 6789` →
   `+4915123456789`, a leading 0 is German, `0043…`/`+43 …` kept) → confirm. Refused → the sentence under the field.
 - Number stored → **confirm** straight away: title "Nummer teilen?", the number written out (`formatPhone`,
-  `+49 151 2345 6789`) in `body` semibold, "Deine Nummer wird nur in diesem Chat geteilt.", "Nummer teilen" (primary),
-  "Andere Nummer" (tertiary → enter, prefilled) and "Abbrechen" (tertiary).
+  `+49 151 2345 6789`) in mono `title`, "Deine Nummer wird nur in diesem Chat geteilt.", "Nummer teilen" (primary)
+  and "Andere Nummer" (plain → enter, prefilled).
 - "Nummer teilen" → the sheet closes, the card appears at once on my side (sending like a message, `share_phone` with a
   `clientId` through the same queue) and reaches her live. What is shared is the number as it is at that moment (a
   snapshot); changing it later shares the new one next time and leaves the old card.
-- Drag down, the dim, Esc, "Abbrechen" → closes; nothing is shared.
+- Swipe down, the scrim, Esc, the system Back, "Abbrechen" → closes; nothing is shared.
 Card (docs/DESIGN.md §6, the one card in the thread): `surfaceLowest`, radius `lg`, the resting elevation, centred: a 44
 `accentSoft` circle with the phone icon, "Deine Nummer" (mine) / "Telefonnummer" (hers) in `caption`/`inkMuted`, the
 number in `body` semibold with tabular figures (selectable), a hairline, then two tertiary actions with icons:
@@ -643,15 +699,16 @@ Halte die Nummer gedrückt, um sie zu markieren.") and "Anrufen" (`tel:+49…`).
 geteilt", never the number.
 Edge cases (exact copy): "Das sieht nicht nach einer Telefonnummer aus. Bitte gib sie mit Vorwahl ein, z. B. 0151
 23456789." · "Gib zuerst deine Telefonnummer ein, dann kannst du sie teilen." (a share without a stored number; the sheet
-asks first, so only on a race) · loading her number fails → the sentence in a banner and "Abbrechen" · offline: the
+asks first, so only on a race) · loading her number fails → the sentence in a banner (the title row's "Abbrechen" closes) · offline: the
 card waits in the queue like a message.
-IDs: `chat.phoneSheet` (`data-step`), `chat.phoneInput`, `chat.phoneError`, `chat.phoneNext`, `chat.phoneConfirmNumber`,
-`chat.phoneConfirmText`, `chat.phoneShare`, `chat.phoneChange`, `chat.phoneCancel`, `chat.phoneCard`,
+IDs: `chat.phoneSheet` (the panel; `data-step` on its content), `chat.phoneSheet.cancel`, `chat.phoneSheet.sheetTitle`,
+`chat.phoneInput`, `chat.phoneError`, `chat.phoneNext`, `chat.phoneConfirmNumber`,
+`chat.phoneConfirmText`, `chat.phoneShare`, `chat.phoneChange`, `chat.phoneCard`,
 `chat.phoneNumber`, `chat.phoneCopy`, `chat.phoneCopyFailed`, `chat.phoneCall`
 Flow: `web/e2e/chat.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Blockieren und Melden  (web: `components/safety/*`, `stores/safety.ts`, `copy/safety.ts`, `data/safety.ts`; the "⋯" in `components/member/MemberSheet.vue` and the chat head in `app/pages/inbox/[id].vue`)
+### Blockieren und Melden  (web: `components/safety/*`, `stores/safety.ts`, `copy/safety.ts`, `data/safety.ts`; the "⋯" in `components/member/MemberSheet.vue` and the chat head in `app/pages/friends/[id].vue`)
 Purpose: block a member or report her to the organizer, from her profile sheet or from the chat with her (#19, #20,
 spec 4.4). Silent: the other member is never told and nothing on her side can show that it happened.
 States: the "⋯" (`member.menu` in the sheet's head corner, `chat.menu` at the right end of the chat head; absent in a
@@ -667,7 +724,7 @@ Actions → result:
   rückgängig machen.", "Abbrechen" (secondary) and "Blockieren" (destructive). A block is never one tap.
 - "Blockieren" (confirmed) → optimistic: the sheet closes, she is gone from the map and the inbox (conversation, requests
   both ways, the counts of the tab dot) before the database answers. From the profile sheet: `?mitglied` goes (a sheet
-  opened over a chat of hers leaves the chat as well). From the chat: `/inbox`. Then the map and the inbox are read again.
+  opened over a chat of hers leaves the chat as well). From the chat: `/friends`. Then the map and Friends are read again.
   Refused or offline → everything is back, the sheet reopens at the question with the sentence in a banner
   ("Dieses Mitglied gibt es nicht mehr." / the offline sentence), and the place she was in is restored.
 - "Melden" → the report sheet (a bottom sheet, grabber, drag to close): "<Vorname> melden", "Deine Meldung sieht nur die
@@ -730,7 +787,7 @@ Content, in order (tiles are left out when there is nothing in them):
 - an admin who hid her profile (Einstellungen, Sichtbarkeit) only: under the head, centered, a quiet link (eye
   crossed out, `caption`, `inkMuted`, 44 high) "Für Mitglieder ausgeblendet" → `/profil/einstellungen`. It follows
   the switch without a reload.
-- incomplete only: accent tile "Dein Profil ist noch nicht fertig" / "Karte und Inbox öffnen sich, sobald du es
+- incomplete only: accent tile "Dein Profil ist noch nicht fertig" / "Karte und Friends öffnen sich, sobald du es
   abgeschlossen hast." with "Profil fertig machen" → `/profil/assistent`
 - Wochenenden: the count right-aligned, the titles in a ✦ list (`OwnProfile.weekends`, read with the profile; a
   retired weekend is not readable to members and is not listed; none → no tile). The host (Gastgeberin): her tile
@@ -861,8 +918,8 @@ A name the database no longer has reads "Ein Mitglied". Icon: the app icon; badg
 app's mark in white on transparent (`public/badge-96.png`). Anything unreadable still shows
 "Bookretreats" / "Es gibt Neues für dich." (`/inbox`): Safari drops a web app that receives a push without showing one.
 Tap: an open window of the app is focused and taken to the address by the app's router (no reload); with none open,
-the app opens there. Addresses outside the app are never opened (→ `/inbox`).
-Device: switched on in Einstellungen or from the Inbox card (above); confirmed on every start while she is signed in
+the app opens there (the `/inbox` addresses redirect to `/friends`). Addresses outside the app are never opened (→ `/inbox`).
+Device: switched on in Einstellungen or from the card in Friends (above); confirmed on every start while she is signed in
 (a new subscription the browser made is saved, the old address forgotten); deleted on "Auf diesem Gerät ausschalten",
 on sign-out (before the session goes) and with the account. Another member signing in on the same device starts with
 it off; switching it on moves the device to her.
@@ -892,7 +949,7 @@ until the field says LÖSCHEN (trimmed, any case: "löschen" counts, "LÖSCHE" d
 Actions → result: "Konto endgültig löschen" → spinner, the button blocked → `deleteAccount()`: her photo (Storage API),
 then the database (her account and everything that hangs off it; her messages stay anonymised), then this device
 signs out → everything this device kept under her id is removed (wizard draft, save queues in localStorage) → the
-live channel ends → `/sign-in` with the farewell line (see Sign-in). The other member's view: Inbox and Chat, "A
+live channel ends → `/sign-in` with the farewell line (see Sign-in). The other member's view: Friends and Chat, "A
 member who left".
 Edge cases: offline or any refusal → the sentence in a banner above the buttons, she stays signed in, nothing is
 deleted (at most her photo, and the profile then no longer points at it); the last organizer: "Du bist die einzige
@@ -946,12 +1003,12 @@ Role: `my_role()` → `{ isAdmin, isHost }`, read once per signed-in member by t
 admin (no tab, `/orga` closed) and is read again on the next navigation. Admin and host are set in the SQL editor;
 there is no "Zur Orga machen" in the app.
 Tab bar: admins get a 4th item "ORGA" (clipboard-with-check icon) after Profil; members keep three. Never locked by
-the profile gate. Its dot (`accent`, like Inbox's) shows while a report is open (`overview.reportsOpen`, read again
+the profile gate. Its dot (`accent`, like Friends') shows while a report is open (`overview.reportsOpen`, read again
 on every tab change); then the tab is announced "Orga, offene Meldungen".
 Gate rules (added to "Tab bar and the profile gate"):
 - `/orga` and `/orga/**`: an admin goes through, with or without a profile; anybody else → `/karte` (replace)
 - signed in on `/`, `/sign-in`, `/sign-up`, `/verify`: an admin whose profile is not complete → `/orga` (instead of the
-  wizard); everybody else as before. Karte and Inbox stay locked for her as for anyone without a profile.
+  wizard); everybody else as before. Karte and Friends stay locked for her as for anyone without a profile.
 - a banned member (her old token refused, the profile load answers "Dein Konto ist gesperrt. Wende dich bitte an die
   Organisatorin.") is signed out on her next navigation → `/sign-in`, which shows that sentence in its banner
 IDs: `tabs.orga`, `tabs.orgaDot`, `signIn.error`
@@ -981,7 +1038,7 @@ Head (layout C, a Libellus tab like Friends): the mono date eyebrow ("Samstag ·
   mono) → `/orga/protokoll`
 - Einladungen: a group with Codes "<n> aktiv" (not revoked, not expired, not used up) → `/orga/einladungen`
 "Gratulieren" (host only) → the conversation she already has with that member, else `chat.hostOpen(memberId)` opens one
-(starts with "Die Gastgeberin hat dieses Gespräch begonnen.") → `/inbox/<id>`. Refused: the chat layer's sentence in
+(starts with "Die Gastgeberin hat dieses Gespräch begonnen.") → `/friends/<id>`. Refused: the chat layer's sentence in
 `error` under the Heute section ("Diesem Mitglied kannst du gerade nicht schreiben.", …).
 Counts come from `admin.overview()`; the last line from `admin.logEntries({ limit: 1 })`, the newest members from
 `admin.members()`, the faces from `admin.weekendAttendees(next)`.
@@ -1012,7 +1069,7 @@ unvollständig", the badges ("verborgen" as in the list). Then:
   reads "Sperre wird aufgehoben" meanwhile) → the page shows her unbanned; she may sign in again, is back on the map
   and in the inboxes. Refused: the sentence under the card.
 - not banned, for the host only and only for a complete member who is not herself: "Kontakt": "Nachricht schreiben"
-  and, on her birthday, "Zum Geburtstag gratulieren" → as "Gratulieren" on the Übersicht (`/inbox/<id>`)
+  and, on her birthday, "Zum Geburtstag gratulieren" → as "Gratulieren" on the Übersicht (`/friends/<id>`)
 - "Konto": E-Mail (her address), Mitglied seit, Einladung (code, its label), Geburtstag (full date or "fehlt"), Rolle
   ("Mitglied", "Orga", "Orga · Gastgeberin"), Meldungen über sie ("keine", "2", "2, 1 offen"; with reports →
   `/orga/meldungen?mitglied=<id>`); note "Geburtstag und E-Mail sieht nur die Orga."
@@ -1083,7 +1140,7 @@ kann ihn öffnen, auch die Orga nicht." (or "Über das Profil gemeldet" + "Die O
 Open: "Erledigt" (primary) with "Wird mit deinem Namen und dem Datum abgelegt." → optimistic: the Ergebnis with her
 name (or her address without a profile) and now shows at once, the button goes; refused → back, the sentence in a
 banner. Then "Nachricht an <Vorname>" (tertiary, host only, not for a banned member) → her conversation or `hostOpen`
-→ `/inbox/<id>`; "<Vorname> sperren" (`error`, not when she is banned) → the ban question (above). A ban does not
+→ `/friends/<id>`; "<Vorname> sperren" (`error`, not when she is banned) → the ban question (above). A ban does not
 close the report.
 IDs: `orgaReports.screen` (`data-status`, `data-segment`), `orgaReports.segment`, `orgaReports.segment.open|resolved`,
 `orgaReports.about`, `orgaReports.showAll`, `orgaReports.list`, `orgaReports.row` (`data-report-id`),
@@ -1417,7 +1474,7 @@ verpassen" (`body`, semibold), "Erfahre gleich, wenn dir jemand schreibt oder si
 die App zu ist.", primary "Benachrichtigungen aktivieren" (`wizardDone.pushEnable`: one tap → the browser asks →
 subscribed on this device; the card goes, whatever she answers; a failure shows the data layer's sentence in
 `wizardDone.pushError` and the card stays) and tertiary "Später" (`wizardDone.pushLater`: the card goes, nothing is
-asked). Either way the Inbox prompt counts as settled (`trappist.pushPrompt.<id>` = `dismissed`), so she is never asked
+asked). Either way the Friends prompt counts as settled (`trappist.pushPrompt.<id>` = `dismissed`), so she is never asked
 twice; Einstellungen still has the switch. Shown only while push is possible here and off (device state `off`) and
 the app has a VAPID key. On an iPhone in Safari outside the home-screen app (state `install`) the tile is a quiet one
 with the existing line "Auf dem iPhone geht das nur in der App vom Home-Bildschirm." (`wizardDone.pushInstall`, no
@@ -1506,7 +1563,7 @@ Content, in order:
 Data: `admin.birthdays(today, max(today + 6, end of month))` for the rows, `admin.birthdays(first, last)` per
 shown month; `birthday` is the day inside the range (29 February on the 28th in a common year), `turning` the age.
 Actions → result: a row or a face → `/orga/mitglieder/<id>` · "Gratulieren" (host, `my_role().isHost`) →
-`chat.hostOpen(memberId)` (finds the conversation if there is one) → `/inbox/<id>`, where the conversation starts
+`chat.hostOpen(memberId)` (finds the conversation if there is one) → `/friends/<id>`, where the conversation starts
 with "Die Gastgeberin hat dieses Gespräch begonnen."; refused → the sentence as a banner over the lists ("Nur die
 Gastgeberin kann ein Gespräch ohne Verbindung beginnen.", "Diesem Mitglied kannst du gerade nicht schreiben.",
 "Vervollständige zuerst dein Profil, dann kannst du anderen schreiben.")
