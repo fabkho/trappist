@@ -5,9 +5,11 @@ import type { Weekend } from '~/data/profile'
 /**
  * The weekend filter (#13, docs/DESIGN.md §8): "Alle" and every active weekend
  * as chips in one row that scrolls sideways. One is always selected. The chips
- * float over the map, each on its own ground with the chrome shadow; the row
- * runs from edge to edge, so a chip scrolls all the way out, and only the chips
- * take touches: between them the map is under the finger.
+ * float over the map as Libellus' floating chrome does: glass pills with a
+ * hairline edge and the float shadow, the chosen one tinted with the strong
+ * fill and set in ink. The row runs from edge to edge, so a chip scrolls all
+ * the way out, and only the chips take touches: between them the map is under
+ * the finger.
  */
 const props = defineProps<{ weekends: Weekend[]; selected: string | null }>()
 const emit = defineEmits<{ select: [id: string | null] }>()
@@ -46,7 +48,7 @@ function choose(id: string | null) {
       data-testid="karte.filterAll"
       @click="choose(null)"
     >
-      <AppChip :selected="selected === null" floating>{{ copy.filter.all }}</AppChip>
+      <span class="chip glass edge shadow-float" :class="selected === null && 'chosen'">{{ copy.filter.all }}</span>
     </button>
     <button
       v-for="weekend in weekends"
@@ -58,12 +60,31 @@ function choose(id: string | null) {
       data-testid="karte.filter"
       @click="choose(weekend.id)"
     >
-      <AppChip :selected="selected === weekend.id" floating>{{ weekend.title }}</AppChip>
+      <span class="chip glass edge shadow-float" :class="selected === weekend.id && 'chosen'">{{ weekend.title }}</span>
     </button>
   </div>
 </template>
 
 <style scoped>
+/* A glass pill a touch high; the chosen one carries the strong fill over its glass (a second
+   layer, since the glass is the chip's own background colour) and the ink. */
+.chip {
+  display: inline-flex;
+  height: var(--size-touch);
+  align-items: center;
+  padding-inline: var(--spacing-md);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-subhead);
+  line-height: var(--text-subhead--line-height);
+  letter-spacing: var(--text-subhead--letter-spacing);
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+  transition: color var(--duration-quick) var(--ease-standard);
+}
+.chip.chosen {
+  background-image: linear-gradient(var(--color-fill-strong), var(--color-fill-strong));
+  color: var(--color-ink);
+}
 .filter-row {
   scrollbar-width: none;
 }

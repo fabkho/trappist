@@ -15,7 +15,7 @@ const links = [
 </script>
 
 <template>
-  <nav :aria-label="copy.attribution.label" class="flex flex-wrap gap-x-sm self-start rounded-pill bg-surface px-sm text-overline text-ink-muted" data-testid="karte.attribution">
+  <nav :aria-label="copy.attribution.label" class="flex flex-wrap gap-x-sm self-start rounded-pill bg-surface px-sm text-meta text-ink-muted" data-testid="karte.attribution">
     <a
       v-for="link in links"
       :key="link.href"

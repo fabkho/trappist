@@ -8,12 +8,13 @@ import geistRegular from '~~/node_modules/@fontsource/geist/files/geist-latin-40
 import geistMedium from '~~/node_modules/@fontsource/geist/files/geist-latin-500-normal.woff2?url'
 import type { MapMember } from '~/data/members'
 import type { Camera } from '~/stores/map'
+import { useThemeStore } from '~/stores/theme'
 import { CLUSTER_RADIUS, clusterPoints, expansionZoom } from './cluster'
 import { dropDelays } from './drop'
 import { GERMANY, LOCATE_ZOOM, MAX_BOUNDS, MAX_ZOOM, MIN_ZOOM, REGION_ZOOM, type LngLat } from './geo'
 import { readMotion, type MapMotion } from './motion'
 import { addObstacles, setObstacles, setShelter, shelterGrid } from './obstacles'
-import { readColors, themeStyle } from './style'
+import { readColors, themedPaint, themeStyle } from './style'
 
 /**
  * The map itself (docs/DESIGN.md §8, #10, #11): MapLibre on OpenFreeMap's
@@ -263,6 +264,21 @@ watch(
     map.value?.easeTo({ padding: padding(), duration: motion.value?.fly, easing: motion.value?.flyEasing, essential: true })
     moveShelter()
   },
+)
+
+// The theme changed under a map on screen (Papier ↔ Blau): its colours follow, read off the
+// page again, and nothing else moves.
+const theme = useThemeStore()
+watch(
+  () => theme.theme,
+  () => {
+    const instance = map.value
+    if (!instance) return
+    for (const { layer, property, value } of themedPaint(baseStyle, readColors(document.documentElement))) {
+      if (instance.getLayer(layer)) instance.setPaintProperty(layer, property, value)
+    }
+  },
+  { flush: 'post' },
 )
 
 onBeforeUnmount(() => {

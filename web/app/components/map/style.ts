@@ -72,3 +72,22 @@ export function readColors(element: Element): MapColors {
   })
   return Object.fromEntries(entries) as MapColors
 }
+
+/** One paint property of one layer, as `map.setPaintProperty` takes it. */
+export type ThemedPaint = { layer: string; property: string; value: unknown }
+
+/**
+ * Every paint property the palette colours, with its value in `colors`: what a
+ * map already on screen sets when the theme changes under it (Papier ↔ Blau),
+ * so its camera, its faces and its own added layers stay as they are.
+ */
+export function themedPaint(base: unknown, colors: MapColors): ThemedPaint[] {
+  const layers = (base as { layers?: { id: string; paint?: Record<string, unknown> }[] }).layers ?? []
+  const fonts = Object.fromEntries(MAP_FONTS.map((font) => [font, ''])) as MapFonts
+  const themed = themeStyle({ layers }, colors, fonts).layers as { id: string; paint?: Record<string, unknown> }[]
+  return layers.flatMap((layer, i) =>
+    Object.entries(layer.paint ?? {})
+      .filter(([, value]) => tokenRefs(value).length > 0)
+      .map(([property]) => ({ layer: layer.id, property, value: themed[i]!.paint![property] })),
+  )
+}

@@ -126,7 +126,7 @@ watch(
     <div class="map-below-band pointer-events-none absolute inset-x-0 z-10 px-screen" :style="{ top: `${insets.top}px` }">
       <div
         v-if="store.error || broken"
-        class="pointer-events-auto mt-sm flex items-center gap-sm rounded-md bg-error-soft py-xs pr-xs pl-md shadow-chrome"
+        class="pointer-events-auto mt-sm flex items-center gap-sm rounded-md bg-error-soft py-xs pr-xs pl-md shadow-float"
         role="alert"
         data-testid="karte.error"
       >
@@ -134,7 +134,7 @@ watch(
         <button
           v-if="!unavailable"
           type="button"
-          class="min-h-(--size-touch) shrink-0 rounded-pill px-sm text-label font-medium text-accent focus-visible:outline-2 focus-visible:outline-accent"
+          class="min-h-(--size-touch) shrink-0 rounded-pill px-sm text-subhead font-medium text-ink underline decoration-ink-ghost underline-offset-4 focus-visible:outline-2 focus-visible:outline-accent"
           data-testid="karte.retry"
           @click="retry"
         >
@@ -144,20 +144,21 @@ watch(
     </div>
 
     <div ref="bottom" class="map-bottom pointer-events-none absolute inset-x-0 z-10 flex flex-col gap-sm">
-      <button
+      <!-- Libellus' round glass button for chrome over content, with the float shadow it
+           needs over a busy map. -->
+      <UiRoundButton
         v-if="store.me && !broken"
-        type="button"
-        class="pointer-events-auto flex size-(--size-touch) items-center justify-center self-end rounded-pill bg-surface-lowest text-ink-muted shadow-chrome focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        :aria-label="copy.locate"
+        :label="copy.locate"
+        class="locate pointer-events-auto self-end"
         data-testid="karte.locate"
         @click="canvas?.locate()"
       >
         <svg
-          class="size-(--spacing-lg)"
+          class="size-(--spacing-ml)"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
-          stroke-width="1.6"
+          stroke-width="1.5"
           stroke-linecap="round"
           stroke-linejoin="round"
           aria-hidden="true"
@@ -165,11 +166,11 @@ watch(
           <circle cx="12" cy="12" r="4" />
           <path d="M12 3v2.4M12 18.6V21M21 12h-2.4M5.4 12H3" />
         </svg>
-      </button>
+      </UiRoundButton>
 
       <div
         v-if="store.lonely"
-        class="pointer-events-auto rounded-xl bg-surface-lowest shadow-card"
+        class="pointer-events-auto rounded-xl bg-surface-raised shadow-float edge-faint"
         data-testid="karte.empty"
       >
         <ShellEmptyState
@@ -187,13 +188,18 @@ watch(
 <style scoped>
 /* The chips float under the notch; the row itself brings the room for their shadow. */
 .map-band {
-  padding-top: env(safe-area-inset-top);
+  padding-top: var(--safe-area-top);
 }
 
-/* Just above the floating tab bar (`md` over the home indicator, a row high). */
+/* Just above the floating tab bar (where the UI layer floats it, its capsule high). */
 .map-bottom {
-  bottom: calc(env(safe-area-inset-bottom) + var(--spacing-md) + var(--size-row-min));
-  padding-left: calc(env(safe-area-inset-left) + var(--spacing-screen));
-  padding-right: calc(env(safe-area-inset-right) + var(--spacing-screen));
+  bottom: calc(var(--float-bottom) + var(--size-tab-bar) + var(--spacing-sm));
+  padding-left: calc(var(--safe-area-left) + var(--spacing-screen));
+  padding-right: calc(var(--safe-area-right) + var(--spacing-screen));
+}
+
+/* The locate button's glass ring floats over the map: the float shadow on its circle. */
+.locate :deep(.round) {
+  box-shadow: var(--shadow-float), inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong);
 }
 </style>
