@@ -30,10 +30,17 @@ Flow: `web/e2e/<flow>.spec.ts` for a critical journey; the rules in `web/tests/`
 ### Sign-in  (web: `app/pages/sign-in.vue`)
 Purpose: the way in. One address, nothing else — whether it leads to a code or to the invite step is the
 backend's answer, not a choice the member makes (spec 4.1 U1).
-Head: the wordmark „Bookretreats“ (the bow on its B, `assets/brand/wordmark.svg` from docs/brand) as the
-heading, „with Nina“ under it in the overline style; accessible name "Bookretreats with Nina"
-(`signIn.wordmark`). One of the two places of the bow.
-States: form · busy (button shows a spinner, second tap ignored) · error · config problem (form is replaced)
+Frame (`components/auth/AuthFrame.vue`, shared by Sign-in, Sign-up and Verify; layout C, Libellus' way in): a wall
+of cloth boards in the six cloth colours, tilted and running off the top left, under a veil that lets the room close
+in below it; then the wordmark „Bookretreats“ (the bow on its B, `assets/brand/wordmark.svg` from docs/brand, drawn
+inline in the theme's ink with the bow in its accent-soft) as the one h1, „with Nina“ under it as text; accessible
+name "Bookretreats with Nina" (`signIn.wordmark`, `signUp.wordmark`, `verify.wordmark`). One of the two places of
+the bow. The screen's own title is a mono eyebrow (h2), its way out sits at the foot.
+Body: eyebrow „Anmelden“ (`signIn.title`), the address as one field with its rule, „Weiter“ as the ink pill, and
+under it beside the mail mark „Schön, dass du da bist. Gib deine E-Mail-Adresse ein, wir schicken dir einen Code.“
+At the foot: „Mit dem Einladungscode deines Wochenendes kommst du dazu.“ and the link „Datenschutz“ to
+`/rechtliches/datenschutz` (`signIn.privacy`).
+States: form · busy (the button is disabled, second tap ignored) · error · config problem (form is replaced)
 Actions → result:
 - "Weiter" with an address that has an account → a six-digit code is mailed → `/verify`
 - "Weiter" with an address that has none → nothing is created or mailed → `/sign-up`
@@ -45,16 +52,17 @@ Edge cases:
 - anything else from the backend: "Da ist etwas schiefgegangen. Bitte versuch es noch einmal."
 - missing Supabase config: `Fehlt: <key> (web/.env)`; invalid URL: `Ungültige URL: <url>` — shown instead of
   the form, since there is nothing to sign in to
-- both sentences are a banner above the form, not a line under the field: they are about the request, not
-  about what was typed (docs/DESIGN.md §6, error banner)
-- right after she deleted her account (Konto löschen): one calm line between the intro and the form, in `body`/
-  `inkMuted`, centred: "Dein Konto ist gelöscht. Danke, dass du dabei warst. Mach’s gut." Shown once: gone when she
+- both sentences stand under the field's rule, which turns to the error colour (Libellus' field); the config
+  problem is a quiet error block in the form's place
+- right after she deleted her account (Konto löschen): one calm line on the quiet fill between the eyebrow and the
+  form, `caption`/`inkMuted`, centred: "Dein Konto ist gelöscht. Danke, dass du dabei warst. Mach’s gut." Shown once: gone when she
   leaves the screen (`stores/settings.ts`, `farewell`), not after a reload
 - an invite link (`/sign-in?code=STILLE26`, what the QR on a weekend's handout encodes, `inviteLink(code, origin)`):
   the code is read with `inviteCodeFromQuery` (trimmed, upper-cased) and kept for this tab in sessionStorage
   (`trappist.inviteCode`), so the signup step can prefill it if the address turns out to be new; a known address goes
   to `/verify` as always and never sees it (M5, spec 4.1 U6)
-IDs: `signIn.email`, `signIn.submit`, `signIn.error`, `signIn.configProblem`, `signIn.farewell`
+IDs: `signIn.wordmark`, `signIn.title`, `signIn.email`, `signIn.submit`, `signIn.error`, `signIn.configProblem`,
+`signIn.farewell`, `signIn.privacy`
 Flow: `web/e2e/auth.spec.ts`; the farewell in `web/e2e/settings.spec.ts`; the pending address that survives a relaunch: `web/tests/session-store.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -64,7 +72,10 @@ invite code and the privacy consent; no name — the profile wizard collects tha
 signing up with it gives her that weekend (once the address is proved), so the hint under the field reads "Den
 Code deines Wochenendes bekommst du von der Organisatorin. Er bringt dein Wochenende gleich mit." A code without a
 weekend (the Orga's) admits her without one.
-States: form · busy · error
+In the way in's frame (see Sign-in): eyebrow „Neu dabei“ (`signUp.title`), „Zu <address> gibt es noch kein Konto. Mit
+einem Einladungscode bist du gleich dabei.“, the code as one field with its rule and the hint under it, the box, the
+ink pill „Code anfordern“; „Andere E-Mail“ at the foot.
+States: form · busy (the button is disabled) · error
 Actions → result:
 - "Code anfordern" with a live code and the box ticked → code mailed → `/verify`. The invite is not
   consumed yet and no member exists yet: that happens when the code is typed back in, so a mistyped
@@ -88,13 +99,17 @@ Edge cases (exact copy):
 - opened after an invite link: the invite field starts with the link's code (still editable; a reload keeps it);
   once the signup code is mailed the remembered code is forgotten. A revoked code is refused like an unknown one:
   "Diesen Einladungscode kennen wir nicht."
-IDs: `signUp.inviteCode`, `signUp.terms`, `signUp.privacy`, `signUp.submit`, `signUp.error`, `signUp.changeEmail`,
+IDs: `signUp.wordmark`, `signUp.title`, `signUp.inviteCode`, `signUp.terms`, `signUp.privacy`, `signUp.submit`, `signUp.error`, `signUp.changeEmail`,
 `legal.sheet`, `legal.sheetClose`
 Flow: `web/e2e/auth.spec.ts`; the legal pages in `web/e2e/settings.spec.ts`, open signed out: `web/tests/route-guard.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Verify  (web: `app/pages/verify.vue`)
 Purpose: the six-digit code from the mail, for both flows (spec 4.1 U1, U4).
+In the way in's frame (see Sign-in): eyebrow „Dein Code“ (`verify.title`), „Wir haben dir einen Code an <address>
+geschickt.“ (`verify.sentTo`), „Sechsstelliger Code“ over Libellus' six cells (the query height, quiet fill, digits
+in mono, the next cell lit in the accent with a blinking caret), „Code noch einmal senden“ as a quiet pill with the
+countdown in it, „Andere E-Mail“ at the foot.
 States: waiting for the code · busy · error · resend locked (60 s countdown)
 Actions → result:
 - sixth digit typed or pasted → verified automatically, no button → `/`, which the gate sends on: the wizard for an
@@ -113,10 +128,10 @@ Edge cases (exact copy):
   nach einem neuen." The member stays signed out and no account is created
 - non-digits are dropped as they are typed; the field holds at most six
 - the cell the next digit lands in is marked and carries the caret only while the field has the keyboard;
-  after a wrong code every cell turns red and the caret stands in the first one again
+  after a wrong code every cell's edge turns red and the caret stands in the first one again
 Native note: one field, not six. Six boxes break iOS autofill and paste; the keyboard fills a single field
 with `autocomplete="one-time-code"` (`textContentType = .oneTimeCode` on iOS) and the cells are only a drawing.
-IDs: `verify.code`, `verify.resend`, `verify.changeEmail`, `verify.error`
+IDs: `verify.wordmark`, `verify.title`, `verify.sentTo`, `verify.code`, `verify.resend`, `verify.changeEmail`, `verify.error`
 Flow: `web/e2e/auth.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -159,22 +174,25 @@ jittered city pin, herself included (never an admin who hid her profile, see Ein
 States: locked · loading (the paper, no faces yet) · content · alone (empty state) · load failed (banner, with or
 without faces from before) · no map in this browser (no WebGL) · profile could not be loaded (see the gate)
 Layout, top to bottom:
-- the filter chips floating over the map under the notch (no band, no hairline, no blur): one row that scrolls
+- the filter chips floating over the map under the notch (no band, no hairline): one row that scrolls
   sideways from edge to edge, the first chip inset by the screen margin ("Alle", then the active weekends: hers
-  first, then the others, each newest first; for the host, who is at all of them, simply newest first). Each chip on its own ground with the chrome shadow:
-  `surfaceLowest`/`inkMuted` at rest, `accentSoft`/`onAccentSoft` selected, 44 high; exactly one is selected.
+  first, then the others, each newest first; for the host, who is at all of them, simply newest first). Each chip a
+  glass pill (Libellus' floating chrome: `glass`, hairline edge, the float shadow), `subhead` in `inkMuted` at rest,
+  the strong fill over the glass and `ink` selected, 44 high; exactly one is selected.
   Only the chips take touches; between them the map is under the finger
 - the map edge to edge behind everything, up under the status bar (MapLibre GL JS, OpenFreeMap's vector tiles,
   no key)
-- above the tab bar: the round "Zu meinem Ort" button (`surfaceLowest`, chrome shadow) on the right, the empty
-  state card when she is alone, and the attribution "OpenFreeMap · © OpenMapTiles · © OpenStreetMap" (links,
-  `overline` size in `inkMuted` on a small `surface` pill), all clear of the safe area
+- above the tab bar: the round "Zu meinem Ort" button (`UiRoundButton`: glass, hairline edge, the float shadow)
+  on the right, the empty state card when she is alone (`surfaceRaised`, the float shadow), and the attribution
+  "OpenFreeMap · © OpenMapTiles · © OpenStreetMap" (links, `meta` size in `inkMuted` on a small `surface` pill), all
+  clear of the safe area. No avatar over the map: Profil is a tab
 Map style (`assets/map/style.json`, derived from OpenFreeMap's Positron): land `surface`, water and rivers
 `mapWater`, state borders `outline` at 50 %, country borders `outline`, roads only from zoom 9 (motorways and
 main roads `surfaceHigh`, minor roads from 12 `surfaceContainer`), place names (cities from 4, towns from 7,
 villages from 10) in Geist, `inkMuted` with a `surface` halo, German names where OSM has them. No POIs, no
 icons, no buildings, no country names, no water names. Colours are design-token names in the file and become the
-tokens' values at runtime (the theme's: Papier or Blau, read when the map is made); the label fonts are the app's
+tokens' values at runtime (the theme's: Papier or Blau, read when the map is made, and set again paint property
+by paint property when the theme changes under a map on screen, `themedPaint`); the label fonts are the app's
 own Geist files (MapLibre `font-faces`).
 A place name never lies under a face or a cluster, not even in part: where it would, it is left out, and it comes
 back as soon as the face has moved away (another zoom folds the faces differently, the filter takes it off). On web
@@ -940,32 +958,38 @@ IDs: `tabs.orga`, `tabs.orgaDot`, `signIn.error`
 Flow: `web/e2e/orga-core.spec.ts` (a member: no tab, `/orga` → Karte; `orga@trappist.local`: `/` → Übersicht); `web/tests/route-guard.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Übersicht  (web: `app/pages/orga/index.vue`, `components/orga/core/*`)
+### Übersicht  (web: `app/pages/orga/index.vue`, `components/orga/core/format.ts`)
 Purpose: the Orga tab's root: what is going on, and the way into every section.
-States: loading (five grey 56-high blocks) · could not be loaded (banner with the sentence, "Erneut laden") · content
-(read again each time the screen opens; what is there stays while it reads)
-Head: the large title "Orga" and under it today ("Samstag, 3. Oktober"). Everything below is variant C (the owner's
-choice): grouped rows like Einstellungen, counts trailing.
-- Heute: each member whose birthday it is today (complete, not banned) as a row: a 32 face, her name in Lora,
-  "Geburtstag, wird 39" (name and face → her member page) and, for the host only, a tertiary "Gratulieren" at the row's
-  end; nobody: a muted row "Heute hat niemand Geburtstag."; then "Geburtstage" ("<n> diese Woche", today included)
-  → `/orga/geburtstage`
-Then the other groups:
-- Kreis: Mitglieder (count) → `/orga/mitglieder`; Neu diese Woche (count) → `?ansicht=neu`; Profil unvollständig
-  (count; members, not admins, still in the wizard) → `?ansicht=unvollstaendig`; Gesperrt (count) →
-  `?ansicht=gesperrt`
-- Wochenenden: the next one (title, dates · "<n> dabei") and "Alle Wochenenden" → `/orga/wochenenden`
-- Einladungen: Codes "<n> aktiv" (not revoked, not expired, not used up) → `/orga/einladungen`
-- Sicherheit: Meldungen (the `accent` count pill while one is open) → `/orga/meldungen`; Protokoll ("Zuletzt: Nina,
-  heute, 15:42" or "Noch nichts eingetragen") → `/orga/protokoll`
+States: loading (five rows of the skeleton wave) · could not be loaded (the sentence in a quiet error block,
+"Erneut laden" as a secondary pill) · content (read again each time the screen opens; what is there stays while it
+reads; it comes in with `arrive` once after the placeholders, a revisit simply shows it)
+Head (layout C, a Libellus tab like Friends): the mono date eyebrow ("Samstag · 3. Okt.") over the large title
+"Orga", under the status bar (the page owns `bar-top`). Then four sections, each under a mono eyebrow:
+- Heute (eyebrow, and at its end "<n> diese Woche ›", today included → `/orga/geburtstage`): each member whose
+  birthday it is today (complete, not banned) as a raised card: her face (72), her name in the serif, "Geburtstag,
+  wird 39", her town in mono (name → her member page) and, for the host only, "Gratulieren" as a small ink pill at
+  the card's foot; nobody: a row in a group "Heute hat niemand Geburtstag." with the cake → `/orga/geburtstage`
+- Kreis: the Profile's four figures, two by two between hairlines, each a link with its count (the counts stay, the
+  owner's call): Mitglieder → `/orga/mitglieder`; Neu diese Woche → `?ansicht=neu`, with who they are under it
+  ("Lena, Sophie und 14 weitere"); Profil unvollständig (members, not admins, still in the wizard) →
+  `?ansicht=unvollstaendig`; Gesperrt → `?ansicht=gesperrt`
+- Nächstes Wochenende (eyebrow, and "Alle Wochenenden ›" → `/orga/wochenenden`): the next one as a raised card —
+  its title in the serif, dates · place in mono, the faces of up to five who are going and "<n> dabei" → 
+  `/orga/wochenenden`; none: a row "Gerade ist kein Wochenende geplant."
+- Sicherheit: a group with Meldungen (the `accentSoft` count pill while one is open, else "neueste <when>" or
+  "nichts offen") → `/orga/meldungen` and Protokoll ("Zuletzt: Nina, heute, 15:42" or "Noch nichts eingetragen", in
+  mono) → `/orga/protokoll`
+- Einladungen: a group with Codes "<n> aktiv" (not revoked, not expired, not used up) → `/orga/einladungen`
 "Gratulieren" (host only) → the conversation she already has with that member, else `chat.hostOpen(memberId)` opens one
 (starts with "Die Gastgeberin hat dieses Gespräch begonnen.") → `/inbox/<id>`. Refused: the chat layer's sentence in
-`error` under the Heute group ("Diesem Mitglied kannst du gerade nicht schreiben.", …).
-Counts come from `admin.overview()`; the last line from `admin.logEntries({ limit: 1 })`.
-IDs: `orga.screen` (`data-status`), `orga.date`, `orga.loading`, `orga.loadError`, `orga.retry`, `orga.birthday`,
-`orga.birthdayMember`, `orga.birthdayName`, `orga.congratulate`, `orga.noBirthday`, `orga.writeError`, `orga.rowBirthdays`,
-`orga.rowMembers`, `orga.membersCount`, `orga.rowNew`, `orga.rowIncomplete`, `orga.rowBanned`, `orga.rowNextWeekend`,
-`orga.rowWeekends`, `orga.rowInvites`, `orga.invitesActive`, `orga.rowReports`, `orga.reportsCount`, `orga.rowLog`
+`error` under the Heute section ("Diesem Mitglied kannst du gerade nicht schreiben.", …).
+Counts come from `admin.overview()`; the last line from `admin.logEntries({ limit: 1 })`, the newest members from
+`admin.members()`, the faces from `admin.weekendAttendees(next)`.
+IDs: `orga.screen` (`data-status`), `orga.date`, `orga.title`, `orga.loading`, `orga.loadError`, `orga.retry`,
+`orga.birthday`, `orga.birthdayMember`, `orga.birthdayName`, `orga.congratulate`, `orga.noBirthday`, `orga.writeError`,
+`orga.rowBirthdays`, `orga.rowMembers`, `orga.membersCount`, `orga.rowNew`, `orga.rowIncomplete`, `orga.rowBanned`,
+`orga.rowNextWeekend`, `orga.rowWeekends`, `orga.rowInvites`, `orga.invitesActive`, `orga.rowReports`,
+`orga.reportsCount`, `orga.rowLog`
 Flow: `web/e2e/orga-core.spec.ts` (`orga@trappist.local`: no "Gratulieren"), `web/e2e/orga-content.spec.ts` ("Gratulieren"
 opens a host conversation); the counts: `web/tests/admin.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
