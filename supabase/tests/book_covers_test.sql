@@ -59,6 +59,13 @@ select tests.complete(:'mia_id');
 \set c2 'books/fedcba9876543210fedcba9876543210.png'
 \set p1 'screens/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg'
 
+-- Titles of this run only: whatever posters the database holds already (the backfilled real ones, other tests)
+-- must not matter. ta has a poster, tb was looked up in vain, tc nobody looked up, td is unknown to everyone.
+select 'Testserie A ' || md5(random()::text) as ta,
+       'Testserie B ' || md5(random()::text) as tb,
+       'Testfilm C (2005) ' || md5(random()::text) as tc,
+       'Testserie D ' || md5(random()::text) as td \gset
+
 -- ------------------------------------------------------------ the bucket
 
 select is((select public from storage.buckets where id = 'covers'), true,
@@ -129,7 +136,7 @@ reset role;
 -- ------------------------------------------------- the screen posters
 
 select tests.act_as(:'lena_id');
-update public.profiles set top_screens = array['Fleabag', 'Stolz und Vorurteil (2005)', 'Arcane'] where id = auth.uid();
+update public.profiles set top_screens = array[:'ta', :'tc', :'tb'] where id = auth.uid();
 reset role;
 
 select is(public.screen_key('  Stolz   und VORURTEIL (2005) '), 'stolz und vorurteil (2005)',
@@ -138,26 +145,26 @@ select is(public.screen_key('  Stolz   und VORURTEIL (2005) '), 'stolz und vorur
 -- The server's side, as the service role.
 select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
 set local role service_role;
-select public.store_screen_poster('fleabag', :'p1');
-select public.store_screen_poster('Arcane', null);
-select is(public.screens_to_look_up(array['Fleabag', 'Arcane', 'Bridgerton', '']),
-  array['Bridgerton'],
+select public.store_screen_poster(lower(:'ta'), :'p1');
+select public.store_screen_poster(:'tb', null);
+select is(public.screens_to_look_up(array[:'ta', :'tb', :'td', '']),
+  array[:'td'],
   'a title with a poster, or looked up in vain today, is not looked up again; a blank one never');
 select is(public.attach_book_cover('Coverbuch', null, :'c1'), 1,
   'a cover reaches every book of that title without one (Mia''s)');
 select is(public.attach_book_cover('Coverbuch', null, :'c2'), 0, 'and only those without one');
-select ok(public.covers_todo(1000) -> 'screens' @> '["Stolz und Vorurteil (2005)"]'::jsonb
-      and not (public.covers_todo(1000) -> 'screens') ?| array['Fleabag', 'Arcane'],
-  'the backfill still has the title nobody looked up (Arcane was looked up in vain, Fleabag has one)');
+select ok((public.covers_todo(100000) -> 'screens') @> to_jsonb(array[:'tc'])
+      and not ((public.covers_todo(100000) -> 'screens') ?| array[:'ta', :'tb']),
+  'the backfill still has the title nobody looked up (tb was looked up in vain, ta has one)');
 reset role;
 
 select tests.act_as(:'mia_id');
-select is(public.screen_covers(array['Fleabag', 'Stolz und Vorurteil (2005)', 'FLEABAG']),
+select is(public.screen_covers(array[:'ta', :'tc', upper(:'ta')]),
   array[:'p1', null, :'p1'],
   'a member reads posters by title, null where there is none');
 select throws_ok($$ select 1 from public.screen_posters $$, '42501', null,
   'but not the table');
-select throws_ok($$ select public.store_screen_poster('Fleabag', 'screens/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg') $$,
+select throws_ok(format($$ select public.store_screen_poster(%L, 'screens/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg') $$, :'ta'),
   '42501', null, 'and cannot write a poster');
 select throws_ok(format($$ select public.attach_book_cover('Coverbuch', null, %L) $$, :'c2'),
   '42501', null, 'nor give a book a cover through the server''s function');
@@ -169,8 +176,8 @@ select tests.act_as(:'mia_id');
 select results_eq(
   format($$ select top_books -> 0 ->> 'cover', hate_books -> 0 ->> 'cover', top_screens, top_screen_covers
               from public.member_profile(%L) $$, :'lena_id'),
-  format($$ values (%L::text, %L::text, array['Fleabag', 'Stolz und Vorurteil (2005)', 'Arcane'],
-                    array[%L, null, null]::text[]) $$, :'c2', :'c2', :'p1'),
+  format($$ values (%L::text, %L::text, array[%L, %L, %L], array[%L, null, null]::text[]) $$,
+         :'c2', :'c2', :'ta', :'tc', :'tb', :'p1'),
   'a member''s sheet carries each book''s cover and the posters beside top_screens');
 select is((select top_screen_covers from public.member_profile(:'mia_id')), '{}'::text[],
   'no screens, no posters');
@@ -195,7 +202,7 @@ reset role;
 
 select set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
 set local role anon;
-select throws_ok($$ select public.screen_covers(array['Fleabag']) $$, '42501', null,
+select throws_ok(format($$ select public.screen_covers(array[%L]) $$, :'ta'), '42501', null,
   'a visitor cannot ask for posters');
 reset role;
 
