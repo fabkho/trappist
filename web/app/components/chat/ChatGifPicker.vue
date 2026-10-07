@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { DrawerContent, DrawerDescription, DrawerOverlay, DrawerPortal, DrawerRoot, DrawerTitle } from 'vaul-vue'
 import { chat } from '~/copy/chat'
 import type { GifItem } from '~/data/chat'
 import { useChatStore } from '~/stores/chat'
@@ -102,97 +101,69 @@ const columns = computed(() => {
 </script>
 
 <template>
-  <DrawerRoot v-model:open="open">
-    <DrawerPortal>
-      <DrawerOverlay class="fixed inset-0 z-40 bg-ink/35" />
-      <DrawerContent
-        class="chat-gif-sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex h-[88dvh] max-w-(--size-max-content) flex-col rounded-t-(--radius-sheet-large) bg-surface shadow-chrome outline-none"
-        data-testid="chat.gifPicker"
-        :data-status="status"
-      >
-        <div class="flex shrink-0 justify-center pt-sm pb-xs" aria-hidden="true">
-          <span class="h-xs w-xl rounded-pill bg-outline" />
-        </div>
-        <div class="flex shrink-0 items-center gap-sm px-screen pt-xs pb-sm">
-          <DrawerTitle class="min-w-0 flex-1 font-serif text-heading font-medium text-ink italic">
-            {{ chat.gifPicker.title }}
-          </DrawerTitle>
+  <!-- Cancel is the sheet's own (`chat.gifPicker.title` is its title). UiSheet puts no
+       attributes on its panel, so the status is read from the content. The content
+       is given a height so the sheet opens tall and does not jump as results arrive. -->
+  <UiSheet v-model:open="open" :title="chat.gifPicker.title" testid="chat.gifPicker">
+    <div class="flex min-h-[70dvh] flex-col" :data-status="status" data-testid="chat.gifResults">
+      <!-- The field stays under the title row while the grid scrolls past it (the offset
+           is the body's own padding, which a sticky box keeps clear). -->
+      <div class="sticky -top-md z-10 -mx-ml -mt-md bg-surface-sheet px-ml pt-md pb-sm">
+        <label for="chat-gif-search" class="sr-only">{{ chat.gifPicker.search }}</label>
+        <input
+          id="chat-gif-search"
+          v-model="query"
+          type="search"
+          enterkeyhint="search"
+          autocomplete="off"
+          :placeholder="chat.gifPicker.placeholder"
+          class="h-(--size-field) w-full rounded-pill bg-fill px-md text-input text-ink placeholder:text-ink-faint focus:outline-2 focus:outline-accent"
+          data-testid="chat.gifSearch"
+        />
+      </div>
+
+      <p class="eyebrow pb-sm" data-testid="chat.gifHeading">
+        {{ searched ? chat.gifPicker.results(searched) : chat.gifPicker.trending }}
+      </p>
+
+      <div v-if="status === 'error'" class="flex flex-col items-start gap-sm py-md">
+        <ErrorBanner data-testid="chat.gifError">{{ error }}</ErrorBanner>
+        <UiButton tone="secondary" size="md" data-testid="chat.gifRetry" @click="load()">{{ chat.gifPicker.retry }}</UiButton>
+      </div>
+      <div v-else-if="status === 'loading' && items.length === 0" class="grid grid-cols-2 gap-sm" role="status" :aria-label="chat.gifPicker.loading">
+        <UiSkeleton v-for="n in 6" :key="n" :wave="n / 12" class="h-(--size-avatar-xl) rounded-md" />
+      </div>
+      <p v-else-if="status === 'ready' && items.length === 0" class="py-lg text-center text-body text-ink-muted" data-testid="chat.gifNone">
+        {{ chat.gifPicker.none(searched) }}
+      </p>
+      <div v-else class="grid grid-cols-2 items-start gap-sm" role="list">
+        <div v-for="(column, c) in columns" :key="c" class="flex flex-col gap-sm">
           <button
+            v-for="gif in column"
+            :key="gif.id"
             type="button"
-            class="flex size-(--size-touch) items-center justify-center rounded-pill text-ink-muted focus-visible:outline-2 focus-visible:outline-accent"
-            :aria-label="chat.gifPicker.close"
-            data-testid="chat.gifClose"
-            @click="open = false"
+            role="listitem"
+            class="relative block w-full overflow-hidden rounded-md bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            :style="{ aspectRatio: `${gif.width} / ${gif.height}` }"
+            :aria-label="chat.gifPicker.pick"
+            data-testid="chat.gif"
+            :data-gif-id="gif.id"
+            @click="pick(gif)"
           >
-            <ChatIcon name="close" size="sm" />
+            <img v-if="previews[gif.id]" :src="previews[gif.id]" alt="" class="size-full object-cover" />
           </button>
         </div>
-        <DrawerDescription class="sr-only">{{ chat.gifPicker.powered }}</DrawerDescription>
+      </div>
 
-        <div class="shrink-0 px-screen pb-sm">
-          <label for="chat-gif-search" class="sr-only">{{ chat.gifPicker.search }}</label>
-          <input
-            id="chat-gif-search"
-            v-model="query"
-            type="search"
-            enterkeyhint="search"
-            autocomplete="off"
-            :placeholder="chat.gifPicker.placeholder"
-            class="h-(--size-field) w-full rounded-pill border-(length:--stroke-hairline) border-outline bg-surface-lowest px-md text-body text-ink placeholder:text-ink-faint focus:border-accent focus:outline-none"
-            data-testid="chat.gifSearch"
-          />
-        </div>
+      <div v-if="next !== null && status === 'ready'" class="flex justify-center py-md">
+        <UiButton tone="plain" size="md" data-testid="chat.gifMore" @click="load(true)">{{ chat.gifPicker.more }}</UiButton>
+      </div>
 
-        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-screen" data-testid="chat.gifResults">
-          <p class="pb-sm text-caption font-semibold text-ink-muted" data-testid="chat.gifHeading">
-            {{ searched ? chat.gifPicker.results(searched) : chat.gifPicker.trending }}
-          </p>
-
-          <div v-if="status === 'error'" class="flex flex-col gap-sm py-md">
-            <ErrorBanner data-testid="chat.gifError">{{ error }}</ErrorBanner>
-            <AppButton tone="secondary" data-testid="chat.gifRetry" @click="load()">{{ chat.gifPicker.retry }}</AppButton>
-          </div>
-          <div v-else-if="status === 'loading' && items.length === 0" class="grid grid-cols-2 gap-sm" role="status" :aria-label="chat.gifPicker.loading">
-            <span v-for="n in 6" :key="n" class="h-(--size-avatar-xl) rounded-md bg-surface-high" />
-          </div>
-          <p v-else-if="status === 'ready' && items.length === 0" class="py-lg text-center text-body text-ink-muted" data-testid="chat.gifNone">
-            {{ chat.gifPicker.none(searched) }}
-          </p>
-          <div v-else class="grid grid-cols-2 items-start gap-sm" role="list">
-            <div v-for="(column, c) in columns" :key="c" class="flex flex-col gap-sm">
-              <button
-                v-for="gif in column"
-                :key="gif.id"
-                type="button"
-                role="listitem"
-                class="relative block w-full overflow-hidden rounded-md bg-surface-high focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                :style="{ aspectRatio: `${gif.width} / ${gif.height}` }"
-                :aria-label="chat.gifPicker.pick"
-                data-testid="chat.gif"
-                :data-gif-id="gif.id"
-                @click="pick(gif)"
-              >
-                <img v-if="previews[gif.id]" :src="previews[gif.id]" alt="" class="size-full object-cover" />
-              </button>
-            </div>
-          </div>
-
-          <div v-if="next !== null && status === 'ready'" class="flex justify-center py-md">
-            <AppButton tone="tertiary" :block="false" data-testid="chat.gifMore" @click="load(true)">{{ chat.gifPicker.more }}</AppButton>
-          </div>
-        </div>
-
-        <!-- GIPHY's terms: their mark, where the API is used. -->
-        <div class="chat-gif-attribution flex shrink-0 justify-center border-t-(length:--stroke-hairline) border-outline/50 pt-sm">
-          <img src="/powered-by-giphy.png" :alt="chat.gifPicker.powered" class="h-md w-auto" data-testid="chat.giphyMark" />
-        </div>
-      </DrawerContent>
-    </DrawerPortal>
-  </DrawerRoot>
+      <!-- GIPHY's terms: their mark, where the API is used. It stays in view at the
+           foot of the body, as the grid scrolls under it. -->
+      <div class="sticky -bottom-md z-10 -mx-ml -mb-md mt-auto flex justify-center border-t-(length:--stroke-hairline) border-hairline bg-surface-sheet px-ml py-sm">
+        <img src="/powered-by-giphy.png" :alt="chat.gifPicker.powered" class="h-md w-auto" data-testid="chat.giphyMark" />
+      </div>
+    </div>
+  </UiSheet>
 </template>
-
-<style>
-.chat-gif-attribution {
-  padding-bottom: calc(env(safe-area-inset-bottom) + var(--spacing-sm));
-}
-</style>

@@ -143,7 +143,7 @@ test.describe('Karte', () => {
     await expect(page.getByTestId('karte.markerMe')).toBeVisible()
 
     await page.getByTestId('tabs.inbox').click()
-    await expect(page).toHaveURL(/\/inbox$/)
+    await expect(page).toHaveURL(/\/friends$/)
     await page.getByTestId('tabs.karte').click()
     await expect(page.getByTestId('karte.markerMe')).toBeVisible()
     await expect(chips.filter({ hasText: 'Wintermärchen im Allgäu' })).toHaveAttribute('aria-pressed', 'true')

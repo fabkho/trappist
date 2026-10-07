@@ -42,7 +42,7 @@ test('an unfinished profile is sent to the wizard, finds Karte and Inbox locked,
   await expect(page.getByTestId('karte.canvas')).toHaveCount(0)
 
   await page.getByTestId('tabs.inbox').click()
-  await expect(page).toHaveURL(/\/inbox$/)
+  await expect(page).toHaveURL(/\/friends$/)
   await expect(page.getByTestId('locked.inbox')).toBeVisible()
 
   // "Profil fertig machen" leads back to the wizard.
@@ -76,7 +76,7 @@ test('a finished profile lands on an open Karte, with open tabs, and signs out f
   await expect(page.getByTestId('tabs.karte')).toHaveAttribute('aria-current', 'page')
 
   await page.getByTestId('tabs.inbox').click()
-  await expect(page).toHaveURL(/\/inbox$/)
+  await expect(page).toHaveURL(/\/friends$/)
   await expect(page.getByTestId('inbox.empty')).toBeVisible()
 
   await page.getByTestId('tabs.profil').click()

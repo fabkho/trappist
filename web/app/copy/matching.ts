@@ -101,3 +101,61 @@ export function reasonLines(reasons: readonly Reason[], max = 4): { lines: strin
     spark: spark ? reasonSentence(spark) : null,
   }
 }
+
+/** A sentence in pieces, book titles apart, so a screen can set a title in the serif (without its quotes). */
+export type SentencePart = { text: string; title: boolean }
+
+/** „Ihr liebt beide ‚Altes Land‘“ → „Ihr liebt beide “ + the title „Altes Land“. */
+export function sentenceParts(sentence: string): SentencePart[] {
+  const parts: SentencePart[] = []
+  let at = 0
+  for (const hit of sentence.matchAll(/‚([^‘]+)‘/g)) {
+    if (hit.index > at) parts.push({ text: sentence.slice(at, hit.index), title: false })
+    parts.push({ text: hit[1]!, title: true })
+    at = hit.index + hit[0].length
+  }
+  if (at < sentence.length) parts.push({ text: sentence.slice(at), title: false })
+  return parts
+}
+
+/**
+ * A second reason after a first, as one runs on from the other on a card:
+ * „Ihr wart beide bei …“ → „und wart beide bei …“, „Bei euch beiden …“ →
+ * „und bei euch beiden …“.
+ */
+export function andSentence(reason: Reason): string {
+  const sentence = reasonSentence(reason)
+  if (sentence.startsWith('Ihr ')) return `und ${sentence.slice(4)}`
+  if (/^Bei(m)? /.test(sentence)) return `und ${sentence[0]!.toLowerCase()}${sentence.slice(1)}`
+  return `und ${sentence}`
+}
+
+const ABOUT_HER: { [K in ReasonKind]: (reason: Extract<Reason, { kind: K }>) => string } = {
+  book: (r) => `liebt auch ${quote(r.title)}`,
+  weekend: (r) => `war auch ${andList(r.titles.map(atWeekend))}`,
+  dislike: (r) => `kann auch nichts mit ${quote(r.title)} anfangen`,
+  sub: (r) => `hat ${quote(r.title)} auch ungelesen liegen`,
+  city: (r) => `wohnt auch in ${r.city}`,
+  author: (r) => `mag auch ${r.name}`,
+  near: (r) => `wohnt nur etwa ${r.km} km entfernt`,
+  sub_love: (r) =>
+    r.loves === 'her' ? `liebt ${quote(r.title)} von deinem SuB` : `hat ${quote(r.title)} auf dem SuB, du liebst es`,
+  genre: (r) => `liest auch gern ${andList(genreNames(r.keys, r.other))}`,
+  screen: (r) => `schaut auch gern ${quote(r.title)}`,
+  hobby: (r) => `mag auch ${andList(hobbyNames({ hobbies: r.keys, hobbyOther: r.other }))}`,
+  language: (r) => (r.language === 'en' ? 'liest auch am liebsten auf Englisch' : 'liest auch mal Deutsch, mal Englisch'),
+  drink: (r) => `trinkt beim Lesen auch am liebsten ${andList(drinkNames({ drinks: r.keys, drinkOther: r.other }))}`,
+  emoji: (r) => `hat dieselben Lieblings-Emojis: ${r.emojis.join(' ')}`,
+  spark: (r) =>
+    r.loves === 'her' ? `liebt ${quote(r.title)}, du eher nicht` : `kann nichts mit ${quote(r.title)} anfangen, du liebst es`,
+}
+
+/**
+ * The strongest reason worded about her, under her name on a suggestion's cover
+ * („Ida Brandt“ · „liebt auch ‚Altes Land‘“). Gesprächsstoff only when there is
+ * nothing else; null without a reason.
+ */
+export function aboutHer(reasons: readonly Reason[]): string | null {
+  const reason = reasons.find((r) => r.kind !== 'spark') ?? reasons[0]
+  return reason ? (ABOUT_HER[reason.kind] as (r: Reason) => string)(reason) : null
+}

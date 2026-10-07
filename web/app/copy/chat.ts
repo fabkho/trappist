@@ -6,9 +6,11 @@
 export const chat = {
   /** The page's title in the browser and for a screen reader. */
   title: (name: string | null) => (name ? `Chat mit ${name}` : 'Chat'),
-  back: 'Zurück zur Inbox',
+  back: 'Zurück zu Friends',
   /** The head's face and name, which open her profile. */
   openProfile: (name: string) => `Profil von ${name} öffnen`,
+  /** In the head's mono line, after her town: since the first message ("seit 27. Sep."). */
+  since: (day: string) => `seit ${day}`,
   loading: 'Gespräch wird geladen',
 
   /** The banner while the device is offline (docs/DESIGN.md §9, the prototype). */
@@ -35,8 +37,8 @@ export const chat = {
 
   /** The conversation cannot be opened (not hers, not connected, gone). */
   unavailable: {
-    text: 'Vielleicht seid ihr nicht mehr verbunden. Deine anderen Gespräche findest du in der Inbox.',
-    back: 'Zur Inbox',
+    text: 'Vielleicht seid ihr nicht mehr verbunden. Deine anderen Gespräche findest du in Friends.',
+    back: 'Zu Friends',
   },
   loadFailed: {
     retry: 'Erneut laden',

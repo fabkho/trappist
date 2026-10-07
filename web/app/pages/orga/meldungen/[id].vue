@@ -30,7 +30,7 @@ const now = new Date()
 async function write() {
   if (!r.value) return
   const conversation = await store.conversationFor(r.value.reported.id)
-  if (conversation) await navigateTo(`/inbox/${conversation}`)
+  if (conversation) await navigateTo(`/friends/${conversation}`)
 }
 
 function ban() {

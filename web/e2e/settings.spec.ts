@@ -170,7 +170,7 @@ test('deleting her account: gone for good, her messages anonymised for Berit, th
   // Berit: the conversation stays, read-only, under "Gelöschtes Mitglied".
   const other = await contextFor(browser, berit)
   try {
-    await other.page.goto('/inbox')
+    await other.page.goto('/friends')
     const tile = other.page.getByTestId('inbox.conversation').filter({ hasText: 'Gelöschtes Mitglied' })
     await expect(tile).toHaveAttribute('data-departed', 'true')
     await expect(tile.getByTestId('avatar.departed')).toBeVisible()

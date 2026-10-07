@@ -53,7 +53,7 @@ async function contextFor(browser: Browser, member: Member): Promise<{ context: 
 
 /** Opens the chat and waits until the thread is there. */
 async function openChat(page: Page, conversation: string, name: string) {
-  await page.goto(`/inbox/${conversation}`)
+  await page.goto(`/friends/${conversation}`)
   await expect(page.getByTestId('chat.screen')).toHaveAttribute('data-status', 'ready')
   await expect(page.getByTestId('chat.name')).toHaveText(name)
 }
@@ -242,7 +242,9 @@ test.describe('sharing a number', () => {
 
       await page.getByTestId('chat.sharePhone').click()
       const sheet = page.getByTestId('chat.phoneSheet')
-      await expect(sheet).toHaveAttribute('data-step', 'enter')
+      // The sheet's panel carries no attributes of its own; the step is on its content.
+      const step = sheet.locator('[data-step]')
+      await expect(step).toHaveAttribute('data-step', 'enter')
       await page.getByTestId('chat.phoneNext').click()
       await expect(page.getByTestId('chat.phoneError')).toHaveText('Gib deine Nummer ein.')
       await page.getByTestId('chat.phoneInput').fill('12')
@@ -254,7 +256,7 @@ test.describe('sharing a number', () => {
       await page.getByTestId('chat.phoneNext').click()
 
       // Stored privately, as the database normalised it; the question with the number.
-      await expect(sheet).toHaveAttribute('data-step', 'confirm')
+      await expect(step).toHaveAttribute('data-step', 'confirm')
       await expect(page.getByTestId('chat.phoneConfirmNumber')).toHaveText('+49 151 2345 6789')
       await expect(page.getByTestId('chat.phoneConfirmText')).toHaveText('Deine Nummer wird nur in diesem Chat geteilt.')
       const [stored] = await sql<{ phone: string }>('select phone from public.member_phones where profile_id = $1', [ida.id])
@@ -290,9 +292,9 @@ test.describe('sharing a number', () => {
 
       // The next time she shares, she is asked only the question.
       await page.getByTestId('chat.sharePhone').click()
-      await expect(sheet).toHaveAttribute('data-step', 'confirm')
+      await expect(step).toHaveAttribute('data-step', 'confirm')
       await expect(page.getByTestId('chat.phoneConfirmNumber')).toHaveText('+49 151 2345 6789')
-      await page.getByTestId('chat.phoneCancel').last().click()
+      await page.getByTestId('chat.phoneSheet.cancel').click()
       await expect(sheet).toBeHidden()
       expect(await rowsWith(conversation, '+4915123456789')).toBe(1)
     } finally {

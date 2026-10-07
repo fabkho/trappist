@@ -1,7 +1,7 @@
 /**
  * Which way a change of page goes (docs/MOTION.md, Push), framework-free so
  * Vitest pins it. A screen pushed from another one lies under its path
- * (`/profil` → `/profil/einstellungen`, `/inbox` → `/inbox/<id>`): going down
+ * (`/profil` → `/profil/einstellungen`, `/friends` → `/friends/<id>`): going down
  * that path is a push, going up it (Back always goes to the parent) is a back.
  * Everything else changes at once: one tab to another (tabs are places, not a
  * sequence), a query (`?mitglied=` opens the member sheet), the way in, and

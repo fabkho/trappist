@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { DrawerContent, DrawerDescription, DrawerOverlay, DrawerPortal, DrawerRoot, DrawerTitle } from 'vaul-vue'
 import { chat } from '~/copy/chat'
 import { useChatStore } from '~/stores/chat'
 import { formatPhone } from './timeline'
@@ -66,81 +65,52 @@ function share() {
 }
 
 const number = computed(() => (store.ownPhone ? formatPhone(store.ownPhone) : ''))
+
+// The sheet's own title row says which question this is; the loading and error
+// steps keep the first one, as the field is what she comes for.
+const title = computed(() => (step.value === 'confirm' ? chat.phoneSheet.confirmTitle : chat.phoneSheet.enterTitle))
 </script>
 
 <template>
-  <DrawerRoot v-model:open="open">
-    <DrawerPortal>
-      <DrawerOverlay class="fixed inset-0 z-40 bg-ink/35" />
-      <DrawerContent
-        class="chat-phone-sheet fixed inset-x-0 bottom-0 z-50 mx-auto max-w-(--size-max-content) rounded-t-(--radius-sheet-large) bg-surface shadow-chrome outline-none"
-        data-testid="chat.phoneSheet"
-        :data-step="step"
-      >
-        <div class="flex justify-center pt-sm pb-xs" aria-hidden="true">
-          <span class="h-xs w-xl rounded-pill bg-outline" />
+  <!-- Cancel is the sheet's own (`chat.phoneSheet.cancel`), so no step draws a second one.
+       UiSheet puts no attributes on its panel, so the step is read from the content. -->
+  <UiSheet v-model:open="open" :title="title" testid="chat.phoneSheet">
+    <div class="flex flex-col gap-md" :data-step="step">
+      <!-- Asked for the number she has stored. -->
+      <div v-if="step === 'loading'" class="flex flex-col gap-md" role="status">
+        <UiSkeleton as="div" class="h-(--size-touch) w-full rounded-md" />
+        <UiSkeleton as="div" class="h-(--size-touch) w-full rounded-md" :wave="0.2" />
+      </div>
+
+      <ErrorBanner v-else-if="step === 'error'">{{ loadError }}</ErrorBanner>
+
+      <!-- First time: her number, stored privately. -->
+      <form v-else-if="step === 'enter'" class="flex flex-col gap-md" novalidate @submit.prevent="save">
+        <p class="text-body text-ink-muted">{{ chat.phoneSheet.enterText }}</p>
+        <UiField
+          id="chat-phone"
+          v-model="input"
+          :label="chat.phoneSheet.field"
+          :hint="chat.phoneSheet.fieldHint"
+          :error="fieldError"
+          error-testid="chat.phoneError"
+          type="tel"
+          inputmode="tel"
+          autocomplete="tel"
+          data-testid="chat.phoneInput"
+        />
+        <UiButton type="submit" block :disabled="busy" data-testid="chat.phoneNext">{{ chat.phoneSheet.next }}</UiButton>
+      </form>
+
+      <!-- The question, with the number in front of her. -->
+      <template v-else>
+        <p class="figures text-title text-ink" data-testid="chat.phoneConfirmNumber">{{ number }}</p>
+        <p class="text-body text-ink-muted" data-testid="chat.phoneConfirmText">{{ chat.phoneSheet.confirmText }}</p>
+        <div class="flex flex-col items-center gap-xs">
+          <UiButton block data-testid="chat.phoneShare" @click="share">{{ chat.phoneSheet.share }}</UiButton>
+          <UiButton tone="plain" size="md" data-testid="chat.phoneChange" @click="change">{{ chat.phoneSheet.change }}</UiButton>
         </div>
-
-        <div class="px-screen pt-sm">
-          <!-- Asked for the number she has stored. -->
-          <div v-if="step === 'loading'" class="py-xl" role="status">
-            <DrawerTitle class="sr-only">{{ chat.phoneSheet.enterTitle }}</DrawerTitle>
-            <DrawerDescription class="sr-only">{{ chat.phoneSheet.confirmText }}</DrawerDescription>
-            <div class="mx-auto h-(--size-field) rounded-md bg-surface-high" />
-          </div>
-
-          <div v-else-if="step === 'error'" class="flex flex-col gap-md py-md">
-            <DrawerTitle class="font-serif text-heading font-medium text-ink italic">{{ chat.phoneSheet.enterTitle }}</DrawerTitle>
-            <DrawerDescription as="div"><ErrorBanner>{{ loadError }}</ErrorBanner></DrawerDescription>
-            <AppButton tone="tertiary" data-testid="chat.phoneCancel" @click="open = false">{{ chat.phoneSheet.cancel }}</AppButton>
-          </div>
-
-          <!-- First time: her number, stored privately. -->
-          <form v-else-if="step === 'enter'" class="flex flex-col gap-md" novalidate @submit.prevent="save">
-            <DrawerTitle class="font-serif text-heading font-medium text-ink italic">{{ chat.phoneSheet.enterTitle }}</DrawerTitle>
-            <DrawerDescription class="text-body text-ink-muted">{{ chat.phoneSheet.enterText }}</DrawerDescription>
-            <TextField
-              id="chat-phone"
-              v-model="input"
-              :label="chat.phoneSheet.field"
-              :hint="chat.phoneSheet.fieldHint"
-              :error="fieldError ?? undefined"
-              error-testid="chat.phoneError"
-              type="tel"
-              inputmode="tel"
-              autocomplete="tel"
-              data-testid="chat.phoneInput"
-            />
-            <div class="flex flex-col gap-xs">
-              <AppButton type="submit" :busy="busy" data-testid="chat.phoneNext">{{ chat.phoneSheet.next }}</AppButton>
-              <AppButton tone="tertiary" data-testid="chat.phoneCancel" @click="open = false">{{ chat.phoneSheet.cancel }}</AppButton>
-            </div>
-          </form>
-
-          <!-- The question, with the number in front of her. -->
-          <div v-else class="flex flex-col gap-md">
-            <DrawerTitle class="font-serif text-heading font-medium text-ink italic">{{ chat.phoneSheet.confirmTitle }}</DrawerTitle>
-            <p class="text-body font-semibold text-ink tabular-nums" data-testid="chat.phoneConfirmNumber">{{ number }}</p>
-            <DrawerDescription class="text-body text-ink-muted" data-testid="chat.phoneConfirmText">
-              {{ chat.phoneSheet.confirmText }}
-            </DrawerDescription>
-            <div class="flex flex-col gap-xs">
-              <AppButton data-testid="chat.phoneShare" @click="share">{{ chat.phoneSheet.share }}</AppButton>
-              <div class="flex items-center justify-center gap-md">
-                <AppButton tone="tertiary" :block="false" data-testid="chat.phoneChange" @click="change">{{ chat.phoneSheet.change }}</AppButton>
-                <AppButton tone="tertiary" :block="false" data-testid="chat.phoneCancel" @click="open = false">{{ chat.phoneSheet.cancel }}</AppButton>
-              </div>
-            </div>
-          </div>
-        </div>
-      </DrawerContent>
-    </DrawerPortal>
-  </DrawerRoot>
+      </template>
+    </div>
+  </UiSheet>
 </template>
-
-<style>
-/* The home indicator below the last button. */
-.chat-phone-sheet {
-  padding-bottom: calc(env(safe-area-inset-bottom) + var(--spacing-lg));
-}
-</style>

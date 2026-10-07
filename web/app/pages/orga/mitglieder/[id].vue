@@ -115,7 +115,7 @@ const hasProfile = computed(() => {
 async function write() {
   if (!m.value) return
   const conversation = await store.conversationFor(m.value.id)
-  if (conversation) await navigateTo(`/inbox/${conversation}`)
+  if (conversation) await navigateTo(`/friends/${conversation}`)
 }
 
 function ban() {

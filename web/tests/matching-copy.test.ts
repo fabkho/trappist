@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { andList, atWeekend, matching, reasonLines, reasonSentence } from '@/copy/matching'
-import { REASON_KINDS, type Reason, type ReasonKind } from '@/data/matching'
+import { aboutHer, andList, andSentence, atWeekend, matching, reasonLines, reasonSentence, sentenceParts } from '@/copy/matching'
+import { REASON_KINDS, coverFrom, type Reason, type ReasonKind } from '@/data/matching'
 
 /** Every kind of reason the database sends, as she reads it. */
 const EXAMPLES: Array<[Reason, string]> = [
@@ -83,5 +83,57 @@ describe('matching copy', () => {
       spark: 'Du liebst ‚Fourth Wing‘, sie konnte nichts damit anfangen',
     })
     expect(reasonLines([])).toEqual({ lines: [], spark: null })
+  })
+})
+
+describe('matching copy on Friends', () => {
+  it('sets book titles apart, without their quotes', () => {
+    expect(sentenceParts('Ihr liebt beide ‚Altes Land‘')).toEqual([
+      { text: 'Ihr liebt beide ', title: false },
+      { text: 'Altes Land', title: true },
+    ])
+    expect(sentenceParts('Bei euch beiden liegt ‚Babel‘ ungelesen')).toEqual([
+      { text: 'Bei euch beiden liegt ', title: false },
+      { text: 'Babel', title: true },
+      { text: ' ungelesen', title: false },
+    ])
+    expect(sentenceParts('Ihr wohnt beide in Köln')).toEqual([{ text: 'Ihr wohnt beide in Köln', title: false }])
+  })
+
+  it('runs a second reason on from the first', () => {
+    expect(andSentence({ kind: 'weekend', titles: ['Volumne 16'] })).toBe('und wart beide bei Volumne 16')
+    expect(andSentence({ kind: 'sub', title: 'Babel' })).toBe('und bei euch beiden liegt ‚Babel‘ ungelesen')
+    expect(andSentence({ kind: 'drink', keys: ['tee'], other: null })).toBe('und beim Lesen trinkt ihr beide am liebsten Tee')
+    expect(andSentence({ kind: 'sub_love', title: 'Babel', loves: 'you' })).toBe('und ‚Babel‘ liegt auf ihrem SuB, und du liebst es')
+  })
+
+  it('words the strongest reason about her, for a suggestion', () => {
+    expect(aboutHer([{ kind: 'book', title: 'Altes Land', author: null }])).toBe('liebt auch ‚Altes Land‘')
+    expect(aboutHer([{ kind: 'weekend', titles: ['Die Stille des Waldes'] }])).toBe('war auch bei der Stille des Waldes')
+    expect(aboutHer([{ kind: 'city', city: 'Köln' }])).toBe('wohnt auch in Köln')
+    expect(aboutHer([])).toBeNull()
+  })
+
+  it('takes Gesprächsstoff only when there is nothing else', () => {
+    const spark: Reason = { kind: 'spark', title: 'Fourth Wing', loves: 'her' }
+    expect(aboutHer([spark, { kind: 'author', name: 'Jane Austen' }])).toBe('mag auch Jane Austen')
+    expect(aboutHer([spark])).toBe('liebt ‚Fourth Wing‘, du eher nicht')
+  })
+
+  it('has a sentence about her for every kind, never with „Match“', () => {
+    for (const [reason] of EXAMPLES) {
+      const line = aboutHer([reason])!
+      expect(line.length).toBeGreaterThan(0)
+      expect(line).not.toMatch(/match/i)
+    }
+  })
+})
+
+describe('the cover of a shared book', () => {
+  it('takes the first stored copy, however the title is spelt', () => {
+    const hers = [{ title: 'Altes Land', cover: null }]
+    const mine = [{ title: 'altes  land', cover: 'https://covers/altes-land.jpg' }]
+    expect(coverFrom('Altes Land', hers, mine)).toBe('https://covers/altes-land.jpg')
+    expect(coverFrom('Babel', hers, mine)).toBeNull()
   })
 })
