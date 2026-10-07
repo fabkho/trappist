@@ -33,6 +33,55 @@
   --shadow-chrome: 0 6px 24px color-mix(in srgb, var(--color-ink) 10%, transparent);
 }
 
+/* The Orga's date inputs in UiField (Neuer Code, the weekend form): the platform's date input
+   flattened into the field. WebKit centres the value and sizes the box itself, Chromium draws its
+   own picker button; the whole field is the button (as the wizard's birth date). */
+input.orga-date {
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  position: relative;
+}
+input.orga-date::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}
+input.orga-date::-webkit-datetime-edit {
+  padding: 0;
+}
+/* Empty, the platform still writes a date (today's, or dd.mm.yyyy): faint, so it reads as none. */
+input.orga-date-empty,
+input.orga-date-empty::-webkit-datetime-edit {
+  color: var(--color-ink-faint);
+}
+input.orga-date::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* The Orga's row groups (OrgaCoreGroup, OrgaContentGroup): whatever rows they hold are split
+   by an inset hairline, as UiRow's are in UiRowGroup. */
+.orga-rows > * {
+  position: relative;
+}
+.orga-rows > * + *::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--spacing-inset);
+  height: var(--stroke-hairline);
+  pointer-events: none;
+  content: '';
+  background: var(--color-hairline-strong);
+}
+
 /* Transitions Tailwind writes without a duration or a curve (`transition-colors`,
    `transition-opacity`) run on the motion tokens: `quick` on the `standard` curve
    (docs/MOTION.md), not Tailwind's own 150 ms and curve. */

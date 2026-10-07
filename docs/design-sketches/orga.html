@@ -1,0 +1,305 @@
+<!doctype html>
+<!-- Port step 7, group 4: one proposal for the Orga sub-screens in layout C — Mitglieder (list, detail),
+     Einladungen (detail with the QR, new code), Wochenenden (detail), Meldungen (detail), Geburtstage and
+     Protokoll. The language of the ported Orga overview and Einstellungen: TopBar + large title, RowGroup,
+     Field, Segmented, ink pills. Rendered by web/scripts/design-sketches.mjs. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || 'papier'</script>
+<link rel="stylesheet" href="_tokens.css">
+<link rel="stylesheet" href="_sketch.css">
+<style>
+.what { font-size: 13.5px; line-height: 1.5; color: #555; margin-bottom: 14px; min-height: 110px; }
+.row-of-phones { flex-wrap: wrap; row-gap: 48px; width: 1680px; }
+.tabbar { position: absolute; left: 50%; bottom: 21px; transform: translateX(-50%); height: 62px; width: 280px; border-radius: 99px; display: flex; align-items: center; justify-content: space-around; box-shadow: inset 0 0 0 .5px var(--color-hairline-strong), var(--elevation-float); z-index: 3; }
+.tabbar svg.i { width: 26px; height: 26px; color: var(--color-ink-faint); }
+.tabbar .on { color: var(--color-ink); }
+.av { width: 32px; height: 32px; font-size: 11px; }
+.r2 { display: flex; flex-direction: column; min-width: 0; flex: 1; padding: 10px 0; }
+.r2 .sub { font-family: var(--font-mono); font-size: var(--text-meta); line-height: 16px; letter-spacing: .02em; color: var(--color-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge { font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-ink-muted); padding: 2px 7px; border-radius: 99px; box-shadow: inset 0 0 0 .5px var(--color-hairline-strong); white-space: nowrap; }
+.badge.accent { color: var(--color-accent-ink); background: var(--color-accent-soft); box-shadow: none; }
+.badge.err { color: var(--color-error); background: var(--color-error-soft); box-shadow: none; }
+.search { height: 40px; border-radius: 99px; background: var(--color-fill-strong); display: flex; align-items: center; gap: 8px; padding: 0 14px; color: var(--color-ink-faint); }
+.seg { display: flex; height: 34px; border-radius: 99px; background: var(--color-fill-strong); padding: 3px; }
+.seg span { flex: 1; display: flex; align-items: center; justify-content: center; border-radius: 99px; font-size: var(--text-caption); color: var(--color-ink-muted); white-space: nowrap; }
+.seg span.on { background: var(--color-surface-raised); color: var(--color-ink); box-shadow: var(--elevation-button), inset 0 0 0 .5px var(--color-hairline); font-weight: 500; }
+.danger-row { color: var(--color-error); }
+.qr { width: 150px; height: 150px; background:
+  conic-gradient(from 90deg at 2px 2px, transparent 25%, var(--color-ink) 0) 0 0/10px 10px; border-radius: 4px; position: relative; }
+.qr::before, .qr::after { content: ''; position: absolute; width: 38px; height: 38px; border: 6px solid var(--color-ink); background: var(--color-surface-raised); box-shadow: inset 0 0 0 6px var(--color-surface-raised), inset 0 0 0 20px var(--color-ink); }
+.qr::before { left: 0; top: 0; } .qr::after { right: 0; top: 0; }
+.qr i.q3 { position: absolute; left: 0; bottom: 0; width: 38px; height: 38px; border: 6px solid var(--color-ink); background: var(--color-surface-raised); box-shadow: inset 0 0 0 6px var(--color-surface-raised), inset 0 0 0 20px var(--color-ink); }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 6px; text-align: center; }
+.cal .h { font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; color: var(--color-ink-faint); padding-bottom: 6px; }
+.cal .d { height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; font-family: var(--font-mono); font-size: 12px; color: var(--color-ink-muted); }
+.cal .d.today > b { width: 22px; height: 22px; border-radius: 99px; background: var(--color-ink); color: var(--color-on-ink); display: flex; align-items: center; justify-content: center; font-weight: 400; }
+.cal .d .dot { width: 5px; height: 5px; border-radius: 99px; background: var(--color-accent); }
+.stepper { display: flex; align-items: center; gap: 0; }
+.stepper .round { width: 34px; height: 34px; }
+.log { display: grid; grid-template-columns: 52px 1fr; gap: 0 12px; }
+.log .t { font-family: var(--font-mono); font-size: var(--text-meta); color: var(--color-ink-faint); padding-top: 13px; }
+.log .e { padding: 11px 0; border-top: .5px solid var(--color-hairline); font-size: var(--text-subhead); line-height: 20px; }
+.log .e .sub { font-family: var(--font-mono); font-size: var(--text-meta); color: var(--color-ink-faint); margin-top: 2px; }
+</style>
+</head>
+<body>
+<h1>Orga · ein Vorschlag</h1>
+<p class="intro">Die Unterseiten sprechen die Sprache der Orga-Übersicht und der Einstellungen: runder Zurück-Knopf, großer Titel (statt der kursiven Mitte), Zeilengruppen mit Haarlinien, Mono für Daten, Zahlen und Zustände, Namen in Geist statt kursiv. Aktionen in Tinte (eine Pille pro Seite), Gefährliches als rote Zeile ganz unten mit dem Satz darunter. Die orangen Knöpfe und Links verschwinden; Orange bleibt der Akzent für „neu“, „heute“ und Fortschritt. Der Seitenfuß bekommt Luft, damit die Tab-Leiste nichts mehr verdeckt.</p>
+
+<section class="variant"><div class="row-of-phones">
+
+<!-- Mitglieder -->
+<div class="shot" style="width:390px">
+  <h2 style="font:600 19px/1.2 var(--font-sans);margin-bottom:4px">Mitglieder</h2>
+  <p class="what">Großer Titel mit der Zahl als Mono-Zeile darüber, Libellus' runde Suche, die Filter als Segmente. Eine Zeilengruppe: Gesicht, Name, Ort in Mono; Zustände als kleine Mono-Marke („unvollständig“, „Orga“, „gesperrt“).</p>
+  <div class="phone">
+    <div class="status"><span>9:41</span><i></i></div>
+    <div class="topbar"><span class="round"><i data-i="back"></i></span><span></span></div>
+    <div class="page">
+      <p class="eyebrow" style="margin-top:10px">28 im Kreis</p>
+      <h1 class="large-title" style="margin-top:4px">Mitglieder</h1>
+      <div class="search" style="margin-top:16px"><i data-i="search"></i><span>Suchen</span></div>
+      <div class="seg" style="margin-top:12px"><span class="on">Alle</span><span>Unvollständig</span><span>Orga</span><span>Gesperrt</span></div>
+      <div class="group" style="margin-top:16px">
+        <div class="r"><span class="avatar av">AB</span><div class="r2"><span>Anna Becker</span><span class="sub">Freiburg im Breisgau</span></div><i data-i="chev" class="chev"></i></div>
+        <div class="r"><span class="avatar av">BB</span><div class="r2"><span>Berit Beispiel</span><span class="sub">member-681fe5f1…</span></div><span class="badge">unvollständig</span><i data-i="chev" class="chev"></i></div>
+        <div class="r"><span class="avatar av">CW</span><div class="r2"><span>Clara Weber</span><span class="sub">Hamburg</span></div><i data-i="chev" class="chev"></i></div>
+        <div class="r"><span class="avatar av">DT</span><div class="r2"><span>Dev Testerin</span><span class="sub">Leipzig</span></div><i data-i="chev" class="chev"></i></div>
+        <div class="r"><span class="avatar av">IL</span><div class="r2"><span>Ida Lehmann</span><span class="sub">Köln</span></div><span class="badge err">gesperrt</span><i data-i="chev" class="chev"></i></div>
+        <div class="r"><span class="avatar av">JK</span><div class="r2"><span>Johanna Krüger</span><span class="sub">Berlin</span></div><i data-i="chev" class="chev"></i></div>
+        <div class="r"><span class="avatar av">NS</span><div class="r2"><span>Nina Sommer</span><span class="sub">Kassel</span></div><span class="badge">Orga</span><i data-i="chev" class="chev"></i></div>
+      </div>
+    </div>
+    <div class="tabbar glass"><i data-i="map"></i><i data-i="people"></i><i data-i="person"></i><i data-i="key" class="on"></i></div><div class="home"></div>
+  </div>
+</div>
+
+<!-- Mitglied -->
+<div class="shot" style="width:390px">
+  <h2 style="font:600 19px/1.2 var(--font-sans);margin-bottom:4px">Mitglied</h2>
+  <p class="what">Oben ihr Kopf wie im Profil (Gesicht, Name in der Serifen, Mono-Zeile), darunter zwei leise Pillen statt der orangen Links. Konto und Wochenenden als Zeilengruppen; ihr Profil darunter so, wie es die Mitglieder sehen (ProfileBody). „Anna sperren“ ganz unten, rot.</p>
+  <div class="phone">
+    <div class="status"><span>9:41</span><i></i></div>
+    <div class="topbar"><span class="round"><i data-i="back"></i></span><span class="round"><i data-i="more"></i></span></div>
+    <div class="page">
+      <div class="flex center g16" style="margin-top:8px">
+        <span class="avatar" style="width:64px;height:64px;font-size:18px">AB</span>
+        <div><div class="serif" style="font-size:28px;line-height:32px;font-weight:500">Anna Becker</div><div class="meta" style="margin-top:4px">32 · Freiburg im Breisgau</div></div>
+      </div>
+      <div class="flex g8" style="margin-top:16px"><span class="btn quiet md" style="flex:1"><i data-i="chat"></i>Nachricht</span><span class="btn quiet md" style="flex:1"><i data-i="cake"></i>Gratulieren</span></div>
+      <p class="eyebrow group-label" style="margin-top:24px">Konto</p>
+      <div class="group">
+        <div class="r"><i data-i="mail" class="ic"></i><span class="lbl">E-Mail</span><span class="val">anna@trappist.local</span></div>
+        <div class="r"><i data-i="cal" class="ic"></i><span class="lbl">Mitglied seit</span><span class="val">2. Okt. 2026</span></div>
+        <div class="r"><i data-i="ticket" class="ic"></i><span class="lbl">Einladung</span><span class="val figures">STILLE26</span></div>
+        <div class="r"><i data-i="cake" class="ic"></i><span class="lbl">Geburtstag</span><span class="val">7. Oktober 1994</span></div>
+        <div class="r"><i data-i="star" class="ic"></i><span class="lbl">Rolle</span><span class="val">Mitglied</span><i data-i="chev" class="chev"></i></div>
+        <div class="r"><i data-i="flag" class="ic"></i><span class="lbl">Meldungen über sie</span><span class="val">keine</span></div>
+      </div>
+      <p class="group-caption">Geburtstag und E-Mail sieht nur die Orga.</p>
+      <div class="flex between" style="margin-top:22px"><p class="eyebrow group-label">Wochenenden</p><span class="eyebrow">2</span></div>
+      <div class="group">
+        <div class="r"><div class="r2"><span>Die Stille des Waldes</span><span class="sub">14.–16. Juni 2026</span></div><span class="btn plain sm" style="color:var(--color-error);padding:0">Entfernen</span></div>
+        <div class="r"><i data-i="plus" class="ic"></i><span class="grow">Wochenende hinzufügen</span></div>
+      </div>
+    </div>
+    <div class="tabbar glass"><i data-i="map"></i><i data-i="people"></i><i data-i="person"></i><i data-i="key" class="on"></i></div><div class="home"></div>
+  </div>
+</div>
+
+<!-- Einladung -->
+<div class="shot" style="width:390px">
+  <h2 style="font:600 19px/1.2 var(--font-sans);margin-bottom:4px">Einladung</h2>
+  <p class="what">Der Code ist die Hauptsache: groß in Mono auf einer gehobenen Karte, der QR-Code darin, Zustand als Marke. „Teilen“ ist die eine Tinten-Pille, „Kopieren“ leise daneben. Darunter Wochenende, Nutzung (die 2-px-Linie) und wer damit kam.</p>
+  <div class="phone">
+    <div class="status"><span>9:41</span><i></i></div>
+    <div class="topbar"><span class="round"><i data-i="back"></i></span><span class="mid" style="font-weight:500">Einladung</span><span style="width:40px"></span></div>
+    <div class="page">
+      <div class="card tc" style="margin-top:12px;padding:22px 16px 18px;display:flex;flex-direction:column;align-items:center">
+        <div class="qr"><i class="q3"></i></div>
+        <div class="figures" style="font-size:30px;line-height:36px;letter-spacing:.12em;margin-top:16px">STILLE26</div>
+        <div class="flex center g8" style="margin-top:6px"><span class="badge accent">aktiv</span><span class="meta" style="text-transform:none">bookretreats.app/sign-in?code=…</span></div>
+      </div>
+      <p class="group-caption">Zeig den Code am Wochenende; wer ihn scannt, landet direkt bei der Anmeldung.</p>
+      <div class="flex g8" style="margin-top:14px"><span class="btn primary md" style="flex:1"><i data-i="share"></i>Teilen</span><span class="btn quiet md" style="flex:1"><i data-i="copy"></i>Kopieren</span></div>
+      <div class="group" style="margin-top:20px">
+        <div class="r"><i data-i="cal" class="ic"></i><span class="lbl">Wochenende</span><span class="val">Die Stille des Waldes</span><i data-i="chev" class="chev"></i></div>
+        <div class="r"><i data-i="people" class="ic"></i><span class="lbl">Genutzt</span><span class="grow"></span><span class="progress" style="width:60px"><span style="width:15%"></span></span><span class="figures muted" style="font-size:13px">3/20</span></div>
+        <div class="r"><i data-i="clock" class="ic"></i><span class="lbl">Gültig bis</span><span class="val">2. Dezember 2026</span></div>
+      </div>
+      <div class="flex between" style="margin-top:20px"><p class="eyebrow group-label">Damit dazugekommen</p><span class="eyebrow">3</span></div>
+      <div class="group">
+        <div class="r"><span class="avatar av">JK</span><div class="r2"><span>Johanna Krüger</span><span class="sub">seit 2. Okt.</span></div><i data-i="chev" class="chev"></i></div>
+        <div class="r"><span class="avatar av">AB</span><div class="r2"><span>Anna Becker</span><span class="sub">seit 2. Okt.</span></div><i data-i="chev" class="chev"></i></div>
+      </div>
+    </div>
+    <div class="tabbar glass"><i data-i="map"></i><i data-i="people"></i><i data-i="person"></i><i data-i="key" class="on"></i></div><div class="home"></div>
+  </div>
+</div>
+
+<!-- Neuer Code -->
+<div class="shot" style="width:390px">
+  <h2 style="font:600 19px/1.2 var(--font-sans);margin-bottom:4px">Neuer Code (und Neues Wochenende)</h2>
+  <p class="what">Formulare mit Libellus' Feldern (Beschriftung, Wort, eine Linie) statt der Kästen mit orangen Überschriften. Erklärungen als ein Satz unter dem Feld. Nutzungen als Zähler mit runden Knöpfen; das Wochenende als Zeile mit Auswahl. Unten die eine Tinten-Pille.</p>
+  <div class="phone">
+    <div class="status"><span>9:41</span><i></i></div>
+    <div class="topbar"><span class="round"><i data-i="close"></i></span><span></span></div>
+    <div class="page">
+      <h1 class="large-title" style="margin-top:10px">Neuer Code</h1>
+      <p class="body muted" style="margin-top:6px">Wer den Code hat, kommt in den Kreis.</p>
+      <div class="field" style="margin-top:20px"><label>Bezeichnung</label><div class="in"><span class="ph">z. B. Die Stille des Waldes</span></div></div>
+      <div class="field" style="margin-top:16px"><label>Code</label><div class="in figures"><span class="ph">Wird erzeugt</span></div><span class="hint">Leer lassen: wir machen einen lesbaren aus der Bezeichnung, z. B. STILLE26.</span></div>
+      <div class="flex between center" style="margin-top:20px"><div class="field"><label>Wie oft nutzbar</label></div><div class="stepper g12"><span class="round"><i data-i="minus"></i></span><span class="figures" style="font-size:17px;width:34px;text-align:center">20</span><span class="round"><i data-i="plus"></i></span></div></div>
+      <div class="field" style="margin-top:12px"><label>Gültig bis</label><div class="in"><span class="ph grow">ohne Ablauf</span><i data-i="cal" class="ic" style="color:var(--color-ink-faint)"></i></div></div>
+      <div class="group" style="margin-top:22px"><div class="r"><i data-i="cal" class="ic"></i><span class="lbl">Wochenende</span><span class="val">Grünes Herz der Alpen</span><i data-i="updown" class="chev"></i></div></div>
+      <p class="group-caption">Wer sich mit dem Code anmeldet, hat dieses Wochenende im Profil.</p>
+      <div class="btn primary block" style="margin-top:24px">Code erstellen</div>
+    </div>
+  </div>
+</div>
+
+<!-- Wochenende -->
+<div class="shot" style="width:390px">
+  <h2 style="font:600 19px/1.2 var(--font-sans);margin-bottom:4px">Wochenende</h2>
+  <p class="what">Der Titel steht nur einmal, im Feld; oben „Wochenende“ in der Leiste und Daten und Zahl in Mono. Bearbeiten in Libellus' Feldern; „Speichern“ schwebt erst, wenn etwas geändert ist. Ihr Code als Zeile, die Teilnehmerinnen als Gruppe. „Wochenende beenden“ rot unten (nicht im Bild).</p>
+  <div class="phone">
+    <div class="status"><span>9:41</span><i></i></div>
+    <div class="topbar"><span class="round"><i data-i="back"></i></span><span class="mid" style="font-weight:500">Wochenende</span><span style="width:40px"></span></div>
+    <div class="page">
+      <p class="eyebrow" style="margin-top:14px">27.–30. März 2026 · 7 dabei</p>
+      <div class="field" style="margin-top:18px"><label>Titel</label><div class="in">Volumne 16</div></div>
+      <div class="flex g16" style="margin-top:14px"><div class="field grow"><label>Beginn</label><div class="in figures" style="font-size:16px">27.03.2026</div></div><div class="field grow"><label>Ende</label><div class="in figures" style="font-size:16px">30.03.2026</div></div></div>
+      <div class="field" style="margin-top:14px"><label>Ort</label><div class="in">Landal de Waufsberg</div></div>
+      <div class="group" style="margin-top:20px"><div class="r"><i data-i="ticket" class="ic"></i><span class="lbl">Einladung</span><span class="val figures">VOLUMNE16</span><i data-i="chev" class="chev"></i></div></div>
+      <div class="flex between" style="margin-top:20px"><p class="eyebrow group-label">Teilnehmerinnen</p><span class="eyebrow">7</span></div>
+      <div class="group">
+        <div class="r"><span class="avatar av">DT</span><div class="r2"><span>Dev Testerin</span><span class="sub">Leipzig</span></div><i data-i="chev" class="chev"></i></div>
+        <div class="r"><span class="avatar av">JK</span><div class="r2"><span>Johanna Krüger</span><span class="sub">Berlin</span></div><i data-i="chev" class="chev"></i></div>
+        <div class="r"><span class="avatar av">KF</span><div class="r2"><span>Katharina Fischer</span><span class="sub">Dresden</span></div><i data-i="chev" class="chev"></i></div>
+      </div>
+    </div>
+    <div class="float-bottom veil" style="padding-bottom:100px"><div class="btn primary block">Speichern</div></div>
+    <div class="tabbar glass"><i data-i="map"></i><i data-i="people"></i><i data-i="person"></i><i data-i="key" class="on"></i></div><div class="home"></div>
+  </div>
+</div>
+
+<!-- Meldung -->
+<div class="shot" style="width:390px">
+  <h2 style="font:600 19px/1.2 var(--font-sans);margin-bottom:4px">Meldung (und die Liste)</h2>
+  <p class="what">Wer gemeldet wurde, als Kopf; der Grund als Titel. Die Fakten als Gruppe, ihre Notiz als Zitat in der Serifen. „Erledigt“ ist die Tinten-Pille, „Nachricht an Paula“ leise, „Paula sperren“ rot darunter. Die Liste: Segmente Offen/Erledigt, Zeilen mit Grund und Mono-Datum.</p>
+  <div class="phone">
+    <div class="status"><span>9:41</span><i></i></div>
+    <div class="topbar"><span class="round"><i data-i="back"></i></span><span></span></div>
+    <div class="page">
+      <p class="eyebrow" style="margin-top:10px">Meldung · offen</p>
+      <h1 class="large-title" style="margin-top:4px">Spam oder Werbung</h1>
+      <div class="group" style="margin-top:18px">
+        <div class="r"><span class="avatar av">PN</span><div class="r2"><span>Paula Neumann</span><span class="sub">erste Meldung über sie</span></div><i data-i="chev" class="chev"></i></div>
+      </div>
+      <div class="group" style="margin-top:14px">
+        <div class="r"><span class="lbl">Gemeldet von</span><span class="val">Clara Weber</span></div>
+        <div class="r"><span class="lbl">Zeitpunkt</span><span class="val">3. Okt. 2026, 09:33</span></div>
+        <div class="r"><span class="lbl">Wo</span><span class="val">Über das Profil</span></div>
+      </div>
+      <p class="eyebrow group-label" style="margin-top:22px">Notiz</p>
+      <p class="quote" style="font-size:19px;line-height:27px">„Hat mir nach dem ersten Hallo einen Link zu ihrem Lese-Coaching geschickt.“</p>
+      <p class="group-caption">Den Chat dahinter kann niemand lesen, auch die Orga nicht.</p>
+      <div class="btn primary block" style="margin-top:24px">Erledigt</div>
+      <div class="btn quiet block" style="margin-top:8px">Nachricht an Paula</div>
+      <div class="btn plain block" style="margin-top:4px;color:var(--color-error)">Paula sperren</div>
+    </div>
+    <div class="tabbar glass"><i data-i="map"></i><i data-i="people"></i><i data-i="person"></i><i data-i="key" class="on"></i></div><div class="home"></div>
+  </div>
+</div>
+
+<!-- Geburtstage -->
+<div class="shot" style="width:390px">
+  <h2 style="font:600 19px/1.2 var(--font-sans);margin-bottom:4px">Geburtstage</h2>
+  <p class="what">Heute als gehobene Karte wie auf der Übersicht (eine Tinten-Pille „Gratulieren“). Dann der Monat als ruhiger Kalender: Mono-Ziffern, heute eine Tintenscheibe, ein Geburtstag ein Akzentpunkt; darunter die Liste des Monats.</p>
+  <div class="phone">
+    <div class="status"><span>9:41</span><i></i></div>
+    <div class="topbar"><span class="round"><i data-i="back"></i></span><span></span></div>
+    <div class="page">
+      <h1 class="large-title" style="margin-top:10px">Geburtstage</h1>
+      <p class="eyebrow group-label" style="margin-top:18px">Heute</p>
+      <div class="card flex center g12"><span class="avatar" style="width:44px;height:44px;font-size:13px">AB</span><div class="grow"><div class="book-title" style="font-size:19px;line-height:24px">Anna Becker</div><div class="caption muted">wird 32</div></div><span class="btn primary sm">Gratulieren</span></div>
+      <div class="flex between center" style="margin-top:24px"><span class="headline">Oktober 2026</span><span class="flex g8"><span class="round" style="width:32px;height:32px"><i data-i="back"></i></span><span class="round" style="width:32px;height:32px"><i data-i="chev"></i></span></span></div>
+      <div class="cal" style="margin-top:12px">
+        <span class="h">MO</span><span class="h">DI</span><span class="h">MI</span><span class="h">DO</span><span class="h">FR</span><span class="h">SA</span><span class="h">SO</span>
+        <span></span><span></span><span></span><span class="d">1</span><span class="d">2</span><span class="d">3</span><span class="d">4</span>
+        <span class="d">5</span><span class="d">6</span><span class="d today"><b>7</b><i class="dot"></i></span><span class="d">8</span><span class="d">9<i class="dot"></i></span><span class="d">10</span><span class="d">11<i class="dot"></i></span>
+        <span class="d">12</span><span class="d">13</span><span class="d">14</span><span class="d">15</span><span class="d">16</span><span class="d">17</span><span class="d">18<i class="dot"></i></span>
+        <span class="d">19</span><span class="d">20</span><span class="d">21</span><span class="d">22</span><span class="d">23</span><span class="d">24</span><span class="d">25</span>
+        <span class="d">26</span><span class="d">27</span><span class="d">28</span><span class="d">29</span><span class="d">30</span><span class="d">31<i class="dot"></i></span><span></span>
+      </div>
+      <div class="group" style="margin-top:10px">
+        <div class="r"><span class="avatar av">DT</span><div class="r2"><span>Dev Testerin</span><span class="sub">wird 29</span></div><span class="figures muted" style="font-size:13px">Fr 9.</span></div>
+        <div class="r"><span class="avatar av">JK</span><div class="r2"><span>Johanna Krüger</span><span class="sub">wird 33</span></div><span class="figures muted" style="font-size:13px">So 11.</span></div>
+      </div>
+    </div>
+    <div class="tabbar glass"><i data-i="map"></i><i data-i="people"></i><i data-i="person"></i><i data-i="key" class="on"></i></div><div class="home"></div>
+  </div>
+</div>
+
+<!-- Protokoll -->
+<div class="shot" style="width:390px">
+  <h2 style="font:600 19px/1.2 var(--font-sans);margin-bottom:4px">Protokoll</h2>
+  <p class="what">Eine ruhige Zeitleiste statt Kacheln: Uhrzeit in Mono links, der Satz rechts, Haarlinien dazwischen, Tage als Mono-Überschrift. Wer es tat, in Geist medium; ein Grund in Mono darunter. Tippen öffnet wie bisher das Mitglied.</p>
+  <div class="phone">
+    <div class="status"><span>9:41</span><i></i></div>
+    <div class="topbar"><span class="round"><i data-i="back"></i></span><span></span></div>
+    <div class="page">
+      <h1 class="large-title" style="margin-top:10px">Protokoll</h1>
+      <p class="eyebrow" style="margin-top:20px;margin-bottom:6px">Heute · 7. Okt.</p>
+      <div class="log">
+        <span class="t">16:05</span><div class="e"><b style="font-weight:500">Orga</b> hat die Sperre von Ida Testerin aufgehoben</div>
+        <span class="t">16:05</span><div class="e"><b style="font-weight:500">Orga</b> hat Ida Testerin gesperrt</div>
+        <span class="t">16:05</span><div class="e"><b style="font-weight:500">Fabi</b> ist für Mitglieder wieder sichtbar</div>
+        <span class="t">16:04</span><div class="e"><b style="font-weight:500">Fabi</b> hat sich für Mitglieder ausgeblendet</div>
+        <span class="t">16:01</span><div class="e"><b style="font-weight:500">Nina</b> hat Berit Beispiel gesperrt<div class="sub">Grund: Test</div></div>
+      </div>
+      <p class="eyebrow" style="margin-top:22px;margin-bottom:6px">Gestern · 6. Okt.</p>
+      <div class="log">
+        <span class="t">18:40</span><div class="e"><b style="font-weight:500">Nina</b> hat eine Meldung über Berit als erledigt markiert</div>
+        <span class="t">11:12</span><div class="e"><b style="font-weight:500">Nina</b> hat den Code STILLE26 erstellt</div>
+      </div>
+    </div>
+    <div class="tabbar glass"><i data-i="map"></i><i data-i="people"></i><i data-i="person"></i><i data-i="key" class="on"></i></div><div class="home"></div>
+  </div>
+</div>
+
+</div></section>
+
+<script>
+const I = {
+  back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+  chev: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
+  updown: '<path d="m8 9 4-4 4 4M8 15l4 4 4-4"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  more: '<circle cx="6" cy="12" r=".9"/><circle cx="12" cy="12" r=".9"/><circle cx="18" cy="12" r=".9"/>',
+  map: '<path d="M9 4.5 4 6.3v13.2l5-1.8 6 1.8 5-1.8V4.3l-5 1.8z"/><path d="M9 4.5v13.2M15 6.3v13.2"/>',
+  people: '<circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><path d="M15.5 6.3a3 3 0 0 1 0 5.6M17.5 14.6c1.6.6 2.6 2.1 3 4.1"/>',
+  person: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5"/>',
+  key: '<circle cx="8" cy="9" r="4"/><path d="m11 12 8 8M15.5 16.5l2-2M17.5 18.5l2-2"/>',
+  search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+  chat: '<path d="M5 6h14v10H10l-4 3v-3H5z"/>',
+  cake: '<path d="M5 20h14v-7H5zM5 16c2 1 3-1 5 0s3 1 4 0 3-1 5 0M12 13V9M12 6.5v-.01"/>',
+  mail: '<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>',
+  cal: '<path d="M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4"/>',
+  ticket: '<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"/><path d="M10 7v10" stroke-dasharray="2 2"/>',
+  star: '<path d="m12 4.5 2.3 4.7 5.2.7-3.8 3.6.9 5.1-4.6-2.4-4.6 2.4.9-5.1-3.8-3.6 5.2-.7z"/>',
+  flag: '<path d="M6 20V5h10l-2 3.5L16 12H6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  share: '<path d="M12 4v11M8 8l4-4 4 4M6 12v7h12v-7"/>',
+  copy: '<path d="M9 9h10v10H9z"/><path d="M15 9V5H5v10h4"/>',
+  clock: '<circle cx="12" cy="12" r="7.5"/><path d="M12 8v4l3 2"/>',
+}
+for (const el of document.querySelectorAll('i[data-i]')) {
+  el.outerHTML = `<svg class="i ${el.className}" viewBox="0 0 24 24">${I[el.dataset.i]}</svg>`
+}
+</script>
+</body>
+</html>

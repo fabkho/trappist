@@ -141,7 +141,7 @@ test('a ban: account locked and address blocked, refused in German, lifted again
   await expect(page.getByTestId('orgaBan.email')).toContainText('für neue Anmeldungen blockiert')
   await page.getByTestId('orgaBan.reason').fill('Test der Sperre')
   await page.getByTestId('orgaBan.confirm').click()
-  await expect(page.getByTestId('orgaBan.sheet')).toHaveCount(0)
+  await expect(page.getByTestId('orgaBan')).toHaveCount(0)
   await expect(page.getByTestId('orgaMember.ban')).toBeVisible()
   await expect(page.getByTestId('orgaMember.bannedBy')).toHaveText('Nina Sommer')
   await expect(page.getByTestId('orgaMember.banReason')).toContainText('Test der Sperre')

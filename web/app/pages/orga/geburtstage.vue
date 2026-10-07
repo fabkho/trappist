@@ -5,13 +5,15 @@ import { useOrgaContentStore } from '~/stores/orga-content'
 import ContentGroup from '~/components/orga/content/ContentGroup.vue'
 import ContentRow from '~/components/orga/content/ContentRow.vue'
 import ContentCalendar from '~/components/orga/content/ContentCalendar.vue'
-import ContentIcon from '~/components/orga/content/ContentIcon.vue'
 import { addDays, monthBounds, todayIso, weekdayDate } from '~/components/orga/content/format'
 
-// Geburtstage (SPEC.md §4.6, #23; Orga prototype C "Liste"): Heute, Diese Woche
-// (the six days after today) and the rest of Diesen Monat as grouped rows (face,
-// name, "wird 39", the day), then the month view with faces, a month back and
-// forth. "Gratulieren" is the host's alone (`my_role().isHost`): it opens her
+// Geburtstage (SPEC.md §4.6, #23; layout C, docs/design-sketches/orga): the large
+// title, then Heute as a raised card per birthday (face, name in the serif,
+// "wird 39", and for the host "Gratulieren": one ink pill when one member has
+// her birthday, quiet outlines when several do, so the screen keeps a single lit
+// pill), Diese Woche (the six days after today) and the rest of Diesen Monat as
+// row groups with the day in mono, then the month view, a month back and forth.
+// "Gratulieren" is the host's alone (`my_role().isHost`): it opens her
 // conversation with the member (`chat.hostOpen`, no connection needed) and goes
 // there. Only the Orga reads dates; the page says so.
 definePageMeta({ layout: 'tabs' })
@@ -61,57 +63,57 @@ const memberPath = (b: Birthday) => `/orga/mitglieder/${b.memberId}`
 
 <template>
   <div data-testid="birthdays.screen" :data-status="store.upcomingStatus">
-    <ShellNavBar :title="copy.birthdays.title" back-to="/orga" :back-label="copy.back" />
-
-    <div class="flex flex-col gap-lg">
+    <OrgaCoreScreen :title="copy.birthdays.title" back-to="/orga" :back-label="copy.back">
       <ErrorBanner v-if="store.congratulateError" data-testid="birthdays.congratulateError">{{ store.congratulateError }}</ErrorBanner>
 
       <div v-if="store.upcomingStatus === 'error'" class="flex flex-col gap-sm">
         <ErrorBanner data-testid="birthdays.error">{{ store.upcomingError ?? copy.loadFailed }}</ErrorBanner>
-        <AppButton tone="secondary" data-testid="birthdays.retry" @click="store.loadUpcoming(today, listEnd)">{{ copy.retry }}</AppButton>
+        <UiButton tone="secondary" block data-testid="birthdays.retry" @click="store.loadUpcoming(today, listEnd)">{{ copy.retry }}</UiButton>
       </div>
 
-      <!-- Loading: static blocks, no shimmer (docs/MOTION.md). -->
       <div v-else-if="store.upcomingStatus !== 'ready'" class="flex flex-col gap-sm" role="status" :aria-label="copy.loading" data-testid="birthdays.loading">
-        <span class="h-md w-1/3 rounded-sm bg-surface-high" />
-        <span class="h-(--size-row-min) rounded-lg bg-surface-high" />
-        <span class="h-(--size-row-min) rounded-lg bg-surface-high" />
+        <UiSkeleton v-for="n in 3" :key="n" class="h-(--size-row) rounded-md" :wave="(n - 1) / 3" />
       </div>
 
       <template v-else>
-        <!-- Heute -->
-        <ContentGroup v-if="todays.length" :label="copy.birthdays.today" data-testid="birthdays.today">
-          <ContentRow
+        <!-- Heute: a raised card per birthday, as the Übersicht has it -->
+        <section v-if="todays.length" class="flex flex-col gap-sm" data-testid="birthdays.today">
+          <h2 class="eyebrow">{{ copy.birthdays.today }}</h2>
+          <article
             v-for="b in todays"
             :key="b.memberId"
-            :to="memberPath(b)"
-            :label="copy.openMember(b.name)"
-            name
-            :chevron="!isHost"
+            class="flex items-center gap-md rounded-lg bg-surface-raised p-inset shadow-raised edge-faint"
             data-testid="birthdays.row"
             :data-member-id="b.memberId"
             :data-date="b.birthday"
           >
-            <template #lead>
-              <AppAvatar :member-id="b.memberId" :name="b.name" :photo="b.avatarUrl ?? undefined" size="md" aria-hidden="true" />
-            </template>
-            {{ b.name }}
-            <template #sub>{{ copy.birthdays.todayTurning(b.turning) }}</template>
-            <template v-if="isHost" #trail>
-              <AppButton
-                tone="tertiary"
-                :block="false"
-                class="px-sm"
-                :busy="store.congratulating === b.memberId"
-                :aria-label="copy.birthdays.congratulateLabel(b.name)"
-                data-testid="birthdays.congratulate"
-                @click="congratulate(b)"
-              >
-                {{ copy.birthdays.congratulate }}
-              </AppButton>
-            </template>
-          </ContentRow>
-        </ContentGroup>
+            <NuxtLink
+              :to="memberPath(b)"
+              :aria-label="copy.openMember(b.name)"
+              class="flex min-w-0 flex-1 items-center gap-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              data-testid="orga.rowLink"
+            >
+              <MemberAvatar :member-id="b.memberId" :name="b.name" :photo="b.avatarUrl" size="md" />
+              <span class="flex min-w-0 flex-1 flex-col gap-xxs">
+                <span class="book-title truncate text-book-title">{{ b.name }}</span>
+                <span class="truncate text-caption text-ink-muted">{{ copy.birthdays.todayTurning(b.turning) }}</span>
+              </span>
+              <UiIcon v-if="!isHost" name="chevron" :size="15" bold class="shrink-0 text-ink-ghost" />
+            </NuxtLink>
+            <UiButton
+              v-if="isHost"
+              :tone="todays.length > 1 ? 'secondary' : 'primary'"
+              size="sm"
+              :disabled="store.congratulating === b.memberId"
+              :aria-busy="store.congratulating === b.memberId"
+              :aria-label="copy.birthdays.congratulateLabel(b.name)"
+              data-testid="birthdays.congratulate"
+              @click="congratulate(b)"
+            >
+              {{ copy.birthdays.congratulate }}
+            </UiButton>
+          </article>
+        </section>
 
         <!-- Diese Woche -->
         <ContentGroup v-if="week.length" :label="copy.birthdays.thisWeek" :count="week.length" data-testid="birthdays.week">
@@ -127,12 +129,12 @@ const memberPath = (b: Birthday) => `/orga/mitglieder/${b.memberId}`
             :data-date="b.birthday"
           >
             <template #lead>
-              <AppAvatar :member-id="b.memberId" :name="b.name" :photo="b.avatarUrl ?? undefined" size="sm" aria-hidden="true" />
+              <MemberAvatar :member-id="b.memberId" :name="b.name" :photo="b.avatarUrl" size="sm" />
             </template>
             {{ b.name }}
             <template #sub>{{ copy.birthdays.turning(b.turning) }}</template>
             <template #trail>
-              <span class="text-label text-ink-muted tabular-nums" data-testid="birthdays.rowDate">{{ weekdayDate(b.birthday) }}</span>
+              <span class="figures text-meta text-ink-faint" data-testid="birthdays.rowDate">{{ weekdayDate(b.birthday) }}</span>
             </template>
           </ContentRow>
         </ContentGroup>
@@ -151,26 +153,25 @@ const memberPath = (b: Birthday) => `/orga/mitglieder/${b.memberId}`
             :data-date="b.birthday"
           >
             <template #lead>
-              <AppAvatar :member-id="b.memberId" :name="b.name" :photo="b.avatarUrl ?? undefined" size="sm" aria-hidden="true" />
+              <MemberAvatar :member-id="b.memberId" :name="b.name" :photo="b.avatarUrl" size="sm" />
             </template>
             {{ b.name }}
             <template #sub>{{ copy.birthdays.turning(b.turning) }}</template>
             <template #trail>
-              <span class="text-label text-ink-muted tabular-nums" data-testid="birthdays.rowDate">{{ weekdayDate(b.birthday) }}</span>
+              <span class="figures text-meta text-ink-faint" data-testid="birthdays.rowDate">{{ weekdayDate(b.birthday) }}</span>
             </template>
           </ContentRow>
         </ContentGroup>
 
-        <!-- Nobody until the month is over (docs/DESIGN.md §6: an icon, a heading, one sentence). -->
-        <div v-if="nothingSoon" class="flex flex-col items-center gap-sm px-md py-lg text-center" data-testid="birthdays.empty">
-          <span class="text-ink-faint"><ContentIcon name="cake" size="xl" :stroke="1.3" /></span>
-          <h2 class="mt-xs font-serif text-heading font-medium text-ink italic">{{ copy.birthdays.emptyTitle }}</h2>
-          <p class="text-body text-balance text-ink-muted">{{ copy.birthdays.emptyText }}</p>
+        <!-- Nobody until the month is over: the calendar below shows the next ones. -->
+        <div v-if="nothingSoon" class="flex flex-col items-center gap-xs px-md py-lg text-center" data-testid="birthdays.empty">
+          <h2 class="text-body text-ink">{{ copy.birthdays.emptyTitle }}</h2>
+          <p class="text-caption text-balance text-ink-muted">{{ copy.birthdays.emptyText }}</p>
         </div>
       </template>
 
-      <!-- Monat -->
-      <ContentGroup :label="copy.birthdays.month" bare>
+      <!-- Monat: the calendar brings its own head, no card around it -->
+      <ContentGroup bare>
         <ErrorBanner v-if="store.monthStatus === 'error'" data-testid="birthdays.monthError">{{ store.monthError }}</ErrorBanner>
         <ContentCalendar
           :year="shown.year"
@@ -186,6 +187,6 @@ const memberPath = (b: Birthday) => `/orga/mitglieder/${b.memberId}`
           <span v-if="store.role && !isHost" class="mt-xs block" data-testid="birthdays.hostOnly">{{ copy.birthdays.hostOnly }}</span>
         </template>
       </ContentGroup>
-    </div>
+    </OrgaCoreScreen>
   </div>
 </template>

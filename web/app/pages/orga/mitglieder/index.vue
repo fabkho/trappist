@@ -3,10 +3,11 @@ import { orga } from '~/copy/orga'
 import type { AdminMemberRow, MemberFilter } from '~/data/admin'
 import { MEMBER_VIEW_PARAMS, memberViewFromParam, useOrgaStore, type MemberView } from '~/stores/orga'
 
-// Mitglieder (spec 4.6, #25; Orga prototype C "Liste"): a search over name,
-// address and city, the four filters as a segmented choice (Alle,
-// Unvollständig, Orga, Gesperrt), then one card of rows: face, name in the serif,
-// city, and what sets her apart (Gastgeberin, Orga, gesperrt, unvollständig).
+// Mitglieder (spec 4.6, #25; layout C, docs/design-sketches/orga): how many in
+// the circle as a mono eyebrow over the large title, Libellus' round search
+// over name, address and city, the four filters as a segmented choice (Alle,
+// Unvollständig, Orga, Gesperrt), then one row group: face, name, city in mono,
+// and what sets her apart as a mono mark (Gastgeberin, Orga, gesperrt, unvollständig).
 // The filter lives in the address (`?ansicht=gesperrt`), so the Übersicht's
 // rows lead straight into one and a back tap keeps it. "Neu diese Woche" is
 // the Übersicht's view of "Alle": who joined in the last seven days.
@@ -59,18 +60,18 @@ const emptyText = computed(() => {
 })
 
 const displayName = (m: AdminMemberRow) => m.name ?? m.email
+
+const eyebrow = computed(() => (store.view === 'all' && !store.search.trim() && store.membersStatus === 'ready' ? orga.members.inCircle(store.members.length) : undefined))
 </script>
 
 <template>
   <div data-testid="orgaMembers.screen" :data-status="store.membersStatus" :data-view="store.view">
-    <ShellNavBar :title="orga.members.title" back-to="/orga" :back-label="orga.back" />
-
-    <div class="flex flex-col gap-lg">
-      <div class="flex flex-col gap-sm">
+    <OrgaCoreScreen :title="orga.members.title" back-to="/orga" :back-label="orga.back" :eyebrow="eyebrow">
+      <div class="flex flex-col gap-ms">
         <label
-          class="flex h-(--size-field) items-center gap-sm rounded-md bg-surface-container px-sm focus-within:outline-2 focus-within:outline-accent"
+          class="flex h-(--size-button-md) items-center gap-sm rounded-pill bg-fill-strong px-ms focus-within:outline-2 focus-within:outline-accent"
         >
-          <span class="text-ink-faint"><OrgaCoreIcon name="search" size="sm" /></span>
+          <UiIcon name="search" :size="16" class="text-ink-faint" />
           <input
             v-model="query"
             type="search"
@@ -96,7 +97,7 @@ const displayName = (m: AdminMemberRow) => m.name ?? m.email
 
       <p
         v-else-if="!store.members.length"
-        class="px-xs py-lg text-center text-body text-ink-muted"
+        class="py-lg text-center text-body text-ink-muted"
         data-testid="orgaMembers.empty"
       >
         {{ emptyText }}
@@ -106,7 +107,6 @@ const displayName = (m: AdminMemberRow) => m.name ?? m.email
         v-else
         :label="label"
         :count="label ? store.members.length : undefined"
-        :note="label ? undefined : orga.members.count(store.members.length)"
         data-testid="orgaMembers.list"
       >
         <OrgaCoreRow
@@ -118,18 +118,14 @@ const displayName = (m: AdminMemberRow) => m.name ?? m.email
           :data-member-id="m.id"
         >
           <template #lead>
-            <AppAvatar :member-id="m.id" :name="displayName(m)" :photo="m.avatarUrl ?? undefined" size="sm" />
+            <MemberAvatar :member-id="m.id" :name="displayName(m)" :photo="m.avatarUrl" size="sm" />
           </template>
-          <span
-            class="block truncate"
-            :class="m.name ? 'font-serif text-body font-semibold text-ink italic' : 'text-body text-ink'"
-            data-testid="orgaMembers.name"
-          >
+          <span class="block truncate text-body text-ink" data-testid="orgaMembers.name">
             {{ displayName(m) }}
           </span>
           <template #sub>{{ m.city ?? (m.name ? m.email : orga.members.noName) }}</template>
           <template #trail>
-            <span class="flex shrink-0 flex-col items-end gap-xs">
+            <span class="flex shrink-0 flex-col items-end gap-xxs">
               <OrgaCoreBadge v-if="m.isHost" tone="accent" data-testid="orgaMembers.badgeHost">{{ orga.members.badges.host }}</OrgaCoreBadge>
               <OrgaCoreBadge v-else-if="m.role === 'admin'" data-testid="orgaMembers.badgeAdmin">{{ orga.members.badges.admin }}</OrgaCoreBadge>
               <OrgaCoreBadge v-if="m.hidden" data-testid="orgaMembers.badgeHidden">{{ orga.members.badges.hidden }}</OrgaCoreBadge>
@@ -142,15 +138,9 @@ const displayName = (m: AdminMemberRow) => m.name ?? m.email
         </OrgaCoreRow>
       </OrgaCoreGroup>
 
-      <button
-        v-if="store.view === 'neu'"
-        type="button"
-        class="self-center text-label font-medium text-accent h-(--size-touch) px-md focus-visible:outline-2 focus-visible:outline-accent rounded-pill"
-        data-testid="orgaMembers.showAll"
-        @click="setView('all')"
-      >
+      <UiButton v-if="store.view === 'neu'" tone="quiet" size="md" class="self-center" data-testid="orgaMembers.showAll" @click="setView('all')">
         {{ orga.members.filters.all }}
-      </button>
-    </div>
+      </UiButton>
+    </OrgaCoreScreen>
   </div>
 </template>

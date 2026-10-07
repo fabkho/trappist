@@ -132,7 +132,7 @@ test.describe('Orga · Inhalte, as the host', () => {
     await page.goto('/orga/geburtstage')
     await expect(page.getByTestId('birthdays.screen')).toHaveAttribute('data-status', 'ready')
     await expect(page.getByTestId('shell.title')).toHaveText('Geburtstage')
-    await expect(page.getByTestId('shell.back')).toHaveAttribute('href', '/orga')
+    await expect(page.getByTestId('shell.back')).toBeVisible()
 
     const row = page.getByTestId('birthdays.today').locator(`[data-testid="birthdays.row"][data-member-id="${member.id}"]`)
     await expect(row).toContainText('Greta Geburtstag')

@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { firstName, monthLabel, stamp } from '~/components/orga/core/format'
+import { firstName, fmtDate } from '~/components/orga/core/format'
 import { orga } from '~/copy/orga'
-import type { LogAction, LogEntry } from '~/data/admin'
+import type { LogEntry } from '~/data/admin'
 import { useOrgaStore } from '~/stores/orga'
 
-// Protokoll (spec 4.6, #26; Orga prototype C): what the Orga changed, newest
-// first, grouped by month — "Nina hat Sandra Klein gesperrt", with when. The
-// database writes every line (weekends, codes, bans, reports); reading is not
-// logged and nothing a member wrote is ever in it. 50 lines a page, "Ältere
-// laden" for the page before. A ban, an unban and a closed report lead to the
-// member or the report.
+// Protokoll (spec 4.6, #26; layout C, docs/design-sketches/orga): what the Orga
+// changed, newest first, as a quiet timeline by day — the time in mono on the
+// left, "Nina hat Sandra Klein gesperrt" on the right (who did it in medium), a
+// hairline between the lines, a ban's reason in mono under it. The database
+// writes every line (weekends, codes, bans, reports); reading is not logged and
+// nothing a member wrote is ever in it. 50 lines a page, "Ältere laden" for the
+// page before. A ban, an unban, a weekend change and a closed report lead to the
+// member or the report: the whole line is the link.
 definePageMeta({ layout: 'tabs' })
 useHead({ title: orga.log.title })
 
@@ -18,32 +20,38 @@ onMounted(() => void store.loadLog())
 
 const now = new Date()
 
-const months = computed(() => {
-  const groups: { label: string; entries: LogEntry[] }[] = []
+const pad = (n: number) => String(n).padStart(2, '0')
+const DAY_MS = 24 * 60 * 60 * 1000
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+
+/** "heute · 7. Okt.", "gestern · 6. Okt.", "3. Okt. 2025": the day's heading, the eyebrow sets it in capitals. */
+function dayLabel(iso: string): string {
+  const d = new Date(iso)
+  const n = Math.round((startOfDay(now) - startOfDay(d)) / DAY_MS)
+  const date = fmtDate(iso, { short: true, year: d.getFullYear() !== now.getFullYear() })
+  if (n === 0) return `${orga.time.today} · ${date}`
+  if (n === 1) return `${orga.time.yesterday} · ${date}`
+  return date
+}
+
+const timeOf = (iso: string) => {
+  const d = new Date(iso)
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+const days = computed(() => {
+  const groups: { key: string; label: string; entries: LogEntry[] }[] = []
   for (const entry of store.log) {
-    const label = monthLabel(entry.at)
+    const d = new Date(entry.at)
+    const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
     const last = groups.at(-1)
-    if (last?.label === label) last.entries.push(entry)
-    else groups.push({ label, entries: [entry] })
+    if (last?.key === key) last.entries.push(entry)
+    else groups.push({ key, label: dayLabel(entry.at), entries: [entry] })
   }
   return groups
 })
 
-const ICONS: Record<LogAction, 'calendar' | 'ticket' | 'ban' | 'unlock' | 'checkCircle' | 'eye' | 'eyeOff'> = {
-  weekend_created: 'calendar',
-  weekend_updated: 'calendar',
-  weekend_retired: 'calendar',
-  weekend_restored: 'calendar',
-  invite_created: 'ticket',
-  invite_revoked: 'ticket',
-  member_banned: 'ban',
-  member_unbanned: 'unlock',
-  report_resolved: 'checkCircle',
-  profile_hidden: 'eyeOff',
-  profile_shown: 'eye',
-  member_weekend_added: 'calendar',
-  member_weekend_removed: 'calendar',
-}
+const NuxtLink = resolveComponent('NuxtLink')
 
 const actor = (e: LogEntry) => firstName(e.actorName) || e.actorName || orga.log.someone
 const what = (e: LogEntry) => orga.log.actions[e.action](e.targetLabel ?? orga.log.unknownTarget, e.detail ?? {})
@@ -62,57 +70,62 @@ function linkOf(e: LogEntry): string | undefined {
 
 <template>
   <div data-testid="orgaLog.screen" :data-status="store.logStatus">
-    <ShellNavBar :title="orga.log.title" back-to="/orga" :back-label="orga.back" />
+    <OrgaCoreScreen :title="orga.log.title" back-to="/orga" :back-label="orga.back">
+      <OrgaCoreState
+        v-if="store.logStatus !== 'ready' && !store.log.length"
+        :status="store.logStatus"
+        :error="store.logError"
+        testid="orgaLog"
+        :rows="5"
+        @retry="store.loadLog()"
+      />
 
-    <OrgaCoreState
-      v-if="store.logStatus !== 'ready' && !store.log.length"
-      :status="store.logStatus"
-      :error="store.logError"
-      testid="orgaLog"
-      :rows="5"
-      @retry="store.loadLog()"
-    />
+      <div v-else-if="!store.log.length" class="flex flex-col items-center gap-xs px-md py-xl text-center" data-testid="orgaLog.empty">
+        <h2 class="text-body text-ink">{{ orga.log.empty.title }}</h2>
+        <p class="text-caption text-balance text-ink-muted">{{ orga.log.empty.text }}</p>
+      </div>
 
-    <div v-else-if="!store.log.length" class="flex flex-col items-center gap-sm px-md py-xl text-center" data-testid="orgaLog.empty">
-      <span class="text-ink-faint"><OrgaCoreIcon name="history" size="xl" :stroke="1.3" /></span>
-      <h2 class="mt-xs font-serif text-heading font-medium text-ink italic">{{ orga.log.empty.title }}</h2>
-      <p class="text-body text-balance text-ink-muted">{{ orga.log.empty.text }}</p>
-    </div>
+      <template v-else>
+        <div class="flex flex-col gap-lg" data-testid="orgaLog.list">
+          <section v-for="day in days" :key="day.key" data-testid="orgaLog.month">
+            <h2 class="eyebrow mb-xs">{{ day.label }}</h2>
+            <component
+              :is="linkOf(entry) ? NuxtLink : 'div'"
+              v-for="entry in day.entries"
+              :key="entry.id"
+              :to="linkOf(entry)"
+              class="grid grid-cols-[var(--spacing-xxl)_1fr] items-baseline gap-x-ms border-t-(length:--stroke-hairline) border-hairline py-ms focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+              data-testid="orgaLog.entry"
+              :data-action="entry.action"
+            >
+              <span class="figures text-meta text-ink-faint" data-testid="orgaLog.when">{{ timeOf(entry.at) }}</span>
+              <span class="min-w-0">
+                <span class="block text-subhead text-ink" data-testid="orgaLog.text">
+                  <span class="font-medium">{{ actor(entry) }}</span> {{ what(entry) }}
+                </span>
+                <span v-if="reason(entry)" class="mt-xxs block figures text-meta text-ink-faint">{{ reason(entry) }}</span>
+              </span>
+            </component>
+          </section>
+        </div>
 
-    <div v-else class="flex flex-col gap-lg" data-testid="orgaLog.list">
-      <OrgaCoreGroup v-for="month in months" :key="month.label" :label="month.label" data-testid="orgaLog.month">
-        <OrgaCoreRow
-          v-for="entry in month.entries"
-          :key="entry.id"
-          :to="linkOf(entry)"
-          wrap
-          data-testid="orgaLog.entry"
-          :data-action="entry.action"
+        <UiButton
+          v-if="store.logHasMore"
+          tone="secondary"
+          block
+          :disabled="store.logMoreStatus === 'loading'"
+          :aria-busy="store.logMoreStatus === 'loading'"
+          data-testid="orgaLog.more"
+          @click="store.loadMoreLog()"
         >
-          <template #lead><OrgaCoreIcon :name="ICONS[entry.action]" /></template>
-          <span class="block text-body text-ink" data-testid="orgaLog.text">
-            <span class="font-serif font-semibold italic">{{ actor(entry) }}</span> {{ what(entry) }}
-          </span>
-          <template #sub>
-            <span data-testid="orgaLog.when">{{ stamp(entry.at, now) }}</span><template v-if="reason(entry)"> · {{ reason(entry) }}</template>
-          </template>
-        </OrgaCoreRow>
-      </OrgaCoreGroup>
+          {{ orga.log.more }}
+        </UiButton>
+        <p v-if="store.logMoreStatus === 'error'" class="text-center text-caption text-error" role="alert" data-testid="orgaLog.moreError">
+          {{ orga.loadFailed }}
+        </p>
 
-      <AppButton
-        v-if="store.logHasMore"
-        tone="secondary"
-        :busy="store.logMoreStatus === 'loading'"
-        data-testid="orgaLog.more"
-        @click="store.loadMoreLog()"
-      >
-        {{ orga.log.more }}
-      </AppButton>
-      <p v-if="store.logMoreStatus === 'error'" class="text-center text-caption text-error" role="alert" data-testid="orgaLog.moreError">
-        {{ orga.loadFailed }}
-      </p>
-
-      <p class="px-xs text-caption text-ink-faint" data-testid="orgaLog.caption">{{ orga.log.caption }}</p>
-    </div>
+        <p class="text-caption text-ink-muted" data-testid="orgaLog.caption">{{ orga.log.caption }}</p>
+      </template>
+    </OrgaCoreScreen>
   </div>
 </template>

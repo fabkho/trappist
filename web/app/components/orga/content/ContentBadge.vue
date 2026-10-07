@@ -1,15 +1,22 @@
 <script setup lang="ts">
-// A small state word in a pill (aktiv, aufgebraucht, beendet …). docs/DESIGN.md
-// allows no coloured badges beyond unread and error: what is alive gets
-// `accentSoft`, everything that has ended the quiet `surfaceLow`.
+// A small state word (aktiv, aufgebraucht, beendet …) as a mono mark (layout C,
+// docs/design-sketches/orga): what is alive on `accentSoft` in the accent ink,
+// everything that has ended in a quiet hairline ring.
 withDefaults(defineProps<{ tone?: 'live' | 'ended' }>(), { tone: 'ended' })
 </script>
 
 <template>
   <span
-    class="inline-flex shrink-0 items-center rounded-pill px-sm py-xs text-caption leading-none font-medium whitespace-nowrap"
-    :class="tone === 'live' ? 'bg-accent-soft text-on-accent-soft' : 'bg-surface-low text-ink-muted'"
+    class="inline-flex shrink-0 items-center rounded-pill px-sm py-xxs badge figures text-meta whitespace-nowrap uppercase"
+    :class="tone === 'live' ? 'bg-accent-soft text-accent-ink' : 'text-ink-muted edge'"
   >
     <slot />
   </span>
 </template>
+
+<style scoped>
+/* The eyebrow's spacing on the mono word. */
+.badge {
+  letter-spacing: var(--text-eyebrow--letter-spacing);
+}
+</style>

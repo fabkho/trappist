@@ -2,16 +2,14 @@
 import { orgaContent as copy } from '~/copy/orga-content'
 import type { AdminWeekend, WeekendState } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
-import ContentGroup from '~/components/orga/content/ContentGroup.vue'
-import ContentRow from '~/components/orga/content/ContentRow.vue'
-import ContentIcon from '~/components/orga/content/ContentIcon.vue'
 import { dateRange } from '~/components/orga/content/format'
 
-// Wochenenden (SPEC.md §4.6, #24; Orga prototype C "Liste"): kommend (soonest
-// first), vergangen (newest first) and beendet, as the database sorts them,
-// each row with its dates, place and how many members have it in their
-// profile. A row opens the weekend (edit, attendees, beenden); "Neues
-// Wochenende" sits at the foot of the coming ones.
+// Wochenenden (SPEC.md §4.6, #24; layout C, docs/design-sketches/orga): kommend
+// (soonest first), vergangen (newest first) and beendet, as the database sorts
+// them, one row group each: a calendar, the title, dates · place in mono under
+// it and, at the right, how many members have it in their profile in mono. A row
+// opens the weekend (edit, attendees, beenden); "Neues Wochenende" sits at the
+// foot of the coming ones, in ink.
 definePageMeta({ layout: 'tabs' })
 useHead({ title: copy.weekends.title })
 
@@ -27,62 +25,51 @@ const sub = (w: AdminWeekend) => `${dateRange(w.startsOn, w.endsOn)} · ${w.loca
 
 <template>
   <div data-testid="weekends.screen" :data-status="store.weekendsStatus">
-    <ShellNavBar :title="copy.weekends.title" back-to="/orga" :back-label="copy.back" />
+    <OrgaCoreScreen :title="copy.weekends.title" back-to="/orga" :back-label="copy.back">
+      <OrgaCoreState
+        v-if="store.weekendsStatus !== 'ready'"
+        :status="store.weekendsStatus"
+        :error="store.weekendsError ?? copy.loadFailed"
+        testid="weekends"
+        @retry="store.loadWeekends()"
+      />
 
-    <div v-if="store.weekendsStatus === 'error'" class="flex flex-col gap-sm">
-      <ErrorBanner data-testid="weekends.error">{{ store.weekendsError ?? copy.loadFailed }}</ErrorBanner>
-      <AppButton tone="secondary" data-testid="weekends.retry" @click="store.loadWeekends()">{{ copy.retry }}</AppButton>
-    </div>
-
-    <div v-else-if="store.weekendsStatus !== 'ready'" class="flex flex-col gap-sm" role="status" :aria-label="copy.loading">
-      <span class="h-md w-1/3 rounded-sm bg-surface-high" />
-      <span class="h-(--size-row-min) rounded-lg bg-surface-high" />
-      <span class="h-(--size-row-min) rounded-lg bg-surface-high" />
-    </div>
-
-    <div v-else class="flex flex-col gap-lg">
-      <template v-for="group in groups" :key="group.state">
-        <ContentGroup
-          v-if="group.state === 'upcoming' || group.weekends.length"
-          :label="copy.weekends.groups[group.state]"
-          :count="group.weekends.length"
-          :note="group.state === 'retired' ? copy.weekends.retiredNote : undefined"
-          :data-testid="`weekends.group.${group.state}`"
-        >
-          <ContentRow
-            v-for="w in group.weekends"
-            :key="w.id"
-            :to="`/orga/wochenenden/${w.id}`"
-            :label="`${w.title}, ${sub(w)}, ${copy.weekends.attendeesCount(w.attendees)}`"
-            name
-            :tone="w.state === 'upcoming' ? 'ink' : 'muted'"
-            data-testid="weekends.row"
-            :data-weekend-id="w.id"
-            :data-state="w.state"
+      <template v-else>
+        <template v-for="group in groups" :key="group.state">
+          <OrgaContentGroup
+            v-if="group.state === 'upcoming' || group.weekends.length"
+            :label="copy.weekends.groups[group.state]"
+            :count="group.weekends.length"
+            :note="group.state === 'retired' ? copy.weekends.retiredNote : undefined"
+            :data-testid="`weekends.group.${group.state}`"
           >
-            <template #lead>
-              <span :class="w.state === 'upcoming' ? 'text-ink-muted' : 'text-ink-faint'">
-                <ContentIcon :name="w.state === 'retired' ? 'calendarOff' : 'calendar'" />
-              </span>
-            </template>
-            {{ w.title }}
-            <template #sub>{{ sub(w) }}</template>
-            <template #trail>
-              <span class="text-body text-ink-faint tabular-nums" data-testid="weekends.rowCount" aria-hidden="true">{{ w.attendees }}</span>
-            </template>
-          </ContentRow>
-          <ContentRow
-            v-if="group.state === 'upcoming'"
-            to="/orga/wochenenden/neu"
-            tone="accent"
-            :chevron="false"
-            data-testid="weekends.add"
-          >
-            <template #lead><span class="text-accent"><ContentIcon name="plus" /></span></template>
-            {{ copy.weekends.add }}
-          </ContentRow>
-        </ContentGroup>
+            <OrgaContentRow
+              v-for="w in group.weekends"
+              :key="w.id"
+              :to="`/orga/wochenenden/${w.id}`"
+              :label="`${w.title}, ${sub(w)}, ${copy.weekends.attendeesCount(w.attendees)}`"
+              :tone="w.state === 'upcoming' ? 'ink' : 'muted'"
+              data-testid="weekends.row"
+              :data-weekend-id="w.id"
+              :data-state="w.state"
+            >
+              <template #lead>
+                <OrgaContentIcon v-if="w.state === 'retired'" name="calendarOff" size="xs" class="mr-xxs" />
+                <UiIcon v-else name="calendar" :size="18" />
+              </template>
+              {{ w.title }}
+              <template #sub>{{ sub(w) }}</template>
+              <template #trail>
+                <span class="figures text-meta text-ink-faint" data-testid="weekends.rowCount" aria-hidden="true">{{ w.attendees }}</span>
+              </template>
+            </OrgaContentRow>
+            <OrgaContentRow v-if="group.state === 'upcoming'" to="/orga/wochenenden/neu" :chevron="false" data-testid="weekends.add">
+              <template #lead><span class="text-ink"><UiIcon name="plus" :size="18" /></span></template>
+              {{ copy.weekends.add }}
+            </OrgaContentRow>
+          </OrgaContentGroup>
+        </template>
       </template>
-    </div>
+    </OrgaCoreScreen>
   </div>
 </template>
