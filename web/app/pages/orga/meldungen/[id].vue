@@ -87,7 +87,7 @@ function ban() {
             :title="orga.report.resolvedLine(r.resolvedByName ?? orga.log.someone, stamp(r.resolvedAt, now))"
             data-testid="orgaReport.resolved"
           >
-            <template #lead><OrgaCoreIcon name="checkCircle" /></template>
+            <template #lead><UiIcon name="checkCircle" :size="24" /></template>
           </OrgaCoreRow>
         </OrgaCoreGroup>
 

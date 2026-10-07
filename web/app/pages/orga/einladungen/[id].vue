@@ -130,10 +130,10 @@ async function revoke() {
         <div class="flex flex-col gap-sm">
           <div class="flex gap-sm">
             <UiButton tone="primary" size="md" class="flex-1" data-testid="invite.share" @click="share">
-              <OrgaContentIcon name="share" size="xs" />{{ copy.invites.share }}
+              <UiIcon name="share" :size="16" />{{ copy.invites.share }}
             </UiButton>
             <UiButton tone="quiet" size="md" class="flex-1" data-testid="invite.copy" @click="copyCode">
-              <OrgaContentIcon name="copy" size="xs" />{{ copy.invites.copyCode }}
+              <UiIcon name="copy" :size="16" />{{ copy.invites.copyCode }}
             </UiButton>
           </div>
           <p
@@ -165,7 +165,7 @@ async function revoke() {
             <span class="sr-only" data-testid="invite.usage">{{ copy.invites.usage(invite.uses, invite.maxUses) }}</span>
           </UiRow>
           <UiRow :label="copy.invites.expires">
-            <template #lead><span class="pr-xxs text-ink-faint"><OrgaContentIcon name="clock" size="xs" /></span></template>
+            <template #lead><span class="pr-xxs text-ink-faint"><UiIcon name="clock" :size="16" /></span></template>
             <span data-testid="invite.expires">{{ invite.expiresAt ? dayInGermany(invite.expiresAt) : copy.invites.noExpiry }}</span>
           </UiRow>
           <UiRow icon="person" :label="copy.invites.createdBy">

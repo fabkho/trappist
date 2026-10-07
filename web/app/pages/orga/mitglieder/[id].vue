@@ -217,7 +217,7 @@ function ban() {
             data-testid="orgaMember.unban"
             @click="store.unban(m.id)"
           >
-            <template #lead><OrgaCoreIcon name="unlock" /></template>
+            <template #lead><UiIcon name="unlock" :size="24" /></template>
           </OrgaCoreRow>
         </OrgaCoreGroup>
         <p v-if="store.unbanError" class="-mt-md text-caption text-error" role="alert" data-testid="orgaMember.unbanError">

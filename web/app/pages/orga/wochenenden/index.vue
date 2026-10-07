@@ -54,7 +54,7 @@ const sub = (w: AdminWeekend) => `${dateRange(w.startsOn, w.endsOn)} · ${w.loca
               :data-state="w.state"
             >
               <template #lead>
-                <OrgaContentIcon v-if="w.state === 'retired'" name="calendarOff" size="xs" class="mr-xxs" />
+                <UiIcon v-if="w.state === 'retired'" name="calendarOff" :size="18" />
                 <UiIcon v-else name="calendar" :size="18" />
               </template>
               {{ w.title }}
