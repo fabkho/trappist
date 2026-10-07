@@ -157,7 +157,9 @@ jobs:
       - name: Vitest, data layer and stores against the local stack
         if: ${{ !cancelled() && steps.stack.outcome == 'success' && steps.install.outcome == 'success' }}
         working-directory: web
-        run: pnpm test:stack
+        # Three files at a time here (two locally, vitest.config.ts): a file mostly
+        # waits for the stack, and by now nothing else runs on the runner.
+        run: pnpm test:stack --maxWorkers=3
 
       # No "supabase stop" step: the runner is thrown away anyway and it cost ~20 s.
 
