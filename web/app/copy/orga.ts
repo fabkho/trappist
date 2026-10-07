@@ -43,6 +43,8 @@ export const orga = {
     circle: 'Kreis',
     rowMembers: 'Mitglieder',
     rowNew: 'Neu diese Woche',
+    /** Under the figure: who they are, "Lena, Sophie und 14 weitere". */
+    newNames: (names: string[], rest: number) => (rest > 0 ? `${names.join(', ')} und ${rest} weitere` : names.join(', ')),
     rowIncomplete: 'Profil unvollständig',
     rowBanned: 'Gesperrt',
     rowBirthdays: 'Geburtstage',
