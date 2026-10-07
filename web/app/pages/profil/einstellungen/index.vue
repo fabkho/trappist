@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import type { IconName } from '#ui/components/ui/Icon.vue'
 import { settings } from '~/copy/settings'
+import { matching } from '~/copy/matching'
 import { LEGAL_SLUGS, legalPath } from '~/content/legal'
 import { NOTIFICATION_KINDS, type NotificationKind } from '~/data/notifications'
 import { push as pushCopy } from '~/copy/push'
@@ -8,13 +10,19 @@ import { usePushStore } from '~/stores/push'
 import { useSessionStore } from '~/stores/session'
 import { useSettingsStore } from '~/stores/settings'
 
-// Einstellungen (spec 4.5, #21, #22; prototype V4 "Einstellungen"): grouped rows
-// on cards. Benachrichtigungen (three switches, optimistic), Konto (address,
-// edit, blocked members, the data export), for an admin who is not the host
-// Sichtbarkeit ("Für Mitglieder sichtbar", optimistic), Rechtliches (the in-app legal
-// pages), "Abmelden", and "Konto löschen" alone at the foot in `error`
-// (docs/DESIGN.md §6). This file is `einstellungen/index.vue` so that
-// `einstellungen/blockiert.vue` is a page of its own, not a child of this one.
+// Einstellungen (spec 4.5, #21, #22; layout C): a pushed screen the way Libellus pushes
+// one — the round glass back button over the page, the large title, then everything as
+// row groups under mono eyebrows: label on the left, value or switch on the right, and
+// whatever has to be explained in one quiet caption under the group, never inside it.
+// A switch row is the whole control (`role="switch"`), optimistic.
+//
+// Benachrichtigungen (push on this device, then the three switches), Vorschläge („In
+// Vorschlägen erscheinen“, everyone), for an admin who is not the host Sichtbarkeit
+// („Für Mitglieder sichtbar“), Konto (the address beside the eyebrow; edit, blocked
+// members, the data export, Abmelden), Rechtliches (the in-app legal pages), and „Konto
+// löschen“ alone at the foot in `error` (docs/DESIGN.md §6). Back goes up to /profil.
+// This file is `einstellungen/index.vue` so that `einstellungen/blockiert.vue` is a page
+// of its own, not a child of this one.
 definePageMeta({ layout: 'tabs' })
 useHead({ title: settings.title })
 
@@ -35,21 +43,40 @@ watch(
 
 onMounted(() => {
   void store.loadPrefs()
+  void store.loadInSuggestions()
   void push.refresh()
   // The legal pages load with this one, so they open offline even on a device
   // whose service worker has not cached the app yet (and in dev, where there is none).
   for (const slug of LEGAL_SLUGS) void preloadRouteComponents(legalPath(slug))
 })
 
-const icons: Record<NotificationKind, { shell?: 'inbox'; own?: 'heart' | 'check' }> = {
-  requests: { own: 'heart' },
-  messages: { shell: 'inbox' },
-  accepts: { own: 'check' },
+const icons: Record<NotificationKind, IconName> = {
+  requests: 'heart',
+  messages: 'chat',
+  accepts: 'check',
 }
 
 const failedSentence = computed(() =>
   store.prefFailed ? settings.notifications.saveFailed(settings.notifications.labels[store.prefFailed]) : null,
 )
+
+/** Push on this device (#18): shown unless the app has no VAPID key. */
+const pushShown = computed(() => push.configured && push.status !== 'unconfigured')
+/** The row's own value. */
+const pushValue = computed(() => {
+  const s = push.status
+  return s === 'on' || s === 'off' || s === 'install' || s === 'unsupported' || s === 'blocked' ? pushCopy.device.state[s] : ''
+})
+/** The sentence for the state, under the group. */
+const pushLine = computed(() => {
+  const s = push.status
+  return s === 'on' || s === 'off' || s === 'install' || s === 'unsupported' || s === 'blocked' ? pushCopy.device[s] : ''
+})
+const pushHow = computed(() => {
+  if (push.status === 'install') return pushCopy.device.installHow
+  if (push.status === 'blocked') return push.ios ? pushCopy.device.blockedHowIos : pushCopy.device.blockedHowOther
+  return null
+})
 
 const exportLine = computed(() => {
   if (store.exportBusy) return settings.account.exporting
@@ -63,186 +90,243 @@ async function signOut() {
   await navigateTo('/sign-in')
 }
 
-const toDelete = () => navigateTo('/profil/konto-loeschen')
-
 const legalRows = [
   { slug: 'datenschutz', label: settings.legal.privacy, icon: 'lock', testid: 'settings.privacy' },
   { slug: 'nutzungsbedingungen', label: settings.legal.terms, icon: 'doc', testid: 'settings.terms' },
   { slug: 'impressum', label: settings.legal.imprint, icon: 'book', testid: 'settings.imprint' },
 ] as const
 
-const rowClass = 'flex min-h-(--size-row-min) items-center gap-md px-card py-sm'
-const linkClass = `${rowClass} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent`
+// Back always leads up to the Profil, not by history (after Blockiert or a legal page it would lead back into it).
+function back() {
+  void navigateTo('/profil')
+}
 </script>
 
 <template>
   <div>
-    <ShellNavBar :title="settings.title" back-to="/profil" :back-label="settings.back" />
+    <UiTopBar :back-label="settings.back" back-testid="settings.back" @back="back" />
 
-    <div class="flex flex-col gap-lg">
-      <!-- Benachrichtigungen -->
-      <section class="flex flex-col gap-sm" data-testid="settings.notifications" :data-status="store.prefsStatus">
-        <SectionLabel>{{ settings.notifications.heading }}</SectionLabel>
+    <header class="pt-bar">
+      <h1 class="text-large-title" data-testid="settings.title">{{ settings.title }}</h1>
+    </header>
 
-        <!-- Push on this device (#18), above the switches. -->
-        <SettingsPushDevice />
+    <div class="flex flex-col gap-xl pt-xl">
+      <!-- Benachrichtigungen: push on this device first, then the three switches. -->
+      <section data-testid="settings.notifications" :data-status="store.prefsStatus" aria-labelledby="settings-notifications">
+        <div class="flex h-(--size-touch) items-center">
+          <h2 id="settings-notifications" class="eyebrow">{{ settings.notifications.heading }}</h2>
+        </div>
 
         <div v-if="store.prefsStatus === 'error'" class="flex flex-col gap-sm">
           <ErrorBanner data-testid="settings.prefsError">{{ settings.notifications.loadFailed }}</ErrorBanner>
-          <AppButton tone="secondary" data-testid="settings.prefsRetry" @click="store.loadPrefs()">
+          <UiButton tone="secondary" size="md" data-testid="settings.prefsRetry" @click="store.loadPrefs()">
             {{ settings.notifications.retry }}
-          </AppButton>
+          </UiButton>
         </div>
 
-        <AppCard v-else flush class="divide-y divide-surface-low overflow-hidden">
-          <label
+        <UiRowGroup v-else>
+          <!-- Push on this device (#18): the state at the row's end, its one action beside it. -->
+          <UiRow v-if="pushShown" icon="bell" :label="pushCopy.device.title" data-testid="settings.push" :data-state="push.status">
+            <UiSkeleton v-if="push.status === 'loading'" class="h-md w-xxl rounded-pill" />
+            <span v-if="push.status === 'loading'" class="sr-only" role="status">{{ pushCopy.device.loading }}</span>
+            <span v-else class="text-ink-muted">{{ pushValue }}</span>
+            <template #trailing>
+              <UiButton
+                v-if="push.status === 'off'"
+                tone="quiet"
+                size="sm"
+                :disabled="push.busy"
+                data-testid="settings.pushEnable"
+                @click="push.enable()"
+              >
+                {{ pushCopy.device.turnOn }}
+              </UiButton>
+              <UiButton
+                v-else-if="push.status === 'on'"
+                tone="plain"
+                size="sm"
+                :disabled="push.busy"
+                data-testid="settings.pushDisable"
+                @click="push.disable()"
+              >
+                {{ pushCopy.device.turnOff }}
+              </UiButton>
+            </template>
+          </UiRow>
+
+          <!-- The three switches: the whole row is the control. -->
+          <UiRow
             v-for="kind in NOTIFICATION_KINDS"
             :key="kind"
-            :for="`settings-pref-${kind}`"
-            :class="rowClass"
-            class="cursor-pointer"
+            as="button"
+            role="switch"
+            :aria-checked="store.prefs ? store.prefs[kind] : undefined"
+            :disabled="!store.prefs"
+            :icon="icons[kind]"
+            :label="settings.notifications.labels[kind]"
+            :data-testid="`settings.pref.${kind}`"
+            @click="store.prefs && store.setPref(kind, !store.prefs[kind])"
           >
-            <span class="text-ink-muted">
-              <ShellIcon v-if="icons[kind].shell" :name="icons[kind].shell!" />
-              <SettingsIcon v-else :name="icons[kind].own!" />
-            </span>
-            <span class="flex-1 text-body text-ink">{{ settings.notifications.labels[kind] }}</span>
-            <SettingsSwitch
-              v-if="store.prefs"
-              :id="`settings-pref-${kind}`"
-              :model-value="store.prefs[kind]"
-              :data-testid="`settings.pref.${kind}`"
-              @update:model-value="(value: boolean) => store.setPref(kind, value)"
-            />
-            <span
-              v-else
-              class="h-(--spacing-xl) w-(--size-field) shrink-0 rounded-pill bg-surface-high"
-              role="status"
-              :aria-label="settings.notifications.heading"
-            />
-          </label>
-        </AppCard>
+            <UiSwitch v-if="store.prefs" :on="store.prefs[kind]" />
+            <UiSkeleton v-else class="h-(--size-switch-thumb) w-(--size-switch) rounded-pill" />
+          </UiRow>
+        </UiRowGroup>
 
-        <p v-if="failedSentence" class="text-caption text-error" role="alert" data-testid="settings.prefFailed">
-          {{ failedSentence }}
-        </p>
-        <p class="text-caption text-ink-faint" data-testid="settings.pushHint">
-          {{ push.configured ? pushCopy.hintOn : settings.notifications.hint }}
-        </p>
+        <div class="flex flex-col gap-xs pt-sm">
+          <p v-if="pushShown && pushLine" class="text-caption text-ink-faint" data-testid="settings.pushLine">{{ pushLine }}</p>
+          <p v-if="pushHow" class="text-caption text-ink-faint" data-testid="settings.pushHow">{{ pushHow }}</p>
+          <p v-if="push.error" class="text-caption text-error" role="alert" data-testid="settings.pushError">{{ push.error }}</p>
+          <p v-if="failedSentence" class="text-caption text-error" role="alert" data-testid="settings.prefFailed">
+            {{ failedSentence }}
+          </p>
+          <p class="text-caption text-ink-faint" data-testid="settings.pushHint">
+            {{ push.configured ? pushCopy.hintOn : settings.notifications.hint }}
+          </p>
+        </div>
       </section>
 
-      <!-- Sichtbarkeit: admins only, not the host -->
-      <section v-if="canHide" class="flex flex-col gap-sm" data-testid="settings.visibility">
-        <SectionLabel>{{ settings.visibility.heading }}</SectionLabel>
-        <AppCard flush class="overflow-hidden">
-          <label for="settings-visible" :class="rowClass" class="cursor-pointer">
-            <span class="text-ink-muted"><SettingsIcon :name="store.hidden ? 'eyeOff' : 'eye'" /></span>
-            <span class="flex-1 text-body text-ink">{{ settings.visibility.label }}</span>
-            <SettingsSwitch
-              v-if="store.hidden !== null"
-              id="settings-visible"
-              :model-value="!store.hidden"
-              data-testid="settings.visible"
-              @update:model-value="(value: boolean) => store.setVisible(value)"
-            />
-            <span
-              v-else
-              class="h-(--spacing-xl) w-(--size-field) shrink-0 rounded-pill bg-surface-high"
-              role="status"
-              :aria-label="settings.visibility.label"
-            />
-          </label>
-        </AppCard>
-        <p v-if="store.hiddenError" class="text-caption text-error" role="alert" data-testid="settings.visibleError">
-          {{ store.hiddenError }}
-        </p>
-        <p class="text-caption text-ink-faint" data-testid="settings.visibleNote">{{ settings.visibility.note }}</p>
+      <!-- Vorschläge: whether she turns up in „Vielleicht passt ihr zusammen“. -->
+      <section data-testid="settings.suggestions" aria-labelledby="settings-suggestions">
+        <div class="flex h-(--size-touch) items-center">
+          <h2 id="settings-suggestions" class="eyebrow">{{ settings.suggestions.heading }}</h2>
+        </div>
+        <UiRowGroup>
+          <UiRow
+            as="button"
+            role="switch"
+            :aria-checked="store.inSuggestions ?? undefined"
+            :disabled="store.inSuggestions === null"
+            icon="people"
+            :label="matching.optOut.label"
+            data-testid="settings.inSuggestions"
+            @click="store.inSuggestions !== null && store.setInSuggestions(!store.inSuggestions)"
+          >
+            <UiSwitch v-if="store.inSuggestions !== null" :on="store.inSuggestions" />
+            <UiSkeleton v-else class="h-(--size-switch-thumb) w-(--size-switch) rounded-pill" />
+          </UiRow>
+        </UiRowGroup>
+        <div class="flex flex-col gap-xs pt-sm">
+          <p v-if="store.inSuggestionsError" class="text-caption text-error" role="alert" data-testid="settings.inSuggestionsError">
+            {{ store.inSuggestionsError }}
+          </p>
+          <p class="text-caption text-ink-faint" data-testid="settings.inSuggestionsNote">{{ matching.optOut.note }}</p>
+        </div>
       </section>
 
-      <!-- Konto -->
-      <section class="flex flex-col gap-sm">
-        <SectionLabel>{{ settings.account.heading }}</SectionLabel>
-        <AppCard flush class="divide-y divide-surface-low overflow-hidden">
-          <div :class="rowClass">
-            <span class="text-ink-muted"><ShellIcon name="person" /></span>
-            <span class="min-w-0 flex-1">
-              <span class="block text-body text-ink">{{ settings.account.email }}</span>
-              <span class="block text-label break-all text-ink-muted" data-testid="settings.email">
-                {{ session.user?.email }}
-              </span>
-            </span>
-          </div>
+      <!-- Sichtbarkeit: admins only, never the host. -->
+      <section v-if="canHide" data-testid="settings.visibility" aria-labelledby="settings-visibility">
+        <div class="flex h-(--size-touch) items-center">
+          <h2 id="settings-visibility" class="eyebrow">{{ settings.visibility.heading }}</h2>
+        </div>
+        <UiRowGroup>
+          <UiRow
+            as="button"
+            role="switch"
+            :aria-checked="store.hidden !== null ? !store.hidden : undefined"
+            :disabled="store.hidden === null"
+            :icon="store.hidden ? 'eyeOff' : 'eye'"
+            :label="settings.visibility.label"
+            data-testid="settings.visible"
+            @click="store.hidden !== null && store.setVisible(store.hidden)"
+          >
+            <UiSwitch v-if="store.hidden !== null" :on="!store.hidden" />
+            <UiSkeleton v-else class="h-(--size-switch-thumb) w-(--size-switch) rounded-pill" />
+          </UiRow>
+        </UiRowGroup>
+        <div class="flex flex-col gap-xs pt-sm">
+          <p v-if="store.hiddenError" class="text-caption text-error" role="alert" data-testid="settings.visibleError">
+            {{ store.hiddenError }}
+          </p>
+          <p class="text-caption text-ink-faint" data-testid="settings.visibleNote">{{ settings.visibility.note }}</p>
+        </div>
+      </section>
 
-          <NuxtLink to="/profil/bearbeiten" :class="linkClass" data-testid="settings.editProfile">
-            <span class="text-ink-muted"><ShellIcon name="pencil" /></span>
-            <span class="flex-1 text-body text-ink">{{ settings.account.edit }}</span>
-            <span class="text-ink-faint"><ShellIcon name="chevronRight" size="sm" /></span>
-          </NuxtLink>
-
-          <NuxtLink to="/profil/einstellungen/blockiert" :class="linkClass" data-testid="settings.blocked">
-            <span class="text-ink-muted"><ShellIcon name="shield" /></span>
-            <span class="flex-1 text-body text-ink">{{ settings.account.blocked }}</span>
-            <span class="text-ink-faint"><ShellIcon name="chevronRight" size="sm" /></span>
-          </NuxtLink>
-
-          <button
-            type="button"
-            :class="linkClass"
-            class="w-full text-left"
+      <!-- Konto: the address beside the eyebrow, as Libellus heads the Profile's account rows. -->
+      <section aria-labelledby="settings-account">
+        <div class="flex h-(--size-touch) items-center justify-between gap-md">
+          <h2 id="settings-account" class="eyebrow shrink-0">{{ settings.account.heading }}</h2>
+          <span class="figures min-w-0 truncate text-meta text-ink-faint" :title="session.user?.email" data-testid="settings.email">
+            {{ session.user?.email }}
+          </span>
+        </div>
+        <UiRowGroup>
+          <UiRow to="/profil/bearbeiten" icon="pencil" :label="settings.account.edit" chevron data-testid="settings.editProfile" />
+          <UiRow to="/profil/einstellungen/blockiert" icon="shield" :label="settings.account.blocked" chevron data-testid="settings.blocked" />
+          <UiRow
+            as="button"
+            icon="download"
+            :label="settings.account.export"
             :aria-busy="store.exportBusy || undefined"
             :disabled="store.exportBusy"
             aria-describedby="settings-export-line"
             data-testid="settings.export"
             @click="store.exportData()"
           >
-            <span class="text-ink-muted"><SettingsIcon name="download" /></span>
-            <span class="min-w-0 flex-1">
-              <span class="block text-body text-ink">{{ settings.account.export }}</span>
-              <span
-                id="settings-export-line"
-                class="block text-caption"
-                :class="store.exportError ? 'text-error' : 'text-ink-muted'"
-                :role="store.exportError ? 'alert' : 'status'"
-                data-testid="settings.exportLine"
-              >
-                {{ exportLine }}
-              </span>
-            </span>
-            <span
-              v-if="store.exportBusy"
-              class="size-(--spacing-lg) shrink-0 animate-spin rounded-pill border-2 border-surface-high border-t-accent"
-              aria-hidden="true"
-            />
-          </button>
-        </AppCard>
+            <span v-if="store.exportBusy" class="spin" aria-hidden="true" />
+          </UiRow>
+          <UiRow as="button" icon="signOut" :label="settings.signOut" data-testid="settings.signOut" @click="signOut" />
+        </UiRowGroup>
+        <p
+          id="settings-export-line"
+          class="pt-sm text-caption"
+          :class="store.exportError ? 'text-error' : 'text-ink-faint'"
+          :role="store.exportError ? 'alert' : 'status'"
+          data-testid="settings.exportLine"
+        >
+          {{ exportLine }}
+        </p>
       </section>
 
       <!-- Rechtliches -->
-      <section class="flex flex-col gap-sm">
-        <SectionLabel>{{ settings.legal.heading }}</SectionLabel>
-        <AppCard flush class="divide-y divide-surface-low overflow-hidden">
-          <NuxtLink v-for="row in legalRows" :key="row.slug" :to="legalPath(row.slug)" :class="linkClass" :data-testid="row.testid">
-            <span class="text-ink-muted">
-              <SettingsIcon v-if="row.icon === 'doc'" name="doc" />
-              <ShellIcon v-else :name="row.icon" />
-            </span>
-            <span class="flex-1 text-body text-ink">{{ row.label }}</span>
-            <span class="text-ink-faint"><ShellIcon name="chevronRight" size="sm" /></span>
-          </NuxtLink>
-        </AppCard>
+      <section aria-labelledby="settings-legal">
+        <div class="flex h-(--size-touch) items-center">
+          <h2 id="settings-legal" class="eyebrow">{{ settings.legal.heading }}</h2>
+        </div>
+        <UiRowGroup>
+          <UiRow
+            v-for="row in legalRows"
+            :key="row.slug"
+            :to="legalPath(row.slug)"
+            :icon="row.icon"
+            :label="row.label"
+            chevron
+            :data-testid="row.testid"
+          />
+        </UiRowGroup>
       </section>
 
-      <AppButton tone="tertiary" data-testid="settings.signOut" @click="signOut">
-        {{ settings.signOut }}
-      </AppButton>
-
       <!-- Alone at the foot, in `error` (docs/DESIGN.md §6). -->
-      <div class="mt-lg flex flex-col items-center gap-xs text-center">
-        <AppButton tone="destructive" data-testid="settings.deleteAccount" @click="toDelete">
-          {{ settings.deleteAccount }}
-        </AppButton>
-        <p class="max-w-3/4 text-caption text-ink-faint">{{ settings.deleteHint }}</p>
-      </div>
+      <section>
+        <UiRowGroup>
+          <UiRow
+            to="/profil/konto-loeschen"
+            icon="trash"
+            tone="danger"
+            :label="settings.deleteAccount"
+            chevron
+            data-testid="settings.deleteAccount"
+          />
+        </UiRowGroup>
+        <p class="pt-sm text-caption text-ink-faint">{{ settings.deleteHint }}</p>
+      </section>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* The export, while the file is being put together. */
+.spin {
+  width: var(--spacing-md);
+  height: var(--spacing-md);
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+  border: var(--stroke-rule) solid var(--color-hairline-strong);
+  border-top-color: var(--color-ink);
+  animation: settings-spin 0.8s linear infinite;
+}
+@keyframes settings-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+</style>

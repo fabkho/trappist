@@ -62,7 +62,7 @@ async function prefsOf(member: Member) {
 
 // ------------------------------------------------------------- the switches
 
-test('the notification switches start on, change at once and stay changed', async ({ page }) => {
+test('the switches start on, change at once and stay changed', async ({ page }) => {
   const ida = await signUpMember('Ida Schalterin')
   await signInWithSession(page, ida)
   await openSettings(page)
@@ -91,6 +91,17 @@ test('the notification switches start on, change at once and stay changed', asyn
   await accepts.click()
   await expect.poll(() => prefsOf(ida)).toEqual({ requests: true, messages: false, accepts: true })
   await expect(page.getByTestId('settings.prefFailed')).toHaveCount(0)
+
+  // „In Vorschlägen erscheinen“: on, off at once, and off after a reload.
+  const inSuggestions = page.getByTestId('settings.inSuggestions')
+  const stored = async () =>
+    (await sql<{ in_suggestions: boolean }>('select in_suggestions from public.accounts where id = $1', [ida.id]))[0]?.in_suggestions
+  await expect(inSuggestions).toHaveAttribute('aria-checked', 'true')
+  await inSuggestions.click()
+  await expect(inSuggestions).toHaveAttribute('aria-checked', 'false')
+  await expect.poll(stored).toBe(false)
+  await page.reload()
+  await expect(inSuggestions).toHaveAttribute('aria-checked', 'false')
 })
 
 // ---------------------------------------------------------------- the export
