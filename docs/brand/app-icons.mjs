@@ -12,7 +12,7 @@
 //   favicon-32.png, favicon.svg   the same for browsers that take a PNG or an SVG
 //   badge-96.png                  push badge: the B and its bow in white on
 //                                 transparent; Android draws a badge from its alpha only
-//   app/assets/brand/wordmark.svg the word "Bookretreats" of the wordmark, for the sign-in
+//   app/assets/brand/wordmark.svg the word "Bookretreats" of the wordmark, for the sign-in (themed)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -133,14 +133,19 @@ out('badge-96.png', await badge(badgeSource, 96))
 await browser.close()
 
 // The in-app wordmark: the lockup without its "with Nina" line (the only path
-// in accent), cropped to the word. On the sign-in the line is set as text, in the
-// overline style, where it stays legible; inside the SVG it would be 6 px there.
+// in accent), cropped to the word. On the sign-in the line is set as text, where
+// it stays legible; inside the SVG it would be 6 px there. The sign-in draws the
+// SVG inline (components/auth/AuthFrame.vue), so it wears the theme: the ink is
+// `currentColor`, the bow's fill the theme's accent-soft, and it carries no size
+// and no title of its own (the frame names it).
 const lockup = readFileSync(here('./bookretreats-wordmark.svg'), 'utf8')
 const plain = lockup
   .replace(/<path [^>]*fill="#3E5081"[^>]*\/>/, '')
-  .replace(/height="293" viewBox="0 0 (\d+) 293"/, 'height="205" viewBox="0 0 $1 205"')
-  .replace(/<title>[^<]*<\/title>/, '<title>Bookretreats</title>')
-if (plain === lockup || plain.includes('#3E5081') || !plain.includes('viewBox="0 0 1165 205"')) {
+  .replace(/width="(\d+)" height="293" viewBox="0 0 (\d+) 293"/, 'viewBox="0 0 $2 205" aria-hidden="true"')
+  .replace(/<title>[^<]*<\/title>/, '')
+  .replaceAll('fill="#DCE6F2"', 'style="fill: var(--color-accent-soft, #DCE6F2)"')
+  .replaceAll('#262A3A', 'currentColor')
+if (plain === lockup || /#[0-9A-F]{6}"/i.test(plain) || !plain.includes('viewBox="0 0 1165 205"')) {
   throw new Error('bookretreats-wordmark.svg changed shape: update the crop in app-icons.mjs')
 }
 const assets = here('../../web/app/assets/brand/')

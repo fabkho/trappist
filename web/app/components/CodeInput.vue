@@ -1,10 +1,12 @@
 <script setup lang="ts">
-// One input, not six. Six boxes break iOS autofill and paste: the keyboard's
-// code suggestion fills a single field with autocomplete="one-time-code", and
-// the cells below are only a drawing of it (docs/parity.md, Verify).
+// Libellus' code input (`components/CodeInput.vue`): six cells of the query height on the quiet
+// fill, the digits in mono, the cell the next digit lands in lit in the accent with a blinking
+// caret (docs/MOTION.md, Caret).
 //
-// The input stays a real, visible field — transparent, not hidden — because a
-// hidden one gets no code suggestion.
+// One input, not six. Six boxes break iOS autofill and paste: the keyboard's code suggestion
+// fills a single field with autocomplete="one-time-code", and the cells below are only a
+// drawing of it (docs/parity.md, Verify). The input stays a real, visible field — transparent,
+// not hidden — because a hidden one gets no code suggestion.
 defineOptions({ inheritAttrs: false })
 
 const props = withDefaults(defineProps<{ id: string; length?: number; invalid?: boolean }>(), {
@@ -31,21 +33,11 @@ defineExpose({ focus: () => input.value?.focus() })
       <span
         v-for="cell in length"
         :key="cell"
-        class="flex h-(--size-button) flex-1 items-center justify-center rounded-md bg-surface-lowest text-heading tabular-nums text-ink"
-        :class="
-          invalid
-            ? 'border-(length:--stroke-focus) border-error'
-            : active(cell - 1)
-              ? 'border-(length:--stroke-focus) border-accent'
-              : 'border-(length:--stroke-hairline) border-outline'
-        "
+        class="relative flex h-(--size-query) flex-1 items-center justify-center rounded-md border bg-fill figures text-title text-ink transition-colors duration-(--duration-quick) ease-standard"
+        :class="invalid ? 'border-error' : active(cell - 1) ? 'border-accent bg-accent-soft' : 'border-hairline'"
       >
-        <template v-if="digits[cell - 1]">{{ digits[cell - 1] }}</template>
-        <span
-          v-else-if="active(cell - 1)"
-          class="caret h-lg w-(--stroke-caret)"
-          :class="invalid ? 'bg-error' : 'bg-accent'"
-        />
+        {{ digits[cell - 1] }}
+        <span v-if="active(cell - 1)" class="caret absolute h-lg w-(--stroke-focus) rounded-pill bg-accent" />
       </span>
     </div>
 
@@ -63,7 +55,7 @@ defineExpose({ focus: () => input.value?.focus() })
       :maxlength="length"
       :aria-invalid="invalid ? true : undefined"
       v-bind="$attrs"
-      class="absolute inset-0 h-full w-full bg-transparent text-center text-heading tracking-display text-transparent caret-transparent outline-none"
+      class="absolute inset-0 h-full w-full bg-transparent text-center text-title text-transparent caret-transparent outline-none"
       @focus="focused = true"
       @blur="focused = false"
     />
@@ -71,8 +63,8 @@ defineExpose({ focus: () => input.value?.focus() })
 </template>
 
 <style scoped>
-/* The caret in the cell the next digit lands in, blinking like a text caret over
-   `caret` (docs/MOTION.md, Caret). With Reduce Motion it stands. */
+/* The caret in the cell the next digit lands in, blinking in steps over `caret`
+   (docs/MOTION.md, Caret). With Reduce Motion it stands (ui.css). */
 .caret {
   animation: blink var(--duration-caret) steps(1) infinite;
 }

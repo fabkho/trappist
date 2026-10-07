@@ -3,7 +3,7 @@
 // `supabase status` at run time; no mail, no shared refresh token). Read-only: it only looks.
 //   node scripts/peek.mjs <dev|nina|anon> <path> [path …]   → /tmp/peek-<path>.png
 // PEEK_SCALE=2 sharp shots, PEEK_FULL=0 viewport only, PEEK_TAP=<testid> taps first,
-// PEEK_EVAL=<js expression> logs its JSON result before the shot, PEEK_THEME=<papier|blau> the
+// PEEK_EVAL=<js expression> logs its JSON result before the shot, PEEK_VIEWPORT=390x844 the window, PEEK_THEME=<papier|blau> the
 // colour theme (utils/theme.ts), PEEK_OUT=<dir> where the shots go (default /tmp, `peek-` prefix).
 import { execFileSync } from 'node:child_process'
 import { createClient } from '@supabase/supabase-js'
@@ -25,7 +25,8 @@ if (account !== 'anon') {
   session = res.data.session
 }
 const b = await webkit.launch()
-const c = await b.newContext({ ...devices['iPhone 13'], deviceScaleFactor: Number(process.env.PEEK_SCALE ?? 1), locale: 'de-DE', timezoneId: 'Europe/Berlin' })
+const [vw, vh] = (process.env.PEEK_VIEWPORT ?? '').split('x').map(Number)
+const c = await b.newContext({ ...devices['iPhone 13'], ...(vw && vh ? { viewport: { width: vw, height: vh } } : {}), deviceScaleFactor: Number(process.env.PEEK_SCALE ?? 1), locale: 'de-DE', timezoneId: 'Europe/Berlin' })
 const key = `sb-${new URL(url).hostname.split('.')[0]}-auth-token`
 await c.addInitScript(([k, s, t]) => {
   if (s && !localStorage.getItem(k)) localStorage.setItem(k, s)

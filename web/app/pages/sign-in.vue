@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { de } from '~/copy/de'
 import { settings } from '~/copy/settings'
+import { legalPath } from '~/content/legal'
 import { useSessionStore } from '~/stores/session'
 import { useSettingsStore } from '~/stores/settings'
-import wordmark from '~/assets/brand/wordmark.svg'
 
+// Anmelden: Libellus' way in (AuthFrame) — the wall of cloth behind the veil, the wordmark with
+// "with Nina" under it; then the screen's eyebrow, one field with its rule, the ink pill, and
+// the line that says what happens next beside the mail mark. At the foot, how a stranger gets
+// in and the privacy policy, where Libellus puts the way to the other screen.
+//
 // The whole entry: an address, nothing else. Whether it leads to a code or to
 // the invite step is the backend's answer, not a choice the member has to make
 // (spec 4.1 U1).
@@ -38,35 +43,26 @@ async function submit() {
 </script>
 
 <template>
-  <main class="screen-inset flex min-h-dvh flex-col justify-center gap-xl bg-surface">
-    <!-- The wordmark as the first thing a member sees: "Bookretreats" with the
-         bow on its B (docs/brand, the bow's place on this screen: docs/DESIGN.md §6),
-         "with Nina" under it as text, so it stays legible at this size. -->
-    <header class="flex flex-col items-center gap-sm text-center">
-      <h1 class="flex flex-col items-center gap-xs" data-testid="signIn.wordmark">
-        <img :src="wordmark" :alt="de.app.name" class="h-xxl w-auto">
-        <span class="text-overline font-semibold tracking-overline text-accent uppercase">{{ de.app.tagline }}</span>
-      </h1>
-      <p class="text-body text-balance text-ink-muted">{{ de.signIn.intro }}</p>
-    </header>
+  <AuthFrame screen="signIn">
+    <h2 class="eyebrow" data-testid="signIn.title">{{ de.signIn.title }}</h2>
 
-    <p v-if="farewell" class="text-center text-body text-balance text-ink-muted" role="status" data-testid="signIn.farewell">
+    <p v-if="farewell" class="rounded-md bg-fill p-md text-center text-caption text-balance text-ink-muted" role="status" data-testid="signIn.farewell">
       {{ settings.farewell }}
     </p>
 
-    <ErrorBanner v-if="configProblem" data-testid="signIn.configProblem">
+    <p v-if="configProblem" class="rounded-md bg-error-soft p-md text-caption text-error" role="alert" data-testid="signIn.configProblem">
       {{ configProblem }}
-    </ErrorBanner>
+    </p>
 
     <!-- An empty or malformed address is the browser's to complain about, in the
          member's own language; the screen only shows what the backend says. -->
     <form v-else class="flex flex-col gap-md" @submit.prevent="submit">
-      <ErrorBanner v-if="session.error" data-testid="signIn.error">{{ session.error }}</ErrorBanner>
-
-      <TextField
+      <UiField
         id="sign-in-email"
         v-model="email"
         :label="de.signIn.emailLabel"
+        :error="session.error"
+        error-testid="signIn.error"
         :placeholder="de.signIn.emailPlaceholder"
         type="email"
         inputmode="email"
@@ -79,9 +75,25 @@ async function submit() {
         data-testid="signIn.email"
       />
 
-      <AppButton type="submit" :busy="session.busy" data-testid="signIn.submit">
+      <UiButton type="submit" block :disabled="session.busy" :aria-busy="session.busy" data-testid="signIn.submit">
         {{ de.signIn.submit }}
-      </AppButton>
+      </UiButton>
+
+      <p class="text-center text-caption text-balance text-ink-faint">
+        <UiIcon name="mail" :size="16" class="mr-xs inline-block align-text-bottom" />
+        {{ de.signIn.intro }}
+      </p>
     </form>
-  </main>
+
+    <template #footer>
+      {{ de.signIn.invited }}
+      <NuxtLink
+        :to="legalPath('datenschutz')"
+        class="text-ink underline decoration-ink-ghost underline-offset-4"
+        data-testid="signIn.privacy"
+      >
+        {{ settings.legal.privacy }}
+      </NuxtLink>
+    </template>
+  </AuthFrame>
 </template>

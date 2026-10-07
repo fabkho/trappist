@@ -218,7 +218,8 @@ belongs to the brand (below): the app icon and the wordmark carry it, so does ev
   by hand. The maskable icon keeps the motif inside the central 80 % circle.
 - **Wordmark** (`docs/brand/bookretreats-wordmark.svg`): "Bookretreats" in Lora italic 500 in `ink`, the
   same bow on its B, "with Nina" under it in the `overline` style in `accent`. Outlined, no font needed. In
-  the app (sign-in) the word is the SVG and "with Nina" is set as text, so it stays legible.
+  the app (the way in: sign-in, sign-up, code) the word is the SVG, drawn inline in the theme's ink with the bow
+  in its accent-soft, and "with Nina" is set as text under it, so it stays legible.
 
 **Error banner** — a sentence that belongs to the whole form, not to one field (the request failed,
 the config is missing): `errorSoft` ground, radius `md`, centred `caption` in `ink`, above the form.

@@ -51,14 +51,9 @@ export function stamp(iso: string, now: Date = new Date()): string {
   return `${fmtDate(iso, { short: true })}, ${time}`
 }
 
-/** "Samstag, 3. Oktober": the Übersicht's date line. */
-export function longDay(now: Date = new Date()): string {
-  return `${weekdays[now.getDay()]}, ${now.getDate()}. ${months[now.getMonth()]}`
-}
-
-/** "3. Oktober": today, on the birthday tile. */
-export function dayMonth(now: Date = new Date()): string {
-  return `${now.getDate()}. ${months[now.getMonth()]}`
+/** "Samstag · 3. Okt.": the Übersicht's eyebrow over its title, in mono. */
+export function eyebrowDay(now: Date = new Date()): string {
+  return `${weekdays[now.getDay()]} · ${now.getDate()}. ${monthsShort[now.getMonth()]}`
 }
 
 /** "Sa, 10.": a birthday in this week's strip. */

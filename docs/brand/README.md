@@ -22,8 +22,10 @@ In the app (the rules: docs/DESIGN.md §6, Brand):
   `maskable`, the master as is), `apple-touch-icon.png` (180, opaque), `favicon.ico` (16/32/48),
   `favicon-32.png`, `favicon.svg`, and `badge-96.png` (the push badge, the B and its bow in white on
   transparent).
-- `web/app/assets/brand/wordmark.svg`: the word "Bookretreats" of the wordmark, for the sign-in screen
-  (which sets "with Nina" as text under it).
+- `web/app/assets/brand/wordmark.svg`: the word "Bookretreats" of the wordmark, for the way in (sign-in,
+  sign-up, code; `components/auth/AuthFrame.vue` sets "with Nina" as text under it). Drawn inline, so it
+  wears the theme: the ink is `currentColor`, the bow's fill the theme's accent-soft (in Blau exactly the
+  brand's navy and periwinkle).
 - `web/public/og.png`: the link preview, `web/og/og.html` with the icon and the wordmark.
 
 Not yet: the parked iOS app (`ios/`) still has its own name and no icon set.

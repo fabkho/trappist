@@ -5,7 +5,7 @@ import { CLUSTER_RADIUS, clusterPoints, expansionZoom, type ClusterPoint } from 
 import { DROP_MAX, dropDelays, springEasing } from '@/components/map/drop'
 import { GERMANY, MAX_BOUNDS, mercator, unmercator, worldSize } from '@/components/map/geo'
 import { OBSTACLE_SIZE, obstacleData, shelterGrid } from '@/components/map/obstacles'
-import { MAP_FONTS, MAP_TOKENS, themeStyle, tokenRefs, type MapColors } from '@/components/map/style'
+import { MAP_FONTS, MAP_TOKENS, themedPaint, themeStyle, tokenRefs, type MapColors } from '@/components/map/style'
 import { isLonely, membersFor, orderWeekends, restoreFilter } from '@/components/map/weekends'
 import type { MapMember } from '@/data/members'
 import type { Weekend } from '@/data/profile'
@@ -248,6 +248,19 @@ describe('the map style', () => {
     expect(themed['font-faces']).toEqual({ 'Geist Regular': '/r.woff2', 'Geist Medium': '/m.woff2' })
     // The source stays OpenFreeMap's, keyless.
     expect(themed.sources.openmaptiles).toEqual({ type: 'vector', url: 'https://tiles.openfreemap.org/planet' })
+  })
+
+  it('re-colours a map on screen paint property by paint property when the theme changes', () => {
+    const colors = Object.fromEntries(Object.keys(MAP_TOKENS).map((t) => [t, `#${t.length}`])) as MapColors
+    const paint = themedPaint(style, colors)
+    // Every token the style names is in it, and nothing else is.
+    expect(tokenRefs(paint)).toEqual([])
+    expect(paint).toContainEqual({ layer: 'land', property: 'background-color', value: colors.surface })
+    expect(paint).toContainEqual({ layer: 'water', property: 'fill-color', value: colors['map-water'] })
+    const tokenProps = style.layers.flatMap((l: { paint?: Record<string, unknown> }) =>
+      Object.values(l.paint ?? {}).filter((v) => tokenRefs(v).length > 0),
+    )
+    expect(paint).toHaveLength(tokenProps.length)
   })
 
   it('refuses a token the palette does not have', () => {

@@ -11,10 +11,13 @@ export const de = {
   },
 
   signIn: {
+    title: 'Anmelden',
     intro: 'Schön, dass du da bist. Gib deine E-Mail-Adresse ein, wir schicken dir einen Code.',
     emailLabel: 'E-Mail-Adresse',
     emailPlaceholder: 'hallo@beispiel.de',
     submit: 'Weiter',
+    // At the foot of the way in, beside the privacy policy: how a stranger gets an account.
+    invited: 'Mit dem Einladungscode deines Wochenendes kommst du dazu.',
     configMissing: (key: string) => `Fehlt: ${key} (web/.env)`,
     configInvalidUrl: (url: string) => `Ungültige URL: ${url}`,
   },
