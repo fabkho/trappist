@@ -276,10 +276,10 @@ Purpose: another member's profile over whatever tab she is on (#12, spec 4.3). I
 is open exactly while the URL has `?mitglied=<member id>`, from any tab; a marker (Karte) or a row (Friends, M3) only
 navigates to the same path with that query. Closing it removes the query and keeps the rest of the URL. A native app
 does the same with its own navigation state: "which member is shown" is the one input, the sheet follows it.
-States: loading (static blocks, no shimmer) · profile · unavailable · profile could not be loaded
-Frame: bottom sheet (`vaul-vue` on web; the platform's own on iOS/Android), grabber, detents `medium` (opens here,
-the map stays in view) and `large` (a little under the full height, a strip of the map above it), a screen's
-`surface` (not `surfaceLowest`, so the white tiles read), dimmed map behind.
+States: loading (quiet placeholders in the loading wave, on the head's lines) · profile · unavailable · profile could not be loaded
+Frame (layout C): bottom sheet (`vaul-vue` on web; the platform's own on iOS/Android) on `surfaceSheet` with the sheet
+corners and shadow, the grabber (`inkGhost`) on top, detents `medium` (opens here, the map stays in view) and `large`
+(a little under the full height, a strip of the map above it), the `scrim` over what is behind.
 The action area (see Verbinden) is a **fixed footer**: at the bottom of the screen, the sheet's width and surface, a
 hairline on top, the safe area under it, above the sheet. It stands still while the sheet moves between `medium` and
 `large`, by the finger or settling: pulling up pulls the tiles out from behind it, 1:1 with the finger (no fade). The
@@ -288,7 +288,7 @@ so the last tile scrolls fully above it at `large`. The footer is no drag handle
 on the grabber, the head or the content. Coming in and leaving, footer and sheet move as one; dragged below `medium`
 towards closing, the footer goes down with the sheet (it holds `medium`'s place and no higher). On web the footer is
 inside the sheet (the dialog), moved back by the sheet's own offset with the same transition (`--sheet-shift`).
-`medium` is **the head only**: grabber, photo, name and "<age> · <city>" above the footer — the first tile lies just
+`medium` is **the head only**: grabber, the head (face, name, "<age> · <city>", emojis, her words) above the footer — the first tile lies just
 behind the footer, not even its top edge shows. Its height is measured (grabber + head + footer, whole px rounded
 down) and set as a px detent, again whenever one of the three changes size (a resize that wraps the name, the fonts
 arriving, a change of the connect state); while loading, the placeholder head stands on the same lines; unavailable
@@ -297,16 +297,22 @@ Sheet (docs/MOTION.md): rises from below the screen over `sheet` on the `sheet` 
 however it opens (a tapped face, a link with `?mitglied=`, a reload); leaves down and out over `sheetExit` (`exit` curve)
 from wherever it is, the dim fading with it; moves between detents over `sheet`; Reduce Motion: a crossfade in, gone at once. Another member while it is open: the sheet stays, her content fades in over `standard`. Only at `large` does the
 content scroll; at `medium` a drag up lifts the sheet.
-Content, in order: head (photo or initials at 96 · name in Lora italic · "<age> · <city>") then `ProfileBody` in the
-**Kacheln** layout (weekends, genres and "Nicht meins", Top 3, "Mehr über dich"'s reading part, "Über mich", the
-rest of "Mehr über dich"; tiles left out when empty; the documented alternative `offen` is one prop away), and over it
-all the action footer. "Mehr über dich" (when filled in; each part left out when empty): after Top 3 the tiles "SuB-Leichen" (✦ "Titel —
-Autorin") and "Top 3 Serien & Filme" (✦ titles); after "Über mich" "Lesesprache" (Deutsch · Englisch · Gemischt)
-beside "Lieblings-Emojis" (the emojis in a row, `heading` size), "Drink der Wahl" beside "Hobbys" (✦ lists, "Andere"
-as her own word), and "Online": "Instagram" with "@<handle>" as a link to `https://instagram.com/<handle>` (new
-tab) and "Goodreads oder READO" with her name there. **"Online" only while the two are connected** (`member_handles`, an
-accepted connection and no block): for anybody else the tile is simply not there, the same as when she gave none. Never a phone number, e-mail or anything of her account:
-`getMemberProfile` does not return them. The ⋯ button in the head's top-right corner (`member.menu`, 44 pt, shown with the profile only) opens the action sheet of "Blockieren und Melden" below.
+Content, in order: the head and the body Mein Profil shows too (`ProfileHead`, `ProfileBody`; see there for the parts and
+their copy): her face (photo, or her initials in mono in a hairline ring on a solid fill, lifted like a cover), her name,
+one mono line "<AGE> · <CITY>", her emojis large, her words ("Über mich") in the serif italic; then the facts sheet
+(Liest, Trinkt, Hobbys, Dabei, Instagram, Goodreads), **„Was euch verbindet“** (below), one shelf "Ihre Bücher" (Top 3,
+then SuB), "Serien & Filme" as posters, "Nicht meins"; over it all the action footer. **Instagram and Goodreads only
+while the two are connected** (`member_handles`, an accepted connection and no block): for anybody else the rows are
+simply not there, the same as when she gave none. Never a phone number, e-mail or anything of her account:
+`getMemberProfile` does not return them. The ⋯ button in the head's top-right corner (`member.menu`, 44 pt, shown with
+the profile only) opens the action sheet of "Blockieren und Melden" below.
+„Was euch verbindet“ (sheet only, never on her own profile): a raised card (`surfaceRaised`, `raised` shadow, hairline
+edge) under the facts, eyebrow "Was euch verbindet", read with the profile (`sharedWith(id)`, `shared_with()`;
+`data/matching.ts`, sentences in `copy/matching.ts`): the strongest reason in the serif (`callout`), the next two quiet
+(`subhead`, `inkMuted`), beside them the cover of the first book among them (her stored cover where the title matches
+one of her books, else the cloth); a Gesprächsstoff (`spark`) last, under its own label "Gesprächsstoff". Nothing in
+common yet (`[]`): "Noch nicht viel. Vielleicht findet ihr es im Gespräch heraus." Nothing to say about her (`null`:
+the host, herself) or not readable (offline): no card, the sheet as before.
 Actions → result:
 - tap the dimmed map / Esc / back button → closes, `?mitglied` removed (replace, no history entry of its own)
 - drag down, from the grabber, the head or (at `large`) content scrolled to its top: the sheet
@@ -325,17 +331,17 @@ Edge cases: unknown, unfinished, malformed id, blocked, an admin who hid her pro
 "Vielleicht ist es noch nicht fertig. Du findest die anderen Mitglieder weiter auf der Karte." and "Schließen"; no
 action area · load failure (offline, server) → the sentence in a banner and "Erneut laden" · the state of the
 connection could not be read → the action area stays a quiet placeholder and the sentence shows over it.
-- the host (Gastgeberin, `isHost`, at most one): a small "Gastgeberin" label (`accentSoft` pill, Poppins overline)
-  under her name in the head (M5); in the body her Wochenenden tile holds the one line "Bei allen Wochenenden dabei,
-  als Gastgeberin" (no count, no titles; weekends she picked before are not shown)
+- the host (Gastgeberin, `isHost`, at most one): a small "Gastgeberin" label (`accentSoft` pill) under her name in
+  the head (M5); in the facts "Dabei" reads "Bei allen Wochenenden dabei, als Gastgeberin" (no titles; weekends she
+  picked before are not shown); no „Was euch verbindet“
 IDs: `member.sheet` (`data-detent` = `medium` | `large`), `member.grabber`, `member.scroll`, `member.content`, `member.head`, `member.name`,
 `member.meta`, `member.body`, `member.skeleton`, `member.unavailable`, `member.close`, `member.loadError`,
-`member.retry`; the body's own `profile.weekends`, `profile.weekendCount`, `profile.weekendsHost`, `profile.genres`,
-`profile.hate`, `profile.top`, `profile.about`, `profile.sub`, `profile.screens`, `profile.screen`,
-`profile.readingLanguage`, `profile.emojis`, `profile.emoji`, `profile.drinks`, `profile.drink`, `profile.hobbies`,
-`profile.hobby`, `profile.online`, `profile.instagram`, `profile.goodreads`
+`member.retry`; the head's `profile.initials` / `profile.photo`, `profile.emojis`, `profile.emoji`, `profile.about`; the
+body's own (see Mein Profil) and `profile.shared` (the card), `profile.sharedReason` (each sentence),
+`profile.sharedSpark`, `profile.sharedNothing`
 Flow: `web/e2e/sheet.spec.ts`, `web/e2e/host.spec.ts` (the host's line); a connected member sees Instagram and
-Goodreads/READO, one who is not does not: `web/tests/members.test.ts` and pgTAP
+Goodreads/READO, one who is not does not: `web/tests/members.test.ts` and pgTAP; what two members share:
+`web/tests/matching.test.ts`, `web/tests/matching-copy.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Verbinden  (web: `components/member/MemberConnect.vue`, `stores/member.ts`, `data/connections.ts`)
@@ -776,88 +782,111 @@ Flow: `web/e2e/safety.spec.ts` ("Freigeben" asks first); a refused one: `web/tes
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Mein Profil  (web: `app/pages/profil/index.vue`, `components/profile/*`)
-Purpose: her own profile in the "Kacheln" layout (docs/DESIGN.md §7). The body is one component
-(`ProfileBody`, prop `layout`: `kacheln`, or the documented alternative `offen`) that the map's profile sheet
-draws with someone else's facts; the head, "Bearbeiten" and the Konto group belong to this screen.
+Purpose: her own profile (layout C, the owner's option 4 of the profile sketches). Head and body are components
+(`ProfileHead`, `ProfileBody`) that the map's profile sheet draws with someone else's facts; the Konto group belongs to
+this screen. A tab of its own (no avatar in a header). **No counts, nothing said twice**: her emojis and her words
+stand only in the head, her weekends only in the facts.
 States: complete · incomplete (what she has so far) · profile could not be loaded
-Content, in order (tiles are left out when there is nothing in them):
-- head: photo, or her initials on the warm fill picked from her id (`initialsAvatar`); name in Lora italic;
-  "<age> · <city>" where age is exact, counted from her date of birth (`ageFrom`, as the database counts it); "Bearbeiten" (complete members only) →
-  `/profil/bearbeiten`
-- an admin who hid her profile (Einstellungen, Sichtbarkeit) only: under the head, centered, a quiet link (eye
-  crossed out, `caption`, `inkMuted`, 44 high) "Für Mitglieder ausgeblendet" → `/profil/einstellungen`. It follows
-  the switch without a reload.
-- incomplete only: accent tile "Dein Profil ist noch nicht fertig" / "Karte und Friends öffnen sich, sobald du es
-  abgeschlossen hast." with "Profil fertig machen" → `/profil/assistent`
-- Wochenenden: the count right-aligned, the titles in a ✦ list (`OwnProfile.weekends`, read with the profile; a
-  retired weekend is not readable to members and is not listed; none → no tile). The host (Gastgeberin): her tile
-  holds the one line "Bei allen Wochenenden dabei, als Gastgeberin" (`body`, `inkMuted`; no count; weekends she has
-  are not shown)
-- Lieblingsgenres and Nicht meins side by side (up to three genres in a ✦ list in the order she picked them, each a
-  label or her own wording for "Andere"; Nicht meins lists titles with the author under each)
-- Top 3: ✦ list "Titel — Autorin"
-- "Mehr über dich", reading part: SuB-Leichen, Top 3 Serien & Filme (as on the sheet)
-- Über mich: the emphasised callout (serif quote, accent bar)
-- "Mehr über dich", the rest: Lesesprache beside Lieblings-Emojis, Drink der Wahl beside Hobbys, "Online" with her
-  Instagram (link) and Goodreads/READO and under them, lock icon, "Nur für Mitglieder, mit denen du verbunden bist."
-- Konto (eyebrow, then one group of rows, layout C): "Einstellungen" (gear, chevron) → `/profil/einstellungen`;
-  "Blaues Theme" (drop, a switch row): on is the Blau theme, off is Papier (the default). The theme is a setting of
-  this device (local storage `bookretreats.theme`, never the database, kept through sign-out), switches at once
-  without a reload, and is on the page before the first paint on the next start. Only colours change, never layout.
+Content, in order (parts are left out when there is nothing in them):
+- head, centred: her face (photo, or her initials from `initialsAvatar` in mono in a hairline ring on a solid fill,
+  lifted like a cover), her name (`title`), one mono line in capitals "<age> · <city>" (age exact, counted from her
+  date of birth, `ageFrom`, as the database counts it), her emojis large (24), her words ("Über mich") in the serif
+  italic, balanced.
+- an admin who hid her profile (Einstellungen, Sichtbarkeit) only: under her name, a quiet link (eye crossed out,
+  `caption`, `inkFaint`, 44 high) "Für Mitglieder ausgeblendet" → `/profil/einstellungen`. It follows the switch
+  without a reload.
+- incomplete only: a raised card "Dein Profil ist noch nicht fertig" / "Karte und Friends öffnen sich, sobald du es
+  abgeschlossen hast." with "Profil fertig machen" (primary, md) → `/profil/assistent`
+- the facts sheet, as Libellus' book page lists a book's facts (a mono eyebrow on the left, 6rem; the value beside it,
+  `subhead`; a hairline under each pair):
+  "Liest" (her genres, up to three in her order, label or her own wording for "Andere", comma-separated, then " · auf
+  Deutsch" / "auf Englisch" / "auf Deutsch & Englisch" for her reading language); "Trinkt" (Drink der Wahl); "Hobbys";
+  "Dabei" (her weekends' titles, comma-separated: `OwnProfile.weekends`, a retired weekend is not listed; the host:
+  "Bei allen Wochenenden dabei, als Gastgeberin"); "Instagram" ("@<handle>", a link to `https://instagram.com/<handle>`,
+  new tab); "Goodreads" (her name there). Under the sheet, when she gave a handle: "Nur für Mitglieder, mit denen du
+  verbunden bist." (`caption`, `inkFaint`).
+- "Deine Bücher": one horizontal shelf of covers (`coverLg`, the stored cover or the generated cloth): her Top 3 first,
+  each with its title (serif, two lines at most) and "Top 3" under it, then — while she has fewer than three — a dashed
+  "+" slot (→ `/profil/bearbeiten/top`, "Top 3 ergänzen"), then her SuB-Leichen, each labelled "SuB". Shown on her own
+  profile even when empty (the "+" slot).
+- "Serien & Filme": a shelf of posters (`coverMd`, the stored poster or the cloth), the title under each.
+- "Nicht meins": rows, the cover small and withdrawn (greyed), the title in the serif (`inkMuted`), the author under it.
+- Konto (eyebrow, then one group of rows): "Bearbeiten" (pencil, chevron; complete members only) → `/profil/bearbeiten`;
+  "Einstellungen" (gear, chevron) → `/profil/einstellungen`; "Blaues Theme" (drop, a switch row): on is the Blau theme,
+  off is Papier (the default). The theme is a setting of this device (local storage `bookretreats.theme`, never the
+  database, kept through sign-out), switches at once without a reload, and is on the page before the first paint on
+  the next start. Only colours change, never layout.
 Edge cases: no name yet → "Dein Name fehlt noch"; no photo → initials; profile fails to load → "Dein Profil konnte nicht geladen
 werden. Bitte versuch es noch einmal." with "Erneut laden"
 - after an edit (see Profil bearbeiten), under the head: a refused edit → the database's sentence in an error banner
   with "Zu „<Abschnitt>“" (→ `/profil/bearbeiten/<section>`, where the form shows what she had entered) and
   "Ausblenden" (dismisses it); it survives a reload (kept with the queue) until answered or dismissed. Edits still
   waiting for a connection → the quiet line "Wird gespeichert, sobald du wieder online bist." (centered, `caption`,
-  `inkMuted`) above the tiles; both only for a complete profile.
-IDs: `profile.name`, `profile.meta`, `profile.photo`, `profile.initials`, `profile.edit`, `profile.unfinished`,
-`profile.finish`, `profile.weekends`, `profile.weekendCount`, `profile.weekendsHost` (the host's line), `profile.genres` (the tile), `profile.genre` (each line), `profile.hate`, `profile.top`,
-`profile.about`, `profile.settings`, `profile.theme` (the switch row, `role=switch`, `aria-checked`), `profile.error`, `profile.retry`,
-`profile.refusal` (the block), `profile.refusalSentence`, `profile.refusalGo`, `profile.refusalDismiss`,
-`profile.saving`, `profile.hidden`, the "Mehr über dich" IDs of the sheet and `profile.onlineNote`
-Flow: `web/e2e/shell.spec.ts`, `web/e2e/edit-optimistic.spec.ts`, `web/e2e/host.spec.ts`, `web/e2e/hidden.spec.ts`; "Mehr über dich" and its checks: `web/tests/more.test.ts`, `web/tests/profile.test.ts`; a refused edit: `web/tests/save-queue.test.ts`
+  `inkMuted`) above the facts; both only for a complete profile.
+IDs: `profile.head`, `profile.name`, `profile.meta`, `profile.photo`, `profile.initials`, `profile.emojis`, `profile.emoji`,
+`profile.about`, `profile.hidden`, `profile.unfinished`, `profile.finish`, `profile.facts`, `profile.genres` (Liest),
+`profile.genre` (each genre), `profile.readingLanguage`, `profile.drinks`, `profile.drink`, `profile.hobbies`,
+`profile.hobby`, `profile.weekends` (Dabei), `profile.weekendsHost` (the host's line), `profile.instagram`,
+`profile.goodreads`, `profile.onlineNote`, `profile.books` (the shelf), `profile.top` (each Top 3 book), `profile.addTop`,
+`profile.sub` (each SuB book), `profile.screens`, `profile.screen` (each title), `profile.hate`, `profile.edit`,
+`profile.settings`, `profile.theme` (the switch row, `role=switch`, `aria-checked`), `profile.error`, `profile.retry`,
+`profile.refusal` (the block), `profile.refusalSentence`, `profile.refusalGo`, `profile.refusalDismiss`, `profile.saving`.
+`profile.weekendCount` is gone (no counts).
+Flow: `web/e2e/shell.spec.ts`, `web/e2e/wizard.spec.ts` (what the wizard saved), `web/e2e/edit-optimistic.spec.ts`, `web/e2e/host.spec.ts`, `web/e2e/hidden.spec.ts`; "Mehr über dich" and its checks: `web/tests/more.test.ts`, `web/tests/profile.test.ts`; a refused edit: `web/tests/save-queue.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Einstellungen  (web: `app/pages/profil/einstellungen/index.vue`, `components/settings/*`, `stores/settings.ts`, `copy/settings.ts`)
 Purpose: her notifications, her account, the legal pages, signing out and deleting the account (spec 4.5, #21, #22;
-prototype V4 "Einstellungen"). Pushed from Mein Profil, with the tab bar (Profil active) and a back chevron (→ `/profil`).
+prototype V4 "Einstellungen"; layout C). Pushed from Mein Profil, with the tab bar (Profil active); the round glass back
+button floats over the page top left (→ `/profil`, always up, never back through history), the large title under it.
 The file is `einstellungen/index.vue` so `/profil/einstellungen/blockiert` is a page of its own, not a child.
-Frame: groups with a quiet label (`SectionLabel`) over a flush card of 56-high rows (icon in `inkMuted`, `body`, a
-`surfaceLow` band between rows, a chevron in `inkFaint` on navigation rows).
-States: notifications loading (grey pills in place of the switches) · ready · could not be loaded (banner "Deine
+Frame: row groups (Libellus' `RowGroup`: a quiet fill, a hairline edge) under mono eyebrows; 48-high rows (icon in
+`inkFaint`, label, value or switch at the end, an inset hairline between rows, a chevron in `inkGhost` on navigation
+rows). Whatever needs explaining stands in one quiet caption under its group (`caption`, `inkFaint`), never inside a row.
+States: notifications loading (placeholders in the loading wave in place of the switches) · ready · could not be loaded (banner "Deine
 Benachrichtigungen konnten nicht geladen werden." and "Erneut laden"; the rest of the screen works)
 Benachrichtigungen:
-- three switches, in this order: "Neue Anfragen" (heart), "Neue Nachrichten" (inbox), "Angenommene Anfragen" (check
-  circle); all on until she turns one off (`createNotificationPrefs`: `get`, `set`). The whole row is the switch's
-  label, so a tap anywhere on it flips it. Switch: Reka UI `Switch` (`role="switch"`, `aria-checked`), track 52 × 32,
-  `accent` on, `surfaceHigh` off, a white thumb that slides over `quick` on the `standard` curve (Reduce Motion: at once).
+- three switches, in this order: "Neue Anfragen" (heart), "Neue Nachrichten" (chat), "Angenommene Anfragen" (check);
+  all on until she turns one off (`createNotificationPrefs`: `get`, `set`). The whole row is the switch
+  (`role="switch"`, `aria-checked`), so a tap anywhere on it flips it. Switch (`UiSwitch`): the lamp (`accent`) on,
+  `fillStrong` off, the knob slides over `quick` on the `standard` curve (Reduce Motion: at once).
 - optimistic: it flips at once and sends only that switch (`set({ messages: false })`). The answer (all three as
   stored) is taken for the switches with no tap on its way; a tap's own answer counts only if it answers her latest
   tap. Refused (offline): the switch goes back to what the database has and under the card in `error`:
   "„<Label>“ konnte nicht gespeichert werden. Bitte versuch es noch einmal." The next tap clears it.
 - under the card, quiet (`caption`, `inkFaint`): "Die Schalter gelten für alle Geräte, auf denen du Benachrichtigungen
-  eingeschaltet hast." Without a VAPID key in the app (`NUXT_PUBLIC_VAPID_PUBLIC_KEY` empty) the device card below is
+  eingeschaltet hast." Without a VAPID key in the app (`NUXT_PUBLIC_VAPID_PUBLIC_KEY` empty) the device row below is
   not shown and the line stays "Push-Benachrichtigungen kommen mit dem nächsten Update. Was du hier einstellst, gilt dann
   schon." The push function reads these switches before it sends (#18).
-- above the switches, its own card: push on **this device** (#18; `stores/push.ts`, `data/push.ts`), a bell, "Auf
-  diesem Gerät" and one `caption` line (`inkMuted`) for the state, then the state's one action:
+- the group's first row: push on **this device** (#18; `stores/push.ts`, `data/push.ts`): a bell, "Auf diesem Gerät",
+  the state as the row's value ("An", "Aus", "Nur in der App", "Nicht möglich", "Blockiert") and the state's one action
+  beside it ("Einschalten", quiet pill, for `off`; "Ausschalten", plain, for `on`). The state's sentence (and its "how")
+  stands first in the captions under the group:
   | State (`settings.push` `data-state`) | Line | Action |
   |---|---|---|
-  | `loading` | a grey pill | — |
+  | `loading` | a placeholder in the loading wave | — |
   | `install` (iPhone/iPad, not opened from the home screen) | "Auf dem iPhone geht das nur in der App vom Home-Bildschirm." and under it "Öffne Bookretreats in Safari, tippe auf „Teilen“ und dann auf „Zum Home-Bildschirm“. In der App schaltest du Benachrichtigungen dann hier ein." | — |
   | `unsupported` | "Dieser Browser kann keine Benachrichtigungen empfangen." | — |
-  | `off` | "Erfahre gleich, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn die App zu ist." | primary "Benachrichtigungen aktivieren" → the browser asks (only ever from this tap or the Inbox card) → `on`, or `blocked` on a "no" |
+  | `off` | "Erfahre gleich, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn die App zu ist." | "Einschalten" → the browser asks (only ever from this tap or the Inbox card) → `on`, or `blocked` on a "no" |
   | `blocked` (the browser's permission is "denied") | "Benachrichtigungen sind für Bookretreats in den Einstellungen ausgeschaltet." and under it, on an iPhone/iPad "Erlauben kannst du sie wieder in den Einstellungen deines iPhones unter „Mitteilungen“ › „Bookretreats“.", elsewhere "Erlauben kannst du sie wieder in den Einstellungen deines Browsers: Tippe auf das Symbol links neben der Adresse und dann auf „Berechtigungen“ › „Benachrichtigungen“." | — |
-  | `on` (subscribed, for her, on this device) | "Benachrichtigungen sind an." | tertiary "Auf diesem Gerät ausschalten" → the subscription is deleted (database and browser) → `off` |
+  | `on` (subscribed, for her, on this device) | "Benachrichtigungen sind an." | "Ausschalten" → the subscription is deleted (database and browser) → `off` |
   A failure (no connection, no service worker yet: "Benachrichtigungen gehen erst, wenn die App einmal ganz geladen ist.
   Bitte öffne sie neu und versuch es noch einmal.", the browser refused: "Benachrichtigungen ließen sich nicht
-  einschalten. Bitte versuch es noch einmal.") shows under the action in `error`. The state is read again when the screen
-  opens and when the app comes back to the foreground. Native: the same card over APNs/FCM device tokens.
+  einschalten. Bitte versuch es noch einmal.") shows under the group in `error`. The state is read again when the screen
+  opens and when the app comes back to the foreground. Native: the same row over APNs/FCM device tokens.
+Vorschläge (everyone):
+- one switch row: people, "In Vorschlägen erscheinen", on until she turns it off (`accounts.in_suggestions`;
+  `createMatching`: `getInSuggestions`, `setInSuggestions`). Under the group: "Aus: Du wirst niemandem mehr
+  vorgeschlagen. Was ihr gemeinsam habt, sehen andere weiter auf deinem Profil, so wie du auf ihrem." Off, she is in
+  nobody's „Vielleicht passt ihr zusammen“; she still gets her own suggestions and still sees „Was euch verbindet“.
+  While the flag is read: a placeholder in place of the switch.
+- optimistic like the notification switches: it flips at once; only the answer to her latest tap counts. Refused
+  (offline) → back to what the database has, and under the group in `error`: "„In Vorschlägen erscheinen“ konnte
+  nicht gespeichert werden. Bitte versuch es noch einmal." The next tap clears it.
 Sichtbarkeit (admins only, never the host: members must reach her; a member or the host sees no such group):
-- one row, the whole row the switch's label: an eye (crossed out while hidden), "Für Mitglieder sichtbar", the
-  switch (on = visible, the default). Under the card, quiet (`caption`, `inkFaint`): "Ausgeblendet sehen dich
-  Mitglieder weder auf der Karte noch als Profil. Die Orga sieht dich weiter." While the flag is read: a grey pill in
+- one switch row: an eye (crossed out while hidden), "Für Mitglieder sichtbar", the
+  switch (on = visible, the default). Under the group, quiet (`caption`, `inkFaint`): "Ausgeblendet sehen dich
+  Mitglieder weder auf der Karte noch als Profil. Die Orga sieht dich weiter." While the flag is read: a placeholder in
   place of the switch (her own profile's copy shows meanwhile).
 - optimistic like the notification switches (`createAccount`: `getHidden`, `setHidden`): it flips at once; only the
   answer to her latest tap counts. Refused (offline) → the switch goes back to what the database has and the data
@@ -868,36 +897,36 @@ Sichtbarkeit (admins only, never the host: members must reach her; a member or t
   the sheet "Dieses Profil ist gerade nicht zu sehen.", nobody can ask her; she still sees everybody but asks nobody
   (Verbinden). Her conversations and pending requests stay on both sides; push is unchanged. Each change is a
   Protokoll line.
-Konto:
-- "E-Mail" with the address she signed in with (shown, not editable)
+Konto (the eyebrow, and beside it at the right the address she signed in with, mono, `inkFaint`, shown, not editable):
 - "Profil bearbeiten" → `/profil/bearbeiten`
 - "Blockierte Mitglieder" → `/profil/einstellungen/blockiert` (the list and unblocking: see that screen)
-- "Meine Daten exportieren" (download icon), under it: "Alles, was Bookretreats über dich speichert, als JSON-Datei: dein
+- "Meine Daten exportieren" (download icon), under the group: "Alles, was Bookretreats über dich speichert, als JSON-Datei: dein
   Profil, deine Bücher, Verbindungen und Nachrichten. Nichts von anderen Mitgliedern." A tap → "Deine Daten werden
-  zusammengestellt …" with a spinner, the row disabled → `exportData()` → the file is saved on the device (a `Blob`,
+  zusammengestellt …" with a spinner at the row's end, the row disabled → `exportData()` → the file is saved on the device (a `Blob`,
   an `<a download>`), named `bookretreats-daten-YYYY-MM-DD.json` (the day in Germany) → "Gespeichert als <file>." Refused
   (offline …): the data layer's sentence in `error` in the same place. The file holds only her own rows (format
   `trappist-export-1`, see `app/data/README.md`): a number another member shared with her is `null`, no other
   member's address. A native app hands the same JSON to the share sheet.
 Rechtliches: "Datenschutz" (lock), "Nutzungsbedingungen" (document), "Impressum" (book) → `/rechtliches/<slug>` in
 the app. They load with this screen (`preloadRouteComponents`), so they open even without a connection.
-"Abmelden" (tertiary) → this device's push subscription is deleted first (database, then the browser's), then the
+"Abmelden" (sign-out icon, the last row of Konto) → this device's push subscription is deleted first (database, then the browser's), then the
 session ends, the profile store is emptied → `/sign-in`. Signed out anywhere else
 (expired token, another tab) → `/sign-in` as well.
-At the foot, alone, in `error` (docs/DESIGN.md §6): "Konto löschen", under it "Dein Profil und alles, was dazugehört,
-wird endgültig gelöscht." → `/profil/konto-loeschen`.
-IDs: `shell.back`, `settings.notifications` (`data-status` = `idle` | `loading` | `ready` | `error`), `settings.push`
+At the foot, alone, in `error` (docs/DESIGN.md §6): a group of one row "Konto löschen" (trash, chevron), under it
+"Dein Profil und alles, was dazugehört, wird endgültig gelöscht." → `/profil/konto-loeschen`.
+IDs: `settings.back`, `settings.title`, `settings.notifications` (`data-status` = `idle` | `loading` | `ready` | `error`), `settings.push`
 (`data-state` = `loading` | `install` | `unsupported` | `off` | `blocked` | `on`), `settings.pushLine`, `settings.pushHow`,
 `settings.pushEnable`, `settings.pushDisable`, `settings.pushError`,
 `settings.pref.requests`, `settings.pref.messages`, `settings.pref.accepts`, `settings.prefFailed`,
-`settings.prefsError`, `settings.prefsRetry`, `settings.pushHint`, `settings.visibility` (the group),
+`settings.prefsError`, `settings.prefsRetry`, `settings.pushHint`, `settings.suggestions` (the group),
+`settings.inSuggestions` (the switch row), `settings.inSuggestionsError`, `settings.inSuggestionsNote`, `settings.visibility` (the group),
 `settings.visible` (the switch), `settings.visibleError`, `settings.visibleNote`, `settings.email`, `settings.editProfile`,
 `settings.blocked`, `settings.export`, `settings.exportLine`, `settings.privacy`, `settings.terms`,
 `settings.imprint`, `settings.signOut`, `settings.deleteAccount`
-Flow: `web/e2e/settings.spec.ts` (switches persist, the export file), `web/e2e/hidden.spec.ts` (an admin hides and
+Flow: `web/e2e/settings.spec.ts` (switches persist, „In Vorschlägen erscheinen“ too, the export file), `web/e2e/hidden.spec.ts` (an admin hides and
 shows herself, it persists across a reload, a member's map and sheet follow), `web/e2e/shell.spec.ts` (sign-out),
-`web/e2e/push.spec.ts` (on this device and off again); a refused switch: `web/tests/settings-store.test.ts`; no switch
-for a member: `web/tests/hidden.test.ts`; the device card in every state, sign-out deletes the subscription:
+`web/e2e/push.spec.ts` (on this device and off again); a refused switch (notifications, Sichtbarkeit, Vorschläge):
+`web/tests/settings-store.test.ts`; no switch for a member: `web/tests/hidden.test.ts`; the device row in every state, sign-out deletes the subscription:
 `web/tests/push.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -1484,14 +1513,19 @@ the done screen).
 
 ### Profil bearbeiten  (web: `app/pages/profil/bearbeiten/index.vue`, `[section].vue`)
 Purpose: edit a complete profile one section at a time, in the wizard's own forms.
-States: list (Foto with the avatar, Über dich, Wochenenden & Genres, Top 3, Nicht meins, Über mich, Mehr über dich —
-each with a one-line summary, "Noch leer" when empty; Mehr über dich reads "<her emojis> · <n> Angaben" ("1 Angabe";
-the emojis left out without any), counting the parts she filled in; Wochenenden & Genres reads "<n> Wochenenden · <genres>" ("1 Wochenende",
-none: "Noch kein Wochenende"), for the host "Alle Wochenenden · <genres>") · under the list "Deine Wochenenden" (not
-for the host): her weekends as chips (none: "Noch kein Wochenende. Mit dem Code deines Wochenendes kommt es dazu."),
-then "Einladungscode einlösen" (ruled field label; placeholder "z. B. STILLE26"; hint "Warst du noch bei einem
-anderen Wochenende? Mit seinem Code kommt es dazu."; upper-case keyboard, no autocorrect) and "Einlösen" (secondary)
-· section (the step's form, no progress, "Speichern", back chevron)
+Frame (layout C, the list): a pushed screen without the tab bar: the round glass back button floating top left
+(→ `/profil`, always up), the large title "Profil bearbeiten".
+States: list — one row group, each row a section with its mark and its name, and at its end what is in it: Foto (her
+face, small) "Foto gesetzt" / "Noch kein Foto, deine Initialen stehen für dich"; Über dich (person) "<name> · <age> ·
+<city>"; Wochenenden & Genres (calendar) her genres ("Alle Wochenenden · <genres>" for the host; her weekends stand in
+the group below, so the row does not repeat them); Top 3 (star) and Nicht meins (cross) the covers themselves
+(`coverXs`; the titles for assistive tech); Über mich (quote) her words; Mehr über dich (plus) her emojis, or without
+any "<n> Angaben" ("1 Angabe"), counting the parts she filled in; "Noch leer" when empty · under the list "Deine
+Wochenenden" (not for the host): her weekends as read-only rows (calendar, title; none: "Noch kein Wochenende. Mit dem
+Code deines Wochenendes kommt es dazu."), then one raised card: "Warst du noch bei einem anderen Wochenende? Mit seinem
+Code kommt es dazu." (serif), the field "Einladungscode einlösen" (placeholder "z. B. STILLE26"; upper-case keyboard,
+no autocorrect) and "Einlösen" (quiet pill) beside it · section (the step's form, no progress, "Speichern", back
+chevron)
 Actions → result:
 - a row → `/profil/bearbeiten/<section>`; back chevron → the list; the list's back chevron → `/profil`
 - "Speichern" never waits (like "Weiter"): the section is checked on the device (the database's rules, not
@@ -1505,7 +1539,7 @@ Actions → result:
 - the photo section without a photo offers "Foto wählen" as the primary action
 - an incomplete profile opening edit mode → `/profil/assistent`
 - "Einlösen" (or Return) → `redeemInvite(code)`, waited for (the button busy): the code's weekend becomes hers (one
-  use of the code, like a signup) → the chip appears at once (newest first), the field empties, and under the button
+  use of the code, like a signup) → the row appears at once (newest first), the field empties, and under the field
   „<Titel>“ gehört jetzt zu deinem Profil." (`caption`, `ink`, announced). Refused → the sentence under the field
   (red, the field marked), nothing changes; typing again clears it. Exact copy: blank "Bitte gib einen
   Einladungscode ein." · unknown "Diesen Einladungscode kennen wir nicht." · no weekend (an Orga code) "Dieser Code
@@ -1518,11 +1552,11 @@ queueing here, except "at least one genre", which answers on the device as in th
 birth, city or all genres: "Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer
 bleiben." (banner) · the last top book: "Mindestens ein Lieblingsbuch gehört zu deinem Profil." Her weekends cannot
 be emptied by her (there is nothing to remove; only the Orga removes one).
-IDs: `profileEdit.back`, `profileEdit.<section>`, `profileEdit.loadError`, `profileEdit.weekends` (the block),
-`profileEdit.weekend` (each chip), `profileEdit.weekendsNone`, `profileEdit.redeemCode`, `profileEdit.redeemCodeHint`,
+IDs: `profileEdit.back`, `profileEdit.title`, `profileEdit.<section>`, `profileEdit.loadError`, `profileEdit.weekends` (the block),
+`profileEdit.weekend` (each row), `profileEdit.weekendsNone`, `profileEdit.redeemCode`,
 `profileEdit.redeemError`, `profileEdit.redeemSubmit`, `profileEdit.redeemDone`; inside a section the wizard's IDs
 Flow: `web/e2e/wizard.spec.ts`, `web/e2e/invite-weekends.spec.ts` (redeemed; unknown, Orga code and already hers
-refused), `web/e2e/edit-optimistic.spec.ts`
+refused), `web/e2e/edit-optimistic.spec.ts`, `web/e2e/host.spec.ts` (the host's row, nothing to redeem)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 Deviations from the prototype (`proto-c/screens/assistent`), on purpose:
