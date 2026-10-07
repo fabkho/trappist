@@ -42,7 +42,7 @@ jobs:
   changes:
     name: what changed
     if: github.event_name != 'push'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -53,7 +53,7 @@ jobs:
       tokens: ${{ steps.decide.outputs.tokens }}
     steps:
       # Every filter lists the workflow files: changing CI runs what CI does.
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         if: github.event_name == 'pull_request'
         with:
@@ -95,21 +95,21 @@ jobs:
     name: database rules (pgTAP) and web data layer (Vitest)
     needs: changes
     if: ${{ needs.changes.outputs.backend == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
-          version: 2.115.0 # pinned: "latest" resolves via the GitHub API and gets rate-limited; matches local
+          version: 2.119.0 # pinned: "latest" resolves via the GitHub API and gets rate-limited; matches local
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 10
 
       # cache: pnpm keeps the pnpm store between runs.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -158,19 +158,19 @@ jobs:
     needs: changes
     # `changes` is skipped on a push to main; !cancelled() lets this job run anyway.
     if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.tokens == 'true') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       RUN_WEB: ${{ github.event_name == 'push' || needs.changes.outputs.web == 'true' }}
       RUN_TOKENS: ${{ github.event_name == 'push' || needs.changes.outputs.tokens == 'true' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 10
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
