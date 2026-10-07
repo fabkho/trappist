@@ -610,6 +610,33 @@ All on until she turns one off (`updatedAt` null while she never did). Labels in
 Anfragen. Private to her: no member and no admin reads them; Web Push (#18) asks the table before it
 sends.
 
+## `createMatching(client)` — „Was euch verbindet“, suggestions, the opt-out
+
+```ts
+const matching = createMatching(useBackend()!)
+
+sharedWith(memberId): Promise<Loaded<Reason[] | null>>   // the sheet's tile, the request cards
+suggestions(): Promise<Loaded<Suggestion[]>>             // ≤ 6 × { memberId, reasons }, best first
+getInSuggestions(): Promise<Loaded<boolean>>             // „In Vorschlägen erscheinen“ (Einstellungen)
+setInSuggestions(on): Promise<Loaded<boolean>>
+```
+
+The database compares the two members (`shared_with()`, `member_suggestions()`,
+`20270202120000_matching.sql`; docs/matching/decision.md) and sends **reasons as data**, strongest
+first: at most four plus at most one `spark` (Gesprächsstoff) at the end. Kinds (`Reason`): `book`,
+`weekend` (all shared, newest first), `dislike`, `sub`, `city`, `author` (the same author with other
+books — how „Pride and Prejudice“ meets „Stolz und Vorurteil“), `near` (km in steps of 5), `sub_love`,
+`genre`, `screen`, `hobby`, `language`, `drink`, `emoji`, `spark`. Titles come in her own spelling
+and are compared folded (case, punctuation, articles, umlauts). `app/copy/matching.ts` turns them into
+sentences (`reasonSentence`, `reasonLines`); `reasonBook(reason)` names the book for a cover.
+
+`sharedWith` is `[]` when they share nothing yet („Noch nicht viel …“) and `null` when there is nothing
+to say about her at all: herself, a member she cannot see, or the host (either side) — show no tile.
+Suggestions leave out the host, anybody she is connected with or has an open request with either way,
+anybody she declined, and anybody who switched „In Vorschlägen erscheinen“ off; a member with nothing
+but Gesprächsstoff is not suggested. No score, age, date of birth, handle or phone ever arrives here.
+Off, she still gets her own suggestions and still sees reasons on sheets; the flag is in her export.
+
 ## `createPush(client, { publicKey, platform, storage, memberId })` — push on this device (#18)
 
 ```ts
@@ -723,7 +750,7 @@ other, the gate), `members.test.ts` (the map and the sheet through the gate), `c
 (send once per `clientId`, refusals, the limit, a third member, paging and catch-up, phone sharing),
 `safety.test.ts` (both sides of a block, its end, a report nobody but the organizer reads, the
 limit), `account.test.ts` (deleting with a photo, the other side's departed conversation, the export
-file), `notifications.test.ts` (the toggles), `realtime.test.ts` (a real round trip: one member sends, the other's channel has `message.new` within
+file), `notifications.test.ts` (the toggles), `matching.test.ts` (reasons from both sides, suggestions, the opt-out) and `matching-copy.test.ts` (a sentence for every kind of reason), `realtime.test.ts` (a real round trip: one member sends, the other's channel has `message.new` within
 seconds; reads, accepts, a refused join, a resync after a drop) and `chat-rules.test.ts` (every
 sentence), `admin.test.ts` (the Orga tab as an admin without a profile, a member refused, the host's
 conversation) and `ban.test.ts` (a ban through the real stack: her old token refused by the

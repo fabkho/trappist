@@ -22,6 +22,8 @@ export type DataExport = {
     is_host: boolean
     /** An admin who hid her profile from members (Einstellungen, "Für Mitglieder sichtbar" off). */
     hidden: boolean
+    /** „In Vorschlägen erscheinen“ (Einstellungen): false = she is in nobody's suggestions. */
+    in_suggestions: boolean
     created_at: string
     terms_accepted_at: string
     invite: { code: string; label: string | null } | null
