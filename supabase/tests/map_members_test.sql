@@ -90,7 +90,7 @@ select is(
   (select proargnames from pg_proc where oid = 'public.member_profile(uuid)'::regprocedure),
   array['p_id', 'id', 'name', 'age', 'city', 'avatar_path', 'updated_at', 'weekend_titles', 'genres',
         'genre_other', 'top_books', 'hate_books', 'bio', 'is_host', 'sub_books', 'top_screens',
-        'reading_language', 'drinks', 'drink_other', 'emojis', 'hobbies', 'hobby_other'],
+        'reading_language', 'drinks', 'drink_other', 'emojis', 'hobbies', 'hobby_other', 'top_screen_covers'],
   'member_profile() returns what the sheet draws: no phone, no role, no invite, no consent, no pin, no handles');
 select ok(not has_function_privilege('anon', 'public.map_members()', 'execute'),
   'a visitor cannot call map_members()');
@@ -160,10 +160,10 @@ select is((select genres from public.member_profile(:'bea_id')), array['lyrik', 
 select is((select genre_other from public.member_profile(:'bea_id')), 'Briefromane',
   'with her own wording for "andere"');
 select is((select top_books from public.member_profile(:'bea_id')),
-  '[{"title":"Lieblingsbuch","author":null},{"title":"Middlemarch","author":"George Eliot"}]'::jsonb,
+  '[{"title":"Lieblingsbuch","author":null,"cover":null},{"title":"Middlemarch","author":"George Eliot","cover":null}]'::jsonb,
   'her top books in order');
 select is((select hate_books from public.member_profile(:'bea_id')),
-  '[{"title":"Ulysses","author":"James Joyce"},{"title":"Moby Dick","author":null}]'::jsonb,
+  '[{"title":"Ulysses","author":"James Joyce","cover":null},{"title":"Moby Dick","author":null,"cover":null}]'::jsonb,
   'the ones she could not stand, in order');
 select is((select bio from public.member_profile(:'bea_id')), 'Lese gern laut vor.', 'and her bio');
 select is((select hate_books from public.member_profile(:'ana_id')), '[]'::jsonb,
