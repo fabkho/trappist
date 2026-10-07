@@ -29,7 +29,6 @@ import CRedeemInvite from '../profile/CRedeemInvite.vue'
  */
 useHead({ title: copy.edit.title })
 
-const router = useRouter()
 const profileStore = useProfileStore()
 const me = computed(() => profileStore.profile)
 
@@ -94,9 +93,10 @@ const covers = (section: PassableStep): Book[] => {
 }
 const emojis = computed(() => me.value?.more.emojis ?? [])
 
+// Back always leads up to the Profil, as the original's link does: not by history, which after a
+// section (/profil/bearbeiten/top) or a sub-page (Blockiert) would lead back into it.
 function back() {
-  if (window.history.state?.back) router.back()
-  else void navigateTo('/profil')
+  void navigateTo('/profil')
 }
 </script>
 

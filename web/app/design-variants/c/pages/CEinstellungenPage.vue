@@ -26,7 +26,6 @@ import CSwitch from '../ui/CSwitch.vue'
 // The logic is pages/profil/einstellungen/index.vue's, unchanged, including its test ids.
 useHead({ title: settings.title })
 
-const router = useRouter()
 const session = useSessionStore()
 const store = useSettingsStore()
 const push = usePushStore()
@@ -119,10 +118,10 @@ const legalRows = [
   { slug: 'impressum', label: settings.legal.imprint, icon: 'book', testid: 'settings.imprint' },
 ] as const
 
-// Pushed from the Profile: back by history where there is one.
+// Back always leads up to the Profil, as the original's link does: not by history, which after a
+// section (/profil/bearbeiten/top) or a sub-page (Blockiert) would lead back into it.
 function back() {
-  if (window.history.state?.back) router.back()
-  else void navigateTo('/profil')
+  void navigateTo('/profil')
 }
 </script>
 
