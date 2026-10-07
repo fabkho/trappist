@@ -198,5 +198,9 @@ jobs:
         working-directory: web
         run: pnpm install --frozen-lockfile && pnpm build
 
-  # Not in CI yet: Playwright (web/e2e) and the parked iOS app. The iOS build would
-  # need macOS runners, whose minutes count 10x on a private repo.
+  # Not in CI: Playwright (web/e2e, 47 flows) and the parked iOS app. Playwright would add
+  # about 6 to 8 billed minutes to a pull request (WebKit and its system libraries about 2,
+  # the app's dev server 0.5, the flows 3 to 5 on a two-core runner: they take 3 minutes on
+  # one worker even on a fast laptop), over the 3 minutes the owner allows a check; see
+  # docs/CI.md ("Playwright") for how to run it by hand. The iOS build would need macOS
+  # runners, whose minutes count 10x on a private repo.

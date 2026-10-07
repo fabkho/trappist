@@ -1,13 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { completeMember, signUpMember } from '../tests/support/member'
-import { emailCooldown } from '../tests/support/stack'
 import {
   avatarObject,
   booksOf,
   createNamedWeekend,
   landscapePng,
   profileOf,
-  signInThroughScreens,
   signUpThroughScreens,
   stubGeoapify,
   dropTopBooks,
@@ -19,8 +16,9 @@ import {
  * gets told what is missing, and later edits a section of her complete
  * profile. The city search is answered locally (`stubGeoapify`); everything
  * else is the database's word. Saving happens behind her back (the save queue);
- * wizard-optimistic.spec.ts looks at that on its own. Together with docs/parity.md ("Profil-Assistent")
- * this is the reference for a native port.
+ * wizard-optimistic.spec.ts looks at that on its own. Two journeys: walk every step,
+ * and resume after step 3. What an empty step says and the minimums of a complete
+ * profile are rules (tests/profile-rules.test.ts, tests/profile.test.ts).
  */
 
 /** On `name`, and its form is in (the slide-through has finished), so taps reach it. */
@@ -304,153 +302,4 @@ test('leaving after step 3 resumes on step 4, and a refused completion says what
   await page.getByTestId('wizard.missing.top_books').click()
   await step(page, 'top')
   await expect(page.getByTestId('wizard.missing')).toHaveCount(0)
-})
-
-test('an empty required step says what is missing and stays', async ({ page }) => {
-  await stubGeoapify(page)
-  await signUpThroughScreens(page, 'e2e-invalid')
-
-  // Edit mode is for complete profiles; she is sent to finish the wizard.
-  await page.goto('/profil/bearbeiten')
-  await step(page, 'about')
-
-  await page.getByTestId('wizard.next').click()
-  await expect(page.getByTestId('wizardAbout.nameError')).toHaveText('Bitte gib deinen Namen ein.')
-  await expect(page.getByTestId('wizardAbout.birthDateError')).toHaveText(
-    'Bitte gib dein Geburtsdatum ein.',
-  )
-  await expect(page.getByTestId('wizardAbout.cityError')).toHaveText(
-    'Bitte wähle deinen Ort aus der Liste.',
-  )
-  await step(page, 'about')
-
-  // The database judges the age: 18 to 99 today.
-  await fillAbout(page)
-  await page.getByTestId('wizardAbout.birthDate').fill(`${new Date().getFullYear() - 10}-01-01`)
-  await page.getByTestId('wizard.next').click()
-  await expect(page.getByTestId('wizardAbout.birthDateError')).toHaveText(
-    'Bitte gib ein Geburtsdatum an, mit dem du zwischen 18 und 99 Jahre alt bist.',
-  )
-  await page.getByTestId('wizardAbout.birthDate').fill('1990-06-15')
-  await page.getByTestId('wizard.next').click()
-  await step(page, 'photo')
-  await page.getByTestId('wizard.tertiary').click()
-
-  // No genre: the question says so (her weekends are not asked: they come from codes).
-  // "Andere" without her word is the database's to refuse.
-  await step(page, 'weekends-genre')
-  await page.getByTestId('wizard.next').click()
-  await expect(page.getByTestId('wizardWeekends.genreError')).toHaveText(
-    'Bitte wähle mindestens ein Genre aus.',
-  )
-  await step(page, 'weekends-genre')
-  await page.getByTestId('wizardWeekends.genre.andere').click()
-  await expect(page.getByTestId('wizardWeekends.genreError')).toHaveCount(0)
-  await page.getByTestId('wizard.next').click()
-  await expect(page.getByTestId('wizardWeekends.otherError')).toHaveText(
-    'Bitte schreib dazu, welches Genre du meinst.',
-  )
-  await step(page, 'weekends-genre')
-  await page.getByTestId('wizardWeekends.genre.andere').click()
-  await page.getByTestId('wizardWeekends.genre.lyrik').click()
-  await page.getByTestId('wizard.next').click()
-
-  // An empty top list.
-  await step(page, 'top')
-  await page.getByTestId('wizard.next').click()
-  await expect(page.getByTestId('wizardTop.booksError')).toHaveText(
-    'Trag mindestens ein Lieblingsbuch ein.',
-  )
-  await step(page, 'top')
-  await page.getByTestId('wizardTop.title').first().fill('Middlemarch')
-  await page.getByTestId('wizard.next').click()
-  await step(page, 'hate')
-})
-
-test('a complete member edits a section and the minimums still hold', async ({ page }) => {
-  const member = await signUpMember('Lena Sommer')
-  await completeMember(member)
-  await emailCooldown()
-  await signInThroughScreens(page, member.email)
-
-  await page.goto('/profil/bearbeiten')
-  for (const section of ['photo', 'about', 'weekends-genre', 'top', 'hate', 'bio']) {
-    await expect(page.getByTestId(`profileEdit.${section}`)).toBeVisible()
-  }
-  await expect(page.getByTestId('profileEdit.top')).toContainText('Middlemarch')
-
-  // A complete profile's steps open in edit mode, not in the wizard.
-  await page.goto('/profil/assistent/top')
-  await expect(page).toHaveURL(/\/profil\/bearbeiten\/top$/)
-  await page.goto('/profil/bearbeiten')
-
-  // Top 3: emptied, it is queued like any save and she is back on the profile at once.
-  // The database refuses later, with its own sentence, in a banner that leads back.
-  await page.getByTestId('profileEdit.top').click()
-  await expect(page).toHaveURL(/\/profil\/bearbeiten\/top$/)
-  await expect(page.getByTestId('wizard.progress')).toHaveCount(0)
-  await expect(page.getByTestId('wizard.next')).toHaveText('Speichern')
-  await page.getByTestId('wizardTop.title').first().fill('')
-  await page.getByTestId('wizard.next').click()
-  await expect(page).toHaveURL(/\/profil$/)
-  await expect(page.getByTestId('profile.refusalSentence')).toHaveText(
-    'Mindestens ein Lieblingsbuch gehört zu deinem Profil.',
-  )
-  expect(await booksOf(member.email, 'top')).toEqual(['Middlemarch'])
-  await page.getByTestId('profile.refusalGo').click()
-  await expect(page).toHaveURL(/\/profil\/bearbeiten\/top$/)
-  // What she had entered, with the sentence under it.
-  await expect(page.getByTestId('wizardTop.title').first()).toHaveValue('')
-  await expect(page.getByTestId('wizardTop.booksError')).toHaveText(
-    'Mindestens ein Lieblingsbuch gehört zu deinem Profil.',
-  )
-  await page.getByTestId('wizardTop.title').first().fill('Daniel Deronda')
-  await page.getByTestId('wizard.next').click()
-  await expect(page).toHaveURL(/\/profil$/)
-  await expect(page.getByTestId('profile.refusal')).toHaveCount(0)
-  await expect.poll(() => booksOf(member.email, 'top')).toEqual(['Daniel Deronda'])
-
-  // Genres: the last one cannot be let go, three can be chosen and a fourth only says the limit.
-  await page.goto('/profil/bearbeiten/weekends-genre')
-  const chosen = page.locator('[data-testid^="wizardWeekends.genre."][aria-pressed="true"]')
-  await expect(chosen).toHaveCount(1)
-  await page.getByTestId('wizardWeekends.genre.klassiker').click()
-  await page.getByTestId('wizard.next').click()
-  await expect(page.getByTestId('wizardWeekends.genreError')).toHaveText(
-    'Bitte wähle mindestens ein Genre aus.',
-  )
-  for (const key of ['lyrik', 'romance', 'sachbuch', 'klassiker']) {
-    await page.getByTestId(`wizardWeekends.genre.${key}`).click()
-  }
-  await expect(page.getByTestId('wizardWeekends.genreHint')).toHaveText('Höchstens drei Genres.')
-  await expect(chosen).toHaveCount(3)
-  await page.getByTestId('wizard.next').click()
-  await expect(page).toHaveURL(/\/profil$/)
-  await expect
-    .poll(async () => (await profileOf(member.email)).genres)
-    .toEqual(['lyrik', 'romance', 'sachbuch'])
-  await page.goto('/profil/bearbeiten')
-  await expect(page.getByTestId('profileEdit.weekends-genre')).toContainText('Lyrik, Romance, Sachbuch')
-
-  // Weekends: hers, read-only, nothing to take away here.
-  await page.goto('/profil/bearbeiten/weekends-genre')
-  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveCount(1)
-  await expect(page.getByTestId('wizardWeekends.weekend').locator('button')).toHaveCount(0)
-
-  // Name: neither can a required field be emptied.
-  await page.goto('/profil/bearbeiten/about')
-  await page.getByTestId('wizardAbout.name').fill('')
-  await page.getByTestId('wizard.next').click()
-  await expect(page).toHaveURL(/\/profil$/)
-  await expect(page.getByTestId('profile.refusalSentence')).toHaveText(
-    'Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
-  )
-  // The profile shows what the database holds again.
-  await expect(page.getByTestId('profile.name')).toBeVisible()
-  expect((await profileOf(member.email)).name).toBe('Lena Sommer')
-
-  // The back chevron leads to the list.
-  await page.goto('/profil/bearbeiten/about')
-  await page.getByTestId('wizard.back').click()
-  await expect(page).toHaveURL(/\/profil\/bearbeiten$/)
 })

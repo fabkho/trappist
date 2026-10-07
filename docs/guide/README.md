@@ -47,12 +47,14 @@ If a picture should be dropped instead of filled in, delete its `<div class="pla
 
 ## The app screenshots (`01…14`)
 
-They come from `web/e2e/guide.spec.ts`, a Playwright run against the **local** stack that walks a
+They come from `web/scripts/guide.spec.ts`, a Playwright script (`pnpm guide`, outside the e2e suite
+and outside CI) run against the **local** stack that walks a
 fictional member (Ida from Freiburg) through sign-in, the invite code, the mailed code, all seven
 wizard steps and the done screen with its offer to switch notifications on, on an iPhone 13 viewport.
 The run opens the app as from the home screen, on a phone that can do push (the browser's push side
-is stood in for, `e2e/support/push.ts`), so the done screen shows the one-tap offer. It is skipped unless `GUIDE_SHOTS` is set, so a normal
-`pnpm e2e` never writes here.
+is stood in for, `web/e2e/support/push.ts`), so the done screen shows the one-tap offer. It is not part
+of `pnpm e2e`, so a normal e2e run never writes here; `pnpm guide` writes to `docs/guide/img` by default
+(`GUIDE_SHOTS=<dir>` writes somewhere else, `E2E_PORT=<port>` moves the app it starts, 4318 by default).
 
 ```sh
 supabase start                                    # in the repo root, if it is not running
@@ -61,8 +63,7 @@ cd ~/code/trappist && supabase status -o env \
   | sed -e 's/^API_URL=/export NUXT_PUBLIC_SUPABASE_URL=/' \
         -e 's/^ANON_KEY=/export NUXT_PUBLIC_SUPABASE_ANON_KEY=/' > /tmp/guide-env.sh
 cd web && source /tmp/guide-env.sh
-GUIDE_SHOTS=$PWD/../docs/guide/img E2E_PORT=4424 NUXT_IGNORE_LOCK=1 \
-  ./node_modules/.bin/playwright test e2e/guide.spec.ts --project=flows
+NUXT_IGNORE_LOCK=1 pnpm guide        # ≈20 s; GUIDE_SHOTS=/tmp/shots pnpm guide to try it without touching img/
 node ../docs/guide/build.mjs
 ```
 
@@ -71,8 +72,8 @@ Two things in those pictures are dressed for the reader, and nothing else is: th
 removes afterwards), and the invite field shows `STILLE26`, a weekend's code like the ones Nina hands
 out, while the signup is made with a code the run created for itself, bound to the same seeded weekend
 („Die Stille des Waldes“) — so her weekend arrives with the code as it does for a member (#60), and
-no seed code is used up. Both are in the spec, with the reason next to them.
+no seed code is used up. Both are in the script, with the reason next to them.
 
-If the app's wording changes, run the spec again and read the sentences in `anleitung.md` and
+If the app's wording changes, run `pnpm guide` again and read the sentences in `anleitung.md` and
 `anleitung.html` against `web/app/copy/*.ts` and `docs/parity.md`: every button name in the guide is
 quoted from there.

@@ -7,8 +7,11 @@ const resolve = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 // Plain Node, no Nuxt runtime: the data layer is framework-free on purpose.
 export default defineConfig({
   resolve: {
-    alias: { '@': resolve('./app') },
+    // `~` is Nuxt's name for the app folder; the stores import through it (tests/support/nuxt.ts).
+    alias: { '@': resolve('./app'), '~': resolve('./app') },
   },
+  // Stores branch on `import.meta.client`; a Vitest run stands in for the browser.
+  define: { 'import.meta.client': 'true' },
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',

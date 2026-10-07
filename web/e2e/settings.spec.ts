@@ -3,24 +3,16 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 import { createChat, newClientId } from '../app/data/chat'
 import { connectMembers } from '../tests/support/conversation'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
-import { accountExists, createInviteCode, readMailedCode, sql, uniqueEmail } from '../tests/support/stack'
+import { accountExists, createInviteCode, readMailedCode, sql } from '../tests/support/stack'
 
 /**
  * Einstellungen, the data export, deleting the account and the legal pages
  * (#21, #22), with members of the test's own (`signUpMember`), each signed in
  * by handing the fixture's session to the page, so no code is mailed per test.
- * Never the seeded dev account.
- *
- * With `SETTINGS_SHOTS=<dir>` the flows also leave screenshots there.
+ * Never the seeded dev account. A switch that cannot be saved is a rule
+ * (tests/settings-store.test.ts); the legal pages being open signed out is the route
+ * guard's (tests/route-guard.test.ts).
  */
-
-const SHOTS = process.env.SETTINGS_SHOTS
-
-async function shot(page: Page, name: string) {
-  if (!SHOTS) return
-  await page.waitForTimeout(500)
-  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true })
-}
 
 /** The dev server's devtools button would sit over the sheets' footer. */
 async function hideDevtools(page: Page) {
@@ -82,7 +74,6 @@ test('the notification switches start on, change at once and stay changed', asyn
   await expect(page.getByRole('switch', { name: 'Neue Nachrichten' })).toBeVisible()
   // With a VAPID key (playwright.config.ts) push is offered: the switches hold for every device (#18).
   await expect(page.getByTestId('settings.pushHint')).toContainText('alle Geräte')
-  await shot(page, '01-settings')
 
   // The switch itself, and the row's label: both flip it.
   await messages.click()
@@ -100,22 +91,6 @@ test('the notification switches start on, change at once and stay changed', asyn
   await accepts.click()
   await expect.poll(() => prefsOf(ida)).toEqual({ requests: true, messages: false, accepts: true })
   await expect(page.getByTestId('settings.prefFailed')).toHaveCount(0)
-})
-
-test('a switch that cannot be saved goes back and says so', async ({ page, context }) => {
-  const ida = await signUpMember('Ida Offline')
-  await signInWithSession(page, ida)
-  await openSettings(page)
-  const requests = page.getByTestId('settings.pref.requests')
-
-  await context.setOffline(true)
-  await requests.click()
-  await expect(page.getByTestId('settings.prefFailed')).toHaveText(
-    '„Neue Anfragen“ konnte nicht gespeichert werden. Bitte versuch es noch einmal.',
-  )
-  await expect(requests).toHaveAttribute('aria-checked', 'true')
-  await context.setOffline(false)
-  expect(await prefsOf(ida)).toBeNull()
 })
 
 // ---------------------------------------------------------------- the export
@@ -151,7 +126,6 @@ test('the export downloads her data as JSON, and nothing of the others', async (
   expect(messages).toContainEqual(expect.objectContaining({ from_me: false, kind: 'phone_share', body: null }))
   expect(text).not.toContain('98765432')
   expect(text).not.toContain(berit.email)
-  await shot(page, '02-export-done')
 })
 
 // ---------------------------------------------------------------- deleting
@@ -181,14 +155,12 @@ test('deleting her account: gone for good, her messages anonymised for Berit, th
   await expect(submit).toBeDisabled()
   await page.getByTestId('deleteAccount.confirm').fill('löschen')
   await expect(submit).toBeEnabled()
-  await shot(page, '03-delete-confirm')
   await submit.click()
 
   await expect(page).toHaveURL(/\/sign-in$/, { timeout: 15_000 })
   await expect(page.getByTestId('signIn.farewell')).toHaveText(
     'Dein Konto ist gelöscht. Danke, dass du dabei warst. Mach’s gut.',
   )
-  await shot(page, '04-farewell')
   expect(await accountExists(ida.email)).toBe(false)
   expect(await sql('select 1 from public.profiles where id = $1', [ida.id])).toEqual([])
   // Nothing of hers is left on the device either.
@@ -202,7 +174,6 @@ test('deleting her account: gone for good, her messages anonymised for Berit, th
     const tile = other.page.getByTestId('inbox.conversation').filter({ hasText: 'Gelöschtes Mitglied' })
     await expect(tile).toHaveAttribute('data-departed', 'true')
     await expect(tile.getByTestId('avatar.departed')).toBeVisible()
-    await shot(other.page, '05-inbox-departed')
     await tile.getByTestId('inbox.conversationLink').click()
     await expect(other.page.getByTestId('chat.screen')).toHaveAttribute('data-status', 'ready')
     await expect(other.page.getByTestId('chat.name')).toHaveText('Gelöschtes Mitglied')
@@ -214,7 +185,6 @@ test('deleting her account: gone for good, her messages anonymised for Berit, th
     await expect(other.page.getByTestId('chat.message').filter({ hasText: 'Alles Gute dir!' })).toHaveAttribute('data-mine', 'true')
     await expect(other.page.getByTestId('chat.readOnly')).toContainText('Sie hat ihr Konto gelöscht.')
     await expect(other.page.getByTestId('chat.composer')).toHaveCount(0)
-    await shot(other.page, '06-chat-departed')
     // Opening it read her line: nothing unread is left.
     await expect
       .poll(async () => {
@@ -279,44 +249,8 @@ test('the legal pages open from settings, also offline', async ({ page, context 
     // Final texts (#47): no draft banner, no placeholder left.
     await expect(page.getByTestId('legal.draft')).toHaveCount(0)
     await expect(page.getByTestId('legal.placeholder')).toHaveCount(0)
-    if (legal.slug === 'datenschutz') await shot(page, '07-datenschutz-offline')
     await page.getByTestId('legal.back').click()
     await expect(page).toHaveURL(/\/profil\/einstellungen$/)
   }
   await context.setOffline(false)
-})
-
-test('the privacy policy opens from sign-up over the form, and the pages are open without an account', async ({
-  page,
-}) => {
-  const email = uniqueEmail('e2e-settings-signup')
-  await hideDevtools(page)
-  await page.goto('/')
-  await page.getByTestId('signIn.email').fill(email)
-  await page.getByTestId('signIn.submit').click()
-  await expect(page).toHaveURL(/\/sign-up$/)
-  await page.getByTestId('signUp.inviteCode').fill('RETREAT26')
-
-  const link = page.getByTestId('signUp.privacy')
-  await expect(link).toHaveAttribute('href', '/rechtliches/datenschutz')
-  await link.click()
-  const sheet = page.getByTestId('legal.sheet')
-  await expect(sheet).toBeVisible()
-  await expect(sheet.getByTestId('legal.heading')).toHaveText('Datenschutzerklärung')
-  await expect(sheet.getByTestId('legal.draft')).toHaveCount(0)
-  await shot(page, '08-signup-privacy')
-  await sheet.getByTestId('legal.sheetClose').click()
-  await expect(sheet).toBeHidden()
-
-  // The form is as she left it, and the link did not tick the box.
-  await expect(page).toHaveURL(/\/sign-up$/)
-  await expect(page.getByTestId('signUp.inviteCode')).toHaveValue('RETREAT26')
-  await expect(page.getByTestId('signUp.terms')).not.toBeChecked()
-
-  // Signed out, a legal page is open by its address too.
-  await page.goto('/rechtliches/impressum')
-  await expect(page.getByTestId('legal.screen')).toHaveAttribute('data-slug', 'impressum')
-  await expect(page.getByTestId('legal.heading')).toHaveText('Impressum')
-  await page.getByTestId('legal.back').click()
-  await expect(page).toHaveURL(/\/sign-in$/)
 })

@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -22,32 +22,22 @@ import { signInWithSession } from './support/session'
 
 /**
  * The Orga tab's content (SPEC.md §4.6, #23, #24; docs/parity.md "Orga · Inhalte"):
- * Geburtstage with "Gratulieren", Wochenenden, Einladungen with the QR code; the
- * invite link's prefill on the sign-in and signup screens; the wizard's birthday
- * field; the host's "Gastgeberin" label where members see her.
+ * Geburtstage with "Gratulieren" (and the host's "Gastgeberin" label where the member
+ * sees her), Wochenenden, Einladungen with the QR code, and the invite link's prefill on
+ * the sign-in and signup screens. The birthday range, the trailing slash of an invite
+ * link and the host's label on the map are rules (tests/profile-rules.test.ts,
+ * tests/route-guard.test.ts, tests/admin.test.ts).
  *
  * The Orga flows run as the seeded host, Nina (nina@trappist.local, admin and host),
  * signed in once through the screens and the mailed code; every flow reuses that
  * session. Whatever they change is a fixture of this run (a member, a weekend titled
  * `Vitest[<domain>] …`, a code labelled `vitest <domain>`), swept with the run; the
- * Protokoll lines Nina leaves about them go in `afterAll`. With `ORGA_SHOTS=<dir>`
- * the flows leave screenshots there.
+ * Protokoll lines Nina leaves about them go in `afterAll`.
  */
 
 const NINA = 'nina@trappist.local'
 const SESSION = join(tmpdir(), `trappist-orga-content-e2e-${TEST_DOMAIN}.json`)
 const CODE_PREFIX = 'OCT'
-
-async function shot(page: Page, name: string) {
-  const dir = process.env.ORGA_SHOTS
-  if (!dir) return
-  mkdirSync(dir, { recursive: true })
-  await page.addStyleTag({ content: '#nuxt-devtools-container { display: none !important; }' })
-  await page.waitForTimeout(400)
-  // The whole page, unless the shared stack's leftovers make it a scroll of hundreds of rows.
-  const tall = await page.evaluate(() => document.documentElement.scrollHeight > 2400)
-  await page.screenshot({ path: join(dir, `${name}.png`), fullPage: !tall })
-}
 
 /**
  * Signs Nina in through the form. The other Orga suite (or another checkout) may be signing
@@ -137,7 +127,7 @@ test.describe('Orga · Inhalte, as the host', () => {
 
   test.use({ storageState: SESSION })
 
-  test('Geburtstage: today, this week, the month view, the note; a month back and forth', async ({ page }) => {
+  test('Geburtstage: today, this week, the month view; Gratulieren opens the host conversation, her inbox shows Nina as Gastgeberin', async ({ page, browser }) => {
     const member = await birthdayMember('Greta Geburtstag')
     await page.goto('/orga/geburtstage')
     await expect(page.getByTestId('birthdays.screen')).toHaveAttribute('data-status', 'ready')
@@ -170,7 +160,6 @@ test.describe('Orga · Inhalte, as the host', () => {
     await expect(page.getByTestId('birthdays.privacy')).toHaveText(
       'Nur die Orga sieht die Geburtstage. Die anderen sehen nur das Alter.',
     )
-    await shot(page, 'geburtstage')
 
     await page.getByTestId('birthdays.nextMonth').click()
     const next = t.month === 12 ? `${t.year + 1}-01` : `${t.year}-${String(t.month + 1).padStart(2, '0')}`
@@ -182,22 +171,17 @@ test.describe('Orga · Inhalte, as the host', () => {
     await page.getByTestId('birthdays.nextMonth').click()
     await expect(todayCell).toContainText('Greta Geburtstag')
     await month.scrollIntoViewIfNeeded()
-    await shot(page, 'geburtstage-monat')
-  })
 
-  test('Gratulieren opens the host conversation; her inbox shows Nina with the Gastgeberin label', async ({ page, browser }) => {
-    const member = await birthdayMember('Clara Glückwunsch')
+    // Gratulieren opens the host conversation.
     await page.goto('/orga/geburtstage')
-    const row = page.getByTestId('birthdays.today').locator(`[data-testid="birthdays.row"][data-member-id="${member.id}"]`)
     await row.getByTestId('birthdays.congratulate').click()
     await expect(page).toHaveURL(/\/inbox\/[0-9a-f-]{36}$/)
     const conversationId = page.url().split('/').pop()!
-    await expect(page.getByTestId('chat.name')).toHaveText('Clara Glückwunsch')
+    await expect(page.getByTestId('chat.name')).toHaveText('Greta Geburtstag')
     await expect(page.getByText('Die Gastgeberin hat dieses Gespräch begonnen.')).toBeVisible()
     await page.getByTestId('chat.input').fill('Alles Gute zum Geburtstag!')
     await page.getByTestId('chat.send').click()
     await expect(page.getByText('Alles Gute zum Geburtstag!')).toBeVisible()
-    await shot(page, 'gratulieren-chat')
 
     // Her side: no connection, and still the conversation, from Nina, with the label.
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
@@ -208,7 +192,6 @@ test.describe('Orga · Inhalte, as the host', () => {
     await expect(tile).toHaveAttribute('data-member-id', ninaId)
     await expect(tile).toContainText('Nina Sommer')
     await expect(tile.getByTestId('member.hostBadge')).toHaveText('Gastgeberin')
-    await shot(hers, 'gratulieren-inbox-mitglied')
     await tile.getByTestId('inbox.conversationLink').click()
     await expect(hers).toHaveURL(new RegExp(`/inbox/${conversationId}$`))
     await expect(hers.getByTestId('chat.head').getByTestId('member.hostBadge')).toHaveText('Gastgeberin')
@@ -229,7 +212,6 @@ test.describe('Orga · Inhalte, as the host', () => {
     await page.goto('/orga/wochenenden')
     await expect(page.getByTestId('weekends.screen')).toHaveAttribute('data-status', 'ready')
     await expect(page.getByTestId('weekends.group.upcoming')).toBeVisible()
-    await shot(page, 'wochenenden')
     await page.getByTestId('weekends.add').click()
     await expect(page).toHaveURL(/\/orga\/wochenenden\/neu$/)
 
@@ -244,7 +226,6 @@ test.describe('Orga · Inhalte, as the host', () => {
     await page.getByTestId('weekendForm.location').fill('Schwarzwald')
     await page.getByTestId('weekendForm.save').click()
     await expect(page.getByTestId('weekendForm.endError')).toHaveText('Das Wochenende kann nicht vor seinem Beginn enden.')
-    await shot(page, 'wochenende-neu')
     await page.getByTestId('weekendForm.end').fill('2027-06-16')
     await page.getByTestId('weekendForm.save').click()
     await expect(page).toHaveURL(/\/orga\/wochenenden\/[0-9a-f-]{36}$/)
@@ -259,14 +240,12 @@ test.describe('Orga · Inhalte, as the host', () => {
     await expect(page.getByTestId('weekendForm.saved')).toHaveText('Gespeichert.')
     const [stored] = await sql<{ location: string; is_active: boolean }>('select location, is_active from public.weekends where id = $1', [id])
     expect(stored).toEqual({ location: 'Schwarzwald, Baden-Württemberg', is_active: true })
-    await shot(page, 'wochenende-bearbeiten')
 
     // Retire: a question first; cancel keeps it.
     await page.getByTestId('weekend.retire').click()
     const question = page.getByTestId('weekend.retireConfirm')
     await expect(question).toContainText(`„${title}“ beenden?`)
     await expect(question).toContainText('Wer es schon in ihrem Profil hat, behält es.')
-    await shot(page, 'wochenende-beenden')
     await question.getByTestId('weekend.retireConfirm.cancel').click()
     await expect(question).toBeHidden()
     await expect(page.getByTestId('weekend.screen')).toHaveAttribute('data-active', 'true')
@@ -293,20 +272,6 @@ test.describe('Orga · Inhalte, as the host', () => {
     await expect(row.getByTestId('weekends.rowCount')).toHaveText('0')
   })
 
-  test('Wochenenden: the attendee list leads to the member', async ({ page }) => {
-    const member = await signUpMember('Theresa Teilnehmerin')
-    const filled = await completeMember(member)
-    await page.goto(`/orga/wochenenden/${filled.weekendId}`)
-    await expect(page.getByTestId('weekend.summary')).toContainText('1 Teilnehmerin')
-    const attendee = page.locator(`[data-testid="weekend.attendee"][data-member-id="${member.id}"]`)
-    await expect(attendee).toContainText('Theresa Teilnehmerin')
-    await expect(attendee).toContainText('Freiburg im Breisgau')
-    await expect(page.getByTestId('weekend.attendees').getByTestId('orga.groupCount')).toHaveText('1')
-    await shot(page, 'wochenende-teilnehmerinnen')
-    await attendee.click()
-    await expect(page).toHaveURL(new RegExp(`/orga/mitglieder/${member.id}$`))
-  })
-
   test('Einladungen: create a code, its QR encodes the link, share and copy, revoke; signup refuses it', async ({ page, browser, baseURL }) => {
     const code = `${CODE_PREFIX}${randomUUID().slice(0, 6).toUpperCase()}`
     await page.goto('/orga/einladungen')
@@ -314,7 +279,6 @@ test.describe('Orga · Inhalte, as the host', () => {
     // The seed's used-up and revoked codes stand under "Nicht mehr nutzbar".
     await expect(page.locator('[data-testid="invites.row"][data-code="AUSTEN25"]')).toHaveAttribute('data-state', 'revoked')
     await expect(page.locator('[data-testid="invites.row"][data-code="AUSTEN25"]').getByTestId('invites.rowState')).toHaveText('widerrufen')
-    await shot(page, 'einladungen')
 
     await page.getByTestId('invites.add').click()
     await expect(page).toHaveURL(/\/orga\/einladungen\/neu$/)
@@ -327,7 +291,6 @@ test.describe('Orga · Inhalte, as the host', () => {
     await page.getByTestId('inviteNew.maxUses').fill('2')
     await page.getByTestId('inviteNew.maxUsesUp').click()
     await expect(page.getByTestId('inviteNew.maxUses')).toHaveValue('3')
-    await shot(page, 'einladung-neu')
     await page.getByTestId('inviteNew.submit').click()
 
     await expect(page).toHaveURL(/\/orga\/einladungen\/[0-9a-f-]{36}$/)
@@ -344,7 +307,6 @@ test.describe('Orga · Inhalte, as the host', () => {
     await expect(qr).toHaveAttribute('data-payload', link)
     await expect(page.getByTestId('invite.qrPath')).toHaveAttribute('d', qrPath(link))
     await expect(page.getByTestId('invite.link')).toHaveText(link.replace(/^https?:\/\//, ''))
-    await shot(page, 'einladung-detail')
 
     // Share: no share sheet in this browser → the link is copied (or says why not).
     await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }))
@@ -364,7 +326,6 @@ test.describe('Orga · Inhalte, as the host', () => {
     await page.getByTestId('invite.revoke').click()
     const question = page.getByTestId('invite.revokeConfirm')
     await expect(question).toContainText(`${code} widerrufen?`)
-    await shot(page, 'einladung-widerrufen')
     await question.getByTestId('invite.revokeConfirm.confirm').click()
     await expect(page.getByTestId('invite.screen')).toHaveAttribute('data-state', 'revoked')
     await expect(page.getByTestId('invite.state')).toHaveText('widerrufen')
@@ -402,7 +363,6 @@ test.describe('Orga · Inhalte, for members', () => {
     await field.fill('ANDERS')
     await expect(field).toHaveValue('ANDERS')
     await field.fill(code)
-    await shot(page, 'anmeldung-code')
     await page.getByTestId('signUp.terms').check()
     await page.getByTestId('signUp.submit').click()
     await expect(page).toHaveURL(/\/verify$/)
@@ -419,74 +379,5 @@ test.describe('Orga · Inhalte, for members', () => {
     await other.getByTestId('signIn.submit').click()
     await expect(other).toHaveURL(/\/verify$/)
     await other.context().close()
-  })
-
-  test('an invite link with a trailing slash keeps its code (Cloudflare Pages adds one for folders)', async ({ page }) => {
-    const code = await createInviteCode({ maxUses: 1 })
-    await page.goto(`/sign-in/?code=${code}`)
-    await expect(page).toHaveURL(new RegExp(`/sign-in\\?code=${code}$`))
-    await page.getByTestId('signIn.email').fill(uniqueEmail('slash'))
-    await page.getByTestId('signIn.submit').click()
-    await expect(page).toHaveURL(/\/sign-up$/)
-    await expect(page.getByTestId('signUp.inviteCode')).toHaveValue(code)
-  })
-
-  test('the wizard asks for the birthday: the age under it, the note, an out-of-range date refused', async ({ page }) => {
-    const member = await signUpMember('Wanda Wizard')
-    await signInWithSession(page, member)
-    await page.goto('/profil/assistent')
-    await expect(page.locator('[data-testid="wizard.content"][data-step="about"]')).toBeVisible()
-    const field = page.getByTestId('wizardAbout.birthDate')
-    await expect(page.getByText('Geburtstag', { exact: true })).toBeVisible()
-    await expect(field).toHaveAttribute('type', 'date')
-    await expect(page.getByTestId('wizardAbout.birthDateNote')).toHaveText(
-      'Nur die Orga sieht dein Datum, die anderen sehen dein Alter.',
-    )
-    const range = await field.evaluate((el: HTMLInputElement) => ({ min: el.min, max: el.max }))
-    const t = todayLocal()
-    expect(range.max).toBe(`${t.year - 18}-${t.iso.slice(5)}`.replace(/-02-29$/, '-02-28'))
-
-    // Ten years old: refused on the device with the database's sentence.
-    await field.fill(`${t.year - 10}-01-01`)
-    await page.getByTestId('wizard.next').click()
-    await expect(page.getByTestId('wizardAbout.birthDateError')).toHaveText(
-      'Bitte gib ein Geburtsdatum an, mit dem du zwischen 18 und 99 Jahre alt bist.',
-    )
-    await shot(page, 'wizard-geburtstag-fehler')
-    await field.fill('1997-01-01')
-    await expect(page.getByTestId('wizardAbout.birthDateError')).toHaveCount(0)
-    const age = t.year - 1997
-    await expect(page.getByTestId('wizardAbout.birthDateHint')).toHaveText(`Damit bist du ${age}.`)
-    await shot(page, 'wizard-geburtstag')
-  })
-
-  test('the map announces the host as "Nina Sommer, Gastgeberin, Kassel"', async ({ page }) => {
-    const member = await signUpMember('Mara Karte')
-    await completeMember(member)
-    await page.route('https://tiles.openfreemap.org/**', async (route) => {
-      const url = new URL(route.request().url())
-      if (url.pathname === '/planet') {
-        await route.fulfill({
-          json: { tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/stub/{z}/{x}/{y}.pbf'], minzoom: 0, maxzoom: 14 },
-          headers: { 'access-control-allow-origin': '*' },
-        })
-        return
-      }
-      await route.fulfill({ body: Buffer.alloc(0), contentType: 'application/x-protobuf', headers: { 'access-control-allow-origin': '*' } })
-    })
-    // Only Nina and her on the map, so no cluster swallows the face.
-    await page.route('**/rest/v1/rpc/map_members', async (route) => {
-      const response = await route.fetch()
-      const rows = (await response.json()) as { is_me: boolean; is_host: boolean }[]
-      await route.fulfill({ response, json: rows.filter((row) => row.is_me || row.is_host) })
-    })
-    await signInWithSession(page, member)
-    await page.goto('/karte')
-    await expect(page.getByTestId('karte.markerMe')).toBeVisible()
-    const nina = page.getByRole('button', { name: 'Nina Sommer, Gastgeberin, Kassel', exact: true })
-    await expect(nina).toBeVisible()
-    await nina.click()
-    await expect(page.getByTestId('member.sheet').getByTestId('member.hostBadge')).toHaveText('Gastgeberin')
-    await shot(page, 'karte-gastgeberin')
   })
 })

@@ -87,20 +87,3 @@ test('a mistyped code is refused and the field is cleared for another go', async
   await expect(page.getByTestId('verify.code')).toHaveValue('')
   await expect(page).toHaveURL(/\/verify$/)
 })
-
-test('the pending address survives the app being relaunched', async ({ page }) => {
-  const member = await signUpMember()
-  await emailCooldown()
-
-  await page.goto('/')
-  await page.getByTestId('signIn.email').fill(member.email)
-  await page.getByTestId('signIn.submit').click()
-  await expect(page).toHaveURL(/\/verify$/)
-
-  // iOS kills the installed app while she is in Mail and relaunches it at the
-  // start URL, which is the whole reason the address is persisted.
-  await page.goto('/')
-
-  await expect(page).toHaveURL(/\/verify$/)
-  await expect(page.getByText(member.email)).toBeVisible()
-})

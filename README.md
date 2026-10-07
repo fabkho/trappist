@@ -21,9 +21,10 @@ pnpm dev                           # http://localhost:3000, best in a phone-size
 Tests, from `web/` (with the stack running):
 
 ```sh
-pnpm test                          # Vitest: data layer against the local stack, no mocks
+pnpm test                          # Vitest: data layer, stores and route guard against the local stack, no mocks
 pnpm exec playwright install webkit # once
-pnpm e2e                           # Playwright: user flows on an iPhone viewport in WebKit
+pnpm e2e                           # Playwright: the critical journeys on an iPhone viewport in WebKit (≈ 1 min)
+pnpm guide                         # the install guide's screenshots (docs/guide/README.md), not a test
 supabase test db                   # pgTAP, from the repo root
 ```
 
@@ -405,7 +406,8 @@ web/                  the app: Nuxt 4 SPA + PWA (the reference for every platfor
   app/composables/    useBackend() and friends
   app/assets/css/     Tailwind entry + generated token theme
   tests/              Vitest against the local stack
-  e2e/                Playwright user flows
+  e2e/                Playwright flows: the critical journeys only
+  scripts/            guide.spec.ts, the install guide's screenshots (`pnpm guide`)
 ios/                  parked SwiftUI scaffold (XcodeGen), built out only if M7 says so
 design/               tokens.json + Style Dictionary build (web CSS + Swift)
 supabase/             migrations, seed, config, pgTAP tests
