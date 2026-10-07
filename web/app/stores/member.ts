@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { createConnections, type Connection } from '~/data/connections'
+import { createMatching, type Reason } from '~/data/matching'
 import { createMembers, MEMBER_UNAVAILABLE, type MemberProfile } from '~/data/members'
 import type { Loaded } from '~/data/result'
 import { usePushStore } from '~/stores/push'
@@ -28,6 +29,12 @@ export const useMemberStore = defineStore('member', () => {
   const profile = ref<MemberProfile | null>(null)
   /** The sentence for a profile that could not be loaded (`unavailable`, `error`). */
   const error = ref<string | null>(null)
+  /**
+   * „Was euch verbindet“ (`shared_with()`): null while unread, when there is nothing to say
+   * about her (the host, herself) or when it could not be read (the card simply stays away);
+   * `[]` when they share nothing yet.
+   */
+  const shared = ref<Reason[] | null>(null)
 
   const connection = ref<Connection>({ ...NONE })
   /** False until the first read of the state: the action area shows a quiet placeholder. */
@@ -46,7 +53,9 @@ export const useMemberStore = defineStore('member', () => {
 
   function apis() {
     const client = useBackend()
-    return client ? { members: createMembers(client), connections: createConnections(client) } : null
+    return client
+      ? { members: createMembers(client), connections: createConnections(client), matching: createMatching(client) }
+      : null
   }
 
   function say(sentence: string | null) {
@@ -63,6 +72,7 @@ export const useMemberStore = defineStore('member', () => {
     status.value = 'idle'
     profile.value = null
     error.value = null
+    shared.value = null
     connection.value = { ...NONE }
     connectionReady.value = false
     actionError.value = null
@@ -83,9 +93,10 @@ export const useMemberStore = defineStore('member', () => {
       error.value = 'no backend configured'
       return
     }
-    const [shown, state] = await Promise.all([
+    const [shown, state, common] = await Promise.all([
       api.members.getMemberProfile(memberId),
       api.connections.state(memberId),
+      api.matching.sharedWith(memberId),
     ])
     if (mine !== generation) return
     if (shown.error) {
@@ -94,6 +105,8 @@ export const useMemberStore = defineStore('member', () => {
       return
     }
     profile.value = shown.data
+    // What they share is a nicety: a failed read leaves the card out rather than the sheet.
+    shared.value = common.error === null ? common.data : null
     status.value = 'ready'
     if (state.error) say(state.error)
     else {
@@ -188,6 +201,7 @@ export const useMemberStore = defineStore('member', () => {
     status,
     profile,
     error,
+    shared,
     connection,
     connectionReady,
     actionError,

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { createAccount } from '~/data/account'
+import { createMatching } from '~/data/matching'
 import {
   createNotificationPrefs,
   NOTIFICATION_KINDS,
@@ -7,6 +8,7 @@ import {
   type NotificationPrefs,
 } from '~/data/notifications'
 import { translateProfileError } from '~/data/profile'
+import { matching } from '~/copy/matching'
 import { useProfileStore } from '~/stores/profile'
 import { useSessionStore } from '~/stores/session'
 
@@ -30,6 +32,10 @@ const SOMETHING_WRONG = translateProfileError('')
  *   refusal puts it back with the database's sentence under it. What the
  *   database confirms is written into her own profile too, so Mein Profil
  *   shows "Für Mitglieder ausgeblendet" without a reload.
+ * - **„In Vorschlägen erscheinen“** (everyone): the same optimistic switch over
+ *   `accounts.in_suggestions` (`setInSuggestions`, data/matching.ts). Off, she is
+ *   in nobody's „Vielleicht passt ihr zusammen“; she still gets her own and still
+ *   sees what she shares with others. A refusal puts it back with a sentence.
  * - **The export** is a download made on the device: `exportData()` →
  *   `Blob` → an `<a download>` click, saved as `bookretreats-daten-YYYY-MM-DD.json`.
  * - **Deleting** goes through `deleteAccount()` (photo, database, local
@@ -204,6 +210,76 @@ export const useSettingsStore = defineStore('settings', () => {
     hiddenError.value = null
   }
 
+  // ----------------------------------------------------------- suggestions
+
+  /** „In Vorschlägen erscheinen“; null until read. */
+  const inSuggestions = ref<boolean | null>(null)
+  const inSuggestionsOwner = ref<string | null>(null)
+  /** The sentence of her last switch that did not save. */
+  const inSuggestionsError = ref<string | null>(null)
+  /** What the database last confirmed: where a failed tap goes back to. */
+  let suggestionsConfirmed: boolean | null = null
+  let suggestionsTaps = 0
+  let suggestionsInFlight: number | null = null
+
+  function matchingApi() {
+    const client = useBackend()
+    return client ? createMatching(client) : null
+  }
+
+  /** Reads the flag (again). */
+  async function loadInSuggestions(): Promise<void> {
+    const owner = session.user?.id ?? null
+    if (inSuggestionsOwner.value !== owner) {
+      inSuggestionsOwner.value = owner
+      inSuggestions.value = null
+      suggestionsConfirmed = null
+      inSuggestionsError.value = null
+    }
+    const repo = matchingApi()
+    if (!repo || !owner) return
+    const result = await repo.getInSuggestions()
+    if (inSuggestionsOwner.value !== owner || result.error !== null) return
+    suggestionsConfirmed = result.data
+    // A tap on its way keeps what she tapped.
+    if (suggestionsInFlight === null) inSuggestions.value = result.data
+  }
+
+  /** „In Vorschlägen erscheinen“ on or off. At once; sent in the background. */
+  async function setInSuggestions(on: boolean): Promise<void> {
+    const repo = matchingApi()
+    const owner = inSuggestionsOwner.value
+    if (!repo || !owner || inSuggestions.value === null) return
+    const tap = ++suggestionsTaps
+    suggestionsInFlight = tap
+    inSuggestions.value = on
+    inSuggestionsError.value = null
+
+    const result = await repo.setInSuggestions(on)
+    if (inSuggestionsOwner.value !== owner) return
+    const latest = suggestionsInFlight === tap
+    if (latest) suggestionsInFlight = null
+
+    if (result.error !== null) {
+      // Only her latest tap decides; an older one that failed is overtaken.
+      if (latest) {
+        inSuggestions.value = suggestionsConfirmed ?? !on
+        inSuggestionsError.value = matching.optOut.saveFailed
+      }
+      return
+    }
+    suggestionsConfirmed = result.data
+    if (latest) inSuggestions.value = result.data
+  }
+
+  function resetInSuggestions() {
+    inSuggestions.value = null
+    inSuggestionsOwner.value = null
+    suggestionsConfirmed = null
+    suggestionsInFlight = null
+    inSuggestionsError.value = null
+  }
+
   // ------------------------------------------------------------------ export
 
   const exportBusy = ref(false)
@@ -281,6 +357,7 @@ export const useSettingsStore = defineStore('settings', () => {
       forgetDevice(id)
       resetPrefs()
       resetHidden()
+      resetInSuggestions()
       // The data layer signed out locally; this ends the live channel and empties the stores.
       await session.signOut()
       return true
@@ -329,6 +406,11 @@ export const useSettingsStore = defineStore('settings', () => {
     loadHidden,
     setVisible,
     resetHidden,
+    inSuggestions,
+    inSuggestionsError,
+    loadInSuggestions,
+    setInSuggestions,
+    resetInSuggestions,
     exportBusy,
     exportError,
     exportedAs,
