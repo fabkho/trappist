@@ -48,7 +48,7 @@ const pillTestId = computed(() =>
   look.value === 'none' ? 'member.connect' : look.value === 'requested' ? 'member.requestedButton' : 'member.message',
 )
 
-// "Nachricht" opens the conversation with her (`/inbox/<id>`, the chat); the
+// "Nachricht" opens the conversation with her (`/friends/<id>`, the chat); the
 // sheet closes because the new route has no `?mitglied`. Should the
 // conversation not be found (offline, or no longer connected), the sentence
 // shows in the hint line under the pill; it goes again with the next member.
@@ -67,7 +67,7 @@ async function openChat() {
     chatError.value = result.error ?? translateChatError('message_conversation_unavailable')
     return
   }
-  await navigateTo(`/inbox/${result.data}`)
+  await navigateTo(`/friends/${result.data}`)
 }
 
 // ------------------------------------------------------------------- press

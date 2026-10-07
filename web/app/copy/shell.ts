@@ -1,13 +1,14 @@
 import { GENRE_LABELS } from './genres'
 /**
- * The tab shell's sentences: tab bar, the locked Karte and Inbox, the
+ * The tab shell's sentences: tab bar, the locked Karte and Friends, the
  * placeholders and Mein Profil (Einstellungen: `copy/settings.ts`). German, "du" (docs/DESIGN.md §9).
  */
 export const shell = {
   tabs: {
     label: 'Hauptnavigation',
     karte: 'Karte',
-    inbox: 'Inbox',
+    /** English on purpose, in the German UI too (docs/matching/decision.md). */
+    inbox: 'Friends',
     profil: 'Profil',
     locked: (tab: string) => `${tab}, gesperrt`,
   },
@@ -28,7 +29,7 @@ export const shell = {
       text: 'Sie öffnet sich, sobald dein Profil vollständig ist.',
     },
     inbox: {
-      title: 'Die Inbox ist noch zu',
+      title: 'Friends ist noch zu',
       text: 'Anfragen und Nachrichten gibt es, sobald dein Profil vollständig ist.',
     },
   },
@@ -39,7 +40,7 @@ export const shell = {
   },
 
   inbox: {
-    heading: 'Inbox',
+    heading: 'Friends',
     title: 'Noch nichts los',
     text: 'Sobald dich jemand anfragt oder dir schreibt, findest du es hier.',
   },
@@ -65,7 +66,7 @@ export const shell = {
     hidden: 'Für Mitglieder ausgeblendet',
     incomplete: {
       title: 'Dein Profil ist noch nicht fertig',
-      text: 'Karte und Inbox öffnen sich, sobald du es abgeschlossen hast.',
+      text: 'Karte und Friends öffnen sich, sobald du es abgeschlossen hast.',
     },
     /** An edit the database refused after she had left the form: the banner leads back to it. */
     refusedDismiss: 'Ausblenden',

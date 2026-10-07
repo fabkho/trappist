@@ -22,7 +22,7 @@ const isOrgaRoute = (path: string) => path === '/orga' || path.startsWith('/orga
  *
  * - Signing in, and `/`, lead somewhere depending on the profile: unfinished →
  *   the wizard, finished → Karte.
- * - `/karte` and `/inbox` are not redirected for an unfinished profile; they
+ * - `/karte` and `/friends` are not redirected for an unfinished profile; they
  *   draw their locked state (`ShellGate`), so she sees what she is missing.
  *   Mein Profil, Einstellungen and the wizard are open to everyone signed in.
  *

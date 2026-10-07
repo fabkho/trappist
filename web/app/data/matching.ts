@@ -108,6 +108,26 @@ export function reasonBook(reason: Reason): { title: string; author: string | nu
   }
 }
 
+/** A title as two members may spell it: case, spaces and the quotes around it do not count. */
+const foldTitle = (title: string) => title.toLocaleLowerCase('de-DE').replace(/[\s"'„“‚‘»«]+/g, ' ').trim()
+
+/**
+ * The stored cover of the book a reason is about: the first copy of it in the
+ * given lists (hers, then the signed-in member's, say) that has one. Null when
+ * none has: `UiCover` draws the cloth.
+ */
+export function coverFrom(
+  title: string,
+  ...lists: ReadonlyArray<ReadonlyArray<{ title: string; cover?: string | null }>>
+): string | null {
+  const wanted = foldTitle(title)
+  for (const list of lists) {
+    const hit = list.find((book) => book.cover && foldTitle(book.title) === wanted)
+    if (hit?.cover) return hit.cover
+  }
+  return null
+}
+
 // ----------------------------------------------------------------- the calls
 
 /**

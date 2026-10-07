@@ -53,7 +53,7 @@ const isHost = computed(() => store.role?.isHost === true)
 
 async function congratulate(b: Birthday) {
   const conversationId = await store.congratulate(b.memberId)
-  if (conversationId) await navigateTo(`/inbox/${conversationId}`)
+  if (conversationId) await navigateTo(`/friends/${conversationId}`)
 }
 
 const memberPath = (b: Birthday) => `/orga/mitglieder/${b.memberId}`

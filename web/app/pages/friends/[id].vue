@@ -1,0 +1,887 @@
+<script setup lang="ts">
+import { chat } from '~/copy/chat'
+import { andSentence, reasonSentence, sentenceParts, matching as matchingCopy } from '~/copy/matching'
+import { member as memberCopy } from '~/copy/member'
+import { safety as safetyCopy } from '~/copy/safety'
+import { timeline, type TimelineRow } from '~/components/chat/timeline'
+import type { GifItem } from '~/data/chat'
+import { coverFrom, createMatching, reasonBook, type Reason } from '~/data/matching'
+import { createMembers, type MemberProfile } from '~/data/members'
+import { useChatStore, type ChatItem } from '~/stores/chat'
+import { useProfileStore } from '~/stores/profile'
+import { useSafetyStore } from '~/stores/safety'
+
+// One conversation (#16, #17; docs/parity.md, Chat) in layout C: Libellus'
+// chrome over one long page. Libellus knows no chat, so the screen is built out
+// of what it has — a pushed screen's chrome (UiTopBar's round glass buttons), a
+// book page's head and the search palette's query row:
+//
+// * The thread fills the screen and scrolls under round glass buttons: back on
+//   the left (up to Friends, never back through history), the ⋯ (block,
+//   report) on the right, with a thin veil behind them so a status bar stays
+//   legible. Once the head is scrolled away her name takes the middle of the
+//   bar, as Libellus' top bar shows a title; it opens her profile sheet
+//   (`?mitglied=`).
+// * The beginning of the conversation is a book page's head: her face large,
+//   her name, one mono line ("Freiburg · seit 27. Sep."), and „Was euch
+//   verbindet“ (`shared_with()`) with the cover of the book you share. The
+//   host's conversation keeps a quieter head: she is there for the weekend.
+// * The composer is the palette's query row: a glass capsule floating at the
+//   bottom (ChatComposer), with Foto, GIF and Nummer teilen floating above it,
+//   staying while she types.
+// * Bubbles in Libellus' manner: hers the quiet fill, mine ink with on-ink
+//   type. `ChatMessage` keeps all its logic and wears that through the
+//   thread's scoped CSS below, so retries, pictures, the phone card and the
+//   read mark stay as they are.
+//
+// The keyboard (iOS): the screen is fixed to the *visual* viewport, so when the
+// keyboard comes up the screen is as tall as what is left above it, the
+// composer sits right on the keyboard and the thread keeps its newest message
+// in view; with the keyboard up, the composer drops the home indicator's room.
+//
+// A conversation whose member deleted her account (`info.departed`, #21) is
+// read-only: her face is a neutral one that opens nothing, her lines are
+// signed "Gelöschtes Mitglied", and a quiet line takes the composer's place.
+definePageMeta({ layout: false })
+
+const route = useRoute()
+const router = useRouter()
+const store = useChatStore()
+
+const id = computed(() => String(route.params.id))
+useHead(() => ({ title: chat.title(store.info?.name ?? null) }))
+
+watch(id, (next) => void store.open(next), { immediate: true })
+onBeforeUnmount(() => store.close())
+
+const draft = computed({
+  get: () => store.drafts[id.value] ?? '',
+  set: (value: string) => (store.drafts[id.value] = value),
+})
+
+// "Heute" turns into "Gestern" at midnight with the screen open.
+const now = ref(new Date())
+let clock: ReturnType<typeof setInterval> | undefined
+onMounted(() => (clock = setInterval(() => (now.value = new Date()), 60_000)))
+onBeforeUnmount(() => clearInterval(clock))
+
+const rows = computed(() => timeline(store.items, now.value, (item) => item.key))
+
+/** A message right under one from the same person sits closer to it. */
+function follows(index: number): boolean {
+  const row = rows.value[index]
+  const before = rows.value[index - 1]
+  if (!row || row.type !== 'item' || !before || before.type !== 'item') return false
+  return before.item.kind !== 'system' && row.item.kind !== 'system' && before.item.mine === row.item.mine
+}
+const itemOf = (row: TimelineRow<ChatItem>) => (row.type === 'item' ? row.item : null)
+
+// ------------------------------------------------------------- the top bar
+
+function openProfile() {
+  const memberId = store.info?.memberId
+  if (memberId) void router.replace({ query: { ...route.query, mitglied: memberId } })
+}
+
+/** Up to Friends, the chat's parent, never back through history. */
+function back() {
+  void navigateTo('/friends')
+}
+
+const safety = useSafetyStore()
+/** The ⋯: block or report her, this conversation going along with a report. */
+function openMenu() {
+  const info = store.info
+  if (!info?.memberId) return
+  safety.start({ memberId: info.memberId, name: info.name, conversationId: id.value })
+}
+
+// ------------------------------------------------------------------- head
+
+/** The head stands above the first message, once the beginning of the conversation is there. */
+const headShown = computed(() => store.status === 'ready' && !!store.info && !store.thread?.hasMore)
+
+/** Since when the two write: the day of the first message ("27. Sep.", with the year when not this one). */
+const since = computed(() => {
+  if (store.thread?.hasMore) return null
+  const first = store.items[0]
+  if (!first) return null
+  const at = new Date(first.createdAt)
+  const day = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' }).format(at)
+  return at.getFullYear() === now.value.getFullYear() ? day : `${day} ${at.getFullYear()}`
+})
+
+// Her profile, for her town and her books, and what the two share. The host's
+// conversation keeps a quieter head, so it asks for nothing more.
+const client = useBackend()
+const her = ref<MemberProfile | null>(null)
+const shared = ref<Reason[]>([])
+watch(
+  () => [store.info?.memberId, store.info?.departed, store.info?.isHost] as const,
+  async ([memberId, departed, isHost]) => {
+    her.value = null
+    shared.value = []
+    if (!memberId || departed || !client) return
+    const [profile, reasons] = await Promise.all([
+      createMembers(client).getMemberProfile(memberId),
+      isHost ? null : createMatching(client).sharedWith(memberId),
+    ])
+    if (store.info?.memberId !== memberId) return
+    if (profile.error === null) her.value = profile.data
+    if (reasons && reasons.error === null && reasons.data) shared.value = reasons.data
+  },
+  { immediate: true },
+)
+
+/** The mono line under her name: where she lives, and since when you write. */
+const headMeta = computed(() => {
+  const parts = [her.value?.city ?? null]
+  if (!store.info?.isHost && since.value) parts.push(chat.since(since.value))
+  return parts.filter(Boolean).join(' · ')
+})
+
+const profile = useProfileStore()
+
+/** „Was euch verbindet“: the strongest reason (its title in the serif), the next run on, the book's cover. */
+const bond = computed(() => {
+  const reasons = shared.value.filter((r) => r.kind !== 'spark').slice(0, 2)
+  if (!reasons[0] || store.info?.isHost) return null
+  const mine = profile.profile
+  const hers = her.value
+  const about = reasons.map(reasonBook).find(Boolean) ?? null
+  return {
+    lead: sentenceParts(reasonSentence(reasons[0])),
+    more: reasons[1] ? andSentence(reasons[1]) : null,
+    book: about
+      ? {
+          ...about,
+          cover: coverFrom(
+            about.title,
+            hers ? hers.topBooks : [],
+            hers ? hers.hateBooks : [],
+            hers ? hers.more.subBooks : [],
+            mine ? mine.topBooks : [],
+            mine ? mine.hateBooks : [],
+            mine ? mine.more.subBooks : [],
+          ),
+        }
+      : null,
+  }
+})
+
+// ---------------------------------------------------------------- scroll
+
+const scroller = ref<HTMLElement | null>(null)
+/** The thread is at its newest: new messages keep it there. */
+let stick = true
+
+function atBottom(el: HTMLElement) {
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 64
+}
+function toBottom() {
+  const el = scroller.value
+  if (el) el.scrollTop = el.scrollHeight
+}
+
+async function older() {
+  const el = scroller.value
+  if (!el) return
+  const fromBottom = el.scrollHeight - el.scrollTop
+  const added = await store.loadOlder()
+  if (!added) return
+  await nextTick()
+  // The page above came in; what she was reading stays where it was.
+  el.scrollTop = el.scrollHeight - fromBottom
+}
+
+function onScroll() {
+  const el = scroller.value
+  if (!el) return
+  stick = atBottom(el)
+  if (el.scrollTop < 160 && store.thread?.hasMore && store.olderStatus === 'idle') void older()
+}
+
+// New at the bottom: stay at the newest if she was there, or if it is hers.
+watch(
+  () => [store.items.length, store.items.at(-1)?.key, store.status] as const,
+  (_, previous) => {
+    const last = store.items.at(-1)
+    const first = previous?.[2] !== 'ready' && store.status === 'ready'
+    if (first || stick || (last?.mine && last.key !== previous?.[1])) {
+      stick = true
+      toBottom()
+    }
+  },
+  { flush: 'post' },
+)
+
+/** The head is out of sight: her name takes the middle of the top bar. */
+const head = ref<HTMLElement | null>(null)
+const headOnScreen = ref(true)
+let headWatcher: IntersectionObserver | null = null
+watch(head, (el) => {
+  headWatcher?.disconnect()
+  headWatcher = null
+  // A head that just came is taken as seen until the observer says otherwise: no flash of the title.
+  headOnScreen.value = !!el
+  if (!el || typeof IntersectionObserver === 'undefined') return
+  headWatcher = new IntersectionObserver((entries) => (headOnScreen.value = entries[0]?.isIntersecting ?? false), {
+    root: scroller.value,
+    rootMargin: '-72px 0px 0px 0px',
+  })
+  headWatcher.observe(el)
+})
+onBeforeUnmount(() => headWatcher?.disconnect())
+
+const titleShown = computed(() => store.status === 'ready' && !!store.info && !(headShown.value && headOnScreen.value))
+
+// The head grows a little later than the rest (her town and what connects you
+// are fetched): as long as she is at the newest message, the thread stays
+// there while that happens, so a late card never pushes the newest away.
+const threadEl = ref<HTMLElement | null>(null)
+let threadWatcher: ResizeObserver | null = null
+let threadHeight = 0
+watch(threadEl, (el) => {
+  threadWatcher?.disconnect()
+  threadWatcher = null
+  threadHeight = 0
+  if (!el || typeof ResizeObserver === 'undefined') return
+  threadWatcher = new ResizeObserver(() => {
+    const list = scroller.value
+    if (!list) return
+    const height = list.scrollHeight
+    const grew = Math.max(0, height - threadHeight)
+    threadHeight = height
+    if (!stick && height - list.scrollTop - list.clientHeight - grew >= 64) return
+    stick = true
+    toBottom()
+  })
+  threadWatcher.observe(el)
+})
+onBeforeUnmount(() => threadWatcher?.disconnect())
+
+// The floating composer is as tall as it is (it grows with her text): the
+// thread keeps that much room below its last message, so nothing ever hides
+// under the glass.
+const dock = ref<HTMLElement | null>(null)
+const dockHeight = ref(0)
+let dockWatcher: ResizeObserver | null = null
+watch(dock, (el) => {
+  dockWatcher?.disconnect()
+  dockWatcher = null
+  if (!el || typeof ResizeObserver === 'undefined') return
+  dockWatcher = new ResizeObserver(() => {
+    dockHeight.value = el.offsetHeight
+    if (stick) void nextTick(toBottom)
+  })
+  dockWatcher.observe(el)
+  dockHeight.value = el.offsetHeight
+})
+onBeforeUnmount(() => dockWatcher?.disconnect())
+
+// ------------------------------------------------------ visual viewport
+
+const viewport = reactive({ height: 0, top: 0, keyboard: false })
+
+function measure() {
+  const v = window.visualViewport
+  const height = v ? v.height : window.innerHeight
+  const top = v ? v.offsetTop : 0
+  const layout = document.documentElement.clientHeight
+  const typing = document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLInputElement
+  const keepBottom = stick
+  viewport.height = height
+  viewport.top = top
+  viewport.keyboard = typing && layout - height > 120
+  if (keepBottom) void nextTick(toBottom)
+}
+
+const frame = computed(() => ({
+  ...(viewport.height > 0 ? { height: `${viewport.height}px`, transform: `translateY(${viewport.top}px)` } : {}),
+  ...(dockHeight.value ? { '--chat-dock': `${dockHeight.value}px` } : {}),
+}))
+
+// ----------------------------------------------------------- visibility
+
+function onVisibility() {
+  store.setVisible(document.visibilityState === 'visible')
+}
+
+onMounted(() => {
+  measure()
+  window.visualViewport?.addEventListener('resize', measure)
+  window.visualViewport?.addEventListener('scroll', measure)
+  window.addEventListener('resize', measure)
+  document.addEventListener('focusin', measure)
+  document.addEventListener('focusout', measure)
+  document.addEventListener('visibilitychange', onVisibility)
+  onVisibility()
+})
+onBeforeUnmount(() => {
+  window.visualViewport?.removeEventListener('resize', measure)
+  window.visualViewport?.removeEventListener('scroll', measure)
+  window.removeEventListener('resize', measure)
+  document.removeEventListener('focusin', measure)
+  document.removeEventListener('focusout', measure)
+  document.removeEventListener('visibilitychange', onVisibility)
+  store.setVisible(false)
+})
+
+// --------------------------------------------------------------- actions
+
+function send() {
+  if (store.send(draft.value)) {
+    draft.value = ''
+    stick = true
+  }
+}
+
+const phoneOpen = ref(false)
+
+// ------------------------------------------------------- photos and GIFs
+
+const gifOpen = ref(false)
+/** Why a picked photo could not be sent (shown over the composer until the next try). */
+const mediaError = ref<string | null>(null)
+
+async function sendPhoto(file: File) {
+  mediaError.value = null
+  mediaError.value = await store.sendPhoto(file)
+}
+
+function openGifs() {
+  mediaError.value = null
+  gifOpen.value = true
+}
+
+function sendGif(gif: GifItem, preview: string | null) {
+  store.sendGif(gif, preview)
+}
+
+// Her own picture sent: the thread goes to the newest.
+watch(
+  () => store.sentAt,
+  () => {
+    stick = true
+    void nextTick(toBottom)
+  },
+)
+
+const viewing = ref<ChatItem | null>(null)
+const viewingLabel = computed(() =>
+  viewing.value?.media?.kind === 'gif' ? chat.media.gif(viewing.value.mine) : chat.media.photo(!!viewing.value?.mine),
+)
+
+const profileLabel = computed(() =>
+  store.info ? chat.openProfile(store.info.isHost ? `${store.info.name}, ${memberCopy.host}` : store.info.name) : '',
+)
+</script>
+
+<template>
+  <div
+    class="chat-screen"
+    :style="frame"
+    :data-keyboard="viewport.keyboard || undefined"
+    data-testid="chat.screen"
+    :data-status="store.status"
+  >
+    <!-- The thread: the whole screen, scrolling under the glass. -->
+    <div ref="scroller" class="list" data-testid="chat.list" @scroll.passive="onScroll">
+      <div v-if="store.status === 'loading'" class="loading" role="status" :aria-label="chat.loading" data-testid="chat.loading">
+        <UiSkeleton class="bubble-skeleton w-3/5" />
+        <UiSkeleton class="bubble-skeleton w-1/2 self-end" :wave="1" />
+        <UiSkeleton class="bubble-skeleton w-2/3" :wave="2" />
+      </div>
+
+      <div v-else-if="store.status === 'unavailable'" class="state" data-testid="chat.unavailable">
+        <UiEmptyState screen="chat" :title="store.error ?? ''" :text="chat.unavailable.text">
+          <UiButton size="md" data-testid="chat.toInbox" @click="router.replace('/friends')">{{ chat.unavailable.back }}</UiButton>
+        </UiEmptyState>
+      </div>
+
+      <div v-else-if="store.status === 'error'" class="state error" data-testid="chat.loadError">
+        <ErrorBanner>{{ store.error }}</ErrorBanner>
+        <UiButton tone="secondary" size="md" data-testid="chat.reload" @click="store.open(id)">
+          {{ chat.loadFailed.retry }}
+        </UiButton>
+      </div>
+
+      <ol
+        v-else-if="store.status === 'ready'"
+        ref="threadEl"
+        class="thread"
+        :aria-label="chat.title(store.info?.name ?? null)"
+        data-testid="chat.thread"
+      >
+        <!-- The head: the conversation begins with her, as a book page begins with its cover. -->
+        <li v-if="headShown" ref="head" class="head" data-testid="chat.stage">
+          <UiAmbient :colors="null" />
+          <!-- She deleted her account (#21): no profile to open, a neutral face. -->
+          <span v-if="store.info!.departed" class="who" data-testid="chat.profile" data-departed="true">
+            <MemberAvatar :member-id="null" :name="store.info!.name" size="xl" solid />
+            <span class="name text-ink-muted" data-testid="chat.name">{{ store.info!.name }}</span>
+          </span>
+          <button v-else type="button" class="who" :aria-label="profileLabel" data-testid="chat.profile" @click="openProfile">
+            <MemberAvatar :member-id="store.info!.memberId" :name="store.info!.name" :photo="store.info!.avatarUrl" size="xl" solid />
+            <span class="name">
+              <span class="truncate" data-testid="chat.name">{{ store.info!.name }}</span>
+              <MemberHostBadge v-if="store.info!.isHost" />
+            </span>
+          </button>
+          <p v-if="store.info!.departed" class="figures relative mt-sm text-meta text-ink-faint">
+            {{ chat.departed.readOnly }}
+          </p>
+          <p v-else-if="headMeta" class="figures relative mt-sm text-meta text-ink-faint" data-testid="chat.stageMeta">
+            {{ headMeta }}
+          </p>
+
+          <div v-if="bond" class="bond" data-testid="chat.bond">
+            <UiCover
+              v-if="bond.book"
+              :title="bond.book.title"
+              :authors="bond.book.author ? [bond.book.author] : []"
+              :src="bond.book.cover"
+              size="sm"
+              decorative
+            />
+            <p class="flex min-w-0 flex-col gap-xxs text-left">
+              <span class="eyebrow">{{ matchingCopy.title }}</span>
+              <span class="text-subhead text-ink">
+                <template v-for="(part, index) in bond.lead" :key="index">
+                  <span v-if="part.title" class="book-title">{{ part.text }}</span>
+                  <template v-else>{{ part.text }}</template>
+                </template>
+              </span>
+              <span v-if="bond.more" class="text-caption text-ink-faint">{{ bond.more }}</span>
+            </p>
+          </div>
+        </li>
+
+        <li v-if="store.thread?.hasMore || store.olderStatus !== 'idle'" class="older" data-testid="chat.older">
+          <button v-if="store.olderStatus === 'error'" type="button" class="olderRetry" data-testid="chat.olderRetry" @click="older">
+            {{ chat.olderFailed }} {{ chat.olderRetry }}
+          </button>
+          <span v-else class="eyebrow" role="status">{{ chat.olderLoading }}</span>
+        </li>
+
+        <template v-for="(row, index) in rows" :key="row.key">
+          <li v-if="row.type === 'day'" class="day" data-testid="chat.day">{{ row.label }}</li>
+          <li v-else :class="follows(index) ? 'msg follows' : 'msg'">
+            <ChatMessage
+              :item="itemOf(row)!"
+              :read="row.key === store.readKey"
+              :fresh="store.fresh.has(row.key)"
+              :signed="!follows(index)"
+              @retry="store.retry"
+              @open="viewing = $event"
+            />
+          </li>
+        </template>
+      </ol>
+    </div>
+
+    <!-- Libellus' top bar over the page: back, her name once the head is gone, the ⋯. -->
+    <div class="veil" aria-hidden="true" />
+    <header class="top bar-top safe-x pointer-events-none" data-testid="chat.head">
+      <div class="relative flex h-(--size-touch) items-center justify-between px-inset">
+        <UiRoundButton class="pointer-events-auto" icon="back" :label="chat.back" data-testid="chat.back" @click="back" />
+
+        <!-- Her name while the head is out of sight. The test ids are the head's while it is there. -->
+        <Transition name="chat-title">
+          <span
+            v-if="titleShown && store.info!.departed"
+            key="departed"
+            class="title text-ink-muted"
+            :data-testid="headShown ? undefined : 'chat.profile'"
+            :data-departed="headShown ? undefined : 'true'"
+          >
+            <span class="truncate" :data-testid="headShown ? undefined : 'chat.name'">{{ store.info!.name }}</span>
+          </span>
+          <button
+            v-else-if="titleShown"
+            key="member"
+            type="button"
+            class="title pointer-events-auto"
+            :aria-label="profileLabel"
+            :data-testid="headShown ? undefined : 'chat.profile'"
+            @click="openProfile"
+          >
+            <span class="truncate" :data-testid="headShown ? undefined : 'chat.name'">{{ store.info!.name }}</span>
+            <MemberHostBadge v-if="store.info!.isHost" />
+          </button>
+        </Transition>
+
+        <UiRoundButton
+          v-if="store.info?.memberId && !store.info.departed"
+          class="pointer-events-auto"
+          icon="more"
+          :label="safetyCopy.menuButton(store.info.name)"
+          aria-haspopup="dialog"
+          data-testid="chat.menu"
+          @click="openMenu"
+        />
+        <span v-else class="size-(--size-touch)" aria-hidden="true" />
+      </div>
+    </header>
+
+    <!-- No connection: one quiet line under the buttons. -->
+    <Transition name="chat-offline">
+      <p v-if="store.offline" class="offline glass edge" role="status" data-testid="chat.offline">{{ chat.offline }}</p>
+    </Transition>
+
+    <!-- The composer floats where Libellus floats its palette and its tab bar. -->
+    <div ref="dock" class="dock float-bottom">
+      <div class="mx-auto max-w-(--size-max-content)">
+        <p v-if="mediaError && store.status === 'ready'" class="mediaError" role="alert" data-testid="chat.mediaError">
+          {{ mediaError }}
+        </p>
+        <!-- Read-only once she deleted her account (#21): one quiet line instead of the composer. -->
+        <p v-if="store.status === 'ready' && store.info?.departed" class="readOnly glass edge" role="status" data-testid="chat.readOnly">
+          {{ chat.departed.readOnly }}
+        </p>
+        <ChatComposer
+          v-else-if="store.status === 'ready'"
+          v-model="draft"
+          @send="send"
+          @share-phone="phoneOpen = true"
+          @photo="sendPhoto"
+          @gif="openGifs"
+        />
+      </div>
+    </div>
+
+    <ChatPhoneSheet v-model:open="phoneOpen" />
+    <ChatGifPicker v-model:open="gifOpen" @pick="sendGif" />
+    <ChatMediaViewer :url="viewing?.media?.url ?? null" :label="viewingLabel" @close="viewing = null" />
+    <MemberSheetHost />
+  </div>
+</template>
+
+<style scoped>
+.chat-screen {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 100dvh;
+  background: var(--color-surface);
+}
+/* The keyboard takes the home indicator's room: the capsule sits right on it. */
+.chat-screen[data-keyboard] {
+  --float-bottom: var(--spacing-sm);
+}
+
+/* ------------------------------------------------------------------ thread */
+
+.list {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* The room the floating chrome needs belongs to the thread itself, not to the
+   scroller: a scroller's own bottom padding is not always scrollable (WebKit).
+   Before the composer is measured, the field and the actions above it. */
+.thread,
+.loading,
+.state {
+  padding-top: calc(var(--bar-top) + var(--size-touch));
+  padding-bottom: calc(
+    var(--float-bottom) + var(--chat-dock, calc(var(--size-touch) * 2 + var(--spacing-sm))) + var(--spacing-md)
+  );
+}
+.thread {
+  display: flex;
+  min-height: 100%;
+  max-width: var(--size-max-content);
+  flex-direction: column;
+  justify-content: flex-end;
+  margin: 0 auto;
+  padding-right: var(--spacing-md);
+  padding-left: var(--spacing-md);
+  list-style: none;
+}
+/* Everything under the head is positioned, so the head's light stays behind it
+   (as Libellus' book page keeps its content above UiAmbient). */
+.msg,
+.day,
+.older {
+  position: relative;
+}
+.msg {
+  padding-top: var(--spacing-sm);
+}
+.msg.follows {
+  padding-top: var(--spacing-xs);
+}
+.day {
+  padding: var(--spacing-md) 0 var(--spacing-xs);
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--text-eyebrow);
+  line-height: var(--text-eyebrow--line-height);
+  letter-spacing: var(--text-eyebrow--letter-spacing);
+  font-weight: var(--text-eyebrow--font-weight);
+  text-transform: uppercase;
+  color: var(--color-ink-faint);
+}
+.older {
+  display: flex;
+  justify-content: center;
+  padding: var(--spacing-sm) 0;
+}
+.olderRetry {
+  min-height: var(--size-touch);
+  font-size: var(--text-caption);
+  color: var(--color-accent-ink);
+}
+
+/* ------------------------------------------- bubbles, in Libellus' manner */
+
+/* Libellus has no chat: `ChatMessage` keeps every bit of its logic and only
+   puts on Libellus' skin here — hers the quiet fill, mine ink with on-ink type,
+   both at the soft radius with a short corner on the speaker's side; a picture
+   in the same frame. */
+.thread :deep([data-testid='chat.bubble']) {
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-sm) var(--spacing-inset);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  letter-spacing: var(--text-body--letter-spacing);
+}
+.thread :deep([data-mine='true'] [data-testid='chat.bubble']) {
+  border-bottom-right-radius: var(--spacing-sm);
+  background: var(--color-ink);
+  color: var(--color-on-ink);
+}
+.thread :deep([data-testid='chat.message']:not([data-mine]) [data-testid='chat.bubble']) {
+  border-bottom-left-radius: var(--spacing-sm);
+  background: var(--color-fill-strong);
+  color: var(--color-ink);
+}
+.thread :deep([data-testid='chat.media']),
+.thread :deep([data-testid='chat.mediaRemoved']) {
+  border-radius: var(--radius-md);
+  background: var(--color-fill);
+}
+.thread :deep([data-mine='true'] [data-testid='chat.media']) {
+  border-bottom-right-radius: var(--spacing-sm);
+}
+.thread :deep([data-testid='chat.message']:not([data-mine]) [data-testid='chat.media']) {
+  border-bottom-left-radius: var(--spacing-sm);
+}
+/* The marks under a bubble (time, "Gelesen", "Wird gesendet …") are mono, as every figure is. */
+.thread :deep([data-testid='chat.time']),
+.thread :deep([data-testid='chat.read']),
+.thread :deep([data-testid='chat.sending']) {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  line-height: var(--text-meta--line-height);
+}
+.thread :deep([data-testid='chat.system']) {
+  font-size: var(--text-caption);
+  color: var(--color-ink-faint);
+}
+
+/* --------------------------------------------------------------- the head */
+
+.head {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--spacing-md) var(--spacing-md) var(--spacing-xl);
+  text-align: center;
+}
+/* The light falls past the head into the first messages and never shortens
+   the thread: it is out of the flow (and the theme's: none in Papier and Blau). */
+.head :deep(.ambient) {
+  top: calc(-1 * var(--spacing-xl));
+  left: calc(-1 * var(--spacing-md));
+  right: calc(-1 * var(--spacing-md));
+}
+.who {
+  position: relative;
+  display: flex;
+  max-width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-md);
+  border-radius: var(--radius-lg);
+}
+.who:focus-visible {
+  outline: var(--stroke-focus) solid var(--color-accent);
+  outline-offset: 4px;
+}
+.who :deep([data-avatar-photo]),
+.who > span:first-child {
+  box-shadow: var(--shadow-cover);
+}
+.name {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--spacing-xs);
+  font-size: var(--text-title);
+  line-height: var(--text-title--line-height);
+  letter-spacing: var(--text-title--letter-spacing);
+  font-weight: var(--text-title--font-weight);
+}
+.bond {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-ms);
+  margin-top: var(--spacing-lg);
+  padding: var(--spacing-ms) var(--spacing-inset);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-raised);
+}
+
+/* ------------------------------------------------------- floating chrome */
+
+/* Solid room colour behind the status bar, fading out under the buttons. */
+.veil {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 20;
+  height: calc(var(--bar-top) + var(--size-touch) + var(--spacing-md));
+  background: linear-gradient(
+    to bottom,
+    var(--color-surface) calc(var(--bar-top) + var(--spacing-xs)),
+    color-mix(in srgb, var(--color-surface) 80%, transparent) calc(var(--bar-top) + var(--spacing-xl)),
+    transparent
+  );
+  pointer-events: none;
+}
+.top {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 30;
+  margin: 0 auto;
+  max-width: var(--size-max-content);
+}
+.title {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  max-width: 58%;
+  align-items: center;
+  gap: var(--spacing-xs);
+  translate: -50% 0;
+  font-size: var(--text-body);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-ink);
+}
+.title:focus-visible {
+  outline: var(--stroke-focus) solid var(--color-accent);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+}
+
+.chat-title-enter-active {
+  transition:
+    opacity var(--duration-standard) var(--ease-standard),
+    translate var(--duration-standard) var(--ease-standard);
+}
+.chat-title-leave-active {
+  transition:
+    opacity var(--duration-exit) var(--ease-exit),
+    translate var(--duration-exit) var(--ease-exit);
+}
+.chat-title-enter-from,
+.chat-title-leave-to {
+  opacity: 0;
+  translate: -50% calc(-1 * var(--spacing-xs));
+}
+
+.offline {
+  position: absolute;
+  top: calc(var(--bar-top) + var(--size-touch) + var(--spacing-xs));
+  right: 0;
+  left: 0;
+  z-index: 25;
+  margin: 0 auto;
+  width: fit-content;
+  max-width: 84%;
+  padding: var(--spacing-xs) var(--spacing-md);
+  border-radius: var(--radius-pill);
+  text-align: center;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  color: var(--color-ink-muted);
+  box-shadow: var(--shadow-float);
+}
+.chat-offline-enter-active {
+  transition: opacity var(--duration-standard) var(--ease-standard);
+}
+.chat-offline-leave-active {
+  transition: opacity var(--duration-exit) var(--ease-exit);
+}
+.chat-offline-enter-from,
+.chat-offline-leave-to {
+  opacity: 0;
+}
+
+/* ---------------------------------------------------------------- composer */
+
+.dock {
+  position: absolute;
+  right: calc(var(--safe-area-right) + var(--spacing-ms));
+  left: calc(var(--safe-area-left) + var(--spacing-ms));
+  z-index: 30;
+}
+.mediaError {
+  margin: 0 0 var(--spacing-sm);
+  text-align: center;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  color: var(--color-error);
+}
+.readOnly {
+  margin: 0;
+  padding: var(--spacing-ms) var(--spacing-md);
+  border-radius: var(--radius-xl);
+  text-align: center;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  color: var(--color-ink-muted);
+  box-shadow: var(--shadow-palette);
+}
+
+/* ------------------------------------------------------- loading and error */
+
+.loading {
+  display: flex;
+  min-height: 100%;
+  max-width: var(--size-max-content);
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--spacing-sm);
+  margin: 0 auto;
+  padding-right: var(--spacing-md);
+  padding-left: var(--spacing-md);
+}
+.bubble-skeleton {
+  height: var(--spacing-xxl);
+  border-radius: var(--radius-lg);
+}
+.state {
+  max-width: var(--size-max-content);
+  margin: 0 auto;
+}
+.state.error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-md);
+  padding-right: var(--spacing-md);
+  padding-left: var(--spacing-md);
+}
+</style>

@@ -103,7 +103,7 @@ const faces = computed(() => store.nextAttendees.slice(0, 5))
 
 async function congratulate(memberId: string) {
   const conversation = await store.conversationFor(memberId)
-  if (conversation) await navigateTo(`/inbox/${conversation}`)
+  if (conversation) await navigateTo(`/friends/${conversation}`)
 }
 </script>
 

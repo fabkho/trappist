@@ -29,7 +29,7 @@ export const member = {
     requestedHint: 'Noch einmal tippen, um die Anfrage zurückzuziehen.',
     accept: 'Annehmen',
     decline: 'Ablehnen',
-    /** Opens the chat with her (`/inbox/<conversation id>`). */
+    /** Opens the chat with her (`/friends/<conversation id>`). */
     message: 'Nachricht',
 
     /** The withdraw confirmation, in the place of the hint. */

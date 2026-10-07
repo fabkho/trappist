@@ -27,12 +27,12 @@ watch(
   },
 )
 
-const inChat = () => route.path.startsWith('/inbox/')
+const inChat = () => route.path.startsWith('/friends/')
 
 /** Gone from here: the chat of a blocked member ends in the inbox, her sheet closes. */
 function leave(t: SafetyTarget) {
   if (inChat() && (route.query.mitglied === undefined || route.query.mitglied === t.memberId)) {
-    void router.replace('/inbox')
+    void router.replace('/friends')
     return
   }
   if (route.query.mitglied === undefined) return
