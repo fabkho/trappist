@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { devices, expect, test, type Page } from '@playwright/test'
 import { createInviteCode, readMailedCode, sql, uniqueEmail } from '../tests/support/stack'
 import { stubPush } from '../e2e/support/push'
-import { stubGeoapify } from '../e2e/support/wizard'
+import { enterBook, stubGeoapify } from '../e2e/support/wizard'
 
 /**
  * The screenshots for the members' install guide (`docs/guide/`, #29): one
@@ -169,18 +169,18 @@ test.describe('Anleitung', () => {
 
     // 7 — Top 3.
     await expect(page.locator('[data-testid="wizard.content"][data-step="top"]')).toBeVisible()
-    const topTitles = page.getByTestId('wizardTop.title')
+    // A title is entered in the book search's palette (taken as typed here: the function `books` is not served).
     const topAuthors = page.getByTestId('wizardTop.author')
-    await topTitles.nth(0).fill('Middlemarch')
+    await enterBook(page, 'wizardTop.title', 0, 'Middlemarch')
     await topAuthors.nth(0).fill('George Eliot')
-    await topTitles.nth(1).fill('Die Wand')
+    await enterBook(page, 'wizardTop.title', 1, 'Die Wand')
     await topAuthors.nth(1).fill('Marlen Haushofer')
     await shot(page, '08-top-3')
     await page.getByTestId('wizard.next').click()
 
     // 8 — Nicht meins: optional, "Überspringen" is right there.
     await expect(page.locator('[data-testid="wizard.content"][data-step="hate"]')).toBeVisible()
-    await page.getByTestId('wizardHate.title').first().fill('Ratgeber')
+    await enterBook(page, 'wizardHate.title', 0, 'Ratgeber')
     await shot(page, '09-nicht-meins')
     await page.getByTestId('wizard.next').click()
 
@@ -196,7 +196,7 @@ test.describe('Anleitung', () => {
     // the profile. A little of it, so the picture shows what kind of things go here.
     await expect(page.locator('[data-testid="wizard.content"][data-step="more"]')).toBeVisible()
     await page.getByTestId('wizardMore.screen').first().fill('Gilmore Girls')
-    await page.getByTestId('wizardMore.sub.title').first().fill('Krieg und Frieden')
+    await enterBook(page, 'wizardMore.sub.title', 0, 'Krieg und Frieden')
     await page.getByTestId('wizardMore.sub.author').first().fill('Lew Tolstoi')
     await page.getByTestId('wizardMore.language.de').click()
     await page.getByTestId('wizardMore.drink.tee').click()
@@ -216,7 +216,17 @@ test.describe('Anleitung', () => {
     await expect(page.getByTestId('wizardDone.title')).toHaveText('Dein Profil steht')
     await expect(page.getByTestId('wizardDone.push')).toBeVisible()
     await shot(page, '13-fertig')
-    await page.getByTestId('wizardDone.push').scrollIntoViewIfNeeded()
-    await shot(page, '14-benachrichtigungen', { keepScroll: true })
+    // The offer is on the same screen (the card is short), so its own picture is the card
+    // and the button under it, not a second copy of the whole screen.
+    const offer = page.getByTestId('wizardDone.push')
+    await offer.scrollIntoViewIfNeeded()
+    const box = await offer.boundingBox()
+    const below = await page.getByTestId('wizardDone.toMap').boundingBox()
+    if (!box || !below) throw new Error('The offer or its button is not on the screen')
+    const margin = 14
+    await page.screenshot({
+      path: join(SHOTS, '14-benachrichtigungen.png'),
+      clip: { x: 0, y: Math.max(0, box.y - margin), width: page.viewportSize()!.width, height: below.y + below.height + margin - Math.max(0, box.y - margin) },
+    })
   })
 })
