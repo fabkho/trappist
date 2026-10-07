@@ -588,7 +588,8 @@ internal state shapes are not that boundary.
 - **Web data layer (secondary)** — Vitest in `web/tests/`, driving `web/app/data/` against the local
   stack. Sign-up at the invite gate, sign-in, session persistence, what one member can read of another.
   Carried over from #34; the six-digit code is read from Mailpit.
-- **User flows** — Playwright in `web/e2e/` on a phone viewport in WebKit. Together with
+- **User flows** — Playwright in `web/e2e/` on a phone viewport in WebKit: only the journeys that cross
+  screens and the backend and would silently break otherwise (the rules are Vitest's and pgTAP's). Together with
   `docs/parity.md` the behavioral reference for any native port. Every interactive element carries a
   `data-testid` (`<screen>.<element>`), the same IDs a native app would use as accessibility identifiers.
 

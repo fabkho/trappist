@@ -38,6 +38,31 @@ branch is protected by required checks, so a skip never blocks a merge.
   rounds up to a whole minute: two jobs were two minutes, the one job is one.
 - Every job has a `timeout-minutes`, so a hung run cannot eat the pool.
 
+## Playwright is not in CI
+
+The e2e flows (`web/e2e`, 47 after the triage of the port plan, §1) run on a developer's machine:
+`cd web && pnpm exec playwright install webkit && pnpm e2e` (about a minute with the default workers on an
+18-core laptop, 3.2 minutes with `--workers=1`; the untrimmed 150 flows took 3.4 minutes). With the stack
+running (`supabase start`, the same one pgTAP and Vitest use) it needs nothing else; `pnpm e2e --project host
+--no-deps` runs the host flow alone. Use `TEST_DOMAIN=<yours>` when two checkouts or agents share the stack:
+the run sweeps its own fixtures, and another run with the same domain would sweep yours.
+
+It is **not** a CI job. Added to `backend` (which already has the stack) it would cost about **6 to 8 billed
+minutes per pull request** that touches `web/**` or `supabase/**` (estimated, not measured on a runner):
+
+| Step | Minutes |
+| --- | --- |
+| `playwright install --with-deps webkit` (browser plus the Ubuntu libraries; cached browsers do not cover the apt part) | ≈ 2 |
+| Start the app (`nuxt dev`, cold Vite) and wait for it | ≈ 0.5 |
+| 47 flows on `ubuntu-latest` (two cores: Playwright takes one worker; 3.2 minutes on one worker on a laptop) | 3 to 5 |
+
+That is more than the roughly 3 minutes a check may cost, and it would roughly double the price of a web
+pull request (5 → 11 or 13). If that ever changes (a bigger free pool, a cheaper way to run WebKit), the job is
+`pnpm exec playwright install --with-deps webkit` and `pnpm e2e` after the Vitest step of `backend`, with
+`NUXT_PUBLIC_SUPABASE_URL`/`_ANON_KEY` from `supabase status` (the Edge Functions `gifs` and `books` are
+answered by the flows themselves, so the edge runtime stays off). Run `pnpm e2e` before merging a change to a critical journey, and
+`workflow_dispatch` is the place to try a CI job first.
+
 ## Keep Supabase awake
 
 `.github/workflows/keepalive.yml` reads one row from the hosted database every 3 days (`17 6 */3 * *`, 06:17 UTC),
