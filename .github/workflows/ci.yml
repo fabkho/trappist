@@ -97,14 +97,17 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
 
+      # Install, build and the unit tests run at low priority (nice): they finish
+      # long before the stack is up, and the image pulls and extraction it waits
+      # for need the runner's two cores more.
       - name: Install web
         id: install
         working-directory: web
-        run: pnpm install --frozen-lockfile
+        run: nice -n 10 pnpm install --frozen-lockfile
 
       - name: Web builds (nuxt generate)
         working-directory: web
-        run: pnpm build
+        run: nice -n 10 pnpm build
 
       # Every step from here runs even if an earlier one failed, so one run reports
       # every broken check.
@@ -114,7 +117,7 @@ jobs:
       - name: Vitest, unit (no stack)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         working-directory: web
-        run: pnpm test:unit
+        run: nice -n 10 pnpm test:unit
 
       - name: Wait for Supabase
         id: stack
