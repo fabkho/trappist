@@ -43,7 +43,7 @@ defineExpose({ focus: () => input.value?.focus() })
         <template v-if="digits[cell - 1]">{{ digits[cell - 1] }}</template>
         <span
           v-else-if="active(cell - 1)"
-          class="h-lg w-(--stroke-caret)"
+          class="caret h-lg w-(--stroke-caret)"
           :class="invalid ? 'bg-error' : 'bg-accent'"
         />
       </span>
@@ -69,3 +69,17 @@ defineExpose({ focus: () => input.value?.focus() })
     />
   </div>
 </template>
+
+<style scoped>
+/* The caret in the cell the next digit lands in, blinking like a text caret over
+   `caret` (docs/MOTION.md, Caret). With Reduce Motion it stands. */
+.caret {
+  animation: blink var(--duration-caret) steps(1) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+</style>

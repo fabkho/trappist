@@ -205,19 +205,20 @@ defineExpose({ revealError })
 </template>
 
 <style scoped>
-/* docs/MOTION.md: easing curves defined once. Entrances ease out over
-   `gentle`, exits ease in over the shorter `exit`. */
+/* docs/MOTION.md, Wizard step: the next step comes in from the side it lies on,
+   `lg` away, fading in over `standard`; the step left goes the other way over
+   `exit`, quicker. With Reduce Motion the step changes at once. */
 .wizard-forward-enter-active,
 .wizard-back-enter-active {
   transition:
-    opacity var(--duration-gentle) cubic-bezier(0.22, 1, 0.36, 1),
-    transform var(--duration-gentle) cubic-bezier(0.22, 1, 0.36, 1);
+    opacity var(--duration-standard) var(--ease-standard),
+    transform var(--duration-standard) var(--ease-standard);
 }
 .wizard-forward-leave-active,
 .wizard-back-leave-active {
   transition:
-    opacity var(--duration-exit) cubic-bezier(0.32, 0, 0.67, 0),
-    transform var(--duration-exit) cubic-bezier(0.32, 0, 0.67, 0);
+    opacity var(--duration-exit) var(--ease-exit),
+    transform var(--duration-exit) var(--ease-exit);
 }
 .wizard-forward-enter-from,
 .wizard-back-leave-to {
@@ -230,31 +231,8 @@ defineExpose({ revealError })
   transform: translateX(calc(-1 * var(--spacing-lg)));
 }
 
-/* The segment that fills in grows like the progress dot of "Slide-through",
-   on the avatar spring's curve. */
+/* The segment of the progress that fills in grows over `standard`, no overshoot. */
 .wizard-segment {
-  transition: transform var(--duration-gentle) cubic-bezier(0.34, 1.4, 0.64, 1);
-}
-
-/* Reduce Motion: no movement and no spring, the crossfade stays, `gentle`
-   becomes `standard`. */
-@media (prefers-reduced-motion: reduce) {
-  .wizard-forward-enter-active,
-  .wizard-back-enter-active {
-    transition: opacity var(--duration-standard) cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .wizard-forward-leave-active,
-  .wizard-back-leave-active {
-    transition: opacity var(--duration-exit) cubic-bezier(0.32, 0, 0.67, 0);
-  }
-  .wizard-forward-enter-from,
-  .wizard-back-leave-to,
-  .wizard-forward-leave-to,
-  .wizard-back-enter-from {
-    transform: none;
-  }
-  .wizard-segment {
-    transition: none;
-  }
+  transition: transform var(--duration-standard) var(--ease-standard);
 }
 </style>

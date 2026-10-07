@@ -18,7 +18,7 @@ import { dayInGermany } from '~/components/orga/content/format'
 // is for, how much of it is used, until when, who made it; who came in with it
 // (→ the member detail). "Code widerrufen" sits alone at the foot in `error`
 // behind a question; afterwards signup refuses the code like an expired one.
-definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' } })
+definePageMeta({ layout: 'tabs' })
 
 const route = useRoute()
 const id = computed(() => String(route.params.id))

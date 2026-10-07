@@ -10,7 +10,7 @@ import { useOrgaStore } from '~/stores/orga'
 // logged and nothing a member wrote is ever in it. 50 lines a page, "Ältere
 // laden" for the page before. A ban, an unban and a closed report lead to the
 // member or the report.
-definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' } })
+definePageMeta({ layout: 'tabs' })
 useHead({ title: orga.log.title })
 
 const store = useOrgaStore()

@@ -4,7 +4,7 @@ import ContentWeekendForm from '~/components/orga/content/ContentWeekendForm.vue
 
 // Neues Wochenende (SPEC.md §4.6, #24): the form; once saved, the new weekend
 // opens in place of this screen (back leads to the list, not to an empty form).
-definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' } })
+definePageMeta({ layout: 'tabs' })
 useHead({ title: copy.weekends.newTitle })
 
 const saved = (id: string) => navigateTo(`/orga/wochenenden/${id}`, { replace: true })

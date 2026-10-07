@@ -3,6 +3,7 @@ import { DrawerContent, DrawerDescription, DrawerOverlay, DrawerPortal, DrawerRo
 import { genreNames } from '~/copy/genres'
 import { member as copy } from '~/copy/member'
 import { useMemberStore } from '~/stores/member'
+import { LARGE, closesOnRelease, mediumHeight } from './detents'
 
 // The profile sheet (#12, docs/DESIGN.md §5/§7): a bottom sheet with drag-to-
 // dismiss physics from `vaul-vue`, the grabber, and the two detents `medium`
@@ -28,7 +29,6 @@ const store = useMemberStore()
 // three are measured and the detent is set in px, again whenever one of them
 // changes size: a resize that wraps the name, the fonts arriving, another
 // connect state. Vaul takes px detents as strings.
-const LARGE = 0.92
 const grabber = ref<HTMLElement | null>(null)
 const head = ref<HTMLElement | null>(null)
 const actions = ref<{ $el: HTMLElement } | null>(null)
@@ -59,13 +59,9 @@ function measure() {
   if (!head.value) return
   const footer = actions.value?.$el ?? null
   footerHeight.value = footer ? Math.ceil(footer.getBoundingClientRect().height) : 0
-  const parts = [grabber.value, head.value, footer]
-  const height = parts.reduce((sum, el) => sum + (el ? el.getBoundingClientRect().height : 0), 0)
-  // Whole pixels, rounded down: a part of a pixel too many would show the top edge of a tile;
-  // one too few only takes it off the head's bottom padding.
-  // Never as tall as large: on a very small screen the two would be one.
-  const ceiling = Math.floor(window.innerHeight * (LARGE - 0.1))
-  const next = Math.min(Math.floor(height), ceiling)
+  const parts = [grabber.value, head.value, footer].map((el) => (el ? el.getBoundingClientRect().height : 0))
+  // Whole pixels, rounded down, and never as tall as large (detents.ts).
+  const next = mediumHeight(parts, window.innerHeight)
   if (next > 0 && next !== mediumPx.value) mediumPx.value = lastMedium = next
 }
 
@@ -148,28 +144,38 @@ function toggle(event: MouseEvent) {
   level.value = large.value ? 'medium' : 'large'
 }
 
-// MOTION.md "Settle": the sheet rises from below and fades in over `standard`
-// (easeOutQuint), the dim fades in alongside; Reduce Motion: the fade alone. Vaul
-// puts the sheet straight at its detent before the first frame, so there is no
-// change for a transition to follow: the rise is played from below to wherever
-// the sheet stands (an implicit end keyframe), every time a sheet appears — a
-// tapped face, a link with `?mitglied=`, a reload. It ends where Vaul has the
-// detent even if medium is measured anew while it plays. Leaving is CSS (`exit`).
-const SETTLE = 'cubic-bezier(0.22, 1, 0.36, 1)'
-function settle() {
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const standard = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--duration-standard')) || 0
-  return { reduced, standard }
+// docs/MOTION.md, Sheet: the sheet rises from below the screen edge over
+// `sheet` on the `sheet` curve, the scrim fades in alongside; Reduce Motion: a
+// crossfade over `standard` (Web Animations, which the global 1 ms rule does not
+// touch). Vaul puts the sheet straight at its detent before the first frame, so
+// there is no change for a transition to follow: the rise is played from below
+// to wherever the sheet stands (an implicit end keyframe), every time a sheet
+// appears — a tapped face, a link with `?mitglied=`, a reload. It ends where Vaul
+// has the detent even if medium is measured anew while it plays. Leaving is CSS
+// (`sheetExit`).
+function motionTokens() {
+  return {
+    reduced: prefersReducedMotion(),
+    sheet: durationToken('sheet'),
+    standard: durationToken('standard'),
+    easeSheet: easingToken('sheet'),
+    easeStandard: easingToken('standard'),
+  }
 }
 watch(
   grabber,
   (el) => {
     const sheet = el?.closest<HTMLElement>('[data-vaul-drawer]')
     if (!sheet) return
-    const { reduced, standard } = settle()
-    const from = reduced ? { opacity: 0, offset: 0 } : { transform: 'translate3d(0, 100%, 0)', opacity: 0, offset: 0 }
-    sheet.animate([from], { duration: standard, easing: SETTLE })
-    document.querySelector<HTMLElement>('.member-overlay')?.animate([{ opacity: 0, offset: 0 }], { duration: standard, easing: 'ease-out' })
+    const t = motionTokens()
+    const overlay = document.querySelector<HTMLElement>('.member-overlay')
+    if (t.reduced) {
+      sheet.animate([{ opacity: 0, offset: 0 }], { duration: t.standard, easing: t.easeStandard })
+      overlay?.animate([{ opacity: 0, offset: 0 }], { duration: t.standard, easing: t.easeStandard })
+      return
+    }
+    sheet.animate([{ transform: 'translate3d(0, 100%, 0)', offset: 0 }], { duration: t.sheet, easing: t.easeSheet })
+    overlay?.animate([{ opacity: 0, offset: 0 }], { duration: t.sheet, easing: t.easeSheet })
   },
   { flush: 'post' },
 )
@@ -177,13 +183,12 @@ watch(
 // Closing by dragging, as on iOS (docs/parity.md, Profil-Sheet). Vaul closes from
 // its lowest detent only on a flick; a slow drag, however far, settles back. So
 // the release is looked at first: when the sheet has been dragged more than
-// CLOSE_SHARE of medium's height below medium (from either detent), it closes,
+// CLOSE_SHARE (detents.ts) of medium's height below medium (from either detent), it closes,
 // whatever the speed, and leaves from where the finger let go. Vaul never sees
 // that release, which leaves it thinking a drag is on; the next sheet therefore
 // gets a fresh Vaul (`generation`). Everything else (a short drag springs back,
 // a flick closes or goes to the next detent, a drag from large ends at the
 // nearer detent) stays Vaul's.
-const CLOSE_SHARE = 0.35
 const generation = ref(0)
 let stale = false
 watch(
@@ -199,8 +204,7 @@ watch(
 function release(event: PointerEvent) {
   const sheet = grabber.value?.closest<HTMLElement>('[data-vaul-drawer]')
   if (!sheet || !sheet.classList.contains('vaul-dragging')) return
-  const below = sheet.getBoundingClientRect().top - (window.innerHeight - mediumPx.value)
-  if (below <= mediumPx.value * CLOSE_SHARE) return
+  if (!closesOnRelease(sheet.getBoundingClientRect().top, window.innerHeight, mediumPx.value)) return
   event.stopPropagation()
   stale = true
   emit('update:open', false)
@@ -224,8 +228,8 @@ watch(
   () => store.id,
   (id, before) => {
     if (!id || !before || !props.open) return
-    const { standard } = settle()
-    scroll.value?.animate([{ opacity: 0, offset: 0 }], { duration: standard, easing: 'ease-out' })
+    const t = motionTokens()
+    scroll.value?.animate([{ opacity: 0, offset: 0 }], { duration: t.standard, easing: t.easeStandard })
   },
 )
 
@@ -379,23 +383,21 @@ let lastMedium = 300
    finger drags (no transition then), and not while the sheet leaves. */
 .member-footer {
   transform: translate3d(0, calc(-1 * var(--sheet-shift, 0px)), 0);
-  transition: transform var(--duration-standard) cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--duration-sheet) var(--ease-sheet);
 }
 .member-sheet.vaul-dragging .member-footer,
 .member-sheet[data-state='closed'] .member-footer {
   transition: none;
 }
 
-/* docs/MOTION.md, "Settle": the sheet arrives with a slide and a fade over
-   `standard` (easeOutQuint; played in the script) and leaves over `exit`
-   (ease-in), faster. Moves between detents take `standard` as well. Vaul sets its
-   own 0.5 s on the element, hence the !important. The drag physics (where it
-   lands after a release) stay Vaul's; while a finger holds it, it follows the
-   finger with nothing in between. */
+/* docs/MOTION.md, Sheet: the sheet arrives over `sheet` on the `sheet` curve
+   (played in the script) and leaves over `sheetExit` on the `exit` curve. Moves
+   between detents take `sheet` as well. Vaul sets its own 0.5 s on the element,
+   hence the !important. The drag physics (where it lands after a release) stay
+   Vaul's; while a finger holds it, it follows the finger with nothing in between.
+   With Reduce Motion the global rule makes every one of these 1 ms. */
 .member-sheet {
-  transition:
-    transform var(--duration-standard) cubic-bezier(0.22, 1, 0.36, 1),
-    opacity var(--duration-standard) ease-out !important;
+  transition: transform var(--duration-sheet) var(--ease-sheet) !important;
 }
 .member-sheet.vaul-dragging {
   transition: none !important;
@@ -406,19 +408,18 @@ let lastMedium = 300
    Vaul names its own slide for a closing sheet, hence the !important. */
 .member-sheet[data-state='closed'] {
   transition: none !important;
-  animation: member-leave var(--duration-exit) ease-in forwards !important;
+  animation: member-leave var(--duration-sheet-exit) var(--ease-exit) forwards !important;
 }
 .member-overlay {
-  transition: opacity var(--duration-standard) ease-out !important;
+  transition: opacity var(--duration-sheet) var(--ease-sheet) !important;
 }
 .member-overlay[data-state='closed'] {
   transition: none !important;
-  animation: member-dim-out var(--duration-exit) ease-in forwards !important;
+  animation: member-dim-out var(--duration-sheet-exit) var(--ease-exit) forwards !important;
 }
 @keyframes member-leave {
   to {
     transform: translate3d(0, 100%, 0);
-    opacity: 0;
   }
 }
 @keyframes member-dim-out {
@@ -426,24 +427,17 @@ let lastMedium = 300
     opacity: 0;
   }
 }
-@keyframes member-fade-out {
-  to {
-    opacity: 0;
-  }
-}
 
-/* Reduce Motion: no slide, a fade, coming and going. */
+/* Reduce Motion: the global rule, made to hold against Vaul's own !important
+   above (the arrival's crossfade is the script's). */
 @media (prefers-reduced-motion: reduce) {
-  .member-sheet {
-    transition:
-      opacity var(--duration-standard) ease-out,
-      transform 0s !important;
-  }
-  .member-sheet[data-state='closed'] {
-    animation-name: member-fade-out !important;
-  }
+  .member-sheet,
+  .member-sheet[data-state='closed'],
+  .member-overlay,
+  .member-overlay[data-state='closed'],
   .member-footer {
-    transition: none;
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
   }
 }
 </style>

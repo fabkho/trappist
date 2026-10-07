@@ -17,7 +17,7 @@ import { useSessionStore } from '~/stores/session'
 // host is at every weekend and has one line instead.
 // A banned member shows the ban instead of the contact, with "Sperre
 // aufheben". Never her chats, never her phone: the database gives neither.
-definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' } })
+definePageMeta({ layout: 'tabs' })
 
 const store = useOrgaStore()
 const session = useSessionStore()

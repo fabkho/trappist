@@ -11,7 +11,7 @@ import { useOrgaStore } from '~/stores/orga'
 // chat stays private: admins never read chats, the database does not even say
 // which one. Open: "Erledigt" (stamped with her name and the time, at once),
 // "Nachricht an …" for the host, and "… sperren" alone in `error`.
-definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' } })
+definePageMeta({ layout: 'tabs' })
 useHead({ title: orga.report.title })
 
 const store = useOrgaStore()

@@ -32,3 +32,93 @@
   --shadow-card: 0 4px 20px color-mix(in srgb, var(--color-ink) 6%, transparent);
   --shadow-chrome: 0 6px 24px color-mix(in srgb, var(--color-ink) 10%, transparent);
 }
+
+/* Transitions Tailwind writes without a duration or a curve (`transition-colors`,
+   `transition-opacity`) run on the motion tokens: `quick` on the `standard` curve
+   (docs/MOTION.md), not Tailwind's own 150 ms and curve. */
+@theme {
+  --default-transition-duration: var(--duration-quick);
+  --default-transition-timing-function: var(--ease-standard);
+}
+
+/* Vaul (the member sheet; the GIF picker, Nummer teilen, Melden and the legal
+   sheet until they move to UiSheet) runs on the sheet tokens instead of its own
+   0.5 s: a sheet rises over `sheet` on the `sheet` curve and falls away over
+   `sheetExit` on the `exit` curve, the scrim alongside (docs/MOTION.md, Sheet).
+   Vaul injects its own stylesheet after this one, with the same selectors, and
+   writes transitions inline: hence !important. The member sheet adds its own on
+   top (MemberSheet.vue). */
+[data-vaul-drawer] {
+  transition-duration: var(--duration-sheet) !important;
+  animation-duration: var(--duration-sheet) !important;
+  animation-timing-function: var(--ease-sheet) !important;
+}
+[data-vaul-drawer][data-state='closed'] {
+  animation-duration: var(--duration-sheet-exit) !important;
+  animation-timing-function: var(--ease-exit) !important;
+  animation-fill-mode: forwards;
+}
+[data-vaul-overlay] {
+  transition-duration: var(--duration-sheet) !important;
+  animation-duration: var(--duration-sheet) !important;
+  animation-timing-function: var(--ease-standard) !important;
+}
+[data-vaul-overlay][data-state='closed'] {
+  animation-duration: var(--duration-sheet-exit) !important;
+  animation-timing-function: var(--ease-exit) !important;
+  animation-fill-mode: forwards;
+}
+/* Reduce Motion: the global rule (ui.css), made to hold against the !important above. */
+@media (prefers-reduced-motion: reduce) {
+  [data-vaul-drawer],
+  [data-vaul-drawer][data-state],
+  [data-vaul-overlay],
+  [data-vaul-overlay][data-state] {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+}
+
+/* The push to a screen and back (docs/MOTION.md, Push; plugins/push-transition.client.ts):
+   the screen pushed fades in as the one left fades out and rises `md` into place over
+   `standard`; Back fades it out and sinks it `md` over `exit` (on the `standard` curve),
+   the screen under it fading in. The tab bar is the same before and after: it stands, at
+   once. Where only one side has it (the chat has none), it comes or goes with the page. */
+html[data-push-transition] [data-testid='tabs.bar'] {
+  view-transition-name: tab-bar;
+}
+/* Both the same picture: the old one stands over the new at full strength (WebKit draws a
+   crossfade of two snapshots of a translucent bar too faint). */
+::view-transition-old(tab-bar),
+::view-transition-new(tab-bar) {
+  animation: none;
+}
+::view-transition-old(tab-bar):only-child {
+  animation-name: page-fade-out;
+}
+::view-transition-new(tab-bar):only-child {
+  animation-name: page-fade-in;
+}
+html[data-push-transition='push']::view-transition-old(root) {
+  animation-name: page-fade-out;
+}
+html[data-push-transition='push']::view-transition-new(root) {
+  animation-name: page-fade-in, page-rise;
+}
+html[data-push-transition='back']::view-transition-old(root) {
+  animation-name: page-fade-out, page-sink;
+}
+html[data-push-transition='back']::view-transition-new(root) {
+  animation-name: page-fade-in;
+}
+html[data-push-transition]::view-transition-group(*),
+html[data-push-transition]::view-transition-old(*),
+html[data-push-transition]::view-transition-new(*) {
+  animation-duration: var(--duration-standard);
+  animation-timing-function: var(--ease-standard);
+}
+html[data-push-transition='back']::view-transition-group(*),
+html[data-push-transition='back']::view-transition-old(*),
+html[data-push-transition='back']::view-transition-new(*) {
+  animation-duration: var(--duration-exit);
+}

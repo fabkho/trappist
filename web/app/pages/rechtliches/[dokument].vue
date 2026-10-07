@@ -9,7 +9,7 @@ import { useSessionStore } from '~/stores/session'
 // bundled (`app/content/legal/`), so the page needs no network and opens
 // offline from the precached app. A pushed screen without the tab bar: back
 // goes where she came from (settings, sign-up), else to settings or sign-in.
-definePageMeta({ layout: false, pageTransition: { name: 'push', mode: 'out-in' } })
+definePageMeta({ layout: false, pushParent: '/profil/einstellungen' })
 
 const route = useRoute()
 const router = useRouter()

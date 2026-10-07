@@ -9,7 +9,7 @@ import { useSettingsStore } from '~/stores/settings'
 // `deleteAccount()` (photo, database, local sign-out) → `/sign-in`, where a
 // calm line says goodbye. A refusal (offline, the last organizer) stays here
 // with its sentence; nothing is gone then but, at most, her photo.
-definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' } })
+definePageMeta({ layout: 'tabs', pushParent: '/profil/einstellungen' })
 useHead({ title: settings.delete.title })
 
 const store = useSettingsStore()

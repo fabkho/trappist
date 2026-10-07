@@ -14,7 +14,7 @@ import { addDays, monthBounds, todayIso, weekdayDate } from '~/components/orga/c
 // forth. "Gratulieren" is the host's alone (`my_role().isHost`): it opens her
 // conversation with the member (`chat.hostOpen`, no connection needed) and goes
 // there. Only the Orga reads dates; the page says so.
-definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' } })
+definePageMeta({ layout: 'tabs' })
 useHead({ title: copy.birthdays.title })
 
 const store = useOrgaContentStore()

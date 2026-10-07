@@ -8,7 +8,7 @@ const resolve = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 export default defineConfig({
   resolve: {
     // `~` is Nuxt's name for the app folder; the stores import through it (tests/support/nuxt.ts).
-    alias: { '@': resolve('./app'), '~': resolve('./app') },
+    alias: { '@': resolve('./app'), '~': resolve('./app'), '#ui': resolve('./layers/ui') },
   },
   // Stores branch on `import.meta.client`; a Vitest run stands in for the browser.
   define: { 'import.meta.client': 'true' },

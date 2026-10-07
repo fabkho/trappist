@@ -15,7 +15,6 @@ import { useSessionStore } from '~/stores/session'
 definePageMeta({
   layout: 'tabs',
   path: '/profil/einstellungen/blockiert',
-  pageTransition: { name: 'push', mode: 'out-in' },
 })
 useHead({ title: copy.list.title })
 

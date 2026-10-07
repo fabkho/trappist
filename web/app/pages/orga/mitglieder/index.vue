@@ -10,7 +10,7 @@ import { MEMBER_VIEW_PARAMS, memberViewFromParam, useOrgaStore, type MemberView 
 // The filter lives in the address (`?ansicht=gesperrt`), so the Übersicht's
 // rows lead straight into one and a back tap keeps it. "Neu diese Woche" is
 // the Übersicht's view of "Alle": who joined in the last seven days.
-definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' } })
+definePageMeta({ layout: 'tabs' })
 useHead({ title: orga.members.title })
 
 const store = useOrgaStore()

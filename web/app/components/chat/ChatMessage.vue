@@ -192,9 +192,9 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
 </template>
 
 <style>
-/* docs/MOTION.md, "Arrive": a new message rises 8 px and fades in over
-   `standard`, ease-out; mine also scale in from 0.96, from the corner they
-   grow out of. Reduce Motion keeps the fade and drops the movement. */
+/* docs/MOTION.md, "A message arrives": a new message rises `sm` and fades in over
+   `standard` on the `standard` curve; mine also grow from 0.96, out of the corner
+   they come from. With Reduce Motion it is simply there. */
 @keyframes chat-arrive {
   from {
     opacity: 0;
@@ -207,22 +207,11 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
     transform: translateY(var(--spacing-sm)) scale(0.96);
   }
 }
-@keyframes chat-fade-in {
-  from {
-    opacity: 0;
-  }
-}
 .chat-arrive {
-  animation: chat-arrive var(--duration-standard) cubic-bezier(0.33, 1, 0.68, 1) both;
+  animation: chat-arrive var(--duration-standard) var(--ease-standard) both;
 }
 .chat-arrive-own {
   transform-origin: bottom right;
-  animation: chat-arrive-own var(--duration-standard) cubic-bezier(0.33, 1, 0.68, 1) both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .chat-arrive,
-  .chat-arrive-own {
-    animation: chat-fade-in var(--duration-standard) ease-out both;
-  }
+  animation: chat-arrive-own var(--duration-standard) var(--ease-standard) both;
 }
 </style>

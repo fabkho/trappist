@@ -3,11 +3,9 @@
 // `busy` replaces the label with a spinner without changing the width, and
 // blocks the second tap, so no screen can send two codes by being tapped twice.
 //
-// Press (docs/MOTION.md, "Andrücken" from the Weiter prototype): under the
-// finger the button sinks, scale 0.97 and 1 px down, the filled tones under an
-// 8 % ink, over `quick`; let go, it settles back over `standard`, no overshoot.
-// A tap shorter than `quick` is held that long, so the press is always seen.
-// Reduce Motion keeps the ink and drops the movement.
+// Press (docs/MOTION.md, Press): under the finger the button scales to 0.97
+// over `instant` and comes back the same way; no colour flash. `:active`, which
+// Safari on iOS applies under the UI layer's touch-active listener.
 const props = withDefaults(
   defineProps<{
     tone?: 'primary' | 'secondary' | 'tertiary' | 'destructive'
@@ -38,34 +36,6 @@ const classes = computed(() => [
   !props.disabled && props.tone === 'destructive' ? 'text-error' : '',
 ])
 
-// ------------------------------------------------------------------- press
-
-const pressed = ref(false)
-let pressedAt = 0
-let release: ReturnType<typeof setTimeout> | undefined
-
-function quickMs(element: Element): number {
-  const value = getComputedStyle(element).getPropertyValue('--duration-quick')
-  return Number.parseFloat(value) || 0
-}
-
-function down(event: PointerEvent) {
-  if (off.value || event.button > 0) return
-  clearTimeout(release)
-  pressed.value = true
-  pressedAt = performance.now()
-}
-
-function up(event: PointerEvent) {
-  if (!pressed.value) return
-  const held = performance.now() - pressedAt
-  const rest = quickMs(event.currentTarget as Element) - held
-  clearTimeout(release)
-  if (rest > 0) release = setTimeout(() => (pressed.value = false), rest)
-  else pressed.value = false
-}
-
-onBeforeUnmount(() => clearTimeout(release))
 </script>
 
 <template>
@@ -74,13 +44,7 @@ onBeforeUnmount(() => clearTimeout(release))
     :class="classes"
     :disabled="off"
     :aria-busy="busy || undefined"
-    :data-pressed="pressed || undefined"
-    @pointerdown="down"
-    @pointerup="up"
-    @pointercancel="up"
-    @pointerleave="up"
   >
-    <span v-if="filled" class="app-button-ink" aria-hidden="true" />
     <span v-if="busy" class="absolute inset-0 flex items-center justify-center">
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" class="animate-spin">
         <circle cx="10" cy="10" r="8" stroke="currentColor" stroke-opacity="0.3" stroke-width="2" />
@@ -93,38 +57,13 @@ onBeforeUnmount(() => clearTimeout(release))
 </template>
 
 <style scoped>
-/* Release: settles back over `standard`, easeOutQuint. */
+/* Press: 0.97 over `instant` on the `standard` curve, back the same way. */
 .app-button {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition: transform var(--duration-standard) cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--duration-instant) var(--ease-standard);
 }
-/* Press: `quick`, easeOut. */
-.app-button[data-pressed] {
-  transform: translateY(1px) scale(0.97);
-  transition-duration: var(--duration-quick);
-  transition-timing-function: cubic-bezier(0, 0, 0.58, 1);
-}
-/* The 8 % ink of a press, over the filled tones. */
-.app-button-ink {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--color-ink);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--duration-quick) ease-out;
-}
-.app-button[data-pressed] .app-button-ink {
-  opacity: 0.08;
-}
-
-/* Reduce Motion: the ink stays (a crossfade), the button does not move. */
-@media (prefers-reduced-motion: reduce) {
-  .app-button,
-  .app-button[data-pressed] {
-    transform: none;
-    transition: none;
-  }
+.app-button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 </style>

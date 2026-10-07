@@ -15,7 +15,7 @@ import { useSettingsStore } from '~/stores/settings'
 // pages), "Abmelden", and "Konto löschen" alone at the foot in `error`
 // (docs/DESIGN.md §6). This file is `einstellungen/index.vue` so that
 // `einstellungen/blockiert.vue` is a page of its own, not a child of this one.
-definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' } })
+definePageMeta({ layout: 'tabs' })
 useHead({ title: settings.title })
 
 const session = useSessionStore()

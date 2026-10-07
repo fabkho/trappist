@@ -12,7 +12,7 @@ import { dateRange } from '~/components/orga/content/format'
 // each row with its dates, place and how many members have it in their
 // profile. A row opens the weekend (edit, attendees, beenden); "Neues
 // Wochenende" sits at the foot of the coming ones.
-definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' } })
+definePageMeta({ layout: 'tabs' })
 useHead({ title: copy.weekends.title })
 
 const store = useOrgaContentStore()

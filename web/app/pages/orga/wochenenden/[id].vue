@@ -17,7 +17,7 @@ import { dateRange } from '~/components/orga/content/format'
 // question: it stays on every profile that has it, nobody is added to it any
 // more (`is_active` false). A retired weekend offers "Wieder aktivieren"
 // instead. Both are optimistic.
-definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' } })
+definePageMeta({ layout: 'tabs' })
 
 const route = useRoute()
 const id = computed(() => String(route.params.id))

@@ -98,60 +98,40 @@ const confirming = computed(() => props.step === 'confirm')
   padding-bottom: calc(env(safe-area-inset-bottom) + var(--spacing-sm));
 }
 
-/* docs/MOTION.md, "Settle": the cards rise from below and fade in over
-   `standard` (easeOutQuint), the dim alongside; they leave over `exit`
-   (ease-in). An animation, not a transition: the dialog stays in the page until
-   it ends. Reduce Motion: a fade, no slide. */
+/* docs/MOTION.md, Sheet: the cards rise from below the screen edge over `sheet` on the
+   `sheet` curve, the scrim fades in alongside; they leave over `sheetExit` on the
+   `exit` curve. Animations, not transitions: the dialog stays in the page until
+   they end. With Reduce Motion the global rule makes them 1 ms. */
 .safety-sheet[data-state='open'] {
-  animation: safety-rise var(--duration-standard) cubic-bezier(0.22, 1, 0.36, 1);
+  animation: safety-rise var(--duration-sheet) var(--ease-sheet);
 }
 .safety-sheet[data-state='closed'] {
-  animation: safety-leave var(--duration-exit) ease-in forwards;
+  animation: safety-leave var(--duration-sheet-exit) var(--ease-exit) forwards;
 }
 .safety-overlay[data-state='open'] {
-  animation: safety-dim-in var(--duration-standard) ease-out;
+  animation: safety-scrim-in var(--duration-sheet) var(--ease-standard);
 }
 .safety-overlay[data-state='closed'] {
-  animation: safety-dim-out var(--duration-exit) ease-in forwards;
+  animation: safety-scrim-out var(--duration-sheet-exit) var(--ease-exit) forwards;
 }
 @keyframes safety-rise {
   from {
     transform: translate3d(0, 100%, 0);
-    opacity: 0;
   }
 }
 @keyframes safety-leave {
   to {
     transform: translate3d(0, 100%, 0);
-    opacity: 0;
   }
 }
-@keyframes safety-dim-in {
+@keyframes safety-scrim-in {
   from {
     opacity: 0;
   }
 }
-@keyframes safety-dim-out {
+@keyframes safety-scrim-out {
   to {
     opacity: 0;
-  }
-}
-@keyframes safety-fade-in {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes safety-fade-out {
-  to {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .safety-sheet[data-state='open'] {
-    animation-name: safety-fade-in;
-  }
-  .safety-sheet[data-state='closed'] {
-    animation-name: safety-fade-out;
   }
 }
 </style>

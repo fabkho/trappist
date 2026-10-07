@@ -13,7 +13,7 @@ import ContentUsage from '~/components/orga/content/ContentUsage.vue'
 // longer do (aufgebraucht, abgelaufen, widerrufen), kept so she sees who came
 // in with them. Each row: the code, its label (or weekend), the state and how
 // much of it is used ("3 von 20" over a thin bar). A row opens the code.
-definePageMeta({ layout: 'tabs', pageTransition: { name: 'push', mode: 'out-in' } })
+definePageMeta({ layout: 'tabs' })
 useHead({ title: copy.invites.title })
 
 const store = useOrgaContentStore()

@@ -49,15 +49,10 @@ function move(step: number) {
 </template>
 
 <style scoped>
-/* docs/MOTION.md: the chosen segment settles over `quick`; Reduce Motion, at once. */
+/* docs/MOTION.md: the chosen segment lights up over `quick`; Reduce Motion, at once. */
 .segment {
   transition:
-    background-color var(--duration-quick) ease-out,
-    color var(--duration-quick) ease-out;
-}
-@media (prefers-reduced-motion: reduce) {
-  .segment {
-    transition: none;
-  }
+    background-color var(--duration-quick) var(--ease-standard),
+    color var(--duration-quick) var(--ease-standard);
 }
 </style>

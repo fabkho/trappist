@@ -32,7 +32,7 @@ retreats. Deliberately **less glass, fewer layers, fewer effects** than betterre
    the bow. Each has exactly one job; an ornament that decorates is a bug.
 5. **Native where it counts.** Navigation, sheets, keyboards, haptics, text sizes follow the
    platform. Custom only for the map and avatars.
-6. **Calm motion.** Everything eases out; nothing bounces except a tapped avatar (docs/MOTION.md).
+6. **Calm motion.** Arrive slow, leave fast; nothing bounces outside the named exceptions (docs/MOTION.md).
 7. **Light only** for v1. Dark mode is a later milestone — tokens are named so it can be added
    without a redesign.
 
