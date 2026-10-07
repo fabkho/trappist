@@ -39,3 +39,24 @@ export function setDesignLayout(key: DesignLayout) {
 }
 
 if (typeof document !== 'undefined') document.documentElement.dataset.layout = designLayout.value
+
+/**
+ * Demo data for reviewing the design (the owner's wish): two made-up friend requests shown on
+ * Friends in layout C, from members of the seed. Only in the browser, nothing is written; the
+ * picker's "Demo" switch or `?demo=anfragen` turns it on, localStorage keeps it.
+ */
+export const DEMO_STORAGE_KEY = 'bookretreats.demoRequests'
+
+function initialDemo(): boolean {
+  if (typeof window === 'undefined') return false
+  if (new URL(window.location.href).searchParams.get('demo') === 'anfragen') localStorage.setItem(DEMO_STORAGE_KEY, '1')
+  return localStorage.getItem(DEMO_STORAGE_KEY) === '1'
+}
+
+export const demoRequests = ref(initialDemo())
+
+export function setDemoRequests(on: boolean) {
+  demoRequests.value = on
+  if (on) localStorage.setItem(DEMO_STORAGE_KEY, '1')
+  else localStorage.removeItem(DEMO_STORAGE_KEY)
+}

@@ -16,6 +16,7 @@ import CCover from '../ui/CCover.vue'
 import CAmbient from '../ui/CAmbient.vue'
 import CIcon from '../ui/CIcon.vue'
 import CEmptyState from '../ui/CEmptyState.vue'
+import { answerDemo, isDemoRequest, withDemoRequests } from '../demo'
 import { reasonsBetween, summary, type Reason, type Side } from '../../b/kit/reasons'
 
 // Friends in layout C: Libellus' Home (`pages/index.vue`). The header (CTabsLayout) carries the
@@ -74,8 +75,8 @@ const shortName = (name: string) => (name === DELETED_MEMBER_NAME ? name : (name
 
 const loading = computed(() => store.isEmpty && (store.status === 'idle' || store.status === 'loading'))
 const failed = computed(() => store.isEmpty && store.status === 'error')
-const empty = computed(() => store.isEmpty && store.status === 'ready')
-const content = computed(() => !store.isEmpty)
+const empty = computed(() => store.isEmpty && store.status === 'ready' && !incoming.value.length)
+const content = computed(() => !store.isEmpty || incoming.value.length > 0)
 
 // ------------------------------------------------------- conversations (rows)
 
@@ -141,8 +142,18 @@ const sideOf = (her: MemberProfile): Side => ({
   city: her.city,
 })
 
-const firstRequest = computed(() => store.incoming[0] ?? null)
-const restRequests = computed(() => store.incoming.slice(1))
+// The requests waiting for her, with the picker's two demo requests ahead when it is on (c/demo.ts).
+const incoming = computed(() => withDemoRequests(store.incoming))
+const firstRequest = computed(() => incoming.value[0] ?? null)
+const restRequests = computed(() => incoming.value.slice(1))
+function accept(connectionId: string) {
+  if (isDemoRequest(connectionId)) answerDemo(connectionId)
+  else void store.accept(connectionId)
+}
+function decline(connectionId: string) {
+  if (isDemoRequest(connectionId)) answerDemo(connectionId)
+  else void store.decline(connectionId)
+}
 
 const herProfile = ref<MemberProfile | null>(null)
 watch(
@@ -182,7 +193,7 @@ type Suggestion = { member: MapMember; reasons: Reason[]; book: Book | null }
 const known = computed(() => {
   const ids = new Set<string>()
   if (memberId.value) ids.add(memberId.value)
-  for (const request of store.incoming) ids.add(request.memberId)
+  for (const request of incoming.value) ids.add(request.memberId)
   for (const request of store.outgoing) ids.add(request.memberId)
   for (const conversation of store.conversations) if (conversation.memberId) ids.add(conversation.memberId)
   return ids
@@ -270,7 +281,7 @@ function alsoLine(reasons: Reason[]): { lead: string; em: string | null } {
         <section v-if="firstRequest" data-testid="inbox.incoming">
           <div class="flex h-(--size-touch) items-center justify-between">
             <h2 class="eyebrow">Wartet auf dich</h2>
-            <span class="eyebrow text-ink-faint">{{ store.incoming.length }}</span>
+            <span class="eyebrow text-ink-faint">{{ incoming.length }}</span>
           </div>
 
           <article
@@ -324,10 +335,10 @@ function alsoLine(reasons: Reason[]): { lead: string; em: string | null } {
             </div>
 
             <div class="relative mt-md flex items-center justify-end gap-sm">
-              <CButton tone="plain" size="sm" data-testid="inbox.decline" @click="store.decline(firstRequest.connectionId)">
+              <CButton tone="plain" size="sm" data-testid="inbox.decline" @click="decline(firstRequest.connectionId)">
                 {{ copy.requests.decline }}
               </CButton>
-              <CButton size="sm" data-testid="inbox.accept" @click="store.accept(firstRequest.connectionId)">
+              <CButton size="sm" data-testid="inbox.accept" @click="accept(firstRequest.connectionId)">
                 <CIcon name="check" :size="15" bold />
                 {{ copy.requests.accept }}
               </CButton>
@@ -357,10 +368,10 @@ function alsoLine(reasons: Reason[]): { lead: string; em: string | null } {
                 <span class="truncate text-caption text-ink-faint">{{ request.city }} · möchte dich kennenlernen</span>
               </span>
               <span class="flex shrink-0 items-center gap-xs">
-                <CButton tone="plain" size="sm" data-testid="inbox.decline" @click="store.decline(request.connectionId)">
+                <CButton tone="plain" size="sm" data-testid="inbox.decline" @click="decline(request.connectionId)">
                   {{ copy.requests.decline }}
                 </CButton>
-                <CButton tone="quiet" size="sm" data-testid="inbox.accept" @click="store.accept(request.connectionId)">
+                <CButton tone="quiet" size="sm" data-testid="inbox.accept" @click="accept(request.connectionId)">
                   {{ copy.requests.accept }}
                 </CButton>
               </span>
@@ -484,7 +495,7 @@ function alsoLine(reasons: Reason[]): { lead: string; em: string | null } {
                 </span>
                 <span class="min-w-0 flex-1 truncate text-body text-ink-muted">{{ copy.requests.outgoing }}</span>
                 <span class="figures shrink-0 text-caption text-ink-faint">{{ store.outgoing.length }}</span>
-                <CIcon name="chevron" :size="15" bold class="-mr-xs text-ink-ghost" :class="sentOpen && 'rotate-90'" />
+                <CIcon name="chevron" :size="15" bold class="chev -mr-xs text-ink-ghost" :class="sentOpen && 'rotate-90'" />
               </button>
             </li>
           </ul>
@@ -494,50 +505,55 @@ function alsoLine(reasons: Reason[]): { lead: string; em: string | null } {
             <span class="text-subhead text-ink-muted">{{ copy.conversations.noneText }}</span>
           </p>
 
-          <!-- The sent requests, opened: each one can be taken back here. -->
-          <ul v-if="sentOpen && store.outgoing.length" class="flex flex-col pl-ml">
-            <li
-              v-for="request in store.outgoing"
-              :key="request.connectionId"
-              class="row flex items-center gap-ms py-ms"
-              data-testid="inbox.sent"
-              :data-member-id="request.memberId"
-            >
-              <button
-                type="button"
-                class="shrink-0"
-                :aria-label="copy.requests.openSheet(request.name)"
-                data-testid="inbox.sentMember"
-                @click="openMember(request.memberId)"
-              >
-                <CAvatar :member-id="request.memberId" :name="request.name" :photo="request.avatarUrl ?? undefined" size="md" />
-              </button>
-              <span class="flex min-w-0 flex-1 flex-col">
-                <span class="truncate text-body" data-testid="inbox.sentName">{{ request.name }}</span>
-                <span class="truncate text-caption text-ink-faint">{{ request.city }}</span>
-              </span>
-              <span v-if="store.confirmingWithdraw !== request.connectionId" class="shrink-0">
-                <CButton
-                  tone="plain"
-                  size="sm"
-                  :aria-label="copy.requests.sentLabel(request.name)"
-                  data-testid="inbox.sentButton"
-                  @click="store.askWithdraw(request.connectionId)"
+          <!-- The sent requests, opened: each one can be taken back here. They unfold (the rows
+               grow from nothing, Libellus' quiet ease) and fold again; closed they are inert. -->
+          <div v-if="store.outgoing.length" class="unfold" :class="sentOpen && 'unfold--open'" :inert="!sentOpen" data-testid="inbox.sentList">
+            <div class="unfold__inner">
+              <ul class="flex flex-col pl-ml">
+                <li
+                  v-for="request in store.outgoing"
+                  :key="request.connectionId"
+                  class="row flex items-center gap-ms py-ms"
+                  data-testid="inbox.sent"
+                  :data-member-id="request.memberId"
                 >
-                  {{ copy.requests.withdraw }}
-                </CButton>
-              </span>
-              <span v-else class="flex shrink-0 items-center gap-xs" role="group" :aria-label="copy.requests.withdrawAsk">
-                <span class="text-caption text-ink-muted" data-testid="inbox.withdrawAsk">{{ copy.requests.withdrawAsk }}</span>
-                <CButton tone="plain" size="sm" data-testid="inbox.withdrawKeep" @click="store.keepRequest()">
-                  {{ copy.requests.keep }}
-                </CButton>
-                <CButton tone="danger" size="sm" data-testid="inbox.withdrawConfirm" @click="store.withdraw(request.connectionId)">
-                  {{ copy.requests.withdraw }}
-                </CButton>
-              </span>
-            </li>
-          </ul>
+                  <button
+                    type="button"
+                    class="shrink-0"
+                    :aria-label="copy.requests.openSheet(request.name)"
+                    data-testid="inbox.sentMember"
+                    @click="openMember(request.memberId)"
+                  >
+                    <CAvatar :member-id="request.memberId" :name="request.name" :photo="request.avatarUrl ?? undefined" size="md" />
+                  </button>
+                  <span class="flex min-w-0 flex-1 flex-col">
+                    <span class="truncate text-body" data-testid="inbox.sentName">{{ request.name }}</span>
+                    <span class="truncate text-caption text-ink-faint">{{ request.city }}</span>
+                  </span>
+                  <span v-if="store.confirmingWithdraw !== request.connectionId" class="shrink-0">
+                    <CButton
+                      tone="plain"
+                      size="sm"
+                      :aria-label="copy.requests.sentLabel(request.name)"
+                      data-testid="inbox.sentButton"
+                      @click="store.askWithdraw(request.connectionId)"
+                    >
+                      {{ copy.requests.withdraw }}
+                    </CButton>
+                  </span>
+                  <span v-else class="flex shrink-0 items-center gap-xs" role="group" :aria-label="copy.requests.withdrawAsk">
+                    <span class="text-caption text-ink-muted" data-testid="inbox.withdrawAsk">{{ copy.requests.withdrawAsk }}</span>
+                    <CButton tone="plain" size="sm" data-testid="inbox.withdrawKeep" @click="store.keepRequest()">
+                      {{ copy.requests.keep }}
+                    </CButton>
+                    <CButton tone="danger" size="sm" data-testid="inbox.withdrawConfirm" @click="store.withdraw(request.connectionId)">
+                      {{ copy.requests.withdraw }}
+                    </CButton>
+                  </span>
+                </li>
+              </ul>
+            </div>
+          </div>
         </section>
 
         <!-- 5 · Who she might like, each with the book that connects you, as Home's shelf. -->
@@ -658,5 +674,33 @@ function alsoLine(reasons: Reason[]): { lead: string; em: string | null } {
 
 .face > * {
   box-shadow: 0 0 0 2px var(--color-surface);
+}
+
+/* "Von dir angefragt" unfolds: the rows grow from no height to theirs and fade in; the
+   chevron turns with them. */
+.unfold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--duration-standard) var(--ease-standard),
+    opacity var(--duration-quick) var(--ease-standard);
+}
+.unfold--open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.unfold__inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.chev {
+  transition: rotate var(--duration-standard) var(--ease-standard);
+}
+@media (prefers-reduced-motion: reduce) {
+  .unfold,
+  .chev {
+    transition: none;
+  }
 }
 </style>

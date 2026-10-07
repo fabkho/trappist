@@ -6,10 +6,10 @@ import { chat } from '~/copy/chat'
 import CIcon from '../ui/CIcon.vue'
 
 // The composer in layout C: Libellus' search palette's query row (`shell/SearchOverlay.vue`) —
-// a glass capsule floating over the page where the tab bar floats, `--size-query` high, the
-// quiet controls on the lead and the field beside them. "Foto", "GIF" and "Nummer teilen" are
-// round quiet buttons in the lead, and they step aside while she writes, exactly as the
-// palette's tabs step aside for the query. Send is Libellus' one lit action: ink on the glass.
+// a glass capsule floating over the page where the tab bar floats, holding only the field and
+// send (Libellus' one lit action: ink on the glass, nothing drawn while there is nothing to send).
+// "Foto", "GIF" and "Nummer teilen" float above it as small glass pills, as Libellus floats its
+// filter chips, and stay there while she writes (the owner did not want them to step aside).
 //
 // Everything it does is `components/chat/ChatComposer.vue`'s: the same model, the same hidden
 // file input, the same five-line growth, Return sends on a desktop keyboard only, and a tap on
@@ -28,10 +28,6 @@ function picked(event: Event) {
 
 const field = ref<HTMLTextAreaElement | null>(null)
 const canSend = computed(() => text.value.trim().length > 0)
-
-/** The lead is there while there is nothing to send and nobody is typing. */
-const focused = ref(false)
-const leadShown = computed(() => !focused.value && text.value.length === 0)
 
 const MAX_LINES = 5
 
@@ -76,143 +72,110 @@ defineExpose({ focus: () => field.value?.focus() })
 </script>
 
 <template>
-  <form
-    class="capsule glass edge relative flex min-h-(--size-query) items-end gap-sm rounded-xl py-sm pr-sm pl-ms shadow-palette"
-    data-testid="chat.composer"
-    @submit.prevent="submit"
-  >
-    <!-- The lead: the three quiet ways of sending something that is not words. -->
-    <Transition name="c-lead">
-      <div v-if="leadShown" class="flex shrink-0 items-center gap-sm pb-xs">
-        <button
-          type="button"
-          class="quiet"
-          :aria-label="chat.composer.photoLabel"
-          data-testid="chat.photo"
-          @click="picker?.click()"
-        >
-          <!-- A camera on Libellus' 24 grid (its icon set has none). -->
-          <svg
-            viewBox="0 0 24 24"
-            width="17"
-            height="17"
-            fill="none"
-            stroke="currentColor"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            :style="{ strokeWidth: 'var(--stroke-icon)' }"
-            aria-hidden="true"
-          >
+  <div class="flex flex-col gap-sm">
+    <!-- The three ways of sending something that is not words, floating above the field. -->
+    <div class="flex gap-sm" data-testid="chat.actions">
+      <button type="button" class="pill glass edge" :aria-label="chat.composer.photoLabel" data-testid="chat.photo" @click="picker?.click()">
+        <!-- A camera on Libellus' 24 grid (its icon set has none). -->
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" :style="{ strokeWidth: 'var(--stroke-icon)' }" aria-hidden="true">
             <path d="M4.5 8.5h3l1.3-2h6.4l1.3 2h3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z" />
             <circle cx="12" cy="13" r="3.2" />
           </svg>
-        </button>
-        <button
-          type="button"
-          class="quiet figures text-meta font-medium"
-          :aria-label="chat.composer.gifLabel"
-          data-testid="chat.gifButton"
-          @click="emit('gif')"
-        >
-          {{ chat.composer.gif }}
-        </button>
-        <button
-          type="button"
-          class="quiet"
-          :aria-label="chat.composer.sharePhone"
-          data-testid="chat.sharePhone"
-          @click="emit('sharePhone')"
-        >
-          <!-- A handset, on the same grid. -->
-          <svg
-            viewBox="0 0 24 24"
-            width="17"
-            height="17"
-            fill="none"
-            stroke="currentColor"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            :style="{ strokeWidth: 'var(--stroke-icon)' }"
-            aria-hidden="true"
-          >
-            <path
-              d="M6.2 4.5h2.4l1.5 3.6-1.8 1.4a10.5 10.5 0 0 0 4.7 4.7l1.4-1.8 3.6 1.5v2.4a1.6 1.6 0 0 1-1.8 1.6A13.8 13.8 0 0 1 4.6 6.3a1.6 1.6 0 0 1 1.6-1.8z"
-            />
+        <span aria-hidden="true">{{ chat.composer.photo }}</span>
+      </button>
+      <button type="button" class="pill glass edge" :aria-label="chat.composer.gifLabel" data-testid="chat.gifButton" @click="emit('gif')">
+        <span class="gif" aria-hidden="true">{{ chat.composer.gif }}</span>
+      </button>
+      <button type="button" class="pill glass edge" :aria-label="chat.composer.sharePhone" data-testid="chat.sharePhone" @click="emit('sharePhone')">
+        <!-- A handset, on the same grid. -->
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" :style="{ strokeWidth: 'var(--stroke-icon)' }" aria-hidden="true">
+            <path d="M6.2 4.5h2.4l1.5 3.6-1.8 1.4a10.5 10.5 0 0 0 4.7 4.7l1.4-1.8 3.6 1.5v2.4a1.6 1.6 0 0 1-1.8 1.6A13.8 13.8 0 0 1 4.6 6.3a1.6 1.6 0 0 1 1.6-1.8z" />
           </svg>
-        </button>
-        <span class="h-ml w-(--stroke-hairline) shrink-0 self-center bg-hairline-strong" aria-hidden="true" />
-      </div>
-    </Transition>
+        <span aria-hidden="true">{{ chat.composer.sharePhone }}</span>
+      </button>
+    </div>
 
-    <input
-      ref="picker"
-      type="file"
-      :accept="PHOTO_ACCEPT"
-      class="sr-only"
-      tabindex="-1"
-      aria-hidden="true"
-      data-testid="chat.photoInput"
-      @change="picked"
-    />
-    <label for="chat-input" class="sr-only">{{ chat.composer.label }}</label>
-    <textarea
-      id="chat-input"
-      ref="field"
-      v-model="text"
-      rows="1"
-      :maxlength="MESSAGE_MAX"
-      :placeholder="chat.composer.placeholder"
-      enterkeyhint="send"
-      autocomplete="off"
-      class="field min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-sm text-body text-ink caret-accent outline-none placeholder:text-ink-faint"
-      data-testid="chat.input"
-      @focus="focused = true"
-      @blur="focused = false"
-      @keydown="onKey"
-    />
-    <button
-      type="submit"
-      class="send flex size-(--size-button-md) shrink-0 items-center justify-center rounded-pill"
-      :class="canSend ? 'bg-ink text-on-ink shadow-button' : 'bg-fill-strong text-ink-ghost'"
-      :aria-label="chat.composer.send"
-      :aria-disabled="!canSend || undefined"
-      data-testid="chat.send"
-      @pointerdown.prevent
-    >
-      <CIcon name="send" :size="18" />
-    </button>
-  </form>
+    <form class="capsule glass edge relative flex items-end gap-xs py-xs pr-xs pl-md shadow-palette" data-testid="chat.composer" @submit.prevent="submit">
+      <input
+        ref="picker"
+        type="file"
+        :accept="PHOTO_ACCEPT"
+        class="sr-only"
+        tabindex="-1"
+        aria-hidden="true"
+        data-testid="chat.photoInput"
+        @change="picked"
+      />
+      <label for="chat-input" class="sr-only">{{ chat.composer.label }}</label>
+      <textarea
+        id="chat-input"
+        ref="field"
+        v-model="text"
+        rows="1"
+        :maxlength="MESSAGE_MAX"
+        :placeholder="chat.composer.placeholder"
+        enterkeyhint="send"
+        autocomplete="off"
+        class="field min-w-0 flex-1 resize-none overflow-hidden bg-transparent text-body text-ink caret-accent outline-none placeholder:text-ink-faint"
+        data-testid="chat.input"
+        @keydown="onKey"
+      />
+      <button
+        type="submit"
+        class="send flex size-(--size-button-md) shrink-0 items-center justify-center rounded-pill"
+        :class="canSend ? 'bg-ink text-on-ink shadow-button' : 'text-ink-ghost'"
+        :aria-label="chat.composer.send"
+        :aria-disabled="!canSend || undefined"
+        data-testid="chat.send"
+        @pointerdown.prevent
+      >
+        <CIcon name="send" :size="18" />
+      </button>
+    </form>
+  </div>
 </template>
 
 <style scoped>
-/* The glass is the page's chrome, not a card: it blurs what scrolls under it. */
+/* The glass is the page's chrome, not a card: it blurs what scrolls under it. A pill while it
+   holds one line, rounder corners than a card once it grows. */
 .capsule {
+  min-height: 52px;
+  border-radius: 26px;
   background-color: var(--color-glass);
 }
 
-/* A quiet round control, 32 drawn, the finger's 44 around it (Libellus' palette does the same). */
-.quiet {
+/* A floating action: Libellus' filter chip on glass, 34 drawn, the finger's 44 around it. */
+.pill {
   position: relative;
-  display: flex;
-  width: var(--size-button-sm);
-  height: var(--size-button-sm);
-  flex-shrink: 0;
+  display: inline-flex;
+  height: 34px;
   align-items: center;
-  justify-content: center;
+  gap: 6px;
+  padding: 0 var(--spacing-ms);
   border: 0;
   border-radius: var(--radius-pill);
-  background: var(--color-fill);
+  background-color: var(--color-glass);
+  box-shadow: var(--shadow-button);
   color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  line-height: 1;
+  white-space: nowrap;
 }
-.quiet::after {
+.pill::after {
   position: absolute;
-  inset: -6px;
+  inset: -5px 0;
   content: '';
 }
-.quiet:active {
-  background: var(--color-fill-strong);
+.pill:active {
+  color: var(--color-ink);
 }
-.quiet:focus-visible,
+.gif {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+.pill:focus-visible,
 .send:focus-visible {
   outline: var(--stroke-focus) solid var(--color-accent);
   outline-offset: 2px;
@@ -224,31 +187,9 @@ defineExpose({ focus: () => field.value?.focus() })
     color var(--duration-quick) var(--ease-standard);
 }
 
+/* Centred on the send button while it holds one line (as high as the button). */
 .field {
+  padding-block: calc((var(--size-button-md) - var(--text-body--line-height)) / 2);
   line-height: var(--text-body--line-height);
-}
-
-/* The lead steps aside while she writes (docs/MOTION.md: short, quiet). */
-.c-lead-enter-active {
-  transition:
-    opacity var(--duration-standard) var(--ease-standard),
-    translate var(--duration-standard) var(--ease-standard);
-}
-.c-lead-leave-active {
-  transition:
-    opacity var(--duration-exit) var(--ease-exit),
-    translate var(--duration-exit) var(--ease-exit);
-}
-.c-lead-enter-from,
-.c-lead-leave-to {
-  opacity: 0;
-  translate: calc(-1 * var(--spacing-sm)) 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .c-lead-enter-from,
-  .c-lead-leave-to {
-    translate: none;
-  }
 }
 </style>

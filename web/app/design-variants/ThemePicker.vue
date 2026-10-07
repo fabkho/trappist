@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { DEFAULT_VARIANT, STORAGE_KEY, designVariants } from './variants'
-import { LAYOUTS, designLayout, setDesignLayout, type DesignLayout } from './state'
+import { LAYOUTS, demoRequests, designLayout, setDemoRequests, setDesignLayout, type DesignLayout } from './state'
 
 /**
  * The dev-only design-variant switch (plugin.client.ts mounts it as an app of
@@ -78,6 +78,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
         @click="pickLayout(layout.key)"
       >
         {{ `Layout ${layout.label}` }}
+      </button>
+      <span class="dvp__sep" />
+      <button
+        type="button"
+        class="dvp__item"
+        :class="{ 'dvp__item--on': demoRequests }"
+        title="Zwei erfundene Freundschaftsanfragen auf Friends (Layout C), nur im Browser"
+        @click="setDemoRequests(!demoRequests)"
+      >
+        Demo-Anfragen
       </button>
     </template>
     <button type="button" class="dvp__toggle" :title="open ? 'Zuklappen' : 'Design-Variante wählen'" @click="open = !open">

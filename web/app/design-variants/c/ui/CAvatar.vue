@@ -29,7 +29,7 @@ const initials = computed(() => (props.memberId ? initialsAvatar(props.memberId,
 
 <template>
   <span
-    class="relative flex shrink-0 items-center justify-center overflow-hidden rounded-pill bg-fill edge figures font-medium text-ink-muted"
+    class="solid relative flex shrink-0 items-center justify-center overflow-hidden rounded-pill edge figures font-medium text-ink-muted"
     :class="SIZES[size]"
     aria-hidden="true"
   >
@@ -37,3 +37,11 @@ const initials = computed(() => (props.memberId ? initialsAvatar(props.memberId,
     <template v-else>{{ initials }}</template>
   </span>
 </template>
+
+<style scoped>
+/* The quiet fill laid on the room colour, so the ring is solid: over a cover (the suggestions'
+   face on its book) nothing shows through it. */
+.solid {
+  background: linear-gradient(var(--color-fill), var(--color-fill)), var(--color-surface);
+}
+</style>
