@@ -141,7 +141,7 @@ Flow: `web/e2e/auth.spec.ts`
 ### Tab bar and the profile gate  (web: `app/layouts/tabs.vue`, `components/shell/ShellTabBar.vue` on the layer's `UiTabBar`, `middleware/auth.global.ts`)
 Purpose: the frame of the signed-in app (Karte · Friends · Profil, · Orga for admins) and the rule that keeps Karte
 and Friends closed until the profile is complete (spec 4.1 U5, #5). The wizard (`/profil/assistent/**`) is not inside
-the frame. Layout C (port-plan step 4): Libellus' tabs layout, no avatar in a header (Profil is a tab).
+the frame. Layout C: Libellus' tabs layout, no avatar in a header (Profil is a tab).
 States: tabs open · Karte and Friends locked (profile loaded and not complete)
 Frame: one column of `maxContent` on `surface` (hairlines left and right on a wide screen). Every tab page gets the
 screen's margins (`screen`), `lg` above and the tab bar's room below; the status bar's room is the page's own (its head
@@ -254,9 +254,9 @@ Edge cases:
 - the map's own code cannot be loaded (offline before it was ever cached) → banner "Die Karte konnte nicht
   geladen werden. Bitte versuch es noch einmal." with "Erneut laden", which tries again
 - no WebGL → banner "Die Karte lässt sich in diesem Browser nicht anzeigen.", no map, no locate button
-- locked (incomplete profile): the screen behind is drawn out of focus and dimmed (a decorative picture, no
-  member is shown), with a card: lock, "Die Karte ist noch zu", "Sie öffnet sich, sobald dein Profil vollständig
-  ist. Es fehlen noch <list>." and "Profil fertig machen" → `/profil/assistent`; the list names only what is
+- locked (incomplete profile): nothing of the map is drawn (no member is shown): Libellus' empty state (`UiEmptyState`:
+  the lamp over the empty shelf, its headline in the serif) "Die Karte ist noch zu", "Sie öffnet sich, sobald dein Profil
+  vollständig ist.", then "Es fehlen noch <list>." and "Profil fertig machen" (the ink pill) → `/profil/assistent`; the list names only what is
   missing, in wizard order: "deine Angaben zu dir", "deine Lieblingsgenres", "dein erstes
   Lieblingsbuch" (joined with commas and "und"; "ein paar letzte Angaben" when every part is filled but the
   profile was never completed). Never her weekends: they come from codes and are not required
@@ -267,7 +267,8 @@ alert. The list alternative for screen readers: Friends → „Alle Mitglieder�
 - the host's marker is announced "Nina Sommer, Gastgeberin, Kassel" (name, the role, the city; M5)
 IDs: `karte.canvas`, `karte.marker` (each other member, `data-member-id`), `karte.markerMe`, `karte.cluster`
 (`data-count`), `karte.filterAll`, `karte.filter` (each weekend, `data-weekend-id`), `karte.locate`,
-`karte.empty`, `karte.error`, `karte.retry`, `karte.attribution`; locked: `locked.karte`, `locked.missing`,
+`karte.empty` (the card of the alone state; its `UiEmptyState` is `karte.alone`: `karte.alone.emptyTitle`, `karte.alone.empty`),
+`karte.error`, `karte.retry`, `karte.attribution`; locked: `locked.karte`, `locked.emptyTitle`, `locked.empty`, `locked.missing`,
 `locked.finish`
 Native note: MapLibre Native with the same style file (resolve the `@token` colours from the generated tokens,
 Geist as a bundled font); the markers are native views (SwiftUI annotations) clustered by the same rule.
@@ -404,7 +405,7 @@ Flow: `web/e2e/sheet.spec.ts` (Verbinden → Angefragt → withdraw, Annehmen �
 Purpose: everything between members (SPEC §4.4, #15; docs/matching/decision.md): requests both ways, the
 conversations, who she might like, and everybody as a list; and the dot on the tab. The tab was the Inbox; its name is
 „Friends“, English on purpose in the German UI. The route is `/friends`; `/inbox` redirects there (see the tab bar).
-The chat itself is `/friends/<conversationId>` (its own entry). Layout C (port-plan step 4): Libellus' Home.
+The chat itself is `/friends/<conversationId>` (its own entry). Layout C: Libellus' Home.
 States: locked · loading (skeleton: a card and three rows on the `wave`) · error · empty · content (any mix of
 incoming requests, requests she sent, conversations)
 Layout, top to bottom: the head (`bar-top`): the date in mono as an eyebrow ("Mittwoch · 7. Okt.", Berlin time) over
@@ -493,9 +494,9 @@ returns meanwhile, so the optimistic state is never undone by a stale list.
   with a neutral face (the quiet fill, the outline of a person in `inkFaint`, no initials) that is not a button
   (there is no profile); the row still opens the chat, read-only. Her unread lines count like any. The tally says
   "von Gelöschtes Mitglied, <time>" (the name is not shortened to "Gelöschtes")
-- locked: as Karte, with a picture of the old inbox's tiles behind the card: "Friends ist noch zu", "Anfragen und
-  Nachrichten gibt es, sobald dein Profil vollständig ist. Es fehlen noch <list>." and "Profil fertig machen"
-  → `/profil/assistent`
+- locked: as Karte, under the date and the greeting, with the lamp at half height (hidden on a short phone):
+  "Friends ist noch zu", "Anfragen und Nachrichten gibt es, sobald dein Profil vollständig ist.", "Es fehlen noch <list>."
+  and "Profil fertig machen" → `/profil/assistent`
 - a conversation with the host (Gastgeberin): the "Gastgeberin" label after her name; the link's label reads
   "… Nina Sommer, Gastgeberin …". She is never suggested (the database leaves her out). A conversation the host opened
   without a connection (`kind = host`, "Gratulieren") is listed and opens like any other (M5); a request from her
@@ -524,8 +525,7 @@ reasons and suggestions: `web/tests/matching.test.ts`, their sentences: `web/tes
 ### Chat  (web: `app/pages/friends/[id].vue`, `components/chat/*`, `stores/chat.ts`, `stores/realtime.ts`, `copy/chat.ts`)
 Purpose: one conversation between two connected members, live (#16, spec 4.4). Opened by its id: an inbox row, or
 "Nachricht" in her profile sheet (`conversationWith(memberId)` → `/friends/<conversation id>`, the sheet closes);
-`/inbox/<id>` (older push notifications) redirects there. A pushed screen without the tab bar. Layout C (port-plan
-step 4): Libellus' chrome floating over one long page.
+`/inbox/<id>` (older push notifications) redirects there. A pushed screen without the tab bar. Layout C: Libellus' chrome floating over one long page.
 States: loading (static bubble blocks, no shimmer) · thread · unavailable · could not be loaded · offline (a line under
 the head, on top of any of them)
 Frame: the thread fills the screen and scrolls under the chrome. At the top, round glass buttons (`UiRoundButton`)
@@ -723,29 +723,28 @@ spec 4.4). Silent: the other member is never told and nothing on her side can sh
 States: the "⋯" (`member.menu` in the sheet's head corner, `chat.menu` at the right end of the chat head; absent in a
 conversation whose member left, and while the profile is not shown) · action sheet · the question before a block · the
 report sheet · the thank-you with the offer to block
-Action sheet (V4, prototype "Melden und blockieren"; layout C: `surfaceRaised` cards with the hairline edge and the
-sheet shadow over the `scrim`): two cards, margin around them, at the bottom.
-First card: the line "Beim Blockieren verschwindet ihr füreinander von der Karte, und euer Chat endet.", then
-"Blockieren" and "Melden", both text in `error`; second card: "Abbrechen". Rises over `sheet` (`sheet` curve) with the dim
-fading in, leaves over `sheetExit` (`exit` curve); Reduce Motion: at once. Esc, a tap on the dim, "Abbrechen" → closes, nothing happened.
+Action sheet (layout C): a `UiSheet` titled "Mehr zu <Vorname>": Abbrechen at the left; the line "Beim Blockieren verschwindet
+ihr füreinander von der Karte, und euer Chat endet." (`inkMuted`), then a `UiRowGroup` with "Blockieren" (ban icon) and
+"Melden" (flag icon), both in `error`. It rises over the profile sheet (which sits just under the layer's sheets). Abbrechen, a tap on
+the scrim, Esc, a swipe down and the system Back → closes, nothing happened. Motion: the layer's sheet.
 Actions → result:
-- "Blockieren" → the first card becomes the question: "<Vorname> blockieren?", "Wenn du <Vorname> blockierst, verschwindet
-  ihr füreinander von der Karte, und euer Chat endet. <Vorname> erfährt es nicht. Du kannst es jederzeit in den Einstellungen
-  rückgängig machen." (the question in the serif, `headline`), then, as Libellus' confirmation, "Blockieren" (danger pill)
-and "Abbrechen" (quiet pill) under it. A block is never one tap.
+- "Blockieren" → the question rises over the menu (`UiConfirm`, a card at the bottom over its own scrim): "<Vorname> blockieren?" in the
+  serif, "Wenn du <Vorname> blockierst, verschwindet ihr füreinander von der Karte, und euer Chat endet. <Vorname> erfährt es nicht.
+  Du kannst es jederzeit in den Einstellungen rückgängig machen.", then "Blockieren" (danger) and "Abbrechen" (quiet) under it.
+  A block is never one tap. Abbrechen closes both.
 - "Blockieren" (confirmed) → optimistic: the sheet closes, she is gone from the map and the inbox (conversation, requests
   both ways, the counts of the tab dot) before the database answers. From the profile sheet: `?mitglied` goes (a sheet
   opened over a chat of hers leaves the chat as well). From the chat: `/friends`. Then the map and Friends are read again.
-  Refused or offline → everything is back, the sheet reopens at the question with the sentence in a banner
+  Refused or offline → everything is back, the question stands open with the sentence under its text
   ("Dieses Mitglied gibt es nicht mehr." / the offline sentence), and the place she was in is restored.
-- "Melden" → the report sheet (a bottom sheet on `surfaceSheet`, grabber, drag to close; its titles in the serif): "<Vorname> melden", "Deine Meldung sieht nur die
+- "Melden" → the report sheet (a `UiSheet`: Abbrechen · "<Vorname> melden" · "Melden" in the title row): "Deine Meldung sieht nur die
   Organisatorin. <Vorname> erfährt nichts davon.", "Worum geht es?" with five chips, one chosen at a time (radio):
   `belaestigung` Belästigung · `spam` Spam oder Werbung · `unangemessen` Unangemessene Inhalte · `fake` Falsches Profil ·
   `sonstiges` Etwas anderes (the reasons as `UiPill`s, radio; the heading a mono eyebrow); "Möchtest du etwas ergänzen?
   (freiwillig)" – a note in the layer's text area (her words in the serif italic), at most 1000 characters (the field
-  stops there), counter "n / 1000" in mono under it; "Melden" (the ink pill; `aria-busy` while it is sent), "Abbrechen" (plain).
+  stops there), counter "n / 1000" in mono under it. "Melden" in the title row is the action (disabled while it is sent).
 - "Melden" without a reason → "Bitte wähle einen Grund aus." under the chips, nothing sent.
-- sent → the same sheet turns into the thank-you: "Danke, dass du es uns sagst.", "Die Organisatorin schaut sich deine
+- sent → the same sheet turns into the thank-you (title "Danke", the action "Fertig" closes it, no Cancel): "Danke, dass du es uns sagst.", "Die Organisatorin schaut sich deine
   Meldung an.", a raised card "Auch blockieren?" – "Dann verschwindet ihr füreinander von der Karte, und euer Chat endet.
   <Vorname> erfährt es nicht." – with "Blockieren" (destructive, this is the block's confirmation: it blocks as above), and
   "Nicht jetzt" → closes; reported, not blocked.
@@ -756,11 +755,11 @@ and "Abbrechen" (quiet pill) under it. A block is never one tap.
 Edge cases: nobody can see from the app that she was blocked or reported: the blocked member's inbox loses the
 conversation, her sheet of the blocker reads "Dieses Profil ist gerade nicht zu sehen.", a chat she still had open refuses a
 message with "Dieses Gespräch ist gerade nicht verfügbar." (the same as for a member who left) · a conversation whose member
-deleted her account has no "⋯" (read-only, `departed`) · the sheets are `modal` layers above the profile sheet.
-IDs: `member.menu`, `chat.menu`, `safety.sheet` (`data-step`: `menu` | `confirm`), `safety.explain`, `safety.block`,
-`safety.report`, `safety.cancel`, `safety.confirm`, `safety.confirmText`, `safety.confirmCancel`, `safety.confirmBlock`,
-`safety.error`, `safety.reportSheet` (`data-step`: `report` | `thanks`), `safety.reason.<key>`, `safety.reasonError`,
-`safety.note`, `safety.noteCount`, `safety.submit`, `safety.reportCancel`, `safety.thanks`, `safety.offerText`,
+deleted her account has no "⋯" (read-only, `departed`) · the sheets are modal layers above the profile sheet (the layer's `UiSheet` and `UiConfirm`).
+IDs: `member.menu`, `chat.menu`, `safety.sheet` (+ `.cancel`), `safety.explain`, `safety.block`, `safety.report`,
+`safety.confirm` (the question: `.title`, `.text`, `.error`, `.confirm`, `.cancel`), `safety.reportSheet` (+ `.cancel`,
+`.action` — "Melden", or "Fertig" after it; the body carries `data-step`: `report` | `thanks`), `safety.reason.<key>`,
+`safety.reasonError`, `safety.note`, `safety.noteCount`, `safety.error`, `safety.thanks`, `safety.offerText`,
 `safety.offerBlock`, `safety.later`
 Flow: `web/e2e/safety.spec.ts` (block from the chat, report with its conversation); the optimistic block, a refusal, a report's reason: `web/tests/safety-store.test.ts`, `web/tests/safety.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
@@ -878,7 +877,7 @@ Benachrichtigungen:
   | `loading` | a placeholder in the loading wave | — |
   | `install` (iPhone/iPad, not opened from the home screen) | "Auf dem iPhone geht das nur in der App vom Home-Bildschirm." and under it "Öffne Bookretreats in Safari, tippe auf „Teilen“ und dann auf „Zum Home-Bildschirm“. In der App schaltest du Benachrichtigungen dann hier ein." | — |
   | `unsupported` | "Dieser Browser kann keine Benachrichtigungen empfangen." | — |
-  | `off` | "Erfahre gleich, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn die App zu ist." | "Einschalten" → the browser asks (only ever from this tap or the Inbox card) → `on`, or `blocked` on a "no" |
+  | `off` | "Erfahre gleich, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn die App zu ist." | "Einschalten" → the browser asks (only ever from this tap or the Friends card) → `on`, or `blocked` on a "no" |
   | `blocked` (the browser's permission is "denied") | "Benachrichtigungen sind für Bookretreats in den Einstellungen ausgeschaltet." and under it, on an iPhone/iPad "Erlauben kannst du sie wieder in den Einstellungen deines iPhones unter „Mitteilungen“ › „Bookretreats“.", elsewhere "Erlauben kannst du sie wieder in den Einstellungen deines Browsers: Tippe auf das Symbol links neben der Adresse und dann auf „Berechtigungen“ › „Benachrichtigungen“." | — |
   | `on` (subscribed, for her, on this device) | "Benachrichtigungen sind an." | "Ausschalten" → the subscription is deleted (database and browser) → `off` |
   A failure (no connection, no service worker yet: "Benachrichtigungen gehen erst, wenn die App einmal ganz geladen ist.
@@ -1163,7 +1162,7 @@ profile — her face (`xl`; greyed when banned), her name in the serif (an addre
   E-Mail-Adresse. Lässt sich jederzeit aufheben."
 The ban question (Libellus' `UiConfirm`, a card at the bottom over the scrim, like the block question): "<Vorname>
 sperren?" in the serif, "Ihr Konto wird gesperrt: <Vorname> kann sich nicht mehr anmelden und verschwindet von der
-Karte und aus allen Inboxen. Ihre Daten bleiben erhalten.", "Ihre Adresse <address> wird für neue Anmeldungen
+Karte und aus den Friends der anderen. Ihre Daten bleiben erhalten.", "Ihre Adresse <address> wird für neue Anmeldungen
 blockiert.", "Du kannst die Sperre jederzeit aufheben." (`inkFaint`), and in UiConfirm's default slot the layer's
 field `UiField` "Grund (freiwillig)" (hint "Nur die Orga sieht ihn. Höchstens 500 Zeichen."); then "Sperren" (`error`,
 busy while sent) and "Abbrechen" (quiet) under it. Esc, the scrim, the system Back or "Abbrechen" close it. "Sperren"
@@ -1867,7 +1866,7 @@ Flow: `web/e2e/orga-content.spec.ts` (the QR's path is compared with `uqr`'s enc
 ### Gastgeberin label  (web: `components/member/MemberHostBadge.vue`)
 Purpose: members see who the host is (SPEC.md §3), wherever they see her: the profile sheet's head, the chat's
 head, the inbox's conversation and request tiles, the map marker's label ("Nina Sommer, Gastgeberin, Kassel").
-A small pill "Gastgeberin" (`accentSoft`, `onAccentSoft`, Poppins overline, semibold), from `isHost`. Only she
+A small pill "Gastgeberin" (`accentSoft`, `onAccentSoft`, the `overline` size, semibold), from `isHost`. Only she
 congratulates and writes to members without a connection; her messages come from her own name and photo.
 IDs: `member.hostBadge`
 Flow: `web/e2e/orga-content.spec.ts`
@@ -1881,3 +1880,27 @@ Deviations from the prototype (`fabkho/proto-orga`), on purpose:
 - The QR link is `/sign-in?code=…` (the data layer's `inviteLink`), not `/?code=…`; no "Neu würfeln" (the database
   makes the readable code when the field is left empty).
 - "Neuer Code" is a pushed page, not a sheet, so the flow has an address and a back chevron.
+
+## Leftovers for polish
+
+What the port left on purpose, for the polish rounds (port plan, "After the port"). None of it is wrong; all of it
+looks like the earlier system more than like layout C:
+
+- **Chat bubbles** (`ChatMessage`): the other's bubble on `surfaceLow`, a photo's on `surfaceHigh`, hairlines in `outline`,
+  `rounded-bubble` (22), type `text-label`. Layout C's own bubble is a design to make.
+- **Phone card** (`ChatPhoneCard`): a card with an `outline` edge, `p-card`, `shadow-card` (the one legacy
+  shadow, `main.css`), `text-label`, `text-on-accent-soft`.
+- **Gastgeberin pill** (`MemberHostBadge`) and the map's cluster count (`MapPin`): `accentSoft` with `onAccentSoft` text
+  (ink on Papier, navy on Blau) and the `overline` size.
+- **Map style** (`assets/map/style.json`, `components/map/style.ts`): roads, borders and towns still use `surfaceHigh`,
+  `surfaceContainer` and `outline`; they are the map's own colours, mapped per theme.
+- **Orga invite code** (Einladungen): `text-display`, `tracking-overline` and the `avatar-sm/lg` sizes as plain lengths.
+- **Connect pill** (`MemberConnect`) is set in `text-label`.
+- **Initials fills.** `initialsAvatar` still returns a `fill` (`avatar1`…`avatar6`, six warm colours, hashed from the id)
+  and the tokens exist, but no screen draws them since the map's faces moved to `MemberAvatar` (the owner: layout C has
+  no coloured faces). Remove the rule from the data layer, its tests and the tokens when that is final.
+- **Member sheet** stays on vaul (two detents, a fixed footer); everything else sheet-like is `UiSheet`.
+- **Tokens still mapped from the earlier system** (`design/tokens.json`, marked "Legacy"): `surfaceLow`, `surfaceContainer`,
+  `surfaceHigh`, `outline`, `onAccent`, `onAccentSoft`, `space.card`, `radius.bubble`, `size.rowMin`, `size.field`,
+  `size.avatarSm/Lg/Xl`, `letterSpacing.display/overline/normal`, `text.display/label/heading/overline`,
+  `duration.caret`. `heading` and `display` are also read by the iOS app's type scale.

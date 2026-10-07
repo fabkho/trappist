@@ -63,6 +63,29 @@ pull request (5 → 11 or 13). If that ever changes (a bigger free pool, a cheap
 answered by the flows themselves, so the edge runtime stays off). Run `pnpm e2e` before merging a change to a critical journey, and
 `workflow_dispatch` is the place to try a CI job first.
 
+### The first e2e run of a checkout
+
+Until the end of the port, the first full `pnpm e2e` of a fresh worktree failed two to five flows (a sign-in that
+did not reach `/verify` in 5 s, an element that never became `ready`, no book suggestions, a chat that did not
+go live) and an immediate second run passed 47 of 47. Not the stack: the Auth server answered every request in
+under 1.2 s (p99 0.5 s), the only 429s were the per-address mail interval (`max_frequency`, the flows wait it
+out), Edge Functions are stubbed in the browser, and a cold start of Postgres or Auth was not in the logs.
+
+The cause was the dev server. A fresh worktree has no Vite cache (`node_modules/.cache/vite`), and Vite finds a
+dependency when the first page importing it loads: `vaul-vue` and `thumbhash` with the first member sheet, `uqr`
+with the Orga's invite page, `@supabase/supabase-js` with the first page at all. Each find re-optimises and
+invalidates the dependency hash of everything already served, so a page being opened at that moment fails to
+import its chunk ("Importing a module script failed") and the flow in its first steps times out. Nine workers
+start flows in the first seconds, so one is always in the way, and which one is luck. The second run finds the
+cache and nothing is discovered. `nuxi generate` had nothing to do with it except that a fresh worktree is where
+it was run first.
+
+The fix is in `web/nuxt.config.ts`: every package the app imports is in `vite.optimizeDeps.include`, so they are
+bundled at server start and nothing is found later (a cold-cache run now logs one optimisation, at start, and
+none during the flows). `web/tests/vite-deps.test.ts` fails when the app imports a package that is not in the
+list. If a first run on a new checkout ever fails again, look for `dependencies optimized` in the dev server's
+output (`stdout: 'pipe'` in `e2e/support/server.ts`) after the first flow has started.
+
 ## Keep Supabase awake
 
 `.github/workflows/keepalive.yml` reads one row from the hosted database every 3 days (`17 6 */3 * *`, 06:17 UTC),

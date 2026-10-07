@@ -1,297 +1,284 @@
-# Trappist — Design Guideline
+# Bookretreats — Design Guideline
 
-> Cool paper, navy ink, one periwinkle accent. A printed invitation, not an interface.
-> People are the hero.
+> Warm paper, ink, one accent. A printed invitation, not an interface. People are the hero.
 
-The design is **V4 "Feinschliff"**, chosen out of the playground on the `proto/design-playground`
-branch (`/prototype-c?v=v4`, `web/app/components/proto-c/`). That prototype stays the **visual
-reference** for screens this app has not built yet; this file is the rule. Where they disagree,
-this file wins.
+Bookretreats speaks **Libellus' design language** (fabkho/libellus, its `docs/DESIGN.md`): the same
+components, tokens, type and motion, in the app's own two colour themes. The design round chose
+**layout C** over four variants (decision and port plan: `docs/design-variants/` on the branch
+`fabkho/bookretreats-design`), and the app was ported to it screen by screen. This file is the rule
+for everything built after the port: what the design wants, the tokens it is made of, the
+components and when to use them. Motion has its own file, [MOTION.md](MOTION.md); what each screen
+does is [parity.md](parity.md). Where this file and `design/tokens.json` or the layer's README
+disagree, those win.
 
-Lineage: structure and rhythm from `betterreads` (iOS-native chrome, 8pt grid, squircle cards);
-palette, typography and ornaments from the bookretreats fair flyer, so the app feels like the
-retreats. Deliberately **less glass, fewer layers, fewer effects** than betterreads.
-
-> **Moving to layout C (port plan, docs/design-variants on the prototype branch).** Since step 2
-> the colours, type and shared components are Libellus' design system: `design/tokens.json` (two
-> colour themes, **Papier** — the default — and **Blau**, Bookretreats' own palette; only colours
-> change between them), Geist / Geist Mono / Newsreader instead of Poppins / Lora, and the shared
-> UI layer `web/layers/ui` (its README is the contract and the list of `Ui*` components). Screens
-> not ported yet keep their structure and wear the new colours and type through the legacy role
-> names in tokens.json. This guideline is rewritten for layout C in step 8; where it disagrees
-> with tokens.json or the layer's README, those win.
+The structure comes from Libellus (iOS-native chrome, hairlines, a floating glass tab bar, sheets);
+the feeling from the bookretreats fair flyer: the sparkle ✦, the bow, the serif of what people write.
 
 ## 1. Principles
 
-1. **Faces first.** Avatars and names are the most important pixels on every screen. Chrome recedes.
-2. **Paper, not glass.** Surfaces are matte and opaque. Exactly one element may be translucent: the
-   floating tab bar. Nothing else blurs.
-3. **One accent.** A single navy-periwinkle for primary actions. No secondary colored buttons, no
-   gradients, no colored badges beyond unread/error.
-4. **The flyer's hand, used sparingly.** Italic serif titles, ✦ list markers, the ruled field label,
-   the bow. Each has exactly one job; an ornament that decorates is a bug.
-5. **Native where it counts.** Navigation, sheets, keyboards, haptics, text sizes follow the
-   platform. Custom only for the map and avatars.
-6. **Calm motion.** Arrive slow, leave fast; nothing bounces outside the named exceptions (docs/MOTION.md).
-7. **Light only** for v1. Dark mode is a later milestone — tokens are named so it can be added
-   without a redesign.
+1. **Faces first.** Avatars and names are the most important pixels on every screen. Chrome is ink
+   and hairlines and recedes.
+2. **Hairlines, not boxes.** Edges are half-pixel rings and dividers inset under the text. Cards are
+   a slightly raised surface, rows sit in an inset group. Value shift before outline.
+3. **One accent, used sparingly.** The accent marks the one thing that is lit right now: the
+   current tab's dot, the focused field's rule, a sheet's action, a caret, a switch that is on.
+   Never decoration. The primary button is ink, not the accent.
+4. **Small, precise type.** Geist for the interface, tabular Geist Mono for figures, dates and the
+   small uppercase eyebrows, Newsreader for what people write and for titles.
+5. **Floating chrome over the content.** The tab bar is a small glass capsule; round buttons are
+   glass; sheets rise over a scrim and the page under them stays where it is. Glass is for floating
+   chrome only.
+6. **Two rooms, one design.** **Papier** (the default) and **Blau** are the same screens with two
+   sets of colour values. Nothing is designed for one theme only, and a component never asks which
+   one is on.
+7. **The flyer's hand, used sparingly.** The sparkle ✦, the bow, the italic serif name. Each has one
+   job; an ornament that decorates is a bug.
+8. **Calm motion.** Arrive slow, leave fast; nothing bounces outside the named exceptions.
+9. **Native where it counts.** Navigation, sheets, keyboards, haptics and text sizes follow the
+   platform. Custom only for the map and the faces.
 
-## 2. Color
+## 2. Color and themes
 
-The **Bookretreats** palette: cool paper, pale periwinkle, navy ink. `design/tokens.json` is the
-single source; the hex below is what it holds.
+### The layer and the tokens
 
-### Surfaces (cool off-white; hierarchy by value shift, never by border)
-| Token | Hex | Use |
-|---|---|---|
-| `surface` | `#F7F9FC` | Screen background |
-| `surfaceLowest` | `#FFFFFF` | Cards, tiles, sheets, inputs |
-| `surfaceLow` | `#F0F3F9` | Grouped list background, chips at rest |
-| `surfaceContainer` | `#E7ECF5` | Pressed state, dividers-as-bands |
-| `surfaceHigh` | `#DDE3EE` | Skeletons, disabled fills |
+The shared components live in the UI layer, `web/layers/ui` (Libellus' design system as a Nuxt
+layer): `Ui*` components, composables, utilities and the base CSS. **Its README is the contract** and
+the list of components. The layer imports nothing from the app and reads design tokens only as CSS
+variables; every change against Libellus is listed there.
 
-### Ink
-| Token | Hex | Use |
-|---|---|---|
-| `ink` | `#262A3A` | Primary text (no pure black) |
-| `inkMuted` | `#545A6C` | Secondary text, captions, section labels |
-| `inkFaint` | `#79839D` | Placeholders, tertiary, disabled labels |
-| `outline` | `#B6BDCE` | Hairlines only where a value shift is not enough |
+One source for the values, `design/tokens.json`. `node design/build.mjs` writes
+`web/app/assets/css/tokens.generated.css` (the Tailwind v4 theme) and the iOS tokens; `--check`
+(CI, `docs/CI.md`) fails when they are stale. Never edit the generated files. A value that differs
+between themes has `{ "papier": …, "blau": … }`. Tailwind's own palette, radii, shadows, type scale
+and easings are switched off: only tokens exist. No hex values or arbitrary pixels in a component:
+a missing value becomes a token.
 
-### Accent
-| Token | Hex | Use |
-|---|---|---|
-| `accent` | `#3E5081` | Primary buttons, field labels, active tab, links, own map ring |
-| `onAccent` | `#FFFFFF` | Text on accent (7.9:1) |
-| `accentSoft` | `#DCE6F2` | Selected chip fill, request tile, the callout bar's ground, the bow |
-| `onAccentSoft` | `#32384C` | Text on accentSoft |
+### Themes
 
-### Semantic and map
-| Token | Hex | Use |
-|---|---|---|
-| `success` / `successSoft` | `#4A6361` / `#CDE8E5` | Connected state, delivered ticks. Low volume |
-| `error` / `errorSoft` | `#BA1A1A` / `#FFDAD6` | Validation sentences, error banner, destructive |
-| `mapWater` | `#D5E2F2` | Water on the map; land is `surface` |
+- **Papier** is Libellus' light room and the default: warm paper, near-black ink, the lamp amber.
+- **Blau** is Bookretreats' own palette: cool paper, navy ink, the bow's periwinkle.
+- Only colours change between them, never layout. The chosen theme is the attribute
+  `html[data-theme]`; the generated CSS holds one block per theme (`[data-theme='blau']`), the
+  default sits on `:root`.
+- The choice is a setting of the device (`bookretreats.theme` in local storage, never in Supabase),
+  made in Einstellungen, applied before the first paint, and kept when the member signs out
+  (`utils/theme.ts`, framework-free, `tests/theme.test.ts`). The browser chrome and the installed
+  app's status bar follow it.
+- Decorations are theme properties: **glow and halo are 0 in both themes** (no cover lights the
+  room, no gradients, no Lichtschein), set by `--opacity-glow` / `--opacity-halo`.
 
-### Avatar fallback palette
-Six warm, desaturated fills for initials avatars, picked deterministically from the member id:
-`#D4ADA1 #E1C299 #A0BAB7 #CFC5B8 #E7BDB1 #C9B8A8` with `ink` initials. They are the one warm note
-in a cool app, on purpose: faces.
+### Colour roles
 
-Rules: no gradients, no pure black, no colored text except links and field labels in `accent` and
-errors in `error`.
+Screens name the role (`bg-surface`, `text-ink-muted`, `shadow-float`), never the value.
+
+| Role | Papier | Blau | Use |
+|---|---|---|---|
+| `surface` | `#f4f0e9` | `#f7f9fc` | The room: page background |
+| `surfaceRaised` | `#fbf9f5` | `#ffffff` | Cards, menus |
+| `surfaceSheet` | `#fbf9f5` | `#ffffff` | Bottom sheets (the member sheet too) |
+| `surfaceStage` | `#1a1714` | `#1e2232` | Behind a page that steps back under a sheet |
+| `glass` | paper 78 % | white 78 % | Floating chrome, always with backdrop blur |
+| `fill` / `fillStrong` | ink 5 % / 8.5 % | ink 5 % / 8.5 % | Grouped rows, the avatar, code cells / quiet buttons, pressed rows, placeholders |
+| `hairline` / `hairlineStrong` | ink 10 % / 17 % | ink 10 % / 17 % | Dividers and card edges / chrome edges, row dividers |
+| `ink` | `#1c1915` | `#262a3a` | Text, icons, the primary button's fill |
+| `inkMuted` | 74 % | `#545a6c` | Secondary text |
+| `inkFaint` | 62 % | `#79839d` | Meta lines, eyebrows, inactive tabs: the faintest ink for text |
+| `inkGhost` | 20 % | 20 % | Chevrons, separators, the grabber, disabled text. Never text that is read |
+| `onInk` | `#f8f5ef` | `#ffffff` | Text on an ink fill |
+| `accent` | `#b8782a` | `#3e5081` | The one accent (principle 3) |
+| `accentInk` | `#845418` | `#32384c` | The accent as small text and the focus ring: a sheet's action, a link |
+| `accentSoft` | accent 12 % | `#dce6f2` | Focus halos, the selected row, a lit card, the bow |
+| `lampLight` / `lampCone` / `lampGlow` | amber washes | pale blue washes | The lamp of an empty state, the glow behind the wordmark |
+| `success` | `#4f7a3c` | `#4a6361` | Confirmations. Low volume |
+| `error` / `errorSoft` | `#b03a20` / 10 % | `#ba1a1a` / `#ffdad6` | Errors, destructive actions / an error block's ground |
+| `scrim` | warm black 38 % | navy 38 % | Behind a sheet or a dialog |
+| `veil` | paper 55 % | paper 55 % | Over a blurred page behind floating chrome |
+| `cloth1`–`6`, `clothInk` | (themed) | | Generated covers (`UiCover`), picked by title |
+| `mapWater` | `#d9dcd6` | `#d5e2f2` | Water on the map; land is `surface` |
+
+A handful of names from the earlier system are still mapped onto this palette for the few
+components that use them (`surfaceLow`, `surfaceHigh`, `surfaceContainer`, `outline`, `onAccent`,
+`onAccentSoft`, and the `card`, `bubble`, `display`, `label` and `overline` sizes); no new code
+uses them. They are listed under "Leftovers for polish" in [parity.md](parity.md).
+
+**Faces.** A member without a photo is `UiAvatar`'s ring with her initials in mono (`MemberAvatar`,
+the one component every screen uses: `initialsAvatar` writes the two letters); with a photo, the
+photo over them. A member who deleted her account is a neutral outline of a person.
+
+Rules: no gradients, no pure black, no coloured text except `accentInk` for an action or link and
+`error` for errors.
 
 ## 3. Typography
 
-**Lora** for names, screen titles and headings — always *italic* — and for the one quoted passage,
-where it is upright. **Poppins** for everything a member operates: prose, labels, buttons, numbers.
+Families (`design/tokens.json`, latin subsets from Fontsource, only these weights are precached):
 
-| Role | Family | Size / Line | Weight | Tracking |
-|---|---|---|---|---|
-| `display` | Lora italic | 34 / 40 | 500 | −0.3 |
-| `title` | Lora italic | 24 / 32 | 500 | 0 |
-| `heading` | Lora italic | 20 / 28 | 500 | 0 |
-| `quote` | Lora upright | 17 / 26 | 400 | 0 |
-| `body` | Poppins | 17 / 24 | 400 | 0 |
-| `label` | Poppins | 15 / 20 | 500 | 0 |
-| `caption` | Poppins | 13 / 18 | 400 (600 as a section label) | 0 |
-| `overline` | Poppins | 12 / 16 | 600 | +1.6, uppercase |
+- **Geist** — the interface: prose, labels, buttons (300 large figures, 400 text, 500 titles and
+  buttons, 600 sheet titles).
+- **Geist Mono** — tabular figures, dates, counts, the small uppercase eyebrows (400, 500).
+- **Newsreader** — what people write (a bio, a book title, a name) and the titles of empty states
+  and sheets (400 and 500, upright and italic). The italic is for a member's name and the one
+  quoted passage, never for running prose or a control.
 
-- Serif only for names, titles, headings and the `quote`. Everything interactive is Poppins.
-- Sizes are tokens in rem, so they follow the browser's font-size setting. Respect Dynamic Type up
-  to 1.3×; layouts must not clip.
-- Numbers (age, counts, code cells) use tabular figures.
-- Fonts are self-hosted via Fontsource, **latin subset only**: Lora 400/400i/500/500i, Poppins
-  400/500/600. Nothing else is precached.
+Each `text-*` utility sets size, line height and tracking (and a weight where it has one). Sizes
+are in rem, so type follows the browser's text size; layouts must not clip up to 1.3×.
 
-### Field label vs. section label
-The ruled label is a form signal, and loses its meaning if it marks everything.
+| Token | Size / line | Use |
+|---|---|---|
+| `wordmark` | 54 / 54 | The wordmark on the way in (serif italic) |
+| `figure` | 44 / 44 | A large count (weight 300) |
+| `large-title` | 28 / 34 | A tab's title |
+| `title` | 24 / 27 | A title under its date |
+| `headline` | 24 / 29 | Serif: empty-state titles, a name on a profile |
+| `book-title` | 21 / 24 | A book title on a card (serif) |
+| `input` | 19 / 24 | What the member types |
+| `callout` | 17 / 22 | A list's book title (serif) |
+| `body-large` | 16 / 22 | Large buttons |
+| `body` | 15 / 20 | The default |
+| `subhead` | 14.5 / 21 | Empty-state text, medium buttons |
+| `caption` | 13 / 18 | Hints, small buttons |
+| `footnote` | 12.5 / 16 | Field labels, errors |
+| `meta` | 11 / 14 | Mono meta lines (dates, counts), initials |
+| `eyebrow` | 10.5 / 12 | Mono uppercase section labels (`eyebrow` utility) |
 
-- **Field label** (`FieldLabel`) — the question a control answers: the e-mail field, the invite code,
-  the code cells, a chip group that asks something. `overline` in `accent`, uppercase, flanked by a
-  short rule on the left and a full rule on the right. It is a real `<label for>` when it belongs to
-  one control.
-- **Section label** (`SectionLabel`) — everything else: Gespräche, Top 3, Wochenenden, Konto.
-  `caption` semibold in `inkMuted`, sentence case, no rules, no uppercase.
+Numbers (age, counts, code cells) use tabular figures (`figures`). The map's place names are Geist
+as well (the style's glyphs are the app's own font, `components/map/style.ts`).
 
 ## 4. Spacing, radius, elevation
 
-**8pt rhythm** (`4` base): `xs 4 · sm 8 · md 16 · lg 24 · xl 32 · xxl 48`. Screen margin `20`.
-Card padding `16`. List row height `56` min. Field height `52`, button height `50`.
+**Spacing** (`xxs 2 · xs 4 · sm 8 · ms 12 · inset 14 · md 16 · ml 20 · lg 24 · xl 32 · xxl 48`).
+A screen's margin is `screen` (20); rows and cards pad with `inset` (14); the least touch target is
+44 (`size-touch`), a large button 50, a row 48.
 
-**Radius**: `sm 8 · md 12 · lg 16 · xl 24 · pill 999`. Cards `lg`, tiles `xl`, inputs and code cells
-`md`, chips/buttons `pill`, sheets `xl` top corners. Continuous (squircle) corners where the
-platform supports them.
+**Radius**: `sm 8 · md 14` (grouped rows, code cells) `· lg 20` (cards) `· xl 24` (floating panels)
+`· sheet 30` (a sheet's top corners) `· pill`; covers 2.5, 3.5 and 5 by their width.
 
-**Strokes**: `hairline 0.5` for a resting edge, `focus 1.5` for a focused or wrong field, `caret 2`.
-No other line weights.
+**Strokes**: `hairline 0.5` for an edge or a divider, `rule 1` for a field's underline, `focus 2`,
+icons 1.5 (1.7 bold, the active tab).
 
-**Elevation**: two levels only.
-- Resting cards and tiles: `surfaceLowest` + a `hairline` `outline` at 50 % + `0 4 20 ink/6%`.
-- Floating chrome (tab bar, floating chips): `0 6 24 ink/10%`.
-No other shadows. No inner highlights. No borders on buttons.
+**Elevation** is the themed token shadows, tinted with the theme's ink: `raised` (a lit card),
+`cover`, `float` (floating chrome), `button` (the primary button), `palette`, `sheet`. No other
+shadows, no inner highlights beyond the token, no borders on buttons.
 
 ## 5. Chrome
 
-- **Tab bar**: floating pill, inset 16 from the edges and the safe area, `surfaceLowest` at 92 % over
-  a 12pt blur — the *only* translucent surface in the app. Three items: Karte · Inbox · Profil.
-  Active: `accent` icon and label; inactive: `inkFaint`. Unread dot in `accent` on Inbox.
-- **Navigation bar**: large title on root tabs (Lora italic), inline title with a back chevron on
-  pushed screens. Opaque `surface`, hairline on scroll only.
-- **Sheets**: native bottom sheets, grabber visible, detents `medium` and `large`. A sheet with
-  actions has a **fixed action footer**: the actions sit at the bottom of the screen (sheet width, the
-  sheet's surface, a hairline on top, the safe area below) and stand still while the sheet moves
-  between its detents underneath — pulling it up pulls the content out from behind the footer, with
-  the finger; the content is always there, right under the head, and leaves room for the footer at
-  its end. Footer and sheet come in and leave together; dragged below `medium` towards closing, the
-  footer goes down with the sheet. `medium` is no fraction of the screen: it is **header + action,
-  no content** — exactly as tall as the grabber, the head and the footer, so the first tile lies just
-  behind the footer and not even its top edge shows. The profile sheet opens at `medium` and carries
-  a **screen's `surface`**, not `surfaceLowest`, so the white tiles on it still read.
-- **Icons**: one monochrome 24pt line set, weight regular (SF Symbols on iOS, Material Symbols
-  Rounded on Android). No emoji, no second icon style.
+- **Tab bar**: `UiTabBar` (`ShellTabBar`), a floating glass capsule, Karte · Friends · Profil, and
+  Orga for admins. The active tab: ink icon at the bold stroke with the accent dot under it;
+  inactive: `inkFaint`. An accent dot on Friends when something is unread or a request waits. A
+  locked tab carries a small lock. It hides on scroll and is the same before and after a push.
+- **Pushed screens**: `UiTopBar` (round back button, optional title), then a large title. They
+  come and go with the push (MOTION.md, Push). The system Back closes the top sheet before it
+  leaves the page.
+- **Sheets**: `UiSheet` — grabber, a title row with a text Cancel at the left, the title in the
+  middle and the sheet's one action at the right in `accentInk`; swipe down, scrim, Escape and the
+  system Back close it; it rides on the keyboard. A dialog is `UiConfirm`: the question in the
+  serif, what is lost beneath it, the destructive action, Cancel. It rises over a scrim above
+  everything.
+- **The member sheet** is the exception: Bookretreats' profile sheet has two detents (`medium`:
+  header and action only; `large`) and a **fixed action footer** that stands still while the sheet
+  moves between them. It is built on vaul and sits just under the layer's sheets, so the ⋯ menu
+  and the report rise over it.
+- **Icons**: `UiIcon`, one monochrome rounded-line set on the 24 grid (Libellus' and the ones
+  Bookretreats added, listed in the layer's README). No emoji in chrome, no second icon style.
 
 ## 6. Components
 
-**Avatar** — circle, sizes `24 32 40 56 96`. Photo or initials in Lora. On the map: `40` with a 2pt
-`surfaceLowest` ring; your own marker gets an extra `accent` ring. Clusters: the same circle with the
-count on `accentSoft`.
+The kit is the layer's; read its README for props. How Bookretreats uses it:
 
-**Button** — four tones, no borders, pill.
-- Primary: `accent` fill, `onAccent` label, height 50, full width in forms.
-- Secondary: `surfaceLow` fill, `ink` label.
-- Tertiary: text only in `accent`, height 44 — the quiet actions ("Andere E-Mail", resend).
-- Destructive: text only in `error`, always isolated at the bottom of a screen.
-- States: pressed = "Andrücken": scale 0.97, 1 px down and the 8 % ink overlay (filled tones) over
-  `quick`, settling back over `standard`; held at least `quick` so a fast tap still shows (Reduce
-  Motion: the ink only); disabled = `surfaceHigh` fill / `inkFaint` label, and text-only
-  tones just go `inkFaint`. Busy replaces the label with a spinner and blocks the tap; the width does
-  not change.
+- **Button** `UiButton`: `primary` (ink, one per screen), `secondary`, `quiet`, `plain`, `danger`;
+  sizes `lg` 50, `md` 40, `sm` 32. Pressed: scale 0.97 over `instant`. Offline: "Offline",
+  disabled.
+- **Rows** `UiRowGroup` + `UiRow`: icon, label, value, chevron, in an inset group with hairline
+  dividers; `tone="danger"`; `UiSwitchRow` for a setting.
+- **Field** `UiField` / `UiTextArea`: a small label, the input-size type, one rule under it that
+  lights in the accent; the sentence about one field sits under that field. `UiCheckbox` for a
+  ticked consent, `UiPill` for a toggle or one of a choice, `UiSegmented` for a few views of one
+  list.
+- **Empty state** `UiEmptyState`: the lamp over an empty shelf (or an `art` of the app's own), a
+  serif headline, one sentence, one way forward. Never more. The locked Karte and Friends are one.
+- **Error banner** (`ErrorBanner`): a sentence that belongs to the whole form, not to one field:
+  `errorSoft` ground, centred `caption`.
+- **Code input** (`CodeInput`): six cells over **one** transparent field with
+  `autocomplete="one-time-code"`; the next cell shows a drawn caret in the accent while the field
+  has the keyboard. Six real inputs break iOS autofill and paste.
+- **Chat**: own bubbles in `accent`, the other's on a quiet fill, max width 78 %; a shared phone
+  number is a card in the thread. Timestamps on long-press only.
+- **✦ list**: every list of things a member wrote (books, genres) is led by the sparkle in the
+  accent; never numbers, never bullets.
+- **✦ on connect**: the one other place the sparkle may appear, sanctioned on its own: when a
+  connection is asked for or answered, the connect pill gives off a short burst of ✦ ("Funkeln",
+  MOTION.md) — seven when she asks, three when a yes arrives — gone within 1.5 s. Never at rest,
+  never under Reduce Motion, never on any other button.
+- **Bow**: the flyer's ornament. **Exactly two places inside the app**: on the B of the wordmark on
+  the sign-in screen, and on the profile wizard's done screen. Outside the app it belongs to the
+  brand.
+- **Brand**: the name, the icon and the wordmark; the masters and how they were chosen live in
+  [docs/brand/](brand/README.md).
+  - **Name.** The public name is **Bookretreats** (in full "Bookretreats with Nina"). "Trappist" is
+    only the repo's and the code's name (identifiers, storage keys, test ids) and never appears
+    where a member sees it: screens, titles, the manifest, mails, notifications, file names, the
+    guide. The home-screen label is "Bookretreats".
+  - **Icon** (`docs/brand/bookretreats-icon.svg`, variant 4a): the italic B in `accent` on
+    `surface`, the bow on its top left corner like a hair bow. The PNGs in `web/public/` are
+    generated from it (`node ../docs/brand/app-icons.mjs` from `web/`); never edit them by hand.
+  - **Wordmark** (`docs/brand/bookretreats-wordmark.svg`): "Bookretreats" in italic serif in `ink`,
+    the same bow on its B, "with Nina" under it. In the app (the way in: sign-in, sign-up, code)
+    the word is the SVG, drawn inline in the theme's ink with the bow in its accent-soft, and
+    "with Nina" is set as text under it, so it stays legible.
 
-**Input** — `surfaceLowest`, radius `md`, height 52, `hairline` `outline` border, 16 horizontal
-padding, the **field label** above, error text below in `caption`/`error`. Focus and error turn the
-border into `focus` weight in `accent` / `error`. No floating labels.
+## 7. Profile and Friends
 
-**Code input** — six `md` cells over **one** transparent field with `autocomplete="one-time-code"`.
-Six real inputs break iOS autofill and paste. The cell the next digit lands in shows a `caret`-wide
-bar in `accent`, and only while the field has the keyboard.
+**Profile — "Kacheln".** "Mein Profil" and the profile sheet draw the **same body** out of one
+component (`ProfileBody`); only the frame differs. In order: **Wochenenden** (the count at the right,
+the titles below), **Lieblingsgenres** (up to three, a ✦ list) and **Nicht meins** side by side,
+**Top 3** (a ✦ list of "Titel — Autorin"), **Über mich** (her own words in the serif, with the
+quotation mark). "Mein Profil" adds the head with the avatar and "Bearbeiten", and the
+Einstellungen row below. The sheet adds the grabber, the ⋯ menu and the pinned action area.
 
-**Checkbox** — the native control restyled: 22, radius `sm`, `focus`-weight `outline` border, filled
-`accent` with a white check when ticked. The whole 44-high row is the touch target.
+**Connect actions** live in the **pinned bottom area of the profile sheet**, unboxed: `Verbinden`
+(primary) → `Angefragt` (secondary, with the hint sentence, tap to withdraw via a confirm) →
+`Annehmen` / `Ablehnen` → `Nachricht`. `Verbinden`, `Angefragt` and `Nachricht` are one pill whose
+state changes with "Funkeln"; the question and the incoming pair crossfade over it.
 
-**Chip** — pill, height 44, `surfaceLow`/`inkMuted` at rest, `accentSoft`/`onAccentSoft` selected,
-`label` text. Single- and multi-select look identical.
-
-**Card** — resting elevation, `lg`, `card` padding. For grouped content and list rows; rows are
-separated by a `surfaceLow` band, not by dividers. Chevron in `inkFaint` on navigation rows.
-
-**Tile** — the Bento unit, radius `xl`: `plain` is a resting card, `accent` the `accentSoft` fill the
-requests tile uses, `quiet` a flat `surfaceLow` block. Tiles carry the Inbox and the profile.
-
-**✦ list** — every list of things a member wrote (books, genres, steps) is led by the sparkle in
-`accent`, centred in the first line box. Never numbers, never bullets.
-
-**✦ on connect** — the one other place the sparkle may appear, sanctioned on its own: when a
-connection is asked for or answered, the connect pill gives off a short burst of ✦ ("Funkeln",
-MOTION.md) in `accent` and `accentSoft` — seven when she asks, three when a yes arrives — which rise,
-settle and go out within 1.5 s and are gone from the page afterwards. Never at rest, never under
-Reduce Motion, never on any other button. Everywhere else the rule stands: ✦ leads a list, nothing
-more.
-
-**Callout** — a quoted passage. Plain `body` prose by default. **Only "Über mich"** gets the
-emphasised form: a 4pt `accent` bar, `accentSoft` ground, text in the upright serif `quote`.
-
-**Bow** — the flyer's ornament. **Exactly two places inside the app**: on the B of the wordmark on the
-sign-in screen, and on the profile wizard's done screen. Nowhere else in the app, ever. Outside the app it
-belongs to the brand (below): the app icon and the wordmark carry it, so does everything made from them
-(the link preview, the install guide's cover).
-
-**Brand** — the name, the icon and the wordmark; the masters and how they were chosen live in
-[docs/brand/](brand/README.md).
-- **Name.** The public name is **Bookretreats** (in full "Bookretreats with Nina"). "Trappist" is only the
-  repo's and the code's name (identifiers, storage keys, test ids) and never appears where a member sees
-  it: screens, titles, the manifest, mails, notifications, file names, the guide. The home-screen label is
-  "Bookretreats".
-- **Icon** (`docs/brand/bookretreats-icon.svg`, variant 4a): the Lora italic B in `accent` on `surface`,
-  the bow on its top left corner like a hair bow (`accentSoft` fill, `accent` line). The PNGs in
-  `web/public/` are generated from it (`node ../docs/brand/app-icons.mjs` from `web/`); never edit them
-  by hand. The maskable icon keeps the motif inside the central 80 % circle.
-- **Wordmark** (`docs/brand/bookretreats-wordmark.svg`): "Bookretreats" in Lora italic 500 in `ink`, the
-  same bow on its B, "with Nina" under it in the `overline` style in `accent`. Outlined, no font needed. In
-  the app (the way in: sign-in, sign-up, code) the word is the SVG, drawn inline in the theme's ink with the bow
-  in its accent-soft, and "with Nina" is set as text under it, so it stays legible.
-
-**Error banner** — a sentence that belongs to the whole form, not to one field (the request failed,
-the config is missing): `errorSoft` ground, radius `md`, centred `caption` in `ink`, above the form.
-A sentence about one field sits under that field instead.
-
-**Empty state** — a 48pt monochrome line icon, a `heading` line, one `body` sentence, optionally one
-primary action. Never more.
-
-**Chat bubble** — own: `accent` / `onAccent`, radius `bubble` with a 4pt tail corner; other:
-`surfaceLow` / `ink`. Max width 78 %. Timestamps in `caption` on long-press only.
-
-## 7. Profile and Inbox
-
-**Profile — "Kacheln" (decided).** "Mein Profil" and the profile sheet draw the **same body** out of
-one component; only the frame differs. The tiles, in order:
-
-1. **Wochenenden** — section label, the count right-aligned in `caption`/`inkFaint`, the titles below.
-2. **Lieblingsgenres** (up to three, a ✦ list) and **Nicht meins** side by side, two tiles in one row.
-3. **Top 3** — a ✦ list of "Titel — Autorin".
-4. **Über mich** — the emphasised callout, the one place the serif quote and the accent bar appear.
-
-"Mein Profil" adds the head with the avatar and "Bearbeiten", and the Einstellungen row below. The
-sheet adds the grabber, the ⋯ menu and the pinned action area.
-
-**Alternative: "A Offen".** The same content with no containers at all — hairlines and whitespace do
-the grouping. Documented and kept switchable with one prop; not the default.
-
-**Connect actions** live in the **pinned bottom area of the profile sheet**, unboxed — never as a
-card in the content. The states: `Verbinden` (primary) → `Angefragt` (secondary, with the hint
-sentence, tap to withdraw via confirm) → `Annehmen` / `Ablehnen` (primary + tertiary pair) →
-`Nachricht` (primary). `Verbinden`, `Angefragt` and `Nachricht` are one pill whose state changes
-with "Funkeln" (MOTION.md); the question and the incoming pair crossfade over it.
-
-**Inbox — Bento.** Two summary tiles at the top (what is unread, who is waiting — the second in the
-`accent` tone with the requesters' avatars stacked), then the first open request in full so it can be
-answered without a tap, then the conversations as compact tiles.
+**Friends** (the tab was the Inbox; the route is `/friends`, the test ids and the store keep the
+old name): Libellus' Home. The date in mono over the greeting, then what matters now: the first
+request as a raised card, her conversations, who she sent a request to, and "Alle Mitglieder" — the
+list alternative to the map.
 
 ## 8. Map
 
-MapLibre style tuned to the palette: land `surface`, water `mapWater`, roads off below zoom 9, labels
-in `inkMuted`, borders `outline`. No POIs. Markers are avatars only. The map runs edge to edge, up
-under the status bar. **Filter chips float at the top, over the map, no band**: each chip on its own
-`surfaceLowest` (selected: `accentSoft`) with the chrome shadow, in one row inset from the edges that
-scrolls sideways, under the safe area; no blur (the tab bar stays the only translucent surface).
-Place names never lie under a marker or under the chips: they are left out there.
+MapLibre on OpenFreeMap's tiles with a style tuned to the palette: land `surface`, water `mapWater`,
+roads off below zoom 9, labels in `inkMuted` set in Geist, borders `outline`. No POIs. Markers are
+faces only (`MemberAvatar`, 40, a 2 px `surfaceRaised` ring, her own in the accent); a cluster is
+the same circle with the count on `accentSoft`. The map runs edge to edge, up under the status bar.
+**Filter chips float at the top, over the map, no band**, in one row that scrolls sideways under
+the safe area. Place names never lie under a face or under the chips: they are left out there.
 
-## 9. Language & tone (UI copy)
+## 9. Language and tone (UI copy)
 
-- **German**, informal **du**. English secondary.
+- **German**, informal **du**. English secondary. Copy lives in `web/app/copy/`, one module per
+  area.
 - Warm, short, no exclamation marks, no emoji in system copy. Sentences, not fragments, for empty
   states and errors.
 - Verbs on buttons: "Verbinden", "Annehmen", "Ablehnen", "Nachricht", "Nummer teilen", "Speichern".
-- Never "User"; say "Mitglied". Never "Match". Weekends are "Wochenenden". The organizer is referred
-  to by name (configurable), not "Admin".
+- Never "User"; say "Mitglied". Never "Match". Weekends are "Wochenenden". The organizer is
+  referred to by name (configurable), not "Admin". The tab is "Friends" (English on purpose).
 - Errors say what happened and what to do: "Keine Verbindung. Wir versuchen es gleich noch einmal."
 
 ## 10. Accessibility
 
-- Contrast ≥ 4.5:1 for text; `inkFaint` only for placeholders and non-essential labels.
+- Contrast ≥ 4.5:1 for text in both themes; `inkFaint` is the faintest ink for text.
 - Touch targets ≥ 44×44, including the quiet text buttons.
-- Every field label is a real label; the sentence under a field is announced with it.
-- The italic serif is for headings and the one quote, never for running prose or for a control.
-- Every avatar marker has an accessibility label "Name, Stadt".
-- The map has a list alternative: Inbox → "Alle Mitglieder" for screen-reader users.
+- Every field has a real label; the sentence under a field is announced with it.
+- Every face marker has an accessibility label "Name, Stadt".
+- The map has a list alternative: Friends → "Alle Mitglieder".
+- Reduce Motion: every transition finishes at once; state still changes.
 
 ## 11. Don'ts
 
-- No glass beyond the tab bar, no gradients, no glow, no inner highlights.
-- No bow outside its two places. No ✦ as decoration (the connect burst, §6, is the one exception). No ruled label above anything that is not a
-  form question. No callout bar outside "Über mich".
-- No dashed borders, no pinstripes — those belong to the rejected "Briefpapier" variant.
-- No more than one accent color on a screen; no colored avatar rings except the own-marker ring.
-- No hex values or arbitrary pixels in a component: if a value is missing, it becomes a token.
-- No custom tab bar animations, no morphing pills, no dark mode in v1.
+- No glass beyond floating chrome, no gradients, no glow, no halo.
+- No bow outside its two places. No ✦ as decoration (the connect burst, §6, is the one exception).
+  No callout bar. No dashed borders.
+- No more than one accent on a screen; no coloured avatar rings except the own-marker ring.
+- No hex values, no arbitrary pixels, no `cubic-bezier()`, no millisecond in a component.
+- No styling per theme in a component. No dark mode (there are two light rooms).
 - No illustrations with people; use faces from the community instead.
