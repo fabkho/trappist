@@ -16,9 +16,9 @@ const profile = useProfileStore()
 
   <div v-else-if="!profile.profile && profile.status === 'error'" class="flex flex-col gap-md">
     <ErrorBanner data-testid="gate.error">{{ shell.loadFailed.banner }}</ErrorBanner>
-    <AppButton tone="secondary" data-testid="gate.retry" @click="profile.load()">
+    <UiButton tone="secondary" block data-testid="gate.retry" @click="profile.load()">
       {{ shell.loadFailed.retry }}
-    </AppButton>
+    </UiButton>
   </div>
 
   <div v-else>

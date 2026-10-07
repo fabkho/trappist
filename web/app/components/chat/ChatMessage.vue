@@ -155,7 +155,7 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
         class="rounded-bubble px-md py-sm text-body break-words whitespace-pre-wrap"
         :class="
           item.mine
-            ? 'rounded-br-(--spacing-xs) bg-accent text-on-accent'
+            ? 'rounded-br-(--spacing-xs) bg-accent text-on-ink'
             : 'rounded-bl-(--spacing-xs) bg-surface-low text-ink'
         "
         data-testid="chat.bubble"

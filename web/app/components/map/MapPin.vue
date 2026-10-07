@@ -7,11 +7,12 @@ import { DROP_OFFSET } from './drop'
 import type { MapMotion } from './motion'
 
 /**
- * One marker on the map (docs/DESIGN.md §6): a member's face, 40 with the
- * 2pt `surfaceLowest` ring, her own with the extra `accent` ring, or a cluster
- * — the same circle carrying the count on `accentSoft`. A MapLibre Marker
- * holds the element and moves it with the camera; Vue draws what is in it
- * through a Teleport, so the face is the kit's `AppAvatar`.
+ * One marker on the map (docs/DESIGN.md): a member's face, 40 with a 2 px
+ * `surfaceRaised` ring, her own in the `accent`, or a cluster — the same
+ * circle carrying the count on `accentSoft`. A MapLibre Marker holds the
+ * element and moves it with the camera; Vue draws what is in it through a
+ * Teleport, so the face is the app's `MemberAvatar` (solid: opaque where
+ * faces overlap).
  */
 const props = defineProps<{
   map: MapLibreMap
@@ -106,19 +107,17 @@ const hintId = useId()
       @click="tap"
     >
       <span ref="body" class="block" :class="breathe ? 'pin-breathe' : ''">
-        <AppAvatar
+        <span
           v-if="member"
-          :member-id="member.id"
-          :name="member.name"
-          :photo="member.avatarUrl ?? undefined"
-          size="md"
-          :ring="member.isMe ? 'accent' : 'surface'"
-          class="shadow-card"
+          class="block rounded-pill ring-2"
+          :class="member.isMe ? 'ring-accent ring-offset-2 ring-offset-surface-raised' : 'ring-surface-raised'"
           aria-hidden="true"
-        />
+        >
+          <MemberAvatar :member-id="member.id" :name="member.name" :photo="member.avatarUrl" size="md" solid />
+        </span>
         <span
           v-else
-          class="flex size-(--size-avatar-md) items-center justify-center rounded-pill bg-accent-soft text-body font-semibold text-on-accent-soft tabular-nums shadow-card ring-2 ring-surface-lowest"
+          class="flex size-(--size-cover-sm) items-center justify-center rounded-pill bg-accent-soft text-body font-semibold text-on-accent-soft tabular-nums ring-2 ring-surface-raised"
           aria-hidden="true"
         >
           {{ members?.length }}
