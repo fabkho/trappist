@@ -6,7 +6,7 @@ import ContentIcon from './ContentIcon.vue'
 // and a chevron when it leads somewhere. `to` makes the whole row a link,
 // `button` a button; with a `trail` button inside a link row the link stretches
 // over the row under it (`after:absolute`), so both stay reachable. `name` sets
-// the title in Lora italic, the way every member's name and title is set.
+// the title in the serif italic, the way every member's name and title is set.
 const props = withDefaults(
   defineProps<{
     title?: string

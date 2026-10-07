@@ -178,6 +178,7 @@ enum Tokens {
     enum LetterSpacing {
         static let display: CGFloat = -0.3
         static let overline: CGFloat = 1.6
+        static let normal: CGFloat = 0
     }
 
     enum Text {

@@ -6,6 +6,7 @@ import { themeBootScript, type ThemeColors } from './app/utils/theme'
 // same token source as the CSS: the room's surface, per theme (design/tokens.json).
 const tokens = JSON.parse(readFileSync(new URL('../design/tokens.json', import.meta.url), 'utf8'))
 const surface: ThemeColors = tokens.color.surface.$value
+if (!surface?.papier || !surface?.blau) throw new Error('design/tokens.json: color.surface needs a papier and a blau value')
 
 // The fonts asked for with the page instead of once the stylesheet is read (main.css loads them
 // all): the interface's text and titles and a member's name in the serif italic. Matched by the
@@ -108,7 +109,7 @@ export default defineNuxtConfig({
     // (`<link rel="preload" as="font" crossorigin>`) instead of after parsing the CSS.
     'build:manifest'(manifest) {
       for (const record of Object.values(manifest)) {
-        if (PRELOADED_FONTS.test(record.file.split('/').pop() ?? '')) {
+        if (PRELOADED_FONTS.test(record.file?.split('/').pop() ?? '')) {
           record.preload = true
           record.resourceType = 'font'
           record.mimeType = 'font/woff2'

@@ -117,6 +117,7 @@
   --font-weight-semibold: 600;
   --tracking-display: -0.3px;
   --tracking-overline: 1.6px;
+  --tracking-normal: 0px;
   --text-wordmark: 3.375rem;
   --text-wordmark--line-height: 3.375rem;
   --text-wordmark--letter-spacing: -0.02em;

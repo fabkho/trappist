@@ -7,7 +7,7 @@ import { useChatStore, type ChatItem } from '~/stores/chat'
 
 // One conversation (#16, #17; prototype "Inbox · Chat"; docs/parity.md, Chat).
 // A pushed screen without the tab bar: the inline head (back, her face, her
-// name in Lora italic — both open her profile sheet via `?mitglied=`), the
+// name in the serif italic — both open her profile sheet via `?mitglied=`), the
 // offline line when there is no connection, the thread with the newest at the
 // bottom, and the composer. Everything it shows and does is the chat store's.
 //

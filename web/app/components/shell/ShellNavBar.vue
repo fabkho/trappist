@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// docs/DESIGN.md §5: a large Lora title on a root tab, an inline title with a
+// docs/DESIGN.md §5: a large serif title on a root tab, an inline title with a
 // back chevron on a pushed screen. Opaque; it scrolls away with the page.
 defineProps<{ title: string; backTo?: string; backLabel?: string }>()
 </script>

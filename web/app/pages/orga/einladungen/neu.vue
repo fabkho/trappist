@@ -139,7 +139,7 @@ const stepClass =
         autocorrect="off"
         autocomplete="off"
         spellcheck="false"
-        class="font-semibold tracking-overline uppercase placeholder:font-normal placeholder:tracking-normal placeholder:normal-case"
+        class="font-semibold tracking-overline uppercase placeholder:font-regular placeholder:tracking-normal placeholder:normal-case"
         data-testid="inviteNew.code"
       />
 
