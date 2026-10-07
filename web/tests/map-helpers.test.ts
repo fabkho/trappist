@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { CLUSTER_RADIUS, clusterPoints, expansionZoom, type ClusterPoint } from '@/components/map/cluster'
 import { DROP_MAX, dropDelays, springEasing } from '@/components/map/drop'
 import { GERMANY, MAX_BOUNDS, mercator, unmercator, worldSize } from '@/components/map/geo'
+import { OBSTACLE_SIZE, obstacleData, shelterGrid } from '@/components/map/obstacles'
 import { MAP_FONTS, MAP_TOKENS, themeStyle, tokenRefs, type MapColors } from '@/components/map/style'
 import { isLonely, membersFor, orderWeekends, restoreFilter } from '@/components/map/weekends'
 import type { MapMember } from '@/data/members'
@@ -254,5 +255,50 @@ describe('the map style', () => {
     expect(() => themeStyle({ paint: { x: '@hotPink' } }, colors, { 'Poppins Regular': '', 'Poppins Medium': '' })).toThrow(
       /unknown token: @hotPink/,
     )
+  })
+})
+
+// ------------------------------------------------------------ obstacles
+
+/**
+ * Place names never lie under a face (docs/DESIGN.md §8): every face and cluster, and the strip of
+ * chips over the top, stand on the map as invisible obstacles that MapLibre places labels around
+ * (components/map/obstacles.ts). That MapLibre then drops a name is the library's; what is ours
+ * is where the obstacles are.
+ */
+describe('the obstacles under the faces', () => {
+  it('is one point per marker, at the marker\'s place, and none for none', () => {
+    const points: [number, number][] = [
+      [12.3731, 51.3397],
+      [9.9937, 53.5511],
+    ]
+    const data = obstacleData(points)
+    expect(data.features.map((f) => f.geometry.coordinates)).toEqual(points)
+    expect(data.features.every((f) => f.geometry.type === 'Point')).toBe(true)
+    expect(obstacleData([]).features).toEqual([])
+  })
+
+  it('covers the strip of chips edge to edge with squares the size of a marker', () => {
+    const width = 393
+    const height = 56
+    const grid = shelterGrid(width, height)
+    const half = OBSTACLE_SIZE / 2
+    const cols = Math.ceil(width / OBSTACLE_SIZE)
+    const rows = Math.ceil(height / OBSTACLE_SIZE)
+    expect(grid).toHaveLength(cols * rows)
+    // Flush with the left and right edge, and the last row ends exactly at the bottom of the strip.
+    expect(Math.min(...grid.map((p) => p.x))).toBe(half)
+    expect(Math.max(...grid.map((p) => p.x))).toBe(width - half)
+    expect(Math.max(...grid.map((p) => p.y))).toBe(height - half)
+    // No gap wider than one square: nothing can slip between two obstacles.
+    const xs = [...new Set(grid.map((p) => p.x))].sort((a, b) => a - b)
+    for (let i = 1; i < xs.length; i++) expect(xs[i]! - xs[i - 1]!).toBeLessThanOrEqual(OBSTACLE_SIZE)
+  })
+
+  it('puts a single square in the middle of a narrow strip, and nothing under no strip', () => {
+    expect(shelterGrid(30, 30)).toEqual([{ x: 15, y: 30 - OBSTACLE_SIZE / 2 }])
+    expect(shelterGrid(0, 56)).toEqual([])
+    expect(shelterGrid(393, 0)).toEqual([])
+    expect(shelterGrid(-1, -1)).toEqual([])
   })
 })

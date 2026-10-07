@@ -257,6 +257,32 @@ describe('the Orga', () => {
     expect(one.invite?.code).toMatch(/^VITEST/)
   })
 
+  it('narrows the member list by banned, not finished and Orga, and finds one by name', async () => {
+    const unfinished = await signUpMember('Uta Unfertig')
+    const banned = await signUpMember('Bente Gesperrt')
+    await completeMember(banned)
+    expect(await admin.ban(banned.id, 'Test der Liste')).toEqual({ error: null })
+
+    const ids = async (filter: 'all' | 'banned' | 'incomplete' | 'admin', search: string | null = null) =>
+      ((await admin.members({ filter, search })).data ?? []).map((m) => m.id)
+
+    expect(await ids('banned')).toContain(banned.id)
+    expect(await ids('banned')).not.toContain(unfinished.id)
+    expect(await ids('incomplete')).toContain(unfinished.id)
+    expect(await ids('incomplete')).not.toContain(banned.id)
+    expect(await ids('admin')).toContain(orga.id)
+    expect(await ids('admin')).not.toContain(unfinished.id)
+
+    // A search narrows within a filter, and by name.
+    expect(await ids('all', 'Uta Unfertig')).toEqual([unfinished.id])
+    expect(await ids('incomplete', 'Bente Gesperrt')).toEqual([])
+    expect((await admin.members({ filter: 'incomplete', search: 'Uta Unfertig' })).data![0]).toMatchObject({
+      completed: false,
+      banned: false,
+      role: 'member',
+    })
+  })
+
   it('reads a report without its chat and resolves it', async () => {
     const conversation = await connectMembers(ida, berit)
     await createChat(berit.client).send(conversation, 'Etwas Privates', newClientId())

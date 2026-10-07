@@ -191,6 +191,27 @@ describe('searching through Geoapify (with a key)', () => {
     expect(providers).toEqual(['geoapify'])
   })
 
+  it('says the search is unavailable when Geoapify fails, and never asks Photon (the privacy policy names Geoapify alone)', async () => {
+    const unavailable = 'Die Ortssuche antwortet gerade nicht. Bitte versuch es gleich noch einmal.'
+    for (const status of [429, 500]) {
+      const { fetchImpl, calls } = stubFetch({ message: 'daily limit' }, { status })
+      const providers: string[] = []
+      expect(await searchCities('Freibu', fetchImpl, { geoapifyKey: 'test-key', onProvider: (p) => providers.push(p) })).toEqual({
+        data: null,
+        error: unavailable,
+      })
+      // One call, to Geoapify; Photon was not tried.
+      expect(calls).toHaveLength(1)
+      expect(calls[0]).toContain(GEOAPIFY_URL)
+      expect(calls.some((url) => url.startsWith(PHOTON_URL))).toBe(false)
+      expect(providers).toEqual([])
+    }
+    const offline = (async () => {
+      throw new TypeError('fetch failed')
+    }) as typeof fetch
+    expect(await searchCities('Freibu', offline, { geoapifyKey: 'test-key' })).toEqual({ data: null, error: unavailable })
+  })
+
   it('names the county only for namesakes in one state, and no region for a city-state', () => {
     expect(
       parseGeoapify({

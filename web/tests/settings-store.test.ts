@@ -1,0 +1,105 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createNotificationPrefs } from '@/data/notifications'
+import { useSessionStore } from '@/stores/session'
+import { useSettingsStore } from '@/stores/settings'
+import { signUpMember, type Member } from './support/member'
+import { closeApp, launchApp, newDevice } from './support/nuxt'
+import { sql } from './support/stack'
+
+/**
+ * A switch in Einstellungen is optimistic (stores/settings.ts): it flips at once,
+ * and when the database does not take it, it goes back to where the database has
+ * it and says so. The refusal is made by the phone losing its connection: the
+ * client's calls fail the way a dropped request does.
+ */
+
+/** The store, with `member` signed in and every call to the backend failing from now on if `offline`. */
+function settingsFor(member: Member) {
+  launchApp(newDevice(), { backend: member.client })
+  useSessionStore().user = { id: member.id } as never
+  return useSettingsStore()
+}
+
+const offline = (member: Member) => {
+  const refused = { data: null, error: { message: 'TypeError: Failed to fetch', details: '', hint: '', code: '' } }
+  // What `rpc()` hands back: awaitable, and with `.single()` for the calls that ask for one row.
+  const call = { single: async () => refused, then: (resolve: (value: typeof refused) => unknown) => resolve(refused) }
+  return vi.spyOn(member.client, 'rpc').mockReturnValue(call as never)
+}
+
+describe('a notification switch', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    closeApp()
+  })
+
+  it('flips at once, and stays flipped once the database has it', async () => {
+    const ida = await signUpMember('Ida Schalter')
+    const settings = settingsFor(ida)
+    await settings.loadPrefs()
+    expect(settings.prefs).toMatchObject({ requests: true, messages: true, accepts: true })
+
+    const saving = settings.setPref('messages', false)
+    expect(settings.prefs?.messages).toBe(false)
+    await saving
+    expect(settings.prefFailed).toBeNull()
+    expect((await createNotificationPrefs(ida.client).get()).data).toMatchObject({ messages: false, requests: true })
+  })
+
+  it('that cannot be saved goes back, and says which one', async () => {
+    const ida = await signUpMember('Ida Offline')
+    const settings = settingsFor(ida)
+    await settings.loadPrefs()
+
+    offline(ida)
+    const saving = settings.setPref('requests', false)
+    expect(settings.prefs?.requests).toBe(false)
+    await saving
+    expect(settings.prefs?.requests).toBe(true)
+    expect(settings.prefFailed).toBe('requests')
+
+    // The database never heard of it.
+    vi.restoreAllMocks()
+    expect((await createNotificationPrefs(ida.client).get()).data).toMatchObject({ requests: true })
+  })
+})
+
+describe('"Für Mitglieder sichtbar"', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    closeApp()
+  })
+
+  const makeAdmin = (m: Member) => sql(`update public.accounts set role = 'admin' where id = $1`, [m.id])
+
+  it('that cannot be saved goes back with its sentence, and the database still shows her', async () => {
+    const fabi = await signUpMember('Fabi Sichtbar')
+    await makeAdmin(fabi)
+    const settings = settingsFor(fabi)
+    await settings.loadHidden()
+    expect(settings.hidden).toBe(false)
+
+    offline(fabi)
+    const saving = settings.setVisible(false)
+    expect(settings.hidden).toBe(true)
+    await saving
+    expect(settings.hidden).toBe(false)
+    expect(settings.hiddenError).toBe('Keine Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist.')
+
+    const [row] = await sql<{ hidden: boolean }>('select hidden from public.accounts where id = $1', [fabi.id])
+    expect(row.hidden).toBe(false)
+  })
+
+  it('hides and shows her again when the database takes it', async () => {
+    const fabi = await signUpMember('Fabi Verborgen')
+    await makeAdmin(fabi)
+    const settings = settingsFor(fabi)
+    await settings.loadHidden()
+
+    await settings.setVisible(false)
+    expect(settings.hidden).toBe(true)
+    expect(settings.hiddenError).toBeNull()
+    await settings.setVisible(true)
+    expect(settings.hidden).toBe(false)
+  })
+})
