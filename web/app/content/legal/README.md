@@ -76,6 +76,26 @@ Each statement was read on the provider's own page.
   last word as a prefix, `Leg*`), the cover URLs of the suggestions, our server's address and Open
   Library's requested `User-Agent` (app name and the controller's email); never a member's IP, token,
   name or account. No DPA: neither receives personal data of members.
+  - **Covers kept with the book** (2026-10-07; supersedes "covers are streamed through the function" for
+    picked books): when a member picks a suggestion the function fetches its cover once from Apple's
+    artwork CDN (`mzstatic.com`) or Open Library's covers and stores **our own copy** in the public Storage
+    bucket `covers` (`books/<hash>.jpg`), which `books.cover` points at; nobody's phone talks to those hosts
+    for a cover again. The file name is a hash of the source URL, so it names no member, and the same cover
+    is one file for everybody; the bucket cannot be listed and only the service role writes to it. The one-off
+    backfill (README, "Covers: backfill") does the same for books saved before. Same data flow as above: our
+    server's address and the cover URL reach Apple/Open Library, never a member.
+  - **Apple TV and Wikipedia** (posters of "Top 3 Serien & Filme", 2026-10-07; the lookup the prototype did in
+    the browser): when a member saves her titles, the function asks Apple's iTunes Search API (`tvSeason`
+    art) and Wikipedia's MediaWiki API (`de`, then the English article its language link names; page
+    image) for each title nobody has asked for lately, copies the poster into `covers`
+    (`screens/<hash>.jpg`) and remembers it by title in `screen_posters` (a title with none: asked
+    again after a week). What reaches them: the title, our server's address and the `User-Agent`
+    (app name and the controller's email, which Wikimedia's API etiquette asks for,
+    https://www.mediawiki.org/wiki/API:Etiquette); never a member. Wikipedia: **Wikimedia Foundation, Inc.**,
+    San Francisco. Open question for the owner: a lead image on Wikipedia is often a *non-free* film or
+    series poster (fair-use in the article); copying it into our own storage and showing it in a private
+    app is a use the licence of that image may not cover (Apple's tvSeason art and book covers carry the
+    same kind of question). Nothing in the Datenschutz depends on it; it is a copyright call.
   - Apple: the iTunes Search API (https://performance-partners.apple.com/search-api) is Apple's;
     "limited to approximately 20 calls per minute (subject to change)", hence the function's answer
     cache and its rest after a 403/429. Apple's privacy policy (https://www.apple.com/legal/privacy/en-ww/)

@@ -55,8 +55,18 @@ export const avatarPath = (userId: string) => `${userId}/avatar.jpg`
 
 /** `sub`: SuB-Leichen, the books lying unread too long ("Mehr über dich"). */
 export type BookKind = 'top' | 'hate' | 'sub'
-export type Book = { title: string; author: string | null }
-export type BookInput = { title: string; author?: string | null }
+/** `cover`: the public URL of our stored copy of the cover; null or absent: none, the cloth is drawn. */
+export type Book = { title: string; author: string | null; cover?: string | null }
+export type BookInput = {
+  title: string
+  author?: string | null
+  /**
+   * The cover of the suggestion she picked (`BookSuggestion.cover`, a URL at Apple or Open Library). `setBooks`
+   * has our server fetch and keep it once (Edge Function `books`), and saves the book with our copy; if that
+   * fails the book is saved without one. Nothing needs passing for a book she already has: it keeps its cover.
+   */
+  coverSource?: string | null
+}
 
 /** A picked place: what `searchCities` returns fits, so does a stored one. */
 export type Place = { name: string; lat: number; lng: number }
@@ -534,7 +544,7 @@ type ProfileRow = {
   wizard_step: PassableStep | null
   completed_at: string | null
   updated_at: string
-  books: Array<{ kind: BookKind; position: number; title: string; author: string | null }>
+  books: Array<{ kind: BookKind; position: number; title: string; author: string | null; cover: string | null }>
   top_screens: string[] | null
   reading_language: string | null
   drinks: string[] | null
@@ -563,13 +573,42 @@ const newestFirst = (a: Weekend, b: Weekend) => b.startsOn.localeCompare(a.start
 const PROFILE_COLUMNS =
   'id, name, city, lat, lng, genres, genre_other, bio, avatar_path, wizard_step, ' +
   'top_screens, reading_language, drinks, drink_other, emojis, hobbies, hobby_other, ' +
-  'completed_at, updated_at, books(kind, position, title, author), ' +
+  'completed_at, updated_at, books(kind, position, title, author, cover), ' +
   'profile_weekends(weekend_id, weekends(id, title, starts_on, ends_on, location))'
 
 const saved = (): Saved => ({ error: null, field: null })
 const refused = (message: string): Saved => {
   const { sentence, field } = explainProfileError(message)
   return { error: sentence, field }
+}
+
+/**
+ * The public URL of a stored cover or poster (`books.cover`, a screen poster: a path in the bucket `covers`).
+ * The name is a hash of where the picture came from, so a URL never changes its picture: no version needed.
+ */
+export function coverPublicUrl(client: SupabaseClient, path: string): string {
+  return client.storage.from('covers').getPublicUrl(path).data.publicUrl
+}
+
+/** How long saving a list waits for our server to keep a picked cover before it saves the book without. */
+export const COVER_STORE_WAIT_MS = 6000
+
+/** Looking up up to three posters takes a few requests from our server; saving waits no longer than this for them. */
+export const POSTER_STORE_WAIT_MS = 15000
+
+/** A path the bucket `covers` holds a book cover under (`books_cover_path`). */
+const BOOK_COVER_PATH = /^books\/[0-9a-f]{32}\.(jpg|png|webp)$/
+
+/** Resolves to the value of `work`, or to `fallback` when it fails or takes longer than `ms`. */
+async function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([work, new Promise<T>((resolve) => (timer = setTimeout(() => resolve(fallback), ms)))])
+  } catch {
+    return fallback
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 /**
@@ -599,10 +638,36 @@ export function createProfile(client: SupabaseClient) {
     return data.session?.user.id ?? null
   }
 
+  /** Our server keeps the cover of a picked suggestion once (Edge Function `books`); its path, or null. */
+  async function keepCover(source: string): Promise<string | null> {
+    const { data } = await within(
+      client.functions.invoke<{ cover?: unknown }>('books', { body: { store: source } }),
+      COVER_STORE_WAIT_MS,
+      { data: null },
+    )
+    const path = data?.cover
+    return typeof path === 'string' && BOOK_COVER_PATH.test(path) ? path : null
+  }
+
+  /**
+   * Has our server look up and keep the posters of series and films she just named (Apple TV, Wikipedia; once per
+   * title). Best effort: without a poster the cloth is drawn, and the next save asks again.
+   */
+  async function keepPosters(titles: string[]): Promise<void> {
+    if (titles.length === 0) return
+    await within(client.functions.invoke('books', { body: { screens: titles } }), POSTER_STORE_WAIT_MS, null)
+  }
+
   async function writeBooks(kind: BookKind, items: BookInput[]): Promise<Saved> {
-    const cleaned = items
-      .map((b) => ({ title: b.title.trim(), author: b.author?.trim() || null }))
+    const rows = items
+      .map((b) => ({ title: b.title.trim(), author: b.author?.trim() || null, source: b.coverSource?.trim() || null }))
       .filter((b) => b.title !== '')
+    const cleaned = await Promise.all(
+      rows.map(async ({ source, ...book }) => {
+        const cover = source ? await keepCover(source) : null
+        return cover ? { ...book, cover } : book
+      }),
+    )
     const { error } = await client.rpc('set_books', { p_kind: kind, p_items: cleaned })
     return error ? refused(error.message) : saved()
   }
@@ -652,9 +717,18 @@ export function createProfile(client: SupabaseClient) {
       if (account.error) return failed(translateProfileError(account.error.message))
       if (handles.error) return failed(translateProfileError(handles.error.message))
 
+      // The posters of her series and films are looked up by title (screen_covers()); the cloth stays without.
+      const screenCovers = data.top_screens?.length
+        ? await client.rpc('screen_covers', { p_titles: data.top_screens })
+        : null
+      const posters = (screenCovers?.data as (string | null)[] | null | undefined) ?? []
+      const coverUrl = (path: string) => coverPublicUrl(client, path)
+
       const books = [...data.books].sort((a, b) => a.position - b.position)
       const list = (kind: BookKind): Book[] =>
-        books.filter((b) => b.kind === kind).map(({ title, author }) => ({ title, author }))
+        books
+          .filter((b) => b.kind === kind)
+          .map(({ title, author, cover }) => ({ title, author, cover: cover ? coverUrl(cover) : null }))
 
       return loaded({
         id: data.id,
@@ -670,7 +744,10 @@ export function createProfile(client: SupabaseClient) {
         avatarUrl: data.avatar_path ? avatarPublicUrl(client, data.avatar_path, data.updated_at) : null,
         topBooks: list('top'),
         hateBooks: list('hate'),
-        more: moreFromRow({ ...data, sub_books: list('sub') }),
+        more: moreFromRow(
+          { ...data, top_screen_covers: posters, sub_books: books.filter((b) => b.kind === 'sub') },
+          coverUrl,
+        ),
         handles: { instagram: handles.data?.instagram ?? null, goodreads: handles.data?.goodreads ?? null },
         weekendIds: data.profile_weekends.map((w) => w.weekend_id),
         weekends: data.profile_weekends
@@ -727,8 +804,11 @@ export function createProfile(client: SupabaseClient) {
      * "Mehr über dich", the public part (SuB-Leichen go through `setBooks('sub')`):
      * empty lists and blanks are "not given"; her own word only with `andere`.
      */
-    setMore(more: MoreFields) {
-      return update(moreColumns(more))
+    async setMore(more: MoreFields): Promise<Saved> {
+      const columns = moreColumns(more)
+      const result = await update(columns)
+      if (!result.error) await keepPosters(columns.top_screens)
+      return result
     },
 
     /**
@@ -749,12 +829,15 @@ export function createProfile(client: SupabaseClient) {
      * refusal stops it, with its sentence and field.
      */
     async saveMore(input: MoreInput): Promise<Saved> {
-      const fields = await update(moreColumns(input))
+      const columns = moreColumns(input)
+      const fields = await update(columns)
       if (fields.error) return fields
       const books = await writeBooks('sub', input.subBooks)
       if (books.error) return books
       const { error } = await handlesCall(input)
-      return error ? refused(error.message) : saved()
+      if (error) return refused(error.message)
+      await keepPosters(columns.top_screens)
+      return saved()
     },
 
     /**

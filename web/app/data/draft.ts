@@ -39,7 +39,8 @@ import type { KeyValueStorage } from './saveQueue'
 export type AboutValues = { name: string; birthDate: string; city: Place | null }
 /** Her weekends are not in it: they come from invite codes and the Orga, never from this form. */
 export type WeekendsGenreValues = { genres: Genre[]; genreOther: string }
-export type BookRow = { title: string; author: string }
+/** One field pair of a book list; `coverSource` is the picked suggestion's cover (`BookInput.coverSource`), kept until the list is saved. */
+export type BookRow = { title: string; author: string; coverSource?: string | null }
 /**
  * "Mehr über dich" as its form holds it: three title fields, three book rows,
  * the emojis as she typed them (checked on "Weiter"), the handles as typed.
@@ -185,7 +186,7 @@ export const booksFrom = (rows: readonly BookRow[]): Book[] =>
     .filter((book) => book.title !== '')
 
 export const bookInputs = (rows: readonly BookRow[]): BookInput[] =>
-  rows.map((row) => ({ title: row.title, author: row.author }))
+  rows.map((row) => (row.coverSource ? { title: row.title, author: row.author, coverSource: row.coverSource } : { title: row.title, author: row.author }))
 
 type Facts = Pick<
   OwnProfile,
@@ -277,13 +278,22 @@ export function moreInput(v: MoreValues): MoreInput {
   }
 }
 
-/** What the profile shows of the form at once (edit mode), before the database has it. */
-export function moreShown(v: MoreValues): { more: MoreAboutMe; handles: Handles } {
+/**
+ * What the profile shows of the form at once (edit mode), before the database has it. `stored` (what the
+ * profile holds so far) lends its posters and covers to titles that are still the same.
+ */
+export function moreShown(v: MoreValues, stored?: MoreAboutMe | null): { more: MoreAboutMe; handles: Handles } {
   const input = moreInput(v)
+  const poster = (title: string) => stored?.screenCovers[stored.screens.indexOf(title)] ?? null
+  const coverOf = (book: Book) => {
+    const cover = stored?.subBooks.find((b) => b.title === book.title && b.author === book.author)?.cover
+    return cover ? { cover } : {}
+  }
   return {
     more: {
       screens: input.screens,
-      subBooks: booksFrom(v.subBooks),
+      screenCovers: input.screens.map(poster),
+      subBooks: booksFrom(v.subBooks).map((book) => ({ ...book, ...coverOf(book) })),
       readingLanguage: input.readingLanguage,
       drinks: input.drinks,
       drinkOther: input.drinkOther,

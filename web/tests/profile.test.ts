@@ -230,9 +230,9 @@ describe('the profile wizard', () => {
     ])
     expect(saved).toEqual({ error: null, field: null })
     expect((await own(profile)).topBooks).toEqual([
-      { title: 'Middlemarch', author: 'George Eliot' },
-      { title: 'Stoner', author: null },
-      { title: 'Die Wand', author: 'Marlen Haushofer' },
+      { title: 'Middlemarch', author: 'George Eliot', cover: null },
+      { title: 'Stoner', author: null, cover: null },
+      { title: 'Die Wand', author: 'Marlen Haushofer', cover: null },
     ])
   })
 
@@ -252,7 +252,7 @@ describe('the profile wizard', () => {
 
   it('keeps the books she could not stand apart, and lets her empty them', async () => {
     await profile.setBooks('hate', [{ title: 'Ulysses', author: 'James Joyce' }])
-    expect((await own(profile)).hateBooks).toEqual([{ title: 'Ulysses', author: 'James Joyce' }])
+    expect((await own(profile)).hateBooks).toEqual([{ title: 'Ulysses', author: 'James Joyce', cover: null }])
     expect(await profile.setBooks('hate', [])).toEqual({ error: null, field: null })
     expect((await own(profile)).hateBooks).toEqual([])
     await profile.passStep('hate')
@@ -476,7 +476,7 @@ describe('Mehr über dich', () => {
 
   it('saves the whole step and reads every field back', async () => {
     const saved = await profile.saveMore({
-      screens: ['Fleabag', 'Arcane'],
+      screens: ['Testserie Eins', 'Testfilm Zwei (2001)'],
       subBooks: [{ title: 'Krieg und Frieden', author: 'Leo Tolstoi' }, { title: 'Ulysses', author: '' }],
       readingLanguage: 'mixed',
       drinks: ['matcha', 'andere'],
@@ -490,10 +490,11 @@ describe('Mehr über dich', () => {
     expect(saved).toEqual({ error: null, field: null })
     const p = await own(profile)
     expect(p.more).toEqual({
-      screens: ['Fleabag', 'Arcane'],
+      screens: ['Testserie Eins', 'Testfilm Zwei (2001)'],
+      screenCovers: [null, null],
       subBooks: [
-        { title: 'Krieg und Frieden', author: 'Leo Tolstoi' },
-        { title: 'Ulysses', author: null },
+        { title: 'Krieg und Frieden', author: 'Leo Tolstoi', cover: null },
+        { title: 'Ulysses', author: null, cover: null },
       ],
       readingLanguage: 'mixed',
       drinks: ['matcha', 'andere'],

@@ -1295,8 +1295,10 @@ Actions → result: tap a row (mousedown prevented, so the keyboard stays) → t
 author leaves hers), list closed, the step's error cleared · Arrow Down/Up move the active row (wrapping), Return
 picks it (without an active row Return does nothing new) · Escape closes · leaving the field closes; coming back
 to it with the same text shows the same rows again · typing on reopens and searches.
-Saving: unchanged: title (≤ 120) and author (≤ 80) as they stand, `setBooks`/`saveMore`; nothing marks a book as
-picked.
+Saving: title (≤ 120) and author (≤ 80) as they stand, `setBooks`/`saveMore`. A picked suggestion also hands its
+cover to the data layer (`BookInput.coverSource`, = `BookSuggestion.cover`): `setBooks` has the function keep our own
+copy once (`{store}` → a path in the bucket `covers`) and saves the book with it; if that fails the book is saved
+without a cover. A list saved again without a source keeps the cover the book already has (same title and author).
 IDs: on the title field's id `<screen>.title` (e.g. `wizardTop.title`, `wizardHate.title`, `wizardMore.sub.title`):
 `<screen>.titleSuggestions` (the open list), `<screen>.titleSuggestion` (a row), `<screen>.titleSuggestionCover`,
 `<screen>.titleSearching`, `<screen>.titleNone`

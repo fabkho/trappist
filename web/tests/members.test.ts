@@ -198,7 +198,7 @@ describe('Mehr über dich on the sheet', () => {
     nora = await signUpMember('Nora Nachbarin')
     for (const m of [ida, berit, nora]) await completeMember(m)
     const saved = await createProfile(berit.client).saveMore({
-      screens: ['Fleabag'],
+      screens: ['Testserie Eins'],
       subBooks: [{ title: 'Ulysses', author: 'James Joyce' }],
       readingLanguage: 'de',
       drinks: ['tee'],
@@ -216,7 +216,7 @@ describe('Mehr über dich on the sheet', () => {
   it('shows the public fields to everybody who may see her', async () => {
     const { data } = await createMembers(nora.client).getMemberProfile(berit.id)
     expect(data!.more).toMatchObject({
-      screens: ['Fleabag'],
+      screens: ['Testserie Eins'],
       subBooks: [{ title: 'Ulysses', author: 'James Joyce' }],
       readingLanguage: 'de',
       emojis: ['🌊'],
