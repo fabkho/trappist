@@ -15,11 +15,11 @@ describe('the pending address', () => {
   afterEach(closeApp)
 
   it('survives the app being relaunched, and the code can still be used', async () => {
-    const member = await signUpMember('Ida Neustart', undefined, { mailed: true })
+    const member = await signUpMember('Ida Neustart')
     const device = newDevice()
 
     launchApp(device, { backend: newClient() })
-    await emailCooldown()
+    await emailCooldown(member.email)
     expect(await useSessionStore().submitEmail(member.email)).toBe('verify')
 
     // Killed and started again: nothing carried over but the device's storage.
@@ -51,11 +51,11 @@ describe('the pending address', () => {
   })
 
   it('goes with "Andere E-Mail"', async () => {
-    const member = await signUpMember('Ida Andere', undefined, { mailed: true })
+    const member = await signUpMember('Ida Andere')
     const device = newDevice()
     launchApp(device, { backend: newClient() })
     const session = useSessionStore()
-    await emailCooldown()
+    await emailCooldown(member.email)
     await session.submitEmail(member.email)
     expect(device.localStorage.getItem('trappist.pendingSignIn')).toContain(member.email)
 

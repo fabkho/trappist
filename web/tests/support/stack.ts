@@ -181,9 +181,20 @@ export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve
 /**
  * GoTrue refuses a second mail to the same address inside
  * `auth.email.max_frequency` (1s locally, supabase/config.toml). Tests that ask
- * for another code for an address they have just written to wait it out.
+ * for another code for an address wait it out: 1.5 s after the last mail
+ * Mailpit received for it, so nothing when there was none (a fixture member
+ * gets no mail) or it is old enough. Only for an address whose last mail, if
+ * any, has arrived: a request still on its way is not in the mailbox yet.
  */
-export const emailCooldown = () => sleep(1_500)
+export async function emailCooldown(email?: string): Promise<void> {
+  // Without an address (or right after a request whose mail may still be on its
+  // way), the whole 1.5 s.
+  if (!email) return sleep(1_500)
+  const [latest] = await mailboxFor(email)
+  if (!latest) return
+  const wait = 1_500 - (Date.now() - Date.parse(latest.Created))
+  if (wait > 0) await sleep(wait)
+}
 
 /**
  * Reads the six-digit code out of the mail the way a member reads it out of her
