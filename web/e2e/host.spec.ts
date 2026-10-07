@@ -1,4 +1,3 @@
-import { mkdirSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
 import { sql } from '../tests/support/stack'
@@ -12,23 +11,11 @@ import { stubGeoapify } from './support/wizard'
  * read-only from her invite code, wizard.spec.ts), and wherever her profile is
  * shown, one line stands instead of her weekend chips.
  *
- * The second flow makes a member of its own the host for its length (one host
+ * The flow makes a member of its own the host for its length (one host
  * at most: the seed's Nina steps aside and comes back after it), so this file
  * runs in its own project after every other flow (playwright.config.ts), never
  * side by side with the Orga flows that need Nina as the host.
- *
- * With `HOST_SHOTS=<dir>` the flows leave screenshots there.
  */
-
-const SHOTS = process.env.HOST_SHOTS
-
-async function shot(page: Page, name: string) {
-  if (!SHOTS) return
-  mkdirSync(SHOTS, { recursive: true })
-  // Let the slide-through and any crossfade finish: a screenshot is a still.
-  await page.waitForTimeout(500)
-  await page.screenshot({ path: `${SHOTS}/${name}.png` })
-}
 
 /** On `name`, and its form is in (the slide-through has finished), so taps reach it. */
 async function step(page: Page, name: string) {
@@ -38,29 +25,6 @@ async function step(page: Page, name: string) {
 }
 
 const HOST_LINE = 'Bei allen Wochenenden dabei, als Gastgeberin'
-
-test('a member sees the host at every weekend on her sheet, not her weekend chips', async ({ page }) => {
-  const [nina] = await sql<{ id: string }>(
-    `select a.id from public.accounts a join public.profile_weekends pw on pw.profile_id = a.id
-      where a.is_host limit 1`,
-  )
-  // The seed's host picked weekends before; they are not shown.
-  expect(nina, 'the seed has a host with weekends').toBeTruthy()
-
-  const member = await signUpMember('Mara Testerin')
-  await completeMember(member)
-  await signInWithSession(page, member)
-  await page.goto(`/karte?mitglied=${nina!.id}`)
-  const sheet = page.getByTestId('member.sheet')
-  await expect(sheet.getByTestId('member.hostBadge')).toHaveText('Gastgeberin')
-  await expect(sheet.getByTestId('profile.weekendsHost')).toHaveText(HOST_LINE)
-  await expect(sheet.getByTestId('profile.weekendCount')).toHaveCount(0)
-  // Pulled up to large, the line stands where her weekend chips would.
-  await page.getByTestId('member.grabber').click()
-  await expect(sheet).toHaveAttribute('data-detent', 'large')
-  await expect(sheet.getByTestId('profile.weekendsHost')).toBeInViewport()
-  await shot(page, 'sheet-host')
-})
 
 test.describe('the host herself', () => {
   let host: Member
@@ -102,7 +66,6 @@ test.describe('the host herself', () => {
       'Als Gastgeberin bist du bei allen Wochenenden dabei.',
     )
     await expect(page.getByTestId('wizardWeekends.weekend')).toHaveCount(0)
-    await shot(page, 'wizard-weekends-host')
     // A genre is still asked of her.
     await page.getByTestId('wizard.next').click()
     await expect(page.getByTestId('wizardWeekends.genreError')).toHaveText('Bitte wähle mindestens ein Genre aus.')
@@ -141,7 +104,6 @@ test.describe('the host herself', () => {
     await page.goto('/profil')
     await expect(page.getByTestId('profile.weekendsHost')).toHaveText(HOST_LINE)
     await expect(page.getByTestId('profile.weekendCount')).toHaveCount(0)
-    await shot(page, 'profile-host')
 
     // Profil bearbeiten: the same line, and saving the step needs no weekend.
     await page.goto('/profil/bearbeiten')

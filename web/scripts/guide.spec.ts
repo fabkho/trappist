@@ -1,26 +1,27 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { devices, expect, test, type Page } from '@playwright/test'
 import { createInviteCode, readMailedCode, sql, uniqueEmail } from '../tests/support/stack'
-import { stubPush } from './support/push'
-import { stubGeoapify } from './support/wizard'
+import { stubPush } from '../e2e/support/push'
+import { stubGeoapify } from '../e2e/support/wizard'
 
 /**
  * The screenshots for the members' install guide (`docs/guide/`, #29): one
  * fictional member, Ida from Freiburg, walks the whole way in — address,
  * invite code, mailed code, all seven steps of the profile wizard, the done
  * screen with its offer to switch notifications on — and every screen she sees
- * is written to `GUIDE_SHOTS`.
+ * is written to `docs/guide/img` (or `GUIDE_SHOTS=<dir>`).
  *
- * It is a screenshot run, not an assertion suite (wizard.spec.ts and
- * auth.spec.ts are that), so it only waits for what it has to photograph.
- * Without `GUIDE_SHOTS=<dir>` the file is skipped, like `SETTINGS_SHOTS` in
- * settings.spec.ts, and it never runs on CI.
+ * It is a script, not a test: it asserts nothing the suite does not (wizard.spec.ts
+ * and auth.spec.ts are that), it only waits for what it has to photograph, and it is
+ * not part of `pnpm e2e` or of CI. Run it with `pnpm guide` (playwright.guide.config.ts
+ * starts the app and sweeps her fixtures afterwards, like the suite does):
  *
  *   cd web
  *   source /tmp/guide-env.sh   # NUXT_PUBLIC_SUPABASE_URL / _ANON_KEY from `supabase status`
- *   GUIDE_SHOTS=$PWD/../docs/guide/img E2E_PORT=4424 NUXT_IGNORE_LOCK=1 \
- *     ./node_modules/.bin/playwright test e2e/guide.spec.ts --project=flows
+ *   pnpm guide                 # GUIDE_SHOTS=<dir> to write somewhere else, E2E_PORT=<port> to move the app
+ *   node ../docs/guide/build.mjs
  *
  * Her address carries the run's TEST_DOMAIN, so the global sweep takes her
  * away again. Nothing of the seed is used up: her weekend comes with the code
@@ -28,7 +29,8 @@ import { stubGeoapify } from './support/wizard'
  * weekend; the seed's codes keep their stock.
  */
 
-const SHOTS = process.env.GUIDE_SHOTS
+/** Where the pictures go: `docs/guide/img`, unless `GUIDE_SHOTS` says otherwise. */
+const SHOTS = process.env.GUIDE_SHOTS || fileURLToPath(new URL('../../docs/guide/img', import.meta.url))
 
 /** What the pictures show instead of a fixture's address — the guide is read by members. */
 const SHOWN_EMAIL = 'ida.b@beispiel.de'
@@ -48,11 +50,10 @@ test.use({
   locale: 'de-DE',
   timezoneId: 'Europe/Berlin',
 })
-test.skip(!SHOTS, 'Only with GUIDE_SHOTS=<dir>: this run writes screenshots, it checks nothing.')
 
 /** One phone screen, as she sees it. */
 async function shot(page: Page, name: string, { keepScroll = false } = {}) {
-  mkdirSync(SHOTS!, { recursive: true })
+  mkdirSync(SHOTS, { recursive: true })
   // A step that was scrolled while it was filled in is wound back: the picture starts
   // at the top of the screen, as she finds it.
   if (!keepScroll)
@@ -62,7 +63,7 @@ async function shot(page: Page, name: string, { keepScroll = false } = {}) {
       window.scrollTo(0, 0)
     })
   await page.waitForTimeout(500)
-  await page.screenshot({ path: join(SHOTS!, `${name}.png`) })
+  await page.screenshot({ path: join(SHOTS, `${name}.png`) })
 }
 
 /**
