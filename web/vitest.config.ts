@@ -50,10 +50,14 @@ export default defineConfig({
           environment: 'node',
           sequence: { groupOrder: 1 },
           globalSetup: ['./tests/support/global-setup.ts'],
-          // Every test talks to one shared stack and one shared mailbox, and GoTrue
-          // rate-limits sign-ins per IP. Running the files in sequence keeps the
-          // suite well under those limits and the failures readable.
-          fileParallelism: false,
+          // Every test talks to one shared stack and one shared mailbox, and makes
+          // its own members, codes and weekends (unique addresses, a test domain),
+          // so files can run side by side. Two at a time: most of a file's time is
+          // waiting for the stack, and fixture members no longer go through mail, so
+          // GoTrue's per-IP limits stay out of reach (locally 38 → 26 s; four at a
+          // time also passed, but CI has two cores and the stack wants them too).
+          fileParallelism: true,
+          maxWorkers: 2,
           // One module graph for all files instead of one per file: the stores, the
           // data layer and supabase-js are imported once (locally 63 → 48 s, a sixth
           // of the CPU). Safe because every file builds its own clients and Pinia
