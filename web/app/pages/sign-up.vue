@@ -69,7 +69,7 @@ async function changeEmail() {
         data-testid="signUp.inviteCode"
       />
 
-      <AppCheckbox v-model="acceptedTerms" data-testid="signUp.terms">
+      <UiCheckbox v-model="acceptedTerms" data-testid="signUp.terms">
         <span>{{ de.signUp.terms.before }}</span
         ><a
           :href="legalPath('datenschutz')"
@@ -78,7 +78,7 @@ async function changeEmail() {
           @click.prevent="privacyOpen = true"
           >{{ de.signUp.terms.privacy }}</a
         ><span>{{ de.signUp.terms.after }}</span>
-      </AppCheckbox>
+      </UiCheckbox>
 
       <p v-if="errorSlot === 'terms' && session.error" class="text-footnote text-error" role="alert" data-testid="signUp.error">
         {{ session.error }}

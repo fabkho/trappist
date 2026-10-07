@@ -91,8 +91,8 @@ test('the list of blocked members: "Freigeben" asks first, then she is free agai
   await expect(page.getByTestId('blocked.name')).toHaveText([clara.name, berit.name])
 
   await page.getByTestId('blocked.unblock').nth(1).click()
-  await expect(page.getByTestId('blocked.ask')).toHaveCount(1)
-  await page.getByTestId('blocked.confirm').click()
+  await expect(page.getByTestId('blocked.dialog.text')).toHaveCount(1)
+  await page.getByTestId('blocked.dialog.confirm').click()
   await expect(page.getByTestId('blocked.item')).toHaveCount(1)
   await expect(page.getByTestId('blocked.name')).toHaveText(clara.name)
   await expect.poll(() => blockCount(ida)).toBe(1)

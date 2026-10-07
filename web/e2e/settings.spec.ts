@@ -255,7 +255,7 @@ test('the legal pages open from settings, also offline', async ({ page, context 
   for (const legal of pages) {
     await page.getByTestId(legal.id).click()
     await expect(page).toHaveURL(new RegExp(`/rechtliches/${legal.slug}$`))
-    await expect(page.getByTestId('legal.title')).toHaveText(legal.title)
+    await expect(page.locator('[data-top-bar] h1')).toHaveText(legal.title)
     await expect(page.getByTestId('legal.heading')).toHaveText(legal.heading)
     // Final texts (#47): no draft banner, no placeholder left.
     await expect(page.getByTestId('legal.draft')).toHaveCount(0)
