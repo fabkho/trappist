@@ -27,7 +27,7 @@ const confirmOpen = computed({
 </script>
 
 <template>
-  <UiSheet v-model:open="sheetOpen" :title="copy.menu.title(name)" testid="safety.sheet">
+  <UiSheet v-model:open="sheetOpen" :title="copy.menuButton(name)" testid="safety.sheet">
     <div class="flex flex-col gap-md">
       <p class="text-subhead text-ink-muted" data-testid="safety.explain">{{ copy.menu.explain }}</p>
       <UiRowGroup>

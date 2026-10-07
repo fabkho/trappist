@@ -19,7 +19,6 @@ export const safety = {
 
   /** The action sheet (prototype "Melden und blockieren"). */
   menu: {
-    title: (name: string) => `${firstName(name)} blockieren oder melden`,
     explain: 'Beim Blockieren verschwindet ihr füreinander von der Karte, und euer Chat endet.',
     block: 'Blockieren',
     report: 'Melden',
