@@ -3,30 +3,29 @@ import { settings } from '~/copy/settings'
 import { legalDate, type LegalDocument } from '~/content/legal'
 import type { Inline } from '~/content/legal/markdown'
 
-// One legal text (#22) as the page and the sign-up sheet draw it: the draft
-// banner while it is one, the text (its own `#` title first), and "Stand:".
-// Built from the parsed blocks with plain elements, never `v-html`.
+// One legal text (#22) as the page and the sign-up sheet draw it (layout C,
+// docs/design-sketches/sicherheit): "Stand: <date>" as a mono line over its own
+// `#` title (large on the page, `title` in the sheet), the draft banner while it
+// is one, the sections apart by a hairline with their headings in Geist, the text
+// `inkMuted`. Built from the parsed blocks with plain elements, never `v-html`.
 // Placeholders (`[Anschrift]`) are marked, so a draft shows what is missing.
-defineProps<{ document: LegalDocument }>()
+const props = withDefaults(defineProps<{ document: LegalDocument; inSheet?: boolean }>(), { inSheet: false })
 
-const headingClass = {
-  1: 'font-serif text-title font-medium text-ink italic',
-  2: 'pt-md text-body font-semibold text-ink',
-  3: 'pt-sm text-label font-semibold text-ink',
-} as const
+const headingClass = computed(() => ({
+  1: props.inSheet ? 'text-title text-ink' : 'text-large-title text-ink',
+  2: 'legal-section mt-md pt-ms text-callout font-medium text-ink',
+  3: 'pt-xs text-body font-medium text-ink',
+}))
 
 const key = (inlines: Inline[], index: number) => `${index}:${inlines.map((i) => i.text).join('').slice(0, 24)}`
 </script>
 
 <template>
   <article class="flex flex-col gap-sm" :data-slug="document.slug" data-testid="legal.document">
-    <div
-      v-if="document.draft"
-      class="flex flex-col gap-xs rounded-md bg-error-soft p-card"
-      role="note"
-      data-testid="legal.draft"
-    >
-      <p class="text-label font-semibold text-ink">{{ settings.legalPage.draft }}</p>
+    <p class="eyebrow" data-testid="legal.updated">{{ settings.legalPage.updated(legalDate(document.updated)) }}</p>
+
+    <div v-if="document.draft" class="flex flex-col gap-xs rounded-md bg-error-soft p-inset" role="note" data-testid="legal.draft">
+      <p class="text-body font-medium text-ink">{{ settings.legalPage.draft }}</p>
       <p class="text-caption text-ink">{{ settings.legalPage.draftText }}</p>
     </div>
 
@@ -45,15 +44,18 @@ const key = (inlines: Inline[], index: number) => `${index}:${inlines.map((i) =>
           <SettingsLegalInline :inlines="line" />
         </template>
       </p>
-      <ul v-else class="flex list-disc flex-col gap-xs pl-lg text-body text-ink-muted marker:text-ink-faint">
+      <ul v-else class="flex list-disc flex-col gap-xs pl-ml text-body text-ink-muted marker:text-ink-ghost">
         <li v-for="(item, i) in block.items" :key="key(item, i)">
           <SettingsLegalInline :inlines="item" />
         </li>
       </ul>
     </template>
-
-    <p class="pt-md text-caption text-ink-faint" data-testid="legal.updated">
-      {{ settings.legalPage.updated(legalDate(document.updated)) }}
-    </p>
   </article>
 </template>
+
+<style scoped>
+/* A section starts under a hairline (Libellus' groups, apart). */
+.legal-section {
+  border-top: var(--stroke-hairline) solid var(--color-hairline-strong);
+}
+</style>

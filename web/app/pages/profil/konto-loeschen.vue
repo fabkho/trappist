@@ -9,6 +9,11 @@ import { useSettingsStore } from '~/stores/settings'
 // `deleteAccount()` (photo, database, local sign-out) → `/sign-in`, where a
 // calm line says goodbye. A refusal (offline, the last organizer) stays here
 // with its sentence; nothing is gone then but, at most, her photo.
+//
+// Layout C (docs/design-sketches/sicherheit): the round back button and the large title; what
+// happens as one row group, a mark beside each line; "Das lässt sich nicht rückgängig machen."
+// in `error` under it; the export as a row; the field; the danger pill alone at the foot, off
+// until the word stands.
 definePageMeta({ layout: 'tabs', pushParent: '/profil/einstellungen' })
 useHead({ title: settings.delete.title })
 
@@ -27,37 +32,52 @@ async function remove() {
 }
 
 const cancel = () => navigateTo('/profil/einstellungen')
+
+/** A mark beside each line of what happens: profile, connections, messages, signing out. */
+const MARKS = ['trash', 'people', 'chat', 'signOut'] as const
 </script>
 
 <template>
   <div data-testid="deleteAccount.screen">
-    <ShellNavBar :title="settings.delete.title" back-to="/profil/einstellungen" :back-label="settings.delete.back" />
+    <UiTopBar :back-label="settings.delete.back" back-testid="deleteAccount.back" @back="cancel" />
 
-    <div class="flex flex-col gap-lg">
-      <AppCard class="flex flex-col gap-sm">
-        <p class="text-body text-ink">{{ settings.delete.lead }}</p>
-        <ul class="flex list-disc flex-col gap-xs pl-lg text-body text-ink-muted marker:text-ink-faint" data-testid="deleteAccount.what">
-          <li v-for="line in settings.delete.what" :key="line">{{ line }}</li>
+    <header class="pt-bar">
+      <h1 class="text-large-title" data-testid="deleteAccount.title">{{ settings.delete.title }}</h1>
+      <p class="mt-xs text-body text-ink-muted">{{ settings.delete.lead }}</p>
+    </header>
+
+    <div class="flex flex-col gap-xl pt-lg">
+      <section>
+        <ul class="what overflow-hidden rounded-md bg-fill edge-faint" data-testid="deleteAccount.what">
+          <li v-for="(line, index) in settings.delete.what" :key="line" class="what-line relative flex gap-ms px-inset py-ms">
+            <UiIcon :name="MARKS[index] ?? 'trash'" :size="18" class="mt-xxs shrink-0 text-ink-faint" />
+            <span class="text-subhead text-ink">{{ line }}</span>
+          </li>
         </ul>
-        <p class="text-body font-semibold text-error" data-testid="deleteAccount.final">{{ settings.delete.final }}</p>
-      </AppCard>
+        <p class="pt-sm text-caption text-error" data-testid="deleteAccount.final">{{ settings.delete.final }}</p>
+      </section>
 
-      <section class="flex flex-col gap-xs">
-        <SectionLabel>{{ settings.delete.exportFirst }}</SectionLabel>
-        <div class="flex items-center gap-sm">
-          <AppButton
-            tone="secondary"
-            :busy="store.exportBusy"
+      <section aria-labelledby="delete-export">
+        <div class="flex h-(--size-touch) items-center">
+          <h2 id="delete-export" class="eyebrow">{{ settings.delete.exportFirst }}</h2>
+        </div>
+        <UiRowGroup>
+          <UiRow
+            as="button"
+            icon="download"
+            :label="settings.delete.exportLink"
+            :aria-busy="store.exportBusy || undefined"
+            :disabled="store.exportBusy"
             data-testid="deleteAccount.export"
             @click="store.exportData()"
           >
-            {{ settings.delete.exportLink }}
-          </AppButton>
-        </div>
+            <span v-if="store.exportBusy" class="spin" aria-hidden="true" />
+          </UiRow>
+        </UiRowGroup>
         <p
           v-if="store.exportError || store.exportedAs"
-          class="text-caption"
-          :class="store.exportError ? 'text-error' : 'text-ink-muted'"
+          class="pt-sm text-caption"
+          :class="store.exportError ? 'text-error' : 'text-ink-faint'"
           role="status"
           data-testid="deleteAccount.exportLine"
         >
@@ -65,12 +85,13 @@ const cancel = () => navigateTo('/profil/einstellungen')
         </p>
       </section>
 
-      <form class="flex flex-col gap-md" novalidate @submit.prevent="remove">
-        <TextField
+      <form class="flex flex-col gap-lg" novalidate @submit.prevent="remove">
+        <UiField
           id="delete-confirm"
           v-model="typed"
           :label="settings.delete.confirmLabel"
           :hint="settings.delete.confirmHint"
+          :placeholder="settings.delete.confirmWord"
           type="text"
           autocomplete="off"
           autocapitalize="characters"
@@ -82,22 +103,52 @@ const cancel = () => navigateTo('/profil/einstellungen')
 
         <ErrorBanner v-if="store.deleteError" data-testid="deleteAccount.error">{{ store.deleteError }}</ErrorBanner>
 
-        <AppButton tone="secondary" data-testid="deleteAccount.cancel" @click="cancel">
-          {{ settings.delete.cancel }}
-        </AppButton>
-
-        <!-- Alone at the foot, in `error` (docs/DESIGN.md §6). -->
-        <AppButton
-          type="submit"
-          tone="destructive"
-          class="mt-lg"
-          :disabled="!confirmed"
-          :busy="store.deleteBusy"
-          data-testid="deleteAccount.submit"
-        >
-          {{ settings.delete.submit }}
-        </AppButton>
+        <!-- Alone at the foot, the danger pill; Abbrechen quiet under it. -->
+        <div class="flex flex-col gap-xs">
+          <UiButton
+            type="submit"
+            tone="danger"
+            block
+            :disabled="!confirmed || store.deleteBusy"
+            :aria-busy="store.deleteBusy || undefined"
+            data-testid="deleteAccount.submit"
+          >
+            {{ settings.delete.submit }}
+          </UiButton>
+          <UiButton tone="plain" block data-testid="deleteAccount.cancel" @click="cancel">
+            {{ settings.delete.cancel }}
+          </UiButton>
+        </div>
       </form>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* The rows' hairline, inset under the text (UiRow's divider). */
+.what-line + .what-line::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--spacing-inset);
+  height: var(--stroke-hairline);
+  background: var(--color-hairline);
+  content: '';
+}
+
+/* The export on its way (Einstellungen' spinner). */
+.spin {
+  width: var(--spacing-md);
+  height: var(--spacing-md);
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+  border: var(--stroke-rule) solid var(--color-hairline-strong);
+  border-top-color: var(--color-ink);
+  animation: delete-spin 0.8s linear infinite;
+}
+@keyframes delete-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+</style>

@@ -24,32 +24,32 @@ const confirming = computed(() => props.step === 'confirm')
 <template>
   <DialogRoot :open="open" @update:open="(next: boolean) => !next && emit('cancel')">
     <DialogPortal>
-      <DialogOverlay class="safety-overlay fixed inset-0 z-60 bg-ink/35" />
+      <DialogOverlay class="safety-overlay fixed inset-0 z-60 bg-scrim" />
       <DialogContent
         class="safety-sheet fixed inset-x-0 bottom-0 z-70 mx-auto flex max-w-(--size-max-content) flex-col gap-sm px-sm outline-none"
         :data-step="step"
         data-testid="safety.sheet"
       >
-        <div class="overflow-hidden rounded-xl bg-surface-lowest shadow-chrome">
+        <div class="overflow-hidden rounded-xl bg-surface-raised shadow-sheet edge">
           <!-- The menu -->
           <template v-if="!confirming">
             <DialogTitle class="sr-only">{{ copy.menu.title(name) }}</DialogTitle>
             <DialogDescription class="px-md pt-md pb-sm text-center text-caption text-ink-muted" data-testid="safety.explain">
               {{ copy.menu.explain }}
             </DialogDescription>
-            <div class="h-px bg-outline/50" />
+            <div class="h-(--stroke-hairline) bg-hairline" />
             <button
               type="button"
-              class="flex h-(--size-row-min) w-full items-center justify-center text-body font-medium text-error focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+              class="flex h-(--size-row-min) w-full items-center justify-center text-body-large text-error active:bg-fill-strong focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-ink"
               data-testid="safety.block"
               @click="emit('block')"
             >
               {{ copy.menu.block }}
             </button>
-            <div class="h-px bg-outline/50" />
+            <div class="h-(--stroke-hairline) bg-hairline" />
             <button
               type="button"
-              class="flex h-(--size-row-min) w-full items-center justify-center text-body font-medium text-error focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+              class="flex h-(--size-row-min) w-full items-center justify-center text-body-large text-error active:bg-fill-strong focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-ink"
               data-testid="safety.report"
               @click="emit('report')"
             >
@@ -58,26 +58,27 @@ const confirming = computed(() => props.step === 'confirm')
           </template>
 
           <!-- The question -->
-          <div v-else class="flex flex-col gap-md px-md py-md" data-testid="safety.confirm">
-            <DialogTitle class="text-center font-serif text-heading font-medium text-ink italic">
+          <div v-else class="flex flex-col gap-sm px-ml pt-ml pb-ml" data-testid="safety.confirm">
+            <DialogTitle class="book-title text-headline text-balance text-ink">
               {{ copy.confirm.title(name) }}
             </DialogTitle>
-            <DialogDescription class="text-center text-body text-ink-muted" data-testid="safety.confirmText">
+            <DialogDescription class="text-subhead text-ink-muted" data-testid="safety.confirmText">
               {{ copy.confirm.text(name) }}
             </DialogDescription>
             <ErrorBanner v-if="error" data-testid="safety.error">{{ error }}</ErrorBanner>
-            <div class="flex items-center gap-sm">
-              <AppButton tone="secondary" :block="false" class="flex-1" data-testid="safety.confirmCancel" @click="emit('cancel')">
-                {{ copy.confirm.cancel }}
-              </AppButton>
-              <AppButton tone="destructive" :block="false" class="flex-1" data-testid="safety.confirmBlock" @click="emit('confirm')">
+            <!-- Libellus' confirmation: the destructive action, then Cancel quiet under it. -->
+            <div class="mt-md flex flex-col gap-sm">
+              <UiButton tone="danger" block data-testid="safety.confirmBlock" @click="emit('confirm')">
                 {{ copy.confirm.confirm }}
-              </AppButton>
+              </UiButton>
+              <UiButton tone="quiet" block data-testid="safety.confirmCancel" @click="emit('cancel')">
+                {{ copy.confirm.cancel }}
+              </UiButton>
             </div>
           </div>
         </div>
 
-        <div v-if="!confirming" class="overflow-hidden rounded-xl bg-surface-lowest shadow-chrome">
+        <div v-if="!confirming" class="overflow-hidden rounded-xl bg-surface-raised shadow-sheet edge">
           <button
             type="button"
             class="flex h-(--size-row-min) w-full items-center justify-center text-body font-semibold text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"

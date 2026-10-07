@@ -73,8 +73,11 @@ export const safety = {
     loadFailed: { retry: 'Erneut laden' },
     unblock: 'Freigeben',
     unblockLabel: (name: string) => `${name} freigeben`,
+    /** The confirmation's question. */
+    unblockTitle: (name: string) => `${firstName(name)} freigeben?`,
+    /** Under the question: what happens. */
     unblockAsk: (name: string) =>
-      `${firstName(name)} freigeben? Dann seht ihr euch wieder auf der Karte, und euer Chat ist wieder da. ${firstName(name)} erfährt es nicht.`,
+      `Dann seht ihr euch wieder auf der Karte, und euer Chat ist wieder da. ${firstName(name)} erfährt es nicht.`,
     keep: 'Abbrechen',
     unblockConfirm: 'Freigeben',
     listLabel: 'Blockierte Mitglieder',
