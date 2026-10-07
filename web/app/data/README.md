@@ -47,7 +47,10 @@ saveAboutYou({ name, birthDate, city }): Promise<Saved>   // birthDate 'YYYY-MM-
 setName(name): Promise<Saved>
 setGenres(genres: Genre[], other?: string): Promise<Saved> // 1–3 distinct keys, order kept;
                                                     // `other` only kept with 'andere' among them
-setBooks(kind: 'top' | 'hate', items: BookInput[]): Promise<Saved>  // ≤ 3, in order, atomically
+setBooks(kind: 'top' | 'hate' | 'sub', items: BookInput[]): Promise<Saved>  // ≤ 3, in order, atomically;
+                                                    // BookInput.coverSource = the picked suggestion's cover URL:
+                                                    // our server keeps a copy, the book is saved with it (no source:
+                                                    // the cover it has stays; a failure saves it without)
 setBio(bio: string | null): Promise<Saved>          // blank or null removes it
 passStep(step: PassableStep): Promise<Saved>        // she left this step forwards (saved or skipped)
 uploadAvatar(photo: Blob): Promise<Loaded<{ path, url }>>  // JPEG/WebP ≤ 2 MB → {user_id}/avatar.jpg
@@ -163,6 +166,14 @@ getMemberProfile(id): Promise<Loaded<MemberProfile>>  // rpc member_profile; MEM
   (`listActiveWeekends`), so a retired id just matches no chip. `avatarUrl` is versioned like
   `getOwnProfile`'s; null → `initialsAvatar(id, name)`. A member whose own profile is not complete
   gets `[]` — nobody, herself included (the map is locked for her anyway).
+- **Covers.** `Book` (`topBooks`, `hateBooks`, `more.subBooks`) has `cover`, `MoreAboutMe` has `screenCovers`
+  (one per `screens` title, same order): the **public URL of our stored copy** in the bucket `covers`
+  (`coverPublicUrl`), or `null` where there is none yet (draw the cloth with `UiCover`). They are never an Apple,
+  Open Library or Wikipedia URL, so a viewer's phone talks to Supabase only. Books are filled when a suggestion is
+  picked (`setBooks`), posters when `setMore` / `saveMore` saves her titles (the function looks each new title up
+  once, Apple TV then Wikipedia; a save waits at most ~15 s for it and never fails because of it); older rows by
+  the backfill (README, "Covers: backfill"). `member_profile` returns the paths, `getMemberProfile` and
+  `getOwnProfile` turn them into URLs.
 - **`MemberProfile`** `{ id, name, age, city, avatarUrl, weekendTitles, genres, genreOther, topBooks,
   hateBooks, bio, isHost, more, handles }`: what the sheet shows (spec 4.3). `handles` (Instagram,
   Goodreads/READO) come from `member_handles()` and are null unless the two are connected (and see each other). Never a phone number (there is none) or anything

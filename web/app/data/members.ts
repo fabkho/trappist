@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { failed, loaded, type Loaded } from './result'
-import { avatarPublicUrl, translateProfileError, type Book, type Genre } from './profile'
-import { moreFromRow, type Handles, type MoreAboutMe, type MoreBook } from './more'
+import { avatarPublicUrl, coverPublicUrl, translateProfileError, type Book, type Genre } from './profile'
+import { moreFromRow, type Handles, type MoreAboutMe } from './more'
 
 // -------------------------------------------------------------------- types
 
@@ -89,12 +89,15 @@ type MemberProfileRow = {
   weekend_titles: string[]
   genres: Genre[]
   genre_other: string | null
-  top_books: Book[]
-  hate_books: Book[]
+  /** `cover`: a path in the bucket `covers` (or null). */
+  top_books: Array<{ title: string; author: string | null; cover: string | null }>
+  hate_books: Array<{ title: string; author: string | null; cover: string | null }>
   bio: string | null
   is_host: boolean
-  sub_books: MoreBook[]
+  sub_books: Array<{ title: string; author: string | null; cover: string | null }>
   top_screens: string[]
+  /** The poster path of each of `top_screens`, same order, null where there is none. */
+  top_screen_covers: (string | null)[]
   reading_language: string | null
   drinks: string[]
   drink_other: string | null
@@ -114,6 +117,11 @@ export const MEMBER_UNAVAILABLE = 'Dieses Profil ist gerade nicht zu sehen.'
 export function createMembers(client: SupabaseClient) {
   const url = (path: string | null, version: string) =>
     path ? avatarPublicUrl(client, path, version) : null
+  const book = ({ title, author, cover }: { title: string; author: string | null; cover?: string | null }): Book => ({
+    title,
+    author: author ?? null,
+    cover: cover ? coverPublicUrl(client, cover) : null,
+  })
 
   return {
     /**
@@ -167,11 +175,11 @@ export function createMembers(client: SupabaseClient) {
         weekendTitles: data.weekend_titles,
         genres: data.genres,
         genreOther: data.genre_other,
-        topBooks: data.top_books.map(({ title, author }) => ({ title, author: author ?? null })),
-        hateBooks: data.hate_books.map(({ title, author }) => ({ title, author: author ?? null })),
+        topBooks: data.top_books.map(book),
+        hateBooks: data.hate_books.map(book),
         bio: data.bio,
         isHost: data.is_host,
-        more: moreFromRow(data),
+        more: moreFromRow(data, (path) => coverPublicUrl(client, path)),
         handles:
           handles.data && (handles.data.instagram || handles.data.goodreads)
             ? { instagram: handles.data.instagram, goodreads: handles.data.goodreads }

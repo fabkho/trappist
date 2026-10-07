@@ -52,12 +52,18 @@ export const INSTAGRAM_MAX = 30
 
 // ----------------------------------------------------------------- the shapes
 
-export type MoreBook = { title: string; author: string | null }
+/** A SuB-Leiche; `cover` is the public URL of our stored copy of its cover (null: none, draw the cloth). */
+export type MoreBook = { title: string; author: string | null; cover?: string | null }
 
 /** The public part: everyone who may see her profile sees it (the profile gate). */
 export type MoreAboutMe = {
   /** Top 3 Serien & Filme, in her order; empty when not given. */
   screens: string[]
+  /**
+   * The poster of each title in `screens`, same order and length: the public URL of our stored copy, or null
+   * while there is none (a title is looked up when she saves it; `UiCover` draws the cloth until then).
+   */
+  screenCovers: (string | null)[]
   /** SuB-Leichen, the books lying unread too long (`books`, kind `sub`). */
   subBooks: MoreBook[]
   readingLanguage: ReadingLanguage | null
@@ -79,6 +85,7 @@ export type Handles = {
 
 export const NO_MORE: MoreAboutMe = {
   screens: [],
+  screenCovers: [],
   subBooks: [],
   readingLanguage: null,
   drinks: [],
@@ -108,20 +115,29 @@ export function hasHandles(h: Handles | null | undefined): boolean {
 }
 
 /** The rows the database returns, as the app reads them. Unknown keys are dropped. */
-export function moreFromRow(row: {
-  top_screens?: string[] | null
-  reading_language?: string | null
-  drinks?: string[] | null
-  drink_other?: string | null
-  emojis?: string[] | null
-  hobbies?: string[] | null
-  hobby_other?: string | null
-  sub_books?: MoreBook[] | null
-}): MoreAboutMe {
+export function moreFromRow(
+  row: {
+    top_screens?: string[] | null
+    /** Poster paths in the bucket `covers`, one per title (member_profile, screen_covers()). */
+    top_screen_covers?: (string | null)[] | null
+    reading_language?: string | null
+    drinks?: string[] | null
+    drink_other?: string | null
+    emojis?: string[] | null
+    hobbies?: string[] | null
+    hobby_other?: string | null
+    sub_books?: Array<{ title: string; author?: string | null; cover?: string | null }> | null
+  },
+  /** Turns a stored path into the URL the app shows (`coverPublicUrl`); without it covers read as null. */
+  coverUrl: (path: string) => string = () => '',
+): MoreAboutMe {
   const language = row.reading_language as ReadingLanguage | null | undefined
+  const screens = row.top_screens ?? []
+  const url = (path: string | null | undefined) => (path ? coverUrl(path) || null : null)
   return {
-    screens: row.top_screens ?? [],
-    subBooks: (row.sub_books ?? []).map((b) => ({ title: b.title, author: b.author ?? null })),
+    screens,
+    screenCovers: screens.map((_, i) => url(row.top_screen_covers?.[i])),
+    subBooks: (row.sub_books ?? []).map((b) => ({ title: b.title, author: b.author ?? null, cover: url(b.cover) })),
     readingLanguage: language && READING_LANGUAGES.includes(language) ? language : null,
     drinks: (row.drinks ?? []).filter((d): d is Drink => (DRINKS as readonly string[]).includes(d)),
     drinkOther: row.drink_other ?? null,

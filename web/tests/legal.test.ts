@@ -60,7 +60,9 @@ describe('the legal documents', () => {
       // Photos and GIFs in the chat: GIPHY, and that only the search words reach it.
       'GIPHY, Inc.', 'Shutterstock', 'nur deine Suchwörter', 'Foto entfernt',
       // The book search: both catalogues, and that only the typed words reach them.
-      'Apple Inc.', 'Open Library', 'Internet Archive', 'nur die Wörter, die du in das Titelfeld tippst']) {
+      'Apple Inc.', 'Open Library', 'Internet Archive', 'nur die Wörter, die du in das Titelfeld tippst',
+      // Covers and posters kept with the book: copied by our server, from where, and that nobody else's phone asks.
+      'Titelbilder und Plakate', 'Wikimedia Foundation', 'in unseren Speicher bei Supabase']) {
       expect(text).toContain(name)
     }
   })

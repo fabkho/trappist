@@ -8,8 +8,11 @@ import { imageType } from './chat'
  * server (supabase/functions/books, the approach from Libellus) and streams
  * their covers through itself: nobody else learns what she types or sees.
  *
- * A suggestion only fills the fields: what is saved is the title and author
- * as they then stand, exactly like typed ones.
+ * A suggestion fills the fields: what is saved is the title and author as they
+ * then stand, exactly like typed ones. Its `cover` (a URL at Apple or Open
+ * Library) is not shown from there once the book is saved: the row carries it
+ * as `BookInput.coverSource`, and `setBooks` has our server keep a copy with the
+ * book (profile.ts). `cover()` below is only the preview in the suggestion list.
  */
 
 /** One suggestion: what the function answers (supabase/functions/books/catalog.ts, BookHit). */

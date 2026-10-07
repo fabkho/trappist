@@ -89,7 +89,7 @@ export async function completeMember(
 ): Promise<CompletedProfile> {
   const profile = createProfile(member.client)
   const weekendId = await createWeekend()
-  const top = [{ title: 'Middlemarch', author: 'George Eliot' }]
+  const top = [{ title: 'Middlemarch', author: 'George Eliot', cover: null }]
   const hate = extras.hate ?? []
   const genres = extras.genres ?? ['klassiker']
   const steps = [
@@ -115,7 +115,7 @@ export async function completeMember(
     city: FREIBURG.name,
     genres,
     top,
-    hate: hate.map((b) => ({ title: b.title, author: b.author ?? null })),
+    hate: hate.map((b) => ({ title: b.title, author: b.author ?? null, cover: null })),
     bio: extras.bio ?? null,
   }
 }
