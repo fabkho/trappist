@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { booksOf, createNamedWeekend, profileOf, signUpThroughScreens, stubGeoapify } from './support/wizard'
+import { booksOf, createNamedWeekend, enterBook, profileOf, signUpThroughScreens, stubGeoapify } from './support/wizard'
 
 /**
  * The wizard never waits on the network (owner's decision): "Weiter" checks
@@ -49,7 +49,7 @@ test('offline during steps 2 to 4: she goes on, and it all arrives once she is b
   await page.getByTestId('wizardWeekends.genre.lyrik').click()
   await page.getByTestId('wizard.next').click()
   await step(page, 'top')
-  await page.getByTestId('wizardTop.title').first().fill('Die Wellen')
+  await enterBook(page, 'wizardTop.title', 0, 'Die Wellen')
   await page.getByTestId('wizardTop.author').first().fill('Virginia Woolf')
   await page.getByTestId('wizard.next').click()
   await step(page, 'hate')

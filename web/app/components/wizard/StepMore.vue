@@ -89,44 +89,44 @@ function save(): boolean {
 }
 
 defineExpose<StepHandle>({ save })
-
-const inputClass =
-  'h-(--size-field) w-full rounded-md bg-surface-lowest px-input-h text-body text-ink placeholder:text-ink-faint focus:border-(length:--stroke-focus) focus:border-accent focus:outline-none'
-const border = (bad: boolean) =>
-  bad ? 'border-(length:--stroke-focus) border-error' : 'border-(length:--stroke-hairline) border-outline'
-const chipButton =
-  'rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 </script>
 
 <template>
-  <div class="flex flex-col gap-lg">
+  <div class="flex flex-col gap-xl">
     <ErrorBanner v-if="errors.form" data-testid="wizardMore.error">{{ errors.form }}</ErrorBanner>
 
-    <!-- Top 3 Serien & Filme -->
+    <!-- Top 3 Serien & Filme: three titles in one quiet box, in the serif like every title. -->
     <section class="flex flex-col gap-sm">
-      <FieldLabel id="wizard-more-screens">{{ copy.screens }}</FieldLabel>
-      <div class="flex flex-col gap-sm" role="group" aria-labelledby="wizard-more-screens">
+      <h2 id="wizard-more-screens" class="eyebrow">{{ copy.screens }}</h2>
+      <div
+        class="field-box flex flex-col rounded-md bg-fill px-inset"
+        :class="errors.screens ? 'invalid' : 'edge-faint'"
+        role="group"
+        aria-labelledby="wizard-more-screens"
+      >
         <input
           v-for="(_, index) in form.screens"
           :key="index"
           v-model="form.screens[index]"
           type="text"
-          :class="[inputClass, border(!!errors.screens && index === 0)]"
+          class="h-(--size-row) w-full bg-transparent font-serif text-callout font-medium text-ink caret-accent outline-none placeholder:font-sans placeholder:font-normal placeholder:text-ink-faint"
+          :class="index ? 'border-t-(length:--stroke-hairline) border-hairline' : ''"
           :placeholder="copy.screensPlaceholder"
           :aria-label="copy.screensTitle(index + 1)"
+          :aria-invalid="errors.screens && index === 0 ? true : undefined"
           :maxlength="SCREEN_TITLE_MAX"
           autocapitalize="sentences"
           enterkeyhint="next"
           data-testid="wizardMore.screen"
         />
       </div>
-      <p v-if="errors.screens" class="text-caption text-error" data-testid="wizardMore.screensError">{{ errors.screens }}</p>
+      <p v-if="errors.screens" class="text-footnote text-error" data-testid="wizardMore.screensError">{{ errors.screens }}</p>
     </section>
 
     <!-- SuB-Leichen: the same rows as every book list -->
     <section class="flex flex-col gap-sm">
-      <FieldLabel id="wizard-more-sub">{{ copy.sub }}</FieldLabel>
-      <p class="-mt-xs text-caption text-ink-faint">{{ copy.subHint }}</p>
+      <h2 id="wizard-more-sub" class="eyebrow">{{ copy.sub }}</h2>
+      <p class="text-caption text-ink-muted">{{ copy.subHint }}</p>
       <BookRowsInput
         v-model="form.subBooks"
         screen="wizardMore.sub"
@@ -137,53 +137,49 @@ const chipButton =
       />
     </section>
 
-    <!-- Lesesprache: exactly one, or none -->
-    <section class="flex flex-col gap-sm">
-      <FieldLabel id="wizard-more-language">{{ copy.readingLanguage }}</FieldLabel>
+    <!-- Lesesprache: exactly one, or none (a second tap lets it go) -->
+    <section class="flex flex-col gap-ms">
+      <h2 id="wizard-more-language" class="eyebrow">{{ copy.readingLanguage }}</h2>
       <div class="flex flex-wrap gap-sm" role="radiogroup" aria-labelledby="wizard-more-language">
-        <button
+        <UiPill
           v-for="key in READING_LANGUAGES"
           :key="key"
-          type="button"
-          role="radio"
-          :class="chipButton"
-          :aria-checked="form.readingLanguage === key"
+          radio
+          :pressed="form.readingLanguage === key"
           :data-testid="`wizardMore.language.${key}`"
           @click="pickLanguage(key)"
         >
-          <AppChip :selected="form.readingLanguage === key">{{ READING_LANGUAGE_LABELS[key] }}</AppChip>
-        </button>
+          {{ READING_LANGUAGE_LABELS[key] }}
+        </UiPill>
       </div>
     </section>
 
     <!-- Drink der Wahl -->
-    <section class="flex flex-col gap-sm">
-      <FieldLabel id="wizard-more-drinks">{{ copy.drinks }}</FieldLabel>
+    <section class="flex flex-col gap-ms">
+      <h2 id="wizard-more-drinks" class="eyebrow">{{ copy.drinks }}</h2>
       <div class="flex flex-wrap gap-sm" role="group" aria-labelledby="wizard-more-drinks" aria-describedby="wizard-more-drinks-hint">
-        <button
+        <UiPill
           v-for="key in DRINKS"
           :key="key"
-          type="button"
-          :class="chipButton"
-          :aria-pressed="form.drinks.includes(key)"
+          :pressed="form.drinks.includes(key)"
           :data-testid="`wizardMore.drink.${key}`"
           @click="toggleDrink(key)"
         >
-          <AppChip :selected="form.drinks.includes(key)">{{ DRINK_LABELS[key] }}</AppChip>
-        </button>
+          {{ DRINK_LABELS[key] }}
+        </UiPill>
       </div>
-      <p v-if="errors.drinks" id="wizard-more-drinks-hint" class="text-caption text-error" role="alert">{{ errors.drinks }}</p>
+      <p v-if="errors.drinks" id="wizard-more-drinks-hint" class="text-footnote text-error" role="alert">{{ errors.drinks }}</p>
       <p
         v-else
         id="wizard-more-drinks-hint"
-        class="text-caption"
+        class="text-footnote"
         :class="drinksLimit ? 'text-ink' : 'text-ink-faint'"
         aria-live="polite"
         data-testid="wizardMore.drinksHint"
       >
         {{ drinksLimit ? copy.drinksLimit : copy.drinksHint }}
       </p>
-      <TextField
+      <UiField
         v-if="form.drinks.includes('andere')"
         id="wizard-more-drink-other"
         v-model="form.drinkOther"
@@ -197,50 +193,46 @@ const chipButton =
     </section>
 
     <!-- Top 3 Lieblings-Emojis: typed with the phone's emoji keyboard -->
-    <section class="flex flex-col gap-sm">
-      <TextField
-        id="wizard-more-emojis"
-        v-model="form.emojis"
-        :label="copy.emojis"
-        :placeholder="copy.emojisPlaceholder"
-        :hint="copy.emojisHint"
-        :error="errors.emojis"
-        error-testid="wizardMore.emojisError"
-        autocomplete="off"
-        autocorrect="off"
-        spellcheck="false"
-        data-testid="wizardMore.emojis"
-      />
-    </section>
+    <UiField
+      id="wizard-more-emojis"
+      v-model="form.emojis"
+      :label="copy.emojis"
+      :placeholder="copy.emojisPlaceholder"
+      :hint="copy.emojisHint"
+      :error="errors.emojis"
+      error-testid="wizardMore.emojisError"
+      autocomplete="off"
+      autocorrect="off"
+      spellcheck="false"
+      data-testid="wizardMore.emojis"
+    />
 
     <!-- Hobbys -->
-    <section class="flex flex-col gap-sm">
-      <FieldLabel id="wizard-more-hobbies">{{ copy.hobbies }}</FieldLabel>
+    <section class="flex flex-col gap-ms">
+      <h2 id="wizard-more-hobbies" class="eyebrow">{{ copy.hobbies }}</h2>
       <div class="flex flex-wrap gap-sm" role="group" aria-labelledby="wizard-more-hobbies" aria-describedby="wizard-more-hobbies-hint">
-        <button
+        <UiPill
           v-for="key in HOBBIES"
           :key="key"
-          type="button"
-          :class="chipButton"
-          :aria-pressed="form.hobbies.includes(key)"
+          :pressed="form.hobbies.includes(key)"
           :data-testid="`wizardMore.hobby.${key}`"
           @click="toggleHobby(key)"
         >
-          <AppChip :selected="form.hobbies.includes(key)">{{ HOBBY_LABELS[key] }}</AppChip>
-        </button>
+          {{ HOBBY_LABELS[key] }}
+        </UiPill>
       </div>
-      <p v-if="errors.hobbies" id="wizard-more-hobbies-hint" class="text-caption text-error" role="alert">{{ errors.hobbies }}</p>
+      <p v-if="errors.hobbies" id="wizard-more-hobbies-hint" class="text-footnote text-error" role="alert">{{ errors.hobbies }}</p>
       <p
         v-else
         id="wizard-more-hobbies-hint"
-        class="text-caption"
+        class="text-footnote"
         :class="hobbiesLimit ? 'text-ink' : 'text-ink-faint'"
         aria-live="polite"
         data-testid="wizardMore.hobbiesHint"
       >
         {{ hobbiesLimit ? copy.hobbiesLimit : copy.hobbiesHint }}
       </p>
-      <TextField
+      <UiField
         v-if="form.hobbies.includes('andere')"
         id="wizard-more-hobby-other"
         v-model="form.hobbyOther"
@@ -254,13 +246,15 @@ const chipButton =
     </section>
 
     <!-- Online: only connected members see these two -->
-    <section class="flex flex-col gap-sm" aria-labelledby="wizard-more-online">
-      <SectionLabel id="wizard-more-online">{{ copy.online }}</SectionLabel>
-      <p class="-mt-xs flex items-center gap-xs text-caption text-ink-muted" data-testid="wizardMore.onlineNote">
-        <ShellIcon name="lock" size="xs" aria-hidden="true" />
-        {{ copy.onlineNote }}
-      </p>
-      <TextField
+    <section class="flex flex-col gap-lg" aria-labelledby="wizard-more-online">
+      <div class="flex flex-col gap-xs">
+        <h2 id="wizard-more-online" class="eyebrow">{{ copy.online }}</h2>
+        <p class="flex items-center gap-xs text-caption text-ink-muted" data-testid="wizardMore.onlineNote">
+          <UiIcon name="lock" :size="14" aria-hidden="true" />
+          {{ copy.onlineNote }}
+        </p>
+      </div>
+      <UiField
         id="wizard-more-instagram"
         v-model="form.instagram"
         :label="copy.instagram"
@@ -274,7 +268,7 @@ const chipButton =
         inputmode="url"
         data-testid="wizardMore.instagram"
       />
-      <TextField
+      <UiField
         id="wizard-more-goodreads"
         v-model="form.goodreads"
         :label="copy.goodreads"
@@ -290,3 +284,16 @@ const chipButton =
     </section>
   </div>
 </template>
+
+<style scoped>
+/* The titles' box takes the lamp ring while one has the keyboard (as the book rows do). */
+.field-box {
+  transition: box-shadow var(--duration-quick) var(--ease-standard);
+}
+.field-box:focus-within {
+  box-shadow: inset 0 0 0 var(--stroke-rule) var(--color-accent);
+}
+.field-box.invalid {
+  box-shadow: inset 0 0 0 var(--stroke-rule) var(--color-error);
+}
+</style>

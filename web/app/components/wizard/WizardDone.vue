@@ -1,106 +1,71 @@
 <script setup lang="ts">
 import { genreNames } from '~/copy/genres'
-import { shell } from '~/copy/shell'
 import { wizardCopy as copy } from '~/copy/wizard'
 import { ageFrom } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
-import { useWizardStore } from '~/stores/wizard'
 
 /**
- * The end of the wizard: one of the two places the bow is allowed
- * (docs/DESIGN.md §6). It shows what her answers became — her own card, the
- * way the others will see it — and opens the map (SPEC.md §4.1 U5). The page
- * reloads the profile before it shows this, so the gate is already open.
+ * The end of the wizard (the owner's direction B, docs/design-sketches/assistent): the sheet
+ * of the steps is gone and her profile stands there whole, as the others will see it — the
+ * head and the body Mein Profil and the member sheet draw (ProfileHead, ProfileBody). Under
+ * it the one gentle question about notifications (PushOfferCard) and the way to the map
+ * (SPEC.md §4.1 U5). The page reloads the profile before it shows this, so the gate is open.
  */
 const emit = defineEmits<{ toMap: [] }>()
 
 const profileStore = useProfileStore()
-const wizard = useWizardStore()
 const me = computed(() => profileStore.profile)
 
-onMounted(() => {
-  if (!wizard.weekendsLoaded) wizard.loadWeekends()
-})
-
-const weekendTitles = computed(() => {
-  const ids = new Set(me.value?.weekendIds ?? [])
-  return wizard.weekends.filter((weekend) => ids.has(weekend.id)).map((weekend) => weekend.title)
-})
-
+const weekendTitles = computed(() => (me.value?.weekends ?? []).map((w) => w.title))
 const genres = computed(() => genreNames(me.value?.genres ?? [], me.value?.genreOther))
-
-const ageCity = computed(() =>
-  me.value?.birthDate && me.value.city
-    ? copy.done.ageCity(ageFrom(me.value.birthDate), me.value.city)
-    : '',
-)
+const meta = computed(() => {
+  const parts = [me.value?.birthDate ? String(ageFrom(me.value.birthDate)) : null, me.value?.city ?? null].filter(Boolean)
+  return parts.length ? parts.join(' · ') : null
+})
 </script>
 
 <template>
-  <main class="screen-inset flex min-h-dvh flex-col bg-surface" data-testid="wizardDone.screen">
-    <div class="flex flex-1 flex-col justify-center gap-xl py-lg">
-      <header class="flex flex-col items-center gap-sm text-center">
-        <BowMark :size="36" />
-        <h1
-          class="font-serif text-title font-medium text-ink italic"
-          data-testid="wizardDone.title"
-        >
-          {{ copy.done.title }}
-        </h1>
-        <p class="text-body text-balance text-ink-muted">{{ copy.done.lead }}</p>
-      </header>
+  <main class="safe-x flex h-dvh flex-col bg-surface" data-testid="wizardDone.screen">
+    <div class="flex-1 overflow-y-auto">
+      <div class="bar-top px-screen pb-xl">
+        <header class="flex flex-col items-center gap-xxs pt-lg text-center">
+          <h1 class="eyebrow text-accent-ink" data-testid="wizardDone.title">{{ copy.done.title }}</h1>
+          <p class="text-caption text-ink-muted">{{ copy.done.seen }}</p>
+        </header>
 
-      <!-- Her own card, as the others will see it. -->
-      <AppCard v-if="me" data-testid="wizardDone.card">
-        <div class="flex items-center gap-md">
-          <AppAvatar
+        <!-- Her profile, whole, as the others will see it. -->
+        <div v-if="me" class="mt-xl flex flex-col gap-xl" data-testid="wizardDone.card">
+          <ProfileHead
             :member-id="me.id"
-            :name="me.name ?? ''"
-            :city="me.city ?? undefined"
-            :photo="me.avatarUrl ?? undefined"
-            size="lg"
+            :name="me.name"
+            :photo="me.avatarUrl"
+            :meta="meta"
+            :emojis="me.more?.emojis ?? []"
+            :about="me.bio"
+            testid="wizardDone"
           />
-          <div class="min-w-0">
-            <p
-              class="truncate font-serif text-heading font-medium text-ink italic"
-              data-testid="wizardDone.name"
-            >
-              {{ me.name }}
-            </p>
-            <p class="text-label text-ink-muted tabular-nums" data-testid="wizardDone.ageCity">
-              {{ ageCity }}
-            </p>
-          </div>
+          <ProfileBody
+            :weekends="weekendTitles"
+            :host="me.isHost"
+            :genres="genres"
+            :hate="me.hateBooks"
+            :top="me.topBooks"
+            :about="me.bio"
+            :more="me.more"
+            :handles="me.handles"
+            own
+            with-head
+            add-top="none"
+          />
         </div>
-
-        <div class="my-md border-t-(length:--stroke-hairline) border-outline/50" />
-
-        <template v-if="me.isHost">
-          <SectionLabel>{{ copy.done.weekends }}</SectionLabel>
-          <p class="mt-sm text-body text-ink-muted" data-testid="wizardDone.weekendsHost">{{ shell.profile.weekendsHost }}</p>
-        </template>
-        <template v-else-if="weekendTitles.length">
-          <SectionLabel>{{ copy.done.weekends }}</SectionLabel>
-          <SparkleList class="mt-sm">
-            <SparkleItem v-for="title in weekendTitles" :key="title">{{ title }}</SparkleItem>
-          </SparkleList>
-        </template>
-
-        <template v-if="genres.length">
-          <SectionLabel class="mt-md">{{ copy.done.genres }}</SectionLabel>
-          <SparkleList class="mt-sm" data-testid="wizardDone.genres">
-            <SparkleItem v-for="name in genres" :key="name" data-testid="wizardDone.genre">{{ name }}</SparkleItem>
-          </SparkleList>
-        </template>
-      </AppCard>
-
-      <PushOfferCard place="done" />
+      </div>
     </div>
 
-    <footer class="pt-md">
-      <AppButton data-testid="wizardDone.toMap" @click="emit('toMap')">{{
-        copy.done.toMap
-      }}</AppButton>
+    <!-- The way on: what the map holds now, the question about notifications, the map. -->
+    <footer class="shrink-0 border-t-(length:--stroke-hairline) border-hairline bg-surface px-screen pt-md pb-[max(var(--safe-area-bottom),var(--spacing-md))]">
+      <p class="text-center text-caption text-balance text-ink-muted">{{ copy.done.lead }}</p>
+      <PushOfferCard place="done" class="mt-md" />
+      <UiButton block class="mt-md" data-testid="wizardDone.toMap" @click="emit('toMap')">{{ copy.done.toMap }}</UiButton>
     </footer>
   </main>
 </template>

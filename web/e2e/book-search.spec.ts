@@ -5,9 +5,10 @@ import { signInWithSession } from './support/session'
 import { landscapePng } from './support/wizard'
 
 /**
- * The book search in every book list (docs/parity.md, "Buchsuche"): typing a
- * title opens suggestions (cover, title, author, year) under the field; picking
- * one fills title and author; anything else stays as typed. The function
+ * The book search in every book list (docs/parity.md, "Buchsuche"): a tap on a
+ * place opens the search palette; typing a title brings suggestions (cover,
+ * title, author, year) above the query; picking one fills title and author;
+ * anything else is taken as typed. The function
  * `books` is stubbed in the browser (its real sources never answer a test: the
  * function itself is tested against a stub in web/tests/books.test.ts); the
  * rest — Profil bearbeiten, storing — is the real thing. One journey; the wizard's
@@ -25,8 +26,8 @@ const LEGEND = [
 const PIRANESI = [{ title: 'Piranesi', author: 'Susanna Clarke', year: 2020, cover: 'https://is1-ssl.mzstatic.com/image/thumb/b/piranesi.jpg/120x180bb.jpg' }]
 
 /** The function `books`, answered in the browser: what was asked, in order. */
-async function stubBooks(page: Page): Promise<{ queries: string[]; covers: string[] }> {
-  const asked = { queries: [] as string[], covers: [] as string[] }
+async function stubBooks(page: Page): Promise<{ queries: string[]; covers: string[]; kept: string[] }> {
+  const asked = { queries: [] as string[], covers: [] as string[], kept: [] as string[] }
   const cover = landscapePng(120, 180).buffer
   await page.route('**/functions/v1/books**', async (route: Route) => {
     const request = route.request()
@@ -35,7 +36,13 @@ async function stubBooks(page: Page): Promise<{ queries: string[]; covers: strin
       asked.covers.push(new URL(request.url()).searchParams.get('cover') ?? '')
       return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: cover })
     }
-    const q = String(request.postDataJSON()?.q ?? '')
+    const body = request.postDataJSON() ?? {}
+    // Saving a picked suggestion asks the function to keep its cover (`store`): no search.
+    if (body.store) {
+      asked.kept.push(String(body.store))
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ cover: null }) })
+    }
+    const q = String(body.q ?? '')
     asked.queries.push(q)
     const items = /^i(ch)? (am|bin) leg/i.test(q) ? LEGEND : /^pira/i.test(q) ? PIRANESI : []
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items }) })
@@ -60,17 +67,26 @@ test('Profil bearbeiten: the same search in Top 3 and in the SuB-Leichen; nothin
   await page.goto('/profil/bearbeiten/top')
   await expect(page.getByTestId('wizard.next')).toHaveText('Speichern')
   await page.setViewportSize(KEYBOARD_VIEW)
+  // A tap on the second place opens the search palette over the page, the keyboard up.
   const second = page.getByTestId('wizardTop.title').nth(1)
-  await second.pressSequentially('Pira', { delay: 40 })
+  await second.click()
+  const query = page.getByTestId('wizardTop.titleQuery')
+  await expect(query).toBeFocused()
+  await query.fill('')
+  await query.pressSequentially('Pira', { delay: 40 })
   const option = page.getByTestId('wizardTop.titleSuggestion')
   await expect(option).toHaveCount(1)
-  await expect(option).toContainText('Susanna Clarke · 2020')
+  await expect(option).toHaveAttribute('aria-label', 'Piranesi, von Susanna Clarke, 2020')
   await option.click()
-  await expect(second).toHaveValue('Piranesi')
+  await expect(page.getByTestId('wizardTop.titlePalette')).toHaveCount(0)
+  await expect(second).toHaveText('Piranesi')
   await expect(page.getByTestId('wizardTop.author').nth(1)).toHaveValue('Susanna Clarke')
-  // Free text in the third row, the search offers nothing.
-  await page.getByTestId('wizardTop.title').nth(2).pressSequentially('Tagebuch 1998', { delay: 15 })
+  // Free text in the third place: the search offers nothing, Return takes it as typed.
+  await page.getByTestId('wizardTop.title').nth(2).click()
+  await query.pressSequentially('Tagebuch 1998', { delay: 15 })
   await expect(page.getByTestId('wizardTop.titleNone')).toBeVisible()
+  await query.press('Enter')
+  await expect(page.getByTestId('wizardTop.title').nth(2)).toHaveText('Tagebuch 1998')
   await page.setViewportSize({ width: 393, height: 852 })
   await page.getByTestId('wizard.next').click()
   await expect(page).toHaveURL(/\/profil$/)
@@ -85,13 +101,16 @@ test('Profil bearbeiten: the same search in Top 3 and in the SuB-Leichen; nothin
   // SuB-Leichen: the same field.
   await page.goto('/profil/bearbeiten/more')
   const sub = page.getByTestId('wizardMore.sub.title').first()
-  await sub.pressSequentially('I am Leg', { delay: 30 })
+  await sub.click()
+  await page.getByTestId('wizardMore.sub.titleQuery').pressSequentially('I am Leg', { delay: 30 })
   await expect(page.getByTestId('wizardMore.sub.titleSuggestion')).toHaveCount(3)
   await page.getByTestId('wizardMore.sub.titleSuggestion').first().click()
-  await expect(sub).toHaveValue('I Am Legend')
+  await expect(sub).toHaveText('I Am Legend')
   await expect(page.getByTestId('wizardMore.sub.author').first()).toHaveValue('Richard Matheson')
   await page.getByTestId('wizard.next').click()
   await expect(page).toHaveURL(/\/profil$/)
   await expect.poll(() => storedBooks(member.id, 'sub')).toEqual([{ title: 'I Am Legend', author: 'Richard Matheson' }])
   expect(asked.queries).toEqual(['Pira', 'Tagebuch 1998', 'I am Leg'])
+  // The picked suggestions' covers went along to be kept with the books; the typed title has none.
+  expect(asked.kept).toEqual([PIRANESI[0]!.cover, LEGEND[0]!.cover])
 })

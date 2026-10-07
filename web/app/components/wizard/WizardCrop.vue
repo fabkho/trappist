@@ -84,7 +84,7 @@ async function confirm() {
           id="wizard-crop-title"
           ref="title"
           tabindex="-1"
-          class="font-serif text-title font-medium text-ink italic focus:outline-none"
+          class="text-large-title text-ink focus:outline-none"
         >
           {{ copy.photo.crop.title }}
         </h2>
@@ -94,7 +94,7 @@ async function confirm() {
       <div class="flex flex-1 flex-col justify-center gap-lg">
         <div
           ref="frame"
-          class="relative aspect-square w-full touch-none overflow-hidden rounded-xl bg-surface-high select-none"
+          class="relative aspect-square w-full touch-none overflow-hidden rounded-xl bg-fill-strong select-none"
           role="img"
           :aria-label="copy.photo.crop.area"
           data-testid="wizardCrop.area"
@@ -133,7 +133,7 @@ async function confirm() {
               cy="50"
               r="49.75"
               fill="none"
-              class="stroke-surface-lowest"
+              class="stroke-surface-raised"
               stroke-width="0.5"
             />
           </svg>
@@ -147,7 +147,7 @@ async function confirm() {
             data-testid="wizardCrop.zoomOut"
             @click="zoom = zoom - 0.25"
           >
-            <WizardIcon name="minus" :size="20" />
+            <UiIcon name="minus" :size="20" />
           </button>
           <input
             v-model.number="zoom"
@@ -166,23 +166,18 @@ async function confirm() {
             data-testid="wizardCrop.zoomIn"
             @click="zoom = zoom + 0.25"
           >
-            <WizardIcon name="plus" :size="20" />
+            <UiIcon name="plus" :size="20" />
           </button>
         </div>
       </div>
 
       <footer class="flex flex-col gap-xs">
-        <AppButton :busy="working" data-testid="wizardCrop.confirm" @click="confirm">
+        <UiButton block :disabled="working" :aria-busy="working || undefined" data-testid="wizardCrop.confirm" @click="confirm">
           {{ copy.photo.crop.confirm }}
-        </AppButton>
-        <AppButton
-          tone="tertiary"
-          :disabled="working"
-          data-testid="wizardCrop.cancel"
-          @click="emit('cancel')"
-        >
+        </UiButton>
+        <UiButton tone="plain" block :disabled="working" data-testid="wizardCrop.cancel" @click="emit('cancel')">
           {{ copy.photo.crop.cancel }}
-        </AppButton>
+        </UiButton>
       </footer>
     </div>
   </Teleport>

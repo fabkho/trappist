@@ -469,10 +469,10 @@ the inbox store: filled from `inbox_summary` on entering the tabs, on every rout
 app returns to the foreground and every 15 s; the page's own reads and optimistic answers keep them current
 while it is open (accepting, declining drop the waiting count at once). So the dot drops after she has read a chat
 when she moves on, and when she comes back to `/friends`.
-Push prompt (#18): one card at the top of the content, above the requests (an `accent` tile, never a dialog): a bell,
-"Benachrichtigungen einschalten?" (`body`, semibold), "Dann erfährst du gleich, wenn dir jemand antwortet, auch wenn die
-App zu ist.", primary "Benachrichtigungen aktivieren" (the browser asks → the card goes, whatever she answers) and
-tertiary "Nicht jetzt" (the card goes for good on this device). It appears only after a meaningful moment — her first
+Push prompt (#18): one card at the top of the content, above the requests (the raised card of `PushOfferCard`, never a
+dialog): a bell in the accent, "Benachrichtigungen einschalten?" (`body`, medium), "Dann erfährst du gleich, wenn dir
+jemand antwortet, auch wenn die App zu ist." (`caption`), the quiet pill "Benachrichtigungen aktivieren" (the browser asks → the card goes, whatever she answers) and
+the plain "Nicht jetzt" (the card goes for good on this device). It appears only after a meaningful moment — her first
 connect request or message sent from this device (never on first launch) — once per device and member
 (`trappist.pushPrompt.<id>` in localStorage), and only while push is possible here and off (device state `off`; never
 on an iPhone in Safari, never when blocked or already on). The offer on the end of sign-up (Fertig) settles the same
@@ -1225,9 +1225,16 @@ queue: its writes are flagged `edit`, show on the profile at once, and a refusal
 (`web/e2e/edit-optimistic.spec.ts`). A native port keeps the same three pieces
 (e.g. a small SQLite/UserDefaults queue and draft).
 
-### Wizard chrome  (web: `app/pages/profil/assistent/[step].vue`, `app/components/wizard/WizardFrame.vue`)
+### Wizard chrome  (web: `app/pages/profil/assistent/[step].vue`, `app/components/wizard/WizardFrame.vue`, `WizardPreview.vue`)
 Purpose: the frame every step shares: where she is, how she moves on.
-States: step (head, title, lead, form, footer) · saves waiting for a connection (a calm line over the buttons,
+Frame (layout C, the owner's direction B of `docs/design-sketches/assistent`, "Dein Profil wächst mit"): on top her
+profile as the others will see it, growing while she answers (see "Vorschau" below); under it the step's form as a
+sheet (`surfaceSheet`, the sheet radius and shadow rising onto the page): the step's name as a mono eyebrow (its
+heading) with the progress beside it as seven dots (passed `ink`, the current one a short `accent` bar, ahead
+`inkGhost`), the lead (`body`, `inkMuted`), the fields. The footer continues the sheet: the quiet status line, the
+primary ink pill (`UiButton`, full width), the tertiary as a plain text button. The back button is the layer's
+round glass button, pinned top left over the preview (none on the first step).
+States: step (preview, eyebrow + dots, lead, form, footer) · saves waiting for a connection (a calm line over the buttons,
 "Wird gespeichert, sobald du wieder online bist.", grey dot, `role="status"`, no modal) · a write refused after she
 moved on (banner with the database's sentence + "Zu „<Schritt>“" leading there) · finishing (taps ignored, the label
 stays, no spinner; after 400 ms the line "Einen Moment, dein Profil wird fertig …") · banner (a sentence for the
@@ -1250,17 +1257,18 @@ Actions → result:
   what she typed stays in the draft
 - a step ahead of `nextStep` typed in the address bar → `nextStep`; `done` before completion → `nextStep`
 - a complete profile opening a step → the same section in edit mode (`/profil/bearbeiten/<step>`)
-Motion (docs/MOTION.md, Wizard step): title and form leave 24 pt to the left and fade over `exit`, the next
-step comes in from 24 pt to the right over `standard`, mirrored on the way back; head and footer stay. The new
-progress segment grows from the left over `standard`, no overshoot. Reduce Motion: the step changes at once.
+Motion (docs/MOTION.md, Wizard step): preview and sheet leave 24 pt to the left and fade over `exit`, the next
+step comes in from 24 pt to the right over `standard`, mirrored on the way back; the back button and the footer
+stay. The current dot stretches into its bar (and the last one shrinks back) over `standard`, no overshoot. Reduce
+Motion: the step changes at once.
 Accessibility: when a step has slid in, its title takes the focus, so a screen reader announces the new step.
 Taps on the footer while the steps slide are ignored (the form on screen is not the new step's yet).
-Edge cases: "Schritt n von 7" + seven segments (filled up to n); offline while finishing → banner "Keine
+Edge cases: the progress is read "Schritt n von 7" (`role="progressbar"`, and as hidden text); offline while finishing → banner "Keine
 Verbindung. Bitte versuch es noch einmal, wenn du wieder online bist." (the queue keeps trying on its own); a
 refused write uses the data layer's sentence; a step reloaded mid-way shows the draft; a draft on a phone whose
 profile was completed elsewhere is dropped. Her typing in a step that is still sliding in keeps the focus (the
 title only takes it otherwise).
-Primary button press (`AppButton`, docs/MOTION.md, Press): scale 0.97 over `instant` while the finger is on it, no
+Primary button press (`UiButton`, docs/MOTION.md, Press): scale 0.97 over `instant` while the finger is on it, no
 colour flash; Reduce Motion: at once.
 IDs: `wizard.back`, `wizard.progress`, `wizard.title`, `wizard.content` (`data-step`), `wizard.next` (`data-pressed`
 while pressed, `aria-busy` while finishing), `wizard.tertiary`, `wizard.status` (`data-kind`: `offline`,
@@ -1269,16 +1277,36 @@ while pressed, `aria-busy` while finishing), `wizard.tertiary`, `wizard.status` 
 Flow: `web/e2e/wizard.spec.ts`; what an empty step says: `web/tests/profile-rules.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
+### Vorschau  (web: `app/components/wizard/WizardPreview.vue`, on `ProfileBody.vue`)
+Purpose: the top of every step: her profile as the others will see it, drawn from her draft over the stored
+profile, so what she types stands there at once. The same parts as Mein Profil and the member sheet (the facts
+sheet, the shelf, Nicht meins), so it looks exactly like them. Each step shows the head and only the part it fills
+(nothing said twice):
+- Über dich, Über mich: the full head, centred: her face (`xl`, initials until there is a photo), her name, "<age> ·
+  <town>" in mono capitals, her words in the serif italic. Missing pieces are quiet bars (`fillStrong`); on Über mich
+  the bars for her words are `accentSoft` (the part this step fills).
+- Foto: the same head; her face is the step's own button (StepPhoto puts it there, `#wizard-preview-face`).
+- Wochenenden & Genres, Top 3, Nicht meins, Mehr über dich: a short head (face `md`, name, "<age> · <town>" in a row)
+  and the step's part: "Liest" with her genres (an `accentSoft` bar until she picks one; her weekends stand in the form,
+  not here) · "Deine Bücher" with her Top 3 and the empty places as dashed outlines (`ProfileBody` `addTop="slots"`) ·
+  Nicht meins (a dashed place and a bar while empty) · her emojis and the facts (Liest · language, Trinkt, Hobbys,
+  Instagram, Goodreads; her SuB and her series wait for the end, so the long form is not pushed a screen down).
+Covers: a book she picked from the search shows the suggestion's cover at once (`useBookCovers`, through the
+function); a book her profile already keeps shows its stored cover; otherwise the generated cloth.
+IDs: `wizard.preview` (`data-step`), `wizard.previewName`
+- [x] Web  - [ ] iOS  - [ ] Android
+
 ### Step 1 · Über dich  (web: `app/components/wizard/StepAbout.vue`)
 Purpose: name, date of birth ("Geburtstag") and the city (spec 4.2 fields 1, 2, 4).
 States: empty · filled · searching ("Suche …") · results · no results ("Kein Ort in Deutschland gefunden.") ·
 search down · picked (check mark in the field)
 Actions → result:
 - "Geburtstag" is the platform's date picker (native `type="date"`: the wheel on iOS, the calendar on Android) drawn
-  as the kit's text field: the ruled field label, the value on the left, a calendar mark on the right, the whole field
-  opens the picker; `min`/`max` from `birthDateRange()` (99 until tomorrow … 18 today). Under it, once the date makes
-  her 18–99: "Damit bist du <age>." (exact age); always under that: "Nur die Orga sieht dein Datum, die anderen sehen
-  dein Alter." Required (`aria-required`).
+  as the layer's field (`UiField`: the small label, the value in the input size, one rule that lights in the accent),
+  the whole field opens the picker; `min`/`max` from `birthDateRange()` (99 until tomorrow … 18 today). The quiet
+  line under it, once the date makes her 18–99: "Damit bist du <age>. Nur die Orga sieht dein Datum, die anderen
+  sehen dein Alter."; before that only the second sentence. Required (`aria-required`). Name and city are drawn the
+  same way (the city with the search mark, a check once picked); the results stand under it as a row group.
 - city typed (≥ 2 letters) → Geoapify's autocomplete is asked 150 ms after the last keystroke (earlier requests
   aborted, late answers ignored); only without a key (dev, CI) does Photon answer instead (slower). With a
   key, a failing Geoapify (error, 429) is reported, never handed to Photon (#47: the privacy policy names
@@ -1299,15 +1327,17 @@ Edge cases (exact copy):
 - sentences go as soon as the field they are about changes
 Native note: the result list is a combobox (arrow keys, Enter, Escape on web); a native port uses its search
 field with suggestions.
-IDs: `wizardAbout.name`, `wizardAbout.nameError`, `wizardAbout.birthDate`, `wizardAbout.birthDateHint` (the age), `wizardAbout.birthDateNote`,
-`wizardAbout.birthDateError`,
+IDs: `wizardAbout.name`, `wizardAbout.nameError`, `wizardAbout.birthDate`, `wizardAbout.birthDateError`,
 `wizardAbout.city`, `wizardAbout.cityResult`, `wizardAbout.cityError`, `wizardAbout.searchError`,
 `wizardAbout.attribution`, `wizardAbout.error`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Step 2 · Foto  (web: `app/components/wizard/StepPhoto.vue`, `WizardCrop.vue`, `app/composables/useCrop.ts`)
 Purpose: an optional photo (spec 4.2 field 0); without one her initials stand for her.
-States: initials (the `initialsAvatar` fill and letters, from the name she typed even before it is saved; card
+Frame: in the wizard her face is the button at the top of the preview (`xl`, a small ink camera badge); the sheet
+holds the notes and the two ways to change it ("Anderes Foto" quiet, "Foto entfernen" danger, `UiButton` `md`).
+In edit mode the face stands on top of the form.
+States: initials (the `initialsAvatar` fill and letters, from the name she typed even before it is saved; the line
 "Bis dahin stehen deine Initialen für dich. Das reicht auch, wenn du lieber ohne Bild dabei bist.") · cropping ·
 uploading (wizard: "So sehen dich die anderen.", a turning arc around the photo, "Dein Foto wird gespeichert …")
 · waiting for a connection (the arc stands, "Dein Foto wird gespeichert, sobald du wieder online bist.") · stored
@@ -1344,13 +1374,14 @@ come from her invite code** (and the Orga), never from her: she cannot pick or r
 Name: kept as "Wochenenden und Genres" (title; lead "Wo wir uns begegnet sind, und was du am liebsten liest."),
 considered "Genres und Wochenenden" and decided against: her weekends stand first, as the greeting her code brings,
 and the genres are what she does on the step. In Profil bearbeiten the row stays "Wochenenden & Genres".
-States: under "Deine Wochenenden": her weekends as chips (`OwnProfile.weekends`, newest first; selected look,
-not buttons, each "<Titel>, <Monat Jahr>" for a screen reader) with the quiet line "Über deinen Einladungscode. Fehlt
+States: under "Deine Wochenenden" (mono eyebrow): her weekends as a row group, one row each with the calendar mark
+(`OwnProfile.weekends`, newest first; not buttons, each "<Titel>, <Monat Jahr>" for a screen reader) with the quiet line "Über deinen Einladungscode. Fehlt
 eins, trägt die Orga es nach." (`caption`, `inkFaint`) · none (she joined with a code of the Orga's): one calm line
 "Noch kein Wochenende. Später kannst du im Profil den Code deines Wochenendes einlösen, oder die Orga trägt es für
 dich ein." (in Profil bearbeiten: "Noch kein Wochenende. Den Code deines Wochenendes löst du unter „Profil
 bearbeiten“ ein.") · the host: only the line "Als Gastgeberin bist du bei allen Wochenenden dabei." (`body`,
-`inkMuted`) · genre chips under "Lieblingsgenres" (multi-select, at most three; hint "Bis zu drei" under the chips) ·
+`inkMuted`) · genre pills under "Lieblingsgenres" (Libellus' `UiPill`: a hairline pill, ink when chosen;
+multi-select, at most three; hint "Bis zu drei" under the pills) ·
 "Andere" selected opens the "Dein Genre" field (≤ 40)
 Actions → result: "Weiter" → checked on the device (genres only), then queued: `setGenres(genres, other)` (in the
 order picked; `other` only with "Andere"). Her weekends are never sent, by anyone's profile; nothing on this step
@@ -1366,7 +1397,7 @@ wähle Genres aus der Liste." · a weekend retired by the Orga is not readable t
 linked). A weekend is never missing: completing does not ask for one.
 Genre labels: Literarische Fiktion, Klassiker, Krimi & Thriller, Fantasy & Science-Fiction, Romance,
 Historischer Roman, Sachbuch, Biografie & Memoir, Lyrik, Young Adult, Andere.
-IDs: `wizardWeekends.list`, `wizardWeekends.weekend` (a chip, not a button), `wizardWeekends.source`,
+IDs: `wizardWeekends.list`, `wizardWeekends.weekend` (a row, not a button), `wizardWeekends.source`,
 `wizardWeekends.none`, `wizardWeekends.host`, `wizardWeekends.genre.<key>` (`aria-pressed`),
 `wizardWeekends.genreHint`, `wizardWeekends.genreError`, `wizardWeekends.other`, `wizardWeekends.otherError`,
 `wizardWeekends.error`
@@ -1376,22 +1407,42 @@ line), `web/e2e/invite-weekends.spec.ts`
 
 ### Step 4 · Top 3 and Step 5 · Nicht meins  (web: `app/components/wizard/StepBooks.vue`)
 Purpose: three favourite books (≥ 1) and up to three she could not stand (optional) (spec 4.2 fields 6, 7).
-States: three grouped fields, each a title (≤ 120) over an optional author (≤ 80)
-Actions → result: "Weiter" → `setBooks(kind, rows)` queued: rows without a title are left out, the order is kept,
+States: three places, each a quiet box (`fill`, hairline edge, the accent ring while one of its parts has the focus,
+the error ring on the first while none is given): the cover (the picked suggestion's or the one kept, else the
+generated cloth; a numbered dashed outline while empty), the title in the serif (`callout`; "Titel" in `inkFaint`
+while empty), a ✕ to empty the place, a hairline, the author field ("Autorin oder Autor (optional)", ≤ 80). The
+title is not typed in the box: a tap opens the search palette (see "Buchsuche"). The group's name ("Lieblingsbücher"
+/ "Nicht meins") is only for screen readers: the step's title says it.
+Actions → result: ✕ → title, author and cover go, the place is empty. "Weiter" → `setBooks(kind, rows)` queued: rows without a title are left out, the order is kept,
 the list replaces the old one. "Nicht meins" can be skipped.
 Edge cases (exact copy): no top book: "Trag mindestens ein Lieblingsbuch ein." (wizard, under the first book,
 which turns red) · lengths: "Jedes Buch braucht einen Titel mit höchstens 120 Zeichen." / "Der Name der
 Autorin oder des Autors darf höchstens 80 Zeichen lang sein." (device first, the database's sentences)
-IDs: `wizardTop.title`, `wizardTop.author`, `wizardTop.booksError`, `wizardTop.error`; `wizardHate.*` alike
+IDs: `wizardTop.title` (the place's button), `wizardTop.remove`, `wizardTop.author`, `wizardTop.booksError`,
+`wizardTop.error`; `wizardHate.*` alike
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Buchsuche  (web: `app/components/wizard/BookTitleField.vue` in `BookRowsInput.vue`, `app/data/bookSearch.ts`, `stores/wizard.ts`; server: `supabase/functions/books/`)
-Purpose: in every book list (Top 3, Nicht meins, SuB-Leichen; wizard and Profil bearbeiten) the title field
-suggests books, so she need not remember the author. A pick fills title and author; free text stays possible.
-Pattern: a WAI-ARIA combo box (the city search's, `StepAbout.vue`): the title field is `role="combobox"`,
-`aria-autocomplete="list"`, `aria-expanded`, `aria-controls` (while open), `aria-activedescendant`; the list is a
-`listbox` ("Vorschläge") of `option`s, each read as "<Titel>, von <Autor>, <Jahr>". A polite status line says
-"3 Vorschläge" / "1 Vorschlag" / the none line.
+### Buchsuche  (web: `app/components/wizard/BookSearchPalette.vue` from `BookRowsInput.vue`, `app/data/bookSearch.ts`, `stores/wizard.ts`; server: `supabase/functions/books/`)
+Purpose: in every book list (Top 3, Nicht meins, SuB-Leichen; wizard and Profil bearbeiten) a place is filled by
+searching, so she need not remember the author. A pick fills title, author and cover; free text stays possible.
+Frame (layout C, the owner's pick A of `docs/design-sketches/buchsuche`: Libellus' search palette): a tap on a
+place opens the palette over the page, which stays put behind it, blurred and veiled (`veil`). The palette is a raised
+card (`surfaceRaised`, radius `xl`, the `palette` shadow, hairline edge) standing `sm` above the keyboard (Libellus'
+`paletteLift`; `floatBottom` off the edge without one), never taller than the room under the status bar. At its
+bottom the query row (`size-query`): the search mark in the accent, the field (`callout`, placeholder "Titel
+suchen", starting with the place's title), a round clear button while there is text, a hairline, "Abbrechen". Above
+it, nearest first: „„<Text>“ so eintragen“ (a pencil, `inkMuted`), then the suggestions, best first, each Libellus'
+search row: the cover (`sm`), the title in the serif (`body`, two lines at most), the author (`caption`,
+`inkFaint`), the year in mono (`meta`), a round hairline + (the whole row is the target); at the far end "Nichts
+dabei? Dann trag den Titel einfach so ein." (`footnote`, `inkFaint`). Before two characters: "Tippe einen Titel, wir
+suchen das Buch dazu." While the first answer is on its way: three waiting rows (Libellus' skeleton wave); a newer
+search under way dims the old rows (60 %). Nothing found: "Nichts gefunden. Du kannst den Titel einfach so
+eintragen." under the „so eintragen“ row.
+Pattern: the field is a WAI-ARIA combobox (`aria-autocomplete="list"`, `aria-expanded`, `aria-controls`,
+`aria-activedescendant`) with a `listbox` ("Vorschläge") of `option`s, each suggestion read as "<Titel>, von
+<Autor>, <Jahr>". A polite status line says "3 Vorschläge" / "1 Vorschlag" / the none line. The palette is a modal
+layer named "Buch <n> suchen": the page is inert, focus goes into the field in the opening tap (so the keyboard comes
+up with it) and back to the place after.
 Search: from two characters (trimmed), after 300 ms without typing; a newer query aborts the one under way; an
 answer is remembered for the session (and ten minutes on the server). The function asks Apple Books (German
 storefront) and Open Library (German hint, last word as a prefix: "Leg" finds "Legend") and answers at most eight
@@ -1400,33 +1451,32 @@ edition's title where there is one), a genre-only subtitle ("Roman", "Thriller")
 Edition)") dropped, the first author (Apple's translators dropped; two Open Library authors as "A und B", more as
 "A u. a."), the earliest year any source knows, Apple's cover before Open Library's. Ranked like Libellus: exact
 title, title and author, title start, words; summaries, study guides and calendars last. Any failure is an empty
-list: the field never shows an error.
-States (under the title, inside the grouped field, above the author; in the page's flow): closed · first search
-under way: "Suche passende Bücher …" (`caption`, `inkFaint`) · suggestions: rows (min 56) with the cover 36 × 54
-(`radius-sm`, `surfaceHigh` with a book icon until it loads, or without a cover), the title (`body`, two lines at
-most) and "Autor · Jahr" (`caption`, `inkMuted`); a newer search under way dims the old rows (60 %) · nothing:
-"Nichts gefunden. Du kannst den Titel einfach so eintragen." (`caption`, `inkMuted`).
-Keyboard (iPhone): the list is as tall as the visual viewport leaves under the field (at least ~3 rows) and
-scrolls inside; if it would reach under the keyboard, the field scrolls to the top of the step's body
-(smooth; instant with Reduce Motion).
-Actions → result: tap a row (mousedown prevented, so the keyboard stays) → title and author filled (an unknown
-author leaves hers), list closed, the step's error cleared · Arrow Down/Up move the active row (wrapping), Return
-picks it (without an active row Return does nothing new) · Escape closes · leaving the field closes; coming back
-to it with the same text shows the same rows again · typing on reopens and searches.
-Saving: title (≤ 120) and author (≤ 80) as they stand, `setBooks`/`saveMore`. A picked suggestion also hands its
-cover to the data layer (`BookInput.coverSource`, = `BookSuggestion.cover`): `setBooks` has the function keep our own
-copy once (`{store}` → a path in the bucket `covers`) and saves the book with it; if that fails the book is saved
-without a cover. A list saved again without a source keeps the cover the book already has (same title and author).
-IDs: on the title field's id `<screen>.title` (e.g. `wizardTop.title`, `wizardHate.title`, `wizardMore.sub.title`):
-`<screen>.titleSuggestions` (the open list), `<screen>.titleSuggestion` (a row), `<screen>.titleSuggestionCover`,
-`<screen>.titleSearching`, `<screen>.titleNone`
+list: the palette never shows an error.
+Actions → result: tap a suggestion → title and author filled (an unknown author leaves hers), its cover goes with
+the book, the palette closes, the step's error cleared · „… so eintragen“ or Return without a chosen row → the
+title as typed (no cover), closed · Arrow Up/Down move through the rows (up goes away from the field), Return takes
+the chosen one · "Abbrechen", a tap on the page behind, a swipe down on the palette, Escape or the system Back → closed,
+nothing changed.
+Motion (docs/MOTION.md, Sheet): the palette rises `lg` and fades in over `sheet` with the veil; both leave over
+`sheetExit`; it rides up and down with the keyboard on the keyboard's curve and follows a drag 1:1. Reduce Motion:
+at once.
+Saving: title (≤ 120) and author (≤ 80) as they stand, `setBooks`/`saveMore`. A picked suggestion hands its cover to
+the data layer (`BookRow.coverSource` → `BookInput.coverSource`, = `BookSuggestion.cover`; typed text or a ✕ lets it
+go): `setBooks` has the function keep our own copy once (`{store}` → a path in the bucket `covers`) and saves the
+book with it; if that fails the book is saved without a cover. A list saved again without a source keeps the cover
+the book already has (same title and author).
+IDs: on the place's id `<screen>.title` (e.g. `wizardTop.title`, `wizardHate.title`, `wizardMore.sub.title`):
+`<screen>.titlePalette`, `<screen>.titleQuery`, `<screen>.titleClear`, `<screen>.titleCancel`,
+`<screen>.titleBackdrop`, `<screen>.titleSuggestions` (the list), `<screen>.titleTyped` („so eintragen“),
+`<screen>.titleSuggestion` (a row), `<screen>.titleSuggestionCover`, `<screen>.titleSearching`, `<screen>.titleNone`
 Flow: `web/e2e/book-search.spec.ts` (function stubbed in the browser); function and data layer:
 `web/tests/books.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Step 6 · Über mich  (web: `app/components/wizard/StepBio.vue`)
 Purpose: a short bio (≤ 300, optional).
-States: text area with a "n/300" counter
+States: the layer's text area (`UiTextArea`: a quiet filled box, the label on top, her words in the serif italic as
+on her profile, the accent ring while it has the keyboard) with a "n/300" counter in mono under it
 Actions → result: "Weiter" → `setBio(text)` (blank removes it) and `passStep('bio')` queued → "Mehr über dich".
 "Überspringen" does the same without saving the text.
 Edge cases: too long: "Dein Text darf höchstens 300 Zeichen lang sein." (cannot be typed, `maxlength`).
@@ -1438,20 +1488,21 @@ Purpose: what else she likes to tell, all optional (owner's decision after Nina'
 the suggestions, free text only for "Andere") for a later matching by field; and the step that completes the profile.
 Title "Mehr über dich", lead "Alles freiwillig. Was du hier erzählst, macht es leichter, ins Gespräch zu kommen."
 Primary "Fertig", tertiary "Überspringen".
-Fields, in order (each under a ruled field label):
-- "Top 3 Serien & Filme": three fields, placeholder "Serie oder Film", ≤ 120 each (one list for both)
+Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
+- "Top 3 Serien & Filme": three fields in one quiet box, the titles in the serif, placeholder "Serie oder Film",
+  ≤ 120 each (one list for both)
 - "SuB-Leichen", hint "Bücher, die zu lange ungelesen rumliegen.": three rows of title + "Autorin oder Autor
   (optional)", exactly like Top 3 / Nicht meins (`BookRowsInput`, shared by every book list, with the book search,
   see "Buchsuche"; stored as `books` kind `sub`)
-- "Lesesprache": chips Deutsch · Englisch · Gemischt, a radio group (`aria-checked`); a tap on the chosen one
-  clears it
-- "Drink der Wahl": chips Kaffee · Matcha · Tee · Red Bull · Andere, up to three (hint "Bis zu drei"; a fourth tap
+- "Lesesprache": pills Deutsch · Englisch · Gemischt (`UiPill` `radio`), a radio group (`aria-checked`); a tap on
+  the chosen one clears it
+- "Drink der Wahl": pills Kaffee · Matcha · Tee · Red Bull · Andere, up to three (hint "Bis zu drei"; a fourth tap
   changes nothing and the hint says "Höchstens drei Drinks.", calm, ink); "Andere" opens "Dein Drink" (placeholder
   "z. B. Chai Latte", ≤ 40)
 - "Top 3 Lieblings-Emojis": one field, placeholder "z. B. 📚☕🌿", hint "Bis zu drei, mit der Emoji-Tastatur."; read as
   characters the way a person counts them (grapheme clusters), spaces ignored, a repeat once; each must be exactly
   one emoji (a ZWJ family, a skin tone, a flag and a keycap each count as one)
-- "Hobbys": chips Laufen · Yoga · Wandern · Radfahren · Schwimmen · Kochen · Backen · Reisen · Handarbeit · Musik ·
+- "Hobbys": pills Laufen · Yoga · Wandern · Radfahren · Schwimmen · Kochen · Backen · Reisen · Handarbeit · Musik ·
   Fotografie · Garten · Malen · Tanzen · Andere, up to five (hint "Bis zu fünf", limit "Höchstens fünf Hobbys.");
   "Andere" opens "Dein Hobby" (placeholder "z. B. Podcasts", ≤ 40)
 - "Online", lock icon, "Sehen nur Mitglieder, mit denen du verbunden bist.": "Instagram" (placeholder "@deinname";
@@ -1487,26 +1538,29 @@ Flow: `web/e2e/wizard.spec.ts`; the step's fields and checks (a fourth drink, a 
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Fertig  (web: `app/components/wizard/WizardDone.vue`)
-Purpose: the end of the wizard; the map is open now (spec 4.1 U5). One of the two places of the bow.
-States: the bow, "Dein Profil steht", "Die Karte ist jetzt für dich offen. Du siehst, wer sonst auf deinen
-Wochenenden war, und kannst die Ersten anschreiben.", her own card (avatar or initials, name, "<age> · <city>",
-Wochenenden as a ✦ list — for the host the line "Bei allen Wochenenden dabei, als Gastgeberin" —, Lieblingsgenres as
-a ✦ list — all chosen, her own word for "Andere")
+Purpose: the end of the wizard; the map is open now (spec 4.1 U5).
+States (layout C, direction B): the sheet of the steps is gone and her profile stands there whole: "Dein Profil
+steht" (mono eyebrow, `accentInk`, the screen's heading) and "So sehen dich die anderen." over the head and body of
+Mein Profil (`ProfileHead`, `ProfileBody` with everything: facts, her shelf, series and films, Nicht meins; for the
+host "Bei allen Wochenenden dabei, als Gastgeberin"), scrolling. Fixed at the bottom over a hairline: "Die Karte ist
+jetzt für dich offen. Du siehst, wer sonst auf deinen Wochenenden war, und kannst die Ersten anschreiben." (`caption`,
+`inkMuted`), the push offer, "Zur Karte" (the ink pill).
 Actions → result: "Zur Karte" → `/karte`. The profile was reloaded before this screen, so the gate is open
 without a reload. Reached only with a complete profile; `/profil/assistent` leads here from then on.
-IDs: `wizardDone.screen`, `wizardDone.title`, `wizardDone.card`, `wizardDone.name`, `wizardDone.ageCity`,
-`wizardDone.genres` (the list), `wizardDone.genre` (each line), `wizardDone.weekendsHost`, `wizardDone.toMap`,
+IDs: `wizardDone.screen`, `wizardDone.title`, `wizardDone.card` (her profile), `wizardDone.name`, `wizardDone.meta`,
+the body's own `profile.*` ids inside the card (`profile.genre`, `profile.weekendsHost`, …), `wizardDone.toMap`,
 `wizardDone.push`, `wizardDone.pushEnable`, `wizardDone.pushLater`, `wizardDone.pushError`, `wizardDone.pushInstall`
-Push offer (#18; `components/push/PushOfferCard.vue`, `place="done"`): below her card, above "Zur Karte", one `accent`
-tile (never a dialog) — browsers only ask after a tap (iOS strictly), so sign-up ends with that tap. A bell, "Nichts
-verpassen" (`body`, semibold), "Erfahre gleich, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn
-die App zu ist.", primary "Benachrichtigungen aktivieren" (`wizardDone.pushEnable`: one tap → the browser asks →
+Push offer (#18; `components/push/PushOfferCard.vue`, `place="done"`): above "Zur Karte", one raised card (never a
+dialog; `surfaceRaised`, `raised` shadow, hairline edge; the same card in Friends) — browsers only ask after a tap
+(iOS strictly), so sign-up ends with that tap. A bell in the accent, "Nichts verpassen" (`body`, medium), "Erfahre
+gleich, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn die App zu ist." (`caption`), the quiet
+pill "Benachrichtigungen aktivieren" (`wizardDone.pushEnable`: one tap → the browser asks →
 subscribed on this device; the card goes, whatever she answers; a failure shows the data layer's sentence in
-`wizardDone.pushError` and the card stays) and tertiary "Später" (`wizardDone.pushLater`: the card goes, nothing is
+`wizardDone.pushError` and the card stays) and the plain "Später" (`wizardDone.pushLater`: the card goes, nothing is
 asked). Either way the Friends prompt counts as settled (`trappist.pushPrompt.<id>` = `dismissed`), so she is never asked
 twice; Einstellungen still has the switch. Shown only while push is possible here and off (device state `off`) and
-the app has a VAPID key. On an iPhone in Safari outside the home-screen app (state `install`) the tile is a quiet one
-with the existing line "Auf dem iPhone geht das nur in der App vom Home-Bildschirm." (`wizardDone.pushInstall`, no
+the app has a VAPID key. On an iPhone in Safari outside the home-screen app (state `install`) the card is a quiet line with a bell
+instead, the existing "Auf dem iPhone geht das nur in der App vom Home-Bildschirm." (`wizardDone.pushInstall`, no
 button, no link, not settled). Blocked, unsupported, already on: nothing. Flow: `web/e2e/push.spec.ts` (the offer on
 the done screen).
 - [x] Web  - [ ] iOS  - [ ] Android
@@ -1524,8 +1578,9 @@ any "<n> Angaben" ("1 Angabe"), counting the parts she filled in; "Noch leer" wh
 Wochenenden" (not for the host): her weekends as read-only rows (calendar, title; none: "Noch kein Wochenende. Mit dem
 Code deines Wochenendes kommt es dazu."), then one raised card: "Warst du noch bei einem anderen Wochenende? Mit seinem
 Code kommt es dazu." (serif), the field "Einladungscode einlösen" (placeholder "z. B. STILLE26"; upper-case keyboard,
-no autocorrect) and "Einlösen" (quiet pill) beside it · section (the step's form, no progress, "Speichern", back
-chevron)
+no autocorrect) and "Einlösen" (quiet pill) beside it · section (the step's form, the wizard's fields, pills and book
+search, on the page under its large title, no preview and no progress, "Speichern", the round back button; its own
+design round is still to come)
 Actions → result:
 - a row → `/profil/bearbeiten/<section>`; back chevron → the list; the list's back chevron → `/profil`
 - "Speichern" never waits (like "Weiter"): the section is checked on the device (the database's rules, not

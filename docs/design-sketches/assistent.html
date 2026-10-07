@@ -1,0 +1,331 @@
+<!doctype html>
+<!-- Port step 7, group 1: three directions for the profile wizard (profil/assistent) in layout C.
+     Four moments each: Über dich (step 1), Wochenenden & Genres (3), Top 3 (4), the done screen.
+     The app's tokens (_tokens.css) and fonts; rendered by web/scripts/design-sketches.mjs. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || 'papier'</script>
+<link rel="stylesheet" href="_tokens.css">
+<link rel="stylesheet" href="_sketch.css">
+<style>
+/* B · the profile grows: the head above, the form as a sheet below. */
+.b-head { padding: 6px 20px 0; text-align: center; }
+.b-sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--color-surface-sheet); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--elevation-sheet), inset 0 0.5px 0 var(--color-hairline-strong); padding: 18px 20px 0; }
+.b-dots { display: flex; gap: 5px; }
+.b-dots span { width: 5px; height: 5px; border-radius: 99px; background: var(--color-ink-ghost); }
+.b-dots span.on { background: var(--color-ink); }
+.b-dots span.now { width: 16px; background: var(--color-accent); }
+.ghost-line { height: 10px; border-radius: 99px; background: var(--color-fill-strong); }
+.new { background: var(--color-accent-soft); color: var(--color-accent-ink); border-radius: 4px; padding: 0 3px; margin: 0 -3px; }
+.facts { display: grid; grid-template-columns: 84px 1fr; text-align: left; border-top: var(--stroke-hairline) solid var(--color-hairline-strong); }
+.facts dt, .facts dd { padding: 9px 0; border-bottom: var(--stroke-hairline) solid var(--color-hairline); }
+.facts dt { font: 500 var(--text-eyebrow)/18px var(--font-mono); letter-spacing: var(--text-eyebrow--letter-spacing); text-transform: uppercase; color: var(--color-ink-faint); }
+.facts dd { font-size: var(--text-body); line-height: 18px; }
+.facts dd.empty { color: var(--color-ink-ghost); }
+.shelf { display: flex; gap: 12px; }
+.shelf .b { width: 82px; }
+.shelf .b .t { font: 500 13px/16px var(--font-serif); margin-top: 8px; }
+.shelf .b .a { font-size: 11px; line-height: 14px; color: var(--color-ink-faint); margin-top: 2px; }
+
+/* C · questions, and the progress as a shelf of spines. */
+.spines { display: flex; align-items: flex-end; gap: 3px; height: 26px; padding-bottom: 0; border-bottom: 1px solid var(--color-hairline-strong); }
+.spines span { width: 9px; border-radius: 1.5px 1.5px 0 0; }
+.spines span.done { box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.15); }
+.spines span.now { background: transparent; box-shadow: inset 0 0 0 1px var(--color-accent); }
+.spines span.todo { background: transparent; box-shadow: inset 0 0 0 0.5px var(--color-ink-ghost); }
+.q { font-family: var(--font-serif); font-weight: 400; font-size: 30px; line-height: 35px; letter-spacing: -0.01em; }
+.sfield { display: flex; flex-direction: column; gap: 2px; }
+.sfield .in { min-height: 46px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--color-hairline-strong); font-family: var(--font-serif); font-size: 22px; line-height: 28px; }
+.sfield .in.focus { border-bottom-color: var(--color-accent); }
+.sfield .in .ph { color: var(--color-ink-ghost); }
+.sfield .hint { font-size: var(--text-footnote); line-height: var(--text-footnote--line-height); color: var(--color-ink-faint); margin-top: 6px; }
+.big-shelf { display: flex; align-items: flex-end; gap: 16px; padding: 0 4px; border-bottom: 1px solid var(--color-hairline-strong); }
+.big-shelf .cover { width: 96px; }
+</style>
+</head>
+<body>
+<h1>Profil-Assistent · drei Richtungen</h1>
+<p class="intro">Der Assistent bleibt, was er ist: sieben Schritte (Über dich · Foto · Wochenenden &amp; Genres · Top 3 · Nicht meins · Über mich · Mehr über dich), „Weiter“ wartet nie aufs Netz, am Ende der Fertig-Screen mit dem Push-Angebot. Die drei Richtungen ändern, wie er sich anfühlt. Gezeigt sind je vier Momente: Schritt 1, Schritt 3, Schritt 4 mit der Buchsuche, Fertig. Lena Wagner als neues Mitglied. Was du wählst, gilt danach auch für die Abschnitte von „Profil bearbeiten“ (Gruppe 2), die dieselben Formularteile benutzen.</p>
+
+<!-- ═════════════════════════ A ═════════════════════════ -->
+<section class="variant">
+<h2>A · Ruhiges Formular (Libellus pur)</h2>
+<p class="what">Ganz die Sprache von Einstellungen und Profil bearbeiten: runder Zurück-Knopf, „Schritt 3 von 7“ in Mono mittig, darunter Libellus' 2-px-Fortschrittslinie. Großer Titel in Geist wie die anderen Seiten, ein Satz darunter. Felder sind UiField (kleines Label, Text in Eingabegröße, eine Linie, die beim Tippen die Akzentfarbe annimmt). Auswahl als Libellus-Pills (Haarlinie, gewählt in Tinte). Bücher als Zeilen mit Cover, die Vorschläge als RowGroup darunter. „Weiter“ schwebt unten als Tinten-Pille. Am wenigsten Neues, am schnellsten gebaut.</p>
+<div class="row-of-phones">
+
+<div class="shot"><div class="cap">1 · Über dich</div><div class="phone">
+  <div class="status"><span>9:41</span><i></i></div>
+  <div class="topbar"><span style="width:40px"></span><span class="mid figures caption faint">Schritt 1 von 7</span><span style="width:40px"></span></div>
+  <div class="page">
+    <div class="progress" style="margin-top:6px"><span style="width:14.3%"></span></div>
+    <h1 class="large-title" style="margin-top:28px">Über dich</h1>
+    <p class="body-large muted" style="margin-top:6px">Nur das Nötigste: wie du heißt, wann du geboren bist und wo du wohnst.</p>
+    <div class="col g24" style="margin-top:28px">
+      <div class="field"><label>Name</label><div class="in">Lena Wagner</div></div>
+      <div class="field"><label>Geburtstag</label><div class="in">12.04.1994<span class="grow"></span><i data-i="calendar" class="faint"></i></div><p class="hint">Damit bist du 31. Nur die Orga sieht dein Datum, die anderen dein Alter.</p></div>
+      <div class="field"><label>Wohnort</label><div class="in focus"><i data-i="search" class="faint"></i>Leip<span class="caret"></span></div></div>
+    </div>
+    <div class="group" style="margin-top:10px">
+      <div class="r"><i data-i="pin" class="ic"></i><div class="grow"><div>Leipzig</div><div class="caption faint">Sachsen</div></div></div>
+      <div class="r indent"><i data-i="pin" class="ic"></i><div class="grow"><div>Leipheim</div><div class="caption faint">Bayern</div></div></div>
+    </div>
+    <p class="footnote faint" style="margin-top:6px">Ortssuche: © Geoapify</p>
+  </div>
+  <div class="float-bottom veil"><div class="btn primary block">Weiter</div></div><div class="home"></div>
+</div></div>
+
+<div class="shot"><div class="cap">3 · Wochenenden &amp; Genres</div><div class="phone">
+  <div class="status"><span>9:41</span><i></i></div>
+  <div class="topbar"><span class="round"><i data-i="back"></i></span><span class="mid figures caption faint">Schritt 3 von 7</span><span style="width:40px"></span></div>
+  <div class="page">
+    <div class="progress" style="margin-top:6px"><span style="width:42.9%"></span></div>
+    <h1 class="large-title" style="margin-top:28px">Wochenenden und Genres</h1>
+    <p class="body-large muted" style="margin-top:6px">Wo wir uns begegnet sind, und was du am liebsten liest.</p>
+    <p class="eyebrow group-label" style="margin-top:28px">Deine Wochenenden</p>
+    <div class="group">
+      <div class="r indent"><i data-i="calendar" class="ic"></i><span class="grow">Die Stille des Waldes</span><span class="figures caption faint">Mär 2025</span></div>
+      <div class="r indent"><i data-i="calendar" class="ic"></i><span class="grow">Volumne 16</span><span class="figures caption faint">Mär 2026</span></div>
+    </div>
+    <p class="group-caption">Über deinen Einladungscode. Fehlt eins, trägt die Orga es nach.</p>
+    <div class="flex between" style="margin-top:28px;margin-bottom:10px"><p class="eyebrow">Lieblingsgenres</p><p class="figures caption faint">2 von 3</p></div>
+    <div class="pills">
+      <span class="pill">Literarische Fiktion</span><span class="pill on">Klassiker</span><span class="pill">Krimi &amp; Thriller</span><span class="pill">Fantasy &amp; Science-Fiction</span><span class="pill on">Romance</span><span class="pill">Historischer Roman</span><span class="pill">Sachbuch</span><span class="pill">Biografie &amp; Memoir</span><span class="pill">Lyrik</span><span class="pill">Young Adult</span><span class="pill">Andere</span>
+    </div>
+  </div>
+  <div class="float-bottom veil"><div class="btn primary block">Weiter</div></div><div class="home"></div>
+</div></div>
+
+<div class="shot"><div class="cap">4 · Top 3, Suche offen</div><div class="phone">
+  <div class="status"><span>9:41</span><i></i></div>
+  <div class="topbar"><span class="round"><i data-i="back"></i></span><span class="mid figures caption faint">Schritt 4 von 7</span><span style="width:40px"></span></div>
+  <div class="page">
+    <div class="progress" style="margin-top:6px"><span style="width:57.1%"></span></div>
+    <h1 class="large-title" style="margin-top:28px">Deine Top 3</h1>
+    <p class="body-large muted" style="margin-top:6px">Die Bücher, die du allen in die Hand drücken würdest. Eins reicht für den Anfang.</p>
+    <div class="group" style="margin-top:24px">
+      <div class="r" style="min-height:64px"><span class="cover c-book-lovers" style="width:30px"></span><div class="grow"><div class="serif" style="font-size:17px;line-height:21px;font-weight:500">Book Lovers</div><div class="caption faint">Emily Henry</div></div><i data-i="close" class="ic"></i></div>
+      <div class="r" style="min-height:64px"><span class="cover c-stolz" style="width:30px"></span><div class="grow"><div class="serif" style="font-size:17px;line-height:21px;font-weight:500">Stolz und Vorurteil</div><div class="caption faint">Jane Austen</div></div><i data-i="close" class="ic"></i></div>
+    </div>
+    <div class="field" style="margin-top:20px"><label>Buch 3</label><div class="in focus"><i data-i="search" class="faint"></i>Daisy Jo<span class="caret"></span></div></div>
+    <div class="group" style="margin-top:10px">
+      <div class="r" style="min-height:60px"><span class="cover c-daisy" style="width:28px"></span><div class="grow"><div>Daisy Jones &amp; The Six</div><div class="caption faint">Taylor Jenkins Reid · 2019</div></div></div>
+      <div class="r" style="min-height:60px"><span class="cover cloth" style="width:28px;background:var(--color-cloth2)"></span><div class="grow"><div>Daisy Jones and the Six</div><div class="caption faint">Taylor Jenkins Reid · 2021</div></div></div>
+    </div>
+    <p class="footnote faint" style="margin-top:6px">Nichts dabei? Dann trag den Titel einfach so ein.</p>
+  </div>
+  <div class="float-bottom veil"><div class="btn primary block">Weiter</div></div><div class="home"></div>
+</div></div>
+
+<div class="shot"><div class="cap">Fertig</div><div class="phone">
+  <div class="status"><span>9:41</span><i></i></div>
+  <div class="page tc" style="padding-top:44px">
+    <span class="avatar" style="width:96px;height:96px;font-size:28px">LW</span>
+    <h1 class="large-title" style="margin-top:20px">Dein Profil steht</h1>
+    <p class="body-large muted" style="margin:8px 6px 0">Die Karte ist jetzt für dich offen. Du siehst, wer sonst auf deinen Wochenenden war, und kannst die Ersten anschreiben.</p>
+  </div>
+  <div class="page" style="margin-top:28px">
+    <p class="eyebrow group-label">Benachrichtigungen</p>
+    <div class="group">
+      <div class="r"><i data-i="bell" class="ic"></i><span class="grow">Nichts verpassen</span><span class="switch"></span></div>
+    </div>
+    <p class="group-caption">Erfahre gleich, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn die App zu ist.</p>
+  </div>
+  <div class="float-bottom"><div class="btn primary block">Zur Karte</div></div><div class="home"></div>
+</div></div>
+
+</div></section>
+
+<!-- ═════════════════════════ B ═════════════════════════ -->
+<section class="variant">
+<h2>B · Dein Profil wächst mit</h2>
+<p class="what">Oben steht von Anfang an ihr Profil, so wie die anderen es später sehen (der Kopf von Mein Profil: Gesicht, Name, „Alter · Ort“ in Mono, Steckbrief, Regal). Was noch fehlt, ist als leere Stelle angedeutet; was sie gerade einträgt, erscheint dort sofort und leuchtet kurz in der Akzentfarbe. Das Formular liegt als Blatt darunter, mit Punkten als Fortschritt. Am Ende fällt das Blatt weg, und ihr fertiges Profil steht da: „So sehen dich die anderen.“ Erklärt jede Frage durch ihre Wirkung, ist aber die meiste Arbeit (die Vorschau braucht den Kopf und den Steckbrief von Mein Profil im Assistenten).</p>
+<div class="row-of-phones">
+
+<div class="shot"><div class="cap">1 · Über dich</div><div class="phone">
+  <div class="status"><span>9:41</span><i></i></div>
+  <div class="b-head">
+    <span class="avatar" style="width:72px;height:72px;font-size:22px;margin-top:10px">LW</span>
+    <div class="title" style="margin-top:12px">Lena Wagner</div>
+    <div class="meta" style="margin-top:6px">31 · <span class="new">Leipzig</span></div>
+    <div class="col center g8" style="margin-top:16px"><span class="ghost-line" style="width:220px"></span><span class="ghost-line" style="width:160px"></span></div>
+  </div>
+  <div class="b-sheet" style="top:300px">
+    <div class="flex between center"><span class="eyebrow">Über dich</span><span class="b-dots"><span class="now"></span><span></span><span></span><span></span><span></span><span></span><span></span></span></div>
+    <div class="col g24" style="margin-top:22px">
+      <div class="field"><label>Name</label><div class="in">Lena Wagner</div></div>
+      <div class="field"><label>Geburtstag</label><div class="in">12.04.1994<span class="grow"></span><i data-i="calendar" class="faint"></i></div><p class="hint">Nur die Orga sieht dein Datum, die anderen dein Alter.</p></div>
+      <div class="field"><label>Wohnort</label><div class="in focus"><i data-i="check" class="accent"></i>Leipzig<span class="grow"></span><span class="caption faint">Ändern</span></div><p class="hint">Wir setzen deinen Punkt auf der Karte ein Stück daneben.</p></div>
+    </div>
+    <div class="btn primary block" style="margin-top:26px">Weiter</div>
+  </div><div class="home"></div>
+</div></div>
+
+<div class="shot"><div class="cap">3 · Wochenenden &amp; Genres</div><div class="phone">
+  <div class="status"><span>9:41</span><i></i></div>
+  <div class="topbar" style="position:absolute;top:47px;left:0;right:0;margin:0"><span class="round"><i data-i="back"></i></span><span></span></div>
+  <div class="b-head">
+    <span class="avatar" style="width:56px;height:56px;font-size:17px;margin-top:6px">LW</span>
+    <div class="title" style="margin-top:8px;font-size:20px">Lena Wagner</div>
+    <div class="meta" style="margin-top:4px">31 · Leipzig</div>
+    <dl class="facts" style="margin-top:14px">
+      <dt>Liest</dt><dd><span class="new">Klassiker, Romance</span></dd>
+      <dt>Dabei</dt><dd>Die Stille des Waldes, Volumne 16</dd>
+    </dl>
+  </div>
+  <div class="b-sheet" style="top:318px">
+    <div class="flex between center"><span class="eyebrow">Wochenenden &amp; Genres</span><span class="b-dots"><span class="on"></span><span class="on"></span><span class="now"></span><span></span><span></span><span></span><span></span></span></div>
+    <p class="body muted" style="margin-top:14px">Deine Wochenenden kommen über deinen Einladungscode. Fehlt eins, trägt die Orga es nach.</p>
+    <div class="flex between" style="margin-top:20px;margin-bottom:10px"><p class="eyebrow">Was liest du am liebsten?</p><p class="figures caption faint">2 von 3</p></div>
+    <div class="pills">
+      <span class="pill">Literarische Fiktion</span><span class="pill on">Klassiker</span><span class="pill">Krimi &amp; Thriller</span><span class="pill">Fantasy &amp; Science-Fiction</span><span class="pill on">Romance</span><span class="pill">Historischer Roman</span><span class="pill">Sachbuch</span><span class="pill">Lyrik</span><span class="pill">Young Adult</span><span class="pill">…</span>
+    </div>
+    <div class="btn primary block" style="margin-top:22px">Weiter</div>
+  </div><div class="home"></div>
+</div></div>
+
+<div class="shot"><div class="cap">4 · Top 3, Suche offen</div><div class="phone">
+  <div class="status"><span>9:41</span><i></i></div>
+  <div class="topbar" style="margin-top:0"><span class="round"><i data-i="back"></i></span><span class="flex center g8"><span class="avatar" style="width:24px;height:24px;font-size:9px;box-shadow:inset 0 0 0 .5px var(--color-hairline-strong)">LW</span><span class="caption">Lena Wagner</span></span><span style="width:40px"></span></div>
+  <div class="page" style="margin-top:12px">
+    <p class="eyebrow" style="margin-bottom:12px">Deine Bücher</p>
+    <div class="shelf">
+      <div class="b"><span class="cover c-book-lovers" style="width:82px"></span><div class="t">Book Lovers</div><div class="a">Top 3</div></div>
+      <div class="b"><span class="cover c-stolz" style="width:82px"></span><div class="t">Stolz und Vorurteil</div><div class="a">Top 3</div></div>
+      <div class="b"><span class="cover c-daisy" style="width:82px;outline:2px solid var(--color-accent);outline-offset:3px"></span><div class="t"><span class="new">Daisy Jones &amp; The Six</span></div><div class="a">Top 3</div></div>
+    </div>
+  </div>
+  <div class="b-sheet" style="top:330px">
+    <div class="flex between center"><span class="eyebrow">Deine Top 3</span><span class="b-dots"><span class="on"></span><span class="on"></span><span class="on"></span><span class="now"></span><span></span><span></span><span></span></span></div>
+    <div class="field" style="margin-top:18px"><label>Buch 3</label><div class="in focus"><i data-i="search" class="faint"></i>Daisy Jo<span class="caret"></span></div></div>
+    <div class="group" style="margin-top:10px">
+      <div class="r" style="min-height:58px"><span class="cover c-daisy" style="width:28px"></span><div class="grow"><div>Daisy Jones &amp; The Six</div><div class="caption faint">Taylor Jenkins Reid · 2019</div></div><i data-i="check" class="accent"></i></div>
+      <div class="r" style="min-height:58px"><span class="cover cloth" style="width:28px;background:var(--color-cloth2)"></span><div class="grow"><div>Daisy Jones and the Six</div><div class="caption faint">Taylor Jenkins Reid · 2021</div></div></div>
+    </div>
+    <div class="btn primary block" style="margin-top:20px">Weiter</div>
+  </div><div class="home"></div>
+</div></div>
+
+<div class="shot"><div class="cap">Fertig</div><div class="phone">
+  <div class="status"><span>9:41</span><i></i></div>
+  <div class="b-head">
+    <p class="eyebrow accent-ink" style="margin-top:14px">So sehen dich die anderen</p>
+    <span class="avatar" style="width:72px;height:72px;font-size:22px;margin-top:16px">LW</span>
+    <div class="title" style="margin-top:12px">Lena Wagner</div>
+    <div class="meta" style="margin-top:6px">31 · Leipzig</div>
+    <div style="font-size:22px;letter-spacing:6px;margin-top:10px">📚🌿☕</div>
+    <p class="quote" style="margin:10px 8px 0">Ich lese am liebsten abends, mit Tee, und am liebsten Bücher, über die man danach reden muss.</p>
+    <dl class="facts" style="margin-top:16px">
+      <dt>Liest</dt><dd>Klassiker, Romance · auf Deutsch</dd>
+      <dt>Dabei</dt><dd>Die Stille des Waldes, Volumne 16</dd>
+    </dl>
+  </div>
+  <div class="page" style="margin-top:18px">
+    <div class="card flex g12" style="padding:14px"><i data-i="bell" class="accent" style="margin-top:2px"></i><div class="grow"><div style="font-weight:500">Nichts verpassen</div><p class="caption muted" style="margin-top:2px">Erfahre gleich, wenn dir jemand schreibt, auch wenn die App zu ist.</p><div class="flex g8" style="margin-top:10px"><span class="btn quiet sm">Aktivieren</span><span class="btn plain sm">Später</span></div></div></div>
+  </div>
+  <div class="float-bottom"><div class="btn primary block">Zur Karte</div></div><div class="home"></div>
+</div></div>
+
+</div></section>
+
+<!-- ═════════════════════════ C ═════════════════════════ -->
+<section class="variant">
+<h2>C · Frage für Frage, ein Regal füllt sich</h2>
+<p class="what">Jeder Schritt ist eine Frage in Newsreader, wie ein Satz aus einem Buch („Welche drei Bücher würdest du allen in die Hand drücken?“), und was sie antwortet, steht ebenfalls in der Serifen: es sind ihre Worte. Labels werden zu kleinen Mono-Eyebrows. Der Fortschritt ist ein kleines Regal oben: sieben Buchrücken, jeder erledigte Schritt bekommt Stoff. Top 3 und Nicht meins zeigen die Bücher als Cover auf einem Regalbrett mit einem leeren Platz; ein Tipp darauf öffnet die Suche als Sheet (die heutige Suche, nur im Sheet). Am Ende steht das volle Regal. Die Fragen sind neue Texte (gleiche Schritte, gleiche Daten).</p>
+<div class="row-of-phones">
+
+<div class="shot"><div class="cap">1 · Über dich</div><div class="phone">
+  <div class="status"><span>9:41</span><i></i></div>
+  <div class="topbar" style="justify-content:flex-end"><span class="spines"><span class="now" style="height:22px"></span><span class="todo" style="height:19px"></span><span class="todo" style="height:24px"></span><span class="todo" style="height:20px"></span><span class="todo" style="height:23px"></span><span class="todo" style="height:18px"></span><span class="todo" style="height:21px"></span></span></div>
+  <div class="page">
+    <p class="eyebrow" style="margin-top:22px">Über dich</p>
+    <h1 class="q" style="margin-top:10px">Wie heißt du, und wo bist du zu Hause?</h1>
+    <div class="col g24" style="margin-top:30px">
+      <div class="sfield"><span class="eyebrow">Name</span><div class="in">Lena Wagner</div></div>
+      <div class="sfield"><span class="eyebrow">Geburtstag</span><div class="in">12. April 1994<span class="grow"></span><i data-i="calendar" class="faint"></i></div><p class="hint">Damit bist du 31. Nur die Orga sieht dein Datum, die anderen dein Alter.</p></div>
+      <div class="sfield"><span class="eyebrow">Wohnort</span><div class="in focus">Leipzig<span class="grow"></span><i data-i="check" class="accent"></i></div><p class="hint">Sachsen · dein Punkt auf der Karte liegt ein Stück daneben.</p></div>
+    </div>
+  </div>
+  <div class="float-bottom veil"><div class="btn primary block">Weiter</div></div><div class="home"></div>
+</div></div>
+
+<div class="shot"><div class="cap">3 · Wochenenden &amp; Genres</div><div class="phone">
+  <div class="status"><span>9:41</span><i></i></div>
+  <div class="topbar"><span class="round"><i data-i="back"></i></span><span class="spines"><span class="done" style="height:22px;background:var(--color-cloth2)"></span><span class="done" style="height:19px;background:var(--color-cloth4)"></span><span class="now" style="height:24px"></span><span class="todo" style="height:20px"></span><span class="todo" style="height:23px"></span><span class="todo" style="height:18px"></span><span class="todo" style="height:21px"></span></span></div>
+  <div class="page">
+    <p class="eyebrow" style="margin-top:22px">Wochenenden &amp; Genres</p>
+    <h1 class="q" style="margin-top:10px">Was liest du am liebsten?</h1>
+    <p class="body-large muted" style="margin-top:8px">Bis zu drei.</p>
+    <div class="pills" style="margin-top:22px">
+      <span class="pill">Literarische Fiktion</span><span class="pill on">Klassiker</span><span class="pill">Krimi &amp; Thriller</span><span class="pill">Fantasy &amp; Science-Fiction</span><span class="pill on">Romance</span><span class="pill">Historischer Roman</span><span class="pill">Sachbuch</span><span class="pill">Biografie &amp; Memoir</span><span class="pill">Lyrik</span><span class="pill">Young Adult</span><span class="pill">Andere</span>
+    </div>
+    <div class="hair-strong" style="margin-top:30px"></div>
+    <p class="eyebrow" style="margin-top:16px">Hier warst du dabei</p>
+    <p class="serif" style="font-size:19px;line-height:26px;margin-top:8px">Die Stille des Waldes<br>Volumne 16</p>
+    <p class="footnote faint" style="margin-top:8px">Über deinen Einladungscode. Fehlt eins, trägt die Orga es nach.</p>
+  </div>
+  <div class="float-bottom veil"><div class="btn primary block">Weiter</div></div><div class="home"></div>
+</div></div>
+
+<div class="shot"><div class="cap">4 · Top 3, Suche als Sheet</div><div class="phone">
+  <div class="status"><span>9:41</span><i></i></div>
+  <div class="topbar"><span class="round"><i data-i="back"></i></span><span class="spines"><span class="done" style="height:22px;background:var(--color-cloth2)"></span><span class="done" style="height:19px;background:var(--color-cloth4)"></span><span class="done" style="height:24px;background:var(--color-cloth3)"></span><span class="now" style="height:20px"></span><span class="todo" style="height:23px"></span><span class="todo" style="height:18px"></span><span class="todo" style="height:21px"></span></span></div>
+  <div class="page">
+    <p class="eyebrow" style="margin-top:22px">Deine Top 3</p>
+    <h1 class="q" style="margin-top:10px">Welche drei Bücher würdest du allen in die Hand drücken?</h1>
+    <div class="big-shelf" style="margin-top:28px">
+      <span class="cover c-book-lovers"></span><span class="cover c-stolz"></span><span class="cover slot" style="width:96px"><i data-i="plus"></i></span>
+    </div>
+  </div>
+  <div class="scrim"></div>
+  <div class="sheet" style="top:452px;padding:0 20px">
+    <div class="grabber"></div>
+    <div class="flex between center" style="height:48px"><span class="body muted">Abbrechen</span><span style="font-weight:500">Buch 3</span><span class="body" style="color:var(--color-ink-ghost)">Fertig</span></div>
+    <div class="sfield"><div class="in focus" style="font-size:20px"><i data-i="search" class="faint"></i>Daisy Jo<span class="caret"></span></div></div>
+    <div style="margin-top:6px">
+      <div class="r" style="min-height:62px;padding:0"><span class="cover c-daisy" style="width:30px"></span><div class="grow"><div class="serif" style="font-size:17px;font-weight:500">Daisy Jones &amp; The Six</div><div class="caption faint">Taylor Jenkins Reid · 2019</div></div></div>
+      <div class="hair"></div>
+      <div class="r" style="min-height:62px;padding:0"><span class="cover cloth" style="width:30px;background:var(--color-cloth2)"></span><div class="grow"><div class="serif" style="font-size:17px;font-weight:500">Daisy Jones and the Six</div><div class="caption faint">Taylor Jenkins Reid · 2021</div></div></div>
+      <div class="hair"></div>
+      <div class="r" style="min-height:52px;padding:0"><i data-i="plus" class="faint"></i><span class="muted">„Daisy Jo“ so eintragen</span></div>
+    </div>
+  </div><div class="home"></div>
+</div></div>
+
+<div class="shot"><div class="cap">Fertig</div><div class="phone">
+  <div class="status"><span>9:41</span><i></i></div>
+  <div class="page tc" style="padding-top:64px">
+    <div class="flex" style="justify-content:center"><span class="spines" style="height:64px;gap:5px;padding:0 10px">
+      <span class="done" style="width:20px;height:58px;background:var(--color-cloth2)"></span><span class="done" style="width:16px;height:50px;background:var(--color-cloth4)"></span><span class="done" style="width:22px;height:62px;background:var(--color-cloth3)"></span><span class="done" style="width:18px;height:54px;background:var(--color-cloth1)"></span><span class="done" style="width:20px;height:60px;background:var(--color-cloth5)"></span><span class="done" style="width:16px;height:48px;background:var(--color-cloth6)"></span><span class="done" style="width:19px;height:56px;background:var(--color-cloth2)"></span>
+    </span></div>
+    <h1 class="q" style="margin-top:30px">Dein Profil steht.</h1>
+    <p class="body-large muted" style="margin:10px 8px 0">Die Karte ist jetzt für dich offen. Du siehst, wer sonst auf deinen Wochenenden war, und kannst die Ersten anschreiben.</p>
+  </div>
+  <div class="page" style="margin-top:34px">
+    <div class="group"><div class="r"><i data-i="bell" class="ic"></i><span class="grow">Benachrichtigungen</span><span class="switch"></span></div></div>
+    <p class="group-caption">Damit du gleich erfährst, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn die App zu ist.</p>
+  </div>
+  <div class="float-bottom"><div class="btn primary block">Zur Karte</div></div><div class="home"></div>
+</div></div>
+
+</div></section>
+
+<script>
+const I = {
+  back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+  search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.5 4.5"/>',
+  calendar: '<rect x="4.5" y="5.5" width="15" height="14" rx="2"/><path d="M4.5 10h15M9 3.5v4M15 3.5v4"/>',
+  check: '<path d="m5.5 12.5 4 4L18.5 7.5"/>',
+  close: '<path d="m7 7 10 10M17 7 7 17"/>',
+  plus: '<path d="M12 5.5v13M5.5 12h13"/>',
+  chevron: '<path d="m9.5 6 6 6-6 6"/>',
+  bell: '<path d="M6.5 17.5v-5a5.5 5.5 0 0 1 11 0v5l1.5 2H5z"/><path d="M10.2 19.5a1.9 1.9 0 0 0 3.6 0"/>',
+  pin: '<path d="M12 20.5s-6-5.2-6-10.2a6 6 0 0 1 12 0c0 5-6 10.2-6 10.2z"/><circle cx="12" cy="10.3" r="2.2"/>',
+  camera: '<path d="M4.5 8.5A1.5 1.5 0 0 1 6 7h2l1.3-2h5.4L16 7h2a1.5 1.5 0 0 1 1.5 1.5V17A1.5 1.5 0 0 1 18 18.5H6A1.5 1.5 0 0 1 4.5 17z"/><circle cx="12" cy="12.5" r="3.2"/>',
+}
+for (const el of document.querySelectorAll('i[data-i]')) {
+  el.outerHTML = `<svg class="i ${el.className}" viewBox="0 0 24 24" style="${el.getAttribute('style') ?? ''}">${I[el.dataset.i]}</svg>`
+}
+</script>
+</body>
+</html>

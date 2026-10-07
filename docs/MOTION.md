@@ -124,9 +124,12 @@ the map read its durations that way until step 3 (`web/tests/motion.test.ts`, `u
 - **Switch.** The knob slides over `quick`, the track's colour with it.
 - **Segment.** The chosen segment (the Orga's filters) lights up over `quick`.
 - **Caret.** The caret in the code input blinks in steps over `caret`, like a text caret.
-- **Wizard step.** The next step comes in from the side it lies on, `lg` away, fading in over
-  `standard`; the step left goes the other way over `exit`. The progress segment fills over
-  `standard`, without overshoot.
+- **Wizard step.** The next step (its profile preview and its sheet) comes in from the side it lies
+  on, `lg` away, fading in over `standard`; the step left goes the other way over `exit`. The
+  current progress dot stretches into its bar over `standard`, without overshoot.
+- **Search palette.** The book search's palette (Libellus' search palette, without its morph out of
+  the tab bar) rises `lg` and fades in over `sheet` with its veil, leaves over `sheetExit`, rides on
+  the keyboard over `keyboard` and follows a drag down 1:1.
 - **Tab bar away.** The floating tab bar slides away while the member reads down and comes back on
   a short scroll up, at the top and at the end of the page: away over `exit`, back over `standard`
   (`UiTabBar`, `useHideOnScroll`; the shell takes it in step 4).

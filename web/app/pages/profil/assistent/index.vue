@@ -29,8 +29,6 @@ const profileStore = useProfileStore()
     <ErrorBanner data-testid="wizard.loadError">{{
       profileStore.error ?? copy.loadFailed
     }}</ErrorBanner>
-    <AppButton tone="secondary" data-testid="wizard.retry" @click="reloadNuxtApp()">{{
-      copy.retry
-    }}</AppButton>
+    <UiButton tone="secondary" block data-testid="wizard.retry" @click="reloadNuxtApp()">{{ copy.retry }}</UiButton>
   </main>
 </template>

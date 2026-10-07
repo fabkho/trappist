@@ -3,7 +3,7 @@ import { imageType } from './chat'
 
 /**
  * The book search behind every book list of the profile (Top 3, Nicht meins,
- * SuB-Leichen; `components/wizard/BookTitleField.vue`). The phone asks only
+ * SuB-Leichen; `components/wizard/BookSearchPalette.vue`). The phone asks only
  * our Edge Function `books`, which asks Apple Books and Open Library from our
  * server (supabase/functions/books, the approach from Libellus) and streams
  * their covers through itself: nobody else learns what she types or sees.

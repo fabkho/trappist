@@ -301,3 +301,19 @@ export function landscapePng(
   ])
   return { name: 'urlaub.png', mimeType: 'image/png', buffer: png }
 }
+
+// ------------------------------------------------------------------ books
+
+/**
+ * Fills a place of a book list the way a member does it now: a tap on the place opens the search
+ * palette, she types the title and takes it as typed (Return, „… so eintragen“). `field` is the
+ * list's title test id (`wizardTop.title`, `wizardMore.sub.title`).
+ */
+export async function enterBook(page: Page, field: string, index: number, title: string): Promise<void> {
+  await page.getByTestId(field).nth(index).click()
+  const query = page.getByTestId(`${field}Query`)
+  await query.fill(title)
+  await query.press('Enter')
+  await expect(page.getByTestId(`${field}Palette`)).toHaveCount(0)
+  await expect(page.getByTestId(field).nth(index)).toHaveText(title)
+}
