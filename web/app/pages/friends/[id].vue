@@ -559,6 +559,8 @@ const profileLabel = computed(() =>
 
 <style scoped>
 .chat-screen {
+  /* The composer's height until it is measured: the field and the actions above it. */
+  --chat-dock: calc(var(--size-touch) * 2 + var(--spacing-sm));
   position: fixed;
   top: 0;
   right: 0;
@@ -580,15 +582,12 @@ const profileLabel = computed(() =>
   overscroll-behavior: contain;
 }
 /* The room the floating chrome needs belongs to the thread itself, not to the
-   scroller: a scroller's own bottom padding is not always scrollable (WebKit).
-   Before the composer is measured, the field and the actions above it. */
+   scroller: a scroller's own bottom padding is not always scrollable (WebKit). */
 .thread,
 .loading,
 .state {
   padding-top: calc(var(--bar-top) + var(--size-touch));
-  padding-bottom: calc(
-    var(--float-bottom) + var(--chat-dock, calc(var(--size-touch) * 2 + var(--spacing-sm))) + var(--spacing-md)
-  );
+  padding-bottom: calc(var(--float-bottom) + var(--chat-dock) + var(--spacing-md));
 }
 .thread {
   display: flex;
