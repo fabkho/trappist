@@ -219,13 +219,14 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await page.getByTestId('tabs.profil').click()
   await expect(page).toHaveURL(/\/profil$/)
   await expect(page.getByText('Ida Testerin')).toBeVisible()
-  await expect(page.getByText('Freiburg im Breisgau')).toBeVisible()
+  await expect(page.getByTestId('profile.meta')).toContainText('Freiburg im Breisgau')
   await expect(page.getByTestId('profile.genre')).toHaveText(['Klassiker', 'Graphic Novels', 'Lyrik'])
-  await expect(page.getByText('Die Unendlichkeit in einer Stunde')).toBeVisible()
+  // One shelf: her Top 3, then her SuB, each labelled.
+  await expect(page.getByTestId('profile.top')).toContainText('Die Unendlichkeit in einer Stunde')
   // "Mehr über dich" on her own profile; the handles with who sees them.
   await expect(page.getByTestId('profile.screen')).toHaveText(['Fleabag', 'Arcane'])
-  await expect(page.getByTestId('profile.sub')).toContainText('Krieg und Frieden — Leo Tolstoi')
-  await expect(page.getByTestId('profile.readingLanguage')).toContainText('Gemischt')
+  await expect(page.getByTestId('profile.sub')).toContainText('Krieg und Frieden')
+  await expect(page.getByTestId('profile.readingLanguage')).toHaveText('auf Deutsch & Englisch')
   await expect(page.getByTestId('profile.emoji')).toHaveText(['📚', '☕', '🌿'])
   await expect(page.getByTestId('profile.drink')).toHaveText(['Matcha', 'Chai Latte'])
   await expect(page.getByTestId('profile.hobby')).toHaveText(['Yoga', 'Wandern'])

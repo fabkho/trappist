@@ -70,6 +70,26 @@ export const shell = {
     },
     /** An edit the database refused after she had left the form: the banner leads back to it. */
     refusedDismiss: 'Ausblenden',
+    /** The facts sheet of a profile (layout C): a mono label beside each value. */
+    facts: {
+      reads: 'Liest',
+      drinks: 'Trinkt',
+      hobbies: 'Hobbys',
+      weekends: 'Dabei',
+      instagram: 'Instagram',
+      goodreads: 'Goodreads',
+      /** After her genres: the language she reads in. */
+      readsIn: (language: 'de' | 'en' | 'mixed') =>
+        language === 'mixed' ? 'auf Deutsch & Englisch' : language === 'en' ? 'auf Englisch' : 'auf Deutsch',
+    },
+    /** The one shelf: the Top 3, then the SuB, each labelled under its title. */
+    books: {
+      own: 'Deine Bücher',
+      hers: 'Ihre Bücher',
+      sub: 'SuB',
+      addTop: 'Top 3 ergänzen',
+    },
+    screens: 'Serien & Filme',
   },
 
   genres: GENRE_LABELS,

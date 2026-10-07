@@ -100,10 +100,10 @@ test.describe('the host herself', () => {
     expect(row!.completed_at).not.toBeNull()
     expect(row!.weekends).toBe(0)
 
-    // Mein Profil: the line instead of the chips.
+    // Mein Profil: the line instead of her weekends, in the facts.
     await page.goto('/profil')
     await expect(page.getByTestId('profile.weekendsHost')).toHaveText(HOST_LINE)
-    await expect(page.getByTestId('profile.weekendCount')).toHaveCount(0)
+    await expect(page.getByTestId('profile.weekends')).toHaveText(HOST_LINE)
 
     // Profil bearbeiten: the same line, and saving the step needs no weekend.
     await page.goto('/profil/bearbeiten')
