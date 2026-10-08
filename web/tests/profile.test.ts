@@ -1,8 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { createProfile, resumeStep, stepIsFilled, type Genre, type Profile } from '@/data/profile'
 import { completeMember, FREIBURG, signUpMember, type Member } from './support/member'
 import { tinyJpeg, JPEG_MAGIC } from './support/photo'
-import { createInviteCode, createWeekend, inviteCodeUses, sql } from './support/stack'
+import { createInviteCode, createWeekend, inviteCodeUses, sql, withHost } from './support/stack'
 import { NO_HANDLES, NO_MORE } from '@/data/more'
 
 /** Great-circle distance in km: how far the pin moved, as a map would show it. */
@@ -416,51 +416,48 @@ describe('a member completed by the fixture', () => {
  * The host (Gastgeberin) is at every weekend, so she picks none (SPEC.md §4.2):
  * her profile completes without a weekend and she may clear the ones she
  * picked; a member still may not. The host is made server-side (README); the
- * seed's host steps aside for these tests and comes back after them.
+ * picked; a member still may not. The host is made server-side (README), and
+ * she steps aside for the length of each of these tests and comes back after
+ * them: `withHost` makes that window exclusive (issue #99), since another file
+ * makes a member of its own the host at the same time.
  */
 describe('the host and her weekends', () => {
   let nina: Member
-  let previousHost: string | null = null
 
   beforeAll(async () => {
     nina = await signUpMember('Nina Gastgeberin')
-    const [host] = await sql<{ id: string }>('select id from public.accounts where is_host')
-    previousHost = host?.id ?? null
     await sql(`update public.accounts set role = 'admin' where id = $1`, [nina.id])
-    await sql('update public.accounts set is_host = false where is_host')
-    await sql('update public.accounts set is_host = true where id = $1', [nina.id])
-  })
-
-  afterAll(async () => {
-    await sql('update public.accounts set is_host = false where id = $1', [nina.id])
-    if (previousHost) await sql('update public.accounts set is_host = true where id = $1', [previousHost])
   })
 
   it('reads as the host in her own profile; a member does not', async () => {
-    expect((await own(createProfile(nina.client))).isHost).toBe(true)
-    const ida = await signUpMember('Ida Testerin')
-    expect((await own(createProfile(ida.client))).isHost).toBe(false)
+    await withHost(nina.id, async () => {
+      expect((await own(createProfile(nina.client))).isHost).toBe(true)
+      const ida = await signUpMember('Ida Testerin')
+      expect((await own(createProfile(ida.client))).isHost).toBe(false)
+    })
   })
 
   it('completes her profile without a weekend, and so does a member now', async () => {
-    const profile = createProfile(nina.client)
-    expect(await profile.saveAboutYou({ name: 'Nina', birthDate: born34, city: FREIBURG })).toEqual({ error: null, field: null })
-    expect(await profile.setGenres(['lyrik'])).toEqual({ error: null, field: null })
-    expect(await profile.setBooks('top', [{ title: 'Emma', author: null }])).toMatchObject({ error: null, field: null })
-    const completion = await profile.completeProfile()
-    expect(completion.error).toBeNull()
-    const p = await own(profile)
-    expect(p).toMatchObject({ isComplete: true, isHost: true, weekendIds: [] })
-    expect(resumeStep(p)).toBe('done')
+    await withHost(nina.id, async () => {
+      const profile = createProfile(nina.client)
+      expect(await profile.saveAboutYou({ name: 'Nina', birthDate: born34, city: FREIBURG })).toEqual({ error: null, field: null })
+      expect(await profile.setGenres(['lyrik'])).toEqual({ error: null, field: null })
+      expect(await profile.setBooks('top', [{ title: 'Emma', author: null }])).toMatchObject({ error: null, field: null })
+      const completion = await profile.completeProfile()
+      expect(completion.error).toBeNull()
+      const p = await own(profile)
+      expect(p).toMatchObject({ isComplete: true, isHost: true, weekendIds: [] })
+      expect(resumeStep(p)).toBe('done')
 
-    const ida = await signUpMember('Ida Testerin')
-    const member = createProfile(ida.client)
-    await member.saveAboutYou({ name: 'Ida', birthDate: born34, city: FREIBURG })
-    await member.setGenres(['lyrik'])
-    await member.setBooks('top', [{ title: 'Emma', author: null }])
-    // Signed up with a code without a weekend: she has none, and needs none.
-    expect(await member.completeProfile()).toMatchObject({ error: null, missing: [] })
-    expect((await own(member)).weekendIds).toEqual([])
+      const ida = await signUpMember('Ida Testerin')
+      const member = createProfile(ida.client)
+      await member.saveAboutYou({ name: 'Ida', birthDate: born34, city: FREIBURG })
+      await member.setGenres(['lyrik'])
+      await member.setBooks('top', [{ title: 'Emma', author: null }])
+      // Signed up with a code without a weekend: she has none, and needs none.
+      expect(await member.completeProfile()).toMatchObject({ error: null, missing: [] })
+      expect((await own(member)).weekendIds).toEqual([])
+    })
   })
 })
 
