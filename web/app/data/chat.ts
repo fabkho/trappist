@@ -89,7 +89,7 @@ export type ConversationInfo = {
   conversationId: string
   memberId: string | null
   name: string
-  /** Public URL of her photo, versioned; null → `initialsAvatar(memberId, name)` (or a neutral one when departed). */
+  /** Public URL of her photo, versioned; null → `initialsAvatar(name)` (or a neutral one when departed). */
   avatarUrl: string | null
   departed: boolean
   /** She is the host (Gastgeberin): a small label in the chat's head. */
