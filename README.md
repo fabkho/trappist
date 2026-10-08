@@ -564,5 +564,3 @@ supabase/             migrations, seed, config, pgTAP tests
 deploy/supabase/      the hosted project's Auth and database settings (`supabase config push`)
 docs/                 CI.md (what runs when), DESIGN.md, MOTION.md, parity.md (behavioral reference), Stitch export
 ```
-
-The Expo client that came before is on branch `archive/expo`.

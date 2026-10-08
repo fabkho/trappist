@@ -5,6 +5,10 @@ The **web app is the reference** (SPEC.md §2). This file, together with the Pla
 adds or changes a screen updates its entry here — describe behavior, not Vue code, so a port does
 not have to read `.vue` files to know what a screen does.
 
+The app is a PWA (SPEC.md §2): the web is what members have, and the SwiftUI scaffold for a later port
+is parked in `ios/` (M7). The `iOS` and `Android` boxes in the entries below stay unchecked until such a
+port is actually built.
+
 Rules for a port, if one happens:
 - Match the web behavior exactly. No extra features, no redesign. Native idioms are allowed where the
   platform demands them (navigation stack, sheets, haptics), and noted in the entry.
