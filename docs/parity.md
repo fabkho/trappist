@@ -156,7 +156,9 @@ Actions → result:
   and an accent dot under the icon, the rest `inkFaint`; the bar stays where it is. The tab already showing, tapped
   again → its page scrolls back to the top
 - reading down → the bar slides away (`exit`); a short scroll up, the top or the end of the page bring it back
-  (`standard`); never while a sheet or dialog is open, never with Reduce Motion, never once focus is in it
+  (`standard`); never on a page that scrolls less than `MIN_END_PX` (640, about one screen) past the fold —
+  there is almost nothing below to read, so it stays; never while a sheet or dialog is open, never with Reduce
+  Motion, never once focus is in it
 - a screen pushed from another (down its path: Einstellungen, Profil bearbeiten, the chat from Friends, the Orga's
   screens; Konto löschen and Rechtliches count as under Einstellungen) → it fades in and rises 16 over `standard` while
   the one left fades out; Back (up the path) fades it out and sinks it over `exit`; the pill stays (docs/MOTION.md,

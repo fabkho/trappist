@@ -145,7 +145,9 @@ the map read its durations that way until step 3 (`web/tests/motion.test.ts`, `u
   (`components/profile/shelfFlight.ts`).
 - **Tab bar away.** The floating tab bar slides away while the member reads down and comes back on
   a short scroll up, at the top and at the end of the page: away over `exit`, back over `standard`
-  (`UiTabBar`, `useHideOnScroll`; the shell takes it in step 4).
+  (`UiTabBar`, `useHideOnScroll`; the shell takes it in step 4). It only makes way where there is
+  something to read for it: a page that scrolls less than `MIN_END_PX` (640, about one screen of
+  the phone) past the fold keeps it, however far down she is.
 - **Camera.** The map's camera flies over `gentle` on the `gentle` curve: a cluster tapped opens
   into its faces, Zu meinem Ort, the room the chrome leaves changing.
 - **Hover.** With a mouse (only where the device hovers), rows take the `fill`, pills deepen by it.
