@@ -7,12 +7,25 @@ import { appServer } from './e2e/support/server'
 // (or two agents) can run their flows side by side.
 const PORT = Number(process.env.E2E_PORT ?? 4317)
 
+// The CI runner has two cores where a laptop has many, so the flows there are slower and a
+// frame can come seconds late: the timeouts below are set apart from the local ones.
+const CI = Boolean(process.env.CI)
+
 // User flows on a phone-sized viewport. Together with docs/parity.md these are
 // the behavioral reference for any native port (SPEC.md §8).
 export default defineConfig({
   testDir: './e2e',
   // Sweeps the run's fixtures (and stale ones of any run) off the shared stack before and after.
   globalSetup: './e2e/support/global-sweep.ts',
+  // A run that hangs ends here, by the run itself, and not by the job: the job's 25-minute
+  // `timeout-minutes` would kill it with no report, and this run is the release's gate
+  // (`.github/workflows/release.yml`, the `flows` job). A healthy run is 6.0 minutes of
+  // flows (run 37752443208), twice that with a retried test.
+  globalTimeout: CI ? 15 * 60_000 : 0,
+  // Libellus' CI values: the runner's two cores deliver frames late, and 5 s was what
+  // `member.sheet`'s detent assertion ran out of on that first run.
+  timeout: CI ? 60_000 : 30_000,
+  expect: { timeout: CI ? 10_000 : 5_000 },
   use: {
     baseURL: `http://localhost:${PORT}`,
     ...devices['iPhone 15'],
