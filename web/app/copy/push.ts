@@ -20,7 +20,7 @@ export const push = {
     blockedHowOther:
       'Erlauben kannst du sie wieder in den Einstellungen deines Browsers: Tippe auf das Symbol links neben der Adresse und dann auf „Berechtigungen“ › „Benachrichtigungen“.',
     loading: 'Benachrichtigungen auf diesem Gerät',
-    /** The row's own value in Einstellungen (layout C); the sentence above stands under the group. */
+    /** The row's own value in Einstellungen (layout C; "An" and "Aus" are the two options of its radio); the sentence above stands under the group. */
     state: {
       on: 'An',
       off: 'Aus',
@@ -28,9 +28,6 @@ export const push = {
       unsupported: 'Nicht möglich',
       blocked: 'Blockiert',
     },
-    /** The row's one action, beside its value. */
-    turnOn: 'Einschalten',
-    turnOff: 'Ausschalten',
   },
 
   /** Under the three switches. */
