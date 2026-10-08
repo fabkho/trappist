@@ -113,7 +113,7 @@ jobs:
       # The stack the flows and their fixtures need: the database, auth, the API, the
       # mail catcher (a flow reads its sign-in code out of it) and storage. Migrations
       # and seed apply on start, so the dev account is there. The edge runtime stays
-      # off: the flows answer the `gifs` and `books` functions themselves.
+      # off: the flows answer the `books` function and KLIPY (the GIF picker) themselves.
       - name: Start Supabase
         run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,postgres-meta
 
