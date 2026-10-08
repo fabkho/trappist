@@ -188,7 +188,7 @@ invite_redemptions invite_code_id, account_id, weekend_id, redeemed_at   -- "Ein
 profiles (+)    top_screens text[] (≤3), reading_language ('de'|'en'|'mixed'), drinks text[] (≤3 keys) + drink_other,
                 emojis text[] (≤3, one emoji each), hobbies text[] (≤5 keys) + hobby_other   -- „Mehr über dich"
 books (+)       kind 'sub': SuB-Leichen, ≤3
-profile_handles profile_id, instagram (normalised handle), goodreads (≤40)   -- no grant: set_handles(),
+profile_handles profile_id, instagram (normalised handle), goodreads (name ≤40 or a goodreads.com/reado.app link ≤200)   -- no grant: set_handles(),
                 member_handles(id) (herself, or connected and visible both ways), admin_member()
 connections     id, requester_id, addressee_id, status ('pending'|'accepted'|'declined'),
                 created_at, responded_at, withdrawn_at   -- unique(unordered pair)

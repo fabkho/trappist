@@ -17,7 +17,7 @@ import {
 import type { MoreValues } from './draft'
 import {
   DRINKS_MAX,
-  GOODREADS_MAX,
+  goodreadsProblem,
   HOBBIES_MAX,
   normaliseInstagram,
   OTHER_MAX,
@@ -119,6 +119,7 @@ export function checkMore(v: MoreValues): Problems {
     else if (own.length > OTHER_MAX) problems.hobbyOther = sentence('profiles_hobby_other_len')
   }
   if (normaliseInstagram(v.instagram) === null) problems.instagram = sentence('instagram_invalid')
-  if (v.goodreads.trim().length > GOODREADS_MAX) problems.goodreads = sentence('goodreads_too_long')
+  const goodreads = goodreadsProblem(v.goodreads)
+  if (goodreads) problems.goodreads = sentence(goodreads)
   return problems
 }

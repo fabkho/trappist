@@ -9,7 +9,7 @@
 -- Orga. Export and deletion cover all of it.
 
 begin;
-select plan(52);
+select plan(60);
 
 create schema if not exists tests;
 
@@ -144,12 +144,34 @@ select throws_ok($$ select public.set_handles('.lena', null) $$,
   'instagram_invalid', 'nor a leading dot');
 select throws_ok(format($$ select public.set_handles(null, %L) $$, repeat('x', 41)),
   'goodreads_too_long', 'the Goodreads/READO name has at most 40 characters');
+-- Or the link to her profile there (20270210120000_goodreads_links.sql): kept as given, trimmed.
+select results_eq($$ select goodreads from public.set_handles('lena_liest', '  https://www.goodreads.com/user/show/12345678-lena-liest-sehr-gerne-und-viel  ') $$,
+  $$ values ('https://www.goodreads.com/user/show/12345678-lena-liest-sehr-gerne-und-viel'::text) $$,
+  'a Goodreads profile link longer than a name is kept as given');
+select results_eq($$ select goodreads from public.set_handles('lena_liest', 'reado.app/de/profile/lena_liest') $$,
+  $$ values ('reado.app/de/profile/lena_liest'::text) $$,
+  'a READO link without https:// too');
+select throws_ok($$ select public.set_handles(null, 'https://example.com/lena') $$,
+  'goodreads_link_invalid', 'a link elsewhere is refused');
+select throws_ok($$ select public.set_handles(null, 'https://goodreads.com.evil.example/x') $$,
+  'goodreads_link_invalid', 'so is a host that only starts like Goodreads');
+select throws_ok($$ select public.set_handles(null, 'goodreads.com/user/show/1 lena') $$,
+  'goodreads_link_invalid', 'a link has no blanks');
+select throws_ok(format($$ select public.set_handles(null, %L) $$, 'https://goodreads.com/' || repeat('x', 180)),
+  'goodreads_link_invalid', 'a link has at most 200 characters');
+select results_eq($$ select public.goodreads_problem('Lena B.'), public.goodreads_problem('http://m.goodreads.com/lena'),
+                            public.goodreads_problem('readobooks fan') $$,
+  $$ values (null::text, null::text, null::text) $$,
+  'a name, a mobile link, and a name that only begins like READO are fine');
+select public.set_handles('lena_liest', 'Lena B.');
 select throws_ok($$ select * from public.profile_handles $$,
   '42501', null, 'nobody reads the handles table directly');
 select results_eq($$ select instagram, goodreads from public.member_handles(auth.uid()) $$,
   $$ values ('lena_liest'::text, 'Lena B.'::text) $$,
   'she reads her own');
 reset role;
+select throws_ok($$ insert into public.profile_handles (profile_id, goodreads) values (gen_random_uuid(), 'https://evil.example') $$,
+  '23514', null, 'the table itself holds no other link');
 
 -- --------------------------------------------------------- who reads what
 

@@ -47,7 +47,10 @@ export const SCREEN_TITLE_MAX = 120
 /** Her own word for "Andere" (drink, hobby). */
 export const OTHER_MAX = 40
 export const EMOJIS_MAX = 3
+/** Her Goodreads or READO name. */
 export const GOODREADS_MAX = 40
+/** The link to her profile there, when she gives that instead of a name. */
+export const GOODREADS_LINK_MAX = 200
 export const INSTAGRAM_MAX = 30
 
 // ----------------------------------------------------------------- the shapes
@@ -228,3 +231,55 @@ export function normaliseInstagram(input: string | null | undefined): string | n
 
 /** Where her handle leads in the profile view. */
 export const instagramUrl = (handle: string) => `https://instagram.com/${encodeURIComponent(handle)}`
+
+// Goodreads or READO: her name there, or the link to her profile (a Goodreads profile URL carries a numeric id,
+// so no link is ever made from a name). The same rules as `public.goodreads_problem()`.
+const LINK_START = /^https?:\/\//i
+const HOST_START = /^(www\.|m\.)?(goodreads\.com|reado\.app)(\/|$)/i
+const LINK_SHAPE = /^(https?:\/\/)?(www\.|m\.)?(goodreads\.com|reado\.app)(\/\S*)?$/i
+
+/** Whether what she gave is meant as a link (http(s):// or the host itself at the start), not a name. */
+const meantAsLink = (value: string) => LINK_START.test(value) || HOST_START.test(value)
+
+/**
+ * What is wrong with her Goodreads/READO entry (trimmed), or null: a link must lead to Goodreads or READO
+ * and be at most 200 characters, a name at most 40. Blank is fine (none).
+ */
+export function goodreadsProblem(input: string | null | undefined): 'goodreads_too_long' | 'goodreads_link_invalid' | null {
+  const value = (input ?? '').trim()
+  if (meantAsLink(value)) return value.length <= GOODREADS_LINK_MAX && LINK_SHAPE.test(value) ? null : 'goodreads_link_invalid'
+  return value.length > GOODREADS_MAX ? 'goodreads_too_long' : null
+}
+
+/**
+ * Her entry as the profile shows it: a link to her profile there (opened in a new tab), its visible text short
+ * (her name from a READO link, else "Goodreads" or "READO"), or null when it is a name (shown as text).
+ */
+export function goodreadsLink(input: string | null | undefined): { href: string; site: 'Goodreads' | 'READO'; name: string | null } | null {
+  const value = (input ?? '').trim()
+  if (!meantAsLink(value) || goodreadsProblem(value)) return null
+  let url: URL
+  try {
+    url = new URL(LINK_START.test(value) ? value : `https://${value}`)
+  } catch {
+    return null
+  }
+  const site = url.hostname.toLowerCase().endsWith('reado.app') ? 'READO' : 'Goodreads'
+  // READO: reado.app/de/profile/<name>. Goodreads' /user/show/<id>-<slug> names nobody readably; its vanity
+  // URL (goodreads.com/<name>) does.
+  const parts = url.pathname.split('/').filter(Boolean).map((part) => {
+    try {
+      return decodeURIComponent(part)
+    } catch {
+      return part
+    }
+  })
+  let name: string | null = null
+  if (site === 'READO') {
+    const at = parts.indexOf('profile')
+    name = at >= 0 ? (parts[at + 1] ?? null) : null
+  } else if (parts.length === 1 && !/^(user|author|book|review|list|group)s?$/i.test(parts[0]!)) {
+    name = parts[0]!
+  }
+  return { href: url.href, site, name: name && name.length <= GOODREADS_MAX ? name : null }
+}

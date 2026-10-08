@@ -2,7 +2,7 @@
 import { shell } from '~/copy/shell'
 import { drinkNames, hobbyNames, moreCopy } from '~/copy/more'
 import type { Reason } from '~/data/matching'
-import { instagramUrl, type Handles, type MoreAboutMe } from '~/data/more'
+import { goodreadsLink, instagramUrl, type Handles, type MoreAboutMe } from '~/data/more'
 import type { Book } from '~/data/profile'
 
 // The body of a profile (layout C, the owner's option 4 of layout-sketches/c-profil), under
@@ -63,6 +63,8 @@ const language = computed(() => (props.more?.readingLanguage ? facts.readsIn(pro
 const emojis = computed(() => (props.withHead ? [] : (props.more?.emojis ?? [])))
 const instagram = computed(() => props.handles?.instagram || null)
 const goodreads = computed(() => props.handles?.goodreads || null)
+/** Her Goodreads/READO entry as a link when it is one (a name stays text). */
+const goodreadsHref = computed(() => goodreadsLink(goodreads.value))
 const weekendsShown = computed(() => props.host || props.weekends.length > 0)
 const hasFacts = computed(
   () =>
@@ -142,12 +144,21 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
         </template>
         <template v-if="goodreads">
           <dt class="eyebrow">{{ facts.goodreads }}</dt>
-          <dd class="min-w-0 truncate text-subhead text-ink" data-testid="profile.goodreads">{{ goodreads }}</dd>
+          <dd v-if="goodreadsHref" class="min-w-0 truncate text-subhead text-ink">
+            <a
+              :href="goodreadsHref.href"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline decoration-hairline-strong underline-offset-4"
+              :aria-label="moreCopy.goodreadsLabel(goodreadsHref.site, goodreadsHref.name)"
+              data-testid="profile.goodreads"
+            >
+              {{ moreCopy.goodreadsLink(goodreadsHref.site, goodreadsHref.name) }}
+            </a>
+          </dd>
+          <dd v-else class="min-w-0 truncate text-subhead text-ink" data-testid="profile.goodreads">{{ goodreads }}</dd>
         </template>
       </dl>
-      <p v-if="own && (instagram || goodreads)" class="text-caption text-ink-faint" data-testid="profile.onlineNote">
-        {{ moreCopy.onlineOwnNote }}
-      </p>
     </div>
 
     <ProfileShared v-if="shared" :reasons="shared" :books="books" />

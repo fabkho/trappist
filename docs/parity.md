@@ -813,12 +813,16 @@ Content, in order (parts are left out when there is nothing in them):
   Deutsch" / "auf Englisch" / "auf Deutsch & Englisch" for her reading language); "Trinkt" (Drink der Wahl); "Hobbys";
   "Dabei" (her weekends' titles, comma-separated: `OwnProfile.weekends`, a retired weekend is not listed; the host:
   "Bei allen Wochenenden dabei, als Gastgeberin"); "Instagram" ("@<handle>", a link to `https://instagram.com/<handle>`,
-  new tab); "Goodreads" (her name there). Under the sheet, when she gave a handle: "Nur für Mitglieder, mit denen du
-  verbunden bist." (`caption`, `inkFaint`).
+  new tab); "Goodreads" (her name there as text, or — when she gave the link to her profile — a link, new tab, reading
+  "<name> · READO" when a READO link or a Goodreads vanity URL names her, else "Goodreads" / "READO"; a Goodreads
+  `/user/show/<id>` URL names nobody readably). No line about who sees the handles (the owner's test round 2): the
+  form says it.
 - "Deine Bücher": one horizontal shelf of covers (`coverLg`, the stored cover or the generated cloth): her Top 3 first,
   each with its title (serif, two lines at most) and "Top 3" under it, then — while she has fewer than three — a dashed
-  "+" slot (→ `/profil/bearbeiten/top`, "Top 3 ergänzen"), then her SuB-Leichen, each labelled "SuB". Shown on her own
-  profile even when empty (the "+" slot).
+  "+" slot as tall as a cover (→ `/profil/bearbeiten/top`, "Top 3 ergänzen"), then her SuB-Leichen, each labelled
+  "SuB". Shown on her own profile even when empty (the "+" slot). The covers are the database's: after a save the
+  shelf shows the list as stored (`setBooks`/`saveMore` answer with it), a picked cover as soon as our server has
+  kept it (until then the suggestion's cover where the palette had loaded it).
 - "Serien & Filme": a shelf of posters (`coverMd`, the stored poster or the cloth), the title under each.
 - "Nicht meins": rows, the cover small and withdrawn (greyed), the title in the serif (`inkMuted`), the author under it.
 - Konto (eyebrow, then one group of rows): "Bearbeiten" (pencil, chevron; complete members only) → `/profil/bearbeiten`;
@@ -837,7 +841,7 @@ IDs: `profile.head`, `profile.name`, `profile.meta`, `profile.photo`, `profile.i
 `profile.about`, `profile.hidden`, `profile.unfinished`, `profile.finish`, `profile.facts`, `profile.genres` (Liest),
 `profile.genre` (each genre), `profile.readingLanguage`, `profile.drinks`, `profile.drink`, `profile.hobbies`,
 `profile.hobby`, `profile.weekends` (Dabei), `profile.weekendsHost` (the host's line), `profile.instagram`,
-`profile.goodreads`, `profile.onlineNote`, `profile.books` (the shelf), `profile.top` (each Top 3 book), `profile.addTop`,
+`profile.goodreads` (a link when it is one), `profile.books` (the shelf), `profile.top` (each Top 3 book), `profile.addTop`,
 `profile.sub` (each SuB book), `profile.screens`, `profile.screen` (each title), `profile.hate`, `profile.edit`,
 `profile.settings`, `profile.theme` (the switch row, `role=switch`, `aria-checked`), `profile.error`, `profile.retry`,
 `profile.refusal` (the block), `profile.refusalSentence`, `profile.refusalGo`, `profile.refusalDismiss`, `profile.saving`.
@@ -1579,7 +1583,10 @@ Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
   "Andere" opens "Dein Hobby" (placeholder "z. B. Podcasts", ≤ 40)
 - "Online", lock icon, "Sehen nur Mitglieder, mit denen du verbunden bist.": "Instagram" (placeholder "@deinname";
   her handle typed with or without @, or a pasted profile link; stored as the bare lower-case handle) and "Goodreads
-  oder READO" (placeholder "Dein Name dort", ≤ 40)
+  oder READO" (placeholder "Dein Name dort oder der Link", hint "Mit dem Link zu deinem Profil dort ist er auf deinem
+  Profil antippbar."): her name there (≤ 40) or the link to her profile, stored as given (trimmed): http(s):// or the
+  host first, on goodreads.com or reado.app only (www./m. too), no blanks, ≤ 200 (`goodreadsProblem`,
+  `public.goodreads_problem()`)
 Actions → result: "Fertig" → the form checked on the device (`checkMore`); all well → one queued write
 (`saveMore`: the profile fields, `setBooks('sub')`, `setHandles`) and `passStep('more')`, then the one wait of the
 wizard: the queue is emptied, `completeProfile()`, profile reloaded → `done` (typically < 300 ms; "Einen Moment,
@@ -1591,7 +1598,8 @@ jeder höchstens 120 Zeichen lang." · "Bis zu drei verschiedene Emojis, nur Emo
 Drink du meinst." · "Dein Drink darf höchstens 40 Zeichen lang sein." · "Bitte schreib dazu, welches Hobby du
 meinst." · "Dein Hobby darf höchstens 40 Zeichen lang sein." · "Das ist kein Instagram-Name. Erlaubt sind Buchstaben,
 Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen." · "Dein Goodreads- oder READO-Name darf höchstens 40 Zeichen
-lang sein." · the book rows' sentences as on Top 3; not reachable from the screen (database only): "Höchstens drei
+lang sein." · "Das ist kein Link zu Goodreads oder READO. Trag den Link zu deinem Profil dort ein oder deinen
+Namen." · the book rows' sentences as on Top 3; not reachable from the screen (database only): "Höchstens drei
 Drinks.", "Bitte wähle Drinks aus der Liste.", "Jeden Drink kannst du nur einmal wählen.", "Höchstens fünf Hobbys.",
 "Bitte wähle Hobbys aus der Liste.", "Jedes Hobby kannst du nur einmal wählen.", "Bitte wähle Deutsch, Englisch oder
 gemischt.". Completion refused → the database's sentence, e.g. "Für dein Profil fehlt noch: Geburtsdatum und

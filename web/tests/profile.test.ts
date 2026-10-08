@@ -535,6 +535,15 @@ describe('Mehr über dich', () => {
     expect(
       await profile.saveMore({ ...NO_MORE, subBooks: [], instagram: 'lena', goodreads: 'x'.repeat(41) }),
     ).toMatchObject({ error: 'Dein Goodreads- oder READO-Name darf höchstens 40 Zeichen lang sein.', field: 'goodreads' })
+    expect((await profile.setHandles({ instagram: null, goodreads: 'https://example.com/lena' })).error).toBe(
+      'Das ist kein Link zu Goodreads oder READO. Trag den Link zu deinem Profil dort ein oder deinen Namen.',
+    )
+  })
+
+  it('keeps a link to her Goodreads profile as she gave it, trimmed', async () => {
+    const link = 'https://www.goodreads.com/user/show/12345678-lena-liest-sehr-gerne'
+    expect((await profile.setHandles({ instagram: 'lena', goodreads: ` ${link} ` })).data).toEqual({ instagram: 'lena', goodreads: link })
+    expect((await own(profile)).handles.goodreads).toBe(link)
   })
 
   it('clears it all again', async () => {

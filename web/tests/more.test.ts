@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { checkMore } from '@/data/checks'
 import { formValues, emptyDraft, moreInput, moreShown, type MoreValues } from '@/data/draft'
 import {
+  goodreadsLink,
+  goodreadsProblem,
   graphemes,
   instagramUrl,
   isSingleEmoji,
@@ -109,6 +111,53 @@ describe('the step\'s checks', () => {
     })
     expect(explainProfileError('instagram_invalid').field).toBe('instagram')
     expect(explainProfileError('violates check constraint "profiles_emojis_valid"').field).toBe('emojis')
+  })
+})
+
+describe('Goodreads or READO: a name or a link', () => {
+  it('takes a name up to 40 characters, a link to Goodreads or READO up to 200', () => {
+    expect(goodreadsProblem('')).toBeNull()
+    expect(goodreadsProblem('  Lena B. ')).toBeNull()
+    expect(goodreadsProblem('x'.repeat(41))).toBe('goodreads_too_long')
+    expect(goodreadsProblem('https://www.goodreads.com/user/show/12345678-lena-liest-sehr-gerne-und-viel')).toBeNull()
+    expect(goodreadsProblem('goodreads.com/user/show/12345678-lena')).toBeNull()
+    expect(goodreadsProblem('reado.app/de/profile/lena_liest')).toBeNull()
+    expect(goodreadsProblem('http://m.goodreads.com/lena')).toBeNull()
+    // Only begins like READO: a name.
+    expect(goodreadsProblem('readobooks fan')).toBeNull()
+    for (const bad of [
+      'https://example.com/lena',
+      'https://goodreads.com.evil.example/x',
+      'goodreads.com/user/show/1 lena',
+      `https://goodreads.com/${'x'.repeat(180)}`,
+      'https://user@goodreads.com/x',
+    ]) {
+      expect(goodreadsProblem(bad)).toBe('goodreads_link_invalid')
+    }
+    const v = empty()
+    v.goodreads = 'https://example.com/lena'
+    expect(checkMore(v)).toEqual({ goodreads: explainProfileError('goodreads_link_invalid').sentence })
+    expect(explainProfileError('goodreads_link_invalid').field).toBe('goodreads')
+  })
+
+  it('shows a link as a link, short, and a name as text', () => {
+    expect(goodreadsLink('Lena B.')).toBeNull()
+    expect(goodreadsLink('https://example.com/lena')).toBeNull()
+    expect(goodreadsLink(' https://www.goodreads.com/user/show/12345678-lena ')).toEqual({
+      href: 'https://www.goodreads.com/user/show/12345678-lena',
+      site: 'Goodreads',
+      name: null,
+    })
+    expect(goodreadsLink('goodreads.com/lenaliest')).toEqual({
+      href: 'https://goodreads.com/lenaliest',
+      site: 'Goodreads',
+      name: 'lenaliest',
+    })
+    expect(goodreadsLink('reado.app/de/profile/lena_liest')).toEqual({
+      href: 'https://reado.app/de/profile/lena_liest',
+      site: 'READO',
+      name: 'lena_liest',
+    })
   })
 })
 

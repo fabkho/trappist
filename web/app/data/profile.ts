@@ -438,6 +438,11 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
     sentence: 'Das ist kein Instagram-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen.',
   },
   { match: 'goodreads_too_long', field: 'goodreads', sentence: 'Dein Goodreads- oder READO-Name darf höchstens 40 Zeichen lang sein.' },
+  {
+    match: 'goodreads_link_invalid',
+    field: 'goodreads',
+    sentence: 'Das ist kein Link zu Goodreads oder READO. Trag den Link zu deinem Profil dort ein oder deinen Namen.',
+  },
   // Redeeming another weekend's code (Profil bearbeiten, "Einladungscode einlösen").
   { match: 'invite_code_required', field: 'invite', sentence: 'Bitte gib einen Einladungscode ein.' },
   { match: 'invite_code_invalid', field: 'invite', sentence: 'Diesen Einladungscode kennen wir nicht.' },
