@@ -3,9 +3,9 @@ import type { IconName } from '#ui/components/ui/Icon.vue'
 import { genreNames } from '~/copy/genres'
 import { moreCopy } from '~/copy/more'
 import { wizardCopy as copy } from '~/copy/wizard'
-import { ageFrom, type Book, type OwnProfile, type PassableStep } from '~/data/profile'
+import { ageFrom, type Book, type OwnProfile } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
-import { WIZARD_FORM_STEPS } from '~/composables/useWizardStep'
+import { EDIT_SECTIONS, type EditSection } from '~/composables/useWizardStep'
 
 /**
  * Edit mode (#7; layout C): a pushed screen the way Libellus pushes one — the round glass
@@ -32,16 +32,15 @@ useHead({ title: copy.edit.title })
 const profileStore = useProfileStore()
 const me = computed(() => profileStore.profile)
 
-// The photo leads, as on the profile itself; then the wizard's order.
-const order: PassableStep[] = ['photo', ...WIZARD_FORM_STEPS.filter((step) => step !== 'photo')]
+// The photo leads, as on the profile itself; then the wizard's order, with Über mich inside Über dich.
+const order = EDIT_SECTIONS
 
 /** A section's mark on the layer's icon grid. */
-const marks: Record<Exclude<PassableStep, 'photo'>, IconName> = {
+const marks: Record<Exclude<EditSection, 'photo'>, IconName> = {
   about: 'person',
   'weekends-genre': 'calendar',
   top: 'star',
   hate: 'close',
-  bio: 'quote',
   more: 'plus',
 }
 
@@ -65,9 +64,9 @@ function moreSummary(p: OwnProfile): string {
 const titles = (books: Book[]) =>
   books.length ? books.map((book) => book.title).join(', ') : copy.edit.empty
 
-const summaries = computed<Record<PassableStep, string>>(() => {
+const summaries = computed<Record<EditSection, string>>(() => {
   const p = me.value
-  if (!p) return { about: '', photo: '', 'weekends-genre': '', top: '', hate: '', bio: '', more: '' }
+  if (!p) return { about: '', photo: '', 'weekends-genre': '', top: '', hate: '', more: '' }
   const genres = genreNames(p.genres, p.genreOther).join(', ')
   return {
     photo: p.avatarUrl ? copy.edit.photoSet : copy.edit.photoNone,
@@ -79,13 +78,12 @@ const summaries = computed<Record<PassableStep, string>>(() => {
     'weekends-genre': [p.isHost ? copy.edit.weekendsHost : null, genres].filter(Boolean).join(' · ') || copy.edit.empty,
     top: titles(p.topBooks),
     hate: titles(p.hateBooks),
-    bio: p.bio || copy.edit.empty,
     more: moreSummary(p),
   }
 })
 
 /** What a row shows at its end instead of words: the books as covers. */
-const covers = (section: PassableStep): Book[] => {
+const covers = (section: EditSection): Book[] => {
   if (!me.value) return []
   if (section === 'top') return me.value.topBooks
   if (section === 'hate') return me.value.hateBooks

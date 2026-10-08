@@ -6,6 +6,7 @@ import { ageFrom } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
 import { useThemeStore } from '~/stores/theme'
 import { useWizardStore } from '~/stores/wizard'
+import { sectionOf } from '~/composables/useWizardStep'
 
 definePageMeta({ layout: 'tabs' })
 useHead({ title: shell.profile.heading })
@@ -82,11 +83,11 @@ const blau = computed({
           <ErrorBanner data-testid="profile.refusalSentence">{{ refusal.error }}</ErrorBanner>
           <div class="flex items-center gap-md">
             <NuxtLink
-              :to="`/profil/bearbeiten/${refusal.step}`"
+              :to="`/profil/bearbeiten/${sectionOf(refusal.step)}`"
               class="inline-flex min-h-(--size-touch) items-center text-body text-accent-ink"
               data-testid="profile.refusalGo"
             >
-              {{ wizardCopy.saving.refusedGo(wizardCopy.edit.sections[refusal.step]) }}
+              {{ wizardCopy.saving.refusedGo(wizardCopy.edit.sections[sectionOf(refusal.step)]) }}
             </NuxtLink>
             <button
               type="button"

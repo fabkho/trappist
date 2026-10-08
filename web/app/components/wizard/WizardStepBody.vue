@@ -2,6 +2,7 @@
 import type { PassableStep } from '~/data/profile'
 import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 import StepAbout from './StepAbout.vue'
+import StepAboutEdit from './StepAboutEdit.vue'
 import StepBio from './StepBio.vue'
 import StepBooks from './StepBooks.vue'
 import StepMore from './StepMore.vue'
@@ -19,7 +20,8 @@ const inner = ref<StepHandle | null>(null)
 const view = computed(() => {
   switch (props.step) {
     case 'about':
-      return { component: StepAbout, props: {} }
+      // Profil bearbeiten's „Über dich“ holds her words too (StepAboutEdit); the wizard asks them on a step of their own.
+      return { component: props.mode === 'edit' ? StepAboutEdit : StepAbout, props: {} }
     case 'photo':
       return { component: StepPhoto, props: {} }
     case 'weekends-genre':

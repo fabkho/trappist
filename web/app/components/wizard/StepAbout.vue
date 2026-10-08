@@ -131,7 +131,8 @@ onBeforeUnmount(() => {
 
 // ------------------------------------------------------------------- saving
 
-function save(): boolean {
+/** Checks the form on the device and files what is wrong under its field; true when it may be sent. */
+function check(): boolean {
   clear()
   const first = props.mode === 'wizard'
   const trimmed = name.value.trim()
@@ -147,19 +148,22 @@ function save(): boolean {
   if (!picked.value) errors.city = copy.about.cityMissing
   // The database's own rules (length, 18 to 99), checked here first.
   add(checkAbout({ name: trimmed, birthDate: dateShaped ? dateText : null }))
-  if (any()) return false
+  return !any()
+}
 
-  if (first) {
-    wizard.submit('about', { name: trimmed, birthDate: dateText, city: picked.value })
+function save(): boolean {
+  if (!check() || !picked.value) return false
+  const values = { name: name.value.trim(), birthDate: birthDate.value.trim(), city: picked.value }
+  if (props.mode === 'wizard') {
+    wizard.submit('about', values)
     return true
   }
   // Edit mode: queued and shown at once; an empty field is the database's to refuse, later.
-  return take(
-    wizard.submitEdit('about', { name: trimmed, birthDate: dateText, city: picked.value }),
-  )
+  return take(wizard.submitEdit('about', values))
 }
 
-defineExpose<StepHandle>({ save })
+// `check` for Profil bearbeiten's Über dich, which checks this form and her words before saving either.
+defineExpose<StepHandle & { check: () => boolean }>({ save, check })
 </script>
 
 <template>

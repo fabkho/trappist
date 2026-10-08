@@ -3,7 +3,7 @@ import { wizardCopy as copy } from '~/copy/wizard'
 import { useProfileStore } from '~/stores/profile'
 import { useWizardStore } from '~/stores/wizard'
 import type { DraftValues } from '~/data/draft'
-import { isWizardFormStep, LIVE_FORM, type StepHandle } from '~/composables/useWizardStep'
+import { isEditSection, LIVE_FORM, type StepHandle } from '~/composables/useWizardStep'
 
 /**
  * One section of a complete profile, in the wizard's own frame and form (the owner's A of
@@ -14,6 +14,8 @@ import { isWizardFormStep, LIVE_FORM, type StepHandle } from '~/composables/useW
  * queue, the profile shows it at once and she is back on `/profil` right away.
  * The required minimums still hold: the database refuses emptying them, and its
  * sentence then stands in a banner on `/profil` that leads back to this section.
+ * „Über dich“ holds the wizard's two first-person steps, about and bio, in one form
+ * (`EditSection`); the old `/profil/bearbeiten/bio` leads there.
  */
 definePageMeta({
   layout: false,
@@ -22,8 +24,8 @@ definePageMeta({
       const profileStore = useProfileStore()
       if (!(await profileStore.ensureLoaded())) return
       if (!profileStore.isComplete) return navigateTo('/profil/assistent', { replace: true })
-      if (!isWizardFormStep(to.params.section))
-        return navigateTo('/profil/bearbeiten', { replace: true })
+      if (to.params.section === 'bio') return navigateTo('/profil/bearbeiten/about', { replace: true })
+      if (!isEditSection(to.params.section)) return navigateTo('/profil/bearbeiten', { replace: true })
     },
   ],
 })
@@ -32,9 +34,8 @@ const route = useRoute()
 const profileStore = useProfileStore()
 const wizard = useWizardStore()
 
-const section = computed(() =>
-  isWizardFormStep(route.params.section) ? route.params.section : null,
-)
+const section = computed(() => (isEditSection(route.params.section) ? route.params.section : null))
+const lead = computed(() => (section.value === 'about' ? copy.edit.aboutLead : section.value ? copy.steps[section.value].lead : ''))
 
 // What the section's form holds right now, for the preview above it (the step writes it).
 const live = reactive<Partial<DraftValues>>({})
@@ -81,7 +82,7 @@ async function save() {
     v-else-if="section"
     :content-key="section"
     :title="copy.steps[section].title"
-    :lead="copy.steps[section].lead"
+    :lead="lead"
     :back-label="copy.edit.back"
     :primary-label="primaryLabel"
     :busy="busy"

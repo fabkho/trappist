@@ -8,7 +8,8 @@ import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 /**
  * Step 6, "Über mich" (SPEC.md §4.2, field 8, optional): a few sentences, at
  * most 300 characters, counted as she types. "Mehr über dich" follows; leaving
- * that one completes the profile.
+ * that one completes the profile. In Profil bearbeiten it stands under
+ * StepAbout in the one section „Über dich“ (StepAboutEdit).
  */
 const props = defineProps<{ mode: WizardMode }>()
 
@@ -22,10 +23,15 @@ useLiveForm('bio', props.mode, () => bio.value)
 
 if (props.mode === 'wizard') watch(bio, () => wizard.edit('bio', bio.value))
 
-function save(): boolean {
+/** Checks her words on the device; true when they may be sent. */
+function check(): boolean {
   clear()
   add(checkBio(bio.value))
-  if (any()) return false
+  return !any()
+}
+
+function save(): boolean {
+  if (!check()) return false
   if (props.mode === 'wizard') {
     wizard.submit('bio', bio.value)
     return true
@@ -33,7 +39,7 @@ function save(): boolean {
   return take(wizard.submitEdit('bio', bio.value))
 }
 
-defineExpose<StepHandle>({ save })
+defineExpose<StepHandle & { check: () => boolean }>({ save, check })
 </script>
 
 <template>
