@@ -195,9 +195,10 @@ export const wizardCopy = {
       'weekends-genre': 'Wochenenden & Genres',
       top: 'Top 3',
       hate: 'Nicht meins',
-      bio: 'Über mich',
       more: 'Mehr über dich',
-    } satisfies Record<PassableStep, string>,
+    } satisfies Record<Exclude<PassableStep, 'bio'>, string>,
+    /** „Über dich“ here holds the wizard's „Über mich“ too: her words under name, birthday and city. */
+    aboutLead: 'Wie du heißt, wann du geboren bist, wo du wohnst, und ein paar Sätze, die die anderen über dich lesen.',
     empty: 'Noch leer',
     photoSet: 'Foto gesetzt',
     photoNone: 'Noch kein Foto, deine Initialen stehen für dich',

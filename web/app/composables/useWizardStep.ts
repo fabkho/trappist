@@ -53,6 +53,26 @@ export function isWizardFormStep(value: unknown): value is PassableStep {
 }
 
 /**
+ * Profil bearbeiten's sections. The wizard keeps „Über dich“ and „Über mich“ as two short steps
+ * (the first required, the second optional, so a new member can skip her words); editing a complete
+ * profile has them in one section, „Über dich“: name, birthday, city and her words together
+ * (owner, test round 2). `/profil/bearbeiten/bio` leads to `about`.
+ */
+export type EditSection = Exclude<PassableStep, 'bio'>
+
+/** The sections in Profil bearbeiten's order: the photo leads, as on the profile itself, then the wizard's. */
+export const EDIT_SECTIONS: readonly EditSection[] = ['photo', 'about', 'weekends-genre', 'top', 'hate', 'more']
+
+export function isEditSection(value: unknown): value is EditSection {
+  return typeof value === 'string' && (EDIT_SECTIONS as readonly string[]).includes(value)
+}
+
+/** The section of Profil bearbeiten that edits a step's answers. */
+export function sectionOf(step: PassableStep): EditSection {
+  return step === 'bio' ? 'about' : step
+}
+
+/**
  * The sentences of one step: each under the field it belongs to, `form` for a
  * banner over the whole step (the data layer's `field: null`).
  */

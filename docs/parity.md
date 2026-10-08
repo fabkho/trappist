@@ -1545,6 +1545,9 @@ Actions → result: "Weiter" → `setBio(text)` (blank removes it) and `passStep
 "Überspringen" does the same without saving the text.
 Edge cases: too long: "Dein Text darf höchstens 300 Zeichen lang sein." (cannot be typed, `maxlength`).
 IDs: `wizardBio.text`, `wizardBio.counter`, `wizardBio.bioError`, `wizardBio.error`
+In Profil bearbeiten this form has no section of its own: it stands under name, birthday and city in "Über dich"
+(see Profil bearbeiten). The wizard keeps it a step of its own on purpose: "Über dich" is required and this one may be
+skipped, and two short steps read quicker on a phone than one long one.
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Step 7 · Mehr über dich  (web: `app/components/wizard/StepMore.vue`, `BookRowsInput.vue`, `app/data/more.ts`, `app/copy/more.ts`)
@@ -1635,9 +1638,9 @@ Frame (layout C, the list): a pushed screen without the tab bar: the round glass
 (→ `/profil`, always up), the large title "Profil bearbeiten".
 States: list — one row group, each row a section with its mark and its name, and at its end what is in it: Foto (her
 face, small) "Foto gesetzt" / "Noch kein Foto, deine Initialen stehen für dich"; Über dich (person) "<name> · <age> ·
-<city>"; Wochenenden & Genres (calendar) her genres ("Alle Wochenenden · <genres>" for the host; her weekends stand in
+<city>" (her words are edited here too, see below); Wochenenden & Genres (calendar) her genres ("Alle Wochenenden · <genres>" for the host; her weekends stand in
 the group below, so the row does not repeat them); Top 3 (star) and Nicht meins (cross) the covers themselves
-(`coverXs`; the titles for assistive tech); Über mich (quote) her words; Mehr über dich (plus) her emojis, or without
+(`coverXs`; the titles for assistive tech); Mehr über dich (plus) her emojis, or without
 any "<n> Angaben" ("1 Angabe"), counting the parts she filled in; "Noch leer" when empty · under the list "Deine
 Wochenenden" (not for the host): her weekends as read-only rows (calendar, title; none: "Noch kein Wochenende. Mit dem
 Code deines Wochenendes kommt es dazu."), then one raised card: "Warst du noch bei einem anderen Wochenende? Mit seinem
@@ -1646,9 +1649,15 @@ no autocorrect) and "Einlösen" (quiet pill) beside it · section (the owner's A
 own frame — her profile on top with the part this section changes, following the form as she types (the
 "Vorschau", fed by the section's form through `LIVE_FORM`; the rest as stored), the step's form as a sheet under
 it with its eyebrow and lead, no progress, "Speichern" (or "Foto wählen" on Foto without a photo), the round
-back button; on Foto her face in the preview is the button)
+back button; on Foto her face in the preview is the button) · "Über dich" (owner, test round 2) is the wizard's
+Über dich and Über mich in one form: lead "Wie du heißt, wann du geboren bist, wo du wohnst, und ein paar Sätze, die
+die anderen über dich lesen.", name, Geburtstag, Wohnort, then the "Über mich" text area with its counter; the
+preview is the full head with her words under it. "Speichern" checks both on the device first (every sentence under
+its field) and queues both writes only when both pass
 Actions → result:
 - a row → `/profil/bearbeiten/<section>`; back chevron → the list; the list's back chevron → `/profil`
+- `/profil/bearbeiten/bio` (the old address of Über mich) → `/profil/bearbeiten/about`, replacing it; a refused
+  edit of her words leads back to "Über dich"
 - "Speichern" never waits (like "Weiter"): the section is checked on the device (the database's rules, not
   "missing"; a wrong field says so and she stays), its write joins the same save queue as the wizard's
   (`useWizardStore.submitEdit`), the stored profile is updated at once and she is on `/profil` showing the change,

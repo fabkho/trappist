@@ -9,8 +9,9 @@ import { signInWithSession } from './support/session'
  * back on `/profil`. The database's answer comes later: no connection is the calm line.
  * One journey: the change reaches the database, slow or offline. A refused edit
  * (the banner back to the section) is the save queue's rule (tests/save-queue.test.ts,
- * tests/profile-rules.test.ts). Members are made through the data layer; each page
- * starts signed in.
+ * tests/profile-rules.test.ts). Her words („Über mich“) are edited in „Über dich“, with her
+ * name, birthday and city; the old address of their own section leads there. Members are made
+ * through the data layer; each page starts signed in.
  */
 
 const OFFLINE_LINE = 'Wird gespeichert, sobald du wieder online bist.'
@@ -34,8 +35,11 @@ test('Speichern returns at once, slow or offline, and the change reaches the dat
   const member = await memberOnProfile(page, { bio: 'Früher.' })
   await slowWrites(page, 2_000)
 
-  // The server takes 2 s: the profile shows the text at once.
+  // The server takes 2 s: the profile shows the text at once. Her words sit in „Über dich“ now,
+  // under her name; the section of their own they had is gone.
   await page.goto('/profil/bearbeiten/bio')
+  await expect(page).toHaveURL(/\/profil\/bearbeiten\/about$/)
+  await expect(page.getByTestId('wizardAbout.name')).toHaveValue('Lena Sommer')
   await page.getByTestId('wizardBio.text').fill('Ich lese jetzt langsamer.')
   const tapped = Date.now()
   await page.getByTestId('wizard.next').click()
@@ -52,7 +56,8 @@ test('Speichern returns at once, slow or offline, and the change reaches the dat
   // opened the app's own way first (the dev server hands out a screen's code when it is first
   // opened; the installed app has it all precached), then the connection goes.
   await page.getByTestId('profile.edit').click()
-  await page.getByTestId('profileEdit.bio').click()
+  await expect(page.getByTestId('profileEdit.bio')).toHaveCount(0)
+  await page.getByTestId('profileEdit.about').click()
   await expect(page.getByTestId('wizardBio.text')).toHaveValue('Ich lese jetzt langsamer.')
   await context.setOffline(true)
   await page.getByTestId('wizardBio.text').fill('Im Zug geschrieben.')
