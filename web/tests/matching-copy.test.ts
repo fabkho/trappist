@@ -1,6 +1,22 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { setOptionBook } from '@/copy/options'
+import type { ProfileOption } from '@/data/options'
 import { aboutHer, andList, andSentence, atWeekend, matching, reasonLines, reasonSentence, sentenceParts } from '@/copy/matching'
 import { REASON_KINDS, coverFrom, type Reason, type ReasonKind } from '@/data/matching'
+
+/** The Orga's lists as the options store lays them into the label book (a few of the seeded ones). */
+const OPTIONS: ProfileOption[] = (
+  [
+    ['genre', 'romance', 'Romance'],
+    ['genre', 'lyrik', 'Lyrik'],
+    ['genre', 'young-adult', 'Young Adult'],
+    ['hobby', 'wandern', 'Wandern'],
+    ['drink', 'kaffee', 'Kaffee'],
+    ['drink', 'tee', 'Tee'],
+  ] as const
+).map(([kind, key, label], i) => ({ id: `o${i}`, kind, key, label, position: i + 1, retired: false }))
+
+beforeAll(() => setOptionBook(OPTIONS))
 
 /** Every kind of reason the database sends, as she reads it. */
 const EXAMPLES: Array<[Reason, string]> = [

@@ -20,23 +20,11 @@ const OPTIONAL_STEPS: ReadonlySet<WizardStep> = new Set(['photo', 'hate', 'bio',
 export const LAST_STEP: PassableStep = 'more'
 
 /**
- * The genre keys the database accepts (`profiles_genres_known`). The German
- * labels are copy and live with the screens' copy module.
+ * A genre key: one of the Orga's options (`app/data/options.ts`, kind `genre`) or `andere`. The
+ * lists live in the database (`profile_options`), which refuses a key that is not offered
+ * (`profiles_genres_known`); the labels come with them.
  */
-export const GENRES = [
-  'literarische-fiktion',
-  'klassiker',
-  'krimi-thriller',
-  'fantasy-sf',
-  'romance',
-  'historischer-roman',
-  'sachbuch',
-  'biografie-memoir',
-  'lyrik',
-  'young-adult',
-  'andere',
-] as const
-export type Genre = (typeof GENRES)[number]
+export type Genre = string
 
 export const BIO_MAX = 300
 export const GENRE_OTHER_MAX = 40

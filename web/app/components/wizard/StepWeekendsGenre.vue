@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { wizardCopy as copy } from '~/copy/wizard'
 import { checkGenres } from '~/data/checks'
-import { GENRE_OTHER_MAX, GENRES, GENRES_MAX, type Genre } from '~/data/profile'
+import { OTHER_LABEL } from '~/copy/options'
+import { OTHER_KEY } from '~/data/options'
+import { GENRE_OTHER_MAX, GENRES_MAX, type Genre } from '~/data/profile'
+import { useOptionsStore } from '~/stores/options'
 import { useProfileStore } from '~/stores/profile'
 import { useWizardStore } from '~/stores/wizard'
 import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
@@ -14,6 +17,9 @@ import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
  * tap changes nothing and says so); "Andere" asks for her own word. The host
  * (Gastgeberin) is at every weekend: one line instead. Another weekend's code
  * is redeemed on Profil bearbeiten itself (ProfileRedeemInvite), not here.
+ * The genres are the Orga's list (`useOptionsStore`, read fresh when the step
+ * opens); a genre the Orga removed that she still has stands after them, chosen,
+ * so she can keep it or let it go.
  */
 const props = defineProps<{ mode: WizardMode }>()
 
@@ -26,6 +32,14 @@ useStepRefusal(() => 'weekends-genre', props.mode, errors)
 
 const start = wizard.formValues('weekends-genre', props.mode)
 const genres = ref<Genre[]>(start.genres)
+
+const options = useOptionsStore()
+onMounted(() => void options.refresh())
+// What she had when the step opened decides which removed genres still stand here.
+const chips = computed(() => [
+  ...options.choices('genre', start.genres).map((o) => ({ key: o.key, label: o.label })),
+  { key: OTHER_KEY, label: OTHER_LABEL },
+])
 const genreOther = ref(start.genreOther)
 useLiveForm('weekends-genre', props.mode, () => ({ genres: genres.value, genreOther: genreOther.value }))
 
@@ -130,13 +144,13 @@ defineExpose<StepHandle>({ save })
       <h2 id="wizard-genre-label" class="eyebrow">{{ copy.weekendsGenre.genreLabel }}</h2>
       <div class="flex flex-wrap gap-sm" role="group" aria-labelledby="wizard-genre-label" aria-describedby="wizard-genre-hint">
         <UiPill
-          v-for="key in GENRES"
-          :key="key"
-          :pressed="genres.includes(key)"
-          :data-testid="`wizardWeekends.genre.${key}`"
-          @click="toggleGenre(key)"
+          v-for="chip in chips"
+          :key="chip.key"
+          :pressed="genres.includes(chip.key)"
+          :data-testid="`wizardWeekends.genre.${chip.key}`"
+          @click="toggleGenre(chip.key)"
         >
-          {{ copy.genres[key] }}
+          {{ chip.label }}
         </UiPill>
       </div>
       <!-- One line for hint and refusal, like a field's: the error replaces the hint, and a fourth

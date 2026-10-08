@@ -7,7 +7,7 @@ import { createMembers } from '../app/data/members'
 import { createSafety } from '../app/data/safety'
 import { connectMembers } from '../tests/support/conversation'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
-import { emailCooldown, mailCount, newClient, readMailedCode, sleep, sql } from '../tests/support/stack'
+import { emailCooldown, mailCount, newClient, readMailedCode, sleep, sql, TEST_OPTION_PREFIX } from '../tests/support/stack'
 import { signInWithSession } from './support/session'
 
 /**
@@ -21,8 +21,10 @@ import { signInWithSession } from './support/session'
  * members, so the seed stays as it is; the Protokoll lines Nina writes about
  * them are removed afterwards (the sweep only knows the fixtures' own lines).
  *
- * Five journeys: no Orga for a member, an admin without a profile landing on the Übersicht, a
- * ban, a report, and the Protokoll that tells of both. The overview's counts, the member
+ * Six journeys: no Orga for a member, an admin without a profile landing on the Übersicht, a
+ * ban, a report, the Protokoll that tells of both, and Profil-Auswahl (a new genre a member then
+ * picks in Profil bearbeiten; removing it asks first, and she keeps it). The options it adds carry
+ * TEST_OPTION_PREFIX and are swept after the run. The overview's counts, the member
  * list's search and filters and "the host cannot be banned" are rules (tests/admin.test.ts).
  */
 
@@ -249,4 +251,62 @@ test('the Protokoll lists the ban, the unban and the resolved report', async ({ 
   await expect(entries.filter({ hasText: `Nina hat die Sperre von ${name} aufgehoben` })).toBeVisible()
   await expect(entries.filter({ hasText: 'Nina hat eine Meldung über' }).first()).toBeVisible()
   await expect(entries.filter({ hasText: `Nina hat ${name} gesperrt` })).toHaveAttribute('href', /\/orga\/mitglieder\//)
+})
+
+test('Profil-Auswahl: a new genre reaches Profil bearbeiten; removing a used one asks first, and she keeps it', async ({
+  page,
+  browser,
+}) => {
+  const label = `${TEST_OPTION_PREFIX} Hörbücher`
+  const ninaPage = page
+  await signInWithSession(ninaPage, nina)
+  await ninaPage.goto('/orga')
+  await ninaPage.getByTestId('orga.rowOptions').click()
+  await expect(ninaPage).toHaveURL(/\/orga\/auswahl/)
+  await expect(ninaPage.getByTestId('options.screen')).toHaveAttribute('data-status', 'ready')
+
+  // Nina adds a genre: it comes last, with nobody having it yet.
+  await ninaPage.getByTestId('options.add').click()
+  await ninaPage.getByTestId('options.addLabel').fill(label)
+  await ninaPage.getByTestId('options.addSheet.action').click()
+  const row = ninaPage.getByTestId('options.row').filter({ hasText: label })
+  await expect(row).toContainText('noch niemand')
+  await expect(ninaPage.getByTestId('options.row').last()).toContainText(label)
+  const [added] = await sql<{ id: string; key: string }>('select id, key from public.profile_options where label = $1', [label])
+  touched.push(added!.id)
+
+  // Mona finds it in Profil bearbeiten and picks it.
+  const context = await browser.newContext({ ...test.info().project.use })
+  const monaPage = await context.newPage()
+  await signInWithSession(monaPage, mona)
+  await monaPage.goto('/profil/bearbeiten/weekends-genre')
+  const chip = monaPage.getByTestId(`wizardWeekends.genre.${added!.key}`)
+  await expect(chip).toHaveText(label)
+  await chip.click()
+  await monaPage.getByTestId('wizard.next').click()
+  await expect(monaPage).toHaveURL(/\/profil$/)
+  await expect.poll(async () => (await sql<{ genres: string[] }>('select genres from public.profiles where id = $1', [mona.id]))[0]!.genres)
+    .toContain(added!.key)
+
+  // Nina removes it: one member has it, so she is asked first.
+  await ninaPage.reload()
+  await row.click()
+  await expect(ninaPage.getByTestId('options.editLabel')).toHaveValue(label)
+  await ninaPage.getByTestId('options.remove').click()
+  await expect(ninaPage.getByTestId('options.confirm')).toContainText('Wird von 1 Mitglied genutzt. Trotzdem entfernen?')
+  await ninaPage.getByTestId('options.confirm.confirm').click()
+  await expect(ninaPage.getByTestId('options.confirm')).toBeHidden()
+  await expect(row).toHaveCount(0)
+  await expect(ninaPage.getByTestId('options.retired').filter({ hasText: label })).toContainText('1 Mitglied')
+
+  // Mona keeps it, chosen, on her form (it stands after the offered ones).
+  await monaPage.goto('/profil/bearbeiten/weekends-genre')
+  await expect(chip).toHaveAttribute('aria-pressed', 'true')
+  await context.close()
+
+  // The Protokoll tells of it, and leads to the list.
+  await ninaPage.goto('/orga/protokoll')
+  const line = ninaPage.getByTestId('orgaLog.entry').filter({ hasText: `Nina hat „${label}“ aus den Genres entfernt` })
+  await expect(line).toBeVisible()
+  await expect(line).toHaveAttribute('href', /\/orga\/auswahl\?liste=genre/)
 })

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { Client as PgClient } from 'pg'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
@@ -118,6 +118,12 @@ export async function createInviteCode({
 
 /** What the global setup sweeps up: every weekend a run creates is titled so. */
 export const TEST_WEEKEND_PREFIX = `Vitest[${TEST_DOMAIN}]`
+
+/**
+ * What the global setup sweeps up: the profile options (genres, drinks, hobbies) a run adds start
+ * with this. Short, since a label holds at most 40 characters: "Vitest" and a tag of the run's domain.
+ */
+export const TEST_OPTION_PREFIX = `Vitest ${createHash('sha1').update(TEST_DOMAIN).digest('hex').slice(0, 6)}`
 
 /** What the global setup sweeps up: the invite codes a run creates carry this label. */
 export const TEST_INVITE_LABEL = `vitest ${TEST_DOMAIN}`
