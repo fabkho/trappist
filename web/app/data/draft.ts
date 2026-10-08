@@ -185,6 +185,31 @@ export const booksFrom = (rows: readonly BookRow[]): Book[] =>
     .map((row) => ({ title: row.title.trim(), author: row.author.trim() || null }))
     .filter((book) => book.title !== '')
 
+/** The object URL of a picked suggestion's cover that is already loaded, or null (`BookSearch.coverNow`). */
+export type PickedCover = (source: string) => string | null
+
+/**
+ * A list as the profile shows it before the database has it: the non-empty rows, each with the cover of the
+ * suggestion she just picked (when `picked` has it loaded), else the cover she already keeps for that title and
+ * author in any of her lists (`kept`), else none (the cloth). The database's answer replaces it once saved.
+ */
+export function booksShown(
+  rows: readonly { title: string; author?: string | null; coverSource?: string | null }[],
+  kept: readonly Book[],
+  picked?: PickedCover,
+): Book[] {
+  return rows
+    .map((row) => ({ title: row.title.trim(), author: row.author?.trim() || null, source: row.coverSource ?? null }))
+    .filter((row) => row.title !== '')
+    .map(({ source, ...book }) => {
+      const cover =
+        (source ? picked?.(source) : null) ??
+        kept.find((k) => k.cover && k.title === book.title && (k.author ?? null) === book.author)?.cover ??
+        null
+      return cover ? { ...book, cover } : book
+    })
+}
+
 export const bookInputs = (rows: readonly BookRow[]): BookInput[] =>
   rows.map((row) => (row.coverSource ? { title: row.title, author: row.author, coverSource: row.coverSource } : { title: row.title, author: row.author }))
 
@@ -280,20 +305,21 @@ export function moreInput(v: MoreValues): MoreInput {
 
 /**
  * What the profile shows of the form at once (edit mode), before the database has it. `stored` (what the
- * profile holds so far) lends its posters and covers to titles that are still the same.
+ * profile holds so far) lends its posters and covers to titles that are still the same; `picked` gives a book
+ * just picked from the suggestions the cover she saw there.
  */
-export function moreShown(v: MoreValues, stored?: MoreAboutMe | null): { more: MoreAboutMe; handles: Handles } {
+export function moreShown(
+  v: MoreValues,
+  stored?: MoreAboutMe | null,
+  picked?: PickedCover,
+): { more: MoreAboutMe; handles: Handles } {
   const input = moreInput(v)
   const poster = (title: string) => stored?.screenCovers[stored.screens.indexOf(title)] ?? null
-  const coverOf = (book: Book) => {
-    const cover = stored?.subBooks.find((b) => b.title === book.title && b.author === book.author)?.cover
-    return cover ? { cover } : {}
-  }
   return {
     more: {
       screens: input.screens,
       screenCovers: input.screens.map(poster),
-      subBooks: booksFrom(v.subBooks).map((book) => ({ ...book, ...coverOf(book) })),
+      subBooks: booksShown(v.subBooks, stored?.subBooks ?? [], picked),
       readingLanguage: input.readingLanguage,
       drinks: input.drinks,
       drinkOther: input.drinkOther,

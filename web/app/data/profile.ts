@@ -187,6 +187,16 @@ export type ProfileField =
 /** A write: nothing comes back but whether it worked, and if not, where. */
 export type Saved = { error: string | null; field: ProfileField | null }
 
+/**
+ * A book list saved: the list as the database now holds it, with each cover's URL (null when it could not be read
+ * back, or when the save was refused). The screens show these rather than what was sent: a picked cover only
+ * exists once our server has kept it.
+ */
+export type SavedBooks = Saved & { books: Book[] | null }
+
+/** "Mehr über dich" saved: its SuB-Leichen and the posters of its titles as now stored (null as for `SavedBooks`). */
+export type SavedMore = Saved & { subBooks: Book[] | null; screenCovers: (string | null)[] | null }
+
 export type Completion =
   | { completedAt: string; error: null; missing: [] }
   | { completedAt: null; error: string; missing: MissingField[] }
@@ -658,7 +668,18 @@ export function createProfile(client: SupabaseClient) {
     await within(client.functions.invoke('books', { body: { screens: titles } }), POSTER_STORE_WAIT_MS, null)
   }
 
-  async function writeBooks(kind: BookKind, items: BookInput[]): Promise<Saved> {
+  /** The poster URL of each title, in order (null where there is none yet); null when they cannot be read. */
+  async function readPosters(titles: string[]): Promise<(string | null)[] | null> {
+    if (titles.length === 0) return []
+    const { data, error } = await client.rpc('screen_covers', { p_titles: titles })
+    if (error || !Array.isArray(data)) return null
+    return titles.map((_, i) => {
+      const path = (data as (string | null)[])[i]
+      return path ? coverPublicUrl(client, path) : null
+    })
+  }
+
+  async function writeBooks(kind: BookKind, items: BookInput[]): Promise<SavedBooks> {
     const rows = items
       .map((b) => ({ title: b.title.trim(), author: b.author?.trim() || null, source: b.coverSource?.trim() || null }))
       .filter((b) => b.title !== '')
@@ -669,7 +690,30 @@ export function createProfile(client: SupabaseClient) {
       }),
     )
     const { error } = await client.rpc('set_books', { p_kind: kind, p_items: cleaned })
-    return error ? refused(error.message) : saved()
+    if (error) return { ...refused(error.message), books: null }
+    return { ...saved(), books: await readBooks(kind) }
+  }
+
+  /**
+   * One of her lists as the database now holds it, each book with its cover's URL: what a save has to show
+   * (a picked cover is only known once our server has kept it, and set_books() lends a book the cover she
+   * already has for it). Null when it cannot be read; the save itself went through.
+   */
+  async function readBooks(kind: BookKind): Promise<Book[] | null> {
+    const id = await ownId()
+    if (!id) return null
+    const { data, error } = await client
+      .from('books')
+      .select('title, author, cover')
+      .eq('profile_id', id)
+      .eq('kind', kind)
+      .order('position')
+    if (error || !data) return null
+    return (data as { title: string; author: string | null; cover: string | null }[]).map(({ title, author, cover }) => ({
+      title,
+      author,
+      cover: cover ? coverPublicUrl(client, cover) : null,
+    }))
   }
 
   function handlesCall(handles: HandlesInput) {
@@ -828,16 +872,16 @@ export function createProfile(client: SupabaseClient) {
      * part replaces what it touches, so sending it again is harmless; the first
      * refusal stops it, with its sentence and field.
      */
-    async saveMore(input: MoreInput): Promise<Saved> {
+    async saveMore(input: MoreInput): Promise<SavedMore> {
       const columns = moreColumns(input)
       const fields = await update(columns)
-      if (fields.error) return fields
+      if (fields.error) return { ...fields, subBooks: null, screenCovers: null }
       const books = await writeBooks('sub', input.subBooks)
-      if (books.error) return books
+      if (books.error) return { ...books, subBooks: null, screenCovers: null }
       const { error } = await handlesCall(input)
-      if (error) return refused(error.message)
+      if (error) return { ...refused(error.message), subBooks: null, screenCovers: null }
       await keepPosters(columns.top_screens)
-      return saved()
+      return { ...saved(), subBooks: books.books, screenCovers: await readPosters(columns.top_screens) }
     },
 
     /**
@@ -858,7 +902,7 @@ export function createProfile(client: SupabaseClient) {
      * blank title are the empty fields of the form and are left out; an author
      * left blank is no author.
      */
-    setBooks(kind: BookKind, items: BookInput[]): Promise<Saved> {
+    setBooks(kind: BookKind, items: BookInput[]): Promise<SavedBooks> {
       return writeBooks(kind, items)
     },
 

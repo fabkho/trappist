@@ -228,12 +228,14 @@ describe('the profile wizard', () => {
       { title: ' Stoner ', author: ' ' },
       { title: 'Die Wand', author: 'Marlen Haushofer' },
     ])
-    expect(saved).toEqual({ error: null, field: null })
-    expect((await own(profile)).topBooks).toEqual([
+    // The list comes back as the database now holds it, so the screens show what was stored.
+    const stored = [
       { title: 'Middlemarch', author: 'George Eliot', cover: null },
       { title: 'Stoner', author: null, cover: null },
       { title: 'Die Wand', author: 'Marlen Haushofer', cover: null },
-    ])
+    ]
+    expect(saved).toEqual({ error: null, field: null, books: stored })
+    expect((await own(profile)).topBooks).toEqual(stored)
   })
 
   it('refuses a fourth book and keeps the list as it was', async () => {
@@ -241,10 +243,12 @@ describe('the profile wizard', () => {
     expect(await profile.setBooks('top', four)).toEqual({
       error: 'Höchstens drei Bücher pro Liste.',
       field: 'books',
+      books: null,
     })
     expect(await profile.setBooks('top', [{ title: 'x'.repeat(121) }])).toEqual({
       error: 'Jedes Buch braucht einen Titel mit höchstens 120 Zeichen.',
       field: 'books',
+      books: null,
     })
     expect((await own(profile)).topBooks).toHaveLength(3)
     await profile.passStep('top')
@@ -253,7 +257,7 @@ describe('the profile wizard', () => {
   it('keeps the books she could not stand apart, and lets her empty them', async () => {
     await profile.setBooks('hate', [{ title: 'Ulysses', author: 'James Joyce' }])
     expect((await own(profile)).hateBooks).toEqual([{ title: 'Ulysses', author: 'James Joyce', cover: null }])
-    expect(await profile.setBooks('hate', [])).toEqual({ error: null, field: null })
+    expect(await profile.setBooks('hate', [])).toEqual({ error: null, field: null, books: [] })
     expect((await own(profile)).hateBooks).toEqual([])
     await profile.passStep('hate')
     expect(resumeStep(await own(profile))).toBe('bio')
@@ -288,6 +292,7 @@ describe('the profile wizard', () => {
     expect(await profile.setBooks('top', [])).toEqual({
       error: 'Mindestens ein Lieblingsbuch gehört zu deinem Profil.',
       field: 'books',
+      books: null,
     })
     expect(await profile.setName('  ')).toEqual({
       error: 'Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
@@ -441,7 +446,7 @@ describe('the host and her weekends', () => {
     const profile = createProfile(nina.client)
     expect(await profile.saveAboutYou({ name: 'Nina', birthDate: born34, city: FREIBURG })).toEqual({ error: null, field: null })
     expect(await profile.setGenres(['lyrik'])).toEqual({ error: null, field: null })
-    expect(await profile.setBooks('top', [{ title: 'Emma', author: null }])).toEqual({ error: null, field: null })
+    expect(await profile.setBooks('top', [{ title: 'Emma', author: null }])).toMatchObject({ error: null, field: null })
     const completion = await profile.completeProfile()
     expect(completion.error).toBeNull()
     const p = await own(profile)
@@ -487,7 +492,15 @@ describe('Mehr über dich', () => {
       instagram: 'https://www.instagram.com/Lena.Liest/',
       goodreads: 'Lena M.',
     })
-    expect(saved).toEqual({ error: null, field: null })
+    expect(saved).toEqual({
+      error: null,
+      field: null,
+      subBooks: [
+        { title: 'Krieg und Frieden', author: 'Leo Tolstoi', cover: null },
+        { title: 'Ulysses', author: null, cover: null },
+      ],
+      screenCovers: [null, null],
+    })
     const p = await own(profile)
     expect(p.more).toEqual({
       screens: ['Testserie Eins', 'Testfilm Zwei (2001)'],
@@ -521,13 +534,15 @@ describe('Mehr über dich', () => {
     )
     expect(
       await profile.saveMore({ ...NO_MORE, subBooks: [], instagram: 'lena', goodreads: 'x'.repeat(41) }),
-    ).toEqual({ error: 'Dein Goodreads- oder READO-Name darf höchstens 40 Zeichen lang sein.', field: 'goodreads' })
+    ).toMatchObject({ error: 'Dein Goodreads- oder READO-Name darf höchstens 40 Zeichen lang sein.', field: 'goodreads' })
   })
 
   it('clears it all again', async () => {
     expect(await profile.saveMore({ ...NO_MORE, subBooks: [], instagram: '', goodreads: ' ' })).toEqual({
       error: null,
       field: null,
+      subBooks: [],
+      screenCovers: [],
     })
     const p = await own(profile)
     expect(p.more).toEqual(NO_MORE)

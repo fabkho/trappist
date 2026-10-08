@@ -5,6 +5,7 @@ import { searchCities, type City, type CitySearchProvider } from '~/data/cities'
 import {
   bookInputs,
   booksFrom,
+  booksShown,
   confirmSection,
   draftKey,
   editSection,
@@ -26,6 +27,7 @@ import {
   isRetryable,
   resumeStep,
   WIZARD_STEPS,
+  type Book,
   type BookInput,
   type Completion,
   type Genre,
@@ -110,6 +112,12 @@ export type WizardJob = (
    */
   edit?: true
 }
+
+/** What the database answered a save of books with: the lists as stored, with their covers (`SavedBooks`, `SavedMore`). */
+type StoredAnswer = { books?: Book[]; subBooks?: Book[] | null; screenCovers?: (string | null)[] | null }
+
+/** How long a save waits for the stored covers to load before it shows them anyway. */
+const COVER_PRELOAD_MS = 3000
 
 const writeKey = (step: PassableStep) => `write:${step}`
 const passKey = (step: PassableStep) => `pass:${step}`
@@ -372,7 +380,7 @@ export const useWizardStore = defineStore('wizard', () => {
       : { ok: false, retry: true, error: saved.error }
   }
 
-  async function runJob(job: WizardJob): Promise<JobOutcome> {
+  async function runJob(job: WizardJob, queued: QueuedJob<WizardJob>): Promise<JobOutcome> {
     const profileApi = api()
     if (!profileApi) return outcome(NO_BACKEND)
     switch (job.kind) {
@@ -388,12 +396,24 @@ export const useWizardStore = defineStore('wizard', () => {
         // A job queued before weekends came from codes may still carry weekend
         // ids: they are not sent, only the genres are.
         return outcome(await profileApi.setGenres(job.genres, job.genreOther))
-      case 'books':
-        return outcome(await profileApi.setBooks(job.list, job.items))
+      case 'books': {
+        const result = await profileApi.setBooks(job.list, job.items)
+        if (!result.error && result.books) {
+          await preloadCovers(result.books.map((b) => b.cover))
+          storedAnswers.set(queued.id, { books: result.books })
+        }
+        return outcome(result)
+      }
       case 'bio':
         return outcome(await profileApi.setBio(job.bio))
-      case 'more':
-        return outcome(await profileApi.saveMore(moreInput(job.values)))
+      case 'more': {
+        const result = await profileApi.saveMore(moreInput(job.values))
+        if (!result.error) {
+          await preloadCovers(result.subBooks?.map((b) => b.cover) ?? [])
+          storedAnswers.set(queued.id, { subBooks: result.subBooks, screenCovers: result.screenCovers })
+        }
+        return outcome(result)
+      }
       case 'pass':
         return outcome(await profileApi.passStep(job.step))
       case 'photo': {
@@ -414,6 +434,33 @@ export const useWizardStore = defineStore('wizard', () => {
     }
   }
 
+  /**
+   * What the database answered a list's save with (the books with the covers it now keeps), by job, until
+   * `confirmed` shows it: a picked cover only exists once our server has kept it, so the profile shows the
+   * stored list rather than the one sent.
+   */
+  const storedAnswers = new Map<string, StoredAnswer>()
+
+  /**
+   * Has the stored covers loaded before they replace what the profile shows (a picked cover's preview), so
+   * the cover does not blink to its cloth while the new picture comes. Never waits long; nothing outside a browser.
+   */
+  async function preloadCovers(urls: readonly (string | null | undefined)[]): Promise<void> {
+    if (typeof Image === 'undefined') return
+    const loads = urls
+      .filter((url): url is string => !!url)
+      .map((url) => {
+        const image = new Image()
+        image.src = url
+        return image.decode().catch(() => undefined)
+      })
+    if (loads.length === 0) return
+    await Promise.race([Promise.all(loads), new Promise((resolve) => setTimeout(resolve, COVER_PRELOAD_MS))])
+  }
+
+  /** The cover of a suggestion she just picked, if it is already loaded (the palette showed it). */
+  const pickedCover = (source: string) => books()?.coverNow(source) ?? null
+
   function patchProfile(patch: Partial<NonNullable<typeof profileStore.profile>>) {
     const p = profileStore.profile
     if (p && p.id === owner.value) Object.assign(p, patch)
@@ -424,7 +471,7 @@ export const useWizardStore = defineStore('wizard', () => {
    * reloaded (no round trip). The wizard does it once the database has
    * confirmed; edit mode does it at once and takes it back if refused.
    */
-  function applyToProfile(job: WizardJob, optimistic = false) {
+  function applyToProfile(job: WizardJob, optimistic = false, stored?: StoredAnswer) {
     switch (job.kind) {
       case 'about':
         patchProfile({
@@ -444,16 +491,27 @@ export const useWizardStore = defineStore('wizard', () => {
         break
       }
       case 'books': {
-        const books = booksFrom(job.items.map((b) => ({ title: b.title, author: b.author ?? '' })))
+        const p = profileStore.profile
+        const kept = [...(p?.topBooks ?? []), ...(p?.hateBooks ?? []), ...(p?.more?.subBooks ?? [])]
+        const books = stored?.books ?? booksShown(job.items, kept, optimistic ? pickedCover : undefined)
         patchProfile(job.list === 'top' ? { topBooks: books } : { hateBooks: books })
         break
       }
       case 'bio':
         patchProfile({ bio: job.bio.trim() || null })
         break
-      case 'more':
-        patchProfile(moreShown(job.values))
+      case 'more': {
+        const { more, handles } = moreShown(job.values, profileStore.profile?.more, optimistic ? pickedCover : undefined)
+        patchProfile({
+          more: {
+            ...more,
+            subBooks: stored?.subBooks ?? more.subBooks,
+            screenCovers: stored?.screenCovers ?? more.screenCovers,
+          },
+          handles,
+        })
         break
+      }
       case 'pass':
         patchProfile({ wizardStep: furthest(profileStore.profile?.wizardStep ?? null, job.step) })
         break
@@ -473,7 +531,11 @@ export const useWizardStore = defineStore('wizard', () => {
    */
   function confirmed(queued: QueuedJob<WizardJob>) {
     const job = queued.payload
-    applyToProfile(job)
+    const stored = storedAnswers.get(queued.id)
+    storedAnswers.delete(queued.id)
+    // A newer write of the same part is waiting (and, in edit mode, already shown): this one's answer is old.
+    const superseded = queue?.snapshot().jobs.some((other) => other.key === queued.key && other.id !== queued.id)
+    if (!superseded) applyToProfile(job, false, stored)
     if (job.kind === 'photo') {
       // Stored and patched in `runJob`; the stored URL takes over from the preview.
       if (!queueState.value.jobs.some((other) => other.key === writeKey('photo'))) setPreview(null)
