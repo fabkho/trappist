@@ -9,6 +9,8 @@ import {
   type MediaKind,
   type Message,
   type MessageKind,
+  type Reaction,
+  type ReactionEmoji,
 } from '~/data/chat'
 import { PhotoError, preparePhoto } from '~/data/chatPhoto'
 import { chat as chatCopy } from '~/copy/chat'
@@ -80,7 +82,14 @@ export type ChatItem = {
   error: string | null
   /** A photo or GIF; null for any other message. */
   media: ItemMedia | null
+  /** The reactions on it, one entry per emoji (at most two people: the count is 2 only when both chose it). */
+  reactions: ItemReaction[]
+  /** Hers, if she reacted. */
+  myReaction: ReactionEmoji | null
 }
+
+/** One emoji on a message, as its pill draws it. */
+export type ItemReaction = { emoji: ReactionEmoji; count: number; mine: boolean; hers: boolean }
 
 /**
  * A picture before it is stored: a photo being prepared and uploaded, a GIF
@@ -194,6 +203,12 @@ export const useChatStore = defineStore('chat', () => {
    */
   const companions = reactive<Record<string, Companion>>({})
 
+  /**
+   * The reactions per conversation: message id → member id → emoji. Read with the thread,
+   * kept live by `message.reaction`, changed at once by her own `react`.
+   */
+  const reactionsBy = reactive<Record<string, Record<string, Record<string, ReactionEmoji>>>>({})
+
   /** Her stored number (E.164): `undefined` until asked, `null` when there is none. */
   const ownPhone = ref<string | null | undefined>(undefined)
 
@@ -289,6 +304,7 @@ export const useChatStore = defineStore('chat', () => {
       mine: m.senderId !== null && m.senderId === self,
       delivery: 'sent',
       error: null,
+      ...reactionsOf(id, m.id, self),
       media: m.media
         ? {
             kind: m.media.kind,
@@ -334,11 +350,34 @@ export const useChatStore = defineStore('chat', () => {
         delivery: upload.status === 'failed' ? 'failed' : 'sending',
         error: upload.error,
         media: { kind: upload.kind, url: upload.preview, width: upload.width, height: upload.height, removed: false },
+        reactions: [],
+        myReaction: null,
       })
     }
     pending.sort(compareCreated)
     return [...stored, ...pending]
   })
+
+  /** A stored message's reactions as its bubble shows them: her pill first, one entry per emoji. */
+  function reactionsOf(conversation: string, messageId: string, self: string | null) {
+    const byMember = reactionsBy[conversation]?.[messageId]
+    if (!byMember) return { reactions: [], myReaction: null }
+    const myReaction = (self && byMember[self]) || null
+    const list: ItemReaction[] = []
+    for (const [member, emoji] of Object.entries(byMember)) {
+      const mine = member === self
+      const known = list.find((r) => r.emoji === emoji)
+      if (known) {
+        known.count++
+        known.mine ||= mine
+        known.hers ||= !mine
+      } else {
+        list.push({ emoji, count: 1, mine, hers: !mine })
+      }
+    }
+    list.sort((a, b) => Number(b.mine) - Number(a.mine))
+    return { reactions: list, myReaction }
+  }
 
   function outgoing(job: ChatJob, delivery: ChatItem['delivery'], reason: string | null): ChatItem {
     return {
@@ -352,6 +391,8 @@ export const useChatStore = defineStore('chat', () => {
       mine: true,
       delivery,
       error: reason === SOMETHING_WRONG ? null : reason,
+      reactions: [],
+      myReaction: null,
       media: job.media
         ? {
             kind: job.media.kind,
@@ -532,11 +573,12 @@ export const useChatStore = defineStore('chat', () => {
     const held = threads[id]?.messages.length ? threads[id]! : null
     if (!threads[id]) threads[id] = { messages: [], hasMore: false }
     const newest = held?.messages.at(-1)
-    const [head, page, since] = await Promise.all([
+    const [head, page, since, reactions] = await Promise.all([
       repo.chat.info(id),
       // The newest page: the thread the first time; on a return, the read states as they are now.
       repo.chat.messages(id),
       newest ? repo.chat.messagesSince(id, newest.createdAt) : Promise.resolve(null),
+      repo.chat.reactions(id),
     ])
     if (mine !== generation) return
     const failed = head.error ?? (held ? null : page.error)
@@ -553,6 +595,7 @@ export const useChatStore = defineStore('chat', () => {
       merge(id, [...page.data.messages].reverse())
       if (!held) t.hasMore = page.data.hasMore
     }
+    if (reactions.error === null) setReactions(id, reactions.data)
     status.value = 'ready'
     scheduleRead()
   }
@@ -630,9 +673,68 @@ export const useChatStore = defineStore('chat', () => {
     const newest = id ? threads[id]?.messages.at(-1) : null
     const repo = api()
     if (!id || !newest || !repo) return
-    const [since, page] = await Promise.all([repo.chat.messagesSince(id, newest.createdAt), repo.chat.messages(id)])
+    const [since, page, reactions] = await Promise.all([
+      repo.chat.messagesSince(id, newest.createdAt),
+      repo.chat.messages(id),
+      repo.chat.reactions(id),
+    ])
     if (since.error === null) merge(id, since.data)
     if (page.error === null) merge(id, [...page.data.messages].reverse())
+    if (reactions.error === null) setReactions(id, reactions.data)
+  }
+
+  // -------------------------------------------------------------- reactions
+
+  /** Her own reactions on their way: message id → what she chose (null: taken back). Kept over a reload of the table. */
+  const reacting = new Map<string, ReactionEmoji | null>()
+
+  /** The conversation's reactions as the table has them (hers on their way stay as she chose). */
+  function setReactions(conversation: string, list: Reaction[]) {
+    const next: Record<string, Record<string, ReactionEmoji>> = {}
+    for (const r of list) (next[r.messageId] ??= {})[r.accountId] = r.emoji
+    const self = me.value
+    if (self) {
+      for (const [messageId, emoji] of reacting) {
+        const byMember = (next[messageId] ??= {})
+        if (emoji) byMember[self] = emoji
+        else delete byMember[self]
+      }
+    }
+    reactionsBy[conversation] = next
+  }
+
+  function putReaction(conversation: string, messageId: string, member: string, emoji: ReactionEmoji | null) {
+    const byMessage = (reactionsBy[conversation] ??= {})
+    const byMember = (byMessage[messageId] ??= {})
+    if (emoji) byMember[member] = emoji
+    else delete byMember[member]
+    if (Object.keys(byMember).length === 0) delete byMessage[messageId]
+  }
+
+  /**
+   * Her reaction on a stored message of the open conversation: `emoji`, or none
+   * when she picks the one she has (the same again takes it back). Shown at once;
+   * put back as it was when the database refuses or the network fails. Resolves
+   * false then.
+   */
+  async function react(messageId: string, emoji: ReactionEmoji): Promise<boolean> {
+    const id = conversationId.value
+    const self = me.value
+    const repo = api()
+    if (!id || !self || !repo) return false
+    const before = reactionsBy[id]?.[messageId]?.[self] ?? null
+    const next = before === emoji ? null : emoji
+    reacting.set(messageId, next)
+    putReaction(id, messageId, self, next)
+    const result = await repo.chat.react(messageId, self, next)
+    // A later choice on the same message decides; this one is done.
+    if (reacting.get(messageId) !== next) return result.error === null
+    reacting.delete(messageId)
+    if (result.error !== null) {
+      putReaction(id, messageId, self, before)
+      return false
+    }
+    return true
   }
 
   // ------------------------------------------------------------------- read
@@ -699,6 +801,11 @@ export const useChatStore = defineStore('chat', () => {
         if (mine !== fromHer) continue
         if (compareCreated(m, { createdAt: upTo }) <= 0) m.readAt = readAt
       }
+    })
+    live.on('message.reaction', ({ conversationId: id, messageId, accountId, emoji }) => {
+      // Hers on its way decides until its answer is back.
+      if (accountId === me.value && reacting.has(messageId)) return
+      putReaction(id, messageId, accountId, emoji)
     })
     live.on('resync', () => void catchUp())
     // The member of the open chat deleted her account (#21): the head turns
@@ -838,6 +945,9 @@ export const useChatStore = defineStore('chat', () => {
     for (const key of Object.keys(infos)) delete infos[key]
     for (const key of Object.keys(drafts)) delete drafts[key]
     for (const key of Object.keys(herReads)) delete herReads[key]
+    for (const key of Object.keys(reactionsBy)) delete reactionsBy[key]
+    for (const key of Object.keys(companions)) delete companions[key]
+    reacting.clear()
     for (const key of Object.keys(uploads)) delete uploads[key]
     for (const key of Object.keys(mediaUrls)) delete mediaUrls[key]
     for (const [key, url] of Object.entries(localPreviews)) {
@@ -943,6 +1053,7 @@ export const useChatStore = defineStore('chat', () => {
     send,
     sendPhoto,
     sendGif,
+    react,
     sentAt,
     retry,
     gifs: (q: string, offset = 0, feed?: GifFeed) =>
