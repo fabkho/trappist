@@ -2070,11 +2070,12 @@ Deviations from the prototype (`fabkho/proto-orga`), on purpose:
 What the port left on purpose, for the polish rounds (port plan, "After the port"). None of it is wrong; all of it
 looks like the earlier system more than like layout C:
 
-- **Initials fills.** `initialsAvatar` still returns a `fill` (`avatar1`…`avatar6`, six warm colours, hashed from the id)
-  and the tokens exist, but no screen draws them since the map's faces moved to `MemberAvatar` (the owner: layout C has
-  no coloured faces). Remove the rule from the data layer, its tests and the tokens when that is final.
 - **Member sheet** stays on vaul (two detents, a fixed footer); everything else sheet-like is `UiSheet`.
-- **Tokens still mapped from the earlier system** (`design/tokens.json`, marked "Legacy"): `surfaceLow`, `surfaceContainer`,
-  `surfaceHigh`, `outline`, `onAccent`, `onAccentSoft`, `space.card`, `radius.bubble` (the chat no longer reads any of them), `size.rowMin`, `size.field`,
-  `size.avatarSm/Lg/Xl`, `letterSpacing.display/overline/normal`, `text.display/label/heading/overline`,
-  `duration.caret`. `heading` and `display` are also read by the iOS app's type scale.
+- **Tokens still mapped from the earlier system** (`design/tokens.json`, marked "Legacy"): every name no screen reads any
+  more is gone, the initials' six fills with them (layout C has no coloured faces). These are still read:
+  - `text.display`, `text.label`, `text.heading`, `text.overline`, `letterSpacing.display`, `letterSpacing.overline`:
+    the parked iOS type scale (`ios/Trappist/UI/Theme/Typography.swift`, `TextStyle`) is built on them.
+  - `size.field` (52) and `size.avatarXl` (96): the Giphy sheet's search field and its loading tiles
+    (`web/app/components/chat/ChatGifPicker.vue`). Layout C's search row is `query` 62 and its cover sizes are
+    72/82/140: neither is a drop-in, so the sheet's geometry is the owner's call. `size.checkbox` (22) is read by
+    the layout-C checkbox and the chat's icons — the value is right, only the name says `AppCheckbox`.
