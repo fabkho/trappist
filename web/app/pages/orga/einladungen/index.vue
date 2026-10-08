@@ -55,7 +55,7 @@ const rowLabel = (i: Invite) =>
               :data-state="i.state"
             >
               <template #lead><UiIcon name="ticket" :size="18" /></template>
-              <span class="figures tracking-overline">{{ i.code }}</span>
+              <span class="figures tracking-(--text-eyebrow--letter-spacing)">{{ i.code }}</span>
               <template #sub>{{ sub(i) }}</template>
               <template #trail>
                 <span class="flex flex-col items-end gap-xs whitespace-nowrap" aria-hidden="true">
@@ -63,7 +63,7 @@ const rowLabel = (i: Invite) =>
                     {{ copy.invites.states[i.state] }}
                   </OrgaContentBadge>
                   <span class="flex items-center gap-xs">
-                    <span class="w-(--size-avatar-sm)"><OrgaContentUsage :uses="i.uses" :max="i.maxUses" :done="i.state !== 'active'" /></span>
+                    <span class="w-(--size-avatar)"><OrgaContentUsage :uses="i.uses" :max="i.maxUses" :done="i.state !== 'active'" /></span>
                     <span class="figures text-meta text-ink-faint" data-testid="invites.rowUsage">{{ copy.invites.usageShort(i.uses, i.maxUses) }}</span>
                   </span>
                 </span>

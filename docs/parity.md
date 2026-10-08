@@ -2013,7 +2013,7 @@ Flow: `web/e2e/orga-content.spec.ts` (the QR's path is compared with `uqr`'s enc
 ### Gastgeberin label  (web: `components/member/MemberHostBadge.vue`)
 Purpose: members see who the host is (SPEC.md §3), wherever they see her: the profile sheet's head, the chat's
 head, the inbox's conversation and request tiles, the map marker's label ("Nina Sommer, Gastgeberin, Kassel").
-A small pill "Gastgeberin" (`accentSoft`, `onAccentSoft`, the `overline` size, semibold), from `isHost`. Only she
+A small pill "Gastgeberin" (`accentSoft` ground, `accentInk` text, the `eyebrow` mono, uppercase), from `isHost`. Only she
 congratulates and writes to members without a connection; her messages come from her own name and photo.
 IDs: `member.hostBadge`
 Flow: `web/e2e/orga-content.spec.ts`
@@ -2037,12 +2037,9 @@ looks like the earlier system more than like layout C:
   `rounded-bubble` (22), type `text-label`. Layout C's own bubble is a design to make.
 - **Phone card** (`ChatPhoneCard`): a card with an `outline` edge, `p-card`, `shadow-card` (the one legacy
   shadow, `main.css`), `text-label`, `text-on-accent-soft`.
-- **Gastgeberin pill** (`MemberHostBadge`) and the map's cluster count (`MapPin`): `accentSoft` with `onAccentSoft` text
-  (ink on Papier, navy on Blau) and the `overline` size.
+- **Map's cluster count** (`MapPin`): `accentSoft` with `onAccentSoft` text (ink on Papier, navy on Blau).
 - **Map style** (`assets/map/style.json`, `components/map/style.ts`): roads, borders and towns still use `surfaceHigh`,
   `surfaceContainer` and `outline`; they are the map's own colours, mapped per theme.
-- **Orga invite code** (Einladungen): `text-display`, `tracking-overline` and the `avatar-sm/lg` sizes as plain lengths.
-- **Connect pill** (`MemberConnect`) is set in `text-label`.
 - **Initials fills.** `initialsAvatar` still returns a `fill` (`avatar1`…`avatar6`, six warm colours, hashed from the id)
   and the tokens exist, but no screen draws them since the map's faces moved to `MemberAvatar` (the owner: layout C has
   no coloured faces). Remove the rule from the data layer, its tests and the tokens when that is final.
