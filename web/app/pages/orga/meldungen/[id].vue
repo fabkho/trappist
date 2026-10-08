@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { firstName, stamp } from '~/components/orga/core/format'
+import { firstName, stamp } from '~/components/orga/format'
 import { orga } from '~/copy/orga'
 import { REPORT_REASON_LABELS } from '~/data/safety'
 import { useOrgaStore } from '~/stores/orga'
@@ -44,14 +44,14 @@ function ban() {
 
 <template>
   <div data-testid="orgaReport.screen" :data-status="store.reportStatus" :data-resolved="r?.resolvedAt ? true : undefined">
-    <OrgaCoreScreen
+    <OrgaScreen
       :title="title"
       back-to="/orga/meldungen"
       :back-label="orga.report.back"
       :eyebrow="r ? orga.report.eyebrow(!!r.resolvedAt) : undefined"
       :title-testid="r ? 'orgaReport.reason' : undefined"
     >
-      <OrgaCoreState
+      <OrgaState
         v-if="!r"
         :status="store.reportStatus"
         :error="store.reportError"
@@ -62,8 +62,8 @@ function ban() {
 
       <template v-else>
         <!-- Whom it is about -->
-        <OrgaCoreGroup>
-          <OrgaCoreRow :to="`/orga/mitglieder/${r.reported.id}`" :sub="orga.report.reportsAbout(r.reportedReports, first)" data-testid="orgaReport.viewProfile">
+        <OrgaGroup>
+          <OrgaRow :to="`/orga/mitglieder/${r.reported.id}`" :sub="orga.report.reportsAbout(r.reportedReports, first)" data-testid="orgaReport.viewProfile">
             <template #lead>
               <span :class="r.reported.banned ? 'opacity-50 grayscale' : ''">
                 <MemberAvatar :member-id="r.reported.id" :name="name" :photo="r.reported.avatarUrl" size="sm" />
@@ -71,42 +71,42 @@ function ban() {
             </template>
             <span class="block truncate text-body text-ink" data-testid="orgaReport.reported">{{ name }}</span>
             <template #trail>
-              <OrgaCoreBadge v-if="r.reported.banned" tone="error" data-testid="orgaReport.bannedBadge">{{ orga.members.badges.banned }}</OrgaCoreBadge>
+              <OrgaBadge v-if="r.reported.banned" tone="error" data-testid="orgaReport.bannedBadge">{{ orga.members.badges.banned }}</OrgaBadge>
             </template>
-          </OrgaCoreRow>
-        </OrgaCoreGroup>
+          </OrgaRow>
+        </OrgaGroup>
 
         <!-- Ergebnis -->
-        <OrgaCoreGroup
+        <OrgaGroup
           v-if="r.resolvedAt"
           :label="orga.report.result"
           :note="r.reported.banned ? orga.report.bannedNow(first) : undefined"
           data-testid="orgaReport.result"
         >
-          <OrgaCoreRow
+          <OrgaRow
             :title="orga.report.resolvedLine(r.resolvedByName ?? orga.log.someone, stamp(r.resolvedAt, now))"
             data-testid="orgaReport.resolved"
           >
             <template #lead><UiIcon name="checkCircle" :size="24" /></template>
-          </OrgaCoreRow>
-        </OrgaCoreGroup>
+          </OrgaRow>
+        </OrgaGroup>
 
         <!-- The facts: who, when, where -->
-        <OrgaCoreGroup>
-          <OrgaCoreRow :title="orga.report.reporter" :sub="r.reporter ? undefined : orga.report.reporterGoneNote" wrap>
+        <OrgaGroup>
+          <OrgaRow :title="orga.report.reporter" :sub="r.reporter ? undefined : orga.report.reporterGoneNote" wrap>
             <template #trail><span class="min-w-0 truncate text-body text-ink-muted" data-testid="orgaReport.reporter">{{ reporterName }}</span></template>
-          </OrgaCoreRow>
-          <OrgaCoreRow :title="orga.report.at">
+          </OrgaRow>
+          <OrgaRow :title="orga.report.at">
             <template #trail><span class="shrink-0 text-body text-ink-muted" data-testid="orgaReport.at">{{ stamp(r.createdAt, now) }}</span></template>
-          </OrgaCoreRow>
-          <OrgaCoreRow :title="orga.report.where" data-testid="orgaReport.origin">
+          </OrgaRow>
+          <OrgaRow :title="orga.report.where" data-testid="orgaReport.origin">
             <template #trail>
               <span class="min-w-0 truncate text-body text-ink-muted" data-testid="orgaReport.originTitle">
                 {{ r.fromChat ? orga.report.fromChat : orga.report.fromProfile }}
               </span>
             </template>
-          </OrgaCoreRow>
-        </OrgaCoreGroup>
+          </OrgaRow>
+        </OrgaGroup>
 
         <!-- Notiz, and the plain line about the chat -->
         <section class="flex flex-col gap-sm">
@@ -152,8 +152,8 @@ function ban() {
           </UiButton>
         </div>
       </template>
-    </OrgaCoreScreen>
+    </OrgaScreen>
 
-    <OrgaCoreBanSheet />
+    <OrgaBanSheet />
   </div>
 </template>

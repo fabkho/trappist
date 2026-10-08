@@ -58,7 +58,7 @@ input.orga-date::-webkit-calendar-picker-indicator {
   cursor: pointer;
 }
 
-/* The Orga's row groups (OrgaCoreGroup, OrgaContentGroup): whatever rows they hold are split
+/* The Orga's row groups (OrgaGroup): whatever rows they hold are split
    by an inset hairline, as UiRow's are in UiRowGroup. */
 .orga-rows > * {
   position: relative;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { eyebrowDay, firstName, fmtRange, stamp } from '~/components/orga/core/format'
+import { eyebrowDay, firstName, fmtRange, stamp } from '~/components/orga/format'
 import { orga } from '~/copy/orga'
 import { membersPath, useOrgaStore } from '~/stores/orga'
 

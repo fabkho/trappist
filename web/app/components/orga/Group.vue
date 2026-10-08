@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // A group of rows as in Einstellungen (layout C, docs/design-sketches/orga): the
-// mono eyebrow with a trailing count, one row group (a quiet fill with a
-// hairline edge; the rows draw their inset hairlines), the caption under it.
+// mono eyebrow with an optional count on the right, one row group (a quiet fill
+// with a hairline edge; the rows draw their inset hairlines), the caption under
+// it.
 // `bare` drops the group for content that brings its own (the month view, an
 // empty line).
 defineProps<{ label?: string; count?: number | string; note?: string; bare?: boolean; labelId?: string }>()

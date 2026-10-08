@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Birthday } from '~/data/admin'
 import { orgaContent as copy } from '~/copy/orga-content'
-import { monthGrid, monthYear, longDate } from './format'
+import { monthGrid, monthYear, longDate } from './dates'
 
 // The month view of Geburtstage (layout C, docs/design-sketches/orga): a quiet
 // calendar on the page — the month as a headline with two round buttons,

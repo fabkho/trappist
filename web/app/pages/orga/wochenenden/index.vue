@@ -2,7 +2,7 @@
 import { orgaContent as copy } from '~/copy/orga-content'
 import type { AdminWeekend, WeekendState } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
-import { dateRange } from '~/components/orga/content/format'
+import { dateRange } from '~/components/orga/dates'
 
 // Wochenenden (SPEC.md §4.6, #24; layout C, docs/design-sketches/orga): kommend
 // (soonest first), vergangen (newest first) and beendet, as the database sorts
@@ -25,8 +25,8 @@ const sub = (w: AdminWeekend) => `${dateRange(w.startsOn, w.endsOn)} · ${w.loca
 
 <template>
   <div data-testid="weekends.screen" :data-status="store.weekendsStatus">
-    <OrgaCoreScreen :title="copy.weekends.title" back-to="/orga" :back-label="copy.back">
-      <OrgaCoreState
+    <OrgaScreen :title="copy.weekends.title" back-to="/orga" :back-label="copy.back">
+      <OrgaState
         v-if="store.weekendsStatus !== 'ready'"
         :status="store.weekendsStatus"
         :error="store.weekendsError ?? copy.loadFailed"
@@ -36,14 +36,14 @@ const sub = (w: AdminWeekend) => `${dateRange(w.startsOn, w.endsOn)} · ${w.loca
 
       <template v-else>
         <template v-for="group in groups" :key="group.state">
-          <OrgaContentGroup
+          <OrgaGroup
             v-if="group.state === 'upcoming' || group.weekends.length"
             :label="copy.weekends.groups[group.state]"
             :count="group.weekends.length"
             :note="group.state === 'retired' ? copy.weekends.retiredNote : undefined"
             :data-testid="`weekends.group.${group.state}`"
           >
-            <OrgaContentRow
+            <OrgaRow
               v-for="w in group.weekends"
               :key="w.id"
               :to="`/orga/wochenenden/${w.id}`"
@@ -57,19 +57,19 @@ const sub = (w: AdminWeekend) => `${dateRange(w.startsOn, w.endsOn)} · ${w.loca
                 <UiIcon v-if="w.state === 'retired'" name="calendarOff" :size="18" />
                 <UiIcon v-else name="calendar" :size="18" />
               </template>
-              {{ w.title }}
+              <span class="block truncate text-body" :class="w.state === 'upcoming' ? 'text-ink' : 'text-ink-muted'">{{ w.title }}</span>
               <template #sub>{{ sub(w) }}</template>
               <template #trail>
-                <span class="figures text-meta text-ink-faint" data-testid="weekends.rowCount" aria-hidden="true">{{ w.attendees }}</span>
+                <span class="shrink-0 figures text-meta text-ink-faint" data-testid="weekends.rowCount" aria-hidden="true">{{ w.attendees }}</span>
               </template>
-            </OrgaContentRow>
-            <OrgaContentRow v-if="group.state === 'upcoming'" to="/orga/wochenenden/neu" :chevron="false" data-testid="weekends.add">
+            </OrgaRow>
+            <OrgaRow v-if="group.state === 'upcoming'" to="/orga/wochenenden/neu" :chevron="false" data-testid="weekends.add">
               <template #lead><span class="text-ink"><UiIcon name="plus" :size="18" /></span></template>
-              {{ copy.weekends.add }}
-            </OrgaContentRow>
-          </OrgaContentGroup>
+              <span class="block truncate text-body text-ink">{{ copy.weekends.add }}</span>
+            </OrgaRow>
+          </OrgaGroup>
         </template>
       </template>
-    </OrgaCoreScreen>
+    </OrgaScreen>
   </div>
 </template>

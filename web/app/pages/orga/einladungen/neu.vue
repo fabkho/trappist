@@ -3,7 +3,7 @@ import { orga } from '~/copy/orga'
 import { orgaContent as copy } from '~/copy/orga-content'
 import { translateAdminError } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
-import { addDays, endOfDayInGermany, todayIso } from '~/components/orga/content/format'
+import { addDays, endOfDayInGermany, todayIso } from '~/components/orga/dates'
 
 // Neuer Code (SPEC.md §4.6, #24; layout C, docs/design-sketches/orga): the large
 // title and its lead sentence over Bezeichnung and the code (empty: the database
@@ -109,7 +109,7 @@ async function submit() {
 
 <template>
   <div data-testid="inviteNew.screen">
-    <OrgaCoreScreen :title="copy.invites.newTitle" back-to="/orga/einladungen" :back-label="copy.invites.title">
+    <OrgaScreen :title="copy.invites.newTitle" back-to="/orga/einladungen" :back-label="copy.invites.title">
       <template #lead><p class="mt-xs text-body text-ink-muted">{{ copy.invites.newLead }}</p></template>
 
       <form class="flex flex-col gap-md" novalidate @submit.prevent="submit">
@@ -216,7 +216,7 @@ async function submit() {
         <UiButton type="submit" block :aria-busy="busy" :disabled="busy" data-testid="inviteNew.submit">{{ copy.invites.create }}</UiButton>
         <p class="text-center text-caption text-ink-muted">{{ copy.invites.createNote }}</p>
       </form>
-    </OrgaCoreScreen>
+    </OrgaScreen>
   </div>
 </template>
 
