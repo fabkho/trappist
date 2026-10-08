@@ -17,7 +17,7 @@ Einen Datenschutzbeauftragten gibt es nicht; dazu sind wir nicht verpflichtet. B
 
 - **Dein Konto:** deine E-Mail-Adresse, der Einladungscode, mit dem du dich angemeldet hast, wann du der Datenschutzerklärung zugestimmt hast und deine Rolle (Mitglied oder Organisatorin).
 - **Dein Profil:** dein Name, dein Geburtsdatum (die anderen Mitglieder sehen nur dein Alter), deine Stadt mit ihrem Mittelpunkt, deine Wochenenden, deine Lieblingsgenres, deine Bücher, dein Text „Über mich“ und, wenn du eins hochlädst, dein Foto.
-- **„Mehr über dich“, alles freiwillig:** deine Top 3 Serien und Filme, deine SuB-Leichen (Bücher, die zu lange ungelesen rumliegen), deine Lesesprache, dein Drink der Wahl, deine Lieblings-Emojis, deine Hobbys und, wenn du sie einträgst, dein Instagram-Name und dein Name bei Goodreads oder READO.
+- **„Mehr über dich“, alles freiwillig:** deine Top 3 Serien und Filme, deine SuB-Leichen (Bücher, die zu lange ungelesen rumliegen), deine Lesesprache, dein Drink der Wahl, deine Lieblings-Emojis, deine Hobbys und, wenn du sie einträgst, dein Instagram-Name und dein Name bei Goodreads oder READO (oder der Link zu deinem Profil dort).
 - **Verbindungen und Nachrichten:** wen du angefragt hast und wer dich, wer verbunden ist, eure Nachrichten und wann sie gelesen wurden.
 - **Fotos und GIFs in Chats:** Fotos, die du aus deiner Galerie schickst, und GIFs, die du im GIF-Auswahlfenster wählst, mit ihrer Größe in Pixeln. Ein Foto verkleinert die App schon auf deinem Gerät (höchstens 1600 Pixel an der langen Seite) und speichert es neu, dabei fallen alle Metadaten weg: Ort, Kamera, Aufnahmezeit. Ein gewähltes GIF kopieren wir zu uns, damit die andere es nur von uns lädt.
 - **Deine Telefonnummer**, nur wenn du sie in einem Chat teilst. Sie steht nie in deinem Profil.
@@ -33,7 +33,7 @@ Wir verarbeiten deine Daten, damit die App funktioniert: damit du dich anmelden 
 ## Wer deine Daten sieht
 
 - **Andere Mitglieder** sehen dein Profil erst, wenn ihr eigenes vollständig ist. Sie sehen dein Alter statt deines Geburtsdatums, nie deine E-Mail-Adresse.
-- **Deinen Instagram-Namen und deinen Goodreads- oder READO-Namen** sehen nur Mitglieder, mit denen du verbunden bist, nie auf der Karte und nie andere Mitglieder. Blockiert ihr euch, sind sie weg.
+- **Deinen Instagram-Namen und deinen Goodreads- oder READO-Namen (oder den Link dorthin)** sehen nur Mitglieder, mit denen du verbunden bist, nie auf der Karte und nie andere Mitglieder. Blockiert ihr euch, sind sie weg.
 - **Nachrichten** lesen nur ihr beide, auch Fotos und GIFs: Sie liegen in einem nicht öffentlichen Speicher, den nur die zwei Mitglieder eines Chats lesen können, und die App zeigt sie über Links, die nach 15 Minuten ablaufen. Nach einer Sperre oder einer Blockierung sind sie für niemanden mehr abrufbar. Eine geteilte Nummer sieht nur das Mitglied, mit dem du sie teilst.
 - **Die Orga** (Nina Gülpen und der technische Betreuer) sieht in der App, was sie für die Gemeinschaft braucht: deine E-Mail-Adresse, dein Geburtsdatum (für die Geburtstage), wann und mit welchem Einladungscode du dazugekommen bist, wann du der Datenschutzerklärung zugestimmt hast, dein Profil (mit „Mehr über dich“, auch Instagram und Goodreads/READO) und ob es vollständig ist, und Meldungen über Mitglieder. Deine Nachrichten (außer denen an sie selbst), deine Telefonnummer und deine Benachrichtigungs-Einstellungen sieht sie nicht.
 - **Die Gastgeberin** (Nina Gülpen) kann dir auch ohne Verbindung schreiben, zum Beispiel zum Geburtstag.

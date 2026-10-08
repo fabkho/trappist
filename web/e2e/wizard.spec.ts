@@ -124,7 +124,6 @@ test('a new member walks every step and her profile is complete', async ({ page 
   // 4 Top 3: one book is enough.
   await step(page, 'top')
   await enterBook(page, 'wizardTop.title', 0, 'Die Unendlichkeit in einer Stunde')
-  await page.getByTestId('wizardTop.author').first().fill('Judith Schalansky')
   await page.getByTestId('wizard.next').click()
 
   // 5 Nicht meins: optional, but she has one.
@@ -150,7 +149,6 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await page.getByTestId('wizardMore.screen').nth(0).fill('Fleabag')
   await page.getByTestId('wizardMore.screen').nth(1).fill('Arcane')
   await enterBook(page, 'wizardMore.sub.title', 0, 'Krieg und Frieden')
-  await page.getByTestId('wizardMore.sub.author').first().fill('Leo Tolstoi')
   await page.getByTestId('wizardMore.language.mixed').click()
   await expect(page.getByTestId('wizardMore.language.mixed')).toHaveAttribute('aria-checked', 'true')
   await page.getByTestId('wizardMore.drink.matcha').click()
@@ -161,9 +159,14 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await page.getByTestId('wizardMore.hobby.yoga').click()
   await page.getByTestId('wizardMore.hobby.wandern').click()
   await page.getByTestId('wizardMore.instagram').fill('https://www.instagram.com/Ida.Liest/')
-  await page.getByTestId('wizardMore.goodreads').fill('Ida T.')
+  // Goodreads or READO: a link elsewhere is no link to her profile there.
+  await page.getByTestId('wizardMore.goodreads').fill('https://example.com/ida')
   await page.getByTestId('wizard.next').click()
   await expect(page.getByTestId('wizardMore.emojisError')).toHaveText('Bis zu drei verschiedene Emojis, nur Emojis.')
+  await expect(page.getByTestId('wizardMore.goodreadsError')).toHaveText(
+    'Das ist kein Link zu Goodreads oder READO. Trag den Link zu deinem Profil dort ein oder deinen Namen.',
+  )
+  await page.getByTestId('wizardMore.goodreads').fill('reado.app/de/profile/ida_liest')
   await step(page, 'more')
   await page.getByTestId('wizardMore.emojis').fill('📚 ☕ 🌿')
   await page.getByTestId('wizard.next').click()
@@ -232,8 +235,10 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('profile.hobby')).toHaveText(['Yoga', 'Wandern'])
   await expect(page.getByTestId('profile.instagram')).toHaveText('@ida.liest')
   await expect(page.getByTestId('profile.instagram')).toHaveAttribute('href', 'https://instagram.com/ida.liest')
-  await expect(page.getByTestId('profile.goodreads')).toHaveText('Ida T.')
-  await expect(page.getByTestId('profile.onlineNote')).toHaveText('Nur für Mitglieder, mit denen du verbunden bist.')
+  // Her READO link, stored as she gave it, as a link with her name there.
+  await expect(page.getByTestId('profile.goodreads')).toHaveText('ida_liest · READO')
+  await expect(page.getByTestId('profile.goodreads')).toHaveAttribute('href', 'https://reado.app/de/profile/ida_liest')
+  await expect(page.getByTestId('profile.goodreads')).toHaveAttribute('target', '_blank')
 })
 
 test('leaving after step 3 resumes on step 4, and a refused completion says what is missing', async ({

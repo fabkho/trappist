@@ -71,11 +71,17 @@ export type BookSearch = {
   search: (text: string, signal?: AbortSignal) => Promise<BookSuggestion[]>
   /** A cover as an object URL, through the function; null when there is none. Remembered for the session. */
   cover: (url: string) => Promise<string | null>
+  /**
+   * The object URL of a cover `cover()` has already loaded, or null (not asked, still loading, none): what a
+   * list shows at once for a book just picked, until our server's copy is known.
+   */
+  coverNow: (url: string) => string | null
 }
 
 export function createBookSearch(client: SupabaseClient): BookSearch {
   const answers = new Map<string, BookSuggestion[]>()
   const covers = new Map<string, Promise<string | null>>()
+  const loadedCovers = new Map<string, string>()
 
   return {
     async search(text, signal) {
@@ -111,8 +117,13 @@ export function createBookSearch(client: SupabaseClient): BookSearch {
       // A failed cover may load next time.
       void loading.then((got) => {
         if (got === null) covers.delete(url)
+        else loadedCovers.set(url, got)
       })
       return loading
+    },
+
+    coverNow(url) {
+      return loadedCovers.get(url) ?? null
     },
   }
 }

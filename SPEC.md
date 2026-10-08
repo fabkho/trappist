@@ -83,11 +83,11 @@ for Android. Rules in `ios/AGENTS.md`.
 | 3 | Weekends | read-only: from her invite code(s) and the Orga; she never picks or removes one. Another weekend's code is redeemed in Profil bearbeiten ("Einladungscode einlösen") | no (someone who joined with an Orga code has none until a code or the Orga adds one); the host is at every weekend |
 | 4 | Location | city search → pick one result; stored as city name + lat/lng | yes |
 | 5 | Favorite genres | multi-select from fixed list, 1 to 3 (+ "other" with free text) | yes (≥1) |
-| 6 | Top 3 books | 3 × title (free text with a book search: suggestions fill title and author) + optional author | yes (≥1) |
+| 6 | Top 3 books | 3 × title (free text with a book search: a suggestion fills title, author and cover; a title as typed is saved alone, there is no author field) | yes (≥1) |
 | 7 | 3 books I couldn't stand | 3 × free text | no |
 | 8 | Short bio | text ≤300 chars | no |
 | 9 | Phone number | stored privately, only shared via explicit action (see 4.4) | no |
-| 10 | „Mehr über dich" (wizard's last step, also in Profil bearbeiten) | Top 3 Serien & Filme (≤3 titles) · SuB-Leichen (≤3 books, title + optional author) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 of Kaffee, Matcha, Tee, Red Bull + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from a fixed list + "Andere") · Instagram handle and Goodreads/READO name (only connected members see these two) | no, every one |
+| 10 | „Mehr über dich" (wizard's last step, also in Profil bearbeiten) | Top 3 Serien & Filme (≤3 titles) · SuB-Leichen (≤3 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 of Kaffee, Matcha, Tee, Red Bull + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from a fixed list + "Andere") · Instagram handle and Goodreads/READO name or profile link (only connected members see these two) | no, every one |
 
 - **Weekends come from invite codes.** The wizard's step "Wochenenden und Genres" shows hers as chips
   ("Über deinen Einladungscode"), or one calm line when she has none; the host's line is unchanged.
@@ -188,7 +188,7 @@ invite_redemptions invite_code_id, account_id, weekend_id, redeemed_at   -- "Ein
 profiles (+)    top_screens text[] (≤3), reading_language ('de'|'en'|'mixed'), drinks text[] (≤3 keys) + drink_other,
                 emojis text[] (≤3, one emoji each), hobbies text[] (≤5 keys) + hobby_other   -- „Mehr über dich"
 books (+)       kind 'sub': SuB-Leichen, ≤3
-profile_handles profile_id, instagram (normalised handle), goodreads (≤40)   -- no grant: set_handles(),
+profile_handles profile_id, instagram (normalised handle), goodreads (name ≤40 or a goodreads.com/reado.app link ≤200)   -- no grant: set_handles(),
                 member_handles(id) (herself, or connected and visible both ways), admin_member()
 connections     id, requester_id, addressee_id, status ('pending'|'accepted'|'declined'),
                 created_at, responded_at, withdrawn_at   -- unique(unordered pair)

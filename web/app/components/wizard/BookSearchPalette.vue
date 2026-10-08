@@ -32,7 +32,8 @@ const props = defineProps<{
   testid: string
 }>()
 const open = defineModel<boolean>('open', { required: true })
-const emit = defineEmits<{ pick: [book: BookSuggestion]; typed: [title: string] }>()
+/** `how.keyboard`: chosen with Return (the place it goes back to keeps its focus ring), not tapped. */
+const emit = defineEmits<{ pick: [book: BookSuggestion, how: { keyboard: boolean }]; typed: [title: string, how: { keyboard: boolean }] }>()
 
 const wizard = useWizardStore()
 const id = useId()
@@ -112,20 +113,20 @@ async function loadCover(url: string | null) {
   if (got) covers.value = { ...covers.value, [url]: got }
 }
 
-function pick(book: BookSuggestion) {
-  emit('pick', book)
+function pick(book: BookSuggestion, keyboard = false) {
+  emit('pick', book, { keyboard })
   close()
 }
 
-function takeTyped() {
+function takeTyped(keyboard = false) {
   if (!typedTitle.value) return
-  emit('typed', typedTitle.value)
+  emit('typed', typedTitle.value, { keyboard })
   close()
 }
 
 function choose(n: number) {
-  if (n === 0) takeTyped()
-  else if (results.value[n - 1]) pick(results.value[n - 1]!)
+  if (n === 0) takeTyped(true)
+  else if (results.value[n - 1]) pick(results.value[n - 1]!, true)
 }
 
 // The options stand above the query, the nearest first: up goes to the next one, down back.
@@ -144,7 +145,7 @@ function onKeydown(event: KeyboardEvent) {
   } else if (event.key === 'Enter') {
     event.preventDefault()
     if (active.value >= 0) choose(active.value)
-    else takeTyped()
+    else takeTyped(true)
   }
 }
 
@@ -234,7 +235,9 @@ const paletteStyle = computed(() => ({
         :data-testid="`${testid}Palette`"
         v-on="handlers"
       >
-        <!-- The answers, nearest the query at the bottom (a reversed column). -->
+        <!-- The answers, nearest the query at the bottom (a reversed column). Every row keeps its
+             own height (shrink-0): squeezed to its min-height by a short palette (the keyboard
+             up), a long title's row would spill over the next. The list scrolls instead. -->
         <div class="flex min-h-0 flex-1 flex-col justify-end" data-no-swipe>
           <p v-if="!typedTitle" class="px-lg py-lg text-center text-caption text-ink-faint">{{ copy.books.search.empty }}</p>
           <ul
@@ -250,11 +253,11 @@ const paletteStyle = computed(() => ({
               :id="optionId(0)"
               role="option"
               :aria-selected="active === 0"
-              class="option flex min-h-(--size-row) cursor-pointer items-center gap-ms px-md text-subhead text-ink-muted"
+              class="option flex min-h-(--size-row) shrink-0 cursor-pointer items-center gap-ms px-md text-subhead text-ink-muted"
               :class="active === 0 && 'bg-fill-strong'"
               :data-testid="`${testid}Typed`"
               @mousedown.prevent
-              @click="takeTyped"
+              @click="takeTyped()"
             >
               <UiIcon name="pencil" :size="16" class="shrink-0 text-ink-faint" />
               <span class="min-w-0 truncate">{{ copy.books.search.typed(typedTitle) }}</span>
@@ -267,7 +270,7 @@ const paletteStyle = computed(() => ({
                 role="option"
                 :aria-selected="active === n + 1"
                 :aria-label="copy.books.search.option(book.title, book.author, book.year)"
-                class="option flex min-h-(--size-row) cursor-pointer items-center gap-ms py-xs pr-xs pl-md transition-opacity duration-(--duration-standard) ease-standard"
+                class="option flex min-h-(--size-row) shrink-0 cursor-pointer items-center gap-ms py-xs pr-xs pl-md transition-opacity duration-(--duration-standard) ease-standard"
                 :class="[active === n + 1 && 'bg-fill-strong', stale && 'opacity-60']"
                 :data-testid="`${testid}Suggestion`"
                 @mousedown.prevent
@@ -292,13 +295,13 @@ const paletteStyle = computed(() => ({
                   </span>
                 </span>
               </li>
-              <li class="px-md pt-lg pb-xs text-center text-footnote text-ink-faint" role="presentation">
+              <li class="shrink-0 px-md pt-lg pb-xs text-center text-footnote text-ink-faint" role="presentation">
                 {{ copy.books.search.hint }}
               </li>
             </template>
             <!-- Asking, before the first answer: Libellus' waiting rows. -->
             <template v-else-if="searching">
-              <li v-for="n in 3" :key="`wait-${n}`" class="flex items-center gap-ms px-md py-xs" role="presentation" :data-testid="`${testid}Searching`">
+              <li v-for="n in 3" :key="`wait-${n}`" class="flex shrink-0 items-center gap-ms px-md py-xs" role="presentation" :data-testid="`${testid}Searching`">
                 <UiSkeleton class="aspect-2/3 w-(--size-cover-sm) rounded-cover" :wave="n - 1" />
                 <span class="flex flex-1 flex-col gap-sm">
                   <UiSkeleton class="h-ms w-3/5 rounded-pill" :wave="n - 1" />
@@ -308,7 +311,7 @@ const paletteStyle = computed(() => ({
             </template>
             <li
               v-else-if="answered !== null"
-              class="px-md pt-md pb-xs text-center text-footnote text-ink-faint"
+              class="shrink-0 px-md pt-md pb-xs text-center text-footnote text-ink-faint"
               role="presentation"
               :data-testid="`${testid}None`"
             >

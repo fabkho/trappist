@@ -76,11 +76,15 @@ export const moreCopy = {
   instagram: 'Instagram',
   instagramPlaceholder: '@deinname',
   goodreads: 'Goodreads oder READO',
-  goodreadsPlaceholder: 'Dein Name dort',
+  goodreadsPlaceholder: 'Dein Name dort oder der Link',
+  goodreadsHint: 'Mit dem Link zu deinem Profil dort ist er auf deinem Profil antippbar.',
   /** On the profile. */
   instagramLink: (handle: string) => `@${handle}`,
   instagramLabel: (handle: string) => `@${handle} auf Instagram öffnen`,
-  onlineOwnNote: 'Nur für Mitglieder, mit denen du verbunden bist.',
+  /** Her Goodreads/READO link: her name there when the link names her, else the site. */
+  goodreadsLink: (site: 'Goodreads' | 'READO', name: string | null) => (name ? `${name} · ${site}` : site),
+  goodreadsLabel: (site: 'Goodreads' | 'READO', name: string | null) =>
+    name ? `${name} auf ${site} öffnen` : `Profil auf ${site} öffnen`,
   /** Profil bearbeiten's summary line. */
   summary: (parts: number) => (parts === 1 ? '1 Angabe' : `${parts} Angaben`),
 }

@@ -525,14 +525,15 @@ describe.skipIf(!ready)('the function, against an Apple/Open Library stub', () =
     const profile = createProfile(cora.client)
     const coverSource = `${STUB}/covers/b/id/102-M.jpg`
 
-    expect(
-      await profile.setBooks('top', [
-        { title: 'I Am Legend', author: 'Richard Matheson', coverSource },
-        { title: 'Middlemarch', author: 'George Eliot' },
-      ]),
-    ).toEqual({ error: null, field: null })
+    const saved = await profile.setBooks('top', [
+      { title: 'I Am Legend', author: 'Richard Matheson', coverSource },
+      { title: 'Middlemarch', author: 'George Eliot' },
+    ])
+    expect(saved.error).toBeNull()
     const own = (await profile.getOwnProfile()).data!
     const stored = own.topBooks[0]!.cover!
+    // The save answers with the kept cover, so the profile shows it without loading again.
+    expect(saved.books).toEqual(own.topBooks)
     expect(stored).toMatch(/\/storage\/v1\/object\/public\/covers\/books\/[0-9a-f]{32}\.jpg$/)
     expect(own.topBooks[1]!.cover).toBeNull()
     expect(Buffer.from(await (await fetch(stored)).arrayBuffer())).toEqual(COVER)
@@ -545,7 +546,11 @@ describe.skipIf(!ready)('the function, against an Apple/Open Library stub', () =
     expect((await profile.getOwnProfile()).data!.topBooks.map((b) => b.cover)).toEqual([null, stored])
 
     // A source that cannot be kept never blocks the save: the book is saved without a cover.
-    expect(await profile.setBooks('hate', [{ title: 'Ulysses', coverSource: 'https://example.com/x.jpg' }])).toEqual({ error: null, field: null })
+    expect(await profile.setBooks('hate', [{ title: 'Ulysses', coverSource: 'https://example.com/x.jpg' }])).toEqual({
+      error: null,
+      field: null,
+      books: [{ title: 'Ulysses', author: null, cover: null }],
+    })
     expect((await profile.getOwnProfile()).data!.hateBooks).toEqual([{ title: 'Ulysses', author: null, cover: null }])
 
     // And another member's sheet carries it.

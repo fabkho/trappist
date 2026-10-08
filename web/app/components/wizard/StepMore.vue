@@ -5,7 +5,7 @@ import type { MoreValues } from '~/data/draft'
 import {
   DRINKS,
   DRINKS_MAX,
-  GOODREADS_MAX,
+  GOODREADS_LINK_MAX,
   HOBBIES,
   HOBBIES_MAX,
   OTHER_MAX,
@@ -274,9 +274,10 @@ defineExpose<StepHandle>({ save })
         v-model="form.goodreads"
         :label="copy.goodreads"
         :placeholder="copy.goodreadsPlaceholder"
+        :hint="copy.goodreadsHint"
         :error="errors.goodreads"
         error-testid="wizardMore.goodreadsError"
-        :maxlength="GOODREADS_MAX"
+        :maxlength="GOODREADS_LINK_MAX"
         autocapitalize="none"
         autocorrect="off"
         spellcheck="false"

@@ -833,12 +833,16 @@ Content, in order (parts are left out when there is nothing in them):
   Deutsch" / "auf Englisch" / "auf Deutsch & Englisch" for her reading language); "Trinkt" (Drink der Wahl); "Hobbys";
   "Dabei" (her weekends' titles, comma-separated: `OwnProfile.weekends`, a retired weekend is not listed; the host:
   "Bei allen Wochenenden dabei, als Gastgeberin"); "Instagram" ("@<handle>", a link to `https://instagram.com/<handle>`,
-  new tab); "Goodreads" (her name there). Under the sheet, when she gave a handle: "Nur für Mitglieder, mit denen du
-  verbunden bist." (`caption`, `inkFaint`).
+  new tab); "Goodreads" (her name there as text, or — when she gave the link to her profile — a link, new tab, reading
+  "<name> · READO" when a READO link or a Goodreads vanity URL names her, else "Goodreads" / "READO"; a Goodreads
+  `/user/show/<id>` URL names nobody readably). No line about who sees the handles (the owner's test round 2): the
+  form says it.
 - "Deine Bücher": one horizontal shelf of covers (`coverLg`, the stored cover or the generated cloth): her Top 3 first,
   each with its title (serif, two lines at most) and "Top 3" under it, then — while she has fewer than three — a dashed
-  "+" slot (→ `/profil/bearbeiten/top`, "Top 3 ergänzen"), then her SuB-Leichen, each labelled "SuB". Shown on her own
-  profile even when empty (the "+" slot).
+  "+" slot as tall as a cover (→ `/profil/bearbeiten/top`, "Top 3 ergänzen"), then her SuB-Leichen, each labelled
+  "SuB". Shown on her own profile even when empty (the "+" slot). The covers are the database's: after a save the
+  shelf shows the list as stored (`setBooks`/`saveMore` answer with it), a picked cover as soon as our server has
+  kept it (until then the suggestion's cover where the palette had loaded it).
 - "Serien & Filme": a shelf of posters (`coverMd`, the stored poster or the cloth), the title under each.
 - "Nicht meins": rows, the cover small and withdrawn (greyed), the title in the serif (`inkMuted`), the author under it.
 - Konto (eyebrow, then one group of rows): "Bearbeiten" (pencil, chevron; complete members only) → `/profil/bearbeiten`;
@@ -857,7 +861,7 @@ IDs: `profile.head`, `profile.name`, `profile.meta`, `profile.photo`, `profile.i
 `profile.about`, `profile.hidden`, `profile.unfinished`, `profile.finish`, `profile.facts`, `profile.genres` (Liest),
 `profile.genre` (each genre), `profile.readingLanguage`, `profile.drinks`, `profile.drink`, `profile.hobbies`,
 `profile.hobby`, `profile.weekends` (Dabei), `profile.weekendsHost` (the host's line), `profile.instagram`,
-`profile.goodreads`, `profile.onlineNote`, `profile.books` (the shelf), `profile.top` (each Top 3 book), `profile.addTop`,
+`profile.goodreads` (a link when it is one), `profile.books` (the shelf), `profile.top` (each Top 3 book), `profile.addTop`,
 `profile.sub` (each SuB book), `profile.screens`, `profile.screen` (each title), `profile.hate`, `profile.edit`,
 `profile.settings`, `profile.theme` (the switch row, `role=switch`, `aria-checked`), `profile.error`, `profile.retry`,
 `profile.refusal` (the block), `profile.refusalSentence`, `profile.refusalGo`, `profile.refusalDismiss`, `profile.saving`.
@@ -1491,18 +1495,23 @@ line), `web/e2e/invite-weekends.spec.ts`
 
 ### Step 4 · Top 3 and Step 5 · Nicht meins  (web: `app/components/wizard/StepBooks.vue`)
 Purpose: three favourite books (≥ 1) and up to three she could not stand (optional) (spec 4.2 fields 6, 7).
-States: three places, each a quiet box (`fill`, hairline edge, the accent ring while one of its parts has the focus,
-the error ring on the first while none is given): the cover (the picked suggestion's or the one kept, else the
-generated cloth; a numbered dashed outline while empty), the title in the serif (`callout`; "Titel" in `inkFaint`
-while empty), a ✕ to empty the place, a hairline, the author field ("Autorin oder Autor (optional)", ≤ 80). The
-title is not typed in the box: a tap opens the search palette (see "Buchsuche"). The group's name ("Lieblingsbücher"
+States: three places, each a quiet box (`fill`, hairline edge, the error ring on the first while none is given): the
+cover (the picked suggestion's or the one kept, else the generated cloth; a numbered dashed outline while empty), the
+title in the serif (`callout`, two lines at most; "Titel" in `inkFaint` while empty), the author under it (`subhead`,
+`inkMuted`, one line; only from a picked suggestion), a ✕ to empty the place. There is no author field (the owner's
+test round 2): a book found keeps its author, a title taken as typed is saved alone. Nothing is typed in the box: a
+tap opens the search palette (see "Buchsuche"). The place's button is named "Buch <n>, Titel: <Titel>, von <Autor>".
+Focus comes back to the place when the palette closes; after a tap without its focus ring (the ring is for the
+keyboard: Return in the palette, or the next key, shows it). The group's name ("Lieblingsbücher"
 / "Nicht meins") is only for screen readers: the step's title says it.
 Actions → result: ✕ → title, author and cover go, the place is empty. "Weiter" → `setBooks(kind, rows)` queued: rows without a title are left out, the order is kept,
 the list replaces the old one. "Nicht meins" can be skipped.
 Edge cases (exact copy): no top book: "Trag mindestens ein Lieblingsbuch ein." (wizard, under the first book,
-which turns red) · lengths: "Jedes Buch braucht einen Titel mit höchstens 120 Zeichen." / "Der Name der
-Autorin oder des Autors darf höchstens 80 Zeichen lang sein." (device first, the database's sentences)
-IDs: `wizardTop.title` (the place's button), `wizardTop.remove`, `wizardTop.author`, `wizardTop.booksError`,
+which turns red) · lengths: "Jedes Buch braucht einen Titel mit höchstens 120 Zeichen." (device first, the database's
+sentence; a suggestion's author is cut to 80, so "Der Name der Autorin oder des Autors darf höchstens 80 Zeichen lang
+sein." is the database's only)
+IDs: `wizardTop.title` (the place's button), `wizardTop.remove`, `wizardTop.author` (the author's line in the
+button), `wizardTop.booksError`,
 `wizardTop.error`; `wizardHate.*` alike
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -1536,14 +1545,15 @@ Edition)") dropped, the first author (Apple's translators dropped; two Open Libr
 "A u. a."), the earliest year any source knows, Apple's cover before Open Library's. Ranked like Libellus: exact
 title, title and author, title start, words; summaries, study guides and calendars last. Any failure is an empty
 list: the palette never shows an error.
-Actions → result: tap a suggestion → title and author filled (an unknown author leaves hers), its cover goes with
+Actions → result: tap a suggestion → title and author filled (an unknown author leaves none), its cover goes with
 the book, the palette closes, the step's error cleared · „… so eintragen“ or Return without a chosen row → the
-title as typed (no cover), closed · Arrow Up/Down move through the rows (up goes away from the field), Return takes
+title as typed (no author, no cover), closed · Arrow Up/Down move through the rows (up goes away from the field), Return takes
 the chosen one · "Abbrechen", a tap on the page behind, a swipe down on the palette, Escape or the system Back → closed,
 nothing changed.
 Motion (docs/MOTION.md, Sheet): the palette rises `lg` and fades in over `sheet` with the veil; both leave over
 `sheetExit`; it rides up and down with the keyboard on the keyboard's curve and follows a drag 1:1. Reduce Motion:
-at once.
+at once. Every row keeps its height when the palette is short (keyboard up): the list scrolls, a long title never
+spills over the next row.
 Saving: title (≤ 120) and author (≤ 80) as they stand, `setBooks`/`saveMore`. A picked suggestion hands its cover to
 the data layer (`BookRow.coverSource` → `BookInput.coverSource`, = `BookSuggestion.cover`; typed text or a ✕ lets it
 go): `setBooks` has the function keep our own copy once (`{store}` → a path in the bucket `covers`) and saves the
@@ -1578,8 +1588,7 @@ Primary "Fertig", tertiary "Überspringen".
 Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
 - "Top 3 Serien & Filme": three fields in one quiet box, the titles in the serif, placeholder "Serie oder Film",
   ≤ 120 each (one list for both)
-- "SuB-Leichen", hint "Bücher, die zu lange ungelesen rumliegen.": three rows of title + "Autorin oder Autor
-  (optional)", exactly like Top 3 / Nicht meins (`BookRowsInput`, shared by every book list, with the book search,
+- "SuB-Leichen", hint "Bücher, die zu lange ungelesen rumliegen.": three book places, exactly like Top 3 / Nicht meins (`BookRowsInput`, shared by every book list, with the book search,
   see "Buchsuche"; stored as `books` kind `sub`)
 - "Lesesprache": pills Deutsch · Englisch · Gemischt (`UiPill` `radio`), a radio group (`aria-checked`); a tap on
   the chosen one clears it
@@ -1594,7 +1603,10 @@ Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
   "Andere" opens "Dein Hobby" (placeholder "z. B. Podcasts", ≤ 40)
 - "Online", lock icon, "Sehen nur Mitglieder, mit denen du verbunden bist.": "Instagram" (placeholder "@deinname";
   her handle typed with or without @, or a pasted profile link; stored as the bare lower-case handle) and "Goodreads
-  oder READO" (placeholder "Dein Name dort", ≤ 40)
+  oder READO" (placeholder "Dein Name dort oder der Link", hint "Mit dem Link zu deinem Profil dort ist er auf deinem
+  Profil antippbar."): her name there (≤ 40) or the link to her profile, stored as given (trimmed): http(s):// or the
+  host first, on goodreads.com or reado.app only (www./m. too), no blanks, ≤ 200 (`goodreadsProblem`,
+  `public.goodreads_problem()`)
 Actions → result: "Fertig" → the form checked on the device (`checkMore`); all well → one queued write
 (`saveMore`: the profile fields, `setBooks('sub')`, `setHandles`) and `passStep('more')`, then the one wait of the
 wizard: the queue is emptied, `completeProfile()`, profile reloaded → `done` (typically < 300 ms; "Einen Moment,
@@ -1606,7 +1618,8 @@ jeder höchstens 120 Zeichen lang." · "Bis zu drei verschiedene Emojis, nur Emo
 Drink du meinst." · "Dein Drink darf höchstens 40 Zeichen lang sein." · "Bitte schreib dazu, welches Hobby du
 meinst." · "Dein Hobby darf höchstens 40 Zeichen lang sein." · "Das ist kein Instagram-Name. Erlaubt sind Buchstaben,
 Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen." · "Dein Goodreads- oder READO-Name darf höchstens 40 Zeichen
-lang sein." · the book rows' sentences as on Top 3; not reachable from the screen (database only): "Höchstens drei
+lang sein." · "Das ist kein Link zu Goodreads oder READO. Trag den Link zu deinem Profil dort ein oder deinen
+Namen." · the book rows' sentences as on Top 3; not reachable from the screen (database only): "Höchstens drei
 Drinks.", "Bitte wähle Drinks aus der Liste.", "Jeden Drink kannst du nur einmal wählen.", "Höchstens fünf Hobbys.",
 "Bitte wähle Hobbys aus der Liste.", "Jedes Hobby kannst du nur einmal wählen.", "Bitte wähle Deutsch, Englisch oder
 gemischt.". Completion refused → the database's sentence, e.g. "Für dein Profil fehlt noch: Geburtsdatum und
