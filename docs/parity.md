@@ -697,6 +697,11 @@ Actions → result:
 - "Nummer teilen" in the composer → a bottom sheet (`UiSheet`: grabber, the title row with "Abbrechen" at the left and
   the step's title in the middle, the scrim over the chat, the safe area under it; it rises over `sheet`, leaves over
   `sheetExit`).
+- The field has the keyboard as soon as the sheet shows it: her stored number is asked for when the chat opens
+  (once a session), so the sheet opens straight on its step, and the field (`data-autofocus`) is focused within the
+  tap that opened the sheet (iOS raises the keyboard only then); "Andere Nummer" focuses it within its tap too. Only
+  when her number was not known yet at the tap does the field get the focus when it comes (the keyboard on a desktop
+  and Android; iOS waits for a tap on the field).
 - No number stored → **enter**: title "Deine Telefonnummer", "Sie steht nirgends in deinem Profil. Du teilst sie nur in
   den Chats, in denen du es willst.", the field "Telefonnummer" (`type=tel`, `autocomplete=tel`; hint "Mit Vorwahl,
   z. B. 0151 23456789" under it, the error in its place while there is one), "Weiter" (primary, disabled while it is stored). Empty → "Gib deine

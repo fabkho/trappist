@@ -11,6 +11,16 @@ import { formatPhone } from './timeline'
 // conversation; the card shows at once (the share is queued like a message).
 // With a number stored, the sheet opens on the question, and "Andere Nummer"
 // goes back to the field.
+//
+// The field has the keyboard as soon as it shows (test round 2). iOS raises the
+// keyboard only for a field focused in the tap itself, so the field must be
+// there in that tap: the chat asks for her stored number when it opens
+// (`loadOwnPhone`, once a session), the sheet opens straight on the right step,
+// and UiSheet focuses the field marked `data-autofocus` while the opening tap is
+// still being handled. "Andere Nummer" focuses it within its tap the same way.
+// Only when her number was not known yet at the tap (the sheet opened on its
+// placeholder) does the field get the focus later, when it comes: the desktop
+// and Android show the keyboard then, iOS shows the caret and waits for a tap.
 const open = defineModel<boolean>('open', { required: true })
 const store = useChatStore()
 
@@ -54,6 +64,13 @@ async function save() {
   step.value = 'confirm'
 }
 
+/** The number field, focused whenever the sheet turns to it. */
+watch(step, async (now) => {
+  if (now !== 'enter' || !open.value) return
+  await nextTick()
+  document.getElementById('chat-phone')?.focus({ preventScroll: true })
+})
+
 function change() {
   input.value = store.ownPhone ?? ''
   fieldError.value = null
@@ -90,6 +107,7 @@ const title = computed(() => (step.value === 'confirm' ? chat.phoneSheet.confirm
         <UiField
           id="chat-phone"
           v-model="input"
+          data-autofocus
           :label="chat.phoneSheet.field"
           :hint="chat.phoneSheet.fieldHint"
           :error="fieldError"

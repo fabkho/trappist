@@ -245,6 +245,8 @@ test.describe('sharing a number', () => {
       // The sheet's panel carries no attributes of its own; the step is on its content.
       const step = sheet.locator('[data-step]')
       await expect(step).toHaveAttribute('data-step', 'enter')
+      // The field has the keyboard at once: focused within the tap that opened the sheet (iOS).
+      await expect(page.getByTestId('chat.phoneInput')).toBeFocused()
       await page.getByTestId('chat.phoneNext').click()
       await expect(page.getByTestId('chat.phoneError')).toHaveText('Gib deine Nummer ein.')
       await page.getByTestId('chat.phoneInput').fill('12')
@@ -294,6 +296,11 @@ test.describe('sharing a number', () => {
       await page.getByTestId('chat.sharePhone').click()
       await expect(step).toHaveAttribute('data-step', 'confirm')
       await expect(page.getByTestId('chat.phoneConfirmNumber')).toHaveText('+49 151 2345 6789')
+      // "Andere Nummer": back to the field, prefilled, with the keyboard.
+      await page.getByTestId('chat.phoneChange').click()
+      await expect(step).toHaveAttribute('data-step', 'enter')
+      await expect(page.getByTestId('chat.phoneInput')).toBeFocused()
+      await expect(page.getByTestId('chat.phoneInput')).toHaveValue('+4915123456789')
       await page.getByTestId('chat.phoneSheet.cancel').click()
       await expect(sheet).toBeHidden()
       expect(await rowsWith(conversation, '+4915123456789')).toBe(1)

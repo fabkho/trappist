@@ -342,6 +342,13 @@ function send() {
 }
 
 const phoneOpen = ref(false)
+// Her stored number is asked for while the chat opens, so "Nummer teilen" opens
+// straight on its step and its field can take the keyboard in the same tap.
+watch(
+  () => view.value === 'ready' && !!store.info && !store.info.departed,
+  (ready) => ready && void store.loadOwnPhone(),
+  { immediate: true },
+)
 
 // ------------------------------------------------------- photos and GIFs
 
