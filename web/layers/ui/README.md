@@ -38,8 +38,10 @@ layers/ui/
 3. **Decorations are theme properties.** Whether a cover lights the room (`UiAmbient`, the cover's
    halo and pool) is the theme's `--opacity-glow` / `--opacity-halo`, never a component's choice.
    Bookretreats sets both to 0 in Papier and Blau; Libellus keeps its values.
-4. **No Reka, no vaul inside the layer** for now: these are Libellus' own components, which have
-   none. (Bookretreats' member sheet keeps vaul in the app; step 3.)
+4. **No Reka, no vaul inside the layer**: these are Libellus' own components, which have none.
+   (Bookretreats' member sheet, with its two detents and its fixed footer, is the one sheet that
+   stays on vaul, in the app; it sits just under the layer's sheets, `z-35` / `z-36` against the
+   layer's `z-40` / `z-50`, so a menu or a report rises over it.)
 5. **Only colours change between themes, never layout.** Themes are `html[data-theme='<name>']`
    (the generated CSS); a component never asks which theme is on.
 
@@ -77,6 +79,10 @@ Bookretreats with its named exceptions, `docs/MOTION.md` here): durations and cu
   gesture, the browser's Back) closes the top sheet or dialog instead of leaving the page
   (`useBackDismiss`). Nuxt merges it with the app's own `router.options.ts`; an app that sets its
   own `history` must wrap it the same way (`listenForBack(); return keepsForeignLayers(createWebHistory(base))`).
+  Nuxt only looks for it in `<layer>/app/router.options.ts`, and this layer has no `app/` folder, so
+  the layer's `nuxt.config.ts` adds the file with the `pages:routerOptions` hook. Without it the
+  listener is added late, after the router's own, and a change of page made while a layer closes
+  navigates back to the page it left.
 - **Types** from the layer: `import type { IconName } from '#ui/components/ui/Icon.vue'`
   (`UiTab` from `TabBar.vue`, `SheetRestore` from `Sheet.vue`).
 
@@ -94,6 +100,7 @@ Bookretreats with its named exceptions, `docs/MOTION.md` here): durations and cu
 | `UiSwitch` / `UiSwitchRow` | The switch's picture / a row that is a switch (`v-model`, `role=switch`). |
 | `UiField` / `UiTextArea` | Text field / text area the Libellus way: small label, input-size type, one rule that lights in the accent. |
 | `UiSegmented` | A segmented control. |
+| `UiCheckbox` | A ticked consent or choice: Libellus' round check over the native checkbox, the words in its slot (added for Bookretreats). |
 | `UiPill` | A quiet toggle pill: hairline, ink when `pressed`, an optional `count`; `radio` for one of a choice of one. |
 | `UiSheet` | Bottom sheet: grabber, Cancel · title · action row, swipe down, scrim, Escape, system Back; rides on the keyboard; `restore` puts it back as it was. |
 | `UiConfirm` | A confirmation dialog over a scrim. |
@@ -154,7 +161,7 @@ reads a variable the generated file lacks.
 - **Radius** (`rounded-*`): `cover-sm`, `cover`, `cover-lg`, `sm`, `md`, `xl`, `sheet`, `pill`.
 - **Size** (`--size-*`): `touch`, `max-content`, `avatar`, `tab`, `tab-bar`, `tab-icon`, `button`,
   `button-md`, `button-sm`, `row`, `menu`, `switch`, `switch-thumb`, `grabber`, `grabber-height`,
-  `empty-art`, `cover-xs`, `cover-sm`, `cover-md`, `cover-lg`, `cover-xl`.
+  `empty-art`, `cover-xs`, `cover-sm`, `cover-md`, `cover-lg`, `cover-xl`, `checkbox` (UiCheckbox).
 - **Stroke** (`--stroke-*`): `hairline`, `rule`, `focus`, `icon`, `icon-bold`.
 - **Type**: `--font-sans`, `--font-mono`, `--font-serif`; `--font-weight-medium`,
   `--font-weight-semibold`; the text styles (`text-*`, each with `--line-height`,
@@ -183,7 +190,7 @@ composables, utils and the parts of `main.css` go; the layer comes in):
   `composables/useSheetRestore.ts` imports it from there.
 - [ ] **History state key** of `useBackDismiss`: `uiLayer` (was `libellusLayer`); `e2e/support.ts`
   reads `history.state.uiLayer`.
-- [ ] **Router**: the layer's `router.options.ts` installs `listenForBack` + `keepsForeignLayers`;
+- [ ] **Router**: the layer's `router.options.ts` (added by the hook in its `nuxt.config.ts`) installs `listenForBack` + `keepsForeignLayers`;
   Libellus' own `history` option in `app/router.options.ts` goes (its scroll behaviour stays).
 - [ ] **`main.css`**: the layer's `ui.css` replaces Libellus' safe-area variables, the utilities,
   the base layer (minus `color-scheme`, which the generated tokens set per theme), the scroll bars,
@@ -207,7 +214,12 @@ composables, utils and the parts of `main.css` go; the layer comes in):
 - `UiRow`: a `lead` slot in the icon's place (a face or a mark the icon set lacks); `icon` stays its default.
 - `UiIcon`: Bookretreats' icons on the same grid — `map`, `people`, `chat`, `orga`, `person`,
   `gear`, `send`, `eyeOff`, `bell`, `heart`, `eye`, `download`, `doc`, `book`, `shield`, `star`,
-  `cake`, `ticket`, `history`, `userPlus`, `quote`, `drop`.
+  `cake`, `ticket`, `history`, `userPlus`, `quote`, `drop`, `clock`, `ban`, `unlock`, `checkCircle`, `calendarOff`
+  (`share` is Libellus' own, newer than the snapshot the layer started from).
+- `UiCheckbox`: a consent or choice that is ticked, Libellus' import check (a hairline ring, ticked an accent disc
+  with the tick) as a component over a native checkbox; the words in its slot.
+- `UiConfirm`: `tone` (`danger`, the default, or `primary`: the action in ink, for one that can be taken back). A default slot under the sentence, for what the question needs besides it (the Orga's ban takes a reason there).
+- `UiSheet`: `cancel` (`false` leaves Cancel out, for a sheet that is only read and closed by its action).
 - `UiPill`: `radio` (`role=radio` + `aria-checked` instead of `aria-pressed`, for a choice of one), and the
   press (scale 0.97 over `instant`) and a `quick` fade between on and off that Libellus' pill lacks.
 - `UiSkeleton`: the `skeleton wave` placeholder as a component (`wave` offset, `as`).

@@ -1,4 +1,5 @@
-import { reactive, watch } from 'vue'
+import { inject, reactive, watch, type ComputedRef, type InjectionKey } from 'vue'
+import type { DraftStep, DraftValues } from '~/data/draft'
 import type { Problems } from '~/data/checks'
 import type { PassableStep, ProfileField, Saved, WizardStep } from '~/data/profile'
 import { useWizardStore } from '~/stores/wizard'
@@ -101,4 +102,27 @@ export function useStepRefusal(
     },
     { immediate: true },
   )
+}
+
+/**
+ * The preview above a form (WizardPreview) is on screen: WizardFrame provides it when its `preview`
+ * slot is filled. The photo step then puts her face into the preview instead of over its form.
+ */
+export const PREVIEW_SHOWN: InjectionKey<ComputedRef<boolean>> = Symbol('previewShown')
+
+/**
+ * Edit mode: what each section's form holds right now, for the preview above it. The section page
+ * provides an empty object; the step writes its form into it as she types. (The wizard needs none:
+ * its forms write her draft, which the preview reads.)
+ */
+export const LIVE_FORM: InjectionKey<Partial<DraftValues>> = Symbol('liveForm')
+
+export function useLiveForm<S extends DraftStep>(step: S, mode: WizardMode, values: () => DraftValues[S]) {
+  if (mode !== 'edit') return
+  const live = inject(LIVE_FORM, null)
+  if (!live) return
+  watch(values, (now) => (live[step] = JSON.parse(JSON.stringify(now)) as DraftValues[S]), {
+    immediate: true,
+    deep: true,
+  })
 }

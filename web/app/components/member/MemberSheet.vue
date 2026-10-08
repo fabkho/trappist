@@ -255,9 +255,10 @@ let lastMedium = 300
     @update:active-snap-point="onDetent"
   >
     <DrawerPortal>
-      <DrawerOverlay class="member-overlay fixed inset-0 z-40 bg-scrim" />
+      <!-- Just under the layer's sheets (z 40 and 50): the "⋯" menu and the report sheet rise over this one. -->
+      <DrawerOverlay class="member-overlay fixed inset-0 z-35 bg-scrim" />
       <DrawerContent
-        class="member-sheet fixed inset-x-0 bottom-0 z-50 mx-auto max-w-(--size-max-content) rounded-t-sheet bg-surface-sheet shadow-sheet outline-none"
+        class="member-sheet fixed inset-x-0 bottom-0 z-36 mx-auto max-w-(--size-max-content) rounded-t-sheet bg-surface-sheet shadow-sheet outline-none"
         data-testid="member.sheet"
         :data-detent="level"
         :style="{ '--detent-medium': medium, '--detent-large': LARGE }"

@@ -269,7 +269,7 @@ Until it is deployed with a key the picker says GIPHY is not answering; photos w
    `send_media`).
 4. `supabase functions deploy gifs --project-ref mtgmjgogkmjhsdzsuegl` (`verify_jwt = true` from
    `supabase/config.toml`; the function also checks that she is a member and not banned).
-5. On a phone: open a chat → "GIF", search, send; the other side sees it, the inbox says "GIF".
+5. On a phone: open a chat → "GIF", search, send; the other side sees it, Friends says "GIF".
 
 **Production: enabling the book search.** The book lists ask our Edge Function `books`, never Apple or Open
 Library directly. No key, no secret. Until it is deployed the fields work without suggestions.
@@ -497,7 +497,7 @@ try the app with somebody and is hidden again once the app is public. Hidden (`a
 by `set_profile_hidden(hidden)`) she reads like an unfinished profile to every member and every other
 admin: not on the map, her sheet does not open ("Dieses Profil ist gerade nicht zu sehen."), nobody can
 ask her to connect. She still sees everybody, but asks nobody to connect while hidden. What already exists
-stays: her conversations keep working on both sides (the inbox shows her name; her sheet does not open from
+stays: her conversations keep working on both sides (Friends shows her name; her sheet does not open from
 the chat), pending requests to or from her may still be answered or withdrawn, push is unchanged. The Orga
 sees her as before, marked "verborgen", and the Protokoll lists each change.
 

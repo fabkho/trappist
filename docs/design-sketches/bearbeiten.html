@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- Port step 7, group 2: three ways to open a section of Profil bearbeiten (Über dich, Foto, Wochenenden &
+     Genres, Top 3 / Nicht meins, Über mich, Mehr über dich), now that the wizard's forms are on the layer.
+     Shown with Top 3. Built on real screenshots (shots/): the wizard's Top 3 step, today's section page and
+     the Profil bearbeiten list. Rendered by web/scripts/design-sketches.mjs. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || 'papier'</script>
+<link rel="stylesheet" href="_tokens.css">
+<link rel="stylesheet" href="_sketch.css">
+<style>
+.shotbg { position: absolute; inset: 0; background: top left / 390px 844px no-repeat; }
+.wiz { background-image: url(shots/papier-top.png); }
+.edit { background-image: url(shots/papier-edit-top.png); }
+.list { background-image: url(shots/papier-edit-list.png); }
+html[data-theme='blau'] .wiz { background-image: url(shots/blau-top.png); }
+html[data-theme='blau'] .edit { background-image: url(shots/blau-edit-top.png); }
+html[data-theme='blau'] .list { background-image: url(shots/blau-edit-list.png); }
+.patch { position: absolute; background: var(--color-surface-sheet); }
+.boxes { position: absolute; left: 0; right: 0; height: 300px; background: url(shots/papier-edit-top.png) 0 -176px / 390px 844px no-repeat; }
+html[data-theme='blau'] .boxes { background-image: url(shots/blau-edit-top.png); }
+.what { font-size: 13.5px; line-height: 1.5; color: #555; margin-bottom: 14px; min-height: 130px; }
+</style>
+</head>
+<body>
+<h1>Profil bearbeiten · ein Abschnitt · drei Varianten</h1>
+<p class="intro">Die Abschnitte benutzen schon die neuen Formularteile des Assistenten (Felder, Pills, Bücher-Kästen, die Suchpalette). Offen ist nur der Rahmen: wie ein Abschnitt aussieht, wenn man ihn aus „Profil bearbeiten“ öffnet. Gezeigt mit Top 3; „Speichern“ wartet nie aufs Netz, das Profil zeigt die Änderung sofort.</p>
+
+<section class="variant"><div class="row-of-phones">
+
+<div class="shot" style="width:390px">
+  <h2 style="font:600 19px/1.2 var(--font-sans);margin-bottom:4px">A · Wie der Assistent</h2>
+  <p class="what">Oben ihr Profil mit genau dem Teil, den der Abschnitt ändert (hier das Regal), darunter das Formular als Blatt, unten „Speichern“. Man sieht beim Bearbeiten, was die anderen sehen werden. Gleiche Teile wie der Assistent, nur ohne Fortschritt.</p>
+  <div class="phone">
+    <div class="shotbg wiz"></div>
+    <div class="patch" style="left:300px;top:296px;width:90px;height:20px"></div>
+    <div class="patch" style="left:0;right:0;bottom:0;height:126px;padding:16px 20px 0"><div class="btn primary block">Speichern</div></div>
+  </div>
+</div>
+
+<div class="shot" style="width:390px">
+  <h2 style="font:600 19px/1.2 var(--font-sans);margin-bottom:4px">B · Eine Seite (so wie jetzt)</h2>
+  <p class="what">Eine eigene Seite wie Einstellungen: runder Zurück-Knopf, großer Titel, der Satz darunter, das Formular, „Speichern“ unten. Ruhig und schnell; das Profil sieht sie erst danach. Das ist der Stand, den die Abschnitte gerade haben.</p>
+  <div class="phone"><div class="shotbg edit"></div></div>
+</div>
+
+<div class="shot" style="width:390px">
+  <h2 style="font:600 19px/1.2 var(--font-sans);margin-bottom:4px">C · Ein Sheet über der Liste</h2>
+  <p class="what">Ein Tipp auf eine Zeile in „Profil bearbeiten“ öffnet den Abschnitt als Sheet (Abbrechen · Top 3 · Sichern), die Liste bleibt dahinter stehen; wischen nach unten verwirft. Wie Libellus Dinge bearbeitet. Für „Mehr über dich“ wird das Sheet groß (lange Seite).</p>
+  <div class="phone">
+    <div class="shotbg list"></div><div class="scrim"></div>
+    <div class="sheet" style="top:150px;padding:0;background:var(--color-surface)">
+      <div class="grabber"></div>
+      <div class="flex between center" style="height:48px;padding:0 20px"><span class="muted">Abbrechen</span><span style="font-weight:500">Top 3</span><span class="accent" style="font-weight:500">Sichern</span></div>
+      <p class="body muted" style="padding:6px 20px 0">Die Bücher, die du allen in die Hand drücken würdest. Eins reicht für den Anfang.</p>
+      <div class="boxes" style="top:110px"></div>
+    </div>
+  </div>
+</div>
+
+</div></section>
+</body>
+</html>

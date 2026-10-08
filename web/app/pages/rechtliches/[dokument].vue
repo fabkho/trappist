@@ -33,33 +33,17 @@ function back() {
 
 <template>
   <main class="legal-page min-h-dvh bg-surface" data-testid="legal.screen" :data-slug="slug">
-    <div class="mx-auto flex max-w-(--size-max-content) flex-col">
-      <header class="relative -mt-sm flex min-h-(--size-touch) items-center pb-md">
-        <button
-          type="button"
-          :aria-label="settings.legalPage.back"
-          class="-ml-sm flex size-(--size-touch) items-center justify-center text-ink focus-visible:outline-2 focus-visible:outline-accent"
-          data-testid="legal.back"
-          @click="back"
-        >
-          <ShellIcon name="chevronLeft" />
-        </button>
-        <h1
-          class="absolute inset-x-(--size-touch) truncate text-center font-serif text-heading font-medium text-ink italic"
-          data-testid="legal.title"
-        >
-          {{ legal.title }}
-        </h1>
-      </header>
-
+    <UiTopBar :title="legal.title" :back-label="settings.legalPage.back" back-testid="legal.back" @back="back" />
+    <div class="mx-auto flex max-w-(--size-max-content) flex-col pt-md">
       <SettingsLegalDocument :document="legal" />
     </div>
   </main>
 </template>
 
 <style>
+/* Layout C (docs/design-sketches/sicherheit): the round back button with the page's short title in
+   the bar, the document under it (LegalDocument: Stand, its own title large, the sections). */
 .legal-page {
-  padding-top: calc(env(safe-area-inset-top) + var(--spacing-lg));
   padding-bottom: calc(env(safe-area-inset-bottom) + var(--spacing-xl));
   padding-left: calc(env(safe-area-inset-left) + var(--spacing-screen));
   padding-right: calc(env(safe-area-inset-right) + var(--spacing-screen));

@@ -36,7 +36,7 @@ onBeforeUnmount(() => clearTimeout(reset))
 
 <template>
   <div
-    class="w-full rounded-lg border-(length:--stroke-hairline) border-outline/50 bg-surface-lowest p-card text-center shadow-card"
+    class="w-full rounded-lg border-(length:--stroke-hairline) border-outline/50 bg-surface-raised p-card text-center shadow-card"
     data-testid="chat.phoneCard"
   >
     <span class="mx-auto flex size-(--size-touch) items-center justify-center rounded-pill bg-accent-soft text-on-accent-soft">

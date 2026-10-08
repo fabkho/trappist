@@ -1,58 +1,22 @@
 <script setup lang="ts" generic="K extends string">
-// A segmented choice (Mitglieder's filters, Meldungen's Offen / Erledigt): one
-// `surfaceContainer` pill, the chosen segment white with the card shadow. A
-// radio group to a screen reader; each segment is a 44 high target. The arrow
-// keys move between segments like any radio group.
+// A segmented choice (Mitglieder's filters, Meldungen's Offen / Erledigt) on the
+// layer's UiSegmented (layout C): the lit surface slides to the chosen segment,
+// a radio group to a screen reader, the arrow keys move between segments. A
+// count, where there is one, stands in mono after the word. Each segment is
+// `<testid>.<key>`.
 const props = defineProps<{ options: ReadonlyArray<{ key: K; label: string; count?: number }>; label: string; testid: string }>()
 const model = defineModel<K>({ required: true })
 
-const group = ref<HTMLElement>()
-
-function move(step: number) {
-  const index = props.options.findIndex((o) => o.key === model.value)
-  const next = props.options[(index + step + props.options.length) % props.options.length]
-  if (!next) return
-  model.value = next.key
-  nextTick(() => group.value?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus())
-}
+const segments = computed(() => props.options.map((o) => ({ value: o.key, label: o.count ? `${o.label} ${o.count}` : o.label, count: o.count, word: o.label })))
 </script>
 
 <template>
-  <div
-    ref="group"
-    role="radiogroup"
-    :aria-label="label"
-    class="grid gap-xs rounded-md bg-surface-container p-xs"
-    :style="{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }"
-    :data-testid="testid"
-    @keydown.right.prevent="move(1)"
-    @keydown.down.prevent="move(1)"
-    @keydown.left.prevent="move(-1)"
-    @keydown.up.prevent="move(-1)"
-  >
-    <button
-      v-for="option in options"
-      :key="option.key"
-      type="button"
-      role="radio"
-      :aria-checked="option.key === model"
-      :tabindex="option.key === model ? 0 : -1"
-      class="segment flex h-(--size-touch) min-w-0 items-center justify-center gap-xs rounded-sm px-xs text-caption font-medium focus-visible:outline-2 focus-visible:outline-accent"
-      :class="option.key === model ? 'bg-surface-lowest text-ink shadow-card' : 'text-ink-muted'"
-      :data-testid="`${testid}.${option.key}`"
-      @click="model = option.key"
-    >
-      <span class="truncate">{{ option.label }}</span>
-      <span v-if="option.count" class="tabular-nums text-ink-faint">{{ option.count }}</span>
-    </button>
-  </div>
+  <UiSegmented v-model="model" :options="segments" :label="label" :testid="testid">
+    <template #option="{ option }">
+      <span class="truncate">{{ segments.find((s) => s.value === option.value)?.word }}</span>
+      <span v-if="segments.find((s) => s.value === option.value)?.count" class="figures text-meta text-ink-faint">
+        {{ segments.find((s) => s.value === option.value)?.count }}
+      </span>
+    </template>
+  </UiSegmented>
 </template>
-
-<style scoped>
-/* docs/MOTION.md: the chosen segment lights up over `quick`; Reduce Motion, at once. */
-.segment {
-  transition:
-    background-color var(--duration-quick) var(--ease-standard),
-    color var(--duration-quick) var(--ease-standard);
-}
-</style>

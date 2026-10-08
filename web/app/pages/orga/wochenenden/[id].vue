@@ -2,21 +2,17 @@
 import { orgaContent as copy } from '~/copy/orga-content'
 import type { Attendee } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
-import ContentBadge from '~/components/orga/content/ContentBadge.vue'
-import ContentConfirm from '~/components/orga/content/ContentConfirm.vue'
-import ContentGroup from '~/components/orga/content/ContentGroup.vue'
-import ContentIcon from '~/components/orga/content/ContentIcon.vue'
-import ContentRow from '~/components/orga/content/ContentRow.vue'
-import ContentWeekendForm from '~/components/orga/content/ContentWeekendForm.vue'
 import { dateRange } from '~/components/orga/content/format'
 
-// One weekend (SPEC.md §4.6, #24): the form (Titel, Beginn, Ende, Ort), the
-// shortcut "Einladung für dieses Wochenende" (Neuer Code with it preselected;
-// active weekends only), who has it in her profile (faces → the member detail),
-// and at the foot, alone and in `error`, "Wochenende beenden" behind a
-// question: it stays on every profile that has it, nobody is added to it any
-// more (`is_active` false). A retired weekend offers "Wieder aktivieren"
-// instead. Both are optimistic.
+// One weekend (SPEC.md §4.6, #24; layout C, docs/design-sketches/orga): "Wochenende"
+// in the top bar, its dates and head count as a mono line over the form
+// (ContentWeekendForm: Titel, Beginn, Ende, Ort; "Speichern" shows once
+// something differs), the shortcut "Einladung für dieses Wochenende" as a row
+// (Neuer Code with it preselected; active weekends only), who has it in her
+// profile (faces → the member detail), and at the foot, plain in `error` with
+// its sentence under it, "Wochenende beenden" behind a question: it stays on
+// every profile that has it, nobody is added to it any more (`is_active`
+// false). A retired weekend offers "Wieder aktivieren" instead. Both are optimistic.
 definePageMeta({ layout: 'tabs' })
 
 const route = useRoute()
@@ -58,99 +54,97 @@ const unavailable = computed(() => store.weekendsStatus === 'ready' && !weekend.
 
 <template>
   <div data-testid="weekend.screen" :data-weekend-id="id" :data-active="weekend ? String(weekend.isActive) : undefined">
-    <ShellNavBar :title="copy.weekends.editTitle" back-to="/orga/wochenenden" :back-label="copy.weekends.title" />
+    <OrgaCoreScreen :title="copy.weekends.editTitle" bar back-to="/orga/wochenenden" :back-label="copy.weekends.title">
+      <template v-if="weekend" #lead>
+        <div class="flex items-center gap-sm">
+          <p class="eyebrow min-w-0 flex-1 tabular-nums" data-testid="weekend.summary">
+            {{ dateRange(weekend.startsOn, weekend.endsOn) }} · {{ copy.weekends.attendeesCount(weekend.attendees) }}
+          </p>
+          <OrgaContentBadge v-if="retired" data-testid="weekend.retiredBadge">{{ copy.weekends.retiredBadge }}</OrgaContentBadge>
+        </div>
+      </template>
 
-    <div v-if="store.weekendsStatus === 'error'" class="flex flex-col gap-sm">
-      <ErrorBanner data-testid="weekend.error">{{ store.weekendsError ?? copy.loadFailed }}</ErrorBanner>
-      <AppButton tone="secondary" @click="store.loadWeekends()">{{ copy.retry }}</AppButton>
-    </div>
+      <OrgaCoreState
+        v-if="!weekend && !unavailable"
+        :status="store.weekendsStatus"
+        :error="store.weekendsError ?? copy.loadFailed"
+        testid="weekend"
+        :rows="2"
+        @retry="store.loadWeekends()"
+      />
 
-    <ShellEmptyState v-else-if="unavailable" icon="book" :title="copy.weekends.unavailable" text="" data-testid="weekend.unavailable" />
+      <p v-else-if="!weekend" class="py-lg text-center text-body text-ink-muted" data-testid="weekend.unavailable">
+        {{ copy.weekends.unavailable }}
+      </p>
 
-    <div v-else-if="!weekend" class="flex flex-col gap-sm" role="status" :aria-label="copy.loading">
-      <span class="h-(--size-field) rounded-md bg-surface-high" />
-      <span class="h-(--size-field) rounded-md bg-surface-high" />
-    </div>
+      <template v-else>
+        <OrgaContentWeekendForm :key="weekend.id" :weekend="weekend" />
 
-    <div v-else class="flex flex-col gap-lg">
-      <div class="flex flex-wrap items-center gap-sm">
-        <p class="min-w-0 flex-1 text-caption text-ink-muted tabular-nums" data-testid="weekend.summary">
-          {{ dateRange(weekend.startsOn, weekend.endsOn) }} · {{ copy.weekends.attendeesCount(weekend.attendees) }}
-        </p>
-        <ContentBadge v-if="retired" data-testid="weekend.retiredBadge">{{ copy.weekends.retiredBadge }}</ContentBadge>
-      </div>
+        <!-- Its code: members get a weekend through its invite code. -->
+        <OrgaContentGroup v-if="!retired" :note="copy.weekends.inviteHint" data-testid="weekend.inviteGroup">
+          <OrgaContentRow
+            :to="`/orga/einladungen/neu?wochenende=${weekend.id}`"
+            :title="copy.weekends.invite"
+            data-testid="weekend.invite"
+          >
+            <template #lead><UiIcon name="ticket" :size="18" /></template>
+          </OrgaContentRow>
+        </OrgaContentGroup>
 
-      <ContentWeekendForm :key="weekend.id" :weekend="weekend" />
-
-      <!-- Its code: members get a weekend through its invite code. -->
-      <ContentGroup v-if="!retired" data-testid="weekend.inviteGroup">
-        <ContentRow
-          :to="`/orga/einladungen/neu?wochenende=${weekend.id}`"
-          :title="copy.weekends.invite"
-          :sub="copy.weekends.inviteHint"
-          tone="accent"
-          data-testid="weekend.invite"
+        <!-- Teilnehmerinnen -->
+        <OrgaContentGroup
+          :label="copy.weekends.attendees"
+          :count="attendees?.length ?? undefined"
+          :bare="attendees !== null && attendees.length === 0"
+          data-testid="weekend.attendees"
         >
-          <template #lead><span class="text-accent"><ContentIcon name="ticket" /></span></template>
-        </ContentRow>
-      </ContentGroup>
-
-      <!-- Teilnehmerinnen -->
-      <ContentGroup
-        :label="copy.weekends.attendees"
-        :count="attendees?.length ?? undefined"
-        :bare="attendees !== null && attendees.length === 0"
-        data-testid="weekend.attendees"
-      >
-        <template v-if="attendees === null">
-          <div class="flex min-h-(--size-row-min) items-center px-card text-caption text-ink-faint" role="status">
+          <div v-if="attendees === null" class="flex min-h-(--size-row) items-center px-inset text-caption text-ink-faint" role="status">
             {{ store.attendeesError ?? copy.loading }}
           </div>
-        </template>
-        <p v-else-if="attendees.length === 0" class="px-xs text-caption text-ink-faint" data-testid="weekend.attendeesEmpty">
-          {{ copy.weekends.attendeesEmpty }}
-        </p>
-        <ContentRow
-          v-for="a in attendees ?? []"
-          :key="a.memberId"
-          :to="`/orga/mitglieder/${a.memberId}`"
-          :label="copy.openMember(a.name ?? copy.unnamed)"
-          :name="!!a.name"
-          :tone="a.name ? 'ink' : 'muted'"
-          data-testid="weekend.attendee"
-          :data-member-id="a.memberId"
-        >
-          <template #lead>
-            <AppAvatar :member-id="a.memberId" :name="a.name ?? '?'" :photo="a.avatarUrl ?? undefined" size="sm" aria-hidden="true" />
-          </template>
-          {{ a.name ?? copy.unnamed }}
-          <template v-if="a.city" #sub>{{ a.city }}</template>
-          <template v-if="!a.completed" #trail>
-            <span class="text-caption text-ink-faint">{{ copy.incomplete }}</span>
-          </template>
-        </ContentRow>
-      </ContentGroup>
+          <p v-else-if="attendees.length === 0" class="text-caption text-ink-muted" data-testid="weekend.attendeesEmpty">
+            {{ copy.weekends.attendeesEmpty }}
+          </p>
+          <OrgaContentRow
+            v-for="a in attendees ?? []"
+            :key="a.memberId"
+            :to="`/orga/mitglieder/${a.memberId}`"
+            :label="copy.openMember(a.name ?? copy.unnamed)"
+            :tone="a.name ? 'ink' : 'muted'"
+            data-testid="weekend.attendee"
+            :data-member-id="a.memberId"
+          >
+            <template #lead>
+              <MemberAvatar :member-id="a.memberId" :name="a.name ?? '?'" :photo="a.avatarUrl ?? null" size="sm" aria-hidden="true" />
+            </template>
+            {{ a.name ?? copy.unnamed }}
+            <template v-if="a.city" #sub>{{ a.city }}</template>
+            <template v-if="!a.completed" #trail>
+              <OrgaContentBadge>{{ copy.incomplete }}</OrgaContentBadge>
+            </template>
+          </OrgaContentRow>
+        </OrgaContentGroup>
 
-      <!-- Beenden / wieder aktivieren: alone at the foot (docs/DESIGN.md §6). -->
-      <div class="mt-md flex flex-col items-center gap-xs text-center">
-        <p v-if="actionNote" class="text-caption text-ink-muted" role="status" data-testid="weekend.actionNote">{{ actionNote }}</p>
-        <p v-if="actionError && !confirming" class="text-caption text-error" role="alert" data-testid="weekend.actionError">{{ actionError }}</p>
-        <template v-if="retired">
-          <AppButton tone="tertiary" :busy="busy" data-testid="weekend.restore" @click="setActive(true)">
-            {{ copy.weekends.restore }}
-          </AppButton>
-          <p class="max-w-3/4 text-caption text-ink-faint">{{ copy.weekends.retiredNote }}</p>
-        </template>
-        <template v-else>
-          <AppButton tone="destructive" data-testid="weekend.retire" @click="(actionError = null), (confirming = true)">
-            {{ copy.weekends.retire }}
-          </AppButton>
-          <p class="max-w-3/4 text-caption text-ink-faint">{{ copy.weekends.retireHint }}</p>
-        </template>
-      </div>
-    </div>
+        <!-- Beenden / wieder aktivieren: alone at the foot, plain in `error`, its sentence under it. -->
+        <div class="mt-lg flex flex-col items-center gap-xs text-center">
+          <p v-if="actionNote" class="text-caption text-ink-muted" role="status" data-testid="weekend.actionNote">{{ actionNote }}</p>
+          <p v-if="actionError && !confirming" class="text-caption text-error" role="alert" data-testid="weekend.actionError">{{ actionError }}</p>
+          <template v-if="retired">
+            <UiButton tone="quiet" size="md" :disabled="busy" :aria-busy="busy" data-testid="weekend.restore" @click="setActive(true)">
+              {{ copy.weekends.restore }}
+            </UiButton>
+            <p class="max-w-3/4 text-caption text-ink-muted">{{ copy.weekends.retiredNote }}</p>
+          </template>
+          <template v-else>
+            <UiButton tone="plain" size="md" class="text-error!" data-testid="weekend.retire" @click="(actionError = null), (confirming = true)">
+              {{ copy.weekends.retire }}
+            </UiButton>
+            <p class="max-w-3/4 text-caption text-ink-muted">{{ copy.weekends.retireHint }}</p>
+          </template>
+        </div>
+      </template>
+    </OrgaCoreScreen>
 
-    <ContentConfirm
+    <OrgaContentConfirm
       :open="confirming"
       :title="copy.weekends.retireTitle(weekend?.title ?? '')"
       :text="copy.weekends.retireText"

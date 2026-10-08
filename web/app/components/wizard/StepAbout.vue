@@ -24,6 +24,7 @@ const name = ref(start.name)
 const birthDate = ref(start.birthDate)
 const picked = ref<Place | null>(start.city)
 const query = ref(picked.value?.name ?? '')
+useLiveForm('about', props.mode, () => ({ name: name.value, birthDate: birthDate.value, city: picked.value }))
 
 // Every change is kept on the device at once (wizard): a killed app loses nothing.
 if (props.mode === 'wizard') {

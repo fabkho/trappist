@@ -2,7 +2,7 @@
 import { wizardCopy as copy } from '~/copy/wizard'
 import { useProfileStore } from '~/stores/profile'
 import { useWizardStore } from '~/stores/wizard'
-import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
+import { PREVIEW_SHOWN, type StepHandle, type WizardMode } from '~/composables/useWizardStep'
 
 /**
  * Step 2, "Foto" (SPEC.md §4.2, field 0, optional). Without a photo her
@@ -20,6 +20,8 @@ const { errors, clear, take } = useWizardErrors()
 useStepRefusal(() => 'photo', props.mode, errors)
 
 const inWizard = props.mode === 'wizard'
+/** The preview stands above the form: her face goes there (wizard and edit mode alike). */
+const inPreview = inject(PREVIEW_SHOWN, computed(() => false))
 
 // Edit mode only: the change waiting for "Speichern".
 type Change = { kind: 'upload'; photo: Blob; url: string } | { kind: 'remove' } | null
@@ -165,9 +167,9 @@ defineExpose<StepHandle>({
   <div class="flex flex-col items-center gap-md">
     <ErrorBanner v-if="errors.form" class="w-full" data-testid="wizardPhoto.error">{{ errors.form }}</ErrorBanner>
 
-    <!-- Her face is the button. In the wizard it stands in the profile above the sheet (the
-         preview's place for it); in edit mode here, on top. -->
-    <Teleport to="#wizard-preview-face" :disabled="!inWizard" defer>
+    <!-- Her face is the button: in the profile above the sheet (the preview's place for it) where
+         there is one, else here, on top. -->
+    <Teleport to="#wizard-preview-face" :disabled="!inPreview" defer>
       <button
         type="button"
         class="relative rounded-pill focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"

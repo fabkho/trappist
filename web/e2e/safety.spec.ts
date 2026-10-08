@@ -49,7 +49,7 @@ test('block from the chat: the question, then the chat ends in the inbox', async
   await page.getByTestId('chat.menu').click()
   await expect(page.getByTestId('safety.sheet')).toBeVisible()
   await page.getByTestId('safety.block').click()
-  await page.getByTestId('safety.confirmBlock').click()
+  await page.getByTestId('safety.confirm.confirm').click()
   await expect(page).toHaveURL(/\/friends$/)
   await expect(tile(page, berit.name)).toHaveCount(0)
   await expect.poll(() => blockCount(ida)).toBe(1)
@@ -64,7 +64,7 @@ test('report from the chat: the conversation goes along, then "Auch blockieren?"
   await expect(page.getByTestId('safety.reportSheet')).toBeVisible()
   await page.getByTestId('safety.reason.spam').click()
   await page.getByTestId('safety.note').fill('Schickt mir ständig Links.')
-  await page.getByTestId('safety.submit').click()
+  await page.getByTestId('safety.reportSheet.action').click()
   await expect(page.getByTestId('safety.thanks')).toBeVisible()
 
   const [row] = await sql<{ reported_id: string; reason: string; note: string | null; conversation_id: string | null }>(
@@ -91,8 +91,8 @@ test('the list of blocked members: "Freigeben" asks first, then she is free agai
   await expect(page.getByTestId('blocked.name')).toHaveText([clara.name, berit.name])
 
   await page.getByTestId('blocked.unblock').nth(1).click()
-  await expect(page.getByTestId('blocked.ask')).toHaveCount(1)
-  await page.getByTestId('blocked.confirm').click()
+  await expect(page.getByTestId('blocked.dialog.text')).toHaveCount(1)
+  await page.getByTestId('blocked.dialog.confirm').click()
   await expect(page.getByTestId('blocked.item')).toHaveCount(1)
   await expect(page.getByTestId('blocked.name')).toHaveText(clara.name)
   await expect.poll(() => blockCount(ida)).toBe(1)

@@ -3,12 +3,15 @@ import { orgaContent as copy } from '~/copy/orga-content'
 import { translateAdminError, type AdminWeekend } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
 
-// The weekend's form (create and edit, SPEC.md §4.6, #24): Titel, Beginn, Ende,
-// Ort under ruled field labels, and for a new one whether it is offered right
-// away (Aktiv). The device checks what is missing and the database's own
-// rules (2–80 characters, the end not before the start) with the data layer's
-// sentences, field by field; the database checks them again and its refusal
-// lands under the field it is about. Saved through `admin.saveWeekend`.
+// The weekend's form (create and edit, SPEC.md §4.6, #24; layout C,
+// docs/design-sketches/orga): Titel, Beginn, Ende (side by side, the dates in
+// mono), Ort as UiFields, and for a new one whether it is offered right away
+// (Aktiv) as a switch row with its caption. The device checks what is missing
+// and the database's own rules (2–80 characters, the end not before the start)
+// with the data layer's sentences, field by field; the database checks them
+// again and its refusal lands under the field it is about. Saved through
+// `admin.saveWeekend`. A new weekend has its one ink button always; an existing
+// one offers "Speichern" only once something differs from what is stored.
 const props = defineProps<{ weekend?: AdminWeekend | null }>()
 const emit = defineEmits<{ saved: [id: string] }>()
 
@@ -24,6 +27,18 @@ type Field = 'title' | 'startsOn' | 'endsOn' | 'location' | 'form'
 const errors = reactive<Partial<Record<Field, string>>>({})
 const busy = ref(false)
 const savedNote = ref(false)
+
+/** An existing weekend's fields differ from what is stored: only then is there something to save. */
+const dirty = computed(() => {
+  const w = props.weekend
+  if (!w) return true
+  return (
+    title.value.trim() !== w.title ||
+    startsOn.value !== w.startsOn ||
+    endsOn.value !== w.endsOn ||
+    location.value.trim() !== w.location
+  )
+})
 
 watch(title, () => delete errors.title)
 watch(location, () => delete errors.location)
@@ -81,7 +96,7 @@ async function submit() {
   <form class="flex flex-col gap-md" novalidate data-testid="weekendForm" @submit.prevent="submit">
     <ErrorBanner v-if="errors.form" data-testid="weekendForm.error">{{ errors.form }}</ErrorBanner>
 
-    <TextField
+    <UiField
       id="weekend-title"
       v-model="title"
       :label="copy.weekends.titleLabel"
@@ -92,20 +107,24 @@ async function submit() {
       autocapitalize="sentences"
       data-testid="weekendForm.title"
     />
-    <div class="grid grid-cols-2 gap-sm">
-      <TextField
+    <div class="grid grid-cols-2 gap-md">
+      <UiField
         id="weekend-start"
         v-model="startsOn"
         type="date"
+        class="orga-date figures"
+        :class="{ 'orga-date-empty': !startsOn }"
         :label="copy.weekends.startLabel"
         :error="errors.startsOn"
         error-testid="weekendForm.startError"
         data-testid="weekendForm.start"
       />
-      <TextField
+      <UiField
         id="weekend-end"
         v-model="endsOn"
         type="date"
+        class="orga-date figures"
+        :class="{ 'orga-date-empty': !endsOn }"
         :min="startsOn || undefined"
         :label="copy.weekends.endLabel"
         :error="errors.endsOn"
@@ -113,7 +132,7 @@ async function submit() {
         data-testid="weekendForm.end"
       />
     </div>
-    <TextField
+    <UiField
       id="weekend-location"
       v-model="location"
       :label="copy.weekends.locationLabel"
@@ -126,19 +145,16 @@ async function submit() {
     />
 
     <!-- Only a new weekend picks it here; an existing one is ended (and restored) below, with a question. -->
-    <div v-if="!weekend" class="flex flex-col gap-xs">
-      <AppCard flush>
-        <label for="weekend-active" class="flex min-h-(--size-row-min) cursor-pointer items-center gap-md px-card py-sm">
-          <span class="flex-1 text-body text-ink">{{ copy.weekends.activeLabel }}</span>
-          <SettingsSwitch id="weekend-active" v-model="isActive" aria-describedby="weekend-active-hint" data-testid="weekendForm.active" />
-        </label>
-      </AppCard>
-      <p id="weekend-active-hint" class="px-xs text-caption text-ink-faint">{{ copy.weekends.activeHint }}</p>
+    <div v-if="!weekend" class="flex flex-col gap-sm">
+      <UiRowGroup>
+        <UiSwitchRow v-model="isActive" :label="copy.weekends.activeLabel" aria-describedby="weekend-active-hint" testid="weekendForm.active" />
+      </UiRowGroup>
+      <p id="weekend-active-hint" class="text-caption text-ink-muted">{{ copy.weekends.activeHint }}</p>
     </div>
 
-    <AppButton type="submit" :busy="busy" data-testid="weekendForm.save">
+    <UiButton v-if="dirty" type="submit" block :aria-busy="busy" :disabled="busy" data-testid="weekendForm.save">
       {{ weekend ? copy.save : copy.weekends.create }}
-    </AppButton>
+    </UiButton>
     <p v-if="savedNote && weekend" class="text-center text-caption text-ink-muted" role="status" data-testid="weekendForm.saved">
       {{ copy.saved }}
     </p>

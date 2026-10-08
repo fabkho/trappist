@@ -173,10 +173,12 @@ watch(
         class="pointer-events-auto rounded-xl bg-surface-raised shadow-float edge-faint"
         data-testid="karte.empty"
       >
-        <ShellEmptyState
-          icon="map"
+        <UiEmptyState
+          screen="karte.alone"
+          compact
           :title="filtered ? copy.empty.filteredTitle : copy.empty.title"
           :text="filtered ? copy.empty.filteredText : copy.empty.text"
+          class="px-md pt-lg"
         />
       </div>
 

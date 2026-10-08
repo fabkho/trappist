@@ -33,9 +33,13 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   vite: {
     plugins: [tailwindcss()],
-    // Pre-bundled up front: otherwise the first visit to /karte in dev stops to
-    // re-optimise it and reloads the page.
-    optimizeDeps: { include: ['maplibre-gl'] },
+    // Pre-bundled up front. Vite finds a dependency when the first page that imports it loads, then
+    // re-optimises and reloads the open pages (a dynamic import of the page meanwhile fails with
+    // "Importing a module script failed"): the first visit to /karte (maplibre-gl), a member sheet
+    // (vaul-vue, thumbhash), the Orga's invite (uqr). The first full `pnpm e2e` of a fresh checkout
+    // hit exactly that in whatever flow was starting at the time (docs/CI.md, "The first e2e run").
+    // Everything the app imports from node_modules belongs in this list.
+    optimizeDeps: { include: ['@supabase/supabase-js', 'maplibre-gl', 'thumbhash', 'uqr', 'vaul-vue'] },
   },
 
   app: {

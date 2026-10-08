@@ -56,14 +56,12 @@ enum Tokens {
         static let avatar4 = SwiftUI.Color(.sRGB, red: 0.8118, green: 0.7725, blue: 0.7216, opacity: 1)
         static let avatar5 = SwiftUI.Color(.sRGB, red: 0.9059, green: 0.7412, blue: 0.6941, opacity: 1)
         static let avatar6 = SwiftUI.Color(.sRGB, red: 0.7882, green: 0.7216, blue: 0.6588, opacity: 1)
-        static let surfaceLowest = SwiftUI.Color(.sRGB, red: 0.9843, green: 0.9765, blue: 0.9608, opacity: 1)
         static let surfaceLow = SwiftUI.Color(.sRGB, red: 0.9216, green: 0.9020, blue: 0.8706, opacity: 1)
         static let surfaceContainer = SwiftUI.Color(.sRGB, red: 0.8902, green: 0.8667, blue: 0.8314, opacity: 1)
         static let surfaceHigh = SwiftUI.Color(.sRGB, red: 0.8588, green: 0.8314, blue: 0.7922, opacity: 1)
         static let outline = SwiftUI.Color(.sRGB, red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.17)
         static let onAccent = SwiftUI.Color(.sRGB, red: 0.9725, green: 0.9608, blue: 0.9373, opacity: 1)
         static let onAccentSoft = SwiftUI.Color(.sRGB, red: 0.1098, green: 0.0980, blue: 0.0824, opacity: 1)
-        static let successSoft = SwiftUI.Color(.sRGB, red: 0.3098, green: 0.4784, blue: 0.2353, opacity: 0.12)
     }
 
     enum Opacity {
@@ -76,8 +74,6 @@ enum Tokens {
         static let chrome: CGFloat = 18
         static let veil: CGFloat = 7
         static let halo: CGFloat = 26
-        static let sm: CGFloat = 8
-        static let md: CGFloat = 12
     }
 
     enum Space {
@@ -98,11 +94,7 @@ enum Tokens {
         static let tabBarDrop: CGFloat = 13
         static let grabber: CGFloat = 5
         static let floatAbove: CGFloat = 16
-        static let screenTablet: CGFloat = 40
         static let card: CGFloat = 16
-        static let inputH: CGFloat = 16
-        static let inputV: CGFloat = 12
-        static let rule: CGFloat = 10
     }
 
     enum Radius {
@@ -117,7 +109,6 @@ enum Tokens {
         static let sheet: CGFloat = 30
         static let pill: CGFloat = 999
         static let bubble: CGFloat = 22
-        static let sheetLarge: CGFloat = 28
     }
 
     enum Size {
@@ -146,10 +137,7 @@ enum Tokens {
         static let rowMin: CGFloat = 56
         static let field: CGFloat = 52
         static let checkbox: CGFloat = 22
-        static let ruleStub: CGFloat = 14
-        static let avatarXs: CGFloat = 24
         static let avatarSm: CGFloat = 32
-        static let avatarMd: CGFloat = 40
         static let avatarLg: CGFloat = 56
         static let avatarXl: CGFloat = 96
     }
@@ -160,7 +148,6 @@ enum Tokens {
         static let focus: CGFloat = 2
         static let icon: CGFloat = 1.5
         static let iconBold: CGFloat = 1.7
-        static let caret: CGFloat = 2
     }
 
     enum FontFamily {
@@ -199,9 +186,8 @@ enum Tokens {
         static let meta = TextStyle(size: 11, lineHeight: 14, tracking: 0, weight: .regular)
         static let eyebrow = TextStyle(size: 10.5, lineHeight: 12, tracking: 1.26, weight: .medium)
         static let display = TextStyle(size: 34, lineHeight: 40, tracking: 0, weight: .regular)
-        static let heading = TextStyle(size: 20, lineHeight: 28, tracking: 0, weight: .regular)
-        static let quote = TextStyle(size: 17, lineHeight: 26, tracking: 0, weight: .regular)
         static let label = TextStyle(size: 15, lineHeight: 20, tracking: 0, weight: .regular)
+        static let heading = TextStyle(size: 20, lineHeight: 28, tracking: 0, weight: .regular)
         static let overline = TextStyle(size: 12, lineHeight: 16, tracking: 0, weight: .regular)
     }
 

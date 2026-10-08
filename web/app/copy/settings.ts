@@ -86,6 +86,7 @@ export const settings = {
     draft: 'Entwurf, noch nicht rechtsverbindlich',
     draftText: 'Dieser Text ist eine Vorlage. Die Angaben in eckigen Klammern werden noch ergänzt.',
     updated: (date: string) => `Stand: ${date}`,
-    close: 'Schließen',
+    /** The legal sheet's one action: it closes it. */
+    done: 'Fertig',
   },
 } as const

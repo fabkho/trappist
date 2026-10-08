@@ -22,23 +22,35 @@ behavior explicit and its layers clean.
 - Authorization lives in the database (RLS), never in the client.
 
 ## UI
-- Mobile only: tab bar, bottom sheets (`vaul-vue`), 44px touch targets, `env(safe-area-inset-*)`.
+- Mobile only: floating tab bar, bottom sheets, 44px touch targets, `env(safe-area-inset-*)`.
   No desktop layouts.
-- Colors, spacing, radii, type: only Tailwind utilities from the generated theme (`bg-surface`,
-  `px-md`, `rounded-pill`, `text-caption`). Never hex values or arbitrary px in components. Tokens come
-  from `design/tokens.json` (`cd design && pnpm tokens`); never edit `tokens.generated.css`.
-- Shared UI (layout C): the `Ui*` components, composables and utilities of `layers/ui` (Libellus'
-  design system as a Nuxt layer). Read `layers/ui/README.md` first: the layer imports nothing from
-  the app, reads tokens only as CSS variables, and every change against Libellus is listed there.
-  Two colour themes (Papier, Blau) on `html[data-theme]` (`utils/theme.ts`); never style per theme
-  in a component.
-- Motion: only the tokens (`--duration-*`, `ease-*` / `--ease-*`, the named exceptions in
-  `--expressive-*`); never a `cubic-bezier()`, a raw `ease-in/out` or a millisecond in a component
-  (`tests/motion.test.ts` checks). Script motion reads them with `durationToken` / `easingToken`
-  (`parseDuration`: the built CSS writes `.25s`). docs/MOTION.md says which one and why.
-- Accessible primitives from Reka UI for dialogs, menus, comboboxes.
-- Every interactive element gets `data-testid="<screen>.<element>"`.
-- Copy is German, "du" form, in one module.
+- **Use the layer.** Shared UI is the `Ui*` components, composables and utilities of `layers/ui`
+  (Libellus' design system as a Nuxt layer): `UiButton`, `UiRow`/`UiRowGroup`, `UiField`,
+  `UiSheet`, `UiConfirm`, `UiEmptyState`, `UiIcon`, … Read `layers/ui/README.md` first: the layer
+  imports nothing from the app, reads tokens only as CSS variables, and every change against
+  Libellus is listed there. Before writing a component, look for the `Ui*` one; a new part goes in
+  the layer only if another app could use it unchanged, otherwise in `app/components/<area>/`.
+  Dialogs are `UiSheet` / `UiConfirm` (the system Back and the keyboard are handled); the member
+  sheet (vaul) is the one exception. No new Reka or vaul usage.
+- **Tokens only.** Colours, spacing, radii, shadows, type: Tailwind utilities from the generated
+  theme (`bg-surface`, `px-md`, `rounded-pill`, `text-caption`, `shadow-float`). Never hex values,
+  arbitrary pixels or raw `rgb()` in components. Tokens come from `design/tokens.json`
+  (`node design/build.mjs`, `--check` in CI); never edit `tokens.generated.css`. A missing value
+  becomes a token. The names the earlier system had (`surface-low`, `outline`, `on-accent`, …) are
+  legacy: new code uses the roles in docs/DESIGN.md.
+- **Two themes** (Papier, the default, and Blau) on `html[data-theme]` (`utils/theme.ts`); only
+  colours differ. Never style per theme in a component.
+- **Motion tokens** (docs/MOTION.md): only `--duration-*`, `ease-*` / `--ease-*` and the named
+  exceptions in `--expressive-*`; never a `cubic-bezier()`, a raw `ease-in/out` or a millisecond in
+  a component (`tests/motion.test.ts` checks). Script motion reads them with `durationToken` /
+  `easingToken` (`parseDuration`: the built CSS writes `.25s`).
+- A package the app imports from `node_modules` goes into `vite.optimizeDeps.include`
+  (`nuxt.config.ts`; `tests/vite-deps.test.ts` checks): a dependency Vite finds late re-optimises
+  mid-run and breaks a page that is loading.
+- Every interactive element gets `data-testid="<screen>.<element>"`. A `Ui*` component names its
+  own (`<testid>.cancel`, `.confirm`, `.action`).
+- Copy is German, "du" form, in one module per area (`app/copy/`). The tab is called "Friends"; the
+  files, store and test ids that still say `inbox` stay as they are.
 
 ## Definition of done for a screen
 1. Works against the local stack on a phone viewport.
@@ -50,6 +62,19 @@ behavior explicit and its layers clean.
    animation, physics, pixel layout, copy, a permutation of a pure decision (that is a unit test) or a refusal
    (that is a rule). A new screen usually joins an existing flow instead of getting its own.
 4. Entry in `docs/parity.md`: states, actions, edge cases, exact error copy, IDs.
+
+### E2E policy
+- `pnpm e2e` is the trimmed suite (47 flows, about a minute) on WebKit with an iPhone viewport; the
+  flows run against `nuxt dev` on a port of their own (`E2E_PORT`, default 4317) and the shared local
+  stack. **Playwright is not in CI** (docs/CI.md); you run it before a pull request that touches a
+  journey.
+- Several checkouts or agents on one stack: give each run its own **`TEST_DOMAIN`**
+  (`TEST_DOMAIN=mine.test pnpm e2e`). A run sweeps its own domain's fixtures before and after, so
+  two runs on the same domain delete each other's members. Never run two e2e runs against the same
+  seed accounts at once (the map and sheet flows sign in the seeded dev account; `host` makes
+  Nina step aside).
+- Tests do not `supabase stop/start` or reset the stack, and never change the seed beyond what a
+  flow puts back.
 
 `e2e/` stays small on purpose (it is the part that costs minutes on every change): before adding a flow, check
 whether one of the existing ones can take one more step. A flow has one `test()` per journey; several
