@@ -204,13 +204,14 @@ Layout, top to bottom:
   "OpenFreeMap · © OpenMapTiles · © OpenStreetMap" (links, `meta` size in `inkMuted` on a small `surface` pill), all
   clear of the safe area. No avatar over the map: Profil is a tab
 Map style (`assets/map/style.json`, derived from OpenFreeMap's Positron): land `surface`, water and rivers
-`mapWater`, state borders `outline` at 50 %, country borders `outline`, roads only from zoom 9 (motorways and
-main roads `surfaceHigh`, minor roads from 12 `surfaceContainer`), place names (cities from 4, towns from 7,
-villages from 10) in Geist, `inkMuted` with a `surface` halo, German names where OSM has them. No POIs, no
-icons, no buildings, no country names, no water names. Colours are design-token names in the file and become the
-tokens' values at runtime (the theme's: Papier or Blau, read when the map is made, and set again paint property
-by paint property when the theme changes under a map on screen, `themedPaint`); the label fonts are the app's
-own Geist files (MapLibre `font-faces`).
+`mapWater`, state borders `hairline`, country borders `hairlineStrong`, roads only from zoom 9 (motorways and
+main roads `mapRoadMajor`, minor roads from 12 `mapRoad`; both opaque tokens, a translucent road would darken
+where tiles overlap), place names (cities from 4, towns from 7, villages from 10) in Geist, `inkFaint` with a
+`surface` halo, German names where OSM has them. No POIs, no icons, no buildings, no country names, no water
+names. The map is quiet on purpose, the faces are the content. Colours are design-token names in the file and
+become the tokens' values at runtime (the theme's: Papier or Blau, read when the map is made, and set again
+paint property by paint property when the theme changes under a map on screen, `themedPaint`); the label
+fonts are the app's own Geist files (MapLibre `font-faces`).
 A place name never lies under a face or a cluster, not even in part: where it would, it is left out, and it comes
 back as soon as the face has moved away (another zoom folds the faces differently, the filter takes it off). On web
 every marker also stands on the map as an invisible 48 px obstacle (a GeoJSON point under a transparent icon in a
@@ -224,8 +225,11 @@ SW 1.5°E 43.5°N – NE 19.5°E 58.5°N; zoom 4.5–13; no rotation, no pitch; 
 `gentle` on the `gentle` curve, Reduce Motion: `standard`; nothing bounces. The tiles fade in over `standard`
 Markers (DESIGN.md §6, MOTION.md):
 - a member: her photo or initials avatar, 40, with a 2pt `surfaceLowest` ring and the card shadow, in a 44 touch
-  target; her own face has the extra `accent` ring and is always drawn on top, never folded into a cluster
-- overlapping faces fold into a cluster: the same 40 circle on `accentSoft` with the count in `body` semibold.
+  target; her own face has the extra `accent` ring and is always drawn on top of what it overlaps
+- overlapping faces fold into a cluster: a 44 disc on `surfaceRaised` with the hairline edge and `shadow-raised`,
+  the count in `figures` (Geist Mono, tabular) `callout` medium in `ink`. Her own face folds like everyone
+  else's; a cluster she is part of carries the `accent` ring inside its disc (`data-me`, the hint "Du bist dabei.
+  Zum Vergrößern tippen.") and is drawn on top, so she still finds herself.
   Folding is recomputed each time the camera comes to rest: on screen, closest pair first, merged at their
   weighted centre, until no two circles are nearer than 64, the pin's 44 plus a 20 margin (`components/map/cluster.ts`); at zoom 13 nothing folds
 - faces that were not on the map a moment ago arrive with Drop (opacity 0→1, 12 down, the avatar spring, a named exception in docs/MOTION.md), staggered
@@ -236,7 +240,7 @@ Actions → result:
 - another member's face → the current route with `?mitglied=<her id>` (replace, no history entry); the tab
   layout's profile sheet answers it and removes the query on close
 - her own face → `/profil`
-- a cluster → the camera flies to its centre and to the first zoom where its members come apart (+½ level, at
+- a cluster (also the one her own face is in) → the camera flies to its centre and to the first zoom where its members come apart (+½ level, at
   least one level deeper, at most 13); they drop in there
 - a weekend chip → only members linked to that weekend, the host (Gastgeberin, `isHost`: she is at every weekend,
   picked or not) and her own face always; "Alle" → everybody. The choice
@@ -270,7 +274,7 @@ tippen."; the chips are toggle buttons (`aria-pressed`) in a group "Nach Wochene
 alert. The list alternative for screen readers: Friends → „Alle Mitglieder“ (DESIGN.md §10, see Friends)
 - the host's marker is announced "Nina Sommer, Gastgeberin, Kassel" (name, the role, the city; M5)
 IDs: `karte.canvas`, `karte.marker` (each other member, `data-member-id`), `karte.markerMe`, `karte.cluster`
-(`data-count`), `karte.filterAll`, `karte.filter` (each weekend, `data-weekend-id`), `karte.locate`,
+(`data-count`, `data-me` when her face is in it), `karte.filterAll`, `karte.filter` (each weekend, `data-weekend-id`), `karte.locate`,
 `karte.empty` (the card of the alone state; its `UiEmptyState` is `karte.alone`: `karte.alone.emptyTitle`, `karte.alone.empty`),
 `karte.error`, `karte.retry`, `karte.attribution`; locked: `locked.karte`, `locked.emptyTitle`, `locked.empty`, `locked.missing`,
 `locked.finish`
@@ -2038,9 +2042,6 @@ Deviations from the prototype (`fabkho/proto-orga`), on purpose:
 What the port left on purpose, for the polish rounds (port plan, "After the port"). None of it is wrong; all of it
 looks like the earlier system more than like layout C:
 
-- **Map's cluster count** (`MapPin`): `accentSoft` with `onAccentSoft` text (ink on Papier, navy on Blau).
-- **Map style** (`assets/map/style.json`, `components/map/style.ts`): roads, borders and towns still use `surfaceHigh`,
-  `surfaceContainer` and `outline`; they are the map's own colours, mapped per theme.
 - **Initials fills.** `initialsAvatar` still returns a `fill` (`avatar1`…`avatar6`, six warm colours, hashed from the id)
   and the tokens exist, but no screen draws them since the map's faces moved to `MemberAvatar` (the owner: layout C has
   no coloured faces). Remove the rule from the data layer, its tests and the tokens when that is final.

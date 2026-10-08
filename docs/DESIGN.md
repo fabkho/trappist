@@ -96,6 +96,7 @@ Screens name the role (`bg-surface`, `text-ink-muted`, `shadow-float`), never th
 | `veil` | paper 55 % | paper 55 % | Over a blurred page behind floating chrome |
 | `cloth1`–`6`, `clothInk` | (themed) | | Generated covers (`UiCover`), picked by title |
 | `mapWater` | `#d9dcd6` | `#d5e2f2` | Water on the map; land is `surface` |
+| `mapRoad`, `mapRoadMajor` | `#eae5dc`, `#e1dbd0` | `#ecf0f7`, `#e1e7f1` | Minor and main roads on the map: opaque steps off the land (a translucent road darkens where tiles overlap) |
 
 A handful of names from the earlier system are still mapped onto this palette for the few
 components that use them (`surfaceLow`, `surfaceHigh`, `surfaceContainer`, `outline`, `onAccent`,
@@ -252,9 +253,12 @@ list alternative to the map.
 ## 8. Map
 
 MapLibre on OpenFreeMap's tiles with a style tuned to the palette: land `surface`, water `mapWater`,
-roads off below zoom 9, labels in `inkMuted` set in Geist, borders `outline`. No POIs. Markers are
-faces only (`MemberAvatar`, 40, a 2 px `surfaceRaised` ring, her own in the accent); a cluster is
-the same circle with the count on `accentSoft`. The map runs edge to edge, up under the status bar.
+roads off below zoom 9 (minor `mapRoad`, main roads and motorways `mapRoadMajor`: quiet steps off the
+land), labels in `inkFaint` set in Geist, country borders `hairlineStrong`, state borders `hairline`.
+No POIs. The map is calm on purpose: the faces are the content. Markers are faces (`MemberAvatar`,
+40, a 2 px `surfaceRaised` ring, her own in the accent); overlapping faces, hers included, fold into a
+cluster: a 44 `surfaceRaised` disc with the hairline edge and `shadow-raised`, the count in mono
+figures in `ink`, and the `accent` ring inside it when her own face is one of its members. The map runs edge to edge, up under the status bar.
 **Filter chips float at the top, over the map, no band**, in one row that scrolls sideways under
 the safe area. Place names never lie under a face or under the chips: they are left out there.
 
