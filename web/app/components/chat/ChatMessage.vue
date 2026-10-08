@@ -6,10 +6,14 @@ import { tick } from '#ui/utils/haptics'
 import { clockTime } from './timeline'
 
 // One message of the thread (docs/DESIGN.md §6 "Chat bubble", docs/MOTION.md
-// "Arrive"). Hers: `surfaceLow` / `ink` on the left; mine: `accent` /
-// `onAccent` on the right; both 78 % wide at most, radius `bubble` with a
-// 4 pt tail corner on the speaker's side. A system line sits centred and quiet,
-// a shared number is the phone card. The time shows on a long press only.
+// "Arrive"). Hers is a raised paper card on the left (`surface-raised`, a
+// hairline edge, `elevation-raised`, `body` in ink); mine is ink with `on-ink`
+// type on the right; both 78 % wide at most, radius `lg`. The corner towards the
+// speaker's side is small (`tail`) on the last message of a run only
+// (`endsRun`, the thread decides), the earlier ones stay round. A photo or GIF
+// is the card's content: the image fills the same shape (hers keeps the
+// hairline over the picture). A system line sits centred and quiet, a shared
+// number is the phone card. The time shows on a long press only.
 //
 // Mine on its way is a touch lighter; held up long enough, "Wird gesendet …"
 // shows under it. Mine that did not go out sends again on a tap: the bubble,
@@ -34,12 +38,14 @@ const props = withDefaults(
     read: boolean
     fresh: boolean
     signed?: boolean
+    /** The last message of a run from the same person: only it has the small corner. */
+    endsRun?: boolean
     /** She may react here (a stored message, not a system line, nobody departed). */
     canReact?: boolean
     reacting?: boolean
     placement?: 'above' | 'below'
   }>(),
-  { signed: false, canReact: false, reacting: false, placement: 'above' },
+  { signed: false, endsRun: true, canReact: false, reacting: false, placement: 'above' },
 )
 const emit = defineEmits<{
   retry: [key: string]
@@ -60,6 +66,8 @@ const mediaStyle = computed(() => {
 const mediaLabel = computed(() =>
   props.item.media?.kind === 'gif' ? chat.media.gif(props.item.mine) : chat.media.photo(props.item.mine),
 )
+// The small corner towards the speaker's side, on the last message of a run.
+const tail = computed(() => (props.endsRun ? (props.item.mine ? 'rounded-br-tail' : 'rounded-bl-tail') : ''))
 const broken = ref(false)
 watch(() => props.item.media?.url, () => (broken.value = false))
 
@@ -253,7 +261,8 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
       <!-- A picture: gone with its sender, or the image (tap: full screen). -->
       <p
         v-else-if="item.kind === 'media' && item.media?.removed"
-        class="rounded-bubble border-(length:--stroke-hairline) border-outline/60 px-md py-sm text-caption text-ink-faint italic"
+        class="rounded-lg bg-fill px-md py-sm text-caption text-ink-faint italic"
+        :class="tail"
         data-testid="chat.mediaRemoved"
       >
         {{ item.media.kind === 'gif' ? chat.media.gifRemoved : chat.media.photoRemoved }}
@@ -261,8 +270,8 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
       <button
         v-else-if="item.kind === 'media' && item.media"
         type="button"
-        class="relative block overflow-hidden rounded-bubble bg-surface-high focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        :class="item.mine ? 'rounded-br-(--spacing-xs)' : 'rounded-bl-(--spacing-xs)'"
+        class="relative block overflow-hidden rounded-lg bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        :class="[tail, item.mine ? '' : 'media-hers shadow-raised']"
         :style="mediaStyle"
         :aria-label="`${mediaLabel}. ${chat.media.open}`"
         data-testid="chat.media"
@@ -286,12 +295,8 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
       </button>
       <p
         v-else
-        class="rounded-bubble px-md py-sm text-body break-words whitespace-pre-wrap"
-        :class="
-          item.mine
-            ? 'rounded-br-(--spacing-xs) bg-accent text-on-ink'
-            : 'rounded-bl-(--spacing-xs) bg-surface-low text-ink'
-        "
+        class="rounded-lg px-inset py-sm text-body break-words whitespace-pre-wrap"
+        :class="[tail, item.mine ? 'bg-ink text-on-ink' : 'edge bg-surface-raised text-ink shadow-raised']"
         data-testid="chat.bubble"
       >
         {{ item.body }}
@@ -387,6 +392,16 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
     -webkit-touch-callout: none;
     user-select: none;
   }
+}
+/* Hers: the card's hairline over the picture too (an inset shadow on the button itself
+   would sit under the image). */
+.media-hers::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong);
+  pointer-events: none;
 }
 .pill {
   height: var(--size-reaction);

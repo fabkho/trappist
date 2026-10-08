@@ -108,6 +108,7 @@ enum Tokens {
         static let xl: CGFloat = 24
         static let sheet: CGFloat = 30
         static let pill: CGFloat = 999
+        static let tail: CGFloat = 6
         static let bubble: CGFloat = 22
     }
 
