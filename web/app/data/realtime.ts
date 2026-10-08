@@ -1,6 +1,6 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js'
 import type { ConnectionState } from './connections'
-import { toMessage, type Message, type MessageRow } from './chat'
+import { isReaction, toMessage, type Message, type MessageRow, type ReactionEmoji } from './chat'
 
 // -------------------------------------------------------------------- types
 
@@ -16,6 +16,9 @@ import { toMessage, type Message, type MessageRow } from './chat'
  *   `conversationId` up to `upTo` (inclusive). From the other member: her
  *   bubbles up to then are read. From herself (another device): her unread
  *   count there drops.
+ * - `message.reaction`: `accountId` put `emoji` on a message in one of her
+ *   conversations (null: took hers back). Both members get it, her own
+ *   included (her other devices). Never pushed.
  * - `inbox.changed`: her connection with `memberId` now reads `state` (as
  *   `createConnections().state()` would say): a new request, an accept (the
  *   conversation exists by then), a withdrawn one. Only sent when her own view
@@ -24,6 +27,7 @@ import { toMessage, type Message, type MessageRow } from './chat'
 export type RealtimeEvent =
   | { type: 'message.new'; message: Message }
   | { type: 'message.read'; conversationId: string; readerId: string; upTo: string; readAt: string }
+  | { type: 'message.reaction'; conversationId: string; messageId: string; accountId: string; emoji: ReactionEmoji | null }
   | { type: 'inbox.changed'; memberId: string; state: ConnectionState }
 
 /**
@@ -67,6 +71,7 @@ export const memberTopic = (memberId: string) => `member:${memberId}`
 
 type ReadPayload = { conversation_id: string; reader_id: string; up_to: string; read_at: string }
 type InboxPayload = { member_id: string; state: ConnectionState }
+type ReactionPayload = { conversation_id: string; message_id: string; account_id: string; emoji: string | null }
 
 /** A broadcast payload as a typed event; null for anything this layer does not know. */
 export function toRealtimeEvent(event: string, payload: unknown): RealtimeEvent | null {
@@ -82,6 +87,17 @@ export function toRealtimeEvent(event: string, payload: unknown): RealtimeEvent 
         readerId: p.reader_id,
         upTo: p.up_to,
         readAt: p.read_at,
+      }
+    }
+    case 'message.reaction': {
+      const p = payload as ReactionPayload
+      if (p.emoji !== null && !isReaction(p.emoji)) return null
+      return {
+        type: 'message.reaction',
+        conversationId: p.conversation_id,
+        messageId: p.message_id,
+        accountId: p.account_id,
+        emoji: p.emoji,
       }
     }
     case 'inbox.changed': {

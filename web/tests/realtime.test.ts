@@ -123,6 +123,25 @@ describe('the member channel', () => {
     expect(read).toMatchObject({ readerId: berit.id, upTo: sent.data!.createdAt })
   })
 
+  it('brings Ida the reaction Berit puts on her message, and its taking back', async () => {
+    const mine = listen(ida)
+    open.push(mine.channel)
+    expect(await mine.channel.ready).toBe(true)
+    await warmUp(mine, berit, conversation)
+
+    const sent = await createChat(ida.client).send(conversation, 'Und, wie fandest du es?', newClientId())
+    await createChat(berit.client).react(sent.data!.id, berit.id, '🔥')
+    const put = await mine.next((e): e is Extract<RealtimeEvent, { type: 'message.reaction' }> =>
+      e.type === 'message.reaction' && e.messageId === sent.data!.id,
+    )
+    expect(put).toEqual({ type: 'message.reaction', conversationId: conversation, messageId: sent.data!.id, accountId: berit.id, emoji: '🔥' })
+    await createChat(berit.client).react(sent.data!.id, berit.id, null)
+    const back = await mine.next((e): e is Extract<RealtimeEvent, { type: 'message.reaction' }> =>
+      e.type === 'message.reaction' && e.messageId === sent.data!.id && e.emoji === null,
+    )
+    expect(back.accountId).toBe(berit.id)
+  })
+
   it('tells Carla she has been asked, and both of them when she accepts', async () => {
     const hers = listen(carla)
     const mine = listen(ida)
@@ -204,6 +223,13 @@ describe('reading a broadcast', () => {
       memberId: 'm',
       state: 'incoming',
     })
+    expect(
+      toRealtimeEvent('message.reaction', { conversation_id: 'c', message_id: 'm', account_id: 'a', emoji: '📚', created_at: 't' }),
+    ).toEqual({ type: 'message.reaction', conversationId: 'c', messageId: 'm', accountId: 'a', emoji: '📚' })
+    expect(toRealtimeEvent('message.reaction', { conversation_id: 'c', message_id: 'm', account_id: 'a', emoji: null })).toMatchObject({
+      emoji: null,
+    })
+    expect(toRealtimeEvent('message.reaction', { conversation_id: 'c', message_id: 'm', account_id: 'a', emoji: '👍' })).toBeNull()
     expect(toRealtimeEvent('something.else', {})).toBeNull()
     expect(toRealtimeEvent('message.new', null)).toBeNull()
   })

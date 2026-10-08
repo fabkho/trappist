@@ -123,6 +123,7 @@ enum Tokens {
         static let buttonSm: CGFloat = 32
         static let row: CGFloat = 48
         static let composer: CGFloat = 52
+        static let reaction: CGFloat = 24
         static let query: CGFloat = 62
         static let menu: CGFloat = 272
         static let `switch`: CGFloat = 40

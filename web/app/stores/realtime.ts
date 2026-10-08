@@ -1,10 +1,11 @@
 import { defineStore } from 'pinia'
 import { subscribeToMember, type ChannelStatus, type MemberChannel, type RealtimeEvent } from '~/data/realtime'
 
-/** The events the store hands on: the channel's three, and `resync` (read the tables again). */
+/** The events the store hands on: the channel's four, and `resync` (read the tables again). */
 export type LiveEvents = {
   'message.new': Extract<RealtimeEvent, { type: 'message.new' }>
   'message.read': Extract<RealtimeEvent, { type: 'message.read' }>
+  'message.reaction': Extract<RealtimeEvent, { type: 'message.reaction' }>
   'inbox.changed': Extract<RealtimeEvent, { type: 'inbox.changed' }>
   /**
    * Something may have been missed (the channel dropped and is back, the app

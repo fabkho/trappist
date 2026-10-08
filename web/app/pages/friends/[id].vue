@@ -4,7 +4,7 @@ import { andSentence, reasonSentence, sentenceParts, matching as matchingCopy } 
 import { member as memberCopy } from '~/copy/member'
 import { safety as safetyCopy } from '~/copy/safety'
 import { timeline, type TimelineRow } from '~/components/chat/timeline'
-import type { GifItem } from '~/data/chat'
+import type { GifItem, ReactionEmoji } from '~/data/chat'
 import { coverFrom, reasonBook, type Reason } from '~/data/matching'
 import type { MemberProfile } from '~/data/members'
 import { useChatStore, type ChatItem } from '~/stores/chat'
@@ -379,6 +379,42 @@ watch(
   },
 )
 
+// ------------------------------------------------------------- reactions
+
+// One reaction bar at a time (ChatMessage draws it over its bubble): opened by
+// a long press, the bubble's „Reagieren“ button or its pill; closed by a pick,
+// a tap anywhere else (the catcher takes that tap, so it opens nothing under
+// it), Escape, or her scrolling the thread (a finger or a wheel; the thread
+// keeping itself at the newest does not count). Not in a conversation that has gone
+// read-only.
+const reactingKey = ref<string | null>(null)
+const placement = ref<'above' | 'below'>('above')
+const canReact = computed(() => view.value === 'ready' && !!store.info && !store.info.departed)
+
+function openReactions(key: string, element: HTMLElement) {
+  // Under the bubble when the bar would run under the top bar.
+  const chrome = document.querySelector('[data-testid="chat.head"]')?.getBoundingClientRect().bottom ?? 0
+  const bar = Number.parseFloat(getComputedStyle(element).getPropertyValue('--size-button-md')) || 40
+  placement.value = element.getBoundingClientRect().top - bar * 1.5 < chrome ? 'below' : 'above'
+  reactingKey.value = key
+}
+function closeReactions() {
+  reactingKey.value = null
+}
+async function react(messageId: string, emoji: ReactionEmoji) {
+  mediaError.value = null
+  if (!(await store.react(messageId, emoji))) mediaError.value = chat.reactions.failed
+}
+watch(id, closeReactions)
+function onReactionKey(event: KeyboardEvent) {
+  if (event.key === 'Escape') closeReactions()
+}
+watch(reactingKey, (key) => {
+  if (key) window.addEventListener('keydown', onReactionKey)
+  else window.removeEventListener('keydown', onReactionKey)
+})
+onBeforeUnmount(() => window.removeEventListener('keydown', onReactionKey))
+
 const viewing = ref<ChatItem | null>(null)
 const viewingLabel = computed(() =>
   viewing.value?.media?.kind === 'gif' ? chat.media.gif(viewing.value.mine) : chat.media.photo(!!viewing.value?.mine),
@@ -398,7 +434,14 @@ const profileLabel = computed(() =>
     :data-status="view"
   >
     <!-- The thread: the whole screen, scrolling under the glass. -->
-    <div ref="scroller" class="list" data-testid="chat.list" @scroll.passive="onScroll">
+    <div
+      ref="scroller"
+      class="list"
+      data-testid="chat.list"
+      @scroll.passive="onScroll"
+      @touchmove.passive="reactingKey && closeReactions()"
+      @wheel.passive="reactingKey && closeReactions()"
+    >
       <div v-if="view === 'loading'" class="loading" role="status" :aria-label="chat.loading" data-testid="chat.loading">
         <!-- The head's placeholder, in the head's own boxes: her face, her name, the mono line.
              The head takes exactly its place, so nothing moves when the chat is there. -->
@@ -487,19 +530,28 @@ const profileLabel = computed(() =>
 
         <template v-for="(row, index) in rows" :key="row.key">
           <li v-if="row.type === 'day'" class="day" data-testid="chat.day">{{ row.label }}</li>
-          <li v-else :class="follows(index) ? 'msg follows' : 'msg'">
+          <li v-else class="msg" :class="{ follows: follows(index), reacting: reactingKey === row.key }">
             <ChatMessage
               :item="itemOf(row)!"
               :read="row.key === store.readKey"
               :fresh="store.fresh.has(row.key)"
               :signed="!follows(index)"
+              :can-react="canReact"
+              :reacting="reactingKey === row.key"
+              :placement="placement"
               @retry="store.retry"
               @open="viewing = $event"
+              @react-open="openReactions"
+              @react-close="closeReactions"
+              @react="react"
             />
           </li>
         </template>
       </ol>
     </div>
+
+    <!-- While a reaction bar is open, a tap anywhere else only closes it. -->
+    <div v-if="reactingKey" class="catcher" aria-hidden="true" data-testid="chat.reactionCatcher" @pointerdown.prevent @click="closeReactions" />
 
     <!-- Libellus' top bar over the page: back, her name once the head is gone, the ⋯. -->
     <div class="veil" aria-hidden="true" />
@@ -630,6 +682,15 @@ const profileLabel = computed(() =>
 }
 .msg {
   padding-top: var(--spacing-sm);
+}
+/* The message whose reaction bar is open stands over the catcher. */
+.msg.reacting {
+  z-index: 21;
+}
+.catcher {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
 }
 .msg.follows {
   padding-top: var(--spacing-xs);

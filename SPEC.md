@@ -123,6 +123,11 @@ for Android. Rules in `ios/AGENTS.md`.
   `chat-media`, readable by the two members of the conversation only (blocks and bans end it). Sent
   optimistically like a text, with retry. Friends: "Foto" / "GIF"; push: "Ida hat dir ein Foto geschickt." /
   "… ein GIF geschickt."
+- **Reactions** on messages (test round 2): a fixed set of six (❤️ 😂 😮 😢 🔥 📚), one per member and
+  message — another replaces hers, the same again takes it back. A long press on a bubble (hers or mine)
+  opens a small bar over it; without a long press, the bubble's „Reagieren“ button (out of sight until
+  focused: VoiceOver, keyboard) or the pill. The pill on the bubble's corner shows the emoji, a 2 when both
+  chose the same. Live to both, never a push.
 - **Share phone number** action inside chat: sends a system message containing your number (one-tap, reversible by not sharing; never auto-shown).
 - Block user (hides them from map, ends chat). Report user (reason → admin).
 
@@ -342,9 +347,16 @@ Row-Level Security (all tables):
   404/410 and marks the event (`push_delivered()`). Old events are swept daily (pg_cron). The export lists her devices
   (added, last confirmed, browser; never address or keys); they go with her account.
 - **Unread** is any message that is not a system line and not hers (anonymised ones count).
+- **Reactions**: `message_reactions (message_id, account_id, emoji, created_at)`, primary key (message, member),
+  `emoji` one of the six. Written by the member herself under RLS (no function): select for the two members
+  of the conversation (`message_reaction_visible` → `conversation_party`), insert/update/delete of her own
+  only while she may write into it and never on a system line (`message_reaction_allowed` →
+  `conversation_partner`: not blocked, not banned, nobody departed); `created_at` is the database's (renewed
+  when the emoji changes). Cascades with the message and with her account; `export_my_data()` lists hers
+  (emoji, the message's conversation and time). A trigger broadcasts each change; no push event.
 - **Realtime**: one private Broadcast channel per member, `member:<id>`, fed by triggers
-  (`realtime.send`): `message.new` (the message row) and `message.read` (conversation, reader, up to)
-  to both members of the conversation, `inbox.changed` (other member, new state) to each member whose
+  (`realtime.send`): `message.new` (the message row), `message.read` (conversation, reader, up to) and
+  `message.reaction` (conversation, message, member, emoji or null) to both members of the conversation, `inbox.changed` (other member, new state) to each member whose
   own view of a connection changed — never to the member whose request was declined. A policy on
   `realtime.messages` lets a member join her own topic only; nobody but the database sends on it.
 - **Date of birth** (M5): `profiles.birth_date` is outside the table's select grant (every other column

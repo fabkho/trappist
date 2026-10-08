@@ -115,6 +115,10 @@ the map read its durations that way until step 3 (`web/tests/motion.test.ts`, `u
   Interruptible: an item reverses from the height it has.
 - **A message arrives.** A new message in the chat rises `sm` and fades in over `standard`; her
   own also grows from 0.96, out of the corner it comes from.
+- **Reactions.** The reaction bar over a bubble rises `xs` and grows from 0.92 out of its side over
+  `standard`, and leaves over `exit` (shrinking a little, fading). A reaction pill on a bubble's corner
+  grows in from 0.6 over `standard` and shrinks away over `exit`. Nothing else in the thread moves for
+  either. Reduce Motion: they are simply there.
 - **Arrive.** What takes a placeholder's place once its data has come fades in and rises the last
   `xs` over `standard` (`arrive`, `useArrival`).
 - **Loading.** Where a screen stands in its final shape while it loads, its placeholders breathe
