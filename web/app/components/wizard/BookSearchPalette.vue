@@ -234,7 +234,9 @@ const paletteStyle = computed(() => ({
         :data-testid="`${testid}Palette`"
         v-on="handlers"
       >
-        <!-- The answers, nearest the query at the bottom (a reversed column). -->
+        <!-- The answers, nearest the query at the bottom (a reversed column). Every row keeps its
+             own height (shrink-0): squeezed to its min-height by a short palette (the keyboard
+             up), a long title's row would spill over the next. The list scrolls instead. -->
         <div class="flex min-h-0 flex-1 flex-col justify-end" data-no-swipe>
           <p v-if="!typedTitle" class="px-lg py-lg text-center text-caption text-ink-faint">{{ copy.books.search.empty }}</p>
           <ul
@@ -250,7 +252,7 @@ const paletteStyle = computed(() => ({
               :id="optionId(0)"
               role="option"
               :aria-selected="active === 0"
-              class="option flex min-h-(--size-row) cursor-pointer items-center gap-ms px-md text-subhead text-ink-muted"
+              class="option flex min-h-(--size-row) shrink-0 cursor-pointer items-center gap-ms px-md text-subhead text-ink-muted"
               :class="active === 0 && 'bg-fill-strong'"
               :data-testid="`${testid}Typed`"
               @mousedown.prevent
@@ -267,7 +269,7 @@ const paletteStyle = computed(() => ({
                 role="option"
                 :aria-selected="active === n + 1"
                 :aria-label="copy.books.search.option(book.title, book.author, book.year)"
-                class="option flex min-h-(--size-row) cursor-pointer items-center gap-ms py-xs pr-xs pl-md transition-opacity duration-(--duration-standard) ease-standard"
+                class="option flex min-h-(--size-row) shrink-0 cursor-pointer items-center gap-ms py-xs pr-xs pl-md transition-opacity duration-(--duration-standard) ease-standard"
                 :class="[active === n + 1 && 'bg-fill-strong', stale && 'opacity-60']"
                 :data-testid="`${testid}Suggestion`"
                 @mousedown.prevent
@@ -292,13 +294,13 @@ const paletteStyle = computed(() => ({
                   </span>
                 </span>
               </li>
-              <li class="px-md pt-lg pb-xs text-center text-footnote text-ink-faint" role="presentation">
+              <li class="shrink-0 px-md pt-lg pb-xs text-center text-footnote text-ink-faint" role="presentation">
                 {{ copy.books.search.hint }}
               </li>
             </template>
             <!-- Asking, before the first answer: Libellus' waiting rows. -->
             <template v-else-if="searching">
-              <li v-for="n in 3" :key="`wait-${n}`" class="flex items-center gap-ms px-md py-xs" role="presentation" :data-testid="`${testid}Searching`">
+              <li v-for="n in 3" :key="`wait-${n}`" class="flex shrink-0 items-center gap-ms px-md py-xs" role="presentation" :data-testid="`${testid}Searching`">
                 <UiSkeleton class="aspect-2/3 w-(--size-cover-sm) rounded-cover" :wave="n - 1" />
                 <span class="flex flex-1 flex-col gap-sm">
                   <UiSkeleton class="h-ms w-3/5 rounded-pill" :wave="n - 1" />
@@ -308,7 +310,7 @@ const paletteStyle = computed(() => ({
             </template>
             <li
               v-else-if="answered !== null"
-              class="px-md pt-md pb-xs text-center text-footnote text-ink-faint"
+              class="shrink-0 px-md pt-md pb-xs text-center text-footnote text-ink-faint"
               role="presentation"
               :data-testid="`${testid}None`"
             >

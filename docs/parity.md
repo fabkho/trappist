@@ -1523,7 +1523,8 @@ the chosen one · "Abbrechen", a tap on the page behind, a swipe down on the pal
 nothing changed.
 Motion (docs/MOTION.md, Sheet): the palette rises `lg` and fades in over `sheet` with the veil; both leave over
 `sheetExit`; it rides up and down with the keyboard on the keyboard's curve and follows a drag 1:1. Reduce Motion:
-at once.
+at once. Every row keeps its height when the palette is short (keyboard up): the list scrolls, a long title never
+spills over the next row.
 Saving: title (≤ 120) and author (≤ 80) as they stand, `setBooks`/`saveMore`. A picked suggestion hands its cover to
 the data layer (`BookRow.coverSource` → `BookInput.coverSource`, = `BookSuggestion.cover`; typed text or a ✕ lets it
 go): `setBooks` has the function keep our own copy once (`{store}` → a path in the bucket `covers`) and saves the
