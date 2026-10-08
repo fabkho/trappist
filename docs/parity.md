@@ -190,7 +190,7 @@ Layout, top to bottom:
 - the filter chips floating over the map under the notch (no band, no hairline): one row that scrolls
   sideways from edge to edge, the first chip inset by the screen margin ("Alle", then the active weekends: hers
   first, then the others, each newest first; for the host, who is at all of them, simply newest first). Each chip a
-  glass pill (Libellus' floating chrome: `glass`, hairline edge, the float shadow), `subhead` in `inkMuted` at rest,
+  glass pill (Libellus' floating chrome: `glass`, hairline edge; no shadow, veil or gradient under the row), `subhead` in `inkMuted` at rest,
   the strong fill over the glass and `ink` selected, 44 high; exactly one is selected.
   Only the chips take touches; between them the map is under the finger
 - the map edge to edge behind everything, up under the status bar (MapLibre GL JS, OpenFreeMap's vector tiles,
@@ -212,7 +212,7 @@ back as soon as the face has moved away (another zoom folds the faces differentl
 every marker also stands on the map as an invisible 48 px obstacle (a GeoJSON point under a transparent icon in a
 symbol layer above the place names, `icon-allow-overlap` true, `icon-ignore-placement` false; moved whenever the
 faces are refolded or filtered, `components/map/obstacles.ts`), so MapLibre's own label placement makes way. Nor
-does a name lie under the floating chips: the strip they take at the top (with the room for their shadow) is
+does a name lie under the floating chips: the strip they take at the top is
 covered by a grid of the same obstacles, carried back under it on every frame the map moves
 Camera: opens fitting Germany between the band and the controls above the tab bar (or where she left it this
 session); whatever floats over the map is kept clear of every camera move; bounds
@@ -223,7 +223,7 @@ Markers (DESIGN.md §6, MOTION.md):
   target; her own face has the extra `accent` ring and is always drawn on top, never folded into a cluster
 - overlapping faces fold into a cluster: the same 40 circle on `accentSoft` with the count in `body` semibold.
   Folding is recomputed each time the camera comes to rest: on screen, closest pair first, merged at their
-  weighted centre, until no two circles are nearer than 48 (`components/map/cluster.ts`); at zoom 13 nothing folds
+  weighted centre, until no two circles are nearer than 64, the pin's 44 plus a 20 margin (`components/map/cluster.ts`); at zoom 13 nothing folds
 - faces that were not on the map a moment ago arrive with Drop (opacity 0→1, 12 down, the avatar spring, a named exception in docs/MOTION.md), staggered
   40 ms apart from the centre of the map outwards, at most 15; the rest appear at once. The first faces of the
   session drop in, a return to the tab just shows them. Reduce Motion: a `standard` fade, no fall, no stagger
