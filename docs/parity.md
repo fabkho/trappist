@@ -426,6 +426,16 @@ conversations, who she might like, and everybody as a list; and the dot on the t
 The chat itself is `/friends/<conversationId>` (its own entry). Layout C: Libellus' Home.
 States: locked · loading (skeleton: a card and three rows on the `wave`) · error · empty · content (any mix of
 incoming requests, requests she sent, conversations)
+Preload and stale-while-revalidate: Friends is read **before** she taps the tab. Once her profile is complete the tabs
+shell waits for an idle moment (`requestIdleCallback`, 2 s at most; a 500 ms timer where there is none, i.e. Safari) and
+then reads the inbox, „Vielleicht passt ihr zusammen“, what connects her with the first request, and — the one
+extra thread that is cheap — the newest conversation for the chat (its head, the newest page, the reactions, the
+companion's profile and `shared_with`; nothing is marked read). Opening the tab then shows the data at once; every
+later visit shows what the store holds and reads again quietly, updating in place. The skeleton shows only on a true
+first load: nothing yet (`idle`/`loading` with no row) because she was faster than the read, or the first read failed.
+A read that is already on its way is waited for, not started twice. An empty Friends that was read is the empty state,
+never the skeleton. The store belongs to one member: another member on the device starts from nothing. Live events
+(`applyEvent`) patch the preloaded store as before, so the unread tally and the tab dot stay right.
 Layout, top to bottom: the head (`bar-top`): the date in mono as an eyebrow ("Mittwoch · 7. Okt.", Berlin time) over
 the greeting in `title` ("Guten Morgen" before 11, "Guten Tag" before 18, "Guten Abend", "Gute Nacht" before 5, with
 her first name: "Guten Abend, Dev"); it changes with the clock while the screen is open. Then (content):
@@ -547,6 +557,9 @@ Purpose: one conversation between two connected members, live (#16, spec 4.4). O
 States: loading (the head's placeholder — her face, her name, the mono line, in the head's own boxes — and three
 bubble blocks, on the loading wave) · thread · unavailable · could not be loaded · offline (a line under
 the head, on top of any of them)
+Cached threads: a conversation the store holds (opened before this session, or the newest one, which Friends' preload
+warms: `chat.warm`) opens straight on `ready` with the head, her profile data and the last messages, and catches up
+quietly (`messagesSince`, the newest page, the reactions). The placeholder is only for a conversation that was never read.
 Frame: the thread fills the screen and scrolls under the chrome. At the top, round glass buttons (`UiRoundButton`)
 over a veil of the room colour under the status bar: back on the left (→ `/friends`, up to the parent, never back
 through history; "Zurück zu Friends") and the ⋯ on the right (block, report; not with a member who left). Once the

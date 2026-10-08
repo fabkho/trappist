@@ -40,19 +40,28 @@ const session = useSessionStore()
 const memberId = computed(() => session.user?.id ?? profile.profile?.id ?? null)
 const showDot = computed(() => !locked.value && inbox.hasNews)
 
+// Friends itself is read as soon as the browser is idle (usePreloadFriends), so
+// the tab opens on its data instead of skeletons.
+const preload = usePreloadFriends()
 let stopFollowing: (() => void) | null = null
 watch(
-  [memberId, locked],
-  ([id, isLocked]) => {
+  [memberId, locked, () => profile.isComplete],
+  ([id, isLocked, complete]) => {
     stopFollowing?.()
     stopFollowing = null
+    preload.cancel()
     if (id && !isLocked) {
       stopFollowing = inbox.follow(id, () => route.path === '/friends', { poll: false })
+      // Only once her profile is known to be finished: before that Friends is the locked state.
+      if (complete) preload.schedule(id)
     }
   },
   { immediate: true },
 )
-onBeforeUnmount(() => stopFollowing?.())
+onBeforeUnmount(() => {
+  stopFollowing?.()
+  preload.cancel()
+})
 
 // Live: the member's channel (stores/realtime.ts) patches the inbox as messages,
 // reads and requests happen, and a resync after a drop reads it again.
