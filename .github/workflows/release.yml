@@ -86,7 +86,7 @@ jobs:
   # run on the release pull request — a pull request release-please opens with the run's
   # own GITHUB_TOKEN starts no workflow — so this run, the push of that pull request's
   # merge, is the first place they can run at all (docs/CI.md, "Playwright runs on a
-  # release"). About 8 billed minutes, once per release, against 3 for every pull
+  # release"). About 9 billed minutes, once per release, against 3 for every pull
   # request, which is why they are here and not there.
   flows:
     name: user flows (Playwright)

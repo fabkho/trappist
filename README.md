@@ -401,7 +401,7 @@ they are written for the owner and the agents (commit subjects are English, memb
    Release-please rewrites it on every merge, so a hand edit to its branch lasts only until the next one.
 3. The push of that merge runs the workflow again. Its first job tags `vX.Y.Z` and creates the GitHub
    release. Then, in the same run, **`flows`** runs the 47 Playwright flows against a local Supabase
-   stack (about 8 minutes): red, and the release stops there, with nothing deployed. Then **`deploy`**, in
+   stack (about 9 minutes): red, and the release stops there, with nothing deployed. Then **`deploy`**, in
    the GitHub environment `production`:
    1. checks that the tag is on `main` and that `production` only moves forward;
    2. links the hosted project (`SUPABASE_PROJECT_REF`), prints `supabase db push --linked --include-all
