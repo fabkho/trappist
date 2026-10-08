@@ -113,16 +113,57 @@ Measured on the job's first run (37752443208, 8 Oct 2026, `ubuntu-24.04`, the st
 | The job, billed | **9 min** |
 
 The flows take about twice what they take on a laptop's many cores, and `check`'s 3-minute budget is what
-keeps them off pull requests. **One flow failed on that run**: `sheet.spec.ts`'s `member.sheet` settled at
-`data-detent="large"` where the flow wants `medium` — 45 passed, 1 failed, and `deploy` was skipped, which
-is the gate doing its job. `web/playwright.config.ts` sets no `retries`, so a flake like that fails the run
-outright: `retries: process.env.CI ? 1 : 0` is the usual guard, and this flow is the one to look at first.
+**The first three runs of this job each failed on the same single flow**, and each one skipped `deploy`: the
+flow that drags the sheet (`sheet.spec.ts`, "a finger takes the sheet up to large, down to medium and away")
+was left at `data-detent="large"` where it wants `medium` — with `vaul-dragging` still on the sheet, which is
+the state Vaul holds *while* a finger drags, and green on a laptop 49 of 49 the same day. Not the runner's
+speed: a slower drag is not what it takes (a run under sixteen busy loops on an eighteen-core laptop
+reproduces nothing). WebKit on Linux turns that second drag into a **native** one — the flow's first drag
+crosses her head, which selects her name and the line under it (65 characters, `selectstart`), and the second
+drag on the grabber drags that selection. A platform drag takes the pointer sequence away with it: no
+`pointermove`, no `pointerup`, so Vaul never sees the release, never takes `vaul-dragging` off, and no detent
+follows. Forty lines of plain HTML in `mcr.microsoft.com/playwright` show all of it.
+
+The fix is in the sheet, since a member could have hit it: nothing in it is text to select (`user-select:
+none`, as the chat's bubbles and every `UiButton` already do) and no native drag starts while it is open
+(`MemberSheet.vue`, `noNativeDrag` — that second part is also what covers a selection the page was left with
+somewhere else, which a drag across the dim makes out of the map's labels). The flow stops writing the
+distance between the detents down and reads it off the sheet (`--detent-medium`, `--detent-large`: 330 px was
+the height on a laptop, not on the runner), takes a pointer move every 12 px rather than one leap, and waits
+for `vaul-dragging` to be gone after every drag — a drag that does not end now says so, instead of looking
+like a detent that was asserted too early.
+
+`web/playwright.config.ts` carries the guard this file suggested: `retries: process.env.CI ? 1 : 0`. A safety
+net under the gate, not the fix — the gate reports a flake instead of holding the release, and locally a
+retry would only hide the same thing from the person who can look at it.
 
 A `workflow_dispatch` run with `migrations` on runs the flows again (a retry); one with `migrations` off —
 the rollback path — skips them, so an emergency rollback is never held up by a flow failing on an older
-release. Knowingly, that is also the path that deploys a tag whose flows flaked. Run `pnpm e2e` by hand
-before merging a change to a critical journey all the same: this gate finds it on the next release, not on
-the pull request.
+release. Knowingly, that is also the path that deploys a tag whose flows flaked.
+
+### The same flows on a branch
+
+`release.yml` can only run the flows against what is already on `main` (a tag), so a flow that fails there is
+found on a release, with the deploy stopped — three times in a row, above, which is what `ci.yml`'s `flows` job
+is for. It runs by hand on any branch, with the same stack, the same WebKit and the same `pnpm e2e` as the
+gate:
+
+```sh
+gh workflow run CI --ref <branch> -f flows=true
+gh workflow run CI --ref <branch> -f flows=true -f flows_args='--project dev-account-sheet --repeat-each 5'
+gh workflow run CI --ref <branch> -f flows=true -f flows_trace=true
+```
+
+`flows_args` is handed to Playwright as it stands (through the environment, not into the script), so a whole
+project or a repeat is one run rather than a dispatch each — mind `globalTimeout`: the full suite at
+`--repeat-each 2` is about the 15 minutes it allows. `flows_trace` records a trace of what failed (`pnpm exec
+playwright show-trace <file>` in `web/test-results`; the whole `web/test-results` is uploaded either way, seven
+days). A push and a pull request run no part of it: the same ~9 billed minutes as the gate, which is why the
+owner keeps them off checks.
+This job is also where a flow that only fails in CI gets reproduced and fixed before a release pays for it
+twice: the browser there is WebKit on Linux, not WebKit on macOS, and the runner has two cores where a laptop
+has eighteen (the sheet flow, above, failed on every release run until it was fixed). Run `pnpm e2e` by hand
+(the first paragraph of this section) before merging a change to a critical journey all the same.
 
 ### The first e2e run of a checkout
 
