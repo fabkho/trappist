@@ -124,7 +124,6 @@ test('a new member walks every step and her profile is complete', async ({ page 
   // 4 Top 3: one book is enough.
   await step(page, 'top')
   await enterBook(page, 'wizardTop.title', 0, 'Die Unendlichkeit in einer Stunde')
-  await page.getByTestId('wizardTop.author').first().fill('Judith Schalansky')
   await page.getByTestId('wizard.next').click()
 
   // 5 Nicht meins: optional, but she has one.
@@ -150,7 +149,6 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await page.getByTestId('wizardMore.screen').nth(0).fill('Fleabag')
   await page.getByTestId('wizardMore.screen').nth(1).fill('Arcane')
   await enterBook(page, 'wizardMore.sub.title', 0, 'Krieg und Frieden')
-  await page.getByTestId('wizardMore.sub.author').first().fill('Leo Tolstoi')
   await page.getByTestId('wizardMore.language.mixed').click()
   await expect(page.getByTestId('wizardMore.language.mixed')).toHaveAttribute('aria-checked', 'true')
   await page.getByTestId('wizardMore.drink.matcha').click()

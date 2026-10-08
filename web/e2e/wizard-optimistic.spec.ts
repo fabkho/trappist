@@ -50,7 +50,6 @@ test('offline during steps 2 to 4: she goes on, and it all arrives once she is b
   await page.getByTestId('wizard.next').click()
   await step(page, 'top')
   await enterBook(page, 'wizardTop.title', 0, 'Die Wellen')
-  await page.getByTestId('wizardTop.author').first().fill('Virginia Woolf')
   await page.getByTestId('wizard.next').click()
   await step(page, 'hate')
 

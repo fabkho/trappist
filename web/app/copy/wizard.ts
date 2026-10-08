@@ -126,9 +126,9 @@ export const wizardCopy = {
     topLabel: 'Lieblingsbücher',
     hateLabel: 'Nicht meins',
     title: 'Titel',
-    author: 'Autorin oder Autor (optional)',
     titleLabel: (index: number) => `Buch ${index}, Titel`,
-    authorLabel: (index: number) => `Buch ${index}, Autorin oder Autor`,
+    /** The author of a picked book, as the place names it. */
+    by: (author: string) => `von ${author}`,
     topMissing: 'Trag mindestens ein Lieblingsbuch ein.',
     /** The book search, a palette over the page (BookSearchPalette.vue). */
     /** A filled book's way out of the list (the ✕ in its box). */

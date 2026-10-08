@@ -7,7 +7,8 @@ import { landscapePng } from './support/wizard'
 /**
  * The book search in every book list (docs/parity.md, "Buchsuche"): a tap on a
  * place opens the search palette; typing a title brings suggestions (cover,
- * title, author, year) above the query; picking one fills title and author;
+ * title, author, year) above the query; picking one fills title and author (there is no
+ * author field: the place shows it);
  * anything else is taken as typed. The function
  * `books` is stubbed in the browser (its real sources never answer a test: the
  * function itself is tested against a stub in web/tests/books.test.ts); the
@@ -79,8 +80,9 @@ test('Profil bearbeiten: the same search in Top 3 and in the SuB-Leichen; nothin
   await expect(option).toHaveAttribute('aria-label', 'Piranesi, von Susanna Clarke, 2020')
   await option.click()
   await expect(page.getByTestId('wizardTop.titlePalette')).toHaveCount(0)
-  await expect(second).toHaveText('Piranesi')
-  await expect(page.getByTestId('wizardTop.author').nth(1)).toHaveValue('Susanna Clarke')
+  // The place shows the book and its author; there is no author field to type in.
+  await expect(second).toContainText('Piranesi')
+  await expect(second.getByTestId('wizardTop.author')).toHaveText('Susanna Clarke')
   // Free text in the third place: the search offers nothing, Return takes it as typed.
   await page.getByTestId('wizardTop.title').nth(2).click()
   await query.pressSequentially('Tagebuch 1998', { delay: 15 })
@@ -105,8 +107,8 @@ test('Profil bearbeiten: the same search in Top 3 and in the SuB-Leichen; nothin
   await page.getByTestId('wizardMore.sub.titleQuery').pressSequentially('I am Leg', { delay: 30 })
   await expect(page.getByTestId('wizardMore.sub.titleSuggestion')).toHaveCount(3)
   await page.getByTestId('wizardMore.sub.titleSuggestion').first().click()
-  await expect(sub).toHaveText('I Am Legend')
-  await expect(page.getByTestId('wizardMore.sub.author').first()).toHaveValue('Richard Matheson')
+  await expect(sub).toContainText('I Am Legend')
+  await expect(sub.getByTestId('wizardMore.sub.author')).toHaveText('Richard Matheson')
   await page.getByTestId('wizard.next').click()
   await expect(page).toHaveURL(/\/profil$/)
   await expect.poll(() => storedBooks(member.id, 'sub')).toEqual([{ title: 'I Am Legend', author: 'Richard Matheson' }])

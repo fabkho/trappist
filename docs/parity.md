@@ -1471,18 +1471,23 @@ line), `web/e2e/invite-weekends.spec.ts`
 
 ### Step 4 · Top 3 and Step 5 · Nicht meins  (web: `app/components/wizard/StepBooks.vue`)
 Purpose: three favourite books (≥ 1) and up to three she could not stand (optional) (spec 4.2 fields 6, 7).
-States: three places, each a quiet box (`fill`, hairline edge, the accent ring while one of its parts has the focus,
-the error ring on the first while none is given): the cover (the picked suggestion's or the one kept, else the
-generated cloth; a numbered dashed outline while empty), the title in the serif (`callout`; "Titel" in `inkFaint`
-while empty), a ✕ to empty the place, a hairline, the author field ("Autorin oder Autor (optional)", ≤ 80). The
-title is not typed in the box: a tap opens the search palette (see "Buchsuche"). The group's name ("Lieblingsbücher"
+States: three places, each a quiet box (`fill`, hairline edge, the error ring on the first while none is given): the
+cover (the picked suggestion's or the one kept, else the generated cloth; a numbered dashed outline while empty), the
+title in the serif (`callout`, two lines at most; "Titel" in `inkFaint` while empty), the author under it (`subhead`,
+`inkMuted`, one line; only from a picked suggestion), a ✕ to empty the place. There is no author field (the owner's
+test round 2): a book found keeps its author, a title taken as typed is saved alone. Nothing is typed in the box: a
+tap opens the search palette (see "Buchsuche"). The place's button is named "Buch <n>, Titel: <Titel>, von <Autor>".
+Focus comes back to the place when the palette closes; after a tap without its focus ring (the ring is for the
+keyboard: Return in the palette, or the next key, shows it). The group's name ("Lieblingsbücher"
 / "Nicht meins") is only for screen readers: the step's title says it.
 Actions → result: ✕ → title, author and cover go, the place is empty. "Weiter" → `setBooks(kind, rows)` queued: rows without a title are left out, the order is kept,
 the list replaces the old one. "Nicht meins" can be skipped.
 Edge cases (exact copy): no top book: "Trag mindestens ein Lieblingsbuch ein." (wizard, under the first book,
-which turns red) · lengths: "Jedes Buch braucht einen Titel mit höchstens 120 Zeichen." / "Der Name der
-Autorin oder des Autors darf höchstens 80 Zeichen lang sein." (device first, the database's sentences)
-IDs: `wizardTop.title` (the place's button), `wizardTop.remove`, `wizardTop.author`, `wizardTop.booksError`,
+which turns red) · lengths: "Jedes Buch braucht einen Titel mit höchstens 120 Zeichen." (device first, the database's
+sentence; a suggestion's author is cut to 80, so "Der Name der Autorin oder des Autors darf höchstens 80 Zeichen lang
+sein." is the database's only)
+IDs: `wizardTop.title` (the place's button), `wizardTop.remove`, `wizardTop.author` (the author's line in the
+button), `wizardTop.booksError`,
 `wizardTop.error`; `wizardHate.*` alike
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -1516,9 +1521,9 @@ Edition)") dropped, the first author (Apple's translators dropped; two Open Libr
 "A u. a."), the earliest year any source knows, Apple's cover before Open Library's. Ranked like Libellus: exact
 title, title and author, title start, words; summaries, study guides and calendars last. Any failure is an empty
 list: the palette never shows an error.
-Actions → result: tap a suggestion → title and author filled (an unknown author leaves hers), its cover goes with
+Actions → result: tap a suggestion → title and author filled (an unknown author leaves none), its cover goes with
 the book, the palette closes, the step's error cleared · „… so eintragen“ or Return without a chosen row → the
-title as typed (no cover), closed · Arrow Up/Down move through the rows (up goes away from the field), Return takes
+title as typed (no author, no cover), closed · Arrow Up/Down move through the rows (up goes away from the field), Return takes
 the chosen one · "Abbrechen", a tap on the page behind, a swipe down on the palette, Escape or the system Back → closed,
 nothing changed.
 Motion (docs/MOTION.md, Sheet): the palette rises `lg` and fades in over `sheet` with the veil; both leave over
@@ -1559,8 +1564,7 @@ Primary "Fertig", tertiary "Überspringen".
 Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
 - "Top 3 Serien & Filme": three fields in one quiet box, the titles in the serif, placeholder "Serie oder Film",
   ≤ 120 each (one list for both)
-- "SuB-Leichen", hint "Bücher, die zu lange ungelesen rumliegen.": three rows of title + "Autorin oder Autor
-  (optional)", exactly like Top 3 / Nicht meins (`BookRowsInput`, shared by every book list, with the book search,
+- "SuB-Leichen", hint "Bücher, die zu lange ungelesen rumliegen.": three book places, exactly like Top 3 / Nicht meins (`BookRowsInput`, shared by every book list, with the book search,
   see "Buchsuche"; stored as `books` kind `sub`)
 - "Lesesprache": pills Deutsch · Englisch · Gemischt (`UiPill` `radio`), a radio group (`aria-checked`); a tap on
   the chosen one clears it

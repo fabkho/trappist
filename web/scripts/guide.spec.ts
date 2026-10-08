@@ -170,11 +170,8 @@ test.describe('Anleitung', () => {
     // 7 — Top 3.
     await expect(page.locator('[data-testid="wizard.content"][data-step="top"]')).toBeVisible()
     // A title is entered in the book search's palette (taken as typed here: the function `books` is not served).
-    const topAuthors = page.getByTestId('wizardTop.author')
     await enterBook(page, 'wizardTop.title', 0, 'Middlemarch')
-    await topAuthors.nth(0).fill('George Eliot')
     await enterBook(page, 'wizardTop.title', 1, 'Die Wand')
-    await topAuthors.nth(1).fill('Marlen Haushofer')
     await shot(page, '08-top-3')
     await page.getByTestId('wizard.next').click()
 
@@ -197,7 +194,6 @@ test.describe('Anleitung', () => {
     await expect(page.locator('[data-testid="wizard.content"][data-step="more"]')).toBeVisible()
     await page.getByTestId('wizardMore.screen').first().fill('Gilmore Girls')
     await enterBook(page, 'wizardMore.sub.title', 0, 'Krieg und Frieden')
-    await page.getByTestId('wizardMore.sub.author').first().fill('Lew Tolstoi')
     await page.getByTestId('wizardMore.language.de').click()
     await page.getByTestId('wizardMore.drink.tee').click()
     await page.getByTestId('wizardMore.emojis').fill('📚🌲☕')

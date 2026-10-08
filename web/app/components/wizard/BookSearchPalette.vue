@@ -32,7 +32,8 @@ const props = defineProps<{
   testid: string
 }>()
 const open = defineModel<boolean>('open', { required: true })
-const emit = defineEmits<{ pick: [book: BookSuggestion]; typed: [title: string] }>()
+/** `how.keyboard`: chosen with Return (the place it goes back to keeps its focus ring), not tapped. */
+const emit = defineEmits<{ pick: [book: BookSuggestion, how: { keyboard: boolean }]; typed: [title: string, how: { keyboard: boolean }] }>()
 
 const wizard = useWizardStore()
 const id = useId()
@@ -112,20 +113,20 @@ async function loadCover(url: string | null) {
   if (got) covers.value = { ...covers.value, [url]: got }
 }
 
-function pick(book: BookSuggestion) {
-  emit('pick', book)
+function pick(book: BookSuggestion, keyboard = false) {
+  emit('pick', book, { keyboard })
   close()
 }
 
-function takeTyped() {
+function takeTyped(keyboard = false) {
   if (!typedTitle.value) return
-  emit('typed', typedTitle.value)
+  emit('typed', typedTitle.value, { keyboard })
   close()
 }
 
 function choose(n: number) {
-  if (n === 0) takeTyped()
-  else if (results.value[n - 1]) pick(results.value[n - 1]!)
+  if (n === 0) takeTyped(true)
+  else if (results.value[n - 1]) pick(results.value[n - 1]!, true)
 }
 
 // The options stand above the query, the nearest first: up goes to the next one, down back.
@@ -144,7 +145,7 @@ function onKeydown(event: KeyboardEvent) {
   } else if (event.key === 'Enter') {
     event.preventDefault()
     if (active.value >= 0) choose(active.value)
-    else takeTyped()
+    else takeTyped(true)
   }
 }
 
@@ -256,7 +257,7 @@ const paletteStyle = computed(() => ({
               :class="active === 0 && 'bg-fill-strong'"
               :data-testid="`${testid}Typed`"
               @mousedown.prevent
-              @click="takeTyped"
+              @click="takeTyped()"
             >
               <UiIcon name="pencil" :size="16" class="shrink-0 text-ink-faint" />
               <span class="min-w-0 truncate">{{ copy.books.search.typed(typedTitle) }}</span>
