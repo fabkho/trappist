@@ -892,9 +892,10 @@ Content, in order (parts are left out when there is nothing in them):
   cover as soon as our server has kept it (until then the suggestion's cover where the palette had loaded it).
 - "Serien & Filme" (after the books): a shelf of posters (`coverMd`, the stored poster or the cloth), the title under each.
 - Konto (eyebrow, then one group of rows): "Bearbeiten" (pencil, chevron; complete members only) → `/profil/bearbeiten`;
-  "Einstellungen" (gear, chevron) → `/profil/einstellungen`; "Blaues Theme" (drop, a switch row): on is the Blau theme,
-  off is Papier (the default). The theme is a setting of this device (local storage `bookretreats.theme`, never the
-  database, kept through sign-out), switches at once without a reload, and is on the page before the first paint on
+  "Einstellungen" (gear, chevron) → `/profil/einstellungen`; "Papier-Theme" (drop, a switch row): on is Papier,
+  Libellus' light room; off is Blau, Bookretreats' own colours and the default. The theme is a setting of this
+  device (local storage `bookretreats.theme`, never the database, kept through sign-out), switches at once without
+  a reload, and is on the page before the first paint on
   the next start. Only colours change, never layout.
 Edge cases: no name yet → "Dein Name fehlt noch"; no photo → initials; profile fails to load → "Dein Profil konnte nicht geladen
 werden. Bitte versuch es noch einmal." with "Erneut laden"

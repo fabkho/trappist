@@ -1,18 +1,24 @@
 /**
- * The colour theme (docs/DESIGN.md §2, port-plan step 2): Papier, Libellus'
- * light room and the default, or Blau, Bookretreats' own palette. Only colours
- * change between them, never layout. Framework-free, so Vitest pins it in plain
- * Node and a native port copies it line for line (after Libellus' utils/theme.ts).
+ * The colour theme (docs/DESIGN.md §2, port-plan step 2): Blau, Bookretreats' own
+ * palette and the default (the owner, 2026-10-08), or Papier, Libellus' light
+ * room. Only colours change between them, never layout. Framework-free, so Vitest
+ * pins it in plain Node and a native port copies it line for line (after
+ * Libellus' utils/theme.ts).
  *
  * The theme is a setting of this device, not of the member: it lives in local
  * storage, never in Supabase, and outside the `trappist.` prefix that deleting
  * the account clears, so the way in keeps the theme she chose.
  */
 
-/** The themes design/tokens.json defines, the default first (design/build.mjs `THEMES`). */
+/** The themes design/tokens.json defines, in its own order (design/build.mjs `THEMES`). */
 export const THEMES = ['papier', 'blau'] as const
 export type Theme = (typeof THEMES)[number]
-export const DEFAULT_THEME: Theme = 'papier'
+/**
+ * The one a member sees who never chose one — the switch in Mein Profil changes it
+ * — and the theme a page without `data-theme` and the parked iOS app take
+ * (design/build.mjs `DEFAULT_THEME`).
+ */
+export const DEFAULT_THEME: Theme = 'blau'
 
 /** The local-storage key. */
 export const THEME_KEY = 'bookretreats.theme'

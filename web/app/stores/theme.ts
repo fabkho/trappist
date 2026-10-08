@@ -1,9 +1,11 @@
 import { defineStore } from 'pinia'
 
 /**
- * Papier or Blau (utils/theme.ts has the rule). The store holds what the switch
- * shows and does what a tap means; the page already wears the stored theme
- * before the app boots, put there by the inline script in nuxt.config.ts.
+ * Blau (the default) or Papier (utils/theme.ts has the rule). The store holds what
+ * the switch shows and does what a tap means; the page already wears the stored
+ * theme before the app boots, put there by the inline script in nuxt.config.ts.
+ * Nothing writes the default: local storage holds a theme only once a member
+ * switched, so her explicit choice always wins and a new device starts on Blau.
  */
 export const useThemeStore = defineStore('theme', () => {
   const theme = ref<Theme>(DEFAULT_THEME)
