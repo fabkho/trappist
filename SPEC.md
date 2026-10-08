@@ -82,12 +82,12 @@ for Android. Rules in `ios/AGENTS.md`.
 | 2 | Date of birth | full date; 18–99 years old on the day it is written. Members see only the exact age, never the date; the Orga sees birthdays | yes |
 | 3 | Weekends | read-only: from her invite code(s) and the Orga; she never picks or removes one. Another weekend's code is redeemed in Profil bearbeiten ("Einladungscode einlösen") | no (someone who joined with an Orga code has none until a code or the Orga adds one); the host is at every weekend |
 | 4 | Location | city search → pick one result; stored as city name + lat/lng | yes |
-| 5 | Favorite genres | multi-select from fixed list, 1 to 3 (+ "other" with free text) | yes (≥1) |
+| 5 | Favorite genres | multi-select from the Orga's list (4.6, Profil-Auswahl), 1 to 3 (+ "other" with free text) | yes (≥1) |
 | 6 | Top 3 books | 3 × title (free text with a book search: a suggestion fills title, author and cover; a title as typed is saved alone, there is no author field) | yes (≥1) |
 | 7 | 3 books I couldn't stand | 3 × free text | no |
 | 8 | Short bio | text ≤300 chars | no |
 | 9 | Phone number | stored privately, only shared via explicit action (see 4.4) | no |
-| 10 | „Mehr über dich" (wizard's last step, also in Profil bearbeiten) | Top 3 Serien & Filme (≤3 titles) · SuB-Leichen (≤3 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 of Kaffee, Matcha, Tee, Red Bull + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from a fixed list + "Andere") · Instagram handle and Goodreads/READO name or profile link (only connected members see these two) | no, every one |
+| 10 | „Mehr über dich" (wizard's last step, also in Profil bearbeiten) | Top 3 Serien & Filme (≤3 titles) · SuB-Leichen (≤3 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Instagram handle and Goodreads/READO name or profile link (only connected members see these two) | no, every one |
 
 - **Weekends come from invite codes.** The wizard's step "Wochenenden und Genres" shows hers as chips
   ("Über deinen Einladungscode"), or one calm line when she has none; the host's line is unchanged.
@@ -161,8 +161,14 @@ for Android. Rules in `ios/AGENTS.md`.
   cannot read chats**, not even reported ones.
 - Birthdays: who has one in a range, the age she turns; the **host** congratulates by opening a
   conversation with her (no connection needed). Other admins cannot.
+- **Profil-Auswahl** (owner's test round 2): the genres, drinks and hobbies members pick from, one list
+  each (Genres / Drinks / Hobbys). Add, rename (every profile that has it reads the new name), order
+  (up/down) and remove. Removing asks first when members have it ("Wird von N Mitgliedern genutzt.
+  Trotzdem entfernen?") and **retires** the option: no longer offered, but it stays on the profiles that
+  have it, with its name, and matching keeps counting it. A removed one can be offered again. Keys never
+  change and no option is ever deleted. "Andere" with her own word is always offered, last.
 - Protokoll: every change an admin makes (who, what, about whom, when), hiding or showing her own
-  profile included.
+  profile and the changes in Profil-Auswahl included.
 - No "make Orga" in the app: admin and host are set server-side only.
 
 ## 5. Data Model (Postgres / Supabase)
@@ -174,7 +180,7 @@ accounts        id (=auth.users.id), role ('member'|'admin'), invite_code_id,
                 the host; set_profile_hidden() only)   -- private: own row + admins
 banned_emails   email (citext pk), banned_at, banned_by, member_id   -- the database's only
 profiles        id (=auth.users.id), name (2–40), birth_date (18–99 today; never readable by members), city,
-                lat, lng (jittered ~2 km server-side, Germany only), genres (1–3 distinct fixed keys),
+                lat, lng (jittered ~2 km server-side, Germany only), genres (1–3 distinct keys of profile_options),
                 genre_other (≤40, iff 'andere' ∈ genres), bio (≤300), avatar_path,
                 wizard_step (furthest step passed), completed_at (server-set only),
                 created_at, updated_at
@@ -187,6 +193,10 @@ invite_codes    id, code, label, max_uses, uses, expires_at, created_by, weekend
 invite_redemptions invite_code_id, account_id, weekend_id, redeemed_at   -- "Einladungscode einlösen"
 profiles (+)    top_screens text[] (≤3), reading_language ('de'|'en'|'mixed'), drinks text[] (≤3 keys) + drink_other,
                 emojis text[] (≤3, one emoji each), hobbies text[] (≤5 keys) + hobby_other   -- „Mehr über dich"
+profile_options id, kind ('genre'|'drink'|'hobby'), key (stable slug, never changed), label (≤40), position,
+                retired_at, created_at   -- the choices of genres/drinks/hobbies; anyone signed in reads,
+                admins write through admin_*; never deleted. A key a member adds must be offered, one she
+                has may stay once retired (trigger profiles_qq_options_known; "andere" is no row)
 books (+)       kind 'sub': SuB-Leichen, ≤3
 profile_handles profile_id, instagram (normalised handle), goodreads (name ≤40 or a goodreads.com/reado.app link ≤200)   -- no grant: set_handles(),
                 member_handles(id) (herself, or connected and visible both ways), admin_member()
@@ -387,7 +397,10 @@ Row-Level Security (all tables):
   `admin_member(id)` (with her weekends), `admin_add_member_weekend(member, weekend)`,
   `admin_remove_member_weekend(member, weekend)`, `admin_reports(include_resolved)`, `admin_report(id)` (never chat content),
   `admin_resolve_report(id)`, `ban_member(id, reason)`, `unban_member(id)`,
-  `admin_log_entries(limit, before)`. Admins cannot read conversations (not a party). Invite codes stay
+  `admin_log_entries(limit, before)`, and for Profil-Auswahl `admin_profile_options()` (with how many
+  profiles have each), `admin_add_profile_option(kind, label)`, `admin_rename_profile_option(id, label)`,
+  `admin_move_profile_option(id, step)`, `admin_retire_profile_option(id)`,
+  `admin_restore_profile_option(id)`. Admins cannot read conversations (not a party). Invite codes stay
   unreadable to members (no grant); a revoked one is refused at signup (`invite_code_revoked`).
 - Signup invite-code check in an Edge Function / DB trigger.
 
@@ -406,7 +419,7 @@ The web data layer over this model, and the wizard's resume rule, are described 
          Map → ProfileSheet
          Friends → Chat
          Profile → Edit / Settings
-         Orga → Weekends / Invites / Members / Reports / Birthdays / Protokoll   (*) admins only
+         Orga → Weekends / Invites / Members / Reports / Birthdays / Profil-Auswahl / Protokoll   (*) admins only
 ```
 
 ## 7. Non-Functional

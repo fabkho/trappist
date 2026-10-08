@@ -1111,7 +1111,7 @@ States: loading (five rows of the skeleton wave) · could not be loaded (the sen
 "Erneut laden" as a secondary pill) · content (read again each time the screen opens; what is there stays while it
 reads; it comes in with `arrive` once after the placeholders, a revisit simply shows it)
 Head (layout C, a Libellus tab like Friends): the mono date eyebrow ("Samstag · 3. Okt.") over the large title
-"Orga", under the status bar (the page owns `bar-top`). Then four sections, each under a mono eyebrow:
+"Orga", under the status bar (the page owns `bar-top`). Then six sections, each under a mono eyebrow:
 - Heute (eyebrow, and at its end "<n> diese Woche ›", today included → `/orga/geburtstage`): each member whose
   birthday it is today (complete, not banned) as a raised card: her face (72), her name in the serif, "Geburtstag,
   wird 39", her town in mono (name → her member page) and, for the host only, "Gratulieren" as a small ink pill at
@@ -1127,6 +1127,7 @@ Head (layout C, a Libellus tab like Friends): the mono date eyebrow ("Samstag ·
   "nichts offen") → `/orga/meldungen` and Protokoll ("Zuletzt: Nina, heute, 15:42" or "Noch nichts eingetragen", in
   mono) → `/orga/protokoll`
 - Einladungen: a group with Codes "<n> aktiv" (not revoked, not expired, not used up) → `/orga/einladungen`
+- Profile: a group with "Genres, Drinks & Hobbys" (the stack mark) → `/orga/auswahl` (`orga.rowOptions`)
 "Gratulieren" (host only) → the conversation she already has with that member, else `chat.hostOpen(memberId)` opens one
 (starts with "Die Gastgeberin hat dieses Gespräch begonnen.") → `/friends/<id>`. Refused: the chat layer's sentence in
 `error` under the Heute section ("Diesem Mitglied kannst du gerade nicht schreiben.", …).
@@ -1286,9 +1287,12 @@ Code … widerrufen · `member_banned` hat … gesperrt (with "· Grund: …", i
 `member_unbanned` hat die Sperre von … aufgehoben · `report_resolved` hat eine Meldung über … als erledigt markiert ·
 `profile_hidden` hat sich für Mitglieder ausgeblendet · `profile_shown` ist für Mitglieder wieder sichtbar ·
 `member_weekend_added` hat <Name> zu „<Wochenende>“ hinzugefügt · `member_weekend_removed` hat <Name> aus
-„<Wochenende>“ entfernt (the weekend's title as it was, from the line's detail). The target as it was named then; gone:
+„<Wochenende>“ entfernt (the weekend's title as it was, from the line's detail) · `option_added` hat „…“ zu den
+Genres (Drinks, Hobbys) hinzugefügt · `option_renamed` hat „<alt>“ in „<neu>“ umbenannt · `options_reordered` hat die
+Genres neu geordnet (one line while she keeps ordering the same list) · `option_retired` hat „…“ aus den Genres
+entfernt · `option_restored` hat „…“ wieder in den Genres aufgenommen. The target as it was named then; gone:
 "ein gelöschtes Mitglied". A ban or unban line, a hide or show line and a weekend line → the member, a resolved report →
-the report (the whole line is the link). 50 lines a page; "Ältere laden" (secondary pill) while a full page came back
+the report, a Profil-Auswahl line → `/orga/auswahl?liste=<kind>` (the whole line is the link). 50 lines a page; "Ältere laden" (secondary pill) while a full page came back
 (the page before the oldest line). Under it: "Hier steht, was die Orga tut. Was Mitglieder einander schreiben, steht nie
 darin." Empty (centred): "Noch nichts eingetragen" / "Sobald die Orga etwas ändert, steht es hier." Loading: five
 row-high placeholders in the skeleton wave.
@@ -1296,7 +1300,49 @@ IDs: `shell.back`, `shell.title` (the frame); `orgaLog.screen` (`data-status`), 
 `orgaLog.entry` (`data-action`),
 `orgaLog.text`, `orgaLog.when`, `orgaLog.more`, `orgaLog.moreError`, `orgaLog.caption`, `orgaLog.empty`,
 `orgaLog.loading`, `orgaLog.loadError`, `orgaLog.retry`
-Flow: `web/e2e/orga-core.spec.ts` (the ban with its reason, the unban and the resolved report)
+Flow: `web/e2e/orga-core.spec.ts` (the ban with its reason, the unban and the resolved report; a removed genre)
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Profil-Auswahl  (web: `app/pages/orga/auswahl.vue`, `stores/options.ts`, `data/options.ts`)
+Purpose: the genres, drinks and hobbies members pick from in the wizard and in Profil bearbeiten (owner's test
+round 2), kept by the Orga in `profile_options` instead of the app's code. Name: "Profil-Auswahl" (the row on the
+Übersicht says what is in it: "Genres, Drinks & Hobbys").
+Frame (layout C): `OrgaCoreScreen`: the round glass back button (→ `/orga`), the large title "Profil-Auswahl", the
+lead "Was Mitglieder in ihrem Profil antippen können. Die Reihenfolge hier ist die im Profil."
+States: loading (six row-high placeholders in the skeleton wave) · could not be loaded (the sentence, "Erneut laden") ·
+content: a segmented choice Genres · Drinks · Hobbys with the number offered in mono (`?liste=genre|drink|hobby`,
+replaced in the address, genre by default); under "Angeboten" (eyebrow, the count at its right) one row group in
+the order members see: each row the label and, in mono under it, how many profiles have it ("noch niemand", "1
+Mitglied", "12 Mitglieder"), at its right ↑ and ↓ (44 × 44 each, the chevron mark turned, `inkFaint`; ↑ disabled on
+the first, ↓ on the last, `inkGhost`); then "Andere" (muted, "mit eigenem Wort · immer am Ende", not a button); then
+"+ Neues Genre" / "Neuer Drink" / "Neues Hobby" in ink. Under it, while there are any, "Entfernt" (eyebrow, count):
+the retired options, muted, with how many still have each and "Wieder anbieten" at the right in `accentInk`, and the
+note "Bleibt bei denen, die es schon haben, und zählt weiter für Vorschläge. Neu wählen kann es niemand."
+Actions → result:
+- ↑ / ↓ → the row moves at once (`admin_move_profile_option`, sent in order); refused → it moves back and the sentence
+  stands in a banner over the list
+- "Neues Genre" → a sheet of that title, the field "Bezeichnung" (≤ 40, focused), "Hinzufügen" (disabled while
+  blank) → added at the end of the list (its key made from the label and never changed); refused → the sentence
+  under the field: "Das gibt es in dieser Liste schon." (also "Andere") · "Bitte gib eine Bezeichnung ein." · "Die
+  Bezeichnung darf höchstens 40 Zeichen lang sein."
+- a row → a sheet "Genre bearbeiten": "Bezeichnung" with the label (hint "So steht es im Profil, auch bei allen, die
+  es schon gewählt haben."), "Speichern" renames it on every profile; under it "Entfernen" (danger). "Entfernen"
+  reads how many have it right then: nobody → retired at once (the sheet closes, the row goes to "Entfernt"); else the
+  sheet closes and `UiConfirm` asks "Wird von <n> Mitgliedern genutzt. Trotzdem entfernen?" ("1 Mitglied"), "Bei
+  ihnen bleibt „<Label>“ im Profil stehen. Neu wählen kann es niemand mehr.", "Entfernen" / "Abbrechen". Retired: no
+  longer offered in the wizard or Profil bearbeiten (a member who has it still sees it there, chosen, after the
+  offered ones), shown with its label on every profile, still counted by matching; nothing is deleted
+- a row under "Entfernt" → offered again at the end of its list; refused while an offered option has its label
+  ("Das gibt es in dieser Liste schon.", in the banner)
+Every change is a line in the Protokoll. Members read the lists (cached on the device, read fresh once a session and
+when the genre or "Mehr über dich" form opens); only admins change them (RLS, `admin_*` functions).
+IDs: `options.screen` (`data-status`), `options.kind.<genre|drink|hobby>`, `options.offered`, `options.row`
+(`data-key`), `options.open` (the label, the row's button), `options.up`, `options.down`, `options.other`, `options.add`, `options.retiredGroup`,
+`options.retired` (`data-key`), `options.error`, `options.addSheet` (`.action`, `.cancel`), `options.addLabel`,
+`options.addError`, `options.editSheet` (`.action`, `.cancel`), `options.editLabel`, `options.editError`,
+`options.remove`, `options.confirm` (`.confirm`, `.cancel`), `options.loading`, `options.loadError`, `options.retry`
+Flow: `web/e2e/orga-core.spec.ts` (Nina adds a genre, a member picks it in Profil bearbeiten, removing it asks first,
+she keeps it, the Protokoll line)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ## Profil-Assistent
@@ -1476,7 +1522,9 @@ eins, trägt die Orga es nach." (`caption`, `inkFaint`) · none (she joined with
 dich ein." (in Profil bearbeiten: "Noch kein Wochenende. Den Code deines Wochenendes löst du unter „Profil
 bearbeiten“ ein.") · the host: only the line "Als Gastgeberin bist du bei allen Wochenenden dabei." (`body`,
 `inkMuted`) · genre pills under "Lieblingsgenres" (Libellus' `UiPill`: a hairline pill, ink when chosen;
-multi-select, at most three; hint "Bis zu drei" under the pills) ·
+multi-select, at most three; hint "Bis zu drei" under the pills): the Orga's genres in its order (Profil-Auswahl;
+read fresh when the step opens), then a genre the Orga removed that she still has (chosen; let go, it is not offered
+again), then "Andere" ·
 "Andere" selected opens the "Dein Genre" field (≤ 40)
 Actions → result: "Weiter" → checked on the device (genres only), then queued: `setGenres(genres, other)` (in the
 order picked; `other` only with "Andere"). Her weekends are never sent, by anyone's profile; nothing on this step
@@ -1599,14 +1647,15 @@ Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
   see "Buchsuche"; stored as `books` kind `sub`)
 - "Lesesprache": pills Deutsch · Englisch · Gemischt (`UiPill` `radio`), a radio group (`aria-checked`); a tap on
   the chosen one clears it
-- "Drink der Wahl": pills Kaffee · Matcha · Tee · Red Bull · Andere, up to three (hint "Bis zu drei"; a fourth tap
+- "Drink der Wahl": pills of the Orga's drinks (Profil-Auswahl; seeded Kaffee · Matcha · Tee · Red Bull) · Andere, up to three (hint "Bis zu drei"; a fourth tap
   changes nothing and the hint says "Höchstens drei Drinks.", calm, ink); "Andere" opens "Dein Drink" (placeholder
   "z. B. Chai Latte", ≤ 40)
 - "Top 3 Lieblings-Emojis": one field, placeholder "z. B. 📚☕🌿", hint "Bis zu drei, mit der Emoji-Tastatur."; read as
   characters the way a person counts them (grapheme clusters), spaces ignored, a repeat once; each must be exactly
   one emoji (a ZWJ family, a skin tone, a flag and a keycap each count as one)
-- "Hobbys": pills Laufen · Yoga · Wandern · Radfahren · Schwimmen · Kochen · Backen · Reisen · Handarbeit · Musik ·
-  Fotografie · Garten · Malen · Tanzen · Andere, up to five (hint "Bis zu fünf", limit "Höchstens fünf Hobbys.");
+- "Hobbys": pills of the Orga's hobbies (Profil-Auswahl; seeded Laufen · Yoga · Wandern · Radfahren · Schwimmen ·
+  Kochen · Backen · Reisen · Handarbeit · Musik · Fotografie · Garten · Malen · Tanzen) · Andere, up to five; a drink
+  or hobby the Orga removed that she still has stands after them, chosen (hint "Bis zu fünf", limit "Höchstens fünf Hobbys.");
   "Andere" opens "Dein Hobby" (placeholder "z. B. Podcasts", ≤ 40)
 - "Online", lock icon, "Sehen nur Mitglieder, mit denen du verbunden bist.": "Instagram" (placeholder "@deinname";
   her handle typed with or without @, or a pasted profile link; stored as the bare lower-case handle) and "Goodreads
