@@ -81,6 +81,12 @@ export default defineNuxtConfig({
       script: [{ key: 'theme-boot', innerHTML: themeBootScript(), tagPosition: 'head', tagPriority: 'critical' }],
       // The icons come from docs/brand (`node ../docs/brand/app-icons.mjs`): the chosen 4a.
       link: [
+        // The manifest has to be linked from the page itself: @vite-pwa/nuxt writes the file but
+        // adds the <link> only through its <NuxtPwaManifest /> component, which nothing used, so
+        // Chrome on Android never saw a manifest (no WebAPK, a plain browser shortcut with the
+        // back button and the ⋯ menu on top). In the static HTML so it is there before any script
+        // runs; `nuxt dev` serves no manifest (devOptions.enabled is false).
+        ...(process.env.NODE_ENV === 'production' ? [{ rel: 'manifest', href: '/manifest.webmanifest' }] : []),
         { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
         { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
         { rel: 'icon', href: '/favicon-32.png', type: 'image/png', sizes: '32x32' },
@@ -139,6 +145,11 @@ export default defineNuxtConfig({
       name: 'Bookretreats with Nina',
       short_name: 'Bookretreats',
       lang: 'de',
+      // The app's identity for Chrome, independent of the start URL: a later change of start_url
+      // does not turn the installed app into a second one.
+      id: '/',
+      start_url: '/',
+      scope: '/',
       display: 'standalone',
       orientation: 'portrait',
       // The splash and the title bar of the installed app: the default theme's surface.
