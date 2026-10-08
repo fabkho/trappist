@@ -4,6 +4,7 @@ import type { BookSuggestion } from '~/data/bookSearch'
 import type { BookRow } from '~/data/draft'
 import { BOOK_AUTHOR_MAX, BOOK_TITLE_MAX } from '~/data/profile'
 import BookSearchPalette from './BookSearchPalette.vue'
+import type { ChosenHow } from './chosen'
 
 /**
  * Three places for a book: every book list of the profile (Top 3, Nicht meins, SuB-Leichen) is
@@ -43,7 +44,7 @@ const searchingRow = computed(() => (searchingAt.value === null ? null : (rows.v
  */
 const quietAt = ref<number | null>(null)
 
-function chosen(how: { keyboard: boolean }) {
+function chosen(how: ChosenHow) {
   quietAt.value = how.keyboard ? null : searchingAt.value
 }
 
@@ -51,7 +52,7 @@ function chosen(how: { keyboard: boolean }) {
  * A picked suggestion fills the author too and brings its cover, which the list keeps with the
  * book when it is saved (`BookInput.coverSource`).
  */
-function picked(book: BookSuggestion, how: { keyboard: boolean }) {
+function picked(book: BookSuggestion, how: ChosenHow) {
   const row = searchingRow.value
   if (!row) return
   row.title = book.title.slice(0, BOOK_TITLE_MAX)
@@ -62,7 +63,7 @@ function picked(book: BookSuggestion, how: { keyboard: boolean }) {
 }
 
 /** What she typed, as it is: the title alone, no suggestion's author or cover goes with it. */
-function typed(title: string, how: { keyboard: boolean }) {
+function typed(title: string, how: ChosenHow) {
   const row = searchingRow.value
   if (!row) return
   row.title = title

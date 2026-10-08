@@ -81,12 +81,13 @@ export const shell = {
       readsIn: (language: 'de' | 'en' | 'mixed') =>
         language === 'mixed' ? 'auf Deutsch & Englisch' : language === 'en' ? 'auf Englisch' : 'auf Deutsch',
     },
-    /** The one shelf: the Top 3, then the SuB, each labelled under its title. */
+    /** Her books in three piles, each under its own heading: the Top 3, the SuB-Leichen, Nicht meins (`hate`). */
     books: {
-      own: 'Deine Bücher',
-      hers: 'Ihre Bücher',
-      sub: 'SuB',
+      sub: 'SuB-Leichen',
+      /** What a SuB is, under its heading: the owner asked. */
+      subHint: 'Gekauft, aber noch nicht gelesen.',
       addTop: 'Top 3 ergänzen',
+      addSub: 'SuB-Leiche ergänzen',
     },
     screens: 'Serien & Filme',
   },

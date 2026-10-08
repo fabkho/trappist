@@ -21,9 +21,13 @@ import {
   writeDraft,
   type Draft,
   type DraftStep,
+  type BookRow,
   type DraftValues,
 } from '~/data/draft'
 import {
+  BOOK_AUTHOR_MAX,
+  BOOK_TITLE_MAX,
+  explainProfileError,
   isRetryable,
   resumeStep,
   WIZARD_STEPS,
@@ -636,6 +640,35 @@ export const useWizardStore = defineStore('wizard', () => {
     return { error: null, field: null }
   }
 
+  /**
+   * Mein Profil's „+“ on her shelf: a book picked (or typed) in the search palette joins her Top 3 or her
+   * SuB-Leichen in the first free place, at once. The same write as Profil bearbeiten's (the whole list, or
+   * the whole „Mehr über dich“, as stored plus this book; `submitEdit`): the profile shows it before the
+   * database has it, and a refusal puts it back and says why in the banner on `/profil`.
+   */
+  function addBook(list: 'top' | 'sub', book: { title: string; author?: string | null; coverSource?: string | null }): Saved {
+    const p = profileStore.profile
+    if (!p) return NO_BACKEND
+    const row: BookRow = {
+      title: book.title.replace(/\s+/g, ' ').trim().slice(0, BOOK_TITLE_MAX),
+      author: (book.author ?? '').trim().slice(0, BOOK_AUTHOR_MAX),
+      coverSource: book.coverSource ?? null,
+    }
+    if (!row.title) return { error: null, field: null }
+    const into = (rows: BookRow[]): BookRow[] | null => {
+      const at = rows.findIndex((r) => r.title.trim() === '')
+      return at < 0 ? null : rows.map((r, i) => (i === at ? row : r))
+    }
+    const full = { error: explainProfileError('books_too_many').sentence, field: 'books' as const }
+    if (list === 'top') {
+      const rows = into(storedValues('top', p))
+      return rows ? submitEdit('top', rows) : full
+    }
+    const more = storedValues('more', p)
+    const subBooks = into(more.subBooks)
+    return subBooks ? submitEdit('more', { ...more, subBooks }) : full
+  }
+
   /** She moves past `step` (saved or skipped): recorded here at once, in the database in turn. */
   function pass(step: PassableStep) {
     if (!owner.value) attach()
@@ -824,6 +857,7 @@ export const useWizardStore = defineStore('wizard', () => {
     submit,
     submitEdit,
     submitEditPhoto,
+    addBook,
     pass,
     skip,
     submitPhoto,

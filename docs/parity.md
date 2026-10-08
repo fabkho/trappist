@@ -308,8 +308,9 @@ content scroll; at `medium` a drag up lifts the sheet.
 Content, in order: the head and the body Mein Profil shows too (`ProfileHead`, `ProfileBody`; see there for the parts and
 their copy): her face (photo, or her initials in mono in a hairline ring on a solid fill, lifted like a cover), her name,
 one mono line "<AGE> · <CITY>", her emojis large, her words ("Über mich") in the serif italic; then the facts sheet
-(Liest, Trinkt, Hobbys, Dabei, Instagram, Goodreads), **„Was euch verbindet“** (below), one shelf "Ihre Bücher" (Top 3,
-then SuB), "Serien & Filme" as posters, "Nicht meins"; over it all the action footer. **Instagram and Goodreads only
+(Liest, Trinkt, Hobbys, Dabei, Instagram, Goodreads), **„Was euch verbindet“** (below), her books in three piles —
+"Top 3", "SuB-Leichen" (with "Gekauft, aber noch nicht gelesen."; left out when empty), "Nicht meins" — then "Serien &
+Filme" as posters; over it all the action footer. No "+" here. **Instagram and Goodreads only
 while the two are connected** (`member_handles`, an accepted connection and no block): for anybody else the rows are
 simply not there, the same as when she gave none. Never a phone number, e-mail or anything of her account:
 `getMemberProfile` does not return them. The ⋯ button in the head's top-right corner (`member.menu`, 44 pt, shown with
@@ -870,14 +871,26 @@ Content, in order (parts are left out when there is nothing in them):
   "<name> · READO" when a READO link or a Goodreads vanity URL names her, else "Goodreads" / "READO"; a Goodreads
   `/user/show/<id>` URL names nobody readably). No line about who sees the handles (the owner's test round 2): the
   form says it.
-- "Deine Bücher": one horizontal shelf of covers (`coverLg`, the stored cover or the generated cloth): her Top 3 first,
-  each with its title (serif, two lines at most) and "Top 3" under it, then — while she has fewer than three — a dashed
-  "+" slot as tall as a cover (→ `/profil/bearbeiten/top`, "Top 3 ergänzen"), then her SuB-Leichen, each labelled
-  "SuB". Shown on her own profile even when empty (the "+" slot). The covers are the database's: after a save the
-  shelf shows the list as stored (`setBooks`/`saveMore` answer with it), a picked cover as soon as our server has
-  kept it (until then the suggestion's cover where the palette had loaded it).
-- "Serien & Filme": a shelf of posters (`coverMd`, the stored poster or the cloth), the title under each.
-- "Nicht meins": rows, the cover small and withdrawn (greyed), the title in the serif (`inkMuted`), the author under it.
+- Her books in three piles, each its own part under its own eyebrow (the owner's test round 2: Top 3 and SuB in one
+  row made no sense):
+  - "Top 3": a horizontal shelf of covers (`coverLg`, the stored cover or the generated cloth), each with its title
+    under it (serif, two lines at most), then — while she has fewer than three — a dashed "+" slot as tall as a cover
+    ("Top 3 ergänzen"). Shown on her own profile even when empty (the "+" slot).
+  - "SuB-Leichen", under the heading "Gekauft, aber noch nicht gelesen." (`caption`, `inkFaint`; the owner asked what
+    a SuB is): the same shelf, then — on Mein Profil, while she has fewer than three — its own "+" slot ("SuB-Leiche
+    ergänzen"). Empty: on Mein Profil only the "+" slot and the line; anywhere else left out.
+  - "Nicht meins": rows, the cover small and withdrawn (greyed), the title in the serif (`inkMuted`), the author under
+    it (unchanged: rows suit books she would not shelve).
+  No label under a cover any more ("Top 3" / "SuB"): the headings say it. A complete profile's "+" opens the book
+  search palette right here ("Buch <n> suchen", see "Buchsuche"; pressed, the slot scales to 0.97): the book picked
+  (or a title as typed) joins that list in its first free place at once — `addBook` in the wizard store, the same
+  write as Profil bearbeiten's (`submitEdit`: the whole Top 3, or the whole "Mehr über dich" as stored plus the
+  book), so a refusal puts the shelf back and shows the banner below, and offline shows the saving line. The
+  suggestion's cover flies from the palette into its place on that shelf (docs/MOTION.md, "A book onto the shelf").
+  An incomplete profile's "+" (Top 3 only) leads to `/profil/bearbeiten/top` (and so to the wizard). The covers are
+  the database's: after a save the shelf shows the list as stored (`setBooks`/`saveMore` answer with it), a picked
+  cover as soon as our server has kept it (until then the suggestion's cover where the palette had loaded it).
+- "Serien & Filme" (after the books): a shelf of posters (`coverMd`, the stored poster or the cloth), the title under each.
 - Konto (eyebrow, then one group of rows): "Bearbeiten" (pencil, chevron; complete members only) → `/profil/bearbeiten`;
   "Einstellungen" (gear, chevron) → `/profil/einstellungen`; "Blaues Theme" (drop, a switch row): on is the Blau theme,
   off is Papier (the default). The theme is a setting of this device (local storage `bookretreats.theme`, never the
@@ -894,12 +907,17 @@ IDs: `profile.head`, `profile.name`, `profile.meta`, `profile.photo`, `profile.i
 `profile.about`, `profile.hidden`, `profile.unfinished`, `profile.finish`, `profile.facts`, `profile.genres` (Liest),
 `profile.genre` (each genre), `profile.readingLanguage`, `profile.drinks`, `profile.drink`, `profile.hobbies`,
 `profile.hobby`, `profile.weekends` (Dabei), `profile.weekendsHost` (the host's line), `profile.instagram`,
-`profile.goodreads` (a link when it is one), `profile.books` (the shelf), `profile.top` (each Top 3 book), `profile.addTop`,
+`profile.goodreads` (a link when it is one), `profile.books` (the Top 3 part), `profile.topShelf`, `profile.subs` (the SuB-Leichen part),
+`profile.subHint`, `profile.subShelf` (on the shelves each place carries `data-shelf`: `top-<title>`, `add-top`,
+`sub-<title>`, `add-sub`), `profile.top` (each Top 3 book),
+`profile.addTop`, `profile.addSub`, the palette's `profile.addBookPalette`, `profile.addBookQuery`,
+`profile.addBookSuggestion`, `profile.addBookTyped` (and the rest as in "Buchsuche"), `profile.addFlight` (the cover
+in the air),
 `profile.sub` (each SuB book), `profile.screens`, `profile.screen` (each title), `profile.hate`, `profile.edit`,
 `profile.settings`, `profile.theme` (the switch row, `role=switch`, `aria-checked`), `profile.error`, `profile.retry`,
 `profile.refusal` (the block), `profile.refusalSentence`, `profile.refusalGo`, `profile.refusalDismiss`, `profile.saving`.
 `profile.weekendCount` is gone (no counts).
-Flow: `web/e2e/shell.spec.ts`, `web/e2e/wizard.spec.ts` (what the wizard saved), `web/e2e/edit-optimistic.spec.ts`, `web/e2e/host.spec.ts`, `web/e2e/hidden.spec.ts`; "Mehr über dich" and its checks: `web/tests/more.test.ts`, `web/tests/profile.test.ts`; a refused edit: `web/tests/save-queue.test.ts`
+Flow: `web/e2e/shell.spec.ts`, `web/e2e/wizard.spec.ts` (what the wizard saved), `web/e2e/edit-optimistic.spec.ts`, `web/e2e/book-search.spec.ts` (a book added on the shelf), `web/tests/wizard-store.test.ts` (`addBook`, the covers after a save), `web/e2e/host.spec.ts`, `web/e2e/hidden.spec.ts`; "Mehr über dich" and its checks: `web/tests/more.test.ts`, `web/tests/profile.test.ts`; a refused edit: `web/tests/save-queue.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Einstellungen  (web: `app/pages/profil/einstellungen/index.vue`, `components/settings/*`, `stores/settings.ts`, `copy/settings.ts`)
@@ -1458,7 +1476,7 @@ sheet, the shelf, Nicht meins), so it looks exactly like them. Each step shows t
 - Foto: the same head; her face is the step's own button (StepPhoto puts it there, `#wizard-preview-face`).
 - Wochenenden & Genres, Top 3, Nicht meins, Mehr über dich: a short head (face `md`, name, "<age> · <town>" in a row)
   and the step's part: "Liest" with her genres (an `accentSoft` bar until she picks one; her weekends stand in the form,
-  not here) · "Deine Bücher" with her Top 3 and the empty places as dashed outlines (`ProfileBody` `addTop="slots"`) ·
+  not here) · "Top 3" with her Top 3 and the empty places as dashed outlines (`ProfileBody` `addTop="slots"`) ·
   Nicht meins (a dashed place and a bar while empty) · her emojis and the facts (Liest · language, Trinkt, Hobbys,
   Instagram, Goodreads; her SuB and her series wait for the end, so the long form is not pushed a screen down).
 Covers: a book she picked from the search shows the suggestion's cover at once (`useBookCovers`, through the
@@ -1600,7 +1618,8 @@ button), `wizardTop.booksError`,
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Buchsuche  (web: `app/components/wizard/BookSearchPalette.vue` from `BookRowsInput.vue`, `app/data/bookSearch.ts`, `stores/wizard.ts`; server: `supabase/functions/books/`)
-Purpose: in every book list (Top 3, Nicht meins, SuB-Leichen; wizard and Profil bearbeiten) a place is filled by
+Purpose: in every book list (Top 3, Nicht meins, SuB-Leichen; wizard, Profil bearbeiten, and the "+" on Mein Profil's
+shelf) a place is filled by
 searching, so she need not remember the author. A pick fills title, author and cover; free text stays possible.
 Frame (layout C, the owner's pick A of `docs/design-sketches/buchsuche`: Libellus' search palette): a tap on a
 place opens the palette over the page, which stays put behind it, blurred and veiled (`veil`). The palette is a raised

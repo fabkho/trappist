@@ -134,6 +134,15 @@ the map read its durations that way until step 3 (`web/tests/motion.test.ts`, `u
 - **Search palette.** The book search's palette (Libellus' search palette, without its morph out of
   the tab bar) rises `lg` and fades in over `sheet` with its veil, leaves over `sheetExit`, rides on
   the keyboard over `keyboard` and follows a drag down 1:1.
+- **A book onto the shelf.** On Mein Profil a „+“ on her shelf opens the book search right there; the
+  book she picks takes its place on the shelf at once. The suggestion's cover flies from its row in the
+  leaving palette into that place over `sheet` on the `sheet` curve (a copy of it, above the palette and
+  its veil, growing from the row's size to the shelf's), while the places after it on that shelf (the
+  „+“) move aside over `standard`. Once it has landed, the place under it — its title, its label, the cover's
+  light — fades in over `standard`, and the copy goes. A title taken as typed has no cover to fly: its
+  place arrives instead (fades in and rises `xs` over `standard`). Our server's copy of the cover replaces
+  the suggestion's a moment later, loaded before it is shown, so the swap goes unseen
+  (`components/profile/shelfFlight.ts`).
 - **Tab bar away.** The floating tab bar slides away while the member reads down and comes back on
   a short scroll up, at the top and at the end of the page: away over `exit`, back over `standard`
   (`UiTabBar`, `useHideOnScroll`; the shell takes it in step 4).
@@ -208,7 +217,8 @@ does not silence them.
 lists, a Reveal and a pushed screen appear and disappear in place, the caret stops blinking and
 her face stops breathing. Nothing depends on an animation finishing. The motions played with the
 Web Animations API, which the CSS rule does not touch, cross-fade in place instead: the member
-sheet's arrival (over `standard`), a face arriving on the map, and Funkeln (see above). The map's
+sheet's arrival (over `standard`), a face arriving on the map, Funkeln (see above), and a book onto the
+shelf (its place fades in where it is; nothing flies or moves aside). The map's
 camera flies over `standard` instead of `gentle`, without the drop's stagger; a face does not pop.
 The tab bar away does not hide at all: a bar that pops in and out in place is more motion than one
 that stays. The push is not played at all (the page simply changes). The loading wave stands still.
