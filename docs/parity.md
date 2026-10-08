@@ -573,7 +573,10 @@ keyboard is up): a glass capsule (`glass`, `edge`, `shadowPalette`) holding the 
 "Nummer teilen" float above it as small glass pills (`caption`, icons; a 44 touch target) and stay there while she
 types. The field (transparent, `body`, placeholder "Nachricht", max 2000 characters) grows with the text up to five
 lines, then scrolls. The send button is a 40 circle: `ink` with `onInk` and a shadow when there is text, nothing but
-an `inkGhost` arrow without (a tap does nothing). The thread keeps as much room under its last message as the
+an `inkGhost` arrow without (a tap does nothing). The capsule is `composer` (52) tall at one line and keeps 6 of glass
+above, below and right of the button, so the button is centred at one line and, as the field grows, stays in the
+capsule's lower round end, concentric with it and level with the last line; the paper plane is nudged back by the
+offset of its strokes (optically centred). The thread keeps as much room under its last message as the
 composer is tall. Return sends on a desktop keyboard only (fine pointer that can hover; Shift+Return is a new line); on a
 phone Return is a new line and the button sends. Tapping send keeps the keyboard up. The unsent text stays per
 conversation for the session.
