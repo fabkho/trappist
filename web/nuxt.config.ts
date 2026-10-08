@@ -69,7 +69,15 @@ export default defineNuxtConfig({
       meta: [
         // viewport-fit=cover so the installed app can draw under the notch;
         // screens pad with env(safe-area-inset-*).
-        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+        // interactive-widget=resizes-content: Chrome on Android shrinks the page
+        // to what the keyboard leaves, so whatever sits at the bottom (a sheet,
+        // the search palette, the chat's composer) stands on the keyboard by
+        // itself, the way an Android app's window resizes. The UI layer's keyboard
+        // code (layers/ui/utils/keyboard.ts) counts on it: without it Chrome lays
+        // the keyboard over the page and pans to the field, and a sheet's header
+        // goes off the top. Safari ignores it and lays the keyboard over the page,
+        // which useKeyboardViewport follows (and holds the page still for).
+        { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content' },
         // Blau's surface in the static HTML (the default theme); the theme plugin follows her choice.
         { name: 'theme-color', content: surface.blau },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
