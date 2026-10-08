@@ -94,7 +94,7 @@ defineExpose({ focus: () => field.value?.focus() })
       </button>
     </div>
 
-    <form class="capsule glass edge relative flex items-end gap-xs py-xs pr-xs pl-md shadow-palette" data-testid="chat.composer" @submit.prevent="submit">
+    <form class="capsule glass edge relative flex items-end gap-xs pl-md shadow-palette" data-testid="chat.composer" @submit.prevent="submit">
       <input
         ref="picker"
         type="file"
@@ -128,7 +128,7 @@ defineExpose({ focus: () => field.value?.focus() })
         data-testid="chat.send"
         @pointerdown.prevent
       >
-        <UiIcon name="send" :size="18" />
+        <UiIcon name="send" :size="18" class="send-icon" />
       </button>
     </form>
   </div>
@@ -136,10 +136,18 @@ defineExpose({ focus: () => field.value?.focus() })
 
 <style scoped>
 /* The glass is the page's chrome, not a card: it blurs what scrolls under it. A pill while it
-   holds one line, rounder corners than a card once it grows. */
+   holds one line, rounder corners than a card once it grows.
+   The send button keeps the same room of glass above, below and beside it (`--composer-inset`),
+   so it is centred while the field holds one line and, as the field grows, stays in the capsule's
+   lower round end, concentric with it (its radius plus the inset is the capsule's), level with
+   the last line (test round 2: it sat 2 px low before). */
 .capsule {
-  min-height: 52px;
-  border-radius: 26px;
+  --composer-inset: calc((var(--size-composer) - var(--size-button-md)) / 2);
+  min-height: var(--size-composer);
+  padding-top: var(--composer-inset);
+  padding-right: var(--composer-inset);
+  padding-bottom: var(--composer-inset);
+  border-radius: calc(var(--size-composer) / 2);
   background-color: var(--color-glass);
 }
 
@@ -182,6 +190,11 @@ defineExpose({ focus: () => field.value?.focus() })
   outline-offset: 2px;
 }
 
+/* The paper plane's weight sits up and to the right of its box (its strokes' centre is 0.6 px
+   right of and 0.8 px above the box's at 18 px): drawn that much back, it reads centred. */
+.send-icon {
+  translate: -3.5% 4.5%;
+}
 .send {
   transition:
     background-color var(--duration-quick) var(--ease-standard),

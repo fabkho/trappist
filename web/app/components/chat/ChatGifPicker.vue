@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { chat } from '~/copy/chat'
-import type { GifItem } from '~/data/chat'
+import { GIF_FEEDS, type GifFeed, type GifItem } from '~/data/chat'
 import { useChatStore } from '~/stores/chat'
 
 // The GIF picker (owner's decision: a button in the composer, GIPHY, rating
-// PG): a tall sheet with a search field, GIPHY's trending GIFs while it is
-// empty, a grid of two columns, "Mehr laden" and GIPHY's "Powered by GIPHY"
+// PG): a tall sheet with a search field, and while it is empty bookish GIFs
+// (owner, test round 2: GIPHY has no BookTok feed, so the function blends a few
+// searches per topic), chosen by chips under the field — „BookTok“ (where it
+// opens), „Lesen“, „Bücher“ and „Trending“ (GIPHY's trending, as before); a
+// search leaves the chips unchosen, a chip clears the search. A grid of two columns, "Mehr laden" and GIPHY's "Powered by GIPHY"
 // mark at the foot (their terms ask for it, here and only here). Everything
 // goes through our function `gifs`: the search words, and every preview,
 // which the function fetches and the picker shows from an object URL. The
@@ -20,6 +23,8 @@ const store = useChatStore()
 const DEBOUNCE_MS = 400
 
 const query = ref('')
+/** What shows while nothing is searched. */
+const feed = ref<GifFeed>('booktok')
 const items = ref<GifItem[]>([])
 const next = ref<number | null>(null)
 const status = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
@@ -34,7 +39,7 @@ async function load(more = false) {
   const q = query.value.trim()
   status.value = more ? status.value : 'loading'
   error.value = null
-  const result = await store.gifs(q, more ? (next.value ?? 0) : 0)
+  const result = await store.gifs(q, more ? (next.value ?? 0) : 0, feed.value)
   if (mine !== generation) return
   if (result.error !== null || !result.data) {
     error.value = result.error
@@ -59,10 +64,25 @@ watch(query, () => {
   timer = setTimeout(() => void load(), DEBOUNCE_MS)
 })
 
+/** A chip: its GIFs at once, the search cleared. */
+async function choose(next: GifFeed) {
+  if (feed.value === next && !searched.value && !query.value.trim() && status.value !== 'error') return
+  feed.value = next
+  query.value = ''
+  await nextTick()
+  clearTimeout(timer)
+  items.value = []
+  void load()
+}
+
+/** The chip that is showing: none while she searches. */
+const chosen = computed(() => (searched.value || query.value.trim() ? null : feed.value))
+
 watch(open, (isOpen) => {
   clearTimeout(timer)
   if (isOpen) {
     query.value = ''
+    feed.value = 'booktok'
     void load()
     return
   }
@@ -120,11 +140,29 @@ const columns = computed(() => {
           class="h-(--size-field) w-full rounded-pill bg-fill px-md text-input text-ink placeholder:text-ink-faint focus:outline-2 focus:outline-accent"
           data-testid="chat.gifSearch"
         />
+        <!-- The feeds while nothing is searched: one of them is chosen. -->
+        <div
+          role="radiogroup"
+          :aria-label="chat.gifPicker.feedsLabel"
+          class="scrollbar-none -mx-ml flex gap-xs overflow-x-auto px-ml pt-sm"
+          data-testid="chat.gifFeeds"
+        >
+          <UiPill
+            v-for="one in GIF_FEEDS"
+            :key="one"
+            radio
+            :pressed="chosen === one"
+            class="shrink-0"
+            data-testid="chat.gifFeed"
+            :data-feed="one"
+            @click="choose(one)"
+          >
+            {{ chat.gifPicker.feeds[one] }}
+          </UiPill>
+        </div>
       </div>
 
-      <p class="eyebrow pb-sm" data-testid="chat.gifHeading">
-        {{ searched ? chat.gifPicker.results(searched) : chat.gifPicker.trending }}
-      </p>
+      <p v-if="searched" class="eyebrow pb-sm" data-testid="chat.gifHeading">{{ chat.gifPicker.results(searched) }}</p>
 
       <div v-if="status === 'error'" class="flex flex-col items-start gap-sm py-md">
         <ErrorBanner data-testid="chat.gifError">{{ error }}</ErrorBanner>

@@ -116,8 +116,8 @@ for Android. Rules in `ios/AGENTS.md`.
 - Friends lists: pending requests (incoming/outgoing) + conversations, sorted by last activity, unread badge.
 - 1:1 chat: text messages, realtime (Supabase Realtime), read receipts optional.
 - **Photos and GIFs** in the chat: "Foto" picks one from her gallery (scaled on the device to ≤ 1600 px and
-  ≤ 2 MB, re-encoded as JPEG, so no EXIF: no place, camera or time); "GIF" opens a picker (search, trending
-  when empty, GIPHY, rating PG, the "Powered by GIPHY" mark in the picker). The phone never talks to GIPHY:
+  ≤ 2 MB, re-encoded as JPEG, so no EXIF: no place, camera or time); "GIF" opens a picker (search; when empty,
+  bookish GIFs by chips — BookTok, where it opens, Lesen, Bücher — or GIPHY's trending; GIPHY, rating PG, the "Powered by GIPHY" mark in the picker). The phone never talks to GIPHY:
   the Edge Function `gifs` searches, proxies previews and copies the chosen GIF into our storage, so only
   the search words (and GIF ids) reach GIPHY, from our server. Pictures live in the private bucket
   `chat-media`, readable by the two members of the conversation only (blocks and bans end it). Sent
@@ -285,7 +285,8 @@ Row-Level Security (all tables):
   `media_kind_unknown`, `media_size_invalid`, `media_path_invalid`, `media_missing`,
   `media_type_invalid`. GIFs come through the Edge Function `gifs` (JWT verified; `gifs_allowed()`:
   signed in, a profile, not banned; `chat_media_post_allowed(conversation)` for storing): actions
-  `search`/`trending` (12 a page, rating `pg`, trending cached 10 minutes) return only id and preview size;
+  `search`/`trending`/`topic` (12 a page, rating `pg`; `topic` is `booktok`, `lesen` or `buecher`, a blend of
+  a few searches each, as GIPHY has no BookTok feed; trending and topics cached 10 minutes) return only id and preview size;
   `GET ?preview=<id>` streams the preview; `send` fetches the GIF by id (≤ 2 MB rendition) and stores it
   in her folder with the service role. Env: `GIPHY_API_KEY`, `GIPHY_API_BASE`, `GIPHY_MEDIA_BASE` (the
   last two for the local stub). `inbox()` adds `last_media_kind`, push events carry `media`, and

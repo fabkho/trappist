@@ -263,7 +263,10 @@ Until it is deployed with a key the picker says GIPHY is not answering; photos w
 1. Get a GIPHY API key (https://developers.giphy.com/dashboard/, an "API" app, not the SDK). A new key is a beta
    key (limited requests an hour); apply for a production key from the dashboard once the picker runs, with
    screenshots showing the "Powered by GIPHY" mark. Mention that searches and trending go through our server
-   on purpose (privacy), not from the client as GIPHY's docs suggest.
+   on purpose (privacy), not from the client as GIPHY's docs suggest. The picker opens on bookish GIFs: each
+   of its topic chips (BookTok, Lesen, Bücher) is a blend of two or three searches, so a topic page costs that
+   many calls; topics and trending are kept 10 minutes per page, so the first page is a handful of calls an
+   hour however many members open the picker.
 2. `supabase secrets set --project-ref mtgmjgogkmjhsdzsuegl GIPHY_API_KEY=…` (you type it; not in the repo).
 3. `supabase db push` (the migration `20270112120000_chat_media.sql`: the `chat-media` bucket, its policies,
    `send_media`).

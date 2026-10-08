@@ -202,6 +202,12 @@ export function toMessage(row: MessageRow): Message {
 /** A GIF in the picker: GIPHY's id and its preview's size (the preview itself comes through the function). */
 export type GifItem = { id: string; width: number; height: number }
 export type GifPage = { items: GifItem[]; next: number | null }
+/**
+ * What the GIF picker shows while nothing is searched: a bookish topic (the function `gifs`
+ * blends a few searches for each; `booktok` is where the picker opens) or GIPHY's trending.
+ */
+export type GifFeed = 'booktok' | 'lesen' | 'buecher' | 'trending'
+export const GIF_FEEDS: readonly GifFeed[] = ['booktok', 'lesen', 'buecher', 'trending']
 
 /** How long a picture's signed URL is good for (seconds); a thread asks again after that. */
 export const MEDIA_URL_SECONDS = 15 * 60
@@ -347,13 +353,18 @@ export function createChat(client: SupabaseClient) {
     },
 
     /**
-     * The GIF picker: GIPHY's trending GIFs (`q` empty) or a search, a dozen at
-     * a time, through the function `gifs` (the phone never talks to GIPHY).
+     * The GIF picker: a search, or with `q` empty the `feed` (a bookish topic,
+     * or GIPHY's trending), a dozen at a time, through the function `gifs` (the
+     * phone never talks to GIPHY). `offset` is the page's `next` as it came.
      */
-    async gifs(q: string, offset = 0): Promise<Loaded<GifPage>> {
+    async gifs(q: string, offset = 0, feed: GifFeed = 'trending'): Promise<Loaded<GifPage>> {
       const words = q.trim()
       const { data, error } = await client.functions.invoke<GifPage>('gifs', {
-        body: words ? { action: 'search', q: words, offset } : { action: 'trending', offset },
+        body: words
+          ? { action: 'search', q: words, offset }
+          : feed === 'trending'
+            ? { action: 'trending', offset }
+            : { action: 'topic', topic: feed, offset },
       })
       if (error || !data) return failed(gifError(error))
       return loaded({ items: data.items ?? [], next: data.next ?? null })

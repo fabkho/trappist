@@ -3,6 +3,10 @@
 //
 //   POST {action: 'search', q, offset}     12 GIFs for the words (rating PG)
 //   POST {action: 'trending', offset}      12 of GIPHY's trending GIFs (cached 10 min)
+//   POST {action: 'topic', topic, offset}  12 bookish GIFs: 'booktok' (what the picker
+//                                          opens on), 'lesen' or 'buecher', each a blend
+//                                          of a few searches (giphy.ts, TOPICS; cached
+//                                          10 min); `offset` is the `next` it gave
 //        → {items: [{id, width, height}], next}
 //   GET  ?preview=<id>                     the preview's bytes (GIPHY's fixed_width,
 //                                          WebP), fetched by the function
@@ -24,10 +28,12 @@
 //   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY  provided by the runtime
 
 import {
+  blendPages,
   fallbackPreviewUrl,
   giphyGifUrl,
   giphyUrl,
   isGifId,
+  isTopic,
   isUuid,
   looksLikeGif,
   MAX_GIF_BYTES,
@@ -37,8 +43,11 @@ import {
   pickRendition,
   readPage,
   subjectOf,
+  TOPICS,
+  topicLimit,
   type GifPage,
   type GiphyGif,
+  type Topic,
 } from './giphy.ts'
 
 const env = (name: string) => Deno.env.get(name) ?? ''
@@ -94,20 +103,59 @@ async function memberAllowed(authorization: string): Promise<boolean> {
 
 /** Where each preview lives, from the searches this instance answered. */
 const previews = new Map<string, string>()
-const trending = new Map<number, { at: number; page: GifPage }>()
-const TRENDING_MS = 10 * 60_000
+/** The pages every member sees alike (trending, the topics), by `<feed>:<offset>`, kept a while. */
+const shared = new Map<string, { at: number; page: GifPage }>()
+const SHARED_MS = 10 * 60_000
 
-async function search(q: string | null, offset: number): Promise<GifPage | null> {
-  if (!q) {
-    const cached = trending.get(offset)
-    if (cached && Date.now() - cached.at < TRENDING_MS) return cached.page
-  }
-  const res = await fetch(giphyUrl(apiBase(), env('GIPHY_API_KEY'), q, offset))
-  if (!res.ok) return null
-  const { page, previews: found } = readPage(await res.json(), offset)
+function remember(found: Map<string, string>) {
   if (previews.size > 2000) previews.clear()
   for (const [id, url] of found) previews.set(id, url)
-  if (!q) trending.set(offset, { at: Date.now(), page })
+}
+
+function cached(key: string): GifPage | null {
+  const hit = shared.get(key)
+  return hit && Date.now() - hit.at < SHARED_MS ? hit.page : null
+}
+
+function keep(key: string, page: GifPage) {
+  if (shared.size > 200) shared.clear()
+  shared.set(key, { at: Date.now(), page })
+}
+
+/** One page from GIPHY, as the picker gets it and where its previews live; null when GIPHY failed. */
+async function fetchPage(
+  q: string | null,
+  offset: number,
+  options?: { limit?: number; lang?: string },
+): Promise<{ page: GifPage; previews: Map<string, string> } | null> {
+  const res = await fetch(giphyUrl(apiBase(), env('GIPHY_API_KEY'), q, offset, options))
+  if (!res.ok) return null
+  return readPage(await res.json(), offset)
+}
+
+async function search(q: string | null, offset: number): Promise<GifPage | null> {
+  const key = `trending:${offset}`
+  const hit = q ? null : cached(key)
+  if (hit) return hit
+  const got = await fetchPage(q, offset)
+  if (!got) return null
+  remember(got.previews)
+  if (!q) keep(key, got.page)
+  return got.page
+}
+
+/** A topic's page: its searches side by side, blended; failed only when every one failed. */
+async function topic(name: Topic, offset: number): Promise<GifPage | null> {
+  const key = `${name}:${offset}`
+  const hit = cached(key)
+  if (hit) return hit
+  const limit = topicLimit(name)
+  const pages = await Promise.all(TOPICS[name].map(({ q, lang }) => fetchPage(q, offset, { limit, lang }).catch(() => null)))
+  if (pages.every((p) => p === null)) return null
+  const { page, previews: found } = blendPages(pages, offset, limit)
+  remember(found)
+  // A blend missing a search is shown, but not kept: the next look asks again.
+  if (pages.every((p) => p !== null)) keep(key, page)
   return page
 }
 
@@ -182,6 +230,11 @@ Deno.serve(async (req) => {
     switch (body?.action) {
       case 'trending': {
         const page = await search(null, offset)
+        return page ? json(200, page) : json(502, { error: 'giphy_unavailable' })
+      }
+      case 'topic': {
+        if (!isTopic(body.topic)) return json(400, { error: 'bad_request' })
+        const page = await topic(body.topic, offset)
         return page ? json(200, page) : json(502, { error: 'giphy_unavailable' })
       }
       case 'search': {

@@ -526,7 +526,8 @@ reasons and suggestions: `web/tests/matching.test.ts`, their sentences: `web/tes
 Purpose: one conversation between two connected members, live (#16, spec 4.4). Opened by its id: an inbox row, or
 "Nachricht" in her profile sheet (`conversationWith(memberId)` → `/friends/<conversation id>`, the sheet closes);
 `/inbox/<id>` (older push notifications) redirects there. A pushed screen without the tab bar. Layout C: Libellus' chrome floating over one long page.
-States: loading (static bubble blocks, no shimmer) · thread · unavailable · could not be loaded · offline (a line under
+States: loading (the head's placeholder — her face, her name, the mono line, in the head's own boxes — and three
+bubble blocks, on the loading wave) · thread · unavailable · could not be loaded · offline (a line under
 the head, on top of any of them)
 Frame: the thread fills the screen and scrolls under the chrome. At the top, round glass buttons (`UiRoundButton`)
 over a veil of the room colour under the status bar: back on the left (→ `/friends`, up to the parent, never back
@@ -538,8 +539,13 @@ face at `xl` (solid, with a cover's shadow), her name in `title` (the host's lab
 city> · seit <day of the first message>" ("Freiburg im Breisgau · seit 27. Sept.", the year once it is not this one;
 the host's head says only her city), and „Was euch verbindet“ as a raised card (`shared_with()`: the strongest reason
 with the book title in the serif and the book's cover, the second run on in `caption`; nothing for the host, nothing
-when they share nothing). Face and name are one button that opens her profile sheet. The head grows in late (her
-city and the reasons are fetched); at the newest message the thread stays at the newest while it does.
+when they share nothing). Face and name are one button that opens her profile sheet. The head stands at the top of
+the thread and the messages at its foot; while the conversation is shorter than the screen the room between them is
+what gives, so the head never moves. While the head is part of the thread, the thread waits for its data (her
+profile and `shared_with()`, kept per member in the store for the session, so a chat opened again is there at once):
+the screen stays on its placeholder until then and the head appears once, in its final shape, exactly where its
+placeholder stood (test round 2: it used to jump as her city and the card came in). A part that cannot be read is
+left out (no city, no card), never an error. A conversation that begins further back (more to page) does not wait.
 Thread:
 - Day separators before the first message of each calendar day (the device's): "Heute", "Gestern", the weekday within
   the last week ("Montag"), then the date ("4. März"), with the year once it is not this one ("24. Dezember 2025")
@@ -567,7 +573,10 @@ keyboard is up): a glass capsule (`glass`, `edge`, `shadowPalette`) holding the 
 "Nummer teilen" float above it as small glass pills (`caption`, icons; a 44 touch target) and stay there while she
 types. The field (transparent, `body`, placeholder "Nachricht", max 2000 characters) grows with the text up to five
 lines, then scrolls. The send button is a 40 circle: `ink` with `onInk` and a shadow when there is text, nothing but
-an `inkGhost` arrow without (a tap does nothing). The thread keeps as much room under its last message as the
+an `inkGhost` arrow without (a tap does nothing). The capsule is `composer` (52) tall at one line and keeps 6 of glass
+above, below and right of the button, so the button is centred at one line and, as the field grows, stays in the
+capsule's lower round end, concentric with it and level with the last line; the paper plane is nudged back by the
+offset of its strokes (optically centred). The thread keeps as much room under its last message as the
 composer is tall. Return sends on a desktop keyboard only (fine pointer that can hover; Shift+Return is a new line); on a
 phone Return is a new line and the button sends. Tapping send keeps the keyboard up. The unsent text stays per
 conversation for the session.
@@ -631,8 +640,13 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   "Dieses Bild können wir nicht öffnen. Bitte wähle ein anderes." · "Das Bild ist zu groß. Bitte wähle ein kleineres."
 - The GIF picker is a sheet (`UiSheet`, opening tall) over the chat: "Abbrechen" and the title "GIF schicken" in its
   title row; a search field that stays at the top while the grid scrolls ("GIFs suchen", placeholder "Suchen, z. B.
-  Freude", on the quiet fill); a mono eyebrow over the grid: empty: "Gerade beliebt" (trending),
-  typing: "Zu „Freude“" after 400 ms of quiet; two columns of previews in their own proportions (radius `md`,
+  Freude", on the quiet fill); under it, in the same sticky header, four chips (`UiPill`, one chosen, a
+  radiogroup "GIFs zum Thema"): „BookTok“ (where the picker opens), „Lesen“, „Bücher“ and „Trending“ (GIPHY's
+  trending). GIPHY has no BookTok feed, so each bookish chip is a blend of a few searches (`topic` in the function
+  `gifs`: BookTok = booktok, bookworm, book lover; Lesen = reading, reading a book; Bücher = books, library,
+  bookstore; their results interleaved, each GIF once; cached 10 minutes like trending). A chip clears the search and
+  shows its GIFs at once; while she searches no chip is chosen, and a mono eyebrow over the grid says
+  "Zu „Freude“" (after 400 ms of quiet); two columns of previews in their own proportions (radius `md`,
   the quiet fill until loaded); "Mehr laden" at the end while there are more (12 a page); none: "Kein GIF zu „…“.";
   failed: the sentence in a banner and "Erneut laden"; at the foot of the sheet, always in view, the official "Powered by GIPHY" mark
   (`/powered-by-giphy.png`, alt "Powered by GIPHY"). A tap on a GIF ("Schicken") closes the sheet and sends it.
@@ -661,7 +675,7 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   1:1 chat, so there is no label in them
 IDs: `chat.screen` (`data-status` = `loading` | `ready` | `unavailable` | `error`; `data-keyboard` while the keyboard
 is up), `chat.head`, `chat.back`, `chat.menu`, `chat.profile`, `chat.name` (both on the head while it is loaded,
-else in the bar), `chat.stage`, `chat.stageMeta`, `chat.bond`, `chat.offline`, `chat.list`, `chat.loading`,
+else in the bar), `chat.stage`, `chat.stageSkeleton` (the head's placeholder), `chat.stageMeta`, `chat.bond`, `chat.offline`, `chat.list`, `chat.loading`,
 `chat.unavailable`, `chat.toInbox`, `chat.loadError`, `chat.reload`, `chat.thread`, `chat.older`, `chat.olderRetry`,
 `chat.day`, `chat.system`, `chat.message` (`data-mine`, `data-delivery` = `sent` | `sending` | `failed`, `data-kind`,
 `data-key` = client id, `data-departed`), `chat.departedName`, `chat.bubble`, `chat.time`, `chat.sending`,
@@ -669,7 +683,8 @@ else in the bar), `chat.stage`, `chat.stageMeta`, `chat.bond`, `chat.offline`, `
 `chat.readOnly`, `chat.phoneGone`; `chat.profile` carries `data-departed` when she left;
 photos and GIFs: `chat.photo`, `chat.photoInput`, `chat.gifButton`, `chat.mediaError`, `chat.media` (`data-media-kind`
 = `image` | `gif`, `data-loaded`), `chat.mediaImage`, `chat.mediaRemoved`, `chat.viewer`, `chat.viewerImage`,
-`chat.viewerClose`, `chat.gifPicker` (the panel), `chat.gifPicker.cancel`, `chat.gifSearch`, `chat.gifHeading`,
+`chat.viewerClose`, `chat.gifPicker` (the panel), `chat.gifPicker.cancel`, `chat.gifSearch`, `chat.gifFeeds`, `chat.gifFeed` (`data-feed` = `booktok` | `lesen` |
+`buecher` | `trending`, `aria-checked`), `chat.gifHeading` (only for a search),
 `chat.gifResults` (`data-status`),
 `chat.gif` (`data-id`), `chat.gifMore`, `chat.gifNone`, `chat.gifError`, `chat.gifRetry`, `chat.giphyMark`
 Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts: live send and read, a slow or failing server and
@@ -688,6 +703,11 @@ Actions → result:
 - "Nummer teilen" in the composer → a bottom sheet (`UiSheet`: grabber, the title row with "Abbrechen" at the left and
   the step's title in the middle, the scrim over the chat, the safe area under it; it rises over `sheet`, leaves over
   `sheetExit`).
+- The field has the keyboard as soon as the sheet shows it: her stored number is asked for when the chat opens
+  (once a session), so the sheet opens straight on its step, and the field (`data-autofocus`) is focused within the
+  tap that opened the sheet (iOS raises the keyboard only then); "Andere Nummer" focuses it within its tap too. Only
+  when her number was not known yet at the tap does the field get the focus when it comes (the keyboard on a desktop
+  and Android; iOS waits for a tap on the field).
 - No number stored → **enter**: title "Deine Telefonnummer", "Sie steht nirgends in deinem Profil. Du teilst sie nur in
   den Chats, in denen du es willst.", the field "Telefonnummer" (`type=tel`, `autocomplete=tel`; hint "Mit Vorwahl,
   z. B. 0151 23456789" under it, the error in its place while there is one), "Weiter" (primary, disabled while it is stored). Empty → "Gib deine
