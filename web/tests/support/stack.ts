@@ -59,13 +59,44 @@ export const stack = {
 }
 
 /**
+ * Says so, in one sentence, when the stack is not up: every fixture, every
+ * client and the e2e run lock (`web/e2e/support/run-lock.ts`) needs it, and
+ * "No Supabase stack answering" is more use than the `fetch failed` or
+ * `ECONNREFUSED` underneath.
+ */
+export async function assertStackRunning(): Promise<void> {
+  const health = await fetch(`${stack.url}/rest/v1/`, {
+    headers: { apikey: stack.anonKey },
+  }).catch(() => null)
+  if (!health?.ok) {
+    throw new Error(
+      `No Supabase stack answering at ${stack.url}. Run \`supabase start\` in the repo root.`,
+    )
+  }
+}
+
+/**
  * Every address a run invents ends here, which is what makes a run independent
  * of whatever the developer's database already holds — nothing is counted, and
  * the teardown removes exactly this domain.
  */
 // TEST_DOMAIN overrides it, so two checkouts can run their suites against the
 // shared local stack at once without one teardown sweeping the other's members.
-export const TEST_DOMAIN = process.env.TEST_DOMAIN || 'trappist.test'
+export const TEST_DOMAIN = process.env.TEST_DOMAIN || checkoutDomain()
+
+/**
+ * The domain of a run that named none (`c-3f9a1c.test`): the checkout's own,
+ * from a short hash of its absolute path. The one old default
+ * (`trappist.test`) was every checkout's, so two of them on the shared stack
+ * swept each other's fixture users and invite codes mid-run — a fixture signup
+ * that suddenly finds its own code used up (issue #107). A checkout's path does
+ * not change, so its runs keep one domain, and its stale fixtures stay its own
+ * to sweep (by age, like any other run's).
+ */
+function checkoutDomain(): string {
+  const root = fileURLToPath(new URL('../../..', import.meta.url))
+  return `c-${createHash('sha1').update(root).digest('hex').slice(0, 6)}.test`
+}
 
 export function uniqueEmail(prefix: string): string {
   return `${prefix}-${randomUUID().slice(0, 8)}@${TEST_DOMAIN}`

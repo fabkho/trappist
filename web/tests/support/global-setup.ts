@@ -1,4 +1,4 @@
-import { sql, stack, TEST_DOMAIN, TEST_INVITE_LABEL, TEST_OPTION_PREFIX, TEST_WEEKEND_PREFIX } from './stack'
+import { assertStackRunning, sql, TEST_DOMAIN, TEST_INVITE_LABEL, TEST_OPTION_PREFIX, TEST_WEEKEND_PREFIX } from './stack'
 
 /**
  * How old another run's fixtures must be before this run sweeps them too. A
@@ -75,14 +75,7 @@ async function sweep() {
 }
 
 export async function setup() {
-  const health = await fetch(`${stack.url}/rest/v1/`, {
-    headers: { apikey: stack.anonKey },
-  }).catch(() => null)
-  if (!health?.ok) {
-    throw new Error(
-      `No Supabase stack answering at ${stack.url}. Run \`supabase start\` in the repo root.`,
-    )
-  }
+  await assertStackRunning()
   await sweep()
 }
 
