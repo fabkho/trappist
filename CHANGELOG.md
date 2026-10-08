@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.0](https://github.com/fabkho/trappist/compare/v1.3.0...v1.4.0) (2026-10-08)
+
+
+### Features
+
+* **chat:** GIFs from KLIPY, straight from the phone (closes [#68](https://github.com/fabkho/trappist/issues/68)) ([#120](https://github.com/fabkho/trappist/issues/120)) ([0ff98af](https://github.com/fabkho/trappist/commit/0ff98af2a850f645cd7d3ba4b33b3b3a7efac182))
+* **chat:** sweep chat pictures whose message is gone or never came ([#116](https://github.com/fabkho/trappist/issues/116)) ([aeeb203](https://github.com/fabkho/trappist/commit/aeeb203a0959e19e828935e8396bc8eb8f6d2e97))
+
 ## [1.3.0](https://github.com/fabkho/trappist/compare/v1.2.0...v1.3.0) (2026-10-08)
 
 
