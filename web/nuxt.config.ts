@@ -159,9 +159,11 @@ export default defineNuxtConfig({
   // NUXT_PUBLIC_GEOAPIFY_KEY (.env). Without the Geoapify key the city search
   // falls back to Photon (slow, but it works). NUXT_PUBLIC_VAPID_PUBLIC_KEY is
   // the public half of the Web Push key pair (#18); without it the app offers
-  // no push notifications at all.
+  // no push notifications at all. NUXT_PUBLIC_KLIPY_KEY is KLIPY's app key for the
+  // chat's GIF picker (#68): it sits in the request path, so it ships in the bundle;
+  // without it the chat has no GIF button.
   runtimeConfig: {
-    public: { supabaseUrl: '', supabaseAnonKey: '', geoapifyKey: '', vapidPublicKey: '' },
+    public: { supabaseUrl: '', supabaseAnonKey: '', geoapifyKey: '', vapidPublicKey: '', klipyKey: '' },
   },
 
   // Installable from the home screen; required for Web Push on iOS (16.4+).

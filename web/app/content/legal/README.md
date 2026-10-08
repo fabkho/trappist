@@ -53,23 +53,29 @@ Each statement was read on the provider's own page.
   All account data, email metadata and logs are stored in the US regardless of sending region
   (https://resend.com/docs/dashboard/domains/regions). Email and log data are kept 30 days
   (https://resend.com/security/gdpr).
-- **GIPHY** (the chat's GIF search, owner's decision, checked 2026-10-06): the privacy policy
-  (https://support.giphy.com/hc/en-us/articles/360032872931-GIPHY-Privacy-Policy) and the user
-  terms (https://support.giphy.com/hc/en-us/articles/360020027752-GIPHY-User-Terms-of-Service) name
-  **Giphy, Inc.**; the API terms
-  (https://support.giphy.com/hc/en-us/articles/360028134111-GIPHY-API-Terms-of-Service) ask for the
-  "Powered by GIPHY" mark where the API is used (the official marks:
-  https://media.giphy.com/giphy-attribution-marks.zip, linked from https://developers.giphy.com/docs/api/;
-  `web/public/powered-by-giphy.png` is `Poweredby_640px-White_HorizText.png` from it). GIPHY, Inc. is a
-  wholly-owned subsidiary of **Shutterstock, Inc.** (New York) since 23 June 2023 (Shutterstock's 8-K/A,
-  https://www.sec.gov/Archives/edgar/data/1549346/000154934623000035/sstk-20230830.htm; GIPHY's own
-  press release of 29 Oct 2024 says so too). giphy.com's support pages answered 403 to a direct fetch;
-  the entity and wording above come from their indexed text, worth a look in a browser before the
-  next change. What reaches GIPHY: only the search words (and the ids of GIFs whose previews or file
-  are fetched), from the Edge Function's server, never a member's IP, token or account; the GIPHY
-  docs say trending "must be made from the client side", which this design deliberately does not do
-  (a privacy decision; mention it when applying for the production key). No DPA: GIPHY receives no
-  personal data of members.
+- **KLIPY** (the chat's GIF search, #68, replaces GIPHY; owner's decision, checked 2026-10-08): the
+  privacy policy (https://klipy.com/support/privacy-policy) and the terms
+  (https://klipy.com/support/terms-services) name **Kikliko, Inc.** ("KLIPY"), 505 Montgomery St. Ste 1100,
+  San Francisco, CA 94111, USA; the policy names an EU representative (Art. 27 GDPR): Rickert
+  Rechtsanwaltsgesellschaft mbH, Colmantstraße 15, 53115 Bonn. The API terms
+  (https://klipy.com/support/api-terms) require visible KLIPY attribution and forbid caching or storing KLIPY
+  content (thumbnails in the app excepted) and mixing its results with other sources; the integration
+  requirements (https://docs.klipy.com/integration-requirements) say requests and media loads must come
+  from the end user's client, media is used from the URLs the API returns (not re-hosted), results keep
+  KLIPY's order, and filtering is the Partner Panel's. That is why the GIF picker is **client-direct**
+  (unlike GIPHY's server-side design before): the phone asks `api.klipy.com` and loads `static*.klipy.com`
+  itself, a GIF message holds KLIPY's URL (`messages.media_url`), nothing is copied into our storage.
+  What reaches KLIPY: the member's IP address and device data (it is her phone asking), the search words
+  or the topic's word, the GIFs she looks at and sends (the `share` call), and `customer_id`, the SHA-256 of
+  `bookretreats-klipy:<member id>` (opaque; neither her id nor her e-mail). The app key is public by nature
+  (it is in KLIPY's request path; `NUXT_PUBLIC_KLIPY_KEY`). Legal basis in the text: legitimate interest
+  (Art. 6 (1) f). **Open points for the owner:** (1) KLIPY's policy says data may be transferred outside the
+  country and names no transfer mechanism (we did not find a DPF entry or SCCs; the policy says KLIPY
+  collects the IP address, search terms and a history of viewed content, and "does not sell or share"); the
+  text says "die Daten gehen in die USA" and that there is no processing agreement. Worth a lawyer's look, or
+  a question to developers@klipy.com, before the production request. (2) The attribution assets (logo) are on
+  a Google Drive folder linked from the docs that the build agent could not open: the picker shows the text
+  "Powered by KLIPY" and the required placeholder "Search KLIPY"; swap in the logo when it is to hand.
 - **Apple Books and Open Library** (the book search in the book lists, checked 2026-10-08): the Edge
   Function `books` asks both from our server; the phone talks to neither, and covers are streamed
   through the function. What reaches them: the words typed into a title field (Open Library gets the

@@ -4,7 +4,8 @@ import { andSentence, reasonSentence, sentenceParts, matching as matchingCopy } 
 import { member as memberCopy } from '~/copy/member'
 import { safety as safetyCopy } from '~/copy/safety'
 import { timeline, type TimelineRow } from '~/components/chat/timeline'
-import type { GifItem, ReactionEmoji } from '~/data/chat'
+import type { ReactionEmoji } from '~/data/chat'
+import type { GifItem } from '~/data/klipy'
 import { coverFrom, reasonBook, type Reason } from '~/data/matching'
 import type { MemberProfile } from '~/data/members'
 import { useChatStore, type ChatItem } from '~/stores/chat'
@@ -383,8 +384,8 @@ function openGifs() {
   gifOpen.value = true
 }
 
-function sendGif(gif: GifItem, preview: string | null) {
-  store.sendGif(gif, preview)
+function sendGif(gif: GifItem, q: string) {
+  store.sendGif(gif, q)
 }
 
 // Her own picture sent: the thread goes to the newest.
@@ -633,6 +634,7 @@ const profileLabel = computed(() =>
         <ChatComposer
           v-else-if="view === 'ready'"
           v-model="draft"
+          :gifs="store.gifsConfigured"
           @send="send"
           @share-phone="phoneOpen = true"
           @photo="sendPhoto"

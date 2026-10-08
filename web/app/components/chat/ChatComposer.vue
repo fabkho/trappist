@@ -18,6 +18,8 @@ import { chat } from '~/copy/chat'
 // it is a new line, and the button sends. A tap on the button keeps the
 // keyboard up (the field keeps the focus), so she can write the next one.
 const text = defineModel<string>({ required: true })
+/** `gifs`: KLIPY is configured (NUXT_PUBLIC_KLIPY_KEY); without it there is no GIF button. */
+const props = withDefaults(defineProps<{ gifs?: boolean }>(), { gifs: true })
 const emit = defineEmits<{ send: []; sharePhone: []; photo: [file: File]; gif: [] }>()
 
 const picker = ref<HTMLInputElement | null>(null)
@@ -82,7 +84,7 @@ defineExpose({ focus: () => field.value?.focus() })
         <UiIcon name="camera" :size="16" />
         <span aria-hidden="true">{{ chat.composer.photo }}</span>
       </button>
-      <button type="button" class="pill glass edge" :aria-label="chat.composer.gifLabel" data-testid="chat.gifButton" @click="emit('gif')">
+      <button v-if="props.gifs" type="button" class="pill glass edge" :aria-label="chat.composer.gifLabel" data-testid="chat.gifButton" @click="emit('gif')">
         <span class="gif" aria-hidden="true">{{ chat.composer.gif }}</span>
       </button>
       <button type="button" class="pill glass edge" :aria-label="chat.composer.sharePhone" data-testid="chat.sharePhone" @click="emit('sharePhone')">

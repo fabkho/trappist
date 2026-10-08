@@ -57,8 +57,8 @@ describe('the legal documents', () => {
     for (const name of ['Supabase', 'Frankfurt', 'Geoapify', 'OpenFreeMap', 'Kein Tracking', 'Meine Daten exportieren', 'Konto löschen', 'Gelöschtes Mitglied',
       // Push notifications (#18): the three push services, the encryption, how to switch it off.
       'Push-Benachrichtigungen', 'Apple', 'Google', 'Mozilla', 'RFC 8291', 'Auf diesem Gerät ausschalten',
-      // Photos and GIFs in the chat: GIPHY, and that only the search words reach it.
-      'GIPHY, Inc.', 'Shutterstock', 'nur deine Suchwörter', 'Foto entfernt',
+      // Photos and GIFs in the chat: KLIPY, and what the phone itself sends to it.
+      'Kikliko, Inc.', 'KLIPY', 'deine IP-Adresse', 'Hashwert', 'Foto entfernt',
       // The book search: both catalogues, and that only the typed words reach them.
       'Apple Inc.', 'Open Library', 'Internet Archive', 'nur die Wörter, die du in das Titelfeld tippst',
       // Covers and posters kept with the book: copied by our server, from where, and that nobody else's phone asks.

@@ -25,7 +25,7 @@ export type LegalDocument = {
 }
 
 const SOURCES: Record<LegalSlug, { title: string; draft: boolean; updated: string; markdown: string }> = {
-  datenschutz: { title: 'Datenschutz', draft: false, updated: '2026-10-07', markdown: datenschutz },
+  datenschutz: { title: 'Datenschutz', draft: false, updated: '2026-10-08', markdown: datenschutz },
   nutzungsbedingungen: { title: 'Nutzungsbedingungen', draft: false, updated: '2026-10-06', markdown: nutzungsbedingungen },
   impressum: { title: 'Impressum', draft: false, updated: '2026-10-06', markdown: impressum },
 }
