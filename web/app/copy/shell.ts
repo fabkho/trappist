@@ -87,6 +87,7 @@ export const shell = {
       hers: 'Ihre Bücher',
       sub: 'SuB',
       addTop: 'Top 3 ergänzen',
+      addSub: 'SuB-Leiche ergänzen',
     },
     screens: 'Serien & Filme',
   },

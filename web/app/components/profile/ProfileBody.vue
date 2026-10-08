@@ -45,13 +45,17 @@ const props = withDefaults(
     layout?: 'kacheln' | 'offen'
     /**
      * Her own shelf's empty places while the Top 3 is not full: `link` (the default) one dashed place that
-     * leads to Profil bearbeiten, `slots` every empty place as a quiet dashed outline (the wizard's
-     * preview, where the form is right below), `none` nothing.
+     * leads to Profil bearbeiten, `search` one dashed place that asks for the book search right there
+     * (`add`; Mein Profil of a complete profile), and the same after her SuB while it has one to two
+     * books, `slots` every empty place as a quiet dashed outline (the wizard's preview, where the form is
+     * right below), `none` nothing.
      */
-    addTop?: 'link' | 'slots' | 'none'
+    addTop?: 'link' | 'search' | 'slots' | 'none'
   }>(),
   { host: false, more: null, handles: null, own: false, withHead: false, shared: null, layout: 'kacheln', addTop: 'link' },
 )
+/** `addTop="search"`: a „+“ on her shelf was tapped, for the book search of that list. */
+const emit = defineEmits<{ add: [list: 'top' | 'sub'] }>()
 
 const facts = shell.profile.facts
 const sub = computed(() => props.more?.subBooks ?? [])
@@ -168,8 +172,15 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
       <div class="flex h-(--size-touch) items-center">
         <h2 class="eyebrow">{{ own ? shell.profile.books.own : shell.profile.books.hers }}</h2>
       </div>
-      <div class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-sm pb-xs">
-        <div v-for="book in top" :key="`top-${book.title}`" class="flex w-(--size-cover-lg) shrink-0 flex-col gap-sm" data-testid="profile.top">
+      <!-- `data-shelf` names each place, so a book added on the spot can move the rest aside (shelfFlight.ts). -->
+      <div class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-sm pb-xs" data-testid="profile.shelf">
+        <div
+          v-for="book in top"
+          :key="`top-${book.title}`"
+          class="flex w-(--size-cover-lg) shrink-0 flex-col gap-sm"
+          :data-shelf="`top-${book.title}`"
+          data-testid="profile.top"
+        >
           <UiCover :title="book.title" :authors="book.author ? [book.author] : []" :src="book.cover ?? null" size="lg" glow decorative />
           <span class="flex flex-col gap-xxs">
             <span class="book-title line-clamp-2 text-caption text-ink">{{ book.title }}</span>
@@ -185,6 +196,17 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
         >
           <UiIcon name="plus" :size="20" />
         </NuxtLink>
+        <button
+          v-else-if="own && addTop === 'search' && top.length < 3"
+          type="button"
+          class="add-place flex aspect-2/3 w-(--size-cover-lg) shrink-0 self-start items-center justify-center rounded-cover border border-dashed border-hairline-strong text-ink-faint"
+          :aria-label="shell.profile.books.addTop"
+          data-shelf="add-top"
+          data-testid="profile.addTop"
+          @click="emit('add', 'top')"
+        >
+          <UiIcon name="plus" :size="20" />
+        </button>
         <template v-else-if="own && addTop === 'slots'">
           <span
             v-for="place in Math.max(0, 3 - top.length)"
@@ -193,13 +215,31 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
             aria-hidden="true"
           />
         </template>
-        <div v-for="book in sub" :key="`sub-${book.title}`" class="flex w-(--size-cover-lg) shrink-0 flex-col gap-sm" data-testid="profile.sub">
+        <div
+          v-for="book in sub"
+          :key="`sub-${book.title}`"
+          class="flex w-(--size-cover-lg) shrink-0 flex-col gap-sm"
+          :data-shelf="`sub-${book.title}`"
+          data-testid="profile.sub"
+        >
           <UiCover :title="book.title" :authors="book.author ? [book.author] : []" :src="book.cover ?? null" size="lg" decorative />
           <span class="flex flex-col gap-xxs">
             <span class="book-title line-clamp-2 text-caption text-ink">{{ book.title }}</span>
             <span class="text-meta text-ink-faint">{{ shell.profile.books.sub }}</span>
           </span>
         </div>
+        <!-- Her SuB's empty place, once she keeps one there (Mehr über dich stays optional). -->
+        <button
+          v-if="own && addTop === 'search' && sub.length > 0 && sub.length < 3"
+          type="button"
+          class="add-place flex aspect-2/3 w-(--size-cover-lg) shrink-0 self-start items-center justify-center rounded-cover border border-dashed border-hairline-strong text-ink-faint"
+          :aria-label="shell.profile.books.addSub"
+          data-shelf="add-sub"
+          data-testid="profile.addSub"
+          @click="emit('add', 'sub')"
+        >
+          <UiIcon name="plus" :size="20" />
+        </button>
       </div>
     </section>
 
@@ -258,6 +298,21 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
 .body-quote {
   font-family: var(--font-serif);
   font-style: italic;
+}
+
+/* An empty place on her shelf that opens the book search: pressed, it gives a little (Libellus' press). */
+.add-place {
+  transition:
+    transform var(--duration-instant) var(--ease-standard),
+    background-color var(--duration-quick) var(--ease-standard);
+}
+.add-place:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) {
+  .add-place:hover {
+    background-color: var(--color-fill);
+  }
 }
 
 /* A book she cannot stand: the cover a little withdrawn. */

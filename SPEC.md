@@ -133,6 +133,8 @@ for Android. Rules in `ios/AGENTS.md`.
 
 ### 4.5 Profile & Settings (tab 3)
 - Edit all profile fields.
+- Add a book straight from her shelf: the "+" after her Top 3 (and after her SuB while it has room) opens the
+  book search there; the book picked is saved to that list at once, like an edit (its cover flies into place).
 - Notification toggles, language, logout.
 - **Delete account** (in-app, required by Apple): removes profile, photo, messages; anonymizes the other side's chat.
 - **Export my data** (JSON email) — GDPR.

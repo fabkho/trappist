@@ -59,7 +59,7 @@ async function storedBooks(id: string, kind: 'top' | 'hate' | 'sub') {
   )
 }
 
-test('Profil bearbeiten: the same search in Top 3 and in the SuB-Leichen; nothing found still saves', async ({ page }) => {
+test('Profil bearbeiten and Mein Profil: the same search in Top 3 and in the SuB-Leichen; nothing found still saves', async ({ page }) => {
   const member = await signUpMember('Pia Piranesi')
   await completeMember(member)
   const asked = await stubBooks(page)
@@ -115,4 +115,25 @@ test('Profil bearbeiten: the same search in Top 3 and in the SuB-Leichen; nothin
   expect(asked.queries).toEqual(['Pira', 'Tagebuch 1998', 'I am Leg'])
   // The picked suggestions' covers went along to be kept with the books; the typed title has none.
   expect(asked.kept).toEqual([PIRANESI[0]!.cover, LEGEND[0]!.cover])
+
+  // Mein Profil: her Top 3 is full (no „+“ there), her SuB has room. Its „+“ opens the same search right
+  // here; the book picked is on her shelf at once and saved like an edit.
+  await expect(page.getByTestId('profile.top')).toHaveCount(3)
+  await expect(page.getByTestId('profile.addTop')).toHaveCount(0)
+  await page.getByTestId('profile.addSub').click()
+  const here = page.getByTestId('profile.addBookQuery')
+  await expect(here).toBeFocused()
+  await here.pressSequentially('Ich bin Leg', { delay: 30 })
+  await expect(page.getByTestId('profile.addBookSuggestion')).toHaveCount(3)
+  await page.getByTestId('profile.addBookSuggestion').nth(1).click()
+  await expect(page.getByTestId('profile.addBookPalette')).toHaveCount(0)
+  await expect(page.getByTestId('profile.sub')).toHaveCount(2)
+  await expect(page.getByTestId('profile.sub').nth(1)).toContainText('Ich bin Legende')
+  await expect.poll(() => storedBooks(member.id, 'sub')).toEqual([
+    { title: 'I Am Legend', author: 'Richard Matheson' },
+    { title: 'Ich bin Legende', author: 'Richard Matheson' },
+  ])
+  expect(asked.kept.at(-1)).toBe(LEGEND[1]!.cover)
+  // Still her SuB's „+“: a third place is free.
+  await expect(page.getByTestId('profile.addSub')).toBeVisible()
 })
