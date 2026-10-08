@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { createAuth } from '@/data/auth'
 import { signUpMember, type Member } from './support/member'
 import {
@@ -20,7 +20,9 @@ import {
 describe('signing in with a mailed code', () => {
   let member: Member
 
-  beforeAll(async () => {
+  // A fresh member per test: she has had no mail yet, so no test waits out the
+  // cooldown of the one before.
+  beforeEach(async () => {
     member = await signUpMember('Ida Testerin')
   })
 
@@ -38,7 +40,7 @@ describe('signing in with a mailed code', () => {
     const client = newClient()
     const auth = createAuth(client)
 
-    await emailCooldown()
+    await emailCooldown(member.email)
     expect(await auth.requestCode(member.email)).toEqual({ kind: 'sent' })
     expect(await auth.verifyCode(member.email, await readMailedCode(member.email))).toEqual({
       error: null,
@@ -52,7 +54,7 @@ describe('signing in with a mailed code', () => {
     const client = newClient()
     const auth = createAuth(client)
 
-    await emailCooldown()
+    await emailCooldown(member.email)
     await auth.requestCode(member.email)
     const mailed = await readMailedCode(member.email)
 
@@ -66,7 +68,7 @@ describe('signing in with a mailed code', () => {
   it('asks a member who taps resend twice to wait, in words she can read', async () => {
     const auth = createAuth(newClient())
 
-    await emailCooldown()
+    await emailCooldown(member.email)
     expect(await auth.requestCode(member.email)).toEqual({ kind: 'sent' })
 
     // The verify screen's resend button, tapped again straight away.

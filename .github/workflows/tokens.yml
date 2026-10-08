@@ -1,0 +1,55 @@
+name: Tokens and mail template
+
+# The checks that take seconds, in their own workflow so a pull request that
+# changes only the design tokens or the sign-in mail does not boot the database
+# (ci.yml), and one that changes neither does not start a runner at all: GitHub
+# matches the trigger's `paths` without one. About 15 s, one billed minute.
+on:
+  pull_request:
+    paths:
+      - 'design/**'
+      - 'web/app/assets/css/tokens.generated.css'
+      - 'ios/Trappist/UI/Theme/Tokens.generated.swift'
+      - 'supabase/templates/**'
+      - 'deploy/supabase/templates/**'
+      - '.github/workflows/tokens.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: tokens-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  tokens:
+    name: design tokens and mail template
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      # No dependency cache: one small package (style-dictionary), installed in seconds.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # The hosted project's config (deploy/supabase) carries its own copy of the
+      # sign-in mail: the Supabase CLI refuses a template outside its workdir.
+      # The two must never drift apart.
+      - name: The hosted sign-in mail is the local one
+        run: cmp supabase/templates/magic_link.html deploy/supabase/templates/magic_link.html
+
+      # Builds both files (web CSS, iOS Swift) into a scratch directory and compares
+      # them with the committed ones (design/build.mjs --check).
+      - name: Design tokens are generated, not hand-edited
+        if: ${{ !cancelled() }}
+        working-directory: design
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm tokens:check

@@ -1,9 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 // Relative, like stack.ts, so the Playwright suite can build a member too.
-import { createAuth } from '../../app/data/auth'
 import { createProfile, type Book, type BookInput, type Genre } from '../../app/data/profile'
 import type { SessionStorage } from '../../app/data/createSupabaseClient'
-import { createInviteCode, createWeekend, newClient, readMailedCode, sql, uniqueEmail } from './stack'
+import {
+  adminClient,
+  createInviteCode,
+  createWeekend,
+  newClient,
+  sql,
+  uniqueEmail,
+} from './stack'
 
 export type Member = {
   email: string
@@ -13,10 +19,14 @@ export type Member = {
 }
 
 /**
- * A member who exists the only way a member can exist: an invite code, accepted
- * terms, a mailed code, and the code typed back in. Tests that need someone
- * signed in start here rather than reaching into auth.users, so the fixture
- * itself proves the happy path still works.
+ * A signed-up, signed-in member, without a mail: the invite and the accepted
+ * terms go into the signup's metadata as the app sends them, the database checks
+ * them when the account is created and admits her when the address is confirmed,
+ * but the code comes from the admin API (`generateLink`) instead of Mailpit, and
+ * her client verifies it as the app does (`verifyOtp`). That saves the mail, the
+ * polling for it and GoTrue's mail cooldown; she can ask for a code straight
+ * away. The member's own path (invite code, mailed code, typed back in) is
+ * walked by signup.test.ts and, for signing in, sign-in.test.ts.
  */
 export async function signUpMember(
   name = 'Ida Testerin',
@@ -25,15 +35,20 @@ export async function signUpMember(
 ): Promise<Member> {
   const email = uniqueEmail('member')
   const client = storage ? newClient(storage) : newClient()
-  const auth = createAuth(client)
 
   // A code without a weekend unless one is asked for: then the code links her to it.
   const inviteCode = await createInviteCode({ maxUses: 1, weekendId })
-  const requested = await auth.requestSignUpCode({ email, inviteCode, acceptedTerms: true })
-  if (requested.error) throw new Error(`Fixture signup failed: ${requested.error}`)
-
-  const verified = await auth.verifyCode(email, await readMailedCode(email))
-  if (verified.error) throw new Error(`Fixture verification failed: ${verified.error}`)
+  const link = await adminClient().auth.admin.generateLink({
+    type: 'magiclink',
+    email,
+    options: { data: { invite_code: inviteCode, terms_accepted: true } },
+  })
+  if (link.error) throw new Error(`Fixture signup failed: ${link.error.message}`)
+  const verified = await client.auth.verifyOtp({
+    token_hash: link.data.properties.hashed_token,
+    type: 'email',
+  })
+  if (verified.error) throw new Error(`Fixture verification failed: ${verified.error.message}`)
 
   const { data } = await client.auth.getUser()
   if (!data.user) throw new Error('Fixture signup produced no user')

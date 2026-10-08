@@ -19,7 +19,7 @@ describe('the pending address', () => {
     const device = newDevice()
 
     launchApp(device, { backend: newClient() })
-    await emailCooldown()
+    await emailCooldown(member.email)
     expect(await useSessionStore().submitEmail(member.email)).toBe('verify')
 
     // Killed and started again: nothing carried over but the device's storage.
@@ -55,7 +55,7 @@ describe('the pending address', () => {
     const device = newDevice()
     launchApp(device, { backend: newClient() })
     const session = useSessionStore()
-    await emailCooldown()
+    await emailCooldown(member.email)
     await session.submitEmail(member.email)
     expect(device.localStorage.getItem('trappist.pendingSignIn')).toContain(member.email)
 

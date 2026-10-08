@@ -7,7 +7,8 @@ behavior explicit and its layers clean.
 ## Commands (from `web/`)
 - `pnpm dev` — needs `.env` (copy `.env.example`) and `supabase start` in the repo root.
 - `pnpm test` — Vitest against the local stack: the data layer, and the stores and route guard with a Nuxt stand-in
-  (`tests/support/nuxt.ts`). No mocks of the database.
+  (`tests/support/nuxt.ts`). No mocks of the database. Two Vitest projects (`vitest.config.ts`): `pnpm test:unit`
+  runs the files that import no stack fixture (milliseconds, no stack needed), `pnpm test:stack` the rest.
 - `pnpm e2e` — Playwright, iPhone viewport, WebKit: the critical journeys only (≈ 47 flows, about a minute; first
   `pnpm exec playwright install webkit`). Not in CI (docs/CI.md).
 - `pnpm guide` — the install guide's screenshots (`scripts/guide.spec.ts`, docs/guide/README.md). A script, not a test.

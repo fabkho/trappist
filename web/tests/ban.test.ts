@@ -18,7 +18,7 @@ import {
 
 /** Asks for a code and reads the new mail, not an older one still in the box. */
 async function codeFor(auth: ReturnType<typeof createAuth>, email: string) {
-  await emailCooldown()
+  await emailCooldown(email)
   const before = await mailCount(email)
   const asked = await auth.requestCode(email)
   for (let i = 0; i < 50 && (await mailCount(email)) <= before; i++) await sleep(100)

@@ -2,202 +2,192 @@ name: CI
 
 # What runs when (also in docs/CI.md). The private account has a fixed pool of
 # Actions minutes shared by all its repositories, and every job is billed in
-# whole minutes, so the workflow spends them where they buy something:
+# whole minutes (rounded up per job), so this workflow is one job:
 #
-#   pull request      the jobs the changed paths call for
-#   push to main      the cheap static checks only (web build, tokens). The
-#                     merged pull request already ran the database rules and
-#                     Vitest, so the 3 to 4 minute database job is not repeated
-#   workflow_dispatch everything, once, by hand (Actions tab, or
+#   pull request      `check`, when the pull request touches supabase/, web/ or
+#                     .github/ (the trigger's `paths` below: GitHub decides that
+#                     without a runner, so a docs, design or iOS change costs 0)
+#   workflow_dispatch `check`, by hand (Actions tab, or
 #                     `gh workflow run CI --ref <branch>`)
+#   push to main      nothing, except when the merge changed web/pnpm-lock.yaml:
+#                     then `pnpm cache` fills the dependency cache pull requests
+#                     read (a cache saved on a pull request is that pull request's
+#                     own). The merged pull request already ran `check` on the
+#                     merge result; release.yml takes the minute a merge costs.
 #
-# Docs-only changes (*.md, docs/**, deploy/**) start no run at all. A new push to
-# a pull request cancels the run still going for it.
+# The design tokens and the mail template have their own workflow (tokens.yml).
+# A new push to a pull request cancels the run still going for it.
 on:
   pull_request:
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - 'deploy/**'
+    paths:
+      - 'supabase/**'
+      - 'web/**'
+      - '.github/**'
+      # Nothing in `check` reads these: the Playwright flows run by hand (docs/CI.md).
+      - '!**/*.md'
+      - '!web/e2e/**'
   push:
     branches: [main]
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - 'deploy/**'
+    paths:
+      - 'web/pnpm-lock.yaml'
   workflow_dispatch:
 
 # One run per pull request: a push, a force-pushed rebase or a re-run cancels the
-# one before it. A run on main (or a manual one) has its own group per commit, so
-# the next merge never cancels it half way and every commit on main keeps a result.
+# one before it. A run on main (or a manual one) has its own group per commit.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+
 jobs:
-  # Decides from the changed paths which jobs run (about 6 seconds, one billed
-  # minute). Not needed on a push to main, which always runs the same static
-  # checks, so it is skipped there and costs nothing. A skipped job is a pass for
-  # everything downstream; nothing here is a required check.
-  changes:
-    name: what changed
+  # Everything a pull request is checked for, in one job, so the minutes are
+  # rounded up once. The local Supabase stack boots in the background (about 90 s,
+  # mostly pulling images) while the web app is installed and built, which keeps
+  # the job about as long as the database part alone.
+  check:
+    name: web build, database rules (pgTAP) and Vitest
     if: github.event_name != 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read # paths-filter lists the files of a pull request through the API
-    outputs:
-      backend: ${{ steps.decide.outputs.backend }}
-      web: ${{ steps.decide.outputs.web }}
-      tokens: ${{ steps.decide.outputs.tokens }}
-    steps:
-      # Every filter lists the workflow files: changing CI runs what CI does.
-      - uses: dorny/paths-filter@v3
-        id: filter
-        if: github.event_name == 'pull_request'
-        with:
-          filters: |
-            ci: &ci
-              - '.github/**'
-            backend:
-              - *ci
-              - 'supabase/**'
-              - 'web/**'
-            web:
-              - *ci
-              - 'web/**'
-            tokens:
-              - *ci
-              - 'design/**'
-              - 'web/app/assets/css/tokens.generated.css'
-              - 'ios/Trappist/UI/Theme/Tokens.generated.swift'
-
-      - name: Decide
-        id: decide
-        env:
-          EVENT: ${{ github.event_name }}
-          FILTER_BACKEND: ${{ steps.filter.outputs.backend }}
-          FILTER_WEB: ${{ steps.filter.outputs.web }}
-          FILTER_TOKENS: ${{ steps.filter.outputs.tokens }}
-        run: |
-          # A manual run is the full run.
-          on() { if [ "$EVENT" = workflow_dispatch ] || [ "$1" = true ]; then echo true; else echo false; fi; }
-          {
-            echo "backend=$(on "$FILTER_BACKEND")"
-            echo "web=$(on "$FILTER_WEB")"
-            echo "tokens=$(on "$FILTER_TOKENS")"
-          } | tee -a "$GITHUB_OUTPUT"
-
-  # Database rules (pgTAP) and the web data layer (Vitest) on one local stack.
-  # Not run on a push to main: the pull request ran it on the merge result.
-  backend:
-    name: database rules (pgTAP) and web data layer (Vitest)
-    needs: changes
-    if: ${{ needs.changes.outputs.backend == 'true' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      # The CLI pulls its images from GitHub's registry instead of its default,
+      # AWS's public registry, which throttled nearly every run's pulls
+      # ("toomanyrequests: Rate exceeded", retried after 4 and 8 s).
+      SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
-          version: 2.115.0 # pinned: "latest" resolves via the GitHub API and gets rate-limited; matches local
+          version: 2.119.0 # pinned: "latest" resolves via the GitHub API and gets rate-limited; matches local
 
-      - uses: pnpm/action-setup@v4
+      # Only what pgTAP and Vitest use: the database, auth, the API, the mail
+      # catcher (the sign-in code is read out of it), storage and realtime.
+      # Left out: Studio, imgproxy (no image transforms), the edge runtime (the
+      # push function is not served in CI, so push-delivery.test.ts skips itself),
+      # logs, vector and postgres-meta. Migrations and seed apply on start.
+      # Supabase images are not cached: restoring a docker-save tarball measured
+      # slower than a plain pull. The exit code lands in a file for "Wait for
+      # Supabase" below: a later step is another shell and cannot `wait` for it.
+      # Each line of its log gets the time, so a slow start shows where it was slow.
+      # Alongside it, the image `supabase test db` runs pgTAP in (pg_prove, the
+      # CLI's pinned tag), so that step does not pull it later.
+      - name: Start Supabase (in the background)
+        run: |
+          (
+            set -o pipefail
+            started=$SECONDS code=0
+            docker pull -q "$SUPABASE_INTERNAL_IMAGE_REGISTRY/supabase/pg_prove:3.36" > /dev/null 2>&1 &
+            supabase start -x studio,imgproxy,edge-runtime,logflare,vector,postgres-meta 2>&1 |
+              perl -MPOSIX -ne '$| = 1; print strftime("%T ", gmtime), $_' || code=$?
+            echo "supabase start took $((SECONDS - started)) s"
+            echo "$code" > "$RUNNER_TEMP/supabase-start.exit"
+          ) > "$RUNNER_TEMP/supabase-start.log" 2>&1 < /dev/null &
+
+      - uses: pnpm/action-setup@v6
         with:
           version: 10
 
       # cache: pnpm keeps the pnpm store between runs.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
 
-      # Only what pgTAP and Vitest use: the database, auth, the API, the mail
-      # catcher (the sign-in code is read out of it), storage and realtime.
-      # Left out: Studio, imgproxy (no image transforms), the edge runtime (the
-      # push function is not served in CI, so push-delivery.test.ts skips itself,
-      # as it did before), logs, vector and postgres-meta. Fewer images to pull
-      # and boot. Migrations and seed apply on start. Supabase images are not
-      # cached: restoring a docker-save tarball measured slower than a plain pull.
-      - name: Start Supabase
-        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,postgres-meta
+      # Install, build and the unit tests run at low priority (nice): they finish
+      # long before the stack is up, and the image pulls and extraction it waits
+      # for need the runner's two cores more.
+      - name: Install web
+        id: install
+        working-directory: web
+        run: nice -n 10 pnpm install --frozen-lockfile
+
+      - name: Web builds (nuxt generate)
+        working-directory: web
+        run: nice -n 10 pnpm build
+
+      # Every step from here runs even if an earlier one failed, so one run reports
+      # every broken check.
+
+      # The files that need no stack (pure rules, stores with the Nuxt stand-in),
+      # while the stack is still starting.
+      - name: Vitest, unit (no stack)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: web
+        run: nice -n 10 pnpm test:unit
+
+      - name: Wait for Supabase
+        id: stack
+        if: ${{ !cancelled() }}
+        run: |
+          for _ in $(seq 1 300); do
+            [ -f "$RUNNER_TEMP/supabase-start.exit" ] && break
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/supabase-start.log"
+          code="$(cat "$RUNNER_TEMP/supabase-start.exit" 2>/dev/null || echo timeout)"
+          if [ "$code" != 0 ]; then
+            echo "::error::supabase start failed ($code)."
+            exit 1
+          fi
 
       - name: Database rules (pgTAP)
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: supabase test db
 
-      - name: Install web
-        working-directory: web
-        run: pnpm install --frozen-lockfile
-
       # The suite asks `supabase status` itself when these are unset; setting them
-      # here keeps the CI run explicit about which stack it talks to.
+      # here keeps the CI run explicit about which stack it talks to. The service
+      # role key is the local stack's (the member fixture asks the admin API for
+      # sign-in codes); it is printed by `supabase status` and protects nothing.
       - name: Point the suite at the stack
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: |
           eval "$(supabase status -o env)"
           {
             echo "SUPABASE_URL=$API_URL"
             echo "SUPABASE_ANON_KEY=$ANON_KEY"
             echo "SUPABASE_DB_URL=$DB_URL"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
             echo "MAILPIT_URL=${MAILPIT_URL:-$INBUCKET_URL}"
           } >> "$GITHUB_ENV"
 
-      - name: Web data layer (Vitest against the local stack)
+      - name: Vitest, data layer and stores against the local stack
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' && steps.install.outcome == 'success' }}
         working-directory: web
-        run: pnpm test
+        # Three files at a time here (two locally, vitest.config.ts): a file mostly
+        # waits for the stack, and by now nothing else runs on the runner.
+        run: pnpm test:stack --maxWorkers=3
 
       # No "supabase stop" step: the runner is thrown away anyway and it cost ~20 s.
 
-  # The checks that take seconds each, in one job so the minutes are not rounded
-  # up twice: the web build and the design tokens. Each step runs when its paths
-  # changed, even if an earlier one failed. On a push to main both always run.
-  statics:
-    name: web build and design tokens
-    needs: changes
-    # `changes` is skipped on a push to main; !cancelled() lets this job run anyway.
-    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.web == 'true' || needs.changes.outputs.tokens == 'true') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      RUN_WEB: ${{ github.event_name == 'push' || needs.changes.outputs.web == 'true' }}
-      RUN_TOKENS: ${{ github.event_name == 'push' || needs.changes.outputs.tokens == 'true' }}
+  # A merge that changed the lockfile: fill the pnpm cache under main, the one
+  # scope every pull request can read (about 30 s, one billed minute, only on such
+  # a merge). Same key as `check` (setup-node hashes web/pnpm-lock.yaml).
+  pnpm-cache:
+    name: pnpm cache for pull requests
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: 10
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
-          cache-dependency-path: |
-            web/pnpm-lock.yaml
-            design/pnpm-lock.yaml
+          cache-dependency-path: web/pnpm-lock.yaml
 
-      # The hosted project's config (deploy/supabase) carries its own copy of the
-      # sign-in mail: the Supabase CLI refuses a template outside its workdir.
-      # Seconds, always: the two must never drift apart.
-      - name: The hosted sign-in mail is the local one
-        run: cmp supabase/templates/magic_link.html deploy/supabase/templates/magic_link.html
-
-      # First, so the diff below sees only what the generator wrote.
-      - name: Design tokens are generated, not hand-edited
-        if: ${{ env.RUN_TOKENS == 'true' }}
-        working-directory: design
-        # Builds both files (web CSS, iOS Swift) into a scratch directory and compares them with
-        # the committed ones (design/build.mjs --check).
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm tokens:check
-
-      - name: Web builds (nuxt generate)
-        if: ${{ !cancelled() && env.RUN_WEB == 'true' }}
+      # Downloads the lockfile's packages into the store, which setup-node saves.
+      - name: Fill the pnpm store
         working-directory: web
-        run: pnpm install --frozen-lockfile && pnpm build
+        run: pnpm fetch --frozen-lockfile
 
   # Not in CI: Playwright (web/e2e, 47 flows) and the parked iOS app. Playwright would add
   # about 6 to 8 billed minutes to a pull request (WebKit and its system libraries about 2,
