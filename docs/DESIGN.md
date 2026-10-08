@@ -99,7 +99,7 @@ Screens name the role (`bg-surface`, `text-ink-muted`, `shadow-float`), never th
 | `mapRoad`, `mapRoadMajor` | `#eae5dc`, `#e1dbd0` | `#ecf0f7`, `#e1e7f1` | Minor and main roads on the map: opaque steps off the land (a translucent road darkens where tiles overlap) |
 
 No name from the earlier system is left in the palette: a screen names one of the roles above. The few legacy
-tokens still standing serve the parked iOS type scale and the Giphy sheet; they are listed under "Leftovers for
+tokens still standing serve the parked iOS type scale and the GIF sheet; they are listed under "Leftovers for
 polish" in [parity.md](parity.md).
 
 **Faces.** A member without a photo is `UiAvatar`'s ring with her initials in mono (`MemberAvatar`,

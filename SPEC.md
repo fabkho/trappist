@@ -118,9 +118,10 @@ for Android. Rules in `ios/AGENTS.md`.
 - 1:1 chat: text messages, realtime (Supabase Realtime), read receipts optional.
 - **Photos and GIFs** in the chat: "Foto" picks one from her gallery (scaled on the device to ≤ 1600 px and
   ≤ 2 MB, re-encoded as JPEG, so no EXIF: no place, camera or time); "GIF" opens a picker (search; when empty,
-  bookish GIFs by chips — BookTok, where it opens, Lesen, Bücher — or GIPHY's trending; GIPHY, rating PG, the "Powered by GIPHY" mark in the picker). The phone never talks to GIPHY:
-  the Edge Function `gifs` searches, proxies previews and copies the chosen GIF into our storage, so only
-  the search words (and GIF ids) reach GIPHY, from our server. Pictures live in the private bucket
+  bookish GIFs by chips — BookTok, where it opens, Lesen, Bücher — or KLIPY's trending; KLIPY, strictest content filter, the
+  field says "Search KLIPY" and the foot "Powered by KLIPY"). The phone talks to KLIPY itself, as KLIPY's
+  integration requirements ask (requests and media loads from the end user's client, results in KLIPY's order,
+  nothing copied): a sent GIF is KLIPY's address in the message. Photos live in the private bucket
   `chat-media`, readable by the two members of the conversation only (blocks and bans end it). Sent
   optimistically like a text, with retry. Friends: "Foto" / "GIF"; push: "Ida hat dir ein Foto geschickt." /
   "… ein GIF geschickt."
@@ -297,9 +298,10 @@ Row-Level Security (all tables):
   key (`message_conversation_unavailable`, `message_empty`, `message_too_long`,
   `message_rate_limited`, `message_client_id_required`, `message_client_id_reused`, `phone_invalid`,
   `phone_missing`).
-- **Photos and GIFs** (`20270112120000_chat_media.sql`): a `media` message carries `media_kind`
-  ('image'|'gif'), `media_path`, `media_width`, `media_height` (`messages_media_shape`: all four for
-  `media`, none otherwise; the body is empty). The objects live in the private bucket `chat-media` (2 MB,
+- **Photos and GIFs** (`20270112120000_chat_media.sql`, `20270305120000_klipy_gifs.sql`): a `media` message
+  carries `media_kind` ('image'|'gif'), `media_path` or (a GIF from KLIPY) `media_url`, `media_width`,
+  `media_height` (`messages_media_shape`: a path or a url, never both, a url only on a GIF and only
+  `https://static*.klipy.com/…`; none of them on other kinds; the body is empty). The objects live in the private bucket `chat-media` (2 MB,
   JPEG/WebP/GIF) at `{conversation}/{sender}/{uuid}.{jpg|webp|gif}`. Storage policies: select when
   `conversation_party(folder 1)` (the same rule as the messages, so a block, a ban or a departed member's
   closed conversation make them unreadable), insert only into her own folder of a conversation she may
@@ -308,16 +310,20 @@ Row-Level Security (all tables):
   `client_id` first, then checks kind, size (1–4096), the path's shape, conversation and sender folder,
   that the object exists with a matching type and that no other message uses it; keys
   `media_kind_unknown`, `media_size_invalid`, `media_path_invalid`, `media_missing`,
-  `media_type_invalid`. GIFs come through the Edge Function `gifs` (JWT verified; `gifs_allowed()`:
-  signed in, a profile, not banned; `chat_media_post_allowed(conversation)` for storing): actions
-  `search`/`trending`/`topic` (12 a page, rating `pg`; `topic` is `booktok`, `lesen` or `buecher`, a blend of
-  a few searches each, as GIPHY has no BookTok feed; trending and topics cached 10 minutes) return only id and preview size;
-  `GET ?preview=<id>` streams the preview; `send` fetches the GIF by id (≤ 2 MB rendition) and stores it
-  in her folder with the service role. Env: `GIPHY_API_KEY`, `GIPHY_API_BASE`, `GIPHY_MEDIA_BASE` (the
-  last two for the local stub). `inbox()` adds `last_media_kind`, push events carry `media`, and
-  `export_my_data()` lists each picture's path (not the bytes). Deleting the account removes her objects
+  `media_type_invalid`. GIFs: the picker (`web/app/data/klipy.ts`) calls KLIPY from the phone (`GET
+  api.klipy.com/api/v1/{key}/gifs/search|trending`: 12 a page, `content_filter=high`, `locale=de`,
+  `format_filter=webp`, `customer_id` = SHA-256 of `bookretreats-klipy:<member id>`; one search per topic chip,
+  `booktok` / `reading` / `books`, or trending; KLIPY's order, nothing blended, deduped or filtered by us;
+  the browser caches KLIPY's answers), shows `file.sm.webp` in the grid, posts `file.md.webp`'s address with
+  `send_gif(conversation, url, width, height, client_id)` (idempotent on `client_id`; the database accepts only
+  https addresses on KLIPY's media hosts; key `media_url_invalid`) and tells KLIPY with `POST …/gifs/share/{slug}`.
+  The app key is `NUXT_PUBLIC_KLIPY_KEY` (public: it is in the request path); without it there is no GIF button.
+  The Edge Function `gifs` and its checks `gifs_allowed()` / `chat_media_post_allowed()` are gone. GIFs sent
+  before #68 stay in `chat-media` and show as before. `inbox()` adds `last_media_kind`, push events carry
+  `media`, and `export_my_data()` lists each picture's path or url (not the bytes). Deleting the account removes her objects
   (the app deletes `my_chat_media()` through the Storage API first; the trigger nulls `media_path`, so
-  the other member sees "Foto entfernt"/"GIF entfernt"). Pictures do not outlive their messages:
+  the other member sees "Foto entfernt"/"GIF entfernt"; a KLIPY GIF has no object and stays, anonymised, as the
+  address names no member). Stored pictures do not outlive their messages:
   triggers on `messages` (a deleted media message, a cleared `media_path`) queue the path in
   `chat_media_trash` and ask the Edge Function `chat-media-sweep` (pg_net, Vault `chat_media_sweep_url` /
   `chat_media_sweep_secret`, like push) to run; the function removes the objects through the Storage API
@@ -464,9 +470,9 @@ The web data layer over this model, and the wizard's resume rule, are described 
   function too, and are kept: a picked book's cover, and the poster of a Top 3 series or film (looked up on Apple TV
   and Wikipedia when she saves it, by title only), are copied once into our own Storage bucket `covers`, so no phone
   asks Apple, the Internet Archive or Wikipedia for a picture (migration `20270126120000_book_covers.sql`).
-  GIFs (#chat media): the phone never talks to GIPHY (GIPHY, Inc., New York, a Shutterstock company); the
-  Edge Function `gifs` sends only the search words and GIF ids, from our server, never her IP, token or
-  account. A photo's EXIF never leaves the device (canvas re-encode, then the JPEG's APP1/APP13 segments
+  GIFs (#chat media, #68): the phone talks to KLIPY (Kikliko, Inc., San Francisco) directly, as KLIPY's
+  terms require: KLIPY gets her IP address and device data, the search words or topic, the GIFs she views and
+  sends, and an opaque `customer_id` (a hash of her member id); never her name, e-mail address or member id. A photo's EXIF never leaves the device (canvas re-encode, then the JPEG's APP1/APP13 segments
   dropped, checked on the stored object in `web/e2e/chat-media.spec.ts`).
 - Offline in the profile wizard: answers are kept on the device (localStorage, per member) and sent in
   the background, in order, until the database confirms them; "Weiter" never waits on the network,
