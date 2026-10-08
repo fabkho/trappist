@@ -52,6 +52,18 @@ export const settings = {
     imprint: 'Impressum',
   },
 
+  /** Under the last group: „Version 1.2.0 · Was ist neu“, which opens the sheet (components/shell/ShellWhatsNewSheet.vue). */
+  whatsNew: {
+    version: (version: string) => `Version ${version}`,
+    link: 'Was ist neu',
+    title: 'Was ist neu',
+    /** Under the title: the version the note describes and the day it came. */
+    release: (version: string, date: string) => (date ? `Version ${version} · ${date}` : `Version ${version}`),
+    done: 'Fertig',
+    /** A build whose version has no note at all (a fork, a first release). */
+    none: 'Zu dieser Version gibt es noch keine Neuigkeiten.',
+  },
+
   signOut: 'Abmelden',
   deleteAccount: 'Konto löschen',
   deleteHint: 'Dein Profil und alles, was dazugehört, wird endgültig gelöscht.',
