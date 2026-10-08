@@ -12,6 +12,8 @@ import {
 import { PhotoError, preparePhoto } from '~/data/chatPhoto'
 import { chat as chatCopy } from '~/copy/chat'
 import { createInbox } from '~/data/inbox'
+import { createMatching, type Reason } from '~/data/matching'
+import { createMembers, type MemberProfile } from '~/data/members'
 import { claimQueue, type TabQueue } from '~/data/queueOwnership'
 import { isRetryable, translateProfileError } from '~/data/profile'
 import type { Loaded } from '~/data/result'
@@ -26,6 +28,9 @@ import { compareCreated } from '~/components/chat/timeline'
 import { usePushStore } from '~/stores/push'
 import { useRealtimeStore } from '~/stores/realtime'
 import { useSessionStore } from '~/stores/session'
+
+/** Who a conversation is with, for the chat's head (`companions`). */
+export type Companion = { profile: MemberProfile | null; shared: Reason[] }
 
 /** What she sends: a text, her number (`share_phone`), or a picture already stored (`send_media`). */
 export type OutgoingKind = Extract<MessageKind, 'text' | 'phone_share' | 'media'>
@@ -180,6 +185,13 @@ export const useChatStore = defineStore('chat', () => {
   const mediaUrls = reactive<Record<string, { url: string; at: number }>>({})
   /** Her own picture as she picked it, by client id: shown until the stored one's URL is there. */
   const localPreviews = reactive<Record<string, string>>({})
+
+  /**
+   * Who each conversation is with, for the chat's head, by member: her profile (her town, her
+   * books for the cover) and what the two share (`shared_with()`; none asked for the host).
+   * Kept across visits, so a chat opened again stands in its final shape at once.
+   */
+  const companions = reactive<Record<string, Companion>>({})
 
   /** Her stored number (E.164): `undefined` until asked, `null` when there is none. */
   const ownPhone = ref<string | null | undefined>(undefined)
@@ -561,6 +573,28 @@ export const useChatStore = defineStore('chat', () => {
     clearTimeout(readTimer)
   }
 
+  /**
+   * The head's data for `memberId` (`companions`), asked again on every open. A part that cannot
+   * be read is left out (no town, no „Was euch verbindet“), never an error: the head is a greeting,
+   * the thread does not wait on it beyond its answer.
+   */
+  async function loadCompanion(memberId: string, isHost: boolean): Promise<void> {
+    const client = useBackend()
+    if (!client) {
+      companions[memberId] ??= { profile: null, shared: [] }
+      return
+    }
+    const [profile, reasons] = await Promise.all([
+      createMembers(client).getMemberProfile(memberId),
+      isHost ? null : createMatching(client).sharedWith(memberId),
+    ])
+    const known = companions[memberId]
+    companions[memberId] = {
+      profile: profile.error === null ? profile.data : (known?.profile ?? null),
+      shared: reasons && reasons.error === null && reasons.data ? reasons.data : (known?.shared ?? []),
+    }
+  }
+
   /** The page above the oldest she has; resolves true when something was added. */
   async function loadOlder(): Promise<boolean> {
     const id = conversationId.value
@@ -895,6 +929,8 @@ export const useChatStore = defineStore('chat', () => {
     drafts,
     olderStatus,
     ownPhone,
+    companions,
+    loadCompanion,
     queueState,
     open,
     close,

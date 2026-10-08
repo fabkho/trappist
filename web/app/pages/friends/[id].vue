@@ -5,8 +5,8 @@ import { member as memberCopy } from '~/copy/member'
 import { safety as safetyCopy } from '~/copy/safety'
 import { timeline, type TimelineRow } from '~/components/chat/timeline'
 import type { GifItem } from '~/data/chat'
-import { coverFrom, createMatching, reasonBook, type Reason } from '~/data/matching'
-import { createMembers, type MemberProfile } from '~/data/members'
+import { coverFrom, reasonBook, type Reason } from '~/data/matching'
+import type { MemberProfile } from '~/data/members'
 import { useChatStore, type ChatItem } from '~/stores/chat'
 import { useProfileStore } from '~/stores/profile'
 import { useSafetyStore } from '~/stores/safety'
@@ -99,7 +99,7 @@ function openMenu() {
 // ------------------------------------------------------------------- head
 
 /** The head stands above the first message, once the beginning of the conversation is there. */
-const headShown = computed(() => store.status === 'ready' && !!store.info && !store.thread?.hasMore)
+const headShown = computed(() => view.value === 'ready' && !!store.info && !store.thread?.hasMore)
 
 /** Since when the two write: the day of the first message ("27. Sep.", with the year when not this one). */
 const since = computed(() => {
@@ -111,27 +111,32 @@ const since = computed(() => {
   return at.getFullYear() === now.value.getFullYear() ? day : `${day} ${at.getFullYear()}`
 })
 
-// Her profile, for her town and her books, and what the two share. The host's
-// conversation keeps a quieter head, so it asks for nothing more.
-const client = useBackend()
-const her = ref<MemberProfile | null>(null)
-const shared = ref<Reason[]>([])
+// Her profile, for her town and her books, and what the two share (the store
+// keeps them per member). The host's conversation keeps a quieter head, so it
+// asks for nothing more.
 watch(
   () => [store.info?.memberId, store.info?.departed, store.info?.isHost] as const,
-  async ([memberId, departed, isHost]) => {
-    her.value = null
-    shared.value = []
-    if (!memberId || departed || !client) return
-    const [profile, reasons] = await Promise.all([
-      createMembers(client).getMemberProfile(memberId),
-      isHost ? null : createMatching(client).sharedWith(memberId),
-    ])
-    if (store.info?.memberId !== memberId) return
-    if (profile.error === null) her.value = profile.data
-    if (reasons && reasons.error === null && reasons.data) shared.value = reasons.data
+  ([memberId, departed, isHost]) => {
+    if (memberId && !departed) void store.loadCompanion(memberId, !!isHost)
   },
   { immediate: true },
 )
+const companion = computed(() => (store.info?.memberId ? (store.companions[store.info.memberId] ?? null) : null))
+const her = computed<MemberProfile | null>(() => companion.value?.profile ?? null)
+const shared = computed<Reason[]>(() => companion.value?.shared ?? [])
+
+/**
+ * The screen as it shows: the thread waits for the head's data (her town, what
+ * connects you) while the head is part of it, so the head appears once, in its
+ * final shape, where its placeholder stood, and nothing moves after it (the
+ * owner, test round 2). A conversation that begins further back shows at once.
+ */
+const view = computed(() => {
+  if (store.status !== 'ready') return store.status
+  const info = store.info
+  if (!info || store.thread?.hasMore || !info.memberId || info.departed) return 'ready'
+  return companion.value ? 'ready' : 'loading'
+})
 
 /** The mono line under her name: where she lives, and since when you write. */
 const headMeta = computed(() => {
@@ -203,10 +208,10 @@ function onScroll() {
 
 // New at the bottom: stay at the newest if she was there, or if it is hers.
 watch(
-  () => [store.items.length, store.items.at(-1)?.key, store.status] as const,
+  () => [store.items.length, store.items.at(-1)?.key, view.value] as const,
   (_, previous) => {
     const last = store.items.at(-1)
-    const first = previous?.[2] !== 'ready' && store.status === 'ready'
+    const first = previous?.[2] !== 'ready' && view.value === 'ready'
     if (first || stick || (last?.mine && last.key !== previous?.[1])) {
       stick = true
       toBottom()
@@ -233,7 +238,7 @@ watch(head, (el) => {
 })
 onBeforeUnmount(() => headWatcher?.disconnect())
 
-const titleShown = computed(() => store.status === 'ready' && !!store.info && !(headShown.value && headOnScreen.value))
+const titleShown = computed(() => view.value === 'ready' && !!store.info && !(headShown.value && headOnScreen.value))
 
 // The head grows a little later than the rest (her town and what connects you
 // are fetched): as long as she is at the newest message, the thread stays
@@ -383,23 +388,32 @@ const profileLabel = computed(() =>
     :style="frame"
     :data-keyboard="viewport.keyboard || undefined"
     data-testid="chat.screen"
-    :data-status="store.status"
+    :data-status="view"
   >
     <!-- The thread: the whole screen, scrolling under the glass. -->
     <div ref="scroller" class="list" data-testid="chat.list" @scroll.passive="onScroll">
-      <div v-if="store.status === 'loading'" class="loading" role="status" :aria-label="chat.loading" data-testid="chat.loading">
+      <div v-if="view === 'loading'" class="loading" role="status" :aria-label="chat.loading" data-testid="chat.loading">
+        <!-- The head's placeholder, in the head's own boxes: her face, her name, the mono line.
+             The head takes exactly its place, so nothing moves when the chat is there. -->
+        <div class="head" data-testid="chat.stageSkeleton">
+          <span class="who">
+            <UiSkeleton class="size-(--size-cover-md) rounded-pill" />
+            <span class="name"><UiSkeleton class="ghost-name" :wave="0.15" /></span>
+          </span>
+          <span class="ghost-line mt-sm"><UiSkeleton class="ghost-meta" :wave="0.3" /></span>
+        </div>
         <UiSkeleton class="bubble-skeleton w-3/5" />
         <UiSkeleton class="bubble-skeleton w-1/2 self-end" :wave="1" />
         <UiSkeleton class="bubble-skeleton w-2/3" :wave="2" />
       </div>
 
-      <div v-else-if="store.status === 'unavailable'" class="state" data-testid="chat.unavailable">
+      <div v-else-if="view === 'unavailable'" class="state" data-testid="chat.unavailable">
         <UiEmptyState screen="chat" :title="store.error ?? ''" :text="chat.unavailable.text">
           <UiButton size="md" data-testid="chat.toInbox" @click="router.replace('/friends')">{{ chat.unavailable.back }}</UiButton>
         </UiEmptyState>
       </div>
 
-      <div v-else-if="store.status === 'error'" class="state error" data-testid="chat.loadError">
+      <div v-else-if="view === 'error'" class="state error" data-testid="chat.loadError">
         <ErrorBanner>{{ store.error }}</ErrorBanner>
         <UiButton tone="secondary" size="md" data-testid="chat.reload" @click="store.open(id)">
           {{ chat.loadFailed.retry }}
@@ -407,7 +421,7 @@ const profileLabel = computed(() =>
       </div>
 
       <ol
-        v-else-if="store.status === 'ready'"
+        v-else-if="view === 'ready'"
         ref="threadEl"
         class="thread"
         :aria-label="chat.title(store.info?.name ?? null)"
@@ -532,15 +546,15 @@ const profileLabel = computed(() =>
     <!-- The composer floats where Libellus floats its palette and its tab bar. -->
     <div ref="dock" class="dock float-bottom">
       <div class="mx-auto max-w-(--size-max-content)">
-        <p v-if="mediaError && store.status === 'ready'" class="mediaError" role="alert" data-testid="chat.mediaError">
+        <p v-if="mediaError && view === 'ready'" class="mediaError" role="alert" data-testid="chat.mediaError">
           {{ mediaError }}
         </p>
         <!-- Read-only once she deleted her account (#21): one quiet line instead of the composer. -->
-        <p v-if="store.status === 'ready' && store.info?.departed" class="readOnly glass edge" role="status" data-testid="chat.readOnly">
+        <p v-if="view === 'ready' && store.info?.departed" class="readOnly glass edge" role="status" data-testid="chat.readOnly">
           {{ chat.departed.readOnly }}
         </p>
         <ChatComposer
-          v-else-if="store.status === 'ready'"
+          v-else-if="view === 'ready'"
           v-model="draft"
           @send="send"
           @share-phone="phoneOpen = true"
@@ -685,13 +699,37 @@ const profileLabel = computed(() =>
 
 /* --------------------------------------------------------------- the head */
 
+/* The head stands at the top of the thread, the messages at its foot: while the
+   conversation is shorter than the screen, the room between them is what gives,
+   so the head never moves (not when the chat opens, not when a message comes). */
 .head {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
+  margin-bottom: auto;
   padding: var(--spacing-md) var(--spacing-md) var(--spacing-xl);
   text-align: center;
+}
+/* The placeholder's lines, as tall as the lines they stand for. */
+.ghost-name {
+  width: 7.5em;
+  height: 0.8em;
+  border-radius: var(--radius-pill);
+}
+.name:has(> .ghost-name) {
+  height: var(--text-title--line-height);
+}
+.ghost-line {
+  display: flex;
+  height: var(--text-meta--line-height);
+  align-items: center;
+  font-size: var(--text-meta);
+}
+.ghost-meta {
+  width: 18em;
+  height: 0.9em;
+  border-radius: var(--radius-pill);
 }
 /* The light falls past the head into the first messages and never shortens
    the thread: it is out of the flow (and the theme's: none in Papier and Blau). */

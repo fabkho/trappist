@@ -526,7 +526,8 @@ reasons and suggestions: `web/tests/matching.test.ts`, their sentences: `web/tes
 Purpose: one conversation between two connected members, live (#16, spec 4.4). Opened by its id: an inbox row, or
 "Nachricht" in her profile sheet (`conversationWith(memberId)` → `/friends/<conversation id>`, the sheet closes);
 `/inbox/<id>` (older push notifications) redirects there. A pushed screen without the tab bar. Layout C: Libellus' chrome floating over one long page.
-States: loading (static bubble blocks, no shimmer) · thread · unavailable · could not be loaded · offline (a line under
+States: loading (the head's placeholder — her face, her name, the mono line, in the head's own boxes — and three
+bubble blocks, on the loading wave) · thread · unavailable · could not be loaded · offline (a line under
 the head, on top of any of them)
 Frame: the thread fills the screen and scrolls under the chrome. At the top, round glass buttons (`UiRoundButton`)
 over a veil of the room colour under the status bar: back on the left (→ `/friends`, up to the parent, never back
@@ -538,8 +539,13 @@ face at `xl` (solid, with a cover's shadow), her name in `title` (the host's lab
 city> · seit <day of the first message>" ("Freiburg im Breisgau · seit 27. Sept.", the year once it is not this one;
 the host's head says only her city), and „Was euch verbindet“ as a raised card (`shared_with()`: the strongest reason
 with the book title in the serif and the book's cover, the second run on in `caption`; nothing for the host, nothing
-when they share nothing). Face and name are one button that opens her profile sheet. The head grows in late (her
-city and the reasons are fetched); at the newest message the thread stays at the newest while it does.
+when they share nothing). Face and name are one button that opens her profile sheet. The head stands at the top of
+the thread and the messages at its foot; while the conversation is shorter than the screen the room between them is
+what gives, so the head never moves. While the head is part of the thread, the thread waits for its data (her
+profile and `shared_with()`, kept per member in the store for the session, so a chat opened again is there at once):
+the screen stays on its placeholder until then and the head appears once, in its final shape, exactly where its
+placeholder stood (test round 2: it used to jump as her city and the card came in). A part that cannot be read is
+left out (no city, no card), never an error. A conversation that begins further back (more to page) does not wait.
 Thread:
 - Day separators before the first message of each calendar day (the device's): "Heute", "Gestern", the weekday within
   the last week ("Montag"), then the date ("4. März"), with the year once it is not this one ("24. Dezember 2025")
@@ -661,7 +667,7 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   1:1 chat, so there is no label in them
 IDs: `chat.screen` (`data-status` = `loading` | `ready` | `unavailable` | `error`; `data-keyboard` while the keyboard
 is up), `chat.head`, `chat.back`, `chat.menu`, `chat.profile`, `chat.name` (both on the head while it is loaded,
-else in the bar), `chat.stage`, `chat.stageMeta`, `chat.bond`, `chat.offline`, `chat.list`, `chat.loading`,
+else in the bar), `chat.stage`, `chat.stageSkeleton` (the head's placeholder), `chat.stageMeta`, `chat.bond`, `chat.offline`, `chat.list`, `chat.loading`,
 `chat.unavailable`, `chat.toInbox`, `chat.loadError`, `chat.reload`, `chat.thread`, `chat.older`, `chat.olderRetry`,
 `chat.day`, `chat.system`, `chat.message` (`data-mine`, `data-delivery` = `sent` | `sending` | `failed`, `data-kind`,
 `data-key` = client id, `data-departed`), `chat.departedName`, `chat.bubble`, `chat.time`, `chat.sending`,
