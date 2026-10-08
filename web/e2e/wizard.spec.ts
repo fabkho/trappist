@@ -224,11 +224,12 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByText('Ida Testerin')).toBeVisible()
   await expect(page.getByTestId('profile.meta')).toContainText('Freiburg im Breisgau')
   await expect(page.getByTestId('profile.genre')).toHaveText(['Klassiker', 'Graphic Novels', 'Lyrik'])
-  // One shelf: her Top 3, then her SuB, each labelled.
+  // Her books in piles: the Top 3, the SuB-Leichen (with what a SuB is).
   await expect(page.getByTestId('profile.top')).toContainText('Die Unendlichkeit in einer Stunde')
   // "Mehr über dich" on her own profile; the handles with who sees them.
   await expect(page.getByTestId('profile.screen')).toHaveText(['Fleabag', 'Arcane'])
   await expect(page.getByTestId('profile.sub')).toContainText('Krieg und Frieden')
+  await expect(page.getByTestId('profile.subHint')).toHaveText('Gekauft, aber noch nicht gelesen.')
   await expect(page.getByTestId('profile.readingLanguage')).toHaveText('auf Deutsch & Englisch')
   await expect(page.getByTestId('profile.emoji')).toHaveText(['📚', '☕', '🌿'])
   await expect(page.getByTestId('profile.drink')).toHaveText(['Matcha', 'Chai Latte'])

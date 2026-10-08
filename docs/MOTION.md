@@ -137,8 +137,8 @@ the map read its durations that way until step 3 (`web/tests/motion.test.ts`, `u
 - **A book onto the shelf.** On Mein Profil a „+“ on her shelf opens the book search right there; the
   book she picks takes its place on the shelf at once. The suggestion's cover flies from its row in the
   leaving palette into that place over `sheet` on the `sheet` curve (a copy of it, above the palette and
-  its veil, growing from the row's size to the shelf's), while the places after it (the „+“, her SuB)
-  move aside over `standard`. Once it has landed, the place under it — its title, its label, the cover's
+  its veil, growing from the row's size to the shelf's), while the places after it on that shelf (the
+  „+“) move aside over `standard`. Once it has landed, the place under it — its title, its label, the cover's
   light — fades in over `standard`, and the copy goes. A title taken as typed has no cover to fly: its
   place arrives instead (fades in and rises `xs` over `standard`). Our server's copy of the cover replaces
   the suggestion's a moment later, loaded before it is shown, so the swap goes unseen

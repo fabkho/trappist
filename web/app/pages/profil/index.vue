@@ -62,18 +62,19 @@ const addPlace = computed(() => {
   return list.length + 1
 })
 
-const shelf = () => document.querySelector('[data-testid="profile.shelf"]')
+/** The shelf of the Top 3 or of the SuB-Leichen (ProfileBody). */
+const shelf = (list: 'top' | 'sub') => document.querySelector(`[data-testid="profile.${list}Shelf"]`)
 
 async function addToShelf(book: { title: string; author: string | null; coverSource: string | null }, how: ChosenHow) {
   const list = addingTo.value
   if (!list) return
   const from = departureOf(how.cover)
-  const before = shelfPlaces(shelf())
+  const before = shelfPlaces(shelf(list))
   const saved = wizard.addBook(list, book)
   if (saved.error) return
   await nextTick()
   // The place is named by the title as the shelf shows it (addBook folds and cuts it the same way).
-  flyOntoShelf(shelf(), `${list}-${book.title.replace(/\s+/g, ' ').trim().slice(0, BOOK_TITLE_MAX)}`, before, from)
+  flyOntoShelf(shelf(list), `${list}-${book.title.replace(/\s+/g, ' ').trim().slice(0, BOOK_TITLE_MAX)}`, before, from)
 }
 
 function picked(book: BookSuggestion, how: ChosenHow) {

@@ -2,7 +2,7 @@
  * A book onto her shelf (docs/MOTION.md, "A book onto the shelf"): on Mein Profil a „+“ opens the book
  * search right there, and the book she picks takes its place on the shelf at once. The suggestion's cover
  * flies from its row in the leaving palette into its place over `sheet` on the `sheet` curve, the places
- * after it move aside over `standard`, and once it has landed its title and label (and the cover's light)
+ * after it on that shelf move aside over `standard`, and once it has landed its title and label (and the cover's light)
  * fade in under it over `standard`. A title taken as typed has no cover to fly: its place arrives (fades in
  * and rises `xs`) instead. Reduce Motion: the new place fades in where it is, nothing moves.
  *

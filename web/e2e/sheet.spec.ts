@@ -105,7 +105,7 @@ test('the sheet opens from ?mitglied= with her tiles, never a phone number, and 
   await expect(page.getByTestId('member.meta')).toHaveText(`${age} · Hamburg`)
   await expect(page.getByTestId('profile.initials')).toHaveText('CW')
 
-  // The same head and body as Mein Profil: her words, the facts, her books on one shelf, Nicht meins;
+  // The same head and body as Mein Profil: her words, the facts, her Top 3, Nicht meins;
   // and what the two share (`shared_with()`), which her own profile never shows.
   await expect(page.getByTestId('profile.about')).toContainText('Lese am liebsten an der Elbe')
   await expect(page.getByTestId('profile.weekends')).toContainText('Meeresrauschen und Marguerite Duras')

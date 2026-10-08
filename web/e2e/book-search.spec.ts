@@ -116,8 +116,9 @@ test('Profil bearbeiten and Mein Profil: the same search in Top 3 and in the SuB
   // The picked suggestions' covers went along to be kept with the books; the typed title has none.
   expect(asked.kept).toEqual([PIRANESI[0]!.cover, LEGEND[0]!.cover])
 
-  // Mein Profil: her Top 3 is full (no „+“ there), her SuB has room. Its „+“ opens the same search right
-  // here; the book picked is on her shelf at once and saved like an edit.
+  // Mein Profil: her books in piles, each its own part. Her Top 3 is full (no „+“ there), her SuB-Leichen
+  // has room. Its „+“ opens the same search right here; the book picked is on that shelf at once and saved
+  // like an edit.
   await expect(page.getByTestId('profile.top')).toHaveCount(3)
   await expect(page.getByTestId('profile.addTop')).toHaveCount(0)
   await page.getByTestId('profile.addSub').click()
@@ -127,7 +128,7 @@ test('Profil bearbeiten and Mein Profil: the same search in Top 3 and in the SuB
   await expect(page.getByTestId('profile.addBookSuggestion')).toHaveCount(3)
   await page.getByTestId('profile.addBookSuggestion').nth(1).click()
   await expect(page.getByTestId('profile.addBookPalette')).toHaveCount(0)
-  await expect(page.getByTestId('profile.sub')).toHaveCount(2)
+  await expect(page.getByTestId('profile.subs').getByTestId('profile.sub')).toHaveCount(2)
   await expect(page.getByTestId('profile.sub').nth(1)).toContainText('Ich bin Legende')
   await expect.poll(() => storedBooks(member.id, 'sub')).toEqual([
     { title: 'I Am Legend', author: 'Richard Matheson' },

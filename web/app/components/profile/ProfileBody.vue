@@ -12,9 +12,10 @@ import type { Book } from '~/data/profile'
 //   where she was, where to find her (the handles only where the viewer may see them:
 //   herself, a connected member, the Orga);
 // - „Was euch verbindet“ (ProfileShared), when the screen passes `shared` (the sheet only);
-// - her books on one shelf, „Ihre / Deine Bücher“: the Top 3 first, then the SuB, each
-//   labelled under its title;
-// - Serien & Filme as posters; Nicht meins as quiet rows.
+// - her books in three piles, each its own part under its own heading (the owner: Top 3 and SuB
+//   in one row made no sense): „Top 3“ and „SuB-Leichen“ as shelves of covers, the title under
+//   each, „Nicht meins“ as quiet rows;
+// - Serien & Filme as posters.
 //
 // No counts (the owner: which books and weekends, not how many), and nothing is said twice:
 // with `withHead` her emojis and her words stand in the head above, so the body leaves them
@@ -36,7 +37,7 @@ const props = withDefaults(
     more?: MoreAboutMe | null
     /** Instagram and Goodreads/READO, only where the viewer may see them (connected, herself, the Orga). */
     handles?: Handles | null
-    /** Her own profile: „Deine Bücher“, the way to fill up the Top 3, who else sees the handles. */
+    /** Her own profile: the ways to fill up her Top 3 (and, on Mein Profil, her SuB-Leichen). */
     own?: boolean
     /** ProfileHead stands above and carries her emojis and her words. */
     withHead?: boolean
@@ -44,11 +45,11 @@ const props = withDefaults(
     shared?: readonly Reason[] | null
     layout?: 'kacheln' | 'offen'
     /**
-     * Her own shelf's empty places while the Top 3 is not full: `link` (the default) one dashed place that
-     * leads to Profil bearbeiten, `search` one dashed place that asks for the book search right there
-     * (`add`; Mein Profil of a complete profile), and the same after her SuB while it has one to two
-     * books, `slots` every empty place as a quiet dashed outline (the wizard's preview, where the form is
-     * right below), `none` nothing.
+     * Her own shelves' empty places: `link` (the default) one dashed place after a Top 3 that is not full,
+     * leading to Profil bearbeiten; `search` one dashed place after the Top 3 and one after the SuB-Leichen
+     * while each has room, asking for the book search right there (`add`; Mein Profil of a complete
+     * profile; an empty SuB is then just its place and what a SuB is); `slots` every empty Top 3 place as
+     * a quiet dashed outline (the wizard's preview, where the form is right below); `none` nothing.
      */
     addTop?: 'link' | 'search' | 'slots' | 'none'
   }>(),
@@ -80,6 +81,8 @@ const hasFacts = computed(
     !!instagram.value ||
     !!goodreads.value,
 )
+/** Mein Profil's „+“ after her SuB-Leichen while there is room (an empty pile is just that place). */
+const subPlace = computed(() => props.own && props.addTop === 'search' && sub.value.length < 3)
 /** Everything she named, for the shared book's cover. */
 const books = computed(() => [...props.top, ...sub.value, ...props.hate])
 </script>
@@ -167,13 +170,15 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
 
     <ProfileShared v-if="shared" :reasons="shared" :books="books" />
 
-    <!-- Her books on one shelf: the Top 3 first, then the SuB, each named under its title. -->
-    <section v-if="top.length || sub.length || (own && addTop !== 'none')" data-testid="profile.books">
+    <!-- Her books in three piles, each its own part under its own heading: the Top 3 and the
+         SuB-Leichen as shelves of covers with the title under each, Nicht meins as quiet rows.
+         `data-shelf` names each place on a shelf, so a book added on the spot can move the rest
+         aside (shelfFlight.ts). -->
+    <section v-if="top.length || (own && addTop !== 'none')" aria-labelledby="profile-top" data-testid="profile.books">
       <div class="flex h-(--size-touch) items-center">
-        <h2 class="eyebrow">{{ own ? shell.profile.books.own : shell.profile.books.hers }}</h2>
+        <h2 id="profile-top" class="eyebrow">{{ shell.profile.top }}</h2>
       </div>
-      <!-- `data-shelf` names each place, so a book added on the spot can move the rest aside (shelfFlight.ts). -->
-      <div class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-sm pb-xs" data-testid="profile.shelf">
+      <div class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-sm pb-xs" data-testid="profile.topShelf">
         <div
           v-for="book in top"
           :key="`top-${book.title}`"
@@ -182,10 +187,7 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
           data-testid="profile.top"
         >
           <UiCover :title="book.title" :authors="book.author ? [book.author] : []" :src="book.cover ?? null" size="lg" glow decorative />
-          <span class="flex flex-col gap-xxs">
-            <span class="book-title line-clamp-2 text-caption text-ink">{{ book.title }}</span>
-            <span class="text-meta text-ink-faint">{{ shell.profile.top }}</span>
-          </span>
+          <span class="book-title line-clamp-2 text-caption text-ink">{{ book.title }}</span>
         </div>
         <NuxtLink
           v-if="own && addTop === 'link' && top.length < 3"
@@ -215,6 +217,17 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
             aria-hidden="true"
           />
         </template>
+      </div>
+    </section>
+
+    <!-- SuB-Leichen: left out when empty, except on Mein Profil, where its „+“ starts it. What a SuB
+         is stands under the heading (the owner asked). -->
+    <section v-if="sub.length || subPlace" aria-labelledby="profile-sub" data-testid="profile.subs">
+      <div class="flex min-h-(--size-touch) flex-col justify-center">
+        <h2 id="profile-sub" class="eyebrow">{{ shell.profile.books.sub }}</h2>
+      </div>
+      <p class="text-caption text-ink-faint" data-testid="profile.subHint">{{ shell.profile.books.subHint }}</p>
+      <div class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-ms pb-xs" data-testid="profile.subShelf">
         <div
           v-for="book in sub"
           :key="`sub-${book.title}`"
@@ -223,14 +236,10 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
           data-testid="profile.sub"
         >
           <UiCover :title="book.title" :authors="book.author ? [book.author] : []" :src="book.cover ?? null" size="lg" decorative />
-          <span class="flex flex-col gap-xxs">
-            <span class="book-title line-clamp-2 text-caption text-ink">{{ book.title }}</span>
-            <span class="text-meta text-ink-faint">{{ shell.profile.books.sub }}</span>
-          </span>
+          <span class="book-title line-clamp-2 text-caption text-ink">{{ book.title }}</span>
         </div>
-        <!-- Her SuB's empty place, once she keeps one there (Mehr über dich stays optional). -->
         <button
-          v-if="own && addTop === 'search' && sub.length > 0 && sub.length < 3"
+          v-if="subPlace"
           type="button"
           class="add-place flex aspect-2/3 w-(--size-cover-lg) shrink-0 self-start items-center justify-center rounded-cover border border-dashed border-hairline-strong text-ink-faint"
           :aria-label="shell.profile.books.addSub"
@@ -243,21 +252,9 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
       </div>
     </section>
 
-    <section v-if="screens.length" data-testid="profile.screens">
+    <section v-if="hate.length" aria-labelledby="profile-hate" data-testid="profile.hate">
       <div class="flex h-(--size-touch) items-center">
-        <h2 class="eyebrow">{{ shell.profile.screens }}</h2>
-      </div>
-      <div class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-sm pb-xs">
-        <div v-for="(title, index) in screens" :key="title" class="flex w-(--size-cover-md) shrink-0 flex-col gap-sm">
-          <UiCover :title="title" :src="posters[index] ?? null" kind="screen" size="md" decorative />
-          <span class="book-title line-clamp-2 text-meta text-ink-muted" data-testid="profile.screen">{{ title }}</span>
-        </div>
-      </div>
-    </section>
-
-    <section v-if="hate.length" data-testid="profile.hate">
-      <div class="flex h-(--size-touch) items-center">
-        <h2 class="eyebrow">{{ shell.profile.hate }}</h2>
+        <h2 id="profile-hate" class="eyebrow">{{ shell.profile.hate }}</h2>
       </div>
       <ul class="flex flex-col">
         <li v-for="book in hate" :key="book.title" class="hate-row flex items-center gap-ms py-ms">
@@ -268,6 +265,18 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
           </span>
         </li>
       </ul>
+    </section>
+
+    <section v-if="screens.length" aria-labelledby="profile-screens" data-testid="profile.screens">
+      <div class="flex h-(--size-touch) items-center">
+        <h2 id="profile-screens" class="eyebrow">{{ shell.profile.screens }}</h2>
+      </div>
+      <div class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-sm pb-xs">
+        <div v-for="(title, index) in screens" :key="title" class="flex w-(--size-cover-md) shrink-0 flex-col gap-sm">
+          <UiCover :title="title" :src="posters[index] ?? null" kind="screen" size="md" decorative />
+          <span class="book-title line-clamp-2 text-meta text-ink-muted" data-testid="profile.screen">{{ title }}</span>
+        </div>
+      </div>
     </section>
   </div>
 </template>
