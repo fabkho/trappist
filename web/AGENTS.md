@@ -39,8 +39,9 @@ behavior explicit and its layers clean.
   theme (`bg-surface`, `px-md`, `rounded-pill`, `text-caption`, `shadow-float`). Never hex values,
   arbitrary pixels or raw `rgb()` in components. Tokens come from `design/tokens.json`
   (`node design/build.mjs`, `--check` in CI); never edit `tokens.generated.css`. A missing value
-  becomes a token. The names the earlier system had (`surface-low`, `outline`, `on-accent`, …) are
-  legacy: new code uses the roles in docs/DESIGN.md.
+  becomes a token. The earlier system's names (`surface-low`, `outline`, `on-accent`, …) are gone: new code uses
+  the roles in docs/DESIGN.md, and the handful of legacy tokens still standing are read by the parked iOS type
+  scale and the Giphy sheet only (docs/parity.md, "Leftovers for polish").
 - **Two themes** (Blau, the default, and Papier) on `html[data-theme]` (`utils/theme.ts`); only
   colours differ. Never style per theme in a component.
 - **Motion tokens** (docs/MOTION.md): only `--duration-*`, `ease-*` / `--ease-*` and the named

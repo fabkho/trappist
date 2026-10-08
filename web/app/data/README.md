@@ -664,12 +664,10 @@ not an error. The device is one row per endpoint: another member switching it on
 it over. The notifications themselves (copy, tags, where a tap leads) are the push function's
 (`supabase/functions/push/payload.ts`) and the service worker's (`public/push-sw.js`).
 
-## `initialsAvatar(userId, name)`
+## `initialsAvatar(name)`
 
-`{ initials: 'IT', fill: 'avatar3' }`: first and last initial, uppercased; `fill` is one of the six
-theme tokens `avatar1`…`avatar6` (`bg-avatar1` … in Tailwind — write the six classes out in a static
-map, Tailwind cannot see a built class name). The fill is `AVATAR_FILLS[fnv1a32(id.toLowerCase()) % 6]`,
-so it never changes with her name and a native port can compute the same one.
+`{ initials: 'IT' }`: the first and the last initial, uppercased, from a name or nothing. Layout C has no
+coloured faces (the owner), so there is no fill to pick from the id; the letters are the whole rule.
 
 ## `searchCities(query, fetchImpl?, { limit = 8, signal, geoapifyKey, onFailure, onProvider }?)`
 

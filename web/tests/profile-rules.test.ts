@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { missingParts } from '@/components/shell/missing'
 import { shell } from '@/copy/shell'
-import { initialsAvatar, AVATAR_FILLS } from '@/data/initialsAvatar'
+import { initialsAvatar } from '@/data/initialsAvatar'
 import {
   ageFrom,
   birthDateInRange,
@@ -137,36 +137,12 @@ describe('age', () => {
 })
 
 describe('the initials avatar', () => {
-  const id = '7f3c2a10-5b1e-4c3d-9a8f-0e1d2c3b4a59'
-
   it('takes the first and last initial', () => {
-    expect(initialsAvatar(id, 'Ida Testerin').initials).toBe('IT')
-    expect(initialsAvatar(id, 'Anna-Lena Maria Müller').initials).toBe('AM')
-    expect(initialsAvatar(id, 'ida').initials).toBe('I')
-    expect(initialsAvatar(id, '  (Özlem)  ').initials).toBe('Ö')
-    expect(initialsAvatar(id, null).initials).toBe('')
-  })
-
-  it('picks the same fill for the same member, always, whatever her name', () => {
-    const fill = initialsAvatar(id, 'Ida').fill
-    expect(initialsAvatar(id, 'Ida Umbenannt').fill).toBe(fill)
-    expect(initialsAvatar(id.toUpperCase(), null).fill).toBe(fill)
-    expect(AVATAR_FILLS).toContain(fill)
-  })
-
-  it('pins the algorithm a native port has to match (FNV-1a, mod 6)', () => {
-    // Checked against an independent FNV-1a (Python) when written.
-    expect(initialsAvatar('00000000-0000-0000-0000-000000000000', null).fill).toBe('avatar4')
-    expect(initialsAvatar('de000000-0000-4000-8000-000000000001', null).fill).toBe('avatar6')
-  })
-
-  it('spreads members over all six fills', () => {
-    const fills = new Set(
-      Array.from({ length: 60 }, (_, i) =>
-        initialsAvatar(`00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, null).fill,
-      ),
-    )
-    expect(fills.size).toBe(6)
+    expect(initialsAvatar('Ida Testerin').initials).toBe('IT')
+    expect(initialsAvatar('Anna-Lena Maria Müller').initials).toBe('AM')
+    expect(initialsAvatar('ida').initials).toBe('I')
+    expect(initialsAvatar('  (Özlem)  ').initials).toBe('Ö')
+    expect(initialsAvatar(null).initials).toBe('')
   })
 })
 

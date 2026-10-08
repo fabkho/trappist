@@ -98,10 +98,9 @@ Screens name the role (`bg-surface`, `text-ink-muted`, `shadow-float`), never th
 | `mapWater` | `#d9dcd6` | `#d5e2f2` | Water on the map; land is `surface` |
 | `mapRoad`, `mapRoadMajor` | `#eae5dc`, `#e1dbd0` | `#ecf0f7`, `#e1e7f1` | Minor and main roads on the map: opaque steps off the land (a translucent road darkens where tiles overlap) |
 
-A handful of names from the earlier system are still mapped onto this palette for the few
-components that use them (`surfaceLow`, `surfaceHigh`, `surfaceContainer`, `outline`, `onAccent`,
-`onAccentSoft`, and the `card`, `bubble`, `display`, `label` and `overline` sizes); no new code
-uses them. They are listed under "Leftovers for polish" in [parity.md](parity.md).
+No name from the earlier system is left in the palette: a screen names one of the roles above. The few legacy
+tokens still standing serve the parked iOS type scale and the Giphy sheet; they are listed under "Leftovers for
+polish" in [parity.md](parity.md).
 
 **Faces.** A member without a photo is `UiAvatar`'s ring with her initials in mono (`MemberAvatar`,
 the one component every screen uses: `initialsAvatar` writes the two letters); with a photo, the

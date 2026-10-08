@@ -125,6 +125,7 @@ async function submit() {
           maxlength="80"
           data-testid="inviteNew.label"
         />
+        <!-- The code in the eyebrow's tracking, the placeholder back in the scale's untracked one: the type scale carries each size's tracking, so a reset names one of its zeroes (caption 13/18). -->
         <UiField
           id="invite-code"
           v-model="code"
@@ -138,7 +139,7 @@ async function submit() {
           autocorrect="off"
           autocomplete="off"
           spellcheck="false"
-          class="figures tracking-(--text-eyebrow--letter-spacing) uppercase placeholder:normal-case placeholder:tracking-normal"
+          class="figures tracking-(--text-eyebrow--letter-spacing) uppercase placeholder:normal-case placeholder:tracking-(--text-caption--letter-spacing)"
           data-testid="inviteNew.code"
         />
 

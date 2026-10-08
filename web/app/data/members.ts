@@ -18,7 +18,7 @@ export type MapMember = {
   /** The jittered pin (~2 km around the city centre she picked), never the centre. */
   lat: number
   lng: number
-  /** Public URL of her photo, versioned like `getOwnProfile`'s; null → `initialsAvatar(id, name)`. */
+  /** Public URL of her photo, versioned like `getOwnProfile`'s; null → `initialsAvatar(name)`. */
   avatarUrl: string | null
   /** Every weekend she is linked to (retired ones too): the weekend filter matches on these. */
   weekendIds: string[]

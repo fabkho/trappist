@@ -29,7 +29,7 @@ const props = withDefaults(
   { name: null, photo: null, size: 'sm', solid: false },
 )
 
-const initials = computed(() => (props.memberId ? initialsAvatar(props.memberId, props.name).initials : ''))
+const initials = computed(() => (props.memberId ? initialsAvatar(props.name).initials : ''))
 
 /** The person outline fills a little over half the circle, as the initials do. */
 const ICON = { xs: 14, sm: 15, md: 18, lg: 22, xl: 32 } as const
