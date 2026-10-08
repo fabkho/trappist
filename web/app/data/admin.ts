@@ -37,7 +37,7 @@ export type NextWeekend = {
 export type Overview = {
   /** Complete profiles. */
   membersComplete: number
-  /** Accounts made in the last seven days. */
+  /** Complete profiles made in the last seven days: at most `membersComplete` (#48). */
   membersNewThisWeek: number
   /** Members (not admins) still in the wizard. */
   membersIncomplete: number

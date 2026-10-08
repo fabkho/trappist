@@ -21,7 +21,10 @@ import { useSessionStore } from '~/stores/session'
 
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 
-/** The member list's views: the database's four filters, and "Neu diese Woche" (all, joined in the last seven days). */
+/**
+ * The member list's views: the database's four filters, and "Neu diese Woche" (complete profiles,
+ * joined in the last seven days — the figure on the Übersicht and the list behind it agree).
+ */
 export type MemberView = MemberFilter | 'neu'
 
 /** The views as the address bar says them (`/orga/mitglieder?ansicht=gesperrt`), so a back tap keeps the choice. */
@@ -46,6 +49,15 @@ export const membersPath = (view: MemberView) =>
 export type BanTarget = { memberId: string; name: string; email: string | null }
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * "Neu diese Woche" is a view of "Mitglieder": complete profiles, exactly like the figure beside
+ * it (`admin_overview`'s members_new_this_week). Someone still in the wizard belongs to "Profil
+ * unvollständig", not here, so the figure, the names under it and the list behind it can never
+ * disagree (issue #48).
+ */
+const joinedThisWeek = (m: AdminMemberRow, since: number) =>
+  m.completed && new Date(m.joinedAt).getTime() >= since
 
 /**
  * The Orga tab's core (spec 4.6; #23 entry, #25, #26): the role behind the 4th
@@ -124,7 +136,7 @@ export const useOrgaStore = defineStore('orga', () => {
   const overview = ref<Overview | null>(null)
   const overviewStatus = ref<LoadStatus>('idle')
   const overviewError = ref<string | null>(null)
-  /** Faces for the Mitglieder tile: who joined in the last seven days, newest first. */
+  /** Faces for the Mitglieder tile: complete, joined in the last seven days, newest first. */
   const newMembers = ref<AdminMemberRow[]>([])
   /** When the newest open report came in. */
   const newestReportAt = ref<string | null>(null)
@@ -154,7 +166,7 @@ export const useOrgaStore = defineStore('orga', () => {
     overviewStatus.value = 'ready'
     const since = Date.now() - WEEK_MS
     newMembers.value = (all.data ?? [])
-      .filter((m) => new Date(m.joinedAt).getTime() >= since)
+      .filter((m) => joinedThisWeek(m, since))
       .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
     newestReportAt.value = open.data?.[0]?.createdAt ?? null
     lastLog.value = log.data?.[0] ?? null
@@ -197,7 +209,7 @@ export const useOrgaStore = defineStore('orga', () => {
     }
     const since = Date.now() - WEEK_MS
     members.value =
-      current === 'neu' ? result.data.filter((m) => new Date(m.joinedAt).getTime() >= since) : result.data
+      current === 'neu' ? result.data.filter((m) => joinedThisWeek(m, since)) : result.data
     membersError.value = null
     membersStatus.value = 'ready'
   }
