@@ -227,13 +227,16 @@ describe('the map style', () => {
     }
   })
 
-  it('draws land in surface, water in mapWater, labels in inkMuted, borders in outline (DESIGN.md §8)', () => {
+  it('draws land in surface, water in mapWater, roads in mapRoad, labels in inkFaint, state borders in hairline, country borders in hairlineStrong (DESIGN.md §8)', () => {
     const layer = (id: string) => style.layers.find((l: { id: string }) => l.id === id)
     expect(layer('land').paint['background-color']).toBe('@surface')
     expect(layer('water').paint['fill-color']).toBe('@map-water')
-    expect(layer('border-country').paint['line-color']).toBe('@outline')
+    expect(layer('border-country').paint['line-color']).toBe('@hairline-strong')
+    expect(layer('border-state').paint['line-color']).toBe('@hairline')
+    expect(layer('road-minor').paint['line-color']).toBe('@map-road')
+    expect(layer('road-major').paint['line-color']).toBe('@map-road-major')
     for (const l of style.layers.filter((l: { type: string }) => l.type === 'symbol')) {
-      expect(l.paint['text-color']).toBe('@ink-muted')
+      expect(l.paint['text-color']).toBe('@ink-faint')
       for (const font of l.layout['text-font']) expect(MAP_FONTS).toContain(font)
     }
   })
