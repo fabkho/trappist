@@ -22,7 +22,7 @@ behavior with AI help, Kotlin as a 1:1 port of Swift. The Expo client is archive
 | Layer | Web (reference) | Notes |
 |---|---|---|
 | Framework | **Nuxt 4, SPA** (`ssr: false`), TypeScript | Everything is behind sign-in: no SEO, no server rendering. `nuxt generate` → static files |
-| Installable | `@vite-pwa/nuxt` (manifest, service worker) | Home-screen install; required for Web Push on iOS 16.4+ |
+| Installable | `@vite-pwa/nuxt` (manifest, service worker) | Home-screen install; required for Web Push on iOS 16.4+. The module writes `manifest.webmanifest` but links it only through `<NuxtPwaManifest />`; nothing used it, so for a while Chrome on Android saw no manifest and a "home screen" shortcut opened with Chrome's header. `nuxt.config.ts` now puts `<link rel="manifest">` in the static head (`tests/pwa-manifest.test.ts`). |
 | Architecture | Page → Pinia store → repository (`app/data/`) | Mirrors View → ViewModel → Repository, so a native port maps 1:1 |
 | Backend | **Supabase** via `@supabase/supabase-js` | Auth, Postgres, Storage, Realtime, Edge Functions. All rules live in the database (RLS, triggers, RPC) |
 | Auth | Passwordless email code (OTP), later Sign in with Apple and Google | No passwords anywhere |

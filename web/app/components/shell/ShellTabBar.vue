@@ -15,6 +15,11 @@ import { useSessionStore } from '~/stores/session'
 // she reads down and comes back on a short scroll up; the tab already showing,
 // tapped again, scrolls back to the top. Labels are for assistive tech only.
 //
+// The Profil tab shows her own face, like Instagram's: her photo or her initials (MemberAvatar,
+// small, with the avatar's hairline ring), and the active tab is a ring in ink around it. Before her
+// profile has loaded it is the neutral face (the outline of a person in the same circle). The tab's
+// label stays "Profil" (assistive tech reads the link's label, the face is decoration).
+//
 // Karte and Friends stay reachable while the profile is unfinished — they open
 // on their locked state — so a locked tab is a link with a lock on it, not a
 // dead control. The test ids keep the tab's old key (`tabs.inbox`, `tabs.inboxDot`,
@@ -116,5 +121,32 @@ const tabs = computed<UiTab[]>(() => {
 </script>
 
 <template>
-  <UiTabBar :items="tabs" :label="shell.tabs.label" data-testid="tabs.bar" />
+  <UiTabBar :items="tabs" :label="shell.tabs.label" data-testid="tabs.bar">
+    <template #icon-profil="{ active }">
+      <span class="face" :class="active && 'active'" data-testid="tabs.profilFace">
+        <MemberAvatar
+          :member-id="profile.profile?.id ?? null"
+          :name="profile.profile?.name"
+          :photo="profile.profile?.avatarUrl"
+          size="xs"
+        />
+      </span>
+    </template>
+  </UiTabBar>
 </template>
+
+<style scoped>
+/* Her face where the icon would be (the icon is 26, the face 30: the same visual weight). The active
+   tab is a ring in ink, Instagram's way, a gap of the glass between it and the face; an outline, so
+   the face does not move when the ring comes and goes. */
+.face {
+  display: flex;
+  border-radius: var(--radius-pill);
+  outline: var(--stroke-focus) solid transparent;
+  outline-offset: var(--spacing-xxs);
+  transition: outline-color var(--duration-quick) var(--ease-standard);
+}
+.face.active {
+  outline-color: var(--color-ink);
+}
+</style>

@@ -188,7 +188,7 @@ watch(
 </template>
 
 <style scoped>
-/* The chips float under the notch; the row itself brings the room for their shadow. */
+/* The chips float under the notch, with nothing painted under the row. */
 .map-band {
   padding-top: var(--safe-area-top);
 }

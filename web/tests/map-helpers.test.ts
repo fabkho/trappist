@@ -64,6 +64,13 @@ describe('clusterPoints', () => {
     expect(groups[0]!.lngLat[1]).toBeCloseTo(centre.lat, 6)
   })
 
+  it('folds faces well before they touch: a 44 px pin and a margin of air', () => {
+    // 56 px apart: the 44 px pins are 12 px apart, and still fold.
+    expect(clusterPoints([near('a', 0, 0, 8), near('b', 56, 0, 8)], 8)).toHaveLength(1)
+    // The radius is the pin's diameter plus a margin, not less than the diameter.
+    expect(CLUSTER_RADIUS).toBeGreaterThanOrEqual(44 + 12)
+  })
+
   it('gives the same clusters whatever order the members came in', () => {
     const points = [near('a', 0, 0, 7), near('b', 30, 0, 7), near('c', 60, 0, 7), near('d', 300, 0, 7)]
     const keys = (list: ClusterPoint[]) => clusterPoints(list, 7).map((g) => g.key).sort()
@@ -71,8 +78,8 @@ describe('clusterPoints', () => {
   })
 
   it('merges the closest pair first, so a chain does not swallow its far end', () => {
-    // a–b 10 px apart, c 45 px beyond b: a and b fold, their centre is 50 px from c.
-    const groups = clusterPoints([near('a', 0, 0, 7), near('b', 10, 0, 7), near('c', 55, 0, 7)], 7)
+    // a–b 10 px apart, c a hair under the radius from b: a and b fold, their centre is just out of c's reach.
+    const groups = clusterPoints([near('a', 0, 0, 7), near('b', 10, 0, 7), near('c', CLUSTER_RADIUS + 6, 0, 7)], 7)
     expect(groups.map((g) => g.key).sort()).toEqual(['c', 'c:a,b'])
   })
 

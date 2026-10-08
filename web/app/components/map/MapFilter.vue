@@ -6,8 +6,10 @@ import type { Weekend } from '~/data/profile'
  * The weekend filter (#13, docs/DESIGN.md §8): "Alle" and every active weekend
  * as chips in one row that scrolls sideways. One is always selected. The chips
  * float over the map as Libellus' floating chrome does: glass pills with a
- * hairline edge and the float shadow, the chosen one tinted with the strong
- * fill and set in ink. The row runs from edge to edge, so a chip scrolls all
+ * hairline edge, the chosen one tinted with the strong fill and set in ink.
+ * No shadow, no veil, no gradient under the row: the row scrolls sideways, so
+ * it clips whatever is painted outside it (a chip's shadow ended in a straight
+ * edge under the row, read as a band); only the chips themselves are on the map. The row runs from edge to edge, so a chip scrolls all
  * the way out, and only the chips take touches: between them the map is under
  * the finger.
  */
@@ -39,7 +41,7 @@ function choose(id: string | null) {
     ref="row"
     role="group"
     :aria-label="copy.filter.label"
-    class="filter-row flex gap-sm overflow-x-auto px-screen pt-sm pb-lg"
+    class="filter-row flex gap-sm overflow-x-auto px-screen pt-sm pb-sm"
   >
     <button
       type="button"
@@ -48,7 +50,7 @@ function choose(id: string | null) {
       data-testid="karte.filterAll"
       @click="choose(null)"
     >
-      <span class="chip glass edge shadow-float" :class="selected === null && 'chosen'">{{ copy.filter.all }}</span>
+      <span class="chip glass edge" :class="selected === null && 'chosen'">{{ copy.filter.all }}</span>
     </button>
     <button
       v-for="weekend in weekends"
@@ -60,7 +62,7 @@ function choose(id: string | null) {
       data-testid="karte.filter"
       @click="choose(weekend.id)"
     >
-      <span class="chip glass edge shadow-float" :class="selected === weekend.id && 'chosen'">{{ weekend.title }}</span>
+      <span class="chip glass edge" :class="selected === weekend.id && 'chosen'">{{ weekend.title }}</span>
     </button>
   </div>
 </template>

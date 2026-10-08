@@ -21,8 +21,15 @@ export type Group = {
   lngLat: LngLat
 }
 
-/** Two 40 px avatars with their rings touch at 44 px; a hair more keeps them apart. */
-export const CLUSTER_RADIUS = 48
+/**
+ * A pin is 44 px across (the 40 px face and its 2 px ring; a cluster's circle is the same size). Two
+ * pins touch at 44 px, so folding only below 48 left faces that were all but touching apart: members
+ * did not see that there were several. The radius is the pin's diameter plus a margin of 20 px, so
+ * faces fold well before they touch and a pin always has some air around it; 64 px is about 16 % of a
+ * phone's width, which at the first zoom still leaves the cities apart that are far enough from each
+ * other.
+ */
+export const CLUSTER_RADIUS = 64
 
 type Working = { ids: string[]; x: number; y: number }
 

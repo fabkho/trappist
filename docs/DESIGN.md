@@ -163,7 +163,9 @@ shadows, no inner highlights beyond the token, no borders on buttons.
 
 - **Tab bar**: `UiTabBar` (`ShellTabBar`), a floating glass capsule, Karte · Friends · Profil, and
   Orga for admins. The active tab: ink icon at the bold stroke with the accent dot under it;
-  inactive: `inkFaint`. An accent dot on Friends when something is unread or a request waits. A
+  inactive: `inkFaint`. Profil is her own face like Instagram's (her photo or initials, `xs`), the
+  active state a ring in ink around it instead of the dot; the neutral face before her profile has
+  loaded. An accent dot on Friends when something is unread or a request waits. A
   locked tab carries a small lock. It hides on scroll and is the same before and after a push.
 - **Pushed screens**: `UiTopBar` (round back button, optional title), then a large title. They
   come and go with the push (MOTION.md, Push). The system Back closes the top sheet before it

@@ -148,6 +148,10 @@ screen's margins (`screen`), `lg` above and the tab bar's room below; the status
 carries `bar-top`; Friends: the date eyebrow and the greeting). A thin veil of the room colour (`shell.scrollEdge`)
 sits under the status bar once something has scrolled under it.
 Actions → result:
+- Profil's tab is her own face, like Instagram's (owner): her photo or her initials (`MemberAvatar`, `xs` 30, with the
+  avatar's hairline ring) in place of the person icon; the active state is a 2 px ring in `ink` around it with a gap of
+  glass (no accent dot under this tab). Before her profile has loaded: the neutral face (the person outline in the same
+  circle). Its label stays "Profil", test id `tabs.profil` (`tabs.profilFace` is the face). Friends keeps the people icon
 - a tab → that screen, at once, no transition (docs/MOTION.md, Tab); the active tab is full `ink` with a bolder stroke
   and an accent dot under the icon, the rest `inkFaint`; the bar stays where it is. The tab already showing, tapped
   again → its page scrolls back to the top
@@ -190,7 +194,7 @@ Layout, top to bottom:
 - the filter chips floating over the map under the notch (no band, no hairline): one row that scrolls
   sideways from edge to edge, the first chip inset by the screen margin ("Alle", then the active weekends: hers
   first, then the others, each newest first; for the host, who is at all of them, simply newest first). Each chip a
-  glass pill (Libellus' floating chrome: `glass`, hairline edge, the float shadow), `subhead` in `inkMuted` at rest,
+  glass pill (Libellus' floating chrome: `glass`, hairline edge; no shadow, veil or gradient under the row), `subhead` in `inkMuted` at rest,
   the strong fill over the glass and `ink` selected, 44 high; exactly one is selected.
   Only the chips take touches; between them the map is under the finger
 - the map edge to edge behind everything, up under the status bar (MapLibre GL JS, OpenFreeMap's vector tiles,
@@ -212,7 +216,7 @@ back as soon as the face has moved away (another zoom folds the faces differentl
 every marker also stands on the map as an invisible 48 px obstacle (a GeoJSON point under a transparent icon in a
 symbol layer above the place names, `icon-allow-overlap` true, `icon-ignore-placement` false; moved whenever the
 faces are refolded or filtered, `components/map/obstacles.ts`), so MapLibre's own label placement makes way. Nor
-does a name lie under the floating chips: the strip they take at the top (with the room for their shadow) is
+does a name lie under the floating chips: the strip they take at the top is
 covered by a grid of the same obstacles, carried back under it on every frame the map moves
 Camera: opens fitting Germany between the band and the controls above the tab bar (or where she left it this
 session); whatever floats over the map is kept clear of every camera move; bounds
@@ -223,7 +227,7 @@ Markers (DESIGN.md §6, MOTION.md):
   target; her own face has the extra `accent` ring and is always drawn on top, never folded into a cluster
 - overlapping faces fold into a cluster: the same 40 circle on `accentSoft` with the count in `body` semibold.
   Folding is recomputed each time the camera comes to rest: on screen, closest pair first, merged at their
-  weighted centre, until no two circles are nearer than 48 (`components/map/cluster.ts`); at zoom 13 nothing folds
+  weighted centre, until no two circles are nearer than 64, the pin's 44 plus a 20 margin (`components/map/cluster.ts`); at zoom 13 nothing folds
 - faces that were not on the map a moment ago arrive with Drop (opacity 0→1, 12 down, the avatar spring, a named exception in docs/MOTION.md), staggered
   40 ms apart from the centre of the map outwards, at most 15; the rest appear at once. The first faces of the
   session drop in, a return to the tab just shows them. Reduce Motion: a `standard` fade, no fall, no stagger
@@ -893,17 +897,20 @@ Benachrichtigungen:
   not shown and the line stays "Push-Benachrichtigungen kommen mit dem nächsten Update. Was du hier einstellst, gilt dann
   schon." The push function reads these switches before it sends (#18).
 - the group's first row: push on **this device** (#18; `stores/push.ts`, `data/push.ts`): a bell, "Auf diesem Gerät",
-  the state as the row's value ("An", "Aus", "Nur in der App", "Nicht möglich", "Blockiert") and the state's one action
-  beside it ("Einschalten", quiet pill, for `off`; "Ausschalten", plain, for `on`). The state's sentence (and its "how")
+  and at the row's end a **compact segmented radio** "Aus | An" (`UiSegmented compact`, Libellus' Glass setting; the
+  radio is the state and the action in one: the option that is not the state is the tap — "An" while `off` is
+  "Einschalten", "Aus" while `on` is "Ausschalten"; dimmed while it is under way). The states that are no choice
+  (`install`, `unsupported`, `blocked`) show no radio, only their value ("Nur in der App", "Nicht möglich",
+  "Blockiert"); `loading` a placeholder. The state's sentence (and its "how")
   stands first in the captions under the group:
   | State (`settings.push` `data-state`) | Line | Action |
   |---|---|---|
   | `loading` | a placeholder in the loading wave | — |
   | `install` (iPhone/iPad, not opened from the home screen) | "Auf dem iPhone geht das nur in der App vom Home-Bildschirm." and under it "Öffne Bookretreats in Safari, tippe auf „Teilen“ und dann auf „Zum Home-Bildschirm“. In der App schaltest du Benachrichtigungen dann hier ein." | — |
   | `unsupported` | "Dieser Browser kann keine Benachrichtigungen empfangen." | — |
-  | `off` | "Erfahre gleich, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn die App zu ist." | "Einschalten" → the browser asks (only ever from this tap or the Friends card) → `on`, or `blocked` on a "no" |
+  | `off` | "Erfahre gleich, wenn dir jemand schreibt oder sich mit dir verbinden möchte, auch wenn die App zu ist." | "An" → the browser asks (only ever from this tap or the Friends card) → `on`, or `blocked` on a "no" |
   | `blocked` (the browser's permission is "denied") | "Benachrichtigungen sind für Bookretreats in den Einstellungen ausgeschaltet." and under it, on an iPhone/iPad "Erlauben kannst du sie wieder in den Einstellungen deines iPhones unter „Mitteilungen“ › „Bookretreats“.", elsewhere "Erlauben kannst du sie wieder in den Einstellungen deines Browsers: Tippe auf das Symbol links neben der Adresse und dann auf „Berechtigungen“ › „Benachrichtigungen“." | — |
-  | `on` (subscribed, for her, on this device) | "Benachrichtigungen sind an." | "Ausschalten" → the subscription is deleted (database and browser) → `off` |
+  | `on` (subscribed, for her, on this device) | "Benachrichtigungen sind an." | "Aus" → the subscription is deleted (database and browser) → `off` |
   A failure (no connection, no service worker yet: "Benachrichtigungen gehen erst, wenn die App einmal ganz geladen ist.
   Bitte öffne sie neu und versuch es noch einmal.", the browser refused: "Benachrichtigungen ließen sich nicht
   einschalten. Bitte versuch es noch einmal.") shows under the group in `error`. The state is read again when the screen
@@ -950,7 +957,7 @@ At the foot, alone, in `error` (docs/DESIGN.md §6): a group of one row "Konto l
 "Dein Profil und alles, was dazugehört, wird endgültig gelöscht." → `/profil/konto-loeschen`.
 IDs: `settings.back`, `settings.title`, `settings.notifications` (`data-status` = `idle` | `loading` | `ready` | `error`), `settings.push`
 (`data-state` = `loading` | `install` | `unsupported` | `off` | `blocked` | `on`), `settings.pushLine`, `settings.pushHow`,
-`settings.pushEnable`, `settings.pushDisable`, `settings.pushError`,
+`settings.pushEnable` ("An" of the radio), `settings.pushDisable` ("Aus"), `settings.pushChoice` (the radio), `settings.pushError`,
 `settings.pref.requests`, `settings.pref.messages`, `settings.pref.accepts`, `settings.prefFailed`,
 `settings.prefsError`, `settings.prefsRetry`, `settings.pushHint`, `settings.suggestions` (the group),
 `settings.inSuggestions` (the switch row), `settings.inSuggestionsError`, `settings.inSuggestionsNote`, `settings.visibility` (the group),

@@ -67,6 +67,24 @@ const pushValue = computed(() => {
   const s = push.status
   return s === 'on' || s === 'off' || s === 'install' || s === 'unsupported' || s === 'blocked' ? pushCopy.device.state[s] : ''
 })
+/**
+ * The two states she can switch between, as a radio: `off` and `on`. Choosing the other one is the
+ * action ("Einschalten" asks the browser, "Ausschalten" deletes the subscription); the others have
+ * none, so there is no radio.
+ */
+const pushChoice = computed({
+  get: (): 'on' | 'off' | null => (push.status === 'on' || push.status === 'off' ? push.status : null),
+  set: (next) => {
+    if (push.busy || next === push.status) return
+    if (next === 'on') void push.enable()
+    else if (next === 'off') void push.disable()
+  },
+})
+const pushOptions = [
+  { value: 'off', label: pushCopy.device.state.off, testid: 'settings.pushDisable' },
+  { value: 'on', label: pushCopy.device.state.on, testid: 'settings.pushEnable' },
+] as const
+
 /** The sentence for the state, under the group. */
 const pushLine = computed(() => {
   const s = push.status
@@ -125,32 +143,23 @@ function back() {
         </div>
 
         <UiRowGroup v-else>
-          <!-- Push on this device (#18): the state at the row's end, its one action beside it. -->
+          <!-- Push on this device (#18): a compact segmented choice Aus | An at the row's end (the
+               radio is the state and the action at once; the option that is not the state is the
+               tap). The states that are no choice (install, unsupported, blocked) show their value. -->
           <UiRow v-if="pushShown" icon="bell" :label="pushCopy.device.title" data-testid="settings.push" :data-state="push.status">
             <UiSkeleton v-if="push.status === 'loading'" class="h-md w-xxl rounded-pill" />
             <span v-if="push.status === 'loading'" class="sr-only" role="status">{{ pushCopy.device.loading }}</span>
-            <span v-else class="text-ink-muted">{{ pushValue }}</span>
+            <span v-else-if="!pushChoice" class="text-ink-muted">{{ pushValue }}</span>
             <template #trailing>
-              <UiButton
-                v-if="push.status === 'off'"
-                tone="quiet"
-                size="sm"
+              <UiSegmented
+                v-if="pushChoice"
+                v-model="pushChoice"
+                compact
+                :options="pushOptions"
+                :label="pushCopy.device.title"
                 :disabled="push.busy"
-                data-testid="settings.pushEnable"
-                @click="push.enable()"
-              >
-                {{ pushCopy.device.turnOn }}
-              </UiButton>
-              <UiButton
-                v-else-if="push.status === 'on'"
-                tone="plain"
-                size="sm"
-                :disabled="push.busy"
-                data-testid="settings.pushDisable"
-                @click="push.disable()"
-              >
-                {{ pushCopy.device.turnOff }}
-              </UiButton>
+                testid="settings.pushChoice"
+              />
             </template>
           </UiRow>
 
