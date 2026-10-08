@@ -449,7 +449,9 @@ A release without a note for its version (only fixes) shows the version line but
    setting in `deploy/supabase/config.toml`); do the ones that must come first. Then **merge it**.
    Release-please rewrites it on every merge, so a hand edit to its branch lasts only until the next one.
 4. The push of that merge runs the workflow again. Its first job tags `vX.Y.Z` and creates the GitHub
-   release. Its second job, **deploy**, in the GitHub environment `production`:
+   release. Then, in the same run, **`flows`** runs the 47 Playwright flows against a local Supabase
+   stack (about 9 minutes): red, and the release stops there, with nothing deployed. Then **`deploy`**, in
+   the GitHub environment `production`:
    1. checks that the tag is on `main` and that `production` only moves forward;
    2. links the hosted project (`SUPABASE_PROJECT_REF`), prints `supabase db push --linked --include-all
       --dry-run`, then applies it (never the seed). A failure stops here: nothing else changes;
@@ -469,7 +471,9 @@ app stopped). `main`'s preview (`main.trappist.pages.dev`) and the pull request 
 production database too, so between releases they can be ahead of its schema.
 
 The release pull request runs no CI (`ci.yml` and `tokens.yml` ignore its files, and a pull request
-opened with the workflow's own token starts no workflow anyway).
+opened with the workflow's own token starts no workflow anyway); the user flows run in the release run
+itself, before the deploy. A red flows job stops the deploy but not the tag: the tag and the GitHub
+release are already there. Fix the flows and release again (the next patch), or delete the tag.
 
 **Retry and rollback.** Actions → Release → **Run workflow** (from `main`), or:
 

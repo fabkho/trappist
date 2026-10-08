@@ -16,8 +16,9 @@ hung run cannot eat the pool.
 | Push to `main` (a merge), code | `release.yml` → `release-please` (updates the release pull request) | 1 |
 | … that also changed `web/pnpm-lock.yaml` | and `ci.yml` → `pnpm cache` | +1 |
 | Push to `main`, only `docs/**`, `deploy/**` or Markdown | nothing | 0 |
-| Release (merging the release pull request) | `release.yml` → `release-please` (tag, GitHub release), then `deploy` | 2 |
-| Rollback or retry (`gh workflow run release.yml -f tag=…`) | `release.yml` → `deploy` | 1 |
+| Release (merging the release pull request) | `release.yml` → `release-please` (tag, GitHub release), then `flows` (the 47 Playwright flows), then `deploy` | 11 (1 + 9 + 1) |
+| Retry (`gh workflow run release.yml -f tag=…`, `migrations` on) | `release.yml` → `flows`, then `deploy` | 10 |
+| Rollback (the same with `migrations` off) | `release.yml` → `deploy` only: a tag that already shipped pays nothing for the flows | 1 |
 | Every 3 days | `keepalive.yml` → `ping` | 1 |
 | By hand: `gh workflow run CI --ref <branch>` / `gh workflow run tokens.yml --ref <branch>` | `check` / `tokens` | 3 / 1 |
 
@@ -34,7 +35,8 @@ lockfile runs only `pnpm cache` (below).
 The release workflow, the release pull request and rollback are described in the README ("Production" →
 "Releases"). The release pull request itself starts no CI: its files (`CHANGELOG.md`, `version.txt`,
 `.release-please-manifest.json`) are outside both workflows' paths, and a pull request opened with the
-workflow's own token starts no workflow anyway.
+workflow's own token starts no workflow anyway. That is why the user flows run in the release run instead
+(`flows`, below), where the deploy waits for them.
 
 ## Jobs, and why they are shaped so
 
@@ -61,8 +63,9 @@ workflow's own token starts no workflow anyway.
   once (or wait for the next lockfile change) to fill it.
 - **`tokens`** (`tokens.yml`) holds the checks that take seconds: the hosted sign-in mail is the local one
   (`cmp`), and the design tokens are generated, not hand-edited (`design/build.mjs --check`).
-- **`release-please`** and **`deploy`** (`release.yml`): README, "Releases". release-please is its own small
-  job with write access and nothing else; `deploy` reads the `production` environment's secrets.
+- **`release-please`**, **`flows`** and **`deploy`** (`release.yml`): README, "Releases". release-please is its
+  own small job with write access and nothing else; `flows` runs the 47 user flows before anything goes
+  out (below); `deploy` reads the `production` environment's secrets.
 
 ### Why the stack tests are fast enough
 
@@ -81,7 +84,7 @@ workflow's own token starts no workflow anyway.
 The mailed paths are still walked end to end: `signup.test.ts` (invite, mailed code, confirmation) and
 `sign-in.test.ts` (mailed code, mistyped code, the resend limit).
 
-## Playwright is not in CI
+## Playwright runs on a release
 
 The e2e flows (`web/e2e`, 47 after the triage of the port plan, §1) run on a developer's machine:
 `cd web && pnpm exec playwright install webkit && pnpm e2e` (about a minute with the default workers on an
@@ -93,21 +96,33 @@ shared machine runs the suite in turn rather than side by side. A run's fixtures
 test domain (`c-<hash>.test`, from the checkout's path; `TEST_DOMAIN=<yours>` overrides it for a second run of
 the same checkout), so two checkouts never sweep each other's members.
 
-It is **not** a CI job. Added to `check` (which already has the stack) it would cost about **6 to 8 billed
-minutes per pull request** that touches `web/**` or `supabase/**` (estimated, not measured on a runner):
+It runs in CI in **`release.yml`'s `flows` job**, before the deploy: red, and the release ships nothing.
+Once per release, about **9 billed minutes** — not per pull request, where it would take a web one from 3
+to 9 or 11 minutes, and not on the release pull request at all (a pull request release-please opens with
+the run's own token starts no workflow, above).
 
-| Step | Minutes |
+Measured on the job's first run (37752443208, 8 Oct 2026, `ubuntu-24.04`, the stack's images pulled cold):
+
+| Step | Time |
 | --- | --- |
-| `playwright install --with-deps webkit` (browser plus the Ubuntu libraries; cached browsers do not cover the apt part) | ≈ 2 |
-| Start the app (`nuxt dev`, cold Vite) and wait for it | ≈ 0.5 |
-| 47 flows on `ubuntu-24.04` (two cores: Playwright takes one worker; 3.2 minutes on one worker on a laptop) | 3 to 5 |
+| Set up the job, checkout, the Supabase CLI, pnpm and Node | 18 s |
+| `supabase start` (image pulls; no cache, unlike `check`'s stack) | 85 s |
+| Install web (the pnpm store is cached) | 6 s |
+| `playwright install --with-deps webkit` (the browser was cached; the Ubuntu libraries are not) | 38 s |
+| 47 flows, one worker on two cores | **6.0 min** |
+| The job, billed | **9 min** |
 
-That is more than the roughly 3 minutes a check may cost, and it would roughly double the price of a web
-pull request (3 → 9 or 11). If that ever changes (a bigger free pool, a cheaper way to run WebKit), the job is
-`pnpm exec playwright install --with-deps webkit` and `pnpm e2e` after the Vitest steps of `check`, with
-`NUXT_PUBLIC_SUPABASE_URL`/`_ANON_KEY` from `supabase status` (the Edge Functions `gifs` and `books` are
-answered by the flows themselves, so the edge runtime stays off). Run `pnpm e2e` before merging a change to a critical journey, and
-`workflow_dispatch` is the place to try a CI job first.
+The flows take about twice what they take on a laptop's many cores, and `check`'s 3-minute budget is what
+keeps them off pull requests. **One flow failed on that run**: `sheet.spec.ts`'s `member.sheet` settled at
+`data-detent="large"` where the flow wants `medium` — 45 passed, 1 failed, and `deploy` was skipped, which
+is the gate doing its job. `web/playwright.config.ts` sets no `retries`, so a flake like that fails the run
+outright: `retries: process.env.CI ? 1 : 0` is the usual guard, and this flow is the one to look at first.
+
+A `workflow_dispatch` run with `migrations` on runs the flows again (a retry); one with `migrations` off —
+the rollback path — skips them, so an emergency rollback is never held up by a flow failing on an older
+release. Knowingly, that is also the path that deploys a tag whose flows flaked. Run `pnpm e2e` by hand
+before merging a change to a critical journey all the same: this gate finds it on the next release, not on
+the pull request.
 
 ### The first e2e run of a checkout
 
@@ -154,8 +169,8 @@ request changes `tokens.yml`, which an ordinary pull request does not.
 | **Pull request push, web or database** | **6** | **3** |
 | Pull request push, tokens or template only | 2 | 1 |
 | Merge to `main` | 1 (`statics`) | 1 (`release-please`), +1 if the lockfile changed |
-| Release | — | 2 (release-please and deploy; Libellus' took 20 s and 34 s) |
-| Rollback or retry | — | 1 |
+| Release | — | 2 (release-please and deploy; Libellus' took 20 s and 34 s), 11 with the `flows` job (above) |
+| Rollback (`migrations` off) | — | 1 (a retry with `migrations` on adds the flows: 10) |
 
 In the 159 s run the stack was up after 98 s (most of it pulling images; storage-api always comes last),
 pgTAP took 7 s and the stack Vitest 33 s; the build side (install, `nuxt generate`, unit tests) was done
