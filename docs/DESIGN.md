@@ -173,7 +173,10 @@ shadows, no inner highlights beyond the token, no borders on buttons.
   leaves the page.
 - **Sheets**: `UiSheet` — grabber, a title row with a text Cancel at the left, the title in the
   middle and the sheet's one action at the right in `accentInk`; swipe down, scrim, Escape and the
-  system Back close it; it rides on the keyboard. A dialog is `UiConfirm`: the question in the
+  system Back close it; it rides on the keyboard, directly above it with its field and action in
+  view, and the page under it holds still (layer README, The keyboard). A field takes at least 16 px
+  type where it can: smaller, iOS would zoom the page on focus (the layer stops that on iOS, but a
+  native port has no such rule to lean on). A dialog is `UiConfirm`: the question in the
   serif, what is lost beneath it, the destructive action, Cancel. It rises over a scrim above
   everything.
 - **The member sheet** is the exception: Bookretreats' profile sheet has two detents (`medium`:

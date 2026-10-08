@@ -101,10 +101,14 @@ the map read its durations that way until step 3 (`web/tests/motion.test.ts`, `u
 - **Dialog.** The confirmations at the foot of the screen (Blockieren und Melden's actions, the
   Orga's ban and its confirmations, `UiConfirm`) rise and leave like a sheet, over their scrim.
 - **Overlay.** A photo opened in the chat fades in over `standard` and out over `exit`.
-- **Sheet on the keyboard.** A sheet whose field has the iOS keyboard rides up on it over
-  `keyboard` with the `keyboard` curve, and its focused field scrolls into view (`UiSheet`,
-  `useKeyboardViewport`). The chat's composer will ride the keyboard the same way when the chat
-  is rebuilt (step 4); today the chat screen is sized to the visual viewport and follows it at once.
+- **Sheet on the keyboard.** A sheet, a dialog (`UiConfirm`) or the search palette whose field has
+  the iOS keyboard rides up on it over `keyboard` with the `keyboard` curve, and its focused field
+  scrolls into view (`useKeyboardViewport`). The page under it holds still: iOS's own pan to the
+  field is stopped (`pin`, layer README, The keyboard), so nothing jumps when the keyboard comes or
+  goes. On Android the page itself shrinks to the keyboard (`interactive-widget=resizes-content`)
+  and nothing is animated by us. The chat screen's bottom stands on the keyboard and follows it at
+  once (the thread keeps its newest message in view); it moves with the keyboard only, never with
+  a scroll.
 - **Reveal.** Something that was not there until it had something to say opens its room and fades
   in over `standard`, so what sits under it glides down instead of jumping; it closes over `exit`
   (`UiReveal`; „Von dir angefragt“ unfolding in Friends, step 4). Clipped only while it moves.
