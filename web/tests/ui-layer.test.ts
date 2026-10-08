@@ -37,6 +37,8 @@ const OWN = new Set([
   '--glow-a',
   '--sheet-lift',
   '--sheet-room',
+  '--dialog-lift',
+  '--dialog-room',
   '--keyboard-inset',
   '--index',
   '--count',
