@@ -250,3 +250,92 @@ export function memoryStorage(): SessionStorage {
 export function newClient(storage: SessionStorage = memoryStorage()): SupabaseClient {
   return createSupabaseClient(stack.url, stack.anonKey, storage)
 }
+
+// -------------------------------------------------------------------- the host
+
+/**
+ * The tag the host lock is derived from, hashed the way the migrations take
+ * their locks. One key for the whole stack: the point is that the files wait for
+ * each other (issue #99).
+ */
+const HOST_TAG = 'test:the_one_host'
+
+/** How long a test waits for the host before it gives up and says so, in ms. */
+const HOST_WAIT_MS = 20_000
+
+/**
+ * Waits for the host. `pg_try_advisory_lock` in a loop rather than a blocking
+ * `pg_advisory_lock`, so a test that waits too long names the reason instead of
+ * dying in Vitest's hook timeout as if the stack were down.
+ */
+async function takeHostLock(db: PgClient): Promise<void> {
+  const deadline = Date.now() + HOST_WAIT_MS
+  for (;;) {
+    const { rows } = await db.query<{ taken: boolean }>(
+      'select pg_try_advisory_lock(hashtextextended($1, 0)) as taken',
+      [HOST_TAG],
+    )
+    if (rows[0]!.taken) return
+    if (Date.now() > deadline)
+      throw new Error(
+        `Waited ${HOST_WAIT_MS / 1000} s for the host: another test that moves her is still running (issue #99).`,
+      )
+    await sleep(250)
+  }
+}
+
+/** Who is the host right now: the seeded `nina@trappist.local` on a healthy stack. */
+export async function hostId(): Promise<string | null> {
+  const rows = await sql<{ id: string }>('select id from public.accounts where is_host')
+  return rows[0]?.id ?? null
+}
+
+/**
+ * The handover in one transaction: between the two updates the stack would have
+ * no host, and a test that died in between would leave it that way.
+ */
+async function moveHost(db: PgClient, id: string | null): Promise<void> {
+  await db.query('begin')
+  try {
+    await db.query('update public.accounts set is_host = false where is_host')
+    if (id) await db.query('update public.accounts set is_host = true where id = $1', [id])
+    await db.query('commit')
+  } catch (error) {
+    await db.query('rollback')
+    throw error
+  }
+}
+
+/**
+ * The host (Gastgeberin) for the length of `body` — and the previous host back
+ * afterwards, whatever the test does.
+ *
+ * `accounts.is_host` holds at most one account (the partial unique index
+ * `accounts_one_host`), so a window that moves her has to be exclusive and has
+ * to end where it started. `profile.test.ts` and `admin.test.ts` each make a
+ * member of their own the host, and Vitest runs the files in parallel against
+ * the one local stack: side by side the second one hit `23505` on the index
+ * (issue #99), and a run that died between "the previous host steps aside" and
+ * "the new one is in" left the stack with no host at all. So the snapshot, the
+ * handover, the body and the way back all sit behind `pg_advisory_lock` on a
+ * connection of its own: the files wait for each other, and the previous host
+ * comes back in a `finally`. The lock dies with the connection, so a crashed
+ * test cannot wedge the ones after it.
+ */
+export async function withHost<T>(id: string, body: () => Promise<T>): Promise<T> {
+  const db = new PgClient({ connectionString: stack.dbUrl })
+  await db.connect()
+  try {
+    await takeHostLock(db)
+    const previous = (await db.query<{ id: string }>('select id from public.accounts where is_host')).rows[0]?.id ?? null
+    try {
+      await moveHost(db, id)
+      return await body()
+    } finally {
+      await moveHost(db, previous)
+    }
+  } finally {
+    await db.query('select pg_advisory_unlock(hashtextextended($1, 0))', [HOST_TAG])
+    await db.end()
+  }
+}
