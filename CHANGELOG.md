@@ -1,5 +1,37 @@
 # Changelog
 
+## [1.3.0](https://github.com/fabkho/trappist/compare/v1.2.0...v1.3.0) (2026-10-08)
+
+
+### Features
+
+* **chat:** her messages as a raised paper card, mine in ink, and the phone card to match ([e10c125](https://github.com/fabkho/trappist/commit/e10c1255d3d14d9b2ca6408f956d8a5644c51307))
+* **map:** keep Karte and its map in memory across tab switches ([01b38e4](https://github.com/fabkho/trappist/commit/01b38e49a041615a72a10ab491ce221354530a97))
+* **map:** layout C's colours, a raised group disc, and her own face in groups ([2588636](https://github.com/fabkho/trappist/commit/25886365f3918dbe96fc3d0cb8fee529d9bde272))
+* **web:** draw the map's roads, borders and labels from layout C's tokens ([d795162](https://github.com/fabkho/trappist/commit/d79516281ceef01cef726a600de966af569827e2))
+* **web:** embed the German note of the build's version, with the rules for which note shows and when ([833e37b](https://github.com/fabkho/trappist/commit/833e37b173e0107aea39d1f982abfbd2085a84b2))
+* **web:** fold her own face into groups and draw the count on a raised disc ([16bc987](https://github.com/fabkho/trappist/commit/16bc987709164a735f33db0e95cc44845342b10f))
+* **web:** keep Karte and its map in memory across tab switches ([3289694](https://github.com/fabkho/trappist/commit/3289694fe05ec631a20f3b7e7b352f350732751f))
+* **web:** read Friends and its newest chat in the background once she is signed in ([e1b4d31](https://github.com/fabkho/trappist/commit/e1b4d31eaf1a680ba60eb07aa42b83ecfbb87b6e))
+* **web:** read Friends and its newest chat in the background, so the tab opens without skeletons ([be290f6](https://github.com/fabkho/trappist/commit/be290f67dbfd82eb0b56c4a689570f6f350245ca))
+* **web:** show her chat messages as a raised paper card and mine in ink ([b7fa163](https://github.com/fabkho/trappist/commit/b7fa163758e4876b5f5ee84df00db9fcc6d58a79))
+* **web:** show the version and a Was ist neu sheet in Einstellungen, opened once after an update ([58d7222](https://github.com/fabkho/trappist/commit/58d7222a05b931b5593a8065ee30b84334a63fff))
+* **web:** version and „Was ist neu“ in Einstellungen, with German notes per release ([c5ef645](https://github.com/fabkho/trappist/commit/c5ef645afe413b0e2d3e5081394118dcb985f996))
+
+
+### Fixes
+
+* **chat:** keep the composer still while the thread scrolls ([fa39f5e](https://github.com/fabkho/trappist/commit/fa39f5ea920b84af37135a3dd6c3f18744e5a7df))
+* **safety:** drop a stale list read when "Freigeben" goes through ([92b7425](https://github.com/fabkho/trappist/commit/92b74258631bb1cac2e0f0ad7b2ff447c6d4c930)), closes [#107](https://github.com/fabkho/trappist/issues/107)
+* **safety:** drop a stale list read when „Freigeben“ goes through ([0f3c2af](https://github.com/fabkho/trappist/commit/0f3c2afe7e1a2f7ff4f847f06368b01b9c682d15))
+* sheets and the search palette stand on the keyboard, and the chat composer stays still ([e58e2e5](https://github.com/fabkho/trappist/commit/e58e2e514cd9d82e080aa1c5da25a5b9b4ea955f))
+* **ui:** hold the page still under a sheet on the iOS keyboard ([892c7a0](https://github.com/fabkho/trappist/commit/892c7a02f928a9f1d01cf29e0b3d077dba9a64f2))
+* **ui:** stand UiConfirm on the keyboard when its slot has a field ([f4a29a5](https://github.com/fabkho/trappist/commit/f4a29a5f24f99cbbb91f01fa89f75447ba3c83a9))
+* **ui:** stop iOS from zooming the page in when a small field is focused ([bb8d5dc](https://github.com/fabkho/trappist/commit/bb8d5dcb1b97b4e2aa4192c39cb33c205155367c))
+* **web:** keep the tab bar on a page that is only a little longer than the screen ([e6deef0](https://github.com/fabkho/trappist/commit/e6deef09e233456eb3a6d056d0e8312f904268bc))
+* **web:** keep the tab bar on a page that is only a little longer than the screen ([ac7a81b](https://github.com/fabkho/trappist/commit/ac7a81b8832f4a6409ce952ee42ee9fe34ed5eeb))
+* **web:** let Chrome on Android resize the page to the keyboard ([518601c](https://github.com/fabkho/trappist/commit/518601cb9ddf6839b4af02d3807a3e7d9f84bfc6))
+
 ## [1.2.0](https://github.com/fabkho/trappist/compare/v1.1.0...v1.2.0) (2026-10-08)
 
 
