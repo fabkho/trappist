@@ -95,6 +95,15 @@ and leave out the two `_BASE` lines. The Playwright flow (`e2e/chat-media.spec.t
 browser and needs nothing served. `supabase functions serve` takes the place of the stack's own
 edge-runtime container; after stopping it, `supabase start` brings that back.
 
+### Chat picture sweep locally
+
+Pictures whose message is gone are removed by the Edge Function `chat-media-sweep`, which the database
+asks through pg_net (the seed puts the Vault values in; nothing is sent without them). Without the function
+served the request fails quietly and the objects wait. To try it: add
+`CHAT_MEDIA_SWEEP_SECRET=local-chat-media-sweep-secret` to the secrets file for `supabase functions serve`,
+delete a conversation (or a member), and `select * from chat_media_trash` empties within seconds.
+A development database collects old unsent uploads; the first run removes them all.
+
 ### Book search locally
 
 The book lists' search is the Edge Function `books` (no key). Served as above, it asks the real Apple Books
@@ -281,6 +290,28 @@ Until it is deployed with a key the picker says GIPHY is not answering; photos w
 4. `supabase functions deploy gifs --project-ref mtgmjgogkmjhsdzsuegl` (`verify_jwt = true` from
    `supabase/config.toml`; the function also checks that she is a member and not banned).
 5. On a phone: open a chat → "GIF", search, send; the other side sees it, Friends says "GIF".
+
+**Production: sweeping chat pictures.** A chat picture must not outlive its message. The database queues the
+objects of deleted messages and asks the Edge Function `chat-media-sweep` to remove them through the Storage
+API; an hourly pg_cron job (`sweep-chat-media`, created by the migration; `pg_cron` and `pg_net` are already
+on, as for push) asks too and removes uploads older than 24 h that no message points at. Until steps 1-4 are
+done the objects stay (nothing breaks).
+
+1. `supabase db push` (the migration `20270303120000_chat_media_sweep.sql`: the queue, the triggers, the
+   service-role functions, the cron job).
+2. `supabase secrets set --project-ref mtgmjgogkmjhsdzsuegl CHAT_MEDIA_SWEEP_SECRET=…` with a fresh random value
+   (`openssl rand -hex 32`; not the push secret).
+3. `supabase functions deploy chat-media-sweep --project-ref mtgmjgogkmjhsdzsuegl` (`verify_jwt = false` from
+   `supabase/config.toml`; the function checks the secret instead).
+4. The two Vault values, in the SQL editor (the same secret as in step 2):
+   ```sql
+   select vault.create_secret('https://mtgmjgogkmjhsdzsuegl.supabase.co/functions/v1/chat-media-sweep', 'chat_media_sweep_url');
+   select vault.create_secret('<the CHAT_MEDIA_SWEEP_SECRET>', 'chat_media_sweep_secret');
+   ```
+5. Check: `select public.chat_media_sweep_kick();`, then `select * from net._http_response order by created
+   desc limit 1;` should say 200 with `{"status":"ok",…}`; `select count(*) from storage.objects where
+   bucket_id = 'chat-media' and not exists (select 1 from public.messages m where m.media_path = name)` falls to
+   the objects younger than a day. `select jobname, schedule from cron.job` lists `sweep-chat-media`.
 
 **Production: enabling the book search.** The book lists ask our Edge Function `books`, never Apple or Open
 Library directly. No key, no secret. Until it is deployed the fields work without suggestions.

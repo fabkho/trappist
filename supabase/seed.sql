@@ -689,3 +689,15 @@ select vault.create_secret('http://kong:8000/functions/v1/push', 'push_function_
  where not exists (select 1 from vault.secrets where name = 'push_function_url');
 select vault.create_secret('local-push-webhook-secret', 'push_webhook_secret')
  where not exists (select 1 from vault.secrets where name = 'push_webhook_secret');
+
+-- ------------------------------------------------- chat picture sweep, local
+
+-- Where the database asks the Edge Function `chat-media-sweep` to remove chat
+-- pictures whose message is gone (same shape as push above; the function gets
+-- CHAT_MEDIA_SWEEP_SECRET=local-chat-media-sweep-secret from `supabase functions
+-- serve --env-file`, README "Chat pictures locally"). Not served by default:
+-- the request then fails quietly and the pictures wait for the next sweep.
+select vault.create_secret('http://kong:8000/functions/v1/chat-media-sweep', 'chat_media_sweep_url')
+ where not exists (select 1 from vault.secrets where name = 'chat_media_sweep_url');
+select vault.create_secret('local-chat-media-sweep-secret', 'chat_media_sweep_secret')
+ where not exists (select 1 from vault.secrets where name = 'chat_media_sweep_secret');
