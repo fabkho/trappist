@@ -74,7 +74,13 @@ async function stubTiles(page: Page) {
 }
 
 /** Dev builds put the map on the window, for the flows that need to move the camera. */
-type TrappistWindow = { __trappistMap: { jumpTo(options: { center: number[]; zoom: number }): void } }
+type TrappistWindow = {
+  __trappistMap: {
+    jumpTo(options: { center: number[]; zoom: number }): void
+    getZoom(): number
+    getCenter(): { lng: number; lat: number }
+  }
+}
 
 const marker = (page: Page, label: string) => page.getByRole('button', { name: label, exact: true })
 
@@ -132,6 +138,39 @@ test.describe('Karte', () => {
     )
     await expect(attribution.getByRole('link', { name: 'OpenFreeMap' })).toBeVisible()
     await expect(attribution.getByRole('link', { name: '© OpenMapTiles' })).toBeVisible()
+  })
+
+  // Karte stays in memory (definePageMeta keepalive): the same map, at the same place, without a reload.
+  test('going to Friends and back keeps the same map, at the same place and zoom', async ({ page }) => {
+    await openKarte(page)
+    const canvas = page.getByTestId('karte.canvas')
+    await expect(canvas).toHaveClass(/opacity-100/)
+    const instance = await canvas.getAttribute('data-map-instance')
+    expect(instance).toBeTruthy()
+    await page.evaluate(() => (window as unknown as TrappistWindow).__trappistMap.jumpTo({ center: [11.1, 49.4], zoom: 8.5 }))
+    const camera = () =>
+      page.evaluate(() => {
+        const map = (window as unknown as TrappistWindow).__trappistMap
+        return { zoom: map.getZoom(), lng: map.getCenter().lng, lat: map.getCenter().lat }
+      })
+    const before = await camera()
+
+    await page.getByTestId('tabs.inbox').click()
+    await expect(page).toHaveURL(/\/friends$/)
+    await expect(canvas).toHaveCount(0)
+    await page.getByTestId('tabs.karte').click()
+    await expect(page).toHaveURL(/\/karte$/)
+
+    await expect(canvas).toBeVisible()
+    await expect(canvas).toHaveAttribute('data-map-instance', instance!)
+    await expect(canvas).toHaveClass(/opacity-100/)
+    const after = await camera()
+    expect(after.zoom).toBeCloseTo(before.zoom, 3)
+    expect(after.lng).toBeCloseTo(before.lng, 3)
+    expect(after.lat).toBeCloseTo(before.lat, 3)
+    // The chips and the faces are there at once.
+    await expect(page.getByTestId('karte.filterAll')).toHaveAttribute('aria-pressed', 'true')
+    await expect(ownPin(page)).toHaveCount(1)
   })
 
   test('narrows the map to one weekend, and keeps the choice across tabs and a reload', async ({ page }) => {
