@@ -212,6 +212,29 @@ function release(event: PointerEvent) {
 onMounted(() => window.addEventListener('pointerup', release, true))
 onBeforeUnmount(() => window.removeEventListener('pointerup', release, true))
 
+// A drag WebKit turns into a native one — a text selection somewhere in the page,
+// dragged with the sheet — takes the pointer sequence with it: no pointermove, no
+// pointerup, so Vaul never sees the release and the sheet stays in `vaul-dragging`:
+// it follows no finger again, the detent it was left at is where it stays, and the
+// next drag jumps back to the detent it thinks it is at. Seen in CI (Linux WebKit),
+// and only there: the flow's first drag across the head selects (65 characters),
+// the next one on the grabber drags that selection and ends in `dragstart`
+// (sheet.spec.ts, "a finger takes the sheet up to large …"; the drag across the
+// dim below selects the map's labels the same way). Nothing in the app is a drag
+// source, so no native drag starts while the sheet is open.
+function noNativeDrag(event: DragEvent) {
+  event.preventDefault()
+}
+watch(
+  () => props.open,
+  (isOpen) => {
+    if (isOpen) document.addEventListener('dragstart', noNativeDrag, true)
+    else document.removeEventListener('dragstart', noNativeDrag, true)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => document.removeEventListener('dragstart', noNativeDrag, true))
+
 // At large, content that has been scrolled down scrolls back up under the finger
 // before the sheet moves: Vaul leaves alone what is marked `data-vaul-no-drag`.
 const scrolled = ref(false)
@@ -377,9 +400,15 @@ let lastMedium = 300
 </template>
 
 <style>
-/* The sheet is a full-height surface that Vaul slides down to the detent. */
+/* The sheet is a full-height surface that Vaul slides down to the detent, and its
+   whole surface is a drag handle: nothing in it is text to select. A drag across the
+   head would select her name and the line under it, and the next drag on the grabber
+   would drag that selection instead of the sheet — a native drag, with no pointerup
+   after it (the script's `noNativeDrag` says what that costs). Libellus' chrome is no
+   document either: the chat's bubbles and every UiButton do the same. */
 .member-sheet {
   height: 100dvh;
+  user-select: none;
 }
 /* What can come on screen: large's share of it. Pulled up from medium, the
    content under the head comes out from behind the footer, with the finger. */
@@ -419,8 +448,11 @@ let lastMedium = 300
   transition: none !important;
   animation: member-leave var(--duration-sheet-exit) var(--ease-exit) forwards !important;
 }
+/* The dim over the map: a drag across it would select the labels behind (a selection
+   that a later drag on the sheet can drag, and one that stays after the sheet closes). */
 .member-overlay {
   transition: opacity var(--duration-sheet) var(--ease-sheet) !important;
+  user-select: none;
 }
 .member-overlay[data-state='closed'] {
   transition: none !important;
