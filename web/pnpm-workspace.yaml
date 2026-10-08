@@ -1,0 +1,9 @@
+# pnpm 10+ does not run a dependency's install script without consent, and pnpm 12
+# fails the install with ERR_PNPM_IGNORED_BUILDS until it is given. Without this file
+# pnpm writes it itself, as a template full of "set this to true or false" lines, which
+# is how a stray, uncommitted pnpm-workspace.yaml kept appearing here (issue #48).
+# Both packages need the script: esbuild fetches its platform binary, vue-demi picks
+# the Vue 3 build. The same keys are read by the CI workflow's pnpm 10.
+allowBuilds:
+  esbuild: true
+  vue-demi: true

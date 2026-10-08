@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import {
   ADMIN_ERROR_KEYS,
   LOG_ACTIONS,
@@ -13,6 +13,8 @@ import { createInbox } from '@/data/inbox'
 import { createMembers } from '@/data/members'
 import { createSafety } from '@/data/safety'
 import { createProfile } from '@/data/profile'
+import { useOrgaStore } from '@/stores/orga'
+import { useSessionStore } from '@/stores/session'
 import { completeMember, signUpMember, type Member } from './support/member'
 import { connectMembers } from './support/conversation'
 import {
@@ -25,6 +27,7 @@ import {
   uniqueEmail,
   withHost,
 } from './support/stack'
+import { closeApp, launchApp, newDevice } from './support/nuxt'
 
 /**
  * The Orga tab's data layer against the real stack (#23–#26). The organizer
@@ -419,5 +422,42 @@ describe('the host', () => {
     await withHost(nina.id, async () => {
       expect((await createAdmin(olga.client).ban(nina.id)).error).toBe('Die Gastgeberin kann nicht gesperrt werden.')
     })
+  })
+})
+
+/**
+ * "Neu diese Woche" on the Übersicht (issue #48): the figure beside "Mitglieder" is the
+ * database's (`admin_overview`, walked in full by supabase/tests/orga_test.sql), the names under
+ * it and the list behind it are the store's. All three count complete profiles, so the tile can
+ * never be the larger figure and the number matches what its link shows.
+ */
+describe('"Neu diese Woche" on the Übersicht', () => {
+  afterEach(closeApp)
+
+  it('counts and names complete profiles only, like the Mitglieder view behind it', async () => {
+    const org = await signUpMember('Orga Ohne Profil')
+    await makeAdmin(org)
+    const finished = await signUpMember('Fertig Diese Woche')
+    await completeMember(finished)
+    // Signs up with an invite code and stops in the wizard: an account of this week, not a member.
+    const running = await signUpMember('Noch Im Wizard')
+
+    launchApp(newDevice(), { backend: org.client })
+    useSessionStore().user = { id: org.id } as never
+    const store = useOrgaStore()
+    await store.ensureRole()
+    await store.loadOverview()
+
+    const named = store.newMembers.map((m) => m.id)
+    expect(named).toContain(finished.id)
+    expect(named).not.toContain(running.id)
+    expect(named).not.toContain(org.id)
+    expect(store.overview!.membersNewThisWeek).toBeLessThanOrEqual(store.overview!.membersComplete)
+
+    store.view = 'neu'
+    await store.loadMembers()
+    const listed = store.members.map((m) => m.id)
+    expect(listed).toContain(finished.id)
+    expect(listed).not.toContain(running.id)
   })
 })

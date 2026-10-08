@@ -14,10 +14,11 @@ Non-goals (v1): public discovery, group chat, payments, event booking, desktop l
 
 ## 2. Platform & Stack
 
-**Web first** (decided 2026-09-28): a mobile-first web app, installable from the home screen, is the
-reference and the first thing members get. Whether native apps follow is decided after the group has
-used it (§8, M7). If they do, the order is **web → Swift → Kotlin**: Swift ported from the web
-behavior with AI help, Kotlin as a 1:1 port of Swift. The Expo client is archived on `archive/expo`.
+**The PWA is the app** (decided 2026-09-28): a mobile-first web app, installable from the home screen,
+is what members get and the reference for everything else. Whether a native app follows is decided
+after the group has used it (§8, M7); the SwiftUI scaffold for such a port is parked in `ios/`. If one
+is built, the order is **PWA → Swift → Kotlin**: Swift ported from the PWA's behavior with AI help,
+Kotlin as a 1:1 port of Swift.
 
 | Layer | Web (reference) | Notes |
 |---|---|---|
@@ -622,9 +623,6 @@ Decided for the book search (the owner's request; the worker's decisions where m
 - `~/code/betterreads` — reading tracker (Flutter + Laravel on Railway). Different product; stack
   deliberately not reused (decided 2026-08-23): no cross-project consistency needed, and Supabase
   provides social auth, realtime and push out of the box at €0 vs. ~€10/mo + ops for Laravel/Railway.
-- Branch `archive/expo` — the Expo/React Native client up to 2026-09-28 (auth screens, theme, motion).
-  Reference only; tokens and fonts were carried over into `design/`, `web/` and `ios/`, and the
-  data-layer suite from #34 into `web/tests/`.
 
 ## 12. Testing
 

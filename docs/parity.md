@@ -5,6 +5,10 @@ The **web app is the reference** (SPEC.md §2). This file, together with the Pla
 adds or changes a screen updates its entry here — describe behavior, not Vue code, so a port does
 not have to read `.vue` files to know what a screen does.
 
+The app is a PWA (SPEC.md §2): the web is what members have, and the SwiftUI scaffold for a later port
+is parked in `ios/` (M7). The `iOS` and `Android` boxes in the entries below stay unchecked until such a
+port is actually built.
+
 Rules for a port, if one happens:
 - Match the web behavior exactly. No extra features, no redesign. Native idioms are allowed where the
   platform demands them (navigation stack, sheets, haptics), and noted in the entry.
@@ -1229,7 +1233,9 @@ Head (layout C, a Libellus tab like Friends): the mono date eyebrow ("Samstag ·
 - Kreis: the Profile's four figures, two by two between hairlines, each a link with its count (the counts stay, the
   owner's call): Mitglieder → `/orga/mitglieder`; Neu diese Woche → `?ansicht=neu`, with who they are under it
   ("Lena, Sophie und 14 weitere"); Profil unvollständig (members, not admins, still in the wizard) →
-  `?ansicht=unvollstaendig`; Gesperrt → `?ansicht=gesperrt`
+  `?ansicht=unvollstaendig`; Gesperrt → `?ansicht=gesperrt`. Neu diese Woche counts complete profiles of the
+  last seven days, like Mitglieder and like the list its link opens (#48): a member still in the wizard is
+  only Profil unvollständig, and the figure can never be the larger one.
 - Nächstes Wochenende (eyebrow, and "Alle Wochenenden ›" → `/orga/wochenenden`): the next one as a raised card —
   its title in the serif, dates · place in mono, the faces of up to five who are going and "<n> dabei" → 
   `/orga/wochenenden`; none: a row "Gerade ist kein Wochenende geplant."
@@ -1241,7 +1247,7 @@ Head (layout C, a Libellus tab like Friends): the mono date eyebrow ("Samstag ·
 "Gratulieren" (host only) → the conversation she already has with that member, else `chat.hostOpen(memberId)` opens one
 (starts with "Die Gastgeberin hat dieses Gespräch begonnen.") → `/friends/<id>`. Refused: the chat layer's sentence in
 `error` under the Heute section ("Diesem Mitglied kannst du gerade nicht schreiben.", …).
-Counts come from `admin.overview()`; the last line from `admin.logEntries({ limit: 1 })`, the newest members from
+Counts come from `admin.overview()` (which counts the new members as complete profiles, #48); the last line
 `admin.members()`, the faces from `admin.weekendAttendees(next)`.
 IDs: `orga.screen` (`data-status`), `orga.date`, `orga.title`, `orga.loading`, `orga.loadError`, `orga.retry`,
 `orga.birthday`, `orga.birthdayMember`, `orga.birthdayName`, `orga.congratulate`, `orga.noBirthday`, `orga.writeError`,
@@ -1260,7 +1266,8 @@ Frame (layout C, `docs/design-sketches/orga`): `OrgaCoreScreen` as under "Orga (
 List: the round search (the layer's quiet pill with the search mark in `inkFaint`: "Suchen"; name, address, city; asks
 a quarter second after the last keystroke) and under it the filters as `UiSegmented` Alle · Unvollständig · Orga ·
 Gesperrt (a radio group; the arrow keys move). The choice is in the address
-(`?ansicht=unvollstaendig|orga|gesperrt`; `?ansicht=neu` is "Alle" joined in the last seven days, labelled "Neu diese
+(`?ansicht=unvollstaendig|orga|gesperrt`; `?ansicht=neu` is the complete members joined in the last seven days —
+the Übersicht's figure and this list are the same members — labelled "Neu diese
 Woche" with its count in the group's eyebrow, and a quiet pill "Alle" under the list to leave). One row group, by
 name: face (`sm`), name in Geist (an admin without a name: her address), city in mono `inkFaint` (or her address), and
 on the right, stacked, the marks: "Gastgeberin" (`accentSoft`) or "Orga", "verborgen" (an admin who hid her profile
