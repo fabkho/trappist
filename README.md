@@ -382,8 +382,13 @@ Merging a pull request into `main` changes nothing members see. Production moves
 **release**: a version (`vX.Y.Z`, semantic), its notes in `CHANGELOG.md`, and one workflow run that
 brings the database, the edge functions and the web app to it, in that order.
 `.github/workflows/release.yml` does it, as in Libellus; [release-please](https://github.com/googleapis/release-please)
-writes the version and the notes from the conventional commits. Nothing in the app shows the notes:
-they are written for the owner and the agents (commit subjects are English, members read German).
+writes the version and the notes from the conventional commits. `CHANGELOG.md` is for the owner and the
+agents (commit subjects are English, members read German), so members get **their own notes**: one German
+file per release with member-facing changes, `web/app/content/whats-new/<version>.md` (README there): "du",
+short, friendly, five to seven bullets, no technical words. The build embeds the note of `version.txt`'s
+version; Einstellungen shows „Version x.y.z · Was ist neu“ (it opens the newest note there is), and after
+an update the signed-in app opens the note once on each device (local storage `bookretreats.whatsNew`).
+A release without a note for its version (only fixes) shows the version line but opens nothing by itself.
 
 **How to release**
 
@@ -395,11 +400,16 @@ they are written for the owner and the agents (commit subjects are English, memb
    (`release-please-config.json`). A merge that changes only docs, Markdown or `deploy/` starts no run;
    its commits join the release pull request with the next code merge. A commit with a
    `Release-As: 2.0.0` footer forces a version.
-2. When `main` is ready to ship, read the release pull request and **check this README's "Production"
+2. **Every release with changes members will notice gets its German note** (`web/app/content/whats-new/x.y.z.md`,
+   x.y.z = the version the release pull request names). Write it from the release pull request's
+   `CHANGELOG.md` section, in an ordinary pull request merged into `main` **before** the release pull
+   request: the note is built into that release's web app. (The release pull request's own branch is
+   rewritten on every merge, so a note added there is lost.) A note for a version not released yet is ignored.
+3. When `main` is ready to ship, read the release pull request and **check this README's "Production"
    for one-off steps** the merged work needs (a function secret, a Vault value, a backfill, an auth
    setting in `deploy/supabase/config.toml`); do the ones that must come first. Then **merge it**.
    Release-please rewrites it on every merge, so a hand edit to its branch lasts only until the next one.
-3. The push of that merge runs the workflow again. Its first job tags `vX.Y.Z` and creates the GitHub
+4. The push of that merge runs the workflow again. Its first job tags `vX.Y.Z` and creates the GitHub
    release. Its second job, **deploy**, in the GitHub environment `production`:
    1. checks that the tag is on `main` and that `production` only moves forward;
    2. links the hosted project (`SUPABASE_PROJECT_REF`), prints `supabase db push --linked --include-all

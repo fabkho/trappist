@@ -140,6 +140,12 @@ for Android. Rules in `ios/AGENTS.md`.
 - **Delete account** (in-app, required by Apple): removes profile, photo, messages; anonymizes the other side's chat.
 - **Export my data** (JSON email) — GDPR.
 - Links: Terms, Privacy, Imprint.
+- **Version and "Was ist neu"**: under the last group of Einstellungen one quiet line "Version 1.2.0 · Was ist neu"
+  opens a sheet with the release's notes. The notes are written for members by hand, in German ("du", a few
+  bullets, one file per release with member-facing changes); `CHANGELOG.md` is developer English and not shown.
+  Without a note for the current version the line still shows, nothing opens by itself and the sheet shows the
+  newest older note. After an update the signed-in app opens the sheet once on each device (the last version seen
+  is kept locally; a first start only remembers it).
 - **"Für Mitglieder sichtbar"** (admins only, not the host; on by default): an admin hides her profile from
   members without removing it (the owner's account: visible while trying the app with somebody, hidden once
   it is public). Hidden, members (and other admins on their map) see her exactly as an unfinished profile:
