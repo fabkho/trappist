@@ -36,8 +36,9 @@ reads the six-digit sign-in codes out of Mailpit.
 of the run and lets go at the end, so a second run (another checkout, another agent) prints
 „Warte auf einen anderen e2e-Lauf auf dem geteilten Stack …" and starts when the first one is done —
 after 15 minutes it gives up with an error. `E2E_NO_LOCK=1` skips the lock where the stack is nobody
-else's, and `TEST_DOMAIN=mine.test pnpm e2e` keeps two runs' fixtures apart (`pnpm guide` shares the
-setup and the lock).
+else's (`pnpm guide` shares the setup and the lock). Each checkout's runs also write their fixtures
+under a test domain of their own (`c-<hash>.test`, from the checkout's path) unless
+`TEST_DOMAIN=mine.test` names another, so two checkouts on one stack never sweep each other's members.
 
 `pnpm build` runs `nuxt generate` into `.output/public` locally; on Cloudflare Pages the build writes
 `web/dist`, which is what Pages serves (see [Production](#production)).

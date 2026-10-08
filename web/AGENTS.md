@@ -82,8 +82,11 @@ behavior explicit and its layers clean.
 - `TEST_DOMAIN` only keeps the *fixtures* apart (swept before and after), never the stack's shared
   state: the seeded dev account (`dev@trappist.local`) that the map and sheet flows sign in, the one
   host that `host` moves, GoTrue's rate limits and the dev account's connect-request counter (cleared
-  under the lock at setup, 20 per 24 h). Give each run its own (`TEST_DOMAIN=mine.test pnpm e2e`): on
-  one domain two runs delete each other's members.
+  under the lock at setup, 20 per 24 h). **A run without `TEST_DOMAIN` uses its checkout's own
+  domain** (`c-<six hex>.test`, a short hash of the checkout's path, `tests/support/stack.ts`), so two
+  checkouts on the shared stack never sweep each other's members — neither `pnpm e2e` nor `pnpm test`
+  (issue #107). `TEST_DOMAIN=mine.test pnpm e2e` names one explicitly; two runs on one domain still
+  delete each other's members, so give a second run of the *same* checkout a domain of its own.
 - Tests do not `supabase stop/start` or reset the stack, and never change the seed beyond what a
   flow puts back.
 
