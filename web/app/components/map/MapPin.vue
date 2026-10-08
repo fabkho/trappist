@@ -8,11 +8,12 @@ import type { MapMotion } from './motion'
 
 /**
  * One marker on the map (docs/DESIGN.md): a member's face, 40 with a 2 px
- * `surfaceRaised` ring, her own in the `accent`, or a cluster — the same
- * circle carrying the count on `accentSoft`. A MapLibre Marker holds the
- * element and moves it with the camera; Vue draws what is in it through a
- * Teleport, so the face is the app's `MemberAvatar` (solid: opaque where
- * faces overlap).
+ * `surfaceRaised` ring, her own in the `accent`, or a cluster — a 44 disc on
+ * `surfaceRaised` with the hairline edge and `shadow-raised`, the count in mono
+ * figures; with her accent ring inside when her own face is one of its members
+ * (`data-me`). A MapLibre Marker holds the element and moves it with the camera;
+ * Vue draws what is in it through a Teleport, so the face is the app's
+ * `MemberAvatar` (solid: opaque where faces overlap).
  */
 const props = defineProps<{
   map: MapLibreMap
@@ -33,7 +34,7 @@ const emit = defineEmits<{ tap: [] }>()
 const el = document.createElement('div')
 const marker = new props.markerClass({ element: el, anchor: 'center' }).setLngLat(props.lngLat)
 // Her own face stays on top of anything it overlaps; clusters above single faces.
-el.style.zIndex = props.member?.isMe ? '2' : props.members ? '1' : '0'
+el.style.zIndex = props.member?.isMe || props.members?.some((m) => m.isMe) ? '2' : props.members ? '1' : '0'
 marker.addTo(props.map)
 
 watch(
@@ -82,6 +83,9 @@ function tap() {
   emit('tap')
 }
 
+/** A cluster she is part of: her own face is folded into it (`cluster.ts`), so the disc carries her accent ring. */
+const hasMe = computed(() => !props.member && (props.members ?? []).some((m) => m.isMe))
+
 const label = computed(() =>
   props.member
     ? props.member.isHost
@@ -90,7 +94,9 @@ const label = computed(() =>
     : copy.marker.cluster((props.members ?? []).map((m) => m.name)),
 )
 /** What the tap does, where it is not just "open her profile". */
-const hint = computed(() => (props.member ? (props.member.isMe ? copy.marker.me : null) : copy.marker.clusterHint))
+const hint = computed(() =>
+  props.member ? (props.member.isMe ? copy.marker.me : null) : hasMe.value ? copy.marker.clusterHintMe : copy.marker.clusterHint,
+)
 const hintId = useId()
 </script>
 
@@ -104,6 +110,7 @@ const hintId = useId()
       :data-testid="member ? (member.isMe ? 'karte.markerMe' : 'karte.marker') : 'karte.cluster'"
       :data-member-id="member?.id"
       :data-count="members?.length"
+      :data-me="hasMe ? '' : undefined"
       @click="tap"
     >
       <span ref="body" class="block" :class="breathe ? 'pin-breathe' : ''">
@@ -117,7 +124,8 @@ const hintId = useId()
         </span>
         <span
           v-else
-          class="flex size-(--size-cover-sm) items-center justify-center rounded-pill bg-accent-soft text-body font-semibold text-on-accent-soft tabular-nums ring-2 ring-surface-raised"
+          class="edge figures flex size-(--size-touch) items-center justify-center rounded-pill bg-surface-raised text-callout font-medium text-ink shadow-raised"
+          :class="hasMe ? 'ring-2 ring-inset ring-accent' : ''"
           aria-hidden="true"
         >
           {{ members?.length }}

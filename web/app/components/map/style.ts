@@ -16,11 +16,12 @@ import type { StyleSpecification } from 'maplibre-gl'
  */
 export const MAP_TOKENS = {
   surface: 'var(--color-surface)',
-  'surface-container': 'var(--color-surface-container)',
-  'surface-high': 'var(--color-surface-high)',
   'map-water': 'var(--color-map-water)',
-  outline: 'var(--color-outline)',
-  'ink-muted': 'var(--color-ink-muted)',
+  'map-road': 'var(--color-map-road)',
+  'map-road-major': 'var(--color-map-road-major)',
+  hairline: 'var(--color-hairline)',
+  'hairline-strong': 'var(--color-hairline-strong)',
+  'ink-faint': 'var(--color-ink-faint)',
 } as const
 
 export type MapToken = keyof typeof MAP_TOKENS

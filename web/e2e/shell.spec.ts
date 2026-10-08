@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { ownPin } from './support/karte'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
 import { emailCooldown, mailCount, readMailedCode, sleep } from '../tests/support/stack'
 
@@ -60,7 +61,7 @@ test('an unfinished profile is sent to the wizard, finds Karte and Inbox locked,
     await app.$pinia._s.get('profile')!.load()
   })
   await expect(page.getByTestId('locked.karte')).toHaveCount(0)
-  await expect(page.getByTestId('karte.markerMe')).toBeVisible()
+  await expect(ownPin(page)).toBeVisible()
   await expect(page.getByTestId('tabs.karteLocked')).toHaveCount(0)
 })
 
@@ -70,7 +71,7 @@ test('a finished profile lands on an open Karte, with open tabs, and signs out f
   await signIn(page, member)
 
   await expect(page).toHaveURL(/\/karte$/)
-  await expect(page.getByTestId('karte.markerMe')).toBeVisible()
+  await expect(ownPin(page)).toBeVisible()
   await expect(page.getByTestId('tabs.karteLocked')).toHaveCount(0)
   await expect(page.getByTestId('tabs.inboxLocked')).toHaveCount(0)
   await expect(page.getByTestId('tabs.karte')).toHaveAttribute('aria-current', 'page')

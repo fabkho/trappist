@@ -50,6 +50,8 @@ enum Tokens {
         static let cloth6 = SwiftUI.Color(.sRGB, red: 0.3569, green: 0.2902, blue: 0.3686, opacity: 1)
         static let clothInk = SwiftUI.Color(.sRGB, red: 0.8627, green: 0.9020, blue: 0.9490, opacity: 1)
         static let mapWater = SwiftUI.Color(.sRGB, red: 0.8353, green: 0.8863, blue: 0.9490, opacity: 1)
+        static let mapRoad = SwiftUI.Color(.sRGB, red: 0.9255, green: 0.9412, blue: 0.9686, opacity: 1)
+        static let mapRoadMajor = SwiftUI.Color(.sRGB, red: 0.8824, green: 0.9059, blue: 0.9451, opacity: 1)
         static let avatar1 = SwiftUI.Color(.sRGB, red: 0.8314, green: 0.6784, blue: 0.6314, opacity: 1)
         static let avatar2 = SwiftUI.Color(.sRGB, red: 0.8824, green: 0.7608, blue: 0.6000, opacity: 1)
         static let avatar3 = SwiftUI.Color(.sRGB, red: 0.6275, green: 0.7294, blue: 0.7176, opacity: 1)
