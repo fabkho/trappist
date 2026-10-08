@@ -12,6 +12,7 @@ import { useThemeStore } from '~/stores/theme'
 import { CLUSTER_RADIUS, clusterPoints, expansionZoom } from './cluster'
 import { dropDelays } from './drop'
 import { GERMANY, LOCATE_ZOOM, MAX_BOUNDS, MAX_ZOOM, MIN_ZOOM, REGION_ZOOM, type LngLat } from './geo'
+import { nextInstance } from './instances'
 import { readMotion, type MapMotion } from './motion'
 import { addObstacles, setObstacles, setShelter, shelterGrid } from './obstacles'
 import { readColors, themedPaint, themeStyle } from './style'
@@ -169,7 +170,12 @@ function centre() {
   fly([own.lng, own.lat], Math.max(map.value.getZoom(), REGION_ZOOM))
 }
 
-defineExpose({ locate, centre })
+/** The container may have another size than the map last read (kept alive across tab switches). */
+function resize() {
+  map.value?.resize()
+}
+
+defineExpose({ locate, centre, resize })
 
 onMounted(async () => {
   let maplibre: typeof import('maplibre-gl')
@@ -215,6 +221,8 @@ onMounted(async () => {
     emit('failed', 'webgl')
     return
   }
+  // Which map this is, for the flows: a tab switch must not make a new one (`instances.ts`).
+  container.value.dataset.mapInstance = String(nextInstance())
   instance.touchZoomRotate.disableRotation()
   instance.keyboard.disableRotation()
   // The chrome's room first, so every camera move after it centres in the open part.
