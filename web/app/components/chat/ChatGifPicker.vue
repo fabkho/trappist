@@ -1,23 +1,25 @@
 <script setup lang="ts">
 import { chat } from '~/copy/chat'
-import { GIF_FEEDS, type GifFeed, type GifItem } from '~/data/chat'
+import { GIF_FEEDS, TOPIC_QUERIES, type GifFeed, type GifItem } from '~/data/klipy'
 import { useChatStore } from '~/stores/chat'
 
-// The GIF picker (owner's decision: a button in the composer, GIPHY, rating
-// PG): a tall sheet with a search field, and while it is empty bookish GIFs
-// (owner, test round 2: GIPHY has no BookTok feed, so the function blends a few
-// searches per topic), chosen by chips under the field — „BookTok“ (where it
-// opens), „Lesen“, „Bücher“ and „Trending“ (GIPHY's trending, as before); a
-// search leaves the chips unchosen, a chip clears the search. A grid of two columns, "Mehr laden" and GIPHY's "Powered by GIPHY"
-// mark at the foot (their terms ask for it, here and only here). Everything
-// goes through our function `gifs`: the search words, and every preview,
-// which the function fetches and the picker shows from an object URL. The
-// phone never talks to GIPHY. A tap sends the GIF and closes the sheet.
+// The GIF picker (owner's decision: a button in the composer; KLIPY since #68, which
+// is free where GIPHY's production key is not): a tall sheet with a search field, and
+// while it is empty bookish GIFs, chosen by chips under the field — „BookTok“ (where
+// it opens), „Lesen“, „Bücher“ and „Trending“ (KLIPY's trending); each chip is one
+// KLIPY search, shown as KLIPY ranks it. A search leaves the chips unchosen, a chip
+// clears the search. A grid of two columns, "Mehr laden" and KLIPY's "Powered by
+// KLIPY" at the foot. KLIPY's terms are why it looks like this: the phone asks KLIPY
+// itself and loads its media from KLIPY's URLs (nothing is proxied or copied), the
+// results keep KLIPY's order, and the field says "Search KLIPY". A tap sends the GIF
+// (its KLIPY address goes into the message) and closes the sheet.
 //
-// Typing waits 400 ms before it searches, and a page is a dozen: GIPHY's
-// free key allows 100 calls an hour.
+// Typing waits 400 ms before it searches, and a page is a dozen: a test key allows
+// 100 calls an hour, and KLIPY's answers are cacheable for hours, so the browser
+// asks again only for what it has not seen.
 const open = defineModel<boolean>('open', { required: true })
-const emit = defineEmits<{ pick: [gif: GifItem, preview: string | null] }>()
+/** `q`: the words that found it (a topic chip's search too), for KLIPY's share count. */
+const emit = defineEmits<{ pick: [gif: GifItem, q: string] }>()
 const store = useChatStore()
 
 const DEBOUNCE_MS = 400
@@ -26,11 +28,11 @@ const query = ref('')
 /** What shows while nothing is searched. */
 const feed = ref<GifFeed>('booktok')
 const items = ref<GifItem[]>([])
+/** The number of the next page, null on the last. */
 const next = ref<number | null>(null)
 const status = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
 const error = ref<string | null>(null)
 const searched = ref('')
-const previews = reactive<Record<string, string>>({})
 let generation = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -39,7 +41,7 @@ async function load(more = false) {
   const q = query.value.trim()
   status.value = more ? status.value : 'loading'
   error.value = null
-  const result = await store.gifs(q, more ? (next.value ?? 0) : 0, feed.value)
+  const result = await store.gifs(q, more ? (next.value ?? 1) : 1, feed.value)
   if (mine !== generation) return
   if (result.error !== null || !result.data) {
     error.value = result.error
@@ -50,13 +52,6 @@ async function load(more = false) {
   items.value = more ? [...items.value, ...result.data.items] : result.data.items
   next.value = result.data.next
   status.value = 'ready'
-  for (const gif of result.data.items) void loadPreview(gif.id)
-}
-
-async function loadPreview(id: string) {
-  if (previews[id]) return
-  const result = await store.gifPreview(id)
-  if (result.data && open.value) previews[id] = URL.createObjectURL(result.data)
 }
 
 watch(query, () => {
@@ -87,10 +82,6 @@ watch(open, (isOpen) => {
     return
   }
   generation++
-  for (const [id, url] of Object.entries(previews)) {
-    URL.revokeObjectURL(url)
-    delete previews[id]
-  }
   items.value = []
   status.value = 'idle'
 })
@@ -98,10 +89,7 @@ watch(open, (isOpen) => {
 onBeforeUnmount(() => clearTimeout(timer))
 
 function pick(gif: GifItem) {
-  const preview = previews[gif.id] ?? null
-  // The bubble keeps showing this preview: it is not revoked with the sheet.
-  if (preview) delete previews[gif.id]
-  emit('pick', gif, preview)
+  emit('pick', gif, searched.value || (feed.value === 'trending' ? '' : TOPIC_QUERIES[feed.value]))
   open.value = false
 }
 
@@ -188,7 +176,7 @@ const columns = computed(() => {
             :data-gif-id="gif.id"
             @click="pick(gif)"
           >
-            <img v-if="previews[gif.id]" :src="previews[gif.id]" alt="" class="size-full object-cover" />
+            <img :src="gif.preview" alt="" loading="lazy" decoding="async" class="size-full object-cover" />
           </button>
         </div>
       </div>
@@ -197,10 +185,10 @@ const columns = computed(() => {
         <UiButton tone="plain" size="md" data-testid="chat.gifMore" @click="load(true)">{{ chat.gifPicker.more }}</UiButton>
       </div>
 
-      <!-- GIPHY's terms: their mark, where the API is used. It stays in view at the
-           foot of the body, as the grid scrolls under it. -->
+      <!-- KLIPY's attribution guidelines: "Powered by KLIPY" where its content is shown. It
+           stays in view at the foot of the body, as the grid scrolls under it. -->
       <div class="sticky -bottom-md z-10 -mx-ml -mb-md mt-auto flex justify-center border-t-(length:--stroke-hairline) border-hairline bg-surface-sheet px-ml py-sm">
-        <img src="/powered-by-giphy.png" :alt="chat.gifPicker.powered" class="h-md w-auto" data-testid="chat.giphyMark" />
+        <p class="text-caption text-ink-muted" data-testid="chat.klipyMark">{{ chat.gifPicker.powered }}</p>
       </div>
     </div>
   </UiSheet>

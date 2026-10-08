@@ -14,7 +14,7 @@ name: Release
 #      with the run's own token starts no workflow — so this run is the first they can
 #      take part in (docs/CI.md, "Playwright runs on a release").
 #   4. `deploy` (same run, in the `production` environment) then pushes the
-#      database migrations, deploys every edge function (books, gifs, push) and
+#      database migrations, deploys every edge function (books, push, …) and
 #      moves the branch `production` to the tag. Cloudflare Pages builds
 #      `production` as the live site (README, "Production"), so the web app
 #      follows last, on a backend that already has what it needs. The summary
@@ -113,7 +113,7 @@ jobs:
       # The stack the flows and their fixtures need: the database, auth, the API, the
       # mail catcher (a flow reads its sign-in code out of it) and storage. Migrations
       # and seed apply on start, so the dev account is there. The edge runtime stays
-      # off: the flows answer the `gifs` and `books` functions themselves.
+      # off: the flows answer the `books` function and KLIPY (the GIF picker) themselves.
       - name: Start Supabase
         run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,postgres-meta
 

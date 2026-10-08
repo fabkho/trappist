@@ -75,25 +75,12 @@ on a Pages preview against production, see below.
 
 ### GIFs locally
 
-The GIF picker needs the Edge Function `gifs` served. `functions serve` serves `push` too, so one secrets
-file covers both: the push lines above plus the GIPHY ones. For the tests, point it at the stub
-`tests/gifs.test.ts` starts on port 54398 while it runs:
-
-```sh
-cp /tmp/trappist-push-local-secrets /tmp/trappist-media-local-secrets
-cat >> /tmp/trappist-media-local-secrets <<'SECRETS'
-GIPHY_API_KEY=local-test-key
-GIPHY_API_BASE=http://host.docker.internal:54398
-GIPHY_MEDIA_BASE=http://host.docker.internal:54398
-SECRETS
-supabase functions serve --env-file /tmp/trappist-media-local-secrets
-```
-
-With that served, `pnpm test` runs `tests/gifs.test.ts` against it (search, preview, send, the refusals);
-without it that part is skipped and says so. To browse real GIFs in the app instead, use your own beta key
-and leave out the two `_BASE` lines. The Playwright flow (`e2e/chat-media.spec.ts`) stubs the function in the
-browser and needs nothing served. `supabase functions serve` takes the place of the stack's own
-edge-runtime container; after stopping it, `supabase start` brings that back.
+The GIF picker asks KLIPY directly from the browser; there is nothing to serve. Without
+`NUXT_PUBLIC_KLIPY_KEY` in `web/.env` the chat has no GIF button. To browse real GIFs, put the Partner Panel's
+test key there (a test key is limited to 100 calls an hour; the browser caches KLIPY's answers for hours, but
+do not hammer it). The Vitest suite never calls KLIPY (`tests/klipy.test.ts` reads recorded answers from
+`tests/fixtures/`), and the Playwright flow (`e2e/chat-media.spec.ts`) stubs `api.klipy.com` and
+`static.klipy.com` in the browser with a stand-in key.
 
 ### Chat picture sweep locally
 
@@ -246,7 +233,7 @@ backfill, the auth settings) stay by hand: the release pull request says to chec
 **Pages build settings:** root `web`, command `pnpm build`, output `dist` (Nitro's Cloudflare Pages
 preset writes there on Pages, not to `.output/public`), no Wrangler config. Environment variables,
 the same for Production and Preview: `NODE_VERSION=24`, `NUXT_PUBLIC_SUPABASE_URL`,
-`NUXT_PUBLIC_SUPABASE_ANON_KEY`, `NUXT_PUBLIC_GEOAPIFY_KEY`, and once push is enabled (below)
+`NUXT_PUBLIC_SUPABASE_ANON_KEY`, `NUXT_PUBLIC_GEOAPIFY_KEY`, `NUXT_PUBLIC_KLIPY_KEY` (the chat's GIF picker, below), and once push is enabled (below)
 `NUXT_PUBLIC_VAPID_PUBLIC_KEY`. All of them are public by design (they ship
 in the bundle): the database is protected by RLS and the RPCs' own checks, the Geoapify key by its
 allowed origins (`https://app.bookretreats-with-nina.com`, `^https://([a-z0-9-]+\.)?trappist\.pages\.dev$`,
@@ -274,21 +261,24 @@ nothing; they can be done in any order, push works once all are in:
    "Benachrichtigungen aktivieren", then have a second account write, ask and accept. `select kind, sent_at, error
    from push_events order by created_at desc limit 10` shows what was sent.
 
-**Production: enabling GIFs.** The chat's GIF picker asks our Edge Function `gifs`, never GIPHY directly.
-Until it is deployed with a key the picker says GIPHY is not answering; photos work without it.
+**Production: enabling GIFs.** The chat's GIF picker is KLIPY's (https://klipy.com/api-overview; free, no
+production fee), asked by the member's phone itself: KLIPY's integration requirements want requests and media
+loads to come from the end user's client, the media URLs used as returned, and the results shown in KLIPY's
+order. Our server is not involved: no Edge Function, no secret. A GIF message holds KLIPY's address
+(`messages.media_url`); nothing is copied into our storage.
 
-1. Get a GIPHY API key (https://developers.giphy.com/dashboard/, an "API" app, not the SDK). A new key is a beta
-   key (limited requests an hour); apply for a production key from the dashboard once the picker runs, with
-   screenshots showing the "Powered by GIPHY" mark. Mention that searches and trending go through our server
-   on purpose (privacy), not from the client as GIPHY's docs suggest. The picker opens on bookish GIFs: each
-   of its topic chips (BookTok, Lesen, Bücher) is a blend of two or three searches, so a topic page costs that
-   many calls; topics and trending are kept 10 minutes per page, so the first page is a handful of calls an
-   hour however many members open the picker.
-2. `supabase secrets set --project-ref mtgmjgogkmjhsdzsuegl GIPHY_API_KEY=…` (you type it; not in the repo).
-3. `supabase db push` (the migration `20270112120000_chat_media.sql`: the `chat-media` bucket, its policies,
-   `send_media`).
-4. `supabase functions deploy gifs --project-ref mtgmjgogkmjhsdzsuegl` (`verify_jwt = true` from
-   `supabase/config.toml`; the function also checks that she is a member and not banned).
+1. In the KLIPY Partner Panel (https://partner.klipy.com) create the platform and its key (API Keys). A new key
+   is in Testing mode (100 calls an hour); content filter: the strictest rating; ads: off. The app also asks
+   for `content_filter=high` on every call. Once the picker runs, request Production access in the panel
+   (a screen recording of the working integration is what KLIPY asks for).
+2. Cloudflare Pages, Production and Preview: `NUXT_PUBLIC_KLIPY_KEY=<the app key>`, then redeploy (it is
+   public by nature, in the request path; without it the chat has no GIF button).
+3. `supabase db push` (the migration `20270305120000_klipy_gifs.sql`: `messages.media_url`, `send_gif`; it
+   drops `gifs_allowed()` and `chat_media_post_allowed()`, which only the old function used).
+4. Remove what GIPHY left: `supabase functions delete gifs --project-ref mtgmjgogkmjhsdzsuegl` (the release
+   workflow deploys what is in the repo and never deletes) and `supabase secrets unset --project-ref
+   mtgmjgogkmjhsdzsuegl GIPHY_API_KEY` (and `KLIPY_API_KEY` if it was set for the abandoned server-side
+   design). GIFs sent before stay as they are: they are copies in `chat-media`.
 5. On a phone: open a chat → "GIF", search, send; the other side sees it, Friends says "GIF".
 
 **Production: sweeping chat pictures.** A chat picture must not outlive its message. The database queues the
@@ -455,9 +445,9 @@ A release without a note for its version (only fixes) shows the version line but
    1. checks that the tag is on `main` and that `production` only moves forward;
    2. links the hosted project (`SUPABASE_PROJECT_REF`), prints `supabase db push --linked --include-all
       --dry-run`, then applies it (never the seed). A failure stops here: nothing else changes;
-   3. deploys every function under `supabase/functions/` (`books`, `gifs`, `push`) with
+   3. deploys every function under `supabase/functions/` (`books`, `chat-media-sweep`, `push`) with
       `supabase functions deploy <name> --use-api`; `verify_jwt` comes from `supabase/config.toml`
-      (`push` false, `gifs` and `books` true). Their secrets are not touched;
+      (`push` and `chat-media-sweep` false, `books` true). Their secrets are not touched;
    4. moves the branch **`production`** to the tag with the environment's deploy key. Cloudflare Pages
       builds `production` as the live site; the build shows as the Pages check on the tagged commit;
    5. compares the hosted auth settings with `deploy/supabase/config.toml` (read-only);

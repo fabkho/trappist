@@ -8,16 +8,18 @@ import { avatarPublicUrl, translateProfileError } from './profile'
 export const MESSAGE_KINDS = ['text', 'phone_share', 'system', 'media'] as const
 export type MessageKind = (typeof MESSAGE_KINDS)[number]
 
-/** What a `media` message shows: a photo from her gallery, or a GIF (copied from GIPHY into our storage). */
+/** What a `media` message shows: a photo from her gallery, or a GIF (KLIPY's, shown from KLIPY's own URL). */
 export type MediaKind = 'image' | 'gif'
 
 /**
  * The picture of a `media` message. `path` is its object in the private bucket
  * `chat-media` (read it through `mediaUrls`); null once its sender deleted her
  * account (the picture went with her: show "Foto entfernt" / "GIF entfernt").
- * `width` / `height` in pixels, for the bubble's shape before it loads.
+ * `url` is a GIF's address at KLIPY (`static*.klipy.com`), shown as it is: such a
+ * message has a `url` and no `path` (older GIFs were copied to the bucket and
+ * have a `path`). `width` / `height` in pixels, for the bubble's shape before it loads.
  */
-export type MessageMedia = { kind: MediaKind; path: string | null; width: number; height: number }
+export type MessageMedia = { kind: MediaKind; path: string | null; url: string | null; width: number; height: number }
 
 /** The private bucket of the chat's pictures. */
 export const CHAT_MEDIA_BUCKET = 'chat-media'
@@ -153,13 +155,12 @@ const RULES: Array<{ match: string; sentence: string }> = [
   { match: 'media_kind_unknown', sentence: 'Das Bild konnte nicht gesendet werden. Bitte versuch es noch einmal.' },
   { match: 'media_size_invalid', sentence: 'Das Bild konnte nicht gesendet werden. Bitte versuch es noch einmal.' },
   { match: 'media_path_invalid', sentence: 'Das Bild konnte nicht gesendet werden. Bitte versuch es noch einmal.' },
+  { match: 'media_url_invalid', sentence: 'Das GIF konnte nicht gesendet werden. Bitte versuch es noch einmal.' },
   { match: 'media_missing', sentence: 'Das Bild ist nicht angekommen. Bitte versuch es noch einmal.' },
   { match: 'media_type_invalid', sentence: 'Bitte schick ein Foto als JPEG, WebP oder PNG oder ein GIF.' },
   { match: 'exceeded the maximum allowed size', sentence: 'Das Bild ist zu groß. Es darf höchstens 2 MB haben.' },
   { match: 'mime type', sentence: 'Bitte schick ein Foto als JPEG, WebP oder PNG oder ein GIF.' },
-  { match: 'gifs_not_allowed', sentence: 'GIFs kannst du gerade nicht verschicken.' },
-  { match: 'giphy_unavailable', sentence: 'GIPHY antwortet gerade nicht. Bitte versuch es gleich noch einmal.' },
-  { match: 'gif_too_large', sentence: 'Dieses GIF ist zu groß. Bitte nimm ein anderes.' },
+  { match: 'klipy_unavailable', sentence: 'KLIPY antwortet gerade nicht. Bitte versuch es gleich noch einmal.' },
 ]
 
 /** German sentence for a refusal from the chat functions (send, read, page, phone). */
@@ -184,6 +185,7 @@ export type MessageRow = {
   read_at: string | null
   media_kind?: MediaKind | null
   media_path?: string | null
+  media_url?: string | null
   media_width?: number | null
   media_height?: number | null
 }
@@ -204,22 +206,13 @@ export function toMessage(row: MessageRow): Message {
         ? {
             kind: row.media_kind,
             path: row.media_path ?? null,
+            url: row.media_url ?? null,
             width: row.media_width ?? 1,
             height: row.media_height ?? 1,
           }
         : null,
   }
 }
-
-/** A GIF in the picker: GIPHY's id and its preview's size (the preview itself comes through the function). */
-export type GifItem = { id: string; width: number; height: number }
-export type GifPage = { items: GifItem[]; next: number | null }
-/**
- * What the GIF picker shows while nothing is searched: a bookish topic (the function `gifs`
- * blends a few searches for each; `booktok` is where the picker opens) or GIPHY's trending.
- */
-export type GifFeed = 'booktok' | 'lesen' | 'buecher' | 'trending'
-export const GIF_FEEDS: readonly GifFeed[] = ['booktok', 'lesen', 'buecher', 'trending']
 
 /** How long a picture's signed URL is good for (seconds); a thread asks again after that. */
 export const MEDIA_URL_SECONDS = 15 * 60
@@ -232,15 +225,6 @@ export function imageType(head: Uint8Array): string {
   if (head[0] === 0x89 && ascii(1, 4) === 'PNG') return 'image/png'
   if (head[0] === 0xff && head[1] === 0xd8) return 'image/jpeg'
   return 'application/octet-stream'
-}
-
-/** The function `gifs` answers with a key; anything else is its own sentence. */
-function gifError(error: unknown): string {
-  const status = (error as { context?: { status?: number } } | null)?.context?.status
-  if (status === 403 || status === 401) return translateChatError('gifs_not_allowed')
-  if (status === 422) return translateChatError('gif_too_large')
-  if (status === undefined) return translateChatError('failed to fetch')
-  return translateChatError('giphy_unavailable')
 }
 
 /** A fresh id for a message about to be sent; keep it with the job so a retry is the same message. */
@@ -315,14 +299,25 @@ export function createChat(client: SupabaseClient) {
 
     /**
      * Posts a picture already in `chat-media` (a photo she uploaded with
-     * `uploadPhoto`, a GIF the function stored with `storeGif`). Idempotent on
-     * `clientId` like `send`.
+     * `uploadPhoto`), or a GIF from KLIPY by its address (`send_gif`: the database
+     * takes only KLIPY's own media hosts). Idempotent on `clientId` like `send`.
      */
     sendMedia(
       conversationId: string,
-      media: { kind: MediaKind; path: string; width: number; height: number },
+      media:
+        | { kind: MediaKind; path: string; width: number; height: number }
+        | { kind: 'gif'; url: string; width: number; height: number },
       clientId: string,
     ): Promise<Loaded<Message>> {
+      if ('url' in media) {
+        return single('send_gif', {
+          p_conversation: conversationId,
+          p_url: media.url,
+          p_width: Math.round(media.width),
+          p_height: Math.round(media.height),
+          p_client_id: clientId,
+        })
+      }
       return single('send_media', {
         p_conversation: conversationId,
         p_kind: media.kind,
@@ -362,43 +357,6 @@ export function createChat(client: SupabaseClient) {
       const urls: Record<string, string> = {}
       for (const item of data ?? []) if (item.path && item.signedUrl && !item.error) urls[item.path] = item.signedUrl
       return loaded(urls)
-    },
-
-    /**
-     * The GIF picker: a search, or with `q` empty the `feed` (a bookish topic,
-     * or GIPHY's trending), a dozen at a time, through the function `gifs` (the
-     * phone never talks to GIPHY). `offset` is the page's `next` as it came.
-     */
-    async gifs(q: string, offset = 0, feed: GifFeed = 'trending'): Promise<Loaded<GifPage>> {
-      const words = q.trim()
-      const { data, error } = await client.functions.invoke<GifPage>('gifs', {
-        body: words
-          ? { action: 'search', q: words, offset }
-          : feed === 'trending'
-            ? { action: 'trending', offset }
-            : { action: 'topic', topic: feed, offset },
-      })
-      if (error || !data) return failed(gifError(error))
-      return loaded({ items: data.items ?? [], next: data.next ?? null })
-    },
-
-    /** One preview's bytes, through the function (for an object URL in the picker). */
-    async gifPreview(id: string): Promise<Loaded<Blob>> {
-      const { data, error } = await client.functions.invoke<Blob>(`gifs?preview=${encodeURIComponent(id)}`, {
-        method: 'GET',
-      })
-      if (error || !(data instanceof Blob)) return failed(gifError(error))
-      const head = new Uint8Array(await data.slice(0, 12).arrayBuffer())
-      return loaded(new Blob([data], { type: imageType(head) }))
-    },
-
-    /** Copies the chosen GIF into her folder of the conversation (the function does); then `sendMedia`. */
-    async storeGif(conversationId: string, id: string): Promise<Loaded<{ path: string; width: number; height: number }>> {
-      const { data, error } = await client.functions.invoke<{ path: string; width: number; height: number }>('gifs', {
-        body: { action: 'send', conversation: conversationId, id },
-      })
-      if (error || !data?.path) return failed(gifError(error))
-      return loaded({ path: data.path, width: data.width, height: data.height })
     },
 
     /** Sends a text. Resolves to the stored row (the same one again for a retried `clientId`). */

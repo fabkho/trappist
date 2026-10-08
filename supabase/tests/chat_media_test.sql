@@ -8,7 +8,7 @@
 -- inbox, the push, the export and the account deletion know about pictures.
 
 begin;
-select plan(39);
+select plan(36);
 
 create schema if not exists tests;
 
@@ -175,14 +175,11 @@ select throws_ok(format($$ select public.send_media(%L, 'video', %L, 10, 10, gen
   'media_kind_unknown', 'photos and GIFs only');
 select throws_ok(format($$ select public.send_media(%L, 'image', %L, 0, 10, gen_random_uuid()) $$, :'conv', :'gif_as_webp'),
   'media_size_invalid', 'with a size');
-select is(public.chat_media_post_allowed(:'conv'), true, 'the function may store a GIF for her here');
-select is(public.gifs_allowed(), true, 'and she may search GIFs');
 reset role;
 
 select tests.act_as(:'olga_id');
 select throws_ok(format($$ select public.send_media(%L, 'image', %L, 10, 10, gen_random_uuid()) $$, :'conv', :'photo'),
   'media_path_invalid', 'a stranger cannot post it');
-select is(public.chat_media_post_allowed(:'conv'), false, 'nor have a GIF stored there');
 reset role;
 
 -- ------------------------------------------------------------ inbox, push

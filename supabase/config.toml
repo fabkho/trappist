@@ -400,12 +400,6 @@ verify_jwt = false
 [functions.chat-media-sweep]
 verify_jwt = false
 
-# The chat's GIF picker (search, previews, copying a chosen GIF into chat-media).
-# Called by members from the app: the gateway verifies their JWT, the function
-# asks gifs_allowed() with it. Needs GIPHY_API_KEY (README "Production: enabling GIFs").
-[functions.gifs]
-verify_jwt = true
-
 # The book search in the profile's book lists (supabase/functions/books): signed-in members only.
 [functions.books]
 verify_jwt = true

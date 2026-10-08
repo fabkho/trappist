@@ -4,8 +4,6 @@ import {
   newClientId,
   translateChatError,
   type ConversationInfo,
-  type GifFeed,
-  type GifItem,
   type MediaKind,
   type Message,
   type MessageKind,
@@ -13,6 +11,7 @@ import {
   type ReactionEmoji,
 } from '~/data/chat'
 import { PhotoError, preparePhoto } from '~/data/chatPhoto'
+import { createKlipy, customerIdFor, type GifFeed, type GifItem } from '~/data/klipy'
 import { chat as chatCopy } from '~/copy/chat'
 import { createInbox } from '~/data/inbox'
 import { createMatching, type Reason } from '~/data/matching'
@@ -38,8 +37,13 @@ export type Companion = { profile: MemberProfile | null; shared: Reason[] }
 /** What she sends: a text, her number (`share_phone`), or a picture already stored (`send_media`). */
 export type OutgoingKind = Extract<MessageKind, 'text' | 'phone_share' | 'media'>
 
-/** A picture on its way, as the queue keeps it: already in `chat-media`, only the message is left to post. */
-export type JobMedia = { kind: MediaKind; path: string; width: number; height: number }
+/**
+ * A picture on its way, as the queue keeps it: already in `chat-media` (a `path`), or a GIF
+ * at KLIPY (its `url`, as KLIPY gave it); only the message is left to post.
+ */
+export type JobMedia =
+  | { kind: MediaKind; path: string; width: number; height: number }
+  | { kind: 'gif'; url: string; width: number; height: number }
 
 /**
  * A picture as a bubble draws it: `url` to show (a short-lived signed URL, or
@@ -310,10 +314,10 @@ export const useChatStore = defineStore('chat', () => {
             kind: m.media.kind,
             url: m.media.path
               ? (mediaUrls[m.media.path]?.url ?? (m.clientId ? (localPreviews[m.clientId] ?? null) : null))
-              : null,
+              : m.media.url,
             width: m.media.width,
             height: m.media.height,
-            removed: !m.media.path,
+            removed: !m.media.path && !m.media.url,
           }
         : null,
     }))
@@ -396,7 +400,7 @@ export const useChatStore = defineStore('chat', () => {
       media: job.media
         ? {
             kind: job.media.kind,
-            url: mediaUrls[job.media.path]?.url ?? localPreviews[job.clientId] ?? null,
+            url: 'url' in job.media ? job.media.url : (mediaUrls[job.media.path]?.url ?? localPreviews[job.clientId] ?? null),
             width: job.media.width,
             height: job.media.height,
             removed: false,
@@ -424,7 +428,8 @@ export const useChatStore = defineStore('chat', () => {
       if (path && !urlsAsked.has(path) && (!mediaUrls[path] || now - mediaUrls[path]!.at > URL_FRESH_MS)) wanted.add(path)
     }
     for (const job of queueState.value?.jobs ?? []) {
-      const path = job.payload.media?.path
+      const media = job.payload.media
+      const path = media && 'path' in media ? media.path : null
       if (path && job.payload.conversationId === id && !urlsAsked.has(path) && !mediaUrls[path]) wanted.add(path)
     }
     if (wanted.size === 0) return
@@ -524,17 +529,47 @@ export const useChatStore = defineStore('chat', () => {
     return null
   }
 
-  /** A GIF from the picker: shown at once with its preview, copied by the function, posted. */
-  function sendGif(gif: GifItem, preview: string | null): boolean {
-    const id = conversationId.value
-    const repo = api()
-    if (!id || !repo) return false
-    const conversation = id
-    const started = beginUpload('gif', gif, preview, async () => {
-      const stored = await repo.chat.storeGif(conversation, gif.id)
-      return stored.error !== null ? stored : { data: { kind: 'gif', ...stored.data }, error: null }
-    })
-    if (started) stick()
+  // ------------------------------------------------------------ KLIPY
+
+  /**
+   * KLIPY's key is public (it is in the request path; NUXT_PUBLIC_KLIPY_KEY); without it the
+   * composer offers no GIFs, as without a VAPID key there is no push.
+   */
+  const gifsConfigured = computed(() => String(useRuntimeConfig().public.klipyKey ?? '').trim() !== '')
+  let klipy: ReturnType<typeof createKlipy> | null = null
+  let klipyFor: string | null = null
+  let customer: Promise<string | null> | null = null
+
+  /** The calls to KLIPY, with an opaque id of the signed-in member (never her id). */
+  function klipyApi() {
+    const key = String(useRuntimeConfig().public.klipyKey ?? '').trim()
+    if (!key) return null
+    const who = me.value
+    if (!klipy || klipyFor !== who) {
+      customer = who ? customerIdFor(who) : null
+      klipy = createKlipy({ key, customerId: () => customer ?? Promise.resolve(null) })
+      klipyFor = who
+    }
+    return klipy
+  }
+
+  /** The GIF picker's search, or its `feed` while the words are empty; `page` from 1. */
+  function gifs(q: string, page = 1, feed?: GifFeed) {
+    return klipyApi()?.gifs(q, page, feed) ?? Promise.resolve({ data: null, error: SOMETHING_WRONG })
+  }
+
+  /**
+   * A GIF from the picker: shown at once, posted as KLIPY's address (nothing is copied; `q`
+   * is the search words that found it, for KLIPY's share count).
+   */
+  function sendGif(gif: GifItem, q = ''): boolean {
+    const started = beginUpload('gif', { width: gif.sentWidth, height: gif.sentHeight }, gif.preview, () =>
+      Promise.resolve({ data: { kind: 'gif', url: gif.url, width: gif.sentWidth, height: gif.sentHeight }, error: null }),
+    )
+    if (started) {
+      stick()
+      void klipyApi()?.share(gif, q)
+    }
     return started
   }
 
@@ -1083,9 +1118,8 @@ export const useChatStore = defineStore('chat', () => {
     react,
     sentAt,
     retry,
-    gifs: (q: string, offset = 0, feed?: GifFeed) =>
-      api()?.chat.gifs(q, offset, feed) ?? Promise.resolve({ data: null, error: SOMETHING_WRONG }),
-    gifPreview: (gifId: string) => api()?.chat.gifPreview(gifId) ?? Promise.resolve({ data: null, error: SOMETHING_WRONG }),
+    gifs,
+    gifsConfigured,
     loadOwnPhone,
     savePhone,
     sharePhone,

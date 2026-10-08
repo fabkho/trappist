@@ -86,8 +86,9 @@ export const chat = {
   gifPicker: {
     title: 'GIF schicken',
     search: 'GIFs suchen',
-    placeholder: 'Suchen, z. B. Freude',
-    /** The chips over the grid: bookish topics (the picker opens on BookTok) and GIPHY's trending. */
+    /** KLIPY's guidelines require "Search KLIPY" as the field's default placeholder (kept in English on purpose). */
+    placeholder: 'Search KLIPY',
+    /** The chips over the grid: bookish topics (the picker opens on BookTok) and KLIPY's trending. */
     feeds: { booktok: 'BookTok', lesen: 'Lesen', buecher: 'Bücher', trending: 'Trending' },
     feedsLabel: 'GIFs zum Thema',
     results: (q: string) => `Zu „${q}“`,
@@ -96,8 +97,8 @@ export const chat = {
     loading: 'GIFs werden geladen',
     close: 'Schließen',
     pick: 'Schicken',
-    /** Alt text of the official mark GIPHY's terms ask for. */
-    powered: 'Powered by GIPHY',
+    /** The attribution KLIPY's guidelines suggest wherever its content is shown. */
+    powered: 'Powered by KLIPY',
     retry: 'Erneut laden',
   },
 

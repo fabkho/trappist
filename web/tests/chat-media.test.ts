@@ -132,7 +132,25 @@ describe('a photo in the chat', () => {
         media_width: 200,
         media_height: 150,
       }).media,
-    ).toEqual({ kind: 'gif', path: null, width: 200, height: 150 })
+    ).toEqual({ kind: 'gif', path: null, url: null, width: 200, height: 150 })
+    // A GIF from KLIPY keeps its address and has no path.
+    expect(
+      toMessage({
+        id: 'm',
+        conversation_id: 'c',
+        sender_id: 's',
+        kind: 'media',
+        body: '',
+        client_id: 'x',
+        created_at: '2026-10-06T10:00:00Z',
+        read_at: null,
+        media_kind: 'gif',
+        media_path: null,
+        media_url: 'https://static.klipy.com/ii/a/b.webp',
+        media_width: 498,
+        media_height: 278,
+      }).media,
+    ).toEqual({ kind: 'gif', path: null, url: 'https://static.klipy.com/ii/a/b.webp', width: 498, height: 278 })
   })
 
   it('goes with her account: her objects are listed for the deletion', async () => {

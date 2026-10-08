@@ -696,7 +696,7 @@ Zeichen lang sein." (the field stops at 2000) · rate limit "Du hast gerade sehr
 warte einen Moment." (30 a minute, texts and numbers together) · "Die Nachricht konnte nicht gesendet werden. Bitte
 versuch es noch einmal." · offline/expired session: the profile layer's sentences, waited out.
 Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatMessage.vue`, `ChatMediaViewer.vue`,
-`data/chatPhoto.ts`, `data/chat.ts`; server: `supabase/functions/gifs/`):
+`data/chatPhoto.ts`, `data/chat.ts`, `data/klipy.ts`; no server part: the phone asks KLIPY itself):
 - Composer chips, before "Nummer teilen": "Foto" (photo icon; label "Foto aus deiner Galerie schicken") opens the
   gallery (`accept` JPEG, PNG, WebP, GIF; on iOS the system picker, which hands HEIC photos over as JPEG) and "GIF"
   (label "GIF suchen und schicken") opens the picker. Part of the composer, so gone with it when she has left.
@@ -705,18 +705,20 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   before anything is sent, in a line in `error` over the composer (`chat.mediaError`): "Bitte wähle ein Foto (JPEG, PNG, WebP) oder ein GIF." ·
   "Dieses Bild können wir nicht öffnen. Bitte wähle ein anderes." · "Das Bild ist zu groß. Bitte wähle ein kleineres."
 - The GIF picker is a sheet (`UiSheet`, opening tall) over the chat: "Abbrechen" and the title "GIF schicken" in its
-  title row; a search field that stays at the top while the grid scrolls ("GIFs suchen", placeholder "Suchen, z. B.
-  Freude", on the quiet fill); under it, in the same sticky header, four chips (`UiPill`, one chosen, a
-  radiogroup "GIFs zum Thema"): „BookTok“ (where the picker opens), „Lesen“, „Bücher“ and „Trending“ (GIPHY's
-  trending). GIPHY has no BookTok feed, so each bookish chip is a blend of a few searches (`topic` in the function
-  `gifs`: BookTok = booktok, bookworm, book lover; Lesen = reading, reading a book; Bücher = books, library,
-  bookstore; their results interleaved, each GIF once; cached 10 minutes like trending). A chip clears the search and
+  title row; a search field that stays at the top while the grid scrolls ("GIFs suchen", placeholder "Search KLIPY":
+  KLIPY's attribution guidelines require exactly that text, so it stays English, on the quiet fill); under it, in the same sticky header, four chips (`UiPill`, one chosen, a
+  radiogroup "GIFs zum Thema"): „BookTok“ (where the picker opens), „Lesen“, „Bücher“ and „Trending“ (KLIPY's
+  trending). KLIPY has no BookTok feed, so each bookish chip is one KLIPY search (BookTok = "booktok", Lesen = "reading",
+  Bücher = "books"), shown in KLIPY's order; KLIPY's terms forbid blending searches or reordering results. A chip clears the search and
   shows its GIFs at once; while she searches no chip is chosen, and a mono eyebrow over the grid says
   "Zu „Freude“" (after 400 ms of quiet); two columns of previews in their own proportions (radius `md`,
   the quiet fill until loaded); "Mehr laden" at the end while there are more (12 a page); none: "Kein GIF zu „…“.";
-  failed: the sentence in a banner and "Erneut laden"; at the foot of the sheet, always in view, the official "Powered by GIPHY" mark
-  (`/powered-by-giphy.png`, alt "Powered by GIPHY"). A tap on a GIF ("Schicken") closes the sheet and sends it.
-  Previews come through our function, never from GIPHY.
+  failed: the sentence in a banner and "Erneut laden"; at the foot of the sheet, always in view, "Powered by KLIPY"
+  (`chat.klipyMark`, caption, `inkFaint`; KLIPY's logo is a download from a Drive folder the build could not open: swap it in).
+  A tap on a GIF ("Schicken") closes the sheet and sends it. The previews (small animated WebP, `file.sm`) load from
+  `static*.klipy.com` by the phone itself, and so does a sent GIF in the thread (`file.md`; the message holds that address);
+  without `NUXT_PUBLIC_KLIPY_KEY` the composer has no "GIF" chip. GIFs sent before the switch to KLIPY are copies in
+  our storage and show as photos do (signed URL).
 - In the thread a picture is the card's content (radius `lg`, the small `tail` corner on the last message of a run, as
   a text; as wide as 20 rem high would make it, at most 70 % of the screen) in its own aspect ratio, `object-cover`,
   `fill` while it loads; the image fills the whole shape: hers with the hairline drawn over the picture and
@@ -734,9 +736,8 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   and an upload that never got a message after 24 h (Edge Function `chat-media-sweep`, SPEC "Chat media").
 - Errors (`translateChatError`): "Das Bild konnte nicht gesendet werden. Bitte versuch es noch einmal." · "Das Bild
   ist nicht angekommen. Bitte versuch es noch einmal." · "Bitte schick ein Foto als JPEG, WebP oder PNG oder ein
-  GIF." · "Das Bild ist zu groß. Es darf höchstens 2 MB haben." · "GIFs kannst du gerade nicht verschicken." ·
-  "GIPHY antwortet gerade nicht. Bitte versuch es gleich noch einmal." · "Dieses GIF ist zu groß. Bitte nimm ein
-  anderes."
+  GIF." · "Das Bild ist zu groß. Es darf höchstens 2 MB haben." · "Das GIF konnte nicht gesendet werden. Bitte versuch es noch einmal." ·
+  "KLIPY antwortet gerade nicht. Bitte versuch es gleich noch einmal."
 - Friends row: "Foto" / "GIF" as the last line. Push: "Ida hat dir ein Foto geschickt." / "Ida hat dir ein GIF
   geschickt."
 - with the host: the "Gastgeberin" label next to her name in the head (the profile button's label "… , Gastgeberin").
@@ -758,7 +759,7 @@ photos and GIFs: `chat.photo`, `chat.photoInput`, `chat.gifButton`, `chat.mediaE
 `chat.viewerClose`, `chat.gifPicker` (the panel), `chat.gifPicker.cancel`, `chat.gifSearch`, `chat.gifFeeds`, `chat.gifFeed` (`data-feed` = `booktok` | `lesen` |
 `buecher` | `trending`, `aria-checked`), `chat.gifHeading` (only for a search),
 `chat.gifResults` (`data-status`),
-`chat.gif` (`data-id`), `chat.gifMore`, `chat.gifNone`, `chat.gifError`, `chat.gifRetry`, `chat.giphyMark`
+`chat.gif` (`data-id`), `chat.gifMore`, `chat.gifNone`, `chat.gifError`, `chat.gifRetry`, `chat.klipyMark`
 Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts: live send and read, a reaction put, matched
 and taken back live, a slow or failing server and
 the retry, offline, a shared number), `web/e2e/chat-media.spec.ts` (a photo and a GIF on both sides, EXIF gone, full
@@ -766,7 +767,7 @@ screen, the inbox line), the sweep: `supabase/tests/chat_media_sweep_test.sql`, 
 `web/tests/queue-ownership.test.ts`; a conversation that is not hers, the refusal sentences:
 `web/tests/chat.test.ts`, `web/tests/chat-rules.test.ts`; reactions: `web/tests/chat.test.ts`,
 `web/tests/realtime.test.ts`, `supabase/tests/message_reactions_test.sql`;
-helpers `web/tests/chat-timeline.test.ts`, `web/tests/chat-media.test.ts`, `web/tests/gifs.test.ts`
+helpers `web/tests/chat-timeline.test.ts`, `web/tests/chat-media.test.ts`, `web/tests/klipy.test.ts` (recorded KLIPY answers, `supabase/tests/klipy_gifs_test.sql`)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Nummer teilen  (web: `components/chat/ChatPhoneSheet.vue`, `ChatPhoneCard.vue`, `stores/chat.ts`, `data/chat.ts`)
@@ -2110,7 +2111,7 @@ looks like the earlier system more than like layout C:
   more is gone, the initials' six fills with them (layout C has no coloured faces). These are still read:
   - `text.display`, `text.label`, `text.heading`, `text.overline`, `letterSpacing.display`, `letterSpacing.overline`:
     the parked iOS type scale (`ios/Trappist/UI/Theme/Typography.swift`, `TextStyle`) is built on them.
-  - `size.field` (52) and `size.avatarXl` (96): the Giphy sheet's search field and its loading tiles
+  - `size.field` (52) and `size.avatarXl` (96): the GIF sheet's search field and its loading tiles
     (`web/app/components/chat/ChatGifPicker.vue`). Layout C's search row is `query` 62 and its cover sizes are
     72/82/140: neither is a drop-in, so the sheet's geometry is the owner's call. `size.checkbox` (22) is read by
     the layout-C checkbox and the chat's icons — the value is right, only the name says `AppCheckbox`.
