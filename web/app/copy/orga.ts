@@ -1,4 +1,7 @@
 import type { LogAction, MemberFilter } from '~/data/admin'
+import type { OptionKind } from '~/data/options'
+
+const orgaOptionOne: Record<OptionKind, string> = { genre: 'Genre', drink: 'Drink', hobby: 'Hobby' }
 
 /**
  * The Orga tab's core screens (spec 4.6, #23 entry, #25, #26): the tab, the
@@ -221,6 +224,39 @@ export const orga = {
     resolveHint: 'Wird mit deinem Namen und dem Datum abgelegt.',
     write: (first: string) => `Nachricht an ${first}`,
     ban: (first: string) => `${first} sperren`,
+  },
+
+  /** Profil-Auswahl (owner's test round 2): the genres, drinks and hobbies members pick from. */
+  options: {
+    title: 'Profil-Auswahl',
+    lead: 'Was Mitglieder in ihrem Profil antippen können. Die Reihenfolge hier ist die im Profil.',
+    kindsLabel: 'Liste',
+    kinds: { genre: 'Genres', drink: 'Drinks', hobby: 'Hobbys' } satisfies Record<OptionKind, string>,
+    /** One of them, after "Neues …" and "… bearbeiten". */
+    one: orgaOptionOne,
+    offered: 'Angeboten',
+    retired: 'Entfernt',
+    retiredNote: 'Bleibt bei denen, die es schon haben, und zählt weiter für Vorschläge. Neu wählen kann es niemand.',
+    members: (n: number) => (n === 0 ? 'noch niemand' : plural(n, 'Mitglied', 'Mitglieder')),
+    other: 'Andere',
+    otherNote: 'mit eigenem Wort · immer am Ende',
+    up: (label: string) => `${label} nach oben`,
+    down: (label: string) => `${label} nach unten`,
+    add: { genre: 'Neues Genre', drink: 'Neuer Drink', hobby: 'Neues Hobby' } satisfies Record<OptionKind, string>,
+    addAction: 'Hinzufügen',
+    edit: (kind: OptionKind) => `${orgaOptionOne[kind]} bearbeiten`,
+    labelField: 'Bezeichnung',
+    labelHint: 'So steht es im Profil, auch bei allen, die es schon gewählt haben.',
+    save: 'Speichern',
+    remove: 'Entfernen',
+    restore: 'Wieder anbieten',
+    restoreLabel: (label: string) => `${label} wieder anbieten`,
+    /** The owner's question when members have it (UiConfirm). */
+    confirmTitle: (n: number) => `Wird von ${n === 1 ? '1 Mitglied' : `${n} Mitgliedern`} genutzt. Trotzdem entfernen?`,
+    confirmText: (label: string) => `Bei ihnen bleibt „${label}“ im Profil stehen. Neu wählen kann es niemand mehr.`,
+    /** On the Übersicht. */
+    overviewSection: 'Profile',
+    overviewRow: 'Genres, Drinks & Hobbys',
   },
 
   log: {
