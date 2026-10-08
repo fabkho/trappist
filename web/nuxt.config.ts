@@ -1,12 +1,31 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 import { themeBootScript, type ThemeColors } from './app/utils/theme'
+import { releaseNotes } from './app/utils/whatsNew'
 
 // The browser chrome, the installed app's status bar and its splash take their colour from the
 // same token source as the CSS: the room's surface, per theme (design/tokens.json).
 const tokens = JSON.parse(readFileSync(new URL('../design/tokens.json', import.meta.url), 'utf8'))
 const surface: ThemeColors = tokens.color.surface.$value
 if (!surface?.papier || !surface?.blau) throw new Error('design/tokens.json: color.surface needs a papier and a blau value')
+
+// Was ist neu (README, "Releases"): this build's version (version.txt at the repository root, written by
+// release-please) and its hand-written German note (app/content/whats-new/<version>.md). Read once, at
+// build time; only the one note that applies ends up in the app (utils/whatsNew.ts picks it).
+const readOrEmpty = (url: URL) => {
+  try {
+    return readFileSync(url, 'utf8')
+  } catch {
+    return ''
+  }
+}
+const noteDir = new URL('./app/content/whats-new/', import.meta.url)
+const noteFiles = Object.fromEntries(
+  readdirSync(noteDir)
+    .filter((name) => /^\d+\.\d+\.\d+\.md$/.test(name))
+    .map((name) => [name, readOrEmpty(new URL(name, noteDir))]),
+)
+const release = releaseNotes(readOrEmpty(new URL('../version.txt', import.meta.url)), noteFiles)
 
 // The fonts asked for with the page instead of once the stylesheet is read (main.css loads them
 // all): the interface's text and titles and a member's name in the serif italic. Matched by the
@@ -110,8 +129,8 @@ export default defineNuxtConfig({
   },
 
   // The theme store repaints the theme-color tag with these when the member switches the theme
-  // (stores/theme.ts).
-  appConfig: { themeColors: surface },
+  // (stores/theme.ts). `release`: the build's version and its German note (composables/useWhatsNew.ts).
+  appConfig: { themeColors: surface, release },
 
   hooks: {
     // Font preloads (main.css): the build's manifest lists the entry stylesheet's fonts; the
