@@ -316,8 +316,16 @@ Row-Level Security (all tables):
   last two for the local stub). `inbox()` adds `last_media_kind`, push events carry `media`, and
   `export_my_data()` lists each picture's path (not the bytes). Deleting the account removes her objects
   (the app deletes `my_chat_media()` through the Storage API first; the trigger nulls `media_path`, so
-  the other member sees "Foto entfernt"/"GIF entfernt"). Not yet swept: objects of conversations that
-  were deleted and uploads never sent (unreadable, but stored).
+  the other member sees "Foto entfernt"/"GIF entfernt"). Pictures do not outlive their messages:
+  triggers on `messages` (a deleted media message, a cleared `media_path`) queue the path in
+  `chat_media_trash` and ask the Edge Function `chat-media-sweep` (pg_net, Vault `chat_media_sweep_url` /
+  `chat_media_sweep_secret`, like push) to run; the function removes the objects through the Storage API
+  (the database cannot: `storage.objects` refuses a direct delete and the bytes would stay) and reports
+  them. The pg_cron job `sweep-chat-media` (hourly) asks too and catches the rest: every object in the
+  bucket no message points at that is older than 24 h (an upload whose message never came; a younger one
+  may still be on its way). `chat_media_sweep_batch()` / `chat_media_sweep_done()` are the service role's
+  only; members' policies on the bucket are unchanged. A block or ban keeps the pictures (the conversation
+  and its messages stay, reversible); they go with the conversation or the account.
 - **Blocks** (#19) join the one rule: `visible_between(viewer, member)` is false when either blocked the
   other, so every read path above (gate policies, map, sheet, connection state → `none`, requests,
   inbox, conversations, messages, sending, reading, live events) hides the two from each other, both

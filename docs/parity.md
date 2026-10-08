@@ -726,6 +726,8 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   is uploaded again on the tap).
 - Her account deleted: her pictures are removed; in their place "Foto entfernt" / "GIF entfernt" (`caption`,
   `inkFaint`, italic, hairline-bordered, on her side).
+- Behind it: a picture is removed from storage when its message goes (a deleted conversation, her deleted account)
+  and an upload that never got a message after 24 h (Edge Function `chat-media-sweep`, SPEC "Chat media").
 - Errors (`translateChatError`): "Das Bild konnte nicht gesendet werden. Bitte versuch es noch einmal." · "Das Bild
   ist nicht angekommen. Bitte versuch es noch einmal." · "Bitte schick ein Foto als JPEG, WebP oder PNG oder ein
   GIF." · "Das Bild ist zu groß. Es darf höchstens 2 MB haben." · "GIFs kannst du gerade nicht verschicken." ·
@@ -756,7 +758,7 @@ photos and GIFs: `chat.photo`, `chat.photoInput`, `chat.gifButton`, `chat.mediaE
 Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts: live send and read, a reaction put, matched
 and taken back live, a slow or failing server and
 the retry, offline, a shared number), `web/e2e/chat-media.spec.ts` (a photo and a GIF on both sides, EXIF gone, full
-screen, the inbox line), `web/e2e/settings.spec.ts` (a member who left); two tabs of one member queueing offline:
+screen, the inbox line), the sweep: `supabase/tests/chat_media_sweep_test.sql`, `web/tests/chat-media-sweep.test.ts`, `web/e2e/settings.spec.ts` (a member who left); two tabs of one member queueing offline:
 `web/tests/queue-ownership.test.ts`; a conversation that is not hers, the refusal sentences:
 `web/tests/chat.test.ts`, `web/tests/chat-rules.test.ts`; reactions: `web/tests/chat.test.ts`,
 `web/tests/realtime.test.ts`, `supabase/tests/message_reactions_test.sql`;
