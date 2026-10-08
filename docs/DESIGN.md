@@ -151,7 +151,7 @@ A screen's margin is `screen` (20); rows and cards pad with `inset` (14); the le
 44 (`size-touch`), a large button 50, a row 48.
 
 **Radius**: `sm 8 · md 14` (grouped rows, code cells) `· lg 20` (cards) `· xl 24` (floating panels)
-`· sheet 30` (a sheet's top corners) `· pill`; covers 2.5, 3.5 and 5 by their width.
+`· sheet 30` (a sheet's top corners) `· tail 6` (a chat bubble's small corner) `· pill`; covers 2.5, 3.5 and 5 by their width.
 
 **Strokes**: `hairline 0.5` for an edge or a divider, `rule 1` for a field's underline, `focus 2`,
 icons 1.5 (1.7 bold, the active tab).
@@ -203,8 +203,10 @@ The kit is the layer's; read its README for props. How Bookretreats uses it:
 - **Code input** (`CodeInput`): six cells over **one** transparent field with
   `autocomplete="one-time-code"`; the next cell shows a drawn caret in the accent while the field
   has the keyboard. Six real inputs break iOS autofill and paste.
-- **Chat**: own bubbles in `accent`, the other's on a quiet fill, max width 78 %; a shared phone
-  number is a card in the thread. Timestamps on long-press only.
+- **Chat**: hers a raised paper card (`surfaceRaised`, hairline, `elevationRaised`), mine `ink` with
+  `onInk`; radius `lg`, max width 78 %. The corner towards the speaker's side is small (`tail`, 6)
+  on the last message of a run only. Photos and GIFs fill the same shape. A shared phone number is a
+  raised card like hers in the thread. Timestamps on long-press only.
 - **✦ list**: every list of things a member wrote (books, genres) is led by the sparkle in the
   accent; never numbers, never bullets.
 - **✦ on connect**: the one other place the sparkle may appear, sanctioned on its own: when a

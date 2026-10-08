@@ -555,10 +555,13 @@ Thread:
 - Day separators before the first message of each calendar day (the device's): "Heute", "Gestern", the weekday within
   the last week ("Montag"), then the date ("4. März"), with the year once it is not this one ("24. Dezember 2025")
   (`components/chat/timeline.ts`: `dayLabel`, `timeline`). "Heute" becomes "Gestern" at midnight with the chat open.
-- Bubbles (Libellus' manner, layout C): mine `ink`/`onInk` on the right, hers `fillStrong`/`ink` on the left, `body`,
-  max 78 % wide, radius `lg` with a short (`sm`) corner on the speaker's side; pictures in the same frame (radius
-  `md`). The marks under a bubble (time, "Gelesen", "Wird gesendet …") are mono `meta`; day separators are mono eyebrows. A message right under one from the same
-  person sits closer (`xs`), otherwise `sm`. The time ("9:05", 24 h) is always there for a screen reader; on
+- Bubbles (direction B of the bubble sketch, layout C): mine `ink`/`onInk` on the right; hers a raised paper card on the
+  left (`surfaceRaised`, `edge` hairline, `shadowRaised`, `ink`); both `body`, max 78 % wide, radius `lg`. The corner
+  towards the speaker's side (bottom right mine, bottom left hers) is small (`tail`, 6) on the **last message of a
+  run** from the same person only (`ChatMessage` `endsRun`; the thread decides with `follows`, which a day
+  separator or a system line also ends); the earlier ones of a run keep all corners round, as in iMessage. Pictures
+  fill the same shape (see below). The marks under a bubble (time, "Gelesen", "Wird gesendet …") are mono `meta`; day separators are mono eyebrows. A message right under one from the same
+  person sits closer (`xs`), otherwise `sm` (runs are told apart by that spacing). The time ("9:05", 24 h) is always there for a screen reader; on
   screen only on a long press (450 ms; again hides it) on a message still on its way (on a stored one the long press
   opens the reaction bar, below).
 - Reactions (test round 2, owner's decision; `ChatMessage.vue`, `ChatReactionBar.vue`, `message_reactions`): six,
@@ -681,8 +684,10 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   failed: the sentence in a banner and "Erneut laden"; at the foot of the sheet, always in view, the official "Powered by GIPHY" mark
   (`/powered-by-giphy.png`, alt "Powered by GIPHY"). A tap on a GIF ("Schicken") closes the sheet and sends it.
   Previews come through our function, never from GIPHY.
-- In the thread a picture is a rounded bubble (radius `bubble` with the speaker's tail corner; as wide as 20 rem
-  high would make it, at most 70 % of the screen) in its own aspect ratio, `object-cover`, `surfaceHigh` while it loads; mine on the right, hers on the left; label
+- In the thread a picture is the card's content (radius `lg`, the small `tail` corner on the last message of a run, as
+  a text; as wide as 20 rem high would make it, at most 70 % of the screen) in its own aspect ratio, `object-cover`,
+  `fill` while it loads; the image fills the whole shape: hers with the hairline drawn over the picture and
+  `shadowRaised`, mine without a frame; mine on the right, hers on the left; label
   "Dein Foto" / "Foto" / "Dein GIF" / "GIF". The image comes from a signed URL (15 minutes); one that fails reads
   "Bild gerade nicht verfügbar" and a tap tries again. A tap on a loaded one opens it full screen ("Groß ansehen").
 - Full screen (`ChatMediaViewer`): `ink` background over everything, the picture fitted (`object-contain`), a white
@@ -754,9 +759,9 @@ Actions → result:
   `clientId` through the same queue) and reaches her live. What is shared is the number as it is at that moment (a
   snapshot); changing it later shares the new one next time and leaves the old card.
 - Swipe down, the scrim, Esc, the system Back, "Abbrechen" → closes; nothing is shared.
-Card (docs/DESIGN.md §6, the one card in the thread): `surfaceLowest`, radius `lg`, the resting elevation, centred: a 44
-`accentSoft` circle with the phone icon, "Deine Nummer" (mine) / "Telefonnummer" (hers) in `caption`/`inkMuted`, the
-number in `body` semibold with tabular figures (selectable), a hairline, then two tertiary actions with icons:
+Card (docs/DESIGN.md §6, the one card in the thread): a raised paper card like hers in the thread (`surfaceRaised`,
+`edge` hairline, `shadowRaised`, radius `lg`, `md` padding; no small corner), centred: a 44 `fill` circle with the phone icon, "Deine Nummer" (mine) / "Telefonnummer" (hers) in `caption`/`inkMuted`, the
+number in `body` semibold with tabular figures (selectable), a hairline, then two tertiary actions (`body` medium, `accent`) with icons:
 "Kopieren" (the E.164 form to the clipboard; "Kopiert" with a check for 2 s; failing: "Kopieren hat nicht geklappt.
 Halte die Nummer gedrückt, um sie zu markieren.") and "Anrufen" (`tel:+49…`). In the inbox list it reads "Telefonnummer
 geteilt", never the number.
@@ -2033,10 +2038,6 @@ Deviations from the prototype (`fabkho/proto-orga`), on purpose:
 What the port left on purpose, for the polish rounds (port plan, "After the port"). None of it is wrong; all of it
 looks like the earlier system more than like layout C:
 
-- **Chat bubbles** (`ChatMessage`): the other's bubble on `surfaceLow`, a photo's on `surfaceHigh`, hairlines in `outline`,
-  `rounded-bubble` (22), type `text-label`. Layout C's own bubble is a design to make.
-- **Phone card** (`ChatPhoneCard`): a card with an `outline` edge, `p-card`, `shadow-card` (the one legacy
-  shadow, `main.css`), `text-label`, `text-on-accent-soft`.
 - **Map's cluster count** (`MapPin`): `accentSoft` with `onAccentSoft` text (ink on Papier, navy on Blau).
 - **Map style** (`assets/map/style.json`, `components/map/style.ts`): roads, borders and towns still use `surfaceHigh`,
   `surfaceContainer` and `outline`; they are the map's own colours, mapped per theme.
@@ -2045,6 +2046,6 @@ looks like the earlier system more than like layout C:
   no coloured faces). Remove the rule from the data layer, its tests and the tokens when that is final.
 - **Member sheet** stays on vaul (two detents, a fixed footer); everything else sheet-like is `UiSheet`.
 - **Tokens still mapped from the earlier system** (`design/tokens.json`, marked "Legacy"): `surfaceLow`, `surfaceContainer`,
-  `surfaceHigh`, `outline`, `onAccent`, `onAccentSoft`, `space.card`, `radius.bubble`, `size.rowMin`, `size.field`,
+  `surfaceHigh`, `outline`, `onAccent`, `onAccentSoft`, `space.card`, `radius.bubble` (the chat no longer reads any of them), `size.rowMin`, `size.field`,
   `size.avatarSm/Lg/Xl`, `letterSpacing.display/overline/normal`, `text.display/label/heading/overline`,
   `duration.caret`. `heading` and `display` are also read by the iOS app's type scale.
