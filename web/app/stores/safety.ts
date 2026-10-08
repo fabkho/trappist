@@ -276,20 +276,29 @@ export const useSafetyStore = defineStore('safety', () => {
     confirmingUnblock.value = null
   }
 
-  /** "Freigeben", after the question: gone from the list at once, back with the sentence if refused. */
+  /**
+   * "Freigeben", after the question: gone from the list at once, back with the sentence if refused.
+   * A read still on its way was taken before this change and would put her back (#107): it is
+   * dropped, when she goes and again once the database has let her go.
+   */
   async function unblock(memberId: string): Promise<boolean> {
     const before = blocks.value
     confirmingUnblock.value = null
     unblockError.value = null
+    blocksSeq++
     blocks.value = before.filter((b) => b.memberId !== memberId)
     const data = api()
     const result = data ? await data.unblock(memberId) : { error: OFFLINE }
     if (result.error !== null) {
-      blocks.value = before
+      // Her row back where it was; whoever else went meanwhile stays gone.
+      const now = blocks.value
+      blocks.value = before.filter((b) => b.memberId === memberId || now.some((n) => n.memberId === b.memberId))
       unblockError.value = result.error
       void loadBlocks()
       return false
     }
+    blocksSeq++
+    blocks.value = blocks.value.filter((b) => b.memberId !== memberId)
     refresh()
     return true
   }

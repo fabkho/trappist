@@ -168,4 +168,50 @@ describe('the list of blocked members', () => {
     expect(safety.blocks).toEqual([])
     expect(await blocked(ida, berit)).toBe(false)
   })
+
+  // #107: the list re-read after a refusal was taken before the retry let her go; when its answer
+  // came late it put her back, though she was free. Now it is the read that is dropped.
+  it('does not bring her back when a read taken before "Freigeben" answers after it', async () => {
+    const { ida, berit } = await pair()
+    expect(await createSafety(ida.client).block(berit.id)).toEqual({ error: null })
+    launchApp(newDevice(), { backend: ida.client })
+    const safety = useSafetyStore()
+    await safety.openBlocks(ida.id)
+
+    // The first "Freigeben" is refused; every read of the list answers late (taken at once).
+    const real = ida.client.rpc.bind(ida.client)
+    const refused = { data: null, error: { message: 'TypeError: Failed to fetch', details: '', hint: '', code: '' } }
+    let refuseNext = true
+    let lateReads: Promise<unknown>[] = []
+    vi.spyOn(ida.client, 'rpc').mockImplementation(((name: string, args?: object) => {
+      if (name === 'unblock_member' && refuseNext) {
+        refuseNext = false
+        return { then: (resolve: (v: typeof refused) => unknown) => resolve(refused) }
+      }
+      if (name !== 'my_blocks') return real(name, args as never)
+      const answer = real(name, args as never).then((v) => new Promise((ok) => setTimeout(() => ok(v), 100)))
+      lateReads.push(answer)
+      return answer
+    }) as never)
+
+    expect(await safety.unblock(berit.id)).toBe(false)
+    expect(safety.blocks.map((b) => b.memberId)).toEqual([berit.id])
+    // Tapped again before the re-read answered: this time the database lets her go.
+    expect(await safety.unblock(berit.id)).toBe(true)
+    expect(safety.blocks).toEqual([])
+    await Promise.all(lateReads)
+    expect(safety.blocks).toEqual([])
+
+    // A read taken while "Freigeben" is on its way is dropped as well; the next one is believed.
+    expect(await createSafety(ida.client).block(berit.id)).toEqual({ error: null })
+    lateReads = []
+    await safety.loadBlocks()
+    expect(safety.blocks.map((b) => b.memberId)).toEqual([berit.id])
+    const going = safety.unblock(berit.id)
+    const reading = safety.loadBlocks()
+    expect(await going).toBe(true)
+    await reading
+    expect(safety.blocks).toEqual([])
+    expect(await blocked(ida, berit)).toBe(false)
+  })
 })
