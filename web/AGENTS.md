@@ -72,11 +72,18 @@ behavior explicit and its layers clean.
   flows run against `nuxt dev` on a port of their own (`E2E_PORT`, default 4317) and the shared local
   stack. **Playwright is not in CI** (docs/CI.md); you run it before a pull request that touches a
   journey.
-- Several checkouts or agents on one stack: give each run its own **`TEST_DOMAIN`**
-  (`TEST_DOMAIN=mine.test pnpm e2e`). A run sweeps its own domain's fixtures before and after, so
-  two runs on the same domain delete each other's members. Never run two e2e runs against the same
-  seed accounts at once (the map and sheet flows sign in the seeded dev account; `host` makes
-  Nina step aside).
+- **One run at a time on the stack.** Global setup takes a Postgres advisory lock
+  (`e2e/support/run-lock.ts`, key `test:e2e_run`) and holds it until the sweep at the end of the run.
+  A second `pnpm e2e` therefore prints „Warte auf einen anderen e2e-Lauf auf dem geteilten Stack …"
+  once and the waiting time every 30 s, starts when the first is done, and gives up after 15 min with
+  a clear error; the lock dies with its connection, so a killed run never blocks the ones after it.
+  `E2E_NO_LOCK=1` skips it where the stack is nobody else's (a lone checkout, CI). `pnpm guide` shares
+  that global setup and waits the same way.
+- `TEST_DOMAIN` only keeps the *fixtures* apart (swept before and after), never the stack's shared
+  state: the seeded dev account (`dev@trappist.local`) that the map and sheet flows sign in, the one
+  host that `host` moves, GoTrue's rate limits and the dev account's connect-request counter (cleared
+  under the lock at setup, 20 per 24 h). Give each run its own (`TEST_DOMAIN=mine.test pnpm e2e`): on
+  one domain two runs delete each other's members.
 - Tests do not `supabase stop/start` or reset the stack, and never change the seed beyond what a
   flow puts back.
 

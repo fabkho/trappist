@@ -59,6 +59,23 @@ export const stack = {
 }
 
 /**
+ * Says so, in one sentence, when the stack is not up: every fixture, every
+ * client and the e2e run lock (`web/e2e/support/run-lock.ts`) needs it, and
+ * "No Supabase stack answering" is more use than the `fetch failed` or
+ * `ECONNREFUSED` underneath.
+ */
+export async function assertStackRunning(): Promise<void> {
+  const health = await fetch(`${stack.url}/rest/v1/`, {
+    headers: { apikey: stack.anonKey },
+  }).catch(() => null)
+  if (!health?.ok) {
+    throw new Error(
+      `No Supabase stack answering at ${stack.url}. Run \`supabase start\` in the repo root.`,
+    )
+  }
+}
+
+/**
  * Every address a run invents ends here, which is what makes a run independent
  * of whatever the developer's database already holds — nothing is counted, and
  * the teardown removes exactly this domain.
