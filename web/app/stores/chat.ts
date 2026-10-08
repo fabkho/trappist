@@ -600,6 +600,32 @@ export const useChatStore = defineStore('chat', () => {
     scheduleRead()
   }
 
+  /**
+   * Reads a conversation into the cache before she opens it (Friends' preload, for the
+   * newest one): its head, the newest page, the reactions and the companion's head data,
+   * so `open` finds it all there and the chat stands at once. Nothing is shown, marked
+   * read or put on the open conversation; a thread that is open already, or cached, is
+   * left alone, and what could not be read is simply not cached.
+   */
+  async function warm(id: string, memberId: string | null, isHost: boolean): Promise<void> {
+    if (threads[id] || conversationId.value === id) return
+    const repo = api()
+    const mine = attachment
+    if (!repo) return
+    const [head, page, reactions] = await Promise.all([
+      repo.chat.info(id),
+      repo.chat.messages(id),
+      repo.chat.reactions(id),
+      memberId ? loadCompanion(memberId, isHost) : null,
+    ])
+    // Signed out meanwhile, or opened by her (then `open` owns the thread).
+    if (mine !== attachment || threads[id] || head.error !== null || page.error !== null) return
+    infos[id] = head.data
+    threads[id] = { messages: [], hasMore: page.data.hasMore }
+    merge(id, [...page.data.messages].reverse())
+    if (reactions.error === null) setReactions(id, reactions.data)
+  }
+
   /** Who the conversation is with, again; kept only when it could be read. */
   async function refreshInfo(id: string) {
     const repo = api()
@@ -1042,6 +1068,7 @@ export const useChatStore = defineStore('chat', () => {
     ownPhone,
     companions,
     loadCompanion,
+    warm,
     queueState,
     open,
     close,

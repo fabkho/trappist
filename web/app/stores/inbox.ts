@@ -31,6 +31,11 @@ const POLL_MS = 15_000
  * both ways, and the counts behind the tab bar's dot. Kept across tab switches;
  * a different member on this device starts from nothing (`open`).
  *
+ * Read before it is opened: the signed-in shell calls `preload` once it is idle
+ * (`composables/usePreloadFriends.ts`), so the first visit finds the data here
+ * and every later one shows it at once and reads again quietly (`open`). A
+ * skeleton shows only while there is nothing yet.
+ *
  * Answers are optimistic: the row moves the moment she taps and comes back,
  * with the data layer's sentence, when the database refuses. Live updates:
  * `applyEvent(event)` takes the events of `data/realtime.ts` and `resync()` is
@@ -75,6 +80,8 @@ export const useInboxStore = defineStore('inbox', () => {
   let inFlight = 0
   let loadSeq = 0
   let summarySeq = 0
+  /** The read that is on its way, so a second caller waits for it instead of starting another. */
+  let reading: Promise<void> | null = null
 
   function api() {
     const client = useBackend()
@@ -101,6 +108,7 @@ export const useInboxStore = defineStore('inbox', () => {
     suggestions.value = []
     shared.value = {}
     inFlight = 0
+    reading = null
     loadSeq++
     summarySeq++
     suggestionsSeq++
@@ -120,11 +128,44 @@ export const useInboxStore = defineStore('inbox', () => {
       reset()
       ownerId.value = memberId
     }
+    // A read already on its way (the preload) is the one she waits for.
+    if (status.value === 'loading' && reading) {
+      await reading
+      if (status.value === 'ready') return
+    }
     await load()
   }
 
+  /**
+   * Reads Friends before she taps the tab (the signed-in shell calls it once it is
+   * idle): the inbox, then what the screen shows beside it — „Vielleicht passt ihr
+   * zusammen“ and what connects her with the first request. Only when nothing was
+   * read yet; what is here stays and `open` reads it again quietly, so the tab
+   * shows no skeleton unless she was faster than the read.
+   */
+  async function preload(memberId: string) {
+    if (ownerId.value !== memberId) {
+      reset()
+      ownerId.value = memberId
+    }
+    if (status.value === 'idle' || status.value === 'error') await load()
+    else if (reading) await reading
+    if (ownerId.value !== memberId || status.value !== 'ready') return
+    const first = incoming.value[0]
+    await Promise.all([loadSuggestions(), first ? loadShared(first.memberId) : undefined])
+  }
+
   /** Read the inbox. Quiet while there is something to show: no skeleton, no flash. */
-  async function load() {
+  function load(): Promise<void> {
+    const read = readInbox()
+    reading = read
+    void read.finally(() => {
+      if (reading === read) reading = null
+    })
+    return read
+  }
+
+  async function readInbox() {
     const data = api()
     if (!data) {
       status.value = 'error'
@@ -409,6 +450,7 @@ export const useInboxStore = defineStore('inbox', () => {
     suggestions,
     shared,
     open,
+    preload,
     load,
     refreshSummary,
     loadSuggestions,
