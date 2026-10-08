@@ -557,8 +557,33 @@ Thread:
 - Bubbles (Libellus' manner, layout C): mine `ink`/`onInk` on the right, hers `fillStrong`/`ink` on the left, `body`,
   max 78 % wide, radius `lg` with a short (`sm`) corner on the speaker's side; pictures in the same frame (radius
   `md`). The marks under a bubble (time, "Gelesen", "Wird gesendet …") are mono `meta`; day separators are mono eyebrows. A message right under one from the same
-  person sits closer (`xs`), otherwise `sm`. The time ("9:05", 24 h) under a bubble on a long press only (450 ms;
-  again hides it); always there for a screen reader.
+  person sits closer (`xs`), otherwise `sm`. The time ("9:05", 24 h) is always there for a screen reader; on
+  screen only on a long press (450 ms; again hides it) on a message still on its way (on a stored one the long press
+  opens the reaction bar, below).
+- Reactions (test round 2, owner's decision; `ChatMessage.vue`, `ChatReactionBar.vue`, `message_reactions`): six,
+  in this order: ❤️ 😂 😮 😢 🔥 📚. One per member and message: picking another replaces hers, picking the one she
+  has takes it back. On any stored message that is not a system line, hers or mine, while the conversation is not
+  read-only.
+  - Opening the bar: a long press on the bubble (450 ms; on a phone the bubble's text is not selectable, so no
+    callout gets in the way; a light haptic where the device has one), a right click with a mouse, the pill, or the
+    bubble's „Reagieren“ button — out of sight until it has the focus (VoiceOver, Switch Control, a keyboard), then a
+    small raised pill under the bubble over what is there. Chosen as the way without a long press (no double tap:
+    it would fight the page's zoom and text selection on iOS).
+  - The bar (label „Reaktion wählen“, a toolbar): a glass capsule (`glass`, `edge`, `shadowFloat`) over the bubble,
+    on its speaker's side, under it when the bubble is too near the top bar. Six 40 buttons, hers on `accentSoft`
+    ("Mit Herz reagieren" … "Herz zurücknehmen", `aria-pressed`); for a text message, after a hairline,
+    „Kopieren“ (the text to the clipboard; „Kopiert“ under the bubble for 1.5 s). One bar at a time; a tap
+    anywhere else only closes it (a catcher takes that tap), as do Escape and her scrolling the thread. Opened by
+    a button, the focus goes to hers (or the first), the arrows move along, and it comes back to the button.
+  - The pill: on the bubble's inner lower corner, hanging under it (`surfaceRaised`, `edge`, `shadowRaised`,
+    `reaction` 24 high), her emoji first, a `2` only when both chose the same. A button that opens the bar; its
+    label says whose: "Reaktionen: Herz von dir, Lachen von ihr" · "… Bücher von euch beiden". A bubble with a pill
+    keeps `ms` more room under it.
+  - Sending a reaction never waits: hers shows at once and is put back if the database refuses or the network
+    fails ("Deine Reaktion ist nicht angekommen. Bitte versuch es noch einmal." over the composer, where a picture's
+    error goes). Hers arrives at the other member live (`message.reaction`), without a reload; never a push, never
+    in Friends. Reactions are read with the thread and again after a gap in the channel.
+  - Motion: docs/MOTION.md, "Reactions".
 - System line (`systemText(key)`, today "Ihr seid jetzt verbunden."): centred `caption` in `inkFaint`, no bubble.
 - A shared number: the phone card (see Nummer teilen), on the sharer's side, 78 % wide.
 - Read: "Gelesen" (`caption`, `inkFaint`) under **my last message only**, once she has read it (`readAt`, live
@@ -683,7 +708,9 @@ else in the bar), `chat.stage`, `chat.stageSkeleton` (the head's placeholder), `
 `chat.unavailable`, `chat.toInbox`, `chat.loadError`, `chat.reload`, `chat.thread`, `chat.older`, `chat.olderRetry`,
 `chat.day`, `chat.system`, `chat.message` (`data-mine`, `data-delivery` = `sent` | `sending` | `failed`, `data-kind`,
 `data-key` = client id, `data-departed`), `chat.departedName`, `chat.bubble`, `chat.time`, `chat.sending`,
-`chat.read`, `chat.retry`, `chat.failed`, `chat.actions`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
+`chat.read`, `chat.retry`, `chat.failed`, `chat.react` (the „Reagieren“ button, `aria-expanded`), `chat.reactions` (the
+pill, `data-emoji` = its emoji in order), `chat.reactionBar`, `chat.reactionPick` (`data-emoji`, `aria-pressed`),
+`chat.reactionCopy`, `chat.copied`, `chat.reactionCatcher`, `chat.actions`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
 `chat.readOnly`, `chat.phoneGone`; `chat.profile` carries `data-departed` when she left;
 photos and GIFs: `chat.photo`, `chat.photoInput`, `chat.gifButton`, `chat.mediaError`, `chat.media` (`data-media-kind`
 = `image` | `gif`, `data-loaded`), `chat.mediaImage`, `chat.mediaRemoved`, `chat.viewer`, `chat.viewerImage`,
@@ -691,11 +718,13 @@ photos and GIFs: `chat.photo`, `chat.photoInput`, `chat.gifButton`, `chat.mediaE
 `buecher` | `trending`, `aria-checked`), `chat.gifHeading` (only for a search),
 `chat.gifResults` (`data-status`),
 `chat.gif` (`data-id`), `chat.gifMore`, `chat.gifNone`, `chat.gifError`, `chat.gifRetry`, `chat.giphyMark`
-Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts: live send and read, a slow or failing server and
+Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts: live send and read, a reaction put, matched
+and taken back live, a slow or failing server and
 the retry, offline, a shared number), `web/e2e/chat-media.spec.ts` (a photo and a GIF on both sides, EXIF gone, full
 screen, the inbox line), `web/e2e/settings.spec.ts` (a member who left); two tabs of one member queueing offline:
 `web/tests/queue-ownership.test.ts`; a conversation that is not hers, the refusal sentences:
-`web/tests/chat.test.ts`, `web/tests/chat-rules.test.ts`;
+`web/tests/chat.test.ts`, `web/tests/chat-rules.test.ts`; reactions: `web/tests/chat.test.ts`,
+`web/tests/realtime.test.ts`, `supabase/tests/message_reactions_test.sql`;
 helpers `web/tests/chat-timeline.test.ts`, `web/tests/chat-media.test.ts`, `web/tests/gifs.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
