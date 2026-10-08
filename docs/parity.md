@@ -1173,19 +1173,22 @@ the head of the Übersicht; every screen in layout C, `docs/design-sketches/orga
 inside the tab frame (Orga active); on a wide screen the column is centred, there is no desktop design. Everything
 comes from `createAdmin` (`app/data/admin.ts`) through `stores/orga.ts`; the database refuses anybody but an admin
 ("Das kann nur die Orga."). Admins never read chats: nothing on these screens shows a message. Wording: `copy/orga.ts`.
-Frame (layout C, `docs/design-sketches/orga`): every sub-screen sits in `OrgaCoreScreen`
-(`components/orga/core/CoreScreen.vue`): the layer's top bar (`UiTopBar`) with the round glass back button (a button,
+Frame (layout C, `docs/design-sketches/orga`): every sub-screen sits in `OrgaScreen`
+(`components/orga/Screen.vue`): the layer's top bar (`UiTopBar`) with the round glass back button (a button,
 not a link: `shell.back`, to the same place as before), then the large title (`shell.title`) with, where the screen has
 one, a mono eyebrow over it (`orga.eyebrow`). A screen whose subject is its content — a member, a weekend, an invite
 code — puts a short title in the bar instead ("Mitglied", "Wochenende", "Einladung") and has no large title; a report
 has its reason as the large title (`orgaReport.reason`) under the eyebrow "Meldung · offen". Under the head the content
 stacks in `lg` gaps.
-Groups (`OrgaCoreGroup`, `OrgaContentGroup`): a mono eyebrow label with its count at the end, one row group (`fill`
+Groups (`OrgaGroup`; `bare` for content that brings its own group): a mono eyebrow label with its count at the end, one row group (`fill`
 with a hairline edge, inset hairlines between the rows) and a caption under it (`caption`, `inkMuted`). Rows: a row
 high, a face or an icon in `inkFaint` on the left, the name in Geist (no serif italic), the sub line in mono `inkFaint`,
 counts and marks at the end, the ghost chevron where a row leads somewhere; an ended or banned row is dimmed. Badges
-(`OrgaCoreBadge`, `OrgaContentBadge`) are mono uppercase marks: what is live or wants attention (Gastgeberin, aktiv) on
+(`OrgaBadge`, `tone` quiet / accent / error) are mono uppercase marks: what is live or wants attention (Gastgeberin, aktiv) on
 `accentSoft`, a ban on `errorSoft` in `error`, every other a hairline ring; the word is the badge, never colour alone.
+One shared set: all Orga components live in `components/orga/` (`OrgaScreen`, `OrgaState`, `OrgaSegments`, `OrgaGroup`,
+`OrgaRow`, `OrgaBadge`, `OrgaBanSheet`, `OrgaConfirm`, `OrgaCalendar`, `OrgaQr`, `OrgaUsage`, `OrgaWeekendForm`); the
+date helpers are `format.ts` (device-local time) and `dates.ts` (UTC calendar days of the content screens).
 Actions: no orange. One ink pill per screen is the main action, a secondary one is a quiet pill, and a destructive one
 stands alone at the foot as a text button in `error` with its sentence under it. The confirmations (Widerrufen,
 Beenden, the ban) are Libellus' `UiConfirm`: the question in the serif, the action in `error`, "Abbrechen" (quiet)
@@ -1213,7 +1216,7 @@ IDs: `tabs.orga`, `tabs.orgaDot`, `signIn.error`
 Flow: `web/e2e/orga-core.spec.ts` (a member: no tab, `/orga` → Karte; `orga@trappist.local`: `/` → Übersicht); `web/tests/route-guard.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Übersicht  (web: `app/pages/orga/index.vue`, `components/orga/core/format.ts`)
+### Übersicht  (web: `app/pages/orga/index.vue`, `components/orga/format.ts`)
 Purpose: the Orga tab's root: what is going on, and the way into every section.
 States: loading (five rows of the skeleton wave) · could not be loaded (the sentence in a quiet error block,
 "Erneut laden" as a secondary pill) · content (read again each time the screen opens; what is there stays while it
@@ -1250,9 +1253,9 @@ Flow: `web/e2e/orga-core.spec.ts` (`orga@trappist.local`: no "Gratulieren"), `we
 opens a host conversation); the counts: `web/tests/admin.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Mitglieder  (web: `app/pages/orga/mitglieder/index.vue`, `[id].vue`, `components/orga/core/CoreBanSheet.vue`)
+### Mitglieder  (web: `app/pages/orga/mitglieder/index.vue`, `[id].vue`, `components/orga/BanSheet.vue`)
 Purpose: find a member, see what only the Orga sees, write to her (host), ban and unban (#25).
-Frame (layout C, `docs/design-sketches/orga`): `OrgaCoreScreen` as under "Orga (core)": the round glass back button
+Frame (layout C, `docs/design-sketches/orga`): `OrgaScreen` as under "Orga (core)": the round glass back button
 (→ `/orga`), the large title "Mitglieder"; while everybody is shown and nothing is searched, the mono eyebrow
 "<n> im Kreis" over the title (`orga.eyebrow`).
 List: the round search (the layer's quiet pill with the search mark in `inkFaint`: "Suchen"; name, address, city; asks
@@ -1339,7 +1342,7 @@ host's line)
 
 ### Meldungen  (web: `app/pages/orga/meldungen/index.vue`, `[id].vue`)
 Purpose: the reports queue and one report (#26). The chat behind a report stays private, also for the Orga.
-Frame (layout C, `docs/design-sketches/orga`): `OrgaCoreScreen` as under "Orga (core)": the round glass back button
+Frame (layout C, `docs/design-sketches/orga`): `OrgaScreen` as under "Orga (core)": the round glass back button
 (→ `/orga`), the large title "Meldungen".
 List: `UiSegmented` Offen · Erledigt with their counts after the word in mono `inkFaint` (in the address:
 `?status=erledigt`). One row group, newest first: the reported member's face (`sm`) and name in Geist, under it in mono
@@ -1383,7 +1386,7 @@ Flow: `web/e2e/orga-core.spec.ts` (a report from a chat shows no message of it; 
 
 ### Protokoll  (web: `app/pages/orga/protokoll.vue`)
 Purpose: what the Orga changed (#26). The database writes each line; reading is not logged; no member's words in it.
-Frame (layout C, `docs/design-sketches/orga`): `OrgaCoreScreen` as under "Orga (core)": the round glass back button
+Frame (layout C, `docs/design-sketches/orga`): `OrgaScreen` as under "Orga (core)": the round glass back button
 (→ `/orga`), the large title "Protokoll".
 Content: newest first, a quiet timeline grouped by day: each day a section (`orgaLog.month`) under a mono eyebrow
 ("heute · 7. Okt.", "gestern · 6. Okt.", "3. Okt.", with the year when it is not this one). Each line has the time in
@@ -1415,7 +1418,7 @@ Flow: `web/e2e/orga-core.spec.ts` (the ban with its reason, the unban and the re
 Purpose: the genres, drinks and hobbies members pick from in the wizard and in Profil bearbeiten (owner's test
 round 2), kept by the Orga in `profile_options` instead of the app's code. Name: "Profil-Auswahl" (the row on the
 Übersicht says what is in it: "Genres, Drinks & Hobbys").
-Frame (layout C): `OrgaCoreScreen`: the round glass back button (→ `/orga`), the large title "Profil-Auswahl", the
+Frame (layout C): `OrgaScreen`: the round glass back button (→ `/orga`), the large title "Profil-Auswahl", the
 lead "Was Mitglieder in ihrem Profil antippen können. Die Reihenfolge hier ist die im Profil."
 States: loading (six row-high placeholders in the skeleton wave) · could not be loaded (the sentence, "Erneut laden") ·
 content: a segmented choice Genres · Drinks · Hobbys with the number offered in mono (`?liste=genre|drink|hobby`,
@@ -1901,17 +1904,17 @@ Deviations from the prototype (`proto-c/screens/assistent`), on purpose:
 
 The admins' 4th tab "Orga" (SPEC.md §4.6), its content sections: Geburtstage, Wochenenden, Einladungen. Built as
 the Orga prototype's variant C "Liste" (`fabkho/proto-orga`) and drawn in layout C (`docs/design-sketches/orga`) with the
-frame described under "Orga (core)" (`OrgaCoreScreen`): grouped rows on one row group each, the mono eyebrow label with
+frame described under "Orga (core)" (`OrgaScreen`): grouped rows on one row group each, the mono eyebrow label with
 its count at the end, the caption under it, the ghost chevron where a row leads somewhere. Every screen is pushed from
 the Übersicht (`/orga`, the round glass back button "Zurück zur Orga", a button: `shell.back`) and draws the tab bar.
 Every call is an admin function (`createAdmin`); the database refuses anyone else ("Das kann nur die Orga."), the route
 guard is the Übersicht's. Loading: row-high placeholders in the skeleton wave (`<screen>.loading`); a failed list or detail load:
 the data layer's sentence as a banner and "Erneut laden" (secondary pill), `<screen>.loadError` and `<screen>.retry`
 (Geburtstage keeps its own `birthdays.error` banner and "Noch einmal versuchen", `birthdays.retry`). Rows:
-`ContentGroup` + `ContentRow` (`components/orga/content/`); marks: `ContentBadge` (mono uppercase: `live` on
-`accentSoft`, `ended` a hairline ring); the questions before Widerrufen and Beenden: `ContentConfirm` on `UiConfirm`.
+`OrgaGroup` + `OrgaRow` (`components/orga/`); marks: `OrgaBadge` (mono uppercase: `accent` while alive, `quiet` a
+hairline ring once ended); the questions before Widerrufen and Beenden: `OrgaConfirm` on `UiConfirm`.
 
-### Geburtstage  (web: `app/pages/orga/geburtstage.vue`, `components/orga/content/ContentCalendar.vue`, `stores/orga-content.ts`)
+### Geburtstage  (web: `app/pages/orga/geburtstage.vue`, `components/orga/Calendar.vue`, `stores/orga-content.ts`)
 Purpose: who has her birthday soon, and the host's way to congratulate.
 Frame (layout C, `docs/design-sketches/orga`): the round glass back button (→ `/orga`), the large title "Geburtstage".
 States: loading (three row-high placeholders in the skeleton wave, `birthdays.loading`) · content · nothing until the
@@ -1951,7 +1954,7 @@ IDs: `shell.back`, `shell.title` (the frame); `birthdays.screen` (`data-status`)
 Flow: `web/e2e/orga-content.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Wochenenden  (web: `app/pages/orga/wochenenden/index.vue`, `neu.vue`, `[id].vue`, `components/orga/content/ContentWeekendForm.vue`)
+### Wochenenden  (web: `app/pages/orga/wochenenden/index.vue`, `neu.vue`, `[id].vue`, `components/orga/WeekendForm.vue`)
 Purpose: the retreat weekends (past ones too): create, edit, end, who went, and the shortcut to its invite code.
 Members get a weekend from its code (or from the Orga on their member page), never by picking it.
 List (frame: the round glass back button → `/orga`, the large title "Wochenenden"): row groups "Kommend" (soonest first;
@@ -2001,7 +2004,7 @@ IDs: `shell.back`, `shell.title` (the frame; the weekend's bar title has no `she
 Flow: `web/e2e/orga-content.spec.ts`; the shortcut in `web/e2e/invite-weekends.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Einladungen  (web: `app/pages/orga/einladungen/index.vue`, `neu.vue`, `[id].vue`, `components/orga/content/ContentQr.vue`)
+### Einladungen  (web: `app/pages/orga/einladungen/index.vue`, `neu.vue`, `[id].vue`, `components/orga/Qr.vue`)
 Purpose: invite codes: make one for a weekend, show its QR code there, see who came in with it (and who redeemed it
 in her profile), revoke it. A code gives its weekend to whoever signs up with it or redeems it; a code without a
 weekend is the Orga's own (onboarding another admin): it admits and gives none, and cannot be redeemed.
