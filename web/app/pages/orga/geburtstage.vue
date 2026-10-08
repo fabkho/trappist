@@ -2,10 +2,7 @@
 import { orgaContent as copy } from '~/copy/orga-content'
 import type { Birthday } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
-import ContentGroup from '~/components/orga/content/ContentGroup.vue'
-import ContentRow from '~/components/orga/content/ContentRow.vue'
-import ContentCalendar from '~/components/orga/content/ContentCalendar.vue'
-import { addDays, monthBounds, todayIso, weekdayDate } from '~/components/orga/content/format'
+import { addDays, monthBounds, todayIso, weekdayDate } from '~/components/orga/dates'
 
 // Geburtstage (SPEC.md §4.6, #23; layout C, docs/design-sketches/orga): the large
 // title, then Heute as a raised card per birthday (face, name in the serif,
@@ -63,7 +60,7 @@ const memberPath = (b: Birthday) => `/orga/mitglieder/${b.memberId}`
 
 <template>
   <div data-testid="birthdays.screen" :data-status="store.upcomingStatus">
-    <OrgaCoreScreen :title="copy.birthdays.title" back-to="/orga" :back-label="copy.back">
+    <OrgaScreen :title="copy.birthdays.title" back-to="/orga" :back-label="copy.back">
       <ErrorBanner v-if="store.congratulateError" data-testid="birthdays.congratulateError">{{ store.congratulateError }}</ErrorBanner>
 
       <div v-if="store.upcomingStatus === 'error'" class="flex flex-col gap-sm">
@@ -116,13 +113,12 @@ const memberPath = (b: Birthday) => `/orga/mitglieder/${b.memberId}`
         </section>
 
         <!-- Diese Woche -->
-        <ContentGroup v-if="week.length" :label="copy.birthdays.thisWeek" :count="week.length" data-testid="birthdays.week">
-          <ContentRow
+        <OrgaGroup v-if="week.length" :label="copy.birthdays.thisWeek" :count="week.length" data-testid="birthdays.week">
+          <OrgaRow
             v-for="b in week"
             :key="b.memberId"
             :to="memberPath(b)"
             :label="copy.openMember(b.name)"
-            name
             :chevron="false"
             data-testid="birthdays.row"
             :data-member-id="b.memberId"
@@ -131,22 +127,21 @@ const memberPath = (b: Birthday) => `/orga/mitglieder/${b.memberId}`
             <template #lead>
               <MemberAvatar :member-id="b.memberId" :name="b.name" :photo="b.avatarUrl" size="sm" />
             </template>
-            {{ b.name }}
+            <span class="block truncate text-body text-ink">{{ b.name }}</span>
             <template #sub>{{ copy.birthdays.turning(b.turning) }}</template>
             <template #trail>
-              <span class="figures text-meta text-ink-faint" data-testid="birthdays.rowDate">{{ weekdayDate(b.birthday) }}</span>
+              <span class="shrink-0 figures text-meta text-ink-faint" data-testid="birthdays.rowDate">{{ weekdayDate(b.birthday) }}</span>
             </template>
-          </ContentRow>
-        </ContentGroup>
+          </OrgaRow>
+        </OrgaGroup>
 
         <!-- Diesen Monat -->
-        <ContentGroup v-if="laterThisMonth.length" :label="copy.birthdays.thisMonth" :count="laterThisMonth.length" data-testid="birthdays.later">
-          <ContentRow
+        <OrgaGroup v-if="laterThisMonth.length" :label="copy.birthdays.thisMonth" :count="laterThisMonth.length" data-testid="birthdays.later">
+          <OrgaRow
             v-for="b in laterThisMonth"
             :key="b.memberId"
             :to="memberPath(b)"
             :label="copy.openMember(b.name)"
-            name
             :chevron="false"
             data-testid="birthdays.row"
             :data-member-id="b.memberId"
@@ -155,13 +150,13 @@ const memberPath = (b: Birthday) => `/orga/mitglieder/${b.memberId}`
             <template #lead>
               <MemberAvatar :member-id="b.memberId" :name="b.name" :photo="b.avatarUrl" size="sm" />
             </template>
-            {{ b.name }}
+            <span class="block truncate text-body text-ink">{{ b.name }}</span>
             <template #sub>{{ copy.birthdays.turning(b.turning) }}</template>
             <template #trail>
-              <span class="figures text-meta text-ink-faint" data-testid="birthdays.rowDate">{{ weekdayDate(b.birthday) }}</span>
+              <span class="shrink-0 figures text-meta text-ink-faint" data-testid="birthdays.rowDate">{{ weekdayDate(b.birthday) }}</span>
             </template>
-          </ContentRow>
-        </ContentGroup>
+          </OrgaRow>
+        </OrgaGroup>
 
         <!-- Nobody until the month is over: the calendar below shows the next ones. -->
         <div v-if="nothingSoon" class="flex flex-col items-center gap-xs px-md py-lg text-center" data-testid="birthdays.empty">
@@ -171,9 +166,9 @@ const memberPath = (b: Birthday) => `/orga/mitglieder/${b.memberId}`
       </template>
 
       <!-- Monat: the calendar brings its own head, no card around it -->
-      <ContentGroup bare>
+      <OrgaGroup bare>
         <ErrorBanner v-if="store.monthStatus === 'error'" data-testid="birthdays.monthError">{{ store.monthError }}</ErrorBanner>
-        <ContentCalendar
+        <OrgaCalendar
           :year="shown.year"
           :month="shown.month"
           :today="today"
@@ -186,7 +181,7 @@ const memberPath = (b: Birthday) => `/orga/mitglieder/${b.memberId}`
           <span data-testid="birthdays.privacy">{{ copy.birthdays.privacy }}</span>
           <span v-if="store.role && !isHost" class="mt-xs block" data-testid="birthdays.hostOnly">{{ copy.birthdays.hostOnly }}</span>
         </template>
-      </ContentGroup>
-    </OrgaCoreScreen>
+      </OrgaGroup>
+    </OrgaScreen>
   </div>
 </template>

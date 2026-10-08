@@ -3,7 +3,7 @@ import { orga } from '~/copy/orga'
 import { orgaContent as copy } from '~/copy/orga-content'
 import { translateAdminError } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
-import { addDays, endOfDayInGermany, todayIso } from '~/components/orga/content/format'
+import { addDays, endOfDayInGermany, todayIso } from '~/components/orga/dates'
 
 // Neuer Code (SPEC.md §4.6, #24; layout C, docs/design-sketches/orga): the large
 // title and its lead sentence over Bezeichnung and the code (empty: the database
@@ -109,7 +109,7 @@ async function submit() {
 
 <template>
   <div data-testid="inviteNew.screen">
-    <OrgaCoreScreen :title="copy.invites.newTitle" back-to="/orga/einladungen" :back-label="copy.invites.title">
+    <OrgaScreen :title="copy.invites.newTitle" back-to="/orga/einladungen" :back-label="copy.invites.title">
       <template #lead><p class="mt-xs text-body text-ink-muted">{{ copy.invites.newLead }}</p></template>
 
       <form class="flex flex-col gap-md" novalidate @submit.prevent="submit">
@@ -125,6 +125,7 @@ async function submit() {
           maxlength="80"
           data-testid="inviteNew.label"
         />
+        <!-- The code in the eyebrow's tracking, the placeholder back in the scale's untracked one: the type scale carries each size's tracking, so a reset names one of its zeroes (caption 13/18). -->
         <UiField
           id="invite-code"
           v-model="code"
@@ -138,7 +139,7 @@ async function submit() {
           autocorrect="off"
           autocomplete="off"
           spellcheck="false"
-          class="figures tracking-overline uppercase placeholder:normal-case placeholder:tracking-normal"
+          class="figures tracking-(--text-eyebrow--letter-spacing) uppercase placeholder:normal-case placeholder:tracking-(--text-caption--letter-spacing)"
           data-testid="inviteNew.code"
         />
 
@@ -157,7 +158,7 @@ async function submit() {
                 :max="MAX_USES"
                 :aria-invalid="errors.maxUses ? true : undefined"
                 :aria-describedby="errors.maxUses ? 'invite-max-uses-error' : undefined"
-                class="invite-number figures w-(--size-avatar-lg) min-w-0 bg-transparent text-center text-input caret-accent focus:outline-none"
+                class="invite-number figures w-(--size-query) min-w-0 bg-transparent text-center text-input caret-accent focus:outline-none"
                 :class="errors.maxUses ? 'text-error' : 'text-ink'"
                 data-testid="inviteNew.maxUses"
               />
@@ -215,7 +216,7 @@ async function submit() {
         <UiButton type="submit" block :aria-busy="busy" :disabled="busy" data-testid="inviteNew.submit">{{ copy.invites.create }}</UiButton>
         <p class="text-center text-caption text-ink-muted">{{ copy.invites.createNote }}</p>
       </form>
-    </OrgaCoreScreen>
+    </OrgaScreen>
   </div>
 </template>
 

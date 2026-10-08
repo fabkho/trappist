@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { DELETED_MEMBER_NAME, isFromDeletedMember, systemText } from '~/data/chat'
+import { DELETED_MEMBER_NAME, isFromDeletedMember, systemText, type ReactionEmoji } from '~/data/chat'
 import { chat } from '~/copy/chat'
 import type { ChatItem } from '~/stores/chat'
+import { tick } from '#ui/utils/haptics'
 import { clockTime } from './timeline'
 
 // One message of the thread (docs/DESIGN.md §6 "Chat bubble", docs/MOTION.md
-// "Arrive"). Hers: `surfaceLow` / `ink` on the left; mine: `accent` /
-// `onAccent` on the right; both 78 % wide at most, radius `bubble` with a
-// 4 pt tail corner on the speaker's side. A system line sits centred and quiet,
-// a shared number is the phone card. The time shows on a long press only.
+// "Arrive"). Hers is a raised paper card on the left (`surface-raised`, a
+// hairline edge, `elevation-raised`, `body` in ink); mine is ink with `on-ink`
+// type on the right; both 78 % wide at most, radius `lg`. The corner towards the
+// speaker's side is small (`tail`) on the last message of a run only
+// (`endsRun`, the thread decides), the earlier ones stay round. A photo or GIF
+// is the card's content: the image fills the same shape (hers keeps the
+// hairline over the picture). A system line sits centred and quiet, a shared
+// number is the phone card. The time shows on a long press only.
 //
 // Mine on its way is a touch lighter; held up long enough, "Wird gesendet …"
 // shows under it. Mine that did not go out sends again on a tap: the bubble,
@@ -18,8 +23,37 @@ import { clockTime } from './timeline'
 // A line of a member who deleted her account (`senderId` null, not a system
 // line, #21) stands on her side as before; the first of a run is signed
 // "Gelöschtes Mitglied" above the bubble (`signed`, the thread decides).
-const props = defineProps<{ item: ChatItem; read: boolean; fresh: boolean; signed?: boolean }>()
-const emit = defineEmits<{ retry: [key: string]; open: [item: ChatItem] }>()
+//
+// Reactions (test round 2): a long press on a stored message opens the
+// reaction bar over it (`reacting`, the thread keeps one open at a time and
+// says whether it fits above, `placement`); a right click does the same with
+// a mouse. Nothing under the bubble moves for it (the time stays the long
+// press's on a message still on its way). Without a long press:
+// the „Reagieren“ button after the bubble, out of sight until it has the focus
+// (VoiceOver, Switch Control, a keyboard), and the pill itself. The pill sits
+// on the bubble's inner lower corner: the emoji, a 2 when both chose the same.
+const props = withDefaults(
+  defineProps<{
+    item: ChatItem
+    read: boolean
+    fresh: boolean
+    signed?: boolean
+    /** The last message of a run from the same person: only it has the small corner. */
+    endsRun?: boolean
+    /** She may react here (a stored message, not a system line, nobody departed). */
+    canReact?: boolean
+    reacting?: boolean
+    placement?: 'above' | 'below'
+  }>(),
+  { signed: false, endsRun: true, canReact: false, reacting: false, placement: 'above' },
+)
+const emit = defineEmits<{
+  retry: [key: string]
+  open: [item: ChatItem]
+  reactOpen: [key: string, element: HTMLElement]
+  reactClose: []
+  react: [messageId: string, emoji: ReactionEmoji]
+}>()
 
 // A picture keeps its shape before it loads: as wide as 70 % of the thread or
 // as wide as its shape allows at 20 rem high, whichever is less.
@@ -32,10 +66,13 @@ const mediaStyle = computed(() => {
 const mediaLabel = computed(() =>
   props.item.media?.kind === 'gif' ? chat.media.gif(props.item.mine) : chat.media.photo(props.item.mine),
 )
+// The small corner towards the speaker's side, on the last message of a run.
+const tail = computed(() => (props.endsRun ? (props.item.mine ? 'rounded-br-tail' : 'rounded-bl-tail') : ''))
 const broken = ref(false)
 watch(() => props.item.media?.url, () => (broken.value = false))
 
-function tapMedia() {
+function tapMedia(event: Event) {
+  if (swallowAfterPress(event)) return
   if (failed.value) return emit('retry', props.item.key)
   if (props.item.media?.url && !broken.value) emit('open', props.item)
 }
@@ -60,21 +97,100 @@ watch(
   { immediate: true },
 )
 
-// Long press: the time under the bubble, until the next long press.
+// Long press: the reaction bar over a stored message; on one still on its way,
+// the time under the bubble until the next long press.
 const showTime = ref(false)
+const reactable = computed(() => props.canReact && !!props.item.id && props.item.delivery === 'sent')
+const holder = ref<HTMLElement | null>(null)
 let pressTimer: ReturnType<typeof setTimeout> | undefined
+/** When the last long press fired: the click that ends it is not a tap on the bubble. */
+let pressedAt = 0
 function pressStart(event: PointerEvent) {
   if (event.button > 0) return
   clearTimeout(pressTimer)
-  pressTimer = setTimeout(() => (showTime.value = !showTime.value), 450)
+  pressedAt = 0
+  pressTimer = setTimeout(() => {
+    pressedAt = Date.now()
+    if (reactable.value) openBar('press')
+    else showTime.value = !showTime.value
+  }, 450)
 }
 function pressEnd() {
   clearTimeout(pressTimer)
 }
+function swallowAfterPress(event: Event) {
+  const after = pressedAt > 0 && Date.now() - pressedAt < 1_000
+  pressedAt = 0
+  if (!after) return false
+  event.stopPropagation()
+  event.preventDefault()
+  return true
+}
+
+/** How the bar was opened: by a press (focus goes nowhere after), or a button (focus comes back to it). */
+const openedBy = ref<'press' | 'button'>('press')
+const reactButton = ref<HTMLButtonElement | null>(null)
+function openBar(by: 'press' | 'button') {
+  if (!reactable.value || !holder.value) return
+  openedBy.value = by
+  if (by === 'press') tick()
+  emit('reactOpen', props.item.key, holder.value)
+}
+function onContextMenu() {
+  // A right click (or Android's long press, which fires it too).
+  if (reactable.value && !props.reacting) openBar('press')
+}
+watch(
+  () => props.reacting,
+  (open, was) => {
+    if (open || !was) return
+    if (openedBy.value === 'button') void nextTick(() => reactButton.value?.focus({ preventScroll: true }))
+  },
+)
+function pick(emoji: ReactionEmoji) {
+  if (props.item.id) emit('react', props.item.id, emoji)
+  emit('reactClose')
+}
+
+const copied = ref(false)
+let copiedTimer: ReturnType<typeof setTimeout> | undefined
+async function copyText() {
+  emit('reactClose')
+  try {
+    await navigator.clipboard.writeText(props.item.body)
+    copied.value = true
+    clearTimeout(copiedTimer)
+    copiedTimer = setTimeout(() => (copied.value = false), 1_500)
+  } catch {
+    // Nothing to say: the text stays selectable with a mouse.
+  }
+}
+
+function openFromPill(event: Event) {
+  if (!swallowAfterPress(event)) openBar('button')
+}
+const pillEmoji = computed(() => props.item.reactions.map((r) => r.emoji).join(''))
+
+const names = chat.reactions.names
+/** What the pill says to VoiceOver: each emoji and whose it is. */
+const pillLabel = computed(() =>
+  chat.reactions.pill(
+    props.item.reactions
+      .map((r) =>
+        r.count > 1
+          ? chat.reactions.byBoth(names[r.emoji])
+          : r.mine
+            ? chat.reactions.byYou(names[r.emoji])
+            : chat.reactions.byHer(names[r.emoji]),
+      )
+      .join(', '),
+  ),
+)
 
 onBeforeUnmount(() => {
   clearTimeout(slowTimer)
   clearTimeout(pressTimer)
+  clearTimeout(copiedTimer)
 })
 
 const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-own' : 'chat-arrive') : ''))
@@ -106,20 +222,47 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
       {{ DELETED_MEMBER_NAME }}
     </p>
     <div
-      class="max-w-[78%] transition-opacity duration-(--duration-quick)"
-      :class="[item.kind === 'phone_share' ? 'w-[78%]' : '', item.delivery === 'sending' ? 'opacity-70' : '', failed ? 'cursor-pointer' : '']"
-      @click="failed && item.kind === 'text' && emit('retry', item.key)"
+      ref="holder"
+      class="holder relative max-w-[78%] transition-opacity duration-(--duration-quick)"
+      :class="[
+        item.kind === 'phone_share' ? 'w-[78%]' : '',
+        item.delivery === 'sending' ? 'opacity-70' : '',
+        failed ? 'cursor-pointer' : '',
+        item.reactions.length ? 'mb-ms' : '',
+      ]"
+      :data-reacting="reacting || undefined"
+      @click="!swallowAfterPress($event) && failed && item.kind === 'text' && emit('retry', item.key)"
       @pointerdown="pressStart"
       @pointerup="pressEnd"
       @pointercancel="pressEnd"
       @pointerleave="pressEnd"
-      @contextmenu.prevent
+      @contextmenu.prevent="onContextMenu"
     >
+      <!-- The reaction bar, over the bubble (under it when the bubble is near the top). -->
+      <Transition name="chat-react">
+        <ChatReactionBar
+          v-if="reacting"
+          class="absolute z-10"
+          :class="[
+            placement === 'above' ? 'bottom-full mb-xs origin-bottom' : 'top-full mt-xs origin-top',
+            item.mine ? 'right-0' : 'left-0',
+          ]"
+          :current="item.myReaction"
+          :focus-on-open="openedBy === 'button'"
+          :copyable="item.kind === 'text'"
+          @pick="pick"
+          @copy="copyText"
+          @close="emit('reactClose')"
+          @click.stop
+          @pointerdown.stop
+        />
+      </Transition>
       <ChatPhoneCard v-if="item.kind === 'phone_share'" :number="item.body" :mine="item.mine" />
       <!-- A picture: gone with its sender, or the image (tap: full screen). -->
       <p
         v-else-if="item.kind === 'media' && item.media?.removed"
-        class="rounded-bubble border-(length:--stroke-hairline) border-outline/60 px-md py-sm text-caption text-ink-faint italic"
+        class="rounded-lg bg-fill px-md py-sm text-caption text-ink-faint italic"
+        :class="tail"
         data-testid="chat.mediaRemoved"
       >
         {{ item.media.kind === 'gif' ? chat.media.gifRemoved : chat.media.photoRemoved }}
@@ -127,8 +270,8 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
       <button
         v-else-if="item.kind === 'media' && item.media"
         type="button"
-        class="relative block overflow-hidden rounded-bubble bg-surface-high focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        :class="item.mine ? 'rounded-br-(--spacing-xs)' : 'rounded-bl-(--spacing-xs)'"
+        class="relative block overflow-hidden rounded-lg bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        :class="[tail, item.mine ? '' : 'media-hers shadow-raised']"
         :style="mediaStyle"
         :aria-label="`${mediaLabel}. ${chat.media.open}`"
         data-testid="chat.media"
@@ -152,17 +295,67 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
       </button>
       <p
         v-else
-        class="rounded-bubble px-md py-sm text-body break-words whitespace-pre-wrap"
-        :class="
-          item.mine
-            ? 'rounded-br-(--spacing-xs) bg-accent text-on-ink'
-            : 'rounded-bl-(--spacing-xs) bg-surface-low text-ink'
-        "
+        class="rounded-lg px-inset py-sm text-body break-words whitespace-pre-wrap"
+        :class="[tail, item.mine ? 'bg-ink text-on-ink' : 'edge bg-surface-raised text-ink shadow-raised']"
         data-testid="chat.bubble"
       >
         {{ item.body }}
       </p>
+
+      <!-- Who reacted with what, on the bubble's inner lower corner. A tap opens the bar. -->
+      <Transition name="chat-pill">
+        <button
+          v-if="item.reactions.length && reactable"
+          type="button"
+          class="pill edge absolute bottom-0 flex items-center gap-xxs rounded-pill bg-surface-raised px-xs shadow-raised"
+          :class="item.mine ? 'left-sm' : 'right-sm'"
+          :aria-label="pillLabel"
+          data-testid="chat.reactions"
+          :data-emoji="pillEmoji"
+          @click.stop="openFromPill"
+          @pointerdown.stop
+        >
+          <span v-for="r in item.reactions" :key="r.emoji" class="flex items-center" aria-hidden="true">
+            <span class="pill-emoji">{{ r.emoji }}</span>
+            <span v-if="r.count > 1" class="figures pl-xxs text-meta text-ink-muted">{{ r.count }}</span>
+          </span>
+        </button>
+        <span
+          v-else-if="item.reactions.length"
+          role="img"
+          class="pill edge absolute bottom-0 flex items-center gap-xxs rounded-pill bg-surface-raised px-xs shadow-raised"
+          :class="item.mine ? 'left-sm' : 'right-sm'"
+          :aria-label="pillLabel"
+          data-testid="chat.reactions"
+          :data-emoji="pillEmoji"
+        >
+          <span v-for="r in item.reactions" :key="r.emoji" class="flex items-center" aria-hidden="true">
+            <span class="pill-emoji">{{ r.emoji }}</span>
+            <span v-if="r.count > 1" class="figures pl-xxs text-meta text-ink-muted">{{ r.count }}</span>
+          </span>
+        </span>
+      </Transition>
+
+      <!-- „Reagieren“ without a long press: out of sight until it has the focus, then a
+           small raised pill under the bubble (over what is there, so nothing moves). -->
+      <button
+        v-if="reactable"
+        ref="reactButton"
+        type="button"
+        class="react-button sr-only"
+        :class="item.mine ? 'right-0' : 'left-0'"
+        data-testid="chat.react"
+        :aria-expanded="reacting"
+        @click.stop="openBar('button')"
+        @pointerdown.stop
+      >
+        {{ chat.reactions.open }}
+      </button>
     </div>
+
+    <p v-if="copied" class="px-xs pt-xs text-caption text-ink-faint" role="status" data-testid="chat.copied">
+      {{ chat.reactions.copied }}
+    </p>
 
     <time
       :datetime="item.createdAt"
@@ -190,6 +383,95 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
     </p>
   </div>
 </template>
+
+<style scoped>
+/* A long press opens the reaction bar on a phone: no text selection, no callout
+   in its way (the bar has „Kopieren“). A mouse still selects. */
+@media (pointer: coarse) {
+  .holder {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+}
+/* Hers: the card's hairline over the picture too (an inset shadow on the button itself
+   would sit under the image). */
+.media-hers::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong);
+  pointer-events: none;
+}
+.pill {
+  height: var(--size-reaction);
+  translate: 0 60%;
+  font-size: var(--text-caption);
+  line-height: 1;
+}
+.pill-emoji {
+  font-size: var(--text-subhead);
+}
+.react-button:focus-visible {
+  position: absolute;
+  top: 100%;
+  z-index: 10;
+  width: auto;
+  height: auto;
+  margin: var(--spacing-xs) 0 0;
+  padding: var(--spacing-xxs) var(--spacing-sm);
+  overflow: visible;
+  clip: auto;
+  white-space: nowrap;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-raised);
+  font-size: var(--text-caption);
+  color: var(--color-ink-muted);
+  outline: var(--stroke-focus) solid var(--color-accent);
+}
+
+/* docs/MOTION.md, "Reactions": the bar rises a little and grows out of its side
+   over `standard`, leaves over `exit`; a pill grows in over `standard` and
+   shrinks away over `exit`. With Reduce Motion they are simply there. */
+.chat-react-enter-active {
+  transition:
+    opacity var(--duration-standard) var(--ease-standard),
+    scale var(--duration-standard) var(--ease-standard),
+    translate var(--duration-standard) var(--ease-standard);
+}
+.chat-react-leave-active {
+  transition:
+    opacity var(--duration-exit) var(--ease-exit),
+    scale var(--duration-exit) var(--ease-exit);
+}
+.chat-react-enter-from,
+.chat-react-leave-to {
+  opacity: 0;
+  scale: 0.92;
+}
+.chat-react-enter-from.origin-bottom {
+  translate: 0 var(--spacing-xs);
+}
+.chat-react-enter-from.origin-top {
+  translate: 0 calc(-1 * var(--spacing-xs));
+}
+.chat-pill-enter-active {
+  transition:
+    opacity var(--duration-standard) var(--ease-standard),
+    scale var(--duration-standard) var(--ease-standard);
+}
+.chat-pill-leave-active {
+  transition:
+    opacity var(--duration-exit) var(--ease-exit),
+    scale var(--duration-exit) var(--ease-exit);
+}
+.chat-pill-enter-from,
+.chat-pill-leave-to {
+  opacity: 0;
+  scale: 0.6;
+}
+</style>
 
 <style>
 /* docs/MOTION.md, "A message arrives": a new message rises `sm` and fades in over

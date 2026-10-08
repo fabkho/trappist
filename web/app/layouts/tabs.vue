@@ -24,6 +24,10 @@ onMounted(() => {
   window.addEventListener('scroll', measureScroll, { passive: true })
 })
 onBeforeUnmount(() => window.removeEventListener('scroll', measureScroll))
+
+// Was ist neu after an update, once per device (composables/useWhatsNew.ts). This layout is only the
+// signed-in app: the sign-in screens and the wizard never show it. Einstellungen opens the same sheet.
+onMounted(() => useWhatsNew().check())
 </script>
 
 <template>
@@ -42,6 +46,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', measureScroll))
     />
     <ShellTabBar />
     <MemberSheetHost />
+    <ShellWhatsNewSheet />
   </div>
 </template>
 

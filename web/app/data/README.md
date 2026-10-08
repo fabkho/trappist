@@ -10,7 +10,7 @@ back and turns refusals into German. Screens never import from here directly —
 | `createSupabaseClient.ts` | The one client configuration (app and tests). |
 | `auth.ts` | `createAuth(client)`: email code sign-in/up, `translateAuthError`. |
 | `profile.ts` | `createProfile(client)`: the profile wizard, profile tab and gate; pure helpers. |
-| `more.ts` | "Mehr über dich": the keys (drinks, hobbies, reading languages), limits, `isSingleEmoji`, `parseEmojis`, `normaliseInstagram`, `instagramUrl`, the shapes `MoreAboutMe` and `Handles`. |
+| `more.ts` | "Mehr über dich": the reading languages' keys, limits, `isSingleEmoji`, `parseEmojis`, `normaliseInstagram`, `instagramUrl`, the shapes `MoreAboutMe` and `Handles`. |
 | `members.ts` | `createMembers(client)`: the map's markers and one member's profile sheet. |
 | `connections.ts` | `createConnections(client)`: connect requests (ask, answer, withdraw, state), `translateConnectionError`. |
 | `inbox.ts` | `createInbox(client)`: the inbox (conversations, requests both ways), the tab dot's counts, `conversationWith`. |
@@ -19,6 +19,7 @@ back and turns refusals into German. Screens never import from here directly —
 | `safety.ts` | `createSafety(client)`: block, unblock, the block list, report; `translateSafetyError`. |
 | `account.ts` | `createAccount(client)`: delete her account (photo, database, session), export her data as a file, hide an admin's profile from members. |
 | `notifications.ts` | `createNotificationPrefs(client)`: the three notification toggles. |
+| `options.ts` | `createOptions(client)`: the genres, drinks and hobbies (the Orga's lists): read, and the Orga's add, rename, move, retire, restore; `offeredOptions`, `choiceOptions`, `optionNames`, the device cache, `translateOptionError`. |
 | `admin.ts` | `createAdmin(client)`: the Orga tab (overview, birthdays, weekends, invites, members, reports, ban, Protokoll) and `myRole()`; `inviteLink`, `inviteCodeFromQuery`, `translateAdminError`. |
 | `cities.ts` | `searchCities(query, fetchImpl?, opts)`: city search, Geoapify (with a key) or Photon (without). |
 | `checks.ts` | The database's rules, checked on the device before the wizard queues a write. |
@@ -528,7 +529,9 @@ logEntries({ limit = 50, before? }): Promise<Loaded<LogEntry[]>>  // the Protoko
   `weekend_restored`, `invite_created`, `invite_revoked`, `member_banned`, `member_unbanned`,
   `report_resolved`, `profile_hidden`, `profile_shown`: an admin hid or showed her own profile, target
   herself; `member_weekend_added`, `member_weekend_removed`: target the member, `detail.weekend_id` and
-  `detail.weekend_title`); `actorName` is her name, or her address when she has none; `targetLabel` the
+  `detail.weekend_title`); `option_added`, `option_renamed` (`detail.from`), `options_reordered` (no target;
+  one line while the same admin keeps ordering the same list), `option_retired` (`detail.members`),
+  `option_restored`: target the option, `detail.kind`; `actorName` is her name, or her address when she has none; `targetLabel` the
   weekend's title, the code or the member's name as it was. Page with `before: last.at`.
 
 `translateAdminError(message)` (`ADMIN_ERROR_KEYS`), by key:
@@ -661,12 +664,10 @@ not an error. The device is one row per endpoint: another member switching it on
 it over. The notifications themselves (copy, tags, where a tap leads) are the push function's
 (`supabase/functions/push/payload.ts`) and the service worker's (`public/push-sw.js`).
 
-## `initialsAvatar(userId, name)`
+## `initialsAvatar(name)`
 
-`{ initials: 'IT', fill: 'avatar3' }`: first and last initial, uppercased; `fill` is one of the six
-theme tokens `avatar1`…`avatar6` (`bg-avatar1` … in Tailwind — write the six classes out in a static
-map, Tailwind cannot see a built class name). The fill is `AVATAR_FILLS[fnv1a32(id.toLowerCase()) % 6]`,
-so it never changes with her name and a native port can compute the same one.
+`{ initials: 'IT' }`: the first and the last initial, uppercased, from a name or nothing. Layout C has no
+coloured faces (the owner), so there is no fill to pick from the id; the letters are the whole rule.
 
 ## `searchCities(query, fetchImpl?, { limit = 8, signal, geoapifyKey, onFailure, onProvider }?)`
 
@@ -721,21 +722,48 @@ weekends are never sent); `setBooks`; `setBio`; the photo as a JPEG data URL →
 and one `passStep(step)` per step left. Leaving the last step is the only wait: `drain()`, then
 `completeProfile()`, then `getOwnProfile()`.
 
-## Genre labels (for the copy module)
+## `createOptions(client)` — the genres, drinks and hobbies (owner's test round 2)
 
-| Key | Label |
+```ts
+const options = createOptions(useBackend()!)
+
+list(): Promise<Loaded<ProfileOption[]>>          // everyone signed in: every option, retired ones too
+adminList(): Promise<Loaded<AdminOption[]>>       // the Orga: + members (how many profiles have it)
+add(kind, label): Promise<Loaded<string>>         // the Orga: at the end of its list; resolves to its id
+rename(id, label): Promise<Done>
+move(id, -1 | 1): Promise<Done>                   // one place among the offered ones of its kind
+retire(id): Promise<Done>                         // no longer offered; stays on the profiles that have it
+restore(id): Promise<Done>                        // offered again, at the end
+```
+
+`ProfileOption = { id, kind: 'genre' | 'drink' | 'hobby', key, label, position, retired }`. The lists
+live in `profile_options` (`20270217120000_profile_options.sql`), seeded with the keys, labels and order
+the app had (the genres: Literarische Fiktion, Klassiker, Krimi & Thriller, Fantasy & Science-Fiction,
+Romance, Historischer Roman, Sachbuch, Biografie & Memoir, Lyrik, Young Adult). A key is made from the
+first label (`Märchen & Sagen` → `maerchen-sagen`), never changes and is never given twice; profiles
+store keys. `andere` is no option: always offered, last, with her own word.
+
+What a member may store: a key she adds must be offered; one she already has may stay after the Orga
+retired it (the database refuses otherwise with the old constraint names, so the sentences are the same:
+"Bitte wähle Genres aus der Liste." …). Matching compares keys, so a retired option keeps counting.
+
+Pure helpers for the screens: `offeredOptions(options, kind)`, `choiceOptions(options, kind, picked)`
+(the offered ones, then the retired ones she has), `optionNames(options, kind, keys, other, otherLabel)`,
+`optionLabel`, `moveOption`, `tidyLabel`, `readCachedOptions` / `writeCachedOptions`
+(`trappist.profileOptions`). The options store lays the lists into `app/copy/options.ts`, which
+`genreNames`, `drinkNames`, `hobbyNames` and the matching sentences read.
+
+`translateOptionError(message)` (`OPTION_ERROR_KEYS`), else the Orga's sentence:
+
+| Key | Sentence |
 |---|---|
-| `literarische-fiktion` | Literarische Fiktion |
-| `klassiker` | Klassiker |
-| `krimi-thriller` | Krimi & Thriller |
-| `fantasy-sf` | Fantasy & Science-Fiction |
-| `romance` | Romance |
-| `historischer-roman` | Historischer Roman |
-| `sachbuch` | Sachbuch |
-| `biografie-memoir` | Biografie & Memoir |
-| `lyrik` | Lyrik |
-| `young-adult` | Young Adult |
-| `andere` | Andere (+ free text, ≤ 40 characters) |
+| `option_label_missing` | Bitte gib eine Bezeichnung ein. |
+| `option_label_too_long` | Die Bezeichnung darf höchstens 40 Zeichen lang sein. |
+| `option_label_taken` | Das gibt es in dieser Liste schon. |
+| `option_not_found` | Das gibt es nicht mehr. Lade die Liste neu. |
+| `option_retired` | Das ist entfernt und hat keinen Platz in der Liste. |
+| `option_kind_unknown` | Diese Liste gibt es nicht. |
+| `option_step_invalid` | Das geht nur um einen Platz. |
 
 ## Tests
 

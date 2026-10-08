@@ -8,8 +8,8 @@
 // one change: the themes are named in THEMES below instead of being light and
 // dark. A token that differs between the themes has one value per theme as its
 // value (`{ "papier": …, "blau": … }`); every other token is the same in all.
-// The first theme is the default. Everything else (colours as `#rrggbb` or
-// `rgb(r g b / a)`, shadows, opacity, blur, elevation, composite text styles,
+// `DEFAULT_THEME` below names the default. Everything else (colours as `#rrggbb`
+// or `rgb(r g b / a)`, shadows, opacity, blur, elevation, composite text styles,
 // easing curves, Tailwind's default namespaces switched off, the check mode) is
 // Libellus'. The list of differences is in web/layers/ui/README.md.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -19,19 +19,23 @@ import { fileURLToPath } from 'node:url'
 import StyleDictionary from 'style-dictionary'
 
 /**
- * The colour themes, the default first. Each one is `html[data-theme='<name>']`
- * on the web (set before the first paint, web/app/utils/theme.ts); the default's
- * values also sit on `:root`, for a page without the attribute. Only colours,
- * shadows and decorations (opacity) may differ between themes, never layout.
- * A dark theme would come in here with `colorScheme: 'dark'` (and, if the device
- * should pick it while the member has chosen none, Libellus' prefers-color-scheme
- * block in the CSS format below).
+ * The colour themes, in the order their CSS blocks are written. Each one is
+ * `html[data-theme='<name>']` on the web (set before the first paint,
+ * web/app/utils/theme.ts); the default's values also sit on `:root`, for a page
+ * without the attribute. Only colours, shadows and decorations (opacity) may
+ * differ between themes, never layout. A dark theme would come in here with
+ * `colorScheme: 'dark'` (and, if the device should pick it while the member has
+ * chosen none, Libellus' prefers-color-scheme block in the CSS format below).
  */
 const THEMES = [
   { name: 'papier', colorScheme: 'light' },
   { name: 'blau', colorScheme: 'light' },
 ]
-const DEFAULT_THEME = THEMES[0].name
+/**
+ * Which theme is the app's default (web/app/utils/theme.ts): Blau, Bookretreats' own
+ * palette. A page without the attribute and the parked iOS output take it.
+ */
+const DEFAULT_THEME = 'blau'
 const themeNames = THEMES.map((t) => t.name)
 
 const isThemed = (value) =>

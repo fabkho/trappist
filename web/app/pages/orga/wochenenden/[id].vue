@@ -2,11 +2,11 @@
 import { orgaContent as copy } from '~/copy/orga-content'
 import type { Attendee } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
-import { dateRange } from '~/components/orga/content/format'
+import { dateRange } from '~/components/orga/dates'
 
 // One weekend (SPEC.md §4.6, #24; layout C, docs/design-sketches/orga): "Wochenende"
 // in the top bar, its dates and head count as a mono line over the form
-// (ContentWeekendForm: Titel, Beginn, Ende, Ort; "Speichern" shows once
+// (OrgaWeekendForm: Titel, Beginn, Ende, Ort; "Speichern" shows once
 // something differs), the shortcut "Einladung für dieses Wochenende" as a row
 // (Neuer Code with it preselected; active weekends only), who has it in her
 // profile (faces → the member detail), and at the foot, plain in `error` with
@@ -54,17 +54,17 @@ const unavailable = computed(() => store.weekendsStatus === 'ready' && !weekend.
 
 <template>
   <div data-testid="weekend.screen" :data-weekend-id="id" :data-active="weekend ? String(weekend.isActive) : undefined">
-    <OrgaCoreScreen :title="copy.weekends.editTitle" bar back-to="/orga/wochenenden" :back-label="copy.weekends.title">
+    <OrgaScreen :title="copy.weekends.editTitle" bar back-to="/orga/wochenenden" :back-label="copy.weekends.title">
       <template v-if="weekend" #lead>
         <div class="flex items-center gap-sm">
           <p class="eyebrow min-w-0 flex-1 tabular-nums" data-testid="weekend.summary">
             {{ dateRange(weekend.startsOn, weekend.endsOn) }} · {{ copy.weekends.attendeesCount(weekend.attendees) }}
           </p>
-          <OrgaContentBadge v-if="retired" data-testid="weekend.retiredBadge">{{ copy.weekends.retiredBadge }}</OrgaContentBadge>
+          <OrgaBadge v-if="retired" data-testid="weekend.retiredBadge">{{ copy.weekends.retiredBadge }}</OrgaBadge>
         </div>
       </template>
 
-      <OrgaCoreState
+      <OrgaState
         v-if="!weekend && !unavailable"
         :status="store.weekendsStatus"
         :error="store.weekendsError ?? copy.loadFailed"
@@ -78,21 +78,21 @@ const unavailable = computed(() => store.weekendsStatus === 'ready' && !weekend.
       </p>
 
       <template v-else>
-        <OrgaContentWeekendForm :key="weekend.id" :weekend="weekend" />
+        <OrgaWeekendForm :key="weekend.id" :weekend="weekend" />
 
         <!-- Its code: members get a weekend through its invite code. -->
-        <OrgaContentGroup v-if="!retired" :note="copy.weekends.inviteHint" data-testid="weekend.inviteGroup">
-          <OrgaContentRow
+        <OrgaGroup v-if="!retired" :note="copy.weekends.inviteHint" data-testid="weekend.inviteGroup">
+          <OrgaRow
             :to="`/orga/einladungen/neu?wochenende=${weekend.id}`"
             :title="copy.weekends.invite"
             data-testid="weekend.invite"
           >
             <template #lead><UiIcon name="ticket" :size="18" /></template>
-          </OrgaContentRow>
-        </OrgaContentGroup>
+          </OrgaRow>
+        </OrgaGroup>
 
         <!-- Teilnehmerinnen -->
-        <OrgaContentGroup
+        <OrgaGroup
           :label="copy.weekends.attendees"
           :count="attendees?.length ?? undefined"
           :bare="attendees !== null && attendees.length === 0"
@@ -104,7 +104,7 @@ const unavailable = computed(() => store.weekendsStatus === 'ready' && !weekend.
           <p v-else-if="attendees.length === 0" class="text-caption text-ink-muted" data-testid="weekend.attendeesEmpty">
             {{ copy.weekends.attendeesEmpty }}
           </p>
-          <OrgaContentRow
+          <OrgaRow
             v-for="a in attendees ?? []"
             :key="a.memberId"
             :to="`/orga/mitglieder/${a.memberId}`"
@@ -116,13 +116,13 @@ const unavailable = computed(() => store.weekendsStatus === 'ready' && !weekend.
             <template #lead>
               <MemberAvatar :member-id="a.memberId" :name="a.name ?? '?'" :photo="a.avatarUrl ?? null" size="sm" aria-hidden="true" />
             </template>
-            {{ a.name ?? copy.unnamed }}
+            <span class="block truncate text-body" :class="a.name ? 'text-ink' : 'text-ink-muted'">{{ a.name ?? copy.unnamed }}</span>
             <template v-if="a.city" #sub>{{ a.city }}</template>
             <template v-if="!a.completed" #trail>
-              <OrgaContentBadge>{{ copy.incomplete }}</OrgaContentBadge>
+              <OrgaBadge>{{ copy.incomplete }}</OrgaBadge>
             </template>
-          </OrgaContentRow>
-        </OrgaContentGroup>
+          </OrgaRow>
+        </OrgaGroup>
 
         <!-- Beenden / wieder aktivieren: alone at the foot, plain in `error`, its sentence under it. -->
         <div class="mt-lg flex flex-col items-center gap-xs text-center">
@@ -142,9 +142,9 @@ const unavailable = computed(() => store.weekendsStatus === 'ready' && !weekend.
           </template>
         </div>
       </template>
-    </OrgaCoreScreen>
+    </OrgaScreen>
 
-    <OrgaContentConfirm
+    <OrgaConfirm
       :open="confirming"
       :title="copy.weekends.retireTitle(weekend?.title ?? '')"
       :text="copy.weekends.retireText"

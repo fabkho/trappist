@@ -89,7 +89,7 @@ watch(
         <ErrorBanner v-if="store.unblockError" data-testid="blocked.error">{{ store.unblockError }}</ErrorBanner>
         <UiListMotion tag="ul" class="blocked-list overflow-hidden rounded-md bg-fill edge-faint" :aria-label="copy.list.listLabel" data-testid="blocked.list">
           <li v-for="b in store.blocks" :key="b.memberId" class="blocked-item" data-testid="blocked.item" :data-member-id="b.memberId">
-            <div class="flex min-h-(--size-row-min) items-center gap-ms px-inset">
+            <div class="flex min-h-(--size-row) items-center gap-ms px-inset">
               <MemberAvatar :member-id="b.memberId" :name="b.name" :photo="b.avatarUrl" size="sm" />
               <span class="min-w-0 flex-1 truncate text-body text-ink" data-testid="blocked.name">{{ b.name }}</span>
               <UiButton

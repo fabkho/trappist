@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { moreCopy as copy, DRINK_LABELS, HOBBY_LABELS, READING_LANGUAGE_LABELS } from '~/copy/more'
+import { moreCopy as copy, READING_LANGUAGE_LABELS } from '~/copy/more'
+import { OTHER_LABEL } from '~/copy/options'
 import { checkMore } from '~/data/checks'
 import type { MoreValues } from '~/data/draft'
 import {
-  DRINKS,
   DRINKS_MAX,
   GOODREADS_LINK_MAX,
-  HOBBIES,
   HOBBIES_MAX,
   OTHER_MAX,
   READING_LANGUAGES,
@@ -15,6 +14,8 @@ import {
   type Hobby,
   type ReadingLanguage,
 } from '~/data/more'
+import { OTHER_KEY, type OptionKind } from '~/data/options'
+import { useOptionsStore } from '~/stores/options'
 import { useWizardStore } from '~/stores/wizard'
 import BookRowsInput from './BookRowsInput.vue'
 import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
@@ -24,7 +25,9 @@ import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
  * Serien & Filme, SuB-Leichen, Lesesprache, Drink der Wahl, Lieblings-Emojis,
  * Hobbys, and Instagram and Goodreads/READO, which only connected members see.
  * Every field may stay empty; "Überspringen" leaves it all as it is. Leaving
- * the step (either way) completes the profile in the wizard.
+ * the step (either way) completes the profile in the wizard. Drinks and hobbies
+ * are the Orga's lists (`useOptionsStore`, read fresh when the step opens); one
+ * the Orga removed that she still has stands after them, chosen.
  */
 const props = defineProps<{ mode: WizardMode }>()
 
@@ -33,6 +36,17 @@ const { errors, clear, take, add, any } = useWizardErrors()
 useStepRefusal(() => 'more', props.mode, errors)
 
 const form = reactive<MoreValues>(wizard.formValues('more', props.mode))
+
+const options = useOptionsStore()
+onMounted(() => void options.refresh())
+// What she had when the step opened decides which removed options still stand here.
+const had = { drink: [...form.drinks], hobby: [...form.hobbies] }
+const chipsOf = (kind: Exclude<OptionKind, 'genre'>) => [
+  ...options.choices(kind, had[kind]).map((o) => ({ key: o.key, label: o.label })),
+  { key: OTHER_KEY, label: OTHER_LABEL },
+]
+const drinkChips = computed(() => chipsOf('drink'))
+const hobbyChips = computed(() => chipsOf('hobby'))
 useLiveForm('more', props.mode, () => form)
 
 if (props.mode === 'wizard') {
@@ -160,13 +174,13 @@ defineExpose<StepHandle>({ save })
       <h2 id="wizard-more-drinks" class="eyebrow">{{ copy.drinks }}</h2>
       <div class="flex flex-wrap gap-sm" role="group" aria-labelledby="wizard-more-drinks" aria-describedby="wizard-more-drinks-hint">
         <UiPill
-          v-for="key in DRINKS"
-          :key="key"
-          :pressed="form.drinks.includes(key)"
-          :data-testid="`wizardMore.drink.${key}`"
-          @click="toggleDrink(key)"
+          v-for="chip in drinkChips"
+          :key="chip.key"
+          :pressed="form.drinks.includes(chip.key)"
+          :data-testid="`wizardMore.drink.${chip.key}`"
+          @click="toggleDrink(chip.key)"
         >
-          {{ DRINK_LABELS[key] }}
+          {{ chip.label }}
         </UiPill>
       </div>
       <p v-if="errors.drinks" id="wizard-more-drinks-hint" class="text-footnote text-error" role="alert">{{ errors.drinks }}</p>
@@ -213,13 +227,13 @@ defineExpose<StepHandle>({ save })
       <h2 id="wizard-more-hobbies" class="eyebrow">{{ copy.hobbies }}</h2>
       <div class="flex flex-wrap gap-sm" role="group" aria-labelledby="wizard-more-hobbies" aria-describedby="wizard-more-hobbies-hint">
         <UiPill
-          v-for="key in HOBBIES"
-          :key="key"
-          :pressed="form.hobbies.includes(key)"
-          :data-testid="`wizardMore.hobby.${key}`"
-          @click="toggleHobby(key)"
+          v-for="chip in hobbyChips"
+          :key="chip.key"
+          :pressed="form.hobbies.includes(chip.key)"
+          :data-testid="`wizardMore.hobby.${chip.key}`"
+          @click="toggleHobby(chip.key)"
         >
-          {{ HOBBY_LABELS[key] }}
+          {{ chip.label }}
         </UiPill>
       </div>
       <p v-if="errors.hobbies" id="wizard-more-hobbies-hint" class="text-footnote text-error" role="alert">{{ errors.hobbies }}</p>

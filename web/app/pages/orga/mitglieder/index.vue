@@ -66,7 +66,7 @@ const eyebrow = computed(() => (store.view === 'all' && !store.search.trim() && 
 
 <template>
   <div data-testid="orgaMembers.screen" :data-status="store.membersStatus" :data-view="store.view">
-    <OrgaCoreScreen :title="orga.members.title" back-to="/orga" :back-label="orga.back" :eyebrow="eyebrow">
+    <OrgaScreen :title="orga.members.title" back-to="/orga" :back-label="orga.back" :eyebrow="eyebrow">
       <div class="flex flex-col gap-ms">
         <label
           class="flex h-(--size-button-md) items-center gap-sm rounded-pill bg-fill-strong px-ms focus-within:outline-2 focus-within:outline-accent"
@@ -83,10 +83,10 @@ const eyebrow = computed(() => (store.view === 'all' && !store.search.trim() && 
             data-testid="orgaMembers.search"
           />
         </label>
-        <OrgaCoreSegments v-model="segment" :options="options" :label="orga.members.filtersLabel" testid="orgaMembers.filter" />
+        <OrgaSegments v-model="segment" :options="options" :label="orga.members.filtersLabel" testid="orgaMembers.filter" />
       </div>
 
-      <OrgaCoreState
+      <OrgaState
         v-if="store.membersStatus !== 'ready' && !store.members.length"
         :status="store.membersStatus"
         :error="store.membersError"
@@ -103,13 +103,13 @@ const eyebrow = computed(() => (store.view === 'all' && !store.search.trim() && 
         {{ emptyText }}
       </p>
 
-      <OrgaCoreGroup
+      <OrgaGroup
         v-else
         :label="label"
         :count="label ? store.members.length : undefined"
         data-testid="orgaMembers.list"
       >
-        <OrgaCoreRow
+        <OrgaRow
           v-for="m in store.members"
           :key="m.id"
           :to="`/orga/mitglieder/${m.id}`"
@@ -126,21 +126,21 @@ const eyebrow = computed(() => (store.view === 'all' && !store.search.trim() && 
           <template #sub>{{ m.city ?? (m.name ? m.email : orga.members.noName) }}</template>
           <template #trail>
             <span class="flex shrink-0 flex-col items-end gap-xxs">
-              <OrgaCoreBadge v-if="m.isHost" tone="accent" data-testid="orgaMembers.badgeHost">{{ orga.members.badges.host }}</OrgaCoreBadge>
-              <OrgaCoreBadge v-else-if="m.role === 'admin'" data-testid="orgaMembers.badgeAdmin">{{ orga.members.badges.admin }}</OrgaCoreBadge>
-              <OrgaCoreBadge v-if="m.hidden" data-testid="orgaMembers.badgeHidden">{{ orga.members.badges.hidden }}</OrgaCoreBadge>
-              <OrgaCoreBadge v-if="m.banned" tone="error" data-testid="orgaMembers.badgeBanned">{{ orga.members.badges.banned }}</OrgaCoreBadge>
-              <OrgaCoreBadge v-else-if="!m.completed && m.role !== 'admin'" data-testid="orgaMembers.badgeIncomplete">
+              <OrgaBadge v-if="m.isHost" tone="accent" data-testid="orgaMembers.badgeHost">{{ orga.members.badges.host }}</OrgaBadge>
+              <OrgaBadge v-else-if="m.role === 'admin'" data-testid="orgaMembers.badgeAdmin">{{ orga.members.badges.admin }}</OrgaBadge>
+              <OrgaBadge v-if="m.hidden" data-testid="orgaMembers.badgeHidden">{{ orga.members.badges.hidden }}</OrgaBadge>
+              <OrgaBadge v-if="m.banned" tone="error" data-testid="orgaMembers.badgeBanned">{{ orga.members.badges.banned }}</OrgaBadge>
+              <OrgaBadge v-else-if="!m.completed && m.role !== 'admin'" data-testid="orgaMembers.badgeIncomplete">
                 {{ orga.members.badges.incomplete }}
-              </OrgaCoreBadge>
+              </OrgaBadge>
             </span>
           </template>
-        </OrgaCoreRow>
-      </OrgaCoreGroup>
+        </OrgaRow>
+      </OrgaGroup>
 
       <UiButton v-if="store.view === 'neu'" tone="quiet" size="md" class="self-center" data-testid="orgaMembers.showAll" @click="setView('all')">
         {{ orga.members.filters.all }}
       </UiButton>
-    </OrgaCoreScreen>
+    </OrgaScreen>
   </div>
 </template>

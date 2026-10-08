@@ -19,7 +19,7 @@ export type InboxConversation = {
   name: string
   /** She is the host (Gastgeberin); the conversation may have no connection behind it. */
   isHost: boolean
-  /** Public URL of her photo, versioned; null → `initialsAvatar(memberId, name)` (a neutral one when departed). */
+  /** Public URL of her photo, versioned; null → `initialsAvatar(name)` (a neutral one when departed). */
   avatarUrl: string | null
   /**
    * She deleted her account (#21): the conversation stays, read-only, her

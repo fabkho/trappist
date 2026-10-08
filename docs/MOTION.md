@@ -101,10 +101,14 @@ the map read its durations that way until step 3 (`web/tests/motion.test.ts`, `u
 - **Dialog.** The confirmations at the foot of the screen (Blockieren und Melden's actions, the
   Orga's ban and its confirmations, `UiConfirm`) rise and leave like a sheet, over their scrim.
 - **Overlay.** A photo opened in the chat fades in over `standard` and out over `exit`.
-- **Sheet on the keyboard.** A sheet whose field has the iOS keyboard rides up on it over
-  `keyboard` with the `keyboard` curve, and its focused field scrolls into view (`UiSheet`,
-  `useKeyboardViewport`). The chat's composer will ride the keyboard the same way when the chat
-  is rebuilt (step 4); today the chat screen is sized to the visual viewport and follows it at once.
+- **Sheet on the keyboard.** A sheet, a dialog (`UiConfirm`) or the search palette whose field has
+  the iOS keyboard rides up on it over `keyboard` with the `keyboard` curve, and its focused field
+  scrolls into view (`useKeyboardViewport`). The page under it holds still: iOS's own pan to the
+  field is stopped (`pin`, layer README, The keyboard), so nothing jumps when the keyboard comes or
+  goes. On Android the page itself shrinks to the keyboard (`interactive-widget=resizes-content`)
+  and nothing is animated by us. The chat screen's bottom stands on the keyboard and follows it at
+  once (the thread keeps its newest message in view); it moves with the keyboard only, never with
+  a scroll.
 - **Reveal.** Something that was not there until it had something to say opens its room and fades
   in over `standard`, so what sits under it glides down instead of jumping; it closes over `exit`
   (`UiReveal`; „Von dir angefragt“ unfolding in Friends, step 4). Clipped only while it moves.
@@ -115,6 +119,10 @@ the map read its durations that way until step 3 (`web/tests/motion.test.ts`, `u
   Interruptible: an item reverses from the height it has.
 - **A message arrives.** A new message in the chat rises `sm` and fades in over `standard`; her
   own also grows from 0.96, out of the corner it comes from.
+- **Reactions.** The reaction bar over a bubble rises `xs` and grows from 0.92 out of its side over
+  `standard`, and leaves over `exit` (shrinking a little, fading). A reaction pill on a bubble's corner
+  grows in from 0.6 over `standard` and shrinks away over `exit`. Nothing else in the thread moves for
+  either. Reduce Motion: they are simply there.
 - **Arrive.** What takes a placeholder's place once its data has come fades in and rises the last
   `xs` over `standard` (`arrive`, `useArrival`).
 - **Loading.** Where a screen stands in its final shape while it loads, its placeholders breathe
@@ -130,9 +138,20 @@ the map read its durations that way until step 3 (`web/tests/motion.test.ts`, `u
 - **Search palette.** The book search's palette (Libellus' search palette, without its morph out of
   the tab bar) rises `lg` and fades in over `sheet` with its veil, leaves over `sheetExit`, rides on
   the keyboard over `keyboard` and follows a drag down 1:1.
+- **A book onto the shelf.** On Mein Profil a „+“ on her shelf opens the book search right there; the
+  book she picks takes its place on the shelf at once. The suggestion's cover flies from its row in the
+  leaving palette into that place over `sheet` on the `sheet` curve (a copy of it, above the palette and
+  its veil, growing from the row's size to the shelf's), while the places after it on that shelf (the
+  „+“) move aside over `standard`. Once it has landed, the place under it — its title, its label, the cover's
+  light — fades in over `standard`, and the copy goes. A title taken as typed has no cover to fly: its
+  place arrives instead (fades in and rises `xs` over `standard`). Our server's copy of the cover replaces
+  the suggestion's a moment later, loaded before it is shown, so the swap goes unseen
+  (`components/profile/shelfFlight.ts`).
 - **Tab bar away.** The floating tab bar slides away while the member reads down and comes back on
   a short scroll up, at the top and at the end of the page: away over `exit`, back over `standard`
-  (`UiTabBar`, `useHideOnScroll`; the shell takes it in step 4).
+  (`UiTabBar`, `useHideOnScroll`; the shell takes it in step 4). It only makes way where there is
+  something to read for it: a page that scrolls less than `MIN_END_PX` (640, about one screen of
+  the phone) past the fold keeps it, however far down she is.
 - **Camera.** The map's camera flies over `gentle` on the `gentle` curve: a cluster tapped opens
   into its faces, Zu meinem Ort, the room the chrome leaves changing.
 - **Hover.** With a mouse (only where the device hovers), rows take the `fill`, pills deepen by it.
@@ -204,7 +223,8 @@ does not silence them.
 lists, a Reveal and a pushed screen appear and disappear in place, the caret stops blinking and
 her face stops breathing. Nothing depends on an animation finishing. The motions played with the
 Web Animations API, which the CSS rule does not touch, cross-fade in place instead: the member
-sheet's arrival (over `standard`), a face arriving on the map, and Funkeln (see above). The map's
+sheet's arrival (over `standard`), a face arriving on the map, Funkeln (see above), and a book onto the
+shelf (its place fades in where it is; nothing flies or moves aside). The map's
 camera flies over `standard` instead of `gentle`, without the drop's stagger; a face does not pop.
 The tab bar away does not hide at all: a bar that pops in and out in place is more motion than one
 that stays. The push is not played at all (the page simply changes). The loading wave stands still.

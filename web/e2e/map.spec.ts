@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
+import { ownPin } from './support/karte'
 import { emailCooldown, mailCount, readMailedCode, sleep, TEST_DOMAIN } from '../tests/support/stack'
 
 /**
@@ -22,11 +23,11 @@ const SESSION = join(tmpdir(), `trappist-map-e2e-${TEST_DOMAIN}.json`)
 
 /** de000000-0000-4000-8000-0000000000NN, the seed's ids (01 is the dev account). */
 const seedId = (n: number) => `de000000-0000-4000-8000-${String(n).padStart(12, '0')}`
-const LENA = { id: seedId(5), label: 'Lena Schmidt, München' }
-const IDA = { id: seedId(13), label: 'Ida Lehmann, Nürnberg' }
-const HELENA = { id: seedId(11), label: 'Helena Richter, Heidelberg' }
-const KATHARINA = { id: seedId(8), label: 'Katharina Fischer, Dresden' }
-const PAULA = { id: seedId(10), label: 'Paula Neumann, Bremen' }
+const LENA = { id: seedId(5), label: 'Lena Schmidt, München', at: [11.58, 48.14] }
+const IDA = { id: seedId(13), label: 'Ida Lehmann, Nürnberg', at: [11.08, 49.45] }
+const HELENA = { id: seedId(11), label: 'Helena Richter, Heidelberg', at: [8.69, 49.4] }
+const KATHARINA = { id: seedId(8), label: 'Katharina Fischer, Dresden', at: [13.74, 51.05] }
+const PAULA = { id: seedId(10), label: 'Paula Neumann, Bremen', at: [8.81, 53.08] }
 
 /**
  * Signs the dev account in through the form. Another checkout, or the sheet suite running in
@@ -72,11 +73,20 @@ async function stubTiles(page: Page) {
   })
 }
 
+/** Dev builds put the map on the window, for the flows that need to move the camera. */
+type TrappistWindow = {
+  __trappistMap: {
+    jumpTo(options: { center: number[]; zoom: number }): void
+    getZoom(): number
+    getCenter(): { lng: number; lat: number }
+  }
+}
+
 const marker = (page: Page, label: string) => page.getByRole('button', { name: label, exact: true })
 
 async function openKarte(page: Page) {
   await page.goto('/karte')
-  await expect(page.getByTestId('karte.markerMe')).toBeVisible()
+  await expect(ownPin(page)).toBeVisible()
 }
 
 test.describe('Karte', () => {
@@ -103,14 +113,21 @@ test.describe('Karte', () => {
     await expect(page.getByTestId('karte.canvas')).toHaveClass(/opacity-100/)
     await expect(page.getByTestId('karte.canvas').locator('canvas')).toBeVisible()
 
-    const own = page.getByTestId('karte.markerMe')
-    await expect(own).toHaveCount(1)
-    await expect(own).toHaveAccessibleName('Dev Testerin, Leipzig')
-    await expect(own).toHaveAttribute('data-member-id', seedId(1))
+    // Her own face folds like everyone else's, and so do the others': what stands apart at the opening
+    // view depends on who else the shared stack holds. At the deepest zoom nothing folds, so there every
+    // face is its own button, named "Name, Stadt".
+    await expect(ownPin(page)).toHaveCount(1)
     for (const member of [LENA, IDA, HELENA, KATHARINA, PAULA]) {
+      await page.evaluate((at) => (window as unknown as TrappistWindow).__trappistMap.jumpTo({ center: at, zoom: 13 }), member.at)
       await expect(marker(page, member.label)).toBeVisible()
       await expect(marker(page, member.label)).toHaveAttribute('data-member-id', member.id)
     }
+
+    // "Zu meinem Ort": the camera comes in on her city, where her face stands on its own, named as before.
+    await page.getByTestId('karte.locate').click()
+    const own = page.getByTestId('karte.markerMe')
+    await expect(own).toHaveAccessibleName('Dev Testerin, Leipzig')
+    await expect(own).toHaveAttribute('data-member-id', seedId(1))
 
     // The map's licence: OpenStreetMap, OpenFreeMap and OpenMapTiles are named and linked.
     const attribution = page.getByTestId('karte.attribution')
@@ -121,6 +138,39 @@ test.describe('Karte', () => {
     )
     await expect(attribution.getByRole('link', { name: 'OpenFreeMap' })).toBeVisible()
     await expect(attribution.getByRole('link', { name: '© OpenMapTiles' })).toBeVisible()
+  })
+
+  // Karte stays in memory (definePageMeta keepalive): the same map, at the same place, without a reload.
+  test('going to Friends and back keeps the same map, at the same place and zoom', async ({ page }) => {
+    await openKarte(page)
+    const canvas = page.getByTestId('karte.canvas')
+    await expect(canvas).toHaveClass(/opacity-100/)
+    const instance = await canvas.getAttribute('data-map-instance')
+    expect(instance).toBeTruthy()
+    await page.evaluate(() => (window as unknown as TrappistWindow).__trappistMap.jumpTo({ center: [11.1, 49.4], zoom: 8.5 }))
+    const camera = () =>
+      page.evaluate(() => {
+        const map = (window as unknown as TrappistWindow).__trappistMap
+        return { zoom: map.getZoom(), lng: map.getCenter().lng, lat: map.getCenter().lat }
+      })
+    const before = await camera()
+
+    await page.getByTestId('tabs.inbox').click()
+    await expect(page).toHaveURL(/\/friends$/)
+    await expect(canvas).toHaveCount(0)
+    await page.getByTestId('tabs.karte').click()
+    await expect(page).toHaveURL(/\/karte$/)
+
+    await expect(canvas).toBeVisible()
+    await expect(canvas).toHaveAttribute('data-map-instance', instance!)
+    await expect(canvas).toHaveClass(/opacity-100/)
+    const after = await camera()
+    expect(after.zoom).toBeCloseTo(before.zoom, 3)
+    expect(after.lng).toBeCloseTo(before.lng, 3)
+    expect(after.lat).toBeCloseTo(before.lat, 3)
+    // The chips and the faces are there at once.
+    await expect(page.getByTestId('karte.filterAll')).toHaveAttribute('aria-pressed', 'true')
+    await expect(ownPin(page)).toHaveCount(1)
   })
 
   test('narrows the map to one weekend, and keeps the choice across tabs and a reload', async ({ page }) => {
@@ -140,17 +190,17 @@ test.describe('Karte', () => {
     await expect(marker(page, LENA.label)).toBeVisible()
     for (const member of [IDA, HELENA, KATHARINA, PAULA]) await expect(marker(page, member.label)).toHaveCount(0)
     // Her own face stays, even under a weekend she did not go to.
-    await expect(page.getByTestId('karte.markerMe')).toBeVisible()
+    await expect(ownPin(page)).toBeVisible()
 
     await page.getByTestId('tabs.inbox').click()
     await expect(page).toHaveURL(/\/friends$/)
     await page.getByTestId('tabs.karte').click()
-    await expect(page.getByTestId('karte.markerMe')).toBeVisible()
+    await expect(ownPin(page)).toBeVisible()
     await expect(chips.filter({ hasText: 'Wintermärchen im Allgäu' })).toHaveAttribute('aria-pressed', 'true')
     await expect(marker(page, IDA.label)).toHaveCount(0)
 
     await page.reload()
-    await expect(page.getByTestId('karte.markerMe')).toBeVisible()
+    await expect(ownPin(page)).toBeVisible()
     await expect(chips.filter({ hasText: 'Wintermärchen im Allgäu' })).toHaveAttribute('aria-pressed', 'true')
     await expect(marker(page, LENA.label)).toBeVisible()
     await expect(marker(page, IDA.label)).toHaveCount(0)

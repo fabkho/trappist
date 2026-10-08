@@ -18,7 +18,7 @@ const route = useRoute()
 const router = useRouter()
 
 const band = ref<HTMLElement | null>(null)
-const canvas = ref<{ locate: () => void; centre: () => void } | null>(null)
+const canvas = ref<{ locate: () => void; centre: () => void; resize: () => void } | null>(null)
 /** The map could not be drawn: its code did not load (`load`, retried with the banner) or no WebGL. */
 const broken = ref<'load' | 'webgl' | null>(null)
 const unavailable = computed(() => broken.value === 'webgl')
@@ -40,27 +40,76 @@ function measure() {
 // faces first), so nobody else's map ever flashes up.
 const opened = ref(false)
 
-let observer: ResizeObserver | undefined
-onMounted(async () => {
+// Karte stays in memory across tab switches (`definePageMeta({ keepalive: true })` on the page): the
+// map, its tiles, its camera and its faces are the same ones when she comes back. While the page is
+// away its DOM is detached, where every measurement reads zero, so nothing here may measure or load
+// until it is activated again.
+let active = true
+let entered = false
+
+function onResize() {
+  if (active) measure()
+}
+
+/** Opens the map for the signed-in member: first visit and every return alike. */
+async function enter() {
   measure()
-  observer = new ResizeObserver(measure)
+  const id = profile.profile?.id
+  if (!id) return
+  const pending = store.open(id)
+  opened.value = true
+  await pending
+}
+
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  observer = new ResizeObserver(onResize)
   if (band.value) observer.observe(band.value)
   if (bottom.value) observer.observe(bottom.value)
-  window.addEventListener('resize', measure)
-  window.addEventListener('online', retry)
-  const id = profile.profile?.id
-  if (id) {
-    const pending = store.open(id)
-    opened.value = true
-    await pending
-  }
+  window.addEventListener('resize', onResize)
+  window.addEventListener('online', onOnline)
+  void enter()
 })
+
+onActivated(() => {
+  active = true
+  // The first activation is the mount's own, which has just entered.
+  if (!entered) {
+    entered = true
+    return
+  }
+  // The container may have another size than when she left (a rotation, the keyboard, the browser's
+  // toolbars); the map reads it again, the chrome is measured again, and the members refresh quietly.
+  nextTick(() => {
+    measure()
+    canvas.value?.resize()
+  })
+  void enter()
+})
+
+onDeactivated(() => {
+  active = false
+})
+
+// The member changed under a kept map (sign-out, another member signing in): it must not outlive her.
+// The canvas goes at once; the next visit opens a fresh one (`enter`).
+watch(
+  () => profile.profile?.id,
+  (id, previous) => {
+    if (previous && id !== previous) opened.value = false
+  },
+)
 
 onBeforeUnmount(() => {
   observer?.disconnect()
-  window.removeEventListener('resize', measure)
-  window.removeEventListener('online', retry)
+  window.removeEventListener('resize', onResize)
+  window.removeEventListener('online', onOnline)
 })
+
+/** Coming back online reloads the members, for the map on screen only. */
+function onOnline() {
+  if (active) retry()
+}
 
 function retry() {
   if (broken.value === 'load') {

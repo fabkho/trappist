@@ -393,6 +393,13 @@ deno_version = 2
 [functions.push]
 verify_jwt = false
 
+# Removes chat pictures whose message is gone (supabase/functions/chat-media-sweep). Called by the
+# database (pg_net: triggers on messages, the hourly pg_cron job sweep-chat-media), never by a
+# member: no JWT, the function checks the shared secret in `x-sweep-secret` instead (Vault's
+# chat_media_sweep_secret = the function's CHAT_MEDIA_SWEEP_SECRET).
+[functions.chat-media-sweep]
+verify_jwt = false
+
 # The chat's GIF picker (search, previews, copying a chosen GIF into chat-media).
 # Called by members from the app: the gateway verifies their JWT, the function
 # asks gifs_allowed() with it. Needs GIPHY_API_KEY (README "Production: enabling GIFs").

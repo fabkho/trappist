@@ -5,6 +5,10 @@ The **web app is the reference** (SPEC.md §2). This file, together with the Pla
 adds or changes a screen updates its entry here — describe behavior, not Vue code, so a port does
 not have to read `.vue` files to know what a screen does.
 
+The app is a PWA (SPEC.md §2): the web is what members have, and the SwiftUI scaffold for a later port
+is parked in `ios/` (M7). The `iOS` and `Android` boxes in the entries below stay unchecked until such a
+port is actually built.
+
 Rules for a port, if one happens:
 - Match the web behavior exactly. No extra features, no redesign. Native idioms are allowed where the
   platform demands them (navigation stack, sheets, haptics), and noted in the entry.
@@ -156,7 +160,9 @@ Actions → result:
   and an accent dot under the icon, the rest `inkFaint`; the bar stays where it is. The tab already showing, tapped
   again → its page scrolls back to the top
 - reading down → the bar slides away (`exit`); a short scroll up, the top or the end of the page bring it back
-  (`standard`); never while a sheet or dialog is open, never with Reduce Motion, never once focus is in it
+  (`standard`); never on a page that scrolls less than `MIN_END_PX` (640, about one screen) past the fold —
+  there is almost nothing below to read, so it stays; never while a sheet or dialog is open, never with Reduce
+  Motion, never once focus is in it
 - a screen pushed from another (down its path: Einstellungen, Profil bearbeiten, the chat from Friends, the Orga's
   screens; Konto löschen and Rechtliches count as under Einstellungen) → it fades in and rises 16 over `standard` while
   the one left fades out; Back (up the path) fades it out and sinks it over `exit`; the pill stays (docs/MOTION.md,
@@ -204,13 +210,14 @@ Layout, top to bottom:
   "OpenFreeMap · © OpenMapTiles · © OpenStreetMap" (links, `meta` size in `inkMuted` on a small `surface` pill), all
   clear of the safe area. No avatar over the map: Profil is a tab
 Map style (`assets/map/style.json`, derived from OpenFreeMap's Positron): land `surface`, water and rivers
-`mapWater`, state borders `outline` at 50 %, country borders `outline`, roads only from zoom 9 (motorways and
-main roads `surfaceHigh`, minor roads from 12 `surfaceContainer`), place names (cities from 4, towns from 7,
-villages from 10) in Geist, `inkMuted` with a `surface` halo, German names where OSM has them. No POIs, no
-icons, no buildings, no country names, no water names. Colours are design-token names in the file and become the
-tokens' values at runtime (the theme's: Papier or Blau, read when the map is made, and set again paint property
-by paint property when the theme changes under a map on screen, `themedPaint`); the label fonts are the app's
-own Geist files (MapLibre `font-faces`).
+`mapWater`, state borders `hairline`, country borders `hairlineStrong`, roads only from zoom 9 (motorways and
+main roads `mapRoadMajor`, minor roads from 12 `mapRoad`; both opaque tokens, a translucent road would darken
+where tiles overlap), place names (cities from 4, towns from 7, villages from 10) in Geist, `inkFaint` with a
+`surface` halo, German names where OSM has them. No POIs, no icons, no buildings, no country names, no water
+names. The map is quiet on purpose, the faces are the content. Colours are design-token names in the file and
+become the tokens' values at runtime (the theme's: Papier or Blau, read when the map is made, and set again
+paint property by paint property when the theme changes under a map on screen, `themedPaint`); the label
+fonts are the app's own Geist files (MapLibre `font-faces`).
 A place name never lies under a face or a cluster, not even in part: where it would, it is left out, and it comes
 back as soon as the face has moved away (another zoom folds the faces differently, the filter takes it off). On web
 every marker also stands on the map as an invisible 48 px obstacle (a GeoJSON point under a transparent icon in a
@@ -218,14 +225,24 @@ symbol layer above the place names, `icon-allow-overlap` true, `icon-ignore-plac
 faces are refolded or filtered, `components/map/obstacles.ts`), so MapLibre's own label placement makes way. Nor
 does a name lie under the floating chips: the strip they take at the top is
 covered by a grid of the same obstacles, carried back under it on every frame the map moves
+Stays in memory: Karte is a kept-alive page (`definePageMeta({ keepalive: true })`, Nuxt's per-route `<KeepAlive>`),
+so a tab switch and back shows the very same map at once: the MapLibre instance, its tiles, its camera and its
+faces are not made again (`data-map-instance` on `karte.canvas` is the number of the map this page load made, and
+stays the same). While the page is away (`onDeactivated`) nothing measures or loads; on return (`onActivated`) the
+chrome is measured again, the map reads its container's size (`resize()`), and the members refresh quietly, as on
+every visit. Another member than the one the map was made for (sign-out, another sign-in) never sees it: the canvas
+is dropped as soon as her profile changes and the next visit makes a new one. One map is kept at most.
 Camera: opens fitting Germany between the band and the controls above the tab bar (or where she left it this
 session); whatever floats over the map is kept clear of every camera move; bounds
 SW 1.5°E 43.5°N – NE 19.5°E 58.5°N; zoom 4.5–13; no rotation, no pitch; every move the app makes eases out over
 `gentle` on the `gentle` curve, Reduce Motion: `standard`; nothing bounces. The tiles fade in over `standard`
 Markers (DESIGN.md §6, MOTION.md):
 - a member: her photo or initials avatar, 40, with a 2pt `surfaceLowest` ring and the card shadow, in a 44 touch
-  target; her own face has the extra `accent` ring and is always drawn on top, never folded into a cluster
-- overlapping faces fold into a cluster: the same 40 circle on `accentSoft` with the count in `body` semibold.
+  target; her own face has the extra `accent` ring and is always drawn on top of what it overlaps
+- overlapping faces fold into a cluster: a 44 disc on `surfaceRaised` with the hairline edge and `shadow-raised`,
+  the count in `figures` (Geist Mono, tabular) `callout` medium in `ink`. Her own face folds like everyone
+  else's; a cluster she is part of carries the `accent` ring inside its disc (`data-me`, the hint "Du bist dabei.
+  Zum Vergrößern tippen.") and is drawn on top, so she still finds herself.
   Folding is recomputed each time the camera comes to rest: on screen, closest pair first, merged at their
   weighted centre, until no two circles are nearer than 64, the pin's 44 plus a 20 margin (`components/map/cluster.ts`); at zoom 13 nothing folds
 - faces that were not on the map a moment ago arrive with Drop (opacity 0→1, 12 down, the avatar spring, a named exception in docs/MOTION.md), staggered
@@ -236,7 +253,7 @@ Actions → result:
 - another member's face → the current route with `?mitglied=<her id>` (replace, no history entry); the tab
   layout's profile sheet answers it and removes the query on close
 - her own face → `/profil`
-- a cluster → the camera flies to its centre and to the first zoom where its members come apart (+½ level, at
+- a cluster (also the one her own face is in) → the camera flies to its centre and to the first zoom where its members come apart (+½ level, at
   least one level deeper, at most 13); they drop in there
 - a weekend chip → only members linked to that weekend, the host (Gastgeberin, `isHost`: she is at every weekend,
   picked or not) and her own face always; "Alle" → everybody. The choice
@@ -270,13 +287,13 @@ tippen."; the chips are toggle buttons (`aria-pressed`) in a group "Nach Wochene
 alert. The list alternative for screen readers: Friends → „Alle Mitglieder“ (DESIGN.md §10, see Friends)
 - the host's marker is announced "Nina Sommer, Gastgeberin, Kassel" (name, the role, the city; M5)
 IDs: `karte.canvas`, `karte.marker` (each other member, `data-member-id`), `karte.markerMe`, `karte.cluster`
-(`data-count`), `karte.filterAll`, `karte.filter` (each weekend, `data-weekend-id`), `karte.locate`,
+(`data-count`, `data-me` when her face is in it), `karte.filterAll`, `karte.filter` (each weekend, `data-weekend-id`), `karte.locate`,
 `karte.empty` (the card of the alone state; its `UiEmptyState` is `karte.alone`: `karte.alone.emptyTitle`, `karte.alone.empty`),
 `karte.error`, `karte.retry`, `karte.attribution`; locked: `locked.karte`, `locked.emptyTitle`, `locked.empty`, `locked.missing`,
 `locked.finish`
 Native note: MapLibre Native with the same style file (resolve the `@token` colours from the generated tokens,
 Geist as a bundled font); the markers are native views (SwiftUI annotations) clustered by the same rule.
-Flow: `web/e2e/map.spec.ts` (faces and attribution, the weekend filter, a face opens the sheet and a request goes out); locked: `web/e2e/shell.spec.ts`; clusters, the filter, the obstacles under the faces: `web/tests/map-helpers.test.ts`; a failed load, being alone: `web/tests/map-store.test.ts`
+Flow: `web/e2e/map.spec.ts` (faces and attribution, the same map after Friends and back, the weekend filter, a face opens the sheet and a request goes out); locked: `web/e2e/shell.spec.ts`; clusters, the filter, the obstacles under the faces: `web/tests/map-helpers.test.ts`; a failed load, being alone: `web/tests/map-store.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Profil-Sheet  (web: `components/member/MemberSheetHost.vue`, `MemberSheet.vue`, `stores/member.ts`, `copy/member.ts`)
@@ -308,8 +325,9 @@ content scroll; at `medium` a drag up lifts the sheet.
 Content, in order: the head and the body Mein Profil shows too (`ProfileHead`, `ProfileBody`; see there for the parts and
 their copy): her face (photo, or her initials in mono in a hairline ring on a solid fill, lifted like a cover), her name,
 one mono line "<AGE> · <CITY>", her emojis large, her words ("Über mich") in the serif italic; then the facts sheet
-(Liest, Trinkt, Hobbys, Dabei, Instagram, Goodreads), **„Was euch verbindet“** (below), one shelf "Ihre Bücher" (Top 3,
-then SuB), "Serien & Filme" as posters, "Nicht meins"; over it all the action footer. **Instagram and Goodreads only
+(Liest, Trinkt, Hobbys, Dabei, Instagram, Goodreads), **„Was euch verbindet“** (below), her books in three piles —
+"Top 3", "SuB-Leichen" (with "Gekauft, aber noch nicht gelesen."; left out when empty), "Nicht meins" — then "Serien &
+Filme" as posters; over it all the action footer. No "+" here. **Instagram and Goodreads only
 while the two are connected** (`member_handles`, an accepted connection and no block): for anybody else the rows are
 simply not there, the same as when she gave none. Never a phone number, e-mail or anything of her account:
 `getMemberProfile` does not return them. The ⋯ button in the head's top-right corner (`member.menu`, 44 pt, shown with
@@ -412,6 +430,16 @@ conversations, who she might like, and everybody as a list; and the dot on the t
 The chat itself is `/friends/<conversationId>` (its own entry). Layout C: Libellus' Home.
 States: locked · loading (skeleton: a card and three rows on the `wave`) · error · empty · content (any mix of
 incoming requests, requests she sent, conversations)
+Preload and stale-while-revalidate: Friends is read **before** she taps the tab. Once her profile is complete the tabs
+shell waits for an idle moment (`requestIdleCallback`, 2 s at most; a 500 ms timer where there is none, i.e. Safari) and
+then reads the inbox, „Vielleicht passt ihr zusammen“, what connects her with the first request, and — the one
+extra thread that is cheap — the newest conversation for the chat (its head, the newest page, the reactions, the
+companion's profile and `shared_with`; nothing is marked read). Opening the tab then shows the data at once; every
+later visit shows what the store holds and reads again quietly, updating in place. The skeleton shows only on a true
+first load: nothing yet (`idle`/`loading` with no row) because she was faster than the read, or the first read failed.
+A read that is already on its way is waited for, not started twice. An empty Friends that was read is the empty state,
+never the skeleton. The store belongs to one member: another member on the device starts from nothing. Live events
+(`applyEvent`) patch the preloaded store as before, so the unread tally and the tab dot stay right.
 Layout, top to bottom: the head (`bar-top`): the date in mono as an eyebrow ("Mittwoch · 7. Okt.", Berlin time) over
 the greeting in `title` ("Guten Morgen" before 11, "Guten Tag" before 18, "Guten Abend", "Gute Nacht" before 5, with
 her first name: "Guten Abend, Dev"); it changes with the clock while the screen is open. Then (content):
@@ -533,6 +561,9 @@ Purpose: one conversation between two connected members, live (#16, spec 4.4). O
 States: loading (the head's placeholder — her face, her name, the mono line, in the head's own boxes — and three
 bubble blocks, on the loading wave) · thread · unavailable · could not be loaded · offline (a line under
 the head, on top of any of them)
+Cached threads: a conversation the store holds (opened before this session, or the newest one, which Friends' preload
+warms: `chat.warm`) opens straight on `ready` with the head, her profile data and the last messages, and catches up
+quietly (`messagesSince`, the newest page, the reactions). The placeholder is only for a conversation that was never read.
 Frame: the thread fills the screen and scrolls under the chrome. At the top, round glass buttons (`UiRoundButton`)
 over a veil of the room colour under the status bar: back on the left (→ `/friends`, up to the parent, never back
 through history; "Zurück zu Friends") and the ⋯ on the right (block, report; not with a member who left). Once the
@@ -554,11 +585,39 @@ Thread:
 - Day separators before the first message of each calendar day (the device's): "Heute", "Gestern", the weekday within
   the last week ("Montag"), then the date ("4. März"), with the year once it is not this one ("24. Dezember 2025")
   (`components/chat/timeline.ts`: `dayLabel`, `timeline`). "Heute" becomes "Gestern" at midnight with the chat open.
-- Bubbles (Libellus' manner, layout C): mine `ink`/`onInk` on the right, hers `fillStrong`/`ink` on the left, `body`,
-  max 78 % wide, radius `lg` with a short (`sm`) corner on the speaker's side; pictures in the same frame (radius
-  `md`). The marks under a bubble (time, "Gelesen", "Wird gesendet …") are mono `meta`; day separators are mono eyebrows. A message right under one from the same
-  person sits closer (`xs`), otherwise `sm`. The time ("9:05", 24 h) under a bubble on a long press only (450 ms;
-  again hides it); always there for a screen reader.
+- Bubbles (direction B of the bubble sketch, layout C): mine `ink`/`onInk` on the right; hers a raised paper card on the
+  left (`surfaceRaised`, `edge` hairline, `shadowRaised`, `ink`); both `body`, max 78 % wide, radius `lg`. The corner
+  towards the speaker's side (bottom right mine, bottom left hers) is small (`tail`, 6) on the **last message of a
+  run** from the same person only (`ChatMessage` `endsRun`; the thread decides with `follows`, which a day
+  separator or a system line also ends); the earlier ones of a run keep all corners round, as in iMessage. Pictures
+  fill the same shape (see below). The marks under a bubble (time, "Gelesen", "Wird gesendet …") are mono `meta`; day separators are mono eyebrows. A message right under one from the same
+  person sits closer (`xs`), otherwise `sm` (runs are told apart by that spacing). The time ("9:05", 24 h) is always there for a screen reader; on
+  screen only on a long press (450 ms; again hides it) on a message still on its way (on a stored one the long press
+  opens the reaction bar, below).
+- Reactions (test round 2, owner's decision; `ChatMessage.vue`, `ChatReactionBar.vue`, `message_reactions`): six,
+  in this order: ❤️ 😂 😮 😢 🔥 📚. One per member and message: picking another replaces hers, picking the one she
+  has takes it back. On any stored message that is not a system line, hers or mine, while the conversation is not
+  read-only.
+  - Opening the bar: a long press on the bubble (450 ms; on a phone the bubble's text is not selectable, so no
+    callout gets in the way; a light haptic where the device has one), a right click with a mouse, the pill, or the
+    bubble's „Reagieren“ button — out of sight until it has the focus (VoiceOver, Switch Control, a keyboard), then a
+    small raised pill under the bubble over what is there. Chosen as the way without a long press (no double tap:
+    it would fight the page's zoom and text selection on iOS).
+  - The bar (label „Reaktion wählen“, a toolbar): a glass capsule (`glass`, `edge`, `shadowFloat`) over the bubble,
+    on its speaker's side, under it when the bubble is too near the top bar. Six 40 buttons, hers on `accentSoft`
+    ("Mit Herz reagieren" … "Herz zurücknehmen", `aria-pressed`); for a text message, after a hairline,
+    „Kopieren“ (the text to the clipboard; „Kopiert“ under the bubble for 1.5 s). One bar at a time; a tap
+    anywhere else only closes it (a catcher takes that tap), as do Escape and her scrolling the thread. Opened by
+    a button, the focus goes to hers (or the first), the arrows move along, and it comes back to the button.
+  - The pill: on the bubble's inner lower corner, hanging under it (`surfaceRaised`, `edge`, `shadowRaised`,
+    `reaction` 24 high), her emoji first, a `2` only when both chose the same. A button that opens the bar; its
+    label says whose: "Reaktionen: Herz von dir, Lachen von ihr" · "… Bücher von euch beiden". A bubble with a pill
+    keeps `ms` more room under it.
+  - Sending a reaction never waits: hers shows at once and is put back if the database refuses or the network
+    fails ("Deine Reaktion ist nicht angekommen. Bitte versuch es noch einmal." over the composer, where a picture's
+    error goes). Hers arrives at the other member live (`message.reaction`), without a reload; never a push, never
+    in Friends. Reactions are read with the thread and again after a gap in the channel.
+  - Motion: docs/MOTION.md, "Reactions".
 - System line (`systemText(key)`, today "Ihr seid jetzt verbunden."): centred `caption` in `inkFaint`, no bubble.
 - A shared number: the phone card (see Nummer teilen), on the sharer's side, 78 % wide.
 - Read: "Gelesen" (`caption`, `inkFaint`) under **my last message only**, once she has read it (`readAt`, live
@@ -584,9 +643,12 @@ offset of its strokes (optically centred). The thread keeps as much room under i
 composer is tall. Return sends on a desktop keyboard only (fine pointer that can hover; Shift+Return is a new line); on a
 phone Return is a new line and the button sends. Tapping send keeps the keyboard up. The unsent text stays per
 conversation for the session.
-Keyboard (iOS): the screen is laid on the visual viewport (`visualViewport` height and offset), so the composer sits
-right on the keyboard, the head stays at the top, and the thread keeps its newest message in view when the keyboard
-comes or goes. A native app does the same with its keyboard insets.
+Keyboard: the screen's bottom stands on the keyboard (iOS: the covered part of the window, `--keyboard-inset`;
+Android: the page itself shrinks, `interactive-widget=resizes-content`), so the composer sits right on the keyboard,
+the head stays at the top, and the thread keeps its newest message in view when the keyboard comes or goes. Only the
+keyboard moves the screen: the thread is the one thing that scrolls, the window never does (iOS's pan to the
+composer is stopped, the top bar and the composer take no drag), so the composer stays put while she scrolls. No
+zoom on focus (the field is 15 px; iOS would zoom under 16). A native app does the same with its keyboard insets.
 Sending never waits (optimistic, `stores/chat.ts`):
 - send → a `clientId` (`newClientId()`), the message in the chat's save queue (`data/saveQueue.ts`, kept in
   localStorage under the tab's own key `trappist.chatQueue.<her id>.<tab id>`), the bubble at once, a touch lighter (70 %); after 1.5 s still on its
@@ -655,8 +717,10 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   failed: the sentence in a banner and "Erneut laden"; at the foot of the sheet, always in view, the official "Powered by GIPHY" mark
   (`/powered-by-giphy.png`, alt "Powered by GIPHY"). A tap on a GIF ("Schicken") closes the sheet and sends it.
   Previews come through our function, never from GIPHY.
-- In the thread a picture is a rounded bubble (radius `bubble` with the speaker's tail corner; as wide as 20 rem
-  high would make it, at most 70 % of the screen) in its own aspect ratio, `object-cover`, `surfaceHigh` while it loads; mine on the right, hers on the left; label
+- In the thread a picture is the card's content (radius `lg`, the small `tail` corner on the last message of a run, as
+  a text; as wide as 20 rem high would make it, at most 70 % of the screen) in its own aspect ratio, `object-cover`,
+  `fill` while it loads; the image fills the whole shape: hers with the hairline drawn over the picture and
+  `shadowRaised`, mine without a frame; mine on the right, hers on the left; label
   "Dein Foto" / "Foto" / "Dein GIF" / "GIF". The image comes from a signed URL (15 minutes); one that fails reads
   "Bild gerade nicht verfügbar" and a tap tries again. A tap on a loaded one opens it full screen ("Groß ansehen").
 - Full screen (`ChatMediaViewer`): `ink` background over everything, the picture fitted (`object-contain`), a white
@@ -666,6 +730,8 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   is uploaded again on the tap).
 - Her account deleted: her pictures are removed; in their place "Foto entfernt" / "GIF entfernt" (`caption`,
   `inkFaint`, italic, hairline-bordered, on her side).
+- Behind it: a picture is removed from storage when its message goes (a deleted conversation, her deleted account)
+  and an upload that never got a message after 24 h (Edge Function `chat-media-sweep`, SPEC "Chat media").
 - Errors (`translateChatError`): "Das Bild konnte nicht gesendet werden. Bitte versuch es noch einmal." · "Das Bild
   ist nicht angekommen. Bitte versuch es noch einmal." · "Bitte schick ein Foto als JPEG, WebP oder PNG oder ein
   GIF." · "Das Bild ist zu groß. Es darf höchstens 2 MB haben." · "GIFs kannst du gerade nicht verschicken." ·
@@ -683,7 +749,9 @@ else in the bar), `chat.stage`, `chat.stageSkeleton` (the head's placeholder), `
 `chat.unavailable`, `chat.toInbox`, `chat.loadError`, `chat.reload`, `chat.thread`, `chat.older`, `chat.olderRetry`,
 `chat.day`, `chat.system`, `chat.message` (`data-mine`, `data-delivery` = `sent` | `sending` | `failed`, `data-kind`,
 `data-key` = client id, `data-departed`), `chat.departedName`, `chat.bubble`, `chat.time`, `chat.sending`,
-`chat.read`, `chat.retry`, `chat.failed`, `chat.actions`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
+`chat.read`, `chat.retry`, `chat.failed`, `chat.react` (the „Reagieren“ button, `aria-expanded`), `chat.reactions` (the
+pill, `data-emoji` = its emoji in order), `chat.reactionBar`, `chat.reactionPick` (`data-emoji`, `aria-pressed`),
+`chat.reactionCopy`, `chat.copied`, `chat.reactionCatcher`, `chat.actions`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
 `chat.readOnly`, `chat.phoneGone`; `chat.profile` carries `data-departed` when she left;
 photos and GIFs: `chat.photo`, `chat.photoInput`, `chat.gifButton`, `chat.mediaError`, `chat.media` (`data-media-kind`
 = `image` | `gif`, `data-loaded`), `chat.mediaImage`, `chat.mediaRemoved`, `chat.viewer`, `chat.viewerImage`,
@@ -691,11 +759,13 @@ photos and GIFs: `chat.photo`, `chat.photoInput`, `chat.gifButton`, `chat.mediaE
 `buecher` | `trending`, `aria-checked`), `chat.gifHeading` (only for a search),
 `chat.gifResults` (`data-status`),
 `chat.gif` (`data-id`), `chat.gifMore`, `chat.gifNone`, `chat.gifError`, `chat.gifRetry`, `chat.giphyMark`
-Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts: live send and read, a slow or failing server and
+Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts: live send and read, a reaction put, matched
+and taken back live, a slow or failing server and
 the retry, offline, a shared number), `web/e2e/chat-media.spec.ts` (a photo and a GIF on both sides, EXIF gone, full
-screen, the inbox line), `web/e2e/settings.spec.ts` (a member who left); two tabs of one member queueing offline:
+screen, the inbox line), the sweep: `supabase/tests/chat_media_sweep_test.sql`, `web/tests/chat-media-sweep.test.ts`, `web/e2e/settings.spec.ts` (a member who left); two tabs of one member queueing offline:
 `web/tests/queue-ownership.test.ts`; a conversation that is not hers, the refusal sentences:
-`web/tests/chat.test.ts`, `web/tests/chat-rules.test.ts`;
+`web/tests/chat.test.ts`, `web/tests/chat-rules.test.ts`; reactions: `web/tests/chat.test.ts`,
+`web/tests/realtime.test.ts`, `supabase/tests/message_reactions_test.sql`;
 helpers `web/tests/chat-timeline.test.ts`, `web/tests/chat-media.test.ts`, `web/tests/gifs.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -724,9 +794,9 @@ Actions → result:
   `clientId` through the same queue) and reaches her live. What is shared is the number as it is at that moment (a
   snapshot); changing it later shares the new one next time and leaves the old card.
 - Swipe down, the scrim, Esc, the system Back, "Abbrechen" → closes; nothing is shared.
-Card (docs/DESIGN.md §6, the one card in the thread): `surfaceLowest`, radius `lg`, the resting elevation, centred: a 44
-`accentSoft` circle with the phone icon, "Deine Nummer" (mine) / "Telefonnummer" (hers) in `caption`/`inkMuted`, the
-number in `body` semibold with tabular figures (selectable), a hairline, then two tertiary actions with icons:
+Card (docs/DESIGN.md §6, the one card in the thread): a raised paper card like hers in the thread (`surfaceRaised`,
+`edge` hairline, `shadowRaised`, radius `lg`, `md` padding; no small corner), centred: a 44 `fill` circle with the phone icon, "Deine Nummer" (mine) / "Telefonnummer" (hers) in `caption`/`inkMuted`, the
+number in `body` semibold with tabular figures (selectable), a hairline, then two tertiary actions (`body` medium, `accent`) with icons:
 "Kopieren" (the E.164 form to the clipboard; "Kopiert" with a check for 2 s; failing: "Kopieren hat nicht geklappt.
 Halte die Nummer gedrückt, um sie zu markieren.") and "Anrufen" (`tel:+49…`). In the inbox list it reads "Telefonnummer
 geteilt", never the number.
@@ -841,18 +911,31 @@ Content, in order (parts are left out when there is nothing in them):
   "<name> · READO" when a READO link or a Goodreads vanity URL names her, else "Goodreads" / "READO"; a Goodreads
   `/user/show/<id>` URL names nobody readably). No line about who sees the handles (the owner's test round 2): the
   form says it.
-- "Deine Bücher": one horizontal shelf of covers (`coverLg`, the stored cover or the generated cloth): her Top 3 first,
-  each with its title (serif, two lines at most) and "Top 3" under it, then — while she has fewer than three — a dashed
-  "+" slot as tall as a cover (→ `/profil/bearbeiten/top`, "Top 3 ergänzen"), then her SuB-Leichen, each labelled
-  "SuB". Shown on her own profile even when empty (the "+" slot). The covers are the database's: after a save the
-  shelf shows the list as stored (`setBooks`/`saveMore` answer with it), a picked cover as soon as our server has
-  kept it (until then the suggestion's cover where the palette had loaded it).
-- "Serien & Filme": a shelf of posters (`coverMd`, the stored poster or the cloth), the title under each.
-- "Nicht meins": rows, the cover small and withdrawn (greyed), the title in the serif (`inkMuted`), the author under it.
+- Her books in three piles, each its own part under its own eyebrow (the owner's test round 2: Top 3 and SuB in one
+  row made no sense):
+  - "Top 3": a horizontal shelf of covers (`coverLg`, the stored cover or the generated cloth), each with its title
+    under it (serif, two lines at most), then — while she has fewer than three — a dashed "+" slot as tall as a cover
+    ("Top 3 ergänzen"). Shown on her own profile even when empty (the "+" slot).
+  - "SuB-Leichen", under the heading "Gekauft, aber noch nicht gelesen." (`caption`, `inkFaint`; the owner asked what
+    a SuB is): the same shelf, then — on Mein Profil, while she has fewer than three — its own "+" slot ("SuB-Leiche
+    ergänzen"). Empty: on Mein Profil only the "+" slot and the line; anywhere else left out.
+  - "Nicht meins": rows, the cover small and withdrawn (greyed), the title in the serif (`inkMuted`), the author under
+    it (unchanged: rows suit books she would not shelve).
+  No label under a cover any more ("Top 3" / "SuB"): the headings say it. A complete profile's "+" opens the book
+  search palette right here ("Buch <n> suchen", see "Buchsuche"; pressed, the slot scales to 0.97): the book picked
+  (or a title as typed) joins that list in its first free place at once — `addBook` in the wizard store, the same
+  write as Profil bearbeiten's (`submitEdit`: the whole Top 3, or the whole "Mehr über dich" as stored plus the
+  book), so a refusal puts the shelf back and shows the banner below, and offline shows the saving line. The
+  suggestion's cover flies from the palette into its place on that shelf (docs/MOTION.md, "A book onto the shelf").
+  An incomplete profile's "+" (Top 3 only) leads to `/profil/bearbeiten/top` (and so to the wizard). The covers are
+  the database's: after a save the shelf shows the list as stored (`setBooks`/`saveMore` answer with it), a picked
+  cover as soon as our server has kept it (until then the suggestion's cover where the palette had loaded it).
+- "Serien & Filme" (after the books): a shelf of posters (`coverMd`, the stored poster or the cloth), the title under each.
 - Konto (eyebrow, then one group of rows): "Bearbeiten" (pencil, chevron; complete members only) → `/profil/bearbeiten`;
-  "Einstellungen" (gear, chevron) → `/profil/einstellungen`; "Blaues Theme" (drop, a switch row): on is the Blau theme,
-  off is Papier (the default). The theme is a setting of this device (local storage `bookretreats.theme`, never the
-  database, kept through sign-out), switches at once without a reload, and is on the page before the first paint on
+  "Einstellungen" (gear, chevron) → `/profil/einstellungen`; "Papier-Theme" (drop, a switch row): on is Papier,
+  Libellus' light room; off is Blau, Bookretreats' own colours and the default. The theme is a setting of this
+  device (local storage `bookretreats.theme`, never the database, kept through sign-out), switches at once without
+  a reload, and is on the page before the first paint on
   the next start. Only colours change, never layout.
 Edge cases: no name yet → "Dein Name fehlt noch"; no photo → initials; profile fails to load → "Dein Profil konnte nicht geladen
 werden. Bitte versuch es noch einmal." with "Erneut laden"
@@ -865,12 +948,17 @@ IDs: `profile.head`, `profile.name`, `profile.meta`, `profile.photo`, `profile.i
 `profile.about`, `profile.hidden`, `profile.unfinished`, `profile.finish`, `profile.facts`, `profile.genres` (Liest),
 `profile.genre` (each genre), `profile.readingLanguage`, `profile.drinks`, `profile.drink`, `profile.hobbies`,
 `profile.hobby`, `profile.weekends` (Dabei), `profile.weekendsHost` (the host's line), `profile.instagram`,
-`profile.goodreads` (a link when it is one), `profile.books` (the shelf), `profile.top` (each Top 3 book), `profile.addTop`,
+`profile.goodreads` (a link when it is one), `profile.books` (the Top 3 part), `profile.topShelf`, `profile.subs` (the SuB-Leichen part),
+`profile.subHint`, `profile.subShelf` (on the shelves each place carries `data-shelf`: `top-<title>`, `add-top`,
+`sub-<title>`, `add-sub`), `profile.top` (each Top 3 book),
+`profile.addTop`, `profile.addSub`, the palette's `profile.addBookPalette`, `profile.addBookQuery`,
+`profile.addBookSuggestion`, `profile.addBookTyped` (and the rest as in "Buchsuche"), `profile.addFlight` (the cover
+in the air),
 `profile.sub` (each SuB book), `profile.screens`, `profile.screen` (each title), `profile.hate`, `profile.edit`,
 `profile.settings`, `profile.theme` (the switch row, `role=switch`, `aria-checked`), `profile.error`, `profile.retry`,
 `profile.refusal` (the block), `profile.refusalSentence`, `profile.refusalGo`, `profile.refusalDismiss`, `profile.saving`.
 `profile.weekendCount` is gone (no counts).
-Flow: `web/e2e/shell.spec.ts`, `web/e2e/wizard.spec.ts` (what the wizard saved), `web/e2e/edit-optimistic.spec.ts`, `web/e2e/host.spec.ts`, `web/e2e/hidden.spec.ts`; "Mehr über dich" and its checks: `web/tests/more.test.ts`, `web/tests/profile.test.ts`; a refused edit: `web/tests/save-queue.test.ts`
+Flow: `web/e2e/shell.spec.ts`, `web/e2e/wizard.spec.ts` (what the wizard saved), `web/e2e/edit-optimistic.spec.ts`, `web/e2e/book-search.spec.ts` (a book added on the shelf), `web/tests/wizard-store.test.ts` (`addBook`, the covers after a save), `web/e2e/host.spec.ts`, `web/e2e/hidden.spec.ts`; "Mehr über dich" and its checks: `web/tests/more.test.ts`, `web/tests/profile.test.ts`; a refused edit: `web/tests/save-queue.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Einstellungen  (web: `app/pages/profil/einstellungen/index.vue`, `components/settings/*`, `stores/settings.ts`, `copy/settings.ts`)
@@ -955,6 +1043,9 @@ session ends, the profile store is emptied → `/sign-in`. Signed out anywhere e
 (expired token, another tab) → `/sign-in` as well.
 At the foot, alone, in `error` (docs/DESIGN.md §6): a group of one row "Konto löschen" (trash, chevron), under it
 "Dein Profil und alles, was dazugehört, wird endgültig gelöscht." → `/profil/konto-loeschen`.
+Under that, centred, one quiet 44-high line (`caption`, `inkFaint`, mono figures): "Version 1.2.0 · **Was ist neu**" ("Was ist neu"
+in `accentInk`; the version is `version.txt`'s, embedded at build time) → the **Was ist neu** sheet (below). No line when the build has
+no version (a checkout without `version.txt`).
 IDs: `settings.back`, `settings.title`, `settings.notifications` (`data-status` = `idle` | `loading` | `ready` | `error`), `settings.push`
 (`data-state` = `loading` | `install` | `unsupported` | `off` | `blocked` | `on`), `settings.pushLine`, `settings.pushHow`,
 `settings.pushEnable` ("An" of the radio), `settings.pushDisable` ("Aus"), `settings.pushChoice` (the radio), `settings.pushError`,
@@ -963,12 +1054,35 @@ IDs: `settings.back`, `settings.title`, `settings.notifications` (`data-status` 
 `settings.inSuggestions` (the switch row), `settings.inSuggestionsError`, `settings.inSuggestionsNote`, `settings.visibility` (the group),
 `settings.visible` (the switch), `settings.visibleError`, `settings.visibleNote`, `settings.email`, `settings.editProfile`,
 `settings.blocked`, `settings.export`, `settings.exportLine`, `settings.privacy`, `settings.terms`,
-`settings.imprint`, `settings.signOut`, `settings.deleteAccount`
-Flow: `web/e2e/settings.spec.ts` (switches persist, „In Vorschlägen erscheinen“ too, the export file), `web/e2e/hidden.spec.ts` (an admin hides and
+`settings.imprint`, `settings.signOut`, `settings.deleteAccount`, `settings.whatsNew` (the version line)
+Flow: `web/e2e/settings.spec.ts` (switches persist, „In Vorschlägen erscheinen“ too, the version line and its sheet, the export file), `web/e2e/hidden.spec.ts` (an admin hides and
 shows herself, it persists across a reload, a member's map and sheet follow), `web/e2e/shell.spec.ts` (sign-out),
 `web/e2e/push.spec.ts` (on this device and off again); a refused switch (notifications, Sichtbarkeit, Vorschläge):
 `web/tests/settings-store.test.ts`; no switch for a member: `web/tests/hidden.test.ts`; the device row in every state, sign-out deletes the subscription:
 `web/tests/push.test.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Was ist neu  (web: `components/shell/ShellWhatsNewSheet.vue`, `composables/useWhatsNew.ts`, `utils/whatsNew.ts`, `content/whats-new/`, `copy/settings.ts` → `whatsNew`)
+Purpose: tell the ~50 members what changed after an update, in German and without technical words. Ported from Libellus'
+What's new (`useWhatsNew`, `WhatsNewSheet`), with one difference: Libellus builds its notes from `CHANGELOG.md`; here
+`CHANGELOG.md` (release-please, developer English with commit hashes) stays out and the notes are **written by hand**,
+one file per release with member-facing changes: `web/app/content/whats-new/<version>.md` (front block `date: YYYY-MM-DD`, then
+five to seven `- ` bullets, "du"). README, "Releases" says that every such release gets one, written before the release pull
+request is merged.
+Build: `nuxt.config.ts` reads `version.txt` and the note files and puts `{ version, notes }` into `appConfig.release`: the note of
+exactly that version, else the newest older one (a patch release with only fixes), else none. A note for a version not released yet is ignored.
+Sheet (`UiSheet`, `testid` `whatsNew`, no Cancel): grabber, title "Was ist neu", "Fertig" at the right (the action; swipe down, scrim,
+Escape and the system Back close it too); body: a mono caption "Version 1.2.0 · 8. Oktober 2026" (the version and day of the *note*
+shown), then the bullets, each with a small `accent` dot. No note at all: "Zu dieser Version gibt es noch keine Neuigkeiten."
+It is part of the tabs layout (one sheet for the whole app); never on the sign-in screens or the wizard.
+Opening: (1) from Einstellungen' version line, any time; (2) **by itself, once per device, after an update**: the tabs layout asks at start,
+local storage `bookretreats.whatsNew` holds the last version this device has seen. Never seen one (first start, or before this feature): the
+current version is stored and nothing opens. Seen an older version: the version is stored, and the sheet opens **only when there is a note for exactly
+the current version** (an update without a note, such as a fix release, stays quiet). Seen the same or a newer version (a rollback): nothing,
+the stored number stays. Storage blocked: nothing, never on every start.
+IDs: `whatsNew` (the sheet), `whatsNew.action` ("Fertig"), `whatsNew.notes`, `whatsNew.version`, `whatsNew.item`, `whatsNew.none`, `settings.whatsNew`.
+Rules: `web/tests/whats-new.test.ts` (which note a build embeds, when a device opens it, the note files are for members), one step in
+`web/e2e/settings.spec.ts`.
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Push-Benachrichtigungen  (web: `public/push-sw.js`, `plugins/push.client.ts`, `stores/push.ts`, `data/push.ts`; server: `supabase/functions/push/`)
@@ -1065,19 +1179,22 @@ the head of the Übersicht; every screen in layout C, `docs/design-sketches/orga
 inside the tab frame (Orga active); on a wide screen the column is centred, there is no desktop design. Everything
 comes from `createAdmin` (`app/data/admin.ts`) through `stores/orga.ts`; the database refuses anybody but an admin
 ("Das kann nur die Orga."). Admins never read chats: nothing on these screens shows a message. Wording: `copy/orga.ts`.
-Frame (layout C, `docs/design-sketches/orga`): every sub-screen sits in `OrgaCoreScreen`
-(`components/orga/core/CoreScreen.vue`): the layer's top bar (`UiTopBar`) with the round glass back button (a button,
+Frame (layout C, `docs/design-sketches/orga`): every sub-screen sits in `OrgaScreen`
+(`components/orga/Screen.vue`): the layer's top bar (`UiTopBar`) with the round glass back button (a button,
 not a link: `shell.back`, to the same place as before), then the large title (`shell.title`) with, where the screen has
 one, a mono eyebrow over it (`orga.eyebrow`). A screen whose subject is its content — a member, a weekend, an invite
 code — puts a short title in the bar instead ("Mitglied", "Wochenende", "Einladung") and has no large title; a report
 has its reason as the large title (`orgaReport.reason`) under the eyebrow "Meldung · offen". Under the head the content
 stacks in `lg` gaps.
-Groups (`OrgaCoreGroup`, `OrgaContentGroup`): a mono eyebrow label with its count at the end, one row group (`fill`
+Groups (`OrgaGroup`; `bare` for content that brings its own group): a mono eyebrow label with its count at the end, one row group (`fill`
 with a hairline edge, inset hairlines between the rows) and a caption under it (`caption`, `inkMuted`). Rows: a row
 high, a face or an icon in `inkFaint` on the left, the name in Geist (no serif italic), the sub line in mono `inkFaint`,
 counts and marks at the end, the ghost chevron where a row leads somewhere; an ended or banned row is dimmed. Badges
-(`OrgaCoreBadge`, `OrgaContentBadge`) are mono uppercase marks: what is live or wants attention (Gastgeberin, aktiv) on
+(`OrgaBadge`, `tone` quiet / accent / error) are mono uppercase marks: what is live or wants attention (Gastgeberin, aktiv) on
 `accentSoft`, a ban on `errorSoft` in `error`, every other a hairline ring; the word is the badge, never colour alone.
+One shared set: all Orga components live in `components/orga/` (`OrgaScreen`, `OrgaState`, `OrgaSegments`, `OrgaGroup`,
+`OrgaRow`, `OrgaBadge`, `OrgaBanSheet`, `OrgaConfirm`, `OrgaCalendar`, `OrgaQr`, `OrgaUsage`, `OrgaWeekendForm`); the
+date helpers are `format.ts` (device-local time) and `dates.ts` (UTC calendar days of the content screens).
 Actions: no orange. One ink pill per screen is the main action, a secondary one is a quiet pill, and a destructive one
 stands alone at the foot as a text button in `error` with its sentence under it. The confirmations (Widerrufen,
 Beenden, the ban) are Libellus' `UiConfirm`: the question in the serif, the action in `error`, "Abbrechen" (quiet)
@@ -1105,13 +1222,13 @@ IDs: `tabs.orga`, `tabs.orgaDot`, `signIn.error`
 Flow: `web/e2e/orga-core.spec.ts` (a member: no tab, `/orga` → Karte; `orga@trappist.local`: `/` → Übersicht); `web/tests/route-guard.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Übersicht  (web: `app/pages/orga/index.vue`, `components/orga/core/format.ts`)
+### Übersicht  (web: `app/pages/orga/index.vue`, `components/orga/format.ts`)
 Purpose: the Orga tab's root: what is going on, and the way into every section.
 States: loading (five rows of the skeleton wave) · could not be loaded (the sentence in a quiet error block,
 "Erneut laden" as a secondary pill) · content (read again each time the screen opens; what is there stays while it
 reads; it comes in with `arrive` once after the placeholders, a revisit simply shows it)
 Head (layout C, a Libellus tab like Friends): the mono date eyebrow ("Samstag · 3. Okt.") over the large title
-"Orga", under the status bar (the page owns `bar-top`). Then four sections, each under a mono eyebrow:
+"Orga", under the status bar (the page owns `bar-top`). Then six sections, each under a mono eyebrow:
 - Heute (eyebrow, and at its end "<n> diese Woche ›", today included → `/orga/geburtstage`): each member whose
   birthday it is today (complete, not banned) as a raised card: her face (72), her name in the serif, "Geburtstag,
   wird 39", her town in mono (name → her member page) and, for the host only, "Gratulieren" as a small ink pill at
@@ -1119,7 +1236,9 @@ Head (layout C, a Libellus tab like Friends): the mono date eyebrow ("Samstag ·
 - Kreis: the Profile's four figures, two by two between hairlines, each a link with its count (the counts stay, the
   owner's call): Mitglieder → `/orga/mitglieder`; Neu diese Woche → `?ansicht=neu`, with who they are under it
   ("Lena, Sophie und 14 weitere"); Profil unvollständig (members, not admins, still in the wizard) →
-  `?ansicht=unvollstaendig`; Gesperrt → `?ansicht=gesperrt`
+  `?ansicht=unvollstaendig`; Gesperrt → `?ansicht=gesperrt`. Neu diese Woche counts complete profiles of the
+  last seven days, like Mitglieder and like the list its link opens (#48): a member still in the wizard is
+  only Profil unvollständig, and the figure can never be the larger one.
 - Nächstes Wochenende (eyebrow, and "Alle Wochenenden ›" → `/orga/wochenenden`): the next one as a raised card —
   its title in the serif, dates · place in mono, the faces of up to five who are going and "<n> dabei" → 
   `/orga/wochenenden`; none: a row "Gerade ist kein Wochenende geplant."
@@ -1127,10 +1246,11 @@ Head (layout C, a Libellus tab like Friends): the mono date eyebrow ("Samstag ·
   "nichts offen") → `/orga/meldungen` and Protokoll ("Zuletzt: Nina, heute, 15:42" or "Noch nichts eingetragen", in
   mono) → `/orga/protokoll`
 - Einladungen: a group with Codes "<n> aktiv" (not revoked, not expired, not used up) → `/orga/einladungen`
+- Profile: a group with "Genres, Drinks & Hobbys" (the stack mark) → `/orga/auswahl` (`orga.rowOptions`)
 "Gratulieren" (host only) → the conversation she already has with that member, else `chat.hostOpen(memberId)` opens one
 (starts with "Die Gastgeberin hat dieses Gespräch begonnen.") → `/friends/<id>`. Refused: the chat layer's sentence in
 `error` under the Heute section ("Diesem Mitglied kannst du gerade nicht schreiben.", …).
-Counts come from `admin.overview()`; the last line from `admin.logEntries({ limit: 1 })`, the newest members from
+Counts come from `admin.overview()` (which counts the new members as complete profiles, #48); the last line
 `admin.members()`, the faces from `admin.weekendAttendees(next)`.
 IDs: `orga.screen` (`data-status`), `orga.date`, `orga.title`, `orga.loading`, `orga.loadError`, `orga.retry`,
 `orga.birthday`, `orga.birthdayMember`, `orga.birthdayName`, `orga.congratulate`, `orga.noBirthday`, `orga.writeError`,
@@ -1141,15 +1261,16 @@ Flow: `web/e2e/orga-core.spec.ts` (`orga@trappist.local`: no "Gratulieren"), `we
 opens a host conversation); the counts: `web/tests/admin.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Mitglieder  (web: `app/pages/orga/mitglieder/index.vue`, `[id].vue`, `components/orga/core/CoreBanSheet.vue`)
+### Mitglieder  (web: `app/pages/orga/mitglieder/index.vue`, `[id].vue`, `components/orga/BanSheet.vue`)
 Purpose: find a member, see what only the Orga sees, write to her (host), ban and unban (#25).
-Frame (layout C, `docs/design-sketches/orga`): `OrgaCoreScreen` as under "Orga (core)": the round glass back button
+Frame (layout C, `docs/design-sketches/orga`): `OrgaScreen` as under "Orga (core)": the round glass back button
 (→ `/orga`), the large title "Mitglieder"; while everybody is shown and nothing is searched, the mono eyebrow
 "<n> im Kreis" over the title (`orga.eyebrow`).
 List: the round search (the layer's quiet pill with the search mark in `inkFaint`: "Suchen"; name, address, city; asks
 a quarter second after the last keystroke) and under it the filters as `UiSegmented` Alle · Unvollständig · Orga ·
 Gesperrt (a radio group; the arrow keys move). The choice is in the address
-(`?ansicht=unvollstaendig|orga|gesperrt`; `?ansicht=neu` is "Alle" joined in the last seven days, labelled "Neu diese
+(`?ansicht=unvollstaendig|orga|gesperrt`; `?ansicht=neu` is the complete members joined in the last seven days —
+the Übersicht's figure and this list are the same members — labelled "Neu diese
 Woche" with its count in the group's eyebrow, and a quiet pill "Alle" under the list to leave). One row group, by
 name: face (`sm`), name in Geist (an admin without a name: her address), city in mono `inkFaint` (or her address), and
 on the right, stacked, the marks: "Gastgeberin" (`accentSoft`) or "Orga", "verborgen" (an admin who hid her profile
@@ -1230,7 +1351,7 @@ host's line)
 
 ### Meldungen  (web: `app/pages/orga/meldungen/index.vue`, `[id].vue`)
 Purpose: the reports queue and one report (#26). The chat behind a report stays private, also for the Orga.
-Frame (layout C, `docs/design-sketches/orga`): `OrgaCoreScreen` as under "Orga (core)": the round glass back button
+Frame (layout C, `docs/design-sketches/orga`): `OrgaScreen` as under "Orga (core)": the round glass back button
 (→ `/orga`), the large title "Meldungen".
 List: `UiSegmented` Offen · Erledigt with their counts after the word in mono `inkFaint` (in the address:
 `?status=erledigt`). One row group, newest first: the reported member's face (`sm`) and name in Geist, under it in mono
@@ -1274,7 +1395,7 @@ Flow: `web/e2e/orga-core.spec.ts` (a report from a chat shows no message of it; 
 
 ### Protokoll  (web: `app/pages/orga/protokoll.vue`)
 Purpose: what the Orga changed (#26). The database writes each line; reading is not logged; no member's words in it.
-Frame (layout C, `docs/design-sketches/orga`): `OrgaCoreScreen` as under "Orga (core)": the round glass back button
+Frame (layout C, `docs/design-sketches/orga`): `OrgaScreen` as under "Orga (core)": the round glass back button
 (→ `/orga`), the large title "Protokoll".
 Content: newest first, a quiet timeline grouped by day: each day a section (`orgaLog.month`) under a mono eyebrow
 ("heute · 7. Okt.", "gestern · 6. Okt.", "3. Okt.", with the year when it is not this one). Each line has the time in
@@ -1286,9 +1407,12 @@ Code … widerrufen · `member_banned` hat … gesperrt (with "· Grund: …", i
 `member_unbanned` hat die Sperre von … aufgehoben · `report_resolved` hat eine Meldung über … als erledigt markiert ·
 `profile_hidden` hat sich für Mitglieder ausgeblendet · `profile_shown` ist für Mitglieder wieder sichtbar ·
 `member_weekend_added` hat <Name> zu „<Wochenende>“ hinzugefügt · `member_weekend_removed` hat <Name> aus
-„<Wochenende>“ entfernt (the weekend's title as it was, from the line's detail). The target as it was named then; gone:
+„<Wochenende>“ entfernt (the weekend's title as it was, from the line's detail) · `option_added` hat „…“ zu den
+Genres (Drinks, Hobbys) hinzugefügt · `option_renamed` hat „<alt>“ in „<neu>“ umbenannt · `options_reordered` hat die
+Genres neu geordnet (one line while she keeps ordering the same list) · `option_retired` hat „…“ aus den Genres
+entfernt · `option_restored` hat „…“ wieder in den Genres aufgenommen. The target as it was named then; gone:
 "ein gelöschtes Mitglied". A ban or unban line, a hide or show line and a weekend line → the member, a resolved report →
-the report (the whole line is the link). 50 lines a page; "Ältere laden" (secondary pill) while a full page came back
+the report, a Profil-Auswahl line → `/orga/auswahl?liste=<kind>` (the whole line is the link). 50 lines a page; "Ältere laden" (secondary pill) while a full page came back
 (the page before the oldest line). Under it: "Hier steht, was die Orga tut. Was Mitglieder einander schreiben, steht nie
 darin." Empty (centred): "Noch nichts eingetragen" / "Sobald die Orga etwas ändert, steht es hier." Loading: five
 row-high placeholders in the skeleton wave.
@@ -1296,7 +1420,49 @@ IDs: `shell.back`, `shell.title` (the frame); `orgaLog.screen` (`data-status`), 
 `orgaLog.entry` (`data-action`),
 `orgaLog.text`, `orgaLog.when`, `orgaLog.more`, `orgaLog.moreError`, `orgaLog.caption`, `orgaLog.empty`,
 `orgaLog.loading`, `orgaLog.loadError`, `orgaLog.retry`
-Flow: `web/e2e/orga-core.spec.ts` (the ban with its reason, the unban and the resolved report)
+Flow: `web/e2e/orga-core.spec.ts` (the ban with its reason, the unban and the resolved report; a removed genre)
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Profil-Auswahl  (web: `app/pages/orga/auswahl.vue`, `stores/options.ts`, `data/options.ts`)
+Purpose: the genres, drinks and hobbies members pick from in the wizard and in Profil bearbeiten (owner's test
+round 2), kept by the Orga in `profile_options` instead of the app's code. Name: "Profil-Auswahl" (the row on the
+Übersicht says what is in it: "Genres, Drinks & Hobbys").
+Frame (layout C): `OrgaScreen`: the round glass back button (→ `/orga`), the large title "Profil-Auswahl", the
+lead "Was Mitglieder in ihrem Profil antippen können. Die Reihenfolge hier ist die im Profil."
+States: loading (six row-high placeholders in the skeleton wave) · could not be loaded (the sentence, "Erneut laden") ·
+content: a segmented choice Genres · Drinks · Hobbys with the number offered in mono (`?liste=genre|drink|hobby`,
+replaced in the address, genre by default); under "Angeboten" (eyebrow, the count at its right) one row group in
+the order members see: each row the label and, in mono under it, how many profiles have it ("noch niemand", "1
+Mitglied", "12 Mitglieder"), at its right ↑ and ↓ (44 × 44 each, the chevron mark turned, `inkFaint`; ↑ disabled on
+the first, ↓ on the last, `inkGhost`); then "Andere" (muted, "mit eigenem Wort · immer am Ende", not a button); then
+"+ Neues Genre" / "Neuer Drink" / "Neues Hobby" in ink. Under it, while there are any, "Entfernt" (eyebrow, count):
+the retired options, muted, with how many still have each and "Wieder anbieten" at the right in `accentInk`, and the
+note "Bleibt bei denen, die es schon haben, und zählt weiter für Vorschläge. Neu wählen kann es niemand."
+Actions → result:
+- ↑ / ↓ → the row moves at once (`admin_move_profile_option`, sent in order); refused → it moves back and the sentence
+  stands in a banner over the list
+- "Neues Genre" → a sheet of that title, the field "Bezeichnung" (≤ 40, focused), "Hinzufügen" (disabled while
+  blank) → added at the end of the list (its key made from the label and never changed); refused → the sentence
+  under the field: "Das gibt es in dieser Liste schon." (also "Andere") · "Bitte gib eine Bezeichnung ein." · "Die
+  Bezeichnung darf höchstens 40 Zeichen lang sein."
+- a row → a sheet "Genre bearbeiten": "Bezeichnung" with the label (hint "So steht es im Profil, auch bei allen, die
+  es schon gewählt haben."), "Speichern" renames it on every profile; under it "Entfernen" (danger). "Entfernen"
+  reads how many have it right then: nobody → retired at once (the sheet closes, the row goes to "Entfernt"); else the
+  sheet closes and `UiConfirm` asks "Wird von <n> Mitgliedern genutzt. Trotzdem entfernen?" ("1 Mitglied"), "Bei
+  ihnen bleibt „<Label>“ im Profil stehen. Neu wählen kann es niemand mehr.", "Entfernen" / "Abbrechen". Retired: no
+  longer offered in the wizard or Profil bearbeiten (a member who has it still sees it there, chosen, after the
+  offered ones), shown with its label on every profile, still counted by matching; nothing is deleted
+- a row under "Entfernt" → offered again at the end of its list; refused while an offered option has its label
+  ("Das gibt es in dieser Liste schon.", in the banner)
+Every change is a line in the Protokoll. Members read the lists (cached on the device, read fresh once a session and
+when the genre or "Mehr über dich" form opens); only admins change them (RLS, `admin_*` functions).
+IDs: `options.screen` (`data-status`), `options.kind.<genre|drink|hobby>`, `options.offered`, `options.row`
+(`data-key`), `options.open` (the label, the row's button), `options.up`, `options.down`, `options.other`, `options.add`, `options.retiredGroup`,
+`options.retired` (`data-key`), `options.error`, `options.addSheet` (`.action`, `.cancel`), `options.addLabel`,
+`options.addError`, `options.editSheet` (`.action`, `.cancel`), `options.editLabel`, `options.editError`,
+`options.remove`, `options.confirm` (`.confirm`, `.cancel`), `options.loading`, `options.loadError`, `options.retry`
+Flow: `web/e2e/orga-core.spec.ts` (Nina adds a genre, a member picks it in Profil bearbeiten, removing it asks first,
+she keeps it, the Protokoll line)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ## Profil-Assistent
@@ -1383,7 +1549,7 @@ sheet, the shelf, Nicht meins), so it looks exactly like them. Each step shows t
 - Foto: the same head; her face is the step's own button (StepPhoto puts it there, `#wizard-preview-face`).
 - Wochenenden & Genres, Top 3, Nicht meins, Mehr über dich: a short head (face `md`, name, "<age> · <town>" in a row)
   and the step's part: "Liest" with her genres (an `accentSoft` bar until she picks one; her weekends stand in the form,
-  not here) · "Deine Bücher" with her Top 3 and the empty places as dashed outlines (`ProfileBody` `addTop="slots"`) ·
+  not here) · "Top 3" with her Top 3 and the empty places as dashed outlines (`ProfileBody` `addTop="slots"`) ·
   Nicht meins (a dashed place and a bar while empty) · her emojis and the facts (Liest · language, Trinkt, Hobbys,
   Instagram, Goodreads; her SuB and her series wait for the end, so the long form is not pushed a screen down).
 Covers: a book she picked from the search shows the suggestion's cover at once (`useBookCovers`, through the
@@ -1476,7 +1642,9 @@ eins, trägt die Orga es nach." (`caption`, `inkFaint`) · none (she joined with
 dich ein." (in Profil bearbeiten: "Noch kein Wochenende. Den Code deines Wochenendes löst du unter „Profil
 bearbeiten“ ein.") · the host: only the line "Als Gastgeberin bist du bei allen Wochenenden dabei." (`body`,
 `inkMuted`) · genre pills under "Lieblingsgenres" (Libellus' `UiPill`: a hairline pill, ink when chosen;
-multi-select, at most three; hint "Bis zu drei" under the pills) ·
+multi-select, at most three; hint "Bis zu drei" under the pills): the Orga's genres in its order (Profil-Auswahl;
+read fresh when the step opens), then a genre the Orga removed that she still has (chosen; let go, it is not offered
+again), then "Andere" ·
 "Andere" selected opens the "Dein Genre" field (≤ 40)
 Actions → result: "Weiter" → checked on the device (genres only), then queued: `setGenres(genres, other)` (in the
 order picked; `other` only with "Andere"). Her weekends are never sent, by anyone's profile; nothing on this step
@@ -1523,7 +1691,8 @@ button), `wizardTop.booksError`,
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Buchsuche  (web: `app/components/wizard/BookSearchPalette.vue` from `BookRowsInput.vue`, `app/data/bookSearch.ts`, `stores/wizard.ts`; server: `supabase/functions/books/`)
-Purpose: in every book list (Top 3, Nicht meins, SuB-Leichen; wizard and Profil bearbeiten) a place is filled by
+Purpose: in every book list (Top 3, Nicht meins, SuB-Leichen; wizard, Profil bearbeiten, and the "+" on Mein Profil's
+shelf) a place is filled by
 searching, so she need not remember the author. A pick fills title, author and cover; free text stays possible.
 Frame (layout C, the owner's pick A of `docs/design-sketches/buchsuche`: Libellus' search palette): a tap on a
 place opens the palette over the page, which stays put behind it, blurred and veiled (`veil`). The palette is a raised
@@ -1599,14 +1768,15 @@ Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
   see "Buchsuche"; stored as `books` kind `sub`)
 - "Lesesprache": pills Deutsch · Englisch · Gemischt (`UiPill` `radio`), a radio group (`aria-checked`); a tap on
   the chosen one clears it
-- "Drink der Wahl": pills Kaffee · Matcha · Tee · Red Bull · Andere, up to three (hint "Bis zu drei"; a fourth tap
+- "Drink der Wahl": pills of the Orga's drinks (Profil-Auswahl; seeded Kaffee · Matcha · Tee · Red Bull) · Andere, up to three (hint "Bis zu drei"; a fourth tap
   changes nothing and the hint says "Höchstens drei Drinks.", calm, ink); "Andere" opens "Dein Drink" (placeholder
   "z. B. Chai Latte", ≤ 40)
 - "Top 3 Lieblings-Emojis": one field, placeholder "z. B. 📚☕🌿", hint "Bis zu drei, mit der Emoji-Tastatur."; read as
   characters the way a person counts them (grapheme clusters), spaces ignored, a repeat once; each must be exactly
   one emoji (a ZWJ family, a skin tone, a flag and a keycap each count as one)
-- "Hobbys": pills Laufen · Yoga · Wandern · Radfahren · Schwimmen · Kochen · Backen · Reisen · Handarbeit · Musik ·
-  Fotografie · Garten · Malen · Tanzen · Andere, up to five (hint "Bis zu fünf", limit "Höchstens fünf Hobbys.");
+- "Hobbys": pills of the Orga's hobbies (Profil-Auswahl; seeded Laufen · Yoga · Wandern · Radfahren · Schwimmen ·
+  Kochen · Backen · Reisen · Handarbeit · Musik · Fotografie · Garten · Malen · Tanzen) · Andere, up to five; a drink
+  or hobby the Orga removed that she still has stands after them, chosen (hint "Bis zu fünf", limit "Höchstens fünf Hobbys.");
   "Andere" opens "Dein Hobby" (placeholder "z. B. Podcasts", ≤ 40)
 - "Online", lock icon, "Sehen nur Mitglieder, mit denen du verbunden bist.": "Instagram" (placeholder "@deinname";
   her handle typed with or without @, or a pasted profile link; stored as the bare lower-case handle) and "Goodreads
@@ -1743,17 +1913,17 @@ Deviations from the prototype (`proto-c/screens/assistent`), on purpose:
 
 The admins' 4th tab "Orga" (SPEC.md §4.6), its content sections: Geburtstage, Wochenenden, Einladungen. Built as
 the Orga prototype's variant C "Liste" (`fabkho/proto-orga`) and drawn in layout C (`docs/design-sketches/orga`) with the
-frame described under "Orga (core)" (`OrgaCoreScreen`): grouped rows on one row group each, the mono eyebrow label with
+frame described under "Orga (core)" (`OrgaScreen`): grouped rows on one row group each, the mono eyebrow label with
 its count at the end, the caption under it, the ghost chevron where a row leads somewhere. Every screen is pushed from
 the Übersicht (`/orga`, the round glass back button "Zurück zur Orga", a button: `shell.back`) and draws the tab bar.
 Every call is an admin function (`createAdmin`); the database refuses anyone else ("Das kann nur die Orga."), the route
 guard is the Übersicht's. Loading: row-high placeholders in the skeleton wave (`<screen>.loading`); a failed list or detail load:
 the data layer's sentence as a banner and "Erneut laden" (secondary pill), `<screen>.loadError` and `<screen>.retry`
 (Geburtstage keeps its own `birthdays.error` banner and "Noch einmal versuchen", `birthdays.retry`). Rows:
-`ContentGroup` + `ContentRow` (`components/orga/content/`); marks: `ContentBadge` (mono uppercase: `live` on
-`accentSoft`, `ended` a hairline ring); the questions before Widerrufen and Beenden: `ContentConfirm` on `UiConfirm`.
+`OrgaGroup` + `OrgaRow` (`components/orga/`); marks: `OrgaBadge` (mono uppercase: `accent` while alive, `quiet` a
+hairline ring once ended); the questions before Widerrufen and Beenden: `OrgaConfirm` on `UiConfirm`.
 
-### Geburtstage  (web: `app/pages/orga/geburtstage.vue`, `components/orga/content/ContentCalendar.vue`, `stores/orga-content.ts`)
+### Geburtstage  (web: `app/pages/orga/geburtstage.vue`, `components/orga/Calendar.vue`, `stores/orga-content.ts`)
 Purpose: who has her birthday soon, and the host's way to congratulate.
 Frame (layout C, `docs/design-sketches/orga`): the round glass back button (→ `/orga`), the large title "Geburtstage".
 States: loading (three row-high placeholders in the skeleton wave, `birthdays.loading`) · content · nothing until the
@@ -1793,7 +1963,7 @@ IDs: `shell.back`, `shell.title` (the frame); `birthdays.screen` (`data-status`)
 Flow: `web/e2e/orga-content.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Wochenenden  (web: `app/pages/orga/wochenenden/index.vue`, `neu.vue`, `[id].vue`, `components/orga/content/ContentWeekendForm.vue`)
+### Wochenenden  (web: `app/pages/orga/wochenenden/index.vue`, `neu.vue`, `[id].vue`, `components/orga/WeekendForm.vue`)
 Purpose: the retreat weekends (past ones too): create, edit, end, who went, and the shortcut to its invite code.
 Members get a weekend from its code (or from the Orga on their member page), never by picking it.
 List (frame: the round glass back button → `/orga`, the large title "Wochenenden"): row groups "Kommend" (soonest first;
@@ -1843,7 +2013,7 @@ IDs: `shell.back`, `shell.title` (the frame; the weekend's bar title has no `she
 Flow: `web/e2e/orga-content.spec.ts`; the shortcut in `web/e2e/invite-weekends.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Einladungen  (web: `app/pages/orga/einladungen/index.vue`, `neu.vue`, `[id].vue`, `components/orga/content/ContentQr.vue`)
+### Einladungen  (web: `app/pages/orga/einladungen/index.vue`, `neu.vue`, `[id].vue`, `components/orga/Qr.vue`)
 Purpose: invite codes: make one for a weekend, show its QR code there, see who came in with it (and who redeemed it
 in her profile), revoke it. A code gives its weekend to whoever signs up with it or redeems it; a code without a
 weekend is the Orga's own (onboarding another admin): it admits and gives none, and cannot be redeemed.
@@ -1915,7 +2085,7 @@ Flow: `web/e2e/orga-content.spec.ts` (the QR's path is compared with `uqr`'s enc
 ### Gastgeberin label  (web: `components/member/MemberHostBadge.vue`)
 Purpose: members see who the host is (SPEC.md §3), wherever they see her: the profile sheet's head, the chat's
 head, the inbox's conversation and request tiles, the map marker's label ("Nina Sommer, Gastgeberin, Kassel").
-A small pill "Gastgeberin" (`accentSoft`, `onAccentSoft`, the `overline` size, semibold), from `isHost`. Only she
+A small pill "Gastgeberin" (`accentSoft` ground, `accentInk` text, the `eyebrow` mono, uppercase), from `isHost`. Only she
 congratulates and writes to members without a connection; her messages come from her own name and photo.
 IDs: `member.hostBadge`
 Flow: `web/e2e/orga-content.spec.ts`
@@ -1935,21 +2105,12 @@ Deviations from the prototype (`fabkho/proto-orga`), on purpose:
 What the port left on purpose, for the polish rounds (port plan, "After the port"). None of it is wrong; all of it
 looks like the earlier system more than like layout C:
 
-- **Chat bubbles** (`ChatMessage`): the other's bubble on `surfaceLow`, a photo's on `surfaceHigh`, hairlines in `outline`,
-  `rounded-bubble` (22), type `text-label`. Layout C's own bubble is a design to make.
-- **Phone card** (`ChatPhoneCard`): a card with an `outline` edge, `p-card`, `shadow-card` (the one legacy
-  shadow, `main.css`), `text-label`, `text-on-accent-soft`.
-- **Gastgeberin pill** (`MemberHostBadge`) and the map's cluster count (`MapPin`): `accentSoft` with `onAccentSoft` text
-  (ink on Papier, navy on Blau) and the `overline` size.
-- **Map style** (`assets/map/style.json`, `components/map/style.ts`): roads, borders and towns still use `surfaceHigh`,
-  `surfaceContainer` and `outline`; they are the map's own colours, mapped per theme.
-- **Orga invite code** (Einladungen): `text-display`, `tracking-overline` and the `avatar-sm/lg` sizes as plain lengths.
-- **Connect pill** (`MemberConnect`) is set in `text-label`.
-- **Initials fills.** `initialsAvatar` still returns a `fill` (`avatar1`…`avatar6`, six warm colours, hashed from the id)
-  and the tokens exist, but no screen draws them since the map's faces moved to `MemberAvatar` (the owner: layout C has
-  no coloured faces). Remove the rule from the data layer, its tests and the tokens when that is final.
 - **Member sheet** stays on vaul (two detents, a fixed footer); everything else sheet-like is `UiSheet`.
-- **Tokens still mapped from the earlier system** (`design/tokens.json`, marked "Legacy"): `surfaceLow`, `surfaceContainer`,
-  `surfaceHigh`, `outline`, `onAccent`, `onAccentSoft`, `space.card`, `radius.bubble`, `size.rowMin`, `size.field`,
-  `size.avatarSm/Lg/Xl`, `letterSpacing.display/overline/normal`, `text.display/label/heading/overline`,
-  `duration.caret`. `heading` and `display` are also read by the iOS app's type scale.
+- **Tokens still mapped from the earlier system** (`design/tokens.json`, marked "Legacy"): every name no screen reads any
+  more is gone, the initials' six fills with them (layout C has no coloured faces). These are still read:
+  - `text.display`, `text.label`, `text.heading`, `text.overline`, `letterSpacing.display`, `letterSpacing.overline`:
+    the parked iOS type scale (`ios/Trappist/UI/Theme/Typography.swift`, `TextStyle`) is built on them.
+  - `size.field` (52) and `size.avatarXl` (96): the Giphy sheet's search field and its loading tiles
+    (`web/app/components/chat/ChatGifPicker.vue`). Layout C's search row is `query` 62 and its cover sizes are
+    72/82/140: neither is a drop-in, so the sheet's geometry is the owner's call. `size.checkbox` (22) is read by
+    the layout-C checkbox and the chat's icons — the value is right, only the name says `AppCheckbox`.

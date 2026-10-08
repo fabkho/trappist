@@ -1,5 +1,80 @@
 # Changelog
 
+## [1.3.0](https://github.com/fabkho/trappist/compare/v1.2.0...v1.3.0) (2026-10-08)
+
+
+### Features
+
+* **chat:** her messages as a raised paper card, mine in ink, and the phone card to match ([e10c125](https://github.com/fabkho/trappist/commit/e10c1255d3d14d9b2ca6408f956d8a5644c51307))
+* **map:** keep Karte and its map in memory across tab switches ([01b38e4](https://github.com/fabkho/trappist/commit/01b38e49a041615a72a10ab491ce221354530a97))
+* **map:** layout C's colours, a raised group disc, and her own face in groups ([2588636](https://github.com/fabkho/trappist/commit/25886365f3918dbe96fc3d0cb8fee529d9bde272))
+* **web:** draw the map's roads, borders and labels from layout C's tokens ([d795162](https://github.com/fabkho/trappist/commit/d79516281ceef01cef726a600de966af569827e2))
+* **web:** embed the German note of the build's version, with the rules for which note shows and when ([833e37b](https://github.com/fabkho/trappist/commit/833e37b173e0107aea39d1f982abfbd2085a84b2))
+* **web:** fold her own face into groups and draw the count on a raised disc ([16bc987](https://github.com/fabkho/trappist/commit/16bc987709164a735f33db0e95cc44845342b10f))
+* **web:** keep Karte and its map in memory across tab switches ([3289694](https://github.com/fabkho/trappist/commit/3289694fe05ec631a20f3b7e7b352f350732751f))
+* **web:** read Friends and its newest chat in the background once she is signed in ([e1b4d31](https://github.com/fabkho/trappist/commit/e1b4d31eaf1a680ba60eb07aa42b83ecfbb87b6e))
+* **web:** read Friends and its newest chat in the background, so the tab opens without skeletons ([be290f6](https://github.com/fabkho/trappist/commit/be290f67dbfd82eb0b56c4a689570f6f350245ca))
+* **web:** show her chat messages as a raised paper card and mine in ink ([b7fa163](https://github.com/fabkho/trappist/commit/b7fa163758e4876b5f5ee84df00db9fcc6d58a79))
+* **web:** show the version and a Was ist neu sheet in Einstellungen, opened once after an update ([58d7222](https://github.com/fabkho/trappist/commit/58d7222a05b931b5593a8065ee30b84334a63fff))
+* **web:** version and „Was ist neu“ in Einstellungen, with German notes per release ([c5ef645](https://github.com/fabkho/trappist/commit/c5ef645afe413b0e2d3e5081394118dcb985f996))
+
+
+### Fixes
+
+* **chat:** keep the composer still while the thread scrolls ([fa39f5e](https://github.com/fabkho/trappist/commit/fa39f5ea920b84af37135a3dd6c3f18744e5a7df))
+* **safety:** drop a stale list read when "Freigeben" goes through ([92b7425](https://github.com/fabkho/trappist/commit/92b74258631bb1cac2e0f0ad7b2ff447c6d4c930)), closes [#107](https://github.com/fabkho/trappist/issues/107)
+* **safety:** drop a stale list read when „Freigeben“ goes through ([0f3c2af](https://github.com/fabkho/trappist/commit/0f3c2afe7e1a2f7ff4f847f06368b01b9c682d15))
+* sheets and the search palette stand on the keyboard, and the chat composer stays still ([e58e2e5](https://github.com/fabkho/trappist/commit/e58e2e514cd9d82e080aa1c5da25a5b9b4ea955f))
+* **ui:** hold the page still under a sheet on the iOS keyboard ([892c7a0](https://github.com/fabkho/trappist/commit/892c7a02f928a9f1d01cf29e0b3d077dba9a64f2))
+* **ui:** stand UiConfirm on the keyboard when its slot has a field ([f4a29a5](https://github.com/fabkho/trappist/commit/f4a29a5f24f99cbbb91f01fa89f75447ba3c83a9))
+* **ui:** stop iOS from zooming the page in when a small field is focused ([bb8d5dc](https://github.com/fabkho/trappist/commit/bb8d5dcb1b97b4e2aa4192c39cb33c205155367c))
+* **web:** keep the tab bar on a page that is only a little longer than the screen ([e6deef0](https://github.com/fabkho/trappist/commit/e6deef09e233456eb3a6d056d0e8312f904268bc))
+* **web:** keep the tab bar on a page that is only a little longer than the screen ([ac7a81b](https://github.com/fabkho/trappist/commit/ac7a81b8832f4a6409ce952ee42ee9fe34ed5eeb))
+* **web:** let Chrome on Android resize the page to the keyboard ([518601c](https://github.com/fabkho/trappist/commit/518601cb9ddf6839b4af02d3807a3e7d9f84bfc6))
+
+## [1.2.0](https://github.com/fabkho/trappist/compare/v1.1.0...v1.2.0) (2026-10-08)
+
+
+### Features
+
+* Blau is the default theme, Papier the switch ([07b3088](https://github.com/fabkho/trappist/commit/07b308892fc15efb5b34d3312f6c46f41b8984f5))
+* **chat:** open the GIF picker on bookish GIFs, with topic chips ([53a88f3](https://github.com/fabkho/trappist/commit/53a88f37f5c85ab3120dc39c0f01fc1c35fe3b4f))
+* **chat:** react to a message with a long press, and see hers live ([c922183](https://github.com/fabkho/trappist/commit/c922183355b1806c04007eba8892f4de0bf148a3))
+* **chat:** reactions on messages — six emoji, a long press, live on both sides ([ee6227d](https://github.com/fabkho/trappist/commit/ee6227d3feddc6e61c8dbd91722e202633e16c00))
+* **chat:** read, put and follow reactions in the data layer and the chat store ([fb2b5b7](https://github.com/fabkho/trappist/commit/fb2b5b7855feb42343e71349f9068d0e354914c1))
+* **db:** keep genres, drinks and hobbies in profile_options, managed by the Orga ([5060958](https://github.com/fabkho/trappist/commit/50609586272d3f743aef0e4ea2a33d21152a30c6))
+* **db:** reactions on messages, one of six emoji per member and message ([d62694c](https://github.com/fabkho/trappist/commit/d62694cd0755d983e13206a6902eb34c180f614f))
+* **design:** generate Blau as the default theme ([1c9bcbf](https://github.com/fabkho/trappist/commit/1c9bcbfe0e9607ff74aa4e1f4898febf278a5919))
+* Goodreads or READO as a link to her profile there ([ddccba8](https://github.com/fabkho/trappist/commit/ddccba8746967f345565150f580d1a0d2540afb8))
+* **orga:** add Profil-Auswahl, where the Orga manages genres, drinks and hobbies ([d819d7f](https://github.com/fabkho/trappist/commit/d819d7f338639e5575f86f4466ddd67d9605778f))
+* **orga:** Profil-Auswahl — the Orga manages genres, drinks and hobbies ([6b7c8e6](https://github.com/fabkho/trappist/commit/6b7c8e69330ec5e85f47bdc98200c2fef58d5c44))
+* **profile:** add a book straight from the shelf, and her books in three piles ([2977384](https://github.com/fabkho/trappist/commit/2977384289bfbd7667ecc383464de94eff50eb0d))
+* **profile:** edit name, birthday, city and her words in one section „Über dich“ ([7f132dd](https://github.com/fabkho/trappist/commit/7f132dde62ef413f638f421f96d99947c585383f))
+* **profile:** one „Über dich“ section for name, birthday, city and her words ([f935938](https://github.com/fabkho/trappist/commit/f93593840b094a889f5fe1d7ea866bb633c6c8f8))
+* **profile:** read genres, drinks and hobbies from the Orga's lists ([5633c81](https://github.com/fabkho/trappist/commit/5633c81b20050f7e0b04f4df15b50f8cfd4ebe88))
+* **web:** add a book straight from the shelf on Mein Profil ([b882622](https://github.com/fabkho/trappist/commit/b88262290d3eaf56840c000678ca9512dbc3d079))
+* **web:** book places without an author field, and no focus ring after a pick ([3a14165](https://github.com/fabkho/trappist/commit/3a14165b08cefcf04929c94574d0bee6d51cbd7d))
+* **web:** her books in three piles, Top 3, SuB-Leichen and Nicht meins ([e6b24f2](https://github.com/fabkho/trappist/commit/e6b24f204bef1fb746ce6665ed610b11d9663d72))
+* **web:** make "Auf diesem Gerät" a compact segmented radio ([190fe65](https://github.com/fabkho/trappist/commit/190fe650e9a9ca51928296798f5de6d62bfc7f60))
+* **web:** make Blau the default theme and Papier the switch ([04e7255](https://github.com/fabkho/trappist/commit/04e72555d3f2aabecce76e8ca5e51f0da746bf80))
+* **web:** show her own face as the Profil tab, like Instagram ([085ac37](https://github.com/fabkho/trappist/commit/085ac3712c08a1e135cb622987fefc1bcc88732a))
+
+
+### Fixes
+
+* **books:** covers after a save, a calm search palette, no author field, Goodreads and READO as links ([49b61d4](https://github.com/fabkho/trappist/commit/49b61d46f7b885d7697357d6e4233a41976205e1))
+* **chat:** a still head, a centred send button, the number field focused, bookish GIFs ([f32c727](https://github.com/fabkho/trappist/commit/f32c72783089d7c4d3264f6017e6e7e87276c766))
+* **chat:** centre the send button in the composer at every height ([1e1de97](https://github.com/fabkho/trappist/commit/1e1de977ff9d8b6dacede3c85a1f4c6febb58672))
+* **chat:** give the number field the keyboard when Nummer teilen opens ([436fa21](https://github.com/fabkho/trappist/commit/436fa21dee63bfc5531411b693aeffb98ca42caf))
+* **chat:** keep the head still while the chat opens ([ae739d0](https://github.com/fabkho/trappist/commit/ae739d025cade94048c18d5472fc7f2c893dada2))
+* **shell:** an installable app on Android, chips without a band, earlier map groups, her face as the Profil tab, a segmented push setting ([dad94e4](https://github.com/fabkho/trappist/commit/dad94e4454b0db2ae664591b82534d97fa047bd7))
+* **web:** fold map faces well before they touch ([b78a579](https://github.com/fabkho/trappist/commit/b78a579a10fd2f74e77c2c85858079f80a804674))
+* **web:** link the web app manifest from the page so Chrome on Android installs the app instead of a browser shortcut ([dbe3e7c](https://github.com/fabkho/trappist/commit/dbe3e7c037fd8b97f4fe306c8abbe53ba5e9d5f8))
+* **web:** rows of the book search palette keep their height ([294abbb](https://github.com/fabkho/trappist/commit/294abbb6446f7ba7f05982b2d90de730ca0d9427))
+* **web:** show the covers the database keeps once a book list is saved ([6a2e6ea](https://github.com/fabkho/trappist/commit/6a2e6ea25e85a29dfd4ec3c9d049c5b04b406e5d))
+* **web:** take the shadow from the map's filter chips so nothing is painted under the row ([80eefdc](https://github.com/fabkho/trappist/commit/80eefdc55ace4140e391a7615c83af25999ad450))
+* **web:** the empty place on her shelf is as tall as a cover ([b3ea10b](https://github.com/fabkho/trappist/commit/b3ea10b1a3fcb9e8764de1739fa4e4bfe7e7360a))
+
 ## [1.1.0](https://github.com/fabkho/trappist/compare/v1.0.0...v1.1.0) (2026-10-08)
 
 

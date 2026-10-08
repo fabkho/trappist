@@ -12,6 +12,7 @@ import { useThemeStore } from '~/stores/theme'
 import { CLUSTER_RADIUS, clusterPoints, expansionZoom } from './cluster'
 import { dropDelays } from './drop'
 import { GERMANY, LOCATE_ZOOM, MAX_BOUNDS, MAX_ZOOM, MIN_ZOOM, REGION_ZOOM, type LngLat } from './geo'
+import { nextInstance } from './instances'
 import { readMotion, type MapMotion } from './motion'
 import { addObstacles, setObstacles, setShelter, shelterGrid } from './obstacles'
 import { readColors, themedPaint, themeStyle } from './style'
@@ -70,27 +71,24 @@ function padding() {
   return { top: props.insets.top, bottom: props.insets.bottom, left: 0, right: 0 }
 }
 
-/** The faces for the current zoom: her own always on its own, the others folded where they overlap. */
+/** The faces for the current zoom: everyone folded where they overlap, her own face included. */
 function refresh() {
   const m = map.value
   if (!m || !shown.value || !motion.value) return
   const zoom = m.getZoom()
   const byId = new Map(props.members.map((member) => [member.id, member]))
-  const others = props.members.filter((member) => !member.isMe)
   const radius = zoom >= MAX_ZOOM - 0.01 ? 0 : CLUSTER_RADIUS
   const groups = clusterPoints(
-    others.map((o) => ({ id: o.id, lng: o.lng, lat: o.lat })),
+    props.members.map((o) => ({ id: o.id, lng: o.lng, lat: o.lat })),
     zoom,
     radius,
   )
-  const own = props.members.find((member) => member.isMe)
 
   const next: Placement[] = groups.map((g) =>
     g.ids.length === 1
       ? { key: g.key, kind: 'member' as const, lngLat: g.lngLat, member: byId.get(g.ids[0]!)! }
       : { key: g.key, kind: 'cluster' as const, lngLat: g.lngLat, members: g.ids.map((id) => byId.get(id)!) },
   )
-  if (own) next.push({ key: own.id, kind: 'member', lngLat: [own.lng, own.lat], member: own })
 
   const fresh = next.filter((pin) => !onMap.has(pin.key))
   const centre = m.project(m.getCenter())
@@ -172,7 +170,12 @@ function centre() {
   fly([own.lng, own.lat], Math.max(map.value.getZoom(), REGION_ZOOM))
 }
 
-defineExpose({ locate, centre })
+/** The container may have another size than the map last read (kept alive across tab switches). */
+function resize() {
+  map.value?.resize()
+}
+
+defineExpose({ locate, centre, resize })
 
 onMounted(async () => {
   let maplibre: typeof import('maplibre-gl')
@@ -218,6 +221,8 @@ onMounted(async () => {
     emit('failed', 'webgl')
     return
   }
+  // Which map this is, for the flows: a tab switch must not make a new one (`instances.ts`).
+  container.value.dataset.mapInstance = String(nextInstance())
   instance.touchZoomRotate.disableRotation()
   instance.keyboard.disableRotation()
   // The chrome's room first, so every camera move after it centres in the open part.

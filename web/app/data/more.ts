@@ -1,10 +1,8 @@
 /**
  * "Mehr über dich" (SPEC.md §4.2): the optional profile fields, stored
  * structured so a later matching feature can compare profiles field by field.
- * The keys live here, in one place, and nowhere else in the app; the database
- * checks the same lists (`profiles_drinks_known`, `profiles_hobbies_known`,
- * supabase/migrations/20270105120000_profile_more.sql). Their German labels are
- * copy (`app/copy/more.ts`, typed against these keys).
+ * The reading languages' keys live here; drinks and hobbies are the Orga's
+ * lists in the database (`app/data/options.ts`), labels included.
  *
  * Framework-free like the rest of `app/data/`, so Vitest drives it in Node.
  */
@@ -15,30 +13,14 @@
 export const READING_LANGUAGES = ['de', 'en', 'mixed'] as const
 export type ReadingLanguage = (typeof READING_LANGUAGES)[number]
 
-/** Drink der Wahl: up to three suggestions, "andere" with her own word. */
-export const DRINKS = ['kaffee', 'matcha', 'tee', 'red-bull', 'andere'] as const
-export type Drink = (typeof DRINKS)[number]
+/**
+ * Drink der Wahl and Hobbys: keys of the Orga's lists (`app/data/options.ts`, kinds `drink` and
+ * `hobby`) or `andere` with her own word. The database refuses a key that is not offered
+ * (`profiles_drinks_known`, `profiles_hobbies_known`).
+ */
+export type Drink = string
+export type Hobby = string
 export const DRINKS_MAX = 3
-
-/** Hobbys: up to five suggestions, "andere" with her own word. */
-export const HOBBIES = [
-  'laufen',
-  'yoga',
-  'wandern',
-  'radfahren',
-  'schwimmen',
-  'kochen',
-  'backen',
-  'reisen',
-  'handarbeit',
-  'musik',
-  'fotografie',
-  'garten',
-  'malen',
-  'tanzen',
-  'andere',
-] as const
-export type Hobby = (typeof HOBBIES)[number]
 export const HOBBIES_MAX = 5
 
 /** Top 3 Serien & Filme: titles only. */
@@ -117,7 +99,7 @@ export function hasHandles(h: Handles | null | undefined): boolean {
   return !!h && (!!h.instagram || !!h.goodreads)
 }
 
-/** The rows the database returns, as the app reads them. Unknown keys are dropped. */
+/** The rows the database returns, as the app reads them. An unknown reading language is dropped. */
 export function moreFromRow(
   row: {
     top_screens?: string[] | null
@@ -142,10 +124,10 @@ export function moreFromRow(
     screenCovers: screens.map((_, i) => url(row.top_screen_covers?.[i])),
     subBooks: (row.sub_books ?? []).map((b) => ({ title: b.title, author: b.author ?? null, cover: url(b.cover) })),
     readingLanguage: language && READING_LANGUAGES.includes(language) ? language : null,
-    drinks: (row.drinks ?? []).filter((d): d is Drink => (DRINKS as readonly string[]).includes(d)),
+    drinks: row.drinks ?? [],
     drinkOther: row.drink_other ?? null,
     emojis: row.emojis ?? [],
-    hobbies: (row.hobbies ?? []).filter((h): h is Hobby => (HOBBIES as readonly string[]).includes(h)),
+    hobbies: row.hobbies ?? [],
     hobbyOther: row.hobby_other ?? null,
   }
 }

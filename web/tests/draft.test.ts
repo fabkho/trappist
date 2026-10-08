@@ -164,7 +164,8 @@ describe('the rules checked before sending', () => {
     expect(checkGenres(['lyrik', 'lyrik'], null)).toEqual({
       genres: 'Jedes Genre kannst du nur einmal wählen.',
     })
-    expect(checkGenres(['comics'], null)).toEqual({ genres: 'Bitte wähle Genres aus der Liste.' })
+    // Whether a key is offered is the database's to say (the Orga's lists change): no check here.
+    expect(checkGenres(['comics'], null)).toEqual({})
     expect(checkGenres(['andere'], '  ')).toEqual({
       genreOther: 'Bitte schreib dazu, welches Genre du meinst.',
     })

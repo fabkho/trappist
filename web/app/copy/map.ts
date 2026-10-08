@@ -25,6 +25,8 @@ export const map = {
         : `${names.length} Mitglieder: ${shown}`
     },
     clusterHint: 'Zum Vergrößern tippen.',
+    /** The group her own face is part of. */
+    clusterHintMe: 'Du bist dabei. Zum Vergrößern tippen.',
   },
 
   locate: 'Zu meinem Ort',

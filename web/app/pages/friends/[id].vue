@@ -4,7 +4,7 @@ import { andSentence, reasonSentence, sentenceParts, matching as matchingCopy } 
 import { member as memberCopy } from '~/copy/member'
 import { safety as safetyCopy } from '~/copy/safety'
 import { timeline, type TimelineRow } from '~/components/chat/timeline'
-import type { GifItem } from '~/data/chat'
+import type { GifItem, ReactionEmoji } from '~/data/chat'
 import { coverFrom, reasonBook, type Reason } from '~/data/matching'
 import type { MemberProfile } from '~/data/members'
 import { useChatStore, type ChatItem } from '~/stores/chat'
@@ -29,15 +29,21 @@ import { useSafetyStore } from '~/stores/safety'
 // * The composer is the palette's query row: a glass capsule floating at the
 //   bottom (ChatComposer), with Foto, GIF and Nummer teilen floating above it,
 //   staying while she types.
-// * Bubbles in Libellus' manner: hers the quiet fill, mine ink with on-ink
-//   type. `ChatMessage` keeps all its logic and wears that through the
-//   thread's scoped CSS below, so retries, pictures, the phone card and the
-//   read mark stay as they are.
+// * Bubbles (docs/DESIGN.md §6): hers a raised paper card, mine ink with on-ink
+//   type, the small corner only on the last message of a run (`ChatMessage`
+//   `endsRun`, decided here by `follows`). The marks under them are set in the
+//   thread's scoped CSS below.
 //
-// The keyboard (iOS): the screen is fixed to the *visual* viewport, so when the
-// keyboard comes up the screen is as tall as what is left above it, the
-// composer sits right on the keyboard and the thread keeps its newest message
-// in view; with the keyboard up, the composer drops the home indicator's room.
+// The keyboard: the screen is fixed, its bottom on the keyboard
+// (`--keyboard-inset`, the UI layer's useKeyboardViewport; Chrome on Android
+// resizes the page itself and the inset reads 0), so when the keyboard comes up
+// the screen is as tall as what is left above it, the composer sits right on
+// the keyboard and the thread keeps its newest message in view; with the
+// keyboard up, the composer drops the home indicator's room. Only the keyboard
+// moves the screen, never a scroll: the thread is the one thing that scrolls,
+// the window is held still (`pin`: iOS would pan it to the composer, or with a
+// drag on the chrome, and a screen following that pan trails behind it), and
+// the chrome that does not scroll takes no pan gestures (`touch-action`).
 //
 // A conversation whose member deleted her account (`info.departed`, #21) is
 // read-only: her face is a neutral one that opens nothing, her lines are
@@ -199,9 +205,19 @@ async function older() {
   el.scrollTop = el.scrollHeight - fromBottom
 }
 
+/** The thread's height as last seen: a scroll that comes with a new height is the browser's, not hers. */
+let listHeight = 0
+
 function onScroll() {
   const el = scroller.value
   if (!el) return
+  // The keyboard changed the thread's height and the browser moved it along
+  // (Chrome's scroll anchoring fires this before the resize is observed): she
+  // stays where she was, at the newest if she was there.
+  if (el.clientHeight !== listHeight) {
+    listHeight = el.clientHeight
+    if (stick) return toBottom()
+  }
   stick = atBottom(el)
   if (el.scrollTop < 160 && store.thread?.hasMore && store.olderStatus === 'idle') void older()
 }
@@ -284,27 +300,34 @@ watch(dock, (el) => {
 })
 onBeforeUnmount(() => dockWatcher?.disconnect())
 
-// ------------------------------------------------------ visual viewport
+// ------------------------------------------------------------- keyboard
 
-const viewport = reactive({ height: 0, top: 0, keyboard: false })
+const { shown: keyboardShown } = useKeyboardViewport(() => true, { pin: true })
+/** A field of the screen has the keyboard: the composer drops the home indicator's room. */
+const typing = ref(false)
+const keyboardUp = computed(() => typing.value && keyboardShown.value)
 
-function measure() {
-  const v = window.visualViewport
-  const height = v ? v.height : window.innerHeight
-  const top = v ? v.offsetTop : 0
-  const layout = document.documentElement.clientHeight
-  const typing = document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLInputElement
-  const keepBottom = stick
-  viewport.height = height
-  viewport.top = top
-  viewport.keyboard = typing && layout - height > 120
-  if (keepBottom) void nextTick(toBottom)
+function onFocusChange() {
+  const active = document.activeElement
+  typing.value = active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement
 }
 
-const frame = computed(() => ({
-  ...(viewport.height > 0 ? { height: `${viewport.height}px`, transform: `translateY(${viewport.top}px)` } : {}),
-  ...(dockHeight.value ? { '--chat-dock': `${dockHeight.value}px` } : {}),
-}))
+// The thread got shorter or taller (the keyboard came or went: on iOS the inset
+// above, on Android the page itself): the newest message stays in view if she was there.
+let listWatcher: ResizeObserver | null = null
+watch(scroller, (el) => {
+  listWatcher?.disconnect()
+  listWatcher = null
+  if (!el || typeof ResizeObserver === 'undefined') return
+  listWatcher = new ResizeObserver(() => {
+    listHeight = el.clientHeight
+    if (stick) toBottom()
+  })
+  listWatcher.observe(el)
+})
+onBeforeUnmount(() => listWatcher?.disconnect())
+
+const frame = computed(() => (dockHeight.value ? { '--chat-dock': `${dockHeight.value}px` } : {}))
 
 // ----------------------------------------------------------- visibility
 
@@ -313,21 +336,15 @@ function onVisibility() {
 }
 
 onMounted(() => {
-  measure()
-  window.visualViewport?.addEventListener('resize', measure)
-  window.visualViewport?.addEventListener('scroll', measure)
-  window.addEventListener('resize', measure)
-  document.addEventListener('focusin', measure)
-  document.addEventListener('focusout', measure)
+  onFocusChange()
+  document.addEventListener('focusin', onFocusChange)
+  document.addEventListener('focusout', onFocusChange)
   document.addEventListener('visibilitychange', onVisibility)
   onVisibility()
 })
 onBeforeUnmount(() => {
-  window.visualViewport?.removeEventListener('resize', measure)
-  window.visualViewport?.removeEventListener('scroll', measure)
-  window.removeEventListener('resize', measure)
-  document.removeEventListener('focusin', measure)
-  document.removeEventListener('focusout', measure)
+  document.removeEventListener('focusin', onFocusChange)
+  document.removeEventListener('focusout', onFocusChange)
   document.removeEventListener('visibilitychange', onVisibility)
   store.setVisible(false)
 })
@@ -379,6 +396,42 @@ watch(
   },
 )
 
+// ------------------------------------------------------------- reactions
+
+// One reaction bar at a time (ChatMessage draws it over its bubble): opened by
+// a long press, the bubble's „Reagieren“ button or its pill; closed by a pick,
+// a tap anywhere else (the catcher takes that tap, so it opens nothing under
+// it), Escape, or her scrolling the thread (a finger or a wheel; the thread
+// keeping itself at the newest does not count). Not in a conversation that has gone
+// read-only.
+const reactingKey = ref<string | null>(null)
+const placement = ref<'above' | 'below'>('above')
+const canReact = computed(() => view.value === 'ready' && !!store.info && !store.info.departed)
+
+function openReactions(key: string, element: HTMLElement) {
+  // Under the bubble when the bar would run under the top bar.
+  const chrome = document.querySelector('[data-testid="chat.head"]')?.getBoundingClientRect().bottom ?? 0
+  const bar = Number.parseFloat(getComputedStyle(element).getPropertyValue('--size-button-md')) || 40
+  placement.value = element.getBoundingClientRect().top - bar * 1.5 < chrome ? 'below' : 'above'
+  reactingKey.value = key
+}
+function closeReactions() {
+  reactingKey.value = null
+}
+async function react(messageId: string, emoji: ReactionEmoji) {
+  mediaError.value = null
+  if (!(await store.react(messageId, emoji))) mediaError.value = chat.reactions.failed
+}
+watch(id, closeReactions)
+function onReactionKey(event: KeyboardEvent) {
+  if (event.key === 'Escape') closeReactions()
+}
+watch(reactingKey, (key) => {
+  if (key) window.addEventListener('keydown', onReactionKey)
+  else window.removeEventListener('keydown', onReactionKey)
+})
+onBeforeUnmount(() => window.removeEventListener('keydown', onReactionKey))
+
 const viewing = ref<ChatItem | null>(null)
 const viewingLabel = computed(() =>
   viewing.value?.media?.kind === 'gif' ? chat.media.gif(viewing.value.mine) : chat.media.photo(!!viewing.value?.mine),
@@ -393,12 +446,19 @@ const profileLabel = computed(() =>
   <div
     class="chat-screen"
     :style="frame"
-    :data-keyboard="viewport.keyboard || undefined"
+    :data-keyboard="keyboardUp || undefined"
     data-testid="chat.screen"
     :data-status="view"
   >
     <!-- The thread: the whole screen, scrolling under the glass. -->
-    <div ref="scroller" class="list" data-testid="chat.list" @scroll.passive="onScroll">
+    <div
+      ref="scroller"
+      class="list"
+      data-testid="chat.list"
+      @scroll.passive="onScroll"
+      @touchmove.passive="reactingKey && closeReactions()"
+      @wheel.passive="reactingKey && closeReactions()"
+    >
       <div v-if="view === 'loading'" class="loading" role="status" :aria-label="chat.loading" data-testid="chat.loading">
         <!-- The head's placeholder, in the head's own boxes: her face, her name, the mono line.
              The head takes exactly its place, so nothing moves when the chat is there. -->
@@ -487,19 +547,29 @@ const profileLabel = computed(() =>
 
         <template v-for="(row, index) in rows" :key="row.key">
           <li v-if="row.type === 'day'" class="day" data-testid="chat.day">{{ row.label }}</li>
-          <li v-else :class="follows(index) ? 'msg follows' : 'msg'">
+          <li v-else class="msg" :class="{ follows: follows(index), reacting: reactingKey === row.key }">
             <ChatMessage
               :item="itemOf(row)!"
               :read="row.key === store.readKey"
               :fresh="store.fresh.has(row.key)"
               :signed="!follows(index)"
+              :ends-run="!follows(index + 1)"
+              :can-react="canReact"
+              :reacting="reactingKey === row.key"
+              :placement="placement"
               @retry="store.retry"
               @open="viewing = $event"
+              @react-open="openReactions"
+              @react-close="closeReactions"
+              @react="react"
             />
           </li>
         </template>
       </ol>
     </div>
+
+    <!-- While a reaction bar is open, a tap anywhere else only closes it. -->
+    <div v-if="reactingKey" class="catcher" aria-hidden="true" data-testid="chat.reactionCatcher" @pointerdown.prevent @click="closeReactions" />
 
     <!-- Libellus' top bar over the page: back, her name once the head is gone, the ⋯. -->
     <div class="veil" aria-hidden="true" />
@@ -585,8 +655,8 @@ const profileLabel = computed(() =>
   position: fixed;
   top: 0;
   right: 0;
+  bottom: var(--keyboard-inset, 0px);
   left: 0;
-  height: 100dvh;
   background: var(--color-surface);
 }
 /* The keyboard takes the home indicator's room: the capsule sits right on it. */
@@ -612,7 +682,10 @@ const profileLabel = computed(() =>
 }
 .thread {
   display: flex;
-  min-height: 100%;
+  /* A pixel taller than the scroller, so it always scrolls: a drag on a short
+     thread is the thread's (and stops there, overscroll-behavior), never a
+     pan of the window behind the keyboard. */
+  min-height: calc(100% + 1px);
   max-width: var(--size-max-content);
   flex-direction: column;
   justify-content: flex-end;
@@ -630,6 +703,15 @@ const profileLabel = computed(() =>
 }
 .msg {
   padding-top: var(--spacing-sm);
+}
+/* The message whose reaction bar is open stands over the catcher. */
+.msg.reacting {
+  z-index: 21;
+}
+.catcher {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
 }
 .msg.follows {
   padding-top: var(--spacing-xs);
@@ -656,41 +738,9 @@ const profileLabel = computed(() =>
   color: var(--color-accent-ink);
 }
 
-/* ------------------------------------------- bubbles, in Libellus' manner */
+/* ------------------------------------------------------ the marks under a message */
 
-/* Libellus has no chat: `ChatMessage` keeps every bit of its logic and only
-   puts on Libellus' skin here — hers the quiet fill, mine ink with on-ink type,
-   both at the soft radius with a short corner on the speaker's side; a picture
-   in the same frame. */
-.thread :deep([data-testid='chat.bubble']) {
-  border-radius: var(--radius-lg);
-  padding: var(--spacing-sm) var(--spacing-inset);
-  font-family: var(--font-sans);
-  font-size: var(--text-body);
-  line-height: var(--text-body--line-height);
-  letter-spacing: var(--text-body--letter-spacing);
-}
-.thread :deep([data-mine='true'] [data-testid='chat.bubble']) {
-  border-bottom-right-radius: var(--spacing-sm);
-  background: var(--color-ink);
-  color: var(--color-on-ink);
-}
-.thread :deep([data-testid='chat.message']:not([data-mine]) [data-testid='chat.bubble']) {
-  border-bottom-left-radius: var(--spacing-sm);
-  background: var(--color-fill-strong);
-  color: var(--color-ink);
-}
-.thread :deep([data-testid='chat.media']),
-.thread :deep([data-testid='chat.mediaRemoved']) {
-  border-radius: var(--radius-md);
-  background: var(--color-fill);
-}
-.thread :deep([data-mine='true'] [data-testid='chat.media']) {
-  border-bottom-right-radius: var(--spacing-sm);
-}
-.thread :deep([data-testid='chat.message']:not([data-mine]) [data-testid='chat.media']) {
-  border-bottom-left-radius: var(--spacing-sm);
-}
+/* The bubbles themselves (hers a raised paper card, mine ink) are `ChatMessage`'s own. */
 /* The marks under a bubble (time, "Gelesen", "Wird gesendet …") are mono, as every figure is. */
 .thread :deep([data-testid='chat.time']),
 .thread :deep([data-testid='chat.read']),
@@ -808,6 +858,8 @@ const profileLabel = computed(() =>
   right: 0;
   left: 0;
   z-index: 30;
+  /* Chrome that does not scroll takes no pan (a drag on it would pan the window with the keyboard up). */
+  touch-action: none;
   margin: 0 auto;
   max-width: var(--size-max-content);
 }
@@ -880,6 +932,9 @@ const profileLabel = computed(() =>
   right: calc(var(--safe-area-right) + var(--spacing-ms));
   left: calc(var(--safe-area-left) + var(--spacing-ms));
   z-index: 30;
+  /* As the top bar. The field still scrolls its own text past five lines (a
+     scroller inside takes its pan; measured in the iOS Simulator). */
+  touch-action: none;
 }
 .mediaError {
   margin: 0 0 var(--spacing-sm);

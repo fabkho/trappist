@@ -3,6 +3,7 @@ import { wizardCopy as copy } from '~/copy/wizard'
 import { BOOK_SEARCH_DEBOUNCE_MS, bookQuery, isAbort, type BookSuggestion } from '~/data/bookSearch'
 import { BOOK_TITLE_MAX } from '~/data/profile'
 import { useWizardStore } from '~/stores/wizard'
+import type { ChosenHow } from './chosen'
 
 /**
  * The book search of one place in a book list, as Libellus' search palette (the owner's pick A of
@@ -32,8 +33,7 @@ const props = defineProps<{
   testid: string
 }>()
 const open = defineModel<boolean>('open', { required: true })
-/** `how.keyboard`: chosen with Return (the place it goes back to keeps its focus ring), not tapped. */
-const emit = defineEmits<{ pick: [book: BookSuggestion, how: { keyboard: boolean }]; typed: [title: string, how: { keyboard: boolean }] }>()
+const emit = defineEmits<{ pick: [book: BookSuggestion, how: ChosenHow]; typed: [title: string, how: ChosenHow] }>()
 
 const wizard = useWizardStore()
 const id = useId()
@@ -113,20 +113,23 @@ async function loadCover(url: string | null) {
   if (got) covers.value = { ...covers.value, [url]: got }
 }
 
-function pick(book: BookSuggestion, keyboard = false) {
-  emit('pick', book, { keyboard })
+function pick(n: number, keyboard = false) {
+  const book = results.value[n - 1]
+  if (!book) return
+  const cover = document.getElementById(optionId(n))?.querySelector<HTMLElement>('[data-cover]') ?? null
+  emit('pick', book, { keyboard, cover })
   close()
 }
 
 function takeTyped(keyboard = false) {
   if (!typedTitle.value) return
-  emit('typed', typedTitle.value, { keyboard })
+  emit('typed', typedTitle.value, { keyboard, cover: null })
   close()
 }
 
 function choose(n: number) {
   if (n === 0) takeTyped(true)
-  else if (results.value[n - 1]) pick(results.value[n - 1]!, true)
+  else pick(n, true)
 }
 
 // The options stand above the query, the nearest first: up goes to the next one, down back.
@@ -192,8 +195,9 @@ onBeforeUnmount(() => {
 
 // ------------------------------------------------------------- keyboard and drag
 
-// While the query has the keyboard the palette sits `sm` above it (Libellus' paletteLift).
-const keyboard = useKeyboardInset(() => open.value)
+// While the query has the keyboard the palette sits `sm` above it (Libellus' paletteLift), and the
+// page holds still behind it (`pin`: iOS would pan it to the query, useKeyboardInset.ts).
+const { inset: keyboard, room } = useKeyboardViewport(() => open.value, { pin: true })
 const lift = computed(() => {
   if (!keyboard.value || !palette.value) return 0
   const resting = Number.parseFloat(getComputedStyle(palette.value).bottom) || 0
@@ -202,8 +206,12 @@ const lift = computed(() => {
 })
 const { handlers, offset, dragging } = useSwipeDown(close)
 const paletteStyle = computed(() => ({
-  // As tall as the room between the status bar and the keyboard allows, its bottom on the keyboard.
-  maxHeight: `calc(100dvh - var(--safe-area-top) - var(--spacing-xxxl) - var(--float-bottom) - ${lift.value}px)`,
+  // As tall as the room between the status bar and the keyboard allows, its bottom on the keyboard;
+  // never taller than what the keyboard leaves in view (`room`), wherever the browser has panned to.
+  maxHeight:
+    room.value === null
+      ? `calc(100dvh - var(--safe-area-top) - var(--spacing-xxxl) - var(--float-bottom) - ${lift.value}px)`
+      : `min(calc(100dvh - var(--safe-area-top) - var(--spacing-xxxl) - var(--float-bottom) - ${lift.value}px), calc(${room.value}px - var(--safe-area-top) - var(--spacing-xxxl) - var(--spacing-sm)))`,
   transform: offset.value || lift.value ? `translateY(${offset.value - lift.value}px)` : undefined,
   transition: dragging.value ? 'none' : undefined,
 }))
@@ -274,7 +282,7 @@ const paletteStyle = computed(() => ({
                 :class="[active === n + 1 && 'bg-fill-strong', stale && 'opacity-60']"
                 :data-testid="`${testid}Suggestion`"
                 @mousedown.prevent
-                @click="pick(book)"
+                @click="pick(n + 1)"
               >
                 <UiCover
                   :title="book.title"

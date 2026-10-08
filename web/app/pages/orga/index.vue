@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { eyebrowDay, firstName, fmtRange, stamp } from '~/components/orga/core/format'
+import { eyebrowDay, firstName, fmtRange, stamp } from '~/components/orga/format'
 import { orga } from '~/copy/orga'
 import { membersPath, useOrgaStore } from '~/stores/orga'
 
@@ -8,7 +8,8 @@ import { membersPath, useOrgaStore } from '~/stores/orga'
 // as Home's Currently reading card (the birthday: her face, her name in the serif, "wird
 // heute 34", Gratulieren for the host), the Kreis as the Profile's four figures between
 // hairlines (the counts stay here, the owner's call), the next weekend as a raised card with the
-// faces of who is going, and Sicherheit and Einladungen as Libellus' grouped rows.
+// faces of who is going, and Sicherheit, Einladungen and Profile (Profil-Auswahl) as Libellus'
+// grouped rows.
 // Admins only (the route middleware); an admin without a profile of her own gets it all the same.
 definePageMeta({ layout: 'tabs' })
 useHead({ title: orga.tab })
@@ -281,6 +282,16 @@ async function congratulate(memberId: string) {
           <UiRow icon="ticket" :label="orga.overview.codes" to="/orga/einladungen" chevron data-testid="orga.rowInvites">
             <span class="figures text-caption text-ink-muted" data-testid="orga.invitesActive">{{ orga.overview.codesActive(o.invitesActive) }}</span>
           </UiRow>
+        </UiRowGroup>
+      </section>
+
+      <!-- 5 · Profile: the genres, drinks and hobbies members pick from (Profil-Auswahl). -->
+      <section>
+        <div class="flex h-(--size-touch) items-center">
+          <h2 class="eyebrow">{{ orga.options.overviewSection }}</h2>
+        </div>
+        <UiRowGroup>
+          <UiRow icon="stack" :label="orga.options.overviewRow" to="/orga/auswahl" chevron data-testid="orga.rowOptions" />
         </UiRowGroup>
       </section>
     </div>

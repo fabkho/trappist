@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
 import { sql } from '../tests/support/stack'
+import { unfoldAroundMe } from './support/karte'
 import { signInWithSession } from './support/session'
 
 /**
@@ -31,7 +32,7 @@ async function pageFor(browser: Browser, member: Member): Promise<Page> {
   return page
 }
 
-/** On the member's map, filtered to the admin's own weekend (nobody else's but the host's), so his face stands alone. */
+/** On the member's map, filtered to the admin's own weekend (nobody else's but the host's). */
 async function mapOnWeekend(page: Page, weekendId: string) {
   await page.goto('/karte')
   await expect(page.getByTestId('karte.canvas')).toBeVisible()
@@ -77,6 +78,8 @@ test('an admin hides his profile: members no longer find him; shown again, they 
     await expect(page.getByTestId('profile.hidden')).toHaveCount(0)
 
     await mapOnWeekend(member, fabiProfile.weekendId)
+    // Both live in the same city, so the two faces are one group until the deepest zoom.
+    await unfoldAroundMe(member)
     await expect(member.locator(`[data-member-id="${fabi.id}"]`)).toBeVisible()
     await member.goto(`/karte?mitglied=${fabi.id}`)
     await expect(member.getByTestId('member.sheet')).toContainText('Fabi Verborgen')

@@ -360,7 +360,7 @@ onBeforeUnmount(() => motion.clear())
       <div class="member-layer" :data-active="pillShown || undefined" :inert="!pillShown">
         <div
           ref="pill"
-          class="funkeln-pill relative isolate h-(--size-button) overflow-hidden rounded-pill text-label font-medium whitespace-nowrap select-none"
+          class="funkeln-pill relative isolate h-(--size-button) overflow-hidden rounded-pill text-callout font-medium whitespace-nowrap select-none"
           :data-look="look"
         >
           <span class="absolute inset-0 bg-fill-strong" aria-hidden="true" />

@@ -90,8 +90,11 @@ The e2e flows (`web/e2e`, 47 after the triage of the port plan, §1) run on a de
 `cd web && pnpm exec playwright install webkit && pnpm e2e` (about a minute with the default workers on an
 18-core laptop, 3.2 minutes with `--workers=1`; the untrimmed 150 flows took 3.4 minutes). With the stack
 running (`supabase start`, the same one pgTAP and Vitest use) it needs nothing else; `pnpm e2e --project host
---no-deps` runs the host flow alone. Use `TEST_DOMAIN=<yours>` when two checkouts or agents share the stack:
-the run sweeps its own fixtures, and another run with the same domain would sweep yours.
+`--no-deps` runs the host flow alone. A run takes a lock on the stack for its length and lets the next one start
+when it is done (`e2e/support/run-lock.ts`; `E2E_NO_LOCK=1` skips it when the stack is nobody else's), so a
+shared machine runs the suite in turn rather than side by side. A run's fixtures sit under its checkout's own
+test domain (`c-<hash>.test`, from the checkout's path; `TEST_DOMAIN=<yours>` overrides it for a second run of
+the same checkout), so two checkouts never sweep each other's members.
 
 It runs in CI in **`release.yml`'s `flows` job**, before the deploy: red, and the release ships nothing.
 Once per release, about **9 billed minutes** — not per pull request, where it would take a web one from 3

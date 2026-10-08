@@ -2,10 +2,14 @@
 import { genreNames } from '~/copy/genres'
 import { shell } from '~/copy/shell'
 import { wizardCopy } from '~/copy/wizard'
-import { ageFrom } from '~/data/profile'
+import { ageFrom, BOOK_TITLE_MAX } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
 import { useThemeStore } from '~/stores/theme'
 import { useWizardStore } from '~/stores/wizard'
+import type { BookSuggestion } from '~/data/bookSearch'
+import BookSearchPalette from '~/components/wizard/BookSearchPalette.vue'
+import type { ChosenHow } from '~/components/wizard/chosen'
+import { departureOf, flyOntoShelf, shelfPlaces } from '~/components/profile/shelfFlight'
 import { sectionOf } from '~/composables/useWizardStep'
 
 definePageMeta({ layout: 'tabs' })
@@ -41,11 +45,52 @@ const meta = computed(() => {
 
 const genres = computed(() => genreNames(p.value?.genres ?? [], p.value?.genreOther))
 
-// The theme switch: on is Blau, off is Papier (stores/theme.ts keeps it on this device).
+// A „+“ on her shelf (a complete profile): the book search opens right here, and the book she picks
+// joins that list at once (`addBook`: the same write as Profil bearbeiten, shown before the database
+// has it, put back with the banner above if refused), its cover flying from the palette into its place
+// (shelfFlight.ts). An incomplete profile's „+“ leads to the wizard instead.
+const addingTo = ref<'top' | 'sub' | null>(null)
+const addOpen = computed({
+  get: () => addingTo.value !== null,
+  set: (open: boolean) => {
+    if (!open) addingTo.value = null
+  },
+})
+/** The place the search fills, 1-based, for its name ("Buch 2 suchen"). */
+const addPlace = computed(() => {
+  const list = addingTo.value === 'sub' ? (p.value?.more.subBooks ?? []) : (p.value?.topBooks ?? [])
+  return list.length + 1
+})
+
+/** The shelf of the Top 3 or of the SuB-Leichen (ProfileBody). */
+const shelf = (list: 'top' | 'sub') => document.querySelector(`[data-testid="profile.${list}Shelf"]`)
+
+async function addToShelf(book: { title: string; author: string | null; coverSource: string | null }, how: ChosenHow) {
+  const list = addingTo.value
+  if (!list) return
+  const from = departureOf(how.cover)
+  const before = shelfPlaces(shelf(list))
+  const saved = wizard.addBook(list, book)
+  if (saved.error) return
+  await nextTick()
+  // The place is named by the title as the shelf shows it (addBook folds and cuts it the same way).
+  flyOntoShelf(shelf(list), `${list}-${book.title.replace(/\s+/g, ' ').trim().slice(0, BOOK_TITLE_MAX)}`, before, from)
+}
+
+function picked(book: BookSuggestion, how: ChosenHow) {
+  void addToShelf({ title: book.title, author: book.author || null, coverSource: book.cover }, how)
+}
+
+function typed(title: string, how: ChosenHow) {
+  void addToShelf({ title, author: null, coverSource: null }, how)
+}
+
+// The theme switch: on is Papier, off is Blau, the default (stores/theme.ts keeps it on
+// this device).
 const theme = useThemeStore()
-const blau = computed({
-  get: () => theme.theme === 'blau',
-  set: (on: boolean) => theme.set(on ? 'blau' : 'papier'),
+const papier = computed({
+  get: () => theme.theme === 'papier',
+  set: (on: boolean) => theme.set(on ? 'papier' : 'blau'),
 })
 </script>
 
@@ -127,10 +172,21 @@ const blau = computed({
           :handles="p.handles"
           own
           with-head
+          :add-top="p.isComplete ? 'search' : 'link'"
+          @add="(list) => (addingTo = list)"
+        />
+        <BookSearchPalette
+          v-model:open="addOpen"
+          initial=""
+          :index="addPlace"
+          testid="profile.addBook"
+          @pick="picked"
+          @typed="typed"
         />
 
         <!-- The account at the end, as Libellus keeps it: Bearbeiten, Einstellungen, and the theme as
-             Libellus' Dark mode row: Papier (Libellus' light) or Blau (Bookretreats' own colours).
+             Libellus' Dark mode row, only the other way round: Blau (Bookretreats' own
+             colours) is what she sees, the switch turns Papier, Libellus' light room, on.
              Only colours change, never the layout (utils/theme.ts). -->
         <section aria-labelledby="profile-account">
           <div class="flex h-(--size-touch) items-center">
@@ -139,7 +195,7 @@ const blau = computed({
           <UiRowGroup>
             <UiRow v-if="p.isComplete" to="/profil/bearbeiten" icon="pencil" :label="shell.profile.edit" chevron data-testid="profile.edit" />
             <UiRow to="/profil/einstellungen" icon="gear" :label="shell.profile.settings" chevron data-testid="profile.settings" />
-            <UiSwitchRow v-model="blau" icon="drop" :label="shell.profile.themeBlau" testid="profile.theme" />
+            <UiSwitchRow v-model="papier" icon="drop" :label="shell.profile.themePapier" testid="profile.theme" />
           </UiRowGroup>
         </section>
       </div>

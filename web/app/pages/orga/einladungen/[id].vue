@@ -2,7 +2,7 @@
 import { orgaContent as copy } from '~/copy/orga-content'
 import { inviteLink } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
-import { dayInGermany } from '~/components/orga/content/format'
+import { dayInGermany } from '~/components/orga/dates'
 
 // One invite code (SPEC.md §4.6, #24, U6; layout C, docs/design-sketches/orga):
 // "Einladung" in the top bar over a raised card, the code the main thing — the QR
@@ -96,8 +96,8 @@ async function revoke() {
 
 <template>
   <div data-testid="invite.screen" :data-invite-id="id" :data-state="invite?.state">
-    <OrgaCoreScreen :title="copy.invites.detailTitle" bar back-to="/orga/einladungen" :back-label="copy.invites.title">
-      <OrgaCoreState
+    <OrgaScreen :title="copy.invites.detailTitle" bar back-to="/orga/einladungen" :back-label="copy.invites.title">
+      <OrgaState
         v-if="!invite"
         :status="store.inviteStatus"
         :error="store.inviteError ?? copy.loadFailed"
@@ -114,11 +114,11 @@ async function revoke() {
             :class="live ? '' : 'opacity-60'"
           >
             <div class="w-1/2 max-w-(--size-max-content)">
-              <OrgaContentQr :value="link" :label="copy.invites.qrLabel(invite.code)" />
+              <OrgaQr :value="link" :label="copy.invites.qrLabel(invite.code)" />
             </div>
-            <p class="figures mt-sm text-center text-display tracking-overline break-all text-ink select-all" data-testid="invite.code">{{ invite.code }}</p>
+            <p class="figures mt-sm text-center text-large-title tracking-(--text-eyebrow--letter-spacing) break-all text-ink select-all" data-testid="invite.code">{{ invite.code }}</p>
             <div class="flex flex-wrap items-center justify-center gap-sm">
-              <OrgaContentBadge :tone="live ? 'live' : 'ended'" data-testid="invite.state">{{ copy.invites.states[invite.state] }}</OrgaContentBadge>
+              <OrgaBadge :tone="live ? 'accent' : 'quiet'" data-testid="invite.state">{{ copy.invites.states[invite.state] }}</OrgaBadge>
               <span class="figures text-meta break-all text-ink-faint" data-testid="invite.link">{{ linkShown }}</span>
             </div>
           </div>
@@ -160,7 +160,7 @@ async function revoke() {
           <UiRow v-else icon="calendar" :label="copy.invites.noWeekend" class="text-ink-muted" data-testid="invite.noWeekend" />
           <UiRow v-if="invite.label" icon="ticket" :label="copy.invites.labelLabel" :value="invite.label" data-testid="invite.label" />
           <UiRow icon="people" :label="copy.invites.used">
-            <span class="w-(--size-avatar-lg) shrink-0"><OrgaContentUsage :uses="invite.uses" :max="invite.maxUses" :done="!live" /></span>
+            <span class="w-(--size-query) shrink-0"><OrgaUsage :uses="invite.uses" :max="invite.maxUses" :done="!live" /></span>
             <span class="figures shrink-0 text-caption text-ink-muted" aria-hidden="true">{{ copy.invites.usageShort(invite.uses, invite.maxUses) }}</span>
             <span class="sr-only" data-testid="invite.usage">{{ copy.invites.usage(invite.uses, invite.maxUses) }}</span>
           </UiRow>
@@ -173,14 +173,14 @@ async function revoke() {
           </UiRow>
         </UiRowGroup>
 
-        <OrgaContentGroup
+        <OrgaGroup
           :label="copy.invites.joined"
           :count="invite.joined.length"
           :bare="invite.joined.length === 0"
           data-testid="invite.joined"
         >
           <p v-if="invite.joined.length === 0" class="text-caption text-ink-muted" data-testid="invite.joinedEmpty">{{ copy.invites.joinedEmpty }}</p>
-          <OrgaContentRow
+          <OrgaRow
             v-for="m in invite.joined"
             :key="m.memberId"
             :to="`/orga/mitglieder/${m.memberId}`"
@@ -191,22 +191,22 @@ async function revoke() {
             <template #lead>
               <MemberAvatar :member-id="m.memberId" :name="m.name ?? m.email" :photo="m.avatarUrl ?? null" size="sm" aria-hidden="true" />
             </template>
-            {{ m.name ?? m.email }}
+            <span class="block truncate text-body text-ink">{{ m.name ?? m.email }}</span>
             <template #sub>{{ copy.invites.joinedSub(dayInGermany(m.joinedAt)) }}</template>
             <template v-if="m.banned || !m.completed" #trail>
-              <OrgaContentBadge>{{ m.banned ? copy.invites.banned : copy.incomplete }}</OrgaContentBadge>
+              <OrgaBadge>{{ m.banned ? copy.invites.banned : copy.incomplete }}</OrgaBadge>
             </template>
-          </OrgaContentRow>
-        </OrgaContentGroup>
+          </OrgaRow>
+        </OrgaGroup>
 
         <!-- Redeemed from a profile ("Einladungscode einlösen"): every use has a name. -->
-        <OrgaContentGroup
+        <OrgaGroup
           v-if="invite.redeemed.length"
           :label="copy.invites.redeemed"
           :count="invite.redeemed.length"
           data-testid="invite.redeemed"
         >
-          <OrgaContentRow
+          <OrgaRow
             v-for="m in invite.redeemed"
             :key="m.memberId"
             :to="`/orga/mitglieder/${m.memberId}`"
@@ -217,13 +217,13 @@ async function revoke() {
             <template #lead>
               <MemberAvatar :member-id="m.memberId" :name="m.name ?? m.email" :photo="m.avatarUrl ?? null" size="sm" aria-hidden="true" />
             </template>
-            {{ m.name ?? m.email }}
+            <span class="block truncate text-body text-ink">{{ m.name ?? m.email }}</span>
             <template #sub>{{ copy.invites.redeemedSub(dayInGermany(m.joinedAt)) }}</template>
             <template v-if="m.banned" #trail>
-              <OrgaContentBadge>{{ copy.invites.banned }}</OrgaContentBadge>
+              <OrgaBadge>{{ copy.invites.banned }}</OrgaBadge>
             </template>
-          </OrgaContentRow>
-        </OrgaContentGroup>
+          </OrgaRow>
+        </OrgaGroup>
 
         <!-- Alone at the foot, plain in `error`, its sentence under it. -->
         <div v-if="invite.state !== 'revoked'" class="mt-lg flex flex-col items-center gap-xs text-center">
@@ -233,9 +233,9 @@ async function revoke() {
           <p class="max-w-3/4 text-caption text-ink-muted">{{ copy.invites.revokeHint }}</p>
         </div>
       </template>
-    </OrgaCoreScreen>
+    </OrgaScreen>
 
-    <OrgaContentConfirm
+    <OrgaConfirm
       :open="confirming"
       :title="copy.invites.revokeTitle(invite?.code ?? '')"
       :text="copy.invites.revokeText"

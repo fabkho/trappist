@@ -1,4 +1,7 @@
 import type { LogAction, MemberFilter } from '~/data/admin'
+import type { OptionKind } from '~/data/options'
+
+const orgaOptionOne: Record<OptionKind, string> = { genre: 'Genre', drink: 'Drink', hobby: 'Hobby' }
 
 /**
  * The Orga tab's core screens (spec 4.6, #23 entry, #25, #26): the tab, the
@@ -9,6 +12,10 @@ import type { LogAction, MemberFilter } from '~/data/admin'
  */
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
+
+/** A Protokoll line's list, from its detail (`kind`): "den Genres" (or, `the`: "die Genres"). */
+const optionList = (d: Record<string, unknown>, the: 'den' | 'die' = 'den') =>
+  `${the} ${d.kind === 'drink' ? 'Drinks' : d.kind === 'hobby' ? 'Hobbys' : 'Genres'}`
 
 export const orga = {
   tab: 'Orga',
@@ -219,6 +226,39 @@ export const orga = {
     ban: (first: string) => `${first} sperren`,
   },
 
+  /** Profil-Auswahl (owner's test round 2): the genres, drinks and hobbies members pick from. */
+  options: {
+    title: 'Profil-Auswahl',
+    lead: 'Was Mitglieder in ihrem Profil antippen können. Die Reihenfolge hier ist die im Profil.',
+    kindsLabel: 'Liste',
+    kinds: { genre: 'Genres', drink: 'Drinks', hobby: 'Hobbys' } satisfies Record<OptionKind, string>,
+    /** One of them, after "Neues …" and "… bearbeiten". */
+    one: orgaOptionOne,
+    offered: 'Angeboten',
+    retired: 'Entfernt',
+    retiredNote: 'Bleibt bei denen, die es schon haben, und zählt weiter für Vorschläge. Neu wählen kann es niemand.',
+    members: (n: number) => (n === 0 ? 'noch niemand' : plural(n, 'Mitglied', 'Mitglieder')),
+    other: 'Andere',
+    otherNote: 'mit eigenem Wort · immer am Ende',
+    up: (label: string) => `${label} nach oben`,
+    down: (label: string) => `${label} nach unten`,
+    add: { genre: 'Neues Genre', drink: 'Neuer Drink', hobby: 'Neues Hobby' } satisfies Record<OptionKind, string>,
+    addAction: 'Hinzufügen',
+    edit: (kind: OptionKind) => `${orgaOptionOne[kind]} bearbeiten`,
+    labelField: 'Bezeichnung',
+    labelHint: 'So steht es im Profil, auch bei allen, die es schon gewählt haben.',
+    save: 'Speichern',
+    remove: 'Entfernen',
+    restore: 'Wieder anbieten',
+    restoreLabel: (label: string) => `${label} wieder anbieten`,
+    /** The owner's question when members have it (UiConfirm). */
+    confirmTitle: (n: number) => `Wird von ${n === 1 ? '1 Mitglied' : `${n} Mitgliedern`} genutzt. Trotzdem entfernen?`,
+    confirmText: (label: string) => `Bei ihnen bleibt „${label}“ im Profil stehen. Neu wählen kann es niemand mehr.`,
+    /** On the Übersicht. */
+    overviewSection: 'Profile',
+    overviewRow: 'Genres, Drinks & Hobbys',
+  },
+
   log: {
     title: 'Protokoll',
     more: 'Ältere laden',
@@ -245,6 +285,13 @@ export const orga = {
         `hat ${t} zu „${typeof d.weekend_title === 'string' ? d.weekend_title : 'einem Wochenende'}“ hinzugefügt`,
       member_weekend_removed: (t: string, d: Record<string, unknown>) =>
         `hat ${t} aus „${typeof d.weekend_title === 'string' ? d.weekend_title : 'einem Wochenende'}“ entfernt`,
+      // Profil-Auswahl: the option's label as it was; the list from the detail's kind.
+      option_added: (t: string, d: Record<string, unknown>) => `hat „${t}“ zu ${optionList(d)} hinzugefügt`,
+      option_renamed: (t: string, d: Record<string, unknown>) =>
+        typeof d.from === 'string' ? `hat „${d.from}“ in „${t}“ umbenannt` : `hat „${t}“ umbenannt`,
+      options_reordered: (_t: string, d: Record<string, unknown>) => `hat ${optionList(d, 'die')} neu geordnet`,
+      option_retired: (t: string, d: Record<string, unknown>) => `hat „${t}“ aus ${optionList(d)} entfernt`,
+      option_restored: (t: string, d: Record<string, unknown>) => `hat „${t}“ wieder in ${optionList(d)} aufgenommen`,
     } satisfies Record<LogAction, (target: string, detail: Record<string, unknown>) => string>,
     reason: (r: string) => `Grund: ${r}`,
     unknownTarget: 'ein gelöschtes Mitglied',

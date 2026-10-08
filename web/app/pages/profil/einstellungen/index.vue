@@ -30,6 +30,7 @@ const session = useSessionStore()
 const store = useSettingsStore()
 const push = usePushStore()
 const orga = useOrgaStore()
+const whatsNew = useWhatsNew()
 
 // Only an admin may hide her profile, and never the host: members must reach her.
 const canHide = computed(() => orga.isAdmin && !orga.isHost)
@@ -318,6 +319,17 @@ function back() {
         </UiRowGroup>
         <p class="pt-sm text-caption text-ink-faint">{{ settings.deleteHint }}</p>
       </section>
+
+      <!-- Under the last group, quietly: which release this is, and its note (ShellWhatsNewSheet, layouts/tabs.vue). -->
+      <button
+        v-if="whatsNew.release.version"
+        type="button"
+        class="figures mx-auto min-h-(--size-touch) px-sm text-caption text-ink-faint hover:text-ink-muted"
+        data-testid="settings.whatsNew"
+        @click="whatsNew.show()"
+      >
+        {{ settings.whatsNew.version(whatsNew.release.version) }} · <span class="text-accent-ink">{{ settings.whatsNew.link }}</span>
+      </button>
     </div>
   </div>
 </template>

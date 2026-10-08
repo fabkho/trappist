@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// A small word on a member's row (Gastgeberin, Orga, gesperrt, unvollständig):
-// a mono mark (layout C, docs/design-sketches/orga). `accent` for the one that
-// wants attention, `error` for a ban, `quiet` (a hairline ring) for the rest.
-// Never the only signal: the word is the badge.
+// A small word on a row (Gastgeberin, Orga, gesperrt, unvollständig, aktiv,
+// aufgebraucht, beendet …): a mono mark (layout C, docs/design-sketches/orga).
+// `accent` is what is alive or wants attention, `error` a ban, `quiet` (a
+// hairline ring) is the rest, everything that has ended. Never the only signal:
+// the word is the badge.
 withDefaults(defineProps<{ tone?: 'quiet' | 'accent' | 'error' }>(), { tone: 'quiet' })
 </script>
 

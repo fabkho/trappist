@@ -14,10 +14,11 @@ Non-goals (v1): public discovery, group chat, payments, event booking, desktop l
 
 ## 2. Platform & Stack
 
-**Web first** (decided 2026-09-28): a mobile-first web app, installable from the home screen, is the
-reference and the first thing members get. Whether native apps follow is decided after the group has
-used it (§8, M7). If they do, the order is **web → Swift → Kotlin**: Swift ported from the web
-behavior with AI help, Kotlin as a 1:1 port of Swift. The Expo client is archived on `archive/expo`.
+**The PWA is the app** (decided 2026-09-28): a mobile-first web app, installable from the home screen,
+is what members get and the reference for everything else. Whether a native app follows is decided
+after the group has used it (§8, M7); the SwiftUI scaffold for such a port is parked in `ios/`. If one
+is built, the order is **PWA → Swift → Kotlin**: Swift ported from the PWA's behavior with AI help,
+Kotlin as a 1:1 port of Swift.
 
 | Layer | Web (reference) | Notes |
 |---|---|---|
@@ -82,12 +83,12 @@ for Android. Rules in `ios/AGENTS.md`.
 | 2 | Date of birth | full date; 18–99 years old on the day it is written. Members see only the exact age, never the date; the Orga sees birthdays | yes |
 | 3 | Weekends | read-only: from her invite code(s) and the Orga; she never picks or removes one. Another weekend's code is redeemed in Profil bearbeiten ("Einladungscode einlösen") | no (someone who joined with an Orga code has none until a code or the Orga adds one); the host is at every weekend |
 | 4 | Location | city search → pick one result; stored as city name + lat/lng | yes |
-| 5 | Favorite genres | multi-select from fixed list, 1 to 3 (+ "other" with free text) | yes (≥1) |
+| 5 | Favorite genres | multi-select from the Orga's list (4.6, Profil-Auswahl), 1 to 3 (+ "other" with free text) | yes (≥1) |
 | 6 | Top 3 books | 3 × title (free text with a book search: a suggestion fills title, author and cover; a title as typed is saved alone, there is no author field) | yes (≥1) |
 | 7 | 3 books I couldn't stand | 3 × free text | no |
 | 8 | Short bio | text ≤300 chars | no |
 | 9 | Phone number | stored privately, only shared via explicit action (see 4.4) | no |
-| 10 | „Mehr über dich" (wizard's last step, also in Profil bearbeiten) | Top 3 Serien & Filme (≤3 titles) · SuB-Leichen (≤3 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 of Kaffee, Matcha, Tee, Red Bull + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from a fixed list + "Andere") · Instagram handle and Goodreads/READO name or profile link (only connected members see these two) | no, every one |
+| 10 | „Mehr über dich" (wizard's last step, also in Profil bearbeiten) | Top 3 Serien & Filme (≤3 titles) · SuB-Leichen (≤3 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Instagram handle and Goodreads/READO name or profile link (only connected members see these two) | no, every one |
 
 - **Weekends come from invite codes.** The wizard's step "Wochenenden und Genres" shows hers as chips
   ("Über deinen Einladungscode"), or one calm line when she has none; the host's line is unchanged.
@@ -123,15 +124,29 @@ for Android. Rules in `ios/AGENTS.md`.
   `chat-media`, readable by the two members of the conversation only (blocks and bans end it). Sent
   optimistically like a text, with retry. Friends: "Foto" / "GIF"; push: "Ida hat dir ein Foto geschickt." /
   "… ein GIF geschickt."
+- **Reactions** on messages (test round 2): a fixed set of six (❤️ 😂 😮 😢 🔥 📚), one per member and
+  message — another replaces hers, the same again takes it back. A long press on a bubble (hers or mine)
+  opens a small bar over it; without a long press, the bubble's „Reagieren“ button (out of sight until
+  focused: VoiceOver, keyboard) or the pill. The pill on the bubble's corner shows the emoji, a 2 when both
+  chose the same. Live to both, never a push.
 - **Share phone number** action inside chat: sends a system message containing your number (one-tap, reversible by not sharing; never auto-shown).
 - Block user (hides them from map, ends chat). Report user (reason → admin).
 
 ### 4.5 Profile & Settings (tab 3)
 - Edit all profile fields.
+- Her books stand in three piles, each its own part: Top 3, SuB-Leichen ("Gekauft, aber noch nicht gelesen."),
+  Nicht meins. Add a book straight from a pile: the "+" after her Top 3 (and after her SuB-Leichen while it has
+  room) opens the book search there; the book picked is saved to that list at once, like an edit (its cover flies into place).
 - Notification toggles, language, logout.
 - **Delete account** (in-app, required by Apple): removes profile, photo, messages; anonymizes the other side's chat.
 - **Export my data** (JSON email) — GDPR.
 - Links: Terms, Privacy, Imprint.
+- **Version and "Was ist neu"**: under the last group of Einstellungen one quiet line "Version 1.2.0 · Was ist neu"
+  opens a sheet with the release's notes. The notes are written for members by hand, in German ("du", a few
+  bullets, one file per release with member-facing changes); `CHANGELOG.md` is developer English and not shown.
+  Without a note for the current version the line still shows, nothing opens by itself and the sheet shows the
+  newest older note. After an update the signed-in app opens the sheet once on each device (the last version seen
+  is kept locally; a first start only remembers it).
 - **"Für Mitglieder sichtbar"** (admins only, not the host; on by default): an admin hides her profile from
   members without removing it (the owner's account: visible while trying the app with somebody, hidden once
   it is public). Hidden, members (and other admins on their map) see her exactly as an unfinished profile:
@@ -161,8 +176,14 @@ for Android. Rules in `ios/AGENTS.md`.
   cannot read chats**, not even reported ones.
 - Birthdays: who has one in a range, the age she turns; the **host** congratulates by opening a
   conversation with her (no connection needed). Other admins cannot.
+- **Profil-Auswahl** (owner's test round 2): the genres, drinks and hobbies members pick from, one list
+  each (Genres / Drinks / Hobbys). Add, rename (every profile that has it reads the new name), order
+  (up/down) and remove. Removing asks first when members have it ("Wird von N Mitgliedern genutzt.
+  Trotzdem entfernen?") and **retires** the option: no longer offered, but it stays on the profiles that
+  have it, with its name, and matching keeps counting it. A removed one can be offered again. Keys never
+  change and no option is ever deleted. "Andere" with her own word is always offered, last.
 - Protokoll: every change an admin makes (who, what, about whom, when), hiding or showing her own
-  profile included.
+  profile and the changes in Profil-Auswahl included.
 - No "make Orga" in the app: admin and host are set server-side only.
 
 ## 5. Data Model (Postgres / Supabase)
@@ -174,7 +195,7 @@ accounts        id (=auth.users.id), role ('member'|'admin'), invite_code_id,
                 the host; set_profile_hidden() only)   -- private: own row + admins
 banned_emails   email (citext pk), banned_at, banned_by, member_id   -- the database's only
 profiles        id (=auth.users.id), name (2–40), birth_date (18–99 today; never readable by members), city,
-                lat, lng (jittered ~2 km server-side, Germany only), genres (1–3 distinct fixed keys),
+                lat, lng (jittered ~2 km server-side, Germany only), genres (1–3 distinct keys of profile_options),
                 genre_other (≤40, iff 'andere' ∈ genres), bio (≤300), avatar_path,
                 wizard_step (furthest step passed), completed_at (server-set only),
                 created_at, updated_at
@@ -187,6 +208,10 @@ invite_codes    id, code, label, max_uses, uses, expires_at, created_by, weekend
 invite_redemptions invite_code_id, account_id, weekend_id, redeemed_at   -- "Einladungscode einlösen"
 profiles (+)    top_screens text[] (≤3), reading_language ('de'|'en'|'mixed'), drinks text[] (≤3 keys) + drink_other,
                 emojis text[] (≤3, one emoji each), hobbies text[] (≤5 keys) + hobby_other   -- „Mehr über dich"
+profile_options id, kind ('genre'|'drink'|'hobby'), key (stable slug, never changed), label (≤40), position,
+                retired_at, created_at   -- the choices of genres/drinks/hobbies; anyone signed in reads,
+                admins write through admin_*; never deleted. A key a member adds must be offered, one she
+                has may stay once retired (trigger profiles_qq_options_known; "andere" is no row)
 books (+)       kind 'sub': SuB-Leichen, ≤3
 profile_handles profile_id, instagram (normalised handle), goodreads (name ≤40 or a goodreads.com/reado.app link ≤200)   -- no grant: set_handles(),
                 member_handles(id) (herself, or connected and visible both ways), admin_member()
@@ -292,8 +317,16 @@ Row-Level Security (all tables):
   last two for the local stub). `inbox()` adds `last_media_kind`, push events carry `media`, and
   `export_my_data()` lists each picture's path (not the bytes). Deleting the account removes her objects
   (the app deletes `my_chat_media()` through the Storage API first; the trigger nulls `media_path`, so
-  the other member sees "Foto entfernt"/"GIF entfernt"). Not yet swept: objects of conversations that
-  were deleted and uploads never sent (unreadable, but stored).
+  the other member sees "Foto entfernt"/"GIF entfernt"). Pictures do not outlive their messages:
+  triggers on `messages` (a deleted media message, a cleared `media_path`) queue the path in
+  `chat_media_trash` and ask the Edge Function `chat-media-sweep` (pg_net, Vault `chat_media_sweep_url` /
+  `chat_media_sweep_secret`, like push) to run; the function removes the objects through the Storage API
+  (the database cannot: `storage.objects` refuses a direct delete and the bytes would stay) and reports
+  them. The pg_cron job `sweep-chat-media` (hourly) asks too and catches the rest: every object in the
+  bucket no message points at that is older than 24 h (an upload whose message never came; a younger one
+  may still be on its way). `chat_media_sweep_batch()` / `chat_media_sweep_done()` are the service role's
+  only; members' policies on the bucket are unchanged. A block or ban keeps the pictures (the conversation
+  and its messages stay, reversible); they go with the conversation or the account.
 - **Blocks** (#19) join the one rule: `visible_between(viewer, member)` is false when either blocked the
   other, so every read path above (gate policies, map, sheet, connection state → `none`, requests,
   inbox, conversations, messages, sending, reading, live events) hides the two from each other, both
@@ -342,9 +375,16 @@ Row-Level Security (all tables):
   404/410 and marks the event (`push_delivered()`). Old events are swept daily (pg_cron). The export lists her devices
   (added, last confirmed, browser; never address or keys); they go with her account.
 - **Unread** is any message that is not a system line and not hers (anonymised ones count).
+- **Reactions**: `message_reactions (message_id, account_id, emoji, created_at)`, primary key (message, member),
+  `emoji` one of the six. Written by the member herself under RLS (no function): select for the two members
+  of the conversation (`message_reaction_visible` → `conversation_party`), insert/update/delete of her own
+  only while she may write into it and never on a system line (`message_reaction_allowed` →
+  `conversation_partner`: not blocked, not banned, nobody departed); `created_at` is the database's (renewed
+  when the emoji changes). Cascades with the message and with her account; `export_my_data()` lists hers
+  (emoji, the message's conversation and time). A trigger broadcasts each change; no push event.
 - **Realtime**: one private Broadcast channel per member, `member:<id>`, fed by triggers
-  (`realtime.send`): `message.new` (the message row) and `message.read` (conversation, reader, up to)
-  to both members of the conversation, `inbox.changed` (other member, new state) to each member whose
+  (`realtime.send`): `message.new` (the message row), `message.read` (conversation, reader, up to) and
+  `message.reaction` (conversation, message, member, emoji or null) to both members of the conversation, `inbox.changed` (other member, new state) to each member whose
   own view of a connection changed — never to the member whose request was declined. A policy on
   `realtime.messages` lets a member join her own topic only; nobody but the database sends on it.
 - **Date of birth** (M5): `profiles.birth_date` is outside the table's select grant (every other column
@@ -387,7 +427,10 @@ Row-Level Security (all tables):
   `admin_member(id)` (with her weekends), `admin_add_member_weekend(member, weekend)`,
   `admin_remove_member_weekend(member, weekend)`, `admin_reports(include_resolved)`, `admin_report(id)` (never chat content),
   `admin_resolve_report(id)`, `ban_member(id, reason)`, `unban_member(id)`,
-  `admin_log_entries(limit, before)`. Admins cannot read conversations (not a party). Invite codes stay
+  `admin_log_entries(limit, before)`, and for Profil-Auswahl `admin_profile_options()` (with how many
+  profiles have each), `admin_add_profile_option(kind, label)`, `admin_rename_profile_option(id, label)`,
+  `admin_move_profile_option(id, step)`, `admin_retire_profile_option(id)`,
+  `admin_restore_profile_option(id)`. Admins cannot read conversations (not a party). Invite codes stay
   unreadable to members (no grant); a revoked one is refused at signup (`invite_code_revoked`).
 - Signup invite-code check in an Edge Function / DB trigger.
 
@@ -406,7 +449,7 @@ The web data layer over this model, and the wizard's resume rule, are described 
          Map → ProfileSheet
          Friends → Chat
          Profile → Edit / Settings
-         Orga → Weekends / Invites / Members / Reports / Birthdays / Protokoll   (*) admins only
+         Orga → Weekends / Invites / Members / Reports / Birthdays / Profil-Auswahl / Protokoll   (*) admins only
 ```
 
 ## 7. Non-Functional
@@ -580,9 +623,6 @@ Decided for the book search (the owner's request; the worker's decisions where m
 - `~/code/betterreads` — reading tracker (Flutter + Laravel on Railway). Different product; stack
   deliberately not reused (decided 2026-08-23): no cross-project consistency needed, and Supabase
   provides social auth, realtime and push out of the box at €0 vs. ~€10/mo + ops for Laravel/Railway.
-- Branch `archive/expo` — the Expo/React Native client up to 2026-09-28 (auth screens, theme, motion).
-  Reference only; tokens and fonts were carried over into `design/`, `web/` and `ios/`, and the
-  data-layer suite from #34 into `web/tests/`.
 
 ## 12. Testing
 

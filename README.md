@@ -32,6 +32,14 @@ supabase test db                   # pgTAP, from the repo root
 The Vitest suite reads the anon key from `supabase status` unless `SUPABASE_ANON_KEY` is set, and
 reads the six-digit sign-in codes out of Mailpit.
 
+`pnpm e2e` is one run at a time on the shared stack: it takes a Postgres advisory lock for the length
+of the run and lets go at the end, so a second run (another checkout, another agent) prints
+„Warte auf einen anderen e2e-Lauf auf dem geteilten Stack …" and starts when the first one is done —
+after 15 minutes it gives up with an error. `E2E_NO_LOCK=1` skips the lock where the stack is nobody
+else's (`pnpm guide` shares the setup and the lock). Each checkout's runs also write their fixtures
+under a test domain of their own (`c-<hash>.test`, from the checkout's path) unless
+`TEST_DOMAIN=mine.test` names another, so two checkouts on one stack never sweep each other's members.
+
 `pnpm build` runs `nuxt generate` into `.output/public` locally; on Cloudflare Pages the build writes
 `web/dist`, which is what Pages serves (see [Production](#production)).
 
@@ -86,6 +94,15 @@ without it that part is skipped and says so. To browse real GIFs in the app inst
 and leave out the two `_BASE` lines. The Playwright flow (`e2e/chat-media.spec.ts`) stubs the function in the
 browser and needs nothing served. `supabase functions serve` takes the place of the stack's own
 edge-runtime container; after stopping it, `supabase start` brings that back.
+
+### Chat picture sweep locally
+
+Pictures whose message is gone are removed by the Edge Function `chat-media-sweep`, which the database
+asks through pg_net (the seed puts the Vault values in; nothing is sent without them). Without the function
+served the request fails quietly and the objects wait. To try it: add
+`CHAT_MEDIA_SWEEP_SECRET=local-chat-media-sweep-secret` to the secrets file for `supabase functions serve`,
+delete a conversation (or a member), and `select * from chat_media_trash` empties within seconds.
+A development database collects old unsent uploads; the first run removes them all.
 
 ### Book search locally
 
@@ -274,6 +291,28 @@ Until it is deployed with a key the picker says GIPHY is not answering; photos w
    `supabase/config.toml`; the function also checks that she is a member and not banned).
 5. On a phone: open a chat → "GIF", search, send; the other side sees it, Friends says "GIF".
 
+**Production: sweeping chat pictures.** A chat picture must not outlive its message. The database queues the
+objects of deleted messages and asks the Edge Function `chat-media-sweep` to remove them through the Storage
+API; an hourly pg_cron job (`sweep-chat-media`, created by the migration; `pg_cron` and `pg_net` are already
+on, as for push) asks too and removes uploads older than 24 h that no message points at. Until steps 1-4 are
+done the objects stay (nothing breaks).
+
+1. `supabase db push` (the migration `20270303120000_chat_media_sweep.sql`: the queue, the triggers, the
+   service-role functions, the cron job).
+2. `supabase secrets set --project-ref mtgmjgogkmjhsdzsuegl CHAT_MEDIA_SWEEP_SECRET=…` with a fresh random value
+   (`openssl rand -hex 32`; not the push secret).
+3. `supabase functions deploy chat-media-sweep --project-ref mtgmjgogkmjhsdzsuegl` (`verify_jwt = false` from
+   `supabase/config.toml`; the function checks the secret instead).
+4. The two Vault values, in the SQL editor (the same secret as in step 2):
+   ```sql
+   select vault.create_secret('https://mtgmjgogkmjhsdzsuegl.supabase.co/functions/v1/chat-media-sweep', 'chat_media_sweep_url');
+   select vault.create_secret('<the CHAT_MEDIA_SWEEP_SECRET>', 'chat_media_sweep_secret');
+   ```
+5. Check: `select public.chat_media_sweep_kick();`, then `select * from net._http_response order by created
+   desc limit 1;` should say 200 with `{"status":"ok",…}`; `select count(*) from storage.objects where
+   bucket_id = 'chat-media' and not exists (select 1 from public.messages m where m.media_path = name)` falls to
+   the objects younger than a day. `select jobname, schedule from cron.job` lists `sweep-chat-media`.
+
 **Production: enabling the book search.** The book lists ask our Edge Function `books`, never Apple or Open
 Library directly. No key, no secret. Until it is deployed the fields work without suggestions.
 
@@ -382,8 +421,13 @@ Merging a pull request into `main` changes nothing members see. Production moves
 **release**: a version (`vX.Y.Z`, semantic), its notes in `CHANGELOG.md`, and one workflow run that
 brings the database, the edge functions and the web app to it, in that order.
 `.github/workflows/release.yml` does it, as in Libellus; [release-please](https://github.com/googleapis/release-please)
-writes the version and the notes from the conventional commits. Nothing in the app shows the notes:
-they are written for the owner and the agents (commit subjects are English, members read German).
+writes the version and the notes from the conventional commits. `CHANGELOG.md` is for the owner and the
+agents (commit subjects are English, members read German), so members get **their own notes**: one German
+file per release with member-facing changes, `web/app/content/whats-new/<version>.md` (README there): "du",
+short, friendly, five to seven bullets, no technical words. The build embeds the note of `version.txt`'s
+version; Einstellungen shows „Version x.y.z · Was ist neu“ (it opens the newest note there is), and after
+an update the signed-in app opens the note once on each device (local storage `bookretreats.whatsNew`).
+A release without a note for its version (only fixes) shows the version line but opens nothing by itself.
 
 **How to release**
 
@@ -395,11 +439,16 @@ they are written for the owner and the agents (commit subjects are English, memb
    (`release-please-config.json`). A merge that changes only docs, Markdown or `deploy/` starts no run;
    its commits join the release pull request with the next code merge. A commit with a
    `Release-As: 2.0.0` footer forces a version.
-2. When `main` is ready to ship, read the release pull request and **check this README's "Production"
+2. **Every release with changes members will notice gets its German note** (`web/app/content/whats-new/x.y.z.md`,
+   x.y.z = the version the release pull request names). Write it from the release pull request's
+   `CHANGELOG.md` section, in an ordinary pull request merged into `main` **before** the release pull
+   request: the note is built into that release's web app. (The release pull request's own branch is
+   rewritten on every merge, so a note added there is lost.) A note for a version not released yet is ignored.
+3. When `main` is ready to ship, read the release pull request and **check this README's "Production"
    for one-off steps** the merged work needs (a function secret, a Vault value, a backfill, an auth
    setting in `deploy/supabase/config.toml`); do the ones that must come first. Then **merge it**.
    Release-please rewrites it on every merge, so a hand edit to its branch lasts only until the next one.
-3. The push of that merge runs the workflow again. Its first job tags `vX.Y.Z` and creates the GitHub
+4. The push of that merge runs the workflow again. Its first job tags `vX.Y.Z` and creates the GitHub
    release. Then, in the same run, **`flows`** runs the 47 Playwright flows against a local Supabase
    stack (about 9 minutes): red, and the release stops there, with nothing deployed. Then **`deploy`**, in
    the GitHub environment `production`:
@@ -550,5 +599,3 @@ supabase/             migrations, seed, config, pgTAP tests
 deploy/supabase/      the hosted project's Auth and database settings (`supabase config push`)
 docs/                 CI.md (what runs when), DESIGN.md, MOTION.md, parity.md (behavioral reference), Stitch export
 ```
-
-The Expo client that came before is on branch `archive/expo`.

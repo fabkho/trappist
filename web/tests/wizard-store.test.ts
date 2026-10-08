@@ -92,3 +92,64 @@ describe('Profil bearbeiten and the covers', () => {
     expect(profileStore.profile!.more.subBooks[0]!.cover).toMatch(new RegExp(`/covers/${COVER}$`))
   })
 })
+
+describe('a book added on Mein Profil', () => {
+  afterEach(() => closeApp())
+
+  it('joins her Top 3 in the first free place at once, and is saved like an edit', async () => {
+    const ida = await signUpMember('Ida Regal')
+    await completeMember(ida)
+    const { profileStore, wizard } = await storesFor(ida)
+
+    expect(wizard.addBook('top', { title: '  Die   Wand ', author: 'Marlen Haushofer' })).toEqual({ error: null, field: null })
+    expect(profileStore.profile!.topBooks.map((b) => b.title)).toEqual(['Middlemarch', 'Die Wand'])
+    await drained(wizard)
+    const stored = (await createProfile(ida.client).getOwnProfile()).data!
+    expect(stored.topBooks).toEqual([
+      { title: 'Middlemarch', author: 'George Eliot', cover: null },
+      { title: 'Die Wand', author: 'Marlen Haushofer', cover: null },
+    ])
+    expect(profileStore.profile!.topBooks).toEqual(stored.topBooks)
+
+    // A full list takes no fourth.
+    wizard.addBook('top', { title: 'Emma' })
+    await drained(wizard)
+    expect(wizard.addBook('top', { title: 'Stoner' })).toEqual({ error: 'Höchstens drei Bücher pro Liste.', field: 'books' })
+  })
+
+  it('joins her SuB-Leichen and leaves the rest of „Mehr über dich“ as it was', async () => {
+    const nora = await signUpMember('Nora Regal')
+    await completeMember(nora)
+    const profile = createProfile(nora.client)
+    await profile.saveMore({
+      screens: ['Fleabag'],
+      subBooks: [{ title: 'Ulysses', author: 'James Joyce' }],
+      readingLanguage: 'de',
+      drinks: ['tee'],
+      drinkOther: null,
+      emojis: ['📚'],
+      hobbies: ['yoga'],
+      hobbyOther: null,
+      instagram: 'nora.liest',
+      goodreads: 'Nora R.',
+    })
+    const { profileStore, wizard } = await storesFor(nora)
+
+    wizard.addBook('sub', { title: 'Krieg und Frieden', author: 'Leo Tolstoi' })
+    expect(profileStore.profile!.more.subBooks.map((b) => b.title)).toEqual(['Ulysses', 'Krieg und Frieden'])
+    await drained(wizard)
+    const stored = (await profile.getOwnProfile()).data!
+    expect(stored.more).toMatchObject({
+      screens: ['Fleabag'],
+      subBooks: [
+        { title: 'Ulysses', author: 'James Joyce', cover: null },
+        { title: 'Krieg und Frieden', author: 'Leo Tolstoi', cover: null },
+      ],
+      readingLanguage: 'de',
+      drinks: ['tee'],
+      emojis: ['📚'],
+      hobbies: ['yoga'],
+    })
+    expect(stored.handles).toEqual({ instagram: 'nora.liest', goodreads: 'Nora R.' })
+  })
+})

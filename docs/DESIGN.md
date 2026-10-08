@@ -28,7 +28,7 @@ the feeling from the bookretreats fair flyer: the sparkle ✦, the bow, the seri
 5. **Floating chrome over the content.** The tab bar is a small glass capsule; round buttons are
    glass; sheets rise over a scrim and the page under them stays where it is. Glass is for floating
    chrome only.
-6. **Two rooms, one design.** **Papier** (the default) and **Blau** are the same screens with two
+6. **Two rooms, one design.** **Blau** (the default) and **Papier** are the same screens with two
    sets of colour values. Nothing is designed for one theme only, and a component never asks which
    one is on.
 7. **The flyer's hand, used sparingly.** The sparkle ✦, the bow, the italic serif name. Each has one
@@ -55,11 +55,12 @@ a missing value becomes a token.
 
 ### Themes
 
-- **Papier** is Libellus' light room and the default: warm paper, near-black ink, the lamp amber.
-- **Blau** is Bookretreats' own palette: cool paper, navy ink, the bow's periwinkle.
+- **Blau** is Bookretreats' own palette and the default: cool paper, navy ink, the bow's periwinkle.
+- **Papier** is Libellus' light room, the one the switch turns on: warm paper, near-black ink, the
+  lamp amber.
 - Only colours change between them, never layout. The chosen theme is the attribute
-  `html[data-theme]`; the generated CSS holds one block per theme (`[data-theme='blau']`), the
-  default sits on `:root`.
+  `html[data-theme]`; the generated CSS holds one block per theme (`[data-theme='papier']`), the
+  default (Blau) sits on `:root`.
 - The choice is a setting of the device (`bookretreats.theme` in local storage, never in Supabase),
   made in Einstellungen, applied before the first paint, and kept when the member signs out
   (`utils/theme.ts`, framework-free, `tests/theme.test.ts`). The browser chrome and the installed
@@ -95,11 +96,11 @@ Screens name the role (`bg-surface`, `text-ink-muted`, `shadow-float`), never th
 | `veil` | paper 55 % | paper 55 % | Over a blurred page behind floating chrome |
 | `cloth1`–`6`, `clothInk` | (themed) | | Generated covers (`UiCover`), picked by title |
 | `mapWater` | `#d9dcd6` | `#d5e2f2` | Water on the map; land is `surface` |
+| `mapRoad`, `mapRoadMajor` | `#eae5dc`, `#e1dbd0` | `#ecf0f7`, `#e1e7f1` | Minor and main roads on the map: opaque steps off the land (a translucent road darkens where tiles overlap) |
 
-A handful of names from the earlier system are still mapped onto this palette for the few
-components that use them (`surfaceLow`, `surfaceHigh`, `surfaceContainer`, `outline`, `onAccent`,
-`onAccentSoft`, and the `card`, `bubble`, `display`, `label` and `overline` sizes); no new code
-uses them. They are listed under "Leftovers for polish" in [parity.md](parity.md).
+No name from the earlier system is left in the palette: a screen names one of the roles above. The few legacy
+tokens still standing serve the parked iOS type scale and the Giphy sheet; they are listed under "Leftovers for
+polish" in [parity.md](parity.md).
 
 **Faces.** A member without a photo is `UiAvatar`'s ring with her initials in mono (`MemberAvatar`,
 the one component every screen uses: `initialsAvatar` writes the two letters); with a photo, the
@@ -150,7 +151,7 @@ A screen's margin is `screen` (20); rows and cards pad with `inset` (14); the le
 44 (`size-touch`), a large button 50, a row 48.
 
 **Radius**: `sm 8 · md 14` (grouped rows, code cells) `· lg 20` (cards) `· xl 24` (floating panels)
-`· sheet 30` (a sheet's top corners) `· pill`; covers 2.5, 3.5 and 5 by their width.
+`· sheet 30` (a sheet's top corners) `· tail 6` (a chat bubble's small corner) `· pill`; covers 2.5, 3.5 and 5 by their width.
 
 **Strokes**: `hairline 0.5` for an edge or a divider, `rule 1` for a field's underline, `focus 2`,
 icons 1.5 (1.7 bold, the active tab).
@@ -172,7 +173,10 @@ shadows, no inner highlights beyond the token, no borders on buttons.
   leaves the page.
 - **Sheets**: `UiSheet` — grabber, a title row with a text Cancel at the left, the title in the
   middle and the sheet's one action at the right in `accentInk`; swipe down, scrim, Escape and the
-  system Back close it; it rides on the keyboard. A dialog is `UiConfirm`: the question in the
+  system Back close it; it rides on the keyboard, directly above it with its field and action in
+  view, and the page under it holds still (layer README, The keyboard). A field takes at least 16 px
+  type where it can: smaller, iOS would zoom the page on focus (the layer stops that on iOS, but a
+  native port has no such rule to lean on). A dialog is `UiConfirm`: the question in the
   serif, what is lost beneath it, the destructive action, Cancel. It rises over a scrim above
   everything.
 - **The member sheet** is the exception: Bookretreats' profile sheet has two detents (`medium`:
@@ -202,8 +206,10 @@ The kit is the layer's; read its README for props. How Bookretreats uses it:
 - **Code input** (`CodeInput`): six cells over **one** transparent field with
   `autocomplete="one-time-code"`; the next cell shows a drawn caret in the accent while the field
   has the keyboard. Six real inputs break iOS autofill and paste.
-- **Chat**: own bubbles in `accent`, the other's on a quiet fill, max width 78 %; a shared phone
-  number is a card in the thread. Timestamps on long-press only.
+- **Chat**: hers a raised paper card (`surfaceRaised`, hairline, `elevationRaised`), mine `ink` with
+  `onInk`; radius `lg`, max width 78 %. The corner towards the speaker's side is small (`tail`, 6)
+  on the last message of a run only. Photos and GIFs fill the same shape. A shared phone number is a
+  raised card like hers in the thread. Timestamps on long-press only.
 - **✦ list**: every list of things a member wrote (books, genres) is led by the sparkle in the
   accent; never numbers, never bullets.
 - **✦ on connect**: the one other place the sparkle may appear, sanctioned on its own: when a
@@ -249,9 +255,12 @@ list alternative to the map.
 ## 8. Map
 
 MapLibre on OpenFreeMap's tiles with a style tuned to the palette: land `surface`, water `mapWater`,
-roads off below zoom 9, labels in `inkMuted` set in Geist, borders `outline`. No POIs. Markers are
-faces only (`MemberAvatar`, 40, a 2 px `surfaceRaised` ring, her own in the accent); a cluster is
-the same circle with the count on `accentSoft`. The map runs edge to edge, up under the status bar.
+roads off below zoom 9 (minor `mapRoad`, main roads and motorways `mapRoadMajor`: quiet steps off the
+land), labels in `inkFaint` set in Geist, country borders `hairlineStrong`, state borders `hairline`.
+No POIs. The map is calm on purpose: the faces are the content. Markers are faces (`MemberAvatar`,
+40, a 2 px `surfaceRaised` ring, her own in the accent); overlapping faces, hers included, fold into a
+cluster: a 44 `surfaceRaised` disc with the hairline edge and `shadow-raised`, the count in mono
+figures in `ink`, and the `accent` ring inside it when her own face is one of its members. The map runs edge to edge, up under the status bar.
 **Filter chips float at the top, over the map, no band**, in one row that scrolls sideways under
 the safe area. Place names never lie under a face or under the chips: they are left out there.
 

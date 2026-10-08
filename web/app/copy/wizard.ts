@@ -1,5 +1,4 @@
 import type { MissingField, PassableStep } from '~/data/profile'
-import { GENRE_LABELS } from './genres'
 
 /**
  * Every sentence of the profile wizard and its edit mode, German and "du"
@@ -221,6 +220,4 @@ export const wizardCopy = {
     missing: 'Bitte gib einen Einladungscode ein.',
     added: (title: string) => `„${title}“ gehört jetzt zu deinem Profil.`,
   },
-
-  genres: GENRE_LABELS,
 }

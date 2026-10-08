@@ -17,51 +17,41 @@ enum Tokens {
     }
 
     enum Color {
-        static let surface = SwiftUI.Color(.sRGB, red: 0.9569, green: 0.9412, blue: 0.9137, opacity: 1)
-        static let surfaceRaised = SwiftUI.Color(.sRGB, red: 0.9843, green: 0.9765, blue: 0.9608, opacity: 1)
-        static let surfaceSheet = SwiftUI.Color(.sRGB, red: 0.9843, green: 0.9765, blue: 0.9608, opacity: 1)
-        static let surfaceStage = SwiftUI.Color(.sRGB, red: 0.1020, green: 0.0902, blue: 0.0784, opacity: 1)
-        static let glass = SwiftUI.Color(.sRGB, red: 0.9843, green: 0.9765, blue: 0.9608, opacity: 0.78)
-        static let fill = SwiftUI.Color(.sRGB, red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.05)
-        static let fillStrong = SwiftUI.Color(.sRGB, red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.085)
-        static let hairline = SwiftUI.Color(.sRGB, red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.1)
-        static let hairlineStrong = SwiftUI.Color(.sRGB, red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.17)
-        static let ink = SwiftUI.Color(.sRGB, red: 0.1098, green: 0.0980, blue: 0.0824, opacity: 1)
-        static let inkMuted = SwiftUI.Color(.sRGB, red: 0.1098, green: 0.0980, blue: 0.0824, opacity: 0.74)
-        static let inkFaint = SwiftUI.Color(.sRGB, red: 0.1098, green: 0.0980, blue: 0.0824, opacity: 0.62)
-        static let inkGhost = SwiftUI.Color(.sRGB, red: 0.1098, green: 0.0980, blue: 0.0824, opacity: 0.2)
-        static let onInk = SwiftUI.Color(.sRGB, red: 0.9725, green: 0.9608, blue: 0.9373, opacity: 1)
-        static let accent = SwiftUI.Color(.sRGB, red: 0.7216, green: 0.4706, blue: 0.1647, opacity: 1)
-        static let accentInk = SwiftUI.Color(.sRGB, red: 0.5176, green: 0.3294, blue: 0.0941, opacity: 1)
-        static let accentSoft = SwiftUI.Color(.sRGB, red: 0.7216, green: 0.4706, blue: 0.1647, opacity: 0.12)
-        static let lampLight = SwiftUI.Color(.sRGB, red: 0.9373, green: 0.7176, blue: 0.4078, opacity: 0.16)
-        static let lampCone = SwiftUI.Color(.sRGB, red: 0.9373, green: 0.7176, blue: 0.4078, opacity: 0.22)
-        static let lampGlow = SwiftUI.Color(.sRGB, red: 1.0000, green: 1.0000, blue: 1.0000, opacity: 0.5)
-        static let success = SwiftUI.Color(.sRGB, red: 0.3098, green: 0.4784, blue: 0.2353, opacity: 1)
-        static let error = SwiftUI.Color(.sRGB, red: 0.6902, green: 0.2275, blue: 0.1255, opacity: 1)
-        static let errorSoft = SwiftUI.Color(.sRGB, red: 0.7608, green: 0.2706, blue: 0.1647, opacity: 0.1)
-        static let scrim = SwiftUI.Color(.sRGB, red: 0.1020, green: 0.0784, blue: 0.0549, opacity: 0.38)
-        static let veil = SwiftUI.Color(.sRGB, red: 0.9569, green: 0.9412, blue: 0.9137, opacity: 0.55)
-        static let cloth1 = SwiftUI.Color(.sRGB, red: 0.2314, green: 0.1412, blue: 0.1882, opacity: 1)
-        static let cloth2 = SwiftUI.Color(.sRGB, red: 0.1333, green: 0.1882, blue: 0.2471, opacity: 1)
-        static let cloth3 = SwiftUI.Color(.sRGB, red: 0.1725, green: 0.2275, blue: 0.1804, opacity: 1)
-        static let cloth4 = SwiftUI.Color(.sRGB, red: 0.2902, green: 0.1961, blue: 0.1255, opacity: 1)
-        static let cloth5 = SwiftUI.Color(.sRGB, red: 0.1882, green: 0.1608, blue: 0.2471, opacity: 1)
-        static let cloth6 = SwiftUI.Color(.sRGB, red: 0.2902, green: 0.1490, blue: 0.1412, opacity: 1)
-        static let clothInk = SwiftUI.Color(.sRGB, red: 0.9451, green: 0.8902, blue: 0.7843, opacity: 1)
-        static let mapWater = SwiftUI.Color(.sRGB, red: 0.8510, green: 0.8627, blue: 0.8392, opacity: 1)
-        static let avatar1 = SwiftUI.Color(.sRGB, red: 0.8314, green: 0.6784, blue: 0.6314, opacity: 1)
-        static let avatar2 = SwiftUI.Color(.sRGB, red: 0.8824, green: 0.7608, blue: 0.6000, opacity: 1)
-        static let avatar3 = SwiftUI.Color(.sRGB, red: 0.6275, green: 0.7294, blue: 0.7176, opacity: 1)
-        static let avatar4 = SwiftUI.Color(.sRGB, red: 0.8118, green: 0.7725, blue: 0.7216, opacity: 1)
-        static let avatar5 = SwiftUI.Color(.sRGB, red: 0.9059, green: 0.7412, blue: 0.6941, opacity: 1)
-        static let avatar6 = SwiftUI.Color(.sRGB, red: 0.7882, green: 0.7216, blue: 0.6588, opacity: 1)
-        static let surfaceLow = SwiftUI.Color(.sRGB, red: 0.9216, green: 0.9020, blue: 0.8706, opacity: 1)
-        static let surfaceContainer = SwiftUI.Color(.sRGB, red: 0.8902, green: 0.8667, blue: 0.8314, opacity: 1)
-        static let surfaceHigh = SwiftUI.Color(.sRGB, red: 0.8588, green: 0.8314, blue: 0.7922, opacity: 1)
-        static let outline = SwiftUI.Color(.sRGB, red: 0.1569, green: 0.1176, blue: 0.0784, opacity: 0.17)
-        static let onAccent = SwiftUI.Color(.sRGB, red: 0.9725, green: 0.9608, blue: 0.9373, opacity: 1)
-        static let onAccentSoft = SwiftUI.Color(.sRGB, red: 0.1098, green: 0.0980, blue: 0.0824, opacity: 1)
+        static let surface = SwiftUI.Color(.sRGB, red: 0.9686, green: 0.9765, blue: 0.9882, opacity: 1)
+        static let surfaceRaised = SwiftUI.Color(.sRGB, red: 1.0000, green: 1.0000, blue: 1.0000, opacity: 1)
+        static let surfaceSheet = SwiftUI.Color(.sRGB, red: 1.0000, green: 1.0000, blue: 1.0000, opacity: 1)
+        static let surfaceStage = SwiftUI.Color(.sRGB, red: 0.1176, green: 0.1333, blue: 0.1961, opacity: 1)
+        static let glass = SwiftUI.Color(.sRGB, red: 1.0000, green: 1.0000, blue: 1.0000, opacity: 0.78)
+        static let fill = SwiftUI.Color(.sRGB, red: 0.1490, green: 0.1647, blue: 0.2275, opacity: 0.05)
+        static let fillStrong = SwiftUI.Color(.sRGB, red: 0.1490, green: 0.1647, blue: 0.2275, opacity: 0.085)
+        static let hairline = SwiftUI.Color(.sRGB, red: 0.1490, green: 0.1647, blue: 0.2275, opacity: 0.1)
+        static let hairlineStrong = SwiftUI.Color(.sRGB, red: 0.1490, green: 0.1647, blue: 0.2275, opacity: 0.17)
+        static let ink = SwiftUI.Color(.sRGB, red: 0.1490, green: 0.1647, blue: 0.2275, opacity: 1)
+        static let inkMuted = SwiftUI.Color(.sRGB, red: 0.3294, green: 0.3529, blue: 0.4235, opacity: 1)
+        static let inkFaint = SwiftUI.Color(.sRGB, red: 0.4745, green: 0.5137, blue: 0.6157, opacity: 1)
+        static let inkGhost = SwiftUI.Color(.sRGB, red: 0.1490, green: 0.1647, blue: 0.2275, opacity: 0.2)
+        static let onInk = SwiftUI.Color(.sRGB, red: 1.0000, green: 1.0000, blue: 1.0000, opacity: 1)
+        static let accent = SwiftUI.Color(.sRGB, red: 0.2431, green: 0.3137, blue: 0.5059, opacity: 1)
+        static let accentInk = SwiftUI.Color(.sRGB, red: 0.1961, green: 0.2196, blue: 0.2980, opacity: 1)
+        static let accentSoft = SwiftUI.Color(.sRGB, red: 0.8627, green: 0.9020, blue: 0.9490, opacity: 1)
+        static let lampLight = SwiftUI.Color(.sRGB, red: 0.8627, green: 0.9020, blue: 0.9490, opacity: 0.45)
+        static let lampCone = SwiftUI.Color(.sRGB, red: 0.8627, green: 0.9020, blue: 0.9490, opacity: 0.55)
+        static let lampGlow = SwiftUI.Color(.sRGB, red: 1.0000, green: 1.0000, blue: 1.0000, opacity: 0.6)
+        static let success = SwiftUI.Color(.sRGB, red: 0.2902, green: 0.3882, blue: 0.3804, opacity: 1)
+        static let error = SwiftUI.Color(.sRGB, red: 0.7294, green: 0.1020, blue: 0.1020, opacity: 1)
+        static let errorSoft = SwiftUI.Color(.sRGB, red: 1.0000, green: 0.8549, blue: 0.8392, opacity: 1)
+        static let scrim = SwiftUI.Color(.sRGB, red: 0.1176, green: 0.1333, blue: 0.1961, opacity: 0.38)
+        static let veil = SwiftUI.Color(.sRGB, red: 0.9686, green: 0.9765, blue: 0.9882, opacity: 0.55)
+        static let cloth1 = SwiftUI.Color(.sRGB, red: 0.2431, green: 0.3137, blue: 0.5059, opacity: 1)
+        static let cloth2 = SwiftUI.Color(.sRGB, red: 0.1961, green: 0.2196, blue: 0.2980, opacity: 1)
+        static let cloth3 = SwiftUI.Color(.sRGB, red: 0.2902, green: 0.3882, blue: 0.3804, opacity: 1)
+        static let cloth4 = SwiftUI.Color(.sRGB, red: 0.3294, green: 0.3529, blue: 0.4235, opacity: 1)
+        static let cloth5 = SwiftUI.Color(.sRGB, red: 0.1843, green: 0.2275, blue: 0.3608, opacity: 1)
+        static let cloth6 = SwiftUI.Color(.sRGB, red: 0.3569, green: 0.2902, blue: 0.3686, opacity: 1)
+        static let clothInk = SwiftUI.Color(.sRGB, red: 0.8627, green: 0.9020, blue: 0.9490, opacity: 1)
+        static let mapWater = SwiftUI.Color(.sRGB, red: 0.8353, green: 0.8863, blue: 0.9490, opacity: 1)
+        static let mapRoad = SwiftUI.Color(.sRGB, red: 0.9255, green: 0.9412, blue: 0.9686, opacity: 1)
+        static let mapRoadMajor = SwiftUI.Color(.sRGB, red: 0.8824, green: 0.9059, blue: 0.9451, opacity: 1)
     }
 
     enum Opacity {
@@ -94,7 +84,6 @@ enum Tokens {
         static let tabBarDrop: CGFloat = 13
         static let grabber: CGFloat = 5
         static let floatAbove: CGFloat = 16
-        static let card: CGFloat = 16
     }
 
     enum Radius {
@@ -108,7 +97,7 @@ enum Tokens {
         static let xl: CGFloat = 24
         static let sheet: CGFloat = 30
         static let pill: CGFloat = 999
-        static let bubble: CGFloat = 22
+        static let tail: CGFloat = 6
     }
 
     enum Size {
@@ -123,6 +112,7 @@ enum Tokens {
         static let buttonSm: CGFloat = 32
         static let row: CGFloat = 48
         static let composer: CGFloat = 52
+        static let reaction: CGFloat = 24
         static let query: CGFloat = 62
         static let menu: CGFloat = 272
         static let `switch`: CGFloat = 40
@@ -135,11 +125,8 @@ enum Tokens {
         static let coverMd: CGFloat = 72
         static let coverLg: CGFloat = 82
         static let coverXl: CGFloat = 140
-        static let rowMin: CGFloat = 56
         static let field: CGFloat = 52
         static let checkbox: CGFloat = 22
-        static let avatarSm: CGFloat = 32
-        static let avatarLg: CGFloat = 56
         static let avatarXl: CGFloat = 96
     }
 
@@ -167,7 +154,6 @@ enum Tokens {
     enum LetterSpacing {
         static let display: CGFloat = -0.3
         static let overline: CGFloat = 1.6
-        static let normal: CGFloat = 0
     }
 
     enum Text {

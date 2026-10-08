@@ -14,9 +14,9 @@ import {
 } from '@/utils/theme'
 
 /**
- * The colour theme (port-plan step 2): Papier by default, Blau on the switch in
- * Mein Profil, kept on this device and on the page before the first paint.
- * No stack needed; plain functions.
+ * The colour theme (port-plan step 2): Blau by default (the owner, 2026-10-08),
+ * Papier on the switch in Mein Profil, kept on this device and on the page before
+ * the first paint. No stack needed; plain functions.
  */
 const COLORS = { papier: '#f4f0e9', blau: '#f7f9fc' }
 
@@ -32,7 +32,7 @@ function memoryStorage(initial: Record<string, string> = {}) {
 /** <html> and the theme-color tag of the static page. */
 function fakeDocument() {
   const html = new Map<string, string>()
-  const tag = new Map([['content', COLORS.papier]])
+  const tag = new Map([['content', COLORS.blau]])
   return {
     html,
     color: () => tag.get('content'),
@@ -42,30 +42,30 @@ function fakeDocument() {
 }
 
 describe('the theme', () => {
-  it('is one the tokens define, Papier first', () => {
+  it('is one the tokens define, in their own order', () => {
     const tokens = JSON.parse(readFileSync(fileURLToPath(new URL('../../design/tokens.json', import.meta.url)), 'utf8'))
     expect(Object.keys(tokens.color.surface.$value)).toEqual([...THEMES])
-    expect(DEFAULT_THEME).toBe('papier')
+    expect(DEFAULT_THEME).toBe('blau')
   })
 
-  it('reads anything unknown as Papier', () => {
+  it('keeps the theme she chose, and reads anything unknown as Blau', () => {
     expect(parseTheme('blau')).toBe('blau')
     expect(parseTheme('papier')).toBe('papier')
-    expect(parseTheme('dark')).toBe('papier')
-    expect(parseTheme('')).toBe('papier')
-    expect(parseTheme(null)).toBe('papier')
+    expect(parseTheme('dark')).toBe('blau')
+    expect(parseTheme('')).toBe('blau')
+    expect(parseTheme(null)).toBe('blau')
   })
 
-  it('is kept on this device under its own key', () => {
+  it('starts on Blau and keeps the theme she chose on this device', () => {
     const storage = memoryStorage()
-    expect(readTheme(storage)).toBe('papier')
-    writeTheme(storage, 'blau')
-    expect(storage.items.get(THEME_KEY)).toBe('blau')
-    expect(THEME_KEY).toBe('bookretreats.theme')
     expect(readTheme(storage)).toBe('blau')
+    writeTheme(storage, 'papier')
+    expect(storage.items.get(THEME_KEY)).toBe('papier')
+    expect(THEME_KEY).toBe('bookretreats.theme')
+    expect(readTheme(storage)).toBe('papier')
   })
 
-  it('falls back to Papier, and still switches, when storage is blocked', () => {
+  it('falls back to Blau, and still switches, when storage is blocked', () => {
     const blocked = {
       getItem: () => {
         throw new Error('blocked')
@@ -74,7 +74,7 @@ describe('the theme', () => {
         throw new Error('blocked')
       },
     }
-    expect(readTheme(blocked)).toBe('papier')
+    expect(readTheme(blocked)).toBe('blau')
     expect(() => writeTheme(blocked, 'blau')).not.toThrow()
   })
 
@@ -107,6 +107,6 @@ describe('the script before the first paint', () => {
     for (const stored of ['blau', 'papier', 'dark', '', null] as const) {
       expect(boot(stored), String(stored)).toBe(readTheme(memoryStorage(stored === null ? {} : { [THEME_KEY]: stored })))
     }
-    expect(boot('throws')).toBe('papier')
+    expect(boot('throws')).toBe('blau')
   })
 })

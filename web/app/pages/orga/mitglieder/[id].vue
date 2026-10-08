@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { calendarDay, firstName, fmtDate, fmtRange } from '~/components/orga/core/format'
+import { calendarDay, firstName, fmtDate, fmtRange } from '~/components/orga/format'
 import { genreNames } from '~/copy/genres'
 import { hasHandles, hasMore } from '~/data/more'
 import { orga } from '~/copy/orga'
@@ -126,7 +126,7 @@ function ban() {
 
 <template>
   <div data-testid="orgaMember.screen" :data-status="store.memberStatus">
-    <OrgaCoreScreen :title="orga.member.title" back-to="/orga/mitglieder" :back-label="orga.member.back" bar>
+    <OrgaScreen :title="orga.member.title" back-to="/orga/mitglieder" :back-label="orga.member.back" bar>
       <template v-if="m" #lead>
         <!-- Head: her face, her name in the serif, age · city in mono, the marks under it. -->
         <div class="flex items-center gap-md" :data-banned="m.banned || undefined">
@@ -143,10 +143,10 @@ function ban() {
             </h1>
             <p v-if="meta" class="figures mt-xs text-meta text-ink-faint" data-testid="orgaMember.meta">{{ meta }}</p>
             <p v-if="m.isHost || m.role === 'admin' || m.hidden || m.banned" class="mt-sm flex flex-wrap gap-xs">
-              <OrgaCoreBadge v-if="m.isHost" tone="accent" data-testid="orgaMember.badgeHost">{{ orga.members.badges.host }}</OrgaCoreBadge>
-              <OrgaCoreBadge v-else-if="m.role === 'admin'">{{ orga.members.badges.admin }}</OrgaCoreBadge>
-              <OrgaCoreBadge v-if="m.hidden" data-testid="orgaMember.badgeHidden">{{ orga.members.badges.hidden }}</OrgaCoreBadge>
-              <OrgaCoreBadge v-if="m.banned" tone="error" data-testid="orgaMember.badgeBanned">{{ orga.members.badges.banned }}</OrgaCoreBadge>
+              <OrgaBadge v-if="m.isHost" tone="accent" data-testid="orgaMember.badgeHost">{{ orga.members.badges.host }}</OrgaBadge>
+              <OrgaBadge v-else-if="m.role === 'admin'">{{ orga.members.badges.admin }}</OrgaBadge>
+              <OrgaBadge v-if="m.hidden" data-testid="orgaMember.badgeHidden">{{ orga.members.badges.hidden }}</OrgaBadge>
+              <OrgaBadge v-if="m.banned" tone="error" data-testid="orgaMember.badgeBanned">{{ orga.members.badges.banned }}</OrgaBadge>
             </p>
           </div>
         </div>
@@ -183,7 +183,7 @@ function ban() {
         </p>
       </template>
 
-      <OrgaCoreState
+      <OrgaState
         v-if="!m"
         :status="store.memberStatus"
         :error="store.memberError"
@@ -194,23 +194,23 @@ function ban() {
 
       <template v-else>
         <!-- Sperre -->
-        <OrgaCoreGroup v-if="m.banned" :label="orga.member.ban.heading" :note="orga.member.ban.note(m.email)" data-testid="orgaMember.ban">
-          <OrgaCoreRow :title="orga.member.ban.since">
+        <OrgaGroup v-if="m.banned" :label="orga.member.ban.heading" :note="orga.member.ban.note(m.email)" data-testid="orgaMember.ban">
+          <OrgaRow :title="orga.member.ban.since">
             <template #lead><UiIcon name="lock" :size="18" /></template>
             <template #trail>
               <span class="shrink-0 text-body text-ink-muted" data-testid="orgaMember.bannedAt">{{ m.bannedAt ? fmtDate(m.bannedAt, { short: true }) : '' }}</span>
             </template>
-          </OrgaCoreRow>
-          <OrgaCoreRow v-if="m.bannedByName" :title="orga.member.ban.by">
+          </OrgaRow>
+          <OrgaRow v-if="m.bannedByName" :title="orga.member.ban.by">
             <template #lead><UiIcon name="person" :size="18" /></template>
             <template #trail><span class="min-w-0 truncate text-body text-ink-muted" data-testid="orgaMember.bannedBy">{{ m.bannedByName }}</span></template>
-          </OrgaCoreRow>
-          <OrgaCoreRow v-if="m.banReason" :title="orga.member.ban.reason" :sub="m.banReason" wrap data-testid="orgaMember.banReason">
+          </OrgaRow>
+          <OrgaRow v-if="m.banReason" :title="orga.member.ban.reason" :sub="m.banReason" wrap data-testid="orgaMember.banReason">
             <template #lead><UiIcon name="flag" :size="18" /></template>
-          </OrgaCoreRow>
-          <OrgaCoreRow
+          </OrgaRow>
+          <OrgaRow
             button
-            accent
+            tone="accent"
             :title="store.unbanBusy ? orga.member.ban.lifting : orga.member.ban.lift"
             :disabled="store.unbanBusy"
             :aria-busy="store.unbanBusy || undefined"
@@ -218,61 +218,61 @@ function ban() {
             @click="store.unban(m.id)"
           >
             <template #lead><UiIcon name="unlock" :size="24" /></template>
-          </OrgaCoreRow>
-        </OrgaCoreGroup>
+          </OrgaRow>
+        </OrgaGroup>
         <p v-if="store.unbanError" class="-mt-md text-caption text-error" role="alert" data-testid="orgaMember.unbanError">
           {{ store.unbanError }}
         </p>
 
         <!-- Konto: what only the Orga sees -->
-        <OrgaCoreGroup :label="orga.member.account" :note="orga.member.privateNote" data-testid="orgaMember.account">
-          <OrgaCoreRow :title="orga.member.email" :sub="m.email" data-testid="orgaMember.email">
+        <OrgaGroup :label="orga.member.account" :note="orga.member.privateNote" data-testid="orgaMember.account">
+          <OrgaRow :title="orga.member.email" :sub="m.email" data-testid="orgaMember.email">
             <template #lead><UiIcon name="mail" :size="18" /></template>
-          </OrgaCoreRow>
-          <OrgaCoreRow :title="orga.member.joined">
+          </OrgaRow>
+          <OrgaRow :title="orga.member.joined">
             <template #lead><UiIcon name="calendar" :size="18" /></template>
             <template #trail>
               <span class="shrink-0 text-body text-ink-muted" data-testid="orgaMember.joined">{{ fmtDate(m.joinedAt, { short: true }) }}</span>
             </template>
-          </OrgaCoreRow>
-          <OrgaCoreRow :title="orga.member.invite" :sub="m.invite?.label ?? undefined">
+          </OrgaRow>
+          <OrgaRow :title="orga.member.invite" :sub="m.invite?.label ?? undefined">
             <template #lead><UiIcon name="ticket" :size="18" /></template>
             <template #trail>
               <span class="shrink-0 figures text-body text-ink-muted" data-testid="orgaMember.invite">{{ m.invite?.code ?? orga.member.noInvite }}</span>
             </template>
-          </OrgaCoreRow>
-          <OrgaCoreRow :title="orga.member.birthday">
+          </OrgaRow>
+          <OrgaRow :title="orga.member.birthday">
             <template #lead><UiIcon name="cake" :size="18" /></template>
             <template #trail>
               <span class="shrink-0 text-body text-ink-muted" data-testid="orgaMember.birthday">
                 {{ m.birthDate ? fmtDate(m.birthDate) : orga.member.noBirthday }}
               </span>
             </template>
-          </OrgaCoreRow>
-          <OrgaCoreRow :title="orga.member.role">
+          </OrgaRow>
+          <OrgaRow :title="orga.member.role">
             <template #lead><UiIcon name="star" :size="18" /></template>
             <template #trail><span class="shrink-0 text-body text-ink-muted" data-testid="orgaMember.role">{{ role }}</span></template>
-          </OrgaCoreRow>
-          <OrgaCoreRow :to="m.reports > 0 ? `/orga/meldungen?mitglied=${m.id}` : undefined" :title="orga.member.reports" data-testid="orgaMember.reportsRow">
+          </OrgaRow>
+          <OrgaRow :to="m.reports > 0 ? `/orga/meldungen?mitglied=${m.id}` : undefined" :title="orga.member.reports" data-testid="orgaMember.reportsRow">
             <template #lead><UiIcon name="flag" :size="18" /></template>
             <template #trail>
               <span class="shrink-0 text-body text-ink-muted" data-testid="orgaMember.reports">{{ orga.member.reportsValue(m.reports, m.openReports) }}</span>
             </template>
-          </OrgaCoreRow>
-        </OrgaCoreGroup>
+          </OrgaRow>
+        </OrgaGroup>
 
         <!-- Wochenenden: hers, removable; add one of the active ones -->
-        <OrgaCoreGroup
+        <OrgaGroup
           :label="orga.member.weekends.heading"
           :count="m.isHost ? undefined : m.weekends.length"
           :note="m.isHost ? undefined : orga.member.weekends.note"
           data-testid="orgaMember.weekends"
         >
-          <OrgaCoreRow v-if="m.isHost" :title="orga.member.weekends.host" data-testid="orgaMember.weekendsHost">
+          <OrgaRow v-if="m.isHost" :title="orga.member.weekends.host" data-testid="orgaMember.weekendsHost">
             <template #lead><UiIcon name="calendar" :size="18" /></template>
-          </OrgaCoreRow>
+          </OrgaRow>
           <template v-else>
-            <OrgaCoreRow
+            <OrgaRow
               v-for="w in m.weekends"
               :key="w.id"
               :title="w.title"
@@ -293,11 +293,11 @@ function ban() {
                   {{ orga.member.weekends.remove }}
                 </button>
               </template>
-            </OrgaCoreRow>
-            <OrgaCoreRow v-if="m.weekends.length === 0 && !picking" :title="orga.member.weekends.none" muted data-testid="orgaMember.weekendsNone" />
+            </OrgaRow>
+            <OrgaRow v-if="m.weekends.length === 0 && !picking" :title="orga.member.weekends.none" muted data-testid="orgaMember.weekendsNone" />
 
             <template v-if="picking">
-              <OrgaCoreRow :title="orga.member.weekends.pick" muted data-testid="orgaMember.weekendPick" />
+              <OrgaRow :title="orga.member.weekends.pick" muted data-testid="orgaMember.weekendPick" />
               <p v-if="store.weekendOptionsStatus === 'loading' && !store.weekendOptions.length" class="px-inset py-sm text-caption text-ink-muted">
                 {{ orga.loading }}
               </p>
@@ -308,7 +308,7 @@ function ban() {
               >
                 {{ orga.member.weekends.allAdded }}
               </p>
-              <OrgaCoreRow
+              <OrgaRow
                 v-for="w in addable"
                 :key="w.id"
                 button
@@ -321,14 +321,14 @@ function ban() {
                 @click="addWeekend(w.id)"
               >
                 <template #lead><UiIcon name="plus" :size="18" /></template>
-              </OrgaCoreRow>
-              <OrgaCoreRow button accent :title="orga.member.weekends.cancel" data-testid="orgaMember.weekendCancel" @click="picking = false" />
+              </OrgaRow>
+              <OrgaRow button tone="accent" :title="orga.member.weekends.cancel" data-testid="orgaMember.weekendCancel" @click="picking = false" />
             </template>
-            <OrgaCoreRow v-else button accent :title="orga.member.weekends.add" data-testid="orgaMember.weekendAdd" @click="startPicking">
+            <OrgaRow v-else button tone="accent" :title="orga.member.weekends.add" data-testid="orgaMember.weekendAdd" @click="startPicking">
               <template #lead><UiIcon name="plus" :size="18" /></template>
-            </OrgaCoreRow>
+            </OrgaRow>
           </template>
-        </OrgaCoreGroup>
+        </OrgaGroup>
         <p v-if="store.memberWeekendError" class="-mt-md text-caption text-error" role="alert" data-testid="orgaMember.weekendError">
           {{ store.memberWeekendError }}
         </p>
@@ -349,8 +349,8 @@ function ban() {
           <p class="max-w-3/4 text-caption text-ink-muted">{{ orga.member.ban.hint }}</p>
         </div>
       </template>
-    </OrgaCoreScreen>
+    </OrgaScreen>
 
-    <OrgaCoreBanSheet />
+    <OrgaBanSheet />
   </div>
 </template>

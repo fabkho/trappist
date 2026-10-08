@@ -94,8 +94,14 @@ test.describe('requests', () => {
     const asked = await createConnections(anna.client).request(bea.id)
     expect(asked.error).toBeNull()
 
+    // Friends is read in the background once she is in (the shell, when idle): by the time she taps
+    // the tab there is no skeleton, the request is simply there.
+    const preloaded = page.waitForResponse((r) => r.url().includes('/rpc/member_suggestions'))
     await signIn(page, bea)
-    await inboxOf(page)
+    await preloaded
+    await page.getByTestId('tabs.inbox').click()
+    await expect(page).toHaveURL(/\/friends$/)
+    await expect(page.getByTestId('inbox.skeleton')).toHaveCount(0)
     await expect(request(page, 'Anna Fragt')).toBeVisible()
     await expect(page.getByTestId('inbox.incoming')).toBeVisible()
     await expect(page.getByTestId('tabs.inboxDot')).toBeVisible()
@@ -125,6 +131,12 @@ test.describe('requests', () => {
     await expect(page).toHaveURL(new RegExp(`/friends/${conversation}$`))
     await expect(page.getByTestId('chat.screen')).toHaveAttribute('data-status', 'ready')
     await expect(page.getByTestId('chat.name')).toHaveText('Anna Fragt')
+
+    // Back to Friends: what was there is there at once, no skeleton, read again quietly.
+    await page.getByTestId('chat.back').click()
+    await expect(page).toHaveURL(/\/friends$/)
+    await expect(page.getByTestId('inbox.skeleton')).toHaveCount(0)
+    await expect(tile(page, 'Anna Fragt')).toBeVisible()
 
     // A push notification's old address (`/inbox/<id>`) opens the same chat, and `/inbox` Friends.
     await page.goto(`/inbox/${conversation}`)

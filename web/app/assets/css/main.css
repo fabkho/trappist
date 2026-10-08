@@ -25,13 +25,6 @@
 @import '../../../layers/ui/assets/css/ui.css';
 @source '../../../layers/ui';
 
-@theme {
-  /* Legacy elevation of the chat's phone card; everything else uses the token shadows
-     (`shadow-raised`, `shadow-float`, …). Tinted with the ink token, so each theme owns it
-     (docs/parity.md, "Leftovers for polish"). */
-  --shadow-card: 0 4px 20px color-mix(in srgb, var(--color-ink) 6%, transparent);
-}
-
 /* The Orga's date inputs in UiField (Neuer Code, the weekend form): the platform's date input
    flattened into the field. WebKit centres the value and sizes the box itself, Chromium draws its
    own picker button; the whole field is the button (as the wizard's birth date). */
@@ -65,7 +58,7 @@ input.orga-date::-webkit-calendar-picker-indicator {
   cursor: pointer;
 }
 
-/* The Orga's row groups (OrgaCoreGroup, OrgaContentGroup): whatever rows they hold are split
+/* The Orga's row groups (OrgaGroup): whatever rows they hold are split
    by an inset hairline, as UiRow's are in UiRowGroup. */
 .orga-rows > * {
   position: relative;

@@ -37,7 +37,7 @@ export type NextWeekend = {
 export type Overview = {
   /** Complete profiles. */
   membersComplete: number
-  /** Accounts made in the last seven days. */
+  /** Complete profiles made in the last seven days: at most `membersComplete` (#48). */
   membersNewThisWeek: number
   /** Members (not admins) still in the wizard. */
   membersIncomplete: number
@@ -247,6 +247,11 @@ export const LOG_ACTIONS = [
   'profile_shown',
   'member_weekend_added',
   'member_weekend_removed',
+  'option_added',
+  'option_renamed',
+  'options_reordered',
+  'option_retired',
+  'option_restored',
 ] as const
 export type LogAction = (typeof LOG_ACTIONS)[number]
 

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import {
   ADMIN_ERROR_KEYS,
   LOG_ACTIONS,
@@ -13,6 +13,8 @@ import { createInbox } from '@/data/inbox'
 import { createMembers } from '@/data/members'
 import { createSafety } from '@/data/safety'
 import { createProfile } from '@/data/profile'
+import { useOrgaStore } from '@/stores/orga'
+import { useSessionStore } from '@/stores/session'
 import { completeMember, signUpMember, type Member } from './support/member'
 import { connectMembers } from './support/conversation'
 import {
@@ -23,7 +25,9 @@ import {
   readMailedCode,
   sql,
   uniqueEmail,
+  withHost,
 } from './support/stack'
+import { closeApp, launchApp, newDevice } from './support/nuxt'
 
 /**
  * The Orga tab's data layer against the real stack (#23–#26). The organizer
@@ -339,15 +343,22 @@ describe('the Orga', () => {
     for (const key of ADMIN_ERROR_KEYS) {
       expect(translateAdminError(key)).not.toBe('Da ist etwas schiefgegangen. Bitte versuch es noch einmal.')
     }
-    expect(LOG_ACTIONS).toHaveLength(13)
+    expect(LOG_ACTIONS).toHaveLength(18)
   })
 })
 
+/**
+ * The host (Gastgeberin) is made server-side (README), and she is one of a
+ * kind: `accounts_one_host` allows a single account to be her, so a window that
+ * moves her has to be exclusive. `withHost` runs each of these tests behind the
+ * host lock, which is also what keeps `profile.test.ts` — the other file that
+ * makes a member of its own the host, in parallel against the one stack — out of
+ * the way, and gives the seeded host back in a `finally` (issue #99).
+ */
 describe('the host', () => {
   let nina: Member
   let olga: Member
   let ida: Member
-  let previousHost: string | null = null
 
   beforeAll(async () => {
     nina = await signUpMember('Nina Gastgeberin')
@@ -356,61 +367,97 @@ describe('the host', () => {
     for (const m of [nina, olga, ida]) await completeMember(m)
     await makeAdmin(nina)
     await makeAdmin(olga)
-    // The host is made server-side (README). The seed's host steps aside for
-    // the test and comes back after it.
-    const [host] = await sql<{ id: string }>('select id from public.accounts where is_host')
-    previousHost = host?.id ?? null
-    await sql('update public.accounts set is_host = false where is_host')
-    await sql('update public.accounts set is_host = true where id = $1', [nina.id])
-  })
-
-  afterAll(async () => {
-    await sql('update public.accounts set is_host = false where id = $1', [nina.id])
-    if (previousHost) await sql('update public.accounts set is_host = true where id = $1', [previousHost])
   })
 
   it('is shown to members as the Gastgeberin', async () => {
-    const map = (await createMembers(ida.client).listMapMembers()).data!
-    expect(map.find((m) => m.id === nina.id)?.isHost).toBe(true)
-    expect(map.find((m) => m.id === olga.id)?.isHost).toBe(false)
-    expect((await createMembers(ida.client).getMemberProfile(nina.id)).data?.isHost).toBe(true)
-    expect(await createAdmin(nina.client).myRole()).toEqual({ data: { isAdmin: true, isHost: true }, error: null })
+    await withHost(nina.id, async () => {
+      const map = (await createMembers(ida.client).listMapMembers()).data!
+      expect(map.find((m) => m.id === nina.id)?.isHost).toBe(true)
+      expect(map.find((m) => m.id === olga.id)?.isHost).toBe(false)
+      expect((await createMembers(ida.client).getMemberProfile(nina.id)).data?.isHost).toBe(true)
+      expect(await createAdmin(nina.client).myRole()).toEqual({ data: { isAdmin: true, isHost: true }, error: null })
+    })
   })
 
   it('writes to a member without a connection, and the member answers', async () => {
-    const opened = await createChat(nina.client).hostOpen(ida.id)
-    expect(opened.error).toBeNull()
-    expect((await createChat(nina.client).hostOpen(ida.id)).data).toBe(opened.data)
+    await withHost(nina.id, async () => {
+      const opened = await createChat(nina.client).hostOpen(ida.id)
+      expect(opened.error).toBeNull()
+      expect((await createChat(nina.client).hostOpen(ida.id)).data).toBe(opened.data)
 
-    expect((await createChat(nina.client).send(opened.data!, 'Alles Gute zum Geburtstag!', newClientId())).error).toBeNull()
+      expect((await createChat(nina.client).send(opened.data!, 'Alles Gute zum Geburtstag!', newClientId())).error).toBeNull()
 
-    const inbox = (await createInbox(ida.client).inbox()).data!
-    const row = inbox.conversations.find((c) => c.conversationId === opened.data)!
-    expect(row).toMatchObject({ memberId: nina.id, name: 'Nina Gastgeberin', isHost: true, departed: false, unread: 1 })
-    expect((await createChat(ida.client).info(opened.data!)).data).toMatchObject({ isHost: true, departed: false })
-    expect((await createInbox(ida.client).conversationWith(nina.id)).data).toBe(opened.data)
+      const inbox = (await createInbox(ida.client).inbox()).data!
+      const row = inbox.conversations.find((c) => c.conversationId === opened.data)!
+      expect(row).toMatchObject({ memberId: nina.id, name: 'Nina Gastgeberin', isHost: true, departed: false, unread: 1 })
+      expect((await createChat(ida.client).info(opened.data!)).data).toMatchObject({ isHost: true, departed: false })
+      expect((await createInbox(ida.client).conversationWith(nina.id)).data).toBe(opened.data)
 
-    const page = (await createChat(ida.client).messages(opened.data!)).data!.messages
-    expect(page.some((m) => m.kind === 'system' && m.body === 'host_opened')).toBe(true)
-    expect((await createChat(ida.client).send(opened.data!, 'Danke!', newClientId())).error).toBeNull()
+      const page = (await createChat(ida.client).messages(opened.data!)).data!.messages
+      expect(page.some((m) => m.kind === 'system' && m.body === 'host_opened')).toBe(true)
+      expect((await createChat(ida.client).send(opened.data!, 'Danke!', newClientId())).error).toBeNull()
+    })
   })
 
   it('is the only one who can', async () => {
-    expect((await createChat(olga.client).hostOpen(ida.id)).error).toBe(
-      'Nur die Gastgeberin kann ein Gespräch ohne Verbindung beginnen.',
-    )
-    expect((await createChat(ida.client).hostOpen(olga.id)).error).toBe(
-      'Nur die Gastgeberin kann ein Gespräch ohne Verbindung beginnen.',
-    )
+    await withHost(nina.id, async () => {
+      expect((await createChat(olga.client).hostOpen(ida.id)).error).toBe(
+        'Nur die Gastgeberin kann ein Gespräch ohne Verbindung beginnen.',
+      )
+      expect((await createChat(ida.client).hostOpen(olga.id)).error).toBe(
+        'Nur die Gastgeberin kann ein Gespräch ohne Verbindung beginnen.',
+      )
+    })
   })
 
   it('can be blocked like anybody', async () => {
-    expect(await createSafety(ida.client).block(nina.id)).toEqual({ error: null })
-    expect((await createChat(nina.client).hostOpen(ida.id)).error).toBe('Diesem Mitglied kannst du gerade nicht schreiben.')
-    expect(await createSafety(ida.client).unblock(nina.id)).toEqual({ error: null })
+    await withHost(nina.id, async () => {
+      expect(await createSafety(ida.client).block(nina.id)).toEqual({ error: null })
+      expect((await createChat(nina.client).hostOpen(ida.id)).error).toBe('Diesem Mitglied kannst du gerade nicht schreiben.')
+      expect(await createSafety(ida.client).unblock(nina.id)).toEqual({ error: null })
+    })
   })
 
   it('cannot be banned', async () => {
-    expect((await createAdmin(olga.client).ban(nina.id)).error).toBe('Die Gastgeberin kann nicht gesperrt werden.')
+    await withHost(nina.id, async () => {
+      expect((await createAdmin(olga.client).ban(nina.id)).error).toBe('Die Gastgeberin kann nicht gesperrt werden.')
+    })
+  })
+})
+
+/**
+ * "Neu diese Woche" on the Übersicht (issue #48): the figure beside "Mitglieder" is the
+ * database's (`admin_overview`, walked in full by supabase/tests/orga_test.sql), the names under
+ * it and the list behind it are the store's. All three count complete profiles, so the tile can
+ * never be the larger figure and the number matches what its link shows.
+ */
+describe('"Neu diese Woche" on the Übersicht', () => {
+  afterEach(closeApp)
+
+  it('counts and names complete profiles only, like the Mitglieder view behind it', async () => {
+    const org = await signUpMember('Orga Ohne Profil')
+    await makeAdmin(org)
+    const finished = await signUpMember('Fertig Diese Woche')
+    await completeMember(finished)
+    // Signs up with an invite code and stops in the wizard: an account of this week, not a member.
+    const running = await signUpMember('Noch Im Wizard')
+
+    launchApp(newDevice(), { backend: org.client })
+    useSessionStore().user = { id: org.id } as never
+    const store = useOrgaStore()
+    await store.ensureRole()
+    await store.loadOverview()
+
+    const named = store.newMembers.map((m) => m.id)
+    expect(named).toContain(finished.id)
+    expect(named).not.toContain(running.id)
+    expect(named).not.toContain(org.id)
+    expect(store.overview!.membersNewThisWeek).toBeLessThanOrEqual(store.overview!.membersComplete)
+
+    store.view = 'neu'
+    await store.loadMembers()
+    const listed = store.members.map((m) => m.id)
+    expect(listed).toContain(finished.id)
+    expect(listed).not.toContain(running.id)
   })
 })

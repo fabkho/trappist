@@ -1,4 +1,3 @@
-import { GENRE_LABELS } from './genres'
 /**
  * The tab shell's sentences: tab bar, the locked Karte and Friends, the
  * placeholders and Mein Profil (Einstellungen: `copy/settings.ts`). German, "du" (docs/DESIGN.md §9).
@@ -60,8 +59,11 @@ export const shell = {
     settings: 'Einstellungen',
     /** The group at the end of Mein Profil: Einstellungen and the theme. */
     account: 'Konto',
-    /** The theme switch (utils/theme.ts): on is Blau, Bookretreats' own colours; off is Papier. */
-    themeBlau: 'Blaues Theme',
+    /**
+     * The theme switch (utils/theme.ts): on is Papier, Libellus' light room; off is
+     * Blau, Bookretreats' own colours and the default a member sees.
+     */
+    themePapier: 'Papier-Theme',
     /** An admin who hid her profile from members (Einstellungen): a quiet line under the head. */
     hidden: 'Für Mitglieder ausgeblendet',
     incomplete: {
@@ -82,17 +84,16 @@ export const shell = {
       readsIn: (language: 'de' | 'en' | 'mixed') =>
         language === 'mixed' ? 'auf Deutsch & Englisch' : language === 'en' ? 'auf Englisch' : 'auf Deutsch',
     },
-    /** The one shelf: the Top 3, then the SuB, each labelled under its title. */
+    /** Her books in three piles, each under its own heading: the Top 3, the SuB-Leichen, Nicht meins (`hate`). */
     books: {
-      own: 'Deine Bücher',
-      hers: 'Ihre Bücher',
-      sub: 'SuB',
+      sub: 'SuB-Leichen',
+      /** What a SuB is, under its heading: the owner asked. */
+      subHint: 'Gekauft, aber noch nicht gelesen.',
       addTop: 'Top 3 ergänzen',
+      addSub: 'SuB-Leiche ergänzen',
     },
     screens: 'Serien & Filme',
   },
-
-  genres: GENRE_LABELS,
 } as const
 
 /** "a", "a und b", "a, b und c". */

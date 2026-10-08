@@ -102,6 +102,18 @@ test('the switches start on, change at once and stay changed', async ({ page }) 
   await expect.poll(stored).toBe(false)
   await page.reload()
   await expect(inSuggestions).toHaveAttribute('aria-checked', 'false')
+
+  // Under the last group: „Version x.y.z · Was ist neu“ opens the German note, Fertig closes it. A first
+  // start only remembers the version (no sheet by itself); the update rules are tests/whats-new.test.ts.
+  const version = page.getByTestId('settings.whatsNew')
+  await expect(version).toHaveText(/^Version \d+\.\d+\.\d+ · Was ist neu$/)
+  await expect(page.getByTestId('whatsNew.notes')).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem('bookretreats.whatsNew'))).toMatch(/^\d+\.\d+\.\d+$/)
+  await version.click()
+  await expect(page.getByTestId('whatsNew.notes')).toBeVisible()
+  await expect(page.getByTestId('whatsNew.item').first()).toBeVisible()
+  await page.getByTestId('whatsNew.action').click()
+  await expect(page.getByTestId('whatsNew.notes')).toHaveCount(0)
 })
 
 // ---------------------------------------------------------------- the export

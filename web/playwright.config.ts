@@ -3,8 +3,10 @@ import { appServer } from './e2e/support/server'
 
 // Its own port, away from the usual dev-server range, and never reused: a run
 // that found something else listening would otherwise test that app instead.
-// A taken port fails loudly at startup. `E2E_PORT` moves it, so two checkouts
-// (or two agents) can run their flows side by side.
+// A taken port fails loudly at startup. `E2E_PORT` moves it, so a second checkout
+// (or agent) can start its own app while it waits for the stack's run lock
+// (`e2e/support/run-lock.ts`): its own port and its own domain, but the one stack
+// in turn.
 const PORT = Number(process.env.E2E_PORT ?? 4317)
 
 // The CI runner has two cores where a laptop has many, so the flows there are slower and a

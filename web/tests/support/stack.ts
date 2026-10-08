@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { Client as PgClient } from 'pg'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
@@ -59,13 +59,44 @@ export const stack = {
 }
 
 /**
+ * Says so, in one sentence, when the stack is not up: every fixture, every
+ * client and the e2e run lock (`web/e2e/support/run-lock.ts`) needs it, and
+ * "No Supabase stack answering" is more use than the `fetch failed` or
+ * `ECONNREFUSED` underneath.
+ */
+export async function assertStackRunning(): Promise<void> {
+  const health = await fetch(`${stack.url}/rest/v1/`, {
+    headers: { apikey: stack.anonKey },
+  }).catch(() => null)
+  if (!health?.ok) {
+    throw new Error(
+      `No Supabase stack answering at ${stack.url}. Run \`supabase start\` in the repo root.`,
+    )
+  }
+}
+
+/**
  * Every address a run invents ends here, which is what makes a run independent
  * of whatever the developer's database already holds — nothing is counted, and
  * the teardown removes exactly this domain.
  */
 // TEST_DOMAIN overrides it, so two checkouts can run their suites against the
 // shared local stack at once without one teardown sweeping the other's members.
-export const TEST_DOMAIN = process.env.TEST_DOMAIN || 'trappist.test'
+export const TEST_DOMAIN = process.env.TEST_DOMAIN || checkoutDomain()
+
+/**
+ * The domain of a run that named none (`c-3f9a1c.test`): the checkout's own,
+ * from a short hash of its absolute path. The one old default
+ * (`trappist.test`) was every checkout's, so two of them on the shared stack
+ * swept each other's fixture users and invite codes mid-run — a fixture signup
+ * that suddenly finds its own code used up (issue #107). A checkout's path does
+ * not change, so its runs keep one domain, and its stale fixtures stay its own
+ * to sweep (by age, like any other run's).
+ */
+function checkoutDomain(): string {
+  const root = fileURLToPath(new URL('../../..', import.meta.url))
+  return `c-${createHash('sha1').update(root).digest('hex').slice(0, 6)}.test`
+}
 
 export function uniqueEmail(prefix: string): string {
   return `${prefix}-${randomUUID().slice(0, 8)}@${TEST_DOMAIN}`
@@ -118,6 +149,12 @@ export async function createInviteCode({
 
 /** What the global setup sweeps up: every weekend a run creates is titled so. */
 export const TEST_WEEKEND_PREFIX = `Vitest[${TEST_DOMAIN}]`
+
+/**
+ * What the global setup sweeps up: the profile options (genres, drinks, hobbies) a run adds start
+ * with this. Short, since a label holds at most 40 characters: "Vitest" and a tag of the run's domain.
+ */
+export const TEST_OPTION_PREFIX = `Vitest ${createHash('sha1').update(TEST_DOMAIN).digest('hex').slice(0, 6)}`
 
 /** What the global setup sweeps up: the invite codes a run creates carry this label. */
 export const TEST_INVITE_LABEL = `vitest ${TEST_DOMAIN}`
@@ -243,4 +280,93 @@ export function memoryStorage(): SessionStorage {
 /** The app's client, configured exactly as the app configures it. */
 export function newClient(storage: SessionStorage = memoryStorage()): SupabaseClient {
   return createSupabaseClient(stack.url, stack.anonKey, storage)
+}
+
+// -------------------------------------------------------------------- the host
+
+/**
+ * The tag the host lock is derived from, hashed the way the migrations take
+ * their locks. One key for the whole stack: the point is that the files wait for
+ * each other (issue #99).
+ */
+const HOST_TAG = 'test:the_one_host'
+
+/** How long a test waits for the host before it gives up and says so, in ms. */
+const HOST_WAIT_MS = 20_000
+
+/**
+ * Waits for the host. `pg_try_advisory_lock` in a loop rather than a blocking
+ * `pg_advisory_lock`, so a test that waits too long names the reason instead of
+ * dying in Vitest's hook timeout as if the stack were down.
+ */
+async function takeHostLock(db: PgClient): Promise<void> {
+  const deadline = Date.now() + HOST_WAIT_MS
+  for (;;) {
+    const { rows } = await db.query<{ taken: boolean }>(
+      'select pg_try_advisory_lock(hashtextextended($1, 0)) as taken',
+      [HOST_TAG],
+    )
+    if (rows[0]!.taken) return
+    if (Date.now() > deadline)
+      throw new Error(
+        `Waited ${HOST_WAIT_MS / 1000} s for the host: another test that moves her is still running (issue #99).`,
+      )
+    await sleep(250)
+  }
+}
+
+/** Who is the host right now: the seeded `nina@trappist.local` on a healthy stack. */
+export async function hostId(): Promise<string | null> {
+  const rows = await sql<{ id: string }>('select id from public.accounts where is_host')
+  return rows[0]?.id ?? null
+}
+
+/**
+ * The handover in one transaction: between the two updates the stack would have
+ * no host, and a test that died in between would leave it that way.
+ */
+async function moveHost(db: PgClient, id: string | null): Promise<void> {
+  await db.query('begin')
+  try {
+    await db.query('update public.accounts set is_host = false where is_host')
+    if (id) await db.query('update public.accounts set is_host = true where id = $1', [id])
+    await db.query('commit')
+  } catch (error) {
+    await db.query('rollback')
+    throw error
+  }
+}
+
+/**
+ * The host (Gastgeberin) for the length of `body` — and the previous host back
+ * afterwards, whatever the test does.
+ *
+ * `accounts.is_host` holds at most one account (the partial unique index
+ * `accounts_one_host`), so a window that moves her has to be exclusive and has
+ * to end where it started. `profile.test.ts` and `admin.test.ts` each make a
+ * member of their own the host, and Vitest runs the files in parallel against
+ * the one local stack: side by side the second one hit `23505` on the index
+ * (issue #99), and a run that died between "the previous host steps aside" and
+ * "the new one is in" left the stack with no host at all. So the snapshot, the
+ * handover, the body and the way back all sit behind `pg_advisory_lock` on a
+ * connection of its own: the files wait for each other, and the previous host
+ * comes back in a `finally`. The lock dies with the connection, so a crashed
+ * test cannot wedge the ones after it.
+ */
+export async function withHost<T>(id: string, body: () => Promise<T>): Promise<T> {
+  const db = new PgClient({ connectionString: stack.dbUrl })
+  await db.connect()
+  try {
+    await takeHostLock(db)
+    const previous = (await db.query<{ id: string }>('select id from public.accounts where is_host')).rows[0]?.id ?? null
+    try {
+      await moveHost(db, id)
+      return await body()
+    } finally {
+      await moveHost(db, previous)
+    }
+  } finally {
+    await db.query('select pg_advisory_unlock(hashtextextended($1, 0))', [HOST_TAG])
+    await db.end()
+  }
 }

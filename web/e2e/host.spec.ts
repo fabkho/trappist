@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
-import { sql } from '../tests/support/stack'
+import { hostId, sql } from '../tests/support/stack'
 import { signInWithSession } from './support/session'
 import { enterBook, stubGeoapify } from './support/wizard'
 
@@ -12,8 +12,8 @@ import { enterBook, stubGeoapify } from './support/wizard'
  * shown, one line stands instead of her weekend chips.
  *
  * The flow makes a member of its own the host for its length (one host
- * at most: the seed's Nina steps aside and comes back after it), so this file
- * runs in its own project after every other flow (playwright.config.ts), never
+ * at most: the seed's Nina steps aside and gets her back after the test), so this
+ * file runs in its own project after every other flow (playwright.config.ts), never
  * side by side with the Orga flows that need Nina as the host.
  */
 
@@ -32,18 +32,27 @@ test.describe('the host herself', () => {
 
   test.beforeAll(async () => {
     host = await signUpMember('Hanna Gastgeberin')
-    const [current] = await sql<{ id: string }>('select id from public.accounts where is_host')
-    previousHost = current?.id ?? null
+    previousHost = await hostId()
     // Made host server-side, as the README does it (an admin first).
     await sql(`update public.accounts set role = 'admin' where id = $1`, [host.id])
     await sql('update public.accounts set is_host = false where is_host')
     await sql('update public.accounts set is_host = true where id = $1', [host.id])
   })
 
-  test.afterAll(async () => {
+  /**
+   * The seed's Nina comes back: the local stack is shared with every other run and
+   * checkout, and a run that stopped in the middle — a failed assertion, a
+   * timeout, an interrupted worker — used to leave it without a host at all
+   * (issue #99). After each test, and once more when the file is done.
+   */
+  async function giveHostBack() {
+    if (!host) return
     await sql('update public.accounts set is_host = false where id = $1', [host.id])
     if (previousHost) await sql('update public.accounts set is_host = true where id = $1', [previousHost])
-  })
+  }
+
+  test.afterEach(giveHostBack)
+  test.afterAll(giveHostBack)
 
   test('walks the wizard without a weekend, and her profile says she is at all of them', async ({ page }) => {
     await stubGeoapify(page)

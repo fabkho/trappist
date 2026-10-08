@@ -40,7 +40,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       <button
         ref="closer"
         type="button"
-        class="chat-viewer-close absolute right-0 top-0 flex size-(--size-touch) items-center justify-center rounded-pill bg-ink/60 text-on-ink focus-visible:outline-2 focus-visible:outline-on-accent"
+        class="chat-viewer-close absolute right-0 top-0 flex size-(--size-touch) items-center justify-center rounded-pill bg-ink/60 text-on-ink focus-visible:outline-2 focus-visible:outline-on-ink"
         :aria-label="chat.viewer.close"
         data-testid="chat.viewerClose"
         @click="emit('close')"

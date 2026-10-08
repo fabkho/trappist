@@ -10,7 +10,7 @@
 -- absolute counts: the seed's members, codes and reports are there too.
 
 begin;
-select plan(104);
+select plan(107);
 
 create schema if not exists tests;
 
@@ -354,6 +354,24 @@ select ok(not exists (select 1 from jsonb_array_elements(public.admin_overview()
                        where (e ->> 'member_id')::uuid = :'lea_id'), 'and not again in the week');
 select ok((public.admin_overview() -> 'next_weekend' ->> 'starts_on')::date >= current_date - 7,
   'the next weekend is one still to come');
+
+-- Issue #48: "Neu diese Woche" is "Mitglieder" over a window — complete profiles, not every
+-- account of the last seven days. A member still in the wizard, however new, is only
+-- "Profil unvollständig" (?ansicht=unvollstaendig).
+select (public.admin_overview() ->> 'members_new_this_week')::int as new_before \gset
+select tests.as_server();
+select tests.member('Nora') as nora_id \gset
+select tests.act_as(:'orga_id');
+select is((public.admin_overview() ->> 'members_new_this_week')::int, :new_before + 1,
+  'a completed profile of this week counts');
+select tests.as_server();
+select tests.member('Uta', '1988-03-14', false) as uta_id \gset
+select tests.act_as(:'orga_id');
+select is((public.admin_overview() ->> 'members_new_this_week')::int, :new_before + 1,
+  'a new account still in the wizard does not');
+select ok((public.admin_overview() ->> 'members_new_this_week')::int
+            <= (public.admin_overview() ->> 'members_complete')::int,
+  'so the figure beside "Mitglieder" can never be the larger one');
 
 -- ----------------------------------------------------------- the log
 

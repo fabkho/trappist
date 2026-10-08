@@ -1,4 +1,4 @@
-import { sql, stack, TEST_DOMAIN, TEST_INVITE_LABEL, TEST_WEEKEND_PREFIX } from './stack'
+import { assertStackRunning, sql, TEST_DOMAIN, TEST_INVITE_LABEL, TEST_OPTION_PREFIX, TEST_WEEKEND_PREFIX } from './stack'
 
 /**
  * How old another run's fixtures must be before this run sweeps them too. A
@@ -58,6 +58,14 @@ async function sweep() {
          or (label like 'vitest %' and created_at < now() - interval '${STALE_AFTER}')`,
     [TEST_INVITE_LABEL],
   )
+  // The genres, drinks and hobbies a run added (and retired): the Orga never deletes one, the
+  // sweep does, with the Protokoll lines about them. Their keys on swept profiles went above.
+  const options = `
+    select id from public.profile_options
+     where label like $1
+        or (label like 'Vitest %' and created_at < now() - interval '${STALE_AFTER}')`
+  await sql(`delete from public.admin_log where target_id in (${options})`, [`${TEST_OPTION_PREFIX}%`])
+  await sql(`delete from public.profile_options where id in (${options})`, [`${TEST_OPTION_PREFIX}%`])
   await sql(
     `delete from public.weekends
       where title like $1
@@ -67,14 +75,7 @@ async function sweep() {
 }
 
 export async function setup() {
-  const health = await fetch(`${stack.url}/rest/v1/`, {
-    headers: { apikey: stack.anonKey },
-  }).catch(() => null)
-  if (!health?.ok) {
-    throw new Error(
-      `No Supabase stack answering at ${stack.url}. Run \`supabase start\` in the repo root.`,
-    )
-  }
+  await assertStackRunning()
   await sweep()
 }
 

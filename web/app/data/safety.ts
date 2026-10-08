@@ -29,7 +29,7 @@ export const REPORTS_PER_DAY = 5
 export type BlockedMember = {
   memberId: string
   name: string
-  /** Public URL of her photo, versioned; null → `initialsAvatar(memberId, name)`. */
+  /** Public URL of her photo, versioned; null → `initialsAvatar(name)`. */
   avatarUrl: string | null
   /** ISO timestamp of the block. */
   blockedAt: string

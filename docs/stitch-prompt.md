@@ -1,5 +1,9 @@
 ## Trappist — Design Brief for Google Stitch
 
+> **Historical.** This brief comes from the native-first phase (an iOS app, before the PWA decision of
+> 28 September 2026 — SPEC.md §2, §11): the app is a PWA today, and the export the brief produced is kept
+> as the screen inventory, nothing else. It is unchanged below, "iOS-first" included.
+
 ### App
 
 Trappist — a private community app for women who attend small weekend book retreats (about ten people per weekend). Members see each other on a map of Germany, read each other's book-centric profiles, send a connection request, and chat once it's accepted. Not a dating app, not a social feed. Think "a quiet address book with faces on a map".

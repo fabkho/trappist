@@ -83,6 +83,16 @@ describe('clusterPoints', () => {
     expect(groups.map((g) => g.key).sort()).toEqual(['c', 'c:a,b'])
   })
 
+  it('folds her own face like any other: it joins the group it overlaps, and stays alone where nothing does', () => {
+    const near1 = clusterPoints([near('me', 0, 0, 8), near('a', 30, 0, 8), near('far', 400, 0, 8)], 8)
+    expect(near1.map((g) => g.key).sort()).toEqual(['c:a,me', 'far'])
+    expect(near1.find((g) => g.ids.includes('me'))!.ids).toEqual(['a', 'me'])
+    // Nobody close: her face is a group of one, drawn as her own pin.
+    expect(clusterPoints([near('me', 0, 0, 8), near('far', 400, 0, 8)], 8).find((g) => g.ids.includes('me'))!.key).toBe('me')
+    // Deepest zoom: nothing folds, her face included.
+    expect(clusterPoints([near('me', 0, 0, 13), near('a', 1, 0, 13)], 13, 0)).toHaveLength(2)
+  })
+
   it('folds nothing with radius 0, the deepest zoom', () => {
     expect(clusterPoints([near('a', 0, 0, 13), near('b', 1, 0, 13)], 13, 0)).toHaveLength(2)
   })
@@ -227,13 +237,16 @@ describe('the map style', () => {
     }
   })
 
-  it('draws land in surface, water in mapWater, labels in inkMuted, borders in outline (DESIGN.md §8)', () => {
+  it('draws land in surface, water in mapWater, roads in mapRoad, labels in inkFaint, state borders in hairline, country borders in hairlineStrong (DESIGN.md §8)', () => {
     const layer = (id: string) => style.layers.find((l: { id: string }) => l.id === id)
     expect(layer('land').paint['background-color']).toBe('@surface')
     expect(layer('water').paint['fill-color']).toBe('@map-water')
-    expect(layer('border-country').paint['line-color']).toBe('@outline')
+    expect(layer('border-country').paint['line-color']).toBe('@hairline-strong')
+    expect(layer('border-state').paint['line-color']).toBe('@hairline')
+    expect(layer('road-minor').paint['line-color']).toBe('@map-road')
+    expect(layer('road-major').paint['line-color']).toBe('@map-road-major')
     for (const l of style.layers.filter((l: { type: string }) => l.type === 'symbol')) {
-      expect(l.paint['text-color']).toBe('@ink-muted')
+      expect(l.paint['text-color']).toBe('@ink-faint')
       for (const font of l.layout['text-font']) expect(MAP_FONTS).toContain(font)
     }
   })

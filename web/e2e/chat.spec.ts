@@ -6,7 +6,7 @@ import { sql } from '../tests/support/stack'
 /**
  * The 1:1 chat and sharing a number (#16, #17), between two members of the
  * test's own, each in her own browser context: one writes, the other sees it
- * arrive live, without a reload. Members are made and connected through the
+ * arrive live, without a reload; one reacts, the other sees the reaction live. Members are made and connected through the
  * data layer (`completeMember`, `connectMembers`); each context starts with
  * the session the fixture signed in with, so no code is mailed per test.
  */
@@ -61,6 +61,15 @@ async function openChat(page: Page, conversation: string, name: string) {
 async function send(page: Page, text: string) {
   await page.getByTestId('chat.input').fill(text)
   await page.getByTestId('chat.send').click()
+}
+
+/** A finger held on `target` long enough for the reaction bar (450 ms). */
+async function longPress(page: Page, target: ReturnType<Page['locator']>) {
+  const box = (await target.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.waitForTimeout(600)
+  await page.mouse.up()
 }
 
 const bubbles = (page: Page, text: string) => page.getByTestId('chat.message').filter({ hasText: text })
@@ -121,6 +130,29 @@ test.describe('two members, live', () => {
       await expect(bubbles(other.page, 'Welche denn?')).toBeVisible({ timeout: 10_000 })
       await expect(bubbles(page, 'Welche denn?').getByTestId('chat.read')).toBeVisible({ timeout: 10_000 })
       await expect(page.getByTestId('chat.read')).toHaveCount(1)
+
+      // Berit reacts to Ida's question with a long press: the bar over the bubble, 📚.
+      // Ida sees the pill on her bubble without a reload; the same again takes it back.
+      const question = bubbles(other.page, 'Welche denn?')
+      await longPress(other.page, question.getByTestId('chat.bubble'))
+      const bar = other.page.getByTestId('chat.reactionBar')
+      await expect(bar).toBeVisible()
+      await bar.locator('[data-testid="chat.reactionPick"][data-emoji="📚"]').click()
+      await expect(bar).toHaveCount(0)
+      await expect(question.getByTestId('chat.reactions')).toHaveAttribute('data-emoji', '📚')
+      const onMine = bubbles(page, 'Welche denn?').getByTestId('chat.reactions')
+      await expect(onMine).toHaveAttribute('data-emoji', '📚', { timeout: 10_000 })
+      await expect(onMine).toHaveAttribute('aria-label', 'Reaktionen: Bücher von ihr')
+      // Ida answers with the same: one pill, a count of two.
+      await bubbles(page, 'Welche denn?').getByTestId('chat.react').focus()
+      await page.keyboard.press('Enter')
+      await page.locator('[data-testid="chat.reactionPick"][data-emoji="📚"]').click()
+      await expect(question.getByTestId('chat.reactions')).toHaveAttribute('aria-label', 'Reaktionen: Bücher von euch beiden', {
+        timeout: 10_000,
+      })
+      await question.getByTestId('chat.reactions').click()
+      await other.page.locator('[data-testid="chat.reactionPick"][data-emoji="📚"]').click()
+      await expect(onMine).toHaveAttribute('aria-label', 'Reaktionen: Bücher von dir', { timeout: 10_000 })
 
       // Nothing twice, on either side or in the table.
       await expect(bubbles(page, 'Hallo Berit')).toHaveCount(1)

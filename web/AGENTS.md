@@ -9,6 +9,9 @@ behavior explicit and its layers clean.
 - `pnpm test` — Vitest against the local stack: the data layer, and the stores and route guard with a Nuxt stand-in
   (`tests/support/nuxt.ts`). No mocks of the database. Two Vitest projects (`vitest.config.ts`): `pnpm test:unit`
   runs the files that import no stack fixture (milliseconds, no stack needed), `pnpm test:stack` the rest.
+  A test that moves the host (`accounts.is_host`, one account at a time) goes through `withHost`
+  (`tests/support/stack.ts`): a Postgres advisory lock keeps the files that do out of each other's way, and
+  the previous host comes back afterwards (issue #99).
 - `pnpm e2e` — Playwright, iPhone viewport, WebKit: the critical journeys only (≈ 47 flows, about a minute; first
   `pnpm exec playwright install webkit`). Not in CI (docs/CI.md).
 - `pnpm guide` — the install guide's screenshots (`scripts/guide.spec.ts`, docs/guide/README.md). A script, not a test.
@@ -36,9 +39,10 @@ behavior explicit and its layers clean.
   theme (`bg-surface`, `px-md`, `rounded-pill`, `text-caption`, `shadow-float`). Never hex values,
   arbitrary pixels or raw `rgb()` in components. Tokens come from `design/tokens.json`
   (`node design/build.mjs`, `--check` in CI); never edit `tokens.generated.css`. A missing value
-  becomes a token. The names the earlier system had (`surface-low`, `outline`, `on-accent`, …) are
-  legacy: new code uses the roles in docs/DESIGN.md.
-- **Two themes** (Papier, the default, and Blau) on `html[data-theme]` (`utils/theme.ts`); only
+  becomes a token. The earlier system's names (`surface-low`, `outline`, `on-accent`, …) are gone: new code uses
+  the roles in docs/DESIGN.md, and the handful of legacy tokens still standing are read by the parked iOS type
+  scale and the Giphy sheet only (docs/parity.md, "Leftovers for polish").
+- **Two themes** (Blau, the default, and Papier) on `html[data-theme]` (`utils/theme.ts`); only
   colours differ. Never style per theme in a component.
 - **Motion tokens** (docs/MOTION.md): only `--duration-*`, `ease-*` / `--ease-*` and the named
   exceptions in `--expressive-*`; never a `cubic-bezier()`, a raw `ease-in/out` or a millisecond in
@@ -68,11 +72,21 @@ behavior explicit and its layers clean.
   flows run against `nuxt dev` on a port of their own (`E2E_PORT`, default 4317) and the shared local
   stack. **Playwright is not in CI** (docs/CI.md); you run it before a pull request that touches a
   journey.
-- Several checkouts or agents on one stack: give each run its own **`TEST_DOMAIN`**
-  (`TEST_DOMAIN=mine.test pnpm e2e`). A run sweeps its own domain's fixtures before and after, so
-  two runs on the same domain delete each other's members. Never run two e2e runs against the same
-  seed accounts at once (the map and sheet flows sign in the seeded dev account; `host` makes
-  Nina step aside).
+- **One run at a time on the stack.** Global setup takes a Postgres advisory lock
+  (`e2e/support/run-lock.ts`, key `test:e2e_run`) and holds it until the sweep at the end of the run.
+  A second `pnpm e2e` therefore prints „Warte auf einen anderen e2e-Lauf auf dem geteilten Stack …"
+  once and the waiting time every 30 s, starts when the first is done, and gives up after 15 min with
+  a clear error; the lock dies with its connection, so a killed run never blocks the ones after it.
+  `E2E_NO_LOCK=1` skips it where the stack is nobody else's (a lone checkout, CI). `pnpm guide` shares
+  that global setup and waits the same way.
+- `TEST_DOMAIN` only keeps the *fixtures* apart (swept before and after), never the stack's shared
+  state: the seeded dev account (`dev@trappist.local`) that the map and sheet flows sign in, the one
+  host that `host` moves, GoTrue's rate limits and the dev account's connect-request counter (cleared
+  under the lock at setup, 20 per 24 h). **A run without `TEST_DOMAIN` uses its checkout's own
+  domain** (`c-<six hex>.test`, a short hash of the checkout's path, `tests/support/stack.ts`), so two
+  checkouts on the shared stack never sweep each other's members — neither `pnpm e2e` nor `pnpm test`
+  (issue #107). `TEST_DOMAIN=mine.test pnpm e2e` names one explicitly; two runs on one domain still
+  delete each other's members, so give a second run of the *same* checkout a domain of its own.
 - Tests do not `supabase stop/start` or reset the stack, and never change the seed beyond what a
   flow puts back.
 

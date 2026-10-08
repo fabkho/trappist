@@ -101,6 +101,26 @@ export const chat = {
     retry: 'Erneut laden',
   },
 
+  /**
+   * Reactions on a message (test round 2): a long press on a bubble (or its
+   * „Reagieren“ button, there for VoiceOver and the keyboard) opens a small bar
+   * of six; the pill on the bubble's corner says who chose what.
+   */
+  reactions: {
+    bar: 'Reaktion wählen',
+    open: 'Reagieren',
+    names: { '❤️': 'Herz', '😂': 'Lachen', '😮': 'Staunen', '😢': 'Traurig', '🔥': 'Feuer', '📚': 'Bücher' },
+    pick: (name: string) => `Mit ${name} reagieren`,
+    takeBack: (name: string) => `${name} zurücknehmen`,
+    byYou: (name: string) => `${name} von dir`,
+    byHer: (name: string) => `${name} von ihr`,
+    byBoth: (name: string) => `${name} von euch beiden`,
+    pill: (parts: string) => `Reaktionen: ${parts}`,
+    copy: 'Kopieren',
+    copied: 'Kopiert',
+    failed: 'Deine Reaktion ist nicht angekommen. Bitte versuch es noch einmal.',
+  },
+
   /** The phone-share card in the thread (docs/DESIGN.md §6). */
   phoneCard: {
     label: 'Telefonnummer',

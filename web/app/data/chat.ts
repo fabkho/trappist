@@ -56,6 +56,18 @@ export type Message = {
   media: MessageMedia | null
 }
 
+/**
+ * The six reactions a member can put on a message (owner's decision, test round 2), in the
+ * bar's order. One per member and message; the database holds the same set.
+ */
+export const REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '📚'] as const
+export type ReactionEmoji = (typeof REACTIONS)[number]
+export const isReaction = (value: unknown): value is ReactionEmoji =>
+  typeof value === 'string' && (REACTIONS as readonly string[]).includes(value)
+
+/** One member's reaction on one message. */
+export type Reaction = { messageId: string; accountId: string; emoji: ReactionEmoji }
+
 /** A page of a conversation, newest first. `hasMore`: there are older ones (page again with `before`). */
 export type MessagePage = { messages: Message[]; hasMore: boolean }
 
@@ -77,7 +89,7 @@ export type ConversationInfo = {
   conversationId: string
   memberId: string | null
   name: string
-  /** Public URL of her photo, versioned; null → `initialsAvatar(memberId, name)` (or a neutral one when departed). */
+  /** Public URL of her photo, versioned; null → `initialsAvatar(name)` (or a neutral one when departed). */
   avatarUrl: string | null
   departed: boolean
   /** She is the host (Gastgeberin): a small label in the chat's head. */
@@ -392,6 +404,42 @@ export function createChat(client: SupabaseClient) {
     /** Sends a text. Resolves to the stored row (the same one again for a retried `clientId`). */
     send(conversationId: string, body: string, clientId: string): Promise<Loaded<Message>> {
       return single('send_message', { p_conversation: conversationId, p_body: body, p_client_id: clientId })
+    },
+
+    /**
+     * Every reaction in the conversation (both members'; the database shows
+     * them only to its two members). Read with the thread and again after a gap
+     * in the live channel.
+     */
+    async reactions(conversationId: string): Promise<Loaded<Reaction[]>> {
+      const { data, error } = await client
+        .from('message_reactions')
+        .select('message_id, account_id, emoji, messages!inner(conversation_id)')
+        .eq('messages.conversation_id', conversationId)
+      if (error) {
+        if (error.code === '22P02') return failed(translateChatError('message_conversation_unavailable'))
+        return failed(translateChatError(error.message))
+      }
+      const rows = (data ?? []) as Array<{ message_id: string; account_id: string; emoji: string }>
+      return loaded(
+        rows.filter((r) => isReaction(r.emoji)).map((r) => ({ messageId: r.message_id, accountId: r.account_id, emoji: r.emoji as ReactionEmoji })),
+      )
+    },
+
+    /**
+     * Her reaction on a message: `emoji` puts it there (replacing hers, if she
+     * had one), null takes hers back. Refused (not her conversation, blocked,
+     * banned, a member who left, a system line) as the database's sentence.
+     */
+    async react(messageId: string, accountId: string, emoji: ReactionEmoji | null): Promise<Loaded<null>> {
+      const { error } =
+        emoji === null
+          ? await client.from('message_reactions').delete().eq('message_id', messageId).eq('account_id', accountId)
+          : await client
+              .from('message_reactions')
+              .upsert({ message_id: messageId, account_id: accountId, emoji }, { onConflict: 'message_id,account_id' })
+      if (error) return failed(translateChatError(error.message))
+      return loaded(null)
     },
 
     /**

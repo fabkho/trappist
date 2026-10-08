@@ -233,3 +233,47 @@ describe('sharing a phone number', () => {
     })
   })
 })
+
+describe('reactions', () => {
+  let ida: Member
+  let berit: Member
+  let carla: Member
+  let conversation: string
+  let message: string
+
+  beforeAll(async () => {
+    ida = await signUpMember('Ida Reagiert')
+    berit = await signUpMember('Berit Reagiert')
+    carla = await signUpMember('Carla Reagiert')
+    for (const m of [ida, berit, carla]) await completeMember(m)
+    conversation = await connectMembers(ida, berit)
+    message = (await createChat(ida.client).send(conversation, 'Middlemarch!', newClientId())).data!.id
+  })
+
+  it('puts one of six on a message, replaces it, and takes it back', async () => {
+    const hers = createChat(berit.client)
+    expect((await hers.react(message, berit.id, '📚')).error).toBeNull()
+    expect((await hers.react(message, berit.id, '❤️')).error).toBeNull()
+    expect((await createChat(ida.client).react(message, ida.id, '❤️')).error).toBeNull()
+    // Both read both; one row each.
+    for (const m of [ida, berit]) {
+      const seen = await createChat(m.client).reactions(conversation)
+      expect(seen.data).toEqual(
+        expect.arrayContaining([
+          { messageId: message, accountId: berit.id, emoji: '❤️' },
+          { messageId: message, accountId: ida.id, emoji: '❤️' },
+        ]),
+      )
+      expect(seen.data).toHaveLength(2)
+    }
+    expect((await hers.react(message, berit.id, null)).error).toBeNull()
+    expect((await hers.reactions(conversation)).data).toEqual([{ messageId: message, accountId: ida.id, emoji: '❤️' }])
+  })
+
+  it('is closed to a third member, and to anybody in her name', async () => {
+    const stranger = createChat(carla.client)
+    expect((await stranger.reactions(conversation)).data).toEqual([])
+    expect((await stranger.react(message, carla.id, '🔥')).error).not.toBeNull()
+    expect((await createChat(berit.client).react(message, ida.id, '😢')).error).not.toBeNull()
+  })
+})
