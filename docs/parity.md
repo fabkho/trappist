@@ -1014,6 +1014,9 @@ session ends, the profile store is emptied → `/sign-in`. Signed out anywhere e
 (expired token, another tab) → `/sign-in` as well.
 At the foot, alone, in `error` (docs/DESIGN.md §6): a group of one row "Konto löschen" (trash, chevron), under it
 "Dein Profil und alles, was dazugehört, wird endgültig gelöscht." → `/profil/konto-loeschen`.
+Under that, centred, one quiet 44-high line (`caption`, `inkFaint`, mono figures): "Version 1.2.0 · **Was ist neu**" ("Was ist neu"
+in `accentInk`; the version is `version.txt`'s, embedded at build time) → the **Was ist neu** sheet (below). No line when the build has
+no version (a checkout without `version.txt`).
 IDs: `settings.back`, `settings.title`, `settings.notifications` (`data-status` = `idle` | `loading` | `ready` | `error`), `settings.push`
 (`data-state` = `loading` | `install` | `unsupported` | `off` | `blocked` | `on`), `settings.pushLine`, `settings.pushHow`,
 `settings.pushEnable` ("An" of the radio), `settings.pushDisable` ("Aus"), `settings.pushChoice` (the radio), `settings.pushError`,
@@ -1022,12 +1025,35 @@ IDs: `settings.back`, `settings.title`, `settings.notifications` (`data-status` 
 `settings.inSuggestions` (the switch row), `settings.inSuggestionsError`, `settings.inSuggestionsNote`, `settings.visibility` (the group),
 `settings.visible` (the switch), `settings.visibleError`, `settings.visibleNote`, `settings.email`, `settings.editProfile`,
 `settings.blocked`, `settings.export`, `settings.exportLine`, `settings.privacy`, `settings.terms`,
-`settings.imprint`, `settings.signOut`, `settings.deleteAccount`
-Flow: `web/e2e/settings.spec.ts` (switches persist, „In Vorschlägen erscheinen“ too, the export file), `web/e2e/hidden.spec.ts` (an admin hides and
+`settings.imprint`, `settings.signOut`, `settings.deleteAccount`, `settings.whatsNew` (the version line)
+Flow: `web/e2e/settings.spec.ts` (switches persist, „In Vorschlägen erscheinen“ too, the version line and its sheet, the export file), `web/e2e/hidden.spec.ts` (an admin hides and
 shows herself, it persists across a reload, a member's map and sheet follow), `web/e2e/shell.spec.ts` (sign-out),
 `web/e2e/push.spec.ts` (on this device and off again); a refused switch (notifications, Sichtbarkeit, Vorschläge):
 `web/tests/settings-store.test.ts`; no switch for a member: `web/tests/hidden.test.ts`; the device row in every state, sign-out deletes the subscription:
 `web/tests/push.test.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Was ist neu  (web: `components/shell/ShellWhatsNewSheet.vue`, `composables/useWhatsNew.ts`, `utils/whatsNew.ts`, `content/whats-new/`, `copy/settings.ts` → `whatsNew`)
+Purpose: tell the ~50 members what changed after an update, in German and without technical words. Ported from Libellus'
+What's new (`useWhatsNew`, `WhatsNewSheet`), with one difference: Libellus builds its notes from `CHANGELOG.md`; here
+`CHANGELOG.md` (release-please, developer English with commit hashes) stays out and the notes are **written by hand**,
+one file per release with member-facing changes: `web/app/content/whats-new/<version>.md` (front block `date: YYYY-MM-DD`, then
+five to seven `- ` bullets, "du"). README, "Releases" says that every such release gets one, written before the release pull
+request is merged.
+Build: `nuxt.config.ts` reads `version.txt` and the note files and puts `{ version, notes }` into `appConfig.release`: the note of
+exactly that version, else the newest older one (a patch release with only fixes), else none. A note for a version not released yet is ignored.
+Sheet (`UiSheet`, `testid` `whatsNew`, no Cancel): grabber, title "Was ist neu", "Fertig" at the right (the action; swipe down, scrim,
+Escape and the system Back close it too); body: a mono caption "Version 1.2.0 · 8. Oktober 2026" (the version and day of the *note*
+shown), then the bullets, each with a small `accent` dot. No note at all: "Zu dieser Version gibt es noch keine Neuigkeiten."
+It is part of the tabs layout (one sheet for the whole app); never on the sign-in screens or the wizard.
+Opening: (1) from Einstellungen' version line, any time; (2) **by itself, once per device, after an update**: the tabs layout asks at start,
+local storage `bookretreats.whatsNew` holds the last version this device has seen. Never seen one (first start, or before this feature): the
+current version is stored and nothing opens. Seen an older version: the version is stored, and the sheet opens **only when there is a note for exactly
+the current version** (an update without a note, such as a fix release, stays quiet). Seen the same or a newer version (a rollback): nothing,
+the stored number stays. Storage blocked: nothing, never on every start.
+IDs: `whatsNew` (the sheet), `whatsNew.action` ("Fertig"), `whatsNew.notes`, `whatsNew.version`, `whatsNew.item`, `whatsNew.none`, `settings.whatsNew`.
+Rules: `web/tests/whats-new.test.ts` (which note a build embeds, when a device opens it, the note files are for members), one step in
+`web/e2e/settings.spec.ts`.
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Push-Benachrichtigungen  (web: `public/push-sw.js`, `plugins/push.client.ts`, `stores/push.ts`, `data/push.ts`; server: `supabase/functions/push/`)
