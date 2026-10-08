@@ -85,11 +85,12 @@ function typed(title: string, how: ChosenHow) {
   void addToShelf({ title, author: null, coverSource: null }, how)
 }
 
-// The theme switch: on is Blau, off is Papier (stores/theme.ts keeps it on this device).
+// The theme switch: on is Papier, off is Blau, the default (stores/theme.ts keeps it on
+// this device).
 const theme = useThemeStore()
-const blau = computed({
-  get: () => theme.theme === 'blau',
-  set: (on: boolean) => theme.set(on ? 'blau' : 'papier'),
+const papier = computed({
+  get: () => theme.theme === 'papier',
+  set: (on: boolean) => theme.set(on ? 'papier' : 'blau'),
 })
 </script>
 
@@ -184,7 +185,8 @@ const blau = computed({
         />
 
         <!-- The account at the end, as Libellus keeps it: Bearbeiten, Einstellungen, and the theme as
-             Libellus' Dark mode row: Papier (Libellus' light) or Blau (Bookretreats' own colours).
+             Libellus' Dark mode row, only the other way round: Blau (Bookretreats' own
+             colours) is what she sees, the switch turns Papier, Libellus' light room, on.
              Only colours change, never the layout (utils/theme.ts). -->
         <section aria-labelledby="profile-account">
           <div class="flex h-(--size-touch) items-center">
@@ -193,7 +195,7 @@ const blau = computed({
           <UiRowGroup>
             <UiRow v-if="p.isComplete" to="/profil/bearbeiten" icon="pencil" :label="shell.profile.edit" chevron data-testid="profile.edit" />
             <UiRow to="/profil/einstellungen" icon="gear" :label="shell.profile.settings" chevron data-testid="profile.settings" />
-            <UiSwitchRow v-model="blau" icon="drop" :label="shell.profile.themeBlau" testid="profile.theme" />
+            <UiSwitchRow v-model="papier" icon="drop" :label="shell.profile.themePapier" testid="profile.theme" />
           </UiRowGroup>
         </section>
       </div>

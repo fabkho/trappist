@@ -51,8 +51,8 @@ export default defineNuxtConfig({
         // viewport-fit=cover so the installed app can draw under the notch;
         // screens pad with env(safe-area-inset-*).
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-        // Papier's surface in the static HTML; the theme plugin follows the chosen theme.
-        { name: 'theme-color', content: surface.papier },
+        // Blau's surface in the static HTML (the default theme); the theme plugin follows her choice.
+        { name: 'theme-color', content: surface.blau },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
         // The label under the icon on an iPhone's home screen.
@@ -152,9 +152,9 @@ export default defineNuxtConfig({
       scope: '/',
       display: 'standalone',
       orientation: 'portrait',
-      // The splash and the title bar of the installed app: the default theme's surface.
-      background_color: surface.papier,
-      theme_color: surface.papier,
+      // The splash and the title bar of the installed app: the default theme's (Blau) surface.
+      background_color: surface.blau,
+      theme_color: surface.blau,
       icons: [
         { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
         { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

@@ -28,7 +28,7 @@ the feeling from the bookretreats fair flyer: the sparkle ✦, the bow, the seri
 5. **Floating chrome over the content.** The tab bar is a small glass capsule; round buttons are
    glass; sheets rise over a scrim and the page under them stays where it is. Glass is for floating
    chrome only.
-6. **Two rooms, one design.** **Papier** (the default) and **Blau** are the same screens with two
+6. **Two rooms, one design.** **Blau** (the default) and **Papier** are the same screens with two
    sets of colour values. Nothing is designed for one theme only, and a component never asks which
    one is on.
 7. **The flyer's hand, used sparingly.** The sparkle ✦, the bow, the italic serif name. Each has one
@@ -55,11 +55,12 @@ a missing value becomes a token.
 
 ### Themes
 
-- **Papier** is Libellus' light room and the default: warm paper, near-black ink, the lamp amber.
-- **Blau** is Bookretreats' own palette: cool paper, navy ink, the bow's periwinkle.
+- **Blau** is Bookretreats' own palette and the default: cool paper, navy ink, the bow's periwinkle.
+- **Papier** is Libellus' light room, the one the switch turns on: warm paper, near-black ink, the
+  lamp amber.
 - Only colours change between them, never layout. The chosen theme is the attribute
-  `html[data-theme]`; the generated CSS holds one block per theme (`[data-theme='blau']`), the
-  default sits on `:root`.
+  `html[data-theme]`; the generated CSS holds one block per theme (`[data-theme='papier']`), the
+  default (Blau) sits on `:root`.
 - The choice is a setting of the device (`bookretreats.theme` in local storage, never in Supabase),
   made in Einstellungen, applied before the first paint, and kept when the member signs out
   (`utils/theme.ts`, framework-free, `tests/theme.test.ts`). The browser chrome and the installed
