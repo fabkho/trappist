@@ -29,10 +29,10 @@ import { useSafetyStore } from '~/stores/safety'
 // * The composer is the palette's query row: a glass capsule floating at the
 //   bottom (ChatComposer), with Foto, GIF and Nummer teilen floating above it,
 //   staying while she types.
-// * Bubbles in Libellus' manner: hers the quiet fill, mine ink with on-ink
-//   type. `ChatMessage` keeps all its logic and wears that through the
-//   thread's scoped CSS below, so retries, pictures, the phone card and the
-//   read mark stay as they are.
+// * Bubbles (docs/DESIGN.md §6): hers a raised paper card, mine ink with on-ink
+//   type, the small corner only on the last message of a run (`ChatMessage`
+//   `endsRun`, decided here by `follows`). The marks under them are set in the
+//   thread's scoped CSS below.
 //
 // The keyboard (iOS): the screen is fixed to the *visual* viewport, so when the
 // keyboard comes up the screen is as tall as what is left above it, the
@@ -536,6 +536,7 @@ const profileLabel = computed(() =>
               :read="row.key === store.readKey"
               :fresh="store.fresh.has(row.key)"
               :signed="!follows(index)"
+              :ends-run="!follows(index + 1)"
               :can-react="canReact"
               :reacting="reactingKey === row.key"
               :placement="placement"
@@ -717,41 +718,9 @@ const profileLabel = computed(() =>
   color: var(--color-accent-ink);
 }
 
-/* ------------------------------------------- bubbles, in Libellus' manner */
+/* ------------------------------------------------------ the marks under a message */
 
-/* Libellus has no chat: `ChatMessage` keeps every bit of its logic and only
-   puts on Libellus' skin here — hers the quiet fill, mine ink with on-ink type,
-   both at the soft radius with a short corner on the speaker's side; a picture
-   in the same frame. */
-.thread :deep([data-testid='chat.bubble']) {
-  border-radius: var(--radius-lg);
-  padding: var(--spacing-sm) var(--spacing-inset);
-  font-family: var(--font-sans);
-  font-size: var(--text-body);
-  line-height: var(--text-body--line-height);
-  letter-spacing: var(--text-body--letter-spacing);
-}
-.thread :deep([data-mine='true'] [data-testid='chat.bubble']) {
-  border-bottom-right-radius: var(--spacing-sm);
-  background: var(--color-ink);
-  color: var(--color-on-ink);
-}
-.thread :deep([data-testid='chat.message']:not([data-mine]) [data-testid='chat.bubble']) {
-  border-bottom-left-radius: var(--spacing-sm);
-  background: var(--color-fill-strong);
-  color: var(--color-ink);
-}
-.thread :deep([data-testid='chat.media']),
-.thread :deep([data-testid='chat.mediaRemoved']) {
-  border-radius: var(--radius-md);
-  background: var(--color-fill);
-}
-.thread :deep([data-mine='true'] [data-testid='chat.media']) {
-  border-bottom-right-radius: var(--spacing-sm);
-}
-.thread :deep([data-testid='chat.message']:not([data-mine]) [data-testid='chat.media']) {
-  border-bottom-left-radius: var(--spacing-sm);
-}
+/* The bubbles themselves (hers a raised paper card, mine ink) are `ChatMessage`'s own. */
 /* The marks under a bubble (time, "Gelesen", "Wird gesendet …") are mono, as every figure is. */
 .thread :deep([data-testid='chat.time']),
 .thread :deep([data-testid='chat.read']),
