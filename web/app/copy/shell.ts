@@ -1,4 +1,3 @@
-import { GENRE_LABELS } from './genres'
 /**
  * The tab shell's sentences: tab bar, the locked Karte and Friends, the
  * placeholders and Mein Profil (Einstellungen: `copy/settings.ts`). German, "du" (docs/DESIGN.md §9).
@@ -91,8 +90,6 @@ export const shell = {
     },
     screens: 'Serien & Filme',
   },
-
-  genres: GENRE_LABELS,
 } as const
 
 /** "a", "a und b", "a, b und c". */

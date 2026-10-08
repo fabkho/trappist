@@ -3,7 +3,7 @@ import { createProfile, resumeStep, stepIsFilled, type Genre, type Profile } fro
 import { completeMember, FREIBURG, signUpMember, type Member } from './support/member'
 import { tinyJpeg, JPEG_MAGIC } from './support/photo'
 import { createInviteCode, createWeekend, inviteCodeUses, sql } from './support/stack'
-import { DRINKS, HOBBIES, NO_HANDLES, NO_MORE } from '@/data/more'
+import { NO_HANDLES, NO_MORE } from '@/data/more'
 
 /** Great-circle distance in km: how far the pin moved, as a map would show it. */
 function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -556,15 +556,5 @@ describe('Mehr über dich', () => {
     const p = await own(profile)
     expect(p.more).toEqual(NO_MORE)
     expect(p.handles).toEqual(NO_HANDLES)
-  })
-
-  it('knows the same drinks and hobbies as the database', async () => {
-    const [row] = await sql<{ drinks: string; hobbies: string }>(
-      `select pg_get_constraintdef((select oid from pg_constraint where conname = 'profiles_drinks_known')) as drinks,
-              pg_get_constraintdef((select oid from pg_constraint where conname = 'profiles_hobbies_known')) as hobbies`,
-    )
-    const keys = (def: string) => [...def.matchAll(/'([a-z-]+)'::text/g)].map((m) => m[1]).sort()
-    expect(keys(row!.drinks)).toEqual([...DRINKS].sort())
-    expect(keys(row!.hobbies)).toEqual([...HOBBIES].sort())
   })
 })

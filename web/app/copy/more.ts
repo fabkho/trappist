@@ -1,10 +1,12 @@
-import type { Drink, Hobby, MoreAboutMe, ReadingLanguage } from '~/data/more'
+import type { MoreAboutMe, ReadingLanguage } from '~/data/more'
+import { namesOf } from './options'
 
 /**
  * "Mehr über dich" as every screen says it (SPEC.md §4.2): the wizard step,
  * Profil bearbeiten, her profile, the member sheet and the Orga's member page.
- * The keys are the data layer's (`app/data/more.ts`); the labels are typed
- * against them, so a key without a label does not build.
+ * The reading languages' keys are the data layer's (`app/data/more.ts`), their
+ * labels typed against them; drinks and hobbies are the Orga's lists
+ * (`app/data/options.ts`), their labels in the database.
  */
 export const READING_LANGUAGE_LABELS = {
   de: 'Deutsch',
@@ -12,39 +14,13 @@ export const READING_LANGUAGE_LABELS = {
   mixed: 'Gemischt',
 } as const satisfies Record<ReadingLanguage, string>
 
-export const DRINK_LABELS = {
-  kaffee: 'Kaffee',
-  matcha: 'Matcha',
-  tee: 'Tee',
-  'red-bull': 'Red Bull',
-  andere: 'Andere',
-} as const satisfies Record<Drink, string>
-
-export const HOBBY_LABELS = {
-  laufen: 'Laufen',
-  yoga: 'Yoga',
-  wandern: 'Wandern',
-  radfahren: 'Radfahren',
-  schwimmen: 'Schwimmen',
-  kochen: 'Kochen',
-  backen: 'Backen',
-  reisen: 'Reisen',
-  handarbeit: 'Handarbeit',
-  musik: 'Musik',
-  fotografie: 'Fotografie',
-  garten: 'Garten',
-  malen: 'Malen',
-  tanzen: 'Tanzen',
-  andere: 'Andere',
-} as const satisfies Record<Hobby, string>
-
-/** Chosen keys as they read, "andere" as her own word. */
+/** Chosen keys as they read, "andere" as her own word (the labels: `app/copy/options.ts`). */
 export function drinkNames(m: Pick<MoreAboutMe, 'drinks' | 'drinkOther'>): string[] {
-  return m.drinks.map((key) => (key === 'andere' && m.drinkOther ? m.drinkOther : DRINK_LABELS[key]))
+  return namesOf('drink', m.drinks, m.drinkOther)
 }
 
 export function hobbyNames(m: Pick<MoreAboutMe, 'hobbies' | 'hobbyOther'>): string[] {
-  return m.hobbies.map((key) => (key === 'andere' && m.hobbyOther ? m.hobbyOther : HOBBY_LABELS[key]))
+  return namesOf('hobby', m.hobbies, m.hobbyOther)
 }
 
 export const moreCopy = {

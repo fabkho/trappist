@@ -339,7 +339,7 @@ describe('the Orga', () => {
     for (const key of ADMIN_ERROR_KEYS) {
       expect(translateAdminError(key)).not.toBe('Da ist etwas schiefgegangen. Bitte versuch es noch einmal.')
     }
-    expect(LOG_ACTIONS).toHaveLength(13)
+    expect(LOG_ACTIONS).toHaveLength(18)
   })
 })
 

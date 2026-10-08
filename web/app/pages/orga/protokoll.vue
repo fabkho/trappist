@@ -11,7 +11,7 @@ import { useOrgaStore } from '~/stores/orga'
 // writes every line (weekends, codes, bans, reports); reading is not logged and
 // nothing a member wrote is ever in it. 50 lines a page, "Ältere laden" for the
 // page before. A ban, an unban, a weekend change and a closed report lead to the
-// member or the report: the whole line is the link.
+// member or the report, a change in Profil-Auswahl to its list: the whole line is the link.
 definePageMeta({ layout: 'tabs' })
 useHead({ title: orga.log.title })
 
@@ -59,6 +59,11 @@ const reason = (e: LogEntry) =>
   e.action === 'member_banned' && typeof e.detail.reason === 'string' && e.detail.reason ? orga.log.reason(e.detail.reason) : null
 
 function linkOf(e: LogEntry): string | undefined {
+  // Profil-Auswahl: to the list the line is about.
+  if (e.action.startsWith('option')) {
+    const kind = typeof e.detail.kind === 'string' ? e.detail.kind : 'genre'
+    return `/orga/auswahl?liste=${kind}`
+  }
   if (!e.targetId) return undefined
   if (e.action === 'member_banned' || e.action === 'member_unbanned') return `/orga/mitglieder/${e.targetId}`
   if (e.action === 'profile_hidden' || e.action === 'profile_shown') return `/orga/mitglieder/${e.targetId}`

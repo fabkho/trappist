@@ -10,6 +10,10 @@ import type { LogAction, MemberFilter } from '~/data/admin'
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
 
+/** A Protokoll line's list, from its detail (`kind`): "den Genres" (or, `the`: "die Genres"). */
+const optionList = (d: Record<string, unknown>, the: 'den' | 'die' = 'den') =>
+  `${the} ${d.kind === 'drink' ? 'Drinks' : d.kind === 'hobby' ? 'Hobbys' : 'Genres'}`
+
 export const orga = {
   tab: 'Orga',
   /** The tab's name while a report is open. */
@@ -245,6 +249,13 @@ export const orga = {
         `hat ${t} zu „${typeof d.weekend_title === 'string' ? d.weekend_title : 'einem Wochenende'}“ hinzugefügt`,
       member_weekend_removed: (t: string, d: Record<string, unknown>) =>
         `hat ${t} aus „${typeof d.weekend_title === 'string' ? d.weekend_title : 'einem Wochenende'}“ entfernt`,
+      // Profil-Auswahl: the option's label as it was; the list from the detail's kind.
+      option_added: (t: string, d: Record<string, unknown>) => `hat „${t}“ zu ${optionList(d)} hinzugefügt`,
+      option_renamed: (t: string, d: Record<string, unknown>) =>
+        typeof d.from === 'string' ? `hat „${d.from}“ in „${t}“ umbenannt` : `hat „${t}“ umbenannt`,
+      options_reordered: (_t: string, d: Record<string, unknown>) => `hat ${optionList(d, 'die')} neu geordnet`,
+      option_retired: (t: string, d: Record<string, unknown>) => `hat „${t}“ aus ${optionList(d)} entfernt`,
+      option_restored: (t: string, d: Record<string, unknown>) => `hat „${t}“ wieder in ${optionList(d)} aufgenommen`,
     } satisfies Record<LogAction, (target: string, detail: Record<string, unknown>) => string>,
     reason: (r: string) => `Grund: ${r}`,
     unknownTarget: 'ein gelöschtes Mitglied',

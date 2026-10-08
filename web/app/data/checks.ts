@@ -6,7 +6,6 @@ import {
   birthDateInRange,
   explainProfileError,
   GENRE_OTHER_MAX,
-  GENRES,
   GENRES_MAX,
   NAME_MAX,
   NAME_MIN,
@@ -60,9 +59,8 @@ export function checkAbout(
 
 export function checkGenres(genres: readonly string[], other: string | null): Problems {
   const problems: Problems = {}
-  if (genres.some((key) => !(GENRES as readonly string[]).includes(key))) {
-    problems.genres = sentence('profiles_genres_known')
-  } else if (new Set(genres).size !== genres.length) {
+  // Whether a key is offered is the database's to say: the Orga's lists may have changed since.
+  if (new Set(genres).size !== genres.length) {
     problems.genres = sentence('profiles_genres_distinct')
   } else if (genres.length > GENRES_MAX) {
     problems.genres = sentence('profiles_genres_count')

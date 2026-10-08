@@ -1,4 +1,5 @@
 import { ACCOUNT_BANNED } from '~/data/auth'
+import { useOptionsStore } from '~/stores/options'
 import { useOrgaStore } from '~/stores/orga'
 import { useProfileStore } from '~/stores/profile'
 import { useSessionStore } from '~/stores/session'
@@ -59,7 +60,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
     // lock her out: Karte shows the error with a retry.
     const profile = useProfileStore()
     const orga = useOrgaStore()
-    await Promise.all([profile.ensureLoaded(), orga.ensureRole()])
+    // The genres, drinks and hobbies (the Orga's lists) with their labels: at once from the
+    // device when it has them, read fresh behind; the first time, waited for with the profile.
+    await Promise.all([profile.ensureLoaded(), orga.ensureRole(), useOptionsStore().ensureLoaded()])
 
     if (profile.error === ACCOUNT_BANNED) {
       await session.signOut()

@@ -247,6 +247,11 @@ export const LOG_ACTIONS = [
   'profile_shown',
   'member_weekend_added',
   'member_weekend_removed',
+  'option_added',
+  'option_renamed',
+  'options_reordered',
+  'option_retired',
+  'option_restored',
 ] as const
 export type LogAction = (typeof LOG_ACTIONS)[number]
 
