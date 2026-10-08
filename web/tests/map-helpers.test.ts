@@ -83,6 +83,16 @@ describe('clusterPoints', () => {
     expect(groups.map((g) => g.key).sort()).toEqual(['c', 'c:a,b'])
   })
 
+  it('folds her own face like any other: it joins the group it overlaps, and stays alone where nothing does', () => {
+    const near1 = clusterPoints([near('me', 0, 0, 8), near('a', 30, 0, 8), near('far', 400, 0, 8)], 8)
+    expect(near1.map((g) => g.key).sort()).toEqual(['c:a,me', 'far'])
+    expect(near1.find((g) => g.ids.includes('me'))!.ids).toEqual(['a', 'me'])
+    // Nobody close: her face is a group of one, drawn as her own pin.
+    expect(clusterPoints([near('me', 0, 0, 8), near('far', 400, 0, 8)], 8).find((g) => g.ids.includes('me'))!.key).toBe('me')
+    // Deepest zoom: nothing folds, her face included.
+    expect(clusterPoints([near('me', 0, 0, 13), near('a', 1, 0, 13)], 13, 0)).toHaveLength(2)
+  })
+
   it('folds nothing with radius 0, the deepest zoom', () => {
     expect(clusterPoints([near('a', 0, 0, 13), near('b', 1, 0, 13)], 13, 0)).toHaveLength(2)
   })
