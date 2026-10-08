@@ -1,4 +1,4 @@
-import { orga } from '../../../copy/orga'
+import { orga } from '../../copy/orga'
 
 /**
  * How the Orga screens write dates and names. Device-local time, German. An ISO

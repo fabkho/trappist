@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { firstName, relDay } from '~/components/orga/core/format'
+import { firstName, relDay } from '~/components/orga/format'
 import { orga } from '~/copy/orga'
 import type { AdminReport } from '~/data/admin'
 import { REPORT_REASON_LABELS } from '~/data/safety'
@@ -51,8 +51,8 @@ const empty = computed(() => (segment.value === 'open' ? orga.reports.emptyOpen 
 
 <template>
   <div data-testid="orgaReports.screen" :data-status="store.reportsStatus" :data-segment="segment">
-    <OrgaCoreScreen :title="orga.reports.title" back-to="/orga" :back-label="orga.back">
-      <OrgaCoreSegments v-model="segment" :options="options" :label="orga.reports.segmentsLabel" testid="orgaReports.segment" />
+    <OrgaScreen :title="orga.reports.title" back-to="/orga" :back-label="orga.back">
+      <OrgaSegments v-model="segment" :options="options" :label="orga.reports.segmentsLabel" testid="orgaReports.segment" />
 
       <div v-if="about" class="flex items-center gap-sm" data-testid="orgaReports.about">
         <p class="min-w-0 flex-1 truncate text-caption text-ink-muted">{{ orga.reports.about(aboutName ?? '') }}</p>
@@ -61,7 +61,7 @@ const empty = computed(() => (segment.value === 'open' ? orga.reports.emptyOpen 
         </UiButton>
       </div>
 
-      <OrgaCoreState
+      <OrgaState
         v-if="store.reportsStatus !== 'ready' && !store.reports.length"
         :status="store.reportsStatus"
         :error="store.reportsError"
@@ -74,8 +74,8 @@ const empty = computed(() => (segment.value === 'open' ? orga.reports.emptyOpen 
         <p class="text-caption text-balance text-ink-muted">{{ empty.text }}</p>
       </div>
 
-      <OrgaCoreGroup v-else :note="orga.reports.privacy" data-testid="orgaReports.list">
-        <OrgaCoreRow
+      <OrgaGroup v-else :note="orga.reports.privacy" data-testid="orgaReports.list">
+        <OrgaRow
           v-for="r in shown"
           :key="r.id"
           :to="`/orga/meldungen/${r.id}`"
@@ -91,8 +91,8 @@ const empty = computed(() => (segment.value === 'open' ? orga.reports.emptyOpen 
           <template #trail>
             <span class="figures shrink-0 text-meta text-ink-faint" data-testid="orgaReports.when">{{ relDay(r.createdAt, now) }}</span>
           </template>
-        </OrgaCoreRow>
-      </OrgaCoreGroup>
-    </OrgaCoreScreen>
+        </OrgaRow>
+      </OrgaGroup>
+    </OrgaScreen>
   </div>
 </template>

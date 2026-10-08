@@ -135,12 +135,12 @@ watch(kind, () => {
 
 <template>
   <div data-testid="options.screen" :data-status="store.adminStatus">
-    <OrgaCoreScreen :title="copy.title" back-to="/orga" :back-label="orga.back">
+    <OrgaScreen :title="copy.title" back-to="/orga" :back-label="orga.back">
       <template #lead>
         <p class="mt-sm text-body text-ink-muted">{{ copy.lead }}</p>
       </template>
 
-      <OrgaCoreState
+      <OrgaState
         v-if="store.adminStatus !== 'ready'"
         :status="store.adminStatus"
         :error="store.adminError"
@@ -150,16 +150,16 @@ watch(kind, () => {
       />
 
       <template v-else>
-        <OrgaCoreSegments v-model="kind" :options="kinds" :label="copy.kindsLabel" testid="options.kind" />
+        <OrgaSegments v-model="kind" :options="kinds" :label="copy.kindsLabel" testid="options.kind" />
 
         <ErrorBanner v-if="store.moveError || restoreError" data-testid="options.error">
           {{ store.moveError || restoreError }}
         </ErrorBanner>
 
-        <OrgaCoreGroup :label="copy.offered" :count="offered.length" data-testid="options.offered">
+        <OrgaGroup :label="copy.offered" :count="offered.length" data-testid="options.offered">
           <!-- The label is the row's button, stretched over the whole row (no button in a button);
                ↑ and ↓ stand above it. -->
-          <OrgaCoreRow
+          <OrgaRow
             v-for="(option, i) in offered"
             :key="option.id"
             class="relative"
@@ -200,16 +200,16 @@ watch(kind, () => {
                 </button>
               </span>
             </template>
-          </OrgaCoreRow>
-          <OrgaCoreRow :title="copy.other" :sub="copy.otherNote" muted data-testid="options.other" />
-          <OrgaCoreRow button :chevron="false" data-testid="options.add" @click="openAdd">
+          </OrgaRow>
+          <OrgaRow :title="copy.other" :sub="copy.otherNote" muted data-testid="options.other" />
+          <OrgaRow button :chevron="false" data-testid="options.add" @click="openAdd">
             <template #lead><span class="text-ink"><UiIcon name="plus" :size="18" /></span></template>
             <span class="block text-body text-ink">{{ copy.add[kind] }}</span>
-          </OrgaCoreRow>
-        </OrgaCoreGroup>
+          </OrgaRow>
+        </OrgaGroup>
 
-        <OrgaCoreGroup v-if="retired.length" :label="copy.retired" :count="retired.length" :note="copy.retiredNote" data-testid="options.retiredGroup">
-          <OrgaCoreRow
+        <OrgaGroup v-if="retired.length" :label="copy.retired" :count="retired.length" :note="copy.retiredNote" data-testid="options.retiredGroup">
+          <OrgaRow
             v-for="option in retired"
             :key="option.id"
             button
@@ -224,10 +224,10 @@ watch(kind, () => {
             <template #trail>
               <span class="shrink-0 text-footnote text-accent-ink" aria-hidden="true">{{ copy.restore }}</span>
             </template>
-          </OrgaCoreRow>
-        </OrgaCoreGroup>
+          </OrgaRow>
+        </OrgaGroup>
       </template>
-    </OrgaCoreScreen>
+    </OrgaScreen>
 
     <UiSheet
       v-model:open="adding"

@@ -25,8 +25,8 @@ const rowLabel = (i: Invite) =>
 
 <template>
   <div data-testid="invites.screen" :data-status="store.invitesStatus">
-    <OrgaCoreScreen :title="copy.invites.title" back-to="/orga" :back-label="copy.back">
-      <OrgaCoreState
+    <OrgaScreen :title="copy.invites.title" back-to="/orga" :back-label="copy.back">
+      <OrgaState
         v-if="store.invitesStatus !== 'ready'"
         :status="store.invitesStatus"
         :error="store.invitesError ?? copy.loadFailed"
@@ -36,14 +36,14 @@ const rowLabel = (i: Invite) =>
 
       <template v-else>
         <template v-for="group in [{ key: 'active', list: active }, { key: 'ended', list: ended }]" :key="group.key">
-          <OrgaContentGroup
+          <OrgaGroup
             v-if="group.key === 'active' || group.list.length"
             :label="group.key === 'active' ? copy.invites.active : copy.invites.inactive"
             :count="group.list.length"
             :note="group.key === 'ended' ? copy.invites.inactiveNote : undefined"
             :data-testid="`invites.group.${group.key}`"
           >
-            <OrgaContentRow
+            <OrgaRow
               v-for="i in group.list"
               :key="i.id"
               :to="`/orga/einladungen/${i.id}`"
@@ -55,27 +55,29 @@ const rowLabel = (i: Invite) =>
               :data-state="i.state"
             >
               <template #lead><UiIcon name="ticket" :size="18" /></template>
-              <span class="figures tracking-(--text-eyebrow--letter-spacing)">{{ i.code }}</span>
+              <span class="block truncate text-body" :class="i.state === 'active' ? 'text-ink' : 'text-ink-muted'">
+                <span class="figures tracking-(--text-eyebrow--letter-spacing)">{{ i.code }}</span>
+              </span>
               <template #sub>{{ sub(i) }}</template>
               <template #trail>
-                <span class="flex flex-col items-end gap-xs whitespace-nowrap" aria-hidden="true">
-                  <OrgaContentBadge :tone="i.state === 'active' ? 'live' : 'ended'" data-testid="invites.rowState">
+                <span class="flex shrink-0 flex-col items-end gap-xs whitespace-nowrap" aria-hidden="true">
+                  <OrgaBadge :tone="i.state === 'active' ? 'accent' : 'quiet'" data-testid="invites.rowState">
                     {{ copy.invites.states[i.state] }}
-                  </OrgaContentBadge>
+                  </OrgaBadge>
                   <span class="flex items-center gap-xs">
-                    <span class="w-(--size-avatar)"><OrgaContentUsage :uses="i.uses" :max="i.maxUses" :done="i.state !== 'active'" /></span>
+                    <span class="w-(--size-avatar)"><OrgaUsage :uses="i.uses" :max="i.maxUses" :done="i.state !== 'active'" /></span>
                     <span class="figures text-meta text-ink-faint" data-testid="invites.rowUsage">{{ copy.invites.usageShort(i.uses, i.maxUses) }}</span>
                   </span>
                 </span>
               </template>
-            </OrgaContentRow>
-            <OrgaContentRow v-if="group.key === 'active'" to="/orga/einladungen/neu" :chevron="false" data-testid="invites.add">
+            </OrgaRow>
+            <OrgaRow v-if="group.key === 'active'" to="/orga/einladungen/neu" :chevron="false" data-testid="invites.add">
               <template #lead><span class="text-ink"><UiIcon name="plus" :size="18" /></span></template>
-              {{ copy.invites.add }}
-            </OrgaContentRow>
-          </OrgaContentGroup>
+              <span class="block truncate text-body text-ink">{{ copy.invites.add }}</span>
+            </OrgaRow>
+          </OrgaGroup>
         </template>
       </template>
-    </OrgaCoreScreen>
+    </OrgaScreen>
   </div>
 </template>

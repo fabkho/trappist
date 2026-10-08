@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { firstName, fmtDate } from '~/components/orga/core/format'
+import { firstName, fmtDate } from '~/components/orga/format'
 import { orga } from '~/copy/orga'
 import type { LogEntry } from '~/data/admin'
 import { useOrgaStore } from '~/stores/orga'
@@ -75,8 +75,8 @@ function linkOf(e: LogEntry): string | undefined {
 
 <template>
   <div data-testid="orgaLog.screen" :data-status="store.logStatus">
-    <OrgaCoreScreen :title="orga.log.title" back-to="/orga" :back-label="orga.back">
-      <OrgaCoreState
+    <OrgaScreen :title="orga.log.title" back-to="/orga" :back-label="orga.back">
+      <OrgaState
         v-if="store.logStatus !== 'ready' && !store.log.length"
         :status="store.logStatus"
         :error="store.logError"
@@ -131,6 +131,6 @@ function linkOf(e: LogEntry): string | undefined {
 
         <p class="text-caption text-ink-muted" data-testid="orgaLog.caption">{{ orga.log.caption }}</p>
       </template>
-    </OrgaCoreScreen>
+    </OrgaScreen>
   </div>
 </template>
