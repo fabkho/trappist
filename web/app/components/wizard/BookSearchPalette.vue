@@ -195,8 +195,9 @@ onBeforeUnmount(() => {
 
 // ------------------------------------------------------------- keyboard and drag
 
-// While the query has the keyboard the palette sits `sm` above it (Libellus' paletteLift).
-const keyboard = useKeyboardInset(() => open.value)
+// While the query has the keyboard the palette sits `sm` above it (Libellus' paletteLift), and the
+// page holds still behind it (`pin`: iOS would pan it to the query, useKeyboardInset.ts).
+const { inset: keyboard, room } = useKeyboardViewport(() => open.value, { pin: true })
 const lift = computed(() => {
   if (!keyboard.value || !palette.value) return 0
   const resting = Number.parseFloat(getComputedStyle(palette.value).bottom) || 0
@@ -205,8 +206,12 @@ const lift = computed(() => {
 })
 const { handlers, offset, dragging } = useSwipeDown(close)
 const paletteStyle = computed(() => ({
-  // As tall as the room between the status bar and the keyboard allows, its bottom on the keyboard.
-  maxHeight: `calc(100dvh - var(--safe-area-top) - var(--spacing-xxxl) - var(--float-bottom) - ${lift.value}px)`,
+  // As tall as the room between the status bar and the keyboard allows, its bottom on the keyboard;
+  // never taller than what the keyboard leaves in view (`room`), wherever the browser has panned to.
+  maxHeight:
+    room.value === null
+      ? `calc(100dvh - var(--safe-area-top) - var(--spacing-xxxl) - var(--float-bottom) - ${lift.value}px)`
+      : `min(calc(100dvh - var(--safe-area-top) - var(--spacing-xxxl) - var(--float-bottom) - ${lift.value}px), calc(${room.value}px - var(--safe-area-top) - var(--spacing-xxxl) - var(--spacing-sm)))`,
   transform: offset.value || lift.value ? `translateY(${offset.value - lift.value}px)` : undefined,
   transition: dragging.value ? 'none' : undefined,
 }))

@@ -639,9 +639,12 @@ offset of its strokes (optically centred). The thread keeps as much room under i
 composer is tall. Return sends on a desktop keyboard only (fine pointer that can hover; Shift+Return is a new line); on a
 phone Return is a new line and the button sends. Tapping send keeps the keyboard up. The unsent text stays per
 conversation for the session.
-Keyboard (iOS): the screen is laid on the visual viewport (`visualViewport` height and offset), so the composer sits
-right on the keyboard, the head stays at the top, and the thread keeps its newest message in view when the keyboard
-comes or goes. A native app does the same with its keyboard insets.
+Keyboard: the screen's bottom stands on the keyboard (iOS: the covered part of the window, `--keyboard-inset`;
+Android: the page itself shrinks, `interactive-widget=resizes-content`), so the composer sits right on the keyboard,
+the head stays at the top, and the thread keeps its newest message in view when the keyboard comes or goes. Only the
+keyboard moves the screen: the thread is the one thing that scrolls, the window never does (iOS's pan to the
+composer is stopped, the top bar and the composer take no drag), so the composer stays put while she scrolls. No
+zoom on focus (the field is 15 px; iOS would zoom under 16). A native app does the same with its keyboard insets.
 Sending never waits (optimistic, `stores/chat.ts`):
 - send → a `clientId` (`newClientId()`), the message in the chat's save queue (`data/saveQueue.ts`, kept in
   localStorage under the tab's own key `trappist.chatQueue.<her id>.<tab id>`), the bubble at once, a touch lighter (70 %); after 1.5 s still on its

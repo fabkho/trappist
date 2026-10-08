@@ -34,10 +34,16 @@ import { useSafetyStore } from '~/stores/safety'
 //   `endsRun`, decided here by `follows`). The marks under them are set in the
 //   thread's scoped CSS below.
 //
-// The keyboard (iOS): the screen is fixed to the *visual* viewport, so when the
-// keyboard comes up the screen is as tall as what is left above it, the
-// composer sits right on the keyboard and the thread keeps its newest message
-// in view; with the keyboard up, the composer drops the home indicator's room.
+// The keyboard: the screen is fixed, its bottom on the keyboard
+// (`--keyboard-inset`, the UI layer's useKeyboardViewport; Chrome on Android
+// resizes the page itself and the inset reads 0), so when the keyboard comes up
+// the screen is as tall as what is left above it, the composer sits right on
+// the keyboard and the thread keeps its newest message in view; with the
+// keyboard up, the composer drops the home indicator's room. Only the keyboard
+// moves the screen, never a scroll: the thread is the one thing that scrolls,
+// the window is held still (`pin`: iOS would pan it to the composer, or with a
+// drag on the chrome, and a screen following that pan trails behind it), and
+// the chrome that does not scroll takes no pan gestures (`touch-action`).
 //
 // A conversation whose member deleted her account (`info.departed`, #21) is
 // read-only: her face is a neutral one that opens nothing, her lines are
@@ -199,9 +205,19 @@ async function older() {
   el.scrollTop = el.scrollHeight - fromBottom
 }
 
+/** The thread's height as last seen: a scroll that comes with a new height is the browser's, not hers. */
+let listHeight = 0
+
 function onScroll() {
   const el = scroller.value
   if (!el) return
+  // The keyboard changed the thread's height and the browser moved it along
+  // (Chrome's scroll anchoring fires this before the resize is observed): she
+  // stays where she was, at the newest if she was there.
+  if (el.clientHeight !== listHeight) {
+    listHeight = el.clientHeight
+    if (stick) return toBottom()
+  }
   stick = atBottom(el)
   if (el.scrollTop < 160 && store.thread?.hasMore && store.olderStatus === 'idle') void older()
 }
@@ -284,27 +300,34 @@ watch(dock, (el) => {
 })
 onBeforeUnmount(() => dockWatcher?.disconnect())
 
-// ------------------------------------------------------ visual viewport
+// ------------------------------------------------------------- keyboard
 
-const viewport = reactive({ height: 0, top: 0, keyboard: false })
+const { shown: keyboardShown } = useKeyboardViewport(() => true, { pin: true })
+/** A field of the screen has the keyboard: the composer drops the home indicator's room. */
+const typing = ref(false)
+const keyboardUp = computed(() => typing.value && keyboardShown.value)
 
-function measure() {
-  const v = window.visualViewport
-  const height = v ? v.height : window.innerHeight
-  const top = v ? v.offsetTop : 0
-  const layout = document.documentElement.clientHeight
-  const typing = document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLInputElement
-  const keepBottom = stick
-  viewport.height = height
-  viewport.top = top
-  viewport.keyboard = typing && layout - height > 120
-  if (keepBottom) void nextTick(toBottom)
+function onFocusChange() {
+  const active = document.activeElement
+  typing.value = active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement
 }
 
-const frame = computed(() => ({
-  ...(viewport.height > 0 ? { height: `${viewport.height}px`, transform: `translateY(${viewport.top}px)` } : {}),
-  ...(dockHeight.value ? { '--chat-dock': `${dockHeight.value}px` } : {}),
-}))
+// The thread got shorter or taller (the keyboard came or went: on iOS the inset
+// above, on Android the page itself): the newest message stays in view if she was there.
+let listWatcher: ResizeObserver | null = null
+watch(scroller, (el) => {
+  listWatcher?.disconnect()
+  listWatcher = null
+  if (!el || typeof ResizeObserver === 'undefined') return
+  listWatcher = new ResizeObserver(() => {
+    listHeight = el.clientHeight
+    if (stick) toBottom()
+  })
+  listWatcher.observe(el)
+})
+onBeforeUnmount(() => listWatcher?.disconnect())
+
+const frame = computed(() => (dockHeight.value ? { '--chat-dock': `${dockHeight.value}px` } : {}))
 
 // ----------------------------------------------------------- visibility
 
@@ -313,21 +336,15 @@ function onVisibility() {
 }
 
 onMounted(() => {
-  measure()
-  window.visualViewport?.addEventListener('resize', measure)
-  window.visualViewport?.addEventListener('scroll', measure)
-  window.addEventListener('resize', measure)
-  document.addEventListener('focusin', measure)
-  document.addEventListener('focusout', measure)
+  onFocusChange()
+  document.addEventListener('focusin', onFocusChange)
+  document.addEventListener('focusout', onFocusChange)
   document.addEventListener('visibilitychange', onVisibility)
   onVisibility()
 })
 onBeforeUnmount(() => {
-  window.visualViewport?.removeEventListener('resize', measure)
-  window.visualViewport?.removeEventListener('scroll', measure)
-  window.removeEventListener('resize', measure)
-  document.removeEventListener('focusin', measure)
-  document.removeEventListener('focusout', measure)
+  document.removeEventListener('focusin', onFocusChange)
+  document.removeEventListener('focusout', onFocusChange)
   document.removeEventListener('visibilitychange', onVisibility)
   store.setVisible(false)
 })
@@ -429,7 +446,7 @@ const profileLabel = computed(() =>
   <div
     class="chat-screen"
     :style="frame"
-    :data-keyboard="viewport.keyboard || undefined"
+    :data-keyboard="keyboardUp || undefined"
     data-testid="chat.screen"
     :data-status="view"
   >
@@ -638,8 +655,8 @@ const profileLabel = computed(() =>
   position: fixed;
   top: 0;
   right: 0;
+  bottom: var(--keyboard-inset, 0px);
   left: 0;
-  height: 100dvh;
   background: var(--color-surface);
 }
 /* The keyboard takes the home indicator's room: the capsule sits right on it. */
@@ -665,7 +682,10 @@ const profileLabel = computed(() =>
 }
 .thread {
   display: flex;
-  min-height: 100%;
+  /* A pixel taller than the scroller, so it always scrolls: a drag on a short
+     thread is the thread's (and stops there, overscroll-behavior), never a
+     pan of the window behind the keyboard. */
+  min-height: calc(100% + 1px);
   max-width: var(--size-max-content);
   flex-direction: column;
   justify-content: flex-end;
@@ -838,6 +858,8 @@ const profileLabel = computed(() =>
   right: 0;
   left: 0;
   z-index: 30;
+  /* Chrome that does not scroll takes no pan (a drag on it would pan the window with the keyboard up). */
+  touch-action: none;
   margin: 0 auto;
   max-width: var(--size-max-content);
 }
@@ -910,6 +932,9 @@ const profileLabel = computed(() =>
   right: calc(var(--safe-area-right) + var(--spacing-ms));
   left: calc(var(--safe-area-left) + var(--spacing-ms));
   z-index: 30;
+  /* As the top bar. The field still scrolls its own text past five lines (a
+     scroller inside takes its pan; measured in the iOS Simulator). */
+  touch-action: none;
 }
 .mediaError {
   margin: 0 0 var(--spacing-sm);
