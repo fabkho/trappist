@@ -116,7 +116,7 @@ async function revoke() {
             <div class="w-1/2 max-w-(--size-max-content)">
               <OrgaContentQr :value="link" :label="copy.invites.qrLabel(invite.code)" />
             </div>
-            <p class="figures mt-sm text-center text-display tracking-overline break-all text-ink select-all" data-testid="invite.code">{{ invite.code }}</p>
+            <p class="figures mt-sm text-center text-large-title tracking-(--text-eyebrow--letter-spacing) break-all text-ink select-all" data-testid="invite.code">{{ invite.code }}</p>
             <div class="flex flex-wrap items-center justify-center gap-sm">
               <OrgaContentBadge :tone="live ? 'live' : 'ended'" data-testid="invite.state">{{ copy.invites.states[invite.state] }}</OrgaContentBadge>
               <span class="figures text-meta break-all text-ink-faint" data-testid="invite.link">{{ linkShown }}</span>
@@ -160,7 +160,7 @@ async function revoke() {
           <UiRow v-else icon="calendar" :label="copy.invites.noWeekend" class="text-ink-muted" data-testid="invite.noWeekend" />
           <UiRow v-if="invite.label" icon="ticket" :label="copy.invites.labelLabel" :value="invite.label" data-testid="invite.label" />
           <UiRow icon="people" :label="copy.invites.used">
-            <span class="w-(--size-avatar-lg) shrink-0"><OrgaContentUsage :uses="invite.uses" :max="invite.maxUses" :done="!live" /></span>
+            <span class="w-(--size-query) shrink-0"><OrgaContentUsage :uses="invite.uses" :max="invite.maxUses" :done="!live" /></span>
             <span class="figures shrink-0 text-caption text-ink-muted" aria-hidden="true">{{ copy.invites.usageShort(invite.uses, invite.maxUses) }}</span>
             <span class="sr-only" data-testid="invite.usage">{{ copy.invites.usage(invite.uses, invite.maxUses) }}</span>
           </UiRow>

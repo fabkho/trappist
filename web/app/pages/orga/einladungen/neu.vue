@@ -138,7 +138,7 @@ async function submit() {
           autocorrect="off"
           autocomplete="off"
           spellcheck="false"
-          class="figures tracking-overline uppercase placeholder:normal-case placeholder:tracking-normal"
+          class="figures tracking-(--text-eyebrow--letter-spacing) uppercase placeholder:normal-case placeholder:tracking-normal"
           data-testid="inviteNew.code"
         />
 
@@ -157,7 +157,7 @@ async function submit() {
                 :max="MAX_USES"
                 :aria-invalid="errors.maxUses ? true : undefined"
                 :aria-describedby="errors.maxUses ? 'invite-max-uses-error' : undefined"
-                class="invite-number figures w-(--size-avatar-lg) min-w-0 bg-transparent text-center text-input caret-accent focus:outline-none"
+                class="invite-number figures w-(--size-query) min-w-0 bg-transparent text-center text-input caret-accent focus:outline-none"
                 :class="errors.maxUses ? 'text-error' : 'text-ink'"
                 data-testid="inviteNew.maxUses"
               />
