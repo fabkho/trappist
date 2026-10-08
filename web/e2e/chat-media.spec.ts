@@ -55,8 +55,8 @@ async function stubGifs(page: Page, sender: Member, conversation: string) {
     if (req.method() === 'GET' && url.searchParams.get('preview')) {
       return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: GIF, headers: { 'access-control-allow-origin': '*' } })
     }
-    const body = req.postDataJSON() as { action: string; q?: string; id?: string; conversation?: string }
-    asked.push(body.action === 'search' ? `search:${body.q}` : body.action)
+    const body = req.postDataJSON() as { action: string; q?: string; topic?: string; id?: string; conversation?: string }
+    asked.push(body.action === 'search' ? `search:${body.q}` : body.action === 'topic' ? `topic:${body.topic}` : body.action)
     if (body.action === 'send') {
       expect(body.conversation).toBe(conversation)
       // What the function does: our copy in her folder of the conversation.
@@ -65,7 +65,7 @@ async function stubGifs(page: Page, sender: Member, conversation: string) {
       if (error) throw error
       return route.fulfill({ status: 200, json: { path, width: 160, height: 120 }, headers: { 'access-control-allow-origin': '*' } })
     }
-    const q = body.action === 'search' ? (body.q ?? '') : 'trend'
+    const q = body.action === 'search' ? (body.q ?? '') : body.action === 'topic' ? (body.topic ?? '') : 'trend'
     const items = Array.from({ length: 6 }, (_, i) => ({ id: `${q.replace(/\W/g, '')}${i}`, width: 200, height: 120 + (i % 3) * 40 }))
     return route.fulfill({ status: 200, json: { items, next: 6 }, headers: { 'access-control-allow-origin': '*' } })
   })
@@ -127,8 +127,19 @@ test('a photo from the gallery and a GIF from the picker arrive on both sides, a
     const picker = a.page.getByTestId('chat.gifPicker')
     await expect(picker.getByTestId('chat.giphyMark')).toHaveAttribute('alt', 'Powered by GIPHY')
     await expect(picker.getByTestId('chat.gif')).toHaveCount(6)
+    // It opens on bookish GIFs (BookTok), not on GIPHY's trending; a chip shows another feed.
+    const feed = (name: string) => picker.locator(`[data-testid="chat.gifFeed"][data-feed="${name}"]`)
+    await expect(feed('booktok')).toHaveAttribute('aria-checked', 'true')
+    await expect(picker.getByTestId('chat.gif').first()).toHaveAttribute('data-gif-id', 'booktok0')
+    expect(asked).toContain('topic:booktok')
+    expect(asked).not.toContain('trending')
+    await feed('trending').click()
+    await expect(feed('trending')).toHaveAttribute('aria-checked', 'true')
+    await expect(picker.getByTestId('chat.gif').first()).toHaveAttribute('data-gif-id', 'trend0')
+    expect(asked).toContain('trending')
     await picker.getByTestId('chat.gifSearch').fill('Freude')
     await expect(picker.getByTestId('chat.gif').first()).toHaveAttribute('data-gif-id', 'Freude0')
+    await expect(feed('trending')).toHaveAttribute('aria-checked', 'false')
     // Typing waits for a pause: one search for the word, not one per letter.
     expect(asked.filter((x) => x.startsWith('search:')).length).toBeLessThanOrEqual(2)
     await picker.getByTestId('chat.gif').first().click()

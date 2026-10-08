@@ -87,7 +87,9 @@ export const chat = {
     title: 'GIF schicken',
     search: 'GIFs suchen',
     placeholder: 'Suchen, z. B. Freude',
-    trending: 'Gerade beliebt',
+    /** The chips over the grid: bookish topics (the picker opens on BookTok) and GIPHY's trending. */
+    feeds: { booktok: 'BookTok', lesen: 'Lesen', buecher: 'Bücher', trending: 'Trending' },
+    feedsLabel: 'GIFs zum Thema',
     results: (q: string) => `Zu „${q}“`,
     none: (q: string) => `Kein GIF zu „${q}“.`,
     more: 'Mehr laden',

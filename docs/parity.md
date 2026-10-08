@@ -640,8 +640,13 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   "Dieses Bild können wir nicht öffnen. Bitte wähle ein anderes." · "Das Bild ist zu groß. Bitte wähle ein kleineres."
 - The GIF picker is a sheet (`UiSheet`, opening tall) over the chat: "Abbrechen" and the title "GIF schicken" in its
   title row; a search field that stays at the top while the grid scrolls ("GIFs suchen", placeholder "Suchen, z. B.
-  Freude", on the quiet fill); a mono eyebrow over the grid: empty: "Gerade beliebt" (trending),
-  typing: "Zu „Freude“" after 400 ms of quiet; two columns of previews in their own proportions (radius `md`,
+  Freude", on the quiet fill); under it, in the same sticky header, four chips (`UiPill`, one chosen, a
+  radiogroup "GIFs zum Thema"): „BookTok“ (where the picker opens), „Lesen“, „Bücher“ and „Trending“ (GIPHY's
+  trending). GIPHY has no BookTok feed, so each bookish chip is a blend of a few searches (`topic` in the function
+  `gifs`: BookTok = booktok, bookworm, book lover; Lesen = reading, reading a book; Bücher = books, library,
+  bookstore; their results interleaved, each GIF once; cached 10 minutes like trending). A chip clears the search and
+  shows its GIFs at once; while she searches no chip is chosen, and a mono eyebrow over the grid says
+  "Zu „Freude“" (after 400 ms of quiet); two columns of previews in their own proportions (radius `md`,
   the quiet fill until loaded); "Mehr laden" at the end while there are more (12 a page); none: "Kein GIF zu „…“.";
   failed: the sentence in a banner and "Erneut laden"; at the foot of the sheet, always in view, the official "Powered by GIPHY" mark
   (`/powered-by-giphy.png`, alt "Powered by GIPHY"). A tap on a GIF ("Schicken") closes the sheet and sends it.
@@ -678,7 +683,8 @@ else in the bar), `chat.stage`, `chat.stageSkeleton` (the head's placeholder), `
 `chat.readOnly`, `chat.phoneGone`; `chat.profile` carries `data-departed` when she left;
 photos and GIFs: `chat.photo`, `chat.photoInput`, `chat.gifButton`, `chat.mediaError`, `chat.media` (`data-media-kind`
 = `image` | `gif`, `data-loaded`), `chat.mediaImage`, `chat.mediaRemoved`, `chat.viewer`, `chat.viewerImage`,
-`chat.viewerClose`, `chat.gifPicker` (the panel), `chat.gifPicker.cancel`, `chat.gifSearch`, `chat.gifHeading`,
+`chat.viewerClose`, `chat.gifPicker` (the panel), `chat.gifPicker.cancel`, `chat.gifSearch`, `chat.gifFeeds`, `chat.gifFeed` (`data-feed` = `booktok` | `lesen` |
+`buecher` | `trending`, `aria-checked`), `chat.gifHeading` (only for a search),
 `chat.gifResults` (`data-status`),
 `chat.gif` (`data-id`), `chat.gifMore`, `chat.gifNone`, `chat.gifError`, `chat.gifRetry`, `chat.giphyMark`
 Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts: live send and read, a slow or failing server and

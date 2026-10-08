@@ -36,19 +36,88 @@ const num = (v: unknown) => {
   return Number.isFinite(n) && n > 0 ? n : 0
 }
 
-/** The search URL (or trending without `q`), with the key; never logged, never returned. */
-export function giphyUrl(base: string, key: string, q: string | null, offset: number): string {
+/**
+ * The search URL (or trending without `q`), with the key; never logged, never returned. A
+ * member's words are searched as German (`lang`); a topic's own words say their language.
+ */
+export function giphyUrl(
+  base: string,
+  key: string,
+  q: string | null,
+  offset: number,
+  { limit = PAGE_SIZE, lang = 'de' }: { limit?: number; lang?: string } = {},
+): string {
   const params = new URLSearchParams({
     api_key: key,
-    limit: String(PAGE_SIZE),
+    limit: String(limit),
     offset: String(Math.max(0, Math.floor(offset))),
     rating: RATING,
   })
   if (q) {
     params.set('q', q)
-    params.set('lang', 'de')
+    params.set('lang', lang)
   }
   return `${base.replace(/\/+$/, '')}/v1/gifs/${q ? 'search' : 'trending'}?${params}`
+}
+
+// ------------------------------------------------------------- topics
+
+/**
+ * The picker opens on bookish GIFs, not on GIPHY's general trending (owner's decision, test
+ * round 2). GIPHY has no BookTok feed of its own, so a topic is a blend of a few searches whose
+ * results were the most bookish at rating PG: their pages interleaved, each search giving its
+ * share of the dozen. „Trending“ (GIPHY's trending) stays as a chip of its own.
+ */
+export const TOPICS = {
+  booktok: [
+    { q: 'booktok', lang: 'en' },
+    { q: 'bookworm', lang: 'en' },
+    { q: 'book lover', lang: 'en' },
+  ],
+  lesen: [
+    { q: 'reading', lang: 'en' },
+    { q: 'reading a book', lang: 'en' },
+  ],
+  buecher: [
+    { q: 'books', lang: 'en' },
+    { q: 'library', lang: 'en' },
+    { q: 'bookstore', lang: 'en' },
+  ],
+} as const satisfies Record<string, ReadonlyArray<{ q: string; lang: string }>>
+export type Topic = keyof typeof TOPICS
+
+export const isTopic = (topic: unknown): topic is Topic => typeof topic === 'string' && Object.hasOwn(TOPICS, topic)
+
+/** How many GIFs each of a topic's searches gives to a page of a dozen. */
+export const topicLimit = (topic: Topic) => Math.ceil(PAGE_SIZE / TOPICS[topic].length)
+
+/**
+ * A topic's page from its searches' pages (in the topic's order; null for one that failed),
+ * taken in turns, each GIF once. `offset` counts per search: every search was asked from it
+ * with `limit`, and the next page asks each from `offset + limit`, while any of them has more.
+ */
+export function blendPages(
+  pages: Array<{ page: GifPage; previews: Map<string, string> } | null>,
+  offset: number,
+  limit: number,
+): { page: GifPage; previews: Map<string, string> } {
+  const items: GifItem[] = []
+  const previews = new Map<string, string>()
+  const seen = new Set<string>()
+  const lists = pages.map((p) => p?.page.items ?? [])
+  const longest = Math.max(0, ...lists.map((l) => l.length))
+  for (let i = 0; i < longest; i++) {
+    for (const [n, list] of lists.entries()) {
+      const gif = list[i]
+      if (!gif || seen.has(gif.id)) continue
+      seen.add(gif.id)
+      items.push(gif)
+      const url = pages[n]?.previews.get(gif.id)
+      if (url) previews.set(gif.id, url)
+    }
+  }
+  const more = pages.some((p) => p !== null && p.page.next !== null)
+  return { page: { items, next: more ? offset + limit : null }, previews }
 }
 
 export function giphyGifUrl(base: string, key: string, id: string): string {

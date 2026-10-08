@@ -3,14 +3,18 @@ import { createServer, type IncomingMessage, type Server } from 'node:http'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createChat } from '@/data/chat'
 import {
+  blendPages,
   fallbackPreviewUrl,
   giphyUrl,
+  isTopic,
   looksLikeGif,
   mediaHostAllowed,
   PAGE_SIZE,
   pickRendition,
   readPage,
   subjectOf,
+  topicLimit,
+  TOPICS,
 } from '../../supabase/functions/gifs/giphy'
 import { connectMembers } from './support/conversation'
 import { completeMember, signUpMember, type Member } from './support/member'
@@ -42,6 +46,31 @@ describe('what the function makes of GIPHY', () => {
       lang: 'de',
     })
     expect(new URL(giphyUrl('https://api.giphy.com', 'KEY', null, 0)).pathname).toBe('/v1/gifs/trending')
+  })
+
+  it('opens on bookish topics: each a few searches in their own language, sharing a dozen', () => {
+    expect(Object.keys(TOPICS)).toEqual(['booktok', 'lesen', 'buecher'])
+    expect(TOPICS.booktok.map((s) => s.q)).toContain('booktok')
+    expect(isTopic('booktok')).toBe(true)
+    expect(isTopic('trending')).toBe(false)
+    expect(isTopic('toString')).toBe(false)
+    for (const topic of ['booktok', 'lesen', 'buecher'] as const) {
+      expect(topicLimit(topic) * TOPICS[topic].length).toBeGreaterThanOrEqual(PAGE_SIZE)
+    }
+    const url = new URL(giphyUrl('https://api.giphy.com', 'KEY', 'booktok', 4, { limit: 4, lang: 'en' }))
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ q: 'booktok', limit: '4', offset: '4', lang: 'en', rating: 'pg' })
+  })
+
+  it("blends a topic's searches in turns, each GIF once, with more while any search has more", () => {
+    const page = (ids: string[], next: number | null) => ({
+      page: { items: ids.map((id) => ({ id, width: 200, height: 150 })), next },
+      previews: new Map(ids.map((id) => [id, `https://media.giphy.com/media/${id}/200w.webp`])),
+    })
+    const blended = blendPages([page(['a1', 'a2'], 8), null, page(['c1', 'a2', 'c3'], null)], 4, 4)
+    expect(blended.page.items.map((g) => g.id)).toEqual(['a1', 'c1', 'a2', 'c3'])
+    expect(blended.page.next).toBe(8)
+    expect(blended.previews.get('c3')).toBe('https://media.giphy.com/media/c3/200w.webp')
+    expect(blendPages([page(['a1'], null), page(['b1'], null)], 0, 6).page.next).toBeNull()
   })
 
   it('hands the picker ids and sizes only, and remembers the previews itself', () => {
@@ -224,6 +253,20 @@ describe.skipIf(!ready)('the function, against a GIPHY stub', () => {
     expect((await createChat(ida.client).gifs('')).error).toBeNull()
     expect((await createChat(berit.client).gifs('')).error).toBeNull()
     expect(asked.filter((a) => a.path === '/v1/gifs/trending').length).toBeLessThanOrEqual(1)
+  })
+
+  it('blends a bookish topic from its searches, and keeps it a while', async () => {
+    asked.length = 0
+    const result = await createChat(ida.client).gifs('', 0, 'booktok')
+    expect(result.error).toBeNull()
+    const searches = asked.filter((a) => a.path === '/v1/gifs/search')
+    expect(searches.map((a) => a.query.q)).toEqual(TOPICS.booktok.map((t) => t.q))
+    expect(searches[0]!.query).toMatchObject({ rating: 'pg', limit: String(topicLimit('booktok')), lang: 'en' })
+    expect(result.data!.items.map((g) => g.id)).toEqual(['booktok1', 'bookworm1', 'booklover1', 'booktok2', 'bookworm2', 'booklover2'])
+    expect(result.data!.next).toBe(topicLimit('booktok'))
+    asked.length = 0
+    expect((await createChat(berit.client).gifs('', 0, 'booktok')).error).toBeNull()
+    expect(asked.filter((a) => a.path === '/v1/gifs/search')).toHaveLength(0)
   })
 
   it('streams a preview through itself', async () => {

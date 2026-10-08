@@ -4,6 +4,7 @@ import {
   newClientId,
   translateChatError,
   type ConversationInfo,
+  type GifFeed,
   type GifItem,
   type MediaKind,
   type Message,
@@ -944,7 +945,8 @@ export const useChatStore = defineStore('chat', () => {
     sendGif,
     sentAt,
     retry,
-    gifs: (q: string, offset = 0) => api()?.chat.gifs(q, offset) ?? Promise.resolve({ data: null, error: SOMETHING_WRONG }),
+    gifs: (q: string, offset = 0, feed?: GifFeed) =>
+      api()?.chat.gifs(q, offset, feed) ?? Promise.resolve({ data: null, error: SOMETHING_WRONG }),
     gifPreview: (gifId: string) => api()?.chat.gifPreview(gifId) ?? Promise.resolve({ data: null, error: SOMETHING_WRONG }),
     loadOwnPhone,
     savePhone,
