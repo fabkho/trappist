@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { keyboardInsetOf, keyboardRoomOf, layoutHeightOf, paletteLift, revealDelta, sheetLift } from '../layers/ui/utils/keyboard'
+import { keyboardInsetOf, keyboardRoomOf, keyboardShown, layoutHeightOf, paletteLift, revealDelta, sheetLift } from '../layers/ui/utils/keyboard'
 
 /**
  * Following the on-screen keyboard (composables/useKeyboardInset.ts, UiSheet): how
@@ -108,5 +108,24 @@ describe('the search palette on the keyboard', () => {
   it('stays where it is with the keyboard down, and never goes down', () => {
     expect(paletteLift(0, 12, 30)).toBe(0)
     expect(paletteLift(10, 12, 30)).toBe(0)
+  })
+})
+
+describe('whether a keyboard is up', () => {
+  it('is when it covers part of the window (iOS)', () => {
+    expect(keyboardShown(336, 852, 852)).toBe(true)
+  })
+
+  it('is when it made the page shorter than it was at this width (Chrome on Android, resizes-content)', () => {
+    // The Pixel 9's installed app: 845 tall, 533 with Gboard up; the inset reads 0.
+    expect(keyboardShown(0, 533, 845)).toBe(true)
+  })
+
+  it('is not for a browser toolbar coming and going, nor for iOS\'s bar over a hardware keyboard', () => {
+    // iPhone 16 Safari: 659 with the toolbar, 745 without.
+    expect(keyboardShown(0, 659, 745)).toBe(false)
+    // Only the accessory bar (a hardware keyboard attached): about 50.
+    expect(keyboardShown(50, 852, 852)).toBe(false)
+    expect(keyboardShown(0, 852, 852)).toBe(false)
   })
 })
