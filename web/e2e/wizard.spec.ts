@@ -10,6 +10,7 @@ import {
   dropTopBooks,
   enterBook,
 } from './support/wizard'
+import { ownPin } from './support/karte'
 
 /**
  * The profile wizard on a phone, against the real stack (#7, #8, #9): a member
@@ -215,7 +216,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
 
   // The whole way in, end to end: the gate is open without a reload, and the profile tab shows what
   // the wizard saved.
-  await expect(page.getByTestId('karte.markerMe')).toBeVisible()
+  await expect(ownPin(page)).toBeVisible()
   await expect(page.getByTestId('locked.karte')).toHaveCount(0)
   await expect(page.getByTestId('tabs.karteLocked')).toHaveCount(0)
   await expect(page.getByTestId('tabs.inboxLocked')).toHaveCount(0)
