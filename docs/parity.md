@@ -221,6 +221,13 @@ symbol layer above the place names, `icon-allow-overlap` true, `icon-ignore-plac
 faces are refolded or filtered, `components/map/obstacles.ts`), so MapLibre's own label placement makes way. Nor
 does a name lie under the floating chips: the strip they take at the top is
 covered by a grid of the same obstacles, carried back under it on every frame the map moves
+Stays in memory: Karte is a kept-alive page (`definePageMeta({ keepalive: true })`, Nuxt's per-route `<KeepAlive>`),
+so a tab switch and back shows the very same map at once: the MapLibre instance, its tiles, its camera and its
+faces are not made again (`data-map-instance` on `karte.canvas` is the number of the map this page load made, and
+stays the same). While the page is away (`onDeactivated`) nothing measures or loads; on return (`onActivated`) the
+chrome is measured again, the map reads its container's size (`resize()`), and the members refresh quietly, as on
+every visit. Another member than the one the map was made for (sign-out, another sign-in) never sees it: the canvas
+is dropped as soon as her profile changes and the next visit makes a new one. One map is kept at most.
 Camera: opens fitting Germany between the band and the controls above the tab bar (or where she left it this
 session); whatever floats over the map is kept clear of every camera move; bounds
 SW 1.5°E 43.5°N – NE 19.5°E 58.5°N; zoom 4.5–13; no rotation, no pitch; every move the app makes eases out over
@@ -282,7 +289,7 @@ IDs: `karte.canvas`, `karte.marker` (each other member, `data-member-id`), `kart
 `locked.finish`
 Native note: MapLibre Native with the same style file (resolve the `@token` colours from the generated tokens,
 Geist as a bundled font); the markers are native views (SwiftUI annotations) clustered by the same rule.
-Flow: `web/e2e/map.spec.ts` (faces and attribution, the weekend filter, a face opens the sheet and a request goes out); locked: `web/e2e/shell.spec.ts`; clusters, the filter, the obstacles under the faces: `web/tests/map-helpers.test.ts`; a failed load, being alone: `web/tests/map-store.test.ts`
+Flow: `web/e2e/map.spec.ts` (faces and attribution, the same map after Friends and back, the weekend filter, a face opens the sheet and a request goes out); locked: `web/e2e/shell.spec.ts`; clusters, the filter, the obstacles under the faces: `web/tests/map-helpers.test.ts`; a failed load, being alone: `web/tests/map-store.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Profil-Sheet  (web: `components/member/MemberSheetHost.vue`, `MemberSheet.vue`, `stores/member.ts`, `copy/member.ts`)
