@@ -167,6 +167,13 @@ test('a photo from the gallery and a GIF from the picker arrive on both sides, a
     await expect(feed('trending')).toHaveAttribute('aria-checked', 'true')
     await expect(picker.getByTestId('chat.gif').first()).toHaveAttribute('data-gif-id', 'trend0')
     expect(names()).toContain('trending')
+    // Back to BookTok: its first page is kept for the picker, so no call and its grid is there at once.
+    const bookTokCalls = names().filter((x) => x === 'search:booktok').length
+    await feed('booktok').click()
+    await expect(feed('booktok')).toHaveAttribute('aria-checked', 'true')
+    await expect(picker.getByTestId('chat.gif').first()).toHaveAttribute('data-gif-id', 'booktok0')
+    expect(names().filter((x) => x === 'search:booktok')).toHaveLength(bookTokCalls)
+    await feed('trending').click()
     await picker.getByTestId('chat.gifSearch').fill('Freude')
     await expect(picker.getByTestId('chat.gif').first()).toHaveAttribute('data-gif-id', 'Freude0')
     await expect(feed('trending')).toHaveAttribute('aria-checked', 'false')

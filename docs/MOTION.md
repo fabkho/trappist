@@ -101,6 +101,7 @@ the map read its durations that way until step 3 (`web/tests/motion.test.ts`, `u
 - **Dialog.** The confirmations at the foot of the screen (Blockieren und Melden's actions, the
   Orga's ban and its confirmations, `UiConfirm`) rise and leave like a sheet, over their scrim.
 - **Overlay.** A photo opened in the chat fades in over `standard` and out over `exit`.
+- **Swap.** A new grid of the same sheet (the GIF picker's topic chips, a search) crossfades over `standard`: the old one leaves while the new one comes in, and the one on screen stays up until the new one is in. Nothing is cleared in between; only the very first open shows a skeleton.
 - **Sheet on the keyboard.** A sheet, a dialog (`UiConfirm`) or the search palette whose field has
   the iOS keyboard rides up on it over `keyboard` with the `keyboard` curve, and its focused field
   scrolls into view (`useKeyboardViewport`). The page under it holds still: iOS's own pan to the
