@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.1](https://github.com/fabkho/trappist/compare/v1.4.0...v1.4.1) (2026-10-09)
+
+
+### Fixes
+
+* **chat:** no flash when switching GIF topics, and a topic seen once comes back at once ([#123](https://github.com/fabkho/trappist/issues/123)) ([80df068](https://github.com/fabkho/trappist/commit/80df0685ad261ef809de60c0012a91b3c9679f80))
+* **member:** keep the sheet's own drags its own, and run the user flows on a branch by hand ([#125](https://github.com/fabkho/trappist/issues/125)) ([213c125](https://github.com/fabkho/trappist/commit/213c1259e7674bbe9d9808257abc5bc7d512e7fe))
+
 ## [1.4.0](https://github.com/fabkho/trappist/compare/v1.3.0...v1.4.0) (2026-10-08)
 
 
