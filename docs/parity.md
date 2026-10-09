@@ -347,6 +347,10 @@ Actions → result:
   from `medium`; from `large` to the nearer detent). A flick down closes from `medium` and from `large` (Vaul:
   above 2 px/ms); a quicker drag from `large` (above 0.4 px/ms) goes to `medium`
 - content at `large` that is scrolled down scrolls first; only at its top does a drag down move the sheet
+- a drag on the sheet never selects text and never becomes the browser's own drag of a selection: the whole sheet
+  is Vaul's handle, so nothing in it is text to select (`user-select: none`) and no `dragstart` gets through while
+  it is open (`MemberSheet.vue`, `noNativeDrag`) — a native one takes the pointer sequence with it, no `pointerup`
+  follows, and Vaul's drag stays open at the detent it was at
 - drag up from `medium` → `large`; a tap on the grabber → the other detent
 - for half a second after it opens or reaches `large` a drag does not take the sheet (Vaul's guard against a
   scroll that was still going)

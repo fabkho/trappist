@@ -28,6 +28,13 @@ export default defineConfig({
   // `member.sheet`'s detent assertion ran out of on that first run.
   timeout: CI ? 60_000 : 30_000,
   expect: { timeout: CI ? 10_000 : 5_000 },
+  // A safety net, not the fix (docs/CI.md, "Playwright runs on a release"): the runner's
+  // two cores are where a flow green on a laptop can still catch something the machine,
+  // not the app, decided. The gate then reports it as flaky instead of holding the
+  // release; locally a retry would hide the same thing from the person who can look at
+  // it. The one flow that failed three release runs (sheet.spec.ts) is fixed in
+  // MemberSheet.vue, and the flow itself waits for its drags to end now.
+  retries: CI ? 1 : 0,
   use: {
     baseURL: `http://localhost:${PORT}`,
     ...devices['iPhone 15'],

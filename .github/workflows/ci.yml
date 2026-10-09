@@ -2,13 +2,17 @@ name: CI
 
 # What runs when (also in docs/CI.md). The private account has a fixed pool of
 # Actions minutes shared by all its repositories, and every job is billed in
-# whole minutes (rounded up per job), so this workflow is one job:
+# whole minutes (rounded up per job), so what a pull request runs is one job:
 #
 #   pull request      `check`, when the pull request touches supabase/, web/ or
 #                     .github/ (the trigger's `paths` below: GitHub decides that
 #                     without a runner, so a docs, design or iOS change costs 0)
 #   workflow_dispatch `check`, by hand (Actions tab, or
-#                     `gh workflow run CI --ref <branch>`)
+#                     `gh workflow run CI --ref <branch>`), and `flows` — the
+#                     Playwright user flows a release gates on — when asked for
+#                     with the `flows` input (docs/CI.md, "Playwright runs on a
+#                     release": a flow that only fails in CI is reproduced and
+#                     fixed here, before the release workflow pays for it)
 #   push to main      nothing, except when the merge changed web/pnpm-lock.yaml:
 #                     then `pnpm cache` fills the dependency cache pull requests
 #                     read (a cache saved on a pull request is that pull request's
@@ -31,7 +35,19 @@ on:
     paths:
       - 'web/pnpm-lock.yaml'
   workflow_dispatch:
-
+    inputs:
+      flows:
+        description: 'Run the Playwright user flows (web/e2e) as well'
+        type: boolean
+        default: false
+      flows_args:
+        description: 'Extra Playwright arguments for the flows, e.g. --project dev-account-sheet --repeat-each 5'
+        type: string
+        default: ''
+      flows_trace:
+        description: 'Record a Playwright trace of the flows and upload it (needs `flows`)'
+        type: boolean
+        default: false
 # One run per pull request: a push, a force-pushed rebase or a re-run cancels the
 # one before it. A run on main (or a manual one) has its own group per commit.
 concurrency:
@@ -189,9 +205,90 @@ jobs:
         working-directory: web
         run: pnpm fetch --frozen-lockfile
 
-  # Not in CI: Playwright (web/e2e, 47 flows) and the parked iOS app. Playwright would add
-  # about 6 to 8 billed minutes to a pull request (WebKit and its system libraries about 2,
-  # the app's dev server 0.5, the flows 3 to 5 on a two-core runner: they take 3 minutes on
-  # one worker even on a fast laptop), over the 3 minutes the owner allows a check; see
-  # docs/CI.md ("Playwright") for how to run it by hand. The iOS build would need macOS
-  # runners, whose minutes count 10x on a private repo.
+  # The flows a release gates on (release.yml, `flows`), run by hand on a branch:
+  # a flow that only fails in CI (a slower runner, WebKit on Linux) is reproduced
+  # and fixed here, before a release pays for it twice. Never on a pull request —
+  # WebKit and its system libraries are about 2 billed minutes, the flows 6 to 8 on
+  # a two-core runner, over the 3 minutes the owner allows a check — and never on a
+  # push: docs/CI.md, "Playwright runs on a release".
+  flows:
+    name: user flows (Playwright)
+    if: github.event_name == 'workflow_dispatch' && inputs.flows
+    runs-on: ubuntu-24.04
+    # The same budget as release.yml's `flows`, which runs what this runs.
+    timeout-minutes: 25
+    env:
+      # The CLI pulls its images from GitHub's registry instead of its default,
+      # AWS's public registry (see `check`).
+      SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.119.0 # pinned like `check`
+
+      # The same stack as `check`'s and release.yml's `flows`: the database, auth,
+      # the API, the mail catcher and storage. The edge runtime stays off (the
+      # flows answer the `books` function and KLIPY themselves).
+      - name: Start Supabase
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,postgres-meta
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install web
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+
+      - name: Install WebKit
+        working-directory: web
+        run: pnpm exec playwright install --with-deps webkit
+
+      # What `check` gives its suites: the app reads the NUXT_PUBLIC pair, which
+      # the flows' `nuxt dev` server inherits (web/e2e/support/server.ts).
+      - name: Point the flows at the stack
+        run: |
+          eval "$(supabase status -o env)"
+          {
+            echo "NUXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NUXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_URL=$API_URL"
+            echo "SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "MAILPIT_URL=${MAILPIT_URL:-$INBUCKET_URL}"
+          } >> "$GITHUB_ENV"
+
+      # `flows_args` goes through the environment, not into the script: no shell
+      # of its own. The stack is the run's own (`supabase start` above), so the
+      # flows take no lock on anybody else's.
+      - name: User flows
+        working-directory: web
+        env:
+          FLOWS_ARGS: ${{ inputs.flows_args }}
+          FLOWS_TRACE: ${{ inputs.flows_trace && '--trace retain-on-failure' || '' }}
+        run: |
+          # shellcheck disable=SC2086
+          pnpm e2e $FLOWS_ARGS $FLOWS_TRACE
+
+      # What a flow that failed left behind: the error context of every failure,
+      # and — with `flows_trace` — the trace to open it with (`pnpm exec playwright
+      # show-trace <file>`, or drag it onto trace.playwright.dev).
+      - name: Upload what the flows left
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: playwright-flows
+          path: web/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Not in CI: the parked iOS app. Its build would need macOS runners, whose
+  # minutes count 10x on a private repo.

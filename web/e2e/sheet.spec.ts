@@ -59,8 +59,32 @@ async function openSheet(page: Page, id: string, name?: string) {
   await page.waitForTimeout(600)
 }
 
-/** A finger on the grabber, moving `dy` px (negative = up) at about a human pace. */
-async function dragGrabber(page: Page, dy: number, { steps = 14, pause = 16 } = {}) {
+/**
+ * The height between the two detents as the sheet stands them now: medium is measured
+ * from its parts (the grabber, the head, the action footer), large is a share of the
+ * screen, so it moves with the viewport, the fonts and the height of her head. Read from
+ * the sheet's own tokens (`--detent-medium`, `--detent-large`): no number to keep in
+ * step by hand, and a drag of exactly this lands on the other detent.
+ */
+async function detentSpan(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const sheet = document.querySelector('[data-testid="member.sheet"]') as HTMLElement
+    const style = getComputedStyle(sheet)
+    const height = window.innerHeight
+    const medium = height - Number.parseFloat(style.getPropertyValue('--detent-medium'))
+    const large = height - Number.parseFloat(style.getPropertyValue('--detent-large')) * height
+    return Math.round(medium - large)
+  })
+}
+
+/**
+ * A finger on the grabber, moving `dy` px (negative = up) at about a human pace: a move
+ * every 12 px or so, so a slower runner is never handed one leap it could read as
+ * something else. Then it waits until Vaul has let go of the sheet (`vaul-dragging`
+ * gone): a drag that does not end moves no detent, and the assertion that follows would
+ * only say "large" where "medium" was wanted (MemberSheet's `noNativeDrag` has the why).
+ */
+async function dragGrabber(page: Page, dy: number, { steps = Math.max(14, Math.round(Math.abs(dy) / 12)), pause = 16 } = {}) {
   const box = (await page.getByTestId('member.grabber').boundingBox())!
   const x = box.x + box.width / 2
   const y = box.y + Math.min(box.height / 2, 40)
@@ -71,6 +95,9 @@ async function dragGrabber(page: Page, dy: number, { steps = 14, pause = 16 } = 
     await page.waitForTimeout(pause)
   }
   await page.mouse.up()
+  await expect
+    .poll(() => page.evaluate(() => !document.querySelector('[data-testid="member.sheet"]')?.classList.contains('vaul-dragging')))
+    .toBe(true)
 }
 
 const actions = (page: Page) => page.getByTestId('member.actions')
@@ -134,13 +161,21 @@ test('a finger takes the sheet up to large, down to medium and away; the back bu
   const sheet = page.getByTestId('member.sheet')
   await expect(sheet).toHaveAttribute('data-detent', 'medium')
 
-  // Up: the large detent.
-  await dragGrabber(page, -360)
+  // The distance between the two detents as this screen stands them: medium is measured from the
+  // grabber, her head and the footer, large is a share of the screen, so it is another number on
+  // another viewport, font or name. The 330 px the flow used to drag by was one screen's number:
+  // 130 px more than that height on a laptop (the sheet ended up 12 px short of what MemberSheet
+  // reads as a close, and the detent it landed on only because Vaul takes the nearer one), and
+  // short of it on a screen where her head is taller.
+  const span = await detentSpan(page)
+
+  // Up: the large detent, held there while the finger goes the rest of the way.
+  await dragGrabber(page, -(span + 60))
   await expect(sheet).toHaveAttribute('data-detent', 'large')
   await sleep(700)
 
   // Down by the height between the detents: back at medium.
-  await dragGrabber(page, 330)
+  await dragGrabber(page, span)
   await expect(sheet).toHaveAttribute('data-detent', 'medium')
   await sleep(700)
 
