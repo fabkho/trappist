@@ -6,6 +6,7 @@ import {
   customerIdFor,
   GIF_FEEDS,
   KLIPY_MEDIA_HOST,
+  latestRequest,
   klipyShareUrl,
   klipyUrl,
   PAGE_SIZE,
@@ -163,6 +164,60 @@ describe('the calls', () => {
     await createKlipy({ key: KEY, fetchImpl: without.fetchImpl, customerId: async () => { throw new Error('no crypto') } }).gifs('x')
     expect(without.calls[0]!.url.searchParams.has('customer_id')).toBe(false)
   })
+  it('keeps each topic\'s first page for the client\'s life: switching back costs no call', async () => {
+    const { calls, fetchImpl } = fake()
+    const klipy = createKlipy({ key: KEY, fetchImpl })
+    const booktok = await klipy.gifs('', 1, 'booktok')
+    await klipy.gifs('', 1, 'lesen')
+    await klipy.gifs('', 1, 'trending')
+    const again = await klipy.gifs('', 1, 'booktok')
+    expect(calls).toHaveLength(3)
+    expect(again).toEqual(booktok)
+    expect(again.data!.next).toBe(booktok.data!.next)
+  })
+
+  it('shares one call between two requests for the same topic in flight', async () => {
+    const { calls, fetchImpl } = fake()
+    const klipy = createKlipy({ key: KEY, fetchImpl })
+    const [a, b] = await Promise.all([klipy.gifs('', 1, 'buecher'), klipy.gifs('', 1, 'buecher')])
+    expect(calls).toHaveLength(1)
+    expect(a).toEqual(b)
+  })
+
+  it('does not keep a failure, a search or a later page: each of those asks KLIPY again', async () => {
+    let answer = new Response('{}', { status: 500 })
+    const calls: string[] = []
+    const flaky = (async (input: string | URL | Request) => {
+      calls.push(String(input))
+      return answer
+    }) as typeof fetch
+    const klipy = createKlipy({ key: KEY, fetchImpl: flaky })
+    expect((await klipy.gifs('', 1, 'lesen')).error).not.toBeNull()
+    answer = new Response(JSON.stringify(SEARCH), { status: 200, headers: { 'content-type': 'application/json' } })
+    expect((await klipy.gifs('', 1, 'lesen')).error).toBeNull()
+    expect((await klipy.gifs('', 1, 'lesen')).error).toBeNull()
+    expect(calls).toHaveLength(2)
+    await klipy.gifs('Freude', 1, 'lesen')
+    await klipy.gifs('Freude', 1, 'lesen')
+    expect(calls).toHaveLength(4)
+    await klipy.gifs('', 2, 'lesen')
+    await klipy.gifs('', 2, 'lesen')
+    expect(calls).toHaveLength(6)
+  })
+
+  it('ends on the last tap: a stale answer that comes back late is dropped', async () => {
+    const latest = latestRequest()
+    const first = latest.start()
+    const second = latest.start()
+    expect(latest.isCurrent(first)).toBe(false)
+    expect(latest.isCurrent(second)).toBe(true)
+    const third = latest.start()
+    expect(latest.isCurrent(second)).toBe(false)
+    expect(latest.isCurrent(third)).toBe(true)
+    latest.cancel()
+    expect(latest.isCurrent(third)).toBe(false)
+  })
+
 
   it('says it in German when KLIPY does not answer, or the phone has no connection', async () => {
     const down = createKlipy({ key: KEY, fetchImpl: fake({ error: 'nope' }, 500).fetchImpl })

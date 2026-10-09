@@ -164,9 +164,34 @@ export type KlipyOptions = {
   fetchImpl?: typeof fetch
 }
 
+/**
+ * Which of several overlapping requests may still show: the last one started. A chip tapped
+ * while another topic is loading starts a new one, and the answer that comes back late is
+ * dropped, so the grid always ends on the last tap.
+ */
+export function latestRequest() {
+  let current = 0
+  return {
+    /** A new request; the ones before it are stale from now on. */
+    start(): number {
+      return ++current
+    },
+    /** Whether `ticket` is still the newest request. */
+    isCurrent(ticket: number): boolean {
+      return ticket === current
+    },
+    /** Stale every request in flight, without starting one. */
+    cancel(): void {
+      current++
+    },
+  }
+}
+
 /** The GIF picker's calls to KLIPY, with the sentences of the app for what goes wrong. */
 export function createKlipy({ key, customerId, fetchImpl = fetch }: KlipyOptions) {
   const id = async () => (customerId ? await customerId().catch(() => null) : null)
+  /** Each topic's first page, kept for this client's life (see `gifs`). */
+  const firstPages = new Map<GifFeed, Promise<Loaded<GifPage>>>()
 
   async function get(q: string | null, page: number): Promise<Loaded<GifPage>> {
     let res: Response
@@ -189,7 +214,17 @@ export function createKlipy({ key, customerId, fetchImpl = fetch }: KlipyOptions
     gifs(q: string, page = 1, feed: GifFeed = 'trending'): Promise<Loaded<GifPage>> {
       const words = q.trim().slice(0, MAX_QUERY)
       if (words) return get(words, page)
-      return get(feed === 'trending' ? null : TOPIC_QUERIES[feed], page)
+      if (page > 1) return get(feed === 'trending' ? null : TOPIC_QUERIES[feed], page)
+      // A topic's first page is kept for as long as this client lives (the picker's, the session's):
+      // switching back costs no call. A failure is not kept, and a call in flight is shared.
+      const kept = firstPages.get(feed)
+      if (kept) return kept
+      const pending = get(feed === 'trending' ? null : TOPIC_QUERIES[feed], 1)
+      firstPages.set(feed, pending)
+      void pending.then((result) => {
+        if (result.error !== null) firstPages.delete(feed)
+      })
+      return pending
     },
 
     /** Tells KLIPY which GIF she sent (and the words that found it); fire and forget. */
