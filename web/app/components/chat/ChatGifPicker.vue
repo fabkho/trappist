@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { chat } from '~/copy/chat'
-import { GIF_FEEDS, TOPIC_QUERIES, type GifFeed, type GifItem } from '~/data/klipy'
+import { GIF_FEEDS, latestRequest, TOPIC_QUERIES, type GifFeed, type GifItem } from '~/data/klipy'
 import { useChatStore } from '~/stores/chat'
 
 // The GIF picker (owner's decision: a button in the composer; KLIPY since #68, which
@@ -33,23 +33,37 @@ const next = ref<number | null>(null)
 const status = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
 const error = ref<string | null>(null)
 const searched = ref('')
-let generation = 0
+const requests = latestRequest()
+/** The topic the grid on screen was searched for (`TOPIC_QUERIES`, 'trending' for its feed), for the share count. */
+const shown = ref<GifFeed>('booktok')
+/** Bumped on each new grid, so Vue crossfades the old one out and the new one in. */
+const swapKey = ref(0)
+const root = ref<HTMLElement | null>(null)
 let timer: ReturnType<typeof setTimeout> | undefined
 
 async function load(more = false) {
-  const mine = ++generation
+  const mine = requests.start()
   const q = query.value.trim()
+  const topic = feed.value
+  // A chip switch keeps the grid up: the status says loading, the items stay until the new ones are in.
   status.value = more ? status.value : 'loading'
   error.value = null
-  const result = await store.gifs(q, more ? (next.value ?? 1) : 1, feed.value)
-  if (mine !== generation) return
+  const result = await store.gifs(q, more ? (next.value ?? 1) : 1, topic)
+  if (!requests.isCurrent(mine)) return
   if (result.error !== null || !result.data) {
     error.value = result.error
     status.value = 'error'
     return
   }
   searched.value = q
-  items.value = more ? [...items.value, ...result.data.items] : result.data.items
+  shown.value = topic
+  if (more) {
+    items.value = [...items.value, ...result.data.items]
+  } else {
+    items.value = result.data.items
+    // A new grid crossfades in; a page more just appends to the one on screen.
+    swapKey.value++
+  }
   next.value = result.data.next
   status.value = 'ready'
 }
@@ -59,14 +73,14 @@ watch(query, () => {
   timer = setTimeout(() => void load(), DEBOUNCE_MS)
 })
 
-/** A chip: its GIFs at once, the search cleared. */
+/** A chip: its GIFs at once (the grid stays up until they are in), the search cleared, the list back at the top. */
 async function choose(next: GifFeed) {
   if (feed.value === next && !searched.value && !query.value.trim() && status.value !== 'error') return
   feed.value = next
   query.value = ''
   await nextTick()
   clearTimeout(timer)
-  items.value = []
+  root.value?.closest<HTMLElement>('[data-sheet-body]')?.scrollTo({ top: 0 })
   void load()
 }
 
@@ -81,7 +95,7 @@ watch(open, (isOpen) => {
     void load()
     return
   }
-  generation++
+  requests.cancel()
   items.value = []
   status.value = 'idle'
 })
@@ -89,7 +103,7 @@ watch(open, (isOpen) => {
 onBeforeUnmount(() => clearTimeout(timer))
 
 function pick(gif: GifItem) {
-  emit('pick', gif, searched.value || (feed.value === 'trending' ? '' : TOPIC_QUERIES[feed.value]))
+  emit('pick', gif, searched.value || (shown.value === 'trending' ? '' : TOPIC_QUERIES[shown.value]))
   open.value = false
 }
 
@@ -113,7 +127,7 @@ const columns = computed(() => {
        attributes on its panel, so the status is read from the content. The content
        is given a height so the sheet opens tall and does not jump as results arrive. -->
   <UiSheet v-model:open="open" :title="chat.gifPicker.title" testid="chat.gifPicker">
-    <div class="flex min-h-[70dvh] flex-col" :data-status="status" data-testid="chat.gifResults">
+    <div ref="root" class="flex min-h-[70dvh] flex-col" :data-status="status" data-testid="chat.gifResults">
       <!-- The field stays under the title row while the grid scrolls past it (the offset
            is the body's own padding, which a sticky box keeps clear). -->
       <div class="sticky -top-md z-10 -mx-ml -mt-md bg-surface-sheet px-ml pt-md pb-sm">
@@ -162,23 +176,28 @@ const columns = computed(() => {
       <p v-else-if="status === 'ready' && items.length === 0" class="py-lg text-center text-body text-ink-muted" data-testid="chat.gifNone">
         {{ chat.gifPicker.none(searched) }}
       </p>
-      <div v-else class="grid grid-cols-2 items-start gap-sm" role="list">
-        <div v-for="(column, c) in columns" :key="c" class="flex flex-col gap-sm">
-          <button
-            v-for="gif in column"
-            :key="gif.id"
-            type="button"
-            role="listitem"
-            class="relative block w-full overflow-hidden rounded-md bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            :style="{ aspectRatio: `${gif.width} / ${gif.height}` }"
-            :aria-label="chat.gifPicker.pick"
-            data-testid="chat.gif"
-            :data-gif-id="gif.id"
-            @click="pick(gif)"
-          >
-            <img :src="gif.preview" alt="" loading="lazy" decoding="async" class="size-full object-cover" />
-          </button>
-        </div>
+      <div v-else class="relative">
+        <!-- A new topic's grid crossfades over the old one (standard; instant with Reduce Motion). -->
+        <Transition name="gif-swap">
+          <div :key="swapKey" class="grid grid-cols-2 items-start gap-sm" role="list">
+            <div v-for="(column, c) in columns" :key="c" class="flex flex-col gap-sm">
+              <button
+                v-for="gif in column"
+                :key="gif.id"
+                type="button"
+                role="listitem"
+                class="relative block w-full overflow-hidden rounded-md bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                :style="{ aspectRatio: `${gif.width} / ${gif.height}` }"
+                :aria-label="chat.gifPicker.pick"
+                data-testid="chat.gif"
+                :data-gif-id="gif.id"
+                @click="pick(gif)"
+              >
+                <img :src="gif.preview" alt="" loading="lazy" decoding="async" class="size-full object-cover" />
+              </button>
+            </div>
+          </div>
+        </Transition>
       </div>
 
       <div v-if="next !== null && status === 'ready'" class="flex justify-center py-md">
@@ -193,3 +212,22 @@ const columns = computed(() => {
     </div>
   </UiSheet>
 </template>
+
+<style scoped>
+/* A topic's grid crossfades over `standard` (docs/MOTION.md): the old one is taken out of the flow while it fades,
+   so the new one takes its place at once. With Reduce Motion `ui.css` makes it instant. */
+.gif-swap-enter-active,
+.gif-swap-leave-active {
+  transition: opacity var(--duration-standard) var(--ease-standard);
+}
+.gif-swap-leave-active {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  pointer-events: none;
+}
+.gif-swap-enter-from,
+.gif-swap-leave-to {
+  opacity: 0;
+}
+</style>

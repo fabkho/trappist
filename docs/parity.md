@@ -715,6 +715,11 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   the quiet fill until loaded); "Mehr laden" at the end while there are more (12 a page); none: "Kein GIF zu „…“.";
   failed: the sentence in a banner and "Erneut laden"; at the foot of the sheet, always in view, "Powered by KLIPY"
   (`chat.klipyMark`, caption, `inkFaint`; KLIPY's logo is a download from a Drive folder the build could not open: swap it in).
+  A chip switch keeps the grid on screen while the next topic loads (no skeleton after the first open, which has nothing yet),
+  then crossfades the new grid in over `standard` (instant with Reduce Motion) and puts the list back at the top. Each topic's
+  first page is kept for the client's life (`createKlipy`, the session's member), so switching back costs no call; searches and
+  later pages are not kept. A quick run of taps ends on the last chip (`latestRequest`: a late answer is dropped). A tap on a
+  GIF sends the topic it was found under, even while the next one loads.
   A tap on a GIF ("Schicken") closes the sheet and sends it. The previews (small animated WebP, `file.sm`) load from
   `static*.klipy.com` by the phone itself, and so does a sent GIF in the thread (`file.md`; the message holds that address);
   without `NUXT_PUBLIC_KLIPY_KEY` the composer has no "GIF" chip. GIFs sent before the switch to KLIPY are copies in
