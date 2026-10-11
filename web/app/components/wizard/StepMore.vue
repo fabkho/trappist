@@ -4,9 +4,7 @@ import { OTHER_LABEL } from '~/copy/options'
 import { checkMore } from '~/data/checks'
 import type { MoreValues } from '~/data/draft'
 import {
-  DRINKS_MAX,
   GOODREADS_LINK_MAX,
-  HOBBIES_MAX,
   OTHER_MAX,
   READING_LANGUAGES,
   SCREEN_TITLE_MAX,
@@ -54,35 +52,25 @@ if (props.mode === 'wizard') {
 }
 
 // A fourth drink or a sixth hobby changes nothing and says so, calmly, until the choice changes.
-const drinksLimit = ref(false)
-const hobbiesLimit = ref(false)
 
 function pickLanguage(key: ReadingLanguage) {
   delete errors.readingLanguage
   form.readingLanguage = form.readingLanguage === key ? null : key
 }
 
-function toggle<K extends string>(list: K[], key: K, max: number, limit: Ref<boolean>, field: 'drinks' | 'hobbies'): K[] {
+function toggle<K extends string>(list: K[], key: K, field: 'drinks' | 'hobbies'): K[] {
   delete errors[field]
-  if (list.includes(key)) {
-    limit.value = false
-    return list.filter((other) => other !== key)
-  }
-  if (list.length >= max) {
-    limit.value = true
-    return list
-  }
-  limit.value = false
+  if (list.includes(key)) return list.filter((other) => other !== key)
   return [...list, key]
 }
 
 function toggleDrink(key: Drink) {
-  form.drinks = toggle(form.drinks, key, DRINKS_MAX, drinksLimit, 'drinks')
+  form.drinks = toggle(form.drinks, key, 'drinks')
   if (!form.drinks.includes('andere')) delete errors.drinkOther
 }
 
 function toggleHobby(key: Hobby) {
-  form.hobbies = toggle(form.hobbies, key, HOBBIES_MAX, hobbiesLimit, 'hobbies')
+  form.hobbies = toggle(form.hobbies, key, 'hobbies')
   if (!form.hobbies.includes('andere')) delete errors.hobbyOther
 }
 
@@ -187,12 +175,11 @@ defineExpose<StepHandle>({ save })
       <p
         v-else
         id="wizard-more-drinks-hint"
-        class="text-footnote"
-        :class="drinksLimit ? 'text-ink' : 'text-ink-faint'"
+        class="text-footnote text-ink-faint"
         aria-live="polite"
         data-testid="wizardMore.drinksHint"
       >
-        {{ drinksLimit ? copy.drinksLimit : copy.drinksHint }}
+        {{ copy.drinksHint }}
       </p>
       <UiField
         v-if="form.drinks.includes('andere')"
@@ -240,12 +227,11 @@ defineExpose<StepHandle>({ save })
       <p
         v-else
         id="wizard-more-hobbies-hint"
-        class="text-footnote"
-        :class="hobbiesLimit ? 'text-ink' : 'text-ink-faint'"
+        class="text-footnote text-ink-faint"
         aria-live="polite"
         data-testid="wizardMore.hobbiesHint"
       >
-        {{ hobbiesLimit ? copy.hobbiesLimit : copy.hobbiesHint }}
+        {{ copy.hobbiesHint }}
       </p>
       <UiField
         v-if="form.hobbies.includes('andere')"

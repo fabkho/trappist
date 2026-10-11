@@ -85,8 +85,8 @@ select throws_ok($$ update public.profiles set reading_language = 'fr' where id 
 select lives_ok($$ update public.profiles set reading_language = 'mixed' where id = auth.uid() $$,
   'gemischt is one of them');
 
-select throws_ok($$ update public.profiles set drinks = array['kaffee', 'tee', 'matcha', 'red-bull'] where id = auth.uid() $$,
-  '23514', null, 'at most three drinks');
+select lives_ok($$ update public.profiles set drinks = array['kaffee', 'tee', 'matcha', 'red-bull'] where id = auth.uid() $$,
+  'every drink is allowed, no upper bound');
 select throws_ok($$ update public.profiles set drinks = array['wein'] where id = auth.uid() $$,
   '23514', null, 'only known drinks');
 select throws_ok($$ update public.profiles set drinks = array['tee', 'tee'] where id = auth.uid() $$,
@@ -112,8 +112,8 @@ select throws_ok($$ update public.profiles set emojis = array['📚', '📚'] wh
 select lives_ok($$ update public.profiles set emojis = array['👩🏽‍💻', '🇩🇪', '1️⃣'] where id = auth.uid() $$,
   'a ZWJ sequence with a skin tone, a flag and a keycap are one emoji each');
 
-select throws_ok($$ update public.profiles set hobbies = array['laufen', 'yoga', 'wandern', 'kochen', 'backen', 'reisen'] where id = auth.uid() $$,
-  '23514', null, 'at most five hobbies');
+select lives_ok($$ update public.profiles set hobbies = array['laufen', 'yoga', 'wandern', 'radfahren', 'schwimmen', 'kochen', 'backen', 'reisen', 'handarbeit', 'musik', 'fotografie', 'garten', 'malen', 'tanzen'] where id = auth.uid() $$,
+  'every hobby is allowed, no upper bound');
 select throws_ok($$ update public.profiles set hobbies = array['golf'] where id = auth.uid() $$,
   '23514', null, 'only known hobbies');
 select lives_ok($$ update public.profiles set hobbies = array['yoga', 'andere'], hobby_other = 'Podcasts' where id = auth.uid() $$,

@@ -7,12 +7,6 @@
 export const inbox = {
   title: 'Friends',
 
-  /** The greeting under the date, by the time of day in Berlin; her first name after it when known. */
-  greeting: (hour: number, firstName: string | null) => {
-    const part = hour < 5 ? 'Gute Nacht' : hour < 11 ? 'Guten Morgen' : hour < 18 ? 'Guten Tag' : 'Guten Abend'
-    return firstName ? `${part}, ${firstName}` : part
-  },
-
   /** The tab's name while the dot shows. */
   tabNews: (tab: string) => `${tab}, es gibt Neues`,
 

@@ -8,7 +8,7 @@
 //
 // The column pads every tab page alike: the screen's margins, `lg` above and
 // the tab bar's room below. The status bar's room is the page's own: its head
-// carries `bar-top` (Friends' date eyebrow and greeting, Mein Profil's head,
+// carries `bar-top` (Friends' root, Mein Profil's head,
 // Orga's large title). Karte's map fills the screen itself.
 //
 // The top scroll edge: a thin veil of the room colour at the very top once

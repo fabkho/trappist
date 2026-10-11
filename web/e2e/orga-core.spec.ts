@@ -284,7 +284,7 @@ test('Profil-Auswahl: a new genre reaches Profil bearbeiten; removing a used one
   await expect(chip).toHaveText(label)
   await chip.click()
   await monaPage.getByTestId('wizard.next').click()
-  await expect(monaPage).toHaveURL(/\/profil$/)
+  await expect(monaPage).toHaveURL(/\/profil\/bearbeiten$/)
   await expect.poll(async () => (await sql<{ genres: string[] }>('select genres from public.profiles where id = $1', [mona.id]))[0]!.genres)
     .toContain(added!.key)
 

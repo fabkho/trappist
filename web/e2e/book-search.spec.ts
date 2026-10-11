@@ -92,7 +92,7 @@ test('Profil bearbeiten and Mein Profil: the same search in the Lieblingsbücher
   await expect(page.getByTestId('wizardTop.title').nth(2)).toHaveText('Tagebuch 1998')
   await page.setViewportSize({ width: 393, height: 852 })
   await page.getByTestId('wizard.next').click()
-  await expect(page).toHaveURL(/\/profil$/)
+  await expect(page).toHaveURL(/\/profil\/bearbeiten$/)
   await expect
     .poll(() => storedBooks(member.id, 'top'))
     .toEqual([
@@ -112,7 +112,7 @@ test('Profil bearbeiten and Mein Profil: the same search in the Lieblingsbücher
   await expect(sub).toContainText('I Am Legend')
   await expect(sub.getByTestId('wizardMore.sub.author')).toHaveText('Richard Matheson')
   await page.getByTestId('wizard.next').click()
-  await expect(page).toHaveURL(/\/profil$/)
+  await expect(page).toHaveURL(/\/profil\/bearbeiten$/)
   await expect.poll(() => storedBooks(member.id, 'sub')).toEqual([{ title: 'I Am Legend', author: 'Richard Matheson' }])
   expect(asked.queries).toEqual(['Pira', 'Tagebuch 1998', 'I am Leg'])
   // The picked suggestions' covers went along to be kept with the books; the typed title has none.
@@ -121,6 +121,8 @@ test('Profil bearbeiten and Mein Profil: the same search in the Lieblingsbücher
   // Mein Profil: her books in piles, each its own part. Her Lieblingsbücher have room for seven more (their
   // „+“ is there), so do her SuB-Leichen. Its „+“ opens the same search right here; the book picked is on that shelf at once and saved
   // like an edit.
+  await page.getByTestId('tabs.profil').click()
+  await expect(page).toHaveURL(/\/profil$/)
   await expect(page.getByTestId('profile.top')).toHaveCount(3)
   await expect(page.getByTestId('profile.addTop')).toBeVisible()
   await page.getByTestId('profile.addSub').click()
