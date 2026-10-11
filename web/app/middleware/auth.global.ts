@@ -50,6 +50,8 @@ export default defineNuxtRouteMiddleware(async (to) => {
   // The legal pages (#22) are for everyone, signed in or not: the privacy policy
   // is read before there is an account. They need nothing loaded (and open offline).
   if (to.path.startsWith(PUBLIC_PREFIX)) return
+  // Design round r4 (throwaway, never merged): the mock screens need no session.
+  if (to.path.startsWith('/mock/')) return
 
   const session = useSessionStore()
   const isAuthRoute = AUTH_ROUTES.includes(to.path)
