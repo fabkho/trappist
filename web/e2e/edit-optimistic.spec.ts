@@ -44,8 +44,11 @@ test('Speichern returns at once, slow or offline, and the change reaches the dat
   const tapped = Date.now()
   await page.getByTestId('wizard.next').click()
   await expect(page).toHaveURL(/\/profil\/bearbeiten$/, { timeout: 1_500 })
-  await expect(page.getByTestId('profile.about')).toContainText('Ich lese jetzt langsamer.', { timeout: 1_500 })
+  await expect(page.getByTestId('profileEdit.about')).toBeVisible({ timeout: 1_500 })
   expect(Date.now() - tapped).toBeLessThan(1_500)
+  // Mein Profil shows it at once too, from the store.
+  await page.getByTestId('tabs.profil').click()
+  await expect(page.getByTestId('profile.about')).toContainText('Ich lese jetzt langsamer.', { timeout: 1_500 })
   // On screen already, not in the database yet; then it arrives, nothing refused.
   expect((await profileOf(member.email)).bio).toBe('Früher.')
   await expect.poll(async () => (await profileOf(member.email)).bio, { timeout: 15_000 }).toBe('Ich lese jetzt langsamer.')

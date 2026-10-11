@@ -119,6 +119,8 @@ test('Profil bearbeiten and Mein Profil: the same search in Top 3 and in the SuB
   // Mein Profil: her books in piles, each its own part. Her Top 3 is full (no „+“ there), her SuB-Leichen
   // has room. Its „+“ opens the same search right here; the book picked is on that shelf at once and saved
   // like an edit.
+  await page.getByTestId('tabs.profil').click()
+  await expect(page).toHaveURL(/\/profil$/)
   await expect(page.getByTestId('profile.top')).toHaveCount(3)
   await expect(page.getByTestId('profile.addTop')).toHaveCount(0)
   await page.getByTestId('profile.addSub').click()
