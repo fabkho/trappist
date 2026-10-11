@@ -32,7 +32,10 @@ export const GENRE_OTHER_MAX = 40
 export const GENRES_MAX = 3
 export const BOOK_TITLE_MAX = 120
 export const BOOK_AUTHOR_MAX = 80
-export const BOOKS_PER_LIST = 3
+/** The most books one list holds (Lieblingsbücher, Nicht meins, SuB-Leichen); `set_books` refuses more. */
+export const BOOKS_MAX = 10
+/** The Lieblingsbücher a complete profile needs (`set_books` / `profile_missing`); the other two lists may stay empty. */
+export const TOP_BOOKS_MIN = 3
 export const NAME_MIN = 2
 export const NAME_MAX = 40
 
@@ -276,7 +279,7 @@ export function stepIsFilled(step: WizardStep, p: StepFacts): boolean {
     case 'weekends-genre':
       return p.genres.length > 0 && (!p.genres.includes('andere') || !!p.genreOther)
     case 'top':
-      return p.topBooks.length > 0
+      return p.topBooks.length >= TOP_BOOKS_MIN
     default:
       return OPTIONAL_STEPS.has(step) || step === 'done'
   }
@@ -312,7 +315,7 @@ const MISSING_LABELS: Record<MissingField, string> = {
   city: 'Wohnort',
   genres: 'mindestens ein Lieblingsgenre',
   genre_other: 'dein eigenes Genre',
-  top_books: 'mindestens ein Lieblingsbuch',
+  top_books: 'mindestens drei Lieblingsbücher',
 }
 
 function listGerman(items: string[]): string {
@@ -400,11 +403,11 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
     field: 'books',
     sentence: 'Der Name der Autorin oder des Autors darf höchstens 80 Zeichen lang sein.',
   },
-  { match: 'books_too_many', field: 'books', sentence: 'Höchstens drei Bücher pro Liste.' },
+  { match: 'books_too_many', field: 'books', sentence: 'Höchstens zehn Bücher pro Liste.' },
   {
     match: 'top_books_required',
     field: 'books',
-    sentence: 'Mindestens ein Lieblingsbuch gehört zu deinem Profil.',
+    sentence: 'Mindestens drei Lieblingsbücher gehören zu deinem Profil.',
   },
   // "Mehr über dich" (constraint names; the database's own rules).
   { match: 'profiles_top_screens_valid', field: 'screens', sentence: 'Bis zu drei verschiedene Titel, jeder höchstens 120 Zeichen lang.' },

@@ -16,8 +16,17 @@ describe('matching', () => {
   let ida: Member
   let berit: Member
   let carla: Member
-  // A title nobody else on the shared stack has, so Berit is Ida's best fit.
-  const shared = `Das Probebuch ${randomUUID().slice(0, 8)}`
+  // A title nobody else on the shared stack has, so Berit is Ida's best fit — and their third book is
+  // unique to this run as well. The suite runs several files side by side on one stack (ci.yml,
+  // `--maxWorkers=3`; vitest.config.ts two), and another file's fixture must not share a *second* book
+  // with either of them: two shared books already put a stranger within thousandths of Berit's score
+  // (measured 0.7286 against 0.7284), so the top suggestion hangs on the stack's own data — or, on an
+  // exact tie, on `order by score desc, o.id`. `wizard-store.test.ts` leaves a member carrying
+  // Middlemarch and "Der Zauberberg" in the fixture's city and genre: that was exactly Ida's third book
+  // under the old arrangement, which is what turned this file red on CI while it stayed green here.
+  const tag = randomUUID().slice(0, 8)
+  const shared = `Das Probebuch ${tag}`
+  const own = (who: string) => `Das eigene Buch ${who} ${tag}`
 
   beforeAll(async () => {
     ida = await signUpMember('Ida Abgleich')
@@ -28,6 +37,7 @@ describe('matching', () => {
       const saved = await createProfile(m.client).setBooks('top', [
         { title: 'Middlemarch', author: 'George Eliot' },
         { title: m === ida ? shared : shared.toUpperCase(), author: 'Hedda Probe' },
+        { title: own(m === ida ? 'Ida' : 'Berit'), author: null },
       ])
       if (saved.error) throw new Error(saved.error)
     }

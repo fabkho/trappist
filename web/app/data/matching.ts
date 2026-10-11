@@ -26,7 +26,7 @@ export type Lover = 'her' | 'you'
  * at most four, plus at most one `spark` (Gesprächsstoff) at the end.
  */
 export type Reason =
-  /** Both have it in their Top 3. */
+  /** Both have it among their Lieblingsbücher. */
   | { kind: 'book'; title: string; author: string | null }
   /** Both were at these weekends, newest first. */
   | { kind: 'weekend'; titles: string[] }

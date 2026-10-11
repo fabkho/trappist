@@ -8,6 +8,7 @@ import {
   formValues,
   mergedFacts,
   readDraft,
+  rowsFrom,
   writeDraft,
 } from '@/data/draft'
 import { NO_HANDLES, NO_MORE } from '@/data/more'
@@ -175,6 +176,15 @@ describe('the rules checked before sending', () => {
     expect(checkGenres(['lyrik'], '')).toEqual({})
   })
 
+  it('gives a list as many rows as books, the Lieblingsbücher at least three', () => {
+    const books = Array.from({ length: 10 }, (_, n) => ({ title: `Buch ${n + 1}`, author: null }))
+    expect(rowsFrom([], 3)).toHaveLength(3)
+    expect(rowsFrom([], 0)).toEqual([])
+    expect(rowsFrom(books.slice(0, 4), 3).map((r) => r.title)).toEqual(['Buch 1', 'Buch 2', 'Buch 3', 'Buch 4'])
+    expect(rowsFrom(books, 3)).toHaveLength(10)
+    expect(rowsFrom([...books, { title: 'Elf', author: null }], 3)).toHaveLength(10)
+  })
+
   it('checks books and the bio', () => {
     expect(checkBooks([{ title: 'Middlemarch', author: '' }, { title: '', author: 'x' }])).toEqual({})
     expect(checkBooks([{ title: 'x'.repeat(121) }])).toEqual({
@@ -183,8 +193,9 @@ describe('the rules checked before sending', () => {
     expect(checkBooks([{ title: 'Middlemarch', author: 'x'.repeat(81) }])).toEqual({
       books: 'Der Name der Autorin oder des Autors darf höchstens 80 Zeichen lang sein.',
     })
-    expect(checkBooks(Array.from({ length: 4 }, () => ({ title: 'Buch' })))).toEqual({
-      books: 'Höchstens drei Bücher pro Liste.',
+    expect(checkBooks(Array.from({ length: 10 }, () => ({ title: 'Buch' })))).toEqual({})
+    expect(checkBooks(Array.from({ length: 11 }, () => ({ title: 'Buch' })))).toEqual({
+      books: 'Höchstens zehn Bücher pro Liste.',
     })
     expect(checkBio('x'.repeat(300))).toEqual({})
     expect(checkBio('x'.repeat(301))).toEqual({ bio: 'Dein Text darf höchstens 300 Zeichen lang sein.' })

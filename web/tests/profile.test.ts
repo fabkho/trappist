@@ -16,6 +16,8 @@ function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }): n
 
 const thisYear = new Date().getFullYear()
 /** A date of birth that makes her 34 today: 1 January has always passed. */
+/** The three Lieblingsbücher a profile needs. */
+const EMMA3 = [{ title: 'Emma', author: null }, { title: 'Persuasion', author: null }, { title: 'Mansfield Park', author: null }]
 const born34 = `${thisYear - 34}-01-01`
 
 async function own(profile: Profile) {
@@ -215,7 +217,7 @@ describe('the profile wizard', () => {
   it('will not complete without a favourite book, and says so', async () => {
     expect(await profile.completeProfile()).toEqual({
       completedAt: null,
-      error: 'Für dein Profil fehlt noch: mindestens ein Lieblingsbuch.',
+      error: 'Für dein Profil fehlt noch: mindestens drei Lieblingsbücher.',
       missing: ['top_books'],
     })
     expect(resumeStep(await own(profile))).toBe('top')
@@ -238,10 +240,10 @@ describe('the profile wizard', () => {
     expect((await own(profile)).topBooks).toEqual(stored)
   })
 
-  it('refuses a fourth book and keeps the list as it was', async () => {
-    const four = ['A', 'B', 'C', 'D'].map((title) => ({ title }))
-    expect(await profile.setBooks('top', four)).toEqual({
-      error: 'Höchstens drei Bücher pro Liste.',
+  it('refuses an eleventh book and keeps the list as it was', async () => {
+    const eleven = Array.from({ length: 11 }, (_, n) => ({ title: `Buch ${n + 1}` }))
+    expect(await profile.setBooks('top', eleven)).toEqual({
+      error: 'Höchstens zehn Bücher pro Liste.',
       field: 'books',
       books: null,
     })
@@ -252,6 +254,17 @@ describe('the profile wizard', () => {
     })
     expect((await own(profile)).topBooks).toHaveLength(3)
     await profile.passStep('top')
+  })
+
+  it('takes ten books in every list, and the optional two down to none', async () => {
+    const ten = Array.from({ length: 10 }, (_, n) => ({ title: `Buch ${n + 1}`, author: n % 2 ? `Autor ${n}` : null }))
+    expect((await profile.setBooks('hate', ten)).books).toHaveLength(10)
+    expect((await profile.setBooks('hate', [])).books).toEqual([])
+    const kept = (await own(profile)).topBooks
+    expect((await profile.setBooks('top', ten)).books?.map((b) => b.title)).toEqual(ten.map((b) => b.title))
+    expect((await own(profile)).topBooks).toHaveLength(10)
+    await profile.setBooks('top', kept.map(({ title, author }) => ({ title, author })))
+    expect((await own(profile)).topBooks).toHaveLength(3)
   })
 
   it('keeps the books she could not stand apart, and lets her empty them', async () => {
@@ -290,10 +303,13 @@ describe('the profile wizard', () => {
 
   it('keeps a complete profile from being edited below the minimum', async () => {
     expect(await profile.setBooks('top', [])).toEqual({
-      error: 'Mindestens ein Lieblingsbuch gehört zu deinem Profil.',
+      error: 'Mindestens drei Lieblingsbücher gehören zu deinem Profil.',
       field: 'books',
       books: null,
     })
+    expect((await profile.setBooks('top', [{ title: 'A' }, { title: 'B' }])).error).toBe(
+      'Mindestens drei Lieblingsbücher gehören zu deinem Profil.',
+    )
     expect(await profile.setName('  ')).toEqual({
       error: 'Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
       field: null,
@@ -442,7 +458,7 @@ describe('the host and her weekends', () => {
       const profile = createProfile(nina.client)
       expect(await profile.saveAboutYou({ name: 'Nina', birthDate: born34, city: FREIBURG })).toEqual({ error: null, field: null })
       expect(await profile.setGenres(['lyrik'])).toEqual({ error: null, field: null })
-      expect(await profile.setBooks('top', [{ title: 'Emma', author: null }])).toMatchObject({ error: null, field: null })
+      expect(await profile.setBooks('top', EMMA3)).toMatchObject({ error: null, field: null })
       const completion = await profile.completeProfile()
       expect(completion.error).toBeNull()
       const p = await own(profile)
@@ -453,7 +469,7 @@ describe('the host and her weekends', () => {
       const member = createProfile(ida.client)
       await member.saveAboutYou({ name: 'Ida', birthDate: born34, city: FREIBURG })
       await member.setGenres(['lyrik'])
-      await member.setBooks('top', [{ title: 'Emma', author: null }])
+      await member.setBooks('top', EMMA3)
       // Signed up with a code without a weekend: she has none, and needs none.
       expect(await member.completeProfile()).toMatchObject({ error: null, missing: [] })
       expect((await own(member)).weekendIds).toEqual([])

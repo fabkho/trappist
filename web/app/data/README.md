@@ -68,7 +68,7 @@ year), `birthDateRange()` (`{ earliest, latest }`, ISO, for a date input's `min`
 `birthDateInRange(birthDate)`, `parseIsoDate`, `todayIso`, `explainProfileError(message)` /
 `translateProfileError(message)`, `parseMissing(message)`, `avatarPublicUrl(client, path, version?)`
 (`members.ts` uses it for other members' photos), and the constants `WIZARD_STEPS`, `GENRES`, `GENRES_MAX`,
-`BIO_MAX`, `GENRE_OTHER_MAX`, `BOOK_TITLE_MAX`, `BOOK_AUTHOR_MAX`, `BOOKS_PER_LIST`,
+`BIO_MAX`, `GENRE_OTHER_MAX`, `BOOK_TITLE_MAX`, `BOOK_AUTHOR_MAX`, `BOOKS_MAX`, `TOP_BOOKS_MIN`,
 `NAME_MIN`/`NAME_MAX` for counters and `maxlength`.
 
 ### What the database does for you
@@ -89,10 +89,10 @@ year), `birthDateRange()` (`{ earliest, latest }`, ISO, for a date input's `min`
   aus der Liste."). On a complete profile an empty list is the minimum rule below instead.
 - **Text.** Trimmed; blank is absent. Choosing genres without `andere` drops `genreOther`.
 - **Completion.** `completed_at` is set by `completeProfile()` only — the update grant does not
-  include it. Required: name, date of birth, city, ≥ 1 genre (+ own wording for `andere`), ≥ 1 top
-  book. No weekend: they come from invite codes and the Orga (below), so someone who joined with a
+  include it. Required: name, date of birth, city, ≥ 1 genre (+ own wording for `andere`), ≥ 3 Lieblingsbücher
+  (`top`, up to ten: `BOOKS_MAX`; Nicht meins and SuB-Leichen 0–10). No weekend: they come from invite codes and the Orga (below), so someone who joined with a
   code of the Orga's completes without one. Photo, disliked books and bio are optional. Refused with e.g. "Für dein Profil
-  fehlt noch: Geburtsdatum und mindestens ein Lieblingsbuch." and `missing: ['birth_date', 'top_books']`.
+  fehlt noch: Geburtsdatum und mindestens drei Lieblingsbücher." and `missing: ['birth_date', 'top_books']`.
 - **Gate.** Until complete, a member reads only her own profile, books and weekend links; once
   complete she reads every *complete* member. Incomplete profiles are invisible to everyone but their
   owner. Admins read everything. The navigation gate (#5) sits on top of this, not instead of it.
@@ -101,8 +101,8 @@ year), `birthDateRange()` (`{ earliest, latest }`, ISO, for a date input's `min`
 
 A complete profile stays complete. The same setters serve the profile tab, and they refuse to drop
 below the minimum instead of quietly locking her out of the map again: emptying name/date of birth/city/
-genres → "Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil …", `setBooks('top', [])` →
-"Mindestens ein Lieblingsbuch gehört zu deinem Profil." Direct table writes around the RPCs are
+genres → "Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil …", `setBooks('top', …)` with fewer than three →
+"Mindestens drei Lieblingsbücher gehören zu deinem Profil." (a profile completed with fewer earlier stays complete; the rule bites on editing) Direct table writes around the RPCs are
 refused too (deferred checks at commit). Swapping for other values is always fine.
 
 ### Weekends

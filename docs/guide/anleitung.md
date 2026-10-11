@@ -114,12 +114,12 @@ einlösen …
 
 ![Schritt 3: die Genres, bis zu drei](img/07-genres.png)
 
-**Schritt 4 — Deine Top 3.** Die Bücher, die du allen in die Hand drücken würdest.
-Eins reicht für den Anfang, die Autorin ist freiwillig.
+**Schritt 4 — Deine Lieblingsbücher.** Die Bücher, die du allen in die Hand drücken würdest.
+Drei brauchst du, bis zu zehn passen hinein. Die Autorin ist freiwillig.
 
 ![Schritt 4: Titel und Autorin der Lieblingsbücher](img/08-top-3.png)
 
-**Schritt 5 — Nicht meins.** Bis zu drei Bücher, mit denen du nichts anfangen konntest.
+**Schritt 5 — Nicht meins.** Bis zu zehn Bücher, mit denen du nichts anfangen konntest.
 Darf auch leer bleiben — dafür ist **„Überspringen“** da.
 
 ![Schritt 5: Nicht meins](img/09-nicht-meins.png)

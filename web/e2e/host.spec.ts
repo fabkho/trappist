@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
 import { hostId, sql } from '../tests/support/stack'
 import { signInWithSession } from './support/session'
-import { enterBook, stubGeoapify } from './support/wizard'
+import { enterBooks, stubGeoapify, THREE_BOOKS } from './support/wizard'
 
 /**
  * The host needs no weekends (SPEC.md §4.2, docs/parity.md): Nina is the host
@@ -83,7 +83,7 @@ test.describe('the host herself', () => {
     await page.getByTestId('wizard.next').click()
 
     await step(page, 'top')
-    await enterBook(page, 'wizardTop.title', 0, 'Emma')
+    await enterBooks(page, 'wizardTop.title', THREE_BOOKS)
     await page.getByTestId('wizard.next').click()
 
     await step(page, 'hate')
