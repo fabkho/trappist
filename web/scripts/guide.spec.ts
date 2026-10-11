@@ -172,6 +172,7 @@ test.describe('Anleitung', () => {
     // A title is entered in the book search's palette (taken as typed here: the function `books` is not served).
     await enterBook(page, 'wizardTop.title', 0, 'Middlemarch')
     await enterBook(page, 'wizardTop.title', 1, 'Die Wand')
+    await enterBook(page, 'wizardTop.title', 2, 'Stoner')
     await shot(page, '08-top-3')
     await page.getByTestId('wizard.next').click()
 

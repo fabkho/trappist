@@ -45,7 +45,7 @@ begin
      set name = coalesce(name, 'Gast'), birth_date = '1985-04-02', city = 'Kassel', lat = 51.31, lng = 9.48,
          genres = array['lyrik']
    where id = p_id;
-  insert into public.books (profile_id, kind, position, title) values (p_id, 'top', 1, 'Emma');
+  insert into public.books (profile_id, kind, position, title) values (p_id, 'top', 1, 'Emma'), (p_id, 'top', 2, 'Persuasion'), (p_id, 'top', 3, 'Mansfield Park');
 end;
 $$;
 

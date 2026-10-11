@@ -304,13 +304,23 @@ export function landscapePng(
 
 // ------------------------------------------------------------------ books
 
+/** The three Lieblingsbücher a profile needs (the Lieblingsbücher step does not go on with fewer). */
+export const THREE_BOOKS = ['Middlemarch', 'Die Wand', 'Stoner']
+
+/** Fills the first places of a list one after the other (`enterBook`). */
+export async function enterBooks(page: Page, field: string, titles: readonly string[]): Promise<void> {
+  for (const [index, title] of titles.entries()) await enterBook(page, field, index, title)
+}
+
 /**
  * Fills a place of a book list the way a member does it now: a tap on the place opens the search
  * palette, she types the title and takes it as typed (Return, „… so eintragen“). `field` is the
  * list's title test id (`wizardTop.title`, `wizardMore.sub.title`).
  */
 export async function enterBook(page: Page, field: string, index: number, title: string): Promise<void> {
-  await page.getByTestId(field).nth(index).click()
+  // A place that is not there yet (a list grows with its books): „Buch hinzufügen“ opens it, and its search.
+  if ((await page.getByTestId(field).count()) <= index) await page.getByTestId(field.replace(/\.title$/, '.add')).click()
+  else await page.getByTestId(field).nth(index).click()
   const query = page.getByTestId(`${field}Query`)
   await query.fill(title)
   await query.press('Enter')

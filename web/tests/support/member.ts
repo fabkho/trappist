@@ -104,7 +104,11 @@ export async function completeMember(
 ): Promise<CompletedProfile> {
   const profile = createProfile(member.client)
   const weekendId = await createWeekend()
-  const top = [{ title: 'Middlemarch', author: 'George Eliot', cover: null }]
+  const top = [
+    { title: 'Middlemarch', author: 'George Eliot', cover: null },
+    { title: 'Stoner', author: 'John Williams', cover: null },
+    { title: 'Die Wand', author: 'Marlen Haushofer', cover: null },
+  ]
   const hate = extras.hate ?? []
   const genres = extras.genres ?? ['klassiker']
   const steps = [

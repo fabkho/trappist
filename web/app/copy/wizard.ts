@@ -39,12 +39,12 @@ export const wizardCopy = {
       lead: 'Wo wir uns begegnet sind, und was du am liebsten liest.',
     },
     top: {
-      title: 'Deine Top 3',
-      lead: 'Die Bücher, die du allen in die Hand drücken würdest. Eins reicht für den Anfang.',
+      title: 'Deine Lieblingsbücher',
+      lead: 'Die Bücher, die du allen in die Hand drücken würdest. Drei brauchst du, bis zu zehn passen hinein.',
     },
     hate: {
       title: 'Nicht meins',
-      lead: 'Bis zu drei Bücher, mit denen du nichts anfangen konntest. Das darf auch leer bleiben.',
+      lead: 'Bis zu zehn Bücher, mit denen du nichts anfangen konntest. Das darf auch leer bleiben.',
     },
     bio: {
       title: 'Über mich',
@@ -128,7 +128,21 @@ export const wizardCopy = {
     titleLabel: (index: number) => `Buch ${index}, Titel`,
     /** The author of a picked book, as the place names it. */
     by: (author: string) => `von ${author}`,
-    topMissing: 'Trag mindestens ein Lieblingsbuch ein.',
+    /** The Lieblingsbücher still short of three (wizard and Bearbeiten refuse to go on): `missing` is how many. */
+    topMissing: (missing: number) =>
+      missing >= 3
+        ? 'Trag mindestens drei Lieblingsbücher ein.'
+        : missing === 2
+          ? 'Trag noch zwei Lieblingsbücher ein.'
+          : 'Trag noch ein Lieblingsbuch ein.',
+    /** Under the Lieblingsbücher while there are fewer than three. */
+    topNeed: (missing: number) => (missing === 1 ? 'Noch 1 Lieblingsbuch' : `Noch ${missing} Lieblingsbücher`),
+    /** How many of the ten places are filled, at the end of a list. */
+    count: (count: number, max: number) => `${count} von ${max}`,
+    /** The way to one more book, after the last (the list has room for ten). */
+    add: 'Buch hinzufügen',
+    /** In its place once ten books stand in the list. */
+    full: 'Zehn Bücher sind genug, mehr passen nicht in diese Liste.',
     /** The book search, a palette over the page (BookSearchPalette.vue). */
     /** A filled book's way out of the list (the ✕ in its box). */
     remove: (index: number) => `Buch ${index} entfernen`,
@@ -169,7 +183,7 @@ export const wizardCopy = {
     city: 'Wohnort ergänzen',
     genres: 'Genres wählen',
     genre_other: 'Genre beschreiben',
-    top_books: 'Lieblingsbuch eintragen',
+    top_books: 'Lieblingsbücher eintragen',
   } satisfies Record<MissingField, string>,
 
   /** The top of every step: her profile as it grows (WizardPreview). */
@@ -192,7 +206,7 @@ export const wizardCopy = {
       photo: 'Foto',
       about: 'Über dich',
       'weekends-genre': 'Wochenenden & Genres',
-      top: 'Top 3',
+      top: 'Lieblingsbücher',
       hate: 'Nicht meins',
       more: 'Mehr über dich',
     } satisfies Record<Exclude<PassableStep, 'bio'>, string>,

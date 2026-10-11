@@ -181,6 +181,6 @@ describe('the profile gate', () => {
     const { data: seen } = await done.client.from('profiles').select('id').eq('id', fresh.id)
     expect(seen).toEqual([{ id: fresh.id }])
     const { data: sees } = await fresh.client.from('books').select('title').eq('profile_id', done.id)
-    expect(sees).toEqual([{ title: 'Middlemarch' }])
+    expect(sees).toEqual([{ title: 'Middlemarch' }, { title: 'Stoner' }, { title: 'Die Wand' }])
   })
 })

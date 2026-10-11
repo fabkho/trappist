@@ -137,7 +137,7 @@ export const orga = {
       city: 'Wohnort',
       genres: 'Lieblingsgenres',
       genre_other: 'das eigene Genre',
-      top_books: 'Lieblingsbuch',
+      top_books: 'Lieblingsbücher',
     } as Record<string, string>,
     emptyProfile: 'Sie hat noch nichts von ihrem Profil ausgefüllt.',
 

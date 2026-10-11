@@ -1,5 +1,6 @@
 import {
-  BOOKS_PER_LIST,
+  BOOKS_MAX,
+  TOP_BOOKS_MIN,
   parseIsoDate,
   WIZARD_STEPS,
   type Book,
@@ -130,8 +131,12 @@ export function furthest(a: PassableStep | null, b: PassableStep | null): Passab
   return WIZARD_STEPS.indexOf(a) >= WIZARD_STEPS.indexOf(b) ? a : b
 }
 
-export const rowsFrom = (books: Book[]): BookRow[] =>
-  Array.from({ length: BOOKS_PER_LIST }, (_, index) => ({
+/**
+ * A list as its form holds it: one row per book, up to `BOOKS_MAX`, and empty rows after them up to
+ * `places` (the Lieblingsbücher keep three places open; the other lists grow with her).
+ */
+export const rowsFrom = (books: Book[], places = 0): BookRow[] =>
+  Array.from({ length: Math.min(BOOKS_MAX, Math.max(books.length, places)) }, (_, index) => ({
     title: books[index]?.title ?? '',
     author: books[index]?.author ?? '',
   }))
@@ -151,7 +156,7 @@ export function storedValues<S extends DraftStep>(step: S, p: OwnProfile | null)
       genres: [...(p?.genres ?? [])],
       genreOther: p?.genreOther ?? '',
     }),
-    top: () => rowsFrom(p?.topBooks ?? []),
+    top: () => rowsFrom(p?.topBooks ?? [], TOP_BOOKS_MIN),
     hate: () => rowsFrom(p?.hateBooks ?? []),
     bio: () => p?.bio ?? '',
     more: () => ({
