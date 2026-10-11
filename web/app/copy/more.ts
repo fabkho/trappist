@@ -54,6 +54,20 @@ export const moreCopy = {
   goodreads: 'Goodreads oder READO',
   goodreadsPlaceholder: 'Dein Name dort oder der Link',
   goodreadsHint: 'Mit dem Link zu deinem Profil dort ist er auf deinem Profil antippbar.',
+  /** Her READO, StoryGraph and TikTok on the profile: @name, and what a screen reader says. */
+  nameLink: (name: string) => `@${name}`,
+  nameLabel: (name: string, site: string) => `@${name} auf ${site} öffnen`,
+  /** Profil bearbeiten (P2) and the wizard: one field per platform. */
+  reado: 'READO',
+  readoPlaceholder: '@deinname',
+  storygraph: 'StoryGraph',
+  storygraphPlaceholder: '@deinname',
+  tiktok: 'TikTok',
+  tiktokPlaceholder: '@deinname',
+  /** Beruf (Profil bearbeiten, the wizard's about step). */
+  job: 'Beruf',
+  jobPlaceholder: 'z. B. Buchhändlerin',
+  jobHint: 'Steht unter deinem Namen. Bis zu 60 Zeichen, kann leer bleiben.',
   /** On the profile. */
   instagramLink: (handle: string) => `@${handle}`,
   instagramLabel: (handle: string) => `@${handle} auf Instagram öffnen`,

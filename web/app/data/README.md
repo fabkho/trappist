@@ -10,7 +10,7 @@ back and turns refusals into German. Screens never import from here directly —
 | `createSupabaseClient.ts` | The one client configuration (app and tests). |
 | `auth.ts` | `createAuth(client)`: email code sign-in/up, `translateAuthError`. |
 | `profile.ts` | `createProfile(client)`: the profile wizard, profile tab and gate; pure helpers. |
-| `more.ts` | "Mehr über dich": the reading languages' keys, limits, `isSingleEmoji`, `parseEmojis`, `normaliseInstagram`, `instagramUrl`, the shapes `MoreAboutMe` and `Handles`. |
+| `more.ts` | "Mehr über dich": the reading languages' keys, limits, `isSingleEmoji`, `parseEmojis`, `normaliseInstagram|Tiktok|Storygraph|Reado`, `platformUrl` (where each of the five links leads), `goodreadsProblem|Link`, `splitGoodreadsReado`, the shapes `MoreAboutMe` and `Handles` (five links), `JOB_MAX`. |
 | `members.ts` | `createMembers(client)`: the map's markers and one member's profile sheet. |
 | `connections.ts` | `createConnections(client)`: connect requests (ask, answer, withdraw, state), `translateConnectionError`. |
 | `inbox.ts` | `createInbox(client)`: the inbox (conversations, requests both ways), the tab dot's counts, `conversationWith`. |
@@ -40,11 +40,12 @@ const profile = createProfile(useBackend()!)
 
 getOwnProfile(): Promise<Loaded<OwnProfile>>        // fields (birthDate: ISO, hers only), topBooks/hateBooks,
                                                     // weekendIds, weekends (hers, readable ones), avatarUrl,
-                                                    // more (MoreAboutMe), handles (her Instagram, Goodreads/READO),
+                                                    // more (MoreAboutMe), handles (her five links), job (Beruf),
                                                     // wizardStep, completedAt, isComplete
 listActiveWeekends(): Promise<Loaded<Weekend[]>>    // { id, title, startsOn, endsOn, location }, newest first
 redeemInvite(code): Promise<Loaded<Weekend>>        // "Einladungscode einlösen": the code's weekend becomes hers
-saveAboutYou({ name, birthDate, city }): Promise<Saved>   // birthDate 'YYYY-MM-DD'; city: Place = { name, lat, lng }
+saveAboutYou({ name, birthDate, city, job? }): Promise<Saved>   // birthDate 'YYYY-MM-DD'; city: Place = { name, lat, lng };
+                                                    // job (Beruf, ≤ 60): left out = unchanged, '' removes it
 setName(name): Promise<Saved>
 setGenres(genres: Genre[], other?: string): Promise<Saved> // 1–3 distinct keys, order kept;
                                                     // `other` only kept with 'andere' among them
@@ -53,12 +54,14 @@ setBooks(kind: 'top' | 'hate' | 'sub', items: BookInput[]): Promise<Saved>  // �
                                                     // our server keeps a copy, the book is saved with it (no source:
                                                     // the cover it has stays; a failure saves it without)
 setBio(bio: string | null): Promise<Saved>          // blank or null removes it
+setJob(job: string | null): Promise<Saved>          // her Beruf, ≤ 60 characters; blank or null removes it
 passStep(step: PassableStep): Promise<Saved>        // she left this step forwards (saved or skipped)
 uploadAvatar(photo: Blob): Promise<Loaded<{ path, url }>>  // JPEG/WebP ≤ 2 MB → {user_id}/avatar.jpg
 removeAvatar(): Promise<Saved>                      // object and avatar_path both gone
 completeProfile(): Promise<Completion>              // { completedAt } or { error, missing: MissingField[] }
 setMore(more: MoreFields): Promise<Saved>           // "Mehr über dich", the public fields; [] / blank = not given
-setHandles({ instagram, goodreads }): Promise<Loaded<Handles>>  // connected members only see them; both blank removes
+setHandles({ instagram, goodreads, reado, storygraph, tiktok }): Promise<Loaded<Handles>>  // all five are sent (a missing one is removed);
+                                                    // connected members only see them; all blank removes
 saveMore(input: MoreInput): Promise<Saved>          // the whole step: setMore + setBooks('sub') + setHandles
 ```
 
@@ -175,9 +178,9 @@ getMemberProfile(id): Promise<Loaded<MemberProfile>>  // rpc member_profile; MEM
   once, Apple TV then Wikipedia; a save waits at most ~15 s for it and never fails because of it); older rows by
   the backfill (README, "Covers: backfill"). `member_profile` returns the paths, `getMemberProfile` and
   `getOwnProfile` turn them into URLs.
-- **`MemberProfile`** `{ id, name, age, city, avatarUrl, weekendTitles, genres, genreOther, topBooks,
-  hateBooks, bio, isHost, more, handles }`: what the sheet shows (spec 4.3). `handles` (Instagram,
-  Goodreads/READO) come from `member_handles()` and are null unless the two are connected (and see each other). Never a phone number (there is none) or anything
+- **`MemberProfile`** `{ id, name, age, birthday, job, city, avatarUrl, weekendTitles, genres, genreOther, topBooks,
+  hateBooks, bio, isHost, more, handles }`: what the sheet shows (spec 4.3). `birthday` is her birthday's day and
+  month as `MM-DD`, never the year; `job` her Beruf. `handles` (the five external links) come from `member_handles()` and are null unless the two are connected (and see each other). Never a phone number (there is none) or anything
   from `accounts`, no pin. `weekendTitles` come from the catalogue, newest first, retired weekends
   included. Somebody she may not see (unfinished, unknown, a malformed id; later blocked) reads the
   same: `error: MEMBER_UNAVAILABLE` ("Dieses Profil ist gerade nicht zu sehen.").

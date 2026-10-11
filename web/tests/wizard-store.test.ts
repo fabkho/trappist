@@ -84,6 +84,9 @@ describe('Profil bearbeiten and the covers', () => {
       hobbyOther: '',
       instagram: '',
       goodreads: '',
+      reado: '',
+      storygraph: '',
+      tiktok: '',
     })
     await drained(wizard)
     expect(profileStore.profile!.more.subBooks).toEqual([
@@ -132,6 +135,9 @@ describe('a book added on Mein Profil', () => {
       hobbyOther: null,
       instagram: 'nora.liest',
       goodreads: 'Nora R.',
+      reado: 'nora_liest',
+      storygraph: null,
+      tiktok: 'nora.liest',
     })
     const { profileStore, wizard } = await storesFor(nora)
 
@@ -150,6 +156,13 @@ describe('a book added on Mein Profil', () => {
       emojis: ['📚'],
       hobbies: ['yoga'],
     })
-    expect(stored.handles).toEqual({ instagram: 'nora.liest', goodreads: 'Nora R.' })
+    // The links the step has no field for yet stay as they were.
+    expect(stored.handles).toEqual({
+      instagram: 'nora.liest',
+      goodreads: 'Nora R.',
+      reado: 'nora_liest',
+      storygraph: null,
+      tiktok: 'nora.liest',
+    })
   })
 })

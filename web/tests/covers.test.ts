@@ -197,6 +197,9 @@ describe('what the data layer makes of it', () => {
       hobbyOther: '',
       instagram: '',
       goodreads: '',
+      reado: '',
+      storygraph: '',
+      tiktok: '',
     } as unknown as Parameters<typeof moreShown>[0]
     expect(moreShown(values, stored).more.screenCovers).toEqual([null, 'u1', null])
     expect(moreShown(values).more.screenCovers).toEqual([null, null, null])

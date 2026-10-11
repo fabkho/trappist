@@ -5,10 +5,16 @@ import {
   goodreadsLink,
   goodreadsProblem,
   graphemes,
+  hasHandles,
   instagramUrl,
   isSingleEmoji,
   normaliseInstagram,
+  normaliseReado,
+  normaliseStorygraph,
+  normaliseTiktok,
   parseEmojis,
+  platformUrl,
+  splitGoodreadsReado,
   NO_HANDLES,
   NO_MORE,
 } from '@/data/more'
@@ -36,6 +42,9 @@ const empty = (): MoreValues => ({
   hobbyOther: '',
   instagram: '',
   goodreads: '',
+  reado: '',
+  storygraph: '',
+  tiktok: '',
 })
 
 describe('one emoji', () => {
@@ -83,6 +92,85 @@ describe('the Instagram handle', () => {
   })
 })
 
+// The same rules as public.normalise_tiktok / _storygraph / _reado (supabase/tests/profile_job_links_test.sql).
+describe('the TikTok username', () => {
+  it.each([
+    ['@Lena.Liest', 'lena.liest'],
+    ['https://www.tiktok.com/@Lena.Liest?lang=de', 'lena.liest'],
+    ['tiktok.com/@lena_1/video/123', 'lena_1'],
+    ['https://vm.tiktok.com/@lena', 'lena'],
+    ['.lena', '.lena'],
+    ['a'.repeat(24), 'a'.repeat(24)],
+    ['', ''],
+    ['a', null],
+    ['a'.repeat(25), null],
+    ['lena.', null],
+    ['lena-liest', null],
+    ['lena liest', null],
+  ])('%j → %j', (typed, name) => {
+    expect(normaliseTiktok(typed)).toBe(name)
+  })
+})
+
+describe('the StoryGraph username', () => {
+  it.each([
+    ['@Lena_Liest', 'lena_liest'],
+    ['https://app.thestorygraph.com/profile/lena_liest?x=1', 'lena_liest'],
+    ['thestorygraph.com/profile/lena_liest', 'lena_liest'],
+    ['', ''],
+    ['ab', null],
+    ['a'.repeat(31), null],
+    ['lena.liest', null],
+    ['lena-liest', null],
+  ])('%j → %j', (typed, name) => {
+    expect(normaliseStorygraph(typed)).toBe(name)
+  })
+})
+
+describe('the READO name', () => {
+  it.each([
+    ['https://reado.app/de/profile/Lena_Liest', 'Lena_Liest'],
+    ['reado.app/en/profile/_readabook_._', '_readabook_._'],
+    ['  @Lena-Liest ', 'Lena-Liest'],
+    ['', ''],
+    ['@lena liest', null],
+    ['reado.app/de', null],
+    ['a'.repeat(41), null],
+  ])('%j → %j', (typed, name) => {
+    expect(normaliseReado(typed)).toBe(name)
+  })
+})
+
+describe('where a platform\'s value leads', () => {
+  it('builds the profile address of a name, and takes Goodreads\' link as it is', () => {
+    expect(platformUrl('instagram', 'lena.liest')).toBe('https://instagram.com/lena.liest')
+    expect(platformUrl('tiktok', 'lena.liest')).toBe('https://www.tiktok.com/@lena.liest')
+    expect(platformUrl('storygraph', 'lena_liest')).toBe('https://app.thestorygraph.com/profile/lena_liest')
+    expect(platformUrl('reado', 'Lena_Liest')).toBe('https://reado.app/de/profile/Lena_Liest')
+    expect(platformUrl('goodreads', 'goodreads.com/user/show/1-lena')).toBe('https://goodreads.com/user/show/1-lena')
+  })
+
+  it('leads nowhere for a Goodreads name or nothing', () => {
+    expect(platformUrl('goodreads', 'Lena B.')).toBeNull()
+    expect(platformUrl('goodreads', 'https://example.com/lena')).toBeNull()
+    expect(platformUrl('tiktok', ' ')).toBeNull()
+    expect(platformUrl('reado', null)).toBeNull()
+  })
+
+  it('knows when she gave a link at all', () => {
+    expect(hasHandles(NO_HANDLES)).toBe(false)
+    expect(hasHandles({ ...NO_HANDLES, tiktok: 'lena' })).toBe(true)
+    expect(hasHandles({ ...NO_HANDLES, reado: 'lena' })).toBe(true)
+  })
+
+  it('sends a READO link in the one box to READO, anything else to Goodreads', () => {
+    expect(splitGoodreadsReado(' reado.app/de/profile/lena ')).toEqual({ goodreads: '', reado: 'reado.app/de/profile/lena' })
+    expect(splitGoodreadsReado('https://www.goodreads.com/lena')).toEqual({ goodreads: 'https://www.goodreads.com/lena', reado: '' })
+    expect(splitGoodreadsReado('readobooks fan')).toEqual({ goodreads: 'readobooks fan', reado: '' })
+    expect(splitGoodreadsReado(null)).toEqual({ goodreads: '', reado: '' })
+  })
+})
+
 describe('the step\'s checks', () => {
   it('passes an empty step: every field is optional', () => {
     expect(checkMore(empty())).toEqual({})
@@ -97,6 +185,9 @@ describe('the step\'s checks', () => {
     v.hobbyOther = 'x'.repeat(41)
     v.instagram = 'lena liest'
     v.goodreads = 'x'.repeat(41)
+    v.reado = 'lena liest'
+    v.storygraph = 'ab'
+    v.tiktok = 'lena.'
     v.subBooks[0]!.title = 'x'.repeat(121)
     const problems = checkMore(v)
     const sentence = (key: string) => explainProfileError(key).sentence
@@ -108,24 +199,29 @@ describe('the step\'s checks', () => {
       hobbyOther: sentence('profiles_hobby_other_len'),
       instagram: sentence('instagram_invalid'),
       goodreads: sentence('goodreads_too_long'),
+      reado: sentence('reado_invalid'),
+      storygraph: sentence('storygraph_invalid'),
+      tiktok: sentence('tiktok_invalid'),
     })
     expect(explainProfileError('instagram_invalid').field).toBe('instagram')
     expect(explainProfileError('violates check constraint "profiles_emojis_valid"').field).toBe('emojis')
   })
 })
 
-describe('Goodreads or READO: a name or a link', () => {
-  it('takes a name up to 40 characters, a link to Goodreads or READO up to 200', () => {
+describe('Goodreads: a link, or a legacy name', () => {
+  it('takes a name up to 40 characters, a link to Goodreads up to 200', () => {
     expect(goodreadsProblem('')).toBeNull()
     expect(goodreadsProblem('  Lena B. ')).toBeNull()
     expect(goodreadsProblem('x'.repeat(41))).toBe('goodreads_too_long')
     expect(goodreadsProblem('https://www.goodreads.com/user/show/12345678-lena-liest-sehr-gerne-und-viel')).toBeNull()
     expect(goodreadsProblem('goodreads.com/user/show/12345678-lena')).toBeNull()
-    expect(goodreadsProblem('reado.app/de/profile/lena_liest')).toBeNull()
     expect(goodreadsProblem('http://m.goodreads.com/lena')).toBeNull()
     // Only begins like READO: a name.
     expect(goodreadsProblem('readobooks fan')).toBeNull()
     for (const bad of [
+      // A READO link has its own field.
+      'reado.app/de/profile/lena_liest',
+      'https://reado.app/de/profile/lena_liest',
       'https://example.com/lena',
       'https://goodreads.com.evil.example/x',
       'goodreads.com/user/show/1 lena',
@@ -153,11 +249,7 @@ describe('Goodreads or READO: a name or a link', () => {
       site: 'Goodreads',
       name: 'lenaliest',
     })
-    expect(goodreadsLink('reado.app/de/profile/lena_liest')).toEqual({
-      href: 'https://reado.app/de/profile/lena_liest',
-      site: 'READO',
-      name: 'lena_liest',
-    })
+    expect(goodreadsLink('reado.app/de/profile/lena_liest')).toBeNull()
   })
 })
 
@@ -188,9 +280,12 @@ describe('the write it becomes', () => {
       hobbyOther: 'Podcasts',
       instagram: '@Lena',
       goodreads: null,
+      reado: null,
+      storygraph: null,
+      tiktok: null,
     })
     // What the profile shows at once: the handle as the database will store it.
-    expect(moreShown(v).handles).toEqual({ instagram: 'lena', goodreads: null })
+    expect(moreShown(v).handles).toEqual({ ...NO_HANDLES, instagram: 'lena' })
     expect(moreShown(v).more.subBooks).toEqual([{ title: 'Ulysses', author: null }])
   })
 
@@ -207,5 +302,44 @@ describe('the write it becomes', () => {
       instagram: 'lena',
       goodreads: '',
     })
+  })
+
+  it('writes the one box as Goodreads or READO, and keeps the READO name no field shows', () => {
+    const v = empty()
+    v.goodreads = ' reado.app/de/profile/Lena_Liest '
+    expect(moreInput(v)).toMatchObject({ goodreads: null, reado: 'reado.app/de/profile/Lena_Liest' })
+    expect(moreShown(v).handles).toMatchObject({ goodreads: null, reado: 'Lena_Liest' })
+    v.goodreads = 'https://www.goodreads.com/lena'
+    v.reado = 'lena_liest'
+    v.storygraph = ' @Lena_Liest '
+    v.tiktok = '@lena.liest'
+    expect(moreInput(v)).toMatchObject({
+      goodreads: 'https://www.goodreads.com/lena',
+      reado: 'lena_liest',
+      storygraph: '@Lena_Liest',
+      tiktok: '@lena.liest',
+    })
+    expect(moreShown(v).handles).toEqual({
+      instagram: null,
+      goodreads: 'https://www.goodreads.com/lena',
+      reado: 'lena_liest',
+      storygraph: 'lena_liest',
+      tiktok: 'lena.liest',
+    })
+    // A draft kept from before the new links has none of them.
+    delete v.reado
+    delete v.storygraph
+    delete v.tiktok
+    expect(moreInput(v)).toMatchObject({ reado: null, storygraph: null, tiktok: null })
+  })
+
+  it('shows her READO as the link it is in the one box while she has no Goodreads', () => {
+    const readoOnly = { more: NO_MORE, handles: { ...NO_HANDLES, reado: 'Lena_Liest' } } as unknown as OwnProfile
+    expect(formValues('more', readoOnly, emptyDraft())).toMatchObject({
+      goodreads: 'https://reado.app/de/profile/Lena_Liest',
+      reado: '',
+    })
+    const both = { more: NO_MORE, handles: { ...NO_HANDLES, goodreads: 'https://goodreads.com/lena', reado: 'Lena_Liest' } } as unknown as OwnProfile
+    expect(formValues('more', both, emptyDraft())).toMatchObject({ goodreads: 'https://goodreads.com/lena', reado: 'Lena_Liest' })
   })
 })

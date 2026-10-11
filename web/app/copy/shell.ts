@@ -80,6 +80,9 @@ export const shell = {
       weekends: 'Dabei',
       instagram: 'Instagram',
       goodreads: 'Goodreads',
+      reado: 'READO',
+      storygraph: 'StoryGraph',
+      tiktok: 'TikTok',
       /** After her genres: the language she reads in. */
       readsIn: (language: 'de' | 'en' | 'mixed') =>
         language === 'mixed' ? 'auf Deutsch & Englisch' : language === 'en' ? 'auf Englisch' : 'auf Deutsch',

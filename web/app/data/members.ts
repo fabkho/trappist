@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { failed, loaded, type Loaded } from './result'
 import { avatarPublicUrl, coverPublicUrl, translateProfileError, type Book, type Genre } from './profile'
-import { moreFromRow, type Handles, type MoreAboutMe } from './more'
+import { hasHandles, moreFromRow, type Handles, type MoreAboutMe } from './more'
 
 // -------------------------------------------------------------------- types
 
@@ -41,6 +41,13 @@ export type MemberProfile = {
   id: string
   name: string
   age: number
+  /**
+   * Her birthday, day and month as `MM-DD` ("03-12"); never the year (that stays hers and the Orga's). Null
+   * only for a sheet of somebody without a birth date.
+   */
+  birthday: string | null
+  /** Her Beruf, shown under her name; null when she gave none. */
+  job: string | null
   city: string
   avatarUrl: string | null
   /** Titles of the weekends she went to, newest first, retired ones included. */
@@ -57,7 +64,7 @@ export type MemberProfile = {
   /** "Mehr über dich", the public half (empty lists and nulls when not given). */
   more: MoreAboutMe
   /**
-   * Her Instagram and Goodreads/READO: only while the two are connected
+   * Her five external links: only while the two are connected
    * (`member_handles()`); null otherwise, and when she gave none.
    */
   handles: Handles | null
@@ -104,6 +111,9 @@ type MemberProfileRow = {
   emojis: string[]
   hobbies: string[]
   hobby_other: string | null
+  job: string | null
+  /** `MM-DD`, never the year. */
+  birthday: string | null
 }
 
 /** The profile sheet of somebody she cannot see (unfinished, gone, later: blocked) or who does not exist. */
@@ -158,7 +168,7 @@ export function createMembers(client: SupabaseClient) {
         client.rpc('member_profile', { p_id: id }).maybeSingle<MemberProfileRow>(),
         client
           .rpc('member_handles', { p_id: id }, { get: true })
-          .maybeSingle<{ instagram: string | null; goodreads: string | null }>(),
+          .maybeSingle<Handles>(),
       ])
       if (error) {
         // A malformed id is no member either.
@@ -170,6 +180,8 @@ export function createMembers(client: SupabaseClient) {
         id: data.id,
         name: data.name,
         age: data.age,
+        birthday: data.birthday ?? null,
+        job: data.job ?? null,
         city: data.city,
         avatarUrl: url(data.avatar_path, data.updated_at),
         weekendTitles: data.weekend_titles,
@@ -181,8 +193,14 @@ export function createMembers(client: SupabaseClient) {
         isHost: data.is_host,
         more: moreFromRow(data, (path) => coverPublicUrl(client, path)),
         handles:
-          handles.data && (handles.data.instagram || handles.data.goodreads)
-            ? { instagram: handles.data.instagram, goodreads: handles.data.goodreads }
+          handles.data && hasHandles(handles.data)
+            ? {
+                instagram: handles.data.instagram ?? null,
+                goodreads: handles.data.goodreads ?? null,
+                reado: handles.data.reado ?? null,
+                storygraph: handles.data.storygraph ?? null,
+                tiktok: handles.data.tiktok ?? null,
+              }
             : null,
       })
     },

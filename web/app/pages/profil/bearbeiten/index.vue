@@ -56,6 +56,9 @@ function moreSummary(p: OwnProfile): string {
     m.hobbies.length,
     p.handles.instagram ? 1 : 0,
     p.handles.goodreads ? 1 : 0,
+    p.handles.reado ? 1 : 0,
+    p.handles.storygraph ? 1 : 0,
+    p.handles.tiktok ? 1 : 0,
   ].filter((n) => n > 0).length
   if (parts === 0) return copy.edit.empty
   return moreCopy.summary(parts)
