@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { wizardCopy as copy } from '~/copy/wizard'
-import { BOOK_SEARCH_DEBOUNCE_MS, bookQuery, isAbort, type BookSuggestion } from '~/data/bookSearch'
+import { BOOK_SEARCH_DEBOUNCE_MS, bookQuery, isAbort, mergeLate, suggestionKey, type BookSuggestion } from '~/data/bookSearch'
 import { BOOK_TITLE_MAX } from '~/data/profile'
 import { useWizardStore } from '~/stores/wizard'
 import type { ChosenHow } from './chosen'
@@ -47,6 +47,10 @@ const input = useTemplateRef<HTMLInputElement>('input')
 const query = ref('')
 const results = ref<BookSuggestion[]>([])
 const searching = ref(false)
+/** Apple's list is showing and Open Library's is still on its way (data/bookSearch.ts, `mergeLate`). */
+const refining = ref(false)
+/** She has pressed, scrolled or arrowed in the list since it came: what she sees stays where it is. */
+const touched = ref(false)
 /** The query the results belong to; null before the first answer. */
 const answered = ref<string | null>(null)
 /** The chosen option: -1 none, 0 „so eintragen“, 1… the results. */
@@ -61,7 +65,7 @@ const asked = computed(() => bookQuery(query.value))
 const optionCount = computed(() => (typedTitle.value ? 1 + results.value.length : 0))
 const stale = computed(() => searching.value && results.value.length > 0)
 const announcement = computed(() => {
-  if (!asked.value || searching.value || answered.value === null) return ''
+  if (!asked.value || searching.value || refining.value || answered.value === null) return ''
   return results.value.length ? copy.books.search.found(results.value.length) : copy.books.search.none
 })
 
@@ -77,6 +81,8 @@ function stop() {
 
 function ask() {
   active.value = -1
+  touched.value = false
+  refining.value = false
   stop()
   const q = asked.value
   if (!q) {
@@ -93,17 +99,36 @@ async function search(q: string) {
   controller = new AbortController()
   const own = controller
   try {
-    const found = await wizard.findBooks(q, own.signal)
+    // Apple answers first: its rows show at once (no waiting for Open Library), with the skeleton and the
+    // dimming gone. The full list follows and takes their place, unless she has touched them meanwhile.
+    const found = await wizard.findBooks(q, own.signal, (first) => {
+      if (own.signal.aborted) return
+      results.value = first
+      answered.value = q
+      searching.value = false
+      refining.value = true
+      loadCovers(first, FIRST_COVERS)
+    })
     if (own.signal.aborted) return
-    results.value = found
+    results.value = refining.value ? mergeLate(results.value, found, touched.value) : found
     answered.value = q
-    for (const book of found) void loadCover(book.cover)
+    loadCovers(results.value)
   } catch (error) {
     if (isAbort(error)) return
-    results.value = []
+    if (!refining.value) results.value = []
     answered.value = q
   }
+  refining.value = false
   searching.value = false
+}
+
+/**
+ * Libellus asks for the covers of the rows nearest the query first (FIRST_COVERS, the ones above the keyboard)
+ * and the rest later: Apple's first list loads only those, the full list the others (a cover is one request each).
+ */
+const FIRST_COVERS = 6
+function loadCovers(list: readonly BookSuggestion[], count = list.length) {
+  for (const book of list.slice(0, count)) void loadCover(book.cover)
 }
 
 async function loadCover(url: string | null) {
@@ -139,11 +164,13 @@ function onKeydown(event: KeyboardEvent) {
     if (!count) return
     event.preventDefault()
     active.value = Math.min(active.value + 1, count - 1)
+    touched.value = true
     scrollActive()
   } else if (event.key === 'ArrowDown') {
     if (active.value < 0) return
     event.preventDefault()
     active.value -= 1
+    touched.value = true
     scrollActive()
   } else if (event.key === 'Enter') {
     event.preventDefault()
@@ -255,6 +282,8 @@ const paletteStyle = computed(() => ({
             :aria-label="copy.books.search.label"
             class="flex min-h-0 touch-pan-y flex-col-reverse overflow-y-auto overscroll-contain py-xs"
             :data-testid="`${testid}Suggestions`"
+            @pointerdown="touched = true"
+            @scroll.passive="touched = true"
           >
             <!-- What she typed, as it is: always there, next to the query. -->
             <li
@@ -274,7 +303,7 @@ const paletteStyle = computed(() => ({
               <li
                 v-for="(book, n) in results"
                 :id="optionId(n + 1)"
-                :key="`${book.title}|${book.author}|${n}`"
+                :key="suggestionKey(book)"
                 role="option"
                 :aria-selected="active === n + 1"
                 :aria-label="copy.books.search.option(book.title, book.author, book.year)"
@@ -307,9 +336,17 @@ const paletteStyle = computed(() => ({
                 {{ copy.books.search.hint }}
               </li>
             </template>
-            <!-- Asking, before the first answer: Libellus' waiting rows. -->
+            <!-- Asking, before the first answer: Libellus' waiting rows, which say nothing for the typing pause and a
+                 `quick` more (an answer that comes straight back shows no skeleton, not a flash of it). -->
             <template v-else-if="searching">
-              <li v-for="n in 3" :key="`wait-${n}`" class="flex shrink-0 items-center gap-ms px-md py-xs" role="presentation" :data-testid="`${testid}Searching`">
+              <li
+                v-for="n in 3"
+                :key="`wait-${n}`"
+                class="waiting flex shrink-0 items-center gap-ms px-md py-xs"
+                :style="{ '--wait': `${BOOK_SEARCH_DEBOUNCE_MS}ms` }"
+                role="presentation"
+                :data-testid="`${testid}Searching`"
+              >
                 <UiSkeleton class="aspect-2/3 w-(--size-cover-sm) rounded-cover" :wave="n - 1" />
                 <span class="flex flex-1 flex-col gap-sm">
                   <UiSkeleton class="h-ms w-3/5 rounded-pill" :wave="n - 1" />
@@ -376,7 +413,7 @@ const paletteStyle = computed(() => ({
             {{ copy.books.search.cancel }}
           </button>
         </div>
-        <p class="sr-only" role="status" aria-live="polite">{{ announcement }}</p>
+        <p class="sr-only" role="status" aria-live="polite" :data-testid="`${testid}Status`">{{ announcement }}</p>
       </section>
     </Transition>
   </Teleport>
@@ -397,6 +434,16 @@ const paletteStyle = computed(() => ({
 
 .option {
   transition: background-color var(--duration-quick) var(--ease-standard);
+}
+
+/* Libellus' Loading.vue: nothing for the typing pause (--wait) and a `quick`, then the rows fade in over `standard`. */
+.waiting {
+  animation: waiting-in var(--duration-standard) var(--ease-standard) calc(var(--wait) + var(--duration-quick)) both;
+}
+@keyframes waiting-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* docs/MOTION.md, Sheet: the palette rises a little and fades in over `sheet`, the veil with it;

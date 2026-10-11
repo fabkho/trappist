@@ -109,6 +109,12 @@ SECRETS
 supabase functions serve --env-file /tmp/trappist-media-local-secrets
 ```
 
+To time the search against the real Apple and Open Library (`BOOKS_ANSWER_MS=0` in the secrets file, no stub bases),
+`node web/scripts/book-search-bench.mjs upstream|function|legacy` times each source and the function (one answer
+or the stream), and `pnpm exec playwright test -c playwright.guide.config.ts scripts/book-search-latency.spec.ts`
+(with `BOOK_QUERIES=a,b,c`) keystroke → rows on the phone viewport. Both want queries nobody asked lately: the
+sources answer a repeated one from their cache in a few ms. Apple allows about 20 calls a minute, so they pace themselves.
+
 With that served, `pnpm test` runs the function part of `tests/books.test.ts` (query, ranking, a failing
 source, covers, who may ask, keeping a cover and a poster, the backfill); without it that part is skipped and says so. The Playwright flow
 (`e2e/book-search.spec.ts`) stubs the function in the browser. Without the function served at all the
