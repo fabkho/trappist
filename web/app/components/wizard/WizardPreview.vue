@@ -19,7 +19,7 @@ import { LIVE_FORM, type WizardMode } from '~/composables/useWizardStep'
  * - Über dich, Foto, Über mich: the full head, her face large; what is still missing is a
  *   quiet placeholder bar. On the photo step the face is the step's own button (StepPhoto
  *   teleports it into `#wizard-preview-face`).
- * - Wochenenden & Genres, Top 3, Nicht meins, Mehr über dich: a short head (face, name,
+ * - Wochenenden & Genres, Lieblingsbücher, Nicht meins, Mehr über dich: a short head (face, name,
  *   age · town in a row) and the part below it: what she reads, her shelf with the empty
  *   places, the books that are not hers, her emojis and the rest of the facts.
  */
@@ -135,9 +135,8 @@ const memberId = computed(() => p.value?.id ?? null)
         <ProfileBody v-if="hate.length" :weekends="[]" :genres="[]" :top="[]" :hate="hate" :about="null" own with-head add-top="none" />
         <div v-else aria-hidden="true">
           <p class="flex h-(--size-touch) items-center eyebrow">{{ shell.profile.hate }}</p>
-          <div class="flex items-center gap-ms py-ms">
-            <span class="aspect-2/3 w-(--size-cover-sm) shrink-0 rounded-cover border border-dashed border-hairline-strong" />
-            <span class="ghost lit h-sm w-[9rem]" />
+          <div class="flex gap-ms pt-sm">
+            <span class="aspect-2/3 w-(--size-cover-lg) shrink-0 rounded-cover border border-dashed border-hairline-strong" />
           </div>
         </div>
       </template>

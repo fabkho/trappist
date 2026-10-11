@@ -84,11 +84,11 @@ for Android. Rules in `ios/AGENTS.md`.
 | 3 | Weekends | read-only: from her invite code(s) and the Orga; she never picks or removes one. Another weekend's code is redeemed in Profil bearbeiten ("Einladungscode einlösen") | no (someone who joined with an Orga code has none until a code or the Orga adds one); the host is at every weekend |
 | 4 | Location | city search → pick one result; stored as city name + lat/lng | yes |
 | 5 | Favorite genres | multi-select from the Orga's list (4.6, Profil-Auswahl), 1 to 3 (+ "other" with free text) | yes (≥1) |
-| 6 | Top 3 books | 3 × title (free text with a book search: a suggestion fills title, author and cover; a title as typed is saved alone, there is no author field) | yes (≥1) |
-| 7 | 3 books I couldn't stand | 3 × free text | no |
+| 6 | Lieblingsbücher | 3 to 10 × title (free text with a book search: a suggestion fills title, author and cover; a title as typed is saved alone, there is no author field), in her order | yes (≥3) |
+| 7 | Nicht meins: books I couldn't stand | 0 to 10 × title, same search | no |
 | 8 | Short bio | text ≤300 chars | no |
 | 9 | Phone number | stored privately, only shared via explicit action (see 4.4) | no |
-| 10 | „Mehr über dich" (wizard's last step, also in Profil bearbeiten) | Top 3 Serien & Filme (≤3 titles) · SuB-Leichen (≤3 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Instagram handle and Goodreads/READO name or profile link (only connected members see these two) | no, every one |
+| 10 | „Mehr über dich" (wizard's last step, also in Profil bearbeiten) | Top 3 Serien & Filme (≤3 titles) · SuB-Leichen (≤10 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Instagram handle and Goodreads/READO name or profile link (only connected members see these two) | no, every one |
 
 - **Weekends come from invite codes.** The wizard's step "Wochenenden und Genres" shows hers as chips
   ("Über deinen Einladungscode"), or one calm line when she has none; the host's line is unchanged.
@@ -135,8 +135,9 @@ for Android. Rules in `ios/AGENTS.md`.
 
 ### 4.5 Profile & Settings (tab 3)
 - Edit all profile fields.
-- Her books stand in three piles, each its own part: Top 3, SuB-Leichen ("Gekauft, aber noch nicht gelesen."),
-  Nicht meins. Add a book straight from a pile: the "+" after her Top 3 (and after her SuB-Leichen while it has
+- Her books stand in three piles, each its own part and each the same horizontal row of covers (it scrolls sideways):
+  Lieblingsbücher (3 to 10), SuB-Leichen ("Gekauft, aber noch nicht gelesen.", 0 to 10), Nicht meins (0 to 10). Add a book
+  straight from a pile: the "+" after her Lieblingsbücher (and after her SuB-Leichen while it has
   room) opens the book search there; the book picked is saved to that list at once, like an edit (its cover flies into place).
 - Notification toggles, language, logout.
 - **Delete account** (in-app, required by Apple): removes profile, photo, messages; anonymizes the other side's chat.
@@ -591,13 +592,29 @@ Decided for weekends from invite codes (the owner's decisions, and the worker's 
 Decided for „Mehr über dich" (the owner's decisions after Nina's test, and the worker's where marked):
 
 - **All optional**, a last wizard step (skippable) and the same section in Profil bearbeiten.
-- **Structured values** for a later matching; Lieblingsgenres, Top 3 and Nicht meins are not duplicated.
+- **Structured values** for a later matching; Lieblingsgenres, Lieblingsbücher and Nicht meins are not duplicated.
 - **SuB-Leichen are a third book list** (`books.kind = 'sub'`, `set_books`) (worker); one input component for every
   book list (`BookRowsInput`), which now carries the book search.
 
+Decided for the length of the book lists (the owner's test round 4):
+
+- „Top 3“ is **„Lieblingsbücher“** everywhere it shows; the kind key `top` and the keys `top_books_required` and
+  `top_books` (in `profile_incomplete`) stay. **Lieblingsbücher: 3 to 10** (a complete profile keeps at least three:
+  `set_books` and deleting a favourite refuse to go below with `top_books_required`; the wizard step and Profil
+  bearbeiten say „Noch 2 Lieblingsbücher“ and do not go on). **Nicht meins and SuB-Leichen: 0 to 10**
+  (`books_too_many` above ten). A profile completed earlier with fewer than three stays complete (`profile_missing`
+  only asks of a profile that is not complete yet); the rule bites when she edits the list.
+- The list is edited as one component (`BookRowsInput`): the books she entered, open numbered places up to three for
+  the Lieblingsbücher, „Buch hinzufügen“ after the last book until ten, a ✕ on each book (the rest move up), the count
+  („4 von 10“) and, at ten, the note that the list is full. There is no reordering: the order is the one she entered.
+- Matching (`matching_compare`, 20270307130000_matching_long_lists.sql): the evidence of a shared book (Lieblingsbücher,
+  the same author, a favourite on the other's SuB, Nicht meins, SuB-Leichen) is divided by sqrt(3 / the shorter
+  of the two lists), at least 3, so two long lists do not meet by chance more than two short ones; and at most two
+  reasons of a kind are said.
+
 Decided for the book search (the owner's request; the worker's decisions where marked):
 
-- **Every book list** (Top 3, Nicht meins, SuB-Leichen) searches as she types the title: suggestions with cover,
+- **Every book list** (Lieblingsbücher, Nicht meins, SuB-Leichen) searches as she types the title: suggestions with cover,
   title, author and year; a pick fills title and author; free text always stays possible and is saved as typed.
 - **Sources from Libellus** (the owner's other app; its approach and ranking code, MIT): Apple Books (iTunes Search
   API, German storefront) and Open Library (German language hint), merged into one row per book (main title and

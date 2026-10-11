@@ -8,7 +8,7 @@
 -- minimum.
 
 begin;
-select plan(20);
+select plan(21);
 
 create schema if not exists tests;
 
@@ -66,7 +66,7 @@ select throws_ok(
 update public.profiles
   set birth_date = '1990-06-15', city = 'Leipzig', lat = 51.3397, lng = 12.3731, genres = array['lyrik']
   where id = auth.uid();
-select public.set_books('top', '[{"title":"Die Blechtrommel"}]');
+select public.set_books('top', '[{"title":"Die Blechtrommel"},{"title":"Effi Briest"},{"title":"Der Steppenwolf"}]');
 
 select throws_ok($$ select public.complete_profile() $$,
   'profile_incomplete: name', 'a missing name is named');
@@ -89,10 +89,13 @@ update public.profiles set genres = array['andere'], genre_other = 'Comics' wher
 select public.set_books('top', '[]');
 select throws_ok($$ select public.complete_profile() $$,
   'profile_incomplete: top_books', 'no favourite book is named');
+select public.set_books('top', '[{"title":"Die Blechtrommel"},{"title":"Effi Briest"}]');
+select throws_ok($$ select public.complete_profile() $$,
+  'profile_incomplete: top_books', 'two are not enough: three Lieblingsbücher are needed');
 
 -- ------------------------------------------------------------------ complete
 
-select public.set_books('top', '[{"title":"Die Blechtrommel"}]');
+select public.set_books('top', '[{"title":"Die Blechtrommel"},{"title":"Effi Briest"},{"title":"Der Steppenwolf"}]');
 
 select is((select count(*)::int from public.profile_weekends where profile_id = auth.uid()), 0,
   'she has no weekend (her code had none)');

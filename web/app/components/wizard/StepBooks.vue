@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { wizardCopy as copy } from '~/copy/wizard'
 import { checkBooks } from '~/data/checks'
+import { BOOKS_MAX, TOP_BOOKS_MIN } from '~/data/profile'
 import { useWizardStore } from '~/stores/wizard'
 import BookRowsInput from './BookRowsInput.vue'
 import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 
 /**
- * Steps 4 and 5, "Top 3" and "Nicht meins" (SPEC.md §4.2, fields 6 and 7):
- * three rows of a title and an optional author. The top list needs at least
- * one book, the other may stay empty. Rows without a title are the empty
- * fields of the form and are left out when the list is saved.
+ * Steps 4 and 5, "Lieblingsbücher" and "Nicht meins" (SPEC.md §4.2, fields 6 and 7): a list of up to
+ * ten books, each a title and an optional author (BookRowsInput). The Lieblingsbücher need at least
+ * three, in the wizard and when editing; Nicht meins may stay empty. Rows without a title are the
+ * empty places of the form and are left out when the list is saved.
  */
 const props = defineProps<{ mode: WizardMode; kind: 'top' | 'hate' }>()
 
@@ -17,6 +18,7 @@ const wizard = useWizardStore()
 const { errors, clear, take, add, any } = useWizardErrors()
 useStepRefusal(() => props.kind, props.mode, errors)
 
+const min = computed(() => (props.kind === 'top' ? TOP_BOOKS_MIN : 0))
 const rows = ref(wizard.formValues(props.kind, props.mode))
 useLiveForm(props.kind, props.mode, () => rows.value)
 
@@ -34,8 +36,8 @@ function forgetError() {
 function save(): boolean {
   clear()
   const filled = rows.value.filter((row) => row.title.trim() !== '')
-  if (props.mode === 'wizard' && props.kind === 'top' && filled.length === 0) {
-    errors.books = copy.books.topMissing
+  if (filled.length < min.value) {
+    errors.books = copy.books.topMissing(min.value - filled.length)
   }
   add(checkBooks(rows.value))
   if (any()) return false
@@ -62,6 +64,8 @@ defineExpose<StepHandle>({ save })
       :labelledby="`wizard-${kind}-label`"
       :error="errors.books"
       :error-id="`wizard-${kind}-error`"
+      :min="min"
+      :max="BOOKS_MAX"
       @input="forgetError"
     />
   </div>

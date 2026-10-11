@@ -27,7 +27,7 @@ A field counts **only when both members filled it in** — an empty field is *un
 
 | Field | w | Similarity | Reason sentence (for her, „du“ = her) |
 |---|---|---|---|
-| Top 3 books | 5 | Evidence: each shared title 0.6 + 0.4·rarity; same author (other book) 0.35; her favourite on your SuB (or yours on hers) 0.25 — saturated `1 − e^(−1.4·evidence)` (1 shared ≈ 0.7, 2 ≈ 0.9) | „Ihr liebt beide ‚Altes Land‘.“ · „Ihr mögt beide Bücher von Jane Austen.“ · „‚Babel‘ liegt auf ihrem SuB, und du liebst es.“ |
+| Lieblingsbücher (3–10) | 5 | Evidence: each shared title 0.6 + 0.4·rarity; same author (other book) 0.35; her favourite on your SuB (or yours on hers) 0.25 — saturated `1 − e^(−1.4·evidence)` (1 shared ≈ 0.7, 2 ≈ 0.9) | „Ihr liebt beide ‚Altes Land‘.“ · „Ihr mögt beide Bücher von Jane Austen.“ · „‚Babel‘ liegt auf ihrem SuB, und du liebst es.“ |
 | Weekends | 3 | none 0 · one 0.8 · two+ 1 | „Ihr wart beide bei ‚Atem der Küste‘.“ |
 | Genres | 3 | Dice overlap, each genre weighted 0.4 + rarity („Lyrik“ says more than „Literarische Fiktion“); „Andere“ only meets the same own word | „Ihr lest beide gern Lyrik.“ |
 | Nicht meins | 2 | Shared dislikes, saturated | „Ihr konntet beide nichts mit ‚Ulysses‘ anfangen.“ |
@@ -42,6 +42,14 @@ A field counts **only when both members filled it in** — an empty field is *un
 
 Plus, with no weight: **Gesprächsstoff** — one loves what the other could not stand („Sie liebt
 ‚Fourth Wing‘, du konntest nichts damit anfangen.“). Shown as a playful extra, never lowers the score.
+
+**Long lists (test round 4: Lieblingsbücher 3–10, Nicht meins and SuB-Leichen 0–10).** The weights above were tuned on lists
+of at most three, where one shared book was a third of her list. Two members who name ten books each meet in a book by
+chance about (10/3)² times as often, so the evidence of the three book fields (and of her favourite on the other's SuB) is
+multiplied by `√(3 / max(3, the shorter of the two lists))`: lists of up to three score exactly as before, two lists of ten
+count 0.55 per shared book. Weight and saturation stay, so a field never counts more than it did. For the sentences: **at
+most two reasons of a kind** (ten shared books say two lines and leave room for the weekends and the genres).
+`matching_compare()` in `20270307130000_matching_long_lists.sql`; the prototype `score.mjs` is not changed.
 
 Rarity of a thing shared by `n` of `N` members: `ln(N/n) / ln(N/2)`, floored at 0.15 — 1 when only
 two have it, ~0.4 when a fifth of everyone has it.

@@ -11,7 +11,7 @@ import { EDIT_SECTIONS, type EditSection } from '~/composables/useWizardStep'
  * Edit mode (#7; layout C): a pushed screen the way Libellus pushes one — the round glass
  * back button over the page, the large title, then the wizard's sections as one group of
  * hairline rows, each opening its step with "Speichern" instead of "Weiter". A row shows
- * what is in it at its end: her face, the covers of her Top 3 and of Nicht meins, her
+ * what is in it at its end: her face, the first three covers of her Lieblingsbücher and of Nicht meins (and „+7“ for the rest), her
  * emojis, else the summary in a quiet line. Below them "Deine Wochenenden": hers,
  * read-only, and "Einladungscode einlösen" for another weekend (not for the host, who is
  * at every weekend). Only for a complete profile; an incomplete one is finished in the
@@ -82,13 +82,17 @@ const summaries = computed<Record<EditSection, string>>(() => {
   }
 })
 
-/** What a row shows at its end instead of words: the books as covers. */
-const covers = (section: EditSection): Book[] => {
+/** How many covers a row shows at its end; the rest of up to ten books is „+7“. */
+const COVERS_SHOWN = 3
+const booksOf = (section: EditSection): Book[] => {
   if (!me.value) return []
   if (section === 'top') return me.value.topBooks
   if (section === 'hate') return me.value.hateBooks
   return []
 }
+/** What a row shows at its end instead of words: the first books as covers. */
+const covers = (section: EditSection): Book[] => booksOf(section).slice(0, COVERS_SHOWN)
+const moreCovers = (section: EditSection): number => Math.max(0, booksOf(section).length - COVERS_SHOWN)
 const emojis = computed(() => me.value?.more.emojis ?? [])
 
 // Back always leads up to the Profil: not by history, which after a section
@@ -137,6 +141,7 @@ function back() {
                   size="xs"
                   decorative
                 />
+                <span v-if="moreCovers(section)" class="figures pl-xs text-meta text-ink-faint">+{{ moreCovers(section) }}</span>
               </span>
               <span v-else class="shrink-0 text-callout" aria-hidden="true">{{ emojis.join('') }}</span>
               <span class="sr-only">{{ summaries[section] }}</span>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { booksOf, createNamedWeekend, enterBook, profileOf, signUpThroughScreens, stubGeoapify } from './support/wizard'
+import { booksOf, createNamedWeekend, enterBooks, profileOf, signUpThroughScreens, stubGeoapify, THREE_BOOKS } from './support/wizard'
 
 /**
  * The wizard never waits on the network (owner's decision): "Weiter" checks
@@ -49,7 +49,7 @@ test('offline during steps 2 to 4: she goes on, and it all arrives once she is b
   await page.getByTestId('wizardWeekends.genre.lyrik').click()
   await page.getByTestId('wizard.next').click()
   await step(page, 'top')
-  await enterBook(page, 'wizardTop.title', 0, 'Die Wellen')
+  await enterBooks(page, 'wizardTop.title', THREE_BOOKS)
   await page.getByTestId('wizard.next').click()
   await step(page, 'hate')
 
@@ -65,7 +65,7 @@ test('offline during steps 2 to 4: she goes on, and it all arrives once she is b
   // Back online: everything she answered arrives, in order, without her doing anything.
   await context.setOffline(false)
   await expect.poll(async () => (await profileOf(email)).wizard_step, { timeout: 40_000 }).toBe('top')
-  expect(await booksOf(email, 'top')).toEqual(['Die Wellen'])
+  expect(await booksOf(email, 'top')).toEqual(THREE_BOOKS)
   expect((await profileOf(email)).genres).toEqual(['lyrik'])
   await expect(status).toHaveText('')
 
