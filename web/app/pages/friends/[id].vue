@@ -673,6 +673,8 @@ const profileLabel = computed(() =>
   inset: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* A double tap likes a message (ChatMessage), it does not zoom the page on iOS. */
+  touch-action: manipulation;
 }
 /* The room the floating chrome needs belongs to the thread itself, not to the
    scroller: a scroller's own bottom padding is not always scrollable (WebKit). */

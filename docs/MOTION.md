@@ -123,7 +123,9 @@ the map read its durations that way until step 3 (`web/tests/motion.test.ts`, `u
 - **Reactions.** The reaction bar over a bubble rises `xs` and grows from 0.92 out of its side over
   `standard`, and leaves over `exit` (shrinking a little, fading). A reaction pill on a bubble's corner
   grows in from 0.6 over `standard` and shrinks away over `exit`. Nothing else in the thread moves for
-  either. Reduce Motion: they are simply there.
+  either. A double tap's ❤️ pops over the bubble: from 0.6 to full size and fading in, resting, then fading
+  away a little larger (1.15), one animation over `gentle` on the `standard` curve (`heart-pop`, no overshoot).
+  Reduce Motion: they are simply there; the heart is not seen.
 - **Arrive.** What takes a placeholder's place once its data has come fades in and rises the last
   `xs` over `standard` (`arrive`, `useArrival`).
 - **Loading.** Where a screen stands in its final shape while it loads, its placeholders breathe
