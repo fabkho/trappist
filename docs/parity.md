@@ -149,7 +149,7 @@ the frame. Layout C: Libellus' tabs layout, no avatar in a header (Profil is a t
 States: tabs open · Karte and Friends locked (profile loaded and not complete)
 Frame: one column of `maxContent` on `surface` (hairlines left and right on a wide screen). Every tab page gets the
 screen's margins (`screen`), `lg` above and the tab bar's room below; the status bar's room is the page's own (its head
-carries `bar-top`; Friends: the date eyebrow and the greeting). A thin veil of the room colour (`shell.scrollEdge`)
+carries `bar-top`; Friends: its root, no hero). A thin veil of the room colour (`shell.scrollEdge`)
 sits under the status bar once something has scrolled under it.
 Actions → result:
 - Profil's tab is her own face, like Instagram's (owner): her photo or her initials (`MemberAvatar`, `xs` 30, with the
@@ -444,9 +444,8 @@ first load: nothing yet (`idle`/`loading` with no row) because she was faster th
 A read that is already on its way is waited for, not started twice. An empty Friends that was read is the empty state,
 never the skeleton. The store belongs to one member: another member on the device starts from nothing. Live events
 (`applyEvent`) patch the preloaded store as before, so the unread tally and the tab dot stay right.
-Layout, top to bottom: the head (`bar-top`): the date in mono as an eyebrow ("Mittwoch · 7. Okt.", Berlin time) over
-the greeting in `title` ("Guten Morgen" before 11, "Guten Tag" before 18, "Guten Abend", "Gute Nacht" before 5, with
-her first name: "Guten Abend, Dev"); it changes with the clock while the screen is open. Then (content):
+Layout, top to bottom (r4-quick: no hero, no date eyebrow, no greeting; the page pads to `bar-top` and the list starts
+at the top): (content):
 1. "Wartet auf dich" (eyebrow, the count at the right): the first request as a raised card (`surfaceRaised`,
    `shadowRaised`, radius `lg`): her face at `xl`, her name in `bookTitle` (the host's label after it), "möchte dich
    kennenlernen", her city in mono; „Was euch verbindet“ (eyebrow) with the cover of the book it is about (`UiCover` sm,
@@ -530,7 +529,7 @@ returns meanwhile, so the optimistic state is never undone by a stale list.
   with a neutral face (the quiet fill, the outline of a person in `inkFaint`, no initials) that is not a button
   (there is no profile); the row still opens the chat, read-only. Her unread lines count like any. The tally says
   "von Gelöschtes Mitglied, <time>" (the name is not shortened to "Gelöschtes")
-- locked: as Karte, under the date and the greeting, with the lamp at half height (hidden on a short phone):
+- locked: as Karte, under the status bar, with the lamp at half height (hidden on a short phone):
   "Friends ist noch zu", "Anfragen und Nachrichten gibt es, sobald dein Profil vollständig ist.", "Es fehlen noch <list>."
   and "Profil fertig machen" → `/profil/assistent`
 - a conversation with the host (Gastgeberin): the "Gastgeberin" label after her name; the link's label reads
@@ -1778,15 +1777,16 @@ Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
   see "Buchsuche"; stored as `books` kind `sub`)
 - "Lesesprache": pills Deutsch · Englisch · Gemischt (`UiPill` `radio`), a radio group (`aria-checked`); a tap on
   the chosen one clears it
-- "Drink der Wahl": pills of the Orga's drinks (Profil-Auswahl; seeded Kaffee · Matcha · Tee · Red Bull) · Andere, up to three (hint "Bis zu drei"; a fourth tap
-  changes nothing and the hint says "Höchstens drei Drinks.", calm, ink); "Andere" opens "Dein Drink" (placeholder
+- "Drink der Wahl": pills of the Orga's drinks (Profil-Auswahl; seeded Kaffee · Matcha · Tee · Red Bull) · Andere, any number
+  (hint "Mehrere sind möglich"; r4-quick removed the cap of three); "Andere" opens "Dein Drink" (placeholder
   "z. B. Chai Latte", ≤ 40)
 - "Top 3 Lieblings-Emojis": one field, placeholder "z. B. 📚☕🌿", hint "Bis zu drei, mit der Emoji-Tastatur."; read as
   characters the way a person counts them (grapheme clusters), spaces ignored, a repeat once; each must be exactly
   one emoji (a ZWJ family, a skin tone, a flag and a keycap each count as one)
 - "Hobbys": pills of the Orga's hobbies (Profil-Auswahl; seeded Laufen · Yoga · Wandern · Radfahren · Schwimmen ·
-  Kochen · Backen · Reisen · Handarbeit · Musik · Fotografie · Garten · Malen · Tanzen) · Andere, up to five; a drink
-  or hobby the Orga removed that she still has stands after them, chosen (hint "Bis zu fünf", limit "Höchstens fünf Hobbys.");
+  Kochen · Backen · Reisen · Handarbeit · Musik · Fotografie · Garten · Malen · Tanzen) · Andere, any number (hint
+  "Mehrere sind möglich"; r4-quick removed the cap of five); a drink
+  or hobby the Orga removed that she still has stands after them, chosen;
   "Andere" opens "Dein Hobby" (placeholder "z. B. Podcasts", ≤ 40)
 - "Online", lock icon, "Sehen nur Mitglieder, mit denen du verbunden bist.": "Instagram" (placeholder "@deinname";
   her handle typed with or without @, or a pasted profile link; stored as the bare lower-case handle) and "Goodreads
@@ -1806,8 +1806,7 @@ Drink du meinst." · "Dein Drink darf höchstens 40 Zeichen lang sein." · "Bitt
 meinst." · "Dein Hobby darf höchstens 40 Zeichen lang sein." · "Das ist kein Instagram-Name. Erlaubt sind Buchstaben,
 Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen." · "Dein Goodreads- oder READO-Name darf höchstens 40 Zeichen
 lang sein." · "Das ist kein Link zu Goodreads oder READO. Trag den Link zu deinem Profil dort ein oder deinen
-Namen." · the book rows' sentences as on Top 3; not reachable from the screen (database only): "Höchstens drei
-Drinks.", "Bitte wähle Drinks aus der Liste.", "Jeden Drink kannst du nur einmal wählen.", "Höchstens fünf Hobbys.",
+Namen." · the book rows' sentences as on Top 3; not reachable from the screen (database only): "Wähle mindestens einen Drink.", "Bitte wähle Drinks aus der Liste.", "Jeden Drink kannst du nur einmal wählen.", "Wähle mindestens ein Hobby.",
 "Bitte wähle Hobbys aus der Liste.", "Jedes Hobby kannst du nur einmal wählen.", "Bitte wähle Deutsch, Englisch oder
 gemischt.". Completion refused → the database's sentence, e.g. "Für dein Profil fehlt noch: Geburtsdatum und
 mindestens ein Lieblingsbuch.", and one row per missing piece leading to its step ("Name ergänzen", "Geburtsdatum
@@ -1880,7 +1879,7 @@ Actions → result:
   edit of her words leads back to "Über dich"
 - "Speichern" never waits (like "Weiter"): the section is checked on the device (the database's rules, not
   "missing"; a wrong field says so and she stays), its write joins the same save queue as the wizard's
-  (`useWizardStore.submitEdit`), the stored profile is updated at once and she is on `/profil` showing the change,
+  (`useWizardStore.submitEdit`), the stored profile is updated at once and she stays on the section's page `/profil/bearbeiten` (replaced, so back does not reopen the section) showing the change,
   whatever the network does (tested with every write answering 2 s late). No draft in edit mode: the form starts
   from the stored profile. The database's answer comes later and shows on `/profil` (see Mein Profil): a refusal
   puts the profile back and leads back to the section, offline shows the calm line.
