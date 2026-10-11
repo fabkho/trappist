@@ -20,8 +20,6 @@ export type ReadingLanguage = (typeof READING_LANGUAGES)[number]
  */
 export type Drink = string
 export type Hobby = string
-export const DRINKS_MAX = 3
-export const HOBBIES_MAX = 5
 
 /** Top 3 Serien & Filme: titles only. */
 export const SCREENS_MAX = 3

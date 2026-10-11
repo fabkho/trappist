@@ -124,7 +124,7 @@ test.describe('the host herself', () => {
     await expect(page.getByTestId('wizardWeekends.weekend')).toHaveCount(0)
     await page.getByTestId('wizardWeekends.genre.klassiker').click()
     await page.getByTestId('wizard.next').click()
-    await expect(page).toHaveURL(/\/profil$/)
+    await expect(page).toHaveURL(/\/profil\/bearbeiten$/)
     await expect
       .poll(async () => (await sql<{ genres: string[] }>('select genres from public.profiles where id = $1', [host.id]))[0]!.genres)
       .toEqual(['lyrik', 'klassiker'])

@@ -149,7 +149,7 @@ the frame. Layout C: Libellus' tabs layout, no avatar in a header (Profil is a t
 States: tabs open · Karte and Friends locked (profile loaded and not complete)
 Frame: one column of `maxContent` on `surface` (hairlines left and right on a wide screen). Every tab page gets the
 screen's margins (`screen`), `lg` above and the tab bar's room below; the status bar's room is the page's own (its head
-carries `bar-top`; Friends: the date eyebrow and the greeting). A thin veil of the room colour (`shell.scrollEdge`)
+carries `bar-top`; Friends: its root, no hero). A thin veil of the room colour (`shell.scrollEdge`)
 sits under the status bar once something has scrolled under it.
 Actions → result:
 - Profil's tab is her own face, like Instagram's (owner): her photo or her initials (`MemberAvatar`, `xs` 30, with the
@@ -444,9 +444,8 @@ first load: nothing yet (`idle`/`loading` with no row) because she was faster th
 A read that is already on its way is waited for, not started twice. An empty Friends that was read is the empty state,
 never the skeleton. The store belongs to one member: another member on the device starts from nothing. Live events
 (`applyEvent`) patch the preloaded store as before, so the unread tally and the tab dot stay right.
-Layout, top to bottom: the head (`bar-top`): the date in mono as an eyebrow ("Mittwoch · 7. Okt.", Berlin time) over
-the greeting in `title` ("Guten Morgen" before 11, "Guten Tag" before 18, "Guten Abend", "Gute Nacht" before 5, with
-her first name: "Guten Abend, Dev"); it changes with the clock while the screen is open. Then (content):
+Layout, top to bottom (r4-quick: no hero, no date eyebrow, no greeting; the page pads to `bar-top` and the list starts
+at the top): (content):
 1. "Wartet auf dich" (eyebrow, the count at the right): the first request as a raised card (`surfaceRaised`,
    `shadowRaised`, radius `lg`): her face at `xl`, her name in `bookTitle` (the host's label after it), "möchte dich
    kennenlernen", her city in mono; „Was euch verbindet“ (eyebrow) with the cover of the book it is about (`UiCover` sm,
@@ -530,7 +529,7 @@ returns meanwhile, so the optimistic state is never undone by a stale list.
   with a neutral face (the quiet fill, the outline of a person in `inkFaint`, no initials) that is not a button
   (there is no profile); the row still opens the chat, read-only. Her unread lines count like any. The tally says
   "von Gelöschtes Mitglied, <time>" (the name is not shortened to "Gelöschtes")
-- locked: as Karte, under the date and the greeting, with the lamp at half height (hidden on a short phone):
+- locked: as Karte, under the status bar, with the lamp at half height (hidden on a short phone):
   "Friends ist noch zu", "Anfragen und Nachrichten gibt es, sobald dein Profil vollständig ist.", "Es fehlen noch <list>."
   and "Profil fertig machen" → `/profil/assistent`
 - a conversation with the host (Gastgeberin): the "Gastgeberin" label after her name; the link's label reads
@@ -605,8 +604,16 @@ Thread:
   - Opening the bar: a long press on the bubble (450 ms; on a phone the bubble's text is not selectable, so no
     callout gets in the way; a light haptic where the device has one), a right click with a mouse, the pill, or the
     bubble's „Reagieren“ button — out of sight until it has the focus (VoiceOver, Switch Control, a keyboard), then a
-    small raised pill under the bubble over what is there. Chosen as the way without a long press (no double tap:
-    it would fight the page's zoom and text selection on iOS).
+    small raised pill under the bubble over what is there. The „Reagieren“ button is the way without a long press.
+  - Double tap (a double click with a mouse; `ChatMessage.vue`): on a bubble, hers or mine, on the same messages
+    the bar works on, it puts my ❤️ on it or takes it back (the bar's ❤️, the same `react` path: it replaces another
+    emoji of mine). Two taps within 300 ms on `click`, so finger and mouse go one way; no delay on a single tap on
+    text. A short ❤️ pops on the bubble (`heart-pop`, `chat.heartPop`, docs/MOTION.md) with the light haptic tick, on
+    adding only. A link, a button (the phone card's) or the pill is never a like; the second mouse press does not
+    select a word. `touch-action: manipulation` on the thread and the bubble: no iOS double-tap zoom. On a photo or
+    GIF a single tap still opens it full screen, but where it can be liked it waits one 300 ms window for a second tap
+    first (a double tap on a picture likes, it does not open it); a picture that cannot be reacted to (still on its
+    way, read-only) opens at once.
   - The bar (label „Reaktion wählen“, a toolbar): a glass capsule (`glass`, `edge`, `shadowFloat`) over the bubble,
     on its speaker's side, under it when the bubble is too near the top bar. Six 40 buttons, hers on `accentSoft`
     ("Mit Herz reagieren" … "Herz zurücknehmen", `aria-pressed`); for a text message, after a hairline,
@@ -761,7 +768,7 @@ else in the bar), `chat.stage`, `chat.stageSkeleton` (the head's placeholder), `
 `data-key` = client id, `data-departed`), `chat.departedName`, `chat.bubble`, `chat.time`, `chat.sending`,
 `chat.read`, `chat.retry`, `chat.failed`, `chat.react` (the „Reagieren“ button, `aria-expanded`), `chat.reactions` (the
 pill, `data-emoji` = its emoji in order), `chat.reactionBar`, `chat.reactionPick` (`data-emoji`, `aria-pressed`),
-`chat.reactionCopy`, `chat.copied`, `chat.reactionCatcher`, `chat.actions`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
+`chat.reactionCopy`, `chat.copied`, `chat.reactionCatcher`, `chat.heartPop` (the double tap's heart), `chat.actions`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
 `chat.readOnly`, `chat.phoneGone`; `chat.profile` carries `data-departed` when she left;
 photos and GIFs: `chat.photo`, `chat.photoInput`, `chat.gifButton`, `chat.mediaError`, `chat.media` (`data-media-kind`
 = `image` | `gif`, `data-loaded`), `chat.mediaImage`, `chat.mediaRemoved`, `chat.viewer`, `chat.viewerImage`,
@@ -1728,16 +1735,26 @@ it, nearest first: „„<Text>“ so eintragen“ (a pencil, `inkMuted`), then 
 search row: the cover (`sm`), the title in the serif (`body`, two lines at most), the author (`caption`,
 `inkFaint`), the year in mono (`meta`), a round hairline + (the whole row is the target); at the far end "Nichts
 dabei? Dann trag den Titel einfach so ein." (`footnote`, `inkFaint`). Before two characters: "Tippe einen Titel, wir
-suchen das Buch dazu." While the first answer is on its way: three waiting rows (Libellus' skeleton wave); a newer
-search under way dims the old rows (60 %). Nothing found: "Nichts gefunden. Du kannst den Titel einfach so
+suchen das Buch dazu." While the first answer is on its way: three waiting rows (Libellus' skeleton wave), which say nothing for the typing
+pause and a `quick` more, then fade in (a quick answer shows no skeleton); a newer search under way dims the old rows
+(60 %). Nothing found: "Nichts gefunden. Du kannst den Titel einfach so
 eintragen." under the „so eintragen“ row.
 Pattern: the field is a WAI-ARIA combobox (`aria-autocomplete="list"`, `aria-expanded`, `aria-controls`,
 `aria-activedescendant`) with a `listbox` ("Vorschläge") of `option`s, each suggestion read as "<Titel>, von
 <Autor>, <Jahr>". A polite status line says "3 Vorschläge" / "1 Vorschlag" / the none line. The palette is a modal
 layer named "Buch <n> suchen": the page is inert, focus goes into the field in the opening tap (so the keyboard comes
 up with it) and back to the place after.
-Search: from two characters (trimmed), after 300 ms without typing; a newer query aborts the one under way; an
-answer is remembered for the session (and ten minutes on the server). The function asks Apple Books (German
+Search: from two characters (trimmed), after 220 ms without typing (Libellus' `SEARCH_DEBOUNCE_MS`); a newer query
+aborts the one under way; an answer is remembered for the session (and ten minutes on the server). Two steps: the
+function streams (`{q, stream: true}` → `text/event-stream`) Apple's rows as soon as Apple has answered (about 0.5 s;
+`data: {items, partial: true}`), and the merged list when Open Library has too (about 0.9 s, up to its 3.5 s
+timeout; `data: {items}`); one event only when there is nothing to show early (answer remembered, Apple failing or
+resting, Open Library first). The palette shows Apple's rows at once (skeleton and dimming gone, the screen-reader
+line waits for the full list), loading only the six nearest covers; the full list then takes their place in its
+order **only while she has not touched the list** (a press on it, a scroll, an arrow key); once she has, the rows she
+sees stay exactly where they are and only books she has not seen are appended at the far end (`mergeLate`). An empty
+full answer never empties the rows shown; rows are keyed by book (title and author), not by position. The plain
+JSON answer (`{q}`) still exists. The function asks Apple Books (German
 storefront) and Open Library (German hint, last word as a prefix: "Leg" finds "Legend") and answers at most eight
 rows, one per book (main title and first author): the title the query matches (an Open Library work: its German
 edition's title where there is one), a genre-only subtitle ("Roman", "Thriller") and edition notes ("(Enhanced
@@ -1792,15 +1809,16 @@ Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
   see "Buchsuche"; stored as `books` kind `sub`)
 - "Lesesprache": pills Deutsch · Englisch · Gemischt (`UiPill` `radio`), a radio group (`aria-checked`); a tap on
   the chosen one clears it
-- "Drink der Wahl": pills of the Orga's drinks (Profil-Auswahl; seeded Kaffee · Matcha · Tee · Red Bull) · Andere, up to three (hint "Bis zu drei"; a fourth tap
-  changes nothing and the hint says "Höchstens drei Drinks.", calm, ink); "Andere" opens "Dein Drink" (placeholder
+- "Drink der Wahl": pills of the Orga's drinks (Profil-Auswahl; seeded Kaffee · Matcha · Tee · Red Bull) · Andere, any number
+  (hint "Mehrere sind möglich"; r4-quick removed the cap of three); "Andere" opens "Dein Drink" (placeholder
   "z. B. Chai Latte", ≤ 40)
 - "Top 3 Lieblings-Emojis": one field, placeholder "z. B. 📚☕🌿", hint "Bis zu drei, mit der Emoji-Tastatur."; read as
   characters the way a person counts them (grapheme clusters), spaces ignored, a repeat once; each must be exactly
   one emoji (a ZWJ family, a skin tone, a flag and a keycap each count as one)
 - "Hobbys": pills of the Orga's hobbies (Profil-Auswahl; seeded Laufen · Yoga · Wandern · Radfahren · Schwimmen ·
-  Kochen · Backen · Reisen · Handarbeit · Musik · Fotografie · Garten · Malen · Tanzen) · Andere, up to five; a drink
-  or hobby the Orga removed that she still has stands after them, chosen (hint "Bis zu fünf", limit "Höchstens fünf Hobbys.");
+  Kochen · Backen · Reisen · Handarbeit · Musik · Fotografie · Garten · Malen · Tanzen) · Andere, any number (hint
+  "Mehrere sind möglich"; r4-quick removed the cap of five); a drink
+  or hobby the Orga removed that she still has stands after them, chosen;
   "Andere" opens "Dein Hobby" (placeholder "z. B. Podcasts", ≤ 40)
 - "Online", lock icon, "Sehen nur Mitglieder, mit denen du verbunden bist.": "Instagram" (placeholder "@deinname";
   her handle typed with or without @, or a pasted profile link; stored as the bare lower-case handle) and "Goodreads
@@ -1827,8 +1845,7 @@ lang sein." · "Das ist kein Link zu Goodreads. Trag den Link zu deinem Profil d
 them under their fields) "Das ist kein READO-Name. Erlaubt sind Buchstaben, Ziffern, Punkt, Unterstrich und
 Bindestrich, bis zu 40 Zeichen." · "Das ist kein StoryGraph-Name. Erlaubt sind Kleinbuchstaben, Ziffern und
 Unterstrich, 3 bis 30 Zeichen." · "Das ist kein TikTok-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und
-Unterstrich, 2 bis 24 Zeichen, am Ende kein Punkt." · "Dein Beruf darf höchstens 60 Zeichen lang sein." · the book rows' sentences as on Lieblingsbücher; not reachable from the screen (database only): "Höchstens drei
-Drinks.", "Bitte wähle Drinks aus der Liste.", "Jeden Drink kannst du nur einmal wählen.", "Höchstens fünf Hobbys.",
+Unterstrich, 2 bis 24 Zeichen, am Ende kein Punkt." · "Dein Beruf darf höchstens 60 Zeichen lang sein." · the book rows' sentences as on Lieblingsbücher; not reachable from the screen (database only): "Wähle mindestens einen Drink.", "Bitte wähle Drinks aus der Liste.", "Jeden Drink kannst du nur einmal wählen.", "Wähle mindestens ein Hobby.",
 "Bitte wähle Hobbys aus der Liste.", "Jedes Hobby kannst du nur einmal wählen.", "Bitte wähle Deutsch, Englisch oder
 gemischt.". Completion refused → the database's sentence, e.g. "Für dein Profil fehlt noch: Geburtsdatum und
 mindestens drei Lieblingsbücher.", and one row per missing piece leading to its step ("Name ergänzen", "Geburtsdatum
@@ -1901,7 +1918,7 @@ Actions → result:
   edit of her words leads back to "Über dich"
 - "Speichern" never waits (like "Weiter"): the section is checked on the device (the database's rules, not
   "missing"; a wrong field says so and she stays), its write joins the same save queue as the wizard's
-  (`useWizardStore.submitEdit`), the stored profile is updated at once and she is on `/profil` showing the change,
+  (`useWizardStore.submitEdit`), the stored profile is updated at once and she stays on the section's page `/profil/bearbeiten` (replaced, so back does not reopen the section) showing the change,
   whatever the network does (tested with every write answering 2 s late). No draft in edit mode: the form starts
   from the stored profile. The database's answer comes later and shows on `/profil` (see Mein Profil): a refusal
   puts the profile back and leads back to the section, offline shows the calm line.

@@ -60,7 +60,7 @@ async function save() {
       frame.value?.revealError()
       return
     }
-    await navigateTo('/profil')
+    await navigateTo('/profil/bearbeiten', { replace: true })
   } finally {
     busy.value = false
   }

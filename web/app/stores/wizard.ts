@@ -798,8 +798,8 @@ export const useWizardStore = defineStore('wizard', () => {
   }
 
   /** Suggestions for a title in any book list (Lieblingsbücher, Nicht meins, SuB-Leichen); empty when there are none. */
-  function findBooks(text: string, signal?: AbortSignal): Promise<BookSuggestion[]> {
-    return books()?.search(text, signal) ?? Promise.resolve([])
+  function findBooks(text: string, signal?: AbortSignal, onFirst?: (first: BookSuggestion[]) => void): Promise<BookSuggestion[]> {
+    return books()?.search(text, signal, onFirst) ?? Promise.resolve([])
   }
 
   /** A suggestion's cover as an object URL, through our function; null without one. */

@@ -164,6 +164,56 @@ test.describe('two members, live', () => {
   })
 })
 
+// ------------------------------------------------------------ double tap
+
+test.describe('double tap', () => {
+  test('a double tap puts my ❤️ on a message, hers or mine, and the next one takes it back', async ({ page, browser }) => {
+    const { ida, berit, conversation } = await pair()
+    await signInWithSession(page, ida)
+    const other = await contextFor(browser, berit)
+    try {
+      await openChat(page, conversation, 'Berit Leserin')
+      await openChat(other.page, conversation, 'Ida Schreiberin')
+      await send(page, 'Hallo Berit, schön dich zu sehen.')
+      await expect(bubbles(other.page, 'schön dich')).toBeVisible({ timeout: 10_000 })
+
+      // Berit double-taps Ida's message: ❤️ on it, and live on Ida's side.
+      const hers = bubbles(other.page, 'schön dich')
+      await hers.getByTestId('chat.bubble').dblclick()
+      await expect(hers.getByTestId('chat.reactions')).toHaveAttribute('data-emoji', '❤️')
+      await expect(hers.getByTestId('chat.heartPop')).toHaveCount(0, { timeout: 5_000 })
+      await expect(other.page.getByTestId('chat.reactionBar')).toHaveCount(0)
+      await expect(bubbles(page, 'schön dich').getByTestId('chat.reactions')).toHaveAttribute('data-emoji', '❤️', {
+        timeout: 10_000,
+      })
+      // No word got selected by the second click.
+      expect(await other.page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('')
+
+      // Ida double-taps her own message: both hearts, one pill, a 2.
+      await bubbles(page, 'schön dich').getByTestId('chat.bubble').dblclick()
+      await expect(bubbles(page, 'schön dich').getByTestId('chat.reactions')).toHaveAttribute('aria-label', 'Reaktionen: Herz von euch beiden', {
+        timeout: 10_000,
+      })
+
+      // Berit again: hers is gone, Ida's stays.
+      await hers.getByTestId('chat.bubble').dblclick()
+      await expect(hers.getByTestId('chat.reactions')).toHaveAttribute('aria-label', 'Reaktionen: Herz von ihr')
+      // Ida again: nothing left.
+      await bubbles(page, 'schön dich').getByTestId('chat.bubble').dblclick()
+      await expect(bubbles(page, 'schön dich').getByTestId('chat.reactions')).toHaveCount(0)
+      await expect(hers.getByTestId('chat.reactions')).toHaveCount(0, { timeout: 10_000 })
+
+      // A single tap does nothing, and a long press still opens the bar.
+      await hers.getByTestId('chat.bubble').click()
+      await expect(hers.getByTestId('chat.reactions')).toHaveCount(0)
+      await longPress(other.page, hers.getByTestId('chat.bubble'))
+      await expect(other.page.getByTestId('chat.reactionBar')).toBeVisible()
+    } finally {
+      await other.context.close()
+    }
+  })
+})
+
 // ------------------------------------------------------------ optimistic
 
 test.describe('sending never waits', () => {

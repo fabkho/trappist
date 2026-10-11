@@ -5,6 +5,11 @@
 //
 //   POST {q}             → {items: [{title, author, year, cover}]}, at most 8, best first;
 //                          an empty list when the sources fail (free typing always works)
+//   POST {q, stream: true}
+//                        the same as a text/event-stream: `data: {items, partial: true}` when Apple has
+//                        answered (about 0.5 s) and Open Library, the slower source (about 1 s, up to 3.5 s),
+//                        has not, then `data: {items}` with both merged. One event only when there is
+//                        nothing to show early (cached, Apple failed or resting, Open Library first).
 //   GET  ?cover=<url>    the cover's bytes, fetched by the function from Apple's
 //                        or Open Library's cover hosts only
 //   POST {store: <url>}  the cover of a picked suggestion, fetched once from those hosts and
@@ -154,19 +159,34 @@ async function ask(url: string, headers: Record<string, string> = {}): Promise<u
   return res.json()
 }
 
-async function search(q: string): Promise<BookHit[]> {
+/**
+ * The suggestions for a query. `onApple` gets the list Apple's answer alone makes (about half a second) when
+ * Open Library, the slower source, has not answered yet; the full list is the return value. Nothing is
+ * reported early when Apple fails or finds nothing, or when Open Library was first.
+ */
+async function search(q: string, onApple?: (items: BookHit[]) => void): Promise<BookHit[]> {
   const key = normalise(q)
   const remembered = answers.get(key)
   if (remembered && Date.now() - remembered.at < answerMs()) return remembered.items
 
-  const [apple, openlibrary] = await Promise.allSettled([
+  let openLibraryDone = false
+  const appleAsked =
     Date.now() < appleRestingUntil
       ? Promise.reject(new Error('resting'))
-      : ask(appleSearchUrl(appleBase(), q)).then((body) => fromApple(body)),
-    ask(openLibrarySearchUrl(openLibraryBase(), q), { 'User-Agent': USER_AGENT }).then((body) =>
-      fromOpenLibrary(body, coversBase()),
-    ),
-  ])
+      : ask(appleSearchUrl(appleBase(), q)).then((body) => fromApple(body))
+  const openLibraryAsked = ask(openLibrarySearchUrl(openLibraryBase(), q), { 'User-Agent': USER_AGENT }).then((body) => {
+    openLibraryDone = true
+    return fromOpenLibrary(body, coversBase())
+  })
+  if (onApple) {
+    void appleAsked
+      .then((candidates) => {
+        const items = mergeBooks(q, { apple: candidates })
+        if (!openLibraryDone && items.length) onApple(items)
+      })
+      .catch(() => {})
+  }
+  const [apple, openlibrary] = await Promise.allSettled([appleAsked, openLibraryAsked])
   const found: { apple?: Candidate[]; openlibrary?: Candidate[] } = {}
   if (apple.status === 'fulfilled') found.apple = apple.value
   if (openlibrary.status === 'fulfilled') found.openlibrary = openlibrary.value
@@ -177,6 +197,42 @@ async function search(q: string): Promise<BookHit[]> {
     answers.set(key, { at: Date.now(), items })
   }
   return items
+}
+
+/**
+ * The same search as a server-sent event stream: `{items, partial: true}` as soon as Apple has answered, then
+ * `{items}` with everything merged, and the stream ends. The app that asks for it (`stream: true`) shows the
+ * first list at once and lets the second take its place (data/bookSearch.ts, `mergeLate`).
+ */
+function searchStream(q: string): Response {
+  const encoder = new TextEncoder()
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      // The app may be gone (a newer keystroke): the search still ends, so backspacing finds its answer.
+      const send = (event: { items: BookHit[]; partial?: true }) => {
+        try {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
+        } catch {
+          /* closed */
+        }
+      }
+      try {
+        const items = await search(q, (partial) => send({ items: partial, partial: true }))
+        send({ items })
+      } catch {
+        send({ items: [] })
+      }
+      try {
+        controller.close()
+      } catch {
+        /* closed */
+      }
+    },
+  })
+  return new Response(body, {
+    status: 200,
+    headers: { ...CORS, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' },
+  })
 }
 
 // ------------------------------------------------------------- covers
@@ -419,6 +475,7 @@ Deno.serve(async (req) => {
     }
     const q = cleanQuery(body?.q)
     if (!q) return json(200, { items: [] })
+    if (body?.stream === true) return searchStream(q)
     return json(200, { items: await search(q) })
   } catch {
     // Whatever went wrong stays here; the field keeps working without suggestions.

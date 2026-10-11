@@ -32,6 +32,16 @@ import { clockTime } from './timeline'
 // the „Reagieren“ button after the bubble, out of sight until it has the focus
 // (VoiceOver, Switch Control, a keyboard), and the pill itself. The pill sits
 // on the bubble's inner lower corner: the emoji, a 2 when both chose the same.
+//
+// Double tap (a double click with a mouse) on a bubble puts my ❤️ on it, or takes
+// it back when it is there: the same path as the bar's ❤️ (`react`), on hers and
+// on mine, only on a message she may react to. A short heart pops on the bubble
+// (`heart-pop`, docs/MOTION.md) with a haptic tick. Taps are counted on `click`,
+// so a finger and a mouse go the same way; a single tap on text waits for
+// nothing. A photo or GIF opens full screen on a single tap as before, but where
+// it can be liked it waits one double-tap window for a second tap first. A link,
+// a button (the phone card's) or the pill is never a like. A second mouse press
+// does not select a word under the bubble.
 const props = withDefaults(
   defineProps<{
     item: ChatItem
@@ -74,7 +84,12 @@ watch(() => props.item.media?.url, () => (broken.value = false))
 function tapMedia(event: Event) {
   if (swallowAfterPress(event)) return
   if (failed.value) return emit('retry', props.item.key)
-  if (props.item.media?.url && !broken.value) emit('open', props.item)
+  if (!props.item.media?.url || broken.value) return
+  if (!reactable.value) return emit('open', props.item)
+  // A second tap inside the window is a like; without one the picture opens.
+  if (registerTap()) return clearTimeout(openTimer)
+  clearTimeout(openTimer)
+  openTimer = setTimeout(() => emit('open', props.item), DOUBLE_TAP_MS)
 }
 
 const departed = computed(() => isFromDeletedMember(props.item))
@@ -117,6 +132,40 @@ function pressStart(event: PointerEvent) {
 }
 function pressEnd() {
   clearTimeout(pressTimer)
+}
+
+// Double tap: a second tap within the window likes (or un-likes) with ❤️.
+const DOUBLE_TAP_MS = 300
+const HEART: ReactionEmoji = '❤️'
+let lastTapAt = 0
+let openTimer: ReturnType<typeof setTimeout> | undefined
+const pop = ref(0)
+/** Counts a tap; true when it was the second of a double tap (and has liked). */
+function registerTap(): boolean {
+  const now = Date.now()
+  if (!reactable.value || now - lastTapAt > DOUBLE_TAP_MS) {
+    lastTapAt = now
+    return false
+  }
+  lastTapAt = 0
+  const adding = props.item.myReaction !== HEART
+  if (props.item.id) emit('react', props.item.id, HEART)
+  if (adding) {
+    tick()
+    pop.value++
+  }
+  return true
+}
+function onHolderClick(event: MouseEvent) {
+  if (swallowAfterPress(event)) return
+  if (failed.value && props.item.kind === 'text') return emit('retry', props.item.key)
+  // Links and buttons (the phone card's) keep their own tap.
+  if ((event.target as HTMLElement | null)?.closest('a, button')) return
+  registerTap()
+}
+function onMouseDown(event: MouseEvent) {
+  // The second press of a double click would select the word under it.
+  if (event.detail > 1 && reactable.value) event.preventDefault()
 }
 function swallowAfterPress(event: Event) {
   const after = pressedAt > 0 && Date.now() - pressedAt < 1_000
@@ -191,6 +240,7 @@ onBeforeUnmount(() => {
   clearTimeout(slowTimer)
   clearTimeout(pressTimer)
   clearTimeout(copiedTimer)
+  clearTimeout(openTimer)
 })
 
 const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-own' : 'chat-arrive') : ''))
@@ -231,7 +281,8 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
         item.reactions.length ? 'mb-ms' : '',
       ]"
       :data-reacting="reacting || undefined"
-      @click="!swallowAfterPress($event) && failed && item.kind === 'text' && emit('retry', item.key)"
+      @click="onHolderClick"
+      @mousedown="onMouseDown"
       @pointerdown="pressStart"
       @pointerup="pressEnd"
       @pointercancel="pressEnd"
@@ -301,6 +352,18 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
       >
         {{ item.body }}
       </p>
+
+      <!-- A double tap: a heart pops over the bubble and is gone. -->
+      <span
+        v-if="pop"
+        :key="pop"
+        class="heart-pop pointer-events-none absolute inset-0 z-10 flex items-center justify-center text-large-title"
+        aria-hidden="true"
+        data-testid="chat.heartPop"
+        @animationend="pop = 0"
+      >
+        ❤️
+      </span>
 
       <!-- Who reacted with what, on the bubble's inner lower corner. A tap opens the bar. -->
       <Transition name="chat-pill">
@@ -387,6 +450,9 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
 <style scoped>
 /* A long press opens the reaction bar on a phone: no text selection, no callout
    in its way (the bar has „Kopieren“). A mouse still selects. */
+.holder {
+  touch-action: manipulation;
+}
 @media (pointer: coarse) {
   .holder {
     -webkit-touch-callout: none;
@@ -402,6 +468,27 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
   border-radius: inherit;
   box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong);
   pointer-events: none;
+}
+/* docs/MOTION.md, "Reactions": the double tap's heart grows from 0.6 to full size and
+   fades in, rests, then fades away a little larger, all over `gentle`. Reduce Motion
+   (every animation 1 ms): it is not seen. */
+@keyframes heart-pop {
+  0% {
+    opacity: 0;
+    scale: 0.6;
+  }
+  35%,
+  65% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.15;
+  }
+}
+.heart-pop {
+  animation: heart-pop var(--duration-gentle) var(--ease-standard) both;
 }
 .pill {
   height: var(--size-reaction);
