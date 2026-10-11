@@ -15,10 +15,10 @@ const html = `<!doctype html><meta charset="utf-8"><style>
   img{width:300px;height:649px;object-fit:cover;object-position:top;border-radius:28px;box-shadow:0 10px 30px rgba(30,34,50,.18);display:block}
   figcaption{margin-top:10px;font-size:13px;color:#545a6c;text-align:center}
 </style>
-<h1>Profil bearbeiten auf einer Seite — A oder B</h1>
-<p class="lead">Testrunde 4 · ${theme === 'papier' ? 'Papier' : 'Blau'} · 390×844</p>
-${row('A · Ein Blatt', 'Alles offen, speichert von selbst, Sprung-Chips oben', [['a-oben', 'Oben'], ['a-buecher', 'Bücher, beim Scrollen'], ['a-links-chip', 'Externe Links: Vorschlag-Chip']])}
-${row('B · Karten', 'Liest sich wie das Profil, je Karte „Bearbeiten“ → „Speichern“', [['b-oben', 'Oben'], ['b-ueber-offen', '„Über dich“ geöffnet'], ['b-links-chip', 'Externe Links: Vorschlag-Chip']])}
+<h1>Profil bearbeiten — Zeilen wie Libellus' Profil</h1>
+<p class="lead">Testrunde 4 · ${theme === 'papier' ? 'Papier' : 'Blau'} · 390×844 · jedes Feld eine Zeile, eine Zeile öffnet ein kleines Sheet mit „Sichern“</p>
+${row('Seite', 'Gruppen: Über dich · Lesen · Bücher · Mehr über dich · Externe Links', [['zeilen-oben', 'Oben'], ['zeilen-mitte', 'Lesen, Bücher, Mehr'], ['zeilen-links', 'Externe Links']])}
+${row('Sheets', 'Nur das eine Feld; Geburtstag und Lesesprache direkt in der Zeile', [['sheet-beruf', 'Beruf (neu)'], ['sheet-lieblingsbuecher', 'Lieblingsbücher 3–10'], ['sheet-tiktok-chip', 'TikTok leer: Vorschlag-Chip']])}
 ${row('Profil', 'Wie andere sie sehen (verbunden)', [['profil-oben', 'Beruf, Geburtstag, Online'], ['profil-links-alle', 'Alle fünf Links']])}
 `
 const browser = await chromium.launch()

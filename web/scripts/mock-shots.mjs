@@ -8,29 +8,14 @@ const ONLY = process.env.ONLY
 mkdirSync(OUT, { recursive: true })
 
 const shots = [
-  { name: 'a-oben', path: '/mock/bearbeiten-a' },
-  { name: 'a-ganz', path: '/mock/bearbeiten-a', full: true },
-  { name: 'a-buecher', path: '/mock/bearbeiten-a', scrollTo: '#buecher' },
-  {
-    name: 'a-links-chip',
-    path: '/mock/bearbeiten-a',
-    scrollTo: '#links',
-    act: async (page) => {
-      await page.getByTestId('mock.link.tiktok').focus()
-    },
-  },
-  { name: 'b-oben', path: '/mock/bearbeiten-b' },
-  { name: 'b-ganz', path: '/mock/bearbeiten-b', full: true },
-  { name: 'b-ueber-offen', path: '/mock/bearbeiten-b?open=ueber', scrollTo: '[data-testid="mock.card.ueber"]', offset: 70 },
-  {
-    name: 'b-links-chip',
-    path: '/mock/bearbeiten-b?open=links',
-    scrollTo: '[data-testid="mock.card.links"]',
-    offset: 70,
-    act: async (page) => {
-      await page.getByTestId('mock.link.tiktok').focus()
-    },
-  },
+  { name: 'zeilen-oben', path: '/mock/bearbeiten' },
+  { name: 'zeilen-ganz', path: '/mock/bearbeiten', full: true },
+  { name: 'zeilen-mitte', path: '/mock/bearbeiten', scrollTo: '[data-testid="mock.group.books"]', offset: 200 },
+  { name: 'zeilen-links', path: '/mock/bearbeiten', scrollTo: '[data-testid="mock.group.links"]', offset: 380 },
+  { name: 'sheet-beruf', path: '/mock/bearbeiten?sheet=job' },
+  { name: 'sheet-lieblingsbuecher', path: '/mock/bearbeiten?sheet=top' },
+  { name: 'sheet-genres', path: '/mock/bearbeiten?sheet=genres' },
+  { name: 'sheet-tiktok-chip', path: '/mock/bearbeiten?sheet=link-tiktok', act: async (page) => { await page.getByTestId('mock.sheet.link').focus() } },
   { name: 'profil-oben', path: '/mock/profil' },
   { name: 'profil-ganz', path: '/mock/profil', full: true },
   { name: 'profil-links-alle', path: '/mock/profil?links=all', scrollTo: '[data-testid="mock.online"]', offset: 120 },
@@ -64,7 +49,7 @@ for (const theme of ['blau', 'papier']) {
     }
     if (shot.act) {
       await shot.act(page)
-      await page.evaluate(
+      if (shot.scrollTo) await page.evaluate(
         ([sel, offset]) => {
           const el = document.querySelector(sel)
           if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - offset)
