@@ -73,7 +73,8 @@ test.describe('nothing yet', () => {
     await inboxOf(page)
 
     await expect(page.getByTestId('tabs.inbox')).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByTestId('shell.title')).toContainText('Lena')
+    await expect(page.getByTestId('shell.title')).toHaveCount(0)
+    await expect(page.getByTestId('shell.date')).toHaveCount(0)
     await expect(page.getByTestId('inbox.emptyTitle')).toHaveText('Noch keine Nachrichten')
     await expect(page.getByTestId('inbox.empty')).toContainText(
       'Sobald du dich mit einem Mitglied verbindest, findest du eure Gespräche hier.',

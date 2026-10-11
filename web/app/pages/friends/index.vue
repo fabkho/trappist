@@ -13,7 +13,7 @@ import { useProfileStore } from '~/stores/profile'
 import { useSessionStore } from '~/stores/session'
 
 // Friends (SPEC.md §4.4, docs/matching/decision.md; the tab was the Inbox) in
-// layout C, Libellus' Home: the date in mono over the greeting, then what
+// layout C, Libellus' Home: no hero, the list starts at the top, with what
 // matters now, in this order:
 //
 // 1. "Wartet auf dich": the first request as Home's Currently reading card, a
@@ -73,23 +73,6 @@ function openMember(id: string | null) {
 }
 
 // --------------------------------------------------------------- the head
-
-// The clock for the greeting and the date: "Guten Abend" turns into "Gute
-// Nacht" with the screen open.
-const now = ref(new Date())
-let clock: ReturnType<typeof setInterval> | undefined
-onMounted(() => (clock = setInterval(() => (now.value = new Date()), 60_000)))
-onBeforeUnmount(() => clearInterval(clock))
-
-const berlin = (options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', ...options }).format(now.value)
-
-/** "Mittwoch · 7. Okt." — the mono eyebrow over the greeting. */
-const today = computed(() => `${berlin({ weekday: 'long' })} · ${berlin({ day: 'numeric', month: 'short' })}`)
-const greeting = computed(() => {
-  const first = profile.profile?.name?.trim().split(/\s+/)[0] || null
-  return copy.greeting(Number(berlin({ hour: 'numeric', hour12: false })), first)
-})
 
 // ------------------------------------------------------------- the states
 
@@ -240,13 +223,7 @@ const memberLabel = (m: MapMember) =>
 </script>
 
 <template>
-  <div>
-    <!-- Libellus' Large Title block, as Home heads itself: the date in mono over the greeting. -->
-    <header class="bar-top mb-lg flex min-w-0 flex-col gap-sm pb-bar" data-testid="shell.header">
-      <p class="eyebrow" data-testid="shell.date">{{ today }}</p>
-      <h1 class="truncate text-title" data-testid="shell.title">{{ greeting }}</h1>
-    </header>
-
+  <div class="bar-top">
     <ShellGate kind="inbox">
       <div v-if="loading" class="flex flex-col gap-lg" role="status" :aria-label="copy.loading" data-testid="inbox.skeleton">
         <UiSkeleton class="h-(--size-cover-xl) rounded-lg" />
