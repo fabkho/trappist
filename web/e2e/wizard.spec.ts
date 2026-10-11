@@ -218,7 +218,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
     avatar_path: `${row.id}/avatar.jpg`,
   })
   expect(row.completed_at).not.toBeNull()
-  expect(await booksOf(email, 'top')).toEqual(['Die Unendlichkeit in einer Stunde'])
+  expect(await booksOf(email, 'top')).toEqual(['Die Unendlichkeit in einer Stunde', 'Die Wand', 'Stoner'])
   expect(await booksOf(email, 'hate')).toEqual(['Ratgeber'])
   const photo = await avatarObject(row.id)
   expect(photo?.mimetype).toBe('image/jpeg')

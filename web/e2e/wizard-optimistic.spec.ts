@@ -65,7 +65,7 @@ test('offline during steps 2 to 4: she goes on, and it all arrives once she is b
   // Back online: everything she answered arrives, in order, without her doing anything.
   await context.setOffline(false)
   await expect.poll(async () => (await profileOf(email)).wizard_step, { timeout: 40_000 }).toBe('top')
-  expect(await booksOf(email, 'top')).toEqual(['Die Wellen'])
+  expect(await booksOf(email, 'top')).toEqual(THREE_BOOKS)
   expect((await profileOf(email)).genres).toEqual(['lyrik'])
   await expect(status).toHaveText('')
 
