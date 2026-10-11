@@ -14,7 +14,7 @@ const missing = computed(() => shell.missing.sentence(missingParts(profile.profi
 </script>
 
 <template>
-  <!-- Friends has its head (date, greeting) above the gate, so its lamp is the small one. -->
+  <!-- Friends has no head above the gate, so its lamp is the small one. -->
   <section :class="kind === 'karte' ? 'bar-top pt-xl' : 'pt-lg'" :aria-label="copy.title" :data-testid="`locked.${kind}`">
     <UiEmptyState screen="locked" :compact="kind === 'inbox'" :title="copy.title" :text="copy.text">
       <p class="-mt-ml mb-lg text-subhead text-ink-muted" data-testid="locked.missing">{{ missing }}</p>

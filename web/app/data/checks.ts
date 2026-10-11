@@ -15,9 +15,7 @@ import {
 } from './profile'
 import type { MoreValues } from './draft'
 import {
-  DRINKS_MAX,
   goodreadsProblem,
-  HOBBIES_MAX,
   normaliseInstagram,
   OTHER_MAX,
   parseEmojis,
@@ -102,7 +100,6 @@ export function checkMore(v: MoreValues): Problems {
   }
   Object.assign(problems, checkBooks(v.subBooks))
   if (new Set(v.drinks).size !== v.drinks.length) problems.drinks = sentence('profiles_drinks_distinct')
-  else if (v.drinks.length > DRINKS_MAX) problems.drinks = sentence('profiles_drinks_count')
   if (v.drinks.includes('andere')) {
     const own = v.drinkOther.trim()
     if (!own) problems.drinkOther = sentence('profiles_drink_other_required')
@@ -110,7 +107,6 @@ export function checkMore(v: MoreValues): Problems {
   }
   if (parseEmojis(v.emojis).problem) problems.emojis = sentence('profiles_emojis_valid')
   if (new Set(v.hobbies).size !== v.hobbies.length) problems.hobbies = sentence('profiles_hobbies_distinct')
-  else if (v.hobbies.length > HOBBIES_MAX) problems.hobbies = sentence('profiles_hobbies_count')
   if (v.hobbies.includes('andere')) {
     const own = v.hobbyOther.trim()
     if (!own) problems.hobbyOther = sentence('profiles_hobby_other_required')
