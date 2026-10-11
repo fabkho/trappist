@@ -46,7 +46,7 @@ returns void language sql as $$
   insert into public.profile_weekends (profile_id, weekend_id)
     values (p_id, 'bbbbbbbb-0000-4000-8000-000000000001');
   insert into public.books (profile_id, kind, position, title)
-    values (p_id, 'top', 1, 'Lieblingsbuch');
+    values (p_id, 'top', 1, 'Lieblingsbuch'), (p_id, 'top', 2, 'Zweites Lieblingsbuch'), (p_id, 'top', 3, 'Drittes Lieblingsbuch');
 $$;
 
 insert into public.weekends (id, title, starts_on, ends_on, location)
@@ -71,7 +71,7 @@ select tests.act_as(:'cleo_id');
 
 select is((select count(*)::int from public.profiles where id = auth.uid()), 1,
   'a member who is not finished reads her own profile');
-select is((select count(*)::int from public.books where profile_id = auth.uid()), 1,
+select is((select count(*)::int from public.books where profile_id = auth.uid()), 3,
   'and her own books');
 select is((select count(*)::int from public.profile_weekends where profile_id = auth.uid()), 1,
   'and her own weekends');
@@ -91,7 +91,7 @@ select tests.act_as(:'ana_id');
 
 select is((select count(*)::int from public.profiles where id = :'bea_id'), 1,
   'a complete member reads another complete member');
-select is((select count(*)::int from public.books where profile_id = :'bea_id'), 1,
+select is((select count(*)::int from public.books where profile_id = :'bea_id'), 3,
   'with her books');
 select is((select count(*)::int from public.profile_weekends where profile_id = :'bea_id'), 1,
   'and her weekends');
@@ -113,7 +113,7 @@ select tests.act_as(:'cleo_id');
 select isnt(public.complete_profile(), null, 'Cleo finishes her profile');
 select is((select count(*)::int from public.profiles where id in (:'ana_id', :'bea_id')), 2,
   'and now reads the complete members');
-select is((select count(*)::int from public.books where profile_id = :'ana_id'), 1,
+select is((select count(*)::int from public.books where profile_id = :'ana_id'), 3,
   'with their books');
 
 reset role;

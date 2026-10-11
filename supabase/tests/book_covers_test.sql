@@ -76,6 +76,9 @@ select is((select count(*)::int from pg_policies
 
 -- ------------------------------------------------------------ books.cover
 
+-- The lists below are short: a complete profile keeps three favourites (books_test.sql), so Lena is
+-- not complete while they run, and is again after.
+update public.profiles set completed_at = null where id = :'lena_id';
 select tests.act_as(:'lena_id');
 
 select lives_ok(
@@ -132,6 +135,7 @@ select is((select cover from public.books where profile_id = auth.uid() and kind
   'a refused list changes nothing');
 
 reset role;
+update public.profiles set completed_at = now() where id = :'lena_id';
 
 -- ------------------------------------------------- the screen posters
 
