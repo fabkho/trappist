@@ -254,7 +254,7 @@ describe('the app side (data/bookSearch.ts)', () => {
     const search = createBookSearch(client)
     expect(await search.search(' I  am Leg ')).toEqual([legend])
     expect(await search.search('i am leg')).toEqual([legend])
-    expect(calls).toEqual([{ name: 'books', body: { q: 'I am Leg' } }])
+    expect(calls).toEqual([{ name: 'books', body: { q: 'I am Leg', stream: true } }])
   })
 
   it('too short asks nothing', async () => {
@@ -330,6 +330,8 @@ describe.skipIf(!ready)('the function, against an Apple/Open Library stub', () =
   const asked: Array<{ path: string; query: Record<string, string>; headers: IncomingMessage['headers'] }> = []
   /** Queries the stub's Apple refuses (to see the function carry on without it). */
   const appleDown = new Set<string>()
+  /** How long the stub's Open Library keeps an answer back. */
+  let openLibraryDelayMs = 0
   let stub: Server
   let wanda: Member
   const COVER = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==', 'base64')
@@ -388,6 +390,8 @@ describe.skipIf(!ready)('the function, against an Apple/Open Library stub', () =
       }
       if (url.pathname === '/openlibrary/search.json') {
         if (q.includes('ganz kaputt')) return send(500, {})
+        // Open Library, the slower source, when a test says so: Apple's answer is the app's first list.
+        if (openLibraryDelayMs > 0) return void setTimeout(() => send(200, /leg/i.test(q) ? OL_LEGEND : { docs: [] }), openLibraryDelayMs)
         return send(200, /leg/i.test(q) ? OL_LEGEND : { docs: [] })
       }
       send(404, {})
@@ -458,6 +462,41 @@ describe.skipIf(!ready)('the function, against an Apple/Open Library stub', () =
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ items: [] })
     expect(await (await post(wanda, { q: 'x' })).json()).toEqual({ items: [] })
+  })
+
+  /** The `data:` events of a streamed answer, in order. */
+  const events = async (res: Response) =>
+    (await res.text())
+      .split('\n\n')
+      .filter((e) => e.startsWith('data: '))
+      .map((e) => JSON.parse(e.slice(6)) as { items: Array<{ title: string; cover: string | null }>; partial?: true })
+
+  it('streams: Apple’s list as soon as it has answered, the merged one when Open Library has', async () => {
+    openLibraryDelayMs = 600
+    const res = await post(wanda, { q: 'I am Legend', stream: true })
+    // The headers are there at once; the stub's Open Library is asked while the body is read.
+    const all = await events(res).finally(() => (openLibraryDelayMs = 0))
+    expect(res.headers.get('content-type')).toContain('text/event-stream')
+    expect(all.map((e) => e.partial ?? false)).toEqual([true, false])
+    const [first, full] = all as [(typeof all)[number], (typeof all)[number]]
+    // First: Apple's rows with Apple's covers. Then: the same book merged with Open Library's (more rows, nothing lost).
+    expect(first.items[0]).toMatchObject({ title: 'I Am Legend', cover: `${STUB}/apple/art/12.jpg/120x180bb.jpg` })
+    expect(first.items.every((i) => i.cover?.includes('/apple/art/') ?? true)).toBe(true)
+    expect(full.items.length).toBeGreaterThanOrEqual(first.items.length)
+    expect(full.items.map((i) => i.title)).toEqual(expect.arrayContaining(first.items.map((i) => i.title)))
+  })
+
+  it('streams one event when there is nothing to show early: cached, Apple failing, both failing', async () => {
+    // The answer of the test before is remembered: one event, the full list.
+    const cached = await events(await post(wanda, { q: 'i am  legend', stream: true }))
+    expect(cached).toHaveLength(1)
+    expect(cached[0]).not.toHaveProperty('partial')
+    expect(cached[0]!.items.length).toBeGreaterThan(0)
+    appleDown.add('I am Legende')
+    const noApple = await events(await post(wanda, { q: 'I am Legende', stream: true }))
+    expect(noApple).toHaveLength(1)
+    expect(noApple[0]!.items.length).toBeGreaterThan(0)
+    expect(await events(await post(wanda, { q: 'ganz kaputt stream', stream: true }))).toEqual([{ items: [] }])
   })
 
   it('streams a cover through itself, from the cover hosts only', async () => {
