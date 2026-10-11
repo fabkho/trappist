@@ -148,9 +148,8 @@ select throws_ok(format($$ select public.set_handles(null, %L) $$, repeat('x', 4
 select results_eq($$ select goodreads from public.set_handles('lena_liest', '  https://www.goodreads.com/user/show/12345678-lena-liest-sehr-gerne-und-viel  ') $$,
   $$ values ('https://www.goodreads.com/user/show/12345678-lena-liest-sehr-gerne-und-viel'::text) $$,
   'a Goodreads profile link longer than a name is kept as given');
-select results_eq($$ select goodreads from public.set_handles('lena_liest', 'reado.app/de/profile/lena_liest') $$,
-  $$ values ('reado.app/de/profile/lena_liest'::text) $$,
-  'a READO link without https:// too');
+select throws_ok($$ select public.set_handles('lena_liest', 'reado.app/de/profile/lena_liest') $$,
+  'goodreads_link_invalid', 'a READO link belongs to the READO field (20270308120000_profile_job_birthday_links.sql)');
 select throws_ok($$ select public.set_handles(null, 'https://example.com/lena') $$,
   'goodreads_link_invalid', 'a link elsewhere is refused');
 select throws_ok($$ select public.set_handles(null, 'https://goodreads.com.evil.example/x') $$,
