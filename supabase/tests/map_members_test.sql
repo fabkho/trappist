@@ -45,7 +45,7 @@ returns void language sql as $$
   insert into public.profile_weekends (profile_id, weekend_id)
     values (p_id, 'cccccccc-0000-4000-8000-000000000001');
   insert into public.books (profile_id, kind, position, title)
-    values (p_id, 'top', 1, 'Lieblingsbuch');
+    values (p_id, 'top', 1, 'Lieblingsbuch'), (p_id, 'top', 2, 'Zweites Lieblingsbuch'), (p_id, 'top', 3, 'Drittes Lieblingsbuch');
 $$;
 
 insert into public.weekends (id, title, starts_on, ends_on, location, is_active) values
@@ -70,7 +70,7 @@ update public.profiles
 insert into public.profile_weekends (profile_id, weekend_id)
   values (:'bea_id', 'cccccccc-0000-4000-8000-000000000002');
 insert into public.books (profile_id, kind, position, title, author) values
-  (:'bea_id', 'top', 2, 'Middlemarch', 'George Eliot'),
+  (:'bea_id', 'top', 4, 'Middlemarch', 'George Eliot'),
   (:'bea_id', 'hate', 1, 'Ulysses', 'James Joyce'),
   (:'bea_id', 'hate', 2, 'Moby Dick', null);
 update public.weekends set is_active = false where id = 'cccccccc-0000-4000-8000-000000000002';
@@ -161,7 +161,7 @@ select is((select genres from public.member_profile(:'bea_id')), array['lyrik', 
 select is((select genre_other from public.member_profile(:'bea_id')), 'Briefromane',
   'with her own wording for "andere"');
 select is((select top_books from public.member_profile(:'bea_id')),
-  '[{"title":"Lieblingsbuch","author":null,"cover":null},{"title":"Middlemarch","author":"George Eliot","cover":null}]'::jsonb,
+  '[{"title":"Lieblingsbuch","author":null,"cover":null},{"title":"Zweites Lieblingsbuch","author":null,"cover":null},{"title":"Drittes Lieblingsbuch","author":null,"cover":null},{"title":"Middlemarch","author":"George Eliot","cover":null}]'::jsonb,
   'her top books in order');
 select is((select hate_books from public.member_profile(:'bea_id')),
   '[{"title":"Ulysses","author":"James Joyce","cover":null},{"title":"Moby Dick","author":null,"cover":null}]'::jsonb,

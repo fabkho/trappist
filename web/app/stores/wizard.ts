@@ -27,9 +27,11 @@ import {
 import {
   BOOK_AUTHOR_MAX,
   BOOK_TITLE_MAX,
+  BOOKS_MAX,
   explainProfileError,
   isRetryable,
   resumeStep,
+  TOP_BOOKS_MIN,
   WIZARD_STEPS,
   type Book,
   type BookInput,
@@ -181,6 +183,7 @@ function valuesOfJob<S extends DraftStep>(step: S, job: WizardJob): DraftValues[
     case 'books':
       return rowsFrom(
         booksFrom(job.items.map((item) => ({ title: item.title, author: item.author ?? '' }))),
+        job.list === 'top' ? TOP_BOOKS_MIN : 0,
       ) as DraftValues[S]
     case 'bio':
       return job.bio as DraftValues[S]
@@ -646,8 +649,8 @@ export const useWizardStore = defineStore('wizard', () => {
   }
 
   /**
-   * Mein Profil's „+“ on her shelf: a book picked (or typed) in the search palette joins her Top 3 or her
-   * SuB-Leichen in the first free place, at once. The same write as Profil bearbeiten's (the whole list, or
+   * Mein Profil's „+“ on her shelf: a book picked (or typed) in the search palette joins her Lieblingsbücher or her
+   * SuB-Leichen in the first free place (up to ten), at once. The same write as Profil bearbeiten's (the whole list, or
    * the whole „Mehr über dich“, as stored plus this book; `submitEdit`): the profile shows it before the
    * database has it, and a refusal puts it back and says why in the banner on `/profil`.
    */
@@ -660,9 +663,11 @@ export const useWizardStore = defineStore('wizard', () => {
       coverSource: book.coverSource ?? null,
     }
     if (!row.title) return { error: null, field: null }
+    // The first empty place, else one more at the end, while the list has room (ten).
     const into = (rows: BookRow[]): BookRow[] | null => {
       const at = rows.findIndex((r) => r.title.trim() === '')
-      return at < 0 ? null : rows.map((r, i) => (i === at ? row : r))
+      if (at >= 0) return rows.map((r, i) => (i === at ? row : r))
+      return rows.length < BOOKS_MAX ? [...rows, row] : null
     }
     const full = { error: explainProfileError('books_too_many').sentence, field: 'books' as const }
     if (list === 'top') {
@@ -792,7 +797,7 @@ export const useWizardStore = defineStore('wizard', () => {
     return bookSearch
   }
 
-  /** Suggestions for a title in any book list (Top 3, Nicht meins, SuB-Leichen); empty when there are none. */
+  /** Suggestions for a title in any book list (Lieblingsbücher, Nicht meins, SuB-Leichen); empty when there are none. */
   function findBooks(text: string, signal?: AbortSignal): Promise<BookSuggestion[]> {
     return books()?.search(text, signal) ?? Promise.resolve([])
   }

@@ -3,7 +3,7 @@ import { shell } from '~/copy/shell'
 import { drinkNames, hobbyNames, moreCopy } from '~/copy/more'
 import type { Reason } from '~/data/matching'
 import { goodreadsLink, instagramUrl, platformUrl, type Handles, type MoreAboutMe } from '~/data/more'
-import type { Book } from '~/data/profile'
+import { BOOKS_MAX, TOP_BOOKS_MIN, type Book } from '~/data/profile'
 
 // The body of a profile (layout C, the owner's option 4 of layout-sketches/c-profil), under
 // ProfileHead on Mein Profil and the member sheet, alone in the Orga's member detail:
@@ -12,9 +12,10 @@ import type { Book } from '~/data/profile'
 //   where she was, where to find her (the handles only where the viewer may see them:
 //   herself, a connected member, the Orga);
 // - „Was euch verbindet“ (ProfileShared), when the screen passes `shared` (the sheet only);
-// - her books in three piles, each its own part under its own heading (the owner: Top 3 and SuB
-//   in one row made no sense): „Top 3“ and „SuB-Leichen“ as shelves of covers, the title under
-//   each, „Nicht meins“ as quiet rows;
+// - her books in three piles, each its own part under its own heading (the owner: Lieblingsbücher
+//   and SuB in one row made no sense), each the same row of covers with the title under each
+//   (ProfileShelf, up to ten books, scrolling sideways): „Lieblingsbücher“, „SuB-Leichen“,
+//   „Nicht meins“;
 // - Serien & Filme as posters.
 //
 // No counts (the owner: which books and weekends, not how many), and nothing is said twice:
@@ -37,7 +38,7 @@ const props = withDefaults(
     more?: MoreAboutMe | null
     /** Instagram and Goodreads/READO, only where the viewer may see them (connected, herself, the Orga). */
     handles?: Handles | null
-    /** Her own profile: the ways to fill up her Top 3 (and, on Mein Profil, her SuB-Leichen). */
+    /** Her own profile: the ways to fill up her Lieblingsbücher (and, on Mein Profil, her SuB-Leichen). */
     own?: boolean
     /** ProfileHead stands above and carries her emojis and her words. */
     withHead?: boolean
@@ -45,11 +46,11 @@ const props = withDefaults(
     shared?: readonly Reason[] | null
     layout?: 'kacheln' | 'offen'
     /**
-     * Her own shelves' empty places: `link` (the default) one dashed place after a Top 3 that is not full,
-     * leading to Profil bearbeiten; `search` one dashed place after the Top 3 and one after the SuB-Leichen
+     * Her own shelves' empty places: `link` (the default) one dashed place after Lieblingsbücher that are not full (ten),
+     * leading to Profil bearbeiten; `search` one dashed place after the Lieblingsbücher and one after the SuB-Leichen
      * while each has room, asking for the book search right there (`add`; Mein Profil of a complete
-     * profile; an empty SuB is then just its place and what a SuB is); `slots` every empty Top 3 place as
-     * a quiet dashed outline (the wizard's preview, where the form is right below); `none` nothing.
+     * profile; an empty SuB is then just its place and what a SuB is); `slots` every missing one of the first three
+     * Lieblingsbücher as a quiet dashed outline (the wizard's preview, where the form is right below); `none` nothing.
      */
     addTop?: 'link' | 'search' | 'slots' | 'none'
   }>(),
@@ -91,7 +92,7 @@ const hasFacts = computed(
     nameLinks.value.length > 0,
 )
 /** Mein Profil's „+“ after her SuB-Leichen while there is room (an empty pile is just that place). */
-const subPlace = computed(() => props.own && props.addTop === 'search' && sub.value.length < 3)
+const subPlace = computed(() => props.own && props.addTop === 'search' && sub.value.length < BOOKS_MAX)
 /** Everything she named, for the shared book's cover. */
 const books = computed(() => [...props.top, ...sub.value, ...props.hate])
 </script>
@@ -194,102 +195,80 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
 
     <ProfileShared v-if="shared" :reasons="shared" :books="books" />
 
-    <!-- Her books in three piles, each its own part under its own heading: the Top 3 and the
-         SuB-Leichen as shelves of covers with the title under each, Nicht meins as quiet rows.
-         `data-shelf` names each place on a shelf, so a book added on the spot can move the rest
-         aside (shelfFlight.ts). -->
-    <section v-if="top.length || (own && addTop !== 'none')" aria-labelledby="profile-top" data-testid="profile.books">
-      <div class="flex h-(--size-touch) items-center">
-        <h2 id="profile-top" class="eyebrow">{{ shell.profile.top }}</h2>
-      </div>
-      <div class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-sm pb-xs" data-testid="profile.topShelf">
-        <div
-          v-for="book in top"
-          :key="`top-${book.title}`"
-          class="flex w-(--size-cover-lg) shrink-0 flex-col gap-sm"
-          :data-shelf="`top-${book.title}`"
-          data-testid="profile.top"
-        >
-          <UiCover :title="book.title" :authors="book.author ? [book.author] : []" :src="book.cover ?? null" size="lg" glow decorative />
-          <span class="book-title line-clamp-2 text-caption text-ink">{{ book.title }}</span>
-        </div>
-        <NuxtLink
-          v-if="own && addTop === 'link' && top.length < 3"
-          to="/profil/bearbeiten/top"
-          class="flex aspect-2/3 w-(--size-cover-lg) shrink-0 self-start items-center justify-center rounded-cover border border-dashed border-hairline-strong text-ink-faint"
-          :aria-label="shell.profile.books.addTop"
-          data-testid="profile.addTop"
-        >
-          <UiIcon name="plus" :size="20" />
-        </NuxtLink>
-        <button
-          v-else-if="own && addTop === 'search' && top.length < 3"
-          type="button"
-          class="add-place flex aspect-2/3 w-(--size-cover-lg) shrink-0 self-start items-center justify-center rounded-cover border border-dashed border-hairline-strong text-ink-faint"
-          :aria-label="shell.profile.books.addTop"
-          data-shelf="add-top"
-          data-testid="profile.addTop"
-          @click="emit('add', 'top')"
-        >
-          <UiIcon name="plus" :size="20" />
-        </button>
-        <template v-else-if="own && addTop === 'slots'">
-          <span
-            v-for="place in Math.max(0, 3 - top.length)"
-            :key="`slot-${place}`"
-            class="aspect-2/3 w-(--size-cover-lg) shrink-0 self-start rounded-cover border border-dashed border-hairline-strong"
-            aria-hidden="true"
-          />
-        </template>
-      </div>
-    </section>
+    <!-- Her books in three piles, each its own part under its own heading and each the same row of
+         covers with the title under each: Lieblingsbücher, SuB-Leichen, Nicht meins (up to ten books
+         apiece; the row scrolls sideways). On her own profile a „+“ place follows the books while
+         there is room. A SuB that is empty is left out, except on Mein Profil, where its „+“ starts it;
+         what a SuB is stands under its heading (the owner asked). -->
+    <ProfileShelf
+      v-if="top.length || (own && addTop !== 'none')"
+      id="profile-top"
+      :heading="shell.profile.top"
+      :books="top"
+      kind="top"
+      glow
+      :testids="{ section: 'profile.books', shelf: 'profile.topShelf', book: 'profile.top' }"
+    >
+      <NuxtLink
+        v-if="own && addTop === 'link' && top.length < BOOKS_MAX"
+        to="/profil/bearbeiten/top"
+        class="flex aspect-2/3 w-(--size-cover-lg) shrink-0 self-start items-center justify-center rounded-cover border border-dashed border-hairline-strong text-ink-faint"
+        :aria-label="shell.profile.books.addTop"
+        data-testid="profile.addTop"
+      >
+        <UiIcon name="plus" :size="20" />
+      </NuxtLink>
+      <button
+        v-else-if="own && addTop === 'search' && top.length < BOOKS_MAX"
+        type="button"
+        class="add-place flex aspect-2/3 w-(--size-cover-lg) shrink-0 self-start items-center justify-center rounded-cover border border-dashed border-hairline-strong text-ink-faint"
+        :aria-label="shell.profile.books.addTop"
+        data-shelf="add-top"
+        data-testid="profile.addTop"
+        @click="emit('add', 'top')"
+      >
+        <UiIcon name="plus" :size="20" />
+      </button>
+      <template v-else-if="own && addTop === 'slots'">
+        <span
+          v-for="place in Math.max(0, TOP_BOOKS_MIN - top.length)"
+          :key="`slot-${place}`"
+          class="aspect-2/3 w-(--size-cover-lg) shrink-0 self-start rounded-cover border border-dashed border-hairline-strong"
+          aria-hidden="true"
+        />
+      </template>
+    </ProfileShelf>
 
-    <!-- SuB-Leichen: left out when empty, except on Mein Profil, where its „+“ starts it. What a SuB
-         is stands under the heading (the owner asked). -->
-    <section v-if="sub.length || subPlace" aria-labelledby="profile-sub" data-testid="profile.subs">
-      <div class="flex min-h-(--size-touch) flex-col justify-center">
-        <h2 id="profile-sub" class="eyebrow">{{ shell.profile.books.sub }}</h2>
-      </div>
-      <p class="text-caption text-ink-faint" data-testid="profile.subHint">{{ shell.profile.books.subHint }}</p>
-      <div class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-ms pb-xs" data-testid="profile.subShelf">
-        <div
-          v-for="book in sub"
-          :key="`sub-${book.title}`"
-          class="flex w-(--size-cover-lg) shrink-0 flex-col gap-sm"
-          :data-shelf="`sub-${book.title}`"
-          data-testid="profile.sub"
-        >
-          <UiCover :title="book.title" :authors="book.author ? [book.author] : []" :src="book.cover ?? null" size="lg" decorative />
-          <span class="book-title line-clamp-2 text-caption text-ink">{{ book.title }}</span>
-        </div>
-        <button
-          v-if="subPlace"
-          type="button"
-          class="add-place flex aspect-2/3 w-(--size-cover-lg) shrink-0 self-start items-center justify-center rounded-cover border border-dashed border-hairline-strong text-ink-faint"
-          :aria-label="shell.profile.books.addSub"
-          data-shelf="add-sub"
-          data-testid="profile.addSub"
-          @click="emit('add', 'sub')"
-        >
-          <UiIcon name="plus" :size="20" />
-        </button>
-      </div>
-    </section>
+    <ProfileShelf
+      v-if="sub.length || subPlace"
+      id="profile-sub"
+      :heading="shell.profile.books.sub"
+      :hint="shell.profile.books.subHint"
+      :books="sub"
+      kind="sub"
+      :testids="{ section: 'profile.subs', shelf: 'profile.subShelf', book: 'profile.sub', hint: 'profile.subHint' }"
+    >
+      <button
+        v-if="subPlace"
+        type="button"
+        class="add-place flex aspect-2/3 w-(--size-cover-lg) shrink-0 self-start items-center justify-center rounded-cover border border-dashed border-hairline-strong text-ink-faint"
+        :aria-label="shell.profile.books.addSub"
+        data-shelf="add-sub"
+        data-testid="profile.addSub"
+        @click="emit('add', 'sub')"
+      >
+        <UiIcon name="plus" :size="20" />
+      </button>
+    </ProfileShelf>
 
-    <section v-if="hate.length" aria-labelledby="profile-hate" data-testid="profile.hate">
-      <div class="flex h-(--size-touch) items-center">
-        <h2 id="profile-hate" class="eyebrow">{{ shell.profile.hate }}</h2>
-      </div>
-      <ul class="flex flex-col">
-        <li v-for="book in hate" :key="book.title" class="hate-row flex items-center gap-ms py-ms">
-          <UiCover :title="book.title" :authors="book.author ? [book.author] : []" :src="book.cover ?? null" size="sm" class="faded" decorative />
-          <span class="flex min-w-0 flex-col">
-            <span class="book-title truncate text-callout text-ink-muted">{{ book.title }}</span>
-            <span v-if="book.author" class="truncate text-caption text-ink-faint">{{ book.author }}</span>
-          </span>
-        </li>
-      </ul>
-    </section>
+    <ProfileShelf
+      v-if="hate.length"
+      id="profile-hate"
+      :heading="shell.profile.hate"
+      :books="hate"
+      kind="hate"
+      :testids="{ section: 'profile.hate', shelf: 'profile.hateShelf', book: 'profile.hateBook' }"
+    />
 
     <section v-if="screens.length" aria-labelledby="profile-screens" data-testid="profile.screens">
       <div class="flex h-(--size-touch) items-center">
@@ -346,25 +325,5 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
   .add-place:hover {
     background-color: var(--color-fill);
   }
-}
-
-/* A book she cannot stand: the cover a little withdrawn. */
-.faded {
-  filter: grayscale(0.55);
-  opacity: 0.85;
-}
-
-/* Libellus' inset divider under the text. */
-.hate-row {
-  position: relative;
-}
-.hate-row + .hate-row::before {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: calc(var(--size-cover-sm) + var(--spacing-ms));
-  height: var(--stroke-hairline);
-  content: '';
-  background: var(--color-hairline);
 }
 </style>

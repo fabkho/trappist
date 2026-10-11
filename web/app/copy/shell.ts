@@ -16,7 +16,7 @@ export const shell = {
   missing: {
     about: 'deine Angaben zu dir',
     genres: 'deine Lieblingsgenres',
-    books: 'dein erstes Lieblingsbuch',
+    books: 'drei Lieblingsbücher',
     nothing: 'ein paar letzte Angaben',
     sentence: (parts: string[]) => `Es fehlen noch ${listGerman(parts)}.`,
   },
@@ -54,7 +54,7 @@ export const shell = {
     weekendsHost: 'Bei allen Wochenenden dabei, als Gastgeberin',
     genres: 'Lieblingsgenres',
     hate: 'Nicht meins',
-    top: 'Top 3',
+    top: 'Lieblingsbücher',
     about: 'Über mich',
     settings: 'Einstellungen',
     /** The group at the end of Mein Profil: Einstellungen and the theme. */
@@ -87,12 +87,12 @@ export const shell = {
       readsIn: (language: 'de' | 'en' | 'mixed') =>
         language === 'mixed' ? 'auf Deutsch & Englisch' : language === 'en' ? 'auf Englisch' : 'auf Deutsch',
     },
-    /** Her books in three piles, each under its own heading: the Top 3, the SuB-Leichen, Nicht meins (`hate`). */
+    /** Her books in three piles, each under its own heading: the Lieblingsbücher, the SuB-Leichen, Nicht meins (`hate`). */
     books: {
       sub: 'SuB-Leichen',
       /** What a SuB is, under its heading: the owner asked. */
       subHint: 'Gekauft, aber noch nicht gelesen.',
-      addTop: 'Top 3 ergänzen',
+      addTop: 'Lieblingsbuch ergänzen',
       addSub: 'SuB-Leiche ergänzen',
     },
     screens: 'Serien & Filme',

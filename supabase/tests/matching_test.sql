@@ -14,7 +14,7 @@
 -- so the seed cannot interfere.
 
 begin;
-select plan(64);
+select plan(70);
 
 create schema if not exists tests;
 
@@ -338,6 +338,67 @@ select tests.act_as(:'ana');
 select ok(not exists (select 1 from public.member_suggestions() where member_id = :'opt'),
           'off: she is in nobody''s suggestions');
 select isnt(public.shared_with(:'opt'), null, 'but her sheet still says what they share');
+
+-- ------------------------------------------------- ten books to a list
+
+-- Lieblingsbücher hold up to ten books (20270307120000_book_lists.sql), and
+-- matching_compare() scales what a shared book is worth by the length of the
+-- shorter list (20270307130000_matching_long_lists.sql).
+reset role;
+
+-- p_n books of a member's own, `p_shared` of them also on the other's list.
+create or replace function tests.long_list(p_id uuid, p_tag text, p_n integer, p_shared text[])
+returns void language plpgsql as $$
+begin
+  for i in 2..p_n loop
+    perform tests.book(p_id, 'top', i,
+      case when i - 1 <= coalesce(cardinality(p_shared), 0) then p_shared[i - 1] else 'Langliste ' || p_tag || ' ' || i end);
+  end loop;
+end;
+$$;
+
+create or replace function tests.score(p_a uuid, p_b uuid)
+returns double precision language sql as $$
+  select (public.matching_compare(
+            (select s from public.matching_sides() s where s.id = p_a),
+            (select s from public.matching_sides() s where s.id = p_b),
+            public.matching_df(array(select s from public.matching_sides() s)),
+            (select count(*)::int from public.matching_sides()))).score;
+$$;
+
+-- Two with ten books each, four of them the same, and a weekend.
+select tests.member('Pia') as pia \gset
+select tests.member('Quin') as quin \gset
+select tests.long_list(:'pia', 'pia', 10, array['Gemeinsam A', 'Gemeinsam B', 'Gemeinsam C', 'Gemeinsam D']);
+select tests.long_list(:'quin', 'quin', 10, array['Gemeinsam B', 'Gemeinsam A', 'Gemeinsam D', 'Gemeinsam C']);
+select tests.weekend(:'pia', 1);
+select tests.weekend(:'quin', 1);
+
+-- One shared book among ten, and among three: the same pair of members otherwise.
+select tests.member('Rut') as rut \gset
+select tests.member('Sia') as sia \gset
+select tests.long_list(:'rut', 'rut', 3, array['Einzig geteilt 3']);
+select tests.long_list(:'sia', 'sia', 3, array['Einzig geteilt 3']);
+select tests.member('Uma') as uma \gset
+select tests.member('Vea') as vea \gset
+select tests.long_list(:'uma', 'uma', 10, array['Einzig geteilt 10']);
+select tests.long_list(:'vea', 'vea', 10, array['Einzig geteilt 10']);
+
+select is((select count(*)::int from public.books where profile_id = :'pia' and kind = 'top'), 10,
+  'ten favourites are stored');
+
+select tests.act_as(:'pia');
+select is(tests.kinds(public.shared_with(:'quin')), array['book', 'book', 'weekend', 'city'],
+  'four shared books read as two lines, and the weekend and the city still make it');
+select is((select count(*)::int from jsonb_array_elements(public.shared_with(:'quin')) r where r ->> 'kind' = 'book'), 2,
+  'the two strongest of the shared books');
+
+reset role;
+select ok(tests.score(:'rut', :'sia') > tests.score(:'uma', :'vea'),
+  'one shared book among three counts for more than one among ten');
+select ok(tests.score(:'uma', :'vea') > tests.score(:'uma', :'quin'),
+  'but it still counts for something: more than no shared book');
+select is(tests.score(:'rut', :'sia'), tests.score(:'sia', :'rut'), 'and the score stays symmetric');
 
 select * from finish();
 rollback;

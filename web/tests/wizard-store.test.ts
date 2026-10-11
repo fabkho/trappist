@@ -48,12 +48,16 @@ describe('Profil bearbeiten and the covers', () => {
     // She adds a book in Profil bearbeiten: shown at once, the cover she has stays on its book.
     wizard.submitEdit('top', [
       { title: 'Middlemarch', author: 'George Eliot' },
-      { title: 'Die Wand', author: '' },
+      { title: 'Stoner', author: 'John Williams' },
+      { title: 'Die Wand', author: 'Marlen Haushofer' },
+      { title: 'Emma', author: '' },
       { title: '', author: '' },
     ])
     expect(profileStore.profile!.topBooks).toEqual([
       { title: 'Middlemarch', author: 'George Eliot', cover: kept },
-      { title: 'Die Wand', author: null },
+      { title: 'Stoner', author: 'John Williams' },
+      { title: 'Die Wand', author: 'Marlen Haushofer' },
+      { title: 'Emma', author: null },
     ])
 
     await drained(wizard)
@@ -99,25 +103,30 @@ describe('Profil bearbeiten and the covers', () => {
 describe('a book added on Mein Profil', () => {
   afterEach(() => closeApp())
 
-  it('joins her Top 3 in the first free place at once, and is saved like an edit', async () => {
+  it('joins her Lieblingsbücher in the first free place at once, and is saved like an edit', async () => {
     const ida = await signUpMember('Ida Regal')
     await completeMember(ida)
     const { profileStore, wizard } = await storesFor(ida)
 
-    expect(wizard.addBook('top', { title: '  Die   Wand ', author: 'Marlen Haushofer' })).toEqual({ error: null, field: null })
-    expect(profileStore.profile!.topBooks.map((b) => b.title)).toEqual(['Middlemarch', 'Die Wand'])
+    expect(wizard.addBook('top', { title: '  Der   Zauberberg ', author: 'Thomas Mann' })).toEqual({ error: null, field: null })
+    expect(profileStore.profile!.topBooks.map((b) => b.title)).toEqual(['Middlemarch', 'Stoner', 'Die Wand', 'Der Zauberberg'])
     await drained(wizard)
     const stored = (await createProfile(ida.client).getOwnProfile()).data!
     expect(stored.topBooks).toEqual([
       { title: 'Middlemarch', author: 'George Eliot', cover: null },
+      { title: 'Stoner', author: 'John Williams', cover: null },
       { title: 'Die Wand', author: 'Marlen Haushofer', cover: null },
+      { title: 'Der Zauberberg', author: 'Thomas Mann', cover: null },
     ])
     expect(profileStore.profile!.topBooks).toEqual(stored.topBooks)
 
-    // A full list takes no fourth.
-    wizard.addBook('top', { title: 'Emma' })
-    await drained(wizard)
-    expect(wizard.addBook('top', { title: 'Stoner' })).toEqual({ error: 'Höchstens drei Bücher pro Liste.', field: 'books' })
+    // Up to ten books, and a full list takes no eleventh.
+    for (let n = 5; n <= 10; n++) {
+      expect(wizard.addBook('top', { title: `Buch ${n}` })).toEqual({ error: null, field: null })
+      await drained(wizard)
+    }
+    expect(profileStore.profile!.topBooks).toHaveLength(10)
+    expect(wizard.addBook('top', { title: 'Emma' })).toEqual({ error: 'Höchstens zehn Bücher pro Liste.', field: 'books' })
   })
 
   it('joins her SuB-Leichen and leaves the rest of „Mehr über dich“ as it was', async () => {

@@ -13,7 +13,7 @@ import { landscapePng } from './support/wizard'
  * `books` is stubbed in the browser (its real sources never answer a test: the
  * function itself is tested against a stub in web/tests/books.test.ts); the
  * rest — Profil bearbeiten, storing — is the real thing. One journey; the wizard's
- * Top 3 uses the same field (and the wizard walk covers the step).
+ * Lieblingsbücher use the same field (and the wizard walk covers the step).
  */
 
 /** An iPhone 15 with the keyboard up: 393 wide, about 480 of the page left to see. */
@@ -59,7 +59,7 @@ async function storedBooks(id: string, kind: 'top' | 'hate' | 'sub') {
   )
 }
 
-test('Profil bearbeiten and Mein Profil: the same search in Top 3 and in the SuB-Leichen; nothing found still saves', async ({ page }) => {
+test('Profil bearbeiten and Mein Profil: the same search in the Lieblingsbücher and in the SuB-Leichen; nothing found still saves', async ({ page }) => {
   const member = await signUpMember('Pia Piranesi')
   await completeMember(member)
   const asked = await stubBooks(page)
@@ -85,6 +85,7 @@ test('Profil bearbeiten and Mein Profil: the same search in Top 3 and in the SuB
   await expect(second.getByTestId('wizardTop.author')).toHaveText('Susanna Clarke')
   // Free text in the third place: the search offers nothing, Return takes it as typed.
   await page.getByTestId('wizardTop.title').nth(2).click()
+  await query.fill('')
   await query.pressSequentially('Tagebuch 1998', { delay: 15 })
   await expect(page.getByTestId('wizardTop.titleNone')).toBeVisible()
   await query.press('Enter')
@@ -102,8 +103,9 @@ test('Profil bearbeiten and Mein Profil: the same search in Top 3 and in the SuB
 
   // SuB-Leichen: the same field.
   await page.goto('/profil/bearbeiten/more')
+  // An empty SuB is only „Buch hinzufügen“; it opens the first place and its search.
+  await page.getByTestId('wizardMore.sub.add').click()
   const sub = page.getByTestId('wizardMore.sub.title').first()
-  await sub.click()
   await page.getByTestId('wizardMore.sub.titleQuery').pressSequentially('I am Leg', { delay: 30 })
   await expect(page.getByTestId('wizardMore.sub.titleSuggestion')).toHaveCount(3)
   await page.getByTestId('wizardMore.sub.titleSuggestion').first().click()
@@ -116,11 +118,11 @@ test('Profil bearbeiten and Mein Profil: the same search in Top 3 and in the SuB
   // The picked suggestions' covers went along to be kept with the books; the typed title has none.
   expect(asked.kept).toEqual([PIRANESI[0]!.cover, LEGEND[0]!.cover])
 
-  // Mein Profil: her books in piles, each its own part. Her Top 3 is full (no „+“ there), her SuB-Leichen
-  // has room. Its „+“ opens the same search right here; the book picked is on that shelf at once and saved
+  // Mein Profil: her books in piles, each its own part. Her Lieblingsbücher have room for seven more (their
+  // „+“ is there), so do her SuB-Leichen. Its „+“ opens the same search right here; the book picked is on that shelf at once and saved
   // like an edit.
   await expect(page.getByTestId('profile.top')).toHaveCount(3)
-  await expect(page.getByTestId('profile.addTop')).toHaveCount(0)
+  await expect(page.getByTestId('profile.addTop')).toBeVisible()
   await page.getByTestId('profile.addSub').click()
   const here = page.getByTestId('profile.addBookQuery')
   await expect(here).toBeFocused()

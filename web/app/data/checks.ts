@@ -2,7 +2,7 @@ import {
   BIO_MAX,
   BOOK_AUTHOR_MAX,
   BOOK_TITLE_MAX,
-  BOOKS_PER_LIST,
+  BOOKS_MAX,
   birthDateInRange,
   explainProfileError,
   GENRE_OTHER_MAX,
@@ -82,7 +82,7 @@ export function checkGenres(genres: readonly string[], other: string | null): Pr
 /** One list of books as the form holds it: rows without a title are its empty fields. */
 export function checkBooks(items: readonly BookInput[]): Problems {
   const filled = items.filter((b) => b.title.trim() !== '')
-  if (filled.length > BOOKS_PER_LIST) return { books: sentence('books_too_many') }
+  if (filled.length > BOOKS_MAX) return { books: sentence('books_too_many') }
   if (filled.some((b) => b.title.trim().length > BOOK_TITLE_MAX)) {
     return { books: sentence('books_title_len') }
   }

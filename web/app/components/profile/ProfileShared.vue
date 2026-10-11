@@ -11,7 +11,7 @@ import type { Book } from '~/data/profile'
 const props = withDefaults(
   defineProps<{
     reasons: readonly Reason[]
-    /** Her books (Top 3, SuB, Nicht meins): a book they share shows her stored cover where the title matches. */
+    /** Her books (Lieblingsbücher, SuB, Nicht meins): a book they share shows her stored cover where the title matches. */
     books?: readonly Book[]
   }>(),
   { books: () => [] },

@@ -1,12 +1,12 @@
--- Top three and the three she could not stand (#7):
+-- Lieblingsbücher (3 to 10) and the books she could not stand or leaves unread (0 to 10) (#7):
 --   supabase test db
 --
--- The list contract (up to three, in order, title required), that a member
+-- The list contract (up to ten, in order, title required), that a member
 -- writes only her own, that set_books replaces a list atomically, and that a
 -- complete profile cannot lose its last favourite.
 
 begin;
-select plan(26);
+select plan(38);
 
 create schema if not exists tests;
 
@@ -35,9 +35,14 @@ insert into public.books (profile_id, kind, position, title)
 -- ------------------------------------------------------------- table contract
 
 select throws_ok(
-  format($$ insert into public.books (profile_id, kind, position, title) values (%L, 'top', 4, 'Vier') $$,
+  format($$ insert into public.books (profile_id, kind, position, title) values (%L, 'top', 11, 'Elf') $$,
          :'mira_id'),
-  '23514', null, 'a list has three places');
+  '23514', null, 'a list has ten places');
+select lives_ok(
+  format($$ insert into public.books (profile_id, kind, position, title) values (%L, 'hate', 10, 'Zehn') $$,
+         :'mira_id'),
+  'the tenth place exists');
+delete from public.books where profile_id = :'mira_id' and kind = 'hate';
 select throws_ok(
   format($$ insert into public.books (profile_id, kind, position, title) values (%L, 'meh', 1, 'Egal') $$,
          :'mira_id'),
@@ -75,8 +80,25 @@ select results_eq(
   'leaves exactly the new list, nothing of the old');
 
 select throws_ok(
-  $$ select public.set_books('top', '[{"title":"A"},{"title":"B"},{"title":"C"},{"title":"D"}]') $$,
-  'books_too_many', 'four books are refused');
+  $$ select public.set_books('top', (select jsonb_agg(jsonb_build_object('title', 'Buch ' || n)) from generate_series(1, 11) n)) $$,
+  'books_too_many', 'eleven books are refused, in every list');
+select throws_ok(
+  $$ select public.set_books('sub', (select jsonb_agg(jsonb_build_object('title', 'Buch ' || n)) from generate_series(1, 11) n)) $$,
+  'books_too_many', 'also for the SuB-Leichen');
+select lives_ok(
+  $$ select public.set_books('top', (select jsonb_agg(jsonb_build_object('title', 'Buch ' || n)) from generate_series(1, 10) n)) $$,
+  'ten favourites are fine');
+select results_eq(
+  $$ select position::int, title from public.books
+     where profile_id = auth.uid() and kind = 'top' and position in (1, 10) order by position $$,
+  $$ values (1, 'Buch 1'), (10, 'Buch 10') $$,
+  'in places one to ten');
+select lives_ok(
+  $$ select public.set_books('hate', (select jsonb_agg(jsonb_build_object('title', 'Nein ' || n)) from generate_series(1, 10) n)) $$,
+  'ten Nicht meins are fine');
+select lives_ok($$ select public.set_books('hate', '[]') $$, 'and none');
+select lives_ok($$ select public.set_books('top', '[{"title":"Der Zauberberg"}]') $$,
+  'before the profile is complete the favourites may be fewer than three (she is on her way)');
 select throws_ok(
   $$ select public.set_books('top', '[{"title":"Gut"},{"title":"   "}]') $$,
   '23514', null, 'a list with a blank title is refused');
@@ -139,12 +161,23 @@ select set_config('request.jwt.claims',
   json_build_object('sub', :'rosa_id', 'role', 'authenticated')::text, true);
 set local role authenticated;
 
+select lives_ok($$ select public.complete_profile() $$,
+  'a profile completed with fewer than three favourites is not taken back');
 select throws_ok(
   $$ select public.set_books('top', '[]') $$,
   'top_books_required', 'a complete profile cannot empty its favourites');
+select throws_ok(
+  $$ select public.set_books('top', '[{"title":"Emma"},{"title":"Persuasion"}]') $$,
+  'top_books_required', 'nor keep fewer than three');
 select lives_ok(
-  $$ select public.set_books('top', '[{"title":"Emma","author":"Jane Austen"}]') $$,
-  'but can swap them for others');
+  $$ select public.set_books('top', '[{"title":"Emma","author":"Jane Austen"},{"title":"Persuasion"},{"title":"Sense and Sensibility"}]') $$,
+  'but can swap them for three others');
+select lives_ok(
+  $$ select public.set_books('top', (select jsonb_agg(jsonb_build_object('title', 'Buch ' || n)) from generate_series(1, 10) n)) $$,
+  'or for ten');
+select lives_ok(
+  $$ select public.set_books('top', '[{"title":"Emma","author":"Jane Austen"},{"title":"Persuasion"},{"title":"Sense and Sensibility"}]') $$,
+  'and back to three');
 select lives_ok(
   $$ select public.set_books('hate', '[]') $$,
   'and still empty the optional list');
@@ -155,7 +188,10 @@ select lives_ok(
 set constraints all immediate;
 select throws_ok(
   $$ delete from public.books where profile_id = auth.uid() and kind = 'top' $$,
-  'top_books_required', 'deleting the last favourite directly is refused too');
+  'top_books_required', 'deleting the favourites directly is refused too');
+select throws_ok(
+  $$ delete from public.books where profile_id = auth.uid() and kind = 'top' and position = 3 $$,
+  'top_books_required', 'and so is taking the third one away');
 select throws_ok(
   $$ update public.books set kind = 'hate' where profile_id = auth.uid() and kind = 'top' $$,
   'top_books_required', 'and so is turning it into a disliked one');

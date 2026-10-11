@@ -278,8 +278,8 @@ Edge cases:
 - locked (incomplete profile): nothing of the map is drawn (no member is shown): Libellus' empty state (`UiEmptyState`:
   the lamp over the empty shelf, its headline in the serif) "Die Karte ist noch zu", "Sie öffnet sich, sobald dein Profil
   vollständig ist.", then "Es fehlen noch <list>." and "Profil fertig machen" (the ink pill) → `/profil/assistent`; the list names only what is
-  missing, in wizard order: "deine Angaben zu dir", "deine Lieblingsgenres", "dein erstes
-  Lieblingsbuch" (joined with commas and "und"; "ein paar letzte Angaben" when every part is filled but the
+  missing, in wizard order: "deine Angaben zu dir", "deine Lieblingsgenres", "drei
+  Lieblingsbücher" (joined with commas and "und"; "ein paar letzte Angaben" when every part is filled but the
   profile was never completed). Never her weekends: they come from codes and are not required
 Accessibility: every face is a button named "Name, Stadt"; her own adds the description "Das bist du. Öffnet
 dein Profil."; a cluster is named "<n> Mitglieder: <up to three names>[ und <k> weitere]" with "Zum Vergrößern
@@ -326,7 +326,7 @@ Content, in order: the head and the body Mein Profil shows too (`ProfileHead`, `
 their copy): her face (photo, or her initials in mono in a hairline ring on a solid fill, lifted like a cover), her name,
 one mono line "<AGE> · <CITY>", her emojis large, her words ("Über mich") in the serif italic; then the facts sheet
 (Liest, Trinkt, Hobbys, Dabei, Instagram, Goodreads), **„Was euch verbindet“** (below), her books in three piles —
-"Top 3", "SuB-Leichen" (with "Gekauft, aber noch nicht gelesen."; left out when empty), "Nicht meins" — then "Serien &
+"Lieblingsbücher", "SuB-Leichen" (with "Gekauft, aber noch nicht gelesen."; left out when empty), "Nicht meins" (left out when empty) — each the same row of covers, then "Serien &
 Filme" as posters; over it all the action footer. No "+" here. **Her external links (Instagram, Goodreads, READO, StoryGraph, TikTok) only
 while the two are connected** (`member_handles`, an accepted connection and no block): for anybody else the rows are
 simply not there, the same as when she gave none. Never a phone number, e-mail or anything of her account:
@@ -470,7 +470,7 @@ her first name: "Guten Abend, Dev"); it changes with the clock while the screen 
    "Sobald ihr euch verbunden habt, schreibt ihr hier."
 5. „Vielleicht passt ihr zusammen“ (only with suggestions; `member_suggestions()`, up to six, best first; never a
    number, never a ranking, never the word „Match“): a sideways shelf of covers (`coverLg`): the book you share (its
-   stored cover, else the cloth), or where what you share is no book the first of her Top 3; her face (`sm`, solid)
+   stored cover, else the cloth), or where what you share is no book the first of her Lieblingsbücher; her face (`sm`, solid)
    on the cover's corner; without any book a quiet board with her face. Under it her name and the strongest reason
    worded about her (`aboutHer`: "liebt auch ‚Altes Land‘" with the title in the serif, "war auch bei der Stille des
    Waldes", "wohnt auch in Köln" …), two lines at most. Members she already has a request or a conversation with are
@@ -922,23 +922,24 @@ Content, in order (parts are left out when there is nothing in them):
   `/user/show/<id>` URL names nobody readably); "READO", "StoryGraph", "TikTok" ("@<name>", a link to the profile
   there, new tab: `platformUrl`; until P3 puts them under „Online“). No line about who sees the handles (the owner's
   test round 2): the form says it.
-- Her books in three piles, each its own part under its own eyebrow (the owner's test round 2: Top 3 and SuB in one
-  row made no sense):
-  - "Top 3": a horizontal shelf of covers (`coverLg`, the stored cover or the generated cloth), each with its title
-    under it (serif, two lines at most), then — while she has fewer than three — a dashed "+" slot as tall as a cover
-    ("Top 3 ergänzen"). Shown on her own profile even when empty (the "+" slot).
-  - "SuB-Leichen", under the heading "Gekauft, aber noch nicht gelesen." (`caption`, `inkFaint`; the owner asked what
-    a SuB is): the same shelf, then — on Mein Profil, while she has fewer than three — its own "+" slot ("SuB-Leiche
+- Her books in three piles, each its own part under its own eyebrow (the owner's test round 2: Lieblingsbücher and SuB
+  in one row made no sense; round 4: all three the same way, `ProfileShelf`, on Mein Profil and the member sheet alike).
+  Each pile is one horizontal row of covers (`coverLg`, the stored cover or the generated cloth), the title under each
+  (serif, two lines at most); with ten books the row scrolls sideways:
+  - "Lieblingsbücher" (3 to 10): the covers with their light, then — while she has fewer than ten — a dashed "+" slot
+    as tall as a cover ("Lieblingsbuch ergänzen"). Shown on her own profile even when empty (the "+" slot).
+  - "SuB-Leichen" (0 to 10), under the heading "Gekauft, aber noch nicht gelesen." (`caption`, `inkFaint`; the owner asked
+    what a SuB is): the same row, then — on Mein Profil, while she has fewer than ten — its own "+" slot ("SuB-Leiche
     ergänzen"). Empty: on Mein Profil only the "+" slot and the line; anywhere else left out.
-  - "Nicht meins": rows, the cover small and withdrawn (greyed), the title in the serif (`inkMuted`), the author under
-    it (unchanged: rows suit books she would not shelve).
-  No label under a cover any more ("Top 3" / "SuB"): the headings say it. A complete profile's "+" opens the book
+  - "Nicht meins" (0 to 10): the same row, no grey filter, no rows any more (the earlier vertical rows with
+    withdrawn covers are gone). Left out when empty; no "+" on the profile (Profil bearbeiten has it).
+  No label under a cover any more ("Lieblingsbücher" / "SuB"): the headings say it. A complete profile's "+" opens the book
   search palette right here ("Buch <n> suchen", see "Buchsuche"; pressed, the slot scales to 0.97): the book picked
   (or a title as typed) joins that list in its first free place at once — `addBook` in the wizard store, the same
-  write as Profil bearbeiten's (`submitEdit`: the whole Top 3, or the whole "Mehr über dich" as stored plus the
+  write as Profil bearbeiten's (`submitEdit`: the whole list of Lieblingsbücher, or the whole "Mehr über dich" as stored plus the
   book), so a refusal puts the shelf back and shows the banner below, and offline shows the saving line. The
   suggestion's cover flies from the palette into its place on that shelf (docs/MOTION.md, "A book onto the shelf").
-  An incomplete profile's "+" (Top 3 only) leads to `/profil/bearbeiten/top` (and so to the wizard). The covers are
+  An incomplete profile's "+" (Lieblingsbücher only) leads to `/profil/bearbeiten/top` (and so to the wizard). The covers are
   the database's: after a save the shelf shows the list as stored (`setBooks`/`saveMore` answer with it), a picked
   cover as soon as our server has kept it (until then the suggestion's cover where the palette had loaded it).
 - "Serien & Filme" (after the books): a shelf of posters (`coverMd`, the stored poster or the cloth), the title under each.
@@ -959,9 +960,9 @@ IDs: `profile.head`, `profile.name`, `profile.meta`, `profile.photo`, `profile.i
 `profile.about`, `profile.hidden`, `profile.unfinished`, `profile.finish`, `profile.facts`, `profile.genres` (Liest),
 `profile.genre` (each genre), `profile.readingLanguage`, `profile.drinks`, `profile.drink`, `profile.hobbies`,
 `profile.hobby`, `profile.weekends` (Dabei), `profile.weekendsHost` (the host's line), `profile.instagram`,
-`profile.goodreads` (a link when it is one), `profile.books` (the Top 3 part), `profile.topShelf`, `profile.subs` (the SuB-Leichen part),
+`profile.goodreads` (a link when it is one), `profile.books` (the Lieblingsbücher part), `profile.topShelf`, `profile.subs` (the SuB-Leichen part),
 `profile.subHint`, `profile.subShelf` (on the shelves each place carries `data-shelf`: `top-<title>`, `add-top`,
-`sub-<title>`, `add-sub`), `profile.top` (each Top 3 book),
+`sub-<title>`, `add-sub`), `profile.top` (each Lieblingsbuch), `profile.hate` (the Nicht-meins part), `profile.hateShelf`, `profile.hateBook`,
 `profile.addTop`, `profile.addSub`, the palette's `profile.addBookPalette`, `profile.addBookQuery`,
 `profile.addBookSuggestion`, `profile.addBookTyped` (and the rest as in "Buchsuche"), `profile.addFlight` (the cover
 in the air),
@@ -1558,10 +1559,10 @@ sheet, the shelf, Nicht meins), so it looks exactly like them. Each step shows t
   <town>" in mono capitals, her words in the serif italic. Missing pieces are quiet bars (`fillStrong`); on Über mich
   the bars for her words are `accentSoft` (the part this step fills).
 - Foto: the same head; her face is the step's own button (StepPhoto puts it there, `#wizard-preview-face`).
-- Wochenenden & Genres, Top 3, Nicht meins, Mehr über dich: a short head (face `md`, name, "<age> · <town>" in a row)
+- Wochenenden & Genres, Lieblingsbücher, Nicht meins, Mehr über dich: a short head (face `md`, name, "<age> · <town>" in a row)
   and the step's part: "Liest" with her genres (an `accentSoft` bar until she picks one; her weekends stand in the form,
-  not here) · "Top 3" with her Top 3 and the empty places as dashed outlines (`ProfileBody` `addTop="slots"`) ·
-  Nicht meins (a dashed place and a bar while empty) · her emojis and the facts (Liest · language, Trinkt, Hobbys,
+  not here) · "Lieblingsbücher" with her books and the missing ones of the first three as dashed outlines (`ProfileBody` `addTop="slots"`) ·
+  Nicht meins (one dashed cover place while empty, the row of covers otherwise) · her emojis and the facts (Liest · language, Trinkt, Hobbys,
   Instagram, Goodreads; her SuB and her series wait for the end, so the long form is not pushed a screen down).
 Covers: a book she picked from the search shows the suggestion's cover at once (`useBookCovers`, through the
 function); a book her profile already keeps shows its stored cover; otherwise the generated cloth.
@@ -1679,30 +1680,42 @@ Flow: `web/e2e/wizard.spec.ts` (signed up with a weekend's code: that weekend re
 line), `web/e2e/invite-weekends.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Step 4 · Top 3 and Step 5 · Nicht meins  (web: `app/components/wizard/StepBooks.vue`)
-Purpose: three favourite books (≥ 1) and up to three she could not stand (optional) (spec 4.2 fields 6, 7).
-States: three places, each a quiet box (`fill`, hairline edge, the error ring on the first while none is given): the
-cover (the picked suggestion's or the one kept, else the generated cloth; a numbered dashed outline while empty), the
-title in the serif (`callout`, two lines at most; "Titel" in `inkFaint` while empty), the author under it (`subhead`,
-`inkMuted`, one line; only from a picked suggestion), a ✕ to empty the place. There is no author field (the owner's
-test round 2): a book found keeps its author, a title taken as typed is saved alone. Nothing is typed in the box: a
-tap opens the search palette (see "Buchsuche"). The place's button is named "Buch <n>, Titel: <Titel>, von <Autor>".
-Focus comes back to the place when the palette closes; after a tap without its focus ring (the ring is for the
-keyboard: Return in the palette, or the next key, shows it). The group's name ("Lieblingsbücher"
-/ "Nicht meins") is only for screen readers: the step's title says it.
-Actions → result: ✕ → title, author and cover go, the place is empty. "Weiter" → `setBooks(kind, rows)` queued: rows without a title are left out, the order is kept,
-the list replaces the old one. "Nicht meins" can be skipped.
-Edge cases (exact copy): no top book: "Trag mindestens ein Lieblingsbuch ein." (wizard, under the first book,
-which turns red) · lengths: "Jedes Buch braucht einen Titel mit höchstens 120 Zeichen." (device first, the database's
-sentence; a suggestion's author is cut to 80, so "Der Name der Autorin oder des Autors darf höchstens 80 Zeichen lang
-sein." is the database's only)
+### Step 4 · Lieblingsbücher and Step 5 · Nicht meins  (web: `app/components/wizard/StepBooks.vue`, `BookRowsInput.vue`)
+Purpose: three to ten favourite books (≥ 3 in the wizard and in Profil bearbeiten) and up to ten she could not stand
+(optional) (spec 4.2 fields 6, 7). The same list component serves "SuB-Leichen" (0 to 10) in "Mehr über dich"; it stands
+on its own (`min`, `max`), so a page can embed it.
+States: one quiet box per book (`fill`, hairline edge; the error ring on the first open place while the required
+three are not there): the cover (the picked suggestion's or the one kept, else the generated cloth), the title in the
+serif (`callout`, two lines at most), the author under it (`subhead`, `inkMuted`, one line; only from a picked
+suggestion), a ✕ to take the book out (the ones after it move up). The Lieblingsbücher always show three places: the
+ones not filled yet are numbered dashed outlines ("Titel" in `inkFaint`). After the last book, while every place is
+taken and fewer than ten stand there: "Buch hinzufügen" (a dashed row, plus mark): it opens one more place and its search
+palette; closing the palette without a pick takes the empty place away again. At ten books the button is replaced by
+"Zehn Bücher sind genug, mehr passen nicht in diese Liste." A line under the list: "Noch 2 Lieblingsbücher" (Lieblingsbücher
+with fewer than three; "Noch 1 Lieblingsbuch" for one; gone once the error shows) at the start, the count "4 von 10" at the
+end (shown as soon as a book stands there). There is no reordering: the order is the one she entered them in. There is no
+author field (the owner's test round 2): a book found keeps its author, a title taken as typed is saved alone. Nothing is
+typed in the box: a tap opens the search palette (see "Buchsuche"). The place's button is named "Buch <n>, Titel: <Titel>,
+von <Autor>". Focus comes back to the place when the palette closes; after a tap without its focus ring (the ring is for the
+keyboard: Return in the palette, or the next key, shows it). The group's name ("Lieblingsbücher" / "Nicht meins") is only for
+screen readers: the step's title says it.
+Actions → result: ✕ → the book goes, the rest move up, the open places stay three (Lieblingsbücher). "Weiter" / "Speichern" →
+`setBooks(kind, rows)` queued: rows without a title are left out, the order is kept, the list replaces the old one.
+"Nicht meins" can be skipped.
+Edge cases (exact copy): fewer than three Lieblingsbücher: "Trag mindestens drei Lieblingsbücher ein." (none), "Trag noch zwei
+Lieblingsbücher ein.", "Trag noch ein Lieblingsbuch ein." (wizard and Profil bearbeiten, under the list; the first open
+place turns red; the step does not go on) · more than ten (not reachable from the screen): "Höchstens zehn Bücher pro Liste." ·
+a complete profile with fewer than three on the database side (another phone): "Mindestens drei Lieblingsbücher gehören zu deinem
+Profil." · lengths: "Jedes Buch braucht einen Titel mit höchstens 120 Zeichen." (device first, the database's sentence; a
+suggestion's author is cut to 80, so "Der Name der Autorin oder des Autors darf höchstens 80 Zeichen lang sein." is the
+database's only)
 IDs: `wizardTop.title` (the place's button), `wizardTop.remove`, `wizardTop.author` (the author's line in the
-button), `wizardTop.booksError`,
-`wizardTop.error`; `wizardHate.*` alike
+button), `wizardTop.add` („Buch hinzufügen“), `wizardTop.full`, `wizardTop.need`, `wizardTop.count`, `wizardTop.booksError`,
+`wizardTop.error`; `wizardHate.*` and `wizardMore.sub.*` alike
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Buchsuche  (web: `app/components/wizard/BookSearchPalette.vue` from `BookRowsInput.vue`, `app/data/bookSearch.ts`, `stores/wizard.ts`; server: `supabase/functions/books/`)
-Purpose: in every book list (Top 3, Nicht meins, SuB-Leichen; wizard, Profil bearbeiten, and the "+" on Mein Profil's
+Purpose: in every book list (Lieblingsbücher, Nicht meins, SuB-Leichen; wizard, Profil bearbeiten, and the "+" on Mein Profil's
 shelf) a place is filled by
 searching, so she need not remember the author. A pick fills title, author and cover; free text stays possible.
 Frame (layout C, the owner's pick A of `docs/design-sketches/buchsuche`: Libellus' search palette): a tap on a
@@ -1775,7 +1788,7 @@ Primary "Fertig", tertiary "Überspringen".
 Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
 - "Top 3 Serien & Filme": three fields in one quiet box, the titles in the serif, placeholder "Serie oder Film",
   ≤ 120 each (one list for both)
-- "SuB-Leichen", hint "Bücher, die zu lange ungelesen rumliegen.": three book places, exactly like Top 3 / Nicht meins (`BookRowsInput`, shared by every book list, with the book search,
+- "SuB-Leichen", hint "Bücher, die zu lange ungelesen rumliegen.": a list of up to ten books, exactly like Lieblingsbücher / Nicht meins (`BookRowsInput`, shared by every book list, with the book search,
   see "Buchsuche"; stored as `books` kind `sub`)
 - "Lesesprache": pills Deutsch · Englisch · Gemischt (`UiPill` `radio`), a radio group (`aria-checked`); a tap on
   the chosen one clears it
@@ -1814,12 +1827,12 @@ lang sein." · "Das ist kein Link zu Goodreads. Trag den Link zu deinem Profil d
 them under their fields) "Das ist kein READO-Name. Erlaubt sind Buchstaben, Ziffern, Punkt, Unterstrich und
 Bindestrich, bis zu 40 Zeichen." · "Das ist kein StoryGraph-Name. Erlaubt sind Kleinbuchstaben, Ziffern und
 Unterstrich, 3 bis 30 Zeichen." · "Das ist kein TikTok-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und
-Unterstrich, 2 bis 24 Zeichen, am Ende kein Punkt." · "Dein Beruf darf höchstens 60 Zeichen lang sein." · the book rows' sentences as on Top 3; not reachable from the screen (database only): "Höchstens drei
+Unterstrich, 2 bis 24 Zeichen, am Ende kein Punkt." · "Dein Beruf darf höchstens 60 Zeichen lang sein." · the book rows' sentences as on Lieblingsbücher; not reachable from the screen (database only): "Höchstens drei
 Drinks.", "Bitte wähle Drinks aus der Liste.", "Jeden Drink kannst du nur einmal wählen.", "Höchstens fünf Hobbys.",
 "Bitte wähle Hobbys aus der Liste.", "Jedes Hobby kannst du nur einmal wählen.", "Bitte wähle Deutsch, Englisch oder
 gemischt.". Completion refused → the database's sentence, e.g. "Für dein Profil fehlt noch: Geburtsdatum und
-mindestens ein Lieblingsbuch.", and one row per missing piece leading to its step ("Name ergänzen", "Geburtsdatum
-ergänzen", "Wohnort ergänzen", "Genres wählen", "Genre beschreiben", "Lieblingsbuch eintragen"; never a weekend,
+mindestens drei Lieblingsbücher.", and one row per missing piece leading to its step ("Name ergänzen", "Geburtsdatum
+ergänzen", "Wohnort ergänzen", "Genres wählen", "Genre beschreiben", "Lieblingsbücher eintragen"; never a weekend,
 never anything of this step).
 IDs: `wizardMore.screen` (each title field), `wizardMore.screensError`, `wizardMore.sub.title`,
 `wizardMore.sub.author`, `wizardMore.sub.booksError`, `wizardMore.language.<de|en|mixed>` (`aria-checked`),
@@ -1867,7 +1880,7 @@ Frame (layout C, the list): a pushed screen without the tab bar: the round glass
 States: list — one row group, each row a section with its mark and its name, and at its end what is in it: Foto (her
 face, small) "Foto gesetzt" / "Noch kein Foto, deine Initialen stehen für dich"; Über dich (person) "<name> · <age> ·
 <city>" (her words are edited here too, see below); Wochenenden & Genres (calendar) her genres ("Alle Wochenenden · <genres>" for the host; her weekends stand in
-the group below, so the row does not repeat them); Top 3 (star) and Nicht meins (cross) the covers themselves
+the group below, so the row does not repeat them); Lieblingsbücher (star) and Nicht meins (cross) the first three covers themselves and „+7“ for the rest of up to ten
 (`coverXs`; the titles for assistive tech); Mehr über dich (plus) her emojis, or without
 any "<n> Angaben" ("1 Angabe"), counting the parts she filled in; "Noch leer" when empty · under the list "Deine
 Wochenenden" (not for the host): her weekends as read-only rows (calendar, title; none: "Noch kein Wochenende. Mit dem
@@ -1908,7 +1921,7 @@ Actions → result:
 Edge cases (exact copy, from the database, shown on `/profil` after the fact; emptying is not checked before
 queueing here, except "at least one genre", which answers on the device as in the wizard): emptying name, date of
 birth, city or all genres: "Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer
-bleiben." (banner) · the last top book: "Mindestens ein Lieblingsbuch gehört zu deinem Profil." Her weekends cannot
+bleiben." (banner) · the Lieblingsbücher below three: "Mindestens drei Lieblingsbücher gehören zu deinem Profil." Her weekends cannot
 be emptied by her (there is nothing to remove; only the Orga removes one).
 IDs: `profileEdit.back`, `profileEdit.title`, `profileEdit.<section>`, `profileEdit.loadError`, `profileEdit.weekends` (the block),
 `profileEdit.weekend` (each row), `profileEdit.weekendsNone`, `profileEdit.redeemCode`,

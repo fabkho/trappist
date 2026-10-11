@@ -124,8 +124,8 @@ select lives_ok($$ update public.profiles set wizard_step = 'more' where id = au
 
 -- -------------------------------------------------------------- SuB-Leichen
 
-select throws_ok($$ select public.set_books('sub', '[{"title":"A"},{"title":"B"},{"title":"C"},{"title":"D"}]') $$,
-  'books_too_many', 'at most three SuB-Leichen');
+select throws_ok($$ select public.set_books('sub', (select jsonb_agg(jsonb_build_object('title', 'S' || n)) from generate_series(1, 11) n)) $$,
+  'books_too_many', 'at most ten SuB-Leichen');
 select lives_ok($$ select public.set_books('sub', '[{"title":"Krieg und Frieden","author":"Tolstoi"},{"title":"Ulysses"}]') $$,
   'a third list of books, like the others');
 select is((select count(*)::int from public.books where profile_id = auth.uid() and kind = 'sub'), 2, 'stored in order');

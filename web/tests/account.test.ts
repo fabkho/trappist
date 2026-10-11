@@ -120,7 +120,7 @@ describe('exporting her data', () => {
     expect(data.format).toBe('trappist-export-1')
     expect(data.account).toMatchObject({ id: carla.id, email: carla.email, role: 'member' })
     expect(data.profile.name).toBe('Carla Clever')
-    expect(data.books.map((b) => b.title)).toEqual(['Middlemarch'])
+    expect(data.books.map((b) => b.title)).toEqual(['Middlemarch', 'Stoner', 'Die Wand'])
     expect(data.connections).toEqual([
       expect.objectContaining({ member_id: dora.id, member_name: 'Dora Dichterin', state: 'connected' }),
     ])

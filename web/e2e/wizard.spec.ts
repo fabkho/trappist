@@ -9,6 +9,8 @@ import {
   stubGeoapify,
   dropTopBooks,
   enterBook,
+  enterBooks,
+  THREE_BOOKS,
 } from './support/wizard'
 import { ownPin } from './support/karte'
 
@@ -122,9 +124,24 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await page.getByTestId('wizardWeekends.genre.lyrik').click()
   await page.getByTestId('wizard.next').click()
 
-  // 4 Top 3: one book is enough.
+  // 4 Lieblingsbücher: three are needed, two are not enough.
   await step(page, 'top')
   await enterBook(page, 'wizardTop.title', 0, 'Die Unendlichkeit in einer Stunde')
+  await enterBook(page, 'wizardTop.title', 1, 'Die Wand')
+  await expect(page.getByTestId('wizardTop.need')).toHaveText('Noch 1 Lieblingsbuch')
+  await page.getByTestId('wizard.next').click()
+  await expect(page.getByTestId('wizardTop.booksError')).toHaveText('Trag noch ein Lieblingsbuch ein.')
+  await step(page, 'top')
+  await enterBook(page, 'wizardTop.title', 2, 'Stoner')
+  await expect(page.getByTestId('wizardTop.need')).toHaveCount(0)
+  // The fourth place comes with „Buch hinzufügen“, and goes again with its ✕.
+  await page.getByTestId('wizardTop.add').click()
+  await page.getByTestId('wizardTop.titleQuery').fill('Emma')
+  await page.getByTestId('wizardTop.titleQuery').press('Enter')
+  await expect(page.getByTestId('wizardTop.count')).toHaveText('4 von 10')
+  await page.getByTestId('wizardTop.remove').nth(3).click()
+  await expect(page.getByTestId('wizardTop.count')).toHaveText('3 von 10')
+  await expect(page.getByTestId('wizardTop.title')).toHaveCount(3)
   await page.getByTestId('wizard.next').click()
 
   // 5 Nicht meins: optional, but she has one.
@@ -201,7 +218,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
     avatar_path: `${row.id}/avatar.jpg`,
   })
   expect(row.completed_at).not.toBeNull()
-  expect(await booksOf(email, 'top')).toEqual(['Die Unendlichkeit in einer Stunde'])
+  expect(await booksOf(email, 'top')).toEqual(['Die Unendlichkeit in einer Stunde', 'Die Wand', 'Stoner'])
   expect(await booksOf(email, 'hate')).toEqual(['Ratgeber'])
   const photo = await avatarObject(row.id)
   expect(photo?.mimetype).toBe('image/jpeg')
@@ -225,8 +242,8 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByText('Ida Testerin')).toBeVisible()
   await expect(page.getByTestId('profile.meta')).toContainText('Freiburg im Breisgau')
   await expect(page.getByTestId('profile.genre')).toHaveText(['Klassiker', 'Graphic Novels', 'Lyrik'])
-  // Her books in piles: the Top 3, the SuB-Leichen (with what a SuB is).
-  await expect(page.getByTestId('profile.top')).toContainText('Die Unendlichkeit in einer Stunde')
+  // Her books in piles: the Lieblingsbücher, the SuB-Leichen (with what a SuB is).
+  await expect(page.getByTestId('profile.top').first()).toContainText('Die Unendlichkeit in einer Stunde')
   // "Mehr über dich" on her own profile; the handles with who sees them.
   await expect(page.getByTestId('profile.screen')).toHaveText(['Fleabag', 'Arcane'])
   await expect(page.getByTestId('profile.sub')).toContainText('Krieg und Frieden')
@@ -292,7 +309,7 @@ test('leaving after step 3 resumes on step 4, and a refused completion says what
 
   // On to the end; meanwhile her favourite book is gone (another phone emptied it). The
   // database refuses to complete and the last step says what is missing.
-  await enterBook(page, 'wizardTop.title', 0, 'Middlemarch')
+  await enterBooks(page, 'wizardTop.title', THREE_BOOKS)
   await page.getByTestId('wizard.next').click()
   await step(page, 'hate')
   await page.getByTestId('wizard.tertiary').click()
@@ -300,11 +317,11 @@ test('leaving after step 3 resumes on step 4, and a refused completion says what
   await page.getByTestId('wizard.tertiary').click()
   // "Mehr über dich" skipped: the last step, so skipping it completes.
   await step(page, 'more')
-  await expect.poll(() => booksOf(email, 'top')).toEqual(['Middlemarch'])
+  await expect.poll(() => booksOf(email, 'top')).toEqual(THREE_BOOKS)
   await dropTopBooks(email)
   await page.getByTestId('wizard.tertiary').click()
   await expect(page.getByTestId('wizard.missingSentence')).toHaveText(
-    'Für dein Profil fehlt noch: mindestens ein Lieblingsbuch.',
+    'Für dein Profil fehlt noch: mindestens drei Lieblingsbücher.',
   )
   await step(page, 'more')
   expect((await profileOf(email)).completed_at).toBeNull()
