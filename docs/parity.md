@@ -604,8 +604,16 @@ Thread:
   - Opening the bar: a long press on the bubble (450 ms; on a phone the bubble's text is not selectable, so no
     callout gets in the way; a light haptic where the device has one), a right click with a mouse, the pill, or the
     bubble's „Reagieren“ button — out of sight until it has the focus (VoiceOver, Switch Control, a keyboard), then a
-    small raised pill under the bubble over what is there. Chosen as the way without a long press (no double tap:
-    it would fight the page's zoom and text selection on iOS).
+    small raised pill under the bubble over what is there. The „Reagieren“ button is the way without a long press.
+  - Double tap (a double click with a mouse; `ChatMessage.vue`): on a bubble, hers or mine, on the same messages
+    the bar works on, it puts my ❤️ on it or takes it back (the bar's ❤️, the same `react` path: it replaces another
+    emoji of mine). Two taps within 300 ms on `click`, so finger and mouse go one way; no delay on a single tap on
+    text. A short ❤️ pops on the bubble (`heart-pop`, `chat.heartPop`, docs/MOTION.md) with the light haptic tick, on
+    adding only. A link, a button (the phone card's) or the pill is never a like; the second mouse press does not
+    select a word. `touch-action: manipulation` on the thread and the bubble: no iOS double-tap zoom. On a photo or
+    GIF a single tap still opens it full screen, but where it can be liked it waits one 300 ms window for a second tap
+    first (a double tap on a picture likes, it does not open it); a picture that cannot be reacted to (still on its
+    way, read-only) opens at once.
   - The bar (label „Reaktion wählen“, a toolbar): a glass capsule (`glass`, `edge`, `shadowFloat`) over the bubble,
     on its speaker's side, under it when the bubble is too near the top bar. Six 40 buttons, hers on `accentSoft`
     ("Mit Herz reagieren" … "Herz zurücknehmen", `aria-pressed`); for a text message, after a hairline,
@@ -760,7 +768,7 @@ else in the bar), `chat.stage`, `chat.stageSkeleton` (the head's placeholder), `
 `data-key` = client id, `data-departed`), `chat.departedName`, `chat.bubble`, `chat.time`, `chat.sending`,
 `chat.read`, `chat.retry`, `chat.failed`, `chat.react` (the „Reagieren“ button, `aria-expanded`), `chat.reactions` (the
 pill, `data-emoji` = its emoji in order), `chat.reactionBar`, `chat.reactionPick` (`data-emoji`, `aria-pressed`),
-`chat.reactionCopy`, `chat.copied`, `chat.reactionCatcher`, `chat.actions`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
+`chat.reactionCopy`, `chat.copied`, `chat.reactionCatcher`, `chat.heartPop` (the double tap's heart), `chat.actions`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
 `chat.readOnly`, `chat.phoneGone`; `chat.profile` carries `data-departed` when she left;
 photos and GIFs: `chat.photo`, `chat.photoInput`, `chat.gifButton`, `chat.mediaError`, `chat.media` (`data-media-kind`
 = `image` | `gif`, `data-loaded`), `chat.mediaImage`, `chat.mediaRemoved`, `chat.viewer`, `chat.viewerImage`,
