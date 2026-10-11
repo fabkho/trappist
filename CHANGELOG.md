@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.5.0](https://github.com/fabkho/trappist/compare/v1.4.1...v1.5.0) (2026-10-11)
+
+
+### Features
+
+* **books:** Lieblingsbücher 3–10, Nicht meins and SuB-Leichen 0–10, one cover row ([#127](https://github.com/fabkho/trappist/issues/127)) ([6ddb06c](https://github.com/fabkho/trappist/commit/6ddb06cb18d37a4efbdcdcff433d488d81752b10))
+* **chat:** double-tap a message to put or take back my ❤️ ([#130](https://github.com/fabkho/trappist/issues/130)) ([472cb4a](https://github.com/fabkho/trappist/commit/472cb4aa524cd86b809317ad1d9d76157dd7b41f))
+* **profile:** Beruf, birthday for members and five link platforms in the database ([#132](https://github.com/fabkho/trappist/issues/132)) ([0081bbe](https://github.com/fabkho/trappist/commit/0081bbe8353a0b26c085e18bdbd97a31ccecb802))
+* **profile:** no Friends hero, saving stays on Bearbeiten, no cap on drinks and hobbies ([#128](https://github.com/fabkho/trappist/issues/128)) ([88a34fa](https://github.com/fabkho/trappist/commit/88a34fa762f73fd91faea4600d67ac91297a8b40))
+
+
+### Performance
+
+* **books:** show Apple's results first and merge Open Library in when it answers ([#131](https://github.com/fabkho/trappist/issues/131)) ([c6e42dc](https://github.com/fabkho/trappist/commit/c6e42dcb5f3a8688b91efb305030cfddeb1a4f8d))
+
 ## [1.4.1](https://github.com/fabkho/trappist/compare/v1.4.0...v1.4.1) (2026-10-09)
 
 
