@@ -1714,16 +1714,26 @@ it, nearest first: „„<Text>“ so eintragen“ (a pencil, `inkMuted`), then 
 search row: the cover (`sm`), the title in the serif (`body`, two lines at most), the author (`caption`,
 `inkFaint`), the year in mono (`meta`), a round hairline + (the whole row is the target); at the far end "Nichts
 dabei? Dann trag den Titel einfach so ein." (`footnote`, `inkFaint`). Before two characters: "Tippe einen Titel, wir
-suchen das Buch dazu." While the first answer is on its way: three waiting rows (Libellus' skeleton wave); a newer
-search under way dims the old rows (60 %). Nothing found: "Nichts gefunden. Du kannst den Titel einfach so
+suchen das Buch dazu." While the first answer is on its way: three waiting rows (Libellus' skeleton wave), which say nothing for the typing
+pause and a `quick` more, then fade in (a quick answer shows no skeleton); a newer search under way dims the old rows
+(60 %). Nothing found: "Nichts gefunden. Du kannst den Titel einfach so
 eintragen." under the „so eintragen“ row.
 Pattern: the field is a WAI-ARIA combobox (`aria-autocomplete="list"`, `aria-expanded`, `aria-controls`,
 `aria-activedescendant`) with a `listbox` ("Vorschläge") of `option`s, each suggestion read as "<Titel>, von
 <Autor>, <Jahr>". A polite status line says "3 Vorschläge" / "1 Vorschlag" / the none line. The palette is a modal
 layer named "Buch <n> suchen": the page is inert, focus goes into the field in the opening tap (so the keyboard comes
 up with it) and back to the place after.
-Search: from two characters (trimmed), after 300 ms without typing; a newer query aborts the one under way; an
-answer is remembered for the session (and ten minutes on the server). The function asks Apple Books (German
+Search: from two characters (trimmed), after 220 ms without typing (Libellus' `SEARCH_DEBOUNCE_MS`); a newer query
+aborts the one under way; an answer is remembered for the session (and ten minutes on the server). Two steps: the
+function streams (`{q, stream: true}` → `text/event-stream`) Apple's rows as soon as Apple has answered (about 0.5 s;
+`data: {items, partial: true}`), and the merged list when Open Library has too (about 0.9 s, up to its 3.5 s
+timeout; `data: {items}`); one event only when there is nothing to show early (answer remembered, Apple failing or
+resting, Open Library first). The palette shows Apple's rows at once (skeleton and dimming gone, the screen-reader
+line waits for the full list), loading only the six nearest covers; the full list then takes their place in its
+order **only while she has not touched the list** (a press on it, a scroll, an arrow key); once she has, the rows she
+sees stay exactly where they are and only books she has not seen are appended at the far end (`mergeLate`). An empty
+full answer never empties the rows shown; rows are keyed by book (title and author), not by position. The plain
+JSON answer (`{q}`) still exists. The function asks Apple Books (German
 storefront) and Open Library (German hint, last word as a prefix: "Leg" finds "Legend") and answers at most eight
 rows, one per book (main title and first author): the title the query matches (an Open Library work: its German
 edition's title where there is one), a genre-only subtitle ("Roman", "Thriller") and edition notes ("(Enhanced
