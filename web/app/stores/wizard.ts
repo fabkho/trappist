@@ -94,7 +94,8 @@ export type PhotoChange = { kind: 'upload'; dataUrl: string } | { kind: 'remove'
  * localStorage). `rev` ties it to the draft section it was made from.
  */
 export type WizardJob = (
-  | { kind: 'about'; rev: number; name: string; birthDate: string | null; city: Place }
+  /** `job`: her Beruf when the form has the field (absent: the write leaves it alone). */
+  | { kind: 'about'; rev: number; name: string; birthDate: string | null; city: Place; job?: string }
   | {
       kind: 'weekends-genre'
       rev: number
@@ -172,6 +173,7 @@ function valuesOfJob<S extends DraftStep>(step: S, job: WizardJob): DraftValues[
         name: job.name,
         birthDate: job.birthDate ?? '',
         city: job.city,
+        ...(job.job === undefined ? {} : { job: job.job }),
       } as DraftValues[S]
     case 'weekends-genre':
       return {
@@ -397,6 +399,7 @@ export const useWizardStore = defineStore('wizard', () => {
             name: job.name,
             birthDate: job.birthDate as string,
             city: job.city,
+            job: job.job,
           }),
         )
       case 'weekends-genre':
@@ -487,6 +490,7 @@ export const useWizardStore = defineStore('wizard', () => {
           city: job.city.name,
           lat: job.city.lat,
           lng: job.city.lng,
+          ...(job.job === undefined ? {} : { job: job.job.trim() || null }),
         })
         break
       case 'weekends-genre': {
@@ -578,6 +582,7 @@ export const useWizardStore = defineStore('wizard', () => {
           // Empty only in edit mode, where the database refuses it with its own sentence.
           birthDate: date || null,
           city: v.city!,
+          ...(v.job === undefined ? {} : { job: v.job.trim() }),
         }
       }
       case 'weekends-genre': {

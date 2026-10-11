@@ -32,6 +32,8 @@ export const GOODREADS_MAX = 40
 /** The link to her profile there, when she gives that instead of a name. */
 export const GOODREADS_LINK_MAX = 200
 export const INSTAGRAM_MAX = 30
+/** Her Beruf (`profiles.job`): free text, at most this long. */
+export const JOB_MAX = 60
 
 // ----------------------------------------------------------------- the shapes
 
@@ -58,13 +60,27 @@ export type MoreAboutMe = {
   hobbyOther: string | null
 }
 
-/** Shown only to members she is connected with (and the Orga); `member_handles()`. */
+/**
+ * Her five external links: shown only to members she is connected with (and the Orga); `member_handles()`.
+ * Every platform but Goodreads is a bare name (no @, no URL); Goodreads is the link to her profile (a legacy
+ * name stays as it was and is shown as text).
+ */
 export type Handles = {
   /** The bare handle, lower case, no @ (`normaliseInstagram`). */
   instagram: string | null
-  /** Her Goodreads or READO name, as she wrote it. */
+  /** The link to her Goodreads profile as she gave it (a name links nowhere: `goodreadsLink`). */
   goodreads: string | null
+  /** Her READO name, as typed (`normaliseReado`). */
+  reado: string | null
+  /** Her StoryGraph username, lower case (`normaliseStorygraph`). */
+  storygraph: string | null
+  /** Her TikTok username, lower case (`normaliseTiktok`). */
+  tiktok: string | null
 }
+
+/** The five platforms in the order the profile lists them. */
+export const PLATFORMS = ['goodreads', 'reado', 'storygraph', 'instagram', 'tiktok'] as const
+export type Platform = (typeof PLATFORMS)[number]
 
 export const NO_MORE: MoreAboutMe = {
   screens: [],
@@ -78,7 +94,7 @@ export const NO_MORE: MoreAboutMe = {
   hobbyOther: null,
 }
 
-export const NO_HANDLES: Handles = { instagram: null, goodreads: null }
+export const NO_HANDLES: Handles = { instagram: null, goodreads: null, reado: null, storygraph: null, tiktok: null }
 
 /** Whether she told anything of it (empty fields simply do not show). */
 export function hasMore(m: MoreAboutMe | null | undefined): boolean {
@@ -94,7 +110,7 @@ export function hasMore(m: MoreAboutMe | null | undefined): boolean {
 }
 
 export function hasHandles(h: Handles | null | undefined): boolean {
-  return !!h && (!!h.instagram || !!h.goodreads)
+  return !!h && PLATFORMS.some((platform) => !!h[platform])
 }
 
 /** The rows the database returns, as the app reads them. An unknown reading language is dropped. */
@@ -212,18 +228,92 @@ export function normaliseInstagram(input: string | null | undefined): string | n
 /** Where her handle leads in the profile view. */
 export const instagramUrl = (handle: string) => `https://instagram.com/${encodeURIComponent(handle)}`
 
-// Goodreads or READO: her name there, or the link to her profile (a Goodreads profile URL carries a numeric id,
-// so no link is ever made from a name). The same rules as `public.goodreads_problem()`.
+/**
+ * What a pasted profile URL or "@name" becomes: the bare name. `''` for blank (none). The host part is cut
+ * only when the URL is the platform's own, so a name that merely looks like a host stays whole.
+ */
+function bareName(input: string | null | undefined, host: RegExp, lower: boolean): string {
+  let v = (input ?? '').trim()
+  if (lower) v = v.toLowerCase()
+  v = v.replace(host, '')
+  v = v.replace(/[/?#].*$/, '')
+  v = v.replace(/^@+/, '')
+  return v
+}
+
+/**
+ * Her TikTok as typed or pasted — "@Lena.Liest", "https://www.tiktok.com/@lena.liest?lang=de" — as the bare
+ * lower-case username (`public.normalise_tiktok`). `''` for blank, null when it is no username: 2–24 of a–z,
+ * 0–9, "_" and ".", the last one no ".". Source: TikTok Support, "Changing your username"
+ * (https://support.tiktok.com/en/getting-started/setting-up-your-profile/changing-your-username).
+ */
+export function normaliseTiktok(input: string | null | undefined): string | null {
+  const v = bareName(input, /^(https?:\/\/)?(www\.|m\.|vm\.)?tiktok\.com\//, true)
+  if (v === '') return ''
+  return /^[a-z0-9._]{2,24}$/.test(v) && !v.endsWith('.') ? v : null
+}
+
+/**
+ * Her StoryGraph as typed or pasted — "@lena_liest", "https://app.thestorygraph.com/profile/lena_liest" — as the
+ * bare lower-case username (`public.normalise_storygraph`). `''` for blank, null when it is no username:
+ * "Lowercase letters, numbers, and underscores only. 3 to 30 characters." (the hint of the sign-up form at
+ * https://app.thestorygraph.com/users/sign_up).
+ */
+export function normaliseStorygraph(input: string | null | undefined): string | null {
+  const v = bareName(input, /^(https?:\/\/)?(www\.|app\.)?(thestorygraph\.com|storygraph\.com)\/profile\//, true)
+  if (v === '') return ''
+  return /^[a-z0-9_]{3,30}$/.test(v) ? v : null
+}
+
+/**
+ * Her READO name as typed or pasted — "@lena_liest", "https://reado.app/de/profile/Lena_Liest" — as the bare name,
+ * case as typed (`public.normalise_reado`). `''` for blank, null when it is no name. READO publishes no rule;
+ * its public profiles (reado.app/de/profile/<name>) show letters, digits, "_" and ".", so the check is the
+ * generous one: 1–40 of letters, digits, ".", "_" and "-".
+ */
+export function normaliseReado(input: string | null | undefined): string | null {
+  const v = bareName(input, /^(https?:\/\/)?(www\.|m\.)?reado\.app\/([a-z]{2}\/)?profile\//i, false)
+  if (v === '') return ''
+  return /^[A-Za-z0-9._-]{1,40}$/.test(v) && !/^(www\.|m\.)?reado\.app$/i.test(v) ? v : null
+}
+
+/** Whether a value is meant as a READO link: it starts with http(s):// or with the host (then it must name a profile). */
+const READO_START = /^(https?:\/\/)?(www\.|m\.)?reado\.app(\/|$)/i
+export const isReadoLink = (value: string) => READO_START.test(value.trim())
+
+/** Where each platform's profile lives (`platformUrl`). */
+const PROFILE_URL: Record<Exclude<Platform, 'goodreads'>, (name: string) => string> = {
+  instagram: instagramUrl,
+  reado: (name) => `https://reado.app/de/profile/${encodeURIComponent(name)}`,
+  storygraph: (name) => `https://app.thestorygraph.com/profile/${encodeURIComponent(name)}`,
+  tiktok: (name) => `https://www.tiktok.com/@${encodeURIComponent(name)}`,
+}
+
+/**
+ * The address a stored value leads to: the platform's profile page for a name, the link itself for Goodreads
+ * (https:// added when she left it out). Null for what leads nowhere: a Goodreads *name* (a profile URL carries
+ * a numeric id, so none is made from a name) or a blank.
+ */
+export function platformUrl(platform: Platform, value: string | null | undefined): string | null {
+  const v = (value ?? '').trim()
+  if (v === '') return null
+  if (platform === 'goodreads') return goodreadsLink(v)?.href ?? null
+  return PROFILE_URL[platform](v)
+}
+
+// Goodreads: the link to her profile (a Goodreads profile URL carries a numeric id, so no link is ever made from
+// a name; a legacy name stays as it was, shown as text). The same rules as `public.goodreads_problem()`; a
+// reado.app link is meant as a link and refused here (it belongs to READO, `splitGoodreadsReado`).
 const LINK_START = /^https?:\/\//i
 const HOST_START = /^(www\.|m\.)?(goodreads\.com|reado\.app)(\/|$)/i
-const LINK_SHAPE = /^(https?:\/\/)?(www\.|m\.)?(goodreads\.com|reado\.app)(\/\S*)?$/i
+const LINK_SHAPE = /^(https?:\/\/)?(www\.|m\.)?goodreads\.com(\/\S*)?$/i
 
 /** Whether what she gave is meant as a link (http(s):// or the host itself at the start), not a name. */
 const meantAsLink = (value: string) => LINK_START.test(value) || HOST_START.test(value)
 
 /**
- * What is wrong with her Goodreads/READO entry (trimmed), or null: a link must lead to Goodreads or READO
- * and be at most 200 characters, a name at most 40. Blank is fine (none).
+ * What is wrong with her Goodreads entry (trimmed), or null: a link must lead to goodreads.com and be at most
+ * 200 characters, a (legacy) name at most 40. Blank is fine (none).
  */
 export function goodreadsProblem(input: string | null | undefined): 'goodreads_too_long' | 'goodreads_link_invalid' | null {
   const value = (input ?? '').trim()
@@ -232,10 +322,11 @@ export function goodreadsProblem(input: string | null | undefined): 'goodreads_t
 }
 
 /**
- * Her entry as the profile shows it: a link to her profile there (opened in a new tab), its visible text short
- * (her name from a READO link, else "Goodreads" or "READO"), or null when it is a name (shown as text).
+ * Her entry as the profile shows it: a link to her Goodreads profile (opened in a new tab) with its visible text
+ * short (her name from a vanity URL goodreads.com/<name>, else "Goodreads"), or null when it is a name (shown
+ * as text).
  */
-export function goodreadsLink(input: string | null | undefined): { href: string; site: 'Goodreads' | 'READO'; name: string | null } | null {
+export function goodreadsLink(input: string | null | undefined): { href: string; site: 'Goodreads'; name: string | null } | null {
   const value = (input ?? '').trim()
   if (!meantAsLink(value) || goodreadsProblem(value)) return null
   let url: URL
@@ -244,9 +335,7 @@ export function goodreadsLink(input: string | null | undefined): { href: string;
   } catch {
     return null
   }
-  const site = url.hostname.toLowerCase().endsWith('reado.app') ? 'READO' : 'Goodreads'
-  // READO: reado.app/de/profile/<name>. Goodreads' /user/show/<id>-<slug> names nobody readably; its vanity
-  // URL (goodreads.com/<name>) does.
+  // Goodreads' /user/show/<id>-<slug> names nobody readably; its vanity URL (goodreads.com/<name>) does.
   const parts = url.pathname.split('/').filter(Boolean).map((part) => {
     try {
       return decodeURIComponent(part)
@@ -254,12 +343,16 @@ export function goodreadsLink(input: string | null | undefined): { href: string;
       return part
     }
   })
-  let name: string | null = null
-  if (site === 'READO') {
-    const at = parts.indexOf('profile')
-    name = at >= 0 ? (parts[at + 1] ?? null) : null
-  } else if (parts.length === 1 && !/^(user|author|book|review|list|group)s?$/i.test(parts[0]!)) {
-    name = parts[0]!
-  }
-  return { href: url.href, site, name: name && name.length <= GOODREADS_MAX ? name : null }
+  const name = parts.length === 1 && !/^(user|author|book|review|list|group)s?$/i.test(parts[0]!) ? parts[0]! : null
+  return { href: url.href, site: 'Goodreads', name: name && name.length <= GOODREADS_MAX ? name : null }
+}
+
+/**
+ * Today's field "Goodreads oder READO" (until Profil bearbeiten has a field per platform) is one box for two
+ * platforms: what she typed is meant for READO when it is a link to reado.app, else for Goodreads. Returns
+ * each as given (trimmed, '' for none); the database normalises.
+ */
+export function splitGoodreadsReado(input: string | null | undefined): { goodreads: string; reado: string } {
+  const value = (input ?? '').trim()
+  return isReadoLink(value) ? { goodreads: '', reado: value } : { goodreads: value, reado: '' }
 }

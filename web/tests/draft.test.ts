@@ -40,6 +40,7 @@ const stored: OwnProfile = {
   genres: [],
   genreOther: null,
   bio: null,
+  job: null,
   avatarPath: null,
   avatarUrl: null,
   topBooks: [],
@@ -60,6 +61,7 @@ describe('the draft', () => {
     expect(formValues('about', stored, draft)).toEqual({
       name: 'Ida Testerin',
       birthDate: '1990-06-15',
+      job: '',
       city: { name: 'Freiburg im Breisgau', lat: 47.99, lng: 7.85 },
     })
     editSection(draft, 'about', { name: 'Ida T.', birthDate: '1991-02-03', city: null })
@@ -153,6 +155,12 @@ describe('the rules checked before sending', () => {
     expect(checkAbout({ name: 'Ida', birthDate: '2008-06-02' }, today).birthDate).toBeDefined()
     expect(checkAbout({ name: 'Ida', birthDate: '1926-06-02' }, today)).toEqual({})
     expect(checkAbout({ name: 'Ida', birthDate: '1926-06-01' }, today).birthDate).toBeDefined()
+    // Beruf: optional, at most 60.
+    expect(checkAbout({ name: 'Ida', birthDate: null, job: 'x'.repeat(60) }, today)).toEqual({})
+    expect(checkAbout({ name: 'Ida', birthDate: null, job: ' ' }, today)).toEqual({})
+    expect(checkAbout({ name: 'Ida', birthDate: null, job: 'x'.repeat(61) }, today)).toEqual({
+      job: 'Dein Beruf darf höchstens 60 Zeichen lang sein.',
+    })
     // Empty is the screen's to say (it depends on the mode).
     expect(checkAbout({ name: '', birthDate: null }, today)).toEqual({})
   })

@@ -78,7 +78,17 @@ export type MoreFields = Pick<
   'screens' | 'readingLanguage' | 'drinks' | 'drinkOther' | 'emojis' | 'hobbies' | 'hobbyOther'
 >
 
-export type HandlesInput = { instagram: string | null; goodreads: string | null }
+/**
+ * The five external links as written (`set_handles` replaces all of them at once, so every key is sent; blank or
+ * null is "none"). The database normalises each and refuses what is no name or link.
+ */
+export type HandlesInput = {
+  instagram: string | null
+  goodreads: string | null
+  reado: string | null
+  storygraph: string | null
+  tiktok: string | null
+}
 
 /** The step "Mehr über dich" as one write (`saveMore`). */
 export type MoreInput = MoreFields & HandlesInput & { subBooks: BookInput[] }
@@ -111,6 +121,8 @@ export type OwnProfile = {
   /** Her own wording, kept exactly when `genres` contains `andere`. */
   genreOther: string | null
   bio: string | null
+  /** Her Beruf (`profiles.job`): free text of at most `JOB_MAX` characters, shown under her name; null when not given. */
+  job: string | null
   avatarPath: string | null
   /** Public URL of the photo, versioned so a replaced photo is fetched anew; null without one. */
   avatarUrl: string | null
@@ -118,7 +130,7 @@ export type OwnProfile = {
   hateBooks: Book[]
   /** "Mehr über dich", the public half (empty lists and nulls when not given). */
   more: MoreAboutMe
-  /** Her Instagram and Goodreads/READO: only members she is connected with see them. */
+  /** Her five external links: only members she is connected with see them. */
   handles: Handles
   /** Every weekend she is linked to, retired ones included. */
   weekendIds: string[]
@@ -161,6 +173,7 @@ export type ProfileField =
   | 'genres'
   | 'genreOther'
   | 'bio'
+  | 'job'
   | 'books'
   | 'invite'
   | 'avatar'
@@ -174,6 +187,9 @@ export type ProfileField =
   | 'hobbyOther'
   | 'instagram'
   | 'goodreads'
+  | 'reado'
+  | 'storygraph'
+  | 'tiktok'
 
 /** A write: nothing comes back but whether it worked, and if not, where. */
 export type Saved = { error: string | null; field: ProfileField | null }
@@ -432,8 +448,26 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
   {
     match: 'goodreads_link_invalid',
     field: 'goodreads',
-    sentence: 'Das ist kein Link zu Goodreads oder READO. Trag den Link zu deinem Profil dort ein oder deinen Namen.',
+    sentence: 'Das ist kein Link zu Goodreads. Trag den Link zu deinem Profil dort ein.',
   },
+  {
+    match: 'reado_invalid',
+    field: 'reado',
+    sentence: 'Das ist kein READO-Name. Erlaubt sind Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich, bis zu 40 Zeichen.',
+  },
+  {
+    match: 'storygraph_invalid',
+    field: 'storygraph',
+    sentence: 'Das ist kein StoryGraph-Name. Erlaubt sind Kleinbuchstaben, Ziffern und Unterstrich, 3 bis 30 Zeichen.',
+  },
+  {
+    match: 'tiktok_invalid',
+    field: 'tiktok',
+    sentence: 'Das ist kein TikTok-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und Unterstrich, 2 bis 24 Zeichen, am Ende kein Punkt.',
+  },
+  // Beruf: the trigger's own sentence first, the constraint behind it.
+  { match: 'job_too_long', field: 'job', sentence: 'Dein Beruf darf höchstens 60 Zeichen lang sein.' },
+  { match: 'profiles_job_len', field: 'job', sentence: 'Dein Beruf darf höchstens 60 Zeichen lang sein.' },
   // Redeeming another weekend's code (Profil bearbeiten, "Einladungscode einlösen").
   { match: 'invite_code_required', field: 'invite', sentence: 'Bitte gib einen Einladungscode ein.' },
   { match: 'invite_code_invalid', field: 'invite', sentence: 'Diesen Einladungscode kennen wir nicht.' },
@@ -546,6 +580,7 @@ type ProfileRow = {
   genres: Genre[] | null
   genre_other: string | null
   bio: string | null
+  job: string | null
   avatar_path: string | null
   wizard_step: PassableStep | null
   completed_at: string | null
@@ -577,7 +612,7 @@ const newestFirst = (a: Weekend, b: Weekend) => b.startsOn.localeCompare(a.start
 // Her links with the weekend each points at; a retired weekend is not readable
 // to members and comes back as null.
 const PROFILE_COLUMNS =
-  'id, name, city, lat, lng, genres, genre_other, bio, avatar_path, wizard_step, ' +
+  'id, name, city, lat, lng, genres, genre_other, bio, job, avatar_path, wizard_step, ' +
   'top_screens, reading_language, drinks, drink_other, emojis, hobbies, hobby_other, ' +
   'completed_at, updated_at, books(kind, position, title, author, cover), ' +
   'profile_weekends(weekend_id, weekends(id, title, starts_on, ends_on, location))'
@@ -712,11 +747,25 @@ export function createProfile(client: SupabaseClient) {
     }))
   }
 
+  /** `member_handles()`'s row (none: no links) as the five links. */
+  function handlesFromRow(row: Partial<Handles> | null | undefined): Handles {
+    return {
+      instagram: row?.instagram ?? null,
+      goodreads: row?.goodreads ?? null,
+      reado: row?.reado ?? null,
+      storygraph: row?.storygraph ?? null,
+      tiktok: row?.tiktok ?? null,
+    }
+  }
+
   function handlesCall(handles: HandlesInput) {
     return client
       .rpc('set_handles', {
         p_instagram: handles.instagram?.trim() || null,
         p_goodreads: handles.goodreads?.trim() || null,
+        p_reado: handles.reado?.trim() || null,
+        p_storygraph: handles.storygraph?.trim() || null,
+        p_tiktok: handles.tiktok?.trim() || null,
       })
       .single<Handles>()
   }
@@ -750,7 +799,7 @@ export function createProfile(client: SupabaseClient) {
           .maybeSingle<{ is_host: boolean; hidden: boolean }>(),
         client
           .rpc('member_handles', { p_id: id }, { get: true })
-          .maybeSingle<{ instagram: string | null; goodreads: string | null }>(),
+          .maybeSingle<Handles>(),
       ])
       if (error || !data) return failed(translateProfileError(error?.message ?? ''))
       if (birthDate.error) return failed(translateProfileError(birthDate.error.message))
@@ -780,6 +829,7 @@ export function createProfile(client: SupabaseClient) {
         genres: data.genres ?? [],
         genreOther: data.genre_other,
         bio: data.bio,
+        job: data.job,
         avatarPath: data.avatar_path,
         avatarUrl: data.avatar_path ? avatarPublicUrl(client, data.avatar_path, data.updated_at) : null,
         topBooks: list('top'),
@@ -788,7 +838,7 @@ export function createProfile(client: SupabaseClient) {
           { ...data, top_screen_covers: posters, sub_books: books.filter((b) => b.kind === 'sub') },
           coverUrl,
         ),
-        handles: { instagram: handles.data?.instagram ?? null, goodreads: handles.data?.goodreads ?? null },
+        handles: handlesFromRow(handles.data),
         weekendIds: data.profile_weekends.map((w) => w.weekend_id),
         weekends: data.profile_weekends
           .flatMap((w) => (w.weekends ? [weekendFrom(w.weekends)] : []))
@@ -813,12 +863,20 @@ export function createProfile(client: SupabaseClient) {
     },
 
     /**
-     * Step "about": name, date of birth (ISO `YYYY-MM-DD`) and the picked city. The database stores a
+     * Step "about": name, date of birth (ISO `YYYY-MM-DD`), the picked city and, when the form has the field,
+     * her Beruf (left out: it stays as it is; '' removes it). The database stores a
      * pin jittered ~2 km around `city`; passing back the stored place (from
      * `getOwnProfile`) unchanged keeps the pin where it is.
      */
-    saveAboutYou({ name, birthDate, city }: { name: string; birthDate: string; city: Place }) {
-      return update({ name, birth_date: birthDate, city: city.name, lat: city.lat, lng: city.lng })
+    saveAboutYou({ name, birthDate, city, job }: { name: string; birthDate: string; city: Place; job?: string | null }) {
+      return update({
+        name,
+        birth_date: birthDate,
+        city: city.name,
+        lat: city.lat,
+        lng: city.lng,
+        ...(job === undefined ? {} : { job: job?.trim() || null }),
+      })
     },
 
     /** Just the name (profile tab). */
@@ -840,6 +898,11 @@ export function createProfile(client: SupabaseClient) {
       return update({ bio })
     },
 
+    /** Her Beruf (trimmed by the database, at most `JOB_MAX`); blank or null removes it. */
+    setJob(job: string | null) {
+      return update({ job })
+    },
+
     /**
      * "Mehr über dich", the public part (SuB-Leichen go through `setBooks('sub')`):
      * empty lists and blanks are "not given"; her own word only with `andere`.
@@ -852,14 +915,14 @@ export function createProfile(client: SupabaseClient) {
     },
 
     /**
-     * Her Instagram (typed, with @, or a pasted profile link) and Goodreads/READO
-     * name, seen only by members she is connected with. Both blank removes them.
-     * Resolves to what was stored (the handle normalised).
+     * Her five external links (a name or @name or a pasted profile link for every platform but Goodreads, which
+     * takes the link to her profile), seen only by members she is connected with. All blank removes them.
+     * Resolves to what was stored (each name normalised).
      */
     async setHandles(handles: HandlesInput): Promise<Loaded<Handles>> {
       const { data, error } = await handlesCall(handles)
       if (error || !data) return failed(translateProfileError(error?.message ?? ''))
-      return loaded({ instagram: data.instagram, goodreads: data.goodreads })
+      return loaded(handlesFromRow(data))
     },
 
     /**

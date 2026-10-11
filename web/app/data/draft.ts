@@ -6,6 +6,7 @@ import {
   type Book,
   type BookInput,
   type Genre,
+  type HandlesInput,
   type MoreInput,
   type OwnProfile,
   type PassableStep,
@@ -13,8 +14,13 @@ import {
 } from './profile'
 import {
   normaliseInstagram,
+  normaliseReado,
+  normaliseStorygraph,
+  normaliseTiktok,
   parseEmojis,
   SCREENS_MAX,
+  splitGoodreadsReado,
+  platformUrl,
   type Drink,
   type Handles,
   type Hobby,
@@ -36,8 +42,11 @@ import type { KeyValueStorage } from './saveQueue'
  * the form shows and for where the wizard resumes (`mergedFacts`).
  */
 
-/** `birthDate`: ISO `YYYY-MM-DD` as the date field gives it, '' while empty. */
-export type AboutValues = { name: string; birthDate: string; city: Place | null }
+/**
+ * `birthDate`: ISO `YYYY-MM-DD` as the date field gives it, '' while empty. `job` (Beruf, '' for none): a form
+ * that has no field for it leaves it out and the write leaves her Beruf alone.
+ */
+export type AboutValues = { name: string; birthDate: string; city: Place | null; job?: string }
 /** Her weekends are not in it: they come from invite codes and the Orga, never from this form. */
 export type WeekendsGenreValues = { genres: Genre[]; genreOther: string }
 /** One field pair of a book list; `coverSource` is the picked suggestion's cover (`BookInput.coverSource`), kept until the list is saved. */
@@ -56,7 +65,18 @@ export type MoreValues = {
   hobbies: Hobby[]
   hobbyOther: string
   instagram: string
+  /**
+   * Today's one field "Goodreads oder READO": a link to reado.app goes to READO, anything else to Goodreads
+   * (`splitGoodreadsReado`). Shows her READO link when that is all she has.
+   */
   goodreads: string
+  /**
+   * Her READO / StoryGraph / TikTok as a field of their own (Profil bearbeiten) or as stored and kept while no
+   * field shows them. A draft kept from before them has none.
+   */
+  reado?: string
+  storygraph?: string
+  tiktok?: string
 }
 
 export type DraftValues = {
@@ -147,6 +167,7 @@ export function storedValues<S extends DraftStep>(step: S, p: OwnProfile | null)
     about: () => ({
       name: p?.name ?? '',
       birthDate: p?.birthDate ?? '',
+      job: p?.job ?? '',
       // The stored place goes back unchanged so the pin stays where the
       // database put it; a newly picked city is jittered afresh.
       city:
@@ -169,7 +190,11 @@ export function storedValues<S extends DraftStep>(step: S, p: OwnProfile | null)
       hobbies: [...(p?.more.hobbies ?? [])],
       hobbyOther: p?.more.hobbyOther ?? '',
       instagram: p?.handles.instagram ?? '',
-      goodreads: p?.handles.goodreads ?? '',
+      // One box for two platforms: with no Goodreads her READO name shows as the link it is.
+      goodreads: p?.handles.goodreads ?? (p?.handles.reado ? (platformUrl('reado', p.handles.reado) ?? '') : ''),
+      reado: p?.handles.goodreads ? (p.handles.reado ?? '') : '',
+      storygraph: p?.handles.storygraph ?? '',
+      tiktok: p?.handles.tiktok ?? '',
     }),
   }
   return values[step]()
@@ -292,6 +317,20 @@ export function confirmSection(draft: Draft, step: DraftStep, rev: number): bool
 
 // ----------------------------------------------------------- Mehr über dich
 
+/**
+ * The Goodreads, READO, StoryGraph and TikTok parts of the form as written: the one box "Goodreads oder READO"
+ * is split by what it holds, and a READO link in it wins over the kept READO name.
+ */
+function handlesFromForm(v: MoreValues): Pick<HandlesInput, 'goodreads' | 'reado' | 'storygraph' | 'tiktok'> {
+  const box = splitGoodreadsReado(v.goodreads)
+  return {
+    goodreads: box.goodreads || null,
+    reado: box.reado || (v.reado ?? '').trim() || null,
+    storygraph: (v.storygraph ?? '').trim() || null,
+    tiktok: (v.tiktok ?? '').trim() || null,
+  }
+}
+
 /** The step's form as the write it becomes (`createProfile().saveMore`). */
 export function moreInput(v: MoreValues): MoreInput {
   return {
@@ -304,7 +343,7 @@ export function moreInput(v: MoreValues): MoreInput {
     hobbies: [...v.hobbies],
     hobbyOther: v.hobbies.includes('andere') ? v.hobbyOther.trim() || null : null,
     instagram: v.instagram.trim() || null,
-    goodreads: v.goodreads.trim() || null,
+    ...handlesFromForm(v),
   }
 }
 
@@ -332,6 +371,12 @@ export function moreShown(
       hobbies: input.hobbies,
       hobbyOther: input.hobbyOther,
     },
-    handles: { instagram: normaliseInstagram(input.instagram) || null, goodreads: input.goodreads },
+    handles: {
+      instagram: normaliseInstagram(input.instagram) || null,
+      goodreads: input.goodreads,
+      reado: normaliseReado(input.reado) || null,
+      storygraph: normaliseStorygraph(input.storygraph) || null,
+      tiktok: normaliseTiktok(input.tiktok) || null,
+    },
   }
 }

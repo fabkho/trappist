@@ -16,7 +16,12 @@ import {
 import type { MoreValues } from './draft'
 import {
   goodreadsProblem,
+  JOB_MAX,
+  isReadoLink,
   normaliseInstagram,
+  normaliseReado,
+  normaliseStorygraph,
+  normaliseTiktok,
   OTHER_MAX,
   parseEmojis,
   SCREEN_TITLE_MAX,
@@ -41,7 +46,7 @@ export type Problems = Partial<Record<ProfileField, string>>
 const sentence = (key: string) => explainProfileError(key).sentence
 
 export function checkAbout(
-  { name, birthDate }: { name: string; birthDate: string | null },
+  { name, birthDate, job }: { name: string; birthDate: string | null; job?: string | null },
   today: Date = new Date(),
 ): Problems {
   const problems: Problems = {}
@@ -52,6 +57,7 @@ export function checkAbout(
   if (birthDate != null && birthDate !== '' && !birthDateInRange(birthDate, today)) {
     problems.birthDate = sentence('birth_date_out_of_range')
   }
+  if (job != null && job.trim().length > JOB_MAX) problems.job = sentence('job_too_long')
   return problems
 }
 
@@ -113,7 +119,16 @@ export function checkMore(v: MoreValues): Problems {
     else if (own.length > OTHER_MAX) problems.hobbyOther = sentence('profiles_hobby_other_len')
   }
   if (normaliseInstagram(v.instagram) === null) problems.instagram = sentence('instagram_invalid')
-  const goodreads = goodreadsProblem(v.goodreads)
-  if (goodreads) problems.goodreads = sentence(goodreads)
+  // The one box "Goodreads oder READO": a link to reado.app is a READO name, anything else is Goodreads'.
+  const box = v.goodreads.trim()
+  if (isReadoLink(box)) {
+    if (normaliseReado(box) === null) problems.goodreads = sentence('reado_invalid')
+  } else {
+    const goodreads = goodreadsProblem(box)
+    if (goodreads) problems.goodreads = sentence(goodreads)
+  }
+  if (normaliseReado(v.reado) === null) problems.reado = sentence('reado_invalid')
+  if (normaliseStorygraph(v.storygraph) === null) problems.storygraph = sentence('storygraph_invalid')
+  if (normaliseTiktok(v.tiktok) === null) problems.tiktok = sentence('tiktok_invalid')
   return problems
 }

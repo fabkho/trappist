@@ -191,7 +191,9 @@ export type AdminMember = {
   weekendTitles: string[]
   /** "Mehr über dich", the public half. */
   more: MoreAboutMe
-  /** Her Instagram and Goodreads/READO: the Orga sees them like the other fields. */
+  /** Her Beruf. */
+  job: string | null
+  /** Her five external links: the Orga sees them like the other fields. */
   handles: Handles
   /** Her weekends, newest first, with what the Orga needs to remove one. */
   weekends: MemberWeekend[]
@@ -456,8 +458,12 @@ type MemberDetailRow = {
   emojis?: string[]
   hobbies?: string[]
   hobby_other?: string | null
+  job?: string | null
   instagram?: string | null
   goodreads?: string | null
+  reado?: string | null
+  storygraph?: string | null
+  tiktok?: string | null
   weekends?: Array<{ id: string; title: string; starts_on: string; ends_on: string; is_active: boolean }>
   genres: Genre[]
   genre_other: string | null
@@ -793,7 +799,14 @@ export function createAdmin(client: SupabaseClient) {
         missing: m.missing,
         weekendTitles: m.weekend_titles,
         more: moreFromRow(m),
-        handles: { instagram: m.instagram ?? null, goodreads: m.goodreads ?? null },
+        job: m.job ?? null,
+        handles: {
+          instagram: m.instagram ?? null,
+          goodreads: m.goodreads ?? null,
+          reado: m.reado ?? null,
+          storygraph: m.storygraph ?? null,
+          tiktok: m.tiktok ?? null,
+        },
         weekends: (m.weekends ?? []).map((w) => ({
           id: w.id,
           title: w.title,

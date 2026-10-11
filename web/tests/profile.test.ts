@@ -76,6 +76,24 @@ describe('the profile wizard', () => {
     expect(km(FREIBURG, { lat: p.lat!, lng: p.lng! })).toBeLessThanOrEqual(2.5)
   })
 
+  it('saves her Beruf with the rest of step 1, or on its own, and leaves it alone when it is not sent', async () => {
+    expect(await profile.saveAboutYou({ name: 'Ida', birthDate: born34, city: FREIBURG, job: '  Buchhändlerin ' })).toEqual({
+      error: null,
+      field: null,
+    })
+    expect((await own(profile)).job).toBe('Buchhändlerin')
+    await profile.saveAboutYou({ name: 'Ida', birthDate: born34, city: FREIBURG })
+    expect((await own(profile)).job).toBe('Buchhändlerin')
+    expect(await profile.setJob('Lektorin')).toEqual({ error: null, field: null })
+    expect((await own(profile)).job).toBe('Lektorin')
+    expect(await profile.setJob('x'.repeat(61))).toEqual({
+      error: 'Dein Beruf darf höchstens 60 Zeichen lang sein.',
+      field: 'job',
+    })
+    expect(await profile.setJob('  ')).toEqual({ error: null, field: null })
+    expect((await own(profile)).job).toBeNull()
+  })
+
   it('keeps the pin where it is when the stored place is saved back unchanged', async () => {
     const before = await own(profile)
     await profile.saveAboutYou({
@@ -504,6 +522,9 @@ describe('Mehr über dich', () => {
       hobbyOther: 'Podcasts',
       instagram: 'https://www.instagram.com/Lena.Liest/',
       goodreads: 'Lena M.',
+      reado: 'https://reado.app/de/profile/Lena_Liest',
+      storygraph: '@Lena_Liest',
+      tiktok: 'https://www.tiktok.com/@Lena.Liest?lang=de',
     })
     expect(saved).toEqual({
       error: null,
@@ -529,8 +550,14 @@ describe('Mehr über dich', () => {
       hobbies: ['yoga', 'wandern', 'andere'],
       hobbyOther: 'Podcasts',
     })
-    // The handle as Instagram has it: no URL, lower case.
-    expect(p.handles).toEqual({ instagram: 'lena.liest', goodreads: 'Lena M.' })
+    // Each handle as its platform has it: no URL, no @, lower case (READO as typed).
+    expect(p.handles).toEqual({
+      instagram: 'lena.liest',
+      goodreads: 'Lena M.',
+      reado: 'Lena_Liest',
+      storygraph: 'lena_liest',
+      tiktok: 'lena.liest',
+    })
   })
 
   it('refuses what the rules do not allow, on the field it belongs to', async () => {
@@ -542,25 +569,36 @@ describe('Mehr über dich', () => {
       error: 'Bitte schreib dazu, welchen Drink du meinst.',
       field: 'drinkOther',
     })
-    expect((await profile.setHandles({ instagram: 'lena liest', goodreads: null })).error).toBe(
+    expect((await profile.setHandles({ ...NO_HANDLES, instagram: 'lena liest' })).error).toBe(
       'Das ist kein Instagram-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen.',
     )
     expect(
-      await profile.saveMore({ ...NO_MORE, subBooks: [], instagram: 'lena', goodreads: 'x'.repeat(41) }),
+      await profile.saveMore({ ...NO_MORE, ...NO_HANDLES, subBooks: [], instagram: 'lena', goodreads: 'x'.repeat(41) }),
     ).toMatchObject({ error: 'Dein Goodreads- oder READO-Name darf höchstens 40 Zeichen lang sein.', field: 'goodreads' })
-    expect((await profile.setHandles({ instagram: null, goodreads: 'https://example.com/lena' })).error).toBe(
-      'Das ist kein Link zu Goodreads oder READO. Trag den Link zu deinem Profil dort ein oder deinen Namen.',
+    expect((await profile.setHandles({ ...NO_HANDLES, goodreads: 'https://example.com/lena' })).error).toBe(
+      'Das ist kein Link zu Goodreads. Trag den Link zu deinem Profil dort ein.',
     )
+    // A READO link belongs to the READO field.
+    expect(await profile.saveMore({ ...NO_MORE, ...NO_HANDLES, subBooks: [], goodreads: 'reado.app/de/profile/lena' })).toMatchObject({
+      field: 'goodreads',
+    })
+    expect((await profile.setHandles({ ...NO_HANDLES, reado: 'lena liest' })).error).toMatch(/kein READO-Name/)
+    expect((await profile.setHandles({ ...NO_HANDLES, storygraph: 'ab' })).error).toMatch(/kein StoryGraph-Name/)
+    expect((await profile.setHandles({ ...NO_HANDLES, tiktok: 'lena.' })).error).toMatch(/kein TikTok-Name/)
   })
 
   it('keeps a link to her Goodreads profile as she gave it, trimmed', async () => {
     const link = 'https://www.goodreads.com/user/show/12345678-lena-liest-sehr-gerne'
-    expect((await profile.setHandles({ instagram: 'lena', goodreads: ` ${link} ` })).data).toEqual({ instagram: 'lena', goodreads: link })
+    expect((await profile.setHandles({ ...NO_HANDLES, instagram: 'lena', goodreads: ` ${link} ` })).data).toEqual({
+      ...NO_HANDLES,
+      instagram: 'lena',
+      goodreads: link,
+    })
     expect((await own(profile)).handles.goodreads).toBe(link)
   })
 
   it('clears it all again', async () => {
-    expect(await profile.saveMore({ ...NO_MORE, subBooks: [], instagram: '', goodreads: ' ' })).toEqual({
+    expect(await profile.saveMore({ ...NO_MORE, subBooks: [], instagram: '', goodreads: ' ', reado: '', storygraph: null, tiktok: ' ' })).toEqual({
       error: null,
       field: null,
       subBooks: [],

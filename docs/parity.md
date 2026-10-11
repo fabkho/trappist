@@ -327,7 +327,7 @@ their copy): her face (photo, or her initials in mono in a hairline ring on a so
 one mono line "<AGE> · <CITY>", her emojis large, her words ("Über mich") in the serif italic; then the facts sheet
 (Liest, Trinkt, Hobbys, Dabei, Instagram, Goodreads), **„Was euch verbindet“** (below), her books in three piles —
 "Lieblingsbücher", "SuB-Leichen" (with "Gekauft, aber noch nicht gelesen."; left out when empty), "Nicht meins" (left out when empty) — each the same row of covers, then "Serien &
-Filme" as posters; over it all the action footer. No "+" here. **Instagram and Goodreads only
+Filme" as posters; over it all the action footer. No "+" here. **Her external links (Instagram, Goodreads, READO, StoryGraph, TikTok) only
 while the two are connected** (`member_handles`, an accepted connection and no block): for anybody else the rows are
 simply not there, the same as when she gave none. Never a phone number, e-mail or anything of her account:
 `getMemberProfile` does not return them. The ⋯ button in the head's top-right corner (`member.menu`, 44 pt, shown with
@@ -925,9 +925,10 @@ Content, in order (parts are left out when there is nothing in them):
   "Dabei" (her weekends' titles, comma-separated: `OwnProfile.weekends`, a retired weekend is not listed; the host:
   "Bei allen Wochenenden dabei, als Gastgeberin"); "Instagram" ("@<handle>", a link to `https://instagram.com/<handle>`,
   new tab); "Goodreads" (her name there as text, or — when she gave the link to her profile — a link, new tab, reading
-  "<name> · READO" when a READO link or a Goodreads vanity URL names her, else "Goodreads" / "READO"; a Goodreads
-  `/user/show/<id>` URL names nobody readably). No line about who sees the handles (the owner's test round 2): the
-  form says it.
+  "<name> · Goodreads" when a Goodreads vanity URL (goodreads.com/<name>) names her, else "Goodreads"; a Goodreads
+  `/user/show/<id>` URL names nobody readably); "READO", "StoryGraph", "TikTok" ("@<name>", a link to the profile
+  there, new tab: `platformUrl`; until P3 puts them under „Online“). No line about who sees the handles (the owner's
+  test round 2): the form says it.
 - Her books in three piles, each its own part under its own eyebrow (the owner's test round 2: Lieblingsbücher and SuB
   in one row made no sense; round 4: all three the same way, `ProfileShelf`, on Mein Profil and the member sheet alike).
   Each pile is one horizontal row of covers (`coverLg`, the stored cover or the generated cloth), the title under each
@@ -1823,8 +1824,12 @@ Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
   her handle typed with or without @, or a pasted profile link; stored as the bare lower-case handle) and "Goodreads
   oder READO" (placeholder "Dein Name dort oder der Link", hint "Mit dem Link zu deinem Profil dort ist er auf deinem
   Profil antippbar."): her name there (≤ 40) or the link to her profile, stored as given (trimmed): http(s):// or the
-  host first, on goodreads.com or reado.app only (www./m. too), no blanks, ≤ 200 (`goodreadsProblem`,
-  `public.goodreads_problem()`)
+  host first, on goodreads.com only (www./m. too), no blanks, ≤ 200 (`goodreadsProblem`,
+  `public.goodreads_problem()`). **r4-profile-fields (P1, data only):** the box writes a link to reado.app to the
+  READO name (`splitGoodreadsReado`: reado.app/<lang>/profile/<name> → `<name>`), anything else to Goodreads, and a
+  READO name already stored shows in the box as its link while she has no Goodreads (`formValues`), so nothing
+  changes on screen before P2. Her StoryGraph, TikTok and the READO name no field shows are kept as stored
+  (`MoreValues.reado|storygraph|tiktok`).
 Actions → result: "Fertig" → the form checked on the device (`checkMore`); all well → one queued write
 (`saveMore`: the profile fields, `setBooks('sub')`, `setHandles`) and `passStep('more')`, then the one wait of the
 wizard: the queue is emptied, `completeProfile()`, profile reloaded → `done` (typically < 300 ms; "Einen Moment,
@@ -1836,8 +1841,11 @@ jeder höchstens 120 Zeichen lang." · "Bis zu drei verschiedene Emojis, nur Emo
 Drink du meinst." · "Dein Drink darf höchstens 40 Zeichen lang sein." · "Bitte schreib dazu, welches Hobby du
 meinst." · "Dein Hobby darf höchstens 40 Zeichen lang sein." · "Das ist kein Instagram-Name. Erlaubt sind Buchstaben,
 Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen." · "Dein Goodreads- oder READO-Name darf höchstens 40 Zeichen
-lang sein." · "Das ist kein Link zu Goodreads oder READO. Trag den Link zu deinem Profil dort ein oder deinen
-Namen." · the book rows' sentences as on Lieblingsbücher; not reachable from the screen (database only): "Wähle mindestens einen Drink.", "Bitte wähle Drinks aus der Liste.", "Jeden Drink kannst du nur einmal wählen.", "Wähle mindestens ein Hobby.",
+lang sein." · "Das ist kein Link zu Goodreads. Trag den Link zu deinem Profil dort ein." · (database only, P2 puts
+them under their fields) "Das ist kein READO-Name. Erlaubt sind Buchstaben, Ziffern, Punkt, Unterstrich und
+Bindestrich, bis zu 40 Zeichen." · "Das ist kein StoryGraph-Name. Erlaubt sind Kleinbuchstaben, Ziffern und
+Unterstrich, 3 bis 30 Zeichen." · "Das ist kein TikTok-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und
+Unterstrich, 2 bis 24 Zeichen, am Ende kein Punkt." · "Dein Beruf darf höchstens 60 Zeichen lang sein." · the book rows' sentences as on Lieblingsbücher; not reachable from the screen (database only): "Wähle mindestens einen Drink.", "Bitte wähle Drinks aus der Liste.", "Jeden Drink kannst du nur einmal wählen.", "Wähle mindestens ein Hobby.",
 "Bitte wähle Hobbys aus der Liste.", "Jedes Hobby kannst du nur einmal wählen.", "Bitte wähle Deutsch, Englisch oder
 gemischt.". Completion refused → the database's sentence, e.g. "Für dein Profil fehlt noch: Geburtsdatum und
 mindestens drei Lieblingsbücher.", and one row per missing piece leading to its step ("Name ergänzen", "Geburtsdatum

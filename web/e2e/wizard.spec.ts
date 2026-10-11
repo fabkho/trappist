@@ -182,7 +182,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await page.getByTestId('wizard.next').click()
   await expect(page.getByTestId('wizardMore.emojisError')).toHaveText('Bis zu drei verschiedene Emojis, nur Emojis.')
   await expect(page.getByTestId('wizardMore.goodreadsError')).toHaveText(
-    'Das ist kein Link zu Goodreads oder READO. Trag den Link zu deinem Profil dort ein oder deinen Namen.',
+    'Das ist kein Link zu Goodreads. Trag den Link zu deinem Profil dort ein.',
   )
   await page.getByTestId('wizardMore.goodreads').fill('reado.app/de/profile/ida_liest')
   await step(page, 'more')
@@ -254,10 +254,11 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('profile.hobby')).toHaveText(['Yoga', 'Wandern'])
   await expect(page.getByTestId('profile.instagram')).toHaveText('@ida.liest')
   await expect(page.getByTestId('profile.instagram')).toHaveAttribute('href', 'https://instagram.com/ida.liest')
-  // Her READO link, stored as she gave it, as a link with her name there.
-  await expect(page.getByTestId('profile.goodreads')).toHaveText('ida_liest · READO')
-  await expect(page.getByTestId('profile.goodreads')).toHaveAttribute('href', 'https://reado.app/de/profile/ida_liest')
-  await expect(page.getByTestId('profile.goodreads')).toHaveAttribute('target', '_blank')
+  // The READO link she gave in the one box is stored as her READO name and shown as a link to her profile there.
+  await expect(page.getByTestId('profile.reado')).toHaveText('@ida_liest')
+  await expect(page.getByTestId('profile.reado')).toHaveAttribute('href', 'https://reado.app/de/profile/ida_liest')
+  await expect(page.getByTestId('profile.reado')).toHaveAttribute('target', '_blank')
+  await expect(page.getByTestId('profile.goodreads')).toHaveCount(0)
 })
 
 test('leaving after step 3 resumes on step 4, and a refused completion says what is missing', async ({

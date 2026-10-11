@@ -97,8 +97,12 @@ for Android. Rules in `ios/AGENTS.md`.
   is already hers.
 - **„Mehr über dich" is structured** (keys for suggestions, free text only for "Andere"), so a later matching can
   compare profiles field by field. The suggestion lists live in one place in the web data layer
-  (`app/data/more.ts`) and in the database's checks. Instagram and Goodreads/READO are shown only to members she is
-  connected with (and the Orga), never on the map; the public fields follow the profile gate like the rest.
+  (`app/data/more.ts`) and in the database's checks. Her five external links (Goodreads, READO, StoryGraph,
+  Instagram, TikTok) are shown only to members she is connected with (and the Orga), never on the map; the public
+  fields follow the profile gate like the rest.
+- **Beruf and birthday (r4-profile-fields).** `profiles.job` is an optional free text of at most 60 characters,
+  visible to members. Members also see her birthday's **day and month** (`member_profile().birthday`, `MM-DD`);
+  the year of birth stays hers (`own_birth_date()`) and the Orga's (`admin_member()`).
 - **No live GPS.** Location is a city picked once; no background tracking.
 - Map pin is **jittered ±~2 km** around the city center so home addresses are never inferable.
 
@@ -215,7 +219,10 @@ profile_options id, kind ('genre'|'drink'|'hobby'), key (stable slug, never chan
                 admins write through admin_*; never deleted. A key a member adds must be offered, one she
                 has may stay once retired (trigger profiles_qq_options_known; "andere" is no row)
 books (+)       kind 'sub': SuB-Leichen, ≤3
-profile_handles profile_id, instagram (normalised handle), goodreads (name ≤40 or a goodreads.com/reado.app link ≤200)   -- no grant: set_handles(),
+profiles (+)    job (Beruf, trimmed, 1–60 or null; job_too_long)   -- visible to members (member_profile().job)
+profile_handles profile_id, instagram (normalised handle), tiktok (2–24 a–z 0–9 _ ., last no "."), storygraph (3–30
+                a–z 0–9 _), reado (1–40 letters digits . _ -, as typed), goodreads (the link to her profile on
+                goodreads.com ≤200; a legacy name ≤40 stays)   -- no grant: set_handles(five values),
                 member_handles(id) (herself, or connected and visible both ways), admin_member()
 connections     id, requester_id, addressee_id, status ('pending'|'accepted'|'declined'),
                 created_at, responded_at, withdrawn_at   -- unique(unordered pair)
@@ -631,9 +638,12 @@ Decided for the book search (the owner's request; the worker's decisions where m
   when a suggestion is picked (`{store}`), filled for older rows by an operator's backfill. A series' or film's
   poster lives in `screen_posters` by title (a shared cache, no member in it) and is read beside
   `profiles.top_screens`.
-- **Instagram and Goodreads/READO only for connected members**, like a shared phone number: a table nobody reads
-  directly and an RPC that checks the connection, not after a block (worker). The Instagram handle is normalised
-  (no @, no URL, lower case) and linked to `https://instagram.com/<handle>`.
+- **The five external links only for connected members**, like a shared phone number: a table nobody reads
+  directly and an RPC that checks the connection, not after a block (worker). Every platform but Goodreads is stored
+  as a bare name (`normalise_instagram|tiktok|storygraph|reado`, no @, no URL; `platformUrl` in `app/data/more.ts`
+  builds the address); Goodreads is the link to her profile, since a Goodreads URL carries a numeric id (a name
+  links nowhere). The name rules of TikTok, StoryGraph and READO were looked up on 2026-10-11 (sources in the
+  migration `20270308120000_profile_job_birthday_links.sql`; READO publishes none).
 - **Emojis are validated as single emojis** on the device (grapheme clusters) and in the database (code point
   ranges, ZWJ sequences, flags, keycaps) (worker).
 - **Leaving the last step completes the profile**, whether filled or skipped (worker); the step counter reads

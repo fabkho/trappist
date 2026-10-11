@@ -90,7 +90,8 @@ select is(
   (select proargnames from pg_proc where oid = 'public.member_profile(uuid)'::regprocedure),
   array['p_id', 'id', 'name', 'age', 'city', 'avatar_path', 'updated_at', 'weekend_titles', 'genres',
         'genre_other', 'top_books', 'hate_books', 'bio', 'is_host', 'sub_books', 'top_screens',
-        'reading_language', 'drinks', 'drink_other', 'emojis', 'hobbies', 'hobby_other', 'top_screen_covers'],
+        'reading_language', 'drinks', 'drink_other', 'emojis', 'hobbies', 'hobby_other', 'top_screen_covers',
+        'job', 'birthday'],
   'member_profile() returns what the sheet draws: no phone, no role, no invite, no consent, no pin, no handles');
 select ok(not has_function_privilege('anon', 'public.map_members()', 'execute'),
   'a visitor cannot call map_members()');

@@ -129,6 +129,9 @@ describe('the profile sheet', () => {
       id: berit.id,
       name: 'Berit Beispiel',
       age: ageFrom(beritFilled.birthDate),
+      // Day and month only: the year of birth is hers and the Orga's.
+      birthday: beritFilled.birthDate.slice(5),
+      job: null,
       city: FREIBURG.name,
       avatarUrl: null,
       weekendTitles: [beritFilled.weekendTitle],
@@ -152,6 +155,7 @@ describe('the profile sheet', () => {
       'age',
       'avatarUrl',
       'bio',
+      'birthday',
       'city',
       'genreOther',
       'genres',
@@ -159,12 +163,24 @@ describe('the profile sheet', () => {
       'hateBooks',
       'id',
       'isHost',
+      'job',
       'more',
       'name',
       'topBooks',
       'weekendTitles',
     ])
     expect(JSON.stringify(data)).not.toContain(berit.email)
+  })
+
+  it('shows her Beruf and her birthday as day and month, never the year', async () => {
+    expect(await createProfile(berit.client).setJob(' Lektorin ')).toEqual({ error: null, field: null })
+    const { data } = await createMembers(ida.client).getMemberProfile(berit.id)
+    expect(data).toMatchObject({ job: 'Lektorin', birthday: '06-15' })
+    expect(JSON.stringify(data)).not.toContain(beritFilled.birthDate)
+    expect(JSON.stringify(data)).not.toContain(beritFilled.birthDate.slice(0, 4) + '-')
+    // Her own sheet carries them as well.
+    expect((await createMembers(berit.client).getMemberProfile(berit.id)).data).toMatchObject({ job: 'Lektorin', birthday: '06-15' })
+    await createProfile(berit.client).setJob(null)
   })
 
   it('does not open for a member who has not finished, nor to her', async () => {
@@ -208,6 +224,9 @@ describe('Mehr über dich on the sheet', () => {
       hobbyOther: null,
       instagram: '@berit.liest',
       goodreads: 'Berit B.',
+      reado: 'berit_liest',
+      storygraph: 'berit_liest',
+      tiktok: '@berit.liest',
     })
     if (saved.error) throw new Error(saved.error)
     await connectMembers(ida, berit)
@@ -223,10 +242,13 @@ describe('Mehr über dich on the sheet', () => {
     })
   })
 
-  it('shows Instagram and Goodreads/READO to a connected member only', async () => {
+  it('shows the five external links to a connected member only', async () => {
     expect((await createMembers(ida.client).getMemberProfile(berit.id)).data!.handles).toEqual({
       instagram: 'berit.liest',
       goodreads: 'Berit B.',
+      reado: 'berit_liest',
+      storygraph: 'berit_liest',
+      tiktok: 'berit.liest',
     })
     expect((await createMembers(nora.client).getMemberProfile(berit.id)).data!.handles).toBeNull()
     // And never on the map.

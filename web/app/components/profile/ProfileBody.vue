@@ -2,7 +2,7 @@
 import { shell } from '~/copy/shell'
 import { drinkNames, hobbyNames, moreCopy } from '~/copy/more'
 import type { Reason } from '~/data/matching'
-import { goodreadsLink, instagramUrl, type Handles, type MoreAboutMe } from '~/data/more'
+import { goodreadsLink, instagramUrl, platformUrl, type Handles, type MoreAboutMe } from '~/data/more'
 import { BOOKS_MAX, TOP_BOOKS_MIN, type Book } from '~/data/profile'
 
 // The body of a profile (layout C, the owner's option 4 of layout-sketches/c-profil), under
@@ -71,6 +71,14 @@ const instagram = computed(() => props.handles?.instagram || null)
 const goodreads = computed(() => props.handles?.goodreads || null)
 /** Her Goodreads/READO entry as a link when it is one (a name stays text). */
 const goodreadsHref = computed(() => goodreadsLink(goodreads.value))
+/** Her READO, StoryGraph and TikTok: a name each, the row is the link (until the „Online“ section of Profil bearbeiten and the profile). */
+const nameLinks = computed(() =>
+  (['reado', 'storygraph', 'tiktok'] as const).flatMap((platform) => {
+    const name = props.handles?.[platform]
+    const href = name ? platformUrl(platform, name) : null
+    return name && href ? [{ platform, name, href, label: facts[platform] }] : []
+  }),
+)
 const weekendsShown = computed(() => props.host || props.weekends.length > 0)
 const hasFacts = computed(
   () =>
@@ -80,7 +88,8 @@ const hasFacts = computed(
     hobbies.value.length > 0 ||
     weekendsShown.value ||
     !!instagram.value ||
-    !!goodreads.value,
+    !!goodreads.value ||
+    nameLinks.value.length > 0,
 )
 /** Mein Profil's „+“ after her SuB-Leichen while there is room (an empty pile is just that place). */
 const subPlace = computed(() => props.own && props.addTop === 'search' && sub.value.length < BOOKS_MAX)
@@ -165,6 +174,21 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
             </a>
           </dd>
           <dd v-else class="min-w-0 truncate text-subhead text-ink" data-testid="profile.goodreads">{{ goodreads }}</dd>
+        </template>
+        <template v-for="link in nameLinks" :key="link.platform">
+          <dt class="eyebrow">{{ link.label }}</dt>
+          <dd class="min-w-0 truncate text-subhead text-ink">
+            <a
+              :href="link.href"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline decoration-hairline-strong underline-offset-4"
+              :aria-label="moreCopy.nameLabel(link.name, link.label)"
+              :data-testid="`profile.${link.platform}`"
+            >
+              {{ moreCopy.nameLink(link.name) }}
+            </a>
+          </dd>
         </template>
       </dl>
     </div>
