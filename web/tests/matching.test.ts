@@ -28,6 +28,7 @@ describe('matching', () => {
       const saved = await createProfile(m.client).setBooks('top', [
         { title: 'Middlemarch', author: 'George Eliot' },
         { title: m === ida ? shared : shared.toUpperCase(), author: 'Hedda Probe' },
+        { title: m === ida ? 'Der Zauberberg' : 'Effi Briest', author: m === ida ? 'Thomas Mann' : 'Theodor Fontane' },
       ])
       if (saved.error) throw new Error(saved.error)
     }

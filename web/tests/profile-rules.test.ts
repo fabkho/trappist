@@ -7,11 +7,13 @@ import {
   birthDateInRange,
   birthDateRange,
   birthdayIn,
+  BOOKS_MAX,
   explainProfileError,
   isRetryable,
   parseMissing,
   resumeStep,
   stepIsFilled,
+  TOP_BOOKS_MIN,
   translateProfileError,
   type OwnProfile,
 } from '@/data/profile'
@@ -38,7 +40,13 @@ const blank: Facts = {
 
 const about = { name: 'Ida', birthDate: '1990-06-15', city: 'Leipzig' } satisfies Partial<OwnProfile>
 const weekendsGenre = { genres: ['lyrik'] } satisfies Partial<OwnProfile>
-const top = { topBooks: [{ title: 'Emma', author: null }] } satisfies Partial<OwnProfile>
+const top = {
+  topBooks: [
+    { title: 'Emma', author: null },
+    { title: 'Persuasion', author: null },
+    { title: 'Mansfield Park', author: null },
+  ],
+} satisfies Partial<OwnProfile>
 
 describe('where the wizard resumes', () => {
   it('starts a new member at "about"', () => {
@@ -161,8 +169,8 @@ describe('the German for every refusal', () => {
     ['violates check constraint "profiles_bio_len"', 'Dein Text darf höchstens 300 Zeichen lang sein.', 'bio'],
     ['violates check constraint "books_title_len"', 'Jedes Buch braucht einen Titel mit höchstens 120 Zeichen.', 'books'],
     ['violates check constraint "books_author_len"', 'Der Name der Autorin oder des Autors darf höchstens 80 Zeichen lang sein.', 'books'],
-    ['books_too_many', 'Höchstens drei Bücher pro Liste.', 'books'],
-    ['top_books_required', 'Mindestens ein Lieblingsbuch gehört zu deinem Profil.', 'books'],
+    ['books_too_many', 'Höchstens zehn Bücher pro Liste.', 'books'],
+    ['top_books_required', 'Mindestens drei Lieblingsbücher gehören zu deinem Profil.', 'books'],
     ['invite_code_required', 'Bitte gib einen Einladungscode ein.', 'invite'],
     ['invite_code_invalid', 'Diesen Einladungscode kennen wir nicht.', 'invite'],
     ['invite_code_no_weekend', 'Dieser Code gehört zu keinem Wochenende. Frag die Orga nach dem Code deines Wochenendes.', 'invite'],
@@ -204,10 +212,30 @@ describe('the German for every refusal', () => {
     expect(parseMissing(message)).toEqual(['name', 'birth_date', 'city', 'genres', 'genre_other', 'top_books'])
     expect(translateProfileError(message)).toBe(
       'Für dein Profil fehlt noch: Name, Geburtsdatum, Wohnort, mindestens ein Lieblingsgenre, dein eigenes Genre ' +
-        'und mindestens ein Lieblingsbuch.',
+        'und mindestens drei Lieblingsbücher.',
     )
     expect(translateProfileError('profile_incomplete: top_books')).toBe(
-      'Für dein Profil fehlt noch: mindestens ein Lieblingsbuch.',
+      'Für dein Profil fehlt noch: mindestens drei Lieblingsbücher.',
     )
+  })
+})
+
+describe('three Lieblingsbücher, up to ten', () => {
+  const book = (n: number) => ({ title: `Buch ${n}`, author: null })
+
+  it('wants three before the favourites step counts as filled', () => {
+    const base = { ...blank, ...about, ...weekendsGenre }
+    expect(stepIsFilled('top', { ...base, topBooks: [book(1), book(2)] })).toBe(false)
+    expect(stepIsFilled('top', { ...base, topBooks: [book(1), book(2), book(3)] })).toBe(true)
+    expect(resumeStep({ ...base, wizardStep: 'weekends-genre', topBooks: [book(1), book(2)] })).toBe('top')
+  })
+
+  it('does not ask a complete profile again', () => {
+    expect(resumeStep({ ...blank, topBooks: [book(1)], completedAt: '2026-10-02T12:00:00Z' })).toBe('done')
+  })
+
+  it('knows the bounds', () => {
+    expect(TOP_BOOKS_MIN).toBe(3)
+    expect(BOOKS_MAX).toBe(10)
   })
 })

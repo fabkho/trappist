@@ -62,7 +62,7 @@ const addPlace = computed(() => {
   return list.length + 1
 })
 
-/** The shelf of the Top 3 or of the SuB-Leichen (ProfileBody). */
+/** The shelf of the Lieblingsbücher or of the SuB-Leichen (ProfileBody). */
 const shelf = (list: 'top' | 'sub') => document.querySelector(`[data-testid="profile.${list}Shelf"]`)
 
 async function addToShelf(book: { title: string; author: string | null; coverSource: string | null }, how: ChosenHow) {
