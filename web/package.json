@@ -12,7 +12,8 @@
     "test:stack": "vitest run --project stack",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "guide": "playwright test -c playwright.guide.config.ts"
+    "guide": "playwright test -c playwright.guide.config.ts",
+    "email:preview": "node scripts/preview-email.mjs"
   },
   "dependencies": {
     "@fontsource/geist": "5.3.0",

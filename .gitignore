@@ -22,4 +22,6 @@ web/.nuxt/
 web/.output/
 web/dist
 web/test-results/
+# Email preview renders (`pnpm email:preview` in web/): screenshots of the sign-in mail.
+web/.email-preview/
 web/playwright-report/
