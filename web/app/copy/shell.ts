@@ -92,6 +92,7 @@ export const shell = {
       format: 'Format',
       sub: 'Sub',
       pets: 'Haustiere',
+      autobuy: 'Auto-Buy',
       /** The section of her links: one row per platform, each a link out. */
       online: 'Online',
       /** A Goodreads link reads like this (her name there is not part of the link). */

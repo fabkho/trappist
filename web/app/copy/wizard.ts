@@ -179,6 +179,33 @@ export const wizardCopy = {
     },
   },
 
+  /** Auto-Buy-Autor:innen: the box of names (AuthorRowsInput.vue) and the author search (AuthorSearchPalette.vue). */
+  authors: {
+    name: 'Autor:in',
+    nameLabel: (index: number) => `Autor:in ${index}, Name`,
+    count: (count: number, max: number) => `${count} von ${max}`,
+    add: 'Autor:in hinzufügen',
+    full: 'Zehn Autor:innen sind genug, mehr passen nicht in diese Liste.',
+    remove: (index: number) => `Autor:in ${index} entfernen`,
+    /** The caption under a name: her best-known work, or that she typed the name herself. */
+    typedNote: 'von dir eingetragen',
+    search: {
+      dialog: (index: number) => `Autor:in ${index} suchen`,
+      placeholder: 'Autor:in suchen',
+      cancel: 'Abbrechen',
+      clear: 'Eingabe löschen',
+      empty: 'Tippe einen Namen, wir suchen die Autorin oder den Autor dazu.',
+      typed: (name: string) => `„${name}“ so eintragen`,
+      hint: 'Nichts dabei? Dann trag den Namen einfach so ein.',
+      label: 'Vorschläge',
+      none: 'Nichts gefunden. Du kannst den Namen einfach so eintragen.',
+      found: (count: number) => (count === 1 ? '1 Vorschlag' : `${count} Vorschläge`),
+      works: (count: number) => (count === 1 ? '1 Werk' : `${count} Werke`),
+      /** One suggestion as a screen reader reads it. */
+      option: (name: string, topWork: string | null) => [name, topWork].filter(Boolean).join(', '),
+    },
+  },
+
   bio: {
     label: 'Über mich',
     placeholder: 'Ich lese am liebsten …',

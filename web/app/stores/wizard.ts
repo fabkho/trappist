@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { wizardCopy } from '~/copy/wizard'
 import { createBookSearch, type BookSearch, type BookSuggestion } from '~/data/bookSearch'
+import { createAuthorSearch, type AuthorSearch, type AuthorSuggestion } from '~/data/authorSearch'
 import { createScreenSearch, type ScreenSearch, type ScreenSuggestion } from '~/data/screenSearch'
 import { searchCities, type City, type CitySearchProvider } from '~/data/cities'
 import {
@@ -823,6 +824,19 @@ export const useWizardStore = defineStore('wizard', () => {
     return screens()?.poster(path) ?? Promise.resolve(null)
   }
 
+  // ------------------------------------------------------------ the author search
+
+  let authorSearch: AuthorSearch | null = null
+
+  /** Suggestions for a name in Auto-Buy-Autor:innen (Open Library, through our function); empty when there are none. */
+  function findAuthors(text: string, signal?: AbortSignal): Promise<AuthorSuggestion[]> {
+    if (!authorSearch) {
+      const client = useBackend()
+      if (client) authorSearch = createAuthorSearch(client)
+    }
+    return authorSearch?.search(text, signal) ?? Promise.resolve([])
+  }
+
   // ------------------------------------------------------ the city search
 
   /** Who answered the last city search, for the attribution under the results. */
@@ -887,6 +901,7 @@ export const useWizardStore = defineStore('wizard', () => {
     findBooks,
     bookCover,
     findScreens,
+    findAuthors,
     screenPoster,
     clearCompletion,
     reset,

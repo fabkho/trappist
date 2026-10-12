@@ -58,6 +58,7 @@ const SENTENCES: { [K in ReasonKind]: (reason: Extract<Reason, { kind: K }>) => 
   dislike: (r) => `Ihr könnt beide nichts mit ${quote(r.title)} anfangen`,
   sub: (r) => `Bei euch beiden liegt ${quote(r.title)} ungelesen`,
   city: (r) => `Ihr wohnt beide in ${r.city}`,
+  autobuy: (r) => `Von ${r.name} kauft ihr beide jedes Buch ungesehen`,
   author: (r) => `Ihr mögt beide ${r.name}`,
   near: (r) => `Ihr wohnt nur etwa ${r.km} km auseinander`,
   sub_love: (r) =>
@@ -121,7 +122,7 @@ export function sentenceParts(sentence: string): SentencePart[] {
 export function andSentence(reason: Reason): string {
   const sentence = reasonSentence(reason)
   if (sentence.startsWith('Ihr ')) return `und ${sentence.slice(4)}`
-  if (/^Bei(m)? /.test(sentence)) return `und ${sentence[0]!.toLowerCase()}${sentence.slice(1)}`
+  if (/^(Bei(m)?|Von) /.test(sentence)) return `und ${sentence[0]!.toLowerCase()}${sentence.slice(1)}`
   return `und ${sentence}`
 }
 
@@ -131,6 +132,7 @@ const ABOUT_HER: { [K in ReasonKind]: (reason: Extract<Reason, { kind: K }>) => 
   dislike: (r) => `kann auch nichts mit ${quote(r.title)} anfangen`,
   sub: (r) => `hat ${quote(r.title)} auch ungelesen liegen`,
   city: (r) => `wohnt auch in ${r.city}`,
+  autobuy: (r) => `kauft auch jedes Buch von ${r.name}`,
   author: (r) => `mag auch ${r.name}`,
   near: (r) => `wohnt nur etwa ${r.km} km entfernt`,
   sub_love: (r) =>

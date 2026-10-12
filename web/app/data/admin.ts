@@ -473,6 +473,7 @@ type MemberDetailRow = {
   pets?: string[]
   sub_range?: string | null
   sub_count?: number | null
+  autobuy_authors?: Array<{ name: string; ol_key: string | null; top_work: string | null }>
   job?: string | null
   instagram?: string | null
   goodreads?: string | null
