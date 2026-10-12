@@ -73,7 +73,9 @@ test('Speichern returns at once, slow or offline, and the change reaches the dat
   await page.getByTestId('profileEdit.back').click()
   await expect(page).toHaveURL(/\/profil$/)
   await expect(page.getByTestId('profile.about')).toContainText('Ich lese jetzt langsamer.', { timeout: 1_500 })
-  await expect(page.getByTestId('profile.tiktok')).toHaveText('@lena.liest', { timeout: 1_500 })
+  // Under „Online“ the row is the link: platform, @name, ↗. Her Beruf stands under her name in the head.
+  await expect(page.getByTestId('profile.tiktok')).toContainText('@lena.liest', { timeout: 1_500 })
+  await expect(page.getByTestId('profile.job')).toHaveText('Buchhändlerin', { timeout: 1_500 })
   // Then it arrives, nothing refused.
   await expect.poll(async () => (await profileOf(member.email)).bio, { timeout: 15_000 }).toBe('Ich lese jetzt langsamer.')
   await expect

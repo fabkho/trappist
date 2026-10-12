@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { profileEditCopy as copy } from '~/copy/profileEdit'
+import { volumeWhen } from '~/copy/volumes'
 import { useProfileStore } from '~/stores/profile'
 
 /**
@@ -17,7 +18,7 @@ const words = copy.sheets.weekends
     <p v-if="me?.isHost" class="text-body text-ink-muted" data-testid="profileEdit.weekendsHost">{{ words.host }}</p>
     <template v-else-if="weekends.length">
       <UiRowGroup as="ul">
-        <UiRow v-for="weekend in weekends" :key="weekend.id" as="div" icon="calendar" :label="weekend.title" role="listitem" data-testid="profileEdit.weekend" />
+        <UiRow v-for="weekend in weekends" :key="weekend.id" as="div" icon="calendar" :label="volumeWhen(weekend.volume, weekend.startsOn)" role="listitem" data-testid="profileEdit.weekend" />
       </UiRowGroup>
       <p class="text-caption text-ink-muted">{{ words.source }}</p>
     </template>

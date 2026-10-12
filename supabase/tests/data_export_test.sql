@@ -9,7 +9,7 @@
 -- no reports. A decline stays hidden from the member who asked.
 
 begin;
-select plan(27);
+select plan(28);
 
 create schema if not exists tests;
 
@@ -112,6 +112,8 @@ select is((:'ana_export'::jsonb) -> 'books', jsonb_build_array(jsonb_build_objec
     'created_at', (:'ana_export'::jsonb) #> '{books,0,created_at}',
     'updated_at', (:'ana_export'::jsonb) #> '{books,0,updated_at}')), 'her books');
 select is((:'ana_export'::jsonb) #>> '{weekends,0,title}', 'Exportwochenende am See', 'her weekends, by title');
+select is(((:'ana_export'::jsonb) #>> '{weekends,0,volume}')::integer,
+  (select volume from public.weekends where title = 'Exportwochenende am See'), 'and by the volume the members know them by');
 select is(
   (select jsonb_object_agg(e ->> 'member_name', e ->> 'state') from jsonb_array_elements((:'ana_export'::jsonb) -> 'connections') e),
   jsonb_build_object('Bea', 'connected', 'Cleo', 'declined', 'Dora', 'requested'),

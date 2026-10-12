@@ -1,5 +1,6 @@
 import type { EditGroup, EditRow } from '~/data/profileEdit'
 import type { Platform } from '~/data/more'
+import { volumeLabel } from './volumes'
 
 /**
  * „Profil bearbeiten“ as one page of settings rows (Libellus' Profile → Account): the groups' eyebrows and
@@ -99,7 +100,7 @@ export const profileEditCopy = {
       placeholder: 'z. B. STILLE26',
       submit: 'Einlösen',
       missing: 'Bitte gib einen Einladungscode ein.',
-      added: (title: string) => `„${title}“ gehört jetzt zu deinem Profil.`,
+      added: (volume: number) => `„${volumeLabel(volume)}“ gehört jetzt zu deinem Profil.`,
     },
   },
 

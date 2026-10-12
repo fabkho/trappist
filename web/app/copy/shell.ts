@@ -49,9 +49,10 @@ export const shell = {
     unnamed: 'Dein Name fehlt noch',
     edit: 'Bearbeiten',
     editLabel: 'Profil bearbeiten',
-    weekends: 'Wochenenden',
-    /** The host's weekends part, on her own profile and on her sheet: instead of the chips. */
-    weekendsHost: 'Bei allen Wochenenden dabei, als Gastgeberin',
+    /** Her weekends are Volumes to the members (owner's round r5): the Orga keeps „Wochenenden“. */
+    weekends: 'Volumes',
+    /** The host's Volumes part, on her own profile and on her sheet: instead of the numbers. */
+    weekendsHost: 'Bei allen Volumes dabei, als Gastgeberin',
     genres: 'Lieblingsgenres',
     hate: 'Nicht meins',
     top: 'Lieblingsbücher',
@@ -77,7 +78,11 @@ export const shell = {
       reads: 'Liest',
       drinks: 'Trinkt',
       hobbies: 'Hobbys',
-      weekends: 'Dabei',
+      weekends: 'Volumes',
+      /** The section of her links: one row per platform, each a link out. */
+      online: 'Online',
+      /** A Goodreads link reads like this (her name there is not part of the link). */
+      openProfile: 'Profil öffnen',
       instagram: 'Instagram',
       goodreads: 'Goodreads',
       reado: 'READO',

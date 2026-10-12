@@ -74,7 +74,7 @@ export const settings = {
     back: 'Zurück zu den Einstellungen',
     lead: 'Wenn du dein Konto löschst, passiert Folgendes:',
     what: [
-      'Dein Profil, dein Foto, deine Bücher und Wochenenden werden gelöscht.',
+      'Dein Profil, dein Foto, deine Bücher und Volumes werden gelöscht.',
       'Deine Verbindungen und offenen Anfragen verschwinden.',
       'Deine Nachrichten bleiben bei den Mitgliedern, denen du geschrieben hast, ohne deinen Namen und dein Foto: Dort steht dann „Gelöschtes Mitglied“. Eine Nummer, die du geteilt hast, wird entfernt.',
       'Du wirst abgemeldet. Mit derselben E-Mail kannst du später neu anfangen, aber nur mit einem neuen Einladungscode und einem leeren Profil.',

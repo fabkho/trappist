@@ -79,6 +79,8 @@ export const FREIBURG = { name: 'Freiburg im Breisgau', lat: 47.9960901, lng: 7.
 export type CompletedProfile = {
   weekendId: string
   weekendTitle: string
+  /** The number members know the weekend by. */
+  weekendVolume: number
   /** ISO; members see only the age it makes. */
   birthDate: string
   city: string
@@ -124,12 +126,13 @@ export async function completeMember(
   const { error } = await profile.completeProfile()
   if (error) throw new Error(`Fixture could not complete the profile: ${error}`)
 
-  const [weekend] = await sql<{ title: string }>('select title from public.weekends where id = $1', [
+  const [weekend] = await sql<{ title: string; volume: number }>('select title, volume from public.weekends where id = $1', [
     weekendId,
   ])
   return {
     weekendId,
     weekendTitle: weekend.title,
+    weekendVolume: weekend.volume,
     birthDate: FIXTURE_BIRTH_DATE,
     city: FREIBURG.name,
     genres,

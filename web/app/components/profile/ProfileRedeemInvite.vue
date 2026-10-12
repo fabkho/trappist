@@ -35,7 +35,7 @@ async function redeem() {
       error.value = result.error
       return
     }
-    added.value = copy.added(result.data.title)
+    added.value = copy.added(result.data.volume)
     code.value = ''
   } finally {
     busy.value = false

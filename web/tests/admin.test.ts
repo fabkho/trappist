@@ -139,6 +139,18 @@ describe('the Orga', () => {
       'select weekend_id from public.profile_weekends where profile_id = $1 limit 1',
       [ida.id],
     )
+    // Volumes: a new weekend takes the next number, the Orga can change it, and a taken one is refused.
+    const first = list.find((w) => w.id === id)!.volume
+    expect(first).toBeGreaterThan(Math.max(...list.filter((w) => w.id !== id).map((w) => w.volume)))
+    const free = first + 1000
+    const week = { id, title, startsOn: inAMonth, endsOn: inAMonth, location: 'Harz', isActive: false }
+    expect((await admin.saveWeekend({ ...week, volume: free })).error).toBeNull()
+    expect((await admin.weekends()).data!.find((w) => w.id === id)?.volume).toBe(free)
+    const other = list.find((w) => w.id !== id)!
+    expect((await admin.saveWeekend({ ...week, volume: other.volume })).error).toBe(
+      'Diese Volume-Nummer hat schon ein anderes Wochenende. Bitte wähle eine andere.',
+    )
+
     const attendees = (await admin.weekendAttendees(linked.weekend_id)).data!
     expect(attendees.find((a) => a.memberId === ida.id)).toMatchObject({ name: 'Ida Testerin', completed: true })
   })

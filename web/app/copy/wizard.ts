@@ -35,7 +35,7 @@ export const wizardCopy = {
       lead: 'Ein Foto macht es leichter, dich auf der Karte wiederzuerkennen. Du kannst es jederzeit ändern.',
     },
     'weekends-genre': {
-      title: 'Wochenenden und Genres',
+      title: 'Volumes und Genres',
       lead: 'Wo wir uns begegnet sind, und was du am liebsten liest.',
     },
     top: {
@@ -103,16 +103,16 @@ export const wizardCopy = {
   },
 
   weekendsGenre: {
-    weekendsLabel: 'Deine Wochenenden',
+    weekendsLabel: 'Deine Volumes',
     /** Under her weekends (read-only): where they came from. */
     weekendsSource: 'Über deinen Einladungscode. Fehlt eins, trägt die Orga es nach.',
     /** No weekend yet (she joined with a code of the Orga's): in the wizard … */
     weekendsNone:
-      'Noch kein Wochenende. Später kannst du im Profil den Code deines Wochenendes einlösen, oder die Orga trägt es für dich ein.',
+      'Noch kein Volume. Später kannst du im Profil den Code deines Volumes einlösen, oder die Orga trägt es für dich ein.',
     /** … and when editing: the field to redeem one is on Profil bearbeiten. */
-    weekendsNoneEdit: 'Noch kein Wochenende. Den Code deines Wochenendes löst du unter „Profil bearbeiten“ ein.',
-    /** The host is at every weekend: instead of her weekends. */
-    weekendsHost: 'Als Gastgeberin bist du bei allen Wochenenden dabei.',
+    weekendsNoneEdit: 'Noch kein Volume. Den Code deines Volumes löst du unter „Profil bearbeiten“ ein.',
+    /** The host is at every Volume: instead of her Volumes. */
+    weekendsHost: 'Als Gastgeberin bist du bei allen Volumes dabei.',
     genreLabel: 'Lieblingsgenres',
     genreHint: 'Bis zu drei',
     genreLimit: 'Höchstens drei Genres.',
@@ -195,43 +195,7 @@ export const wizardCopy = {
     title: 'Dein Profil steht',
     /** Over her profile on the last screen. */
     seen: 'So sehen dich die anderen.',
-    lead: 'Die Karte ist jetzt für dich offen. Du siehst, wer sonst auf deinen Wochenenden war, und kannst die Ersten anschreiben.',
+    lead: 'Die Karte ist jetzt für dich offen. Du siehst, wer sonst bei deinen Volumes dabei war, und kannst die Ersten anschreiben.',
     toMap: 'Zur Karte',
-  },
-
-  edit: {
-    title: 'Profil bearbeiten',
-    toProfile: 'Zurück zum Profil',
-    sections: {
-      photo: 'Foto',
-      about: 'Über dich',
-      'weekends-genre': 'Wochenenden & Genres',
-      top: 'Lieblingsbücher',
-      hate: 'Nicht meins',
-      more: 'Mehr über dich',
-    } satisfies Record<Exclude<PassableStep, 'bio'>, string>,
-    /** „Über dich“ here holds the wizard's „Über mich“ too: her words under name, birthday and city. */
-    aboutLead: 'Wie du heißt, wann du geboren bist, wo du wohnst, und ein paar Sätze, die die anderen über dich lesen.',
-    empty: 'Noch leer',
-    photoSet: 'Foto gesetzt',
-    photoNone: 'Noch kein Foto, deine Initialen stehen für dich',
-    weekends: (count: number) => (count === 1 ? '1 Wochenende' : `${count} Wochenenden`),
-    /** The host's summary line: she is at all of them. */
-    weekendsHost: 'Alle Wochenenden',
-    /** None yet. */
-    weekendsNone: 'Noch kein Wochenende',
-    back: 'Zurück',
-  },
-
-  /** "Einladungscode einlösen" in Profil bearbeiten: another weekend's code adds that weekend. */
-  redeem: {
-    title: 'Deine Wochenenden',
-    none: 'Noch kein Wochenende. Mit dem Code deines Wochenendes kommt es dazu.',
-    label: 'Einladungscode einlösen',
-    hint: 'Warst du noch bei einem anderen Wochenende? Mit seinem Code kommt es dazu.',
-    placeholder: 'z. B. STILLE26',
-    submit: 'Einlösen',
-    missing: 'Bitte gib einen Einladungscode ein.',
-    added: (title: string) => `„${title}“ gehört jetzt zu deinem Profil.`,
   },
 }

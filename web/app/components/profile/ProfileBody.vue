@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { shell } from '~/copy/shell'
+import { volumesLine } from '~/copy/volumes'
 import { drinkNames, hobbyNames, moreCopy } from '~/copy/more'
 import type { Reason } from '~/data/matching'
-import { goodreadsLink, instagramUrl, platformUrl, type Handles, type MoreAboutMe } from '~/data/more'
+import { goodreadsLink, PLATFORMS, platformUrl, type Handles, type MoreAboutMe } from '~/data/more'
 import { BOOKS_MAX, TOP_BOOKS_MIN, type Book } from '~/data/profile'
 
 // The body of a profile (layout C, the owner's option 4 of layout-sketches/c-profil), under
 // ProfileHead on Mein Profil and the member sheet, alone in the Orga's member detail:
 //
 // - a facts sheet, as Libellus' book page lists a book's facts: what she reads, drinks, does,
-//   where she was, where to find her (the handles only where the viewer may see them:
-//   herself, a connected member, the Orga);
+//   which Volumes she was at;
+// - „Online“: one row per link she filled in (the handles only where the viewer may see them:
+//   herself, a connected member, the Orga), each row a link out with ↗;
 // - „Was euch verbindet“ (ProfileShared), when the screen passes `shared` (the sheet only);
 // - her books in three piles, each its own part under its own heading (the owner: Lieblingsbücher
 //   and SuB in one row made no sense), each the same row of covers with the title under each
@@ -21,13 +23,13 @@ import { BOOKS_MAX, TOP_BOOKS_MIN, type Book } from '~/data/profile'
 // No counts (the owner: which books and weekends, not how many), and nothing is said twice:
 // with `withHead` her emojis and her words stand in the head above, so the body leaves them
 // out; without a head (the Orga's member detail) it shows them first. A part with nothing in
-// it is left out. The host picks no weekends: „Dabei“ says she is at all of them.
+// it is left out. The host picks no Volumes: „Volumes“ says she is at all of them.
 // `layout` is the old Kacheln / Offen switch, kept for callers and ignored.
 const props = withDefaults(
   defineProps<{
-    /** Titles of her weekends. Ignored for the host. */
-    weekends: string[]
-    /** She is the host: "Bei allen Wochenenden dabei, als Gastgeberin" instead of her weekends. */
+    /** The numbers of her Volumes (weekends: members know them by number, never by title). Ignored for the host. */
+    volumes: number[]
+    /** She is the host: "Bei allen Volumes dabei, als Gastgeberin" instead of her Volumes. */
     host?: boolean
     /** Genres as they read, up to three (label, or her own wording for "Andere"). */
     genres: string[]
@@ -36,7 +38,7 @@ const props = withDefaults(
     about: string | null
     /** "Mehr über dich" (optional fields); absent or empty parts are not shown. */
     more?: MoreAboutMe | null
-    /** Instagram and Goodreads/READO, only where the viewer may see them (connected, herself, the Orga). */
+    /** Her five links (Online), only where the viewer may see them (connected, herself, the Orga). */
     handles?: Handles | null
     /** Her own profile: the ways to fill up her Lieblingsbücher (and, on Mein Profil, her SuB-Leichen). */
     own?: boolean
@@ -67,29 +69,31 @@ const hobbies = computed(() => (props.more ? hobbyNames(props.more) : []))
 const drinks = computed(() => (props.more ? drinkNames(props.more) : []))
 const language = computed(() => (props.more?.readingLanguage ? facts.readsIn(props.more.readingLanguage) : null))
 const emojis = computed(() => (props.withHead ? [] : (props.more?.emojis ?? [])))
-const instagram = computed(() => props.handles?.instagram || null)
-const goodreads = computed(() => props.handles?.goodreads || null)
-/** Her Goodreads/READO entry as a link when it is one (a name stays text). */
-const goodreadsHref = computed(() => goodreadsLink(goodreads.value))
-/** Her READO, StoryGraph and TikTok: a name each, the row is the link (until the „Online“ section of Profil bearbeiten and the profile). */
-const nameLinks = computed(() =>
-  (['reado', 'storygraph', 'tiktok'] as const).flatMap((platform) => {
-    const name = props.handles?.[platform]
-    const href = name ? platformUrl(platform, name) : null
-    return name && href ? [{ platform, name, href, label: facts[platform] }] : []
+/**
+ * Her links as rows: the row is the link (new tab). Goodreads reads „Profil öffnen“ when it is a link and
+ * her name as plain text, no link, when it is a legacy name; the others read @name.
+ */
+const online = computed(() =>
+  PLATFORMS.flatMap((platform) => {
+    const value = props.handles?.[platform]
+    if (!value) return []
+    const label = facts[platform]
+    const href = platformUrl(platform, value)
+    if (platform === 'goodreads') {
+      const link = goodreadsLink(value)
+      return [{ platform, label, href, text: href ? facts.openProfile : value, aria: moreCopy.goodreadsLabel('Goodreads', link?.name ?? null) }]
+    }
+    return [{ platform, label, href, text: moreCopy.nameLink(value), aria: moreCopy.nameLabel(value, label) }]
   }),
 )
-const weekendsShown = computed(() => props.host || props.weekends.length > 0)
+const weekendsShown = computed(() => props.host || props.volumes.length > 0)
 const hasFacts = computed(
   () =>
     props.genres.length > 0 ||
     !!language.value ||
     drinks.value.length > 0 ||
     hobbies.value.length > 0 ||
-    weekendsShown.value ||
-    !!instagram.value ||
-    !!goodreads.value ||
-    nameLinks.value.length > 0,
+    weekendsShown.value,
 )
 /** Mein Profil's „+“ after her SuB-Leichen while there is room (an empty pile is just that place). */
 const subPlace = computed(() => props.own && props.addTop === 'search' && sub.value.length < BOOKS_MAX)
@@ -142,56 +146,35 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
           <dd v-if="host" class="text-subhead text-ink" data-testid="profile.weekends">
             <span data-testid="profile.weekendsHost">{{ shell.profile.weekendsHost }}</span>
           </dd>
-          <dd v-else class="text-subhead text-ink" data-testid="profile.weekends">{{ weekends.join(', ') }}</dd>
-        </template>
-        <template v-if="instagram">
-          <dt class="eyebrow">{{ facts.instagram }}</dt>
-          <dd class="min-w-0 text-subhead text-ink">
-            <a
-              :href="instagramUrl(instagram)"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="underline decoration-hairline-strong underline-offset-4"
-              :aria-label="moreCopy.instagramLabel(instagram)"
-              data-testid="profile.instagram"
-            >
-              {{ moreCopy.instagramLink(instagram) }}
-            </a>
-          </dd>
-        </template>
-        <template v-if="goodreads">
-          <dt class="eyebrow">{{ facts.goodreads }}</dt>
-          <dd v-if="goodreadsHref" class="min-w-0 truncate text-subhead text-ink">
-            <a
-              :href="goodreadsHref.href"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="underline decoration-hairline-strong underline-offset-4"
-              :aria-label="moreCopy.goodreadsLabel(goodreadsHref.site, goodreadsHref.name)"
-              data-testid="profile.goodreads"
-            >
-              {{ moreCopy.goodreadsLink(goodreadsHref.site, goodreadsHref.name) }}
-            </a>
-          </dd>
-          <dd v-else class="min-w-0 truncate text-subhead text-ink" data-testid="profile.goodreads">{{ goodreads }}</dd>
-        </template>
-        <template v-for="link in nameLinks" :key="link.platform">
-          <dt class="eyebrow">{{ link.label }}</dt>
-          <dd class="min-w-0 truncate text-subhead text-ink">
-            <a
-              :href="link.href"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="underline decoration-hairline-strong underline-offset-4"
-              :aria-label="moreCopy.nameLabel(link.name, link.label)"
-              :data-testid="`profile.${link.platform}`"
-            >
-              {{ moreCopy.nameLink(link.name) }}
-            </a>
-          </dd>
+          <dd v-else class="text-subhead text-ink" data-testid="profile.weekends">{{ volumesLine(volumes) }}</dd>
         </template>
       </dl>
     </div>
+
+    <!-- Online: her links, an inset group, one row per platform she filled in; the row is the link. -->
+    <section v-if="online.length" aria-labelledby="profile-online" data-testid="profile.online">
+      <div class="flex h-(--size-touch) items-center">
+        <h2 id="profile-online" class="eyebrow">{{ facts.online }}</h2>
+      </div>
+      <UiRowGroup>
+        <template v-for="link in online" :key="link.platform">
+          <UiRow
+            v-if="link.href"
+            as="a"
+            :href="link.href"
+            target="_blank"
+            rel="noopener noreferrer"
+            :label="link.label"
+            :aria-label="link.aria"
+            :data-testid="`profile.${link.platform}`"
+          >
+            <span class="truncate text-subhead text-ink-muted">{{ link.text }}</span>
+            <template #trailing><UiIcon name="external" :size="16" class="shrink-0 text-ink-ghost" /></template>
+          </UiRow>
+          <UiRow v-else :label="link.label" :value="link.text" :data-testid="`profile.${link.platform}`" />
+        </template>
+      </UiRowGroup>
+    </section>
 
     <ProfileShared v-if="shared" :reasons="shared" :books="books" />
 

@@ -24,7 +24,7 @@ async function step(page: Page, name: string) {
     await expect(page.locator(`[data-testid="wizard.content"][data-step="${name}"]`)).toBeVisible()
 }
 
-const HOST_LINE = 'Bei allen Wochenenden dabei, als Gastgeberin'
+const HOST_LINE = 'Bei allen Volumes dabei, als Gastgeberin'
 
 test.describe('the host herself', () => {
   let host: Member
@@ -72,7 +72,7 @@ test.describe('the host herself', () => {
     // Wochenenden und Genres: one line instead of the picker; genres as for everyone.
     await step(page, 'weekends-genre')
     await expect(page.getByTestId('wizardWeekends.host')).toHaveText(
-      'Als Gastgeberin bist du bei allen Wochenenden dabei.',
+      'Als Gastgeberin bist du bei allen Volumes dabei.',
     )
     await expect(page.getByTestId('wizardWeekends.weekend')).toHaveCount(0)
     // A genre is still asked of her.
@@ -134,9 +134,9 @@ test.describe('the host herself', () => {
       .toEqual(['lyrik', 'klassiker'])
     await expect(page.getByTestId('profile.refusal')).toHaveCount(0)
 
-    // The Orga's member page (she is an admin) shows the same line, in place of her weekends.
+    // The Orga's member page (she is an admin) says it with its own word, Wochenenden, in place of her weekends.
     await page.goto(`/orga/mitglieder/${host.id}`)
-    await expect(page.getByTestId('orgaMember.weekendsHost')).toHaveText(HOST_LINE)
+    await expect(page.getByTestId('orgaMember.weekendsHost')).toHaveText('Bei allen Wochenenden dabei, als Gastgeberin')
     await expect(page.getByTestId('orgaMember.weekendAdd')).toHaveCount(0)
   })
 })

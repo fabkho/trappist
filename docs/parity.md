@@ -42,7 +42,7 @@ name "Bookretreats with Nina" (`signIn.wordmark`, `signUp.wordmark`, `verify.wor
 the bow. The screen's own title is a mono eyebrow (h2), its way out sits at the foot.
 Body: eyebrow „Anmelden“ (`signIn.title`), the address as one field with its rule, „Weiter“ as the ink pill, and
 under it beside the mail mark „Schön, dass du da bist. Gib deine E-Mail-Adresse ein, wir schicken dir einen Code.“
-At the foot: „Mit dem Einladungscode deines Wochenendes kommst du dazu.“ and the link „Datenschutz“ to
+At the foot: „Mit dem Einladungscode für dein Volume kommst du dazu.“ and the link „Datenschutz“ to
 `/rechtliches/datenschutz` (`signIn.privacy`).
 States: form · busy (the button is disabled, second tap ignored) · error · config problem (form is replaced)
 Actions → result:
@@ -74,7 +74,7 @@ Flow: `web/e2e/auth.spec.ts`; the farewell in `web/e2e/settings.spec.ts`; the pe
 Purpose: the invite gate, reached only when the entered address has no account (spec 4.1 U2, U3). Asks for the
 invite code and the privacy consent; no name — the profile wizard collects that (#7). The code is her weekend's:
 signing up with it gives her that weekend (once the address is proved), so the hint under the field reads "Den
-Code deines Wochenendes bekommst du von der Organisatorin. Er bringt dein Wochenende gleich mit." A code without a
+Code für dein Volume bekommst du von der Organisatorin. Er bringt dein Volume gleich mit." A code without a
 weekend (the Orga's) admits her without one.
 In the way in's frame (see Sign-in): eyebrow „Neu dabei“ (`signUp.title`), „Zu <address> gibt es noch kein Konto. Mit
 einem Einladungscode bist du gleich dabei.“, the code as one field with its rule and the hint under it, the box, the
@@ -281,8 +281,8 @@ Actions → result:
 - "Erneut laden" in the banner → loads the members again; coming back online does the same by itself
 Edge cases:
 - fewer than two members on the map → above the tab bar a card: map icon, "Noch ist niemand außer dir hier",
-  "Sobald die anderen von den Wochenenden ihr Profil fertig haben, siehst du sie hier."; under a weekend:
-  "Von diesem Wochenende ist sonst noch niemand hier", "Unter „Alle“ siehst du alle, die schon auf der Karte
+  "Sobald die anderen von den Volumes ihr Profil fertig haben, siehst du sie hier."; under a weekend:
+  "Von diesem Volume ist sonst noch niemand hier", "Unter „Alle“ siehst du alle, die schon auf der Karte
   sind." The camera keeps clear of the card: her face flies into the open part above it (at least zoom 6.5),
   and breathes there (1 → 1.03 → 1, `ambient`; not under Reduce Motion)
 - members fail to load → a calm banner under the band (`errorSoft`, the data layer's sentence, e.g. offline:
@@ -301,7 +301,7 @@ Edge cases:
   profile was never completed). Never her weekends: they come from codes and are not required
 Accessibility: every face is a button named "Name, Stadt"; her own adds the description "Das bist du. Öffnet
 dein Profil."; a cluster is named "<n> Mitglieder: <up to three names>[ und <k> weitere]" with "Zum Vergrößern
-tippen."; the chips are toggle buttons (`aria-pressed`) in a group "Nach Wochenende filtern"; the banner is an
+tippen."; the chips are toggle buttons (`aria-pressed`) in a group "Nach Volume filtern"; the banner is an
 alert. The list alternative for screen readers: Friends → „Alle Mitglieder“ (DESIGN.md §10, see Friends)
 - the host's marker is announced "Nina Sommer, Gastgeberin, Kassel" (name, the role, the city; M5)
 IDs: `karte.canvas`, `karte.marker` (each other member, `data-member-id`), `karte.markerMe`, `karte.cluster`
@@ -342,10 +342,12 @@ from wherever it is, the dim fading with it; moves between detents over `sheet`;
 content scroll; at `medium` a drag up lifts the sheet.
 Content, in order: the head and the body Mein Profil shows too (`ProfileHead`, `ProfileBody`; see there for the parts and
 their copy): her face (photo, or her initials in mono in a hairline ring on a solid fill, lifted like a cover), her name,
-one mono line "<AGE> · <CITY>", her emojis large, her words ("Über mich") in the serif italic; then the facts sheet
-(Liest, Trinkt, Hobbys, Dabei, Instagram, Goodreads), **„Was euch verbindet“** (below), her books in three piles —
+her Beruf (muted `subhead` under the name, when she gave one), one mono line "<AGE> · 🎂 <D. MONAT> · <CITY>" (the cake is the layer's `cake` icon;
+aria-label „Geburtstag 12. März“ on the birthday part; day and month only, the year stays with the Orga), her emojis large, her
+words ("Über mich") in the serif italic; then the facts sheet (Liest, Trinkt, Hobbys, Volumes), **„Online“** (connected
+members only: below), **„Was euch verbindet“** (below), her books in three piles —
 "Lieblingsbücher", "SuB-Leichen" (with "Gekauft, aber noch nicht gelesen."; left out when empty), "Nicht meins" (left out when empty) — each the same row of covers, then "Serien &
-Filme" as posters; over it all the action footer. No "+" here. **Her external links (Instagram, Goodreads, READO, StoryGraph, TikTok) only
+Filme" as posters; over it all the action footer. No "+" here. **Her external links (Goodreads, READO, StoryGraph, Instagram, TikTok) only
 while the two are connected** (`member_handles`, an accepted connection and no block): for anybody else the rows are
 simply not there, the same as when she gave none. Never a phone number, e-mail or anything of her account:
 `getMemberProfile` does not return them. The ⋯ button in the head's top-right corner (`member.menu`, 44 pt, shown with
@@ -380,15 +382,15 @@ Edge cases: unknown, unfinished, malformed id, blocked, an admin who hid her pro
 action area · load failure (offline, server) → the sentence in a banner and "Erneut laden" · the state of the
 connection could not be read → the action area stays a quiet placeholder and the sentence shows over it.
 - the host (Gastgeberin, `isHost`, at most one): a small "Gastgeberin" label (`accentSoft` pill) under her name in
-  the head (M5); in the facts "Dabei" reads "Bei allen Wochenenden dabei, als Gastgeberin" (no titles; weekends she
+  the head (M5); in the facts "Volumes" reads "Bei allen Volumes dabei, als Gastgeberin" (no numbers; Volumes she
   picked before are not shown); no „Was euch verbindet“
 IDs: `member.sheet` (`data-detent` = `medium` | `large`), `member.grabber`, `member.scroll`, `member.content`, `member.head`, `member.name`,
-`member.meta`, `member.body`, `member.skeleton`, `member.unavailable`, `member.close`, `member.loadError`,
+`member.meta`, `member.job`, `member.birthday`, `member.body`, `member.skeleton`, `member.unavailable`, `member.close`, `member.loadError`,
 `member.retry`; the head's `profile.initials` / `profile.photo`, `profile.emojis`, `profile.emoji`, `profile.about`; the
 body's own (see Mein Profil) and `profile.shared` (the card), `profile.sharedReason` (each sentence),
 `profile.sharedSpark`, `profile.sharedNothing`
-Flow: `web/e2e/sheet.spec.ts`, `web/e2e/host.spec.ts` (the host's line); a connected member sees Instagram and
-Goodreads/READO, one who is not does not: `web/tests/members.test.ts` and pgTAP; what two members share:
+Flow: `web/e2e/sheet.spec.ts`, `web/e2e/host.spec.ts` (the host's line), `web/e2e/inbox.spec.ts` (after "Annehmen" a connected member
+sees the Online rows, each a link out); a connected member sees the links, one who is not does not: `web/tests/members.test.ts` and pgTAP; what two members share:
 `web/tests/matching.test.ts`, `web/tests/matching-copy.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -920,6 +922,23 @@ IDs: `blocked.screen` (`data-status`), `blocked.back`, `blocked.title`, `blocked
 Flow: `web/e2e/safety.spec.ts` ("Freigeben" asks first); a refused one: `web/tests/safety-store.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
+### Volumes (every weekend is a numbered Volume; owner's round r5)
+Members know a weekend by its **number** — „Volume 3“ — and never by its title, which stays with the Orga. `weekends.volume`
+is filled once by `starts_on` (the earliest is Volume 1, ties by `created_at`), unique, not null, 1 or more; a new weekend
+takes the highest number + 1 (a `BEFORE INSERT` trigger) unless the Orga gives one in the form; the Orga can change it
+(refused with a sentence when another weekend has it). Where members meet it: the facts row „Volumes“ on Mein Profil and the
+member sheet („Volume 1 · Volume 3“, ascending; host: „Bei allen Volumes dabei, als Gastgeberin“; `member_profile()` returns
+`weekend_volumes`), „Deine Volumes“ in Profil bearbeiten and the wizard („Volume 3 · Okt. 2026“), the map's filter chips
+(„Volume 3“, group label „Nach Volume filtern“), the redeem confirmation („Volume 3“ gehört jetzt zu deinem Profil.), the
+invitation copy („Warst du noch bei einem anderen Volume? …“) and „Was euch verbindet“ („Ihr wart beide bei Volume 1 und
+Volume 3“: the reason `weekend` carries `volumes`, no longer `titles`). The Orga's screens keep „Wochenenden“ and show
+„Vol. 3 · <Titel>“ (weekend list, member page rows and choice, the invite form's weekend select). All of it through
+`app/copy/volumes.ts` (`volumeLabel`, `volumesLine`, `volumeWhen`, `volumeShort`, `volumeTitle`). Left as they are on
+purpose: the legal texts (the Bücher-Wochenenden are what Bookretreats holds; Datenschutz now says „Volumes“ where it lists
+her data), the Protokoll's lines (Orga), the Orga's invite rows and overview card (their RPCs carry titles only), and
+`export_my_data` (her own file: the title stays, `volume` is added).
+- [x] Web  - [ ] iOS  - [ ] Android
+
 ### Mein Profil  (web: `app/pages/profil/index.vue`, `components/profile/*`)
 Purpose: her own profile (layout C, the owner's option 4 of the profile sketches). Head and body are components
 (`ProfileHead`, `ProfileBody`) that the map's profile sheet draws with someone else's facts; the Konto group belongs to
@@ -928,8 +947,9 @@ stand only in the head, her weekends only in the facts.
 States: complete · incomplete (what she has so far) · profile could not be loaded
 Content, in order (parts are left out when there is nothing in them):
 - head, centred: her face (photo, or her initials from `initialsAvatar` in mono in a hairline ring on a solid fill,
-  lifted like a cover), her name (`title`), one mono line in capitals "<age> · <city>" (age exact, counted from her
-  date of birth, `ageFrom`, as the database counts it), her emojis large (24), her words ("Über mich") in the serif
+  lifted like a cover), her name (`title`), her Beruf (`subhead`, `inkMuted`, `profile.job`; none: no line), one mono line in capitals "<age> · 🎂 <d. monat> · <city>" (age exact, counted from her
+  date of birth, `ageFrom`, as the database counts it; her own birthday shown the way the others see it: day and month; the cake
+  is `UiIcon` `cake`, the birthday part carries aria-label „Geburtstag 12. März“, `profile.birthday`), her emojis large (24), her words ("Über mich") in the serif
   italic, balanced.
 - an admin who hid her profile (Einstellungen, Sichtbarkeit) only: under her name, a quiet link (eye crossed out,
   `caption`, `inkFaint`, 44 high) "Für Mitglieder ausgeblendet" → `/profil/einstellungen`. It follows the switch
@@ -940,13 +960,16 @@ Content, in order (parts are left out when there is nothing in them):
   `subhead`; a hairline under each pair):
   "Liest" (her genres, up to three in her order, label or her own wording for "Andere", comma-separated, then " · auf
   Deutsch" / "auf Englisch" / "auf Deutsch & Englisch" for her reading language); "Trinkt" (Drink der Wahl); "Hobbys";
-  "Dabei" (her weekends' titles, comma-separated: `OwnProfile.weekends`, a retired weekend is not listed; the host:
-  "Bei allen Wochenenden dabei, als Gastgeberin"); "Instagram" ("@<handle>", a link to `https://instagram.com/<handle>`,
-  new tab); "Goodreads" (her name there as text, or — when she gave the link to her profile — a link, new tab, reading
-  "<name> · Goodreads" when a Goodreads vanity URL (goodreads.com/<name>) names her, else "Goodreads"; a Goodreads
-  `/user/show/<id>` URL names nobody readably); "READO", "StoryGraph", "TikTok" ("@<name>", a link to the profile
-  there, new tab: `platformUrl`; until P3 puts them under „Online“). No line about who sees the handles (the owner's
-  test round 2): the form says it.
+  "Volumes" (her Volumes as numbers, ascending, joined with " · ": "Volume 1 · Volume 3", `OwnProfile.weekends[].volume`, a
+  retired weekend is not listed; the host: "Bei allen Volumes dabei, als Gastgeberin"). Members know a weekend by its
+  number and never by its title.
+- "Online" (eyebrow + an inset `UiRowGroup`; left out when she filled in no link; on someone else's profile only for a
+  connected member): one row per filled platform in the order Goodreads, READO, StoryGraph, Instagram, TikTok: the
+  platform's name, "@<name>" at the right (Goodreads: "Profil öffnen" when she gave the link to her profile, her name as
+  plain text — no link, no ↗ — when it is a legacy name), the layer's `external` icon (↗) trailing; the whole row is the
+  link (`UiRow as="a"`, `target=_blank`, `rel=noopener noreferrer`, `platformUrl`), aria-label "@<name> auf <Plattform>
+  öffnen" (Goodreads "Profil auf Goodreads öffnen"). The Orga's member page shows the same section. No line about who sees
+  the links (the owner's test round 2): the form says it.
 - Her books in three piles, each its own part under its own eyebrow (the owner's test round 2: Lieblingsbücher and SuB
   in one row made no sense; round 4: all three the same way, `ProfileShelf`, on Mein Profil and the member sheet alike).
   Each pile is one horizontal row of covers (`coverLg`, the stored cover or the generated cloth), the title under each
@@ -984,8 +1007,8 @@ werden. Bitte versuch es noch einmal." with "Erneut laden"
 IDs: `profile.head`, `profile.name`, `profile.meta`, `profile.photo`, `profile.initials`, `profile.emojis`, `profile.emoji`,
 `profile.about`, `profile.hidden`, `profile.unfinished`, `profile.finish`, `profile.facts`, `profile.genres` (Liest),
 `profile.genre` (each genre), `profile.readingLanguage`, `profile.drinks`, `profile.drink`, `profile.hobbies`,
-`profile.hobby`, `profile.weekends` (Dabei), `profile.weekendsHost` (the host's line), `profile.instagram`,
-`profile.goodreads` (a link when it is one), `profile.books` (the Lieblingsbücher part), `profile.topShelf`, `profile.subs` (the SuB-Leichen part),
+`profile.hobby`, `profile.job`, `profile.birthday`, `profile.weekends` (Volumes), `profile.weekendsHost` (the host's line), `profile.online` (the
+section), one row each `profile.goodreads`, `profile.reado`, `profile.storygraph`, `profile.instagram`, `profile.tiktok` (a link when it has an address), `profile.books` (the Lieblingsbücher part), `profile.topShelf`, `profile.subs` (the SuB-Leichen part),
 `profile.subHint`, `profile.subShelf` (on the shelves each place carries `data-shelf`: `top-<title>`, `add-top`,
 `sub-<title>`, `add-sub`), `profile.top` (each Lieblingsbuch), `profile.hate` (the Nicht-meins part), `profile.hateShelf`, `profile.hateBook`,
 `profile.addTop`, `profile.addSub`, the palette's `profile.addBookPalette`, `profile.addBookQuery`,
@@ -1154,7 +1177,7 @@ Purpose: she deletes her account for good, knowing exactly what happens (spec 4.
 from Einstellungen, with the tab bar; the round glass back button → `/profil/einstellungen`.
 Content (layout C, `docs/design-sketches/sicherheit`): the large title "Konto löschen", under it "Wenn du dein Konto
 löschst, passiert Folgendes:", then one row group, a line per row with its mark (trash, people, chat, sign-out):
-- "Dein Profil, dein Foto, deine Bücher und Wochenenden werden gelöscht."
+- "Dein Profil, dein Foto, deine Bücher und Volumes werden gelöscht."
 - "Deine Verbindungen und offenen Anfragen verschwinden."
 - "Deine Nachrichten bleiben bei den Mitgliedern, denen du geschrieben hast, ohne deinen Namen und dein Foto: Dort
   steht dann „Gelöschtes Mitglied“. Eine Nummer, die du geteilt hast, wird entfernt."
@@ -1332,7 +1355,7 @@ profile — her face (`xl`; greyed when banned), her name in the serif (an addre
   under it), Geburtstag (full date or "fehlt"), Rolle ("Mitglied", "Orga", "Orga · Gastgeberin"), Meldungen über sie
   ("keine", "2", "2, 1 offen"; with reports → `/orga/meldungen?mitglied=<id>`, with the chevron); caption "Geburtstag
   und E-Mail sieht nur die Orga."
-- "Wochenenden" (count): her weekends, newest first, a row group, each a row (calendar mark, title, "1.–3. Mai 2026" in
+- "Wochenenden" (count): her weekends, newest first, a row group, each a row (calendar mark, "Vol. <n> · <title>", "1.–3. Mai 2026" in
   mono, "· beendet" for a retired one) with "Entfernen" (a text button in `error`, trailing; aria-label „<Titel>“
   entfernen) → `admin.removeMemberWeekend` (waits; the row dims meanwhile; her last one may go, a weekend is not
   required) → the page is read again. None: "Noch bei keinem Wochenende" (muted). "+ Wochenende hinzufügen" (the last
@@ -1671,14 +1694,14 @@ IDs: `wizardPhoto.avatar`, `wizardPhoto.initials`, `wizardPhoto.photo`, `wizardP
 ### Step 3 · Wochenenden & Genres  (web: `app/components/wizard/StepWeekendsGenre.vue`)
 Purpose: her retreat weekends, read-only, and her favourite genres (1 to 3; spec 4.2 fields 3, 5). **Her weekends
 come from her invite code** (and the Orga), never from her: she cannot pick or remove one here.
-Name: kept as "Wochenenden und Genres" (title; lead "Wo wir uns begegnet sind, und was du am liebsten liest."),
+Name: "Volumes und Genres" for the members (the Orga's word for a weekend stays „Wochenende“; title; lead "Wo wir uns begegnet sind, und was du am liebsten liest."),
 considered "Genres und Wochenenden" and decided against: her weekends stand first, as the greeting her code brings,
 and the genres are what she does on the step. Profil bearbeiten has them as two rows: Volumes and Lieblingsgenres.
-States: under "Deine Wochenenden" (mono eyebrow): her weekends as a row group, one row each with the calendar mark
-(`OwnProfile.weekends`, newest first; not buttons, each "<Titel>, <Monat Jahr>" for a screen reader) with the quiet line "Über deinen Einladungscode. Fehlt
+States: under "Deine Volumes" (mono eyebrow): her Volumes as a row group, one row each with the calendar mark
+(`OwnProfile.weekends`, ascending by volume; the row reads "Volume 3 · Okt. 2026", never the title; not buttons, the same sentence for a screen reader) with the quiet line "Über deinen Einladungscode. Fehlt
 eins, trägt die Orga es nach." (`caption`, `inkFaint`) · none (she joined with a code of the Orga's): one calm line
-"Noch kein Wochenende. Später kannst du im Profil den Code deines Wochenendes einlösen, oder die Orga trägt es für
-dich ein.") · the host: only the line "Als Gastgeberin bist du bei allen Wochenenden dabei." (`body`,
+"Noch kein Volume. Später kannst du im Profil den Code deines Volumes einlösen, oder die Orga trägt es für
+dich ein.") · the host: only the line "Als Gastgeberin bist du bei allen Volumes dabei." (`body`,
 `inkMuted`) · genre pills under "Lieblingsgenres" (Libellus' `UiPill`: a hairline pill, ink when chosen;
 multi-select, at most three; hint "Bis zu drei" under the pills): the Orga's genres in its order (Profil-Auswahl;
 read fresh when the step opens), then a genre the Orga removed that she still has (chosen; let go, it is not offered
@@ -1885,8 +1908,8 @@ Purpose: the end of the wizard; the map is open now (spec 4.1 U5).
 States (layout C, direction B): the sheet of the steps is gone and her profile stands there whole: "Dein Profil
 steht" (mono eyebrow, `accentInk`, the screen's heading) and "So sehen dich die anderen." over the head and body of
 Mein Profil (`ProfileHead`, `ProfileBody` with everything: facts, her shelf, series and films, Nicht meins; for the
-host "Bei allen Wochenenden dabei, als Gastgeberin"), scrolling. Fixed at the bottom over a hairline: "Die Karte ist
-jetzt für dich offen. Du siehst, wer sonst auf deinen Wochenenden war, und kannst die Ersten anschreiben." (`caption`,
+host "Bei allen Volumes dabei, als Gastgeberin"), scrolling. Fixed at the bottom over a hairline: "Die Karte ist
+jetzt für dich offen. Du siehst, wer sonst bei deinen Volumes dabei war, und kannst die Ersten anschreiben." (`caption`,
 `inkMuted`), the push offer, "Zur Karte" (the ink pill).
 Actions → result: "Zur Karte" → `/karte`. The profile was reloaded before this screen, so the gate is open
 without a reload. Reached only with a complete profile; `/profil/assistent` leads here from then on.
@@ -1943,7 +1966,7 @@ action); body = just that field, from what is stored now (or what she had entere
 - Lieblingsbücher (3–10), Nicht meins and SuB-Leichen (0–10): `BookRowsInput`, the list editor of the wizard (its book
   search palette, „Noch 2 Lieblingsbücher“, „Buch hinzufügen“, ✕); a hint line under the title.
 - Serien & Filme: three title fields in one quiet box (a poster search comes with a later package).
-- Volumes: read-only, her volumes as rows (host: one line "Als Gastgeberin bist du bei allen Volumes dabei."; none:
+- Volumes: read-only, her volumes as rows ("Volume 3 · Okt. 2026", never the title; host: one line "Als Gastgeberin bist du bei allen Volumes dabei."; none:
   "Noch kein Volume. Mit dem Code deines Volumes kommt es dazu."); the action says "Fertig".
 - Einladungscode einlösen: the serif question "Warst du noch bei einem anderen Volume? Mit seinem Code kommt es
   dazu.", the field "Einladungscode" (placeholder "z. B. STILLE26"; upper-case keyboard) and "Einlösen"; the action says
@@ -1972,10 +1995,10 @@ Actions → result:
   sentence under its field, and "Schließen"); on Mein Profil the banner leads to the same sheet. Offline: the sheet
   still closes and "Wird gespeichert, sobald du wieder online bist." stands at the top (`profileEdit.saving`).
 - "Einlösen" (or Return) → `redeemInvite(code)`, waited for (the button busy): the code's volume becomes hers (one use
-  of the code, like a signup), the field empties and under it „<Titel>“ gehört jetzt zu deinem Profil."
+  of the code, like a signup), the field empties and under it „Volume 3“ gehört jetzt zu deinem Profil."
   (`profileEdit.redeemDone`). Refused → the sentence under the field. Copy: blank "Bitte gib einen Einladungscode
   ein." · unknown "Diesen Einladungscode kennen wir nicht." · no weekend (an Orga code) "Dieser Code gehört zu keinem
-  Wochenende. Frag die Orga nach dem Code deines Wochenendes." · already hers "Dieses Wochenende gehört schon zu
+  Volume. Frag die Orga nach dem Code deines Volumes." · already hers "Dieses Volume gehört schon zu
   deinem Profil." · revoked "Dieser Einladungscode gilt nicht mehr." · expired "Dieser Einladungscode ist abgelaufen."
   · used up "Dieser Einladungscode ist schon aufgebraucht." (the database's own wording).
 Edge cases (exact copy, from the database, filed under the row's group after the fact): emptying name, date of birth,
@@ -2067,17 +2090,17 @@ Members get a weekend from its code (or from the Orga on their member page), nev
 List (frame: the round glass back button → `/orga`, the large title "Wochenenden"): row groups "Kommend" (soonest first;
 always shown, with "+ Neues Wochenende" as its last row, in ink), "Vergangen" (newest first), "Beendet" (with the caption
 "Beendete Wochenenden bleiben in den Profilen stehen, aber niemand wird mehr dazu eingetragen."), as `admin.weekends()`
-sorts them, each with its count; each row: calendar mark in `inkFaint` (crossed out when ended), title in Geist,
+sorts them, each with its count; each row: calendar mark in `inkFaint` (crossed out when ended), "Vol. <n> · <title>" in Geist,
 "14.–16. Juni 2026 · Schwarzwald" in mono `inkFaint` under it, the attendee count in mono at the end, ghost chevron →
 `/orga/wochenenden/<id>`; past and ended rows are set in `inkMuted`. Loading: three row-high placeholders in the skeleton wave.
 Form (new and edit; the new one has the back button → the list and the large title "Neues Wochenende"): the layer's
-`UiField` for Titel and Ort; Beginn and Ende side by side as the platform's date inputs flattened into fields (the whole
+`UiField` for Titel, Ort and **Volume** (`weekendForm.volume`, `inputmode=numeric`; empty on a new weekend = the next free number, with the hint "Leer lassen: Das Wochenende bekommt die nächste freie Nummer."; on a stored one its number, hint "So kennen die Mitglieder dieses Wochenende. Jede Nummer gibt es nur einmal."; refusals under the field, `weekendForm.volumeError`: "Bitte gib eine ganze Zahl ab 1 ein." (device) · "Diese Volume-Nummer hat schon ein anderes Wochenende. Bitte wähle eine andere." (`admin_weekend_volume_taken`) · "Die Volume-Nummer muss 1 oder größer sein."); Beginn and Ende side by side as the platform's date inputs flattened into fields (the whole
 field opens the picker), in mono, an empty one `inkFaint` (the platform still writes a date into it; Ende's `min` is
 Beginn); a new one also "Aktiv" as a switch row (`UiSwitchRow`, on) with "Aktiv heißt: Du kannst Codes dafür erstellen
 und Mitglieder dazu eintragen. Beendet heißt: Wer es schon hat, behält es, aber niemand kommt mehr dazu." under it.
 One ink pill at the foot, full width: "Wochenende anlegen" (new) → `admin.saveWeekend` → the new weekend replaces the form
 (`replace`); on a stored weekend "Speichern" only shows once something differs from it (title or place trimmed, the
-dates) → "Gespeichert." under the button.
+dates, the Volume) → "Gespeichert." under the button.
 Edge cases (exact copy, under the field): empty title "Bitte gib einen Titel ein." · empty place "Bitte gib einen Ort
 ein." · no start "Bitte wähle den Beginn." · no end "Bitte wähle das Ende." · end before start "Das Wochenende kann
 nicht vor seinem Beginn enden." · 2–80 characters "Der Titel braucht 2 bis 80 Zeichen." / "Der Ort braucht 2 bis 80

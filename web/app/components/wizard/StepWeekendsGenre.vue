@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { volumeWhen } from '~/copy/volumes'
 import { wizardCopy as copy } from '~/copy/wizard'
 import { checkGenres } from '~/data/checks'
 import { OTHER_LABEL } from '~/copy/options'
@@ -10,7 +11,7 @@ import { useWizardStore } from '~/stores/wizard'
 import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 
 /**
- * Step 3, "Wochenenden und Genres" (SPEC.md §4.2, fields 3 and 5). Her
+ * Step 3, "Volumes und Genres" (SPEC.md §4.2, fields 3 and 5). Her
  * weekends are read-only: they come from her invite code (and from the Orga),
  * so they stand first as chips with where they came from, or one calm line
  * when she has none. The genres are a multi-select of one to three (a fourth
@@ -82,9 +83,6 @@ function toggleGenre(key: Genre) {
   }
 }
 
-const dateFormat = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' })
-const when = (startsOn: string) => dateFormat.format(new Date(`${startsOn}T12:00:00`))
-
 function save(): boolean {
   clear()
   // A profile never goes below one genre, in the wizard or in edit mode.
@@ -123,10 +121,10 @@ defineExpose<StepHandle>({ save })
             v-for="weekend in myWeekends"
             :key="weekend.id"
             class="weekend-item"
-            :aria-label="`${weekend.title}, ${when(weekend.startsOn)}`"
+            :aria-label="volumeWhen(weekend.volume, weekend.startsOn)"
             data-testid="wizardWeekends.weekend"
           >
-            <UiRow :label="weekend.title" icon="calendar" />
+            <UiRow :label="volumeWhen(weekend.volume, weekend.startsOn)" icon="calendar" />
           </li>
         </UiRowGroup>
         <p class="text-caption text-ink-muted" data-testid="wizardWeekends.source">

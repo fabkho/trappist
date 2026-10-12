@@ -133,13 +133,18 @@ test('the sheet opens from ?mitglied= with her tiles, never a phone number, and 
     "select extract(year from age((now() at time zone 'Europe/Berlin')::date, birth_date))::int as age from public.profiles where id = $1",
     [clara],
   )
-  await expect(page.getByTestId('member.meta')).toHaveText(`${age} · Hamburg`)
+  // Age, birthday (day and month, never the year) and town in one mono line.
+  await expect(page.getByTestId('member.meta')).toContainText(String(age))
+  await expect(page.getByTestId('member.meta')).toContainText('Hamburg')
+  await expect(page.getByTestId('member.birthday')).toHaveAttribute('aria-label', /^Geburtstag \d{1,2}\. \p{L}+$/u)
   await expect(page.getByTestId('profile.initials')).toHaveText('CW')
 
   // The same head and body as Mein Profil: her words, the facts, her Top 3, Nicht meins;
   // and what the two share (`shared_with()`), which her own profile never shows.
   await expect(page.getByTestId('profile.about')).toContainText('Lese am liebsten an der Elbe')
-  await expect(page.getByTestId('profile.weekends')).toContainText('Meeresrauschen und Marguerite Duras')
+  // Her weekend is a Volume (the seed's second), never its title.
+  await expect(page.getByTestId('profile.weekends')).toContainText('Volume 2')
+  await expect(page.getByTestId('profile.weekends')).not.toContainText('Meeresrauschen')
   await expect(page.getByTestId('profile.genres')).toContainText('Literarische Fiktion')
   await expect(page.getByTestId('profile.books')).toContainText('Middlemarch')
   await expect(page.getByTestId('profile.hate')).toContainText('Ulysses')

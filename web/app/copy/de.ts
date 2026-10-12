@@ -17,7 +17,7 @@ export const de = {
     emailPlaceholder: 'hallo@beispiel.de',
     submit: 'Weiter',
     // At the foot of the way in, beside the privacy policy: how a stranger gets an account.
-    invited: 'Mit dem Einladungscode deines Wochenendes kommst du dazu.',
+    invited: 'Mit dem Einladungscode für dein Volume kommst du dazu.',
     configMissing: (key: string) => `Fehlt: ${key} (web/.env)`,
     configInvalidUrl: (url: string) => `Ungültige URL: ${url}`,
   },
@@ -28,7 +28,7 @@ export const de = {
     hint: 'Mit einem Einladungscode bist du gleich dabei.',
     inviteLabel: 'Einladungscode',
     invitePlaceholder: 'z. B. RETREAT26',
-    inviteHint: 'Den Code deines Wochenendes bekommst du von der Organisatorin. Er bringt dein Wochenende gleich mit.',
+    inviteHint: 'Den Code für dein Volume bekommst du von der Organisatorin. Er bringt dein Volume gleich mit.',
     // In pieces because the middle one is a link. Trappist has no terms of use
     // yet, so the checkbox covers the privacy policy alone; the terms join it
     // with its own legal pages (#22).

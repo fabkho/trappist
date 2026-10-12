@@ -45,7 +45,7 @@ test('offline during steps 2 to 4: she goes on, and it all arrives once she is b
   await context.setOffline(true)
   await page.getByTestId('wizard.tertiary').click()
   await step(page, 'weekends-genre')
-  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveText([weekend.title])
+  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveText([`Volume ${weekend.volume} · Mai 2026`])
   await page.getByTestId('wizardWeekends.genre.lyrik').click()
   await page.getByTestId('wizard.next').click()
   await step(page, 'top')

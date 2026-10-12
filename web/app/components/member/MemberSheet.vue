@@ -257,7 +257,6 @@ watch(
 )
 
 const p = computed(() => store.profile)
-const meta = computed(() => (p.value ? `${p.value.age} · ${p.value.city}` : null))
 const genres = computed(() => (p.value ? genreNames(p.value.genres, p.value.genreOther) : []))
 </script>
 
@@ -322,7 +321,10 @@ let lastMedium = 300
                     :member-id="p.id"
                     :name="p.name"
                     :photo="p.avatarUrl"
-                    :meta="meta"
+                    :job="p.job"
+                    :age="p.age"
+                    :birthday="p.birthday"
+                    :city="p.city"
                     :emojis="p.more.emojis"
                     :about="p.bio"
                     testid="member"
@@ -332,7 +334,7 @@ let lastMedium = 300
                 </header>
                 <div class="px-screen pb-md" data-testid="member.body">
                   <ProfileBody
-                    :weekends="p.weekendTitles"
+                    :volumes="p.weekendVolumes"
                     :host="p.isHost"
                     :genres="genres"
                     :hate="p.hateBooks"

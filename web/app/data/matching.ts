@@ -28,8 +28,8 @@ export type Lover = 'her' | 'you'
 export type Reason =
   /** Both have it among their Lieblingsbücher. */
   | { kind: 'book'; title: string; author: string | null }
-  /** Both were at these weekends, newest first. */
-  | { kind: 'weekend'; titles: string[] }
+  /** Both were at these Volumes (numbers, ascending): members never see a weekend's title. */
+  | { kind: 'weekend'; volumes: number[] }
   /** Both could not stand it (Nicht meins). */
   | { kind: 'dislike'; title: string }
   /** It lies unread on both SuBs. */

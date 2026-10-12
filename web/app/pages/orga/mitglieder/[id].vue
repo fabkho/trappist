@@ -3,6 +3,7 @@ import { calendarDay, firstName, fmtDate, fmtRange } from '~/components/orga/for
 import { genreNames } from '~/copy/genres'
 import { hasHandles, hasMore } from '~/data/more'
 import { orga } from '~/copy/orga'
+import { volumeTitle } from '~/copy/volumes'
 import { useOrgaStore } from '~/stores/orga'
 import { useSessionStore } from '~/stores/session'
 
@@ -97,7 +98,7 @@ const profile = computed(() => {
   if (!v) return null
   return {
     // Her weekends have their own group above (with add and remove).
-    weekends: [],
+    volumes: [],
     host: false,
     genres: genreNames(v.genres, v.genreOther),
     hate: v.hateBooks,
@@ -141,6 +142,7 @@ function ban() {
             >
               {{ displayName }}
             </h1>
+            <p v-if="m.job" class="mt-xxs text-subhead break-words text-ink-muted" data-testid="orgaMember.job">{{ m.job }}</p>
             <p v-if="meta" class="figures mt-xs text-meta text-ink-faint" data-testid="orgaMember.meta">{{ meta }}</p>
             <p v-if="m.isHost || m.role === 'admin' || m.hidden || m.banned" class="mt-sm flex flex-wrap gap-xs">
               <OrgaBadge v-if="m.isHost" tone="accent" data-testid="orgaMember.badgeHost">{{ orga.members.badges.host }}</OrgaBadge>
@@ -275,7 +277,7 @@ function ban() {
             <OrgaRow
               v-for="w in m.weekends"
               :key="w.id"
-              :title="w.title"
+              :title="volumeTitle(w.volume, w.title)"
               :sub="w.isActive ? fmtRange(w.startsOn, w.endsOn) : `${fmtRange(w.startsOn, w.endsOn)} · ${orga.member.weekends.retired}`"
               :muted="store.memberWeekendBusy === w.id"
               data-testid="orgaMember.weekend"
@@ -312,7 +314,7 @@ function ban() {
                 v-for="w in addable"
                 :key="w.id"
                 button
-                :title="w.title"
+                :title="volumeTitle(w.volume, w.title)"
                 :sub="fmtRange(w.startsOn, w.endsOn)"
                 :disabled="store.memberWeekendBusy !== null"
                 :aria-label="orga.member.weekends.addLabel(w.title)"

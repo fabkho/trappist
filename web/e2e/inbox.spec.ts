@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { createConnections } from '../app/data/connections'
 import { createInbox } from '../app/data/inbox'
+import { createProfile } from '../app/data/profile'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
 import { emailCooldown, mailCount, readMailedCode, sleep } from '../tests/support/stack'
 
@@ -94,6 +95,15 @@ test.describe('requests', () => {
     const anna = await member('Anna Fragt')
     const asked = await createConnections(anna.client).request(bea.id)
     expect(asked.error).toBeNull()
+    // Anna's links: only a member she is connected with sees them (checked at the end).
+    const links = await createProfile(anna.client).setHandles({
+      instagram: 'anna.liest',
+      goodreads: 'https://www.goodreads.com/annaliest',
+      reado: null,
+      storygraph: null,
+      tiktok: null,
+    })
+    expect(links.error).toBeNull()
 
     // Friends is read in the background once she is in (the shell, when idle): by the time she taps
     // the tab there is no skeleton, the request is simply there.
@@ -146,6 +156,14 @@ test.describe('requests', () => {
     await page.goto('/inbox')
     await expect(page).toHaveURL(/\/friends$/)
     await expect(tile(page, 'Anna Fragt')).toBeVisible()
+
+    // Connected now: her profile shows „Online“, one row per link, each a link out in a new tab.
+    await page.goto(`/karte?mitglied=${anna.id}`)
+    const instagram = page.getByTestId('profile.instagram')
+    await expect(instagram).toContainText('@anna.liest')
+    await expect(instagram).toHaveAttribute('href', 'https://instagram.com/anna.liest')
+    await expect(instagram).toHaveAttribute('target', '_blank')
+    await expect(page.getByTestId('profile.goodreads')).toContainText('Profil öffnen')
   })
 
   test('declining removes the request for her, while the one who asked still sees "Angefragt"', async ({

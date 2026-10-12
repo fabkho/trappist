@@ -43,9 +43,10 @@ begin
 end;
 $$;
 
-insert into public.weekends (id, title, starts_on, ends_on, location) values
-  ('4a7c0000-0000-4000-8000-000000000001', 'Testwochenende am See', '2026-05-01', '2026-05-03', 'Probstadt'),
-  ('4a7c0000-0000-4000-8000-000000000002', 'Die Probe des Waldes', '2026-07-01', '2026-07-03', 'Probstadt');
+-- Volumes of their own (9001, 9002: far above the real ones), so the reasons can be told by number.
+insert into public.weekends (id, title, starts_on, ends_on, location, volume) values
+  ('4a7c0000-0000-4000-8000-000000000001', 'Testwochenende am See', '2026-05-01', '2026-05-03', 'Probstadt', 9001),
+  ('4a7c0000-0000-4000-8000-000000000002', 'Die Probe des Waldes', '2026-07-01', '2026-07-03', 'Probstadt', 9002);
 
 -- A complete member in `p_city` with one book of her own and her own genre
 -- word (so nobody shares them by accident); the tests add the rest.
@@ -203,10 +204,10 @@ select tests.act_as(:'ana');
 select is(public.shared_with(:'bea'),
           jsonb_build_array(
             jsonb_build_object('kind', 'book', 'title', 'Die Glasperlen-Probe', 'author', 'Hedda Probe'),
-            jsonb_build_object('kind', 'weekend', 'titles', jsonb_build_array('Die Probe des Waldes', 'Testwochenende am See')),
+            jsonb_build_object('kind', 'weekend', 'volumes', jsonb_build_array(9001, 9002)),
             jsonb_build_object('kind', 'dislike', 'title', 'Fifty Shades of Test'),
             jsonb_build_object('kind', 'sub', 'title', 'Der Ziegelstein')),
-          'Ana and Bea: the folded book first, both weekends (newest first), the dislike, the SuB; at most four');
+          'Ana and Bea: the folded book first, both volumes (ascending, numbers instead of titles), the dislike, the SuB; at most four');
 select is(public.shared_with(:'fay'), '[{"kind": "author", "name": "Jane Austen"}]'::jsonb,
           '„Pride and Prejudice“ and „Stolz und Vorurteil“ meet through their author, in Ana''s spelling');
 select is(public.shared_with(:'gil'),
@@ -229,7 +230,7 @@ select ok(tests.kinds(public.shared_with(:'ivy')) = array['near']
           and (public.shared_with(:'ivy') -> 0 ->> 'km')::integer between 25 and 35
           and (public.shared_with(:'ivy') -> 0 ->> 'km')::integer % 5 = 0,
           'under 60 km: the distance in steps of 5 km');
-select is(public.shared_with(:'con') ->> 0, '{"kind": "weekend", "titles": ["Testwochenende am See"]}',
+select is(public.shared_with(:'con') ->> 0, '{"kind": "weekend", "volumes": [9001]}',
           'reasons are there for a connected member too (the sheet, request cards)');
 
 -- ------------------------------------------------------------ nothing to say
@@ -277,7 +278,7 @@ select ok(not exists (
                     union all select reasons from public.member_suggestions()) t,
                    jsonb_array_elements(t.r) e,
                    jsonb_object_keys(e) k
-             where k not in ('kind', 'title', 'author', 'titles', 'name', 'loves', 'keys', 'other', 'city', 'km',
+             where k not in ('kind', 'title', 'author', 'volumes', 'name', 'loves', 'keys', 'other', 'city', 'km',
                              'language', 'emojis')),
           'reasons carry only their own fields (no score, no age)');
 select ok(not exists (
