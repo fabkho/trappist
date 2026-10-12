@@ -117,6 +117,7 @@ enum Tokens {
         static let menu: CGFloat = 272
         static let `switch`: CGFloat = 40
         static let switchThumb: CGFloat = 20
+        static let keyboardAccessory: CGFloat = 56
         static let grabber: CGFloat = 36
         static let grabberHeight: CGFloat = 5
         static let emptyArt: CGFloat = 250

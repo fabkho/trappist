@@ -98,8 +98,12 @@ function revealFocused() {
   const scroller = body.value
   const field = document.activeElement
   if (!scroller || !(field instanceof HTMLElement) || !scroller.contains(field)) return
-  const margin = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--spacing-md')) || 0
-  const delta = revealDelta(scroller.getBoundingClientRect(), field.getBoundingClientRect(), margin)
+  const root = getComputedStyle(document.documentElement)
+  const margin = Number.parseFloat(root.getPropertyValue('--spacing-md')) || 0
+  const view = scroller.getBoundingClientRect()
+  // The form accessory bar floats over the scroller's bottom: a field is "in view" above it.
+  const covered = keyboard.value > 0 ? Number.parseFloat(root.getPropertyValue('--size-keyboard-accessory')) || 0 : 0
+  const delta = revealDelta({ top: view.top, bottom: view.bottom - covered }, field.getBoundingClientRect(), margin)
   if (delta) scroller.scrollTop += delta
 }
 watch(lift, async () => {
@@ -244,8 +248,17 @@ function onAfterLeave() {
           <span class="rule pointer-events-none absolute inset-x-0 bottom-0 h-(--stroke-hairline) bg-hairline-strong" :class="scrolled && 'on'" aria-hidden="true" />
         </header>
         <!-- `md` between the title row and the content, and `md` under it above
-             the home indicator / Android's navigation (Material's least). -->
-        <div ref="body" data-sheet-body class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-ml pt-md pb-md" @scroll.passive="onScroll">
+             the home indicator / Android's navigation (Material's least). With the
+             keyboard up on iOS the bottom grows by `keyboardAccessory`: iOS 26's form
+             accessory bar (‹ › ✓) floats over that part, so nothing that matters
+             stands there and the last row can be scrolled clear of it. -->
+        <div
+          ref="body"
+          data-sheet-body
+          class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-ml pt-md pb-md"
+          :data-keyboard="keyboard > 0 || undefined"
+          @scroll.passive="onScroll"
+        >
           <slot />
         </div>
       </section>
@@ -265,6 +278,12 @@ function onAfterLeave() {
     calc(var(--sheet-room, 100dvh) - var(--bar-top) - var(--spacing-sm))
   );
   transition: transform var(--duration-sheet) var(--ease-sheet);
+}
+
+/* iOS 26's form accessory bar (a floating pill, ~56 pt, not always counted in the visual
+   viewport) covers the bottom of what stands on the keyboard: the body keeps that room free. */
+[data-sheet-body][data-keyboard] {
+  padding-bottom: calc(var(--spacing-md) + var(--size-keyboard-accessory));
 }
 
 /* Riding up and down with the iOS keyboard, on its curve (as the search palette does). */
