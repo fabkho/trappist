@@ -85,8 +85,6 @@ function toggleGenre(key: Genre) {
 
 function save(): boolean {
   clear()
-  // A profile never goes below one genre, in the wizard or in edit mode.
-  if (genres.value.length === 0) errors.genres = copy.weekendsGenre.genreMissing
   // "Andere" needs her own word, at most 40 characters (the database's rules).
   add(checkGenres(genres.value, genreOther.value))
   if (any()) return false

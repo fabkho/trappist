@@ -69,8 +69,6 @@ function toggle(key: string) {
 function save(): boolean {
   clear()
   if (props.kind === 'genres') {
-    // A profile never goes below one genre.
-    if (picked.value.length === 0) errors.genres = wizardCopy.weekendsGenre.genreMissing
     add(checkGenres(picked.value, other.value))
     if (any()) return false
     return take(wizard.submitEdit('weekends-genre', { genres: picked.value, genreOther: other.value }))

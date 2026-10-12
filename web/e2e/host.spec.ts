@@ -75,10 +75,8 @@ test.describe('the host herself', () => {
       'Als Gastgeberin bist du bei allen Volumes dabei.',
     )
     await expect(page.getByTestId('wizardWeekends.weekend')).toHaveCount(0)
-    // A genre is still asked of her.
-    await page.getByTestId('wizard.next').click()
-    await expect(page.getByTestId('wizardWeekends.genreError')).toHaveText('Bitte wähle mindestens ein Genre aus.')
-    await expect(page.getByTestId('wizardWeekends.weekendsError')).toHaveCount(0)
+    // Nothing on this step is asked of her: the genres are a bonus, like the Volumes she needs none of.
+    // She picks one anyway, and Profil bearbeiten shows it later.
     await page.getByTestId('wizardWeekends.genre.lyrik').click()
     await page.getByTestId('wizard.next').click()
 

@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { profileEditCopy as copy } from '~/copy/profileEdit'
-import { wizardCopy } from '~/copy/wizard'
 import { checkBooks } from '~/data/checks'
 import { BOOKS_MAX, TOP_BOOKS_MIN } from '~/data/profile'
 import { useWizardStore } from '~/stores/wizard'
 import BookRowsInput from '../wizard/BookRowsInput.vue'
 
 /**
- * Lieblingsbücher (three to ten), Nicht meins and SuB-Leichen (none to ten): one list in the wizard's list
- * editor (BookRowsInput: its rules, its book search, „Noch 2 Lieblingsbücher“), nothing re-implemented here.
- * Lieblingsbücher and Nicht meins are steps of their own; the SuB-Leichen are part of „Mehr über dich“ and go out
+ * Lieblingsbücher, Nicht meins and SuB-Leichen (none to ten each): one list in the wizard's list
+ * editor (BookRowsInput: its rules, its book search), nothing re-implemented here. Lieblingsbücher
+ * and Nicht meins are steps of their own; the SuB-Leichen are part of „Mehr über dich“ and go out
  * with the rest of it as it stands.
  */
 const props = defineProps<{ list: 'top' | 'hate' | 'sub' }>()
@@ -25,8 +24,6 @@ const min = props.list === 'top' ? TOP_BOOKS_MIN : 0
 
 function save(): boolean {
   clear()
-  const filled = rows.value.filter((row) => row.title.trim() !== '')
-  if (filled.length < min) errors.books = wizardCopy.books.topMissing(min - filled.length)
   add(checkBooks(rows.value))
   if (any()) return false
   return take(props.list === 'sub' ? wizard.submitEdit('more', { ...more, subBooks: rows.value }) : wizard.submitEdit(props.list, rows.value))

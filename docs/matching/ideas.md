@@ -79,7 +79,7 @@ switch). 4 and 7 are kinds of reasons inside 2. 5 and 6 are formats.
 
 ## 4. Cold start and sparse profiles
 
-- Required are only: name, birth date, city, ≥1 genre, ≥1 Top-3 book. A third of members skip
+- Required are only: name, birth date, city (genres and books are bonuses). A third of members skip
   „Mehr über dich“ (in the fake data: 14 of 50 have only the required fields).
 - The score treats an empty field as **unknown, not different**, and pulls sparse pairs towards the
   community average (a prior), so two half-empty profiles cannot top each other's list on one

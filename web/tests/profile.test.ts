@@ -231,9 +231,8 @@ describe('the profile wizard', () => {
     await profile.passStep('weekends-genre')
   })
 
-  it('refuses none, four, repeats and unknown genres, and keeps what was there', async () => {
+  it('refuses four, repeats and unknown genres, keeps what was there, and allows none', async () => {
     const count = { error: 'Bitte wähle ein bis drei Genres aus.', field: 'genres' }
-    expect(await profile.setGenres([])).toEqual(count)
     expect(await profile.setGenres(['lyrik', 'klassiker', 'romance', 'sachbuch'])).toEqual(count)
     expect(await profile.setGenres(['lyrik', 'lyrik'])).toEqual({
       error: 'Jedes Genre kannst du nur einmal wählen.',
@@ -244,15 +243,29 @@ describe('the profile wizard', () => {
       field: 'genres',
     })
     expect(await own(profile)).toMatchObject({ genres: ['krimi-thriller', 'sachbuch'] })
+    // A genre is a bonus: none is as good as none.
+    expect(await profile.setGenres([])).toEqual({ error: null, field: null })
+    expect(await own(profile)).toMatchObject({ genres: [] })
+    await profile.setGenres(['krimi-thriller', 'sachbuch'])
   })
 
-  it('will not complete without a favourite book, and says so', async () => {
-    expect(await profile.completeProfile()).toEqual({
+  it('completes with her name, her birthday and her city alone', async () => {
+    // A member of her own, with no genre, no book and no photo: the wizard may leave all of it.
+    const mina = await signUpMember('Mina Muster')
+    const hers = createProfile(mina.client)
+    expect(await hers.completeProfile()).toEqual({
       completedAt: null,
-      error: 'Für dein Profil fehlt noch: mindestens drei Lieblingsbücher.',
-      missing: ['top_books'],
+      error: 'Für dein Profil fehlt noch: Geburtsdatum und Wohnort.',
+      missing: ['birth_date', 'city'],
     })
-    expect(resumeStep(await own(profile))).toBe('top')
+    expect(await hers.saveAboutYou({ name: 'Mina Muster', birthDate: born34, city: FREIBURG })).toEqual({
+      error: null,
+      field: null,
+    })
+    const done = await hers.completeProfile()
+    expect(done.error).toBeNull()
+    expect(done.completedAt).toEqual(expect.any(String))
+    expect(resumeStep(await own(hers))).toBe('done')
   })
 
   it('saves a book list in order, leaving the empty fields out', async () => {
@@ -334,24 +347,17 @@ describe('the profile wizard', () => {
   })
 
   it('keeps a complete profile from being edited below the minimum', async () => {
-    expect(await profile.setBooks('top', [])).toEqual({
-      error: 'Mindestens drei Lieblingsbücher gehören zu deinem Profil.',
-      field: 'books',
-      books: null,
-    })
-    expect((await profile.setBooks('top', [{ title: 'A' }, { title: 'B' }])).error).toBe(
-      'Mindestens drei Lieblingsbücher gehören zu deinem Profil.',
-    )
     expect(await profile.setName('  ')).toEqual({
-      error: 'Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
+      error: 'Name, Geburtsdatum und Wohnort gehören zu deinem Profil und können nicht leer bleiben.',
       field: null,
     })
-    // An empty list is no way below the minimum either.
-    expect(await profile.setGenres([])).toEqual({
-      error: 'Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
-      field: null,
-    })
+    // Everything else is a bonus and may go, the genres and the books with it.
+    expect(await profile.setBooks('top', [])).toEqual({ error: null, field: null, books: [] })
+    expect(await profile.setGenres([])).toEqual({ error: null, field: null })
     expect(await profile.setGenres(['klassiker', 'romance'])).toEqual({ error: null, field: null })
+    expect(
+      (await profile.setBooks('top', [{ title: 'Emma' }, { title: 'Persuasion' }, { title: 'Mansfield Park' }])).error,
+    ).toBeNull()
   })
 
   it('leaves completing to the database: a member cannot write it herself', async () => {
@@ -370,8 +376,8 @@ describe('weekends from invite codes', () => {
     expect(p.weekends).toEqual([
       expect.objectContaining({ id: weekend, volume: expect.any(Number), startsOn: '2026-05-01', endsOn: '2026-05-03', location: 'Eifel' }),
     ])
-    // The weekends step asks nothing of her weekends: genres fill it.
-    expect(stepIsFilled('weekends-genre', { ...p, genres: [] })).toBe(false)
+    // The step asks nothing of her: the weekends come with the code and the genres are a bonus.
+    expect(stepIsFilled('weekends-genre', { ...p, genres: [] })).toBe(true)
     expect(stepIsFilled('weekends-genre', { ...p, genres: ['lyrik'] })).toBe(true)
   })
 })
