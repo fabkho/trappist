@@ -171,13 +171,14 @@ getMemberProfile(id): Promise<Loaded<MemberProfile>>  // rpc member_profile; MEM
   (`listActiveWeekends`), so a retired id just matches no chip. `avatarUrl` is versioned like
   `getOwnProfile`'s; null → `initialsAvatar(id, name)`. A member whose own profile is not complete
   gets `[]` — nobody, herself included (the map is locked for her anyway).
-- **Covers.** `Book` (`topBooks`, `hateBooks`, `more.subBooks`) has `cover`, `MoreAboutMe` has `screenCovers`
-  (one per `screens` title, same order): the **public URL of our stored copy** in the bucket `covers`
+- **Covers.** `Book` (`topBooks`, `hateBooks`, `more.subBooks`) has `cover`, and each `Screen` of `MoreAboutMe.screens`
+  (`{title, kind, tmdbId, year, cover}`, her Serien & Filme, `public.screens`): the **public URL of our stored copy** in the bucket `covers`
   (`coverPublicUrl`), or `null` where there is none yet (draw the cloth with `UiCover`). They are never an Apple,
   Open Library or Wikipedia URL, so a viewer's phone talks to Supabase only. Books are filled when a suggestion is
-  picked (`setBooks`), posters when `setMore` / `saveMore` saves her titles (the function looks each new title up
-  once, Apple TV then Wikipedia; a save waits at most ~15 s for it and never fails because of it); older rows by
-  the backfill (README, "Covers: backfill"). `member_profile` returns the paths, `getMemberProfile` and
+  picked (`setBooks`), posters when `setMore` / `saveMore` saves her list (`ScreenInput.posterSource`, the TMDB path of
+  the suggestion she picked: the function `screens` keeps the picture once, `set_screens` writes the list; a save
+  waits at most ~6 s per poster and never fails because of it); older rows by the backfills (README, "Covers:
+  backfill", "Serien & Filme (TMDB)"). `member_profile` returns the paths, `getMemberProfile` and
   `getOwnProfile` turn them into URLs.
 - **`MemberProfile`** `{ id, name, age, birthday, job, city, avatarUrl, weekendTitles, genres, genreOther, topBooks,
   hateBooks, bio, isHost, more, handles }`: what the sheet shows (spec 4.3). `birthday` is her birthday's day and

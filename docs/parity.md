@@ -347,7 +347,7 @@ aria-label „Geburtstag 12. März“ on the birthday part; day and month only, 
 words ("Über mich") in the serif italic; then the facts sheet (Liest, Trinkt, Hobbys, Volumes), **„Online“** (connected
 members only: below), **„Was euch verbindet“** (below), her books in three piles —
 "Lieblingsbücher", "SuB-Leichen" (with "Gekauft, aber noch nicht gelesen."; left out when empty), "Nicht meins" (left out when empty) — each the same row of covers, then "Serien &
-Filme" as posters; over it all the action footer. No "+" here. **Her external links (Goodreads, READO, StoryGraph, Instagram, TikTok) only
+Filme" as the same row, with their posters; over it all the action footer. No "+" here. **Her external links (Goodreads, READO, StoryGraph, Instagram, TikTok) only
 while the two are connected** (`member_handles`, an accepted connection and no block): for anybody else the rows are
 simply not there, the same as when she gave none. Never a phone number, e-mail or anything of her account:
 `getMemberProfile` does not return them. The ⋯ button in the head's top-right corner (`member.menu`, 44 pt, shown with
@@ -1053,7 +1053,10 @@ Content, in order (parts are left out when there is nothing in them):
   An incomplete profile's "+" (Lieblingsbücher only) leads to `/profil/bearbeiten?feld=top` (and so to the wizard). The covers are
   the database's: after a save the shelf shows the list as stored (`setBooks`/`saveMore` answer with it), a picked
   cover as soon as our server has kept it (until then the suggestion's cover where the palette had loaded it).
-- "Serien & Filme" (after the books): a shelf of posters (`coverMd`, the stored poster or the cloth), the title under each.
+- "Serien & Filme" (after the books): the same `ProfileShelf` as the books (`kind="screen"`: posters, no spine crease; up to ten,
+  scrolling sideways), the title under each; the section is left out when she has none. Her own profile ends it with a „+“
+  (`profile.addScreen`, „Serie oder Film ergänzen“) while there is room, leading to `/profil/bearbeiten?feld=screens`.
+  IDs `profile.screens` (the section), `profile.screensShelf`, `profile.screen` (each place: poster and title).
 - Konto (eyebrow, then one group of rows): "Bearbeiten" (pencil, chevron; complete members only) → `/profil/bearbeiten`;
   "Einstellungen" (gear, chevron) → `/profil/einstellungen`; "Papier-Theme" (drop, a switch row): on is Papier,
   Libellus' light room; off is Blau, Bookretreats' own colours and the default. The theme is a setting of this
@@ -1908,8 +1911,9 @@ the suggestions, free text only for "Andere") for a later matching by field; and
 Title "Mehr über dich", lead "Alles freiwillig. Was du hier erzählst, macht es leichter, ins Gespräch zu kommen."
 Primary "Fertig", tertiary "Überspringen".
 Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
-- "Top 3 Serien & Filme": three fields in one quiet box, the titles in the serif, placeholder "Serie oder Film",
-  ≤ 120 each (one list for both)
+- "Lieblings-Serien & Filme", hint „Such sie bei TMDB heraus: drei bis zehn, oder lass das Feld leer.“: none, or three to ten
+  (`ScreenRowsInput`, see "Serien & Filme (TMDB)" below). Nothing is open at the start, only „Serie oder Film
+  hinzufügen“.
 - "SuB-Leichen", hint "Bücher, die zu lange ungelesen rumliegen.": a list of up to ten books, exactly like Lieblingsbücher / Nicht meins (`BookRowsInput`, shared by every book list, with the book search,
   see "Buchsuche"; stored as `books` kind `sub`)
 - "Lesesprache": pills Deutsch · Englisch · Gemischt (`UiPill` `radio`), a radio group (`aria-checked`); a tap on
@@ -1956,7 +1960,8 @@ gemischt.". Completion refused → the database's sentence, e.g. "Für dein Prof
 mindestens drei Lieblingsbücher.", and one row per missing piece leading to its step ("Name ergänzen", "Geburtsdatum
 ergänzen", "Wohnort ergänzen", "Genres wählen", "Genre beschreiben", "Lieblingsbücher eintragen"; never a weekend,
 never anything of this step).
-IDs: `wizardMore.screen` (each title field), `wizardMore.screensError`, `wizardMore.sub.title`,
+IDs: `wizardMore.screen.title` (each place; with `.add`, `.remove`, `.kind`, `.need`, `.count`, `.full`, `.screensError`; the palette
+`wizardMore.screen.titleQuery|Suggestion|Typed|None|Palette`), `wizardMore.sub.title`,
 `wizardMore.sub.author`, `wizardMore.sub.booksError`, `wizardMore.language.<de|en|mixed>` (`aria-checked`),
 `wizardMore.drink.<key>` (`aria-pressed`), `wizardMore.drinksHint`, `wizardMore.drinkOther`,
 `wizardMore.drinkOtherError`, `wizardMore.emojis`, `wizardMore.emojisHint`, `wizardMore.emojisError`,
@@ -2011,7 +2016,7 @@ chevron):
   the row's end, nothing lit while she has none).
 - Bücher: Lieblingsbücher (heart) · Nicht meins (slash) · SuB-Leichen (stack): the first three covers (`xs`) and the
   count at the end, "Noch leer" without books.
-- Mehr über dich: Serien & Filme (eye; the first three posters, `kind="screen"`, and the count) · Drink der Wahl
+- Mehr über dich: Serien & Filme (eye; the first three posters from TMDB, `kind="screen"`, and the count) · Drink der Wahl
   (drop) · Hobbys (sun) · Lieblings-Emojis (heart; the emojis themselves).
 - Externe Links: Goodreads · READO · StoryGraph · Instagram · TikTok (each a `globe`; "@name", Goodreads her name from
   the link or "Profil", "Noch leer"). Footnote: "Sehen nur Mitglieder, mit denen du verbunden bist."
@@ -2028,7 +2033,8 @@ action); body = just that field, from what is stored now (or what she had entere
   plus "Andere" with her own word; a retired key she still has stays, chosen.
 - Lieblingsbücher (3–10), Nicht meins and SuB-Leichen (0–10): `BookRowsInput`, the list editor of the wizard (its book
   search palette, „Noch 2 Lieblingsbücher“, „Buch hinzufügen“, ✕); a hint line under the title.
-- Serien & Filme: three title fields in one quiet box (a poster search comes with a later package).
+- Serien & Filme: `ScreenRowsInput`, the book lists' editor for series and films (below), hint „Drei bis zehn Titel, mit Poster. Darf auch leer bleiben.“;
+  the sheet's ids are `profileEdit.sheet.screen.*`.
 - Volumes: read-only, her volumes as rows ("Volume 3 · Okt. 2026", never the title; host: one line "Als Gastgeberin bist du bei allen Volumes dabei."; none:
   "Noch kein Volume. Mit dem Code deines Volumes kommt es dazu."); the action says "Fertig".
 - Einladungscode einlösen: the serif question "Warst du noch bei einem anderen Volume? Mit seinem Code kommt es
@@ -2301,3 +2307,72 @@ looks like the earlier system more than like layout C:
     (`web/app/components/chat/ChatGifPicker.vue`). Layout C's search row is `query` 62 and its cover sizes are
     72/82/140: neither is a drop-in, so the sheet's geometry is the owner's call. `size.checkbox` (22) is read by
     the layout-C checkbox and the chat's icons — the value is right, only the name says `AppCheckbox`.
+
+
+## Serien & Filme (TMDB)  (r6-tmdb)
+
+Lieblings-Serien & Filme work like the books: the palette, the rows, the cover row. Source: **TMDB** (themoviedb.org), asked only by our
+Edge Function `screens` (no phone talks to TMDB). Files: `supabase/functions/screens/{index,tmdb}.ts`, `app/data/screenSearch.ts`,
+`components/wizard/{ScreenSearchPalette,ScreenRowsInput}.vue`, `components/profile-edit/EditSheetScreens.vue`,
+`components/profile/ProfileShelf.vue`.
+
+**Data.** `public.screens` (migration `20270312120000_screens_tmdb.sql`): per member a row per title in her order, none or three to ten:
+`title`, `kind` (`movie`|`tv`), `tmdb_id` (both null for a title typed as it is), `year`, `poster` (the path of our copy in the bucket
+`covers`, `screens/<hash>.jpg`), `tmdb_checked_at`. Written only through `set_screens(jsonb)` (no insert/update/delete grant): one or two
+titles raise `screens_min_three` unless the list is the one she already has (a list kept from before stays editable elsewhere), the same
+entry or title twice `screens_duplicate`, more than ten `screens_too_many`. A poster she has stays with its entry when the list goes in
+without one. Read: her own through `from('screens')` (embedded in the profile select), others through `member_profile().screens`
+`[{title, kind, tmdb_id, year, poster}]`; the export has `screens`, the Orga's `admin_member` has `screens` (no poster).
+Matching: a TMDB entry is the same title for two members by its id and kind, a typed one by its folded title; a typed title also meets a
+picked one of that folded title (`matching_sides`).
+
+**Expand, then contract.** `profiles.top_screens`, `screen_posters`, `screen_covers()`, the `screens` mode of the function `books` and
+`top_screens` / `top_screen_covers` in `member_profile`/`export_my_data` stay for the app a member still has cached after a deploy:
+`top_screens` mirrors the titles, and a write to it by that app turns into rows (`profiles_screens_from_legacy`, a title she has keeps its
+TMDB data), a poster stored by title reaches the plain titles' rows (`store_screen_poster`). A follow-up migration drops all of it once
+no cached app writes it (a release or two later): `profiles.top_screens` (+ its trigger and mirror), `screen_posters`, `screen_covers`,
+`screens_to_look_up`, `store_screen_poster`, the screens half of `covers_todo`, and the `screens` mode and `backfill`'s screens half in
+`books`.
+
+**Existing titles.** The migration backfills every `top_screens` title into a row without a TMDB entry (the posters already known by title
+come along). `supabase/scripts/backfill-screens.sh` then looks each one up once through the function (`{backfill}`, operator only): the
+first TMDB hit whose title (or original title) is the same on the folded text, and the year if the title ends in „(2005)“, gives the row
+its entry, kind, year, TMDB's title and poster; what matches nothing stays as typed.
+
+**The function** (`POST` unless noted; signed in, a profile, not banned; JWT checked by the gateway):
+- `{q}` → `{items: [{tmdb_id, kind, title, year, poster}]}`, at most 8, TMDB's `/search/multi` order (movies and series, no people),
+  `language=de-DE`, `en-US` when German has nothing; `poster` is TMDB's path. Failure → `{items: []}`.
+- `GET ?poster=/x.jpg&size=w92|w154|w342` → the picture's bytes, from `image.tmdb.org` only.
+- `{store: "/x.jpg"}` → `{poster: "screens/<hash>.jpg"}` (null when it could not be kept): the `w342` copy in the bucket, named after TMDB's
+  path, so one picture is one file.
+- `{backfill: {limit, offset}}` and `{refresh: {limit}}`: the service role only (the bearer or `apikey` header must be the service key).
+Secret `TMDB_TOKEN` (v4 Read Access Token; set on production, locally in the functions' secrets file; never in the app). Env for the tests:
+`TMDB_BASE`, `TMDB_IMAGE_BASE`, `TMDB_ANSWER_MS`.
+
+**TMDB's terms** (themoviedb.org/api-terms-of-use, read 2026-10-12): (3) the TMDB logo, less prominent than ours, and the notice „This
+[application] uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.“ prominently in the app:
+Einstellungen → „Über die App“ (`settings.about`, `settings.tmdb`, `settings.tmdbNotice`) and the Impressum; the owner's older wording
+„uses the TMDB API but is not endorsed or certified by TMDB“ was replaced by the one the terms give now. (1.C) **no cache of TMDB data older
+than six months**: `screens.tmdb_checked_at` carries the date of every TMDB row, `set_screens` keeps it for an entry she keeps and starts it
+for a new pick, and the function's `{refresh}` (`supabase/scripts/backfill-screens.sh refresh`) asks TMDB again for what is 150 days old
+(title, year, poster) and turns an entry TMDB no longer has into a typed title. **It has to be run at least every five months**; nothing
+schedules it yet (a monthly job is the next step: open point for the owner). (2) no commercial use without TMDB's agreement: the app is
+free for the retreat's guests, TMDB decides.
+
+**The editor** (`ScreenRowsInput`, as `BookRowsInput` for books; `ScreenSearchPalette` as `BookSearchPalette`, no streaming): each entry is
+a quiet box with its poster (`UiCover kind="screen"`, `xs`), the title in the serif and, under it, „Serie · 2016“ / „Film · 2021“ (mono;
+`.kind`); nothing is typed in the box, a tap opens the palette: the answers stack above the query (the nearest first: „… so eintragen“, then
+TMDB's best hit, …, at the far end „Nichts dabei? Dann trag den Titel einfach so ein.“), each row the poster (`sm`), the serif title,
+„Serie/Film · Jahr“ in mono and a round „+“; Return without a chosen answer takes the title as typed (no TMDB entry, no poster).
+The section starts with no place: „Serie oder Film hinzufügen“ (`.add`) opens one place and its search (a place whose search she closes again
+is none); ✕ (`.remove`) takes one out; the count „3 von 10“ (`.count`); one or two entries say „Noch 1 Titel bis drei“ (`.need`) and Sichern /
+Weiter refuse with „Trag mindestens drei Serien oder Filme ein – oder lass das Feld leer.“ (`.screensError`); a full list says „Zehn Titel sind
+genug, mehr passen nicht in diese Liste.“ (`.full`). Errors: `screens_duplicate` „Jede Serie und jeden Film kannst du nur einmal wählen.“,
+`screens_too_many` „Höchstens zehn Serien und Filme.“, `screens_title_len` „Jeder Titel darf höchstens 120 Zeichen lang sein.“.
+Saving a picked entry first has our server keep its poster (`{store}`, ≤ 6 s, never blocks the save), then `set_screens`; the save answers with the
+list as stored (posters' URLs), so the profile shows what the database holds. A draft kept from before holds the titles as text and reads back as
+typed rows. Only checked where she edits the list (`checkScreens(rows, kept)`): every other sheet of „Mehr über dich“ leaves a legacy list of one
+or two alone.
+Taken over from Libellus' search palette (via the book search): the card above the keyboard, the veil, the query row, the options order, the waiting
+rows, the swipe down; deviation: Libellus has no series search, so the row shows the poster and Film/Serie · year where its book row shows the cover,
+author and year.

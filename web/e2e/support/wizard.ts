@@ -104,6 +104,15 @@ export async function avatarObject(
 
 // ---------------------------------------------------------------- weekends
 
+/** Her Serien & Filme as the database holds them, in her order. */
+export async function screensOf(email: string): Promise<{ title: string; kind: string | null; tmdb_id: number | null; year: number | null }[]> {
+  return sql(
+    `select s.title, s.kind, s.tmdb_id, s.year::int as year from public.screens s
+      where s.profile_id = (select id from auth.users where email = $1) order by s.position`,
+    [email],
+  )
+}
+
 /** Takes her favourite books away behind her back, so completing finds one missing. */
 export async function dropTopBooks(email: string): Promise<void> {
   await sql(
