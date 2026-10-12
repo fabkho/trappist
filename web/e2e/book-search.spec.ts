@@ -172,8 +172,7 @@ test('Profil bearbeiten and Mein Profil: the same search in the Lieblingsbücher
       { title: 'Arcane', kind: 'tv', tmdb_id: 94605 },
     ])
   expect(screens.queries).toEqual(['Fleab', 'Dune', 'Arca'])
-  // The second save sends the two she kept again, with their posters, and the new one.
-  expect(screens.kept).toEqual([FLEABAG.poster, DUNE.poster, FLEABAG.poster, DUNE.poster, '/arcane0stub.jpg'])
+  expect(screens.kept).toEqual([FLEABAG.poster, DUNE.poster, '/arcane0stub.jpg'])
   await page.getByTestId('profileEdit.back').click()
   await expect(page).toHaveURL(/\/profil$/)
   await expect(page.getByTestId('profile.screen')).toContainText(['Fleabag', 'Dune', 'Arcane'])
