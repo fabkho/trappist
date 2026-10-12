@@ -9,8 +9,14 @@ import { useWizardStore, type City } from '~/stores/wizard'
  * never a GPS fix, and only a picked result counts (`v-model` is the picked place, null while she types).
  * The results are tapped, not dragged: `data-no-swipe` keeps a sheet's swipe-down from taking the tap.
  * `error` is the sentence under the field; `edit` says she changed what it was about, so the page can drop it.
+ *
+ * The keyboard (r8): the answers open straight under the field and the field scrolls to the top of what it
+ * sits in, so the first rows are the ones in view. A sheet (UiSheet) keeps the bottom of its body clear of
+ * iOS 26's form accessory bar by itself; on a page (`room`: the wizard) the field adds that room under
+ * itself while it has the keyboard — what the keyboard covers and the accessory bar after it — so the page
+ * can scroll the field up that far, and the top bar's buttons do not cover its label.
  */
-defineProps<{ error?: string }>()
+const props = defineProps<{ error?: string; room?: boolean }>()
 const emit = defineEmits<{ edit: [] }>()
 const picked = defineModel<Place | null>({ required: true })
 
@@ -30,6 +36,10 @@ let controller: AbortController | null = null
 // Geoapify answers in tens of milliseconds; a short pause still spares a request per letter.
 const DEBOUNCE_MS = 150
 const cityField = useTemplateRef<HTMLElement>('cityField')
+
+const focused = ref(false)
+const { inset: keyboard } = useKeyboardViewport(() => Boolean(props.room) && focused.value)
+const keyboardRoom = computed(() => (keyboard.value > 0 ? `calc(${keyboard.value}px + var(--size-keyboard-accessory))` : undefined))
 
 function onQuery() {
   // Typing over a picked city un-picks it: what is in the field is a search now.
@@ -96,19 +106,31 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-// Options are picked with mousedown prevented, so a blur means she left the field.
+// Options are picked with mousedown prevented, so a blur means she left the field. The list goes a
+// moment later: in a sheet it is most of the sheet's height, and a sheet that shrinks between the
+// finger going down and coming up (on Abbrechen or Sichern, which sit at its top) loses that tap.
+const LEAVE_MS = 200
+let leaving: ReturnType<typeof setTimeout> | undefined
 function onBlur() {
-  listOpen.value = false
+  focused.value = false
+  clearTimeout(leaving)
+  leaving = setTimeout(() => (listOpen.value = false), LEAVE_MS)
+}
+function onFocus() {
+  focused.value = true
+  clearTimeout(leaving)
+  listOpen.value = results.value.length > 0
 }
 
 onBeforeUnmount(() => {
   clearTimeout(timer)
+  clearTimeout(leaving)
   controller?.abort()
 })
 </script>
 
 <template>
-  <div ref="cityField" class="flex scroll-mt-md flex-col gap-xs">
+  <div ref="cityField" class="city-field flex scroll-mt-md flex-col gap-xs" :class="room && 'room'">
     <label for="wizard-city" class="text-footnote text-ink-faint">{{ copy.about.cityLabel }}</label>
 
     <div class="relative">
@@ -137,7 +159,7 @@ onBeforeUnmount(() => {
         @input="onQuery"
         @keydown="onKeydown"
         @blur="onBlur"
-        @focus="listOpen = results.length > 0"
+        @focus="onFocus"
       />
     </div>
 
@@ -222,10 +244,17 @@ onBeforeUnmount(() => {
     <p v-else id="wizard-city-hint" class="text-footnote text-ink-faint">
       {{ copy.about.cityHint }}
     </p>
+    <!-- Room for the page to scroll the field up (`room`). -->
+    <div v-if="keyboardRoom" :style="{ height: keyboardRoom }" aria-hidden="true" data-testid="wizardAbout.keyboardRoom" />
   </div>
 </template>
 
 <style scoped>
+/* On a page the top bar's buttons float over the first inch: the label stops under them. */
+.city-field.room {
+  scroll-margin-top: calc(var(--bar-top) + var(--size-touch) + var(--spacing-md));
+}
+
 /* The rows' hairline divider, inset under the text (UiRow's). */
 .city-row + .city-row::before {
   position: absolute;

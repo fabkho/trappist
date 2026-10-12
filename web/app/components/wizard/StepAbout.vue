@@ -131,7 +131,7 @@ defineExpose<StepHandle & { check: () => boolean }>({ save, check })
       data-testid="wizardAbout.birthDate"
     />
 
-    <CityField v-model="picked" :error="errors.city" @edit="delete errors.city" />
+    <CityField v-model="picked" room :error="errors.city" @edit="delete errors.city" />
   </div>
 </template>
 
