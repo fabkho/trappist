@@ -18,8 +18,10 @@ under it.
 In the app (the rules: docs/DESIGN.md §6, Brand):
 
 - `web/public/`: the icons generated from the master by `app-icons.mjs` (below): `icon-192.png` and
-  `icon-512.png` (manifest, `any`, the motif a little larger), `icon-maskable-512.png` (manifest,
-  `maskable`, the master as is), `apple-touch-icon.png` (180, opaque), `favicon.ico` (16/32/48),
+  `icon-512.png` (manifest, `any`, the motif a little larger, on **transparent**: Chrome builds
+  the Android splash from the largest `any` icon on `background_color`, a ground of its own would show as a
+  square), `icon-maskable-512.png` (manifest, `maskable`, the master with its ground), `apple-touch-icon.png`
+  (180, opaque), `favicon.ico` (16/32/48, opaque so the navy B has contrast on a dark tab bar),
   `favicon-32.png`, `favicon.svg`, and `badge-96.png` (the push badge, the B and its bow in white on
   transparent).
 - `web/app/assets/brand/wordmark.svg`: the word "Bookretreats" of the wordmark, for the way in (sign-in,
@@ -135,6 +137,13 @@ node og/build.mjs                   # web/public/og.png
 ```
 
 `compare.html?mock=app` shows the generated PNGs on the home-screen mockups.
+
+**Optical centring.** The master centres the B and its bow by their box, but the bow hangs on the B's top left
+corner and the B's weight sits right and low, so the mark read as pushed to the right. Every generated icon
+shifts the motif so the ink's alpha-weighted centroid lands on the centre (`OPTICAL_MIX = 1` in
+`app-icons.mjs`: −22 / +4.8 px of 1024; the maskable's reach stays at 339 of 409.6 px, inside the safe zone).
+`node ../docs/brand/icon-centering.mjs <out.png> 0.5 1` renders candidates (launcher circle, iOS square, Android
+splash light and dark) for a new choice. The master SVG itself stays as it is.
 
 The outlined text (the wordmark, the monogram B, "with Nina") comes from `src/text-paths.json`. Only when a
 text changes does it need regenerating, with fontkit, which the app does not depend on:
