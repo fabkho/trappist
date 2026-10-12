@@ -136,7 +136,7 @@ select throws_ok(
   format($$ update public.profiles set birth_date = %L where id = auth.uid() $$, (:'today'::date + 1)),
   'birth_date_out_of_range', 'a date still to come is no age');
 
--- genres: none to three distinct keys from the list
+-- genres: any number of distinct keys from the list (no maximum since 20270316120000)
 select lives_ok(
   $$ update public.profiles set genres = '{}' where id = auth.uid() $$,
   'no genres at all is fine: they are a bonus');
@@ -146,9 +146,9 @@ select lives_ok(
 select lives_ok(
   $$ update public.profiles set genres = array['lyrik', 'klassiker', 'romance'] where id = auth.uid() $$,
   'three are fine');
-select throws_ok(
+select lives_ok(
   $$ update public.profiles set genres = array['lyrik', 'klassiker', 'romance', 'sachbuch'] where id = auth.uid() $$,
-  '23514', null, 'a fourth is refused');
+  'and a fourth: there is no maximum');
 select throws_ok(
   $$ update public.profiles set genres = array['lyrik', 'lyrik'] where id = auth.uid() $$,
   '23514', null, 'the same genre twice is refused');

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createProfile } from '@/data/profile'
 import { useProfileStore } from '@/stores/profile'
 import { useWizardStore } from '@/stores/wizard'
-import { completeMember, signUpMember, type Member } from './support/member'
+import { completeMember, FIXTURE_BIRTH_DATE, FREIBURG, signUpMember, type Member } from './support/member'
 import { closeApp, launchApp, newDevice } from './support/nuxt'
 import { sleep, sql } from './support/stack'
 
@@ -176,5 +176,42 @@ describe('a book added on Mein Profil', () => {
       bookie: null,
       tiktok: 'nora.liest',
     })
+  })
+})
+
+describe('the profile exists after Über dich', () => {
+  afterEach(() => closeApp())
+
+  it('completes when she leaves the first step, and the bonus steps after it end without completing again', async () => {
+    const mia = await signUpMember('Mia Anfang')
+    const { profileStore, wizard } = await storesFor(mia)
+    expect(profileStore.isComplete).toBe(false)
+
+    // „Über dich“ is all the database asks for: leaving it creates the profile, the next step is the photo's.
+    wizard.submit('about', { name: 'Mia Anfang', birthDate: FIXTURE_BIRTH_DATE, job: '', city: FREIBURG })
+    wizard.pass('about')
+    expect(await wizard.finish('photo')).toEqual({ next: 'photo' })
+    expect(profileStore.isComplete).toBe(true)
+    expect(wizard.completion).toBeNull()
+
+    // A bonus step of the complete profile is queued like any, and leaving the last one only empties the queue.
+    wizard.submit('weekends-genre', { genres: ['lyrik', 'klassiker', 'romance', 'sachbuch', 'fantasy-sf'], genreOther: '' })
+    wizard.pass('weekends-genre')
+    wizard.skip('top')
+    wizard.pass('more')
+    expect(await wizard.finish('done')).toEqual({ next: 'done' })
+    expect(profileStore.profile!.genres).toEqual(['lyrik', 'klassiker', 'romance', 'sachbuch', 'fantasy-sf'])
+    expect(profileStore.profile!.wizardStep).toBe('more')
+    expect(profileStore.profile!.topBooks).toEqual([])
+  })
+
+  it('refuses to create the profile without a birthday, and names it', async () => {
+    const nia = await signUpMember('Nia Lücke')
+    const { profileStore, wizard } = await storesFor(nia)
+    wizard.pass('about')
+    const result = await wizard.finish('photo')
+    expect(result).toEqual({ error: expect.stringContaining('Geburtsdatum') })
+    expect(profileStore.isComplete).toBe(false)
+    expect(wizard.completion?.missing).toEqual(expect.arrayContaining(['birth_date', 'city']))
   })
 })

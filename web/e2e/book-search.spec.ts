@@ -148,15 +148,19 @@ test('Profil bearbeiten and Mein Profil: the same search in the Lieblingsbücher
   await expect(page.getByTestId('profile.addSub')).toBeVisible()
 
   // Lieblings-Serien & Filme: the same search with TMDB behind it, in Profil bearbeiten. Nothing is there yet
-  // (the section is optional); one or two titles are not enough, three are, and they show on Mein Profil as the
-  // same row of covers.
+  // (the section is optional); two titles are a list (no minimum), a third joins later, and they show on
+  // Mein Profil as the same row of covers.
   await page.goto('/profil/bearbeiten')
   await page.getByTestId('profileEdit.screens').click()
   await pickScreen(page, 'profileEdit.sheet.screen.title', 'Fleab')
   await pickScreen(page, 'profileEdit.sheet.screen.title', 'Dune')
-  await expect(page.getByTestId('profileEdit.sheet.screen.need')).toHaveText('Noch 1 Titel bis drei')
+  await expect(page.getByTestId('profileEdit.sheet.screen.need')).toHaveCount(0)
   await page.getByTestId('profileEdit.sheet.action').click()
-  await expect(page.getByTestId('profileEdit.sheet.screen.screensError')).toHaveText('Trag mindestens drei Serien oder Filme ein – oder lass das Feld leer.')
+  await expect(page.getByTestId('profileEdit.sheet')).toBeHidden()
+  await expect
+    .poll(() => sql<{ title: string }>('select title from public.screens where profile_id = $1 order by position', [member.id]))
+    .toEqual([{ title: 'Fleabag' }, { title: 'Dune' }])
+  await page.getByTestId('profileEdit.screens').click()
   await pickScreen(page, 'profileEdit.sheet.screen.title', 'Arca')
   await page.getByTestId('profileEdit.sheet.action').click()
   await expect(page.getByTestId('profileEdit.sheet')).toBeHidden()

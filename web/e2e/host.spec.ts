@@ -69,15 +69,10 @@ test.describe('the host herself', () => {
     await step(page, 'photo')
     await page.getByTestId('wizard.tertiary').click()
 
-    // Wochenenden und Genres: one line instead of the picker; genres as for everyone.
+    // Genres: no Volumes on this step for anyone (her line is on her profile). Nothing is asked of her:
+    // the genres are a bonus. She picks one anyway, and Profil bearbeiten shows it later.
     await step(page, 'weekends-genre')
-    await expect(page.getByTestId('wizardWeekends.host')).toHaveText(
-      'Als Gastgeberin bist du bei allen Volumes dabei.',
-    )
-    await expect(page.getByTestId('wizardWeekends.weekend')).toHaveCount(0)
-    // Nothing on this step is asked of her: the genres are a bonus, like the Volumes she needs none of.
-    // She picks one anyway, and Profil bearbeiten shows it later.
-    await page.getByTestId('wizardWeekends.genre.lyrik').click()
+    await page.getByTestId('wizardGenres.genre.lyrik').click()
     await page.getByTestId('wizard.next').click()
 
     await step(page, 'top')

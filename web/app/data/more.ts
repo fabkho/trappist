@@ -22,10 +22,9 @@ export type Drink = string
 export type Hobby = string
 
 /**
- * Lieblings-Serien & Filme: none, or three to ten (`public.screens`, set_screens()), each one a TMDB entry she
+ * Lieblings-Serien & Filme: none to ten (`public.screens`, set_screens()), each one a TMDB entry she
  * picked in the search or a title typed as it is.
  */
-export const SCREENS_MIN = 3
 export const SCREENS_MAX = 10
 export const SCREEN_TITLE_MAX = 120
 /** Her own word for "Andere" (drink, hobby). */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { missingParts } from '@/components/shell/missing'
+import { missingParts, profileGaps } from '@/components/shell/missing'
+import { WIZARD_FORM_STEPS, WIZARD_OPTIONAL_STEPS } from '@/composables/useWizardStep'
 import { shell } from '@/copy/shell'
 import { initialsAvatar } from '@/data/initialsAvatar'
 import {
@@ -114,6 +115,43 @@ describe('weekends are not hers to fill', () => {
   })
 })
 
+describe('what a complete profile still lacks (Profil vervollständigen)', () => {
+  const whole = {
+    ...blank,
+    ...about,
+    genres: ['lyrik'],
+    ...top,
+    bio: 'Ich lese langsam.',
+    avatarUrl: 'https://example.test/a.jpg',
+  } as unknown as OwnProfile
+
+  it('names photo, genres, Lieblingsbücher and Über mich, in the order of the wizard', () => {
+    const none = { ...whole, avatarUrl: null, genres: [], topBooks: [], bio: null } as OwnProfile
+    expect(profileGaps(none).map((gap) => [gap.key, gap.step])).toEqual([
+      ['photo', 'photo'],
+      ['genres', 'weekends-genre'],
+      ['top', 'top'],
+      ['bio', 'bio'],
+    ])
+    expect(profileGaps({ ...whole, avatarUrl: null, topBooks: [] })).toMatchObject([{ key: 'photo' }, { key: 'top' }])
+  })
+
+  it('is empty once all four are there, and a blank bio counts as none', () => {
+    expect(profileGaps(whole)).toEqual([])
+    expect(profileGaps({ ...whole, bio: '   ' })).toMatchObject([{ key: 'bio', step: 'bio' }])
+    expect(profileGaps(null)).toEqual([])
+  })
+
+  it('says it in one calm sentence, singular and plural', () => {
+    expect(shell.profile.complete.missing(['Foto'])).toBe('Foto fehlt noch.')
+    expect(shell.profile.complete.missing(['Foto', 'Lieblingsbücher'])).toBe('Foto und Lieblingsbücher fehlen noch.')
+  })
+
+  it('never asks for what the database requires: only Über dich is no bonus', () => {
+    expect([...WIZARD_FORM_STEPS].filter((step) => !WIZARD_OPTIONAL_STEPS.has(step))).toEqual(['about'])
+  })
+})
+
 describe('age', () => {
   // Instants, not local times: the day is the German one (Europe/Berlin), whatever zone the runner is in.
   it('is exact (spec 9): completed years, turning on her birthday', () => {
@@ -183,7 +221,7 @@ describe('the German for every refusal', () => {
     ['new row for relation "profiles" violates check constraint "profiles_name_len"', 'Dein Name braucht 2 bis 40 Zeichen.', 'name'],
     ['location_outside_germany', 'Bitte wähle einen Ort in Deutschland.', 'city'],
     ['violates check constraint "profiles_location_complete"', 'Bitte wähle deinen Ort aus der Liste.', 'city'],
-    ['violates check constraint "profiles_genres_count"', 'Bitte wähle ein bis drei Genres aus.', 'genres'],
+    ['violates check constraint "profiles_genres_count"', 'Bitte wähle Genres aus der Liste.', 'genres'],
     ['violates check constraint "profiles_genres_known"', 'Bitte wähle Genres aus der Liste.', 'genres'],
     ['violates check constraint "profiles_genres_distinct"', 'Jedes Genre kannst du nur einmal wählen.', 'genres'],
     ['violates check constraint "profiles_genre_other_required"', 'Bitte schreib dazu, welches Genre du meinst.', 'genreOther'],

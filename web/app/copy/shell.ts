@@ -69,6 +69,17 @@ export const shell = {
       title: 'Dein Profil ist noch nicht fertig',
       text: 'Karte und Friends öffnen sich, sobald du es abgeschlossen hast.',
     },
+    /**
+     * „Profil vervollständigen“: the calm card on her own profile while a photo, her genres, her
+     * Lieblingsbücher or her words are missing (components/shell/missing.ts). The button resumes the wizard.
+     */
+    complete: {
+      title: 'Profil vervollständigen',
+      /** „Foto und Lieblingsbücher fehlen noch“ (singular: „Foto fehlt noch“). */
+      missing: (labels: string[]) => `${listGerman(labels)} ${labels.length === 1 ? 'fehlt' : 'fehlen'} noch.`,
+      action: 'Weitermachen',
+      gaps: { photo: 'Foto', genres: 'Genres', top: 'Lieblingsbücher', bio: 'Über mich' },
+    },
     /** An edit the database refused after she had left the form: the banner leads back to it. */
     refusedDismiss: 'Ausblenden',
     /** The facts sheet of a profile (layout C): a mono label beside each value. */

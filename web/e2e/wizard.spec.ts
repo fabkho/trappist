@@ -8,7 +8,6 @@ import {
   profileOf,
   signUpThroughScreens,
   stubGeoapify,
-  dropTopBooks,
   screensOf,
   enterBook,
   enterBooks,
@@ -24,8 +23,9 @@ import { ARCANE, FLEABAG, pickScreen, stubScreens, typeScreen } from './support/
  * profile. The city search is answered locally (`stubGeoapify`); everything
  * else is the database's word. Saving happens behind her back (the save queue);
  * wizard-optimistic.spec.ts looks at that on its own. Two journeys: walk every step,
- * and resume after step 3. What an empty step says and the minimums of a complete
- * profile are rules (tests/profile-rules.test.ts, tests/profile.test.ts).
+ * and skip every step but „Über dich“, then finish the profile from the card on Mein Profil.
+ * What an empty step says and the minimums of a complete profile are rules
+ * (tests/profile-rules.test.ts, tests/profile.test.ts).
  */
 
 /** On `name`, and its form is in (the slide-through has finished), so taps reach it. */
@@ -53,6 +53,15 @@ async function fillAbout(page: Page) {
   await expect(page.getByTestId('wizardAbout.city')).toHaveValue('Freiburg im Breisgau')
 }
 
+/** A square picture picked, cropped and confirmed on the photo step. */
+async function pickPhoto(page: Page) {
+  await page.getByTestId('wizardPhoto.file').setInputFiles(landscapePng())
+  await expect(page.getByTestId('wizardCrop.dialog')).toBeVisible()
+  await page.getByTestId('wizardCrop.confirm').click()
+  await expect(page.getByTestId('wizardCrop.dialog')).toHaveCount(0)
+  await expect(page.getByTestId('wizardPhoto.photo')).toBeVisible()
+}
+
 test('a new member walks every step and her profile is complete', async ({ page }) => {
   const geoapify = await stubGeoapify(page)
   const screens = await stubScreens(page)
@@ -73,7 +82,15 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByText(`Damit bist du ${age}.`)).toBeVisible()
   expect(geoapify.at(-1)).toBe('Freib')
   await expect(page.getByTestId('wizardAbout.cityResult')).toHaveCount(0)
+  await expect(page.getByTestId('wizard.tertiary')).toHaveCount(0)
   await page.getByTestId('wizard.next').click()
+
+  // 2 Foto: the profile exists already (name, birthday and city are all it asks for); from here on
+  // everything is a bonus, with nothing to go back to.
+  await step(page, 'photo')
+  expect((await profileOf(email)).completed_at).not.toBeNull()
+  await expect(page.getByTestId('wizard.back')).toHaveCount(0)
+  await expect(page.getByTestId('wizard.tertiary')).toHaveText('Überspringen')
 
   // 2 Foto: the initials stand in until a picture is picked, cropped and saved.
   await step(page, 'photo')
@@ -100,40 +117,33 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('wizard.next')).toHaveText('Weiter')
   await page.getByTestId('wizard.next').click()
 
-  // 3 Volumes & Genres: three of them, one of her own, and a fourth tap that only says the limit.
+  // 3 Genres: no Volumes here (hers come with her invite code and stand on her profile), and no limit:
+  // any number of them, skipped if she likes.
   await step(page, 'weekends-genre')
-  // Her weekend, read-only: from her invite code, nothing to tap.
-  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveText([`Volume ${weekend.volume} · Mai 2026`])
-  await expect(page.getByTestId('wizardWeekends.weekend').locator('button')).toHaveCount(0)
-  await expect(page.getByTestId('wizardWeekends.source')).toHaveText(
-    'Über deinen Einladungscode. Fehlt eins, trägt die Orga es nach.',
-  )
-  await expect(page.getByTestId('wizardWeekends.genreHint')).toHaveText('Bis zu drei')
-  await page.getByTestId('wizardWeekends.genre.klassiker').click()
-  await page.getByTestId('wizardWeekends.genre.andere').click()
-  await expect(page.getByTestId('wizardWeekends.other')).toBeFocused()
-  await page.getByTestId('wizardWeekends.other').fill('Graphic Novels')
-  await page.getByTestId('wizardWeekends.genre.lyrik').click()
-  const fourth = page.getByTestId('wizardWeekends.genre.romance')
-  await fourth.click()
-  await expect(fourth).toHaveAttribute('aria-pressed', 'false')
-  await expect(page.getByTestId('wizardWeekends.genreHint')).toHaveText('Höchstens drei Genres.')
-  await expect(page.getByTestId('wizardWeekends.genreError')).toHaveCount(0)
-  await expect(
-    page.locator('[data-testid^="wizardWeekends.genre."][aria-pressed="true"]'),
-  ).toHaveCount(3)
-  // Letting one go takes the hint back and makes room.
-  await page.getByTestId('wizardWeekends.genre.lyrik').click()
-  await expect(page.getByTestId('wizardWeekends.genreHint')).toHaveText('Bis zu drei')
+  await expect(page.getByTestId('wizard.title')).toHaveText('Deine Genres')
+  await expect(page.getByTestId('wizard.tertiary')).toHaveText('Überspringen')
+  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveCount(0)
+  await expect(page.getByTestId('wizardGenres.genreHint')).toHaveText('So viele, wie du magst')
+  await page.getByTestId('wizardGenres.genre.klassiker').click()
+  await page.getByTestId('wizardGenres.genre.andere').click()
+  await expect(page.getByTestId('wizardGenres.other')).toBeFocused()
+  await page.getByTestId('wizardGenres.other').fill('Graphic Novels')
+  await page.getByTestId('wizardGenres.genre.lyrik').click()
+  const fourth = page.getByTestId('wizardGenres.genre.romance')
   await fourth.click()
   await expect(fourth).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('wizardGenres.genreError')).toHaveCount(0)
+  await expect(
+    page.locator('[data-testid^="wizardGenres.genre."][aria-pressed="true"]'),
+  ).toHaveCount(4)
+  // Letting one go is as easy.
   await fourth.click()
   await expect(fourth).toHaveAttribute('aria-pressed', 'false')
-  await page.getByTestId('wizardWeekends.genre.lyrik').click()
   await page.getByTestId('wizard.next').click()
 
   // 4 Lieblingsbücher: three places, and none of them is asked for (the hint counts the empties).
   await step(page, 'top')
+  await expect(page.getByTestId('wizard.tertiary')).toHaveText('Überspringen')
   await enterBook(page, 'wizardTop.title', 0, 'Die Unendlichkeit in einer Stunde')
   await enterBook(page, 'wizardTop.title', 1, 'Die Wand')
   await expect(page.getByTestId('wizardTop.need')).toHaveText('Noch 1 Lieblingsbuch')
@@ -300,9 +310,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('profile.goodreads')).toHaveCount(0)
 })
 
-test('leaving after step 3 resumes on step 4, and emptied favourites do not stop her', async ({
-  page,
-}) => {
+test('every step but Über dich can be skipped, and Profil vervollständigen resumes the wizard', async ({ page }) => {
   await stubGeoapify(page)
   // Signed up with a code of the Orga's: no weekend, and none needed.
   const email = await signUpThroughScreens(page, 'e2e-resume')
@@ -312,55 +320,61 @@ test('leaving after step 3 resumes on step 4, and emptied favourites do not stop
   await fillAbout(page)
   await page.getByTestId('wizard.next').click()
 
-  // The photo is skipped, which counts as passing it.
+  // The profile exists after Über dich: the gate is open before the next step is answered.
   await step(page, 'photo')
-  await page.getByTestId('wizard.tertiary').click()
+  expect((await profileOf(email)).completed_at).not.toBeNull()
+  await page.goto('/karte')
+  await expect(page.getByTestId('locked.karte')).toHaveCount(0)
+  await page.goto('/profil/assistent/photo')
+  await step(page, 'photo')
 
-  await step(page, 'weekends-genre')
-  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveCount(0)
-  await expect(page.getByTestId('wizardWeekends.none')).toHaveText(
-    'Noch kein Volume. Später kannst du im Profil den Code deines Volumes einlösen, oder die Orga trägt es für dich ein.',
+  // Every other step is skipped, the way through to the end.
+  for (const name of ['photo', 'weekends-genre', 'top', 'hate', 'bio', 'more']) {
+    await step(page, name)
+    await expect(page.getByTestId('wizard.tertiary')).toHaveText('Überspringen')
+    await page.getByTestId('wizard.tertiary').click()
+  }
+  await step(page, 'done')
+  const skipped = await profileOf(email)
+  expect(skipped).toMatchObject({ wizard_step: 'more', genres: null, avatar_path: null, bio: null })
+  expect(await booksOf(email, 'top')).toEqual([])
+
+  // Mein Profil asks for what she skipped, calmly, in the order of the wizard.
+  await page.getByTestId('wizardDone.toMap').click()
+  await expect(page).toHaveURL(/\/karte$/)
+  await page.getByTestId('tabs.profil').click()
+  await expect(page.getByTestId('profile.completion')).toBeVisible()
+  await expect(page.getByTestId('profile.completionMissing')).toHaveText(
+    'Foto, Genres, Lieblingsbücher und Über mich fehlen noch.',
   )
-  await page.getByTestId('wizardWeekends.genre.klassiker').click()
+
+  // It leads into the wizard at the first of them, with nothing to go back to.
+  await page.getByTestId('profile.completionAction').click()
+  await step(page, 'photo')
+  await expect(page.getByTestId('wizard.back')).toHaveCount(0)
+  await pickPhoto(page)
+  await page.getByTestId('wizard.next').click()
+  await step(page, 'weekends-genre')
+  await page.getByTestId('wizardGenres.genre.klassiker').click()
   await page.getByTestId('wizard.next').click()
   await step(page, 'top')
-
-  // She leaves, the app is relaunched, she comes back by the gate's address.
-  await page.goto('/')
-  await page.reload()
-  await page.goto('/profil/assistent')
-  await step(page, 'top')
-  await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 4 von 7')
-  // Sent in the background, before or after the relaunch.
-  await expect.poll(async () => (await profileOf(email)).wizard_step).toBe('weekends-genre')
-
-  // What she answered before is still there when she goes back.
-  await page.getByTestId('wizard.back').click()
-  await step(page, 'weekends-genre')
-  await expect(page.getByTestId('wizardWeekends.genre.klassiker')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
-
-  // Steps ahead of where she is cannot be jumped to.
-  await page.goto('/profil/assistent/bio')
-  await step(page, 'top')
-
-  // On to the end; meanwhile her favourite books are gone (another phone emptied the list).
-  // The books are a bonus: her name, her birthday and her city are all the profile asks for,
-  // and she is done all the same.
   await enterBooks(page, 'wizardTop.title', THREE_BOOKS)
   await page.getByTestId('wizard.next').click()
   await step(page, 'hate')
   await page.getByTestId('wizard.tertiary').click()
   await step(page, 'bio')
-  await page.getByTestId('wizard.tertiary').click()
-  // "Mehr über dich" skipped: the last step, so skipping it completes.
+  await page.getByTestId('wizardBio.text').fill('Ich lese langsam und doppelt.')
+  await page.getByTestId('wizard.next').click()
   await step(page, 'more')
-  await expect.poll(() => booksOf(email, 'top')).toEqual(THREE_BOOKS)
-  await dropTopBooks(email)
   await page.getByTestId('wizard.tertiary').click()
   await step(page, 'done')
-  expect((await profileOf(email)).completed_at).not.toBeNull()
-  expect(await booksOf(email, 'top')).toEqual([])
+  expect((await profileOf(email)).completed_at).toEqual(skipped.completed_at)
+  expect(await booksOf(email, 'top')).toEqual(THREE_BOOKS)
+
+  // Nothing left to ask: the card is gone.
+  await page.getByTestId('wizardDone.toMap').click()
+  await page.getByTestId('tabs.profil').click()
+  await expect(page).toHaveURL(/\/profil$/)
+  await expect(page.getByTestId('profile.head')).toBeVisible()
+  await expect(page.getByTestId('profile.completion')).toHaveCount(0)
 })

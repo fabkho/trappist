@@ -237,7 +237,7 @@ The kit is the layer's; read its README for props. How Bookretreats uses it:
 
 **Profile — "Kacheln".** "Mein Profil" and the profile sheet draw the **same body** out of one
 component (`ProfileBody`); only the frame differs. In order (older sketch: today's profile is a head, a facts sheet with the Volumes, an "Online" eyebrow with the same facts rows, one ↗ link per platform, then the books): **Wochenenden** (the count at the right,
-the titles below), **Lieblingsgenres** (up to three, a ✦ list) and **Nicht meins** side by side,
+the titles below), **Lieblingsgenres** (any number, a ✦ list) and **Nicht meins** side by side,
 **Top 3** (a ✦ list of "Titel — Autorin"), **Über mich** (her own words in the serif, with the
 quotation mark). "Mein Profil" adds the head with the avatar and "Bearbeiten", and the
 Einstellungen row below. The sheet adds the grabber, the ⋯ menu and the pinned action area.

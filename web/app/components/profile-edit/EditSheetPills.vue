@@ -6,7 +6,7 @@ import { wizardCopy } from '~/copy/wizard'
 import { checkGenres, checkMore } from '~/data/checks'
 import { OTHER_MAX } from '~/data/more'
 import { OTHER_KEY, type OptionKind } from '~/data/options'
-import { GENRE_OTHER_MAX, GENRES_MAX } from '~/data/profile'
+import { GENRE_OTHER_MAX } from '~/data/profile'
 import { useOptionsStore } from '~/stores/options'
 import { useWizardStore } from '~/stores/wizard'
 
@@ -43,22 +43,13 @@ const hasOther = computed(() => picked.value.includes(OTHER_KEY))
 const otherKey = props.kind === 'genres' ? 'genreOther' : props.kind === 'drinks' ? 'drinkOther' : 'hobbyOther'
 const listKey = props.kind === 'genres' ? 'genres' : props.kind === 'drinks' ? 'drinks' : 'hobbies'
 
-/** Set by a tap on a fourth genre; the hint says the limit calmly until the choice changes. */
-const limitReached = ref(false)
-
 function toggle(key: string) {
   if (picked.value.includes(key)) {
     picked.value = picked.value.filter((k) => k !== key)
-    limitReached.value = false
     delete errors[listKey]
     if (key === OTHER_KEY) delete errors[otherKey]
     return
   }
-  if (props.kind === 'genres' && picked.value.length >= GENRES_MAX) {
-    limitReached.value = true
-    return
-  }
-  limitReached.value = false
   delete errors[listKey]
   picked.value = [...picked.value, key]
   if (key === OTHER_KEY) {
@@ -85,15 +76,15 @@ function save(): boolean {
 defineExpose({ save })
 
 const hint = computed(() => {
-  if (props.kind === 'genres') return limitReached.value ? wizardCopy.weekendsGenre.genreLimit : wizardCopy.weekendsGenre.genreHint
+  if (props.kind === 'genres') return wizardCopy.genres.genreHint
   return props.kind === 'drinks' ? moreCopy.drinksHint : moreCopy.hobbiesHint
 })
 const otherLabel = computed(() =>
-  props.kind === 'genres' ? wizardCopy.weekendsGenre.otherLabel : props.kind === 'drinks' ? moreCopy.drinkOtherLabel : moreCopy.hobbyOtherLabel,
+  props.kind === 'genres' ? wizardCopy.genres.otherLabel : props.kind === 'drinks' ? moreCopy.drinkOtherLabel : moreCopy.hobbyOtherLabel,
 )
 const otherPlaceholder = computed(() =>
   props.kind === 'genres'
-    ? wizardCopy.weekendsGenre.otherPlaceholder
+    ? wizardCopy.genres.otherPlaceholder
     : props.kind === 'drinks'
       ? moreCopy.drinkOtherPlaceholder
       : moreCopy.hobbyOtherPlaceholder,
@@ -120,9 +111,7 @@ const otherPlaceholder = computed(() =>
     <p
       v-else
       id="profile-edit-pills-hint"
-      class="text-footnote"
-      :class="limitReached ? 'text-ink' : 'text-ink-faint'"
-      aria-live="polite"
+      class="text-footnote text-ink-faint"
     >
       {{ hint }}
     </p>

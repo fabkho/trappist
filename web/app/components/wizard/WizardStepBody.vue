@@ -4,9 +4,9 @@ import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 import StepAbout from './StepAbout.vue'
 import StepBio from './StepBio.vue'
 import StepBooks from './StepBooks.vue'
+import StepGenres from './StepGenres.vue'
 import StepMore from './StepMore.vue'
 import StepPhoto from './StepPhoto.vue'
-import StepWeekendsGenre from './StepWeekendsGenre.vue'
 
 /**
  * The form of one step, the same in the wizard and in edit mode; only the
@@ -23,7 +23,7 @@ const view = computed(() => {
     case 'photo':
       return { component: StepPhoto, props: {} }
     case 'weekends-genre':
-      return { component: StepWeekendsGenre, props: {} }
+      return { component: StepGenres, props: {} }
     case 'top':
       return { component: StepBooks, props: { kind: 'top' } }
     case 'hate':

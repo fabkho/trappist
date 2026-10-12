@@ -76,6 +76,10 @@ for Android. Rules in `ios/AGENTS.md`.
   from it. A banned address (4.6) cannot sign up, and a banned member's code is refused at sign-in.
 
 ### 4.2 Profile (create/edit — same screen, step-wise wizard on first run)
+
+The wizard asks for one thing: "Über dich" (name, date of birth, location). **The profile is created when she leaves that step**
+(map and Friends open); everything after it is a bonus with "Überspringen", and while photo, genres, Lieblingsbücher or her
+words are empty Mein Profil offers a card "Profil vervollständigen" that resumes the wizard at the first of them (test round 8).
 | # | Field | Type | Required |
 |---|---|---|---|
 | 0 | Photo | Image upload (crop to square, resized ≤1024px) or generated fallback avatar (initials + color) | no |
@@ -84,15 +88,16 @@ for Android. Rules in `ios/AGENTS.md`.
 | 2a | Beruf | optional text ≤60 chars, shown under her name | no |
 | 3 | Weekends | read-only: from her invite code(s) and the Orga; she never picks or removes one. Another weekend's code is redeemed in Profil bearbeiten ("Einladungscode einlösen") | no (someone who joined with an Orga code has none until a code or the Orga adds one); the host is at every weekend |
 | 4 | Location | city search → pick one result; stored as city name + lat/lng | yes |
-| 5 | Favorite genres | multi-select from the Orga's list (4.6, Profil-Auswahl), 0 to 3 (+ "other" with free text) | no |
+| 5 | Favorite genres | multi-select from the Orga's list (4.6, Profil-Auswahl), any number from none to all (+ "other" with free text) | no |
 | 6 | Lieblingsbücher | 0 to 10 × title (free text with a book search: a suggestion fills title, author and cover; a title as typed is saved alone, there is no author field), in her order | no |
 | 7 | Hat mir nicht gefallen: books I couldn't stand | 0 to 10 × title, same search | no |
 | 8 | Short bio | text ≤300 chars | no |
 | 9 | Phone number | stored privately, only shared via explicit action (see 4.4) | no |
-| 10 | „Mehr über dich" (wizard's last step; in Profil bearbeiten its fields are rows of their own) | Lieblings-Serien & Filme (none, or 3 to 10, picked from TMDB's search, with their posters) · SuB-Leichen (≤10 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Externe Links: Goodreads, Fable and Bookie (the link to her profile each), READO, Instagram, TikTok (a name each; only connected members see them) | no, every one |
+| 10 | „Mehr über dich" (wizard's last step; in Profil bearbeiten its fields are rows of their own) | Lieblings-Serien & Filme (0 to 10, picked from TMDB's search, with their posters) · SuB-Leichen (≤10 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Externe Links: Goodreads, Fable and Bookie (the link to her profile each), READO, Instagram, TikTok (a name each; only connected members see them) | no, every one |
 
-- **Weekends come from invite codes.** The wizard's step "Volumes und Genres" (members say Volume for a weekend) shows hers as rows
-  ("Über deinen Einladungscode"), or one calm line when she has none; the host's line is unchanged.
+- **Weekends come from invite codes.** The wizard has no step for them (test round 8; it showed hers read-only before): they
+  stand in the facts of Mein Profil ("Volumes", members say Volume for a weekend; the host's line is unchanged) and in Profil
+  bearbeiten (read-only, with the code to redeem).
   "Einladungscode einlösen" (Profil bearbeiten) adds another weekend's code: one use of the code, like
   a signup; refused when the code is unknown, revoked, expired, used up, has no weekend, or the weekend
   is already hers.
@@ -218,7 +223,7 @@ accounts        id (=auth.users.id), role ('member'|'admin'), invite_code_id,
                 the host; set_profile_hidden() only)   -- private: own row + admins
 banned_emails   email (citext pk), banned_at, banned_by, member_id   -- the database's only
 profiles        id (=auth.users.id), name (2–40), birth_date (18–99 today; never readable by members), city,
-                lat, lng (jittered ~2 km server-side, Germany only), genres (1–3 distinct keys of profile_options),
+                lat, lng (jittered ~2 km server-side, Germany only), genres (any number of distinct keys of profile_options),
                 genre_other (≤40, iff 'andere' ∈ genres), bio (≤300), avatar_path,
                 wizard_step (furthest step passed), completed_at (server-set only),
                 created_at, updated_at
@@ -631,8 +636,20 @@ Decided for weekends from invite codes (the owner's decisions, and the worker's 
 - **Codes without a weekend stay possible for the Orga** (onboarding another admin); in "Neuer Code" a
   weekend is the preselected choice and "Ohne Wochenende (nur für die Orga)" the explicit option.
 - **The host** keeps "bei allen Wochenenden dabei".
-- **The wizard step keeps its name** "Wochenenden und Genres" (worker): her weekends stand first,
-  read-only, as a greeting from her code; the genres are what she does on the step.
+- **The wizard's genre step** is "Deine Genres" (test round 8); it was „Wochenenden und Genres“ with her weekends read-only
+  first. Its key `weekends-genre` stays (the database knows it by it).
+
+Decided for the first run (the owner's test round 8, 2026-10-12):
+
+- **Genres have no maximum** (`profiles_genres_count` keeps "no null among them"; the cap of three went with the wizard's hint
+  and the limit line). Matching needs no change: the genre field is a rarity-weighted Dice overlap, 2·shared ÷ (hers + mine),
+  so a member who ticks every box scores *lower* with a small taste than two small tastes do with each other, and never
+  dominates; docs/matching/scoring.md, "Many genres". The reason sentence names three shared genres and says „und mehr“.
+- **Lieblings-Serien & Filme: 0 to 10**, like the books (`screens_min_three` is gone from `set_screens`).
+- **The wizard is only what is required**: Über dich creates the profile, every other step is skippable and stays open to a
+  complete profile. **„Profil vervollständigen“** on her own Mein Profil lists what she skipped of photo, genres,
+  Lieblingsbücher and Über mich (`profileGaps`, `components/shell/missing.ts`) and resumes the wizard at the first of
+  them rather than opening Profil bearbeiten: the guided flow with „Überspringen“, and no second path for the same screens.
 
 Decided for „Mehr über dich" (the owner's decisions after Nina's test, and the worker's where marked):
 
@@ -679,7 +696,7 @@ Decided for the book search (the owner's request; the worker's decisions where m
   (not the catalogue's URL, which would make every viewer's phone talk to Apple, and changes), made by the function
   when a suggestion is picked (`{store}`), filled for older rows by an operator's backfill. A series' or film's
   poster of a series or film lives in `screens.poster` with the row (`public.screens`: title, kind, TMDB id, year,
-  poster, in her order; none or three to ten; migration `20270312120000_screens_tmdb.sql`); the older
+  poster, in her order; none to ten, since `20270316120000_onboarding_optional.sql`; migration `20270312120000_screens_tmdb.sql`); the older
   `screen_posters` (by title, a shared cache) and `profiles.top_screens` stay until the follow-up migration.
 - **The six external links only for connected members**, like a shared phone number: a table nobody reads
   directly and an RPC that checks the connection, not after a block (worker). Every platform but Goodreads is stored

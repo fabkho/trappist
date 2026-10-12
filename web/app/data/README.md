@@ -48,9 +48,9 @@ redeemInvite(code): Promise<Loaded<Weekend>>        // "Einladungscode einlösen
 saveAboutYou({ name, birthDate, city, job? }): Promise<Saved>   // birthDate 'YYYY-MM-DD'; city: Place = { name, lat, lng };
                                                     // job (Beruf, ≤ 60): left out = unchanged, '' removes it
 setName(name): Promise<Saved>
-setGenres(genres: Genre[], other?: string): Promise<Saved> // 1–3 distinct keys, order kept;
+setGenres(genres: Genre[], other?: string): Promise<Saved> // any number of distinct keys (none too), order kept;
                                                     // `other` only kept with 'andere' among them
-setBooks(kind: 'top' | 'hate' | 'sub', items: BookInput[]): Promise<Saved>  // ≤ 3, in order, atomically;
+setBooks(kind: 'top' | 'hate' | 'sub', items: BookInput[]): Promise<Saved>  // ≤ 10, in order, atomically;
                                                     // BookInput.coverSource = the picked suggestion's cover URL:
                                                     // our server keeps a copy, the book is saved with it (no source:
                                                     // the cover it has stays; a failure saves it without)
@@ -71,7 +71,7 @@ Pure, no client needed: `resumeStep(profile)`, `stepIsFilled(step, profile)`, `a
 year), `birthDateRange()` (`{ earliest, latest }`, ISO, for a date input's `min`/`max`),
 `birthDateInRange(birthDate)`, `parseIsoDate`, `berlinDay(at)` (`YYYY-MM-DD` in Europe/Berlin), `explainProfileError(message)` /
 `translateProfileError(message)`, `parseMissing(message)`, `avatarPublicUrl(client, path, version?)`
-(`members.ts` uses it for other members' photos), and the constants `WIZARD_STEPS`, `GENRES`, `GENRES_MAX`,
+(`members.ts` uses it for other members' photos), and the constants `WIZARD_STEPS`, `GENRES`,
 `BIO_MAX`, `GENRE_OTHER_MAX`, `BOOK_TITLE_MAX`, `BOOK_AUTHOR_MAX`, `BOOKS_MAX`, `TOP_BOOKS_MIN`,
 `NAME_MIN`/`NAME_MAX` for counters and `maxlength`.
 
@@ -87,9 +87,9 @@ year), `birthDateRange()` (`{ earliest, latest }`, ISO, for a date input's `min`
   the table's select grant, so nobody reads it from `profiles` — not even she; `getOwnProfile` reads
   hers through `own_birth_date()` (a GET). Admins read dates through the Orga functions only. Existing
   rows were migrated to 1 January of their year (the age the year gave).
-- **Genres.** None to three distinct keys from `GENRES` (`GENRES_MAX` = 3); `OwnProfile.genres` is `[]`
-  until she has chosen. Refused with `field: 'genres'`: four ("Bitte wähle ein bis drei Genres
-  aus."), a repeat ("Jedes Genre kannst du nur einmal wählen."), an unknown key ("Bitte wähle Genres
+- **Genres.** Any number of distinct keys from the Orga's list, none included (no maximum since
+  `20270316120000_onboarding_optional.sql`); `OwnProfile.genres` is `[]` until she has chosen. Refused with
+  `field: 'genres'`: a repeat ("Jedes Genre kannst du nur einmal wählen."), an unknown key ("Bitte wähle Genres
   aus der Liste.").
 - **Text.** Trimmed; blank is absent. Choosing genres without `andere` drops `genreOther`.
 - **Completion.** `completed_at` is set by `completeProfile()` only — the update grant does not
@@ -133,8 +133,8 @@ she can read them, newest first; a retired weekend is unreadable to members, so 
 
 ### Resuming the wizard (`resumeStep`)
 
-Steps: `about` → `photo` → `weekends-genre` → `top` → `hate` → `bio` → `done`. `photo`, `hate`, `bio`
-are optional. `profiles.wizard_step` records the **furthest step she has moved past**, saved or
+Steps: `about` → `photo` → `weekends-genre` (the genres; the key is historic) → `top` → `hate` → `bio` → `more` → `done`.
+Only `about` is required; every other step is optional ("Überspringen"). `profiles.wizard_step` records the **furthest step she has moved past**, saved or
 skipped; the screens call `passStep(step)` when she leaves a step forwards ("Weiter" or
 "Überspringen"). The database never lets it move backwards.
 
@@ -142,8 +142,10 @@ skipped; the screens call `passStep(step)` when she leaves a step forwards ("Wei
 1. `done` if the profile is complete;
 2. otherwise the first step that is **not passed yet**, or **required and not filled** (so a skipped
    photo is not asked again, an emptied required step is);
-3. `bio` if everything is passed and filled but completion never ran — the wizard calls
-   `completeProfile()` when she leaves `bio`, then shows `done`.
+3. `more` if everything is passed and filled but completion never ran. The wizard calls `completeProfile()` when she
+   leaves `about` (the profile exists from then on, `useWizardStore.finish(next)`); a profile that is complete is
+   `done` here, and the bonus steps stay open to it by address (the card „Profil vervollständigen“ on Mein Profil
+   opens the first empty one).
 
 ### Photo
 
@@ -704,7 +706,7 @@ of our own places is plan B).
 The wizard never waits on the network (owner's decision); these three make that safe.
 
 - **`checks.ts`** — `checkAbout`, `checkGenres`, `checkBooks`, `checkBio`: the database's rules (name
-  2–40, a date of birth that makes her 18–99 today, one to three known distinct genres, "Andere" with ≤ 40 characters,
+  2–40, a date of birth that makes her 18–99 today, known distinct genres (any number), "Andere" with ≤ 40 characters,
   book lengths, bio ≤ 300) with the database's own sentences, by field. What is merely missing (an
   empty required field) is left to the screens. The database still enforces all of it.
 - **`draft.ts`** — her answers per step (`about`, `weekends-genre`, `top`, `hate`, `bio`) as the form

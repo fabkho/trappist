@@ -43,7 +43,6 @@ import {
   type Place,
   type ProfileField,
   type Saved,
-  type Weekend,
   type WizardStep,
 } from '~/data/profile'
 import type { Screen } from '~/data/more'
@@ -213,10 +212,9 @@ const EMPTY_QUEUE: QueueSnapshot<WizardJob> = {
  *   (`app/data/draft.ts`), so the forms and the resume rule see them at once;
  * - the **save queue**: every step's write and `passStep`, sent in order in
  *   the background (`app/data/saveQueue.ts`), so "Weiter" never waits;
- * - the weekend catalogue (for titles only: her weekends come from invite
- *   codes and the Orga, the wizard shows them read-only), the city search, and
- *   the one wait left: `finish()`
- *   after the last step, which empties the queue and completes the profile.
+ * - the city search, and the one wait left: `finish()`, which empties the queue and, leaving
+ *   „Über dich“, completes the profile (her name, birthday and city are all it needs; the other
+ *   steps follow as bonuses she can skip).
  *
  * Edit mode (`/profil/bearbeiten`, one page of rows, each with a sheet) is just as quick: `submitEdit` puts the
  * same write in the same queue, patches the stored profile at once and the sheet closes. A refusal comes later,
@@ -227,25 +225,10 @@ export const useWizardStore = defineStore('wizard', () => {
   const profileStore = useProfileStore()
   const config = useRuntimeConfig()
 
-  const weekends = ref<Weekend[]>([])
-  const weekendsError = ref<string | null>(null)
-  const weekendsLoaded = ref(false)
-  /** The host is at every weekend: one line instead of her weekends (SPEC.md §4.2). */
-  const isHost = computed(() => profileStore.profile?.isHost === true)
-
   /** The refusal of the last completion, with what is missing; cleared on the next try. */
   const completion = ref<Extract<Completion, { completedAt: null }> | null>(null)
 
   const api = () => profileStore.api()
-
-  async function loadWeekends(): Promise<void> {
-    const profileApi = api()
-    if (!profileApi) return
-    const result = await profileApi.listActiveWeekends()
-    weekendsError.value = result.error
-    weekends.value = result.data ?? []
-    weekendsLoaded.value = true
-  }
 
   // ------------------------------------------------------ draft and queue
 
@@ -764,12 +747,12 @@ export const useWizardStore = defineStore('wizard', () => {
   const offline = computed(() => queueState.value.status === 'waiting')
 
   /**
-   * Leaving the last step: the only wait in the wizard. Everything queued is
-   * sent first, then the database is asked to complete the profile, and the
-   * profile is loaded fresh (the gate opens). Resolves to `done` or to the
-   * sentence for the banner; a refused completion also fills `completion`.
+   * Leaving „Über dich“ or the last step: the only wait in the wizard. Everything queued is
+   * sent first, then, unless the profile is complete already, the database is asked to complete
+   * it, and the profile is loaded fresh (the gate opens). Resolves to the step to show next
+   * or to the sentence for the banner; a refused completion also fills `completion`.
    */
-  async function finish(): Promise<{ next: 'done' } | { error: string | null }> {
+  async function finish(next: WizardStep): Promise<{ next: WizardStep } | { error: string | null }> {
     const profileApi = api()
     const own = queue
     if (!profileApi || !own) return { error: NO_BACKEND.error }
@@ -783,18 +766,19 @@ export const useWizardStore = defineStore('wizard', () => {
     // with a way back to it; completing now would only list it as missing.
     if (refusal.value) return { error: null }
 
-    const result = await profileApi.completeProfile()
+    // A complete profile (the bonus steps after „Über dich“) needs no second completion.
+    const result = profileStore.isComplete ? null : await profileApi.completeProfile()
     await profileStore.load()
     // Signed out (or someone else signed in) meanwhile: nothing more is hers to touch.
     if (queue !== own) return { error: null }
-    if (result.error) {
+    if (result?.error) {
       completion.value = result
       return { error: result.error }
     }
     // Everything is in the database now.
     draft.value = emptyDraft()
     own.clear()
-    return { next: 'done' }
+    return { next }
   }
 
   // ------------------------------------------------------ the book search
@@ -870,18 +854,11 @@ export const useWizardStore = defineStore('wizard', () => {
   }
 
   function reset() {
-    weekends.value = []
-    weekendsError.value = null
-    weekendsLoaded.value = false
     completion.value = null
     detach()
   }
 
   return {
-    weekends,
-    weekendsError,
-    weekendsLoaded,
-    isHost,
     completion,
     draft,
     queueState,
@@ -892,7 +869,6 @@ export const useWizardStore = defineStore('wizard', () => {
     editRefusals,
     offline,
     cityProvider,
-    loadWeekends,
     attach,
     ensureReady,
     formValues,

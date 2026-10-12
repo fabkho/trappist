@@ -15,14 +15,12 @@ const { errors, clear, take, add, any } = useWizardErrors()
 useStepRefusal(() => 'more', 'edit', errors)
 
 const more = wizard.formValues('more', 'edit')
-// What is stored when the sheet opens: one or two titles that are exactly these stay allowed (a list kept from before).
-const kept = screenRowsFrom(more.screens).map((row) => ({ title: row.title.trim() }))
 const rows = ref(screenRowsFrom(more.screens))
 
 function save(): boolean {
   clear()
   const next = { ...more, screens: rows.value }
-  add(checkScreens(rows.value, kept))
+  add(checkScreens(rows.value))
   add(checkMore(next))
   if (any()) return false
   return take(wizard.submitEdit('more', next))

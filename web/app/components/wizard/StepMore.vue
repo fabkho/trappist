@@ -83,8 +83,7 @@ for (const platform of PLATFORMS) watch(() => form[platform], () => delete error
 function save(): boolean {
   clear()
   add(checkMore(form))
-  // The list itself: none, or three to ten (the stored list may stay as it is).
-  add(checkScreens(form.screens, start.screens))
+  add(checkScreens(form.screens))
   if (any()) return false
   const values = JSON.parse(JSON.stringify(form)) as MoreValues
   if (props.mode === 'wizard') {

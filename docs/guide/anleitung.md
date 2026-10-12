@@ -103,16 +103,12 @@ schiebst den Ausschnitt zurecht; mit **„Überspringen“** stehen deine Initia
 
 ![Schritt 2: das Foto oder die Initialen](img/05-foto.png)
 
-**Schritt 3 — Wochenenden und Genres.** Dein Wochenende steht schon da: es kam mit deinem
-Einladungscode, hier musst du nichts auswählen. Fehlt eins, auf dem du warst, trägt die Orga es nach;
-den Code eines weiteren Wochenendes kannst du auch später in deinem Profil unter **„Bearbeiten“**
-einlösen …
+**Schritt 3 — Deine Genres.** Wähl so viele Lieblingsgenres, wie du magst, oder gar keins.
+Dein Wochenende brauchst du nicht auszuwählen: es kam mit deinem Einladungscode. Fehlt eins, auf dem
+du warst, trägt die Orga es nach; den Code eines weiteren Wochenendes kannst du später in deinem
+Profil unter **„Bearbeiten“** einlösen.
 
-![Schritt 3: dein Wochenende, mit deinem Einladungscode gekommen](img/06-wochenenden-genres.png)
-
-… und darunter wählst du bis zu drei Lieblingsgenres.
-
-![Schritt 3: die Genres, bis zu drei](img/07-genres.png)
+![Schritt 3: die Genres](img/06-genres.png)
 
 **Schritt 4 — Deine Lieblingsbücher.** Die Bücher, die du allen in die Hand drücken würdest.
 Drei brauchst du, bis zu zehn passen hinein. Die Autorin ist freiwillig.

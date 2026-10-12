@@ -19,6 +19,7 @@ import {
   NO_MORE,
 } from '@/data/more'
 import { explainProfileError, type OwnProfile } from '@/data/profile'
+import { SCREENS_MAX } from '@/data/more'
 
 /**
  * "Mehr über dich" without the stack (app/data/more.ts, checks.ts, draft.ts):
@@ -267,31 +268,22 @@ describe('Goodreads: a link, or a legacy name', () => {
   })
 })
 
-describe('Lieblings-Serien & Filme: none, or three to ten', () => {
+describe('Lieblings-Serien & Filme: none to ten', () => {
   const titles = (n: number) => Array.from({ length: n }, (_, i) => row(`Titel ${i + 1}`))
   const sentence = (key: string) => explainProfileError(key).sentence
 
-  it('lets none or three to ten stand', () => {
-    expect(checkScreens([], [])).toEqual({})
-    expect(checkScreens(titles(3), [])).toEqual({})
-    expect(checkScreens(titles(10), [])).toEqual({})
+  it('lets any number from none to ten stand: there is no minimum', () => {
+    for (const n of [0, 1, 2, 3, 10]) expect(checkScreens(titles(n))).toEqual({})
+    expect(checkMore({ ...empty(), screens: titles(2) })).toEqual({})
   })
 
-  it('asks for three where she edits the list, with a sentence of its own', () => {
-    expect(checkScreens(titles(1), [])).toEqual({ screens: sentence('screens_min_three') })
-    expect(checkScreens(titles(2), [])).toEqual({ screens: sentence('screens_min_three') })
-    expect(checkScreens(titles(11), [])).toEqual({ screens: sentence('screens_too_many') })
-    expect(sentence('screens_min_three')).not.toMatch(/Match/)
-    expect(explainProfileError('screens_min_three').field).toBe('screens')
+  it('refuses an eleventh, with a sentence of its own', () => {
+    expect(checkScreens(titles(11))).toEqual({ screens: sentence('screens_too_many') })
   })
 
-  it('lets a list kept from before stay as it is, and says nothing of the minimum when she edits something else', () => {
-    expect(checkScreens(titles(2), titles(2))).toEqual({})
-    expect(checkScreens([row('Titel 1'), row('Anderes')], titles(2))).toEqual({ screens: sentence('screens_min_three') })
-    // checkMore (every sheet of „Mehr über dich“) never asks for the minimum.
-    const v = empty()
-    v.screens = titles(2)
-    expect(checkMore(v)).toEqual({})
+  it('no longer knows the minimum of three', () => {
+    expect(SCREENS_MAX).toBe(10)
+    expect(explainProfileError('screens_min_three').sentence).not.toMatch(/mindestens drei/)
   })
 
   it('refuses the same title or the same TMDB entry twice, and a title that is too long', () => {

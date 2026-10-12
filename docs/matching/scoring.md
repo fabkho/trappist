@@ -51,6 +51,18 @@ count 0.55 per shared book. Weight and saturation stay, so a field never counts 
 most two reasons of a kind** (ten shared books say two lines and leave room for the weekends and the genres).
 `matching_compare()` in `20270307130000_matching_long_lists.sql`; the prototype `score.mjs` is not changed.
 
+**Many genres (test round 8: genres have no maximum).** A member may tick every genre, so the genre field must not let a
+long list dominate. It does not need a new rule: the field is the rarity-weighted *Dice* overlap
+`2·w(shared) ÷ (w(hers) + w(mine))` (`matching_dice()`), which divides by the size of **both** lists. Three genres lying
+inside a list of fifteen are `6 ÷ 18 = 0.33` (unweighted), two small tastes that share two of three are `4 ÷ 6 = 0.67`, and
+every genre she adds that the other does not share lowers the score. So a member with fifteen genres scores *less* with a
+small taste than two small tastes do with each other, and never wins the field by size alone. The alternatives were the
+overlap coefficient (shared ÷ the smaller list: a list that contains everything would match everyone at 1.0, the very thing
+to avoid) and Jaccard (the same ordering, harsher: 3 inside 15 is 0.2, and one shared of 3 and 3 is only 0.2 as well); Dice
+keeps the numbers of the existing weights, which were tuned with it. Nothing changed in SQL; `matching_test.sql` pins the
+three numbers above. The only change is in the sentence: with more than three shared genres the reason says the first three
+and „und mehr“ (`sharedGenres()` in `copy/matching.ts`), so the line stays short.
+
 **Same book: typos and translations (test round 4).** Folding (case, punctuation, articles, umlauts, ß) catches only
 titles that fold to the same text. `20270311120000_matching_titles.sql` adds two more ways for two titles to be one book,
 without touching `matching_compare()`: `matching_sides()` hands out a *canonical* title key as `k`, computed once per call by

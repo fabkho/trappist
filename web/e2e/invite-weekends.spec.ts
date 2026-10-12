@@ -28,7 +28,7 @@ async function makeOrga(name: string): Promise<Member> {
   return orga
 }
 
-test('signing up with a weekend\'s code shows that weekend in the wizard, read-only', async ({ page }) => {
+test('a weekend from the invite code is no choice in the wizard: it stands on her profile', async ({ page }) => {
   await stubGeoapify(page)
   const weekend = await createNamedWeekend()
   await signUpThroughScreens(page, 'e2e-invwe', { weekendId: weekend.id })
@@ -43,14 +43,17 @@ test('signing up with a weekend\'s code shows that weekend in the wizard, read-o
   await step(page, 'photo')
   await page.getByTestId('wizard.tertiary').click()
 
+  // Genres: the step has no Volumes, neither a picker nor a list; they come with the code.
   await step(page, 'weekends-genre')
-  await expect(page.getByTestId('wizard.title')).toHaveText('Volumes und Genres')
-  // A Volume, by its number and month: the title stays with the Orga.
-  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveText([`Volume ${weekend.volume} · Mai 2026`])
-  await expect(page.getByTestId('wizardWeekends.source')).toBeVisible()
-  await page.getByTestId('wizardWeekends.genre.krimi-thriller').click()
+  await expect(page.getByTestId('wizard.title')).toHaveText('Deine Genres')
+  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveCount(0)
+  await page.getByTestId('wizardGenres.genre.krimi-thriller').click()
   await page.getByTestId('wizard.next').click()
   await step(page, 'top')
+
+  // Her Volume stands on her profile, by its number and month: the title stays with the Orga.
+  await page.goto('/profil')
+  await expect(page.getByTestId('profile.weekends')).toHaveText(`Volume ${weekend.volume}`)
 })
 
 test('the Orga adds and removes a weekend on a member, and the Protokoll says so', async ({ page }) => {

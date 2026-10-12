@@ -38,6 +38,11 @@ const EXAMPLES: Array<[Reason, string]> = [
     { kind: 'genre', keys: ['lyrik', 'young-adult', 'andere'], other: 'Romantasy' },
     'Ihr lest beide gern Lyrik, Young Adult und Romantasy',
   ],
+  // No maximum on genres: a long list of shared ones says three and „und mehr“.
+  [
+    { kind: 'genre', keys: ['lyrik', 'young-adult', 'romance', 'klassiker', 'sachbuch'], other: null },
+    'Ihr lest beide gern Lyrik, Young Adult, Romance und mehr',
+  ],
   [{ kind: 'screen', title: 'Gilmore Girls' }, 'Ihr schaut beide gern ‚Gilmore Girls‘'],
   [{ kind: 'hobby', keys: ['wandern', 'andere'], other: 'Podcasts' }, 'Ihr mögt beide Wandern und Podcasts'],
   [{ kind: 'language', language: 'en' }, 'Ihr lest beide am liebsten auf Englisch'],
