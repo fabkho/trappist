@@ -94,7 +94,10 @@ export type ScreenInput = {
 }
 
 /** The public half of "Mehr über dich" as it is written (SuB-Leichen and handles apart). */
-export type MoreFields = Pick<MoreAboutMe, 'readingLanguage' | 'drinks' | 'drinkOther' | 'emojis' | 'hobbies' | 'hobbyOther'> & {
+export type MoreFields = Pick<
+  MoreAboutMe,
+  'readingLanguage' | 'drinks' | 'drinkOther' | 'emojis' | 'hobbies' | 'hobbyOther' | 'readingFormats' | 'pets' | 'subRange' | 'subCount'
+> & {
   screens: ScreenInput[]
 }
 
@@ -121,6 +124,10 @@ const moreColumns = (more: Omit<MoreFields, 'screens'>) => ({
   emojis: more.emojis,
   hobbies: more.hobbies,
   hobby_other: more.hobbies.includes('andere') ? more.hobbyOther : null,
+  reading_formats: more.readingFormats,
+  pets: more.pets,
+  sub_range: more.subRange,
+  sub_count: more.subCount,
 })
 
 export type OwnProfile = {
@@ -205,6 +212,10 @@ export type ProfileField =
   | 'emojis'
   | 'hobbies'
   | 'hobbyOther'
+  | 'readingFormats'
+  | 'pets'
+  | 'subRange'
+  | 'subCount'
   | 'instagram'
   | 'goodreads'
   | 'reado'
@@ -465,6 +476,12 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
   { match: 'profiles_hobbies_distinct', field: 'hobbies', sentence: 'Jedes Hobby kannst du nur einmal wählen.' },
   { match: 'profiles_hobby_other_required', field: 'hobbyOther', sentence: 'Bitte schreib dazu, welches Hobby du meinst.' },
   { match: 'profiles_hobby_other_len', field: 'hobbyOther', sentence: 'Dein Hobby darf höchstens 40 Zeichen lang sein.' },
+  { match: 'profiles_reading_formats_valid', field: 'readingFormats', sentence: 'Bitte wähle Print, eBook oder Hörbuch, jedes nur einmal.' },
+  { match: 'profiles_pets_valid', field: 'pets', sentence: 'Bitte wähle Haustiere aus der Liste, jedes nur einmal.' },
+  { match: 'profiles_pets_none_alone', field: 'pets', sentence: '„Keine“ und ein Haustier passen nicht zusammen.' },
+  { match: 'profiles_sub_range_known', field: 'subRange', sentence: 'Bitte wähle einen der Bereiche.' },
+  { match: 'profiles_sub_count_range', field: 'subCount', sentence: 'Die Zahl deiner ungelesenen Bücher muss zwischen 0 und 9999 liegen.' },
+  { match: 'profiles_sub_count_matches', field: 'subCount', sentence: 'Die Zahl passt nicht zum gewählten Bereich.' },
   {
     match: 'instagram_invalid',
     field: 'instagram',
@@ -625,6 +642,10 @@ type ProfileRow = {
   emojis: string[] | null
   hobbies: string[] | null
   hobby_other: string | null
+  reading_formats: string[] | null
+  pets: string[] | null
+  sub_range: string | null
+  sub_count: number | null
   profile_weekends: Array<{ weekend_id: string; weekends: WeekendRow | null }>
 }
 
@@ -646,7 +667,7 @@ const byVolume = (a: Weekend, b: Weekend) => a.volume - b.volume
 // to members and comes back as null.
 const PROFILE_COLUMNS =
   'id, name, city, lat, lng, genres, genre_other, bio, job, avatar_path, wizard_step, ' +
-  'reading_language, drinks, drink_other, emojis, hobbies, hobby_other, ' +
+  'reading_language, drinks, drink_other, emojis, hobbies, hobby_other, reading_formats, pets, sub_range, sub_count, ' +
   'completed_at, updated_at, books(kind, position, title, author, cover), ' +
   'screens(position, title, kind, tmdb_id, year, poster), ' +
   'profile_weekends(weekend_id, weekends(id, title, volume, starts_on, ends_on, location))'

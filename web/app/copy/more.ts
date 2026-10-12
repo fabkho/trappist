@@ -1,4 +1,4 @@
-import type { MoreAboutMe, ReadingLanguage } from '~/data/more'
+import { PET_NONE, type MoreAboutMe, type Pet, type ReadingFormat, type ReadingLanguage, type SubRange } from '~/data/more'
 import { namesOf } from './options'
 
 /**
@@ -13,6 +13,57 @@ export const READING_LANGUAGE_LABELS = {
   en: 'Englisch',
   mixed: 'Gemischt',
 } as const satisfies Record<ReadingLanguage, string>
+
+/** Lese-Format, as chips and on the profile. */
+export const READING_FORMAT_LABELS = {
+  print: 'Print/Buch',
+  ebook: 'eBook',
+  audio: 'Hörbuch',
+} as const satisfies Record<ReadingFormat, string>
+
+/** Haustiere: the emoji (decoration, hidden from a screen reader) and the word. */
+export const PET_LABELS = {
+  dog: { emoji: '🐶', name: 'Hund' },
+  cat: { emoji: '🐱', name: 'Katze' },
+  rabbit: { emoji: '🐰', name: 'Kaninchen' },
+  bird: { emoji: '🐦', name: 'Vogel' },
+  fish: { emoji: '🐠', name: 'Fisch' },
+  horse: { emoji: '🐴', name: 'Pferd' },
+  reptile: { emoji: '🦎', name: 'Reptil' },
+  none: { emoji: '', name: 'Keine' },
+} as const satisfies Record<Pet, { emoji: string; name: string }>
+
+/** SuB-Höhe's chips (the lower bound belongs to the range: 20 is „20–50“). */
+export const SUB_RANGE_LABELS = {
+  lt20: 'unter 20',
+  '20_50': '20–50',
+  '50_100': '50–100',
+  '100_200': '100–200',
+  '200plus': '200+',
+} as const satisfies Record<SubRange, string>
+
+/** Her Lese-Formate as words, „Print/Buch, Hörbuch“. */
+export function readingFormatNames(formats: readonly ReadingFormat[]): string[] {
+  return formats.map((key) => READING_FORMAT_LABELS[key])
+}
+
+/** Her Haustiere as the profile reads them: „🐱 Katze“, or „Keine“. */
+export function petNames(pets: readonly Pet[]): string[] {
+  return pets.map((key) => (key === PET_NONE ? PET_LABELS.none.name : `${PET_LABELS[key].emoji} ${PET_LABELS[key].name}`))
+}
+
+/** SuB-Höhe in a row of Profil bearbeiten: the number she gave, else the range. */
+export function subSizeShort(m: Pick<MoreAboutMe, 'subRange' | 'subCount'>): string {
+  if (m.subCount !== null) return String(m.subCount)
+  return m.subRange ? SUB_RANGE_LABELS[m.subRange] : ''
+}
+
+/** SuB-Höhe on a profile: „87 ungelesene Bücher“, „50–100 ungelesene Bücher“. */
+export function subSizeLine(m: Pick<MoreAboutMe, 'subRange' | 'subCount'>): string {
+  if (m.subCount === 1) return '1 ungelesenes Buch'
+  const short = subSizeShort(m)
+  return short ? `${short} ungelesene Bücher` : ''
+}
 
 /** Chosen keys as they read, "andere" as her own word (the labels: `app/copy/options.ts`). */
 export function drinkNames(m: Pick<MoreAboutMe, 'drinks' | 'drinkOther'>): string[] {
@@ -43,6 +94,17 @@ export const moreCopy = {
   hobbiesHint: 'Mehrere sind möglich',
   hobbyOtherLabel: 'Dein Hobby',
   hobbyOtherPlaceholder: 'z. B. Podcasts',
+  /** Lese-Format, Haustiere and SuB-Höhe (test round 8): optional, after their neighbours. */
+  readingFormat: 'Lese-Format',
+  readingFormatHint: 'Mehrere sind möglich',
+  pets: 'Haustiere',
+  petsHint: 'Mehrere sind möglich',
+  subSize: 'SuB-Höhe',
+  subSizeHint: 'Wie viele ungelesene Bücher liegen bei dir? Schätzen reicht.',
+  subCountLabel: 'Oder genau',
+  subCountPlaceholder: 'z. B. 87',
+  subCountUnit: 'Bücher',
+  subCountHint: 'Mit einer Zahl wählt sich der Bereich von selbst.',
   /** The two handles: only connected members see them. */
   online: 'Online',
   onlineNote: 'Sehen nur Mitglieder, mit denen du verbunden bist.',

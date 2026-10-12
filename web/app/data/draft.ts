@@ -28,6 +28,7 @@ import {
   type Screen,
   type ScreenKind,
 } from './more'
+import { parseSubCount, subRangeOf, type Pet, type ReadingFormat, type SubRange } from './more'
 import type { KeyValueStorage } from './saveQueue'
 
 /**
@@ -79,6 +80,11 @@ export type MoreValues = {
   emojis: string
   hobbies: Hobby[]
   hobbyOther: string
+  readingFormats: ReadingFormat[]
+  pets: Pet[]
+  subRange: SubRange | null
+  /** The exact SuB number as typed (blank: none); checked on „Weiter“. */
+  subCount: string
   instagram: string
   /** Her Goodreads link (a legacy name stays as it was). */
   goodreads: string
@@ -199,6 +205,10 @@ export function storedValues<S extends DraftStep>(step: S, p: OwnProfile | null)
       emojis: (p?.more.emojis ?? []).join(' '),
       hobbies: [...(p?.more.hobbies ?? [])],
       hobbyOther: p?.more.hobbyOther ?? '',
+      readingFormats: [...(p?.more.readingFormats ?? [])],
+      pets: [...(p?.more.pets ?? [])],
+      subRange: p?.more.subRange ?? null,
+      subCount: p?.more.subCount != null ? String(p.more.subCount) : '',
       instagram: p?.handles.instagram ?? '',
       goodreads: p?.handles.goodreads ?? '',
       reado: p?.handles.reado ?? '',
@@ -220,7 +230,15 @@ export function formValues<S extends DraftStep>(
   if (!section) return storedValues(step, p)
   const values = clone(section.values)
   // A draft kept from before the TMDB search holds the titles as plain text.
-  if (step === 'more') (values as MoreValues).screens = screenRowsFrom((values as { screens?: unknown }).screens)
+  if (step === 'more') {
+    const more = values as MoreValues
+    more.screens = screenRowsFrom((values as { screens?: unknown }).screens)
+    // A draft kept from before Lese-Format, Haustiere and SuB-Höhe has none of them.
+    more.readingFormats ??= []
+    more.pets ??= []
+    more.subRange ??= null
+    more.subCount ??= ''
+  }
   return values
 }
 
@@ -369,6 +387,16 @@ function handlesFromForm(v: MoreValues): Pick<HandlesInput, 'goodreads' | 'reado
   }
 }
 
+/**
+ * The SuB-Höhe as it is written: the exact number when she gave one, and the range that number falls in (the
+ * database holds the two together); without a number, the chip she picked. A number that is no number is none
+ * here (`checkMore` has said so before anything is sent).
+ */
+export function subHeight(v: Partial<Pick<MoreValues, 'subRange' | 'subCount'>>): Pick<MoreInput, 'subRange' | 'subCount'> {
+  const { count } = parseSubCount(v.subCount)
+  return count === null ? { subRange: v.subRange ?? null, subCount: null } : { subRange: subRangeOf(count), subCount: count }
+}
+
 /** The step's form as the write it becomes (`createProfile().saveMore`). */
 export function moreInput(v: MoreValues): MoreInput {
   return {
@@ -380,6 +408,10 @@ export function moreInput(v: MoreValues): MoreInput {
     emojis: parseEmojis(v.emojis).emojis,
     hobbies: [...v.hobbies],
     hobbyOther: v.hobbies.includes('andere') ? v.hobbyOther.trim() || null : null,
+    ...subHeight(v),
+    // A form value from before these fields (a write still waiting in the queue) has none of them.
+    readingFormats: [...(v.readingFormats ?? [])],
+    pets: [...(v.pets ?? [])],
     instagram: v.instagram.trim() || null,
     ...handlesFromForm(v),
   }
@@ -407,6 +439,10 @@ export function moreShown(
       emojis: input.emojis,
       hobbies: input.hobbies,
       hobbyOther: input.hobbyOther,
+      readingFormats: input.readingFormats,
+      pets: input.pets,
+      subRange: input.subRange,
+      subCount: input.subCount,
     },
     handles: {
       instagram: normaliseInstagram(input.instagram) || null,

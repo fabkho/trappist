@@ -543,6 +543,10 @@ describe('Mehr über dich', () => {
       emojis: ['📚', '👩🏽‍💻', '🇩🇪'],
       hobbies: ['yoga', 'wandern', 'andere'],
       hobbyOther: 'Podcasts',
+      readingFormats: ['print', 'audio'],
+      pets: ['cat', 'rabbit'],
+      subRange: '50_100',
+      subCount: 87,
       instagram: 'https://www.instagram.com/Lena.Liest/',
       goodreads: 'Lena M.',
       reado: 'https://reado.app/de/profile/Lena_Liest',
@@ -572,6 +576,10 @@ describe('Mehr über dich', () => {
       emojis: ['📚', '👩🏽‍💻', '🇩🇪'],
       hobbies: ['yoga', 'wandern', 'andere'],
       hobbyOther: 'Podcasts',
+      readingFormats: ['print', 'audio'],
+      pets: ['cat', 'rabbit'],
+      subRange: '50_100',
+      subCount: 87,
     })
     // Each handle as its platform has it: no URL, no @, lower case (READO as typed).
     expect(p.handles).toEqual({
@@ -601,6 +609,17 @@ describe('Mehr über dich', () => {
       error: 'Jede Serie und jeden Film kannst du nur einmal wählen.',
       field: 'screens',
     })
+    // Lese-Format, Haustiere, SuB-Höhe: the database's keys and the range that must follow the number.
+    expect(await profile.setMore({ ...NO_MORE, pets: ['none', 'dog'] })).toEqual({
+      error: '„Keine“ und ein Haustier passen nicht zusammen.',
+      field: 'pets',
+    })
+    expect(await profile.setMore({ ...NO_MORE, subRange: '200plus', subCount: 87 })).toEqual({
+      error: 'Die Zahl passt nicht zum gewählten Bereich.',
+      field: 'subCount',
+    })
+    expect(await profile.setMore({ ...NO_MORE, subRange: 'lt20', subCount: 10000 })).toMatchObject({ field: 'subCount' })
+    expect((await profile.setMore({ ...NO_MORE, readingFormats: ['print', 'print'] })).field).toBe('readingFormats')
     expect((await profile.setHandles({ ...NO_HANDLES, instagram: 'lena liest' })).error).toBe(
       'Das ist kein Instagram-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen.',
     )

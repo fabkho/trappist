@@ -13,6 +13,46 @@
 export const READING_LANGUAGES = ['de', 'en', 'mixed'] as const
 export type ReadingLanguage = (typeof READING_LANGUAGES)[number]
 
+/** Lese-Format: any of the three (`profiles.reading_formats`). */
+export const READING_FORMATS = ['print', 'ebook', 'audio'] as const
+export type ReadingFormat = (typeof READING_FORMATS)[number]
+
+/**
+ * Haustiere (`profiles.pets`): any of the seven, or „Keine“ (`none`), which stands alone: she answered, and the
+ * answer is no animal. An empty list is not answered.
+ */
+export const PETS = ['dog', 'cat', 'rabbit', 'bird', 'fish', 'horse', 'reptile'] as const
+export const PET_NONE = 'none'
+export type Pet = (typeof PETS)[number] | typeof PET_NONE
+
+/**
+ * SuB-Höhe: the chip (`profiles.sub_range`) and the exact number she may add (`profiles.sub_count`). The range
+ * follows the number, lower bound inclusive: 20 is „20–50“, 50 is „50–100“ (the database holds them to it).
+ */
+export const SUB_RANGES = ['lt20', '20_50', '50_100', '100_200', '200plus'] as const
+export type SubRange = (typeof SUB_RANGES)[number]
+export const SUB_COUNT_MAX = 9999
+
+/** The range an exact number falls in. */
+export function subRangeOf(count: number): SubRange {
+  if (count < 20) return 'lt20'
+  if (count < 50) return '20_50'
+  if (count < 100) return '50_100'
+  if (count < 200) return '100_200'
+  return '200plus'
+}
+
+/**
+ * The number field as typed: blank is none, digits are the count; anything else (or more than `SUB_COUNT_MAX`) is a
+ * problem, which the form says before it sends anything.
+ */
+export function parseSubCount(text: string | null | undefined): { count: number | null; problem: boolean } {
+  const trimmed = (text ?? '').trim()
+  if (trimmed === '') return { count: null, problem: false }
+  if (!/^\d{1,4}$/.test(trimmed)) return { count: null, problem: true }
+  return { count: Number(trimmed), problem: false }
+}
+
 /**
  * Drink der Wahl and Hobbys: keys of the Orga's lists (`app/data/options.ts`, kinds `drink` and
  * `hobby`) or `andere` with her own word. The database refuses a key that is not offered
@@ -66,6 +106,13 @@ export type MoreAboutMe = {
   emojis: string[]
   hobbies: Hobby[]
   hobbyOther: string | null
+  /** Lese-Format, in the order the app lists them; empty when not given. */
+  readingFormats: ReadingFormat[]
+  /** Haustiere; `['none']` is „Keine“, empty is not given. */
+  pets: Pet[]
+  subRange: SubRange | null
+  /** The exact SuB number, when she gave one (then `subRange` is its range). */
+  subCount: number | null
 }
 
 /**
@@ -101,6 +148,10 @@ export const NO_MORE: MoreAboutMe = {
   emojis: [],
   hobbies: [],
   hobbyOther: null,
+  readingFormats: [],
+  pets: [],
+  subRange: null,
+  subCount: null,
 }
 
 export const NO_HANDLES: Handles = { instagram: null, goodreads: null, reado: null, tiktok: null, fable: null, bookie: null }
@@ -114,7 +165,10 @@ export function hasMore(m: MoreAboutMe | null | undefined): boolean {
     m.readingLanguage !== null ||
     m.drinks.length > 0 ||
     m.emojis.length > 0 ||
-    m.hobbies.length > 0
+    m.hobbies.length > 0 ||
+    m.readingFormats.length > 0 ||
+    m.pets.length > 0 ||
+    m.subRange !== null
   )
 }
 
@@ -133,6 +187,10 @@ export function moreFromRow(
     emojis?: string[] | null
     hobbies?: string[] | null
     hobby_other?: string | null
+    reading_formats?: string[] | null
+    pets?: string[] | null
+    sub_range?: string | null
+    sub_count?: number | null
     sub_books?: Array<{ title: string; author?: string | null; cover?: string | null }> | null
   },
   /** Turns a stored path into the URL the app shows (`coverPublicUrl`); without it covers read as null. */
@@ -155,6 +213,10 @@ export function moreFromRow(
     emojis: row.emojis ?? [],
     hobbies: row.hobbies ?? [],
     hobbyOther: row.hobby_other ?? null,
+    readingFormats: READING_FORMATS.filter((key) => row.reading_formats?.includes(key)),
+    pets: [...PETS, PET_NONE].filter((key): key is Pet => !!row.pets?.includes(key)),
+    subRange: (SUB_RANGES as readonly string[]).includes(row.sub_range ?? '') ? (row.sub_range as SubRange) : null,
+    subCount: row.sub_count ?? null,
   }
 }
 

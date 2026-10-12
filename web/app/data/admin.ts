@@ -469,6 +469,10 @@ type MemberDetailRow = {
   emojis?: string[]
   hobbies?: string[]
   hobby_other?: string | null
+  reading_formats?: string[]
+  pets?: string[]
+  sub_range?: string | null
+  sub_count?: number | null
   job?: string | null
   instagram?: string | null
   goodreads?: string | null
