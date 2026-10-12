@@ -108,7 +108,7 @@ insert into public.member_phones (profile_id, phone) values (:'ana', '+491511234
 -- Bea shares nearly everything with Ana, typed differently.
 select tests.member('Bea') as bea \gset
 select tests.book(:'bea', 'top', 1, 'GLASPERLEN PROBE!', 'Hedda Probe');
-select tests.book(:'bea', 'top', 2, 'Stolz und Vorurteil', 'Austen, Jane');
+select tests.book(:'bea', 'top', 2, 'Emma', 'Austen, Jane');
 select tests.book(:'bea', 'hate', 1, 'fifty shades of test');
 select tests.book(:'bea', 'sub', 1, 'Ziegelstein');
 select tests.weekend(:'bea', 1);
@@ -123,7 +123,7 @@ insert into public.member_phones (profile_id, phone) values (:'bea', '+491769988
 -- One kind each, far away from Probstadt (no city, no distance).
 -- The same author, another book.
 select tests.member('Fay', 'Fernstadt', 48.57, 13.43) as fay \gset
-select tests.book(:'fay', 'top', 2, 'Stolz und Vorurteil', 'Austen, Jane');
+select tests.book(:'fay', 'top', 2, 'Emma', 'Austen, Jane');
 -- SuB and Gesprächsstoff.
 select tests.member('Gil', 'Fernstadt', 48.57, 13.43) as gil \gset
 select tests.book(:'gil', 'top', 2, 'Fifty Shades of Test');
@@ -209,7 +209,7 @@ select is(public.shared_with(:'bea'),
             jsonb_build_object('kind', 'sub', 'title', 'Der Ziegelstein')),
           'Ana and Bea: the folded book first, both volumes (ascending, numbers instead of titles), the dislike, the SuB; at most four');
 select is(public.shared_with(:'fay'), '[{"kind": "author", "name": "Jane Austen"}]'::jsonb,
-          '„Pride and Prejudice“ and „Stolz und Vorurteil“ meet through their author, in Ana''s spelling');
+          '„Pride and Prejudice“ and „Emma“ meet through their author, in Ana''s spelling');
 select is(public.shared_with(:'gil'),
           '[{"kind": "sub_love", "title": "Pride and Prejudice", "loves": "you"},
             {"kind": "spark", "title": "Fifty Shades of Test", "loves": "her"}]'::jsonb,
@@ -370,8 +370,8 @@ $$;
 -- Two with ten books each, four of them the same, and a weekend.
 select tests.member('Pia') as pia \gset
 select tests.member('Quin') as quin \gset
-select tests.long_list(:'pia', 'pia', 10, array['Gemeinsam A', 'Gemeinsam B', 'Gemeinsam C', 'Gemeinsam D']);
-select tests.long_list(:'quin', 'quin', 10, array['Gemeinsam B', 'Gemeinsam A', 'Gemeinsam D', 'Gemeinsam C']);
+select tests.long_list(:'pia', 'pia', 10, array['Aprikosenwind', 'Bernsteinhaus', 'Chamäleonzeit', 'Distelfeuer']);
+select tests.long_list(:'quin', 'quin', 10, array['Bernsteinhaus', 'Aprikosenwind', 'Distelfeuer', 'Chamäleonzeit']);
 select tests.weekend(:'pia', 1);
 select tests.weekend(:'quin', 1);
 

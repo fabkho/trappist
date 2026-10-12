@@ -88,10 +88,10 @@ switch). 4 and 7 are kinds of reasons inside 2. 5 and 6 are formats.
 - Where a member has nothing to go on, say so warmly and point to the profile: „Je mehr in deinem
   Profil steht, desto eher findet sich jemand.“ — that is also the nudge to fill in „Mehr über dich“.
 - **Free-text titles are the weak spot.** Books are stored as title + author, no external id
-  (book_search migration). „Stolz und Vorurteil“ and „Pride and Prejudice“ do not meet; the sketch
-  folds case, punctuation, articles and umlauts only. Options: also match on author („Ihr mögt beide
-  Jane Austen“, already in the sketch), store the Open Library work key when a book comes from the
-  search, or a small alias list for the classics.
+  (book_search migration). The sketch folds case, punctuation, articles and umlauts only; „Stolz und Vorurteil“
+  and „Pride and Prejudice“ meet as „Ihr mögt beide Jane Austen“. *Done in test round 4:* typos by trigram similarity
+  with the same author, translations by a curated alias list (`book_aliases`); Open Library work keys were tried and
+  rejected, 6 to 11 of 20 pairs (scoring.md, „Same book: typos and translations“).
 - With ~50 members the pool is small: a weekly suggestion runs out of strong candidates after a few
   months. Fine — the cadence can follow the community („when someone new joins“).
 
