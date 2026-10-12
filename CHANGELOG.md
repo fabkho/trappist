@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.3](https://github.com/fabkho/trappist/compare/v1.8.2...v1.8.3) (2026-10-12)
+
+
+### Fixes
+
+* **profile:** show the Online links as facts rows, like the facts above them ([#153](https://github.com/fabkho/trappist/issues/153)) ([fa84c27](https://github.com/fabkho/trappist/commit/fa84c27445f791fe2ea337ee78aeb88124af95d8))
+* **profile:** smaller covers in Profil bearbeiten's rows, same row height ([#155](https://github.com/fabkho/trappist/issues/155)) ([4037fb1](https://github.com/fabkho/trappist/commit/4037fb17a9e6988532f19a76e9dd3b08bba414cb))
+
 ## [1.8.2](https://github.com/fabkho/trappist/compare/v1.8.1...v1.8.2) (2026-10-12)
 
 
