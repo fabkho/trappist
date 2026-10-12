@@ -197,13 +197,16 @@ onBeforeUnmount(() => {
 
 // ------------------------------------------------------------- keyboard and drag
 
-// While the query has the keyboard the palette sits `sm` above it (Libellus' paletteLift), and the
+// While the query has the keyboard the palette sits `sm` plus the accessory bar above it (Libellus' paletteLift), and the
 // page holds still behind it (`pin`: iOS would pan it to the query, useKeyboardInset.ts).
 const { inset: keyboard, room } = useKeyboardViewport(() => open.value, { pin: true })
 const lift = computed(() => {
   if (!keyboard.value || !palette.value) return 0
   const resting = Number.parseFloat(getComputedStyle(palette.value).bottom) || 0
-  const gap = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--spacing-sm')) || 0
+  const root = getComputedStyle(document.documentElement)
+  // `sm` above the keyboard, and above iOS 26's form accessory bar (the pill over the keyboard, not counted
+  // in the visual viewport while the page is pinned) so the query row is never under it.
+  const gap = (Number.parseFloat(root.getPropertyValue('--spacing-sm')) || 0) + (Number.parseFloat(root.getPropertyValue('--size-keyboard-accessory')) || 0)
   return paletteLift(keyboard.value, gap, resting)
 })
 const { handlers, offset, dragging } = useSwipeDown(close)

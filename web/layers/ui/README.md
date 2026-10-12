@@ -156,6 +156,8 @@ What stands on the keyboard (`UiSheet`, `UiConfirm`, a search palette, a chat sc
   `visualViewport.height` does not always count it) covers the bottom ~56 pt of what stands on the keyboard. `UiSheet`
   keeps that much of its body's bottom free while the inset reads above 0 (`--size-keyboard-accessory`, a token; set it to 0
   where iOS counts the bar in the viewport) and reveals the focused field above that strip.
+  What is not a sheet stands above the bar instead: the chat's composer (`--float-bottom`) and the search palettes
+  (`paletteLift`'s gap) lift by the same token.
 - A field under 16 px makes iOS zoom the page in on focus and keep it zoomed (`no-focus-zoom`
   prevents that; the layer's own fields are larger).
 

@@ -687,6 +687,7 @@ What the thread shows through (r8): under the top bar the page colour is opaque 
 fades over `md` below it (`veil`); under the composer it is opaque from just above the composer (chips included) down
 to the keyboard, with `md` of fade above (`floor`, `chat.floor`), so no bubble shows between the glass pills or under the
 capsule's rim.
+On iOS (inset above 0) the composer stands `keyboardAccessory` (56) above its usual `sm`, over the form accessory bar the page cannot hide; the search palettes lift by the same (`sm` + 56).
 Sending never waits (optimistic, `stores/chat.ts`):
 - send → a `clientId` (`newClientId()`), the message in the chat's save queue (`data/saveQueue.ts`, kept in
   localStorage under the tab's own key `trappist.chatQueue.<her id>.<tab id>`), the bubble at once, a touch lighter (70 %); after 1.5 s still on its
@@ -2313,7 +2314,7 @@ looks like the earlier system more than like layout C:
 - **Blau's `inkFaint` is under 4.5:1** on the card (3.8:1 on white, 3.6:1 on `surface`). The app uses it for eyebrows,
   meta lines and inactive tabs, which docs/DESIGN.md §10 says it may not be (text ≥ 4.5:1). The sign-in mail uses
   `inkMuted` for the same roles (6.5:1 or more). Changing the token is the owner's call: `design/tokens.json`, both themes.
-- **To check on a real iPhone (r8, `web/e2e/keyboard.spec.ts` simulates the visual viewport only):** whether iOS 26 counts
+- **To check on a real iPhone (r8):** whether iOS 26 counts
   the form accessory bar in `visualViewport.height` in the installed app (if it does, `size.keyboardAccessory` can go to 0
   and sheets lose 56 pt of dead space at the bottom); that the Wohnort answers and the other text sheets stand clear of
   the pill; that a drag on the chat thread closes the keyboard without a flicker and the chips return; that the iOS
