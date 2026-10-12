@@ -5,16 +5,24 @@ import { moreFromRow, type Handles, type MoreAboutMe, type Screen, type ScreenKi
 // ------------------------------------------------------------------ the wizard
 
 /**
- * The wizard's steps in order (spec 4.2). `photo`, `hate`, `bio` and `more`
- * ("Mehr über dich") are optional; `done` is the screen after completion,
- * never a step one passes. Leaving the last one, `more`, completes the profile.
+ * The wizard's steps in order (spec 4.2). Only `about` holds what a complete
+ * profile needs (name, birthday, city); every other step is a bonus. `done` is
+ * the screen after completion, never a step one passes. Leaving the last one,
+ * `more`, completes the profile.
  */
 export const WIZARD_STEPS = ['about', 'photo', 'weekends-genre', 'top', 'hate', 'bio', 'more', 'done'] as const
 export type WizardStep = (typeof WIZARD_STEPS)[number]
 /** A step a member can move past; recorded in `profiles.wizard_step`. */
 export type PassableStep = Exclude<WizardStep, 'done'>
 
-const OPTIONAL_STEPS: ReadonlySet<WizardStep> = new Set(['photo', 'hate', 'bio', 'more'])
+const OPTIONAL_STEPS: ReadonlySet<WizardStep> = new Set([
+  'photo',
+  'weekends-genre',
+  'top',
+  'hate',
+  'bio',
+  'more',
+])
 
 /** The last step: its "Weiter" (or "Überspringen") completes the profile. */
 export const LAST_STEP: PassableStep = 'more'
@@ -28,13 +36,13 @@ export type Genre = string
 
 export const BIO_MAX = 300
 export const GENRE_OTHER_MAX = 40
-/** How many favourite genres she may pick (`profiles_genres_count`: one to three). */
+/** How many favourite genres she may pick (`profiles_genres_count`: none to three). */
 export const GENRES_MAX = 3
 export const BOOK_TITLE_MAX = 120
 export const BOOK_AUTHOR_MAX = 80
 /** The most books one list holds (Lieblingsbücher, Nicht meins, SuB-Leichen); `set_books` refuses more. */
 export const BOOKS_MAX = 10
-/** The Lieblingsbücher a complete profile needs (`set_books` / `profile_missing`); the other two lists may stay empty. */
+/** The places a book list keeps open for her: the same three she loves, offered as a nudge, never asked for. */
 export const TOP_BOOKS_MIN = 3
 export const NAME_MIN = 2
 export const NAME_MAX = 40
@@ -310,18 +318,10 @@ type StepFacts = Pick<
 >
 
 
-/** Whether a step holds what the profile needs from it. Optional steps always do. */
+/** Whether a step holds what the profile needs from it. Only `about` needs anything; the rest are bonuses. */
 export function stepIsFilled(step: WizardStep, p: StepFacts): boolean {
-  switch (step) {
-    case 'about':
-      return !!p.name && !!p.birthDate && !!p.city
-    case 'weekends-genre':
-      return p.genres.length > 0 && (!p.genres.includes('andere') || !!p.genreOther)
-    case 'top':
-      return p.topBooks.length >= TOP_BOOKS_MIN
-    default:
-      return OPTIONAL_STEPS.has(step) || step === 'done'
-  }
+  if (step === 'about') return !!p.name && !!p.birthDate && !!p.city
+  return OPTIONAL_STEPS.has(step) || step === 'done'
 }
 
 /**
@@ -518,7 +518,7 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
   {
     match: 'profile_field_required',
     field: null,
-    sentence: 'Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.',
+    sentence: 'Name, Geburtsdatum und Wohnort gehören zu deinem Profil und können nicht leer bleiben.',
   },
   // Storage's own wording for the bucket's limits (supabase/migrations, avatars).
   {

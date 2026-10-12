@@ -12,11 +12,9 @@ export const shell = {
     locked: (tab: string) => `${tab}, gesperrt`,
   },
 
-  // The parts of an unfinished profile the gate names, in the order the wizard asks for them.
+  // What an unfinished profile still lacks: what complete_profile() asks (spec 4.2), and nothing more.
   missing: {
     about: 'deine Angaben zu dir',
-    genres: 'deine Lieblingsgenres',
-    books: 'drei Lieblingsbücher',
     nothing: 'ein paar letzte Angaben',
     sentence: (parts: string[]) => `Es fehlen noch ${listGerman(parts)}.`,
   },

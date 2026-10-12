@@ -16,9 +16,10 @@ import type { ChosenHow } from './chosen'
  * A ✕ takes a book out and the ones after it move up.
  *
  * `min` places stay open as numbered dashed outlines (the Lieblingsbücher keep three: „Noch 2
- * Lieblingsbücher“ says how many are missing); beyond them „Buch hinzufügen“ opens one more place and
- * its search, until `max` books stand there, and then says that the list is full. Places without a title
- * are left out when the list is saved. The order is the order she entered them (there is no reordering).
+ * Lieblingsbücher“ says how many of them are still empty); beyond them „Buch hinzufügen“ opens one more
+ * place and its search, until `max` books stand there, and then says that the list is full. Places
+ * without a title are left out when the list is saved. The order is the order she entered them (there is
+ * no reordering). The places are an offer, never a rule: a list may be saved with fewer, or none.
  */
 const props = withDefaults(
   defineProps<{

@@ -84,8 +84,8 @@ for Android. Rules in `ios/AGENTS.md`.
 | 2a | Beruf | optional text ≤60 chars, shown under her name | no |
 | 3 | Weekends | read-only: from her invite code(s) and the Orga; she never picks or removes one. Another weekend's code is redeemed in Profil bearbeiten ("Einladungscode einlösen") | no (someone who joined with an Orga code has none until a code or the Orga adds one); the host is at every weekend |
 | 4 | Location | city search → pick one result; stored as city name + lat/lng | yes |
-| 5 | Favorite genres | multi-select from the Orga's list (4.6, Profil-Auswahl), 1 to 3 (+ "other" with free text) | yes (≥1) |
-| 6 | Lieblingsbücher | 3 to 10 × title (free text with a book search: a suggestion fills title, author and cover; a title as typed is saved alone, there is no author field), in her order | yes (≥3) |
+| 5 | Favorite genres | multi-select from the Orga's list (4.6, Profil-Auswahl), 0 to 3 (+ "other" with free text) | no |
+| 6 | Lieblingsbücher | 0 to 10 × title (free text with a book search: a suggestion fills title, author and cover; a title as typed is saved alone, there is no author field), in her order | no |
 | 7 | Nicht meins: books I couldn't stand | 0 to 10 × title, same search | no |
 | 8 | Short bio | text ≤300 chars | no |
 | 9 | Phone number | stored privately, only shared via explicit action (see 4.4) | no |
@@ -157,7 +157,7 @@ for Android. Rules in `ios/AGENTS.md`.
 ### 4.5 Profile & Settings (tab 3)
 - Edit all profile fields.
 - Her books stand in three piles, each its own part and each the same horizontal row of covers (it scrolls sideways):
-  Lieblingsbücher (3 to 10), SuB-Leichen ("Gekauft, aber noch nicht gelesen.", 0 to 10), Nicht meins (0 to 10). Add a book
+  Lieblingsbücher (0 to 10), SuB-Leichen ("Gekauft, aber noch nicht gelesen.", 0 to 10), Nicht meins (0 to 10). Add a book
   straight from a pile: the "+" after her Lieblingsbücher (and after her SuB-Leichen while it has
   room) opens the book search there; the book picked is saved to that list at once, like an edit (its cover flies into place).
 - Notification toggles, language, logout.
@@ -292,9 +292,9 @@ Row-Level Security (all tables):
   in her direction. The two members may select their row's id, parties and date, never its status;
   third parties nothing. `accepted` (`connected`) is the pair M3's conversations belong to.
 - Members write only their own profile, and only the columns they edit (column-level update grant).
-  `completed_at` is set by `complete_profile()`, which checks the required fields (name, date of birth,
-  city, ≥1 genre (+ own wording for "andere"), ≥1 top book) and names what is missing. A weekend is not
-  among them. A complete profile cannot be edited below that minimum.
+  `completed_at` is set by `complete_profile()`, which checks the required fields (name, date of birth and a
+  city with its coordinates) and names what is missing. Her genres, her books and everything else are bonuses
+  (`20270314120000_completion_only_about.sql`). A complete profile cannot be edited below those three.
 - **Weekends come from invite codes** (`20261231120000_weekends_from_invites.sql`): `admit_user()` links
   the code's weekend when the code is paid for (on confirmation); `redeem_invite(code)` (a member, not
   banned) adds another weekend's code for one use, recorded in `invite_redemptions`; the Orga's
@@ -644,11 +644,10 @@ Decided for „Mehr über dich" (the owner's decisions after Nina's test, and th
 Decided for the length of the book lists (the owner's test round 4):
 
 - „Top 3“ is **„Lieblingsbücher“** everywhere it shows; the kind key `top` and the keys `top_books_required` and
-  `top_books` (in `profile_incomplete`) stay. **Lieblingsbücher: 3 to 10** (a complete profile keeps at least three:
-  `set_books` and deleting a favourite refuse to go below with `top_books_required`; the wizard step and Profil
-  bearbeiten say „Noch 2 Lieblingsbücher“ and do not go on). **Nicht meins and SuB-Leichen: 0 to 10**
-  (`books_too_many` above ten). A profile completed earlier with fewer than three stays complete (`profile_missing`
-  only asks of a profile that is not complete yet); the rule bites when she edits the list.
+  `top_books` (in `profile_incomplete`) stay. **All three lists: 0 to 10** (`books_too_many` above ten). The three
+  open places of the favourites' form and the „Noch 2 Lieblingsbücher“ under them are an offer, not a rule: the
+  minimum of three is gone (`20270314120000_completion_only_about.sql`) and neither the wizard step nor Profil
+  bearbeiten holds her up over a list.
 - The list is edited as one component (`BookRowsInput`): the books she entered, open numbered places up to three for
   the Lieblingsbücher, „Buch hinzufügen“ after the last book until ten, a ✕ on each book (the rest move up), the count
   („4 von 10“) and, at ten, the note that the list is full. There is no reordering: the order is the one she entered.

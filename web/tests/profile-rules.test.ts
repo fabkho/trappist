@@ -63,19 +63,16 @@ describe('where the wizard resumes', () => {
     expect(resumeStep({ ...blank, ...about, wizardStep: 'photo' })).toBe('weekends-genre')
   })
 
-  it('wants a genre, and her own wording when the genre is "andere"; never a weekend (they come from codes)', () => {
+  it('never asks for a genre or a weekend (a bonus, and they come from codes)', () => {
     const passed = { ...blank, ...about, wizardStep: 'weekends-genre' as const }
-    expect(resumeStep({ ...passed, genres: ['lyrik'] })).toBe('top')
-    expect(resumeStep({ ...passed, genres: [] })).toBe('weekends-genre')
-    expect(resumeStep({ ...passed, ...weekendsGenre, genres: ['andere'] })).toBe('weekends-genre')
-    expect(resumeStep({ ...passed, ...weekendsGenre, genres: ['lyrik', 'andere'] })).toBe('weekends-genre')
-    expect(resumeStep({ ...passed, ...weekendsGenre, genres: ['andere'], genreOther: 'Comics' })).toBe('top')
+    expect(resumeStep({ ...passed, genres: [] })).toBe('top')
+    expect(resumeStep({ ...passed, ...weekendsGenre, genres: ['andere'] })).toBe('top')
     expect(resumeStep({ ...passed, ...weekendsGenre, genres: ['lyrik', 'klassiker', 'romance'] })).toBe('top')
   })
 
-  it('wants at least one favourite book', () => {
+  it('treats the favourites as a bonus: the step passes with none', () => {
     const passed = { ...blank, ...about, ...weekendsGenre, wizardStep: 'top' as const }
-    expect(resumeStep(passed)).toBe('top')
+    expect(resumeStep(passed)).toBe('hate')
     expect(resumeStep({ ...passed, ...top })).toBe('hate')
   })
 
@@ -89,8 +86,8 @@ describe('where the wizard resumes', () => {
   })
 
   it('goes back to the first gap, not to the furthest step', () => {
-    // Passed everything once, then her favourites were somehow emptied.
-    expect(resumeStep({ ...blank, ...about, ...weekendsGenre, wizardStep: 'bio' })).toBe('top')
+    // Passed everything once, then her name was somehow emptied.
+    expect(resumeStep({ ...blank, ...weekendsGenre, wizardStep: 'bio' })).toBe('about')
   })
 
   it('is done once the profile is complete, whatever else is recorded', () => {
@@ -106,8 +103,8 @@ describe('weekends are not hers to fill', () => {
     expect(resumeStep(genresOnly)).toBe('top')
   })
 
-  it('still wants a genre', () => {
-    expect(resumeStep({ ...genresOnly, genres: [] })).toBe('weekends-genre')
+  it('does not ask for a genre', () => {
+    expect(resumeStep({ ...genresOnly, genres: [] })).toBe('top')
   })
 
   it('never names weekends among what is still missing on the locked screens', () => {
@@ -203,7 +200,7 @@ describe('the German for every refusal', () => {
     ['invite_code_expired', 'Dieser Einladungscode ist abgelaufen.', 'invite'],
     ['invite_code_exhausted', 'Dieser Einladungscode ist schon aufgebraucht.', 'invite'],
     ['invite_code_revoked', 'Dieser Einladungscode gilt nicht mehr.', 'invite'],
-    ['profile_field_required', 'Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben.', null],
+    ['profile_field_required', 'Name, Geburtsdatum und Wohnort gehören zu deinem Profil und können nicht leer bleiben.', null],
     ['mime type image/png is not supported', 'Bitte wähle ein Foto im Format JPEG oder WebP.', 'avatar'],
     ['The object exceeded the maximum allowed size', 'Das Foto ist zu groß. Es darf höchstens 2 MB haben.', 'avatar'],
     ['not_signed_in', 'Bitte melde dich noch einmal an.', null],
@@ -245,21 +242,22 @@ describe('the German for every refusal', () => {
   })
 })
 
-describe('three Lieblingsbücher, up to ten', () => {
+describe('the Lieblingsbücher: three places, up to ten books', () => {
   const book = (n: number) => ({ title: `Buch ${n}`, author: null })
 
-  it('wants three before the favourites step counts as filled', () => {
+  it('offers three places and asks for none of them', () => {
     const base = { ...blank, ...about, ...weekendsGenre }
-    expect(stepIsFilled('top', { ...base, topBooks: [book(1), book(2)] })).toBe(false)
-    expect(stepIsFilled('top', { ...base, topBooks: [book(1), book(2), book(3)] })).toBe(true)
-    expect(resumeStep({ ...base, wizardStep: 'weekends-genre', topBooks: [book(1), book(2)] })).toBe('top')
+    expect(stepIsFilled('top', { ...base, topBooks: [] })).toBe(true)
+    expect(stepIsFilled('top', { ...base, topBooks: [book(1), book(2)] })).toBe(true)
+    expect(resumeStep({ ...base, wizardStep: 'weekends-genre', topBooks: [book(1)] })).toBe('top')
+    expect(resumeStep({ ...base, wizardStep: 'top', topBooks: [book(1)] })).toBe('hate')
   })
 
   it('does not ask a complete profile again', () => {
     expect(resumeStep({ ...blank, topBooks: [book(1)], completedAt: '2026-10-02T12:00:00Z' })).toBe('done')
   })
 
-  it('knows the bounds', () => {
+  it('knows the bounds and the places it offers', () => {
     expect(TOP_BOOKS_MIN).toBe(3)
     expect(BOOKS_MAX).toBe(10)
   })

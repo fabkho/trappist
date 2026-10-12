@@ -136,10 +136,10 @@ select throws_ok(
   format($$ update public.profiles set birth_date = %L where id = auth.uid() $$, (:'today'::date + 1)),
   'birth_date_out_of_range', 'a date still to come is no age');
 
--- genres: one to three distinct keys from the list
-select throws_ok(
+-- genres: none to three distinct keys from the list
+select lives_ok(
   $$ update public.profiles set genres = '{}' where id = auth.uid() $$,
-  '23514', null, 'no genres at all is refused: null is "not chosen yet", an empty list is nothing');
+  'no genres at all is fine: they are a bonus');
 select lives_ok(
   $$ update public.profiles set genres = array['lyrik'] where id = auth.uid() $$,
   'one genre is fine');

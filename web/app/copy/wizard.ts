@@ -40,7 +40,7 @@ export const wizardCopy = {
     },
     top: {
       title: 'Deine Lieblingsbücher',
-      lead: 'Die Bücher, die du allen in die Hand drücken würdest. Drei brauchst du, bis zu zehn passen hinein.',
+      lead: 'Die Bücher, die du allen in die Hand drücken würdest. Bis zu zehn passen hinein, und es darf auch leer bleiben.',
     },
     hate: {
       title: 'Nicht meins',
@@ -116,7 +116,6 @@ export const wizardCopy = {
     genreLabel: 'Lieblingsgenres',
     genreHint: 'Bis zu drei',
     genreLimit: 'Höchstens drei Genres.',
-    genreMissing: 'Bitte wähle mindestens ein Genre aus.',
     otherLabel: 'Dein Genre',
     otherPlaceholder: 'z. B. Graphic Novels',
   },
@@ -128,14 +127,7 @@ export const wizardCopy = {
     titleLabel: (index: number) => `Buch ${index}, Titel`,
     /** The author of a picked book, as the place names it. */
     by: (author: string) => `von ${author}`,
-    /** The Lieblingsbücher still short of three (wizard and Bearbeiten refuse to go on): `missing` is how many. */
-    topMissing: (missing: number) =>
-      missing >= 3
-        ? 'Trag mindestens drei Lieblingsbücher ein.'
-        : missing === 2
-          ? 'Trag noch zwei Lieblingsbücher ein.'
-          : 'Trag noch ein Lieblingsbuch ein.',
-    /** Under the Lieblingsbücher while there are fewer than three. */
+    /** Under the Lieblingsbücher while the three places are not all filled yet: what is still empty, never a rule. */
     topNeed: (missing: number) => (missing === 1 ? 'Noch 1 Lieblingsbuch' : `Noch ${missing} Lieblingsbücher`),
     /** How many of the ten places are filled, at the end of a list. */
     count: (count: number, max: number) => `${count} von ${max}`,

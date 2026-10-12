@@ -1,12 +1,12 @@
--- Lieblingsbücher (3 to 10) and the books she could not stand or leaves unread (0 to 10) (#7):
+-- The three book lists (none to ten each) (#7):
 --   supabase test db
 --
 -- The list contract (up to ten, in order, title required), that a member
--- writes only her own, that set_books replaces a list atomically, and that a
--- complete profile cannot lose its last favourite.
-
+-- writes only her own, and that set_books replaces a list atomically. The
+-- favourites are a bonus like the other two lists: a complete profile may hold
+-- any number of them (20270314120000_completion_only_about.sql).
 begin;
-select plan(38);
+select plan(37);
 
 create schema if not exists tests;
 
@@ -98,7 +98,7 @@ select lives_ok(
   'ten Nicht meins are fine');
 select lives_ok($$ select public.set_books('hate', '[]') $$, 'and none');
 select lives_ok($$ select public.set_books('top', '[{"title":"Der Zauberberg"}]') $$,
-  'before the profile is complete the favourites may be fewer than three (she is on her way)');
+  'a list may hold one book, whatever the profile''s state');
 select throws_ok(
   $$ select public.set_books('top', '[{"title":"Gut"},{"title":"   "}]') $$,
   '23514', null, 'a list with a blank title is refused');
@@ -144,7 +144,7 @@ select results_eq(
   $$ values ('Miras Lieblingsbuch') $$,
   'nor rename or remove what is on it');
 
--- --------------------------------------------------- a complete profile's minimum
+-- ------------------------------------------------ the favourites are a bonus
 
 -- Rosa as she would be after the wizard (the fixture writes as the owner; how
 -- completion is earned is profile_completion_test.sql).
@@ -163,12 +163,11 @@ set local role authenticated;
 
 select lives_ok($$ select public.complete_profile() $$,
   'a profile completed with fewer than three favourites is not taken back');
-select throws_ok(
-  $$ select public.set_books('top', '[]') $$,
-  'top_books_required', 'a complete profile cannot empty its favourites');
-select throws_ok(
+select lives_ok(
   $$ select public.set_books('top', '[{"title":"Emma"},{"title":"Persuasion"}]') $$,
-  'top_books_required', 'nor keep fewer than three');
+  'and may hold fewer than three');
+select lives_ok($$ select public.set_books('top', '[]') $$,
+  'or none at all');
 select lives_ok(
   $$ select public.set_books('top', '[{"title":"Emma","author":"Jane Austen"},{"title":"Persuasion"},{"title":"Sense and Sensibility"}]') $$,
   'but can swap them for three others');
@@ -182,20 +181,13 @@ select lives_ok(
   $$ select public.set_books('hate', '[]') $$,
   'and still empty the optional list');
 
--- Around the RPC, straight at the table: the deferred check catches it at
--- commit. `set constraints … immediate` brings that moment forward so the test
--- can see it inside its own transaction.
-set constraints all immediate;
-select throws_ok(
-  $$ delete from public.books where profile_id = auth.uid() and kind = 'top' $$,
-  'top_books_required', 'deleting the favourites directly is refused too');
-select throws_ok(
-  $$ delete from public.books where profile_id = auth.uid() and kind = 'top' and position = 3 $$,
-  'top_books_required', 'and so is taking the third one away');
-select throws_ok(
+-- Around the RPC, straight at the table: the minimum of three is gone there too.
+select lives_ok(
   $$ update public.books set kind = 'hate' where profile_id = auth.uid() and kind = 'top' $$,
-  'top_books_required', 'and so is turning it into a disliked one');
-set constraints all deferred;
+  'turning the favourites into disliked ones is allowed too');
+select lives_ok(
+  $$ delete from public.books where profile_id = auth.uid() $$,
+  'and taking every book away');
 
 -- ---------------------------------------------------------------- as a visitor
 

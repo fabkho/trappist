@@ -83,7 +83,7 @@ export const profileEditCopy = {
     drinks: { title: 'Drink der Wahl' },
     hobbies: { title: 'Hobbys' },
     emojis: { title: 'Lieblings-Emojis', label: 'Bis zu drei Emojis', hint: 'Mit der Emoji-Tastatur.' },
-    top: { title: 'Lieblingsbücher', hint: 'Mindestens drei, höchstens zehn.' },
+    top: { title: 'Lieblingsbücher', hint: 'Bis zu zehn. Darf auch leer bleiben.' },
     hate: { title: 'Nicht meins', hint: 'Bis zu zehn. Darf auch leer bleiben.' },
     sub: { title: 'SuB-Leichen', hint: 'Bücher, die zu lange ungelesen rumliegen. Bis zu zehn.' },
     screens: { title: 'Serien & Filme', hint: 'Drei bis zehn Titel, mit Poster. Darf auch leer bleiben.' },

@@ -3,12 +3,12 @@
 --
 -- complete_profile() is the only way `completed_at` is set: it says which
 -- required field is missing, one by one, and stamps the profile once nothing
--- is. A weekend is not among them: weekends come from invite codes and the Orga
--- (invite_weekends_test.sql). A complete profile cannot be edited below the
--- minimum.
+-- is. Her name, her birthday and her city are all it asks for (20270314120000:
+-- genres and books are bonuses and never named). A complete profile cannot be
+-- edited below those three; everything else may go.
 
 begin;
-select plan(21);
+select plan(17);
 
 create schema if not exists tests;
 
@@ -51,8 +51,8 @@ select tests.act_as(:'ida_id');
 
 select throws_ok(
   $$ select public.complete_profile() $$,
-  'profile_incomplete: name, birth_date, city, genres, top_books',
-  'a fresh profile is refused, with everything it lacks named');
+  'profile_incomplete: name, birth_date, city',
+  'a fresh profile is refused, with the three it lacks named');
 
 -- --------------------------------------------------- her weekends are not hers to set
 
@@ -62,7 +62,8 @@ select throws_ok(
 
 -- ----------------------------------------------- each missing field, one by one
 
--- Everything but the name; then each field in turn is the only one missing.
+-- Everything but the name; then each field in turn is the only one missing. The
+-- bonuses she happens to have are named nowhere.
 update public.profiles
   set birth_date = '1990-06-15', city = 'Leipzig', lat = 51.3397, lng = 12.3731, genres = array['lyrik']
   where id = auth.uid();
@@ -79,27 +80,14 @@ update public.profiles set birth_date = '1990-06-15', city = null, lat = null, l
 select throws_ok($$ select public.complete_profile() $$,
   'profile_incomplete: city', 'a missing city is named');
 
-update public.profiles set city = 'Leipzig', lat = 51.3397, lng = 12.3731, genres = null where id = auth.uid();
-select throws_ok($$ select public.complete_profile() $$,
-  'profile_incomplete: genres', 'missing genres are named');
-
--- "andere" without her own wording cannot even be stored (profile_fields_test),
--- so it never reaches completion; the key exists for completeness of the list.
-update public.profiles set genres = array['andere'], genre_other = 'Comics' where id = auth.uid();
-select public.set_books('top', '[]');
-select throws_ok($$ select public.complete_profile() $$,
-  'profile_incomplete: top_books', 'no favourite book is named');
-select public.set_books('top', '[{"title":"Die Blechtrommel"},{"title":"Effi Briest"}]');
-select throws_ok($$ select public.complete_profile() $$,
-  'profile_incomplete: top_books', 'two are not enough: three Lieblingsbücher are needed');
-
 -- ------------------------------------------------------------------ complete
 
-select public.set_books('top', '[{"title":"Die Blechtrommel"},{"title":"Effi Briest"},{"title":"Der Steppenwolf"}]');
+-- Back to her own three, with every bonus gone: no genre, no book, no photo.
+update public.profiles set city = 'Leipzig', lat = 51.3397, lng = 12.3731, genres = null where id = auth.uid();
+select public.set_books('top', '[]');
 
-select is((select count(*)::int from public.profile_weekends where profile_id = auth.uid()), 0,
-  'she has no weekend (her code had none)');
-select isnt(public.complete_profile(), null, 'with everything there, the profile completes, weekend or not');
+select isnt(public.complete_profile(), null,
+  'with her name, her birthday and her city the profile completes, bonuses or not');
 select isnt((select completed_at from public.profiles where id = auth.uid()), null,
   'and says so');
 select is(public.complete_profile(), (select completed_at from public.profiles where id = auth.uid()),
@@ -110,15 +98,15 @@ select is(public.complete_profile(), (select completed_at from public.profiles w
 select throws_ok($$ update public.profiles set name = '  ' where id = auth.uid() $$,
   'profile_field_required', 'nor blank its name');
 select throws_ok($$ update public.profiles set birth_date = null where id = auth.uid() $$,
-  'profile_field_required', 'nor drop its birth year');
+  'profile_field_required', 'nor drop its birthday');
 select throws_ok($$ update public.profiles set city = null, lat = null, lng = null where id = auth.uid() $$,
   'profile_field_required', 'nor its city');
-select throws_ok($$ update public.profiles set genres = null where id = auth.uid() $$,
-  'profile_field_required', 'nor its genres');
-select throws_ok($$ update public.profiles set genres = '{}' where id = auth.uid() $$,
-  '23514', null, 'and an empty list is no way around it');
+select lives_ok($$ update public.profiles set genres = null where id = auth.uid() $$,
+  'the bonuses may go: her genres with them');
+select lives_ok($$ update public.profiles set genres = '{}' where id = auth.uid() $$,
+  'an empty list is no way below the minimum either');
 select lives_ok($$ update public.profiles set bio = null, avatar_path = null where id = auth.uid() $$,
-  'the optional fields stay optional');
+  'and so are the other optional fields');
 
 -- The Orga may take a complete member's last weekend: none is required.
 reset role;

@@ -132,14 +132,11 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await page.getByTestId('wizardWeekends.genre.lyrik').click()
   await page.getByTestId('wizard.next').click()
 
-  // 4 Lieblingsbücher: three are needed, two are not enough.
+  // 4 Lieblingsbücher: three places, and none of them is asked for (the hint counts the empties).
   await step(page, 'top')
   await enterBook(page, 'wizardTop.title', 0, 'Die Unendlichkeit in einer Stunde')
   await enterBook(page, 'wizardTop.title', 1, 'Die Wand')
   await expect(page.getByTestId('wizardTop.need')).toHaveText('Noch 1 Lieblingsbuch')
-  await page.getByTestId('wizard.next').click()
-  await expect(page.getByTestId('wizardTop.booksError')).toHaveText('Trag noch ein Lieblingsbuch ein.')
-  await step(page, 'top')
   await enterBook(page, 'wizardTop.title', 2, 'Stoner')
   await expect(page.getByTestId('wizardTop.need')).toHaveCount(0)
   // The fourth place comes with „Buch hinzufügen“, and goes again with its ✕.
@@ -293,7 +290,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('profile.goodreads')).toHaveCount(0)
 })
 
-test('leaving after step 3 resumes on step 4, and a refused completion says what is missing', async ({
+test('leaving after step 3 resumes on step 4, and emptied favourites do not stop her', async ({
   page,
 }) => {
   await stubGeoapify(page)
@@ -339,8 +336,9 @@ test('leaving after step 3 resumes on step 4, and a refused completion says what
   await page.goto('/profil/assistent/bio')
   await step(page, 'top')
 
-  // On to the end; meanwhile her favourite book is gone (another phone emptied it). The
-  // database refuses to complete and the last step says what is missing.
+  // On to the end; meanwhile her favourite books are gone (another phone emptied the list).
+  // The books are a bonus: her name, her birthday and her city are all the profile asks for,
+  // and she is done all the same.
   await enterBooks(page, 'wizardTop.title', THREE_BOOKS)
   await page.getByTestId('wizard.next').click()
   await step(page, 'hate')
@@ -352,12 +350,7 @@ test('leaving after step 3 resumes on step 4, and a refused completion says what
   await expect.poll(() => booksOf(email, 'top')).toEqual(THREE_BOOKS)
   await dropTopBooks(email)
   await page.getByTestId('wizard.tertiary').click()
-  await expect(page.getByTestId('wizard.missingSentence')).toHaveText(
-    'Für dein Profil fehlt noch: mindestens drei Lieblingsbücher.',
-  )
-  await step(page, 'more')
-  expect((await profileOf(email)).completed_at).toBeNull()
-  await page.getByTestId('wizard.missing.top_books').click()
-  await step(page, 'top')
-  await expect(page.getByTestId('wizard.missing')).toHaveCount(0)
+  await step(page, 'done')
+  expect((await profileOf(email)).completed_at).not.toBeNull()
+  expect(await booksOf(email, 'top')).toEqual([])
 })
