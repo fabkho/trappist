@@ -31,6 +31,10 @@
 -- A title typed without an author takes on the spelling of the book with an author it resembles
 -- (the other way round nothing changes), so it cannot bridge two authors.
 
+-- ------------------------------------------------------------ the extension
+-- Trigram similarity (`extensions.similarity`). The hosted project does not have it yet; local stacks may.
+create extension if not exists pg_trgm with schema extensions;
+
 -- ------------------------------------------------------------ the alias list
 
 create table public.book_aliases (
