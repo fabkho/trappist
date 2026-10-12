@@ -1,13 +1,13 @@
 -- Lieblings-Serien & Filme as rows (20270312120000_screens_tmdb.sql):
 --   supabase test db
 --
--- public.screens is read as her own, written only through set_screens (none, or three to ten; the same
--- entry or title not twice; a list kept from before may stay as it is); profiles.top_screens is a mirror of
+-- public.screens is read as her own, written only through set_screens (none to ten, no minimum; the same
+-- entry or title not twice); profiles.top_screens is a mirror of
 -- the titles and a write to it by the app cached from before turns into rows; the sheet, the export and the
 -- matching read the rows (a TMDB entry is one title by its id, a typed one by its folded title).
 
 begin;
-select plan(50);
+select plan(52);
 
 create schema if not exists tests;
 
@@ -119,11 +119,12 @@ select results_eq($$ select title, poster from public.screens order by position 
   format($$ values (%L, %L), (%L, %L), (%L, null) $$, :'tb', :'p2', :'ta', :'p1', :'tc'),
   'and a poster she has stays with its title when the list is sent without it');
 
-select throws_ok(format($$ select public.set_screens(%L::jsonb) $$, jsonb_build_array(
+select lives_ok(format($$ select public.set_screens(%L::jsonb) $$, jsonb_build_array(
     jsonb_build_object('title', :'ta'), jsonb_build_object('title', :'tb'))),
-  '23514', 'screens_min_three', 'two titles are refused: none, or at least three');
-select throws_ok(format($$ select public.set_screens(%L::jsonb) $$, jsonb_build_array(jsonb_build_object('title', :'ta'))),
-  '23514', 'screens_min_three', 'and one');
+  'two titles are fine: a list is none to ten (no minimum of three)');
+select is((select count(*)::int from public.screens), 2, 'two rows');
+select lives_ok(format($$ select public.set_screens(%L::jsonb) $$, jsonb_build_array(jsonb_build_object('title', :'ta'))),
+  'and one');
 select throws_ok(format($$ select public.set_screens(%L::jsonb) $$,
     (select jsonb_agg(jsonb_build_object('title', 'T' || g)) from generate_series(1, 11) g)),
   '23514', 'screens_too_many', 'eleven are refused');
@@ -172,10 +173,13 @@ update public.profiles set top_screens = array[:'tc', 'Etwas Neues'] where id = 
 select is((select count(*)::int from public.screens), 2, 'two titles, as that app wrote them');
 select lives_ok(format($$ select public.set_screens(%L::jsonb) $$, jsonb_build_array(
     jsonb_build_object('title', :'tc'), jsonb_build_object('title', 'Etwas Neues'))),
-  'a list of two she already has can be saved again (editing something else must not fail)');
-select throws_ok(format($$ select public.set_screens(%L::jsonb) $$, jsonb_build_array(
+  'a list of two she already has can be saved again');
+select lives_ok(format($$ select public.set_screens(%L::jsonb) $$, jsonb_build_array(
     jsonb_build_object('title', :'tc'), jsonb_build_object('title', 'Etwas Anderes'))),
-  '23514', 'screens_min_three', 'but changing it to another two is refused');
+  'and so can another two: no minimum');
+select lives_ok(format($$ select public.set_screens(%L::jsonb) $$, jsonb_build_array(
+    jsonb_build_object('title', :'tc'), jsonb_build_object('title', 'Etwas Neues'))),
+  'and back');
 reset role;
 
 -- The old app's poster, stored by title afterwards (the function `books`), reaches the row.

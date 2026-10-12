@@ -8,7 +8,7 @@
 -- edited below those three; everything else may go.
 
 begin;
-select plan(17);
+select plan(19);
 
 create schema if not exists tests;
 
@@ -107,6 +107,13 @@ select lives_ok($$ update public.profiles set genres = '{}' where id = auth.uid(
   'an empty list is no way below the minimum either');
 select lives_ok($$ update public.profiles set bio = null, avatar_path = null where id = auth.uid() $$,
   'and so are the other optional fields');
+
+-- Genres have no maximum (20270316120000): every option at once is fine, a null among them is not.
+select lives_ok($$ update public.profiles set genres = array['literarische-fiktion', 'klassiker', 'krimi-thriller', 'fantasy-sf',
+  'romance', 'historischer-roman', 'sachbuch', 'biografie-memoir', 'lyrik', 'young-adult'] where id = auth.uid() $$,
+  'ten genres are fine: no maximum');
+select throws_ok($$ update public.profiles set genres = array['lyrik', null] where id = auth.uid() $$,
+  '23514', null, 'a null among them is refused');
 
 -- The Orga may take a complete member's last weekend: none is required.
 reset role;

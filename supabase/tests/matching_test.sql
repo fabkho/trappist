@@ -14,7 +14,7 @@
 -- so the seed cannot interfere.
 
 begin;
-select plan(70);
+select plan(73);
 
 create schema if not exists tests;
 
@@ -232,6 +232,20 @@ select ok(tests.kinds(public.shared_with(:'ivy')) = array['near']
           'under 60 km: the distance in steps of 5 km');
 select is(public.shared_with(:'con') ->> 0, '{"kind": "weekend", "volumes": [9001]}',
           'reasons are there for a connected member too (the sheet, request cards)');
+
+-- ------------------------------------------------ genres are not rationed
+
+-- Genres have no maximum (20270316120000). The genre field is a Dice overlap, 2·shared ÷ (hers + mine), so a member
+-- who ticks every box does not dominate: she scores less with a small taste that lies inside hers than two small
+-- tastes do with each other, and the same shared genre is worth less the more she lists.
+select is(public.matching_dice(array['a', 'b', 'c'], array['a', 'b', 'c'], null, '{}'::jsonb, 50), 1::double precision,
+          'two equal lists of three: 1');
+select ok(public.matching_dice(array['a', 'b', 'c'], array['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o'], null, '{}'::jsonb, 50)
+          = 2 * 3 / 18.0,
+          'three genres inside a list of fifteen: 6 / 18, far from a full match');
+select ok(public.matching_dice(array['a', 'b', 'c'], array['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o'], null, '{}'::jsonb, 50)
+          < public.matching_dice(array['a', 'b', 'c'], array['a', 'b', 'x'], null, '{}'::jsonb, 50),
+          'and below two small tastes that share two of three');
 
 -- ------------------------------------------------------------ nothing to say
 
