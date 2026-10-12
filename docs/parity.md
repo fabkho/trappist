@@ -1026,12 +1026,12 @@ Content, in order (parts are left out when there is nothing in them):
   "Volumes" (her Volumes as numbers, ascending, joined with " · ": "Volume 1 · Volume 3", `OwnProfile.weekends[].volume`, a
   retired weekend is not listed; the host: "Bei allen Volumes dabei, als Gastgeberin"). Members know a weekend by its
   number and never by its title.
-- "Online" (eyebrow + an inset `UiRowGroup`; left out when she filled in no link; on someone else's profile only for a
+- "Online" (eyebrow, then a second facts sheet in the same style as the one above — mono label left, value right, hairline under each row; not an inset settings group, it is a presentation; left out when she filled in no link; on someone else's profile only for a
   connected member): one row per filled platform in the order Goodreads, READO, StoryGraph, Instagram, TikTok: the
-  platform's name, "@<name>" at the right (Goodreads: "Profil öffnen" when she gave the link to her profile, her name as
-  plain text — no link, no ↗ — when it is a legacy name), the layer's `external` icon (↗) trailing; the whole row is the
-  link (`UiRow as="a"`, `target=_blank`, `rel=noopener noreferrer`, `platformUrl`), aria-label "@<name> auf <Plattform>
-  öffnen" (Goodreads "Profil auf Goodreads öffnen"). The Orga's member page shows the same section. No line about who sees
+  platform's name as label, "@<name>" at the right as a link in `accentInk` with an underline and a small ↗ (`external`, 14) after
+  the text (Goodreads: "Profil öffnen" when she gave the link to her profile, her name as plain text — no link, no ↗ —
+  when it is a legacy name); each row 44 pt tall, the whole value is the tap target (`<a target=_blank rel=noopener noreferrer>`,
+  `platformUrl`), aria-label "@<name> auf <Plattform> öffnen" (Goodreads "Profil auf Goodreads öffnen"). The Orga's member page shows the same section. No line about who sees
   the links (the owner's test round 2): the form says it.
 - Her books in three piles, each its own part under its own eyebrow (the owner's test round 2: Lieblingsbücher and SuB
   in one row made no sense; round 4: all three the same way, `ProfileShelf`, on Mein Profil and the member sheet alike).
@@ -1074,7 +1074,7 @@ IDs: `profile.head`, `profile.name`, `profile.meta`, `profile.photo`, `profile.i
 `profile.about`, `profile.hidden`, `profile.unfinished`, `profile.finish`, `profile.facts`, `profile.genres` (Liest),
 `profile.genre` (each genre), `profile.readingLanguage`, `profile.drinks`, `profile.drink`, `profile.hobbies`,
 `profile.hobby`, `profile.job`, `profile.birthday`, `profile.weekends` (Volumes), `profile.weekendsHost` (the host's line), `profile.online` (the
-section), one row each `profile.goodreads`, `profile.reado`, `profile.storygraph`, `profile.instagram`, `profile.tiktok` (a link when it has an address), `profile.books` (the Lieblingsbücher part), `profile.topShelf`, `profile.subs` (the SuB-Leichen part),
+section), one row each `profile.goodreads`, `profile.reado`, `profile.storygraph`, `profile.instagram`, `profile.tiktok` (the `<a>` in the row's value when it has an address, else a plain span), `profile.books` (the Lieblingsbücher part), `profile.topShelf`, `profile.subs` (the SuB-Leichen part),
 `profile.subHint`, `profile.subShelf` (on the shelves each place carries `data-shelf`: `top-<title>`, `add-top`,
 `sub-<title>`, `add-sub`), `profile.top` (each Lieblingsbuch), `profile.hate` (the Nicht-meins part), `profile.hateShelf`, `profile.hateBook`,
 `profile.addTop`, `profile.addSub`, the palette's `profile.addBookPalette`, `profile.addBookQuery`,
