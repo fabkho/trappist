@@ -70,6 +70,8 @@ const drinks = computed(() => (props.more ? drinkNames(props.more) : []))
 const formats = computed(() => (props.more ? readingFormatNames(props.more.readingFormats) : []))
 const pets = computed(() => (props.more ? petNames(props.more.pets) : []))
 const subLine = computed(() => (props.more ? subSizeLine(props.more) : ''))
+/** Her Auto-Buy-Autor:innen as the facts row reads them: the names, in her order. */
+const autobuy = computed(() => (props.more?.autobuyAuthors ?? []).map((a) => a.name))
 const language = computed(() => (props.more?.readingLanguage ? facts.readsIn(props.more.readingLanguage) : null))
 const emojis = computed(() => (props.withHead ? [] : (props.more?.emojis ?? [])))
 /**
@@ -100,6 +102,7 @@ const hasFacts = computed(
     !!language.value ||
     formats.value.length > 0 ||
     !!subLine.value ||
+    autobuy.value.length > 0 ||
     drinks.value.length > 0 ||
     hobbies.value.length > 0 ||
     pets.value.length > 0 ||
@@ -146,6 +149,14 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
         <template v-if="subLine">
           <dt class="eyebrow">{{ facts.sub }}</dt>
           <dd class="text-subhead text-ink" data-testid="profile.subSize">{{ subLine }}</dd>
+        </template>
+        <template v-if="autobuy.length">
+          <dt class="eyebrow">{{ facts.autobuy }}</dt>
+          <dd class="text-subhead text-ink" data-testid="profile.autobuy">
+            <template v-for="(name, index) in autobuy" :key="name">
+              <template v-if="index">, </template><span data-testid="profile.autobuyAuthor">{{ name }}</span>
+            </template>
+          </dd>
         </template>
         <template v-if="drinks.length">
           <dt class="eyebrow">{{ facts.drinks }}</dt>
