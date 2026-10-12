@@ -1934,8 +1934,18 @@ Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
   hinzufügen“.
 - "SuB-Leichen", hint "Bücher, die zu lange ungelesen rumliegen.": a list of up to ten books, exactly like Lieblingsbücher / Hat mir nicht gefallen (`BookRowsInput`, shared by every book list, with the book search,
   see "Buchsuche"; stored as `books` kind `sub`)
+- "SuB-Höhe" (after the SuB-Leichen; `FieldSubSize`, shared with Profil bearbeiten's sheet), hint „Wie viele ungelesene Bücher liegen
+  bei dir? Schätzen reicht.“: one range as a `UiPill` `radio` — unter 20 · 20–50 · 50–100 · 100–200 · 200+ (lower bound
+  inclusive: 20 is „20–50“; a second tap lets it go) — and a `UiField` „Oder genau“ (numeric keyboard, placeholder
+  „z. B. 87“, hint „Mit einer Zahl wählt sich der Bereich von selbst.“). Typing a number lights the range it falls in
+  (the number wins); tapping another range empties a number that does not belong to it. Stored as `profiles.sub_range` +
+  `sub_count` (0–9999; the range follows the number: the check `profiles_sub_count_matches`). Not a number or over
+  9999: „Die Zahl deiner ungelesenen Bücher muss zwischen 0 und 9999 liegen.“ (test ids `wizardMore.subRange.<key>`,
+  `wizardMore.subCount`)
 - "Lesesprache": pills Deutsch · Englisch · Gemischt (`UiPill` `radio`), a radio group (`aria-checked`); a tap on
   the chosen one clears it
+- "Lese-Format" (`FieldReadingFormat`): pills Print/Buch · eBook · Hörbuch, any number (hint „Mehrere sind möglich“);
+  `profiles.reading_formats` (keys print, ebook, audio); `wizardMore.format.<key>`
 - "Drink der Wahl": pills of the Orga's drinks (Profil-Auswahl; seeded Kaffee · Matcha · Tee · Red Bull) · Andere, any number
   (hint "Mehrere sind möglich"; r4-quick removed the cap of three); "Andere" opens "Dein Drink" (placeholder
   "z. B. Chai Latte", ≤ 40)
@@ -1947,6 +1957,11 @@ Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
   "Mehrere sind möglich"; r4-quick removed the cap of five); a drink
   or hobby the Orga removed that she still has stands after them, chosen;
   "Andere" opens "Dein Hobby" (placeholder "z. B. Podcasts", ≤ 40)
+- "Haustiere" (after the Hobbys; `FieldPets`): emoji pills 🐶 Hund · 🐱 Katze · 🐰 Kaninchen · 🐦 Vogel · 🐠 Fisch · 🐴 Pferd ·
+  🦎 Reptil and „Keine“ (hint „Mehrere sind möglich“); the emoji is decoration (`aria-hidden`), the word the label. „Keine“
+  is an answer of its own and stands alone: it lets the animals go and an animal lets it go (the check
+  `profiles_pets_none_alone`). `profiles.pets` (dog, cat, rabbit, bird, fish, horse, reptile, none); `wizardMore.pet.<key>`.
+  An empty list is not answered, `none` is „Keine“.
 - "Online", lock icon, "Sehen nur Mitglieder, mit denen du verbunden bist.": six fields in the order Goodreads ·
   READO · Fable · Bookie · Instagram · TikTok (`PlatformField`, shared with Profil bearbeiten's link sheet); each field has a heading with its mark (`PlatformMark`, a monogram square) and its name (`wizardMore.<platform>Heading`), since "Name" alone does not say where.
   Fable and Bookie, like Goodreads, take "Link zu deinem Profil" (Fable: "fable.co/fabler/…", hint "Fable kennt keine Namen, nur den Link zu deinem Profil."; Bookie: "bookie.de/…", hint "Nur ein Link zu bookie.de geht."). Goodreads is
@@ -2031,11 +2046,14 @@ chevron):
   Footnote: "Die anderen sehen dein Alter und deinen Geburtstag (12. März), das Jahr nur die Orga." (the day is hers).
 - Lesen: Volumes (calendar; the count, "Alle" for the host) · Einladungscode einlösen (ticket; not for the host) ·
   Lieblingsgenres (star; the names, "Noch leer") · Lesesprache (translate; a compact `UiSegmented` DE · EN · Beides at
-  the row's end, nothing lit while she has none).
+  the row's end, nothing lit while she has none) · Lese-Format (ebook; „Print/Buch, Hörbuch“, "Noch leer"; a sheet of
+  the chips).
 - Bücher: Lieblingsbücher (heart) · Hat mir nicht gefallen (slash) · SuB-Leichen (stack): the first three covers (`xxs`, 24 px wide, 36 tall: 6 px of air above and below in the 48 px row, the row's height unchanged) and the
-  count at the end, "Noch leer" without books.
+  count at the end, "Noch leer" without books · SuB-Höhe (stack; the number she gave, else the range „50–100“, "Noch leer";
+  a sheet with the chips and the number field).
 - Mehr über dich: Serien & Filme (eye; the first three posters from TMDB, `kind="screen"`, `xxs`, and the count) · Drink der Wahl
-  (drop) · Hobbys (sun) · Lieblings-Emojis (heart; the emojis themselves).
+  (drop) · Hobbys (sun) · Haustiere (paw, a new icon of the layer; the animals' emojis, „Keine“ in words; a sheet of the
+  emoji chips) · Lieblings-Emojis (heart; the emojis themselves).
 - Externe Links: Goodreads · READO · Fable · Bookie · Instagram · TikTok (each with its `PlatformMark` in the row's lead slot; "@name", Goodreads her name from
   the link or "Profil", Fable and Bookie "Profil", "Noch leer"). Footnote: "Sehen nur Mitglieder, mit denen du verbunden bist."
 Only for a complete profile (an incomplete one → `/profil/assistent`). The load error is an `ErrorBanner`.

@@ -93,7 +93,7 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
 | 7 | Hat mir nicht gefallen: books I couldn't stand | 0 to 10 × title, same search | no |
 | 8 | Short bio | text ≤300 chars | no |
 | 9 | Phone number | stored privately, only shared via explicit action (see 4.4) | no |
-| 10 | „Mehr über dich" (wizard's last step; in Profil bearbeiten its fields are rows of their own) | Lieblings-Serien & Filme (0 to 10, picked from TMDB's search, with their posters) · SuB-Leichen (≤10 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Externe Links: Goodreads, Fable and Bookie (the link to her profile each), READO, Instagram, TikTok (a name each; only connected members see them) | no, every one |
+| 10 | „Mehr über dich" (wizard's last step; in Profil bearbeiten its fields are rows of their own) | Lieblings-Serien & Filme (0 to 10, picked from TMDB's search, with their posters) · SuB-Leichen (≤10 books, a title, and the author when the book search found it) · SuB-Höhe (a range — unter 20, 20–50, 50–100, 100–200, 200+ — and, optionally, the exact number) · Lesesprache (Deutsch, Englisch, gemischt) · Lese-Format (Print/Buch, eBook, Hörbuch; several) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Externe Links: Goodreads, Fable and Bookie (the link to her profile each), READO, Instagram, TikTok (a name each; only connected members see them) | no, every one |
 
 - **Weekends come from invite codes.** The wizard has no step for them (test round 8; it showed hers read-only before): they
   stand in the facts of Mein Profil ("Volumes", members say Volume for a weekend; the host's line is unchanged) and in Profil
@@ -235,7 +235,9 @@ invite_codes    id, code, label, max_uses, uses, expires_at, created_by, weekend
                 null: an Orga code), revoked_at, revoked_by
 invite_redemptions invite_code_id, account_id, weekend_id, redeemed_at   -- "Einladungscode einlösen"
 profiles (+)    top_screens text[] (deprecated mirror of `screens`, ≤10), reading_language ('de'|'en'|'mixed'), drinks text[] (≤3 keys) + drink_other,
-                emojis text[] (≤3, one emoji each), hobbies text[] (≤5 keys) + hobby_other   -- „Mehr über dich"
+                emojis text[] (≤3, one emoji each), hobbies text[] (≤5 keys) + hobby_other,
+                reading_formats text[] (print|ebook|audio), pets text[] (dog|cat|rabbit|bird|fish|horse|reptile|none, `none` alone),
+                sub_range ('lt20'|'20_50'|'50_100'|'100_200'|'200plus') + sub_count (0–9999, the range follows it)   -- „Mehr über dich"
 profile_options id, kind ('genre'|'drink'|'hobby'), key (stable slug, never changed), label (≤40), position,
                 retired_at, created_at   -- the choices of genres/drinks/hobbies; anyone signed in reads,
                 admins write through admin_*; never deleted. A key a member adds must be offered, one she
