@@ -115,7 +115,10 @@ select is(tests.named(:'old_orphan'), true, 'an upload older than a day that no 
 select is(tests.named(:'young_orphan'), false, 'a younger one stays: its message may be on its way');
 select is(tests.named(:'old_sent'), false, 'an old object a message points at stays');
 select is(tests.named(:'lenas') or tests.named(:'mias'), false, 'so do both members'' photos in the conversation');
-select is((select count(*)::int from public.chat_media_trash), 0, 'nothing is queued while every message stands');
+-- Only this test's own objects (its conversation, whose id is this run's): the shared stack holds the
+-- queued paths of other runs' deleted members, and counting those would say nothing about this one.
+select is((select count(*)::int from public.chat_media_trash where path like :'conv' || '/%'), 0,
+  'nothing of this conversation is queued while every message stands');
 select is(array_length(public.chat_media_sweep_batch(1), 1), 1, 'the batch is at most the limit');
 select is(public.chat_media_sweep_batch(100000, interval '1 hour') @> array[:'young_orphan'], true,
   'with a shorter grace the younger upload is named too');
