@@ -48,9 +48,9 @@ returns void language sql as $$
     values (p_id, 'top', 1, 'Lieblingsbuch'), (p_id, 'top', 2, 'Zweites Lieblingsbuch'), (p_id, 'top', 3, 'Drittes Lieblingsbuch');
 $$;
 
-insert into public.weekends (id, title, starts_on, ends_on, location, is_active) values
-  ('cccccccc-0000-4000-8000-000000000001', 'Kartenwochenende', '2026-05-01', '2026-05-03', 'Eifel', true),
-  ('cccccccc-0000-4000-8000-000000000002', 'Altes Wochenende', '2024-05-01', '2024-05-03', 'Harz', true);
+insert into public.weekends (id, title, starts_on, ends_on, location, is_active, volume) values
+  ('cccccccc-0000-4000-8000-000000000001', 'Kartenwochenende', '2026-05-01', '2026-05-03', 'Eifel', true, 9002),
+  ('cccccccc-0000-4000-8000-000000000002', 'Altes Wochenende', '2024-05-01', '2024-05-03', 'Harz', true, 9001);
 
 select tests.signup('kana@example.com', '{"name":"Ana","invite_code":"MAPS"}'::jsonb)  as ana_id \gset
 select tests.signup('kbea@example.com', '{"name":"Bea","invite_code":"MAPS"}'::jsonb)  as bea_id \gset
@@ -88,7 +88,7 @@ select is(
   'map_members() returns what a marker needs, and nothing of the account');
 select is(
   (select proargnames from pg_proc where oid = 'public.member_profile(uuid)'::regprocedure),
-  array['p_id', 'id', 'name', 'age', 'city', 'avatar_path', 'updated_at', 'weekend_titles', 'genres',
+  array['p_id', 'id', 'name', 'age', 'city', 'avatar_path', 'updated_at', 'weekend_volumes', 'genres',
         'genre_other', 'top_books', 'hate_books', 'bio', 'is_host', 'sub_books', 'top_screens',
         'reading_language', 'drinks', 'drink_other', 'emojis', 'hobbies', 'hobby_other', 'top_screen_covers',
         'job', 'birthday'],
@@ -153,9 +153,9 @@ select is((select row(name, age, city, avatar_path)::text from public.member_pro
   row('Bea', extract(year from age((now() at time zone 'Europe/Berlin')::date, date '1979-06-15'))::int, 'Kiel',
       :'bea_id' || '/avatar.jpg')::text,
   'the sheet''s head: name, age, city, photo');
-select is((select weekend_titles from public.member_profile(:'bea_id')),
-  array['Kartenwochenende', 'Altes Wochenende'],
-  'her weekends by title, newest first, the retired one included');
+select is((select weekend_volumes from public.member_profile(:'bea_id')),
+  array[9001, 9002],
+  'her weekends as volumes (numbers, ascending; never the titles), the retired one included');
 select is((select genres from public.member_profile(:'bea_id')), array['lyrik', 'andere'],
   'her genres in her order');
 select is((select genre_other from public.member_profile(:'bea_id')), 'Briefromane',
