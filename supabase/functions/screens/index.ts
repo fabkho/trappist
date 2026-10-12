@@ -16,18 +16,20 @@
 //                            SERVICE ROLE ONLY: gives the titles typed as free text (no TMDB entry) the entry
 //                            that is meant (the same title, the year of "(2005)" if given), its kind, year and
 //                            poster; see README "Serien & Filme: backfill"
-//   POST {refresh: {limit?}} SERVICE ROLE ONLY: TMDB's terms allow no cache older than six months, so entries
-//                            last looked at 150 days ago are asked for again (title, year, poster); an entry
-//                            TMDB no longer has loses its TMDB data and stays a typed title
+//   POST {refresh: {limit?}} SERVICE ROLE ONLY, or with `x-refresh-secret` (the database's monthly job, no JWT):
+//                            TMDB's terms allow no cache older than six months, so entries last looked at 150
+//                            days ago are asked for again (title, year, poster); an entry TMDB no longer has
+//                            loses its TMDB data and stays a typed title (README "Production: refreshing TMDB")
 //
-// Only for a signed-in member with a profile who is not banned (JWT verified by the gateway; books_allowed()
-// asked with her token: the wizard uses it before her profile is complete).
+// Only for a signed-in member with a profile who is not banned (the token is checked by books_allowed(), asked
+// with her token: the wizard uses it before her profile is complete).
 //
 // Environment (README: "Serien & Filme (TMDB)"):
 //   TMDB_TOKEN             TMDB's v4 „API Read Access Token“ (a function secret; never in the app)
 //   TMDB_BASE              default https://api.themoviedb.org (the tests point it at a stub)
 //   TMDB_IMAGE_BASE        default https://image.tmdb.org (likewise)
 //   TMDB_ANSWER_MS         how long an answer is remembered, default 600000 (10 min)
+//   SCREENS_REFRESH_SECRET the shared secret of the monthly refresh (Vault's screens_refresh_secret; README)
 //   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY  provided by the runtime
 //
 // Pure parts, ranking and parsing: tmdb.ts. The cover helpers (names, image types) are books/covers.ts.
@@ -303,12 +305,11 @@ async function refresh(options: unknown): Promise<Record<string, unknown>> {
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
   const authorization = req.headers.get('authorization') ?? ''
-  if (!authorization) return json(403, { error: 'not_allowed' })
 
   let failure: Record<string, unknown> = { items: [] }
   try {
     if (req.method === 'GET') {
-      if (!(await memberAllowed(authorization))) return json(403, { error: 'not_allowed' })
+      if (!authorization || !(await memberAllowed(authorization))) return json(403, { error: 'not_allowed' })
       const params = new URL(req.url).searchParams
       const path = params.get('poster')
       return path ? await poster(path, params.get('size') ?? 'w154') : json(400, { error: 'bad_request' })
@@ -316,21 +317,26 @@ Deno.serve(async (req) => {
     if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' })
     const body = await req.json().catch(() => null)
 
-    // The backfill and the refresh are the operator's: the service role key, nothing else. On the hosted
-    // project the runtime's SUPABASE_SERVICE_ROLE_KEY is the new secret key (sb_secret_…) while the gateway
-    // (verify_jwt) only lets a JWT through as the bearer: so the operator sends the legacy service role JWT
-    // as the bearer and the secret key as `apikey`. Either header matching the runtime's key is enough
-    // (locally both are the same JWT).
+    // The backfill and the refresh are the operator's: the service role key, nothing else; the monthly refresh
+    // is the database's (pg_cron, screens_refresh_kick()), which has no JWT: it sends the shared secret in
+    // `x-refresh-secret` (SCREENS_REFRESH_SECRET), the same check as chat-media-sweep's. verify_jwt is off for
+    // this function (supabase/config.toml), so the checks here are the only ones. On the hosted project the
+    // runtime's SUPABASE_SERVICE_ROLE_KEY is the new secret key (sb_secret_…): the operator sends the legacy
+    // service role JWT as the bearer and the secret key as `apikey`; either header matching the runtime's key is
+    // enough (locally both are the same JWT).
     if (body && typeof body === 'object' && ('backfill' in body || 'refresh' in body)) {
-      const bearer = authorization.replace(/^Bearer\s+/i, '')
-      const apikey = req.headers.get('apikey') ?? ''
-      const operator = (await secretsMatch(bearer, serviceKey())) || (apikey !== '' && (await secretsMatch(apikey, serviceKey())))
-      if (!operator) return json(403, { error: 'not_allowed' })
+      const scheduled = !('backfill' in body) && (await secretsMatch(req.headers.get('x-refresh-secret') ?? '', env('SCREENS_REFRESH_SECRET')))
+      if (!scheduled) {
+        const bearer = authorization.replace(/^Bearer\s+/i, '')
+        const apikey = req.headers.get('apikey') ?? ''
+        const operator = (await secretsMatch(bearer, serviceKey())) || (apikey !== '' && (await secretsMatch(apikey, serviceKey())))
+        if (!operator) return json(403, { error: 'not_allowed' })
+      }
       const work = 'backfill' in body ? backfill(body.backfill) : refresh(body.refresh)
       return json(200, await work.catch((e) => ({ error: String(e) })))
     }
 
-    if (!(await memberAllowed(authorization))) return json(403, { error: 'not_allowed' })
+    if (!authorization || !(await memberAllowed(authorization))) return json(403, { error: 'not_allowed' })
     if (typeof body?.store === 'string') {
       failure = { poster: null }
       // The picked suggestion's poster, kept by us; null when it cannot be (the title is saved without).
