@@ -20,6 +20,8 @@ import { serviceRoleKey, sleep, sql, stack } from './support/stack'
 const PORT = 3121
 const FUNCTION_URL = `http://127.0.0.1:${PORT}`
 const TOKEN = 'stub-read-access-token'
+/** The database's monthly refresh sends it in `x-refresh-secret` (SCREENS_REFRESH_SECRET of the function). */
+const REFRESH_SECRET = 'stub-refresh-secret'
 const COVER = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==', 'base64')
 const tag = Math.random().toString(36).slice(2, 8)
 
@@ -89,6 +91,7 @@ describe.skipIf(!deno)('the function, against a TMDB stub', () => {
         SUPABASE_URL: stack.url,
         SUPABASE_ANON_KEY: stack.anonKey,
         SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey(),
+        SCREENS_REFRESH_SECRET: REFRESH_SECRET,
       },
     })
     child.stdout?.on('data', (chunk) => (output += chunk))
@@ -217,6 +220,37 @@ describe.skipIf(!deno)('the function, against a TMDB stub', () => {
     const exported = (await dora.client.rpc('export_my_data')).data
     expect(exported.screens.map((s: { title: string; tmdb_id: number | null }) => [s.title, s.tmdb_id])).toEqual([[typed, null], ['Dune', 438631], ['Fleabag', 67070]])
     expect(exported.profile.top_screen_covers).toEqual([null, dune!.split('/covers/')[1], fleabag!.split('/covers/')[1]])
+  })
+
+  it('refreshes on the shared secret of the monthly job, and on nothing else of it', async () => {
+    const pia = await signUpMember('Pia Punktlich')
+    await completeMember(pia)
+    const title = `Frisch ${tag}`
+    const others = [`Zwei ${tag}`, `Drei ${tag}`]
+    expect(await createProfile(pia.client).setMore({ ...NO_MORE, screens: [{ title }, { title: others[0]! }, { title: others[1]! }] })).toEqual({ error: null, field: null })
+    // The first one looked at 200 days ago (due), with a TMDB entry the stub knows under another name now.
+    await sql("update public.screens set kind = 'tv', tmdb_id = 777001, year = 2001, tmdb_checked_at = now() - interval '200 days' where profile_id = $1 and position = 1", [pia.id])
+    details.set(777001, `Gleich neu ${tag}`)
+    const scheduled = (body: unknown, secret?: string) =>
+      fetch(`${FUNCTION_URL}/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(secret === undefined ? {} : { 'x-refresh-secret': secret }) },
+        body: JSON.stringify(body),
+      })
+
+    // No secret, a wrong one, the secret for another call, a member's search: none of them is the job.
+    expect((await scheduled({ refresh: { limit: 100 } })).status).toBe(403)
+    expect((await scheduled({ refresh: { limit: 100 } }, 'stub-refresh-secreT')).status).toBe(403)
+    expect((await scheduled({ backfill: { limit: 2 } }, REFRESH_SECRET)).status).toBe(403)
+    expect((await scheduled({ q: 'Fleabag' }, REFRESH_SECRET)).status).toBe(403)
+    const titles = () => sql<{ title: string }>('select title from public.screens where profile_id = $1 order by position', [pia.id])
+    expect(await titles()).toEqual([{ title }, { title: others[0]! }, { title: others[1]! }])
+
+    // The job's call: no JWT, the secret, and the entry is asked for again.
+    const answer = await scheduled({ refresh: { limit: 100 } }, REFRESH_SECRET)
+    expect(answer.status).toBe(200)
+    expect((await answer.json()).entries).toMatchObject({ refreshed: expect.any(Number), failed: 0 })
+    expect(await titles()).toEqual([{ title: `Gleich neu ${tag}` }, { title: others[0]! }, { title: others[1]! }])
   })
 
   it('does the backfill and the refresh for the operator only', async () => {

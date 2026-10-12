@@ -397,7 +397,31 @@ SUPABASE_URL=https://mtgmjgogkmjhsdzsuegl.supabase.co SUPABASE_SERVICE_ROLE_KEY=
 Check: `select count(*) filter (where tmdb_id is null), count(*) from public.screens;` (the rest are titles TMDB did not know under that
 title: they stay as typed). **TMDB allows no cached data older than six months**, so
 `supabase/scripts/backfill-screens.sh refresh` has to run at least every five months (it asks TMDB again for the entries that are 150 days old
-and updates title, year and poster; an entry TMDB no longer has becomes a typed title). Nothing schedules it yet.
+and updates title, year and poster; an entry TMDB no longer has becomes a typed title). A monthly job does it by itself (below); the
+script stays for a run by hand.
+
+**Production: refreshing TMDB data monthly.** The migration `20270313120000_screens_refresh_cron.sql` schedules `refresh-screens-tmdb`
+(pg_cron, `17 4 3 * *`: the 3rd of every month, 04:17 UTC). `screens_refresh_kick()` asks the function `screens` with `{refresh: {limit: 100}}`
+and the shared secret in `x-refresh-secret`; the function refreshes the entries last looked at 150 days ago. An entry is then at most 150 + 31
+days old at its next look, inside TMDB's six months. One call covers the month for about 50 members: a call that could not cover all the due
+entries (`remaining` in the answer, see `net._http_response`) is finished by `supabase/scripts/backfill-screens.sh refresh`, by hand. The job
+sends nothing while Vault lacks its two values, locally for instance. The function is called without a JWT (`verify_jwt = false` for
+`screens` in `supabase/config.toml`); the secret is its check, and the members' and the operator's checks stay as they were.
+
+One-time setup on production, after the release that ships the migration and the function (before that the job's call is refused, and nothing
+else changes):
+
+1. `supabase secrets set --project-ref mtgmjgogkmjhsdzsuegl SCREENS_REFRESH_SECRET=…` with a fresh random value (`openssl rand -hex 32`; not
+   the chat sweep's nor push's secret). The function reads it as `SCREENS_REFRESH_SECRET`.
+2. The release's deploy publishes `screens` with `verify_jwt = false` from `supabase/config.toml` (the function checks the member's token
+   itself); no step by hand. Until it is live, the gateway still wants a JWT and the job's call fails with 401.
+3. The two Vault values, in the SQL editor (the same secret as in step 1):
+   ```sql
+   select vault.create_secret('https://mtgmjgogkmjhsdzsuegl.supabase.co/functions/v1/screens', 'screens_refresh_url');
+   select vault.create_secret('<the SCREENS_REFRESH_SECRET>', 'screens_refresh_secret');
+   ```
+4. Check: `select public.screens_refresh_kick();`, then `select status_code, content from net._http_response order by created desc limit 1;`
+   should say 200 with `{"entries":{…}}`. `select jobname, schedule from cron.job` lists `refresh-screens-tmdb`.
 
 **Locally**, the functions' secrets file takes the token (the file is outside the repo and never called `.env`):
 `TMDB_TOKEN=…` on a line of `/tmp/trappist-media-local-secrets` (the owner's is in `~/orca/specs/trappist/tmdb-local.env`), then
@@ -499,9 +523,9 @@ A release without a note for its version (only fixes) shows the version line but
    1. checks that the tag is on `main` and that `production` only moves forward;
    2. links the hosted project (`SUPABASE_PROJECT_REF`), prints `supabase db push --linked --include-all
       --dry-run`, then applies it (never the seed). A failure stops here: nothing else changes;
-   3. deploys every function under `supabase/functions/` (`books`, `chat-media-sweep`, `push`) with
+   3. deploys every function under `supabase/functions/` (`books`, `chat-media-sweep`, `push`, `screens`) with
       `supabase functions deploy <name> --use-api`; `verify_jwt` comes from `supabase/config.toml`
-      (`push` and `chat-media-sweep` false, `books` true). Their secrets are not touched;
+      (`push`, `chat-media-sweep` and `screens` false, `books` true). Their secrets are not touched;
    4. moves the branch **`production`** to the tag with the environment's deploy key. Cloudflare Pages
       builds `production` as the live site; the build shows as the Pages check on the tagged commit;
    5. compares the hosted auth settings with `deploy/supabase/config.toml` (read-only);

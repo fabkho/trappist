@@ -405,9 +405,12 @@ verify_jwt = false
 verify_jwt = true
 
 # The series and film search of „Lieblings-Serien & Filme“ with TMDB (supabase/functions/screens): signed-in
-# members only. Secret TMDB_TOKEN (README, "Serien & Filme (TMDB)").
+# members only, checked by the function (books_allowed() with her token). Secret TMDB_TOKEN (README,
+# "Serien & Filme (TMDB)"). verify_jwt is off because the monthly refresh (the database's pg_cron job
+# refresh-screens-tmdb) carries no JWT: it sends SCREENS_REFRESH_SECRET in `x-refresh-secret`, and the
+# function checks that; everything else of the function checks the member's token or the service role.
 [functions.screens]
-verify_jwt = true
+verify_jwt = false
 
 [analytics]
 enabled = false

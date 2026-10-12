@@ -509,8 +509,10 @@ The web data layer over this model, and the wizard's resume rule, are described 
   copied once into our own Storage bucket `covers`, so no phone asks Apple, the Internet Archive or TMDB for a picture
   (migration `20270126120000_book_covers.sql`). Series and films are searched in TMDB the same way, through our Edge
   Function `screens` (the words typed, from our server; never her IP, token or account); TMDB asks for its logo and
-  a notice in the app (Einstellungen → Über die App, the Impressum) and for no cached data older than six months
-  (docs/parity.md, "Serien & Filme (TMDB)").
+  a notice in the app (Einstellungen → Über die App, the Impressum) and for no cached data older than six months: a monthly
+  pg_cron job (`refresh-screens-tmdb`, the 3rd at 04:17 UTC) has the function refresh the entries last looked at 150 days ago, with the
+  shared secret `SCREENS_REFRESH_SECRET` in `x-refresh-secret` (Vault `screens_refresh_url` / `screens_refresh_secret`), no JWT
+  (migration `20270313120000_screens_refresh_cron.sql`) (docs/parity.md, "Serien & Filme (TMDB)").
   GIFs (#chat media, #68): the phone talks to KLIPY (Kikliko, Inc., San Francisco) directly, as KLIPY's
   terms require: KLIPY gets her IP address and device data, the search words or topic, the GIFs she views and
   sends, and an opaque `customer_id` (a hash of her member id); never her name, e-mail address or member id. A photo's EXIF never leaves the device (canvas re-encode, then the JPEG's APP1/APP13 segments

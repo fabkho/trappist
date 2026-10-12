@@ -2355,8 +2355,10 @@ Einstellungen → „Über die App“ (`settings.about`, `settings.tmdb`, `setti
 „uses the TMDB API but is not endorsed or certified by TMDB“ was replaced by the one the terms give now. (1.C) **no cache of TMDB data older
 than six months**: `screens.tmdb_checked_at` carries the date of every TMDB row, `set_screens` keeps it for an entry she keeps and starts it
 for a new pick, and the function's `{refresh}` (`supabase/scripts/backfill-screens.sh refresh`) asks TMDB again for what is 150 days old
-(title, year, poster) and turns an entry TMDB no longer has into a typed title. **It has to be run at least every five months**; nothing
-schedules it yet (a monthly job is the next step: open point for the owner). (2) no commercial use without TMDB's agreement: the app is
+(title, year, poster) and turns an entry TMDB no longer has into a typed title. **It has to be run at least every five months**: the monthly
+job `refresh-screens-tmdb` (pg_cron, the 3rd at 04:17 UTC; migration `20270313120000_screens_refresh_cron.sql`) does it, with the shared secret
+`SCREENS_REFRESH_SECRET` (no JWT: `verify_jwt = false` for `screens`), up to 100 entries a call; an entry is at most 181 days old at its next
+look. Production's one-time setup: README, "Production: refreshing TMDB data monthly". (2) no commercial use without TMDB's agreement: the app is
 free for the retreat's guests, TMDB decides.
 
 **The editor** (`ScreenRowsInput`, as `BookRowsInput` for books; `ScreenSearchPalette` as `BookSearchPalette`, no streaming): each entry is
