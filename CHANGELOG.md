@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/fabkho/trappist/compare/v1.7.0...v1.8.0) (2026-10-12)
+
+
+### Features
+
+* **screens:** Lieblings-Serien & Filme like the books, with a TMDB search and posters ([#145](https://github.com/fabkho/trappist/issues/145)) ([c9fc711](https://github.com/fabkho/trappist/commit/c9fc7113656b31e1fd7e06658fa7294e86570fcb))
+
 ## [1.7.0](https://github.com/fabkho/trappist/compare/v1.6.0...v1.7.0) (2026-10-12)
 
 
