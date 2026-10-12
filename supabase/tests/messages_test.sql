@@ -102,7 +102,7 @@ select throws_ok($$ update public.messages set read_at = now() $$, '42501', null
 select throws_ok($$ delete from public.messages $$, '42501', null, 'nor delete one');
 select ok(not has_function_privilege('anon', 'public.send_message(uuid, text, uuid)', 'execute'),
   'a visitor cannot send anything');
-select ok(not has_function_privilege('authenticated', 'public.post_message(uuid, text, text, uuid, text, text, integer, integer, text)', 'execute'),
+select ok(not has_function_privilege('authenticated', 'public.post_message(uuid, text, text, uuid, text, text, integer, integer, text, integer, smallint[])', 'execute'),
   'and nobody reaches the shared insert around send_message');
 
 -- ------------------------------------------- a conversation only on accept

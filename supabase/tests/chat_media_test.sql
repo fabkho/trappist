@@ -87,10 +87,11 @@ select tests.object(:'mias', 'image/jpeg');
 -- ------------------------------------------------------------------ bucket
 
 select is((select public from storage.buckets where id = 'chat-media'), false, 'the bucket is private');
-select is((select file_size_limit from storage.buckets where id = 'chat-media'), 2097152::bigint,
-  'at most 2 MB a picture');
+select is((select file_size_limit from storage.buckets where id = 'chat-media'), 3145728::bigint,
+  'at most 3 MB an object (a photo only 2: send_media checks; a recording up to 3)');
 select is((select allowed_mime_types from storage.buckets where id = 'chat-media'),
-  array['image/jpeg', 'image/webp', 'image/gif'], 'JPEG, WebP and GIF only');
+  array['image/jpeg', 'image/webp', 'image/gif', 'audio/mp4', 'audio/webm', 'audio/ogg'],
+  'JPEG, WebP, GIF and the audio types of recordings only');
 
 -- ------------------------------------------------------------------- read
 
