@@ -139,7 +139,7 @@ test('the sheet opens from ?mitglied= with her tiles, never a phone number, and 
   await expect(page.getByTestId('member.birthday')).toHaveAttribute('aria-label', /^Geburtstag \d{1,2}\. \p{L}+$/u)
   await expect(page.getByTestId('profile.initials')).toHaveText('CW')
 
-  // The same head and body as Mein Profil: her words, the facts, her Top 3, Nicht meins;
+  // The same head and body as Mein Profil: her words, the facts, her Top 3, Hat mir nicht gefallen;
   // and what the two share (`shared_with()`), which her own profile never shows.
   await expect(page.getByTestId('profile.about')).toContainText('Lese am liebsten an der Elbe')
   // Her weekend is a Volume (the seed's second), never its title.

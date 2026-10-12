@@ -17,9 +17,10 @@ import type { MoreValues, ScreenRow } from './draft'
 import {
   goodreadsProblem,
   JOB_MAX,
+  normaliseBookie,
+  normaliseFable,
   normaliseInstagram,
   normaliseReado,
-  normaliseStorygraph,
   normaliseTiktok,
   OTHER_MAX,
   parseEmojis,
@@ -139,7 +140,8 @@ export function checkMore(v: MoreValues): Problems {
   const goodreads = goodreadsProblem(v.goodreads)
   if (goodreads) problems.goodreads = sentence(goodreads)
   if (normaliseReado(v.reado) === null) problems.reado = sentence('reado_invalid')
-  if (normaliseStorygraph(v.storygraph) === null) problems.storygraph = sentence('storygraph_invalid')
   if (normaliseTiktok(v.tiktok) === null) problems.tiktok = sentence('tiktok_invalid')
+  if (normaliseFable(v.fable) === null) problems.fable = sentence('fable_invalid')
+  if (normaliseBookie(v.bookie) === null) problems.bookie = sentence('bookie_invalid')
   return problems
 }

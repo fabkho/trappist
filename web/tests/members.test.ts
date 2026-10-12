@@ -232,8 +232,9 @@ describe('Mehr über dich on the sheet', () => {
       instagram: '@berit.liest',
       goodreads: 'Berit B.',
       reado: 'berit_liest',
-      storygraph: 'berit_liest',
       tiktok: '@berit.liest',
+      fable: 'https://fable.co/fabler/berit-123456789',
+      bookie: 'bookie.de/profil/berit',
     })
     if (saved.error) throw new Error(saved.error)
     await connectMembers(ida, berit)
@@ -258,8 +259,9 @@ describe('Mehr über dich on the sheet', () => {
       instagram: 'berit.liest',
       goodreads: 'Berit B.',
       reado: 'berit_liest',
-      storygraph: 'berit_liest',
       tiktok: 'berit.liest',
+      fable: 'berit-123456789',
+      bookie: 'https://bookie.de/profil/berit',
     })
     expect((await createMembers(nora.client).getMemberProfile(berit.id)).data!.handles).toBeNull()
     // And never on the map.

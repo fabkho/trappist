@@ -81,14 +81,16 @@ export type Handles = {
   goodreads: string | null
   /** Her READO name, as typed (`normaliseReado`). */
   reado: string | null
-  /** Her StoryGraph username, lower case (`normaliseStorygraph`). */
-  storygraph: string | null
   /** Her TikTok username, lower case (`normaliseTiktok`). */
   tiktok: string | null
+  /** The slug of her Fable profile, lower case (`normaliseFable`): fable.co/fabler/<slug>. */
+  fable: string | null
+  /** The link to her Bookie profile (`normaliseBookie`): bookie.de has no public profile address to build one from. */
+  bookie: string | null
 }
 
-/** The five platforms in the order the profile lists them. */
-export const PLATFORMS = ['goodreads', 'reado', 'storygraph', 'instagram', 'tiktok'] as const
+/** The six platforms in the order the profile lists them. */
+export const PLATFORMS = ['goodreads', 'reado', 'fable', 'bookie', 'instagram', 'tiktok'] as const
 export type Platform = (typeof PLATFORMS)[number]
 
 export const NO_MORE: MoreAboutMe = {
@@ -102,7 +104,7 @@ export const NO_MORE: MoreAboutMe = {
   hobbyOther: null,
 }
 
-export const NO_HANDLES: Handles = { instagram: null, goodreads: null, reado: null, storygraph: null, tiktok: null }
+export const NO_HANDLES: Handles = { instagram: null, goodreads: null, reado: null, tiktok: null, fable: null, bookie: null }
 
 /** Whether she told anything of it (empty fields simply do not show). */
 export function hasMore(m: MoreAboutMe | null | undefined): boolean {
@@ -265,15 +267,27 @@ export function normaliseTiktok(input: string | null | undefined): string | null
 }
 
 /**
- * Her StoryGraph as typed or pasted — "@lena_liest", "https://app.thestorygraph.com/profile/lena_liest" — as the
- * bare lower-case username (`public.normalise_storygraph`). `''` for blank, null when it is no username:
- * "Lowercase letters, numbers, and underscores only. 3 to 30 characters." (the hint of the sign-up form at
- * https://app.thestorygraph.com/users/sign_up).
+ * Her Fable as pasted — "https://fable.co/fabler/nela-138806641854?referralID=x" — or as the bare slug, as the
+ * lower-case slug (`public.normalise_fable`). `''` for blank, null when it is no profile slug. Fable has no user
+ * names: a profile lives at fable.co/fabler/<display name>-<numeric id> (the links members share on r/FableApp),
+ * so a slug is a name, a "-" and 6 to 20 digits.
  */
-export function normaliseStorygraph(input: string | null | undefined): string | null {
-  const v = bareName(input, /^(https?:\/\/)?(www\.|app\.)?(thestorygraph\.com|storygraph\.com)\/profile\//, true)
+export function normaliseFable(input: string | null | undefined): string | null {
+  const v = bareName(input, /^(https?:\/\/)?(www\.)?fable\.co\/fabler\//, true)
   if (v === '') return ''
-  return /^[a-z0-9_]{3,30}$/.test(v) ? v : null
+  return /^[a-z0-9_-]{1,70}-[0-9]{6,20}$/.test(v) ? v : null
+}
+
+/**
+ * Her Bookie profile link as pasted (`public.normalise_bookie`): https:// added, the fragment cut. `''` for blank,
+ * null when it does not lead to a page of bookie.de (or is over 200 characters). Bookie's profiles live in its
+ * app, no public address pattern is known, so no link is made from a name.
+ */
+export function normaliseBookie(input: string | null | undefined): string | null {
+  let v = (input ?? '').trim()
+  if (v === '') return ''
+  v = v.replace(/#.*$/, '').replace(/^(https?:\/\/)?/i, 'https://')
+  return v.length <= 200 && /^https:\/\/([a-z0-9-]+\.)*bookie\.de\/[^/?#\s]\S*$/i.test(v) ? v : null
 }
 
 /**
@@ -296,8 +310,9 @@ export const isReadoLink = (value: string) => READO_START.test(value.trim())
 const PROFILE_URL: Record<Exclude<Platform, 'goodreads'>, (name: string) => string> = {
   instagram: instagramUrl,
   reado: (name) => `https://reado.app/de/profile/${encodeURIComponent(name)}`,
-  storygraph: (name) => `https://app.thestorygraph.com/profile/${encodeURIComponent(name)}`,
   tiktok: (name) => `https://www.tiktok.com/@${encodeURIComponent(name)}`,
+  fable: (slug) => `https://fable.co/fabler/${encodeURIComponent(slug)}`,
+  bookie: (link) => link,
 }
 
 /**

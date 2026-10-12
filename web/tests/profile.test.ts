@@ -543,8 +543,9 @@ describe('Mehr über dich', () => {
       instagram: 'https://www.instagram.com/Lena.Liest/',
       goodreads: 'Lena M.',
       reado: 'https://reado.app/de/profile/Lena_Liest',
-      storygraph: '@Lena_Liest',
       tiktok: 'https://www.tiktok.com/@Lena.Liest?lang=de',
+      fable: 'https://fable.co/fabler/Lena-123456789?referralID=x',
+      bookie: 'www.bookie.de/profil/lena',
     })
     expect(saved).toEqual({
       error: null,
@@ -574,8 +575,9 @@ describe('Mehr über dich', () => {
       instagram: 'lena.liest',
       goodreads: 'Lena M.',
       reado: 'Lena_Liest',
-      storygraph: 'lena_liest',
       tiktok: 'lena.liest',
+      fable: 'lena-123456789',
+      bookie: 'https://www.bookie.de/profil/lena',
     })
   })
 
@@ -611,7 +613,8 @@ describe('Mehr über dich', () => {
       field: 'goodreads',
     })
     expect((await profile.setHandles({ ...NO_HANDLES, reado: 'lena liest' })).error).toMatch(/kein READO-Name/)
-    expect((await profile.setHandles({ ...NO_HANDLES, storygraph: 'ab' })).error).toMatch(/kein StoryGraph-Name/)
+    expect((await profile.setHandles({ ...NO_HANDLES, fable: 'ab' })).error).toMatch(/kein Link zu einem Fable-Profil/)
+    expect((await profile.setHandles({ ...NO_HANDLES, bookie: 'https://example.com/x' })).error).toMatch(/kein Link zu bookie\.de/)
     expect((await profile.setHandles({ ...NO_HANDLES, tiktok: 'lena.' })).error).toMatch(/kein TikTok-Name/)
   })
 
@@ -626,7 +629,7 @@ describe('Mehr über dich', () => {
   })
 
   it('clears it all again', async () => {
-    expect(await profile.saveMore({ ...NO_MORE, subBooks: [], instagram: '', goodreads: ' ', reado: '', storygraph: null, tiktok: ' ' })).toEqual({
+    expect(await profile.saveMore({ ...NO_MORE, subBooks: [], instagram: '', goodreads: ' ', reado: '', tiktok: ' ', fable: null, bookie: null })).toEqual({
       error: null,
       field: null,
       subBooks: [],

@@ -52,7 +52,7 @@ export const shell = {
     /** The host's Volumes part, on her own profile and on her sheet: instead of the numbers. */
     weekendsHost: 'Bei allen Volumes dabei, als Gastgeberin',
     genres: 'Lieblingsgenres',
-    hate: 'Nicht meins',
+    hate: 'Hat mir nicht gefallen',
     top: 'Lieblingsbücher',
     about: 'Über mich',
     settings: 'Einstellungen',
@@ -84,13 +84,14 @@ export const shell = {
       instagram: 'Instagram',
       goodreads: 'Goodreads',
       reado: 'READO',
-      storygraph: 'StoryGraph',
+      fable: 'Fable',
+      bookie: 'Bookie',
       tiktok: 'TikTok',
       /** After her genres: the language she reads in. */
       readsIn: (language: 'de' | 'en' | 'mixed') =>
         language === 'mixed' ? 'auf Deutsch & Englisch' : language === 'en' ? 'auf Englisch' : 'auf Deutsch',
     },
-    /** Her books in three piles, each under its own heading: the Lieblingsbücher, the SuB-Leichen, Nicht meins (`hate`). */
+    /** Her books in three piles, each under its own heading: the Lieblingsbücher, the SuB-Leichen, Hat mir nicht gefallen (`hate`). */
     books: {
       sub: 'SuB-Leichen',
       /** What a SuB is, under its heading: the owner asked. */

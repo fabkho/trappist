@@ -10,7 +10,7 @@ back and turns refusals into German. Screens never import from here directly —
 | `createSupabaseClient.ts` | The one client configuration (app and tests). |
 | `auth.ts` | `createAuth(client)`: email code sign-in/up, `translateAuthError`. |
 | `profile.ts` | `createProfile(client)`: the profile wizard, profile tab and gate; pure helpers. |
-| `more.ts` | "Mehr über dich": the reading languages' keys, limits, `isSingleEmoji`, `parseEmojis`, `normaliseInstagram|Tiktok|Storygraph|Reado`, `platformUrl` (where each of the five links leads), `goodreadsProblem|Link`, the shapes `MoreAboutMe` and `Handles` (five links), `JOB_MAX`. |
+| `more.ts` | "Mehr über dich": the reading languages' keys, limits, `isSingleEmoji`, `parseEmojis`, `normaliseInstagram|Tiktok|Fable|Bookie|Reado`, `platformUrl` (where each of the six links leads), `goodreadsProblem|Link`, the shapes `MoreAboutMe` and `Handles` (six links), `JOB_MAX`. |
 | `profileEdit.ts` | Profil bearbeiten's rows: the row keys and groups, which row a refused write belongs to (`rowOfRefusal`), where an old section address leads (`rowOfSection`), `?feld=` links, the name chips under an empty link platform (`nameChips`). |
 | `members.ts` | `createMembers(client)`: the map's markers and one member's profile sheet. |
 | `connections.ts` | `createConnections(client)`: connect requests (ask, answer, withdraw, state), `translateConnectionError`. |
@@ -41,7 +41,7 @@ const profile = createProfile(useBackend()!)
 
 getOwnProfile(): Promise<Loaded<OwnProfile>>        // fields (birthDate: ISO, hers only), topBooks/hateBooks,
                                                     // weekendIds, weekends (hers, readable ones), avatarUrl,
-                                                    // more (MoreAboutMe), handles (her five links), job (Beruf),
+                                                    // more (MoreAboutMe), handles (her six links), job (Beruf),
                                                     // wizardStep, completedAt, isComplete
 listActiveWeekends(): Promise<Loaded<Weekend[]>>    // { id, title, startsOn, endsOn, location }, newest first
 redeemInvite(code): Promise<Loaded<Weekend>>        // "Einladungscode einlösen": the code's weekend becomes hers
@@ -61,7 +61,7 @@ uploadAvatar(photo: Blob): Promise<Loaded<{ path, url }>>  // JPEG/WebP ≤ 2 MB
 removeAvatar(): Promise<Saved>                      // object and avatar_path both gone
 completeProfile(): Promise<Completion>              // { completedAt } or { error, missing: MissingField[] }
 setMore(more: MoreFields): Promise<Saved>           // "Mehr über dich", the public fields; [] / blank = not given
-setHandles({ instagram, goodreads, reado, storygraph, tiktok }): Promise<Loaded<Handles>>  // all five are sent (a missing one is removed);
+setHandles({ instagram, goodreads, reado, tiktok, fable, bookie }): Promise<Loaded<Handles>>  // all six are sent (a missing one is removed);
                                                     // connected members only see them; all blank removes
 saveMore(input: MoreInput): Promise<Saved>          // the whole step: setMore + setBooks('sub') + setHandles
 ```
@@ -183,7 +183,7 @@ getMemberProfile(id): Promise<Loaded<MemberProfile>>  // rpc member_profile; MEM
   `getOwnProfile` turn them into URLs.
 - **`MemberProfile`** `{ id, name, age, birthday, job, city, avatarUrl, weekendTitles, genres, genreOther, topBooks,
   hateBooks, bio, isHost, more, handles }`: what the sheet shows (spec 4.3). `birthday` is her birthday's day and
-  month as `MM-DD`, never the year; `job` her Beruf. `handles` (the five external links) come from `member_handles()` and are null unless the two are connected (and see each other). Never a phone number (there is none) or anything
+  month as `MM-DD`, never the year; `job` her Beruf. `handles` (the six external links) come from `member_handles()` and are null unless the two are connected (and see each other). Never a phone number (there is none) or anything
   from `accounts`, no pin. `weekendTitles` come from the catalogue, newest first, retired weekends
   included. Somebody she may not see (unfinished, unknown, a malformed id; later blocked) reads the
   same: `error: MEMBER_UNAVAILABLE` ("Dieses Profil ist gerade nicht zu sehen.").

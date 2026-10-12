@@ -89,7 +89,8 @@ describe('Profil bearbeiten and the covers', () => {
       instagram: '',
       goodreads: '',
       reado: '',
-      storygraph: '',
+      fable: '',
+      bookie: '',
       tiktok: '',
     })
     await drained(wizard)
@@ -145,7 +146,8 @@ describe('a book added on Mein Profil', () => {
       instagram: 'nora.liest',
       goodreads: 'Nora R.',
       reado: 'nora_liest',
-      storygraph: null,
+      fable: null,
+      bookie: null,
       tiktok: 'nora.liest',
     })
     const { profileStore, wizard } = await storesFor(nora)
@@ -170,7 +172,8 @@ describe('a book added on Mein Profil', () => {
       instagram: 'nora.liest',
       goodreads: 'Nora R.',
       reado: 'nora_liest',
-      storygraph: null,
+      fable: null,
+      bookie: null,
       tiktok: 'nora.liest',
     })
   })

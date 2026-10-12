@@ -62,7 +62,7 @@ describe('where a refusal stands', () => {
 
 describe('the name chips under an empty platform', () => {
   it('offers the names she gave elsewhere, normalised, at most two', () => {
-    expect(nameChips('tiktok', { instagram: '@Lena.Liest', reado: 'lena_liest', storygraph: 'lena_liest' })).toEqual([
+    expect(nameChips('tiktok', { instagram: '@Lena.Liest', reado: 'lena_liest', fable: 'lena-123456' })).toEqual([
       'lena_liest',
       'lena.liest',
     ])
@@ -73,14 +73,16 @@ describe('the name chips under an empty platform', () => {
   it('offers nothing into a filled field, into Goodreads, or from a Goodreads entry', () => {
     expect(nameChips('tiktok', { tiktok: 'x_y', instagram: 'lena' })).toEqual([])
     expect(nameChips('goodreads', { instagram: 'lena' })).toEqual([])
+    expect(nameChips('fable', { instagram: 'lena' })).toEqual([])
+    expect(nameChips('bookie', { instagram: 'lena' })).toEqual([])
     expect(nameChips('tiktok', { goodreads: 'https://www.goodreads.com/lena' })).toEqual([])
     expect(nameChips('tiktok', {})).toEqual([])
   })
 
   it('leaves out a name the platform would not take', () => {
-    // StoryGraph has no dots in names.
-    expect(nameChips('storygraph', { instagram: 'lena.liest', tiktok: 'lena_liest' })).toEqual(['lena_liest'])
-    expect(nameChips('storygraph', { instagram: 'ab' })).toEqual([])
+    // READO has no use for a name with a blank or a "@" in it, TikTok none for a hyphen.
+    expect(nameChips('tiktok', { reado: 'lena-liest', instagram: 'lena.liest' })).toEqual(['lena.liest'])
+    expect(nameChips('tiktok', { reado: 'lena-liest' })).toEqual([])
   })
 
   it('shows a name once when two platforms hold the same', () => {

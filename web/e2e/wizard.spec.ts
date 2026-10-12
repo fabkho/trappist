@@ -149,7 +149,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('wizardTop.title')).toHaveCount(3)
   await page.getByTestId('wizard.next').click()
 
-  // 5 Nicht meins: optional, but she has one.
+  // 5 Hat mir nicht gefallen: optional, but she has one.
   await step(page, 'hate')
   await expect(page.getByTestId('wizard.tertiary')).toHaveText('Überspringen')
   await enterBook(page, 'wizardHate.title', 0, 'Ratgeber')
@@ -201,6 +201,16 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('wizardMore.readoChip')).toHaveText('@ida.liest übernehmen')
   await page.getByTestId('wizardMore.reado').fill('reado.app/de/profile/ida_liest')
   await expect(page.getByTestId('wizardMore.readoChip')).toHaveCount(0)
+  // Every link field names its platform (mark and heading); Fable and Bookie take the link to her profile.
+  for (const [platform, name] of [['goodreads', 'Goodreads'], ['reado', 'READO'], ['fable', 'Fable'], ['bookie', 'Bookie'], ['instagram', 'Instagram'], ['tiktok', 'TikTok']]) {
+    await expect(page.getByTestId(`wizardMore.${platform}Heading`)).toContainText(name!)
+  }
+  await page.getByTestId('wizardMore.fable').fill('https://fable.co/fabler/ida-123456789?referralID=x')
+  await page.getByTestId('wizardMore.bookie').fill('https://example.com/ida')
+  await page.getByTestId('wizard.next').click()
+  await expect(page.getByTestId('wizardMore.bookieError')).toHaveText('Das ist kein Link zu bookie.de. Trag den Link zu deinem Profil dort ein.')
+  await page.getByTestId('wizardMore.bookie').fill('bookie.de/profil/ida')
+  await expect(page.getByTestId('wizardMore.bookieError')).toHaveCount(0)
   await step(page, 'more')
   await page.getByTestId('wizardMore.emojis').fill('📚 ☕ 🌿')
   await page.getByTestId('wizard.next').click()

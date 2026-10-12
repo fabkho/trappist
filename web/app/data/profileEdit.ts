@@ -1,4 +1,4 @@
-import { normaliseInstagram, normaliseReado, normaliseStorygraph, normaliseTiktok, PLATFORMS, type Platform } from './more'
+import { normaliseInstagram, normaliseReado, normaliseTiktok, PLATFORMS, type Platform } from './more'
 import type { PassableStep, ProfileField } from './profile'
 
 /**
@@ -60,7 +60,8 @@ const GROUP_OF: Record<AnyRow, EditGroup> = {
   emojis: 'more',
   goodreads: 'links',
   reado: 'links',
-  storygraph: 'links',
+  fable: 'links',
+  bookie: 'links',
   instagram: 'links',
   tiktok: 'links',
 }
@@ -103,7 +104,8 @@ export function rowOfRefusal(step: PassableStep, field: ProfileField | null): An
           return 'emojis'
         case 'goodreads':
         case 'reado':
-        case 'storygraph':
+        case 'fable':
+        case 'bookie':
         case 'instagram':
         case 'tiktok':
           return field
@@ -138,9 +140,8 @@ export function rowOfSection(section: unknown): EditRow | null {
 /** The address of Profil bearbeiten, opening a row's sheet. */
 export const editLink = (row?: EditRow) => (row ? `/profil/bearbeiten?feld=${row}` : '/profil/bearbeiten')
 
-const NAME_OF: Record<Exclude<Platform, 'goodreads'>, (input: string) => string | null> = {
+const NAME_OF: Record<Exclude<Platform, 'goodreads' | 'fable' | 'bookie'>, (input: string) => string | null> = {
   reado: normaliseReado,
-  storygraph: normaliseStorygraph,
   instagram: normaliseInstagram,
   tiktok: normaliseTiktok,
 }
@@ -155,12 +156,13 @@ export function nameChips(
   platform: Platform,
   names: Partial<Record<Platform, string | null | undefined>>,
 ): string[] {
-  if (platform === 'goodreads') return []
+  // Goodreads, Fable and Bookie take the link to her profile, not a name.
+  if (platform === 'goodreads' || platform === 'fable' || platform === 'bookie') return []
   if ((names[platform] ?? '').trim() !== '') return []
   const found = (Object.keys(NAME_OF) as (keyof typeof NAME_OF)[])
     .filter((other) => other !== platform)
     .map((other) => NAME_OF[other](names[other] ?? '') ?? '')
-    // A name the target platform would not take (StoryGraph has no dots) is no use as a chip.
+    // A name the target platform would not take (TikTok has no hyphen) is no use as a chip.
     .filter((name) => name !== '' && NAME_OF[platform](name) === name)
   return [...new Set(found)].slice(0, 2)
 }

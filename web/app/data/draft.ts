@@ -14,9 +14,10 @@ import {
   type Place,
 } from './profile'
 import {
+  normaliseBookie,
+  normaliseFable,
   normaliseInstagram,
   normaliseReado,
-  normaliseStorygraph,
   normaliseTiktok,
   parseEmojis,
   type Drink,
@@ -81,10 +82,11 @@ export type MoreValues = {
   instagram: string
   /** Her Goodreads link (a legacy name stays as it was). */
   goodreads: string
-  /** Her READO / StoryGraph / TikTok names, as typed. A draft kept from before them has none. */
+  /** Her READO / TikTok names and Fable / Bookie links, as typed. A draft kept from before them has none. */
   reado?: string
-  storygraph?: string
   tiktok?: string
+  fable?: string
+  bookie?: string
 }
 
 export type DraftValues = {
@@ -200,8 +202,9 @@ export function storedValues<S extends DraftStep>(step: S, p: OwnProfile | null)
       instagram: p?.handles.instagram ?? '',
       goodreads: p?.handles.goodreads ?? '',
       reado: p?.handles.reado ?? '',
-      storygraph: p?.handles.storygraph ?? '',
       tiktok: p?.handles.tiktok ?? '',
+      fable: p?.handles.fable ?? '',
+      bookie: p?.handles.bookie ?? '',
     }),
   }
   return values[step]()
@@ -355,13 +358,14 @@ export function confirmSection(draft: Draft, step: DraftStep, rev: number): bool
 
 // ----------------------------------------------------------- Mehr über dich
 
-/** The Goodreads, READO, StoryGraph and TikTok parts of the form as written (the database normalises them). */
-function handlesFromForm(v: MoreValues): Pick<HandlesInput, 'goodreads' | 'reado' | 'storygraph' | 'tiktok'> {
+/** The Goodreads, READO, TikTok, Fable and Bookie parts of the form as written (the database normalises them). */
+function handlesFromForm(v: MoreValues): Pick<HandlesInput, 'goodreads' | 'reado' | 'tiktok' | 'fable' | 'bookie'> {
   return {
     goodreads: v.goodreads.trim() || null,
     reado: (v.reado ?? '').trim() || null,
-    storygraph: (v.storygraph ?? '').trim() || null,
     tiktok: (v.tiktok ?? '').trim() || null,
+    fable: (v.fable ?? '').trim() || null,
+    bookie: (v.bookie ?? '').trim() || null,
   }
 }
 
@@ -408,8 +412,9 @@ export function moreShown(
       instagram: normaliseInstagram(input.instagram) || null,
       goodreads: input.goodreads,
       reado: normaliseReado(input.reado) || null,
-      storygraph: normaliseStorygraph(input.storygraph) || null,
       tiktok: normaliseTiktok(input.tiktok) || null,
+      fable: normaliseFable(input.fable) || null,
+      bookie: normaliseBookie(input.bookie) || null,
     },
   }
 }

@@ -6,9 +6,9 @@ import { useWizardStore } from '~/stores/wizard'
 import BookRowsInput from '../wizard/BookRowsInput.vue'
 
 /**
- * Lieblingsbücher, Nicht meins and SuB-Leichen (none to ten each): one list in the wizard's list
+ * Lieblingsbücher, Hat mir nicht gefallen and SuB-Leichen (none to ten each): one list in the wizard's list
  * editor (BookRowsInput: its rules, its book search), nothing re-implemented here. Lieblingsbücher
- * and Nicht meins are steps of their own; the SuB-Leichen are part of „Mehr über dich“ and go out
+ * and Hat mir nicht gefallen are steps of their own; the SuB-Leichen are part of „Mehr über dich“ and go out
  * with the rest of it as it stands.
  */
 const props = defineProps<{ list: 'top' | 'hate' | 'sub' }>()

@@ -4,7 +4,7 @@ import { drinkNames, hobbyNames } from '~/copy/more'
 import { profileEditCopy as copy } from '~/copy/profileEdit'
 import { wizardCopy } from '~/copy/wizard'
 import { checkAbout } from '~/data/checks'
-import { goodreadsLink, READING_LANGUAGES, type ReadingLanguage } from '~/data/more'
+import { goodreadsLink, PLATFORMS, READING_LANGUAGES, type Platform, type ReadingLanguage } from '~/data/more'
 import {
   EDIT_GROUPS,
   groupOf,
@@ -20,6 +20,7 @@ import { useProfileStore } from '~/stores/profile'
 import { useWizardStore } from '~/stores/wizard'
 import EditGroupSection from '~/components/profile-edit/EditGroup.vue'
 import EditSheet from '~/components/profile-edit/EditSheet.vue'
+import PlatformMark from '~/components/profile-edit/PlatformMark.vue'
 
 /**
  * Profil bearbeiten as one page of settings rows (docs/DESIGN.md §7; Libellus' Profile → Account): a hero (her
@@ -113,14 +114,15 @@ const screens = computed(() => me.value?.more.screens ?? [])
 const weekendCount = computed(() => me.value?.weekends.length ?? 0)
 
 /** A platform's row value: her name there as @name, Goodreads' link as her name from it or a plain mark. */
-function linkValue(platform: 'goodreads' | 'reado' | 'storygraph' | 'instagram' | 'tiktok'): string {
+function linkValue(platform: Platform): string {
   const value = me.value?.handles[platform]
   if (!value) return ''
+  if (platform === 'fable' || platform === 'bookie') return 'Profil'
   if (platform !== 'goodreads') return `@${value}`
   const link = goodreadsLink(value)
   return link ? (link.name ?? 'Profil') : value
 }
-const platformRows = ['goodreads', 'reado', 'storygraph', 'instagram', 'tiktok'] as const
+const platformRows = PLATFORMS
 
 // ------------------------------------------------------------- in-row changes
 
@@ -334,12 +336,12 @@ function back() {
             v-for="platform in platformRows"
             :key="platform"
             as="button"
-            icon="globe"
             :label="copy.rows[platform]"
             chevron
             :data-testid="`profileEdit.${platform}`"
             @click="openRow(platform)"
           >
+            <template #lead><PlatformMark :platform="platform" /></template>
             <span class="truncate" :class="linkValue(platform) ? 'text-ink-muted' : 'text-ink-faint'">{{ linkValue(platform) || empty }}</span>
           </UiRow>
         </EditGroupSection>

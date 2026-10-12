@@ -101,15 +101,16 @@ export type MoreFields = Pick<MoreAboutMe, 'readingLanguage' | 'drinks' | 'drink
 }
 
 /**
- * The five external links as written (`set_handles` replaces all of them at once, so every key is sent; blank or
+ * The six external links as written (`set_handles` replaces all of them at once, so every key is sent; blank or
  * null is "none"). The database normalises each and refuses what is no name or link.
  */
 export type HandlesInput = {
   instagram: string | null
   goodreads: string | null
   reado: string | null
-  storygraph: string | null
   tiktok: string | null
+  fable: string | null
+  bookie: string | null
 }
 
 /** The step "Mehr über dich" as one write (`saveMore`). */
@@ -151,7 +152,7 @@ export type OwnProfile = {
   hateBooks: Book[]
   /** "Mehr über dich", the public half (empty lists and nulls when not given). */
   more: MoreAboutMe
-  /** Her five external links: only members she is connected with see them. */
+  /** Her six external links: only members she is connected with see them. */
   handles: Handles
   /** Every weekend she is linked to, retired ones included. */
   weekendIds: string[]
@@ -209,8 +210,9 @@ export type ProfileField =
   | 'instagram'
   | 'goodreads'
   | 'reado'
-  | 'storygraph'
   | 'tiktok'
+  | 'fable'
+  | 'bookie'
 
 /** A write: nothing comes back but whether it worked, and if not, where. */
 export type Saved = { error: string | null; field: ProfileField | null }
@@ -483,14 +485,19 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
     sentence: 'Das ist kein READO-Name. Erlaubt sind Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich, bis zu 40 Zeichen.',
   },
   {
-    match: 'storygraph_invalid',
-    field: 'storygraph',
-    sentence: 'Das ist kein StoryGraph-Name. Erlaubt sind Kleinbuchstaben, Ziffern und Unterstrich, 3 bis 30 Zeichen.',
-  },
-  {
     match: 'tiktok_invalid',
     field: 'tiktok',
     sentence: 'Das ist kein TikTok-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und Unterstrich, 2 bis 24 Zeichen, am Ende kein Punkt.',
+  },
+  {
+    match: 'fable_invalid',
+    field: 'fable',
+    sentence: 'Das ist kein Link zu einem Fable-Profil. Trag den Link ein, so wie fable.co/fabler/dein-name-123456789.',
+  },
+  {
+    match: 'bookie_invalid',
+    field: 'bookie',
+    sentence: 'Das ist kein Link zu bookie.de. Trag den Link zu deinem Profil dort ein.',
   },
   // Beruf: the trigger's own sentence first, the constraint behind it.
   { match: 'job_too_long', field: 'job', sentence: 'Dein Beruf darf höchstens 60 Zeichen lang sein.' },
@@ -806,13 +813,14 @@ export function createProfile(client: SupabaseClient) {
     }))
   }
 
-  /** `member_handles()`'s row (none: no links) as the five links. */
+  /** `member_handles()`'s row (none: no links) as the six links. */
   function handlesFromRow(row: Partial<Handles> | null | undefined): Handles {
     return {
       instagram: row?.instagram ?? null,
       goodreads: row?.goodreads ?? null,
       reado: row?.reado ?? null,
-      storygraph: row?.storygraph ?? null,
+      fable: row?.fable ?? null,
+      bookie: row?.bookie ?? null,
       tiktok: row?.tiktok ?? null,
     }
   }
@@ -823,7 +831,8 @@ export function createProfile(client: SupabaseClient) {
         p_instagram: handles.instagram?.trim() || null,
         p_goodreads: handles.goodreads?.trim() || null,
         p_reado: handles.reado?.trim() || null,
-        p_storygraph: handles.storygraph?.trim() || null,
+        p_fable: handles.fable?.trim() || null,
+        p_bookie: handles.bookie?.trim() || null,
         p_tiktok: handles.tiktok?.trim() || null,
       })
       .single<Handles>()
@@ -969,7 +978,7 @@ export function createProfile(client: SupabaseClient) {
     },
 
     /**
-     * Her five external links (a name or @name or a pasted profile link for every platform but Goodreads, which
+     * Her six external links (a name or @name or a pasted profile link for every platform but Goodreads, which
      * takes the link to her profile), seen only by members she is connected with. All blank removes them.
      * Resolves to what was stored (each name normalised).
      */

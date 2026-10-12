@@ -7,7 +7,7 @@ import BookRowsInput from './BookRowsInput.vue'
 import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 
 /**
- * Steps 4 and 5, "Lieblingsbücher" and "Nicht meins" (SPEC.md §4.2, fields 6 and 7): a list of up to
+ * Steps 4 and 5, "Lieblingsbücher" and "Hat mir nicht gefallen" (SPEC.md §4.2, fields 6 and 7): a list of up to
  * ten books, each a title and an optional author (BookRowsInput). Both are bonuses: a list may hold
  * as many as she likes, none included. Rows without a title are the empty places of the form and are
  * left out when the list is saved.

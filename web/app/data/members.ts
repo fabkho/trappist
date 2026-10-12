@@ -197,7 +197,8 @@ export function createMembers(client: SupabaseClient) {
                 instagram: handles.data.instagram ?? null,
                 goodreads: handles.data.goodreads ?? null,
                 reado: handles.data.reado ?? null,
-                storygraph: handles.data.storygraph ?? null,
+                fable: handles.data.fable ?? null,
+                bookie: handles.data.bookie ?? null,
                 tiktok: handles.data.tiktok ?? null,
               }
             : null,
