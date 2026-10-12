@@ -92,6 +92,21 @@ function tapMedia(event: Event) {
   openTimer = setTimeout(() => emit('open', props.item), DOUBLE_TAP_MS)
 }
 
+/** A voice message that is still there (one whose sender left is the "entfernt" line instead). */
+const isVoice = computed(() => props.item.kind === 'media' && props.item.media?.kind === 'voice' && !props.item.media.removed)
+const voiceBubble = ref<{ toggle: () => void } | null>(null)
+
+/**
+ * The play button's tap: counted like a tap on a picture. A failed message sends again; a second tap
+ * inside the double-tap window likes (the sound goes on); anything else plays or pauses.
+ */
+function tapVoice(event: Event) {
+  if (swallowAfterPress(event)) return
+  if (failed.value) return emit('retry', props.item.key)
+  if (registerTap()) return
+  voiceBubble.value?.toggle()
+}
+
 const departed = computed(() => isFromDeletedMember(props.item))
 const at = computed(() => new Date(props.item.createdAt))
 const time = computed(() => clockTime(at.value))
@@ -158,7 +173,7 @@ function registerTap(): boolean {
 }
 function onHolderClick(event: MouseEvent) {
   if (swallowAfterPress(event)) return
-  if (failed.value && props.item.kind === 'text') return emit('retry', props.item.key)
+  if (failed.value && (props.item.kind === 'text' || isVoice.value)) return emit('retry', props.item.key)
   // Links and buttons (the phone card's) keep their own tap.
   if ((event.target as HTMLElement | null)?.closest('a, button')) return
   registerTap()
@@ -275,7 +290,7 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
       ref="holder"
       class="holder relative max-w-[78%] transition-opacity duration-(--duration-quick)"
       :class="[
-        item.kind === 'phone_share' ? 'w-[78%]' : '',
+        item.kind === 'phone_share' || isVoice ? 'w-[78%]' : '',
         item.delivery === 'sending' ? 'opacity-70' : '',
         failed ? 'cursor-pointer' : '',
         item.reactions.length ? 'mb-ms' : '',
@@ -316,8 +331,16 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
         :class="tail"
         data-testid="chat.mediaRemoved"
       >
-        {{ item.media.kind === 'gif' ? chat.media.gifRemoved : chat.media.photoRemoved }}
+        {{ item.media.kind === 'voice' ? chat.voice.bubble.removed : item.media.kind === 'gif' ? chat.media.gifRemoved : chat.media.photoRemoved }}
       </p>
+      <!-- A voice message: play, waveform, time (tap: plays; a second tap within the window likes). -->
+      <ChatVoiceBubble
+        v-else-if="isVoice"
+        ref="voiceBubble"
+        :item="item"
+        :tail="tail"
+        @press="tapVoice"
+      />
       <button
         v-else-if="item.kind === 'media' && item.media"
         type="button"

@@ -76,6 +76,52 @@ export const chat = {
     unavailable: 'Bild gerade nicht verfügbar',
   },
 
+  /**
+   * Voice messages (r6): the microphone in the composer, the recording bar, the bubble.
+   * Tap to start, tap to send; the limit is two minutes.
+   */
+  voice: {
+    record: 'Sprachnachricht aufnehmen',
+    /** The recording bar replaces the field. */
+    recording: 'Aufnahme läuft',
+    stopped: 'Aufnahme beendet',
+    timer: (elapsed: string, max: string) => `${elapsed} von ${max}`,
+    cancel: 'Aufnahme verwerfen',
+    send: 'Sprachnachricht senden',
+    /** At the limit the recording stops by itself; it can still be sent. */
+    limit: 'Länger als 2 Minuten geht nicht. Du kannst die Aufnahme jetzt senden.',
+    /** Why the microphone did not start (`getUserMedia`). */
+    problems: {
+      denied:
+        'Dein Mikrofon ist für diese App ausgeschaltet. Erlaube es in den Einstellungen deines Geräts oder Browsers und versuch es noch einmal.',
+      none: 'An deinem Gerät finden wir kein Mikrofon.',
+      busy: 'Dein Mikrofon wird gerade von etwas anderem benutzt. Schließ das und versuch es noch einmal.',
+      unsupported: 'Dieser Browser kann keine Sprachnachrichten aufnehmen.',
+      failed: 'Die Aufnahme hat nicht geklappt. Bitte versuch es noch einmal.',
+    },
+    /** A finished recording that cannot be sent. */
+    errors: {
+      short: 'Die Aufnahme war zu kurz. Halte sie etwas länger.',
+      large: 'Die Aufnahme ist zu groß.',
+      type: 'Dein Gerät nimmt in einem Format auf, das wir nicht verschicken können.',
+    },
+    /** The bubble. */
+    bubble: {
+      mine: 'Deine Sprachnachricht',
+      hers: 'Sprachnachricht',
+      play: 'Abspielen',
+      pause: 'Pausieren',
+      loading: 'Sprachnachricht wird geladen',
+      /** Its sender deleted her account: the recording went with her. */
+      removed: 'Sprachnachricht entfernt',
+      /** A recording in a format this device cannot play (a WebM or Ogg on an iPhone). */
+      unplayable: 'Diese Sprachnachricht kann dein Gerät nicht abspielen.',
+      /** The sound broke off or did not start (a link that expired): one more try on a tap. */
+      playFailed: 'Abspielen hat nicht geklappt. Tippen, um es noch einmal zu versuchen.',
+      position: (now: string, total: string) => `${now} von ${total}`,
+    },
+  },
+
   /** Full screen. */
   viewer: {
     label: 'Bild',

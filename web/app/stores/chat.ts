@@ -11,6 +11,7 @@ import {
   type ReactionEmoji,
 } from '~/data/chat'
 import { PhotoError, preparePhoto } from '~/data/chatPhoto'
+import { checkVoice, mimeOfPath, voiceMime, VOICE_MAX_MS, type VoiceMime } from '~/data/chatVoice'
 import { createKlipy, customerIdFor, type GifFeed, type GifItem } from '~/data/klipy'
 import { chat as chatCopy } from '~/copy/chat'
 import { createInbox } from '~/data/inbox'
@@ -42,15 +43,26 @@ export type OutgoingKind = Extract<MessageKind, 'text' | 'phone_share' | 'media'
  * at KLIPY (its `url`, as KLIPY gave it); only the message is left to post.
  */
 export type JobMedia =
-  | { kind: MediaKind; path: string; width: number; height: number }
+  | { kind: 'image' | 'gif'; path: string; width: number; height: number }
   | { kind: 'gif'; url: string; width: number; height: number }
+  | { kind: 'voice'; path: string; durationMs: number; peaks: number[] }
 
 /**
  * A picture as a bubble draws it: `url` to show (a short-lived signed URL, or
  * the local preview while hers is on its way), null while it is being fetched;
  * `removed` when its sender deleted her account.
  */
-export type ItemMedia = { kind: MediaKind; url: string | null; width: number; height: number; removed: boolean }
+export type ItemMedia = {
+  kind: MediaKind
+  url: string | null
+  width: number
+  height: number
+  removed: boolean
+  /** A voice message: what it plays for, its waveform (null: none) and the type it was recorded in. */
+  durationMs: number | null
+  peaks: number[] | null
+  mime: VoiceMime | null
+}
 
 /**
  * One message on its way, as the save queue keeps it (in localStorage, so a
@@ -84,7 +96,7 @@ export type ChatItem = {
   delivery: 'sent' | 'sending' | 'failed'
   /** Why it failed: the database's sentence for a refusal, else null (the generic line). */
   error: string | null
-  /** A photo or GIF; null for any other message. */
+  /** A photo, GIF or voice message; null for any other message. */
   media: ItemMedia | null
   /** The reactions on it, one entry per emoji (at most two people: the count is 2 only when both chose it). */
   reactions: ItemReaction[]
@@ -106,10 +118,12 @@ type Upload = {
   clientId: string
   kind: MediaKind
   createdAt: string
-  /** Object URL of what she picked, shown in the bubble meanwhile. */
+  /** Object URL of what she picked (or recorded), shown (played) in the bubble meanwhile. */
   preview: string | null
   width: number
   height: number
+  /** A voice message: its length, waveform and type, for the bubble before the upload is done. */
+  voice?: { durationMs: number; peaks: number[]; mime: VoiceMime }
   status: 'uploading' | 'failed'
   error: string | null
   /** Stores it (again, on a retry); resolves to the stored picture. */
@@ -318,6 +332,9 @@ export const useChatStore = defineStore('chat', () => {
             width: m.media.width,
             height: m.media.height,
             removed: !m.media.path && !m.media.url,
+            durationMs: m.media.durationMs,
+            peaks: m.media.peaks,
+            mime: m.media.kind === 'voice' ? mimeOfPath(m.media.path) : null,
           }
         : null,
     }))
@@ -353,7 +370,16 @@ export const useChatStore = defineStore('chat', () => {
         mine: true,
         delivery: upload.status === 'failed' ? 'failed' : 'sending',
         error: upload.error,
-        media: { kind: upload.kind, url: upload.preview, width: upload.width, height: upload.height, removed: false },
+        media: {
+          kind: upload.kind,
+          url: upload.preview,
+          width: upload.width,
+          height: upload.height,
+          removed: false,
+          durationMs: upload.voice?.durationMs ?? null,
+          peaks: upload.voice?.peaks ?? null,
+          mime: upload.voice?.mime ?? null,
+        },
         reactions: [],
         myReaction: null,
       })
@@ -401,9 +427,12 @@ export const useChatStore = defineStore('chat', () => {
         ? {
             kind: job.media.kind,
             url: 'url' in job.media ? job.media.url : (mediaUrls[job.media.path]?.url ?? localPreviews[job.clientId] ?? null),
-            width: job.media.width,
-            height: job.media.height,
+            width: 'width' in job.media ? job.media.width : 1,
+            height: 'height' in job.media ? job.media.height : 1,
             removed: false,
+            durationMs: job.media.kind === 'voice' ? job.media.durationMs : null,
+            peaks: job.media.kind === 'voice' ? job.media.peaks : null,
+            mime: job.media.kind === 'voice' ? mimeOfPath(job.media.path) : null,
           }
         : null,
     }
@@ -478,6 +507,7 @@ export const useChatStore = defineStore('chat', () => {
     size: { width: number; height: number },
     preview: string | null,
     store: Upload['store'],
+    voice?: Upload['voice'],
   ): boolean {
     const id = conversationId.value
     if (!id) return false
@@ -496,6 +526,7 @@ export const useChatStore = defineStore('chat', () => {
       status: 'uploading',
       error: null,
       store,
+      voice,
     }
     void startUpload(uploads[clientId]!)
     return true
@@ -525,6 +556,42 @@ export const useChatStore = defineStore('chat', () => {
         ? stored
         : { data: { kind: prepared.kind, path: stored.data, width: prepared.width, height: prepared.height }, error: null }
     })
+    stick()
+    return null
+  }
+
+  /**
+   * "Sprachnachricht": a finished recording (the composer's recorder, `useVoiceRecorder`) goes the
+   * photo's way: shown at once (and playable from the device's own copy), uploaded into the
+   * conversation's folder, then posted by `send_voice` through the queue. Resolves to a sentence when it
+   * cannot be sent at all (too short, too large, a type the bucket does not take).
+   */
+  function sendVoice(voice: { blob: Blob; durationMs: number; peaks: number[] }): string | null {
+    const id = conversationId.value
+    const repo = api()
+    if (!id || !repo) return SOMETHING_WRONG
+    const rejection = checkVoice(voice.blob, voice.durationMs)
+    if (rejection) return chatCopy.voice.errors[rejection]
+    const mime = voiceMime(voice.blob.type)!
+    const durationMs = Math.min(Math.round(voice.durationMs), VOICE_MAX_MS)
+    const preview = URL.createObjectURL(voice.blob)
+    const conversation = id
+    const started = beginUpload(
+      'voice',
+      { width: 1, height: 1 },
+      preview,
+      async () => {
+        const stored = await repo.chat.uploadVoice(conversation, voice.blob)
+        return stored.error !== null
+          ? stored
+          : { data: { kind: 'voice', path: stored.data, durationMs, peaks: voice.peaks }, error: null }
+      },
+      { durationMs, peaks: voice.peaks, mime },
+    )
+    if (!started) {
+      URL.revokeObjectURL(preview)
+      return SOMETHING_WRONG
+    }
     stick()
     return null
   }
@@ -1114,6 +1181,7 @@ export const useChatStore = defineStore('chat', () => {
     detach,
     send,
     sendPhoto,
+    sendVoice,
     sendGif,
     react,
     sentAt,

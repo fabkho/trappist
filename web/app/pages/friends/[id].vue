@@ -5,9 +5,11 @@ import { member as memberCopy } from '~/copy/member'
 import { safety as safetyCopy } from '~/copy/safety'
 import { timeline, type TimelineRow } from '~/components/chat/timeline'
 import type { ReactionEmoji } from '~/data/chat'
+import type { PreparedVoice } from '~/data/chatVoice'
 import type { GifItem } from '~/data/klipy'
 import { coverFrom, reasonBook, type Reason } from '~/data/matching'
 import type { MemberProfile } from '~/data/members'
+import { useVoicePlayer } from '~/composables/useVoicePlayer'
 import { useChatStore, type ChatItem } from '~/stores/chat'
 import { useProfileStore } from '~/stores/profile'
 import { useSafetyStore } from '~/stores/safety'
@@ -28,7 +30,7 @@ import { useSafetyStore } from '~/stores/safety'
 //   verbindet“ (`shared_with()`) with the cover of the book you share. The
 //   host's conversation keeps a quieter head: she is there for the weekend.
 // * The composer is the palette's query row: a glass capsule floating at the
-//   bottom (ChatComposer), with Foto, GIF and Nummer teilen floating above it,
+//   bottom (ChatComposer), with Foto, GIF and Nummer teilen floating above it (and the microphone in place of send while the field is empty),
 //   staying while she types.
 // * Bubbles (docs/DESIGN.md §6): hers a raised paper card, mine ink with on-ink
 //   type, the small corner only on the last message of a run (`ChatMessage`
@@ -379,6 +381,15 @@ async function sendPhoto(file: File) {
   mediaError.value = await store.sendPhoto(file)
 }
 
+/** A finished recording from the composer: shown at once, uploaded, posted (`store.sendVoice`). */
+function sendVoice(voice: PreparedVoice) {
+  mediaError.value = store.sendVoice(voice)
+}
+
+// Leaving the chat silences the voice message that is playing.
+const voicePlayer = useVoicePlayer()
+onBeforeUnmount(() => voicePlayer.stop())
+
 function openGifs() {
   mediaError.value = null
   gifOpen.value = true
@@ -639,6 +650,8 @@ const profileLabel = computed(() =>
           @share-phone="phoneOpen = true"
           @photo="sendPhoto"
           @gif="openGifs"
+          @voice="sendVoice"
+          @voice-error="mediaError = $event"
         />
       </div>
     </div>

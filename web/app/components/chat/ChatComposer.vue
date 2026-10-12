@@ -2,6 +2,8 @@
 import { MESSAGE_MAX } from '~/data/chat'
 import { PHOTO_ACCEPT } from '~/data/chatPhoto'
 import { chat } from '~/copy/chat'
+import { clock, VOICE_MAX_MS, type PreparedVoice } from '~/data/chatVoice'
+import { LIVE_BARS, useVoiceRecorder } from '~/composables/useVoiceRecorder'
 
 // The composer in layout C: Libellus' search palette's query row — a glass
 // capsule floating over the page where the tab bar floats, holding only the
@@ -13,6 +15,13 @@ import { chat } from '~/copy/chat'
 // and stay there while she writes (the owner: they never step aside). Sending
 // never waits: the store shows the message at once.
 //
+// Voice messages (r6): while the field is empty the microphone stands where send is. Tap to start
+// (a tap to stop would be easy to miss on a hold, and two minutes is a long time to hold a thumb:
+// it also works with VoiceOver and Switch Control, and the iPhone's long-press callout never gets in
+// the way). The capsule then holds ✕ (throw away), the live bars, the timer and send; the floating
+// pills give way to one line, „Aufnahme läuft“. Send posts it, at two minutes it stops by itself and
+// still waits for ✕ or send.
+//
 // The field grows with what she writes up to five lines, then scrolls. Return
 // sends on a desktop keyboard only (a fine pointer that can hover); on a phone
 // it is a new line, and the button sends. A tap on the button keeps the
@@ -20,7 +29,38 @@ import { chat } from '~/copy/chat'
 const text = defineModel<string>({ required: true })
 /** `gifs`: KLIPY is configured (NUXT_PUBLIC_KLIPY_KEY); without it there is no GIF button. */
 const props = withDefaults(defineProps<{ gifs?: boolean }>(), { gifs: true })
-const emit = defineEmits<{ send: []; sharePhone: []; photo: [file: File]; gif: [] }>()
+const emit = defineEmits<{
+  send: []
+  sharePhone: []
+  photo: [file: File]
+  gif: []
+  /** A finished recording, to send. */
+  voice: [voice: PreparedVoice]
+  /** The microphone did not start, or the recording did not come out: the sentence. */
+  voiceError: [message: string]
+}>()
+
+const recorder = useVoiceRecorder()
+const recording = computed(() => recorder.state.value !== 'idle')
+const timer = computed(() => clock(recorder.elapsedMs.value / 1000))
+/** The live bars as a fixed row: the newest on the right, older ones scrolling off to the left. */
+const liveBars = computed(() => {
+  const latest = recorder.bars.value
+  return Array.from({ length: LIVE_BARS }, (_, i) => latest[latest.length - LIVE_BARS + i] ?? 0)
+})
+
+async function startVoice() {
+  const problem = await recorder.start()
+  if (problem) emit('voiceError', chat.voice.problems[problem])
+}
+async function sendVoice() {
+  const voice = await recorder.finish()
+  if (voice) emit('voice', voice)
+  else emit('voiceError', chat.voice.problems.failed)
+}
+watch(recording, (now) => {
+  if (!now) void nextTick(grow)
+})
 
 const picker = ref<HTMLInputElement | null>(null)
 function picked(event: Event) {
@@ -79,7 +119,13 @@ defineExpose({ focus: () => field.value?.focus() })
 <template>
   <div class="flex flex-col gap-sm">
     <!-- The three ways of sending something that is not words, floating above the field. -->
-    <div class="flex gap-sm" data-testid="chat.actions">
+    <div v-if="recording" class="flex" data-testid="chat.recordingStatus">
+      <p class="pill glass edge" role="status">
+        <span class="dot" aria-hidden="true" />
+        <span>{{ recorder.limitReached.value ? chat.voice.limit : recorder.state.value === 'stopped' ? chat.voice.stopped : chat.voice.recording }}</span>
+      </p>
+    </div>
+    <div v-else class="flex gap-sm" data-testid="chat.actions">
       <button type="button" class="pill glass edge" :aria-label="chat.composer.photoLabel" data-testid="chat.photo" @click="picker?.click()">
         <UiIcon name="camera" :size="16" />
         <span aria-hidden="true">{{ chat.composer.photo }}</span>
@@ -107,8 +153,43 @@ defineExpose({ focus: () => field.value?.focus() })
         data-testid="chat.photoInput"
         @change="picked"
       />
-      <label for="chat-input" class="sr-only">{{ chat.composer.label }}</label>
+      <!-- Recording: ✕, the live bars, the timer, send. -->
+      <div v-if="recording" class="flex min-w-0 flex-1 items-center gap-sm" role="group" :aria-label="chat.voice.recording" data-testid="chat.recorder">
+        <button
+          type="button"
+          class="send -ml-sm flex size-(--size-button-md) shrink-0 items-center justify-center rounded-pill text-ink-muted"
+          :aria-label="chat.voice.cancel"
+          data-testid="chat.voiceCancel"
+          @click="recorder.cancel()"
+        >
+          <UiIcon name="close" :size="20" />
+        </button>
+        <div class="live flex h-(--size-button-md) min-w-0 flex-1 items-center gap-xxs text-ink" aria-hidden="true" data-testid="chat.voiceLevels">
+          <span
+            v-for="(level, i) in liveBars"
+            :key="i"
+            class="flex-1 rounded-pill bg-current"
+            :class="level > 0 ? '' : 'opacity-35'"
+            :style="{ height: `${Math.max(8, Math.round(level * 100))}%` }"
+          />
+        </div>
+        <time class="figures shrink-0 text-body text-ink tabular-nums" role="timer" :aria-label="chat.voice.timer(timer, clock(VOICE_MAX_MS / 1000))" data-testid="chat.voiceTimer" :data-ms="Math.round(recorder.elapsedMs.value)">
+          {{ timer }}
+        </time>
+        <button
+          type="button"
+          class="send flex size-(--size-button-md) shrink-0 items-center justify-center rounded-pill bg-ink text-on-ink shadow-button"
+          :aria-label="chat.voice.send"
+          :disabled="recorder.state.value === 'starting' || undefined"
+          data-testid="chat.voiceSend"
+          @click="sendVoice"
+        >
+          <UiIcon name="send" :size="18" class="send-icon" />
+        </button>
+      </div>
+      <label v-if="!recording" for="chat-input" class="sr-only">{{ chat.composer.label }}</label>
       <textarea
+        v-if="!recording"
         id="chat-input"
         ref="field"
         v-model="text"
@@ -122,6 +203,7 @@ defineExpose({ focus: () => field.value?.focus() })
         @keydown="onKey"
       />
       <button
+        v-if="!recording && (canSend || !recorder.supported.value)"
         type="submit"
         class="send flex size-(--size-button-md) shrink-0 items-center justify-center rounded-pill"
         :class="canSend ? 'bg-ink text-on-ink shadow-button' : 'text-ink-ghost'"
@@ -131,6 +213,17 @@ defineExpose({ focus: () => field.value?.focus() })
         @pointerdown.prevent
       >
         <UiIcon name="send" :size="18" class="send-icon" />
+      </button>
+      <!-- Nothing to send yet: the microphone takes its place. -->
+      <button
+        v-else-if="!recording"
+        type="button"
+        class="send flex size-(--size-button-md) shrink-0 items-center justify-center rounded-pill text-ink-muted"
+        :aria-label="chat.voice.record"
+        data-testid="chat.record"
+        @click="startVoice"
+      >
+        <UiIcon name="mic" :size="20" />
       </button>
     </form>
   </div>
@@ -179,6 +272,13 @@ defineExpose({ focus: () => field.value?.focus() })
 .pill:active {
   color: var(--color-ink);
   transform: scale(0.97);
+}
+/* The red dot of the recording line. */
+.dot {
+  width: var(--spacing-sm);
+  height: var(--spacing-sm);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-error);
 }
 .gif {
   font-family: var(--font-mono);

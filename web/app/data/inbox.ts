@@ -76,8 +76,8 @@ export type InboxSummary = {
 
 /** What a shared number reads as in the inbox list. */
 export const PHONE_SHARED_PREVIEW = 'Telefonnummer geteilt'
-/** What a picture reads as in the inbox list (never a thumbnail). */
-export const MEDIA_PREVIEW: Record<MediaKind, string> = { image: 'Foto', gif: 'GIF' }
+/** What a picture or a recording reads as in the inbox list (never a thumbnail). */
+export const MEDIA_PREVIEW: Record<MediaKind, string> = { image: 'Foto', gif: 'GIF', voice: 'Sprachnachricht' }
 
 /** One line for the inbox row from the last message's kind and body (and its picture's kind). */
 export function messagePreview(kind: MessageKind, body: string | null, media: MediaKind | null = null): string {
