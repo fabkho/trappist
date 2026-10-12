@@ -11,8 +11,8 @@ import { BOOKS_MAX, TOP_BOOKS_MIN, type Book } from '~/data/profile'
 //
 // - a facts sheet, as Libellus' book page lists a book's facts: what she reads, drinks, does,
 //   which Volumes she was at;
-// - „Online“: one row per link she filled in (the handles only where the viewer may see them:
-//   herself, a connected member, the Orga), each row a link out with ↗;
+// - „Online“: under its own eyebrow, one row per link she filled in (the handles only where the viewer may see them:
+//   herself, a connected member, the Orga), further rows of the facts' style (label left, link out with ↗ right);
 // - „Was euch verbindet“ (ProfileShared), when the screen passes `shared` (the sheet only);
 // - her books in three piles, each its own part under its own heading (the owner: Lieblingsbücher
 //   and SuB in one row made no sense), each the same row of covers with the title under each
@@ -150,29 +150,34 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
       </dl>
     </div>
 
-    <!-- Online: her links, an inset group, one row per platform she filled in; the row is the link. -->
+    <!-- Online: her links as further rows of the same facts sheet, under their own eyebrow: the platform's name
+         at the left, the link (or her plain name) at the right; the value is the tap target. -->
     <section v-if="online.length" aria-labelledby="profile-online" data-testid="profile.online">
       <div class="flex h-(--size-touch) items-center">
         <h2 id="profile-online" class="eyebrow">{{ facts.online }}</h2>
       </div>
-      <UiRowGroup>
+      <dl class="facts facts-links">
         <template v-for="link in online" :key="link.platform">
-          <UiRow
-            v-if="link.href"
-            as="a"
-            :href="link.href"
-            target="_blank"
-            rel="noopener noreferrer"
-            :label="link.label"
-            :aria-label="link.aria"
-            :data-testid="`profile.${link.platform}`"
-          >
-            <span class="truncate text-subhead text-ink-muted">{{ link.text }}</span>
-            <template #trailing><UiIcon name="external" :size="16" class="shrink-0 text-ink-ghost" /></template>
-          </UiRow>
-          <UiRow v-else :label="link.label" :value="link.text" :data-testid="`profile.${link.platform}`" />
+          <dt class="eyebrow">{{ link.label }}</dt>
+          <dd class="text-subhead">
+            <a
+              v-if="link.href"
+              :href="link.href"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="facts-link text-accent-ink"
+              :aria-label="link.aria"
+              :data-testid="`profile.${link.platform}`"
+            >
+              <span class="truncate underline decoration-hairline-strong underline-offset-3">{{ link.text }}</span>
+              <UiIcon name="external" :size="14" class="shrink-0" />
+            </a>
+            <span v-else class="facts-link text-ink" :data-testid="`profile.${link.platform}`">
+              <span class="truncate">{{ link.text }}</span>
+            </span>
+          </dd>
         </template>
-      </UiRowGroup>
+      </dl>
     </section>
 
     <ProfileShared v-if="shared" :reasons="shared" :books="books" />
@@ -289,6 +294,22 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
   padding-block: 11px;
   line-height: 20px;
   border-bottom: var(--stroke-hairline) solid var(--color-hairline);
+}
+
+/* The links: each row a fingertip tall, the whole value the tap target. */
+.facts-links dt,
+.facts-links dd {
+  display: flex;
+  align-items: center;
+  min-height: var(--size-touch);
+  padding-block: 0;
+}
+.facts-link {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  min-width: 0;
+  min-height: var(--size-touch);
 }
 
 /* Her emojis and words, where no head above carries them. */
