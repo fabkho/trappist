@@ -87,8 +87,8 @@ The mailed paths are still walked end to end: `signup.test.ts` (invite, mailed c
 
 ## Playwright runs on a release
 
-The e2e flows (`web/e2e`, 47 after the triage of the port plan, §1) run on a developer's machine:
-`cd web && pnpm exec playwright install webkit && pnpm e2e` (about a minute with the default workers on an
+The e2e flows (`web/e2e`, 47 after the triage of the port plan, §1; 54 with the voice-message ones) run on a developer's machine:
+`cd web && pnpm exec playwright install webkit chromium && pnpm e2e` (about a minute with the default workers on an
 18-core laptop, 3.2 minutes with `--workers=1`; the untrimmed 150 flows took 3.4 minutes). With the stack
 running (`supabase start`, the same one pgTAP and Vitest use) it needs nothing else; `pnpm e2e --project host
 `--no-deps` runs the host flow alone. A run takes a lock on the stack for its length and lets the next one start
@@ -97,7 +97,9 @@ shared machine runs the suite in turn rather than side by side. A run's fixtures
 test domain (`c-<hash>.test`, from the checkout's path; `TEST_DOMAIN=<yours>` overrides it for a second run of
 the same checkout), so two checkouts never sweep each other's members.
 
-It runs in CI in **`release.yml`'s `flows` job**, before the deploy: red, and the release ships nothing.
+It runs in CI in **`release.yml`'s `flows` job**, before the deploy: red, and the release ships nothing. CI installs WebKit only, so the one
+Chromium project (`voice-record`: recording a voice message with a fake microphone, `playwright.config.ts`) is left out there unless `E2E_CHROMIUM=1`;
+receiving and playing a voice message is a WebKit flow and runs in the gate.
 Once per release, about **9 billed minutes** — not per pull request, where it would take a web one from 3
 to 9 or 11 minutes, and not on the release pull request at all (a pull request release-please opens with
 the run's own token starts no workflow, above).

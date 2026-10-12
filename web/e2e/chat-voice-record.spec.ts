@@ -125,7 +125,8 @@ test('a recording stops itself at two minutes, and a send without a connection i
     await a.page.clock.install()
     await openChat(a.page, conversation, berit.name)
     await a.page.getByTestId('chat.record').click()
-    await expect(a.page.getByTestId('chat.recorder')).toBeVisible()
+    // The bar is there while the microphone is still being asked for; the timer moving says it records.
+    await expect(a.page.getByTestId('chat.voiceTimer')).not.toHaveText('0:00', { timeout: 10_000 })
     await a.page.clock.runFor(121_000)
     await expect(a.page.getByTestId('chat.recordingStatus')).toContainText('Länger als 2 Minuten geht nicht')
     await expect(a.page.getByTestId('chat.voiceTimer')).toHaveText('2:00')

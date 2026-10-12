@@ -59,6 +59,16 @@ export function useVoiceRecorder() {
     return typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
   })
 
+  function openContext(): AudioContext | null {
+    try {
+      const AudioContextClass =
+        window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      return AudioContextClass ? new AudioContextClass() : null
+    } catch {
+      return null
+    }
+  }
+
   function level(): number {
     if (!analyser || !samples) return 0
     analyser.getFloatTimeDomainData(samples)
@@ -148,17 +158,25 @@ export function useVoiceRecorder() {
     }
     state.value = 'starting'
     const mine = ++attempt
+    // Made now, in the tap's own turn: Safari on an iPhone starts an AudioContext made after the
+    // permission sheet suspended, and a suspended one reads silence (flat bars, a flat waveform).
+    const early = openContext()
+    context = early
     let granted: MediaStream
     try {
       granted = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
     } catch (error) {
-      if (mine !== attempt) return null
+      if (mine !== attempt) {
+        void early?.close().catch(() => {})
+        return null
+      }
       reset()
       problem.value = micProblem(error)
       return problem.value
     }
     if (mine !== attempt) {
       for (const track of granted.getTracks()) track.stop()
+      void early?.close().catch(() => {})
       return null
     }
     stream = granted
@@ -176,9 +194,8 @@ export function useVoiceRecorder() {
       // The phone took the microphone away (a call, the app in the background): what is there stays.
       stream.getAudioTracks()[0]?.addEventListener('ended', () => void halt())
       try {
-        const AudioContextClass = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-        if (AudioContextClass) {
-          context = new AudioContextClass()
+        if (context) {
+          void context.resume().catch(() => {})
           analyser = context.createAnalyser()
           analyser.fftSize = 1024
           samples = new Float32Array(analyser.fftSize)
@@ -186,7 +203,6 @@ export function useVoiceRecorder() {
         }
       } catch {
         // No live bars then; the recording itself is what counts.
-        context = null
         analyser = null
       }
       recorder.start()
