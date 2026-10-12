@@ -474,6 +474,123 @@ export function mergeBooks(query: string, answers: { apple?: readonly Candidate[
     .map((row) => row.hit)
 }
 
+// --------------------------------------------------------------- authors
+
+/**
+ * The author search behind the profile field "Auto-Buy-Autor:innen": names only (no books, no covers), from
+ * Open Library's author index alone. It is noisy (one author twice, "Hoover, Colleen", a translator and an
+ * author in one string, people nobody reads), so the answer is cleaned and ranked here, not by the app.
+ */
+
+/** One suggestion as the app gets it: Open Library's author key, her name, her best-known work, how many works. */
+export type AuthorHit = { key: string; name: string; top_work: string | null; works: number }
+
+/** How many names the list shows. */
+export const MAX_AUTHORS = 8
+/** How many each author request asks for (a name is spelled several ways, so more than the list shows). */
+export const AUTHORS_LIMIT = 20
+/** Fewer useful names than this from the exact words: the prefix is asked too. */
+export const AUTHORS_ENOUGH = 3
+/** An author with fewer works is no author a member reads (Open Library's index has many stubs). */
+export const AUTHOR_MIN_WORKS = 2
+export const AUTHOR_KEY = /^OL\d{1,12}A$/
+
+/** What an author suggestion reads of Open Library's `search/authors.json`. */
+export const OPENLIBRARY_AUTHOR_FIELDS = ['key', 'name', 'top_work', 'work_count', 'readinglog_count'].join(',')
+
+export type OpenLibraryAuthorDoc = {
+  key?: string
+  name?: string
+  top_work?: string
+  work_count?: number
+  readinglog_count?: number
+}
+
+/** An author Open Library found that passed the first clean-up, before merging. */
+export type AuthorCandidate = { key: string; name: string; topWork: string | null; works: number; reads: number }
+
+/**
+ * Open Library's author search. It matches whole words only ("colleen hoo" finds nobody) and has no sort, so
+ * there are two questions: the words as typed, and (`prefix`) the last word as a prefix ("colleen hoo*"), which
+ * finds her mid-word but ranks a bare short prefix badly. Null when the query has no words left after Solr's
+ * syntax is taken out.
+ */
+export function openLibraryAuthorsUrl(base: string, q: string, options: { prefix?: boolean } = {}): string | null {
+  const words = q
+    .replace(/[+\-!(){}[\]^"~*?:\\/&|]+/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+  if (!words.length) return null
+  if (options.prefix) {
+    const last = words.length - 1
+    if (!/^[\p{L}\p{N}]+$/u.test(words[last]!)) return null
+    words[last] = `${words[last]}*`
+  }
+  const params = new URLSearchParams({ q: words.join(' '), limit: String(AUTHORS_LIMIT), fields: OPENLIBRARY_AUTHOR_FIELDS })
+  return `${trimBase(base)}/search/authors.json?${params}`
+}
+
+/**
+ * A name as a set of words, so "Hoover, Colleen", "colleen hoover" and "COLLEEN  HOOVER." are one key (the same
+ * idea as the database's matching_author_key: case, accents, ß, punctuation and word order ignored).
+ */
+export function authorNameKey(name: string): string {
+  return normalise(name)
+    .split(' ')
+    .filter(Boolean)
+    .sort()
+    .join(' ')
+}
+
+const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0)
+
+/** The authors in Open Library's answer worth a look: a real key, a name, at least two works. Anything else is left out. */
+export function fromOpenLibraryAuthors(body: unknown): AuthorCandidate[] {
+  const docs = (body as { docs?: unknown } | null)?.docs
+  if (!Array.isArray(docs)) return []
+  const found: AuthorCandidate[] = []
+  for (const doc of docs as OpenLibraryAuthorDoc[]) {
+    if (!doc || typeof doc !== 'object') continue
+    const key = typeof doc.key === 'string' ? doc.key.trim() : ''
+    const name = typeof doc.name === 'string' ? doc.name.replace(/\s+/g, ' ').trim().slice(0, AUTHOR_MAX) : ''
+    const works = count(doc.work_count)
+    if (!AUTHOR_KEY.test(key) || !name || !authorNameKey(name) || works < AUTHOR_MIN_WORKS) continue
+    const topWork = typeof doc.top_work === 'string' ? doc.top_work.replace(/\s+/g, ' ').trim() : ''
+    found.push({ key, name, topWork: topWork || null, works, reads: count(doc.readinglog_count) })
+  }
+  return found
+}
+
+/** Better first: more readers, then more works (a tie keeps the order Open Library gave). */
+const byReaders = (a: AuthorCandidate, b: AuthorCandidate) => b.reads - a.reads || b.works - a.works
+
+/** "Hoover, Colleen" or "Pauline Vidal (Traduction) Colleen Hoover": a name to show only when there is no other. */
+const messyName = (name: string) => name.includes(',') || name.includes('(')
+
+/**
+ * The lists of authors (the exact words' first, then the prefix's) as one list of names: one entry per name key
+ * (the one with the most readers, then the most works, then the first), shown by the cleanest spelling of that
+ * key (no comma, no bracket); the most-read first, at most MAX_AUTHORS.
+ */
+export function mergeAuthors(lists: readonly (readonly AuthorCandidate[])[]): AuthorHit[] {
+  const groups = new Map<string, AuthorCandidate[]>()
+  for (const candidate of lists.flat()) {
+    const key = authorNameKey(candidate.name)
+    groups.set(key, [...(groups.get(key) ?? []), candidate])
+  }
+  const best: AuthorCandidate[] = []
+  for (const group of groups.values()) {
+    const winner = [...group].sort(byReaders)[0]!
+    const clean = messyName(winner.name) ? group.find((c) => !messyName(c.name)) : undefined
+    best.push(clean ? { ...winner, name: clean.name } : winner)
+  }
+  return best
+    .map((candidate, order) => ({ candidate, order }))
+    .sort((a, b) => byReaders(a.candidate, b.candidate) || a.order - b.order)
+    .slice(0, MAX_AUTHORS)
+    .map(({ candidate: c }) => ({ key: c.key, name: c.name, top_work: c.topWork, works: c.works }))
+}
+
 // ---------------------------------------------------------------- covers
 
 /** The cover hosts the function fetches from: Apple's CDN, Open Library's covers and the Internet Archive it redirects to, and Wikimedia (a series' poster). */

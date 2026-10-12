@@ -10,6 +10,10 @@
 //                        answered (about 0.5 s) and Open Library, the slower source (about 1 s, up to 3.5 s),
 //                        has not, then `data: {items}` with both merged. One event only when there is
 //                        nothing to show early (cached, Apple failed or resting, Open Library first).
+//   POST {author}        → {items: [{key, name, top_work, works}]}, at most 8, best first: the names for
+//                          the field "Auto-Buy-Autor:innen" (Open Library's author index alone, cleaned and
+//                          ranked by readers in catalog.ts); an empty list when Open Library fails, times out
+//                          or says "too many", or when the words are shorter than two characters
 //   GET  ?cover=<url>    the cover's bytes, fetched by the function from Apple's
 //                        or Open Library's cover hosts only
 //   POST {store: <url>}  the cover of a picked suggestion, fetched once from those hosts and
@@ -35,6 +39,7 @@
 //   BOOKS_ANSWER_MS         how long an answer is remembered, default 600000 (10 min)
 //   BOOKS_APPLE_REST_MS     how long Apple is left alone after a 403/429, default 60000
 //                           (the tests shorten both, so a second run asks again)
+//   BOOKS_OPENLIBRARY_REST_MS  the same for Open Library's author search, default 60000
 //   SCREENS_WIKI_BASE       default https://<lang>.wikipedia.org/w/api.php; a base is
 //                           <base>/<lang>/w/api.php (the tests point it at a stub)
 //   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY  provided by the runtime
@@ -46,15 +51,21 @@
 import {
   appleArtwork,
   appleSearchUrl,
+  AUTHORS_ENOUGH,
   cleanQuery,
   coverHostAllowed,
   fromApple,
   fromOpenLibrary,
+  fromOpenLibraryAuthors,
   looksLikeImage,
   MAX_COVER_BYTES,
+  mergeAuthors,
   mergeBooks,
   normalise,
+  openLibraryAuthorsUrl,
   openLibrarySearchUrl,
+  type AuthorCandidate,
+  type AuthorHit,
   type BookHit,
   type Candidate,
 } from './catalog.ts'
@@ -148,11 +159,18 @@ const answerMs = () => ms('BOOKS_ANSWER_MS', 10 * 60_000)
  */
 let appleRestingUntil = 0
 
+/**
+ * The same for Open Library, which asks for about one request a second: after a 403/429 the author search (the one
+ * mode that leans on it alone) answers an empty list for a minute without asking (BOOKS_OPENLIBRARY_REST_MS).
+ */
+let openLibraryRestingUntil = 0
+
 async function ask(url: string, headers: Record<string, string> = {}): Promise<unknown> {
   const res = await fetch(url, { headers, signal: AbortSignal.timeout(SOURCE_TIMEOUT_MS) })
   if (!res.ok) {
     if (res.status === 403 || res.status === 429) {
       if (url.startsWith(appleBase())) appleRestingUntil = Date.now() + ms('BOOKS_APPLE_REST_MS', 60_000)
+      if (url.startsWith(openLibraryBase())) openLibraryRestingUntil = Date.now() + ms('BOOKS_OPENLIBRARY_REST_MS', 60_000)
     }
     throw new Error(`answered ${res.status}`)
   }
@@ -233,6 +251,51 @@ function searchStream(q: string): Response {
     status: 200,
     headers: { ...CORS, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' },
   })
+}
+
+// ----------------------------------------------------------- the authors
+
+/** Author answers by normalised query, for ten minutes (their own list: a name and a title are different questions). */
+const authorAnswers = new Map<string, { at: number; items: AuthorHit[] }>()
+
+/**
+ * The names for a query: Open Library's author search with the words as typed, and, when that gives fewer than
+ * AUTHORS_ENOUGH useful names, the last word as a prefix as well (it matches whole words only). Never throws:
+ * a failing source is an empty list. Only an answer from every request that was made is remembered.
+ */
+async function searchAuthors(q: string): Promise<AuthorHit[]> {
+  const key = normalise(q)
+  const remembered = authorAnswers.get(key)
+  if (remembered && Date.now() - remembered.at < answerMs()) return remembered.items
+
+  // Open Library said "too many": nobody asks it again for a minute (the field works with the typed name).
+  if (Date.now() < openLibraryRestingUntil) return []
+
+  const lists: AuthorCandidate[][] = []
+  let complete = true
+  for (const prefix of [false, true]) {
+    if (prefix && mergeAuthors(lists).length >= AUTHORS_ENOUGH) break
+    const url = openLibraryAuthorsUrl(openLibraryBase(), q, { prefix })
+    if (!url) {
+      // No words left to ask for (only Solr's syntax): nothing to remember either.
+      if (!prefix) return []
+      continue
+    }
+    try {
+      lists.push(fromOpenLibraryAuthors(await ask(url, { 'User-Agent': USER_AGENT })))
+    } catch {
+      // The words as typed failed (a timeout, a 5xx, a 429): the prefix would fail the same way and cost the
+      // palette another wait, so the answer is what there is (nothing), and it is not remembered.
+      complete = false
+      break
+    }
+  }
+  const items = mergeAuthors(lists)
+  if (complete) {
+    if (authorAnswers.size > 500) authorAnswers.clear()
+    authorAnswers.set(key, { at: Date.now(), items })
+  }
+  return items
 }
 
 // ------------------------------------------------------------- covers
@@ -472,6 +535,10 @@ Deno.serve(async (req) => {
     if (body && 'screens' in body) {
       failure = { stored: 0 }
       return json(200, { stored: (await ensurePosters(cleanScreenTitles(body.screens))).stored })
+    }
+    if (body && typeof body === 'object' && 'author' in body) {
+      const author = cleanQuery(body.author)
+      return json(200, { items: author ? await searchAuthors(author) : [] })
     }
     const q = cleanQuery(body?.q)
     if (!q) return json(200, { items: [] })
