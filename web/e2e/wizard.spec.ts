@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { ageFrom } from '../app/data/profile'
 import {
   avatarObject,
   booksOf,
@@ -32,9 +33,12 @@ async function step(page: Page, name: string) {
     await expect(page.locator(`[data-testid="wizard.content"][data-step="${name}"]`)).toBeVisible()
 }
 
+/** The birthday „Über dich“ is filled with. Her age follows the calendar from it, never the year alone. */
+const BIRTH_DATE = '1990-06-15'
+
 async function fillAbout(page: Page) {
   await page.getByTestId('wizardAbout.name').fill('Ida Testerin')
-  await page.getByTestId('wizardAbout.birthDate').fill('1990-06-15')
+  await page.getByTestId('wizardAbout.birthDate').fill(BIRTH_DATE)
   await page.getByTestId('wizardAbout.city').fill('Freib')
   // Geoapify's answer, named as its free plan asks.
   await expect(page.getByTestId('wizardAbout.attribution')).toHaveText(
@@ -59,9 +63,10 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 1 von 7')
   await expect(page.getByTestId('wizard.back')).toHaveCount(0)
 
-  // 1 Über dich: the age follows the year, the city is a picked search result.
+  // 1 Über dich: the age follows her birthday, not the calendar year alone (the hint and the card at
+  // the end count it with `ageFrom`, the rule the screens use), and the city is a picked search result.
   await fillAbout(page)
-  const age = new Date().getFullYear() - 1990
+  const age = ageFrom(BIRTH_DATE)
   await expect(page.getByText(`Damit bist du ${age}.`)).toBeVisible()
   expect(geoapify.at(-1)).toBe('Freib')
   await expect(page.getByTestId('wizardAbout.cityResult')).toHaveCount(0)
