@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.2](https://github.com/fabkho/trappist/compare/v1.8.1...v1.8.2) (2026-10-12)
+
+
+### Fixes
+
+* **icons:** transparent splash icon and the B optically centred ([01c829a](https://github.com/fabkho/trappist/commit/01c829ab003b7a53e50c864cb3ccaa31765d51d7))
+
 ## [1.8.1](https://github.com/fabkho/trappist/compare/v1.8.0...v1.8.1) (2026-10-12)
 
 
