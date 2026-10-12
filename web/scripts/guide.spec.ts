@@ -152,20 +152,14 @@ test.describe('Anleitung', () => {
     await shot(page, '05-foto')
     await page.getByTestId('wizard.tertiary').click()
 
-    // 6 — Wochenenden und Genres: the weekend came with her code (read-only), three genres.
+    // 6 — Deine Genres: as many as she likes (her weekend came with her code and is no step of its own).
     await expect(
       page.locator('[data-testid="wizard.content"][data-step="weekends-genre"]'),
     ).toBeVisible()
-    await expect(page.getByTestId('wizardWeekends.weekend')).toHaveText([WEEKEND])
-    await expect(page.getByTestId('wizardWeekends.source')).toBeVisible()
     for (const genre of ['literarische-fiktion', 'klassiker', 'biografie-memoir']) {
-      await page.getByTestId(`wizardWeekends.genre.${genre}`).click()
+      await page.getByTestId(`wizardGenres.genre.${genre}`).click()
     }
-    await shot(page, '06-wochenenden-genres')
-    // The genres are the lower half of the same step, so they get their own picture,
-    // scrolled down to the last one she picked.
-    await page.getByTestId('wizardWeekends.genre.biografie-memoir').scrollIntoViewIfNeeded()
-    await shot(page, '07-genres', { keepScroll: true })
+    await shot(page, '06-genres')
     await page.getByTestId('wizard.next').click()
 
     // 7 — Top 3.

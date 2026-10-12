@@ -1032,9 +1032,18 @@ Content, in order (parts are left out when there is nothing in them):
   without a reload.
 - incomplete only: a raised card "Dein Profil ist noch nicht fertig" / "Karte und Friends öffnen sich, sobald du es
   abgeschlossen hast." with "Profil fertig machen" (primary, md) → `/profil/assistent`
+- complete, while one of **photo, genres, Lieblingsbücher, Über mich** is still empty (`profileGaps`,
+  `components/shell/missing.ts`: the one place the list lives; it decides nothing for the database, none of them is required):
+  the calm card "Profil vervollständigen" (`ProfileCompletion.vue`, the same raised card as the unfinished one) with what is
+  missing in one sentence, in the wizard's order ("Foto und Lieblingsbücher fehlen noch."; "Foto fehlt noch.";
+  "Foto, Genres, Lieblingsbücher und Über mich fehlen noch.") and a secondary button "Weitermachen" that **resumes the wizard
+  at the first of them** (`/profil/assistent/<step>`; chosen over opening Profil bearbeiten because she gets the guided flow
+  with „Überspringen“ again, the wizard has to stay open to a complete profile anyway after Über dich, and a returning member
+  steps through the filled steps with one tap each). It disappears by itself once all four are filled, never shows on
+  anyone else's profile (the member sheet does not draw it) and is no banner or lock
 - the facts sheet, as Libellus' book page lists a book's facts (a mono eyebrow on the left, 6rem; the value beside it,
   `subhead`; a hairline under each pair):
-  "Liest" (her genres, up to three in her order, label or her own wording for "Andere", comma-separated, then " · auf
+  "Liest" (her genres, all of them in her order, label or her own wording for "Andere", comma-separated, then " · auf
   Deutsch" / "auf Englisch" / "auf Deutsch & Englisch" for her reading language); "Trinkt" (Drink der Wahl); "Hobbys";
   "Volumes" (her Volumes as numbers, ascending, joined with " · ": "Volume 1 · Volume 3", `OwnProfile.weekends[].volume`, a
   retired weekend is not listed; the host: "Bei allen Volumes dabei, als Gastgeberin"). Members know a weekend by its
@@ -1084,7 +1093,7 @@ werden. Bitte versuch es noch einmal." with "Erneut laden"
   waiting for a connection → the quiet line "Wird gespeichert, sobald du wieder online bist." (centered, `caption`,
   `inkMuted`) above the facts; both only for a complete profile.
 IDs: `profile.head`, `profile.name`, `profile.meta`, `profile.photo`, `profile.initials`, `profile.emojis`, `profile.emoji`,
-`profile.about`, `profile.hidden`, `profile.unfinished`, `profile.finish`, `profile.facts`, `profile.genres` (Liest),
+`profile.about`, `profile.hidden`, `profile.unfinished`, `profile.finish`, `profile.completion`, `profile.completionMissing`, `profile.completionAction`, `profile.facts`, `profile.genres` (Liest),
 `profile.genre` (each genre), `profile.readingLanguage`, `profile.drinks`, `profile.drink`, `profile.hobbies`,
 `profile.hobby`, `profile.job`, `profile.birthday`, `profile.weekends` (Volumes), `profile.weekendsHost` (the host's line), `profile.online` (the
 section), one row each `profile.goodreads`, `profile.reado`, `profile.fable`, `profile.bookie`, `profile.instagram`, `profile.tiktok` (the `<a>` in the row's value when it has an address, else a plain span), `profile.books` (the Lieblingsbücher part), `profile.topShelf`, `profile.subs` (the SuB-Leichen part),
@@ -1608,9 +1617,13 @@ she keeps it, the Protokoll line)
 
 The first-run profile wizard (#7, #8, #9) and its edit mode. Seven steps and a done screen at
 `/profil/assistent/<step>`, step ∈ `about`, `photo`, `weekends-genre`, `top`, `hate`, `bio`, `more`, `done`. The
-last one, "Mehr über dich", is optional; leaving it ("Fertig" or "Überspringen") completes the profile. Data
+only one is required: "Über dich" (name, birthday, city). **The profile is created when she leaves it** (test round 8:
+the wait for the database moves from the last step to this one: `complete_profile()`), the gate opens, and every step
+after it is a bonus with "Überspringen" (photo, genres, Lieblingsbücher, Hat mir nicht gefallen, Über mich, Mehr über
+dich) and stays open to a complete profile: Mein Profil's card "Profil vervollständigen" resumes the wizard at the first
+one she left empty. The last one, "Mehr über dich", ends the wizard ("Fertig" or "Überspringen"). Data
 through `useWizardStore` (`app/stores/wizard.ts`) on top of `useProfileStore` and `app/data/profile.ts`;
-copy in `app/copy/wizard.ts`. Flows: `web/e2e/wizard.spec.ts` (walk every step, resume) and `wizard-optimistic.spec.ts` (offline mid-wizard; iPhone 15,
+copy in `app/copy/wizard.ts`. Flows: `web/e2e/wizard.spec.ts` (walk every step; skip all but Über dich and finish from the card) and `wizard-optimistic.spec.ts` (offline mid-wizard; iPhone 15,
 WebKit, Geoapify stubbed); the rest is Vitest (`tests/profile-rules.test.ts`, `tests/draft.test.ts`, `tests/save-queue.test.ts`, `tests/cities.test.ts`).
 
 **Never waits on the network (decided).** "Weiter" checks the step on the device (`app/data/checks.ts`, the
@@ -1619,7 +1632,8 @@ database's rules and sentences) and moves on at once; the step's write and `pass
 (at most 30 s; at once when back online, on `visibilitychange` and `pagehide`). Her answers live in a draft on the
 device (`app/data/draft.ts`, localStorage per member) until the database confirms them, so a reload or a killed app
 loses nothing; the draft wins over the stored profile for what the forms show and where the wizard resumes. The
-queue survives a reload too. The only wait is leaving the last step. Edit mode (Profil bearbeiten) uses the same
+queue survives a reload too. The only wait is leaving „Über dich“ (the profile is created), and a bonus step's
+last one only empties the queue. Edit mode (Profil bearbeiten) uses the same
 queue: its writes are flagged `edit`, show on the profile at once, and a refusal puts the stored profile back
 (`web/e2e/edit-optimistic.spec.ts`). A native port keeps the same three pieces
 (e.g. a small SQLite/UserDefaults queue and draft).
@@ -1631,8 +1645,10 @@ profile as the others will see it, growing while she answers (see "Vorschau" bel
 sheet (`surfaceSheet`, the sheet radius and shadow rising onto the page): the step's name as a mono eyebrow (its
 heading) with the progress beside it as seven dots (passed `ink`, the current one a short `accent` bar, ahead
 `inkGhost`), the lead (`body`, `inkMuted`), the fields. The footer continues the sheet: the quiet status line, the
-primary ink pill (`UiButton`, full width), the tertiary as a plain text button. The back button is the layer's
-round glass button, pinned top left over the preview (none on the first step).
+primary ink pill (`UiButton`, full width), the tertiary as a plain text button („Überspringen“ under „Weiter“ on every step but
+Über dich; Libellus has no onboarding, so the placement is Bookretreats' own: the quiet plain button under the primary one).
+The back button is the layer's round glass button, pinned top left over the preview (none on the first step, and none on the
+step after Über dich: that one is done).
 States: step (preview, eyebrow + dots, lead, form, footer) · saves waiting for a connection (a calm line over the buttons,
 "Wird gespeichert, sobald du wieder online bist.", grey dot, `role="status"`, no modal) · a write refused after she
 moved on (banner with the database's sentence + "Zu „<Schritt>“" leading there) · finishing (taps ignored, the label
@@ -1641,7 +1657,11 @@ whole step) · profile could not be loaded (banner + "Noch einmal versuchen")
 Actions → result:
 - `/profil/assistent` → the wizard store's `reached`: `resumeStep` (the first step not yet passed, or required
   and empty; `done` once complete) on the stored profile with her draft laid over it, so a step left offline
-  counts as passed. The gate sends incomplete members here.
+  counts as passed. The gate sends incomplete members here. A complete profile lands on `done`; Mein Profil's card
+  opens a step directly.
+- "Weiter" on „Über dich“ of an unfinished profile → the checks, the write and `passStep('about')` are queued, then the
+  queue is emptied and `complete_profile()` asked (the footer's „Einen Moment, dein Profil wird fertig …“ after 400 ms);
+  refused → the list of what is missing with links, she stays; done → the photo step slides in, the profile is complete
 - "Weiter" → the step checks its form on the device; something wrong → the sentence under its field (or a
   banner), the first one scrolled into view, she stays; all well → its write and `passStep(step)` are queued
   and the next step slides in at once (no request awaited, < 300 ms with the slide's exit)
@@ -1650,12 +1670,13 @@ Actions → result:
   its field with her answers still in it; sending the step again (or skipping an optional one) clears it.
   Nothing is dropped. An error the server does not explain is tried five times, then shown the same way
   ("Da ist etwas schiefgegangen. Bitte versuch es noch einmal.").
-- "Überspringen" (only `photo`, `hate`, `bio`, `more`) → what she typed on the step and never sent is dropped,
-  `passStep(step)` is queued, → next step
-- "Zurück" (footer on required steps 3–4) and the back chevron (every step but the first) → previous step;
-  what she typed stays in the draft
-- a step ahead of `nextStep` typed in the address bar → `nextStep`; `done` before completion → `nextStep`
-- a complete profile opening a step → Profil bearbeiten with that step's first row's sheet open (`/profil/bearbeiten?feld=<row>`)
+- "Überspringen" (every step but `about`: `photo`, `weekends-genre`, `top`, `hate`, `bio`, `more`) → what she typed on the step
+  and never sent is dropped, `passStep(step)` is queued, → next step (on `more`: the wizard ends)
+- the back chevron (every step but the first, and the one after Über dich) → previous step; what she typed stays in
+  the draft
+- an unfinished profile: a step ahead of `nextStep` typed in the address bar → `nextStep`; `done` before completion →
+  `nextStep`. A complete profile may open any bonus step (that is how the card resumes), `done`, but not `about`:
+  that one → Profil bearbeiten with its first row's sheet open (`/profil/bearbeiten?feld=<row>`)
 Motion (docs/MOTION.md, Wizard step): preview and sheet leave 24 pt to the left and fade over `exit`, the next
 step comes in from 24 pt to the right over `standard`, mirrored on the way back; the back button and the footer
 stay. The current dot stretches into its bar (and the last one shrinks back) over `standard`, no overshoot. Reduce
@@ -1685,9 +1706,8 @@ sheet, the shelf, Hat mir nicht gefallen), so it looks exactly like them. Each s
   <town>" in mono capitals, her words in the serif italic. Missing pieces are quiet bars (`fillStrong`); on Über mich
   the bars for her words are `accentSoft` (the part this step fills).
 - Foto: the same head; her face is the step's own button (StepPhoto puts it there, `#wizard-preview-face`).
-- Wochenenden & Genres, Lieblingsbücher, Hat mir nicht gefallen, Mehr über dich: a short head (face `md`, name, "<age> · <town>" in a row)
-  and the step's part: "Liest" with her genres (an `accentSoft` bar until she picks one; her weekends stand in the form,
-  not here) · "Lieblingsbücher" with her books and the missing ones of the first three as dashed outlines (`ProfileBody` `addTop="slots"`) ·
+- Genres, Lieblingsbücher, Hat mir nicht gefallen, Mehr über dich: a short head (face `md`, name, "<age> · <town>" in a row)
+  and the step's part: "Liest" with her genres (an `accentSoft` bar until she picks one) · "Lieblingsbücher" with her books and the missing ones of the first three as dashed outlines (`ProfileBody` `addTop="slots"`) ·
   Hat mir nicht gefallen (one dashed cover place while empty, the row of covers otherwise) · her emojis and the facts (Liest · language, Trinkt, Hobbys,
   Instagram, Goodreads; her SuB and her series wait for the end, so the long form is not pushed a screen down).
 Covers: a book she picked from the search shows the suggestion's cover at once (`useBookCovers`, through the
@@ -1770,57 +1790,46 @@ IDs: `wizardPhoto.avatar`, `wizardPhoto.initials`, `wizardPhoto.photo`, `wizardP
 `wizardCrop.cancel`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Step 3 · Wochenenden & Genres  (web: `app/components/wizard/StepWeekendsGenre.vue`)
-Purpose: her retreat weekends, read-only, and her favourite genres (1 to 3; spec 4.2 fields 3, 5). **Her weekends
-come from her invite code** (and the Orga), never from her: she cannot pick or remove one here.
-Name: "Volumes und Genres" for the members (the Orga's word for a weekend stays „Wochenende“; title; lead "Wo wir uns begegnet sind, und was du am liebsten liest."),
-considered "Genres und Wochenenden" and decided against: her weekends stand first, as the greeting her code brings,
-and the genres are what she does on the step. Profil bearbeiten has them as two rows: Volumes and Lieblingsgenres.
-States: under "Deine Volumes" (mono eyebrow): her Volumes as a row group, one row each with the calendar mark
-(`OwnProfile.weekends`, ascending by volume; the row reads "Volume 3 · Okt. 2026", never the title; not buttons, the same sentence for a screen reader) with the quiet line "Über deinen Einladungscode. Fehlt
-eins, trägt die Orga es nach." (`caption`, `inkFaint`) · none (she joined with a code of the Orga's): one calm line
-"Noch kein Volume. Später kannst du im Profil den Code deines Volumes einlösen, oder die Orga trägt es für
-dich ein.") · the host: only the line "Als Gastgeberin bist du bei allen Volumes dabei." (`body`,
-`inkMuted`) · genre pills under "Lieblingsgenres" (Libellus' `UiPill`: a hairline pill, ink when chosen;
-multi-select, at most three; hint "Bis zu drei" under the pills): the Orga's genres in its order (Profil-Auswahl;
-read fresh when the step opens), then a genre the Orga removed that she still has (chosen; let go, it is not offered
-again), then "Andere" ·
-"Andere" selected opens the "Dein Genre" field (≤ 40)
-Actions → result: "Weiter" → checked on the device (genres only), then queued: `setGenres(genres, other)` (in the
-order picked; `other` only with "Andere"). Her weekends are never sent, by anyone's profile; nothing on this step
-waits for the network. Same in Profil bearbeiten. Each genre chip is a toggle (`aria-pressed`). A fourth tap changes
-nothing: the hint line turns into "Höchstens drei Genres." (calm, ink, not red, announced politely) until the
-selection changes. Selecting "Andere" scrolls to the "Dein Genre" field and focuses it; unselecting it hides the
-field (the database drops the wording).
-Edge cases (exact copy): no genre: "Bitte wähle mindestens ein Genre aus." (wizard and edit mode, before sending;
-replaces the hint, red) · "Andere" without words: "Bitte schreib dazu, welches Genre du meinst." (checked on the
-device, the database's sentence) · none, four, a repeat or an unknown key (not reachable from the screen; the
-database's sentences): "Bitte wähle ein bis drei Genres aus.", "Jedes Genre kannst du nur einmal wählen.", "Bitte
-wähle Genres aus der Liste." · a weekend retired by the Orga is not readable to members and is not shown (it stays
-linked). A weekend is never missing: completing does not ask for one.
+### Step 3 · Genres  (web: `app/components/wizard/StepGenres.vue`)
+Purpose: her favourite genres, any number, none included (spec 4.2 field 5); skippable. **Her weekends are no part of the
+wizard** (test round 8): they come from her invite code (and the Orga), never from her, so there is nothing to choose and no
+step shows them; they stand on Mein Profil ("Volumes" in the facts) and in Profil bearbeiten (read-only, with the code to redeem
+another). The step keeps its key `weekends-genre` (what `profiles.wizard_step` and the drafts know it by).
+Name: "Deine Genres"; lead "Was du am liebsten liest. Such dir so viele aus, wie du magst, oder lass es für später."
+States: genre pills under "Lieblingsgenres" (Libellus' `UiPill`: a hairline pill, ink when chosen; multi-select, **no
+maximum**; hint "So viele, wie du magst" under the pills): the Orga's genres in its order (Profil-Auswahl; read fresh when the
+step opens), then a genre the Orga removed that she still has (chosen; let go, it is not offered again), then "Andere" ·
+"Andere" selected opens the "Dein Genre" field (≤ 40) · footer „Weiter“ and „Überspringen“
+Actions → result: "Weiter" → checked on the device (her own word for Andere), then queued: `setGenres(genres, other)` (in the
+order picked; `other` only with "Andere"; an empty selection stores no genre). "Überspringen" stores nothing. Nothing on this
+step waits for the network. Same in Profil bearbeiten. Each genre chip is a toggle (`aria-pressed`). Selecting "Andere"
+scrolls to the "Dein Genre" field and focuses it; unselecting it hides the field (the database drops the wording).
+Edge cases (exact copy): "Andere" without words: "Bitte schreib dazu, welches Genre du meinst." (checked on the device, the
+database's sentence) · a repeat or an unknown key (not reachable from the screen; the database's sentences): "Jedes Genre
+kannst du nur einmal wählen.", "Bitte wähle Genres aus der Liste." (`profiles_genres_count` keeps only "no null among
+them": the database has no maximum, migration `20270316120000_onboarding_optional.sql`) · the reason sentence for shared genres says three
+and „und mehr“ ("Ihr lest beide gern Lyrik, Young Adult, Romance und mehr"), and the matching normalises the lists
+(docs/matching/scoring.md, "Many genres").
 Genre labels: Literarische Fiktion, Klassiker, Krimi & Thriller, Fantasy & Science-Fiction, Romance,
 Historischer Roman, Sachbuch, Biografie & Memoir, Lyrik, Young Adult, Andere.
-IDs: `wizardWeekends.list`, `wizardWeekends.weekend` (a row, not a button), `wizardWeekends.source`,
-`wizardWeekends.none`, `wizardWeekends.host`, `wizardWeekends.genre.<key>` (`aria-pressed`),
-`wizardWeekends.genreHint`, `wizardWeekends.genreError`, `wizardWeekends.other`, `wizardWeekends.otherError`,
-`wizardWeekends.error`
-Flow: `web/e2e/wizard.spec.ts` (signed up with a weekend's code: that weekend read-only; with an Orga code: the calm
-line), `web/e2e/invite-weekends.spec.ts`
+IDs: `wizardGenres.genre.<key>` (`aria-pressed`), `wizardGenres.genreHint`, `wizardGenres.genreError`, `wizardGenres.other`,
+`wizardGenres.otherError`, `wizardGenres.error`
+Flow: `web/e2e/wizard.spec.ts` (four genres, no limit; skipped), `web/e2e/invite-weekends.spec.ts` (a code's weekend is not on the
+step, it stands on her profile)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Step 4 · Lieblingsbücher and Step 5 · Hat mir nicht gefallen  (web: `app/components/wizard/StepBooks.vue`, `BookRowsInput.vue`)
-Purpose: three to ten favourite books (≥ 3 in the wizard and in Profil bearbeiten) and up to ten she could not stand
-(optional) (spec 4.2 fields 6, 7). The same list component serves "SuB-Leichen" (0 to 10) in "Mehr über dich"; it stands
+Purpose: up to ten favourite books and up to ten she could not stand, both skippable ("Überspringen"; since #158 a list of
+none to ten, favourites included, and test round 8 gave the favourites their „Überspringen“) (spec 4.2 fields 6, 7). The same list component serves "SuB-Leichen" (0 to 10) in "Mehr über dich"; it stands
 on its own (`min`, `max`), so a page can embed it.
-States: one quiet box per book (`fill`, hairline edge; the error ring on the first open place while the required
-three are not there): the cover (the picked suggestion's or the one kept, else the generated cloth), the title in the
+States: one quiet box per book (`fill`, hairline edge): the cover (the picked suggestion's or the one kept, else the generated cloth), the title in the
 serif (`callout`, two lines at most), the author under it (`subhead`, `inkMuted`, one line; only from a picked
 suggestion), a ✕ to take the book out (the ones after it move up). The Lieblingsbücher always show three places: the
 ones not filled yet are numbered dashed outlines ("Titel" in `inkFaint`). After the last book, while every place is
 taken and fewer than ten stand there: "Buch hinzufügen" (a dashed row, plus mark): it opens one more place and its search
 palette; closing the palette without a pick takes the empty place away again. At ten books the button is replaced by
 "Zehn Bücher sind genug, mehr passen nicht in diese Liste." A line under the list: "Noch 2 Lieblingsbücher" (Lieblingsbücher
-with fewer than three; "Noch 1 Lieblingsbuch" for one; gone once the error shows) at the start, the count "4 von 10" at the
+with fewer than three: a nudge, never a rule; "Noch 1 Lieblingsbuch" for one) at the start, the count "4 von 10" at the
 end (shown as soon as a book stands there). There is no reordering: the order is the one she entered them in. There is no
 author field (the owner's test round 2): a book found keeps its author, a title taken as typed is saved alone. Nothing is
 typed in the box: a tap opens the search palette (see "Buchsuche"). The place's button is named "Buch <n>, Titel: <Titel>,
@@ -1829,12 +1838,8 @@ keyboard: Return in the palette, or the next key, shows it). The group's name ("
 screen readers: the step's title says it.
 Actions → result: ✕ → the book goes, the rest move up, the open places stay three (Lieblingsbücher). "Weiter" / "Speichern" →
 `setBooks(kind, rows)` queued: rows without a title are left out, the order is kept, the list replaces the old one.
-"Hat mir nicht gefallen" can be skipped.
-Edge cases (exact copy): fewer than three Lieblingsbücher: "Trag mindestens drei Lieblingsbücher ein." (none), "Trag noch zwei
-Lieblingsbücher ein.", "Trag noch ein Lieblingsbuch ein." (wizard and Profil bearbeiten, under the list; the first open
-place turns red; the step does not go on) · more than ten (not reachable from the screen): "Höchstens zehn Bücher pro Liste." ·
-a complete profile with fewer than three on the database side (another phone): "Mindestens drei Lieblingsbücher gehören zu deinem
-Profil." · lengths: "Jedes Buch braucht einen Titel mit höchstens 120 Zeichen." (device first, the database's sentence; a
+Both can be skipped.
+Edge cases (exact copy): more than ten (not reachable from the screen): "Höchstens zehn Bücher pro Liste." · lengths: "Jedes Buch braucht einen Titel mit höchstens 120 Zeichen." (device first, the database's sentence; a
 suggestion's author is cut to 80, so "Der Name der Autorin oder des Autors darf höchstens 80 Zeichen lang sein." is the
 database's only)
 IDs: `wizardTop.title` (the place's button), `wizardTop.remove`, `wizardTop.author` (the author's line in the
@@ -1924,7 +1929,7 @@ the suggestions, free text only for "Andere") for a later matching by field; and
 Title "Mehr über dich", lead "Alles freiwillig. Was du hier erzählst, macht es leichter, ins Gespräch zu kommen."
 Primary "Fertig", tertiary "Überspringen".
 Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
-- "Lieblings-Serien & Filme", hint „Such sie bei TMDB heraus: drei bis zehn, oder lass das Feld leer.“: none, or three to ten
+- "Lieblings-Serien & Filme", hint „Such sie bei TMDB heraus, bis zu zehn passen hinein.“: none to ten, no minimum (test round 8)
   (`ScreenRowsInput`, see "Serien & Filme (TMDB)" below). Nothing is open at the start, only „Serie oder Film
   hinzufügen“.
 - "SuB-Leichen", hint "Bücher, die zu lange ungelesen rumliegen.": a list of up to ten books, exactly like Lieblingsbücher / Hat mir nicht gefallen (`BookRowsInput`, shared by every book list, with the book search,
@@ -2050,11 +2055,11 @@ action); body = just that field, from what is stored now (or what she had entere
   field adds the keyboard's height as room under itself while it has the keyboard, so the page can scroll it to the top
   below the back button.
 - Über mich: the wizard's `StepBio` (300 characters, counter).
-- Lieblingsgenres (1–3; a fourth tap says the limit), Drink der Wahl, Hobbys (no cap): `UiPill`s from the Orga's lists
+- Lieblingsgenres (no cap, none included), Drink der Wahl, Hobbys (no cap): `UiPill`s from the Orga's lists
   plus "Andere" with her own word; a retired key she still has stays, chosen.
-- Lieblingsbücher (3–10), Hat mir nicht gefallen and SuB-Leichen (0–10): `BookRowsInput`, the list editor of the wizard (its book
+- Lieblingsbücher, Hat mir nicht gefallen and SuB-Leichen (0–10): `BookRowsInput`, the list editor of the wizard (its book
   search palette, „Noch 2 Lieblingsbücher“, „Buch hinzufügen“, ✕); a hint line under the title.
-- Serien & Filme: `ScreenRowsInput`, the book lists' editor for series and films (below), hint „Drei bis zehn Titel, mit Poster. Darf auch leer bleiben.“;
+- Serien & Filme: `ScreenRowsInput`, the book lists' editor for series and films (below), hint „Bis zu zehn Titel, mit Poster. Darf auch leer bleiben.“;
   the sheet's ids are `profileEdit.sheet.screen.*`.
 - Volumes: read-only, her volumes as rows ("Volume 3 · Okt. 2026", never the title; host: one line "Als Gastgeberin bist du bei allen Volumes dabei."; none:
   "Noch kein Volume. Mit dem Code deines Volumes kommt es dazu."); the action says "Fertig".
@@ -2075,7 +2080,7 @@ Actions → result:
   addresses redirect: photo → Foto, about → Name, bio → Über mich, weekends-genre → Lieblingsgenres, top, hate, more →
   Serien & Filme; unknown → the page). Mein Profil's „+“ on the Lieblingsbücher and the refusal link use it too.
 - Sichern never waits: the field is checked on the device (the database's rules; a name is never empty, a city must
-  be picked, Lieblingsgenres at least one, Lieblingsbücher at least three: the sentence stands under the field and the
+  be picked: the sentence stands under the field and the
   sheet stays), its write joins the same save queue as the wizard's (`useWizardStore.submitEdit`, one key per step:
   the write of a step carries the rest of that step as it stands), the stored profile shows it at once and the sheet
   closes, whatever the network does (tested with every write answering 2 s late). Cancel, swipe down and the system
@@ -2347,11 +2352,10 @@ Edge Function `screens` (no phone talks to TMDB). Files: `supabase/functions/scr
 `components/wizard/{ScreenSearchPalette,ScreenRowsInput}.vue`, `components/profile-edit/EditSheetScreens.vue`,
 `components/profile/ProfileShelf.vue`.
 
-**Data.** `public.screens` (migration `20270312120000_screens_tmdb.sql`): per member a row per title in her order, none or three to ten:
+**Data.** `public.screens` (migration `20270312120000_screens_tmdb.sql`): per member a row per title in her order, none to ten:
 `title`, `kind` (`movie`|`tv`), `tmdb_id` (both null for a title typed as it is), `year`, `poster` (the path of our copy in the bucket
-`covers`, `screens/<hash>.jpg`), `tmdb_checked_at`. Written only through `set_screens(jsonb)` (no insert/update/delete grant): one or two
-titles raise `screens_min_three` unless the list is the one she already has (a list kept from before stays editable elsewhere), the same
-entry or title twice `screens_duplicate`, more than ten `screens_too_many`. A poster she has stays with its entry when the list goes in
+`covers`, `screens/<hash>.jpg`), `tmdb_checked_at`. Written only through `set_screens(jsonb)` (no insert/update/delete grant): any list of none to ten (the minimum of three
+went with `20270316120000_onboarding_optional.sql`), the same entry or title twice `screens_duplicate`, more than ten `screens_too_many`. A poster she has stays with its entry when the list goes in
 without one. Read: her own through `from('screens')` (embedded in the profile select), others through `member_profile().screens`
 `[{title, kind, tmdb_id, year, poster}]`; the export has `screens`, the Orga's `admin_member` has `screens` (no poster).
 Matching: a TMDB entry is the same title for two members by its id and kind, a typed one by its folded title; a typed title also meets a
