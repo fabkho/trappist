@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.10.0](https://github.com/fabkho/trappist/compare/v1.9.0...v1.10.0) (2026-10-12)
+
+
+### Features
+
+* **onboarding:** only Über dich is required, every other step can be skipped, genres have no limit ([#164](https://github.com/fabkho/trappist/issues/164)) ([2925b66](https://github.com/fabkho/trappist/commit/2925b6699bcb42967753a66640f76e4cbcc35071))
+* **profile:** Hat mir nicht gefallen, platform names on link fields, Fable and Bookie instead of StoryGraph ([#161](https://github.com/fabkho/trappist/issues/161)) ([64ea91d](https://github.com/fabkho/trappist/commit/64ea91d00d4469ebeb0cb9af0eb0d800c19b20bc))
+
+
+### Fixes
+
+* **ios:** sheets and the chat stay clear of the keyboard's accessory bar, the chat keyboard closes on scroll ([#162](https://github.com/fabkho/trappist/issues/162)) ([e1be8a4](https://github.com/fabkho/trappist/commit/e1be8a456ffaebb2252ccf14b7033b07a11d126e))
+
 ## [1.9.0](https://github.com/fabkho/trappist/compare/v1.8.3...v1.9.0) (2026-10-12)
 
 
