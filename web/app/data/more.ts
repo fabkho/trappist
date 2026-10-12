@@ -303,7 +303,7 @@ export function platformUrl(platform: Platform, value: string | null | undefined
 
 // Goodreads: the link to her profile (a Goodreads profile URL carries a numeric id, so no link is ever made from
 // a name; a legacy name stays as it was, shown as text). The same rules as `public.goodreads_problem()`; a
-// reado.app link is meant as a link and refused here (it belongs to READO, `splitGoodreadsReado`).
+// reado.app link is meant as a link and refused here (it belongs to READO).
 const LINK_START = /^https?:\/\//i
 const HOST_START = /^(www\.|m\.)?(goodreads\.com|reado\.app)(\/|$)/i
 const LINK_SHAPE = /^(https?:\/\/)?(www\.|m\.)?goodreads\.com(\/\S*)?$/i
@@ -345,14 +345,4 @@ export function goodreadsLink(input: string | null | undefined): { href: string;
   })
   const name = parts.length === 1 && !/^(user|author|book|review|list|group)s?$/i.test(parts[0]!) ? parts[0]! : null
   return { href: url.href, site: 'Goodreads', name: name && name.length <= GOODREADS_MAX ? name : null }
-}
-
-/**
- * Today's field "Goodreads oder READO" (until Profil bearbeiten has a field per platform) is one box for two
- * platforms: what she typed is meant for READO when it is a link to reado.app, else for Goodreads. Returns
- * each as given (trimmed, '' for none); the database normalises.
- */
-export function splitGoodreadsReado(input: string | null | undefined): { goodreads: string; reado: string } {
-  const value = (input ?? '').trim()
-  return isReadoLink(value) ? { goodreads: '', reado: value } : { goodreads: value, reado: '' }
 }
