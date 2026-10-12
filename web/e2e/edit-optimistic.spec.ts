@@ -32,7 +32,21 @@ async function memberOnProfile(page: Page, extras: Parameters<typeof completeMem
 }
 
 test('Speichern returns at once, slow or offline, and the change reaches the database', async ({ page, context }) => {
+  // The flow has several 2 s writes and one offline round trip: 30 s was its budget, Haustiere adds a sheet.
+  test.setTimeout(45_000)
   const member = await memberOnProfile(page, { bio: 'Früher.' })
+
+  // Haustiere: a row with a sheet of chips, on screen at once like the rest and in the database a moment later.
+  await page.goto('/profil/bearbeiten')
+  await page.getByTestId('profileEdit.pets').click()
+  await page.getByTestId('profileEdit.sheet.pet.cat').click()
+  await page.getByTestId('profileEdit.sheet.pet.horse').click()
+  await page.getByTestId('profileEdit.sheet.action').click()
+  await expect(page.getByTestId('profileEdit.pets')).toContainText('🐱 🐴', { timeout: 1_500 })
+  await expect
+    .poll(async () => (await sql<{ pets: string[] | null }>('select pets from public.profiles where id = $1', [member.id]))[0]!.pets)
+    .toEqual(['cat', 'horse'])
+
   await slowWrites(page, 2_000)
 
   // The server takes 2 s: the profile shows the text at once. The old address of her words' section leads to

@@ -6,6 +6,7 @@ import StepBio from '../wizard/StepBio.vue'
 import StepPhoto from '../wizard/StepPhoto.vue'
 import EditSheetBooks from './EditSheetBooks.vue'
 import EditSheetCity from './EditSheetCity.vue'
+import EditSheetFields from './EditSheetFields.vue'
 import EditSheetLink from './EditSheetLink.vue'
 import EditSheetPills from './EditSheetPills.vue'
 import EditSheetScreens from './EditSheetScreens.vue'
@@ -66,6 +67,7 @@ async function act() {
       <StepBio v-else-if="row === 'bio'" :key="cycle" ref="body" mode="edit" />
       <StepPhoto v-else-if="row === 'photo'" :key="cycle" ref="body" mode="edit" />
       <EditSheetPills v-else-if="row === 'genres' || row === 'drinks' || row === 'hobbies'" :key="cycle" ref="body" :kind="row" />
+      <EditSheetFields v-else-if="row === 'format' || row === 'subsize' || row === 'pets'" :key="cycle" ref="body" :kind="row" />
       <EditSheetBooks v-else-if="row === 'top' || row === 'hate' || row === 'sub'" :key="cycle" ref="body" :list="row" />
       <EditSheetScreens v-else-if="row === 'screens'" :key="cycle" ref="body" />
       <EditSheetWeekends v-else-if="row === 'weekends'" :key="cycle" />

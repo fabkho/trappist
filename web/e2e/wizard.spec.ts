@@ -197,6 +197,16 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await page.getByTestId('wizardMore.emojis').fill('📚 ok')
   await page.getByTestId('wizardMore.hobby.yoga').click()
   await page.getByTestId('wizardMore.hobby.wandern').click()
+  // Lese-Format, Haustiere and SuB-Höhe: chips; „Keine“ lets the animals go, a number lights its range.
+  await page.getByTestId('wizardMore.format.print').click()
+  await page.getByTestId('wizardMore.format.audio').click()
+  await page.getByTestId('wizardMore.pet.cat').click()
+  await page.getByTestId('wizardMore.pet.none').click()
+  await expect(page.getByTestId('wizardMore.pet.cat')).toHaveAttribute('aria-pressed', 'false')
+  await page.getByTestId('wizardMore.pet.rabbit').click()
+  await expect(page.getByTestId('wizardMore.pet.none')).toHaveAttribute('aria-pressed', 'false')
+  await page.getByTestId('wizardMore.subCount').fill('87')
+  await expect(page.getByTestId('wizardMore.subRange.50_100')).toHaveAttribute('aria-checked', 'true')
   await page.getByTestId('wizardMore.instagram').fill('https://www.instagram.com/Ida.Liest/')
   // Goodreads is the link to her profile there: a link elsewhere is none, and a READO link has its field.
   await page.getByTestId('wizardMore.goodreads').fill('https://example.com/ida')
@@ -299,6 +309,9 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('profile.emoji')).toHaveText(['📚', '☕', '🌿'])
   await expect(page.getByTestId('profile.drink')).toHaveText(['Matcha', 'Chai Latte'])
   await expect(page.getByTestId('profile.hobby')).toHaveText(['Yoga', 'Wandern'])
+  await expect(page.getByTestId('profile.format')).toHaveText(['Print/Buch', 'Hörbuch'])
+  await expect(page.getByTestId('profile.subSize')).toHaveText('87 ungelesene Bücher')
+  await expect(page.getByTestId('profile.pet')).toHaveText(['🐰 Kaninchen'])
   // Online: one row per link, the whole row a link out (label, @name, ↗).
   await expect(page.getByTestId('profile.online')).toBeVisible()
   await expect(page.getByTestId('profile.instagram')).toContainText('@ida.liest')
