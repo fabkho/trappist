@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/fabkho/trappist/compare/v1.8.3...v1.9.0) (2026-10-12)
+
+
+### Features
+
+* **profile:** a complete profile needs her name, her birthday and her city ([#158](https://github.com/fabkho/trappist/issues/158)) ([91e789a](https://github.com/fabkho/trappist/commit/91e789a6f5e982a1b6ac812b42ebd8b16720c1dc))
+
 ## [1.8.3](https://github.com/fabkho/trappist/compare/v1.8.2...v1.8.3) (2026-10-12)
 
 
