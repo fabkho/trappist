@@ -2,21 +2,31 @@
 // into web/public/, and the wordmark into web/app/assets/brand/. Run from web/:
 //   node ../docs/brand/app-icons.mjs
 //
-//   icon-192.png, icon-512.png   manifest, purpose "any": the motif a little larger,
-//                                 nothing crops these
-//   icon-maskable-512.png         manifest, purpose "maskable": the master as is, its
+//   icon-192.png, icon-512.png   manifest, purpose "any": the motif a little larger on
+//                                 TRANSPARENT (Chrome builds the Android splash from the largest
+//                                 "any" icon on background_color; a ground of its own would show
+//                                 as a square of a slightly different colour)
+//   icon-maskable-512.png         manifest, purpose "maskable": the master (opaque ground), its
 //                                 motif inside the central 80 % circle (the safe zone)
 //   apple-touch-icon.png          180 × 180, opaque (iOS fills transparency black and
-//                                 rounds the corners itself), the "any" artwork
-//   favicon.ico                   16, 32 and 48 px (PNG entries), the "any" artwork
+//                                 rounds the corners itself), the "any" artwork on the ground
+//   favicon.ico                   16, 32 and 48 px (PNG entries), the "any" artwork on the ground
+//                                 (a navy B has no contrast on a dark tab bar without it)
 //   favicon-32.png, favicon.svg   the same for browsers that take a PNG or an SVG
 //   badge-96.png                  push badge: the B and its bow in white on
 //                                 transparent; Android draws a badge from its alpha only
+//
+// Optical centring: the master centres the B and its bow by their box, but the bow hangs on
+// the B's top left corner and the B's weight sits right and low, so the mark looks pushed to
+// the right. Every icon shifts the motif by the same OPTICAL_MIX offset (src/motif.mjs):
+// 0 = box centre on the icon's centre, 1 = alpha-weighted centroid there. Try another mix
+// with `--mix=0.5`; icon-centering.mjs renders candidates side by side.
 //   app/assets/brand/wordmark.svg the word "Bookretreats" of the wordmark, for the sign-in (themed)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { VARIANTS } from './src/variants.mjs'
+import { artwork, measureMotif, opticalOffset, reach } from './src/motif.mjs'
 
 const require = createRequire(new URL('../../web/package.json', import.meta.url))
 const { chromium } = require('@playwright/test')
@@ -29,24 +39,27 @@ const master = VARIANTS.find((v) => v.slug === CHOSEN).icon()
 // "any": everything but the ground scaled up around the centre. Still inside
 // iOS's rounded square, just not inside Android's circle any more.
 const ANY_SCALE = 1.14
-const groundEnd = master.indexOf('/>', master.indexOf('<rect')) + 2
-const any =
-  master.slice(0, groundEnd) +
-  `<g transform="translate(512 512) scale(${ANY_SCALE}) translate(-512 -512)">` +
-  master.slice(groundEnd, master.lastIndexOf('</svg>')) +
-  '</g></svg>\n'
-// The badge's source: black ground, the B and the bow white, the bow's lines black.
-const badgeSource = master
-  .replaceAll('#F7F9FC', '#000000') // surface → ground and the bow's cut lines
-  .replaceAll('#3E5081', '#FFFFFF') // accent → the B (and the bow's lines, below)
-  .replaceAll('#DCE6F2', '#FFFFFF') // accent-soft → the bow
-  .replace(/stroke="#FFFFFF"/g, 'stroke="#000000"')
+// How far towards the ink's centroid the motif's centre is moved (see the header). 1: the
+// owner's pick from the candidates (icon-centering.mjs), the centroid on the icon's centre.
+const OPTICAL_MIX = Number(process.argv.find((a) => a.startsWith('--mix='))?.slice(6) ?? 1)
 
 const uri = (svg) => `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`
 
 const browser = await chromium.launch()
 const page = await browser.newPage()
 await page.setContent('<canvas></canvas>')
+
+const offset = opticalOffset(await measureMotif(page, master), OPTICAL_MIX)
+const safe = await reach(page, master, offset)
+console.log(`optical mix ${OPTICAL_MIX}: shift ${offset.dx}/${offset.dy}, reach ${safe.toFixed(1)} of 409.6`)
+if (safe > 409.6) throw new Error('the shifted motif leaves the maskable safe zone')
+const { any, maskable, opaque } = artwork(master, offset, ANY_SCALE)
+// The badge's source: black ground, the B and the bow white, the bow's lines black.
+const badgeSource = maskable
+  .replaceAll('#F7F9FC', '#000000') // surface → ground
+  .replaceAll('#3E5081', '#FFFFFF') // accent → the B (and the bow's lines, below)
+  .replaceAll('#DCE6F2', '#FFFFFF') // accent-soft → the bow
+  .replace(/stroke="#FFFFFF"/g, 'stroke="#000000"')
 
 /** Renders an SVG to a PNG of n × n px; returns the PNG bytes. */
 async function png(svg, n) {
@@ -65,8 +78,8 @@ async function png(svg, n) {
 }
 
 /** The badge: luminance becomes alpha, the mark cropped to its ink with a little air. */
-async function badge(svg, n) {
-  const data = await page.evaluate(async ({ src, n }) => {
+async function badge(svg, n, shift) {
+  const data = await page.evaluate(async ({ src, n, shift }) => {
     const img = new Image()
     img.src = src
     await img.decode()
@@ -87,14 +100,16 @@ async function badge(svg, n) {
     }
     bg.putImageData(px, 0, 0)
     const side = Math.max(x1 - x0, y1 - y0) / 0.88 // 6 % air on every side
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2
+    // The source is already shifted, so cropping around its own box would undo the shift: the
+    // window sits where the unshifted box was, and the mark keeps its optical offset in it.
+    const cx = (x0 + x1) / 2 - shift.dx, cy = (y0 + y1) / 2 - shift.dy
     const c = document.createElement('canvas')
     c.width = c.height = n
     const g = c.getContext('2d')
     g.imageSmoothingQuality = 'high'
     g.drawImage(big, cx - side / 2, cy - side / 2, side, side, 0, 0, n, n)
     return c.toDataURL('image/png')
-  }, { src: uri(svg), n })
+  }, { src: uri(svg), n, shift })
   return Buffer.from(data.split(',')[1], 'base64')
 }
 
@@ -124,12 +139,12 @@ const out = (name, data) => {
 }
 out('icon-192.png', await png(any, 192))
 out('icon-512.png', await png(any, 512))
-out('icon-maskable-512.png', await png(master, 512))
-out('apple-touch-icon.png', await png(any, 180))
-out('favicon-32.png', await png(any, 32))
-out('favicon.svg', any)
-out('favicon.ico', ico(await Promise.all([16, 32, 48].map(async (n) => ({ n, data: await png(any, n) })))))
-out('badge-96.png', await badge(badgeSource, 96))
+out('icon-maskable-512.png', await png(maskable, 512))
+out('apple-touch-icon.png', await png(opaque, 180))
+out('favicon-32.png', await png(opaque, 32))
+out('favicon.svg', opaque)
+out('favicon.ico', ico(await Promise.all([16, 32, 48].map(async (n) => ({ n, data: await png(opaque, n) })))))
+out('badge-96.png', await badge(badgeSource, 96, offset))
 await browser.close()
 
 // The in-app wordmark: the lockup without its "with Nina" line (the only path
