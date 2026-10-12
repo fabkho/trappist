@@ -30,8 +30,10 @@ import { useSafetyStore } from '~/stores/safety'
 //   verbindet“ (`shared_with()`) with the cover of the book you share. The
 //   host's conversation keeps a quieter head: she is there for the weekend.
 // * The composer is the palette's query row: a glass capsule floating at the
-//   bottom (ChatComposer), with Foto, GIF and Nummer teilen floating above it (and the microphone in place of send while the field is empty),
-//   staying while she types.
+//   bottom (ChatComposer), with Foto, GIF and Nummer teilen floating above it (and the microphone in place of send while the field is empty);
+//   they fold away while the field has the keyboard. The thread ends behind the
+//   composer and under the bar: opaque `floor` and `veil`, so no bubble shows
+//   through the gaps between the glass (r8).
 // * Bubbles (docs/DESIGN.md §6): hers a raised paper card, mine ink with on-ink
 //   type, the small corner only on the last message of a run (`ChatMessage`
 //   `endsRun`, decided here by `follows`). The marks under them are set in the
@@ -47,6 +49,7 @@ import { useSafetyStore } from '~/stores/safety'
 // the window is held still (`pin`: iOS would pan it to the composer, or with a
 // drag on the chrome, and a screen following that pan trails behind it), and
 // the chrome that does not scroll takes no pan gestures (`touch-action`).
+// Dragging or wheeling the thread closes the keyboard, as in iMessage.
 //
 // A conversation whose member deleted her account (`info.departed`, #21) is
 // read-only: her face is a neutral one that opens nothing, her lines are
@@ -306,6 +309,29 @@ onBeforeUnmount(() => dockWatcher?.disconnect())
 // ------------------------------------------------------------- keyboard
 
 const { shown: keyboardShown } = useKeyboardViewport(() => true, { pin: true })
+const composer = useTemplateRef<{ blur: () => void }>('composer')
+
+// Her dragging or wheeling the thread closes the keyboard, as in iMessage: the thread gets the room
+// back and the newest message stays where it is. Only a finger or a wheel does it — the thread moving
+// itself to the newest (`toBottom`, the keyboard resizing it) raises neither event — and a tap, or a
+// finger that wobbles, is no drag (`DRAG_PX`). While a voice message is recorded the composer
+// refuses (ChatComposer `blur`). Closing the reaction bar rides on the same events.
+const DRAG_PX = 10
+let touchStartY: number | null = null
+function onThreadTouchStart(event: TouchEvent) {
+  touchStartY = event.touches[0]?.clientY ?? null
+}
+function onThreadTouchMove(event: TouchEvent) {
+  if (reactingKey.value) closeReactions()
+  const y = event.touches[0]?.clientY
+  if (touchStartY === null || y === undefined || Math.abs(y - touchStartY) < DRAG_PX) return
+  composer.value?.blur()
+}
+function onThreadWheel() {
+  if (reactingKey.value) closeReactions()
+  composer.value?.blur()
+}
+
 /** A field of the screen has the keyboard: the composer drops the home indicator's room. */
 const typing = ref(false)
 const keyboardUp = computed(() => typing.value && keyboardShown.value)
@@ -468,8 +494,9 @@ const profileLabel = computed(() =>
       class="list"
       data-testid="chat.list"
       @scroll.passive="onScroll"
-      @touchmove.passive="reactingKey && closeReactions()"
-      @wheel.passive="reactingKey && closeReactions()"
+      @touchstart.passive="onThreadTouchStart"
+      @touchmove.passive="onThreadTouchMove"
+      @wheel.passive="onThreadWheel"
     >
       <div v-if="view === 'loading'" class="loading" role="status" :aria-label="chat.loading" data-testid="chat.loading">
         <!-- The head's placeholder, in the head's own boxes: her face, her name, the mono line.
@@ -632,6 +659,10 @@ const profileLabel = computed(() =>
       <p v-if="store.offline" class="offline glass edge" role="status" data-testid="chat.offline">{{ chat.offline }}</p>
     </Transition>
 
+    <!-- Under the composer the thread disappears: the glass blurs what is behind it, this takes the rest
+         (the gaps between the chips, the strip down to the keyboard). -->
+    <div class="floor" aria-hidden="true" data-testid="chat.floor" />
+
     <!-- The composer floats where Libellus floats its palette and its tab bar. -->
     <div ref="dock" class="dock float-bottom">
       <div class="mx-auto max-w-(--size-max-content)">
@@ -644,6 +675,7 @@ const profileLabel = computed(() =>
         </p>
         <ChatComposer
           v-else-if="view === 'ready'"
+          ref="composer"
           v-model="draft"
           :gifs="store.gifsConfigured"
           @send="send"
@@ -860,11 +892,13 @@ const profileLabel = computed(() =>
   right: 0;
   left: 0;
   z-index: 20;
+  /* The bar's row, then `md` of fade. Opaque all the way down to the buttons' lower edge: the thread
+     is gone behind the status bar and the round buttons (a bubble showing through the row beside
+     the title read as clutter; test round r8), and fades out only below them. */
   height: calc(var(--bar-top) + var(--size-touch) + var(--spacing-md));
   background: linear-gradient(
     to bottom,
-    var(--color-surface) calc(var(--bar-top) + var(--spacing-xs)),
-    color-mix(in srgb, var(--color-surface) 80%, transparent) calc(var(--bar-top) + var(--spacing-xl)),
+    var(--color-surface) calc(var(--bar-top) + var(--size-touch)),
     transparent
   );
   pointer-events: none;
@@ -943,6 +977,20 @@ const profileLabel = computed(() =>
 }
 
 /* ---------------------------------------------------------------- composer */
+
+/* The thread ends at the composer: from just above the dock (its height is measured, `--chat-dock`)
+   down to the keyboard the page is opaque, with `md` of fade above it, so no bubble shows between
+   the chips or under the capsule's rim. */
+.floor {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 25;
+  height: calc(var(--float-bottom) + var(--chat-dock) + var(--spacing-md));
+  background: linear-gradient(to top, var(--color-surface) calc(100% - var(--spacing-md)), transparent);
+  pointer-events: none;
+}
 
 .dock {
   position: absolute;
