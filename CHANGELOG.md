@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.6.0](https://github.com/fabkho/trappist/compare/v1.5.0...v1.6.0) (2026-10-12)
+
+
+### Features
+
+* **email:** the sign-in mail in the app's design, generated from the tokens ([#138](https://github.com/fabkho/trappist/issues/138)) ([4c7e5c4](https://github.com/fabkho/trappist/commit/4c7e5c4698e9df72bf746a4839233f8b4757b9ee))
+* **profile:** Beruf, birthday and „Online“ links on the profile; every weekend is a Volume ([#139](https://github.com/fabkho/trappist/issues/139)) ([6a7e3d3](https://github.com/fabkho/trappist/commit/6a7e3d3f1f92f4fb087daa64ccd0655b64fb6d5b))
+* **profile:** Profil bearbeiten as one page of settings rows, with Beruf and five link platforms ([#135](https://github.com/fabkho/trappist/issues/135)) ([7a2f407](https://github.com/fabkho/trappist/commit/7a2f407f96f064e24abb6adcd41e1c68c1fd170f))
+
+
+### Fixes
+
+* **profile:** count her age on the German day; isolate two tests from foreign data ([#136](https://github.com/fabkho/trappist/issues/136)) ([58a3bc7](https://github.com/fabkho/trappist/commit/58a3bc7c101119fec3100d1385d3f8577b286e6d))
+
 ## [1.5.0](https://github.com/fabkho/trappist/compare/v1.4.1...v1.5.0) (2026-10-11)
 
 
