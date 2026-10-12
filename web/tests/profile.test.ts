@@ -20,15 +20,18 @@ const thisYear = new Date().getFullYear()
 /** The three Lieblingsbücher a profile needs. */
 const EMMA3 = [{ title: 'Emma', author: null }, { title: 'Persuasion', author: null }, { title: 'Mansfield Park', author: null }]
 /**
- * The two series/film titles of the „Mehr über dich" fixture, tagged per run as
- * `matching.test.ts` tags its books. `public.screen_posters` holds one row per title
- * for everybody on the stack: a member who names „Testfilm Zwei (2001)" is answered
- * with the poster another run looked up for it, and this file's `screenCovers: [null,
- * null]` then reads a foreign row. A tag per run is a title nobody else has.
+ * The Serien & Filme of the „Mehr über dich" fixture, tagged per run as `matching.test.ts` tags its books: a
+ * series picked from TMDB (kind, id, year), a film and a title typed as it is. A tag per run is a title nobody else
+ * has (matching reads titles across the stack).
  */
 const run = randomUUID().slice(0, 8)
-const SERIES = `Testserie Eins ${run}`
-const FILM = `Testfilm Zwei (2001) ${run}`
+const SERIES = { title: `Testserie Eins ${run}`, kind: 'tv', tmdbId: 67070, year: 2016 } as const
+const FILM = { title: `Testfilm Zwei ${run}`, kind: 'movie', tmdbId: 438631, year: 2021 } as const
+const TYPED = { title: `Testtitel Drei ${run}` }
+/** …as the profile reads them back, a poster none. */
+const readBack = (s: { title: string; kind?: string; tmdbId?: number; year?: number }) => ({
+  title: s.title, kind: s.kind ?? null, tmdbId: s.tmdbId ?? null, year: s.year ?? null, cover: null,
+})
 const born34 = `${thisYear - 34}-01-01`
 
 async function own(profile: Profile) {
@@ -523,7 +526,7 @@ describe('Mehr über dich', () => {
 
   it('saves the whole step and reads every field back', async () => {
     const saved = await profile.saveMore({
-      screens: [SERIES, FILM],
+      screens: [SERIES, FILM, TYPED],
       subBooks: [{ title: 'Krieg und Frieden', author: 'Leo Tolstoi' }, { title: 'Ulysses', author: '' }],
       readingLanguage: 'mixed',
       drinks: ['matcha', 'andere'],
@@ -544,12 +547,11 @@ describe('Mehr über dich', () => {
         { title: 'Krieg und Frieden', author: 'Leo Tolstoi', cover: null },
         { title: 'Ulysses', author: null, cover: null },
       ],
-      screenCovers: [null, null],
+      screens: [SERIES, FILM, TYPED].map(readBack),
     })
     const p = await own(profile)
     expect(p.more).toEqual({
-      screens: [SERIES, FILM],
-      screenCovers: [null, null],
+      screens: [SERIES, FILM, TYPED].map(readBack),
       subBooks: [
         { title: 'Krieg und Frieden', author: 'Leo Tolstoi', cover: null },
         { title: 'Ulysses', author: null, cover: null },
@@ -579,6 +581,15 @@ describe('Mehr über dich', () => {
     expect(await profile.setMore({ ...NO_MORE, drinks: ['andere'], drinkOther: null })).toEqual({
       error: 'Bitte schreib dazu, welchen Drink du meinst.',
       field: 'drinkOther',
+    })
+    // Serien & Filme: none, or three to ten; one entry or title once.
+    expect(await profile.setMore({ ...NO_MORE, screens: [{ title: 'Eins' }, { title: 'Zwei' }] })).toEqual({
+      error: 'Trag mindestens drei Serien oder Filme ein – oder lass das Feld leer.',
+      field: 'screens',
+    })
+    expect(await profile.setMore({ ...NO_MORE, screens: [{ title: 'Eins' }, { title: 'Zwei' }, { title: ' eins' }] })).toEqual({
+      error: 'Jede Serie und jeden Film kannst du nur einmal wählen.',
+      field: 'screens',
     })
     expect((await profile.setHandles({ ...NO_HANDLES, instagram: 'lena liest' })).error).toBe(
       'Das ist kein Instagram-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen.',
@@ -613,7 +624,7 @@ describe('Mehr über dich', () => {
       error: null,
       field: null,
       subBooks: [],
-      screenCovers: [],
+      screens: [],
     })
     const p = await own(profile)
     expect(p.more).toEqual(NO_MORE)

@@ -66,8 +66,8 @@ update public.accounts set role = 'admin' where id = :'nina_id';
 
 select tests.act_as(:'lena_id');
 
-select throws_ok($$ update public.profiles set top_screens = array['A', 'B', 'C', 'D'] where id = auth.uid() $$,
-  '23514', null, 'at most three series and films');
+select throws_ok($$ update public.profiles set top_screens = array['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'] where id = auth.uid() $$,
+  '23514', null, 'at most ten series and films (the old text array; the rows are public.screens)');
 select throws_ok(format($$ update public.profiles set top_screens = array[%L] where id = auth.uid() $$, repeat('x', 121)),
   '23514', null, 'a title of at most 120 characters');
 select throws_ok($$ update public.profiles set top_screens = array['Fleabag', 'Fleabag'] where id = auth.uid() $$,

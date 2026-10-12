@@ -1,25 +1,28 @@
 <script setup lang="ts">
-import { moreCopy } from '~/copy/more'
 import { profileEditCopy as copy } from '~/copy/profileEdit'
-import { checkMore } from '~/data/checks'
-import { SCREEN_TITLE_MAX } from '~/data/more'
+import { checkMore, checkScreens } from '~/data/checks'
+import { screenRowsFrom } from '~/data/draft'
 import { useWizardStore } from '~/stores/wizard'
+import ScreenRowsInput from '../wizard/ScreenRowsInput.vue'
 
 /**
- * Serien & Filme: up to three titles in one quiet box, in the serif like every title (a poster search comes
- * with a later package; today the titles are typed, as in the wizard's „Mehr über dich“).
+ * Lieblings-Serien & Filme (none, or three to ten): one list in the series and film editor (ScreenRowsInput: its
+ * rules, its TMDB search, „Noch 2 Titel bis drei“), nothing re-implemented here. The list is part of „Mehr über dich“
+ * and goes out with the rest of it as it stands.
  */
 const wizard = useWizardStore()
 const { errors, clear, take, add, any } = useWizardErrors()
 useStepRefusal(() => 'more', 'edit', errors)
 
 const more = wizard.formValues('more', 'edit')
-const titles = ref([...more.screens])
-watch(titles, () => delete errors.screens, { deep: true })
+// What is stored when the sheet opens: one or two titles that are exactly these stay allowed (a list kept from before).
+const kept = screenRowsFrom(more.screens).map((row) => ({ title: row.title.trim() }))
+const rows = ref(screenRowsFrom(more.screens))
 
 function save(): boolean {
   clear()
-  const next = { ...more, screens: titles.value }
+  const next = { ...more, screens: rows.value }
+  add(checkScreens(rows.value, kept))
   add(checkMore(next))
   if (any()) return false
   return take(wizard.submitEdit('more', next))
@@ -31,43 +34,15 @@ defineExpose({ save })
 <template>
   <div class="flex flex-col gap-sm pt-xs pb-lg">
     <ErrorBanner v-if="errors.form">{{ errors.form }}</ErrorBanner>
-    <p id="profile-edit-screens-hint" class="text-footnote text-ink-faint">{{ copy.sheets.screens.hint }}</p>
-    <div
-      class="field-box flex flex-col rounded-md bg-fill px-inset"
-      :class="errors.screens ? 'invalid' : 'edge-faint'"
-      role="group"
-      :aria-label="copy.rows.screens"
-      aria-describedby="profile-edit-screens-hint"
-    >
-      <input
-        v-for="(_, index) in titles"
-        :key="index"
-        v-model="titles[index]"
-        type="text"
-        class="h-(--size-row) w-full bg-transparent font-serif text-callout font-medium text-ink caret-accent outline-none placeholder:font-sans placeholder:font-normal placeholder:text-ink-faint"
-        :class="index ? 'border-t-(length:--stroke-hairline) border-hairline' : ''"
-        :placeholder="moreCopy.screensPlaceholder"
-        :aria-label="moreCopy.screensTitle(index + 1)"
-        :aria-invalid="errors.screens && index === 0 ? true : undefined"
-        :maxlength="SCREEN_TITLE_MAX"
-        autocapitalize="sentences"
-        enterkeyhint="next"
-        data-testid="profileEdit.sheet.screen"
-      />
-    </div>
-    <p v-if="errors.screens" class="text-footnote text-error" data-testid="profileEdit.sheet.screensError">{{ errors.screens }}</p>
+    <p class="text-footnote text-ink-faint">{{ copy.sheets.screens.hint }}</p>
+    <ScreenRowsInput
+      v-model="rows"
+      screen="profileEdit.sheet.screen"
+      labelledby="profile-edit-screens-label"
+      :error="errors.screens"
+      error-id="profile-edit-screens-error"
+      @input="delete errors.screens"
+    />
+    <h2 id="profile-edit-screens-label" class="sr-only">{{ copy.rows.screens }}</h2>
   </div>
 </template>
-
-<style scoped>
-/* The titles' box takes the lamp ring while one has the keyboard (as the book rows do). */
-.field-box {
-  transition: box-shadow var(--duration-quick) var(--ease-standard);
-}
-.field-box:focus-within {
-  box-shadow: inset 0 0 0 var(--stroke-rule) var(--color-accent);
-}
-.field-box.invalid {
-  box-shadow: inset 0 0 0 var(--stroke-rule) var(--color-error);
-}
-</style>

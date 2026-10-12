@@ -99,6 +99,7 @@ export const shell = {
       subHint: 'Gekauft, aber noch nicht gelesen.',
       addTop: 'Lieblingsbuch ergänzen',
       addSub: 'SuB-Leiche ergänzen',
+      addScreen: 'Serie oder Film ergänzen',
     },
     screens: 'Serien & Filme',
   },

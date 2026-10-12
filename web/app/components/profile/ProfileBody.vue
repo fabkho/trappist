@@ -3,7 +3,7 @@ import { shell } from '~/copy/shell'
 import { volumesLine } from '~/copy/volumes'
 import { drinkNames, hobbyNames, moreCopy } from '~/copy/more'
 import type { Reason } from '~/data/matching'
-import { goodreadsLink, PLATFORMS, platformUrl, type Handles, type MoreAboutMe } from '~/data/more'
+import { goodreadsLink, PLATFORMS, platformUrl, SCREENS_MAX, type Handles, type MoreAboutMe } from '~/data/more'
 import { BOOKS_MAX, TOP_BOOKS_MIN, type Book } from '~/data/profile'
 
 // The body of a profile (layout C, the owner's option 4 of layout-sketches/c-profil), under
@@ -18,7 +18,7 @@ import { BOOKS_MAX, TOP_BOOKS_MIN, type Book } from '~/data/profile'
 //   and SuB in one row made no sense), each the same row of covers with the title under each
 //   (ProfileShelf, up to ten books, scrolling sideways): „Lieblingsbücher“, „SuB-Leichen“,
 //   „Nicht meins“;
-// - Serien & Filme as posters.
+// - Serien & Filme as posters: the same row of covers (ProfileShelf, `kind="screen"`).
 //
 // No counts (the owner: which books and weekends, not how many), and nothing is said twice:
 // with `withHead` her emojis and her words stand in the head above, so the body leaves them
@@ -64,7 +64,6 @@ const emit = defineEmits<{ add: [list: 'top' | 'sub'] }>()
 const facts = shell.profile.facts
 const sub = computed(() => props.more?.subBooks ?? [])
 const screens = computed(() => props.more?.screens ?? [])
-const posters = computed(() => props.more?.screenCovers ?? [])
 const hobbies = computed(() => (props.more ? hobbyNames(props.more) : []))
 const drinks = computed(() => (props.more ? drinkNames(props.more) : []))
 const language = computed(() => (props.more?.readingLanguage ? facts.readsIn(props.more.readingLanguage) : null))
@@ -253,17 +252,26 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
       :testids="{ section: 'profile.hate', shelf: 'profile.hateShelf', book: 'profile.hateBook' }"
     />
 
-    <section v-if="screens.length" aria-labelledby="profile-screens" data-testid="profile.screens">
-      <div class="flex h-(--size-touch) items-center">
-        <h2 id="profile-screens" class="eyebrow">{{ shell.profile.screens }}</h2>
-      </div>
-      <div class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-sm pb-xs">
-        <div v-for="(title, index) in screens" :key="title" class="flex w-(--size-cover-md) shrink-0 flex-col gap-sm">
-          <UiCover :title="title" :src="posters[index] ?? null" kind="screen" size="md" decorative />
-          <span class="book-title line-clamp-2 text-meta text-ink-muted" data-testid="profile.screen">{{ title }}</span>
-        </div>
-      </div>
-    </section>
+    <!-- Lieblings-Serien & Filme: the same row of covers, with their posters (TMDB's, kept by us). On her own
+         profile a „+“ place follows while there is room: the way to Profil bearbeiten. -->
+    <ProfileShelf
+      v-if="screens.length"
+      id="profile-screens"
+      :heading="shell.profile.screens"
+      :books="screens"
+      kind="screen"
+      :testids="{ section: 'profile.screens', shelf: 'profile.screensShelf', book: 'profile.screen' }"
+    >
+      <NuxtLink
+        v-if="own && (addTop === 'link' || addTop === 'search') && screens.length < SCREENS_MAX"
+        to="/profil/bearbeiten?feld=screens"
+        class="flex aspect-2/3 w-(--size-cover-lg) shrink-0 self-start items-center justify-center rounded-cover border border-dashed border-hairline-strong text-ink-faint"
+        :aria-label="shell.profile.books.addScreen"
+        data-testid="profile.addScreen"
+      >
+        <UiIcon name="plus" :size="20" />
+      </NuxtLink>
+    </ProfileShelf>
   </div>
 </template>
 

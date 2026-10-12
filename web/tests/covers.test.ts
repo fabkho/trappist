@@ -165,17 +165,24 @@ describe('what the data layer makes of it', () => {
     expect(coverPublicUrl(client, 'books/aa.jpg')).toBe('http://x/storage/v1/object/public/covers/books/aa.jpg')
   })
 
-  it('posters line up with the titles; a title without one reads null; SuB-Leichen carry their cover', () => {
+  it('screens carry their poster and TMDB entry; one without a poster reads null; SuB-Leichen carry their cover', () => {
     const url = (path: string) => coverPublicUrl(client, path)
     const more = moreFromRow(
       {
-        top_screens: ['Fleabag', 'Arcane', 'Dark'],
-        top_screen_covers: ['screens/a.jpg', null],
+        screens: [
+          { title: 'Fleabag', kind: 'tv', tmdb_id: 67070, year: 2016, poster: 'screens/a.jpg' },
+          { title: 'Arcane', kind: 'tv', tmdb_id: 94605, year: 2021, poster: null },
+          { title: 'Dark' },
+        ],
         sub_books: [{ title: 'Ulysses', author: 'James Joyce', cover: 'books/b.jpg' }, { title: 'Emma' }],
       },
       url,
     )
-    expect(more.screenCovers).toEqual(['http://x/storage/v1/object/public/covers/screens/a.jpg', null, null])
+    expect(more.screens).toEqual([
+      { title: 'Fleabag', kind: 'tv', tmdbId: 67070, year: 2016, cover: 'http://x/storage/v1/object/public/covers/screens/a.jpg' },
+      { title: 'Arcane', kind: 'tv', tmdbId: 94605, year: 2021, cover: null },
+      { title: 'Dark', kind: null, tmdbId: null, year: null, cover: null },
+    ])
     expect(more.subBooks).toEqual([
       { title: 'Ulysses', author: 'James Joyce', cover: 'http://x/storage/v1/object/public/covers/books/b.jpg' },
       { title: 'Emma', author: null, cover: null },
@@ -184,10 +191,14 @@ describe('what the data layer makes of it', () => {
     expect(moreFromRow({})).toEqual(NO_MORE)
   })
 
-  it('the form\'s preview keeps the posters of titles that are still there', () => {
-    const stored = { ...NO_MORE, screens: ['Fleabag', 'Arcane'], screenCovers: ['u1', null] }
+  it('the form\'s preview shows the stored poster of a row, else the picked suggestion\'s', () => {
     const values = {
-      screens: ['Arcane', 'Fleabag', 'Dark'],
+      screens: [
+        { title: 'Arcane', kind: 'tv', tmdbId: 94605, year: 2021, cover: null, posterSource: '/arc12.jpg' },
+        { title: 'Fleabag', kind: 'tv', tmdbId: 67070, year: 2016, cover: 'u1' },
+        { title: ' ', kind: null, tmdbId: null, year: null, cover: null },
+        { title: 'Dark', kind: null, tmdbId: null, year: null, cover: null },
+      ],
       subBooks: [],
       readingLanguage: null,
       drinks: [],
@@ -201,7 +212,8 @@ describe('what the data layer makes of it', () => {
       storygraph: '',
       tiktok: '',
     } as unknown as Parameters<typeof moreShown>[0]
-    expect(moreShown(values, stored).more.screenCovers).toEqual([null, 'u1', null])
-    expect(moreShown(values).more.screenCovers).toEqual([null, null, null])
+    const shown = (picked?: (path: string) => string | null) => moreShown(values, null, undefined, picked).more.screens.map((s) => [s.title, s.cover])
+    expect(shown((path) => `blob:${path}`)).toEqual([['Arcane', 'blob:/arc12.jpg'], ['Fleabag', 'u1'], ['Dark', null]])
+    expect(shown()).toEqual([['Arcane', null], ['Fleabag', 'u1'], ['Dark', null]])
   })
 })

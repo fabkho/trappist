@@ -9,11 +9,13 @@ import {
   signUpThroughScreens,
   stubGeoapify,
   dropTopBooks,
+  screensOf,
   enterBook,
   enterBooks,
   THREE_BOOKS,
 } from './support/wizard'
 import { ownPin } from './support/karte'
+import { ARCANE, FLEABAG, pickScreen, stubScreens, typeScreen } from './support/screens'
 
 /**
  * The profile wizard on a phone, against the real stack (#7, #8, #9): a member
@@ -53,6 +55,7 @@ async function fillAbout(page: Page) {
 
 test('a new member walks every step and her profile is complete', async ({ page }) => {
   const geoapify = await stubGeoapify(page)
+  const screens = await stubScreens(page)
   const weekend = await createNamedWeekend()
   // Her code belongs to that weekend: she has it before the wizard opens.
   const email = await signUpThroughScreens(page, 'e2e-wizard', { weekendId: weekend.id })
@@ -169,8 +172,14 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('wizard.progress')).toHaveText('Schritt 7 von 7')
   await expect(page.getByTestId('wizard.tertiary')).toHaveText('Überspringen')
   await expect(page.getByTestId('wizard.next')).toHaveText('Fertig')
-  await page.getByTestId('wizardMore.screen').nth(0).fill('Fleabag')
-  await page.getByTestId('wizardMore.screen').nth(1).fill('Arcane')
+  // Lieblings-Serien & Filme: the book lists' rows with TMDB's search behind them; two of three picked from it
+  // (kind, year, poster go along), one as typed.
+  await expect(page.getByTestId('wizardMore.screen.title')).toHaveCount(0)
+  await pickScreen(page, 'wizardMore.screen.title', 'Fleab')
+  await expect(page.getByTestId('wizardMore.screen.kind').first()).toHaveText('Serie · 2016')
+  await pickScreen(page, 'wizardMore.screen.title', 'Arcan')
+  await typeScreen(page, 'wizardMore.screen.title', 'Dark')
+  await expect(page.getByTestId('wizardMore.screen.count')).toHaveText('3 von 10')
   await enterBook(page, 'wizardMore.sub.title', 0, 'Krieg und Frieden')
   await page.getByTestId('wizardMore.language.mixed').click()
   await expect(page.getByTestId('wizardMore.language.mixed')).toHaveAttribute('aria-checked', 'true')
@@ -234,6 +243,13 @@ test('a new member walks every step and her profile is complete', async ({ page 
   expect(row.completed_at).not.toBeNull()
   expect(await booksOf(email, 'top')).toEqual(['Die Unendlichkeit in einer Stunde', 'Die Wand', 'Stoner'])
   expect(await booksOf(email, 'hate')).toEqual(['Ratgeber'])
+  expect(await screensOf(email)).toEqual([
+    { title: 'Fleabag', kind: 'tv', tmdb_id: FLEABAG.tmdb_id, year: 2016 },
+    { title: 'Arcane', kind: 'tv', tmdb_id: ARCANE.tmdb_id, year: 2021 },
+    { title: 'Dark', kind: null, tmdb_id: null, year: null },
+  ])
+  // The picked entries' posters were handed to our server to keep; the typed title has none.
+  expect(screens.kept).toEqual([FLEABAG.poster, ARCANE.poster])
   const photo = await avatarObject(row.id)
   expect(photo?.mimetype).toBe('image/jpeg')
   expect(photo!.size).toBeGreaterThan(0)
@@ -259,7 +275,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
   // Her books in piles: the Lieblingsbücher, the SuB-Leichen (with what a SuB is).
   await expect(page.getByTestId('profile.top').first()).toContainText('Die Unendlichkeit in einer Stunde')
   // "Mehr über dich" on her own profile; the handles with who sees them.
-  await expect(page.getByTestId('profile.screen')).toHaveText(['Fleabag', 'Arcane'])
+  await expect(page.getByTestId('profile.screen')).toContainText(['Fleabag', 'Arcane', 'Dark'])
   await expect(page.getByTestId('profile.sub')).toContainText('Krieg und Frieden')
   await expect(page.getByTestId('profile.subHint')).toHaveText('Gekauft, aber noch nicht gelesen.')
   await expect(page.getByTestId('profile.readingLanguage')).toHaveText('auf Deutsch & Englisch')

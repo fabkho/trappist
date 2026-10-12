@@ -404,6 +404,11 @@ verify_jwt = false
 [functions.books]
 verify_jwt = true
 
+# The series and film search of „Lieblings-Serien & Filme“ with TMDB (supabase/functions/screens): signed-in
+# members only. Secret TMDB_TOKEN (README, "Serien & Filme (TMDB)").
+[functions.screens]
+verify_jwt = true
+
 [analytics]
 enabled = false
 port = 54327

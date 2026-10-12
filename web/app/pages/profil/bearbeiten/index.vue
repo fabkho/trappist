@@ -110,7 +110,6 @@ const shelves = computed<Record<'top' | 'hate' | 'sub', Book[]>>(() => ({
 const shelfRows = ['top', 'hate', 'sub'] as const
 const shelfIcon = { top: 'heart', hate: 'slash', sub: 'stack' } as const
 const screens = computed(() => me.value?.more.screens ?? [])
-const posters = computed(() => me.value?.more.screenCovers ?? [])
 const weekendCount = computed(() => me.value?.weekends.length ?? 0)
 
 /** A platform's row value: her name there as @name, Goodreads' link as her name from it or a plain mark. */
@@ -306,10 +305,10 @@ function back() {
           <UiRow as="button" icon="eye" :label="copy.rows.screens" chevron data-testid="profileEdit.screens" @click="openRow('screens')">
             <span v-if="screens.length" class="flex shrink-0 items-center gap-xxs" aria-hidden="true">
               <UiCover
-                v-for="(title, index) in screens.slice(0, COVERS_SHOWN)"
-                :key="title"
-                :title="title"
-                :src="posters[index] ?? null"
+                v-for="screen in screens.slice(0, COVERS_SHOWN)"
+                :key="screen.title"
+                :title="screen.title"
+                :src="screen.cover"
                 kind="screen"
                 size="xs"
                 decorative

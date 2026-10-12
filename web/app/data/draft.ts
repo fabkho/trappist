@@ -9,6 +9,7 @@ import {
   type HandlesInput,
   type MoreInput,
   type OwnProfile,
+  type ScreenInput,
   type PassableStep,
   type Place,
 } from './profile'
@@ -18,12 +19,13 @@ import {
   normaliseStorygraph,
   normaliseTiktok,
   parseEmojis,
-  SCREENS_MAX,
   type Drink,
   type Handles,
   type Hobby,
   type MoreAboutMe,
   type ReadingLanguage,
+  type Screen,
+  type ScreenKind,
 } from './more'
 import type { KeyValueStorage } from './saveQueue'
 
@@ -50,11 +52,25 @@ export type WeekendsGenreValues = { genres: Genre[]; genreOther: string }
 /** One field pair of a book list; `coverSource` is the picked suggestion's cover (`BookInput.coverSource`), kept until the list is saved. */
 export type BookRow = { title: string; author: string; coverSource?: string | null }
 /**
- * "Mehr über dich" as its form holds it: three title fields, three book rows,
+ * One place of the Serien & Filme list as the form holds it: a TMDB entry she picked (`kind`, `tmdbId`, `year`,
+ * `posterSource`: the poster's TMDB path, kept until the list is saved) or a title as typed (those three null).
+ * `cover` is the public URL of our stored poster, for a row that comes from the profile.
+ */
+export type ScreenRow = {
+  title: string
+  kind: ScreenKind | null
+  tmdbId: number | null
+  year: number | null
+  cover: string | null
+  posterSource?: string | null
+}
+
+/**
+ * "Mehr über dich" as its form holds it: the Serien & Filme, the SuB-Leichen rows,
  * the emojis as she typed them (checked on "Weiter"), the handles as typed.
  */
 export type MoreValues = {
-  screens: string[]
+  screens: ScreenRow[]
   subBooks: BookRow[]
   readingLanguage: ReadingLanguage | null
   drinks: Drink[]
@@ -173,7 +189,7 @@ export function storedValues<S extends DraftStep>(step: S, p: OwnProfile | null)
     hate: () => rowsFrom(p?.hateBooks ?? []),
     bio: () => p?.bio ?? '',
     more: () => ({
-      screens: Array.from({ length: SCREENS_MAX }, (_, i) => p?.more.screens[i] ?? ''),
+      screens: (p?.more.screens ?? []).map(screenRowOf),
       subBooks: rowsFrom(p?.more.subBooks ?? []),
       readingLanguage: p?.more.readingLanguage ?? null,
       drinks: [...(p?.more.drinks ?? [])],
@@ -198,8 +214,39 @@ export function formValues<S extends DraftStep>(
   draft: Draft,
 ): DraftValues[S] {
   const section = draft.sections[step] as DraftSection<S> | undefined
-  return section ? clone(section.values) : storedValues(step, p)
+  if (!section) return storedValues(step, p)
+  const values = clone(section.values)
+  // A draft kept from before the TMDB search holds the titles as plain text.
+  if (step === 'more') (values as MoreValues).screens = screenRowsFrom((values as { screens?: unknown }).screens)
+  return values
 }
+
+/** A stored screen as the form's row. */
+export const screenRowOf = (s: Screen): ScreenRow => ({ title: s.title, kind: s.kind, tmdbId: s.tmdbId, year: s.year, cover: s.cover })
+
+/** The rows of a draft's `screens`, whichever shape it was written in (a title as text, or a row). */
+export function screenRowsFrom(value: unknown): ScreenRow[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((item): ScreenRow[] => {
+    if (typeof item === 'string') return item.trim() ? [{ title: item, kind: null, tmdbId: null, year: null, cover: null }] : []
+    const row = item as Partial<ScreenRow> | null
+    if (typeof row?.title !== 'string' || !row.title.trim()) return []
+    return [{ title: row.title, kind: row.kind ?? null, tmdbId: row.tmdbId ?? null, year: row.year ?? null, cover: row.cover ?? null, posterSource: row.posterSource ?? null }]
+  })
+}
+
+/** The rows as the write takes them: non-empty titles, a picked poster's TMDB path where there is one. */
+export const screenInputs = (rows: readonly ScreenRow[]): ScreenInput[] =>
+  rows
+    .map((r) => ({ ...r, title: r.title.trim() }))
+    .filter((r) => r.title !== '')
+    .map((r) => ({
+      title: r.title,
+      kind: r.kind,
+      tmdbId: r.tmdbId,
+      year: r.year,
+      ...(r.posterSource ? { posterSource: r.posterSource } : {}),
+    }))
 
 export const booksFrom = (rows: readonly BookRow[]): Book[] =>
   rows
@@ -321,7 +368,7 @@ function handlesFromForm(v: MoreValues): Pick<HandlesInput, 'goodreads' | 'reado
 /** The step's form as the write it becomes (`createProfile().saveMore`). */
 export function moreInput(v: MoreValues): MoreInput {
   return {
-    screens: v.screens.map((t) => t.trim()).filter((t) => t !== ''),
+    screens: screenInputs(v.screens),
     subBooks: bookInputs(v.subBooks),
     readingLanguage: v.readingLanguage,
     drinks: [...v.drinks],
@@ -336,20 +383,19 @@ export function moreInput(v: MoreValues): MoreInput {
 
 /**
  * What the profile shows of the form at once (edit mode), before the database has it. `stored` (what the
- * profile holds so far) lends its posters and covers to titles that are still the same; `picked` gives a book
- * just picked from the suggestions the cover she saw there.
+ * profile holds so far) lends its covers to books that are still the same; `picked` gives a book or a screen
+ * just picked from the suggestions the cover or poster she saw there (`pickedPoster`, by the poster's TMDB path).
  */
 export function moreShown(
   v: MoreValues,
   stored?: MoreAboutMe | null,
   picked?: PickedCover,
+  pickedPoster?: PickedCover,
 ): { more: MoreAboutMe; handles: Handles } {
   const input = moreInput(v)
-  const poster = (title: string) => stored?.screenCovers[stored.screens.indexOf(title)] ?? null
   return {
     more: {
-      screens: input.screens,
-      screenCovers: input.screens.map(poster),
+      screens: screensShown(v.screens, pickedPoster),
       subBooks: booksShown(v.subBooks, stored?.subBooks ?? [], picked),
       readingLanguage: input.readingLanguage,
       drinks: input.drinks,
@@ -366,4 +412,18 @@ export function moreShown(
       tiktok: normaliseTiktok(input.tiktok) || null,
     },
   }
+}
+
+/** The rows as the profile shows them before the database has them: the stored poster, else the picked suggestion's. */
+export function screensShown(rows: readonly ScreenRow[], picked?: PickedCover): Screen[] {
+  return rows
+    .map((r) => ({ ...r, title: r.title.trim() }))
+    .filter((r) => r.title !== '')
+    .map((r) => ({
+      title: r.title,
+      kind: r.kind,
+      tmdbId: r.tmdbId,
+      year: r.year,
+      cover: r.cover ?? (r.posterSource ? (picked?.(r.posterSource) ?? null) : null),
+    }))
 }

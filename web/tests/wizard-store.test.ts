@@ -74,7 +74,7 @@ describe('Profil bearbeiten and the covers', () => {
 
     // The same book on her SuB: set_books() gives it the cover she already has for it.
     wizard.submitEdit('more', {
-      screens: ['', '', ''],
+      screens: [],
       subBooks: [
         { title: 'Middlemarch', author: 'George Eliot' },
         { title: '', author: '' },
@@ -134,7 +134,7 @@ describe('a book added on Mein Profil', () => {
     await completeMember(nora)
     const profile = createProfile(nora.client)
     await profile.saveMore({
-      screens: ['Fleabag'],
+      screens: [{ title: 'Fleabag' }, { title: 'Dark' }, { title: 'Arcane' }],
       subBooks: [{ title: 'Ulysses', author: 'James Joyce' }],
       readingLanguage: 'de',
       drinks: ['tee'],
@@ -155,7 +155,7 @@ describe('a book added on Mein Profil', () => {
     await drained(wizard)
     const stored = (await profile.getOwnProfile()).data!
     expect(stored.more).toMatchObject({
-      screens: ['Fleabag'],
+      screens: [{ title: 'Fleabag' }, { title: 'Dark' }, { title: 'Arcane' }],
       subBooks: [
         { title: 'Ulysses', author: 'James Joyce', cover: null },
         { title: 'Krieg und Frieden', author: 'Leo Tolstoi', cover: null },

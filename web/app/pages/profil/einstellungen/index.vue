@@ -305,6 +305,19 @@ function back() {
         </UiRowGroup>
       </section>
 
+      <!-- Über die App: TMDB's logo and the notice its terms ask for (the series and film search and the posters). -->
+      <section aria-labelledby="settings-about" data-testid="settings.about">
+        <div class="flex h-(--size-touch) items-center">
+          <h2 id="settings-about" class="eyebrow">{{ settings.about.heading }}</h2>
+        </div>
+        <div class="flex flex-col gap-sm rounded-md bg-fill px-inset py-md edge-faint">
+          <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer" class="self-start" :aria-label="settings.about.tmdbLogo" data-testid="settings.tmdb">
+            <img src="/tmdb-logo.svg" alt="" class="h-md w-auto" />
+          </a>
+          <p class="text-caption text-ink-muted" data-testid="settings.tmdbNotice">{{ settings.about.tmdb }}</p>
+        </div>
+      </section>
+
       <!-- Alone at the foot, in `error` (docs/DESIGN.md §6). -->
       <section>
         <UiRowGroup>

@@ -21,8 +21,12 @@ export type ReadingLanguage = (typeof READING_LANGUAGES)[number]
 export type Drink = string
 export type Hobby = string
 
-/** Top 3 Serien & Filme: titles only. */
-export const SCREENS_MAX = 3
+/**
+ * Lieblings-Serien & Filme: none, or three to ten (`public.screens`, set_screens()), each one a TMDB entry she
+ * picked in the search or a title typed as it is.
+ */
+export const SCREENS_MIN = 3
+export const SCREENS_MAX = 10
 export const SCREEN_TITLE_MAX = 120
 /** Her own word for "Andere" (drink, hobby). */
 export const OTHER_MAX = 40
@@ -37,18 +41,23 @@ export const JOB_MAX = 60
 
 // ----------------------------------------------------------------- the shapes
 
+/** What a TMDB entry is: a film or a series (`screens.kind`). */
+export type ScreenKind = 'movie' | 'tv'
+
+/**
+ * One of her Serien & Filme as it is shown. `kind`, `tmdbId` and `year` are null for a title typed as it is (or
+ * kept from before TMDB); `cover` is the public URL of our stored copy of the poster, null while there is none
+ * (`UiCover` draws the cloth).
+ */
+export type Screen = { title: string; kind: ScreenKind | null; tmdbId: number | null; year: number | null; cover: string | null }
+
 /** A SuB-Leiche; `cover` is the public URL of our stored copy of its cover (null: none, draw the cloth). */
 export type MoreBook = { title: string; author: string | null; cover?: string | null }
 
 /** The public part: everyone who may see her profile sees it (the profile gate). */
 export type MoreAboutMe = {
-  /** Top 3 Serien & Filme, in her order; empty when not given. */
-  screens: string[]
-  /**
-   * The poster of each title in `screens`, same order and length: the public URL of our stored copy, or null
-   * while there is none (a title is looked up when she saves it; `UiCover` draws the cloth until then).
-   */
-  screenCovers: (string | null)[]
+  /** Her Lieblings-Serien & Filme, in her order; empty when not given. */
+  screens: Screen[]
   /** SuB-Leichen, the books lying unread too long (`books`, kind `sub`). */
   subBooks: MoreBook[]
   readingLanguage: ReadingLanguage | null
@@ -84,7 +93,6 @@ export type Platform = (typeof PLATFORMS)[number]
 
 export const NO_MORE: MoreAboutMe = {
   screens: [],
-  screenCovers: [],
   subBooks: [],
   readingLanguage: null,
   drinks: [],
@@ -116,9 +124,8 @@ export function hasHandles(h: Handles | null | undefined): boolean {
 /** The rows the database returns, as the app reads them. An unknown reading language is dropped. */
 export function moreFromRow(
   row: {
-    top_screens?: string[] | null
-    /** Poster paths in the bucket `covers`, one per title (member_profile, screen_covers()). */
-    top_screen_covers?: (string | null)[] | null
+    /** Her screens in order (member_profile, admin_member, the profile's embedded rows); `poster` is a path in the bucket `covers`. */
+    screens?: Array<{ title: string; kind?: string | null; tmdb_id?: number | null; year?: number | null; poster?: string | null }> | null
     reading_language?: string | null
     drinks?: string[] | null
     drink_other?: string | null
@@ -131,11 +138,15 @@ export function moreFromRow(
   coverUrl: (path: string) => string = () => '',
 ): MoreAboutMe {
   const language = row.reading_language as ReadingLanguage | null | undefined
-  const screens = row.top_screens ?? []
   const url = (path: string | null | undefined) => (path ? coverUrl(path) || null : null)
   return {
-    screens,
-    screenCovers: screens.map((_, i) => url(row.top_screen_covers?.[i])),
+    screens: (row.screens ?? []).map((s) => ({
+      title: s.title,
+      kind: s.kind === 'movie' || s.kind === 'tv' ? s.kind : null,
+      tmdbId: s.tmdb_id ?? null,
+      year: s.year ?? null,
+      cover: url(s.poster),
+    })),
     subBooks: (row.sub_books ?? []).map((b) => ({ title: b.title, author: b.author ?? null, cover: url(b.cover) })),
     readingLanguage: language && READING_LANGUAGES.includes(language) ? language : null,
     drinks: row.drinks ?? [],

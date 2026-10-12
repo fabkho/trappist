@@ -86,7 +86,7 @@ export const profileEditCopy = {
     top: { title: 'Lieblingsbücher', hint: 'Mindestens drei, höchstens zehn.' },
     hate: { title: 'Nicht meins', hint: 'Bis zu zehn. Darf auch leer bleiben.' },
     sub: { title: 'SuB-Leichen', hint: 'Bücher, die zu lange ungelesen rumliegen. Bis zu zehn.' },
-    screens: { title: 'Serien & Filme', hint: 'Bis zu drei Titel. Darf auch leer bleiben.' },
+    screens: { title: 'Serien & Filme', hint: 'Drei bis zehn Titel, mit Poster. Darf auch leer bleiben.' },
     weekends: {
       title: 'Deine Volumes',
       host: 'Als Gastgeberin bist du bei allen Volumes dabei.',

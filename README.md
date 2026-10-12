@@ -379,6 +379,33 @@ seeded members' covers from the real Apple, Open Library and Wikipedia, serve th
 **without** the `BOOKS_*` / `SCREENS_*` lines and run the script against `http://127.0.0.1:54321` with the local
 service role key (`supabase status -o env | grep SERVICE_ROLE_KEY`).
 
+### Serien & Filme (TMDB)
+
+„Lieblings-Serien & Filme“ (none, or three to ten) are searched in **TMDB** (themoviedb.org) through the Edge Function `screens`
+(`supabase/functions/screens`; what it answers: docs/parity.md, "Serien & Filme (TMDB)"). It needs one secret, `TMDB_TOKEN`, TMDB's v4
+„API Read Access Token“ (Settings → API at themoviedb.org; the long one that starts with `eyJ`).
+
+**Production**, once: `supabase secrets set TMDB_TOKEN=… --project-ref mtgmjgogkmjhsdzsuegl` (done by the owner; the release's deploy step
+publishes the function with the others, and keeps the secrets). Then, the backfill for the titles members typed before the search (the
+migration made them rows without a TMDB entry); `supabase/scripts/backfill-screens.sh` asks the function, as the operator, for the TMDB
+entry of each (same keys as "Covers: backfill"):
+
+```sh
+SUPABASE_URL=https://mtgmjgogkmjhsdzsuegl.supabase.co SUPABASE_SERVICE_ROLE_KEY=… supabase/scripts/backfill-screens.sh
+```
+
+Check: `select count(*) filter (where tmdb_id is null), count(*) from public.screens;` (the rest are titles TMDB did not know under that
+title: they stay as typed). **TMDB allows no cached data older than six months**, so
+`supabase/scripts/backfill-screens.sh refresh` has to run at least every five months (it asks TMDB again for the entries that are 150 days old
+and updates title, year and poster; an entry TMDB no longer has becomes a typed title). Nothing schedules it yet.
+
+**Locally**, the functions' secrets file takes the token (the file is outside the repo and never called `.env`):
+`TMDB_TOKEN=…` on a line of `/tmp/trappist-media-local-secrets` (the owner's is in `~/orca/specs/trappist/tmdb-local.env`), then
+`supabase functions serve --env-file /tmp/trappist-media-local-secrets` as for the book search. The tests do not need it:
+`web/tests/screens-function.test.ts` starts the function as a Deno process of its own (port 3121, `deno` installed) against a TMDB stub
+(`TMDB_BASE` and `TMDB_IMAGE_BASE` point at it), and `e2e/support/screens.ts` answers the function in the browser, like the book search.
+Attribution (logo and notice, as TMDB's terms ask) is in Einstellungen → Über die App and the Impressum; the Datenschutz names TMDB.
+
 **Migrations and edge functions** go out with a release (below): `db push --include-all` (never the
 seed) and `functions deploy --use-api` for every function. The enabling steps above that say
 `supabase db push` or `supabase functions deploy` are what a release does now; their other steps

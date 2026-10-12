@@ -3,6 +3,7 @@ import { completeMember, signUpMember } from '../tests/support/member'
 import { sql } from '../tests/support/stack'
 import { signInWithSession } from './support/session'
 import { landscapePng } from './support/wizard'
+import { DUNE, FLEABAG, pickScreen, stubScreens } from './support/screens'
 
 /**
  * The book search in every book list (docs/parity.md, "Buchsuche"): a tap on a
@@ -63,6 +64,7 @@ test('Profil bearbeiten and Mein Profil: the same search in the Lieblingsbücher
   const member = await signUpMember('Pia Piranesi')
   await completeMember(member)
   const asked = await stubBooks(page)
+  const screens = await stubScreens(page)
   await signInWithSession(page, member)
 
   await page.goto('/profil/bearbeiten')
@@ -144,4 +146,30 @@ test('Profil bearbeiten and Mein Profil: the same search in the Lieblingsbücher
   expect(asked.kept.at(-1)).toBe(LEGEND[1]!.cover)
   // Still her SuB's „+“: a third place is free.
   await expect(page.getByTestId('profile.addSub')).toBeVisible()
+
+  // Lieblings-Serien & Filme: the same search with TMDB behind it, in Profil bearbeiten. Nothing is there yet
+  // (the section is optional); one or two titles are not enough, three are, and they show on Mein Profil as the
+  // same row of covers.
+  await page.goto('/profil/bearbeiten')
+  await page.getByTestId('profileEdit.screens').click()
+  await pickScreen(page, 'profileEdit.sheet.screen.title', 'Fleab')
+  await pickScreen(page, 'profileEdit.sheet.screen.title', 'Dune')
+  await expect(page.getByTestId('profileEdit.sheet.screen.need')).toHaveText('Noch 1 Titel bis drei')
+  await page.getByTestId('profileEdit.sheet.action').click()
+  await expect(page.getByTestId('profileEdit.sheet.screen.screensError')).toHaveText('Trag mindestens drei Serien oder Filme ein – oder lass das Feld leer.')
+  await pickScreen(page, 'profileEdit.sheet.screen.title', 'Arca')
+  await page.getByTestId('profileEdit.sheet.action').click()
+  await expect(page.getByTestId('profileEdit.sheet')).toBeHidden()
+  await expect
+    .poll(() => sql<{ title: string; kind: string | null; tmdb_id: number | null }>('select title, kind, tmdb_id from public.screens where profile_id = $1 order by position', [member.id]))
+    .toEqual([
+      { title: 'Fleabag', kind: 'tv', tmdb_id: FLEABAG.tmdb_id },
+      { title: 'Dune', kind: 'movie', tmdb_id: DUNE.tmdb_id },
+      { title: 'Arcane', kind: 'tv', tmdb_id: 94605 },
+    ])
+  expect(screens.queries).toEqual(['Fleab', 'Dune', 'Arca'])
+  expect(screens.kept).toEqual([FLEABAG.poster, DUNE.poster, '/arcane0stub.jpg'])
+  await page.getByTestId('profileEdit.back').click()
+  await expect(page).toHaveURL(/\/profil$/)
+  await expect(page.getByTestId('profile.screen')).toContainText(['Fleabag', 'Dune', 'Arcane'])
 })

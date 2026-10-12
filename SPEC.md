@@ -89,7 +89,7 @@ for Android. Rules in `ios/AGENTS.md`.
 | 7 | Nicht meins: books I couldn't stand | 0 to 10 × title, same search | no |
 | 8 | Short bio | text ≤300 chars | no |
 | 9 | Phone number | stored privately, only shared via explicit action (see 4.4) | no |
-| 10 | „Mehr über dich" (wizard's last step; in Profil bearbeiten its fields are rows of their own) | Top 3 Serien & Filme (≤3 titles) · SuB-Leichen (≤10 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Externe Links: Goodreads (the link to her profile), READO, StoryGraph, Instagram, TikTok (a name each; only connected members see them) | no, every one |
+| 10 | „Mehr über dich" (wizard's last step; in Profil bearbeiten its fields are rows of their own) | Lieblings-Serien & Filme (none, or 3 to 10, picked from TMDB's search, with their posters) · SuB-Leichen (≤10 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Externe Links: Goodreads (the link to her profile), READO, StoryGraph, Instagram, TikTok (a name each; only connected members see them) | no, every one |
 
 - **Weekends come from invite codes.** The wizard's step "Volumes und Genres" (members say Volume for a weekend) shows hers as rows
   ("Über deinen Einladungscode"), or one calm line when she has none; the host's line is unchanged.
@@ -229,7 +229,7 @@ profile_weekends profile_id, weekend_id   -- written by signup (the code's weeke
 invite_codes    id, code, label, max_uses, uses, expires_at, created_by, weekend_id (the weekend it gives;
                 null: an Orga code), revoked_at, revoked_by
 invite_redemptions invite_code_id, account_id, weekend_id, redeemed_at   -- "Einladungscode einlösen"
-profiles (+)    top_screens text[] (≤3), reading_language ('de'|'en'|'mixed'), drinks text[] (≤3 keys) + drink_other,
+profiles (+)    top_screens text[] (deprecated mirror of `screens`, ≤10), reading_language ('de'|'en'|'mixed'), drinks text[] (≤3 keys) + drink_other,
                 emojis text[] (≤3, one emoji each), hobbies text[] (≤5 keys) + hobby_other   -- „Mehr über dich"
 profile_options id, kind ('genre'|'drink'|'hobby'), key (stable slug, never changed), label (≤40), position,
                 retired_at, created_at   -- the choices of genres/drinks/hobbies; anyone signed in reads,
@@ -505,9 +505,12 @@ The web data layer over this model, and the wizard's resume rule, are described 
   is jittered (4.2).
   The book search (4.2, field 6) asks Apple Books and Open Library only through our Edge Function `books`: the
   words typed into a title field, from our server; never her IP, token or account. Covers come through the
-  function too, and are kept: a picked book's cover, and the poster of a Top 3 series or film (looked up on Apple TV
-  and Wikipedia when she saves it, by title only), are copied once into our own Storage bucket `covers`, so no phone
-  asks Apple, the Internet Archive or Wikipedia for a picture (migration `20270126120000_book_covers.sql`).
+  function too, and are kept: a picked book's cover, and the poster of a picked series or film (from TMDB, below), are
+  copied once into our own Storage bucket `covers`, so no phone asks Apple, the Internet Archive or TMDB for a picture
+  (migration `20270126120000_book_covers.sql`). Series and films are searched in TMDB the same way, through our Edge
+  Function `screens` (the words typed, from our server; never her IP, token or account); TMDB asks for its logo and
+  a notice in the app (Einstellungen → Über die App, the Impressum) and for no cached data older than six months
+  (docs/parity.md, "Serien & Filme (TMDB)").
   GIFs (#chat media, #68): the phone talks to KLIPY (Kikliko, Inc., San Francisco) directly, as KLIPY's
   terms require: KLIPY gets her IP address and device data, the search words or topic, the GIFs she views and
   sends, and an opaque `customer_id` (a hash of her member id); never her name, e-mail address or member id. A photo's EXIF never leaves the device (canvas re-encode, then the JPEG's APP1/APP13 segments
@@ -674,8 +677,9 @@ Decided for the book search (the owner's request; the worker's decisions where m
   the **cover** is kept with the book: `books.cover`, the path of our own copy in the public bucket `covers`
   (not the catalogue's URL, which would make every viewer's phone talk to Apple, and changes), made by the function
   when a suggestion is picked (`{store}`), filled for older rows by an operator's backfill. A series' or film's
-  poster lives in `screen_posters` by title (a shared cache, no member in it) and is read beside
-  `profiles.top_screens`.
+  poster of a series or film lives in `screens.poster` with the row (`public.screens`: title, kind, TMDB id, year,
+  poster, in her order; none or three to ten; migration `20270312120000_screens_tmdb.sql`); the older
+  `screen_posters` (by title, a shared cache) and `profiles.top_screens` stay until the follow-up migration.
 - **The five external links only for connected members**, like a shared phone number: a table nobody reads
   directly and an RPC that checks the connection, not after a block (worker). Every platform but Goodreads is stored
   as a bare name (`normalise_instagram|tiktok|storygraph|reado`, no @, no URL; `platformUrl` in `app/data/more.ts`
