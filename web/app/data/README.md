@@ -67,9 +67,9 @@ saveMore(input: MoreInput): Promise<Saved>          // the whole step: setMore +
 ```
 
 Pure, no client needed: `resumeStep(profile)`, `stepIsFilled(step, profile)`, `ageFrom(birthDate)`
-(exact, as the database counts it), `birthdayIn(birthDate, year)` (29 February on the 28th in a common
+(exact, as the database counts it, on `berlinDay()`: the German day, not the device's), `birthdayIn(birthDate, year)` (29 February on the 28th in a common
 year), `birthDateRange()` (`{ earliest, latest }`, ISO, for a date input's `min`/`max`),
-`birthDateInRange(birthDate)`, `parseIsoDate`, `todayIso`, `explainProfileError(message)` /
+`birthDateInRange(birthDate)`, `parseIsoDate`, `berlinDay(at)` (`YYYY-MM-DD` in Europe/Berlin), `explainProfileError(message)` /
 `translateProfileError(message)`, `parseMissing(message)`, `avatarPublicUrl(client, path, version?)`
 (`members.ts` uses it for other members' photos), and the constants `WIZARD_STEPS`, `GENRES`, `GENRES_MAX`,
 `BIO_MAX`, `GENRE_OTHER_MAX`, `BOOK_TITLE_MAX`, `BOOK_AUTHOR_MAX`, `BOOKS_MAX`, `TOP_BOOKS_MIN`,

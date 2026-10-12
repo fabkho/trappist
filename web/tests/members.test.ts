@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createMembers, MEMBER_UNAVAILABLE, type MapMember } from '@/data/members'
 import { ageFrom, createProfile } from '@/data/profile'
@@ -14,6 +15,14 @@ import { connectMembers } from './support/conversation'
  */
 
 const KM_PER_DEGREE = 111.32
+
+/**
+ * The series of the „Mehr über dich" fixture, tagged per run: `public.screen_posters` keeps
+ * one row per title for the whole stack, so a fixed title lets another run's poster answer
+ * for it — `profile.test.ts` read exactly such a row for „Testfilm Zwei (2001)". Nothing
+ * here asserts a cover today, and nothing should have to think about it.
+ */
+const SERIES = `Testserie Eins ${randomUUID().slice(0, 8)}`
 
 /** Rough distance in km, good enough to say "within the jitter". */
 function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -214,7 +223,7 @@ describe('Mehr über dich on the sheet', () => {
     nora = await signUpMember('Nora Nachbarin')
     for (const m of [ida, berit, nora]) await completeMember(m)
     const saved = await createProfile(berit.client).saveMore({
-      screens: ['Testserie Eins'],
+      screens: [SERIES],
       subBooks: [{ title: 'Ulysses', author: 'James Joyce' }],
       readingLanguage: 'de',
       drinks: ['tee'],
@@ -235,7 +244,7 @@ describe('Mehr über dich on the sheet', () => {
   it('shows the public fields to everybody who may see her', async () => {
     const { data } = await createMembers(nora.client).getMemberProfile(berit.id)
     expect(data!.more).toMatchObject({
-      screens: ['Testserie Eins'],
+      screens: [SERIES],
       subBooks: [{ title: 'Ulysses', author: 'James Joyce' }],
       readingLanguage: 'de',
       emojis: ['🌊'],
