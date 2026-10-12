@@ -1583,7 +1583,7 @@ search down · picked (check mark in the field)
 Actions → result:
 - "Geburtstag" is the platform's date picker (native `type="date"`: the wheel on iOS, the calendar on Android) drawn
   as the layer's field (`UiField`: the small label, the value in the input size, one rule that lights in the accent),
-  the whole field opens the picker; `min`/`max` from `birthDateRange()` (99 until tomorrow … 18 today). The quiet
+  the whole field opens the picker; `min`/`max` from `birthDateRange()` (99 until tomorrow … 18 today, on the German day). The quiet
   line under it, once the date makes her 18–99: "Damit bist du <age>. Nur die Orga sieht dein Datum, die anderen
   sehen dein Alter."; before that only the second sentence. Required (`aria-required`). Name and city are drawn the
   same way (the city with the search mark, a check once picked); the results stand under it as a row group.

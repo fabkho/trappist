@@ -554,7 +554,8 @@ Decided for M5 (#23–#26; the owner's decisions, and the worker's where marked)
 
 - **Full date of birth, required, never shown.** Members see the exact age only; the Orga sees
   birthdays (to congratulate). A 29 February birthday is on the 28th in a common year, for the list
-  and for the age alike (worker).
+  and for the age alike (worker). The age is counted on the German day (Europe/Berlin), in the database and in the
+  app alike (`berlinDay()`), so her own profile and the sheet agree at every hour of her birthday.
 - **A host, separate from admin.** At most one, an admin, set server-side only; a public label for
   members. Only she writes to a member without a connection; the conversation then follows the usual
   rules, the member may answer or block her. It stays when the role moves on (worker).

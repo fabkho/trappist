@@ -224,9 +224,17 @@ export function parseIsoDate(iso: string): { year: number; month: number; day: n
   return { year, month, day }
 }
 
-/** Today on the device, as `YYYY-MM-DD`. */
-export const todayIso = (today: Date = new Date()) =>
-  isoDay(today.getFullYear(), today.getMonth() + 1, today.getDate())
+
+/**
+ * The calendar day in Germany, as `YYYY-MM-DD` (`Europe/Berlin`): the day
+ * `public.age_from()` counts on, whatever the device's zone. The app's Berlin
+ * clock: a member in Los Angeles is a day behind here, and around a birthday
+ * her own profile and the sheet would disagree for hours.
+ */
+export function berlinDay(at: Date = new Date()): string {
+  // en-CA writes dates as YYYY-MM-DD.
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at)
+}
 
 /**
  * Her birthday in `year`, as `public.birthday_in()` places it: born on 29
@@ -246,8 +254,9 @@ export function birthdayIn(birthDate: string, year: number): string {
 export function ageFrom(birthDate: string, today: Date = new Date()): number {
   const born = parseIsoDate(birthDate)
   if (!born) throw new Error(`Not a date: ${birthDate}`)
-  const year = today.getFullYear()
-  return year - born.year - (todayIso(today) < birthdayIn(birthDate, year) ? 1 : 0)
+  const day = berlinDay(today)
+  const year = Number(day.slice(0, 4))
+  return year - born.year - (day < birthdayIn(birthDate, year) ? 1 : 0)
 }
 
 /**
@@ -256,7 +265,8 @@ export function ageFrom(birthDate: string, today: Date = new Date()): number {
  * the youngest (18 today); both ISO, inclusive, for a date input's min and max.
  */
 export function birthDateRange(today: Date = new Date()): { earliest: string; latest: string } {
-  const [year, month, day] = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
+  // The German day, as the database checks the range (age_from): 18 to 99 on that day.
+  const [year, month, day] = berlinDay(today).split('-').map(Number) as [number, number, number]
   // The day she turns 18 today: born 18 years ago today (29 February → the 28th).
   const latest = month === 2 && day === 29 && !isLeapYear(year - 18) ? isoDay(year - 18, 2, 28) : isoDay(year - 18, month, day)
   // 100 years ago tomorrow is the oldest date that is still 99 today.
