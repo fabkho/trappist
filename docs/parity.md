@@ -1044,7 +1044,11 @@ Content, in order (parts are left out when there is nothing in them):
 - the facts sheet, as Libellus' book page lists a book's facts (a mono eyebrow on the left, 6rem; the value beside it,
   `subhead`; a hairline under each pair):
   "Liest" (her genres, all of them in her order, label or her own wording for "Andere", comma-separated, then " · auf
-  Deutsch" / "auf Englisch" / "auf Deutsch & Englisch" for her reading language); "Trinkt" (Drink der Wahl); "Hobbys";
+  Deutsch" / "auf Englisch" / "auf Deutsch & Englisch" for her reading language); "Format" (Lese-Format as words,
+  „Print/Buch, Hörbuch“; `profile.format` per name); "Sub" („87 ungelesene Bücher“ when she gave the number, else the
+  range „50–100 ungelesene Bücher“; `profile.subSize`); "Auto-Buy" (her Auto-Buy-Autor:innen by name in her order,
+  comma-separated; `profile.autobuy`, `profile.autobuyAuthor` per name); "Trinkt" (Drink der Wahl); "Hobbys";
+  "Haustiere" („🐱 Katze, 🐰 Kaninchen“; „Keine“ in words; `profile.pets`);
   "Volumes" (her Volumes as numbers, ascending, joined with " · ": "Volume 1 · Volume 3", `OwnProfile.weekends[].volume`, a
   retired weekend is not listed; the host: "Bei allen Volumes dabei, als Gastgeberin"). Members know a weekend by its
   number and never by its title.
@@ -1923,7 +1927,7 @@ step of its own on purpose: "Über dich" is required and this one may be skipped
 a phone than one long one.
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Step 7 · Mehr über dich  (web: `app/components/wizard/StepMore.vue`, `BookRowsInput.vue`, `app/data/more.ts`, `app/copy/more.ts`)
+### Step 7 · Mehr über dich  (web: `app/components/wizard/StepMore.vue`, `BookRowsInput.vue`, `AuthorRowsInput.vue`, `AuthorSearchPalette.vue`, `app/data/more.ts`, `app/data/authorSearch.ts`, `app/copy/more.ts`)
 Purpose: what else she likes to tell, all optional (owner's decision after Nina's test), stored structured (keys for
 the suggestions, free text only for "Andere") for a later matching by field; and the step that completes the profile.
 Title "Mehr über dich", lead "Alles freiwillig. Was du hier erzählst, macht es leichter, ins Gespräch zu kommen."
@@ -1946,6 +1950,15 @@ Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
   the chosen one clears it
 - "Lese-Format" (`FieldReadingFormat`): pills Print/Buch · eBook · Hörbuch, any number (hint „Mehrere sind möglich“);
   `profiles.reading_formats` (keys print, ebook, audio); `wizardMore.format.<key>`
+- "Auto-Buy-Autor:innen" (after the Lese-Format; `AuthorRowsInput` + `AuthorSearchPalette`, see "Auto-Buy-Autor:innen
+  (Open Library)" at the end), hint „Von wem kaufst du jedes Buch, ohne vorher reinzuschauen? Bis zu zehn, oder lass das
+  Feld leer.“: none to ten names in the book lists' box — the initials avatar where a book has its cover, the name in
+  the serif, under it her best-known work (telling two same-named authors apart) or „von dir eingetragen“ for a typed
+  one. „Autor:in hinzufügen“ (`.add`) opens one place and the search; a place whose search she closes again is none; ✕
+  (`.remove`) takes one out; the count „3 von 10“ (`.count`); a full list says „Zehn Autor:innen sind genug, mehr passen
+  nicht in diese Liste.“ (`.full`). Stored as `autobuy_authors` (`set_autobuy_authors`); ids `wizardMore.author.*`
+  (`.name`, `.remove`, `.add`, `.count`, `.full`, `.authorsError`, and the palette's `.nameQuery`, `.nameSuggestion`,
+  `.nameTyped`, `.nameSearching`, `.nameNone`, `.nameCancel`).
 - "Drink der Wahl": pills of the Orga's drinks (Profil-Auswahl; seeded Kaffee · Matcha · Tee · Red Bull) · Andere, any number
   (hint "Mehrere sind möglich"; r4-quick removed the cap of three); "Andere" opens "Dein Drink" (placeholder
   "z. B. Chai Latte", ≤ 40)
@@ -2050,7 +2063,9 @@ chevron):
   the chips).
 - Bücher: Lieblingsbücher (heart) · Hat mir nicht gefallen (slash) · SuB-Leichen (stack): the first three covers (`xxs`, 24 px wide, 36 tall: 6 px of air above and below in the 48 px row, the row's height unchanged) and the
   count at the end, "Noch leer" without books · SuB-Höhe (stack; the number she gave, else the range „50–100“, "Noch leer";
-  a sheet with the chips and the number field).
+  a sheet with the chips and the number field) · Auto-Buy-Autor:innen (read; the first three initials avatars (`xs`) and
+  the count at the end, "Noch leer"; a sheet of the same list the wizard has, with the author search — `EditSheetAutobuy`;
+  ids `profileEdit.autobuy`, `profileEdit.autobuyCount`, `profileEdit.sheet.autobuy.*`).
 - Mehr über dich: Serien & Filme (eye; the first three posters from TMDB, `kind="screen"`, `xxs`, and the count) · Drink der Wahl
   (drop) · Hobbys (sun) · Haustiere (paw, a new icon of the layer; the animals' emojis, „Keine“ in words; a sheet of the
   emoji chips) · Lieblings-Emojis (heart; the emojis themselves).
@@ -2431,3 +2446,17 @@ or two alone.
 Taken over from Libellus' search palette (via the book search): the card above the keyboard, the veil, the query row, the options order, the waiting
 rows, the swipe down; deviation: Libellus has no series search, so the row shows the poster and Film/Serie · year where its book row shows the cover,
 author and year.
+
+## Auto-Buy-Autor:innen (Open Library)  (r8-fields)
+
+The authors whose every book she buys unseen, up to ten, all optional (the owner's mock `docs/design-sketches/profil-felder-r8.html`, a2/b2/b3). Source: **Open Library's author index** (openlibrary.org, Internet Archive), asked only by our Edge Function `books` in its author mode (no phone talks to Open Library). Files: `supabase/functions/books/{index,catalog}.ts`, `app/data/authorSearch.ts`, `components/wizard/{AuthorSearchPalette,AuthorRowsInput}.vue`, `components/profile-edit/EditSheetAutobuy.vue`.
+
+**Data.** `public.autobuy_authors` (migration `20270318120000_profile_fields_autobuy_authors.sql`): per member a row per author in her order, none to ten: `name` (1–120, as shown), `ol_key` (Open Library's `OL…A`, null for a name typed as it is), `top_work` (≤200, her best-known work when she picked one). Written only through `set_autobuy_authors(jsonb)` (no insert/update/delete grant): the same author twice (the same key, or the same `matching_author_key(name)`, so „Hoover, Colleen“ is „Colleen Hoover“) raises `autobuy_duplicate`, more than ten `autobuy_too_many`, a blank name or one over 120 characters `autobuy_name_len`, a top work over 200 `autobuy_top_work_len`; atomic, an empty list clears. Read: her own rows through RLS, other members through `member_profile().autobuy_authors` `[{name, ol_key, top_work}]` in order (behind `member_visible`), the Orga through `admin_member()`; the export carries `autobuy_authors` `[{position, name, ol_key, top_work}]`; the rows go with the account (`on delete cascade`).
+
+**The function's author mode** (`POST {author: "<words>"}` → `{items: [{key, name, top_work, works}]}`, at most 8, best first; a failing Open Library is an empty list, never an error — the free-text row keeps the field working): Open Library's `search/authors.json`, the exact words first and a trailing-star prefix only when fewer than three useful names came back (two calls at most, one after the other; when the first fails the second is not tried, and after a 403/429 Open Library rests for a minute, `BOOKS_OPENLIBRARY_REST_MS`: an empty list without asking). Cleaned and ranked server-side (`catalog.ts`): entries without an `OL…A` key or a name, or with fewer than two works, are dropped; duplicates fold by the name key and the most-read entry wins (the clean spelling is shown); ordered by `readinglog_count` (Sarah J. Maas before Sarah J. Mason). `BOOKS_OPENLIBRARY_BASE` stubs Open Library in `books-authors.test.ts`; the gate `books_allowed()`, the 10-minute answer cache and the User-Agent with contact are the book search's.
+
+**The editor** (`AuthorRowsInput`, as `ScreenRowsInput` for the Serien & Filme; `AuthorSearchPalette` as `ScreenSearchPalette`): each entry is a quiet box with her initials in the hairline disc (`UiAvatar` `xs`), the name in the serif and, under it, her best-known work — which tells two same-named authors apart — or „von dir eingetragen“ for a typed one. Nothing is typed in the box: a tap opens the palette, where the answers stack above the query (the nearest first: „… so eintragen“, then the names, at the far end „Nichts dabei? Dann trag den Namen einfach so ein.“), each row the initials avatar (`sm`), the name in the serif, the best-known work under it and „47 Werke“ in the mono line; Return without a chosen answer takes the name as typed (no key, no top work; a picked one keeps both, capped at 120/200). The section starts with no place: „Autor:in hinzufügen“ opens one place and its search (a place whose search she closes again is none); ✕ takes one out and the rest move up; the count „3 von 10“; ten say „Zehn Autor:innen sind genug, mehr passen nicht in diese Liste.“ Errors: `autobuy_duplicate` „Jede Autorin und jeden Autor kannst du nur einmal wählen.“, `autobuy_too_many` „Höchstens zehn Autor:innen.“, `autobuy_name_len` „Jeder Name muss zwischen 1 und 120 Zeichen lang sein.“, `autobuy_top_work_len` „Das bekannteste Werk darf höchstens 200 Zeichen lang sein.“. Checked where she edits the list (`checkAuthors`), written through the save queue (`saveMore`/`setMore` → `set_autobuy_authors`), so „Sichern“ never waits on the network. There is no reordering: the order is the one she entered.
+
+**Matching** (`matching_sides`, `matching_compare` in the same migration; `docs/matching/scoring.md`): a shared author is a reason `{kind: 'autobuy', name}` — „Von Rebecca Yarros kauft ihr beide jedes Buch ungesehen“, in Friends under her name „kauft auch jedes Buch von Rebecca Yarros“ (`copy/matching.ts`) — weight 2.5, at most two of the kind; two entries are one author by their folded name (the Open Library key only joins spellings, so two members who both picked her with different keys still meet), the reason spells her the way Open Library does; it replaces the book-derived `author` reason for the same author, so a pair never reads the same author twice. Pets, Lese-Format and SuB-Höhe are not compared (the owner's brief counts only the authors).
+
+**Taken over from Libellus** (r4): the palette is Libellus' `SearchOverlay` as `BookSearchPalette`/`ScreenSearchPalette` already port it (the card above the keyboard, the veil, the query row, the options' order, the waiting rows, the swipe down), and the result row keeps Libellus' `BookLine` shape. Deviations: the initials avatar where the cover is, the best-known work as the caption and „47 Werke“ in the mono line where Libellus has the year; **Libellus has no author search**, so the data source is Bookretreats' own (the `books` function). The list box is the wizard's Buchlisten-Kasten (Bookretreats'), and Profil bearbeiten's row a `UiRow` with an initials stack and a count, like the Serien & Filme row. Deviations from the mock (taken from the screen editor, so the app stays consistent): one box per entry instead of one box with hairlines; avatars `xs` (30) and `sm` (32) instead of 38 and 40; the caption is `subhead` in `ink-muted`; the row's initials sit side by side instead of overlapping. No e2e step was added (AGENTS.md: a new screen joins an existing flow; the palette is covered by the function test against an Open Library stub and the data layer by Vitest).
