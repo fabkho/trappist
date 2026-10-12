@@ -7,7 +7,7 @@
 -- matching read the rows (a TMDB entry is one title by its id, a typed one by its folded title).
 
 begin;
-select plan(38);
+select plan(50);
 
 create schema if not exists tests;
 
@@ -240,6 +240,44 @@ select public.set_screens(jsonb_build_array(
     jsonb_build_object('title', upper(:'tb')), jsonb_build_object('title', 'Idas Zwei'), jsonb_build_object('title', 'Idas Drei')));
 reset role;
 select ok('screen' = any(tests.kinds(:'lena_id', :'ida_id')), 'a title typed without TMDB data meets the picked one by its folded title');
+
+-- ------------------------------------------- the server: backfill and refresh
+
+-- Lena's third title is typed (no TMDB entry): the backfill finds it, the refresh keeps TMDB's six months.
+select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+set local role service_role;
+select ok((public.screens_todo(100000, 0) -> 'screens') @> to_jsonb(array[:'tc']),
+  'the backfill still has a typed title');
+select is(public.attach_screen_tmdb(upper(:'tc'), 'tv', :other_tv + 7, 2020, 'Probestaffel Neu ' || :'tc', :'p2'), 1,
+  'a typed title takes the TMDB entry it is (found by its folded title)');
+reset role;
+select is((select kind || ':' || tmdb_id || ':' || poster from public.screens where profile_id = :'lena_id' and position = 3),
+  'tv:' || (:other_tv + 7) || ':' || :'p2', 'with kind, id and poster');
+select ok((select tmdb_checked_at from public.screens where profile_id = :'lena_id' and position = 3) > now() - interval '1 minute',
+  'and the date of its TMDB data');
+select ok((select top_screens[3] from public.profiles where id = :'lena_id') like 'Probestaffel Neu %', 'the mirror follows the new title');
+
+update public.screens set tmdb_checked_at = now() - interval '200 days' where profile_id = :'lena_id' and position in (1, 3);
+select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+set local role service_role;
+select ok((public.screens_to_refresh(100000, 150) -> 'entries') @> jsonb_build_array(
+    jsonb_build_object('kind', 'tv', 'tmdb_id', :ida_tv), jsonb_build_object('kind', 'tv', 'tmdb_id', :other_tv + 7)),
+  'entries last fetched 200 days ago are due for the refresh');
+select is(public.refresh_screen_tmdb('tv', :ida_tv, 'Neuer Name', 2018, null), 2,
+  'the refresh updates every row that holds the entry (Lena''s and Mia''s)');
+select is(public.forget_screen_tmdb('tv', :other_tv + 7), 1, 'an entry TMDB no longer has is forgotten');
+reset role;
+select is((select title || ':' || year || ':' || coalesce(poster, '-') from public.screens where profile_id = :'lena_id' and position = 1),
+  'Neuer Name:2018:' || :'p1', 'the refreshed row has TMDB''s title and year, and keeps its poster when there is no new one');
+select ok((select tmdb_checked_at > now() - interval '1 minute' from public.screens where profile_id = :'lena_id' and position = 1),
+  'and a new check date');
+select ok((select kind is null and tmdb_id is null and poster is null and tmdb_checked_at is null and title like 'Probestaffel Neu %'
+             from public.screens where profile_id = :'lena_id' and position = 3),
+  'the forgotten one is a typed title again');
+
+select tests.act_as(:'mia_id');
+select throws_ok($$ select public.refresh_screen_tmdb('tv', 1, 'x', 2000, null) $$, '42501', null, 'a member cannot call the server''s functions');
+reset role;
 
 select * from finish();
 rollback;
