@@ -167,7 +167,6 @@ async function submit() {
       :error="errors.volume"
       error-testid="weekendForm.volumeError"
       maxlength="6"
-      class="figures"
       data-testid="weekendForm.volume"
     />
 
