@@ -11,9 +11,13 @@ import { LIVE_BARS, useVoiceRecorder } from '~/composables/useVoiceRecorder'
 // there is nothing to send). "Foto" (her gallery: the phone's own picker),
 // "GIF" (our GIF picker; keyboard GIFs cannot work, Chrome on Android refuses
 // inserting images from the keyboard into a web page) and "Nummer teilen"
-// float above it as small glass pills, as Libellus floats its filter chips,
-// and stay there while she writes (the owner: they never step aside). Sending
-// never waits: the store shows the message at once.
+// float above it as small glass pills, as Libellus floats its filter chips.
+// While the field has the keyboard (r8, iPhone test round) they fold away: the
+// row's room goes to the thread and the capsule stands alone on the keyboard, as
+// in iMessage. They come back when she leaves the field (a drag on the thread
+// closes the keyboard, friends/[id].vue). Libellus has no composer to copy; its
+// chips stay, but no keyboard shares its screen with a thread. Sending never
+// waits: the store shows the message at once.
 //
 // Voice messages (r6): while the field is empty the microphone stands where send is. Tap to start
 // (a tap to stop would be easy to miss on a hold, and two minutes is a long time to hold a thumb:
@@ -59,7 +63,9 @@ async function sendVoice() {
   else emit('voiceError', chat.voice.problems.failed)
 }
 watch(recording, (now) => {
-  if (!now) void nextTick(grow)
+  // The field leaves while recording, and an element that is removed sends no blur.
+  if (now) focused.value = false
+  else void nextTick(grow)
 })
 
 const picker = ref<HTMLInputElement | null>(null)
@@ -72,6 +78,8 @@ function picked(event: Event) {
 }
 
 const field = ref<HTMLTextAreaElement | null>(null)
+/** The field has the focus (the keyboard is up): the chips fold away. */
+const focused = ref(false)
 const canSend = computed(() => text.value.trim().length > 0)
 
 const MAX_LINES = 5
@@ -113,33 +121,45 @@ function onKey(event: KeyboardEvent) {
   submit()
 }
 
-defineExpose({ focus: () => field.value?.focus() })
+/**
+ * Closes the keyboard, as a drag on the thread does (iMessage): not while a voice message is being
+ * recorded or waits to be sent (the field is not there, and nothing may close under her thumb).
+ */
+function blur() {
+  if (recording.value) return
+  if (document.activeElement === field.value) field.value?.blur()
+}
+
+defineExpose({ focus: () => field.value?.focus(), blur })
 </script>
 
 <template>
-  <div class="flex flex-col gap-sm">
+  <div class="flex flex-col">
     <!-- The three ways of sending something that is not words, floating above the field. -->
-    <div v-if="recording" class="flex" data-testid="chat.recordingStatus">
+    <div v-if="recording" class="status flex" data-testid="chat.recordingStatus">
       <p class="pill glass edge" role="status">
         <span class="dot" aria-hidden="true" />
         <span>{{ recorder.limitReached.value ? chat.voice.limit : recorder.state.value === 'stopped' ? chat.voice.stopped : chat.voice.recording }}</span>
       </p>
     </div>
-    <div v-else class="flex gap-sm" data-testid="chat.actions">
-      <button type="button" class="pill glass edge" :aria-label="chat.composer.photoLabel" data-testid="chat.photo" @click="picker?.click()">
-        <UiIcon name="camera" :size="16" />
-        <span aria-hidden="true">{{ chat.composer.photo }}</span>
-      </button>
-      <button v-if="props.gifs" type="button" class="pill glass edge" :aria-label="chat.composer.gifLabel" data-testid="chat.gifButton" @click="emit('gif')">
-        <span class="gif" aria-hidden="true">{{ chat.composer.gif }}</span>
-      </button>
-      <button type="button" class="pill glass edge" :aria-label="chat.composer.sharePhone" data-testid="chat.sharePhone" @click="emit('sharePhone')">
-        <!-- A handset, on the same grid. -->
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" :style="{ strokeWidth: 'var(--stroke-icon)' }" aria-hidden="true">
-            <path d="M6.2 4.5h2.4l1.5 3.6-1.8 1.4a10.5 10.5 0 0 0 4.7 4.7l1.4-1.8 3.6 1.5v2.4a1.6 1.6 0 0 1-1.8 1.6A13.8 13.8 0 0 1 4.6 6.3a1.6 1.6 0 0 1 1.6-1.8z" />
-          </svg>
-        <span aria-hidden="true">{{ chat.composer.sharePhone }}</span>
-      </button>
+    <!-- The row folds (its room goes to 0) while the field has the keyboard. -->
+    <div v-else class="actions" :data-folded="focused || undefined" :inert="focused || undefined" data-testid="chat.actions">
+      <div class="actions-row flex gap-sm">
+        <button type="button" class="pill glass edge" :aria-label="chat.composer.photoLabel" data-testid="chat.photo" @click="picker?.click()">
+          <UiIcon name="camera" :size="16" />
+          <span aria-hidden="true">{{ chat.composer.photo }}</span>
+        </button>
+        <button v-if="props.gifs" type="button" class="pill glass edge" :aria-label="chat.composer.gifLabel" data-testid="chat.gifButton" @click="emit('gif')">
+          <span class="gif" aria-hidden="true">{{ chat.composer.gif }}</span>
+        </button>
+        <button type="button" class="pill glass edge" :aria-label="chat.composer.sharePhone" data-testid="chat.sharePhone" @click="emit('sharePhone')">
+          <!-- A handset, on the same grid. -->
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" :style="{ strokeWidth: 'var(--stroke-icon)' }" aria-hidden="true">
+              <path d="M6.2 4.5h2.4l1.5 3.6-1.8 1.4a10.5 10.5 0 0 0 4.7 4.7l1.4-1.8 3.6 1.5v2.4a1.6 1.6 0 0 1-1.8 1.6A13.8 13.8 0 0 1 4.6 6.3a1.6 1.6 0 0 1 1.6-1.8z" />
+            </svg>
+          <span aria-hidden="true">{{ chat.composer.sharePhone }}</span>
+        </button>
+      </div>
     </div>
 
     <form class="capsule glass edge relative flex items-end gap-xs pl-md shadow-palette" data-testid="chat.composer" @submit.prevent="submit">
@@ -201,6 +221,8 @@ defineExpose({ focus: () => field.value?.focus() })
         class="field min-w-0 flex-1 resize-none overflow-hidden bg-transparent text-body text-ink caret-accent outline-none placeholder:text-ink-faint"
         data-testid="chat.input"
         @keydown="onKey"
+        @focus="focused = true"
+        @blur="focused = false"
       />
       <button
         v-if="!recording && (canSend || !recorder.supported.value)"
@@ -230,6 +252,36 @@ defineExpose({ focus: () => field.value?.focus() })
 </template>
 
 <style scoped>
+/* The chips' row, `sm` above the capsule. Folding takes its room to 0 (grid rows, so it needs no
+   measured height) and fades it, on the standard motion. */
+.actions {
+  display: grid;
+  grid-template-rows: 1fr;
+  padding-bottom: var(--spacing-sm);
+  transition:
+    grid-template-rows var(--duration-standard) var(--ease-standard),
+    padding-bottom var(--duration-standard) var(--ease-standard),
+    opacity var(--duration-standard) var(--ease-standard),
+    visibility var(--duration-standard);
+}
+.actions[data-folded] {
+  grid-template-rows: 0fr;
+  padding-bottom: 0;
+  opacity: 0;
+  visibility: hidden;
+}
+.actions-row {
+  min-height: 0;
+  overflow: hidden;
+}
+/* Open, the pills' shadows are not clipped; folding (and fading out) clips the row. */
+.actions:not([data-folded]) .actions-row {
+  overflow: visible;
+}
+.status {
+  padding-bottom: var(--spacing-sm);
+}
+
 /* The glass is the page's chrome, not a card: it blurs what scrolls under it. A pill while it
    holds one line, rounder corners than a card once it grows.
    The send button keeps the same room of glass above, below and beside it (`--composer-inset`),

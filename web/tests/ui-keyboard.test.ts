@@ -129,3 +129,17 @@ describe('whether a keyboard is up', () => {
     expect(keyboardShown(0, 852, 852)).toBe(false)
   })
 })
+
+describe('what counts as a keyboard', () => {
+  it('ignores a covered height under 80 (iOS 26\'s accessory bar alone over a hardware keyboard, a toolbar)', () => {
+    expect(keyboardInsetOf(852, { height: 802, offsetTop: 0 })).toBe(0)
+    expect(keyboardInsetOf(852, { height: 773, offsetTop: 0 })).toBe(0)
+    expect(keyboardInsetOf(852, { height: 772, offsetTop: 0 })).toBe(80)
+  })
+
+  it('reads the installed iOS 26 app against the layout viewport that holds still (Tamagui, on a device)', () => {
+    // visualViewport 714 → 404 while innerHeight wobbles to 561 and clientHeight stays 714.
+    expect(keyboardInsetOf(layoutHeightOf(561, 714), { height: 404, offsetTop: 0 })).toBe(310)
+    expect(keyboardInsetOf(layoutHeightOf(714, 714), { height: 714, offsetTop: 0 })).toBe(0)
+  })
+})

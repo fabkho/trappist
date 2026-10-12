@@ -204,6 +204,11 @@ Edge cases: profile cannot be loaded (offline, server) → nobody is locked out 
 show "Dein Profil konnte nicht geladen werden. Bitte versuch es noch einmal." with "Erneut laden"
 IDs: `tabs.bar` (`data-away` while slid away), `tabs.karte`, `tabs.inbox` (Friends: the id keeps the old name),
 `tabs.profil`, `tabs.orga`, `tabs.karteLocked`, `tabs.inboxLocked`, `shell.scrollEdge`, `gate.error`, `gate.retry`
+Known issue, not fixed yet (beta test, shot 1; the owner reproduces it): the tab bar can stay stuck too high after a
+keyboard. It matches a known **standalone-PWA bug**: after the first keyboard `innerHeight` / `visualViewport.height` shrink
+and never grow back, so fixed bottom bars float too high; the fix in the wild is to flip `display` on a full-height
+element after the blur to force a re-measure (dev.to, cederhook, „Fixing the iOS standalone-PWA keyboard bug …“). Also
+WebKit bug 301172 (fixed / sticky elements drift in standalone PWAs, iOS 26.0.x, fixed in 26.1).
 Native note: the tab bar is the platform's (`TabView`, Liquid Glass on iOS 26+); the gate is the root view's
 choice between the wizard and the tabs.
 Flow: `web/e2e/shell.spec.ts` (unfinished: wizard, locked tabs, the gate opens; finished: Karte, sign-out); where each address leads: `web/tests/route-guard.test.ts`
@@ -664,8 +669,11 @@ Motion (docs/MOTION.md, Arrive): a message that comes in while the chat is open 
 Reduce Motion: it is simply there. The offline line crossfades in (`standard`) and out (`exit`).
 Composer (Libellus' palette row, floating where the tab bar floats, `floatAbove` over the safe area, `sm` while the
 keyboard is up): a glass capsule (`glass`, `edge`, `shadowPalette`) holding the field and send. "Foto", "GIF" and
-"Nummer teilen" float above it as small glass pills (`caption`, icons; a 44 touch target) and stay there while she
-types. The field (transparent, `body`, placeholder "Nachricht", max 2000 characters) grows with the text up to five
+"Nummer teilen" float above it as small glass pills (`caption`, icons; a 44 touch target); while the field has the
+keyboard (r8, iPhone test round) the row folds away — its room goes to the thread, the opacity to 0, `standard`,
+`inert` — and comes back when she leaves the field. A drag or a wheel on the thread closes the keyboard (as in
+iMessage; ≥ 10 px of finger travel, so a tap or a wobble does not; the thread scrolling itself to the newest, the
+keyboard resizing it and a voice recording do not), which brings the chips back. The field (transparent, `body`, placeholder "Nachricht", max 2000 characters) grows with the text up to five
 lines, then scrolls. The send button is a 40 circle: `ink` with `onInk` and a shadow when there is text, nothing but
 an `inkGhost` arrow without (a tap does nothing). The capsule is `composer` (52) tall at one line and keeps 6 of glass
 above, below and right of the button, so the button is centred at one line and, as the field grows, stays in the
@@ -680,6 +688,10 @@ the head stays at the top, and the thread keeps its newest message in view when 
 keyboard moves the screen: the thread is the one thing that scrolls, the window never does (iOS's pan to the
 composer is stopped, the top bar and the composer take no drag), so the composer stays put while she scrolls. No
 zoom on focus (the field is 15 px; iOS would zoom under 16). A native app does the same with its keyboard insets.
+What the thread shows through (r8): under the top bar the page colour is opaque down to the buttons' lower edge and
+fades over `md` below it (`veil`); under the composer it is opaque from just above the composer (chips included) down
+to the keyboard, with `md` of fade above (`floor`, `chat.floor`), so no bubble shows between the glass pills or under the
+capsule's rim.
 Sending never waits (optimistic, `stores/chat.ts`):
 - send → a `clientId` (`newClientId()`), the message in the chat's save queue (`data/saveQueue.ts`, kept in
   localStorage under the tab's own key `trappist.chatQueue.<her id>.<tab id>`), the bubble at once, a touch lighter (70 %); after 1.5 s still on its
@@ -852,7 +864,7 @@ else in the bar), `chat.stage`, `chat.stageSkeleton` (the head's placeholder), `
 `data-key` = client id, `data-departed`), `chat.departedName`, `chat.bubble`, `chat.time`, `chat.sending`,
 `chat.read`, `chat.retry`, `chat.failed`, `chat.record`, `chat.recorder`, `chat.recordingStatus`, `chat.voiceCancel`, `chat.voiceSend`, `chat.voiceTimer`, `chat.voiceLevels`, `chat.voice`, `chat.voicePlay`, `chat.voiceWave`, `chat.voiceTime`, `chat.voiceUnplayable`, `chat.voiceFailed`, `chat.react` (the „Reagieren“ button, `aria-expanded`), `chat.reactions` (the
 pill, `data-emoji` = its emoji in order), `chat.reactionBar`, `chat.reactionPick` (`data-emoji`, `aria-pressed`),
-`chat.reactionCopy`, `chat.copied`, `chat.reactionCatcher`, `chat.heartPop` (the double tap's heart), `chat.actions`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
+`chat.reactionCopy`, `chat.copied`, `chat.reactionCatcher`, `chat.heartPop` (the double tap's heart), `chat.actions` (`data-folded` while the field has the keyboard), `chat.floor`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
 `chat.readOnly`, `chat.phoneGone`; `chat.profile` carries `data-departed` when she left;
 photos and GIFs: `chat.photo`, `chat.photoInput`, `chat.gifButton`, `chat.mediaError`, `chat.media` (`data-media-kind`
 = `image` | `gif`, `data-loaded`), `chat.mediaImage`, `chat.mediaRemoved`, `chat.viewer`, `chat.viewerImage`,
@@ -2028,7 +2040,15 @@ action); body = just that field, from what is stored now (or what she had entere
   crop over the screen, Sichern sends the change.
 - Name (≤ 40, `UiField`, "Vor- und Nachname"), Beruf (≤ 60, optional, hint "Freiwillig, bis 60 Zeichen. Steht unter
   deinem Namen.", placeholder "z. B. Lehrerin, Hebamme, Studentin"), Lieblings-Emojis (hint "Mit der Emoji-Tastatur.").
-- Wohnort: the wizard's city search (`CityField`, shared with the wizard's step); only a picked place counts.
+- Wohnort: the wizard's city search (`CityField`, shared with the wizard's step); only a picked place counts. The
+  answers open straight under the field (top-anchored) and the field scrolls to the top of the sheet. With the keyboard
+  up on iOS, every sheet's body ends at the visual viewport's bottom and the sheet's own surface goes on below it for
+  three touch targets (r8: iOS 26's form accessory bar ‹ › ✓ is a pill over the keyboard, outside the visual viewport,
+  that draws a snapshot of the page under it; the blurred list row behind it was the sheet's list reaching below the
+  viewport). The answers' list goes 200 ms after the field loses the focus, so a
+  tap on Abbrechen or Sichern is not lost to the sheet shrinking under the finger. In the wizard (`CityField` `room`) the
+  field adds the keyboard's height as room under itself while it has the keyboard, so the page can scroll it to the top
+  below the back button.
 - Über mich: the wizard's `StepBio` (300 characters, counter).
 - Lieblingsgenres (1–3; a fourth tap says the limit), Drink der Wahl, Hobbys (no cap): `UiPill`s from the Orga's lists
   plus "Andere" with her own word; a retired key she still has stays, chosen.
@@ -2299,6 +2319,16 @@ looks like the earlier system more than like layout C:
 - **Blau's `inkFaint` is under 4.5:1** on the card (3.8:1 on white, 3.6:1 on `surface`). The app uses it for eyebrows,
   meta lines and inactive tabs, which docs/DESIGN.md §10 says it may not be (text ≥ 4.5:1). The sign-in mail uses
   `inkMuted` for the same roles (6.5:1 or more). Changing the token is the owner's call: `design/tokens.json`, both themes.
+- **iOS 26's form accessory bar and the keyboard (r8).** Known from outside: the ‹ › ✓ pill is a native layer outside the
+  visual viewport (counted as keyboard) and shows a snapshot slice of the page under it, which no CSS reaches (1ar.io,
+  „The iOS keyboard gap“); in the installed app `innerHeight` and `visualViewport.height` shrink with the keyboard while
+  `documentElement.clientHeight` holds still, and Tamagui's Sheet measures the inset from it and ignores changes under
+  80 px (`@tamagui/sheet` `webViewport.ts`, verified on iOS 26). The layer does the same (`useKeyboardViewport`,
+  `MIN_KEYBOARD_HEIGHT`), and a sheet and the chat screen continue their plain surface under their bottom edge. **Only a
+  real iPhone can say:** that the pill shows calm sheet / paper colour in the Wohnort sheet, the other text sheets and the
+  chat; that the sheets sit right on the keyboard with the pill counted; that a drag on the chat thread closes the
+  keyboard without a flicker and the chips return; that the iOS address suggestion above the keyboard (QuickType
+  „Heimat …“) is not mistaken for the answers; and that a voice recording is not closed by a drag on the thread.
 - **Member sheet** stays on vaul (two detents, a fixed footer); everything else sheet-like is `UiSheet`.
 - **Tokens still mapped from the earlier system** (`design/tokens.json`, marked "Legacy"): every name no screen reads any
   more is gone, the initials' six fills with them (layout C has no coloured faces). These are still read:

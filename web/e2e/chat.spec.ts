@@ -65,6 +65,10 @@ async function send(page: Page, text: string) {
 
 /** A finger held on `target` long enough for the reaction bar (450 ms). */
 async function longPress(page: Page, target: ReturnType<Page['locator']>) {
+  // A finger on a bubble leaves the field alone on an iPhone (the keyboard stays, the chips stay folded); this
+  // desktop WebKit would blur it, so the chips unfold and the thread shifts under the press. Blur it first.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.waitForTimeout(400)
   const box = (await target.boundingBox())!
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()
