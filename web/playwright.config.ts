@@ -49,7 +49,22 @@ export default defineConfig({
   // Nina steps aside meanwhile). Side by side with the Orga flows, which need Nina as the host, either
   // could fail; it runs after all of them. Alone: `pnpm e2e --project host --no-deps`.
   projects: [
-    { name: 'flows', testIgnore: /(map|sheet|host)\.spec\.ts$/ },
+    { name: 'flows', testIgnore: /(map|sheet|host|chat-voice-record)\.spec\.ts$/ },
+    // Recording a voice message needs a microphone: WebKit cannot fake one, Chromium can (a generated
+    // tone, no prompt). An Android phone in Chrome is who records this way (audio/mp4 since Chrome 126, or
+    // webm/opus); the iPhone's recording is what Safari does and is tried by hand (docs/parity.md).
+    {
+      name: 'voice-record',
+      testMatch: /chat-voice-record\.spec\.ts$/,
+      use: {
+        ...devices['Pixel 7'],
+        browserName: 'chromium',
+        permissions: ['microphone'],
+        launchOptions: {
+          args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+        },
+      },
+    },
     { name: 'dev-account-map', testMatch: /map\.spec\.ts$/ },
     { name: 'dev-account-sheet', testMatch: /sheet\.spec\.ts$/, dependencies: ['dev-account-map'] },
     { name: 'host', testMatch: /host\.spec\.ts$/, dependencies: ['flows', 'dev-account-sheet'] },
