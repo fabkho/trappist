@@ -114,16 +114,20 @@ test.describe('the host herself', () => {
     await expect(page.getByTestId('profile.weekendsHost')).toHaveText(HOST_LINE)
     await expect(page.getByTestId('profile.weekends')).toHaveText(HOST_LINE)
 
-    // Profil bearbeiten: the same line, and saving the step needs no weekend.
+    // Profil bearbeiten: „Volumes“ says all of them, there is nothing to redeem, and saving the genres needs no weekend.
     await page.goto('/profil/bearbeiten')
-    await expect(page.getByTestId('profileEdit.weekends-genre')).toContainText('Alle Volumes · Lyrik')
-    // Nothing to redeem: she is at every weekend.
-    await expect(page.getByTestId('profileEdit.weekends')).toHaveCount(0)
-    await page.goto('/profil/bearbeiten/weekends-genre')
-    await expect(page.getByTestId('wizardWeekends.host')).toBeVisible()
-    await expect(page.getByTestId('wizardWeekends.weekend')).toHaveCount(0)
-    await page.getByTestId('wizardWeekends.genre.klassiker').click()
-    await page.getByTestId('wizard.next').click()
+    await expect(page.getByTestId('profileEdit.weekends')).toContainText('Alle')
+    await expect(page.getByTestId('profileEdit.genres')).toContainText('Lyrik')
+    await expect(page.getByTestId('profileEdit.invite')).toHaveCount(0)
+    await page.getByTestId('profileEdit.weekends').click()
+    await expect(page.getByTestId('profileEdit.weekendsHost')).toBeVisible()
+    await expect(page.getByTestId('profileEdit.weekend')).toHaveCount(0)
+    await page.getByTestId('profileEdit.sheet.action').click()
+    await expect(page.getByTestId('profileEdit.sheet')).toBeHidden()
+    await page.getByTestId('profileEdit.genres').click()
+    await page.getByTestId('profileEdit.sheet.genres.klassiker').click()
+    await page.getByTestId('profileEdit.sheet.action').click()
+    await expect(page.getByTestId('profileEdit.sheet')).toBeHidden()
     await expect(page).toHaveURL(/\/profil\/bearbeiten$/)
     await expect
       .poll(async () => (await sql<{ genres: string[] }>('select genres from public.profiles where id = $1', [host.id]))[0]!.genres)

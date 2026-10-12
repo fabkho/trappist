@@ -279,12 +279,13 @@ test('Profil-Auswahl: a new genre reaches Profil bearbeiten; removing a used one
   const context = await browser.newContext({ ...test.info().project.use })
   const monaPage = await context.newPage()
   await signInWithSession(monaPage, mona)
-  await monaPage.goto('/profil/bearbeiten/weekends-genre')
-  const chip = monaPage.getByTestId(`wizardWeekends.genre.${added!.key}`)
+  await monaPage.goto('/profil/bearbeiten')
+  await monaPage.getByTestId('profileEdit.genres').click()
+  const chip = monaPage.getByTestId(`profileEdit.sheet.genres.${added!.key}`)
   await expect(chip).toHaveText(label)
   await chip.click()
-  await monaPage.getByTestId('wizard.next').click()
-  await expect(monaPage).toHaveURL(/\/profil\/bearbeiten$/)
+  await monaPage.getByTestId('profileEdit.sheet.action').click()
+  await expect(monaPage.getByTestId('profileEdit.sheet')).toBeHidden()
   await expect.poll(async () => (await sql<{ genres: string[] }>('select genres from public.profiles where id = $1', [mona.id]))[0]!.genres)
     .toContain(added!.key)
 
@@ -300,7 +301,8 @@ test('Profil-Auswahl: a new genre reaches Profil bearbeiten; removing a used one
   await expect(ninaPage.getByTestId('options.retired').filter({ hasText: label })).toContainText('1 Mitglied')
 
   // Mona keeps it, chosen, on her form (it stands after the offered ones).
-  await monaPage.goto('/profil/bearbeiten/weekends-genre')
+  await monaPage.goto('/profil/bearbeiten')
+  await monaPage.getByTestId('profileEdit.genres').click()
   await expect(chip).toHaveAttribute('aria-pressed', 'true')
   await context.close()
 

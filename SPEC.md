@@ -80,7 +80,8 @@ for Android. Rules in `ios/AGENTS.md`.
 |---|---|---|---|
 | 0 | Photo | Image upload (crop to square, resized ≤1024px) or generated fallback avatar (initials + color) | no |
 | 1 | Name | text, 2–40 chars | yes |
-| 2 | Date of birth | full date; 18–99 years old on the day it is written. Members see only the exact age, never the date; the Orga sees birthdays | yes |
+| 2 | Date of birth | full date; 18–99 years old on the day it is written. Members see her exact age and her birthday's day and month, never the year; the Orga sees the whole date | yes |
+| 2a | Beruf | optional text ≤60 chars, shown under her name | no |
 | 3 | Weekends | read-only: from her invite code(s) and the Orga; she never picks or removes one. Another weekend's code is redeemed in Profil bearbeiten ("Einladungscode einlösen") | no (someone who joined with an Orga code has none until a code or the Orga adds one); the host is at every weekend |
 | 4 | Location | city search → pick one result; stored as city name + lat/lng | yes |
 | 5 | Favorite genres | multi-select from the Orga's list (4.6, Profil-Auswahl), 1 to 3 (+ "other" with free text) | yes (≥1) |
@@ -88,7 +89,7 @@ for Android. Rules in `ios/AGENTS.md`.
 | 7 | Nicht meins: books I couldn't stand | 0 to 10 × title, same search | no |
 | 8 | Short bio | text ≤300 chars | no |
 | 9 | Phone number | stored privately, only shared via explicit action (see 4.4) | no |
-| 10 | „Mehr über dich" (wizard's last step, also in Profil bearbeiten) | Top 3 Serien & Filme (≤3 titles) · SuB-Leichen (≤10 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Instagram handle and Goodreads/READO name or profile link (only connected members see these two) | no, every one |
+| 10 | „Mehr über dich" (wizard's last step; in Profil bearbeiten its fields are rows of their own) | Top 3 Serien & Filme (≤3 titles) · SuB-Leichen (≤10 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Externe Links: Goodreads (the link to her profile), READO, StoryGraph, Instagram, TikTok (a name each; only connected members see them) | no, every one |
 
 - **Weekends come from invite codes.** The wizard's step "Volumes und Genres" (members say Volume for a weekend) shows hers as rows
   ("Über deinen Einladungscode"), or one calm line when she has none; the host's line is unchanged.
@@ -103,6 +104,14 @@ for Android. Rules in `ios/AGENTS.md`.
 - **Beruf and birthday (r4-profile-fields).** `profiles.job` is an optional free text of at most 60 characters,
   visible to members. Members also see her birthday's **day and month** (`member_profile().birthday`, `MM-DD`);
   the year of birth stays hers (`own_birth_date()`) and the Orga's (`admin_member()`).
+- **Profil bearbeiten is one page of settings rows** (the owner, r4-profile-mocks; Libellus' Profile → Account): a
+  hero (her face, name, Beruf), then groups Über dich · Lesen · Bücher · Mehr über dich · Externe Links, every field
+  its own row (icon, label, value, chevron). A row opens one sheet with just that field; „Sichern“ checks it on the
+  device, puts the write on the save queue and closes at once; Cancel discards. Geburtstag (the native date picker
+  over the row) and Lesesprache (a small segmented control) change in their row and save on change. A refusal from
+  the database comes back as a sentence under that row's group with a link that reopens its sheet. An empty platform's
+  sheet offers the names she gave on another platform as chips („@name übernehmen“); nothing is filled in by itself.
+  `/profil/bearbeiten/<section>` is gone (old addresses lead to the page, `?feld=<row>` opens a row's sheet).
 - **No live GPS.** Location is a city picked once; no background tracking.
 - Map pin is **jittered ±~2 km** around the city center so home addresses are never inferable.
 
@@ -554,7 +563,8 @@ Decided for M5 (#23–#26; the owner's decisions, and the worker's where marked)
 
 - **Full date of birth, required, never shown.** Members see the exact age only; the Orga sees
   birthdays (to congratulate). A 29 February birthday is on the 28th in a common year, for the list
-  and for the age alike (worker).
+  and for the age alike (worker). The age is counted on the German day (Europe/Berlin), in the database and in the
+  app alike (`berlinDay()`), so her own profile and the sheet agree at every hour of her birthday.
 - **A host, separate from admin.** At most one, an admin, set server-side only; a public label for
   members. Only she writes to a member without a connection; the conversation then follows the usual
   rules, the member may answer or block her. It stays when the role moves on (worker).

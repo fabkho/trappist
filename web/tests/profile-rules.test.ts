@@ -4,6 +4,7 @@ import { shell } from '@/copy/shell'
 import { initialsAvatar } from '@/data/initialsAvatar'
 import {
   ageFrom,
+  berlinDay,
   birthDateInRange,
   birthDateRange,
   birthdayIn,
@@ -117,30 +118,54 @@ describe('weekends are not hers to fill', () => {
 })
 
 describe('age', () => {
+  // Instants, not local times: the day is the German one (Europe/Berlin), whatever zone the runner is in.
   it('is exact (spec 9): completed years, turning on her birthday', () => {
-    expect(ageFrom('1990-06-15', new Date('2026-06-14T12:00:00'))).toBe(35)
-    expect(ageFrom('1990-06-15', new Date('2026-06-15T12:00:00'))).toBe(36)
-    expect(ageFrom('1990-06-15', new Date('2026-12-31T12:00:00'))).toBe(36)
+    expect(ageFrom('1990-06-15', new Date('2026-06-14T12:00:00Z'))).toBe(35)
+    expect(ageFrom('1990-06-15', new Date('2026-06-15T12:00:00Z'))).toBe(36)
+    expect(ageFrom('1990-06-15', new Date('2026-12-31T12:00:00Z'))).toBe(36)
   })
 
   it('counts a 29 February birthday on the 28th in a common year, like the database', () => {
     expect(birthdayIn('2000-02-29', 2027)).toBe('2027-02-28')
     expect(birthdayIn('2000-02-29', 2028)).toBe('2028-02-29')
-    expect(ageFrom('2000-02-29', new Date('2027-02-27T12:00:00'))).toBe(26)
-    expect(ageFrom('2000-02-29', new Date('2027-02-28T12:00:00'))).toBe(27)
-    expect(ageFrom('2000-02-29', new Date('2028-02-28T12:00:00'))).toBe(27)
-    expect(ageFrom('2000-02-29', new Date('2028-02-29T12:00:00'))).toBe(28)
+    expect(ageFrom('2000-02-29', new Date('2027-02-27T12:00:00Z'))).toBe(26)
+    expect(ageFrom('2000-02-29', new Date('2027-02-28T12:00:00Z'))).toBe(27)
+    expect(ageFrom('2000-02-29', new Date('2028-02-28T12:00:00Z'))).toBe(27)
+    expect(ageFrom('2000-02-29', new Date('2028-02-29T12:00:00Z'))).toBe(28)
   })
 
   it('offers the dates the database accepts: 18 to 99 years old today', () => {
-    const today = new Date('2026-06-01T12:00:00')
+    const today = new Date('2026-06-01T12:00:00Z')
     expect(birthDateRange(today)).toEqual({ earliest: '1926-06-02', latest: '2008-06-01' })
     expect(birthDateInRange('2008-06-01', today)).toBe(true)
     expect(birthDateInRange('2008-06-02', today)).toBe(false)
     expect(birthDateInRange('1926-06-02', today)).toBe(true)
     expect(birthDateInRange('1926-06-01', today)).toBe(false)
     expect(birthDateInRange('1990-02-30', today)).toBe(false)
-    expect(birthDateRange(new Date('2028-02-29T12:00:00'))).toEqual({ earliest: '1928-03-01', latest: '2010-02-28' })
+    expect(birthDateRange(new Date('2028-02-29T12:00:00Z'))).toEqual({ earliest: '1928-03-01', latest: '2010-02-28' })
+  })
+})
+
+describe('the German day', () => {
+  it('is the calendar day in Europe/Berlin, CEST and CET alike', () => {
+    expect(berlinDay(new Date('2026-06-14T21:59:59Z'))).toBe('2026-06-14') // 23:59:59 CEST
+    expect(berlinDay(new Date('2026-06-14T22:00:00Z'))).toBe('2026-06-15') // 00:00 CEST
+    expect(berlinDay(new Date('2027-01-14T22:59:59Z'))).toBe('2027-01-14') // 23:59:59 CET
+    expect(berlinDay(new Date('2027-01-14T23:00:00Z'))).toBe('2027-01-15') // 00:00 CET
+  })
+
+  it('turns her age over at midnight in Germany, not on the device', () => {
+    // Born 15 June: 23:59:59 on the 14th in Berlin, the birthday has not begun.
+    expect(ageFrom('1990-06-15', new Date('2026-06-14T21:59:59Z'))).toBe(35)
+    // 00:00 on the 15th in Berlin: she is 36 from here on.
+    expect(ageFrom('1990-06-15', new Date('2026-06-14T22:00:00Z'))).toBe(36)
+    // Los Angeles still says the 14th at this instant (19:00); the sheet and her profile say 36.
+    expect(ageFrom('1990-06-15', new Date('2026-06-15T02:00:00Z'))).toBe(36)
+  })
+
+  it('moves the range she may enter at the German midnight', () => {
+    expect(birthDateRange(new Date('2026-06-01T21:59:59Z')).latest).toBe('2008-06-01')
+    expect(birthDateRange(new Date('2026-06-01T22:00:00Z')).latest).toBe('2008-06-02')
   })
 })
 

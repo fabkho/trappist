@@ -194,7 +194,7 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
     >
       <NuxtLink
         v-if="own && addTop === 'link' && top.length < BOOKS_MAX"
-        to="/profil/bearbeiten/top"
+        to="/profil/bearbeiten?feld=top"
         class="flex aspect-2/3 w-(--size-cover-lg) shrink-0 self-start items-center justify-center rounded-cover border border-dashed border-hairline-strong text-ink-faint"
         :aria-label="shell.profile.books.addTop"
         data-testid="profile.addTop"

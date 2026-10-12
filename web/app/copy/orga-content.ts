@@ -39,7 +39,7 @@ export const orgaContent = {
     monthEmpty: 'In diesem Monat hat niemand Geburtstag.',
     weekdays: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
     weekdaysLong: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],
-    privacy: 'Nur die Orga sieht die Geburtstage. Die anderen sehen nur das Alter.',
+    privacy: 'Das Jahr sieht nur die Orga. Die anderen sehen Alter, Tag und Monat.',
     hostOnly: 'Gratulieren kann nur die Gastgeberin: sie schreibt aus ihrem eigenen Namen.',
   },
 

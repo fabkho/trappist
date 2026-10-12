@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { done, failed, loaded, refusedWith, type Done, type Loaded } from './result'
-import { avatarPath, translateProfileError } from './profile'
+import { avatarPath, berlinDay, translateProfileError } from './profile'
 
 // -------------------------------------------------------------------- types
 
@@ -122,13 +122,7 @@ export const ACCOUNT_ERROR_KEYS = RULES.map((r) => r.match)
 
 /** The export's file name for a day: `bookretreats-daten-2026-12-01.json`, the date in Germany. */
 export function exportFilename(at: Date = new Date()): string {
-  // en-CA writes dates as YYYY-MM-DD.
-  const day = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Berlin',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(at)
+  const day = berlinDay(at)
   return `bookretreats-daten-${day}.json`
 }
 

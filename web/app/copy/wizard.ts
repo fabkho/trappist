@@ -1,5 +1,4 @@
 import type { MissingField, PassableStep } from '~/data/profile'
-import { volumeLabel } from './volumes'
 
 /**
  * Every sentence of the profile wizard and its edit mode, German and "du"
@@ -66,7 +65,7 @@ export const wizardCopy = {
     birthDateShape: 'Bitte gib dein Geburtsdatum vollständig an.',
     age: (age: number) => `Damit bist du ${age}.`,
     /** Under the field, always: who sees what of it (SPEC.md §4.2, field 2). */
-    birthDateNote: 'Nur die Orga sieht dein Datum, die anderen sehen dein Alter.',
+    birthDateNote: 'Die anderen sehen dein Alter und deinen Geburtstag, das Jahr nur die Orga.',
     cityLabel: 'Wohnort',
     cityPlaceholder: 'Stadt oder Ort suchen',
     cityMissing: 'Bitte wähle deinen Ort aus der Liste.',
@@ -198,41 +197,5 @@ export const wizardCopy = {
     seen: 'So sehen dich die anderen.',
     lead: 'Die Karte ist jetzt für dich offen. Du siehst, wer sonst bei deinen Volumes dabei war, und kannst die Ersten anschreiben.',
     toMap: 'Zur Karte',
-  },
-
-  edit: {
-    title: 'Profil bearbeiten',
-    toProfile: 'Zurück zum Profil',
-    sections: {
-      photo: 'Foto',
-      about: 'Über dich',
-      'weekends-genre': 'Volumes & Genres',
-      top: 'Lieblingsbücher',
-      hate: 'Nicht meins',
-      more: 'Mehr über dich',
-    } satisfies Record<Exclude<PassableStep, 'bio'>, string>,
-    /** „Über dich“ here holds the wizard's „Über mich“ too: her words under name, birthday and city. */
-    aboutLead: 'Wie du heißt, wann du geboren bist, wo du wohnst, und ein paar Sätze, die die anderen über dich lesen.',
-    empty: 'Noch leer',
-    photoSet: 'Foto gesetzt',
-    photoNone: 'Noch kein Foto, deine Initialen stehen für dich',
-    weekends: (count: number) => (count === 1 ? '1 Volume' : `${count} Volumes`),
-    /** The host's summary line: she is at all of them. */
-    weekendsHost: 'Alle Volumes',
-    /** None yet. */
-    weekendsNone: 'Noch kein Volume',
-    back: 'Zurück',
-  },
-
-  /** "Einladungscode einlösen" in Profil bearbeiten: another Volume's code adds that Volume. */
-  redeem: {
-    title: 'Deine Volumes',
-    none: 'Noch kein Volume. Mit dem Code deines Volumes kommt es dazu.',
-    label: 'Einladungscode einlösen',
-    hint: 'Warst du noch bei einem anderen Volume? Mit seinem Code kommt es dazu.',
-    placeholder: 'z. B. STILLE26',
-    submit: 'Einlösen',
-    missing: 'Bitte gib einen Einladungscode ein.',
-    added: (volume: number) => `„${volumeLabel(volume)}“ gehört jetzt zu deinem Profil.`,
   },
 }

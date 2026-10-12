@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createProfile, resumeStep, stepIsFilled, type Genre, type Profile } from '@/data/profile'
 import { completeMember, FREIBURG, signUpMember, type Member } from './support/member'
@@ -18,6 +19,16 @@ const thisYear = new Date().getFullYear()
 /** A date of birth that makes her 34 today: 1 January has always passed. */
 /** The three Lieblingsbücher a profile needs. */
 const EMMA3 = [{ title: 'Emma', author: null }, { title: 'Persuasion', author: null }, { title: 'Mansfield Park', author: null }]
+/**
+ * The two series/film titles of the „Mehr über dich" fixture, tagged per run as
+ * `matching.test.ts` tags its books. `public.screen_posters` holds one row per title
+ * for everybody on the stack: a member who names „Testfilm Zwei (2001)" is answered
+ * with the poster another run looked up for it, and this file's `screenCovers: [null,
+ * null]` then reads a foreign row. A tag per run is a title nobody else has.
+ */
+const run = randomUUID().slice(0, 8)
+const SERIES = `Testserie Eins ${run}`
+const FILM = `Testfilm Zwei (2001) ${run}`
 const born34 = `${thisYear - 34}-01-01`
 
 async function own(profile: Profile) {
@@ -512,7 +523,7 @@ describe('Mehr über dich', () => {
 
   it('saves the whole step and reads every field back', async () => {
     const saved = await profile.saveMore({
-      screens: ['Testserie Eins', 'Testfilm Zwei (2001)'],
+      screens: [SERIES, FILM],
       subBooks: [{ title: 'Krieg und Frieden', author: 'Leo Tolstoi' }, { title: 'Ulysses', author: '' }],
       readingLanguage: 'mixed',
       drinks: ['matcha', 'andere'],
@@ -537,7 +548,7 @@ describe('Mehr über dich', () => {
     })
     const p = await own(profile)
     expect(p.more).toEqual({
-      screens: ['Testserie Eins', 'Testfilm Zwei (2001)'],
+      screens: [SERIES, FILM],
       screenCovers: [null, null],
       subBooks: [
         { title: 'Krieg und Frieden', author: 'Leo Tolstoi', cover: null },
@@ -574,7 +585,7 @@ describe('Mehr über dich', () => {
     )
     expect(
       await profile.saveMore({ ...NO_MORE, ...NO_HANDLES, subBooks: [], instagram: 'lena', goodreads: 'x'.repeat(41) }),
-    ).toMatchObject({ error: 'Dein Goodreads- oder READO-Name darf höchstens 40 Zeichen lang sein.', field: 'goodreads' })
+    ).toMatchObject({ error: 'Dein Goodreads-Eintrag darf höchstens 40 Zeichen lang sein.', field: 'goodreads' })
     expect((await profile.setHandles({ ...NO_HANDLES, goodreads: 'https://example.com/lena' })).error).toBe(
       'Das ist kein Link zu Goodreads. Trag den Link zu deinem Profil dort ein.',
     )

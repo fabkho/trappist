@@ -242,6 +242,14 @@ the titles below), **Lieblingsgenres** (up to three, a ✦ list) and **Nicht mei
 quotation mark). "Mein Profil" adds the head with the avatar and "Bearbeiten", and the
 Einstellungen row below. The sheet adds the grabber, the ⋯ menu and the pinned action area.
 
+**Profil bearbeiten — settings rows.** One page the way Libellus' Profile ends in its Account: the hero
+(her face in a ring, name, Beruf, a mono eyebrow), then groups (Über dich · Lesen · Bücher · Mehr über dich ·
+Externe Links), each an eyebrow over an inset `UiRowGroup` with a footnote where it says who sees what. Every field
+is its own `UiRow` (icon · label · value · chevron; books and posters as `xs` covers with a count); no subpage per
+row. A row opens one `UiSheet` with just that field and the action „Sichern“ at the top right (Libellus' Name and
+Book links sheets); what fits in the row changes there (`UiDateRow`, compact `UiSegmented`). A refused write
+stands as a sentence under its group with a link back into the sheet. The edit page has no tab bar and no preview.
+
 **Connect actions** live in the **pinned bottom area of the profile sheet**, unboxed: `Verbinden`
 (primary) → `Angefragt` (secondary, with the hint sentence, tap to withdraw via a confirm) →
 `Annehmen` / `Ablehnen` → `Nachricht`. `Verbinden`, `Angefragt` and `Nachricht` are one pill whose
@@ -291,5 +299,6 @@ the safe area. Place names never lie under a face or under the chips: they are l
   No callout bar. No dashed borders.
 - No more than one accent on a screen; no coloured avatar rings except the own-marker ring.
 - No hex values, no arbitrary pixels, no `cubic-bezier()`, no millisecond in a component.
-- No styling per theme in a component. No dark mode (there are two light rooms).
+- No styling per theme in a component. No dark mode in the app (there are two light rooms); the sign-in mail
+  has a dark room of its own for mail clients (README, "Sign-in mail").
 - No illustrations with people; use faces from the community instead.

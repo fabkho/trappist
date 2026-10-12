@@ -6,11 +6,10 @@ import { booksFrom, moreShown, type BookRow, type DraftStep, type DraftValues } 
 import { ageFrom, birthDateInRange, type Book, type PassableStep } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
 import { useWizardStore } from '~/stores/wizard'
-import { LIVE_FORM, type WizardMode } from '~/composables/useWizardStep'
+import type { WizardMode } from '~/composables/useWizardStep'
 
 /**
- * The top of every wizard step (the owner's direction B of docs/design-sketches/assistent) and of
- * every section of Profil bearbeiten (the owner's A of docs/design-sketches/bearbeiten):
+ * The top of every wizard step (the owner's direction B of docs/design-sketches/assistent):
  * her profile as the others will see it, growing while she answers. It is drawn from her
  * draft with the stored profile under it, so what she types stands here at once, and from the
  * profile's own parts (ProfileBody), so it looks exactly like Mein Profil and the member sheet.
@@ -29,12 +28,9 @@ const profileStore = useProfileStore()
 const wizard = useWizardStore()
 const p = computed(() => profileStore.profile)
 
-// What each part shows: in the wizard her draft over the stored profile (the forms write the
-// draft); in Profil bearbeiten the section's form as she types (LIVE_FORM, provided by the page),
-// the rest as stored.
-const live = inject(LIVE_FORM, null)
+// What each part shows: her draft over the stored profile (the forms write the draft).
 function values<S extends DraftStep>(step: S): DraftValues[S] {
-  return (live?.[step] as DraftValues[S] | undefined) ?? wizard.formValues(step, props.mode)
+  return wizard.formValues(step, props.mode)
 }
 const about = computed(() => values('about'))
 const genresForm = computed(() => values('weekends-genre'))

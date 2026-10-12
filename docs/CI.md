@@ -62,7 +62,8 @@ workflow's own token starts no workflow anyway. That is why the user flows run i
   cold and uploaded 90 MB nobody reused. After this pull request is merged, run `gh workflow run CI --ref main`
   once (or wait for the next lockfile change) to fill it.
 - **`tokens`** (`tokens.yml`) holds the checks that take seconds: the hosted sign-in mail is the local one
-  (`cmp`), and the design tokens are generated, not hand-edited (`design/build.mjs --check`).
+  (`cmp`), the design tokens are generated, not hand-edited (`design/build.mjs --check`), and the sign-in mail is
+  generated from them too (`design/emails.mjs --check`: both copies, the text contrast, the size).
 - **`release-please`**, **`flows`** and **`deploy`** (`release.yml`): README, "Releases". release-please is its
   own small job with write access and nothing else; `flows` runs the 47 user flows before anything goes
   out (below); `deploy` reads the `production` environment's secrets.
