@@ -547,6 +547,13 @@ describe('Mehr über dich', () => {
       pets: ['cat', 'rabbit'],
       subRange: '50_100',
       subCount: 87,
+      // Auto-Buy-Autor:innen: one picked in the search (her Open Library key and top work), one typed as it is,
+      // one place left empty (the blanks are left out when the list is saved).
+      autobuyAuthors: [
+        { name: 'Rebecca Yarros', olKey: 'OL7825177A', topWork: 'Iron Flame' },
+        { name: 'Lotta Petersen' },
+        { name: '', olKey: null, topWork: null },
+      ],
       instagram: 'https://www.instagram.com/Lena.Liest/',
       goodreads: 'Lena M.',
       reado: 'https://reado.app/de/profile/Lena_Liest',
@@ -580,6 +587,10 @@ describe('Mehr über dich', () => {
       pets: ['cat', 'rabbit'],
       subRange: '50_100',
       subCount: 87,
+      autobuyAuthors: [
+        { name: 'Rebecca Yarros', olKey: 'OL7825177A', topWork: 'Iron Flame' },
+        { name: 'Lotta Petersen', olKey: null, topWork: null },
+      ],
     })
     // Each handle as its platform has it: no URL, no @, lower case (READO as typed).
     expect(p.handles).toEqual({
@@ -620,6 +631,15 @@ describe('Mehr über dich', () => {
     })
     expect(await profile.setMore({ ...NO_MORE, subRange: 'lt20', subCount: 10000 })).toMatchObject({ field: 'subCount' })
     expect((await profile.setMore({ ...NO_MORE, readingFormats: ['print', 'print'] })).field).toBe('readingFormats')
+    // Auto-Buy-Autor:innen: at most ten, and none twice (the same name in another word order is the same author).
+    expect(await profile.setMore({ ...NO_MORE, autobuyAuthors: [{ name: 'Colleen Hoover' }, { name: 'Hoover, Colleen' }] })).toEqual({
+      error: 'Jede Autorin und jeden Autor kannst du nur einmal wählen.',
+      field: 'autobuyAuthors',
+    })
+    expect(
+      await profile.setMore({ ...NO_MORE, autobuyAuthors: Array.from({ length: 11 }, (_, n) => ({ name: `Autor ${n}` })) }),
+    ).toEqual({ error: 'Höchstens zehn Autor:innen.', field: 'autobuyAuthors' })
+    expect((await profile.setMore({ ...NO_MORE, autobuyAuthors: [{ name: 'x'.repeat(121) }] })).field).toBe('autobuyAuthors')
     expect((await profile.setHandles({ ...NO_HANDLES, instagram: 'lena liest' })).error).toBe(
       'Das ist kein Instagram-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen.',
     )
