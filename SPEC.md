@@ -90,7 +90,7 @@ for Android. Rules in `ios/AGENTS.md`.
 | 9 | Phone number | stored privately, only shared via explicit action (see 4.4) | no |
 | 10 | „Mehr über dich" (wizard's last step, also in Profil bearbeiten) | Top 3 Serien & Filme (≤3 titles) · SuB-Leichen (≤10 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Instagram handle and Goodreads/READO name or profile link (only connected members see these two) | no, every one |
 
-- **Weekends come from invite codes.** The wizard's step "Wochenenden und Genres" shows hers as chips
+- **Weekends come from invite codes.** The wizard's step "Volumes und Genres" (members say Volume for a weekend) shows hers as rows
   ("Über deinen Einladungscode"), or one calm line when she has none; the host's line is unchanged.
   "Einladungscode einlösen" (Profil bearbeiten) adds another weekend's code: one use of the code, like
   a signup; refused when the code is unknown, revoked, expired, used up, has no weekend, or the weekend
@@ -111,7 +111,7 @@ for Android. Rules in `ios/AGENTS.md`.
 - Clustering when markers overlap (MapLibre cluster layer).
 - Filter chip: "All" / by weekend. The host appears under every weekend.
 - Tap avatar → bottom sheet with profile (photo, name, age, city, weekends, genre, top/hate books, bio). For the
-  host, one line ("Bei allen Wochenenden dabei, als Gastgeberin") stands instead of her weekends.
+  host, one line ("Bei allen Volumes dabei, als Gastgeberin") stands instead of her Volumes. **Members call a weekend a "Volume"** (a number, "Volume 3") and never see its title; the Orga's screens say "Wochenenden" and show "Vol. 3" before each title.
 - Primary button: **Connect** (states: Connect / Requested / Connected → "Message").
 - Own avatar highlighted; tapping it opens Profile tab.
 - Empty state when <2 members.
@@ -207,7 +207,7 @@ profiles        id (=auth.users.id), name (2–40), birth_date (18–99 today; n
                 created_at, updated_at
 books           id, profile_id, kind ('top'|'hate'), position 1..3, title (1–120),
                 author (≤80), created_at, updated_at   -- unique(profile, kind, position)
-weekends        id, title, starts_on, ends_on, location, is_active
+weekends        id, title, starts_on, ends_on, location, is_active, volume   -- volume: the number members know it by ("Volume 3"), unique, by starts_on at first
 profile_weekends profile_id, weekend_id   -- written by signup (the code's weekend), redeem_invite, the Orga
 invite_codes    id, code, label, max_uses, uses, expires_at, created_by, weekend_id (the weekend it gives;
                 null: an Orga code), revoked_at, revoked_by
@@ -261,7 +261,7 @@ Row-Level Security (all tables):
   `visible_between` alone and ignores the flag (below).
 - The map and the profile sheet read through `map_members()` (every member she may see, herself as
   `is_me`: name, age, city, jittered pin, photo, weekend ids) and `member_profile(id)` (what the
-  sheet shows: name, age, city, photo, weekend titles, genres, top/hate books, bio). Both apply
+  sheet shows: name, age, city, photo, weekend volumes (numbers; titles stay with the Orga), genres, top/hate books, bio). Both apply
   `member_visible` themselves, so an admin's map is a member's map; never an `accounts` field.
 - `connections` are written only through `request_connection(addressee)`, `respond_connection(id,
   accept)` and `withdraw_connection(id)`, and read through `connection_state(other)` → `none |
@@ -435,7 +435,7 @@ Row-Level Security (all tables):
 - **Orga functions** (M5), security definer, `admin_only` for anyone but an admin who is not banned,
   none needing her profile, every change logged to `admin_log`: `my_role()` (anyone: is_admin,
   is_host), `admin_overview()`, `admin_birthdays(from, to)` (year wrap, 29 February), `admin_weekends()`,
-  `admin_save_weekend(id, title, starts_on, ends_on, location, is_active)`, `admin_weekend_attendees(id)`,
+  `admin_save_weekend(id, title, starts_on, ends_on, location, is_active, volume)`, `admin_weekend_attendees(id)`,
   `admin_invites()`, `admin_create_invite(label, max_uses, expires_at, weekend_id, code)`,
   `admin_invite(id)` (who joined, who redeemed), `admin_revoke_invite(id)`, `admin_members(search, filter)`,
   `admin_member(id)` (with her weekends), `admin_add_member_weekend(member, weekend)`,

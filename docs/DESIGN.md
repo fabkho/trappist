@@ -236,7 +236,7 @@ The kit is the layer's; read its README for props. How Bookretreats uses it:
 ## 7. Profile and Friends
 
 **Profile — "Kacheln".** "Mein Profil" and the profile sheet draw the **same body** out of one
-component (`ProfileBody`); only the frame differs. In order: **Wochenenden** (the count at the right,
+component (`ProfileBody`); only the frame differs. In order (older sketch: today's profile is a head, a facts sheet with the Volumes, an "Online" row group with one ↗ row per link, then the books): **Wochenenden** (the count at the right,
 the titles below), **Lieblingsgenres** (up to three, a ✦ list) and **Nicht meins** side by side,
 **Top 3** (a ✦ list of "Titel — Autorin"), **Über mich** (her own words in the serif, with the
 quotation mark). "Mein Profil" adds the head with the avatar and "Bearbeiten", and the
@@ -271,7 +271,7 @@ the safe area. Place names never lie under a face or under the chips: they are l
 - Warm, short, no exclamation marks, no emoji in system copy. Sentences, not fragments, for empty
   states and errors.
 - Verbs on buttons: "Verbinden", "Annehmen", "Ablehnen", "Nachricht", "Nummer teilen", "Speichern".
-- Never "User"; say "Mitglied". Never "Match". Weekends are "Wochenenden". The organizer is
+- Never "User"; say "Mitglied". Never "Match". Weekends are "Volumes" to members (a number, "Volume 3": never the title) and "Wochenenden" on the Orga's screens, which show "Vol. 3" before each title (docs/parity.md, "Volumes"). The organizer is
   referred to by name (configurable), not "Admin". The tab is "Friends" (English on purpose).
 - Errors say what happened and what to do: "Keine Verbindung. Wir versuchen es gleich noch einmal."
 
