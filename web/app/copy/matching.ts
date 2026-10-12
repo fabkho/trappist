@@ -39,6 +39,16 @@ export function andList(items: readonly string[]): string {
   return `${items.slice(0, -1).join(', ')} und ${items.at(-1)}`
 }
 
+/**
+ * The shared genres in a sentence: any member may list as many as she likes (no maximum), so more than
+ * three shared ones say the first three and „und mehr“ instead of a line that never ends.
+ */
+const MOST_GENRES_SAID = 3
+export function sharedGenres(names: readonly string[]): string {
+  if (names.length <= MOST_GENRES_SAID) return andList(names)
+  return `${names.slice(0, MOST_GENRES_SAID).join(', ')} und mehr`
+}
+
 /** The Volumes after „Ihr wart beide …“: „bei Volume 3“, „bei Volume 1 und Volume 3“. */
 const atVolumes = (volumes: readonly number[]) => `bei ${andList(volumes.map(volumeLabel))}`
 
@@ -54,7 +64,7 @@ const SENTENCES: { [K in ReasonKind]: (reason: Extract<Reason, { kind: K }>) => 
     r.loves === 'her'
       ? `${quote(r.title)} ist eins ihrer Lieblingsbücher und liegt auf deinem SuB`
       : `${quote(r.title)} liegt auf ihrem SuB, und du liebst es`,
-  genre: (r) => `Ihr lest beide gern ${andList(genreNames(r.keys, r.other))}`,
+  genre: (r) => `Ihr lest beide gern ${sharedGenres(genreNames(r.keys, r.other))}`,
   screen: (r) => `Ihr schaut beide gern ${quote(r.title)}`,
   hobby: (r) => `Ihr mögt beide ${andList(hobbyNames({ hobbies: r.keys, hobbyOther: r.other }))}`,
   language: (r) =>
@@ -125,7 +135,7 @@ const ABOUT_HER: { [K in ReasonKind]: (reason: Extract<Reason, { kind: K }>) => 
   near: (r) => `wohnt nur etwa ${r.km} km entfernt`,
   sub_love: (r) =>
     r.loves === 'her' ? `liebt ${quote(r.title)} von deinem SuB` : `hat ${quote(r.title)} auf dem SuB, du liebst es`,
-  genre: (r) => `liest auch gern ${andList(genreNames(r.keys, r.other))}`,
+  genre: (r) => `liest auch gern ${sharedGenres(genreNames(r.keys, r.other))}`,
   screen: (r) => `schaut auch gern ${quote(r.title)}`,
   hobby: (r) => `mag auch ${andList(hobbyNames({ hobbies: r.keys, hobbyOther: r.other }))}`,
   language: (r) => (r.language === 'en' ? 'liest auch am liebsten auf Englisch' : 'liest auch mal Deutsch, mal Englisch'),

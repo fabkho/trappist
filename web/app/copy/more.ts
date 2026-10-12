@@ -26,7 +26,7 @@ export function hobbyNames(m: Pick<MoreAboutMe, 'hobbies' | 'hobbyOther'>): stri
 export const moreCopy = {
   /** Section labels, in the form and on the profile. */
   screens: 'Lieblings-Serien & Filme',
-  screensHint: 'Such sie bei TMDB heraus: drei bis zehn, oder lass das Feld leer.',
+  screensHint: 'Such sie bei TMDB heraus, bis zu zehn passen hinein.',
   sub: 'SuB-Leichen',
   subHint: 'Bücher, die zu lange ungelesen rumliegen.',
   readingLanguage: 'Lesesprache',

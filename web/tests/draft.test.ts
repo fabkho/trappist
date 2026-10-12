@@ -167,9 +167,9 @@ describe('the rules checked before sending', () => {
 
   it('checks genres and her own word for Andere', () => {
     expect(checkGenres(['klassiker', 'lyrik'], null)).toEqual({})
-    expect(checkGenres(['klassiker', 'lyrik', 'romance', 'sachbuch'], null)).toEqual({
-      genres: 'Bitte wähle ein bis drei Genres aus.',
-    })
+    // No maximum: every genre of the list may be ticked.
+    expect(checkGenres(['klassiker', 'lyrik', 'romance', 'sachbuch', 'fantasy-sf', 'krimi-thriller'], null)).toEqual({})
+    expect(checkGenres([], null)).toEqual({})
     expect(checkGenres(['lyrik', 'lyrik'], null)).toEqual({
       genres: 'Jedes Genre kannst du nur einmal wählen.',
     })

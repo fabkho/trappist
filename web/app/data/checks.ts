@@ -6,7 +6,6 @@ import {
   birthDateInRange,
   explainProfileError,
   GENRE_OTHER_MAX,
-  GENRES_MAX,
   NAME_MAX,
   NAME_MIN,
   type BookInput,
@@ -26,7 +25,6 @@ import {
   parseEmojis,
   SCREEN_TITLE_MAX,
   SCREENS_MAX,
-  SCREENS_MIN,
 } from './more'
 
 /**
@@ -67,8 +65,6 @@ export function checkGenres(genres: readonly string[], other: string | null): Pr
   // Whether a key is offered is the database's to say: the Orga's lists may have changed since.
   if (new Set(genres).size !== genres.length) {
     problems.genres = sentence('profiles_genres_distinct')
-  } else if (genres.length > GENRES_MAX) {
-    problems.genres = sentence('profiles_genres_count')
   }
   if ((genres as readonly Genre[]).includes('andere')) {
     const own = other?.trim() ?? ''
@@ -96,13 +92,10 @@ export function checkBio(bio: string | null): Problems {
 }
 
 /**
- * Her Serien & Filme: none, or three to ten, each title at most 120 characters, none twice (the same TMDB
- * entry, or the same title). The minimum of three is asked only where she edits the list itself: pass `kept`,
- * the list she has stored, then one or two titles that are exactly those stay allowed (a list kept from before;
- * the database says the same). Without it (`checkMore`, which every sheet of „Mehr über dich“ runs) only the
- * rules that hold whatever she edits are checked, so editing something else is never refused for the list.
+ * Her Serien & Filme: none to ten (no minimum), each title at most 120 characters, none twice (the same TMDB
+ * entry, or the same title). The database says the same.
  */
-export function checkScreens(rows: readonly ScreenRow[], kept?: readonly { title: string }[]): Problems {
+export function checkScreens(rows: readonly ScreenRow[]): Problems {
   const filled = rows.filter((r) => r.title.trim() !== '')
   const key = (r: ScreenRow) => (r.tmdbId ? `${r.kind}:${r.tmdbId}` : '')
   const titles = filled.map((r) => r.title.trim().toLowerCase())
@@ -110,8 +103,6 @@ export function checkScreens(rows: readonly ScreenRow[], kept?: readonly { title
   if (filled.length > SCREENS_MAX) return { screens: sentence('screens_too_many') }
   if (filled.some((r) => r.title.trim().length > SCREEN_TITLE_MAX)) return { screens: sentence('screens_title_len') }
   if (new Set(titles).size !== titles.length || new Set(keys).size !== keys.length) return { screens: sentence('screens_duplicate') }
-  const same = !!kept && filled.length === kept.length && filled.every((r, i) => r.title.trim() === kept[i]!.title)
-  if (kept && filled.length > 0 && filled.length < SCREENS_MIN && !same) return { screens: sentence('screens_min_three') }
   return {}
 }
 

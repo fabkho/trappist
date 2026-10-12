@@ -208,7 +208,7 @@ describe('the profile wizard', () => {
     await sql('delete from public.profile_weekends where profile_id = $1 and weekend_id = $2', [ida.id, retired])
   })
 
-  it('stores one to three genres, and her own wording only with "andere"', async () => {
+  it('stores any number of genres, and her own wording only with "andere"', async () => {
     expect(await profile.setGenres(['lyrik'])).toEqual({ error: null, field: null })
     expect(await own(profile)).toMatchObject({ genres: ['lyrik'], genreOther: null })
 
@@ -231,9 +231,12 @@ describe('the profile wizard', () => {
     await profile.passStep('weekends-genre')
   })
 
-  it('refuses four, repeats and unknown genres, keeps what was there, and allows none', async () => {
-    const count = { error: 'Bitte wähle ein bis drei Genres aus.', field: 'genres' }
-    expect(await profile.setGenres(['lyrik', 'klassiker', 'romance', 'sachbuch'])).toEqual(count)
+  it('allows every genre at once and none, refuses repeats and unknown genres, and keeps what was there', async () => {
+    // No maximum: ten of the Orga's genres are stored as they come.
+    const many = ['lyrik', 'klassiker', 'romance', 'sachbuch', 'fantasy-sf', 'krimi-thriller', 'young-adult', 'biografie-memoir', 'historischer-roman', 'literarische-fiktion']
+    expect(await profile.setGenres(many)).toEqual({ error: null, field: null })
+    expect((await own(profile)).genres).toEqual(many)
+    await profile.setGenres(['krimi-thriller', 'sachbuch'])
     expect(await profile.setGenres(['lyrik', 'lyrik'])).toEqual({
       error: 'Jedes Genre kannst du nur einmal wählen.',
       field: 'genres',
@@ -590,11 +593,10 @@ describe('Mehr über dich', () => {
       error: 'Bitte schreib dazu, welchen Drink du meinst.',
       field: 'drinkOther',
     })
-    // Serien & Filme: none, or three to ten; one entry or title once.
-    expect(await profile.setMore({ ...NO_MORE, screens: [{ title: 'Eins' }, { title: 'Zwei' }] })).toEqual({
-      error: 'Trag mindestens drei Serien oder Filme ein – oder lass das Feld leer.',
-      field: 'screens',
-    })
+    // Serien & Filme: none to ten (two are fine); one entry or title once.
+    expect((await profile.setMore({ ...NO_MORE, screens: [{ title: 'Eins' }, { title: 'Zwei' }] })).error).toBeNull()
+    expect((await profile.setMore({ ...NO_MORE, screens: [{ title: 'Eins' }] })).error).toBeNull()
+    await profile.setMore(NO_MORE)
     expect(await profile.setMore({ ...NO_MORE, screens: [{ title: 'Eins' }, { title: 'Zwei' }, { title: ' eins' }] })).toEqual({
       error: 'Jede Serie und jeden Film kannst du nur einmal wählen.',
       field: 'screens',

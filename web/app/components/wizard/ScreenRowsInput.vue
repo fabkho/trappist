@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { wizardCopy } from '~/copy/wizard'
 import type { ScreenRow } from '~/data/draft'
-import { SCREEN_TITLE_MAX, SCREENS_MAX, SCREENS_MIN } from '~/data/more'
+import { SCREEN_TITLE_MAX, SCREENS_MAX } from '~/data/more'
 import type { ScreenSuggestion } from '~/data/screenSearch'
 import { useProfileStore } from '~/stores/profile'
 import { useWizardStore } from '~/stores/wizard'
@@ -9,19 +9,18 @@ import ScreenSearchPalette from './ScreenSearchPalette.vue'
 import type { ChosenHow } from './chosen'
 
 /**
- * Her Lieblings-Serien & Filme, none or three to ten: the book lists' editor (BookRowsInput.vue) for series and
+ * Her Lieblings-Serien & Filme, none to ten: the book lists' editor (BookRowsInput.vue) for series and
  * films, with TMDB behind the search. An entry is a quiet box: its poster (the picked one, the one the profile
  * keeps, or the generated cloth), the title in the serif and, under it, Film or Serie and the year. Nothing is typed
  * in the box: a tap opens the search as Libellus' palette (ScreenSearchPalette.vue). Picking a suggestion fills the
  * entry, „… so eintragen“ keeps the title she typed, alone. A ✕ takes an entry out and the ones after it move up.
  *
  * The section is optional: it starts with no place at all, only „Serie oder Film hinzufügen“, which opens one place
- * and its search (a place whose search she closes again is no place), until ten stand there. One or two are not
- * enough: „Noch 2 Titel bis drei“ says how many are missing, and saving refuses (checkScreens) unless she empties
- * the list. Places without a title are left out when the list is saved. The order is the order she entered them.
+ * and its search (a place whose search she closes again is no place), until ten stand there; any number from none to
+ * ten is a list (no minimum). Places without a title are left out when the list is saved. The order is the order she entered them.
  */
 const props = defineProps<{
-  /** The `data-testid` prefix: `<screen>.title`, `.remove`, `.add`, `.full`, `.count`, `.need`, `.screensError`. */
+  /** The `data-testid` prefix: `<screen>.title`, `.remove`, `.add`, `.full`, `.count`, `.screensError`. */
   screen: string
   labelledby: string
   error?: string
@@ -36,8 +35,6 @@ const profileStore = useProfileStore()
 
 const empty = (row: ScreenRow) => row.title.trim() === ''
 const filled = computed(() => rows.value.filter((row) => !empty(row)).length)
-/** How many are still missing of the three, while one or two stand. */
-const missing = computed(() => (filled.value > 0 && filled.value < SCREENS_MIN ? SCREENS_MIN - filled.value : 0))
 const full = computed(() => filled.value >= SCREENS_MAX)
 /** An open place exists already: „Serie oder Film hinzufügen“ would be a second one. */
 const hasOpenPlace = computed(() => rows.value.some(empty))
@@ -188,10 +185,8 @@ const invalid = (row: ScreenRow, index: number) => !!props.error && (empty(row) 
     </button>
     <p v-else-if="full" class="text-footnote text-ink-muted" :data-testid="`${screen}.full`">{{ copy.full }}</p>
 
-    <!-- The count, and what is still missing of the three. -->
-    <div v-if="filled > 0" class="flex items-baseline justify-between gap-md text-footnote">
-      <p v-if="missing > 0 && !error" class="text-ink-muted" role="status" :data-testid="`${screen}.need`">{{ copy.need(missing) }}</p>
-      <span v-else />
+    <!-- The count. -->
+    <div v-if="filled > 0" class="flex items-baseline justify-end gap-md text-footnote">
       <p class="figures text-ink-faint" :data-testid="`${screen}.count`">{{ copy.count(filled, SCREENS_MAX) }}</p>
     </div>
 

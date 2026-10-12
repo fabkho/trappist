@@ -35,8 +35,8 @@ export const wizardCopy = {
       lead: 'Ein Foto macht es leichter, dich auf der Karte wiederzuerkennen. Du kannst es jederzeit ändern.',
     },
     'weekends-genre': {
-      title: 'Volumes und Genres',
-      lead: 'Wo wir uns begegnet sind, und was du am liebsten liest.',
+      title: 'Deine Genres',
+      lead: 'Was du am liebsten liest. Such dir so viele aus, wie du magst, oder lass es für später.',
     },
     top: {
       title: 'Deine Lieblingsbücher',
@@ -102,20 +102,10 @@ export const wizardCopy = {
     },
   },
 
-  weekendsGenre: {
-    weekendsLabel: 'Deine Volumes',
-    /** Under her weekends (read-only): where they came from. */
-    weekendsSource: 'Über deinen Einladungscode. Fehlt eins, trägt die Orga es nach.',
-    /** No weekend yet (she joined with a code of the Orga's): in the wizard … */
-    weekendsNone:
-      'Noch kein Volume. Später kannst du im Profil den Code deines Volumes einlösen, oder die Orga trägt es für dich ein.',
-    /** … and when editing: the field to redeem one is on Profil bearbeiten. */
-    weekendsNoneEdit: 'Noch kein Volume. Den Code deines Volumes löst du unter „Profil bearbeiten“ ein.',
-    /** The host is at every Volume: instead of her Volumes. */
-    weekendsHost: 'Als Gastgeberin bist du bei allen Volumes dabei.',
+  genres: {
     genreLabel: 'Lieblingsgenres',
-    genreHint: 'Bis zu drei',
-    genreLimit: 'Höchstens drei Genres.',
+    /** Under the chips: no number to reach, no limit to hit. */
+    genreHint: 'So viele, wie du magst',
     otherLabel: 'Dein Genre',
     otherPlaceholder: 'z. B. Graphic Novels',
   },
@@ -167,8 +157,6 @@ export const wizardCopy = {
     titleLabel: (index: number) => `Serie oder Film ${index}, Titel`,
     /** What an entry is, in the search rows and for a screen reader. */
     kind: { movie: 'Film', tv: 'Serie' },
-    /** Under the list while one or two are in it: how many are still missing of the three. */
-    need: (missing: number) => (missing === 1 ? 'Noch 1 Titel bis drei' : `Noch ${missing} Titel bis drei`),
     count: (count: number, max: number) => `${count} von ${max}`,
     add: 'Serie oder Film hinzufügen',
     full: 'Zehn Titel sind genug, mehr passen nicht in diese Liste.',

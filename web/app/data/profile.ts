@@ -36,8 +36,6 @@ export type Genre = string
 
 export const BIO_MAX = 300
 export const GENRE_OTHER_MAX = 40
-/** How many favourite genres she may pick (`profiles_genres_count`: none to three). */
-export const GENRES_MAX = 3
 export const BOOK_TITLE_MAX = 120
 export const BOOK_AUTHOR_MAX = 80
 /** The most books one list holds (Lieblingsbücher, Nicht meins, SuB-Leichen); `set_books` refuses more. */
@@ -138,7 +136,7 @@ export type OwnProfile = {
   city: string | null
   lat: number | null
   lng: number | null
-  /** One to three distinct keys once chosen; empty before. */
+  /** Any number of distinct keys once chosen; empty before. */
   genres: Genre[]
   /** Her own wording, kept exactly when `genres` contains `andere`. */
   genreOther: string | null
@@ -407,7 +405,7 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
   {
     match: 'profiles_genres_count',
     field: 'genres',
-    sentence: 'Bitte wähle ein bis drei Genres aus.',
+    sentence: 'Bitte wähle Genres aus der Liste.',
   },
   {
     match: 'profiles_genres_known',
@@ -452,7 +450,6 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
   },
   // "Mehr über dich" (constraint names; the database's own rules).
   { match: 'profiles_top_screens_valid', field: 'screens', sentence: 'Bis zu zehn verschiedene Titel, jeder höchstens 120 Zeichen lang.' },
-  { match: 'screens_min_three', field: 'screens', sentence: 'Trag mindestens drei Serien oder Filme ein – oder lass das Feld leer.' },
   { match: 'screens_duplicate', field: 'screens', sentence: 'Jede Serie und jeden Film kannst du nur einmal wählen.' },
   { match: 'screens_too_many', field: 'screens', sentence: 'Höchstens zehn Serien und Filme.' },
   { match: 'screens_title_len', field: 'screens', sentence: 'Jeder Titel darf höchstens 120 Zeichen lang sein.' },
