@@ -11,10 +11,9 @@ import { useWizardStore, type City } from '~/stores/wizard'
  * `error` is the sentence under the field; `edit` says she changed what it was about, so the page can drop it.
  *
  * The keyboard (r8): the answers open straight under the field and the field scrolls to the top of what it
- * sits in, so the first rows are the ones in view. A sheet (UiSheet) keeps the bottom of its body clear of
- * iOS 26's form accessory bar by itself; on a page (`room`: the wizard) the field adds that room under
- * itself while it has the keyboard — what the keyboard covers and the accessory bar after it — so the page
- * can scroll the field up that far, and the top bar's buttons do not cover its label.
+ * sits in, so the first rows are the ones in view. On a page (`room`: the wizard) the field adds the keyboard's
+ * height as room under itself while it has the keyboard, so the page can scroll the field up that far, and the
+ * top bar's buttons do not cover its label. (A sheet needs none: it ends on the keyboard.)
  */
 const props = defineProps<{ error?: string; room?: boolean }>()
 const emit = defineEmits<{ edit: [] }>()
@@ -39,7 +38,7 @@ const cityField = useTemplateRef<HTMLElement>('cityField')
 
 const focused = ref(false)
 const { inset: keyboard } = useKeyboardViewport(() => Boolean(props.room) && focused.value)
-const keyboardRoom = computed(() => (keyboard.value > 0 ? `calc(${keyboard.value}px + var(--size-keyboard-accessory))` : undefined))
+const keyboardRoom = computed(() => (keyboard.value > 0 ? `${keyboard.value}px` : undefined))
 
 function onQuery() {
   // Typing over a picked city un-picks it: what is in the field is a search now.

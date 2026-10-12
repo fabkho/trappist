@@ -204,6 +204,11 @@ Edge cases: profile cannot be loaded (offline, server) → nobody is locked out 
 show "Dein Profil konnte nicht geladen werden. Bitte versuch es noch einmal." with "Erneut laden"
 IDs: `tabs.bar` (`data-away` while slid away), `tabs.karte`, `tabs.inbox` (Friends: the id keeps the old name),
 `tabs.profil`, `tabs.orga`, `tabs.karteLocked`, `tabs.inboxLocked`, `shell.scrollEdge`, `gate.error`, `gate.retry`
+Known issue, not fixed yet (beta test, shot 1; the owner reproduces it): the tab bar can stay stuck too high after a
+keyboard. It matches a known **standalone-PWA bug**: after the first keyboard `innerHeight` / `visualViewport.height` shrink
+and never grow back, so fixed bottom bars float too high; the fix in the wild is to flip `display` on a full-height
+element after the blur to force a re-measure (dev.to, cederhook, „Fixing the iOS standalone-PWA keyboard bug …“). Also
+WebKit bug 301172 (fixed / sticky elements drift in standalone PWAs, iOS 26.0.x, fixed in 26.1).
 Native note: the tab bar is the platform's (`TabView`, Liquid Glass on iOS 26+); the gate is the root view's
 choice between the wizard and the tabs.
 Flow: `web/e2e/shell.spec.ts` (unfinished: wizard, locked tabs, the gate opens; finished: Karte, sign-out); where each address leads: `web/tests/route-guard.test.ts`
@@ -687,7 +692,6 @@ What the thread shows through (r8): under the top bar the page colour is opaque 
 fades over `md` below it (`veil`); under the composer it is opaque from just above the composer (chips included) down
 to the keyboard, with `md` of fade above (`floor`, `chat.floor`), so no bubble shows between the glass pills or under the
 capsule's rim.
-On iOS (inset above 0) the composer stands `keyboardAccessory` (56) above its usual `sm`, over the form accessory bar the page cannot hide; the search palettes lift by the same (`sm` + 56).
 Sending never waits (optimistic, `stores/chat.ts`):
 - send → a `clientId` (`newClientId()`), the message in the chat's save queue (`data/saveQueue.ts`, kept in
   localStorage under the tab's own key `trappist.chatQueue.<her id>.<tab id>`), the bubble at once, a touch lighter (70 %); after 1.5 s still on its
@@ -2038,11 +2042,12 @@ action); body = just that field, from what is stored now (or what she had entere
   deinem Namen.", placeholder "z. B. Lehrerin, Hebamme, Studentin"), Lieblings-Emojis (hint "Mit der Emoji-Tastatur.").
 - Wohnort: the wizard's city search (`CityField`, shared with the wizard's step); only a picked place counts. The
   answers open straight under the field (top-anchored) and the field scrolls to the top of the sheet. With the keyboard
-  up on iOS, every sheet keeps the bottom `keyboardAccessory` (56) of its body free, and its focused field is revealed
-  above that strip (r8: iOS 26's form accessory bar ‹ › ✓ is a floating pill a page cannot hide, and
-  `visualViewport.height` does not always count it). The answers' list goes 200 ms after the field loses the focus, so a
+  up on iOS, every sheet's body ends at the visual viewport's bottom and the sheet's own surface goes on below it for
+  three touch targets (r8: iOS 26's form accessory bar ‹ › ✓ is a pill over the keyboard, outside the visual viewport,
+  that draws a snapshot of the page under it; the blurred list row behind it was the sheet's list reaching below the
+  viewport). The answers' list goes 200 ms after the field loses the focus, so a
   tap on Abbrechen or Sichern is not lost to the sheet shrinking under the finger. In the wizard (`CityField` `room`) the
-  field adds that room (keyboard + accessory) under itself while it has the keyboard, so the page can scroll it to the top
+  field adds the keyboard's height as room under itself while it has the keyboard, so the page can scroll it to the top
   below the back button.
 - Über mich: the wizard's `StepBio` (300 characters, counter).
 - Lieblingsgenres (1–3; a fourth tap says the limit), Drink der Wahl, Hobbys (no cap): `UiPill`s from the Orga's lists
@@ -2314,12 +2319,16 @@ looks like the earlier system more than like layout C:
 - **Blau's `inkFaint` is under 4.5:1** on the card (3.8:1 on white, 3.6:1 on `surface`). The app uses it for eyebrows,
   meta lines and inactive tabs, which docs/DESIGN.md §10 says it may not be (text ≥ 4.5:1). The sign-in mail uses
   `inkMuted` for the same roles (6.5:1 or more). Changing the token is the owner's call: `design/tokens.json`, both themes.
-- **To check on a real iPhone (r8):** whether iOS 26 counts
-  the form accessory bar in `visualViewport.height` in the installed app (if it does, `size.keyboardAccessory` can go to 0
-  and sheets lose 56 pt of dead space at the bottom); that the Wohnort answers and the other text sheets stand clear of
-  the pill; that a drag on the chat thread closes the keyboard without a flicker and the chips return; that the iOS
-  address suggestion above the keyboard (QuickType „Heimat …“) is not mistaken for the answers; that the composer's
-  glass and the floor look right over a real keyboard; and that a voice recording is not closed by a drag on the thread.
+- **iOS 26's form accessory bar and the keyboard (r8).** Known from outside: the ‹ › ✓ pill is a native layer outside the
+  visual viewport (counted as keyboard) and shows a snapshot slice of the page under it, which no CSS reaches (1ar.io,
+  „The iOS keyboard gap“); in the installed app `innerHeight` and `visualViewport.height` shrink with the keyboard while
+  `documentElement.clientHeight` holds still, and Tamagui's Sheet measures the inset from it and ignores changes under
+  80 px (`@tamagui/sheet` `webViewport.ts`, verified on iOS 26). The layer does the same (`useKeyboardViewport`,
+  `MIN_KEYBOARD_HEIGHT`), and a sheet and the chat screen continue their plain surface under their bottom edge. **Only a
+  real iPhone can say:** that the pill shows calm sheet / paper colour in the Wohnort sheet, the other text sheets and the
+  chat; that the sheets sit right on the keyboard with the pill counted; that a drag on the chat thread closes the
+  keyboard without a flicker and the chips return; that the iOS address suggestion above the keyboard (QuickType
+  „Heimat …“) is not mistaken for the answers; and that a voice recording is not closed by a drag on the thread.
 - **Member sheet** stays on vaul (two detents, a fixed footer); everything else sheet-like is `UiSheet`.
 - **Tokens still mapped from the earlier system** (`design/tokens.json`, marked "Legacy"): every name no screen reads any
   more is gone, the initials' six fills with them (layout C has no coloured faces). These are still read:

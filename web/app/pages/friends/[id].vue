@@ -49,8 +49,7 @@ import { useSafetyStore } from '~/stores/safety'
 // the window is held still (`pin`: iOS would pan it to the composer, or with a
 // drag on the chrome, and a screen following that pan trails behind it), and
 // the chrome that does not scroll takes no pan gestures (`touch-action`).
-// Dragging or wheeling the thread closes the keyboard, as in iMessage. On iOS the composer stands above the
-// form accessory bar (the pill over the keyboard), as the search palettes do.
+// Dragging or wheeling the thread closes the keyboard, as in iMessage.
 //
 // A conversation whose member deleted her account (`info.departed`, #21) is
 // read-only: her face is a neutral one that opens nothing, her lines are
@@ -309,7 +308,7 @@ onBeforeUnmount(() => dockWatcher?.disconnect())
 
 // ------------------------------------------------------------- keyboard
 
-const { shown: keyboardShown, inset: keyboardInset } = useKeyboardViewport(() => true, { pin: true })
+const { shown: keyboardShown } = useKeyboardViewport(() => true, { pin: true })
 const composer = useTemplateRef<{ blur: () => void }>('composer')
 
 // Her dragging or wheeling the thread closes the keyboard, as in iMessage: the thread gets the room
@@ -336,8 +335,6 @@ function onThreadWheel() {
 /** A field of the screen has the keyboard: the composer drops the home indicator's room. */
 const typing = ref(false)
 const keyboardUp = computed(() => typing.value && keyboardShown.value)
-/** iOS lays the keyboard over the page (inset above 0) and its form accessory bar over the composer: the composer stands above it. */
-const accessoryUp = computed(() => keyboardUp.value && keyboardInset.value > 0)
 
 function onFocusChange() {
   const active = document.activeElement
@@ -488,7 +485,6 @@ const profileLabel = computed(() =>
     class="chat-screen"
     :style="frame"
     :data-keyboard="keyboardUp || undefined"
-    :data-accessory="accessoryUp || undefined"
     data-testid="chat.screen"
     :data-status="view"
   >
@@ -714,10 +710,18 @@ const profileLabel = computed(() =>
 .chat-screen[data-keyboard] {
   --float-bottom: var(--spacing-sm);
 }
-/* iOS 26's form accessory bar (‹ › ✓) floats over the bottom of the keyboard's room and the page cannot hide
-   it: the composer stands above it (the floor, the thread's room and the dock all follow --float-bottom). */
-.chat-screen[data-accessory] {
-  --float-bottom: calc(var(--spacing-sm) + var(--size-keyboard-accessory));
+/* iOS 26's form accessory bar (‹ › ✓) is outside the visual viewport, i.e. counted as keyboard, and draws a
+   snapshot of the page under it that no CSS reaches. The screen ends on the keyboard; under it the page colour
+   goes on (the floor's continuation), so the pill shows calm paper and not a bubble or the page behind. */
+.chat-screen[data-keyboard]::after {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: calc(var(--size-touch) * 3);
+  background: var(--color-surface);
+  content: '';
+  pointer-events: none;
 }
 
 /* ------------------------------------------------------------------ thread */
