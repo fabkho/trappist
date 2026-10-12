@@ -51,6 +51,43 @@ count 0.55 per shared book. Weight and saturation stay, so a field never counts 
 most two reasons of a kind** (ten shared books say two lines and leave room for the weekends and the genres).
 `matching_compare()` in `20270307130000_matching_long_lists.sql`; the prototype `score.mjs` is not changed.
 
+**Same book: typos and translations (test round 4).** Folding (case, punctuation, articles, umlauts, ß) catches only
+titles that fold to the same text. `20270311120000_matching_titles.sql` adds two more ways for two titles to be one book,
+without touching `matching_compare()`: `matching_sides()` hands out a *canonical* title key as `k`, computed once per call by
+`matching_canon()` from the books of everybody in the community (the three book lists, one pool).
+
+| Way | Rule |
+|---|---|
+| Typos, spelling variants | `pg_trgm` `similarity()` of the folded titles ≥ **0.6** when the author key is the same (`matching_author_key`, so „Austen, Jane“ = „Jane Austen“); ≥ **0.75** when one title has no author (typed freely: it takes on the spelling of the authored book it is closest to; an authored title never takes on hers, so she cannot bridge two authors). Different authors never meet this way. |
+| Volumes are not typos | Titles whose numbers differ (digits, Roman II–IX) never meet: „Die Tribute von Panem 1“ / „… 2“ (similarity 0.82), „Kleine Frauen“ / „Kleine Frauen Band 1“ (0.67). |
+| Translations | `book_aliases(alias_key, canonical_key)`, a curated list of folded titles → the English one (~80: classics, the popular reads, Harry Potter 1–7, Panem 1–3, Herr der Ringe 1–3; 19 of the 20 tested pairs, the 20th has no English edition title). Plain data: add a pair with `insert into book_aliases select matching_fold('Die Bücherdiebin'), matching_fold('The Book Thief')` when a member's book is missed (no deploy, no backfill: nothing is stored per book). Typo and alias combine („Die Bücherdibin“ by Zusak meets „The Book Thief“). Members cannot read the table (RLS, no policy). |
+
+Threshold tuning (33 pairs): real typos 0.58–0.89 (Harry Poter 0.79, Distelfinck 0.64, Pride and Prejudise 0.65,
+Fahrenheit 451 / Farenheit 451 0.71); different books of one author 0.28–0.5 (Harry Potter 1 / 2 0.30, Haus am See / Haus am Meer 0.47).
+0.6 leaves a gap above the second group; the price is a single-letter typo in a very short single-word title (Shantaram /
+Shantarm 0.58) that is missed, and a one-letter different title by the same author („Die Bücherdiebe“) that is merged
+(indistinguishable from a typo by design). Not transitive on purpose: a book maps to the spelling most members use
+among itself, its alias target and its close neighbours, so three different misspellings by three members may not all
+meet; a missed match is cheaper than a false „Ihr liebt beide …“. A title two members typed identically still meets by
+title alone, as before. The reasons keep saying the title as each member typed it.
+
+*Open Library work keys were evaluated and dropped.* Open Library groups editions of one work across languages
+(`/works/OL…W`), Apple has no such id, and the idea was a nullable `books.work_key` filled when a book is picked and backfilled
+by a lookup through the function. Test on 20 popular German/English pairs, same code as the function: the work of the hit
+a member picks in the merged list is the same for both titles in **6 of 20** pairs (the Apple hit wins the group; the
+Open Library entry is often missing or a duplicate work); a dedicated title+author lookup whose title is verified
+against the work's editions gets **11 of 20** (Open Library has duplicate works: two different keys for „Der Alchimist“ /
+„The Alchemist“; the rest not found); without the title check 15 of 20, but then „Flammender Zorn“ would get the work of
+„Tödliche Spiele“ (same author, most popular work). Too unreliable for a column, the picker plumbing and a backfill that the
+Orga would have to run, so the curated list does the translations: deterministic, and the popular books are exactly what ~50
+readers name.
+
+*Speed.* `matching_canon()` compares titles inside one query (similarity written inline, no per-call function; the
+author-less ones only with titles that share their first or last three letters, one typo being in one place). Measured on
+60 synthetic members with 30 books each (1 800 books, ~1 000 distinct, 22 % without author, 10 % typos):
+`member_suggestions()` 85 ms against 55 ms before; for ~50 members with about twelve books each that is ≈ 25 ms against
+≈ 15 ms. No index is used or useful: the pool is the community, rebuilt per call.
+
 Rarity of a thing shared by `n` of `N` members: `ln(N/n) / ln(N/2)`, floored at 0.15 — 1 when only
 two have it, ~0.4 when a fifth of everyone has it.
 
@@ -147,8 +184,7 @@ Leben* (2 love it, 4 on the SuB), *Babel* (1 + 4), *Die Säulen der Erde* (1 + 4
 - **Reasons as data, sentences as copy.** The sketch writes German sentences; the app should return
   `{kind: 'book', title}` / `{kind: 'weekend', title}` and let `app/copy/` say it (house rule: copy
   lives in one place).
-- **Titles.** Folding (case, punctuation, articles, umlauts) catches typos, not translations. See
-  ideas.md §4.
+- **Titles.** Done (test round 4): see „Same book: typos and translations“ above.
 - **Host and hidden admin** out of the pool; blocked/banned excluded via visible_between.
 - **The knobs** (weights, prior, distance scale) are guesses that look right on fake data; one look
   at the real distribution (aggregates only, by the Orga) would be the honest calibration.

@@ -628,6 +628,11 @@ Decided for the length of the book lists (the owner's test round 4):
   the same author, a favourite on the other's SuB, Nicht meins, SuB-Leichen) is divided by sqrt(3 / the shorter
   of the two lists), at least 3, so two long lists do not meet by chance more than two short ones; and at most two
   reasons of a kind are said.
+- Matching, same book (20270311120000_matching_titles.sql, docs/matching/scoring.md): two titles are one book when
+  they fold alike, or are close (pg_trgm similarity ≥ 0.6 with the same author, ≥ 0.75 when one has no author;
+  never when the numbers in them differ), or a curated row of `book_aliases` says so (German ↔ English, ~80 popular
+  titles; plain data, no backfill). Open Library work keys were tried and dropped (6–11 of 20 pairs). `matching_sides()`
+  hands out the canonical title key; `matching_compare()` is unchanged.
 
 Decided for the book search (the owner's request; the worker's decisions where marked):
 
