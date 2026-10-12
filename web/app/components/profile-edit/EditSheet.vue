@@ -4,6 +4,7 @@ import type { EditRow } from '~/data/profileEdit'
 import ProfileRedeemInvite from '../profile/ProfileRedeemInvite.vue'
 import StepBio from '../wizard/StepBio.vue'
 import StepPhoto from '../wizard/StepPhoto.vue'
+import EditSheetAutobuy from './EditSheetAutobuy.vue'
 import EditSheetBooks from './EditSheetBooks.vue'
 import EditSheetCity from './EditSheetCity.vue'
 import EditSheetFields from './EditSheetFields.vue'
@@ -69,6 +70,7 @@ async function act() {
       <EditSheetPills v-else-if="row === 'genres' || row === 'drinks' || row === 'hobbies'" :key="cycle" ref="body" :kind="row" />
       <EditSheetFields v-else-if="row === 'format' || row === 'subsize' || row === 'pets'" :key="cycle" ref="body" :kind="row" />
       <EditSheetBooks v-else-if="row === 'top' || row === 'hate' || row === 'sub'" :key="cycle" ref="body" :list="row" />
+      <EditSheetAutobuy v-else-if="row === 'autobuy'" :key="cycle" ref="body" />
       <EditSheetScreens v-else-if="row === 'screens'" :key="cycle" ref="body" />
       <EditSheetWeekends v-else-if="row === 'weekends'" :key="cycle" />
       <ProfileRedeemInvite v-else-if="row === 'invite'" :key="cycle" />

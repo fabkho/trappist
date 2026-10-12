@@ -60,6 +60,8 @@ export function parseSubCount(text: string | null | undefined): { count: number 
  */
 export const AUTOBUY_MAX = 10
 export const AUTOBUY_NAME_MAX = 120
+/** Her best-known work as the search gives it; what the database does not take (its 200) is cut at the pick. */
+export const AUTOBUY_TOP_WORK_MAX = 200
 
 /** One of her Auto-Buy-Autor:innen as it is shown; `olKey` and `topWork` are null for a name typed as it is. */
 export type AutobuyAuthor = { name: string; olKey: string | null; topWork: string | null }
