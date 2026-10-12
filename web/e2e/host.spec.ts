@@ -130,9 +130,9 @@ test.describe('the host herself', () => {
       .toEqual(['lyrik', 'klassiker'])
     await expect(page.getByTestId('profile.refusal')).toHaveCount(0)
 
-    // The Orga's member page (she is an admin) shows the same line, in place of her weekends.
+    // The Orga's member page (she is an admin) says it with its own word, Wochenenden, in place of her weekends.
     await page.goto(`/orga/mitglieder/${host.id}`)
-    await expect(page.getByTestId('orgaMember.weekendsHost')).toHaveText(HOST_LINE)
+    await expect(page.getByTestId('orgaMember.weekendsHost')).toHaveText('Bei allen Wochenenden dabei, als Gastgeberin')
     await expect(page.getByTestId('orgaMember.weekendAdd')).toHaveCount(0)
   })
 })

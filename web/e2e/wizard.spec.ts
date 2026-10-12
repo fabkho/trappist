@@ -207,7 +207,8 @@ test('a new member walks every step and her profile is complete', async ({ page 
     'Graphic Novels',
     'Lyrik',
   ])
-  await expect(page.getByTestId('wizardDone.card')).toContainText(weekend.title)
+  await expect(page.getByTestId('wizardDone.card')).toContainText(`Volume ${weekend.volume}`)
+  await expect(page.getByTestId('wizardDone.card')).not.toContainText(weekend.title)
   await expect(page.getByTestId('wizardDone.card').getByRole('img').locator('img')).toHaveAttribute(
     'src',
     /avatar\.jpg\?v=/,

@@ -184,7 +184,7 @@ test.describe('Karte', () => {
     await expect(chips.nth(1)).toHaveText('Volume 5')
 
     // Lena is the one demo member of Volume 4 („Wintermärchen im Allgäu“).
-    const winter = chips.filter({ hasText: 'Volume 4' })
+    const winter = chips.filter({ hasText: /^Volume 4$/ })
     await winter.click()
     await expect(winter).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByTestId('karte.filterAll')).toHaveAttribute('aria-pressed', 'false')
@@ -197,12 +197,12 @@ test.describe('Karte', () => {
     await expect(page).toHaveURL(/\/friends$/)
     await page.getByTestId('tabs.karte').click()
     await expect(ownPin(page)).toBeVisible()
-    await expect(chips.filter({ hasText: 'Volume 4' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(chips.filter({ hasText: /^Volume 4$/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(marker(page, IDA.label)).toHaveCount(0)
 
     await page.reload()
     await expect(ownPin(page)).toBeVisible()
-    await expect(chips.filter({ hasText: 'Volume 4' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(chips.filter({ hasText: /^Volume 4$/ })).toHaveAttribute('aria-pressed', 'true')
     await expect(marker(page, LENA.label)).toBeVisible()
     await expect(marker(page, IDA.label)).toHaveCount(0)
 
