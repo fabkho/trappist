@@ -90,6 +90,25 @@ Each statement was read on the provider's own page.
     is one file for everybody; the bucket cannot be listed and only the service role writes to it. The one-off
     backfill (README, "Covers: backfill") does the same for books saved before. Same data flow as above: our
     server's address and the cover URL reach Apple/Open Library, never a member.
+  - **TMDB** (themoviedb.org; the series and film search and the posters of "Lieblings-Serien & Filme",
+    2026-10-12, supersedes the Apple TV / Wikipedia lookup below for everything picked from now on): the
+    Edge Function `screens` asks `api.themoviedb.org` (`/search/multi`, `language=de-DE`, then `en-US`) with
+    the v4 Read Access Token (function secret `TMDB_TOKEN`) for what she types, and fetches a picked
+    poster once from `image.tmdb.org` (`w342`) into `covers` (`screens/<hash>.jpg`); the app's palette
+    previews posters (`w154`) through the function, so no phone talks to TMDB. What reaches TMDB: the typed
+    words, our server's address and the token; never a member. Operator: TMDB, Inc. (USA; the API terms
+    are those at https://www.themoviedb.org/api-terms-of-use, read 2026-10-12). What they ask of us:
+    **attribution**, the TMDB logo (less prominent than the app's) and the notice „This [application] uses
+    TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.“ in the app
+    (Einstellungen → Über die App, `settings.about`) and in the Impressum (the owner's first wording,
+    „… uses the TMDB API but is not endorsed or certified by TMDB“, is the older one); **no cache of
+    TMDB data older than six months** (1.C): every `screens` row from TMDB carries `tmdb_checked_at` and
+    the function's `{refresh}` call (README, "Serien & Filme (TMDB)") asks TMDB again after 150 days,
+    and forgets an entry TMDB no longer has; **no commercial use** without TMDB's written agreement (2): the
+    app is free for the retreat's guests, which is not one of TMDB's examples, but TMDB decides; no use for
+    training or recommending (matching compares what members named, not TMDB data). Stored per member:
+    the TMDB id, kind, year, title and the poster path in `screens` (Datenschutz: „Serien- und
+    Filmsuche (TMDB)“, „Titelbilder und Plakate“).
   - **Apple TV and Wikipedia** (posters of "Top 3 Serien & Filme", 2026-10-07; the lookup the prototype did in
     the browser): when a member saves her titles, the function asks Apple's iTunes Search API (`tvSeason`
     art) and Wikipedia's MediaWiki API (`de`, then the English article its language link names; page

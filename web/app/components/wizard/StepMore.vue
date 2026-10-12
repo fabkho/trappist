@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { moreCopy as copy, READING_LANGUAGE_LABELS } from '~/copy/more'
 import { OTHER_LABEL } from '~/copy/options'
-import { checkMore } from '~/data/checks'
+import { checkMore, checkScreens } from '~/data/checks'
 import type { MoreValues } from '~/data/draft'
 import {
   OTHER_MAX,
   PLATFORMS,
   READING_LANGUAGES,
-  SCREEN_TITLE_MAX,
   type Drink,
   type Hobby,
   type ReadingLanguage,
@@ -17,6 +16,7 @@ import { useOptionsStore } from '~/stores/options'
 import { useWizardStore } from '~/stores/wizard'
 import PlatformField from '../profile-edit/PlatformField.vue'
 import BookRowsInput from './BookRowsInput.vue'
+import ScreenRowsInput from './ScreenRowsInput.vue'
 import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 
 /**
@@ -79,11 +79,12 @@ function toggleHobby(key: Hobby) {
 
 watch(() => form.emojis, () => delete errors.emojis)
 for (const platform of PLATFORMS) watch(() => form[platform], () => delete errors[platform])
-watch(() => [...form.screens], () => delete errors.screens)
 
 function save(): boolean {
   clear()
   add(checkMore(form))
+  // The list itself: none, or three to ten (the stored list may stay as it is).
+  add(checkScreens(form.screens, start.screens))
   if (any()) return false
   const values = JSON.parse(JSON.stringify(form)) as MoreValues
   if (props.mode === 'wizard') {
@@ -100,32 +101,18 @@ defineExpose<StepHandle>({ save })
   <div class="flex flex-col gap-xl">
     <ErrorBanner v-if="errors.form" data-testid="wizardMore.error">{{ errors.form }}</ErrorBanner>
 
-    <!-- Top 3 Serien & Filme: three titles in one quiet box, in the serif like every title. -->
+    <!-- Lieblings-Serien & Filme: the book lists' rows, with TMDB behind the search; none, or three to ten. -->
     <section class="flex flex-col gap-sm">
       <h2 id="wizard-more-screens" class="eyebrow">{{ copy.screens }}</h2>
-      <div
-        class="field-box flex flex-col rounded-md bg-fill px-inset"
-        :class="errors.screens ? 'invalid' : 'edge-faint'"
-        role="group"
-        aria-labelledby="wizard-more-screens"
-      >
-        <input
-          v-for="(_, index) in form.screens"
-          :key="index"
-          v-model="form.screens[index]"
-          type="text"
-          class="h-(--size-row) w-full bg-transparent font-serif text-callout font-medium text-ink caret-accent outline-none placeholder:font-sans placeholder:font-normal placeholder:text-ink-faint"
-          :class="index ? 'border-t-(length:--stroke-hairline) border-hairline' : ''"
-          :placeholder="copy.screensPlaceholder"
-          :aria-label="copy.screensTitle(index + 1)"
-          :aria-invalid="errors.screens && index === 0 ? true : undefined"
-          :maxlength="SCREEN_TITLE_MAX"
-          autocapitalize="sentences"
-          enterkeyhint="next"
-          data-testid="wizardMore.screen"
-        />
-      </div>
-      <p v-if="errors.screens" class="text-footnote text-error" data-testid="wizardMore.screensError">{{ errors.screens }}</p>
+      <p class="text-caption text-ink-muted">{{ copy.screensHint }}</p>
+      <ScreenRowsInput
+        v-model="form.screens"
+        screen="wizardMore.screen"
+        labelledby="wizard-more-screens"
+        :error="errors.screens"
+        error-id="wizard-more-screens-error"
+        @input="delete errors.screens"
+      />
     </section>
 
     <!-- SuB-Leichen: the same rows as every book list -->

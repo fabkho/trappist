@@ -13,7 +13,7 @@ import {
   type Genre,
   type ProfileField,
 } from './profile'
-import type { MoreValues } from './draft'
+import type { MoreValues, ScreenRow } from './draft'
 import {
   goodreadsProblem,
   JOB_MAX,
@@ -25,6 +25,7 @@ import {
   parseEmojis,
   SCREEN_TITLE_MAX,
   SCREENS_MAX,
+  SCREENS_MIN,
 } from './more'
 
 /**
@@ -94,15 +95,32 @@ export function checkBio(bio: string | null): Problems {
 }
 
 /**
+ * Her Serien & Filme: none, or three to ten, each title at most 120 characters, none twice (the same TMDB
+ * entry, or the same title). The minimum of three is asked only where she edits the list itself: pass `kept`,
+ * the list she has stored, then one or two titles that are exactly those stay allowed (a list kept from before;
+ * the database says the same). Without it (`checkMore`, which every sheet of „Mehr über dich“ runs) only the
+ * rules that hold whatever she edits are checked, so editing something else is never refused for the list.
+ */
+export function checkScreens(rows: readonly ScreenRow[], kept?: readonly { title: string }[]): Problems {
+  const filled = rows.filter((r) => r.title.trim() !== '')
+  const key = (r: ScreenRow) => (r.tmdbId ? `${r.kind}:${r.tmdbId}` : '')
+  const titles = filled.map((r) => r.title.trim().toLowerCase())
+  const keys = filled.map(key).filter((k) => k !== '')
+  if (filled.length > SCREENS_MAX) return { screens: sentence('screens_too_many') }
+  if (filled.some((r) => r.title.trim().length > SCREEN_TITLE_MAX)) return { screens: sentence('screens_title_len') }
+  if (new Set(titles).size !== titles.length || new Set(keys).size !== keys.length) return { screens: sentence('screens_duplicate') }
+  const same = !!kept && filled.length === kept.length && filled.every((r, i) => r.title.trim() === kept[i]!.title)
+  if (kept && filled.length > 0 && filled.length < SCREENS_MIN && !same) return { screens: sentence('screens_min_three') }
+  return {}
+}
+
+/**
  * "Mehr über dich" as its form holds it. Every field may stay empty; what is
  * filled in must hold the database's rules (the same sentences).
  */
 export function checkMore(v: MoreValues): Problems {
   const problems: Problems = {}
-  const titles = v.screens.map((t) => t.trim()).filter((t) => t !== '')
-  if (titles.length > SCREENS_MAX || titles.some((t) => t.length > SCREEN_TITLE_MAX) || new Set(titles).size !== titles.length) {
-    problems.screens = sentence('profiles_top_screens_valid')
-  }
+  Object.assign(problems, checkScreens(v.screens))
   Object.assign(problems, checkBooks(v.subBooks))
   if (new Set(v.drinks).size !== v.drinks.length) problems.drinks = sentence('profiles_drinks_distinct')
   if (v.drinks.includes('andere')) {

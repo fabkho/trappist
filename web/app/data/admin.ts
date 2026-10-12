@@ -462,7 +462,7 @@ type MemberDetailRow = {
   missing: string[]
   weekend_titles: string[]
   sub_books?: Array<{ title: string; author: string | null }>
-  top_screens?: string[]
+  screens?: Array<{ title: string; kind: string | null; tmdb_id: number | null; year: number | null }>
   reading_language?: string | null
   drinks?: string[]
   drink_other?: string | null

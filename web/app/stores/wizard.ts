@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { wizardCopy } from '~/copy/wizard'
 import { createBookSearch, type BookSearch, type BookSuggestion } from '~/data/bookSearch'
+import { createScreenSearch, type ScreenSearch, type ScreenSuggestion } from '~/data/screenSearch'
 import { searchCities, type City, type CitySearchProvider } from '~/data/cities'
 import {
   bookInputs,
@@ -45,6 +46,7 @@ import {
   type Weekend,
   type WizardStep,
 } from '~/data/profile'
+import type { Screen } from '~/data/more'
 import {
   createSaveQueue,
   UNEXPLAINED_ATTEMPTS,
@@ -121,7 +123,7 @@ export type WizardJob = (
 }
 
 /** What the database answered a save of books with: the lists as stored, with their covers (`SavedBooks`, `SavedMore`). */
-type StoredAnswer = { books?: Book[]; subBooks?: Book[] | null; screenCovers?: (string | null)[] | null }
+type StoredAnswer = { books?: Book[]; subBooks?: Book[] | null; screens?: Screen[] | null }
 
 /** How long a save waits for the stored covers to load before it shows them anyway. */
 const COVER_PRELOAD_MS = 3000
@@ -419,8 +421,8 @@ export const useWizardStore = defineStore('wizard', () => {
       case 'more': {
         const result = await profileApi.saveMore(moreInput(job.values))
         if (!result.error) {
-          await preloadCovers(result.subBooks?.map((b) => b.cover) ?? [])
-          storedAnswers.set(queued.id, { subBooks: result.subBooks, screenCovers: result.screenCovers })
+          await preloadCovers([...(result.subBooks?.map((b) => b.cover) ?? []), ...(result.screens?.map((s) => s.cover) ?? [])])
+          storedAnswers.set(queued.id, { subBooks: result.subBooks, screens: result.screens })
         }
         return outcome(result)
       }
@@ -470,6 +472,7 @@ export const useWizardStore = defineStore('wizard', () => {
 
   /** The cover of a suggestion she just picked, if it is already loaded (the palette showed it). */
   const pickedCover = (source: string) => books()?.coverNow(source) ?? null
+  const pickedPoster = (path: string) => screens()?.posterNow(path) ?? null
 
   function patchProfile(patch: Partial<NonNullable<typeof profileStore.profile>>) {
     const p = profileStore.profile
@@ -512,12 +515,17 @@ export const useWizardStore = defineStore('wizard', () => {
         patchProfile({ bio: job.bio.trim() || null })
         break
       case 'more': {
-        const { more, handles } = moreShown(job.values, profileStore.profile?.more, optimistic ? pickedCover : undefined)
+        const { more, handles } = moreShown(
+          job.values,
+          profileStore.profile?.more,
+          optimistic ? pickedCover : undefined,
+          optimistic ? pickedPoster : undefined,
+        )
         patchProfile({
           more: {
             ...more,
             subBooks: stored?.subBooks ?? more.subBooks,
-            screenCovers: stored?.screenCovers ?? more.screenCovers,
+            screens: stored?.screens ?? more.screens,
           },
           handles,
         })
@@ -810,6 +818,27 @@ export const useWizardStore = defineStore('wizard', () => {
     return books()?.cover(url) ?? Promise.resolve(null)
   }
 
+  // -------------------------------------------------- the series and film search
+
+  let screenSearch: ScreenSearch | null = null
+  const screens = () => {
+    if (!screenSearch) {
+      const client = useBackend()
+      if (client) screenSearch = createScreenSearch(client)
+    }
+    return screenSearch
+  }
+
+  /** Suggestions for a title in Serien & Filme (TMDB, through our function); empty when there are none. */
+  function findScreens(text: string, signal?: AbortSignal): Promise<ScreenSuggestion[]> {
+    return screens()?.search(text, signal) ?? Promise.resolve([])
+  }
+
+  /** A suggestion's poster as an object URL, through our function; null without one. */
+  function screenPoster(path: string): Promise<string | null> {
+    return screens()?.poster(path) ?? Promise.resolve(null)
+  }
+
   // ------------------------------------------------------ the city search
 
   /** Who answered the last city search, for the attribution under the results. */
@@ -881,6 +910,8 @@ export const useWizardStore = defineStore('wizard', () => {
     findCities,
     findBooks,
     bookCover,
+    findScreens,
+    screenPoster,
     clearCompletion,
     reset,
   }

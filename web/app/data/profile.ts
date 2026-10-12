@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { failed, loaded, type Loaded } from './result'
-import { moreFromRow, type Handles, type MoreAboutMe } from './more'
+import { moreFromRow, type Handles, type MoreAboutMe, type Screen, type ScreenKind } from './more'
 
 // ------------------------------------------------------------------ the wizard
 
@@ -74,11 +74,23 @@ export type Weekend = {
   location: string
 }
 
+/**
+ * One of her Serien & Filme as it is written: a TMDB entry she picked (`kind`, `tmdbId`, `year`; the poster's TMDB
+ * path as `posterSource`, which our server keeps a copy of when the list is saved) or a title as typed. `set_screens`
+ * keeps the poster she already has for an entry that goes back without one.
+ */
+export type ScreenInput = {
+  title: string
+  kind?: ScreenKind | null
+  tmdbId?: number | null
+  year?: number | null
+  posterSource?: string | null
+}
+
 /** The public half of "Mehr über dich" as it is written (SuB-Leichen and handles apart). */
-export type MoreFields = Pick<
-  MoreAboutMe,
-  'screens' | 'readingLanguage' | 'drinks' | 'drinkOther' | 'emojis' | 'hobbies' | 'hobbyOther'
->
+export type MoreFields = Pick<MoreAboutMe, 'readingLanguage' | 'drinks' | 'drinkOther' | 'emojis' | 'hobbies' | 'hobbyOther'> & {
+  screens: ScreenInput[]
+}
 
 /**
  * The five external links as written (`set_handles` replaces all of them at once, so every key is sent; blank or
@@ -95,8 +107,7 @@ export type HandlesInput = {
 /** The step "Mehr über dich" as one write (`saveMore`). */
 export type MoreInput = MoreFields & HandlesInput & { subBooks: BookInput[] }
 
-const moreColumns = (more: MoreFields) => ({
-  top_screens: more.screens.map((t) => t.trim()).filter((t) => t !== ''),
+const moreColumns = (more: Omit<MoreFields, 'screens'>) => ({
   reading_language: more.readingLanguage,
   drinks: more.drinks,
   drink_other: more.drinks.includes('andere') ? more.drinkOther : null,
@@ -204,7 +215,7 @@ export type Saved = { error: string | null; field: ProfileField | null }
 export type SavedBooks = Saved & { books: Book[] | null }
 
 /** "Mehr über dich" saved: its SuB-Leichen and the posters of its titles as now stored (null as for `SavedBooks`). */
-export type SavedMore = Saved & { subBooks: Book[] | null; screenCovers: (string | null)[] | null }
+export type SavedMore = Saved & { subBooks: Book[] | null; screens: Screen[] | null }
 
 export type Completion =
   | { completedAt: string; error: null; missing: [] }
@@ -438,7 +449,11 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
     sentence: 'Mindestens drei Lieblingsbücher gehören zu deinem Profil.',
   },
   // "Mehr über dich" (constraint names; the database's own rules).
-  { match: 'profiles_top_screens_valid', field: 'screens', sentence: 'Bis zu drei verschiedene Titel, jeder höchstens 120 Zeichen lang.' },
+  { match: 'profiles_top_screens_valid', field: 'screens', sentence: 'Bis zu zehn verschiedene Titel, jeder höchstens 120 Zeichen lang.' },
+  { match: 'screens_min_three', field: 'screens', sentence: 'Trag mindestens drei Serien oder Filme ein – oder lass das Feld leer.' },
+  { match: 'screens_duplicate', field: 'screens', sentence: 'Jede Serie und jeden Film kannst du nur einmal wählen.' },
+  { match: 'screens_too_many', field: 'screens', sentence: 'Höchstens zehn Serien und Filme.' },
+  { match: 'screens_title_len', field: 'screens', sentence: 'Jeder Titel darf höchstens 120 Zeichen lang sein.' },
   { match: 'profiles_reading_language_known', field: 'readingLanguage', sentence: 'Bitte wähle Deutsch, Englisch oder gemischt.' },
   { match: 'profiles_drinks_count', field: 'drinks', sentence: 'Wähle mindestens einen Drink.' },
   { match: 'profiles_drinks_known', field: 'drinks', sentence: 'Bitte wähle Drinks aus der Liste.' },
@@ -598,7 +613,8 @@ type ProfileRow = {
   completed_at: string | null
   updated_at: string
   books: Array<{ kind: BookKind; position: number; title: string; author: string | null; cover: string | null }>
-  top_screens: string[] | null
+  /** Her Serien & Filme, as the embedded rows come (order by `position` is the reader's). */
+  screens: Array<{ position: number; title: string; kind: string | null; tmdb_id: number | null; year: number | null; poster: string | null }>
   reading_language: string | null
   drinks: string[] | null
   drink_other: string | null
@@ -626,8 +642,9 @@ const byVolume = (a: Weekend, b: Weekend) => a.volume - b.volume
 // to members and comes back as null.
 const PROFILE_COLUMNS =
   'id, name, city, lat, lng, genres, genre_other, bio, job, avatar_path, wizard_step, ' +
-  'top_screens, reading_language, drinks, drink_other, emojis, hobbies, hobby_other, ' +
+  'reading_language, drinks, drink_other, emojis, hobbies, hobby_other, ' +
   'completed_at, updated_at, books(kind, position, title, author, cover), ' +
+  'screens(position, title, kind, tmdb_id, year, poster), ' +
   'profile_weekends(weekend_id, weekends(id, title, volume, starts_on, ends_on, location))'
 
 const saved = (): Saved => ({ error: null, field: null })
@@ -647,11 +664,10 @@ export function coverPublicUrl(client: SupabaseClient, path: string): string {
 /** How long saving a list waits for our server to keep a picked cover before it saves the book without. */
 export const COVER_STORE_WAIT_MS = 6000
 
-/** Looking up up to three posters takes a few requests from our server; saving waits no longer than this for them. */
-export const POSTER_STORE_WAIT_MS = 15000
-
 /** A path the bucket `covers` holds a book cover under (`books_cover_path`). */
 const BOOK_COVER_PATH = /^books\/[0-9a-f]{32}\.(jpg|png|webp)$/
+/** …and a poster (`screens_poster_path`). */
+const SCREEN_POSTER_PATH = /^screens\/[0-9a-f]{32}\.(jpg|png|webp)$/
 
 /** Resolves to the value of `work`, or to `fallback` when it fails or takes longer than `ms`. */
 async function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
@@ -703,24 +719,54 @@ export function createProfile(client: SupabaseClient) {
     return typeof path === 'string' && BOOK_COVER_PATH.test(path) ? path : null
   }
 
-  /**
-   * Has our server look up and keep the posters of series and films she just named (Apple TV, Wikipedia; once per
-   * title). Best effort: without a poster the cloth is drawn, and the next save asks again.
-   */
-  async function keepPosters(titles: string[]): Promise<void> {
-    if (titles.length === 0) return
-    await within(client.functions.invoke('books', { body: { screens: titles } }), POSTER_STORE_WAIT_MS, null)
+  /** Our server keeps the poster of a picked suggestion once (Edge Function `screens`); its path, or null. */
+  async function keepPoster(source: string): Promise<string | null> {
+    const { data } = await within(
+      client.functions.invoke<{ poster?: unknown }>('screens', { body: { store: source } }),
+      COVER_STORE_WAIT_MS,
+      { data: null },
+    )
+    const path = data?.poster
+    return typeof path === 'string' && SCREEN_POSTER_PATH.test(path) ? path : null
   }
 
-  /** The poster URL of each title, in order (null where there is none yet); null when they cannot be read. */
-  async function readPosters(titles: string[]): Promise<(string | null)[] | null> {
-    if (titles.length === 0) return []
-    const { data, error } = await client.rpc('screen_covers', { p_titles: titles })
-    if (error || !Array.isArray(data)) return null
-    return titles.map((_, i) => {
-      const path = (data as (string | null)[])[i]
-      return path ? coverPublicUrl(client, path) : null
-    })
+  /**
+   * Replaces her Serien & Filme (`set_screens`): each picked suggestion's poster is kept by our server first, and
+   * the list goes in as TMDB entries and typed titles. Resolves to the list as the database now holds it, with the
+   * posters' URLs, so a save shows what was stored (null when it cannot be read; the save itself went through).
+   */
+  async function writeScreens(items: ScreenInput[]): Promise<{ error: string | null; field: ProfileField | null; screens: Screen[] | null }> {
+    const rows = items.map((s) => ({ ...s, title: s.title.trim() })).filter((s) => s.title !== '')
+    const cleaned = await Promise.all(
+      rows.map(async (s) => {
+        const poster = s.posterSource ? await keepPoster(s.posterSource) : null
+        return {
+          title: s.title,
+          kind: s.tmdbId ? (s.kind ?? null) : null,
+          tmdb_id: s.kind ? (s.tmdbId ?? null) : null,
+          year: s.year ?? null,
+          ...(poster ? { poster } : {}),
+        }
+      }),
+    )
+    const { error } = await client.rpc('set_screens', { p_items: cleaned })
+    if (error) return { ...refused(error.message), screens: null }
+    return { ...saved(), screens: await readScreens() }
+  }
+
+  /** Her Serien & Filme as the database now holds them, each with its poster's URL; null when they cannot be read. */
+  async function readScreens(): Promise<Screen[] | null> {
+    const id = await ownId()
+    if (!id) return null
+    const { data, error } = await client
+      .from('screens')
+      .select('title, kind, tmdb_id, year, poster')
+      .eq('profile_id', id)
+      .order('position')
+    if (error || !data) return null
+    return moreFromRow({ screens: data as { title: string; kind: string | null; tmdb_id: number | null; year: number | null; poster: string | null }[] }, (path) =>
+      coverPublicUrl(client, path),
+    ).screens
   }
 
   async function writeBooks(kind: BookKind, items: BookInput[]): Promise<SavedBooks> {
@@ -819,11 +865,6 @@ export function createProfile(client: SupabaseClient) {
       if (account.error) return failed(translateProfileError(account.error.message))
       if (handles.error) return failed(translateProfileError(handles.error.message))
 
-      // The posters of her series and films are looked up by title (screen_covers()); the cloth stays without.
-      const screenCovers = data.top_screens?.length
-        ? await client.rpc('screen_covers', { p_titles: data.top_screens })
-        : null
-      const posters = (screenCovers?.data as (string | null)[] | null | undefined) ?? []
       const coverUrl = (path: string) => coverPublicUrl(client, path)
 
       const books = [...data.books].sort((a, b) => a.position - b.position)
@@ -848,7 +889,7 @@ export function createProfile(client: SupabaseClient) {
         topBooks: list('top'),
         hateBooks: list('hate'),
         more: moreFromRow(
-          { ...data, top_screen_covers: posters, sub_books: books.filter((b) => b.kind === 'sub') },
+          { ...data, screens: [...data.screens].sort((a, b) => a.position - b.position), sub_books: books.filter((b) => b.kind === 'sub') },
           coverUrl,
         ),
         handles: handlesFromRow(handles.data),
@@ -921,10 +962,10 @@ export function createProfile(client: SupabaseClient) {
      * empty lists and blanks are "not given"; her own word only with `andere`.
      */
     async setMore(more: MoreFields): Promise<Saved> {
-      const columns = moreColumns(more)
-      const result = await update(columns)
-      if (!result.error) await keepPosters(columns.top_screens)
-      return result
+      const fields = await update(moreColumns(more))
+      if (fields.error) return fields
+      const { error, field } = await writeScreens(more.screens)
+      return { error, field }
     },
 
     /**
@@ -945,15 +986,15 @@ export function createProfile(client: SupabaseClient) {
      * refusal stops it, with its sentence and field.
      */
     async saveMore(input: MoreInput): Promise<SavedMore> {
-      const columns = moreColumns(input)
-      const fields = await update(columns)
-      if (fields.error) return { ...fields, subBooks: null, screenCovers: null }
+      const fields = await update(moreColumns(input))
+      if (fields.error) return { ...fields, subBooks: null, screens: null }
+      const screens = await writeScreens(input.screens)
+      if (screens.error) return { error: screens.error, field: screens.field, subBooks: null, screens: null }
       const books = await writeBooks('sub', input.subBooks)
-      if (books.error) return { ...books, subBooks: null, screenCovers: null }
+      if (books.error) return { ...books, subBooks: null, screens: null }
       const { error } = await handlesCall(input)
-      if (error) return { ...refused(error.message), subBooks: null, screenCovers: null }
-      await keepPosters(columns.top_screens)
-      return { ...saved(), subBooks: books.books, screenCovers: await readPosters(columns.top_screens) }
+      if (error) return { ...refused(error.message), subBooks: null, screens: null }
+      return { ...saved(), subBooks: books.books, screens: screens.screens }
     },
 
     /**

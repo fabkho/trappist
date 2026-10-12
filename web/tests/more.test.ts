@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { checkMore } from '@/data/checks'
-import { formValues, emptyDraft, moreInput, moreShown, type MoreValues } from '@/data/draft'
+import { checkMore, checkScreens } from '@/data/checks'
+import { formValues, emptyDraft, moreInput, moreShown, screenRowsFrom, type MoreValues, type ScreenRow } from '@/data/draft'
 import {
   goodreadsLink,
   goodreadsProblem,
@@ -26,8 +26,11 @@ import { explainProfileError, type OwnProfile } from '@/data/profile'
  * round trip is in profile.test.ts.
  */
 
+/** One place of the Serien & Filme list: a title as typed unless `more` says it is a TMDB entry. */
+const row = (title: string, more: Partial<ScreenRow> = {}): ScreenRow => ({ title, kind: null, tmdbId: null, year: null, cover: null, ...more })
+
 const empty = (): MoreValues => ({
-  screens: ['', '', ''],
+  screens: [],
   subBooks: [
     { title: '', author: '' },
     { title: '', author: '' },
@@ -170,7 +173,7 @@ describe('the step\'s checks', () => {
 
   it('names each problem under its field, in the database\'s words', () => {
     const v = empty()
-    v.screens = ['Fleabag', 'Fleabag', '']
+    v.screens = [row('Fleabag'), row('Fleabag'), row('')]
     v.drinks = ['kaffee', 'andere']
     v.emojis = '📚 x'
     v.hobbies = ['yoga', 'andere']
@@ -184,7 +187,7 @@ describe('the step\'s checks', () => {
     const problems = checkMore(v)
     const sentence = (key: string) => explainProfileError(key).sentence
     expect(problems).toEqual({
-      screens: sentence('profiles_top_screens_valid'),
+      screens: sentence('screens_duplicate'),
       books: sentence('books_title_len'),
       drinkOther: sentence('profiles_drink_other_required'),
       emojis: sentence('profiles_emojis_valid'),
@@ -245,10 +248,56 @@ describe('Goodreads: a link, or a legacy name', () => {
   })
 })
 
+describe('Lieblings-Serien & Filme: none, or three to ten', () => {
+  const titles = (n: number) => Array.from({ length: n }, (_, i) => row(`Titel ${i + 1}`))
+  const sentence = (key: string) => explainProfileError(key).sentence
+
+  it('lets none or three to ten stand', () => {
+    expect(checkScreens([], [])).toEqual({})
+    expect(checkScreens(titles(3), [])).toEqual({})
+    expect(checkScreens(titles(10), [])).toEqual({})
+  })
+
+  it('asks for three where she edits the list, with a sentence of its own', () => {
+    expect(checkScreens(titles(1), [])).toEqual({ screens: sentence('screens_min_three') })
+    expect(checkScreens(titles(2), [])).toEqual({ screens: sentence('screens_min_three') })
+    expect(checkScreens(titles(11), [])).toEqual({ screens: sentence('screens_too_many') })
+    expect(sentence('screens_min_three')).not.toMatch(/Match/)
+    expect(explainProfileError('screens_min_three').field).toBe('screens')
+  })
+
+  it('lets a list kept from before stay as it is, and says nothing of the minimum when she edits something else', () => {
+    expect(checkScreens(titles(2), titles(2))).toEqual({})
+    expect(checkScreens([row('Titel 1'), row('Anderes')], titles(2))).toEqual({ screens: sentence('screens_min_three') })
+    // checkMore (every sheet of „Mehr über dich“) never asks for the minimum.
+    const v = empty()
+    v.screens = titles(2)
+    expect(checkMore(v)).toEqual({})
+  })
+
+  it('refuses the same title or the same TMDB entry twice, and a title that is too long', () => {
+    expect(checkScreens([row('Dark'), row(' dark '), row('Arcane')])).toEqual({ screens: sentence('screens_duplicate') })
+    const entry = { kind: 'tv', tmdbId: 5 } as const
+    expect(checkScreens([row('Dune', entry), row('Dünen', entry), row('Arcane')])).toEqual({ screens: sentence('screens_duplicate') })
+    // A film and a series of one id are two entries.
+    expect(checkScreens([row('Dune', { kind: 'movie', tmdbId: 5 }), row('Dünen', entry), row('Arcane')])).toEqual({})
+    expect(checkScreens([row('x'.repeat(121)), row('a'), row('b')])).toEqual({ screens: sentence('screens_title_len') })
+  })
+
+  it('reads a draft kept from before the search, where the titles were text', () => {
+    expect(screenRowsFrom(['Fleabag', '', ' '])).toEqual([{ title: 'Fleabag', kind: null, tmdbId: null, year: null, cover: null }])
+    expect(screenRowsFrom([row('Dark', { kind: 'tv', tmdbId: 70523 })])).toMatchObject([{ title: 'Dark', kind: 'tv', tmdbId: 70523 }])
+    expect(screenRowsFrom(undefined)).toEqual([])
+    const draft = emptyDraft()
+    draft.sections.more = { rev: 1, values: { ...empty(), screens: ['Fleabag'] as unknown as ScreenRow[] } }
+    expect(formValues('more', null, draft).screens).toEqual([{ title: 'Fleabag', kind: null, tmdbId: null, year: null, cover: null }])
+  })
+})
+
 describe('the write it becomes', () => {
   it('trims, drops the empty fields and keeps "Andere" only with its word', () => {
     const v = empty()
-    v.screens = [' Fleabag ', '', 'Arcane']
+    v.screens = [row(' Fleabag '), row(''), row('Arcane', { kind: 'tv', tmdbId: 1, year: 2021, posterSource: '/abc12.jpg' })]
     v.subBooks[1] = { title: ' Ulysses ', author: ' ' }
     v.readingLanguage = 'en'
     v.drinks = ['tee']
@@ -258,7 +307,10 @@ describe('the write it becomes', () => {
     v.hobbyOther = ' Podcasts '
     v.instagram = ' @Lena '
     expect(moreInput(v)).toEqual({
-      screens: ['Fleabag', 'Arcane'],
+      screens: [
+        { title: 'Fleabag', kind: null, tmdbId: null, year: null },
+        { title: 'Arcane', kind: 'tv', tmdbId: 1, year: 2021, posterSource: '/abc12.jpg' },
+      ],
       subBooks: [
         { title: '', author: '' },
         { title: ' Ulysses ', author: ' ' },
@@ -283,11 +335,11 @@ describe('the write it becomes', () => {
 
   it('fills the form from the stored profile', () => {
     const p = {
-      more: { ...NO_MORE, screens: ['Fleabag'], emojis: ['📚', '☕'], drinks: ['andere'], drinkOther: 'Chai' },
+      more: { ...NO_MORE, screens: [{ title: 'Fleabag', kind: 'tv', tmdbId: 67070, year: 2016, cover: null }], emojis: ['📚', '☕'], drinks: ['andere'], drinkOther: 'Chai' },
       handles: { ...NO_HANDLES, instagram: 'lena' },
     } as unknown as OwnProfile
     expect(formValues('more', p, emptyDraft())).toMatchObject({
-      screens: ['Fleabag', '', ''],
+      screens: [{ title: 'Fleabag', kind: 'tv', tmdbId: 67070, year: 2016, cover: null }],
       emojis: '📚 ☕',
       drinks: ['andere'],
       drinkOther: 'Chai',

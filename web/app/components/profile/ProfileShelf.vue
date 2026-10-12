@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import type { Book } from '~/data/profile'
+/** What a shelf lists: a book (with its author) or a series or film (a poster, no author). */
+type Item = { title: string; author?: string | null; cover?: string | null }
 
 /**
  * One pile of her books as one horizontal row of covers, the title under each: Lieblingsbücher,
  * SuB-Leichen and Nicht meins all look like this (the owner's test round 4), a row that scrolls
- * sideways when ten books do not fit (Libellus' shelf). The default slot is what follows the last
+ * sideways when ten books do not fit (Libellus' shelf). Her Lieblings-Serien & Filme are the same row
+ * with posters (`kind="screen"`). The default slot is what follows the last
  * book on her own profile: a „+“ place. `data-shelf` names each place so a book added on the spot can
  * move the rest aside (shelfFlight.ts).
  */
@@ -15,9 +17,9 @@ withDefaults(
     heading: string
     /** A line under the heading (what a SuB is). */
     hint?: string
-    books: readonly Book[]
+    books: readonly Item[]
     /** The kind in the places' names (`<kind>-<title>`). */
-    kind: 'top' | 'sub' | 'hate'
+    kind: 'top' | 'sub' | 'hate' | 'screen'
     /** The covers' light: the favourites. */
     glow?: boolean
     /** `data-testid`s: the section, the row, one book, the hint. */
@@ -41,7 +43,15 @@ withDefaults(
         :data-shelf="`${kind}-${book.title}`"
         :data-testid="testids.book"
       >
-        <UiCover :title="book.title" :authors="book.author ? [book.author] : []" :src="book.cover ?? null" size="lg" :glow="glow" decorative />
+        <UiCover
+          :title="book.title"
+          :authors="book.author ? [book.author] : []"
+          :src="book.cover ?? null"
+          :kind="kind === 'screen' ? 'screen' : 'book'"
+          size="lg"
+          :glow="glow"
+          decorative
+        />
         <span class="book-title line-clamp-2 text-caption text-ink">{{ book.title }}</span>
       </div>
       <slot />

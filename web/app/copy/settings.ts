@@ -52,6 +52,17 @@ export const settings = {
     imprint: 'Impressum',
   },
 
+  /**
+   * „Über die App“: what the app's data comes from. TMDB's terms (themoviedb.org/api-terms-of-use, 3) ask for its
+   * logo, less prominent than the app's own, and this notice, prominently in the app; it stays in English as they
+   * word it.
+   */
+  about: {
+    heading: 'Über die App',
+    tmdb: 'This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.',
+    tmdbLogo: 'TMDB (The Movie Database)',
+  },
+
   /** Under the last group: „Version 1.2.0 · Was ist neu“, which opens the sheet (components/shell/ShellWhatsNewSheet.vue). */
   whatsNew: {
     version: (version: string) => `Version ${version}`,

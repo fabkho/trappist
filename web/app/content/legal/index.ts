@@ -27,7 +27,7 @@ export type LegalDocument = {
 const SOURCES: Record<LegalSlug, { title: string; draft: boolean; updated: string; markdown: string }> = {
   datenschutz: { title: 'Datenschutz', draft: false, updated: '2026-10-12', markdown: datenschutz },
   nutzungsbedingungen: { title: 'Nutzungsbedingungen', draft: false, updated: '2026-10-06', markdown: nutzungsbedingungen },
-  impressum: { title: 'Impressum', draft: false, updated: '2026-10-06', markdown: impressum },
+  impressum: { title: 'Impressum', draft: false, updated: '2026-10-12', markdown: impressum },
 }
 
 export const LEGAL_DOCUMENTS: Record<LegalSlug, LegalDocument> = Object.fromEntries(

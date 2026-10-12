@@ -102,9 +102,8 @@ type MemberProfileRow = {
   bio: string | null
   is_host: boolean
   sub_books: Array<{ title: string; author: string | null; cover: string | null }>
-  top_screens: string[]
-  /** The poster path of each of `top_screens`, same order, null where there is none. */
-  top_screen_covers: (string | null)[]
+  /** Her Serien & Filme in order; `poster` is a path in the bucket `covers` (or null). */
+  screens: Array<{ title: string; kind: string | null; tmdb_id: number | null; year: number | null; poster: string | null }>
   reading_language: string | null
   drinks: string[]
   drink_other: string | null

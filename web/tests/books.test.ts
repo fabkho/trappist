@@ -527,7 +527,6 @@ describe.skipIf(!ready)('the function, against an Apple/Open Library stub', () =
   const COVER_PATH = /^books\/[0-9a-f]{32}\.jpg$/
   const run = Math.random().toString(36).slice(2, 8)
   const publicObject = (path: string) => fetch(`${stack.url}/storage/v1/object/public/covers/${path}`)
-  const posters = async (member: Member) => (await createProfile(member.client).getOwnProfile()).data!.more
 
   it('keeps the picked suggestion\'s cover in our bucket, at the size the shelves need, once', async () => {
     asked.length = 0
@@ -598,24 +597,24 @@ describe.skipIf(!ready)('the function, against an Apple/Open Library stub', () =
     expect(sheet.topBooks[0]!.cover).toBeNull()
   })
 
-  it('looks up the poster of a series or film when she saves it, once, and keeps our copy', async () => {
+  // The `screens` mode of this function is the app cached from before TMDB (supabase/functions/screens): it looks
+  // a typed title up on Apple TV and Wikipedia and remembers the poster by title in `screen_posters`; the follow-up
+  // migration removes it together with the table.
+  it('looks up the poster of a typed title for the app cached from before, once, and keeps our copy', async () => {
     const dora = await signUpMember('Dora Poster')
     await completeMember(dora)
-    const viewer = await signUpMember('Willi Viewer')
-    await completeMember(viewer)
-    const profile = createProfile(dora.client)
     const series = `Serie A ${run}`
     const film = `Film B ${run} (2005)`
     const english = `Serie C ${run}`
     const unknown = `Nirgends ${run}`
+    const posterOf = async (title: string) =>
+      (await sql<{ cover: string | null }>('select cover from public.screen_posters where title_key = $1', [title.toLowerCase()]))[0]?.cover
 
     asked.length = 0
-    const more = { ...(await posters(dora)), screens: [series, film, english] }
-    expect(await profile.setMore(more)).toEqual({ error: null, field: null })
-    const [first, second, third] = (await posters(dora)).screenCovers
-    for (const url of [first, second, third]) {
-      expect(url).toMatch(/\/storage\/v1\/object\/public\/covers\/screens\/[0-9a-f]{32}\.jpg$/)
-      expect((await fetch(url!)).status).toBe(200)
+    expect(await (await post(dora, { screens: [series, film, english] })).json()).toEqual({ stored: 3 })
+    for (const title of [series, film, english]) {
+      expect(await posterOf(title)).toMatch(/^screens\/[0-9a-f]{32}\.jpg$/)
+      expect((await publicObject((await posterOf(title))!)).status).toBe(200)
     }
     // A series asks Apple TV first; a film marked with its year, Wikipedia first; without a German image
     // Wikipedia's English article is followed.
@@ -631,23 +630,15 @@ describe.skipIf(!ready)('the function, against an Apple/Open Library stub', () =
 
     // Saved again: nobody is asked for what is known.
     asked.length = 0
-    await profile.setMore({ ...more, screens: [film, series] })
+    await post(dora, { screens: [film, series] })
     expect(asked).toEqual([])
-    expect((await posters(dora)).screenCovers).toEqual([second, first])
 
     // A title without a poster is remembered as such for a week, not asked for on every save.
-    await profile.setMore({ ...more, screens: [unknown] })
-    expect((await posters(dora)).screenCovers).toEqual([null])
+    await post(dora, { screens: [unknown] })
+    expect(await posterOf(unknown)).toBeNull()
     asked.length = 0
-    await profile.setMore({ ...more, screens: [unknown, series] })
+    await post(dora, { screens: [unknown, series] })
     expect(asked).toEqual([])
-
-    // Other members see them with her sheet; her export names the paths.
-    const sheet = (await createMembers(viewer.client).getMemberProfile(dora.id)).data!
-    expect(sheet.more.screens).toEqual([unknown, series])
-    expect(sheet.more.screenCovers).toEqual([null, first])
-    const exported = (await dora.client.rpc('export_my_data')).data
-    expect(exported.profile.top_screen_covers).toEqual([null, first!.split('/covers/')[1]])
   })
 
   it('does the backfill for the operator only: the best hit\'s cover for each book without one', async () => {

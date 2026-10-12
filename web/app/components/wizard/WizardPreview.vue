@@ -57,7 +57,7 @@ const genres = computed(() => genreNames(genresForm.value.genres, genresForm.val
 // push the form a screen down.
 const shown = computed(() => {
   const { more, handles } = moreShown(moreForm.value, p.value?.more)
-  return { more: { ...more, screens: [], screenCovers: [], subBooks: [] }, handles }
+  return { more: { ...more, screens: [], subBooks: [] }, handles }
 })
 
 // Each book with the cover she will see on her shelf: the picked suggestion's, or the one kept.

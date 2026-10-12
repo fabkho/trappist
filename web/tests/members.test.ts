@@ -16,13 +16,10 @@ import { connectMembers } from './support/conversation'
 
 const KM_PER_DEGREE = 111.32
 
-/**
- * The series of the „Mehr über dich" fixture, tagged per run: `public.screen_posters` keeps
- * one row per title for the whole stack, so a fixed title lets another run's poster answer
- * for it — `profile.test.ts` read exactly such a row for „Testfilm Zwei (2001)". Nothing
- * here asserts a cover today, and nothing should have to think about it.
- */
-const SERIES = `Testserie Eins ${randomUUID().slice(0, 8)}`
+/** The Serien & Filme of the „Mehr über dich" fixture, tagged per run (three: the list is none or three to ten). */
+const tag = randomUUID().slice(0, 8)
+const SERIES = `Testserie Eins ${tag}`
+const SCREENS = [{ title: SERIES, kind: 'tv', tmdbId: 67070, year: 2016 } as const, { title: `Testfilm Zwei ${tag}` }, { title: `Testtitel Drei ${tag}` }]
 
 /** Rough distance in km, good enough to say "within the jitter". */
 function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
@@ -224,7 +221,7 @@ describe('Mehr über dich on the sheet', () => {
     nora = await signUpMember('Nora Nachbarin')
     for (const m of [ida, berit, nora]) await completeMember(m)
     const saved = await createProfile(berit.client).saveMore({
-      screens: [SERIES],
+      screens: SCREENS,
       subBooks: [{ title: 'Ulysses', author: 'James Joyce' }],
       readingLanguage: 'de',
       drinks: ['tee'],
@@ -245,7 +242,11 @@ describe('Mehr über dich on the sheet', () => {
   it('shows the public fields to everybody who may see her', async () => {
     const { data } = await createMembers(nora.client).getMemberProfile(berit.id)
     expect(data!.more).toMatchObject({
-      screens: [SERIES],
+      screens: [
+        { title: SERIES, kind: 'tv', tmdbId: 67070, year: 2016, cover: null },
+        { title: SCREENS[1]!.title, kind: null, tmdbId: null, year: null, cover: null },
+        { title: SCREENS[2]!.title, kind: null, tmdbId: null, year: null, cover: null },
+      ],
       subBooks: [{ title: 'Ulysses', author: 'James Joyce' }],
       readingLanguage: 'de',
       emojis: ['🌊'],

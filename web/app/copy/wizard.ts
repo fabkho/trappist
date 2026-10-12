@@ -169,6 +169,36 @@ export const wizardCopy = {
     },
   },
 
+  /** Lieblings-Serien & Filme (ScreenRowsInput.vue): the book list's words, with TMDB behind the search. */
+  screens: {
+    title: 'Serie oder Film',
+    titleLabel: (index: number) => `Serie oder Film ${index}, Titel`,
+    /** What an entry is, in the search rows and for a screen reader. */
+    kind: { movie: 'Film', tv: 'Serie' },
+    /** Under the list while one or two are in it: how many are still missing of the three. */
+    need: (missing: number) => (missing === 1 ? 'Noch 1 Titel bis drei' : `Noch ${missing} Titel bis drei`),
+    count: (count: number, max: number) => `${count} von ${max}`,
+    add: 'Serie oder Film hinzufügen',
+    full: 'Zehn Titel sind genug, mehr passen nicht in diese Liste.',
+    remove: (index: number) => `Serie oder Film ${index} entfernen`,
+    /** The search: Libellus' palette over the page (ScreenSearchPalette.vue). */
+    search: {
+      dialog: (index: number) => `Serie oder Film ${index} suchen`,
+      placeholder: 'Titel suchen',
+      cancel: 'Abbrechen',
+      clear: 'Eingabe löschen',
+      empty: 'Tippe einen Titel, wir suchen die Serie oder den Film dazu.',
+      typed: (title: string) => `„${title}“ so eintragen`,
+      hint: 'Nichts dabei? Dann trag den Titel einfach so ein.',
+      label: 'Vorschläge',
+      none: 'Nichts gefunden. Du kannst den Titel einfach so eintragen.',
+      found: (count: number) => (count === 1 ? '1 Vorschlag' : `${count} Vorschläge`),
+      /** One suggestion as a screen reader reads it. */
+      option: (title: string, kind: 'movie' | 'tv', year: number | null) =>
+        [title, kind === 'movie' ? 'Film' : 'Serie', year && String(year)].filter(Boolean).join(', '),
+    },
+  },
+
   bio: {
     label: 'Über mich',
     placeholder: 'Ich lese am liebsten …',
