@@ -133,6 +133,17 @@ the height on a laptop, not on the runner), takes a pointer move every 12 px rat
 for `vaul-dragging` to be gone after every drag — a drag that does not end now says so, instead of looking
 like a detent that was asserted too early.
 
+The 1.5.0 gate (run 38184876904) failed three flows that had gone stale rather than broken. Two followed #128 the
+same day it landed and still opened Mein Profil through the tab bar after saving a section — the save stays on
+`/profil/bearbeiten` now, and that screen carries none, so both lead up through the page's own `profileEdit.back`
+(`book-search.spec.ts`; `edit-optimistic.spec.ts` twice, after the online save and after the offline one, whose quiet
+line "Wird gespeichert, sobald du wieder online bist." stands on Mein Profil alone). The third was arithmetic: the
+sheet's flow expected the age `extract(year from age(birth_date))`, which counts from the *session's* day — UTC on
+the runner — while the app shows `public.age_from` on the German day; on her birthday between 00:00 and 02:00 German
+time the two differ by a year („30 · Hamburg“ against the 31 the sheet had). A flow that wants an age asks for it on
+the German day now, and `wizard.spec.ts` counts its member's age from her birthday instead of `getFullYear() - 1990`,
+which was wrong on every day before 15 June.
+
 `web/playwright.config.ts` carries the guard this file suggested: `retries: process.env.CI ? 1 : 0`. A safety
 net under the gate, not the fix — the gate reports a flake instead of holding the release, and locally a
 retry would only hide the same thing from the person who can look at it.

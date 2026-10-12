@@ -124,9 +124,13 @@ test('the sheet opens from ?mitglied= with her tiles, never a phone number, and 
 
   // Skeleton first or content at once; either way the member arrives.
   await expect(page.getByTestId('member.name')).toHaveText('Clara Weber')
-  // Her exact age, as the database counts it: it moves with the calendar, so it is read, not written down.
+  // Her exact age, as the database counts it (`public.age_from`, the function the sheet reads): it
+  // moves with the calendar, so it is read, not written down — and read on the German day, which is
+  // the day the app counts from. `age(birth_date)` alone counts from the *session's* day, and a CI
+  // stack's session runs in UTC: on her birthday between 00:00 and 02:00 German time that read one
+  // year less than the sheet showed (release run 38184876904: „30 · Hamburg“ against her 31).
   const [{ age }] = await sql<{ age: number }>(
-    'select extract(year from age(birth_date))::int as age from public.profiles where id = $1',
+    "select extract(year from age((now() at time zone 'Europe/Berlin')::date, birth_date))::int as age from public.profiles where id = $1",
     [clara],
   )
   await expect(page.getByTestId('member.meta')).toHaveText(`${age} · Hamburg`)
