@@ -2014,9 +2014,9 @@ chevron):
 - Lesen: Volumes (calendar; the count, "Alle" for the host) · Einladungscode einlösen (ticket; not for the host) ·
   Lieblingsgenres (star; the names, "Noch leer") · Lesesprache (translate; a compact `UiSegmented` DE · EN · Beides at
   the row's end, nothing lit while she has none).
-- Bücher: Lieblingsbücher (heart) · Nicht meins (slash) · SuB-Leichen (stack): the first three covers (`xs`) and the
+- Bücher: Lieblingsbücher (heart) · Nicht meins (slash) · SuB-Leichen (stack): the first three covers (`xxs`, 24 px wide, 36 tall: 6 px of air above and below in the 48 px row, the row's height unchanged) and the
   count at the end, "Noch leer" without books.
-- Mehr über dich: Serien & Filme (eye; the first three posters from TMDB, `kind="screen"`, and the count) · Drink der Wahl
+- Mehr über dich: Serien & Filme (eye; the first three posters from TMDB, `kind="screen"`, `xxs`, and the count) · Drink der Wahl
   (drop) · Hobbys (sun) · Lieblings-Emojis (heart; the emojis themselves).
 - Externe Links: Goodreads · READO · StoryGraph · Instagram · TikTok (each a `globe`; "@name", Goodreads her name from
   the link or "Profil", "Noch leer"). Footnote: "Sehen nur Mitglieder, mit denen du verbunden bist."

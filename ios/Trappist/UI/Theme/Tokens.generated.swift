@@ -120,6 +120,7 @@ enum Tokens {
         static let grabber: CGFloat = 36
         static let grabberHeight: CGFloat = 5
         static let emptyArt: CGFloat = 250
+        static let coverXxs: CGFloat = 24
         static let coverXs: CGFloat = 30
         static let coverSm: CGFloat = 40
         static let coverMd: CGFloat = 72
