@@ -257,7 +257,7 @@ describe('posting a GIF from KLIPY (the local stack)', () => {
     const clientId = crypto.randomUUID()
     const sent = await createChat(ida.client).sendMedia(conversation, { kind: 'gif', url, width: 498, height: 278 }, clientId)
     expect(sent.error).toBeNull()
-    expect(sent.data!.media).toEqual({ kind: 'gif', path: null, url, width: 498, height: 278 })
+    expect(sent.data!.media).toEqual({ kind: 'gif', path: null, url, width: 498, height: 278, durationMs: null, peaks: null })
     const again = await createChat(ida.client).sendMedia(conversation, { kind: 'gif', url, width: 498, height: 278 }, clientId)
     expect(again.data!.id).toBe(sent.data!.id)
 
