@@ -120,9 +120,9 @@ select is(tests.weekends_of(:'lena_id'), array['Codewald'], 'hers are as the cod
 -- --------------------------------------------------------------- redeem_invite
 
 select results_eq(
-  $$ select public.redeem_invite('  iwkueste ') ->> 'title' $$,
-  $$ values ('Codeküste') $$,
-  'redeeming another weekend''s code (any case, blanks around) returns that weekend');
+  $$ select r ->> 'title', (r ->> 'volume')::integer from (select public.redeem_invite('  iwkueste ') as r) x $$,
+  $$ select title, volume from public.weekends where title = 'Codeküste' $$,
+  'redeeming another weekend''s code (any case, blanks around) returns that weekend, with its volume');
 select is(tests.weekends_of(:'lena_id'), array['Codeküste', 'Codewald'], 'and makes it hers');
 reset role;
 select is((select uses from public.invite_codes where code = 'IWKUESTE'), 2, 'for one use of the code');
