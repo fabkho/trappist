@@ -803,7 +803,8 @@ Voice messages (r6; `components/chat/ChatComposer.vue`, `ChatVoiceBubble.vue`, `
   "Dieser Browser kann keine Sprachnachrichten aufnehmen." (and no microphone is offered) · else "Die Aufnahme hat nicht geklappt. Bitte versuch es noch einmal."
   Too large / odd type: "Die Aufnahme ist zu groß." / "Dein Gerät nimmt in einem Format auf, das wir nicht verschicken können."
 - **Bubble** (`chat.voice`, `ChatVoiceBubble`): the text bubble's card (mine `ink`, hers the raised paper card with its hairline; 78 %
-  wide, `tail` corner on the last of a run) holding a round **play / pause** button (`chat.voicePlay`, an inverted disc, 44 px touch;
+  wide, `tail` corner on the last of a run) holding a **play / pause** button (`chat.voicePlay`, inverted, 44 px touch; r7: not a disc but a rounded square
+  concentric with the bubble — corner radius = `radius.lg` 20 − the 4 pt inset = 16, and 6 − 4 = 2 on the tail corner of hers, which sits next to it;
   label "Deine Sprachnachricht. Abspielen" / "Sprachnachricht. Pausieren"), the **waveform**
   (`chat.voiceWave`, 32 bars from the stored peaks, a flat set when the sender sent none; the bars played so far in full ink, the rest at
   35 %, `data-played` = bars played; it is a `progressbar` with "0:07 von 0:24") and the **time** (`chat.voiceTime`: its length at rest,

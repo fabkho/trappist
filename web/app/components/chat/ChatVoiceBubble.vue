@@ -5,8 +5,10 @@ import type { ChatItem } from '~/stores/chat'
 import { canPlayHere, useVoicePlayer } from '~/composables/useVoicePlayer'
 
 // A voice message in the thread (r6; docs/DESIGN.md §6 "Chat bubble"): the same card as a text bubble
-// (mine ink with `on-ink` type, hers the raised paper card with its hairline), holding a round play
-// button (an inverted disc: paper on ink, ink on paper), the waveform that is also the progress bar
+// (mine ink with `on-ink` type, hers the raised paper card with its hairline), holding a play button
+// (inverted: paper on ink, ink on paper) whose corners are concentric with the bubble's (r7: the bubble's
+// radius less the inset between them; next to the tail corner the tail radius less the inset, see the
+// style below), the waveform that is also the progress bar
 // (the bars played so far in full ink, the rest quiet) and the time: how long it is, or how far it has
 // played. One voice plays at a time (`useVoicePlayer`). The press is the button's: the message
 // (ChatMessage) counts it for the double-tap ❤️ and the retry of a failed one before it plays.
@@ -34,6 +36,7 @@ const bars = computed(() => {
 })
 const played = computed(() => Math.round(progress.value * bars.value.length))
 const shown = computed(() => (active.value && player.current.positionMs > 0 ? clock(player.current.positionMs / 1000) : clock(total.value / 1000, true)))
+const tailAtButton = computed(() => !mine.value && props.tail !== '')
 const label = computed(() => (mine.value ? chat.voice.bubble.mine : chat.voice.bubble.hers))
 const status = computed(() =>
   chat.voice.bubble.position(clock(active.value ? player.current.positionMs / 1000 : 0), clock(total.value / 1000, true)),
@@ -50,17 +53,18 @@ defineExpose({ toggle })
 
 <template>
   <div
-    class="flex items-center gap-sm rounded-lg py-xs pr-ms pl-xs"
+    class="bubble flex items-center gap-sm rounded-lg py-xs pr-ms pl-xs"
     :class="[tail, mine ? 'bg-ink text-on-ink' : 'edge bg-surface-raised text-ink shadow-raised']"
     data-testid="chat.voice"
     :data-playing="playing || undefined"
     :data-failed="broken || undefined"
+    :data-tail-start="tailAtButton || undefined"
     :data-playable="!unplayable || undefined"
     :data-duration="total"
   >
     <button
       type="button"
-      class="play flex size-(--size-touch) shrink-0 items-center justify-center rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      class="play flex size-(--size-touch) shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       :class="mine ? 'bg-on-ink text-ink' : 'bg-ink text-on-ink'"
       :aria-label="`${label}. ${playing ? chat.voice.bubble.pause : chat.voice.bubble.play}`"
       :aria-pressed="playing"
@@ -106,6 +110,20 @@ defineExpose({ toggle })
 </template>
 
 <style scoped>
+/* The play button's corners follow the bubble's (r7): the bubble's radius less the inset between them, so
+   the two curves are concentric. The bubble's small tail corner (hers, bottom left, last of a run) is next
+   to the button; there it is the tail radius less the inset, never below square. */
+.bubble {
+  --inset: var(--spacing-xs);
+  --corner: calc(var(--radius-lg) - var(--inset));
+  --corner-tail: max(0px, calc(var(--radius-tail) - var(--inset)));
+}
+.play {
+  border-radius: var(--corner);
+}
+.bubble[data-tail-start] .play {
+  border-bottom-left-radius: var(--corner-tail);
+}
 .bar {
   transition: opacity var(--duration-instant) var(--ease-standard);
 }
