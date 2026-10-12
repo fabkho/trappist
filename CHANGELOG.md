@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.1](https://github.com/fabkho/trappist/compare/v1.8.0...v1.8.1) (2026-10-12)
+
+
+### Fixes
+
+* **screens:** refresh TMDB data every month, as TMDB's terms require ([#148](https://github.com/fabkho/trappist/issues/148)) ([a2ec7a3](https://github.com/fabkho/trappist/commit/a2ec7a345b0597db59d5f5ef0f7477148dce7c9f))
+
 ## [1.8.0](https://github.com/fabkho/trappist/compare/v1.7.0...v1.8.0) (2026-10-12)
 
 
