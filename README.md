@@ -129,6 +129,27 @@ files; CI checks they match.
 
 What CI runs and when (and how many Actions minutes that costs): [docs/CI.md](docs/CI.md).
 
+### Sign-in mail
+
+The six-digit code mail is generated like the tokens, from the same `design/tokens.json`:
+`design/emails/magic_link.mjs` says what the mail says, `design/emails/shell.mjs` how it looks (tables,
+inlined colours, system font fallbacks, no remote loads, a `prefers-color-scheme: dark` block). After
+editing either: `cd design && pnpm emails`, which writes `supabase/templates/magic_link.html` and its copy
+`deploy/supabase/templates/magic_link.html` (the CLI refuses a template outside its workdir). Never edit
+the two HTML files; `pnpm emails:check` (CI, `tokens.yml`) fails when they differ from the generator.
+
+The generator fails on text under 4.5:1 in either room, a mail over 20 KB, a missing `lang` or `<title>`,
+anything the mail would fetch, and a missing `{{ .Token }}`. The light room is Blau, the app's default;
+the dark room is Blau read the other way round (`design/emails/shell.mjs`), because the app has no dark
+theme and a mail opened in a dark client must not show a white card.
+
+To see the mail as a member gets it: `cd web && pnpm email:preview` screenshots phone and desktop, light and
+dark, into `web/.email-preview/` (gitignored); `EMAIL_PREVIEW_OUT=<dir>` writes them somewhere else. The
+mail as Supabase really sends it is in Mailpit (http://127.0.0.1:54324) after a sign-in.
+
+Hosted: the hosted project reads its copy through `deploy/supabase/config.toml`, which goes out with
+`supabase config push --workdir deploy`, by hand (see "Auth and database settings" above).
+
 ### iOS (parked)
 
 Needs Xcode 26+ and XcodeGen (`brew install xcodegen`). From `ios/`: copy
