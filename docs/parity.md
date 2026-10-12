@@ -774,8 +774,71 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   ist nicht angekommen. Bitte versuch es noch einmal." · "Bitte schick ein Foto als JPEG, WebP oder PNG oder ein
   GIF." · "Das Bild ist zu groß. Es darf höchstens 2 MB haben." · "Das GIF konnte nicht gesendet werden. Bitte versuch es noch einmal." ·
   "KLIPY antwortet gerade nicht. Bitte versuch es gleich noch einmal."
-- Friends row: "Foto" / "GIF" as the last line. Push: "Ida hat dir ein Foto geschickt." / "Ida hat dir ein GIF
+- Friends row: "Foto" / "GIF" / "Sprachnachricht" as the last line. Push: "Ida hat dir ein Foto geschickt." / "Ida hat dir ein GIF
   geschickt."
+Voice messages (r6; `components/chat/ChatComposer.vue`, `ChatVoiceBubble.vue`, `ChatMessage.vue`, `composables/useVoiceRecorder.ts`,
+`useVoicePlayer.ts`, `data/chatVoice.ts`, `data/chat.ts`, `stores/chat.ts`; database `20270310120000_chat_voice.sql`):
+- **Model.** A voice message is a media message (`kind = media`) of `media_kind = voice`: it keeps every rule of a photo —
+  the private bucket `chat-media` and its read/write policies, the save queue and optimistic bubble, the sweep
+  (`chat-media-sweep`), reactions, the unread count, `last_media_kind`, `push_events.media`, the export's media block — and
+  adds `media_duration_ms` (1 – 120000) and `media_peaks` (≤ 48 values 0 – 100, the waveform). No width and height. The object
+  is `{conversation}/{sender}/{uuid}.{m4a|webm|ogg}` (≤ 3 MB, `audio/mp4` | `audio/webm` | `audio/ogg`; the real type is the
+  object's `mimetype` and the extension, and `send_voice` checks they agree). Posted by `send_voice(conversation, path,
+  duration_ms, peaks, client_id)`, idempotent on `client_id`, same rate limit. A photo is still ≤ 2 MB (`send_media` checks the
+  object's size: `media_too_large`).
+- **Recording: tap to start, tap to send** (not hold). Two minutes is a long time to hold a thumb, the iPhone's long press
+  brings up the text callout and a hold has no way for VoiceOver or Switch Control; Libellus has no voice precedent to follow.
+  While the field is empty the **microphone** (`chat.record`, label "Sprachnachricht aufnehmen", `UiIcon` `mic`) takes the send button's
+  place (with text in the field it is send again). A tap asks the phone for the microphone (its own permission sheet) and starts:
+  the capsule becomes the recording bar (`chat.recorder`) — **✕** "Aufnahme verwerfen" (`chat.voiceCancel`), 28 live level bars
+  (`chat.voiceLevels`, an `AnalyserNode` reading ten times a second), the **timer** "0:07" (`chat.voiceTimer`, `data-ms`) and
+  **send** (`chat.voiceSend`, "Sprachnachricht senden", the ink disc) — and the floating pills give way to one line, a red dot and
+  "Aufnahme läuft" (`chat.recordingStatus`). Send posts it; ✕ throws it away (nothing leaves the device). At 2:00 the recording
+  **stops by itself** ("Länger als 2 Minuten geht nicht. Du kannst die Aufnahme jetzt senden." in the line, the timer at 2:00):
+  ✕ and send still work. Leaving the chat (or the app taking the microphone away) ends the recording: what was recorded stays
+  in the bar. A tap shorter than a second is no message: "Die Aufnahme war zu kurz. Halte sie etwas länger." (`chat.mediaError`).
+- **Microphone problems** (`chat.mediaError`, nothing starts): refused — "Dein Mikrofon ist für diese App ausgeschaltet. Erlaube es in den
+  Einstellungen deines Geräts oder Browsers und versuch es noch einmal." · none — "An deinem Gerät finden wir kein Mikrofon." · taken —
+  "Dein Mikrofon wird gerade von etwas anderem benutzt. Schließ das und versuch es noch einmal." · no `MediaRecorder` —
+  "Dieser Browser kann keine Sprachnachrichten aufnehmen." (and no microphone is offered) · else "Die Aufnahme hat nicht geklappt. Bitte versuch es noch einmal."
+  Too large / odd type: "Die Aufnahme ist zu groß." / "Dein Gerät nimmt in einem Format auf, das wir nicht verschicken können."
+- **Bubble** (`chat.voice`, `ChatVoiceBubble`): the text bubble's card (mine `ink`, hers the raised paper card with its hairline; 78 %
+  wide, `tail` corner on the last of a run) holding a round **play / pause** button (`chat.voicePlay`, an inverted disc, 44 px touch;
+  label "Deine Sprachnachricht. Abspielen" / "Sprachnachricht. Pausieren"), the **waveform**
+  (`chat.voiceWave`, 32 bars from the stored peaks, a flat set when the sender sent none; the bars played so far in full ink, the rest at
+  35 %, `data-played` = bars played; it is a `progressbar` with "0:07 von 0:24") and the **time** (`chat.voiceTime`: its length at rest,
+  how far it has played while playing or paused). One voice plays at a time (`useVoicePlayer`: one `Audio`); starting another or leaving the
+  chat stops it. The length comes from the message, not the file (MediaRecorder files often have none), so there is no seeking.
+  `data-playing`, `data-duration` (ms), `data-playable`, `data-failed` on `chat.voice`. Sound that does not start or breaks off: "Abspielen hat nicht
+  geklappt. Tippen, um es noch einmal zu versuchen." (`chat.voiceFailed`; the next tap loads again). While the signed URL is on its way the
+  button is off ("Sprachnachricht wird geladen" for a screen reader). Her account deleted: "Sprachnachricht entfernt" (as "Foto entfernt").
+- **Sending** works like a photo: the bubble at once, playable from the device's own copy, uploaded into the conversation's folder,
+  then `send_voice` through the queue ("Wird gesendet …", on failure "Nicht gesendet. Tippen, um es noch einmal zu versuchen." — the bubble, or the line under it, sends again;
+  an upload that never finished is uploaded again). Like a photo, a voice message whose upload has not finished is kept in memory only: a reload drops it.
+- **Reactions** keep working: a long press opens the bar, a double tap (or double click) anywhere on the bubble puts ❤️ on it. A second tap on the play button
+  inside the 300 ms window is that double tap (it likes, the sound goes on); a single tap plays or pauses at once.
+- **Types and playback.** The recorder takes the first type `MediaRecorder.isTypeSupported` says yes to: `audio/mp4` (AAC; Safari 14.3+, Chrome 126+ —
+  so every phone that can record can also play it), else `audio/webm;codecs=opus` (older Chrome, Android), else `audio/ogg;codecs=opus` (Firefox), at 48 kbit/s
+  (two minutes ≈ 0.7 MB). Playing is asked of the device (`canPlayType`), no transcoding on the phone:
+
+  | Records \ plays on | iPhone Safari | Android Chrome | Desktop Chrome / Edge | Desktop Safari | Firefox |
+  | --- | --- | --- | --- | --- | --- |
+  | `audio/mp4` (Safari, Chrome ≥ 126) | yes | yes | yes | yes | yes (recent) |
+  | `audio/webm` (older Chrome / Android) | no (a play button is not offered) | yes | yes | yes (14.1+) | yes |
+  | `audio/ogg` (Firefox) | no | yes | yes | no | yes |
+
+  A recording the device cannot play shows the bubble with the button off and "Diese Sprachnachricht kann dein Gerät nicht abspielen." (`chat.voiceUnplayable`).
+  The only mixes that hit it: a webm/ogg from an old Android Chrome or a Firefox to an iPhone. Not testable in CI's WebKit, tried by hand on a phone.
+- **Behind it.** Deleting works as for photos: a message, a conversation or an account that goes puts its object in the sweep's queue; one nobody sent goes after a day.
+  Her account deleted: the object is removed by the app before `delete_my_account()` (`my_chat_media()` lists it), the message stays as "Sprachnachricht entfernt".
+  Inbox ("Sprachnachricht" as the last line), push ("Ida hat dir eine Sprachnachricht geschickt."), `export_my_data` (kind `voice` with path, `duration_ms`, `peaks`; never the audio).
+- **Errors** (`translateVoiceError`, falling back to `translateChatError`): "Die Sprachnachricht konnte nicht gesendet werden. Bitte versuch es noch einmal." ·
+  "Die Sprachnachricht ist nicht angekommen. Bitte versuch es noch einmal." · "Dieses Aufnahmeformat können wir nicht verschicken." · "Die Aufnahme ist zu groß."
+- Tests: pgTAP `supabase/tests/chat_voice_test.sql`; Vitest `tests/chat-voice-rules.test.ts` (types, limits, waveform, clock, mic errors, row → message, inbox) and
+  `tests/chat-voice.test.ts` (upload, `send_voice`, the other member, a stranger); `e2e/chat-voice.spec.ts` (WebKit: a seeded message arrives, plays, takes ❤️ and a
+  long-press reaction, inbox line; a webm on a device that cannot play it) and `e2e/chat-voice-record.spec.ts` (project `voice-record`, Chromium on a Pixel 7 profile
+  with `--use-fake-device-for-media-stream`: record, ✕, too short, send, the other side, denied microphone, auto-stop at 2:00 with the page clock run ahead, offline send and retry).
+  WebKit cannot fake a microphone, which is why recording has its own project; both ran in `pnpm e2e`. Recording on a real iPhone is a manual check.
 - with the host: the "Gastgeberin" label next to her name in the head (the profile button's label "… , Gastgeberin").
   A conversation she opened without a connection starts with the system line "Die Gastgeberin hat dieses Gespräch
   begonnen." (`SYSTEM_TEXTS.host_opened`) and is written in like any other (M5). Bubbles carry no sender line in a
@@ -786,7 +849,7 @@ else in the bar), `chat.stage`, `chat.stageSkeleton` (the head's placeholder), `
 `chat.unavailable`, `chat.toInbox`, `chat.loadError`, `chat.reload`, `chat.thread`, `chat.older`, `chat.olderRetry`,
 `chat.day`, `chat.system`, `chat.message` (`data-mine`, `data-delivery` = `sent` | `sending` | `failed`, `data-kind`,
 `data-key` = client id, `data-departed`), `chat.departedName`, `chat.bubble`, `chat.time`, `chat.sending`,
-`chat.read`, `chat.retry`, `chat.failed`, `chat.react` (the „Reagieren“ button, `aria-expanded`), `chat.reactions` (the
+`chat.read`, `chat.retry`, `chat.failed`, `chat.record`, `chat.recorder`, `chat.recordingStatus`, `chat.voiceCancel`, `chat.voiceSend`, `chat.voiceTimer`, `chat.voiceLevels`, `chat.voice`, `chat.voicePlay`, `chat.voiceWave`, `chat.voiceTime`, `chat.voiceUnplayable`, `chat.voiceFailed`, `chat.react` (the „Reagieren“ button, `aria-expanded`), `chat.reactions` (the
 pill, `data-emoji` = its emoji in order), `chat.reactionBar`, `chat.reactionPick` (`data-emoji`, `aria-pressed`),
 `chat.reactionCopy`, `chat.copied`, `chat.reactionCatcher`, `chat.heartPop` (the double tap's heart), `chat.actions`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
 `chat.readOnly`, `chat.phoneGone`; `chat.profile` carries `data-departed` when she left;

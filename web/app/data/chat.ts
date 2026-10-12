@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { failed, loaded, type Loaded } from './result'
 import { avatarPublicUrl, translateProfileError } from './profile'
+import { voiceExtension, voiceMime } from './chatVoice'
 
 // -------------------------------------------------------------------- types
 
@@ -8,8 +9,11 @@ import { avatarPublicUrl, translateProfileError } from './profile'
 export const MESSAGE_KINDS = ['text', 'phone_share', 'system', 'media'] as const
 export type MessageKind = (typeof MESSAGE_KINDS)[number]
 
-/** What a `media` message shows: a photo from her gallery, or a GIF (KLIPY's, shown from KLIPY's own URL). */
-export type MediaKind = 'image' | 'gif'
+/**
+ * What a `media` message holds: a photo from her gallery, a GIF (KLIPY's, shown from KLIPY's own URL) or a
+ * voice message (a recording, `data/chatVoice.ts`).
+ */
+export type MediaKind = 'image' | 'gif' | 'voice'
 
 /**
  * The picture of a `media` message. `path` is its object in the private bucket
@@ -18,8 +22,21 @@ export type MediaKind = 'image' | 'gif'
  * `url` is a GIF's address at KLIPY (`static*.klipy.com`), shown as it is: such a
  * message has a `url` and no `path` (older GIFs were copied to the bucket and
  * have a `path`). `width` / `height` in pixels, for the bubble's shape before it loads.
+ *
+ * A voice message (`kind: 'voice'`) has a `path` (null once she deleted her account: "Sprachnachricht
+ * entfernt"), no picture (`width` / `height` 1), `durationMs` (what it plays for: the file itself often
+ * cannot say) and `peaks`, the waveform (0 – 100 each; null when the sender's phone made none).
+ * `durationMs` and `peaks` are null for a picture.
  */
-export type MessageMedia = { kind: MediaKind; path: string | null; url: string | null; width: number; height: number }
+export type MessageMedia = {
+  kind: MediaKind
+  path: string | null
+  url: string | null
+  width: number
+  height: number
+  durationMs: number | null
+  peaks: number[] | null
+}
 
 /** The private bucket of the chat's pictures. */
 export const CHAT_MEDIA_BUCKET = 'chat-media'
@@ -160,6 +177,10 @@ const RULES: Array<{ match: string; sentence: string }> = [
   { match: 'media_type_invalid', sentence: 'Bitte schick ein Foto als JPEG, WebP oder PNG oder ein GIF.' },
   { match: 'exceeded the maximum allowed size', sentence: 'Das Bild ist zu groß. Es darf höchstens 2 MB haben.' },
   { match: 'mime type', sentence: 'Bitte schick ein Foto als JPEG, WebP oder PNG oder ein GIF.' },
+  // Voice messages.
+  { match: 'media_duration_invalid', sentence: 'Die Sprachnachricht konnte nicht gesendet werden. Bitte versuch es noch einmal.' },
+  { match: 'media_peaks_invalid', sentence: 'Die Sprachnachricht konnte nicht gesendet werden. Bitte versuch es noch einmal.' },
+  { match: 'media_too_large', sentence: 'Die Datei ist zu groß.' },
   { match: 'klipy_unavailable', sentence: 'KLIPY antwortet gerade nicht. Bitte versuch es gleich noch einmal.' },
 ]
 
@@ -167,6 +188,25 @@ const RULES: Array<{ match: string; sentence: string }> = [
 export function translateChatError(message: string): string {
   const m = message.toLowerCase()
   return RULES.find((r) => m.includes(r.match))?.sentence ?? translateProfileError(message)
+}
+
+/**
+ * The same refusals as they read for a recording (the picture sentences name a "Bild"): used by
+ * `uploadVoice` and by `send_voice`'s answer.
+ */
+const VOICE_RULES: Array<{ match: string; sentence: string }> = [
+  { match: 'media_path_invalid', sentence: 'Die Sprachnachricht konnte nicht gesendet werden. Bitte versuch es noch einmal.' },
+  { match: 'media_missing', sentence: 'Die Sprachnachricht ist nicht angekommen. Bitte versuch es noch einmal.' },
+  { match: 'media_type_invalid', sentence: 'Dieses Aufnahmeformat können wir nicht verschicken.' },
+  { match: 'media_too_large', sentence: 'Die Aufnahme ist zu groß.' },
+  { match: 'exceeded the maximum allowed size', sentence: 'Die Aufnahme ist zu groß.' },
+  { match: 'mime type', sentence: 'Dieses Aufnahmeformat können wir nicht verschicken.' },
+]
+
+/** German sentence for a refusal about a voice message (falls back to `translateChatError`). */
+export function translateVoiceError(message: string): string {
+  const m = message.toLowerCase()
+  return VOICE_RULES.find((r) => m.includes(r.match))?.sentence ?? translateChatError(message)
 }
 
 /** The keys `translateChatError` knows, for tests and parity docs. */
@@ -188,6 +228,8 @@ export type MessageRow = {
   media_url?: string | null
   media_width?: number | null
   media_height?: number | null
+  media_duration_ms?: number | null
+  media_peaks?: number[] | null
 }
 
 /** A message row (RPC or `message.new` payload) as the app's `Message`. */
@@ -209,6 +251,8 @@ export function toMessage(row: MessageRow): Message {
             url: row.media_url ?? null,
             width: row.media_width ?? 1,
             height: row.media_height ?? 1,
+            durationMs: row.media_duration_ms ?? null,
+            peaks: row.media_peaks ?? null,
           }
         : null,
   }
@@ -263,11 +307,15 @@ export function createChat(client: SupabaseClient) {
     return loaded((data as MessageRow[]).map(toMessage))
   }
 
-  const single = async (rpc: string, args: Record<string, unknown>): Promise<Loaded<Message>> => {
+  const single = async (
+    rpc: string,
+    args: Record<string, unknown>,
+    translate: (message: string) => string = translateChatError,
+  ): Promise<Loaded<Message>> => {
     const { data, error } = await client.rpc(rpc, args).single<MessageRow>()
     if (error || !data) {
       if (error?.code === '22P02') return failed(translateChatError('message_conversation_unavailable'))
-      return failed(translateChatError(error?.message ?? ''))
+      return failed(translate(error?.message ?? ''))
     }
     return loaded(toMessage(data))
   }
@@ -305,10 +353,24 @@ export function createChat(client: SupabaseClient) {
     sendMedia(
       conversationId: string,
       media:
-        | { kind: MediaKind; path: string; width: number; height: number }
-        | { kind: 'gif'; url: string; width: number; height: number },
+        | { kind: 'image' | 'gif'; path: string; width: number; height: number }
+        | { kind: 'gif'; url: string; width: number; height: number }
+        | { kind: 'voice'; path: string; durationMs: number; peaks: number[] | null },
       clientId: string,
     ): Promise<Loaded<Message>> {
+      if (media.kind === 'voice') {
+        return single(
+          'send_voice',
+          {
+            p_conversation: conversationId,
+            p_path: media.path,
+            p_duration_ms: Math.round(media.durationMs),
+            p_peaks: media.peaks && media.peaks.length > 0 ? media.peaks.map((p) => Math.round(p)) : null,
+            p_client_id: clientId,
+          },
+          translateVoiceError,
+        )
+      }
       if ('url' in media) {
         return single('send_gif', {
           p_conversation: conversationId,
@@ -347,7 +409,26 @@ export function createChat(client: SupabaseClient) {
     },
 
     /**
-     * Short-lived URLs for pictures of her conversations (the bucket is private;
+     * Uploads a recording (`VoiceMime`, ≤ 3 MB) into her folder of the conversation under the
+     * extension its type has; resolves to its path. The type is stored as it is (`audio/mp4`,
+     * `audio/webm`, `audio/ogg`), without the codec.
+     */
+    async uploadVoice(conversationId: string, voice: Blob): Promise<Loaded<string>> {
+      const { data } = await client.auth.getSession()
+      const me = data.session?.user.id
+      if (!me) return failed(translateChatError('not_signed_in'))
+      const mime = voiceMime(voice.type)
+      if (!mime) return failed(translateVoiceError('media_type_invalid'))
+      const path = `${conversationId}/${me}/${newClientId()}.${voiceExtension(mime)}`
+      const { error } = await client.storage
+        .from(CHAT_MEDIA_BUCKET)
+        .upload(path, voice, { contentType: mime, upsert: false, cacheControl: '3600' })
+      if (error) return failed(translateVoiceError(error.message))
+      return loaded(path)
+    },
+
+    /**
+     * Short-lived URLs for pictures and recordings of her conversations (the bucket is private;
      * the database says who may read which). Paths it may not read are left out.
      */
     async mediaUrls(paths: string[]): Promise<Loaded<Record<string, string>>> {

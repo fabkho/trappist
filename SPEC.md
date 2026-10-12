@@ -138,6 +138,14 @@ for Android. Rules in `ios/AGENTS.md`.
   `chat-media`, readable by the two members of the conversation only (blocks and bans end it). Sent
   optimistically like a text, with retry. Friends: "Foto" / "GIF"; push: "Ida hat dir ein Foto geschickt." /
   "… ein GIF geschickt."
+- **Voice messages** (r6): while the field is empty the microphone stands where send is. **Tap to start, tap to send**
+  (hold-to-record is hard for two minutes, collides with the iPhone's long press and has no path for VoiceOver): the composer becomes a
+  recording bar (✕, live level bars, a timer, send), at most **2 minutes** (it stops itself, the recording can still be sent), a
+  tap under a second is no message, a refused microphone is told in German. The bubble has a play/pause button, the waveform as
+  progress bar and the length; one voice plays at a time. Recorded as `audio/mp4` wherever the browser can (Safari, Chrome 126+),
+  else webm/opus, ogg/opus (Firefox); the real type is stored; a device that cannot play a type says so (no transcoding;
+  matrix in docs/parity.md). A voice message is a media message of `media_kind = voice`: same bucket, queue, retry, reactions,
+  deletion rules and sweep as a photo. Friends: "Sprachnachricht"; push: "Ida hat dir eine Sprachnachricht geschickt."
 - **Reactions** on messages (test round 2): a fixed set of six (❤️ 😂 😮 😢 🔥 📚), one per member and
   message — another replaces hers, the same again takes it back. A long press on a bubble (hers or mine)
   opens a small bar over it; without a long press, the bubble's „Reagieren“ button (out of sight until
@@ -241,8 +249,9 @@ conversations   id, connection_id (unique; accepted only; null once a member del
                 kind ('connection'|'host': opened by the host without a connection)
 messages        id, conversation_id, sender_id (null: system, or a member who deleted her account), body,
                 kind ('text'|'phone_share'|'system': 'connected'|'host_opened'|'media'), client_id (device's, unique per sender),
-                created_at, read_at, media_kind ('image'|'gif'), media_path (unique; in `chat-media`),
-                media_width, media_height   -- a deleted member's phone_share body is '', her media_path null
+                created_at, read_at, media_kind ('image'|'gif'|'voice'), media_path (unique; in `chat-media`),
+                media_width, media_height, media_url (a KLIPY GIF), media_duration_ms, media_peaks (voice)
+                -- a deleted member's phone_share body is '', her media_path null
 member_phones   profile_id, phone (E.164), updated_at   -- private: nobody reads it, not even admins
 blocks          blocker_id, blocked_id, created_at   -- pk (blocker, blocked); the blocker reads her own rows only
 reports         id, reporter_id (null once she deleted her account), reported_id, reason ('belaestigung'|
@@ -315,6 +324,18 @@ Row-Level Security (all tables):
   key (`message_conversation_unavailable`, `message_empty`, `message_too_long`,
   `message_rate_limited`, `message_client_id_required`, `message_client_id_reused`, `phone_invalid`,
   `phone_missing`).
+- **Voice messages** (`20270310120000_chat_voice.sql`): `media_kind = 'voice'` on a `media` message, with
+  `media_path` (`{conversation}/{sender}/{uuid}.{m4a|webm|ogg}` in `chat-media`), `media_duration_ms` (1–120000, i.e. two
+  minutes) and `media_peaks` (≤ 48 `smallint`s 0–100, the waveform), no width, height or url (`messages_media_shape`; a
+  picture has no length or waveform). The bucket takes 3 MB and `audio/mp4`, `audio/webm`, `audio/ogg` besides the pictures;
+  a photo is still ≤ 2 MB (`send_media` checks the object's size, key `media_too_large`). `send_voice(conversation, path,
+  duration_ms, peaks, client_id)` is idempotent on `client_id`, then checks the length (`media_duration_invalid`), the
+  waveform (`media_peaks_invalid`), the path (her folder, this conversation, `media_path_invalid`), the object (`media_missing`,
+  `media_too_large`, `media_type_invalid`: its `mimetype` must be the extension's) and that no other message uses it; same
+  rate limit as every message. `post_message` takes the length and the waveform as two more optional arguments. Push events carry `media = 'voice'`, `inbox()`'s `last_media_kind` is `voice`, `export_my_data()`
+  lists path, `duration_ms` and `peaks` (never the audio), the sweep and the account deletion treat the object like a photo's
+  (`media_path`-keyed). The phone: `web/app/data/chatVoice.ts`, `composables/useVoiceRecorder.ts` / `useVoicePlayer.ts`,
+  `components/chat/ChatVoiceBubble.vue`.
 - **Photos and GIFs** (`20270112120000_chat_media.sql`, `20270305120000_klipy_gifs.sql`): a `media` message
   carries `media_kind` ('image'|'gif'), `media_path` or (a GIF from KLIPY) `media_url`, `media_width`,
   `media_height` (`messages_media_shape`: a path or a url, never both, a url only on a GIF and only
@@ -491,6 +512,8 @@ The web data layer over this model, and the wizard's resume rule, are described 
   terms require: KLIPY gets her IP address and device data, the search words or topic, the GIFs she views and
   sends, and an opaque `customer_id` (a hash of her member id); never her name, e-mail address or member id. A photo's EXIF never leaves the device (canvas re-encode, then the JPEG's APP1/APP13 segments
   dropped, checked on the stored object in `web/e2e/chat-media.spec.ts`).
+  Voice messages (r6): the microphone is opened only after her tap and the phone's permission, and the recording leaves the device only on send (✕ discards it);
+  it is stored in `chat-media` like a photo (private, the two members only, removed with its message, conversation or account).
 - Offline in the profile wizard: answers are kept on the device (localStorage, per member) and sent in
   the background, in order, until the database confirms them; "Weiter" never waits on the network,
   only finishing the profile does.

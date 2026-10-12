@@ -10,8 +10,8 @@
 
 export type PushKind = 'message' | 'request' | 'accept'
 
-/** A message with a picture (photo or GIF): the push names it instead of "hat dir geschrieben". */
-export type PushMedia = 'image' | 'gif'
+/** A message with a picture or a recording: the push names it instead of "hat dir geschrieben". */
+export type PushMedia = 'image' | 'gif' | 'voice'
 
 /** One event as `push_delivery()` hands it to the function. */
 export type Delivery = {
@@ -49,6 +49,7 @@ export const PUSH_COPY: Record<PushKind, { title: string; body: (name: string) =
 export const PUSH_MEDIA_COPY: Record<PushMedia, (name: string) => string> = {
   image: (name) => `${name} hat dir ein Foto geschickt.`,
   gif: (name) => `${name} hat dir ein GIF geschickt.`,
+  voice: (name) => `${name} hat dir eine Sprachnachricht geschickt.`,
 }
 
 /**

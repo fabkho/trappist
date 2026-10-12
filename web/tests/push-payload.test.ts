@@ -40,6 +40,9 @@ describe('the payload', () => {
     expect(buildPayload({ kind: 'message', conversation_id: CONV, actor_first_name: null, media: 'gif' }).body).toBe(
       'Ein Mitglied hat dir ein GIF geschickt.',
     )
+    expect(buildPayload({ kind: 'message', conversation_id: CONV, actor_first_name: 'Ida', media: 'voice' }).body).toBe(
+      'Ida hat dir eine Sprachnachricht geschickt.',
+    )
     // Only a message has a picture.
     expect(buildPayload({ kind: 'accept', conversation_id: CONV, actor_first_name: 'Ida', media: 'gif' }).body).toBe(
       'Ida hat deine Anfrage angenommen.',

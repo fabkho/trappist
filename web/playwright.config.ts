@@ -13,6 +13,28 @@ const PORT = Number(process.env.E2E_PORT ?? 4317)
 // frame can come seconds late: the timeouts below are set apart from the local ones.
 const CI = Boolean(process.env.CI)
 
+// Recording a voice message needs a microphone: WebKit cannot fake one, Chromium can (a generated tone,
+// no prompt). An Android phone in Chrome is who records this way (audio/mp4 since Chrome 126, or webm/opus);
+// the iPhone's recording is what Safari does and is tried by hand (docs/parity.md, "Voice messages").
+// CI installs WebKit only (release.yml, ci.yml), so there the project is left out unless `E2E_CHROMIUM=1`
+// (and Chromium is installed): the flows that receive and play a voice message are WebKit's and run everywhere.
+const voiceRecord = CI && !process.env.E2E_CHROMIUM
+  ? []
+  : [
+      {
+        name: 'voice-record',
+        testMatch: /chat-voice-record\.spec\.ts$/,
+        use: {
+          ...devices['Pixel 7'],
+          browserName: 'chromium' as const,
+          permissions: ['microphone'],
+          launchOptions: {
+            args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+          },
+        },
+      },
+    ]
+
 // User flows on a phone-sized viewport. Together with docs/parity.md these are
 // the behavioral reference for any native port (SPEC.md §8).
 export default defineConfig({
@@ -49,7 +71,8 @@ export default defineConfig({
   // Nina steps aside meanwhile). Side by side with the Orga flows, which need Nina as the host, either
   // could fail; it runs after all of them. Alone: `pnpm e2e --project host --no-deps`.
   projects: [
-    { name: 'flows', testIgnore: /(map|sheet|host)\.spec\.ts$/ },
+    { name: 'flows', testIgnore: /(map|sheet|host|chat-voice-record)\.spec\.ts$/ },
+    ...voiceRecord,
     { name: 'dev-account-map', testMatch: /map\.spec\.ts$/ },
     { name: 'dev-account-sheet', testMatch: /sheet\.spec\.ts$/, dependencies: ['dev-account-map'] },
     { name: 'host', testMatch: /host\.spec\.ts$/, dependencies: ['flows', 'dev-account-sheet'] },

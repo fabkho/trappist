@@ -12,8 +12,9 @@ behavior explicit and its layers clean.
   A test that moves the host (`accounts.is_host`, one account at a time) goes through `withHost`
   (`tests/support/stack.ts`): a Postgres advisory lock keeps the files that do out of each other's way, and
   the previous host comes back afterwards (issue #99).
-- `pnpm e2e` — Playwright, iPhone viewport, WebKit: the critical journeys only (≈ 47 flows, about a minute; first
-  `pnpm exec playwright install webkit`). Not in CI (docs/CI.md).
+- `pnpm e2e` — Playwright, iPhone viewport, WebKit: the critical journeys only (≈ 54 flows, about a minute; first
+  `pnpm exec playwright install webkit chromium` — Chromium only for the `voice-record` project, which records a voice message with a
+  fake microphone; CI installs WebKit alone and leaves that project out). Not in CI (docs/CI.md).
 - `pnpm guide` — the install guide's screenshots (`scripts/guide.spec.ts`, docs/guide/README.md). A script, not a test.
 - `pnpm build` — `nuxt generate` to `.output/public`.
 - No full typecheck runs (`nuxi typecheck`) unless asked.
@@ -68,7 +69,7 @@ behavior explicit and its layers clean.
 4. Entry in `docs/parity.md`: states, actions, edge cases, exact error copy, IDs.
 
 ### E2E policy
-- `pnpm e2e` is the trimmed suite (47 flows, about a minute) on WebKit with an iPhone viewport; the
+- `pnpm e2e` is the trimmed suite (54 flows, about a minute) on WebKit with an iPhone viewport; the
   flows run against `nuxt dev` on a port of their own (`E2E_PORT`, default 4317) and the shared local
   stack. **Playwright is not in CI** (docs/CI.md); you run it before a pull request that touches a
   journey.
