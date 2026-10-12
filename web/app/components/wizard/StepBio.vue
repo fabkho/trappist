@@ -8,8 +8,7 @@ import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 /**
  * Step 6, "Über mich" (SPEC.md §4.2, field 8, optional): a few sentences, at
  * most 300 characters, counted as she types. "Mehr über dich" follows; leaving
- * that one completes the profile. In Profil bearbeiten it stands under
- * StepAbout in the one section „Über dich“ (StepAboutEdit).
+ * that one completes the profile. Profil bearbeiten's „Über mich“ sheet embeds it in edit mode.
  */
 const props = defineProps<{ mode: WizardMode }>()
 
@@ -19,7 +18,6 @@ useStepRefusal(() => 'bio', props.mode, errors)
 
 const bio = ref(wizard.formValues('bio', props.mode))
 const used = computed(() => bio.value.length)
-useLiveForm('bio', props.mode, () => bio.value)
 
 if (props.mode === 'wizard') watch(bio, () => wizard.edit('bio', bio.value))
 

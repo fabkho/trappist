@@ -216,10 +216,10 @@ const EMPTY_QUEUE: QueueSnapshot<WizardJob> = {
  *   the one wait left: `finish()`
  *   after the last step, which empties the queue and completes the profile.
  *
- * Edit mode (`/profil/bearbeiten`) is just as quick: `submitEdit` puts the same
- * write in the same queue, patches the stored profile at once and the page
- * goes back to `/profil`. A refusal comes later, as `editRefusal` (the banner
- * on the profile, leading back to the section); offline shows `offline` there.
+ * Edit mode (`/profil/bearbeiten`, one page of rows, each with a sheet) is just as quick: `submitEdit` puts the
+ * same write in the same queue, patches the stored profile at once and the sheet closes. A refusal comes later,
+ * as `editRefusals` (a sentence under the row's group, with a link that reopens its sheet) and `editRefusal`
+ * (the banner on the profile); offline shows `offline` there.
  */
 export const useWizardStore = defineStore('wizard', () => {
   const profileStore = useProfileStore()
@@ -744,6 +744,9 @@ export const useWizardStore = defineStore('wizard', () => {
     return first ? asRefusal(first) : null
   })
 
+  /** Every edit the database refused and she has not answered yet: Profil bearbeiten files each under its row's group. */
+  const editRefusals = computed<StepRefusal[]>(() => queueState.value.refusals.filter((r) => r.payload.edit).map(asRefusal))
+
   function refusalFor(step: PassableStep): StepRefusal | null {
     const found = queueState.value.refusals.find((r) => stepOfJob(r.payload) === step)
     return found ? { step, error: found.error, field: found.field as ProfileField | null } : null
@@ -857,6 +860,7 @@ export const useWizardStore = defineStore('wizard', () => {
     pendingPhoto,
     refusal,
     editRefusal,
+    editRefusals,
     offline,
     cityProvider,
     loadWeekends,
