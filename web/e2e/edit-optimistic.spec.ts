@@ -46,8 +46,10 @@ test('Speichern returns at once, slow or offline, and the change reaches the dat
   await expect(page).toHaveURL(/\/profil\/bearbeiten$/, { timeout: 1_500 })
   await expect(page.getByTestId('profileEdit.about')).toBeVisible({ timeout: 1_500 })
   expect(Date.now() - tapped).toBeLessThan(1_500)
-  // Mein Profil shows it at once too, from the store.
-  await page.getByTestId('tabs.profil').click()
+  // Mein Profil shows it at once too, from the store. Back on Bearbeiten leads up to it: since #128 a
+  // saved section stays there and that screen carries no tab bar, so the tab is not the way there.
+  await page.getByTestId('profileEdit.back').click()
+  await expect(page).toHaveURL(/\/profil$/)
   await expect(page.getByTestId('profile.about')).toContainText('Ich lese jetzt langsamer.', { timeout: 1_500 })
   // On screen already, not in the database yet; then it arrives, nothing refused.
   expect((await profileOf(member.email)).bio).toBe('Früher.')
@@ -66,6 +68,9 @@ test('Speichern returns at once, slow or offline, and the change reaches the dat
   await page.getByTestId('wizardBio.text').fill('Im Zug geschrieben.')
   await page.getByTestId('wizard.next').click()
   await expect(page).toHaveURL(/\/profil\/bearbeiten$/, { timeout: 1_500 })
+  // The quiet line stands on Mein Profil alone, so back leads up to it (#128: the save stays on Bearbeiten).
+  await page.getByTestId('profileEdit.back').click()
+  await expect(page).toHaveURL(/\/profil$/)
   await expect(page.getByTestId('profile.saving')).toHaveText(OFFLINE_LINE, { timeout: 10_000 })
   expect((await profileOf(member.email)).bio).toBe('Ich lese jetzt langsamer.')
 

@@ -120,8 +120,9 @@ test('Profil bearbeiten and Mein Profil: the same search in the Lieblingsbücher
 
   // Mein Profil: her books in piles, each its own part. Her Lieblingsbücher have room for seven more (their
   // „+“ is there), so do her SuB-Leichen. Its „+“ opens the same search right here; the book picked is on that shelf at once and saved
-  // like an edit.
-  await page.getByTestId('tabs.profil').click()
+  // like an edit. Back on Bearbeiten leads up to Mein Profil: since #128 a saved section stays there and
+  // that screen carries no tab bar, so the tab is not the way there.
+  await page.getByTestId('profileEdit.back').click()
   await expect(page).toHaveURL(/\/profil$/)
   await expect(page.getByTestId('profile.top')).toHaveCount(3)
   await expect(page.getByTestId('profile.addTop')).toBeVisible()
