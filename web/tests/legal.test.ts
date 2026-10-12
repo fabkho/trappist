@@ -64,7 +64,9 @@ describe('the legal documents', () => {
       // Covers and posters kept with the book: copied by our server, from where, and that nobody else's phone asks.
       'Titelbilder und Plakate', 'Wikimedia Foundation', 'in unseren Speicher bei Supabase',
       // Optional „Mehr über dich“ fields (round 8).
-      'dein Lese-Format', 'die Höhe deines SuBs', 'deine Haustiere']) {
+      'dein Lese-Format', 'die Höhe deines SuBs', 'deine Haustiere', 'von denen du jedes Buch ungesehen kaufst',
+      // The author search behind Auto-Buy-Autor:innen: Open Library again, only the typed words, from our server.
+      'Autorensuche', 'in das Namensfeld tippst']) {
       expect(text).toContain(name)
     }
   })

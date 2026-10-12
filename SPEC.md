@@ -93,7 +93,7 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
 | 7 | Hat mir nicht gefallen: books I couldn't stand | 0 to 10 × title, same search | no |
 | 8 | Short bio | text ≤300 chars | no |
 | 9 | Phone number | stored privately, only shared via explicit action (see 4.4) | no |
-| 10 | „Mehr über dich" (wizard's last step; in Profil bearbeiten its fields are rows of their own) | Lieblings-Serien & Filme (0 to 10, picked from TMDB's search, with their posters) · SuB-Leichen (≤10 books, a title, and the author when the book search found it) · SuB-Höhe (a range — unter 20, 20–50, 50–100, 100–200, 200+ — and, optionally, the exact number) · Lesesprache (Deutsch, Englisch, gemischt) · Lese-Format (Print/Buch, eBook, Hörbuch; several) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Externe Links: Goodreads, Fable and Bookie (the link to her profile each), READO, Instagram, TikTok (a name each; only connected members see them) | no, every one |
+| 10 | „Mehr über dich" (wizard's last step; in Profil bearbeiten its fields are rows of their own) | Lieblings-Serien & Filme (0 to 10, picked from TMDB's search, with their posters) · SuB-Leichen (≤10 books, a title, and the author when the book search found it) · SuB-Höhe (a range — unter 20, 20–50, 50–100, 100–200, 200+ — and, optionally, the exact number) · Lesesprache (Deutsch, Englisch, gemischt) · Lese-Format (Print/Buch, eBook, Hörbuch; several) · Auto-Buy-Autor:innen (≤10 authors whose every book she buys unseen, picked in an Open Library author search or typed as it is; a shared one is a reason in matching) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Externe Links: Goodreads, Fable and Bookie (the link to her profile each), READO, Instagram, TikTok (a name each; only connected members see them) | no, every one |
 
 - **Weekends come from invite codes.** The wizard has no step for them (test round 8; it showed hers read-only before): they
   stand in the facts of Mein Profil ("Volumes", members say Volume for a weekend; the host's line is unchanged) and in Profil
@@ -244,6 +244,9 @@ profile_options id, kind ('genre'|'drink'|'hobby'), key (stable slug, never chan
                 has may stay once retired (trigger profiles_qq_options_known; "andere" is no row)
 books (+)       kind 'sub': SuB-Leichen, ≤3
 profiles (+)    job (Beruf, trimmed, 1–60 or null; job_too_long)   -- visible to members (member_profile().job)
+autobuy_authors id, profile_id (cascade), position 1..10, name (1–120), ol_key (Open Library's 'OL…A' or null),
+                top_work (≤200 or null)   -- her Auto-Buy-Autor:innen; no write grant: set_autobuy_authors(list),
+                own rows only (RLS), the others through member_profile()/admin_member()
 profile_handles profile_id, instagram (normalised handle), tiktok (2–24 a–z 0–9 _ ., last no "."), fable (the slug of
                 fable.co/fabler/<slug>: a name, "-", 6–20 digits), bookie (a link to a page of bookie.de ≤200), reado (1–40 letters digits . _ -, as typed), goodreads (the link to her profile on
                 goodreads.com ≤200; a legacy name ≤40 stays)   -- no grant: set_handles(six values),
@@ -659,6 +662,11 @@ Decided for „Mehr über dich" (the owner's decisions after Nina's test, and th
 - **Structured values** for a later matching; Lieblingsgenres, Lieblingsbücher and Hat mir nicht gefallen are not duplicated.
 - **SuB-Leichen are a third book list** (`books.kind = 'sub'`, `set_books`) (worker); one input component for every
   book list (`BookRowsInput`), which now carries the book search.
+- **Auto-Buy-Autor:innen** (round 8, the owner's mock): up to ten authors whose every book she buys unseen, in the
+  book lists' box with names (`AuthorRowsInput`) and picked in a search palette of the book search's shape
+  (`AuthorSearchPalette`, the `books` function's author mode: Open Library's author index, cleaned and ranked
+  server-side; „… so eintragen“ keeps a typed name without a key). A shared author is a matching reason
+  (`kind: 'autobuy'`) that replaces the book-derived one for the same author (20270318120000).
 
 Decided for the length of the book lists (the owner's test round 4):
 

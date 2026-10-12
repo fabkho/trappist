@@ -116,7 +116,8 @@ Checked live against `https://openlibrary.org/search/authors.json` (with the `bo
 - **It matches whole words, not prefixes:** `q=colleen hoo` → 0 hits, `q=colleen hoover` → 5. A trailing `*` makes a
   prefix (`colleen hoo*`, `rebecca yar*` work), but a bare short prefix ranks badly (`fitz*` → 6 911 hits, Sebastian
   Fitzek not in the first six; `fitzek` → him first). So the function asks the exact words first and adds the
-  prefix variant only when fewer than three useful hits came back (two calls at most, in parallel).
+  prefix variant only when fewer than three useful hits came back (two calls at most, one after the other, the second only when the first answered and found little; a failing or
+  429 first call ends it, and a 429 rests Open Library for a minute).
 - **Noise to clean up in the function** (observed): duplicate entries for one author (`Colleen Hoover` twice, one with
   0 works), inverted spellings (`Hoover, Colleen`), translators and co-author strings
   (`Pauline Vidal (Traduction) Colleen Hoover`, `Hoover Colleen,Tarryn Fisher`), unrelated people with a similar word.
@@ -144,15 +145,16 @@ New field in `matching_side` (composite type: `alter type … add attribute auto
 counts `'a:' || k` for rarity. Rules, in the family of the existing fields:
 
 - **Counts only when both filled it in** (empty = unknown).
-- **Author key `k`** (computed in `matching_sides()`, like the book `k`): the entry's `ol_key` when it has one,
-  else the same key another member's *same-named* entry has (a typed „Colleen Hoover“ meets a picked one), else
-  `'n:' || matching_author_key(name)` (the existing helper: words folded and sorted, so „Hoover, Colleen“ =
-  „Colleen Hoover“). Two entries are the same author when their `k` is equal.
+- **Author key `k`** (computed in `matching_sides()`, like the book `k`): `'n:' || matching_author_key(name)` (the
+  existing helper: words folded and sorted, so „Hoover, Colleen“ = „Colleen Hoover“, a typed name meets a picked one).
+  The Open Library key does not decide identity (Open Library has several records of one author and the search hands
+  out whichever it ranks first; two members who both picked her need not hold the same key); it only joins spellings:
+  the entries that carry one key read as the name most of them have. Two entries are the same author when their `k` is equal.
 - **Score:** weight `w = 2.5`; evidence per shared author `0.6 + 0.4·rarity` (rarity from `a:`-df, so a blockbuster
   author everybody has says less than a niche one), scaled by `sqrt(3 / max(3, shorter list))` like the long book
   lists, saturated `1 − e^(−1.4·evidence)`. (Books are 5, weekends/genres 3, Nicht meins 2: a devotion signal, but
   one popular author is easy to share, hence between genres and Nicht meins.)
-- **Reason** `{kind: 'autobuy', name}`, strength `1.9 + 0.2·rarity` (a shared book is 2.3 + …, one weekend 1.9), at
+- **Reason** `{kind: 'autobuy', name}` (the picked spelling, else one without a comma, else the viewer's), strength `1.9 + 0.2·rarity` (a shared book is 2.3 + …, one weekend 1.9), at
   most two of the kind. It **replaces** the book-derived `author` reason ("Ihr mögt beide Jane Austen") for the same
   author, so a pair never reads the same author twice.
 - **Copy** (`app/copy/matching.ts`, `ReasonKind` in `app/data/matching.ts`):
