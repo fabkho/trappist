@@ -4,8 +4,8 @@ import { OTHER_LABEL } from '~/copy/options'
 import { checkMore } from '~/data/checks'
 import type { MoreValues } from '~/data/draft'
 import {
-  GOODREADS_LINK_MAX,
   OTHER_MAX,
+  PLATFORMS,
   READING_LANGUAGES,
   SCREEN_TITLE_MAX,
   type Drink,
@@ -15,13 +15,15 @@ import {
 import { OTHER_KEY, type OptionKind } from '~/data/options'
 import { useOptionsStore } from '~/stores/options'
 import { useWizardStore } from '~/stores/wizard'
+import PlatformField from '../profile-edit/PlatformField.vue'
 import BookRowsInput from './BookRowsInput.vue'
 import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 
 /**
  * Step 7, "Mehr über dich" (SPEC.md §4.2, optional, the last step): Top 3
  * Serien & Filme, SuB-Leichen, Lesesprache, Drink der Wahl, Lieblings-Emojis,
- * Hobbys, and Instagram and Goodreads/READO, which only connected members see.
+ * Hobbys, and the five Externe Links (Goodreads, READO, StoryGraph, Instagram, TikTok), which only
+ * connected members see; an empty one offers the names she gave on another platform as chips.
  * Every field may stay empty; "Überspringen" leaves it all as it is. Leaving
  * the step (either way) completes the profile in the wizard. Drinks and hobbies
  * are the Orga's lists (`useOptionsStore`, read fresh when the step opens); one
@@ -33,7 +35,9 @@ const wizard = useWizardStore()
 const { errors, clear, take, add, any } = useWizardErrors()
 useStepRefusal(() => 'more', props.mode, errors)
 
-const form = reactive<MoreValues>(wizard.formValues('more', props.mode))
+const start = wizard.formValues('more', props.mode)
+// A draft kept from before the new platforms has none of them.
+const form = reactive<MoreValues>({ ...start, reado: start.reado ?? '', storygraph: start.storygraph ?? '', tiktok: start.tiktok ?? '' })
 
 const options = useOptionsStore()
 onMounted(() => void options.refresh())
@@ -45,7 +49,6 @@ const chipsOf = (kind: Exclude<OptionKind, 'genre'>) => [
 ]
 const drinkChips = computed(() => chipsOf('drink'))
 const hobbyChips = computed(() => chipsOf('hobby'))
-useLiveForm('more', props.mode, () => form)
 
 if (props.mode === 'wizard') {
   watch(form, () => wizard.edit('more', JSON.parse(JSON.stringify(form)) as MoreValues), { deep: true })
@@ -75,8 +78,7 @@ function toggleHobby(key: Hobby) {
 }
 
 watch(() => form.emojis, () => delete errors.emojis)
-watch(() => form.instagram, () => delete errors.instagram)
-watch(() => form.goodreads, () => delete errors.goodreads)
+for (const platform of PLATFORMS) watch(() => form[platform], () => delete errors[platform])
 watch(() => [...form.screens], () => delete errors.screens)
 
 function save(): boolean {
@@ -246,7 +248,7 @@ defineExpose<StepHandle>({ save })
       />
     </section>
 
-    <!-- Online: only connected members see these two -->
+    <!-- Externe Links: only connected members see them -->
     <section class="flex flex-col gap-lg" aria-labelledby="wizard-more-online">
       <div class="flex flex-col gap-xs">
         <h2 id="wizard-more-online" class="eyebrow">{{ copy.online }}</h2>
@@ -255,33 +257,15 @@ defineExpose<StepHandle>({ save })
           {{ copy.onlineNote }}
         </p>
       </div>
-      <UiField
-        id="wizard-more-instagram"
-        v-model="form.instagram"
-        :label="copy.instagram"
-        :placeholder="copy.instagramPlaceholder"
-        :error="errors.instagram"
-        error-testid="wizardMore.instagramError"
-        autocapitalize="none"
-        autocomplete="off"
-        autocorrect="off"
-        spellcheck="false"
-        inputmode="url"
-        data-testid="wizardMore.instagram"
-      />
-      <UiField
-        id="wizard-more-goodreads"
-        v-model="form.goodreads"
-        :label="copy.goodreads"
-        :placeholder="copy.goodreadsPlaceholder"
-        :hint="copy.goodreadsHint"
-        :error="errors.goodreads"
-        error-testid="wizardMore.goodreadsError"
-        :maxlength="GOODREADS_LINK_MAX"
-        autocapitalize="none"
-        autocorrect="off"
-        spellcheck="false"
-        data-testid="wizardMore.goodreads"
+      <PlatformField
+        v-for="platform in PLATFORMS"
+        :key="platform"
+        v-model="form[platform]"
+        :platform="platform"
+        :id="`wizard-more-${platform}`"
+        :names="form"
+        :error="errors[platform]"
+        :testid="`wizardMore.${platform}`"
       />
     </section>
   </div>

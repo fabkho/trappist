@@ -19,8 +19,6 @@ import {
   normaliseTiktok,
   parseEmojis,
   SCREENS_MAX,
-  splitGoodreadsReado,
-  platformUrl,
   type Drink,
   type Handles,
   type Hobby,
@@ -65,15 +63,9 @@ export type MoreValues = {
   hobbies: Hobby[]
   hobbyOther: string
   instagram: string
-  /**
-   * Today's one field "Goodreads oder READO": a link to reado.app goes to READO, anything else to Goodreads
-   * (`splitGoodreadsReado`). Shows her READO link when that is all she has.
-   */
+  /** Her Goodreads link (a legacy name stays as it was). */
   goodreads: string
-  /**
-   * Her READO / StoryGraph / TikTok as a field of their own (Profil bearbeiten) or as stored and kept while no
-   * field shows them. A draft kept from before them has none.
-   */
+  /** Her READO / StoryGraph / TikTok names, as typed. A draft kept from before them has none. */
   reado?: string
   storygraph?: string
   tiktok?: string
@@ -190,9 +182,8 @@ export function storedValues<S extends DraftStep>(step: S, p: OwnProfile | null)
       hobbies: [...(p?.more.hobbies ?? [])],
       hobbyOther: p?.more.hobbyOther ?? '',
       instagram: p?.handles.instagram ?? '',
-      // One box for two platforms: with no Goodreads her READO name shows as the link it is.
-      goodreads: p?.handles.goodreads ?? (p?.handles.reado ? (platformUrl('reado', p.handles.reado) ?? '') : ''),
-      reado: p?.handles.goodreads ? (p.handles.reado ?? '') : '',
+      goodreads: p?.handles.goodreads ?? '',
+      reado: p?.handles.reado ?? '',
       storygraph: p?.handles.storygraph ?? '',
       tiktok: p?.handles.tiktok ?? '',
     }),
@@ -317,15 +308,11 @@ export function confirmSection(draft: Draft, step: DraftStep, rev: number): bool
 
 // ----------------------------------------------------------- Mehr über dich
 
-/**
- * The Goodreads, READO, StoryGraph and TikTok parts of the form as written: the one box "Goodreads oder READO"
- * is split by what it holds, and a READO link in it wins over the kept READO name.
- */
+/** The Goodreads, READO, StoryGraph and TikTok parts of the form as written (the database normalises them). */
 function handlesFromForm(v: MoreValues): Pick<HandlesInput, 'goodreads' | 'reado' | 'storygraph' | 'tiktok'> {
-  const box = splitGoodreadsReado(v.goodreads)
   return {
-    goodreads: box.goodreads || null,
-    reado: box.reado || (v.reado ?? '').trim() || null,
+    goodreads: v.goodreads.trim() || null,
+    reado: (v.reado ?? '').trim() || null,
     storygraph: (v.storygraph ?? '').trim() || null,
     tiktok: (v.tiktok ?? '').trim() || null,
   }

@@ -585,7 +585,7 @@ describe('Mehr über dich', () => {
     )
     expect(
       await profile.saveMore({ ...NO_MORE, ...NO_HANDLES, subBooks: [], instagram: 'lena', goodreads: 'x'.repeat(41) }),
-    ).toMatchObject({ error: 'Dein Goodreads- oder READO-Name darf höchstens 40 Zeichen lang sein.', field: 'goodreads' })
+    ).toMatchObject({ error: 'Dein Goodreads-Eintrag darf höchstens 40 Zeichen lang sein.', field: 'goodreads' })
     expect((await profile.setHandles({ ...NO_HANDLES, goodreads: 'https://example.com/lena' })).error).toBe(
       'Das ist kein Link zu Goodreads. Trag den Link zu deinem Profil dort ein.',
     )

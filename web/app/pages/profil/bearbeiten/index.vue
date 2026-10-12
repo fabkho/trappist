@@ -1,21 +1,37 @@
 <script setup lang="ts">
-import type { IconName } from '#ui/components/ui/Icon.vue'
 import { genreNames } from '~/copy/genres'
-import { moreCopy } from '~/copy/more'
-import { wizardCopy as copy } from '~/copy/wizard'
-import { ageFrom, type Book, type OwnProfile } from '~/data/profile'
+import { drinkNames, hobbyNames } from '~/copy/more'
+import { profileEditCopy as copy } from '~/copy/profileEdit'
+import { wizardCopy } from '~/copy/wizard'
+import { checkAbout } from '~/data/checks'
+import { goodreadsLink, READING_LANGUAGES, type ReadingLanguage } from '~/data/more'
+import {
+  EDIT_GROUPS,
+  groupOf,
+  isEditRow,
+  rowOfRefusal,
+  type AnyRow,
+  type EditGroup,
+  type EditRow,
+} from '~/data/profileEdit'
+import type { Book } from '~/data/profile'
+import { birthDateRange } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
-import { EDIT_SECTIONS, type EditSection } from '~/composables/useWizardStep'
+import { useWizardStore } from '~/stores/wizard'
+import EditGroupSection from '~/components/profile-edit/EditGroup.vue'
+import EditSheet from '~/components/profile-edit/EditSheet.vue'
 
 /**
- * Edit mode (#7; layout C): a pushed screen the way Libellus pushes one — the round glass
- * back button over the page, the large title, then the wizard's sections as one group of
- * hairline rows, each opening its step with "Speichern" instead of "Weiter". A row shows
- * what is in it at its end: her face, the first three covers of her Lieblingsbücher and of Nicht meins (and „+7“ for the rest), her
- * emojis, else the summary in a quiet line. Below them "Deine Wochenenden": hers,
- * read-only, and "Einladungscode einlösen" for another weekend (not for the host, who is
- * at every weekend). Only for a complete profile; an incomplete one is finished in the
- * wizard first. Back always goes up to the Profil.
+ * Profil bearbeiten as one page of settings rows (docs/DESIGN.md §7; Libellus' Profile → Account): a hero (her
+ * face in a ring is the way to the photo, her name, her Beruf), then groups — an eyebrow over an inset
+ * `UiRowGroup`, every field its own `UiRow` (icon, label, value, chevron). A row opens one `UiSheet` with just
+ * that field (`EditSheet`); „Sichern“ checks it on the device, puts the write on the save queue and closes at
+ * once, Cancel discards. What fits in a row is changed in it and saved on change: Geburtstag (the native date
+ * picker over the row, `UiDateRow`) and Lesesprache (a compact segmented control). Nothing waits on the network;
+ * a refusal comes later as a sentence under its group with a link that reopens the sheet, no connection as the
+ * calm line that it will be saved. Only for a complete profile; an incomplete one is finished in the wizard
+ * first. `?feld=<row>` opens a row's sheet (old links, the profile's „+“, the refusal's link). Back goes up to
+ * the Profil.
  */
 definePageMeta({
   layout: false,
@@ -27,79 +43,147 @@ definePageMeta({
     },
   ],
 })
-useHead({ title: copy.edit.title })
+useHead({ title: copy.title })
 
 const profileStore = useProfileStore()
+const wizard = useWizardStore()
+const route = useRoute()
 const me = computed(() => profileStore.profile)
 
-// The photo leads, as on the profile itself; then the wizard's order, with Über mich inside Über dich.
-const order = EDIT_SECTIONS
+onMounted(() => void wizard.ensureReady())
 
-/** A section's mark on the layer's icon grid. */
-const marks: Record<Exclude<EditSection, 'photo'>, IconName> = {
-  about: 'person',
-  'weekends-genre': 'calendar',
-  top: 'star',
-  hate: 'close',
-  more: 'plus',
-}
+// ------------------------------------------------------------------ the sheet
 
-// "Mehr über dich": how many parts she filled in (her emojis, if any, stand at the row's end instead).
-function moreSummary(p: OwnProfile): string {
-  const m = p.more
-  const parts = [
-    m.screens.length,
-    m.subBooks.length,
-    m.readingLanguage ? 1 : 0,
-    m.drinks.length,
-    m.emojis.length,
-    m.hobbies.length,
-    p.handles.instagram ? 1 : 0,
-    p.handles.goodreads ? 1 : 0,
-    p.handles.reado ? 1 : 0,
-    p.handles.storygraph ? 1 : 0,
-    p.handles.tiktok ? 1 : 0,
-  ].filter((n) => n > 0).length
-  if (parts === 0) return copy.edit.empty
-  return moreCopy.summary(parts)
-}
-
-const titles = (books: Book[]) =>
-  books.length ? books.map((book) => book.title).join(', ') : copy.edit.empty
-
-const summaries = computed<Record<EditSection, string>>(() => {
-  const p = me.value
-  if (!p) return { about: '', photo: '', 'weekends-genre': '', top: '', hate: '', more: '' }
-  const genres = genreNames(p.genres, p.genreOther).join(', ')
-  return {
-    photo: p.avatarUrl ? copy.edit.photoSet : copy.edit.photoNone,
-    about: [p.name, p.birthDate ? String(ageFrom(p.birthDate)) : null, p.city]
-      .filter(Boolean)
-      .join(' · '),
-    // Her weekends are listed under "Deine Wochenenden" below, so the row names her genres
-    // (nothing said twice); the host, who has no list there, reads that she is at all of them.
-    'weekends-genre': [p.isHost ? copy.edit.weekendsHost : null, genres].filter(Boolean).join(' · ') || copy.edit.empty,
-    top: titles(p.topBooks),
-    hate: titles(p.hateBooks),
-    more: moreSummary(p),
-  }
+const sheetRow = ref<EditRow | null>(null)
+/** What the sheet shows; stays while it slides away. */
+const shownRow = ref<EditRow | null>(null)
+const cycle = ref(0)
+const sheetOpen = computed({
+  get: () => sheetRow.value !== null,
+  set: (open: boolean) => {
+    if (!open) sheetRow.value = null
+  },
 })
 
-/** How many covers a row shows at its end; the rest of up to ten books is „+7“. */
-const COVERS_SHOWN = 3
-const booksOf = (section: EditSection): Book[] => {
-  if (!me.value) return []
-  if (section === 'top') return me.value.topBooks
-  if (section === 'hate') return me.value.hateBooks
-  return []
+function openRow(row: EditRow) {
+  cycle.value += 1
+  shownRow.value = row
+  sheetRow.value = row
 }
-/** What a row shows at its end instead of words: the first books as covers. */
-const covers = (section: EditSection): Book[] => booksOf(section).slice(0, COVERS_SHOWN)
-const moreCovers = (section: EditSection): number => Math.max(0, booksOf(section).length - COVERS_SHOWN)
-const emojis = computed(() => me.value?.more.emojis ?? [])
 
-// Back always leads up to the Profil: not by history, which after a section
-// (/profil/bearbeiten/top) would lead back into it.
+// `?feld=<row>` opens that row's sheet once, then leaves the address clean (a reload or Back does not reopen it).
+watch(
+  () => [route.query.feld, me.value?.id] as const,
+  async ([feld, id]) => {
+    if (!id || typeof feld !== 'string') return
+    await navigateTo('/profil/bearbeiten', { replace: true })
+    if (isEditRow(feld)) openRow(feld)
+  },
+  { immediate: true },
+)
+
+// ----------------------------------------------------------------- what rows say
+
+const empty = copy.empty
+const dateFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })
+const dayMonthFormat = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' })
+const atNoon = (iso: string) => new Date(`${iso}T12:00:00`)
+
+const birthday = computed(() => me.value?.birthDate ?? '')
+const birthdayText = computed(() => (birthday.value ? dateFormat.format(atNoon(birthday.value)) : undefined))
+/** „12. März“ for the footnote, the day and month only others see (a no-break space keeps them together). */
+const dayMonth = computed(() => (birthday.value ? dayMonthFormat.format(atNoon(birthday.value)).replace(' ', '\u00A0') : null))
+const range = birthDateRange()
+
+const genres = computed(() => genreNames(me.value?.genres ?? [], me.value?.genreOther).join(', '))
+const drinks = computed(() => (me.value ? drinkNames(me.value.more).join(', ') : ''))
+const hobbies = computed(() => (me.value ? hobbyNames(me.value.more).join(', ') : ''))
+const emojis = computed(() => (me.value?.more.emojis ?? []).join(''))
+
+/** How many covers a row shows at its end; the number says the rest. */
+const COVERS_SHOWN = 3
+const shelves = computed<Record<'top' | 'hate' | 'sub', Book[]>>(() => ({
+  top: me.value?.topBooks ?? [],
+  hate: me.value?.hateBooks ?? [],
+  sub: me.value?.more.subBooks ?? [],
+}))
+const shelfRows = ['top', 'hate', 'sub'] as const
+const shelfIcon = { top: 'heart', hate: 'slash', sub: 'stack' } as const
+const screens = computed(() => me.value?.more.screens ?? [])
+const posters = computed(() => me.value?.more.screenCovers ?? [])
+const weekendCount = computed(() => me.value?.weekends.length ?? 0)
+
+/** A platform's row value: her name there as @name, Goodreads' link as her name from it or a plain mark. */
+function linkValue(platform: 'goodreads' | 'reado' | 'storygraph' | 'instagram' | 'tiktok'): string {
+  const value = me.value?.handles[platform]
+  if (!value) return ''
+  if (platform !== 'goodreads') return `@${value}`
+  const link = goodreadsLink(value)
+  return link ? (link.name ?? 'Profil') : value
+}
+const platformRows = ['goodreads', 'reado', 'storygraph', 'instagram', 'tiktok'] as const
+
+// ------------------------------------------------------------- in-row changes
+
+/** Sentences of the device's own checks for the rows that change in place, filed like a refusal. */
+const local = reactive<Partial<Record<AnyRow, string>>>({})
+
+function setBirthday(day: string) {
+  delete local.birthday
+  // The picker was cleared: a birthday is required, nothing is sent, the row keeps hers.
+  if (!day || day === birthday.value || !me.value) return
+  const problem = checkAbout({ name: me.value.name, birthDate: day }).birthDate
+  if (problem) {
+    local.birthday = problem
+    return
+  }
+  wizard.submitEdit('about', { ...wizard.formValues('about', 'edit'), birthDate: day })
+}
+
+const language = computed<ReadingLanguage | 'none'>({
+  get: () => me.value?.more.readingLanguage ?? 'none',
+  set: (key) => {
+    if (key === 'none' || key === me.value?.more.readingLanguage) return
+    wizard.submitEdit('more', { ...wizard.formValues('more', 'edit'), readingLanguage: key })
+  },
+})
+const languageOptions = READING_LANGUAGES.map((value) => ({ value, label: copy.languageNames[value] }))
+
+// ------------------------------------------------------------------- refusals
+
+/** The refusals and device checks of each group, in the page's order. */
+const refusals = computed(() => {
+  const out: Record<EditGroup, { row: string; label: string; error: string; sheet: EditRow | null; step: string }[]> = {
+    about: [],
+    read: [],
+    books: [],
+    more: [],
+    links: [],
+  }
+  for (const refused of wizard.editRefusals) {
+    const row = rowOfRefusal(refused.step, refused.field)
+    out[groupOf(row)].push({
+      row,
+      label: copy.rows[row],
+      error: refused.error,
+      sheet: isEditRow(row) ? row : null,
+      step: refused.step,
+    })
+  }
+  for (const [row, error] of Object.entries(local) as [AnyRow, string][]) {
+    out[groupOf(row)].push({ row, label: copy.rows[row], error, sheet: null, step: `local:${row}` })
+  }
+  return out
+})
+
+function dismiss(step: string) {
+  if (step.startsWith('local:')) delete local[step.slice(6) as AnyRow]
+  else wizard.dismissRefusal(step as Parameters<typeof wizard.dismissRefusal>[0])
+}
+
+const saving = computed(() => (wizard.offline ? copy.offline : ''))
+
+/** Back always leads up to the Profil: not by history, which after a sheet's address changes would not. */
 function back() {
   void navigateTo('/profil')
 }
@@ -107,54 +191,171 @@ function back() {
 
 <template>
   <main class="safe-x mx-auto flex min-h-dvh w-full max-w-(--size-max-content) flex-col bg-surface">
-    <div class="flex flex-1 flex-col px-screen pb-xxl">
-      <UiTopBar :back-label="copy.edit.toProfile" back-testid="profileEdit.back" @back="back" />
+    <UiTopBar :back-label="copy.back" back-testid="profileEdit.back" @back="back" />
 
-      <header class="pt-bar">
-        <h1 class="text-large-title" data-testid="profileEdit.title">{{ copy.edit.title }}</h1>
-      </header>
+    <ErrorBanner v-if="profileStore.status === 'error'" class="mx-screen mt-lg" data-testid="profileEdit.loadError">
+      {{ profileStore.error ?? wizardCopy.loadFailed }}
+    </ErrorBanner>
 
-      <ErrorBanner v-if="profileStore.status === 'error'" class="mt-lg" data-testid="profileEdit.loadError">
-        {{ profileStore.error ?? copy.loadFailed }}
-      </ErrorBanner>
+    <template v-else-if="me">
+      <!-- Libellus' Profile hero: her face in a ring (a tap changes the photo), her name, her Beruf, one mono line. -->
+      <section class="flex flex-col items-center px-xl pt-sm text-center" data-testid="profileEdit.hero">
+        <button
+          type="button"
+          class="inline-flex rounded-pill shadow-cover"
+          :aria-label="wizardCopy.photo.avatarLabel(me.name ?? '')"
+          data-testid="profileEdit.avatar"
+          @click="openRow('photo')"
+        >
+          <MemberAvatar :member-id="me.id" :name="me.name" :photo="me.avatarUrl" size="xl" solid />
+        </button>
+        <h1 class="mt-md max-w-full truncate text-title" data-testid="profileEdit.heroName">{{ me.name }}</h1>
+        <p v-if="me.job" class="mt-xs max-w-full truncate text-body text-ink-muted" data-testid="profileEdit.heroJob">{{ me.job }}</p>
+        <p class="eyebrow mt-sm" data-testid="profileEdit.title">{{ copy.eyebrow }}</p>
+      </section>
 
-      <div v-else-if="me" class="flex flex-col gap-xl pt-xl">
-        <UiRowGroup>
-          <UiRow
-            v-for="section in order"
-            :key="section"
-            :to="`/profil/bearbeiten/${section}`"
-            :label="copy.edit.sections[section]"
-            chevron
-            :data-testid="`profileEdit.${section}`"
-          >
-            <template #lead>
-              <MemberAvatar v-if="section === 'photo'" :member-id="me.id" :name="me.name" :photo="me.avatarUrl" size="sm" />
-              <UiIcon v-else :name="marks[section]" :size="18" class="text-ink-faint" />
-            </template>
+      <div class="flex flex-col gap-xl px-screen pt-xl pb-xxl">
+        <p v-if="saving" class="text-center text-caption text-ink-muted" role="status" data-testid="profileEdit.saving">{{ saving }}</p>
 
-            <template v-if="covers(section).length || (section === 'more' && emojis.length)">
-              <span v-if="covers(section).length" class="flex shrink-0 items-center gap-xxs" aria-hidden="true">
-                <UiCover
-                  v-for="book in covers(section)"
-                  :key="book.title"
-                  :title="book.title"
-                  :authors="book.author ? [book.author] : []"
-                  :src="book.cover ?? null"
-                  size="xs"
-                  decorative
-                />
-                <span v-if="moreCovers(section)" class="figures pl-xs text-meta text-ink-faint">+{{ moreCovers(section) }}</span>
-              </span>
-              <span v-else class="shrink-0 text-callout" aria-hidden="true">{{ emojis.join('') }}</span>
-              <span class="sr-only">{{ summaries[section] }}</span>
-            </template>
-            <span v-else class="truncate text-ink-faint">{{ summaries[section] }}</span>
+        <!-- Über dich -->
+        <EditGroupSection
+          group="about"
+          :footnote="copy.footnotes.about(dayMonth)"
+          :refusals="refusals.about"
+          @open="openRow"
+          @dismiss="dismiss"
+        >
+          <UiRow as="button" icon="camera" :label="copy.rows.photo" chevron data-testid="profileEdit.photo" @click="openRow('photo')">
+            <span class="text-ink-faint">{{ me.avatarUrl ? copy.photoSet : copy.photoNone }}</span>
           </UiRow>
-        </UiRowGroup>
+          <UiRow as="button" icon="pencil" :label="copy.rows.name" chevron data-testid="profileEdit.name" @click="openRow('name')">
+            <span class="truncate text-ink-muted">{{ me.name }}</span>
+          </UiRow>
+          <UiRow as="button" icon="person" :label="copy.rows.job" chevron data-testid="profileEdit.job" @click="openRow('job')">
+            <span class="truncate" :class="me.job ? 'text-ink-muted' : 'text-ink-faint'">{{ me.job || empty }}</span>
+          </UiRow>
+          <UiDateRow
+            :model-value="birthday"
+            :label="copy.rows.birthday"
+            icon="cake"
+            :text="birthdayText"
+            :min="range.earliest"
+            :max="range.latest"
+            :invalid="!!local.birthday"
+            testid="profileEdit.birthday"
+            @update:model-value="setBirthday"
+          />
+          <UiRow as="button" icon="map" :label="copy.rows.city" chevron data-testid="profileEdit.city" @click="openRow('city')">
+            <span class="truncate text-ink-muted">{{ me.city }}</span>
+          </UiRow>
+          <UiRow as="button" icon="quote" :label="copy.rows.bio" chevron data-testid="profileEdit.bio" @click="openRow('bio')">
+            <span class="quote truncate" :class="me.bio ? 'text-ink-muted' : 'text-ink-faint'">{{ me.bio || empty }}</span>
+          </UiRow>
+        </EditGroupSection>
 
-        <ProfileRedeemInvite v-if="!me.isHost" />
+        <!-- Lesen -->
+        <EditGroupSection group="read" :refusals="refusals.read" @open="openRow" @dismiss="dismiss">
+          <UiRow as="button" icon="calendar" :label="copy.rows.weekends" chevron data-testid="profileEdit.weekends" @click="openRow('weekends')">
+            <span v-if="me.isHost" class="text-ink-muted">{{ copy.volumesHost }}</span>
+            <span v-else class="figures text-ink-muted">{{ weekendCount }}</span>
+          </UiRow>
+          <UiRow v-if="!me.isHost" as="button" icon="ticket" :label="copy.rows.invite" chevron data-testid="profileEdit.invite" @click="openRow('invite')" />
+          <UiRow as="button" icon="star" :label="copy.rows.genres" chevron data-testid="profileEdit.genres" @click="openRow('genres')">
+            <span class="truncate" :class="genres ? 'text-ink-muted' : 'text-ink-faint'">{{ genres || empty }}</span>
+          </UiRow>
+          <UiRow icon="translate" :label="copy.rows.language" data-testid="profileEdit.language">
+            <template #trailing>
+              <UiSegmented v-model="language" compact :options="languageOptions" :label="copy.language.label" testid="profileEdit.languageChoice">
+                <template #option="{ option }">{{ copy.language[option.value as ReadingLanguage] }}</template>
+              </UiSegmented>
+            </template>
+          </UiRow>
+        </EditGroupSection>
+
+        <!-- Bücher -->
+        <EditGroupSection group="books" :refusals="refusals.books" @open="openRow" @dismiss="dismiss">
+          <UiRow
+            v-for="list in shelfRows"
+            :key="list"
+            as="button"
+            :icon="shelfIcon[list]"
+            :label="copy.rows[list]"
+            chevron
+            :data-testid="`profileEdit.${list}`"
+            @click="openRow(list)"
+          >
+            <span v-if="shelves[list].length" class="flex shrink-0 items-center gap-xxs" aria-hidden="true">
+              <UiCover
+                v-for="book in shelves[list].slice(0, COVERS_SHOWN)"
+                :key="book.title"
+                :title="book.title"
+                :authors="book.author ? [book.author] : []"
+                :src="book.cover ?? null"
+                size="xs"
+                decorative
+              />
+            </span>
+            <span class="figures text-caption" :class="shelves[list].length ? 'text-ink-muted' : 'text-ink-faint'" :data-testid="`profileEdit.${list}Count`">
+              {{ shelves[list].length || empty }}
+            </span>
+          </UiRow>
+        </EditGroupSection>
+
+        <!-- Mehr über dich -->
+        <EditGroupSection group="more" :refusals="refusals.more" @open="openRow" @dismiss="dismiss">
+          <UiRow as="button" icon="eye" :label="copy.rows.screens" chevron data-testid="profileEdit.screens" @click="openRow('screens')">
+            <span v-if="screens.length" class="flex shrink-0 items-center gap-xxs" aria-hidden="true">
+              <UiCover
+                v-for="(title, index) in screens.slice(0, COVERS_SHOWN)"
+                :key="title"
+                :title="title"
+                :src="posters[index] ?? null"
+                kind="screen"
+                size="xs"
+                decorative
+              />
+            </span>
+            <span class="figures text-caption" :class="screens.length ? 'text-ink-muted' : 'text-ink-faint'">{{ screens.length || empty }}</span>
+          </UiRow>
+          <UiRow as="button" icon="drop" :label="copy.rows.drinks" chevron data-testid="profileEdit.drinks" @click="openRow('drinks')">
+            <span class="truncate" :class="drinks ? 'text-ink-muted' : 'text-ink-faint'">{{ drinks || empty }}</span>
+          </UiRow>
+          <UiRow as="button" icon="sun" :label="copy.rows.hobbies" chevron data-testid="profileEdit.hobbies" @click="openRow('hobbies')">
+            <span class="truncate" :class="hobbies ? 'text-ink-muted' : 'text-ink-faint'">{{ hobbies || empty }}</span>
+          </UiRow>
+          <UiRow as="button" icon="heart" :label="copy.rows.emojis" chevron data-testid="profileEdit.emojis" @click="openRow('emojis')">
+            <span v-if="emojis" class="text-callout">{{ emojis }}</span>
+            <span v-else class="text-ink-faint">{{ empty }}</span>
+          </UiRow>
+        </EditGroupSection>
+
+        <!-- Externe Links -->
+        <EditGroupSection group="links" :footnote="copy.footnotes.links" :refusals="refusals.links" @open="openRow" @dismiss="dismiss">
+          <UiRow
+            v-for="platform in platformRows"
+            :key="platform"
+            as="button"
+            icon="globe"
+            :label="copy.rows[platform]"
+            chevron
+            :data-testid="`profileEdit.${platform}`"
+            @click="openRow(platform)"
+          >
+            <span class="truncate" :class="linkValue(platform) ? 'text-ink-muted' : 'text-ink-faint'">{{ linkValue(platform) || empty }}</span>
+          </UiRow>
+        </EditGroupSection>
       </div>
-    </div>
+
+      <EditSheet v-model:open="sheetOpen" :row="shownRow" :cycle="cycle" />
+    </template>
   </main>
 </template>
+
+<style scoped>
+/* Her words in the serif italic the profile shows them in, short enough to fit beside the label. */
+.quote {
+  max-width: 11rem;
+  font-family: var(--font-serif);
+  font-style: italic;
+}
+</style>

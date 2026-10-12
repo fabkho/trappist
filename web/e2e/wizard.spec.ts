@@ -182,14 +182,19 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await page.getByTestId('wizardMore.hobby.yoga').click()
   await page.getByTestId('wizardMore.hobby.wandern').click()
   await page.getByTestId('wizardMore.instagram').fill('https://www.instagram.com/Ida.Liest/')
-  // Goodreads or READO: a link elsewhere is no link to her profile there.
+  // Goodreads is the link to her profile there: a link elsewhere is none, and a READO link has its field.
   await page.getByTestId('wizardMore.goodreads').fill('https://example.com/ida')
   await page.getByTestId('wizard.next').click()
   await expect(page.getByTestId('wizardMore.emojisError')).toHaveText('Bis zu drei verschiedene Emojis, nur Emojis.')
   await expect(page.getByTestId('wizardMore.goodreadsError')).toHaveText(
     'Das ist kein Link zu Goodreads. Trag den Link zu deinem Profil dort ein.',
   )
-  await page.getByTestId('wizardMore.goodreads').fill('reado.app/de/profile/ida_liest')
+  // READO has a field of its own (a pasted profile address becomes the name); while it is empty it offers the
+  // name given on Instagram as a chip (she types her own here, so the chip goes).
+  await page.getByTestId('wizardMore.goodreads').fill('')
+  await expect(page.getByTestId('wizardMore.readoChip')).toHaveText('@ida.liest übernehmen')
+  await page.getByTestId('wizardMore.reado').fill('reado.app/de/profile/ida_liest')
+  await expect(page.getByTestId('wizardMore.readoChip')).toHaveCount(0)
   await step(page, 'more')
   await page.getByTestId('wizardMore.emojis').fill('📚 ☕ 🌿')
   await page.getByTestId('wizard.next').click()

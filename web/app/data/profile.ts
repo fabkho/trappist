@@ -454,7 +454,7 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
     field: 'instagram',
     sentence: 'Das ist kein Instagram-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen.',
   },
-  { match: 'goodreads_too_long', field: 'goodreads', sentence: 'Dein Goodreads- oder READO-Name darf höchstens 40 Zeichen lang sein.' },
+  { match: 'goodreads_too_long', field: 'goodreads', sentence: 'Dein Goodreads-Eintrag darf höchstens 40 Zeichen lang sein.' },
   {
     match: 'goodreads_link_invalid',
     field: 'goodreads',

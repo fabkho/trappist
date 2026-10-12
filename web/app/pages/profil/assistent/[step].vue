@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { wizardCopy as copy } from '~/copy/wizard'
 import { LAST_STEP, WIZARD_STEPS, type MissingField, type PassableStep, type WizardStep } from '~/data/profile'
+import { editLink, rowOfSection } from '~/data/profileEdit'
 import { useProfileStore } from '~/stores/profile'
 import { STEP_FOR_MISSING, stepAfter, stepBefore, useWizardStore } from '~/stores/wizard'
 import {
@@ -22,7 +23,7 @@ import {
  * Where she may go: never past the step she has reached (`reached`: the
  * database's record with her draft laid over it), and `done` only once the
  * profile is complete. A complete profile is edited in `/profil/bearbeiten`,
- * so its steps lead there.
+ * so its steps lead there (the sheet of that step's first row).
  */
 definePageMeta({
   layout: false,
@@ -42,7 +43,7 @@ definePageMeta({
       if (!isWizardFormStep(step))
         return navigateTo(`/profil/assistent/${reached}`, { replace: true })
       if (profileStore.isComplete)
-        return navigateTo(`/profil/bearbeiten/${step}`, { replace: true })
+        return navigateTo(editLink(rowOfSection(step) ?? undefined), { replace: true })
       if (WIZARD_STEPS.indexOf(step) > WIZARD_STEPS.indexOf(reached)) {
         return navigateTo(`/profil/assistent/${reached}`, { replace: true })
       }

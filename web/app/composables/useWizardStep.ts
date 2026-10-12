@@ -1,5 +1,4 @@
-import { inject, reactive, watch, type ComputedRef, type InjectionKey } from 'vue'
-import type { DraftStep, DraftValues } from '~/data/draft'
+import { reactive, watch, type ComputedRef, type InjectionKey } from 'vue'
 import type { Problems } from '~/data/checks'
 import type { PassableStep, ProfileField, Saved, WizardStep } from '~/data/profile'
 import { useWizardStore } from '~/stores/wizard'
@@ -8,14 +7,14 @@ import { useWizardStore } from '~/stores/wizard'
  * What the wizard's pages and its step components agree on. A step component
  * holds its form, shows its own field errors and exposes a `StepHandle`; the
  * page (wizard or edit mode) owns the chrome and decides what happens after a
- * save: `passStep` and the next step in the wizard, back to `/profil` in edit.
+ * save: `passStep` and the next step in the wizard; in edit mode (a sheet of Profil bearbeiten) it closes.
  *
  * A step's `save` checks its form on the device and hands it to the save
  * queue: it answers at once, never after a request, in the wizard and in edit
  * mode alike. The database's answer comes later (`useStepRefusal`).
  */
 
-/** `wizard`: first run, "Weiter". `edit`: one section of a complete profile, "Speichern". */
+/** `wizard`: first run, "Weiter". `edit`: one field of a complete profile in a sheet, "Sichern". */
 export type WizardMode = 'wizard' | 'edit'
 
 export type StepHandle = {
@@ -50,26 +49,6 @@ export const WIZARD_OPTIONAL_STEPS: ReadonlySet<WizardStep> = new Set(['photo', 
 
 export function isWizardFormStep(value: unknown): value is PassableStep {
   return typeof value === 'string' && (WIZARD_FORM_STEPS as readonly string[]).includes(value)
-}
-
-/**
- * Profil bearbeiten's sections. The wizard keeps „Über dich“ and „Über mich“ as two short steps
- * (the first required, the second optional, so a new member can skip her words); editing a complete
- * profile has them in one section, „Über dich“: name, birthday, city and her words together
- * (owner, test round 2). `/profil/bearbeiten/bio` leads to `about`.
- */
-export type EditSection = Exclude<PassableStep, 'bio'>
-
-/** The sections in Profil bearbeiten's order: the photo leads, as on the profile itself, then the wizard's. */
-export const EDIT_SECTIONS: readonly EditSection[] = ['photo', 'about', 'weekends-genre', 'top', 'hate', 'more']
-
-export function isEditSection(value: unknown): value is EditSection {
-  return typeof value === 'string' && (EDIT_SECTIONS as readonly string[]).includes(value)
-}
-
-/** The section of Profil bearbeiten that edits a step's answers. */
-export function sectionOf(step: PassableStep): EditSection {
-  return step === 'bio' ? 'about' : step
 }
 
 /**
@@ -129,20 +108,3 @@ export function useStepRefusal(
  * slot is filled. The photo step then puts her face into the preview instead of over its form.
  */
 export const PREVIEW_SHOWN: InjectionKey<ComputedRef<boolean>> = Symbol('previewShown')
-
-/**
- * Edit mode: what each section's form holds right now, for the preview above it. The section page
- * provides an empty object; the step writes its form into it as she types. (The wizard needs none:
- * its forms write her draft, which the preview reads.)
- */
-export const LIVE_FORM: InjectionKey<Partial<DraftValues>> = Symbol('liveForm')
-
-export function useLiveForm<S extends DraftStep>(step: S, mode: WizardMode, values: () => DraftValues[S]) {
-  if (mode !== 'edit') return
-  const live = inject(LIVE_FORM, null)
-  if (!live) return
-  watch(values, (now) => (live[step] = JSON.parse(JSON.stringify(now)) as DraftValues[S]), {
-    immediate: true,
-    deep: true,
-  })
-}

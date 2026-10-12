@@ -1,0 +1,117 @@
+import type { EditGroup, EditRow } from '~/data/profileEdit'
+import type { Platform } from '~/data/more'
+
+/**
+ * „Profil bearbeiten“ as one page of settings rows (Libellus' Profile → Account): the groups' eyebrows and
+ * footnotes, every row's label, and the sheet each opens (title, field label, hint). German, „du“.
+ * The sentences a refusal brings are the database's (`app/data/profile.ts`); the checks the sheets make on the
+ * device use the wizard's (`app/copy/wizard.ts`).
+ */
+export const profileEditCopy = {
+  title: 'Profil bearbeiten',
+  back: 'Zurück zum Profil',
+  /** The hero's one mono line, like Libellus' „Library“ line. */
+  eyebrow: 'Profil bearbeiten',
+  empty: 'Noch leer',
+
+  groups: {
+    about: 'Über dich',
+    read: 'Lesen',
+    books: 'Bücher',
+    more: 'Mehr über dich',
+    links: 'Externe Links',
+  } satisfies Record<EditGroup, string>,
+
+  /** A quiet line under a group: who sees what. */
+  footnotes: {
+    about: (birthday: string | null) =>
+      birthday
+        ? `Die anderen sehen dein Alter und deinen Geburtstag (${birthday}), das Jahr nur die Orga.`
+        : 'Die anderen sehen dein Alter und deinen Geburtstag, das Jahr nur die Orga.',
+    links: 'Sehen nur Mitglieder, mit denen du verbunden bist.',
+  },
+
+  rows: {
+    photo: 'Foto',
+    name: 'Name',
+    job: 'Beruf',
+    birthday: 'Geburtstag',
+    city: 'Wohnort',
+    bio: 'Über mich',
+    weekends: 'Volumes',
+    invite: 'Einladungscode einlösen',
+    genres: 'Lieblingsgenres',
+    language: 'Lesesprache',
+    top: 'Lieblingsbücher',
+    hate: 'Nicht meins',
+    sub: 'SuB-Leichen',
+    screens: 'Serien & Filme',
+    drinks: 'Drink der Wahl',
+    hobbies: 'Hobbys',
+    emojis: 'Lieblings-Emojis',
+    goodreads: 'Goodreads',
+    reado: 'READO',
+    storygraph: 'StoryGraph',
+    instagram: 'Instagram',
+    tiktok: 'TikTok',
+  } satisfies Record<EditRow | 'birthday' | 'language', string>,
+
+  /** What a row says when it has nothing to say. */
+  photoSet: 'Foto gesetzt',
+  photoNone: 'Initialen',
+  /** The host is at every Volume. */
+  volumesHost: 'Alle',
+  language: { de: 'DE', en: 'EN', mixed: 'Beides', label: 'Lesesprache' },
+  languageNames: { de: 'Deutsch', en: 'Englisch', mixed: 'Gemischt' },
+
+  /** Sheets: the top bar's action, and a refusal's way back. */
+  save: 'Sichern',
+  done: 'Fertig',
+  refusedGo: (row: string) => `Zu „${row}“`,
+  refusedDismiss: 'Schließen',
+  /** Under a group while a write is waiting for a connection. */
+  offline: 'Wird gespeichert, sobald du wieder online bist.',
+
+  sheets: {
+    photo: { title: 'Foto' },
+    name: { title: 'Name', label: 'Name', placeholder: 'Vor- und Nachname' },
+    job: { title: 'Beruf', label: 'Beruf', placeholder: 'z. B. Lehrerin, Hebamme, Studentin', hint: 'Freiwillig, bis 60 Zeichen. Steht unter deinem Namen.' },
+    city: { title: 'Wohnort' },
+    bio: { title: 'Über mich', label: 'Ein paar Sätze, die die anderen über dich lesen' },
+    genres: { title: 'Lieblingsgenres' },
+    drinks: { title: 'Drink der Wahl' },
+    hobbies: { title: 'Hobbys' },
+    emojis: { title: 'Lieblings-Emojis', label: 'Bis zu drei Emojis', hint: 'Mit der Emoji-Tastatur.' },
+    top: { title: 'Lieblingsbücher', hint: 'Mindestens drei, höchstens zehn.' },
+    hate: { title: 'Nicht meins', hint: 'Bis zu zehn. Darf auch leer bleiben.' },
+    sub: { title: 'SuB-Leichen', hint: 'Bücher, die zu lange ungelesen rumliegen. Bis zu zehn.' },
+    screens: { title: 'Serien & Filme', hint: 'Bis zu drei Titel. Darf auch leer bleiben.' },
+    weekends: {
+      title: 'Deine Volumes',
+      host: 'Als Gastgeberin bist du bei allen Volumes dabei.',
+      none: 'Noch kein Volume. Mit dem Code deines Volumes kommt es dazu.',
+      source: 'Über deinen Einladungscode. Fehlt eins, trägt die Orga es nach.',
+    },
+    invite: {
+      title: 'Einladungscode einlösen',
+      hint: 'Warst du noch bei einem anderen Volume? Mit seinem Code kommt es dazu.',
+      label: 'Einladungscode',
+      placeholder: 'z. B. STILLE26',
+      submit: 'Einlösen',
+      missing: 'Bitte gib einen Einladungscode ein.',
+      added: (title: string) => `„${title}“ gehört jetzt zu deinem Profil.`,
+    },
+  },
+
+  /** One platform's sheet: its field, and where the name or link goes. */
+  platforms: {
+    goodreads: { label: 'Link zu deinem Profil', placeholder: 'goodreads.com/…', hint: 'Goodreads braucht den Link, ein Name allein führt nirgends hin.' },
+    reado: { label: 'Dein Name dort', placeholder: '@deinname' },
+    storygraph: { label: 'Dein Name dort', placeholder: '@deinname' },
+    instagram: { label: 'Dein Name dort', placeholder: '@deinname' },
+    tiktok: { label: 'Dein Name dort', placeholder: '@deinname' },
+  } satisfies Record<Platform, { label: string; placeholder: string; hint?: string }>,
+  /** The chip under an empty platform's field. */
+  chip: (name: string) => `@${name} übernehmen`,
+  chipsLabel: 'Aus deinen anderen Links',
+}

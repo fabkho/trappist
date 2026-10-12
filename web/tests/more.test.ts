@@ -14,7 +14,6 @@ import {
   normaliseTiktok,
   parseEmojis,
   platformUrl,
-  splitGoodreadsReado,
   NO_HANDLES,
   NO_MORE,
 } from '@/data/more'
@@ -162,13 +161,6 @@ describe('where a platform\'s value leads', () => {
     expect(hasHandles({ ...NO_HANDLES, tiktok: 'lena' })).toBe(true)
     expect(hasHandles({ ...NO_HANDLES, reado: 'lena' })).toBe(true)
   })
-
-  it('sends a READO link in the one box to READO, anything else to Goodreads', () => {
-    expect(splitGoodreadsReado(' reado.app/de/profile/lena ')).toEqual({ goodreads: '', reado: 'reado.app/de/profile/lena' })
-    expect(splitGoodreadsReado('https://www.goodreads.com/lena')).toEqual({ goodreads: 'https://www.goodreads.com/lena', reado: '' })
-    expect(splitGoodreadsReado('readobooks fan')).toEqual({ goodreads: 'readobooks fan', reado: '' })
-    expect(splitGoodreadsReado(null)).toEqual({ goodreads: '', reado: '' })
-  })
 })
 
 describe('the step\'s checks', () => {
@@ -304,11 +296,8 @@ describe('the write it becomes', () => {
     })
   })
 
-  it('writes the one box as Goodreads or READO, and keeps the READO name no field shows', () => {
+  it('writes the five links as they stand in their fields', () => {
     const v = empty()
-    v.goodreads = ' reado.app/de/profile/Lena_Liest '
-    expect(moreInput(v)).toMatchObject({ goodreads: null, reado: 'reado.app/de/profile/Lena_Liest' })
-    expect(moreShown(v).handles).toMatchObject({ goodreads: null, reado: 'Lena_Liest' })
     v.goodreads = 'https://www.goodreads.com/lena'
     v.reado = 'lena_liest'
     v.storygraph = ' @Lena_Liest '
@@ -333,13 +322,10 @@ describe('the write it becomes', () => {
     expect(moreInput(v)).toMatchObject({ reado: null, storygraph: null, tiktok: null })
   })
 
-  it('shows her READO as the link it is in the one box while she has no Goodreads', () => {
-    const readoOnly = { more: NO_MORE, handles: { ...NO_HANDLES, reado: 'Lena_Liest' } } as unknown as OwnProfile
-    expect(formValues('more', readoOnly, emptyDraft())).toMatchObject({
-      goodreads: 'https://reado.app/de/profile/Lena_Liest',
-      reado: '',
-    })
+  it('shows each stored link in its own field', () => {
     const both = { more: NO_MORE, handles: { ...NO_HANDLES, goodreads: 'https://goodreads.com/lena', reado: 'Lena_Liest' } } as unknown as OwnProfile
     expect(formValues('more', both, emptyDraft())).toMatchObject({ goodreads: 'https://goodreads.com/lena', reado: 'Lena_Liest' })
+    const readoOnly = { more: NO_MORE, handles: { ...NO_HANDLES, reado: 'Lena_Liest' } } as unknown as OwnProfile
+    expect(formValues('more', readoOnly, emptyDraft())).toMatchObject({ goodreads: '', reado: 'Lena_Liest' })
   })
 })
