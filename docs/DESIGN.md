@@ -299,5 +299,6 @@ the safe area. Place names never lie under a face or under the chips: they are l
   No callout bar. No dashed borders.
 - No more than one accent on a screen; no coloured avatar rings except the own-marker ring.
 - No hex values, no arbitrary pixels, no `cubic-bezier()`, no millisecond in a component.
-- No styling per theme in a component. No dark mode (there are two light rooms).
+- No styling per theme in a component. No dark mode in the app (there are two light rooms); the sign-in mail
+  has a dark room of its own for mail clients (README, "Sign-in mail").
 - No illustrations with people; use faces from the community instead.
