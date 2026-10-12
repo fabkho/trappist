@@ -114,8 +114,14 @@ export type HandlesInput = {
   bookie: string | null
 }
 
-/** The step "Mehr über dich" as one write (`saveMore`). */
-export type MoreInput = MoreFields & HandlesInput & { subBooks: BookInput[] }
+/** One Auto-Buy-Autor:in as it is written (`set_autobuy_authors`); a blank name is a place left empty. */
+export type AutobuyAuthorInput = { name: string; olKey?: string | null; topWork?: string | null }
+
+/**
+ * The step "Mehr über dich" as one write (`saveMore`). `autobuyAuthors` is the whole list; left out (a write still
+ * waiting in the queue from before the field) it leaves the stored list as it is.
+ */
+export type MoreInput = MoreFields & HandlesInput & { subBooks: BookInput[]; autobuyAuthors?: AutobuyAuthorInput[] }
 
 const moreColumns = (more: Omit<MoreFields, 'screens'>) => ({
   reading_language: more.readingLanguage,
@@ -216,6 +222,7 @@ export type ProfileField =
   | 'pets'
   | 'subRange'
   | 'subCount'
+  | 'autobuyAuthors'
   | 'instagram'
   | 'goodreads'
   | 'reado'
@@ -480,6 +487,12 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
   { match: 'profiles_pets_valid', field: 'pets', sentence: 'Bitte wähle Haustiere aus der Liste, jedes nur einmal.' },
   { match: 'profiles_pets_none_alone', field: 'pets', sentence: '„Keine“ und ein Haustier passen nicht zusammen.' },
   { match: 'profiles_sub_range_known', field: 'subRange', sentence: 'Bitte wähle einen der Bereiche.' },
+  { match: 'autobuy_too_many', field: 'autobuyAuthors', sentence: 'Höchstens zehn Autor:innen.' },
+  { match: 'autobuy_duplicate', field: 'autobuyAuthors', sentence: 'Jede Autorin und jeden Autor kannst du nur einmal wählen.' },
+  { match: 'autobuy_name_len', field: 'autobuyAuthors', sentence: 'Jeder Name muss zwischen 1 und 120 Zeichen lang sein.' },
+  { match: 'autobuy_ol_key_shape', field: 'autobuyAuthors', sentence: 'Das ist kein gültiger Eintrag aus der Suche.' },
+  { match: 'autobuy_top_work_len', field: 'autobuyAuthors', sentence: 'Das bekannteste Werk darf höchstens 200 Zeichen lang sein.' },
+  { match: 'autobuy_items_invalid', field: 'autobuyAuthors', sentence: 'Die Liste der Autor:innen ist nicht lesbar.' },
   { match: 'profiles_sub_count_range', field: 'subCount', sentence: 'Die Zahl deiner ungelesenen Bücher muss zwischen 0 und 9999 liegen.' },
   { match: 'profiles_sub_count_matches', field: 'subCount', sentence: 'Die Zahl passt nicht zum gewählten Bereich.' },
   {
@@ -646,6 +659,8 @@ type ProfileRow = {
   pets: string[] | null
   sub_range: string | null
   sub_count: number | null
+  /** Her Auto-Buy-Autor:innen, as the embedded rows come (the reader orders them by `position`). */
+  autobuy_authors: Array<{ position: number; name: string; ol_key: string | null; top_work: string | null }>
   profile_weekends: Array<{ weekend_id: string; weekends: WeekendRow | null }>
 }
 
@@ -670,6 +685,7 @@ const PROFILE_COLUMNS =
   'reading_language, drinks, drink_other, emojis, hobbies, hobby_other, reading_formats, pets, sub_range, sub_count, ' +
   'completed_at, updated_at, books(kind, position, title, author, cover), ' +
   'screens(position, title, kind, tmdb_id, year, poster), ' +
+  'autobuy_authors(position, name, ol_key, top_work), ' +
   'profile_weekends(weekend_id, weekends(id, title, volume, starts_on, ends_on, location))'
 
 const saved = (): Saved => ({ error: null, field: null })
@@ -777,6 +793,16 @@ export function createProfile(client: SupabaseClient) {
     const { error } = await client.rpc('set_screens', { p_items: cleaned })
     if (error) return { ...refused(error.message), screens: null }
     return { ...saved(), screens: await readScreens() }
+  }
+
+  /** Replaces her Auto-Buy-Autor:innen (blank names are the places left empty); the database refuses a twice-named one. */
+  async function writeAutobuy(items: AutobuyAuthorInput[]): Promise<{ error: string | null; field: ProfileField | null }> {
+    const cleaned = items
+      .map((a) => ({ name: a.name.trim(), ol_key: a.olKey?.trim() || null, top_work: a.topWork?.trim() || null }))
+      .filter((a) => a.name !== '')
+    const { error } = await client.rpc('set_autobuy_authors', { p_items: cleaned })
+    if (error) return refused(error.message)
+    return saved()
   }
 
   /** Her Serien & Filme as the database now holds them, each with its poster's URL; null when they cannot be read. */
@@ -916,7 +942,12 @@ export function createProfile(client: SupabaseClient) {
         topBooks: list('top'),
         hateBooks: list('hate'),
         more: moreFromRow(
-          { ...data, screens: [...data.screens].sort((a, b) => a.position - b.position), sub_books: books.filter((b) => b.kind === 'sub') },
+          {
+            ...data,
+            screens: [...data.screens].sort((a, b) => a.position - b.position),
+            autobuy_authors: [...data.autobuy_authors].sort((a, b) => a.position - b.position),
+            sub_books: books.filter((b) => b.kind === 'sub'),
+          },
           coverUrl,
         ),
         handles: handlesFromRow(handles.data),
@@ -988,11 +1019,12 @@ export function createProfile(client: SupabaseClient) {
      * "Mehr über dich", the public part (SuB-Leichen go through `setBooks('sub')`):
      * empty lists and blanks are "not given"; her own word only with `andere`.
      */
-    async setMore(more: MoreFields): Promise<Saved> {
+    async setMore(more: MoreFields & { autobuyAuthors?: AutobuyAuthorInput[] }): Promise<Saved> {
       const fields = await update(moreColumns(more))
       if (fields.error) return fields
       const { error, field } = await writeScreens(more.screens)
-      return { error, field }
+      if (error) return { error, field }
+      return more.autobuyAuthors ? writeAutobuy(more.autobuyAuthors) : saved()
     },
 
     /**
@@ -1017,6 +1049,10 @@ export function createProfile(client: SupabaseClient) {
       if (fields.error) return { ...fields, subBooks: null, screens: null }
       const screens = await writeScreens(input.screens)
       if (screens.error) return { error: screens.error, field: screens.field, subBooks: null, screens: null }
+      if (input.autobuyAuthors) {
+        const authors = await writeAutobuy(input.autobuyAuthors)
+        if (authors.error) return { ...authors, subBooks: null, screens: null }
+      }
       const books = await writeBooks('sub', input.subBooks)
       if (books.error) return { ...books, subBooks: null, screens: null }
       const { error } = await handlesCall(input)

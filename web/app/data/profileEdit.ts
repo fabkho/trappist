@@ -22,6 +22,7 @@ export const EDIT_ROWS = [
   'hate',
   'sub',
   'subsize',
+  'autobuy',
   'screens',
   'drinks',
   'hobbies',
@@ -59,6 +60,7 @@ const GROUP_OF: Record<AnyRow, EditGroup> = {
   hate: 'books',
   sub: 'books',
   subsize: 'books',
+  autobuy: 'books',
   screens: 'more',
   drinks: 'more',
   hobbies: 'more',
@@ -107,6 +109,8 @@ export function rowOfRefusal(step: PassableStep, field: ProfileField | null): An
         case 'subRange':
         case 'subCount':
           return 'subsize'
+        case 'autobuyAuthors':
+          return 'autobuy'
         case 'drinks':
         case 'drinkOther':
           return 'drinks'
