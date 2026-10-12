@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { devices, expect, test, type Page } from '@playwright/test'
 import { createInviteCode, readMailedCode, sql, uniqueEmail } from '../tests/support/stack'
 import { stubPush } from '../e2e/support/push'
+import { typeScreen } from '../e2e/support/screens'
 import { enterBook, stubGeoapify } from '../e2e/support/wizard'
 
 /**
@@ -193,7 +194,8 @@ test.describe('Anleitung', () => {
     // 10 — Mehr über dich, the seventh and last step, all optional; its button finishes
     // the profile. A little of it, so the picture shows what kind of things go here.
     await expect(page.locator('[data-testid="wizard.content"][data-step="more"]')).toBeVisible()
-    await page.getByTestId('wizardMore.screen').first().fill('Gilmore Girls')
+    // Series and films are searched in TMDB; the guide types three (none, or at least three).
+    for (const title of ['Gilmore Girls', 'Fleabag', 'Bridgerton']) await typeScreen(page, 'wizardMore.screen.title', title)
     await enterBook(page, 'wizardMore.sub.title', 0, 'Krieg und Frieden')
     await page.getByTestId('wizardMore.language.de').click()
     await page.getByTestId('wizardMore.drink.tee').click()
