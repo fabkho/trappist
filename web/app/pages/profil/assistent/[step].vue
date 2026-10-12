@@ -20,10 +20,14 @@ import {
  * next step slides in at once. The one wait is leaving the last step, which
  * empties the queue and completes the profile.
  *
- * Where she may go: never past the step she has reached (`reached`: the
- * database's record with her draft laid over it), and `done` only once the
- * profile is complete. A complete profile is edited in `/profil/bearbeiten`,
- * so its steps lead there (the sheet of that step's first row).
+ * Where she may go: an unfinished profile never past the step she has reached
+ * (`reached`: the database's record with her draft laid over it), and `done`
+ * only once the profile is complete. The profile is complete after the first
+ * step, „Über dich“ (name, birthday, city: leaving it waits for the database,
+ * `finish`); every step after it is a bonus she can skip, and stays open to her
+ * afterwards: „Profil vervollständigen“ on Mein Profil resumes the wizard at the
+ * first one she skipped. Only `about` of a complete profile is edited in
+ * `/profil/bearbeiten` (the sheet of its first row).
  */
 definePageMeta({
   layout: false,
@@ -42,8 +46,10 @@ definePageMeta({
       }
       if (!isWizardFormStep(step))
         return navigateTo(`/profil/assistent/${reached}`, { replace: true })
-      if (profileStore.isComplete)
-        return navigateTo(editLink(rowOfSection(step) ?? undefined), { replace: true })
+      if (profileStore.isComplete) {
+        // Her name, birthday and city are changed in Profil bearbeiten; the bonus steps stay open.
+        return step === 'about' ? navigateTo(editLink(rowOfSection(step) ?? undefined), { replace: true }) : undefined
+      }
       if (WIZARD_STEPS.indexOf(step) > WIZARD_STEPS.indexOf(reached)) {
         return navigateTo(`/profil/assistent/${reached}`, { replace: true })
       }
@@ -63,8 +69,8 @@ const handle = ref<StepHandle | null>(null)
 const frame = ref<{ revealError: () => Promise<void> } | null>(null)
 const banner = ref<string | null>(null)
 
-// Leaving the last step: the queue is emptied and the profile completed. Taps
-// wait meanwhile; only if it takes longer than a moment does the footer say so.
+// Leaving „Über dich“ (the profile is created) or the last step: the queue is emptied
+// and, if need be, the profile completed. Taps wait meanwhile; only if it takes longer than a moment does the footer say so.
 const finishing = ref(false)
 const finishingSlow = ref(false)
 const SLOW_FINISH_MS = 400
@@ -82,6 +88,9 @@ watch(
   },
   { flush: 'pre' },
 )
+
+// „Über dich“ is behind her once the profile exists: the first bonus step has nothing to go back to.
+const firstShown = computed(() => (profileStore.isComplete ? 2 : 1))
 
 const optional = computed(() => WIZARD_OPTIONAL_STEPS.has(step.value))
 const primaryLabel = computed(
@@ -104,7 +113,7 @@ function back() {
 
 /**
  * "Weiter" checks and queues the step, "Überspringen" does not; both move her
- * past it at once. Leaving the last one finishes the profile.
+ * past it at once. Leaving „Über dich“ creates the profile, leaving the last step ends the wizard.
  */
 async function forward(save: boolean) {
   const current = formStep.value
@@ -117,15 +126,17 @@ async function forward(save: boolean) {
   }
   if (!save) wizard.skip(current)
   wizard.pass(current)
-  if (current === LAST_STEP) return finish()
+  // The one wait of the first run: her name, birthday and city make the profile, the rest is a bonus.
+  if (current === LAST_STEP) return finish('done')
+  if (current === 'about' && !profileStore.isComplete) return finish(stepAfter(current))
   goTo(stepAfter(current))
 }
 
-async function finish() {
+async function finish(next: WizardStep) {
   finishing.value = true
   const slow = setTimeout(() => (finishingSlow.value = true), SLOW_FINISH_MS)
   try {
-    const result = await wizard.finish()
+    const result = await wizard.finish(next)
     if ('error' in result) {
       // A refused completion is listed with links below the form, a refused
       // write by the refusal banner; anything else is the banner's.
@@ -182,12 +193,6 @@ async function retry() {
   await profileStore.load()
 }
 
-// The weekends of step 3, fetched while she is still on the first steps: the
-// step must not need the network to open, nor to be left.
-onMounted(() => {
-  if (!wizard.weekendsLoaded || wizard.weekendsError) wizard.loadWeekends()
-})
-
 onBeforeUnmount(() => {
   wizard.clearCompletion()
 })
@@ -214,7 +219,7 @@ onBeforeUnmount(() => {
     :lead="copy.steps[formStep].lead"
     :position="position"
     :direction="direction"
-    :show-back="position > 1"
+    :show-back="position > firstShown"
     :primary-label="primaryLabel"
     :tertiary-label="tertiaryLabel"
     :waiting="finishing"

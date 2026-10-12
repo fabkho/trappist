@@ -10,6 +10,7 @@ import type { BookSuggestion } from '~/data/bookSearch'
 import BookSearchPalette from '~/components/wizard/BookSearchPalette.vue'
 import type { ChosenHow } from '~/components/wizard/chosen'
 import { departureOf, flyOntoShelf, shelfPlaces } from '~/components/profile/shelfFlight'
+import { profileGaps } from '~/components/shell/missing'
 import { editLink, isEditRow, rowOfRefusal } from '~/data/profileEdit'
 import { profileEditCopy } from '~/copy/profileEdit'
 
@@ -34,6 +35,9 @@ const refusal = computed(() => (p.value?.isComplete ? wizard.editRefusal : null)
 /** The row of Profil bearbeiten the refused write belongs to: its link reopens that row's sheet. */
 const refusalRow = computed(() => (refusal.value ? rowOfRefusal(refusal.value.step, refusal.value.field) : null))
 const saving = computed(() => (p.value?.isComplete && wizard.offline ? wizardCopy.saving.offline : ''))
+
+/** What a complete profile still lacks of photo, genres, Lieblingsbücher and words: the card „Profil vervollständigen“. */
+const gaps = computed(() => profileGaps(p.value))
 
 const volumes = computed(() => (p.value?.weekends ?? []).map((w) => w.volume))
 
@@ -149,6 +153,8 @@ const papier = computed({
         <p v-if="saving" class="text-center text-caption text-ink-muted" role="status" data-testid="profile.saving">
           {{ saving }}
         </p>
+
+        <ProfileCompletion v-if="p.isComplete && gaps.length > 0" :gaps="gaps" />
 
         <section
           v-if="!p.isComplete"

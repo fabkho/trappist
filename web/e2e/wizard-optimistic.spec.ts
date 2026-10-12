@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { booksOf, createNamedWeekend, enterBooks, profileOf, signUpThroughScreens, stubGeoapify, THREE_BOOKS } from './support/wizard'
+import { booksOf, enterBooks, profileOf, signUpThroughScreens, stubGeoapify, THREE_BOOKS } from './support/wizard'
 
 /**
  * The wizard never waits on the network (owner's decision): "Weiter" checks
@@ -32,8 +32,7 @@ test('offline during steps 2 to 4: she goes on, and it all arrives once she is b
 }) => {
   test.setTimeout(90_000)
   await stubGeoapify(page)
-  const weekend = await createNamedWeekend()
-  const email = await signUpThroughScreens(page, 'e2e-offline', { weekendId: weekend.id })
+  const email = await signUpThroughScreens(page, 'e2e-offline')
 
   await page.goto('/profil/assistent')
   await step(page, 'about')
@@ -45,8 +44,7 @@ test('offline during steps 2 to 4: she goes on, and it all arrives once she is b
   await context.setOffline(true)
   await page.getByTestId('wizard.tertiary').click()
   await step(page, 'weekends-genre')
-  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveText([`Volume ${weekend.volume} · Mai 2026`])
-  await page.getByTestId('wizardWeekends.genre.lyrik').click()
+  await page.getByTestId('wizardGenres.genre.lyrik').click()
   await page.getByTestId('wizard.next').click()
   await step(page, 'top')
   await enterBooks(page, 'wizardTop.title', THREE_BOOKS)

@@ -44,8 +44,11 @@ export const WIZARD_FORM_STEPS: readonly PassableStep[] = [
   'more',
 ]
 
-/** Steps that may be left empty: the footer offers "Überspringen". */
-export const WIZARD_OPTIONAL_STEPS: ReadonlySet<WizardStep> = new Set(['photo', 'hate', 'bio', 'more'])
+/**
+ * Steps that may be left empty: the footer offers "Überspringen". Every step but `about` (her name, her birthday
+ * and her city are all a profile needs).
+ */
+export const WIZARD_OPTIONAL_STEPS: ReadonlySet<WizardStep> = new Set(['photo', 'weekends-genre', 'top', 'hate', 'bio', 'more'])
 
 export function isWizardFormStep(value: unknown): value is PassableStep {
   return typeof value === 'string' && (WIZARD_FORM_STEPS as readonly string[]).includes(value)
