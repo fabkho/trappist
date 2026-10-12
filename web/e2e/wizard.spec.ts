@@ -149,7 +149,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('wizardTop.title')).toHaveCount(3)
   await page.getByTestId('wizard.next').click()
 
-  // 5 Nicht meins: optional, but she has one.
+  // 5 Hat mir nicht gefallen: optional, but she has one.
   await step(page, 'hate')
   await expect(page.getByTestId('wizard.tertiary')).toHaveText('Überspringen')
   await enterBook(page, 'wizardHate.title', 0, 'Ratgeber')

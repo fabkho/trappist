@@ -19,7 +19,7 @@ useHead({ title: shell.profile.heading })
 // Mein Profil (layout C): a tab of its own (no avatar in a header), Libellus' Profile. The
 // head of the owner's option 4 (ProfileHead: her face, name, age · town, her emojis, her
 // words), the same body the member sheet draws (ProfileBody: the facts, her books on one
-// shelf, her screens, Nicht meins), and at the end the account the way Libellus keeps it:
+// shelf, her screens, Hat mir nicht gefallen), and at the end the account the way Libellus keeps it:
 // Bearbeiten, Einstellungen and the theme. Her weekends come with the profile (the ones her
 // invite codes and the Orga gave her); the host's are one line (she is at every weekend).
 const store = useProfileStore()

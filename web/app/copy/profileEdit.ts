@@ -44,7 +44,7 @@ export const profileEditCopy = {
     genres: 'Lieblingsgenres',
     language: 'Lesesprache',
     top: 'Lieblingsbücher',
-    hate: 'Nicht meins',
+    hate: 'Hat mir nicht gefallen',
     sub: 'SuB-Leichen',
     screens: 'Serien & Filme',
     drinks: 'Drink der Wahl',
@@ -84,7 +84,7 @@ export const profileEditCopy = {
     hobbies: { title: 'Hobbys' },
     emojis: { title: 'Lieblings-Emojis', label: 'Bis zu drei Emojis', hint: 'Mit der Emoji-Tastatur.' },
     top: { title: 'Lieblingsbücher', hint: 'Bis zu zehn. Darf auch leer bleiben.' },
-    hate: { title: 'Nicht meins', hint: 'Bis zu zehn. Darf auch leer bleiben.' },
+    hate: { title: 'Hat mir nicht gefallen', hint: 'Bis zu zehn. Darf auch leer bleiben.' },
     sub: { title: 'SuB-Leichen', hint: 'Bücher, die zu lange ungelesen rumliegen. Bis zu zehn.' },
     screens: { title: 'Serien & Filme', hint: 'Drei bis zehn Titel, mit Poster. Darf auch leer bleiben.' },
     weekends: {

@@ -86,7 +86,7 @@ for Android. Rules in `ios/AGENTS.md`.
 | 4 | Location | city search → pick one result; stored as city name + lat/lng | yes |
 | 5 | Favorite genres | multi-select from the Orga's list (4.6, Profil-Auswahl), 0 to 3 (+ "other" with free text) | no |
 | 6 | Lieblingsbücher | 0 to 10 × title (free text with a book search: a suggestion fills title, author and cover; a title as typed is saved alone, there is no author field), in her order | no |
-| 7 | Nicht meins: books I couldn't stand | 0 to 10 × title, same search | no |
+| 7 | Hat mir nicht gefallen: books I couldn't stand | 0 to 10 × title, same search | no |
 | 8 | Short bio | text ≤300 chars | no |
 | 9 | Phone number | stored privately, only shared via explicit action (see 4.4) | no |
 | 10 | „Mehr über dich" (wizard's last step; in Profil bearbeiten its fields are rows of their own) | Lieblings-Serien & Filme (none, or 3 to 10, picked from TMDB's search, with their posters) · SuB-Leichen (≤10 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Externe Links: Goodreads (the link to her profile), READO, StoryGraph, Instagram, TikTok (a name each; only connected members see them) | no, every one |
@@ -157,7 +157,7 @@ for Android. Rules in `ios/AGENTS.md`.
 ### 4.5 Profile & Settings (tab 3)
 - Edit all profile fields.
 - Her books stand in three piles, each its own part and each the same horizontal row of covers (it scrolls sideways):
-  Lieblingsbücher (0 to 10), SuB-Leichen ("Gekauft, aber noch nicht gelesen.", 0 to 10), Nicht meins (0 to 10). Add a book
+  Lieblingsbücher (0 to 10), SuB-Leichen ("Gekauft, aber noch nicht gelesen.", 0 to 10), Hat mir nicht gefallen (0 to 10). Add a book
   straight from a pile: the "+" after her Lieblingsbücher (and after her SuB-Leichen while it has
   room) opens the book search there; the book picked is saved to that list at once, like an edit (its cover flies into place).
 - Notification toggles, language, logout.
@@ -637,7 +637,7 @@ Decided for weekends from invite codes (the owner's decisions, and the worker's 
 Decided for „Mehr über dich" (the owner's decisions after Nina's test, and the worker's where marked):
 
 - **All optional**, a last wizard step (skippable) and the same section in Profil bearbeiten.
-- **Structured values** for a later matching; Lieblingsgenres, Lieblingsbücher and Nicht meins are not duplicated.
+- **Structured values** for a later matching; Lieblingsgenres, Lieblingsbücher and Hat mir nicht gefallen are not duplicated.
 - **SuB-Leichen are a third book list** (`books.kind = 'sub'`, `set_books`) (worker); one input component for every
   book list (`BookRowsInput`), which now carries the book search.
 
@@ -652,7 +652,7 @@ Decided for the length of the book lists (the owner's test round 4):
   the Lieblingsbücher, „Buch hinzufügen“ after the last book until ten, a ✕ on each book (the rest move up), the count
   („4 von 10“) and, at ten, the note that the list is full. There is no reordering: the order is the one she entered.
 - Matching (`matching_compare`, 20270307130000_matching_long_lists.sql): the evidence of a shared book (Lieblingsbücher,
-  the same author, a favourite on the other's SuB, Nicht meins, SuB-Leichen) is divided by sqrt(3 / the shorter
+  the same author, a favourite on the other's SuB, Hat mir nicht gefallen, SuB-Leichen) is divided by sqrt(3 / the shorter
   of the two lists), at least 3, so two long lists do not meet by chance more than two short ones; and at most two
   reasons of a kind are said.
 - Matching, same book (20270311120000_matching_titles.sql, docs/matching/scoring.md): two titles are one book when
@@ -663,7 +663,7 @@ Decided for the length of the book lists (the owner's test round 4):
 
 Decided for the book search (the owner's request; the worker's decisions where marked):
 
-- **Every book list** (Lieblingsbücher, Nicht meins, SuB-Leichen) searches as she types the title: suggestions with cover,
+- **Every book list** (Lieblingsbücher, Hat mir nicht gefallen, SuB-Leichen) searches as she types the title: suggestions with cover,
   title, author and year; a pick fills title and author; free text always stays possible and is saved as typed.
 - **Sources from Libellus** (the owner's other app; its approach and ranking code, MIT): Apple Books (iTunes Search
   API, German storefront) and Open Library (German language hint), merged into one row per book (main title and

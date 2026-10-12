@@ -18,7 +18,7 @@ import type { WizardMode } from '~/composables/useWizardStep'
  * - Über dich, Foto, Über mich: the full head, her face large; what is still missing is a
  *   quiet placeholder bar. On the photo step the face is the step's own button (StepPhoto
  *   teleports it into `#wizard-preview-face`).
- * - Wochenenden & Genres, Lieblingsbücher, Nicht meins, Mehr über dich: a short head (face, name,
+ * - Wochenenden & Genres, Lieblingsbücher, Hat mir nicht gefallen, Mehr über dich: a short head (face, name,
  *   age · town in a row) and the part below it: what she reads, her shelf with the empty
  *   places, the books that are not hers, her emojis and the rest of the facts.
  */

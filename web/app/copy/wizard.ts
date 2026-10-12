@@ -43,7 +43,7 @@ export const wizardCopy = {
       lead: 'Die Bücher, die du allen in die Hand drücken würdest. Bis zu zehn passen hinein, und es darf auch leer bleiben.',
     },
     hate: {
-      title: 'Nicht meins',
+      title: 'Hat mir nicht gefallen',
       lead: 'Bis zu zehn Bücher, mit denen du nichts anfangen konntest. Das darf auch leer bleiben.',
     },
     bio: {
@@ -122,7 +122,7 @@ export const wizardCopy = {
 
   books: {
     topLabel: 'Lieblingsbücher',
-    hateLabel: 'Nicht meins',
+    hateLabel: 'Hat mir nicht gefallen',
     title: 'Titel',
     titleLabel: (index: number) => `Buch ${index}, Titel`,
     /** The author of a picked book, as the place names it. */

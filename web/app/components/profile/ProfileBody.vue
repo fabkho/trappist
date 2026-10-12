@@ -17,7 +17,7 @@ import { BOOKS_MAX, TOP_BOOKS_MIN, type Book } from '~/data/profile'
 // - her books in three piles, each its own part under its own heading (the owner: Lieblingsbücher
 //   and SuB in one row made no sense), each the same row of covers with the title under each
 //   (ProfileShelf, up to ten books, scrolling sideways): „Lieblingsbücher“, „SuB-Leichen“,
-//   „Nicht meins“;
+//   „Hat mir nicht gefallen“;
 // - Serien & Filme as posters: the same row of covers (ProfileShelf, `kind="screen"`).
 //
 // No counts (the owner: which books and weekends, not how many), and nothing is said twice:
@@ -183,7 +183,7 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
     <ProfileShared v-if="shared" :reasons="shared" :books="books" />
 
     <!-- Her books in three piles, each its own part under its own heading and each the same row of
-         covers with the title under each: Lieblingsbücher, SuB-Leichen, Nicht meins (up to ten books
+         covers with the title under each: Lieblingsbücher, SuB-Leichen, Hat mir nicht gefallen (up to ten books
          apiece; the row scrolls sideways). On her own profile a „+“ place follows the books while
          there is room. A SuB that is empty is left out, except on Mein Profil, where its „+“ starts it;
          what a SuB is stands under its heading (the owner asked). -->
