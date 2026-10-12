@@ -158,7 +158,7 @@ test.describe('Orga · Inhalte, as the host', () => {
     await expect(todayCell).toHaveAttribute('aria-current', 'date')
     await expect(todayCell).toContainText('Greta Geburtstag')
     await expect(page.getByTestId('birthdays.privacy')).toHaveText(
-      'Nur die Orga sieht die Geburtstage. Die anderen sehen nur das Alter.',
+      'Das Jahr sieht nur die Orga. Die anderen sehen Alter, Tag und Monat.',
     )
 
     await page.getByTestId('birthdays.nextMonth').click()

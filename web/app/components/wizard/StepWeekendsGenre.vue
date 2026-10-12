@@ -41,7 +41,6 @@ const chips = computed(() => [
   { key: OTHER_KEY, label: OTHER_LABEL },
 ])
 const genreOther = ref(start.genreOther)
-useLiveForm('weekends-genre', props.mode, () => ({ genres: genres.value, genreOther: genreOther.value }))
 
 if (props.mode === 'wizard') {
   watch([genres, genreOther], () =>

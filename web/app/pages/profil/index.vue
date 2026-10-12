@@ -10,7 +10,8 @@ import type { BookSuggestion } from '~/data/bookSearch'
 import BookSearchPalette from '~/components/wizard/BookSearchPalette.vue'
 import type { ChosenHow } from '~/components/wizard/chosen'
 import { departureOf, flyOntoShelf, shelfPlaces } from '~/components/profile/shelfFlight'
-import { sectionOf } from '~/composables/useWizardStep'
+import { editLink, isEditRow, rowOfRefusal } from '~/data/profileEdit'
+import { profileEditCopy } from '~/copy/profileEdit'
 
 definePageMeta({ layout: 'tabs' })
 useHead({ title: shell.profile.heading })
@@ -30,6 +31,8 @@ const p = computed(() => store.profile)
 // calm line that it will be saved once she is back online.
 const wizard = useWizardStore()
 const refusal = computed(() => (p.value?.isComplete ? wizard.editRefusal : null))
+/** The row of Profil bearbeiten the refused write belongs to: its link reopens that row's sheet. */
+const refusalRow = computed(() => (refusal.value ? rowOfRefusal(refusal.value.step, refusal.value.field) : null))
 const saving = computed(() => (p.value?.isComplete && wizard.offline ? wizardCopy.saving.offline : ''))
 
 const weekendTitles = computed(() => (p.value?.weekends ?? []).map((w) => w.title))
@@ -128,11 +131,11 @@ const papier = computed({
           <ErrorBanner data-testid="profile.refusalSentence">{{ refusal.error }}</ErrorBanner>
           <div class="flex items-center gap-md">
             <NuxtLink
-              :to="`/profil/bearbeiten/${sectionOf(refusal.step)}`"
+              :to="editLink(refusalRow && isEditRow(refusalRow) ? refusalRow : undefined)"
               class="inline-flex min-h-(--size-touch) items-center text-body text-accent-ink"
               data-testid="profile.refusalGo"
             >
-              {{ wizardCopy.saving.refusedGo(wizardCopy.edit.sections[sectionOf(refusal.step)]) }}
+              {{ wizardCopy.saving.refusedGo(profileEditCopy.rows[refusalRow ?? 'name']) }}
             </NuxtLink>
             <button
               type="button"

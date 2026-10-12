@@ -65,7 +65,7 @@ export const wizardCopy = {
     birthDateShape: 'Bitte gib dein Geburtsdatum vollständig an.',
     age: (age: number) => `Damit bist du ${age}.`,
     /** Under the field, always: who sees what of it (SPEC.md §4.2, field 2). */
-    birthDateNote: 'Nur die Orga sieht dein Datum, die anderen sehen dein Alter.',
+    birthDateNote: 'Die anderen sehen dein Alter und deinen Geburtstag, das Jahr nur die Orga.',
     cityLabel: 'Wohnort',
     cityPlaceholder: 'Stadt oder Ort suchen',
     cityMissing: 'Bitte wähle deinen Ort aus der Liste.',

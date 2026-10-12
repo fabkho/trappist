@@ -10,7 +10,8 @@ back and turns refusals into German. Screens never import from here directly —
 | `createSupabaseClient.ts` | The one client configuration (app and tests). |
 | `auth.ts` | `createAuth(client)`: email code sign-in/up, `translateAuthError`. |
 | `profile.ts` | `createProfile(client)`: the profile wizard, profile tab and gate; pure helpers. |
-| `more.ts` | "Mehr über dich": the reading languages' keys, limits, `isSingleEmoji`, `parseEmojis`, `normaliseInstagram|Tiktok|Storygraph|Reado`, `platformUrl` (where each of the five links leads), `goodreadsProblem|Link`, `splitGoodreadsReado`, the shapes `MoreAboutMe` and `Handles` (five links), `JOB_MAX`. |
+| `more.ts` | "Mehr über dich": the reading languages' keys, limits, `isSingleEmoji`, `parseEmojis`, `normaliseInstagram|Tiktok|Storygraph|Reado`, `platformUrl` (where each of the five links leads), `goodreadsProblem|Link`, the shapes `MoreAboutMe` and `Handles` (five links), `JOB_MAX`. |
+| `profileEdit.ts` | Profil bearbeiten's rows: the row keys and groups, which row a refused write belongs to (`rowOfRefusal`), where an old section address leads (`rowOfSection`), `?feld=` links, the name chips under an empty link platform (`nameChips`). |
 | `members.ts` | `createMembers(client)`: the map's markers and one member's profile sheet. |
 | `connections.ts` | `createConnections(client)`: connect requests (ask, answer, withdraw, state), `translateConnectionError`. |
 | `inbox.ts` | `createInbox(client)`: the inbox (conversations, requests both ways), the tab dot's counts, `conversationWith`. |
