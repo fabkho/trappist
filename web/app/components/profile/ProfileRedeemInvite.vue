@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { wizardCopy as copy } from '~/copy/wizard'
+import { volumeWhen } from '~/copy/volumes'
 import { useProfileStore } from '~/stores/profile'
 
 /**
- * "Deine Wochenenden" on Profil bearbeiten (SPEC.md §4.2; layout C): her weekends as
+ * "Deine Volumes" on Profil bearbeiten (SPEC.md §4.2; layout C): her Volumes („Volume 3 · Okt. 2026“, never the title) as
  * grouped rows (the calendar mark, the title), read-only (they come from invite codes and
  * the Orga), and "Einladungscode einlösen" as the one raised card on the screen: a question
  * in the serif, the field with its lit rule, the pill beside it. Another weekend's code
@@ -37,7 +38,7 @@ async function redeem() {
       error.value = result.error
       return
     }
-    added.value = copy.redeem.added(result.data.title)
+    added.value = copy.redeem.added(result.data.volume)
     code.value = ''
   } finally {
     busy.value = false
@@ -52,7 +53,7 @@ async function redeem() {
     </div>
 
     <UiRowGroup v-if="weekends.length" as="ul">
-      <UiRow v-for="weekend in weekends" :key="weekend.id" as="div" icon="calendar" :label="weekend.title" role="listitem" data-testid="profileEdit.weekend" />
+      <UiRow v-for="weekend in weekends" :key="weekend.id" as="div" icon="calendar" :label="volumeWhen(weekend.volume, weekend.startsOn)" role="listitem" data-testid="profileEdit.weekend" />
     </UiRowGroup>
     <p v-else class="text-subhead text-ink-muted" data-testid="profileEdit.weekendsNone">{{ copy.redeem.none }}</p>
 

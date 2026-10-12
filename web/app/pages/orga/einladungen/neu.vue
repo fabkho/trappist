@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { orga } from '~/copy/orga'
 import { orgaContent as copy } from '~/copy/orga-content'
+import { volumeTitle } from '~/copy/volumes'
 import { translateAdminError } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
 import { addDays, endOfDayInGermany, todayIso } from '~/components/orga/dates'
@@ -196,7 +197,7 @@ async function submit() {
                 data-testid="inviteNew.weekend"
               >
                 <option v-if="weekendId === null" :value="null">{{ orga.loading }}</option>
-                <option v-for="w in weekendOptions" :key="w.id" :value="w.id">{{ w.title }}</option>
+                <option v-for="w in weekendOptions" :key="w.id" :value="w.id">{{ volumeTitle(w.volume, w.title) }}</option>
                 <option :value="NO_WEEKEND">{{ copy.invites.weekendNone }}</option>
               </select>
               <UiIcon name="chevron" :size="15" bold class="-mr-xs shrink-0 rotate-90 text-ink-ghost" />

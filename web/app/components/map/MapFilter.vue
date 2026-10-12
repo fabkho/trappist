@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { map as copy } from '~/copy/map'
+import { volumeLabel } from '~/copy/volumes'
 import type { Weekend } from '~/data/profile'
 
 /**
@@ -62,7 +63,7 @@ function choose(id: string | null) {
       data-testid="karte.filter"
       @click="choose(weekend.id)"
     >
-      <span class="chip glass edge" :class="selected === weekend.id && 'chosen'">{{ weekend.title }}</span>
+      <span class="chip glass edge" :class="selected === weekend.id && 'chosen'">{{ volumeLabel(weekend.volume) }}</span>
     </button>
   </div>
 </template>

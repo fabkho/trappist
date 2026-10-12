@@ -134,7 +134,8 @@ describe('the profile sheet', () => {
       job: null,
       city: FREIBURG.name,
       avatarUrl: null,
-      weekendTitles: [beritFilled.weekendTitle],
+      // The number, never the title: that stays with the Orga.
+      weekendVolumes: [beritFilled.weekendVolume],
       genres: ['lyrik', 'andere'],
       genreOther: 'Briefromane',
       topBooks: beritFilled.top,
@@ -167,7 +168,7 @@ describe('the profile sheet', () => {
       'more',
       'name',
       'topBooks',
-      'weekendTitles',
+      'weekendVolumes',
     ])
     expect(JSON.stringify(data)).not.toContain(berit.email)
   })

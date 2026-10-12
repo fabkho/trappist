@@ -16,12 +16,9 @@ const emit = defineEmits<{ toMap: [] }>()
 const profileStore = useProfileStore()
 const me = computed(() => profileStore.profile)
 
-const weekendTitles = computed(() => (me.value?.weekends ?? []).map((w) => w.title))
+const volumes = computed(() => (me.value?.weekends ?? []).map((w) => w.volume))
 const genres = computed(() => genreNames(me.value?.genres ?? [], me.value?.genreOther))
-const meta = computed(() => {
-  const parts = [me.value?.birthDate ? String(ageFrom(me.value.birthDate)) : null, me.value?.city ?? null].filter(Boolean)
-  return parts.length ? parts.join(' · ') : null
-})
+const age = computed(() => (me.value?.birthDate ? ageFrom(me.value.birthDate) : null))
 </script>
 
 <template>
@@ -39,13 +36,16 @@ const meta = computed(() => {
             :member-id="me.id"
             :name="me.name"
             :photo="me.avatarUrl"
-            :meta="meta"
+            :job="me.job"
+            :age="age"
+            :birthday="me.birthDate?.slice(5)"
+            :city="me.city"
             :emojis="me.more?.emojis ?? []"
             :about="me.bio"
             testid="wizardDone"
           />
           <ProfileBody
-            :weekends="weekendTitles"
+            :volumes="volumes"
             :host="me.isHost"
             :genres="genres"
             :hate="me.hateBooks"

@@ -69,9 +69,7 @@ export const useProfileStore = defineStore('profile', () => {
     if (result.data && p) {
       const weekend = result.data
       p.weekendIds = [...new Set([...p.weekendIds, weekend.id])]
-      p.weekends = [...p.weekends.filter((w) => w.id !== weekend.id), weekend].sort(
-        (a, b) => b.startsOn.localeCompare(a.startsOn) || a.title.localeCompare(b.title),
-      )
+      p.weekends = [...p.weekends.filter((w) => w.id !== weekend.id), weekend].sort((a, b) => a.volume - b.volume)
     }
     return result
   }

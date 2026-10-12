@@ -59,6 +59,12 @@ export const orgaContent = {
     endLabel: 'Ende',
     locationLabel: 'Ort',
     locationPlaceholder: 'z. B. Schwarzwald',
+    /** The weekend's number: members know it as „Volume 3“ and never see its title. */
+    volumeLabel: 'Volume',
+    volumePlaceholder: 'Nächste freie Nummer',
+    volumeHintNew: 'Leer lassen: Das Wochenende bekommt die nächste freie Nummer.',
+    volumeHint: 'So kennen die Mitglieder dieses Wochenende. Jede Nummer gibt es nur einmal.',
+    volumeInvalid: 'Bitte gib eine ganze Zahl ab 1 ein.',
     activeLabel: 'Aktiv',
     activeHint:
       'Aktiv heißt: Du kannst Codes dafür erstellen und Mitglieder dazu eintragen. Beendet heißt: Wer es schon hat, behält es, aber niemand kommt mehr dazu.',

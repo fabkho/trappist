@@ -62,6 +62,8 @@ export type AdminWeekend = {
   startsOn: string
   endsOn: string
   location: string
+  /** The number members know it by („Volume 3“), unique; the Orga can change it. */
+  volume: number
   /** Offered to the Orga for new links and on the map's chips. Retiring keeps every member's link. */
   isActive: boolean
   state: WeekendState
@@ -76,6 +78,8 @@ export type WeekendInput = {
   endsOn: string
   location: string
   isActive: boolean
+  /** Its number; left out (or null) a new weekend takes the next free one, an existing one keeps its own. */
+  volume?: number | null
 }
 
 export type Attendee = {
@@ -160,6 +164,7 @@ export type AdminMemberRow = {
 export type MemberWeekend = {
   id: string
   title: string
+  volume: number
   /** ISO dates. */
   startsOn: string
   endsOn: string
@@ -309,6 +314,11 @@ const RULES: Array<{ match: string; sentence: string }> = [
   { match: 'admin_weekend_title_invalid', sentence: 'Der Titel braucht 2 bis 80 Zeichen.' },
   { match: 'admin_weekend_location_invalid', sentence: 'Der Ort braucht 2 bis 80 Zeichen.' },
   { match: 'admin_weekend_dates_invalid', sentence: 'Das Wochenende kann nicht vor seinem Beginn enden.' },
+  { match: 'admin_weekend_volume_invalid', sentence: 'Die Volume-Nummer muss 1 oder größer sein.' },
+  {
+    match: 'admin_weekend_volume_taken',
+    sentence: 'Diese Volume-Nummer hat schon ein anderes Wochenende. Bitte wähle eine andere.',
+  },
   { match: 'admin_weekend_unavailable', sentence: 'Dieses Wochenende gibt es nicht mehr.' },
   { match: 'admin_invite_label_too_long', sentence: 'Die Bezeichnung darf höchstens 80 Zeichen lang sein.' },
   { match: 'admin_invite_max_uses_invalid', sentence: 'Ein Code gilt für 1 bis 1000 Anmeldungen.' },
@@ -377,6 +387,7 @@ type WeekendRow = {
   starts_on: string
   ends_on: string
   location: string
+  volume: number
   is_active: boolean
   state: WeekendState
   attendees: number
@@ -464,7 +475,7 @@ type MemberDetailRow = {
   reado?: string | null
   storygraph?: string | null
   tiktok?: string | null
-  weekends?: Array<{ id: string; title: string; starts_on: string; ends_on: string; is_active: boolean }>
+  weekends?: Array<{ id: string; title: string; volume: number; starts_on: string; ends_on: string; is_active: boolean }>
   genres: Genre[]
   genre_other: string | null
   top_books: Array<{ title: string; author: string | null }>
@@ -662,6 +673,7 @@ export function createAdmin(client: SupabaseClient) {
           startsOn: w.starts_on,
           endsOn: w.ends_on,
           location: w.location,
+          volume: w.volume,
           isActive: w.is_active,
           state: w.state,
           attendees: w.attendees,
@@ -678,6 +690,7 @@ export function createAdmin(client: SupabaseClient) {
         p_ends_on: w.endsOn,
         p_location: w.location,
         p_is_active: w.isActive,
+        p_volume: w.volume ?? null,
       })
     },
 
@@ -810,6 +823,7 @@ export function createAdmin(client: SupabaseClient) {
         weekends: (m.weekends ?? []).map((w) => ({
           id: w.id,
           title: w.title,
+          volume: w.volume,
           startsOn: w.starts_on,
           endsOn: w.ends_on,
           isActive: w.is_active,

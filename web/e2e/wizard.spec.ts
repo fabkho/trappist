@@ -97,10 +97,10 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('wizard.next')).toHaveText('Weiter')
   await page.getByTestId('wizard.next').click()
 
-  // 3 Wochenenden & Genres: three of them, one of her own, and a fourth tap that only says the limit.
+  // 3 Volumes & Genres: three of them, one of her own, and a fourth tap that only says the limit.
   await step(page, 'weekends-genre')
   // Her weekend, read-only: from her invite code, nothing to tap.
-  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveText([weekend.title])
+  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveText([`Volume ${weekend.volume} · Mai 2026`])
   await expect(page.getByTestId('wizardWeekends.weekend').locator('button')).toHaveCount(0)
   await expect(page.getByTestId('wizardWeekends.source')).toHaveText(
     'Über deinen Einladungscode. Fehlt eins, trägt die Orga es nach.',
@@ -198,7 +198,10 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await step(page, 'done')
   await expect(page.getByTestId('wizardDone.title')).toHaveText('Dein Profil steht')
   await expect(page.getByTestId('wizardDone.name')).toHaveText('Ida Testerin')
-  await expect(page.getByTestId('wizardDone.meta')).toHaveText(`${age} · Freiburg im Breisgau`)
+  await expect(page.getByTestId('wizardDone.meta')).toContainText(String(age))
+  await expect(page.getByTestId('wizardDone.meta')).toContainText('Freiburg im Breisgau')
+  // Her birthday as the others see it: day and month, no year.
+  await expect(page.getByTestId('wizardDone.birthday')).toHaveAttribute('aria-label', 'Geburtstag 15. Juni')
   await expect(page.getByTestId('wizardDone.card').getByTestId('profile.genre')).toHaveText([
     'Klassiker',
     'Graphic Novels',
@@ -257,10 +260,12 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page.getByTestId('profile.emoji')).toHaveText(['📚', '☕', '🌿'])
   await expect(page.getByTestId('profile.drink')).toHaveText(['Matcha', 'Chai Latte'])
   await expect(page.getByTestId('profile.hobby')).toHaveText(['Yoga', 'Wandern'])
-  await expect(page.getByTestId('profile.instagram')).toHaveText('@ida.liest')
+  // Online: one row per link, the whole row a link out (label, @name, ↗).
+  await expect(page.getByTestId('profile.online')).toBeVisible()
+  await expect(page.getByTestId('profile.instagram')).toContainText('@ida.liest')
   await expect(page.getByTestId('profile.instagram')).toHaveAttribute('href', 'https://instagram.com/ida.liest')
   // The READO link she gave in the one box is stored as her READO name and shown as a link to her profile there.
-  await expect(page.getByTestId('profile.reado')).toHaveText('@ida_liest')
+  await expect(page.getByTestId('profile.reado')).toContainText('@ida_liest')
   await expect(page.getByTestId('profile.reado')).toHaveAttribute('href', 'https://reado.app/de/profile/ida_liest')
   await expect(page.getByTestId('profile.reado')).toHaveAttribute('target', '_blank')
   await expect(page.getByTestId('profile.goodreads')).toHaveCount(0)
@@ -285,7 +290,7 @@ test('leaving after step 3 resumes on step 4, and a refused completion says what
   await step(page, 'weekends-genre')
   await expect(page.getByTestId('wizardWeekends.weekend')).toHaveCount(0)
   await expect(page.getByTestId('wizardWeekends.none')).toHaveText(
-    'Noch kein Wochenende. Später kannst du im Profil den Code deines Wochenendes einlösen, oder die Orga trägt es für dich ein.',
+    'Noch kein Volume. Später kannst du im Profil den Code deines Volumes einlösen, oder die Orga trägt es für dich ein.',
   )
   await page.getByTestId('wizardWeekends.genre.klassiker').click()
   await page.getByTestId('wizard.next').click()

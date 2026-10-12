@@ -7,7 +7,7 @@ export const map = {
   title: 'Karte',
 
   filter: {
-    label: 'Nach Wochenende filtern',
+    label: 'Nach Volume filtern',
     all: 'Alle',
   },
 
@@ -33,8 +33,8 @@ export const map = {
 
   empty: {
     title: 'Noch ist niemand außer dir hier',
-    text: 'Sobald die anderen von den Wochenenden ihr Profil fertig haben, siehst du sie hier.',
-    filteredTitle: 'Von diesem Wochenende ist sonst noch niemand hier',
+    text: 'Sobald die anderen von den Volumes ihr Profil fertig haben, siehst du sie hier.',
+    filteredTitle: 'Von diesem Volume ist sonst noch niemand hier',
     filteredText: 'Unter „Alle“ siehst du alle, die schon auf der Karte sind.',
   },
 

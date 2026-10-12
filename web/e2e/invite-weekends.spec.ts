@@ -44,8 +44,9 @@ test('signing up with a weekend\'s code shows that weekend in the wizard, read-o
   await page.getByTestId('wizard.tertiary').click()
 
   await step(page, 'weekends-genre')
-  await expect(page.getByTestId('wizard.title')).toHaveText('Wochenenden und Genres')
-  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveText([weekend.title])
+  await expect(page.getByTestId('wizard.title')).toHaveText('Volumes und Genres')
+  // A Volume, by its number and month: the title stays with the Orga.
+  await expect(page.getByTestId('wizardWeekends.weekend')).toHaveText([`Volume ${weekend.volume} · Mai 2026`])
   await expect(page.getByTestId('wizardWeekends.source')).toBeVisible()
   await page.getByTestId('wizardWeekends.genre.krimi-thriller').click()
   await page.getByTestId('wizard.next').click()

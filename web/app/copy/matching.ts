@@ -1,6 +1,7 @@
 import type { Reason, ReasonKind } from '~/data/matching'
 import { genreNames } from './genres'
 import { drinkNames, hobbyNames } from './more'
+import { volumeLabel } from './volumes'
 
 /**
  * „Was euch verbindet“ and „Vielleicht passt ihr zusammen“ (docs/matching/decision.md):
@@ -38,28 +39,12 @@ export function andList(items: readonly string[]): string {
   return `${items.slice(0, -1).join(', ')} und ${items.at(-1)}`
 }
 
-/**
- * A weekend after "Ihr wart beide …": the title's leading article turned dative
- * („Die Stille des Waldes“ → „bei der Stille des Waldes“, „Das Lesefest“ →
- * „beim Lesefest“), a title without one as it is („bei Volumne 16“).
- */
-export function atWeekend(title: string): string {
-  const t = title.trim()
-  const article = /^(die|der|das|ein|eine)\s+(.+)$/i.exec(t)
-  if (!article) return `bei ${t}`
-  const rest = article[2]!
-  switch (article[1]!.toLowerCase()) {
-    case 'die':
-    case 'eine':
-      return `bei der ${rest}`
-    default:
-      return `beim ${rest}`
-  }
-}
+/** The Volumes after „Ihr wart beide …“: „bei Volume 3“, „bei Volume 1 und Volume 3“. */
+const atVolumes = (volumes: readonly number[]) => `bei ${andList(volumes.map(volumeLabel))}`
 
 const SENTENCES: { [K in ReasonKind]: (reason: Extract<Reason, { kind: K }>) => string } = {
   book: (r) => `Ihr liebt beide ${quote(r.title)}`,
-  weekend: (r) => `Ihr wart beide ${andList(r.titles.map(atWeekend))}`,
+  weekend: (r) => `Ihr wart beide ${atVolumes(r.volumes)}`,
   dislike: (r) => `Ihr könnt beide nichts mit ${quote(r.title)} anfangen`,
   sub: (r) => `Bei euch beiden liegt ${quote(r.title)} ungelesen`,
   city: (r) => `Ihr wohnt beide in ${r.city}`,
@@ -132,7 +117,7 @@ export function andSentence(reason: Reason): string {
 
 const ABOUT_HER: { [K in ReasonKind]: (reason: Extract<Reason, { kind: K }>) => string } = {
   book: (r) => `liebt auch ${quote(r.title)}`,
-  weekend: (r) => `war auch ${andList(r.titles.map(atWeekend))}`,
+  weekend: (r) => `war auch ${atVolumes(r.volumes)}`,
   dislike: (r) => `kann auch nichts mit ${quote(r.title)} anfangen`,
   sub: (r) => `hat ${quote(r.title)} auch ungelesen liegen`,
   city: (r) => `wohnt auch in ${r.city}`,

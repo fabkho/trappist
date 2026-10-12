@@ -32,16 +32,11 @@ const wizard = useWizardStore()
 const refusal = computed(() => (p.value?.isComplete ? wizard.editRefusal : null))
 const saving = computed(() => (p.value?.isComplete && wizard.offline ? wizardCopy.saving.offline : ''))
 
-const weekendTitles = computed(() => (p.value?.weekends ?? []).map((w) => w.title))
+const volumes = computed(() => (p.value?.weekends ?? []).map((w) => w.volume))
 
-/** The one mono line under her name: her age, her town. */
-const meta = computed(() => {
-  const parts = [
-    p.value?.birthDate ? String(ageFrom(p.value.birthDate)) : null,
-    p.value?.city ?? null,
-  ].filter(Boolean)
-  return parts.length ? parts.join(' · ') : null
-})
+/** The mono line under her name: her age, her birthday (day and month, like the others see it), her town. */
+const age = computed(() => (p.value?.birthDate ? ageFrom(p.value.birthDate) : null))
+const birthday = computed(() => p.value?.birthDate?.slice(5) ?? null)
 
 const genres = computed(() => genreNames(p.value?.genres ?? [], p.value?.genreOther))
 
@@ -104,7 +99,10 @@ const papier = computed({
           :member-id="p.id"
           :name="p.name ?? shell.profile.unnamed"
           :photo="p.avatarUrl"
-          :meta="meta"
+          :job="p.job"
+          :age="age"
+          :birthday="birthday"
+          :city="p.city"
           :emojis="p.more?.emojis ?? []"
           :about="p.bio"
           heading="h1"
@@ -162,7 +160,7 @@ const papier = computed({
         </section>
 
         <ProfileBody
-          :weekends="weekendTitles"
+          :volumes="volumes"
           :host="p.isHost"
           :genres="genres"
           :hate="p.hateBooks"

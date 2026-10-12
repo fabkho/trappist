@@ -66,6 +66,8 @@ export type Place = { name: string; lat: number; lng: number }
 export type Weekend = {
   id: string
   title: string
+  /** The number members know it by („Volume 3“): the title is the Orga's. */
+  volume: number
   /** ISO date, `YYYY-MM-DD`. */
   startsOn: string
   endsOn: string
@@ -474,12 +476,12 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
   {
     match: 'invite_code_no_weekend',
     field: 'invite',
-    sentence: 'Dieser Code gehört zu keinem Wochenende. Frag die Orga nach dem Code deines Wochenendes.',
+    sentence: 'Dieser Code gehört zu keinem Volume. Frag die Orga nach dem Code deines Volumes.',
   },
   {
     match: 'invite_weekend_already_yours',
     field: 'invite',
-    sentence: 'Dieses Wochenende gehört schon zu deinem Profil.',
+    sentence: 'Dieses Volume gehört schon zu deinem Profil.',
   },
   { match: 'invite_code_expired', field: 'invite', sentence: 'Dieser Einladungscode ist abgelaufen.' },
   {
@@ -596,18 +598,19 @@ type ProfileRow = {
   profile_weekends: Array<{ weekend_id: string; weekends: WeekendRow | null }>
 }
 
-type WeekendRow = { id: string; title: string; starts_on: string; ends_on: string; location: string }
+type WeekendRow = { id: string; title: string; volume: number; starts_on: string; ends_on: string; location: string }
 
 const weekendFrom = (w: WeekendRow): Weekend => ({
   id: w.id,
   title: w.title,
+  volume: w.volume,
   startsOn: w.starts_on,
   endsOn: w.ends_on,
   location: w.location,
 })
 
-/** Newest first, as the wizard and the profile list them. */
-const newestFirst = (a: Weekend, b: Weekend) => b.startsOn.localeCompare(a.startsOn) || a.title.localeCompare(b.title)
+/** By volume, ascending: as the profile and Profil bearbeiten list them. */
+const byVolume = (a: Weekend, b: Weekend) => a.volume - b.volume
 
 // Her links with the weekend each points at; a retired weekend is not readable
 // to members and comes back as null.
@@ -615,7 +618,7 @@ const PROFILE_COLUMNS =
   'id, name, city, lat, lng, genres, genre_other, bio, job, avatar_path, wizard_step, ' +
   'top_screens, reading_language, drinks, drink_other, emojis, hobbies, hobby_other, ' +
   'completed_at, updated_at, books(kind, position, title, author, cover), ' +
-  'profile_weekends(weekend_id, weekends(id, title, starts_on, ends_on, location))'
+  'profile_weekends(weekend_id, weekends(id, title, volume, starts_on, ends_on, location))'
 
 const saved = (): Saved => ({ error: null, field: null })
 const refused = (message: string): Saved => {
@@ -842,7 +845,7 @@ export function createProfile(client: SupabaseClient) {
         weekendIds: data.profile_weekends.map((w) => w.weekend_id),
         weekends: data.profile_weekends
           .flatMap((w) => (w.weekends ? [weekendFrom(w.weekends)] : []))
-          .sort(newestFirst),
+          .sort(byVolume),
         wizardStep: data.wizard_step,
         completedAt: data.completed_at,
         isComplete: data.completed_at != null,
@@ -855,7 +858,7 @@ export function createProfile(client: SupabaseClient) {
     async listActiveWeekends(): Promise<Loaded<Weekend[]>> {
       const { data, error } = await client
         .from('weekends')
-        .select('id, title, starts_on, ends_on, location')
+        .select('id, title, volume, starts_on, ends_on, location')
         .eq('is_active', true)
         .order('starts_on', { ascending: false })
       if (error) return failed(translateProfileError(error.message))

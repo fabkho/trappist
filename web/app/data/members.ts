@@ -50,8 +50,8 @@ export type MemberProfile = {
   job: string | null
   city: string
   avatarUrl: string | null
-  /** Titles of the weekends she went to, newest first, retired ones included. */
-  weekendTitles: string[]
+  /** The volumes she was at (numbers, ascending, retired ones included): members know a weekend by its number, never its title. */
+  weekendVolumes: number[]
   /** One to three keys in her order; the labels are copy (`genreNames`). */
   genres: Genre[]
   /** Her own wording, exactly when `genres` contains `andere`. */
@@ -93,7 +93,7 @@ type MemberProfileRow = {
   city: string
   avatar_path: string | null
   updated_at: string
-  weekend_titles: string[]
+  weekend_volumes: number[]
   genres: Genre[]
   genre_other: string | null
   /** `cover`: a path in the bucket `covers` (or null). */
@@ -184,7 +184,7 @@ export function createMembers(client: SupabaseClient) {
         job: data.job ?? null,
         city: data.city,
         avatarUrl: url(data.avatar_path, data.updated_at),
-        weekendTitles: data.weekend_titles,
+        weekendVolumes: data.weekend_volumes,
         genres: data.genres,
         genreOther: data.genre_other,
         topBooks: data.top_books.map(book),

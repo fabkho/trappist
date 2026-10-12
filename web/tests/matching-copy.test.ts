@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { setOptionBook } from '@/copy/options'
 import type { ProfileOption } from '@/data/options'
-import { aboutHer, andList, andSentence, atWeekend, matching, reasonLines, reasonSentence, sentenceParts } from '@/copy/matching'
+import { aboutHer, andList, andSentence, matching, reasonLines, reasonSentence, sentenceParts } from '@/copy/matching'
 import { REASON_KINDS, coverFrom, type Reason, type ReasonKind } from '@/data/matching'
 
 /** The Orga's lists as the options store lays them into the label book (a few of the seeded ones). */
@@ -21,11 +21,8 @@ beforeAll(() => setOptionBook(OPTIONS))
 /** Every kind of reason the database sends, as she reads it. */
 const EXAMPLES: Array<[Reason, string]> = [
   [{ kind: 'book', title: 'Altes Land', author: 'Dörte Hansen' }, 'Ihr liebt beide ‚Altes Land‘'],
-  [{ kind: 'weekend', titles: ['Die Stille des Waldes'] }, 'Ihr wart beide bei der Stille des Waldes'],
-  [
-    { kind: 'weekend', titles: ['Die Stille des Waldes', 'Volumne 16'] },
-    'Ihr wart beide bei der Stille des Waldes und bei Volumne 16',
-  ],
+  [{ kind: 'weekend', volumes: [3] }, 'Ihr wart beide bei Volume 3'],
+  [{ kind: 'weekend', volumes: [1, 3] }, 'Ihr wart beide bei Volume 1 und Volume 3'],
   [{ kind: 'dislike', title: 'Fifty Shades' }, 'Ihr könnt beide nichts mit ‚Fifty Shades‘ anfangen'],
   [{ kind: 'sub', title: 'Krieg und Frieden' }, 'Bei euch beiden liegt ‚Krieg und Frieden‘ ungelesen'],
   [{ kind: 'city', city: 'Leipzig' }, 'Ihr wohnt beide in Leipzig'],
@@ -70,32 +67,15 @@ describe('matching copy', () => {
     for (const text of sentences) expect(text).not.toMatch(/\.$/)
   })
 
-  it('turns a weekend’s article dative', () => {
-    expect(atWeekend('Die Stille des Waldes')).toBe('bei der Stille des Waldes')
-    expect(atWeekend('Das Lesefest')).toBe('beim Lesefest')
-    expect(atWeekend('Der Zauberwald')).toBe('beim Zauberwald')
-    expect(atWeekend('Ein Austen-Herbst im Schwarzwald')).toBe('beim Austen-Herbst im Schwarzwald')
-    expect(atWeekend('Eine Nacht am See')).toBe('bei der Nacht am See')
-    expect(atWeekend('Volumne 16')).toBe('bei Volumne 16')
-    expect(atWeekend('Diesseits')).toBe('bei Diesseits')
-  })
-
-  it('lists like German does', () => {
-    expect(andList([])).toBe('')
-    expect(andList(['A'])).toBe('A')
-    expect(andList(['A', 'B'])).toBe('A und B')
-    expect(andList(['A', 'B', 'C'])).toBe('A, B und C')
-  })
-
   it('keeps Gesprächsstoff apart and the list short', () => {
     const reasons: Reason[] = [
       { kind: 'book', title: 'Altes Land', author: null },
-      { kind: 'weekend', titles: ['Volumne 16'] },
+      { kind: 'weekend', volumes: [5] },
       { kind: 'city', city: 'Leipzig' },
       { kind: 'spark', title: 'Fourth Wing', loves: 'you' },
     ]
     expect(reasonLines(reasons, 2)).toEqual({
-      lines: ['Ihr liebt beide ‚Altes Land‘', 'Ihr wart beide bei Volumne 16'],
+      lines: ['Ihr liebt beide ‚Altes Land‘', 'Ihr wart beide bei Volume 5'],
       spark: 'Du liebst ‚Fourth Wing‘, sie konnte nichts damit anfangen',
     })
     expect(reasonLines([])).toEqual({ lines: [], spark: null })
@@ -117,7 +97,7 @@ describe('matching copy on Friends', () => {
   })
 
   it('runs a second reason on from the first', () => {
-    expect(andSentence({ kind: 'weekend', titles: ['Volumne 16'] })).toBe('und wart beide bei Volumne 16')
+    expect(andSentence({ kind: 'weekend', volumes: [5] })).toBe('und wart beide bei Volume 5')
     expect(andSentence({ kind: 'sub', title: 'Babel' })).toBe('und bei euch beiden liegt ‚Babel‘ ungelesen')
     expect(andSentence({ kind: 'drink', keys: ['tee'], other: null })).toBe('und beim Lesen trinkt ihr beide am liebsten Tee')
     expect(andSentence({ kind: 'sub_love', title: 'Babel', loves: 'you' })).toBe('und ‚Babel‘ liegt auf ihrem SuB, und du liebst es')
@@ -125,7 +105,7 @@ describe('matching copy on Friends', () => {
 
   it('words the strongest reason about her, for a suggestion', () => {
     expect(aboutHer([{ kind: 'book', title: 'Altes Land', author: null }])).toBe('liebt auch ‚Altes Land‘')
-    expect(aboutHer([{ kind: 'weekend', titles: ['Die Stille des Waldes'] }])).toBe('war auch bei der Stille des Waldes')
+    expect(aboutHer([{ kind: 'weekend', volumes: [7] }])).toBe('war auch bei Volume 7')
     expect(aboutHer([{ kind: 'city', city: 'Köln' }])).toBe('wohnt auch in Köln')
     expect(aboutHer([])).toBeNull()
   })

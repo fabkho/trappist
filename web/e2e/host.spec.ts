@@ -24,7 +24,7 @@ async function step(page: Page, name: string) {
     await expect(page.locator(`[data-testid="wizard.content"][data-step="${name}"]`)).toBeVisible()
 }
 
-const HOST_LINE = 'Bei allen Wochenenden dabei, als Gastgeberin'
+const HOST_LINE = 'Bei allen Volumes dabei, als Gastgeberin'
 
 test.describe('the host herself', () => {
   let host: Member
@@ -72,7 +72,7 @@ test.describe('the host herself', () => {
     // Wochenenden und Genres: one line instead of the picker; genres as for everyone.
     await step(page, 'weekends-genre')
     await expect(page.getByTestId('wizardWeekends.host')).toHaveText(
-      'Als Gastgeberin bist du bei allen Wochenenden dabei.',
+      'Als Gastgeberin bist du bei allen Volumes dabei.',
     )
     await expect(page.getByTestId('wizardWeekends.weekend')).toHaveCount(0)
     // A genre is still asked of her.
@@ -116,7 +116,7 @@ test.describe('the host herself', () => {
 
     // Profil bearbeiten: the same line, and saving the step needs no weekend.
     await page.goto('/profil/bearbeiten')
-    await expect(page.getByTestId('profileEdit.weekends-genre')).toContainText('Alle Wochenenden · Lyrik')
+    await expect(page.getByTestId('profileEdit.weekends-genre')).toContainText('Alle Volumes · Lyrik')
     // Nothing to redeem: she is at every weekend.
     await expect(page.getByTestId('profileEdit.weekends')).toHaveCount(0)
     await page.goto('/profil/bearbeiten/weekends-genre')
