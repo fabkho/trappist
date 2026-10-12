@@ -290,7 +290,7 @@ function back() {
                 :title="book.title"
                 :authors="book.author ? [book.author] : []"
                 :src="book.cover ?? null"
-                size="xs"
+                size="xxs"
                 decorative
               />
             </span>
@@ -310,7 +310,7 @@ function back() {
                 :title="screen.title"
                 :src="screen.cover"
                 kind="screen"
-                size="xs"
+                size="xxs"
                 decorative
               />
             </span>
