@@ -209,7 +209,8 @@ describe('what the data layer makes of it', () => {
       instagram: '',
       goodreads: '',
       reado: '',
-      storygraph: '',
+      fable: '',
+      bookie: '',
       tiktok: '',
     } as unknown as Parameters<typeof moreShown>[0]
     const shown = (picked?: (path: string) => string | null) => moreShown(values, null, undefined, picked).more.screens.map((s) => [s.title, s.cover])

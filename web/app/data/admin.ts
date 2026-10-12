@@ -473,8 +473,9 @@ type MemberDetailRow = {
   instagram?: string | null
   goodreads?: string | null
   reado?: string | null
-  storygraph?: string | null
   tiktok?: string | null
+  fable?: string | null
+  bookie?: string | null
   weekends?: Array<{ id: string; title: string; volume: number; starts_on: string; ends_on: string; is_active: boolean }>
   genres: Genre[]
   genre_other: string | null
@@ -817,8 +818,9 @@ export function createAdmin(client: SupabaseClient) {
           instagram: m.instagram ?? null,
           goodreads: m.goodreads ?? null,
           reado: m.reado ?? null,
-          storygraph: m.storygraph ?? null,
           tiktok: m.tiktok ?? null,
+          fable: m.fable ?? null,
+          bookie: m.bookie ?? null,
         },
         weekends: (m.weekends ?? []).map((w) => ({
           id: w.id,

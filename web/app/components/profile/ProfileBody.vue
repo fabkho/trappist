@@ -3,6 +3,7 @@ import { shell } from '~/copy/shell'
 import { volumesLine } from '~/copy/volumes'
 import { drinkNames, hobbyNames, moreCopy } from '~/copy/more'
 import type { Reason } from '~/data/matching'
+import PlatformMark from '~/components/profile-edit/PlatformMark.vue'
 import { goodreadsLink, PLATFORMS, platformUrl, SCREENS_MAX, type Handles, type MoreAboutMe } from '~/data/more'
 import { BOOKS_MAX, TOP_BOOKS_MIN, type Book } from '~/data/profile'
 
@@ -38,7 +39,7 @@ const props = withDefaults(
     about: string | null
     /** "Mehr über dich" (optional fields); absent or empty parts are not shown. */
     more?: MoreAboutMe | null
-    /** Her five links (Online), only where the viewer may see them (connected, herself, the Orga). */
+    /** Her six links (Online), only where the viewer may see them (connected, herself, the Orga). */
     handles?: Handles | null
     /** Her own profile: the ways to fill up her Lieblingsbücher (and, on Mein Profil, her SuB-Leichen). */
     own?: boolean
@@ -81,6 +82,10 @@ const online = computed(() =>
     if (platform === 'goodreads') {
       const link = goodreadsLink(value)
       return [{ platform, label, href, text: href ? facts.openProfile : value, aria: moreCopy.goodreadsLabel('Goodreads', link?.name ?? null) }]
+    }
+    // Fable and Bookie are links to her profile with no name to show.
+    if (platform === 'fable' || platform === 'bookie') {
+      return [{ platform, label, href, text: facts.openProfile, aria: moreCopy.profileLabel(label as 'Fable' | 'Bookie') }]
     }
     return [{ platform, label, href, text: moreCopy.nameLink(value), aria: moreCopy.nameLabel(value, label) }]
   }),
@@ -158,7 +163,7 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
       </div>
       <dl class="facts facts-links">
         <template v-for="link in online" :key="link.platform">
-          <dt class="eyebrow">{{ link.label }}</dt>
+          <dt class="eyebrow flex items-center gap-sm"><PlatformMark :platform="link.platform" />{{ link.label }}</dt>
           <dd class="text-subhead">
             <a
               v-if="link.href"
@@ -296,7 +301,11 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
   border-bottom: var(--stroke-hairline) solid var(--color-hairline);
 }
 
-/* The links: each row a fingertip tall, the whole value the tap target. */
+/* The links: each row a fingertip tall, the whole value the tap target; the label column has room for the
+   platform's mark and INSTAGRAM. */
+.facts-links {
+  grid-template-columns: 8.75rem minmax(0, 1fr);
+}
 .facts-links dt,
 .facts-links dd {
   display: flex;

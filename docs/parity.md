@@ -347,7 +347,7 @@ aria-label „Geburtstag 12. März“ on the birthday part; day and month only, 
 words ("Über mich") in the serif italic; then the facts sheet (Liest, Trinkt, Hobbys, Volumes), **„Online“** (connected
 members only: below), **„Was euch verbindet“** (below), her books in three piles —
 "Lieblingsbücher", "SuB-Leichen" (with "Gekauft, aber noch nicht gelesen."; left out when empty), "Hat mir nicht gefallen" (left out when empty) — each the same row of covers, then "Serien &
-Filme" as the same row, with their posters; over it all the action footer. No "+" here. **Her external links (Goodreads, READO, StoryGraph, Instagram, TikTok) only
+Filme" as the same row, with their posters; over it all the action footer. No "+" here. **Her external links (Goodreads, READO, Fable, Bookie, Instagram, TikTok) only
 while the two are connected** (`member_handles`, an accepted connection and no block): for anybody else the rows are
 simply not there, the same as when she gave none. Never a phone number, e-mail or anything of her account:
 `getMemberProfile` does not return them. The ⋯ button in the head's top-right corner (`member.menu`, 44 pt, shown with
@@ -1028,8 +1028,8 @@ Content, in order (parts are left out when there is nothing in them):
   retired weekend is not listed; the host: "Bei allen Volumes dabei, als Gastgeberin"). Members know a weekend by its
   number and never by its title.
 - "Online" (eyebrow, then a second facts sheet in the same style as the one above — mono label left, value right, hairline under each row; not an inset settings group, it is a presentation; left out when she filled in no link; on someone else's profile only for a
-  connected member): one row per filled platform in the order Goodreads, READO, StoryGraph, Instagram, TikTok: the
-  platform's name as label, "@<name>" at the right as a link in `accentInk` with an underline and a small ↗ (`external`, 14) after
+  connected member): one row per filled platform in the order Goodreads, READO, Fable, Bookie, Instagram, TikTok: the
+  platform's mark (`PlatformMark`, a monogram square, no logos) and name as label, "@<name>" at the right as a link in `accentInk` with an underline and a small ↗ (`external`, 14) after
   the text (Goodreads: "Profil öffnen" when she gave the link to her profile, her name as plain text — no link, no ↗ —
   when it is a legacy name); each row 44 pt tall, the whole value is the tap target (`<a target=_blank rel=noopener noreferrer>`,
   `platformUrl`), aria-label "@<name> auf <Plattform> öffnen" (Goodreads "Profil auf Goodreads öffnen"). The Orga's member page shows the same section. No line about who sees
@@ -1075,7 +1075,7 @@ IDs: `profile.head`, `profile.name`, `profile.meta`, `profile.photo`, `profile.i
 `profile.about`, `profile.hidden`, `profile.unfinished`, `profile.finish`, `profile.facts`, `profile.genres` (Liest),
 `profile.genre` (each genre), `profile.readingLanguage`, `profile.drinks`, `profile.drink`, `profile.hobbies`,
 `profile.hobby`, `profile.job`, `profile.birthday`, `profile.weekends` (Volumes), `profile.weekendsHost` (the host's line), `profile.online` (the
-section), one row each `profile.goodreads`, `profile.reado`, `profile.storygraph`, `profile.instagram`, `profile.tiktok` (the `<a>` in the row's value when it has an address, else a plain span), `profile.books` (the Lieblingsbücher part), `profile.topShelf`, `profile.subs` (the SuB-Leichen part),
+section), one row each `profile.goodreads`, `profile.reado`, `profile.fable`, `profile.bookie`, `profile.instagram`, `profile.tiktok` (the `<a>` in the row's value when it has an address, else a plain span), `profile.books` (the Lieblingsbücher part), `profile.topShelf`, `profile.subs` (the SuB-Leichen part),
 `profile.subHint`, `profile.subShelf` (on the shelves each place carries `data-shelf`: `top-<title>`, `add-top`,
 `sub-<title>`, `add-sub`), `profile.top` (each Lieblingsbuch), `profile.hate` (the Nicht-meins part), `profile.hateShelf`, `profile.hateBook`,
 `profile.addTop`, `profile.addSub`, the palette's `profile.addBookPalette`, `profile.addBookQuery`,
@@ -1930,8 +1930,9 @@ Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
   "Mehrere sind möglich"; r4-quick removed the cap of five); a drink
   or hobby the Orga removed that she still has stands after them, chosen;
   "Andere" opens "Dein Hobby" (placeholder "z. B. Podcasts", ≤ 40)
-- "Online", lock icon, "Sehen nur Mitglieder, mit denen du verbunden bist.": five fields in the order Goodreads ·
-  READO · StoryGraph · Instagram · TikTok (`PlatformField`, shared with Profil bearbeiten's link sheet). Goodreads is
+- "Online", lock icon, "Sehen nur Mitglieder, mit denen du verbunden bist.": six fields in the order Goodreads ·
+  READO · Fable · Bookie · Instagram · TikTok (`PlatformField`, shared with Profil bearbeiten's link sheet); each field has a heading with its mark (`PlatformMark`, a monogram square) and its name (`wizardMore.<platform>Heading`), since "Name" alone does not say where.
+  Fable and Bookie, like Goodreads, take "Link zu deinem Profil" (Fable: "fable.co/fabler/…", hint "Fable kennt keine Namen, nur den Link zu deinem Profil."; Bookie: "bookie.de/…", hint "Nur ein Link zu bookie.de geht."). Goodreads is
   "Link zu deinem Profil" (hint "Goodreads braucht den Link, ein Name allein führt nirgends hin."): the link to her
   profile, stored as given (trimmed): http(s):// or the host first, on goodreads.com only (www./m. too), no blanks,
   ≤ 200 (`goodreadsProblem`, `public.goodreads_problem()`; a legacy name ≤ 40 stays as it was, a reado.app link is
@@ -1953,8 +1954,7 @@ meinst." · "Dein Hobby darf höchstens 40 Zeichen lang sein." · "Das ist kein 
 Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen." · "Dein Goodreads-Eintrag darf höchstens 40 Zeichen
 lang sein." · "Das ist kein Link zu Goodreads. Trag den Link zu deinem Profil dort ein." · (database only, P2 puts
 them under their fields) "Das ist kein READO-Name. Erlaubt sind Buchstaben, Ziffern, Punkt, Unterstrich und
-Bindestrich, bis zu 40 Zeichen." · "Das ist kein StoryGraph-Name. Erlaubt sind Kleinbuchstaben, Ziffern und
-Unterstrich, 3 bis 30 Zeichen." · "Das ist kein TikTok-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und
+Bindestrich, bis zu 40 Zeichen." · "Das ist kein Link zu einem Fable-Profil. Trag den Link ein, so wie fable.co/fabler/dein-name-123456789." · "Das ist kein Link zu bookie.de. Trag den Link zu deinem Profil dort ein." · "Das ist kein TikTok-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und
 Unterstrich, 2 bis 24 Zeichen, am Ende kein Punkt." · "Dein Beruf darf höchstens 60 Zeichen lang sein." · the book rows' sentences as on Lieblingsbücher; not reachable from the screen (database only): "Wähle mindestens einen Drink.", "Bitte wähle Drinks aus der Liste.", "Jeden Drink kannst du nur einmal wählen.", "Wähle mindestens ein Hobby.",
 "Bitte wähle Hobbys aus der Liste.", "Jedes Hobby kannst du nur einmal wählen.", "Bitte wähle Deutsch, Englisch oder
 gemischt.". Completion refused → the database's sentence, e.g. "Für dein Profil fehlt noch: Geburtsdatum und
@@ -1967,7 +1967,7 @@ IDs: `wizardMore.screen.title` (each place; with `.add`, `.remove`, `.kind`, `.n
 `wizardMore.drink.<key>` (`aria-pressed`), `wizardMore.drinksHint`, `wizardMore.drinkOther`,
 `wizardMore.drinkOtherError`, `wizardMore.emojis`, `wizardMore.emojisHint`, `wizardMore.emojisError`,
 `wizardMore.hobby.<key>` (`aria-pressed`), `wizardMore.hobbiesHint`, `wizardMore.hobbyOther`,
-`wizardMore.hobbyOtherError`, `wizardMore.onlineNote`, `wizardMore.<goodreads|reado|storygraph|instagram|tiktok>` (`…Error`, `…Chip`), `wizardMore.error`, `wizard.missing`, `wizard.missingSentence`,
+`wizardMore.hobbyOtherError`, `wizardMore.onlineNote`, `wizardMore.<goodreads|reado|fable|bookie|instagram|tiktok>` (`…Error`, `…Chip`), `wizardMore.error`, `wizard.missing`, `wizard.missingSentence`,
 `wizard.missing.<field>`
 Flow: `web/e2e/wizard.spec.ts`; the step's fields and checks (a fourth drink, a wrong handle, skipped): `web/tests/more.test.ts`, `web/tests/profile.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
@@ -2019,8 +2019,8 @@ chevron):
   count at the end, "Noch leer" without books.
 - Mehr über dich: Serien & Filme (eye; the first three posters from TMDB, `kind="screen"`, `xxs`, and the count) · Drink der Wahl
   (drop) · Hobbys (sun) · Lieblings-Emojis (heart; the emojis themselves).
-- Externe Links: Goodreads · READO · StoryGraph · Instagram · TikTok (each a `globe`; "@name", Goodreads her name from
-  the link or "Profil", "Noch leer"). Footnote: "Sehen nur Mitglieder, mit denen du verbunden bist."
+- Externe Links: Goodreads · READO · Fable · Bookie · Instagram · TikTok (each with its `PlatformMark` in the row's lead slot; "@name", Goodreads her name from
+  the link or "Profil", Fable and Bookie "Profil", "Noch leer"). Footnote: "Sehen nur Mitglieder, mit denen du verbunden bist."
 Only for a complete profile (an incomplete one → `/profil/assistent`). The load error is an `ErrorBanner`.
 The sheet (`EditSheet`, one `UiSheet`, `profileEdit.sheet`): Cancel · the row's title · **Sichern** (top right, the
 action); body = just that field, from what is stored now (or what she had entered when the database refused it):
@@ -2042,10 +2042,10 @@ action); body = just that field, from what is stored now (or what she had entere
   dazu.", the field "Einladungscode" (placeholder "z. B. STILLE26"; upper-case keyboard) and "Einlösen"; the action says
   "Fertig".
 - Each platform (`PlatformField`): Goodreads "Link zu deinem Profil" (hint "Goodreads braucht den Link, ein Name allein
-  führt nirgends hin."), READO / StoryGraph / Instagram / TikTok "Dein Name dort" ("@deinname"; an `@` or a pasted
+  führt nirgends hin."), Fable / Bookie "Link zu deinem Profil" (a link to her profile; Fable's is cut down to its slug, Bookie's must lead to bookie.de), READO / Instagram / TikTok "Dein Name dort" ("@deinname"; an `@` or a pasted
   profile address is fine, the database keeps the bare name). **Chip** (`LinkChips`): while the field is empty and
   another platform holds a *name*, up to two chips "@name übernehmen" (a name the target platform would not take, e.g.
-  a dot for StoryGraph, is left out; never into Goodreads; never from a Goodreads entry). A tap fills the field, she
+  a hyphen for TikTok, is left out; never into Goodreads, Fable or Bookie; never from a link entry). A tap fills the field, she
   still presses Sichern; the chips go once the field holds anything.
 In the row: Geburtstag = `UiDateRow` (the native date picker laid over the row; `min`/`max` from `birthDateRange()`),
 Lesesprache = compact `UiSegmented`; both save on change (the picker cleared → nothing is sent, the row keeps hers; a
@@ -2078,7 +2078,7 @@ Beruf darf höchstens 60 Zeichen lang sein." Her volumes cannot be emptied by he
 IDs: `profileEdit.back`, `profileEdit.hero`, `profileEdit.avatar`, `profileEdit.heroName`, `profileEdit.heroJob`,
 `profileEdit.title`, `profileEdit.saving`, `profileEdit.loadError`, `profileEdit.group.<about|read|books|more|links>`,
 rows `profileEdit.<photo|name|job|birthday|city|bio|weekends|invite|genres|top|hate|sub|screens|drinks|hobbies|emojis|
-goodreads|reado|storygraph|instagram|tiktok>` (`profileEdit.languageChoice.<de|en|mixed>`, `profileEdit.<top|hate|sub>Count`),
+goodreads|reado|fable|bookie|instagram|tiktok>` (`profileEdit.languageChoice.<de|en|mixed>`, `profileEdit.<top|hate|sub>Count`),
 `profileEdit.refusal.<row>` (+ `.refusalSentence`, `.refusalGo`, `.refusalDismiss`), the sheet `profileEdit.sheet`
 (`.action`, `.cancel`, `.scrim`, `.sheetTitle`) with `profileEdit.sheet.<name|job|emojis>` (`…Error`),
 `profileEdit.sheet.<genres|drinks|hobbies>.<key>`, `profileEdit.sheet.other`, `profileEdit.sheet.<top|hate|sub>.*` (the

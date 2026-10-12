@@ -17,7 +17,7 @@ const { errors, clear, take, add, any } = useWizardErrors()
 useStepRefusal(() => 'more', 'edit', errors)
 
 const more = wizard.formValues('more', 'edit')
-const names = { reado: more.reado, storygraph: more.storygraph, instagram: more.instagram, tiktok: more.tiktok, goodreads: more.goodreads }
+const names = { reado: more.reado, instagram: more.instagram, tiktok: more.tiktok, goodreads: more.goodreads }
 const value = ref(more[props.platform] ?? '')
 watch(value, () => delete errors[props.platform])
 

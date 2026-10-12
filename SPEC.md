@@ -89,7 +89,7 @@ for Android. Rules in `ios/AGENTS.md`.
 | 7 | Hat mir nicht gefallen: books I couldn't stand | 0 to 10 × title, same search | no |
 | 8 | Short bio | text ≤300 chars | no |
 | 9 | Phone number | stored privately, only shared via explicit action (see 4.4) | no |
-| 10 | „Mehr über dich" (wizard's last step; in Profil bearbeiten its fields are rows of their own) | Lieblings-Serien & Filme (none, or 3 to 10, picked from TMDB's search, with their posters) · SuB-Leichen (≤10 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Externe Links: Goodreads (the link to her profile), READO, StoryGraph, Instagram, TikTok (a name each; only connected members see them) | no, every one |
+| 10 | „Mehr über dich" (wizard's last step; in Profil bearbeiten its fields are rows of their own) | Lieblings-Serien & Filme (none, or 3 to 10, picked from TMDB's search, with their posters) · SuB-Leichen (≤10 books, a title, and the author when the book search found it) · Lesesprache (Deutsch, Englisch, gemischt) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Externe Links: Goodreads, Fable and Bookie (the link to her profile each), READO, Instagram, TikTok (a name each; only connected members see them) | no, every one |
 
 - **Weekends come from invite codes.** The wizard's step "Volumes und Genres" (members say Volume for a weekend) shows hers as rows
   ("Über deinen Einladungscode"), or one calm line when she has none; the host's line is unchanged.
@@ -98,7 +98,7 @@ for Android. Rules in `ios/AGENTS.md`.
   is already hers.
 - **„Mehr über dich" is structured** (keys for suggestions, free text only for "Andere"), so a later matching can
   compare profiles field by field. The suggestion lists live in one place in the web data layer
-  (`app/data/more.ts`) and in the database's checks. Her five external links (Goodreads, READO, StoryGraph,
+  (`app/data/more.ts`) and in the database's checks. Her six external links (Goodreads, READO, Fable, Bookie,
   Instagram, TikTok) are shown only to members she is connected with (and the Orga), never on the map; the public
   fields follow the profile gate like the rest.
 - **Beruf and birthday (r4-profile-fields).** `profiles.job` is an optional free text of at most 60 characters,
@@ -237,9 +237,9 @@ profile_options id, kind ('genre'|'drink'|'hobby'), key (stable slug, never chan
                 has may stay once retired (trigger profiles_qq_options_known; "andere" is no row)
 books (+)       kind 'sub': SuB-Leichen, ≤3
 profiles (+)    job (Beruf, trimmed, 1–60 or null; job_too_long)   -- visible to members (member_profile().job)
-profile_handles profile_id, instagram (normalised handle), tiktok (2–24 a–z 0–9 _ ., last no "."), storygraph (3–30
-                a–z 0–9 _), reado (1–40 letters digits . _ -, as typed), goodreads (the link to her profile on
-                goodreads.com ≤200; a legacy name ≤40 stays)   -- no grant: set_handles(five values),
+profile_handles profile_id, instagram (normalised handle), tiktok (2–24 a–z 0–9 _ ., last no "."), fable (the slug of
+                fable.co/fabler/<slug>: a name, "-", 6–20 digits), bookie (a link to a page of bookie.de ≤200), reado (1–40 letters digits . _ -, as typed), goodreads (the link to her profile on
+                goodreads.com ≤200; a legacy name ≤40 stays)   -- no grant: set_handles(six values),
                 member_handles(id) (herself, or connected and visible both ways), admin_member()
 connections     id, requester_id, addressee_id, status ('pending'|'accepted'|'declined'),
                 created_at, responded_at, withdrawn_at   -- unique(unordered pair)
@@ -681,11 +681,13 @@ Decided for the book search (the owner's request; the worker's decisions where m
   poster of a series or film lives in `screens.poster` with the row (`public.screens`: title, kind, TMDB id, year,
   poster, in her order; none or three to ten; migration `20270312120000_screens_tmdb.sql`); the older
   `screen_posters` (by title, a shared cache) and `profiles.top_screens` stay until the follow-up migration.
-- **The five external links only for connected members**, like a shared phone number: a table nobody reads
+- **The six external links only for connected members**, like a shared phone number: a table nobody reads
   directly and an RPC that checks the connection, not after a block (worker). Every platform but Goodreads is stored
-  as a bare name (`normalise_instagram|tiktok|storygraph|reado`, no @, no URL; `platformUrl` in `app/data/more.ts`
+  as a bare name (`normalise_instagram|tiktok|reado`, no @, no URL; `platformUrl` in `app/data/more.ts`
   builds the address); Goodreads is the link to her profile, since a Goodreads URL carries a numeric id (a name
-  links nowhere). The name rules of TikTok, StoryGraph and READO were looked up on 2026-10-11 (sources in the
+  links nowhere). Fable has no user names either (fable.co/fabler/<name>-<numeric id>), so its field takes the link and
+  the database keeps the bare slug (`normalise_fable`); Bookie shows no public profile page, so its field takes a link
+  that must lead to bookie.de (`normalise_bookie`). StoryGraph was dropped (nobody used it). The name rules of TikTok and READO were looked up on 2026-10-11 (sources in the
   migration `20270308120000_profile_job_birthday_links.sql`; READO publishes none).
 - **Emojis are validated as single emojis** on the device (grapheme clusters) and in the database (code point
   ranges, ZWJ sequences, flags, keycaps) (worker).

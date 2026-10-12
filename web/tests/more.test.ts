@@ -10,7 +10,8 @@ import {
   isSingleEmoji,
   normaliseInstagram,
   normaliseReado,
-  normaliseStorygraph,
+  normaliseBookie,
+  normaliseFable,
   normaliseTiktok,
   parseEmojis,
   platformUrl,
@@ -45,8 +46,9 @@ const empty = (): MoreValues => ({
   instagram: '',
   goodreads: '',
   reado: '',
-  storygraph: '',
   tiktok: '',
+  fable: '',
+  bookie: '',
 })
 
 describe('one emoji', () => {
@@ -94,7 +96,7 @@ describe('the Instagram handle', () => {
   })
 })
 
-// The same rules as public.normalise_tiktok / _storygraph / _reado (supabase/tests/profile_job_links_test.sql).
+// The same rules as public.normalise_tiktok / _fable / _bookie / _reado (supabase/tests/profile_job_links_test.sql).
 describe('the TikTok username', () => {
   it.each([
     ['@Lena.Liest', 'lena.liest'],
@@ -114,18 +116,32 @@ describe('the TikTok username', () => {
   })
 })
 
-describe('the StoryGraph username', () => {
+describe('the Fable profile', () => {
   it.each([
-    ['@Lena_Liest', 'lena_liest'],
-    ['https://app.thestorygraph.com/profile/lena_liest?x=1', 'lena_liest'],
-    ['thestorygraph.com/profile/lena_liest', 'lena_liest'],
+    ['https://fable.co/fabler/Nela-138806641854?referralID=XCAdmY4Pth', 'nela-138806641854'],
+    ['fable.co/fabler/sissi-and-the-books-336607721667', 'sissi-and-the-books-336607721667'],
+    ['nela-138806641854', 'nela-138806641854'],
     ['', ''],
-    ['ab', null],
-    ['a'.repeat(31), null],
-    ['lena.liest', null],
-    ['lena-liest', null],
-  ])('%j → %j', (typed, name) => {
-    expect(normaliseStorygraph(typed)).toBe(name)
+    ['nela', null],
+    ['https://fable.co/', null],
+    ['@lena_liest', null],
+    ['lena-12', null],
+  ])('%j → %j', (typed, slug) => {
+    expect(normaliseFable(typed)).toBe(slug)
+  })
+})
+
+describe('the Bookie profile link', () => {
+  it.each([
+    ['www.bookie.de/profil/lena', 'https://www.bookie.de/profil/lena'],
+    ['http://bookie.de/u/lena?x=1#top', 'https://bookie.de/u/lena?x=1'],
+    ['', ''],
+    ['https://bookie.de/', null],
+    ['https://bookie.de.evil.example/x', null],
+    ['https://example.com/bookie.de/x', null],
+    ['@lena', null],
+  ])('%j → %j', (typed, link) => {
+    expect(normaliseBookie(typed)).toBe(link)
   })
 })
 
@@ -147,7 +163,8 @@ describe('where a platform\'s value leads', () => {
   it('builds the profile address of a name, and takes Goodreads\' link as it is', () => {
     expect(platformUrl('instagram', 'lena.liest')).toBe('https://instagram.com/lena.liest')
     expect(platformUrl('tiktok', 'lena.liest')).toBe('https://www.tiktok.com/@lena.liest')
-    expect(platformUrl('storygraph', 'lena_liest')).toBe('https://app.thestorygraph.com/profile/lena_liest')
+    expect(platformUrl('fable', 'nela-138806641854')).toBe('https://fable.co/fabler/nela-138806641854')
+    expect(platformUrl('bookie', 'https://bookie.de/profil/lena')).toBe('https://bookie.de/profil/lena')
     expect(platformUrl('reado', 'Lena_Liest')).toBe('https://reado.app/de/profile/Lena_Liest')
     expect(platformUrl('goodreads', 'goodreads.com/user/show/1-lena')).toBe('https://goodreads.com/user/show/1-lena')
   })
@@ -181,8 +198,9 @@ describe('the step\'s checks', () => {
     v.instagram = 'lena liest'
     v.goodreads = 'x'.repeat(41)
     v.reado = 'lena liest'
-    v.storygraph = 'ab'
     v.tiktok = 'lena.'
+    v.fable = 'lena'
+    v.bookie = 'https://example.com/lena'
     v.subBooks[0]!.title = 'x'.repeat(121)
     const problems = checkMore(v)
     const sentence = (key: string) => explainProfileError(key).sentence
@@ -195,8 +213,9 @@ describe('the step\'s checks', () => {
       instagram: sentence('instagram_invalid'),
       goodreads: sentence('goodreads_too_long'),
       reado: sentence('reado_invalid'),
-      storygraph: sentence('storygraph_invalid'),
       tiktok: sentence('tiktok_invalid'),
+      fable: sentence('fable_invalid'),
+      bookie: sentence('bookie_invalid'),
     })
     expect(explainProfileError('instagram_invalid').field).toBe('instagram')
     expect(explainProfileError('violates check constraint "profiles_emojis_valid"').field).toBe('emojis')
@@ -325,8 +344,9 @@ describe('the write it becomes', () => {
       instagram: '@Lena',
       goodreads: null,
       reado: null,
-      storygraph: null,
       tiktok: null,
+      fable: null,
+      bookie: null,
     })
     // What the profile shows at once: the handle as the database will store it.
     expect(moreShown(v).handles).toEqual({ ...NO_HANDLES, instagram: 'lena' })
@@ -352,26 +372,30 @@ describe('the write it becomes', () => {
     const v = empty()
     v.goodreads = 'https://www.goodreads.com/lena'
     v.reado = 'lena_liest'
-    v.storygraph = ' @Lena_Liest '
     v.tiktok = '@lena.liest'
+    v.fable = ' https://fable.co/fabler/lena-123456789 '
+    v.bookie = 'bookie.de/profil/lena'
     expect(moreInput(v)).toMatchObject({
       goodreads: 'https://www.goodreads.com/lena',
       reado: 'lena_liest',
-      storygraph: '@Lena_Liest',
       tiktok: '@lena.liest',
+      fable: 'https://fable.co/fabler/lena-123456789',
+      bookie: 'bookie.de/profil/lena',
     })
     expect(moreShown(v).handles).toEqual({
       instagram: null,
       goodreads: 'https://www.goodreads.com/lena',
       reado: 'lena_liest',
-      storygraph: 'lena_liest',
       tiktok: 'lena.liest',
+      fable: 'lena-123456789',
+      bookie: 'https://bookie.de/profil/lena',
     })
     // A draft kept from before the new links has none of them.
     delete v.reado
-    delete v.storygraph
     delete v.tiktok
-    expect(moreInput(v)).toMatchObject({ reado: null, storygraph: null, tiktok: null })
+    delete v.fable
+    delete v.bookie
+    expect(moreInput(v)).toMatchObject({ reado: null, tiktok: null, fable: null, bookie: null })
   })
 
   it('shows each stored link in its own field', () => {

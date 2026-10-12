@@ -22,7 +22,7 @@ import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 /**
  * Step 7, "Mehr über dich" (SPEC.md §4.2, optional, the last step): Top 3
  * Serien & Filme, SuB-Leichen, Lesesprache, Drink der Wahl, Lieblings-Emojis,
- * Hobbys, and the five Externe Links (Goodreads, READO, StoryGraph, Instagram, TikTok), which only
+ * Hobbys, and the six Externe Links (Goodreads, READO, Fable, Bookie, Instagram, TikTok), which only
  * connected members see; an empty one offers the names she gave on another platform as chips.
  * Every field may stay empty; "Überspringen" leaves it all as it is. Leaving
  * the step (either way) completes the profile in the wizard. Drinks and hobbies
@@ -37,7 +37,7 @@ useStepRefusal(() => 'more', props.mode, errors)
 
 const start = wizard.formValues('more', props.mode)
 // A draft kept from before the new platforms has none of them.
-const form = reactive<MoreValues>({ ...start, reado: start.reado ?? '', storygraph: start.storygraph ?? '', tiktok: start.tiktok ?? '' })
+const form = reactive<MoreValues>({ ...start, reado: start.reado ?? '', tiktok: start.tiktok ?? '', fable: start.fable ?? '', bookie: start.bookie ?? '' })
 
 const options = useOptionsStore()
 onMounted(() => void options.refresh())
@@ -253,6 +253,7 @@ defineExpose<StepHandle>({ save })
         :names="form"
         :error="errors[platform]"
         :testid="`wizardMore.${platform}`"
+        heading
       />
     </section>
   </div>

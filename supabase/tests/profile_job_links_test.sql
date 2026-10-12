@@ -1,12 +1,12 @@
--- Beruf, the birthday for members, and the five external links (20270308120000_profile_job_birthday_links.sql):
+-- Beruf, the birthday for members, and the external links (20270308120000_profile_job_birthday_links.sql):
 --   supabase test db
 --
 -- profiles.job (trimmed, 1–60, null), member_profile() with job and birthday ('MM-DD', never the year), the
--- normalisers per platform, set_handles() with five values, the READO links that moved out of Goodreads, who
+-- normalisers per platform, set_handles() with six values, the READO links that moved out of Goodreads, who
 -- reads the links, the export and the Orga's member page.
 
 begin;
-select plan(42);
+select plan(49);
 
 create schema if not exists tests;
 
@@ -104,12 +104,20 @@ select is(public.normalise_tiktok('lena.'), null::text, 'TikTok: no period at th
 select is(public.normalise_tiktok('.lena'), '.lena', 'TikTok: a period at the start is allowed');
 select is(public.normalise_tiktok('lena-liest'), null::text, 'TikTok: no hyphen');
 
-select is(public.normalise_storygraph('@Lena_Liest'), 'lena_liest', 'StoryGraph: @ and case go');
-select is(public.normalise_storygraph('https://app.thestorygraph.com/profile/lena_liest?x=1'), 'lena_liest',
-  'StoryGraph: a profile link becomes the name');
-select is(public.normalise_storygraph('ab'), null::text, 'StoryGraph: two characters are too short');
-select is(public.normalise_storygraph('lena.liest'), null::text, 'StoryGraph: no period');
-select is(public.normalise_storygraph(repeat('a', 31)), null::text, 'StoryGraph: 31 is too long');
+select is(public.normalise_fable('https://fable.co/fabler/Nela-138806641854?referralID=XCAdmY4Pth'), 'nela-138806641854',
+  'Fable: a profile link becomes the slug, the query goes');
+select is(public.normalise_fable('fable.co/fabler/sissi-and-the-books-336607721667'), 'sissi-and-the-books-336607721667',
+  'Fable: the scheme may be left out');
+select is(public.normalise_fable('nela-138806641854'), 'nela-138806641854', 'Fable: the bare slug is fine');
+select is(public.normalise_fable('lena_liest'), null::text, 'Fable: a name without the number leads nowhere');
+select is(public.normalise_fable('https://fable.co/'), null::text, 'Fable: the home page names nobody');
+
+select is(public.normalise_bookie('www.bookie.de/profil/lena'), 'https://www.bookie.de/profil/lena', 'Bookie: https:// is added');
+select is(public.normalise_bookie('http://bookie.de/u/lena?x=1#top'), 'https://bookie.de/u/lena?x=1', 'Bookie: http becomes https, the fragment goes');
+select is(public.normalise_bookie('https://bookie.de/'), null::text, 'Bookie: the home page names nobody');
+select is(public.normalise_bookie('https://bookie.de.evil.example/x'), null::text, 'Bookie: another host is refused');
+select is(public.normalise_bookie('https://example.com/bookie.de/x'), null::text, 'Bookie: bookie.de in the path is refused');
+select is(public.normalise_bookie('@lena'), null::text, 'Bookie: a name is no link');
 
 select is(public.normalise_reado('https://reado.app/de/profile/Lena_Liest'), 'Lena_Liest',
   'READO: a profile link becomes the name, case kept');
@@ -120,24 +128,26 @@ select is(public.normalise_reado('reado.app/de'), null::text, 'READO: a link tha
 -- ---------------------------------------------------------------- set_handles
 
 select tests.act_as(:'lena_id');
-select results_eq($$ select instagram, goodreads, reado, storygraph, tiktok
+select results_eq($$ select instagram, goodreads, reado, tiktok, fable, bookie
                        from public.set_handles('@lena.liest', 'https://www.goodreads.com/user/show/1-lena',
-                                               'https://reado.app/de/profile/Lena_Liest', '@lena_liest', '@Lena.Liest') $$,
+                                               'https://reado.app/de/profile/Lena_Liest', '@Lena.Liest',
+                                               'https://fable.co/fabler/lena-123456789', 'bookie.de/profil/lena') $$,
   $$ values ('lena.liest'::text, 'https://www.goodreads.com/user/show/1-lena'::text, 'Lena_Liest'::text,
-             'lena_liest'::text, 'lena.liest'::text) $$,
-  'five values in, five as stored out');
+             'lena.liest'::text, 'lena-123456789'::text, 'https://bookie.de/profil/lena'::text) $$,
+  'six values in, six as stored out');
 select throws_ok($$ select public.set_handles(null, null, 'a b') $$, 'reado_invalid', 'a READO name with a blank');
-select throws_ok($$ select public.set_handles(null, null, null, 'ab') $$, 'storygraph_invalid', 'a StoryGraph name too short');
-select throws_ok($$ select public.set_handles(null, null, null, null, 'lena.') $$, 'tiktok_invalid', 'a TikTok name ending with a period');
+select throws_ok($$ select public.set_handles(null, null, null, null, 'lena') $$, 'fable_invalid', 'a Fable name without a profile number');
+select throws_ok($$ select public.set_handles(null, null, null, null, null, 'https://example.com/lena') $$, 'bookie_invalid', 'a Bookie link to another site');
+select throws_ok($$ select public.set_handles(null, null, null, 'lena.') $$, 'tiktok_invalid', 'a TikTok name ending with a period');
 select throws_ok($$ select public.set_handles(null, 'https://reado.app/de/profile/lena') $$,
   'goodreads_link_invalid', 'a READO link is no Goodreads link');
 select results_eq($$ select goodreads from public.set_handles(null, 'Lena B.') $$, $$ values ('Lena B.'::text) $$,
   'a legacy Goodreads name still goes through');
-select results_eq($$ select tiktok from public.set_handles('lena_liest', null, null, null, 'lena_liest') $$,
+select results_eq($$ select tiktok from public.set_handles('lena_liest', null, null, 'lena_liest') $$,
   $$ values ('lena_liest'::text) $$, 'each platform alone is enough');
-select is((select count(*)::int from public.set_handles(' ', '', ' ', '', ' ')), 1, 'all blank answers once');
+select is((select count(*)::int from public.set_handles(' ', '', ' ', '', ' ', ' ')), 1, 'all blank answers once');
 select is((select count(*)::int from public.member_handles(auth.uid())), 0, 'and removes the row');
-select public.set_handles('lena.liest', 'https://www.goodreads.com/lena', 'Lena_Liest', 'lena_liest', 'lena.liest');
+select public.set_handles('lena.liest', 'https://www.goodreads.com/lena', 'Lena_Liest', 'lena.liest', 'lena-123456789', 'https://bookie.de/profil/lena');
 reset role;
 select throws_ok($$ insert into public.profile_handles (profile_id, tiktok) values (gen_random_uuid(), 'Lena!') $$,
   '23514', null, 'the table itself holds no other TikTok name');
@@ -150,28 +160,32 @@ reset role;
 insert into public.connections (requester_id, addressee_id, status, responded_at)
 values (:'lena_id', :'mia_id', 'accepted', now());
 select tests.act_as(:'mia_id');
-select results_eq(format($$ select instagram, goodreads, reado, storygraph, tiktok from public.member_handles(%L) $$, :'lena_id'),
-  $$ values ('lena.liest'::text, 'https://www.goodreads.com/lena'::text, 'Lena_Liest'::text, 'lena_liest'::text, 'lena.liest'::text) $$,
-  'connected: all five');
+select results_eq(format($$ select instagram, goodreads, reado, tiktok, fable, bookie from public.member_handles(%L) $$, :'lena_id'),
+  $$ values ('lena.liest'::text, 'https://www.goodreads.com/lena'::text, 'Lena_Liest'::text, 'lena.liest'::text,
+             'lena-123456789'::text, 'https://bookie.de/profil/lena'::text) $$,
+  'connected: all six');
 reset role;
 
 -- ----------------------------------------------------------- Orga and export
 
 select tests.act_as(:'nina_id');
 select results_eq(format($$ select public.admin_member(%L) ->> 'job', public.admin_member(%L) ->> 'tiktok',
-                                   public.admin_member(%L) ->> 'reado', public.admin_member(%L) ->> 'storygraph',
-                                   public.admin_member(%L) ->> 'birth_date' $$,
-                         :'lena_id', :'lena_id', :'lena_id', :'lena_id', :'lena_id'),
-  $$ values ('Buchhändlerin'::text, 'lena.liest'::text, 'Lena_Liest'::text, 'lena_liest'::text, '1988-03-12'::text) $$,
+                                   public.admin_member(%L) ->> 'reado', public.admin_member(%L) ->> 'fable',
+                                   public.admin_member(%L) ->> 'bookie', public.admin_member(%L) ->> 'birth_date' $$,
+                         :'lena_id', :'lena_id', :'lena_id', :'lena_id', :'lena_id', :'lena_id'),
+  $$ values ('Buchhändlerin'::text, 'lena.liest'::text, 'Lena_Liest'::text, 'lena-123456789'::text,
+             'https://bookie.de/profil/lena'::text, '1988-03-12'::text) $$,
   'the Orga sees the Beruf, the new links and the whole date');
 reset role;
 
 select tests.act_as(:'lena_id');
 select results_eq($$ select public.export_my_data() -> 'profile' ->> 'job',
                             public.export_my_data() -> 'handles' ->> 'reado',
-                            public.export_my_data() -> 'handles' ->> 'storygraph',
+                            public.export_my_data() -> 'handles' ->> 'fable',
+                            public.export_my_data() -> 'handles' ->> 'bookie',
                             public.export_my_data() -> 'handles' ->> 'tiktok' $$,
-  $$ values ('Buchhändlerin'::text, 'Lena_Liest'::text, 'lena_liest'::text, 'lena.liest'::text) $$,
+  $$ values ('Buchhändlerin'::text, 'Lena_Liest'::text, 'lena-123456789'::text, 'https://bookie.de/profil/lena'::text,
+             'lena.liest'::text) $$,
   'her export has the Beruf and the new links');
 reset role;
 

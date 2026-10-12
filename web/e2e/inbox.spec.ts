@@ -100,7 +100,8 @@ test.describe('requests', () => {
       instagram: 'anna.liest',
       goodreads: 'https://www.goodreads.com/annaliest',
       reado: null,
-      storygraph: null,
+      fable: null,
+      bookie: null,
       tiktok: null,
     })
     expect(links.error).toBeNull()

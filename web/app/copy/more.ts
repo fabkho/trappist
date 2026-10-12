@@ -51,14 +51,14 @@ export const moreCopy = {
   goodreads: 'Goodreads oder READO',
   goodreadsPlaceholder: 'Dein Name dort oder der Link',
   goodreadsHint: 'Mit dem Link zu deinem Profil dort ist er auf deinem Profil antippbar.',
-  /** Her READO, StoryGraph and TikTok on the profile: @name, and what a screen reader says. */
+  /** Her READO and TikTok on the profile: @name, and what a screen reader says. */
   nameLink: (name: string) => `@${name}`,
   nameLabel: (name: string, site: string) => `@${name} auf ${site} öffnen`,
   /** Profil bearbeiten (P2) and the wizard: one field per platform. */
   reado: 'READO',
   readoPlaceholder: '@deinname',
-  storygraph: 'StoryGraph',
-  storygraphPlaceholder: '@deinname',
+  fable: 'Fable',
+  bookie: 'Bookie',
   tiktok: 'TikTok',
   tiktokPlaceholder: '@deinname',
   /** Beruf (Profil bearbeiten, the wizard's about step). */
@@ -72,6 +72,8 @@ export const moreCopy = {
   goodreadsLink: (site: 'Goodreads' | 'READO', name: string | null) => (name ? `${name} · ${site}` : site),
   goodreadsLabel: (site: 'Goodreads' | 'READO', name: string | null) =>
     name ? `${name} auf ${site} öffnen` : `Profil auf ${site} öffnen`,
+  /** Fable and Bookie: a link to her profile there, no name to show. */
+  profileLabel: (site: 'Fable' | 'Bookie') => `Profil auf ${site} öffnen`,
   /** Profil bearbeiten's summary line. */
   summary: (parts: number) => (parts === 1 ? '1 Angabe' : `${parts} Angaben`),
 }

@@ -84,7 +84,8 @@ export const shell = {
       instagram: 'Instagram',
       goodreads: 'Goodreads',
       reado: 'READO',
-      storygraph: 'StoryGraph',
+      fable: 'Fable',
+      bookie: 'Bookie',
       tiktok: 'TikTok',
       /** After her genres: the language she reads in. */
       readsIn: (language: 'de' | 'en' | 'mixed') =>
