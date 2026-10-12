@@ -1,0 +1,459 @@
+<!doctype html>
+<!-- Test round 8, r8-fields-mock: four new optional profile fields (Lese-Format, Auto-Buy-Autor:innen, Haustiere,
+     SuB-Höhe) in the wizard's „Mehr über dich“, in Profil bearbeiten (rows, sheets, the author palette) and on a
+     profile (hers, and another member's with the shared auto-buy author as a reason). Static, drawn on the
+     design-sketches kit (_sketch.css) in the app's tokens; no app code. Plan: docs/plans/profile-fields-r8.md.
+     Rendered by web/scripts/design-sketches.mjs (the sheet) and docs/design-sketches/profil-felder-r8-shots.mjs
+     (one 390 × 844 PNG per phone, Papier and Blau). -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || 'papier'</script>
+<link rel="stylesheet" href="_tokens.css">
+<link rel="stylesheet" href="_sketch.css">
+<style>
+.shot { width: 390px; }
+.shot > h3 { font: 600 17px/1.25 var(--font-sans); margin-bottom: 4px; }
+.shot > p.what { font-size: 13px; line-height: 1.5; color: #555; margin-bottom: 14px; min-height: 78px; }
+.hint { font-size: var(--text-caption); line-height: var(--text-caption--line-height); color: var(--color-ink-muted); }
+.sec { display: flex; flex-direction: column; gap: var(--spacing-ms); }
+.sec + .sec { margin-top: var(--spacing-xl); }
+.sec > .hint { margin-top: calc(var(--spacing-sm) * -1); }
+.pill .em { font-size: 15px; line-height: 1; }
+.pill .gl { display: inline-flex; color: var(--color-ink-faint); }
+.pill.on .gl { color: inherit; opacity: .7; }
+
+/* the wizard's sheet, scrolled: back button over it, footer fixed */
+.wiz { position: absolute; inset: 47px 0 0; background: var(--color-surface); overflow: hidden; }
+.wiz .body { padding: 56px var(--spacing-screen) 0; }
+.back { position: absolute; left: var(--spacing-screen); top: 6px; z-index: 5; }
+.foot { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px var(--spacing-screen) 30px; background: var(--color-surface-sheet); }
+.foot .btn.plain { margin-top: 4px; height: var(--size-touch); }
+
+/* UiField with a unit on the right */
+.field .in .unit { margin-left: auto; font-family: var(--font-mono); font-size: var(--text-footnote); color: var(--color-ink-faint); letter-spacing: .04em; text-transform: uppercase; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* a list box of the book rows' look, here for authors */
+.box { background: var(--color-fill); border-radius: var(--radius-md); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline); }
+.box .arow + .arow { border-top: var(--stroke-hairline) solid var(--color-hairline); }
+.arow { display: flex; align-items: center; gap: var(--spacing-ms); min-height: 60px; padding: 8px 6px 8px 12px; }
+.arow .avatar { width: 38px; height: 38px; font-size: 13px; }
+.arow .nm { font-family: var(--font-serif); font-weight: 500; font-size: var(--text-callout); line-height: 21px; }
+.arow .sub { font-size: var(--text-caption); line-height: 16px; color: var(--color-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arow .x { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--color-ink-muted); flex-shrink: 0; }
+.add { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border: 1px dashed var(--color-hairline-strong); border-radius: var(--radius-md); color: var(--color-ink-muted); font-size: var(--text-body-large); }
+.count { font-family: var(--font-mono); font-size: var(--text-footnote); color: var(--color-ink-faint); text-align: right; margin-top: -4px; }
+
+/* Profil bearbeiten */
+.page { position: absolute; inset: 47px 0 0; background: var(--color-surface); overflow: hidden; padding: 56px var(--spacing-screen) 0; }
+.page .glabel { height: 34px; display: flex; align-items: center; }
+.page .grp + .glabel { margin-top: var(--spacing-ms); }
+.r .val.mono { font-family: var(--font-mono); font-size: var(--text-subhead); }
+.r .val.em { font-size: 17px; letter-spacing: 2px; }
+.r .tag { font: 500 9.5px/1 var(--font-mono); letter-spacing: .1em; color: var(--color-accent-ink); background: var(--color-accent-soft); border-radius: 99px; padding: 3px 6px; margin-left: 2px; }
+.r .minicovers { display: flex; gap: 4px; margin-left: auto; }
+.r .minicovers .cover { width: 33px; }
+.r.tall { min-height: 56px; }
+.r .num-after { font-family: var(--font-mono); font-size: var(--text-subhead); color: var(--color-ink-muted); width: 14px; text-align: right; }
+.stack { display: flex; margin-left: auto; }
+.stack .avatar { width: 28px; height: 28px; font-size: 9.5px; margin-left: -4px; background: var(--color-surface-raised); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong), 0 0 0 2px var(--color-fill-over, var(--color-surface)); }
+.seg { margin-left: auto; display: flex; padding: 2px; border-radius: 10px; background: var(--color-fill-strong); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline); }
+.seg span { padding: 0 14px; height: 30px; display: flex; align-items: center; font-size: var(--text-subhead); color: var(--color-ink-muted); border-radius: 8px; }
+.seg span.on { background: var(--color-surface-raised); color: var(--color-ink); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+
+/* the sheets over the page */
+.dim { position: absolute; inset: 0; }
+.sheet .sh-head { height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--spacing-screen); font-size: var(--text-body-large); }
+.sheet .sh-head b { font-weight: 500; }
+.sheet .sh-body { padding: 4px var(--spacing-screen) 0; display: flex; flex-direction: column; gap: var(--spacing-ms); }
+
+/* the palette (Libellus' search card, as BookSearchPalette) */
+.veil { position: absolute; inset: 0; background: var(--color-veil); -webkit-backdrop-filter: blur(var(--blur-veil)); backdrop-filter: blur(var(--blur-veil)); }
+.palette { position: absolute; left: 12px; right: 12px; bottom: 312px; background: var(--color-surface-raised); border-radius: var(--radius-xl); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong), var(--elevation-palette); overflow: hidden; }
+.hit { display: flex; align-items: center; gap: var(--spacing-ms); min-height: 64px; padding: 6px 4px 6px 16px; }
+.hit .avatar { width: 40px; height: 40px; font-size: 13px; }
+.hit .t { font-family: var(--font-serif); font-weight: 500; font-size: var(--text-body); line-height: 19px; }
+.hit .a { font-size: var(--text-caption); line-height: 16px; color: var(--color-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hit .y { font-family: var(--font-mono); font-size: var(--text-meta); color: var(--color-ink-faint); margin-top: 2px; letter-spacing: .04em; text-transform: uppercase; }
+.plus { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.plus span { width: 32px; height: 32px; border-radius: 99px; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong); }
+.typed { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; color: var(--color-ink-muted); font-size: var(--text-subhead); }
+.query { height: var(--size-query); display: flex; align-items: center; gap: 8px; padding: 0 14px 0 16px; border-top: var(--stroke-hairline) solid var(--color-hairline); }
+.query .q { flex: 1; font-size: var(--text-callout); line-height: 22px; }
+.clear { width: 20px; height: 20px; border-radius: 99px; background: var(--color-fill-strong); display: flex; align-items: center; justify-content: center; color: var(--color-ink-muted); }
+.clear svg.i { width: 12px; height: 12px; stroke-width: 1.7; }
+.sep { width: 0.5px; height: 20px; background: var(--color-hairline-strong); margin: 0 4px; }
+.kbd { height: 300px; }
+
+/* a profile: head + facts (ProfileHead / ProfileBody) */
+.prof { position: absolute; inset: 47px 0 0; background: var(--color-surface); overflow: hidden; padding: 0 var(--spacing-screen); }
+.head { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 6px; }
+.head .nm { margin-top: 12px; font-size: var(--text-title); line-height: var(--text-title--line-height); letter-spacing: var(--text-title--letter-spacing); font-weight: 500; }
+.head .job { font-size: var(--text-body-large); color: var(--color-ink-muted); margin-top: 2px; }
+.head .mono { margin-top: 6px; display: flex; align-items: center; gap: 5px; }
+.head .mono svg.i { width: 13px; height: 13px; }
+.head .q { margin-top: 8px; color: var(--color-ink); }
+.facts { display: grid; grid-template-columns: 96px 1fr; border-top: var(--stroke-hairline) solid var(--color-hairline); margin-top: 22px; }
+.facts dt, .facts dd { padding: 12px 0; border-bottom: var(--stroke-hairline) solid var(--color-hairline); }
+.facts dt { padding-top: 15px; }
+.facts dd { font-size: var(--text-subhead); line-height: var(--text-subhead--line-height); }
+.facts .em { letter-spacing: 1px; }
+.reasoncard { background: var(--color-surface-raised); border-radius: var(--radius-lg); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline), var(--elevation-raised); padding: var(--spacing-inset); margin-top: 22px; }
+.reasoncard ul { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.reasoncard li.lead { font-family: var(--font-serif); font-weight: 500; font-size: var(--text-callout); line-height: var(--text-callout--line-height); letter-spacing: var(--text-callout--letter-spacing); }
+.reasoncard li.lead .t { font-family: var(--font-serif); }
+.reasoncard li:not(.lead) { font-size: var(--text-subhead); line-height: var(--text-subhead--line-height); color: var(--color-ink-muted); }
+.reasoncard li:not(.lead) .t { font-family: var(--font-serif); font-weight: 500; color: var(--color-ink); }
+.shelf { display: flex; gap: 12px; margin-top: 12px; }
+.shelf .b { width: 82px; font-family: var(--font-serif); font-weight: 500; font-size: var(--text-subhead); line-height: 18px; }
+.shelf .cover { width: 82px; margin-bottom: 6px; }
+.tabbar { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: 224px; height: 62px; border-radius: 99px; display: flex; align-items: center; justify-content: space-around; padding: 0 6px; background: var(--color-glass); -webkit-backdrop-filter: blur(var(--blur-glass)); backdrop-filter: blur(var(--blur-glass)); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong), var(--elevation-float); color: var(--color-ink-muted); }
+.tabbar svg.i { width: 26px; height: 26px; }
+.tabbar .me { width: 50px; height: 50px; border-radius: 99px; box-shadow: inset 0 0 0 2px var(--color-ink); display: flex; align-items: center; justify-content: center; font: 400 12px var(--font-mono); color: var(--color-ink); }
+.mapbehind { position: absolute; inset: 0; background: linear-gradient(160deg, var(--color-fill-strong), var(--color-fill)), var(--color-surface); }
+.mapbehind .chips { display: flex; gap: 8px; padding: 58px 20px 0; }
+.mapbehind .chips .pill { background: var(--color-glass); }
+.msheet { position: absolute; left: 0; right: 0; top: 96px; bottom: 0; background: var(--color-surface-sheet); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--elevation-sheet); overflow: hidden; padding: 0 var(--spacing-screen); }
+.msheet .more { position: absolute; right: 20px; top: 14px; color: var(--color-ink-muted); }
+.msheet .cta { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px var(--spacing-screen) 34px; background: var(--color-surface-sheet); border-top: var(--stroke-hairline) solid var(--color-hairline); }
+
+/* the mock's own captions */
+.note { font-size: 13px; line-height: 1.55; color: #555; max-width: 1180px; margin: 0 0 6px; }
+.note b { color: #222; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Neue freiwillige Profilfelder · Mock (r8-fields-mock)</h1>
+<p class="intro">Vier Felder, alle freiwillig, damit der Assistent nicht länger wird: <b>Lese-Format</b> (mehrere), <b>Auto-Buy-Autor:innen</b> (Suchpalette wie die Buchsuche, Open Library, sonst eigener Text), <b>Haustiere</b> (Emoji-Chips plus „Keine“), <b>SuB-Höhe</b> (Bereichs-Chips, optional eine genaue Zahl). Sie stehen in „Mehr über dich“ (mit „Überspringen“), in „Profil bearbeiten“ als Zeilen mit Sheets, und auf dem Profil als Zeilen der Fakten-Liste. Ein Auto-Buy-Autor, den zwei Mitglieder teilen, ist ein Grund unter „Was euch verbindet“. Lena Sommer ist sie selbst, Anna Lesering die andere. <b>NEU</b>-Marken gibt es nur in diesem Mock.</p>
+
+<!-- ═══════════════════════════ (a) the wizard ═══════════════════════════ -->
+<section class="variant">
+<h2>a · Assistent, Schritt 7 „Mehr über dich“ (gescrollt, jeweils mit „Fertig“ und „Überspringen“)</h2>
+<p class="what">Der Schritt bleibt eine lange, freiwillige Seite; die neuen Felder ordnen sich zu ihren Nachbarn: SuB-Höhe unter den SuB-Leichen, Lese-Format unter der Lesesprache, Auto-Buy-Autor:innen danach, Haustiere unter den Hobbys. Pills wie Drink und Hobbys (UiPill), Bücherkasten wie die Buchlisten, Zahl als UiField.</p>
+<div class="row-of-phones">
+
+<div class="shot">
+  <h3>a1 · SuB-Höhe, Lesesprache, Lese-Format</h3>
+  <p class="what">SuB-Höhe: ein Bereich (ein zweiter Tipp lässt ihn los) und, wenn sie mag, die genaue Zahl; tippt sie eine Zahl, leuchtet der passende Bereich von selbst. Lese-Format: mehrere.</p>
+  <div class="phone" id="a1">
+    <div class="status"><span>9:41</span><i></i></div>
+    <div class="wiz"><div class="back"><span class="round"><i data-i="back"></i></span></div>
+      <div class="body">
+        <div class="col g4">
+          <div class="add"><i data-i="plus"></i>Buch hinzufügen</div>
+          <div class="count">2 von 10</div>
+        </div>
+        <div class="sec" style="margin-top:var(--spacing-xl)">
+          <h2 class="eyebrow">SuB-Höhe</h2>
+          <p class="hint">Wie viele ungelesene Bücher liegen bei dir? Schätzen reicht.</p>
+          <div class="pills" role="radiogroup">
+            <span class="pill">unter 20</span><span class="pill">20–50</span><span class="pill on">50–100</span><span class="pill">100–200</span><span class="pill">200+</span>
+          </div>
+          <div class="field">
+            <label>Oder genau</label>
+            <div class="in focus"><span class="num">87</span><span class="caret"></span><span class="unit">Bücher</span></div>
+            <span class="hint" style="font-size:var(--text-footnote)">Mit einer Zahl wählt sich der Bereich von selbst.</span>
+          </div>
+        </div>
+        <div class="sec">
+          <h2 class="eyebrow">Lesesprache</h2>
+          <div class="pills"><span class="pill">Deutsch</span><span class="pill">Englisch</span><span class="pill on">Gemischt</span></div>
+        </div>
+        <div class="sec">
+          <h2 class="eyebrow">Lese-Format</h2>
+          <div class="pills"><span class="pill on">Print/Buch</span><span class="pill">eBook</span><span class="pill on">Hörbuch</span></div>
+          <p class="hint">Mehrere sind möglich</p>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><div class="btn primary block">Fertig</div><div class="btn plain block">Überspringen</div></div>
+    <div class="home"></div>
+  </div>
+</div>
+
+<div class="shot">
+  <h3>a2 · Auto-Buy-Autor:innen</h3>
+  <p class="what">Der Kasten der Buchlisten, mit Namen statt Büchern: Initialen in der Hairline-Scheibe, Name in der Serifen, darunter das meistgelesene Werk (so unterscheidet man zwei gleichnamige). „+ Autor:in hinzufügen“ öffnet die Suchpalette (b3).</p>
+  <div class="phone" id="a2">
+    <div class="status"><span>9:41</span><i></i></div>
+    <div class="wiz"><div class="back"><span class="round"><i data-i="back"></i></span></div>
+      <div class="body">
+        <div class="sec">
+          <h2 class="eyebrow">Auto-Buy-Autor:innen</h2>
+          <p class="hint">Von wem kaufst du jedes Buch, ohne vorher reinzuschauen? Bis zu zehn, oder lass das Feld leer.</p>
+          <div class="box">
+            <div class="arow"><span class="avatar">RY</span><div class="grow"><div class="nm">Rebecca Yarros</div><div class="sub">Iron Flame</div></div><span class="x"><i data-i="close"></i></span></div>
+            <div class="arow"><span class="avatar">SF</span><div class="grow"><div class="nm">Sebastian Fitzek</div><div class="sub">Die Therapie</div></div><span class="x"><i data-i="close"></i></span></div>
+            <div class="arow"><span class="avatar">LP</span><div class="grow"><div class="nm">Lotta Petersen</div><div class="sub">von dir eingetragen</div></div><span class="x"><i data-i="close"></i></span></div>
+          </div>
+          <div class="add"><i data-i="plus"></i>Autor:in hinzufügen</div>
+          <div class="count">3 von 10</div>
+        </div>
+        <div class="sec">
+          <h2 class="eyebrow">Drink der Wahl</h2>
+          <div class="pills"><span class="pill">Kaffee</span><span class="pill on">Tee</span><span class="pill">Wein</span><span class="pill">Wasser</span><span class="pill">Andere</span></div>
+          <p class="hint">Mehrere sind möglich</p>
+        </div>
+        <div class="sec">
+          <h2 class="eyebrow">Top 3 Lieblings-Emojis</h2>
+          <div class="field"><div class="in"><span>📚☕🌿</span></div><span class="hint" style="font-size:var(--text-footnote)">Bis zu drei, mit der Emoji-Tastatur.</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><div class="btn primary block">Fertig</div><div class="btn plain block">Überspringen</div></div>
+    <div class="home"></div>
+  </div>
+</div>
+
+<div class="shot">
+  <h3>a3 · Haustiere</h3>
+  <p class="what">Emoji-Chips (UiPill mit dem Emoji vorn, für Screenreader versteckt). „Keine“ ist eine Antwort für sich: es nimmt die anderen weg, und ein Tier nimmt „Keine“ weg.</p>
+  <div class="phone" id="a3">
+    <div class="status"><span>9:41</span><i></i></div>
+    <div class="wiz"><div class="back"><span class="round"><i data-i="back"></i></span></div>
+      <div class="body">
+        <div class="sec">
+          <h2 class="eyebrow">Hobbys</h2>
+          <div class="pills"><span class="pill on">Yoga</span><span class="pill">Wandern</span><span class="pill">Gärtnern</span><span class="pill">Stricken</span><span class="pill">Kochen</span><span class="pill">Andere</span></div>
+          <p class="hint">Mehrere sind möglich</p>
+        </div>
+        <div class="sec">
+          <h2 class="eyebrow">Haustiere</h2>
+          <div class="pills">
+            <span class="pill"><span class="em">🐶</span>Hund</span>
+            <span class="pill on"><span class="em">🐱</span>Katze</span>
+            <span class="pill on"><span class="em">🐰</span>Kaninchen</span>
+            <span class="pill"><span class="em">🐦</span>Vogel</span>
+            <span class="pill"><span class="em">🐠</span>Fisch</span>
+            <span class="pill"><span class="em">🐴</span>Pferd</span>
+            <span class="pill"><span class="em">🦎</span>Reptil</span>
+            <span class="pill">Keine</span>
+          </div>
+          <p class="hint">Mehrere sind möglich</p>
+        </div>
+        <div class="sec">
+          <div class="col g4">
+            <h2 class="eyebrow">Externe Links</h2>
+            <p class="hint flex center g4"><i data-i="lock"></i>Sehen nur Mitglieder, mit denen du verbunden bist.</p>
+          </div>
+          <div class="field"><label>Goodreads oder READO</label><div class="in"><span class="ph">Dein Name dort oder der Link</span></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><div class="btn primary block">Fertig</div><div class="btn plain block">Überspringen</div></div>
+    <div class="home"></div>
+  </div>
+</div>
+
+</div></section>
+
+<!-- ═══════════════════════════ (b) Profil bearbeiten ═══════════════════════════ -->
+<section class="variant">
+<h2>b · Profil bearbeiten: Zeilen, Sheets, die Autoren-Palette</h2>
+<p class="what">Wie heute: gruppierte Zeilen, ein Tipp öffnet den Teil als Sheet (Abbrechen · Titel · Sichern). Vier neue Zeilen, jede dort, wo ihre Nachbarn stehen; neues Icon <code>paw</code> für die Haustiere (der Layer hat kein Tier).</p>
+<div class="row-of-phones">
+
+<div class="shot">
+  <h3>b1 · Die Seite</h3>
+  <p class="what">Lese-Format unter der Lesesprache, SuB-Höhe und Auto-Buy-Autor:innen unter den SuB-Leichen, Haustiere unter den Hobbys. Die Werte stehen rechts wie bei den anderen Zeilen: Bereich oder Zahl, Initialen-Stapel mit Zähler, Emojis.</p>
+  <div class="phone" id="b1"><div class="status"><span>9:41</span><i></i></div><div class="slot-edit"></div></div>
+</div>
+
+<div class="shot">
+  <h3>b2 · Sheet „Auto-Buy-Autor:innen“</h3>
+  <p class="what">Dieselbe Liste wie im Assistenten, im Sheet der Zeile. „Sichern“ wartet nie aufs Netz.</p>
+  <div class="phone" id="b2"><div class="status"><span>9:41</span><i></i></div><div class="slot-edit"></div><div class="scrim"></div>
+    <div class="sheet" style="top:262px">
+      <div class="grabber"></div>
+      <div class="sh-head"><span class="muted">Abbrechen</span><b>Auto-Buy-Autor:innen</b><span class="accent-ink" style="font-weight:500">Sichern</span></div>
+      <div class="sh-body">
+        <p class="hint">Von wem kaufst du jedes Buch, ohne vorher reinzuschauen? Bis zu zehn.</p>
+        <div class="box">
+          <div class="arow"><span class="avatar">RY</span><div class="grow"><div class="nm">Rebecca Yarros</div><div class="sub">Iron Flame</div></div><span class="x"><i data-i="close"></i></span></div>
+          <div class="arow"><span class="avatar">SF</span><div class="grow"><div class="nm">Sebastian Fitzek</div><div class="sub">Die Therapie</div></div><span class="x"><i data-i="close"></i></span></div>
+        </div>
+        <div class="add"><i data-i="plus"></i>Autor:in hinzufügen</div>
+        <div class="count">2 von 10</div>
+      </div>
+    </div>
+    <div class="home"></div>
+  </div>
+</div>
+
+<div class="shot">
+  <h3>b3 · Die Suchpalette</h3>
+  <p class="what">Libellus' Palette wie die Buchsuche: Seite verschwommen dahinter, die Karte über der Tastatur, Eingabe unten, die Treffer darüber (der beste an der Eingabe). Eine Zeile „so eintragen“ ist immer da; findet Open Library nichts, bleibt nur sie.</p>
+  <div class="phone" id="b3"><div class="status" style="position:relative;z-index:2"><span>9:41</span><i></i></div><div class="slot-edit" style="filter:blur(7px)"></div><div class="veil"></div>
+    <div class="palette">
+      <div class="typed" style="justify-content:center;font-size:var(--text-footnote);color:var(--color-ink-faint);min-height:40px;padding-top:6px">Nichts dabei? Dann trag den Namen einfach so ein.</div>
+      <div class="hit"><span class="avatar">SB</span><div class="grow"><div class="t">Sarah J. Brooks</div><div class="a">Dirty Bossing</div><div class="y">16 Werke</div></div><span class="plus"><span><i data-i="plus"></i></span></span></div>
+      <div class="hit"><span class="avatar">SM</span><div class="grow"><div class="t">Sarah J. Mason</div><div class="a">Let’s talk of wills</div><div class="y">22 Werke</div></div><span class="plus"><span><i data-i="plus"></i></span></span></div>
+      <div class="hit"><span class="avatar">SM</span><div class="grow"><div class="t">Sarah J. Maas</div><div class="a">A Court of Thorns and Roses</div><div class="y">47 Werke</div></div><span class="plus"><span><i data-i="plus"></i></span></span></div>
+      <div class="typed"><i data-i="pencil" class="faint"></i><span>„Sarah J“ so eintragen</span></div>
+      <div class="query"><span class="accent"><i data-i="search"></i></span><span class="q">Sarah J<span class="caret"></span></span><span class="clear"><i data-i="close"></i></span><span class="sep"></span><span class="muted">Abbrechen</span></div>
+    </div>
+    <div class="kbd"></div>
+  </div>
+</div>
+
+<div class="shot">
+  <h3>b4 · Sheet „SuB-Höhe“</h3>
+  <p class="what">Bereichs-Chips und die optionale Zahl (Zifferntastatur). Schreibt sie 87, steht „50–100“ von selbst an; löscht sie die Zahl, bleibt der Bereich.</p>
+  <div class="phone" id="b4"><div class="status"><span>9:41</span><i></i></div><div class="slot-edit"></div><div class="scrim"></div>
+    <div class="sheet" style="top:150px">
+      <div class="grabber"></div>
+      <div class="sh-head"><span class="muted">Abbrechen</span><b>SuB-Höhe</b><span class="accent-ink" style="font-weight:500">Sichern</span></div>
+      <div class="sh-body" style="gap:var(--spacing-ml)">
+        <p class="hint">Wie viele ungelesene Bücher liegen bei dir? Schätzen reicht.</p>
+        <div class="pills" role="radiogroup">
+          <span class="pill">unter 20</span><span class="pill">20–50</span><span class="pill on">50–100</span><span class="pill">100–200</span><span class="pill">200+</span>
+        </div>
+        <div class="field">
+          <label>Oder genau</label>
+          <div class="in focus"><span class="num">87</span><span class="caret"></span><span class="unit">Bücher</span></div>
+          <span class="hint" style="font-size:var(--text-footnote)">Mit einer Zahl wählt sich der Bereich von selbst.</span>
+        </div>
+      </div>
+    </div>
+    <div class="kbd" style="height:291px;background:#d1d3d9"></div>
+  </div>
+</div>
+
+</div></section>
+
+<!-- ═══════════════════════════ (c) Profile ═══════════════════════════ -->
+<section class="variant">
+<h2>c · So lesen sie sich auf einem Profil</h2>
+<p class="what">Keine neue Fläche: die Fakten-Liste (Label in Mono links, Wert rechts, Haarlinie darunter) bekommt bis zu vier Zeilen, nur wo etwas steht. Ein Teil ohne Inhalt fehlt wie bisher.</p>
+<div class="row-of-phones">
+
+<div class="shot">
+  <h3>c1 · Mein Profil (Lena)</h3>
+  <p class="what">FORMAT, SUB (die Zahl, die sie nannte, sonst der Bereich), AUTO-BUY, HAUSTIERE. Dazu die Regale wie heute.</p>
+  <div class="phone" id="c1"><div class="status"><span>9:41</span><i></i></div>
+    <div class="prof">
+      <div class="head">
+        <span class="avatar" style="width:72px;height:72px;font-size:26px">LS</span>
+        <div class="nm">Lena Sommer</div>
+        <div class="job">Buchhändlerin</div>
+        <div class="meta mono">36 · <i data-i="cake"></i>12. März · Freiburg im Breisgau</div>
+      </div>
+      <dl class="facts">
+        <dt class="eyebrow">Liest</dt><dd>Klassiker, Krimi &amp; Thriller · Gemischt</dd>
+        <dt class="eyebrow">Format</dt><dd>Print/Buch, Hörbuch</dd>
+        <dt class="eyebrow">Sub</dt><dd>87 ungelesene Bücher</dd>
+        <dt class="eyebrow">Auto-Buy</dt><dd>Rebecca Yarros, Sebastian Fitzek, Sarah J. Maas</dd>
+        <dt class="eyebrow">Drink</dt><dd>Tee</dd>
+        <dt class="eyebrow">Hobbys</dt><dd>Yoga</dd>
+        <dt class="eyebrow">Haustiere</dt><dd><span class="em">🐱</span> Katze, <span class="em">🐰</span> Kaninchen</dd>
+        <dt class="eyebrow">Volumes</dt><dd>Volume 11</dd>
+      </dl>
+      <div style="margin-top:34px"><h2 class="eyebrow">Lieblingsbücher</h2>
+        <div class="shelf"><div class="b"><span class="cover c-stolz"></span>Stolz und Vorurteil</div><div class="b"><span class="cover c-effi"></span>Effi Briest</div><div class="b"><span class="cover c-emma"></span>Emma</div></div>
+      </div>
+    </div>
+    <div class="tabbar"><i data-i="map"></i><i data-i="people"></i><span class="me">LS</span></div>
+  </div>
+</div>
+
+<div class="shot">
+  <h3>c2 · Annas Profil, wie Lena es sieht</h3>
+  <p class="what">Beide haben Rebecca Yarros: das ist der erste Grund unter „Was euch verbindet“ (die Serifen-Zeile ganz oben), vor dem Buch und dem Genre. Wortlaut: „Von … kauft ihr beide jedes Buch ungesehen“; in Friends unter dem Namen: „kauft auch jedes Buch von …“.</p>
+  <div class="phone" id="c2"><div class="status"><span>9:41</span><i></i></div>
+    <div class="mapbehind"><div class="chips"><span class="pill">Alle</span><span class="pill">Volume 11</span><span class="pill">Volume 9</span></div></div><div class="scrim"></div>
+    <div class="msheet">
+      <div class="grabber"></div><span class="more"><i data-i="more"></i></span>
+      <div class="head" style="padding-top:22px">
+        <span class="avatar" style="width:64px;height:64px;font-size:23px">AL</span>
+        <div class="nm" style="margin-top:8px">Anna Lesering</div>
+        <div class="job">Lektorin</div>
+        <div class="meta mono">34 · <i data-i="cake"></i>15. Juni · Köln</div>
+      </div>
+      <dl class="facts" style="margin-top:14px">
+        <dt class="eyebrow">Liest</dt><dd>Klassiker · Gemischt</dd>
+        <dt class="eyebrow">Format</dt><dd>Print/Buch, eBook, Hörbuch</dd>
+        <dt class="eyebrow">Sub</dt><dd>100–200 ungelesene Bücher</dd>
+        <dt class="eyebrow">Auto-Buy</dt><dd>Rebecca Yarros, Colleen Hoover</dd>
+        <dt class="eyebrow">Haustiere</dt><dd><span class="em">🐱</span> Katze</dd>
+      </dl>
+      <article class="reasoncard">
+        <p class="eyebrow">Was euch verbindet</p>
+        <div class="flex g12" style="margin-top:12px;align-items:flex-start">
+          <span class="cover c-emma" style="width:40px"></span>
+          <ul>
+            <li class="lead">Von Rebecca Yarros kauft ihr beide jedes Buch ungesehen</li>
+            <li>Ihr liebt beide <span class="t">Emma</span></li>
+            <li>Ihr lest beide gern Klassiker</li>
+          </ul>
+        </div>
+      </article>
+      <div class="cta"><div class="btn primary block">Nachricht</div></div>
+    </div>
+    <div class="home"></div>
+  </div>
+</div>
+
+</div></section>
+
+<template id="edit-page">
+  <div class="page">
+    <div class="back"><span class="round"><i data-i="back"></i></span></div>
+    <div class="glabel"><h2 class="eyebrow">Lesen</h2></div>
+    <div class="group grp">
+      <div class="r"><i data-i="star" class="ic"></i><span class="lbl">Lieblingsgenres</span><span class="val">Klassiker, Krimi &amp; Thr…</span><i data-i="chevron" class="chev"></i></div>
+      <div class="r"><i data-i="translate" class="ic"></i><span class="lbl">Lesesprache</span><span class="seg"><span>DE</span><span>EN</span><span class="on">Beides</span></span></div>
+      <div class="r"><i data-i="ebook" class="ic"></i><span class="lbl">Lese-Format</span><span class="tag">NEU</span><span class="val">Print, Hörbuch</span><i data-i="chevron" class="chev"></i></div>
+    </div>
+    <div class="glabel"><h2 class="eyebrow">Bücher</h2></div>
+    <div class="group grp">
+      <div class="r tall"><i data-i="stack" class="ic"></i><span class="lbl">SuB-Leichen</span><span class="minicovers"><span class="cover c-krieg"></span><span class="cover c-homo-faber"></span></span><span class="num-after">2</span><i data-i="chevron" class="chev"></i></div>
+      <div class="r"><i data-i="stack" class="ic"></i><span class="lbl">SuB-Höhe</span><span class="tag">NEU</span><span class="val mono">87</span><i data-i="chevron" class="chev"></i></div>
+      <div class="r tall"><i data-i="read" class="ic"></i><span class="lbl">Auto-Buy-Autor:innen</span><span class="tag">NEU</span><span class="stack"><span class="avatar">RY</span><span class="avatar">SF</span></span><span class="num-after">2</span><i data-i="chevron" class="chev"></i></div>
+    </div>
+    <div class="glabel"><h2 class="eyebrow">Mehr über dich</h2></div>
+    <div class="group grp">
+      <div class="r"><i data-i="drop" class="ic"></i><span class="lbl">Drink der Wahl</span><span class="val">Tee</span><i data-i="chevron" class="chev"></i></div>
+      <div class="r"><i data-i="sun" class="ic"></i><span class="lbl">Hobbys</span><span class="val">Yoga</span><i data-i="chevron" class="chev"></i></div>
+      <div class="r"><i data-i="paw" class="ic"></i><span class="lbl">Haustiere</span><span class="tag">NEU</span><span class="val em">🐱 🐰</span><i data-i="chevron" class="chev"></i></div>
+      <div class="r"><i data-i="heart" class="ic"></i><span class="lbl">Lieblings-Emojis</span><span class="val em">📚 ☕ 🌿</span><i data-i="chevron" class="chev"></i></div>
+    </div>
+  </div>
+</template>
+
+<script>
+const I = {
+  search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.5 4.5"/>',
+  plus: '<path d="M12 5.5v13M5.5 12h13"/>',
+  close: '<path d="m7 7 10 10M17 7 7 17"/>',
+  check: '<path d="m5.5 12.5 4 4L18.5 7.5"/>',
+  chevron: '<path d="m9.5 6 6 6-6 6"/>',
+  stack: '<rect x="4" y="7" width="10" height="13" rx="1.2"/><path d="M8 4.5h8.8A1.2 1.2 0 0 1 18 5.7V17"/>',
+  pencil: '<path d="M15 5.5 18.5 9 9 18.5H5.5V15z"/>',
+  sun: '<circle cx="12" cy="12" r="3.8"/><path d="M12 3.5v1.8M12 18.7v1.8M3.5 12h1.8M18.7 12h1.8M6 6l1.3 1.3M16.7 16.7 18 18M6 18l1.3-1.3M16.7 7.3 18 6"/>',
+  ebook: '<rect x="6" y="3.5" width="12" height="17" rx="2"/><path d="M9 8h6M9 11h6M9 14h3.5"/>',
+  read: '<path d="M12 6.5C10.2 5.2 7.6 4.6 4 4.75v13.5c3.6-.15 6.2.45 8 1.75 1.8-1.3 4.4-1.9 8-1.75V4.75c-3.6-.15-6.2.45-8 1.75Z"/><path d="M12 6.5V20"/>',
+  translate: '<path d="M3.5 5.5h9M8 4v1.5M10.5 5.5c-.6 3.4-3 6.3-6.5 7.8M6 8.6c1 1.9 2.7 3.5 4.8 4.4"/><path d="M12.5 20l3.75-9 3.75 9M13.9 16.8h4.7"/>',
+  people: '<circle cx="9.3" cy="8.8" r="3.3"/><path d="M3.8 19.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M15.4 6.1a3.3 3.3 0 0 1 .3 6.4M17 14.9c2.1.5 3.5 2.3 3.5 4.6"/>',
+  heart: '<path d="M12 19.5s-7.5-4.3-7.5-9A3.9 3.9 0 0 1 12 8.2a3.9 3.9 0 0 1 7.5 2.3c0 4.7-7.5 9-7.5 9z"/>',
+  star: '<path d="m12 4.4 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4L4.2 10l5.4-.8z"/>',
+  cake: '<path d="M4.8 19.5h14.4v-4.2c-1.4 0-1.4 1-2.9 1s-1.4-1-2.9-1-1.4 1-2.8 1-1.4-1-2.9-1-1.4 1-2.9 1z"/><path d="M6.5 15.3v-2.1a1.5 1.5 0 0 1 1.5-1.5h8a1.5 1.5 0 0 1 1.5 1.5v2.1M12 11.7V8.4"/><path d="M12 5.6a1 1 0 0 1-1 1 1 1 0 0 1 1 1 1 1 0 0 1 1-1 1 1 0 0 1-1-1z"/>',
+  drop: '<path d="M12 3.5c3.6 4.1 5.6 7.3 5.6 9.9a5.6 5.6 0 0 1-11.2 0c0-2.6 2-5.8 5.6-9.9Z"/>',
+  map: '<path d="M9 4.5 4 6.3v13.2l5-1.8 6 1.8 5-1.8V4.3l-5 1.8z"/><path d="M9 4.5v13.2M15 6.3v13.2"/>',
+  back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+  more: '<circle cx="5.5" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.1" fill="currentColor" stroke="none"/>',
+  lock: '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  // NEW for this mock: a paw on the same 24 grid (one pad, four toes).
+  paw: '<path d="M12 11.6c2.6 0 5 3.1 5 5.2 0 1.5-1.1 2.2-2.4 2.2-1 0-1.6-.5-2.6-.5s-1.6.5-2.6.5C8.1 19 7 18.300 7 16.800c0-2.100 2.400-5.200 5-5.200z"/><ellipse cx="5.8" cy="10.200" rx="1.600" ry="2"/><ellipse cx="9.500" cy="6.200" rx="1.600" ry="2.100"/><ellipse cx="14.500" cy="6.200" rx="1.600" ry="2.100"/><ellipse cx="18.200" cy="10.200" rx="1.600" ry="2"/>',
+}
+for (const slot of document.querySelectorAll('.slot-edit')) {
+  slot.replaceWith(document.getElementById('edit-page').content.cloneNode(true))
+}
+// the edit page sits behind the sheets, blurred where the palette is: keep the filter on the clone
+document.querySelectorAll('#b3 .page').forEach((p) => (p.style.filter = 'blur(7px)'))
+for (const el of document.querySelectorAll('i[data-i]')) {
+  el.outerHTML = `<svg class="i ${el.className}" viewBox="0 0 24 24">${I[el.dataset.i]}</svg>`
+}
+</script>
+</body>
+</html>
