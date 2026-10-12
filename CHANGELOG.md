@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.7.0](https://github.com/fabkho/trappist/compare/v1.6.0...v1.7.0) (2026-10-12)
+
+
+### Features
+
+* **chat:** voice messages, up to two minutes, deleted like photos ([#143](https://github.com/fabkho/trappist/issues/143)) ([74da070](https://github.com/fabkho/trappist/commit/74da070d08ef4a8ec720843ad174d7311a5ffb0e))
+* **matching:** share a book across typos and German/English titles ([#141](https://github.com/fabkho/trappist/issues/141)) ([451ff2e](https://github.com/fabkho/trappist/commit/451ff2e0d8545a2b9bb212b6803db997135f951d))
+
 ## [1.6.0](https://github.com/fabkho/trappist/compare/v1.5.0...v1.6.0) (2026-10-12)
 
 
