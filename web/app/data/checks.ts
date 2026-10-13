@@ -13,7 +13,7 @@ import {
   type ProfileField,
 } from './profile'
 import type { MoreValues, ScreenRow } from './draft'
-import { parseSubCount, PET_NONE } from './more'
+import { authorNameKey, AUTOBUY_MAX, AUTOBUY_NAME_MAX, AUTOBUY_TOP_WORK_MAX, parseSubCount, PET_NONE } from './more'
 import {
   goodreadsProblem,
   JOB_MAX,
@@ -108,6 +108,24 @@ export function checkScreens(rows: readonly ScreenRow[]): Problems {
 }
 
 /**
+/**
+ * Auto-Buy-Autor:innen: up to ten names of at most 120 characters, none twice (the same name in any word order is
+ * the same author), in the database's sentences. Places without a name are left out when the list is saved.
+ */
+export function checkAuthors(rows: readonly { name: string; olKey?: string | null; topWork?: string | null }[]): Problems {
+  const named = rows.filter((r) => r.name.trim() !== '')
+  if (named.length > AUTOBUY_MAX) return { autobuyAuthors: sentence('autobuy_too_many') }
+  if (named.some((r) => r.name.trim().length > AUTOBUY_NAME_MAX)) return { autobuyAuthors: sentence('autobuy_name_len') }
+  if (named.some((r) => (r.topWork?.trim().length ?? 0) > AUTOBUY_TOP_WORK_MAX)) return { autobuyAuthors: sentence('autobuy_top_work_len') }
+  const keys = named.map((r) => authorNameKey(r.name)).filter(Boolean)
+  const olKeys = named.flatMap((r) => (r.olKey ? [r.olKey] : []))
+  if (new Set(keys).size !== keys.length || new Set(olKeys).size !== olKeys.length) {
+    return { autobuyAuthors: sentence('autobuy_duplicate') }
+  }
+  return {}
+}
+
+/**
  * "Mehr über dich" as its form holds it. Every field may stay empty; what is
  * filled in must hold the database's rules (the same sentences).
  */
@@ -133,6 +151,7 @@ export function checkMore(v: MoreValues): Problems {
   if (new Set(formats).size !== formats.length) problems.readingFormats = sentence('profiles_reading_formats_valid')
   if (new Set(pets).size !== pets.length) problems.pets = sentence('profiles_pets_valid')
   else if (pets.includes(PET_NONE) && pets.length > 1) problems.pets = sentence('profiles_pets_none_alone')
+  Object.assign(problems, checkAuthors(v.autobuyAuthors ?? []))
   if (parseSubCount(v.subCount).problem) problems.subCount = sentence('profiles_sub_count_range')
   if (normaliseInstagram(v.instagram) === null) problems.instagram = sentence('instagram_invalid')
   const goodreads = goodreadsProblem(v.goodreads)

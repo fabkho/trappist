@@ -6,6 +6,7 @@ import {
   type Book,
   type BookInput,
   type Genre,
+  type AutobuyAuthorInput,
   type HandlesInput,
   type MoreInput,
   type OwnProfile,
@@ -28,7 +29,7 @@ import {
   type Screen,
   type ScreenKind,
 } from './more'
-import { parseSubCount, subRangeOf, type Pet, type ReadingFormat, type SubRange } from './more'
+import { parseSubCount, subRangeOf, type AutobuyAuthor, type Pet, type ReadingFormat, type SubRange } from './more'
 import type { KeyValueStorage } from './saveQueue'
 
 /**
@@ -85,6 +86,8 @@ export type MoreValues = {
   subRange: SubRange | null
   /** The exact SuB number as typed (blank: none); checked on „Weiter“. */
   subCount: string
+  /** Auto-Buy-Autor:innen: the places of the list, a place without a name is one left empty. */
+  autobuyAuthors: AuthorRow[]
   instagram: string
   /** Her Goodreads link (a legacy name stays as it was). */
   goodreads: string
@@ -94,6 +97,9 @@ export type MoreValues = {
   fable?: string
   bookie?: string
 }
+
+/** One place of the Auto-Buy-Autor:innen list as the form holds it (`olKey`, `topWork`: from the search; null for a typed name). */
+export type AuthorRow = AutobuyAuthor
 
 export type DraftValues = {
   about: AboutValues
@@ -209,6 +215,7 @@ export function storedValues<S extends DraftStep>(step: S, p: OwnProfile | null)
       pets: [...(p?.more.pets ?? [])],
       subRange: p?.more.subRange ?? null,
       subCount: p?.more.subCount != null ? String(p.more.subCount) : '',
+      autobuyAuthors: (p?.more.autobuyAuthors ?? []).map((a) => ({ ...a })),
       instagram: p?.handles.instagram ?? '',
       goodreads: p?.handles.goodreads ?? '',
       reado: p?.handles.reado ?? '',
@@ -238,6 +245,7 @@ export function formValues<S extends DraftStep>(
     more.pets ??= []
     more.subRange ??= null
     more.subCount ??= ''
+    more.autobuyAuthors ??= []
   }
   return values
 }
@@ -397,6 +405,12 @@ export function subHeight(v: Partial<Pick<MoreValues, 'subRange' | 'subCount'>>)
   return count === null ? { subRange: v.subRange ?? null, subCount: null } : { subRange: subRangeOf(count), subCount: count }
 }
 
+/** The places of the list as the write takes them: the ones with a name, trimmed. */
+export const authorInputs = (rows: readonly AuthorRow[]): AutobuyAuthorInput[] =>
+  rows
+    .map((a) => ({ name: a.name.trim(), olKey: a.olKey, topWork: a.topWork }))
+    .filter((a) => a.name !== '')
+
 /** The step's form as the write it becomes (`createProfile().saveMore`). */
 export function moreInput(v: MoreValues): MoreInput {
   return {
@@ -412,6 +426,8 @@ export function moreInput(v: MoreValues): MoreInput {
     // A form value from before these fields (a write still waiting in the queue) has none of them.
     readingFormats: [...(v.readingFormats ?? [])],
     pets: [...(v.pets ?? [])],
+    // Left out of a form from before the field: the stored list stays as it is.
+    ...(v.autobuyAuthors ? { autobuyAuthors: authorInputs(v.autobuyAuthors) } : {}),
     instagram: v.instagram.trim() || null,
     ...handlesFromForm(v),
   }
@@ -443,6 +459,11 @@ export function moreShown(
       pets: input.pets,
       subRange: input.subRange,
       subCount: input.subCount,
+      autobuyAuthors: (input.autobuyAuthors ?? v.autobuyAuthors ?? stored?.autobuyAuthors ?? []).map((a) => ({
+        name: a.name,
+        olKey: a.olKey ?? null,
+        topWork: a.topWork ?? null,
+      })),
     },
     handles: {
       instagram: normaliseInstagram(input.instagram) || null,

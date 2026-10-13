@@ -54,6 +54,50 @@ export function parseSubCount(text: string | null | undefined): { count: number 
 }
 
 /**
+ * Auto-Buy-Autor:innen: the authors whose every book she buys unseen, none to ten (`public.autobuy_authors`,
+ * set_autobuy_authors()). One is picked in the author search (Open Library: her key `OL…A`, her best-known work) or
+ * typed as it is (no key). A shared one is a reason in matching.
+ */
+export const AUTOBUY_MAX = 10
+export const AUTOBUY_NAME_MAX = 120
+/** Her best-known work as the search gives it; what the database does not take (its 200) is cut at the pick. */
+export const AUTOBUY_TOP_WORK_MAX = 200
+
+/** One of her Auto-Buy-Autor:innen as it is shown; `olKey` and `topWork` are null for a name typed as it is. */
+export type AutobuyAuthor = { name: string; olKey: string | null; topWork: string | null }
+
+const AUTHOR_NAME_ARTICLES = new Set(['der', 'die', 'das', 'the', 'a', 'an', 'ein', 'eine', 'und', 'and'])
+
+/**
+ * An author's name as the database compares it (`matching_author_key()`): case, accents, ß and punctuation
+ * folded, the words in any order, so „Hoover, Colleen“ is „Colleen Hoover“. Empty for a name with no letters.
+ */
+export function authorNameKey(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ß/g, 'ss')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .split(' ')
+    // The articles `matching_fold()` leaves out, so „The Weeknd“ and „Weeknd“ are one name here as there.
+    .filter((word) => word && !AUTHOR_NAME_ARTICLES.has(word))
+    .sort()
+    .join(' ')
+}
+
+/**
+ * What a place holds after she confirmed the name in the search's „… so eintragen“ row (or Return) as it stands:
+ * the same author (the name folds to the same key as before) keeps what the search gave, her Open Library key and
+ * her best-known work, and the spelling Open Library has, because matching joins on them; a different name is a
+ * name typed as it is, alone.
+ */
+export function retypedAuthor(previous: AutobuyAuthor, name: string): AutobuyAuthor {
+  const same = previous.olKey && authorNameKey(previous.name) !== '' && authorNameKey(previous.name) === authorNameKey(name)
+  return same ? { ...previous } : { name, olKey: null, topWork: null }
+}
+
+/**
  * Drink der Wahl and Hobbys: keys of the Orga's lists (`app/data/options.ts`, kinds `drink` and
  * `hobby`) or `andere` with her own word. The database refuses a key that is not offered
  * (`profiles_drinks_known`, `profiles_hobbies_known`).
@@ -113,6 +157,8 @@ export type MoreAboutMe = {
   subRange: SubRange | null
   /** The exact SuB number, when she gave one (then `subRange` is its range). */
   subCount: number | null
+  /** Her Auto-Buy-Autor:innen in her order; empty when not given. */
+  autobuyAuthors: AutobuyAuthor[]
 }
 
 /**
@@ -152,6 +198,7 @@ export const NO_MORE: MoreAboutMe = {
   pets: [],
   subRange: null,
   subCount: null,
+  autobuyAuthors: [],
 }
 
 export const NO_HANDLES: Handles = { instagram: null, goodreads: null, reado: null, tiktok: null, fable: null, bookie: null }
@@ -168,7 +215,8 @@ export function hasMore(m: MoreAboutMe | null | undefined): boolean {
     m.hobbies.length > 0 ||
     m.readingFormats.length > 0 ||
     m.pets.length > 0 ||
-    m.subRange !== null
+    m.subRange !== null ||
+    m.autobuyAuthors.length > 0
   )
 }
 
@@ -191,6 +239,8 @@ export function moreFromRow(
     pets?: string[] | null
     sub_range?: string | null
     sub_count?: number | null
+    /** Her Auto-Buy-Autor:innen in order (member_profile, admin_member, the profile's embedded rows). */
+    autobuy_authors?: Array<{ name: string; ol_key?: string | null; top_work?: string | null }> | null
     sub_books?: Array<{ title: string; author?: string | null; cover?: string | null }> | null
   },
   /** Turns a stored path into the URL the app shows (`coverPublicUrl`); without it covers read as null. */
@@ -217,6 +267,7 @@ export function moreFromRow(
     pets: [...PETS, PET_NONE].filter((key): key is Pet => !!row.pets?.includes(key)),
     subRange: (SUB_RANGES as readonly string[]).includes(row.sub_range ?? '') ? (row.sub_range as SubRange) : null,
     subCount: row.sub_count ?? null,
+    autobuyAuthors: (row.autobuy_authors ?? []).map((a) => ({ name: a.name, olKey: a.ol_key ?? null, topWork: a.top_work ?? null })),
   }
 }
 

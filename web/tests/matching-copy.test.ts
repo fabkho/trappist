@@ -26,6 +26,7 @@ const EXAMPLES: Array<[Reason, string]> = [
   [{ kind: 'dislike', title: 'Fifty Shades' }, 'Ihr könnt beide nichts mit ‚Fifty Shades‘ anfangen'],
   [{ kind: 'sub', title: 'Krieg und Frieden' }, 'Bei euch beiden liegt ‚Krieg und Frieden‘ ungelesen'],
   [{ kind: 'city', city: 'Leipzig' }, 'Ihr wohnt beide in Leipzig'],
+  [{ kind: 'autobuy', name: 'Rebecca Yarros' }, 'Von Rebecca Yarros kauft ihr beide jedes Buch ungesehen'],
   [{ kind: 'author', name: 'Jane Austen' }, 'Ihr mögt beide Jane Austen'],
   [{ kind: 'near', km: 30 }, 'Ihr wohnt nur etwa 30 km auseinander'],
   [
@@ -103,6 +104,7 @@ describe('matching copy on Friends', () => {
 
   it('runs a second reason on from the first', () => {
     expect(andSentence({ kind: 'weekend', volumes: [5] })).toBe('und wart beide bei Volume 5')
+    expect(andSentence({ kind: 'autobuy', name: 'Rebecca Yarros' })).toBe('und von Rebecca Yarros kauft ihr beide jedes Buch ungesehen')
     expect(andSentence({ kind: 'sub', title: 'Babel' })).toBe('und bei euch beiden liegt ‚Babel‘ ungelesen')
     expect(andSentence({ kind: 'drink', keys: ['tee'], other: null })).toBe('und beim Lesen trinkt ihr beide am liebsten Tee')
     expect(andSentence({ kind: 'sub_love', title: 'Babel', loves: 'you' })).toBe('und ‚Babel‘ liegt auf ihrem SuB, und du liebst es')
@@ -110,6 +112,7 @@ describe('matching copy on Friends', () => {
 
   it('words the strongest reason about her, for a suggestion', () => {
     expect(aboutHer([{ kind: 'book', title: 'Altes Land', author: null }])).toBe('liebt auch ‚Altes Land‘')
+    expect(aboutHer([{ kind: 'autobuy', name: 'Rebecca Yarros' }])).toBe('kauft auch jedes Buch von Rebecca Yarros')
     expect(aboutHer([{ kind: 'weekend', volumes: [7] }])).toBe('war auch bei Volume 7')
     expect(aboutHer([{ kind: 'city', city: 'Köln' }])).toBe('wohnt auch in Köln')
     expect(aboutHer([])).toBeNull()

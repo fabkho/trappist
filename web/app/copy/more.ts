@@ -105,6 +105,9 @@ export const moreCopy = {
   subCountPlaceholder: 'z. B. 87',
   subCountUnit: 'Bücher',
   subCountHint: 'Mit einer Zahl wählt sich der Bereich von selbst.',
+  /** Auto-Buy-Autor:innen (test round 8). */
+  autobuy: 'Auto-Buy-Autor:innen',
+  autobuyHint: 'Von wem kaufst du jedes Buch, ohne vorher reinzuschauen? Bis zu zehn, oder lass das Feld leer.',
   /** The two handles: only connected members see them. */
   online: 'Online',
   onlineNote: 'Sehen nur Mitglieder, mit denen du verbunden bist.',

@@ -4,6 +4,7 @@ import { drinkNames, hobbyNames, PET_LABELS, readingFormatNames, subSizeShort } 
 import { profileEditCopy as copy } from '~/copy/profileEdit'
 import { wizardCopy } from '~/copy/wizard'
 import { checkAbout } from '~/data/checks'
+import { initialsAvatar } from '~/data/initialsAvatar'
 import { goodreadsLink, PET_NONE, PLATFORMS, READING_LANGUAGES, type Platform, type ReadingLanguage } from '~/data/more'
 import {
   EDIT_GROUPS,
@@ -117,6 +118,8 @@ const shelves = computed<Record<'top' | 'hate' | 'sub', Book[]>>(() => ({
 const shelfRows = ['top', 'hate', 'sub'] as const
 const shelfIcon = { top: 'heart', hate: 'slash', sub: 'stack' } as const
 const screens = computed(() => me.value?.more.screens ?? [])
+/** Her Auto-Buy-Autor:innen, in her order. */
+const authors = computed(() => me.value?.more.autobuyAuthors ?? [])
 const weekendCount = computed(() => me.value?.weekends.length ?? 0)
 
 /** A platform's row value: her name there as @name, Goodreads' link as her name from it or a plain mark. */
@@ -311,6 +314,19 @@ function back() {
           </UiRow>
           <UiRow as="button" icon="stack" :label="copy.rows.subsize" chevron data-testid="profileEdit.subsize" @click="openRow('subsize')">
             <span class="truncate" :class="subSize ? 'figures text-ink-muted' : 'text-ink-faint'">{{ subSize || empty }}</span>
+          </UiRow>
+          <UiRow as="button" icon="read" :label="copy.rows.autobuy" chevron data-testid="profileEdit.autobuy" @click="openRow('autobuy')">
+            <span v-if="authors.length" class="flex shrink-0 items-center gap-xxs" aria-hidden="true">
+              <UiAvatar
+                v-for="author in authors.slice(0, COVERS_SHOWN)"
+                :key="author.name"
+                :initials="initialsAvatar(author.name).initials"
+                size="xs"
+              />
+            </span>
+            <span class="figures text-caption" :class="authors.length ? 'text-ink-muted' : 'text-ink-faint'" data-testid="profileEdit.autobuyCount">
+              {{ authors.length || empty }}
+            </span>
           </UiRow>
         </EditGroupSection>
 

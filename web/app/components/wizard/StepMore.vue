@@ -15,6 +15,7 @@ import { OTHER_KEY, type OptionKind } from '~/data/options'
 import { useOptionsStore } from '~/stores/options'
 import { useWizardStore } from '~/stores/wizard'
 import PlatformField from '../profile-edit/PlatformField.vue'
+import AuthorRowsInput from './AuthorRowsInput.vue'
 import BookRowsInput from './BookRowsInput.vue'
 import FieldPets from './FieldPets.vue'
 import FieldReadingFormat from './FieldReadingFormat.vue'
@@ -24,8 +25,8 @@ import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 
 /**
  * Step 7, "Mehr über dich" (SPEC.md §4.2, optional, the last step): Top 3
- * Serien & Filme, SuB-Leichen, SuB-Höhe, Lesesprache, Lese-Format, Drink der Wahl, Lieblings-Emojis,
- * Hobbys, and the six Externe Links (Goodreads, READO, Fable, Bookie, Instagram, TikTok), which only
+ * Serien & Filme, SuB-Leichen, SuB-Höhe, Lesesprache, Lese-Format, Auto-Buy-Autor:innen, Drink der Wahl,
+ * Lieblings-Emojis, Hobbys, and the six Externe Links (Goodreads, READO, Fable, Bookie, Instagram, TikTok), which only
  * connected members see; an empty one offers the names she gave on another platform as chips.
  * Every field may stay empty; "Überspringen" leaves it all as it is. Leaving
  * the step (either way) completes the profile in the wizard. Drinks and hobbies
@@ -153,6 +154,20 @@ defineExpose<StepHandle>({ save })
 
     <!-- Lese-Format: any of three -->
     <FieldReadingFormat v-model="form.readingFormats" :error="errors.readingFormats" @change="delete errors.readingFormats" />
+
+    <!-- Auto-Buy-Autor:innen: the book lists' rows with names, Open Library behind the search -->
+    <section class="flex flex-col gap-sm">
+      <h2 id="wizard-more-authors" class="eyebrow">{{ copy.autobuy }}</h2>
+      <p class="text-caption text-ink-muted">{{ copy.autobuyHint }}</p>
+      <AuthorRowsInput
+        v-model="form.autobuyAuthors"
+        author="wizardMore.author"
+        labelledby="wizard-more-authors"
+        :error="errors.autobuyAuthors"
+        error-id="wizard-more-authors-error"
+        @input="delete errors.autobuyAuthors"
+      />
+    </section>
 
     <!-- Drink der Wahl -->
     <section class="flex flex-col gap-ms">

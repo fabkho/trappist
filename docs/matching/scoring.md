@@ -30,6 +30,7 @@ A field counts **only when both members filled it in** — an empty field is *un
 | Lieblingsbücher (3–10) | 5 | Evidence: each shared title 0.6 + 0.4·rarity; same author (other book) 0.35; her favourite on your SuB (or yours on hers) 0.25 — saturated `1 − e^(−1.4·evidence)` (1 shared ≈ 0.7, 2 ≈ 0.9) | „Ihr liebt beide ‚Altes Land‘.“ · „Ihr mögt beide Bücher von Jane Austen.“ · „‚Babel‘ liegt auf ihrem SuB, und du liebst es.“ |
 | Weekends | 3 | none 0 · one 0.8 · two+ 1 | „Ihr wart beide bei ‚Atem der Küste‘.“ |
 | Genres | 3 | Dice overlap, each genre weighted 0.4 + rarity („Lyrik“ says more than „Literarische Fiktion“); „Andere“ only meets the same own word | „Ihr lest beide gern Lyrik.“ |
+| Auto-Buy-Autor:innen | 2.5 | Evidence: each shared author 0.6 + 0.4·rarity, scaled like the long book lists (`√(3 / max(3, shorter list))`), saturated `1 − e^(−1.4·evidence)`; two entries are one author when their key (`k`) is equal | „Von Rebecca Yarros kauft ihr beide jedes Buch ungesehen.“ |
 | Nicht meins | 2 | Shared dislikes, saturated | „Ihr konntet beide nichts mit ‚Ulysses‘ anfangen.“ |
 | SuB-Leichen | 1.5 | Shared unread books, saturated | „‚Krieg und Frieden‘ liegt bei euch beiden ungelesen. Zusammen lesen?“ |
 | Serien & Filme | 1.5 | Shared titles, saturated | „Ihr schaut beide gern ‚Gilmore Girls‘.“ |
@@ -62,6 +63,24 @@ to avoid) and Jaccard (the same ordering, harsher: 3 inside 15 is 0.2, and one s
 keeps the numbers of the existing weights, which were tuned with it. Nothing changed in SQL; `matching_test.sql` pins the
 three numbers above. The only change is in the sentence: with more than three shared genres the reason says the first three
 and „und mehr“ (`sharedGenres()` in `copy/matching.ts`), so the line stays short.
+
+**Auto-Buy-Autor:innen (test round 8).** Both must have filled the field in (an empty list is unknown, not different).
+Two entries are one author when their key `k` is equal, and `k` is the folded name
+(`matching_author_key`, the words in any order): a typed „Colleen Hoover“ meets a picked one, „Hoover, Colleen“ meets
+„Colleen Hoover“. The Open Library key only joins spellings (every entry with one key reads as the name most of them
+carry, so „J.K. Rowling“ and „Joanne Rowling“ with one key meet): it is not the identity, because Open Library has several
+records of a popular author and the search hands out whichever it ranks first, so two members who both picked „Colleen
+Hoover“ need not hold the same key (two *different* authors of one name are far rarer among ~50 readers). Weight 2.5; evidence per shared author 0.6 + 0.4·rarity
+(the `a:` degrees of freedom, as the books), scaled by the shorter list and saturated as the long book fields. The
+reason is `{kind: 'autobuy', name}`, strength 1.9 + 0.2·rarity (a shared book is 2.3 + …, one weekend 1.9), at most
+two of the kind, and it **replaces** the book-derived „Ihr mögt beide Jane Austen“ for the same author, so a pair
+never reads the same author twice. The name in the reason is the spelling Open Library has (the entry picked from the
+search, else one without a comma, else the viewer's). Its strength is below a shared book's, so a pair that shares a
+book reads the book first; this is the owner's call (the mock's c2 shows the author first, for a pair with no shared
+book). `matching_sides()` is fast with a full table (the names are folded once per call, not per pair: 14 ms for 64
+members, ten authors each). `matching_sides()` and `matching_compare()` in
+`20270318120000_profile_fields_autobuy_authors.sql`; the prototype `score.mjs` is not changed (as in the long-lists
+change).
 
 **Same book: typos and translations (test round 4).** Folding (case, punctuation, articles, umlauts, ß) catches only
 titles that fold to the same text. `20270311120000_matching_titles.sql` adds two more ways for two titles to be one book,

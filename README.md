@@ -120,6 +120,11 @@ source, covers, who may ask, keeping a cover and a poster, the backfill); withou
 (`e2e/book-search.spec.ts`) stubs the function in the browser. Without the function served at all the
 fields work as before, just without suggestions.
 
+The same function also has an author mode for the profile field "Auto-Buy-Autor:innen": `POST {author: "colleen hoo"}` →
+`{items: [{key, name, top_work, works}]}` (at most 8, the most-read first; `{items: []}` when Open Library fails).
+It uses `BOOKS_OPENLIBRARY_BASE` too. `tests/books-authors.test.ts` needs no `functions serve`: it starts the function with
+Deno on a private port against its own Open Library stub (skipped without `deno`).
+
 ### Design tokens
 
 `design/tokens.json` is the single source for colors, spacing, radii, type and motion. After editing

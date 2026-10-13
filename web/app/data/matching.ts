@@ -36,6 +36,8 @@ export type Reason =
   | { kind: 'sub'; title: string }
   /** Same city, as she spells it. */
   | { kind: 'city'; city: string }
+  /** Both buy every book of this author unseen (Auto-Buy-Autor:innen), as she spells the name. */
+  | { kind: 'autobuy'; name: string }
   /** Both love a book by this author, different books (the bridge across languages). */
   | { kind: 'author'; name: string }
   /** Under 60 km apart, in steps of 5 km. */
@@ -62,6 +64,7 @@ export const REASON_KINDS = [
   'dislike',
   'sub',
   'city',
+  'autobuy',
   'author',
   'near',
   'sub_love',

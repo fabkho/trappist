@@ -114,6 +114,8 @@ type MemberProfileRow = {
   pets: string[]
   sub_range: string | null
   sub_count: number | null
+  /** Her Auto-Buy-Autor:innen in order. */
+  autobuy_authors?: Array<{ name: string; ol_key: string | null; top_work: string | null }>
   job: string | null
   /** `MM-DD`, never the year. */
   birthday: string | null
