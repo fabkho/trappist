@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.11.0](https://github.com/fabkho/trappist/compare/v1.10.0...v1.11.0) (2026-10-13)
+
+
+### Features
+
+* **profile:** Auto-Buy-Autor:innen with author search and a shared-author reason ([#169](https://github.com/fabkho/trappist/issues/169)) ([ba1479b](https://github.com/fabkho/trappist/commit/ba1479bbdeec4213ded5aed8a12ceff337a8676b))
+* **profile:** Lese-Format, Haustiere and SuB-Höhe on the profile ([#166](https://github.com/fabkho/trappist/issues/166)) ([31cbba1](https://github.com/fabkho/trappist/commit/31cbba154039ce5f8aae5e81a4aab5dbad17b8ad))
+
 ## [1.10.0](https://github.com/fabkho/trappist/compare/v1.9.0...v1.10.0) (2026-10-12)
 
 
