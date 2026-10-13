@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.14.0](https://github.com/fabkho/trappist/compare/v1.13.1...v1.14.0) (2026-10-13)
+
+
+### Features
+
+* **pwa:** the app finds new releases itself and offers „Jetzt aktualisieren“ ([#186](https://github.com/fabkho/trappist/issues/186)) ([bfe6764](https://github.com/fabkho/trappist/commit/bfe6764a14ae8c0514dc4ab6e28106a8222fa679))
+
 ## [1.13.1](https://github.com/fabkho/trappist/compare/v1.13.0...v1.13.1) (2026-10-13)
 
 
