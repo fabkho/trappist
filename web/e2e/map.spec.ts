@@ -210,6 +210,45 @@ test.describe('Karte', () => {
     await expect(marker(page, IDA.label)).toBeVisible()
   })
 
+  // The chip row is a sideways scroller of its own (touch-action: pan-x) that sits over the map as a
+  // sibling: a finger on it, on a chip or between two, scrolls the row and never pans the map. WebKit's
+  // Playwright cannot synthesise a native touch pan (nor a wheel), so the swipe is asserted by what
+  // decides it (the row is what is under the finger, pan-x, overflow) plus a scroll of the row that
+  // leaves the camera where it is; the real finger is for a phone.
+  test('the weekend chips scroll sideways and a tap still chooses one', async ({ page }) => {
+    await openKarte(page)
+    const row = page.getByRole('group', { name: /./ }).filter({ has: page.getByTestId('karte.filterAll') })
+    const style = await row.evaluate((el) => {
+      const c = getComputedStyle(el)
+      return { touch: c.touchAction, overflowX: c.overflowX, events: c.pointerEvents, overscroll: c.overscrollBehaviorX }
+    })
+    expect(style).toEqual({ touch: 'pan-x', overflowX: 'auto', events: 'auto', overscroll: 'contain' })
+
+    // Between two chips the row is under the finger, not the map.
+    const gap = await row.evaluate((el) => {
+      const [a, b] = Array.from(el.querySelectorAll('button')).slice(0, 2).map((x) => x.getBoundingClientRect())
+      const x = (a!.right + b!.left) / 2
+      const y = a!.top + a!.height / 2
+      return { x, y, hit: document.elementFromPoint(x, y) === el }
+    })
+    expect(gap.hit).toBe(true)
+
+    const camera = () => page.evaluate(() => JSON.stringify((window as unknown as TrappistWindow).__trappistMap.getCenter()))
+    const before = await camera()
+    expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+    await row.evaluate((el) => el.scrollTo({ left: 300 }))
+    await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
+    expect(await camera()).toBe(before)
+
+    // A tap chooses.
+    const chip = page.getByTestId('karte.filter').nth(1)
+    await chip.scrollIntoViewIfNeeded()
+    await page.touchscreen.tap(...(await chip.boundingBox().then((b) => [b!.x + b!.width / 2, b!.y + b!.height / 2] as [number, number])))
+    await expect(chip).toHaveAttribute('aria-pressed', 'true')
+    await page.getByTestId('karte.filterAll').scrollIntoViewIfNeeded()
+    await page.getByTestId('karte.filterAll').click()
+  })
+
   // The whole of M2 in one go: a face on the map opens her sheet, and the request goes out from there.
   // Withdrawn again at the end, so the seed's states stay as they are for the other flows.
   test('a face on the map opens her sheet, and a request goes out from it', async ({ page }) => {

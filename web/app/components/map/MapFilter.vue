@@ -11,8 +11,8 @@ import type { Weekend } from '~/data/profile'
  * No shadow, no veil, no gradient under the row: the row scrolls sideways, so
  * it clips whatever is painted outside it (a chip's shadow ended in a straight
  * edge under the row, read as a band); only the chips themselves are on the map. The row runs from edge to edge, so a chip scrolls all
- * the way out, and only the chips take touches: between them the map is under
- * the finger.
+ * the way out. The row itself takes touches (pan-x), so a finger anywhere on it, on a chip or
+ * between two, scrolls it instead of panning the map under it.
  */
 const props = defineProps<{ weekends: Weekend[]; selected: string | null }>()
 const emit = defineEmits<{ select: [id: string | null] }>()
@@ -42,7 +42,7 @@ function choose(id: string | null) {
     ref="row"
     role="group"
     :aria-label="copy.filter.label"
-    class="filter-row flex gap-sm overflow-x-auto px-screen pt-sm pb-sm"
+    class="filter-row pointer-events-auto scrollbar-none flex gap-sm overflow-x-auto px-screen pt-sm pb-sm"
   >
     <button
       type="button"
@@ -89,9 +89,11 @@ function choose(id: string | null) {
   color: var(--color-ink);
 }
 .filter-row {
-  scrollbar-width: none;
-}
-.filter-row::-webkit-scrollbar {
-  display: none;
+  /* The row is the scroller and takes the touches itself (the band above it lets them through to
+     the map): a horizontal pan scrolls the row, it never reaches the map, which sits under the
+     band as a sibling. Libellus' YearPills: the scroll does not chain on (no Back swipe). */
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
 }
 </style>
