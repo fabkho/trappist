@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.16.0](https://github.com/fabkho/trappist/compare/v1.15.0...v1.16.0) (2026-10-13)
+
+
+### Features
+
+* **ui:** the avatar grows into the full-screen photo and shrinks back ([#196](https://github.com/fabkho/trappist/issues/196)) ([25860f5](https://github.com/fabkho/trappist/commit/25860f590015e2aab5cc18709a087bc48ea7c530))
+
+
+### Fixes
+
+* **e2e:** a sheet stands still only when its animations are over ([#197](https://github.com/fabkho/trappist/issues/197)) ([888f41f](https://github.com/fabkho/trappist/commit/888f41fec0bc6f40476436e73d1132dc38541850))
+
 ## [1.15.0](https://github.com/fabkho/trappist/compare/v1.14.0...v1.15.0) (2026-10-13)
 
 
