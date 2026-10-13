@@ -9,6 +9,7 @@ import {
   readViewport,
   revealDelta,
   sheetLift,
+  strandedViewport,
   type ViewportReading,
   type ViewportSample,
 } from '../layers/ui/utils/keyboard'
@@ -275,5 +276,94 @@ describe('the search palette on the iOS keyboard, step by step (r10)', () => {
       layout: 852,
       pan: 0,
     })
+  })
+})
+
+/**
+ * The tab bar left up the screen (r10: on Friends, ~330 pt up, no keyboard in sight), replayed through
+ * strandedViewport the way watchStrandedViewport takes it: a field in a pinned sheet takes the keyboard, iOS pans the
+ * visual viewport to it (the window cannot scroll under the sheet), the sheet closes, the keyboard goes — and iOS 26
+ * leaves the pan (Apple Developer Forums 800125). Fixed chrome then stands `offsetTop` up the screen, so the tab bar's
+ * bottom on the screen is `layout − floatBottom − offsetTop + --viewport-pan`.
+ */
+describe('the tab bar after a keyboard in a sheet (r10)', () => {
+  const float = 21
+  interface Step {
+    what: string
+    height: number
+    offsetTop: number
+    typing: boolean
+    innerHeight?: number
+  }
+  function replay(steps: Step[], options: { standalone?: boolean; nudgeHelps?: boolean } = {}) {
+    let nudged = false
+    let pan = 0
+    let tallest = 0
+    const out: { what: string; barBottom: number; nudge: boolean; reflow: boolean }[] = []
+    for (const step of steps) {
+      const layout = step.innerHeight ?? 852
+      tallest = Math.max(tallest, layout)
+      let offsetTop = step.offsetTop
+      let verdict = strandedViewport(
+        { innerHeight: layout, clientHeight: layout, viewport: { height: step.height, offsetTop, scale: 1 } },
+        { tallest, typing: step.typing, nudged, standalone: options.standalone ?? true },
+      )
+      const nudge = verdict.nudge
+      if (verdict.nudge) {
+        nudged = true
+        if (options.nudgeHelps) offsetTop = 0
+        // The watcher looks again after its nudge.
+        verdict = strandedViewport(
+          { innerHeight: layout, clientHeight: layout, viewport: { height: step.height, offsetTop, scale: 1 } },
+          { tallest, typing: step.typing, nudged, standalone: options.standalone ?? true },
+        )
+      }
+      if (!verdict.pan) nudged = false
+      pan = verdict.pan
+      out.push({ what: step.what, barBottom: layout - float - offsetTop + pan, nudge, reflow: verdict.reflow })
+    }
+    return out
+  }
+
+  const sheetThenTabs: Step[] = [
+    { what: 'Friends, before', height: 852, offsetTop: 0, typing: false },
+    { what: 'a field in a sheet takes the keyboard', height: 486, offsetTop: 0, typing: true },
+    { what: 'iOS pans to the field', height: 486, offsetTop: 330, typing: true },
+    { what: 'the sheet closes, the keyboard goes; the pan stays', height: 852, offsetTop: 330, typing: false },
+    { what: 'a scroll on Friends, still panned', height: 852, offsetTop: 330, typing: false },
+    { what: 'iOS lets go of the pan', height: 852, offsetTop: 0, typing: false },
+  ]
+
+  it('puts the tab bar back on the screen\'s bottom after the keyboard, whether or not the nudge helps', () => {
+    for (const nudgeHelps of [true, false]) {
+      // While the keyboard is up the tab bar is under the sheet and the keyboard: only the steps without it count.
+      for (const step of replay(sheetThenTabs, { nudgeHelps }).filter((_, n) => !sheetThenTabs[n]!.typing)) {
+        expect({ what: step.what, barBottom: step.barBottom }).toEqual({ what: step.what, barBottom: 852 - float })
+      }
+    }
+  })
+
+  it('tries the scroll nudge first, once', () => {
+    expect(replay(sheetThenTabs).map((s) => s.nudge)).toEqual([false, false, false, true, false, false])
+  })
+
+  it('leaves the keyboard to the reader while a field has the focus or the keyboard is up', () => {
+    const viewport = { height: 486, offsetTop: 330, scale: 1 }
+    expect(strandedViewport({ innerHeight: 852, clientHeight: 852, viewport }, { tallest: 852, typing: true, nudged: true, standalone: true })).toEqual({ nudge: false, pan: 0, reflow: false })
+    expect(strandedViewport({ innerHeight: 852, clientHeight: 852, viewport }, { tallest: 852, typing: false, nudged: true, standalone: true }).pan).toBe(0)
+    const zoomed = { height: 426, offsetTop: 200, scale: 2 }
+    expect(strandedViewport({ innerHeight: 852, clientHeight: 852, viewport: zoomed }, { tallest: 852, typing: false, nudged: true, standalone: true }).pan).toBe(0)
+  })
+
+  it('measures the installed app\'s viewport again when iOS 26.0 shrank it for good (WebKit bug 301857)', () => {
+    // 852 → 744 after the keyboard, innerHeight, clientHeight and the visual viewport alike; no pan.
+    const shrunk: Step[] = [
+      { what: 'before', height: 852, offsetTop: 0, typing: false },
+      { what: 'keyboard', height: 486, offsetTop: 0, typing: true },
+      { what: 'after, shrunk', height: 744, offsetTop: 0, typing: false, innerHeight: 744 },
+    ]
+    expect(replay(shrunk).map((s) => s.reflow)).toEqual([false, false, true])
+    // Not in a Safari tab, where toolbars change the height too.
+    expect(replay(shrunk, { standalone: false }).map((s) => s.reflow)).toEqual([false, false, false])
   })
 })

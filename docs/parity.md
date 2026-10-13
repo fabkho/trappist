@@ -204,11 +204,19 @@ Edge cases: profile cannot be loaded (offline, server) → nobody is locked out 
 show "Dein Profil konnte nicht geladen werden. Bitte versuch es noch einmal." with "Erneut laden"
 IDs: `tabs.bar` (`data-away` while slid away), `tabs.karte`, `tabs.inbox` (Friends: the id keeps the old name),
 `tabs.profil`, `tabs.orga`, `tabs.karteLocked`, `tabs.inboxLocked`, `shell.scrollEdge`, `gate.error`, `gate.retry`
-Known issue, not fixed yet (beta test, shot 1; the owner reproduces it): the tab bar can stay stuck too high after a
-keyboard. It matches a known **standalone-PWA bug**: after the first keyboard `innerHeight` / `visualViewport.height` shrink
-and never grow back, so fixed bottom bars float too high; the fix in the wild is to flip `display` on a full-height
-element after the blur to force a re-measure (dev.to, cederhook, „Fixing the iOS standalone-PWA keyboard bug …“). Also
-WebKit bug 301172 (fixed / sticky elements drift in standalone PWAs, iOS 26.0.x, fixed in 26.1).
+Known issue, worked around (r10; beta test shot 1, and on 2026-10-13 ~330 pt up on Friends): the tab bar could stay
+stuck too high after a keyboard. Two iOS 26 faults leave fixed chrome there: the visual viewport stays panned after the
+keyboard goes (Apple Developer Forums 800125) — a pinned sheet's field takes the keyboard, iOS pans the visual viewport to
+it because the window cannot scroll under the modal layer, the sheet closes, the keyboard goes, the pan stays — and, in
+the installed app on iOS 26.0, the layout viewport shrinks for good (WebKit bug 301857, fixed in 26.1; dev.to, cederhook;
+also WebKit bug 301172, fixed / sticky drift in standalone PWAs). The UI layer's `watchStrandedViewport`
+(composables/useKeyboardInset.ts, always on in WebKit on an iPhone) looks 300 ms after things are still once a viewport
+resize or scroll, a focus change, a layer on the keyboard closing, `pageshow` or `visibilitychange`: a pan left with the
+keyboard down gets a scroll nudge first, and what stays is subtracted from the bottom of the floating chrome and the
+sheets (`--viewport-pan`, `float-bottom`, `bottom-screen`); a shrunk layout viewport in the installed app gets the display
+flip that makes WebKit measure it again. The decision is `strandedViewport` (utils/keyboard.ts), replayed in
+`web/tests/ui-keyboard.test.ts`; `web/e2e/palette-keyboard.spec.ts` leaves a stand-in keyboard panned. Only a real iPhone
+can say whether the nudge alone lets go of the pan, and whether the flip brings a shrunk app back.
 Native note: the tab bar is the platform's (`TabView`, Liquid Glass on iOS 26+); the gate is the root view's
 choice between the wizard and the tabs.
 Flow: `web/e2e/shell.spec.ts` (unfinished: wizard, locked tabs, the gate opens; finished: Karte, sign-out); where each address leads: `web/tests/route-guard.test.ts`

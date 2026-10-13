@@ -138,6 +138,7 @@ Bookretreats with its named exceptions, `docs/MOTION.md` here): durations and cu
 - `utils/keyboard.ts`: the keyboard arithmetic (`readViewport`, the one measurement; `sheetLift`, `paletteLift`, `revealDelta`, …).
 - `utils/cloth.ts`: `clothOf`, `glowOf`, `isBlankCover`, `formatAuthors`, `thumbhashDataUrl`, `CoverColors`.
 - `plugins/touch-active.client.ts`: one passive touch listener, so `:active` (press feedback) works on iOS.
+- `plugins/stranded-viewport.client.ts` (added for Bookretreats): fixed chrome back in place after the keyboard (see [the keyboard](#the-keyboard)).
 - `plugins/no-focus-zoom.client.ts`: on iOS only, `maximum-scale=1` on the viewport, so a field under 16 px does not zoom the page in when it takes the keyboard (pinch zoom stays).
 
 ### The keyboard
@@ -171,6 +172,13 @@ What stands on the keyboard (`UiSheet`, `UiConfirm`, a search palette, a chat sc
   714 → 561 and wobbling, `documentElement.clientHeight` steady): `clientHeight − (offsetTop + height)`, and a change
   under `MIN_KEYBOARD_HEIGHT` (80) is no keyboard. `layoutHeightOf` takes the larger of `innerHeight` and `clientHeight`,
   which is `clientHeight` wherever `innerHeight` shrinks.
+- **What the keyboard leaves behind** (r10): iOS 26 can leave the visual viewport panned once the keyboard
+  has gone, and the installed app on 26.0 can keep a shrunk layout viewport; fixed chrome then stands far up
+  the screen (the tab bar ~330 pt up). `plugins/stranded-viewport.client.ts` starts `watchStrandedViewport`
+  (WebKit on an iPhone only): 300 ms after things are still it tries a scroll nudge, then subtracts what pan
+  is left from the floating chrome's and the sheets' bottom (`--viewport-pan`, read by `float-bottom` and
+  `bottom-screen`), and flips the page's display to have a shrunk viewport measured again
+  (`strandedViewport` in utils/keyboard.ts decides).
 - A field under 16 px makes iOS zoom the page in on focus and keep it zoomed (`no-focus-zoom`
   prevents that; the layer's own fields are larger).
 
@@ -181,7 +189,7 @@ for the chat and its sheets (issue t3-keyboard): no pan, no zoom, the field and 
 
 - The device's insets, read once: `--safe-area-top|bottom|left|right`, `--bar-top`, `--float-bottom`
   (iOS: floating chrome sits `tabBarDrop` into the home-indicator inset).
-- Utilities: `screen-inset`, `bar-top`, `safe-bottom`, `safe-x`, `float-bottom`, `clear-tab-bar`,
+- Utilities: `screen-inset`, `bar-top`, `safe-bottom`, `safe-x`, `float-bottom`, `bottom-screen` (added for Bookretreats: `bottom: 0` less a stranded pan), `clear-tab-bar`,
   `edge`, `edge-faint`, `glass`, `figures`, `eyebrow`, `book-title`, `title-wrap`, `scrollbar-none`,
   `skeleton`, `wave`, `arrive`.
 - Keyframes: `placeholder-wave`, `arrive`, `page-fade-in`, `page-fade-out`, `page-rise`, `page-sink`.

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 import { completeMember, signUpMember } from '../tests/support/member'
-import { fakeKeyboard, showKeyboard } from './support/keyboard'
+import { fakeKeyboard, hideKeyboard, showKeyboard } from './support/keyboard'
 import { signInWithSession } from './support/session'
 
 /**
@@ -90,4 +90,35 @@ test('the book search palette stands right on the keyboard, also when iOS panned
   await farthest.click()
   await expect(palette).toHaveCount(0)
   await expect(page.getByTestId('profile.subs')).toContainText('The Seven, Teil 7')
+})
+
+test('the tab bar is back on the screen\'s bottom after a keyboard iOS left panned', async ({ page }) => {
+  const member = await signUpMember('Tara Tabbar')
+  await completeMember(member)
+  await stubBooks(page)
+  await fakeKeyboard(page)
+  await signInWithSession(page, member)
+
+  await page.goto('/profil')
+  const bar = page.getByTestId('tabs.bar')
+  const floatBottom = await bar.evaluate((element) => Number.parseFloat(getComputedStyle(element).bottom))
+  const rest = 852 - floatBottom
+  await expect.poll(async () => (await box(bar)).bottom).toBe(rest)
+
+  // A layer on the keyboard (the palette, pinned), iOS pans to its field; the layer closes, the keyboard goes,
+  // and the pan stays (iOS 26). Everything fixed now stands PAN up the screen — unless put right.
+  await page.getByTestId('profile.addSub').click()
+  await showKeyboard(page, VISIBLE, 330)
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('profile.addBookPalette')).toHaveCount(0)
+  await hideKeyboard(page, 330)
+  // On the screen (layout − pan) the bar's bottom is where it rests.
+  await expect.poll(async () => (await box(bar)).bottom - 330).toBe(rest)
+  // A scroll nudge was tried first; the stand-in keeps its pan, so the bar is moved by it.
+  await expect(page.locator('html')).toHaveAttribute('style', /--viewport-pan: 330px/)
+
+  // iOS lets go of the pan: the bar is where it always was.
+  await hideKeyboard(page, 0)
+  await expect.poll(async () => (await box(bar)).bottom).toBe(rest)
+  await expect(page.locator('html')).not.toHaveAttribute('style', /--viewport-pan/)
 })

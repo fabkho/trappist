@@ -40,6 +40,7 @@ const OWN = new Set([
   '--dialog-lift',
   '--dialog-room',
   '--keyboard-inset',
+  '--viewport-pan',
   '--index',
   '--count',
 ])

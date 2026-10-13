@@ -1,5 +1,5 @@
 import type { Ref } from 'vue'
-import { keyboardShown, readViewport } from '../utils/keyboard'
+import { keyboardShown, layoutHeightOf, readViewport, strandedViewport } from '../utils/keyboard'
 
 /**
  * How much of the layout viewport the on-screen keyboard covers, in px (0
@@ -112,6 +112,8 @@ function join(delta: 1 | -1, pin: boolean) {
     measure(true)
     look()
   } else {
+    // The last layer on the keyboard closed: whatever the keyboard left behind is the watcher's now.
+    lookAfterViewport()
     reading.inset = 0
     pan = 0
     reading.room = null
@@ -260,4 +262,107 @@ function measure(settled: boolean) {
   reading.room = next.room
   reading.shown = keyboardShown(next.inset, next.layout, tallest.height)
   if (changed) document.documentElement.style.setProperty('--keyboard-inset', `${next.inset}px`)
+}
+
+// ------------------------------------------------------- the viewport left behind
+
+/**
+ * Puts right what iOS 26 leaves behind once the keyboard has gone (added for Bookretreats, r10): a visual viewport
+ * still panned, or a layout viewport shrunk for good — fixed chrome (the tab bar) then stands far up the screen
+ * (utils/keyboard.ts, strandedViewport, has the cases and the sources). Always on in WebKit on an iPhone or iPad
+ * (plugins/stranded-viewport.client.ts), not only while a layer stands on the keyboard: the tab bar has no reader of
+ * its own. It looks once things have been still for `LOOK_MS` after a viewport resize or scroll, a field taking or
+ * losing the focus, a layer on the keyboard closing, the app coming back (`pageshow`, `visibilitychange`), never under a
+ * finger. What it cannot put right by a scroll nudge it compensates: `--viewport-pan` on the root, which the
+ * floating chrome (`float-bottom`) and the sheets subtract from their `bottom`.
+ */
+export function watchStrandedViewport(): void {
+  if (watching || !window.visualViewport || !iosWebKit()) return
+  watching = true
+  window.visualViewport.addEventListener('resize', lookAfterViewport)
+  window.visualViewport.addEventListener('scroll', lookAfterViewport)
+  document.addEventListener('focusin', lookAfterViewport)
+  document.addEventListener('focusout', lookAfterViewport)
+  window.addEventListener('pageshow', lookAfterViewport)
+  document.addEventListener('visibilitychange', lookAfterViewport)
+  for (const type of ['touchstart', 'touchend', 'touchcancel'] as const) document.addEventListener(type, onWatchedTouch, { capture: true, passive: true })
+  noteTallest()
+  lookAfterViewport()
+}
+
+let watching = false
+/** Its own listener: the reader's (`onTouch`) is removed when the last layer on the keyboard closes. */
+const onWatchedTouch = (event: TouchEvent) => onTouch(event)
+let healTimer = 0
+let nudged = false
+let viewportPan = 0
+
+function noteTallest(): number {
+  const layout = layoutHeightOf(window.innerHeight, document.documentElement.clientHeight)
+  const width = window.innerWidth
+  if (width !== tallest.width) tallest = { width, height: layout }
+  else tallest.height = Math.max(tallest.height, layout)
+  return tallest.height
+}
+
+/** Looks again once nothing has happened for `LOOK_MS` (and no finger is on the screen). */
+export function lookAfterViewport(): void {
+  if (!watching) return
+  clearTimeout(healTimer)
+  healTimer = window.setTimeout(() => requestAnimationFrame(heal), LOOK_MS)
+}
+
+function heal() {
+  if (touching || performance.now() - lastTouch < LOOK_MS) return lookAfterViewport()
+  const visual = window.visualViewport
+  if (!visual) return
+  const height = noteTallest()
+  const verdict = strandedViewport(
+    {
+      innerHeight: window.innerHeight,
+      clientHeight: document.documentElement.clientHeight,
+      viewport: { height: visual.height, offsetTop: visual.offsetTop, scale: visual.scale },
+    },
+    {
+      tallest: height,
+      typing: isTextField(document.activeElement),
+      nudged,
+      standalone: window.matchMedia?.('(display-mode: standalone)').matches ?? false,
+    },
+  )
+  if (verdict.nudge) {
+    nudged = true
+    const { scrollX: x, scrollY: y } = window
+    window.scrollTo({ left: x, top: y > 0 ? y - 1 : y + 1, behavior: 'instant' })
+    window.scrollTo({ left: x, top: y, behavior: 'instant' })
+    return lookAfterViewport()
+  }
+  if (!verdict.pan) nudged = false
+  setViewportPan(verdict.pan)
+  if (verdict.reflow) reflow()
+}
+
+function setViewportPan(value: number) {
+  if (value === viewportPan) return
+  viewportPan = value
+  if (value) document.documentElement.style.setProperty('--viewport-pan', `${value}px`)
+  else document.documentElement.style.removeProperty('--viewport-pan')
+}
+
+/**
+ * The installed app's shrunk layout viewport, measured again: a display flip of the page with a synchronous layout in
+ * between (no paint), its scroll put back (dev.to, cederhook: the only thing that brought the height back without
+ * quitting the app). Once per shrink: if it did not help, the next look finds the same and the tallest is forgotten.
+ */
+function reflow() {
+  const body = document.body
+  const { scrollX: x, scrollY: y } = window
+  body.style.display = 'none'
+  void body.offsetHeight
+  body.style.display = ''
+  window.scrollTo({ left: x, top: y, behavior: 'instant' })
+  requestAnimationFrame(() => {
+    const layout = layoutHeightOf(window.innerHeight, document.documentElement.clientHeight)
+    if (tallest.height - layout > 0) tallest.height = layout
+  })
 }

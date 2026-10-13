@@ -166,3 +166,35 @@ export function readViewport(sample: ViewportSample, options: { pinned: boolean;
 export function paletteBottomOnScreen(reading: Pick<ViewportReading, 'inset' | 'layout'>, actualOffsetTop: number, gap: number, resting: number): number {
   return reading.layout - resting - paletteLift(reading.inset, gap, resting) - actualOffsetTop
 }
+
+/**
+ * What to do about a viewport iOS left behind once the keyboard has gone (added for Bookretreats, r10: the tab bar
+ * stood ~330 pt up the screen on Friends, no keyboard in sight). Two iOS 26 faults leave fixed chrome too high:
+ *
+ * - the visual viewport stays panned (`offsetTop` > 0 with the keyboard down; Apple Developer Forums 800125). A
+ *   pinned sheet's field takes the keyboard, iOS pans the visual viewport to it (the window cannot scroll under the
+ *   modal layer), the sheet closes, the keyboard goes — and the pan stays: everything fixed stands `offsetTop` up
+ *   the screen. First a scroll nudge (`nudge`: a scroll of the window and back, which makes WebKit place the
+ *   viewports again); if the pan is still there afterwards (`nudged`), the bottom chrome is moved down by it
+ *   (`pan`, the root's `--viewport-pan`);
+ * - in the installed app on iOS 26.0 the layout viewport itself shrinks and stays short (WebKit bug 301857, fixed in
+ *   26.1; dev.to, cederhook): `innerHeight`, `clientHeight` and the visual viewport all read less than the tallest seen
+ *   at this width. Then `reflow`: a display flip of the page, which makes WebKit measure the viewport again.
+ *
+ * Nothing while a text field has the focus (the keyboard is the reader's, `readViewport`), pinch-zoomed, or with the
+ * keyboard up.
+ */
+export function strandedViewport(
+  sample: ViewportSample,
+  options: { tallest: number; typing: boolean; nudged: boolean; standalone: boolean },
+): { nudge: boolean; pan: number; reflow: boolean } {
+  const none = { nudge: false, pan: 0, reflow: false }
+  const viewport = sample.viewport
+  if (!viewport || options.typing || Math.abs((viewport.scale ?? 1) - 1) > 0.01) return none
+  const layout = layoutHeightOf(sample.innerHeight, sample.clientHeight)
+  if (viewport.height < layout - MIN_KEYBOARD_HEIGHT) return none
+  const offsetTop = Math.round(Math.max(0, viewport.offsetTop))
+  const shrunk = options.standalone && options.tallest - layout > MIN_KEYBOARD_HEIGHT
+  if (offsetTop < 1) return { ...none, reflow: shrunk }
+  return options.nudged ? { nudge: false, pan: offsetTop, reflow: shrunk } : { nudge: true, pan: 0, reflow: false }
+}
