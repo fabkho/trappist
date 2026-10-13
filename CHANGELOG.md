@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.16.1](https://github.com/fabkho/trappist/compare/v1.16.0...v1.16.1) (2026-10-13)
+
+
+### Fixes
+
+* **ios:** the search palettes' answer lists scroll under a finger ([#200](https://github.com/fabkho/trappist/issues/200)) ([60d1985](https://github.com/fabkho/trappist/commit/60d1985e7ae2ec2106b7d137eb347a8a5fda9da8))
+* **ui:** sheets rest flush with the screen's bottom again ([#202](https://github.com/fabkho/trappist/issues/202)) ([ccbcaec](https://github.com/fabkho/trappist/commit/ccbcaec5b11384a745e065ec49a997dd364f9137))
+
 ## [1.16.0](https://github.com/fabkho/trappist/compare/v1.15.0...v1.16.0) (2026-10-13)
 
 
