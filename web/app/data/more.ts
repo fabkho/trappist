@@ -177,7 +177,7 @@ export type Handles = {
   tiktok: string | null
   /** The slug of her Fable profile, lower case (`normaliseFable`): fable.co/fabler/<slug>. */
   fable: string | null
-  /** The link to her Bookie profile (`normaliseBookie`): bookie.de has no public profile address to build one from. */
+  /** Her Bookie name (`normaliseBookie`); an old row may hold a bookie.de link. */
   bookie: string | null
 }
 
@@ -391,15 +391,19 @@ export function normaliseFable(input: string | null | undefined): string | null 
 }
 
 /**
- * Her Bookie profile link as pasted (`public.normalise_bookie`): https:// added, the fragment cut. `''` for blank,
- * null when it does not lead to a page of bookie.de (or is over 200 characters). Bookie's profiles live in its
- * app, no public address pattern is known, so no link is made from a name.
+ * Her Bookie as typed or pasted — "anna96", "@anna96", "https://links.bookietheapp.de/profile/anna96" — as the
+ * bare name, case as typed (`public.normalise_bookie`). `''` for blank, null when it is no name: 1–40 of letters,
+ * digits, ".", "_" and "-". An old bookie.de link (1.10.0 stored those) stays a link: https:// added, fragment
+ * cut, at most 200 characters.
  */
 export function normaliseBookie(input: string | null | undefined): string | null {
-  let v = (input ?? '').trim()
-  if (v === '') return ''
-  v = v.replace(/#.*$/, '').replace(/^(https?:\/\/)?/i, 'https://')
-  return v.length <= 200 && /^https:\/\/([a-z0-9-]+\.)*bookie\.de\/[^/?#\s]\S*$/i.test(v) ? v : null
+  const typed = (input ?? '').trim()
+  if (typed === '') return ''
+  const old = typed.replace(/#.*$/, '').replace(/^(https?:\/\/)?/i, 'https://')
+  if (old.length <= 200 && /^https:\/\/([a-z0-9-]+\.)*bookie\.de\/[^/?#\s]\S*$/i.test(old)) return old
+  const v = bareName(typed, /^(https?:\/\/)?(www\.)?links\.bookietheapp\.de\/profile\//i, false)
+  if (!/^[A-Za-z0-9._-]{1,40}$/.test(v) || /^(www\.)?(links\.bookietheapp|bookie)\.de$/i.test(v)) return null
+  return v
 }
 
 /**
@@ -424,7 +428,8 @@ const PROFILE_URL: Record<Exclude<Platform, 'goodreads'>, (name: string) => stri
   reado: (name) => `https://reado.app/de/profile/${encodeURIComponent(name)}`,
   tiktok: (name) => `https://www.tiktok.com/@${encodeURIComponent(name)}`,
   fable: (slug) => `https://fable.co/fabler/${encodeURIComponent(slug)}`,
-  bookie: (link) => link,
+  // An old row may still hold a bookie.de link: that leads where it says.
+  bookie: (v) => (/^https?:\/\//i.test(v) ? v : `https://links.bookietheapp.de/profile/${encodeURIComponent(v)}`),
 }
 
 /**
