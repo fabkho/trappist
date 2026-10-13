@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { createConnections } from '../app/data/connections'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
 import { mailCount, readMailedCode, sleep, sql } from '../tests/support/stack'
@@ -55,19 +55,28 @@ async function openSheet(page: Page, id: string, name?: string) {
   await expect(page.getByTestId('member.sheet')).toBeVisible()
   if (name) await expect(page.getByTestId('member.name')).toHaveText(name)
   await expect(page.getByTestId('member.actions')).toHaveAttribute('data-state', /^(none|requested|incoming|connected)$/)
-  // Let the settle finish: a drag needs the sheet to stand still. Its opening slide and the measure
-  // of medium (head, footer) are over when its top edge has stayed put for a quarter of a second.
-  // (#182 took the fixed 600 ms wait away without a stand-in: on the CI runner the first drag then
-  // started in the slide and the sheet was let go of closed, "member.sheet" gone.)
+  // Let the settle finish: a drag needs the sheet to stand still (opening slide, measure of medium).
+  await standsStill(page.getByTestId('member.sheet'))
+}
+
+/**
+ * Waits until a sheet stands still: no animation of its own is running and its top edge has stayed
+ * put for a quarter of a second. Stability alone is not enough: release 1.15.0's runner
+ * (two cores, the dev server compiling alongside) read the text sheet's "rest" at 107 px and at 45 px
+ * on its two tries where it stands at -4, i.e. mid-slide yet "still" for 250 ms (a stalled frame; not
+ * reproduced on a laptop, even under load). An animation counts as running until the page has had the
+ * frame that finishes it. (#182 took the fixed 600 ms wait away without a stand-in: on the
+ * runner the first drag then started in the slide and the sheet was let go of closed, "member.sheet" gone.)
+ */
+async function standsStill(sheet: Locator) {
   await expect
     .poll(
       () =>
-        page.evaluate(
-          () =>
+        sheet.evaluate(
+          (el) =>
             new Promise<boolean>((resolve) => {
-              const top = () => document.querySelector('[data-testid="member.sheet"]')?.getBoundingClientRect().top
-              const before = top()
-              setTimeout(() => resolve(before !== undefined && before === top()), 250)
+              const before = el.getBoundingClientRect().top
+              setTimeout(() => resolve(el.getAnimations().length === 0 && before === el.getBoundingClientRect().top), 250)
             }),
         ),
       { timeout: 10_000 },
@@ -374,9 +383,9 @@ test('a finger in a text sheet scrolls it until its top, then takes the sheet aw
     spacer.style.height = '1600px'
     document.querySelector(sel)!.append(spacer)
   }, body)
-  await expect
-    .poll(() => sheet.evaluate((el) => new Promise<number>((resolve) => { const top = el.getBoundingClientRect().top; setTimeout(() => resolve(el.getBoundingClientRect().top - top), 250) })))
-    .toBe(0)
+  await standsStill(sheet)
+  // At rest a UiSheet has no transform: the slide is over, whatever the frames did.
+  await expect(sheet).toHaveCSS('transform', 'none')
   const box = (await page.locator(body).boundingBox())!
   const at = { x: box.x + box.width / 2, y: box.y + 160 }
   const top = () => sheet.evaluate((el) => el.getBoundingClientRect().top)
