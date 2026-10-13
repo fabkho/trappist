@@ -66,7 +66,9 @@ describe('the legal documents', () => {
       // Optional „Mehr über dich“ fields (round 8).
       'dein Lese-Format', 'die Höhe deines SuBs', 'deine Haustiere', 'von denen du jedes Buch ungesehen kaufst',
       // The author search behind Auto-Buy-Autor:innen: Open Library again, only the typed words, from our server.
-      'Autorensuche', 'in das Namensfeld tippst']) {
+      'Autorensuche', 'in das Namensfeld tippst',
+      // The Orga sees who is connected with whom (accepted ones only), never requests or messages.
+      'wer mit wem verbunden ist', 'Offene und abgelehnte Anfragen']) {
       expect(text).toContain(name)
     }
   })
