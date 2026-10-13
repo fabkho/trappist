@@ -118,8 +118,8 @@ function fadeChrome(host: Element, direction: 'in' | 'out', from = 1): Animation
 }
 
 function settle(animations: Animation[], done: () => void, keep: boolean) {
-  let left = animations.length
-  if (!left) return done()
+  let remaining = animations.length
+  if (!remaining) return done()
   let called = false
   const finish = () => {
     if (called) return
@@ -129,7 +129,8 @@ function settle(animations: Animation[], done: () => void, keep: boolean) {
   for (const animation of animations) {
     animation.onfinish = () => {
       if (!keep) animation.cancel()
-      if (--left <= 0) finish()
+      remaining -= 1
+      if (remaining <= 0) finish()
     }
   }
   // A hidden tab may never finish an animation: the picture is gone all the same.
