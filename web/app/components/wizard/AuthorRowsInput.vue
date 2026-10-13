@@ -3,6 +3,7 @@ import { wizardCopy } from '~/copy/wizard'
 import type { AuthorRow } from '~/data/draft'
 import { AUTOBUY_MAX, AUTOBUY_NAME_MAX, AUTOBUY_TOP_WORK_MAX, retypedAuthor } from '~/data/more'
 import type { AuthorSuggestion } from '~/data/authorSearch'
+import { authorPhotoUrl } from '~/data/authorPhoto'
 import { initialsAvatar } from '~/data/initialsAvatar'
 import AuthorSearchPalette from './AuthorSearchPalette.vue'
 import type { ChosenHow } from './chosen'
@@ -108,7 +109,7 @@ const invalid = (row: AuthorRow, index: number) => !!props.error && (empty(row) 
       :class="invalid(row, index) ? 'invalid' : 'edge-faint'"
     >
       <span class="shrink-0 self-center py-sm" aria-hidden="true">
-        <UiAvatar v-if="row.name.trim()" :initials="initialsAvatar(row.name).initials" size="xs" />
+        <UiAvatar v-if="row.name.trim()" :initials="initialsAvatar(row.name).initials" :photo="authorPhotoUrl(row.olKey, 'S')" lazy size="xs" />
         <span
           v-else
           class="flex size-(--size-cover-xs) items-center justify-center rounded-pill border border-dashed border-hairline-strong figures text-meta text-ink-faint"

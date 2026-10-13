@@ -133,6 +133,9 @@ Each statement was read on the provider's own page.
     `User-Agent` with the app's name and a contact email (then 3 requests a second instead of 1) and
     for caching; covers by cover id are not rate limited (https://openlibrary.org/dev/docs/api/covers,
     which also asks not to crawl them and appreciates a courtesy link).
+    Author photos (r9-authors): `covers.openlibrary.org/a/olid/<OL key>-S|M.jpg?default=false`, derived from the stored
+    `ol_key`, loaded lazily **by the phone itself** (unlike the book covers, which our function proxies): Open
+    Library gets the IP address and device data. Named in the Datenschutz (Autorensuche). No CSP in the app.
 - **Cloudflare** (Pages, hosting): Cloudflare, Inc., 101 Townsend Street, San Francisco, USA, the
   data importer in its customer DPA (https://www.cloudflare.com/cloudflare-customer-dpa/), which
   covers self-serve plans; EU-U.S. DPF certified (https://www.cloudflare.com/privacypolicy/), the DPA

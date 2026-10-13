@@ -3,6 +3,7 @@ import { wizardCopy } from '~/copy/wizard'
 import { BOOK_SEARCH_DEBOUNCE_MS, bookQuery, isAbort } from '~/data/bookSearch'
 import { AUTOBUY_NAME_MAX } from '~/data/more'
 import { authorSuggestionKey, type AuthorSuggestion } from '~/data/authorSearch'
+import { authorPhotoUrl } from '~/data/authorPhoto'
 import { initialsAvatar } from '~/data/initialsAvatar'
 import { useWizardStore } from '~/stores/wizard'
 import type { ChosenHow } from './chosen'
@@ -17,7 +18,7 @@ import type { ChosenHow } from './chosen'
  *
  * After two characters and a moment of quiet the phone asks our function `books` in its author mode
  * (data/authorSearch.ts, which asks Open Library from our server); a newer query aborts the one under way. Each
- * answer is Libellus' search row with an initials avatar where the cover is: her name in the serif, her
+ * answer is Libellus' search row with an avatar where the cover is (her Open Library photo over the initials, which stay when there is none): her name in the serif, her
  * best-known work under it (so two same-named authors are told apart) and „47 Werke“ in the mono line where
  * Libellus has the year. A tap (or the Arrow keys and Return) takes it: name, Open Library key and the top work
  * go to the row (`pick`). Return without a chosen answer, or „… so eintragen“, takes the name as typed (`typed`):
@@ -278,7 +279,7 @@ const paletteStyle = computed(() => ({
                 @mousedown.prevent
                 @click="pick(n + 1)"
               >
-                <UiAvatar :initials="initialsAvatar(author.name).initials" size="sm" />
+                <UiAvatar :initials="initialsAvatar(author.name).initials" :photo="authorPhotoUrl(author.key, 'S')" lazy size="sm" />
                 <span class="flex min-w-0 flex-1 flex-col gap-xxs" aria-hidden="true">
                   <span class="book-title line-clamp-2 text-body text-ink">{{ author.name }}</span>
                   <span v-if="author.topWork" class="truncate text-caption text-ink-faint">{{ author.topWork }}</span>
