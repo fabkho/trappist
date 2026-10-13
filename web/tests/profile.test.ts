@@ -635,7 +635,7 @@ describe('Mehr über dich', () => {
     })
     expect((await profile.setHandles({ ...NO_HANDLES, reado: 'lena liest' })).error).toMatch(/kein READO-Name/)
     expect((await profile.setHandles({ ...NO_HANDLES, fable: 'ab' })).error).toMatch(/kein Link zu einem Fable-Profil/)
-    expect((await profile.setHandles({ ...NO_HANDLES, bookie: 'https://example.com/x' })).error).toMatch(/kein Link zu bookie\.de/)
+    expect((await profile.setHandles({ ...NO_HANDLES, bookie: 'https://example.com/x' })).error).toMatch(/kein Bookie-Name/)
     expect((await profile.setHandles({ ...NO_HANDLES, tiktok: 'lena.' })).error).toMatch(/kein TikTok-Name/)
   })
 

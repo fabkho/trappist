@@ -144,7 +144,15 @@ describe('the Bookie profile link', () => {
     ['https://bookie.de/', null],
     ['https://bookie.de.evil.example/x', null],
     ['https://example.com/bookie.de/x', null],
-    ['@lena', null],
+    ['https://links.bookietheapp.de/profile/anna96', 'anna96'],
+    ['links.bookietheapp.de/profile/Anna96/?x=1#top', 'Anna96'],
+    ['www.links.bookietheapp.de/profile/anna96', 'anna96'],
+    ['anna96', 'anna96'],
+    ['@anna96', 'anna96'],
+    ['https://links.bookietheapp.de/', null],
+    ['https://example.com/profile/anna96', null],
+    ['anna 96!', null],
+    ['bookie.de', null],
   ])('%j → %j', (typed, link) => {
     expect(normaliseBookie(typed)).toBe(link)
   })
@@ -170,6 +178,7 @@ describe('where a platform\'s value leads', () => {
     expect(platformUrl('tiktok', 'lena.liest')).toBe('https://www.tiktok.com/@lena.liest')
     expect(platformUrl('fable', 'nela-138806641854')).toBe('https://fable.co/fabler/nela-138806641854')
     expect(platformUrl('bookie', 'https://bookie.de/profil/lena')).toBe('https://bookie.de/profil/lena')
+    expect(platformUrl('bookie', 'anna96')).toBe('https://links.bookietheapp.de/profile/anna96')
     expect(platformUrl('reado', 'Lena_Liest')).toBe('https://reado.app/de/profile/Lena_Liest')
     expect(platformUrl('goodreads', 'goodreads.com/user/show/1-lena')).toBe('https://goodreads.com/user/show/1-lena')
   })

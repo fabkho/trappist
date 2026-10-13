@@ -511,7 +511,7 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
   {
     match: 'bookie_invalid',
     field: 'bookie',
-    sentence: 'Das ist kein Link zu bookie.de. Trag den Link zu deinem Profil dort ein.',
+    sentence: 'Das ist kein Bookie-Name. Erlaubt sind Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich, bis zu 40 Zeichen, oder der Link zu deinem Profil.',
   },
   // Beruf: the trigger's own sentence first, the constraint behind it.
   { match: 'job_too_long', field: 'job', sentence: 'Dein Beruf darf höchstens 60 Zeichen lang sein.' },

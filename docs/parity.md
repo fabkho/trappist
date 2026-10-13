@@ -1964,7 +1964,7 @@ Fields, in order (each under a mono eyebrow, or as the layer's `UiField`):
   An empty list is not answered, `none` is „Keine“.
 - "Online", lock icon, "Sehen nur Mitglieder, mit denen du verbunden bist.": six fields in the order Goodreads ·
   READO · Fable · Bookie · Instagram · TikTok (`PlatformField`, shared with Profil bearbeiten's link sheet); each field has a heading with its mark (`PlatformMark`, a monogram square) and its name (`wizardMore.<platform>Heading`), since "Name" alone does not say where.
-  Fable and Bookie, like Goodreads, take "Link zu deinem Profil" (Fable: "fable.co/fabler/…", hint "Fable kennt keine Namen, nur den Link zu deinem Profil."; Bookie: "bookie.de/…", hint "Nur ein Link zu bookie.de geht."). Goodreads is
+  Fable and Bookie, like Goodreads, take "Link zu deinem Profil" (Fable: "fable.co/fabler/…", hint "Fable kennt keine Namen, nur den Link zu deinem Profil."; Bookie, since 1.10.1, takes a name like READO: label "Dein Name oder Link", "@deinname", hint "Dein Name bei Bookie oder der Link zu deinem Profil."; a pasted https://links.bookietheapp.de/profile/<name> becomes the bare name, an old bookie.de link stays a link). Goodreads is
   "Link zu deinem Profil" (hint "Goodreads braucht den Link, ein Name allein führt nirgends hin."): the link to her
   profile, stored as given (trimmed): http(s):// or the host first, on goodreads.com only (www./m. too), no blanks,
   ≤ 200 (`goodreadsProblem`, `public.goodreads_problem()`; a legacy name ≤ 40 stays as it was, a reado.app link is
@@ -1986,7 +1986,7 @@ meinst." · "Dein Hobby darf höchstens 40 Zeichen lang sein." · "Das ist kein 
 Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen." · "Dein Goodreads-Eintrag darf höchstens 40 Zeichen
 lang sein." · "Das ist kein Link zu Goodreads. Trag den Link zu deinem Profil dort ein." · (database only, P2 puts
 them under their fields) "Das ist kein READO-Name. Erlaubt sind Buchstaben, Ziffern, Punkt, Unterstrich und
-Bindestrich, bis zu 40 Zeichen." · "Das ist kein Link zu einem Fable-Profil. Trag den Link ein, so wie fable.co/fabler/dein-name-123456789." · "Das ist kein Link zu bookie.de. Trag den Link zu deinem Profil dort ein." · "Das ist kein TikTok-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und
+Bindestrich, bis zu 40 Zeichen." · "Das ist kein Link zu einem Fable-Profil. Trag den Link ein, so wie fable.co/fabler/dein-name-123456789." · "Das ist kein Bookie-Name. Erlaubt sind Buchstaben, Ziffern, Punkt, Unterstrich und Bindestrich, bis zu 40 Zeichen, oder der Link zu deinem Profil." · "Das ist kein TikTok-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und
 Unterstrich, 2 bis 24 Zeichen, am Ende kein Punkt." · "Dein Beruf darf höchstens 60 Zeichen lang sein." · the book rows' sentences as on Lieblingsbücher; not reachable from the screen (database only): "Wähle mindestens einen Drink.", "Bitte wähle Drinks aus der Liste.", "Jeden Drink kannst du nur einmal wählen.", "Wähle mindestens ein Hobby.",
 "Bitte wähle Hobbys aus der Liste.", "Jedes Hobby kannst du nur einmal wählen.", "Bitte wähle Deutsch, Englisch oder
 gemischt.". Completion refused → the database's sentence, e.g. "Für dein Profil fehlt noch: Geburtsdatum und
