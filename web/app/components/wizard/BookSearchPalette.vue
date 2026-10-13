@@ -222,26 +222,10 @@ onBeforeUnmount(() => {
 
 // ------------------------------------------------------------- keyboard and drag
 
-// While the query has the keyboard the palette sits `sm` above it (Libellus' paletteLift), and the
-// page holds still behind it (`pin`: iOS would pan it to the query, useKeyboardInset.ts).
-const { inset: keyboard, room } = useKeyboardViewport(() => open.value, { pin: true })
-const lift = computed(() => {
-  if (!keyboard.value || !palette.value) return 0
-  const resting = Number.parseFloat(getComputedStyle(palette.value).bottom) || 0
-  const gap = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--spacing-sm')) || 0
-  return paletteLift(keyboard.value, gap, resting)
-})
+// While the query has the keyboard the palette sits `sm` above it and the page holds still behind it, on the one
+// keyboard reading UiSheet stands on (the UI layer's usePaletteKeyboard).
 const { handlers, offset, dragging } = useSwipeDown(close)
-const paletteStyle = computed(() => ({
-  // As tall as the room between the status bar and the keyboard allows, its bottom on the keyboard;
-  // never taller than what the keyboard leaves in view (`room`), wherever the browser has panned to.
-  maxHeight:
-    room.value === null
-      ? `calc(100dvh - var(--safe-area-top) - var(--spacing-xxxl) - var(--float-bottom) - ${lift.value}px)`
-      : `min(calc(100dvh - var(--safe-area-top) - var(--spacing-xxxl) - var(--float-bottom) - ${lift.value}px), calc(${room.value}px - var(--safe-area-top) - var(--spacing-xxxl) - var(--spacing-sm)))`,
-  transform: offset.value || lift.value ? `translateY(${offset.value - lift.value}px)` : undefined,
-  transition: dragging.value ? 'none' : undefined,
-}))
+const { style: paletteStyle } = usePaletteKeyboard(() => open.value, palette, { offset, dragging })
 </script>
 
 <template>
@@ -381,7 +365,10 @@ const paletteStyle = computed(() => ({
             :aria-label="copy.books.search.dialog(index)"
             :placeholder="copy.books.search.placeholder"
             :maxlength="BOOK_TITLE_MAX"
-            enterkeyhint="done"
+            :id="`${id}-search`"
+            name="book-search"
+            inputmode="search"
+            enterkeyhint="search"
             autocomplete="off"
             autocapitalize="sentences"
             autocorrect="off"
