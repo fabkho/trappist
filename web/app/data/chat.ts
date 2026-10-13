@@ -75,14 +75,9 @@ export type Message = {
   media: MessageMedia | null
 }
 
-/**
- * The six reactions a member can put on a message (owner's decision, test round 2), in the
- * bar's order. One per member and message; the database holds the same set.
- */
-export const REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '📚'] as const
-export type ReactionEmoji = (typeof REACTIONS)[number]
-export const isReaction = (value: unknown): value is ReactionEmoji =>
-  typeof value === 'string' && (REACTIONS as readonly string[]).includes(value)
+// The six reactions (`REACTIONS`, `ReactionEmoji`, `isReaction`) live in `./reactions`, shared with the Feed.
+import { isReaction, REACTIONS, type ReactionEmoji } from './reactions'
+export { isReaction, REACTIONS, type ReactionEmoji }
 
 /** One member's reaction on one message. */
 export type Reaction = { messageId: string; accountId: string; emoji: ReactionEmoji }

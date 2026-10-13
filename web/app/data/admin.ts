@@ -255,12 +255,32 @@ export type AdminReport = {
   resolvedByName: string | null
   /** Made from a chat. The chat itself stays private. */
   fromChat: boolean
+  /** About a Feed post. */
+  fromPost: boolean
   /** Null once the reporter deleted her account. */
   reporter: ReportMember | null
   reported: ReportMember & { banned: boolean }
 }
 
+/** The Feed post a report is about: what was reported, and what it says now. */
+export type ReportedPost = {
+  /** Null once the post is deleted. */
+  id: string | null
+  /** The text when she reported it. */
+  excerpt: string | null
+  /** The text now; null once deleted. */
+  body: string | null
+  visibility: 'all' | 'friends' | null
+  createdAt: string | null
+  editedAt: string | null
+  hidden: boolean
+  pinned: boolean
+  deleted: boolean
+}
+
 export type AdminReportDetail = AdminReport & {
+  /** Set for a report about a Feed post. */
+  post: ReportedPost | null
   resolvedBy: string | null
   /** How many reports there are about her, this one included. */
   reportedReports: number
@@ -286,6 +306,11 @@ export const LOG_ACTIONS = [
   'options_reordered',
   'option_retired',
   'option_restored',
+  'post_pinned',
+  'post_unpinned',
+  'post_hidden',
+  'post_unhidden',
+  'post_deleted',
 ] as const
 export type LogAction = (typeof LOG_ACTIONS)[number]
 
@@ -551,6 +576,7 @@ type ReportRow = {
   reported_avatar_path: string | null
   reported_updated_at: string | null
   reported_banned: boolean
+  from_post?: boolean
 }
 
 type ReportDetailRow = {
@@ -559,6 +585,18 @@ type ReportDetailRow = {
   note: string | null
   created_at: string
   from_chat: boolean
+  from_post?: boolean
+  post?: {
+    id: string | null
+    excerpt: string | null
+    body: string | null
+    visibility: 'all' | 'friends' | null
+    created_at: string | null
+    edited_at: string | null
+    hidden: boolean
+    pinned: boolean
+    deleted: boolean
+  } | null
   resolved_at: string | null
   resolved_by: string | null
   resolved_by_name: string | null
@@ -632,6 +670,7 @@ export function createAdmin(client: SupabaseClient) {
     resolvedAt: r.resolved_at,
     resolvedByName: r.resolved_by_name,
     fromChat: r.from_chat,
+    fromPost: r.from_post ?? false,
     reporter: r.reporter_id
       ? { id: r.reporter_id, name: r.reporter_name, avatarUrl: url(r.reporter_avatar_path, r.reporter_updated_at) }
       : null,
@@ -964,6 +1003,20 @@ export function createAdmin(client: SupabaseClient) {
         resolvedBy: r.resolved_by,
         resolvedByName: r.resolved_by_name,
         fromChat: r.from_chat,
+        fromPost: r.from_post ?? false,
+        post: r.post
+          ? {
+              id: r.post.id,
+              excerpt: r.post.excerpt,
+              body: r.post.body,
+              visibility: r.post.visibility,
+              createdAt: r.post.created_at,
+              editedAt: r.post.edited_at,
+              hidden: r.post.hidden,
+              pinned: r.post.pinned,
+              deleted: r.post.deleted,
+            }
+          : null,
         reporter: r.reporter
           ? { id: r.reporter.id, name: r.reporter.name, avatarUrl: url(r.reporter.avatar_path, r.reporter.updated_at) }
           : null,

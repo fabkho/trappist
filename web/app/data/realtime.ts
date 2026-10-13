@@ -19,6 +19,8 @@ import { isReaction, toMessage, type Message, type MessageRow, type ReactionEmoj
  * - `message.reaction`: `accountId` put `emoji` on a message in one of her
  *   conversations (null: took hers back). Both members get it, her own
  *   included (her other devices). Never pushed.
+ * - `feed.new`: a new post she may read (not hers): `postId`, its author and `visibility`. The Feed shows a
+ *   pill „Neue Beiträge“ and reads page 1 when she taps it; nothing is inserted under her thumb.
  * - `inbox.changed`: her connection with `memberId` now reads `state` (as
  *   `createConnections().state()` would say): a new request, an accept (the
  *   conversation exists by then), a withdrawn one. Only sent when her own view
@@ -29,6 +31,7 @@ export type RealtimeEvent =
   | { type: 'message.read'; conversationId: string; readerId: string; upTo: string; readAt: string }
   | { type: 'message.reaction'; conversationId: string; messageId: string; accountId: string; emoji: ReactionEmoji | null }
   | { type: 'inbox.changed'; memberId: string; state: ConnectionState }
+  | { type: 'feed.new'; postId: string; authorId: string; visibility: 'all' | 'friends' }
 
 /**
  * - `connecting`: joining for the first time.
@@ -71,6 +74,7 @@ export const memberTopic = (memberId: string) => `member:${memberId}`
 
 type ReadPayload = { conversation_id: string; reader_id: string; up_to: string; read_at: string }
 type InboxPayload = { member_id: string; state: ConnectionState }
+type FeedNewPayload = { post_id: string; author_id: string; visibility: 'all' | 'friends' }
 type ReactionPayload = { conversation_id: string; message_id: string; account_id: string; emoji: string | null }
 
 /** A broadcast payload as a typed event; null for anything this layer does not know. */
@@ -103,6 +107,11 @@ export function toRealtimeEvent(event: string, payload: unknown): RealtimeEvent 
     case 'inbox.changed': {
       const p = payload as InboxPayload
       return { type: 'inbox.changed', memberId: p.member_id, state: p.state }
+    }
+    case 'feed.new': {
+      const p = payload as FeedNewPayload
+      if (typeof p.post_id !== 'string' || (p.visibility !== 'all' && p.visibility !== 'friends')) return null
+      return { type: 'feed.new', postId: p.post_id, authorId: p.author_id, visibility: p.visibility }
     }
     default:
       return null
