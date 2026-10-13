@@ -220,8 +220,11 @@ test.describe('Orga · Inhalte, as the host', () => {
 
     // No title field: the Volume is prefilled with the next free number.
     await expect(page.getByTestId('weekendForm.title')).toHaveCount(0)
-    await expect(page.getByTestId('weekendForm.volume')).toHaveValue(String(top + 1))
-    title = `Volume ${top + 1}`
+    // Other runs may add a weekend meanwhile, so the prefill is at least the next number after `top`.
+    await expect(page.getByTestId('weekendForm.volume')).not.toHaveValue('')
+    const prefilled = Number(await page.getByTestId('weekendForm.volume').inputValue())
+    expect(prefilled).toBeGreaterThan(top)
+    title = `Volume ${prefilled}`
 
     // Empty: every field says what is missing.
     await page.getByTestId('weekendForm.save').click()
