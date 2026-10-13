@@ -3,7 +3,8 @@ import { DrawerContent, DrawerDescription, DrawerOverlay, DrawerPortal, DrawerRo
 import { genreNames } from '~/copy/genres'
 import { member as copy } from '~/copy/member'
 import { useMemberStore } from '~/stores/member'
-import { LARGE, closesOnRelease, mediumHeight } from './detents'
+import { CLOSE_SHARE, LARGE, closesOnRelease, mediumHeight } from './detents'
+import { settle } from '#ui/utils/sheetDrag'
 
 // The profile sheet (#12, docs/DESIGN.md §5/§7; layout C): Libellus' sheet chrome
 // (`surfaceSheet`, the sheet corners, the grabber, the scrim) with drag-to-dismiss
@@ -245,6 +246,64 @@ watch(large, (isLarge) => {
   if (!isLarge) scrolled.value = false
 })
 
+// A finger in the content, the iOS way (layers/ui/composables/useSheetTouch.ts, docs/parity.md,
+// Profil-Sheet): content scrolled down scrolls under a downward drag, and at its top the same drag
+// moves the sheet to the lower detent or closes it; an upward drag at medium grows the sheet first,
+// then scrolls. A pan on the scroller is the browser's, which cancels the pointer Vaul listens to,
+// so for a touch in the content the sheet is moved here (the transform Vaul would write) and Vaul is
+// told to keep its hands off (`data-vaul-no-drag` for the length of the touch). The grabber, a mouse
+// and a pen stay Vaul's. `position` is how far the sheet stands below large.
+const largeTop = () => window.innerHeight * (1 - LARGE)
+const mediumPosition = () => window.innerHeight - mediumPx.value - largeTop()
+let touchSheet: HTMLElement | null = null
+let touchOverlay: HTMLElement | null = null
+let touchPosition = 0
+function placeSheet(position: number) {
+  if (!touchSheet) return
+  touchPosition = position
+  touchSheet.style.transition = 'none'
+  touchSheet.style.transform = `translate3d(0, ${largeTop() + position}px, 0)`
+  // The scrim thins out below medium, as Vaul's does (fade-from-index 0).
+  if (touchOverlay) {
+    const below = Math.max(0, position - mediumPosition())
+    touchOverlay.style.transition = 'none'
+    touchOverlay.style.opacity = String(1 - Math.min(1, below / Math.max(1, mediumPx.value)))
+  }
+}
+const touch = useSheetTouch({
+  start() {
+    touchSheet = grabber.value?.closest<HTMLElement>('[data-vaul-drawer]') ?? null
+    touchOverlay = document.querySelector<HTMLElement>('.member-overlay')
+    touchPosition = touchSheet ? touchSheet.getBoundingClientRect().top - largeTop() : 0
+    scroll.value?.setAttribute('data-vaul-no-drag', '')
+  },
+  position: () => touchPosition,
+  max: () => window.innerHeight,
+  move: placeSheet,
+  release(position, velocity) {
+    const sheet = touchSheet
+    if (!sheet) return
+    const target = settle(position, velocity, { mediumPosition: mediumPosition(), mediumHeight: mediumPx.value, closeShare: CLOSE_SHARE })
+    if (target === 'close') {
+      // Leaves from where the finger let go; Vaul never saw the drag, and starts afresh next time (`release` above).
+      stale = true
+      emit('update:open', false)
+      return
+    }
+    level.value = target
+    sheet.style.removeProperty('transition')
+    sheet.style.transform = `translate3d(0, ${largeTop() + (target === 'large' ? 0 : mediumPosition())}px, 0)`
+    if (touchOverlay) {
+      touchOverlay.style.removeProperty('transition')
+      touchOverlay.style.removeProperty('opacity')
+    }
+  },
+  end() {
+    if (!(large.value && scrolled.value)) scroll.value?.removeAttribute('data-vaul-no-drag')
+    touchSheet = touchOverlay = null
+  },
+})
+
 // From one member to the next while the sheet is open: the new one fades in.
 const scroll = ref<HTMLElement | null>(null)
 watch(
@@ -307,10 +366,12 @@ let lastMedium = 300
           <div
             ref="scroll"
             class="relative min-h-0 flex-1 overscroll-contain"
-            :class="large ? 'overflow-y-auto' : 'overflow-y-hidden'"
+            :class="large ? 'overflow-y-auto' : 'touch-none overflow-y-hidden'"
             :data-vaul-no-drag="large && scrolled ? '' : undefined"
+            data-sheet-scroll
             data-testid="member.scroll"
             @scroll.passive="onScroll"
+            v-on="touch.handlers"
           >
             <div :style="{ paddingBottom: `${footerHeight}px` }" data-testid="member.content">
               <!-- Her profile: the head (ProfileHead, as on Mein Profil), then the same body,

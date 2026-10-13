@@ -116,6 +116,53 @@ async function dragGrabber(page: Page, dy: number, { steps = Math.max(14, Math.r
     .toBe(true)
 }
 
+/**
+ * A finger on the sheet's content: touch events dispatched by hand (WebKit's desktop build has no
+ * `Touch` constructor, and Playwright's touchscreen only taps), starting on whatever stands at
+ * (`x`, `y`) and moving `dy` px (negative = up) in `steps` moves, `pause` ms apart. No browser pans
+ * for these, so the page stands in for it: a move that nobody `preventDefault`ed scrolls the
+ * scroller's content (`member.scroll`) by the finger's distance, which is what the browser would have done.
+ * Returns the moves the sheet took for itself (`defaultPrevented`) and how far the content
+ * scrolled.
+ */
+async function touchDrag(
+  page: Page,
+  from: { x: number; y: number },
+  dy: number,
+  { steps = 16, pause = 16, scroller: selector = '[data-testid="member.scroll"]' } = {},
+) {
+  return page.evaluate(
+    async ({ x, y, dy, steps, pause, selector }) => {
+      const target = document.elementFromPoint(x, y)!
+      const scroller = document.querySelector<HTMLElement>(selector)!
+      const before = scroller.scrollTop
+      const fire = (type: string, py: number) => {
+        const point = [{ identifier: 1, clientX: x, clientY: py, target }]
+        const event = new Event(type, { bubbles: true, cancelable: true })
+        const touches = type === 'touchend' ? [] : point
+        Object.defineProperties(event, { touches: { value: touches }, targetTouches: { value: touches }, changedTouches: { value: point } })
+        target.dispatchEvent(event)
+        return event.defaultPrevented
+      }
+      let taken = 0
+      let last = y
+      fire('touchstart', y)
+      for (let i = 1; i <= steps; i++) {
+        await new Promise((resolve) => setTimeout(resolve, pause))
+        const py = y + (dy * i) / steps
+        if (fire('touchmove', py)) taken++
+        else scroller.scrollTop -= py - last
+        last = py
+      }
+      fire('touchend', y + dy)
+      return { taken, scrolled: scroller.scrollTop - before }
+    },
+    { ...from, dy, steps, pause, selector },
+  )
+}
+
+const sheetTop = (page: Page) => page.evaluate(() => document.querySelector('[data-testid="member.sheet"]')!.getBoundingClientRect().top)
+
 const actions = (page: Page) => page.getByTestId('member.actions')
 
 /** A complete member of the test's own. */
@@ -259,6 +306,99 @@ test('a finger takes the sheet up to large, down to medium and away; the back bu
   await expect(sheet).toBeVisible()
   await page.goBack()
   await expect(page).not.toHaveURL(/mitglied/)
+  await expect(sheet).toHaveCount(0)
+})
+
+test('a finger in the content scrolls it until its top, then takes the sheet: down to medium and away, up again to grow it first', async ({ page }) => {
+  await signInAs(page, DEV)
+  const clara = await idOf('clara@trappist.local')
+  await openSheet(page, clara, 'Clara Weber')
+  const sheet = page.getByTestId('member.sheet')
+  const scroll = page.getByTestId('member.scroll')
+  const span = await detentSpan(page)
+  const at = async () => {
+    const box = (await scroll.boundingBox())!
+    return { x: box.x + box.width / 2, y: box.y + 140 }
+  }
+
+  // At medium the content is no scroller: a finger up on it grows the sheet, to large, and no further.
+  const grew = await touchDrag(page, await at(), -(span + 60))
+  expect(grew.taken).toBeGreaterThan(0)
+  await expect(sheet).toHaveAttribute('data-detent', 'large')
+  await sleep(700)
+  await expect.poll(() => scroll.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+
+  // At large, content scrolled down: a finger down scrolls it back and the sheet stays where it is.
+  await scroll.evaluate((el) => (el.scrollTop = 400))
+  const top = await sheetTop(page)
+  const scrolledBack = await touchDrag(page, await at(), 150)
+  expect(scrolledBack.taken).toBe(0)
+  expect(scrolledBack.scrolled).toBeLessThan(-100)
+  expect(await sheetTop(page)).toBeCloseTo(top, 0)
+  await expect(sheet).toHaveAttribute('data-detent', 'large')
+
+  // One gesture from there: down past the top of the content, the sheet follows the rest of the way
+  // (the content has 250 px left to scroll; the finger goes 250 + span + 40 and lets go slowly).
+  const left = await scroll.evaluate((el) => el.scrollTop)
+  expect(left).toBeGreaterThan(0)
+  const handOff = await touchDrag(page, await at(), left + span + 40, { steps: 30, pause: 30 })
+  expect(handOff.taken).toBeGreaterThan(0)
+  await expect(sheet).toHaveAttribute('data-detent', 'medium')
+  expect(await scroll.evaluate((el) => el.scrollTop)).toBe(0)
+  await sleep(700)
+
+  // Up again from medium: the sheet grows first, and what is left of the finger's way scrolls.
+  await touchDrag(page, await at(), -(span + 60))
+  await expect(sheet).toHaveAttribute('data-detent', 'large')
+  await sleep(700)
+  expect(await scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(20)
+
+  // Back at the top of the content, a long finger down lets the sheet go.
+  await scroll.evaluate((el) => (el.scrollTop = 0))
+  await touchDrag(page, await at(), 250, { steps: 5, pause: 8 })
+  await expect(page).not.toHaveURL(/mitglied/)
+  await expect(sheet).toHaveCount(0)
+})
+
+test('a finger in a text sheet scrolls it until its top, then takes the sheet away', async ({ page }) => {
+  await signInAs(page, DEV)
+  await page.goto('/profil/einstellungen')
+  await page.getByTestId('settings.whatsNew').click()
+  const sheet = page.getByTestId('whatsNew')
+  await expect(sheet).toBeVisible()
+  const body = '[data-sheet-body]'
+  const scroller = { scroller: body }
+  // A release note is short: this one is made long enough to scroll.
+  await page.evaluate((sel) => {
+    const spacer = document.createElement('div')
+    spacer.style.height = '1600px'
+    document.querySelector(sel)!.append(spacer)
+  }, body)
+  await expect
+    .poll(() => sheet.evaluate((el) => new Promise<number>((resolve) => { const top = el.getBoundingClientRect().top; setTimeout(() => resolve(el.getBoundingClientRect().top - top), 250) })))
+    .toBe(0)
+  const box = (await page.locator(body).boundingBox())!
+  const at = { x: box.x + box.width / 2, y: box.y + 160 }
+  const top = () => sheet.evaluate((el) => el.getBoundingClientRect().top)
+  const rest = await top()
+
+  // Scrolled down: a finger down scrolls it back and the sheet stays; one up scrolls on.
+  await page.evaluate((sel) => (document.querySelector(sel)!.scrollTop = 300), body)
+  const back = await touchDrag(page, at, 120, scroller)
+  expect(back.taken).toBe(0)
+  expect(back.scrolled).toBeLessThan(-100)
+  expect(await top()).toBeCloseTo(rest, 0)
+  const on = await touchDrag(page, at, -80, scroller)
+  expect(on.taken).toBe(0)
+  expect(on.scrolled).toBeGreaterThan(60)
+
+  // At the top, a short slow pull springs back, and a long one lets the sheet go.
+  await page.evaluate((sel) => (document.querySelector(sel)!.scrollTop = 0), body)
+  const pull = await touchDrag(page, at, 40, { ...scroller, steps: 20, pause: 30 })
+  expect(pull.taken).toBeGreaterThan(0)
+  await expect.poll(top).toBeCloseTo(rest, 0)
+  await expect(sheet).toBeVisible()
+  await touchDrag(page, at, 220, { ...scroller, steps: 12 })
   await expect(sheet).toHaveCount(0)
 })
 

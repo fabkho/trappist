@@ -344,6 +344,15 @@ so the last tile scrolls fully above it at `large`. The footer is no drag handle
 on the grabber, the head or the content. Coming in and leaving, footer and sheet move as one; dragged below `medium`
 towards closing, the footer goes down with the sheet (it holds `medium`'s place and no higher). On web the footer is
 inside the sheet (the dialog), moved back by the sheet's own offset with the same transition (`--sheet-shift`).
+**The finger in the content (iOS):** a drag that starts in the content scrolls it while it is not at its top and moves the
+sheet once it is: at `large` with the content at `scrollTop` 0 a downward drag takes the sheet to `medium` (or closes it,
+past the close threshold or on a flick); an upward drag at `medium` grows the sheet to `large` first and scrolls what is
+left of the finger's way; within one gesture the hand-off happens in both directions (scroll up to the top, keep pulling:
+the sheet follows). Content scrolled down is never dismissed mid-scroll. Where the sheet lets go: the nearer detent of
+where the finger's speed would carry it (`settle`, `components/member/` + `layers/ui/utils/sheetDrag.ts`), closed past
+`CLOSE_SHARE` of medium below medium or on a flick down from it. Horizontal rows keep scrolling sideways, fields and
+buttons take taps. The grabber, a mouse and a pen stay Vaul's. Every `UiSheet` does the same with one detent
+(a drag down from the content's top dismisses past 80 px or a flick of 0.5 px/ms, else springs back).
 `medium` is **the head only**: grabber, the head (face, name, "<age> · <city>", emojis, her words) above the footer — the first tile lies just
 behind the footer, not even its top edge shows. Its height is measured (grabber + head + footer, whole px rounded
 down) and set as a px detent, again whenever one of the three changes size (a resize that wraps the name, the fonts
