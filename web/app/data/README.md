@@ -492,6 +492,8 @@ overview(): Promise<Loaded<Overview>>                 // membersComplete, member
 birthdays(from, to): Promise<Loaded<Birthday[]>>      // ISO, ≤ 1 year, across a new year; soonest first
 weekends(): Promise<Loaded<AdminWeekend[]>>           // upcoming (soonest first), past (newest first), retired
 saveWeekend({ id?, title, startsOn, endsOn, location, isActive }): Promise<Loaded<string>>  // → id
+weekendDeleteImpact(id): Promise<Loaded<{ volume, inviteCodes, members, isActive }>>  // what a delete takes
+deleteWeekend(id): Promise<Done>      // retired weekends only; codes + links go, the Volume is free again
 weekendAttendees(weekendId): Promise<Loaded<Attendee[]>>
 invites(): Promise<Loaded<Invite[]>>                  // active first; state active | used_up | expired | revoked
 invite(id): Promise<Loaded<InviteDetail>>             // + joined: [{ memberId, name, email, joinedAt, … }],

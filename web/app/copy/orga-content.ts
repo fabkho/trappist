@@ -87,6 +87,15 @@ export const orgaContent = {
     restore: 'Wieder aktivieren',
     restored: 'Das Wochenende ist wieder aktiv.',
     retiredBadge: 'beendet',
+    delete: 'Wochenende löschen',
+    deleteHint: 'Nur ein beendetes Wochenende. Seine Nummer wird dabei wieder frei.',
+    deleteTitle: (title: string) => `„${title}“ löschen?`,
+    /** From the database: its codes and the members who have it. */
+    deleteText: (title: string, codes: number, members: number) =>
+      `${title} wird endgültig gelöscht, mit ${codes === 1 ? '1 Einladungscode' : `${codes} Einladungscodes`}. ` +
+      `${members === 1 ? '1 Mitglied verliert' : `${members} Mitglieder verlieren`} es aus ihren Volumes. ` +
+      'Das lässt sich nicht rückgängig machen.',
+    deleteConfirm: 'Endgültig löschen',
     unavailable: 'Dieses Wochenende gibt es nicht mehr.',
   },
 

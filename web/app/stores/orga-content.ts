@@ -8,6 +8,7 @@ import {
   type InviteDetail,
   type MyRole,
   type NewInvite,
+  type WeekendDeleteImpact,
   type WeekendInput,
 } from '~/data/admin'
 import { createChat } from '~/data/chat'
@@ -186,6 +187,26 @@ export const useOrgaContentStore = defineStore('orgaContent', () => {
     return null
   }
 
+  /** "Wochenende löschen": what goes with it (read from the database for the question). */
+  async function weekendDeleteImpact(id: string): Promise<Loaded<WeekendDeleteImpact>> {
+    const repo = api()
+    if (!repo) return failed(NO_BACKEND)
+    return repo.admin.weekendDeleteImpact(id)
+  }
+
+  /** Deletes a retired weekend for good; on success it is out of the list. Resolves to the sentence on refusal. */
+  async function deleteWeekend(id: string): Promise<string | null> {
+    const repo = api()
+    if (!repo) return NO_BACKEND
+    const result = await repo.admin.deleteWeekend(id)
+    if (result.error !== null) return result.error
+    weekends.value = weekends.value.filter((w) => w.id !== id)
+    const { [id]: _gone, ...rest } = attendees.value
+    attendees.value = rest
+    await loadWeekends()
+    return null
+  }
+
   // --------------------------------------------------------------- invites
 
   const invites = ref<Invite[]>([])
@@ -271,6 +292,8 @@ export const useOrgaContentStore = defineStore('orgaContent', () => {
     loadAttendees,
     saveWeekend,
     setWeekendActive,
+    weekendDeleteImpact,
+    deleteWeekend,
     invites,
     invitesStatus,
     invitesError,
