@@ -124,13 +124,12 @@ export async function dropTopBooks(email: string): Promise<void> {
 
 /** An active weekend with a title the flow can find among the seed's, and the Volume number it got. */
 export async function createNamedWeekend(): Promise<{ id: string; title: string; volume: number }> {
-  const title = `${TEST_WEEKEND_PREFIX} Lesewochenende ${randomUUID().slice(0, 6)}`
-  const [row] = await sql<{ id: string; volume: number }>(
+  const [row] = await sql<{ id: string; volume: number; title: string }>(
     `insert into public.weekends (title, starts_on, ends_on, location, is_active)
-     values ($1, '2026-05-01', '2026-05-03', 'Eifel', true) returning id, volume`,
-    [title],
+     values ('', '2026-05-01', '2026-05-03', $1, true) returning id, volume, title`,
+    [`${TEST_WEEKEND_PREFIX} Eifel ${randomUUID().slice(0, 6)}`],
   )
-  return { id: row!.id, title, volume: row!.volume }
+  return { id: row!.id, title: row!.title, volume: row!.volume }
 }
 
 // -------------------------------------------------------------- city search

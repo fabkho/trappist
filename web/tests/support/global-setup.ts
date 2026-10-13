@@ -68,8 +68,8 @@ async function sweep() {
   await sql(`delete from public.profile_options where id in (${options})`, [`${TEST_OPTION_PREFIX}%`])
   await sql(
     `delete from public.weekends
-      where title like $1
-         or (title like 'Vitest[%' and created_at < now() - interval '${STALE_AFTER}')`,
+      where location like $1
+         or (location like 'Vitest[%' and created_at < now() - interval '${STALE_AFTER}')`,
     [`${TEST_WEEKEND_PREFIX} %`],
   )
 }

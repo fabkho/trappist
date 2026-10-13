@@ -120,7 +120,8 @@ test.describe('Orga · Inhalte, as the host', () => {
     // The Protokoll lines about this run's weekends and codes (the seed's stay as they are).
     await sql(
       `delete from public.admin_log
-        where actor_id = $1 and (target_label like $2 or target_label like $3)`,
+        where actor_id = $1
+          and (target_id in (select id from public.weekends where location like $2) or target_label like $3)`,
       [ninaId, `${TEST_WEEKEND_PREFIX} %`, `${CODE_PREFIX}%`],
     )
   })
@@ -208,22 +209,27 @@ test.describe('Orga · Inhalte, as the host', () => {
   })
 
   test('Wochenenden: create (end before start refused), edit, retire with the question, restore', async ({ page }) => {
-    const title = `${TEST_WEEKEND_PREFIX} Wald ${randomUUID().slice(0, 6)}`
+    const place = `${TEST_WEEKEND_PREFIX} Wald ${randomUUID().slice(0, 6)}`
+    const [{ top }] = await sql<{ top: number }>('select coalesce(max(volume), 0)::int as top from public.weekends')
+    let title = ''
     await page.goto('/orga/wochenenden')
     await expect(page.getByTestId('weekends.screen')).toHaveAttribute('data-status', 'ready')
     await expect(page.getByTestId('weekends.group.upcoming')).toBeVisible()
     await page.getByTestId('weekends.add').click()
     await expect(page).toHaveURL(/\/orga\/wochenenden\/neu$/)
 
+    // No title field: the Volume is prefilled with the next free number.
+    await expect(page.getByTestId('weekendForm.title')).toHaveCount(0)
+    await expect(page.getByTestId('weekendForm.volume')).toHaveValue(String(top + 1))
+    title = `Volume ${top + 1}`
+
     // Empty: every field says what is missing.
     await page.getByTestId('weekendForm.save').click()
-    await expect(page.getByTestId('weekendForm.titleError')).toHaveText('Bitte gib einen Titel ein.')
     await expect(page.getByTestId('weekendForm.locationError')).toHaveText('Bitte gib einen Ort ein.')
 
-    await page.getByTestId('weekendForm.title').fill(title)
     await page.getByTestId('weekendForm.start').fill('2027-06-14')
     await page.getByTestId('weekendForm.end').fill('2027-06-12')
-    await page.getByTestId('weekendForm.location').fill('Schwarzwald')
+    await page.getByTestId('weekendForm.location').fill(place)
     await page.getByTestId('weekendForm.save').click()
     await expect(page.getByTestId('weekendForm.endError')).toHaveText('Das Wochenende kann nicht vor seinem Beginn enden.')
     await page.getByTestId('weekendForm.end').fill('2027-06-16')
@@ -235,11 +241,11 @@ test.describe('Orga · Inhalte, as the host', () => {
     await expect(page.getByTestId('weekend.attendeesEmpty')).toBeVisible()
 
     // Edit: the place.
-    await page.getByTestId('weekendForm.location').fill('Schwarzwald, Baden-Württemberg')
+    await page.getByTestId('weekendForm.location').fill(`${place}, Baden-Württemberg`)
     await page.getByTestId('weekendForm.save').click()
     await expect(page.getByTestId('weekendForm.saved')).toHaveText('Gespeichert.')
     const [stored] = await sql<{ location: string; is_active: boolean }>('select location, is_active from public.weekends where id = $1', [id])
-    expect(stored).toEqual({ location: 'Schwarzwald, Baden-Württemberg', is_active: true })
+    expect(stored).toEqual({ location: `${place}, Baden-Württemberg`, is_active: true })
 
     // Retire: a question first; cancel keeps it.
     await page.getByTestId('weekend.retire').click()
@@ -268,7 +274,7 @@ test.describe('Orga · Inhalte, as the host', () => {
     await expect(page.getByTestId('weekend.screen')).toHaveAttribute('data-active', 'true')
     await page.getByTestId('shell.back').click()
     const row = page.getByTestId('weekends.group.upcoming').locator(`[data-testid="weekends.row"][data-weekend-id="${id}"]`)
-    await expect(row).toContainText('14.–16. Juni 2027 · Schwarzwald, Baden-Württemberg')
+    await expect(row).toContainText(`14.–16. Juni 2027 · ${place}, Baden-Württemberg`)
     await expect(row.getByTestId('weekends.rowCount')).toHaveText('0')
   })
 

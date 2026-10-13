@@ -999,7 +999,7 @@ Flow: `web/e2e/safety.spec.ts` ("Freigeben" asks first); a refused one: `web/tes
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Volumes (every weekend is a numbered Volume; owner's round r5)
-Members know a weekend by its **number** — „Volume 3“ — and never by its title, which stays with the Orga. `weekends.volume`
+Members know a weekend by its **number** — „Volume 3“ — and a weekend has no title at all (owner, 2026-10-13: always „Volume 1“, „Volume 2“ …). `weekends.volume`
 is filled once by `starts_on` (the earliest is Volume 1, ties by `created_at`), unique, not null, 1 or more; a new weekend
 takes the highest number + 1 (a `BEFORE INSERT` trigger) unless the Orga gives one in the form; the Orga can change it
 (refused with a sentence when another weekend has it). Where members meet it: the facts row „Volumes“ on Mein Profil and the
@@ -1008,8 +1008,11 @@ member sheet („Volume 1 · Volume 3“, ascending; host: „Bei allen Volumes 
 („Volume 3“, group label „Nach Volume filtern“), the redeem confirmation („Volume 3“ gehört jetzt zu deinem Profil.), the
 invitation copy („Warst du noch bei einem anderen Volume? …“) and „Was euch verbindet“ („Ihr wart beide bei Volume 1 und
 Volume 3“: the reason `weekend` carries `volumes`, no longer `titles`). The Orga's screens keep „Wochenenden“ and show
-„Vol. 3 · <Titel>“ (weekend list, member page rows and choice, the invite form's weekend select). All of it through
-`app/copy/volumes.ts` (`volumeLabel`, `volumesLine`, `volumeWhen`, `volumeShort`, `volumeTitle`). Left as they are on
+„Volume 3“ as well (weekend list, member page rows and choice, the invite form's weekend select). All of it through
+`app/copy/volumes.ts` (`volumeLabel`, `volumesLine`, `volumeWhen`). `weekends.title` stays a column but is derived by
+the `weekends_volume_next` trigger (`'Volume ' || volume`, also on every change of the number; migration
+`20270320120000`), so every function that returns it reads „Volume N“; `admin_save_weekend` has no title parameter any
+more. The seed names the weekends by `seed_weekend_names` (name → volume). Left as they are on
 purpose: the legal texts (the Bücher-Wochenenden are what Bookretreats holds; Datenschutz now says „Volumes“ where it lists
 her data), the Protokoll's lines (Orga), the Orga's invite rows and overview card (their RPCs carry titles only), and
 `export_my_data` (her own file: the title stays, `volume` is added).
@@ -1447,7 +1450,7 @@ profile — her face (`xl`; greyed when banned), her name in the serif (an addre
   under it), Geburtstag (full date or "fehlt"), Rolle ("Mitglied", "Orga", "Orga · Gastgeberin"), Meldungen über sie
   ("keine", "2", "2, 1 offen"; with reports → `/orga/meldungen?mitglied=<id>`, with the chevron); caption "Geburtstag
   und E-Mail sieht nur die Orga."
-- "Wochenenden" (count): her weekends, newest first, a row group, each a row (calendar mark, "Vol. <n> · <title>", "1.–3. Mai 2026" in
+- "Wochenenden" (count): her weekends, newest first, a row group, each a row (calendar mark, "Volume <n>", "1.–3. Mai 2026" in
   mono, "· beendet" for a retired one) with "Entfernen" (a text button in `error`, trailing; aria-label „<Titel>“
   entfernen) → `admin.removeMemberWeekend` (waits; the row dims meanwhile; her last one may go, a weekend is not
   required) → the page is read again. None: "Noch bei keinem Wochenende" (muted). "+ Wochenende hinzufügen" (the last
@@ -2222,16 +2225,16 @@ sorts them, each with its count; each row: calendar mark in `inkFaint` (crossed 
 "14.–16. Juni 2026 · Schwarzwald" in mono `inkFaint` under it, the attendee count in mono at the end, ghost chevron →
 `/orga/wochenenden/<id>`; past and ended rows are set in `inkMuted`. Loading: three row-high placeholders in the skeleton wave.
 Form (new and edit; the new one has the back button → the list and the large title "Neues Wochenende"): the layer's
-`UiField` for Titel, Ort and **Volume** (`weekendForm.volume`, `inputmode=numeric`; empty on a new weekend = the next free number, with the hint "Leer lassen: Das Wochenende bekommt die nächste freie Nummer."; on a stored one its number, hint "So kennen die Mitglieder dieses Wochenende. Jede Nummer gibt es nur einmal."; refusals under the field, `weekendForm.volumeError`: "Bitte gib eine ganze Zahl ab 1 ein." (device) · "Diese Volume-Nummer hat schon ein anderes Wochenende. Bitte wähle eine andere." (`admin_weekend_volume_taken`) · "Die Volume-Nummer muss 1 oder größer sein."); Beginn and Ende side by side as the platform's date inputs flattened into fields (the whole
+`UiField` for **Volume** (first; `weekendForm.volume`, `inputmode=numeric`; there is **no title input**; prefilled on a new weekend with the next free number = max + 1, hint "Die nächste freie Nummer ist schon eingetragen. Jede Nummer gibt es nur einmal."; on a stored one its number, hint "So heißt dieses Wochenende überall: „Volume 3“. Jede Nummer gibt es nur einmal."; empty: "Bitte gib die Volume-Nummer ein."; refusals under the field, `weekendForm.volumeError`: "Bitte gib eine ganze Zahl ab 1 ein." (device) · "Diese Volume-Nummer hat schon ein anderes Wochenende. Bitte wähle eine andere." (`admin_weekend_volume_taken`) · "Die Volume-Nummer muss 1 oder größer sein."); Beginn and Ende side by side as the platform's date inputs flattened into fields (the whole
 field opens the picker), in mono, an empty one `inkFaint` (the platform still writes a date into it; Ende's `min` is
 Beginn); a new one also "Aktiv" as a switch row (`UiSwitchRow`, on) with "Aktiv heißt: Du kannst Codes dafür erstellen
 und Mitglieder dazu eintragen. Beendet heißt: Wer es schon hat, behält es, aber niemand kommt mehr dazu." under it.
 One ink pill at the foot, full width: "Wochenende anlegen" (new) → `admin.saveWeekend` → the new weekend replaces the form
-(`replace`); on a stored weekend "Speichern" only shows once something differs from it (title or place trimmed, the
+(`replace`); on a stored weekend "Speichern" only shows once something differs from it (place trimmed, the
 dates, the Volume) → "Gespeichert." under the button.
-Edge cases (exact copy, under the field): empty title "Bitte gib einen Titel ein." · empty place "Bitte gib einen Ort
+Edge cases (exact copy, under the field): empty place "Bitte gib einen Ort
 ein." · no start "Bitte wähle den Beginn." · no end "Bitte wähle das Ende." · end before start "Das Wochenende kann
-nicht vor seinem Beginn enden." · 2–80 characters "Der Titel braucht 2 bis 80 Zeichen." / "Der Ort braucht 2 bis 80
+nicht vor seinem Beginn enden." · 2–80 characters "Der Ort braucht 2 bis 80
 Zeichen." (checked on the device, the database's sentences; the database's refusal lands under the same field) ·
 gone "Dieses Wochenende gibt es nicht mehr."
 One weekend (frame: the bar's short title "Wochenende", the back button → the list; no large title): over the form the
@@ -2251,8 +2254,8 @@ eingetragen." under it) → "Das Wochenende ist wieder aktiv."
 IDs: `shell.back`, `shell.title` (the frame; the weekend's bar title has no `shell.title`); `weekends.screen`,
 `weekends.loading`, `weekends.loadError`, `weekends.retry`, `weekends.group.upcoming|past|retired`, `weekends.row`
 (`data-weekend-id`, `data-state`),
-`weekends.rowCount`, `weekends.add`, `weekendNew.screen`, `weekendForm`, `weekendForm.title|start|end|location|active`,
-`weekendForm.titleError|startError|endError|locationError`, `weekendForm.error`, `weekendForm.save`,
+`weekends.rowCount`, `weekends.add`, `weekendNew.screen`, `weekendForm`, `weekendForm.volume|start|end|location|active`,
+`weekendForm.volumeError|startError|endError|locationError`, `weekendForm.error`, `weekendForm.save`,
 `weekendForm.saved`, `weekend.screen` (`data-active`), `weekend.loading`, `weekend.loadError`, `weekend.retry`,
 `weekend.summary`, `weekend.retiredBadge`,
 `weekend.inviteGroup`, `weekend.invite`, `weekend.attendees`, `weekend.attendee` (`data-member-id`),
@@ -2276,8 +2279,7 @@ usage: a 2px line (`ContentUsage`: the used part in `accent` while the code live
 3 von 20 Anmeldungen genutzt". Loading: three row-high placeholders in the skeleton wave.
 Neuer Code (frame: the back button → the list, the large title "Neuer Code", under it "Wer den Code hat, kommt in den
 Kreis." in `inkMuted`): the layer's `UiField` for Bezeichnung (optional) and Code (optional, upper-cased, in mono
-letter-spaced, placeholder "Wird erzeugt", hint "Leer lassen: Wir machen einen lesbaren Code aus Wochenende oder
-Bezeichnung, z. B. STILLE26.") · Wie oft nutzbar (the label, and at the end a stepper: round − and + buttons around
+letter-spaced, placeholder = the Volume code of the chosen weekend (`VOLUME3`), hint "Leer lassen: Der Code ist die Volume des Wochenendes, z. B. VOLUME3 (VOLUME3-2, wenn es ihn schon gibt). Du kannst ihn überschreiben.") · Wie oft nutzbar (the label, and at the end a stepper: round − and + buttons around
 the number, which stays a real input; 1 to 1000, default 20) · Gültig bis (optional date, a flattened native date input
 in mono, faint when empty, from tomorrow; the end of that day in Germany; hint "Optional. Leer: ohne Ablauf.") ·
 Wochenende: a row in a row group (calendar mark, the label, the select at the end) with the active weekends (upcoming
@@ -2346,7 +2348,7 @@ Deviations from the prototype (`fabkho/proto-orga`), on purpose:
 - "Ausgeblendet" is "Beendet", and ending a weekend is its own action with a question, not the edit form's switch
   (a new weekend still picks "Aktiv").
 - The QR link is `/sign-in?code=…` (the data layer's `inviteLink`), not `/?code=…`; no "Neu würfeln" (the database
-  makes the readable code when the field is left empty).
+  makes the code when the field is left empty: `VOLUME<n>` of the weekend, `VOLUME<n>-2` when taken; the validator is unchanged: 4–32 of A–Z, 0–9, `-`).
 - "Neuer Code" is a pushed page, not a sheet, so the flow has an address and a back chevron.
 
 ## Leftovers for polish

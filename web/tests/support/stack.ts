@@ -147,7 +147,7 @@ export async function createInviteCode({
   return code
 }
 
-/** What the global setup sweeps up: every weekend a run creates is titled so. */
+/** What the global setup sweeps up: every weekend a run creates carries this in its location (a title is derived: „Volume N“). */
 export const TEST_WEEKEND_PREFIX = `Vitest[${TEST_DOMAIN}]`
 
 /**
@@ -166,8 +166,8 @@ export const TEST_INVITE_LABEL = `vitest ${TEST_DOMAIN}`
 export async function createWeekend({ active = true }: { active?: boolean } = {}): Promise<string> {
   const rows = await sql<{ id: string }>(
     `insert into public.weekends (title, starts_on, ends_on, location, is_active)
-     values ($1, '2026-05-01', '2026-05-03', 'Eifel', $2) returning id`,
-    [`${TEST_WEEKEND_PREFIX} ${randomUUID().slice(0, 8)}`, active],
+     values ('', '2026-05-01', '2026-05-03', $1, $2) returning id`,
+    [`${TEST_WEEKEND_PREFIX} Eifel ${randomUUID().slice(0, 8)}`, active],
   )
   return rows[0].id
 }

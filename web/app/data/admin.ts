@@ -73,7 +73,6 @@ export type AdminWeekend = {
 /** A weekend to save: without `id` a new one. Dates ISO. */
 export type WeekendInput = {
   id?: string | null
-  title: string
   startsOn: string
   endsOn: string
   location: string
@@ -130,9 +129,8 @@ export type InviteJoined = {
 export type InviteDetail = Invite & { joined: InviteJoined[]; redeemed: InviteJoined[] }
 
 /**
- * A new code. Without `code` the database makes a readable one from the
- * weekend's title or the label and the year (`STILLE26`, `STILLE26-2` when
- * taken). `expiresAt` an ISO timestamp in the future, or null.
+ * A new code. Without `code` a weekend's code is its Volume (`VOLUME3`,
+ * `VOLUME3-2` when taken), else a readable one from the label and the year. `expiresAt` an ISO timestamp in the future, or null.
  */
 export type NewInvite = {
   label?: string | null
@@ -311,7 +309,6 @@ const RULES: Array<{ match: string; sentence: string }> = [
   { match: 'admin_only', sentence: 'Das kann nur die Orga.' },
   { match: 'admin_range_invalid', sentence: 'Bitte wähle einen Zeitraum von höchstens einem Jahr.' },
   { match: 'admin_filter_invalid', sentence: 'Diese Auswahl gibt es nicht.' },
-  { match: 'admin_weekend_title_invalid', sentence: 'Der Titel braucht 2 bis 80 Zeichen.' },
   { match: 'admin_weekend_location_invalid', sentence: 'Der Ort braucht 2 bis 80 Zeichen.' },
   { match: 'admin_weekend_dates_invalid', sentence: 'Das Wochenende kann nicht vor seinem Beginn enden.' },
   { match: 'admin_weekend_volume_invalid', sentence: 'Die Volume-Nummer muss 1 oder größer sein.' },
@@ -691,7 +688,6 @@ export function createAdmin(client: SupabaseClient) {
     saveWeekend(w: WeekendInput): Promise<Loaded<string>> {
       return call<string>('admin_save_weekend', {
         p_id: w.id ?? null,
-        p_title: w.title,
         p_starts_on: w.startsOn,
         p_ends_on: w.endsOn,
         p_location: w.location,
