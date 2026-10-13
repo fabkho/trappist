@@ -13,6 +13,7 @@ import {
   type ProfileField,
 } from './profile'
 import type { MoreValues, ScreenRow } from './draft'
+import { parseSubCount, PET_NONE } from './more'
 import {
   goodreadsProblem,
   JOB_MAX,
@@ -127,6 +128,12 @@ export function checkMore(v: MoreValues): Problems {
     if (!own) problems.hobbyOther = sentence('profiles_hobby_other_required')
     else if (own.length > OTHER_MAX) problems.hobbyOther = sentence('profiles_hobby_other_len')
   }
+  const formats = v.readingFormats ?? []
+  const pets = v.pets ?? []
+  if (new Set(formats).size !== formats.length) problems.readingFormats = sentence('profiles_reading_formats_valid')
+  if (new Set(pets).size !== pets.length) problems.pets = sentence('profiles_pets_valid')
+  else if (pets.includes(PET_NONE) && pets.length > 1) problems.pets = sentence('profiles_pets_none_alone')
+  if (parseSubCount(v.subCount).problem) problems.subCount = sentence('profiles_sub_count_range')
   if (normaliseInstagram(v.instagram) === null) problems.instagram = sentence('instagram_invalid')
   const goodreads = goodreadsProblem(v.goodreads)
   if (goodreads) problems.goodreads = sentence(goodreads)

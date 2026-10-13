@@ -229,6 +229,10 @@ describe('Mehr über dich on the sheet', () => {
       emojis: ['🌊'],
       hobbies: ['schwimmen'],
       hobbyOther: null,
+      readingFormats: ['ebook'],
+      pets: ['none'],
+      subRange: '100_200',
+      subCount: 120,
       instagram: '@berit.liest',
       goodreads: 'Berit B.',
       reado: 'berit_liest',
@@ -251,6 +255,10 @@ describe('Mehr über dich on the sheet', () => {
       subBooks: [{ title: 'Ulysses', author: 'James Joyce' }],
       readingLanguage: 'de',
       emojis: ['🌊'],
+      readingFormats: ['ebook'],
+      pets: ['none'],
+      subRange: '100_200',
+      subCount: 120,
     })
   })
 

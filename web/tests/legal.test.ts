@@ -62,7 +62,9 @@ describe('the legal documents', () => {
       // The book search: both catalogues, and that only the typed words reach them.
       'Apple Inc.', 'Open Library', 'Internet Archive', 'nur die Wörter, die du in das Titelfeld tippst',
       // Covers and posters kept with the book: copied by our server, from where, and that nobody else's phone asks.
-      'Titelbilder und Plakate', 'Wikimedia Foundation', 'in unseren Speicher bei Supabase']) {
+      'Titelbilder und Plakate', 'Wikimedia Foundation', 'in unseren Speicher bei Supabase',
+      // Optional „Mehr über dich“ fields (round 8).
+      'dein Lese-Format', 'die Höhe deines SuBs', 'deine Haustiere']) {
       expect(text).toContain(name)
     }
   })

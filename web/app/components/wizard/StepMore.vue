@@ -16,12 +16,15 @@ import { useOptionsStore } from '~/stores/options'
 import { useWizardStore } from '~/stores/wizard'
 import PlatformField from '../profile-edit/PlatformField.vue'
 import BookRowsInput from './BookRowsInput.vue'
+import FieldPets from './FieldPets.vue'
+import FieldReadingFormat from './FieldReadingFormat.vue'
+import FieldSubSize from './FieldSubSize.vue'
 import ScreenRowsInput from './ScreenRowsInput.vue'
 import type { StepHandle, WizardMode } from '~/composables/useWizardStep'
 
 /**
  * Step 7, "Mehr über dich" (SPEC.md §4.2, optional, the last step): Top 3
- * Serien & Filme, SuB-Leichen, Lesesprache, Drink der Wahl, Lieblings-Emojis,
+ * Serien & Filme, SuB-Leichen, SuB-Höhe, Lesesprache, Lese-Format, Drink der Wahl, Lieblings-Emojis,
  * Hobbys, and the six Externe Links (Goodreads, READO, Fable, Bookie, Instagram, TikTok), which only
  * connected members see; an empty one offers the names she gave on another platform as chips.
  * Every field may stay empty; "Überspringen" leaves it all as it is. Leaving
@@ -128,6 +131,9 @@ defineExpose<StepHandle>({ save })
       />
     </section>
 
+    <!-- SuB-Höhe: one range and, if she likes, the exact number -->
+    <FieldSubSize v-model:range="form.subRange" v-model:count="form.subCount" :error="errors.subCount" @change="delete errors.subCount" />
+
     <!-- Lesesprache: exactly one, or none (a second tap lets it go) -->
     <section class="flex flex-col gap-ms">
       <h2 id="wizard-more-language" class="eyebrow">{{ copy.readingLanguage }}</h2>
@@ -144,6 +150,9 @@ defineExpose<StepHandle>({ save })
         </UiPill>
       </div>
     </section>
+
+    <!-- Lese-Format: any of three -->
+    <FieldReadingFormat v-model="form.readingFormats" :error="errors.readingFormats" @change="delete errors.readingFormats" />
 
     <!-- Drink der Wahl -->
     <section class="flex flex-col gap-ms">
@@ -233,6 +242,9 @@ defineExpose<StepHandle>({ save })
         data-testid="wizardMore.hobbyOther"
       />
     </section>
+
+    <!-- Haustiere: emoji chips and „Keine“ -->
+    <FieldPets v-model="form.pets" :error="errors.pets" @change="delete errors.pets" />
 
     <!-- Externe Links: only connected members see them -->
     <section class="flex flex-col gap-lg" aria-labelledby="wizard-more-online">

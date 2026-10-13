@@ -17,12 +17,15 @@ export const EDIT_ROWS = [
   'weekends',
   'invite',
   'genres',
+  'format',
   'top',
   'hate',
   'sub',
+  'subsize',
   'screens',
   'drinks',
   'hobbies',
+  'pets',
   'emojis',
   ...PLATFORMS,
 ] as const
@@ -51,12 +54,15 @@ const GROUP_OF: Record<AnyRow, EditGroup> = {
   invite: 'read',
   genres: 'read',
   language: 'read',
+  format: 'read',
   top: 'books',
   hate: 'books',
   sub: 'books',
+  subsize: 'books',
   screens: 'more',
   drinks: 'more',
   hobbies: 'more',
+  pets: 'more',
   emojis: 'more',
   goodreads: 'links',
   reado: 'links',
@@ -94,6 +100,13 @@ export function rowOfRefusal(step: PassableStep, field: ProfileField | null): An
           return 'sub'
         case 'readingLanguage':
           return 'language'
+        case 'readingFormats':
+          return 'format'
+        case 'pets':
+          return 'pets'
+        case 'subRange':
+        case 'subCount':
+          return 'subsize'
         case 'drinks':
         case 'drinkOther':
           return 'drinks'

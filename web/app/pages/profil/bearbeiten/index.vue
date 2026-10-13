@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { genreNames } from '~/copy/genres'
-import { drinkNames, hobbyNames } from '~/copy/more'
+import { drinkNames, hobbyNames, PET_LABELS, readingFormatNames, subSizeShort } from '~/copy/more'
 import { profileEditCopy as copy } from '~/copy/profileEdit'
 import { wizardCopy } from '~/copy/wizard'
 import { checkAbout } from '~/data/checks'
-import { goodreadsLink, PLATFORMS, READING_LANGUAGES, type Platform, type ReadingLanguage } from '~/data/more'
+import { goodreadsLink, PET_NONE, PLATFORMS, READING_LANGUAGES, type Platform, type ReadingLanguage } from '~/data/more'
 import {
   EDIT_GROUPS,
   groupOf,
@@ -100,6 +100,12 @@ const genres = computed(() => genreNames(me.value?.genres ?? [], me.value?.genre
 const drinks = computed(() => (me.value ? drinkNames(me.value.more).join(', ') : ''))
 const hobbies = computed(() => (me.value ? hobbyNames(me.value.more).join(', ') : ''))
 const emojis = computed(() => (me.value?.more.emojis ?? []).join(''))
+const formats = computed(() => readingFormatNames(me.value?.more.readingFormats ?? []).join(', '))
+const subSize = computed(() => (me.value ? subSizeShort(me.value.more) : ''))
+/** Her animals as emojis, „Keine“ in words. */
+const pets = computed(() =>
+  (me.value?.more.pets ?? []).map((pet) => (pet === PET_NONE ? PET_LABELS.none.name : PET_LABELS[pet].emoji)).join(' '),
+)
 
 /** How many covers a row shows at its end; the number says the rest. */
 const COVERS_SHOWN = 3
@@ -271,6 +277,9 @@ function back() {
               </UiSegmented>
             </template>
           </UiRow>
+          <UiRow as="button" icon="ebook" :label="copy.rows.format" chevron data-testid="profileEdit.format" @click="openRow('format')">
+            <span class="truncate" :class="formats ? 'text-ink-muted' : 'text-ink-faint'">{{ formats || empty }}</span>
+          </UiRow>
         </EditGroupSection>
 
         <!-- Bücher -->
@@ -300,6 +309,9 @@ function back() {
               {{ shelves[list].length || empty }}
             </span>
           </UiRow>
+          <UiRow as="button" icon="stack" :label="copy.rows.subsize" chevron data-testid="profileEdit.subsize" @click="openRow('subsize')">
+            <span class="truncate" :class="subSize ? 'figures text-ink-muted' : 'text-ink-faint'">{{ subSize || empty }}</span>
+          </UiRow>
         </EditGroupSection>
 
         <!-- Mehr über dich -->
@@ -323,6 +335,9 @@ function back() {
           </UiRow>
           <UiRow as="button" icon="sun" :label="copy.rows.hobbies" chevron data-testid="profileEdit.hobbies" @click="openRow('hobbies')">
             <span class="truncate" :class="hobbies ? 'text-ink-muted' : 'text-ink-faint'">{{ hobbies || empty }}</span>
+          </UiRow>
+          <UiRow as="button" icon="paw" :label="copy.rows.pets" chevron data-testid="profileEdit.pets" @click="openRow('pets')">
+            <span class="truncate" :class="pets ? 'text-ink-muted' : 'text-ink-faint'">{{ pets || empty }}</span>
           </UiRow>
           <UiRow as="button" icon="heart" :label="copy.rows.emojis" chevron data-testid="profileEdit.emojis" @click="openRow('emojis')">
             <span v-if="emojis" class="text-callout">{{ emojis }}</span>

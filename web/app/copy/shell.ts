@@ -88,6 +88,10 @@ export const shell = {
       drinks: 'Trinkt',
       hobbies: 'Hobbys',
       weekends: 'Volumes',
+      /** Lese-Format, SuB-Höhe, Haustiere (test round 8). */
+      format: 'Format',
+      sub: 'Sub',
+      pets: 'Haustiere',
       /** The section of her links: one row per platform, each a link out. */
       online: 'Online',
       /** A Goodreads link reads like this (her name there is not part of the link). */

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { shell } from '~/copy/shell'
 import { volumesLine } from '~/copy/volumes'
-import { drinkNames, hobbyNames, moreCopy } from '~/copy/more'
+import { drinkNames, hobbyNames, moreCopy, petNames, readingFormatNames, subSizeLine } from '~/copy/more'
 import type { Reason } from '~/data/matching'
 import PlatformMark from '~/components/profile-edit/PlatformMark.vue'
 import { goodreadsLink, PLATFORMS, platformUrl, SCREENS_MAX, type Handles, type MoreAboutMe } from '~/data/more'
@@ -67,6 +67,9 @@ const sub = computed(() => props.more?.subBooks ?? [])
 const screens = computed(() => props.more?.screens ?? [])
 const hobbies = computed(() => (props.more ? hobbyNames(props.more) : []))
 const drinks = computed(() => (props.more ? drinkNames(props.more) : []))
+const formats = computed(() => (props.more ? readingFormatNames(props.more.readingFormats) : []))
+const pets = computed(() => (props.more ? petNames(props.more.pets) : []))
+const subLine = computed(() => (props.more ? subSizeLine(props.more) : ''))
 const language = computed(() => (props.more?.readingLanguage ? facts.readsIn(props.more.readingLanguage) : null))
 const emojis = computed(() => (props.withHead ? [] : (props.more?.emojis ?? [])))
 /**
@@ -95,8 +98,11 @@ const hasFacts = computed(
   () =>
     props.genres.length > 0 ||
     !!language.value ||
+    formats.value.length > 0 ||
+    !!subLine.value ||
     drinks.value.length > 0 ||
     hobbies.value.length > 0 ||
+    pets.value.length > 0 ||
     weekendsShown.value,
 )
 /** Mein Profil's „+“ after her SuB-Leichen while there is room (an empty pile is just that place). */
@@ -129,6 +135,18 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
             </template>
           </dd>
         </template>
+        <template v-if="formats.length">
+          <dt class="eyebrow">{{ facts.format }}</dt>
+          <dd class="text-subhead text-ink" data-testid="profile.formats">
+            <template v-for="(name, index) in formats" :key="name">
+              <template v-if="index">, </template><span data-testid="profile.format">{{ name }}</span>
+            </template>
+          </dd>
+        </template>
+        <template v-if="subLine">
+          <dt class="eyebrow">{{ facts.sub }}</dt>
+          <dd class="text-subhead text-ink" data-testid="profile.subSize">{{ subLine }}</dd>
+        </template>
         <template v-if="drinks.length">
           <dt class="eyebrow">{{ facts.drinks }}</dt>
           <dd class="text-subhead text-ink" data-testid="profile.drinks">
@@ -142,6 +160,14 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
           <dd class="text-subhead text-ink" data-testid="profile.hobbies">
             <template v-for="(name, index) in hobbies" :key="name">
               <template v-if="index">, </template><span data-testid="profile.hobby">{{ name }}</span>
+            </template>
+          </dd>
+        </template>
+        <template v-if="pets.length">
+          <dt class="eyebrow">{{ facts.pets }}</dt>
+          <dd class="text-subhead text-ink" data-testid="profile.pets">
+            <template v-for="(name, index) in pets" :key="name">
+              <template v-if="index">, </template><span data-testid="profile.pet">{{ name }}</span>
             </template>
           </dd>
         </template>
