@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.13.0](https://github.com/fabkho/trappist/compare/v1.12.1...v1.13.0) (2026-10-13)
+
+
+### Features
+
+* **orga:** delete a cancelled weekend for good and free its Volume number ([#179](https://github.com/fabkho/trappist/issues/179)) ([51951ce](https://github.com/fabkho/trappist/commit/51951ce48681c9f39ea60cee4fba29a26c60a751))
+* **profile:** author photos from Open Library and the Auto-Buy authors as a row under Online ([#180](https://github.com/fabkho/trappist/issues/180)) ([4ba90f6](https://github.com/fabkho/trappist/commit/4ba90f60c7e7ed6ff2cd4963c7c99ca6629c1ec9))
+* **profile:** tap a profile photo to see it large ([#182](https://github.com/fabkho/trappist/issues/182)) ([646a3f8](https://github.com/fabkho/trappist/commit/646a3f8b7666eddfd0e0fd5af5fd50f37149ec24))
+
+
+### Fixes
+
+* **map:** the weekend chips scroll under a finger ([#178](https://github.com/fabkho/trappist/issues/178)) ([3503cd7](https://github.com/fabkho/trappist/commit/3503cd7ffa2aad16f73d519234859860a0ebe1e8))
+
 ## [1.12.1](https://github.com/fabkho/trappist/compare/v1.12.0...v1.12.1) (2026-10-13)
 
 
