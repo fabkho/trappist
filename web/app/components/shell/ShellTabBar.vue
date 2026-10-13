@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { UiTab } from '#ui/components/ui/TabBar.vue'
+import { feed as feedCopy } from '~/copy/feed'
 import { inbox as inboxCopy } from '~/copy/inbox'
 import { orga as orgaCopy } from '~/copy/orga'
 import { shell } from '~/copy/shell'
+import { useFeedStore } from '~/stores/feed'
 import { useInboxStore } from '~/stores/inbox'
 import { useOrgaStore } from '~/stores/orga'
 import { useRealtimeStore } from '~/stores/realtime'
@@ -10,7 +12,7 @@ import { useProfileStore } from '~/stores/profile'
 import { useSessionStore } from '~/stores/session'
 
 // Bookretreats' tabs on the layer's floating glass tab bar (UiTabBar, Libellus'
-// own): Karte · Friends · Profil, and Orga for admins (docs/DESIGN.md §5). No
+// own): Karte · Friends · Feed · Profil, and Orga for admins (docs/DESIGN.md §5). No
 // avatar in a header: Profil is a tab (the owner). The bar slides away while
 // she reads down and comes back on a short scroll up; the tab already showing,
 // tapped again, scrolls back to the top. Labels are for assistive tech only.
@@ -83,7 +85,20 @@ watch(
   },
 )
 
-// The 4th tab, Orga (spec 4.6, #23): only for admins (`my_role()`, read with the
+// The dot on Feed: an announcement of the Orga (the pinned post) she has not seen on this device, and only that.
+// Which post is pinned is read again on every tab change and when the live channel resyncs, like the Orga's dot.
+const feed = useFeedStore()
+const showFeedDot = computed(() => !locked.value && feed.announcementUnseen)
+watch(
+  [memberId, locked, () => route.path] as const,
+  ([id, isLocked, path]) => {
+    if (id && !isLocked && path !== '/feed') void feed.refreshPinned(id)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(realtime.on('resync', () => memberId.value && !locked.value && void feed.refreshPinned(memberId.value)))
+
+// The last tab, Orga (spec 4.6, #23): only for admins (`my_role()`, read with the
 // profile by the route middleware), never behind the profile gate — an admin
 // without a profile uses it too. Its dot: a report is open. Read again on every
 // tab change, like the inbox's counts.
@@ -98,7 +113,14 @@ watch(
 )
 
 const tabs = computed<UiTab[]>(() => {
-  const gated = (key: string, to: string, label: string, icon: UiTab['icon'], dot: boolean): UiTab => ({
+  const gated = (
+    key: string,
+    to: string,
+    label: string,
+    icon: UiTab['icon'],
+    dot: boolean,
+    news: (tab: string) => string = inboxCopy.tabNews,
+  ): UiTab => ({
     key,
     to,
     icon,
@@ -106,11 +128,12 @@ const tabs = computed<UiTab[]>(() => {
     testid: `tabs.${key}`,
     locked: locked.value,
     dot,
-    ariaLabel: locked.value ? shell.tabs.locked(label) : dot ? inboxCopy.tabNews(label) : label,
+    ariaLabel: locked.value ? shell.tabs.locked(label) : dot ? news(label) : label,
   })
   return [
     gated('karte', '/karte', shell.tabs.karte, 'map', false),
     gated('inbox', '/friends', shell.tabs.inbox, 'people', showDot.value),
+    gated('feed', '/feed', shell.tabs.feed, 'feed', showFeedDot.value, feedCopy.tabNews),
     { key: 'profil', to: '/profil', icon: 'person', label: shell.tabs.profil, testid: 'tabs.profil' },
     ...(orgaStore.isAdmin
       ? [

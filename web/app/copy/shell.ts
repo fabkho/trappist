@@ -8,6 +8,7 @@ export const shell = {
     karte: 'Karte',
     /** English on purpose, in the German UI too (docs/matching/decision.md). */
     inbox: 'Friends',
+    feed: 'Feed',
     profil: 'Profil',
     locked: (tab: string) => `${tab}, gesperrt`,
   },
@@ -28,6 +29,10 @@ export const shell = {
     inbox: {
       title: 'Friends ist noch zu',
       text: 'Anfragen und Nachrichten gibt es, sobald dein Profil vollständig ist.',
+    },
+    feed: {
+      title: 'Der Feed ist noch zu',
+      text: 'Beiträge lesen und schreiben kannst du, sobald dein Profil vollständig ist.',
     },
   },
 

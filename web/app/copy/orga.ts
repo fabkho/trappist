@@ -17,6 +17,10 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` :
 const optionList = (d: Record<string, unknown>, the: 'den' | 'die' = 'den') =>
   `${the} ${d.kind === 'drink' ? 'Drinks' : d.kind === 'hobby' ? 'Hobbys' : 'Genres'}`
 
+/** A Protokoll line about a post: its first words as they were, from the line's detail ("…: „Wer liest mit?“"). */
+const postWords = (d: Record<string, unknown>) =>
+  typeof d.excerpt === 'string' && d.excerpt.trim() ? `: „${d.excerpt.trim()}${d.excerpt.length >= 80 ? ' …' : ''}“` : ''
+
 export const orga = {
   tab: 'Orga',
   /** The tab's name while a report is open. */
@@ -315,6 +319,12 @@ export const orga = {
       options_reordered: (_t: string, d: Record<string, unknown>) => `hat ${optionList(d, 'die')} neu geordnet`,
       option_retired: (t: string, d: Record<string, unknown>) => `hat „${t}“ aus ${optionList(d)} entfernt`,
       option_restored: (t: string, d: Record<string, unknown>) => `hat „${t}“ wieder in ${optionList(d)} aufgenommen`,
+      // Feed: the target is the author's name; the first words of the post from the detail.
+      post_pinned: (t: string, d: Record<string, unknown>) => `hat einen Beitrag von ${t} angepinnt${postWords(d)}`,
+      post_unpinned: (t: string, d: Record<string, unknown>) => `hat einen Beitrag von ${t} gelöst${postWords(d)}`,
+      post_hidden: (t: string, d: Record<string, unknown>) => `hat einen Beitrag von ${t} ausgeblendet${postWords(d)}`,
+      post_unhidden: (t: string, d: Record<string, unknown>) => `hat einen Beitrag von ${t} wieder eingeblendet${postWords(d)}`,
+      post_deleted: (t: string, d: Record<string, unknown>) => `hat einen Beitrag von ${t} gelöscht${postWords(d)}`,
     } satisfies Record<LogAction, (target: string, detail: Record<string, unknown>) => string>,
     reason: (r: string) => `Grund: ${r}`,
     unknownTarget: 'ein gelöschtes Mitglied',

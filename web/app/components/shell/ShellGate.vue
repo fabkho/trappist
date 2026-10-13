@@ -2,11 +2,11 @@
 import { shell } from '~/copy/shell'
 import { useProfileStore } from '~/stores/profile'
 
-// What guards Karte and Inbox in the page (spec 4.1 U5): an unfinished profile
+// What guards Karte, Friends and Feed in the page (spec 4.1 U5): an unfinished profile
 // sees the locked state, a finished one sees the screen. It reads the profile
 // store, so it opens the moment the wizard's `load()` flips `isComplete`. The
 // route itself is never refused: she should be able to see what she is missing.
-defineProps<{ kind: 'karte' | 'inbox' }>()
+defineProps<{ kind: 'karte' | 'inbox' | 'feed' }>()
 
 const profile = useProfileStore()
 </script>

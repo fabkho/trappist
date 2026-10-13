@@ -1,0 +1,161 @@
+import type { FeedVisibility } from '~/data/feed'
+
+/**
+ * The sentences of the Feed (docs/plans/feed.md, wave F1): the tab, the list, the cards, the composer and the
+ * menus. German, "du" (docs/DESIGN.md §9). The sentences the database refuses with come from `app/data/feed.ts`
+ * (`translateFeedError`), not from here. Never the word „Match“.
+ */
+
+const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
+
+export const feed = {
+  /** The tab's name while an announcement is unseen. */
+  tabNews: (tab: string) => `${tab}, neue Ankündigung`,
+
+  title: 'Feed',
+  compose: 'Beitrag schreiben',
+
+  filter: {
+    label: 'Ansicht',
+    all: 'Alle',
+    friends: 'Nur Freunde',
+  },
+
+  loading: 'Feed wird geladen',
+  loadFailed: 'Der Feed konnte nicht geladen werden. Bitte versuch es noch einmal.',
+  retry: 'Erneut laden',
+  moreFailed: 'Weitere Beiträge konnten nicht geladen werden.',
+  moreRetry: 'Nochmal versuchen',
+  end: 'Das war alles.',
+  newPosts: 'Neue Beiträge',
+
+  empty: {
+    all: { title: 'Noch nichts im Feed', text: 'Sag Hallo, frag nach dem nächsten Buch, such Leute zum Mitlesen.' },
+    friends: {
+      title: 'Noch nichts von deinen Friends',
+      text: 'Sobald jemand, mit der du verbunden bist, etwas schreibt, steht es hier.',
+    },
+    write: 'Ersten Beitrag schreiben',
+  },
+
+  /** A post. */
+  card: {
+    visibility: { all: 'Alle', friends: 'Nur Freunde' } satisfies Record<FeedVisibility, string>,
+    edited: 'bearbeitet',
+    /** The „⋯“ on a post. */
+    menu: (name: string) => `Mehr zum Beitrag von ${name}`,
+    react: 'Reagieren',
+    reactions: 'Wer hat reagiert?',
+    reactionsLabel: (parts: string) => `Reaktionen: ${parts}`,
+    open: (name: string) => `Beitrag von ${name} öffnen`,
+    face: (name: string) => `${name}, Profil öffnen`,
+    hidden: 'Von der Orga ausgeblendet. Nur du siehst diesen Beitrag noch, du kannst ihn löschen.',
+    mine: 'Du',
+  },
+
+  /** The pinned announcement (Libellus' lit card). */
+  pinned: {
+    eyebrow: 'Angepinnt · Ankündigung',
+    label: 'Angepinnte Ankündigung',
+  },
+
+  /** How long ago: „gerade eben“, „vor 3 Std“, „gestern“, „vor 2 Tagen“, then the date. */
+  time: {
+    now: 'gerade eben',
+    minutes: (n: number) => `vor ${n} Min`,
+    hours: (n: number) => `vor ${n} Std`,
+    yesterday: 'gestern',
+    days: (n: number) => `vor ${n} Tagen`,
+  },
+
+  composer: {
+    title: 'Neuer Beitrag',
+    editTitle: 'Beitrag bearbeiten',
+    share: 'Teilen',
+    save: 'Speichern',
+    label: 'Dein Beitrag',
+    placeholder: 'Was möchtest du teilen? Eine Frage, ein Buch, ein Hallo …',
+    counter: (used: number, max: number) => `${used} / ${max}`,
+    who: 'Wer sieht das?',
+    whoLabel: 'Wer sieht das?',
+    whyAll: 'Alle Mitglieder aus allen Volumes. Nie öffentlich im Netz.',
+    whyFriends: 'Nur die Mitglieder, mit denen du verbunden bist.',
+    editNote: 'Du änderst nur den Text. Wer ihn sieht, bleibt wie es war. Danach steht „bearbeitet“ dabei.',
+  },
+
+  /** The post's „⋯“ menu. */
+  menu: {
+    /** The sheet's title: „Beitrag von Berit“ (the button's own label says „Mehr zum Beitrag von …“). */
+    title: (name: string) => `Beitrag von ${name}`,
+    edit: 'Bearbeiten',
+    delete: 'Löschen',
+    report: 'Beitrag melden',
+    block: (name: string) => `${name} blockieren`,
+    orga: 'Orga',
+    pin: 'Anpinnen',
+    pinReplaces: 'ersetzt die jetzige',
+    unpin: 'Lösen',
+    hide: 'Ausblenden',
+    unhide: 'Wieder einblenden',
+    orgaDelete: 'Löschen',
+    hideNote: (name: string) =>
+      `Ausgeblendet sieht ihn nur noch ${name}, mit dem Hinweis, dass die Orga ihn ausgeblendet hat. Alles steht im Protokoll.`,
+    pinNote: 'Angepinnt werden nur Beiträge für „Alle“.',
+  },
+
+  deleteAsk: {
+    title: 'Beitrag löschen?',
+    text: 'Er verschwindet für alle, mit seinen Reaktionen. Das lässt sich nicht rückgängig machen.',
+    orgaText: (name: string) =>
+      `Der Beitrag von ${name} verschwindet für alle, mit seinen Reaktionen. Das lässt sich nicht rückgängig machen und steht im Protokoll.`,
+    confirm: 'Löschen',
+  },
+
+  hideAsk: {
+    title: 'Beitrag ausblenden?',
+    text: (name: string) =>
+      `Nur ${name} sieht ihn dann noch, mit dem Hinweis, dass die Orga ihn ausgeblendet hat. Das steht im Protokoll.`,
+    confirm: 'Ausblenden',
+  },
+
+  /** The sheet behind a post's reactions. */
+  reactors: {
+    title: 'Reaktionen',
+    done: 'Fertig',
+    empty: 'Noch niemand hat reagiert.',
+    loadFailed: 'Die Reaktionen konnten nicht geladen werden.',
+  },
+
+  /** The report sheet's title for a post (the member's name stays out of it: it is about the post). */
+  report: { title: 'Beitrag melden' },
+
+  /** `/feed/<id>`. */
+  detail: {
+    title: 'Beitrag',
+    back: 'Zurück zum Feed',
+    gone: { title: 'Diesen Beitrag gibt es nicht mehr', text: 'Vielleicht wurde er gelöscht.', toFeed: 'Zum Feed' },
+  },
+
+  actionFailed: 'Das hat nicht geklappt. Bitte versuch es noch einmal.',
+  reactionFailed: 'Deine Reaktion ist nicht angekommen. Bitte versuch es noch einmal.',
+
+  /** The Orga's Meldungen: a report about a post. */
+  orga: {
+    post: 'Beitrag',
+    fromPost: 'Beitrag gemeldet',
+    privacyPost: 'Die Orga sieht nur diesen Beitrag, den Grund und die Notiz.',
+    textThen: 'Text bei der Meldung',
+    textNow: 'Text jetzt',
+    textGone: 'Der Beitrag wurde gelöscht. Hier steht, was gemeldet wurde.',
+    textSame: 'Unverändert seit der Meldung.',
+    visibility: (v: FeedVisibility) => (v === 'all' ? 'Sichtbar für Alle' : 'Nur Freunde der Autorin'),
+    hidden: 'Ausgeblendet',
+    hide: 'Beitrag ausblenden',
+    unhide: 'Beitrag wieder einblenden',
+    delete: 'Beitrag löschen',
+    actions: 'Beitrag',
+  },
+} as const
+
+/** `n` reactions as a screen reader says it. */
+export const reactionCount = (n: number) => plural(n, 'Reaktion', 'Reaktionen')

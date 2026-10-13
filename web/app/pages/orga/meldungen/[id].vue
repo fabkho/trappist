@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { firstName, stamp } from '~/components/orga/format'
+import { feed as feedCopy } from '~/copy/feed'
 import { orga } from '~/copy/orga'
 import { REPORT_REASON_LABELS } from '~/data/safety'
 import { useOrgaStore } from '~/stores/orga'
@@ -34,6 +35,14 @@ async function write() {
   if (!r.value) return
   const conversation = await store.conversationFor(r.value.reported.id)
   if (conversation) await navigateTo(`/friends/${conversation}`)
+}
+
+// The reported Feed post: its text when she reported it, and now if that is different.
+const post = computed(() => r.value?.post ?? null)
+const changed = computed(() => post.value != null && !post.value.deleted && post.value.body !== post.value.excerpt)
+const deleting = ref(false)
+async function deletePost() {
+  if (await store.deleteReportedPost()) deleting.value = false
 }
 
 function ban() {
@@ -102,11 +111,51 @@ function ban() {
           <OrgaRow :title="orga.report.where" data-testid="orgaReport.origin">
             <template #trail>
               <span class="min-w-0 truncate text-body text-ink-muted" data-testid="orgaReport.originTitle">
-                {{ r.fromChat ? orga.report.fromChat : orga.report.fromProfile }}
+                {{ r.fromChat ? orga.report.fromChat : r.fromPost ? feedCopy.orga.fromPost : orga.report.fromProfile }}
               </span>
             </template>
           </OrgaRow>
         </OrgaGroup>
+
+        <!-- The post (Feed): what was reported, what it says now, and what the Orga can do with it -->
+        <section v-if="post" class="flex flex-col gap-sm" data-testid="orgaReport.post" :data-deleted="post.deleted || undefined" :data-hidden="post.hidden || undefined">
+          <h2 class="eyebrow">{{ feedCopy.orga.post }}</h2>
+          <p class="text-caption text-ink-muted">
+            <template v-if="post.deleted">{{ feedCopy.orga.textGone }}</template>
+            <template v-else>
+              {{ post.visibility ? feedCopy.orga.visibility(post.visibility) : '' }}<template v-if="post.hidden"> · {{ feedCopy.orga.hidden }}</template>
+            </template>
+          </p>
+          <div class="flex flex-col gap-xs rounded-md bg-fill p-md edge-faint">
+            <p class="eyebrow">{{ feedCopy.orga.textThen }}</p>
+            <p class="font-serif text-callout break-words whitespace-pre-line text-ink" data-testid="orgaReport.postExcerpt">{{ post.excerpt }}</p>
+          </div>
+          <div v-if="changed" class="flex flex-col gap-xs rounded-md bg-fill p-md edge-faint">
+            <p class="eyebrow">{{ feedCopy.orga.textNow }}</p>
+            <p class="font-serif text-callout break-words whitespace-pre-line text-ink" data-testid="orgaReport.postBody">{{ post.body }}</p>
+          </div>
+          <template v-if="post.id">
+            <ErrorBanner v-if="store.postError" data-testid="orgaReport.postError">{{ store.postError }}</ErrorBanner>
+            <div class="flex flex-col gap-xs">
+              <UiButton
+                v-if="!post.hidden"
+                tone="secondary"
+                block
+                :disabled="store.postBusy"
+                data-testid="orgaReport.hidePost"
+                @click="store.hideReportedPost()"
+              >
+                {{ feedCopy.orga.hide }}
+              </UiButton>
+              <UiButton v-else tone="secondary" block :disabled="store.postBusy" data-testid="orgaReport.unhidePost" @click="store.unhideReportedPost()">
+                {{ feedCopy.orga.unhide }}
+              </UiButton>
+              <UiButton tone="plain" block class="text-error!" data-testid="orgaReport.deletePost" @click="deleting = true">
+                {{ feedCopy.orga.delete }}
+              </UiButton>
+            </div>
+          </template>
+        </section>
 
         <!-- Notiz, and the plain line about the chat -->
         <section class="flex flex-col gap-sm">
@@ -114,7 +163,7 @@ function ban() {
           <p v-if="r.note" class="font-serif text-callout break-words text-ink italic" data-testid="orgaReport.note">{{ r.note }}</p>
           <p v-else class="text-body text-ink-muted" data-testid="orgaReport.note">{{ orga.report.noNote }}</p>
           <p class="text-caption text-ink-muted" data-testid="orgaReport.privacy">
-            {{ r.fromChat ? orga.report.privacy : orga.report.privacyProfile }}
+            {{ r.fromChat ? orga.report.privacy : r.fromPost ? feedCopy.orga.privacyPost : orga.report.privacyProfile }}
           </p>
         </section>
 
@@ -153,6 +202,17 @@ function ban() {
         </div>
       </template>
     </OrgaScreen>
+
+    <UiConfirm
+      v-model:open="deleting"
+      :title="feedCopy.deleteAsk.title"
+      :text="feedCopy.deleteAsk.orgaText(first)"
+      :action="feedCopy.deleteAsk.confirm"
+      :busy="store.postBusy"
+      :error="store.postError"
+      testid="orgaReport.deleteConfirm"
+      @confirm="deletePost"
+    />
 
     <OrgaBanSheet />
   </div>

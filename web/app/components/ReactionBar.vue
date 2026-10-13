@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { REACTIONS, type ReactionEmoji } from '~/data/chat'
+import { REACTIONS, type ReactionEmoji } from '~/data/reactions'
 import { chat } from '~/copy/chat'
 
-// The reaction bar (test round 2): a small glass capsule over the bubble it
+// The reaction bar (test round 2; the chat's and the Feed's, `testid` names the screen): a small glass capsule over the bubble it
 // belongs to, as iMessage and WhatsApp float theirs — not a sheet. Six emoji,
 // hers lit; a tap picks one (the same again takes it back) and closes the bar.
 // A text message also offers „Kopieren“ here, since the long press that opens
@@ -13,7 +13,10 @@ import { chat } from '~/copy/chat'
 // goes back to the message (ChatMessage). It rises a little and fades in over
 // `standard`, leaves over `exit` (the Transition is the message's); with
 // Reduce Motion it is simply there.
-const props = defineProps<{ current: ReactionEmoji | null; copyable: boolean; focusOnOpen?: boolean }>()
+const props = withDefaults(
+  defineProps<{ current: ReactionEmoji | null; copyable?: boolean; focusOnOpen?: boolean; testid?: string }>(),
+  { copyable: false, focusOnOpen: false, testid: 'chat' },
+)
 const emit = defineEmits<{ pick: [emoji: ReactionEmoji]; copy: []; close: [] }>()
 
 const bar = ref<HTMLElement | null>(null)
@@ -54,7 +57,7 @@ const names = chat.reactions.names
     role="toolbar"
     :aria-label="chat.reactions.bar"
     class="bar glass edge flex items-center rounded-pill p-xxs shadow-float"
-    data-testid="chat.reactionBar"
+    :data-testid="`${testid}.reactionBar`"
     @keydown="onKeydown"
   >
     <button
@@ -65,7 +68,7 @@ const names = chat.reactions.names
       :class="current === emoji && 'on bg-accent-soft'"
       :aria-label="current === emoji ? chat.reactions.takeBack(names[emoji]) : chat.reactions.pick(names[emoji])"
       :aria-pressed="current === emoji"
-      data-testid="chat.reactionPick"
+      :data-testid="`${testid}.reactionPick`"
       :data-emoji="emoji"
       @click="emit('pick', emoji)"
     >
@@ -77,7 +80,7 @@ const names = chat.reactions.names
         type="button"
         class="emoji flex size-(--size-button-md) items-center justify-center rounded-pill text-ink-muted"
         :aria-label="chat.reactions.copy"
-        data-testid="chat.reactionCopy"
+        :data-testid="`${testid}.reactionCopy`"
         @click="emit('copy')"
       >
         <UiIcon name="copy" :size="18" />
