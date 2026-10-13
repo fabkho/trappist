@@ -224,7 +224,14 @@ test.describe('Orga · Inhalte, as the host', () => {
     await expect(page.getByTestId('weekendForm.volume')).not.toHaveValue('')
     const prefilled = Number(await page.getByTestId('weekendForm.volume').inputValue())
     expect(prefilled).toBeGreaterThan(top)
-    title = `Volume ${prefilled}`
+    // The flow then writes under a number of its own, far above anything the others take: the
+    // prefill is max + 1 as read when the form opened, and a flow running beside this one
+    // (a signup that creates its weekend) can take that very number before Save (a refused save
+    // stayed on /neu in the 1.13.0 release run). Others always take max + 1, which never lands on
+    // this one, and the sweep clears the weekend with the rest.
+    const volume = 7000 + Math.floor(Math.random() * 900)
+    await page.getByTestId('weekendForm.volume').fill(String(volume))
+    title = `Volume ${volume}`
 
     // Empty: every field says what is missing.
     await page.getByTestId('weekendForm.save').click()
@@ -306,17 +313,17 @@ test.describe('Orga · Inhalte, as the host', () => {
 
     // The number is free: typed by hand, the form takes it; a taken one reads well.
     await page.getByTestId('weekends.add').click()
-    await page.getByTestId('weekendForm.volume').fill(String(prefilled))
+    await page.getByTestId('weekendForm.volume').fill(String(volume))
     await page.getByTestId('weekendForm.start').fill('2027-07-02')
     await page.getByTestId('weekendForm.end').fill('2027-07-04')
     await page.getByTestId('weekendForm.location').fill(place)
     await page.getByTestId('weekendForm.save').click()
     await expect(page).toHaveURL(/\/orga\/wochenenden\/[0-9a-f-]{36}$/)
     await expect(page.getByTestId('weekend.screen')).toHaveAttribute('data-active', 'true')
-    expect((await sql<{ volume: number }>('select volume from public.weekends where id = $1', [page.url().split('/').pop()!]))[0]!.volume).toBe(prefilled)
+    expect((await sql<{ volume: number }>('select volume from public.weekends where id = $1', [page.url().split('/').pop()!]))[0]!.volume).toBe(volume)
     await page.getByTestId('shell.back').click()
     await page.getByTestId('weekends.add').click()
-    await page.getByTestId('weekendForm.volume').fill(String(prefilled))
+    await page.getByTestId('weekendForm.volume').fill(String(volume))
     await page.getByTestId('weekendForm.start').fill('2027-08-02')
     await page.getByTestId('weekendForm.end').fill('2027-08-04')
     await page.getByTestId('weekendForm.location').fill(place)

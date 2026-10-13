@@ -55,7 +55,24 @@ async function openSheet(page: Page, id: string, name?: string) {
   await expect(page.getByTestId('member.sheet')).toBeVisible()
   if (name) await expect(page.getByTestId('member.name')).toHaveText(name)
   await expect(page.getByTestId('member.actions')).toHaveAttribute('data-state', /^(none|requested|incoming|connected)$/)
-  // Let the settle finish: a drag needs the sheet to stand still.
+  // Let the settle finish: a drag needs the sheet to stand still. Its opening slide and the measure
+  // of medium (head, footer) are over when its top edge has stayed put for a quarter of a second.
+  // (#182 took the fixed 600 ms wait away without a stand-in: on the CI runner the first drag then
+  // started in the slide and the sheet was let go of closed, "member.sheet" gone.)
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            new Promise<boolean>((resolve) => {
+              const top = () => document.querySelector('[data-testid="member.sheet"]')?.getBoundingClientRect().top
+              const before = top()
+              setTimeout(() => resolve(before !== undefined && before === top()), 250)
+            }),
+        ),
+      { timeout: 10_000 },
+    )
+    .toBe(true)
 }
 
 /**
