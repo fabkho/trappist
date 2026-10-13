@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.15.0](https://github.com/fabkho/trappist/compare/v1.14.0...v1.15.0) (2026-10-13)
+
+
+### Features
+
+* **sheets:** drag a sheet from its content once the content is scrolled to the top ([#191](https://github.com/fabkho/trappist/issues/191)) ([fda7964](https://github.com/fabkho/trappist/commit/fda7964b5a258b11c1906766f81d4360b60f80f0))
+
+
+### Fixes
+
+* **e2e:** the offline edit flow gets a CI time budget ([#192](https://github.com/fabkho/trappist/issues/192)) ([f4c2e37](https://github.com/fabkho/trappist/commit/f4c2e37758dda84367ad2f59f8b1efdadcccd722))
+* **ios:** palettes stand on the keyboard, the tab bar and sheets recover a viewport iOS left panned ([#189](https://github.com/fabkho/trappist/issues/189)) ([c012b1e](https://github.com/fabkho/trappist/commit/c012b1e39e63f1720d5d4d7fa0d6f984c7574252))
+
 ## [1.14.0](https://github.com/fabkho/trappist/compare/v1.13.1...v1.14.0) (2026-10-13)
 
 
