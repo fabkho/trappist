@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { orgaContent as copy } from '~/copy/orga-content'
-import type { Attendee } from '~/data/admin'
+import type { Attendee, WeekendDeleteImpact } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
 import { dateRange } from '~/components/orga/dates'
 import { volumeLabel } from '~/copy/volumes'
@@ -13,7 +13,9 @@ import { volumeLabel } from '~/copy/volumes'
 // profile (faces → the member detail), and at the foot, plain in `error` with
 // its sentence under it, "Wochenende beenden" behind a question: it stays on
 // every profile that has it, nobody is added to it any more (`is_active`
-// false). A retired weekend offers "Wieder aktivieren" instead. Both are optimistic.
+// false). A retired weekend offers "Wieder aktivieren" instead (both optimistic) and, under it,
+// "Wochenende löschen" in `error` behind a question that names what goes (its invite codes, the
+// members who lose it; numbers from admin_weekend_delete_impact), then back to the list.
 definePageMeta({ layout: 'tabs' })
 
 const route = useRoute()
@@ -48,6 +50,39 @@ async function setActive(next: boolean) {
   }
   confirming.value = false
   actionNote.value = next ? copy.weekends.restored : copy.weekends.retired
+}
+
+// "Wochenende löschen" (retired only): the question names what goes, numbers from the database.
+const deleting = ref(false)
+const impact = ref<WeekendDeleteImpact | null>(null)
+const deleteError = ref<string | null>(null)
+
+async function askDelete() {
+  actionError.value = null
+  actionNote.value = null
+  deleteError.value = null
+  busy.value = true
+  const result = await store.weekendDeleteImpact(id.value)
+  busy.value = false
+  if (result.error !== null) {
+    actionError.value = result.error
+    return
+  }
+  impact.value = result.data
+  deleting.value = true
+}
+
+async function doDelete() {
+  busy.value = true
+  deleteError.value = null
+  const error = await store.deleteWeekend(id.value)
+  busy.value = false
+  if (error) {
+    deleteError.value = error
+    return
+  }
+  deleting.value = false
+  await navigateTo('/orga/wochenenden')
 }
 
 const unavailable = computed(() => store.weekendsStatus === 'ready' && !weekend.value)
@@ -134,6 +169,10 @@ const unavailable = computed(() => store.weekendsStatus === 'ready' && !weekend.
               {{ copy.weekends.restore }}
             </UiButton>
             <p class="max-w-3/4 text-caption text-ink-muted">{{ copy.weekends.retiredNote }}</p>
+            <UiButton tone="plain" size="md" class="mt-md text-error!" :disabled="busy" data-testid="weekend.delete" @click="askDelete">
+              {{ copy.weekends.delete }}
+            </UiButton>
+            <p class="max-w-3/4 text-caption text-ink-muted">{{ copy.weekends.deleteHint }}</p>
           </template>
           <template v-else>
             <UiButton tone="plain" size="md" class="text-error!" data-testid="weekend.retire" @click="(actionError = null), (confirming = true)">
@@ -144,6 +183,19 @@ const unavailable = computed(() => store.weekendsStatus === 'ready' && !weekend.
         </div>
       </template>
     </OrgaScreen>
+
+    <OrgaConfirm
+      :open="deleting"
+      :title="copy.weekends.deleteTitle(weekend ? volumeLabel(weekend.volume) : '')"
+      :text="impact ? copy.weekends.deleteText(volumeLabel(impact.volume), impact.inviteCodes, impact.members) : ''"
+      :confirm="copy.weekends.deleteConfirm"
+      :cancel="copy.cancel"
+      :busy="busy"
+      :error="deleteError"
+      testid="weekend.deleteConfirm"
+      @cancel="deleting = false"
+      @confirm="doDelete"
+    />
 
     <OrgaConfirm
       :open="confirming"

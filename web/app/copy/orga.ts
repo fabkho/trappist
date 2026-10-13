@@ -272,6 +272,7 @@ export const orga = {
       weekend_updated: (t: string) => `hat „${t}“ bearbeitet`,
       weekend_retired: (t: string) => `hat „${t}“ ausgeblendet`,
       weekend_restored: (t: string) => `hat „${t}“ wieder eingeblendet`,
+      weekend_deleted: (t: string) => `hat „${t}“ gelöscht`,
       invite_created: (t: string) => `hat den Code ${t} erstellt`,
       invite_revoked: (t: string) => `hat den Code ${t} widerrufen`,
       member_banned: (t: string) => `hat ${t} gesperrt`,

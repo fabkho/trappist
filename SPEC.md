@@ -476,6 +476,7 @@ Row-Level Security (all tables):
   none needing her profile, every change logged to `admin_log`: `my_role()` (anyone: is_admin,
   is_host), `admin_overview()`, `admin_birthdays(from, to)` (year wrap, 29 February), `admin_weekends()`,
   `admin_save_weekend(id, starts_on, ends_on, location, is_active, volume)`, `admin_weekend_attendees(id)`,
+  `admin_weekend_delete_impact(id)` / `admin_delete_weekend(id)` (a retired weekend only; see below),
   `admin_invites()`, `admin_create_invite(label, max_uses, expires_at, weekend_id, code)`,
   `admin_invite(id)` (who joined, who redeemed), `admin_revoke_invite(id)`, `admin_members(search, filter)`,
   `admin_member(id)` (with her weekends), `admin_add_member_weekend(member, weekend)`,
@@ -610,8 +611,16 @@ Decided for M5 (#23–#26; the owner's decisions, and the worker's where marked)
 - **Ban = locked + address blocked**, reversible, immediate everywhere (the database refuses an old
   token at once; GoTrue refuses refresh and sign-in). Nothing is deleted; pending requests are kept
   but invisible and cannot be answered (worker). Not the host, not herself, not the last admin.
+- **A retired weekend can be deleted for good** (`20270322120000_admin_delete_weekend.sql`), which frees
+  its Volume number (owner, 2026-10-13). Per FK to `weekends`: `profile_weekends` links are removed (the
+  profiles stay); the weekend's `invite_codes` are deleted (a code of a vanished weekend would sign people
+  up without one, and `VOLUME<n>` must be free again), and with them their `invite_redemptions`
+  (`accounts.invite_code_id` becomes null, the accounts stay); the Protokoll keeps working: it has no FK and
+  gets a `weekend_deleted` line with a snapshot (volume, dates, location, codes, members). An active weekend
+  is refused (`admin_weekend_active`). The Orga's "Wochenende löschen" on a retired weekend's screen asks
+  first, with the numbers from `admin_weekend_delete_impact`.
 - **No "make Orga" in the app.** Admin and host are set server-side; the role guard of #33 stays.
-- **The Protokoll logs changes, not reads** (worker): weekends saved or retired, codes made or revoked,
+- **The Protokoll logs changes, not reads** (worker): weekends saved, retired or deleted, codes made or revoked,
   bans lifted or set, reports resolved, weekends added to or removed from a member.
 - **"Incomplete" means members still in the wizard**: an admin without a profile is not counted or
   listed as incomplete (worker).

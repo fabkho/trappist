@@ -154,6 +154,28 @@ describe('the Orga', () => {
     expect(attendees.find((a) => a.memberId === ida.id)).toMatchObject({ name: 'Ida Testerin', completed: true })
   })
 
+  it('deletes a retired weekend for good: refused while active, codes and links go, the Volume is free again', async () => {
+    const weekend = await createWeekend()
+    const volume = (await admin.weekends()).data!.find((w) => w.id === weekend)!.volume
+    expect((await admin.deleteWeekend(weekend)).error).toBe('Nur ein beendetes Wochenende kann gelöscht werden. Beende es zuerst.')
+    expect((await createAdmin(ida.client).deleteWeekend(weekend)).error).toBe('Das kann nur die Orga.')
+    await admin.createInvite({ label: TEST_INVITE_LABEL, maxUses: 2, weekendId: weekend })
+    await admin.createInvite({ label: TEST_INVITE_LABEL, maxUses: 2, weekendId: weekend })
+    const day = isoDay(new Date())
+    await admin.saveWeekend({ id: weekend, startsOn: day, endsOn: day, location: `${TEST_WEEKEND_PREFIX} Harz`, isActive: false })
+    expect((await admin.weekendDeleteImpact(weekend)).data).toEqual({ volume, inviteCodes: 2, members: 0, isActive: false })
+
+    expect(await admin.deleteWeekend(weekend)).toEqual({ error: null })
+    expect((await admin.weekends()).data!.some((w) => w.id === weekend)).toBe(false)
+    expect((await admin.weekendDeleteImpact(weekend)).error).toBe('Dieses Wochenende gibt es nicht mehr.')
+    expect((await admin.invites()).data!.some((i) => i.weekendId === weekend)).toBe(false)
+    const log = (await admin.logEntries({ limit: 50 })).data!
+    expect(log.find((l) => l.action === 'weekend_deleted' && l.targetId === weekend)).toMatchObject({ targetLabel: `Volume ${volume}` })
+
+    const again = await admin.saveWeekend({ startsOn: day, endsOn: day, location: `${TEST_WEEKEND_PREFIX} Harz`, isActive: true, volume })
+    expect(again.error).toBeNull()
+  })
+
   it('defaults a weekend\'s invite code to its Volume: VOLUME<n>, a suffix when taken, her own code wins', async () => {
     const weekend = await createWeekend()
     const volume = (await admin.weekends()).data!.find((w) => w.id === weekend)!.volume
@@ -365,7 +387,7 @@ describe('the Orga', () => {
     for (const key of ADMIN_ERROR_KEYS) {
       expect(translateAdminError(key)).not.toBe('Da ist etwas schiefgegangen. Bitte versuch es noch einmal.')
     }
-    expect(LOG_ACTIONS).toHaveLength(18)
+    expect(LOG_ACTIONS).toHaveLength(19)
   })
 })
 

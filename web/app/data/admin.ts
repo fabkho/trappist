@@ -70,6 +70,15 @@ export type AdminWeekend = {
   attendees: number
 }
 
+/** What deleting a retired weekend takes with it (from the database). */
+export type WeekendDeleteImpact = {
+  volume: number
+  inviteCodes: number
+  /** Members who have it in their profile. */
+  members: number
+  isActive: boolean
+}
+
 /** A weekend to save: without `id` a new one. Dates ISO. */
 export type WeekendInput = {
   id?: string | null
@@ -243,6 +252,7 @@ export const LOG_ACTIONS = [
   'weekend_updated',
   'weekend_retired',
   'weekend_restored',
+  'weekend_deleted',
   'invite_created',
   'invite_revoked',
   'member_banned',
@@ -317,6 +327,7 @@ const RULES: Array<{ match: string; sentence: string }> = [
     sentence: 'Diese Volume-Nummer hat schon ein anderes Wochenende. Bitte wähle eine andere.',
   },
   { match: 'admin_weekend_unavailable', sentence: 'Dieses Wochenende gibt es nicht mehr.' },
+  { match: 'admin_weekend_active', sentence: 'Nur ein beendetes Wochenende kann gelöscht werden. Beende es zuerst.' },
   { match: 'admin_invite_label_too_long', sentence: 'Die Bezeichnung darf höchstens 80 Zeichen lang sein.' },
   { match: 'admin_invite_max_uses_invalid', sentence: 'Ein Code gilt für 1 bis 1000 Anmeldungen.' },
   { match: 'admin_invite_expiry_past', sentence: 'Das Ablaufdatum muss in der Zukunft liegen.' },
@@ -694,6 +705,23 @@ export function createAdmin(client: SupabaseClient) {
         p_is_active: w.isActive,
         p_volume: w.volume ?? null,
       })
+    },
+
+    /** What deleting the weekend would take with it: its codes and the members who have it. */
+    async weekendDeleteImpact(weekendId: string): Promise<Loaded<WeekendDeleteImpact>> {
+      const result = await call<Array<{ volume: number; invite_codes: number; members: number; is_active: boolean }>>(
+        'admin_weekend_delete_impact',
+        { p_id: weekendId },
+      )
+      if (result.error !== null) return result
+      const r = result.data[0]
+      if (!r) return failed(translateAdminError('admin_weekend_unavailable'))
+      return loaded({ volume: r.volume, inviteCodes: r.invite_codes, members: r.members, isActive: r.is_active })
+    },
+
+    /** Deletes a RETIRED weekend for good (codes and links with it); its Volume number is free again. */
+    deleteWeekend(weekendId: string): Promise<Done> {
+      return act('admin_delete_weekend', { p_id: weekendId })
     },
 
     /** Who is linked to a weekend (not banned), by name; `completed` false for one still in the wizard. */
