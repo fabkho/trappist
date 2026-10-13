@@ -2,9 +2,11 @@
 import type { IconName } from '#ui/components/ui/Icon.vue'
 import { settings } from '~/copy/settings'
 import { matching } from '~/copy/matching'
+import { update } from '~/copy/update'
 import { LEGAL_SLUGS, legalPath } from '~/content/legal'
 import { NOTIFICATION_KINDS, type NotificationKind } from '~/data/notifications'
 import { push as pushCopy } from '~/copy/push'
+import { useAppUpdateStore } from '~/stores/appUpdate'
 import { useOrgaStore } from '~/stores/orga'
 import { usePushStore } from '~/stores/push'
 import { useSessionStore } from '~/stores/session'
@@ -31,6 +33,13 @@ const store = useSettingsStore()
 const push = usePushStore()
 const orga = useOrgaStore()
 const whatsNew = useWhatsNew()
+const appUpdate = useAppUpdateStore()
+
+// App: the running version, „Nach Updates suchen“ (a look now; a new version raises the sheet at once) and
+// „Neu laden“ (the hard fallback: the waiting version takes over, the page reloads; nothing is unregistered).
+async function checkForUpdates() {
+  if ((await appUpdate.check({ manual: true })) === 'available') appUpdate.reopen()
+}
 
 // Only an admin may hide her profile, and never the host: members must reach her.
 const canHide = computed(() => orga.isAdmin && !orga.isHost)
@@ -303,6 +312,62 @@ function back() {
             :data-testid="row.testid"
           />
         </UiRowGroup>
+      </section>
+
+      <!-- App: which version runs, a look for a newer one now, and the hard reload (stores/appUpdate.ts). -->
+      <section aria-labelledby="settings-app" data-testid="settings.app">
+        <div class="flex h-(--size-touch) items-center">
+          <h2 id="settings-app" class="eyebrow">{{ update.settings.heading }}</h2>
+        </div>
+        <UiRowGroup>
+          <UiRow
+            icon="stack"
+            :label="update.settings.version"
+            :value="whatsNew.release.version || update.settings.noVersion"
+            mono
+            data-testid="settings.appVersion"
+          />
+          <UiRow
+            as="button"
+            icon="sync"
+            :label="update.settings.check"
+            :aria-busy="appUpdate.checking || undefined"
+            :disabled="appUpdate.checking || appUpdate.applying"
+            aria-describedby="settings-app-line"
+            data-testid="settings.checkUpdate"
+            @click="checkForUpdates"
+          >
+            <span v-if="appUpdate.checking" class="spin" aria-hidden="true" />
+          </UiRow>
+          <UiRow
+            as="button"
+            icon="repeat"
+            :label="update.settings.reload"
+            :disabled="appUpdate.applying"
+            aria-describedby="settings-app-line"
+            data-testid="settings.reload"
+            @click="appUpdate.apply()"
+          />
+        </UiRowGroup>
+        <p
+          id="settings-app-line"
+          class="pt-sm text-caption"
+          :class="appUpdate.result === 'failed' ? 'text-error' : 'text-ink-faint'"
+          :role="appUpdate.result === 'failed' ? 'alert' : 'status'"
+          data-testid="settings.updateLine"
+          :data-result="appUpdate.result"
+        >
+          {{ update.settings.status[appUpdate.result] }}
+          <button
+            v-if="appUpdate.available && !appUpdate.sheetOpen"
+            type="button"
+            class="min-h-(--size-touch) px-xs text-accent-ink"
+            data-testid="settings.showUpdate"
+            @click="appUpdate.reopen()"
+          >
+            {{ update.settings.show }}
+          </button>
+        </p>
       </section>
 
       <!-- Über die App: TMDB's logo and the notice its terms ask for (the series and film search and the posters). -->
