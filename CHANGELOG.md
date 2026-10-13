@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.0](https://github.com/fabkho/trappist/compare/v1.16.1...v1.17.0) (2026-10-13)
+
+
+### Features
+
+* **orga:** the Orga sees how connected each member is, and with whom ([#203](https://github.com/fabkho/trappist/issues/203)) ([e761c4c](https://github.com/fabkho/trappist/commit/e761c4c2e14ac983ab8be5b26e160c6138c72d33))
+
 ## [1.16.1](https://github.com/fabkho/trappist/compare/v1.16.0...v1.16.1) (2026-10-13)
 
 
