@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.18.0](https://github.com/fabkho/trappist/compare/v1.17.0...v1.18.0) (2026-10-13)
+
+
+### Features
+
+* **profile:** tap a book on a profile for its Klappentext and a link into your book app ([#206](https://github.com/fabkho/trappist/issues/206)) ([af9c21f](https://github.com/fabkho/trappist/commit/af9c21fa3809da3b73b12221e474face94d7df48))
+
 ## [1.17.0](https://github.com/fabkho/trappist/compare/v1.16.1...v1.17.0) (2026-10-13)
 
 
