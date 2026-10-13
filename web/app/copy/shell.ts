@@ -53,6 +53,8 @@ export const shell = {
     weekendsHost: 'Bei allen Volumes dabei, als Gastgeberin',
     genres: 'Lieblingsgenres',
     hate: 'Hat mir nicht gefallen',
+    /** The row of her Auto-Buy-Autor:innen under „Online“ (round photos, the name under each). */
+    autobuy: 'Auto-Buy-Autor:innen',
     top: 'Lieblingsbücher',
     about: 'Über mich',
     settings: 'Einstellungen',
@@ -92,7 +94,6 @@ export const shell = {
       format: 'Format',
       sub: 'Sub',
       pets: 'Haustiere',
-      autobuy: 'Auto-Buy',
       /** The section of her links: one row per platform, each a link out. */
       online: 'Online',
       /** A Goodreads link reads like this (her name there is not part of the link). */
@@ -115,6 +116,7 @@ export const shell = {
       addTop: 'Lieblingsbuch ergänzen',
       addSub: 'SuB-Leiche ergänzen',
       addScreen: 'Serie oder Film ergänzen',
+      addAuthor: 'Autor:in ergänzen',
     },
     screens: 'Serien & Filme',
   },

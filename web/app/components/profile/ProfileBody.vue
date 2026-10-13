@@ -4,7 +4,8 @@ import { volumesLine } from '~/copy/volumes'
 import { drinkNames, hobbyNames, moreCopy, petNames, readingFormatNames, subSizeLine } from '~/copy/more'
 import type { Reason } from '~/data/matching'
 import PlatformMark from '~/components/profile-edit/PlatformMark.vue'
-import { goodreadsLink, PLATFORMS, platformUrl, SCREENS_MAX, type Handles, type MoreAboutMe } from '~/data/more'
+import ProfileAuthors from './ProfileAuthors.vue'
+import { AUTOBUY_MAX, goodreadsLink, PLATFORMS, platformUrl, SCREENS_MAX, type Handles, type MoreAboutMe } from '~/data/more'
 import { BOOKS_MAX, TOP_BOOKS_MIN, type Book } from '~/data/profile'
 
 // The body of a profile (layout C, the owner's option 4 of layout-sketches/c-profil), under
@@ -14,6 +15,7 @@ import { BOOKS_MAX, TOP_BOOKS_MIN, type Book } from '~/data/profile'
 //   which Volumes she was at;
 // - „Online“: under its own eyebrow, one row per link she filled in (the handles only where the viewer may see them:
 //   herself, a connected member, the Orga), further rows of the facts' style (label left, link out with ↗ right);
+// - „Auto-Buy-Autor:innen“: a row of round photos right under Online (ProfileAuthors, the books' scroller);
 // - „Was euch verbindet“ (ProfileShared), when the screen passes `shared` (the sheet only);
 // - her books in three piles, each its own part under its own heading (the owner: Lieblingsbücher
 //   and SuB in one row made no sense), each the same row of covers with the title under each
@@ -70,8 +72,8 @@ const drinks = computed(() => (props.more ? drinkNames(props.more) : []))
 const formats = computed(() => (props.more ? readingFormatNames(props.more.readingFormats) : []))
 const pets = computed(() => (props.more ? petNames(props.more.pets) : []))
 const subLine = computed(() => (props.more ? subSizeLine(props.more) : ''))
-/** Her Auto-Buy-Autor:innen as the facts row reads them: the names, in her order. */
-const autobuy = computed(() => (props.more?.autobuyAuthors ?? []).map((a) => a.name))
+/** Her Auto-Buy-Autor:innen, in her order: a row of round photos under „Online“. */
+const autobuy = computed(() => props.more?.autobuyAuthors ?? [])
 const language = computed(() => (props.more?.readingLanguage ? facts.readsIn(props.more.readingLanguage) : null))
 const emojis = computed(() => (props.withHead ? [] : (props.more?.emojis ?? [])))
 /**
@@ -102,7 +104,6 @@ const hasFacts = computed(
     !!language.value ||
     formats.value.length > 0 ||
     !!subLine.value ||
-    autobuy.value.length > 0 ||
     drinks.value.length > 0 ||
     hobbies.value.length > 0 ||
     pets.value.length > 0 ||
@@ -149,14 +150,6 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
         <template v-if="subLine">
           <dt class="eyebrow">{{ facts.sub }}</dt>
           <dd class="text-subhead text-ink" data-testid="profile.subSize">{{ subLine }}</dd>
-        </template>
-        <template v-if="autobuy.length">
-          <dt class="eyebrow">{{ facts.autobuy }}</dt>
-          <dd class="text-subhead text-ink" data-testid="profile.autobuy">
-            <template v-for="(name, index) in autobuy" :key="name">
-              <template v-if="index">, </template><span data-testid="profile.autobuyAuthor">{{ name }}</span>
-            </template>
-          </dd>
         </template>
         <template v-if="drinks.length">
           <dt class="eyebrow">{{ facts.drinks }}</dt>
@@ -221,6 +214,26 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
         </template>
       </dl>
     </section>
+
+    <!-- Auto-Buy-Autor:innen: right under Online, a row of round photos (ProfileAuthors, the books' scroller). Left
+         out when empty, except on her own profile, where a „+“ place leads to Profil bearbeiten (as the books' rows). -->
+    <ProfileAuthors
+      v-if="autobuy.length || (own && (addTop === 'link' || addTop === 'search'))"
+      id="profile-autobuy"
+      :heading="shell.profile.autobuy"
+      :authors="autobuy"
+      :testids="{ section: 'profile.autobuy', shelf: 'profile.autobuyShelf', author: 'profile.autobuyAuthor' }"
+    >
+      <NuxtLink
+        v-if="own && (addTop === 'link' || addTop === 'search') && autobuy.length < AUTOBUY_MAX"
+        to="/profil/bearbeiten?feld=autobuy"
+        class="flex size-(--size-cover-md) shrink-0 items-center justify-center rounded-pill border border-dashed border-hairline-strong text-ink-faint"
+        :aria-label="shell.profile.books.addAuthor"
+        data-testid="profile.addAutobuy"
+      >
+        <UiIcon name="plus" :size="20" />
+      </NuxtLink>
+    </ProfileAuthors>
 
     <ProfileShared v-if="shared" :reasons="shared" :books="books" />
 
