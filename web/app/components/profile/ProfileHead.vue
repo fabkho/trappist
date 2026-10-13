@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { birthdayLabel } from '~/copy/birthday'
+import { member as memberCopy } from '~/copy/member'
 
 // The head of a profile, for Mein Profil and the member sheet alike (layout C, the owner's
 // option 4 of layout-sketches/c-profil): centred, her face in a ring, her name, one mono line
@@ -24,6 +25,12 @@ const props = defineProps<{
   testid: string
 }>()
 
+// Her photo, when she has one, is a button: a tap shows it large (UiMediaViewer, the stored
+// picture: the avatar bucket keeps one size, ≤ 1024 px). Initials stay plain.
+const zoomed = ref(false)
+const ring = ref<HTMLElement | null>(null)
+const canZoom = computed(() => Boolean(props.photo && props.memberId))
+
 const parts = computed(() =>
   [
     props.age != null ? { key: 'age', text: String(props.age) } : null,
@@ -35,17 +42,33 @@ const parts = computed(() =>
 
 <template>
   <div class="flex flex-col items-center text-center">
-    <!-- Her face, lifted like a cover; the ring carries her name for assistive tech. -->
-    <span class="inline-flex rounded-pill shadow-cover" role="img" :aria-label="name ?? undefined">
-      <MemberAvatar
-        :member-id="memberId"
-        :name="name"
-        :photo="photo"
-        size="xl"
-        solid
-        :data-testid="photo ? 'profile.photo' : 'profile.initials'"
-      />
+    <!-- Her face, lifted like a cover; the ring carries her name for assistive tech. With a photo
+         it is a button that shows the photo large. -->
+    <button
+      v-if="canZoom"
+      ref="ring"
+      type="button"
+      class="inline-flex rounded-pill shadow-cover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      :aria-label="memberCopy.photo.enlarge(name)"
+      data-testid="profile.photoButton"
+      @click="zoomed = true"
+    >
+      <MemberAvatar :member-id="memberId" :name="name" :photo="photo" size="xl" solid data-testid="profile.photo" />
+    </button>
+    <span v-else class="inline-flex rounded-pill shadow-cover" role="img" :aria-label="name ?? undefined">
+      <MemberAvatar :member-id="memberId" :name="name" :photo="photo" size="xl" solid :data-testid="photo ? 'profile.photo' : 'profile.initials'" />
     </span>
+    <UiMediaViewer
+      v-if="canZoom"
+      :open="zoomed"
+      :url="photo"
+      :label="name ?? memberCopy.photo.viewer"
+      :dialog-label="memberCopy.photo.viewer"
+      :close-label="memberCopy.photo.close"
+      :origin="ring"
+      testid="profile.viewer"
+      @close="zoomed = false"
+    />
     <component :is="heading ?? 'h2'" class="mt-md max-w-full text-title break-words text-ink" :data-testid="`${testid}.name`">
       {{ name }}
     </component>
