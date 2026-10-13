@@ -389,6 +389,9 @@ onBeforeUnmount(() => motion.clear())
           </button>
         </div>
         <div class="mt-sm grid text-center text-caption text-ink-faint">
+          <p class="funkeln-hint" :data-active="layer === 'none' || undefined" data-testid="member.orgaNote">
+            {{ member.connect.orgaNote }}
+          </p>
           <p
             id="member-requested-hint"
             class="funkeln-hint"

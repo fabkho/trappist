@@ -133,7 +133,25 @@ test('a ban: account locked and address blocked, refused in German, lifted again
   await expect(herPage.getByTestId('tabs.bar')).toBeVisible()
 
   await signInWithSession(page, nina)
+
+  // Who is connected with whom (variant a of docs/plans/orga-connections.md): she is alone first,
+  // then connected with Mona; the list's counter, both filters and „Verbunden mit“ say so.
+  await page.goto('/orga/mitglieder?ansicht=ohne-verbindung')
+  await page.getByTestId('orgaMembers.search').fill(target.name)
+  const alone = page.getByTestId('orgaMembers.row').filter({ hasText: target.name })
+  await expect(alone).toHaveCount(1)
+  await expect(alone.getByTestId('orgaMembers.connections')).toHaveText('0')
+  await connectMembers(observer, target)
+  await page.goto('/orga/mitglieder?ansicht=eine-verbindung')
+  await page.getByTestId('orgaMembers.search').fill(target.name)
+  const single = page.getByTestId('orgaMembers.row').filter({ hasText: target.name })
+  await expect(single).toHaveCount(1)
+  await expect(single.getByTestId('orgaMembers.connections')).toHaveText('1')
   await page.goto(`/orga/mitglieder/${target.id}`)
+  await expect(page.getByTestId('orgaMember.connection')).toHaveCount(1)
+  await expect(page.getByTestId('orgaMember.connection')).toHaveAttribute('data-member-id', observer.id)
+  await expect(page.getByTestId('orgaMember.connections')).toContainText('Nachrichten siehst du nie')
+
   await expect(page.getByTestId('orgaMember.name')).toHaveText(target.name)
   await expect(page.getByTestId('orgaMember.write')).toBeVisible()
   await page.getByTestId('orgaMember.banStart').click()

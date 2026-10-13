@@ -82,7 +82,15 @@ export const orga = {
       incomplete: 'Unvollständig',
       admin: 'Orga',
       banned: 'Gesperrt',
+      alone: 'Ohne Verbindung',
+      single: 'Nur eine',
     } satisfies Record<MemberFilter, string>,
+    /** The second row under the segments: who is connected with whom (variant a of docs/plans/orga-connections.md). */
+    connFilter: { label: 'Verbindungen', all: 'Alle' },
+    /** The eyebrow over the title in the connection views. */
+    connEyebrow: { alone: (n: number) => `${n} ohne Verbindung`, single: (n: number) => `${n} mit einer Verbindung` },
+    connCaption: 'Zählt nur angenommene Verbindungen. Offene Anfragen zählen nicht.',
+    connCount: (n: number) => plural(n, 'Verbindung', 'Verbindungen'),
     newThisWeek: 'Neu diese Woche',
     hits: 'Treffer',
     count: (n: number) => plural(n, 'Mitglied', 'Mitglieder'),
@@ -93,6 +101,8 @@ export const orga = {
       incomplete: 'Alle haben ihr Profil fertig.',
       admin: 'Niemand aus der Orga gefunden.',
       banned: 'Niemand ist gesperrt.',
+      alone: 'Alle haben mindestens eine Verbindung.',
+      single: 'Niemand hat genau eine Verbindung.',
       search: (q: string) => `Niemand passt zu „${q}“.`,
       neu: 'Diese Woche ist niemand dazugekommen.',
     },
@@ -140,6 +150,18 @@ export const orga = {
       top_books: 'Lieblingsbücher',
     } as Record<string, string>,
     emptyProfile: 'Sie hat noch nichts von ihrem Profil ausgefüllt.',
+
+    /** Who she is connected with (accepted ones only), for the Orga: never a message. */
+    connections: {
+      heading: 'Verbunden mit',
+      none: 'Noch keine Verbindung.',
+      note: 'Nur für die Orga sichtbar. Nachrichten siehst du nie.',
+      /** „seit 12. Okt.“ (the year only when it is not this one) and what the two Volumes say. */
+      line: (since: string, volumes: string) => (volumes ? `seit ${since} · ${volumes}` : `seit ${since}`),
+      shared: (volumes: string) => `${volumes} gemeinsam`,
+      cross: (mine: string, theirs: string) => `${mine} × ${theirs}`,
+      volume: (n: number) => `Vol. ${n}`,
+    },
 
     /** Her weekends: from her invite code(s), and what the Orga adds or removes here. */
     weekends: {

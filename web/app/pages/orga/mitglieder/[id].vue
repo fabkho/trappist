@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { calendarDay, firstName, fmtDate, fmtRange } from '~/components/orga/format'
 import { genreNames } from '~/copy/genres'
+import type { AdminConnection } from '~/data/admin'
 import { hasHandles, hasMore } from '~/data/more'
 import { orga } from '~/copy/orga'
 import { volumeLabel } from '~/copy/volumes'
@@ -11,7 +12,9 @@ import { useSessionStore } from '~/stores/session'
 // "Mitglied"): her head as in the profile (face, name in the serif, one mono line:
 // age · city), for the host two quiet pills under it, "Nachricht" and (on her
 // birthday) "Gratulieren"; what only the Orga sees (E-Mail, Mitglied seit,
-// Einladung, Geburtstag, Rolle, Meldungen über sie) as a row group; her weekends
+// Einladung, Geburtstag, Rolle, Meldungen über sie) as a row group; who she is
+// connected with („Verbunden mit“: accepted ones, since when, which Volumes they
+// share; never a message); her weekends
 // as another, where the Orga removes one and adds one of the active weekends
 // (logged in the Protokoll; the host is at every weekend and has one line
 // instead); her profile as the members see it (`ProfileBody`); and at the foot,
@@ -70,6 +73,19 @@ const picking = ref(false)
 watch(id, () => {
   picking.value = false
 })
+
+/** „seit 12. Okt. · Volume 2 gemeinsam“, or the two Volumes when there is none in common. */
+function connectionLine(c: AdminConnection): string {
+  const since = fmtDate(c.since, { short: true, year: new Date(c.since).getFullYear() !== new Date().getFullYear() })
+  const mine = (m.value?.weekends ?? []).map((w) => w.volume).sort((x, y) => x - y)
+  const list = (vs: number[]) => vs.map(orga.member.connections.volume).join(' · ')
+  const volumes = c.sharedVolumes.length
+    ? orga.member.connections.shared(list(c.sharedVolumes))
+    : mine.length && c.volumes.length
+      ? orga.member.connections.cross(list(mine), list(c.volumes))
+      : ''
+  return orga.member.connections.line(since, volumes)
+}
 
 /** The active weekends she is not linked to yet, as the Orga may add them. */
 const addable = computed(() => {
@@ -259,6 +275,29 @@ function ban() {
             <template #lead><UiIcon name="flag" :size="18" /></template>
             <template #trail>
               <span class="shrink-0 text-body text-ink-muted" data-testid="orgaMember.reports">{{ orga.member.reportsValue(m.reports, m.openReports) }}</span>
+            </template>
+          </OrgaRow>
+        </OrgaGroup>
+
+        <!-- Verbunden mit: her accepted connections, only for the Orga (never a message) -->
+        <OrgaGroup
+          :label="orga.member.connections.heading"
+          :count="m.connections.length"
+          :note="orga.member.connections.note"
+          data-testid="orgaMember.connections"
+        >
+          <OrgaRow v-if="m.connections.length === 0" :title="orga.member.connections.none" muted data-testid="orgaMember.connectionsNone" />
+          <OrgaRow
+            v-for="c in m.connections"
+            :key="c.id"
+            :to="`/orga/mitglieder/${c.id}`"
+            :title="c.name ?? orga.members.noName"
+            :sub="connectionLine(c)"
+            data-testid="orgaMember.connection"
+            :data-member-id="c.id"
+          >
+            <template #lead>
+              <MemberAvatar :member-id="c.id" :name="c.name ?? ''" :photo="c.avatarUrl" size="sm" />
             </template>
           </OrgaRow>
         </OrgaGroup>

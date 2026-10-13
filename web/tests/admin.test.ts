@@ -9,6 +9,7 @@ import {
 } from '@/data/admin'
 import { createAuth } from '@/data/auth'
 import { createChat, newClientId } from '@/data/chat'
+import { createConnections } from '@/data/connections'
 import { createInbox } from '@/data/inbox'
 import { createMembers } from '@/data/members'
 import { createSafety } from '@/data/safety'
@@ -335,6 +336,33 @@ describe('the Orga', () => {
       banned: false,
       role: 'member',
     })
+  })
+
+  it('counts accepted connections per member, filters by none or one, and lists them on the member', async () => {
+    const [alma, bea, cora] = [await signUpMember('Alma Verbunden'), await signUpMember('Bea Verbunden'), await signUpMember('Cora Allein')]
+    for (const m of [alma, bea, cora]) await completeMember(m)
+    await connectMembers(alma, bea)
+    // A request that is still open does not count, for either side.
+    const asked = await createConnections(cora.client).request(alma.id)
+    expect(asked.error).toBeNull()
+
+    const rows = async (filter: 'all' | 'alone' | 'single') => (await admin.members({ filter })).data ?? []
+    const count = async (m: Member) => (await rows('all')).find((r) => r.id === m.id)?.connectionCount
+    expect(await count(alma)).toBe(1)
+    expect(await count(bea)).toBe(1)
+    expect(await count(cora)).toBe(0)
+
+    expect((await rows('alone')).map((r) => r.id)).toContain(cora.id)
+    expect((await rows('alone')).map((r) => r.id)).not.toContain(alma.id)
+    expect((await rows('single')).map((r) => r.id)).toEqual(expect.arrayContaining([alma.id, bea.id]))
+    expect((await rows('single')).map((r) => r.id)).not.toContain(cora.id)
+
+    const detail = (await admin.member(alma.id)).data!
+    expect(detail.connections).toHaveLength(1)
+    expect(detail.connections[0]).toMatchObject({ id: bea.id, name: 'Bea Verbunden' })
+    expect(Number.isNaN(Date.parse(detail.connections[0]!.since))).toBe(false)
+    expect(Array.isArray(detail.connections[0]!.sharedVolumes)).toBe(true)
+    expect((await admin.member(cora.id)).data!.connections).toEqual([])
   })
 
   it('reads a report without its chat and resolves it', async () => {

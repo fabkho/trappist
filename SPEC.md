@@ -193,7 +193,11 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
   her own; usage, remaining, who joined with it and who redeemed it; revoke (refused at signup like an
   expired code); a QR.
 - Members: search, filters (all, incomplete, admin, banned), one member's profile and account facts
-  (address, joined, invite, birthday, role, host, reports about her); her weekends, where the Orga adds
+  (address, joined, invite, birthday, role, host, reports about her); **who is connected with whom**: a
+  counter on every row, the filters „Ohne Verbindung“ and „Nur eine“, and „Verbunden mit“ on the member
+  (name, since when, shared Volumes). Only accepted connections and only members not banned: never a
+  request (open or declined), never a message (`admin_connection_pairs()`; the Datenschutz says so, and
+  the connect button's line „Die Orga sieht Verbindungen, nie Nachrichten.“); her weekends, where the Orga adds
   one (from the active weekends) or removes one, logged in the Protokoll; an admin who hid her profile
   is marked "verborgen".
 - **Ban** ("Sperren"): the account is locked (data kept, reversible) and the address blocked. From that
