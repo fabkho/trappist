@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.1](https://github.com/fabkho/trappist/compare/v1.12.0...v1.12.1) (2026-10-13)
+
+
+### Fixes
+
+* **e2e:** the Bookie error sentence and a volume prefill that other runs can move ([#176](https://github.com/fabkho/trappist/issues/176)) ([940ebb2](https://github.com/fabkho/trappist/commit/940ebb279a8e7c8ee6c53a285d3c27bd83aae7f5))
+
 ## [1.12.0](https://github.com/fabkho/trappist/compare/v1.11.0...v1.12.0) (2026-10-13)
 
 
