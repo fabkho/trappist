@@ -1951,7 +1951,17 @@ Pattern: the field is a WAI-ARIA combobox (`aria-autocomplete="list"`, `aria-exp
 `aria-activedescendant`) with a `listbox` ("Vorschläge") of `option`s, each suggestion read as "<Titel>, von
 <Autor>, <Jahr>". A polite status line says "3 Vorschläge" / "1 Vorschlag" / the none line. The palette is a modal
 layer named "Buch <n> suchen": the page is inert, focus goes into the field in the opening tap (so the keyboard comes
-up with it) and back to the place after.
+up with it) and back to the place after. The field says it is a search, not a contact field (`type`, `inputmode` and
+`enterkeyhint` "search", `name` and `id` with "search", `autocomplete`/`autocorrect` off), so iOS has less reason to
+offer „Kontakt autom. ausfüllen“ in its accessory bar (it reads `name`, `id`, label and placeholder and ignores
+`autocomplete="off"`; „Titel“ in the placeholder may still look like a contact's title to it — only a real iPhone
+tells).
+Keyboard (r10): the palette stands on the same keyboard reading as the sheets (`usePaletteKeyboard` on
+`useKeyboardViewport`); where iOS pans the visual viewport to the query, the pan is counted, so its bottom stays `sm`
+above the keyboard's edge and its top on the screen (it had floated by the pan, ~155 pt, its far rows out of reach).
+The list is the one thing that scrolls (`overflow-y: auto`, `overscroll-behavior: contain`, `touch-action: pan-y`;
+WebKit starts the touch-action anew at a scroller, so the card's `none` does not reach it). Flow:
+`web/e2e/palette-keyboard.spec.ts`; the iOS numbers step by step: `web/tests/ui-keyboard.test.ts`.
 Search: from two characters (trimmed), after 220 ms without typing (Libellus' `SEARCH_DEBOUNCE_MS`); a newer query
 aborts the one under way; an answer is remembered for the session (and ten minutes on the server). Two steps: the
 function streams (`{q, stream: true}` → `text/event-stream`) Apple's rows as soon as Apple has answered (about 0.5 s;
