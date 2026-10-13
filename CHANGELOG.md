@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.1](https://github.com/fabkho/trappist/compare/v1.13.0...v1.13.1) (2026-10-13)
+
+
+### Fixes
+
+* **e2e:** the sheet settles before a drag, the Wochenenden flow uses Volumes of its own ([#184](https://github.com/fabkho/trappist/issues/184)) ([80aab6e](https://github.com/fabkho/trappist/commit/80aab6e7f20e9f35bb92db0c883d10f765d7c9fa))
+
 ## [1.13.0](https://github.com/fabkho/trappist/compare/v1.12.1...v1.13.0) (2026-10-13)
 
 
