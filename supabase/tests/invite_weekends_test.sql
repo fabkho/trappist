@@ -60,15 +60,16 @@ $$;
 grant usage on schema tests to authenticated;
 grant execute on function tests.weekends_of(uuid) to authenticated;
 
-insert into public.weekends (id, title, starts_on, ends_on, location, is_active) values
-  ('7e7e7e7e-0000-4000-8000-000000000001', 'Codewald',   '2025-06-13', '2025-06-15', 'Eifel', true),
-  ('7e7e7e7e-0000-4000-8000-000000000002', 'Codeküste',  '2026-09-04', '2026-09-06', 'Sylt',  true),
-  ('7e7e7e7e-0000-4000-8000-000000000003', 'Codeberge',  '2026-10-02', '2026-10-04', 'Harz',  true),
-  ('7e7e7e7e-0000-4000-8000-000000000004', 'Codealt',    '2023-05-05', '2023-05-07', 'Rhön',  false);
+-- A weekend's title is derived („Volume N“): these carry high numbers of their own, so the labels are known.
+insert into public.weekends (id, title, starts_on, ends_on, location, is_active, volume) values
+  ('7e7e7e7e-0000-4000-8000-000000000001', '', '2025-06-13', '2025-06-15', 'Eifel', true, 9001),
+  ('7e7e7e7e-0000-4000-8000-000000000002', '', '2026-09-04', '2026-09-06', 'Sylt',  true, 9002),
+  ('7e7e7e7e-0000-4000-8000-000000000003', '', '2026-10-02', '2026-10-04', 'Harz',  true, 9003),
+  ('7e7e7e7e-0000-4000-8000-000000000004', '', '2023-05-05', '2023-05-07', 'Rhön',  false, 9004);
 
 insert into public.invite_codes (code, label, max_uses, expires_at, weekend_id, revoked_at) values
-  ('IWWALD',   'Codewald',          10, null,                      '7e7e7e7e-0000-4000-8000-000000000001', null),
-  ('IWKUESTE', 'Codeküste',         10, null,                      '7e7e7e7e-0000-4000-8000-000000000002', null),
+  ('IWWALD',   'Volume 9001',          10, null,                      '7e7e7e7e-0000-4000-8000-000000000001', null),
+  ('IWKUESTE', 'Volume 9002',         10, null,                      '7e7e7e7e-0000-4000-8000-000000000002', null),
   ('IWORGA',   'Orga, no weekend',  10, null,                      null,                                   null),
   ('IWBERGE1', 'Berge, used up',     1, null,                      '7e7e7e7e-0000-4000-8000-000000000003', null),
   ('IWBERGE2', 'Berge, expired',    10, now() - interval '1 day',  '7e7e7e7e-0000-4000-8000-000000000003', null),
@@ -79,14 +80,14 @@ update public.invite_codes set uses = 1 where code = 'IWBERGE1';
 -- ------------------------------------------------------------------ signup
 
 select tests.signup('iw-lena@example.com', '{"name":"Lena","invite_code":"iwwald"}'::jsonb) as lena_id \gset
-select is(tests.weekends_of(:'lena_id'), array['Codewald'],
+select is(tests.weekends_of(:'lena_id'), array['Volume 9001'],
   'signing up with a weekend''s code gives her that weekend');
 select is((select uses from public.invite_codes where code = 'IWWALD'), 1, 'and costs the code one use');
 
 select tests.signup('iw-ute@example.com', '{"name":"Ute","invite_code":"IWKUESTE"}'::jsonb, false) as ute_id \gset
 select is(tests.weekends_of(:'ute_id'), '{}'::text[], 'not before her address is proved');
 update auth.users set email_confirmed_at = now() where id = :'ute_id';
-select is(tests.weekends_of(:'ute_id'), array['Codeküste'], 'but the moment it is');
+select is(tests.weekends_of(:'ute_id'), array['Volume 9002'], 'but the moment it is');
 update auth.users set email_confirmed_at = null where id = :'ute_id';
 update auth.users set email_confirmed_at = now() where id = :'ute_id';
 select is((select uses from public.invite_codes where code = 'IWKUESTE'), 1,
@@ -115,15 +116,15 @@ select throws_ok(
   $$ update public.profile_weekends set weekend_id = '7e7e7e7e-0000-4000-8000-000000000002'
       where profile_id = auth.uid() $$,
   '42501', null, 'nor swap one');
-select is(tests.weekends_of(:'lena_id'), array['Codewald'], 'hers are as the code made them');
+select is(tests.weekends_of(:'lena_id'), array['Volume 9001'], 'hers are as the code made them');
 
 -- --------------------------------------------------------------- redeem_invite
 
 select results_eq(
   $$ select r ->> 'title', (r ->> 'volume')::integer from (select public.redeem_invite('  iwkueste ') as r) x $$,
-  $$ select title, volume from public.weekends where title = 'Codeküste' $$,
+  $$ select title, volume from public.weekends where title = 'Volume 9002' $$,
   'redeeming another weekend''s code (any case, blanks around) returns that weekend, with its volume');
-select is(tests.weekends_of(:'lena_id'), array['Codeküste', 'Codewald'], 'and makes it hers');
+select is(tests.weekends_of(:'lena_id'), array['Volume 9001', 'Volume 9002'], 'and makes it hers');
 reset role;
 select is((select uses from public.invite_codes where code = 'IWKUESTE'), 2, 'for one use of the code');
 select tests.act_as(:'lena_id');
@@ -144,14 +145,14 @@ select throws_ok($$ select public.redeem_invite('IWBERGE2') $$,
   'invite_code_expired', 'an expired one');
 select throws_ok($$ select public.redeem_invite('IWBERGE3') $$,
   'invite_code_revoked', 'a revoked one');
-select is(tests.weekends_of(:'lena_id'), array['Codeküste', 'Codewald'], 'refusals change nothing');
+select is(tests.weekends_of(:'lena_id'), array['Volume 9001', 'Volume 9002'], 'refusals change nothing');
 reset role;
 select is((select uses from public.invite_codes where code = 'IWBERGE1'), 1, 'and cost nothing');
 select is((select count(*)::int from public.invite_redemptions where account_id = :'lena_id'), 1,
   'the redemption is recorded, once');
 
 select tests.act_as(:'olga_id');
-select results_eq($$ select public.redeem_invite('IWBERGE4') ->> 'title' $$, $$ values ('Codeberge') $$,
+select results_eq($$ select public.redeem_invite('IWBERGE4') ->> 'title' $$, $$ values ('Volume 9003') $$,
   'whoever joined with an Orga code gets her first weekend by redeeming');
 reset role;
 
@@ -189,10 +190,10 @@ reset role;
 select tests.act_as(:'nina_id');
 select is(public.admin_add_member_weekend(:'lena_id', '7e7e7e7e-0000-4000-8000-000000000003'), true,
   'the Orga adds a weekend to a member');
-select is(tests.weekends_of(:'lena_id'), array['Codeberge', 'Codeküste', 'Codewald'], 'and it is hers');
+select is(tests.weekends_of(:'lena_id'), array['Volume 9001', 'Volume 9002', 'Volume 9003'], 'and it is hers');
 select results_eq(
   $$ select action, target_label, detail ->> 'weekend_title' from public.admin_log_entries(1) $$,
-  $$ values ('member_weekend_added'::text, 'Lena'::text, 'Codeberge'::text) $$,
+  $$ values ('member_weekend_added'::text, 'Lena'::text, 'Volume 9003'::text) $$,
   'the Protokoll says who got which weekend');
 select is(public.admin_add_member_weekend(:'lena_id', '7e7e7e7e-0000-4000-8000-000000000003'), false,
   'adding it again changes nothing');
@@ -210,10 +211,10 @@ select throws_ok(
 
 select is(public.admin_remove_member_weekend(:'lena_id', '7e7e7e7e-0000-4000-8000-000000000001'), true,
   'the Orga removes a weekend from a member');
-select is(tests.weekends_of(:'lena_id'), array['Codeberge', 'Codeküste'], 'and it is gone');
+select is(tests.weekends_of(:'lena_id'), array['Volume 9002', 'Volume 9003'], 'and it is gone');
 select results_eq(
   $$ select action, target_label, detail ->> 'weekend_title' from public.admin_log_entries(1) $$,
-  $$ values ('member_weekend_removed'::text, 'Lena'::text, 'Codewald'::text) $$,
+  $$ values ('member_weekend_removed'::text, 'Lena'::text, 'Volume 9001'::text) $$,
   'the Protokoll says so');
 select is(public.admin_remove_member_weekend(:'lena_id', '7e7e7e7e-0000-4000-8000-000000000001'), false,
   'removing it again changes nothing');
@@ -241,7 +242,7 @@ select results_eq(
 select results_eq(
   format($$ select (public.admin_member(%L) -> 'weekends' -> 0) ->> 'title',
                    ((public.admin_member(%L) -> 'weekends' -> 0) ->> 'is_active')::boolean $$, :'olga_id', :'olga_id'),
-  $$ values ('Codeberge'::text, true) $$,
+  $$ values ('Volume 9003'::text, true) $$,
   'with title and whether it is still active');
 reset role;
 select id as kueste_id from public.invite_codes where code = 'IWKUESTE' \gset

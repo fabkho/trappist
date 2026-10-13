@@ -48,8 +48,8 @@ begin
 end;
 $$;
 
-insert into public.weekends (id, title, starts_on, ends_on, location)
-  values ('0a0a0a0a-0000-4000-8000-000000000001', 'Orgawochenende', '2026-05-01', '2026-05-03', 'Eifel');
+insert into public.weekends (id, title, starts_on, ends_on, location, volume)
+  values ('0a0a0a0a-0000-4000-8000-000000000001', '', '2026-05-01', '2026-05-03', 'Eifel', 9201);
 
 create or replace function tests.member(p_name text, p_birth date default '1985-06-15',
                                         p_complete boolean default true)
@@ -92,7 +92,7 @@ insert into orga_calls values
   ('select public.admin_overview()'),
   ('select * from public.admin_birthdays(current_date, current_date + 7)'),
   ('select * from public.admin_weekends()'),
-  ($$ select public.admin_save_weekend(null, 'Neu', '2027-01-01', '2027-01-02', 'Eifel', true) $$),
+  ($$ select public.admin_save_weekend(null, '2027-01-01', '2027-01-02', 'Eifel', true) $$),
   ('select * from public.admin_weekend_attendees(''0a0a0a0a-0000-4000-8000-000000000001'')'),
   ('select * from public.admin_invites()'),
   ($$ select * from public.admin_create_invite('Neu', 5) $$),
@@ -183,23 +183,24 @@ select is((select birth_date from public.admin_birthdays('2026-12-28', '2027-01-
 
 -- ----------------------------------------------------------- weekends
 
-select public.admin_save_weekend(null, '  Neues Wochenende  ', current_date + 30, current_date + 32, 'Harz', true)
+select public.admin_save_weekend(null, current_date + 30, current_date + 32, '  Harz  ', true)
   as new_weekend \gset
 select is((select row(title, state, attendees)::text from public.admin_weekends() where id = :'new_weekend'),
-  row('Neues Wochenende', 'upcoming', 0)::text, 'a new weekend, trimmed, upcoming, nobody yet');
+  row('Volume ' || (select max(volume) from public.weekends), 'upcoming', 0)::text,
+  'a new weekend: no title typed, it is „Volume N“ of the next free number; upcoming, nobody yet');
 select is((select row(state, attendees)::text from public.admin_weekends()
             where id = '0a0a0a0a-0000-4000-8000-000000000001'), row('past', 4)::text,
   'a past one counts who went (an unfinished profile too)');
-select is(public.admin_save_weekend(:'new_weekend', 'Neues Wochenende', current_date + 30, current_date + 32, 'Harz', false),
+select is(public.admin_save_weekend(:'new_weekend', current_date + 30, current_date + 32, 'Harz', false),
   :'new_weekend'::uuid, 'changing it keeps its id');
 select is((select state from public.admin_weekends() where id = :'new_weekend'), 'retired', 'retired');
-select throws_ok(format($$ select public.admin_save_weekend(%L, 'X', current_date, current_date, 'Harz') $$, :'new_weekend'),
-  '23514', 'admin_weekend_title_invalid', 'a title is 2–80 characters');
-select throws_ok($$ select public.admin_save_weekend(null, 'Gut', current_date, current_date, ' ') $$,
-  '23514', 'admin_weekend_location_invalid', 'so is a location');
-select throws_ok($$ select public.admin_save_weekend(null, 'Gut', current_date, current_date - 1, 'Harz') $$,
+select throws_ok(format($$ select public.admin_save_weekend(%L, current_date, current_date, 'X') $$, :'new_weekend'),
+  '23514', 'admin_weekend_location_invalid', 'a location is 2–80 characters');
+select throws_ok($$ select public.admin_save_weekend(null, current_date, current_date, ' ') $$,
+  '23514', 'admin_weekend_location_invalid', 'a blank one too');
+select throws_ok($$ select public.admin_save_weekend(null, current_date, current_date - 1, 'Harz') $$,
   '23514', 'admin_weekend_dates_invalid', 'it ends after it starts');
-select throws_ok($$ select public.admin_save_weekend(gen_random_uuid(), 'Gut', current_date, current_date, 'Harz') $$,
+select throws_ok($$ select public.admin_save_weekend(gen_random_uuid(), current_date, current_date, 'Harz') $$,
   'P0002', 'admin_weekend_unavailable', 'an unknown weekend is not saved');
 select is((select array_agg(member_id order by member_id) from public.admin_weekend_attendees('0a0a0a0a-0000-4000-8000-000000000001')),
   (select array_agg(x order by x) from unnest(array[:'ana_id', :'bea_id', :'lea_id', :'ines_id']::uuid[]) x),
@@ -214,9 +215,9 @@ select is((select array_agg(action order by id) from public.admin_log_entries(20
 select code as made_code, id as made_id
   from public.admin_create_invite('  Stille  ', 20, now() + interval '30 days',
                                   '0a0a0a0a-0000-4000-8000-000000000001') \gset
-select is(:'made_code'::text, 'ORGAWOCH26', 'a readable code from the weekend''s title and year');
+select is(:'made_code'::text, 'VOLUME9201', 'a weekend''s code defaults to its volume');
 select is((select code from public.admin_create_invite(null, 5, null, '0a0a0a0a-0000-4000-8000-000000000001')),
-  'ORGAWOCH26-2', 'taken, it is numbered');
+  'VOLUME9201-2', 'taken, it is numbered');
 select is((select code from public.admin_create_invite('Ein Zauberwald für uns', 5)),
   'ZAUBERWA' || to_char(now() at time zone 'Europe/Berlin', 'YY'),
   'from a label: its first word that says something');
@@ -234,7 +235,7 @@ select throws_ok($$ select * from public.admin_create_invite('x', 3, null, gen_r
   'P0002', 'admin_weekend_unavailable', 'a weekend that exists');
 select is((select row(label, max_uses, uses, remaining, state, weekend_title, created_by)::text
              from public.admin_invites() where id = :'made_id'),
-  row('Stille', 20, 0, 20, 'active', 'Orgawochenende', :'orga_id'::uuid)::text,
+  row('Stille', 20, 0, 20, 'active', 'Volume 9201', :'orga_id'::uuid)::text,
   'the list: label, usage, remaining, state, weekend, who made it');
 
 select tests.as_server();

@@ -23,6 +23,15 @@ insert into public.weekends (title, starts_on, ends_on, location, is_active, vol
   ('Grünes Herz der Alpen',                '2026-10-20', '2026-10-28', 'Bayerische Alpen, Bayern',       true, 9),
   ('Abgesagt — Nordsee 2026',              '2026-04-10', '2026-04-12', 'Sylt, Schleswig-Holstein',       false, 6);
 
+-- A weekend has no title (the database derives „Volume N“ from the number). The seed still names them
+-- below by their catalogue names; this maps each name to its Volume.
+create temp table seed_weekend_names (name text primary key, volume integer not null);
+insert into seed_weekend_names values
+  ('Stille Wasser am Bodensee', 1), ('Meeresrauschen und Marguerite Duras', 2),
+  ('Ein Austen-Herbst im Schwarzwald', 3), ('Wintermärchen im Allgäu', 4), ('Volumne 16', 5),
+  ('Abgesagt — Nordsee 2026', 6), ('Die Stille des Waldes', 7), ('Atem der Küste', 8),
+  ('Grünes Herz der Alpen', 9);
+
 -- ------------------------------------------------------------------ members
 --
 -- A ready-made member for clicking through the app locally, dev@trappist.local,
@@ -354,7 +363,8 @@ insert into public.profile_weekends (profile_id, weekend_id)
 select pg_temp.seed_id(d.n), w.id
   from seed_members d
   cross join unnest(d.weekends) as t(title)
-  join public.weekends w on w.title = t.title
+  join seed_weekend_names n on n.name = t.title
+  join public.weekends w on w.volume = n.volume
 on conflict do nothing;
 
 -- Weekends the seed no longer gives them.
@@ -362,7 +372,8 @@ delete from public.profile_weekends pw
  using seed_members d
  where pw.profile_id = pg_temp.seed_id(d.n)
    and not exists (select 1 from public.weekends w
-                    where w.id = pw.weekend_id and w.title = any(d.weekends));
+                    join seed_weekend_names n on n.volume = w.volume
+                    where w.id = pw.weekend_id and n.name = any(d.weekends));
 
 -- Top 3, "Nicht meins" and SuB-Leichen. Upserted by slot, then the slots the seed
 -- no longer fills are deleted (after the upsert, so a complete profile never
@@ -568,7 +579,7 @@ update public.accounts set is_host = true
 insert into public.invite_codes
   (code, label, max_uses, uses, expires_at, weekend_id, created_by, created_at, revoked_at, revoked_by)
 select v.code, v.label, v.max_uses, v.uses, v.expires_at,
-       (select w.id from public.weekends w where w.title = v.weekend order by w.created_at limit 1),
+       (select w.id from public.weekends w join seed_weekend_names n on n.volume = w.volume where n.name = v.weekend order by w.created_at limit 1),
        pg_temp.seed_id(14), now() - v.age, v.revoked_at,
        case when v.revoked_at is not null then pg_temp.seed_id(14) end
   from (values

@@ -45,9 +45,9 @@ select tests.signup('mira@example.com', '{"name":"Mira","invite_code":"WKND"}'::
 
 update public.accounts set role = 'admin' where id = :'admin_id';
 
-insert into public.weekends (id, title, starts_on, ends_on, location, is_active) values
-  ('11111111-1111-1111-1111-111111111111', 'Testwochenende Aktiv',   '2026-05-01', '2026-05-03', 'Eifel',  true),
-  ('22222222-2222-2222-2222-222222222222', 'Testwochenende Retired', '2026-07-01', '2026-07-03', 'Harz',   false);
+insert into public.weekends (id, title, starts_on, ends_on, location, is_active, volume) values
+  ('11111111-1111-1111-1111-111111111111', '', '2026-05-01', '2026-05-03', 'Eifel',  true, 9101),
+  ('22222222-2222-2222-2222-222222222222', '', '2026-07-01', '2026-07-03', 'Harz',   false, 9102);
 
 insert into public.profile_weekends (profile_id, weekend_id)
   values (:'mira_id', '11111111-1111-1111-1111-111111111111');
@@ -89,7 +89,7 @@ update public.weekends set title = 'Gekapert' where id = '11111111-1111-1111-111
 delete from public.weekends where id = '11111111-1111-1111-1111-111111111111';
 
 select is((select title from public.weekends where id = '11111111-1111-1111-1111-111111111111'),
-  'Testwochenende Aktiv', 'a member can neither rename nor delete a weekend');
+  'Volume 9101', 'a member can neither rename nor delete a weekend');
 
 -- Her weekends come from invite codes and the Orga (invite_weekends_test.sql):
 -- the table is read-only to a member, her own rows included.

@@ -115,25 +115,24 @@ describe('the Orga', () => {
   it('makes, changes and retires a weekend; lists who went', async () => {
     const today = new Date()
     const inAMonth = isoDay(new Date(today.getFullYear(), today.getMonth() + 1, today.getDate()))
-    const title = `${TEST_WEEKEND_PREFIX} Orga`
-    const saved = await admin.saveWeekend({ title, startsOn: inAMonth, endsOn: inAMonth, location: 'Harz', isActive: true })
+    const location = `${TEST_WEEKEND_PREFIX} Harz`
+    const saved = await admin.saveWeekend({ startsOn: inAMonth, endsOn: inAMonth, location, isActive: true })
     expect(saved.error).toBeNull()
     const id = saved.data!
 
     let list = (await admin.weekends()).data!
-    expect(list.find((w) => w.id === id)).toMatchObject({ title, state: 'upcoming', attendees: 0, isActive: true })
+    expect(list.find((w) => w.id === id)).toMatchObject({ title: expect.stringMatching(/^Volume \d+$/), state: 'upcoming', attendees: 0, isActive: true })
 
     expect(
-      (await admin.saveWeekend({ id, title, startsOn: inAMonth, endsOn: inAMonth, location: 'Harz', isActive: false }))
+      (await admin.saveWeekend({ id, startsOn: inAMonth, endsOn: inAMonth, location, isActive: false }))
         .data,
     ).toBe(id)
     list = (await admin.weekends()).data!
     expect(list.find((w) => w.id === id)?.state).toBe('retired')
 
     expect(
-      (await admin.saveWeekend({ title: 'X', startsOn: inAMonth, endsOn: inAMonth, location: 'Harz', isActive: true }))
-        .error,
-    ).toBe('Der Titel braucht 2 bis 80 Zeichen.')
+      (await admin.saveWeekend({ startsOn: inAMonth, endsOn: inAMonth, location: 'X', isActive: true })).error,
+    ).toBe('Der Ort braucht 2 bis 80 Zeichen.')
 
     const [linked] = await sql<{ weekend_id: string }>(
       'select weekend_id from public.profile_weekends where profile_id = $1 limit 1',
@@ -143,9 +142,9 @@ describe('the Orga', () => {
     const first = list.find((w) => w.id === id)!.volume
     expect(first).toBeGreaterThan(Math.max(...list.filter((w) => w.id !== id).map((w) => w.volume)))
     const free = first + 1000
-    const week = { id, title, startsOn: inAMonth, endsOn: inAMonth, location: 'Harz', isActive: false }
+    const week = { id, startsOn: inAMonth, endsOn: inAMonth, location, isActive: false }
     expect((await admin.saveWeekend({ ...week, volume: free })).error).toBeNull()
-    expect((await admin.weekends()).data!.find((w) => w.id === id)?.volume).toBe(free)
+    expect((await admin.weekends()).data!.find((w) => w.id === id)).toMatchObject({ volume: free, title: `Volume ${free}` })
     const other = list.find((w) => w.id !== id)!
     expect((await admin.saveWeekend({ ...week, volume: other.volume })).error).toBe(
       'Diese Volume-Nummer hat schon ein anderes Wochenende. Bitte wähle eine andere.',
@@ -153,6 +152,17 @@ describe('the Orga', () => {
 
     const attendees = (await admin.weekendAttendees(linked.weekend_id)).data!
     expect(attendees.find((a) => a.memberId === ida.id)).toMatchObject({ name: 'Ida Testerin', completed: true })
+  })
+
+  it('defaults a weekend\'s invite code to its Volume: VOLUME<n>, a suffix when taken, her own code wins', async () => {
+    const weekend = await createWeekend()
+    const volume = (await admin.weekends()).data!.find((w) => w.id === weekend)!.volume
+    const first = await admin.createInvite({ label: TEST_INVITE_LABEL, maxUses: 2, weekendId: weekend })
+    expect(first.data!.code).toBe(`VOLUME${volume}`)
+    const second = await admin.createInvite({ label: TEST_INVITE_LABEL, maxUses: 2, weekendId: weekend })
+    expect(second.data!.code).toBe(`VOLUME${volume}-2`)
+    const own = await admin.createInvite({ label: TEST_INVITE_LABEL, maxUses: 2, weekendId: weekend, code: `vitest-${volume}` })
+    expect(own.data!.code).toBe(`VITEST-${volume}`)
   })
 
   it('makes a readable invite code, shows who joined with it, and revokes it', async () => {
@@ -239,7 +249,7 @@ describe('the Orga', () => {
     const added_ = log.find((l) => l.action === 'member_weekend_added' && l.detail.weekend_id === weekend)
     const removed = log.find((l) => l.action === 'member_weekend_removed' && l.detail.weekend_id === weekend)
     expect(added_).toMatchObject({ targetId: ida.id, targetLabel: 'Ida Testerin' })
-    expect(String(added_!.detail.weekend_title)).toContain(TEST_WEEKEND_PREFIX)
+    expect(String(added_!.detail.weekend_title)).toMatch(/^Volume \d+$/)
     expect(removed).toMatchObject({ targetId: ida.id })
     expect(log.filter((l) => l.action === 'member_weekend_added' && l.detail.weekend_id === weekend)).toHaveLength(1)
 

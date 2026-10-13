@@ -154,7 +154,7 @@ describe('the profile wizard', () => {
     expect(data!.find((w) => w.id === spring)).toMatchObject({
       startsOn: '2026-05-01',
       endsOn: '2026-05-03',
-      location: 'Eifel',
+      location: expect.stringContaining('Eifel'),
     })
   })
 
@@ -169,7 +169,7 @@ describe('the profile wizard', () => {
     const code = await createInviteCode({ maxUses: 5, weekendId: summer })
     const redeemed = await profile.redeemInvite(`  ${code.toLowerCase()} `)
     expect(redeemed.error).toBeNull()
-    expect(redeemed.data).toMatchObject({ id: summer, startsOn: '2026-05-01', location: 'Eifel' })
+    expect(redeemed.data).toMatchObject({ id: summer, startsOn: '2026-05-01', location: expect.stringContaining('Eifel') })
     const p = await own(profile)
     expect(p.weekendIds).toEqual([summer])
     expect(p.weekends.map((w) => w.id)).toEqual([summer])
@@ -377,7 +377,7 @@ describe('weekends from invite codes', () => {
     const p = await own(createProfile(lotte.client))
     expect(p.weekendIds).toEqual([weekend])
     expect(p.weekends).toEqual([
-      expect.objectContaining({ id: weekend, volume: expect.any(Number), startsOn: '2026-05-01', endsOn: '2026-05-03', location: 'Eifel' }),
+      expect.objectContaining({ id: weekend, volume: expect.any(Number), startsOn: '2026-05-01', endsOn: '2026-05-03', location: expect.stringContaining('Eifel') }),
     ])
     // The step asks nothing of her: the weekends come with the code and the genres are a bonus.
     expect(stepIsFilled('weekends-genre', { ...p, genres: [] })).toBe(true)

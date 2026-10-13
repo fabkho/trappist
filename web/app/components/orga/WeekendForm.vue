@@ -4,10 +4,10 @@ import { translateAdminError, type AdminWeekend } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
 
 // The weekend's form (create and edit, SPEC.md §4.6, #24; layout C,
-// docs/design-sketches/orga): Titel, Beginn, Ende (side by side, the dates in
+// docs/design-sketches/orga): Volume (the number is the whole name: no title), Beginn, Ende (side by side, the dates in
 // mono), Ort as UiFields, and for a new one whether it is offered right away
 // (Aktiv) as a switch row with its caption. The device checks what is missing
-// and the database's own rules (2–80 characters, the end not before the start)
+// and the database's own rules (location 2–80 characters, a free Volume number, the end not before the start)
 // with the data layer's sentences, field by field; the database checks them
 // again and its refusal lands under the field it is about. Saved through
 // `admin.saveWeekend`. A new weekend has its one ink button always; an existing
@@ -17,15 +17,29 @@ const emit = defineEmits<{ saved: [id: string] }>()
 
 const store = useOrgaContentStore()
 
-const title = ref(props.weekend?.title ?? '')
 const startsOn = ref(props.weekend?.startsOn ?? '')
 const endsOn = ref(props.weekend?.endsOn ?? '')
 const location = ref(props.weekend?.location ?? '')
-/** Its Volume as typed: empty on a new weekend (the next free number), else the one it has. */
-const volume = ref(props.weekend ? String(props.weekend.volume) : '')
+/** Its Volume as typed: the one it has, on a new weekend the next free number (the highest + 1). */
+const nextVolume = () => String(Math.max(0, ...store.weekends.map((w) => w.volume)) + 1)
+const volume = ref(props.weekend ? String(props.weekend.volume) : nextVolume())
+const volumeTouched = ref(false)
+// The list may arrive after the form opened (a direct visit): fill the number once, unless typed.
+if (!props.weekend) {
+  if (store.weekendsStatus !== 'ready') void store.loadWeekends()
+  const stop = watch(
+    () => store.weekendsStatus,
+    (status) => {
+      if (status !== 'ready') return
+      if (!volumeTouched.value) volume.value = nextVolume()
+      volumeTouched.value = false
+      stop()
+    },
+  )
+}
 const isActive = ref(props.weekend?.isActive ?? true)
 
-type Field = 'title' | 'startsOn' | 'endsOn' | 'location' | 'volume' | 'form'
+type Field = 'startsOn' | 'endsOn' | 'location' | 'volume' | 'form'
 const errors = reactive<Partial<Record<Field, string>>>({})
 const busy = ref(false)
 const savedNote = ref(false)
@@ -35,7 +49,6 @@ const dirty = computed(() => {
   const w = props.weekend
   if (!w) return true
   return (
-    title.value.trim() !== w.title ||
     startsOn.value !== w.startsOn ||
     endsOn.value !== w.endsOn ||
     location.value.trim() !== w.location ||
@@ -43,38 +56,34 @@ const dirty = computed(() => {
   )
 })
 
-watch(title, () => delete errors.title)
 watch(location, () => delete errors.location)
-watch(volume, () => delete errors.volume)
+watch(volume, () => ((volumeTouched.value = true), delete errors.volume))
 watch([startsOn, endsOn], () => {
   delete errors.startsOn
   delete errors.endsOn
 })
-watch([title, startsOn, endsOn, location, volume, isActive], () => (savedNote.value = false))
+watch([startsOn, endsOn, location, volume, isActive], () => (savedNote.value = false))
 
 // The database's lengths, with its sentences (`admin_weekend_*`).
 const lengthOk = (value: string) => value.length >= 2 && value.length <= 80
 
 function check(): boolean {
   for (const key of Object.keys(errors) as Field[]) delete errors[key]
-  const t = title.value.trim()
   const l = location.value.trim()
-  if (!t) errors.title = copy.weekends.titleMissing
-  else if (!lengthOk(t)) errors.title = translateAdminError('admin_weekend_title_invalid')
   if (!startsOn.value) errors.startsOn = copy.weekends.startMissing
   if (!endsOn.value) errors.endsOn = copy.weekends.endMissing
   else if (startsOn.value && endsOn.value < startsOn.value) errors.endsOn = translateAdminError('admin_weekend_dates_invalid')
   if (!l) errors.location = copy.weekends.locationMissing
   else if (!lengthOk(l)) errors.location = translateAdminError('admin_weekend_location_invalid')
   const v = volume.value.trim()
-  if (v !== '' && (!/^\d{1,6}$/.test(v) || Number(v) < 1)) errors.volume = copy.weekends.volumeInvalid
+  if (v === '') errors.volume = copy.weekends.volumeMissing
+  else if (!/^\d{1,6}$/.test(v) || Number(v) < 1) errors.volume = copy.weekends.volumeInvalid
   return Object.keys(errors).length === 0
 }
 
 /** Where a refusal of the database belongs. */
 function placeRefusal(sentence: string) {
-  if (sentence === translateAdminError('admin_weekend_title_invalid')) errors.title = sentence
-  else if (sentence === translateAdminError('admin_weekend_location_invalid')) errors.location = sentence
+  if (sentence === translateAdminError('admin_weekend_location_invalid')) errors.location = sentence
   else if (sentence === translateAdminError('admin_weekend_dates_invalid')) errors.endsOn = sentence
   else if (
     sentence === translateAdminError('admin_weekend_volume_taken') ||
@@ -89,11 +98,10 @@ async function submit() {
   busy.value = true
   const result = await store.saveWeekend({
     id: props.weekend?.id ?? null,
-    title: title.value.trim(),
     startsOn: startsOn.value,
     endsOn: endsOn.value,
     location: location.value.trim(),
-    volume: volume.value.trim() === '' ? null : Number(volume.value),
+    volume: Number(volume.value),
     // Retiring and restoring an existing weekend has its own action (and question) below the form.
     isActive: props.weekend ? props.weekend.isActive : isActive.value,
   })
@@ -109,16 +117,19 @@ async function submit() {
     <ErrorBanner v-if="errors.form" data-testid="weekendForm.error">{{ errors.form }}</ErrorBanner>
 
     <UiField
-      id="weekend-title"
-      v-model="title"
-      :label="copy.weekends.titleLabel"
-      :placeholder="copy.weekends.titlePlaceholder"
-      :error="errors.title"
-      error-testid="weekendForm.titleError"
-      maxlength="80"
-      autocapitalize="sentences"
-      data-testid="weekendForm.title"
+      id="weekend-volume"
+      v-model="volume"
+      inputmode="numeric"
+      autocomplete="off"
+      :label="copy.weekends.volumeLabel"
+      :placeholder="copy.weekends.volumePlaceholder"
+      :hint="weekend ? copy.weekends.volumeHint : copy.weekends.volumeHintNew"
+      :error="errors.volume"
+      error-testid="weekendForm.volumeError"
+      maxlength="6"
+      data-testid="weekendForm.volume"
     />
+
     <div class="grid grid-cols-2 gap-md">
       <UiField
         id="weekend-start"
@@ -154,20 +165,6 @@ async function submit() {
       maxlength="80"
       autocapitalize="words"
       data-testid="weekendForm.location"
-    />
-
-    <UiField
-      id="weekend-volume"
-      v-model="volume"
-      inputmode="numeric"
-      autocomplete="off"
-      :label="copy.weekends.volumeLabel"
-      :placeholder="copy.weekends.volumePlaceholder"
-      :hint="weekend ? copy.weekends.volumeHint : copy.weekends.volumeHintNew"
-      :error="errors.volume"
-      error-testid="weekendForm.volumeError"
-      maxlength="6"
-      data-testid="weekendForm.volume"
     />
 
     <!-- Only a new weekend picks it here; an existing one is ended (and restored) below, with a question. -->

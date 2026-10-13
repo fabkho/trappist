@@ -51,38 +51,38 @@ select set_config('request.jwt.claims',
   json_build_object('sub', :'admin_id', 'role', 'authenticated')::text, true);
 set local role authenticated;
 
-select public.admin_save_weekend(null, 'Per Orga', '2030-03-01', '2030-03-03', 'Spreewald', true)
+select public.admin_save_weekend(null, '2030-03-01', '2030-03-03', 'Spreewald', true)
   as made \gset
 select is((select volume from public.admin_weekends() where id = :'made'), :top + 3,
   'a weekend made by the Orga takes the next volume too, and admin_weekends() returns it');
 
-select public.admin_save_weekend(null, 'Mit Nummer', '2030-04-01', '2030-04-03', 'Rügen', true, :top + 50)
+select public.admin_save_weekend(null, '2030-04-01', '2030-04-03', 'Rügen', true, :top + 50)
   as chosen \gset
 select is((select volume from public.admin_weekends() where id = :'chosen'), :top + 50,
   'she can choose the number of a new weekend');
 select lives_ok(
-  format($$ select public.admin_save_weekend(%L, 'Mit Nummer', '2030-04-01', '2030-04-03', 'Rügen', true, %s) $$,
+  format($$ select public.admin_save_weekend(%L, '2030-04-01', '2030-04-03', 'Rügen', true, %s) $$,
          :'chosen', :top + 60),
   'she can change the number of a weekend');
 select is((select volume from public.admin_weekends() where id = :'chosen'), :top + 60, 'and it is changed');
 
 select lives_ok(
-  format($$ select public.admin_save_weekend(%L, 'Mit Nummer', '2030-04-01', '2030-04-04', 'Rügen', true, %s) $$,
+  format($$ select public.admin_save_weekend(%L, '2030-04-01', '2030-04-04', 'Rügen', true, %s) $$,
          :'chosen', :top + 60),
   'saving a weekend with its own number is no clash');
 
 select throws_ok(
-  format($$ select public.admin_save_weekend(%L, 'Mit Nummer', '2030-04-01', '2030-04-03', 'Rügen', true, %s) $$,
+  format($$ select public.admin_save_weekend(%L, '2030-04-01', '2030-04-03', 'Rügen', true, %s) $$,
          :'chosen', :top + 1),
   '23505', 'admin_weekend_volume_taken', 'a number that another weekend has is refused with a clear key');
 select throws_ok(
-  format($$ select public.admin_save_weekend(null, 'Neu mit Nummer', '2030-05-01', '2030-05-03', 'Harz', true, %s) $$, :top + 1),
+  format($$ select public.admin_save_weekend(null, '2030-05-01', '2030-05-03', 'Harz', true, %s) $$, :top + 1),
   '23505', 'admin_weekend_volume_taken', 'also for a new weekend');
 select throws_ok(
-  $$ select public.admin_save_weekend(null, 'Minus', '2030-05-01', '2030-05-03', 'Harz', true, 0) $$,
+  $$ select public.admin_save_weekend(null, '2030-05-01', '2030-05-03', 'Harz', true, 0) $$,
   '23514', 'admin_weekend_volume_invalid', 'a volume is 1 or more');
 
-select public.admin_save_weekend(:'chosen', 'Mit Nummer', '2030-04-01', '2030-04-03', 'Rügen', false);
+select public.admin_save_weekend(:'chosen', '2030-04-01', '2030-04-03', 'Rügen', false);
 select is((select volume from public.admin_weekends() where id = :'chosen'), :top + 60,
   'retiring without a number keeps the volume');
 

@@ -3,10 +3,11 @@ import { orgaContent as copy } from '~/copy/orga-content'
 import type { Attendee } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
 import { dateRange } from '~/components/orga/dates'
+import { volumeLabel } from '~/copy/volumes'
 
 // One weekend (SPEC.md §4.6, #24; layout C, docs/design-sketches/orga): "Wochenende"
 // in the top bar, its dates and head count as a mono line over the form
-// (OrgaWeekendForm: Titel, Beginn, Ende, Ort; "Speichern" shows once
+// (OrgaWeekendForm: Volume, Beginn, Ende, Ort; "Speichern" shows once
 // something differs), the shortcut "Einladung für dieses Wochenende" as a row
 // (Neuer Code with it preselected; active weekends only), who has it in her
 // profile (faces → the member detail), and at the foot, plain in `error` with
@@ -20,7 +21,7 @@ const id = computed(() => String(route.params.id))
 const store = useOrgaContentStore()
 
 const weekend = computed(() => store.weekendById(id.value))
-useHead(() => ({ title: weekend.value?.title ?? copy.weekends.editTitle }))
+useHead(() => ({ title: weekend.value ? volumeLabel(weekend.value.volume) : copy.weekends.editTitle }))
 
 onMounted(() => {
   if (!weekend.value) void store.loadWeekends()
@@ -146,7 +147,7 @@ const unavailable = computed(() => store.weekendsStatus === 'ready' && !weekend.
 
     <OrgaConfirm
       :open="confirming"
-      :title="copy.weekends.retireTitle(weekend?.title ?? '')"
+      :title="copy.weekends.retireTitle(weekend ? volumeLabel(weekend.volume) : '')"
       :text="copy.weekends.retireText"
       :confirm="copy.weekends.retireConfirm"
       :cancel="copy.cancel"

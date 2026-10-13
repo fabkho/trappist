@@ -36,8 +36,8 @@ end;
 $$;
 
 
-insert into public.weekends (id, title, starts_on, ends_on, location)
-  values ('e8e8e8e8-0000-4000-8000-000000000001', 'Exportwochenende am See', '2026-05-01', '2026-05-03', 'Eifel');
+insert into public.weekends (id, title, starts_on, ends_on, location, volume)
+  values ('e8e8e8e8-0000-4000-8000-000000000001', '', '2026-05-01', '2026-05-03', 'Eifel', 9301);
 
 create or replace function tests.member(p_name text)
 returns uuid language plpgsql as $$
@@ -111,9 +111,9 @@ select is((:'ana_export'::jsonb) -> 'books', jsonb_build_array(jsonb_build_objec
     'kind', 'top', 'position', 1, 'title', 'Emma', 'author', 'Jane Austen', 'cover', null,
     'created_at', (:'ana_export'::jsonb) #> '{books,0,created_at}',
     'updated_at', (:'ana_export'::jsonb) #> '{books,0,updated_at}')), 'her books');
-select is((:'ana_export'::jsonb) #>> '{weekends,0,title}', 'Exportwochenende am See', 'her weekends, by title');
+select is((:'ana_export'::jsonb) #>> '{weekends,0,title}', 'Volume 9301', 'her weekends, named „Volume N“ (no title of their own)');
 select is(((:'ana_export'::jsonb) #>> '{weekends,0,volume}')::integer,
-  (select volume from public.weekends where title = 'Exportwochenende am See'), 'and by the volume the members know them by');
+  9301, 'and by the volume the members know them by');
 select is(
   (select jsonb_object_agg(e ->> 'member_name', e ->> 'state') from jsonb_array_elements((:'ana_export'::jsonb) -> 'connections') e),
   jsonb_build_object('Bea', 'connected', 'Cleo', 'declined', 'Dora', 'requested'),

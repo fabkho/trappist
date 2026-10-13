@@ -517,8 +517,8 @@ logEntries({ limit = 50, before? }): Promise<Loaded<LogEntry[]>>  // the Protoko
   an admin without a profile is not "stuck"; `admin`; `banned`. The search matches name, address and
   city. `AdminMember.missing` lists what the wizard still lacks (`complete_profile`'s keys). `hidden`
   (rows and the member) marks an admin who hid her profile from members ("verborgen").
-- **Invite codes.** Without `code` the database makes a readable one from the weekend's title or
-  the label and the year (`STILLE26`, `STILLE26-2` when taken); with one it is upper-cased and must
+- **Invite codes.** Without `code` a weekend's code is its Volume (`VOLUME3`, `VOLUME3-2` when taken), else the database makes a readable one from
+  the label and the year (`STILLE26`); with one it is upper-cased and must
   be 4–32 of A–Z, 0–9 and `-`, and free. A revoked code is refused at signup (the form's pre-flight
   calls it unknown). Codes stay unreadable to members (no grant on the table). The QR on a handout
   is `inviteLink(code, origin)` → `${origin}/sign-in?code=CODE`. A code with a weekend gives that
@@ -549,7 +549,6 @@ logEntries({ limit = 50, before? }): Promise<Loaded<LogEntry[]>>  // the Protoko
 | `admin_only` | Das kann nur die Orga. |
 | `admin_range_invalid` | Bitte wähle einen Zeitraum von höchstens einem Jahr. |
 | `admin_filter_invalid` | Diese Auswahl gibt es nicht. |
-| `admin_weekend_title_invalid` | Der Titel braucht 2 bis 80 Zeichen. |
 | `admin_weekend_location_invalid` | Der Ort braucht 2 bis 80 Zeichen. |
 | `admin_weekend_dates_invalid` | Das Wochenende kann nicht vor seinem Beginn enden. |
 | `admin_weekend_volume_invalid` | Die Volume-Nummer muss 1 oder größer sein. |

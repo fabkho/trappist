@@ -125,7 +125,7 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
 - Clustering when markers overlap (MapLibre cluster layer).
 - Filter chip: "All" / by weekend. The host appears under every weekend.
 - Tap avatar → bottom sheet with profile (photo, name, age, city, weekends, genre, top/hate books, bio). For the
-  host, one line ("Bei allen Volumes dabei, als Gastgeberin") stands instead of her Volumes. **Members call a weekend a "Volume"** (a number, "Volume 3") and never see its title; the Orga's screens say "Wochenenden" and show "Vol. 3" before each title.
+  host, one line ("Bei allen Volumes dabei, als Gastgeberin") stands instead of her Volumes. **A weekend has no title: it is "Volume 3", by its number** (members and Orga alike); the Orga's screens say "Wochenenden" and show "Volume 3". `weekends.title` is derived by a trigger (`'Volume ' || volume`), never typed.
 - Primary button: **Connect** (states: Connect / Requested / Connected → "Message").
 - Own avatar highlighted; tapping it opens Profile tab.
 - Empty state when <2 members.
@@ -189,7 +189,7 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
 - Weekends: create (past ones too), edit, retire (active flag); upcoming / past / retired with attendee
   counts; who went; "Einladung für dieses Wochenende" (a new code with it preselected).
 - Invite codes: label, max uses, optional expiry, the weekend it belongs to (preselected; "Ohne
-  Wochenende (nur für die Orga)" is the explicit exception), a readable generated code (`STILLE26`) or
+  Wochenende (nur für die Orga)" is the explicit exception), a generated code (for a weekend its Volume, `VOLUME3`, `VOLUME3-2` when taken; without a weekend a readable one from the label and year) or
   her own; usage, remaining, who joined with it and who redeemed it; revoke (refused at signup like an
   expired code); a QR.
 - Members: search, filters (all, incomplete, admin, banned), one member's profile and account facts
@@ -229,7 +229,7 @@ profiles        id (=auth.users.id), name (2–40), birth_date (18–99 today; n
                 created_at, updated_at
 books           id, profile_id, kind ('top'|'hate'), position 1..3, title (1–120),
                 author (≤80), created_at, updated_at   -- unique(profile, kind, position)
-weekends        id, title, starts_on, ends_on, location, is_active, volume   -- volume: the number members know it by ("Volume 3"), unique, by starts_on at first
+weekends        id, title (derived: "Volume N"), starts_on, ends_on, location, is_active, volume   -- volume: the number members know it by ("Volume 3"), unique, by starts_on at first
 profile_weekends profile_id, weekend_id   -- written by signup (the code's weekend), redeem_invite, the Orga
 invite_codes    id, code, label, max_uses, uses, expires_at, created_by, weekend_id (the weekend it gives;
                 null: an Orga code), revoked_at, revoked_by
@@ -475,7 +475,7 @@ Row-Level Security (all tables):
 - **Orga functions** (M5), security definer, `admin_only` for anyone but an admin who is not banned,
   none needing her profile, every change logged to `admin_log`: `my_role()` (anyone: is_admin,
   is_host), `admin_overview()`, `admin_birthdays(from, to)` (year wrap, 29 February), `admin_weekends()`,
-  `admin_save_weekend(id, title, starts_on, ends_on, location, is_active, volume)`, `admin_weekend_attendees(id)`,
+  `admin_save_weekend(id, starts_on, ends_on, location, is_active, volume)`, `admin_weekend_attendees(id)`,
   `admin_invites()`, `admin_create_invite(label, max_uses, expires_at, weekend_id, code)`,
   `admin_invite(id)` (who joined, who redeemed), `admin_revoke_invite(id)`, `admin_members(search, filter)`,
   `admin_member(id)` (with her weekends), `admin_add_member_weekend(member, weekend)`,

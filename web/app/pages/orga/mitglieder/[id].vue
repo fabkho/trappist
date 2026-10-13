@@ -3,7 +3,7 @@ import { calendarDay, firstName, fmtDate, fmtRange } from '~/components/orga/for
 import { genreNames } from '~/copy/genres'
 import { hasHandles, hasMore } from '~/data/more'
 import { orga } from '~/copy/orga'
-import { volumeTitle } from '~/copy/volumes'
+import { volumeLabel } from '~/copy/volumes'
 import { useOrgaStore } from '~/stores/orga'
 import { useSessionStore } from '~/stores/session'
 
@@ -277,7 +277,7 @@ function ban() {
             <OrgaRow
               v-for="w in m.weekends"
               :key="w.id"
-              :title="volumeTitle(w.volume, w.title)"
+              :title="volumeLabel(w.volume)"
               :sub="w.isActive ? fmtRange(w.startsOn, w.endsOn) : `${fmtRange(w.startsOn, w.endsOn)} · ${orga.member.weekends.retired}`"
               :muted="store.memberWeekendBusy === w.id"
               data-testid="orgaMember.weekend"
@@ -287,7 +287,7 @@ function ban() {
                 <button
                   type="button"
                   class="-mr-sm flex h-(--size-touch) shrink-0 items-center rounded-pill px-sm text-caption font-medium text-error focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
-                  :aria-label="orga.member.weekends.removeLabel(w.title)"
+                  :aria-label="orga.member.weekends.removeLabel(volumeLabel(w.volume))"
                   :disabled="store.memberWeekendBusy !== null"
                   data-testid="orgaMember.weekendRemove"
                   @click="removeWeekend(w.id)"
@@ -314,7 +314,7 @@ function ban() {
                 v-for="w in addable"
                 :key="w.id"
                 button
-                :title="volumeTitle(w.volume, w.title)"
+                :title="volumeLabel(w.volume)"
                 :sub="fmtRange(w.startsOn, w.endsOn)"
                 :disabled="store.memberWeekendBusy !== null"
                 :aria-label="orga.member.weekends.addLabel(w.title)"

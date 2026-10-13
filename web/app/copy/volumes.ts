@@ -1,6 +1,6 @@
 /**
  * Volumes: every weekend is a numbered Volume, and members only ever see the number (owner's round r5);
- * the weekend's title stays with the Orga. One place for how a Volume reads, so a profile, Profil
+ * a weekend has no title at all. One place for how a Volume reads, so a profile, Profil
  * bearbeiten, the map's filter and the matching sentence say it the same way.
  */
 import { orga } from './orga'
@@ -19,9 +19,3 @@ export function volumeWhen(volume: number, startsOn: string): string {
   const [year, month] = startsOn.slice(0, 10).split('-').map(Number)
   return `${volumeLabel(volume)} · ${monthsShort[(month ?? 1) - 1]} ${year}`
 }
-
-/** „Vol. 3“: the Orga's screens keep „Wochenenden“ and put the number before each title. */
-export const volumeShort = (volume: number) => `Vol. ${volume}`
-
-/** „Vol. 3 · Die Stille des Waldes“. */
-export const volumeTitle = (volume: number, title: string) => `${volumeShort(volume)} · ${title}`
