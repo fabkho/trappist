@@ -6,7 +6,7 @@
 -- reads the links, the export and the Orga's member page.
 
 begin;
-select plan(49);
+select plan(57);
 
 create schema if not exists tests;
 
@@ -117,7 +117,14 @@ select is(public.normalise_bookie('http://bookie.de/u/lena?x=1#top'), 'https://b
 select is(public.normalise_bookie('https://bookie.de/'), null::text, 'Bookie: the home page names nobody');
 select is(public.normalise_bookie('https://bookie.de.evil.example/x'), null::text, 'Bookie: another host is refused');
 select is(public.normalise_bookie('https://example.com/bookie.de/x'), null::text, 'Bookie: bookie.de in the path is refused');
-select is(public.normalise_bookie('@lena'), null::text, 'Bookie: a name is no link');
+select is(public.normalise_bookie('https://links.bookietheapp.de/profile/anna96'), 'anna96', 'Bookie: the profile link becomes the name');
+select is(public.normalise_bookie('www.links.bookietheapp.de/profile/Anna96/?x=1#top'), 'Anna96', 'Bookie: no scheme, www, slash, query, fragment; case kept');
+select is(public.normalise_bookie('anna96'), 'anna96', 'Bookie: a bare name');
+select is(public.normalise_bookie('@anna96'), 'anna96', 'Bookie: a name with @');
+select is(public.normalise_bookie('https://links.bookietheapp.de/'), null::text, 'Bookie: the link without a name');
+select is(public.normalise_bookie('https://example.com/profile/anna96'), null::text, 'Bookie: a foreign domain');
+select is(public.normalise_bookie('anna 96!'), null::text, 'Bookie: garbage');
+select is(public.normalise_bookie('bookie.de'), null::text, 'Bookie: a bare host names nobody');
 
 select is(public.normalise_reado('https://reado.app/de/profile/Lena_Liest'), 'Lena_Liest',
   'READO: a profile link becomes the name, case kept');
@@ -135,6 +142,8 @@ select results_eq($$ select instagram, goodreads, reado, tiktok, fable, bookie
   $$ values ('lena.liest'::text, 'https://www.goodreads.com/user/show/1-lena'::text, 'Lena_Liest'::text,
              'lena.liest'::text, 'lena-123456789'::text, 'https://bookie.de/profil/lena'::text) $$,
   'six values in, six as stored out');
+select is((select bookie from public.set_handles(null, null, null, null, null, 'https://links.bookietheapp.de/profile/anna96')), 'anna96',
+  'set_handles keeps the bare Bookie name');
 select throws_ok($$ select public.set_handles(null, null, 'a b') $$, 'reado_invalid', 'a READO name with a blank');
 select throws_ok($$ select public.set_handles(null, null, null, null, 'lena') $$, 'fable_invalid', 'a Fable name without a profile number');
 select throws_ok($$ select public.set_handles(null, null, null, null, null, 'https://example.com/lena') $$, 'bookie_invalid', 'a Bookie link to another site');

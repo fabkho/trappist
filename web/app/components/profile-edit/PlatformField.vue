@@ -5,7 +5,7 @@ import LinkChips from './LinkChips.vue'
 import PlatformMark from './PlatformMark.vue'
 
 /**
- * One platform's field of „Externe Links“, with its chips: Goodreads, Fable and Bookie take the link to her profile, the others a
+ * One platform's field of „Externe Links“, with its chips: Goodreads and Fable take the link to her profile, the others (Bookie too) a
  * name (an `@` or a pasted profile address is fine, the database keeps the bare name). Profil bearbeiten's link
  * sheet and the wizard's „Mehr über dich“ share it. `names` feed the chips (the other platforms' values).
  */
@@ -23,7 +23,7 @@ const props = defineProps<{
 const value = defineModel<string>({ required: true })
 
 /** The platforms that take the link to her profile, not a name. */
-const LINK_PLATFORMS: readonly Platform[] = ['goodreads', 'fable', 'bookie']
+const LINK_PLATFORMS: readonly Platform[] = ['goodreads', 'fable']
 const words = computed(() => copy.platforms[props.platform])
 </script>
 

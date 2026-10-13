@@ -118,7 +118,7 @@ export const profileEditCopy = {
     goodreads: { label: 'Link zu deinem Profil', placeholder: 'goodreads.com/…', hint: 'Goodreads braucht den Link, ein Name allein führt nirgends hin.' },
     reado: { label: 'Dein Name dort', placeholder: '@deinname' },
     fable: { label: 'Link zu deinem Profil', placeholder: 'fable.co/fabler/…', hint: 'Fable kennt keine Namen, nur den Link zu deinem Profil.' },
-    bookie: { label: 'Link zu deinem Profil', placeholder: 'bookie.de/…', hint: 'Nur ein Link zu bookie.de geht.' },
+    bookie: { label: 'Dein Name oder Link', placeholder: '@deinname', hint: 'Dein Name bei Bookie oder der Link zu deinem Profil.' },
     instagram: { label: 'Dein Name dort', placeholder: '@deinname' },
     tiktok: { label: 'Dein Name dort', placeholder: '@deinname' },
   } satisfies Record<Platform, { label: string; placeholder: string; hint?: string }>,
