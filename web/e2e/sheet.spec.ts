@@ -263,6 +263,18 @@ test('her photo opens large from the sheet and closes again, the sheet stays', a
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('profile.viewer')).toHaveCount(0)
   await expect(page.getByTestId('member.sheet')).toBeVisible()
+
+  // A finger's swipe down closes it as well (the picture follows it, then shrinks home); the sheet stays.
+  await button.click()
+  const picture = page.getByTestId('profile.viewerImage')
+  await expect(picture).toBeVisible()
+  // The opening plays over about a third of a second; the swipe starts on the picture once it stands.
+  await page.waitForTimeout(500)
+  const box = (await picture.boundingBox())!
+  const swipe = await touchDrag(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, 220)
+  expect(swipe.taken).toBeGreaterThan(0)
+  await expect(page.getByTestId('profile.viewer')).toHaveCount(0)
+  await expect(page.getByTestId('member.sheet')).toBeVisible()
 })
 
 test('a finger takes the sheet up to large, down to medium and away; the back button closes it as well', async ({ page }) => {
