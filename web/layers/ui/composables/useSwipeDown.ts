@@ -9,12 +9,12 @@ const DISMISS_VELOCITY = 0.5
  * Swipe down to dismiss, for anything that rises from the bottom (UiSheet, the
  * search palette). Follows the finger while dragging (`offset`, px, only
  * downwards) and calls `dismiss` when the drag went far or fast enough;
- * otherwise the element springs back. Pointer events, so touch, pen and a
+ * otherwise the element springs back. `dismiss` gets how far it was pulled (px), for a leave that starts from there. Pointer events, so touch, pen and a
  * mouse drag all work. Bind `handlers` on the element that starts the drag.
  * Drags that start in an input or on a button are left alone, so typing and
  * tapping still work.
  */
-export function useSwipeDown(dismiss: () => void) {
+export function useSwipeDown(dismiss: (distance: number) => void) {
   const offset = ref(0)
   const dragging = ref(false)
   let start: { y: number; time: number; id: number } | null = null
@@ -44,7 +44,7 @@ export function useSwipeDown(dismiss: () => void) {
     start = null
     dragging.value = false
     offset.value = 0
-    if (distance > DISMISS_DISTANCE || (distance > 12 && velocity > DISMISS_VELOCITY)) dismiss()
+    if (distance > DISMISS_DISTANCE || (distance > 12 && velocity > DISMISS_VELOCITY)) dismiss(distance)
   }
 
   const handlers = {
