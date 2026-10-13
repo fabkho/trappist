@@ -11,6 +11,13 @@ export const member = {
   /** The small label next to the host's name (SPEC.md §3), wherever members see her. */
   host: 'Gastgeberin',
 
+  /** Her profile photo, tapped to see it large. */
+  photo: {
+    enlarge: (name: string | null) => (name ? `Foto von ${name} vergrößern` : 'Foto vergrößern'),
+    viewer: 'Profilfoto',
+    close: 'Schließen',
+  },
+
   /** `getMemberProfile` refused (unfinished, gone, later: blocked): calm, and a way out. */
   unavailable: {
     title: 'Dieses Profil ist gerade nicht zu sehen.',

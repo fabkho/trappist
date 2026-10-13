@@ -56,7 +56,6 @@ async function openSheet(page: Page, id: string, name?: string) {
   if (name) await expect(page.getByTestId('member.name')).toHaveText(name)
   await expect(page.getByTestId('member.actions')).toHaveAttribute('data-state', /^(none|requested|incoming|connected)$/)
   // Let the settle finish: a drag needs the sheet to stand still.
-  await page.waitForTimeout(600)
 }
 
 /**
@@ -161,6 +160,45 @@ test('the sheet opens from ?mitglied= with her tiles, never a phone number, and 
   await expect(page).not.toHaveURL(/mitglied/)
   await expect(page).toHaveURL(/\/karte$/)
   await expect(sheet).toHaveCount(0)
+})
+
+test('her photo opens large from the sheet and closes again, the sheet stays', async ({ page }) => {
+  // The seed has no photos: her row is given one in the response, and the picture is drawn here.
+  await page.route('**/rest/v1/rpc/member_profile*', async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    const patch = (row: Record<string, unknown>) => ({ ...row, avatar_path: `${row.id}/avatar.jpg` })
+    await route.fulfill({ response, json: Array.isArray(body) ? body.map(patch) : patch(body) })
+  })
+  await page.route('**/storage/v1/object/public/avatars/**', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9a27e"/><stop offset="1" stop-color="#4a6a8a"/></linearGradient></defs><rect width="1024" height="1024" fill="url(#g)"/><circle cx="512" cy="400" r="170" fill="#f3e9dc"/><ellipse cx="512" cy="860" rx="320" ry="260" fill="#f3e9dc"/></svg>',
+    }),
+  )
+  await page.addInitScript(() => {
+    const theme = new URLSearchParams(location.search).get('theme')
+    if (theme) localStorage.setItem('bookretreats.theme', theme)
+  })
+  await signInAs(page, DEV)
+  const clara = await idOf('clara@trappist.local')
+  await page.goto(`/karte?mitglied=${clara}`)
+  const button = page.getByTestId('profile.photoButton')
+  await expect(button).toHaveAttribute('aria-label', 'Foto von Clara Weber vergrößern')
+  await expect(button.locator('img')).toBeVisible()
+
+  await button.click()
+  await expect(page.getByTestId('profile.viewerImage')).toBeVisible()
+  await page.getByTestId('profile.viewerClose').click()
+  await expect(page.getByTestId('profile.viewer')).toHaveCount(0)
+  await expect(page.getByTestId('member.sheet')).toBeVisible()
+
+  // Esc closes the picture first, the sheet only on the next press.
+  await button.click()
+  await expect(page.getByTestId('profile.viewerImage')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('profile.viewer')).toHaveCount(0)
+  await expect(page.getByTestId('member.sheet')).toBeVisible()
 })
 
 test('a finger takes the sheet up to large, down to medium and away; the back button closes it as well', async ({ page }) => {

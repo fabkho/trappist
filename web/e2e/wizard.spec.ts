@@ -249,7 +249,7 @@ test('a new member walks every step and her profile is complete', async ({ page 
     'Lyrik',
   ])
   await expect(page.getByTestId('wizardDone.card')).toContainText(`Volume ${weekend.volume}`)
-  await expect(page.getByTestId('wizardDone.card').getByRole('img').locator('img')).toHaveAttribute(
+  await expect(page.getByTestId('wizardDone.card').locator('img')).toHaveAttribute(
     'src',
     /avatar\.jpg\?v=/,
   )
@@ -297,6 +297,11 @@ test('a new member walks every step and her profile is complete', async ({ page 
   await expect(page).toHaveURL(/\/profil$/)
   await expect(page.getByText('Ida Testerin')).toBeVisible()
   await expect(page.getByTestId('profile.meta')).toContainText('Freiburg im Breisgau')
+  // Her photo is a button: a tap shows it large, Esc closes it.
+  await page.getByTestId('profile.photoButton').click()
+  await expect(page.getByTestId('profile.viewerImage')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('profile.viewer')).toHaveCount(0)
   await expect(page.getByTestId('profile.genre')).toHaveText(['Klassiker', 'Graphic Novels', 'Lyrik'])
   // Her books in piles: the Lieblingsbücher, the SuB-Leichen (with what a SuB is).
   await expect(page.getByTestId('profile.top').first()).toContainText('Die Unendlichkeit in einer Stunde')
