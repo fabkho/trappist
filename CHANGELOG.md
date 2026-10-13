@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.12.0](https://github.com/fabkho/trappist/compare/v1.11.0...v1.12.0) (2026-10-13)
+
+
+### Features
+
+* **orga:** a weekend is just Volume N, invite codes default to VOLUME&lt;n&gt; ([#173](https://github.com/fabkho/trappist/issues/173)) ([7becae0](https://github.com/fabkho/trappist/commit/7becae0825097519a50e01fede0c1c6cca50e683))
+
+
+### Fixes
+
+* **profile:** Bookie accepts the real profile link and a bare name ([#172](https://github.com/fabkho/trappist/issues/172)) ([f525cf0](https://github.com/fabkho/trappist/commit/f525cf04b208fa863ab2f5a210fe0ee1d23988c1))
+
 ## [1.11.0](https://github.com/fabkho/trappist/compare/v1.10.0...v1.11.0) (2026-10-13)
 
 
