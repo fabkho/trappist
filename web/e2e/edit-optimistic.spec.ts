@@ -32,8 +32,11 @@ async function memberOnProfile(page: Page, extras: Parameters<typeof completeMem
 }
 
 test('Speichern returns at once, slow or offline, and the change reaches the database', async ({ page, context }) => {
-  // The flow has several 2 s writes and one offline round trip: 30 s was its budget, Haustiere adds a sheet.
-  test.setTimeout(45_000)
+  // The flow has several 2 s writes (and every page load waits 2 s on `my_role`, a POST) and one offline round
+  // trip: 30 s was its budget, Haustiere adds a sheet. 36 s on a laptop; the release runner's two cores take
+  // up to 40% longer (run 38426866900: 5.7 min for the suite where 1.13.1's took 4.1), and a bare 45 s there
+  // ended the flow while the last write was still on its way (the config's CI base of 60 s was lowered by it).
+  test.setTimeout(process.env.CI ? 120_000 : 45_000)
   const member = await memberOnProfile(page, { bio: 'Früher.' })
 
   // Haustiere: a row with a sheet of chips, on screen at once like the rest and in the database a moment later.
