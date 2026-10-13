@@ -156,13 +156,15 @@ describe('the Orga', () => {
 
   it('deletes a retired weekend for good: refused while active, codes and links go, the Volume is free again', async () => {
     const weekend = await createWeekend()
-    const volume = (await admin.weekends()).data!.find((w) => w.id === weekend)!.volume
+    // A number of its own, far above the others: parallel tests create weekends at max + 1, and one of them
+    // would take the freed number between the delete and the re-create below.
+    const volume = 500_000 + Math.floor(Math.random() * 400_000)
     expect((await admin.deleteWeekend(weekend)).error).toBe('Nur ein beendetes Wochenende kann gelöscht werden. Beende es zuerst.')
     expect((await createAdmin(ida.client).deleteWeekend(weekend)).error).toBe('Das kann nur die Orga.')
     await admin.createInvite({ label: TEST_INVITE_LABEL, maxUses: 2, weekendId: weekend })
     await admin.createInvite({ label: TEST_INVITE_LABEL, maxUses: 2, weekendId: weekend })
     const day = isoDay(new Date())
-    await admin.saveWeekend({ id: weekend, startsOn: day, endsOn: day, location: `${TEST_WEEKEND_PREFIX} Harz`, isActive: false })
+    await admin.saveWeekend({ id: weekend, startsOn: day, endsOn: day, location: `${TEST_WEEKEND_PREFIX} Harz`, isActive: false, volume })
     expect((await admin.weekendDeleteImpact(weekend)).data).toEqual({ volume, inviteCodes: 2, members: 0, isActive: false })
 
     expect(await admin.deleteWeekend(weekend)).toEqual({ error: null })
@@ -174,6 +176,10 @@ describe('the Orga', () => {
 
     const again = await admin.saveWeekend({ startsOn: day, endsOn: day, location: `${TEST_WEEKEND_PREFIX} Harz`, isActive: true, volume })
     expect(again.error).toBeNull()
+    // Leave no far-off Volume behind: it would move every later max + 1.
+    const recreated = (await admin.weekends()).data!.find((w) => w.volume === volume)!
+    await admin.saveWeekend({ id: recreated.id, startsOn: day, endsOn: day, location: `${TEST_WEEKEND_PREFIX} Harz`, isActive: false, volume })
+    expect(await admin.deleteWeekend(recreated.id)).toEqual({ error: null })
   })
 
   it('defaults a weekend\'s invite code to its Volume: VOLUME<n>, a suffix when taken, her own code wins', async () => {
