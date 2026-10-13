@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { keyboardInsetOf, keyboardRoomOf, keyboardShown, layoutHeightOf, paletteLift, revealDelta, sheetLift } from '../layers/ui/utils/keyboard'
+import {
+  keyboardInsetOf,
+  keyboardRoomOf,
+  keyboardShown,
+  layoutHeightOf,
+  paletteBottomOnScreen,
+  paletteLift,
+  readViewport,
+  revealDelta,
+  sheetLift,
+  type ViewportReading,
+  type ViewportSample,
+} from '../layers/ui/utils/keyboard'
 
 /**
  * Following the on-screen keyboard (composables/useKeyboardInset.ts, UiSheet): how
@@ -141,5 +153,127 @@ describe('what counts as a keyboard', () => {
     // visualViewport 714 → 404 while innerHeight wobbles to 561 and clientHeight stays 714.
     expect(keyboardInsetOf(layoutHeightOf(561, 714), { height: 404, offsetTop: 0 })).toBe(310)
     expect(keyboardInsetOf(layoutHeightOf(714, 714), { height: 714, offsetTop: 0 })).toBe(0)
+  })
+})
+
+/**
+ * A model of what iOS reports while the search palette takes the keyboard (r10), fed through the one reader
+ * (readViewport) step by step, as useKeyboardViewport does: a reading in the event itself (`settled` false: the
+ * installed app's `offsetTop` can still be the old one there, WebKit bug 237851), then the ones a frame or more on.
+ * `actual` is where the visual viewport really is; the palette is right when its bottom is `gap` above the
+ * keyboard's top edge on the screen (`viewport.height`: the accessory pill is outside the visual viewport).
+ *
+ * Numbers: an iPhone 15 Pro (393 × 852) in the installed app, the owner's screenshot of 2026-10-13: keyboard and
+ * pill cover 366, so 486 stay in view; the palette's bottom stood at 325 instead of 478, 155 too high — the pan iOS
+ * made to reveal the query, which the pin had taken as 0. innerHeight wobbling under clientHeight is Tamagui's
+ * measurement on iOS 26.
+ */
+describe('the search palette on the iOS keyboard, step by step (r10)', () => {
+  const gap = 8
+  const resting = 30
+  interface Step {
+    what: string
+    sample: ViewportSample
+    actual: number
+    settled: boolean
+  }
+  const sample = (height: number, offsetTop: number, innerHeight = 852, clientHeight = 852): ViewportSample => ({
+    innerHeight,
+    clientHeight,
+    viewport: { height, offsetTop, scale: 1 },
+  })
+
+  /** Replays the steps through the reader and returns, per step, where the palette's bottom is against where it should be. */
+  function replay(steps: Step[], pinned = true) {
+    let pan = 0
+    return steps.map((step) => {
+      const reading: ViewportReading = readViewport(step.sample, { pinned, settled: step.settled, pan })
+      pan = reading.pan
+      const keyboardUp = reading.inset > 0
+      const bottom = paletteBottomOnScreen(reading, step.actual, gap, resting)
+      // Keyboard down: at rest, not lifted (a pan iOS leaves behind moves everything fixed alike; nothing to follow).
+      const want = keyboardUp ? step.sample.viewport!.height - gap : reading.layout - resting - step.actual
+      return { what: step.what, settled: step.settled, inset: reading.inset, bottom, want }
+    })
+  }
+
+  const focusAndPan: Step[] = [
+    { what: 'before the focus', sample: sample(852, 0), actual: 0, settled: true },
+    // The installed app reports the keyboard's end height as it starts to move; innerHeight wobbles, clientHeight holds.
+    { what: 'the keyboard starts (resize event)', sample: sample(486, 0, 561), actual: 0, settled: false },
+    { what: 'mid-animation', sample: sample(486, 0, 700), actual: 0, settled: true },
+    // iOS pans the visual viewport to the query; the window cannot scroll (root overflow hidden), so the pin cannot undo it.
+    { what: 'the pan, in its own event (offsetTop still 0)', sample: sample(486, 0, 561), actual: 155, settled: false },
+    { what: 'the pan, two frames on', sample: sample(486, 155, 561), actual: 155, settled: true },
+    { what: 'settled (300 ms on)', sample: sample(486, 155), actual: 155, settled: true },
+    // QuickType's bar comes (44) and goes, on its own schedule.
+    { what: 'QuickType bar on, in its event', sample: sample(442, 155), actual: 155, settled: false },
+    { what: 'QuickType bar on', sample: sample(442, 155), actual: 155, settled: true },
+    { what: 'QuickType bar off', sample: sample(486, 155), actual: 155, settled: true },
+    // A drag on the chrome scrolled the window and the pin put it back: the pan is gone.
+    { what: 'after a scroll put back, settled', sample: sample(486, 0), actual: 0, settled: true },
+    // Done: the keyboard goes; on iOS 26 the visual viewport can stay panned (Apple Developer Forums 800125).
+    { what: 'the keyboard down, still panned', sample: sample(852, 24), actual: 24, settled: true },
+    { what: 'the next keyboard (resize event)', sample: sample(486, 0), actual: 0, settled: false },
+    { what: 'the next keyboard, settled', sample: sample(486, 0), actual: 0, settled: true },
+  ]
+
+  it('sits right above the keyboard in every settled step', () => {
+    for (const step of replay(focusAndPan).filter((s) => s.settled)) {
+      expect({ what: step.what, bottom: step.bottom }).toEqual({ what: step.what, bottom: step.want })
+    }
+  })
+
+  it('rides the keyboard from its first event, before the pan is known', () => {
+    const [, starts] = replay(focusAndPan)
+    expect(starts!.bottom).toBe(486 - gap)
+    expect(starts!.inset).toBe(366)
+  })
+
+  it('keeps the pan it knew through an event that reads the old offsetTop (QuickType)', () => {
+    const steps = replay(focusAndPan)
+    const quickType = steps.find((s) => s.what === 'QuickType bar on, in its event')!
+    expect(quickType.bottom).toBe(quickType.want)
+  })
+
+  it('is off by the pan only inside the event that reports it, for a frame', () => {
+    const steps = replay(focusAndPan)
+    expect(steps.filter((s) => s.bottom !== s.want).map((s) => s.what)).toEqual(['the pan, in its own event (offsetTop still 0)'])
+  })
+
+  it('reproduces the screenshot when the pan is taken as 0 (the pinned reader before r10)', () => {
+    const before = keyboardInsetOf(layoutHeightOf(561, 852), { height: 486, offsetTop: 0 })
+    expect(before).toBe(366)
+    // Its bottom stood at 486 − 8 − 155 = 323 on the screen: about the 325 of the owner's screenshot.
+    expect(paletteBottomOnScreen({ inset: before, layout: 852 }, 155, gap, resting)).toBe(323)
+  })
+
+  it('starts the next keyboard from no pan once the keyboard went down', () => {
+    expect(readViewport(sample(852, 24), { pinned: true, settled: true, pan: 155 }).pan).toBe(0)
+    expect(readViewport(sample(852, 24), { pinned: true, settled: true, pan: 155 }).inset).toBe(0)
+  })
+
+  it('takes offsetTop as it is when not pinned (a field in the page) or pinch-zoomed, as Libellus does', () => {
+    expect(readViewport(sample(486, 155), { pinned: false, settled: false, pan: 0 }).inset).toBe(211)
+    const zoomed = { innerHeight: 852, clientHeight: 852, viewport: { height: 300, offsetTop: 200, scale: 2 } }
+    expect(readViewport(zoomed, { pinned: true, settled: false, pan: 0 }).pan).toBe(200)
+  })
+
+  it('fits the palette in what stays in view, so its far end is on the screen and its list can reach every row', () => {
+    // room − safe area top (59) − xxxl (48) − gap: the most the palette may be; its top then sits under the status bar.
+    const reading = readViewport(sample(486, 155), { pinned: true, settled: true, pan: 0 })
+    expect(reading.room).toBe(486)
+    const height = reading.room! - 59 - 48 - gap
+    const bottom = paletteBottomOnScreen(reading, 155, gap, resting)
+    expect(bottom - height).toBe(59 + 48)
+  })
+
+  it('reads no keyboard without a visual viewport', () => {
+    expect(readViewport({ innerHeight: 852, clientHeight: 852, viewport: null }, { pinned: true, settled: true, pan: 0 })).toEqual({
+      inset: 0,
+      room: null,
+      layout: 852,
+      pan: 0,
+    })
   })
 })
