@@ -2154,6 +2154,19 @@ button, no link, not settled). Blocked, unsupported, already on: nothing. Flow: 
 the done screen).
 - [x] Web  - [ ] iOS  - [ ] Android
 
+### Buchblatt  (web: `components/profile/BookSheet.vue` over `MemberSheet.vue`, `ProfileShelf.vue` `openable`, `data/bookLinks.ts`, `copy/bookSheet.ts`)
+
+A tap on a book of another member's profile (Lieblingsbücher `profile.top`, „Hat mir nicht gefallen“ `profile.hateBook`; not SuB-Leichen, not on Mein Profil, not in the Orga's member detail) opens a `UiSheet` over the profile sheet:
+`book.sheet` (title „Buch“, „Fertig“ closes, `book.sheet.action`), the cover large (`xl`), `book.title`, `book.author` („von <Autorin>“), the Klappentext under „KLAPPENTEXT“ when known (`book.blurb`, paragraphs kept) and one button `book.open`:
+**„In <App> öffnen“**, `<App>` the **viewer's** own app from her own links, first of Goodreads → READO → Fable → Bookie (StoryGraph is not one of the six links a member can enter, so it is not in the list); no link: „Bei Open Library ansehen“.
+The link is `target="_blank" rel="noopener noreferrer"` (never opened directly), so the system may hand it to the installed app; the line under it says so.
+
+- What each app takes (curl, 2026-10-13): **Goodreads** `goodreads.com/book/isbn/<ISBN>` redirects to the book (200); without an ISBN `goodreads.com/search?q=<Titel Autorin>`. **READO** (`reado.app`) answers every request with a Cloudflare challenge (403), no book or search URL could be verified: the link is `reado.app/de`. **Fable** `fable.co/search?q=` answers 200 but ignores the query: `fable.co`. **Bookie** has no public book or search URL: `bookie.de/de`. Open Library: `openlibrary.org/isbn/<ISBN>`, else `openlibrary.org/search?q=`. Only Goodreads and Open Library therefore lead to the book itself; the other three open the app.
+- Data: a book picked from the search saves its ISBN (Open Library's `isbn`, a German 13-digit one first) and Klappentext (Apple's `description` as plain text, ≤ 2000 characters) with the title (`books.isbn`, `books.blurb`; `set_books` strips the ISBN to digits, keeps what she has when the list is saved again without them; `member_profile` and `export_my_data` carry both). Typed and older books have neither: the sheet shows what exists, the link searches. No backfill. Open Library's own descriptions and Google Books are not asked (the work record is another request per pick, Google would need a Datenschutz line for little gain).
+- The sheet lies outside the profile drawer: while it is open the drawer is not dismissible (`:dismissible="!bookOpen"`), and the layer's sheet is `pointer-events-auto` (the drawer's lock sets `none` on `body`).
+- Libellus has no book-detail sheet (its Book page is a route); this is the layer's `UiSheet` with Libellus' typography (eyebrow, body, large cover).
+- Tests: `tests/book-links.test.ts` (priority, URLs), `tests/books.test.ts` (ISBN/Klappentext from the sources), `supabase/tests/book_isbn_test.sql`, e2e `book-sheet.spec.ts`.
+
 ### Profil bearbeiten  (web: `app/pages/profil/bearbeiten/index.vue`, `app/components/profile-edit/`)
 Purpose: edit a complete profile as one page of settings rows (Libellus' Profile → Account), a row opening one sheet
 with just its field. Design: owner-approved mocks `shots/fabkho-r4-profile-mocks/{zeilen,sheet,kontaktbogen}-*`.

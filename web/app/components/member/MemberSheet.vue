@@ -5,6 +5,7 @@ import { member as copy } from '~/copy/member'
 import { useMemberStore } from '~/stores/member'
 import { CLOSE_SHARE, LARGE, closesOnRelease, mediumHeight } from './detents'
 import { settle } from '#ui/utils/sheetDrag'
+import type { Book } from '~/data/profile'
 
 // The profile sheet (#12, docs/DESIGN.md §5/§7; layout C): Libellus' sheet chrome
 // (`surfaceSheet`, the sheet corners, the grabber, the scrim) with drag-to-dismiss
@@ -317,6 +318,15 @@ watch(
 
 const p = computed(() => store.profile)
 const genres = computed(() => (p.value ? genreNames(p.value.genres, p.value.genreOther) : []))
+
+// A tap on one of her books: the book sheet, kept set after closing so it can leave with its content. It lies
+// outside the drawer, so a tap in it is a tap outside for Vaul: while it is open the drawer is not dismissible.
+const openedBook = ref<Book | null>(null)
+const bookOpen = ref(false)
+function openBook(book: Book) {
+  openedBook.value = book
+  bookOpen.value = true
+}
 </script>
 
 <script lang="ts">
@@ -332,6 +342,7 @@ let lastMedium = 300
     :active-snap-point="activeDetent"
     :fade-from-index="0"
     :close-threshold="0.3"
+    :dismissible="!bookOpen"
     @update:open="emit('update:open', $event)"
     @update:active-snap-point="onDetent"
   >
@@ -405,6 +416,8 @@ let lastMedium = 300
                     :handles="p.handles"
                     :shared="store.shared"
                     with-head
+                    open-books
+                    @open-book="openBook"
                   />
                 </div>
               </template>
@@ -460,6 +473,8 @@ let lastMedium = 300
   </DrawerRoot>
   <!-- The ⋯ menu's action sheet and report sheet, over this one (and over a chat). -->
   <SafetyHost />
+  <!-- A book of hers, over this sheet (outside its drawer, which holds the pointer: like the menu above). -->
+  <ProfileBookSheet v-if="openedBook" v-model:open="bookOpen" :book="openedBook" />
 </template>
 
 <style>

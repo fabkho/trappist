@@ -16,7 +16,16 @@ import { imageType } from './chat'
  */
 
 /** One suggestion: what the function answers (supabase/functions/books/catalog.ts, BookHit). */
-export type BookSuggestion = { title: string; author: string; year: number | null; cover: string | null }
+export type BookSuggestion = {
+  title: string
+  author: string
+  year: number | null
+  cover: string | null
+  /** ISBN-13/-10 (digits) when Open Library names one; null otherwise. */
+  isbn: string | null
+  /** The Klappentext (plain text) when Apple has one; null otherwise. */
+  blurb: string | null
+}
 
 /** Below this many characters nothing is asked. */
 export const BOOK_SEARCH_MIN = 2
@@ -56,6 +65,8 @@ export function readSuggestions(data: unknown): BookSuggestion[] {
           author: typeof it.author === 'string' ? it.author.trim() : '',
           year: typeof it.year === 'number' && Number.isInteger(it.year) ? it.year : null,
           cover: typeof it.cover === 'string' && it.cover ? it.cover : null,
+          isbn: typeof it.isbn === 'string' && /^([0-9]{13}|[0-9]{9}[0-9Xx])$/.test(it.isbn) ? it.isbn : null,
+          blurb: typeof it.blurb === 'string' && it.blurb.trim() ? it.blurb.trim().slice(0, 2000) : null,
         },
       ]
     })

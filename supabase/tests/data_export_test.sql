@@ -108,7 +108,7 @@ select isnt((:'ana_export'::jsonb) #>> '{account,terms_accepted_at}', null, 'whe
 select is((:'ana_export'::jsonb) #>> '{profile,name}', 'Ana', 'her profile');
 select is((:'ana_export'::jsonb) #>> '{profile,bio}', 'Liest Ana', 'all of it');
 select is((:'ana_export'::jsonb) -> 'books', jsonb_build_array(jsonb_build_object(
-    'kind', 'top', 'position', 1, 'title', 'Emma', 'author', 'Jane Austen', 'cover', null,
+    'kind', 'top', 'position', 1, 'title', 'Emma', 'author', 'Jane Austen', 'cover', null, 'isbn', null, 'blurb', null,
     'created_at', (:'ana_export'::jsonb) #> '{books,0,created_at}',
     'updated_at', (:'ana_export'::jsonb) #> '{books,0,updated_at}')), 'her books');
 select is((:'ana_export'::jsonb) #>> '{weekends,0,title}', 'Volume 9301', 'her weekends, named „Volume N“ (no title of their own)');

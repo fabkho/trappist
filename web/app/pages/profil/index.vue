@@ -67,7 +67,7 @@ const addPlace = computed(() => {
 /** The shelf of the Lieblingsbücher or of the SuB-Leichen (ProfileBody). */
 const shelf = (list: 'top' | 'sub') => document.querySelector(`[data-testid="profile.${list}Shelf"]`)
 
-async function addToShelf(book: { title: string; author: string | null; coverSource: string | null }, how: ChosenHow) {
+async function addToShelf(book: { title: string; author: string | null; coverSource: string | null; isbn?: string | null; blurb?: string | null }, how: ChosenHow) {
   const list = addingTo.value
   if (!list) return
   const from = departureOf(how.cover)
@@ -80,7 +80,7 @@ async function addToShelf(book: { title: string; author: string | null; coverSou
 }
 
 function picked(book: BookSuggestion, how: ChosenHow) {
-  void addToShelf({ title: book.title, author: book.author || null, coverSource: book.cover }, how)
+  void addToShelf({ title: book.title, author: book.author || null, coverSource: book.cover, isbn: book.isbn, blurb: book.blurb }, how)
 }
 
 function typed(title: string, how: ChosenHow) {

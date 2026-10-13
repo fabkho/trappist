@@ -144,8 +144,9 @@ describe('the profile sheet', () => {
       weekendVolumes: [beritFilled.weekendVolume],
       genres: ['lyrik', 'andere'],
       genreOther: 'Briefromane',
-      topBooks: beritFilled.top,
-      hateBooks: beritFilled.hate,
+      // A book without a pick from the search has no ISBN and no Klappentext.
+      topBooks: beritFilled.top.map((b) => ({ ...b, isbn: null, blurb: null })),
+      hateBooks: beritFilled.hate.map((b) => ({ ...b, isbn: null, blurb: null })),
       bio: 'Ich lese am liebsten laut vor.',
       isHost: false,
       more: NO_MORE,

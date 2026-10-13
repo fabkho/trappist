@@ -10,8 +10,9 @@
 //                                one row per book (title and first author)
 //   web/app/data/entities.ts     decodeEntities
 // What changed for a suggestion list (see docs/parity.md, "Buchsuche"): only a
-// title, an author, a year and a cover come out (no ISBNs, editions, Catalogue
-// or Library); a genre-only subtitle ("Roman", "Thriller") goes; an Open Library
+// title, an author, a year and a cover come out, plus the ISBN (Open Library's, a
+// German 13-digit one first) and the Klappentext (Apple's description) for the
+// sheet another member's book opens (no editions, Catalogue or Library); a genre-only subtitle ("Roman", "Thriller") goes; an Open Library
 // work offers its German edition's title and its own and shows the one the
 // query matches; the year is the earliest any source knows (the book's, not
 // the ebook's); only the German storefront is asked (one Apple call a query);
@@ -25,7 +26,19 @@
 // ---------------------------------------------------------------- the answer
 
 /** One suggestion as the app gets it. `cover` is only ever fetched by the function (`GET ?cover=`). */
-export type BookHit = { title: string; author: string; year: number | null; cover: string | null }
+export type BookHit = {
+  title: string
+  author: string
+  year: number | null
+  cover: string | null
+  /** ISBN-13 or -10 (digits) of an edition Open Library knows; null when no source names one. */
+  isbn: string | null
+  /** The Klappentext as plain text (Apple's description), at most BLURB_MAX characters; null when unknown. */
+  blurb: string | null
+}
+
+/** The Klappentext the profile stores (books_blurb_len). */
+export const BLURB_MAX = 2000
 
 /** How many suggestions the list shows. */
 export const MAX_HITS = 8
@@ -52,6 +65,7 @@ export const OPENLIBRARY_FIELDS = [
   'title',
   'author_name',
   'first_publish_year',
+  'isbn',
   'cover_i',
   'readinglog_count',
   'ratings_count',
@@ -314,6 +328,7 @@ export type AppleItem = {
   artworkUrl100?: string
   artworkUrl60?: string
   userRatingCount?: number
+  description?: string
 }
 
 export type OpenLibraryDoc = {
@@ -321,6 +336,7 @@ export type OpenLibraryDoc = {
   title?: string
   author_name?: string[]
   first_publish_year?: number
+  isbn?: string[]
   cover_i?: number
   ratings_count?: number
   readinglog_count?: number
@@ -335,6 +351,8 @@ export type Candidate = {
   year: number | null
   cover: string | null
   popularity: number
+  isbn?: string | null
+  blurb?: string | null
   source: 'apple' | 'openlibrary'
 }
 
@@ -348,6 +366,36 @@ export function appleArtwork(url: string, width = 120, height = 180): string {
 /** Open Library's cover by id, size M (180 px wide; S is 38 px, too small even at 1×). */
 export function openLibraryCover(base: string, coverId: number): string {
   return `${trimBase(base)}/b/id/${coverId}-M.jpg`
+}
+
+/** Apple's description (HTML with <br/> and entities) as plain text: paragraphs kept, cut at a word within BLURB_MAX; null when empty. */
+export function blurbText(html: string | undefined): string | null {
+  if (!html) return null
+  const text = decodeEntities(
+    html
+      .replace(/<\s*br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|li)>/gi, '\n')
+      .replace(/<[^>]*>/g, ''),
+  )
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/^[_\-=\s]{6,}$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  if (!text) return null
+  if (text.length <= BLURB_MAX) return text
+  const cut = text.slice(0, BLURB_MAX - 1)
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), BLURB_MAX / 2)).trimEnd()}…`
+}
+
+/** The ISBN to keep out of Open Library's list: a German 13-digit one, else any 13-digit, else a 10-digit; null for none. */
+export function pickIsbn(list: readonly unknown[] | undefined): string | null {
+  const all = (list ?? []).filter((x): x is string => typeof x === 'string').map((x) => x.replace(/[-\s]/g, ''))
+  const thirteen = all.filter((x) => /^97[89][0-9]{10}$/.test(x))
+  return (
+    thirteen.find((x) => x.startsWith('9783')) ?? thirteen[0] ?? all.find((x) => /^[0-9]{9}[0-9Xx]$/.test(x)) ?? null
+  )
 }
 
 /** Apple's ebook results as candidates (Libellus snapshotFromApple, reduced). */
@@ -368,6 +416,7 @@ export function fromApple(body: unknown): Candidate[] {
         year: Number.isInteger(year) && year > 0 ? year : null,
         cover: artwork ? appleArtwork(artwork) : null,
         popularity: item.userRatingCount ?? 0,
+        blurb: blurbText(item.description),
         source: 'apple' as const,
       },
     ]
@@ -395,6 +444,7 @@ export function fromOpenLibrary(body: unknown, coversBase: string): Candidate[] 
         year: doc.first_publish_year && doc.first_publish_year > 0 ? doc.first_publish_year : null,
         cover: coverId && coverId > 0 ? openLibraryCover(coversBase, coverId) : null,
         popularity: (doc.readinglog_count ?? 0) + (doc.ratings_count ?? 0),
+        isbn: pickIsbn(doc.isbn),
         source: 'openlibrary' as const,
       },
     ]
@@ -454,6 +504,9 @@ export function mergeBooks(query: string, answers: { apple?: readonly Candidate[
         author: authorLine(authors),
         year: years.length ? Math.min(...years) : null,
         cover: pick.candidate.cover,
+        // Apple knows the Klappentext, Open Library the ISBN: a book found by both has both.
+        isbn: group.find((row) => row.candidate.isbn)?.candidate.isbn ?? null,
+        blurb: group.find((row) => row.candidate.blurb)?.candidate.blurb ?? null,
       } satisfies BookHit,
       quality,
       score: rankScore(query, pick.title, quality, Boolean(pick.candidate.cover), authorLine(authors)),

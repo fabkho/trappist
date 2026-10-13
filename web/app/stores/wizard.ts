@@ -646,13 +646,15 @@ export const useWizardStore = defineStore('wizard', () => {
    * the whole „Mehr über dich“, as stored plus this book; `submitEdit`): the profile shows it before the
    * database has it, and a refusal puts it back and says why in the banner on `/profil`.
    */
-  function addBook(list: 'top' | 'sub', book: { title: string; author?: string | null; coverSource?: string | null }): Saved {
+  function addBook(list: 'top' | 'sub', book: { title: string; author?: string | null; coverSource?: string | null; isbn?: string | null; blurb?: string | null }): Saved {
     const p = profileStore.profile
     if (!p) return NO_BACKEND
     const row: BookRow = {
       title: book.title.replace(/\s+/g, ' ').trim().slice(0, BOOK_TITLE_MAX),
       author: (book.author ?? '').trim().slice(0, BOOK_AUTHOR_MAX),
       coverSource: book.coverSource ?? null,
+      isbn: book.isbn ?? null,
+      blurb: book.blurb ?? null,
     }
     if (!row.title) return { error: null, field: null }
     // The first empty place, else one more at the end, while the list has room (ten).

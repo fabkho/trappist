@@ -50,6 +50,8 @@ const props = withDefaults(
     /** „Was euch verbindet“ (`sharedWith()`): undefined or null shows no card, [] the quiet sentence. */
     shared?: readonly Reason[] | null
     layout?: 'kacheln' | 'offen'
+    /** Another member's books are buttons: a tap emits `open-book` (the member sheet shows the book, MemberBookSheet, outside its drawer). */
+    openBooks?: boolean
     /**
      * Her own shelves' empty places: `link` (the default) one dashed place after Lieblingsbücher that are not full (ten),
      * leading to Profil bearbeiten; `search` one dashed place after the Lieblingsbücher and one after the SuB-Leichen
@@ -62,7 +64,7 @@ const props = withDefaults(
   { host: false, more: null, handles: null, own: false, withHead: false, shared: null, layout: 'kacheln', addTop: 'link' },
 )
 /** `addTop="search"`: a „+“ on her shelf was tapped, for the book search of that list. */
-const emit = defineEmits<{ add: [list: 'top' | 'sub'] }>()
+const emit = defineEmits<{ add: [list: 'top' | 'sub']; 'open-book': [book: Book] }>()
 
 const facts = shell.profile.facts
 const sub = computed(() => props.more?.subBooks ?? [])
@@ -249,7 +251,9 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
       :books="top"
       kind="top"
       glow
+      :openable="openBooks"
       :testids="{ section: 'profile.books', shelf: 'profile.topShelf', book: 'profile.top' }"
+      @open="emit('open-book', $event as Book)"
     >
       <NuxtLink
         v-if="own && addTop === 'link' && top.length < BOOKS_MAX"
@@ -309,7 +313,9 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
       :heading="shell.profile.hate"
       :books="hate"
       kind="hate"
+      :openable="openBooks"
       :testids="{ section: 'profile.hate', shelf: 'profile.hateShelf', book: 'profile.hateBook' }"
+      @open="emit('open-book', $event as Book)"
     />
 
     <!-- Lieblings-Serien & Filme: the same row of covers, with their posters (TMDB's, kept by us). On her own
