@@ -35,6 +35,18 @@ const voiceRecord = CI && !process.env.E2E_CHROMIUM
       },
     ]
 
+// An Android phone's viewport in Chrome for the flows that must hold there too (a sheet's place on the
+// screen, sheet-flush.spec.ts). Like the voice recording it needs Chromium, which CI does not install.
+const android = CI && !process.env.E2E_CHROMIUM
+  ? []
+  : [
+      {
+        name: 'android',
+        testMatch: /sheet-flush\.spec\.ts$/,
+        use: { ...devices['Pixel 7'], browserName: 'chromium' as const },
+      },
+    ]
+
 // User flows on a phone-sized viewport. Together with docs/parity.md these are
 // the behavioral reference for any native port (SPEC.md §8).
 export default defineConfig({
@@ -73,6 +85,7 @@ export default defineConfig({
   projects: [
     { name: 'flows', testIgnore: /(map|sheet|host|chat-voice-record)\.spec\.ts$/ },
     ...voiceRecord,
+    ...android,
     { name: 'dev-account-map', testMatch: /map\.spec\.ts$/ },
     { name: 'dev-account-sheet', testMatch: /sheet\.spec\.ts$/, dependencies: ['dev-account-map'] },
     { name: 'host', testMatch: /host\.spec\.ts$/, dependencies: ['flows', 'dev-account-sheet'] },

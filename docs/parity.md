@@ -213,7 +213,7 @@ also WebKit bug 301172, fixed / sticky drift in standalone PWAs). The UI layer's
 (composables/useKeyboardInset.ts, always on in WebKit on an iPhone) looks 300 ms after things are still once a viewport
 resize or scroll, a focus change, a layer on the keyboard closing, `pageshow` or `visibilitychange`: a pan left with the
 keyboard down gets a scroll nudge first, and what stays is subtracted from the bottom of the floating chrome and the
-sheets (`--viewport-pan`, `float-bottom`, `bottom-screen`); a shrunk layout viewport in the installed app gets the display
+sheets (`--viewport-pan`, `float-bottom`, `screen-bottom`); a shrunk layout viewport in the installed app gets the display
 flip that makes WebKit measure it again. The decision is `strandedViewport` (utils/keyboard.ts), replayed in
 `web/tests/ui-keyboard.test.ts`; `web/e2e/palette-keyboard.spec.ts` leaves a stand-in keyboard panned. Only a real iPhone
 can say whether the nudge alone lets go of the pan, and whether the flip brings a shrunk app back.
