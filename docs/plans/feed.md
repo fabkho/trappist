@@ -3,7 +3,7 @@
 Phase 1: plan and mock only, no app code. Mock: [`docs/design-sketches/feed.html`](../design-sketches/feed.html)
 (renders: `~/orca/specs/trappist/shots/fabkho-r10-feed-plan/`, `node docs/design-sketches/feed-shots.mjs <out>` after
 `node web/scripts/design-sketches.mjs feed`). Request: Nina, via the owner. Owner decisions of 2026-10-13 are marked
-**(owner)**; everything else is a proposal the owner may overrule ([Open questions](#open-questions-for-the-owner)).
+**(owner)**; the answers of the same day to the plan's questions are in [Owner answers](#owner-answers-2026-10-13).
 
 ## What it is
 
@@ -20,7 +20,7 @@ map) **(owner)**. Members post; uses: a buddy-read call, what I'm reading, say h
 Rules **(owner)**: newest first, always; filter „Alle“ (default) / „Nur Freunde“; visibility per post „Alle“ (every
 registered member of every Volume, never the public web) / „Nur Freunde“ (the author's accepted connections),
 **enforced by RLS**; reactions = the chat's six; polls show results only after you voted, only the creator sees who
-voted what; host/Orga pin announcements; Orga hides/deletes any post; report like the chat.
+voted what; the Orga (admins; the host is always one) pins announcements; Orga hides/deletes any post; report like the chat.
 
 **Editing (owner, decided 2026-10-13):** post text (incl. a caption and a book post's words) and comments are editable
 any time and then carry a visible „bearbeitet“; images are not editable (delete the post instead); a poll's question and
@@ -67,7 +67,7 @@ Indexes: `(created_at desc, id desc)` (keyset), `(author_id, created_at desc)`, 
 The six emoji are kept in **one place**: a new SQL function `public.reaction_emojis()` (immutable, `{❤️,😂,😮,😢,🔥,📚}`)
 used by the new check `emoji = any(public.reaction_emojis())`; `message_reactions_emoji_known` stays as it is (no
 rewrite of a working constraint) and a pgTAP case asserts both sets are equal. Web: `REACTIONS` moves from
-`data/chat.ts` to `data/reactions.ts` (re-exported from chat.ts). Comments get **no reactions in v1** (open question).
+`data/chat.ts` to `data/reactions.ts` (re-exported from chat.ts). Comments get **no reactions in v1** (unanswered; proposal stands).
 
 ### `feed_comments` (F2)
 `id`, `post_id` → `feed_posts` cascade, `author_id` → `profiles` **on delete set null**, `parent_id` → `feed_comments`
@@ -158,8 +158,8 @@ public.feed_friends(a, b): exists accepted `connections` row of the unordered pa
   the excerpt), logged. Same principle as chats (no message is ever readable for the Orga).
 - **Poll results**: `feed_poll_votes` select policy = own votes, or the post's author (`voter list`). Counts come only
   from `feed_poll_results(post)` (security definer): returns null counts unless the caller voted, is the author, or the
-  poll is closed (open question: closed polls show results to everyone — proposed yes, else a vote for „the next read“
-  never tells the non-voters what won).
+  poll is closed (owner: once a poll is closed everyone sees the result; else a vote for „the next read“ never tells the
+  non-voters what won).
 - **Writes**: `feed_posts`, `feed_comments`, poll tables: no direct insert/update/delete grant; only the RPCs below
   (they validate shapes across tables). `feed_reactions`: direct like `message_reactions` (column grants `post_id,
   account_id, emoji`, policies `account_id = auth.uid() and feed_post_visible(post_id) and not hidden caller`).
@@ -176,7 +176,7 @@ public.feed_friends(a, b): exists accepted `connections` row of the unordered pa
 | `delete_post(p_id)` | F1 | own (or Orga, logged); cascades; images to trash |
 | `set_post_reaction(p_post, p_emoji)` | F1 | optional convenience; the store may write the table directly as the chat does |
 | `post_reactions(p_post)` | F1 | who reacted with what (faces, filtered by blocks); everyone who sees the post |
-| `pin_post(p_id)`, `unpin_post(p_id)` | F1 | `feed_moderator()` = admin or host; only `visibility='all'` and not hidden (`feed_pin_needs_all`); pinning replaces the previous pin; logged in `admin_log` |
+| `pin_post(p_id)`, `unpin_post(p_id)` | F1 | `require_admin()` (the Orga; the host is always an admin, `SPEC.md` §3); only `visibility='all'` and not hidden (`feed_pin_needs_all`); pinning replaces the previous pin; logged in `admin_log` |
 | `admin_hide_post(p_id, p_reason)`, `admin_unhide_post(p_id)`, `admin_delete_post(p_id)`, same three for comments | F1/F2 | `require_admin()`; logged |
 | `report_feed_item(p_post, p_comment, p_reason, p_note)` | F1/F2 | as `report_member`, stores the excerpt, shares the 5/24 h limit |
 | `feed_comments(p_post)` | F2 | top-level comments oldest first, each with up to its replies (oldest first), tombstones, `can_edit`; visible authors only |
@@ -243,10 +243,9 @@ Einstellungen: a new group „Feed“ under Benachrichtigungen with the six swit
 - **Tab**: `ShellTabBar` gains `feed` (new `UiIcon` `feed`, additive, layer README), route `/feed`, locked until the
   profile is complete. Five tabs for admins (Karte · Friends · Feed · Profil · Orga): today's 72 pt tabs make a
   360 pt bar, too wide for 390 pt with the margins, so five tabs take ~62 pt each (`UiTabBar`, measure on a device); an accent dot on Feed only while an unseen pinned announcement exists
-  (`localStorage` per device; open question).
-- **Pages**: `/feed` (list), `/feed/<id>` (pushed detail with comments; push taps land here), `/feed/neu` (composer, if
-  variant B). Store `stores/feed.ts`, data `data/feed.ts`, copy `copy/feed.ts`, components in `components/feed/`.
-- **Card** (mock a1/a2, variant A recommended): `bg-surface-raised rounded-lg` + hairline + `shadow-raised`, face
+  (`localStorage` per device; owner: yes).
+- **Pages**: `/feed` (list), `/feed/<id>` (pushed detail with comments; push taps land here), no composer page (the composer is a sheet). Store `stores/feed.ts`, data `data/feed.ts`, copy `copy/feed.ts`, components in `components/feed/`.
+- **Card** (mock a1/a2, **variant A, owner**): `bg-surface-raised rounded-lg` + hairline + `shadow-raised`, face
   (`MemberAvatar` 36) + name in the serif italic + mono meta („vor 3 Std · Nur Freunde · bearbeitet“, globe / people
   icon), body in the serif (`callout`), reactions as quiet chips (hers in `accentSoft`), comment count, a heart button
   that opens the chat's reaction capsule (`ChatReactionBar`, generalised to `ReactionBar`). Variant B (b1): no cards,
@@ -263,7 +262,8 @@ Einstellungen: a new group „Feed“ under Benachrichtigungen with the six swit
 - **Book post**: a `fill` card inside with `UiCover md` (our stored copy), title in the serif, author, a status badge.
 - **Comments** (d1): one list, replies indented one level, „Antworten“, „bearbeitet“, tombstones; a glass composer bar
   at the bottom (the chat composer's pattern, text + GIF in F3), reply mode „Antwort an Dana ×“.
-- **Composer**: A sheet (e1) or **B page (e2, recommended)**: kind pills/segments, text area in the serif, „Wer sieht
+- **Composer**: **A, a `UiSheet` (e1), owner** — not the page (e2); the poll's fields scroll inside the sheet, which
+  rides on the keyboard, and the book search palette rises over it: kind pills, text area in the serif, „Wer sieht
   das?“ always visible with the sentence what it means; default visibility = her last choice (device), first time „Alle“.
   Poll: question field, options (free text or „Buch suchen“ → the existing `BookSearchPalette`), „Mehrere Antworten“
   switch, „Endet“ (`UiDateRow` + time), the lock note. Draft kept in `data/draft.ts` like the chat's.
@@ -350,16 +350,15 @@ Umfrage, push table, Einstellungen, Tab bar, Meldungen), `docs/DESIGN.md` (§5 t
 light exception), `web/layers/ui/README.md` (`UiAmbient` props, icons `feed`, `pin`, `poll`, `image`), `web/AGENTS.md`
 (e2e flow count), Datenschutz, Was ist neu.
 
-## Open questions for the owner
+## Owner answers (2026-10-13)
 
-Asked in the tab (German, short); the plan assumes the proposal in brackets.
-
-1. Karten (A) oder kompakt (B)? [A]
-2. Verfassen als Sheet (A) oder eigene Seite (B)? [B]
-3. Umfrage: Stimme endgültig, nicht änderbar? [ja, wie Instagram]
-4. Nach dem Ende einer Umfrage sehen alle das Ergebnis, auch wer nicht abgestimmt hat? [ja]
-5. Reaktionen auch auf Kommentare? [nein in v1]
-6. Anpinnen: nur eine Ankündigung zur Zeit, ersetzt die vorige; darf die Gastgeberin auch ohne Admin-Rolle pinnen? [ja, ja]
-7. Push-Voreinstellungen wie in f1 (an: Kommentare, Antworten, Umfrage beendet, Ankündigungen; aus: Reaktionen, Beiträge von Freunden)? [ja]
-8. Fotos pro Beitrag: bis zu 4? [ja]
-9. Punkt am Feed-Tab nur bei einer neuen Ankündigung? [ja]
+1. Post card: **A, cards** (mock a1/a2).
+2. Composer: **A, sheet** (mock e1); no `/feed/neu` page.
+3. A poll vote is **final** (no change, no take-back).
+4. Once a poll is closed, **everyone sees the result**.
+5. Reactions on comments: not answered; **none in v1** (proposal), easy to add later (`feed_comment_reactions`, same shape).
+6. Pinning: **admins only** (the host is always an admin: `accounts.is_host` requires `role = 'admin'`, `SPEC.md` §3),
+   **one pinned post at a time**, a new pin replaces the previous one.
+7. Push defaults **as proposed** (on: comments, replies, poll ended, announcements; off: reactions, friends' posts).
+8. **Up to 4 photos** per post.
+9. Accent dot on the Feed tab **only for an unseen pinned announcement**.
