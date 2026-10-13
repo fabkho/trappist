@@ -162,10 +162,10 @@ select is((select genres from public.member_profile(:'bea_id')), array['lyrik', 
 select is((select genre_other from public.member_profile(:'bea_id')), 'Briefromane',
   'with her own wording for "andere"');
 select is((select top_books from public.member_profile(:'bea_id')),
-  '[{"title":"Lieblingsbuch","author":null,"cover":null},{"title":"Zweites Lieblingsbuch","author":null,"cover":null},{"title":"Drittes Lieblingsbuch","author":null,"cover":null},{"title":"Middlemarch","author":"George Eliot","cover":null}]'::jsonb,
+  '[{"title":"Lieblingsbuch","author":null,"cover":null,"isbn":null,"blurb":null},{"title":"Zweites Lieblingsbuch","author":null,"cover":null,"isbn":null,"blurb":null},{"title":"Drittes Lieblingsbuch","author":null,"cover":null,"isbn":null,"blurb":null},{"title":"Middlemarch","author":"George Eliot","cover":null,"isbn":null,"blurb":null}]'::jsonb,
   'her top books in order');
 select is((select hate_books from public.member_profile(:'bea_id')),
-  '[{"title":"Ulysses","author":"James Joyce","cover":null},{"title":"Moby Dick","author":null,"cover":null}]'::jsonb,
+  '[{"title":"Ulysses","author":"James Joyce","cover":null,"isbn":null,"blurb":null},{"title":"Moby Dick","author":null,"cover":null,"isbn":null,"blurb":null}]'::jsonb,
   'the ones she could not stand, in order');
 select is((select bio from public.member_profile(:'bea_id')), 'Lese gern laut vor.', 'and her bio');
 select is((select hate_books from public.member_profile(:'ana_id')), '[]'::jsonb,

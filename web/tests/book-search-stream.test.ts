@@ -7,7 +7,7 @@ import { BOOK_SEARCH_DEBOUNCE_MS, BOOK_SEARCH_MAX, createBookSearch, isAbort, me
  * the two she sees where. No stack: the function is a fake that streams as told.
  */
 
-const book = (title: string, author = 'Anna Autorin'): BookSuggestion => ({ title, author, year: 2020, cover: null })
+const book = (title: string, author = 'Anna Autorin'): BookSuggestion => ({ title, author, year: 2020, cover: null, isbn: null, blurb: null })
 const titles = (list: BookSuggestion[]) => list.map((b) => b.title)
 
 describe('mergeLate: the full list after the first one', () => {

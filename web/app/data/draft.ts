@@ -53,7 +53,7 @@ export type AboutValues = { name: string; birthDate: string; city: Place | null;
 /** Her weekends are not in it: they come from invite codes and the Orga, never from this form. */
 export type WeekendsGenreValues = { genres: Genre[]; genreOther: string }
 /** One field pair of a book list; `coverSource` is the picked suggestion's cover (`BookInput.coverSource`), kept until the list is saved. */
-export type BookRow = { title: string; author: string; coverSource?: string | null }
+export type BookRow = { title: string; author: string; coverSource?: string | null; isbn?: string | null; blurb?: string | null }
 /**
  * One place of the Serien & Filme list as the form holds it: a TMDB entry she picked (`kind`, `tmdbId`, `year`,
  * `posterSource`: the poster's TMDB path, kept until the list is saved) or a title as typed (those three null).
@@ -308,7 +308,13 @@ export function booksShown(
 }
 
 export const bookInputs = (rows: readonly BookRow[]): BookInput[] =>
-  rows.map((row) => (row.coverSource ? { title: row.title, author: row.author, coverSource: row.coverSource } : { title: row.title, author: row.author }))
+  rows.map((row) => ({
+    title: row.title,
+    author: row.author,
+    ...(row.coverSource ? { coverSource: row.coverSource } : {}),
+    ...(row.isbn ? { isbn: row.isbn } : {}),
+    ...(row.blurb ? { blurb: row.blurb } : {}),
+  }))
 
 type Facts = Pick<
   OwnProfile,

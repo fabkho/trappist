@@ -84,6 +84,8 @@ function picked(book: BookSuggestion, how: ChosenHow) {
   row.title = book.title.slice(0, BOOK_TITLE_MAX)
   row.author = book.author.slice(0, BOOK_AUTHOR_MAX)
   row.coverSource = book.cover
+  row.isbn = book.isbn
+  row.blurb = book.blurb
   chosen(how)
   emit('input')
 }
@@ -95,6 +97,8 @@ function typed(title: string, how: ChosenHow) {
   row.title = title
   row.author = ''
   row.coverSource = null
+  row.isbn = null
+  row.blurb = null
   chosen(how)
   emit('input')
 }

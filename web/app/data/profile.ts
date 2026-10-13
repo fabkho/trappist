@@ -53,7 +53,7 @@ export const avatarPath = (userId: string) => `${userId}/avatar.jpg`
 /** `sub`: SuB-Leichen, the books lying unread too long ("Mehr über dich"). */
 export type BookKind = 'top' | 'hate' | 'sub'
 /** `cover`: the public URL of our stored copy of the cover; null or absent: none, the cloth is drawn. */
-export type Book = { title: string; author: string | null; cover?: string | null }
+export type Book = { title: string; author: string | null; cover?: string | null; isbn?: string | null; blurb?: string | null }
 export type BookInput = {
   title: string
   author?: string | null
@@ -63,6 +63,9 @@ export type BookInput = {
    * fails the book is saved without one. Nothing needs passing for a book she already has: it keeps its cover.
    */
   coverSource?: string | null
+  /** The picked suggestion's ISBN and Klappentext (`BookSuggestion`): saved with the book for the sheet other members open. */
+  isbn?: string | null
+  blurb?: string | null
 }
 
 /** A picked place: what `searchCities` returns fits, so does a stored one. */
@@ -822,7 +825,7 @@ export function createProfile(client: SupabaseClient) {
 
   async function writeBooks(kind: BookKind, items: BookInput[]): Promise<SavedBooks> {
     const rows = items
-      .map((b) => ({ title: b.title.trim(), author: b.author?.trim() || null, source: b.coverSource?.trim() || null }))
+      .map((b) => ({ title: b.title.trim(), author: b.author?.trim() || null, source: b.coverSource?.trim() || null, isbn: b.isbn || null, blurb: b.blurb || null }))
       .filter((b) => b.title !== '')
     const cleaned = await Promise.all(
       rows.map(async ({ source, ...book }) => {

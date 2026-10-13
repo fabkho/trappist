@@ -97,8 +97,8 @@ type MemberProfileRow = {
   genres: Genre[]
   genre_other: string | null
   /** `cover`: a path in the bucket `covers` (or null). */
-  top_books: Array<{ title: string; author: string | null; cover: string | null }>
-  hate_books: Array<{ title: string; author: string | null; cover: string | null }>
+  top_books: Array<{ title: string; author: string | null; cover: string | null; isbn?: string | null; blurb?: string | null }>
+  hate_books: Array<{ title: string; author: string | null; cover: string | null; isbn?: string | null; blurb?: string | null }>
   bio: string | null
   is_host: boolean
   sub_books: Array<{ title: string; author: string | null; cover: string | null }>
@@ -132,10 +132,24 @@ export const MEMBER_UNAVAILABLE = 'Dieses Profil ist gerade nicht zu sehen.'
 export function createMembers(client: SupabaseClient) {
   const url = (path: string | null, version: string) =>
     path ? avatarPublicUrl(client, path, version) : null
-  const book = ({ title, author, cover }: { title: string; author: string | null; cover?: string | null }): Book => ({
+  const book = ({
+    title,
+    author,
+    cover,
+    isbn,
+    blurb,
+  }: {
+    title: string
+    author: string | null
+    cover?: string | null
+    isbn?: string | null
+    blurb?: string | null
+  }): Book => ({
     title,
     author: author ?? null,
     cover: cover ? coverPublicUrl(client, cover) : null,
+    isbn: isbn ?? null,
+    blurb: blurb ?? null,
   })
 
   return {

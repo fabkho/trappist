@@ -12,6 +12,7 @@ import {
   bookTitle,
   cleanQuery,
   coverHostAllowed,
+  blurbText,
   fromApple,
   fromOpenLibrary,
   looksLikeImage,
@@ -21,6 +22,7 @@ import {
   mergeBooks,
   normalise,
   openLibraryQuery,
+  pickIsbn,
   openLibrarySearchUrl,
   type AppleItem,
   type OpenLibraryDoc,
@@ -111,7 +113,7 @@ describe('what the function asks', () => {
     expect(url.searchParams.get('lang')).toBe('de')
     expect(url.searchParams.get('limit')).toBe('10')
     expect(url.searchParams.get('fields')).toContain('editions.title')
-    expect(url.searchParams.get('fields')).not.toContain('isbn')
+    expect(url.searchParams.get('fields')).toContain('isbn')
   })
 
   it('Open Library: the last word as a prefix, no Solr syntax from her', () => {
@@ -174,6 +176,25 @@ describe('what it makes of the answers (from Libellus)', () => {
     expect(appleArtwork('https://x.mzstatic.com/a/b.jpg/100x100bb.jpg')).toBe('https://x.mzstatic.com/a/b.jpg/120x180bb.jpg')
   })
 
+  it('Klappentext and ISBN: Apple\'s description as plain text, Open Library\'s German ISBN-13; a book found by both has both', () => {
+    expect(blurbText('Winner of the &quot;Prize&quot;<br/>\n<br/>\n______<br/>\nPiranesi lives &amp; waits.')).toBe(
+      'Winner of the "Prize"\n\nPiranesi lives & waits.',
+    )
+    expect(blurbText(undefined)).toBeNull()
+    expect(blurbText('<br/> ')).toBeNull()
+    const long = blurbText(`${'wort '.repeat(600)}`)!
+    expect(long.length).toBeLessThanOrEqual(2000)
+    expect(long.endsWith('…')).toBe(true)
+    expect(pickIsbn(['1635575648', '9781635575637', '9783453321984'])).toBe('9783453321984')
+    expect(pickIsbn(['1635575648', '9781635575637'])).toBe('9781635575637')
+    expect(pickIsbn(['163557564X'])).toBe('163557564X')
+    expect(pickIsbn(['abc', 3, undefined])).toBeNull()
+    expect(pickIsbn(undefined)).toBeNull()
+    const apple = fromApple({ results: [{ ...appleItem('Piranesi', 'Susanna Clarke', '2020', 5), description: 'Ein Haus.<br/>Ein Mann.' }] })
+    const ol = fromOpenLibrary({ docs: [{ key: '/works/OL1W', title: 'Piranesi', author_name: ['Susanna Clarke'], isbn: ['9781635575637'] }] }, 'https://covers.openlibrary.org')
+    expect(mergeBooks('Piranesi', { apple, openlibrary: ol })[0]).toMatchObject({ isbn: '9781635575637', blurb: 'Ein Haus.\nEin Mann.' })
+  })
+
   it('one row per book, the year the book first came out, summaries last, at most 8', () => {
     const apple = fromApple(APPLE_LEGEND)
     const ol = fromOpenLibrary(OL_LEGEND, 'https://covers.openlibrary.org')
@@ -184,6 +205,8 @@ describe('what it makes of the answers (from Libellus)', () => {
       author: 'Richard Matheson',
       year: 1954,
       cover: `${STUB}/apple/art/12.jpg/120x180bb.jpg`,
+      isbn: null,
+      blurb: null,
     })
     expect(hits.filter((hit) => hit.title === 'I Am Legend')).toHaveLength(1)
     expect(hits.at(-1)!.title).toBe('Summary of I Am Legend')
@@ -247,7 +270,7 @@ function fakeClient(answer: (name: string, options: { body?: unknown; signal?: A
 }
 
 describe('the app side (data/bookSearch.ts)', () => {
-  const legend = { title: 'I Am Legend', author: 'Richard Matheson', year: 1954, cover: 'https://x.mzstatic.com/a.jpg' }
+  const legend = { title: 'I Am Legend', author: 'Richard Matheson', year: 1954, cover: 'https://x.mzstatic.com/a.jpg', isbn: null, blurb: null }
 
   it('asks the function with the folded words; remembers a found answer for the session', async () => {
     const { client, calls } = fakeClient(async () => ({ data: { items: [legend] }, error: null }))
@@ -283,7 +306,7 @@ describe('the app side (data/bookSearch.ts)', () => {
     ]
     const { client } = fakeClient(async () => ({ data: { items }, error: null }))
     const found = await createBookSearch(client).search('Emma')
-    expect(found[0]).toEqual({ title: 'Emma', author: '', year: null, cover: null })
+    expect(found[0]).toEqual({ title: 'Emma', author: '', year: null, cover: null, isbn: null, blurb: null })
     expect(found).toHaveLength(8)
   })
 
