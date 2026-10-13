@@ -374,8 +374,14 @@ const { style: paletteStyle } = usePaletteKeyboard(() => open.value, palette, { 
 
 /* Rides up and down with the keyboard on its curve; follows a drag 1:1 (the style turns it off). */
 .palette {
-  touch-action: none;
   transition: transform var(--duration-keyboard) var(--ease-keyboard);
+}
+
+/* The drag that moves the palette belongs to everything but the answers. Not on .palette itself:
+   WebKit intersects touch-action with every ancestor, so `none` here also froze the answer list's
+   own scroll on iOS (Chrome stops at the list, the scroll container, which is why Android scrolled). */
+.palette > :not([data-no-swipe]) {
+  touch-action: none;
 }
 
 .option {
