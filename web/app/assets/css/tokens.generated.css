@@ -34,6 +34,8 @@
   --color-accent-soft: #dce6f2;
   --color-lamp-light: rgb(220 230 242 / 0.45);
   --color-lamp-cone: rgb(220 230 242 / 0.55);
+  --color-announce-pool-a: #a3b4ec;
+  --color-announce-pool-b: #6f84d6;
   --color-lamp-glow: rgb(255 255 255 / 0.6);
   --color-success: #4a6361;
   --color-error: #ba1a1a;
@@ -178,10 +180,12 @@
   --elevation-sheet: 0 -20px 50px rgb(38 42 58 / 0.12);
   --opacity-glow: 0;
   --opacity-halo: 0;
+  --opacity-announce: 0.9;
   --size-touch: 44px;
   --size-max-content: 480px;
   --size-avatar: 32px;
   --size-tab: 72px;
+  --size-tab-compact: 62px;
   --size-tab-bar: 62px;
   --size-tab-icon: 26px;
   --size-button: 50px;
@@ -263,6 +267,8 @@
   --color-accent-soft: rgb(184 120 42 / 0.12);
   --color-lamp-light: rgb(239 183 104 / 0.16);
   --color-lamp-cone: rgb(239 183 104 / 0.22);
+  --color-announce-pool-a: #e3b878;
+  --color-announce-pool-b: #b8782a;
   --color-lamp-glow: rgb(255 255 255 / 0.5);
   --color-success: #4f7a3c;
   --color-error: #b03a20;
@@ -287,6 +293,7 @@
   --elevation-sheet: 0 -20px 50px rgb(60 40 20 / 0.16);
   --opacity-glow: 0;
   --opacity-halo: 0;
+  --opacity-announce: 0.9;
 }
 
 /* blau (the default; here for an element that puts itself back into it). */
@@ -311,6 +318,8 @@
   --color-accent-soft: #dce6f2;
   --color-lamp-light: rgb(220 230 242 / 0.45);
   --color-lamp-cone: rgb(220 230 242 / 0.55);
+  --color-announce-pool-a: #a3b4ec;
+  --color-announce-pool-b: #6f84d6;
   --color-lamp-glow: rgb(255 255 255 / 0.6);
   --color-success: #4a6361;
   --color-error: #ba1a1a;
@@ -335,4 +344,5 @@
   --elevation-sheet: 0 -20px 50px rgb(38 42 58 / 0.12);
   --opacity-glow: 0;
   --opacity-halo: 0;
+  --opacity-announce: 0.9;
 }
