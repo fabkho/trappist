@@ -101,6 +101,15 @@ the map read its durations that way until step 3 (`web/tests/motion.test.ts`, `u
 - **Dialog.** The confirmations at the foot of the screen (Blockieren und Melden's actions, the
   Orga's ban and its confirmations, `UiConfirm`) rise and leave like a sheet, over their scrim.
 - **Overlay.** A photo opened in the chat fades in over `standard` and out over `exit`.
+- **Avatar grows into the photo.** On a profile (Mein Profil, the member sheet) the round face itself grows until
+  it fills the screen (`UiMediaViewer`): over `overlay` on the `standard` curve the circle opens into the whole
+  picture (corners from a full circle to the viewer's radius, size and place continuously), the picture itself
+  only ever scaled evenly, from the avatar's cover crop out to the full frame, so nothing jumps at the end. The
+  veil and the close button fade in over `standard`. Closing (the button, Esc, a tap) shrinks it back into the circle over
+  `overlayExit`, the veil fading over `exit`; the face is measured again then, so it lands exactly on it even if the
+  sheet or the page moved meanwhile. A swipe down pulls the picture and thins the veil with the finger, and on release the
+  picture shrinks home from where it was let go. Closing mid-opening plays the opening backwards. Reduce Motion, or a face
+  that is gone or off screen: a plain cross-fade (`standard` in, `exit` out).
 - **Swap.** A new grid of the same sheet (the GIF picker's topic chips, a search) crossfades over `standard`: the old one leaves while the new one comes in, and the one on screen stays up until the new one is in. Nothing is cleared in between; only the very first open shows a skeleton.
 - **Sheet on the keyboard.** A sheet, a dialog (`UiConfirm`) or the search palette whose field has
   the iOS keyboard rides up on it over `keyboard` with the `keyboard` curve, and its focused field
