@@ -362,3 +362,14 @@ light exception), `web/layers/ui/README.md` (`UiAmbient` props, icons `feed`, `p
 7. Push defaults **as proposed** (on: comments, replies, poll ended, announcements; off: reactions, friends' posts).
 8. **Up to 4 photos** per post.
 9. Accent dot on the Feed tab **only for an unseen pinned announcement**.
+
+### Additions (owner, 2026-10-13, after the answers)
+
+10. **The comment input (F2) reuses the chat's floating composer design** (`ChatComposer`: the glass bar over the
+    content, the round send button, the keyboard riding), not a new field: reply mode „Antwort an Dana ×“ sits on it,
+    the GIF button comes in F3. The comment screen keeps the mock's d1 layout, the bar is the chat's.
+11. **Polls are commentable like every post.** Comments hang on a post, never on a kind: `feed_comments.post_id` →
+    `feed_posts` with no check on `kind`, and the comment functions (`add_comment`, `feed_comments`, the report, the
+    push) ask `feed_post_visible(post_id)` only. F1's tables already allow it: `feed_posts.kind` is a check that each
+    wave widens, nothing in `feed_posts`, `feed_post_visible` or the reads refers to a kind's comments, and a poll's
+    detail page (`/feed/<id>`) is the same page with the comments under the poll.
