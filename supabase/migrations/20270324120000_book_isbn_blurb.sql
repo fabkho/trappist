@@ -12,7 +12,7 @@ comment on column public.books.isbn is 'ISBN-13 or ISBN-10 of the picked edition
 comment on column public.books.blurb is 'Klappentext of the picked book, plain text, up to 2000 characters; null when unknown.';
 
 -- ------------------------------------------------------------ set_books
--- As in 20270307120000_book_lists.sql, plus isbn and blurb.
+-- As in 20270314120000_completion_only_about.sql (any list is none to ten), plus isbn and blurb.
 create or replace function public.set_books(p_kind text, p_items jsonb)
 returns void
 language plpgsql
@@ -34,14 +34,6 @@ begin
   end if;
   if jsonb_array_length(p_items) > 10 then
     raise exception 'books_too_many' using errcode = 'check_violation';
-  end if;
-
-  -- A complete profile keeps at least three favourites. Before it is complete
-  -- the list may be shorter (the wizard saves as she goes); complete_profile()
-  -- asks for three.
-  if p_kind = 'top' and jsonb_array_length(p_items) < 3
-     and exists (select 1 from public.profiles where id = v_uid and completed_at is not null) then
-    raise exception 'top_books_required' using errcode = 'check_violation';
   end if;
 
   -- The covers she has, before the list is replaced.
@@ -86,8 +78,8 @@ $$;
 comment on function public.set_books(text, jsonb) is
   'Replaces the caller''s list of one kind (top|hate|sub) with p_items, a JSON array of up to ten '
   '{title, author?, cover?, isbn?, blurb?} in display order (cover: a path in the bucket `covers`; without one the cover she '
-  'already has for that title and author stays). A complete profile keeps at least three favourites (top): '
-  'fewer raises top_books_required. More than ten raises books_too_many. Atomic: on any error the old list stays.';
+  'already has for that title and author stays). Any list may be empty. '
+  'More than ten raises books_too_many. Atomic: on any error the old list stays.';
 
 -- ------------------------------------------------------------ member_profile
 -- As in 20270318120000_profile_fields_autobuy_authors.sql, books carry isbn and blurb.
