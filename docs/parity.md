@@ -1507,7 +1507,13 @@ Frame (layout C, `docs/design-sketches/orga`): `OrgaScreen` as under "Orga (core
 "<n> im Kreis" over the title (`orga.eyebrow`).
 List: the round search (the layer's quiet pill with the search mark in `inkFaint`: "Suchen"; name, address, city; asks
 a quarter second after the last keystroke) and under it the filters as `UiSegmented` Alle · Unvollständig · Orga ·
-Gesperrt (a radio group; the arrow keys move). The choice is in the address
+Gesperrt (a radio group; the arrow keys move), and a second row of `UiPill`s: Alle · "Ohne Verbindung" (link mark) ·
+"Nur eine" (completed profiles with none / exactly one accepted connection; `?ansicht=ohne-verbindung|eine-verbindung`;
+in these views none of the segments is lit, the eyebrow reads "<n> ohne Verbindung" / "<n> mit einer Verbindung", a
+caption under the list "Zählt nur angenommene Verbindungen. Offene Anfragen zählen nicht."; empty "Alle haben
+mindestens eine Verbindung." / "Niemand hat genau eine Verbindung."). Every row of a completed, not banned member
+ends in the link mark and her number of accepted connections (`orgaMembers.connections`, mono; 0 in `accentInk`).
+The choice is in the address
 (`?ansicht=unvollstaendig|orga|gesperrt`; `?ansicht=neu` is the complete members joined in the last seven days —
 the Übersicht's figure and this list are the same members — labelled "Neu diese
 Woche" with its count in the group's eyebrow, and a quiet pill "Alle" under the list to leave). One row group, by
@@ -1534,6 +1540,12 @@ profile — her face (`xl`; greyed when banned), her name in the serif (an addre
   under it), Geburtstag (full date or "fehlt"), Rolle ("Mitglied", "Orga", "Orga · Gastgeberin"), Meldungen über sie
   ("keine", "2", "2, 1 offen"; with reports → `/orga/meldungen?mitglied=<id>`, with the chevron); caption "Geburtstag
   und E-Mail sieht nur die Orga."
+- "Verbunden mit" (count): who she is connected with, newest first (`admin_member().connections`; accepted only, a
+  banned member is left out), a row group: face (`sm`), name, mono "seit 12. Okt. · Volume 2 gemeinsam" (the year only
+  when not this one; without a shared Volume both sides: "Volume 1 × Volume 3") → her page. None: "Noch keine
+  Verbindung." (muted). Caption "Nur für die Orga sichtbar. Nachrichten siehst du nie." Never a request, never a
+  message (docs/plans/orga-connections.md). On a member's sheet, under „Verbinden“, one line: "Die Orga sieht
+  Verbindungen, nie Nachrichten." (`member.orgaNote`).
 - "Wochenenden" (count): her weekends, newest first, a row group, each a row (calendar mark, "Volume <n>", "1.–3. Mai 2026" in
   mono, "· beendet" for a retired one) with "Entfernen" (a text button in `error`, trailing; aria-label „<Titel>“
   entfernen) → `admin.removeMemberWeekend` (waits; the row dims meanwhile; her last one may go, a weekend is not

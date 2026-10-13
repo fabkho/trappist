@@ -29,8 +29,12 @@ watch(
 
 const options = (['all', 'incomplete', 'admin', 'banned'] as const).map((key) => ({ key, label: orga.members.filters[key] }))
 
+const connViews = ['alone', 'single'] as const
+const inConnView = computed(() => store.view === 'alone' || store.view === 'single')
+
+// In a connection view none of the four segments is lit (the pill is); a tap on "Alle" then changes the value.
 const segment = computed<MemberFilter>({
-  get: () => (store.view === 'neu' ? 'all' : store.view),
+  get: () => (inConnView.value ? ('' as MemberFilter) : store.view === 'neu' ? 'all' : (store.view as MemberFilter)),
   set: (next) => setView(next),
 })
 
@@ -61,7 +65,15 @@ const emptyText = computed(() => {
 
 const displayName = (m: AdminMemberRow) => m.name ?? m.email
 
-const eyebrow = computed(() => (store.view === 'all' && !store.search.trim() && store.membersStatus === 'ready' ? orga.members.inCircle(store.members.length) : undefined))
+const eyebrow = computed(() => {
+  if (store.search.trim() || store.membersStatus !== 'ready') return undefined
+  if (store.view === 'all') return orga.members.inCircle(store.members.length)
+  if (store.view === 'alone' || store.view === 'single') return orga.members.connEyebrow[store.view](store.members.length)
+  return undefined
+})
+
+/** Her number of connections at the end of a row: only for a member who can have some. */
+const hasCount = (m: AdminMemberRow) => m.completed && !m.banned
 </script>
 
 <template>
@@ -84,6 +96,22 @@ const eyebrow = computed(() => (store.view === 'all' && !store.search.trim() && 
           />
         </label>
         <OrgaSegments v-model="segment" :options="options" :label="orga.members.filtersLabel" testid="orgaMembers.filter" />
+        <div class="flex flex-wrap gap-sm" role="group" :aria-label="orga.members.connFilter.label">
+          <UiPill :pressed="!inConnView" data-testid="orgaMembers.connFilter.all" @click="setView('all')">
+            {{ orga.members.connFilter.all }}
+          </UiPill>
+          <UiPill
+            v-for="key in connViews"
+            :key="key"
+            :pressed="store.view === key"
+            :data-testid="`orgaMembers.connFilter.${key}`"
+            @click="setView(store.view === key ? 'all' : key)"
+          >
+            <span class="inline-flex items-center gap-xs">
+              <UiIcon v-if="key === 'alone'" name="link" :size="14" />{{ orga.members.filters[key] }}
+            </span>
+          </UiPill>
+        </div>
       </div>
 
       <OrgaState
@@ -125,6 +153,15 @@ const eyebrow = computed(() => (store.view === 'all' && !store.search.trim() && 
           </span>
           <template #sub>{{ m.city ?? (m.name ? m.email : orga.members.noName) }}</template>
           <template #trail>
+            <span
+              v-if="hasCount(m)"
+              class="figures inline-flex shrink-0 items-center gap-xs text-subhead"
+              :class="m.connectionCount === 0 ? 'text-accent-ink' : 'text-ink-muted'"
+              :aria-label="orga.members.connCount(m.connectionCount)"
+              data-testid="orgaMembers.connections"
+            >
+              <UiIcon name="link" :size="14" class="text-ink-faint" />{{ m.connectionCount }}
+            </span>
             <span class="flex shrink-0 flex-col items-end gap-xxs">
               <OrgaBadge v-if="m.isHost" tone="accent" data-testid="orgaMembers.badgeHost">{{ orga.members.badges.host }}</OrgaBadge>
               <OrgaBadge v-else-if="m.role === 'admin'" data-testid="orgaMembers.badgeAdmin">{{ orga.members.badges.admin }}</OrgaBadge>
@@ -137,6 +174,10 @@ const eyebrow = computed(() => (store.view === 'all' && !store.search.trim() && 
           </template>
         </OrgaRow>
       </OrgaGroup>
+
+      <p v-if="inConnView && store.members.length" class="-mt-sm text-caption text-ink-muted" data-testid="orgaMembers.connCaption">
+        {{ orga.members.connCaption }}
+      </p>
 
       <UiButton v-if="store.view === 'neu'" tone="quiet" size="md" class="self-center" data-testid="orgaMembers.showAll" @click="setView('all')">
         {{ orga.members.filters.all }}

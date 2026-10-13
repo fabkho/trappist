@@ -149,8 +149,11 @@ export type NewInvite = {
   code?: string | null
 }
 
-/** all: not banned · incomplete: members still in the wizard · admin · banned. */
-export type MemberFilter = 'all' | 'incomplete' | 'admin' | 'banned'
+/**
+ * all: not banned · incomplete: members still in the wizard · admin · banned · alone: completed profile, no
+ * connection · single: completed profile, exactly one connection.
+ */
+export type MemberFilter = 'all' | 'incomplete' | 'admin' | 'banned' | 'alone' | 'single'
 
 export type AdminMemberRow = {
   id: string
@@ -165,6 +168,20 @@ export type AdminMemberRow = {
   joinedAt: string
   /** An admin who hid her profile from members ("verborgen"): the Orga still sees her. */
   hidden: boolean
+  /** Her accepted connections (never requests, never a banned member). */
+  connectionCount: number
+}
+
+/** Who a member is connected with, as the Orga sees it (`admin_member.connections`): never a message. */
+export type AdminConnection = {
+  id: string
+  name: string | null
+  avatarUrl: string | null
+  /** ISO: when the connection was accepted. */
+  since: string
+  /** Her Volumes (numbers, ascending) and the ones both have. */
+  volumes: number[]
+  sharedVolumes: number[]
 }
 
 /** A weekend a member is linked to, as the Orga sees it (retired ones too). */
@@ -222,6 +239,8 @@ export type AdminMember = {
   /** Reports about her, all and still open. */
   reports: number
   openReports: number
+  /** Who she is connected with, newest first. */
+  connections: AdminConnection[]
 }
 
 export type ReportMember = { id: string; name: string | null; avatarUrl: string | null }
@@ -448,6 +467,7 @@ type MemberRow = {
   completed: boolean
   banned: boolean
   joined_at: string
+  connection_count: number
 }
 
 type MemberDetailRow = {
@@ -502,6 +522,15 @@ type MemberDetailRow = {
   ban_reason: string | null
   reports: number
   open_reports: number
+  connections?: {
+    id: string
+    name: string | null
+    avatar_path: string | null
+    updated_at: string | null
+    since: string
+    volumes: number[]
+    shared_volumes: number[]
+  }[]
 }
 
 type ReportRow = {
@@ -814,6 +843,7 @@ export function createAdmin(client: SupabaseClient) {
           banned: m.banned,
           joinedAt: m.joined_at,
           hidden: m.hidden === true,
+          connectionCount: m.connection_count ?? 0,
         })),
       )
     },
@@ -871,6 +901,14 @@ export function createAdmin(client: SupabaseClient) {
         banReason: m.ban_reason,
         reports: m.reports,
         openReports: m.open_reports,
+        connections: (m.connections ?? []).map((c) => ({
+          id: c.id,
+          name: c.name,
+          avatarUrl: url(c.avatar_path, c.updated_at),
+          since: c.since,
+          volumes: c.volumes,
+          sharedVolumes: c.shared_volumes,
+        })),
       })
     },
 

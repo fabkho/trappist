@@ -33,6 +33,8 @@ export const member = {
   connect: {
     none: 'Verbinden',
     requested: 'Angefragt',
+    /** Under „Verbinden“: who else sees a connection (Datenschutz, „Die Orga“). */
+    orgaNote: 'Die Orga sieht Verbindungen, nie Nachrichten.',
     requestedHint: 'Noch einmal tippen, um die Anfrage zurückzuziehen.',
     accept: 'Annehmen',
     decline: 'Ablehnen',

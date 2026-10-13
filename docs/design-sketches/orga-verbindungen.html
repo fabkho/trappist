@@ -1,0 +1,346 @@
+<!doctype html>
+<!-- Test round 10, r10-orga-connections: three proposals for „Die Orga sieht, wer mit wem verbunden ist“
+     (Nina als Gastgeberin, die Admins). (a) pro Mitglied in Orga → Mitglieder: „Verbunden mit“ + Zähler +
+     Filter „Ohne Verbindung“; (b) eine Liste aller Verbindungen (Paare, seit wann, welche Volume); (c) ein
+     kleines Netz (Kreise = Mitglieder, Linien = Verbindungen, nach Volume gruppiert). Static, drawn on the
+     design-sketches kit (_sketch.css) in the app's tokens; no app code. Plan: docs/plans/orga-connections.md.
+     Rendered by docs/design-sketches/orga-verbindungen-shots.mjs (one 390 × 844 PNG per phone, Papier and Blau). -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || 'papier'</script>
+<link rel="stylesheet" href="_tokens.css">
+<link rel="stylesheet" href="_sketch.css">
+<style>
+.shot { width: 390px; }
+.shot > h3 { font: 600 17px/1.25 var(--font-sans); margin-bottom: 4px; }
+.shot > p.what { font-size: 13px; line-height: 1.5; color: #555; margin-bottom: 14px; min-height: 70px; }
+.facts { width: 1230px; display: grid; grid-template-columns: 110px 1fr; gap: 6px 16px; font-size: 13px; line-height: 1.5; color: #444; margin: 0 0 22px; padding: 14px 18px; background: rgb(255 255 255 / .55); border-radius: 12px; }
+.facts b { font: 500 11px/20px var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: #777; }
+.letter { width: 1230px; background: rgb(255 255 255 / .55); border-radius: 12px; padding: 16px 20px; font-size: 14px; line-height: 1.6; color: #333; }
+.letter code { font-family: var(--font-mono); font-size: 12px; }
+
+.tabbar { position: absolute; left: 50%; bottom: 21px; transform: translateX(-50%); height: 62px; width: 280px; border-radius: 99px; display: flex; align-items: center; justify-content: space-around; box-shadow: inset 0 0 0 .5px var(--color-hairline-strong), var(--elevation-float); z-index: 3; }
+.tabbar svg.i { width: 26px; height: 26px; color: var(--color-ink-faint); }
+.tabbar .on { color: var(--color-ink); }
+.av { width: 32px; height: 32px; font-size: 11px; }
+.av.lg { width: 76px; height: 76px; font-size: 22px; }
+.r2 { display: flex; flex-direction: column; min-width: 0; flex: 1; padding: 10px 0; }
+.r2 .sub { font-family: var(--font-mono); font-size: var(--text-meta); line-height: 16px; letter-spacing: .02em; color: var(--color-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge { font-family: var(--font-mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-ink-muted); padding: 2px 7px; border-radius: 99px; box-shadow: inset 0 0 0 .5px var(--color-hairline-strong); white-space: nowrap; }
+.badge.accent { color: var(--color-accent-ink); background: var(--color-accent-soft); box-shadow: none; }
+.search { height: 40px; border-radius: 99px; background: var(--color-fill-strong); display: flex; align-items: center; gap: 8px; padding: 0 14px; color: var(--color-ink-faint); }
+.seg { display: flex; height: 34px; border-radius: 99px; background: var(--color-fill-strong); padding: 3px; }
+.seg span { flex: 1; display: flex; align-items: center; justify-content: center; border-radius: 99px; font-size: var(--text-caption); color: var(--color-ink-muted); white-space: nowrap; }
+.seg span.on { background: var(--color-surface-raised); color: var(--color-ink); box-shadow: var(--elevation-button), inset 0 0 0 .5px var(--color-hairline); font-weight: 500; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { height: var(--size-button-sm); border-radius: 99px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-caption); color: var(--color-ink-muted); box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong); white-space: nowrap; }
+.pill.on { background: var(--color-ink); color: var(--color-on-ink); box-shadow: none; }
+.pill svg.i { width: 14px; height: 14px; }
+.hint { font-size: var(--text-caption); line-height: var(--text-caption--line-height); color: var(--color-ink-muted); }
+.cnt { font-family: var(--font-mono); font-size: var(--text-subhead); font-variant-numeric: tabular-nums; color: var(--color-ink-muted); display: inline-flex; align-items: center; gap: 4px; }
+.cnt svg.i { width: 14px; height: 14px; color: var(--color-ink-faint); }
+.cnt.zero { color: var(--color-accent-ink); }
+.duo { display: flex; flex-shrink: 0; }
+.duo .avatar { width: 34px; height: 34px; font-size: 11px; background: var(--color-surface-raised); }
+.duo .avatar + .avatar { margin-left: -9px; box-shadow: 0 0 0 2px var(--color-fill), inset 0 0 0 var(--stroke-hairline) var(--color-hairline-strong); }
+.note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-md); background: var(--color-accent-soft); color: var(--color-accent-ink); font-size: var(--text-caption); line-height: var(--text-caption--line-height); }
+.note svg.i { width: 16px; height: 16px; margin-top: 1px; }
+.pg { position: absolute; inset: 47px 0 0; overflow: hidden; background: var(--color-surface); }
+.sheetp { position: absolute; left: 0; right: 0; bottom: 0; background: var(--color-surface-sheet); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--elevation-sheet); padding: 0 var(--spacing-screen) 34px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-family: var(--font-mono); font-size: var(--text-meta); letter-spacing: .06em; text-transform: uppercase; color: var(--color-ink-faint); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 99px; margin-right: 5px; vertical-align: -1px; }
+.v1 { fill: var(--color-ink); } .v2 { fill: var(--color-accent); } .v3 { fill: var(--color-ink-faint); } .v4 { fill: var(--color-surface); stroke: var(--color-ink); stroke-width: 1.5; }
+i.v1 { background: var(--color-ink); } i.v2 { background: var(--color-accent); } i.v3 { background: var(--color-ink-faint); } i.v4 { background: var(--color-surface); box-shadow: inset 0 0 0 1.5px var(--color-ink); }
+.net .e { stroke: var(--color-hairline-strong); stroke-width: 1; fill: none; }
+.net .e.x { stroke: var(--color-accent); stroke-width: 1.2; opacity: .7; }
+.net .e.dim { opacity: .18; } .net .e.hot { stroke: var(--color-ink); stroke-width: 2; opacity: 1; }
+.net .n.dim { opacity: .28; }
+.net text { font-family: var(--font-sans); font-size: 10.5px; fill: var(--color-ink); paint-order: stroke; stroke: var(--color-surface); stroke-width: 3px; }
+.net text.cl { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; fill: var(--color-ink-faint); stroke: none; }
+.net .alone { fill: none; stroke: var(--color-ink-faint); stroke-width: 1.2; stroke-dasharray: 2.5 2.5; }
+</style>
+</head>
+<body>
+<h1>Orga · Wer ist mit wem verbunden? Drei Vorschläge</h1>
+<p class="intro">Nina und die Admins möchten sehen, wer sich im Kreis gefunden hat, wer noch allein ist und welche Volumes sich mischen. Gezeigt wird nur, <b>wer verbunden ist</b> (angenommene Verbindungen), nie Nachrichten, nie Anfragen, nie eine Ablehnung. Alle drei Vorschläge sind aus den Bausteinen der Orga gebaut (große Titel, Zeilengruppen, runde Suche, Segmente, Mono-Marken) und lassen sich mischen: (a) und (b) ergänzen sich gut, (c) ist ein Extra obendrauf. Die Namen und Zahlen sind erfunden.</p>
+
+<!-- ═════════════ (a) ═════════════ -->
+<section class="variant">
+<h2>a · Pro Mitglied: Zähler, Filter „Ohne Verbindung“, „Verbunden mit“</h2>
+<p class="what">Die vorhandene Mitgliederliste bekommt hinten einen kleinen Zähler und einen Filter; auf der Mitglieder-Seite steht eine Gruppe „Verbunden mit“. Beantwortet: „Wer ist noch allein, wer ist gut verbunden, mit wem ist Anna befreundet?“ (Namen in der Hand, keine neue Seite.)</p>
+<div class="facts">
+  <b>Beantwortet</b><span>Wer noch ohne Verbindung ist (Kandidatinnen zum Vorstellen), wie dicht jede:r verbunden ist, wer Anna kennt. Nicht: das Gesamtbild.</span>
+  <b>Aufwand</b><span>Klein (~1 Tag). <code>admin_members</code> bekommt die Zahl, ein Filter-Wert <code>alone</code>, <code>admin_member</code> bekommt <code>connections[]</code>. Keine neue Seite.</span>
+  <b>Datenschutz</b><span>Nur angenommene Paare, Namen und „seit“. Ein Satz auf der Seite („Nur für die Orga sichtbar. Nachrichten nie.“), Datenschutz-Text wird erweitert.</span>
+  <b>Libellus</b><span>UiRowGroup/UiRow, runde Suche, Segmente, Mono-Marken (wie Mitglieder heute); die Pillen-Reihe ist Libellus' UiPill.</span>
+</div>
+<div class="row-of-phones">
+
+<div class="shot">
+  <h3>a1 · Mitglieder mit Zähler</h3>
+  <p class="what">Pro Zeile hinten die Zahl der Verbindungen; „0“ in Akzent. Unter den Segmenten eine zweite Reihe Pillen: Alle · Ohne Verbindung · Nur eine.</p>
+  <div class="phone" id="a1"><div class="status"><span>9:41</span><i></i></div>
+    <div class="topbar"><span class="round"><i data-i="back"></i></span><span></span></div>
+    <div class="page">
+      <p class="eyebrow" style="margin-top:10px">28 im Kreis</p>
+      <h1 class="large-title" style="margin-top:4px">Mitglieder</h1>
+      <div class="search" style="margin-top:16px"><i data-i="search"></i><span>Suchen</span></div>
+      <div class="seg" style="margin-top:12px"><span class="on">Alle</span><span>Unvollständig</span><span>Orga</span><span>Gesperrt</span></div>
+      <div class="pills" style="margin-top:12px"><span class="pill on">Alle</span><span class="pill"><i data-i="link"></i>Ohne Verbindung</span><span class="pill">Nur eine</span></div>
+      <div class="group" style="margin-top:16px" data-rows="a1"></div>
+    </div>
+    <div class="tabbar glass"><i data-i="map"></i><i data-i="people"></i><i data-i="person"></i><i data-i="key" class="on"></i></div><div class="home"></div>
+  </div>
+</div>
+
+<div class="shot">
+  <h3>a2 · Filter „Ohne Verbindung“</h3>
+  <p class="what">Wer noch niemanden hat, mit Stadt und Volume in der Mono-Zeile: so sieht Nina, wen sie beim nächsten Treffen zusammenbringt.</p>
+  <div class="phone" id="a2"><div class="status"><span>9:41</span><i></i></div>
+    <div class="topbar"><span class="round"><i data-i="back"></i></span><span></span></div>
+    <div class="page">
+      <p class="eyebrow" style="margin-top:10px">6 ohne Verbindung</p>
+      <h1 class="large-title" style="margin-top:4px">Mitglieder</h1>
+      <div class="search" style="margin-top:16px"><i data-i="search"></i><span>Suchen</span></div>
+      <div class="seg" style="margin-top:12px"><span class="on">Alle</span><span>Unvollständig</span><span>Orga</span><span>Gesperrt</span></div>
+      <div class="pills" style="margin-top:12px"><span class="pill">Alle</span><span class="pill on"><i data-i="link"></i>Ohne Verbindung</span><span class="pill">Nur eine</span></div>
+      <div class="group" style="margin-top:16px" data-rows="a2"></div>
+      <p class="group-caption">Zählt nur angenommene Verbindungen. Offene Anfragen zählen nicht.</p>
+    </div>
+    <div class="tabbar glass"><i data-i="map"></i><i data-i="people"></i><i data-i="person"></i><i data-i="key" class="on"></i></div><div class="home"></div>
+  </div>
+</div>
+
+<div class="shot">
+  <h3>a3 · Mitglied: „Verbunden mit“</h3>
+  <p class="what">Neue Zeilengruppe unter Konto/Volumes: Name, seit wann, welche Volume sie teilen („Vol. 2 gemeinsam“ oder „Vol. 1 × Vol. 3“). Tippen führt zu ihrem Profil in der Orga.</p>
+  <div class="phone" id="a3"><div class="status"><span>9:41</span><i></i></div>
+    <div class="topbar"><span class="round"><i data-i="back"></i></span><span></span></div>
+    <div class="page">
+      <div class="col center" style="gap:6px;margin-top:2px"><span class="avatar av lg">AB</span><h1 class="title serif" style="margin-top:6px">Anna Becker</h1><span class="meta">Freiburg im Breisgau · Vol. 1 · Vol. 2</span></div>
+      <p class="eyebrow group-label" style="margin-top:22px">Verbunden mit · 4</p>
+      <div class="group" data-rows="a3"></div>
+      <div class="note" style="margin-top:12px"><i data-i="lock"></i><span>Nur für die Orga sichtbar. Ihre Nachrichten siehst du nie.</span></div>
+    </div>
+    <div class="home"></div>
+  </div>
+</div>
+
+</div>
+</section>
+
+<!-- ═════════════ (b) ═════════════ -->
+<section class="variant">
+<h2>b · Alle Verbindungen als Liste (Paare)</h2>
+<p class="what">Eine neue Seite „Verbindungen“ in der Orga: jede Zeile ein Paar, mit „seit wann“ und den Volumes. Sortier- und filterbar. Beantwortet: „Was ist in letzter Zeit passiert? Welche Volumes mischen sich?“</p>
+<div class="facts">
+  <b>Beantwortet</b><span>Wie viel Bewegung es gibt (neue Verbindungen pro Woche), ob sich Volumes mischen („übergreifend“), und die Frage „Sind Anna und Berit verbunden?“ per Suche. Nicht direkt: wer allein ist (nur als Zahl im Kopf).</span>
+  <b>Aufwand</b><span>Mittel (~2 Tage). Neue Seite <code>/orga/verbindungen</code>, <code>admin_connections(search, filter)</code> liefert Paare (Namen, seit, gemeinsame Volumes), ein Eintrag in der Orga-Übersicht.</span>
+  <b>Datenschutz</b><span>Wie (a); die Liste zeigt alle Paare auf einmal, also stärker „Überblick“ als „nachgeschaut“. Darum der Hinweis unter der Liste und der Satz im Datenschutz.</span>
+  <b>Libellus</b><span>Large Title + Eyebrow, runde Suche, Segmente, UiRowGroup; Sortierung als UiPill, Detail als Sheet (wie Libellus' Sheets).</span>
+</div>
+<div class="row-of-phones">
+
+<div class="shot">
+  <h3>b1 · Orga-Übersicht mit neuer Zeile</h3>
+  <p class="what">Ein Einstieg: Zeile „Verbindungen“ mit der Zahl und, in Akzent, „6 allein“. (Gilt auch für Vorschlag c.)</p>
+  <div class="phone" id="b1"><div class="status"><span>9:41</span><i></i></div>
+    <div class="page">
+      <p class="eyebrow" style="margin-top:22px">Orga</p>
+      <h1 class="large-title" style="margin-top:4px">Übersicht</h1>
+      <p class="eyebrow group-label" style="margin-top:22px">Kreis</p>
+      <div class="group">
+        <div class="r"><i data-i="people" class="ic"></i><span class="lbl">Mitglieder</span><span class="val">28</span><i data-i="chev" class="chev"></i></div>
+        <div class="r"><i data-i="link" class="ic"></i><span class="lbl">Verbindungen</span><span class="val"><span class="accent-ink">6 allein</span> · 37</span><i data-i="chev" class="chev"></i></div>
+        <div class="r"><i data-i="mail" class="ic"></i><span class="lbl">Einladungen</span><span class="val">3 offen</span><i data-i="chev" class="chev"></i></div>
+        <div class="r"><i data-i="cal" class="ic"></i><span class="lbl">Volumes</span><span class="val">4</span><i data-i="chev" class="chev"></i></div>
+        <div class="r"><i data-i="cake" class="ic"></i><span class="lbl">Geburtstage</span><span class="val">Mo, 20. Okt</span><i data-i="chev" class="chev"></i></div>
+      </div>
+      <p class="eyebrow group-label" style="margin-top:22px">Sicherheit</p>
+      <div class="group">
+        <div class="r"><i data-i="flag" class="ic"></i><span class="lbl">Meldungen</span><span class="val">0 offen</span><i data-i="chev" class="chev"></i></div>
+        <div class="r"><i data-i="clock" class="ic"></i><span class="lbl">Protokoll</span><span class="val">gestern</span><i data-i="chev" class="chev"></i></div>
+      </div>
+    </div>
+    <div class="tabbar glass"><i data-i="map"></i><i data-i="people"></i><i data-i="person"></i><i data-i="key" class="on"></i></div><div class="home"></div>
+  </div>
+</div>
+
+<div class="shot">
+  <h3>b2 · Liste der Paare</h3>
+  <p class="what">Zwei Gesichter pro Zeile, „Anna · Berit“, darunter „seit 12. Okt · Vol. 2“. Segmente: Alle · Gleiche Volume · Übergreifend. Sortierung als Pille.</p>
+  <div class="phone" id="b2"><div class="status"><span>9:41</span><i></i></div>
+    <div class="topbar"><span class="round"><i data-i="back"></i></span><span></span></div>
+    <div class="page">
+      <p class="eyebrow" style="margin-top:10px">37 Verbindungen · 6 allein</p>
+      <h1 class="large-title" style="margin-top:4px">Verbindungen</h1>
+      <div class="search" style="margin-top:16px"><i data-i="search"></i><span>Name suchen</span></div>
+      <div class="seg" style="margin-top:12px"><span class="on">Alle</span><span>Gleiche Volume</span><span>Übergreifend</span></div>
+      <div class="flex between center" style="margin-top:12px"><span class="pill"><i data-i="updown"></i>Neueste zuerst</span><span class="meta">37</span></div>
+      <div class="group" style="margin-top:12px" data-rows="b2"></div>
+    </div>
+    <div class="tabbar glass"><i data-i="map"></i><i data-i="people"></i><i data-i="person"></i><i data-i="key" class="on"></i></div><div class="home"></div>
+  </div>
+</div>
+
+<div class="shot">
+  <h3>b3 · Ein Paar (Sheet)</h3>
+  <p class="what">Tippen auf ein Paar öffnet ein Sheet: seit wann, die Volumes beider, zwei Zeilen zu den Profilen. Keine Nachrichten, kein „Chat ansehen“.</p>
+  <div class="phone" id="b3"><div class="status"><span>9:41</span><i></i></div>
+    <div class="pg" style="filter:blur(0)"><div class="page" data-ghost="b2"></div></div>
+    <div class="scrim"></div>
+    <div class="sheetp"><div class="grabber"></div>
+      <div class="col center" style="gap:10px;padding:18px 0 14px"><div class="duo"><span class="avatar" style="width:56px;height:56px;font-size:18px">AB</span><span class="avatar" style="width:56px;height:56px;font-size:18px;margin-left:-14px">BK</span></div>
+        <h2 class="headline">Anna Becker &amp; Berit Kaiser</h2><span class="meta">verbunden seit 12. Okt 2026</span></div>
+      <div class="group">
+        <div class="r"><span class="lbl">Anna</span><span class="val">Vol. 1 · Vol. 2</span></div>
+        <div class="r"><span class="lbl">Berit</span><span class="val">Vol. 2</span></div>
+        <div class="r"><span class="lbl">Gemeinsam</span><span class="val">Vol. 2</span></div>
+      </div>
+      <div class="group" style="margin-top:12px">
+        <div class="r"><span class="avatar av">AB</span><span class="lbl">Annas Profil</span><span class="val"></span><i data-i="chev" class="chev"></i></div>
+        <div class="r"><span class="avatar av">BK</span><span class="lbl">Berits Profil</span><span class="val"></span><i data-i="chev" class="chev"></i></div>
+      </div>
+    </div>
+    <div class="home"></div>
+  </div>
+</div>
+
+</div>
+</section>
+
+<!-- ═════════════ (c) ═════════════ -->
+<section class="variant">
+<h2>c · Kleines Netz: Kreise, Linien, nach Volume gruppiert</h2>
+<p class="what">Ein Bild statt einer Liste: jedes Mitglied ein Kreis, jede Verbindung eine Linie; die Volumes bilden Haufen. Linien zwischen Haufen (Volume-übergreifend) in Akzent, wer allein ist als gestrichelter Kreis am unteren Rand. Auf dem Handy lesbar nur mit Tippen: ein Kreis antippen hebt seine Linien und Namen hervor.</p>
+<div class="facts">
+  <b>Beantwortet</b><span>Das Gesamtbild auf einen Blick: Inseln pro Volume, Brücken zwischen Volumes, wer ganz am Rand hängt. Nicht: Details (Daten, Zahlen); dafür ist (a) oder (b) besser.</span>
+  <b>Aufwand</b><span>Groß (~3–4 Tage) und riskant. Layout im Client (kleine Kräfte-Simulation oder festes Cluster-Layout, ohne Bibliothek, ~120 Zeilen SVG), Tippen, Zugänglichkeit (Liste als Alternative für Screenreader), Performance bei 50 Kreisen ok. Gleiche Daten wie (b), <code>admin_connections</code> plus Volume je Mitglied.</span>
+  <b>Datenschutz</b><span>Wie (b), aber am „überwachendsten“ im Eindruck: ein Bild der Gemeinschaft. Gleiche Regel (nur angenommen, nie Nachrichten), derselbe Hinweis.</span>
+  <b>Libellus</b><span>Kein Vorbild (Libellus hat kein Netz). Gebaut aus Tokens (Tinte, Akzent, Haarlinie), Pillen und einem Sheet; neu wäre nur das SVG, in <code>web/layers/ui</code> als <code>UiNetwork</code> (additiv, in der README aufgeführt).</span>
+</div>
+<div class="row-of-phones">
+
+<div class="shot">
+  <h3>c1 · Das Netz</h3>
+  <p class="what">Vier Volumes als Haufen (Tinte, Akzent, Grau, hohl). Hairline = gleiche Volume, Akzent-Linie = übergreifend. Gestrichelt unten: ohne Verbindung.</p>
+  <div class="phone" id="c1"><div class="status"><span>9:41</span><i></i></div>
+    <div class="topbar"><span class="round"><i data-i="back"></i></span><span></span></div>
+    <div class="page">
+      <p class="eyebrow" style="margin-top:10px">37 Verbindungen · 6 allein</p>
+      <h1 class="large-title" style="margin-top:4px">Netz</h1>
+      <div class="legend" style="margin-top:12px"><span><i class="v1"></i>Vol. 1</span><span><i class="v2"></i>Vol. 2</span><span><i class="v3"></i>Vol. 3</span><span><i class="v4"></i>Vol. 4</span></div>
+      <svg class="net" id="net1" viewBox="0 0 358 560" width="358" height="560" style="margin-top:6px;display:block"></svg>
+    </div>
+    <div class="tabbar glass"><i data-i="map"></i><i data-i="people"></i><i data-i="person"></i><i data-i="key" class="on"></i></div><div class="home"></div>
+  </div>
+</div>
+
+<div class="shot">
+  <h3>c2 · Ein Kreis angetippt</h3>
+  <p class="what">Anna: ihre Linien dunkel, der Rest verblasst, ihre Verbundenen mit Namen. Unten ein Sheet mit der Liste (dieselbe wie in a3), damit nichts nur im Bild steckt.</p>
+  <div class="phone" id="c2"><div class="status"><span>9:41</span><i></i></div>
+    <div class="topbar"><span class="round"><i data-i="back"></i></span><span></span></div>
+    <div class="page">
+      <p class="eyebrow" style="margin-top:10px">37 Verbindungen · 6 allein</p>
+      <h1 class="large-title" style="margin-top:4px">Netz</h1>
+      <svg class="net" id="net2" viewBox="0 0 358 560" width="358" height="560" style="margin-top:42px;display:block"></svg>
+    </div>
+    <div class="sheetp" style="padding-top:0"><div class="grabber"></div>
+      <div class="flex center g12" style="padding:14px 0 10px"><span class="avatar av" style="width:44px;height:44px;font-size:14px">AB</span><div class="grow"><div class="headline">Anna Becker</div><span class="meta">4 Verbindungen · Vol. 1, 2</span></div><span class="pill">Profil</span></div>
+      <div class="group" data-rows="c2"></div>
+    </div>
+    <div class="home"></div>
+  </div>
+</div>
+
+</div>
+</section>
+
+<!-- ═════════════ Datenschutz ═════════════ -->
+<section class="variant">
+<h2>Für alle drei: was die Mitglieder lesen</h2>
+<div class="letter">
+  <b>Datenschutz → „Wer deine Daten sieht“, Zeile „Die Orga“, ergänzt um:</b><br>
+  „… und <b>wer mit wem verbunden ist</b> (nur angenommene Verbindungen, mit dem Datum). Offene oder abgelehnte Anfragen und deine Nachrichten sieht sie nicht.“<br><br>
+  <b>Datenschutz → „Welche Daten wir speichern“ bleibt:</b> „Verbindungen und Nachrichten: wen du angefragt hast und wer dich, wer verbunden ist …“ (keine neue Datenart, nur ein weiterer Leser).<br><br>
+  <b>In der App</b> (kurz, einmal): beim Verbinden-Sheet („Verbinden“ auf einem Profil) unter dem Knopf: „Die Orga sieht, wer verbunden ist, nie eure Nachrichten.“ Die Datenschutz-Seite wird neu verlinkt; die Änderung steht im „Was ist neu“-Hinweis der Version.
+</div>
+</section>
+
+<script>
+const I = {
+  back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+  chev: '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
+  updown: '<path d="m8 9 4-4 4 4M8 15l4 4 4-4"/>',
+  map: '<path d="M9 4.5 4 6.3v13.2l5-1.8 6 1.8 5-1.8V4.3l-5 1.8z"/><path d="M9 4.5v13.2M15 6.3v13.2"/>',
+  people: '<circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><path d="M15.5 6.3a3 3 0 0 1 0 5.6M17.5 14.6c1.6.6 2.6 2.1 3 4.4"/>',
+  person: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5"/>',
+  key: '<circle cx="8" cy="9" r="4"/><path d="m11 12 8 8M15.5 16.5l2-2M17.5 18.5l2-2"/>',
+  search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+  cake: '<path d="M5 20h14v-7H5zM5 16c2 1 3-1 5 0s3 1 4 0 3-1 5 0M12 13V9M12 6.5v-.01"/>',
+  mail: '<path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/>',
+  cal: '<path d="M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4"/>',
+  flag: '<path d="M6 20V5h10l-2 3.5L16 12H6"/>',
+  clock: '<circle cx="12" cy="12" r="7.5"/><path d="M12 8v4l3 2"/>',
+  lock: '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  link: '<path d="M10 14a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1"/><path d="M14 10a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1"/>',
+}
+const ini = (n) => n.split(' ').map((w) => w[0]).join('')
+const av = (n) => `<span class="avatar av">${ini(n)}</span>`
+const chev = '<i data-i="chev" class="chev"></i>'
+const link = '<i data-i="link"></i>'
+const row = (n, sub, trail = '') => `<div class="r">${av(n)}<div class="r2"><span>${n}</span><span class="sub">${sub}</span></div>${trail}${chev}</div>`
+const cnt = (k) => `<span class="cnt${k === 0 ? ' zero' : ''}">${link}${k}</span>`
+const duo = (a, b, sub, trail = '') => `<div class="r"><span class="duo"><span class="avatar">${ini(a)}</span><span class="avatar">${ini(b)}</span></span><div class="r2"><span>${a.split(' ')[0]} · ${b.split(' ')[0]}</span><span class="sub">${sub}</span></div>${trail}${chev}</div>`
+const ROWS = {
+  a1: [['Anna Becker', 'Freiburg im Breisgau', 4], ['Berit Kaiser', 'Köln', 6], ['Clara Weber', 'Hamburg', 0], ['Dana Lorenz', 'Leipzig', 2], ['Eva Brandt', 'Berlin', 1], ['Frida Sommer', 'Kassel', 5], ['Greta Vogel', 'München', 3], ['Hanna Roth', 'Bremen', 0], ['Ida Lehmann', 'Dresden', 2]].map(([n, s, k]) => row(n, s, cnt(k))),
+  a2: [['Clara Weber', 'Hamburg · Vol. 3', 0], ['Hanna Roth', 'Bremen · Vol. 4', 0], ['Jule Martens', 'Mainz · Vol. 3', 0], ['Katja Peters', 'Rostock · Vol. 4', 0], ['Lea Hoffmann', 'Ulm · Vol. 4', 0], ['Mira Schulz', 'Kiel · Vol. 3', 0]].map(([n, s, k]) => row(n, s, cnt(k))),
+  a3: [['Berit Kaiser', 'seit 12. Okt · Vol. 2 gemeinsam'], ['Dana Lorenz', 'seit 3. Okt · Vol. 1 gemeinsam'], ['Frida Sommer', 'seit 28. Sep · Vol. 1 × Vol. 3'], ['Greta Vogel', 'seit 14. Sep · Vol. 2 gemeinsam']].map(([n, s]) => row(n, s)),
+  b2: [['Anna Becker', 'Berit Kaiser', '12. Okt · Vol. 2', ''], ['Frida Sommer', 'Eva Brandt', '11. Okt · Vol. 1 × 3', 'übergreifend'], ['Dana Lorenz', 'Anna Becker', '3. Okt · Vol. 1', ''], ['Greta Vogel', 'Ida Lehmann', '1. Okt · Vol. 2 × 4', 'übergreifend'], ['Berit Kaiser', 'Greta Vogel', '29. Sep · Vol. 2', ''], ['Eva Brandt', 'Dana Lorenz', '28. Sep · Vol. 1', ''], ['Anna Becker', 'Frida Sommer', '28. Sep · Vol. 1 × 3', 'übergreifend']].map(([a, b, s, t]) => duo(a, b, s, t ? `<span class="badge accent">${t}</span>` : '')),
+  c2: [['Berit Kaiser', 'seit 12. Okt · Vol. 2 gemeinsam'], ['Dana Lorenz', 'seit 3. Okt · Vol. 1 gemeinsam'], ['Frida Sommer', 'seit 28. Sep · Vol. 1 × Vol. 3'], ['Greta Vogel', 'seit 14. Sep · Vol. 2 gemeinsam']].map(([n, s]) => row(n, s)),
+}
+for (const el of document.querySelectorAll('[data-rows]')) el.innerHTML = ROWS[el.dataset.rows].join('')
+document.querySelector('[data-ghost]').innerHTML = `<p class="eyebrow" style="margin-top:10px">37 Verbindungen · 6 allein</p><h1 class="large-title" style="margin-top:4px">Verbindungen</h1><div class="group" style="margin-top:16px">${ROWS.b2.join('')}</div>`
+
+// ── the network: 4 Volume clusters (seeded, fixed layout), 6 lonely ones at the bottom ──
+let seed = 7
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+const CL = [{ x: 96, y: 118, n: 8, v: 1 }, { x: 262, y: 108, n: 8, v: 2 }, { x: 98, y: 300, n: 7, v: 3 }, { x: 262, y: 300, n: 7, v: 4 }]
+const nodes = []
+for (const c of CL) for (let i = 0; i < c.n; i++) {
+  const a = (i / c.n) * Math.PI * 2 + rnd() * 0.5, r = 28 + rnd() * 34
+  nodes.push({ id: nodes.length, v: c.v, x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r * 0.9 })
+}
+const edges = []
+for (const c of CL) {
+  const ns = nodes.filter((n) => n.v === c.v)
+  for (let i = 0; i < ns.length; i++) { edges.push([ns[i].id, ns[(i + 1) % ns.length].id]); if (i % 2 === 0) edges.push([ns[i].id, ns[(i + 3) % ns.length].id]) }
+}
+const cross = [[1, 9], [5, 12], [10, 20], [14, 22], [19, 27]]
+const alone = [0, 1, 2, 3, 4, 5].map((i) => ({ id: 100 + i, x: 40 + i * 56, y: 478 + (i % 2) * 26 }))
+const nameOf = { 0: 'Anna', 1: 'Berit', 2: 'Dana', 3: 'Frida', 4: 'Greta' }
+function draw(svg, sel) {
+  const hot = sel === undefined ? null : new Set(edges.concat(cross).filter(([a, b]) => a === sel || b === sel).flatMap((e) => e))
+  let s = ''
+  for (const [a, b] of edges.concat(cross)) {
+    const A = nodes[a], B = nodes[b], x = A.v !== B.v
+    const cls = 'e' + (x ? ' x' : '') + (hot ? (a === sel || b === sel ? ' hot' : ' dim') : '')
+    s += `<path class="${cls}" d="M${A.x.toFixed(1)} ${A.y.toFixed(1)}L${B.x.toFixed(1)} ${B.y.toFixed(1)}"/>`
+  }
+  for (const n of nodes) s += `<circle class="n v${n.v}${hot && !hot.has(n.id) ? ' dim' : ''}" cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${n.id === sel ? 9 : 6.5}"${n.id === sel ? ' stroke="var(--color-ink)" stroke-width="2.5"' : ''}/>`
+  if (hot) for (const id of hot) if (nameOf[id] !== undefined) s += `<text x="${nodes[id].x + 11}" y="${nodes[id].y + 4}">${nameOf[id]}</text>`
+  for (const n of alone) s += `<circle class="alone${hot ? ' dim' : ''}" cx="${n.x}" cy="${n.y}" r="6.5"/>`
+  const lab = (x, y, t) => `<text class="cl" x="${x}" y="${y}" text-anchor="middle">${t}</text>`
+  s += lab(96, 20, 'Vol. 1') + lab(262, 20, 'Vol. 2') + lab(98, 218, 'Vol. 3') + lab(262, 218, 'Vol. 4') + lab(179, 460, 'noch ohne Verbindung')
+  svg.innerHTML = s
+}
+draw(document.getElementById('net1'))
+draw(document.getElementById('net2'), 0)
+for (const el of document.querySelectorAll('i[data-i]')) {
+  el.outerHTML = `<svg class="i ${el.className}" viewBox="0 0 24 24">${I[el.dataset.i]}</svg>`
+}
+</script>
+</body>
+</html>

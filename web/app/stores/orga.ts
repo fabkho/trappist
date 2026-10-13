@@ -22,7 +22,7 @@ import { useSessionStore } from '~/stores/session'
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 /**
- * The member list's views: the database's four filters, and "Neu diese Woche" (complete profiles,
+ * The member list's views: the database's filters (the four segments, and the two connection pills `alone` and `single`), and "Neu diese Woche" (complete profiles,
  * joined in the last seven days — the figure on the Übersicht and the list behind it agree).
  */
 export type MemberView = MemberFilter | 'neu'
@@ -33,6 +33,8 @@ export const MEMBER_VIEW_PARAMS: Record<MemberView, string> = {
   incomplete: 'unvollstaendig',
   admin: 'orga',
   banned: 'gesperrt',
+  alone: 'ohne-verbindung',
+  single: 'eine-verbindung',
   neu: 'neu',
 }
 
