@@ -166,9 +166,19 @@ export default defineNuxtConfig({
     public: { supabaseUrl: '', supabaseAnonKey: '', geoapifyKey: '', vapidPublicKey: '', klipyKey: '' },
   },
 
+  // Nuxt's own "outdated build" poll (hourly `latest.json`) makes the *next navigation* a hard reload,
+  // unasked, in the middle of whatever she is doing — and into the old service worker's stale shell.
+  // The app looks for a new release itself (plugins/app-update.client.ts, utils/appUpdate.ts) and asks
+  // before it reloads. A chunk that went missing still reloads the page (that part stays).
+  experimental: { checkOutdatedBuildInterval: false },
+
   // Installable from the home screen; required for Web Push on iOS (16.4+).
   pwa: {
-    registerType: 'autoUpdate',
+    // `prompt`: a new service worker installs and then waits; the app says so (stores/appUpdate.ts) and
+    // activates it on her tap („Jetzt aktualisieren“). `autoUpdate` swapped the worker under a running
+    // page at once and reloaded, and only ever looked for one on a navigation — which an installed iPhone
+    // app almost never makes (docs/parity.md, „App-Update“).
+    registerType: 'prompt',
     manifest: {
       // name: the install dialogs; short_name: the label under the icon (Android).
       name: 'Bookretreats with Nina',
@@ -193,6 +203,11 @@ export default defineNuxtConfig({
     },
     workbox: {
       navigateFallback: '/',
+      // `prompt` waits for her tap (the worker answers the page's SKIP_WAITING message), then takes over
+      // every open window at once, so the reload that follows already runs on the new worker. A first
+      // install claims the page as well, and Web Push (below) needs no reload to reach it.
+      skipWaiting: false,
+      clientsClaim: true,
       // The module's defaults only picked up the build-meta JSON under `nuxt generate`;
       // the app shell, chunks and fonts have to be listed to be precached.
       globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],

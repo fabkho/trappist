@@ -116,6 +116,85 @@ test('the switches start on, change at once and stay changed', async ({ page }) 
   await expect(page.getByTestId('whatsNew.notes')).toHaveCount(0)
 })
 
+// ------------------------------------------------------------- a new version
+
+// A new release of the installed app (docs/parity.md, „App-Update“): the page compares its build id with the
+// one the server deploys (`/_nuxt/builds/latest.json`; `nuxt dev` has no service worker, so this is the
+// signal a flow can drive — the worker's own `waiting` state is tests/app-update.test.ts). A new version
+// raises „Neue Version verfügbar“, but never over a text field with the cursor; „Später“ puts it away until
+// the app starts again; Einstellungen shows the version and looks on request.
+test('a new version: the sheet waits for the cursor to leave, Später holds until the next start, Einstellungen checks', async ({ page }) => {
+  const ida = await signUpMember('Ida Aktualisiererin')
+  await signInWithSession(page, ida)
+
+  let deployed: string | null = 'other-build'
+  await page.route(/\/_nuxt\/builds\/latest\.json/, (route) =>
+    deployed ? route.fulfill({ json: { id: deployed, timestamp: Date.now() } }) : route.continue(),
+  )
+  // Somebody typing when the app starts: a text field with the cursor (until the flow takes it away).
+  await page.addInitScript(() => {
+    addEventListener('DOMContentLoaded', () => {
+      if (!localStorage.getItem('e2e.noProbe')) {
+        const probe = document.createElement('input')
+        probe.dataset.testid = 'e2e.probe'
+        document.body.append(probe)
+        probe.focus()
+      }
+    })
+  })
+  await openSettings(page)
+
+  // The look found a new build; the cursor is in a field, so the sheet holds back …
+  const sheet = page.getByTestId('update')
+  await expect(page.getByTestId('settings.updateLine')).toHaveAttribute('data-result', 'available')
+  await expect(page.getByTestId('e2e.probe')).toBeFocused()
+  await page.waitForTimeout(2_500)
+  await expect(sheet).toHaveCount(0)
+  // … and rises once the cursor has left.
+  await page.getByTestId('e2e.probe').blur()
+  await expect(sheet).toBeVisible()
+  await expect(page.getByTestId('update.sheetTitle')).toHaveText('Neue Version verfügbar')
+  await expect(page.getByTestId('update.apply')).toHaveText('Jetzt aktualisieren')
+
+  // Später: gone for this visit, the line in Einstellungen still says so and brings it back.
+  await page.getByTestId('update.later').click()
+  await expect(sheet).toHaveCount(0)
+  await expect(page.getByTestId('settings.updateLine')).toContainText('Es gibt eine neue Version.')
+  await page.getByTestId('settings.showUpdate').click()
+  await expect(sheet).toBeVisible()
+  await page.getByTestId('update.later').click()
+  await expect(sheet).toHaveCount(0)
+
+  // The next start asks again (nothing is typing now).
+  await page.evaluate(() => localStorage.setItem('e2e.noProbe', '1'))
+  await page.reload()
+  await expect(sheet).toBeVisible()
+  await page.getByTestId('update.later').click()
+
+  // The running version and a look on request: the build is current → the answer; a new one → the sheet.
+  await expect(page.getByTestId('settings.appVersion')).toHaveText(/^App-Version\s*\d+\.\d+\.\d+$/)
+  deployed = null // the real file: the dev server's own build id, the one running
+  await page.getByTestId('settings.checkUpdate').click()
+  await expect(page.getByTestId('settings.updateLine')).toHaveText('Du hast die neueste Version.')
+  await expect(sheet).toHaveCount(0)
+  deployed = 'newer-build'
+  await page.getByTestId('settings.checkUpdate').click()
+  await expect(sheet).toBeVisible()
+
+  // „Jetzt aktualisieren“ reloads the page (no worker in dev, so it is a plain reload).
+  await page.evaluate(() => ((window as unknown as { __before: number }).__before = 1))
+  await page.getByTestId('update.apply').click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __before?: number }).__before)).toBeUndefined()
+  deployed = null
+  await expect(page.getByTestId('settings.notifications')).toHaveAttribute('data-status', 'ready')
+  await expect(sheet).toHaveCount(0)
+
+  // „Neu laden“, the hard fallback, reloads without asking.
+  await page.evaluate(() => ((window as unknown as { __before: number }).__before = 1))
+  await page.getByTestId('settings.reload').click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __before?: number }).__before)).toBeUndefined()
+})
+
 // ---------------------------------------------------------------- the export
 
 test('the export downloads her data as JSON, and nothing of the others', async ({ page }) => {

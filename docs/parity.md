@@ -1195,6 +1195,11 @@ the app. They load with this screen (`preloadRouteComponents`), so they open eve
 "Abmelden" (sign-out icon, the last row of Konto) → this device's push subscription is deleted first (database, then the browser's), then the
 session ends, the profile store is emptied → `/sign-in`. Signed out anywhere else
 (expired token, another tab) → `/sign-in` as well.
+Between Rechtliches and Über die App, **App**: a group of three rows — "App-Version" (mono value, this build's `version.txt`, "Entwicklung" without
+one), "Nach Updates suchen" (button; looks now, spinner while it does) and "Neu laden" (button, the hard fallback) — and under it one `caption` line
+for the last look: "Bookretreats sucht von selbst nach einer neuen Version, auch beim Öffnen. „Neu laden“ lädt die App neu und holt dabei das Neueste."
+(none yet) · "Ich schaue nach …" · "Du hast die neueste Version." · "Es gibt eine neue Version." with an „Anzeigen“ link · in `error`: "Das hat gerade nicht
+geklappt. Prüf deine Verbindung und versuch es noch einmal." (App-Update, below).
 At the foot, alone, in `error` (docs/DESIGN.md §6): a group of one row "Konto löschen" (trash, chevron), under it
 "Dein Profil und alles, was dazugehört, wird endgültig gelöscht." → `/profil/konto-loeschen`.
 Under that, centred, one quiet 44-high line (`caption`, `inkFaint`, mono figures): "Version 1.2.0 · **Was ist neu**" ("Was ist neu"
@@ -1208,7 +1213,7 @@ IDs: `settings.back`, `settings.title`, `settings.notifications` (`data-status` 
 `settings.inSuggestions` (the switch row), `settings.inSuggestionsError`, `settings.inSuggestionsNote`, `settings.visibility` (the group),
 `settings.visible` (the switch), `settings.visibleError`, `settings.visibleNote`, `settings.email`, `settings.editProfile`,
 `settings.blocked`, `settings.export`, `settings.exportLine`, `settings.privacy`, `settings.terms`,
-`settings.imprint`, `settings.signOut`, `settings.deleteAccount`, `settings.whatsNew` (the version line)
+`settings.imprint`, `settings.app` (the group), `settings.appVersion`, `settings.checkUpdate`, `settings.reload`, `settings.updateLine` (`data-result` = `idle` | `checking` | `current` | `available` | `failed`), `settings.showUpdate`, `settings.signOut`, `settings.deleteAccount`, `settings.whatsNew` (the version line)
 Flow: `web/e2e/settings.spec.ts` (switches persist, „In Vorschlägen erscheinen“ too, the version line and its sheet, the export file), `web/e2e/hidden.spec.ts` (an admin hides and
 shows herself, it persists across a reload, a member's map and sheet follow), `web/e2e/shell.spec.ts` (sign-out),
 `web/e2e/push.spec.ts` (on this device and off again); a refused switch (notifications, Sichtbarkeit, Vorschläge):
@@ -1237,6 +1242,69 @@ the stored number stays. Storage blocked: nothing, never on every start.
 IDs: `whatsNew` (the sheet), `whatsNew.action` ("Fertig"), `whatsNew.notes`, `whatsNew.version`, `whatsNew.item`, `whatsNew.none`, `settings.whatsNew`.
 Rules: `web/tests/whats-new.test.ts` (which note a build embeds, when a device opens it, the note files are for members), one step in
 `web/e2e/settings.spec.ts`.
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### App-Update  (web: `plugins/app-update.client.ts`, `stores/appUpdate.ts`, `utils/appUpdate.ts`, `components/shell/ShellUpdateSheet.vue`, `copy/update.ts`, `public/_headers`, `nuxt.config.ts` → `pwa`, `experimental`)
+Purpose: the installed app (home screen; the owner sees it on **Android**, Chrome / WebAPK — an iPhone behaves the same way in principle) finds a new
+release reliably, and asks before it takes it (r10, owner 2026-10-13: a new version only arrives after many reloads, unpredictably).
+
+**Cause (diagnosed, 2026-10-13; the live headers read with `curl -sI`).** Several things together, none of them a bug in a single line:
+1. *The app only looked on a navigation.* Chrome checks for a new service worker when the page navigates inside the scope (cold start of the
+   WebAPK, a reload) and at most every 24 h on a functional event. An installed app that is **resumed from the background / recents** keeps its page and
+   its client alive for days: no navigation, no check. `@vite-pwa/nuxt` has `client.periodicSyncForUpdates` for exactly this, and it was 0 (off); nothing in
+   the app called `registration.update()`. The same on an iPhone's home-screen app.
+2. *`registerType: 'autoUpdate'`* (workbox `skipWaiting` + `clientsClaim`) swaps the worker under a running page and then reloads it (workbox-window's
+   `activated` handler), unasked and silently; the sheet this task adds could not exist. When a check finally happened the result was a surprise reload, or none.
+3. *Nuxt's own outdated-build poll* (`experimental.checkOutdatedBuildInterval`, 1 h, `/_nuxt/builds/latest.json`) turns the **next navigation** into a hard
+   reload (`app:manifest:update`) — straight into the old worker's precached shell (`navigateFallback: '/'` is served from the precache until the new worker
+   is active), which serves the old build again. That is the „many reloads“.
+4. *Caching headers nobody had looked at.* Live, 2026-10-13: `/sw.js` and `/push-sw.js` come with `public, max-age=14400, must-revalidate` (the zone's Browser Cache
+   TTL, 4 h, on top of Pages' `max-age=0`); `/`, `/manifest.webmanifest` with `max-age=0, must-revalidate`; `/_nuxt/builds/latest.json` with
+   `public, max-age=1, immutable, public, max-age=31536000, immutable` (Nitro's Cloudflare preset writes `/_nuxt/builds/*` and `/_nuxt/*` rules into `dist/_headers`
+   and Pages **merges** the values of rules that match one URL). Chrome fetches the main `sw.js` past the HTTP cache (`updateViaCache: 'imports'`, the default of
+   workbox-window's `register`), so that one was not stale; but **imported** scripts (`importScripts('/push-sw.js')`, `workbox-<hash>.js`) go **through** the HTTP
+   cache: a change to `push-sw.js` alone could take up to 4 h to be seen. `web/public/_headers` now makes `sw.js`, `push-sw.js`, the manifest and the shell `no-cache`.
+   (If the zone's Cloudflare **Browser Cache TTL** still rewrites it, set it to „Respect Existing Headers“ in the dashboard, Caching → Configuration.)
+Not the cause: the precache (`globPatterns` lists the shell, chunks and fonts), `scope: '/'` / `id: '/'`, and a waiting worker that is kept from activating by an open
+client (that is the *new* mode's price — `prompt` — and what the sheet is for). Evidence: the built `sw.js` (generateSW) before the change had `skipWaiting()` +
+`clientsClaim()` and no message handler; after, a `SKIP_WAITING` handler + `clientsClaim()` only; `.output/public` had no `_headers` before.
+
+**What the app does now.**
+- *Looking* (`plugins/app-update.client.ts`): at the start (`onNuxtReady`), when it comes back to the foreground (`visibilitychange` → visible, and `pageshow` with
+  `persisted`; not more than once a minute), when the connection returns (`online`), and every 30 min while open and visible. Each look does two things in
+  parallel (`utils/appUpdate.ts`, `checkForUpdate`): `registration.update()` (fetches `sw.js` past every cache; a worker that starts installing is awaited,
+  15 s at most) and a plain `fetch` of `/_nuxt/builds/latest.json?t=…` with `cache: 'no-store'`, whose `id` is compared with `useRuntimeConfig().app.buildId`.
+- *Why both.* The worker is what actually holds the new files, and what „Jetzt aktualisieren“ activates; a worker in `waiting` state is the truth. The build-id
+  comparison is a plain request that needs no service worker event — which is exactly what an iOS standalone app does not deliver — so it notices a deploy
+  even when the browser has not looked at `sw.js` yet, and then forces `registration.update()` itself. Build ids are random (no order), so any difference counts;
+  an unreadable answer (offline, 404) never does. (`?t=` also keeps the request out of Workbox's precache of `latest.json`.)
+- *Asking* (`ShellUpdateSheet`, in `app.vue`: every screen, signed in or not; `UiSheet`, `testid` `update`, no Cancel): title „Neue Version verfügbar“, one line „Ein kurzer Neustart
+  holt das Neueste.“, „Jetzt aktualisieren“ (primary) and „Später“ (plain). **Never over typing or another sheet:** while a text field has the cursor (input of a
+  text type, textarea, contenteditable) or any `[role=dialog][aria-modal]` is open (the member sheet, Was ist neu, a confirm), the sheet waits and rises when
+  both are gone (re-checked every 1.5 s while something is pending). Any way out of a sheet — scrim, swipe, Escape, system Back — is „Später“. „Später“ holds **for this
+  visit**: a later start asks again, because the worker still waits and the id still differs. A page change closes an open sheet like any `UiSheet` (= „Später“).
+  **Not on the first install:** a first worker never waits, so there is nothing to offer (a first visit has the build it has).
+- *„Jetzt aktualisieren“ / „Neu laden“* (`applyUpdate`): if no worker waits, look once more; then `updateServiceWorker(true)` (posts `SKIP_WAITING`; the worker
+  activates, claims the page, vite-pwa reloads on `controlling`); if the reload has not come after 4 s, `location.reload()`. With no worker to activate (dev, a deploy the
+  browser has not picked up yet) it just reloads. **Nothing is unregistered or cleared**: the registration — which owns the push subscription — and her session stay.
+- *Web Push* is unaffected: `importScripts('/push-sw.js')` stays in the generated worker; the `push` and `notificationclick` listeners are in every version of it
+  and live in the active worker, a waiting one only takes over on „Jetzt aktualisieren“. The registration (and with it the `PushSubscription`) is the same before and after.
+- `workbox.clientsClaim: true` stays in `prompt` mode so a first install controls the page at once (and push needs no reload).
+- *Nuxt's hourly outdated-build hard reload is off* (`experimental.checkOutdatedBuildInterval: false`); a missing chunk still reloads the page (`app:chunkError`).
+- *Headers* (`public/_headers`, `tests/app-update.test.ts` reads them): `Cache-Control: no-cache` for `/sw.js`, `/push-sw.js`, `/manifest.webmanifest`, `/`, `/index.html`,
+  `/200.html`. `/_nuxt/` stays with Nitro's Cloudflare preset (hashed chunks immutable; `builds/*` one second, and the app asks for `latest.json` with `?t=` and `no-store`).
+  On Pages the preset appends its rules to this file; `_headers` rules that overlap are merged, so none of ours may touch `/_nuxt/`.
+- **One-time transition.** Installed copies run the old `autoUpdate` worker and old page code, which cannot show a sheet and only look on a navigation. The release that
+  brings this is installed as a *waiting* worker (it has no `skipWaiting`) the next time the browser looks, and takes over **after the app has been closed completely and
+  opened again** (swipe it out of the recents / app switcher; closing the window ends the old client). From then on every release comes with the sheet. Close and reopen the
+  app by hand once after this release, or mention it in Was ist neu.
+IDs: `update` (the sheet), `update.sheetTitle`, `update.text`, `update.apply`, `update.later`; in Einstellungen the `settings.*` ids above.
+Rules: `web/tests/app-update.test.ts` (build id, when to look, typing/dialog guard, a stand-in registration through `checkForUpdate` and `applyUpdate`, the worker config and
+the headers file); flow: `web/e2e/settings.spec.ts` („a new version“: the sheet holds back for a focused field, rises, „Später“, back at the next start, the check in Einstellungen,
+„Jetzt aktualisieren“ and „Neu laden“ reload; `nuxt dev` has no worker, so the build id is what the flow drives). The worker path was run by hand against two real builds
+(Chromium and WebKit, a static server with the headers: no sheet on the first install; the new worker waits; foreground → the sheet; „Jetzt aktualisieren“ → the new build runs, one registration).
+Only a real phone confirms (Android Chrome / WebAPK first, then an iPhone): an installed app resumed after hours really fires `visibilitychange` and finds the release; the sheet over the home-indicator inset and the keyboard rules in
+standalone; the push subscription surviving the update; the one-time transition above; Cloudflare really sending `no-cache` for `sw.js` / `push-sw.js` despite its Browser Cache TTL (`curl -sI https://app.bookretreats-with-nina.com/sw.js`).
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Push-Benachrichtigungen  (web: `public/push-sw.js`, `plugins/push.client.ts`, `stores/push.ts`, `data/push.ts`; server: `supabase/functions/push/`)

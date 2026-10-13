@@ -1,0 +1,23 @@
+# Cloudflare Pages response headers (docs/parity.md, „App-Update“).
+#
+# What a browser must ask the server about every time. The installed app finds a new release through
+# these: the worker script, the scripts it imports (`importScripts` goes through the HTTP cache,
+# `updateViaCache: 'imports'`, and push-sw.js has no hash in its name; on the live site both came with
+# `max-age=14400`), the manifest and the shell (HTML). `no-cache` is "revalidate first" (a 304 costs
+# nothing).
+#
+# On Pages the Nitro preset appends its own rules to this file at build time (`/_nuxt/*` immutable, `/_nuxt/builds/*` one second, which is all
+# right for the hashed chunks and for `latest.json`, which the app fetches with a time stamp and `no-store`,
+# utils/appUpdate.ts). Pages merges the values of rules that match one URL, so nothing here may overlap them.
+/sw.js
+  Cache-Control: no-cache
+/push-sw.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/200.html
+  Cache-Control: no-cache
