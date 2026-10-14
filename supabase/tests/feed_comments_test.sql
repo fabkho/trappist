@@ -99,7 +99,7 @@ select throws_ok($$ select * from public.feed_comments $$, '42501', null, 'the t
 select throws_ok(format($$ insert into public.feed_comments (post_id, author_id, body, client_id)
                           values (%L, auth.uid(), 'x', gen_random_uuid()) $$, :'p_all'),
   '42501', null, 'nor to write');
-select ok(not has_function_privilege('anon', 'public.add_comment(uuid, uuid, text, uuid, uuid)', 'execute'),
+select ok(not has_function_privilege('anon', 'public.add_comment(uuid, uuid, text, uuid, uuid, text, integer, integer)', 'execute'),
   'a visitor comments on nothing');
 select ok(not has_function_privilege('authenticated', 'public.feed_comments_readable(uuid)', 'execute'),
   'the raw reader is internal');

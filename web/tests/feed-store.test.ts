@@ -6,6 +6,7 @@ import { useSessionStore } from '@/stores/session'
 import { connectMembers } from './support/conversation'
 import { completeMember, signUpMember, type Member } from './support/member'
 import { closeApp, launchApp, newDevice, type Device } from './support/nuxt'
+import { tinyJpeg } from './support/photo'
 import { sql } from './support/stack'
 
 /**
@@ -173,6 +174,77 @@ describe('the Feed store', () => {
     expect(await store.submit()).toBe(false)
     expect(store.composer.error).toBe('Schreib erst etwas, bevor du es teilst.')
     expect(store.composer.open).toBe(true)
+  })
+
+  it('writes a photo post: the photos go up when she shares, hers is on top with them, the sheet is empty again', async () => {
+    const { ida } = await members()
+    const { store } = await opened(ida)
+    store.openComposer()
+    expect(store.composer.kind).toBe('text')
+    store.setKind('image')
+    expect(store.canSubmit).toBe(false)
+
+    // `preparePhoto` needs a browser's canvas: the photos arrive here as it would have made them.
+    const photo = (id: string) => ({ id, blob: tinyJpeg(), preview: `blob:${id}`, width: 2, height: 2, kind: 'image' as const, uploaded: null })
+    store.composer.photos.push(photo('a'), photo('b'))
+    expect(store.canSubmit).toBe(true)
+    store.setText('  Mein Lesesessel  ')
+    store.composer.visibility = 'friends'
+    expect(await store.submit()).toBe(true)
+
+    const posted = store.posts[0]!
+    expect(posted).toMatchObject({ kind: 'image', body: 'Mein Lesesessel', visibility: 'friends', mine: true })
+    expect(posted.images).toHaveLength(2)
+    expect(posted.images[0]!.path).toMatch(new RegExp(`^${ida.id}/[0-9a-f-]{36}\\.jpg$`))
+    expect(store.composer).toMatchObject({ open: false, kind: 'text', text: '', photos: [] })
+
+    // Its photos are asked for as one call, and read by path.
+    expect(store.mediaUrl(posted.images[0]!.path)).toBeNull()
+    store.ensureMedia(posted.images.map((i) => i.path))
+    await vi.waitFor(() => expect(store.mediaUrl(posted.images[1]!.path)).toMatch(/\/storage\/v1\/object\/sign\/feed-media\//))
+  })
+
+  it('sends a photo post without a caption, and changes only the caption of one', async () => {
+    const { ida } = await members()
+    const { store } = await opened(ida)
+    store.openComposer()
+    store.setKind('image')
+    store.composer.photos.push({ id: 'a', blob: tinyJpeg(), preview: 'blob:a', width: 2, height: 2, kind: 'image', uploaded: null })
+    expect(await store.submit()).toBe(true)
+    const posted = store.posts[0]!
+    expect(posted.body).toBe('')
+
+    store.openEdit(posted)
+    expect(store.composer.kind).toBe('image')
+    store.setKind('text')
+    expect(store.composer.kind).toBe('image')
+    store.setText('Jetzt mit Worten')
+    expect(await store.submit()).toBe(true)
+    expect(store.posts.find((p) => p.id === posted.id)).toMatchObject({ body: 'Jetzt mit Worten', images: posted.images })
+    store.openEdit(store.posts.find((p) => p.id === posted.id)!)
+    store.setText('')
+    expect(store.canSubmit).toBe(true)
+    expect(await store.submit()).toBe(true)
+    expect(store.posts.find((p) => p.id === posted.id)!.body).toBe('')
+    expect(store.posts.find((p) => p.id === posted.id)!.images).toHaveLength(1)
+  })
+
+  it('names a file that is no photo, and holds at most four', async () => {
+    const { ida } = await members()
+    const { store } = await opened(ida)
+    store.openComposer()
+    store.setKind('image')
+    await store.addPhotos([new File(['x'], 'brief.txt', { type: 'text/plain' })])
+    expect(store.composer.error).toBe('Bitte wähle ein Foto (JPEG, PNG, WebP) oder ein GIF.')
+    expect(store.composer.photos).toHaveLength(0)
+    expect(store.composer.preparing).toBe(0)
+
+    for (const id of ['a', 'b', 'c', 'd']) store.composer.photos.push({ id, blob: tinyJpeg(), preview: `blob:${id}`, width: 2, height: 2, kind: 'image', uploaded: null })
+    await store.addPhotos([new File(['x'], 'e.jpg', { type: 'image/jpeg' })])
+    expect(store.composer.error).toBe('Es passen höchstens 4 Fotos in einen Beitrag.')
+    expect(store.composer.photos).toHaveLength(4)
+    store.removePhoto('b')
+    expect(store.composer.photos.map((p) => p.id)).toEqual(['a', 'c', 'd'])
   })
 
   it('shows the dot only for an announcement not seen on this device, and a new pin brings it back', async () => {

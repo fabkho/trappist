@@ -28,7 +28,26 @@ export const FEED_COMMENT_MAX = 1000
 /** How many comments one member may write in 24 hours. The database counts. */
 export const FEED_COMMENTS_PER_DAY = 100
 
-/** One post as the Feed draws it (F1: text only). */
+/** How many photos a post may hold. The database decides. */
+export const FEED_IMAGES_MAX = 4
+/** The private bucket of a post's photos (read through signed URLs: the database says who may read which). */
+export const FEED_MEDIA_BUCKET = 'feed-media'
+/** How long a photo's signed URL is good for (seconds); the store asks again once it is older than `FEED_MEDIA_FRESH_MS`. */
+export const FEED_MEDIA_URL_SECONDS = 15 * 60
+export const FEED_MEDIA_FRESH_MS = 10 * 60 * 1000
+
+/** One photo of a post: its object in `feed-media`, its size and whether it is a still or a GIF from her gallery. */
+export type FeedImage = {
+  path: string
+  width: number
+  height: number
+  kind: 'image' | 'gif'
+}
+
+/** The kinds of a post this build knows (F1 text, F3 image). */
+export type FeedKind = 'text' | 'image'
+
+/** One post as the Feed draws it (a text, or photos with an optional caption). */
 export type FeedPost = {
   id: string
   authorId: string
@@ -36,9 +55,12 @@ export type FeedPost = {
   authorName: string
   /** Public URL of her photo, versioned; null → `initialsAvatar`. */
   avatarUrl: string | null
-  kind: 'text'
+  kind: FeedKind
   visibility: FeedVisibility
+  /** The text, or the caption of a photo post (may be empty there). */
   body: string
+  /** One to four photos in order for a photo post, none for a text. */
+  images: FeedImage[]
   createdAt: string
   /** Set once the text was changed: „bearbeitet“. */
   editedAt: string | null
@@ -70,8 +92,10 @@ export type FeedComment = {
   authorName: string
   /** Public URL of her photo, versioned; null → `initialsAvatar`. */
   avatarUrl: string | null
-  /** Empty for a tombstone, and for a hidden one that is not hers. */
+  /** Empty for a tombstone, for a hidden one that is not hers, and for a GIF alone. */
   body: string
+  /** A GIF from KLIPY (wave F3): its address and size; null for words only, a tombstone, a hidden comment of another. */
+  gif: FeedGif | null
   createdAt: string
   /** Set once the text was changed: „bearbeitet“. */
   editedAt: string | null
@@ -84,6 +108,9 @@ export type FeedComment = {
   replies: FeedComment[]
 }
 
+
+/** A GIF in a comment: KLIPY's address (the phone loads it from there) and its size. */
+export type FeedGif = { url: string; width: number; height: number }
 
 /** Where the next page starts: the last post of this one. */
 export type FeedCursor = { createdAt: string; id: string }
@@ -113,6 +140,10 @@ export const FEED_ERRORS = {
   feed_body_too_long: 'Dein Beitrag darf höchstens 2000 Zeichen lang sein.',
   feed_rate_limited: 'Du hast in den letzten 24 Stunden schon 20 Beiträge geteilt. Versuch es morgen wieder.',
   feed_kind_invalid: 'Diese Art von Beitrag gibt es noch nicht.',
+  feed_images_invalid: 'Ein Fotobeitrag hat ein bis vier Fotos.',
+  feed_image_invalid: 'Eines der Fotos konnte nicht geteilt werden. Bitte wähle es noch einmal aus.',
+  feed_image_missing: 'Eines der Fotos ist nicht angekommen. Bitte versuch es noch einmal.',
+  feed_image_upload_failed: 'Ein Foto konnte nicht hochgeladen werden. Bitte versuch es noch einmal.',
   feed_visibility_invalid: 'Bitte wähle, wer deinen Beitrag sieht.',
   feed_filter_invalid: 'Diese Ansicht gibt es nicht.',
   feed_pin_needs_all: 'Angepinnt werden nur Beiträge für „Alle“, die nicht ausgeblendet sind.',
@@ -120,6 +151,7 @@ export const FEED_ERRORS = {
   feed_comment_unavailable: 'Diesen Kommentar gibt es nicht mehr.',
   feed_comment_hidden: 'Die Orga hat diesen Kommentar ausgeblendet. Du kannst ihn nicht mehr ändern.',
   feed_comment_empty: 'Schreib erst etwas, bevor du es abschickst.',
+  feed_comment_media_invalid: 'Das GIF konnte nicht geschickt werden. Bitte wähle ein anderes.',
   feed_comment_too_long: 'Dein Kommentar darf höchstens 1000 Zeichen lang sein.',
   feed_comment_rate_limited: 'Du hast in den letzten 24 Stunden schon 100 Kommentare geschrieben. Versuch es morgen wieder.',
   feed_comment_parent_invalid: 'Auf diesen Kommentar kannst du nicht mehr antworten.',
@@ -149,9 +181,10 @@ export type FeedPostRow = {
   author_name: string | null
   author_avatar_path: string | null
   author_updated_at: string | null
-  kind: 'text'
+  kind: FeedKind
   visibility: FeedVisibility
   body: string | null
+  images?: FeedImage[] | null
   created_at: string
   edited_at: string | null
   pinned: boolean
@@ -171,6 +204,9 @@ export type FeedCommentRow = {
   author_avatar_path: string | null
   author_updated_at: string | null
   body: string | null
+  media_url?: string | null
+  media_width?: number | null
+  media_height?: number | null
   created_at: string
   edited_at: string | null
   deleted: boolean
@@ -179,6 +215,13 @@ export type FeedCommentRow = {
   can_edit: boolean
   can_delete: boolean
   replies?: FeedCommentRow[] | null
+}
+
+/** The photos of a row, in order, as the app draws them; anything the database would not send is left out. */
+export function toFeedImages(rows: FeedImage[] | null | undefined): FeedImage[] {
+  return (rows ?? [])
+    .filter((i) => typeof i.path === 'string' && i.width > 0 && i.height > 0)
+    .map((i) => ({ path: i.path, width: i.width, height: i.height, kind: i.kind === 'gif' ? 'gif' : 'image' }))
 }
 
 /** A post row (`feed_post`, `feed_page`, `feed_pinned`) as the app's `FeedPost`. */
@@ -198,6 +241,7 @@ export function toFeedPost(client: SupabaseClient, row: FeedPostRow): FeedPost {
     kind: row.kind,
     visibility: row.visibility,
     body: row.body ?? '',
+    images: toFeedImages(row.images),
     createdAt: row.created_at,
     editedAt: row.edited_at,
     pinned: row.pinned,
@@ -222,6 +266,7 @@ export function toFeedComment(client: SupabaseClient, row: FeedCommentRow): Feed
         ? avatarPublicUrl(client, row.author_avatar_path, row.author_updated_at)
         : null,
     body: row.body ?? '',
+    gif: row.media_url && row.media_width && row.media_height ? { url: row.media_url, width: row.media_width, height: row.media_height } : null,
     createdAt: row.created_at,
     editedAt: row.edited_at,
     deleted: row.deleted,
@@ -275,7 +320,7 @@ export function withoutComment(comments: FeedComment[], id: string): FeedComment
   const out: FeedComment[] = []
   for (const c of comments) {
     if (c.id === id) {
-      if (c.replies.length > 0) out.push({ ...c, deleted: true, body: '', authorId: null, authorName: '', avatarUrl: null, mine: false, canEdit: false, canDelete: false })
+      if (c.replies.length > 0) out.push({ ...c, deleted: true, body: '', gif: null, authorId: null, authorName: '', avatarUrl: null, mine: false, canEdit: false, canDelete: false })
       continue
     }
     const replies = c.replies.filter((r) => r.id !== id)
@@ -370,16 +415,51 @@ export function createFeed(client: SupabaseClient) {
     /** One post (the detail page, a push tap). A post she may not read reads like one that is gone. */
     post,
 
-    /** Posts `body` for `visibility`. Idempotent on `clientId`. Resolves to the new post. */
-    async create(clientId: string, visibility: FeedVisibility, body: string): Promise<Loaded<FeedPost>> {
+    /**
+     * Posts for `visibility`: a text (`body`), or — with `images`, already uploaded (`uploadImage`) — a photo post whose
+     * `body` is the caption (may be empty). Idempotent on `clientId`. Resolves to the new post.
+     */
+    async create(clientId: string, visibility: FeedVisibility, body: string, images: FeedImage[] = []): Promise<Loaded<FeedPost>> {
       const { data, error } = await client.rpc('create_post', {
         p_client_id: clientId,
-        p_kind: 'text',
+        p_kind: images.length > 0 ? 'image' : 'text',
         p_visibility: visibility,
         p_body: body,
+        p_images: images.length > 0 ? images.map((i) => ({ path: i.path, width: i.width, height: i.height, kind: i.kind })) : null,
       })
       if (error) return failed(translateFeedError(error.message))
       return post(data as string)
+    },
+
+    /**
+     * Uploads a prepared photo (`preparePhoto`: JPEG or a gallery GIF, ≤ 2 MB) into her folder of `feed-media`;
+     * resolves to its path. The name is a fresh one, so a retry after a failure never meets its own half-written file.
+     */
+    async uploadImage(photo: Blob): Promise<Loaded<string>> {
+      const { data } = await client.auth.getSession()
+      const me = data.session?.user.id
+      if (!me) return failed(translateFeedError('not_signed_in'))
+      const type = photo.type === 'image/gif' || photo.type === 'image/webp' ? photo.type : 'image/jpeg'
+      const ext = type === 'image/gif' ? 'gif' : type === 'image/webp' ? 'webp' : 'jpg'
+      const path = `${me}/${globalThis.crypto.randomUUID()}.${ext}`
+      const { error } = await client.storage
+        .from(FEED_MEDIA_BUCKET)
+        .upload(path, photo, { contentType: type, upsert: false, cacheControl: '3600' })
+      if (error) return failed(/fetch|network|load failed|offline/i.test(error.message) ? translateFeedError(error.message) : FEED_ERRORS.feed_image_upload_failed)
+      return loaded(path)
+    },
+
+    /**
+     * Short-lived URLs for the photos of posts she may read (the bucket is private; the policy asks the post's own
+     * rule per object). A path she may not read is left out.
+     */
+    async mediaUrls(paths: string[]): Promise<Loaded<Record<string, string>>> {
+      if (paths.length === 0) return loaded({})
+      const { data, error } = await client.storage.from(FEED_MEDIA_BUCKET).createSignedUrls(paths, FEED_MEDIA_URL_SECONDS)
+      if (error) return failed(translateFeedError(error.message))
+      const urls: Record<string, string> = {}
+      for (const item of data ?? []) if (item.path && item.signedUrl && !item.error) urls[item.path] = item.signedUrl
+      return loaded(urls)
     },
 
     /** Changes the text of her post. Resolves to when it was edited, null when the text was the same. */
@@ -459,13 +539,14 @@ export function createFeed(client: SupabaseClient) {
 
     /**
      * Comments on a post (any kind), or replies under the top-level comment `parentId`; `replyToId` names the reply a
-     * reply answers. Idempotent on `clientId`. Resolves to the new comment's id.
+     * reply answers; `gif` is a GIF from KLIPY (alone: `body` empty). Idempotent on `clientId`. Resolves to the new comment's id.
      */
     async comment(
       postId: string,
       clientId: string,
       body: string,
       reply: { parentId: string; replyToId: string | null } | null = null,
+      gif: FeedGif | null = null,
     ): Promise<Loaded<string>> {
       const { data, error } = await client.rpc('add_comment', {
         p_post: postId,
@@ -473,6 +554,9 @@ export function createFeed(client: SupabaseClient) {
         p_body: body,
         p_client_id: clientId,
         p_reply_to: reply?.replyToId ?? null,
+        p_media_url: gif?.url ?? null,
+        p_media_width: gif ? Math.round(gif.width) : null,
+        p_media_height: gif ? Math.round(gif.height) : null,
       })
       if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
       return loaded(data as string)
