@@ -119,6 +119,31 @@ author-less ones only with titles that share their first or last three letters, 
 `member_suggestions()` 85 ms against 55 ms before; for ~50 members with about twelve books each that is ≈ 25 ms against
 ≈ 15 ms. No index is used or useful: the pool is the community, rebuilt per call.
 
+*Precomputed (r10, `20270402120000_matching_cache.sql`).* At ~100 members the per-call rebuild had become the
+database's biggest cost (14 Oct 2026: `member_suggestions` + `shared_with` 34 % of its time, ~670 ms per call on the
+hosted Nano). The sides never depend on who asks, so `matching_cache` keeps every member's side and
+`matching_cache_meta` the document frequencies and the member count of that build. Triggers on everything a side is
+made of (profiles' matching fields, `completed_at`, the account's `hidden`/`banned_at`, books, screens, Auto-Buy
+authors, weekends and her weekends, `book_aliases`) bump a version; the next `member_suggestions()` / `shared_with()`
+rebuilds the whole cache once (an advisory lock: one rebuild at a time) and everybody reads it until the next write.
+Whole, not per member, because a side depends on everybody (canonical titles, TMDB entries and author keys are
+majority votes). The answers are exactly those of before: `matching_cache_test.sql` checks the cache against
+`matching_sides()` after every kind of write, the matching suites are unchanged, and every member's suggestions plus
+420 `shared_with` pairs on 255 seeded members were byte-identical before and after. `matching_sides()` itself got
+faster too: a typed screen title's TMDB entry is found by one join instead of a subquery per title (510 → 82 ms at
+255 members). Local timings (the Docker stack on a laptop; bench members with typos, missing authors, screens, authors, weekends,
+~450 connections):
+
+| | 100 members, before → after | 250 members, before → after |
+|---|---|---|
+| `member_suggestions()` | 482 → 34 ms | 578 → 93 ms |
+| `shared_with()` | 455 → 0.5 ms | 506 → 0.4 ms |
+| first call after a write (rebuild included) | — → 84 ms | — → 175 ms |
+
+What remains per call is `matching_compare()` against every member (~60 ms of the 93 at 250) and the visibility
+filter (~25 ms). A migration that changes what a side is made of bumps the version
+(`update public.matching_cache_state set version = version + 1 where singleton`).
+
 Rarity of a thing shared by `n` of `N` members: `ln(N/n) / ln(N/2)`, floored at 0.15 — 1 when only
 two have it, ~0.4 when a fifth of everyone has it.
 

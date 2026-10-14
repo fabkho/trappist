@@ -805,6 +805,12 @@ Decided for the length of the book lists (the owner's test round 4):
   never when the numbers in them differ), or a curated row of `book_aliases` says so (German ↔ English, ~80 popular
   titles; plain data, no backfill). Open Library work keys were tried and dropped (6–11 of 20 pairs). `matching_sides()`
   hands out the canonical title key; `matching_compare()` is unchanged.
+- Matching, precomputed (20270402120000_matching_cache.sql, docs/matching/scoring.md, r10): `member_suggestions()`
+  and `shared_with()` read every member's side from `matching_cache` (with the document frequencies and member count
+  of that build in `matching_cache_meta`) instead of rebuilding all sides per call; any write to what a side is made
+  of bumps a version (triggers), and the next call rebuilds the whole cache once. Same answers as before (pgTAP);
+  both functions are VOLATILE now (they may write the cache; the app calls them by POST). Derived data only: no
+  change to `export_my_data()` or the Datenschutz text; a member's row goes with her profile.
 
 Decided for the book search (the owner's request; the worker's decisions where marked):
 
