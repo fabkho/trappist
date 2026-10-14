@@ -3,6 +3,7 @@ import type { Component } from 'vue'
 import { isKnownArt, type WhatsNewArt } from '~/utils/whatsNewArt'
 import ChatReply from './art/ChatReply.vue'
 import FeedComments from './art/FeedComments.vue'
+import FeedPolls from './art/FeedPolls.vue'
 
 // The picture of one „Was ist neu“ item (r10-whats-new-rich, docs/plans/whats-new-rich.md): the drawing
 // a note file asks for with `art: <name>` under its bullet, in an inset panel (the room's own colour, a
@@ -22,6 +23,7 @@ const props = defineProps<{ art: string }>()
 const SCENES: Record<WhatsNewArt, Component> = {
   'chat-reply': ChatReply,
   'feed-comments': FeedComments,
+  'feed-polls': FeedPolls,
 }
 
 const scene = computed(() => (isKnownArt(props.art) ? SCENES[props.art] : null))

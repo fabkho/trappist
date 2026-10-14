@@ -1426,7 +1426,7 @@ shown), then the bullets, each with a small `accent` dot. No note at all: "Zu di
 Rich items (r10-whats-new-rich, `docs/plans/whats-new-rich.md`; owner's prototype branch, not merged): a bullet may carry
 `title: …` and `art: …` on lines indented under it (`utils/whatsNew.ts` → `blocks`, absent for a plain list), and the item is
 then drawn as a serif heading (`h3`, `callout`), a picture from the app's own set
-(`utils/whatsNewArt.ts`; `components/whats-new/Art.vue` + `art/*.vue`: `chat-reply`, `feed-comments`) in an inset panel
+(`utils/whatsNewArt.ts`; `components/whats-new/Art.vue` + `art/*.vue`: `chat-reply`, `feed-comments`, `feed-polls`) in an inset panel
 (`bg-surface`, faint hairline), and the sentence under both. Everything else is unchanged, and **a picture is rare on purpose**:
 it is for what a member has to *see* (a gesture, a thread of answers) — a cue, a hint, a limit or a fix stays a sentence.
 An `art:` name this build does not know draws nothing (the sentence stays), and a note that is a plain bullet list renders
@@ -1434,6 +1434,8 @@ exactly as before. The panels are drawn, not screenshots: tokens and the app's s
 words (`copy/settings.ts` → `whatsNew.demo`), no member's data, and `aria-hidden` (the sentence carries the item). The
 chat-reply drawing loops on the app's `wave` tokens and stands still under Reduce Motion with a still that shows the same
 thing (the bubble where the finger left it, the arrow lit, the quote marked).
+The feed-polls drawing (a poll card: question, two answers in words and a book answer with its cover; the tick lands, the bars fill in, hers is
+checked) loops over three turns of `wave` and stands still under Reduce Motion as the result, bars filled and hers checked.
 It is part of the tabs layout (one sheet for the whole app); never on the sign-in screens or the wizard.
 Opening: (1) from Einstellungen' version line, any time; (2) **by itself, once per device, after an update**: the tabs layout asks at start,
 local storage `bookretreats.whatsNew` holds the last version this device has seen. Never seen one (first start, or before this feature): the

@@ -10,7 +10,7 @@
 // component in `components/whats-new/art/` and a name here, nothing else.
 
 /** The pictures this build can draw. */
-export const WHATS_NEW_ART = ['chat-reply', 'feed-comments'] as const
+export const WHATS_NEW_ART = ['chat-reply', 'feed-comments', 'feed-polls'] as const
 
 export type WhatsNewArt = (typeof WHATS_NEW_ART)[number]
 
