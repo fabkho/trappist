@@ -509,6 +509,10 @@ Row-Level Security (all tables):
   `feed_may_react`), the emoji from `reaction_emojis()`. `reports` gains `post_id` and `excerpt`; `report_feed_item`;
   `admin_reports.from_post`, `admin_report.post`. `feed.new` is broadcast to each member who may read the new post.
   Posts and reactions go with the account; `export_my_data()` lists `feed_posts` and `feed_reactions`.
+  Reaction counts, `my_reaction` and `post_reactions` come from the internal `feed_reactions_readable(post)` (`feed_reaction_summary`
+  for `feed_post`): the post's visibility and the viewer's side checked once, the reactors filtered by joins (profile finished,
+  not banned, not a hidden admin, no block either way), so a post with 50 reactions does not run `member_visible` per row
+  (r10, 20270401120000); `feed_comments_readable` is decided the same way. The policy `feed_reactions_select` stays for direct reads.
 - **Feed polls (F4)**: `feed_posts.kind` is `text` | `image` | `poll` (a poll has no body); `feed_polls (post_id pk → feed_posts cascade, question 1–300, multi,
   ends_at, closed_at, ended_pushed_at)`, `feed_poll_options (id, post_id, position 0–5, label xor book_title/book_author/book_cover (a path in `covers`))`,
   `feed_poll_votes (option_id, post_id, voter_id → accounts cascade, created_at)`: **no grant, no policy** on all three. Lock triggers refuse a change of
