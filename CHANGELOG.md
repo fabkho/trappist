@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.24.0](https://github.com/fabkho/trappist/compare/v1.23.0...v1.24.0) (2026-10-14)
+
+
+### Features
+
+* **whats-new:** a note item may carry a heading and a drawing ([#246](https://github.com/fabkho/trappist/issues/246)) ([39d92b3](https://github.com/fabkho/trappist/commit/39d92b32de45a44a1223aac03a67c75713270387))
+
+
+### Fixes
+
+* **push:** one notification per chat or post, cleared once read ([#251](https://github.com/fabkho/trappist/issues/251)) ([ec0c795](https://github.com/fabkho/trappist/commit/ec0c7958043802fe1b63dc3e8f82776297da7dee))
+* **sheets:** the member sheet keeps its dim and scrolls with native momentum ([#253](https://github.com/fabkho/trappist/issues/253)) ([2d2a61d](https://github.com/fabkho/trappist/commit/2d2a61ddc48e5644386aa78f6113347c2f6a1b22))
+
 ## [1.23.0](https://github.com/fabkho/trappist/compare/v1.22.0...v1.23.0) (2026-10-14)
 
 
