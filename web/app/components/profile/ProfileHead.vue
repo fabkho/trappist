@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { birthdayLabel } from '~/copy/birthday'
 import { member as memberCopy } from '~/copy/member'
+import { placeNames } from '~/utils/places'
 
 // The head of a profile, for Mein Profil and the member sheet alike (layout C, the owner's
 // option 4 of layout-sketches/c-profil): centred, her face in a ring, her name, one mono line
-// (age · birthday · town), her emojis large and her own words in the serif italic. Nothing below repeats
+// (age · birthday · town · second place), her emojis large and her own words in the serif italic. Nothing
 // them (ProfileBody). The slot sits under the name: the host's label, or "Für Mitglieder
 // ausgeblendet" on an admin's own profile.
 const props = defineProps<{
@@ -13,11 +14,13 @@ const props = defineProps<{
   photo: string | null
   /** Her Beruf, a muted line under her name. */
   job?: string | null
-  /** The mono line: `34 · 🎂 12. MÄRZ · FREIBURG`; whatever is missing is left out. */
+  /** The mono line: `34 · 🎂 12. MÄRZ · FREIBURG · GREIFSWALD`; whatever is missing is left out. */
   age?: number | null
   /** Day and month, `MM-DD`: never the year. */
   birthday?: string | null
   city?: string | null
+  /** Her second place (Zweitwohnsitz): the mono line names both, „Hannover · Greifswald“. */
+  city2?: string | null
   emojis: string[]
   about: string | null
   heading?: 'h1' | 'h2'
@@ -35,7 +38,8 @@ const parts = computed(() =>
   [
     props.age != null ? { key: 'age', text: String(props.age) } : null,
     birthdayLabel(props.birthday) ? { key: 'birthday', text: birthdayLabel(props.birthday)! } : null,
-    props.city ? { key: 'city', text: props.city } : null,
+    // Her places as one part: „FREIBURG · GREIFSWALD“ (placeNames drops a missing one).
+    placeNames(props.city, props.city2) ? { key: 'city', text: placeNames(props.city, props.city2) } : null,
   ].filter((part) => part !== null),
 )
 </script>
