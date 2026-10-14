@@ -1371,6 +1371,25 @@ Only a real phone confirms (Android Chrome / WebAPK first, then an iPhone): an i
 standalone; the push subscription surviving the update; the one-time transition above; Cloudflare really sending `no-cache` for `sw.js` / `push-sw.js` despite its Browser Cache TTL (`curl -sI https://app.bookretreats-with-nina.com/sw.js`).
 - [x] Web  - [ ] iOS  - [ ] Android
 
+**The blank page after 1.19.0 (2026-10-14).** Right after the deploy, signed in or not, the app was a white page with no tab bar, in the installed app and in
+the browser: „Expected a JavaScript-or-Wasm module script but the server responded with a MIME type of "text/html"“. Not a code bug: Cloudflare Pages had
+answered five **new** chunks (`DYo0e1IM.js`, `DZKelRdn.js`, `Dzr71uHd.js`, `ErbHsnUP.js`, `ReactionBar.DeX9rIZR.css`) with the SPA fallback (index.html,
+**200**) at the moment of the cut-over, under `/_nuxt/*`'s `public, max-age=31536000, immutable`. The edge kept that HTML (`cf-cache-status: HIT`;
+with `?bust=` the same paths were the right files), and so did every browser and service worker that fetched it: Workbox precaches hashed files with
+`revision: null` and never fetches a cached one again. A purge cleans the edge, not those copies. What changed:
+- *New URLs* (1.19.1, `nuxt.config.ts` → `vite.build.rolldownOptions.output.hashCharacters: 'base36'`): no URL under `/_nuxt/` matches one of 1.19.0's, so every
+  member fetches the app afresh. Stays base36 (base64 would bring the poisoned URLs back). A tab or installed app still on the 1.19.0 worker gets the new
+  worker as *waiting*, and its blank page cannot offer „Jetzt aktualisieren“: close it completely once.
+- *No HTML under /_nuxt/* (`web/functions/_nuxt/[[path]].ts`, a Pages Function for `/_nuxt/*` only): an HTML answer there is a missing file and becomes a `404`
+  with `no-store`, which no edge, browser or worker keeps; the build's files get their `immutable` from it (a Function's answer gets no `_headers` rules).
+  Checked with `wrangler pages dev .output/public`.
+- *A reload when the entry cannot load* (`utils/bootRecovery.ts`, inline in `<head>`): the module script's `error` → reload, at most once a minute, after
+  telling a waiting worker to take over. Heals Chromium (checked); WebKit keeps a failed module across reloads of the same tab (checked in Playwright's WebKit),
+  so on an iPhone it is the next start of the app that finds the file.
+- *The alarm* (`.github/workflows/release.yml`, job `live-assets`, `web/scripts/check-live-assets.mjs`): after Pages reports the deploy, every file the live
+  `sw.js` precaches must come back as what it is; three tries a minute apart, then the job goes red with the list (stale edge copy → purge that URL; missing
+  from the deployment → deploy again).
+
 ### Push-Benachrichtigungen  (web: `public/push-sw.js`, `plugins/push.client.ts`, `stores/push.ts`, `data/push.ts`; server: `supabase/functions/push/`)
 Purpose: tell her about a new message, a request for her and her request accepted, also with the app closed (#18,
 spec 4.5). Web Push (VAPID); on iOS only in the app opened from the home screen (16.4+), after she allowed it.

@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
+import { bootRecoveryScript } from './app/utils/bootRecovery'
 import { themeBootScript, type ThemeColors } from './app/utils/theme'
 import { releaseNotes } from './app/utils/whatsNew'
 
@@ -112,8 +113,12 @@ export default defineNuxtConfig({
         { name: 'robots', content: 'noindex, nofollow' },
       ],
       // Before anything else in <head>: puts the stored theme on <html> before the first paint,
-      // so the app never flashes the other theme while it boots (utils/theme.ts).
-      script: [{ key: 'theme-boot', innerHTML: themeBootScript(), tagPosition: 'head', tagPriority: 'critical' }],
+      // so the app never flashes the other theme while it boots (utils/theme.ts). Then the way out
+      // of a start whose entry could not be loaded: a reload, at most once a minute (utils/bootRecovery.ts).
+      script: [
+        { key: 'theme-boot', innerHTML: themeBootScript(), tagPosition: 'head', tagPriority: 'critical' },
+        { key: 'boot-recovery', innerHTML: bootRecoveryScript(), tagPosition: 'head', tagPriority: 'critical' },
+      ],
       // The icons come from docs/brand (`node ../docs/brand/app-icons.mjs`): the chosen 4a.
       link: [
         // The manifest has to be linked from the page itself: @vite-pwa/nuxt writes the file but
