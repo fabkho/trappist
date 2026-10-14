@@ -171,6 +171,10 @@ jobs:
       ) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # For `live-assets`: the commit the branch `production` now points at, and whether this run moved it.
+    outputs:
+      target: ${{ steps.branch.outputs.target }}
+      moved: ${{ steps.move.outcome }}
     # The environment's secrets are readable by this job only (README "Releases",
     # "Releases": what to set up). Its deployment branch rule should allow `main` only.
     environment:
@@ -421,3 +425,68 @@ jobs:
               echo "Not compared (${CONFIG:-not reached}); see the log."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # After Cloudflare Pages has built and deployed the branch `production`: every file the live service worker
+  # precaches must come back as what it is (web/scripts/check-live-assets.mjs). At 1.19.0 five new chunks came
+  # back as the SPA's index.html, cached as immutable, and the app was a blank page for whoever loaded it
+  # (docs/parity.md „App-Update“); the Pages Function web/functions/_nuxt/[[path]].ts now keeps that answer from
+  # existing, and this job is the alarm if anything like it ever ships again. A red job mails the owner.
+  # Plain HTTP requests, about a minute: no browser, no stack.
+  live-assets:
+    name: live web app serves every precached file
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.deploy.outputs.moved == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: web/scripts/check-live-assets.mjs
+          sparse-checkout-cone-mode: false
+
+      # Pages reports its deployment as the check run "Cloudflare Pages" on the commit.
+      - name: Wait for Cloudflare Pages to deploy the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ needs.deploy.outputs.target }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 60); do
+            state="$(gh api "repos/$REPO/commits/$TARGET/check-runs" \
+              --jq '[.check_runs[] | select(.name == "Cloudflare Pages")][0] | "\(.status) \(.conclusion)"' || true)"
+            echo "Cloudflare Pages: ${state:-not reported yet}"
+            case "$state" in
+              "completed success") exit 0 ;;
+              completed*) echo "::error::Cloudflare Pages did not deploy $TARGET ($state)."; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "::error::Cloudflare Pages had not deployed $TARGET after 15 minutes."
+          exit 1
+
+      # The edge takes a moment to serve a new deployment everywhere: three tries, a minute apart.
+      - name: Every precached file comes back as what it is
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3; do
+            sleep 60
+            if node web/scripts/check-live-assets.mjs https://app.bookretreats-with-nina.com 2> "$RUNNER_TEMP/live.txt"; then exit 0; fi
+            echo "Attempt $attempt:"; cat "$RUNNER_TEMP/live.txt"
+          done
+          {
+            echo "## The live web app serves broken files"
+            echo
+            echo 'A file members load comes back wrong (as a page instead of a script, or not at all). Members may see a'
+            echo 'blank screen. A "stale edge copy" goes away with a Cloudflare purge of that URL (Caching → Purge Cache →'
+            echo 'Custom Purge); "missing from the deployment" needs a new deploy (docs/parity.md „App-Update“).'
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/live.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::The live web app serves broken files; see the summary."
+          exit 1
