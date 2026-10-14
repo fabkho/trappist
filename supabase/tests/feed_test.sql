@@ -102,7 +102,7 @@ select throws_ok(format($$ select public.create_post(gen_random_uuid(), 'text', 
   '23514', 'feed_body_too_long', 'one over 2000 characters too');
 select throws_ok($$ select public.create_post(gen_random_uuid(), 'text', 'alle', 'x') $$,
   '23514', 'feed_visibility_invalid', 'a visibility other than all | friends is refused');
-select throws_ok($$ select public.create_post(gen_random_uuid(), 'poll', 'all', 'x') $$,
+select throws_ok($$ select public.create_post(gen_random_uuid(), 'book', 'all', 'x') $$,
   '23514', 'feed_kind_invalid', 'a kind that does not exist yet is refused');
 select throws_ok($$ insert into public.feed_posts (author_id, visibility, body, client_id) values (auth.uid(), 'all', 'x', gen_random_uuid()) $$,
   '42501', null, 'a post cannot be written straight into the table');
