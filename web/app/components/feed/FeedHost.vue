@@ -9,8 +9,7 @@ import { useSafetyStore } from '~/stores/safety'
 // Everything the Feed opens over its list, mounted once by the Feed's two pages: the composer (a `UiSheet`, the owner's
 // choice over a page, mock e1: her words in the layer's text area, „Wer sieht das?“ always in view with the sentence
 // what it means), the „⋯“ menu of a post, the questions before a delete or a hide (`UiConfirm`), and the sheet of who
-// reacted — and, since wave F2, the comment's „⋯“ menu and the questions before its delete or hide. The state is the
-// store's; this only draws it. A report and a block go on in `SafetyHost`.
+// reacted. The state is the store's; this only draws it. A report and a block go on in `SafetyHost`.
 const store = useFeedStore()
 const safety = useSafetyStore()
 const orga = useOrgaStore()
@@ -88,9 +87,6 @@ watch(
   () => store.asking,
   (next) => next && (asked.value = next),
 )
-/** The question's subject while it is about a post (the sheet keeps its words through the exit motion). */
-const askedPost = computed(() => (asked.value && 'post' in asked.value ? asked.value.post : null))
-const askedComment = computed(() => (asked.value && 'comment' in asked.value ? asked.value.comment : null))
 const deleteOpen = computed({
   get: () => store.asking?.kind === 'delete',
   set: (open: boolean) => !open && store.cancelAsk(),
@@ -99,81 +95,19 @@ const hideOpen = computed({
   get: () => store.asking?.kind === 'hide',
   set: (open: boolean) => !open && store.cancelAsk(),
 })
-const askedName = computed(() => askedPost.value?.authorName ?? '')
+const askedName = computed(() => asked.value?.post.authorName ?? '')
 const deleteText = computed(() =>
-  askedPost.value?.mine ? copy.deleteAsk.text : copy.deleteAsk.orgaText(firstName(askedName.value) || askedName.value),
+  asked.value?.post.mine ? copy.deleteAsk.text : copy.deleteAsk.orgaText(firstName(askedName.value) || askedName.value),
 )
 
 async function confirmDelete() {
-  const wasOnDetail = store.detail?.id === askedPost.value?.id
+  const wasOnDetail = store.detail?.id === asked.value?.post.id
   if ((await store.confirmDelete()) && wasOnDetail) void router.replace('/feed')
 }
 async function confirmHide() {
-  const wasOnDetail = store.detail?.id === askedPost.value?.id
+  const wasOnDetail = store.detail?.id === asked.value?.post.id
   if ((await store.confirmHide()) && wasOnDetail) void router.replace('/feed')
 }
-
-// ------------------------------------------------------------- the comment's menu
-
-const commentFor = computed(() => store.commentMenuFor)
-const shownComment = ref<typeof store.commentMenuFor>(null)
-watch(commentFor, (next) => next && (shownComment.value = next))
-const commentMenuOpen = computed({
-  get: () => store.commentMenuFor !== null,
-  set: (open: boolean) => !open && store.closeCommentMenu(),
-})
-const commentName = computed(() => shownComment.value?.authorName ?? '')
-const commentMine = computed(() => shownComment.value?.mine === true)
-/** The comment hangs under the open post. */
-const commentPostId = computed(() => store.detail?.id ?? '')
-
-function editComment() {
-  const c = shownComment.value
-  if (!c) return
-  store.closeCommentMenu()
-  store.startEditComment(c)
-}
-function removeComment() {
-  const c = shownComment.value
-  if (c) store.ask({ kind: 'deleteComment', comment: c, postId: commentPostId.value })
-}
-function hideComment() {
-  const c = shownComment.value
-  if (c) store.ask({ kind: 'hideComment', comment: c, postId: commentPostId.value })
-}
-function unhideComment() {
-  const c = shownComment.value
-  if (c) void store.unhideComment(c, commentPostId.value)
-}
-function reportComment() {
-  const c = shownComment.value
-  if (!c?.authorId) return
-  store.closeCommentMenu()
-  safety.start({ memberId: c.authorId, name: c.authorName, conversationId: null, commentId: c.id })
-  safety.askReport()
-}
-function blockCommenter() {
-  const c = shownComment.value
-  if (!c?.authorId) return
-  store.closeCommentMenu()
-  safety.start({ memberId: c.authorId, name: c.authorName, conversationId: null })
-  safety.askBlock()
-}
-
-const commentDeleteOpen = computed({
-  get: () => store.asking?.kind === 'deleteComment',
-  set: (open: boolean) => !open && store.cancelAsk(),
-})
-const commentHideOpen = computed({
-  get: () => store.asking?.kind === 'hideComment',
-  set: (open: boolean) => !open && store.cancelAsk(),
-})
-const commentAskedName = computed(() => askedComment.value?.authorName ?? '')
-const commentDeleteText = computed(() =>
-  askedComment.value?.mine
-    ? copy.commentDeleteAsk.text
-    : copy.commentDeleteAsk.orgaText(firstName(commentAskedName.value) || commentAskedName.value),
-)
 
 // --------------------------------------------------------------------- reactors
 
@@ -307,70 +241,6 @@ const reactorsOpen = computed({
       :error="store.askError"
       testid="feed.hideConfirm"
       @confirm="confirmHide"
-    />
-
-    <!-- Kommentar-„⋯“ -->
-    <UiSheet v-model:open="commentMenuOpen" :title="copy.commentMenu.title(firstName(commentName) || commentName)" testid="feed.commentMenuSheet">
-      <div v-if="shownComment" class="flex flex-col gap-md">
-        <UiRowGroup v-if="commentMine || shownComment.canDelete">
-          <UiRow v-if="commentMine && !shownComment.hidden" as="button" icon="pencil" :label="copy.commentMenu.edit" data-testid="feed.commentEdit" @click="editComment" />
-          <UiRow as="button" tone="danger" icon="trash" :label="copy.commentMenu.delete" data-testid="feed.commentDelete" @click="removeComment" />
-        </UiRowGroup>
-
-        <template v-if="isOrga">
-          <section class="flex flex-col gap-sm" aria-labelledby="feed-comment-orga">
-            <h3 id="feed-comment-orga" class="eyebrow">{{ copy.commentMenu.orga }}</h3>
-            <UiRowGroup>
-              <UiRow v-if="!shownComment.hidden" as="button" icon="eyeOff" :label="copy.commentMenu.hide" data-testid="feed.commentHide" @click="hideComment" />
-              <UiRow v-else as="button" icon="eye" :label="copy.commentMenu.unhide" data-testid="feed.commentUnhide" @click="unhideComment" />
-              <UiRow
-                v-if="!commentMine && !shownComment.canDelete"
-                as="button"
-                tone="danger"
-                icon="trash"
-                :label="copy.commentMenu.orgaDelete"
-                data-testid="feed.commentOrgaDelete"
-                @click="removeComment"
-              />
-            </UiRowGroup>
-            <p class="text-caption text-ink-muted">{{ copy.commentMenu.hideNote(firstName(commentName) || commentName) }}</p>
-          </section>
-        </template>
-
-        <UiRowGroup v-if="!commentMine">
-          <UiRow as="button" tone="danger" icon="flag" :label="copy.commentMenu.report" data-testid="feed.commentReport" @click="reportComment" />
-          <UiRow
-            as="button"
-            tone="danger"
-            icon="ban"
-            :label="copy.commentMenu.block(firstName(commentName) || commentName)"
-            data-testid="feed.commentBlock"
-            @click="blockCommenter"
-          />
-        </UiRowGroup>
-      </div>
-    </UiSheet>
-
-    <UiConfirm
-      v-model:open="commentDeleteOpen"
-      :title="copy.commentDeleteAsk.title"
-      :text="commentDeleteText"
-      :action="copy.commentDeleteAsk.confirm"
-      :busy="store.askBusy"
-      :error="store.askError"
-      testid="feed.commentDeleteConfirm"
-      @confirm="store.confirmDeleteComment()"
-    />
-    <UiConfirm
-      v-model:open="commentHideOpen"
-      :title="copy.commentHideAsk.title"
-      :text="copy.commentHideAsk.text(firstName(commentAskedName) || commentAskedName)"
-      :action="copy.commentHideAsk.confirm"
-      tone="primary"
-      :busy="store.askBusy"
-      :error="store.askError"
-      testid="feed.commentHideConfirm"
-      @confirm="store.confirmHideComment()"
     />
 
     <!-- Wer hat reagiert? -->

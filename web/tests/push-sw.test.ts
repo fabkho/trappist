@@ -46,18 +46,6 @@ describe('a push → the notification', () => {
     })
   })
 
-  it('a Feed push opens the post', () => {
-    const n = notificationFromPush({
-      kind: 'feed_comment',
-      title: 'Neuer Kommentar',
-      body: 'Anna hat deinen Beitrag kommentiert.',
-      url: '/feed/5b1f3c2a-1111-4222-8333-444455556666',
-      tag: 'post:5b1f3c2a-1111-4222-8333-444455556666',
-    })
-    expect(n.options.data.url).toBe('/feed/5b1f3c2a-1111-4222-8333-444455556666')
-    expect(n.options.tag).toBe('post:5b1f3c2a-1111-4222-8333-444455556666')
-  })
-
   it('always shows something, whatever arrived (Safari drops a web app that stays silent)', () => {
     for (const raw of [null, undefined, '', 'kein JSON', 42, {}]) {
       const n = notificationFromPush(raw)

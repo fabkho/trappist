@@ -70,7 +70,7 @@ describe('the legal documents', () => {
       // The Orga sees who is connected with whom (accepted ones only), never requests or messages.
       'wer mit wem verbunden ist', 'Offene und abgelehnte Anfragen',
       // The Feed: what is stored, who sees an „Alle“ and a „Nur Freunde“ post, what the Orga sees and can do.
-      'Beiträge im Feed', 'Ein Beitrag für „Nur Freunde“', 'nie öffentlich im Netz', 'Sie kann Beiträge anpinnen, ausblenden und löschen', 'Kommentare ausblenden und löschen', 'Ida hat deinen Beitrag kommentiert', 'Kommentar gelöscht']) {
+      'Beiträge im Feed', 'Ein Beitrag für „Nur Freunde“', 'nie öffentlich im Netz', 'Sie kann Beiträge anpinnen, ausblenden und löschen']) {
       expect(text).toContain(name)
     }
   })

@@ -45,7 +45,7 @@ const reporter = (r: AdminReport) => (r.reporter ? firstName(r.reporter.name) ||
 const sub = (r: AdminReport) =>
   r.resolvedAt
     ? orga.reports.resolvedBy(firstName(r.resolvedByName) || r.resolvedByName || orga.log.someone, relDay(r.resolvedAt, now))
-    : `${r.fromPost ? `${feedCopy.orga.post} · ` : r.fromComment ? `${feedCopy.orga.comment} · ` : ''}${REPORT_REASON_LABELS[r.reason]} · ${orga.reports.from(reporter(r))}`
+    : `${r.fromPost ? `${feedCopy.orga.post} · ` : ''}${REPORT_REASON_LABELS[r.reason]} · ${orga.reports.from(reporter(r))}`
 
 const empty = computed(() => (segment.value === 'open' ? orga.reports.emptyOpen : orga.reports.emptyResolved))
 </script>

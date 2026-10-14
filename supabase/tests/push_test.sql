@@ -117,7 +117,7 @@ select ok(not has_function_privilege('anon', 'public.save_push_subscription(text
   'a visitor saves no device');
 select ok(not has_function_privilege('anon', 'public.delete_push_subscription(text)', 'execute'),
   'nor deletes one');
-select ok(not has_function_privilege('authenticated', 'public.push_wanted(uuid, uuid, text, uuid)', 'execute'),
+select ok(not has_function_privilege('authenticated', 'public.push_wanted(uuid, uuid, text)', 'execute'),
   'a member cannot ask the rules about anybody');
 select ok(not has_function_privilege('authenticated', 'public.push_delivery(uuid)', 'execute')
       and not has_function_privilege('authenticated', 'public.push_delivered(uuid, text, uuid[])', 'execute'),

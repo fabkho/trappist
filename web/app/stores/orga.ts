@@ -460,20 +460,18 @@ export const useOrgaStore = defineStore('orga', () => {
     return true
   }
 
-  // The post or comment a report is about: hidden, shown again or deleted from the report (Feed, waves F1 and F2). All logged.
+  // The post a report is about: hidden, shown again or deleted from the report (Feed, wave F1). All logged.
   const postBusy = ref(false)
   const postError = ref<string | null>(null)
 
-  async function actOnPost(
-    act: (feed: ReturnType<typeof createFeed>, id: string, comment: boolean) => Promise<{ error: string | null }>,
-  ): Promise<boolean> {
+  async function actOnPost(act: (feed: ReturnType<typeof createFeed>, id: string) => Promise<{ error: string | null }>): Promise<boolean> {
     const current = report.value
     const client = useBackend()
-    const itemId = current?.post?.id ?? current?.comment?.id
-    if (!current || !client || !itemId || postBusy.value) return false
+    const postId = current?.post?.id
+    if (!current || !client || !postId || postBusy.value) return false
     postBusy.value = true
     postError.value = null
-    const { error } = await act(createFeed(client), itemId, current.comment != null)
+    const { error } = await act(createFeed(client), postId)
     postBusy.value = false
     if (error) {
       postError.value = error
@@ -482,9 +480,9 @@ export const useOrgaStore = defineStore('orga', () => {
     await loadReport(current.id)
     return true
   }
-  const hideReportedPost = () => actOnPost((feed, id, comment) => (comment ? feed.hideComment(id) : feed.hide(id)))
-  const unhideReportedPost = () => actOnPost((feed, id, comment) => (comment ? feed.unhideComment(id) : feed.unhide(id)))
-  const deleteReportedPost = () => actOnPost((feed, id, comment) => (comment ? feed.adminDeleteComment(id) : feed.adminDelete(id)))
+  const hideReportedPost = () => actOnPost((feed, id) => feed.hide(id))
+  const unhideReportedPost = () => actOnPost((feed, id) => feed.unhide(id))
+  const deleteReportedPost = () => actOnPost((feed, id) => feed.adminDelete(id))
 
   // ------------------------------------------------------------ Protokoll
 

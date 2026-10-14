@@ -16,12 +16,12 @@ back and turns refusals into German. Screens never import from here directly —
 | `connections.ts` | `createConnections(client)`: connect requests (ask, answer, withdraw, state), `translateConnectionError`. |
 | `inbox.ts` | `createInbox(client)`: the inbox (conversations, requests both ways), the tab dot's counts, `conversationWith`. |
 | `chat.ts` | `createChat(client)`: one conversation (pages, send, read, phone sharing, the host's `hostOpen`), `translateChatError`. |
-| `feed.ts` | `createFeed(client)`: the Feed (page, pinned, post, create, edit, remove, react, reactors, report, comments / comment / editComment / removeComment / reportComment, and the Orga's pin / hide / unhide / delete of a post and of a comment); `translateFeedError`, `FEED_ERRORS`, `toFeedPost`, `toFeedComment`, `withReaction`, `withoutComment`, `topReactions`. |
+| `feed.ts` | `createFeed(client)`: the Feed (page, pinned, post, create, edit, remove, react, reactors, report, and the Orga's pin / hide / unhide / delete); `translateFeedError`, `FEED_ERRORS`, `toFeedPost`, `withReaction`, `topReactions`. |
 | `reactions.ts` | The chat's six emoji (`REACTIONS`, `isReaction`), shared by the chat and the Feed. |
 | `realtime.ts` | `subscribeToMember(client, memberId, handlers)`: her private live channel, typed events. |
 | `safety.ts` | `createSafety(client)`: block, unblock, the block list, report; `translateSafetyError`. |
 | `account.ts` | `createAccount(client)`: delete her account (photo, database, session), export her data as a file, hide an admin's profile from members. |
-| `notifications.ts` | `createNotificationPrefs(client)`: the nine notification toggles (the chat's three, the Feed's six). |
+| `notifications.ts` | `createNotificationPrefs(client)`: the three notification toggles. |
 | `options.ts` | `createOptions(client)`: the genres, drinks and hobbies (the Orga's lists): read, and the Orga's add, rename, move, retire, restore; `offeredOptions`, `choiceOptions`, `optionNames`, the device cache, `translateOptionError`. |
 | `admin.ts` | `createAdmin(client)`: the Orga tab (overview, birthdays, weekends, invites, members, reports, ban, Protokoll) and `myRole()`; `inviteLink`, `inviteCodeFromQuery`, `translateAdminError`. |
 | `cities.ts` | `searchCities(query, fetchImpl?, opts)`: city search, Geoapify (with a key) or Photon (without). |
