@@ -22,7 +22,7 @@ beforeAll(() => setOptionBook(OPTIONS))
 const EXAMPLES: Array<[Reason, string]> = [
   [{ kind: 'book', title: 'Altes Land', author: 'Dörte Hansen' }, 'Ihr liebt beide ‚Altes Land‘'],
   [{ kind: 'weekend', names: ['Volume 3'], volumes: [3] }, 'Ihr wart beide bei Volume 3'],
-  [{ kind: 'weekend', names: ['Volume 1', 'Weekend London'], volumes: [1, null] },
+  [{ kind: 'weekend', names: ['Volume 1', 'Weekend London'], volumes: [1] },
     'Ihr wart beide bei Volume 1 und Weekend London'],
   [{ kind: 'dislike', title: 'Fifty Shades' }, 'Ihr könnt beide nichts mit ‚Fifty Shades‘ anfangen'],
   [{ kind: 'sub', title: 'Krieg und Frieden' }, 'Bei euch beiden liegt ‚Krieg und Frieden‘ ungelesen'],
@@ -115,7 +115,7 @@ describe('matching copy on Friends', () => {
     expect(aboutHer([{ kind: 'book', title: 'Altes Land', author: null }])).toBe('liebt auch ‚Altes Land‘')
     expect(aboutHer([{ kind: 'autobuy', name: 'Rebecca Yarros' }])).toBe('kauft auch jedes Buch von Rebecca Yarros')
     expect(aboutHer([{ kind: 'weekend', names: ['Volume 7'], volumes: [7] }])).toBe('war auch bei Volume 7')
-    expect(aboutHer([{ kind: 'weekend', names: ['Weekend London'], volumes: [null] }])).toBe('war auch bei Weekend London')
+    expect(aboutHer([{ kind: 'weekend', names: ['Weekend London'], volumes: [] }])).toBe('war auch bei Weekend London')
     expect(aboutHer([{ kind: 'city', city: 'Köln' }])).toBe('wohnt auch in Köln')
     expect(aboutHer([])).toBeNull()
   })
