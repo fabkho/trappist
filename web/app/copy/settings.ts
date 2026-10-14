@@ -79,6 +79,35 @@ export const settings = {
     done: 'Fertig',
     /** A build whose version has no note at all (a fork, a first release). */
     none: 'Zu dieser Version gibt es noch keine Neuigkeiten.',
+    /**
+     * What the pictures in the sheet say (utils/whatsNewArt.ts, components/whats-new/art/). A drawing is
+     * a drawing: the members in it are invented, the words are invented, nothing here is anybody's
+     * message or anybody's photo. Where the app has real words for what a picture shows, the picture
+     * uses those instead — „Antworten“ is the Feed's own (copy/feed.ts), the composer's field the chat's.
+     *
+     * Only the two features that are about *seeing* something get a picture (a gesture, a thread of
+     * answers). A cue, a hint, a limit, a fix stay a sentence: a drawing for those is noise in a sheet
+     * a member reads once (the owner, 2026-10-14).
+     */
+    demo: {
+      /** The swipe, the bar over the field, and the answer that carries the quote. */
+      chatReply: {
+        other: 'Jonas',
+        hers: 'Bringst du den Becher mit?',
+        answer: 'Klar, steht schon in der Tasche.',
+      },
+      /** A post, a comment and a reply one level in. */
+      feedComments: {
+        author: 'Mira Weber',
+        time: 'vor 2 Std',
+        post: 'Sonntag, Regen, Stapel. Was liegt bei euch auf dem Nachttisch?',
+        comment: 'Bei mir ist es „Der Schwarm“ — zum dritten Mal.',
+        replyName: 'Jonas',
+        /** The reply leads with „@Mira“ in the accent, as the Feed draws it. */
+        mention: '@Mira',
+        reply: 'Zum dritten Mal? Dann muss ich es auch lesen.',
+      },
+    },
   },
 
   signOut: 'Abmelden',
