@@ -1,4 +1,5 @@
--- Volumes: every weekend has a number the members know it by (20270309120000_weekends_volume.sql):
+-- Volumes: every weekend has a number the members know it by, or a title of its own
+-- (20270309120000_weekends_volume.sql, 20270402120000_weekend_title.sql):
 --   supabase test db
 begin;
 select plan(15);
@@ -24,25 +25,27 @@ update public.accounts set role = 'admin' where id = :'admin_id';
 
 -- ------------------------------------------------------------ the column
 
-select col_not_null('public', 'weekends', 'volume', 'a weekend always has a volume');
+select is((select is_nullable from information_schema.columns
+            where table_schema = 'public' and table_name = 'weekends' and column_name = 'volume'),
+  'YES', 'a weekend has a number or a title of its own: the column is nullable');
 select throws_ok(
-  $$ insert into public.weekends (title, starts_on, ends_on, location, volume)
-     values ('Nullnummer', '2030-01-01', '2030-01-02', 'Eifel', 0) $$,
+  $$ insert into public.weekends (starts_on, ends_on, location, volume)
+     values ('2030-01-01', '2030-01-02', 'Eifel', 0) $$,
   '23514', null, 'a volume is 1 or more');
 
 -- A weekend without a number gets the next free one: the highest so far + 1.
 select coalesce(max(volume), 0) as top from public.weekends \gset
-insert into public.weekends (id, title, starts_on, ends_on, location)
-  values ('ab000000-0000-4000-8000-000000000001', 'Ohne Nummer', '2030-01-01', '2030-01-02', 'Eifel');
+insert into public.weekends (id, starts_on, ends_on, location)
+  values ('ab000000-0000-4000-8000-000000000001', '2030-01-01', '2030-01-02', 'Eifel');
 select is((select volume from public.weekends where id = 'ab000000-0000-4000-8000-000000000001'),
   :top + 1, 'a new weekend takes the next free volume');
-insert into public.weekends (id, title, starts_on, ends_on, location)
-  values ('ab000000-0000-4000-8000-000000000002', 'Noch eins', '2029-01-01', '2029-01-02', 'Harz');
+insert into public.weekends (id, starts_on, ends_on, location)
+  values ('ab000000-0000-4000-8000-000000000002', '2029-01-01', '2029-01-02', 'Harz');
 select is((select volume from public.weekends where id = 'ab000000-0000-4000-8000-000000000002'),
   :top + 2, 'even when it is earlier than the one before: the number follows the order they are added');
 select throws_ok(
-  format($$ insert into public.weekends (title, starts_on, ends_on, location, volume)
-            values ('Doppelt', '2030-02-01', '2030-02-02', 'Eifel', %s) $$, :top + 1),
+  format($$ insert into public.weekends (starts_on, ends_on, location, volume)
+           values ('2030-02-01', '2030-02-02', 'Eifel', %s) $$, :top + 1),
   '23505', null, 'two weekends cannot share a volume');
 
 -- ------------------------------------------------------------ as the Orga

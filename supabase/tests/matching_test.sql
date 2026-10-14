@@ -204,10 +204,11 @@ select tests.act_as(:'ana');
 select is(public.shared_with(:'bea'),
           jsonb_build_array(
             jsonb_build_object('kind', 'book', 'title', 'Die Glasperlen-Probe', 'author', 'Hedda Probe'),
-            jsonb_build_object('kind', 'weekend', 'volumes', jsonb_build_array(9001, 9002)),
+            jsonb_build_object('kind', 'weekend', 'volumes', jsonb_build_array(9001, 9002),
+                               'names', jsonb_build_array('Volume 9001', 'Volume 9002')),
             jsonb_build_object('kind', 'dislike', 'title', 'Fifty Shades of Test'),
             jsonb_build_object('kind', 'sub', 'title', 'Der Ziegelstein')),
-          'Ana and Bea: the folded book first, both volumes (ascending, numbers instead of titles), the dislike, the SuB; at most four');
+          'Ana and Bea: the folded book first, both weekends (numbers ascending, how each reads beside them), the dislike, the SuB; at most four');
 select is(public.shared_with(:'fay'), '[{"kind": "author", "name": "Jane Austen"}]'::jsonb,
           '„Pride and Prejudice“ and „Emma“ meet through their author, in Ana''s spelling');
 select is(public.shared_with(:'gil'),
@@ -230,7 +231,7 @@ select ok(tests.kinds(public.shared_with(:'ivy')) = array['near']
           and (public.shared_with(:'ivy') -> 0 ->> 'km')::integer between 25 and 35
           and (public.shared_with(:'ivy') -> 0 ->> 'km')::integer % 5 = 0,
           'under 60 km: the distance in steps of 5 km');
-select is(public.shared_with(:'con') ->> 0, '{"kind": "weekend", "volumes": [9001]}',
+select is(public.shared_with(:'con') ->> 0, '{"kind": "weekend", "names": ["Volume 9001"], "volumes": [9001]}',
           'reasons are there for a connected member too (the sheet, request cards)');
 
 -- ------------------------------------------------ genres are not rationed
@@ -292,7 +293,7 @@ select ok(not exists (
                     union all select reasons from public.member_suggestions()) t,
                    jsonb_array_elements(t.r) e,
                    jsonb_object_keys(e) k
-             where k not in ('kind', 'title', 'author', 'volumes', 'name', 'loves', 'keys', 'other', 'city', 'km',
+             where k not in ('kind', 'title', 'author', 'volumes', 'names', 'name', 'loves', 'keys', 'other', 'city', 'km',
                              'language', 'emojis')),
           'reasons carry only their own fields (no score, no age)');
 select ok(not exists (
