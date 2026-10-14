@@ -59,6 +59,14 @@ export default defineNuxtConfig({
     // hit exactly that in whatever flow was starting at the time (docs/CI.md, "The first e2e run").
     // Everything the app imports from node_modules belongs in this list.
     optimizeDeps: { include: ['@supabase/supabase-js', 'maplibre-gl', 'thumbhash', 'uqr', 'vaul-vue'] },
+    // Every chunk's and asset's hash in base36 instead of rolldown's base64, so every URL under /_nuxt/
+    // is new (hotfix 1.19.1). At the 1.19.0 deploy Cloudflare Pages answered five new chunks with the SPA
+    // fallback (index.html, 200) under `/_nuxt/*`'s `immutable, max-age=31536000`; browsers and service
+    // workers that fetched them then keep that HTML for a year and start to a blank page ("Expected a
+    // JavaScript-or-Wasm module script but the server responded with a MIME type of text/html"). A
+    // purge cleans the edge, not their caches: only new URLs do. Leave it at base36 (going back to
+    // base64 would bring the old, poisoned URLs back).
+    build: { rolldownOptions: { output: { hashCharacters: 'base36' } } },
   },
 
   app: {
