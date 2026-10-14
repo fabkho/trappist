@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.25.0](https://github.com/fabkho/trappist/compare/v1.24.0...v1.25.0) (2026-10-14)
+
+
+### Features
+
+* **feed:** polls — a question, two to six answers, results after your vote ([#263](https://github.com/fabkho/trappist/issues/263)) ([1a05ca5](https://github.com/fabkho/trappist/commit/1a05ca5b7f8902e88f8fe70d60126fa3c9ba9d08))
+* **mail:** log Resend's own quota on every sign-in mail ([#260](https://github.com/fabkho/trappist/issues/260)) ([7e019f4](https://github.com/fabkho/trappist/commit/7e019f4a5872a4190be930d537c608b569ed0bd7))
+* **profile:** a second place, jittered and mapped like the first ([#257](https://github.com/fabkho/trappist/issues/257)) ([00a3018](https://github.com/fabkho/trappist/commit/00a3018ccc2bb5f8948dacacd14692e673298778))
+
+
+### Fixes
+
+* **update:** a tap always ends in a reload, and says what it is doing ([#262](https://github.com/fabkho/trappist/issues/262)) ([9560a16](https://github.com/fabkho/trappist/commit/9560a16f6797af6538d8d65706a88804285ff193))
+
+
+### Performance
+
+* **storage:** cut the egress with 256 px faces, a picture cache and lazy photos ([#261](https://github.com/fabkho/trappist/issues/261)) ([0e12c84](https://github.com/fabkho/trappist/commit/0e12c84271a98c98826db249b32ce9b992e6440a))
+
+
+### Reverts
+
+* keep the second place local for now ([#259](https://github.com/fabkho/trappist/issues/259)) ([255a446](https://github.com/fabkho/trappist/commit/255a446414015dcfabeae20cab249101c73f900d))
+
 ## [1.24.0](https://github.com/fabkho/trappist/compare/v1.23.0...v1.24.0) (2026-10-14)
 
 
