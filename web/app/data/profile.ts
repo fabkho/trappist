@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { avatarFacePath, avatarFaceUrl, faceIsThere, resizeToFace } from './avatarFace'
 import { failed, loaded, type Loaded } from './result'
 import { moreFromRow, type Handles, type MoreAboutMe, type Screen, type ScreenKind } from './more'
 
@@ -47,6 +48,16 @@ export const NAME_MAX = 40
 
 /** The object path every photo is stored under, in the `avatars` bucket. */
 export const avatarPath = (userId: string) => `${userId}/avatar.jpg`
+
+/**
+ * What Storage and the browsers may keep of an avatar: a year. Safe because a
+ * replacing upload keeps the same path and only the `?v=` (the profile's
+ * `updated_at`) changes with it — the URL is what versions the picture, and a
+ * new one is a miss for every cache anyway. Before this it was an hour, so
+ * every face on every screen was fetched again every hour of the day
+ * (docs/plans/storage-egress.md).
+ */
+export const AVATAR_CACHE_CONTROL = '31536000'
 
 // ----------------------------------------------------------------------- types
 
@@ -752,6 +763,49 @@ export function createProfile(client: SupabaseClient) {
     return data.session?.user.id ?? null
   }
 
+  /**
+   * Writes the small face of her photo into `{user_id}/avatar-256.jpg`
+   * (`avatarFace.ts`): the picture every 40 px pin, avatar and list row draws.
+   * The stored photo keeps its own, bigger object for the viewer. Its answer is
+   * only ever "it is there" or "it is not": nothing of hers depends on it, a
+   * missing face falls back to the stored photo.
+   */
+  async function storeAvatarFace(id: string, face: Blob): Promise<boolean> {
+    const path = avatarFacePath(avatarPath(id))
+    if (!path) return false
+    const { error } = await client.storage
+      .from('avatars')
+      .upload(path, face, { upsert: true, contentType: 'image/jpeg', cacheControl: AVATAR_CACHE_CONTROL })
+    return !error
+  }
+
+  /**
+   * Makes the face of a photo that was stored before faces existed — on her own
+   * phone, once per photo: the free plan resizes nothing on the server, so the
+   * only place that can is the member who has the picture (and it is usually
+   * already in her browser's cache from the screen she is on). Called at the
+   * start of the app; quiet about everything (offline, no canvas, a refused
+   * upload): the screens keep drawing the stored photo, exactly as before.
+   */
+  async function healAvatarFace(photoUrl: string): Promise<void> {
+    const faceUrl = avatarFaceUrl(photoUrl)
+    if (!faceUrl || typeof fetch !== 'function') return
+    // A 404 here is the whole point: the face is not there yet. The service worker
+    // keeps a yes for a month (app/utils/storageCache.ts), so this costs a request
+    // only the first time.
+    if (await faceIsThere(faceUrl)) return
+    const id = await ownId()
+    if (!id) return
+    try {
+      const response = await fetch(photoUrl, { signal: AbortSignal.timeout(10_000) })
+      if (!response.ok) return
+      const face = await resizeToFace(await response.blob())
+      if (face) await storeAvatarFace(id, face)
+    } catch {
+      // Offline, a refused canvas, a half-loaded picture: next start tries again.
+    }
+  }
+
   /** Our server keeps the cover of a picked suggestion once (Edge Function `books`); its path, or null. */
   async function keepCover(source: string): Promise<string | null> {
     const { data } = await within(
@@ -1096,7 +1150,10 @@ export function createProfile(client: SupabaseClient) {
     /**
      * Uploads the cropped photo (JPEG or WebP, ≤ 2 MB; the screen resizes to
      * ≤ 1024 px first) to `{user_id}/avatar.jpg`, replacing any earlier one, and
-     * points the profile at it.
+     * points the profile at it. The face of the same crop goes next to it
+     * (`{user_id}/avatar-256.jpg`, `avatarFace.ts`): the picture the map, the
+     * lists and the Feed draw at 40 px, so no screen fetches the big one for a
+     * circle. The big one stays for the viewer.
      */
     async uploadAvatar(photo: Blob): Promise<Loaded<{ path: string; url: string }>> {
       const id = await ownId()
@@ -1105,8 +1162,14 @@ export function createProfile(client: SupabaseClient) {
       const contentType = photo.type || 'image/jpeg'
       const { error: uploadError } = await client.storage
         .from('avatars')
-        .upload(path, photo, { upsert: true, contentType, cacheControl: '3600' })
+        .upload(path, photo, { upsert: true, contentType, cacheControl: AVATAR_CACHE_CONTROL })
       if (uploadError) return failed(translateProfileError(uploadError.message))
+
+      // Written before the profile points at the photo: a face that fails to arrive
+      // is a fallback to the stored picture, never a missing one (a browser without
+      // canvas, or a refused second upload, is not worth a failed step).
+      const face = await resizeToFace(photo)
+      if (face) await storeAvatarFace(id, face)
 
       const { data, error } = await client
         .from('profiles')
@@ -1116,6 +1179,16 @@ export function createProfile(client: SupabaseClient) {
         .single<{ updated_at: string }>()
       if (error || !data) return failed(translateProfileError(error?.message ?? ''))
       return loaded({ path, url: avatarPublicUrl(client, path, data.updated_at) })
+    },
+
+    /**
+     * Gives a photo stored before faces existed its face, once, on her phone
+     * (`healAvatarFace` above). Fire and forget: called when her own profile is
+     * read, so a member who never touches her photo again still heals it the next
+     * time she opens the app (docs/plans/storage-egress.md).
+     */
+    async ensureAvatarFace(photoUrl: string): Promise<void> {
+      await healAvatarFace(photoUrl)
     },
 
     /**
@@ -1131,7 +1204,7 @@ export function createProfile(client: SupabaseClient) {
         .select('avatar_path')
         .eq('id', id)
         .single<{ avatar_path: string | null }>()
-      const paths = [...new Set([avatarPath(id), row?.avatar_path].filter((p): p is string => !!p))]
+      const paths = [...new Set([avatarPath(id), row?.avatar_path, avatarFacePath(row?.avatar_path)].filter((p): p is string => !!p))]
       const { error: removeError } = await client.storage.from('avatars').remove(paths)
       if (removeError) return refused(removeError.message)
       return update({ avatar_path: null })
