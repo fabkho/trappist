@@ -1031,11 +1031,13 @@ button `feed.image` with „Foto 2 von 3 von Anna, groß ansehen“; a skeleton 
 proportions held between 4:5 and 16:9, **2** side by side (3:2 together), **3** the first large on the left and two stacked on the right (4:3), **4** two by two
 (squares); tiles are `rounded-md`, `gap-xs`, `object-fit: cover`. A tap opens the photo whole in `UiMediaViewer` (`feed.viewer`, `.viewerImage`, `.viewerClose`), growing out of the tile
 (its own corner radius, 340 ms in, 240 ms out; a cross-fade under Reduce Motion), Esc / tap / swipe down close it; one photo at a time (close, tap another). The URLs are signed
-for 15 minutes and asked for again once ten minutes old, and when a photo fails to load. A photo post without a caption has no text at all. The post page and the pinned card show the
+for 15 minutes and asked for again once ten minutes old, and when a photo fails to load (a URL that ran out: it is signed again unless it was made seconds ago, so the file is gone — `data/media.ts`). A photo post without a caption has no text at all. The post page and the pinned card show the
 same grid. Photos cannot be edited: „Bearbeiten“ changes the caption only (`feed.composerEditNote`: „Du änderst nur die Bildunterschrift. Die Fotos lassen sich nicht ändern: lösch den
 Beitrag und teile ihn neu. …“); the delete question says „… mit seinen Reaktionen und Fotos.“
 Reaction: optimistic, a refusal rolls it back with „Deine Reaktion ist nicht angekommen. Bitte versuch es noch einmal.“
-(`feed.actionError`). The same emoji again takes it back.
+(`feed.actionError`); while her own profile is hidden the database refuses every reaction (the policy on `feed_reactions`
+asks `feed_may_react`), and then the rule is what she reads: „Solange dein Profil für Mitglieder ausgeblendet ist, kannst
+du nichts posten, kommentieren oder reagieren.“ The same emoji again takes it back.
 Pinned (`feed.pinned`): Libellus' lit card (`UiAmbient` with `announcePoolA/B`, `--opacity-announce`), mono eyebrow „Angepinnt ·
 Ankündigung“, the first line as a serif headline (`feed.headline`; a short text without a break is all headline, a long one has none),
 the rest in Geist (six lines), the author and time, the reactions; above the list in both views, not part of the pages.
