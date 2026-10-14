@@ -239,4 +239,102 @@ describe('the Feed store', () => {
     const [filed] = await sql<{ excerpt: string }>('select excerpt from public.reports where post_id = $1', [post.id])
     expect(filed?.excerpt).toBe('Meldenswert')
   })
+
+  it('reads the comments of the open post, sends one and an answer under it', async () => {
+    const { ida, berit } = await members()
+    const post = await say(ida, 'all', 'Wer liest mit?')
+    const { store } = await opened(berit)
+    await store.loadComments(post.id)
+    expect(store.commentsStatus).toBe('ready')
+    expect(store.comments).toEqual([])
+
+    store.setCommentText('  Ich bin dabei!  ')
+    expect(await store.sendComment(post.id)).toBe(true)
+    expect(store.commenter.text).toBe('')
+    expect(store.comments.map((c) => c.body)).toEqual(['Ich bin dabei!'])
+
+    // Ida answers: the bar's reply mode, then her text goes under it.
+    const other = await opened(ida)
+    await other.store.loadComments(post.id)
+    const first = other.store.comments[0]!
+    other.store.startReply(first)
+    expect(other.store.commenter.replying).toMatchObject({ parentId: first.id, replyToId: null, name: 'Berit Store' })
+    other.store.setCommentText('Wie schön!')
+    expect(await other.store.sendComment(post.id)).toBe(true)
+    expect(other.store.comments[0]!.replies.map((r) => r.body)).toEqual(['Wie schön!'])
+    expect(other.store.commenter.replying).toBeNull()
+  })
+
+  it('answers a reply with „@Name“ under the same comment, and takes the mention back with ✕', async () => {
+    const { ida, berit, clara } = await members()
+    const post = await say(ida, 'all', 'Thema')
+    const top = (await createFeed(berit.client).comment(post.id, newPostId(), 'Hallo')).data!
+    await createFeed(clara.client).comment(post.id, newPostId(), 'Hi', { parentId: top, replyToId: null })
+    const { store } = await opened(ida)
+    await store.loadComments(post.id)
+    const reply = store.comments[0]!.replies[0]!
+    store.startReply(reply)
+    expect(store.commenter.text).toBe('@Clara ')
+    expect(store.commenter.replying).toMatchObject({ parentId: top, replyToId: reply.id })
+    store.cancelReply()
+    expect(store.commenter.text).toBe('')
+    expect(store.commenter.replying).toBeNull()
+
+    store.startReply(reply)
+    store.setCommentText('@Clara Danke dir')
+    expect(await store.sendComment(post.id)).toBe(true)
+    expect(store.comments[0]!.replies.map((r) => r.body)).toEqual(['Hi', '@Clara Danke dir'])
+  })
+
+  it('edits a comment in the same bar, and a delete leaves a tombstone while replies hang below', async () => {
+    const { ida, berit } = await members()
+    const post = await say(ida, 'all', 'Wer liest mit?')
+    const top = (await createFeed(berit.client).comment(post.id, newPostId(), 'Erster')).data!
+    await createFeed(ida.client).comment(post.id, newPostId(), 'Antwort', { parentId: top, replyToId: null })
+    const { store } = await opened(berit)
+    await store.loadComments(post.id)
+
+    store.startEditComment(store.comments[0]!)
+    expect(store.commenter.text).toBe('Erster')
+    store.setCommentText('Erster, verbessert')
+    expect(await store.sendComment(post.id)).toBe(true)
+    expect(store.comments[0]).toMatchObject({ body: 'Erster, verbessert', editedAt: expect.any(String) })
+    expect(store.commenter.editing).toBeNull()
+
+    store.ask({ kind: 'deleteComment', comment: store.comments[0]!, postId: post.id })
+    expect(await store.confirmDeleteComment()).toBe(true)
+    expect(store.comments[0]).toMatchObject({ deleted: true, body: '' })
+    expect(store.comments[0]!.replies).toHaveLength(1)
+  })
+
+  it('reads again on feed.comment for the open post only, and drops a blocked member’s comments at once', async () => {
+    const { ida, berit, clara } = await members()
+    const post = await say(ida, 'all', 'Live')
+    const { store } = await opened(ida)
+    await store.loadComments(post.id)
+    await createFeed(berit.client).comment(post.id, newPostId(), 'Von Berit')
+    store.applyCommentEvent({ postId: 'another-post' })
+    expect(store.comments).toHaveLength(0)
+    store.applyCommentEvent({ postId: post.id })
+    await vi.waitFor(() => expect(store.comments.map((c) => c.body)).toEqual(['Von Berit']))
+
+    await createFeed(clara.client).comment(post.id, newPostId(), 'Von Clara')
+    await store.loadComments(post.id)
+    store.dropAuthor(berit.id)
+    expect(store.comments.map((c) => c.body)).toEqual(['Von Clara'])
+  })
+
+  it('reports a comment through the safety flow, with its text', async () => {
+    const { ida, berit } = await members()
+    const post = await say(berit, 'all', 'Beitrag')
+    const comment = (await createFeed(berit.client).comment(post.id, newPostId(), 'Meldenswert')).data!
+    await opened(ida)
+    const safety = useSafetyStore()
+    safety.start({ memberId: berit.id, name: 'Berit Store', conversationId: null, commentId: comment })
+    safety.askReport()
+    safety.pick('spam')
+    expect(await safety.sendReport()).toBe(true)
+    const [filed] = await sql<{ excerpt: string; item_kind: string }>('select excerpt, item_kind from public.reports where comment_id = $1', [comment])
+    expect(filed).toEqual({ excerpt: 'Meldenswert', item_kind: 'comment' })
+  })
 })

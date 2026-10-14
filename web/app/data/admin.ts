@@ -257,6 +257,8 @@ export type AdminReport = {
   fromChat: boolean
   /** About a Feed post. */
   fromPost: boolean
+  /** About a Feed comment. */
+  fromComment: boolean
   /** Null once the reporter deleted her account. */
   reporter: ReportMember | null
   reported: ReportMember & { banned: boolean }
@@ -278,9 +280,27 @@ export type ReportedPost = {
   deleted: boolean
 }
 
+/** The Feed comment a report is about: what was reported, and what it says now. */
+export type ReportedComment = {
+  /** Null once the comment is deleted. */
+  id: string | null
+  /** The post it hangs under (null once it is deleted). */
+  postId: string | null
+  /** The text when she reported it. */
+  excerpt: string | null
+  /** The text now; null once deleted. */
+  body: string | null
+  createdAt: string | null
+  editedAt: string | null
+  hidden: boolean
+  deleted: boolean
+}
+
 export type AdminReportDetail = AdminReport & {
   /** Set for a report about a Feed post. */
   post: ReportedPost | null
+  /** Set for a report about a Feed comment. */
+  comment: ReportedComment | null
   resolvedBy: string | null
   /** How many reports there are about her, this one included. */
   reportedReports: number
@@ -311,6 +331,9 @@ export const LOG_ACTIONS = [
   'post_hidden',
   'post_unhidden',
   'post_deleted',
+  'comment_hidden',
+  'comment_unhidden',
+  'comment_deleted',
 ] as const
 export type LogAction = (typeof LOG_ACTIONS)[number]
 
@@ -577,6 +600,7 @@ type ReportRow = {
   reported_updated_at: string | null
   reported_banned: boolean
   from_post?: boolean
+  from_comment?: boolean
 }
 
 type ReportDetailRow = {
@@ -586,6 +610,17 @@ type ReportDetailRow = {
   created_at: string
   from_chat: boolean
   from_post?: boolean
+  from_comment?: boolean
+  comment?: {
+    id: string | null
+    post_id: string | null
+    excerpt: string | null
+    body: string | null
+    created_at: string | null
+    edited_at: string | null
+    hidden: boolean
+    deleted: boolean
+  } | null
   post?: {
     id: string | null
     excerpt: string | null
@@ -671,6 +706,7 @@ export function createAdmin(client: SupabaseClient) {
     resolvedByName: r.resolved_by_name,
     fromChat: r.from_chat,
     fromPost: r.from_post ?? false,
+    fromComment: r.from_comment ?? false,
     reporter: r.reporter_id
       ? { id: r.reporter_id, name: r.reporter_name, avatarUrl: url(r.reporter_avatar_path, r.reporter_updated_at) }
       : null,
@@ -1004,6 +1040,19 @@ export function createAdmin(client: SupabaseClient) {
         resolvedByName: r.resolved_by_name,
         fromChat: r.from_chat,
         fromPost: r.from_post ?? false,
+        fromComment: r.from_comment ?? false,
+        comment: r.comment
+          ? {
+              id: r.comment.id,
+              postId: r.comment.post_id,
+              excerpt: r.comment.excerpt,
+              body: r.comment.body,
+              createdAt: r.comment.created_at,
+              editedAt: r.comment.edited_at,
+              hidden: r.comment.hidden,
+              deleted: r.comment.deleted,
+            }
+          : null,
         post: r.post
           ? {
               id: r.post.id,

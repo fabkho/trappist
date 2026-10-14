@@ -19,16 +19,36 @@ describe('notification settings', () => {
   it('are all on until she turns one off, and stay hers', async () => {
     const mine = createNotificationPrefs(ida.client)
     expect(await mine.get()).toEqual({
-      data: { requests: true, messages: true, accepts: true, updatedAt: null },
+      data: {
+        requests: true,
+        messages: true,
+        accepts: true,
+        feedComments: true,
+        feedReplies: true,
+        feedReactions: false,
+        feedPollEnded: true,
+        feedPinned: true,
+        feedFriendPosts: false,
+        updatedAt: null,
+      },
       error: null,
     })
 
     const changed = await mine.set({ messages: false })
-    expect(changed.data).toEqual({ requests: true, messages: false, accepts: true, updatedAt: expect.any(String) })
+    expect(changed.data).toMatchObject({ requests: true, messages: false, accepts: true, updatedAt: expect.any(String) })
     expect((await mine.get()).data).toMatchObject({ requests: true, messages: false, accepts: true })
 
     // A second toggle sends only its own switch: the first one stays off.
     expect((await mine.set({ accepts: false })).data).toMatchObject({ messages: false, accepts: false })
+
+    // The Feed's switches: reactions and friends' posts start off, one toggle changes only its own.
+    expect((await mine.set({ feedReactions: true, feedComments: false })).data).toMatchObject({
+      feedComments: false,
+      feedReplies: true,
+      feedReactions: true,
+      feedFriendPosts: false,
+      messages: false,
+    })
 
     expect((await createNotificationPrefs(berit.client).get()).data).toMatchObject({
       requests: true,

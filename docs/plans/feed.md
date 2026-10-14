@@ -373,3 +373,24 @@ light exception), `web/layers/ui/README.md` (`UiAmbient` props, icons `feed`, `p
     push) ask `feed_post_visible(post_id)` only. F1's tables already allow it: `feed_posts.kind` is a check that each
     wave widens, nothing in `feed_posts`, `feed_post_visible` or the reads refers to a kind's comments, and a poll's
     detail page (`/feed/<id>`) is the same page with the comments under the poll.
+
+## Wave F2 as built (2026-10-14)
+
+Comments, push and the Einstellungen group, as the plan defines them, with these decisions made while building (all small):
+
+- **`add_comment(p_post, p_parent, p_body, p_client_id, p_reply_to)`**: the GIF parameter waits for F3. A reply to a reply passes the
+  top-level comment as `p_parent` and the reply as `p_reply_to`; the UI prefills „@Name“, and the database also keeps `reply_to_id`
+  (the plan said nothing beyond the text is stored): without it nobody could be told that a reply answers *hers*, only the
+  author of the top-level comment.
+- **No table access at all** for `feed_comments` (not even a select policy): `feed_comments(p_post)` is SECURITY DEFINER over the internal
+  `feed_comments_readable` (the post's visibility, then the author's: blocks, bans, hidden admins; a reply needs a parent she may read).
+  A comment the Orga hid is a line „Von der Orga ausgeblendet“ for everybody but its author, who reads her text with the note.
+- **Comment push**: the post's author hears of *top-level* comments (replies are reached by `feed_reply` for the people they answer);
+  the author of the comment answered and of the reply it answers hear of a reply, each once. `feed_reaction` is capped at one per post and
+  hour in `feed_reactions_push`. `feed_pinned` goes out in `pin_post` to every member who may read the post, `feed_friend_post` to
+  the author's friends on every new post, `feed_poll_ended` has its column, switch and copy now and fires with F4.
+- **`push_wanted` and `push_enqueue`** take the post: a Feed push is only for a recipient who may still read it (`feed_visible_to`, the
+  same rule as `feed_post_visible` for another member), asked again when it is sent.
+- **Reports**: `reports.item_kind` (`post` | `comment`) outlives the item, so the queue can say „Kommentar“ after it was deleted; existing rows were set to `post`.
+- **The comment bar** is `ChatComposer` itself (a `comment` mode with its own words and test ids), not a copy: one place for the capsule's look and
+  behaviour. The post page leaves the tab layout for the chat's fixed screen on the keyboard (a bar and a tab bar cannot float in the same place).

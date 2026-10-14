@@ -14,6 +14,9 @@ export const settings = {
     heading: 'Benachrichtigungen',
     /** The three switches, named like the data layer names them. */
     labels: NOTIFICATION_LABELS,
+    /** The Feed's own group of six (labels from the data layer). */
+    feedHeading: 'Feed',
+    feedNote: 'Die Schalter gelten für alle Geräte, auf denen du Benachrichtigungen bekommst. Nie mit dem Text, nur wer und was.',
     /** Under the switches: push (#18) is not built yet, so nothing arrives today. */
     hint: 'Push-Benachrichtigungen kommen mit dem nächsten Update. Was du hier einstellst, gilt dann schon.',
     loadFailed: 'Deine Benachrichtigungen konnten nicht geladen werden.',
