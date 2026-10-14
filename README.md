@@ -471,8 +471,13 @@ it "not set" and keeps the hosted one. It was put there by Resend's Supabase int
 SSL enforcement restarts the database (about two minutes).
 
 **Mail DNS** (zone `bookretreats-with-nina.com`): DKIM at `resend._domainkey`, SPF and the bounce MX
-on `send.` (Resend's envelope domain), `_dmarc` at `v=DMARC1; p=none;` (raise to `p=quarantine`
-after a few clean weeks), and `v=spf1 -all` on the apex, which sends no mail itself. The website's
+on `send.` and Resend's regional `rsend` CNAME (both Resend's envelope side, DNS only, never proxied),
+`_dmarc` at `v=DMARC1; p=none;` (raise to `p=quarantine`
+after a few clean weeks), and `v=spf1 -all` on the apex, which sends no mail itself. The apex takes
+**no** mail at all (no MX) and Supabase has no Reply-To setting, so a reply to the sign-in mail bounces
+today; `_dmarc` carries no `rua=`, so no reports arrive. What is missing and why those mails land in
+spam for new members: [docs/plans/mail-deliverability.md](docs/plans/mail-deliverability.md).
+The website's
 "Coming Soon Gate" redirect rule in that zone matches only the apex and `www`, so `app.` is not
 caught by it.
 
