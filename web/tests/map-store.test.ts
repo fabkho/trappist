@@ -75,4 +75,15 @@ describe('the map store', () => {
     expect(map.lonely).toBe(true)
     expect(map.visible.map((m) => m.id)).toEqual([ida.id])
   })
+
+  it('puts her own weekend first and names it hers, for the chip that carries the mark', async () => {
+    const ida = await signUpMember('Ida Eigenes')
+    const { weekendId } = await completeMember(ida)
+    launchApp(newDevice(), { backend: ida.client })
+    const map = useMapStore()
+    await map.open(ida.id)
+
+    expect(map.own).toEqual([weekendId])
+    expect(map.chips[0]?.id).toBe(weekendId)
+  })
 })
