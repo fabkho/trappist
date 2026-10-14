@@ -47,8 +47,7 @@ getOwnProfile(): Promise<Loaded<OwnProfile>>        // fields (birthDate: ISO, h
                                                     // wizardStep, completedAt, isComplete
 listActiveWeekends(): Promise<Loaded<Weekend[]>>    // { id, title, startsOn, endsOn, location }, newest first
 redeemInvite(code): Promise<Loaded<Weekend>>        // "Einladungscode einlösen": the code's weekend becomes hers
-saveAboutYou({ name, birthDate, city, city2?, job? }): Promise<Saved>   // birthDate 'YYYY-MM-DD'; city: Place = { name, lat, lng };
-                                                    // city2 (Zweiter Ort, optional): left out = unchanged, null removes it;
+saveAboutYou({ name, birthDate, city, job? }): Promise<Saved>   // birthDate 'YYYY-MM-DD'; city: Place = { name, lat, lng };
                                                     // job (Beruf, ≤ 60): left out = unchanged, '' removes it
 setName(name): Promise<Saved>
 setGenres(genres: Genre[], other?: string): Promise<Saved> // any number of distinct keys (none too), order kept;
@@ -84,11 +83,6 @@ year), `birthDateRange()` (`{ earliest, latest }`, ISO, for a date input's `min`
   within ~2 km instead (rounded to 6 decimals) and never the centre. Saving back the stored place from
   `getOwnProfile` unchanged keeps the pin; any other point is jittered afresh. Outside Germany is
   refused (`field: 'city'`).
-- **A second place** (Zweitwohnsitz, test round 10) is the same data one more time: `city2`, its own
-  jittered `lat2`/`lng2`, optional and removable (`city2: null`). It needs a first place, two equal
-  cities are one place (the database drops the duplicate, the forms refuse it first: `samePlace` in
-  `app/utils/places.ts`), and the three columns move together (`profiles_location2_complete`, sentence
-  on `field: 'city2'`).
 - **Date of birth (M5).** The full date, required. It must make her 18–99 years old *today*, judged
   when it is written ("Bitte gib ein Geburtsdatum an, mit dem du zwischen 18 und 99 Jahre alt bist.",
   `field: 'birthDate'`). **Members only ever see the age** (`age_from`, exact): the column is outside
@@ -101,8 +95,7 @@ year), `birthDateRange()` (`{ earliest, latest }`, ISO, for a date input's `min`
   aus der Liste.").
 - **Text.** Trimmed; blank is absent. Choosing genres without `andere` drops `genreOther`.
 - **Completion.** `completed_at` is set by `completeProfile()` only — the update grant does not
-  include it. Required: name, date of birth and a city with its coordinates (the second place is a
-  bonus, like her genres and her books). Everything else is a
+  include it. Required: name, date of birth and a city with its coordinates. Everything else is a
   bonus: her genres and the three book lists (each none to ten: `BOOKS_MAX`), the photo, the bio and
   „Mehr über dich“. No weekend: they come from invite codes and the Orga (below), so someone who
   joined with a code of the Orga's completes without one. Refused with e.g. "Für dein Profil fehlt

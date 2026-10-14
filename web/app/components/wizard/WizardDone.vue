@@ -40,7 +40,6 @@ const age = computed(() => (me.value?.birthDate ? ageFrom(me.value.birthDate) : 
             :age="age"
             :birthday="me.birthDate?.slice(5)"
             :city="me.city"
-            :city2="me.city2"
             :emojis="me.more?.emojis ?? []"
             :about="me.bio"
             testid="wizardDone"

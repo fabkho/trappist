@@ -6,7 +6,6 @@ import { booksFrom, moreShown, type BookRow, type DraftStep, type DraftValues } 
 import { ageFrom, birthDateInRange, type Book, type PassableStep } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
 import { useWizardStore } from '~/stores/wizard'
-import { placeNames } from '~/utils/places'
 import type { WizardMode } from '~/composables/useWizardStep'
 
 /**
@@ -44,9 +43,7 @@ const name = computed(() => about.value.name.trim() || p.value?.name || '')
 const meta = computed(() => {
   const birth = about.value.birthDate
   const age = birth && birthDateInRange(birth) ? String(ageFrom(birth)) : null
-  // Her places as one part (placeNames joins both, one of them, or none).
-  const places = placeNames(about.value.city?.name, about.value.city2?.name)
-  const parts = [age, places || null].filter(Boolean)
+  const parts = [age, about.value.city?.name ?? null].filter(Boolean)
   return parts.length ? parts.join(' · ') : null
 })
 const photo = computed(() => {

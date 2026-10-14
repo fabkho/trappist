@@ -21,8 +21,6 @@ const props = defineProps<{
   lngLat: LngLat
   /** A single member; a cluster passes `members` instead. */
   member?: MapMember
-  /** The city *this* pin stands for: her Wohnort or her second place (a member with two places has two pins). */
-  city?: string
   members?: MapMember[]
   motion: MapMotion
   /** Drop on arrival after this many ms; `null`/absent: just there. */
@@ -88,14 +86,11 @@ function tap() {
 /** A cluster she is part of: her own face is folded into it (`cluster.ts`), so the disc carries her accent ring. */
 const hasMe = computed(() => !props.member && (props.members ?? []).some((m) => m.isMe))
 
-/** The city this pin stands for: the place the map put it at (a second pin names the second city). */
-const place = computed(() => props.city ?? props.member?.city ?? '')
-
 const label = computed(() =>
   props.member
     ? props.member.isHost
-      ? copy.marker.hostLabel(props.member.name, place.value)
-      : copy.marker.label(props.member.name, place.value)
+      ? copy.marker.hostLabel(props.member.name, props.member.city)
+      : copy.marker.label(props.member.name, props.member.city)
     : copy.marker.cluster((props.members ?? []).map((m) => m.name)),
 )
 /** What the tap does, where it is not just "open her profile". */

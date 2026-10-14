@@ -19,7 +19,6 @@ import type { Book } from '~/data/profile'
 import { birthDateRange } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
 import { useWizardStore } from '~/stores/wizard'
-import { placeNames } from '~/utils/places'
 import EditGroupSection from '~/components/profile-edit/EditGroup.vue'
 import EditSheet from '~/components/profile-edit/EditSheet.vue'
 import PlatformMark from '~/components/profile-edit/PlatformMark.vue'
@@ -257,7 +256,7 @@ function back() {
             @update:model-value="setBirthday"
           />
           <UiRow as="button" icon="map" :label="copy.rows.city" chevron data-testid="profileEdit.city" @click="openRow('city')">
-            <span class="truncate text-ink-muted">{{ placeNames(me.city, me.city2) }}</span>
+            <span class="truncate text-ink-muted">{{ me.city }}</span>
           </UiRow>
           <UiRow as="button" icon="quote" :label="copy.rows.bio" chevron data-testid="profileEdit.bio" @click="openRow('bio')">
             <span class="quote truncate" :class="me.bio ? 'text-ink-muted' : 'text-ink-faint'">{{ me.bio || empty }}</span>

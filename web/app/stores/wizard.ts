@@ -97,8 +97,7 @@ export type PhotoChange = { kind: 'upload'; dataUrl: string } | { kind: 'remove'
  */
 export type WizardJob = (
   /** `job`: her Beruf when the form has the field (absent: the write leaves it alone). */
-  /** `job`, `city2`: when the form has the field (absent: the write leaves what is stored alone). */
-  | { kind: 'about'; rev: number; name: string; birthDate: string | null; city: Place; city2?: Place | null; job?: string }
+  | { kind: 'about'; rev: number; name: string; birthDate: string | null; city: Place; job?: string }
   | {
       kind: 'weekends-genre'
       rev: number
@@ -176,7 +175,6 @@ function valuesOfJob<S extends DraftStep>(step: S, job: WizardJob): DraftValues[
         name: job.name,
         birthDate: job.birthDate ?? '',
         city: job.city,
-        ...(job.city2 === undefined ? {} : { city2: job.city2 }),
         ...(job.job === undefined ? {} : { job: job.job }),
       } as DraftValues[S]
     case 'weekends-genre':
@@ -387,7 +385,6 @@ export const useWizardStore = defineStore('wizard', () => {
             name: job.name,
             birthDate: job.birthDate as string,
             city: job.city,
-            city2: job.city2,
             job: job.job,
           }),
         )
@@ -480,9 +477,6 @@ export const useWizardStore = defineStore('wizard', () => {
           city: job.city.name,
           lat: job.city.lat,
           lng: job.city.lng,
-          ...(job.city2 === undefined
-            ? {}
-            : { city2: job.city2?.name ?? null, lat2: job.city2?.lat ?? null, lng2: job.city2?.lng ?? null }),
           ...(job.job === undefined ? {} : { job: job.job.trim() || null }),
         })
         break
@@ -580,7 +574,6 @@ export const useWizardStore = defineStore('wizard', () => {
           // Empty only in edit mode, where the database refuses it with its own sentence.
           birthDate: date || null,
           city: v.city!,
-          ...(v.city2 === undefined ? {} : { city2: v.city2 }),
           ...(v.job === undefined ? {} : { job: v.job.trim() }),
         }
       }

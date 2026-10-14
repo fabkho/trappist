@@ -83,8 +83,7 @@ export function rowOfRefusal(step: PassableStep, field: ProfileField | null): An
   switch (step) {
     case 'about':
       if (field === 'birthDate') return 'birthday'
-      // Both places live in the Wohnort row (its sheet holds the second one too).
-      if (field === 'city' || field === 'city2') return 'city'
+      if (field === 'city') return 'city'
       if (field === 'job') return 'job'
       return 'name'
     case 'photo':

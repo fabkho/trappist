@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createProfile } from '@/data/profile'
 import { useProfileStore } from '@/stores/profile'
 import { useWizardStore } from '@/stores/wizard'
-import { completeMember, FIXTURE_BIRTH_DATE, FREIBURG, GREIFSWALD, signUpMember, type Member } from './support/member'
+import { completeMember, FIXTURE_BIRTH_DATE, FREIBURG, signUpMember, type Member } from './support/member'
 import { closeApp, launchApp, newDevice } from './support/nuxt'
 import { sleep, sql } from './support/stack'
 
@@ -203,25 +203,6 @@ describe('the profile exists after Über dich', () => {
     expect(profileStore.profile!.genres).toEqual(['lyrik', 'klassiker', 'romance', 'sachbuch', 'fantasy-sf'])
     expect(profileStore.profile!.wizardStep).toBe('more')
     expect(profileStore.profile!.topBooks).toEqual([])
-  })
-
-  it('takes her second place along, in the draft and in the stored profile', async () => {
-    const liv = await signUpMember('Liv Zweiorte')
-    const { profileStore, wizard } = await storesFor(liv)
-
-    wizard.submit('about', { name: 'Liv Zweiorte', birthDate: FIXTURE_BIRTH_DATE, job: '', city: FREIBURG, city2: GREIFSWALD })
-    // The draft keeps it (a killed app loses nothing), and the write carries it.
-    expect(wizard.formValues('about', 'wizard').city2).toEqual(GREIFSWALD)
-    wizard.pass('about')
-    expect(await wizard.finish('photo')).toEqual({ next: 'photo' })
-
-    const stored = profileStore.profile!
-    expect(stored.city2).toBe('Greifswald')
-    // Her second pin, jittered like the first one: never the centre the search returned.
-    expect(stored.lat2).not.toBe(GREIFSWALD.lat)
-    expect(Math.abs(stored.lat2! - GREIFSWALD.lat)).toBeLessThan(0.05)
-    expect(Math.abs(stored.lng2! - GREIFSWALD.lng)).toBeLessThan(0.05)
-    expect(Math.abs(stored.lat! - FREIBURG.lat)).toBeLessThan(0.05)
   })
 
   it('refuses to create the profile without a birthday, and names it', async () => {
