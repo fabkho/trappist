@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { signUpMember } from '../tests/support/member'
 import {
+  accountExists,
   createInviteCode,
   emailCooldown,
-  mistype,
+  mailCount,
   readMailedCode,
+  sleep,
   uniqueEmail,
 } from '../tests/support/stack'
 
@@ -13,14 +14,19 @@ import {
  * Mailpit the way a member reads it out of her inbox. Together with
  * docs/parity.md this is the behavioral reference for any native port
  * (SPEC.md §8, §12).
+ *
+ * One journey: an invite link prefills the sign-up step, she signs up, signs out
+ * and signs in again with the same address, which never sees the invite step.
+ * A mistyped code and the resend limit are rules (tests/sign-in.test.ts), where
+ * the route guard sends her is tests/route-guard.test.ts.
  */
 
-test('a new address signs up with an invite code and ends up signed in', async ({ page }) => {
+test('a new address signs up from an invite link, signs out and signs in again', async ({ page }) => {
   const email = uniqueEmail('e2e-signup')
   const invite = await createInviteCode({ maxUses: 1 })
 
-  await page.goto('/')
-  await expect(page).toHaveURL(/\/sign-in$/)
+  // The link's code is in the address, in whatever case it was typed.
+  await page.goto(`/sign-in?code=${invite.toLowerCase()}`)
   // The public name, never the repo's (docs/DESIGN.md §6): the wordmark is the heading, the
   // document title says it too.
   await expect(page.getByRole('heading', { level: 1, name: 'Bookretreats with Nina' })).toBeVisible()
@@ -33,7 +39,12 @@ test('a new address signs up with an invite code and ends up signed in', async (
 
   await expect(page).toHaveURL(/\/sign-up$/)
   await expect(page.getByText(email)).toBeVisible()
-  await page.getByTestId('signUp.inviteCode').fill(invite)
+  // Prefilled, and still hers to change.
+  const field = page.getByTestId('signUp.inviteCode')
+  await expect(field).toHaveValue(invite)
+  await field.fill('ANDERS')
+  await expect(field).toHaveValue('ANDERS')
+  await field.fill(invite)
   await page.getByTestId('signUp.terms').check()
   await page.getByTestId('signUp.submit').click()
 
@@ -41,49 +52,29 @@ test('a new address signs up with an invite code and ends up signed in', async (
   await page.getByTestId('verify.code').fill(await readMailedCode(email))
 
   // A new member's profile is empty, so the gate sends her to the wizard
-  // (e2e/shell.spec.ts); the wizard itself is covered by its own flow.
+  // (tests/route-guard.test.ts); the wizard itself is covered by its own flow.
   await expect(page).toHaveURL(/\/profil\/assistent/)
+  expect(await accountExists(email)).toBe(true)
 
   await page.goto('/profil/einstellungen')
   await expect(page.getByTestId('settings.email')).toHaveText(email)
   await page.getByTestId('settings.signOut').click()
   await expect(page).toHaveURL(/\/sign-in$/)
-})
 
-test('a member signs in on a phone that has never seen her', async ({ page }) => {
-  const member = await signUpMember()
-  await emailCooldown()
-
-  await page.goto('/')
-  await page.getByTestId('signIn.email').fill(member.email)
+  // Signing in again, on a phone that has just seen her: a known address goes straight to the code,
+  // the link's code plays no part.
+  await emailCooldown(email)
+  const before = await mailCount(email)
+  await page.goto(`/sign-in?code=${invite}`)
+  await page.getByTestId('signIn.email').fill(email)
   await page.getByTestId('signIn.submit').click()
-
-  // Known address: straight to the code, no invite step.
   await expect(page).toHaveURL(/\/verify$/)
-  await expect(page.getByText(member.email)).toBeVisible()
-
-  await page.getByTestId('verify.code').fill(await readMailedCode(member.email))
+  await expect(page.getByText(email)).toBeVisible()
+  // The newest mail is the sign-up's until this one lands.
+  for (let i = 0; i < 50 && (await mailCount(email)) === before; i++) await sleep(200)
+  await page.getByTestId('verify.code').fill(await readMailedCode(email))
 
   await expect(page).toHaveURL(/\/profil\/assistent/)
   await page.goto('/profil/einstellungen')
-  await expect(page.getByTestId('settings.email')).toHaveText(member.email)
-})
-
-test('a mistyped code is refused and the field is cleared for another go', async ({ page }) => {
-  const member = await signUpMember()
-  await emailCooldown()
-
-  await page.goto('/')
-  await page.getByTestId('signIn.email').fill(member.email)
-  await page.getByTestId('signIn.submit').click()
-  await expect(page).toHaveURL(/\/verify$/)
-
-  const mailed = await readMailedCode(member.email)
-  await page.getByTestId('verify.code').fill(mistype(mailed))
-
-  await expect(page.getByTestId('verify.error')).toHaveText(
-    'Der Code stimmt nicht oder ist nicht mehr gültig. Fordere einen neuen an.',
-  )
-  await expect(page.getByTestId('verify.code')).toHaveValue('')
-  await expect(page).toHaveURL(/\/verify$/)
+  await expect(page.getByTestId('settings.email')).toHaveText(email)
 })
