@@ -417,7 +417,7 @@ let lastMedium = 300
                 </header>
                 <div class="px-screen pb-md" data-testid="member.body">
                   <ProfileBody
-                    :volumes="p.weekendVolumes"
+                    :weekends="p.weekends"
                     :host="p.isHost"
                     :genres="genres"
                     :hate="p.hateBooks"

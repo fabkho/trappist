@@ -33,7 +33,7 @@ export type MapMember = {
  * number (there is none) and never anything of her account.
  *
  * Into `components/profile/ProfileBody.vue`:
- *   weekends ← weekendTitles · genres ← genreNames(genres, genreOther) (app/copy/genres.ts)
+ *   weekends ← weekendLabel (app/copy/volumes.ts) · genres ← genreNames(genres, genreOther) (app/copy/genres.ts)
  *   top ← topBooks · hate ← hateBooks · about ← bio
  * and the head: name, avatarUrl (or initials), meta = `${age} · ${city}`.
  */
@@ -50,8 +50,12 @@ export type MemberProfile = {
   job: string | null
   city: string
   avatarUrl: string | null
-  /** The volumes she was at (numbers, ascending, retired ones included): members know a weekend by its number, never its title. */
-  weekendVolumes: number[]
+  /**
+   * The weekends she was at, retired ones included, as they read („Volume 3“, „Weekend London“;
+   * app/copy/volumes.ts). `weekendVolumes`, the bare numbers the sheet used to draw, is still in the
+   * answer for a caller that wants them.
+   */
+  weekends: WeekendRef[]
   /** One to three keys in her order; the labels are copy (`genreNames`). */
   genres: Genre[]
   /** Her own wording, exactly when `genres` contains `andere`. */
@@ -86,6 +90,9 @@ type MapMemberRow = {
   is_host: boolean
 }
 
+/** One of her weekends as the sheet needs it: `weekendLabel()` turns it into its name. */
+export type WeekendRef = { id: string; title: string | null; volume: number | null; starts_on: string }
+
 type MemberProfileRow = {
   id: string
   name: string
@@ -94,6 +101,7 @@ type MemberProfileRow = {
   avatar_path: string | null
   updated_at: string
   weekend_volumes: number[]
+  weekends: WeekendRef[]
   genres: Genre[]
   genre_other: string | null
   /** `cover`: a path in the bucket `covers` (or null). */
@@ -209,7 +217,7 @@ export function createMembers(client: SupabaseClient) {
         job: data.job ?? null,
         city: data.city,
         avatarUrl: url(data.avatar_path, data.updated_at),
-        weekendVolumes: data.weekend_volumes,
+        weekends: data.weekends,
         genres: data.genres,
         genreOther: data.genre_other,
         topBooks: data.top_books.map(book),

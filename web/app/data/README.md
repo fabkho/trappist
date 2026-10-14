@@ -45,7 +45,7 @@ getOwnProfile(): Promise<Loaded<OwnProfile>>        // fields (birthDate: ISO, h
                                                     // weekendIds, weekends (hers, readable ones), avatarUrl,
                                                     // more (MoreAboutMe), handles (her six links), job (Beruf),
                                                     // wizardStep, completedAt, isComplete
-listActiveWeekends(): Promise<Loaded<Weekend[]>>    // { id, title, startsOn, endsOn, location }, newest first
+listActiveWeekends(): Promise<Loaded<Weekend[]>>    // { id, title, volume, startsOn, endsOn, location }, newest first
 redeemInvite(code): Promise<Loaded<Weekend>>        // "Einladungscode einlösen": the code's weekend becomes hers
 saveAboutYou({ name, birthDate, city, job? }): Promise<Saved>   // birthDate 'YYYY-MM-DD'; city: Place = { name, lat, lng };
                                                     // job (Beruf, ≤ 60): left out = unchanged, '' removes it
@@ -185,13 +185,16 @@ getMemberProfile(id, { handles? = true }): Promise<Loaded<MemberProfile>>  // rp
   waits at most ~6 s per poster and never fails because of it); older rows by the backfills (README, "Covers:
   backfill", "Serien & Filme (TMDB)"). `member_profile` returns the paths, `getMemberProfile` and
   `getOwnProfile` turn them into URLs.
-- **`MemberProfile`** `{ id, name, age, birthday, job, city, avatarUrl, weekendTitles, genres, genreOther, topBooks,
+- **`MemberProfile`** `{ id, name, age, birthday, job, city, avatarUrl, weekends, genres, genreOther, topBooks,
   hateBooks, bio, isHost, more, handles }`: what the sheet shows (spec 4.3). `birthday` is her birthday's day and
   month as `MM-DD`, never the year; `job` her Beruf. `handles` (the six external links) come from `member_handles()` and are null unless the two are connected (and see each other). Never a phone number (there is none) or anything
-  from `accounts`, no pin. `weekendTitles` come from the catalogue, newest first, retired weekends
-  included. Somebody she may not see (unfinished, unknown, a malformed id; later blocked) reads the
+  from `accounts`, no pin. `weekends` (`[{ id, title, volume, starts_on }]`, retired weekends included) is what
+  `member_profile()` hands over: how each one reads is `weekendLabel()` (`app/copy/volumes.ts` — its title if it has
+  one, else „Volume N“), a weekend that is a Volume carries its number, one with a title of its own carries `null`.
+  Somebody she may not see (unfinished, unknown, a malformed id; later blocked) reads the
   same: `error: MEMBER_UNAVAILABLE` ("Dieses Profil ist gerade nicht zu sehen.").
-- **Into `components/profile/ProfileBody.vue`:** `weekends` ← `weekendTitles`, `genres` ←
+- **Into `components/profile/ProfileBody.vue`:** `weekends` ← `MemberProfile.weekends` (drawn with `weekendLabel`,
+  `weekendsLine`), `genres` ←
   `genreNames(genres, genreOther)` (`app/copy/genres.ts`), `top` ← `topBooks`, `hate` ← `hateBooks`,
   `about` ← `bio`. The sheet's head: `name`, `avatarUrl` (or initials), meta `` `${age} · ${city}` ``
   as on Mein Profil.
@@ -497,7 +500,8 @@ overview(): Promise<Loaded<Overview>>                 // membersComplete, member
                                                       // birthdaysToday, birthdaysThisWeek (next 6 days), nextWeekend
 birthdays(from, to): Promise<Loaded<Birthday[]>>      // ISO, ≤ 1 year, across a new year; soonest first
 weekends(): Promise<Loaded<AdminWeekend[]>>           // upcoming (soonest first), past (newest first), retired
-saveWeekend({ id?, title, startsOn, endsOn, location, isActive }): Promise<Loaded<string>>  // → id
+saveWeekend({ id?, volume?, title?, startsOn, endsOn, location, isActive }): Promise<Loaded<string>>  // → id
+                                                      // volume XOR title (both → admin_weekend_volume_or_title)
 weekendDeleteImpact(id): Promise<Loaded<{ volume, inviteCodes, members, isActive }>>  // what a delete takes
 deleteWeekend(id): Promise<Done>      // retired weekends only; codes + links go, the Volume is free again
 weekendAttendees(weekendId): Promise<Loaded<Attendee[]>>
@@ -564,6 +568,8 @@ logEntries({ limit = 50, before? }): Promise<Loaded<LogEntry[]>>  // the Protoko
 | `admin_weekend_dates_invalid` | Das Wochenende kann nicht vor seinem Beginn enden. |
 | `admin_weekend_volume_invalid` | Die Volume-Nummer muss 1 oder größer sein. |
 | `admin_weekend_volume_taken` | Diese Volume-Nummer hat schon ein anderes Wochenende. Bitte wähle eine andere. |
+| `admin_weekend_title_invalid` | Der Titel braucht 2 bis 40 Zeichen. |
+| `admin_weekend_volume_or_title` | Ein Wochenende hat entweder eine Volume-Nummer oder einen eigenen Titel. |
 | `admin_weekend_unavailable` | Dieses Wochenende gibt es nicht mehr. |
 | `admin_invite_label_too_long` | Die Bezeichnung darf höchstens 80 Zeichen lang sein. |
 | `admin_invite_max_uses_invalid` | Ein Code gilt für 1 bis 1000 Anmeldungen. |

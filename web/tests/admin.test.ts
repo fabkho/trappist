@@ -146,7 +146,7 @@ describe('the Orga', () => {
     )
     // Volumes: a new weekend takes the next number, the Orga can change it, and a taken one is refused.
     const first = list.find((w) => w.id === id)!.volume
-    expect(first).toBeGreaterThan(Math.max(...list.filter((w) => w.id !== id).map((w) => w.volume)))
+    expect(first).toBeGreaterThan(Math.max(...list.filter((w) => w.id !== id).map((w) => w.volume ?? 0)))
     const free = first + 1000
     const week = { id, startsOn: inAMonth, endsOn: inAMonth, location, isActive: false }
     expect((await admin.saveWeekend({ ...week, volume: free })).error).toBeNull()
@@ -155,6 +155,24 @@ describe('the Orga', () => {
     expect((await admin.saveWeekend({ ...week, volume: other.volume })).error).toBe(
       'Diese Volume-Nummer hat schon ein anderes Wochenende. Bitte wähle eine andere.',
     )
+    // A weekend with a title of its own (owner's round r10): no number, the title as typed. */
+    const titled = await admin.saveWeekend({ startsOn: inAMonth, endsOn: inAMonth, location, isActive: false, title: 'Weekend London' })
+    expect(titled.error).toBeNull()
+    expect((await admin.weekends()).data!.find((w) => w.id === titled.data)).toMatchObject({
+      volume: null,
+      title: 'Weekend London',
+    })
+    // Both at once is the form's mistake, and the form never sends it.
+    expect((await admin.saveWeekend({ startsOn: inAMonth, endsOn: inAMonth, location, isActive: false, volume: free + 1, title: 'Beides' })).error).toBe(
+      'Ein Wochenende hat entweder eine Volume-Nummer oder einen eigenen Titel.',
+    )
+    // Back to a Volume: the number names it again, and the title goes.
+    await admin.saveWeekend({ id: titled.data!, startsOn: inAMonth, endsOn: inAMonth, location, isActive: false, volume: free + 1 })
+    expect((await admin.weekends()).data!.find((w) => w.id === titled.data)).toMatchObject({
+      volume: free + 1,
+      title: `Volume ${free + 1}`,
+    })
+    await admin.saveWeekend({ id: titled.data!, startsOn: inAMonth, endsOn: inAMonth, location, isActive: false, title: 'Weekend London' })
 
     const attendees = (await admin.weekendAttendees(linked.weekend_id)).data!
     expect(attendees.find((a) => a.memberId === ida.id)).toMatchObject({ name: 'Ida Testerin', completed: true })
@@ -186,6 +204,32 @@ describe('the Orga', () => {
     const recreated = (await admin.weekends()).data!.find((w) => w.volume === volume)!
     await admin.saveWeekend({ id: recreated.id, startsOn: day, endsOn: day, location: `${TEST_WEEKEND_PREFIX} Harz`, isActive: false, volume })
     expect(await admin.deleteWeekend(recreated.id)).toEqual({ error: null })
+  })
+
+  it('defaults a titled weekend\'s invite code to its title, upper-cased and without blanks or umlauts', async () => {
+    const weekend = (await admin.saveWeekend({
+      startsOn: isoDay(new Date()),
+      endsOn: isoDay(new Date()),
+      location: `${TEST_WEEKEND_PREFIX} London`,
+      isActive: false,
+      title: 'Wälder & Seen',
+    })).data!
+    const first = await admin.createInvite({ label: TEST_INVITE_LABEL, maxUses: 2, weekendId: weekend })
+    expect(first.data!.code).toBe('WAELDERSEEN')
+    const second = await admin.createInvite({ label: TEST_INVITE_LABEL, maxUses: 2, weekendId: weekend })
+    expect(second.data!.code).toBe('WAELDERSEEN-2')
+    // The label and the Orga's invite list name it as it reads.
+    expect((await admin.invites()).data!.find((i) => i.code === first.data!.code)!.weekendTitle).toBe('Wälder & Seen')
+    // A title that cannot read as a code: the weekend falls back to WEEKEND.
+    const short = (await admin.saveWeekend({
+      startsOn: isoDay(new Date()),
+      endsOn: isoDay(new Date()),
+      location: `${TEST_WEEKEND_PREFIX} Es`,
+      isActive: false,
+      title: 'Es',
+    })).data!
+    expect((await admin.createInvite({ label: TEST_INVITE_LABEL, maxUses: 2, weekendId: short })).data!.code).toBe('WEEKEND')
+    expect((await admin.saveWeekend({ id: short, startsOn: isoDay(new Date()), endsOn: isoDay(new Date()), location: `${TEST_WEEKEND_PREFIX} Es`, isActive: false, title: 'Kurz' })).error).toBeNull()
   })
 
   it('defaults a weekend\'s invite code to its Volume: VOLUME<n>, a suffix when taken, her own code wins', async () => {

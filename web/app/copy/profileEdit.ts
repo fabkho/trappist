@@ -1,6 +1,6 @@
 import type { EditGroup, EditRow } from '~/data/profileEdit'
 import type { Platform } from '~/data/more'
-import { volumeLabel } from './volumes'
+import { weekendLabel, type WeekendName } from './volumes'
 
 /**
  * „Profil bearbeiten“ as one page of settings rows (Libellus' Profile → Account): the groups' eyebrows and
@@ -39,7 +39,7 @@ export const profileEditCopy = {
     birthday: 'Geburtstag',
     city: 'Wohnort',
     bio: 'Über mich',
-    weekends: 'Volumes',
+    weekends: 'Wochenenden',
     invite: 'Einladungscode einlösen',
     genres: 'Lieblingsgenres',
     language: 'Lesesprache',
@@ -97,19 +97,19 @@ export const profileEditCopy = {
     sub: { title: 'SuB-Leichen', hint: 'Bücher, die zu lange ungelesen rumliegen. Bis zu zehn.' },
     screens: { title: 'Serien & Filme', hint: 'Drei bis zehn Titel, mit Poster. Darf auch leer bleiben.' },
     weekends: {
-      title: 'Deine Volumes',
-      host: 'Als Gastgeberin bist du bei allen Volumes dabei.',
-      none: 'Noch kein Volume. Mit dem Code deines Volumes kommt es dazu.',
+      title: 'Deine Wochenenden',
+      host: 'Als Gastgeberin bist du bei allen Wochenenden dabei.',
+      none: 'Noch kein Wochenende. Mit dem Code deines Wochenendes kommt es dazu.',
       source: 'Über deinen Einladungscode. Fehlt eins, trägt die Orga es nach.',
     },
     invite: {
       title: 'Einladungscode einlösen',
-      hint: 'Warst du noch bei einem anderen Volume? Mit seinem Code kommt es dazu.',
+      hint: 'Warst du noch bei einem anderen Wochenende? Mit seinem Code kommt es dazu.',
       label: 'Einladungscode',
       placeholder: 'z. B. STILLE26',
       submit: 'Einlösen',
       missing: 'Bitte gib einen Einladungscode ein.',
-      added: (volume: number) => `„${volumeLabel(volume)}“ gehört jetzt zu deinem Profil.`,
+      added: (weekend: WeekendName) => `„${weekendLabel(weekend)}“ gehört jetzt zu deinem Profil.`,
     },
   },
 
