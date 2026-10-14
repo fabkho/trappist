@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.0](https://github.com/fabkho/trappist/compare/v1.19.1...v1.20.0) (2026-10-14)
+
+
+### Features
+
+* **feed:** switch the Feed off until its full release ([#221](https://github.com/fabkho/trappist/issues/221)) ([92efb97](https://github.com/fabkho/trappist/commit/92efb977cefa717691fc74c0128970c6688017b5))
+
 ## [1.19.1](https://github.com/fabkho/trappist/compare/v1.19.0...v1.19.1) (2026-10-14)
 
 
