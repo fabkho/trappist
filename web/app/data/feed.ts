@@ -28,7 +28,26 @@ export const FEED_COMMENT_MAX = 1000
 /** How many comments one member may write in 24 hours. The database counts. */
 export const FEED_COMMENTS_PER_DAY = 100
 
-/** One post as the Feed draws it (F1: text only). */
+/** How many photos a post may hold. The database decides. */
+export const FEED_IMAGES_MAX = 4
+/** The private bucket of a post's photos (read through signed URLs: the database says who may read which). */
+export const FEED_MEDIA_BUCKET = 'feed-media'
+/** How long a photo's signed URL is good for (seconds); the store asks again once it is older than `FEED_MEDIA_FRESH_MS`. */
+export const FEED_MEDIA_URL_SECONDS = 15 * 60
+export const FEED_MEDIA_FRESH_MS = 10 * 60 * 1000
+
+/** One photo of a post: its object in `feed-media`, its size and whether it is a still or a GIF from her gallery. */
+export type FeedImage = {
+  path: string
+  width: number
+  height: number
+  kind: 'image' | 'gif'
+}
+
+/** The kinds of a post this build knows (F1 text, F3 image). */
+export type FeedKind = 'text' | 'image'
+
+/** One post as the Feed draws it (a text, or photos with an optional caption). */
 export type FeedPost = {
   id: string
   authorId: string
@@ -36,9 +55,12 @@ export type FeedPost = {
   authorName: string
   /** Public URL of her photo, versioned; null → `initialsAvatar`. */
   avatarUrl: string | null
-  kind: 'text'
+  kind: FeedKind
   visibility: FeedVisibility
+  /** The text, or the caption of a photo post (may be empty there). */
   body: string
+  /** One to four photos in order for a photo post, none for a text. */
+  images: FeedImage[]
   createdAt: string
   /** Set once the text was changed: „bearbeitet“. */
   editedAt: string | null
@@ -113,6 +135,10 @@ export const FEED_ERRORS = {
   feed_body_too_long: 'Dein Beitrag darf höchstens 2000 Zeichen lang sein.',
   feed_rate_limited: 'Du hast in den letzten 24 Stunden schon 20 Beiträge geteilt. Versuch es morgen wieder.',
   feed_kind_invalid: 'Diese Art von Beitrag gibt es noch nicht.',
+  feed_images_invalid: 'Ein Fotobeitrag hat ein bis vier Fotos.',
+  feed_image_invalid: 'Eines der Fotos konnte nicht geteilt werden. Bitte wähle es noch einmal aus.',
+  feed_image_missing: 'Eines der Fotos ist nicht angekommen. Bitte versuch es noch einmal.',
+  feed_image_upload_failed: 'Ein Foto konnte nicht hochgeladen werden. Bitte versuch es noch einmal.',
   feed_visibility_invalid: 'Bitte wähle, wer deinen Beitrag sieht.',
   feed_filter_invalid: 'Diese Ansicht gibt es nicht.',
   feed_pin_needs_all: 'Angepinnt werden nur Beiträge für „Alle“, die nicht ausgeblendet sind.',
@@ -149,9 +175,10 @@ export type FeedPostRow = {
   author_name: string | null
   author_avatar_path: string | null
   author_updated_at: string | null
-  kind: 'text'
+  kind: FeedKind
   visibility: FeedVisibility
   body: string | null
+  images?: FeedImage[] | null
   created_at: string
   edited_at: string | null
   pinned: boolean
@@ -181,6 +208,13 @@ export type FeedCommentRow = {
   replies?: FeedCommentRow[] | null
 }
 
+/** The photos of a row, in order, as the app draws them; anything the database would not send is left out. */
+export function toFeedImages(rows: FeedImage[] | null | undefined): FeedImage[] {
+  return (rows ?? [])
+    .filter((i) => typeof i.path === 'string' && i.width > 0 && i.height > 0)
+    .map((i) => ({ path: i.path, width: i.width, height: i.height, kind: i.kind === 'gif' ? 'gif' : 'image' }))
+}
+
 /** A post row (`feed_post`, `feed_page`, `feed_pinned`) as the app's `FeedPost`. */
 export function toFeedPost(client: SupabaseClient, row: FeedPostRow): FeedPost {
   const reactions: FeedPost['reactions'] = {}
@@ -198,6 +232,7 @@ export function toFeedPost(client: SupabaseClient, row: FeedPostRow): FeedPost {
     kind: row.kind,
     visibility: row.visibility,
     body: row.body ?? '',
+    images: toFeedImages(row.images),
     createdAt: row.created_at,
     editedAt: row.edited_at,
     pinned: row.pinned,
@@ -370,16 +405,51 @@ export function createFeed(client: SupabaseClient) {
     /** One post (the detail page, a push tap). A post she may not read reads like one that is gone. */
     post,
 
-    /** Posts `body` for `visibility`. Idempotent on `clientId`. Resolves to the new post. */
-    async create(clientId: string, visibility: FeedVisibility, body: string): Promise<Loaded<FeedPost>> {
+    /**
+     * Posts for `visibility`: a text (`body`), or — with `images`, already uploaded (`uploadImage`) — a photo post whose
+     * `body` is the caption (may be empty). Idempotent on `clientId`. Resolves to the new post.
+     */
+    async create(clientId: string, visibility: FeedVisibility, body: string, images: FeedImage[] = []): Promise<Loaded<FeedPost>> {
       const { data, error } = await client.rpc('create_post', {
         p_client_id: clientId,
-        p_kind: 'text',
+        p_kind: images.length > 0 ? 'image' : 'text',
         p_visibility: visibility,
         p_body: body,
+        p_images: images.length > 0 ? images.map((i) => ({ path: i.path, width: i.width, height: i.height, kind: i.kind })) : null,
       })
       if (error) return failed(translateFeedError(error.message))
       return post(data as string)
+    },
+
+    /**
+     * Uploads a prepared photo (`preparePhoto`: JPEG or a gallery GIF, ≤ 2 MB) into her folder of `feed-media`;
+     * resolves to its path. The name is a fresh one, so a retry after a failure never meets its own half-written file.
+     */
+    async uploadImage(photo: Blob): Promise<Loaded<string>> {
+      const { data } = await client.auth.getSession()
+      const me = data.session?.user.id
+      if (!me) return failed(translateFeedError('not_signed_in'))
+      const type = photo.type === 'image/gif' || photo.type === 'image/webp' ? photo.type : 'image/jpeg'
+      const ext = type === 'image/gif' ? 'gif' : type === 'image/webp' ? 'webp' : 'jpg'
+      const path = `${me}/${globalThis.crypto.randomUUID()}.${ext}`
+      const { error } = await client.storage
+        .from(FEED_MEDIA_BUCKET)
+        .upload(path, photo, { contentType: type, upsert: false, cacheControl: '3600' })
+      if (error) return failed(/fetch|network|load failed|offline/i.test(error.message) ? translateFeedError(error.message) : FEED_ERRORS.feed_image_upload_failed)
+      return loaded(path)
+    },
+
+    /**
+     * Short-lived URLs for the photos of posts she may read (the bucket is private; the policy asks the post's own
+     * rule per object). A path she may not read is left out.
+     */
+    async mediaUrls(paths: string[]): Promise<Loaded<Record<string, string>>> {
+      if (paths.length === 0) return loaded({})
+      const { data, error } = await client.storage.from(FEED_MEDIA_BUCKET).createSignedUrls(paths, FEED_MEDIA_URL_SECONDS)
+      if (error) return failed(translateFeedError(error.message))
+      const urls: Record<string, string> = {}
+      for (const item of data ?? []) if (item.path && item.signedUrl && !item.error) urls[item.path] = item.signedUrl
+      return loaded(urls)
     },
 
     /** Changes the text of her post. Resolves to when it was edited, null when the text was the same. */

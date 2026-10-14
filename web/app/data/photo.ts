@@ -1,6 +1,6 @@
 /**
- * A photo from her gallery, made ready for the chat on her phone before it is
- * uploaded (owner's decision): at most 1600 px on the long edge, re-encoded as
+ * A photo from her gallery, made ready on her phone before it is uploaded (the chat's
+ * and, since the Feed's photo posts, the Feed's: owner's decision): at most 1600 px on the long edge, re-encoded as
  * JPEG (WebKit encodes no WebP) at the best quality that stays ≤ 2 MB. Drawing
  * it through a canvas and encoding it anew keeps only the pixels, so nothing of
  * the original's EXIF (location, camera, time) survives; but Safari's encoder
@@ -22,7 +22,7 @@ const ACCEPTED = PHOTO_ACCEPT.split(',')
 
 export type PreparedPhoto = { blob: Blob; width: number; height: number; kind: 'image' | 'gif' }
 
-/** Why a picked file cannot be sent; worded by `chat.photoErrors` in the copy module. */
+/** Why a picked file cannot be sent; worded by `chat.photoErrors` / `feed.photoErrors` in the copy modules. */
 export class PhotoError extends Error {
   constructor(readonly reason: 'type' | 'unreadable' | 'too_large') {
     super(reason)

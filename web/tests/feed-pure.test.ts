@@ -10,6 +10,7 @@ import {
   mentionFor,
   reactionTotal,
   replyTargetFor,
+  toFeedImages,
   toFeedComment,
   toFeedPost,
   topReactions,
@@ -71,6 +72,29 @@ describe('the post row', () => {
       myReaction: '🔥',
       reactions: { '🔥': 2 },
     })
+  })
+
+  it('carries the photos of a photo post in order, and none for a text post or a row without them', () => {
+    const images = [
+      { path: 'a1/x.jpg', width: 1200, height: 800, kind: 'image' as const },
+      { path: 'a1/y.gif', width: 400, height: 400, kind: 'gif' as const },
+    ]
+    expect(post({ kind: 'image', body: null, images })).toMatchObject({ kind: 'image', body: '', images })
+    expect(post({}).images).toEqual([])
+    expect(post({ images: null }).images).toEqual([])
+  })
+
+  it('leaves out a photo the database would not send, and reads an unknown kind as a still', () => {
+    expect(
+      toFeedImages([
+        { path: 'a/ok.jpg', width: 10, height: 20, kind: 'image' },
+        { path: 'a/bad.jpg', width: 0, height: 20, kind: 'image' },
+        { path: 'a/odd.jpg', width: 5, height: 5, kind: 'png' as never },
+      ]),
+    ).toEqual([
+      { path: 'a/ok.jpg', width: 10, height: 20, kind: 'image' },
+      { path: 'a/odd.jpg', width: 5, height: 5, kind: 'image' },
+    ])
   })
 
   it('reads a reaction it does not know as none, and a missing body as empty', () => {

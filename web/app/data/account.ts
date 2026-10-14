@@ -142,8 +142,10 @@ export function createAccount(client: SupabaseClient) {
      *    delete storage objects itself; a row deleted in SQL would leave the
      *    file behind): everything in her `avatars/{id}/` folder, and her
      *    pictures in the chats (`my_chat_media()`: her photos and the GIFs
-     *    stored for her in `chat-media`). Her media messages stay for the other
-     *    member as "Foto entfernt" / "GIF entfernt".
+     *    stored for her in `chat-media`), and the photos of her Feed posts
+     *    (`my_feed_media()`, bucket `feed-media`; her posts go with her, so
+     *    their photos would only wait for the sweep). Her media messages stay
+     *    for the other member as "Foto entfernt" / "GIF entfernt".
      * 2. `delete_my_account()`: her auth user and everything that hangs off it.
      *    Her messages stay for the members she wrote to, anonymised.
      * 3. A local sign-out: the session died with the user on the server.
@@ -174,6 +176,14 @@ export function createAccount(client: SupabaseClient) {
       for (let i = 0; i < mediaPaths.length; i += 100) {
         const { error: chatError } = await client.storage.from('chat-media').remove(mediaPaths.slice(i, i + 100))
         if (chatError) return refusedWith(translateAccountError(chatError.message))
+      }
+
+      const { data: feedMedia, error: feedMediaError } = await client.rpc('my_feed_media')
+      if (feedMediaError) return refusedWith(translateAccountError(feedMediaError.message))
+      const feedPaths = (feedMedia as string[] | null) ?? []
+      for (let i = 0; i < feedPaths.length; i += 100) {
+        const { error: feedError } = await client.storage.from('feed-media').remove(feedPaths.slice(i, i + 100))
+        if (feedError) return refusedWith(translateAccountError(feedError.message))
       }
 
       const { error } = await client.rpc('delete_my_account')
