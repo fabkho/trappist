@@ -3,6 +3,9 @@
 //
 //   node supabase/functions/send-auth-email/local.mjs [--resend daily|ok|down] [--brevo ok|down]
 //
+// The stubs also stand in for the project's API: when Resend did not do it alone the function tells the Orga
+// (`mail_trouble_report`), and the script shows that call. Nothing reaches a database.
+//
 // It starts the stubs, starts the function with Deno on port 3107 (PORT=… to change it), posts one
 // correctly signed event (standardwebhooks, the way Supabase Auth signs it), prints the answer and what each
 // stub received, and stops. `--url <function url>` posts to a function you serve yourself
@@ -43,13 +46,21 @@ const ANSWERS = {
   },
 }
 
-/** One local server standing in for both providers: /resend/emails and /brevo/v3/smtp/email. Remembers what it got. */
+/**
+ * One local server standing in for both providers (/resend/emails, /brevo/v3/smtp/email) and for the project's API
+ * (/rest/v1/rpc/mail_trouble_report, where the function tells the Orga). Remembers what it got.
+ */
 export async function startStubs({ resend = 'ok', brevo = 'ok' } = {}) {
   const received = []
   const server = createServer((req, res) => {
     let raw = ''
     req.on('data', (chunk) => (raw += chunk))
     req.on('end', () => {
+      if (req.url.startsWith('/rest/v1/rpc/mail_trouble_report')) {
+        received.push({ provider: 'orga-report', status: 200, headers: req.headers, body: raw ? JSON.parse(raw) : null })
+        res.writeHead(200, { 'content-type': 'application/json' }).end('null')
+        return
+      }
       const provider = req.url.startsWith('/resend') ? 'resend' : 'brevo'
       const [status, body] = ANSWERS[provider][provider === 'resend' ? resend : brevo]
       received.push({ provider, status, headers: req.headers, body: raw ? JSON.parse(raw) : null })
@@ -58,7 +69,7 @@ export async function startStubs({ resend = 'ok', brevo = 'ok' } = {}) {
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   const base = `http://127.0.0.1:${server.address().port}`
-  return { received, urls: { resend: `${base}/resend/emails`, brevo: `${base}/brevo/v3/smtp/email` }, stop: () => server.close() }
+  return { received, urls: { resend: `${base}/resend/emails`, brevo: `${base}/brevo/v3/smtp/email`, api: base }, stop: () => server.close() }
 }
 
 /** The function under Deno on `port` (0: any free one), the providers pointed at the stubs, fake keys. */
@@ -73,6 +84,9 @@ export async function startFunction({ port, urls, secret = FAKE_HOOK_SECRET }) {
       BREVO_API_KEY: 'xkeysib-fake-local-key',
       RESEND_API_URL: urls.resend,
       BREVO_API_URL: urls.brevo,
+      // What the runtime provides: here the stub stands in for the project's API.
+      SUPABASE_URL: urls.api,
+      SUPABASE_SERVICE_ROLE_KEY: 'fake-local-service-role-key',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -88,6 +102,11 @@ export async function startFunction({ port, urls, secret = FAKE_HOOK_SECRET }) {
   }
   child.kill()
   throw new Error(`the function did not start: ${logs.join('\n')}`)
+}
+
+/** Waits (up to `ms`) until `done()` holds: the function tells the Orga after it has answered. */
+export async function until(done, ms = 3000) {
+  for (let waited = 0; !done() && waited < ms; waited += 50) await new Promise((resolve) => setTimeout(resolve, 50))
 }
 
 export async function post(url, event) {
@@ -109,7 +128,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`POST ${served.url}  (resend stub: ${arg('--resend', 'ok')}, brevo stub: ${arg('--brevo', 'ok')})`)
     const answer = await post(served.url, signedEvent())
     console.log(`→ ${answer.status} ${answer.body}`)
+    // The function tells the Orga after its answer, only when Resend did not do it alone.
+    if (arg('--resend', 'ok') !== 'ok') await until(() => stubs.received.some((got) => got.provider === 'orga-report'))
     for (const got of stubs.received) {
+      if (got.provider === 'orga-report') {
+        console.log(`  Orga told (mail_trouble_report): ${JSON.stringify(got.body)}`)
+        continue
+      }
       const mail = got.body
       const html = mail.html ?? mail.htmlContent
       console.log(`  ${got.provider} stub answered ${got.status}; it received: to=${JSON.stringify(mail.to)} subject=${JSON.stringify(mail.subject)} html=${html.length} bytes, code in it ${html.includes('482913')}, no placeholder ${!html.includes('{{')}`)

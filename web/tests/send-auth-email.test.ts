@@ -7,6 +7,9 @@ import {
   isResendDailyCap,
   mailFor,
   PROVIDER_ORDER,
+  reportRequest,
+  reportTrouble,
+  troubleFor,
   resendRequest,
   SENDER,
   type DeliverOptions,
@@ -209,5 +212,68 @@ describe('the event Supabase posts', () => {
     expect(mailFor({ user: {}, email_data: event('magiclink').email_data }, template)).toMatchObject({ error: 'no_address' })
     expect(mailFor(event('magiclink', { token: '' }), template)).toMatchObject({ error: 'no_token' })
     expect(mailFor(event('magiclink', { token: '12 34' }), template)).toMatchObject({ error: 'no_token' })
+  })
+})
+
+describe('telling the Orga', () => {
+  const ACCOUNT = '0b8a7b0c-1111-4222-8333-444455556666'
+
+  it('nothing to tell when Resend sent it', async () => {
+    const { options } = stub({ resend: [{ status: 200 }] })
+    expect(troubleFor(await deliver(MAIL, options), ACCOUNT)).toBeNull()
+  })
+
+  it('a fallback to Brevo is mail_fallback, with each provider’s status and word and the account id, nothing else', async () => {
+    const { options } = stub({ resend: [DAILY], brevo: [{ status: 201 }] })
+    const trouble = troubleFor(await deliver(MAIL, options), ACCOUNT)
+    expect(trouble).toEqual({
+      kind: 'mail_fallback',
+      attempts: [
+        { provider: 'resend', status: 429, reason: 'daily_quota_exceeded' },
+        { provider: 'brevo', status: 201, reason: 'sent' },
+      ],
+      account: ACCOUNT,
+    })
+    expect(JSON.stringify(trouble)).not.toContain(MAIL.to)
+    expect(JSON.stringify(trouble)).not.toContain('482913')
+  })
+
+  it('neither provider sending is mail_failed', async () => {
+    const { options } = stub({ resend: [{ status: 503 }], brevo: [new TypeError('fetch failed')] })
+    expect(troubleFor(await deliver(MAIL, options), ACCOUNT)).toMatchObject({
+      kind: 'mail_failed',
+      attempts: [{ provider: 'resend', status: 503, reason: 'http_503' }, { provider: 'brevo', status: null, reason: 'network' }],
+    })
+  })
+
+  it('an account id that is not a uuid is not passed on', async () => {
+    const { options } = stub({ resend: [DAILY], brevo: [{ status: 201 }] })
+    const result = await deliver(MAIL, options)
+    expect(troubleFor(result, 'nina@example.test')?.account).toBeNull()
+    expect(troubleFor(result, undefined)?.account).toBeNull()
+  })
+
+  it('the call to the database: the service role key, the function’s arguments', async () => {
+    const { options } = stub({ resend: [DAILY], brevo: [{ status: 201 }] })
+    const trouble = troubleFor(await deliver(MAIL, options), ACCOUNT)!
+    const [url, init] = reportRequest(trouble, { url: 'https://abc.supabase.co/', key: 'service-key' })
+    expect(url).toBe('https://abc.supabase.co/rest/v1/rpc/mail_trouble_report')
+    expect(init.headers).toMatchObject({ apikey: 'service-key', Authorization: 'Bearer service-key' })
+    expect(JSON.parse(String(init.body))).toEqual({ p_kind: 'mail_fallback', p_attempts: trouble.attempts, p_account: ACCOUNT })
+  })
+
+  it('reporting never throws and says whether it worked; without a URL or key it does not even try', async () => {
+    const trouble = { kind: 'mail_failed' as const, attempts: [], account: null }
+    const seen: string[] = []
+    const ok = (async (url: string | URL | Request) => (seen.push(String(url)), new Response('null', { status: 200 }))) as typeof fetch
+    const refused = (async () => new Response('{}', { status: 404 })) as typeof fetch
+    const broken = (async () => {
+      throw new TypeError('fetch failed')
+    }) as typeof fetch
+    expect(await reportTrouble(trouble, { url: 'https://x.test', key: 'k', fetch: ok })).toBe(true)
+    expect(await reportTrouble(trouble, { url: 'https://x.test', key: 'k', fetch: refused })).toBe(false)
+    expect(await reportTrouble(trouble, { url: 'https://x.test', key: 'k', fetch: broken })).toBe(false)
+    expect(await reportTrouble(trouble, { url: '', key: 'k', fetch: ok })).toBe(false)
+    expect(seen).toEqual(['https://x.test/rest/v1/rpc/mail_trouble_report'])
   })
 })

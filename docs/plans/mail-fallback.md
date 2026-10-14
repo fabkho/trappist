@@ -1,7 +1,7 @@
 # The sign-in mail through our own hook: Resend first, Brevo when Resend's day is over
 
-Status: **built, switched off.** Nothing is enabled and no mail is sent by this change; the owner turns the hook on by hand
-(§8). Written 2026-10-15.
+Status: **built, switched off** (§9: the Orga is told when mail has trouble). Nothing is enabled and no mail is sent by this change; the owner turns the hook on by hand
+(§8). Written 2026-10-15; §9 added 2026-10-15.
 
 ## 1. Why
 
@@ -93,6 +93,9 @@ and is skipped without Deno. No real provider is ever called.
    authenticate `bookretreats-with-nina.com` (Brevo shows its DKIM/verification records; add them in Cloudflare; **leave the
    apex SPF and `_dmarc` alone**, README "Mail DNS"); add the sender `login@bookretreats-with-nina.com` (the verification mail
    arrives through Email Routing); SMTP & API → API keys → create a v3 key.
+   **Before the hook goes on, the privacy policy has to name Brevo** (`web/app/content/legal/datenschutz.md` names only Resend
+   as the sender of the codes; Brevo is the second one, Sendinblue SAS, France: its data processing agreement is accepted
+   in the account). Not changed here: it is the owner's legal text.
 2. **Resend**: a sending-access key for the function.
 3. `supabase secrets set RESEND_API_KEY=… BREVO_API_KEY=… SEND_EMAIL_HOOK_SECRET='v1,whsec_…' --project-ref mtgmjgogkmjhsdzsuegl`
    (make the hook secret with `openssl rand -base64 32` and prefix `v1,whsec_`, or take the one the dashboard generates; set it
@@ -105,11 +108,41 @@ and is skipped without Deno. No real provider is ever called.
    → Logs) says `sent via resend`. To see the fallback for real, wait for a day Resend refuses (the log says
    `sent via brevo [resend=daily_quota_exceeded …]`).
 
-## 9. Not done, on purpose
+## 9. Telling the Orga
+
+Added on the owner's request (2026-10-14): he wants to hear when mail goes wrong, not find out from a member. The function
+tells the database **after** it has answered Supabase (`EdgeRuntime.waitUntil`: Supabase's 5 s budget never waits for it, and
+the answer never depends on it), whenever Resend did not do it alone:
+
+- **A row** in the Orga's own log, `admin_log` (the Protokoll, spec 4.6), through `mail_trouble_report(kind, attempts, account)`:
+  `mail_fallback` (Brevo took over) or `mail_failed` (neither sent). No actor (the Protokoll names the line „Anmelde-Mail“),
+  target = the recipient's **account id** when the event named one (no name, no address), `detail.attempts` = for each provider
+  its name, HTTP status and word (`resend 429 daily_quota_exceeded`, `brevo 401 unauthorized`). **Never the code, never the
+  address**: the database keeps only a known provider, a three-digit status and a lowercase word, so whatever else the function
+  hands over is dropped. Every fallback is a line; callable by the service role only (`revoke … grant … to service_role`).
+- **A push** to every admin (not banned, with a device, switch on), through the existing queue (`push_enqueue`, so
+  `push_wanted` asks again when it is sent): kinds `orga_mail_cap` („Anmelde-Mail: Resend-Limit erreicht, Brevo hat
+  übernommen“, Resend's first answer was `daily_quota_exceeded`), `orga_mail_fallback` („… Resend hat nicht gesendet, Brevo hat
+  übernommen“, any other Resend failure: saying "limit" then would be false) and `orga_mail_failed` („Anmelde-Mail konnte
+  nicht gesendet werden“). **At most one push per kind and hour**, for all admins together: the report looks for a `push_events`
+  row of that kind younger than an hour (under an advisory lock, so two reports at once take turns). A tap opens the Protokoll.
+- **A switch** in Einstellungen for admins (a group „Orga“: „Probleme mit der Anmelde-Mail“, `notification_prefs.orga_mail`,
+  on by default, in her export); a member never sees it, and `push_wanted` ignores it for anybody who is not an admin.
+- **Seen in the Orga:** the Protokoll lines (with the providers' answers in mono under the sentence) and, on a day with
+  trouble, a row „Mail: Fallback heute 3×“ on the Orga's home (`admin_mail_status()`, since midnight Berlin time) → Protokoll.
+  On a quiet day nothing is shown: the home does not claim "all well" for a hook that may be off.
+
+Tests: `supabase/tests/mail_trouble_test.sql` (the row, what it keeps and drops, who is pushed, the throttle, the switch, the
+status), `web/tests/send-auth-email*.test.ts` (when the function reports and what it sends, with a stub of the project's API),
+`push-payload.test.ts` (the copy). **The hook stays switched off**; none of this does anything until it is on. The migration
+(`20270329120000_mail_trouble.sql`) is applied by the release like any other and is harmless with the hook off.
+
+## 10. Not done, on purpose
 
 No queue, no retries with backoff (Supabase's budget is 5 s; a retry would only delay the fallback), no third provider, no
 per-member quota, no counting of today's sends (Resend tells us when it is over, which is cheaper than being right about the
-count), no dedicated app sentence for a failed send, no mail for the other action types. The hourly `email_sent` limit
+count), no dedicated app sentence for a failed send, no mail for the other action types, no e-mail to the Orga about
+e-mail trouble (a push and a Protokoll line; mail is what is broken), no push when a day merely *ends* near the cap. The hourly `email_sent` limit
 (`[auth.rate_limit]`, 100) is untouched; Supabase documents it for SMTP, so whether Auth still counts it with the hook on is
 **not verified** (it is a limit, not a failure mode). Resend's quota counts *received* mails too (§1); Email Routing is
 Cloudflare's, so none arrive there.

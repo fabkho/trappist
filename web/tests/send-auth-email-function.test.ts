@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error plain ESM helpers (a script as well), no types
-import { post, signedEvent, startFunction, startStubs } from '../../supabase/functions/send-auth-email/local.mjs'
+import { post, signedEvent, startFunction, startStubs, until } from '../../supabase/functions/send-auth-email/local.mjs'
 
 // The Send Email Hook function itself (supabase/functions/send-auth-email/index.ts), started with Deno on a
 // private port against stubs of Resend and Brevo and fake secrets: the signature check, the mail it renders
@@ -21,7 +21,10 @@ async function run(modes: { resend: string; brevo: string }, send: (url: string)
   const stubs: Stubs = await startStubs(modes)
   const served: Served = await startFunction({ port: 0, urls: stubs.urls })
   try {
-    return { answer: await send(served.url), received: stubs.received }
+    const answer = await send(served.url)
+    // The Orga is told after the answer; give it a moment (or the quiet that means it is not).
+    await until(() => stubs.received.some((r: { provider: string }) => r.provider === 'orga-report'), modes.resend === 'ok' ? 400 : 3000)
+    return { answer, received: stubs.received }
   } finally {
     served.stop()
     stubs.stop()
@@ -32,7 +35,16 @@ describe.skipIf(!hasDeno)('the function, against stubs of Resend and Brevo', () 
   it('Resend’s daily cap: the mail goes to Brevo, with the code in it, and Supabase gets an empty 200', async () => {
     const { answer, received } = await run({ resend: 'daily', brevo: 'ok' }, (url) => post(url, signedEvent()))
     expect(answer).toEqual({ status: 200, body: '{}' })
-    expect(received.map((r: { provider: string }) => r.provider)).toEqual(['resend', 'brevo'])
+    expect(received.map((r: { provider: string }) => r.provider)).toEqual(['resend', 'brevo', 'orga-report'])
+    expect(received[2].headers.authorization).toBe('Bearer fake-local-service-role-key')
+    expect(received[2].body).toMatchObject({
+      p_kind: 'mail_fallback',
+      p_attempts: [
+        { provider: 'resend', status: 429, reason: 'daily_quota_exceeded' },
+        { provider: 'brevo', status: 201, reason: 'sent' },
+      ],
+    })
+    expect(JSON.stringify(received[2].body)).not.toMatch(/nina@example|482913/)
     expect(received[1].headers['api-key']).toBe('xkeysib-fake-local-key')
     expect(received[1].body).toMatchObject({ to: [{ email: 'nina@example.test' }], subject: 'Dein Anmelde-Code für Bookretreats' })
     expect(received[1].body.htmlContent).toContain('482913')
@@ -43,11 +55,13 @@ describe.skipIf(!hasDeno)('the function, against stubs of Resend and Brevo', () 
     const { answer, received } = await run({ resend: 'ok', brevo: 'ok' }, (url) => post(url, signedEvent()))
     expect(answer.status).toBe(200)
     expect(received.map((r: { provider: string }) => r.provider)).toEqual(['resend'])
+    // …and nobody is told: that is the normal day.
     expect(received[0].headers.authorization).toBe('Bearer re_fake_local_key')
   })
 
-  it('both refusing: a 502 with Supabase’s error body', async () => {
-    const { answer } = await run({ resend: 'daily', brevo: 'down' }, (url) => post(url, signedEvent()))
+  it('both refusing: a 502 with Supabase’s error body, and the Orga is told it failed', async () => {
+    const { answer, received } = await run({ resend: 'daily', brevo: 'down' }, (url) => post(url, signedEvent()))
+    expect(received.find((r: { provider: string }) => r.provider === 'orga-report')?.body).toMatchObject({ p_kind: 'mail_failed' })
     expect(answer.status).toBe(502)
     expect(JSON.parse(answer.body)).toEqual({
       error: { http_code: 502, message: 'The sign-in mail could not be sent (resend: daily_quota_exceeded; brevo: unauthorized).' },

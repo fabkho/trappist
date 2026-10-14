@@ -1281,6 +1281,9 @@ Benachrichtigungen:
   „Kommentare zu deinen Beiträgen“ (`feedComments`, on), „Antworten auf deine Kommentare“ (`feedReplies`, on), „Reaktionen auf deine Beiträge“ (`feedReactions`, **off**), „Umfrage
   beendet“ (`feedPollEnded`, on; fires with F4), „Ankündigungen der Orga“ (`feedPinned`, on), „Neue Beiträge von Freunden“ (`feedFriendPosts`, **off**). Same behaviour as the three
   above; under them „Die Schalter gelten für alle Geräte, auf denen du Benachrichtigungen bekommst. Nie mit dem Text, nur wer und was.“ (`settings.feedPrefsNote`).
+- **Orga** (admins only, never shown to a member; a group of its own, `settings.orgaPrefs`, mono eyebrow „Orga“): one more switch, `settings.pref.orgaMail`, „Probleme mit der Anmelde-Mail“
+  (`orgaMail`, **on**), under it „Du bekommst eine Nachricht, wenn die Anmelde-Mail Probleme hat: Resend-Limit erreicht und Brevo übernimmt, oder sie kommt gar nicht an. Höchstens eine pro Art und Stunde.“
+  (`settings.orgaPrefsNote`). Same behaviour as the others.
 - under the card, quiet (`caption`, `inkFaint`): "Die Schalter gelten für alle Geräte, auf denen du Benachrichtigungen
   eingeschaltet hast." Without a VAPID key in the app (`NUXT_PUBLIC_VAPID_PUBLIC_KEY` empty) the device row below is
   not shown and the line stays "Push-Benachrichtigungen kommen mit dem nächsten Update. Was du hier einstellst, gilt dann
@@ -1493,6 +1496,12 @@ Feed (F2; the tap opens the post, `/feed/<post id>`; the database writes the eve
 | feed_pinned | every member who may read the post (not the one who pinned) | on | "Neue Ankündigung" | "<Vorname> hat etwas angepinnt." | `pinned` |
 | feed_friend_post | the author's friends, for a friends-only and an all post | **off** | "Neuer Beitrag" | "<Vorname> hat etwas gepostet." | `friend-post` |
 | feed_poll_ended | the poll's author and the voters (F4) | on | "Umfrage beendet" | (F4) | `poll:<post>` |
+Orga (admins only; no actor; the tap opens the Protokoll, `/orga/protokoll`; `orga_mail` switch, **on**; at most one push per kind and hour, whoever asks first; docs/plans/mail-fallback.md):
+| Kind | When | Title | Body | Tag (replaces) |
+|---|---|---|---|---|
+| orga_mail_cap | the sign-in mail went through Brevo because Resend answered `daily_quota_exceeded` | "Orga" | "Anmelde-Mail: Resend-Limit erreicht, Brevo hat übernommen" | `orga_mail_cap` |
+| orga_mail_fallback | … because Resend failed for another reason | "Orga" | "Anmelde-Mail: Resend hat nicht gesendet, Brevo hat übernommen" | `orga_mail_fallback` |
+| orga_mail_failed | neither provider could send it | "Orga" | "Anmelde-Mail konnte nicht gesendet werden" | `orga_mail_failed` |
 A name the database no longer has reads "Ein Mitglied". Icon: the app icon; badge (Android's status bar): the
 app's mark in white on transparent (`public/badge-96.png`). Anything unreadable still shows
 "Bookretreats" / "Es gibt Neues für dich." (`/inbox`): Safari drops a web app that receives a push without showing one.
@@ -1639,7 +1648,8 @@ Head (layout C, a Libellus tab like Friends): the mono date eyebrow ("Samstag ·
   `/orga/wochenenden`; none: a row "Gerade ist kein Wochenende geplant."
 - Sicherheit: a group with Meldungen (the `accentSoft` count pill while one is open, else "neueste <when>" or
   "nichts offen") → `/orga/meldungen` and Protokoll ("Zuletzt: Nina, heute, 15:42" or "Noch nichts eingetragen", in
-  mono) → `/orga/protokoll`
+  mono) → `/orga/protokoll`; **only on a day the sign-in mail had trouble** a row above the Protokoll, mail icon, "Mail" and
+  in mono „Fallback heute 3×“ / „heute 1× nicht gesendet“ / both with " · " (`orga.rowMail`, `admin_mail_status`: since midnight Berlin time) → `/orga/protokoll`
 - Einladungen: a group with Codes "<n> aktiv" (not revoked, not expired, not used up) → `/orga/einladungen`
 - Profile: a group with "Genres, Drinks & Hobbys" (the stack mark) → `/orga/auswahl` (`orga.rowOptions`)
 "Gratulieren" (host only) → the conversation she already has with that member, else `chat.hostOpen(memberId)` opens one
@@ -1824,7 +1834,7 @@ Code … widerrufen · `member_banned` hat … gesperrt (with "· Grund: …", i
 „<Wochenende>“ entfernt (the weekend's title as it was, from the line's detail) · `option_added` hat „…“ zu den
 Genres (Drinks, Hobbys) hinzugefügt · `option_renamed` hat „<alt>“ in „<neu>“ umbenannt · `options_reordered` hat die
 Genres neu geordnet (one line while she keeps ordering the same list) · `option_retired` hat „…“ aus den Genres
-entfernt · `option_restored` hat „…“ wieder in den Genres aufgenommen. · Feed: `post_pinned` hat einen Beitrag von … angepinnt · `post_unpinned` … gelöst · `post_hidden` … ausgeblendet · `post_unhidden` … wieder eingeblendet · `post_deleted` … gelöscht · `comment_hidden` hat einen Kommentar von … ausgeblendet · `comment_unhidden` … wieder eingeblendet · `comment_deleted` … gelöscht (each with the post's or comment's first words as they were, from the detail's `excerpt`). The target as it was named then; gone:
+entfernt · `option_restored` hat „…“ wieder in den Genres aufgenommen. · Feed: `post_pinned` hat einen Beitrag von … angepinnt · `post_unpinned` … gelöst · `post_hidden` … ausgeblendet · `post_unhidden` … wieder eingeblendet · `post_deleted` … gelöscht · `comment_hidden` hat einen Kommentar von … ausgeblendet · `comment_unhidden` … wieder eingeblendet · `comment_deleted` … gelöscht (each with the post's or comment's first words as they were, from the detail's `excerpt`). · Anmelde-Mail (no actor: the bold name is „Anmelde-Mail“, written by the mail hook, docs/plans/mail-fallback.md): `mail_fallback` „Anmelde-Mail ging über Brevo raus: Resend-Limit erreicht“ (or „… Resend hat nicht gesendet“) and `mail_failed` „Anmelde-Mail konnte nicht gesendet werden: weder Resend noch Brevo“, each with a mono `inkFaint` line under it: what each provider answered, name, status, word ("Resend 429 daily_quota_exceeded · Brevo 201 sent"); never the code or the address, no link. Every fallback is a line. The target as it was named then; gone:
 "ein gelöschtes Mitglied". A ban or unban line, a hide or show line and a weekend line → the member, a resolved report →
 the report, a Profil-Auswahl line → `/orga/auswahl?liste=<kind>` (the whole line is the link). 50 lines a page; "Ältere laden" (secondary pill) while a full page came back
 (the page before the oldest line). Under it: "Hier steht, was die Orga tut. Was Mitglieder einander schreiben, steht nie

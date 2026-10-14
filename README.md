@@ -169,7 +169,8 @@ node supabase/functions/send-auth-email/local.mjs --resend daily --brevo down   
 ```
 
 It starts stubs of Resend and Brevo, the function on port 3107 (`PORT=…`) with fake secrets, posts one correctly signed
-event and prints the answer and what each stub received. `--resend ok|daily|down`, `--brevo ok|down`. To use
+event and prints the answer and what each stub received, including the call that tells the Orga
+(`mail_trouble_report`; the stubs stand in for the project's API too). `--resend ok|daily|down`, `--brevo ok|down`. To use
 `supabase functions serve --env-file <file>` instead, put `node …/local.mjs --print-env` (a made-up hook secret) and
 `RESEND_API_KEY`/`BREVO_API_KEY` (any text) in the file, `RESEND_API_URL`/`BREVO_API_URL` pointing at stubs the
 function's container can reach, and pass `--url` to the script. `pnpm test` runs `tests/send-auth-email.test.ts` (the
@@ -500,7 +501,8 @@ a Brevo footer in the mail). Both refusing answers `502`, so the app shows its �
 leaving a member waiting. Nothing changes for a member (`docs/parity.md`). In this order:
 
 1. Brevo: account, authenticate the domain (its DKIM/verification records in Cloudflare; leave the apex SPF and `_dmarc` as
-   they are, see Mail DNS below), add the sender `login@bookretreats-with-nina.com`, create an **API v3** key.
+   they are, see Mail DNS below), add the sender `login@bookretreats-with-nina.com`, create an **API v3** key. The privacy
+   policy (`web/app/content/legal/datenschutz.md`) names only Resend as the sender of the codes: name Brevo there before the hook goes on.
 2. Secrets on the function: `supabase secrets set RESEND_API_KEY=… BREVO_API_KEY=… SEND_EMAIL_HOOK_SECRET='v1,whsec_…' --project-ref mtgmjgogkmjhsdzsuegl`
    (`SEND_EMAIL_HOOK_SECRET`: `openssl rand -base64 32`, prefixed `v1,whsec_`, or the one the dashboard generates; before step 4).
 3. The function goes out with the release like every function (`verify_jwt = false`, `supabase/config.toml`); by hand
@@ -511,6 +513,14 @@ leaving a member waiting. Nothing changes for a member (`docs/parity.md`). In th
    `SEND_EMAIL_HOOK_SECRET=… supabase config push --workdir deploy --project-ref mtgmjgogkmjhsdzsuegl`.
 5. Sign in once with a real address; Dashboard → Edge Functions → `send-auth-email` → Logs says `sent via resend` (or
    `sent via brevo [resend=daily_quota_exceeded …]` on a day Resend refuses).
+
+**The Orga is told when mail has trouble** (plan §9; nothing happens while the hook is off). Whenever Resend did not send
+alone, the function tells the database afterwards (`mail_trouble_report`, service role, through the `SUPABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY` the runtime provides: no new secret): a Protokoll line `mail_fallback` / `mail_failed`
+(no actor, the recipient's account id, each provider's name, status and word, never the code or the address), and a
+Web Push to the admins („Anmelde-Mail: Resend-Limit erreicht, Brevo hat übernommen“ / „Anmelde-Mail konnte nicht gesendet
+werden“), at most one per kind and hour, on by default, a switch under Einstellungen → Orga. The Orga's home shows
+„Mail: Fallback heute 3×“ on a day with trouble. It needs the push setup of "Production: enabling push".
 
 **Rollback, one step, no deploy:** switch the hook **off** (Dashboard → Authentication → Hooks → Send Email). Supabase's own
 SMTP path through Resend (still in `deploy/supabase/config.toml`) is back at once. Only the sign-in mail is handled: with

@@ -130,6 +130,66 @@ export function answerFor(result: Delivery): { status: number; body: unknown } {
   }
 }
 
+// ------------------------------------------------------------- telling the Orga
+
+/**
+ * What the database is told so the Orga hears of it (`mail_trouble_report`, docs/plans/mail-fallback.md, "Telling the
+ * Orga"): a Protokoll line and a push to the admins. Only when Resend did not do it alone.
+ */
+export type Trouble = {
+  /** `mail_fallback`: Brevo took over. `mail_failed`: neither sent. */
+  kind: 'mail_fallback' | 'mail_failed'
+  /** Provider, status and word of each attempt: nothing else (no address, no code). */
+  attempts: { provider: ProviderName; status: number | null; reason: string }[]
+  /** The recipient's account id when the event named one: the one thing about her that is kept. */
+  account: string | null
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Null when the first provider sent it: that is the normal case and says nothing to anybody. */
+export function troubleFor(result: Delivery, account: unknown): Trouble | null {
+  if (result.ok && result.provider === PROVIDER_ORDER[0]) return null
+  return {
+    kind: result.ok ? 'mail_fallback' : 'mail_failed',
+    attempts: result.attempts.map(({ provider, status, reason }) => ({ provider, status, reason })),
+    account: typeof account === 'string' && UUID.test(account) ? account : null,
+  }
+}
+
+export type ReportOptions = {
+  /** The project's API (`SUPABASE_URL`), without a trailing slash. */
+  url: string
+  /** The service role key: the only key that may call the function. */
+  key: string
+  fetch: typeof fetch
+  timeoutMs?: number
+}
+
+/** The database function as PostgREST takes it. */
+export function reportRequest(trouble: Trouble, options: Pick<ReportOptions, 'url' | 'key'>): [string, RequestInit] {
+  return [
+    `${options.url.replace(/\/+$/, '')}/rest/v1/rpc/mail_trouble_report`,
+    {
+      method: 'POST',
+      headers: { apikey: options.key, Authorization: `Bearer ${options.key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_kind: trouble.kind, p_attempts: trouble.attempts, p_account: trouble.account }),
+    },
+  ]
+}
+
+/** Tells the database. Best effort: the answer to Supabase never waits for it and never depends on it. Never throws. */
+export async function reportTrouble(trouble: Trouble, options: ReportOptions): Promise<boolean> {
+  if (!options.url || !options.key) return false
+  try {
+    const [url, init] = reportRequest(trouble, options)
+    const res = await options.fetch(url, { ...init, signal: AbortSignal.timeout(options.timeoutMs ?? 3000) })
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
 // ------------------------------------------------------------- the event
 
 /** The two kinds of mail the app's sign-in asks for: the code for a returning member, and for a signup (README, "Auth and database settings"). */

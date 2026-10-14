@@ -334,8 +334,33 @@ export const LOG_ACTIONS = [
   'comment_hidden',
   'comment_unhidden',
   'comment_deleted',
+  'mail_fallback',
+  'mail_failed',
 ] as const
 export type LogAction = (typeof LOG_ACTIONS)[number]
+
+/**
+ * The two lines nobody wrote: the sign-in mail hook (supabase/functions/send-auth-email) tells the database when Brevo took
+ * over (`mail_fallback`) or neither provider could send (`mail_failed`). No actor; the target is the recipient's account id
+ * when known; `detail.attempts` is each provider's name, HTTP status and word, never the code or the address.
+ */
+export const MAIL_LOG_ACTIONS: readonly LogAction[] = ['mail_fallback', 'mail_failed']
+
+/** One provider's answer in a mail line's detail. */
+export type MailAttempt = { provider: 'resend' | 'brevo'; status: number | null; reason: string }
+
+/** The attempts of a mail line, as written; anything else in the detail is ignored. */
+export function mailAttempts(detail: Record<string, unknown>): MailAttempt[] {
+  const raw = Array.isArray(detail.attempts) ? detail.attempts : []
+  return raw.flatMap((a): MailAttempt[] => {
+    const x = a as Partial<MailAttempt> | null
+    if (!x || (x.provider !== 'resend' && x.provider !== 'brevo') || typeof x.reason !== 'string') return []
+    return [{ provider: x.provider, status: typeof x.status === 'number' ? x.status : null, reason: x.reason }]
+  })
+}
+
+/** Today's trouble with the sign-in mail, for the Orga's home (`admin_mail_status`). */
+export type MailStatus = { fallbackToday: number; failedToday: number }
 
 /** One Protokoll line: who, what, about which (as it was then), when. */
 export type LogEntry = {
@@ -1085,6 +1110,13 @@ export function createAdmin(client: SupabaseClient) {
     },
 
     // ----------------------------------------------------------- Protokoll
+
+    /** How often the sign-in mail has had trouble since midnight (Berlin): Brevo took over, nobody could send. */
+    async mailStatus(): Promise<Loaded<MailStatus>> {
+      const result = await call<{ fallback_today: number; failed_today: number }>('admin_mail_status')
+      if (result.error !== null) return result
+      return loaded({ fallbackToday: result.data.fallback_today, failedToday: result.data.failed_today })
+    },
 
     /** The Protokoll, newest first: `limit` lines (default 50) older than `before` (ISO). */
     async logEntries(
