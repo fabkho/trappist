@@ -1060,6 +1060,8 @@ Comments (F2, for every post kind, polls included; `components/feed/FeedCommentI
   is „Antwort an <Vorname> ×“ or „Kommentar bearbeiten ×“; a ✕ takes back the offered mention. Sending waits for the database (the text stays and `feed.commentError` says why when
   refused: „Dein Kommentar darf höchstens 1000 Zeichen lang sein.“ …), then the thread is read again; her new top-level comment is scrolled to. A post the Orga hid takes no comment
   („Unter diesem Beitrag kannst du nicht mehr kommentieren.“ `feed.commentsClosed`). Dragging the page closes the keyboard, as in the chat.
+  The bar stands on the keyboard above its accessory pill for every post, also one opened from far down the Feed (r10: the pin held the
+  Feed list's scroll and dragged the window there once the keyboard was up; `pinHold`, utils/keyboard.ts).
 - Comment menu (`UiSheet` `feed.commentMenuSheet`, „Kommentar von <Vorname>“): her own: Bearbeiten (`feed.commentEdit`, into the bar), Löschen (`feed.commentDelete` → `UiConfirm`
   `feed.commentDeleteConfirm`: „Antworten darunter bleiben stehen, mit „Kommentar gelöscht“ an seiner Stelle.“); on a comment under her post: Löschen; anybody's: „Kommentar melden“
   (`feed.commentReport` → the report sheet titled „Kommentar melden“) and „<Vorname> blockieren“ (`feed.commentBlock`; her comments leave at once); the Orga's group: Ausblenden
