@@ -2,6 +2,7 @@
 import { feed as copy } from '~/copy/feed'
 import type { FeedPost } from '~/data/feed'
 import type { ReactionEmoji } from '~/data/reactions'
+import { isCutOff, previewBody } from './body'
 import { postTime } from './time'
 
 // One post as a card (docs/plans/feed.md, variant A, the owner's choice; mock a1): `surface-raised`, `rounded-lg`,
@@ -10,8 +11,9 @@ import { postTime } from './time'
 // the accent wash) and a heart that opens the reaction capsule. The „⋯“ is the menu. Libellus has no post card: this
 // one is built from its parts (the raised card of Home's reading card, UiIcon, the serif).
 //
-// A post the Orga hid is greyed for its author with the sentence why, and offers the menu only (delete). In the
-// list the text is cut after a few lines (the post opens on a tap); on the post's own page it is whole.
+// A post the Orga hid is greyed for its author with the sentence why, and offers the menu only (delete). In the list the
+// text is cut at ten lines and ends on „… mehr“ (r10-feed-more): the cue shows all of it in place, while a tap on
+// the text itself still opens the post; on the post's own page it is whole.
 const props = withDefaults(defineProps<{ post: FeedPost; reacting?: boolean; whole?: boolean }>(), {
   reacting: false,
   whole: false,
@@ -28,6 +30,37 @@ const emit = defineEmits<{
 
 const time = computed(() => postTime(props.post.createdAt))
 const names = copy.card
+const preview = computed(() => previewBody(props.post.body))
+
+// The cut body and its cue (r10-feed-more): the preview is one paragraph, the whole text keeps its paragraphs.
+// `cut` is measured from the box — only a body that really overflows gets a cue — and, once measured, it stays,
+// so the expanded text keeps the way back. A tap on the cue toggles in place.
+const open = ref(false)
+const cut = ref(false)
+const bodyEl = ref<HTMLElement | null>(null)
+
+function measure() {
+  const el = bodyEl.value
+  if (el != null && !open.value) cut.value = isCutOff(el.scrollHeight, el.clientHeight)
+}
+
+function toggle() {
+  open.value = !open.value
+  void nextTick(measure)
+}
+
+// Measured again whenever the text's own box changes (the list opens a card's room over `standard`, the viewport
+// turns, the serif lands): at the first paint the card may not have its height yet — `MemberSheet`'s idiom.
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  observer = new ResizeObserver(measure)
+  if (bodyEl.value) observer.observe(bodyEl.value)
+  measure()
+  // The serif lands after the first paint and wraps differently: measure again once it is there.
+  void document.fonts?.ready.then(measure)
+})
+onBeforeUnmount(() => observer?.disconnect())
+watch(preview, () => void nextTick(measure))
 </script>
 
 <template>
@@ -81,16 +114,38 @@ const names = copy.card
     <p v-if="whole" class="mt-sm font-serif text-callout break-words whitespace-pre-line text-ink" data-testid="feed.body">
       {{ post.body }}
     </p>
-    <button
-      v-else
-      type="button"
-      class="mt-sm block w-full text-left"
-      :aria-label="copy.card.open(post.authorName)"
-      data-testid="feed.open"
-      @click="emit('open')"
-    >
-      <span class="line-clamp-10 block font-serif text-callout break-words whitespace-pre-line text-ink" data-testid="feed.body">{{ post.body }}</span>
-    </button>
+    <div v-else class="relative mt-sm">
+      <button
+        type="button"
+        class="block w-full text-left"
+        :aria-label="copy.card.open(post.authorName)"
+        data-testid="feed.open"
+        @click="emit('open')"
+      >
+        <!-- The preview is one paragraph, so a paragraph break never leaves the cue alone on a line. -->
+        <span
+          ref="bodyEl"
+          class="font-serif text-callout break-words text-ink"
+          :class="open ? 'block whitespace-pre-line' : 'line-clamp-10'"
+          data-testid="feed.body"
+          >{{ open ? post.body : preview }}</span
+        >
+      </button>
+      <!-- Her way in: „… mehr“ at the end of the cut text's last line, and the way back once it is whole. The cue
+           is a sibling of the text (a button in a button is no button), so a tap on the words still opens the post. -->
+      <button
+        v-if="cut"
+        type="button"
+        class="whitespace-nowrap text-left text-caption text-ink-faint"
+        :class="open ? 'mt-xs block' : 'more-cue absolute right-0 bottom-0 pl-xl'"
+        :aria-expanded="open"
+        :aria-label="open ? copy.card.lessLabel(post.authorName) : copy.card.moreLabel(post.authorName)"
+        data-testid="feed.more"
+        @click="toggle"
+      >
+        <span v-if="!open" aria-hidden="true">… </span>{{ open ? copy.card.less : copy.card.more }}
+      </button>
+    </div>
 
     <FeedReactionRow
       v-if="!post.hidden"
@@ -104,3 +159,22 @@ const names = copy.card
     />
   </article>
 </template>
+
+<style scoped>
+/* The cue sits on the last line of the cut text; the card's own surface fades in behind it from the left, so the
+   words under it run out instead of stopping at a hard edge (the veil pattern of `friends/[id].vue`'s floor: a
+   scrim, not one of the lit gradients the design forbids). Its line box is the body's, so the small word sits on
+   the same baseline as the words it closes. */
+.more-cue {
+  background: linear-gradient(to right, transparent, var(--color-surface-raised) var(--spacing-xl));
+  line-height: var(--text-callout--line-height);
+}
+
+/* It reads as an inline word but is tapped like a button: the cue reaches a thumb up and to the left, never down
+   onto the reactions under it. */
+.more-cue::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--spacing-sm) * -1) 0 0 calc(var(--spacing-sm) * -1);
+}
+</style>

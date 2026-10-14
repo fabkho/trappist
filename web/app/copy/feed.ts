@@ -49,6 +49,11 @@ export const feed = {
     reactionsLabel: (parts: string) => `Reaktionen: ${parts}`,
     open: (name: string) => `Beitrag von ${name} öffnen`,
     face: (name: string) => `${name}, Profil öffnen`,
+    /** The cue at the end of a cut body: „… mehr“ on its last line, and the way back (r10-feed-more). */
+    more: 'mehr',
+    less: 'weniger',
+    moreLabel: (name: string) => `Beitrag von ${name}: mehr lesen`,
+    lessLabel: (name: string) => `Beitrag von ${name}: weniger anzeigen`,
     hidden: 'Von der Orga ausgeblendet. Nur du siehst diesen Beitrag noch, du kannst ihn löschen.',
     mine: 'Du',
   },

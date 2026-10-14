@@ -954,7 +954,10 @@ Card (`feed.post`, `data-post-id`, `data-visibility`, `data-hidden`): her face (
 serif italic (`feed.author`), mono line `feed.meta`: „vor 3 Std“ (gerade eben · vor n Min · vor n Std · gestern · vor n Tagen ·
 then „12.03.“) · globe/people + „Alle“/„Nur Freunde“ (`feed.visibility`) · „bearbeitet“ (`feed.edited`); the „⋯“ `feed.menu`;
 the text in the serif (`feed.body`, ten lines in the list, whole on the post's page; the body is a button → `/feed/<id>`,
-`feed.open`); reactions chip (`feed.reactions`, the top three emoji and `feed.reactionCount`, hers in `accentSoft` → the sheet
+`feed.open`; a body that does not fit ends on its last line with „… mehr“ (`feed.more`, the card's own surface fading in
+behind it, `inkFaint`) — a button with `aria-expanded` that shows all of it, paragraphs and all, in place and then reads
+„weniger“; the preview is one paragraph, so no break ever leaves the cue alone on a line, and a body that fits has no cue);
+reactions chip (`feed.reactions`, the top three emoji and `feed.reactionCount`, hers in `accentSoft` → the sheet
 „Reaktionen“, `feed.reactorsSheet`, `feed.reactors`, `feed.reactor`); the heart `feed.react` (or her emoji, `feed.mine`) opens the
 capsule (`ReactionBar testid="feed"`: `feed.reactionBar`, `feed.reactionPick` with `data-emoji`; one at a time; closes on pick,
 Escape or a tap outside). A hidden post (Orga) for its author: greyed, „Von der Orga ausgeblendet. Nur du siehst diesen Beitrag

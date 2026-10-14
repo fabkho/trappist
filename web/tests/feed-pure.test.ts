@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { isCutOff, previewBody } from '@/components/feed/body'
 import { announcementParts, postTime } from '@/components/feed/time'
 import { REACTIONS as CHAT_REACTIONS } from '@/data/chat'
 import {
@@ -124,6 +125,23 @@ describe('the pinned card’s headline', () => {
     expect(announcementParts('Kurz und gut')).toEqual({ headline: 'Kurz und gut', rest: '' })
     const long = 'x'.repeat(200)
     expect(announcementParts(long)).toEqual({ headline: null, rest: long })
+  })
+})
+
+describe('the cut body', () => {
+  it('reads as one paragraph in the preview, whatever she wrote', () => {
+    expect(previewBody('Ein Absatz.\n\nDer zweite.')).toBe('Ein Absatz. Der zweite.')
+    expect(previewBody('Zeile eins\nZeile zwei')).toBe('Zeile eins Zeile zwei')
+    expect(previewBody('Erst das.\n\n\n   Und dann das.  ')).toBe('Erst das. Und dann das.')
+    expect(previewBody('Kein Bruch')).toBe('Kein Bruch')
+    expect(previewBody('')).toBe('')
+  })
+
+  it('is cut only when the box really overflows, with the browsers’ one-pixel slack', () => {
+    expect(isCutOff(1814, 224)).toBe(true)
+    expect(isCutOff(224, 224)).toBe(false)
+    expect(isCutOff(225, 224)).toBe(false)
+    expect(isCutOff(226, 224)).toBe(true)
   })
 })
 
