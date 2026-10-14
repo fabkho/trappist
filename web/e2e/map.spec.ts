@@ -208,11 +208,16 @@ test('Karte: faces, one weekend kept across tabs, a request from a sheet, a shee
   await page.getByTestId('member.withdrawConfirm').click()
   await expect(actions).toHaveAttribute('data-state', 'none')
   await expect(page.getByTestId('member.connect')).toBeVisible()
-  const [{ n }] = await sql<{ n: string }>(
-    `select count(*) as n from public.connections where requester_id = $1 and addressee_id = $2 and status = 'pending'`,
-    [seedId(1), LENA.id],
-  )
-  expect(Number(n)).toBe(0)
+  // The screen did not wait for the database; the database follows.
+  await expect
+    .poll(async () => {
+      const [{ n }] = await sql<{ n: string }>(
+        `select count(*) as n from public.connections where requester_id = $1 and addressee_id = $2 and status = 'pending'`,
+        [seedId(1), LENA.id],
+      )
+      return Number(n)
+    })
+    .toBe(0)
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('member.sheet')).toHaveCount(0)
 
