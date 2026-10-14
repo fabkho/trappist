@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { createAdmin } from '../app/data/admin'
 import { ACCOUNT_BANNED, createAuth } from '../app/data/auth'
 import { createChat, newClientId } from '../app/data/chat'
@@ -7,31 +7,26 @@ import { createMembers } from '../app/data/members'
 import { createSafety } from '../app/data/safety'
 import { connectMembers } from '../tests/support/conversation'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
-import { emailCooldown, mailCount, newClient, readMailedCode, sleep, sql, TEST_OPTION_PREFIX } from '../tests/support/stack'
+import { emailCooldown, mailCount, newClient, readMailedCode, sleep, sql } from '../tests/support/stack'
 import { signInWithSession } from './support/session'
 
 /**
- * The Orga tab's core (spec 4.6; #23 entry, #25, #26): the 4th tab and its
- * guard, the Übersicht, Mitglieder, the ban, Meldungen and the Protokoll, as the
- * seeded organizers use it: Nina (`nina@trappist.local`, admin and host) and
- * the owner's admin account without a profile (`orga@trappist.local`). Both
- * sign in once for the whole file, by mailed code; another checkout may sign
- * them in at the same moment, so a refused or replaced code is waited out and
- * tried again. Everything that changes something is done to fresh fixture
- * members, so the seed stays as it is; the Protokoll lines Nina writes about
- * them are removed afterwards (the sweep only knows the fixtures' own lines).
+ * The Orga tab's core (spec 4.6; #23 entry, #25, #26): the ban, Meldungen and the Protokoll, as the
+ * seeded host uses them: Nina (`nina@trappist.local`, admin and host). She signs in once for the
+ * whole file, by mailed code; another checkout may sign her in at the same moment, so a refused or
+ * replaced code is waited out and tried again. Everything that changes something is done to fresh
+ * fixture members, so the seed stays as it is; the Protokoll lines Nina writes about them are removed
+ * afterwards (the sweep only knows the fixtures' own lines).
  *
- * Six journeys: no Orga for a member, an admin without a profile landing on the Übersicht, a
- * ban, a report, the Protokoll that tells of both, and Profil-Auswahl (a new genre a member then
- * picks in Profil bearbeiten; removing it asks first, and she keeps it). The options it adds carry
- * TEST_OPTION_PREFIX and are swept after the run. The overview's counts, the member
- * list's search and filters and "the host cannot be banned" are rules (tests/admin.test.ts).
+ * One journey: a ban (account locked and address blocked, refused in German, lifted again), a report
+ * that never shows the chat and is resolved, and the Protokoll that tells of all three. The Orga tabs
+ * and where /orga leads a member or an admin without a profile are the route guard's rule
+ * (tests/route-guard.test.ts); Profil-Auswahl is tests/options.test.ts and
+ * supabase/tests/profile_options_test.sql; the overview's counts, the member list's search and filters
+ * and "the host cannot be banned" are tests/admin.test.ts.
  */
 
 const NINA_EMAIL = 'nina@trappist.local'
-const ORGA_EMAIL = 'orga@trappist.local'
-
-test.describe.configure({ mode: 'serial' })
 
 /** Letters only: a name the wizard's rules accept, unique to this run. */
 const tag = () =>
@@ -65,7 +60,6 @@ async function signInSeeded(email: string): Promise<Member> {
 }
 
 let nina: Member
-let orgaAdmin: Member
 /** A plain member, used where any complete member does: the stack limits sign-ups per five minutes. */
 let mona: Member
 /** Members and reports the Protokoll lines are about; their lines go in `afterAll`. */
@@ -74,7 +68,6 @@ const touched: string[] = []
 test.beforeAll(async () => {
   test.setTimeout(120_000)
   nina = await signInSeeded(NINA_EMAIL)
-  orgaAdmin = await signInSeeded(ORGA_EMAIL)
   mona = await freshMember('Mona')
 })
 
@@ -89,35 +82,8 @@ async function freshMember(first: string): Promise<Member> {
   return m
 }
 
-test('a member has three tabs, and /orga leads her to Karte', async ({ page }) => {
-  await signInWithSession(page, mona)
-  await page.goto('/karte')
-  await expect(page.getByTestId('tabs.profil')).toBeVisible()
-  await expect(page.getByTestId('tabs.orga')).toHaveCount(0)
-
-  await page.goto('/orga')
-  await expect(page).toHaveURL(/\/karte$/)
-  await page.goto('/orga/mitglieder')
-  await expect(page).toHaveURL(/\/karte$/)
-  await expect(page.getByTestId('orga.screen')).toHaveCount(0)
-})
-
-test('an admin without a profile opens on the Übersicht, not the wizard', async ({ page }) => {
-  await signInWithSession(page, orgaAdmin)
-  await page.goto('/')
-  await expect(page).toHaveURL(/\/orga$/)
-  await expect(page.getByTestId('orga.screen')).toHaveAttribute('data-status', 'ready')
-  await expect(page.getByTestId('tabs.orga')).toHaveAttribute('aria-current', 'page')
-  // Karte and Inbox stay locked for her, as for anyone without a profile.
-  await expect(page.getByTestId('tabs.karteLocked')).toBeVisible()
-  // She is no host: no "Gratulieren".
-  await expect(page.getByTestId('orga.congratulate')).toHaveCount(0)
-
-  await page.goto('/orga/protokoll')
-  await expect(page.getByTestId('orgaLog.screen')).toHaveAttribute('data-status', 'ready')
-})
-
-test('a ban: account locked and address blocked, refused in German, lifted again', async ({ page, browser }) => {
+test('a ban: locked, blocked and refused in German, lifted; a report that never shows the chat and is resolved; the Protokoll tells of all', async ({ page, browser }) => {
+  test.setTimeout(60_000)
   const target = await freshMember('Bente')
   const observer = mona
   touched.push(target.id)
@@ -193,9 +159,8 @@ test('a ban: account locked and address blocked, refused in German, lifted again
   await expect(page.getByTestId('orgaMember.banStart')).toBeVisible()
   await expect.poll(onMap).toBe(true)
   expect(await sql('select 1 from public.banned_emails where email = $1', [target.email])).toHaveLength(0)
-})
 
-test('a report: never the chat, and "Erledigt" records who and when', async ({ page }) => {
+  // ---- a report: never the chat, and "Erledigt" records who and when
   const reporter = mona
   const reported = await freshMember('Theda')
   const goner = await freshMember('Gisa')
@@ -217,7 +182,6 @@ test('a report: never the chat, and "Erledigt" records who and when', async ({ p
   const anonymous = reports.find((r) => r.reported.id === reported.id && !r.reporter)!
   touched.push(fromChat.id)
 
-  await signInWithSession(page, nina)
   await page.goto('/orga/meldungen')
   await expect(page.getByTestId('orgaReports.screen')).toHaveAttribute('data-segment', 'open')
   const rows = page.getByTestId('orgaReports.row').filter({ hasText: reported.name })
@@ -253,10 +217,8 @@ test('a report: never the chat, and "Erledigt" records who and when', async ({ p
   await page.goto('/orga/meldungen?status=erledigt')
   await expect(page.locator(`[data-report-id="${fromChat.id}"]`)).toContainText('Erledigt von Nina, heute')
   await expect(page.locator(`[data-report-id="${anonymous.id}"]`)).toHaveCount(0)
-})
 
-test('the Protokoll lists the ban, the unban and the resolved report', async ({ page }) => {
-  await signInWithSession(page, nina)
+  // ---- the Protokoll lists the ban, the unban and the resolved report
   await page.goto('/orga/protokoll')
   await expect(page.getByTestId('orgaLog.screen')).toHaveAttribute('data-status', 'ready')
   const banned = await sql<{ target_label: string }>(
@@ -269,64 +231,4 @@ test('the Protokoll lists the ban, the unban and the resolved report', async ({ 
   await expect(entries.filter({ hasText: `Nina hat die Sperre von ${name} aufgehoben` })).toBeVisible()
   await expect(entries.filter({ hasText: 'Nina hat eine Meldung über' }).first()).toBeVisible()
   await expect(entries.filter({ hasText: `Nina hat ${name} gesperrt` })).toHaveAttribute('href', /\/orga\/mitglieder\//)
-})
-
-test('Profil-Auswahl: a new genre reaches Profil bearbeiten; removing a used one asks first, and she keeps it', async ({
-  page,
-  browser,
-}) => {
-  const label = `${TEST_OPTION_PREFIX} Hörbücher`
-  const ninaPage = page
-  await signInWithSession(ninaPage, nina)
-  await ninaPage.goto('/orga')
-  await ninaPage.getByTestId('orga.rowOptions').click()
-  await expect(ninaPage).toHaveURL(/\/orga\/auswahl/)
-  await expect(ninaPage.getByTestId('options.screen')).toHaveAttribute('data-status', 'ready')
-
-  // Nina adds a genre: it comes last, with nobody having it yet.
-  await ninaPage.getByTestId('options.add').click()
-  await ninaPage.getByTestId('options.addLabel').fill(label)
-  await ninaPage.getByTestId('options.addSheet.action').click()
-  const row = ninaPage.getByTestId('options.row').filter({ hasText: label })
-  await expect(row).toContainText('noch niemand')
-  await expect(ninaPage.getByTestId('options.row').last()).toContainText(label)
-  const [added] = await sql<{ id: string; key: string }>('select id, key from public.profile_options where label = $1', [label])
-  touched.push(added!.id)
-
-  // Mona finds it in Profil bearbeiten and picks it.
-  const context = await browser.newContext({ ...test.info().project.use })
-  const monaPage = await context.newPage()
-  await signInWithSession(monaPage, mona)
-  await monaPage.goto('/profil/bearbeiten')
-  await monaPage.getByTestId('profileEdit.genres').click()
-  const chip = monaPage.getByTestId(`profileEdit.sheet.genres.${added!.key}`)
-  await expect(chip).toHaveText(label)
-  await chip.click()
-  await monaPage.getByTestId('profileEdit.sheet.action').click()
-  await expect(monaPage.getByTestId('profileEdit.sheet')).toBeHidden()
-  await expect.poll(async () => (await sql<{ genres: string[] }>('select genres from public.profiles where id = $1', [mona.id]))[0]!.genres)
-    .toContain(added!.key)
-
-  // Nina removes it: one member has it, so she is asked first.
-  await ninaPage.reload()
-  await row.click()
-  await expect(ninaPage.getByTestId('options.editLabel')).toHaveValue(label)
-  await ninaPage.getByTestId('options.remove').click()
-  await expect(ninaPage.getByTestId('options.confirm')).toContainText('Wird von 1 Mitglied genutzt. Trotzdem entfernen?')
-  await ninaPage.getByTestId('options.confirm.confirm').click()
-  await expect(ninaPage.getByTestId('options.confirm')).toBeHidden()
-  await expect(row).toHaveCount(0)
-  await expect(ninaPage.getByTestId('options.retired').filter({ hasText: label })).toContainText('1 Mitglied')
-
-  // Mona keeps it, chosen, on her form (it stands after the offered ones).
-  await monaPage.goto('/profil/bearbeiten')
-  await monaPage.getByTestId('profileEdit.genres').click()
-  await expect(chip).toHaveAttribute('aria-pressed', 'true')
-  await context.close()
-
-  // The Protokoll tells of it, and leads to the list.
-  await ninaPage.goto('/orga/protokoll')
-  const line = ninaPage.getByTestId('orgaLog.entry').filter({ hasText: `Nina hat „${label}“ aus den Genres entfernt` })
-  await expect(line).toBeVisible()
-  await expect(line).toHaveAttribute('href', /\/orga\/auswahl\?liste=genre/)
 })

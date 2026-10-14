@@ -4,10 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { encode } from 'uqr'
-import { completeMember, signUpMember, type Member } from '../tests/support/member'
 import {
   accountExists,
-  createInviteCode,
   emailCooldown,
   mailCount,
   readMailedCode,
@@ -18,19 +16,19 @@ import {
   TEST_WEEKEND_PREFIX,
   uniqueEmail,
 } from '../tests/support/stack'
-import { signInWithSession } from './support/session'
 
 /**
- * The Orga tab's content (SPEC.md §4.6, #23, #24; docs/parity.md "Orga · Inhalte"):
- * Geburtstage with "Gratulieren" (and the host's "Gastgeberin" label where the member
- * sees her), Wochenenden, Einladungen with the QR code, and the invite link's prefill on
- * the sign-in and signup screens. The birthday range, the trailing slash of an invite
- * link and the host's label on the map are rules (tests/profile-rules.test.ts,
- * tests/route-guard.test.ts, tests/admin.test.ts).
+ * The Orga tab's content (SPEC.md §4.6, #23, #24; docs/parity.md "Orga · Inhalte"): Wochenenden
+ * (create, retire) and Einladungen with the QR code, share and copy, revoke and the signup that refuses
+ * a revoked code. What stays out is rules: a weekend that ends before it starts, its edit, restore and
+ * delete, a taken Volume (tests/admin.test.ts, supabase/tests/weekends_test.sql, orga_test.sql,
+ * admin_delete_weekend_test.sql), the birthday lists (tests/admin.test.ts,
+ * tests/orga-connection-views.test.ts), the trailing slash of an invite link
+ * (tests/route-guard.test.ts), and the invite link's prefill is a step of e2e/auth.spec.ts.
  *
  * The Orga flows run as the seeded host, Nina (nina@trappist.local, admin and host),
  * signed in once through the screens and the mailed code; every flow reuses that
- * session. Whatever they change is a fixture of this run (a member, a weekend titled
+ * session. Whatever they change is a fixture of this run (a weekend titled
  * `Vitest[<domain>] …`, a code labelled `vitest <domain>`), swept with the run; the
  * Protokoll lines Nina leaves about them go in `afterAll`.
  */
@@ -62,27 +60,6 @@ async function signInNina(page: Page) {
       await sleep(2_000 + Math.random() * 3_000)
     }
   }
-}
-
-/** Today on this machine (the browser's clock is the same), `YYYY-MM-DD`. */
-function todayLocal(): { iso: string; year: number; month: number; day: number } {
-  const now = new Date()
-  const [year, month, day] = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return { iso: `${year}-${pad(month)}-${pad(day)}`, year, month, day }
-}
-
-/** A complete fixture member whose birthday is today (she turns 30). */
-async function birthdayMember(name: string): Promise<Member> {
-  const member = await signUpMember(name)
-  await completeMember(member)
-  const t = todayLocal()
-  const day = t.month === 2 && t.day === 29 ? 28 : t.day
-  await sql('update public.profiles set birth_date = $1 where id = $2', [
-    `${t.year - 30}-${String(t.month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
-    member.id,
-  ])
-  return member
 }
 
 /** The path of the QR's SVG as `ContentQr` draws it, for a value. */
@@ -128,87 +105,7 @@ test.describe('Orga · Inhalte, as the host', () => {
 
   test.use({ storageState: SESSION })
 
-  test('Geburtstage: today, this week, the month view; Gratulieren opens the host conversation, her inbox shows Nina as Gastgeberin', async ({ page, browser }) => {
-    const member = await birthdayMember('Greta Geburtstag')
-    await page.goto('/orga/geburtstage')
-    await expect(page.getByTestId('birthdays.screen')).toHaveAttribute('data-status', 'ready')
-    await expect(page.getByTestId('shell.title')).toHaveText('Geburtstage')
-    await expect(page.getByTestId('shell.back')).toBeVisible()
-
-    const row = page.getByTestId('birthdays.today').locator(`[data-testid="birthdays.row"][data-member-id="${member.id}"]`)
-    await expect(row).toContainText('Greta Geburtstag')
-    await expect(row).toContainText('Geburtstag, wird 30')
-    // Nina is the host: she may congratulate.
-    await expect(row.getByTestId('birthdays.congratulate')).toHaveText('Gratulieren')
-    await expect(row.getByTestId('orga.rowLink')).toHaveAttribute('href', `/orga/mitglieder/${member.id}`)
-
-    // This week's rows carry the day; every one is within the next six days.
-    const t = todayLocal()
-    const weekDates = await page.getByTestId('birthdays.week').getByTestId('birthdays.row').evaluateAll((rows) =>
-      rows.map((r) => r.getAttribute('data-date')!),
-    )
-    const sixLater = new Date(Date.UTC(t.year, t.month - 1, t.day + 6)).toISOString().slice(0, 10)
-    for (const date of weekDates) expect(date > t.iso && date <= sixLater).toBe(true)
-    if (weekDates.length) await expect(page.getByTestId('birthdays.week').getByTestId('birthdays.rowDate').first()).toHaveText(/^(Mo|Di|Mi|Do|Fr|Sa|So), \d{1,2}\. \w+/)
-
-    // The month view: this month, today marked, her face on today.
-    const month = page.getByTestId('birthdays.month')
-    const key = t.iso.slice(0, 7)
-    await expect(month).toHaveAttribute('data-month', key)
-    const todayCell = month.locator(`[data-testid="birthdays.day"][data-date="${t.iso}"]`)
-    await expect(todayCell).toHaveAttribute('aria-current', 'date')
-    await expect(todayCell).toContainText('Greta Geburtstag')
-    await expect(page.getByTestId('birthdays.privacy')).toHaveText(
-      'Das Jahr sieht nur die Orga. Die anderen sehen Alter, Tag und Monat.',
-    )
-
-    await page.getByTestId('birthdays.nextMonth').click()
-    const next = t.month === 12 ? `${t.year + 1}-01` : `${t.year}-${String(t.month + 1).padStart(2, '0')}`
-    await expect(month).toHaveAttribute('data-month', next)
-    await page.getByTestId('birthdays.prevMonth').click()
-    await page.getByTestId('birthdays.prevMonth').click()
-    const prev = t.month === 1 ? `${t.year - 1}-12` : `${t.year}-${String(t.month - 1).padStart(2, '0')}`
-    await expect(month).toHaveAttribute('data-month', prev)
-    await page.getByTestId('birthdays.nextMonth').click()
-    await expect(todayCell).toContainText('Greta Geburtstag')
-    await month.scrollIntoViewIfNeeded()
-
-    // Gratulieren opens the host conversation.
-    await page.goto('/orga/geburtstage')
-    await row.getByTestId('birthdays.congratulate').click()
-    await expect(page).toHaveURL(/\/friends\/[0-9a-f-]{36}$/)
-    const conversationId = page.url().split('/').pop()!
-    await expect(page.getByTestId('chat.name')).toHaveText('Greta Geburtstag')
-    await expect(page.getByText('Die Gastgeberin hat dieses Gespräch begonnen.')).toBeVisible()
-    await page.getByTestId('chat.input').fill('Alles Gute zum Geburtstag!')
-    await page.getByTestId('chat.send').click()
-    await expect(page.getByText('Alles Gute zum Geburtstag!')).toBeVisible()
-
-    // Her side: no connection, and still the conversation, from Nina, with the label.
-    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
-    const hers = await context.newPage()
-    await signInWithSession(hers, member)
-    await hers.goto('/friends')
-    const tile = hers.locator(`[data-testid="inbox.conversation"][data-conversation-id="${conversationId}"]`)
-    await expect(tile).toHaveAttribute('data-member-id', ninaId)
-    await expect(tile).toContainText('Nina Sommer')
-    await expect(tile.getByTestId('member.hostBadge')).toHaveText('Gastgeberin')
-    await tile.getByTestId('inbox.conversationLink').click()
-    await expect(hers).toHaveURL(new RegExp(`/friends/${conversationId}$`))
-    await expect(hers.getByTestId('chat.profile').getByTestId('member.hostBadge')).toHaveText('Gastgeberin')
-    await expect(hers.getByText('Die Gastgeberin hat dieses Gespräch begonnen.')).toBeVisible()
-    await expect(hers.getByText('Alles Gute zum Geburtstag!')).toBeVisible()
-    // She answers like in any conversation.
-    await hers.getByTestId('chat.input').fill('Danke, Nina!')
-    await hers.getByTestId('chat.send').click()
-    await expect(hers.getByText('Danke, Nina!')).toBeVisible()
-    // Her profile sheet carries the label too.
-    await hers.getByTestId('chat.profile').click()
-    await expect(hers.getByTestId('member.sheet').getByTestId('member.hostBadge')).toHaveText('Gastgeberin')
-    await context.close()
-  })
-
-  test('Wochenenden: create (end before start refused), edit, retire with the question, restore', async ({ page }) => {
+  test('Wochenenden: create, retire with the question', async ({ page }) => {
     const place = `${TEST_WEEKEND_PREFIX} Wald ${randomUUID().slice(0, 6)}`
     const [{ top }] = await sql<{ top: number }>('select coalesce(max(volume), 0)::int as top from public.weekends')
     let title = ''
@@ -238,24 +135,14 @@ test.describe('Orga · Inhalte, as the host', () => {
     await expect(page.getByTestId('weekendForm.locationError')).toHaveText('Bitte gib einen Ort ein.')
 
     await page.getByTestId('weekendForm.start').fill('2027-06-14')
-    await page.getByTestId('weekendForm.end').fill('2027-06-12')
-    await page.getByTestId('weekendForm.location').fill(place)
-    await page.getByTestId('weekendForm.save').click()
-    await expect(page.getByTestId('weekendForm.endError')).toHaveText('Das Wochenende kann nicht vor seinem Beginn enden.')
     await page.getByTestId('weekendForm.end').fill('2027-06-16')
+    await page.getByTestId('weekendForm.location').fill(place)
     await page.getByTestId('weekendForm.save').click()
     await expect(page).toHaveURL(/\/orga\/wochenenden\/[0-9a-f-]{36}$/)
     const id = page.url().split('/').pop()!
     await expect(page.getByTestId('weekend.screen')).toHaveAttribute('data-active', 'true')
     await expect(page.getByTestId('weekend.summary')).toContainText('14.–16. Juni 2027 · 0 Teilnehmerinnen')
     await expect(page.getByTestId('weekend.attendeesEmpty')).toBeVisible()
-
-    // Edit: the place.
-    await page.getByTestId('weekendForm.location').fill(`${place}, Baden-Württemberg`)
-    await page.getByTestId('weekendForm.save').click()
-    await expect(page.getByTestId('weekendForm.saved')).toHaveText('Gespeichert.')
-    const [stored] = await sql<{ location: string; is_active: boolean }>('select location, is_active from public.weekends where id = $1', [id])
-    expect(stored).toEqual({ location: `${place}, Baden-Württemberg`, is_active: true })
 
     // Retire: a question first; cancel keeps it.
     await page.getByTestId('weekend.retire').click()
@@ -277,58 +164,6 @@ test.describe('Orga · Inhalte, as the host', () => {
     const retired = page.getByTestId('weekends.group.retired')
     await expect(retired.locator(`[data-testid="weekends.row"][data-weekend-id="${id}"]`)).toBeVisible()
     await expect(retired).toContainText('Beendete Wochenenden bleiben in den Profilen stehen')
-
-    // Restore.
-    await retired.locator(`[data-testid="weekends.row"][data-weekend-id="${id}"]`).click()
-    await page.getByTestId('weekend.restore').click()
-    await expect(page.getByTestId('weekend.screen')).toHaveAttribute('data-active', 'true')
-    await page.getByTestId('shell.back').click()
-    const row = page.getByTestId('weekends.group.upcoming').locator(`[data-testid="weekends.row"][data-weekend-id="${id}"]`)
-    await expect(row).toContainText(`14.–16. Juni 2027 · ${place}, Baden-Württemberg`)
-    await expect(row.getByTestId('weekends.rowCount')).toHaveText('0')
-
-    // Delete for good: only a retired weekend offers it; the question names what goes; its Volume is free again.
-    await row.click()
-    await expect(page.getByTestId('weekend.delete')).toHaveCount(0)
-    await page.getByTestId('weekend.retire').click()
-    await page.getByTestId('weekend.retireConfirm').getByTestId('weekend.retireConfirm.confirm').click()
-    await expect(page.getByTestId('weekend.screen')).toHaveAttribute('data-active', 'false')
-    await sql(`insert into public.invite_codes (code, label, max_uses, weekend_id) values ($1, 'e2e', 3, $2)`, [
-      `DEL${randomUUID().slice(0, 6).toUpperCase()}`, id,
-    ])
-    await page.reload()
-    await expect(page.getByTestId('weekend.screen')).toHaveAttribute('data-active', 'false')
-    await page.getByTestId('weekend.delete').click()
-    const gone = page.getByTestId('weekend.deleteConfirm')
-    await expect(gone).toContainText(`„${title}“ löschen?`)
-    await expect(gone).toContainText(`${title} wird endgültig gelöscht, mit 1 Einladungscode. 0 Mitglieder verlieren es aus ihren Volumes.`)
-    await gone.getByTestId('weekend.deleteConfirm.cancel').click()
-    await expect(gone).toBeHidden()
-    await page.getByTestId('weekend.delete').click()
-    await gone.getByTestId('weekend.deleteConfirm.confirm').click()
-    await expect(page).toHaveURL(/\/orga\/wochenenden$/)
-    await expect(page.locator(`[data-testid="weekends.row"][data-weekend-id="${id}"]`)).toHaveCount(0)
-    expect(await sql('select 1 from public.weekends where id = $1', [id])).toHaveLength(0)
-    expect(await sql('select 1 from public.invite_codes where weekend_id = $1', [id])).toHaveLength(0)
-
-    // The number is free: typed by hand, the form takes it; a taken one reads well.
-    await page.getByTestId('weekends.add').click()
-    await page.getByTestId('weekendForm.volume').fill(String(volume))
-    await page.getByTestId('weekendForm.start').fill('2027-07-02')
-    await page.getByTestId('weekendForm.end').fill('2027-07-04')
-    await page.getByTestId('weekendForm.location').fill(place)
-    await page.getByTestId('weekendForm.save').click()
-    await expect(page).toHaveURL(/\/orga\/wochenenden\/[0-9a-f-]{36}$/)
-    await expect(page.getByTestId('weekend.screen')).toHaveAttribute('data-active', 'true')
-    expect((await sql<{ volume: number }>('select volume from public.weekends where id = $1', [page.url().split('/').pop()!]))[0]!.volume).toBe(volume)
-    await page.getByTestId('shell.back').click()
-    await page.getByTestId('weekends.add').click()
-    await page.getByTestId('weekendForm.volume').fill(String(volume))
-    await page.getByTestId('weekendForm.start').fill('2027-08-02')
-    await page.getByTestId('weekendForm.end').fill('2027-08-04')
-    await page.getByTestId('weekendForm.location').fill(place)
-    await page.getByTestId('weekendForm.save').click()
-    await expect(page.getByTestId('weekendForm.volumeError')).toHaveText('Diese Volume-Nummer hat schon ein anderes Wochenende. Bitte wähle eine andere.')
   })
 
   test('Einladungen: create a code, its QR encodes the link, share and copy, revoke; signup refuses it', async ({ page, browser, baseURL }) => {
@@ -405,38 +240,5 @@ test.describe('Orga · Inhalte, as the host', () => {
     await expect(stranger.getByTestId('signUp.error')).toHaveText('Diesen Einladungscode kennen wir nicht.')
     expect(await accountExists(email)).toBe(false)
     await stranger.context().close()
-  })
-})
-
-test.describe('Orga · Inhalte, for members', () => {
-  test('an invite link prefills the signup step (still editable); a known address never sees it', async ({ page, browser }) => {
-    const code = await createInviteCode({ maxUses: 1 })
-    const email = uniqueEmail('prefill')
-    await page.goto(`/sign-in?code=${code.toLowerCase()}`)
-    await page.getByTestId('signIn.email').fill(email)
-    await page.getByTestId('signIn.submit').click()
-    await expect(page).toHaveURL(/\/sign-up$/)
-    const field = page.getByTestId('signUp.inviteCode')
-    await expect(field).toHaveValue(code)
-    // Editable: a reload keeps the remembered code, and she may type over it.
-    await field.fill('ANDERS')
-    await expect(field).toHaveValue('ANDERS')
-    await field.fill(code)
-    await page.getByTestId('signUp.terms').check()
-    await page.getByTestId('signUp.submit').click()
-    await expect(page).toHaveURL(/\/verify$/)
-    await page.getByTestId('verify.code').fill(await readMailedCode(email))
-    await expect(page).toHaveURL(/\/profil\/assistent/)
-    expect(await accountExists(email)).toBe(true)
-
-    // A known address goes straight to the code; the link's code plays no part.
-    const known = await signUpMember('Ida Bekannt')
-    const other = await signedOutPage(browser)
-    await emailCooldown()
-    await other.goto(`/sign-in?code=${code}`)
-    await other.getByTestId('signIn.email').fill(known.email)
-    await other.getByTestId('signIn.submit').click()
-    await expect(other).toHaveURL(/\/verify$/)
-    await other.context().close()
   })
 })

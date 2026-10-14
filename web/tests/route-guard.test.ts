@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { useSessionStore } from '@/stores/session'
 import { completeMember, signUpMember } from './support/member'
 import { closeApp, launchApp, newDevice } from './support/nuxt'
-import { newClient } from './support/stack'
+import { newClient, sql } from './support/stack'
 
 /**
  * The route guard (middleware/auth.global.ts) decides every address: who may see
@@ -101,3 +101,36 @@ describe('a signed-in member', () => {
     }
   })
 })
+
+describe('an admin', () => {
+  afterEach(closeApp)
+
+  async function adminSignedIn(complete: boolean) {
+    const member = await signUpMember(complete ? 'Olga Fertig' : 'Olga Anfang')
+    if (complete) await completeMember(member)
+    // Made an admin the way the README says: server-side, no token.
+    await sql(`update public.accounts set role = 'admin' where id = $1`, [member.id])
+    launchApp(newDevice(), { backend: member.client })
+    useSessionStore().adopt((await member.client.auth.getUser()).data.user)
+    return guard()
+  }
+
+  it('without a finished profile opens on the Übersicht, not the wizard, and the Orga is hers', async () => {
+    const run = await adminSignedIn(false)
+    expect(await run(route('/'))).toMatchObject({ to: '/orga' })
+    expect(await run(route('/sign-in'))).toMatchObject({ to: '/orga' })
+    // The Orga is never behind the profile gate.
+    expect(await run(route('/orga'))).toBeUndefined()
+    expect(await run(route('/orga/protokoll'))).toBeUndefined()
+    // Karte and Inbox draw their locked state themselves, as for anyone without a profile.
+    expect(await run(route('/karte'))).toBeUndefined()
+  })
+
+  it('with a finished profile lands on Karte, and may open the Orga', async () => {
+    const run = await adminSignedIn(true)
+    expect(await run(route('/'))).toMatchObject({ to: '/karte' })
+    expect(await run(route('/orga'))).toBeUndefined()
+    expect(await run(route('/orga/mitglieder'))).toBeUndefined()
+  })
+})
+
