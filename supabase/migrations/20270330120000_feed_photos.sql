@@ -576,7 +576,7 @@ grant execute on function public.admin_report(uuid) to authenticated;
 
 -- ------------------------------------------------------------------ the export
 
--- As in 20270327120000_message_reply.sql, plus the photos of her posts.
+-- As in 20270327120000_message_reply.sql with the notification switch of 20270329120000_mail_trouble.sql (orga_mail), plus the photos of her posts.
 
 create or replace function public.export_my_data()
 returns jsonb
@@ -741,7 +741,7 @@ begin
       select jsonb_build_object('requests', n.requests, 'messages', n.messages, 'accepts', n.accepts,
                                 'feed_comments', n.feed_comments, 'feed_replies', n.feed_replies,
                                 'feed_reactions', n.feed_reactions, 'feed_poll_ended', n.feed_poll_ended,
-                                'feed_pinned', n.feed_pinned, 'feed_friend_posts', n.feed_friend_posts,
+                                'feed_pinned', n.feed_pinned, 'feed_friend_posts', n.feed_friend_posts, 'orga_mail', n.orga_mail,
                                 'updated_at', n.updated_at)
         from public.get_notification_prefs() n),
 

@@ -527,7 +527,7 @@ begin
       select jsonb_build_object('requests', n.requests, 'messages', n.messages, 'accepts', n.accepts,
                                 'feed_comments', n.feed_comments, 'feed_replies', n.feed_replies,
                                 'feed_reactions', n.feed_reactions, 'feed_poll_ended', n.feed_poll_ended,
-                                'feed_pinned', n.feed_pinned, 'feed_friend_posts', n.feed_friend_posts,
+                                'feed_pinned', n.feed_pinned, 'feed_friend_posts', n.feed_friend_posts, 'orga_mail', n.orga_mail,
                                 'updated_at', n.updated_at)
         from public.get_notification_prefs() n),
 
