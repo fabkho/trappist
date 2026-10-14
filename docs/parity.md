@@ -154,6 +154,11 @@ Content, in order, on the way-in's card in Blau: the wordmark „Bookretreats“
 „Der Code gilt eine Stunde und kann einmal verwendet werden.“; below the card „Wenn du das nicht warst, kannst du
 diese E-Mail ignorieren.“. Preheader „Dein Code: <code>“.
 States: one body for every situation; there is no link and no button.
+Delivery (not a member-visible difference): Supabase's SMTP through Resend, or, once the owner turns the Send Email Hook on, the
+Edge Function `send-auth-email` through Resend and, on a day Resend's free plan is used up, Brevo (docs/plans/mail-fallback.md).
+The same subject, sender, HTML and six digits either way (`magic_link.ts` is generated from the same source as the template);
+only the Brevo path can add a small Brevo footer below the mail. If both providers refuse, the app shows its
+„Da ist etwas schiefgegangen. Bitte versuch es noch einmal.“ on the entry screen, as for any failed request.
 Edge cases: a mail client in dark mode gets the dark room (`prefers-color-scheme: dark`, the inlined light values
 restyled); text is ≥ 4.5:1 in both rooms. Quiet text is `inkMuted`, not the app's `inkFaint` (see "Leftovers for
 polish"). The code is typed into the app by hand (Verify), so it is selectable (`user-select: all`).

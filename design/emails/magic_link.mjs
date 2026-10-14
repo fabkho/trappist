@@ -8,7 +8,16 @@
  * project's config (deploy/supabase): the Supabase CLI refuses a template outside its workdir, so
  * the two copies are written from here and CI checks that they are identical (tokens.yml).
  */
-export const output = ['supabase/templates/magic_link.html', 'deploy/supabase/templates/magic_link.html']
+export const output = [
+  'supabase/templates/magic_link.html',
+  'deploy/supabase/templates/magic_link.html',
+  // The same mail as a module for the Send Email Hook (supabase/functions/send-auth-email): a deployed
+  // function cannot read the repo's HTML, so it imports it. Written by emails.mjs (a `.ts` output).
+  'supabase/functions/send-auth-email/magic_link.ts',
+]
+
+/** The subject, the one place it is typed for the hook; config.toml and the dashboard carry it for the SMTP path. */
+export const subject = 'Dein Anmelde-Code für Bookretreats'
 
 /** Supabase fills `{{ .Token }}`; the app never uses links, so none may sneak in. */
 export const requires = ['{{ .Token }}']
@@ -21,7 +30,7 @@ export function build(kit) {
   const { eyebrow, paragraph, code, space, px } = kit
   const below = `margin-top:${px(space('md'))}`
   return kit.render({
-    title: 'Dein Anmelde-Code für Bookretreats',
+    title: subject,
     preheader: 'Dein Code: {{ .Token }}',
     content: [
       eyebrow('Dein Anmelde-Code'),

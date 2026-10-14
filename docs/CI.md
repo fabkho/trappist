@@ -16,7 +16,7 @@ its place (`docs/plans/ci-cost.md` has the inventory and the audit of the minute
 | Event | Workflow → job | Billed minutes |
 | --- | --- | ---: |
 | Pull request touching `supabase/**`, `web/**` (not `web/e2e/**`, not Markdown) or `.github/**` | `ci.yml` → `check` | **3** |
-| Pull request touching `design/**`, the two generated token files, or either copy of the sign-in mail template | `tokens.yml` → `tokens` | 1 |
+| Pull request touching `design/**`, the two generated token files, either copy of the sign-in mail template, or its module for the mail hook | `tokens.yml` → `tokens` | 1 |
 | Pull request touching only docs, Markdown, `deploy/` (but the template), `ios/` or root files | nothing | 0 |
 | Push to `main` (a merge), code | `release.yml` → `release-please` (updates the release pull request) | 1 |
 | … that also changed `web/pnpm-lock.yaml` | and `ci.yml` → `pnpm cache` | +1 |
