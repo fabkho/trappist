@@ -2532,13 +2532,18 @@ Content, in order:
 - "Monat": a calendar without a card: the headline "Oktober 2026" (`headline`) with two round buttons ‹ › ("Vorheriger
   Monat", "Nächster Monat"), the weekdays in mono eyebrows (MO … SO), Monday-first weeks with the day numbers in mono,
   today an ink disc (`ink`, `onInk`), days gone by `inkFaint`; under a day the first face of who has her birthday then
-  (`xs`; "+n" for more, a small `accent` disc on it), faces of past days dimmed; a month without any: "In diesem Monat
-  hat niemand Geburtstag." Each day is announced "16. Oktober 2026: Paula Neumann, Greta Hansen"
+  (`xs`; "+n" for more, a small `accent` disc on it), faces of past days dimmed; that face is a real button (44 px,
+  "Geburtstage am 3. März") and opens the day's own list, so the "+n" says who the others are; a month without any:
+  "In diesem Monat hat niemand Geburtstag." Each day is announced "16. Oktober 2026: Paula Neumann, Greta Hansen"
 - under it, as the caption: "Das Jahr sieht nur die Orga. Die anderen sehen Alter, Tag und Monat."; for an admin who is
   not the host also "Gratulieren kann nur die Gastgeberin: sie schreibt aus ihrem eigenen Namen."
 Data: `admin.birthdays(today, max(today + 6, end of month))` for the rows, `admin.birthdays(first, last)` per
 shown month; `birthday` is the day inside the range (29 February on the 28th in a common year), `turning` the age.
-Actions → result: a row or a face → `/orga/mitglieder/<id>` · "Gratulieren" (host, `my_role().isHost`) →
+Actions → result: a row → `/orga/mitglieder/<id>` · the face under a calendar day (a button, "Geburtstage am
+3. März") → the day's own list, `birthdays.sheet`: titled "Geburtstage", the day as the group's mono label ("24.
+Oktober"), one row per member with a birthday that day (face `sm`, name, "wird <age>", the same rows the lists above
+use, a chevron, `birthdays.sheetRow`), a day with one birthday opens it with its one row, "Fertig" at the top right
+closes it → from a row `/orga/mitglieder/<id>` · "Gratulieren" (host, `my_role().isHost`) →
 `chat.hostOpen(memberId)` (finds the conversation if there is one) → `/friends/<id>`, where the conversation starts
 with "Die Gastgeberin hat dieses Gespräch begonnen."; refused → the sentence as a banner over the lists ("Nur die
 Gastgeberin kann ein Gespräch ohne Verbindung beginnen.", "Diesem Mitglied kannst du gerade nicht schreiben.",
@@ -2548,9 +2553,11 @@ IDs: `shell.back`, `shell.title` (the frame); `birthdays.screen` (`data-status`)
 (`data-member-id`, `data-date`), `birthdays.rowDate`, `birthdays.congratulate`, `birthdays.congratulateError`,
 `birthdays.empty`, `birthdays.month` (`data-month` `YYYY-MM`), `birthdays.monthTitle`, `birthdays.prevMonth`,
 `birthdays.nextMonth`, `birthdays.day` (`data-date`, `data-count`, `aria-current="date"` today),
-`birthdays.dayFace`, `birthdays.monthEmpty`, `birthdays.monthError`, `birthdays.privacy`, `birthdays.hostOnly`,
+`birthdays.dayFace` (a button, `data-member-id` of the first, "Geburtstage am 3. März"), `birthdays.sheet`
+(title, `Fertig` as `birthdays.sheet.action`), `birthdays.sheetRow` (`data-member-id`, `data-date`),
+`birthdays.monthEmpty`, `birthdays.monthError`, `birthdays.privacy`, `birthdays.hostOnly`,
 `birthdays.error`, `birthdays.retry`, `orga.rowLink`, `orga.groupCount`
-Flow: none (the lists, today / this week / the month, and "Gratulieren"): `web/tests/admin.test.ts`, `web/tests/orga-connection-views.test.ts`
+Flow: none (the lists, today / this week / the month, and "Gratulieren"): `web/tests/admin.test.ts`, `web/tests/orga-connection-views.test.ts`; the month's grouping and a day's name: `web/tests/orga-birthdays.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Wochenenden  (web: `app/pages/orga/wochenenden/index.vue`, `neu.vue`, `[id].vue`, `components/orga/WeekendForm.vue`)
