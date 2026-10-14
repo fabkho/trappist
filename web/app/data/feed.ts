@@ -23,6 +23,10 @@ export const FEED_PAGE_SIZE = 20
 export const FEED_POSTS_PER_DAY = 20
 /** The longest reason the Orga gives for hiding a post. */
 export const FEED_REASON_MAX = 500
+/** The longest comment (characters, after trimming). The database decides. */
+export const FEED_COMMENT_MAX = 1000
+/** How many comments one member may write in 24 hours. The database counts. */
+export const FEED_COMMENTS_PER_DAY = 100
 
 /** One post as the Feed draws it (F1: text only). */
 export type FeedPost = {
@@ -48,7 +52,38 @@ export type FeedPost = {
   myReaction: ReactionEmoji | null
   /** How many members chose each emoji (only reactors she may see). */
   reactions: Partial<Record<ReactionEmoji, number>>
+  /** The comments she sees under it (tombstones and what she may not read not counted). */
+  commentCount: number
 }
+
+/**
+ * One comment, or a reply under one (`replies` is empty for a reply: one level only). A tombstone (`deleted`) has no
+ * author and no text: it reads „Kommentar gelöscht“ and keeps the replies in place. One the Orga hid (`hidden`) carries
+ * its text only for its author.
+ */
+export type FeedComment = {
+  id: string
+  /** The top-level comment a reply hangs under; null for a top-level comment. */
+  parentId: string | null
+  /** Null for a tombstone. */
+  authorId: string | null
+  authorName: string
+  /** Public URL of her photo, versioned; null → `initialsAvatar`. */
+  avatarUrl: string | null
+  /** Empty for a tombstone, and for a hidden one that is not hers. */
+  body: string
+  createdAt: string
+  /** Set once the text was changed: „bearbeitet“. */
+  editedAt: string | null
+  deleted: boolean
+  hidden: boolean
+  mine: boolean
+  canEdit: boolean
+  /** Hers, or any under her own post. */
+  canDelete: boolean
+  replies: FeedComment[]
+}
+
 
 /** Where the next page starts: the last post of this one. */
 export type FeedCursor = { createdAt: string; id: string }
@@ -73,7 +108,7 @@ export const FEED_ERRORS = {
   feed_post_unavailable: 'Diesen Beitrag gibt es nicht mehr.',
   feed_post_hidden: 'Die Orga hat diesen Beitrag ausgeblendet. Du kannst ihn nicht mehr ändern.',
   feed_not_allowed: 'Der Feed öffnet sich, sobald dein Profil vollständig ist.',
-  feed_author_hidden: 'Solange dein Profil für Mitglieder ausgeblendet ist, kannst du nichts posten.',
+  feed_author_hidden: 'Solange dein Profil für Mitglieder ausgeblendet ist, kannst du nichts posten oder kommentieren.',
   feed_body_empty: 'Schreib erst etwas, bevor du es teilst.',
   feed_body_too_long: 'Dein Beitrag darf höchstens 2000 Zeichen lang sein.',
   feed_rate_limited: 'Du hast in den letzten 24 Stunden schon 20 Beiträge geteilt. Versuch es morgen wieder.',
@@ -82,8 +117,17 @@ export const FEED_ERRORS = {
   feed_filter_invalid: 'Diese Ansicht gibt es nicht.',
   feed_pin_needs_all: 'Angepinnt werden nur Beiträge für „Alle“, die nicht ausgeblendet sind.',
   feed_reason_too_long: 'Der Grund darf höchstens 500 Zeichen lang sein.',
+  feed_comment_unavailable: 'Diesen Kommentar gibt es nicht mehr.',
+  feed_comment_hidden: 'Die Orga hat diesen Kommentar ausgeblendet. Du kannst ihn nicht mehr ändern.',
+  feed_comment_empty: 'Schreib erst etwas, bevor du es abschickst.',
+  feed_comment_too_long: 'Dein Kommentar darf höchstens 1000 Zeichen lang sein.',
+  feed_comment_rate_limited: 'Du hast in den letzten 24 Stunden schon 100 Kommentare geschrieben. Versuch es morgen wieder.',
+  feed_comment_parent_invalid: 'Auf diesen Kommentar kannst du nicht mehr antworten.',
+  feed_client_id_missing: 'Das hat nicht geklappt. Bitte versuch es noch einmal.',
   admin_only: 'Das kann nur die Orga.',
   report_post_unavailable: 'Diesen Beitrag gibt es nicht mehr.',
+  report_comment_unavailable: 'Diesen Kommentar gibt es nicht mehr.',
+  report_target_invalid: 'Das hat nicht geklappt. Bitte versuch es noch einmal.',
 } as const satisfies Record<string, string>
 export type FeedError = keyof typeof FEED_ERRORS
 
@@ -116,6 +160,25 @@ export type FeedPostRow = {
   can_edit: boolean
   my_reaction: string | null
   reactions: Record<string, number> | null
+  comment_count?: number | null
+}
+
+export type FeedCommentRow = {
+  id: string
+  parent_id: string | null
+  author_id: string | null
+  author_name: string | null
+  author_avatar_path: string | null
+  author_updated_at: string | null
+  body: string | null
+  created_at: string
+  edited_at: string | null
+  deleted: boolean
+  hidden: boolean
+  mine: boolean
+  can_edit: boolean
+  can_delete: boolean
+  replies?: FeedCommentRow[] | null
 }
 
 /** A post row (`feed_post`, `feed_page`, `feed_pinned`) as the app's `FeedPost`. */
@@ -143,7 +206,84 @@ export function toFeedPost(client: SupabaseClient, row: FeedPostRow): FeedPost {
     canEdit: row.can_edit,
     myReaction: isReaction(row.my_reaction) ? row.my_reaction : null,
     reactions,
+    commentCount: row.comment_count ?? 0,
   }
+}
+
+/** A comment row (`feed_comments`) as the app's `FeedComment`, replies and all. */
+export function toFeedComment(client: SupabaseClient, row: FeedCommentRow): FeedComment {
+  return {
+    id: row.id,
+    parentId: row.parent_id,
+    authorId: row.author_id,
+    authorName: row.author_name ?? '',
+    avatarUrl:
+      row.author_avatar_path && row.author_updated_at
+        ? avatarPublicUrl(client, row.author_avatar_path, row.author_updated_at)
+        : null,
+    body: row.body ?? '',
+    createdAt: row.created_at,
+    editedAt: row.edited_at,
+    deleted: row.deleted,
+    hidden: row.hidden,
+    mine: row.mine,
+    canEdit: row.can_edit,
+    canDelete: row.can_delete,
+    replies: (row.replies ?? []).map((reply) => toFeedComment(client, reply)),
+  }
+}
+
+/** How many comments and replies a thread holds, tombstones left out (what the post says is the database's count). */
+export const commentTotal = (comments: FeedComment[]): number =>
+  comments.reduce((sum, c) => sum + (c.deleted ? 0 : 1) + c.replies.filter((r) => !r.deleted).length, 0)
+
+/**
+ * Where a reply goes when she answers `target`: a top-level comment is its own parent; a reply hangs under the same
+ * top-level comment and names the reply it answers (`replyToId`). The text starts with „@Name“ (`mentionFor`).
+ */
+export function replyTargetFor(
+  target: FeedComment,
+  parent: FeedComment | null,
+): { parentId: string; replyToId: string | null; name: string } {
+  const isReply = target.parentId !== null
+  return {
+    parentId: isReply ? (parent?.id ?? target.parentId!) : target.id,
+    replyToId: isReply ? target.id : null,
+    name: target.authorName,
+  }
+}
+
+/** „@Anna “ for a reply to a reply (the first name; the text is all that is stored of it). */
+export const mentionFor = (name: string): string => {
+  const first = name.trim().split(/\s+/)[0] ?? ''
+  return first ? `@${first} ` : ''
+}
+
+/** A comment id for a retried write: the database returns the first comment for the same one. */
+export function newCommentId(): string {
+  return globalThis.crypto.randomUUID()
+}
+
+/** The comment with a changed text (her edit, before the database's answer). Pure. */
+export function withCommentBody(comments: FeedComment[], id: string, body: string, editedAt: string): FeedComment[] {
+  const change = (c: FeedComment): FeedComment => (c.id === id ? { ...c, body, editedAt } : { ...c, replies: c.replies.map(change) })
+  return comments.map(change)
+}
+
+/** The thread without a comment (her delete, before the database's answer): with replies it becomes a tombstone. */
+export function withoutComment(comments: FeedComment[], id: string): FeedComment[] {
+  const out: FeedComment[] = []
+  for (const c of comments) {
+    if (c.id === id) {
+      if (c.replies.length > 0) out.push({ ...c, deleted: true, body: '', authorId: null, authorName: '', avatarUrl: null, mine: false, canEdit: false, canDelete: false })
+      continue
+    }
+    const replies = c.replies.filter((r) => r.id !== id)
+    // A tombstone whose last reply went goes with it.
+    if (c.deleted && replies.length === 0 && c.replies.length > 0) continue
+    out.push(replies.length === c.replies.length ? c : { ...c, replies })
+  }
+  return out
 }
 
 /** How many reactions a post has altogether. */
@@ -185,7 +325,7 @@ export function newPostId(): string {
 // ----------------------------------------------------------------- the calls
 
 /**
- * The Feed (docs/plans/feed.md, wave F1). Framework-free like `createChat`. Every rule is the database's: who sees
+ * The Feed (docs/plans/feed.md, waves F1 and F2). Framework-free like `createChat`. Every rule is the database's: who sees
  * a post (`feed_posts` policy: „Alle“ = every member, „Nur Freunde“ = her connections, read at the time of reading;
  * a block hides both ways), the order (newest first, keyset), the limits, who may edit, pin or hide. This layer
  * sends, reads back and words the refusals.
@@ -296,9 +436,58 @@ export function createFeed(client: SupabaseClient) {
 
     /** Reports a post she may read to the Orga (the chat's reasons and limit). She cannot read it back. */
     async report(postId: string, { reason, note = null }: Report): Promise<Done> {
-      const { error } = await client.rpc('report_feed_item', { p_post: postId, p_reason: reason, p_note: note })
+      const { error } = await client.rpc('report_feed_item', { p_post: postId, p_comment: null, p_reason: reason, p_note: note })
       if (error) return refusedWith(translateFeedError(error.code === '22P02' ? 'report_post_unavailable' : error.message))
       return done()
+    },
+
+    /** Reports a comment she may read (the same reasons and limit). */
+    async reportComment(commentId: string, { reason, note = null }: Report): Promise<Done> {
+      const { error } = await client.rpc('report_feed_item', { p_post: null, p_comment: commentId, p_reason: reason, p_note: note })
+      if (error) return refusedWith(translateFeedError(error.code === '22P02' ? 'report_comment_unavailable' : error.message))
+      return done()
+    },
+
+    // ------------------------------------------------------------------ comments
+
+    /** The comments under a post she may read: top-level ones oldest first, each with its replies (at most 500 top-level). */
+    async comments(postId: string): Promise<Loaded<FeedComment[]>> {
+      const { data, error } = await client.rpc('feed_comments', { p_post: postId })
+      if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
+      return loaded(((data ?? []) as FeedCommentRow[]).map((row) => toFeedComment(client, row)))
+    },
+
+    /**
+     * Comments on a post (any kind), or replies under the top-level comment `parentId`; `replyToId` names the reply a
+     * reply answers. Idempotent on `clientId`. Resolves to the new comment's id.
+     */
+    async comment(
+      postId: string,
+      clientId: string,
+      body: string,
+      reply: { parentId: string; replyToId: string | null } | null = null,
+    ): Promise<Loaded<string>> {
+      const { data, error } = await client.rpc('add_comment', {
+        p_post: postId,
+        p_parent: reply?.parentId ?? null,
+        p_body: body,
+        p_client_id: clientId,
+        p_reply_to: reply?.replyToId ?? null,
+      })
+      if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
+      return loaded(data as string)
+    },
+
+    /** Changes the text of her comment. Resolves to when it was edited, null when the text was the same. */
+    async editComment(id: string, body: string): Promise<Loaded<string | null>> {
+      const { data, error } = await client.rpc('edit_comment', { p_id: id, p_body: body })
+      if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_comment_unavailable' : error.message))
+      return loaded((data as string | null) ?? null)
+    },
+
+    /** Deletes her comment, or any under her own post: with replies it stays as „Kommentar gelöscht“. */
+    removeComment(id: string): Promise<Done> {
+      return act('delete_comment', { p_id: id })
     },
 
     // ------------------------------------------------------------- the Orga's
@@ -320,6 +509,17 @@ export function createFeed(client: SupabaseClient) {
     /** Deletes any post for good. Logged. */
     adminDelete(id: string): Promise<Done> {
       return act('admin_delete_post', { p_id: id })
+    },
+    /** Hides a comment: only its author still reads it. Logged. */
+    hideComment(id: string, reason: string | null = null): Promise<Done> {
+      return act('admin_hide_comment', { p_id: id, p_reason: reason })
+    },
+    unhideComment(id: string): Promise<Done> {
+      return act('admin_unhide_comment', { p_id: id })
+    },
+    /** Deletes any comment (with replies it reads „Kommentar gelöscht“). Logged. */
+    adminDeleteComment(id: string): Promise<Done> {
+      return act('admin_delete_comment', { p_id: id })
     },
   }
 }

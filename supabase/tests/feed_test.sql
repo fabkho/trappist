@@ -285,7 +285,7 @@ select throws_ok(format($$ select public.edit_post(%L, 'neu') $$, :'p_dora'), '2
 select lives_ok(format($$ select public.delete_post(%L) $$, :'p_dora'), 'and can delete it');
 select tests.act_as(:'olga_id');
 select lives_ok(format($$ select public.admin_delete_post(%L) $$, :'p_friends'), 'the Orga deletes any post');
-select is((select array_agg(action order by id) from public.admin_log_entries(10) where action like 'post_%'),
+select is((select array_agg(action order by id) from public.admin_log_entries(10) where action like 'post_%' and at >= now()),
   array['post_pinned', 'post_pinned', 'post_hidden', 'post_deleted'], 'every step is in the log');
 reset role;
 
@@ -297,12 +297,12 @@ select tests.act_as(:'anna_id');
 select public.block_member(:'dora_id');
 select public.unblock_member(:'dora_id');
 select tests.act_as(:'clara_id');
-select throws_ok(format($$ select public.report_feed_item(%L, 'spam') $$, :'p_bad'), '23514', 'report_post_unavailable',
+select throws_ok(format($$ select public.report_feed_item(%L, null, 'spam') $$, :'p_bad'), '23514', 'report_post_unavailable',
   'a post she cannot read cannot be reported');
 select tests.act_as(:'anna_id');
-select throws_ok(format($$ select public.report_feed_item(%L, 'spam') $$, :'p_all'), '23514', 'report_self', 'nor her own');
-select throws_ok(format($$ select public.report_feed_item(%L, 'langweilig') $$, :'p_bad'), '23514', 'report_reason_invalid', 'a reason is one of the keys');
-select lives_ok(format($$ select public.report_feed_item(%L, 'unangemessen', 'Bitte ansehen') $$, :'p_bad'), 'Anna reports a post');
+select throws_ok(format($$ select public.report_feed_item(%L, null, 'spam') $$, :'p_all'), '23514', 'report_self', 'nor her own');
+select throws_ok(format($$ select public.report_feed_item(%L, null, 'langweilig') $$, :'p_bad'), '23514', 'report_reason_invalid', 'a reason is one of the keys');
+select lives_ok(format($$ select public.report_feed_item(%L, null, 'unangemessen', 'Bitte ansehen') $$, :'p_bad'), 'Anna reports a post');
 reset role;
 select is((select excerpt from public.reports where post_id = :'p_bad'), 'Etwas Unfreundliches', 'the text goes along');
 select is((select reported_id from public.reports where post_id = :'p_bad'), :'berit_id'::uuid, 'about its author');

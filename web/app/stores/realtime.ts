@@ -8,6 +8,7 @@ export type LiveEvents = {
   'message.reaction': Extract<RealtimeEvent, { type: 'message.reaction' }>
   'inbox.changed': Extract<RealtimeEvent, { type: 'inbox.changed' }>
   'feed.new': Extract<RealtimeEvent, { type: 'feed.new' }>
+  'feed.comment': Extract<RealtimeEvent, { type: 'feed.comment' }>
   /**
    * Something may have been missed (the channel dropped and is back, the app
    * was in the background, the device came back online, the cold start of
