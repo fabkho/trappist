@@ -175,7 +175,7 @@ public.feed_friends(a, b): exists accepted `connections` row of the unordered pa
 | `edit_post(p_id, p_body)` | F1 | own, not hidden by the Orga; `body` only; poll question via `edit_poll` (F4, refused once voted) |
 | `delete_post(p_id)` | F1 | own (or Orga, logged); cascades; images to trash |
 | `set_post_reaction(p_post, p_emoji)` | F1 | optional convenience; the store may write the table directly as the chat does |
-| `post_reactions(p_post)` | F1 | who reacted with what (faces, filtered by blocks); everyone who sees the post |
+| `post_reactions(p_post)` | F1 | who reacted with what (faces, filtered by blocks); everyone who sees the post. Since r10 security definer over the set-based `feed_reactions_readable` (post and viewer checked once, reactors by joins), not the policy per row |
 | `pin_post(p_id)`, `unpin_post(p_id)` | F1 | `require_admin()` (the Orga; the host is always an admin, `SPEC.md` §3); only `visibility='all'` and not hidden (`feed_pin_needs_all`); pinning replaces the previous pin; logged in `admin_log` |
 | `admin_hide_post(p_id, p_reason)`, `admin_unhide_post(p_id)`, `admin_delete_post(p_id)`, same three for comments | F1/F2 | `require_admin()`; logged |
 | `report_feed_item(p_post, p_comment, p_reason, p_note)` | F1/F2 | as `report_member`, stores the excerpt, shares the 5/24 h limit |
