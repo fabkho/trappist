@@ -29,6 +29,9 @@ import { useSessionStore } from '~/stores/session'
 const route = useRoute()
 const profile = useProfileStore()
 
+/** How old the Feed's and the Orga's dot may be before a tab change reads it again (r10: the database's load). */
+const DOT_FRESH_MS = 60_000
+
 // Locked only once a loaded profile is unfinished; before that, or when
 // it could not be loaded, the tabs look open and the screens say what is wrong.
 const locked = computed(() => profile.profile != null && !profile.isComplete)
@@ -66,13 +69,14 @@ onBeforeUnmount(() => {
 })
 
 // Live: the member's channel (stores/realtime.ts) patches the inbox as messages,
-// reads and requests happen, and a resync after a drop reads it again.
+// reads and requests happen, and a resync after a drop or a return to the app
+// reads it again: the whole inbox on Friends, the dot's counts elsewhere (r10).
 const realtime = useRealtimeStore()
 const stopLive = [
   realtime.on('message.new', (event) => inbox.applyEvent(event)),
   realtime.on('message.read', (event) => inbox.applyEvent(event)),
   realtime.on('inbox.changed', (event) => inbox.applyEvent(event)),
-  realtime.on('resync', () => inbox.resync()),
+  realtime.on('resync', () => inbox.resync(route.path === '/friends')),
 ]
 onBeforeUnmount(() => stopLive.forEach((stop) => stop()))
 
@@ -86,28 +90,31 @@ watch(
 )
 
 // The dot on Feed: an announcement of the Orga (the pinned post) she has not seen on this device, and only that.
-// Which post is pinned is read again on every tab change and when the live channel resyncs, like the Orga's dot.
+// Which post is pinned is read again on tab changes at most once a minute (r10: `feed_pinned` builds the whole
+// post), and when the live channel resyncs; on the Feed its own read brings the pinned post along.
 const feed = useFeedStore()
 const showFeedDot = computed(() => !locked.value && feed.announcementUnseen)
 watch(
   [memberId, locked, () => route.path] as const,
   ([id, isLocked, path]) => {
-    if (id && !isLocked && path !== '/feed') void feed.refreshPinned(id)
+    if (id && !isLocked && path !== '/feed') void feed.refreshPinned(id, { ifOlderThan: DOT_FRESH_MS })
   },
   { immediate: true },
 )
-onBeforeUnmount(realtime.on('resync', () => memberId.value && !locked.value && void feed.refreshPinned(memberId.value)))
+onBeforeUnmount(
+  realtime.on('resync', () => memberId.value && !locked.value && route.path !== '/feed' && void feed.refreshPinned(memberId.value)),
+)
 
 // The last tab, Orga (spec 4.6, #23): only for admins (`my_role()`, read with the
 // profile by the route middleware), never behind the profile gate — an admin
-// without a profile uses it too. Its dot: a report is open. Read again on every
-// tab change, like the inbox's counts.
+// without a profile uses it too. Its dot: a report is open. Read again on tab
+// changes at most once a minute, like the Feed's dot.
 const orgaStore = useOrgaStore()
 const showOrgaDot = computed(() => orgaStore.reportsOpen > 0)
 watch(
   () => [route.path, orgaStore.isAdmin] as const,
   ([path, isAdmin]) => {
-    if (isAdmin && path !== '/orga') void orgaStore.refreshDot()
+    if (isAdmin && path !== '/orga') void orgaStore.refreshDot({ ifOlderThan: DOT_FRESH_MS })
   },
   { immediate: true },
 )

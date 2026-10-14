@@ -48,7 +48,8 @@ Fabian liked the push from Prototype E. A follow-up task, after the Friends tab 
 ## Data needed
 
 Nothing new is stored for the first step; matching reads only public profile fields, already
-behind the profile gate:
+behind the profile gate (since r10 the database keeps what it derives from them, each member's side, in a cache it
+rebuilds after every change: `20270402120000_matching_cache.sql`; derived, not new data):
 
 | Field | Source | Role |
 |---|---|---|

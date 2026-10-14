@@ -171,6 +171,28 @@ describe.skipIf(!deno)('the function, against a TMDB stub', () => {
     expect(await poster('/missing.jpg')).toBeNull()
   })
 
+  it('answers the posters of a whole list in one call, in order, and the preflight may be kept a day', async () => {
+    asked.length = 0
+    const res = await post(dora, { posters: [FLEABAG.poster_path, '/missing.jpg', 'https://evil.example/x.jpg', FLEABAG.poster_path, DUNE.poster_path], size: 'w154' })
+    expect(res.status).toBe(200)
+    const { posters } = (await res.json()) as { posters: (string | null)[] }
+    // Distinct, allowed paths only; one entry each, in the order asked (the duplicate and the foreign host are dropped).
+    expect(posters).toHaveLength(4)
+    expect(Buffer.from(posters[0]!, 'base64')).toEqual(COVER)
+    expect(posters[1]).toBeNull()
+    expect(posters[2]).toBeNull()
+    expect(Buffer.from(posters[3]!, 'base64')).toEqual(COVER)
+    expect(asked.map((a) => a.path).sort()).toEqual([`/t/p/w154${DUNE.poster_path}`, `/t/p/w154${FLEABAG.poster_path}`, '/t/p/w154/missing.jpg'].sort())
+    // The same checks as every other call: no member, no batch.
+    expect((await ask(null, { method: 'POST', body: JSON.stringify({ posters: ['/a.jpg'] }) })).status).toBe(403)
+    expect((await ask(stack.anonKey, { method: 'POST', body: JSON.stringify({ posters: ['/a.jpg'] }) })).status).toBe(403)
+    // Through the data layer: one call for the list.
+    const posterOf = createScreenSearch(dora.client).poster
+    expect(await Promise.all([posterOf(FLEABAG.poster_path), posterOf(DUNE.poster_path)])).toEqual([expect.stringMatching(/^blob:/), expect.stringMatching(/^blob:/)])
+    const preflight = await fetch(FUNCTION_URL, { method: 'OPTIONS' })
+    expect(preflight.headers.get('access-control-max-age')).toBe('86400')
+  })
+
   it('keeps the poster of a picked suggestion in our bucket, at the size the shelves need, once', async () => {
     asked.length = 0
     const first = await (await post(dora, { store: FLEABAG.poster_path })).json()

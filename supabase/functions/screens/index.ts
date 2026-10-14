@@ -9,6 +9,10 @@
 //   GET  ?poster=/x.jpg&size=w154
 //                            the picture's bytes (w92, w154 or w342), fetched by the function from TMDB's
 //                            image host only
+//   POST {posters: [path], size?}
+//                            the posters of a whole suggestion list in one call (at most 8) → {posters: [base64 |
+//                            null, …]} in the order asked: one invocation instead of one per poster
+//                            (docs/plans/edge-diet.md). GET stays for older apps
 //   POST {store: "/x.jpg"}   the poster of a picked suggestion (w342), kept once in our bucket `covers` →
 //                            {poster: "screens/<hash>.jpg"} (null when it could not be kept); the app passes
 //                            the path on to set_screens()
@@ -34,7 +38,7 @@
 //
 // Pure parts, ranking and parsing: tmdb.ts. The cover helpers (names, image types) are books/covers.ts.
 
-import { imageExtension, MIME, nameHash, secretsMatch, storedPath } from '../books/covers.ts'
+import { imageExtension, MIME, nameHash, previewAnswer, previewRequest, secretsMatch, storedPath } from '../books/covers.ts'
 import { looksLikeImage } from '../books/catalog.ts'
 import {
   candidateOf,
@@ -66,6 +70,8 @@ const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  // A preflight is an invocation too: let the browser keep the answer (Chrome caps it at 2 h, Safari at 10 min).
+  'Access-Control-Max-Age': '86400',
 }
 
 function json(status: number, body: unknown): Response {
@@ -74,6 +80,9 @@ function json(status: number, body: unknown): Response {
 
 // ------------------------------------------------------------- who asks
 
+// Per isolate, and production boots a fresh isolate for nearly every request (the Edge Logs show `Boot` +
+// `Shutdown (EarlyDrop)` per invocation): this memory almost never hits. What saves the `books_allowed` round
+// trips is asking fewer times, i.e. the batch call (docs/plans/edge-diet.md), not this map.
 const allowedUntil = new Map<string, number>()
 
 /** Signed in, a profile, not banned; remembered for a minute per token (posters come several at a time). */
@@ -164,6 +173,18 @@ async function poster(path: string, size: string): Promise<Response> {
     status: 200,
     headers: { ...CORS, 'Content-Type': 'application/octet-stream', 'Cache-Control': 'private, max-age=86400' },
   })
+}
+
+/**
+ * The posters of a whole suggestion list in one call (`{posters: [path, …], size?}`, at most 8): the answer is
+ * `{posters: [base64 | null, …]}` in the order asked. One invocation instead of one per poster (docs/plans/edge-diet.md).
+ */
+async function posterBatch(paths: unknown, size: unknown): Promise<Response> {
+  const wanted = typeof size === 'string' && isSize(size) ? size : 'w154'
+  const images = await Promise.all(
+    previewRequest(paths).map((path) => (isPosterPath(path) ? fetchPoster(wanted, path).catch(() => null) : null)),
+  )
+  return json(200, { posters: previewAnswer(images) })
 }
 
 const serviceKey = () => env('SUPABASE_SERVICE_ROLE_KEY')
@@ -342,6 +363,10 @@ Deno.serve(async (req) => {
       // The picked suggestion's poster, kept by us; null when it cannot be (the title is saved without).
       const path = isPosterPath(body.store) ? await storePoster(body.store).catch(() => null) : null
       return json(200, { poster: path })
+    }
+    if (body && typeof body === 'object' && 'posters' in body) {
+      failure = { posters: [] }
+      return await posterBatch(body.posters, body.size)
     }
     const q = cleanQuery(body?.q)
     if (!q) return json(200, { items: [] })
