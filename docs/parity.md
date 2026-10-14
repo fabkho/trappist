@@ -1396,14 +1396,26 @@ exactly that version, else the newest older one (a patch release with only fixes
 Sheet (`UiSheet`, `testid` `whatsNew`, no Cancel): grabber, title "Was ist neu", "Fertig" at the right (the action; swipe down, scrim,
 Escape and the system Back close it too); body: a mono caption "Version 1.2.0 · 8. Oktober 2026" (the version and day of the *note*
 shown), then the bullets, each with a small `accent` dot. No note at all: "Zu dieser Version gibt es noch keine Neuigkeiten."
+Rich items (r10-whats-new-rich, `docs/plans/whats-new-rich.md`; owner's prototype branch, not merged): a bullet may carry
+`title: …` and `art: …` on lines indented under it (`utils/whatsNew.ts` → `blocks`, absent for a plain list), and the item is
+then drawn as a serif heading (`h3`, `callout`), a picture from the app's own set
+(`utils/whatsNewArt.ts`; `components/whats-new/Art.vue` + `art/*.vue`: `chat-reply`, `feed-comments`) in an inset panel
+(`bg-surface`, faint hairline), and the sentence under both. Everything else is unchanged, and **a picture is rare on purpose**:
+it is for what a member has to *see* (a gesture, a thread of answers) — a cue, a hint, a limit or a fix stays a sentence.
+An `art:` name this build does not know draws nothing (the sentence stays), and a note that is a plain bullet list renders
+exactly as before. The panels are drawn, not screenshots: tokens and the app's shapes at `caption` size, invented members and
+words (`copy/settings.ts` → `whatsNew.demo`), no member's data, and `aria-hidden` (the sentence carries the item). The
+chat-reply drawing loops on the app's `wave` tokens and stands still under Reduce Motion with a still that shows the same
+thing (the bubble where the finger left it, the arrow lit, the quote marked).
 It is part of the tabs layout (one sheet for the whole app); never on the sign-in screens or the wizard.
 Opening: (1) from Einstellungen' version line, any time; (2) **by itself, once per device, after an update**: the tabs layout asks at start,
 local storage `bookretreats.whatsNew` holds the last version this device has seen. Never seen one (first start, or before this feature): the
 current version is stored and nothing opens. Seen an older version: the version is stored, and the sheet opens **only when there is a note for exactly
 the current version** (an update without a note, such as a fix release, stays quiet). Seen the same or a newer version (a rollback): nothing,
 the stored number stays. Storage blocked: nothing, never on every start.
-IDs: `whatsNew` (the sheet), `whatsNew.action` ("Fertig"), `whatsNew.notes`, `whatsNew.version`, `whatsNew.item`, `whatsNew.none`, `settings.whatsNew`.
-Rules: `web/tests/whats-new.test.ts` (which note a build embeds, when a device opens it, the note files are for members); no e2e flow.
+IDs: `whatsNew` (the sheet), `whatsNew.action` ("Fertig"), `whatsNew.notes`, `whatsNew.version`, `whatsNew.item` (one per bullet, rich or plain), `whatsNew.title` (a rich item's heading), `whatsNew.art` (`data-art` names the picture), `whatsNew.none`, `settings.whatsNew`.
+Rules: `web/tests/whats-new.test.ts` (which note a build embeds, when a device opens it, the note files are for members); no e2e flow
+(the sheet is still driven end to end by `web/scripts/whats-new-shots.spec.ts`, a shot script, not a flow).
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### App-Update  (web: `plugins/app-update.client.ts`, `stores/appUpdate.ts`, `utils/appUpdate.ts`, `components/shell/ShellUpdateSheet.vue`, `copy/update.ts`, `public/_headers`, `nuxt.config.ts` → `pwa`, `experimental`)
