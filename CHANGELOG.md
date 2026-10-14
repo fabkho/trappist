@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.1](https://github.com/fabkho/trappist/compare/v1.25.0...v1.25.1) (2026-10-14)
+
+
+### Performance
+
+* **db:** Feed reactions and comments checked set-based, not per row ([#268](https://github.com/fabkho/trappist/issues/268)) ([919f163](https://github.com/fabkho/trappist/commit/919f1635b9392fd24fafa2f043ea301532b6e1fc))
+
 ## [1.25.0](https://github.com/fabkho/trappist/compare/v1.24.0...v1.25.0) (2026-10-14)
 
 
