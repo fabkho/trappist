@@ -37,6 +37,11 @@ behavior explicit and its layers clean.
   a Workbox pattern for a cross-origin request must match the URL from its first character, and a plugin
   function is copied into the worker by its source (no TypeScript, nothing from outside itself).
 
+- **Edge Function calls are invocations on a Free quota** (500 k a month; docs/plans/edge-diet.md): the isolate is
+  new for nearly every request, so a cache inside a function never hits. Collect the asks of one moment into one
+  call (`app/data/previewImages.ts` does it for the search lists' covers and posters), keep results on the
+  device, never call a function on a mount, and give a function's CORS answer `Access-Control-Max-Age`.
+
 ## UI
 - Mobile only: floating tab bar, bottom sheets, 44px touch targets, `env(safe-area-inset-*)`.
   No desktop layouts.

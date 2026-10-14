@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { imageType } from './chat'
+import { createPreviewLoader, readPreviewBatch, type PreviewStore } from './previewImages'
 import { bookQuery, isAbort } from './bookSearch'
 import type { ScreenKind } from './more'
 
@@ -63,10 +64,36 @@ export type ScreenSearch = {
   posterNow: (path: string) => string | null
 }
 
-export function createScreenSearch(client: SupabaseClient): ScreenSearch {
+/** One poster through the function's single-poster GET: what an older function version answers (no batch yet). */
+async function singlePoster(client: SupabaseClient, path: string): Promise<Blob | null> {
+  const { data, error } = await client.functions.invoke<Blob>(`screens?poster=${encodeURIComponent(path)}&size=w154`, {
+    method: 'GET',
+  })
+  if (error || !(data instanceof Blob) || data.size === 0) return null
+  const head = new Uint8Array(await data.slice(0, 12).arrayBuffer())
+  const type = imageType(head)
+  return type.startsWith('image/') ? new Blob([data], { type }) : null
+}
+
+/**
+ * `store` keeps posters between sessions (previewImages.ts; shared with the covers, so keyed `tmdb:<path>`).
+ * The posters of one moment go to the function as one call (`{posters: [...]}`, docs/plans/edge-diet.md).
+ */
+export function createScreenSearch(client: SupabaseClient, store?: PreviewStore): ScreenSearch {
   const answers = new Map<string, ScreenSuggestion[]>()
-  const posters = new Map<string, Promise<string | null>>()
-  const loaded = new Map<string, string>()
+  const previews = createPreviewLoader({
+    store: store && {
+      get: (key) => store.get(`tmdb:${key}`),
+      put: (key, blob) => store.put(`tmdb:${key}`, blob),
+    },
+    async fetchBatch(paths) {
+      const { data, error } = await client.functions.invoke('screens', { body: { posters: paths, size: 'w154' } })
+      if (error) return paths.map(() => null)
+      const blobs = readPreviewBatch(data, 'posters', paths.length)
+      // No batch answer: a function version from before it. One by one, as it always was.
+      return blobs ?? Promise.all(paths.map((path) => singlePoster(client, path).catch(() => null)))
+    },
+  })
 
   return {
     async search(text, signal) {
@@ -89,31 +116,9 @@ export function createScreenSearch(client: SupabaseClient): ScreenSearch {
       return found
     },
 
-    poster(path) {
-      const remembered = posters.get(path)
-      if (remembered) return remembered
-      const loading = (async () => {
-        const { data, error } = await client.functions.invoke<Blob>(`screens?poster=${encodeURIComponent(path)}&size=w154`, {
-          method: 'GET',
-        })
-        if (error || !(data instanceof Blob) || data.size === 0) return null
-        const head = new Uint8Array(await data.slice(0, 12).arrayBuffer())
-        const type = imageType(head)
-        if (!type.startsWith('image/')) return null
-        return URL.createObjectURL(new Blob([data], { type }))
-      })().catch(() => null)
-      posters.set(path, loading)
-      // A failed poster may load next time.
-      void loading.then((got) => {
-        if (got === null) posters.delete(path)
-        else loaded.set(path, got)
-      })
-      return loading
-    },
+    poster: (path) => previews.load(path),
 
-    posterNow(path) {
-      return loaded.get(path) ?? null
-    },
+    posterNow: (path) => previews.now(path),
   }
 }
 
