@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.23.0](https://github.com/fabkho/trappist/compare/v1.22.0...v1.23.0) (2026-10-14)
+
+
+### Features
+
+* **orga:** a birthday day in the calendar opens everyone born that day ([#248](https://github.com/fabkho/trappist/issues/248)) ([c355091](https://github.com/fabkho/trappist/commit/c355091ea0e4d2737f28993e59806049f56308e4))
+
+
+### Fixes
+
+* **ios:** the Feed comment bar stays above the keyboard on posts below the fold ([#247](https://github.com/fabkho/trappist/issues/247)) ([4e7ac5e](https://github.com/fabkho/trappist/commit/4e7ac5e8bd9aefe4b0eb0b705ebfd5a8403fbc22))
+
 ## [1.22.0](https://github.com/fabkho/trappist/compare/v1.21.0...v1.22.0) (2026-10-14)
 
 
