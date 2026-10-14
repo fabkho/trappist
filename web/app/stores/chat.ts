@@ -17,6 +17,7 @@ import { quoteName, quotePreview, type Quoted } from '~/components/chat/reply'
 import { chat as chatCopy } from '~/copy/chat'
 import { createInbox } from '~/data/inbox'
 import { createMatching, type Reason } from '~/data/matching'
+import { worthSigningAgain } from '~/data/media'
 import { createMembers, type MemberProfile } from '~/data/members'
 import { claimQueue, type TabQueue } from '~/data/queueOwnership'
 import { createReadGate } from '~/utils/readGate'
@@ -572,6 +573,18 @@ export const useChatStore = defineStore('chat', () => {
     if (result.error !== null) return
     const at = Date.now()
     for (const [path, url] of Object.entries(result.data)) mediaUrls[path] = { url, at }
+  }
+
+  /**
+   * A picture in the thread did not load: its signed URL ran out (an old page asks for one fifteen minutes
+   * old; the audit of 2026-10-14 saw 14 chat-media 400s) and is asked for again — unless it was signed a
+   * moment ago, which means the file itself is gone (`worthSigningAgain`). The bubble keeps its
+   * „nicht verfügbar“ until the new URL is there; the full-screen viewer draws the same URL and follows.
+   */
+  function mediaFailed(path: string) {
+    if (!worthSigningAgain(mediaUrls[path]?.at, Date.now())) return
+    delete mediaUrls[path]
+    void resolveMedia()
   }
 
   watch(
@@ -1354,6 +1367,7 @@ export const useChatStore = defineStore('chat', () => {
     react,
     sentAt,
     retry,
+    mediaFailed,
     gifs,
     gifsConfigured,
     loadOwnPhone,

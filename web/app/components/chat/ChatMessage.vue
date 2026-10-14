@@ -89,6 +89,8 @@ const emit = defineEmits<{
   reply: [key: string]
   /** A tap on the bubble's quote: find that message and light it up. */
   quoteTap: [id: string]
+  /** A picture did not load (its signed URL has run out): the thread asks for a new one. */
+  mediaFailed: [path: string]
 }>()
 
 // A picture keeps its shape before it loads: as wide as 70 % of the thread or
@@ -106,6 +108,19 @@ const mediaLabel = computed(() =>
 const tail = computed(() => (props.endsRun ? (props.item.mine ? 'rounded-br-tail' : 'rounded-bl-tail') : ''))
 const broken = ref(false)
 watch(() => props.item.media?.url, () => (broken.value = false))
+
+/**
+ * A picture did not load: the URL it was signed from has run out (they live fifteen minutes; 14 chat
+ * photos came back as 400 in the audit of 2026-10-14). The bubble says „nicht verfügbar“ and the thread
+ * asks for a new URL — `item.media.url` changes when it is there, and the watch above takes the sentence
+ * away again. Nothing changes when the thread does not ask (the URL was signed a moment ago, so the file
+ * is gone), and then the sentence stays, which is the truth.
+ */
+function mediaFailed() {
+  broken.value = true
+  const path = props.item.media?.path
+  if (path) emit('mediaFailed', path)
+}
 
 function tapMedia(event: Event) {
   if (swallowAfterPress(event)) return
@@ -533,7 +548,7 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
               loading="lazy"
               decoding="async"
               data-testid="chat.mediaImage"
-              @error="broken = true"
+              @error="mediaFailed"
             />
             <span v-else-if="broken" class="flex size-full items-center justify-center px-sm text-center text-caption text-ink-faint">
               {{ chat.media.unavailable }}

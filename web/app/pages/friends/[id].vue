@@ -542,6 +542,15 @@ const viewingLabel = computed(() =>
   viewing.value?.media?.kind === 'gif' ? chat.media.gif(viewing.value.mine) : chat.media.photo(!!viewing.value?.mine),
 )
 
+/**
+ * A picture did not load, in the thread or full screen: the signed URL has run out (fifteen minutes; the
+ * audit of 2026-10-14 counted 14 chat photos whose URL had expired) and is signed anew. The URL the
+ * thread draws changes with it, so the bubble and the open viewer both take the picture from there.
+ */
+function mediaFailed(path: string | null | undefined) {
+  if (path) store.mediaFailed(path)
+}
+
 const profileLabel = computed(() =>
   store.info ? chat.openProfile(store.info.isHost ? `${store.info.name}, ${memberCopy.host}` : store.info.name) : '',
 )
@@ -672,6 +681,7 @@ const profileLabel = computed(() =>
               @react="react"
               @reply="startReply"
               @quote-tap="openQuote"
+              @media-failed="mediaFailed"
             />
           </li>
         </template>
@@ -763,7 +773,12 @@ const profileLabel = computed(() =>
 
     <ChatPhoneSheet v-model:open="phoneOpen" />
     <ChatGifPicker v-model:open="gifOpen" @pick="sendGif" />
-    <ChatMediaViewer :url="viewing?.media?.url ?? null" :label="viewingLabel" @close="viewing = null" />
+    <ChatMediaViewer
+      :url="viewing?.media?.url ?? null"
+      :label="viewingLabel"
+      @close="viewing = null"
+      @failed="mediaFailed(viewing?.media?.path)"
+    />
     <MemberSheetHost />
   </div>
 </template>

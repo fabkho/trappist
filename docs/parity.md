@@ -853,9 +853,12 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   `fill` while it loads; the image fills the whole shape: hers with the hairline drawn over the picture and
   `shadowRaised`, mine without a frame; mine on the right, hers on the left; label
   "Dein Foto" / "Foto" / "Dein GIF" / "GIF". The image comes from a signed URL (15 minutes); one that fails reads
-  "Bild gerade nicht verfügbar" and a tap tries again. A tap on a loaded one opens it full screen ("Groß ansehen").
+  "Bild gerade nicht verfügbar" and a tap tries again, and the thread signs the picture anew for it
+  (`store.mediaFailed`: the URL has run out — unless it was signed seconds ago, which means the file is gone; the new
+  URL takes the sentence away). A tap on a loaded one opens it full screen ("Groß ansehen").
 - Full screen (`ChatMediaViewer`): `ink` background over everything, the picture fitted (`object-contain`), a white
-  "×" top right ("Schließen"); Escape closes it too.
+  "×" top right ("Schließen"); Escape closes it too. It draws the same signed URL, so one that fails to load full
+  screen is signed anew the same way (the viewer asks, the thread re-signs).
 - Sending works like a text (optimistic, same queue, same retry): the bubble at once from the local picture, 70 %
   until stored, "Nicht gesendet. Tippen, um es noch einmal zu versuchen." on failure (an upload that never finished
   is uploaded again on the tap).
@@ -960,7 +963,8 @@ screen, the inbox line), the sweep: `supabase/tests/chat_media_sweep_test.sql`, 
 `web/tests/queue-ownership.test.ts`; a conversation that is not hers, the refusal sentences:
 `web/tests/chat.test.ts`, `web/tests/chat-rules.test.ts`; reactions: `web/tests/chat.test.ts`,
 `web/tests/realtime.test.ts`, `supabase/tests/message_reactions_test.sql`;
-helpers `web/tests/chat-timeline.test.ts`, `web/tests/chat-media.test.ts`, `web/tests/klipy.test.ts` (recorded KLIPY answers, `supabase/tests/klipy_gifs_test.sql`)
+helpers `web/tests/chat-timeline.test.ts`, `web/tests/chat-media.test.ts`, `web/tests/klipy.test.ts` (recorded KLIPY answers, `supabase/tests/klipy_gifs_test.sql`),
+a picture whose URL ran out and is signed again: `web/tests/media-url.test.ts` (the rule both stores ask)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Nummer teilen  (web: `components/chat/ChatPhoneSheet.vue`, `ChatPhoneCard.vue`, `stores/chat.ts`, `data/chat.ts`)
