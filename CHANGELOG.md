@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.22.0](https://github.com/fabkho/trappist/compare/v1.21.0...v1.22.0) (2026-10-14)
+
+
+### Features
+
+* **auth:** sign-in mail through our own hook — Resend first, Brevo when Resend's day is over (switched off) ([#240](https://github.com/fabkho/trappist/issues/240)) ([38a1875](https://github.com/fabkho/trappist/commit/38a1875c5f71c192769d2551f041db8f51c31998))
+* **feed:** photo posts with up to four photos, and GIFs in comments ([#242](https://github.com/fabkho/trappist/issues/242)) ([a7e3e90](https://github.com/fabkho/trappist/commit/a7e3e90b0d3c5aa38a730e053ca81af227bd834e))
+
+
+### Fixes
+
+* **update:** one tap reaches the build the server deploys, however far behind ([#244](https://github.com/fabkho/trappist/issues/244)) ([7f7f827](https://github.com/fabkho/trappist/commit/7f7f827069fb5b7f73e5dc659b2b441b9ad884d9))
+
 ## [1.21.0](https://github.com/fabkho/trappist/compare/v1.20.0...v1.21.0) (2026-10-14)
 
 
