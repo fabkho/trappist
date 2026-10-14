@@ -530,6 +530,8 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
               :alt="mediaLabel"
               class="size-full object-cover"
               draggable="false"
+              loading="lazy"
+              decoding="async"
               data-testid="chat.mediaImage"
               @error="broken = true"
             />

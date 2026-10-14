@@ -9,7 +9,8 @@ import { gridFor } from './imageGrid'
 // tile is a button: a tap shows the photo whole in `UiMediaViewer`, which grows out of the tile and shrinks back
 // into it (340 ms in, 240 ms out, docs/MOTION.md). The files are private: the URLs are signed and asked for
 // through the Feed store (`ensureMedia`), a skeleton stands in until they are there, and a photo that fails to
-// load because its URL ran out asks again (`mediaFailed`).
+// load because its URL ran out asks again (`mediaFailed`). A tile loads lazily: a page of posts is longer
+// than the screen, and a picture nobody has scrolled to yet is bytes nobody needs (docs/plans/storage-egress.md).
 const props = defineProps<{
   images: FeedImage[]
   /** Whose photos: the author's name, for the labels. */
@@ -53,6 +54,7 @@ function view(at: number, event: Event) {
         :alt="copy.photos.alt(i + 1, shown.length, name)"
         class="size-full object-cover"
         draggable="false"
+        loading="lazy"
         decoding="async"
         @error="store.mediaFailed(image.path)"
       />
