@@ -343,7 +343,10 @@ does the same with its own navigation state: "which member is shown" is the one 
 States: loading (quiet placeholders in the loading wave, on the head's lines) · profile · unavailable · profile could not be loaded
 Frame (layout C): bottom sheet (`vaul-vue` on web; the platform's own on iOS/Android) on `surfaceSheet` with the sheet
 corners and shadow, the grabber (`inkGhost`) on top, detents `medium` (opens here, the map stays in view) and `large`
-(a little under the full height, a strip of the map above it), the `scrim` over what is behind.
+(a little under the full height, a strip of the map above it), the `scrim` over what is behind. The scrim stands at every
+detent, and only a finger below `medium` thins it (`scrimAt`, `components/member/detents.ts`): Vaul hides its overlay as
+soon as the sheet stands above `fadeFromIndex` — at `large` — so the dim is written inline and never left to Vaul's
+stylesheet (r10: a pull at the content's top took the inline opacity away and the dim was gone for good).
 The action area (see Verbinden) is a **fixed footer**: at the bottom of the screen, the sheet's width and surface, a
 hairline on top, the safe area under it, above the sheet. It stands still while the sheet moves between `medium` and
 `large`, by the finger or settling: pulling up pulls the tiles out from behind it, 1:1 with the finger (no fade). The
