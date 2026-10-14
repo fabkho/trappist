@@ -675,6 +675,41 @@ Thread:
     error goes). Hers arrives at the other member live (`message.reaction`), without a reload; never a push, never
     in Friends. Reactions are read with the thread and again after a gap in the channel.
   - Motion: docs/MOTION.md, "Reactions".
+- Answering one message (owner's round r10, "wie bei WhatsApp"; `components/chat/ChatMessage.vue`, `ChatQuote.vue`,
+  `components/chat/reply.ts`, `ChatComposer.vue`, `stores/chat.ts`, `messages.reply_to`). One message of the thread may
+  answer another one **of the same conversation**, hers or mine; the answer carries the quoted message on top of its
+  own bubble, and a tap on the quote goes back to it. Only words, photos, GIFs and recordings may answer (a system line
+  cannot; „Nummer teilen“ shares her number, it does not answer).
+  - The swipe: a finger on a bubble that goes **clearly right** (the horizontal axis wins by ≥ 8 px of travel, and the
+    gesture never starts in the left 20 px — the browser's/iOS's back swipe, `EDGE_PX`) pulls the bubble along 1:1 and
+    shows the reply arrow at the left of the row, fading and growing with the pull. Past **60 px** (`REPLY_THRESHOLD`)
+    a light haptic tick says letting go will answer, the arrow lights in the accent, and the pull slows to a third of
+    the finger and stops at 88 px. Let go there: the composer quotes that message. Let go short of it, drag left, or
+    take the finger off with a scroll: nothing happens and the bubble settles back (`quick`, `standard`). Only a finger
+    or a pen swipes; a mouse drag selects text, as before. The press is the swipe's once it is horizontal, so no
+    reaction bar opens under it, and the click that ends a swipe is not a tap on the bubble (`touch-action:
+    manipulation` on the bubble; the thread's own scroll is never touched).
+  - Without a gesture: the message's menu (the reaction bar, long press / „Reagieren“) carries „Antworten“ next to
+    „Kopieren“ — for a mouse, a keyboard and VoiceOver (`chat.reactionReply`).
+  - The composer shows the quote over the capsule while she answers: the accent stripe, the name ("Du" for her own
+    message, otherwise her name) and the message's first words on one line (a voice message "🎤 Sprachnachricht", a GIF
+    "GIF", a photo "Foto", a cleared number "Nicht mehr verfügbar"; a message whose sender deleted her account reads as
+    it does in the thread), plus the ✕ that takes it back (`chat.quoteBar`, `chat.quoteBarName`, `chat.quoteBarPreview`,
+    `chat.quoteCancel`). The quote bar does not fold away with the chips while the keyboard is up, and the field keeps
+    the focus: starting to answer puts the keyboard there, as in WhatsApp. Taking the quote back (or changing the
+    conversation, or sending) clears it; what she already typed stays.
+  - The sent answer: the quote sits inside its bubble, on top, tinted (`fill` on her paper card, a 10 % `onInk` lift on
+    mine) with the accent stripe, the name in `caption` (medium) and the words on one or two lines (clipped, one-lined:
+    newlines collapse). A tap on it (`chat.quote`) finds the original — paging up to five more pages if it is further
+    back than she has loaded — scrolls it into view (`smooth`, at once under Reduce Motion) and rings it once
+    (`data-highlight` on the message, docs/MOTION.md, "Quote"). A quote whose message is gone (a deleted message took
+    the pointer with it, or the one it names cannot be read) is not a button and says "Nachricht gelöscht".
+  - The quote comes from the messages the client has (the thread, or a fetched one it has not seen: one row by id, the
+    same RLS as the thread); the realtime payload carries `reply_to`, so an answer arriving live shows its quote at
+    once. Answering an answer is one message, not a chain: the quote shows that one message, as in WhatsApp.
+  - Refusals (pgTAP): a message of another conversation, or one that is not there, cannot be answered —
+    "Auf diese Nachricht kannst du nicht antworten." (`message_reply_unavailable`); the row keeps no pointer to a
+    deleted message (`on delete set null`), and a message can never answer itself.
 - System line (`systemText(key)`, today "Ihr seid jetzt verbunden."): centred `caption` in `inkFaint`, no bubble.
 - A shared number: the phone card (see Nummer teilen), on the sharer's side, 78 % wide.
 - Read: "Gelesen" (`caption`, `inkFaint`) under **my last message only**, once she has read it (`readAt`, live
