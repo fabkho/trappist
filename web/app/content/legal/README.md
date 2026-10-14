@@ -53,6 +53,14 @@ Each statement was read on the provider's own page.
   All account data, email metadata and logs are stored in the US regardless of sending region
   (https://resend.com/docs/dashboard/domains/regions). Email and log data are kept 30 days
   (https://resend.com/security/gdpr).
+- **Brevo** (the sign-in mail's fallback when Resend refuses, docs/plans/mail-fallback.md; added 2026-10-14):
+  for customers in Germany the contracting party is **Brevo GmbH** (formerly Sendinblue GmbH),
+  Köpenicker Str. 126, 10179 Berlin (supplemental terms, https://www.brevo.com/legal/termsofuse/); the
+  DPA is part of the terms (Art. 28, SCCs and the EU-US Data Privacy Framework for transfers) and lists
+  its infrastructure at OVH (France) and Google Cloud (Belgium) with further sub-processors in the US/EU.
+  The privacy policy names Sendinblue SAS, Paris, for requests to Brevo as a controller. Only the address
+  and the code mail reach Brevo, only on a send Resend did not make. Free plan: a Brevo footer in the mail.
+  Not checked: how long Brevo keeps transactional logs (the text says nothing about it).
 - **KLIPY** (the chat's GIF search, #68, replaces GIPHY; owner's decision, checked 2026-10-08): the
   privacy policy (https://klipy.com/support/privacy-policy) and the terms
   (https://klipy.com/support/terms-services) name **Kikliko, Inc.** ("KLIPY"), 505 Montgomery St. Ste 1100,

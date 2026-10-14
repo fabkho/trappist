@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { eyebrowDay, firstName, fmtRange, stamp } from '~/components/orga/format'
 import { orga } from '~/copy/orga'
+import { MAIL_LOG_ACTIONS } from '~/data/admin'
 import { membersPath, useOrgaStore } from '~/stores/orga'
 
 // Übersicht, the root of the Orga tab (spec 4.6, #23), as a Libellus tab like Friends: its own
@@ -96,7 +97,15 @@ const reportsCaption = computed(() =>
 
 const lastLogLine = computed(() => {
   const l = store.lastLog
-  return l ? orga.overview.lastLog(firstName(l.actorName) || orga.log.someone, stamp(l.at, now.value)) : orga.overview.emptyLog
+  if (!l) return orga.overview.emptyLog
+  const who = MAIL_LOG_ACTIONS.includes(l.action) ? orga.log.system : firstName(l.actorName) || orga.log.someone
+  return orga.overview.lastLog(who, stamp(l.at, now.value))
+})
+
+/** Only on a day the sign-in mail had trouble: "Fallback heute 3×" / "heute 1× nicht gesendet". */
+const mailLine = computed(() => {
+  const m = store.mailStatus
+  return m && (m.fallbackToday > 0 || m.failedToday > 0) ? orga.overview.mailToday(m.fallbackToday, m.failedToday) : ''
 })
 
 /** Who is going to the next weekend, where the Orga already knows them. */
@@ -270,6 +279,7 @@ async function congratulate(memberId: string) {
             </span>
             <span v-else class="figures text-caption text-ink-faint" data-testid="orga.reportsCount">{{ reportsCaption }}</span>
           </UiRow>
+          <UiRow v-if="mailLine" icon="mail" :label="orga.overview.mail" :value="mailLine" to="/orga/protokoll" chevron mono data-testid="orga.rowMail" />
           <UiRow icon="history" :label="orga.overview.log" :value="lastLogLine" to="/orga/protokoll" chevron mono data-testid="orga.rowLog" />
         </UiRowGroup>
       </section>

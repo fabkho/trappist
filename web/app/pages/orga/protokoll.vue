@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { firstName, fmtDate } from '~/components/orga/format'
 import { orga } from '~/copy/orga'
-import type { LogEntry } from '~/data/admin'
+import { MAIL_LOG_ACTIONS, type LogEntry } from '~/data/admin'
 import { useOrgaStore } from '~/stores/orga'
 
 // Protokoll (spec 4.6, #26; layout C, docs/design-sketches/orga): what the Orga
@@ -53,10 +53,14 @@ const days = computed(() => {
 
 const NuxtLink = resolveComponent('NuxtLink')
 
-const actor = (e: LogEntry) => firstName(e.actorName) || e.actorName || orga.log.someone
+const isMail = (e: LogEntry) => MAIL_LOG_ACTIONS.includes(e.action)
+// A mail line has no actor: the sign-in mail itself is its subject.
+const actor = (e: LogEntry) => (isMail(e) ? orga.log.system : firstName(e.actorName) || e.actorName || orga.log.someone)
 const what = (e: LogEntry) => orga.log.actions[e.action](e.targetLabel ?? orga.log.unknownTarget, e.detail ?? {})
 const reason = (e: LogEntry) =>
-  e.action === 'member_banned' && typeof e.detail.reason === 'string' && e.detail.reason ? orga.log.reason(e.detail.reason) : null
+  isMail(e)
+    ? orga.log.mailAttempts(e.detail) || null
+    : e.action === 'member_banned' && typeof e.detail.reason === 'string' && e.detail.reason ? orga.log.reason(e.detail.reason) : null
 
 function linkOf(e: LogEntry): string | undefined {
   // Profil-Auswahl: to the list the line is about.

@@ -18,7 +18,16 @@ export const FEED_NOTIFICATION_KINDS = [
   'feedPinned',
   'feedFriendPosts',
 ] as const
-export const NOTIFICATION_KINDS = [...CHAT_NOTIFICATION_KINDS, ...FEED_NOTIFICATION_KINDS] as const
+/**
+ * The Orga's own (docs/plans/mail-fallback.md, "Telling the Orga"): a push when the sign-in mail has trouble. Shown to
+ * admins only, on until she turns it off; nobody else's is ever asked.
+ */
+export const ORGA_NOTIFICATION_KINDS = ['orgaMail'] as const
+export const NOTIFICATION_KINDS = [
+  ...CHAT_NOTIFICATION_KINDS,
+  ...FEED_NOTIFICATION_KINDS,
+  ...ORGA_NOTIFICATION_KINDS,
+] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 
 /** What each switch is called in the settings, in this order. */
@@ -32,6 +41,7 @@ export const NOTIFICATION_LABELS: Record<NotificationKind, string> = {
   feedPollEnded: 'Umfrage beendet',
   feedPinned: 'Ankündigungen der Orga',
   feedFriendPosts: 'Neue Beiträge von Freunden',
+  orgaMail: 'Probleme mit der Anmelde-Mail',
 }
 
 /**
@@ -50,6 +60,7 @@ type PrefsRow = {
   feed_poll_ended: boolean
   feed_pinned: boolean
   feed_friend_posts: boolean
+  orga_mail: boolean
   updated_at: string | null
 }
 
@@ -63,6 +74,7 @@ const toPrefs = (r: PrefsRow): NotificationPrefs => ({
   feedPollEnded: r.feed_poll_ended,
   feedPinned: r.feed_pinned,
   feedFriendPosts: r.feed_friend_posts,
+  orgaMail: r.orga_mail,
   updatedAt: r.updated_at,
 })
 
@@ -96,6 +108,7 @@ export function createNotificationPrefs(client: SupabaseClient) {
           p_feed_poll_ended: changes.feedPollEnded ?? null,
           p_feed_pinned: changes.feedPinned ?? null,
           p_feed_friend_posts: changes.feedFriendPosts ?? null,
+          p_orga_mail: changes.orgaMail ?? null,
         })
         .single<PrefsRow>()
       if (error || !data) return failed(translateProfileError(error?.message ?? ''))

@@ -4,7 +4,12 @@ import { settings } from '~/copy/settings'
 import { matching } from '~/copy/matching'
 import { update } from '~/copy/update'
 import { LEGAL_SLUGS, legalPath } from '~/content/legal'
-import { CHAT_NOTIFICATION_KINDS, FEED_NOTIFICATION_KINDS, type NotificationKind } from '~/data/notifications'
+import {
+  CHAT_NOTIFICATION_KINDS,
+  FEED_NOTIFICATION_KINDS,
+  ORGA_NOTIFICATION_KINDS,
+  type NotificationKind,
+} from '~/data/notifications'
 import { push as pushCopy } from '~/copy/push'
 import { useAppUpdateStore } from '~/stores/appUpdate'
 import { useOrgaStore } from '~/stores/orga'
@@ -214,6 +219,30 @@ function back() {
             </UiRow>
           </UiRowGroup>
           <p class="pt-sm text-caption text-ink-faint" data-testid="settings.feedPrefsNote">{{ settings.notifications.feedNote }}</p>
+        </div>
+
+        <!-- Orga: admins only, the one switch for trouble with the sign-in mail. -->
+        <div v-if="orga.isAdmin && store.prefsStatus !== 'error'" class="pt-lg" data-testid="settings.orgaPrefs" aria-labelledby="settings-orga-notifications" role="group">
+          <div class="flex h-(--size-touch) items-center">
+            <h3 id="settings-orga-notifications" class="eyebrow">{{ settings.notifications.orgaHeading }}</h3>
+          </div>
+          <UiRowGroup>
+            <UiRow
+              v-for="kind in ORGA_NOTIFICATION_KINDS"
+              :key="kind"
+              as="button"
+              role="switch"
+              :aria-checked="store.prefs ? store.prefs[kind] : undefined"
+              :disabled="!store.prefs"
+              :label="settings.notifications.labels[kind]"
+              :data-testid="`settings.pref.${kind}`"
+              @click="store.prefs && store.setPref(kind, !store.prefs[kind])"
+            >
+              <UiSwitch v-if="store.prefs" :on="store.prefs[kind]" />
+              <UiSkeleton v-else class="h-(--size-switch-thumb) w-(--size-switch) rounded-pill" />
+            </UiRow>
+          </UiRowGroup>
+          <p class="pt-sm text-caption text-ink-faint" data-testid="settings.orgaPrefsNote">{{ settings.notifications.orgaNote }}</p>
         </div>
 
         <div class="flex flex-col gap-xs pt-sm">

@@ -12,6 +12,7 @@ on:
       - 'ios/Trappist/UI/Theme/Tokens.generated.swift'
       - 'supabase/templates/**'
       - 'deploy/supabase/templates/**'
+      - 'supabase/functions/send-auth-email/magic_link.ts'
       - '.github/workflows/tokens.yml'
   workflow_dispatch:
 

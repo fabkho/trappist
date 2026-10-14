@@ -49,6 +49,8 @@ Die Datenbank, die Anmeldung und die Fotos liegen bei **Supabase** (Supabase Pte
 
 Die Anmelde-Codes verschickt **Resend** (Plus Five Five, Inc., San Francisco, USA) an deine E-Mail-Adresse. Dafür gehen deine E-Mail-Adresse und der Inhalt der Mail an Resend. Resend speichert E-Mails und Protokolle nach eigener Angabe 30 Tage lang, in den USA. Resend ist nach dem EU-US Data Privacy Framework zertifiziert; zusätzlich gelten die Standardvertragsklauseln der EU-Kommission aus seinem Auftragsverarbeitungsvertrag.
 
+Kann Resend eine Anmelde-Mail nicht verschicken, etwa weil sein Tageslimit erreicht ist, verschickt stattdessen **Brevo** (Brevo GmbH, früher Sendinblue GmbH, Berlin) dieselbe Mail. Nur dann: solange Resend funktioniert, erfährt Brevo nichts von dir. Dafür gehen deine E-Mail-Adresse und der Inhalt der Mail, also dein Anmelde-Code, an Brevo. Brevo verarbeitet die Daten in unserem Auftrag nach seinem Auftragsverarbeitungsvertrag (Art. 28 DSGVO), nach eigener Angabe auf Servern in der EU (Frankreich und Belgien); Unterauftragnehmer von Brevo können davon abweichen, dann gelten die Standardvertragsklauseln der EU-Kommission. Die Mail kann einen kleinen Hinweis auf Brevo enthalten.
+
 Die App selbst liegt bei **Cloudflare Pages** (Cloudflare, Inc., San Francisco, USA). Beim Laden der App wird deine IP-Adresse kurz verarbeitet, damit die Seite ausgeliefert und vor Angriffen geschützt werden kann; wir werten sie nicht aus. Cloudflare ist nach dem EU-US Data Privacy Framework zertifiziert; sein Auftragsverarbeitungsvertrag enthält für den Fall, dass das nicht mehr gilt, die Standardvertragsklauseln der EU-Kommission.
 
 ## Dienste, die die App benutzt

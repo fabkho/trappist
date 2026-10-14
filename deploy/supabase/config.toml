@@ -48,3 +48,14 @@ user = "resend"
 pass = "env(RESEND_SMTP_KEY)"
 admin_email = "login@bookretreats-with-nina.com"
 sender_name = "Bookretreats"
+
+# The Send Email Hook: with it on, Supabase Auth hands every mail to our edge function instead of the SMTP
+# above, and the function sends through Resend and, when Resend's day is over, through Brevo
+# (supabase/functions/send-auth-email, docs/plans/mail-fallback.md). OFF: nothing here enables itself. The
+# owner turns it on by hand (README "Production": secrets first, then `enabled = true` and `config push`, or
+# Auth → Hooks in the dashboard); turning it off again brings the SMTP path back, no deploy. The secret is the
+# `v1,whsec_…` the dashboard shows when the hook is created; it is never in the repo.
+[auth.hook.send_email]
+enabled = false
+uri = "https://mtgmjgogkmjhsdzsuegl.supabase.co/functions/v1/send-auth-email"
+secrets = "env(SEND_EMAIL_HOOK_SECRET)"

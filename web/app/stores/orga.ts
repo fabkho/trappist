@@ -9,6 +9,7 @@ import {
   type AdminWeekend,
   type Attendee,
   type LogEntry,
+  type MailStatus,
   type MemberFilter,
   type MyRole,
   type Overview,
@@ -145,6 +146,8 @@ export const useOrgaStore = defineStore('orga', () => {
   const newestReportAt = ref<string | null>(null)
   const nextAttendees = ref<Attendee[]>([])
   const lastLog = ref<LogEntry | null>(null)
+  /** Trouble with the sign-in mail today (null while unknown, or when the database does not know the call yet). */
+  const mailStatus = ref<MailStatus | null>(null)
 
   const reportsOpen = computed(() => (isAdmin.value ? (overview.value?.reportsOpen ?? 0) : 0))
 
@@ -153,11 +156,12 @@ export const useOrgaStore = defineStore('orga', () => {
     if (!admin) return
     writeError.value = null
     overviewStatus.value = overview.value ? 'ready' : 'loading'
-    const [head, all, open, log] = await Promise.all([
+    const [head, all, open, log, mail] = await Promise.all([
       admin.overview(),
       admin.members({ filter: 'all' }),
       admin.reports(),
       admin.logEntries({ limit: 1 }),
+      admin.mailStatus(),
     ])
     if (head.error !== null) {
       overviewError.value = head.error
@@ -173,6 +177,7 @@ export const useOrgaStore = defineStore('orga', () => {
       .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
     newestReportAt.value = open.data?.[0]?.createdAt ?? null
     lastLog.value = log.data?.[0] ?? null
+    mailStatus.value = mail.data ?? null
     const next = head.data.nextWeekend
     const attendees = next ? await admin.weekendAttendees(next.id) : null
     nextAttendees.value = attendees?.data ?? []
@@ -540,6 +545,7 @@ export const useOrgaStore = defineStore('orga', () => {
     newestReportAt.value = null
     nextAttendees.value = []
     lastLog.value = null
+    mailStatus.value = null
     view.value = 'all'
     search.value = ''
     members.value = []
@@ -576,6 +582,7 @@ export const useOrgaStore = defineStore('orga', () => {
     newestReportAt,
     nextAttendees,
     lastLog,
+    mailStatus,
     reportsOpen,
     loadOverview,
     refreshDot,
