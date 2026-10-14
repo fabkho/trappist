@@ -170,11 +170,10 @@ export const orga = {
       heading: 'Verbunden mit',
       none: 'Noch keine Verbindung.',
       note: 'Nur für die Orga sichtbar. Nachrichten siehst du nie.',
-      /** „seit 12. Okt.“ (the year only when it is not this one) and what the two Volumes say. */
-      line: (since: string, volumes: string) => (volumes ? `seit ${since} · ${volumes}` : `seit ${since}`),
-      shared: (volumes: string) => `${volumes} gemeinsam`,
+      /** „seit 12. Okt.“ (the year only when it is not this one) and what the shared weekends say. */
+      line: (since: string, weekends: string) => (weekends ? `seit ${since} · ${weekends}` : `seit ${since}`),
+      shared: (weekends: string) => `${weekends} gemeinsam`,
       cross: (mine: string, theirs: string) => `${mine} × ${theirs}`,
-      volume: (n: number) => `Vol. ${n}`,
     },
 
     /** Her weekends: from her invite code(s), and what the Orga adds or removes here. */

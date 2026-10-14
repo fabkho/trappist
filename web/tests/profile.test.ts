@@ -190,8 +190,8 @@ describe('the profile wizard', () => {
       [used, 'Dieser Einladungscode ist schon aufgebraucht.'],
       [expired, 'Dieser Einladungscode ist abgelaufen.'],
       [revoked, 'Dieser Einladungscode gilt nicht mehr.'],
-      [orga, 'Dieser Code gehört zu keinem Volume. Frag die Orga nach dem Code deines Volumes.'],
-      [again, 'Dieses Volume gehört schon zu deinem Profil.'],
+      [orga, 'Dieser Code gehört zu keinem Wochenende. Frag die Orga nach dem Code deines Wochenendes.'],
+      [again, 'Dieses Wochenende gehört schon zu deinem Profil.'],
     ]
     for (const [code, sentence] of cases) {
       expect(await profile.redeemInvite(code), code).toEqual({ data: null, error: sentence })

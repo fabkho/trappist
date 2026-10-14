@@ -4,7 +4,7 @@ import { genreNames } from '~/copy/genres'
 import type { AdminConnection } from '~/data/admin'
 import { hasHandles, hasMore } from '~/data/more'
 import { orga } from '~/copy/orga'
-import { volumeLabel } from '~/copy/volumes'
+import { weekendLabel } from '~/copy/volumes'
 import { useOrgaStore } from '~/stores/orga'
 import { useSessionStore } from '~/stores/session'
 
@@ -74,17 +74,20 @@ watch(id, () => {
   picking.value = false
 })
 
-/** „seit 12. Okt. · Volume 2 gemeinsam“, or the two Volumes when there is none in common. */
+/**
+ * „seit 12. Okt. · Volume 2 gemeinsam“, or the two weekends when there is none in common. A weekend
+ * with a title of its own reads as that title („Weekend London“, owner's round r10).
+ */
 function connectionLine(c: AdminConnection): string {
   const since = fmtDate(c.since, { short: true, year: new Date(c.since).getFullYear() !== new Date().getFullYear() })
-  const mine = (m.value?.weekends ?? []).map((w) => w.volume).sort((x, y) => x - y)
-  const list = (vs: number[]) => vs.map(orga.member.connections.volume).join(' · ')
-  const volumes = c.sharedVolumes.length
-    ? orga.member.connections.shared(list(c.sharedVolumes))
-    : mine.length && c.volumes.length
-      ? orga.member.connections.cross(list(mine), list(c.volumes))
+  const mine = (m.value?.weekends ?? []).map(weekendLabel)
+  const list = (names: string[]) => names.join(' · ')
+  const weekends = c.sharedWeekends.length
+    ? orga.member.connections.shared(list(c.sharedWeekends))
+    : mine.length && c.weekends.length
+      ? orga.member.connections.cross(list(mine), list(c.weekends))
       : ''
-  return orga.member.connections.line(since, volumes)
+  return orga.member.connections.line(since, weekends)
 }
 
 /** The active weekends she is not linked to yet, as the Orga may add them. */
@@ -114,7 +117,7 @@ const profile = computed(() => {
   if (!v) return null
   return {
     // Her weekends have their own group above (with add and remove).
-    volumes: [],
+    weekends: [],
     host: false,
     genres: genreNames(v.genres, v.genreOther),
     hate: v.hateBooks,
@@ -316,7 +319,7 @@ function ban() {
             <OrgaRow
               v-for="w in m.weekends"
               :key="w.id"
-              :title="volumeLabel(w.volume)"
+              :title="weekendLabel(w)"
               :sub="w.isActive ? fmtRange(w.startsOn, w.endsOn) : `${fmtRange(w.startsOn, w.endsOn)} · ${orga.member.weekends.retired}`"
               :muted="store.memberWeekendBusy === w.id"
               data-testid="orgaMember.weekend"
@@ -326,7 +329,7 @@ function ban() {
                 <button
                   type="button"
                   class="-mr-sm flex h-(--size-touch) shrink-0 items-center rounded-pill px-sm text-caption font-medium text-error focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
-                  :aria-label="orga.member.weekends.removeLabel(volumeLabel(w.volume))"
+                  :aria-label="orga.member.weekends.removeLabel(weekendLabel(w))"
                   :disabled="store.memberWeekendBusy !== null"
                   data-testid="orgaMember.weekendRemove"
                   @click="removeWeekend(w.id)"
@@ -353,10 +356,10 @@ function ban() {
                 v-for="w in addable"
                 :key="w.id"
                 button
-                :title="volumeLabel(w.volume)"
+                :title="weekendLabel(w)"
                 :sub="fmtRange(w.startsOn, w.endsOn)"
                 :disabled="store.memberWeekendBusy !== null"
-                :aria-label="orga.member.weekends.addLabel(w.title)"
+                :aria-label="orga.member.weekends.addLabel(weekendLabel(w))"
                 data-testid="orgaMember.weekendOption"
                 :data-weekend="w.id"
                 @click="addWeekend(w.id)"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { shell } from '~/copy/shell'
-import { volumesLine } from '~/copy/volumes'
+import { weekendsLine, type ListedWeekend } from '~/copy/volumes'
 import { drinkNames, hobbyNames, moreCopy, petNames, readingFormatNames, subSizeLine } from '~/copy/more'
 import type { Reason } from '~/data/matching'
 import PlatformMark from '~/components/profile-edit/PlatformMark.vue'
@@ -26,12 +26,12 @@ import { BOOKS_MAX, TOP_BOOKS_MIN, type Book } from '~/data/profile'
 // No counts (the owner: which books and weekends, not how many), and nothing is said twice:
 // with `withHead` her emojis and her words stand in the head above, so the body leaves them
 // out; without a head (the Orga's member detail) it shows them first. A part with nothing in
-// it is left out. The host picks no Volumes: „Volumes“ says she is at all of them.
+// it is left out. The host picks no weekends: „Wochenenden“ says she is at all of them.
 // `layout` is the old Kacheln / Offen switch, kept for callers and ignored.
 const props = withDefaults(
   defineProps<{
-    /** The numbers of her Volumes (weekends: members know them by number, never by title). Ignored for the host. */
-    volumes: number[]
+    /** Her weekends as they read („Volume 3“, „Weekend London“) and when they were. Ignored for the host. */
+    weekends: ListedWeekend[]
     /** She is the host: "Bei allen Volumes dabei, als Gastgeberin" instead of her Volumes. */
     host?: boolean
     /** Genres as they read, up to three (label, or her own wording for "Andere"). */
@@ -99,7 +99,7 @@ const online = computed(() =>
     return [{ platform, label, href, text: moreCopy.nameLink(value), aria: moreCopy.nameLabel(value, label) }]
   }),
 )
-const weekendsShown = computed(() => props.host || props.volumes.length > 0)
+const weekendsShown = computed(() => props.host || props.weekends.length > 0)
 const hasFacts = computed(
   () =>
     props.genres.length > 0 ||
@@ -182,7 +182,7 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
           <dd v-if="host" class="text-subhead text-ink" data-testid="profile.weekends">
             <span data-testid="profile.weekendsHost">{{ shell.profile.weekendsHost }}</span>
           </dd>
-          <dd v-else class="text-subhead text-ink" data-testid="profile.weekends">{{ volumesLine(volumes) }}</dd>
+          <dd v-else class="text-subhead text-ink" data-testid="profile.weekends">{{ weekendsLine(weekends) }}</dd>
         </template>
       </dl>
     </div>
