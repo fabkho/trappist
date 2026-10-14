@@ -35,6 +35,8 @@ export type Delivery = {
   post_id?: string | null
   /** A message with a picture; null (or absent from an older database) for anything else. */
   media?: PushMedia | null
+  /** The recipient is the event's actor: the creator hears that her own poll ended (feed_poll_ended). */
+  own?: boolean | null
   wanted: boolean
   actor_first_name: string | null
   subscriptions: { id: string; endpoint: string; p256dh: string; auth: string }[]
@@ -61,8 +63,9 @@ export const PUSH_COPY: Record<PushKind, { title: string; body: (name: string) =
   feed_comment: { title: 'Neuer Kommentar', body: (name) => `${name} hat deinen Beitrag kommentiert.` },
   feed_reply: { title: 'Neue Antwort', body: (name) => `${name} hat dir geantwortet.` },
   feed_reaction: { title: 'Neue Reaktion', body: (name) => `${name} hat auf deinen Beitrag reagiert.` },
-  // The one who asked is the poll's author: „Das Ergebnis von Evas Umfrage“ needs her name in the genitive, so F4 words it.
-  feed_poll_ended: { title: 'Umfrage beendet', body: () => 'Das Ergebnis der Umfrage steht fest.' },
+  // The actor is the poll's creator. A name in the genitive („Evas Umfrage“) needs care („Hans'“, „Max'“), so it is worded
+  // without one; for the creator herself (`own`) see buildPayload.
+  feed_poll_ended: { title: 'Umfrage beendet', body: (name) => `Die Umfrage von ${name} ist beendet. Das Ergebnis steht fest.` },
   feed_pinned: { title: 'Neue Ankündigung', body: (name) => `${name} hat etwas angepinnt.` },
   feed_friend_post: { title: 'Neuer Beitrag', body: (name) => `${name} hat etwas gepostet.` },
   // For the admins; nobody is named, there is nobody. The Protokoll has the providers' answers.
@@ -90,7 +93,7 @@ export const PUSH_MEDIA_COPY: Record<PushMedia, (name: string) => string> = {
  * Never the text of a post or a comment.
  */
 export function buildPayload(
-  d: Pick<Delivery, 'kind' | 'conversation_id' | 'actor_first_name'> & { media?: PushMedia | null; post_id?: string | null },
+  d: Pick<Delivery, 'kind' | 'conversation_id' | 'actor_first_name'> & { media?: PushMedia | null; post_id?: string | null; own?: boolean | null },
 ): PushPayload {
   const name = d.actor_first_name?.trim() || SOMEBODY
   const copy = PUSH_COPY[d.kind]
@@ -106,7 +109,8 @@ export function buildPayload(
       : d.kind === 'feed_reaction' ? `react:${post}`
       : d.kind === 'feed_poll_ended' ? `poll:${post}`
       : `post:${post}`
-    return { kind: d.kind, title: copy.title, body: copy.body(name), url: post ? `/feed/${post}` : '/feed', tag }
+    const body = d.kind === 'feed_poll_ended' && d.own ? 'Deine Umfrage ist beendet. Das Ergebnis steht fest.' : copy.body(name)
+    return { kind: d.kind, title: copy.title, body, url: post ? `/feed/${post}` : '/feed', tag }
   }
   const chat = d.kind !== 'request' && d.conversation_id ? d.conversation_id : null
   const media = d.kind === 'message' && d.media ? PUSH_MEDIA_COPY[d.media] : null
