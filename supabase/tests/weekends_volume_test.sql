@@ -1,5 +1,5 @@
 -- Volumes: every weekend has a number the members know it by, or a title of its own
--- (20270309120000_weekends_volume.sql, 20270402120000_weekend_title.sql):
+-- (20270309120000_weekends_volume.sql, 20270405120000_weekend_title.sql):
 --   supabase test db
 begin;
 select plan(15);

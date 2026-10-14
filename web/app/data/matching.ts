@@ -29,8 +29,11 @@ export type Reason =
   /** Both have it among their Lieblingsbücher. */
   | { kind: 'book'; title: string; author: string | null }
   /** Both were at these Volumes (numbers, ascending): members never see a weekend's title. */
-  /** `names` is how each shared weekend reads („Volume 3“, „Weekend London“); `volumes` are their numbers, null where a weekend has a title of its own. */
-  | { kind: 'weekend'; names: string[]; volumes: (number | null)[] }
+  /**
+   * `names` is how each shared weekend reads („Volume 3“, „Weekend London“); `volumes` are the numbers of the
+   * ones that are a Volume — a weekend with a title of its own is no entry there (it has no number).
+   */
+  | { kind: 'weekend'; names: string[]; volumes: number[] }
   /** Both could not stand it (Nicht meins). */
   | { kind: 'dislike'; title: string }
   /** It lies unread on both SuBs. */

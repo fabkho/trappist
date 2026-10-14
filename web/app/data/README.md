@@ -127,8 +127,8 @@ she can read them, newest first; a retired weekend is unreadable to members, so 
 |---|---|
 | `invite_code_required` | Bitte gib einen Einladungscode ein. |
 | `invite_code_invalid` | Diesen Einladungscode kennen wir nicht. |
-| `invite_code_no_weekend` | Dieser Code gehört zu keinem Volume. Frag die Orga nach dem Code deines Volumes. |
-| `invite_weekend_already_yours` | Dieses Volume gehört schon zu deinem Profil. |
+| `invite_code_no_weekend` | Dieser Code gehört zu keinem Wochenende. Frag die Orga nach dem Code deines Wochenendes. |
+| `invite_weekend_already_yours` | Dieses Wochenende gehört schon zu deinem Profil. |
 | `invite_code_revoked` | Dieser Einladungscode gilt nicht mehr. |
 | `invite_code_expired` | Dieser Einladungscode ist abgelaufen. |
 | `invite_code_exhausted` | Dieser Einladungscode ist schon aufgebraucht. |

@@ -1,4 +1,4 @@
--- A weekend has a number OR a title of its own (20270402120000_weekend_title.sql, owner 2026-10-14):
+-- A weekend has a number OR a title of its own (20270405120000_weekend_title.sql, owner 2026-10-14):
 --   supabase test db
 --
 -- Every weekend used to be a Volume („Volume 3“, owner's round r5); the London weekend is none, so a
@@ -8,7 +8,7 @@
 -- title, a row with a title AND a number is not refused (the number names it), and a weekend without
 -- either still takes the next free number.
 begin;
-select plan(51);
+select plan(53);
 
 create schema if not exists tests;
 
@@ -46,6 +46,9 @@ select is(public.weekend_code_base('Wälder & Seen', null), 'WAELDERSEEN',
 select is(public.weekend_code_base('grüße', null), 'GRUESSE', 'ß becomes SS');
 select is(public.weekend_code_base('Es', null), 'WEEKEND',
   'too short to read as a code: it falls back to WEEKEND');
+select is(public.weekend_code_base('Rom', null), 'WEEKEND',
+  'and at four characters (a code is 4–32): three left are still no code');
+select is(public.weekend_code_base('Bonn', null), 'BONN', 'four characters are a code');
 select is(public.weekend_code_base(repeat('Sommer', 8), null), left(repeat('SOMMER', 8), 27),
   'a long title is cut to 27 characters, so „-2“ still fits');
 select is(public.weekend_code_base('Weekend London', 9403), 'VOLUME9403',

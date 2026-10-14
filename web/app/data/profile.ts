@@ -565,7 +565,7 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
   {
     match: 'invite_weekend_already_yours',
     field: 'invite',
-    sentence: 'Dieses Volume gehört schon zu deinem Profil.',
+    sentence: 'Dieses Wochenende gehört schon zu deinem Profil.',
   },
   { match: 'invite_code_expired', field: 'invite', sentence: 'Dieser Einladungscode ist abgelaufen.' },
   {

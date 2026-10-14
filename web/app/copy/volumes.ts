@@ -54,7 +54,8 @@ export function weekendWhen(weekend: ListedWeekend & { startsOn: string }): stri
  * The code the Orga's form suggests for a weekend (`public.weekend_code_base()`): VOLUME3 for a Volume,
  * and for a weekend with a title of its own that title, upper-cased, its umlauts transliterated
  * (ä → AE) and everything dropped that is not A–Z or 0–9 — „Weekend London“ → WEEKENDLONDON. At most 27
- * characters, so the „-2“ of a taken code still fits, and WEEKEND when too little is left.
+ * characters, so the „-2“ of a taken code still fits, and WEEKEND when fewer than four are left (a code
+ * is 4–32 characters: `admin_invite_code_invalid`).
  */
 export function weekendCodeBase(weekend: WeekendName): string {
   if (weekend.volume != null) return `VOLUME${weekend.volume}`
@@ -65,6 +66,7 @@ export function weekendCodeBase(weekend: WeekendName): string {
     .replace(/ß/g, 'SS')
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '')
-  if (title.length < 3) return 'WEEKEND'
+  // A code is 4–32 characters (`admin_invite_code_invalid`): too little left is no code at all.
+  if (title.length < 4) return 'WEEKEND'
   return title.slice(0, 27)
 }

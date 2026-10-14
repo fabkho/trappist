@@ -2568,8 +2568,8 @@ Actions → result:
   of the code, like a signup), the field empties and under it „Volume 3“ gehört jetzt zu deinem Profil."
   (`profileEdit.redeemDone`). Refused → the sentence under the field. Copy: blank "Bitte gib einen Einladungscode
   ein." · unknown "Diesen Einladungscode kennen wir nicht." · no weekend (an Orga code) "Dieser Code gehört zu keinem
-  Volume. Frag die Orga nach dem Code deines Volumes." · already hers "Dieses Volume gehört schon zu
-  deinem Profil." · revoked "Dieser Einladungscode gilt nicht mehr." · expired "Dieser Einladungscode ist abgelaufen."
+  Wochenende. Frag die Orga nach dem Code deines Wochenendes." · already hers "Dieses Wochenende gehört
+  schon zu deinem Profil." · revoked "Dieser Einladungscode gilt nicht mehr." · expired "Dieser Einladungscode ist abgelaufen."
   · used up "Dieser Einladungscode ist schon aufgebraucht." (the database's own wording).
 Edge cases (exact copy, from the database, filed under the row's group after the fact): emptying name, date of birth,
 city or all genres: "Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben."

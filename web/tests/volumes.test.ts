@@ -68,9 +68,13 @@ describe('the suggested invite code', () => {
   })
 
   it('falls back to WEEKEND when too little is left to read as a code', () => {
-    // A code is 4–32 characters of A–Z, 0–9 and "-" (`admin_create_invite`).
+    // A code is 4–32 characters of A–Z, 0–9 and "-" (`admin_invite_code_invalid`), so fewer than four
+    // left is no code at all.
+    expect(weekendCodeBase({ title: 'Rom', volume: null })).toBe('WEEKEND')
     expect(weekendCodeBase({ title: 'Es', volume: null })).toBe('WEEKEND')
     expect(weekendCodeBase({ title: '…', volume: null })).toBe('WEEKEND')
     expect(weekendCodeBase({ title: null, volume: null })).toBe('WEEKEND')
+    // Four characters are a code.
+    expect(weekendCodeBase({ title: 'Bonn', volume: null })).toBe('BONN')
   })
 })

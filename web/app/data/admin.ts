@@ -863,7 +863,7 @@ export function createAdmin(client: SupabaseClient) {
 
     /** What deleting the weekend would take with it: its codes and the members who have it. */
     async weekendDeleteImpact(weekendId: string): Promise<Loaded<WeekendDeleteImpact>> {
-      const result = await call<Array<{ volume: number; invite_codes: number; members: number; is_active: boolean }>>(
+      const result = await call<Array<{ volume: number | null; invite_codes: number; members: number; is_active: boolean }>>(
         'admin_weekend_delete_impact',
         { p_id: weekendId },
       )

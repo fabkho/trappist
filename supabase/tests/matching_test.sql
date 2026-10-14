@@ -43,10 +43,13 @@ begin
 end;
 $$;
 
--- Volumes of their own (9001, 9002: far above the real ones), so the reasons can be told by number.
+-- Volumes of their own (9001, 9002: far above the real ones), so the reasons can be told by number, and a
+-- weekend with a title of its own (owner's round r10: no number at all).
 insert into public.weekends (id, title, starts_on, ends_on, location, volume) values
   ('4a7c0000-0000-4000-8000-000000000001', 'Testwochenende am See', '2026-05-01', '2026-05-03', 'Probstadt', 9001),
   ('4a7c0000-0000-4000-8000-000000000002', 'Die Probe des Waldes', '2026-07-01', '2026-07-03', 'Probstadt', 9002);
+insert into public.weekends (id, title, starts_on, ends_on, location) values
+  ('4a7c0000-0000-4000-8000-000000000003', 'Weekend London', '2026-09-01', '2026-09-03', 'London');
 
 -- A complete member in `p_city` with one book of her own and her own genre
 -- word (so nobody shares them by accident); the tests add the rest.
@@ -97,6 +100,7 @@ select tests.book(:'ana', 'hate', 1, 'Fifty Shades of Test');
 select tests.book(:'ana', 'sub', 1, 'Der Ziegelstein');
 select tests.weekend(:'ana', 1);
 select tests.weekend(:'ana', 2);
+select tests.weekend(:'ana', 3);
 update public.profiles
    set genre_other = 'Probelyrik', top_screens = array['Testserie'], hobbies = array['andere'], hobby_other = 'Probestricken',
        drinks = array['andere'], drink_other = 'Probetee', emojis = array['🧪'], reading_language = 'en',
@@ -113,6 +117,7 @@ select tests.book(:'bea', 'hate', 1, 'fifty shades of test');
 select tests.book(:'bea', 'sub', 1, 'Ziegelstein');
 select tests.weekend(:'bea', 1);
 select tests.weekend(:'bea', 2);
+select tests.weekend(:'bea', 3);
 update public.profiles
    set genre_other = 'probelyrik', top_screens = array['testserie'], hobbies = array['andere'], hobby_other = 'probestricken',
        drinks = array['andere'], drink_other = 'PROBETEE', emojis = array['🧪'], reading_language = 'en', birth_date = '1988-12-24'
@@ -205,10 +210,10 @@ select is(public.shared_with(:'bea'),
           jsonb_build_array(
             jsonb_build_object('kind', 'book', 'title', 'Die Glasperlen-Probe', 'author', 'Hedda Probe'),
             jsonb_build_object('kind', 'weekend', 'volumes', jsonb_build_array(9001, 9002),
-                               'names', jsonb_build_array('Volume 9001', 'Volume 9002')),
+                               'names', jsonb_build_array('Volume 9001', 'Volume 9002', 'Weekend London')),
             jsonb_build_object('kind', 'dislike', 'title', 'Fifty Shades of Test'),
             jsonb_build_object('kind', 'sub', 'title', 'Der Ziegelstein')),
-          'Ana and Bea: the folded book first, both weekends (numbers ascending, how each reads beside them), the dislike, the SuB; at most four');
+          'Ana and Bea: the folded book first, their weekends (the numbers ascending with the titled one beside them, and no number for it), the dislike, the SuB; at most four');
 select is(public.shared_with(:'fay'), '[{"kind": "author", "name": "Jane Austen"}]'::jsonb,
           '„Pride and Prejudice“ and „Emma“ meet through their author, in Ana''s spelling');
 select is(public.shared_with(:'gil'),

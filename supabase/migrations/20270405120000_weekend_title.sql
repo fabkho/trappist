@@ -12,7 +12,8 @@
 --     the database keeps accepting both, so nothing that writes a weekend today has to change.
 --  4. The suggested invite code comes from the name: VOLUME3 as before, for a weekend with a title of
 --     its own from that title, upper-cased and transliterated („Weekend London“ → WEEKENDLONDON), still
---     editable and unique. public.weekend_code_base() is that rule for the database.
+--     editable and unique; fewer than four characters left is no code (`admin_invite_code_invalid`),
+--     so that falls back to WEEKEND. public.weekend_code_base() is that rule for the database.
 --  5. Everything that said „Volume N“ still says it; a weekend with a title says the title:
 --     member_profile() hands the weekends themselves over beside their numbers
 --     ([{id, title, volume, starts_on}] in the new `weekends` column), the Orga's member sheet gets the
@@ -115,9 +116,9 @@ begin
                 btrim(p_title),
                 'ä', 'AE'), 'Ä', 'AE'), 'ö', 'OE'), 'Ö', 'OE'), 'ü', 'UE'), 'Ü', 'UE'), 'ß', 'SS'), 'ẞ', 'SS')),
               '[^A-Z0-9]', '', 'g');
-  -- A code is 4–32 characters of A–Z, 0–9 and "-" (admin_create_invite): keep room for the "-2" a
-  -- taken one gets, and fall back for a title that is too short to read as a code („Es“ → WEEKEND).
-  if char_length(v_base) < 3 then
+  -- A code is 4–32 characters of A–Z, 0–9 and "-" (`admin_invite_code_invalid`): keep room for
+  -- the "-2" a taken one gets, and fall back when too little is left to read as one („Rom“ → WEEKEND).
+  if char_length(v_base) < 4 then
     return 'WEEKEND';
   end if;
   return left(v_base, 27);
@@ -853,6 +854,7 @@ declare
   v_e      double precision := 0;
   v_shared text[];
   v_names  text[];
+  v_volumes integer[];
   v_n      integer;
   v_s      double precision;
   v_km     double precision;
@@ -944,18 +946,19 @@ begin
 
   -- Weekends: none 0, one 0.8, two or more 1.
   if jsonb_array_length(me.weekends) > 0 and jsonb_array_length(o.weekends) > 0 then
-    select array_agg(x ->> 'volume' order by (x ->> 'volume')::integer),
+    select coalesce(array_agg((x ->> 'volume')::integer order by (x ->> 'volume')::integer)
+                      filter (where x ->> 'volume' is not null), '{}'),
            array_agg(public.weekend_name(x ->> 'title', (x ->> 'volume')::integer)
                      order by (x ->> 'volume')::integer nulls last, x ->> 'title'),
            count(*)
-      into v_shared, v_names, v_n
+      into v_volumes, v_names, v_n
       from jsonb_array_elements(me.weekends) with ordinality m(x, i)
      where exists (select 1 from jsonb_array_elements(o.weekends) y where y ->> 'id' = x ->> 'id');
     v_sum_ws := v_sum_ws + 3 * case when v_n = 0 then 0 when v_n = 1 then 0.8 else 1 end;
     v_sum_w := v_sum_w + 3;
     if v_n > 0 then
       v_said := v_said || jsonb_build_object('s', least(2.2, 1.6 + 0.3 * v_n),
-                  'r', jsonb_build_object('kind', 'weekend', 'volumes', to_jsonb(v_shared::integer[]),
+                  'r', jsonb_build_object('kind', 'weekend', 'volumes', to_jsonb(v_volumes),
                                           'names', to_jsonb(v_names)));
     end if;
   end if;
@@ -1126,15 +1129,9 @@ $$;
 
 comment on function public.matching_compare(matching_side, matching_side, jsonb, integer) is
   'The score of one pair and the reasons behind it, in the order they are said. A weekend reason is '
-  '{kind: "weekend", volumes: [3], names: ["Volume 3"]} — the numbers as before (a weekend with a title '
-  'of its own has none) and how each one reads beside them (public.weekend_name), Volumes first by '
-  'number, titled ones after them.';
-
-comment on function public.matching_sides() is
-  'One row per member who may be matched (complete, not banned, not hidden): her city and pin, her '
-  'Liebhabbücher, "Nicht meins", SuB-Leichen, weekends ([{id, title, volume}]), her three key lists the '
-  'matcher folds, her emojis, her reading language, her Auto-Buy-Autor:innen and her second place. '
-  'The identity keys stay inside this function; nothing personal leaves it.';
+  '{kind: "weekend", volumes: [3], names: ["Volume 3"]} — the numbers as before, a weekend with a title '
+  'of its own left out of them (it has no number), and how each one reads beside them '
+  '(public.weekend_name: Volumes first by number, the titled ones after them).';
 
 -- ------------------------------------------------------------- her own export
 create or replace function public.export_my_data()
