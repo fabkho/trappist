@@ -232,8 +232,10 @@ she withdrew is gone for her like a deleted one.
 Rules, all the database's: both complete and visible to each other, not herself, one row per pair;
 only the addressee answers, only while pending; only the requester withdraws; **20 requests per
 24 hours** per member (`CONNECTION_REQUESTS_PER_DAY`), counted as sent — withdrawing does not give
-one back. After a refusal about the pair (already asked, asked by her, connected) call `state()`
-again; the button was out of date.
+one back. An admin and the host have no limit (the Orga and the host greet a whole weekend at
+once): `connection_rate_limited` never reaches them, so no hint or countdown is needed. After a
+refusal about the pair (already asked, asked by her, connected) call `state()` again; the button
+was out of date.
 
 `translateConnectionError(message)`, by key:
 

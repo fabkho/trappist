@@ -454,7 +454,8 @@ unterwegs."; she was asked in the meantime → `incoming`). A tap on "Angefragt"
 waits for it, so there is an id to withdraw by. A decline reads `none` to the addressee (she may ask herself later);
 the requester keeps seeing `requested`, withdraws it and may ask again — it reaches nobody.
 Edge cases (exact copy, `translateConnectionError`): rate limit "Du hast in den letzten 24 Stunden schon 20 Anfragen
-geschickt. Bitte versuch es später noch einmal." (twenty a day, counted as sent; withdrawing gives none back) ·
+geschickt. Bitte versuch es später noch einmal." (twenty a day, counted as sent; withdrawing gives none back; an
+admin and the host have no limit, so the sentence never arrives for them) ·
 "Ihr seid schon verbunden." · "Sie hat dich schon angefragt. Du kannst ihre Anfrage annehmen." · "Diese Anfrage gibt
 es nicht mehr." · "Diese Anfrage ist schon beantwortet." · "Verbinden kannst du dich, sobald dein Profil
 vollständig ist." · "Dieses Mitglied ist gerade nicht zu erreichen." (also: she hid her profile) · an admin who hid her

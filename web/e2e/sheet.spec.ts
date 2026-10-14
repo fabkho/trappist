@@ -131,8 +131,10 @@ async function dragGrabber(page: Page, dy: number, { steps = Math.max(14, Math.r
  * (`x`, `y`) and moving `dy` px (negative = up) in `steps` moves, `pause` ms apart. No browser pans
  * for these, so the page stands in for it: a move that nobody `preventDefault`ed scrolls the
  * scroller's content (`member.scroll`) by the finger's distance, which is what the browser would have done.
- * Returns the moves the sheet took for itself (`defaultPrevented`) and how far the content
- * scrolled.
+ * Returns the moves the sheet took for itself (`defaultPrevented`), how far the content
+ * scrolled, and, for the member sheet, `follow`: before every move (a pause after the last one,
+ * as a frame would show it) how far the finger, the sheet's top edge and the action footer's top
+ * edge have come from where they started (px, up is negative).
  */
 async function touchDrag(
   page: Page,
@@ -153,18 +155,28 @@ async function touchDrag(
         target.dispatchEvent(event)
         return event.defaultPrevented
       }
+      const sheet = document.querySelector('[data-testid="member.sheet"]')
+      const footer = document.querySelector('[data-testid="member.actions"]')
+      const topOf = (el: Element | null) => el?.getBoundingClientRect().top ?? 0
+      const sheet0 = topOf(sheet)
+      const footer0 = topOf(footer)
+      const follow: { finger: number; sheet: number; footer: number }[] = []
+      const look = () => follow.push({ finger: last - y, sheet: topOf(sheet) - sheet0, footer: topOf(footer) - footer0 })
       let taken = 0
       let last = y
       fire('touchstart', y)
       for (let i = 1; i <= steps; i++) {
         await new Promise((resolve) => setTimeout(resolve, pause))
+        look()
         const py = y + (dy * i) / steps
         if (fire('touchmove', py)) taken++
         else scroller.scrollTop -= py - last
         last = py
       }
+      await new Promise((resolve) => setTimeout(resolve, pause))
+      look()
       fire('touchend', y + dy)
-      return { taken, scrolled: scroller.scrollTop - before }
+      return { taken, scrolled: scroller.scrollTop - before, follow }
     },
     { ...from, dy, steps, pause, selector },
   )
@@ -345,6 +357,14 @@ test('a finger in the content scrolls it until its top, then takes the sheet: do
   // At medium the content is no scroller: a finger up on it grows the sheet, to large, and no further.
   const grew = await touchDrag(page, await at(), -(span + 60))
   expect(grew.taken).toBeGreaterThan(0)
+  // On its way there the sheet is under the finger at every step, not easing after it, and the
+  // action footer stands still at the bottom of the screen (r10: the sheet's transition ran on).
+  const onTheWay = grew.follow.filter((step) => step.finger > -span)
+  expect(onTheWay.length).toBeGreaterThan(8)
+  for (const step of onTheWay) {
+    expect(Math.abs(step.sheet - step.finger)).toBeLessThanOrEqual(1)
+    expect(Math.abs(step.footer)).toBeLessThanOrEqual(1)
+  }
   await expect(sheet).toHaveAttribute('data-detent', 'large')
   await sleep(700)
   await expect.poll(() => scroll.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
