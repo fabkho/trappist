@@ -277,3 +277,63 @@ describe('reactions', () => {
     expect((await createChat(berit.client).react(message, ida.id, '😢')).error).not.toBeNull()
   })
 })
+
+// ------------------------------------------------------------------ the answer
+
+describe('answering one message', () => {
+  let ida: Member
+  let berit: Member
+  let carla: Member
+  let conversation: string
+  let elsewhere: string
+  let hers: string
+  let mine: string
+
+  beforeAll(async () => {
+    ida = await signUpMember('Ida Antwortet')
+    berit = await signUpMember('Berit Antwortet')
+    carla = await signUpMember('Carla Antwortet')
+    for (const m of [ida, berit, carla]) await completeMember(m)
+    conversation = await connectMembers(ida, berit)
+    elsewhere = await connectMembers(berit, carla)
+    const chat = createChat(berit.client)
+    hers = (await chat.send(conversation, 'Liest du mit?', newClientId())).data!.id
+    mine = (await createChat(ida.client).send(conversation, 'Ich freue mich schon!', newClientId())).data!.id
+  })
+
+  it('carries the message it answers, on both sides of the wire', async () => {
+    const chat = createChat(berit.client)
+    const answer = await chat.send(conversation, 'Super, dann bis Freitag!', newClientId(), mine)
+    expect(answer.error).toBeNull()
+    expect(answer.data).toMatchObject({ body: 'Super, dann bis Freitag!', replyTo: mine })
+    // What Ida reads is the same row, with the quote on it.
+    const seen = await createChat(ida.client).messages(conversation)
+    expect(seen.data!.messages.find((m) => m.body.startsWith('Super'))?.replyTo).toBe(mine)
+    // And a message that answers nothing says so.
+    expect(seen.data!.messages.find((m) => m.id === hers)?.replyTo).toBeNull()
+  })
+
+  it('is the same message again when its answer is lost', async () => {
+    const clientId = newClientId()
+    const chat = createChat(ida.client)
+    const first = await chat.send(conversation, 'Ja!', clientId, hers)
+    const again = await chat.send(conversation, 'Ja!', clientId, hers)
+    expect(again.data?.id).toBe(first.data!.id)
+    expect(again.data?.replyTo).toBe(hers)
+  })
+
+  it('refuses a message of another conversation, in German', async () => {
+    const foreign = (await createChat(berit.client).send(elsewhere, 'Hallo Carla', newClientId())).data!.id
+    const refused = await createChat(ida.client).send(conversation, 'Fremd', newClientId(), foreign)
+    expect(refused.error).toBe(sentence('message_reply_unavailable'))
+  })
+
+  it('reads the original of an answer the thread has not loaded', async () => {
+    // Only the two members of the conversation may read it, by id and no other way.
+    expect((await createChat(ida.client).message(hers)).data).toMatchObject({ id: hers, body: 'Liest du mit?' })
+    expect((await createChat(carla.client).message(hers)).data).toBeNull()
+    expect((await createChat(ida.client).message('00000000-0000-4000-8000-000000000000')).data).toBeNull()
+    // A malformed id is no message either (not an error the thread would show).
+    expect((await createChat(ida.client).message('keine-uuid')).data).toBeNull()
+  })
+})

@@ -9,11 +9,12 @@ import type { ItemQuote } from '~/stores/chat'
 // what was written.
 //
 // A tap jumps to the original and lights it up for a moment (the chat's page
-// does that: `ChatMessage`'s `quoteTap`). A quote whose message is gone — an
-// answer that survived the message it answered — has nowhere to go and says so
-// instead of being a button.
+// does that: `ChatMessage`'s `quoteTap`, which also decides that a click ending
+// a long press or a swipe is not a tap on the quote). A quote whose message is
+// gone — an answer that survived the message it answered — has nowhere to go and
+// says so instead of being a button.
 const props = withDefaults(defineProps<{ quote: ItemQuote; mine?: boolean }>(), { mine: false })
-const emit = defineEmits<{ tap: [id: string] }>()
+const emit = defineEmits<{ tap: [id: string, event: Event] }>()
 
 /** The tint: on her ink bubble a lift, on the paper card a quiet fill. */
 const ground = computed(() => (props.mine ? 'bg-on-ink/10' : 'bg-fill'))
@@ -25,9 +26,9 @@ const ground = computed(() => (props.mine ? 'bg-on-ink/10' : 'bg-fill'))
     type="button"
     class="quote flex w-full min-w-0 items-stretch gap-sm rounded-sm px-sm py-xs text-left"
     :class="ground"
-    :aria-label="chat.reply.show(quote.name)"
+    :aria-label="chat.reply.show(quote.name, quote.preview)"
     data-testid="chat.quote"
-    @click.stop="emit('tap', quote.id)"
+    @click.stop="emit('tap', quote.id, $event)"
   >
     <span class="w-(--stroke-focus) shrink-0 rounded-pill bg-accent" aria-hidden="true" />
     <span class="flex min-w-0 flex-col">
@@ -54,10 +55,11 @@ const ground = computed(() => (props.mine ? 'bg-on-ink/10' : 'bg-fill'))
 </template>
 
 <style scoped>
-/* The name and the preview are two lines of `caption`; the block keeps its height whatever
-   they hold, and its corners are the bubble's own smaller step so it reads as one block. */
+/* The name and the preview are two lines of `caption`: the block keeps the height of both,
+   whatever they hold, so a short quote does not make its bubble shorter than the next one. Its
+   corners are the bubble's own smaller step, so it reads as one block. */
 .quote {
-  min-height: var(--size-reaction);
+  min-height: calc(var(--text-caption--line-height) * 2);
 }
 .quote:focus-visible {
   outline: var(--stroke-focus) solid var(--color-accent);

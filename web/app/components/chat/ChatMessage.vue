@@ -175,6 +175,27 @@ function pressStart(event: PointerEvent) {
 
 /** Where the finger is, and whether it has decided which way it is going. */
 let swipe: { id: number; x: number; y: number; axis: 'none' | 'horizontal' | 'vertical'; ticked: boolean } | null = null
+
+/**
+ * Locks the gesture's direction the first time either handler sees enough of it, and takes a
+ * clearly rightward one for the swipe: the long press is off (no bar under a finger that is
+ * answering) and the moves stay the bubble's (a captured pointer is not cancelled with the
+ * gesture). Answers whether this gesture is the swipe's. One place decides, so the touch handler
+ * (`keepSwipe`) and the pointer handler cannot disagree about it.
+ */
+function takeGesture(gesture: NonNullable<typeof swipe>, dx: number, dy: number): boolean {
+  if (gesture.axis === 'none') {
+    gesture.axis = gestureAxis(dx, dy)
+    if (gesture.axis !== 'horizontal') return false
+    clearTimeout(pressTimer)
+    try {
+      holder.value?.setPointerCapture(gesture.id)
+    } catch {
+      // No capture (a browser that refuses it): the bubble follows the finger as far as it is one.
+    }
+  }
+  return gesture.axis === 'horizontal'
+}
 /** How far the bubble has been pulled right (px) and how far the arrow has come (0 - 1). */
 const dragX = ref(0)
 const arrowAt = ref(0)
@@ -200,11 +221,9 @@ function swipeStart(event: PointerEvent) {
 function keepSwipe(event: TouchEvent) {
   const gesture = swipe
   const touch = event.touches[0]
-  if (!gesture || !touch) return
-  if (gesture.axis === 'none') {
-    gesture.axis = gestureAxis(touch.clientX - gesture.x, touch.clientY - gesture.y)
-  }
-  if (gesture.axis === 'horizontal') event.preventDefault()
+  if (!gesture || !touch || !event.cancelable) return
+  if (!takeGesture(gesture, touch.clientX - gesture.x, touch.clientY - gesture.y)) return
+  event.preventDefault()
 }
 
 function swipeMove(event: PointerEvent) {
@@ -212,21 +231,11 @@ function swipeMove(event: PointerEvent) {
   if (!gesture || gesture.id !== event.pointerId) return
   const dx = event.clientX - gesture.x
   const dy = event.clientY - gesture.y
-  if (gesture.axis === 'none') {
-    gesture.axis = gestureAxis(dx, dy)
-    if (gesture.axis === 'vertical') return swipeEnd()
-    if (gesture.axis === 'horizontal') {
-      // The finger is answering, not pressing: no bar under it, and the move stays the bubble's
-      // (the thread's own scroll is the other axis, and a scroll is never captured).
-      clearTimeout(pressTimer)
-      try {
-        holder.value?.setPointerCapture(event.pointerId)
-      } catch {
-        // No capture (a browser that refuses it): the bubble follows the finger as far as it is one.
-      }
-    }
+  if (!takeGesture(gesture, dx, dy)) {
+    // The thread's gesture after all (a scroll, or a finger that went left): the swipe is over.
+    if (gesture.axis === 'vertical') swipeEnd()
+    return
   }
-  if (gesture.axis !== 'horizontal') return
   dragX.value = replyTravel(dx)
   arrowAt.value = replyProgress(dx)
   arrowArmed.value = replyArmed(dx)
@@ -248,11 +257,16 @@ function swipeEnd(event?: PointerEvent) {
   if (!gesture || (event && gesture.id !== event.pointerId)) return
   const armed = gesture.axis === 'horizontal' && arrowArmed.value
   swipe = null
-  if (gesture.axis !== 'none') swipedAt = Date.now()
+  // Only the swipe's own gesture swallows the click that follows it; a scroll that started on the
+  // bubble is the thread's, and the tap that ends it (or the next one) is a tap.
+  if (gesture.axis === 'horizontal') swipedAt = Date.now()
   dragX.value = 0
   arrowAt.value = 0
   arrowArmed.value = false
-  if (armed) emit('reply', props.item.key)
+  if (armed) {
+    emit('reactClose')
+    emit('reply', props.item.key)
+  }
 }
 function pressEnd() {
   clearTimeout(pressTimer)
@@ -328,8 +342,20 @@ function pick(emoji: ReactionEmoji) {
 
 /** The bar's "Antworten": the way without a swipe (a keyboard, VoiceOver, a mouse). */
 function answer() {
+  // Opened by its button, the bar hands the focus back to it (the watcher on `reacting`); the
+  // answer takes it to the field instead, so the bar counts as one opened by a press.
+  openedBy.value = 'press'
   emit('reactClose')
   emit('reply', props.item.key)
+}
+
+/**
+ * A tap on the quote inside a bubble: the chat jumps to the message it names. A click that ends a
+ * long press (the bar opened over the bubble) or a swipe is not that tap.
+ */
+function tapQuote(id: string, event: Event) {
+  if (swallowAfterPress(event)) return
+  emit('quoteTap', id)
 }
 
 const copied = ref(false)
@@ -461,7 +487,9 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
           />
         </Transition>
         <ChatPhoneCard v-if="item.kind === 'phone_share'" :number="item.body" :mine="item.mine">
-          <ChatQuote v-if="quote" class="mb-sm" :quote="quote" :mine="item.mine" @tap="emit('quoteTap', $event)" />
+        <!-- The card is a raised paper one for both of them (docs/DESIGN.md §6): the quote in it is
+             drawn for a light ground, hers and mine alike. -->
+          <ChatQuote v-if="quote" class="mb-sm" :quote="quote" @tap="tapQuote" />
         </ChatPhoneCard>
         <!-- A picture: gone with its sender, or the image (tap: full screen). -->
         <div
@@ -470,13 +498,14 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
           :class="tail"
           data-testid="chat.mediaRemoved"
         >
-          <ChatQuote v-if="quote" class="mb-xs not-italic" :quote="quote" :mine="item.mine" @tap="emit('quoteTap', $event)" />
+          <!-- A quiet `fill` ground, hers and mine alike: no on-ink type here either. -->
+          <ChatQuote v-if="quote" class="mb-xs not-italic" :quote="quote" @tap="tapQuote" />
           {{ item.media.kind === 'voice' ? chat.voice.bubble.removed : item.media.kind === 'gif' ? chat.media.gifRemoved : chat.media.photoRemoved }}
         </div>
         <!-- A voice message: play, waveform, time (tap: plays; a second tap within the window likes). -->
         <ChatVoiceBubble v-else-if="isVoice" ref="voiceBubble" :item="item" :tail="tail" @press="tapVoice">
           <template #quote>
-            <ChatQuote v-if="quote" class="m-xs" :quote="quote" :mine="item.mine" @tap="emit('quoteTap', $event)" />
+            <ChatQuote v-if="quote" class="m-xs" :quote="quote" :mine="item.mine" @tap="tapQuote" />
           </template>
         </ChatVoiceBubble>
         <div
@@ -484,7 +513,7 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
           class="relative w-fit overflow-hidden rounded-lg bg-fill"
           :class="[tail, item.mine ? 'bg-ink' : 'media-hers shadow-raised']"
         >
-          <ChatQuote v-if="quote" class="m-xs" :quote="quote" :mine="item.mine" @tap="emit('quoteTap', $event)" />
+          <ChatQuote v-if="quote" class="m-xs" :quote="quote" :mine="item.mine" @tap="tapQuote" />
           <button
             type="button"
             class="relative block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -516,7 +545,7 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
           :class="[tail, item.mine ? 'bg-ink text-on-ink' : 'edge bg-surface-raised text-ink shadow-raised']"
           data-testid="chat.bubble"
         >
-          <ChatQuote v-if="quote" class="mb-xs" :quote="quote" :mine="item.mine" @tap="emit('quoteTap', $event)" />
+          <ChatQuote v-if="quote" class="mb-xs" :quote="quote" :mine="item.mine" @tap="tapQuote" />
           <span class="block break-words whitespace-pre-wrap">{{ item.body }}</span>
         </div>
 
@@ -640,17 +669,25 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
   0%,
   55% {
     outline-color: var(--color-accent);
-    outline-offset: 2px;
+    outline-offset: var(--spacing-xxs);
   }
   100% {
     outline-color: transparent;
-    outline-offset: 6px;
+    outline-offset: var(--spacing-sm);
   }
 }
 .quote-flash {
   outline: var(--stroke-focus) solid transparent;
-  outline-offset: 2px;
+  outline-offset: var(--spacing-xxs);
   animation: quote-flash var(--duration-gentle) var(--ease-standard) both;
+}
+/* Reduce Motion: the animation is 1 ms with `both`, i.e. it ends on its transparent end and the
+   ring is never seen. There it simply stands in the accent while the message is marked. */
+@media (prefers-reduced-motion: reduce) {
+  .quote-flash {
+    animation: none;
+    outline-color: var(--color-accent);
+  }
 }
 @media (pointer: coarse) {
   .holder {

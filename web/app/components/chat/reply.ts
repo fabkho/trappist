@@ -20,14 +20,22 @@ export const EDGE_PX = 20
 /** Before a finger has travelled this far (px) it has no direction yet: a tap or a wobble is no gesture. */
 export const AXIS_PX = 8
 
+/** How much more a finger has to go right than up or down before the gesture is the reply's. */
+export const AXIS_RATIO = 1.5
+
 /**
- * Which way the finger is going, once it has clearly gone somewhere: `horizontal`
- * is the only one that may become a reply (the chat scrolls with the other), and
- * only a gesture that starts away from the left edge is looked at at all.
+ * Which way the finger is going, once it has clearly gone somewhere. Only a
+ * clearly **rightward** finger may become a reply — "clearly" because a thumb
+ * that scrolls the thread wanders sideways as it goes, and a scroll must never
+ * turn into an answer (nor an answer into a scroll): right by `AXIS_RATIO` times
+ * the vertical travel, at least `AXIS_PX` far. Everything else — a finger to the
+ * left (which can never answer), one that mostly goes up or down — is the
+ * thread's, and nothing but a gesture that starts away from the left edge (the
+ * back swipe) is looked at at all.
  */
 export function gestureAxis(dx: number, dy: number): 'none' | 'horizontal' | 'vertical' {
   if (Math.abs(dx) < AXIS_PX && Math.abs(dy) < AXIS_PX) return 'none'
-  return Math.abs(dx) > Math.abs(dy) ? 'horizontal' : 'vertical'
+  return dx >= AXIS_PX && dx > AXIS_RATIO * Math.abs(dy) ? 'horizontal' : 'vertical'
 }
 
 /** Whether a finger that came down at `x` may start a reply at all (not in the back-swipe edge). */

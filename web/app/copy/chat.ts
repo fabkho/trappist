@@ -185,10 +185,8 @@ export const chat = {
     photo: 'Foto',
     /** The message it answers is gone (deleted meanwhile): the quote says so. */
     deleted: 'Nachricht gelöscht',
-    /** A tap on a quote jumps to the original. */
-    show: (name: string) => `Zur Nachricht von ${name} springen`,
-    /** Before she may answer: a message still on its way, or a system line. */
-    unavailable: 'Auf diese Nachricht kannst du gerade nicht antworten.',
+    /** A tap on a quote jumps to the original: what it says is what it shows, for a screen reader too. */
+    show: (name: string, preview: string) => `${name}: ${preview}. Zur Nachricht springen`,
   },
 
   /** The phone-share card in the thread (docs/DESIGN.md §6). */
