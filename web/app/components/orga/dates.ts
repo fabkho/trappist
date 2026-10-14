@@ -61,6 +61,12 @@ export function longDate(iso: string): string {
   return `${d.getUTCDate()}. ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`
 }
 
+/** "3. März": one day of a month without its year — a day's own list is labelled with it. */
+export function dayMonth(iso: string): string {
+  const d = dayOf(iso)
+  return `${d.getUTCDate()}. ${MONTHS[d.getUTCMonth()]}`
+}
+
 /** "14.–16. Juni 2026", "30. Mai – 2. Juni 2026", "30. Dezember 2025 – 2. Januar 2026". */
 export function dateRange(startIso: string, endIso: string): string {
   const a = dayOf(startIso)
