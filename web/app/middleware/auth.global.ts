@@ -1,4 +1,5 @@
 import { ACCOUNT_BANNED } from '~/data/auth'
+import { FEED_ENABLED } from '~/data/flags'
 import { useOptionsStore } from '~/stores/options'
 import { useOrgaStore } from '~/stores/orga'
 import { useProfileStore } from '~/stores/profile'
@@ -41,6 +42,10 @@ const isOrgaRoute = (path: string) => path === '/orga' || path.startsWith('/orga
  * profile with it. She is signed out here, and the sign-in screen says why.
  */
 export default defineNuxtRouteMiddleware(async (to) => {
+  // The Feed is switched off until its full release (data/flags.ts).
+  if (!FEED_ENABLED && (to.path === '/feed' || to.path.startsWith('/feed/'))) {
+    return navigateTo('/karte', { replace: true })
+  }
   // `/sign-in/?code=X` (a host that adds a trailing slash) is `/sign-in?code=X`: drop the slash
   // and keep the query, so an invite link's code is never lost on the way to the gate below.
   if (to.path.length > 1 && to.path.endsWith('/')) {
