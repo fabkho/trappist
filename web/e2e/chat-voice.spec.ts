@@ -27,7 +27,7 @@ async function openChat(page: Page, conversation: string, name: string) {
   await expect(page.getByTestId('chat.name')).toHaveText(name)
 }
 
-test('a voice message arrives, plays, takes a ❤️, and the inbox names it', async ({ browser }) => {
+test('a voice message arrives, plays, takes a ❤️, the inbox names it, and one this device cannot decode has no play button', async ({ browser }) => {
   const [ida, berit] = await Promise.all([signUpMember('Ida Stimme'), signUpMember('Berit Hört')])
   await Promise.all([completeMember(ida), completeMember(berit)])
   const conversation = await connectMembers(ida, berit)
@@ -92,28 +92,22 @@ test('a voice message arrives, plays, takes a ❤️, and the inbox names it', a
     await expect(
       b.page.getByTestId('inbox.conversation').filter({ hasText: ida.name }).getByTestId('inbox.conversationPreview'),
     ).toContainText('Sprachnachricht')
-  } finally {
-    await b.context.close()
-  }
-})
 
-test('a recording this device cannot decode (a WebM on an iPhone) has no play button', async ({ browser }) => {
-  const [ida, berit] = await Promise.all([signUpMember('Ida Webm'), signUpMember('Berit Safari')])
-  await Promise.all([completeMember(ida), completeMember(berit)])
-  const conversation = await connectMembers(ida, berit)
-  await seedVoice(ida, conversation, 'audio/webm')
-
-  const b = await contextFor(browser, berit)
-  try {
-    // What Safari on an iPhone answers: mp4 maybe, webm and ogg never.
-    await b.page.addInitScript(() => {
+    // A recording this device cannot decode (a WebM on an iPhone) has no play button. What Safari on an iPhone
+    // answers: mp4 maybe, webm and ogg never.
+    await seedVoice(ida, conversation, 'audio/webm')
+    const safari = await b.context.newPage()
+    await safari.addInitScript(() => {
       HTMLAudioElement.prototype.canPlayType = (type: string) => (type.includes('mp4') ? 'maybe' : '')
     })
-    await openChat(b.page, conversation, ida.name)
-    await expect(b.page.getByTestId('chat.voice')).toHaveAttribute('data-duration', '2000')
-    await expect(b.page.getByTestId('chat.voicePlay')).toBeDisabled()
-    await expect(b.page.getByTestId('chat.voiceUnplayable')).toHaveText('Diese Sprachnachricht kann dein Gerät nicht abspielen.')
-    await expect(b.page.getByTestId('chat.voice')).not.toHaveAttribute('data-playable', 'true')
+    await openChat(safari, conversation, ida.name)
+    await expect(safari.getByTestId('chat.voice')).toHaveCount(2)
+    const unplayable = safari.locator('[data-testid="chat.voice"]:not([data-playable="true"])')
+    await expect(unplayable).toHaveCount(1)
+    await expect(unplayable).toHaveAttribute('data-duration', '2000')
+    await expect(unplayable.getByTestId('chat.voicePlay')).toBeDisabled()
+    await expect(unplayable.getByTestId('chat.voiceUnplayable')).toHaveText('Diese Sprachnachricht kann dein Gerät nicht abspielen.')
+    await expect(safari.locator('[data-testid="chat.voice"][data-playable="true"]')).toHaveCount(1)
   } finally {
     await b.context.close()
   }

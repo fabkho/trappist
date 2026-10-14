@@ -8,6 +8,11 @@ nothing), and keep the one job a pull request needs under three minutes. Every j
 (pinned: GitHub moves `ubuntu-latest` to Ubuntu 26 from 19 October 2026) and has a `timeout-minutes`, so a
 hung run cannot eat the pool.
 
+**E2E rule (owner, 2026-10-14): never bloat CI with e2e.** A Playwright flow only for a member-visible flow that
+no cheaper test (Vitest, pgTAP) can guard; prefer extending an existing flow over a new spec file. The flows are
+the largest single job of a release (about 9 billed minutes) and the only one that flakes, so a flow has to earn
+its place (`docs/plans/ci-cost.md` has the inventory and the audit of the minutes).
+
 | Event | Workflow → job | Billed minutes |
 | --- | --- | ---: |
 | Pull request touching `supabase/**`, `web/**` (not `web/e2e/**`, not Markdown) or `.github/**` | `ci.yml` → `check` | **3** |
@@ -16,7 +21,7 @@ hung run cannot eat the pool.
 | Push to `main` (a merge), code | `release.yml` → `release-please` (updates the release pull request) | 1 |
 | … that also changed `web/pnpm-lock.yaml` | and `ci.yml` → `pnpm cache` | +1 |
 | Push to `main`, only `docs/**`, `deploy/**` or Markdown | nothing | 0 |
-| Release (merging the release pull request) | `release.yml` → `release-please` (tag, GitHub release), then `flows` (the 47 Playwright flows), then `deploy` | 11 (1 + 9 + 1) |
+| Release (merging the release pull request) | `release.yml` → `release-please` (tag, GitHub release), then `flows` (the 18 Playwright flows), then `deploy` | 11 (1 + 9 + 1) |
 | Retry (`gh workflow run release.yml -f tag=…`, `migrations` on) | `release.yml` → `flows`, then `deploy` | 10 |
 | Rollback (the same with `migrations` off) | `release.yml` → `deploy` only: a tag that already shipped pays nothing for the flows | 1 |
 | Every 3 days | `keepalive.yml` → `ping` | 1 |
@@ -131,11 +136,10 @@ The mailed paths are still walked end to end: `signup.test.ts` (invite, mailed c
 
 ## Playwright runs on a release
 
-The e2e flows (`web/e2e`, 47 after the triage of the port plan, §1; 54 with the voice-message ones) run on a developer's machine:
-`cd web && pnpm exec playwright install webkit chromium && pnpm e2e` (about a minute with the default workers on an
-18-core laptop, 3.2 minutes with `--workers=1`; the untrimmed 150 flows took 3.4 minutes). With the stack
-running (`supabase start`, the same one pgTAP and Vitest use) it needs nothing else; `pnpm e2e --project host
-`--no-deps` runs the host flow alone. A run takes a lock on the stack for its length and lets the next one start
+The e2e flows (`web/e2e`: 18 WebKit flows and one Chromium flow that stays local, since the e2e diet of 2026-10-14, `docs/plans/ci-cost.md` §2 and §10; there were 66 before it) run on a developer's machine:
+`cd web && pnpm exec playwright install webkit chromium && pnpm e2e` (55 seconds with the default workers on an
+18-core laptop; the 66 flows before the diet took 2.6 minutes). With the stack
+running (`supabase start`, the same one pgTAP and Vitest use) it needs nothing else; `pnpm e2e e2e/map.spec.ts` runs one file. A run takes a lock on the stack for its length and lets the next one start
 when it is done (`e2e/support/run-lock.ts`; `E2E_NO_LOCK=1` skips it when the stack is nobody else's), so a
 shared machine runs the suite in turn rather than side by side. A run's fixtures sit under its checkout's own
 test domain (`c-<hash>.test`, from the checkout's path; `TEST_DOMAIN=<yours>` overrides it for a second run of
@@ -148,7 +152,7 @@ Once per release, about **9 billed minutes** — not per pull request, where it 
 to 9 or 11 minutes, and not on the release pull request at all (a pull request release-please opens with
 the run's own token starts no workflow, above).
 
-Measured on the job's first run (37752443208, 8 Oct 2026, `ubuntu-24.04`, the stack's images pulled cold):
+Measured on the job's first run (37752443208, 8 Oct 2026, `ubuntu-24.04`, the stack's images pulled cold; 47 flows then, 18 now, to be timed on the runner at the next release, so every billed-minute figure for `flows` in this file is the old one until then):
 
 | Step | Time |
 | --- | --- |
@@ -156,12 +160,12 @@ Measured on the job's first run (37752443208, 8 Oct 2026, `ubuntu-24.04`, the st
 | `supabase start` (image pulls; no cache, unlike `check`'s stack) | 85 s |
 | Install web (the pnpm store is cached) | 6 s |
 | `playwright install --with-deps webkit` (the browser was cached; the Ubuntu libraries are not) | 38 s |
-| 47 flows, one worker on two cores | **6.0 min** |
+| 47 flows (before the e2e diet), one worker on two cores | **6.0 min** |
 | The job, billed | **9 min** |
 
 The flows take about twice what they take on a laptop's many cores, and `check`'s 3-minute budget is what
 **The first three runs of this job each failed on the same single flow**, and each one skipped `deploy`: the
-flow that drags the sheet (`sheet.spec.ts`, "a finger takes the sheet up to large, down to medium and away")
+flow that drags the sheet (`sheet.spec.ts`, "a finger takes the sheet up to large, down to medium and away"; the e2e diet left the sheet's touch flow alone — `web/e2e/sheet.spec.ts` — and dropped the rest of that file, the detent maths is `tests/sheet-drag.test.ts`)
 was left at `data-detent="large"` where it wants `medium` — with `vaul-dragging` still on the sheet, which is
 the state Vaul holds *while* a finger drags, and green on a laptop 49 of 49 the same day. Not the runner's
 speed: a slower drag is not what it takes (a run under sixteen busy loops on an eighteen-core laptop
@@ -183,7 +187,7 @@ like a detent that was asserted too early.
 The 1.5.0 gate (run 38184876904) failed three flows that had gone stale rather than broken. Two followed #128 the
 same day it landed and still opened Mein Profil through the tab bar after saving a section — the save stays on
 `/profil/bearbeiten` now, and that screen carries none, so both lead up through the page's own `profileEdit.back`
-(`book-search.spec.ts`; `edit-optimistic.spec.ts` twice, after the online save and after the offline one, whose quiet
+(`book-search.spec.ts` and `edit-optimistic.spec.ts`, today one flow in `edit-optimistic.spec.ts`; twice, after the online save and after the offline one, whose quiet
 line "Wird gespeichert, sobald du wieder online bist." stands on Mein Profil alone). The third was arithmetic: the
 sheet's flow expected the age `extract(year from age(birth_date))`, which counts from the *session's* day — UTC on
 the runner — while the app shows `public.age_from` on the German day; on her birthday between 00:00 and 02:00 German
@@ -208,7 +212,7 @@ gate:
 
 ```sh
 gh workflow run CI --ref <branch> -f flows=true
-gh workflow run CI --ref <branch> -f flows=true -f flows_args='--project dev-account-sheet --repeat-each 5'
+gh workflow run CI --ref <branch> -f flows=true -f flows_args='--project flows --repeat-each 5'
 gh workflow run CI --ref <branch> -f flows=true -f flows_trace=true
 ```
 

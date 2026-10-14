@@ -4,7 +4,7 @@ import { landscapePng } from './wizard'
 /**
  * The Edge Function `screens` (TMDB behind it), answered in the browser: its real source never answers a test (the
  * function itself runs against a TMDB stub in web/tests/screens-function.test.ts); everything else — the palette,
- * the rows, saving, the profile — is the real thing. The same way e2e/book-search.spec.ts answers `books`.
+ * the rows, saving, the profile — is the real thing. The same way e2e/edit-optimistic.spec.ts answers `books`.
  */
 
 export type ScreenHit = { tmdb_id: number; kind: 'movie' | 'tv'; title: string; year: number | null; poster: string | null }

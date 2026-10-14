@@ -134,6 +134,11 @@ describe('the Orga', () => {
     expect(
       (await admin.saveWeekend({ startsOn: inAMonth, endsOn: inAMonth, location: 'X', isActive: true })).error,
     ).toBe('Der Ort braucht 2 bis 80 Zeichen.')
+    // A weekend cannot end before it starts: the sentence the form shows under the end date.
+    const dayBefore = isoDay(new Date(today.getFullYear(), today.getMonth() + 1, today.getDate() - 1))
+    expect(
+      (await admin.saveWeekend({ startsOn: inAMonth, endsOn: dayBefore, location, isActive: true })).error,
+    ).toBe('Das Wochenende kann nicht vor seinem Beginn enden.')
 
     const [linked] = await sql<{ weekend_id: string }>(
       'select weekend_id from public.profile_weekends where profile_id = $1 limit 1',
