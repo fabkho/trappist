@@ -6,10 +6,11 @@ import { sql } from '../tests/support/stack'
 import { signInWithSession } from './support/session'
 
 /**
- * The Feed, wave F1 (docs/plans/feed.md; later waves add a step each): Anna writes a post for „Nur Freunde“ and one for
+ * The Feed, waves F1 and F2 (docs/plans/feed.md; later waves add a step each): Anna writes a post for „Nur Freunde“ and one for
  * „Alle“ and edits the first („bearbeitet“); Berit, her friend, sees both and reacts; Clara, who is nobody's friend,
  * sees only the one for all; Olga (the Orga) pins the „Alle“ post, and Clara sees the pinned card and the dot on the
- * Feed tab until she opens it; Clara reports the post. One journey; who sees what in every combination is the
+ * Feed tab until she opens it; Clara reports the post. F2: Berit comments on Anna's post through the comment bar (the
+ * chat's composer), Anna answers her under it („Antwort an …“), and Berit sees the answer one level in. One journey; who sees what in every combination is the
  * database's own test (supabase/tests/feed_test.sql), the store's rules are tests/feed-store.test.ts.
  * Fresh members, connected through the data layer; each in her own browser context.
  */
@@ -81,6 +82,32 @@ test('Feed: a friends-only post reaches her friend and nobody else, the Orga pin
   await expect
     .poll(async () => (await sql<{ emoji: string }>('select emoji from public.feed_reactions where account_id = $1', [berit.id]))[0]?.emoji)
     .toBe('🔥')
+
+  // F2: Berit comments on Anna's post from its page; Anna answers under it; Berit sees the answer one level in.
+  const commentText = `Ich bin dabei ${randomUUID().slice(0, 6)}`
+  const replyText = `Wie schön ${randomUUID().slice(0, 6)}`
+  await card(b.page, allText).getByTestId('feed.open').click()
+  await expect(b.page.getByTestId('feed.comments')).toHaveAttribute('data-status', 'ready')
+  await b.page.getByTestId('feed.comment.input').fill(commentText)
+  await b.page.getByTestId('feed.comment.send').click()
+  await expect(b.page.getByTestId('feed.comment').filter({ hasText: commentText })).toBeVisible()
+  await expect(b.page.getByTestId('feed.comment.input')).toHaveValue('')
+
+  await a.page.reload()
+  await expect(a.page.getByTestId('feed.screen')).toHaveAttribute('data-status', 'ready')
+  await expect(card(a.page, allText).getByTestId('feed.commentCount')).toHaveText('1')
+  await card(a.page, allText).getByTestId('feed.open').click()
+  const theirs = a.page.getByTestId('feed.comment').filter({ hasText: commentText })
+  await expect(theirs).toBeVisible()
+  await theirs.getByTestId('feed.commentReply').click()
+  await expect(a.page.getByTestId('feed.comment.note')).toContainText('Antwort an')
+  await a.page.getByTestId('feed.comment.input').fill(replyText)
+  await a.page.getByTestId('feed.comment.send').click()
+  await expect(a.page.locator('[data-testid="feed.comment"][data-reply]').filter({ hasText: replyText })).toBeVisible()
+  await expect(a.page.getByTestId('feed.comment.note')).toHaveCount(0)
+
+  await b.page.reload()
+  await expect(b.page.locator('[data-testid="feed.comment"][data-reply]').filter({ hasText: replyText })).toBeVisible()
 
   // Clara, nobody's friend, sees the post for all and not the one for friends.
   const c = await contextFor(browser, clara)

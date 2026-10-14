@@ -97,6 +97,8 @@ const names = copy.card
       class="mt-md"
       :post="post"
       :reacting="reacting"
+      :comments="!whole"
+      @comments="emit('open')"
       @react="(emoji) => emit('react', emoji)"
       @bar="emit('bar')"
       @close-bar="emit('closeBar')"

@@ -2,12 +2,20 @@ import { defineStore } from 'pinia'
 import {
   createFeed,
   cursorAfter,
+  commentTotal,
   FEED_BODY_MAX,
+  FEED_COMMENT_MAX,
   FEED_PAGE_SIZE,
   isFeedVisibility,
+  mentionFor,
+  newCommentId,
   newPostId,
+  replyTargetFor,
   translateFeedError,
+  withCommentBody,
+  withoutComment,
   withReaction,
+  type FeedComment,
   type FeedFilter,
   type FeedPost,
   type FeedReactor,
@@ -27,11 +35,18 @@ const visibilityKey = (id: string) => `trappist:feed:visibility:${id}`
 const seenKey = (id: string) => `trappist:feed:pinned-seen:${id}`
 
 /** What is asked of her before the Orga's or her own destructive step. */
-export type FeedAsk = { kind: 'delete'; post: FeedPost } | { kind: 'hide'; post: FeedPost }
+export type FeedAsk =
+  | { kind: 'delete'; post: FeedPost }
+  | { kind: 'hide'; post: FeedPost }
+  | { kind: 'deleteComment'; comment: FeedComment; postId: string }
+  | { kind: 'hideComment'; comment: FeedComment; postId: string }
+
+/** Whom she answers: the top-level comment the reply hangs under, the reply it answers (if any) and the name. */
+export type ReplyTarget = { parentId: string; replyToId: string | null; name: string }
 
 /**
- * The Feed (docs/plans/feed.md, wave F1): the stream, the pinned announcement, her reactions, the composer and the
- * menus. A page renders what is here and forwards taps.
+ * The Feed (docs/plans/feed.md, waves F1 and F2): the stream, the pinned announcement, her reactions, the composer, the
+ * menus and the comments under the open post. A page renders what is here and forwards taps.
  *
  * - **Newest first, always.** Page 1 is read when she opens the Feed (quietly again on coming back), the next pages
  *   by keyset from the last post she has. The pinned post is read on its own and drawn above the list in both views.
@@ -40,6 +55,9 @@ export type FeedAsk = { kind: 'delete'; post: FeedPost } | { kind: 'hide'; post:
  * - **Reactions are optimistic** and rolled back with the sentence when the database refuses.
  * - **Delete is optimistic** too; the Orga's hide / delete / pin read the stream again where the order may change.
  * - **The tab's dot** is only for an announcement she has not seen on this device (`announcementUnseen`).
+ * - **Comments** hang under the open post (`/feed/<id>`): all of it is read at once, again on `feed.comment` and after her
+ *   own write. Her comment goes through the chat's composer bar (`commenter`: text, the reply or edit mode); a reply to a
+ *   reply hangs under the same top-level comment and starts with „@Name“. Delete is a tombstone when replies hang below.
  */
 export const useFeedStore = defineStore('feed', () => {
   const session = useSessionStore()
@@ -84,6 +102,11 @@ export const useFeedStore = defineStore('feed', () => {
     detail.value = null
     detailStatus.value = 'idle'
     detailError.value = null
+    comments.value = []
+    commentsStatus.value = 'idle'
+    commentsError.value = null
+    commentsPostId = null
+    resetCommenter()
     seenPinnedId.value = null
     closeAll()
     composer.text = ''
@@ -185,6 +208,7 @@ export const useFeedStore = defineStore('feed', () => {
     if (posts.value.some((p) => p.authorId === memberId)) posts.value = posts.value.filter((p) => p.authorId !== memberId)
     if (pinned.value?.authorId === memberId) pinned.value = null
     if (detail.value?.authorId === memberId) detail.value = null
+    dropCommentsOf(memberId)
   }
 
   // ------------------------------------------------------ the one post, kept in step
@@ -363,6 +387,7 @@ export const useFeedStore = defineStore('feed', () => {
     askError.value = null
     askBusy.value = false
     menuFor.value = null
+    commentMenuFor.value = null
     asking.value = next
   }
   function cancelAsk() {
@@ -460,6 +485,7 @@ export const useFeedStore = defineStore('feed', () => {
     composer.open = false
     composer.editing = null
     menuFor.value = null
+    commentMenuFor.value = null
     asking.value = null
     reactorsFor.value = null
     reactingId.value = null
@@ -498,6 +524,233 @@ export const useFeedStore = defineStore('feed', () => {
     detail.value = result.data
     detailStatus.value = 'ready'
     detailError.value = null
+  }
+
+  // ---------------------------------------------------------------------- comments
+
+  const comments = ref<FeedComment[]>([])
+  const commentsStatus = ref<FeedStatus>('idle')
+  const commentsError = ref<string | null>(null)
+  /** Which post `comments` belong to. */
+  let commentsPostId: string | null = null
+  let commentsSeq = 0
+
+  /** Her comment bar: the text, the answer she gives (`replying`) or the comment she changes (`editing`). */
+  const commenter = reactive({
+    text: '',
+    replying: null as ReplyTarget | null,
+    editing: null as FeedComment | null,
+    busy: false,
+    error: null as string | null,
+    clientId: newCommentId(),
+  })
+
+  function resetCommenter() {
+    commenter.text = ''
+    commenter.replying = null
+    commenter.editing = null
+    commenter.busy = false
+    commenter.error = null
+    commenter.clientId = newCommentId()
+  }
+
+  /** The comments under post `id`. Quiet (no skeleton) while there are some of that post to show. */
+  async function loadComments(id: string) {
+    const data = api()
+    if (commentsPostId !== id) {
+      commentsPostId = id
+      comments.value = []
+      commentsStatus.value = 'loading'
+      commentsError.value = null
+      resetCommenter()
+    }
+    const mine = ++commentsSeq
+    if (!data) {
+      if (commentsStatus.value !== 'ready') {
+        commentsStatus.value = 'error'
+        commentsError.value = OFFLINE
+      }
+      return
+    }
+    const result = await data.comments(id)
+    if (mine !== commentsSeq || commentsPostId !== id) return
+    if (result.error !== null) {
+      if (commentsStatus.value !== 'ready') {
+        commentsStatus.value = 'error'
+        commentsError.value = copy.comments.loadFailed
+      }
+      return
+    }
+    comments.value = result.data
+    commentsStatus.value = 'ready'
+    commentsError.value = null
+    // The post's own count follows what she reads.
+    patch(id, (p) => ({ ...p, commentCount: commentTotal(result.data) }))
+  }
+
+  /** `feed.comment`: somebody wrote under a post; the open page reads its comments again. */
+  function applyCommentEvent(event: { postId: string }) {
+    if (commentsPostId === event.postId && commentsStatus.value === 'ready') void loadComments(event.postId)
+  }
+
+  /** She answers `target` (a comment, or a reply: then under its parent, with „@Name“ in front). */
+  function startReply(target: FeedComment) {
+    const parent = target.parentId ? (comments.value.find((c) => c.id === target.parentId) ?? null) : null
+    const next = replyTargetFor(target, parent)
+    const old = commenter.replying
+    // The mention she was offered for the earlier answer goes; her own words stay.
+    const mention = (who: ReplyTarget | null) => (who && who.replyToId ? mentionFor(who.name) : '')
+    const text = commenter.editing ? '' : commenter.text
+    const rest = mention(old) && text.startsWith(mention(old)) ? text.slice(mention(old).length) : text
+    commenter.editing = null
+    commenter.replying = next
+    commenter.text = (mention(next) + rest).slice(0, FEED_COMMENT_MAX)
+    commenter.error = null
+  }
+
+  /** The ✕ on „Antwort an …“: the mention that was offered goes with it. */
+  function cancelReply() {
+    const old = commenter.replying
+    if (old && old.replyToId && commenter.text.trim() === mentionFor(old.name).trim()) commenter.text = ''
+    commenter.replying = null
+  }
+
+  /** She changes her own comment in the same bar. */
+  function startEditComment(comment: FeedComment) {
+    commenter.replying = null
+    commenter.editing = comment
+    commenter.text = comment.body
+    commenter.error = null
+  }
+
+  function cancelEditComment() {
+    commenter.editing = null
+    commenter.text = ''
+    commenter.error = null
+  }
+
+  function setCommentText(value: string) {
+    commenter.text = value.slice(0, FEED_COMMENT_MAX)
+    commenter.error = null
+  }
+
+  /** Her comment is sent (or her edit saved); resolves to whether it went through. */
+  async function sendComment(postId: string): Promise<boolean> {
+    const data = api()
+    const body = commenter.text.trim()
+    if (commenter.busy || !body) return false
+    if (!data) {
+      commenter.error = OFFLINE
+      return false
+    }
+    commenter.busy = true
+    commenter.error = null
+    const editing = commenter.editing
+    if (editing) {
+      const result = await data.editComment(editing.id, body)
+      commenter.busy = false
+      if (result.error !== null) {
+        commenter.error = result.error
+        return false
+      }
+      const at = result.data
+      if (at !== null) comments.value = withCommentBody(comments.value, editing.id, body, at)
+      commenter.editing = null
+      commenter.text = ''
+      return true
+    }
+    const reply = commenter.replying
+    const result = await data.comment(postId, commenter.clientId, body, reply ? { parentId: reply.parentId, replyToId: reply.replyToId } : null)
+    if (result.error !== null) {
+      commenter.busy = false
+      commenter.error = result.error
+      return false
+    }
+    commenter.text = ''
+    commenter.replying = null
+    commenter.clientId = newCommentId()
+    await loadComments(postId)
+    commenter.busy = false
+    return true
+  }
+
+  /** „Löschen“ on a comment, after the question: hers, any under her post, or the Orga's. Gone (or a tombstone) at once. */
+  async function confirmDeleteComment(): Promise<boolean> {
+    const q = asking.value
+    const data = api()
+    if (!q || q.kind !== 'deleteComment' || askBusy.value) return false
+    if (!data) {
+      askError.value = OFFLINE
+      return false
+    }
+    askBusy.value = true
+    askError.value = null
+    const result = q.comment.mine || q.comment.canDelete ? await data.removeComment(q.comment.id) : await data.adminDeleteComment(q.comment.id)
+    askBusy.value = false
+    if (result.error !== null) {
+      askError.value = result.error
+      return false
+    }
+    comments.value = withoutComment(comments.value, q.comment.id)
+    patch(q.postId, (p) => ({ ...p, commentCount: commentTotal(comments.value) }))
+    if (commenter.editing?.id === q.comment.id) cancelEditComment()
+    asking.value = null
+    return true
+  }
+
+  /** The Orga's „Ausblenden“ on a comment, after the question: only its author still reads it. */
+  async function confirmHideComment(): Promise<boolean> {
+    const q = asking.value
+    const data = api()
+    if (!q || q.kind !== 'hideComment' || askBusy.value) return false
+    if (!data) {
+      askError.value = OFFLINE
+      return false
+    }
+    askBusy.value = true
+    askError.value = null
+    const result = await data.hideComment(q.comment.id)
+    askBusy.value = false
+    if (result.error !== null) {
+      askError.value = result.error
+      return false
+    }
+    asking.value = null
+    await loadComments(q.postId)
+    return true
+  }
+
+  /** The Orga shows a hidden comment again. */
+  async function unhideComment(comment: FeedComment, postId: string) {
+    const data = api()
+    commentMenuFor.value = null
+    actionError.value = null
+    if (!data) {
+      actionError.value = OFFLINE
+      return
+    }
+    const result = await data.unhideComment(comment.id)
+    if (result.error !== null) {
+      actionError.value = result.error
+      return
+    }
+    await loadComments(postId)
+  }
+
+  /** The comment whose „⋯“ menu is open. */
+  const commentMenuFor = ref<FeedComment | null>(null)
+  function openCommentMenu(comment: FeedComment) {
+    reactingId.value = null
+    commentMenuFor.value = comment
+  }
+  function closeCommentMenu() {
+    commentMenuFor.value = null
+  }
+
+  /** Somebody she blocked: her comments are gone at once. */
+  function dropCommentsOf(memberId: string) {
+    const keep = (c: FeedComment) => c.authorId !== memberId
+    comments.value = comments.value.filter(keep).map((c) => ({ ...c, replies: c.replies.filter(keep) }))
   }
 
   // ----------------------------------------------------------- the announcement's dot
@@ -563,6 +816,11 @@ export const useFeedStore = defineStore('feed', () => {
     detail,
     detailStatus,
     detailError,
+    comments,
+    commentsStatus,
+    commentsError,
+    commenter,
+    commentMenuFor,
     announcementUnseen,
     open,
     load,
@@ -590,6 +848,19 @@ export const useFeedStore = defineStore('feed', () => {
     openReactors,
     closeReactors,
     loadDetail,
+    loadComments,
+    applyCommentEvent,
+    startReply,
+    cancelReply,
+    startEditComment,
+    cancelEditComment,
+    setCommentText,
+    sendComment,
+    confirmDeleteComment,
+    confirmHideComment,
+    unhideComment,
+    openCommentMenu,
+    closeCommentMenu,
     markPinnedSeen,
     refreshPinned,
     reset,
