@@ -75,6 +75,64 @@ describe('the payload', () => {
   })
 })
 
+describe('the Feed\'s notifications', () => {
+  const POST = '5b1f3c2a-1111-4222-8333-444455556666'
+
+  it('a comment and a reply open the post and share its tag, never the text', () => {
+    expect(buildPayload({ kind: 'feed_comment', conversation_id: null, post_id: POST, actor_first_name: 'Anna' })).toEqual({
+      kind: 'feed_comment',
+      title: 'Neuer Kommentar',
+      body: 'Anna hat deinen Beitrag kommentiert.',
+      url: `/feed/${POST}`,
+      tag: `post:${POST}`,
+    })
+    expect(buildPayload({ kind: 'feed_reply', conversation_id: null, post_id: POST, actor_first_name: 'Berit' })).toEqual({
+      kind: 'feed_reply',
+      title: 'Neue Antwort',
+      body: 'Berit hat dir geantwortet.',
+      url: `/feed/${POST}`,
+      tag: `post:${POST}`,
+    })
+  })
+
+  it('a reaction has its own tag, so the newest replaces the older', () => {
+    expect(buildPayload({ kind: 'feed_reaction', conversation_id: null, post_id: POST, actor_first_name: 'Clara' })).toEqual({
+      kind: 'feed_reaction',
+      title: 'Neue Reaktion',
+      body: 'Clara hat auf deinen Beitrag reagiert.',
+      url: `/feed/${POST}`,
+      tag: `react:${POST}`,
+    })
+  })
+
+  it('an announcement and a friend\'s post: one tag each for the whole feed', () => {
+    expect(buildPayload({ kind: 'feed_pinned', conversation_id: null, post_id: POST, actor_first_name: 'Nina' })).toEqual({
+      kind: 'feed_pinned',
+      title: 'Neue Ankündigung',
+      body: 'Nina hat etwas angepinnt.',
+      url: `/feed/${POST}`,
+      tag: 'pinned',
+    })
+    expect(buildPayload({ kind: 'feed_friend_post', conversation_id: null, post_id: POST, actor_first_name: 'Anna' })).toMatchObject({
+      title: 'Neuer Beitrag',
+      body: 'Anna hat etwas gepostet.',
+      tag: 'friend-post',
+    })
+    expect(buildPayload({ kind: 'feed_poll_ended', conversation_id: null, post_id: POST, actor_first_name: null })).toMatchObject({
+      title: 'Umfrage beendet',
+      url: `/feed/${POST}`,
+      tag: `poll:${POST}`,
+    })
+  })
+
+  it('without a post (an older database) the tap opens the Feed, and a missing name reads as a member', () => {
+    expect(buildPayload({ kind: 'feed_comment', conversation_id: null, actor_first_name: null })).toMatchObject({
+      body: 'Ein Mitglied hat deinen Beitrag kommentiert.',
+      url: '/feed',
+    })
+  })
+})
+
 describe('where the function sends', () => {
   it('only to the push services the privacy policy names, over https', () => {
     for (const ok of [

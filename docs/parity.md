@@ -756,6 +756,8 @@ findest du in Friends." and "Zu Friends"; no composer · could not be loaded →
 Zeichen lang sein." (the field stops at 2000) · rate limit "Du hast gerade sehr viele Nachrichten geschickt. Bitte
 warte einen Moment." (30 a minute, texts and numbers together) · "Die Nachricht konnte nicht gesendet werden. Bitte
 versuch es noch einmal." · offline/expired session: the profile layer's sentences, waited out.
+The Feed's comment bar is this composer too (`ChatComposer` with `comment`, `testid`, `placeholder`, `label`, `max`, `note`; Feed section): the same capsule, no chips, no
+microphone; the chat passes none of it and is unchanged.
 Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatMessage.vue`, `ChatMediaViewer.vue`,
 `data/chatPhoto.ts`, `data/chat.ts`, `data/klipy.ts`; no server part: the phone asks KLIPY itself):
 - Composer chips, before "Nummer teilen": "Foto" (photo icon; label "Foto aus deiner Galerie schicken") opens the
@@ -942,7 +944,7 @@ IDs: `chat.phoneSheet` (the panel; `data-step` on its content), `chat.phoneSheet
 Flow: `web/e2e/chat.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Feed  (web: `app/pages/feed/index.vue`, `[id].vue`, `components/feed/*`, `components/ReactionBar.vue`, `stores/feed.ts`, `copy/feed.ts`, `data/feed.ts`; wave F1, docs/plans/feed.md)
+### Feed  (web: `app/pages/feed/index.vue`, `[id].vue`, `components/feed/*`, `components/ReactionBar.vue`, `stores/feed.ts`, `copy/feed.ts`, `data/feed.ts`; waves F1 and F2, docs/plans/feed.md)
 Purpose: the members' tab: text posts, newest first, for „Alle“ or „Nur Freunde“; reactions; the Orga's pinned announcement.
 Frame (layout C): the head as Friends and the Orga carry theirs (date in mono over the large title „Feed“, `feed.date`,
 `feed.title`), the round ink pencil `feed.compose` (40, `shadow-button`) at its end; `UiSegmented` „Alle“ · „Nur Freunde“
@@ -978,14 +980,38 @@ to block) and „<Vorname> blockieren“ (`feed.block` → the block question; h
 Anpinnen (`feed.pin`, „ersetzt die jetzige“) / Lösen, Ausblenden (`feed.hide` → `UiConfirm` `feed.hideConfirm`), Löschen on another's post
 (`feed.orgaDelete` → `feed.deleteConfirm`); pinning only for „Alle“ and not hidden. Delete: `UiConfirm` „Beitrag löschen?“ → optimistic.
 Post page (`/feed/<id>`, `feed.detail`, `data-status`): `UiTopBar` (`feed.back`), the large title „Beitrag“ (`feed.detailTitle`), the card whole;
-a post that is gone or not hers to read is one screen: „Diesen Beitrag gibt es nicht mehr“ (`feed.gone`, `feed.toFeed`). Comments come with F2
-(for every post kind, polls included).
+a post that is gone or not hers to read is one screen: „Diesen Beitrag gibt es nicht mehr“ (`feed.gone`, `feed.toFeed`). The page is the chat's screen
+(F2): fixed on the keyboard, scrolling under round glass buttons and a veil, no tab bar; under the card the comments, then the bar.
+Comments (F2, for every post kind, polls included; `components/feed/FeedCommentItem.vue`, store `comments`, `commenter`):
+- Heading `feed.commentsHeading` („7 Kommentare“, mono eyebrow; „Kommentare“ while there are none); states: loading (two skeletons) · error (banner
+  `feed.commentsError` + „Erneut laden“ `feed.commentsRetry`) · empty („Noch keine Kommentare. Schreib den ersten.“ `feed.commentsEmpty`) · list `feed.commentList`.
+- A comment `feed.comment` (`data-comment-id`, `data-reply` for a reply, `data-deleted`, `data-hidden`): her face 32 (reply 30, one level in; `feed.commentFace` → the member
+  sheet), name (`feed.commentAuthor`) and time in mono, „· bearbeitet“ (`feed.commentEdited`), the text in the sans (`feed.commentBody`), a leading „@Name“ in the accent, „Antworten“
+  `feed.commentReply` (a small label with a 44 hit area), the „⋯“ `feed.commentMenu`. A reply to a reply hangs under the same top-level comment and starts with „@Name“ (the
+  first name; the database also stores which reply it answers, to push her). Under a comment the first reply shows and „2 weitere Antworten“ (`feed.moreReplies`) opens the rest.
+- A tombstone (the comment has replies): a neutral face, „Kommentar gelöscht“ (`feed.commentDeleted`), no menu, the replies stay. A comment the Orga hid: its author reads her text
+  greyed with „Von der Orga ausgeblendet. Nur du siehst diesen Kommentar noch, du kannst ihn löschen.“ (`feed.commentHiddenNote`); everybody else only „Von der Orga
+  ausgeblendet“ (`feed.commentHidden`). The count under a card (`feed.commentsButton`, the bubble and `feed.commentCount`, opens the post) leaves tombstones out.
+- The bar is `ChatComposer` in `comment` mode (`testid="feed.comment"`: `feed.comment.composer`, `.input`, `.send`, `.note`, `.noteClose`; 1000 characters; „Kommentieren …“ /
+  „Antworten …“): the same glass capsule, round send button, growth to five lines, Return only on a desktop; no Foto, GIF or microphone (the GIF button comes in F3). The pill above it
+  is „Antwort an <Vorname> ×“ or „Kommentar bearbeiten ×“; a ✕ takes back the offered mention. Sending waits for the database (the text stays and `feed.commentError` says why when
+  refused: „Dein Kommentar darf höchstens 1000 Zeichen lang sein.“ …), then the thread is read again; her new top-level comment is scrolled to. A post the Orga hid takes no comment
+  („Unter diesem Beitrag kannst du nicht mehr kommentieren.“ `feed.commentsClosed`). Dragging the page closes the keyboard, as in the chat.
+- Comment menu (`UiSheet` `feed.commentMenuSheet`, „Kommentar von <Vorname>“): her own: Bearbeiten (`feed.commentEdit`, into the bar), Löschen (`feed.commentDelete` → `UiConfirm`
+  `feed.commentDeleteConfirm`: „Antworten darunter bleiben stehen, mit „Kommentar gelöscht“ an seiner Stelle.“); on a comment under her post: Löschen; anybody's: „Kommentar melden“
+  (`feed.commentReport` → the report sheet titled „Kommentar melden“) and „<Vorname> blockieren“ (`feed.commentBlock`; her comments leave at once); the Orga's group: Ausblenden
+  (`feed.commentHide` → `feed.commentHideConfirm`) / Wieder einblenden (`feed.commentUnhide`), Löschen on another's comment (`feed.commentOrgaDelete`).
+- Live: `feed.comment` (post) reads the open page's comments again; also on a return to the app and a resync.
+- Refusals (German, `translateFeedError`): „Diesen Kommentar gibt es nicht mehr.“ · „Die Orga hat diesen Kommentar ausgeblendet. Du kannst ihn nicht mehr ändern.“ · „Schreib erst etwas, bevor
+  du es abschickst.“ · „Dein Kommentar darf höchstens 1000 Zeichen lang sein.“ · „Du hast in den letzten 24 Stunden schon 100 Kommentare geschrieben. Versuch es morgen wieder.“ · „Auf
+  diesen Kommentar kannst du nicht mehr antworten.“
 Tab: `tabs.feed` (icon `feed`); the dot `tabs.feedDot` only for a pinned post not seen on this device (`localStorage`, per member; seen once the
 Feed shows it, or when she pins it); read again on every tab change and after a live resync; label „Feed, neue Ankündigung“. Five tabs (admins):
 `tabCompact` 62 each.
 Realtime: `feed.new` (post, author, visibility) to each member who may read the post; the page also reads again when the app comes back.
-Not here yet: images, books, polls, comments, push, Einstellungen group (F2–F4).
-Flow: `web/e2e/feed.spec.ts` (friends-only reaches her friend and not Clara; edit „bearbeitet“; reaction; the Orga pins, the dot, the pinned card;
+Not here yet: images, books, polls (F3–F4), the GIF button in the comment bar (F3).
+Push and Einstellungen (F2): see „Push-Benachrichtigungen“ and „Einstellungen“.
+Flow: `web/e2e/feed.spec.ts` (friends-only reaches her friend and not Clara; edit „bearbeitet“; reaction; Berit comments, Anna answers under it; the Orga pins, the dot, the pinned card;
 Clara reports it). Rules: `supabase/tests/feed_test.sql`, `web/tests/feed*.test.ts`.
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -1199,6 +1225,10 @@ Benachrichtigungen:
   stored) is taken for the switches with no tap on its way; a tap's own answer counts only if it answers her latest
   tap. Refused (offline): the switch goes back to what the database has and under the card in `error`:
   "„<Label>“ konnte nicht gespeichert werden. Bitte versuch es noch einmal." The next tap clears it.
+- **Feed** (F2; a group of its own under the card, `settings.feedPrefs`, mono eyebrow „Feed“, no icons): six more switches in this order, `settings.pref.<kind>`:
+  „Kommentare zu deinen Beiträgen“ (`feedComments`, on), „Antworten auf deine Kommentare“ (`feedReplies`, on), „Reaktionen auf deine Beiträge“ (`feedReactions`, **off**), „Umfrage
+  beendet“ (`feedPollEnded`, on; fires with F4), „Ankündigungen der Orga“ (`feedPinned`, on), „Neue Beiträge von Freunden“ (`feedFriendPosts`, **off**). Same behaviour as the three
+  above; under them „Die Schalter gelten für alle Geräte, auf denen du Benachrichtigungen bekommst. Nie mit dem Text, nur wer und was.“ (`settings.feedPrefsNote`).
 - under the card, quiet (`caption`, `inkFaint`): "Die Schalter gelten für alle Geräte, auf denen du Benachrichtigungen
   eingeschaltet hast." Without a VAPID key in the app (`NUXT_PUBLIC_VAPID_PUBLIC_KEY` empty) the device row below is
   not shown and the line stays "Push-Benachrichtigungen kommen mit dem nächsten Update. Was du hier einstellst, gilt dann
@@ -1404,6 +1434,15 @@ What it says (German, exact; first name only, never the message text):
 | message | "Neue Nachricht" | "<Vorname> hat dir geschrieben." | the chat, `/inbox/<conversation id>` | `chat:<conversation id>` |
 | request | "Neue Anfrage" | "<Vorname> möchte sich mit dir verbinden." | `/inbox` | `request` |
 | accept | "Anfrage angenommen" | "<Vorname> hat deine Anfrage angenommen." | the chat the accept opened | `chat:<conversation id>` |
+Feed (F2; the tap opens the post, `/feed/<post id>`; the database writes the event with `post_id`, and `push_wanted` asks that the recipient may still read the post):
+| Kind | To whom | Default | Title | Body | Tag (replaces) |
+|---|---|---|---|---|---|
+| feed_comment | the post's author, for a top-level comment (not herself) | on | "Neuer Kommentar" | "<Vorname> hat deinen Beitrag kommentiert." | `post:<post>` |
+| feed_reply | the author of the comment answered, and of the reply it answers (each once) | on | "Neue Antwort" | "<Vorname> hat dir geantwortet." | `post:<post>` |
+| feed_reaction | the post's author; at most one per post and hour | **off** | "Neue Reaktion" | "<Vorname> hat auf deinen Beitrag reagiert." | `react:<post>` |
+| feed_pinned | every member who may read the post (not the one who pinned) | on | "Neue Ankündigung" | "<Vorname> hat etwas angepinnt." | `pinned` |
+| feed_friend_post | the author's friends, for a friends-only and an all post | **off** | "Neuer Beitrag" | "<Vorname> hat etwas gepostet." | `friend-post` |
+| feed_poll_ended | the poll's author and the voters (F4) | on | "Umfrage beendet" | (F4) | `poll:<post>` |
 A name the database no longer has reads "Ein Mitglied". Icon: the app icon; badge (Android's status bar): the
 app's mark in white on transparent (`public/badge-96.png`). Anything unreadable still shows
 "Bookretreats" / "Es gibt Neues für dich." (`/inbox`): Safari drops a web app that receives a push without showing one.
@@ -1694,6 +1733,10 @@ over the reason as the large title, `orgaReport.reason`; the separate "Grund" ro
   „Der Beitrag wurde gelöscht. Hier steht, was gemeldet wurde.“; the buttons „Beitrag ausblenden“ / „Beitrag wieder einblenden“
   (`orgaReport.hidePost` / `unhidePost`) and „Beitrag löschen“ (`orgaReport.deletePost` → `UiConfirm` `orgaReport.deleteConfirm`),
   `orgaReport.postError`; each is in the Protokoll (`post_hidden`, `post_unhidden`, `post_deleted`). The list row's line starts with „Beitrag ·“.
+- about a Feed comment (F2, `orgaReport.comment`): the same section named „Kommentar“ (with „Ausgeblendet“), the text when she reported it (`orgaReport.commentExcerpt`), if it
+  changed the text now (`orgaReport.commentBody`), or „Der Kommentar wurde gelöscht. Hier steht, was gemeldet wurde.“; „Kommentar ausblenden“ / „Kommentar wieder einblenden“
+  (`orgaReport.hideComment` / `unhideComment`), „Kommentar löschen“ (`orgaReport.deleteComment` → the same `deleteConfirm`), `orgaReport.commentError`; in the Protokoll as `comment_hidden`,
+  `comment_unhidden`, `comment_deleted`. „Wo“ reads „Kommentar gemeldet“, the list row starts with „Kommentar ·“.
 - "Notiz" (eyebrow): her note as a quote in the serif (or "Ohne Notiz." plain, `inkMuted`), under it the plain line
   "Der Chat bleibt privat. Niemand kann ihn öffnen, auch die Orga nicht." (or, for a report from a profile, "Die Orga
   sieht nur den Grund und die Notiz."); the lock mark is gone.
@@ -1733,7 +1776,7 @@ Code … widerrufen · `member_banned` hat … gesperrt (with "· Grund: …", i
 „<Wochenende>“ entfernt (the weekend's title as it was, from the line's detail) · `option_added` hat „…“ zu den
 Genres (Drinks, Hobbys) hinzugefügt · `option_renamed` hat „<alt>“ in „<neu>“ umbenannt · `options_reordered` hat die
 Genres neu geordnet (one line while she keeps ordering the same list) · `option_retired` hat „…“ aus den Genres
-entfernt · `option_restored` hat „…“ wieder in den Genres aufgenommen. · Feed: `post_pinned` hat einen Beitrag von … angepinnt · `post_unpinned` … gelöst · `post_hidden` … ausgeblendet · `post_unhidden` … wieder eingeblendet · `post_deleted` … gelöscht (each with the post's first words as they were, from the detail's `excerpt`). The target as it was named then; gone:
+entfernt · `option_restored` hat „…“ wieder in den Genres aufgenommen. · Feed: `post_pinned` hat einen Beitrag von … angepinnt · `post_unpinned` … gelöst · `post_hidden` … ausgeblendet · `post_unhidden` … wieder eingeblendet · `post_deleted` … gelöscht · `comment_hidden` hat einen Kommentar von … ausgeblendet · `comment_unhidden` … wieder eingeblendet · `comment_deleted` … gelöscht (each with the post's or comment's first words as they were, from the detail's `excerpt`). The target as it was named then; gone:
 "ein gelöschtes Mitglied". A ban or unban line, a hide or show line and a weekend line → the member, a resolved report →
 the report, a Profil-Auswahl line → `/orga/auswahl?liste=<kind>` (the whole line is the link). 50 lines a page; "Ältere laden" (secondary pill) while a full page came back
 (the page before the oldest line). Under it: "Hier steht, was die Orga tut. Was Mitglieder einander schreiben, steht nie
