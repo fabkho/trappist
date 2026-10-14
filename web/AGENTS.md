@@ -62,17 +62,23 @@ behavior explicit and its layers clean.
 2. Behavior covered where it lives: a rule or a query in `tests/` (Vitest against the local stack), a store or
    the route guard in `tests/` with `tests/support/nuxt.ts`, a database rule in pgTAP (`supabase/tests/`). Look at
    what is already there before writing a new case.
-3. A Playwright flow in `e2e/` **only for a critical journey**: something a member does across screens and the
+3. **E2E only when really necessary** (owner rule, 2026-10-14; never bloat CI with e2e): a Playwright flow
+   in `e2e/` only for a member-visible flow that no cheaper test (Vitest, pgTAP) can guard; prefer extending
+   an existing flow over a new spec file. A critical journey is something a member does across screens and the
    backend that would silently break otherwise (sign-up, a message arriving, a request accepted, a ban). Not for
    animation, physics, pixel layout, copy, a permutation of a pure decision (that is a unit test) or a refusal
    (that is a rule). A new screen usually joins an existing flow instead of getting its own.
 4. Entry in `docs/parity.md`: states, actions, edge cases, exact error copy, IDs.
 
 ### E2E policy
-- `pnpm e2e` is the trimmed suite (55 flows, about a minute) on WebKit with an iPhone viewport; the
+- **The rule:** an e2e only for a member-visible flow no cheaper test (Vitest, pgTAP) can guard; prefer extending
+  an existing flow over a new spec file. Every e2e minute is paid on each release, and a flaky flow holds a release.
+  Before adding one, name in the commit message which Vitest or pgTAP test could not guard it. The inventory and
+  the proposed diet are in `docs/plans/ci-cost.md`.
+- `pnpm e2e` is the suite (66 flows measured on 2026-10-14, 2.6 minutes with the default workers) on WebKit with an iPhone viewport; the
   flows run against `nuxt dev` on a port of their own (`E2E_PORT`, default 4317) and the shared local
-  stack. **Playwright is not in CI** (docs/CI.md); you run it before a pull request that touches a
-  journey.
+  stack. **Playwright runs in CI only on a release** (docs/CI.md); you run it before a pull request that touches a
+  journey, and never start the CI `flows` job yourself.
 - **One run at a time on the stack.** Global setup takes a Postgres advisory lock
   (`e2e/support/run-lock.ts`, key `test:e2e_run`) and holds it until the sweep at the end of the run.
   A second `pnpm e2e` therefore prints „Warte auf einen anderen e2e-Lauf auf dem geteilten Stack …"

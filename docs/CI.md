@@ -8,6 +8,11 @@ nothing), and keep the one job a pull request needs under three minutes. Every j
 (pinned: GitHub moves `ubuntu-latest` to Ubuntu 26 from 19 October 2026) and has a `timeout-minutes`, so a
 hung run cannot eat the pool.
 
+**E2E rule (owner, 2026-10-14): never bloat CI with e2e.** A Playwright flow only for a member-visible flow that
+no cheaper test (Vitest, pgTAP) can guard; prefer extending an existing flow over a new spec file. The flows are
+the largest single job of a release (about 9 billed minutes) and the only one that flakes, so a flow has to earn
+its place (`docs/plans/ci-cost.md` has the inventory and the audit of the minutes).
+
 | Event | Workflow → job | Billed minutes |
 | --- | --- | ---: |
 | Pull request touching `supabase/**`, `web/**` (not `web/e2e/**`, not Markdown) or `.github/**` | `ci.yml` → `check` | **3** |
