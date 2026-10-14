@@ -162,6 +162,31 @@ test.describe('two members, live', () => {
       await other.page.locator('[data-testid="chat.reactionPick"][data-emoji="📚"]').click()
       await expect(onMine).toHaveAttribute('aria-label', 'Reaktionen: Bücher von dir', { timeout: 10_000 })
 
+      // Answering one message (r10): the long press's bar carries „Antworten“ (the swipe is the
+      // finger's; the screenshots' script drives that one). The quote stands over the field, the
+      // answer carries it inside its bubble, Berit sees it live, and a tap on the quote jumps back
+      // to the message it answers and rings it.
+      // Her answer quotes the same words, so the thread holds two bubbles with them: the original first.
+      const original = bubbles(page, 'drei Bücher').first()
+      await original.getByTestId('chat.react').focus()
+      await page.keyboard.press('Enter')
+      await original.getByTestId('chat.reactionReply').click()
+      await expect(page.getByTestId('chat.quoteBar')).toBeVisible()
+      await expect(page.getByTestId('chat.quoteBarName')).toHaveText('Berit Leserin')
+      await expect(page.getByTestId('chat.quoteBarPreview')).toHaveText('Wunderbar. Ich habe drei Bücher mitgebracht.')
+      await send(page, 'Erzähl!')
+      await expect(page.getByTestId('chat.quoteBar')).toHaveCount(0)
+      const answer = bubbles(page, 'Erzähl!')
+      await expect(answer.getByTestId('chat.quoteName')).toHaveText('Berit Leserin')
+      // Berit: the same message, live, quoting her own ("Du" on her side).
+      const seen = bubbles(other.page, 'Erzähl!')
+      await expect(seen).toBeVisible({ timeout: 10_000 })
+      await expect(seen.getByTestId('chat.quoteName')).toHaveText('Du')
+      await expect(seen.getByTestId('chat.quotePreview')).toHaveText('Wunderbar. Ich habe drei Bücher mitgebracht.')
+      await answer.getByTestId('chat.quote').click()
+      await expect(original).toHaveAttribute('data-highlight', 'true')
+      await expect(original).not.toHaveAttribute('data-highlight', 'true', { timeout: 5_000 })
+
       // Nothing twice, on either side or in the table.
       await expect(bubbles(page, 'Hallo Berit')).toHaveCount(1)
       await expect(bubbles(other.page, 'Hallo Berit')).toHaveCount(1)

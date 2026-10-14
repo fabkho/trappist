@@ -16,6 +16,9 @@ import { canPlayHere, useVoicePlayer } from '~/composables/useVoicePlayer'
 // The length comes from the message, not from the file (a recording often has none in its header), so
 // there is no seeking. A recording this device cannot decode (a WebM or Ogg on an iPhone) cannot be
 // played: the button is off and a line says so. Long press and double tap are the holder's.
+//
+// A quote slot on top (`#quote`, r10): a recording that answers a message shows it inside the same
+// card, over the play row, as a text bubble does.
 const props = defineProps<{ item: ChatItem; tail: string }>()
 const emit = defineEmits<{ press: [event: Event] }>()
 
@@ -53,7 +56,7 @@ defineExpose({ toggle })
 
 <template>
   <div
-    class="bubble flex items-center gap-sm rounded-lg py-xs pr-ms pl-xs"
+    class="bubble rounded-lg"
     :class="[tail, mine ? 'bg-ink text-on-ink' : 'edge bg-surface-raised text-ink shadow-raised']"
     data-testid="chat.voice"
     :data-playing="playing || undefined"
@@ -62,50 +65,54 @@ defineExpose({ toggle })
     :data-playable="!unplayable || undefined"
     :data-duration="total"
   >
-    <button
-      type="button"
-      class="play flex size-(--size-touch) shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      :class="mine ? 'bg-on-ink text-ink' : 'bg-ink text-on-ink'"
-      :aria-label="`${label}. ${playing ? chat.voice.bubble.pause : chat.voice.bubble.play}`"
-      :aria-pressed="playing"
-      :disabled="unplayable || loading || undefined"
-      data-testid="chat.voicePlay"
-      @click.stop="emit('press', $event)"
-    >
-      <UiIcon :name="playing ? 'pause' : 'play'" :size="18" />
-    </button>
+    <slot name="quote" />
 
-    <div class="min-w-0 flex-1">
-      <!-- The waveform; the bars up to the play position are in full ink. -->
-      <div
-        class="wave flex h-(--size-button-md) items-center gap-xxs"
-        role="progressbar"
-        :aria-label="label"
-        aria-valuemin="0"
-        :aria-valuemax="Math.round(total / 1000)"
-        :aria-valuenow="Math.round((active ? player.current.positionMs : 0) / 1000)"
-        :aria-valuetext="status"
-        data-testid="chat.voiceWave"
-        :data-played="played"
+    <div class="flex items-center gap-sm py-xs pr-ms pl-xs">
+      <button
+        type="button"
+        class="play flex size-(--size-touch) shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        :class="mine ? 'bg-on-ink text-ink' : 'bg-ink text-on-ink'"
+        :aria-label="`${label}. ${playing ? chat.voice.bubble.pause : chat.voice.bubble.play}`"
+        :aria-pressed="playing"
+        :disabled="unplayable || loading || undefined"
+        data-testid="chat.voicePlay"
+        @click.stop="emit('press', $event)"
       >
-        <span
-          v-for="(peak, i) in bars"
-          :key="i"
-          class="bar flex-1 rounded-pill bg-current"
-          :class="i < played ? '' : 'opacity-35'"
-          :style="{ height: `${Math.max(8, Math.min(100, peak))}%` }"
-        />
-      </div>
-      <p v-if="unplayable" class="pb-xs text-caption" :class="mine ? 'text-on-ink' : 'text-ink-muted'" data-testid="chat.voiceUnplayable">
-        {{ chat.voice.bubble.unplayable }}
-      </p>
-      <p v-else-if="broken" class="pb-xs text-caption" :class="mine ? 'text-on-ink' : 'text-ink-muted'" role="status" data-testid="chat.voiceFailed">
-        {{ chat.voice.bubble.playFailed }}
-      </p>
-    </div>
+        <UiIcon :name="playing ? 'pause' : 'play'" :size="18" />
+      </button>
 
-    <span class="figures shrink-0 text-caption tabular-nums" data-testid="chat.voiceTime">{{ shown }}</span>
-    <span v-if="loading" class="sr-only" role="status">{{ chat.voice.bubble.loading }}</span>
+      <div class="min-w-0 flex-1">
+        <!-- The waveform; the bars up to the play position are in full ink. -->
+        <div
+          class="wave flex h-(--size-button-md) items-center gap-xxs"
+          role="progressbar"
+          :aria-label="label"
+          aria-valuemin="0"
+          :aria-valuemax="Math.round(total / 1000)"
+          :aria-valuenow="Math.round((active ? player.current.positionMs : 0) / 1000)"
+          :aria-valuetext="status"
+          data-testid="chat.voiceWave"
+          :data-played="played"
+        >
+          <span
+            v-for="(peak, i) in bars"
+            :key="i"
+            class="bar flex-1 rounded-pill bg-current"
+            :class="i < played ? '' : 'opacity-35'"
+            :style="{ height: `${Math.max(8, Math.min(100, peak))}%` }"
+          />
+        </div>
+        <p v-if="unplayable" class="pb-xs text-caption" :class="mine ? 'text-on-ink' : 'text-ink-muted'" data-testid="chat.voiceUnplayable">
+          {{ chat.voice.bubble.unplayable }}
+        </p>
+        <p v-else-if="broken" class="pb-xs text-caption" :class="mine ? 'text-on-ink' : 'text-ink-muted'" role="status" data-testid="chat.voiceFailed">
+          {{ chat.voice.bubble.playFailed }}
+        </p>
+      </div>
+
+      <span class="figures shrink-0 text-caption tabular-nums" data-testid="chat.voiceTime">{{ shown }}</span>
+      <span v-if="loading" class="sr-only" role="status">{{ chat.voice.bubble.loading }}</span>
+    </div>
   </div>
 </template>
 

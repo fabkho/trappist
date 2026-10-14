@@ -71,6 +71,14 @@ export type Message = {
   clientId: string | null
   createdAt: string
   readAt: string | null
+  /**
+   * The message this one answers (#r10, "wie bei WhatsApp"), always one of the
+   * same conversation; null when it answers nothing. Its sender's account may be
+   * gone since, and the message itself may have been deleted — `set null` takes
+   * the pointer with it, so a quote that cannot be resolved is a quote whose
+   * message is gone.
+   */
+  replyTo: string | null
   /** The picture of a `media` message; null for any other kind. */
   media: MessageMedia | null
 }
@@ -140,6 +148,10 @@ const RULES: Array<{ match: string; sentence: string }> = [
   { match: 'message_conversation_unavailable', sentence: 'Dieses Gespräch ist gerade nicht verfügbar.' },
   { match: 'message_empty', sentence: 'Schreib zuerst etwas.' },
   { match: 'message_too_long', sentence: 'Eine Nachricht darf höchstens 2000 Zeichen lang sein.' },
+  {
+    match: 'message_reply_unavailable',
+    sentence: 'Auf diese Nachricht kannst du nicht antworten.',
+  },
   {
     match: 'message_rate_limited',
     sentence: 'Du hast gerade sehr viele Nachrichten geschickt. Bitte warte einen Moment.',
@@ -218,6 +230,7 @@ export type MessageRow = {
   client_id: string | null
   created_at: string
   read_at: string | null
+  reply_to?: string | null
   media_kind?: MediaKind | null
   media_path?: string | null
   media_url?: string | null
@@ -238,6 +251,7 @@ export function toMessage(row: MessageRow): Message {
     clientId: row.client_id,
     createdAt: row.created_at,
     readAt: row.read_at,
+    replyTo: row.reply_to ?? null,
     media:
       row.kind === 'media' && row.media_kind
         ? {
@@ -343,7 +357,8 @@ export function createChat(client: SupabaseClient) {
     /**
      * Posts a picture already in `chat-media` (a photo she uploaded with
      * `uploadPhoto`), or a GIF from KLIPY by its address (`send_gif`: the database
-     * takes only KLIPY's own media hosts). Idempotent on `clientId` like `send`.
+     * takes only KLIPY's own media hosts). Idempotent on `clientId` like `send`;
+     * `replyTo` is the message it answers, as in `send`.
      */
     sendMedia(
       conversationId: string,
@@ -352,6 +367,7 @@ export function createChat(client: SupabaseClient) {
         | { kind: 'gif'; url: string; width: number; height: number }
         | { kind: 'voice'; path: string; durationMs: number; peaks: number[] | null },
       clientId: string,
+      replyTo: string | null = null,
     ): Promise<Loaded<Message>> {
       if (media.kind === 'voice') {
         return single(
@@ -362,6 +378,7 @@ export function createChat(client: SupabaseClient) {
             p_duration_ms: Math.round(media.durationMs),
             p_peaks: media.peaks && media.peaks.length > 0 ? media.peaks.map((p) => Math.round(p)) : null,
             p_client_id: clientId,
+            p_reply_to: replyTo,
           },
           translateVoiceError,
         )
@@ -373,6 +390,7 @@ export function createChat(client: SupabaseClient) {
           p_width: Math.round(media.width),
           p_height: Math.round(media.height),
           p_client_id: clientId,
+          p_reply_to: replyTo,
         })
       }
       return single('send_media', {
@@ -382,6 +400,7 @@ export function createChat(client: SupabaseClient) {
         p_width: Math.round(media.width),
         p_height: Math.round(media.height),
         p_client_id: clientId,
+        p_reply_to: replyTo,
       })
     },
 
@@ -435,9 +454,33 @@ export function createChat(client: SupabaseClient) {
       return loaded(urls)
     },
 
-    /** Sends a text. Resolves to the stored row (the same one again for a retried `clientId`). */
-    send(conversationId: string, body: string, clientId: string): Promise<Loaded<Message>> {
-      return single('send_message', { p_conversation: conversationId, p_body: body, p_client_id: clientId })
+    /**
+     * Sends a text. `replyTo` is the message it answers (one of this
+     * conversation, or null): the row comes back with its quote. Resolves to the
+     * stored row (the same one again for a retried `clientId`).
+     */
+    send(conversationId: string, body: string, clientId: string, replyTo: string | null = null): Promise<Loaded<Message>> {
+      return single('send_message', {
+        p_conversation: conversationId,
+        p_body: body,
+        p_client_id: clientId,
+        p_reply_to: replyTo,
+      })
+    },
+
+    /**
+     * One message of a conversation she is in, by id: the original of an answer
+     * that is not in the page she has loaded. Null when there is no such message
+     * (deleted meanwhile), or when it is not one of hers to read (the row is
+     * guarded by `messages_select_parties`, like every read of the thread).
+     */
+    async message(id: string): Promise<Loaded<Message | null>> {
+      const { data, error } = await client.from('messages').select('*').eq('id', id).maybeSingle<MessageRow>()
+      if (error) {
+        if (error.code === '22P02') return loaded(null)
+        return failed(translateChatError(error.message))
+      }
+      return loaded(data ? toMessage(data) : null)
     },
 
     /**

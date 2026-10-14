@@ -13,6 +13,7 @@ import {
 import { PhotoError, preparePhoto } from '~/data/chatPhoto'
 import { checkVoice, mimeOfPath, voiceMime, VOICE_MAX_MS, type VoiceMime } from '~/data/chatVoice'
 import { createKlipy, customerIdFor, type GifFeed, type GifItem } from '~/data/klipy'
+import { quoteName, quotePreview, type Quoted } from '~/components/chat/reply'
 import { chat as chatCopy } from '~/copy/chat'
 import { createInbox } from '~/data/inbox'
 import { createMatching, type Reason } from '~/data/matching'
@@ -79,6 +80,8 @@ export type ChatJob = {
   createdAt: string
   /** `media`: the stored picture to post. */
   media?: JobMedia
+  /** The message it answers (#r10): one of this conversation, or null. */
+  replyTo?: string | null
 }
 
 /** A bubble as the thread draws it: a stored message, or one of hers on its way. */
@@ -102,6 +105,21 @@ export type ChatItem = {
   reactions: ItemReaction[]
   /** Hers, if she reacted. */
   myReaction: ReactionEmoji | null
+  /** The message it answers, as the quote inside the bubble draws it; null when it answers nothing. */
+  quote: ItemQuote | null
+}
+
+/**
+ * The message a bubble answers (#r10): a stripe, the name of who wrote it
+ * ("Du" for her own) and what it said, on one or two lines.
+ */
+export type ItemQuote = {
+  /** The original, to jump to it on a tap; null when it is gone: "Nachricht gelöscht". */
+  id: string | null
+  /** Her own message: the quote says "Du". */
+  mine: boolean
+  name: string
+  preview: string
 }
 
 /** One emoji on a message, as its pill draws it. */
@@ -128,6 +146,8 @@ type Upload = {
   error: string | null
   /** Stores it (again, on a retry); resolves to the stored picture. */
   store: () => Promise<Loaded<JobMedia>>
+  /** The message it answers (#r10), shown as a quote while it is on its way. */
+  replyTo?: string | null
 }
 
 type Thread = {
@@ -197,6 +217,18 @@ export const useChatStore = defineStore('chat', () => {
   const drafts = reactive<Record<string, string>>({})
   /** Bubbles that came in just now and play their entrance (by key). */
   const fresh = reactive(new Set<string>())
+
+  /** The message she is answering in the open conversation: the quote above the field. */
+  const replyingTo = ref<ChatItem | null>(null)
+
+  /**
+   * The originals of answers that are not in the page she has loaded (an old
+   * message, answered much later): fetched one by one, kept for the session.
+   * `null` in here is a message that is gone — the quote says "Nachricht gelöscht".
+   */
+  const quoted = reactive<Record<string, Message | null>>({})
+  /** The ones a fetch is out for, so nothing is asked twice. */
+  let quoting = new Set<string>()
 
   const owner = ref<string | null>(null)
   const queueState = ref<QueueSnapshot<ChatJob> | null>(null)
@@ -323,6 +355,7 @@ export const useChatStore = defineStore('chat', () => {
       delivery: 'sent',
       error: null,
       ...reactionsOf(id, m.id, self),
+      quote: quoteOf(id, m.replyTo),
       media: m.media
         ? {
             kind: m.media.kind,
@@ -382,6 +415,7 @@ export const useChatStore = defineStore('chat', () => {
         },
         reactions: [],
         myReaction: null,
+        quote: quoteOf(id, upload.replyTo),
       })
     }
     pending.sort(compareCreated)
@@ -409,6 +443,68 @@ export const useChatStore = defineStore('chat', () => {
     return { reactions: list, myReaction }
   }
 
+  /** What a quote is drawn from: the message's own words, or the kind of message it is. */
+  function quotedOf(message: Message): Quoted {
+    const media = message.media
+    return {
+      kind: message.kind,
+      body: message.body,
+      media: media ? { kind: media.kind, removed: !media.path && !media.url } : null,
+    }
+  }
+
+  /**
+   * The quote a message carries: the message it answers, from the thread or from
+   * what was fetched for it. Null while that fetch is out (it comes with the
+   * quote a moment later), and null when it answers nothing; a message that is
+   * gone reads "Nachricht gelöscht".
+   */
+  function quoteOf(conversation: string, replyTo: string | null | undefined): ItemQuote | null {
+    if (!replyTo) return null
+    const known = threads[conversation]?.messages.find((m) => m.id === replyTo) ?? quoted[replyTo]
+    if (known) {
+      const mine = known.senderId !== null && known.senderId === me.value
+      return {
+        id: known.id,
+        mine,
+        name: quoteName(mine, mine ? '' : (infos[conversation]?.name ?? '')),
+        preview: quotePreview(quotedOf(known)),
+      }
+    }
+    if (replyTo in quoted) return { id: null, mine: false, name: '', preview: chatCopy.reply.deleted }
+    return null
+  }
+
+  /** Fetches the originals of the open conversation's answers that it does not have loaded. */
+  async function resolveQuotes() {
+    const conversation = conversationId.value
+    const t = conversation ? threads[conversation] : null
+    const repo = api()
+    if (!conversation || !t || !repo) return
+    const loaded = new Set(t.messages.map((m) => m.id))
+    const wanted = new Set<string>()
+    const consider = (replyTo: string | null | undefined) => {
+      if (replyTo && !loaded.has(replyTo) && !(replyTo in quoted) && !quoting.has(replyTo)) wanted.add(replyTo)
+    }
+    for (const m of t.messages) consider(m.replyTo)
+    for (const job of queueState.value?.jobs ?? []) {
+      if (job.payload.conversationId === conversation) consider(job.payload.replyTo)
+    }
+    for (const upload of Object.values(uploads)) {
+      if (upload.conversationId === conversation) consider(upload.replyTo)
+    }
+    for (const id of wanted) {
+      quoting.add(id)
+      try {
+        const result = await repo.chat.message(id)
+        if (result.error === null) quoted[id] = result.data
+      } finally {
+        // Whatever happened (a refusal, a broken answer): this id is not being asked for any more.
+        quoting.delete(id)
+      }
+    }
+  }
+
   function outgoing(job: ChatJob, delivery: ChatItem['delivery'], reason: string | null): ChatItem {
     return {
       key: job.clientId,
@@ -423,6 +519,7 @@ export const useChatStore = defineStore('chat', () => {
       error: reason === SOMETHING_WRONG ? null : reason,
       reactions: [],
       myReaction: null,
+      quote: quoteOf(job.conversationId, job.replyTo),
       media: job.media
         ? {
             kind: job.media.kind,
@@ -473,7 +570,10 @@ export const useChatStore = defineStore('chat', () => {
 
   watch(
     () => [conversationId.value, thread.value?.messages.length, queueState.value?.jobs.length] as const,
-    () => void resolveMedia(),
+    () => {
+      void resolveMedia()
+      void resolveQuotes()
+    },
   )
 
   /** Starts storing a picture; once stored, its message joins the queue like a text. */
@@ -497,6 +597,7 @@ export const useChatStore = defineStore('chat', () => {
       clientId: upload.clientId,
       createdAt: upload.createdAt,
       media: result.data,
+      replyTo: upload.replyTo ?? null,
     }
     if (queue) queue.enqueue(upload.clientId, job)
     else void ready.then(() => queue?.enqueue(upload.clientId, job))
@@ -508,6 +609,7 @@ export const useChatStore = defineStore('chat', () => {
     preview: string | null,
     store: Upload['store'],
     voice?: Upload['voice'],
+    replyTo: string | null = null,
   ): boolean {
     const id = conversationId.value
     if (!id) return false
@@ -527,6 +629,7 @@ export const useChatStore = defineStore('chat', () => {
       error: null,
       store,
       voice,
+      replyTo,
     }
     void startUpload(uploads[clientId]!)
     return true
@@ -550,12 +653,21 @@ export const useChatStore = defineStore('chat', () => {
     }
     const preview = URL.createObjectURL(prepared.blob)
     const conversation = id
-    beginUpload(prepared.kind, prepared, preview, async () => {
-      const stored = await repo.chat.uploadPhoto(conversation, prepared.blob)
-      return stored.error !== null
-        ? stored
-        : { data: { kind: prepared.kind, path: stored.data, width: prepared.width, height: prepared.height }, error: null }
-    })
+    const replyTo = replyingTo.value?.id ?? null
+    const started = beginUpload(
+      prepared.kind,
+      prepared,
+      preview,
+      async () => {
+        const stored = await repo.chat.uploadPhoto(conversation, prepared.blob)
+        return stored.error !== null
+          ? stored
+          : { data: { kind: prepared.kind, path: stored.data, width: prepared.width, height: prepared.height }, error: null }
+      },
+      undefined,
+      replyTo,
+    )
+    if (started) replyingTo.value = null
     stick()
     return null
   }
@@ -576,6 +688,7 @@ export const useChatStore = defineStore('chat', () => {
     const durationMs = Math.min(Math.round(voice.durationMs), VOICE_MAX_MS)
     const preview = URL.createObjectURL(voice.blob)
     const conversation = id
+    const replyTo = replyingTo.value?.id ?? null
     const started = beginUpload(
       'voice',
       { width: 1, height: 1 },
@@ -587,11 +700,13 @@ export const useChatStore = defineStore('chat', () => {
           : { data: { kind: 'voice', path: stored.data, durationMs, peaks: voice.peaks }, error: null }
       },
       { durationMs, peaks: voice.peaks, mime },
+      replyTo,
     )
     if (!started) {
       URL.revokeObjectURL(preview)
       return SOMETHING_WRONG
     }
+    replyingTo.value = null
     stick()
     return null
   }
@@ -630,10 +745,17 @@ export const useChatStore = defineStore('chat', () => {
    * is the search words that found it, for KLIPY's share count).
    */
   function sendGif(gif: GifItem, q = ''): boolean {
-    const started = beginUpload('gif', { width: gif.sentWidth, height: gif.sentHeight }, gif.preview, () =>
-      Promise.resolve({ data: { kind: 'gif', url: gif.url, width: gif.sentWidth, height: gif.sentHeight }, error: null }),
+    const started = beginUpload(
+      'gif',
+      { width: gif.sentWidth, height: gif.sentHeight },
+      gif.preview,
+      () =>
+        Promise.resolve({ data: { kind: 'gif', url: gif.url, width: gif.sentWidth, height: gif.sentHeight }, error: null }),
+      undefined,
+      replyingTo.value?.id ?? null,
     )
     if (started) {
+      replyingTo.value = null
       stick()
       void klipyApi()?.share(gif, q)
     }
@@ -660,7 +782,10 @@ export const useChatStore = defineStore('chat', () => {
   /** Shows `id`: from the cache at once if it was open before, then from the server. */
   async function open(id: string): Promise<void> {
     const mine = ++generation
-    if (conversationId.value !== id) olderStatus.value = 'idle'
+    if (conversationId.value !== id) {
+      olderStatus.value = 'idle'
+      replyingTo.value = null
+    }
     conversationId.value = id
     error.value = null
     status.value = threads[id] && infos[id] ? 'ready' : 'loading'
@@ -739,6 +864,7 @@ export const useChatStore = defineStore('chat', () => {
   /** She left the chat. The thread stays cached. */
   function close() {
     generation++
+    replyingTo.value = null
     conversationId.value = null
     status.value = 'idle'
     visible.value = false
@@ -956,8 +1082,8 @@ export const useChatStore = defineStore('chat', () => {
       job.kind === 'phone_share'
         ? await repo.chat.sharePhone(job.conversationId, job.clientId)
         : job.kind === 'media' && job.media
-          ? await repo.chat.sendMedia(job.conversationId, job.media, job.clientId)
-          : await repo.chat.send(job.conversationId, job.body, job.clientId)
+          ? await repo.chat.sendMedia(job.conversationId, job.media, job.clientId, job.replyTo ?? null)
+          : await repo.chat.send(job.conversationId, job.body, job.clientId, job.replyTo ?? null)
     if (result.error === null) {
       receive(result.data)
       // Her message went out: the moment to offer push notifications (#18).
@@ -1078,6 +1204,9 @@ export const useChatStore = defineStore('chat', () => {
     reacting.clear()
     for (const key of Object.keys(uploads)) delete uploads[key]
     for (const key of Object.keys(mediaUrls)) delete mediaUrls[key]
+    for (const key of Object.keys(quoted)) delete quoted[key]
+    quoting = new Set()
+    replyingTo.value = null
     for (const [key, url] of Object.entries(localPreviews)) {
       URL.revokeObjectURL(url)
       delete localPreviews[key]
@@ -1085,24 +1214,42 @@ export const useChatStore = defineStore('chat', () => {
     urlsAsked = new Set()
   }
 
-  function enqueue(kind: OutgoingKind, body: string): boolean {
+  function enqueue(kind: OutgoingKind, body: string, replyTo: string | null = null): boolean {
     const id = conversationId.value
     if (!id) return false
     if (!owner.value && me.value) attach(me.value)
     if (!owner.value) return false
     const clientId = newClientId()
     markFresh(clientId)
-    const job: ChatJob = { conversationId: id, kind, body, clientId, createdAt: new Date().toISOString() }
+    const job: ChatJob = { conversationId: id, kind, body, clientId, createdAt: new Date().toISOString(), replyTo }
     if (queue) queue.enqueue(clientId, job)
     else void ready.then(() => queue?.enqueue(clientId, job)) // the tab is still claiming its queue
     return true
+  }
+
+  /**
+   * She answers a stored message of the open conversation: the quote stands above
+   * the field until she sends (then it rides along) or takes it back. A message
+   * that is not there yet, or a system line, cannot be answered.
+   */
+  function startReply(item: ChatItem): boolean {
+    if (!item.id || item.kind === 'system' || item.delivery !== 'sent') return false
+    replyingTo.value = item
+    return true
+  }
+
+  /** She takes the quote back: the next message answers nothing. */
+  function cancelReply() {
+    replyingTo.value = null
   }
 
   /** Sends a text now (optimistically). Blank text is not sent. */
   function send(text: string): boolean {
     const body = text.trim()
     if (!body) return false
-    return enqueue('text', body)
+    const sent = enqueue('text', body, replyingTo.value?.id ?? null)
+    if (sent) replyingTo.value = null
+    return sent
   }
 
   /** A bubble that did not go out: once more, with the same client id. */
@@ -1166,6 +1313,9 @@ export const useChatStore = defineStore('chat', () => {
     offline,
     fresh,
     drafts,
+    replyingTo,
+    startReply,
+    cancelReply,
     olderStatus,
     ownPhone,
     companions,
