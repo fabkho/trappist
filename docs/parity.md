@@ -1508,7 +1508,7 @@ After the fix (same builds, same delays): one tap from A with B waiting, from A 
 busy while D's worker installs. A device helps itself only from the first release with the fix on: its page code does the tap.
 Rules: `web/tests/app-update.test.ts`, „one tap reaches the build the server deploys, however far behind the device is“.
 
-### Push-Benachrichtigungen  (web: `public/push-sw.js`, `plugins/push.client.ts`, `stores/push.ts`, `data/push.ts`; server: `supabase/functions/push/`)
+### Push-Benachrichtigungen  (web: `public/push-sw.js`, `plugins/push.client.ts`, `utils/pushNotifications.ts`, `stores/push.ts`, `data/push.ts`; server: `supabase/functions/push/`)
 Purpose: tell her about a new message, a request for her and her request accepted, also with the app closed (#18,
 spec 4.5). Web Push (VAPID); on iOS only in the app opened from the home screen (16.4+), after she allowed it.
 Who gets one (the database's triggers, `push_events`): a message → the other member of the conversation (not for the
@@ -1541,13 +1541,26 @@ app's mark in white on transparent (`public/badge-96.png`). Anything unreadable 
 "Bookretreats" / "Es gibt Neues für dich." (`/inbox`): Safari drops a web app that receives a push without showing one.
 Tap: an open window of the app is focused and taken to the address by the app's router (no reload); with none open,
 the app opens there (the `/inbox` addresses redirect to `/friends`). Addresses outside the app are never opened (→ `/inbox`).
+
+**One notification per thread** (r10): a chat's messages and an accept are one thread (`chat:<conversation id>`),
+everything about a Feed post — comments, replies, reactions, a poll's end — another (`post:<post id>`), and the rest
+stand alone. Every push closes what the worker has shown of its thread (`registration.getNotifications()` → `close()`)
+and the newer one says how many of the same news it stands for ("3 neue Nachrichten", "2 neue Kommentare"; a reaction,
+a request or an announcement keeps its sentence). **An iPhone does none of that by itself: WebKit ignores `tag`**
+([bugs.webkit.org 258922](https://bugs.webkit.org/show_bug.cgi?id=258922), open; and `close()` on a shown notification
+only since 18.3), so without it every push of a chat sits next to the last one and stays after she read it. A tap closes
+the rest of its thread as well, and the app tells the worker what she has read: opening a chat or a post
+(`/friends/<id>`, `/feed/<id>`) or coming back to it closes that thread's notification (`trappist:push-clear`), and one
+the worker shows for the screen she is looking at goes again at once (`trappist:push-shown`). The app icon's badge
+(`navigator.setAppBadge`, iOS 16.4+) is the news the dot on Friends stands for — unread messages and waiting requests —
+and is cleared when there is none. A message's text still never leaves the server.
 Device: switched on in Einstellungen or from the card in Friends (above); confirmed on every start while she is signed in
 (a new subscription the browser made is saved, the old address forgotten); deleted on "Auf diesem Gerät ausschalten",
 on sign-out (before the session goes) and with the account. Another member signing in on the same device starts with
 it off; switching it on moves the device to her.
-Native: APNs/FCM device tokens instead of Web Push subscriptions, the same copy, tags (thread identifiers) and taps.
+Native: APNs/FCM device tokens instead of Web Push subscriptions, the same copy, threads (a chat, a post) and taps.
 Flow: `web/tests/push-delivery.test.ts` (the server path end to end), `web/tests/push-sw.test.ts`,
-`web/tests/push-payload.test.ts`, `web/tests/push.test.ts`, `web/tests/push-prompt.test.ts`; pgTAP `supabase/tests/push_test.sql`
+`web/tests/push-payload.test.ts`, `web/tests/push-notifications.test.ts`, `web/tests/push.test.ts`, `web/tests/push-prompt.test.ts`; pgTAP `supabase/tests/push_test.sql`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Konto löschen  (web: `app/pages/profil/konto-loeschen.vue`, `stores/settings.ts`, `data/account.ts`)
