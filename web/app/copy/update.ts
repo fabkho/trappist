@@ -19,6 +19,8 @@ export const update = {
     noVersion: 'Entwicklung',
     check: 'Nach Updates suchen',
     reload: 'Neu laden',
+    /** The row's label while the tap is on its way (the sheet's button uses the same words). */
+    reloading: 'Wird aktualisiert …',
     /** Under the group, by what the last look found. */
     status: {
       idle: 'Bookretreats sucht von selbst nach einer neuen Version, auch beim Öffnen. „Neu laden“ lädt die App neu und holt dabei das Neueste.',

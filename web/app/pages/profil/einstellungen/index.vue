@@ -393,15 +393,20 @@ function back() {
           >
             <span v-if="appUpdate.checking" class="spin" aria-hidden="true" />
           </UiRow>
+          <!-- „Neu laden“ can wait up to a minute (utils/appUpdate.ts, APPLY_INSTALL_WAIT_MS): the row says
+               that it is working, the same way the check above does and Libellus' busy buttons do. -->
           <UiRow
             as="button"
             icon="repeat"
-            :label="update.settings.reload"
+            :label="appUpdate.applying ? update.settings.reloading : update.settings.reload"
+            :aria-busy="appUpdate.applying || undefined"
             :disabled="appUpdate.applying"
             aria-describedby="settings-app-line"
             data-testid="settings.reload"
             @click="appUpdate.apply()"
-          />
+          >
+            <span v-if="appUpdate.applying" class="spin" aria-hidden="true" />
+          </UiRow>
         </UiRowGroup>
         <p
           id="settings-app-line"

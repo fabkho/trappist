@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { createPinia, setActivePinia } from 'pinia'
+import { ref, computed } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  ACTIVATE_WAIT_MS,
   APPLY_INSTALL_WAIT_MS,
   applyUpdate,
   canInterrupt,
@@ -12,10 +15,15 @@ import {
   isTyping,
   latestBuildUrl,
   parseBuildId,
+  reloadApp,
+  RELOAD_FALLBACK_MS,
+  RELOAD_RETRY_MS,
   whenInstalled,
+  within,
   type RegistrationLike,
   type WorkerLike,
 } from '../app/utils/appUpdate'
+import { useAppUpdateStore } from '../app/stores/appUpdate'
 
 // A new release of the installed app (docs/parity.md, „App-Update“): when the page counts a build as
 // outdated, when it may raise the sheet, what a look and „Jetzt aktualisieren“ do with the service worker
@@ -253,6 +261,88 @@ describe('applyUpdate', () => {
     await vi.advanceTimersByTimeAsync(10 * 60_000)
     expect(d.calls).toEqual(['check', 'reload'])
   })
+
+  it('reloads even when the activation never answers (vite-pwa awaits its registration; WebKit leaves controllerchange out)', async () => {
+    const d = deps(registration({ waiting: true }))
+    d.activateWaiting = vi.fn(() => {
+      d.calls.push('skipWaiting')
+      return new Promise<void>(() => {}) // never settles
+    }) as never
+    const done = vi.fn()
+    void applyUpdate(d).then(done, done)
+    await vi.advanceTimersByTimeAsync(ACTIVATE_WAIT_MS + RELOAD_FALLBACK_MS - 1)
+    expect(done).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(d.calls).toEqual(['check', 'skipWaiting', 'reload'])
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect(d.calls).toEqual(['check', 'skipWaiting', 'reload'])
+  })
+
+  it('reloads when the activation throws — a rejection may never leave her with a dead button', async () => {
+    const d = deps(registration({ waiting: true }))
+    d.activateWaiting = vi.fn(() => {
+      throw new Error('InvalidStateError: the worker is redundant')
+    }) as never
+    await expect(applyUpdate(d)).resolves.toBeUndefined()
+    expect(d.calls).toEqual(['check', 'reload'])
+  })
+
+  it('reloads when the look itself rejects', async () => {
+    const d = deps(undefined)
+    d.check.mockRejectedValue(new Error('offline'))
+    await expect(applyUpdate(d)).resolves.toBeUndefined()
+    expect(d.calls).toEqual(['reload'])
+  })
+
+  it('reloads when the registration is a promise that never answers, and activates nothing meanwhile', async () => {
+    const d = deps(undefined)
+    d.registration = new Promise(() => {})
+    const done = vi.fn()
+    void applyUpdate(d).then(done)
+    await vi.advanceTimersByTimeAsync(ACTIVATE_WAIT_MS - 1)
+    expect(done).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(d.calls).toEqual(['check', 'reload'])
+    expect(d.activateWaiting).not.toHaveBeenCalled()
+  })
+})
+
+describe('reloadApp', () => {
+  it('reloads, and navigates once more when the page is somehow still there (an iPhone app ignores a reload now and then)', () => {
+    const location = { href: 'http://app.test/profil', reload: vi.fn(), replace: vi.fn() }
+    const later = vi.fn()
+    reloadApp(location, later)
+    expect(location.reload).toHaveBeenCalledTimes(1)
+    expect(location.replace).not.toHaveBeenCalled()
+    expect(later).toHaveBeenCalledTimes(1)
+    const [, ms] = later.mock.calls[0] as [() => void, number]
+    expect(ms).toBe(RELOAD_RETRY_MS)
+    ;(later.mock.calls[0] as [() => void])[0]()
+    expect(location.replace).toHaveBeenCalledWith(location.href)
+  })
+
+  it('schedules the second navigation, so the shape of a working reload is a timer that never fires', () => {
+    vi.useFakeTimers()
+    const location = { href: 'http://app.test/', reload: vi.fn(), replace: vi.fn() }
+    reloadApp(location)
+    expect(vi.getTimerCount()).toBe(1)
+    vi.advanceTimersByTime(RELOAD_RETRY_MS)
+    expect(location.replace).toHaveBeenCalledWith('http://app.test/')
+    vi.useRealTimers()
+  })
+})
+
+describe('within', () => {
+  it('takes the value, falls back on a rejection and on a promise that never settles', async () => {
+    vi.useFakeTimers()
+    const slow = new Promise<string>(() => {})
+    const pending = within(slow, 'fallback', 1_000)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(await pending).toBe('fallback')
+    expect(await within(Promise.reject(new Error('nope')), 'fallback', 1_000)).toBe('fallback')
+    expect(await within(Promise.resolve('value'), 'fallback', 1_000)).toBe('value')
+    vi.useRealTimers()
+  })
 })
 
 describe('findRegistration', () => {
@@ -393,5 +483,76 @@ describe('the Cloudflare Pages headers (public/_headers)', () => {
 
   it('leaves /_nuxt/ to Nitro’s Cloudflare preset (it appends its own rules; Pages merges rules that match one URL)', () => {
     expect(Object.keys(rules).filter((path) => path.startsWith('/_nuxt') || path === '/*')).toEqual([])
+  })
+})
+
+/**
+ * The store around the rules (stores/appUpdate.ts): what a tap leaves behind for the next page, and that
+ * it always ends in a navigation. A local stand-in for Nuxt (ref/computed on the global scope, a `$pwa`,
+ * a `window` with the storages) — the same shape tests/support/nuxt.ts gives the other stores.
+ */
+describe('the update store', () => {
+  const BUILD = 'build-1'
+  const NEXT = 'build-2'
+
+  /** A page start: `sessionStorage` as the browser kept it, `$pwa` as vite-pwa hands it over. */
+  function launch(options: { pwa?: unknown; buildId?: string; session?: Record<string, string> } = {}) {
+    vi.stubGlobal('ref', ref)
+    vi.stubGlobal('computed', computed)
+    vi.stubGlobal('useRuntimeConfig', () => ({ app: { buildId: options.buildId ?? BUILD, baseURL: '/', buildAssetsDir: '/_nuxt/' } }))
+    vi.stubGlobal('useNuxtApp', () => ({ $pwa: options.pwa }))
+    const session = new Map(Object.entries(options.session ?? {}))
+    const storage = {
+      getItem: (key: string) => session.get(key) ?? null,
+      setItem: (key: string, value: string) => void session.set(key, String(value)),
+      removeItem: (key: string) => void session.delete(key),
+    }
+    const location = { href: 'http://app.test/profil/einstellungen', reload: vi.fn(), replace: vi.fn() }
+    vi.stubGlobal('window', { sessionStorage: storage, location })
+    vi.stubGlobal('document', { addEventListener: () => undefined, visibilityState: 'visible' })
+    vi.stubGlobal('navigator', { serviceWorker: undefined })
+    setActivePinia(createPinia())
+    return { store: useAppUpdateStore(), session, location }
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it('says the tap did not land when the page comes back on the build it was meant to leave', () => {
+    const { store, session } = launch({ session: { 'bookretreats.update-attempt': BUILD } })
+    expect(store.result).toBe('failed')
+    expect(session.has('bookretreats.update-attempt')).toBe(false)
+    expect(store.available).toBe(false)
+  })
+
+  it('says nothing when the reload came back on the new build (the update landed)', () => {
+    const { store } = launch({ session: { 'bookretreats.update-attempt': NEXT } })
+    expect(store.result).toBe('idle')
+    expect(store.result).not.toBe('failed')
+  })
+
+  it('leaves the build it is leaving behind, and ends the tap in a navigation even when nothing answers', async () => {
+    vi.useFakeTimers()
+    const waiting = worker('installed')
+    const registration = { waiting, installing: null, update: async () => undefined }
+    const { store, session, location } = launch({
+      session: {},
+      pwa: {
+        getSWRegistration: () => registration,
+        updateServiceWorker: () => new Promise<void>(() => {}), // vite-pwa awaits its own registration
+      },
+    })
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')))
+    const tapped = store.apply()
+    expect(session.get('bookretreats.update-attempt')).toBe(BUILD)
+    expect(store.applying).toBe(true)
+    await vi.advanceTimersByTimeAsync(ACTIVATE_WAIT_MS + RELOAD_FALLBACK_MS + 10)
+    await tapped
+    expect(location.reload).toHaveBeenCalledTimes(1)
+    // and the second navigation stands ready, should the first not take (an iPhone app ignores one now and then)
+    await vi.advanceTimersByTimeAsync(RELOAD_RETRY_MS)
+    expect(location.replace).toHaveBeenCalledWith(location.href)
   })
 })

@@ -6,6 +6,7 @@ import {
   findRegistration,
   latestBuildUrl,
   parseBuildId,
+  reloadApp,
   type CheckDeps,
   type RegistrationLike,
   type UpdateCheck,
@@ -13,6 +14,13 @@ import {
 
 /** What the last look found; `idle` before any. */
 export type UpdateResult = 'idle' | 'checking' | 'current' | 'available' | 'failed'
+
+/**
+ * The build id a tap sent the app away from, kept across the reload (`sessionStorage`). Comes back: the page
+ * still runs it, so the update did not happen — nothing to activate, or a release that did not arrive — and
+ * Einstellungen says so instead of showing the same quiet „Es gibt eine neue Version“.
+ */
+const ATTEMPT_KEY = 'bookretreats.update-attempt'
 
 /**
  * A new release of the installed app (utils/appUpdate.ts has the logic, docs/parity.md „App-Update“ the
@@ -61,10 +69,33 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
     }
   }
 
-  async function deps(): Promise<CheckDeps> {
-    const runningBuildId = String(useRuntimeConfig().app.buildId ?? '')
-    return { registration: await registration(), fetchDeployedBuildId, runningBuildId }
+  /** The id this page was built with (`version.txt`'s release carries it no further than the build). */
+  function runningBuildId(): string {
+    return String(useRuntimeConfig().app.buildId ?? '')
   }
+
+  async function deps(): Promise<CheckDeps> {
+    return { registration: await registration(), fetchDeployedBuildId, runningBuildId: runningBuildId() }
+  }
+
+  /**
+   * A tap that did not land (the page came back on the very build it tried to leave) is the one case the
+   * app used to swallow whole: the reload happened, the build did not change, and nothing said so. Read
+   * once per page, and only for the build it was meant to leave.
+   */
+  function readFailedAttempt(): boolean {
+    if (!import.meta.client) return false
+    try {
+      const attempted = window.sessionStorage.getItem(ATTEMPT_KEY)
+      window.sessionStorage.removeItem(ATTEMPT_KEY)
+      return attempted !== null && attempted === runningBuildId()
+    } catch {
+      return false
+    }
+  }
+
+  // The page after a tap: it came back on the build that tap was meant to leave, so nothing came of it.
+  if (readFailedAttempt()) result.value = 'failed'
 
   function run(): Promise<UpdateCheck> {
     inflight ??= deps()
@@ -122,20 +153,39 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
     open()
   }
 
-  /** „Jetzt aktualisieren“ / „Neu laden“: the new worker takes over and the page reloads. */
+  /**
+   * „Jetzt aktualisieren“ / „Neu laden“: the new worker takes over and the page reloads (utils/appUpdate.ts
+   * — every step bounded, always a reload). Which build she was on is dropped in `sessionStorage` first:
+   * comes a page back that still runs it, the update did not happen, and `result` says so instead of nothing.
+   */
   async function apply() {
     if (applying.value) return
     applying.value = true
+    noteAttempt()
     try {
       await applyUpdate({
-        registration: await registration(),
+        registration: registration(),
         activateWaiting: () => useNuxtApp().$pwa?.updateServiceWorker(true),
-        reload: () => window.location.reload(),
+        reload: () => reloadApp(window.location),
         check: run,
       })
+    } catch {
+      // `applyUpdate` ends in a reload itself; a page whose `location` refuses even that may not leave her
+      // without an answer, so try the plain one and let the button go.
+      window.location.reload()
     } finally {
       // The reload normally ends this page first; if it did not, she can try again.
       applying.value = false
+    }
+  }
+
+  /** Remembers which build this tap is meant to leave (read again by `readFailedAttempt` on the next page). */
+  function noteAttempt() {
+    if (!import.meta.client) return
+    try {
+      window.sessionStorage.setItem(ATTEMPT_KEY, runningBuildId())
+    } catch {
+      // a browser without sessionStorage (private mode): the honest line is a nicety, the update is not
     }
   }
 
