@@ -58,14 +58,24 @@ permissions:
   contents: read
 
 jobs:
+  # Mac or GitHub-hosted for the heavy jobs below (runner.yml; docs/CI.md, "Runners").
+  runner:
+    name: which runner
+    if: ${{ github.event_name != 'push' && vars.CI_RUNNER != 'github' && vars.CI_RUNNER != 'self-hosted' }}
+    uses: ./.github/workflows/runner.yml
+    with:
+      private: ${{ github.event.repository.private && 'true' || 'false' }}
+      heartbeat: ${{ vars.RUNNER_HEARTBEAT }}
+
   # Everything a pull request is checked for, in one job, so the minutes are
   # rounded up once. The local Supabase stack boots in the background (about 90 s,
   # mostly pulling images) while the web app is installed and built, which keeps
   # the job about as long as the database part alone.
   check:
     name: web build, database rules (pgTAP) and Vitest
-    if: github.event_name != 'push'
-    runs-on: ubuntu-24.04
+    needs: runner
+    if: ${{ !cancelled() && github.event_name != 'push' }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && github.event.repository.private && '["self-hosted","trappist-mac"]' || vars.CI_RUNNER == 'github' && '"ubuntu-24.04"' || needs.runner.outputs.runs-on || '"ubuntu-24.04"') }}
     timeout-minutes: 15
     env:
       # The CLI pulls its images from GitHub's registry instead of its default,
@@ -78,6 +88,11 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: 2.119.0 # pinned: "latest" resolves via the GitHub API and gets rate-limited; matches local
+
+      # The job's own project id and ports (.github/scripts/ci-stack.sh), so it never meets
+      # the dev stacks on the Mac that may run it.
+      - name: Isolated Supabase project
+        run: .github/scripts/ci-stack.sh prepare
 
       # Only what pgTAP and Vitest use: the database, auth, the API, the mail
       # catcher (the sign-in code is read out of it), storage and realtime.
@@ -177,7 +192,11 @@ jobs:
         # waits for the stack, and by now nothing else runs on the runner.
         run: pnpm test:stack --maxWorkers=3
 
-      # No "supabase stop" step: the runner is thrown away anyway and it cost ~20 s.
+      # Hosted runners are thrown away, so no stop there (it cost ~20 s). The Mac keeps its
+      # containers otherwise.
+      - name: Remove the stack (self-hosted)
+        if: ${{ always() && runner.environment == 'self-hosted' }}
+        run: .github/scripts/ci-stack.sh stop
 
   # A merge that changed the lockfile: fill the pnpm cache under main, the one
   # scope every pull request can read (about 30 s, one billed minute, only on such
@@ -213,8 +232,9 @@ jobs:
   # push: docs/CI.md, "Playwright runs on a release".
   flows:
     name: user flows (Playwright)
-    if: github.event_name == 'workflow_dispatch' && inputs.flows
-    runs-on: ubuntu-24.04
+    needs: runner
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.flows }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && github.event.repository.private && '["self-hosted","trappist-mac"]' || vars.CI_RUNNER == 'github' && '"ubuntu-24.04"' || needs.runner.outputs.runs-on || '"ubuntu-24.04"') }}
     # The same budget as release.yml's `flows`, which runs what this runs.
     timeout-minutes: 25
     env:
@@ -231,6 +251,11 @@ jobs:
       # The same stack as `check`'s and release.yml's `flows`: the database, auth,
       # the API, the mail catcher and storage. The edge runtime stays off (the
       # flows answer the `books` function and KLIPY themselves).
+      # The job's own project id and ports (.github/scripts/ci-stack.sh), so it never meets
+      # the dev stacks on the Mac that may run it.
+      - name: Isolated Supabase project
+        run: .github/scripts/ci-stack.sh prepare
+
       - name: Start Supabase
         run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,postgres-meta
 
@@ -250,7 +275,7 @@ jobs:
 
       - name: Install WebKit
         working-directory: web
-        run: pnpm exec playwright install --with-deps webkit
+        run: pnpm exec playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} webkit
 
       # What `check` gives its suites: the app reads the NUXT_PUBLIC pair, which
       # the flows' `nuxt dev` server inherits (web/e2e/support/server.ts).
@@ -263,6 +288,8 @@ jobs:
             echo "SUPABASE_URL=$API_URL"
             echo "SUPABASE_ANON_KEY=$ANON_KEY"
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "SUPABASE_DB_URL=$DB_URL"
+            echo "E2E_PORT=4417"
             echo "MAILPIT_URL=${MAILPIT_URL:-$INBUCKET_URL}"
           } >> "$GITHUB_ENV"
 
@@ -289,6 +316,10 @@ jobs:
           path: web/test-results
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Remove the stack (self-hosted)
+        if: ${{ always() && runner.environment == 'self-hosted' }}
+        run: .github/scripts/ci-stack.sh stop
 
   # Not in CI: the parked iOS app. Its build would need macOS runners, whose
   # minutes count 10x on a private repo.
