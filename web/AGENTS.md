@@ -24,6 +24,12 @@ behavior explicit and its layers clean.
 - Pages and components render state and forward actions. No Supabase calls in them.
 - `app/data/` is framework-free TypeScript (no Nuxt auto-imports), so Vitest drives it in plain Node.
 - Authorization lives in the database (RLS), never in the client.
+- **Every read costs the shared database** (r10: about forty members at once saturated the Free plan's CPU). The tab
+  bar remounts after every chat and post, and a return to the foreground fires the live channel's `resync`, the
+  page's `visibilitychange` and `focus` at once: a read hung on any of these must share one read and skip what is
+  still fresh (`app/utils/readGate.ts`), and expensive reads (anything that compares her with every member) get a
+  freshness window. `web/scripts/rpc-load.spec.ts` counts the requests per member per screen; run it before and after
+  a change to the stores or the shell.
 - **Storage images are cached by the service worker** (`app/utils/storageCache.ts`, wired in `nuxt.config.ts`;
   why and what it saves: `docs/plans/storage-egress.md`). A new bucket or a new kind of picture path belongs in
   its rules, and a private one needs the signature stripped from the cache key — a signed URL is minted anew on

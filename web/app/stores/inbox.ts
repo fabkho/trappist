@@ -11,6 +11,7 @@ import { createMatching, type Reason } from '~/data/matching'
 import { createMembers, type MemberProfile } from '~/data/members'
 import type { RealtimeEvent } from '~/data/realtime'
 import { inbox as copy } from '~/copy/inbox'
+import { createReadGate } from '~/utils/readGate'
 
 export type InboxStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -27,6 +28,13 @@ export type SuggestedMember = { memberId: string; reasons: Reason[]; profile: Me
 const POLL_MS = 15_000
 
 /**
+ * How long „Vielleicht passt ihr zusammen“ and „Was euch verbindet“ are good for before a visit reads them again
+ * (r10): both compare her with every member in the database, the most expensive reads the app has, and they change
+ * slowly. Who she already knows leaves the shelf at once anyway (the page filters by her lists).
+ */
+export const SUGGESTIONS_FRESH_MS = 5 * 60_000
+
+/**
  * The Inbox tab (SPEC.md §4.4, #15): conversations by last activity, requests
  * both ways, and the counts behind the tab bar's dot. Kept across tab switches;
  * a different member on this device starts from nothing (`open`).
@@ -40,9 +48,9 @@ const POLL_MS = 15_000
  * with the data layer's sentence, when the database refuses. Live updates:
  * `applyEvent(event)` takes the events of `data/realtime.ts` and `resync()` is
  * what a reconnect calls; the tab bar feeds both from the realtime store
- * (`components/shell/ShellTabBar.vue`). `follow()` keeps the owner and reads again
- * when the app comes back to the foreground; its slow poll is off while the live
- * channel runs.
+ * (`components/shell/ShellTabBar.vue`). `follow()` keeps the owner and reads the
+ * counts; while the live channel runs, its `resync` is the read on a return to the
+ * foreground and the slow poll is off.
  */
 export const useInboxStore = defineStore('inbox', () => {
   const ownerId = ref<string | null>(null)
@@ -112,6 +120,8 @@ export const useInboxStore = defineStore('inbox', () => {
     loadSeq++
     summarySeq++
     suggestionsSeq++
+    suggestionsGate.forget()
+    sharedGate.forget()
   }
 
   function adopt(data: Inbox) {
@@ -148,6 +158,8 @@ export const useInboxStore = defineStore('inbox', () => {
       reset()
       ownerId.value = memberId
     }
+    // Read once: the tab bar comes back after every chat and post, and Friends reads again itself when opened (r10).
+    if (status.value === 'ready') return
     if (status.value === 'idle' || status.value === 'error') await load()
     else if (reading) await reading
     if (ownerId.value !== memberId || status.value !== 'ready') return
@@ -207,35 +219,48 @@ export const useInboxStore = defineStore('inbox', () => {
    * „Vielleicht passt ihr zusammen“ (docs/matching/decision.md): up to six,
    * best first, each with her profile (name, face, the books for her cover).
    * The database leaves out whom she knows; one whose profile cannot be read
-   * is left out too. Kept across visits, read again quietly.
+   * is left out too. Kept across visits, read again quietly once older than
+   * `SUGGESTIONS_FRESH_MS` (r10: the most expensive read the app has).
    */
   const suggestions = ref<SuggestedMember[]>([])
   /** „Was euch verbindet“ per member, as the database said it; null: nothing to say about her. */
   const shared = ref<Record<string, Reason[] | null>>({})
   let suggestionsSeq = 0
+  const suggestionsGate = createReadGate(SUGGESTIONS_FRESH_MS)
+  const sharedGate = createReadGate(SUGGESTIONS_FRESH_MS)
 
-  async function loadSuggestions() {
+  /** Read again only when the last read is older than `SUGGESTIONS_FRESH_MS` (or `force`); callers at once share one read. */
+  function loadSuggestions({ force = false }: { force?: boolean } = {}): Promise<void> {
+    return suggestionsGate.run('', readSuggestions, { force })
+  }
+
+  async function readSuggestions(): Promise<boolean> {
     const data = api()
-    if (!data) return
+    if (!data) return false
     const seq = ++suggestionsSeq
     const result = await data.matching.suggestions()
-    if (result.error !== null || seq !== suggestionsSeq) return
-    const profiles = await Promise.all(result.data.map((one) => data.members.getMemberProfile(one.memberId)))
-    if (seq !== suggestionsSeq) return
+    if (result.error !== null || seq !== suggestionsSeq) return false
+    // The shelf shows her name, face and books, never her links (and she is nobody she is connected with).
+    const profiles = await Promise.all(result.data.map((one) => data.members.getMemberProfile(one.memberId, { handles: false })))
+    if (seq !== suggestionsSeq) return false
     suggestions.value = result.data.flatMap((one, index) => {
       const profile = profiles[index]
       return profile && profile.error === null ? [{ ...one, profile: profile.data }] : []
     })
+    return true
   }
 
-  /** What she shares with one member (a request's card); kept, read again on every call. */
-  async function loadShared(memberId: string) {
-    const data = api()
-    if (!data) return
-    const owner = ownerId.value
-    const result = await data.matching.sharedWith(memberId)
-    if (result.error !== null || owner !== ownerId.value) return
-    shared.value = { ...shared.value, [memberId]: result.data }
+  /** What she shares with one member (a request's card); kept, read again once older than `SUGGESTIONS_FRESH_MS`. */
+  function loadShared(memberId: string): Promise<void> {
+    return sharedGate.run(memberId, async () => {
+      const data = api()
+      if (!data) return false
+      const owner = ownerId.value
+      const result = await data.matching.sharedWith(memberId)
+      if (result.error !== null || owner !== ownerId.value) return false
+      shared.value = { ...shared.value, [memberId]: result.data }
+      return true
+    })
   }
 
   // ------------------------------------------------------------- answering
@@ -337,9 +362,12 @@ export const useInboxStore = defineStore('inbox', () => {
 
   // ------------------------------------------------------------------ live
 
-  /** Reload everything from the tables: after a drop of the live channel. */
-  function resync() {
-    void (status.value === 'idle' ? refreshSummary() : load())
+  /**
+   * Read again from the tables: after a drop of the live channel or a return to the app. The whole inbox only while
+   * Friends is on screen (`onInbox`); otherwise the counts for the dot, and Friends reads the rest when it opens.
+   */
+  function resync(onInbox = true) {
+    void (status.value === 'idle' || !onInbox ? refreshSummary() : load())
   }
 
   /**
@@ -414,6 +442,9 @@ export const useInboxStore = defineStore('inbox', () => {
     void refreshSummary()
     clearInterval(timer)
     if (poll) timer = setInterval(tick, POLL_MS)
+    // With the live channel the return to the foreground is its `resync` (stores/realtime.ts), once; reading here
+    // too made one return two or three reads (`visibilitychange` and `focus` both fire, r10).
+    if (!poll) return stop
     const onVisible = () => {
       if (document.visibilityState === 'visible') tick()
     }
