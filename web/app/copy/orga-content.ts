@@ -36,6 +36,10 @@ export const orgaContent = {
     nextMonth: 'Nächster Monat',
     /** A day of the month view, for a screen reader: "16. Mai: Paula Neumann, Greta Hansen". */
     dayLabel: (day: string, names: string[]) => (names.length ? `${day}: ${names.join(', ')}` : day),
+    /** A day of the month view as the button that opens its list: "Geburtstage am 3. März". */
+    dayBirthdays: (day: string) => `Geburtstage am ${day}`,
+    /** The day sheet's way out: its list is only read. */
+    daySheetDone: 'Fertig',
     monthEmpty: 'In diesem Monat hat niemand Geburtstag.',
     weekdays: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
     weekdaysLong: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],

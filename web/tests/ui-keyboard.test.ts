@@ -6,6 +6,7 @@ import {
   layoutHeightOf,
   paletteBottomOnScreen,
   paletteLift,
+  pinHold,
   readViewport,
   revealDelta,
   sheetLift,
@@ -365,5 +366,22 @@ describe('the tab bar after a keyboard in a sheet (r10)', () => {
     expect(replay(shrunk).map((s) => s.reflow)).toEqual([false, false, true])
     // Not in a Safari tab, where toolbars change the height too.
     expect(replay(shrunk, { standalone: false }).map((s) => s.reflow)).toEqual([false, false, false])
+  })
+})
+
+// The hold of a pinned screen (r10, iPhone, iOS 26.6): a Feed post opened from far down the list kept the list's
+// scroll as its hold, and with the keyboard up the pin scrolled the window there, the comment bar down behind the
+// keyboard's accessory pill. Measured in Playwright (WebKit, 390 × 844): Feed scrolled down, a post opened, its pin
+// put the window back to the list's 8030 instead of the post's 0.
+describe('where a pinned screen holds the window', () => {
+  const list = { x: 0, y: 8030 }
+  const post = { x: 0, y: 0 }
+
+  it('is where the page is when a field takes the keyboard, not where the page before it was scrolled to', () => {
+    expect(pinHold(list, post, false)).toEqual(post)
+  })
+
+  it('stays while the keyboard is up (the focus moves from one field to the next, iOS has panned)', () => {
+    expect(pinHold(post, { x: 0, y: 336 }, true)).toEqual(post)
   })
 })

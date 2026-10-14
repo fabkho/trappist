@@ -121,6 +121,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Every job on the Mac shares one workspace (~/actions-runner-trappist/_work/trappist/trappist)
+      # and actions/checkout does not undo a sparse checkout an earlier job left there: the next job
+      # would see a tree with most of its files missing. `disable` is a no-op on a normal worktree.
+      - name: Undo a sparse checkout left by an earlier job
+        run: git sparse-checkout disable
+
       - uses: supabase/setup-cli@v3
         with:
           version: 2.119.0 # pinned like ci.yml
@@ -257,6 +263,12 @@ jobs:
           ref: refs/tags/${{ steps.which.outputs.tag }}
           fetch-depth: 0
           ssh-key: ${{ secrets.PRODUCTION_DEPLOY_KEY }}
+
+      # Every job on the Mac shares one workspace (~/actions-runner-trappist/_work/trappist/trappist)
+      # and actions/checkout does not undo a sparse checkout an earlier job left there: the next job
+      # would see a tree with most of its files missing. `disable` is a no-op on a normal worktree.
+      - name: Undo a sparse checkout left by an earlier job
+        run: git sparse-checkout disable
 
       # Before anything is deployed: the tag must be on `main`, and `production`
       # may only go forward, unless this is a manual run (a rollback).
@@ -472,10 +484,16 @@ jobs:
       contents: read
       checks: read
     steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: web/scripts/check-live-assets.mjs
-          sparse-checkout-cone-mode: false
+      # A full checkout — `fetch-depth: 1` by default — costs nothing for one small script, and a sparse
+      # checkout here poisoned the shared workspace on the Mac: actions/checkout does not undo one, so the
+      # next job saw a tree with only this file and `.github/scripts/ci-stack.sh` was gone (run 38585462604,
+      # docs/CI.md "Runners"). @v7 like every other checkout in the workflows.
+      - uses: actions/checkout@v7
+
+      # Belt and braces, as after every checkout here: a sparse checkout left by another job (or a
+      # killed one) would hide this repo's files from the steps below.
+      - name: Undo a sparse checkout left by an earlier job
+        run: git sparse-checkout disable
 
       # Pages reports its deployment as the check run "Cloudflare Pages" on the commit.
       - name: Wait for Cloudflare Pages to deploy the commit

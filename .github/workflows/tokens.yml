@@ -31,6 +31,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Every job on the Mac shares one workspace (~/actions-runner-trappist/_work/trappist/trappist)
+      # and actions/checkout does not undo a sparse checkout an earlier job left there: the next job
+      # would see a tree with most of its files missing. `disable` is a no-op on a normal worktree.
+      - name: Undo a sparse checkout left by an earlier job
+        run: git sparse-checkout disable
+
       - uses: pnpm/action-setup@v6
         with:
           version: 10

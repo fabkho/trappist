@@ -71,6 +71,18 @@ heartbeat: that job waits for it, and "Re-run" after `gh variable set CI_RUNNER 
 job removes its stack at the end (`stop`, self-hosted only). Flows run their dev server on port 4417 against that
 stack's database (`SUPABASE_DB_URL`). Docker is OrbStack (a Docker context like the one the owner uses).
 
+**One workspace, one checkout state.** Every job on the Mac shares one directory
+(`~/actions-runner-trappist/_work/trappist/trappist`), and `actions/checkout` only resets what it looks at: a
+`sparse-checkout` an earlier job left in it is **not** undone, so the next job checks out into a tree that is
+missing most of its files. Release 1.22.0's `live-assets` job asked for one file
+(`sparse-checkout: web/scripts/check-live-assets.mjs`, `sparse-checkout-cone-mode: false`); it did not clean up
+after itself, and the next pull request's `check` died on `.github/scripts/ci-stack.sh: No such file or directory`
+(run 38585462604, PR #247). No workflow uses `sparse-checkout` any more — the script it was there for is small, a
+plain `fetch-depth: 1` checkout costs nothing — and every job that checks out on the Mac runs
+`git sparse-checkout disable` right after the checkout: it is a no-op on a normal worktree and restores the files
+a sparse one had hidden, so the state cannot be inherited again (a step, not an action: a local action's own file
+would be one of the missing ones).
+
 **Operating the runner** (the Mac, `~/actions-runner-trappist`, a launchd agent under the owner's user, so it runs
 while he is logged in):
 
