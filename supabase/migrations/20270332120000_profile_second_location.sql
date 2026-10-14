@@ -11,7 +11,8 @@
 --     Deutschlands wird nicht gespeichert (location_outside_germany), und jitter_point() setzt den Punkt
 --     wie beim ersten Ort auf einen zufälligen Punkt im Umkreis von ~2 km (auf sechs Nachkommastellen,
 --     damit ein zurückgeschriebener Punkt derselbe bleibt). Ohne ersten Ort gibt es keinen zweiten, und
---     zwei gleiche Orte sind einer (profiles_prepare räumt beides auf; der Client fragt es vorher ab).
+--     zwei gleiche Orte sind einer (profiles_prepare räumt beides auf, verglichen mit matching_fold, also
+--     ohne Akzente und Schreibweise; der Client fragt es vorher ab).
 --  2. map_members() trägt city2/lat2/lng2 (die Karte zeichnet daraus zwei Pins).
 --  3. member_profile() trägt city2 (das Profilblatt zeigt "Hannover · Greifswald").
 --  4. matching_sides() trägt city2/lat2/lng2, matching_compare() nimmt den nächsten der bis zu vier
@@ -109,9 +110,15 @@ begin
 
   -- Der zweite Ort: er braucht einen ersten, und zwei gleiche Orte sind einer.
   -- Der Client fragt beides vorher ab; das hier ist der Rückhalt für alles, was
-  -- die Zeile auf einem anderen Weg schreibt.
+  -- die Zeile auf einem anderen Weg schreibt. Verglichen wird mit matching_fold,
+  -- wie die Stadt-Gemeinsamkeit im Matching: Schreibweise, Akzente und Umlaute
+  -- ("Zürich" ist "Zurich") zählen nicht. Der Client faltet genauso
+  -- (web/app/utils/places.ts, samePlace: NFKD, Akzente weg, klein), ist aber
+  -- enger (keine Artikel, keine Satzzeichen) — hier gilt dieselbe Regel wie
+  -- beim Matching: was dort eine Stadt ist, wird nicht zweimal gespeichert.
   if new.city2 is not null
-     and (new.city is null or lower(new.city) = lower(new.city2)) then
+     and (new.city is null
+          or public.matching_fold(new.city) = public.matching_fold(new.city2)) then
     new.city2 := null;
     new.lat2  := null;
     new.lng2  := null;
@@ -690,7 +697,7 @@ $$;
 
 -- ------------------------------------------------------------------- 5. Auskunft
 
--- As in 20270330130000_feed_comment_gifs.sql, plus the second place: the export carries city2/lat2/lng2
+-- As in 20270331120000_feed_polls.sql, plus the second place: the export carries city2/lat2/lng2
 -- next to city/lat/lng (the same personal data, Art. 15 DSGVO).
 create or replace function public.export_my_data()
 returns jsonb
@@ -883,7 +890,20 @@ begin
                'created_at', p.created_at,
                'edited_at', p.edited_at,
                'pinned', p.pinned_at is not null,
-               'hidden_by_orga', p.hidden_at is not null)
+               'hidden_by_orga', p.hidden_at is not null,
+               'poll', case when p.kind = 'poll' then (
+                 select jsonb_build_object(
+                          'question', f.question, 'multi', f.multi, 'ends_at', f.ends_at, 'closed_at', f.closed_at,
+                          'options', coalesce((
+                            select jsonb_agg(jsonb_build_object(
+                                     'label', o.label, 'book_title', o.book_title, 'book_author', o.book_author,
+                                     'book_cover', o.book_cover,
+                                     'votes', (select count(*)::int from public.feed_poll_votes v where v.option_id = o.id))
+                                   order by o.position)
+                              from public.feed_poll_options o
+                             where o.post_id = f.post_id), '[]'::jsonb))
+                   from public.feed_polls f
+                  where f.post_id = p.id) end)
              order by p.created_at, p.id)
         from public.feed_posts p
        where p.author_id = v_uid), '[]'::jsonb),
@@ -915,7 +935,23 @@ begin
         from public.feed_comments c
         join public.feed_posts p on p.id = c.post_id
         left join public.profiles pa on pa.id = p.author_id
-       where c.author_id = v_uid), '[]'::jsonb)
+       where c.author_id = v_uid), '[]'::jsonb),
+
+    'feed_poll_votes', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'post_created_at', p.created_at,
+               'post_author_name', pa.name,
+               'question', f.question,
+               'option', coalesce(o.label, o.book_title),
+               'option_author', o.book_author,
+               'created_at', v.created_at)
+             order by v.created_at, v.option_id)
+        from public.feed_poll_votes v
+        join public.feed_poll_options o on o.id = v.option_id
+        join public.feed_polls f on f.post_id = v.post_id
+        join public.feed_posts p on p.id = v.post_id
+        left join public.profiles pa on pa.id = p.author_id
+       where v.voter_id = v_uid), '[]'::jsonb)
   );
 end;
 $$;
@@ -927,7 +963,7 @@ comment on function public.export_my_data() is
   'weekends (with the number she knows each by — her own export keeps the title too), connections (with the other member''s name; a request of hers that was declined reads '
   'requested), conversations with all their messages (a number another member shared is left out; a picture as its '
   'kind, its path in chat-media (a GIF from KLIPY: its address there, "url") and its size; a voice message its path, length in ms and waveform, never the audio; a reply the id of the message it answers, "reply_to", null otherwise), her reactions (the emoji and the message they are on: '
-  'its conversation and time), her Feed posts (text, visibility, when posted and edited; a photo post its photos: kind, path in feed-media and size, never the bytes), her reactions on posts (the emoji, the post''s time and author) and her comments (text, the address of a GIF at KLIPY, whether a reply, when written and edited, the post''s time and author; one she deleted reads as deleted, without its text), her '
+  'its conversation and time), her Feed posts (text, visibility, when posted and edited; a photo post its photos: kind, path in feed-media and size, never the bytes), her reactions on posts (the emoji, the post''s time and author) and her comments (text, the address of a GIF at KLIPY, whether a reply, when written and edited, the post''s time and author; one she deleted reads as deleted, without its text), her votes in polls (the post''s time and author, the question, the option she chose and when; a poll of hers its question, options and how many chose each, never who), her '
   'phone, her external links: Instagram, Goodreads, READO, TikTok, Fable, Bookie (handles), her blocks, notification settings (the Feed''s included), the devices she gets push notifications on (added, last '
   'confirmed, browser; never the address or keys). Never another member''s private data (no date of birth, '
   'no number), never reports. Raises not_signed_in.';
