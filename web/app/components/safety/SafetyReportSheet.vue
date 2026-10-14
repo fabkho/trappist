@@ -35,7 +35,15 @@ async function submit() {
 <template>
   <UiSheet
     v-model:open="shown"
-    :title="thanks ? copy.thanks.sheetTitle : store.target?.postId ? feedCopy.report.title : copy.report.title(name)"
+    :title="
+      thanks
+        ? copy.thanks.sheetTitle
+        : store.target?.commentId
+          ? feedCopy.report.commentTitle
+          : store.target?.postId
+            ? feedCopy.report.title
+            : copy.report.title(name)
+    "
     :action="thanks ? copy.thanks.done : copy.report.submit"
     :action-disabled="!thanks && store.busy"
     :cancel="!thanks"

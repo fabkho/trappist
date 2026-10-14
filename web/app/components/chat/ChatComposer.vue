@@ -30,10 +30,32 @@ import { LIVE_BARS, useVoiceRecorder } from '~/composables/useVoiceRecorder'
 // sends on a desktop keyboard only (a fine pointer that can hover); on a phone
 // it is a new line, and the button sends. A tap on the button keeps the
 // keyboard up (the field keeps the focus), so she can write the next one.
+//
+// The Feed's comment bar is this same component (`comment`, owner's addition of 2026-10-13: not a new field): the
+// capsule with the field and send and nothing else, no Foto / GIF / Nummer chips and no microphone. What it says
+// (`placeholder`, `label`), how much it takes (`max`) and what its test ids start with (`testid`) come from the caller,
+// and `note` is the one glass pill above it („Antwort an Dana ×“ / „Kommentar bearbeiten ×“) in the place of the chips.
+// Chat passes none of it and is unchanged.
 const text = defineModel<string>({ required: true })
 /** `gifs`: KLIPY is configured (NUXT_PUBLIC_KLIPY_KEY); without it there is no GIF button. */
-const props = withDefaults(defineProps<{ gifs?: boolean }>(), { gifs: true })
+const props = withDefaults(
+  defineProps<{
+    gifs?: boolean
+    /** The Feed's comment bar: only the field and send. */
+    comment?: boolean
+    placeholder?: string
+    label?: string
+    max?: number
+    /** The test ids' start: `chat` → `chat.input`, `chat.send`, `chat.composer`. */
+    testid?: string
+    /** A pill over the capsule (the comment bar's reply / edit mode) and what its ✕ says. */
+    note?: string | null
+    noteLabel?: string
+  }>(),
+  { gifs: true, comment: false, placeholder: undefined, label: undefined, max: MESSAGE_MAX, testid: 'chat', note: null, noteLabel: undefined },
+)
 const emit = defineEmits<{
+  dismissNote: []
   send: []
   sharePhone: []
   photo: [file: File]
@@ -81,6 +103,8 @@ const field = ref<HTMLTextAreaElement | null>(null)
 /** The field has the focus (the keyboard is up): the chips fold away. */
 const focused = ref(false)
 const canSend = computed(() => text.value.trim().length > 0)
+const placeholderText = computed(() => props.placeholder ?? chat.composer.placeholder)
+const labelText = computed(() => props.label ?? chat.composer.label)
 
 const MAX_LINES = 5
 
@@ -136,7 +160,16 @@ defineExpose({ focus: () => field.value?.focus(), blur })
 <template>
   <div class="flex flex-col">
     <!-- The three ways of sending something that is not words, floating above the field. -->
-    <div v-if="recording" class="status flex" data-testid="chat.recordingStatus">
+    <div v-if="comment && note" class="status flex" :data-testid="`${testid}.note`">
+      <p class="pill glass edge" role="status">
+        <span>{{ note }}</span>
+        <button type="button" class="note-close" :aria-label="noteLabel" :data-testid="`${testid}.noteClose`" @click="emit('dismissNote')">
+          <UiIcon name="close" :size="14" />
+        </button>
+      </p>
+    </div>
+    <div v-else-if="comment" />
+    <div v-else-if="recording" class="status flex" data-testid="chat.recordingStatus">
       <p class="pill glass edge" role="status">
         <span class="dot" aria-hidden="true" />
         <span>{{ recorder.limitReached.value ? chat.voice.limit : recorder.state.value === 'stopped' ? chat.voice.stopped : chat.voice.recording }}</span>
@@ -162,8 +195,9 @@ defineExpose({ focus: () => field.value?.focus(), blur })
       </div>
     </div>
 
-    <form class="capsule glass edge relative flex items-end gap-xs pl-md shadow-palette" data-testid="chat.composer" @submit.prevent="submit">
+    <form class="capsule glass edge relative flex items-end gap-xs pl-md shadow-palette" :data-testid="`${testid}.composer`" @submit.prevent="submit">
       <input
+        v-if="!comment"
         ref="picker"
         type="file"
         :accept="PHOTO_ACCEPT"
@@ -207,38 +241,38 @@ defineExpose({ focus: () => field.value?.focus(), blur })
           <UiIcon name="send" :size="18" class="send-icon" />
         </button>
       </div>
-      <label v-if="!recording" for="chat-input" class="sr-only">{{ chat.composer.label }}</label>
+      <label v-if="!recording" :for="`${testid}-input`" class="sr-only">{{ labelText }}</label>
       <textarea
         v-if="!recording"
-        id="chat-input"
+        :id="`${testid}-input`"
         ref="field"
         v-model="text"
         rows="1"
-        :maxlength="MESSAGE_MAX"
-        :placeholder="chat.composer.placeholder"
+        :maxlength="max"
+        :placeholder="placeholderText"
         enterkeyhint="send"
         autocomplete="off"
         class="field min-w-0 flex-1 resize-none overflow-hidden bg-transparent text-body text-ink caret-accent outline-none placeholder:text-ink-faint"
-        data-testid="chat.input"
+        :data-testid="`${testid}.input`"
         @keydown="onKey"
         @focus="focused = true"
         @blur="focused = false"
       />
       <button
-        v-if="!recording && (canSend || !recorder.supported.value)"
+        v-if="!recording && (canSend || comment || !recorder.supported.value)"
         type="submit"
         class="send flex size-(--size-button-md) shrink-0 items-center justify-center rounded-pill"
         :class="canSend ? 'bg-ink text-on-ink shadow-button' : 'text-ink-ghost'"
         :aria-label="chat.composer.send"
         :aria-disabled="!canSend || undefined"
-        data-testid="chat.send"
+        :data-testid="`${testid}.send`"
         @pointerdown.prevent
       >
         <UiIcon name="send" :size="18" class="send-icon" />
       </button>
       <!-- Nothing to send yet: the microphone takes its place. -->
       <button
-        v-else-if="!recording"
+        v-else-if="!recording && !comment"
         type="button"
         class="send flex size-(--size-button-md) shrink-0 items-center justify-center rounded-pill text-ink-muted"
         :aria-label="chat.voice.record"
@@ -324,6 +358,27 @@ defineExpose({ focus: () => field.value?.focus(), blur })
 .pill:active {
   color: var(--color-ink);
   transform: scale(0.97);
+}
+/* The ✕ of the comment bar's note: a finger's 44 around the small mark. */
+.note-close {
+  position: relative;
+  /* Over the pill's own ::after (its finger-sized hit area), or that would take the tap. */
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: calc(var(--spacing-xs) * -1);
+  color: var(--color-ink-faint);
+}
+.note-close::after {
+  position: absolute;
+  inset: -12px;
+  content: '';
+}
+.note-close:focus-visible {
+  outline: var(--stroke-focus) solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-pill);
 }
 /* The red dot of the recording line. */
 .dot {

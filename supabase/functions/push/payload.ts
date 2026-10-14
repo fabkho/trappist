@@ -8,7 +8,16 @@
 // Never the message text: the sender's first name and the kind of news only
 // (the privacy policy says so).
 
-export type PushKind = 'message' | 'request' | 'accept'
+export type PushKind =
+  | 'message'
+  | 'request'
+  | 'accept'
+  | 'feed_comment'
+  | 'feed_reply'
+  | 'feed_reaction'
+  | 'feed_poll_ended'
+  | 'feed_pinned'
+  | 'feed_friend_post'
 
 /** A message with a picture or a recording: the push names it instead of "hat dir geschrieben". */
 export type PushMedia = 'image' | 'gif' | 'voice'
@@ -18,6 +27,8 @@ export type Delivery = {
   id: string
   kind: PushKind
   conversation_id: string | null
+  /** The Feed post a feed_* notification is about; null (or absent from an older database) for the chat's. */
+  post_id?: string | null
   /** A message with a picture; null (or absent from an older database) for anything else. */
   media?: PushMedia | null
   wanted: boolean
@@ -43,6 +54,13 @@ export const PUSH_COPY: Record<PushKind, { title: string; body: (name: string) =
   message: { title: 'Neue Nachricht', body: (name) => `${name} hat dir geschrieben.` },
   request: { title: 'Neue Anfrage', body: (name) => `${name} möchte sich mit dir verbinden.` },
   accept: { title: 'Anfrage angenommen', body: (name) => `${name} hat deine Anfrage angenommen.` },
+  feed_comment: { title: 'Neuer Kommentar', body: (name) => `${name} hat deinen Beitrag kommentiert.` },
+  feed_reply: { title: 'Neue Antwort', body: (name) => `${name} hat dir geantwortet.` },
+  feed_reaction: { title: 'Neue Reaktion', body: (name) => `${name} hat auf deinen Beitrag reagiert.` },
+  // The one who asked is the poll's author: „Das Ergebnis von Evas Umfrage“ needs her name in the genitive, so F4 words it.
+  feed_poll_ended: { title: 'Umfrage beendet', body: () => 'Das Ergebnis der Umfrage steht fest.' },
+  feed_pinned: { title: 'Neue Ankündigung', body: (name) => `${name} hat etwas angepinnt.` },
+  feed_friend_post: { title: 'Neuer Beitrag', body: (name) => `${name} hat etwas gepostet.` },
 }
 
 /** A message that is a picture: what it was, never the picture. */
@@ -56,13 +74,27 @@ export const PUSH_MEDIA_COPY: Record<PushMedia, (name: string) => string> = {
  * The notification for one event. A message and an accept open the chat
  * (`/inbox/<conversation id>`, the app's route) and share one tag per
  * conversation, so a second message replaces the first; a request opens the
- * inbox, and the newest request replaces an older one.
+ * inbox, and the newest request replaces an older one. A Feed notification opens
+ * the post (`/feed/<post id>`) and shares a tag per post and sort (comments and
+ * replies one, reactions one, a poll's end one); announcements and friends' posts
+ * have a tag each, so the newest replaces the older (docs/plans/feed.md, "Push").
+ * Never the text of a post or a comment.
  */
 export function buildPayload(
-  d: Pick<Delivery, 'kind' | 'conversation_id' | 'actor_first_name'> & { media?: PushMedia | null },
+  d: Pick<Delivery, 'kind' | 'conversation_id' | 'actor_first_name'> & { media?: PushMedia | null; post_id?: string | null },
 ): PushPayload {
   const name = d.actor_first_name?.trim() || SOMEBODY
   const copy = PUSH_COPY[d.kind]
+  if (d.kind.startsWith('feed_')) {
+    const post = d.post_id ?? null
+    const tag =
+      d.kind === 'feed_pinned' ? 'pinned'
+      : d.kind === 'feed_friend_post' ? 'friend-post'
+      : d.kind === 'feed_reaction' ? `react:${post}`
+      : d.kind === 'feed_poll_ended' ? `poll:${post}`
+      : `post:${post}`
+    return { kind: d.kind, title: copy.title, body: copy.body(name), url: post ? `/feed/${post}` : '/feed', tag }
+  }
   const chat = d.kind !== 'request' && d.conversation_id ? d.conversation_id : null
   const media = d.kind === 'message' && d.media ? PUSH_MEDIA_COPY[d.media] : null
   return {

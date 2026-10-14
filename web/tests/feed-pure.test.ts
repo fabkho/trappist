@@ -2,14 +2,22 @@ import { describe, expect, it } from 'vitest'
 import { announcementParts, postTime } from '@/components/feed/time'
 import { REACTIONS as CHAT_REACTIONS } from '@/data/chat'
 import {
+  commentTotal,
   cursorAfter,
   FEED_ERRORS,
   FEED_ERROR_KEYS,
+  mentionFor,
   reactionTotal,
+  replyTargetFor,
+  toFeedComment,
   toFeedPost,
   topReactions,
   translateFeedError,
+  withCommentBody,
+  withoutComment,
   withReaction,
+  type FeedComment,
+  type FeedCommentRow,
   type FeedPost,
   type FeedPostRow,
 } from '@/data/feed'
@@ -153,5 +161,110 @@ describe('feed.new', () => {
     })
     expect(toRealtimeEvent('feed.new', { post_id: 'p', author_id: 'a', visibility: 'public' })).toBeNull()
     expect(toRealtimeEvent('feed.new', {})).toBeNull()
+  })
+})
+
+describe('feed.comment', () => {
+  it('names the post; anything else is no event', () => {
+    expect(toRealtimeEvent('feed.comment', { post_id: 'p' })).toEqual({ type: 'feed.comment', postId: 'p' })
+    expect(toRealtimeEvent('feed.comment', {})).toBeNull()
+  })
+})
+
+// ------------------------------------------------------------------- comments (F2)
+
+const commentRow = (extra: Partial<FeedCommentRow> = {}): FeedCommentRow => ({
+  id: 'c1',
+  parent_id: null,
+  author_id: 'a2',
+  author_name: 'Anna Berg',
+  author_avatar_path: null,
+  author_updated_at: null,
+  body: 'Ich bin dabei!',
+  created_at: '2026-10-13T10:00:00Z',
+  edited_at: null,
+  deleted: false,
+  hidden: false,
+  mine: false,
+  can_edit: false,
+  can_delete: false,
+  replies: [],
+  ...extra,
+})
+const thread = (): FeedComment[] => [
+  toFeedComment(
+    client as never,
+    commentRow({
+      replies: [commentRow({ id: 'r1', parent_id: 'c1', body: 'Wie schön!' }), commentRow({ id: 'r2', parent_id: 'c1', author_name: 'Clara', body: '@Anna Ich auch' })],
+    }),
+  ),
+  toFeedComment(client as never, commentRow({ id: 'c2', body: 'Und ich?' })),
+]
+
+describe('the comment row', () => {
+  it('becomes the app’s comment with its replies, a missing text as empty', () => {
+    const [c] = thread()
+    expect(c).toMatchObject({ id: 'c1', parentId: null, authorName: 'Anna Berg', body: 'Ich bin dabei!', deleted: false })
+    expect(c!.replies.map((r) => [r.id, r.parentId])).toEqual([['r1', 'c1'], ['r2', 'c1']])
+    expect(toFeedComment(client as never, commentRow({ deleted: true, body: null, author_id: null, author_name: null }))).toMatchObject({
+      deleted: true,
+      body: '',
+      authorId: null,
+      authorName: '',
+    })
+  })
+
+  it('the post row carries its comment count (0 for an older database)', () => {
+    expect(post({ comment_count: 4 }).commentCount).toBe(4)
+    expect(post({}).commentCount).toBe(0)
+  })
+
+  it('counts the comments and replies of a thread, tombstones left out', () => {
+    expect(commentTotal(thread())).toBe(4)
+    expect(commentTotal(withoutComment(thread(), 'c2'))).toBe(3)
+  })
+})
+
+describe('answering', () => {
+  it('a comment is its own parent; a reply hangs under the same one and names the reply it answers', () => {
+    const [c] = thread()
+    expect(replyTargetFor(c!, null)).toEqual({ parentId: 'c1', replyToId: null, name: 'Anna Berg' })
+    expect(replyTargetFor(c!.replies[1]!, c!)).toEqual({ parentId: 'c1', replyToId: 'r2', name: 'Clara' })
+  })
+
+  it('the mention is the first name', () => {
+    expect(mentionFor('Anna Berg')).toBe('@Anna ')
+    expect(mentionFor('  ')).toBe('')
+  })
+})
+
+describe('a thread before the database answers', () => {
+  it('an edit changes the text and says so', () => {
+    const out = withCommentBody(thread(), 'r1', 'Neu', '2026-10-13T12:00:00Z')
+    expect(out[0]!.replies[0]).toMatchObject({ body: 'Neu', editedAt: '2026-10-13T12:00:00Z' })
+    expect(out[0]!.body).toBe('Ich bin dabei!')
+  })
+
+  it('a comment without replies goes; with replies it becomes a tombstone that keeps them', () => {
+    expect(withoutComment(thread(), 'c2').map((c) => c.id)).toEqual(['c1'])
+    const out = withoutComment(thread(), 'c1')
+    expect(out[0]).toMatchObject({ id: 'c1', deleted: true, body: '', authorId: null })
+    expect(out[0]!.replies).toHaveLength(2)
+  })
+
+  it('a tombstone goes with its last reply', () => {
+    const tomb = withoutComment(thread(), 'c1')
+    expect(withoutComment(withoutComment(tomb, 'r1'), 'r2').map((c) => c.id)).toEqual(['c2'])
+    expect(withoutComment(tomb, 'r1')[0]!.replies).toHaveLength(1)
+  })
+})
+
+describe('the comments’ sentences', () => {
+  it('every refusal has one, none says Match', () => {
+    for (const key of ['feed_comment_unavailable', 'feed_comment_hidden', 'feed_comment_empty', 'feed_comment_too_long', 'feed_comment_rate_limited', 'feed_comment_parent_invalid', 'report_comment_unavailable']) {
+      expect(FEED_ERROR_KEYS).toContain(key)
+      expect(translateFeedError(key)).toBe(FEED_ERRORS[key as keyof typeof FEED_ERRORS])
+    }
+    expect(JSON.stringify(feed.comments)).not.toMatch(/match/i)
   })
 })

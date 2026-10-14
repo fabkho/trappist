@@ -254,6 +254,12 @@ watch(large, (isLarge) => {
 // so for a touch in the content the sheet is moved here (the transform Vaul would write) and Vaul is
 // told to keep its hands off (`data-vaul-no-drag` for the length of the touch). The grabber, a mouse
 // and a pen stay Vaul's. `position` is how far the sheet stands below large.
+//
+// While the finger holds the sheet, sheet, footer and scrim follow it with no transition: the class
+// `member-touching` (the style below), as `vaul-dragging` does for Vaul's own drag. An inline
+// `transition: none` is not enough: the sheet's transition is `!important`, and without it every
+// move started a new `sheet`-long transition from where the last one stood, so the sheet trailed
+// the finger and stood still between jumps (r10: up to 258 px behind it in WebKit).
 const largeTop = () => window.innerHeight * (1 - LARGE)
 const mediumPosition = () => window.innerHeight - mediumPx.value - largeTop()
 let touchSheet: HTMLElement | null = null
@@ -262,14 +268,17 @@ let touchPosition = 0
 function placeSheet(position: number) {
   if (!touchSheet) return
   touchPosition = position
-  touchSheet.style.transition = 'none'
   touchSheet.style.transform = `translate3d(0, ${largeTop() + position}px, 0)`
   // The scrim thins out below medium, as Vaul's does (fade-from-index 0).
   if (touchOverlay) {
     const below = Math.max(0, position - mediumPosition())
-    touchOverlay.style.transition = 'none'
     touchOverlay.style.opacity = String(1 - Math.min(1, below / Math.max(1, mediumPx.value)))
   }
+}
+/** Marks the finger's hold on the sheet (and its scrim) for the style: no transition while it lasts. */
+function holding(on: boolean) {
+  touchSheet?.classList.toggle('member-touching', on)
+  touchOverlay?.classList.toggle('member-touching', on)
 }
 const touch = useSheetTouch({
   start() {
@@ -280,10 +289,13 @@ const touch = useSheetTouch({
   },
   position: () => touchPosition,
   max: () => window.innerHeight,
+  claim: () => holding(true),
   move: placeSheet,
   release(position, velocity) {
     const sheet = touchSheet
     if (!sheet) return
+    // Let go of: the sheet eases to its detent (or leaves, its own animation) from where it stands.
+    holding(false)
     const target = settle(position, velocity, { mediumPosition: mediumPosition(), mediumHeight: mediumPx.value, closeShare: CLOSE_SHARE })
     if (target === 'close') {
       // Leaves from where the finger let go; Vaul never saw the drag, and starts afresh next time (`release` above).
@@ -292,15 +304,14 @@ const touch = useSheetTouch({
       return
     }
     level.value = target
-    sheet.style.removeProperty('transition')
     sheet.style.transform = `translate3d(0, ${largeTop() + (target === 'large' ? 0 : mediumPosition())}px, 0)`
     if (touchOverlay) {
-      touchOverlay.style.removeProperty('transition')
       touchOverlay.style.removeProperty('opacity')
     }
   },
   end() {
     if (!(large.value && scrolled.value)) scroll.value?.removeAttribute('data-vaul-no-drag')
+    holding(false)
     touchSheet = touchOverlay = null
   },
 })
@@ -502,6 +513,7 @@ let lastMedium = 300
   transition: transform var(--duration-sheet) var(--ease-sheet);
 }
 .member-sheet.vaul-dragging .member-footer,
+.member-sheet.member-touching .member-footer,
 .member-sheet[data-state='closed'] .member-footer {
   transition: none;
 }
@@ -515,7 +527,9 @@ let lastMedium = 300
 .member-sheet {
   transition: transform var(--duration-sheet) var(--ease-sheet) !important;
 }
-.member-sheet.vaul-dragging {
+/* A finger on the content holds it (`member-touching`, the script) as Vaul's drag on the grabber does. */
+.member-sheet.vaul-dragging,
+.member-sheet.member-touching {
   transition: none !important;
 }
 /* Leaving: down and out from wherever it is (no `from`: the keyframes start at
@@ -531,6 +545,10 @@ let lastMedium = 300
 .member-overlay {
   transition: opacity var(--duration-sheet) var(--ease-sheet) !important;
   user-select: none;
+}
+/* Thinned out under a finger on the content below medium: with it, not after it. */
+.member-overlay.member-touching {
+  transition: none !important;
 }
 .member-overlay[data-state='closed'] {
   transition: none !important;
