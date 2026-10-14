@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.19.0](https://github.com/fabkho/trappist/compare/v1.18.0...v1.19.0) (2026-10-14)
+
+
+### Features
+
+* **feed:** a Feed tab with text posts for all or for friends, reactions and pinned announcements ([#209](https://github.com/fabkho/trappist/issues/209)) ([a00c507](https://github.com/fabkho/trappist/commit/a00c507c3477dc9db1b1ea8219fd6519b56bafaf))
+
+
+### Fixes
+
+* **ios:** the search palettes take the keyboard fully shown, so their answers scroll under a finger ([#212](https://github.com/fabkho/trappist/issues/212)) ([1966321](https://github.com/fabkho/trappist/commit/19663218874516f6cdfbb958f44f8ed24c984c1c))
+
 ## [1.18.0](https://github.com/fabkho/trappist/compare/v1.17.0...v1.18.0) (2026-10-13)
 
 
