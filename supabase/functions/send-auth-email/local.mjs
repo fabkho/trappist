@@ -1,10 +1,17 @@
 // Runs the Send Email Hook function on this machine against stubs of Resend and Brevo, with fake secrets:
 // no provider is ever called and no mail leaves (docs/plans/mail-fallback.md, "Local development").
 //
-//   node supabase/functions/send-auth-email/local.mjs [--resend daily|ok|down] [--brevo ok|down]
+//   node supabase/functions/send-auth-email/local.mjs [--resend daily|ok|paid|down] [--brevo ok|down]
+//
+// The Resend stub answers with the quota headers Resend really sends (`x-resend-daily-quota`,
+// `x-resend-monthly-quota`, docs "Usage Limits"), so the function's own log line shows where the quota stands;
+// `--resend paid` is a paying team's answer, whose missing daily number the line prints as `daily=none`.
 //
 // The stubs also stand in for the project's API: when Resend did not do it alone the function tells the Orga
 // (`mail_trouble_report`), and the script shows that call. Nothing reaches a database.
+//
+// The script prints the function's own log line too (`send-auth-email: sent via resend [resend=sent daily=37
+// monthly=412]`), which is where the quota numbers land.
 //
 // It starts the stubs, starts the function with Deno on port 3107 (PORT=… to change it), posts one
 // correctly signed event (standardwebhooks, the way Supabase Auth signs it), prints the answer and what each
@@ -33,11 +40,22 @@ export function signedEvent({ secret = FAKE_HOOK_SECRET, email = 'nina@example.t
   return { body, headers: { 'content-type': 'application/json', 'webhook-id': id, 'webhook-timestamp': timestamp, 'webhook-signature': `v1,${signature}` } }
 }
 
+/** Resend's own quota, as its answers carry it (docs "Usage Limits"): a working day, a used-up day, a paying team. */
+const QUOTA = {
+  sending: { 'x-resend-daily-quota': '37', 'x-resend-monthly-quota': '412' },
+  spent: { 'x-resend-daily-quota': '100', 'x-resend-monthly-quota': '412' },
+  // A team with an active sending subscription has no daily cap, so its answer has no daily number.
+  paid: { 'x-resend-monthly-quota': '412' },
+}
+
 const ANSWERS = {
   resend: {
-    ok: [200, { id: 'stub-resend-id' }],
-    // Resend's documented answer when the free plan's day is over (resend.com/docs/api-reference/errors).
-    daily: [429, { statusCode: 429, name: 'daily_quota_exceeded', message: 'You have exceeded your daily email sending quota.' }],
+    ok: [200, { id: 'stub-resend-id' }, QUOTA.sending],
+    // Resend's documented answer when the free plan's day is over (resend.com/docs/api-reference/errors). A refusal
+    // carries the same quota headers as a send that worked.
+    daily: [429, { statusCode: 429, name: 'daily_quota_exceeded', message: 'You have exceeded your daily email sending quota.' }, QUOTA.spent],
+    // A paying team's answer: the monthly number, no daily one (the log line then says `daily=none`).
+    paid: [200, { id: 'stub-resend-id' }, QUOTA.paid],
     down: [503, { statusCode: 503, name: 'service_unavailable', message: 'API is temporarily unavailable' }],
   },
   brevo: {
@@ -62,9 +80,9 @@ export async function startStubs({ resend = 'ok', brevo = 'ok' } = {}) {
         return
       }
       const provider = req.url.startsWith('/resend') ? 'resend' : 'brevo'
-      const [status, body] = ANSWERS[provider][provider === 'resend' ? resend : brevo]
+      const [status, body, headers] = ANSWERS[provider][provider === 'resend' ? resend : brevo]
       received.push({ provider, status, headers: req.headers, body: raw ? JSON.parse(raw) : null })
-      res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
+      res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(body))
     })
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))

@@ -19,7 +19,7 @@
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY  provided by the runtime; the Orga is told through them (mail_trouble_report)
 
 import { Webhook } from 'npm:standardwebhooks@1.0.0'
-import { answerFor, answerUnsupported, deliver, mailFor, reportTrouble, troubleFor } from './delivery.ts'
+import { answerFor, answerUnsupported, attemptsWords, deliver, mailFor, reportTrouble, troubleFor } from './delivery.ts'
 import { html, subject } from './magic_link.ts'
 
 const env = (name: string) => Deno.env.get(name) ?? ''
@@ -56,8 +56,10 @@ Deno.serve(async (req) => {
     keys: { resend: env('RESEND_API_KEY'), brevo: env('BREVO_API_KEY') },
     urls: { resend: env('RESEND_API_URL'), brevo: env('BREVO_API_URL') },
   })
-  // What happened, never to whom or which code: the provider and its word, for the function's logs.
-  console.log(`send-auth-email: ${result.ok ? `sent via ${result.provider}` : 'not sent'} [${result.attempts.map((a) => `${a.provider}=${a.reason}`).join(' ')}]`)
+  // What happened, never to whom or which code: the provider and its word, plus Resend's own numbers for the day
+  // and the month when Resend was asked (its answer's `x-resend-*-quota` headers; `daily=none` when no daily number
+  // came back, which is a team without a daily cap). The numbers are the account's, not the member's.
+  console.log(`send-auth-email: ${result.ok ? `sent via ${result.provider}` : 'not sent'} [${attemptsWords(result)}]`)
 
   // The Orga hears when Resend did not do it alone (Protokoll line, push to the admins): after the answer, never before
   // it (Supabase waits 5 s at most), and never for the answer's sake.
