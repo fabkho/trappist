@@ -21,6 +21,8 @@ import { isReaction, toMessage, type Message, type MessageRow, type ReactionEmoj
  *   included (her other devices). Never pushed.
  * - `feed.new`: a new post she may read (not hers): `postId`, its author and `visibility`. The Feed shows a
  *   pill „Neue Beiträge“ and reads page 1 when she taps it; nothing is inserted under her thumb.
+ * - `feed.comment`: somebody commented on a post of hers, or on one she commented on: `postId`. An open post page
+ *   reads its comments again.
  * - `inbox.changed`: her connection with `memberId` now reads `state` (as
  *   `createConnections().state()` would say): a new request, an accept (the
  *   conversation exists by then), a withdrawn one. Only sent when her own view
@@ -32,6 +34,7 @@ export type RealtimeEvent =
   | { type: 'message.reaction'; conversationId: string; messageId: string; accountId: string; emoji: ReactionEmoji | null }
   | { type: 'inbox.changed'; memberId: string; state: ConnectionState }
   | { type: 'feed.new'; postId: string; authorId: string; visibility: 'all' | 'friends' }
+  | { type: 'feed.comment'; postId: string }
 
 /**
  * - `connecting`: joining for the first time.
@@ -112,6 +115,11 @@ export function toRealtimeEvent(event: string, payload: unknown): RealtimeEvent 
       const p = payload as FeedNewPayload
       if (typeof p.post_id !== 'string' || (p.visibility !== 'all' && p.visibility !== 'friends')) return null
       return { type: 'feed.new', postId: p.post_id, authorId: p.author_id, visibility: p.visibility }
+    }
+    case 'feed.comment': {
+      const p = payload as { post_id?: unknown }
+      if (typeof p.post_id !== 'string') return null
+      return { type: 'feed.comment', postId: p.post_id }
     }
     default:
       return null

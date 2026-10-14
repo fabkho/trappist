@@ -122,4 +122,63 @@ describe('the Feed', () => {
     const [filed] = await sql<{ excerpt: string; note: string }>('select excerpt, note from public.reports where post_id = $1', [made.id])
     expect(filed).toEqual({ excerpt: 'Etwas Unfreundliches', note: 'Bitte ansehen' })
   })
+
+  it('comments, replies one level, edits, tombstones and deletes through the layer', async () => {
+    const post = (await feed(anna).create(newPostId(), 'all', 'Wer liest mit?')).data!
+    expect((await feed(berit).comments(post.id)).data).toEqual([])
+
+    const top = (await feed(berit).comment(post.id, newPostId(), '  Ich bin dabei!  ')).data!
+    const reply = (await feed(clara).comment(post.id, newPostId(), 'Ich auch', { parentId: top, replyToId: null })).data!
+    const deeper = (await feed(anna).comment(post.id, newPostId(), '@Clara Wie schön!', { parentId: top, replyToId: reply })).data!
+    expect(deeper).toEqual(expect.any(String))
+
+    const thread = (await feed(anna).comments(post.id)).data!
+    expect(thread).toHaveLength(1)
+    expect(thread[0]).toMatchObject({ id: top, body: 'Ich bin dabei!', authorName: 'Berit Feed', mine: false, canDelete: true })
+    expect(thread[0]!.replies.map((r) => r.body)).toEqual(['Ich auch', '@Clara Wie schön!'])
+    expect((await feed(anna).post(post.id)).data!.commentCount).toBe(3)
+
+    // A reply to a reply passes the top-level comment as its parent: the database refuses anything else.
+    expect((await feed(anna).comment(post.id, newPostId(), 'x', { parentId: reply, replyToId: null })).error).toBe(
+      'Auf diesen Kommentar kannst du nicht mehr antworten.',
+    )
+    expect((await feed(anna).comment(post.id, newPostId(), '   ')).error).toBe('Schreib erst etwas, bevor du es abschickst.')
+    expect((await feed(anna).comment(post.id, newPostId(), 'x'.repeat(1001))).error).toBe('Dein Kommentar darf höchstens 1000 Zeichen lang sein.')
+
+    // Her own words, any time, with „bearbeitet“; nobody else's.
+    expect((await feed(berit).editComment(top, 'Ich bin sehr gern dabei!')).data).toEqual(expect.any(String))
+    expect((await feed(berit).editComment(top, 'Ich bin sehr gern dabei!')).data).toBeNull()
+    expect((await feed(clara).editComment(top, 'gehackt')).error).toBe('Diesen Kommentar gibt es nicht mehr.')
+    expect((await feed(clara).comments(post.id)).data![0]).toMatchObject({ body: 'Ich bin sehr gern dabei!', editedAt: expect.any(String) })
+
+    // With replies a delete is a tombstone, and the replies keep their place.
+    expect(await feed(berit).removeComment(top)).toEqual({ error: null })
+    const tomb = (await feed(clara).comments(post.id)).data![0]!
+    expect(tomb).toMatchObject({ deleted: true, body: '', authorId: null })
+    expect(tomb.replies).toHaveLength(2)
+    expect((await feed(clara).post(post.id)).data!.commentCount).toBe(2)
+
+    // The post's author deletes any comment under hers; the tombstone goes with its last reply.
+    expect(await feed(anna).removeComment(reply)).toEqual({ error: null })
+    expect(await feed(anna).removeComment(deeper)).toEqual({ error: null })
+    expect((await feed(clara).comments(post.id)).data).toEqual([])
+  })
+
+  it('files a report about a comment for the Orga, and lets the Orga hide and delete it', async () => {
+    const post = (await feed(anna).create(newPostId(), 'all', 'Kommentierbar')).data!
+    const bad = (await feed(berit).comment(post.id, newPostId(), 'Eine Werbung')).data!
+    expect((await feed(clara).reportComment(bad, { reason: 'spam', note: 'Werbung' })).error).toBeNull()
+    expect((await feed(berit).reportComment(bad, { reason: 'spam' })).error).toBe('Dich selbst kannst du nicht melden.')
+    const [filed] = await sql<{ excerpt: string; item_kind: string }>('select excerpt, item_kind from public.reports where comment_id = $1', [bad])
+    expect(filed).toEqual({ excerpt: 'Eine Werbung', item_kind: 'comment' })
+
+    expect((await feed(clara).hideComment(bad)).error).toBe('Das kann nur die Orga.')
+    expect(await feed(olga).hideComment(bad)).toEqual({ error: null })
+    expect((await feed(clara).comments(post.id)).data![0]).toMatchObject({ hidden: true, body: '' })
+    expect((await feed(berit).comments(post.id)).data![0]).toMatchObject({ hidden: true, body: 'Eine Werbung', canEdit: false })
+    expect((await feed(berit).editComment(bad, 'anders')).error).toBe('Die Orga hat diesen Kommentar ausgeblendet. Du kannst ihn nicht mehr ändern.')
+    expect(await feed(olga).unhideComment(bad)).toEqual({ error: null })
+    expect(await feed(olga).adminDeleteComment(bad)).toEqual({ error: null })
+    expect((await feed(clara).comments(post.id)).data).toEqual([])
+  })
 })
