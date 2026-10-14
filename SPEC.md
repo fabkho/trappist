@@ -218,11 +218,11 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
   profile and the changes in Profil-Auswahl included.
 - No "make Orga" in the app: admin and host are set server-side only.
 
-### 4.7 Feed (a tab, `/feed`; docs/plans/feed.md, wave F1 of four)
+### 4.7 Feed (a tab, `/feed`; docs/plans/feed.md, waves F1 and F2 of four)
 
 A fourth member tab between Friends and Profil (the app still starts on the map). Members post; F1 holds **text
-posts** (1–2000 characters), later waves add photos (F3), books (F3), polls (F4) and comments with one reply level
-(F2; comments belong to every post kind, polls included).
+posts** (1–2000 characters), F2 adds **comments with one reply level** (they belong to every post kind, polls included),
+later waves add photos (F3), books (F3) and polls (F4).
 - **Newest first, always**, 20 per page by keyset (`created_at`, `id`); a sentinel under the last post loads the next
   page. The filter **Alle** (default) / **Nur Freunde** (posts of her connections and her own).
 - **Who sees a post** is chosen per post and enforced by RLS: **Alle** = every member with a finished profile, of
@@ -240,9 +240,21 @@ posts** (1–2000 characters), later waves add photos (F3), books (F3), polls (F
   the Orga hides (only the author still reads it, with the note), un-hides and deletes any post, from the feed or from the
   report (Meldungen shows the text at report time and now, also for a friends-only post); every step is in the Protokoll.
   She can block an author from the „⋯“.
-- **Live**: `feed.new` raises a pill „Neue Beiträge“; nothing is inserted under her thumb.
-- Locked like Karte and Friends until the profile is complete. Personal data: the export lists posts and reactions; the
-  Datenschutz names the Feed.
+- **Comments (F2)** under every post, on the post's page `/feed/<id>` (also where a push lands): one list, replies one level in
+  („Antworten“; a reply to a reply hangs under the same comment and starts with „@Name“), 1–1000 characters, 100 per 24 h,
+  **„bearbeitet“** after an edit, delete (a comment with replies stays as **„Kommentar gelöscht“** so the replies keep their
+  place; the author of the post deletes any comment under hers). The comment field is **the chat's floating composer** (the glass
+  capsule over the page, the round send button; „Antwort an …“ / „Kommentar bearbeiten“ as the pill above it). A comment of a
+  blocked or banned member is not there for her. Report a comment from its „⋯“ (the text goes along); the Orga hides, shows and
+  deletes a comment (logged, from the feed or from the report).
+- **Push (F2)** like Instagram, name and kind only, never the text: a comment on her post, a reply to her comment (or to the reply
+  she wrote), a reaction (at most one per post and hour), the Orga's announcement, a friend's new post, and (F4) the end of her poll.
+  Six switches in Einstellungen → „Feed“: **on** for comments, replies, poll ended and announcements, **off** for reactions and
+  friends' posts. A tap opens `/feed/<post>`.
+- **Live**: `feed.new` raises a pill „Neue Beiträge“; nothing is inserted under her thumb. `feed.comment` makes an open post page
+  read its comments again.
+- Locked like Karte and Friends until the profile is complete. Personal data: the export lists posts, comments and reactions;
+  the Datenschutz names the Feed.
 
 ## 5. Data Model (Postgres / Supabase)
 
@@ -477,6 +489,18 @@ Row-Level Security (all tables):
   `feed_may_react`), the emoji from `reaction_emojis()`. `reports` gains `post_id` and `excerpt`; `report_feed_item`;
   `admin_reports.from_post`, `admin_report.post`. `feed.new` is broadcast to each member who may read the new post.
   Posts and reactions go with the account; `export_my_data()` lists `feed_posts` and `feed_reactions`.
+- **Feed comments (F2)**: `feed_comments (id, post_id → feed_posts cascade, author_id → profiles set null, parent_id → self cascade,
+  reply_to_id, body 1–1000 or null for a tombstone, client_id, created_at, edited_at, deleted_at, hidden_at/by)`; one reply level
+  (trigger `feed_comments_one_level`); **no grant at all**: `add_comment` (idempotent, 100 per 24 h), `edit_comment`, `delete_comment`
+  (a tombstone when replies hang below; a tombstone whose last reply goes goes too), the Orga's `admin_hide_comment`,
+  `admin_unhide_comment`, `admin_delete_comment` (`admin_log` actions `comment_*`), the reads `feed_comments(post)` (SECURITY DEFINER over
+  the internal `feed_comments_readable`: the post's visibility plus the author's, blocks and bans) and `feed_comment_count`, which
+  `feed_post` carries as `comment_count`. `reports` gains `comment_id` and `item_kind`; `report_feed_item(post, comment, reason, note)`;
+  `admin_reports.from_comment`, `admin_report.comment`. `feed.comment` is broadcast to the post's author and the members who commented.
+  Her account's deletion removes her replies and leaves a comment with replies as a tombstone without author; `export_my_data()` lists
+  `feed_comments`. **Push**: `push_events` gains `post_id` and `comment_id` and six kinds (`feed_comment`, `feed_reply`, `feed_reaction`,
+  `feed_poll_ended`, `feed_pinned`, `feed_friend_post`), `notification_prefs` six columns, `push_wanted(recipient, actor, kind, post)` asks
+  the recipient's right to read the post.
 - **Realtime**: one private Broadcast channel per member, `member:<id>`, fed by triggers
   (`realtime.send`): `message.new` (the message row), `message.read` (conversation, reader, up to) and
   `message.reaction` (conversation, message, member, emoji or null) to both members of the conversation, `inbox.changed` (other member, new state) to each member whose

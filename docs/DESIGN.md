@@ -246,6 +246,11 @@ the chat's). A post the Orga hid is greyed for its author with a sentence. The p
 on Libellus' lit card: a mono eyebrow with the pin, the first line as a serif headline, the rest in Geist, `edge`
 instead of the faint hairline.
 
+Comments (F2) are not cards: one list under the post's card, a face (32; a reply 30, one level in) beside a name over its mono
+time, the text in Geist, „Antworten“ in `footnote` `inkFaint`, a leading „@Name“ in `accentInk`; a tombstone is `inkFaint` italic. The
+comment field is the chat's composer, not a new one: the same glass capsule floating where the tab bar floats, the round ink
+send button, and a glass pill above it in place of the chat's chips („Antwort an …“).
+
 ## 7. Profile and Friends
 
 **Profile — "Kacheln".** "Mein Profil" and the profile sheet draw the **same body** out of one

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { firstName } from '~/components/orga/format'
 import { feed as copy } from '~/copy/feed'
 import { shell } from '~/copy/shell'
 import { FEED_COMMENT_MAX, type FeedComment } from '~/data/feed'
@@ -95,7 +96,7 @@ const text = computed({
 })
 const note = computed(() => {
   if (store.commenter.editing) return copy.comments.bar.editing
-  if (store.commenter.replying) return copy.comments.bar.replyingTo(store.commenter.replying.name)
+  if (store.commenter.replying) return copy.comments.bar.replyingTo(firstName(store.commenter.replying.name) || store.commenter.replying.name)
   return null
 })
 const noteLabel = computed(() => (store.commenter.editing ? copy.comments.bar.cancelEdit : copy.comments.bar.cancelReply))
@@ -186,88 +187,90 @@ const frame = computed(() => (dockHeight.value ? { '--feed-dock': `${dockHeight.
       @touchmove.passive="onTouchMove"
       @wheel.passive="onWheel"
     >
-      <div class="safe-x mx-auto max-w-(--size-max-content) px-screen pt-lg page">
-        <UiTopBar :back-label="copy.detail.back" back-testid="feed.back" @back="back" />
+      <div class="safe-x mx-auto max-w-(--size-max-content) page">
+        <div class="px-screen pt-lg">
+          <UiTopBar :back-label="copy.detail.back" back-testid="feed.back" @back="back" />
 
-        <ShellGate kind="feed">
-          <header class="pt-bar pb-md">
-            <h1 class="text-large-title" data-testid="feed.detailTitle">{{ copy.detail.title }}</h1>
-          </header>
+          <ShellGate kind="feed">
+            <header class="pt-bar pb-md">
+              <h1 class="text-large-title" data-testid="feed.detailTitle">{{ copy.detail.title }}</h1>
+            </header>
 
-          <UiSkeleton v-if="!post && !gone" class="h-(--size-empty-art) rounded-lg" role="status" :aria-label="copy.loading" />
+            <UiSkeleton v-if="!post && !gone" class="h-(--size-empty-art) rounded-lg" role="status" :aria-label="copy.loading" />
 
-          <div v-else-if="gone" class="pt-lg" data-testid="feed.gone">
-            <UiEmptyState screen="feedGone" compact :title="copy.detail.gone.title" :text="copy.detail.gone.text">
-              <UiButton size="md" data-testid="feed.toFeed" @click="back">{{ copy.detail.gone.toFeed }}</UiButton>
-            </UiEmptyState>
-          </div>
+            <div v-else-if="gone" class="pt-lg" data-testid="feed.gone">
+              <UiEmptyState screen="feedGone" compact :title="copy.detail.gone.title" :text="copy.detail.gone.text">
+                <UiButton size="md" data-testid="feed.toFeed" @click="back">{{ copy.detail.gone.toFeed }}</UiButton>
+              </UiEmptyState>
+            </div>
 
-          <template v-else-if="post">
-            <ErrorBanner v-if="store.actionError" class="mb-md" data-testid="feed.actionError">{{ store.actionError }}</ErrorBanner>
-            <FeedPostCard
-              whole
-              :post="post"
-              :reacting="store.reactingId === post.id"
-              @member="openMember(post.authorId)"
-              @menu="store.openMenu(post)"
-              @bar="store.openBar(post.id)"
-              @close-bar="store.closeBar()"
-              @react="(emoji: ReactionEmoji) => store.react(post!, emoji)"
-              @reactors="store.openReactors(post)"
-            />
+            <template v-else-if="post">
+              <ErrorBanner v-if="store.actionError" class="mb-md" data-testid="feed.actionError">{{ store.actionError }}</ErrorBanner>
+              <FeedPostCard
+                whole
+                :post="post"
+                :reacting="store.reactingId === post.id"
+                @member="openMember(post.authorId)"
+                @menu="store.openMenu(post)"
+                @bar="store.openBar(post.id)"
+                @close-bar="store.closeBar()"
+                @react="(emoji: ReactionEmoji) => store.react(post!, emoji)"
+                @reactors="store.openReactors(post)"
+              />
 
-            <!-- Kommentare: one list, replies one level in -->
-            <section class="pt-lg" aria-labelledby="feed-comments" data-testid="feed.comments" :data-status="store.commentsStatus">
-              <h2 id="feed-comments" class="eyebrow pb-xs" data-testid="feed.commentsHeading">
-                {{ post.commentCount > 0 ? copy.comments.heading(post.commentCount) : copy.comments.headingNone }}
-              </h2>
+              <!-- Kommentare: one list, replies one level in -->
+              <section class="pt-lg" aria-labelledby="feed-comments" data-testid="feed.comments" :data-status="store.commentsStatus">
+                <h2 id="feed-comments" class="eyebrow pb-xs" data-testid="feed.commentsHeading">
+                  {{ post.commentCount > 0 ? copy.comments.heading(post.commentCount) : copy.comments.headingNone }}
+                </h2>
 
-              <div v-if="store.commentsStatus === 'loading'" class="flex flex-col gap-sm pt-sm" role="status" :aria-label="copy.comments.loading">
-                <UiSkeleton class="h-(--size-row) rounded-md" />
-                <UiSkeleton class="h-(--size-row) rounded-md" :wave="1" />
-              </div>
-              <div v-else-if="store.commentsStatus === 'error'" class="flex flex-col gap-sm pt-sm">
-                <ErrorBanner data-testid="feed.commentsError">{{ store.commentsError }}</ErrorBanner>
-                <UiButton tone="secondary" size="md" data-testid="feed.commentsRetry" @click="store.loadComments(id)">
-                  {{ copy.comments.retry }}
-                </UiButton>
-              </div>
-              <p v-else-if="store.comments.length === 0" class="py-md text-body text-ink-muted" data-testid="feed.commentsEmpty">
-                {{ copy.comments.empty }}
-              </p>
-              <ol v-else class="flex flex-col" data-testid="feed.commentList">
-                <template v-for="c in store.comments" :key="c.id">
-                  <FeedCommentItem
-                    :comment="c"
-                    @member="c.authorId && openMember(c.authorId)"
-                    @reply="store.startReply(c)"
-                    @menu="store.openCommentMenu(c)"
-                  />
-                  <FeedCommentItem
-                    v-for="r in replies(c)"
-                    :key="r.id"
-                    reply
-                    :comment="r"
-                    @member="r.authorId && openMember(r.authorId)"
-                    @reply="store.startReply(r)"
-                    @menu="store.openCommentMenu(r)"
-                  />
-                  <li v-if="more(c) > 0" class="ml-xl" data-testid="feed.moreRepliesRow">
-                    <button
-                      type="button"
-                      class="flex h-(--size-touch) items-center gap-sm text-footnote font-medium text-ink-faint"
-                      data-testid="feed.moreReplies"
-                      @click="expand(c.id)"
-                    >
-                      <span class="h-(--stroke-hairline) w-lg bg-ink-ghost" aria-hidden="true" />
-                      {{ copy.comments.moreReplies(more(c)) }}
-                    </button>
-                  </li>
-                </template>
-              </ol>
-            </section>
-          </template>
-        </ShellGate>
+                <div v-if="store.commentsStatus === 'loading'" class="flex flex-col gap-sm pt-sm" role="status" :aria-label="copy.comments.loading">
+                  <UiSkeleton class="h-(--size-row) rounded-md" />
+                  <UiSkeleton class="h-(--size-row) rounded-md" :wave="1" />
+                </div>
+                <div v-else-if="store.commentsStatus === 'error'" class="flex flex-col gap-sm pt-sm">
+                  <ErrorBanner data-testid="feed.commentsError">{{ store.commentsError }}</ErrorBanner>
+                  <UiButton tone="secondary" size="md" data-testid="feed.commentsRetry" @click="store.loadComments(id)">
+                    {{ copy.comments.retry }}
+                  </UiButton>
+                </div>
+                <p v-else-if="store.comments.length === 0" class="py-md text-body text-ink-muted" data-testid="feed.commentsEmpty">
+                  {{ copy.comments.empty }}
+                </p>
+                <ol v-else class="flex flex-col" data-testid="feed.commentList">
+                  <template v-for="c in store.comments" :key="c.id">
+                    <FeedCommentItem
+                      :comment="c"
+                      @member="c.authorId && openMember(c.authorId)"
+                      @reply="store.startReply(c)"
+                      @menu="store.openCommentMenu(c)"
+                    />
+                    <FeedCommentItem
+                      v-for="r in replies(c)"
+                      :key="r.id"
+                      reply
+                      :comment="r"
+                      @member="r.authorId && openMember(r.authorId)"
+                      @reply="store.startReply(r)"
+                      @menu="store.openCommentMenu(r)"
+                    />
+                    <li v-if="more(c) > 0" class="ml-xl" data-testid="feed.moreRepliesRow">
+                      <button
+                        type="button"
+                        class="flex h-(--size-touch) items-center gap-sm text-footnote font-medium text-ink-faint"
+                        data-testid="feed.moreReplies"
+                        @click="expand(c.id)"
+                      >
+                        <span class="h-(--stroke-hairline) w-lg bg-ink-ghost" aria-hidden="true" />
+                        {{ copy.comments.moreReplies(more(c)) }}
+                      </button>
+                    </li>
+                  </template>
+                </ol>
+              </section>
+            </template>
+          </ShellGate>
+        </div>
       </div>
     </div>
 

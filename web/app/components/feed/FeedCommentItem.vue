@@ -66,7 +66,7 @@ const hiddenForOthers = computed(() => props.comment.hidden && !props.comment.mi
           <button
             v-else
             type="button"
-            class="-mb-sm -ml-xs mt-xs inline-flex h-(--size-touch) items-center self-start px-xs text-footnote font-medium text-ink-faint"
+            class="relative mt-xs inline-flex items-center self-start py-xs text-footnote font-medium text-ink-faint after:absolute after:-inset-x-sm after:-inset-y-ms after:content-['']"
             :aria-label="copy.comments.replyLabel(comment.authorName)"
             data-testid="feed.commentReply"
             @click="emit('reply')"

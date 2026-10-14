@@ -35,7 +35,7 @@ const summary = computed(() => copy.card.reactionsLabel(top.value.map((e) => `${
       type="button"
       class="figures ml-auto inline-flex h-(--size-button-sm) items-center gap-xs rounded-pill px-ms text-caption text-ink-faint"
       :aria-label="copy.card.comments(post.commentCount)"
-      data-testid="feed.comments"
+      data-testid="feed.commentsButton"
       @click="emit('comments')"
     >
       <UiIcon name="chat" :size="18" />

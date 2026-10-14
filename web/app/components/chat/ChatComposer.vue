@@ -362,6 +362,8 @@ defineExpose({ focus: () => field.value?.focus(), blur })
 /* The ✕ of the comment bar's note: a finger's 44 around the small mark. */
 .note-close {
   position: relative;
+  /* Over the pill's own ::after (its finger-sized hit area), or that would take the tap. */
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
