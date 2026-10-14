@@ -15,15 +15,13 @@ import { useMapStore } from '~/stores/map'
 
 /**
  * Whom the "⋯" menu is about, and where it was opened (a chat attaches its conversation to a report; a Feed post
- * its `postId` (a comment its `commentId`): then the report is about that post or comment, whose author is `memberId`).
+ * its `postId`: then the report is about that post, whose author is `memberId`).
  */
 export type SafetyTarget = {
   memberId: string
   name: string
   conversationId: string | null
   postId?: string | null
-  /** A Feed comment: then the report is about that comment, whose author is `memberId`. */
-  commentId?: string | null
 }
 
 /**
@@ -128,9 +126,7 @@ export const useSafetyStore = defineStore('safety', () => {
     busy.value = true
     error.value = null
     const client = useBackend()
-    const result = t.commentId && client
-      ? await createFeed(client).reportComment(t.commentId, { reason: reason.value, note: note.value.trim() || null })
-      : t.postId && client
+    const result = t.postId && client
       ? await createFeed(client).report(t.postId, { reason: reason.value, note: note.value.trim() || null })
       : await data.report(t.memberId, {
           reason: reason.value,

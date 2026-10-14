@@ -83,8 +83,6 @@ const pool = { a: 'var(--color-announce-pool-a)', b: 'var(--color-announce-pool-
       class="relative mt-sm"
       :post="post"
       :reacting="reacting"
-      comments
-      @comments="emit('open')"
       @react="(emoji) => emit('react', emoji)"
       @bar="emit('bar')"
       @close-bar="emit('closeBar')"

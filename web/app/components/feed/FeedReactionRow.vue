@@ -4,9 +4,8 @@ import { reactionTotal, topReactions, type FeedPost } from '~/data/feed'
 import { REACTIONS, type ReactionEmoji } from '~/data/reactions'
 
 // The reactions of a post (chip with who chose what, heart that opens the capsule), under a card or the pinned one.
-// `comments`: the count of comments, which opens the post (not on the post's own page: its comments are right below).
-const props = withDefaults(defineProps<{ post: FeedPost; reacting: boolean; comments?: boolean }>(), { comments: false })
-const emit = defineEmits<{ react: [emoji: ReactionEmoji]; bar: []; closeBar: []; reactors: []; comments: [] }>()
+const props = defineProps<{ post: FeedPost; reacting: boolean }>()
+const emit = defineEmits<{ react: [emoji: ReactionEmoji]; bar: []; closeBar: []; reactors: [] }>()
 
 const total = computed(() => reactionTotal(props.post))
 const top = computed(() => topReactions(props.post, REACTIONS))
@@ -30,19 +29,7 @@ const summary = computed(() => copy.card.reactionsLabel(top.value.map((e) => `${
       <span data-testid="feed.reactionCount">{{ total }}</span>
     </button>
 
-    <button
-      v-if="comments"
-      type="button"
-      class="figures ml-auto inline-flex h-(--size-button-sm) items-center gap-xs rounded-pill px-ms text-caption text-ink-faint"
-      :aria-label="copy.card.comments(post.commentCount)"
-      data-testid="feed.commentsButton"
-      @click="emit('comments')"
-    >
-      <UiIcon name="chat" :size="18" />
-      <span v-if="post.commentCount > 0" data-testid="feed.commentCount">{{ post.commentCount }}</span>
-    </button>
-
-    <div class="relative" :class="comments ? '' : 'ml-auto'" data-reaction-zone>
+    <div class="relative ml-auto" data-reaction-zone>
       <Transition name="feed-react">
         <ReactionBar
           v-if="reacting"

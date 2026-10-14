@@ -1,8 +1,8 @@
 import type { FeedVisibility } from '~/data/feed'
 
 /**
- * The sentences of the Feed (docs/plans/feed.md, waves F1 and F2): the tab, the list, the cards, the composer, the
- * menus and the comments. German, "du" (docs/DESIGN.md §9). The sentences the database refuses with come from `app/data/feed.ts`
+ * The sentences of the Feed (docs/plans/feed.md, wave F1): the tab, the list, the cards, the composer and the
+ * menus. German, "du" (docs/DESIGN.md §9). The sentences the database refuses with come from `app/data/feed.ts`
  * (`translateFeedError`), not from here. Never the word „Match“.
  */
 
@@ -45,8 +45,6 @@ export const feed = {
     /** The „⋯“ on a post. */
     menu: (name: string) => `Mehr zum Beitrag von ${name}`,
     react: 'Reagieren',
-    /** The comment count under a card (opens the post). */
-    comments: (n: number) => (n === 0 ? 'Kommentieren' : n === 1 ? '1 Kommentar, Beitrag öffnen' : `${n} Kommentare, Beitrag öffnen`),
     reactions: 'Wer hat reagiert?',
     reactionsLabel: (parts: string) => `Reaktionen: ${parts}`,
     open: (name: string) => `Beitrag von ${name} öffnen`,
@@ -128,72 +126,8 @@ export const feed = {
     loadFailed: 'Die Reaktionen konnten nicht geladen werden.',
   },
 
-  /** The report sheet's title for a post or a comment (the member's name stays out of it: it is about the item). */
-  report: { title: 'Beitrag melden', commentTitle: 'Kommentar melden' },
-
-  /** The comments under a post (wave F2): the list and the bar, which is the chat's composer. */
-  comments: {
-    heading: (n: number) => (n === 1 ? '1 Kommentar' : `${n} Kommentare`),
-    headingNone: 'Kommentare',
-    empty: 'Noch keine Kommentare. Schreib den ersten.',
-    loading: 'Kommentare werden geladen',
-    loadFailed: 'Die Kommentare konnten nicht geladen werden.',
-    retry: 'Erneut laden',
-    reply: 'Antworten',
-    replyLabel: (name: string) => `Auf den Kommentar von ${name} antworten`,
-    moreReplies: (n: number) => (n === 1 ? '1 weitere Antwort' : `${n} weitere Antworten`),
-    edited: 'bearbeitet',
-    /** A tombstone: the comment has replies, so the line stays. */
-    deleted: 'Kommentar gelöscht',
-    hiddenByOrga: 'Von der Orga ausgeblendet',
-    hiddenMine: 'Von der Orga ausgeblendet. Nur du siehst diesen Kommentar noch, du kannst ihn löschen.',
-    menu: (name: string) => `Mehr zum Kommentar von ${name}`,
-    face: (name: string) => `${name}, Profil öffnen`,
-    /** The bar at the foot is the chat's composer. */
-    bar: {
-      label: 'Dein Kommentar',
-      placeholder: 'Kommentieren …',
-      replyPlaceholder: 'Antworten …',
-      replyingTo: (name: string) => `Antwort an ${name}`,
-      cancelReply: 'Antwort abbrechen',
-      editing: 'Kommentar bearbeiten',
-      cancelEdit: 'Bearbeiten abbrechen',
-      /** The post is hidden by the Orga: nothing new under it. */
-      closed: 'Unter diesem Beitrag kannst du nicht mehr kommentieren.',
-    },
-    failed: 'Dein Kommentar ist nicht angekommen. Bitte versuch es noch einmal.',
-    deleteFailed: 'Der Kommentar konnte nicht gelöscht werden. Bitte versuch es noch einmal.',
-  },
-
-  /** The comment's „⋯“ menu. */
-  commentMenu: {
-    title: (name: string) => `Kommentar von ${name}`,
-    edit: 'Bearbeiten',
-    delete: 'Löschen',
-    report: 'Kommentar melden',
-    block: (name: string) => `${name} blockieren`,
-    orga: 'Orga',
-    hide: 'Ausblenden',
-    unhide: 'Wieder einblenden',
-    orgaDelete: 'Löschen',
-    hideNote: (name: string) =>
-      `Ausgeblendet sieht ihn nur noch ${name}, mit dem Hinweis, dass die Orga ihn ausgeblendet hat. Alles steht im Protokoll.`,
-  },
-
-  commentDeleteAsk: {
-    title: 'Kommentar löschen?',
-    text: 'Er verschwindet. Antworten darunter bleiben stehen, mit „Kommentar gelöscht“ an seiner Stelle.',
-    orgaText: (name: string) =>
-      `Der Kommentar von ${name} verschwindet. Antworten darunter bleiben stehen. Das steht im Protokoll.`,
-    confirm: 'Löschen',
-  },
-
-  commentHideAsk: {
-    title: 'Kommentar ausblenden?',
-    text: (name: string) =>
-      `Nur ${name} sieht ihn dann noch, mit dem Hinweis, dass die Orga ihn ausgeblendet hat. Das steht im Protokoll.`,
-    confirm: 'Ausblenden',
-  },
+  /** The report sheet's title for a post (the member's name stays out of it: it is about the post). */
+  report: { title: 'Beitrag melden' },
 
   /** `/feed/<id>`. */
   detail: {
@@ -220,14 +154,6 @@ export const feed = {
     unhide: 'Beitrag wieder einblenden',
     delete: 'Beitrag löschen',
     actions: 'Beitrag',
-    /** A report about a comment. */
-    comment: 'Kommentar',
-    fromComment: 'Kommentar gemeldet',
-    privacyComment: 'Die Orga sieht nur diesen Kommentar, den Grund und die Notiz.',
-    commentTextGone: 'Der Kommentar wurde gelöscht. Hier steht, was gemeldet wurde.',
-    hideComment: 'Kommentar ausblenden',
-    unhideComment: 'Kommentar wieder einblenden',
-    deleteComment: 'Kommentar löschen',
   },
 } as const
 
