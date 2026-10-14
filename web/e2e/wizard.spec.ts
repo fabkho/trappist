@@ -261,7 +261,7 @@ test('a new member walks the steps, offline for some, skips two, finishes from M
   // what the viewer enlarges when she taps it.
   await expect(page.getByTestId('wizardDone.card').locator('img')).toHaveAttribute(
     'src',
-    /avatar-256\.jpg\?v=/,
+    /\/avatar-\d+-256\.jpg$/,
   )
 
   // The database agrees: complete, the photo a JPEG, every answer where it belongs.
@@ -274,7 +274,7 @@ test('a new member walks the steps, offline for some, skips two, finishes from M
     genre_other: 'Graphic Novels',
     bio: null,
     wizard_step: 'more',
-    avatar_path: `${row.id}/avatar.jpg`,
+    avatar_path: expect.stringMatching(new RegExp(`^${row.id}/avatar-\\d+\\.jpg$`)),
   })
   expect(row.completed_at).not.toBeNull()
   expect(await booksOf(email, 'top')).toEqual(['Die Unendlichkeit in einer Stunde', 'Die Wand', 'Stoner'])
@@ -286,12 +286,12 @@ test('a new member walks the steps, offline for some, skips two, finishes from M
   ])
   // The picked entries' posters were handed to our server to keep; the typed title has none.
   expect(screens.kept).toEqual([FLEABAG.poster, ARCANE.poster])
-  const photo = await avatarObject(row.id)
+  const photo = await avatarObject(row.avatar_path)
   expect(photo?.mimetype).toBe('image/jpeg')
   expect(photo!.size).toBeGreaterThan(0)
   expect(photo!.size).toBeLessThan(2 * 1024 * 1024)
   // …and the face the lists draw next to it, made on the phone (no server can resize on the free plan).
-  const face = await avatarFaceObject(row.id)
+  const face = await avatarFaceObject(row.avatar_path)
   expect(face?.mimetype).toBe('image/jpeg')
   expect(face!.size).toBeGreaterThan(0)
   expect(face!.size).toBeLessThan(photo!.size)

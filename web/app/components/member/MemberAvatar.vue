@@ -47,9 +47,11 @@ const face = computed(() => faceToDraw(props.photo))
  * The face was refused (a photo from before faces, whose owner has not opened the app since): the stored photo is
  * drawn instead (UiAvatar does that), and the session remembers it, so the next avatar of hers to mount goes
  * straight to the photo — one failed request per face per session instead of one per mount. (`face` is not
- * recomputed here: the avatar on screen keeps what it shows.)
+ * recomputed here: the avatar on screen keeps what it shows.) Not while the device is offline: the face failed
+ * for lack of a network, not for lack of a face, and must be asked for again.
  */
 function onFallback() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return
   rememberMissingFace(face.value)
 }
 </script>

@@ -92,12 +92,12 @@ export async function booksOf(email: string, kind: 'top' | 'hate'): Promise<stri
 }
 
 export async function avatarObject(
-  userId: string,
+  path: string,
 ): Promise<{ mimetype: string; size: number } | null> {
   const [row] = await sql<{ mimetype: string; size: string }>(
     `select metadata->>'mimetype' as mimetype, metadata->>'size' as size
        from storage.objects where bucket_id = 'avatars' and name = $1`,
-    [`${userId}/avatar.jpg`],
+    [path],
   )
   return row ? { mimetype: row.mimetype, size: Number(row.size) } : null
 }
@@ -107,12 +107,12 @@ export async function avatarObject(
  * (canvas), so no Vitest run can guard this path: the flow asserts it after the wizard uploaded a photo.
  */
 export async function avatarFaceObject(
-  userId: string,
+  path: string,
 ): Promise<{ mimetype: string; size: number } | null> {
   const [row] = await sql<{ mimetype: string; size: string }>(
     `select metadata->>'mimetype' as mimetype, metadata->>'size' as size
        from storage.objects where bucket_id = 'avatars' and name = $1`,
-    [`${userId}/avatar-256.jpg`],
+    [path.replace(/(\.[a-z]+)$/i, '-256$1')],
   )
   return row ? { mimetype: row.mimetype, size: Number(row.size) } : null
 }
