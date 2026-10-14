@@ -204,7 +204,7 @@ jobs:
   pnpm-cache:
     name: pnpm cache for pull requests
     if: github.event_name == 'push'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && github.event.repository.private && '["self-hosted","trappist-mac"]' || '"ubuntu-24.04"') }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7

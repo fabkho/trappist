@@ -62,7 +62,7 @@ jobs:
   release-please:
     name: release pull request and tag
     if: github.event_name == 'push' && github.repository == 'fabkho/trappist'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && github.event.repository.private && '["self-hosted","trappist-mac"]' || '"ubuntu-24.04"') }}
     timeout-minutes: 5
     # One at a time and never cancelled: a run cut off between creating the release
     # and handing it to `deploy` would leave a release that nothing deployed.
@@ -195,7 +195,7 @@ jobs:
         github.event_name == 'workflow_dispatch' ||
         (github.event_name == 'push' && needs.release-please.outputs.release_created == 'true')
       ) }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && github.event.repository.private && '["self-hosted","trappist-mac"]' || '"ubuntu-24.04"') }}
     timeout-minutes: 20
     # The environment's secrets are readable by this job only (README "Releases",
     # "Releases": what to set up). Its deployment branch rule should allow `main` only.
@@ -376,7 +376,7 @@ jobs:
           code=0
           supabase config diff --workdir deploy --project-ref "$PROJECT_REF" --exit-code \
             > "$RUNNER_TEMP/config-diff.raw" 2>&1 || code=$?
-          sed -E 's/((pass|password|secret|key|token)[A-Za-z_]* *[=:] *).*/\1(hidden)/I' \
+          sed -E 's/(([Pp][Aa][Ss][Ss]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Kk][Ee][Yy]|[Tt][Oo][Kk][Ee][Nn])[A-Za-z_]* *[=:] *).*/\1(hidden)/' \
             "$RUNNER_TEMP/config-diff.raw" > "$RUNNER_TEMP/config-diff.txt"
           cat "$RUNNER_TEMP/config-diff.txt"
           case "$code" in
