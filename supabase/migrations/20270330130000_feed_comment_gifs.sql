@@ -11,7 +11,7 @@
 --   admin_report           the reported comment's GIF; export_my_data her comments' GIF addresses
 --
 -- Rebuilt from their latest definitions: add_comment, edit_comment, feed_comment_remove, feed_comment_json
--- (20270326120000_feed_comments_push.sql), admin_report and export_my_data (20270328120000_feed_photos.sql).
+-- (20270326120000_feed_comments_push.sql), admin_report and export_my_data (20270330120000_feed_photos.sql).
 
 alter table public.feed_comments
   add column media_url    text,
@@ -276,7 +276,7 @@ revoke all on function public.feed_comment_remove(uuid, boolean) from public, an
 
 -- ------------------------------------------------------------ the Orga's report
 
--- As in 20270328120000_feed_photos.sql, plus the GIF of the reported comment.
+-- As in 20270330120000_feed_photos.sql, plus the GIF of the reported comment.
 create or replace function public.admin_report(p_id uuid)
 returns jsonb
 language plpgsql
@@ -363,7 +363,7 @@ grant execute on function public.admin_report(uuid) to authenticated;
 
 -- ------------------------------------------------------------------ the export
 
--- As in 20270328120000_feed_photos.sql, plus the address of the GIF in her comments.
+-- As in 20270330120000_feed_photos.sql, plus the address of the GIF in her comments.
 create or replace function public.export_my_data()
 returns jsonb
 language plpgsql
