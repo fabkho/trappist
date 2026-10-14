@@ -227,7 +227,7 @@ Expected: flows 9 → 5 billed minutes, red gates 35 % → near 0, about 1,600�
 fits the 2,000 of Free (3,000 of Pro). If a month private still tops the allowance, flip the repository variable for
 the heavy jobs and pay nothing.
 
-## 7. Setup steps (for the coordinator, after the owner approves; nothing here is done)
+## 7. Setup steps (superseded by §9: the owner chose the diet and the Mac, both done)
 
 ### A. Apply the diet (after the owner says which removals)
 
@@ -268,8 +268,28 @@ the heavy jobs and pay nothing.
    (an Actions run: needs the owner's go-ahead; it uses no hosted minutes). Back: `gh variable delete CI_RUNNER`.
 7. Watch the first week: disk (`docker system df`, Playwright cache), a laptop closed during a release (job queues up to 24 h, then fails).
 
-## 8. Open questions for the owner
+## 8. Open questions for the owner (answered: all of the diet, Mac first with GitHub as fallback, repo private)
 
 1. Which removals/merges in §2 may I apply (all, or by class: delete / replace / merge)?
 2. Which option: (a) alone, (a)+(b) switch, or (c)?
 3. Does the repo go private soon? If it stays public, none of this is urgent and (b) must not be used.
+
+## 9. Phase 2 (2026-10-14): what was done
+
+- **E2E diet applied in full**: 66 → 17 WebKit flows (+1 local-only Chromium voice recording), 437 s → 184 s of test
+  time, 155 s → about 50 s wall on a laptop. The removed tests, their replacements and reasons are in the pull request.
+- **The repository is private.** Checked first: no GitHub Pages, no badges or raw URLs in the app and docs, no
+  Dependabot, no forks, no webhooks; the `production` deploy key and secrets work unchanged; Cloudflare Pages
+  (GitHub integration) kept building (its check is green on the pull requests after the switch); release-please unchanged.
+- **Runner `trappist-mac`** (`~/actions-runner-trappist`, launchd agent, labels `self-hosted, macOS, ARM64, trappist-mac`),
+  Docker is OrbStack. Each job's Supabase project is `trappist-ci` on ports 583xx, so the dev stacks are never touched.
+  A check run takes 2 m 48 s on the Mac against about 3 min hosted; both are proven (`CI` run 38534250005, and
+  38534882878 with the flows).
+- **Choice of runner**: `runner.yml` reads a heartbeat the Mac writes every minute (no admin token in the repo; why:
+  `docs/CI.md`, "Runners"); `CI_RUNNER` = `auto` | `github` | `self-hosted` overrides.
+- **State on 2026-10-14**: `CI_RUNNER=self-hosted` because GitHub refuses hosted jobs ("recent account payments have
+  failed or your spending limit needs to be increased"). With that value every job, including `release-please` and
+  `deploy`, runs on the Mac. The `auto` picker and the hosted fallback are written and linted but **not proven**: they need
+  one hosted minute. After the billing is fixed: stop the runner (`./svc.sh stop`), set `CI_RUNNER=auto`, start a short
+  workflow (`gh workflow run tokens.yml`), expect `ubuntu-24.04` after 3 minutes without a heartbeat, then start it again.
+  One runner serves one job at a time: a release's `flows` waits behind a pull request's `check`.
