@@ -4,10 +4,6 @@ import { connectMembers } from '../tests/support/conversation'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
 import { sql } from '../tests/support/stack'
 import { signInWithSession } from './support/session'
-import { FEED_ENABLED } from '../app/data/flags'
-
-// The Feed is switched off until its full release (data/flags.ts).
-test.skip(!FEED_ENABLED, 'Feed switched off')
 
 /**
  * The Feed, wave F1 (docs/plans/feed.md; later waves add a step each): Anna writes a post for „Nur Freunde“ and one for

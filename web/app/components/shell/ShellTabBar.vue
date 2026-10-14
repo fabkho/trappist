@@ -5,7 +5,6 @@ import { inbox as inboxCopy } from '~/copy/inbox'
 import { orga as orgaCopy } from '~/copy/orga'
 import { shell } from '~/copy/shell'
 import { useFeedStore } from '~/stores/feed'
-import { FEED_ENABLED } from '~/data/flags'
 import { useInboxStore } from '~/stores/inbox'
 import { useOrgaStore } from '~/stores/orga'
 import { useRealtimeStore } from '~/stores/realtime'
@@ -93,11 +92,11 @@ const showFeedDot = computed(() => !locked.value && feed.announcementUnseen)
 watch(
   [memberId, locked, () => route.path] as const,
   ([id, isLocked, path]) => {
-    if (FEED_ENABLED && id && !isLocked && path !== '/feed') void feed.refreshPinned(id)
+    if (id && !isLocked && path !== '/feed') void feed.refreshPinned(id)
   },
   { immediate: true },
 )
-onBeforeUnmount(realtime.on('resync', () => memberId.value && !locked.value && FEED_ENABLED && void feed.refreshPinned(memberId.value)))
+onBeforeUnmount(realtime.on('resync', () => memberId.value && !locked.value && void feed.refreshPinned(memberId.value)))
 
 // The last tab, Orga (spec 4.6, #23): only for admins (`my_role()`, read with the
 // profile by the route middleware), never behind the profile gate — an admin
@@ -134,7 +133,7 @@ const tabs = computed<UiTab[]>(() => {
   return [
     gated('karte', '/karte', shell.tabs.karte, 'map', false),
     gated('inbox', '/friends', shell.tabs.inbox, 'people', showDot.value),
-    ...(FEED_ENABLED ? [gated('feed', '/feed', shell.tabs.feed, 'feed', showFeedDot.value, feedCopy.tabNews)] : []),
+    gated('feed', '/feed', shell.tabs.feed, 'feed', showFeedDot.value, feedCopy.tabNews),
     { key: 'profil', to: '/profil', icon: 'person', label: shell.tabs.profil, testid: 'tabs.profil' },
     ...(orgaStore.isAdmin
       ? [
