@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.0](https://github.com/fabkho/trappist/compare/v1.26.0...v1.27.0) (2026-10-14)
+
+
+### Features
+
+* **weekends:** a weekend may carry a title of its own instead of a Volume number ([#276](https://github.com/fabkho/trappist/issues/276)) ([f18b8f4](https://github.com/fabkho/trappist/commit/f18b8f4be112524b11737e7e496e4f208dfc00f1))
+
 ## [1.26.0](https://github.com/fabkho/trappist/compare/v1.25.1...v1.26.0) (2026-10-14)
 
 
