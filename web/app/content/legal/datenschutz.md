@@ -82,7 +82,7 @@ Die Push-Adresse bleibt gespeichert, bis du die Benachrichtigungen auf diesem Ge
 
 ## Kein Tracking
 
-Die App benutzt keine Analyse-Werkzeuge, keine Werbe-Cookies und kein Tracking. Auf deinem Gerät speichert sie nur, was sie zum Funktionieren braucht: deine Anmeldung, angefangene Profilangaben, Nachrichten, die noch nicht gesendet sind, und ob du Push-Benachrichtigungen auf diesem Gerät eingeschaltet hast.
+Die App benutzt keine Analyse-Werkzeuge, keine Werbe-Cookies und kein Tracking. Auf deinem Gerät speichert sie nur, was sie zum Funktionieren braucht: deine Anmeldung, angefangene Profilangaben, Nachrichten, die noch nicht gesendet sind, und ob du Push-Benachrichtigungen auf diesem Gerät eingeschaltet hast. Dazu behält dein Gerät Fotos, die es schon geladen hat (Profilbilder, Titelbilder, Fotos aus Chats und dem Feed), bis zu sieben Tage lang selbst, damit es sie nicht bei jedem Blick erneut über deine Verbindung holen muss; sie liegen nur auf diesem Gerät und verschwinden mit dem Abmelden.
 
 ## Wie lange wir Daten speichern
 
