@@ -14,6 +14,7 @@ import {
   type Overview,
 } from '~/data/admin'
 import { createChat } from '~/data/chat'
+import { createFeed } from '~/data/feed'
 import { createInbox } from '~/data/inbox'
 import type { Loaded } from '~/data/result'
 import { useProfileStore } from '~/stores/profile'
@@ -423,6 +424,7 @@ export const useOrgaStore = defineStore('orga', () => {
       report.value = null
       resolveError.value = null
       writeError.value = null
+      postError.value = null
     }
     reportStatus.value = report.value ? 'ready' : 'loading'
     const result = await admin.report(id)
@@ -457,6 +459,30 @@ export const useOrgaStore = defineStore('orga', () => {
     await Promise.all([loadReport(current.id), refreshDot()])
     return true
   }
+
+  // The post a report is about: hidden, shown again or deleted from the report (Feed, wave F1). All logged.
+  const postBusy = ref(false)
+  const postError = ref<string | null>(null)
+
+  async function actOnPost(act: (feed: ReturnType<typeof createFeed>, id: string) => Promise<{ error: string | null }>): Promise<boolean> {
+    const current = report.value
+    const client = useBackend()
+    const postId = current?.post?.id
+    if (!current || !client || !postId || postBusy.value) return false
+    postBusy.value = true
+    postError.value = null
+    const { error } = await act(createFeed(client), postId)
+    postBusy.value = false
+    if (error) {
+      postError.value = error
+      return false
+    }
+    await loadReport(current.id)
+    return true
+  }
+  const hideReportedPost = () => actOnPost((feed, id) => feed.hide(id))
+  const unhideReportedPost = () => actOnPost((feed, id) => feed.unhide(id))
+  const deleteReportedPost = () => actOnPost((feed, id) => feed.adminDelete(id))
 
   // ------------------------------------------------------------ Protokoll
 
@@ -527,6 +553,8 @@ export const useOrgaStore = defineStore('orga', () => {
     reportsStatus.value = 'idle'
     report.value = null
     reportStatus.value = 'idle'
+    postBusy.value = false
+    postError.value = null
     log.value = []
     logStatus.value = 'idle'
     logHasMore.value = false
@@ -589,6 +617,11 @@ export const useOrgaStore = defineStore('orga', () => {
     resolveBusy,
     loadReport,
     resolveReport,
+    postBusy,
+    postError,
+    hideReportedPost,
+    unhideReportedPost,
+    deleteReportedPost,
     log,
     logStatus,
     logError,

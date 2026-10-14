@@ -68,7 +68,9 @@ describe('the legal documents', () => {
       // The author search behind Auto-Buy-Autor:innen: Open Library again, only the typed words, from our server.
       'Autorensuche', 'in das Namensfeld tippst',
       // The Orga sees who is connected with whom (accepted ones only), never requests or messages.
-      'wer mit wem verbunden ist', 'Offene und abgelehnte Anfragen']) {
+      'wer mit wem verbunden ist', 'Offene und abgelehnte Anfragen',
+      // The Feed: what is stored, who sees an „Alle“ and a „Nur Freunde“ post, what the Orga sees and can do.
+      'Beiträge im Feed', 'Ein Beitrag für „Nur Freunde“', 'nie öffentlich im Netz', 'Sie kann Beiträge anpinnen, ausblenden und löschen']) {
       expect(text).toContain(name)
     }
   })

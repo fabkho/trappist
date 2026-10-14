@@ -161,8 +161,8 @@ Flow: `web/tests/support/stack.ts` (the code out of Mailpit), `web/e2e/auth.spec
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Tab bar and the profile gate  (web: `app/layouts/tabs.vue`, `components/shell/ShellTabBar.vue` on the layer's `UiTabBar`, `middleware/auth.global.ts`)
-Purpose: the frame of the signed-in app (Karte · Friends · Profil, · Orga for admins) and the rule that keeps Karte
-and Friends closed until the profile is complete (spec 4.1 U5, #5). The wizard (`/profil/assistent/**`) is not inside
+Purpose: the frame of the signed-in app (Karte · Friends · Feed · Profil, · Orga for admins) and the rule that keeps Karte,
+Friends and Feed closed until the profile is complete (spec 4.1 U5, #5). The wizard (`/profil/assistent/**`) is not inside
 the frame. Layout C: Libellus' tabs layout, no avatar in a header (Profil is a tab).
 States: tabs open · Karte and Friends locked (profile loaded and not complete)
 Frame: one column of `maxContent` on `surface` (hairlines left and right on a wide screen). Every tab page gets the
@@ -941,6 +941,53 @@ IDs: `chat.phoneSheet` (the panel; `data-step` on its content), `chat.phoneSheet
 Flow: `web/e2e/chat.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
+### Feed  (web: `app/pages/feed/index.vue`, `[id].vue`, `components/feed/*`, `components/ReactionBar.vue`, `stores/feed.ts`, `copy/feed.ts`, `data/feed.ts`; wave F1, docs/plans/feed.md)
+Purpose: the members' tab: text posts, newest first, for „Alle“ or „Nur Freunde“; reactions; the Orga's pinned announcement.
+Frame (layout C): the head as Friends and the Orga carry theirs (date in mono over the large title „Feed“, `feed.date`,
+`feed.title`), the round ink pencil `feed.compose` (40, `shadow-button`) at its end; `UiSegmented` „Alle“ · „Nur Freunde“
+(`feed.filter`, `feed.filter.all|friends`); under it the pinned card and the post cards in `UiListMotion`.
+States: loading (three card-high skeletons, `feed.skeleton`) · error (banner `feed.error` + „Erneut laden“ `feed.retry`) ·
+empty (lamp, „Noch nichts im Feed“ / „Noch nichts von deinen Friends“, „Ersten Beitrag schreiben“ `feed.emptyCompose`;
+`feed.emptyState`) · list · locked (profile unfinished: the lamp, „Der Feed ist noch zu“, `locked.feed`) · end („Das war
+alles.“ `feed.end`) · a page that fails („Nochmal versuchen“ `feed.moreRetry`).
+Card (`feed.post`, `data-post-id`, `data-visibility`, `data-hidden`): her face (`feed.face` → the member sheet), name in the
+serif italic (`feed.author`), mono line `feed.meta`: „vor 3 Std“ (gerade eben · vor n Min · vor n Std · gestern · vor n Tagen ·
+then „12.03.“) · globe/people + „Alle“/„Nur Freunde“ (`feed.visibility`) · „bearbeitet“ (`feed.edited`); the „⋯“ `feed.menu`;
+the text in the serif (`feed.body`, ten lines in the list, whole on the post's page; the body is a button → `/feed/<id>`,
+`feed.open`); reactions chip (`feed.reactions`, the top three emoji and `feed.reactionCount`, hers in `accentSoft` → the sheet
+„Reaktionen“, `feed.reactorsSheet`, `feed.reactors`, `feed.reactor`); the heart `feed.react` (or her emoji, `feed.mine`) opens the
+capsule (`ReactionBar testid="feed"`: `feed.reactionBar`, `feed.reactionPick` with `data-emoji`; one at a time; closes on pick,
+Escape or a tap outside). A hidden post (Orga) for its author: greyed, „Von der Orga ausgeblendet. Nur du siehst diesen Beitrag
+noch, du kannst ihn löschen.“ (`feed.hiddenNote`), no reactions.
+Reaction: optimistic, a refusal rolls it back with „Deine Reaktion ist nicht angekommen. Bitte versuch es noch einmal.“
+(`feed.actionError`). The same emoji again takes it back.
+Pinned (`feed.pinned`): Libellus' lit card (`UiAmbient` with `announcePoolA/B`, `--opacity-announce`), mono eyebrow „Angepinnt ·
+Ankündigung“, the first line as a serif headline (`feed.headline`; a short text without a break is all headline, a long one has none),
+the rest in Geist (six lines), the author and time, the reactions; above the list in both views, not part of the pages.
+Pill: another member's new post (`feed.new` live) raises „Neue Beiträge“ (`feed.new`), a tap reads page 1 and scrolls to the top.
+Composer (`UiSheet`, `feed.composer`, `.cancel`, `.action` „Teilen“): the layer's text area `feed.composerText` in the serif, counter
+`feed.composerCount` (n / 2000), „Wer sieht das?“ with two pills `feed.visibility.all|friends` and the sentence what it means (`feed.composerWhy`:
+„Alle Mitglieder aus allen Volumes. Nie öffentlich im Netz.“ / „Nur die Mitglieder, mit denen du verbunden bist.“); the default is her last
+choice on this device, the first time „Alle“; „Teilen“ is off while the text is empty; her text survives Cancel (until the app restarts).
+Refusals in `feed.composerError` (German, `translateFeedError`). Hers is on top at once. Edit (`feed.edit`): the same sheet „Beitrag
+bearbeiten“ with her text, no visibility, „Speichern“; the card then reads „bearbeitet“.
+Menu (`UiSheet`, `feed.menuSheet`, title „Beitrag von <Vorname>“): her own: Bearbeiten (`feed.edit`), Löschen (`feed.delete`);
+anybody's: „Beitrag melden“ (`feed.report` → the report sheet, title „Beitrag melden“, the chat's reasons, note, thanks and the offer
+to block) and „<Vorname> blockieren“ (`feed.block` → the block question; her posts leave the list at once); the Orga's group „Orga“:
+Anpinnen (`feed.pin`, „ersetzt die jetzige“) / Lösen, Ausblenden (`feed.hide` → `UiConfirm` `feed.hideConfirm`), Löschen on another's post
+(`feed.orgaDelete` → `feed.deleteConfirm`); pinning only for „Alle“ and not hidden. Delete: `UiConfirm` „Beitrag löschen?“ → optimistic.
+Post page (`/feed/<id>`, `feed.detail`, `data-status`): `UiTopBar` (`feed.back`), the large title „Beitrag“ (`feed.detailTitle`), the card whole;
+a post that is gone or not hers to read is one screen: „Diesen Beitrag gibt es nicht mehr“ (`feed.gone`, `feed.toFeed`). Comments come with F2
+(for every post kind, polls included).
+Tab: `tabs.feed` (icon `feed`); the dot `tabs.feedDot` only for a pinned post not seen on this device (`localStorage`, per member; seen once the
+Feed shows it, or when she pins it); read again on every tab change and after a live resync; label „Feed, neue Ankündigung“. Five tabs (admins):
+`tabCompact` 62 each.
+Realtime: `feed.new` (post, author, visibility) to each member who may read the post; the page also reads again when the app comes back.
+Not here yet: images, books, polls, comments, push, Einstellungen group (F2–F4).
+Flow: `web/e2e/feed.spec.ts` (friends-only reaches her friend and not Clara; edit „bearbeitet“; reaction; the Orga pins, the dot, the pinned card;
+Clara reports it). Rules: `supabase/tests/feed_test.sql`, `web/tests/feed*.test.ts`.
+- [x] Web  - [ ] iOS  - [ ] Android
+
 ### Blockieren und Melden  (web: `components/safety/*`, `stores/safety.ts`, `copy/safety.ts`, `data/safety.ts`; the "⋯" in `components/member/MemberSheet.vue` and the chat head in `app/pages/friends/[id].vue`)
 Purpose: block a member or report her to the organizer, from her profile sheet or from the chat with her (#19, #20,
 spec 4.4). Silent: the other member is never told and nothing on her side can show that it happened.
@@ -1621,7 +1668,12 @@ over the reason as the large title, `orgaReport.reason`; the separate "Grund" ro
 - when done, the group "Ergebnis": one row with a check, "von <Name> · heute, 15:41" (and under the group "<Vorname> ist
   gesperrt. Ihre Daten bleiben erhalten." if she is)
 - the facts, a group without a label: Gemeldet von (her full name, or "anonym" with "Die Melderin hat ihr Konto
-  gelöscht." under the label), Zeitpunkt, and Wo: "Aus einem Chat gemeldet" or "Über das Profil gemeldet"
+  gelöscht." under the label), Zeitpunkt, and Wo: "Aus einem Chat gemeldet", "Beitrag gemeldet" or "Über das Profil gemeldet"
+- about a Feed post (`orgaReport.post`): the section „Beitrag“ with who may see it (and „Ausgeblendet“), the text when she reported it
+  (`orgaReport.postExcerpt`, in a fill box) and, if it changed, the text now (`orgaReport.postBody`), also for a friends-only post; or
+  „Der Beitrag wurde gelöscht. Hier steht, was gemeldet wurde.“; the buttons „Beitrag ausblenden“ / „Beitrag wieder einblenden“
+  (`orgaReport.hidePost` / `unhidePost`) and „Beitrag löschen“ (`orgaReport.deletePost` → `UiConfirm` `orgaReport.deleteConfirm`),
+  `orgaReport.postError`; each is in the Protokoll (`post_hidden`, `post_unhidden`, `post_deleted`). The list row's line starts with „Beitrag ·“.
 - "Notiz" (eyebrow): her note as a quote in the serif (or "Ohne Notiz." plain, `inkMuted`), under it the plain line
   "Der Chat bleibt privat. Niemand kann ihn öffnen, auch die Orga nicht." (or, for a report from a profile, "Die Orga
   sieht nur den Grund und die Notiz."); the lock mark is gone.
@@ -1661,7 +1713,7 @@ Code … widerrufen · `member_banned` hat … gesperrt (with "· Grund: …", i
 „<Wochenende>“ entfernt (the weekend's title as it was, from the line's detail) · `option_added` hat „…“ zu den
 Genres (Drinks, Hobbys) hinzugefügt · `option_renamed` hat „<alt>“ in „<neu>“ umbenannt · `options_reordered` hat die
 Genres neu geordnet (one line while she keeps ordering the same list) · `option_retired` hat „…“ aus den Genres
-entfernt · `option_restored` hat „…“ wieder in den Genres aufgenommen. The target as it was named then; gone:
+entfernt · `option_restored` hat „…“ wieder in den Genres aufgenommen. · Feed: `post_pinned` hat einen Beitrag von … angepinnt · `post_unpinned` … gelöst · `post_hidden` … ausgeblendet · `post_unhidden` … wieder eingeblendet · `post_deleted` … gelöscht (each with the post's first words as they were, from the detail's `excerpt`). The target as it was named then; gone:
 "ein gelöschtes Mitglied". A ban or unban line, a hide or show line and a weekend line → the member, a resolved report →
 the report, a Profil-Auswahl line → `/orga/auswahl?liste=<kind>` (the whole line is the link). 50 lines a page; "Ältere laden" (secondary pill) while a full page came back
 (the page before the oldest line). Under it: "Hier steht, was die Orga tut. Was Mitglieder einander schreiben, steht nie

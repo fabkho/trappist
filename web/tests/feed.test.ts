@@ -1,0 +1,125 @@
+import { beforeAll, describe, expect, it } from 'vitest'
+import { createFeed, FEED_PAGE_SIZE, newPostId } from '@/data/feed'
+import { connectMembers } from './support/conversation'
+import { completeMember, signUpMember, type Member } from './support/member'
+import { sql } from './support/stack'
+
+/**
+ * The Feed through the data layer the screens use (data/feed.ts, wave F1): who sees a post, the pages, the filter, the
+ * writes, the reactions, the Orga's steps and a report, walked once from the client. Every rule and every refusal is
+ * covered in full by supabase/tests/feed_test.sql; the pure helpers are tests/feed-pure.test.ts.
+ */
+
+describe('the Feed', () => {
+  let anna: Member
+  let berit: Member
+  let clara: Member
+  let olga: Member
+
+  beforeAll(async () => {
+    ;[anna, berit, clara, olga] = await Promise.all(['Anna Feed', 'Berit Feed', 'Clara Feed', 'Olga Feed'].map((n) => signUpMember(n)))
+    for (const m of [anna, berit, clara, olga]) await completeMember(m)
+    await connectMembers(anna, berit)
+    await sql(`update public.accounts set role = 'admin' where id = $1`, [olga.id])
+  })
+
+  const feed = (m: Member) => createFeed(m.client)
+
+  it('shows a post for friends to her friend and not to a member she is not connected with', async () => {
+    const made = await feed(anna).create(newPostId(), 'friends', '  Nur für euch.  ')
+    expect(made.error).toBeNull()
+    expect(made.data).toMatchObject({ body: 'Nur für euch.', visibility: 'friends', mine: true, canEdit: true, editedAt: null })
+
+    expect((await feed(berit).post(made.data!.id)).data).toMatchObject({ authorName: 'Anna Feed', mine: false, canEdit: false })
+    const hidden = await feed(clara).post(made.data!.id)
+    expect(hidden.error).toBe('Diesen Beitrag gibt es nicht mehr.')
+    expect((await feed(clara).page('all')).data!.some((p) => p.id === made.data!.id)).toBe(false)
+  })
+
+  it('posts once for a retried client id', async () => {
+    const id = newPostId()
+    const first = await feed(berit).create(id, 'all', 'Einmal ist genug')
+    const again = await feed(berit).create(id, 'all', 'Einmal ist genug')
+    expect(again.data!.id).toBe(first.data!.id)
+  })
+
+  it('refuses an empty post and one that is too long, in German', async () => {
+    expect((await feed(anna).create(newPostId(), 'all', '   ')).error).toBe('Schreib erst etwas, bevor du es teilst.')
+    expect((await feed(anna).create(newPostId(), 'all', 'x'.repeat(2001))).error).toBe('Dein Beitrag darf höchstens 2000 Zeichen lang sein.')
+  })
+
+  it('pages newest first by keyset and filters friends', async () => {
+    const author = await signUpMember('Paula Pages')
+    await completeMember(author)
+    const reader = await signUpMember('Rita Reader')
+    await completeMember(reader)
+    await connectMembers(author, reader)
+    const ids: string[] = []
+    for (let i = 1; i <= 5; i++) {
+      const p = await feed(author).create(newPostId(), i % 2 ? 'all' : 'friends', `Beitrag ${i}`)
+      ids.push(p.data!.id)
+      // One transaction per call: the times differ already, nudged apart for a stable order.
+      await sql(`update public.feed_posts set created_at = now() - interval '${6 - i} minutes' where id = $1`, [p.data!.id])
+    }
+    const first = (await feed(reader).page('friends', null, 2)).data!
+    expect(first.map((p) => p.body)).toEqual(['Beitrag 5', 'Beitrag 4'])
+    const second = (await feed(reader).page('friends', { createdAt: first[1]!.createdAt, id: first[1]!.id }, 2)).data!
+    expect(second.map((p) => p.body)).toEqual(['Beitrag 3', 'Beitrag 2'])
+    expect(FEED_PAGE_SIZE).toBe(20)
+  })
+
+  it('edits her own post with „bearbeitet“ and deletes it; not another’s', async () => {
+    const made = (await feed(anna).create(newPostId(), 'all', 'Vorher')).data!
+    expect((await feed(berit).edit(made.id, 'meins')).error).toBe('Diesen Beitrag gibt es nicht mehr.')
+    expect((await feed(berit).remove(made.id)).error).toBe('Diesen Beitrag gibt es nicht mehr.')
+    const edited = await feed(anna).edit(made.id, 'Nachher')
+    expect(edited.data).toEqual(expect.any(String))
+    expect((await feed(anna).post(made.id)).data).toMatchObject({ body: 'Nachher', editedAt: edited.data })
+    expect(await feed(anna).remove(made.id)).toEqual({ error: null })
+    expect((await feed(anna).post(made.id)).error).not.toBeNull()
+  })
+
+  it('reacts, replaces, takes back, and lists who reacted', async () => {
+    const made = (await feed(anna).create(newPostId(), 'all', 'Reagiert')).data!
+    expect((await feed(berit).react(made.id, berit.id, '🔥')).error).toBeNull()
+    expect((await feed(clara).react(made.id, clara.id, '❤️')).error).toBeNull()
+    expect((await feed(berit).react(made.id, berit.id, '📚')).error).toBeNull()
+    const seen = (await feed(anna).post(made.id)).data!
+    expect(seen.reactions).toEqual({ '📚': 1, '❤️': 1 })
+    expect((await feed(berit).post(made.id)).data!.myReaction).toBe('📚')
+    expect((await feed(anna).reactors(made.id)).data!.map((r) => [r.name, r.emoji]).sort()).toEqual([
+      ['Berit Feed', '📚'],
+      ['Clara Feed', '❤️'],
+    ])
+    expect((await feed(berit).react(made.id, berit.id, null)).error).toBeNull()
+    expect((await feed(anna).post(made.id)).data!.reactions).toEqual({ '❤️': 1 })
+  })
+
+  it('lets only the Orga pin, hide and delete', async () => {
+    const made = (await feed(anna).create(newPostId(), 'all', 'Ankündigung')).data!
+    expect((await feed(anna).pin(made.id)).error).toBe('Das kann nur die Orga.')
+    expect(await feed(olga).pin(made.id)).toEqual({ error: null })
+    expect((await feed(clara).pinned()).data).toMatchObject({ id: made.id, pinned: true })
+    expect((await feed(clara).page('all', null, 50)).data!.some((p) => p.id === made.id)).toBe(false)
+
+    const friendsOnly = (await feed(anna).create(newPostId(), 'friends', 'Nicht für alle')).data!
+    expect((await feed(olga).pin(friendsOnly.id)).error).toBe('Angepinnt werden nur Beiträge für „Alle“, die nicht ausgeblendet sind.')
+
+    expect(await feed(olga).hide(made.id)).toEqual({ error: null })
+    expect((await feed(clara).pinned()).data).toBeNull()
+    expect((await feed(clara).post(made.id)).error).not.toBeNull()
+    expect((await feed(anna).post(made.id)).data).toMatchObject({ hidden: true })
+    expect((await feed(anna).edit(made.id, 'neu')).error).toMatch(/ausgeblendet/)
+    expect(await feed(olga).unhide(made.id)).toEqual({ error: null })
+    expect(await feed(olga).adminDelete(made.id)).toEqual({ error: null })
+    expect((await feed(anna).post(made.id)).error).not.toBeNull()
+  })
+
+  it('files a report about a post with its text for the Orga, and shares the limit', async () => {
+    const made = (await feed(anna).create(newPostId(), 'all', 'Etwas Unfreundliches')).data!
+    expect((await feed(clara).report(made.id, { reason: 'unangemessen', note: 'Bitte ansehen' })).error).toBeNull()
+    expect((await feed(anna).report(made.id, { reason: 'spam' })).error).toBe('Dich selbst kannst du nicht melden.')
+    const [filed] = await sql<{ excerpt: string; note: string }>('select excerpt, note from public.reports where post_id = $1', [made.id])
+    expect(filed).toEqual({ excerpt: 'Etwas Unfreundliches', note: 'Bitte ansehen' })
+  })
+})

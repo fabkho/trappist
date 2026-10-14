@@ -36,6 +36,8 @@ enum Tokens {
         static let accentSoft = SwiftUI.Color(.sRGB, red: 0.8627, green: 0.9020, blue: 0.9490, opacity: 1)
         static let lampLight = SwiftUI.Color(.sRGB, red: 0.8627, green: 0.9020, blue: 0.9490, opacity: 0.45)
         static let lampCone = SwiftUI.Color(.sRGB, red: 0.8627, green: 0.9020, blue: 0.9490, opacity: 0.55)
+        static let announcePoolA = SwiftUI.Color(.sRGB, red: 0.6392, green: 0.7059, blue: 0.9255, opacity: 1)
+        static let announcePoolB = SwiftUI.Color(.sRGB, red: 0.4353, green: 0.5176, blue: 0.8392, opacity: 1)
         static let lampGlow = SwiftUI.Color(.sRGB, red: 1.0000, green: 1.0000, blue: 1.0000, opacity: 0.6)
         static let success = SwiftUI.Color(.sRGB, red: 0.2902, green: 0.3882, blue: 0.3804, opacity: 1)
         static let error = SwiftUI.Color(.sRGB, red: 0.7294, green: 0.1020, blue: 0.1020, opacity: 1)
@@ -57,6 +59,7 @@ enum Tokens {
     enum Opacity {
         static let glow: CGFloat = 0
         static let halo: CGFloat = 0
+        static let announce: CGFloat = 0.9
     }
 
     enum Blur {
@@ -105,6 +108,7 @@ enum Tokens {
         static let maxContent: CGFloat = 480
         static let avatar: CGFloat = 32
         static let tab: CGFloat = 72
+        static let tabCompact: CGFloat = 62
         static let tabBar: CGFloat = 62
         static let tabIcon: CGFloat = 26
         static let button: CGFloat = 50

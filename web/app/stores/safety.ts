@@ -7,15 +7,21 @@ import {
   type BlockedMember,
   type ReportReason,
 } from '~/data/safety'
+import { createFeed } from '~/data/feed'
 import { translateProfileError } from '~/data/profile'
+import { useFeedStore } from '~/stores/feed'
 import { useInboxStore } from '~/stores/inbox'
 import { useMapStore } from '~/stores/map'
 
-/** Whom the "⋯" menu is about, and where it was opened (a chat attaches its conversation to a report). */
+/**
+ * Whom the "⋯" menu is about, and where it was opened (a chat attaches its conversation to a report; a Feed post
+ * its `postId`: then the report is about that post, whose author is `memberId`).
+ */
 export type SafetyTarget = {
   memberId: string
   name: string
   conversationId: string | null
+  postId?: string | null
 }
 
 /**
@@ -119,11 +125,14 @@ export const useSafetyStore = defineStore('safety', () => {
     }
     busy.value = true
     error.value = null
-    const result = await data.report(t.memberId, {
-      reason: reason.value,
-      note: note.value.trim() || null,
-      conversationId: t.conversationId,
-    })
+    const client = useBackend()
+    const result = t.postId && client
+      ? await createFeed(client).report(t.postId, { reason: reason.value, note: note.value.trim() || null })
+      : await data.report(t.memberId, {
+          reason: reason.value,
+          note: note.value.trim() || null,
+          conversationId: t.conversationId,
+        })
     busy.value = false
     if (result.error !== null) {
       error.value = result.error
@@ -139,6 +148,7 @@ export const useSafetyStore = defineStore('safety', () => {
   function takeOut(memberId: string) {
     const map = useMapStore()
     const inbox = useInboxStore()
+    useFeedStore().dropAuthor(memberId)
     if (map.members.some((m) => m.id === memberId)) map.members = map.members.filter((m) => m.id !== memberId)
     const gone = inbox.conversations.filter((c) => c.memberId === memberId)
     if (gone.length) {
@@ -193,6 +203,8 @@ export const useSafetyStore = defineStore('safety', () => {
     if (map.status === 'ready') void map.load()
     if (inbox.status === 'ready') void inbox.load()
     else void inbox.refreshSummary()
+    const feed = useFeedStore()
+    if (feed.status === 'ready') void feed.load()
   }
 
   /**

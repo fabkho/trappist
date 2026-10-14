@@ -16,6 +16,8 @@ back and turns refusals into German. Screens never import from here directly —
 | `connections.ts` | `createConnections(client)`: connect requests (ask, answer, withdraw, state), `translateConnectionError`. |
 | `inbox.ts` | `createInbox(client)`: the inbox (conversations, requests both ways), the tab dot's counts, `conversationWith`. |
 | `chat.ts` | `createChat(client)`: one conversation (pages, send, read, phone sharing, the host's `hostOpen`), `translateChatError`. |
+| `feed.ts` | `createFeed(client)`: the Feed (page, pinned, post, create, edit, remove, react, reactors, report, and the Orga's pin / hide / unhide / delete); `translateFeedError`, `FEED_ERRORS`, `toFeedPost`, `withReaction`, `topReactions`. |
+| `reactions.ts` | The chat's six emoji (`REACTIONS`, `isReaction`), shared by the chat and the Feed. |
 | `realtime.ts` | `subscribeToMember(client, memberId, handlers)`: her private live channel, typed events. |
 | `safety.ts` | `createSafety(client)`: block, unblock, the block list, report; `translateSafetyError`. |
 | `account.ts` | `createAccount(client)`: delete her account (photo, database, session), export her data as a file, hide an admin's profile from members. |

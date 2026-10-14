@@ -306,7 +306,7 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
     >
       <!-- The reaction bar, over the bubble (under it when the bubble is near the top). -->
       <Transition name="chat-react">
-        <ChatReactionBar
+        <ReactionBar
           v-if="reacting"
           class="absolute z-10"
           :class="[

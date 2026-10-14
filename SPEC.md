@@ -218,6 +218,32 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
   profile and the changes in Profil-Auswahl included.
 - No "make Orga" in the app: admin and host are set server-side only.
 
+### 4.7 Feed (a tab, `/feed`; docs/plans/feed.md, wave F1 of four)
+
+A fourth member tab between Friends and Profil (the app still starts on the map). Members post; F1 holds **text
+posts** (1–2000 characters), later waves add photos (F3), books (F3), polls (F4) and comments with one reply level
+(F2; comments belong to every post kind, polls included).
+- **Newest first, always**, 20 per page by keyset (`created_at`, `id`); a sentinel under the last post loads the next
+  page. The filter **Alle** (default) / **Nur Freunde** (posts of her connections and her own).
+- **Who sees a post** is chosen per post and enforced by RLS: **Alle** = every member with a finished profile, of
+  every Volume, never the public web; **Nur Freunde** = the author's accepted connections, read at the time of reading
+  (a later friend sees older posts). A block hides both ways at once, a ban takes the author's posts away, an admin
+  with a hidden profile cannot post. Visibility is not editable afterwards.
+- **Write**: the pencil opens a `UiSheet` (text, „Wer sieht das?“ with the sentence what it means; her last choice is the
+  default on this device). Idempotent on a client id, 20 posts per 24 h.
+- **Edit** her own text any time; a changed text carries **„bearbeitet“**. **Delete** her own post for good.
+- **Reactions**: the chat's six emoji, one per member and post (a heart opens the capsule; the chip lists who).
+- **Pinned announcement**: the Orga (admins; the host is one) pins one „Alle“ post; it stands above the list in both views on
+  Libellus' lit card; a new pin replaces it. The Feed tab shows an accent dot only while a pinned post is unseen on this
+  device.
+- **Moderation**: report a post from its „⋯“ (the chat's report sheet and reasons, the 5 per 24 h shared; the text goes along);
+  the Orga hides (only the author still reads it, with the note), un-hides and deletes any post, from the feed or from the
+  report (Meldungen shows the text at report time and now, also for a friends-only post); every step is in the Protokoll.
+  She can block an author from the „⋯“.
+- **Live**: `feed.new` raises a pill „Neue Beiträge“; nothing is inserted under her thumb.
+- Locked like Karte and Friends until the profile is complete. Personal data: the export lists posts and reactions; the
+  Datenschutz names the Feed.
+
 ## 5. Data Model (Postgres / Supabase)
 
 ```
@@ -440,6 +466,17 @@ Row-Level Security (all tables):
   `conversation_partner`: not blocked, not banned, nobody departed); `created_at` is the database's (renewed
   when the emoji changes). Cascades with the message and with her account; `export_my_data()` lists hers
   (emoji, the message's conversation and time). A trigger broadcasts each change; no push event.
+- **Feed (F1)**: `feed_posts (id, author_id, kind text only, visibility all|friends, body 1–2000, client_id, created_at,
+  edited_at, pinned_at/by, hidden_at/by/reason)`; unique (author, client id), at most one pinned row (partial unique
+  index), a pin only on `all`. Read through the policy `feed_posts_select` (her own, or not hidden and
+  `member_visible(author)` and `all` or `feed_is_friend(author)`); **no direct write grant**: `create_post` (idempotent,
+  20 per 24 h), `edit_post` (sets `edited_at` when the text changes), `delete_post`; the Orga's `pin_post`, `unpin_post`,
+  `admin_hide_post`, `admin_unhide_post`, `admin_delete_post` (logged, `admin_log` actions `post_*`). Reads (security invoker,
+  so RLS filters): `feed_page` (keyset, filter, the pinned post left out), `feed_post`, `feed_pinned`, `post_reactions`.
+  `feed_reactions (post_id, account_id, emoji, created_at)` as `message_reactions` (written directly under policies,
+  `feed_may_react`), the emoji from `reaction_emojis()`. `reports` gains `post_id` and `excerpt`; `report_feed_item`;
+  `admin_reports.from_post`, `admin_report.post`. `feed.new` is broadcast to each member who may read the new post.
+  Posts and reactions go with the account; `export_my_data()` lists `feed_posts` and `feed_reactions`.
 - **Realtime**: one private Broadcast channel per member, `member:<id>`, fed by triggers
   (`realtime.send`): `message.new` (the message row), `message.read` (conversation, reader, up to) and
   `message.reaction` (conversation, message, member, emoji or null) to both members of the conversation, `inbox.changed` (other member, new state) to each member whose
@@ -504,9 +541,10 @@ The web data layer over this model, and the wizard's resume rule, are described 
 ```
 (auth)   SignIn (email) → SignUp (invite code + privacy consent; unknown email only) → Verify
 (onboarding) Profile wizard steps 0–7  → Done
-(tabs)   Map | Friends | Profile | Orga(*)   (routes /karte /friends /profil /orga)
+(tabs)   Map | Friends | Feed | Profile | Orga(*)   (routes /karte /friends /feed /profil /orga)
          Map → ProfileSheet
          Friends → Chat
+         Feed → Post (/feed/<id>)
          Profile → Edit / Settings
          Orga → Weekends / Invites / Members / Reports / Birthdays / Profil-Auswahl / Protokoll   (*) admins only
 ```

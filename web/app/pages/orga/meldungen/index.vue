@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { firstName, relDay } from '~/components/orga/format'
+import { feed as feedCopy } from '~/copy/feed'
 import { orga } from '~/copy/orga'
 import type { AdminReport } from '~/data/admin'
 import { REPORT_REASON_LABELS } from '~/data/safety'
@@ -44,7 +45,7 @@ const reporter = (r: AdminReport) => (r.reporter ? firstName(r.reporter.name) ||
 const sub = (r: AdminReport) =>
   r.resolvedAt
     ? orga.reports.resolvedBy(firstName(r.resolvedByName) || r.resolvedByName || orga.log.someone, relDay(r.resolvedAt, now))
-    : `${REPORT_REASON_LABELS[r.reason]} · ${orga.reports.from(reporter(r))}`
+    : `${r.fromPost ? `${feedCopy.orga.post} · ` : ''}${REPORT_REASON_LABELS[r.reason]} · ${orga.reports.from(reporter(r))}`
 
 const empty = computed(() => (segment.value === 'open' ? orga.reports.emptyOpen : orga.reports.emptyResolved))
 </script>
