@@ -3,7 +3,7 @@ import { setup, teardown } from '../../tests/support/global-setup'
 import { acquireRunLock } from './run-lock'
 
 /**
- * The seed's ready-made member: the one the map and sheet flows sign in, and the
+ * The seed's ready-made member: the one the map flow signs in, and the
  * account whose connect requests the counter below is about.
  */
 const DEV_EMAIL = 'dev@trappist.local'

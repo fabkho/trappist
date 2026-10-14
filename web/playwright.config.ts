@@ -35,18 +35,6 @@ const voiceRecord = CI && !process.env.E2E_CHROMIUM
       },
     ]
 
-// An Android phone's viewport in Chrome for the flows that must hold there too (a sheet's place on the
-// screen, sheet-flush.spec.ts). Like the voice recording it needs Chromium, which CI does not install.
-const android = CI && !process.env.E2E_CHROMIUM
-  ? []
-  : [
-      {
-        name: 'android',
-        testMatch: /sheet-flush\.spec\.ts$/,
-        use: { ...devices['Pixel 7'], browserName: 'chromium' as const },
-      },
-    ]
-
 // User flows on a phone-sized viewport. Together with docs/parity.md these are
 // the behavioral reference for any native port (SPEC.md §8).
 export default defineConfig({
@@ -66,8 +54,8 @@ export default defineConfig({
   // two cores are where a flow green on a laptop can still catch something the machine,
   // not the app, decided. The gate then reports it as flaky instead of holding the
   // release; locally a retry would hide the same thing from the person who can look at
-  // it. The one flow that failed three release runs (sheet.spec.ts) is fixed in
-  // MemberSheet.vue, and the flow itself waits for its drags to end now.
+  // it. The flow that failed three release runs (the sheet drag, since removed
+  // from e2e: docs/plans/ci-cost.md) was fixed in MemberSheet.vue.
   retries: CI ? 1 : 0,
   use: {
     baseURL: `http://localhost:${PORT}`,
@@ -75,20 +63,12 @@ export default defineConfig({
     // WebKit is closest to Safari on iPhone, where most members will be.
     browserName: 'webkit',
   },
-  // The map and the sheet flows both sign in the seeded dev account by email code. Run side by
-  // side, the second code request for the same address is refused as too soon, so the sheet waits
-  // for the map; everything else (fresh members per test) keeps running in parallel.
-  //
-  // host.spec.ts makes a member of its own the host for one flow (one host at most, so the seed's
-  // Nina steps aside meanwhile). Side by side with the Orga flows, which need Nina as the host, either
-  // could fail; it runs after all of them. Alone: `pnpm e2e --project host --no-deps`.
+  // The map flow is the only one that signs the seeded dev account in, the two Orga flows
+  // sign in Nina and every other flow makes members of its own, so nothing has to run in turn:
+  // one project for all of them (and the Chromium one for the voice recording, local only).
   projects: [
-    { name: 'flows', testIgnore: /(map|sheet|host|chat-voice-record)\.spec\.ts$/ },
+    { name: 'flows', testIgnore: /chat-voice-record\.spec\.ts$/ },
     ...voiceRecord,
-    ...android,
-    { name: 'dev-account-map', testMatch: /map\.spec\.ts$/ },
-    { name: 'dev-account-sheet', testMatch: /sheet\.spec\.ts$/, dependencies: ['dev-account-map'] },
-    { name: 'host', testMatch: /host\.spec\.ts$/, dependencies: ['flows', 'dev-account-sheet'] },
   ],
   webServer: appServer(PORT),
 })
