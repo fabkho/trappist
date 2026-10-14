@@ -20,6 +20,9 @@ unten rechts auf die drei Punkte (oder oben rechts auf das Symbol) und wähle **
 
 **Android:** in **Chrome** öffnen, ebenso nicht im Browser von Instagram oder WhatsApp.
 Dort heißt es meist **„In Chrome öffnen“**.
+**Auch auf einem Samsung-Handy: nimm Chrome, nicht „Samsung Internet“.** Samsung Internet legt die
+App oft mit einer Warnung an („für eine ältere Android-Version entwickelt“). Das liegt an Samsungs
+Browser, nicht an Bookretreats — mit Chrome erscheint sie nicht.
 
 > **Screenshot folgt:** „In Safari öffnen“ aus dem WhatsApp-Browser heraus — `img/20-in-safari-oeffnen.png`
 
