@@ -3,6 +3,7 @@ import {
   applyUpdate,
   checkForUpdate,
   dueForForegroundCheck,
+  findRegistration,
   latestBuildUrl,
   parseBuildId,
   type CheckDeps,
@@ -41,9 +42,12 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
   let lastCheckAt: number | null = null
   let inflight: Promise<UpdateCheck> | null = null
 
-  function registration(): RegistrationLike | undefined {
-    if (!import.meta.client) return undefined
-    return useNuxtApp().$pwa?.getSWRegistration?.() as RegistrationLike | undefined
+  /** The page's registration, also while vite-pwa's `register()` still waits for an install (`findRegistration`). */
+  function registration(): Promise<RegistrationLike | undefined> {
+    if (!import.meta.client) return Promise.resolve(undefined)
+    const known = useNuxtApp().$pwa?.getSWRegistration?.() as RegistrationLike | undefined
+    const browser = typeof navigator === 'undefined' ? undefined : navigator.serviceWorker
+    return findRegistration(known, browser ? () => browser.getRegistration() : undefined)
   }
 
   /** The build id the server deploys now: a plain request past every cache, so no worker event is needed. */
@@ -57,18 +61,17 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
     }
   }
 
-  function deps(): CheckDeps {
-    return {
-      registration: registration(),
-      fetchDeployedBuildId,
-      runningBuildId: String(useRuntimeConfig().app.buildId ?? ''),
-    }
+  async function deps(): Promise<CheckDeps> {
+    const runningBuildId = String(useRuntimeConfig().app.buildId ?? '')
+    return { registration: await registration(), fetchDeployedBuildId, runningBuildId }
   }
 
   function run(): Promise<UpdateCheck> {
-    inflight ??= checkForUpdate(deps()).finally(() => {
-      inflight = null
-    })
+    inflight ??= deps()
+      .then(checkForUpdate)
+      .finally(() => {
+        inflight = null
+      })
     return inflight
   }
 
@@ -125,7 +128,7 @@ export const useAppUpdateStore = defineStore('appUpdate', () => {
     applying.value = true
     try {
       await applyUpdate({
-        registration: registration(),
+        registration: await registration(),
         activateWaiting: () => useNuxtApp().$pwa?.updateServiceWorker(true),
         reload: () => window.location.reload(),
         check: run,

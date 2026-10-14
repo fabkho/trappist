@@ -17,6 +17,12 @@ export const CHECK_INTERVAL_MS = 30 * 60_000
 export const FOREGROUND_GAP_MS = 60_000
 /** How long a check waits for a worker that is installing to finish. */
 export const INSTALL_WAIT_MS = 15_000
+/**
+ * After she tapped „Jetzt aktualisieren“: how long the look and the install of the deployed build's worker may
+ * take together (a release changes dozens of files, which a phone on a slow link downloads one after the
+ * other). The button shows that it is busy meanwhile; after it, whatever waits takes over.
+ */
+export const APPLY_INSTALL_WAIT_MS = 60_000
 /** `updateServiceWorker(true)` reloads by itself once the worker took over; if that never comes, so do we. */
 export const RELOAD_FALLBACK_MS = 4_000
 
@@ -31,6 +37,25 @@ export interface RegistrationLike {
   update(): Promise<unknown>
   readonly waiting: WorkerLike | null
   readonly installing: WorkerLike | null
+}
+
+/**
+ * The page's registration. vite-pwa learns it from `navigator.serviceWorker.register()`, which the browser
+ * answers only once an install already under way has ended (a registration runs its jobs one at a time): a
+ * page that starts while the new worker downloads a release does not know it for that long, so a look cannot
+ * wait for that worker and „Jetzt aktualisieren“ cannot let it take over (it reloaded into the same build).
+ * `navigator.serviceWorker.getRegistration()` (`lookup`) answers at once.
+ */
+export async function findRegistration(
+  known: RegistrationLike | null | undefined,
+  lookup: (() => Promise<RegistrationLike | null | undefined>) | undefined,
+): Promise<RegistrationLike | undefined> {
+  if (known) return known
+  try {
+    return (await lookup?.()) ?? undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** The build id inside `latest.json` (`{ id, timestamp }`), null for anything else. */
@@ -157,16 +182,31 @@ export interface ApplyDeps {
   reload: () => void
   check: () => Promise<UpdateCheck>
   reloadFallbackMs?: number
+  installWaitMs?: number
 }
 
 /**
- * „Jetzt aktualisieren“ and „Neu laden“: make sure the newest worker waits (look once more if none does),
+ * „Jetzt aktualisieren“ and „Neu laden“: make sure the worker of the build the server deploys *now* waits,
  * let it take over and reload. Nothing is unregistered or cleared, so the push subscription (it belongs
  * to the registration) and her session stay. Without a worker to activate (dev; a deploy the browser has
- * not picked up) it still reloads: the next start then fetches the shell afresh.
+ * not picked up) it still reloads.
+ *
+ * Always looks first, even with a worker waiting: that worker may be one the browser installed days ago
+ * (an earlier look, the update check after a push) and hold a build that is no longer the newest. Taking it
+ * over brings her one release forward and the sheet back. The look fetches the server's `sw.js`, and a newer
+ * worker that installs replaces the old one in `waiting`. A worker still installing after the look (a phone
+ * downloads a release file by file) is awaited instead of reloading into the build the page already runs:
+ * with no worker taking over, the reload is answered from the active worker's precache. The look and the
+ * install together get `installWaitMs` at most; then whatever waits takes over, and the page reloads once.
+ * Nothing here repeats by itself.
  */
 export async function applyUpdate(deps: ApplyDeps): Promise<void> {
-  if (!deps.registration?.waiting) await deps.check()
+  const waitMs = deps.installWaitMs ?? APPLY_INSTALL_WAIT_MS
+  const started = Date.now()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([deps.check(), new Promise((resolve) => (timer = setTimeout(resolve, waitMs)))])
+  clearTimeout(timer)
+  await whenInstalled(deps.registration?.installing ?? null, Math.max(0, waitMs - (Date.now() - started)))
   if (deps.registration?.waiting) {
     await deps.activateWaiting()
     await new Promise((resolve) => setTimeout(resolve, deps.reloadFallbackMs ?? RELOAD_FALLBACK_MS))
