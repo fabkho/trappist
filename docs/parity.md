@@ -241,7 +241,11 @@ Layout, top to bottom:
   first, then the others, each newest first; for the host, who is at all of them, simply newest first). Each chip a
   glass pill (Libellus' floating chrome: `glass`, hairline edge; no shadow, veil or gradient under the row), `subhead` in `inkMuted` at rest,
   the strong fill over the glass and `ink` selected, 44 high; exactly one is selected.
-  Only the chips take touches; between them the map is under the finger
+  A chip of a weekend she was at herself carries the mark (`data-own="true"`, `karte.filter`): `accentSoft`
+  under `accentInk` and a small `accentInk` dot, its accessible name "Volume 3, du warst dabei". Chosen and
+  hers at once, the chip takes the chosen state of every other chip (the strong fill and `ink`) and keeps
+  only the dot: the fill means chosen on the row, the dot means hers. The host's chips carry nothing
+  (she is at all of them). Only the chips take touches; between them the map is under the finger
 - the map edge to edge behind everything, up under the status bar (MapLibre GL JS, OpenFreeMap's vector tiles,
   no key)
 - above the tab bar: the round "Zu meinem Ort" button (`UiRoundButton`: glass, hairline edge, the float shadow)

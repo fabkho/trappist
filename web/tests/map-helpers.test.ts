@@ -6,7 +6,7 @@ import { DROP_MAX, dropDelays, springEasing } from '@/components/map/drop'
 import { GERMANY, MAX_BOUNDS, mercator, unmercator, worldSize } from '@/components/map/geo'
 import { OBSTACLE_SIZE, obstacleData, shelterGrid } from '@/components/map/obstacles'
 import { MAP_FONTS, MAP_TOKENS, themedPaint, themeStyle, tokenRefs, type MapColors } from '@/components/map/style'
-import { isLonely, membersFor, orderWeekends, restoreFilter } from '@/components/map/weekends'
+import { isLonely, membersFor, orderWeekends, ownWeekendIds, restoreFilter } from '@/components/map/weekends'
 import type { MapMember } from '@/data/members'
 import type { Weekend } from '@/data/profile'
 
@@ -211,6 +211,12 @@ describe('the weekend filter', () => {
   it('offers her own weekends first, each part in the catalogue order', () => {
     const order = orderWeekends([weekend('w4'), weekend('w3'), weekend('w2'), weekend('w1')], ['w1', 'w3'])
     expect(order.map((w) => w.id)).toEqual(['w3', 'w1', 'w4', 'w2'])
+  })
+
+  it('names the weekends she was at herself, and none for the host (she is at all of them)', () => {
+    expect(ownWeekendIds(member('me', ['w1', 'w3'], true))).toEqual(['w1', 'w3'])
+    expect(ownWeekendIds(member('nina', [], false, true))).toEqual([])
+    expect(ownWeekendIds(null)).toEqual([])
   })
 
   it('restores a saved weekend only while it still has a chip', () => {
