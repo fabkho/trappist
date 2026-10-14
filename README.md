@@ -522,7 +522,7 @@ A release without a note for its version (only fixes) shows the version line but
    setting in `deploy/supabase/config.toml`); do the ones that must come first. Then **merge it**.
    Release-please rewrites it on every merge, so a hand edit to its branch lasts only until the next one.
 4. The push of that merge runs the workflow again. Its first job tags `vX.Y.Z` and creates the GitHub
-   release. Then, in the same run, **`flows`** runs the 17 Playwright flows against a local Supabase
+   release. Then, in the same run, **`flows`** runs the 18 Playwright flows against a local Supabase
    stack (the 47 flows of before the e2e diet took about 9 billed minutes; to be measured again): red, and the release stops there, with nothing deployed. Then **`deploy`**, in
    the GitHub environment `production`:
    1. checks that the tag is on `main` and that `production` only moves forward;

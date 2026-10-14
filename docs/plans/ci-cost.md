@@ -293,3 +293,18 @@ the heavy jobs and pay nothing.
   one hosted minute. After the billing is fixed: stop the runner (`./svc.sh stop`), set `CI_RUNNER=auto`, start a short
   workflow (`gh workflow run tokens.yml`), expect `ubuntu-24.04` after 3 minutes without a heartbeat, then start it again.
   One runner serves one job at a time: a release's `flows` waits behind a pull request's `check`.
+
+## 10. Re-judgment after the rebase (2026-10-14, branch `fabkho/r10-e2e-diet`)
+
+The diet was re-applied on top of `main` after #216 (runner CI), #217 (asset guard), #218, #220/#227 (Feed F2 and
+its revert), #222 (the member sheet under a finger) and #228 landed or opened. The set is **18 WebKit flows and one
+local-only Chromium flow**, 19 tests in 55 s wall (66 flows, 2.6 min before). Two verdicts changed; the rest of §2
+stands.
+
+| Spec | Verdict | Why |
+| --- | --- | --- |
+| `sheet.spec.ts` | **kept, trimmed to its touch flow** (was: merged/deleted) | #222 fixed the sheet trailing a finger in its content (up to 258 px in WebKit) and the check it added — the sheet's edge under the finger within 1 px at every move, the footer standing still — has no cheaper guard: it is a rendering property of a real gesture, and there is no component-test runner (`vitest` runs `environment: 'node'`, no `@vue/test-utils`). The rest of the file (drag detents, photo viewer, `?mitglied=`, Verbinden, Annehmen) went: the maths is `tests/sheet-drag.test.ts`, the rest are steps in `map.spec.ts` and `inbox.spec.ts`. It signs the seeded dev account in by mail, as `map.spec.ts` does, so the two run in turn (`dev-account-sheet` after `dev-account-map`). |
+| `feed.spec.ts` | **deleted** (as §2 proposed) | Checked the replacements exist: `supabase/tests/feed_test.sql` (who sees what in every combination), `tests/feed.test.ts`, `tests/feed-store.test.ts` (paging by keyset, reactions, the Orga's pin and the tab's dot, a blocked author leaving). Nothing in the flow is left unguarded, so it does not meet the rule. **When #228 (F2 comments) merges**, its added comment step goes with this file: `supabase/tests/feed_comments_test.sql` covers the thread, and the composer it reuses is the chat's (three `chat.spec.ts` flows). If the owner wants the Feed kept after all, it is one flow of about 16 s. |
+| `palette-scroll.spec.ts`, `palette-keyboard.spec.ts` | merged into one `palette.spec.ts` | as §2, and what is left is the iOS keyboard panning that no rule can assert (`tests/ui-keyboard.test.ts` holds the numbers). |
+| `book-sheet.spec.ts` | merged into `map.spec.ts` | the book viewer is the last step of the sheet the map flow already opens; the link's rules are `tests/book-links.test.ts`. |
+| `sheet-flush.spec.ts` | deleted | pixel layout ("stands flush on the bottom"), which the policy excludes. |

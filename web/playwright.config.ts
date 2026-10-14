@@ -54,8 +54,8 @@ export default defineConfig({
   // two cores are where a flow green on a laptop can still catch something the machine,
   // not the app, decided. The gate then reports it as flaky instead of holding the
   // release; locally a retry would hide the same thing from the person who can look at
-  // it. The flow that failed three release runs (the sheet drag, since removed
-  // from e2e: docs/plans/ci-cost.md) was fixed in MemberSheet.vue.
+  // it. The flow that failed three release runs (the sheet drag, trimmed to the one
+  // touch flow: docs/plans/ci-cost.md, web/e2e/sheet.spec.ts) was fixed in MemberSheet.vue.
   retries: CI ? 1 : 0,
   use: {
     baseURL: `http://localhost:${PORT}`,
@@ -63,12 +63,16 @@ export default defineConfig({
     // WebKit is closest to Safari on iPhone, where most members will be.
     browserName: 'webkit',
   },
-  // The map flow is the only one that signs the seeded dev account in, the two Orga flows
-  // sign in Nina and every other flow makes members of its own, so nothing has to run in turn:
-  // one project for all of them (and the Chromium one for the voice recording, local only).
+  // The map and the sheet flow both sign the seeded dev account in by mail code (and the map
+  // flow's own `signIn` waits out another checkout's mail), so the sheet waits for the map:
+  // side by side the second code request for the same address can be refused as too soon.
+  // Everything else makes members of its own (the two Orga flows sign in Nina), so one project
+  // carries them, plus the Chromium project for the voice recording (local only).
   projects: [
-    { name: 'flows', testIgnore: /chat-voice-record\.spec\.ts$/ },
+    { name: 'flows', testIgnore: /(map|sheet|chat-voice-record)\.spec\.ts$/ },
     ...voiceRecord,
+    { name: 'dev-account-map', testMatch: /map\.spec\.ts$/ },
+    { name: 'dev-account-sheet', testMatch: /sheet\.spec\.ts$/, dependencies: ['dev-account-map'] },
   ],
   webServer: appServer(PORT),
 })

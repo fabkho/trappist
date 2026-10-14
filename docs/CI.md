@@ -21,7 +21,7 @@ its place (`docs/plans/ci-cost.md` has the inventory and the audit of the minute
 | Push to `main` (a merge), code | `release.yml` → `release-please` (updates the release pull request) | 1 |
 | … that also changed `web/pnpm-lock.yaml` | and `ci.yml` → `pnpm cache` | +1 |
 | Push to `main`, only `docs/**`, `deploy/**` or Markdown | nothing | 0 |
-| Release (merging the release pull request) | `release.yml` → `release-please` (tag, GitHub release), then `flows` (the 17 Playwright flows), then `deploy` | 11 (1 + 9 + 1) |
+| Release (merging the release pull request) | `release.yml` → `release-please` (tag, GitHub release), then `flows` (the 18 Playwright flows), then `deploy` | 11 (1 + 9 + 1) |
 | Retry (`gh workflow run release.yml -f tag=…`, `migrations` on) | `release.yml` → `flows`, then `deploy` | 10 |
 | Rollback (the same with `migrations` off) | `release.yml` → `deploy` only: a tag that already shipped pays nothing for the flows | 1 |
 | Every 3 days | `keepalive.yml` → `ping` | 1 |
@@ -136,8 +136,8 @@ The mailed paths are still walked end to end: `signup.test.ts` (invite, mailed c
 
 ## Playwright runs on a release
 
-The e2e flows (`web/e2e`: 17 WebKit flows and one Chromium flow that stays local, since the e2e diet of 2026-10-14, `docs/plans/ci-cost.md` §2; there were 66 before it) run on a developer's machine:
-`cd web && pnpm exec playwright install webkit chromium && pnpm e2e` (about 35 seconds with the default workers on an
+The e2e flows (`web/e2e`: 18 WebKit flows and one Chromium flow that stays local, since the e2e diet of 2026-10-14, `docs/plans/ci-cost.md` §2 and §10; there were 66 before it) run on a developer's machine:
+`cd web && pnpm exec playwright install webkit chromium && pnpm e2e` (55 seconds with the default workers on an
 18-core laptop; the 66 flows before the diet took 2.6 minutes). With the stack
 running (`supabase start`, the same one pgTAP and Vitest use) it needs nothing else; `pnpm e2e e2e/map.spec.ts` runs one file. A run takes a lock on the stack for its length and lets the next one start
 when it is done (`e2e/support/run-lock.ts`; `E2E_NO_LOCK=1` skips it when the stack is nobody else's), so a
@@ -152,7 +152,7 @@ Once per release, about **9 billed minutes** — not per pull request, where it 
 to 9 or 11 minutes, and not on the release pull request at all (a pull request release-please opens with
 the run's own token starts no workflow, above).
 
-Measured on the job's first run (37752443208, 8 Oct 2026, `ubuntu-24.04`, the stack's images pulled cold; 47 flows then, 17 now, to be timed on the runner at the next release, so every billed-minute figure for `flows` in this file is the old one until then):
+Measured on the job's first run (37752443208, 8 Oct 2026, `ubuntu-24.04`, the stack's images pulled cold; 47 flows then, 18 now, to be timed on the runner at the next release, so every billed-minute figure for `flows` in this file is the old one until then):
 
 | Step | Time |
 | --- | --- |
@@ -165,7 +165,7 @@ Measured on the job's first run (37752443208, 8 Oct 2026, `ubuntu-24.04`, the st
 
 The flows take about twice what they take on a laptop's many cores, and `check`'s 3-minute budget is what
 **The first three runs of this job each failed on the same single flow**, and each one skipped `deploy`: the
-flow that drags the sheet (`sheet.spec.ts`, "a finger takes the sheet up to large, down to medium and away"; removed with the e2e diet, the detent maths is `tests/sheet-drag.test.ts`)
+flow that drags the sheet (`sheet.spec.ts`, "a finger takes the sheet up to large, down to medium and away"; the e2e diet left the sheet's touch flow alone — `web/e2e/sheet.spec.ts` — and dropped the rest of that file, the detent maths is `tests/sheet-drag.test.ts`)
 was left at `data-detent="large"` where it wants `medium` — with `vaul-dragging` still on the sheet, which is
 the state Vaul holds *while* a finger drags, and green on a laptop 49 of 49 the same day. Not the runner's
 speed: a slower drag is not what it takes (a run under sixteen busy loops on an eighteen-core laptop
