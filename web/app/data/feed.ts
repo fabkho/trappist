@@ -151,7 +151,7 @@ export const FEED_ERRORS = {
   feed_post_unavailable: 'Diesen Beitrag gibt es nicht mehr.',
   feed_post_hidden: 'Die Orga hat diesen Beitrag ausgeblendet. Du kannst ihn nicht mehr ändern.',
   feed_not_allowed: 'Der Feed öffnet sich, sobald dein Profil vollständig ist.',
-  feed_author_hidden: 'Solange dein Profil für Mitglieder ausgeblendet ist, kannst du nichts posten oder kommentieren.',
+  feed_author_hidden: 'Solange dein Profil für Mitglieder ausgeblendet ist, kannst du nichts posten, kommentieren oder reagieren.',
   feed_body_empty: 'Schreib erst etwas, bevor du es teilst.',
   feed_body_too_long: 'Dein Beitrag darf höchstens 2000 Zeichen lang sein.',
   feed_poll_invalid: 'Diese Umfrage konnte nicht geteilt werden. Bitte prüf deine Eingaben.',

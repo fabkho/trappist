@@ -853,9 +853,16 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   `fill` while it loads; the image fills the whole shape: hers with the hairline drawn over the picture and
   `shadowRaised`, mine without a frame; mine on the right, hers on the left; label
   "Dein Foto" / "Foto" / "Dein GIF" / "GIF". The image comes from a signed URL (15 minutes); one that fails reads
-  "Bild gerade nicht verfügbar" and a tap tries again. A tap on a loaded one opens it full screen ("Groß ansehen").
+  "Bild gerade nicht verfügbar" and a tap tries again, and the thread signs the picture anew for it
+  (`store.mediaFailed`: the URL has run out — unless it was signed seconds ago, which means the file is gone; the new
+  URL takes the sentence away). The picture stays „nicht verfügbar“ when no new URL comes back at all — the object is
+  gone, or signing failed (`media.unavailable` on the item, `stores/chat.ts`): never the empty loading placeholder
+  that would wait for something that is not coming. A tap on a loaded one opens it full screen ("Groß ansehen").
 - Full screen (`ChatMediaViewer`): `ink` background over everything, the picture fitted (`object-contain`), a white
-  "×" top right ("Schließen"); Escape closes it too.
+  "×" top right ("Schließen"); Escape closes it too. It draws the same signed URL, so one that fails to load full
+  screen is signed anew the same way (the viewer asks, the thread re-signs) — the page holds only the *key* of the
+  open message (`viewingKey`) and looks the item up in `store.items` again on every change, because the store
+  rebuilds those objects (a re-signed URL in the viewer is what that is for).
 - Sending works like a text (optimistic, same queue, same retry): the bubble at once from the local picture, 70 %
   until stored, "Nicht gesendet. Tippen, um es noch einmal zu versuchen." on failure (an upload that never finished
   is uploaded again on the tap).
@@ -960,7 +967,8 @@ screen, the inbox line), the sweep: `supabase/tests/chat_media_sweep_test.sql`, 
 `web/tests/queue-ownership.test.ts`; a conversation that is not hers, the refusal sentences:
 `web/tests/chat.test.ts`, `web/tests/chat-rules.test.ts`; reactions: `web/tests/chat.test.ts`,
 `web/tests/realtime.test.ts`, `supabase/tests/message_reactions_test.sql`;
-helpers `web/tests/chat-timeline.test.ts`, `web/tests/chat-media.test.ts`, `web/tests/klipy.test.ts` (recorded KLIPY answers, `supabase/tests/klipy_gifs_test.sql`)
+helpers `web/tests/chat-timeline.test.ts`, `web/tests/chat-media.test.ts`, `web/tests/klipy.test.ts` (recorded KLIPY answers, `supabase/tests/klipy_gifs_test.sql`),
+a picture whose URL ran out and is signed again: `web/tests/media-url.test.ts` (the rule both stores ask)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Nummer teilen  (web: `components/chat/ChatPhoneSheet.vue`, `ChatPhoneCard.vue`, `stores/chat.ts`, `data/chat.ts`)
@@ -1031,11 +1039,13 @@ button `feed.image` with „Foto 2 von 3 von Anna, groß ansehen“; a skeleton 
 proportions held between 4:5 and 16:9, **2** side by side (3:2 together), **3** the first large on the left and two stacked on the right (4:3), **4** two by two
 (squares); tiles are `rounded-md`, `gap-xs`, `object-fit: cover`. A tap opens the photo whole in `UiMediaViewer` (`feed.viewer`, `.viewerImage`, `.viewerClose`), growing out of the tile
 (its own corner radius, 340 ms in, 240 ms out; a cross-fade under Reduce Motion), Esc / tap / swipe down close it; one photo at a time (close, tap another). The URLs are signed
-for 15 minutes and asked for again once ten minutes old, and when a photo fails to load. A photo post without a caption has no text at all. The post page and the pinned card show the
+for 15 minutes and asked for again once ten minutes old, and when a photo fails to load (a URL that ran out: it is signed again unless it was made seconds ago, so the file is gone — `data/media.ts`). A photo post without a caption has no text at all. The post page and the pinned card show the
 same grid. Photos cannot be edited: „Bearbeiten“ changes the caption only (`feed.composerEditNote`: „Du änderst nur die Bildunterschrift. Die Fotos lassen sich nicht ändern: lösch den
 Beitrag und teile ihn neu. …“); the delete question says „… mit seinen Reaktionen und Fotos.“
 Reaction: optimistic, a refusal rolls it back with „Deine Reaktion ist nicht angekommen. Bitte versuch es noch einmal.“
-(`feed.actionError`). The same emoji again takes it back.
+(`feed.actionError`); while her own profile is hidden the database refuses every reaction (the policy on `feed_reactions`
+asks `feed_may_react`), and then the rule is what she reads: „Solange dein Profil für Mitglieder ausgeblendet ist, kannst
+du nichts posten, kommentieren oder reagieren.“ The same emoji again takes it back.
 Pinned (`feed.pinned`): Libellus' lit card (`UiAmbient` with `announcePoolA/B`, `--opacity-announce`), mono eyebrow „Angepinnt ·
 Ankündigung“, the first line as a serif headline (`feed.headline`; a short text without a break is all headline, a long one has none),
 the rest in Geist (six lines), the author and time, the reactions; above the list in both views, not part of the pages.

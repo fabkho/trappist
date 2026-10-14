@@ -10,6 +10,7 @@ import {
   commentTotal,
   FEED_BODY_MAX,
   FEED_COMMENT_MAX,
+  FEED_ERRORS,
   FEED_IMAGES_MAX,
   FEED_MEDIA_FRESH_MS,
   FEED_PAGE_SIZE,
@@ -36,8 +37,10 @@ import {
 import type { ReactionEmoji } from '~/data/reactions'
 import { PhotoError, preparePhoto } from '~/data/photo'
 import { translateProfileError } from '~/data/profile'
+import { worthSigningAgain } from '~/data/media'
 import type { GifItem } from '~/data/klipy'
 import { useChatStore } from '~/stores/chat'
+import { useProfileStore } from '~/stores/profile'
 import { useSessionStore } from '~/stores/session'
 import { feed as copy } from '~/copy/feed'
 import { createReadGate } from '~/utils/readGate'
@@ -322,7 +325,10 @@ export const useFeedStore = defineStore('feed', () => {
     const result = await data.react(post.id, id, next)
     if (result.error !== null) {
       patch(post.id, (p) => ({ ...p, ...before }))
-      actionError.value = copy.reactionFailed
+      // The policy on feed_reactions refuses every write while her own profile is hidden (`feed_may_react`):
+      // name the rule instead of sending her into a retry that cannot work. Anything else — a post that
+      // went away between the read and the tap, a dropped connection — keeps the sentence to try again.
+      actionError.value = useProfileStore().profile?.isHidden ? FEED_ERRORS.feed_author_hidden : copy.reactionFailed
     }
   }
 
@@ -714,10 +720,13 @@ export const useFeedStore = defineStore('feed', () => {
     for (const [path, url] of Object.entries(result.data)) mediaUrls[path] = { url, at }
   }
 
-  /** A photo did not load (its URL ran out, or the post is gone): the URL is asked for again, once per age. */
+  /**
+   * A photo did not load: its signed URL ran out (an old page asks for one fifteen minutes old), and it is
+   * asked for again — unless the URL was made a moment ago, which means the file itself is gone
+   * (`worthSigningAgain`). The card shows its skeleton until the new URL is there.
+   */
   function mediaFailed(path: string) {
-    const known = mediaUrls[path]
-    if (known && Date.now() - known.at < 5000) return
+    if (!worthSigningAgain(mediaUrls[path]?.at, Date.now())) return
     delete mediaUrls[path]
     ensureMedia([path])
   }

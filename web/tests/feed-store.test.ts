@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFeed, newPostId } from '@/data/feed'
 import { useFeedStore } from '@/stores/feed'
+import { useProfileStore } from '@/stores/profile'
 import { useSafetyStore } from '@/stores/safety'
 import { useSessionStore } from '@/stores/session'
 import { connectMembers } from './support/conversation'
@@ -11,7 +12,7 @@ import { sql } from './support/stack'
 
 /**
  * The Feed as the screens drive it (stores/feed.ts): the stream and its filter, the pages, the pill for a new post,
- * an optimistic reaction and its rollback, the composer (her last choice of who sees it is kept on the device), edit
+ * an optimistic reaction, its rollback and the rule a hidden profile reads, the composer (her last choice of who sees it is kept on the device), edit
  * and delete, the Orga's pin and the tab's dot, a blocked author leaving at once. What the database refuses, and why,
  * is feed.test.ts and pgTAP.
  */
@@ -125,6 +126,31 @@ describe('the Feed store', () => {
     await store.react(shown(), '❤️')
     expect(shown()).toMatchObject({ myReaction: null, reactions: {} })
     expect(store.actionError).toBe('Deine Reaktion ist nicht angekommen. Bitte versuch es noch einmal.')
+  })
+
+  it('names her hidden profile when the database refuses the reaction, not the tap', async () => {
+    const { ida, berit } = await members()
+    const post = await say(berit, 'all', 'Verborgen reagieren')
+    const { store } = await opened(ida)
+    const shown = () => store.posts.find((p) => p.id === post.id)!
+
+    // The flag the Orga sets in the Einstellungen (set_profile_hidden is hers alone; the constraint
+    // accounts_hidden_is_admin ties the flag to the role); the policy on feed_reactions then refuses
+    // every write, whatever the post. The audit's one hidden account (2026-10-14, issue 8) read
+    // „Deine Reaktion ist nicht angekommen — versuch es noch einmal“ and tapped into a refusal that
+    // could not change.
+    await sql(`update public.accounts set role = 'admin', hidden = true where id = $1`, [ida.id])
+    await useProfileStore().load()
+    try {
+      await store.react(shown(), '🔥')
+      expect(shown()).toMatchObject({ myReaction: null, reactions: {} })
+      expect(store.actionError).toBe(
+        'Solange dein Profil für Mitglieder ausgeblendet ist, kannst du nichts posten, kommentieren oder reagieren.',
+      )
+    } finally {
+      await sql(`update public.accounts set hidden = false, role = 'member' where id = $1`, [ida.id])
+      await useProfileStore().load()
+    }
   })
 
   it('writes a post (hers on top, the choice kept), edits it and deletes it', async () => {
