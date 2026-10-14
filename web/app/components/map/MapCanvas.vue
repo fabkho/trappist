@@ -9,9 +9,8 @@ import geistMedium from '~~/node_modules/@fontsource/geist/files/geist-latin-500
 import type { MapMember } from '~/data/members'
 import type { Camera } from '~/stores/map'
 import { useThemeStore } from '~/stores/theme'
-import { CLUSTER_RADIUS, clusterPoints, expansionZoom, type ClusterPoint } from './cluster'
+import { CLUSTER_RADIUS, clusterPoints, expansionZoom } from './cluster'
 import { dropDelays } from './drop'
-import { clusterMembers, memberFaces, type Face } from './faces'
 import { GERMANY, LOCATE_ZOOM, MAX_BOUNDS, MAX_ZOOM, MIN_ZOOM, REGION_ZOOM, type LngLat } from './geo'
 import { nextInstance } from './instances'
 import { readMotion, type MapMotion } from './motion'
@@ -50,8 +49,8 @@ const emit = defineEmits<{
 
 /** What is on the map: a face or a cluster, and when it drops in (`null`: it is just there). */
 type Placement =
-  | { key: string; kind: 'member'; lngLat: LngLat; member: MapMember; city: string }
-  | { key: string; kind: 'cluster'; lngLat: LngLat; members: MapMember[]; points: ClusterPoint[] }
+  | { key: string; kind: 'member'; lngLat: LngLat; member: MapMember }
+  | { key: string; kind: 'cluster'; lngLat: LngLat; members: MapMember[] }
 type Pin = Placement & { delay: number | null }
 
 const container = ref<HTMLElement | null>(null)
@@ -77,25 +76,19 @@ function refresh() {
   const m = map.value
   if (!m || !shown.value || !motion.value) return
   const zoom = m.getZoom()
-  const all: Face[] = memberFaces(props.members)
-  const byKey = new Map(all.map((face) => [face.key, face]))
+  const byId = new Map(props.members.map((member) => [member.id, member]))
   const radius = zoom >= MAX_ZOOM - 0.01 ? 0 : CLUSTER_RADIUS
   const groups = clusterPoints(
-    all.map((face) => ({ id: face.key, lng: face.lngLat[0], lat: face.lngLat[1] })),
+    props.members.map((o) => ({ id: o.id, lng: o.lng, lat: o.lat })),
     zoom,
     radius,
   )
 
-  const next: Placement[] = groups.map((g) => {
-    const group = g.ids.map((key) => byKey.get(key)!)
-    if (group.length === 1) {
-      const face = group[0]!
-      return { key: g.key, kind: 'member' as const, lngLat: g.lngLat, member: face.member, city: face.city }
-    }
-    // Both places of one member fold into the same cluster: she is one member, not two.
-    const members = clusterMembers(group)
-    return { key: g.key, kind: 'cluster' as const, lngLat: g.lngLat, members, points: group.map((face) => ({ id: face.key, lng: face.lngLat[0], lat: face.lngLat[1] })) }
-  })
+  const next: Placement[] = groups.map((g) =>
+    g.ids.length === 1
+      ? { key: g.key, kind: 'member' as const, lngLat: g.lngLat, member: byId.get(g.ids[0]!)! }
+      : { key: g.key, kind: 'cluster' as const, lngLat: g.lngLat, members: g.ids.map((id) => byId.get(id)!) },
+  )
 
   const fresh = next.filter((pin) => !onMap.has(pin.key))
   const centre = m.project(m.getCenter())
@@ -153,7 +146,7 @@ function tap(pin: Pin) {
     return
   }
   const zoom = expansionZoom(
-    pin.points,
+    pin.members.map((o) => ({ id: o.id, lng: o.lng, lat: o.lat })),
     m.getZoom(),
     MAX_ZOOM,
   )
@@ -318,7 +311,6 @@ onBeforeUnmount(() => {
         :marker-class="markerClass"
         :lng-lat="pin.lngLat"
         :member="pin.kind === 'member' ? pin.member : undefined"
-        :city="pin.kind === 'member' ? pin.city : undefined"
         :members="pin.kind === 'cluster' ? pin.members : undefined"
         :motion="motion"
         :delay="pin.delay"
