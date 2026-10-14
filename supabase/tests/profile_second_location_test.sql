@@ -1,4 +1,4 @@
--- Der zweite Ort im Profil (Testrunde 10, Auftrag `r10-second-location`; 20270332120000_profile_second_location.sql):
+-- Der zweite Ort im Profil (Testrunde 10, Auftrag `r10-second-location`; 20270403120000_profile_second_location.sql):
 --   supabase test db
 --
 -- Was der zweite Ort speichert und was nicht (Jitter, sechs Nachkommastellen, die Länge, die drei
@@ -11,7 +11,7 @@
 -- erfundene Städtenamen, damit der Seed nicht hineinredet.
 
 begin;
-select plan(38);
+select plan(39);
 
 create schema if not exists tests;
 
@@ -128,6 +128,13 @@ update public.profiles set city = 'Probstadt', lat = 54.0969, lng = 13.3821 wher
 update public.profiles set city2 = ' Probstadt ', lat2 = 47.996, lng2 = 7.8494 where id = :'offen_id';
 select is((select city2 from public.profiles where id = :'offen_id'), null,
   'the same city twice is one place');
+
+-- Auch Akzente und Umlaute: "Zürich" und "Zurich" sind derselbe Ort (matching_fold,
+-- dieselbe Regel wie die Stadt-Gemeinsamkeit im Matching).
+update public.profiles set city = 'Zürich', lat = 47.3769, lng = 8.5417 where id = :'offen_id';
+update public.profiles set city2 = 'Zurich', lat2 = 47.996, lng2 = 7.8494 where id = :'offen_id';
+select is((select city2 from public.profiles where id = :'offen_id'), null,
+  'a city under another accent is the same place');
 
 -- Wird der erste Ort geleert, geht der zweite mit.
 update public.profiles set city = null, lat = null, lng = null where id = :'offen_id';

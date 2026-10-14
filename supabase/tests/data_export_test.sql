@@ -9,7 +9,7 @@
 -- no reports. A decline stays hidden from the member who asked.
 
 begin;
-select plan(28);
+select plan(32);
 
 create schema if not exists tests;
 
@@ -93,6 +93,17 @@ select public.share_phone(:'ab_conv', gen_random_uuid());
 select public.block_member(:'eva_id');
 select public.report_member(:'bea_id', 'sonstiges', 'Bericht über Bea');
 
+-- A poll of Ana's that Bea votes in: the export carries the poll keys (the question, every option and
+-- how many chose it, never who) even when a later migration rebuilds export_my_data() for a new field —
+-- exactly what was lost in #265.
+select public.create_post(gen_random_uuid(), 'poll', 'all', null, null,
+  '{"question":"Was lesen wir im Herbst?","multi":false,"options":[{"label":"Emma"},{"label":"Middlemarch"}]}') as ana_poll \gset
+reset role;
+select id as ana_poll_option from public.feed_poll_options where post_id = :'ana_poll' and position = 1 \gset
+select tests.act_as(:'bea_id');
+select public.vote(:'ana_poll', array[:'ana_poll_option']::uuid[]);
+select tests.act_as(:'ana_id');
+
 -- --------------------------------------------------------------- her export
 
 select ok(not has_function_privilege('anon', 'public.export_my_data()', 'execute'), 'a visitor exports nothing');
@@ -135,6 +146,14 @@ select is((select array_agg(k order by k) from jsonb_object_keys((:'ana_export':
   'the devices she gets push notifications on: when, which browser');
 select ok(position('ana-device-export' in :'ana_export') = 0, 'never the address at the push service, nor its keys');
 
+-- Her poll stands in her Feed posts, with the question and the votes per answer (never who).
+select is((:'ana_export'::jsonb) #>> '{feed_posts,0,poll,question}', 'Was lesen wir im Herbst?',
+  'her poll in her Feed posts: the question');
+select is((:'ana_export'::jsonb) #>> '{feed_posts,0,poll,options,1,votes}', '1',
+  'with every option and how many chose it');
+select is((:'ana_export'::jsonb) -> 'feed_poll_votes', '[]'::jsonb,
+  'and the key for her own votes, empty because she did not vote');
+
 select ok(position('+491702222222' in :'ana_export') = 0, 'Bea''s number appears nowhere');
 select ok(position(:'bea_email' in :'ana_export') = 0, 'nor Bea''s address');
 select ok(position('Bericht' in :'ana_export') = 0, 'nor any report, hers or about her');
@@ -144,6 +163,8 @@ select ok(not ((:'ana_export'::jsonb) ? 'reports'), 'there is no reports section
 
 select tests.act_as(:'bea_id');
 select is(public.export_my_data() ->> 'phone', '+491702222222', 'Bea''s own export has her number');
+select is((select v ->> 'option' from jsonb_array_elements(public.export_my_data() -> 'feed_poll_votes') v),
+  'Middlemarch', 'and the vote she cast, with the option she chose (never with whose it was)');
 select ok(position('+4915111111111' in public.export_my_data()::text) = 0,
   'Ana''s number is not in Bea''s export either');
 select tests.act_as(:'dora_id');
