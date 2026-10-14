@@ -136,7 +136,8 @@ describe('the Feed store', () => {
     store.composer.visibility = 'friends'
     expect(await store.submit()).toBe(true)
     expect(store.composer.open).toBe(false)
-    expect(store.posts[0]).toMatchObject({ body: 'Hallo ihr Lieben', visibility: 'friends', mine: true })
+    const posted = store.posts[0]!
+    expect(posted).toMatchObject({ body: 'Hallo ihr Lieben', visibility: 'friends', mine: true })
     expect(store.composer.text).toBe('')
 
     // Next time the sheet opens on what she chose, also after a relaunch of the app.
@@ -149,17 +150,19 @@ describe('the Feed store', () => {
     again.closeComposer()
 
     await again.open(ida.id)
-    const mine = again.posts[0]!
-    again.openEdit(mine)
+    // The Feed is shared with the other files' members: a post of theirs can be newer than hers and sit above it,
+    // so hers is looked up by id, wherever in the page it is.
+    const herPost = () => again.posts.find((p) => p.id === posted.id)
+    again.openEdit(herPost()!)
     expect(again.composer.text).toBe('Hallo ihr Lieben')
     again.setText('Hallo ihr Lieben, ganz neu')
     expect(await again.submit()).toBe(true)
-    expect(again.posts[0]).toMatchObject({ body: 'Hallo ihr Lieben, ganz neu' })
-    expect(again.posts[0]!.editedAt).not.toBeNull()
+    expect(herPost()).toMatchObject({ body: 'Hallo ihr Lieben, ganz neu' })
+    expect(herPost()!.editedAt).not.toBeNull()
 
-    again.ask({ kind: 'delete', post: again.posts[0]! })
+    again.ask({ kind: 'delete', post: herPost()! })
     expect(await again.confirmDelete()).toBe(true)
-    expect(again.posts.find((p) => p.id === mine.id)).toBeUndefined()
+    expect(herPost()).toBeUndefined()
   })
 
   it('refuses an empty post with the sentence and keeps the sheet open', async () => {
