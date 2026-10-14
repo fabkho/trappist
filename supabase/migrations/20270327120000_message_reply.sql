@@ -376,7 +376,7 @@ grant execute on function public.send_voice(uuid, text, integer, smallint[], uui
 
 -- ------------------------------------------------------------------ export
 
--- As in 20270325120000_feed.sql, plus the message a reply answers (#r10).
+-- As in 20270326120000_feed_comments_push.sql, plus the message a reply answers (#r10).
 create or replace function public.export_my_data()
 returns jsonb
 language plpgsql
@@ -538,6 +538,9 @@ begin
 
     'notification_prefs', (
       select jsonb_build_object('requests', n.requests, 'messages', n.messages, 'accepts', n.accepts,
+                                'feed_comments', n.feed_comments, 'feed_replies', n.feed_replies,
+                                'feed_reactions', n.feed_reactions, 'feed_poll_ended', n.feed_poll_ended,
+                                'feed_pinned', n.feed_pinned, 'feed_friend_posts', n.feed_friend_posts,
                                 'updated_at', n.updated_at)
         from public.get_notification_prefs() n),
 
@@ -572,7 +575,23 @@ begin
         from public.feed_reactions r
         join public.feed_posts p on p.id = r.post_id
         left join public.profiles pa on pa.id = p.author_id
-       where r.account_id = v_uid), '[]'::jsonb)
+       where r.account_id = v_uid), '[]'::jsonb),
+
+    'feed_comments', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'post_created_at', p.created_at,
+               'post_author_name', pa.name,
+               'is_reply', c.parent_id is not null,
+               'body', c.body,
+               'created_at', c.created_at,
+               'edited_at', c.edited_at,
+               'deleted', c.deleted_at is not null,
+               'hidden_by_orga', c.hidden_at is not null)
+             order by c.created_at, c.id)
+        from public.feed_comments c
+        join public.feed_posts p on p.id = c.post_id
+        left join public.profiles pa on pa.id = p.author_id
+       where c.author_id = v_uid), '[]'::jsonb)
   );
 end;
 $$;
@@ -582,9 +601,8 @@ comment on function public.export_my_data() is
   'account (email, role, is_host, hidden, in_suggestions, consent, invite used), profile (her birth_date, job and the "Mehr über dich" fields included, among them Lese-Format, Haustiere and SuB-Höhe, top_screen_covers: the poster path of each top_screens title or null), books (top, hate, sub; with the path of each cover in covers), autobuy_authors (Auto-Buy-Autor:innen: name, Open Library key, best-known work), screens (Serien & Filme: title, TMDB kind and id, year, the path of the poster in covers), '
   'weekends (with the number she knows each by — her own export keeps the title too), connections (with the other member''s name; a request of hers that was declined reads '
   'requested), conversations with all their messages (a number another member shared is left out; a picture as its '
-  'kind, its path in chat-media (a GIF from KLIPY: its address there, "url") and its size; a voice message its path, length in ms and waveform, never the audio; '
-  'a reply the id of the message it answers, "reply_to", null otherwise), her reactions (the emoji and the message they are on: '
-  'its conversation and time), her Feed posts (text, visibility, when posted and edited) and her reactions on posts (the emoji, the post''s time and author), her '
-  'phone, her external links: Instagram, Goodreads, READO, TikTok, Fable, Bookie (handles), her blocks, notification settings, the devices she gets push notifications on (added, last '
+  'kind, its path in chat-media (a GIF from KLIPY: its address there, "url") and its size; a voice message its path, length in ms and waveform, never the audio; a reply the id of the message it answers, "reply_to", null otherwise), her reactions (the emoji and the message they are on: '
+  'its conversation and time), her Feed posts (text, visibility, when posted and edited), her reactions on posts (the emoji, the post''s time and author) and her comments (text, whether a reply, when written and edited, the post''s time and author; one she deleted reads as deleted, without its text), her '
+  'phone, her external links: Instagram, Goodreads, READO, TikTok, Fable, Bookie (handles), her blocks, notification settings (the Feed''s included), the devices she gets push notifications on (added, last '
   'confirmed, browser; never the address or keys). Never another member''s private data (no date of birth, '
   'no number), never reports. Raises not_signed_in.';
