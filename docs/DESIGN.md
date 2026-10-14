@@ -213,6 +213,10 @@ The kit is the layer's; read its README for props. How Bookretreats uses it:
   `onInk`; radius `lg`, max width 78 %. The corner towards the speaker's side is small (`tail`, 6)
   on the last message of a run only. Photos and GIFs fill the same shape. A shared phone number is a
   raised card like hers in the thread. Timestamps on long-press only.
+  An answer carries the message it answers on top of its own bubble: the accent stripe, the name (her own is "Du")
+  and its first words on one or two lines, on a quiet tint (`fill` on the paper card, `onInk` at 10 % on ink). While
+  she answers, the same quote stands over the composer as a glass bar with the ✕. A tap on a quote jumps to the
+  message and rings it in the accent for a moment (MOTION.md, "Quote").
 - **✦ list**: every list of things a member wrote (books, genres) is led by the sparkle in the
   accent; never numbers, never bullets.
 - **✦ on connect**: the one other place the sparkle may appear, sanctioned on its own: when a

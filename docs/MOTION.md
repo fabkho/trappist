@@ -137,6 +137,13 @@ the map read its durations that way until step 3 (`web/tests/motion.test.ts`, `u
   either. A double tap's ❤️ pops over the bubble: from 0.6 to full size and fading in, resting, then fading
   away a little larger (1.15), one animation over `gentle` on the `standard` curve (`heart-pop`, no overshoot).
   Reduce Motion: they are simply there; the heart is not seen.
+- **Quote.** A tap on the quote inside a bubble jumps to the message it answers and rings it once: a 2 px
+  `accent` ring 2 px off the bubble, held, then widening to 6 px and fading away over `gentle` on the `standard`
+  curve (`quote-flash`, ChatMessage). Reduce Motion (1 ms): the ring is not seen, the jump still happens.
+- **A message that answers.** The bubble follows the finger 1:1 while it is pulled to the right (no transition then —
+  it is the finger's), slowed to a third past the answer's threshold and capped; let go, it settles back over `quick`
+  on the `standard` curve. The reply arrow at the left of the row fades in and grows with the pull (0.7 → 1) on the
+  same curve, and takes the accent once letting go would answer. Nothing else in the thread moves.
 - **Arrive.** What takes a placeholder's place once its data has come fades in and rises the last
   `xs` over `standard` (`arrive`, `useArrival`).
 - **Loading.** Where a screen stands in its final shape while it loads, its placeholders breathe
