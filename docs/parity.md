@@ -2138,8 +2138,9 @@ Edge cases (exact copy):
   Germany: "Bitte wähle einen Ort in Deutschland." (database only; comes back as a refused write)
 - search down (Geoapify failing with a key, or Photon without one): "Die Ortssuche antwortet gerade nicht. Bitte versuch es gleich noch einmal."
 - hint under the city: "Wir speichern nur den Ort und setzen deinen Punkt auf der Karte ein Stück daneben."
-- the same place twice: "Das ist schon dein Wohnort. Zwei gleiche Orte sind einer." (`samePlace`, the first name
-  folded; the database drops a duplicate too, so nothing is stored twice)
+- the same place twice: "Das ist schon dein Wohnort. Zwei gleiche Orte sind einer." (`samePlace`: the two names
+  folded, so case, accents and the spaces around them do not count; the database drops a duplicate too — matched
+  with `matching_fold`, the rule the matching already uses for a shared city — so nothing is stored twice)
 - sentences go as soon as the field they are about changes
 Native note: the result list is a combobox (arrow keys, Enter, Escape on web); a native port uses its search
 field with suggestions.
