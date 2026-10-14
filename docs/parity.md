@@ -677,15 +677,19 @@ Thread:
   answer another one **of the same conversation**, hers or mine; the answer carries the quoted message on top of its
   own bubble, and a tap on the quote goes back to it. Only words, photos, GIFs and recordings may answer (a system line
   cannot; „Nummer teilen“ shares her number, it does not answer).
-  - The swipe: a finger on a bubble that goes **clearly right** (the horizontal axis wins by ≥ 8 px of travel, and the
-    gesture never starts in the left 20 px — the browser's/iOS's back swipe, `EDGE_PX`) pulls the bubble along 1:1 and
+  - The swipe: a finger on a bubble that goes **clearly right** — right by at least 8 px and 1.5× as far as it goes up
+    or down (`AXIS_PX`/`AXIS_RATIO`, so a thumb that scrolls diagonally keeps the scroll and a finger to the left is
+    never the swipe's), and never starting in the left 20 px (the browser's/iOS's back swipe, `EDGE_PX`) — pulls the
+    bubble along 1:1 and
     shows the reply arrow at the left of the row, fading and growing with the pull. Past **60 px** (`REPLY_THRESHOLD`)
     a light haptic tick says letting go will answer, the arrow lights in the accent, and the pull slows to a third of
     the finger and stops at 88 px. Let go there: the composer quotes that message. Let go short of it, drag left, or
     take the finger off with a scroll: nothing happens and the bubble settles back (`quick`, `standard`). Only a finger
     or a pen swipes; a mouse drag selects text, as before. The press is the swipe's once it is horizontal, so no
     reaction bar opens under it, and the click that ends a swipe is not a tap on the bubble (`touch-action:
-    manipulation` on the bubble; the thread's own scroll is never touched).
+    manipulation` on the bubble; the thread's own scroll is never touched, and the thread never scrolls sideways —
+    `overflow-x: clip`). A tap on the quote is a tap only when it is one: the click that ends a long press (the bar over
+    the bubble) or a swipe is swallowed, as it is on the bubble itself.
   - Without a gesture: the message's menu (the reaction bar, long press / „Reagieren“) carries „Antworten“ next to
     „Kopieren“ — for a mouse, a keyboard and VoiceOver (`chat.reactionReply`).
   - The composer shows the quote over the capsule while she answers: the accent stripe, the name ("Du" for her own

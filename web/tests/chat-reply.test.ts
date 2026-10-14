@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   AXIS_PX,
+  AXIS_RATIO,
   EDGE_PX,
   REPLY_MAX,
   REPLY_THRESHOLD,
@@ -31,10 +32,24 @@ describe('the swipe', () => {
     expect(gestureAxis(0, 0)).toBe('none')
     expect(gestureAxis(AXIS_PX - 1, AXIS_PX - 1)).toBe('none')
     expect(gestureAxis(AXIS_PX, 0)).toBe('horizontal')
-    expect(gestureAxis(-AXIS_PX, 0)).toBe('horizontal')
     expect(gestureAxis(0, AXIS_PX)).toBe('vertical')
     expect(gestureAxis(6, 40)).toBe('vertical')
+  })
+
+  it('keeps the thread scrolling: only a clearly rightward finger is the swipe\'s', () => {
+    // A thumb that scrolls wanders sideways as it goes, and a finger to the left never answers.
+    expect(gestureAxis(-AXIS_PX, 0)).toBe('vertical')
+    expect(gestureAxis(-60, 4)).toBe('vertical')
+    expect(gestureAxis(AXIS_PX, AXIS_PX - 1)).toBe('vertical')
+    expect(gestureAxis(40, 30)).toBe('vertical')
+    // Right enough to be a swipe.
     expect(gestureAxis(40, 6)).toBe('horizontal')
+    expect(gestureAxis(AXIS_PX, 0)).toBe('horizontal')
+    expect(gestureAxis(60, 39)).toBe('horizontal')
+    expect(gestureAxis(60, 41)).toBe('vertical')
+    // The ratio is the rule, not a magic number.
+    expect(gestureAxis(REPLY_THRESHOLD, REPLY_THRESHOLD / AXIS_RATIO - 1)).toBe('horizontal')
+    expect(gestureAxis(REPLY_THRESHOLD, REPLY_THRESHOLD / AXIS_RATIO + 1)).toBe('vertical')
   })
 
   it('answers only past the threshold', () => {

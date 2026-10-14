@@ -495,9 +495,13 @@ export const useChatStore = defineStore('chat', () => {
     }
     for (const id of wanted) {
       quoting.add(id)
-      const result = await repo.chat.message(id)
-      quoting.delete(id)
-      if (result.error === null) quoted[id] = result.data
+      try {
+        const result = await repo.chat.message(id)
+        if (result.error === null) quoted[id] = result.data
+      } finally {
+        // Whatever happened (a refusal, a broken answer): this id is not being asked for any more.
+        quoting.delete(id)
+      }
     }
   }
 

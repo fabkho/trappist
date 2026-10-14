@@ -11,7 +11,7 @@ import type { GifItem } from '~/data/klipy'
 import { coverFrom, reasonBook, type Reason } from '~/data/matching'
 import type { MemberProfile } from '~/data/members'
 import { useVoicePlayer } from '~/composables/useVoicePlayer'
-import { prefersReducedMotion } from '#ui/utils/motion'
+import { durationToken, prefersReducedMotion } from '#ui/utils/motion'
 import { useChatStore, type ChatItem, type ItemQuote } from '~/stores/chat'
 import { useProfileStore } from '~/stores/profile'
 import { useSafetyStore } from '~/stores/safety'
@@ -202,15 +202,20 @@ function toBottom() {
   if (el) el.scrollTop = el.scrollHeight
 }
 
-async function older() {
+/**
+ * Scrolls the thread a little further up (it keeps what she was reading where it was); resolves
+ * true when a page came in, so a quote's jump can page until its message is there.
+ */
+async function older(): Promise<boolean> {
   const el = scroller.value
-  if (!el) return
+  if (!el) return false
   const fromBottom = el.scrollHeight - el.scrollTop
   const added = await store.loadOlder()
-  if (!added) return
+  if (!added) return false
   await nextTick()
   // The page above came in; what she was reading stays where it was.
   el.scrollTop = el.scrollHeight - fromBottom
+  return true
 }
 
 /** The thread's height as last seen: a scroll that comes with a new height is the browser's, not hers. */
@@ -469,7 +474,9 @@ function messageElement(id: string): HTMLElement | null {
   return scroller.value?.querySelector<HTMLElement>(`[data-testid="chat.message"][data-id="${id}"]`) ?? null
 }
 
-const HIGHLIGHT_MS = 1_400
+/** How long the ring stays on the message a quote jumped to: the animation's own length (`gentle`),
+ *  held for a moment longer so it is still there when the smooth scroll lands. */
+const HIGHLIGHT_MS = durationToken('gentle') * 3
 /** The message a quote just jumped to: it wears the accent ring for a moment. */
 const highlightId = ref<string | null>(null)
 let highlightTimer: ReturnType<typeof setTimeout> | undefined
@@ -483,6 +490,7 @@ async function openQuote(id: string) {
     element = messageElement(id)
   }
   if (!element) return
+  closeReactions()
   element.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   clearTimeout(highlightTimer)
   highlightId.value = null
@@ -795,6 +803,9 @@ const profileLabel = computed(() =>
   position: absolute;
   inset: 0;
   overflow-y: auto;
+  /* A bubble pulled right (the swipe to answer, r10) sits past the thread's edge: clipped, never a
+     sideways scroll of the thread. */
+  overflow-x: clip;
   overscroll-behavior: contain;
   /* A double tap likes a message (ChatMessage), it does not zoom the page on iOS. */
   touch-action: manipulation;
