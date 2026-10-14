@@ -5,6 +5,7 @@ import { createAuth, translateAuthError, type Auth } from '~/data/auth'
 import { useProfileStore } from '~/stores/profile'
 import { usePushStore } from '~/stores/push'
 import { useRealtimeStore } from '~/stores/realtime'
+import { clearPreviewCache } from '~/data/previewImages'
 import { clearMediaCache } from '~/utils/storageCache'
 
 export type SessionStatus = 'loading' | 'signedOut' | 'signedIn'
@@ -245,6 +246,8 @@ export const useSessionStore = defineStore('session', () => {
     // (app/utils/storageCache.ts): a second member on the same phone must not be
     // handed the pictures out of its cache.
     await clearMediaCache(globalThis.caches)
+    // The covers and posters she searched for (data/previewImages.ts) likewise.
+    await clearPreviewCache(globalThis.caches)
     adopt(null)
   }
 
