@@ -1,4 +1,5 @@
 import type { FeedVisibility } from '~/data/feed'
+import { chat } from './chat'
 
 /**
  * The sentences of the Feed (docs/plans/feed.md, waves F1 and F2): the tab, the list, the cards, the composer, the
@@ -60,6 +61,19 @@ export const feed = {
     mine: 'Du',
   },
 
+  /** The photos of a post (wave F3): the grid in the card and the viewer a tap opens. */
+  photos: {
+    /** One photo of the grid, a button: „Foto 2 von 3 von Anna, groß ansehen“. */
+    open: (n: number, total: number, name: string) => `Foto ${n} von ${total} von ${name}, groß ansehen`,
+    /** The photo's alt text and the viewer's names. */
+    alt: (n: number, total: number, name: string) => (total === 1 ? `Foto von ${name}` : `Foto ${n} von ${total} von ${name}`),
+    viewer: 'Foto',
+    close: 'Schließen',
+    gif: 'GIF',
+    /** Only the Orga's report page: the photos of the reported post. */
+    reported: 'Fotos',
+  },
+
   /** The pinned announcement (Libellus' lit card). */
   pinned: {
     eyebrow: 'Angepinnt · Ankündigung',
@@ -88,7 +102,28 @@ export const feed = {
     whyAll: 'Alle Mitglieder aus allen Volumes. Nie öffentlich im Netz.',
     whyFriends: 'Nur die Mitglieder, mit denen du verbunden bist.',
     editNote: 'Du änderst nur den Text. Wer ihn sieht, bleibt wie es war. Danach steht „bearbeitet“ dabei.',
+    /** The kind pills: what she writes (wave F3: words, photos). */
+    kindLabel: 'Art des Beitrags',
+    kinds: { text: 'Text', image: 'Foto' },
+    /** A photo post's words are a caption. */
+    captionLabel: 'Bildunterschrift (optional)',
+    captionPlaceholder: 'Schreib etwas zu deinen Fotos …',
+    photos: {
+      add: 'Fotos hinzufügen',
+      addLabel: (n: number, max: number) => `Fotos hinzufügen, ${n} von ${max}`,
+      remove: (n: number) => `Foto ${n} entfernen`,
+      preview: (n: number) => `Dein Foto ${n}`,
+      preparing: 'Foto wird vorbereitet',
+      limit: (max: number) => `Es passen höchstens ${max} Fotos in einen Beitrag.`,
+      note: 'Deine Fotos werden auf dem Handy verkleinert, Ort und Kamera-Daten bleiben nicht erhalten. Nach dem Teilen kannst du sie nicht mehr ändern, nur den Beitrag löschen.',
+      uploading: 'Fotos werden hochgeladen …',
+    },
+    editPhotoNote:
+      'Du änderst nur die Bildunterschrift. Die Fotos lassen sich nicht ändern: lösch den Beitrag und teile ihn neu. Danach steht „bearbeitet“ dabei.',
   },
+
+  /** A picked file that cannot be shared (the chat's sentences). */
+  photoErrors: chat.photoErrors,
 
   /** The post's „⋯“ menu. */
   menu: {
@@ -113,8 +148,11 @@ export const feed = {
   deleteAsk: {
     title: 'Beitrag löschen?',
     text: 'Er verschwindet für alle, mit seinen Reaktionen. Das lässt sich nicht rückgängig machen.',
+    textPhotos: 'Er verschwindet für alle, mit seinen Reaktionen und Fotos. Das lässt sich nicht rückgängig machen.',
     orgaText: (name: string) =>
       `Der Beitrag von ${name} verschwindet für alle, mit seinen Reaktionen. Das lässt sich nicht rückgängig machen und steht im Protokoll.`,
+    orgaTextPhotos: (name: string) =>
+      `Der Beitrag von ${name} verschwindet für alle, mit seinen Reaktionen und Fotos. Das lässt sich nicht rückgängig machen und steht im Protokoll.`,
     confirm: 'Löschen',
   },
 
@@ -145,6 +183,7 @@ export const feed = {
     loadFailed: 'Die Kommentare konnten nicht geladen werden.',
     retry: 'Erneut laden',
     reply: 'Antworten',
+    gif: 'GIF',
     replyLabel: (name: string) => `Auf den Kommentar von ${name} antworten`,
     moreReplies: (n: number) => (n === 1 ? '1 weitere Antwort' : `${n} weitere Antworten`),
     edited: 'bearbeitet',

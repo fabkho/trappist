@@ -70,3 +70,29 @@ describe('morphFrames', () => {
     expect(morphFrames(face, { left: 0, top: 0, width: 0, height: 0 }, radius)).toBeNull()
   })
 })
+
+describe('morphFrames from a rounded tile', () => {
+  const radius = '16px'
+
+  it('starts as the tile with its own corners, in the picture\'s scale, not as a circle', () => {
+    // A 171 × 171 tile of a 390 × 390 photo: scale 0.4385, a 12 px corner is 27.37 px of the picture.
+    const tile = { left: 20, top: 100, width: 171, height: 171 }
+    const rest = { left: 0, top: 200, width: 390, height: 390 }
+    const { start } = morphFrames(tile, rest, radius, 0, 12)!
+    expect(start.clipPath).toBe('inset(0px 0px 0px 0px round 27.37px)')
+  })
+
+  it('is never rounder than the circle, so a pill-shaped face still starts as a circle', () => {
+    const face = { left: 159, top: 100, width: 72, height: 72 }
+    const rest = { left: 15, top: 200, width: 360, height: 360 }
+    expect(morphFrames(face, rest, radius, 0, 9999)!.start.clipPath).toBe('inset(0px 0px 0px 0px round 180px)')
+  })
+
+  it('crops a landscape photo to the tile\'s own shape (tall tile: the middle of the picture)', () => {
+    const tile = { left: 20, top: 100, width: 171, height: 228 }
+    const rest = { left: 0, top: 200, width: 400, height: 300 }
+    const { start } = morphFrames(tile, rest, radius, 0, 12)!
+    // The crop is 3:4 of the picture's height 300: 225 wide, 87.5 off each side.
+    expect(start.clipPath).toBe('inset(0px 87.5px 0px 87.5px round 15.79px)')
+  })
+})

@@ -762,6 +762,11 @@ export const useChatStore = defineStore('chat', () => {
     return started
   }
 
+  /** Tells KLIPY a GIF was sent (its share count; `q` the words that found it): the Feed's comments use the picker too. */
+  function shareGif(gif: GifItem, q = '') {
+    void klipyApi()?.share(gif, q)
+  }
+
   /** The page keeps the thread at its newest when she sends; it listens for this. */
   const sentAt = ref(0)
   function stick() {
@@ -1333,6 +1338,7 @@ export const useChatStore = defineStore('chat', () => {
     sendPhoto,
     sendVoice,
     sendGif,
+    shareGif,
     react,
     sentAt,
     retry,

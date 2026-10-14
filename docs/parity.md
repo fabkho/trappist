@@ -991,8 +991,8 @@ IDs: `chat.phoneSheet` (the panel; `data-step` on its content), `chat.phoneSheet
 Flow: `web/e2e/chat.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Feed  (web: `app/pages/feed/index.vue`, `[id].vue`, `components/feed/*`, `components/ReactionBar.vue`, `stores/feed.ts`, `copy/feed.ts`, `data/feed.ts`; waves F1 and F2, docs/plans/feed.md)
-Purpose: the members' tab: text posts, newest first, for „Alle“ or „Nur Freunde“; reactions; the Orga's pinned announcement.
+### Feed  (web: `app/pages/feed/index.vue`, `[id].vue`, `components/feed/*`, `components/ReactionBar.vue`, `stores/feed.ts`, `copy/feed.ts`, `data/feed.ts`, `data/photo.ts`; waves F1 to F3, docs/plans/feed.md)
+Purpose: the members' tab: text and photo posts, newest first, for „Alle“ or „Nur Freunde“; reactions; the Orga's pinned announcement.
 Frame (layout C): the head as Friends and the Orga carry theirs (date in mono over the large title „Feed“, `feed.date`,
 `feed.title`), the round ink pencil `feed.compose` (40, `shadow-button`) at its end; `UiSegmented` „Alle“ · „Nur Freunde“
 (`feed.filter`, `feed.filter.all|friends`); under it the pinned card and the post cards in `UiListMotion`.
@@ -1012,13 +1012,26 @@ reactions chip (`feed.reactions`, the top three emoji and `feed.reactionCount`, 
 capsule (`ReactionBar testid="feed"`: `feed.reactionBar`, `feed.reactionPick` with `data-emoji`; one at a time; closes on pick,
 Escape or a tap outside). A hidden post (Orga) for its author: greyed, „Von der Orga ausgeblendet. Nur du siehst diesen Beitrag
 noch, du kannst ihn löschen.“ (`feed.hiddenNote`), no reactions.
+Photos (F3; `components/feed/FeedImages.vue`, layout `imageGrid.ts`): a photo post shows one to four photos under its caption (`feed.images`, `data-count`; each tile a
+button `feed.image` with „Foto 2 von 3 von Anna, groß ansehen“; a skeleton until its signed URL is there; a GIF from her gallery carries a small „GIF“): **1** in its own
+proportions held between 4:5 and 16:9, **2** side by side (3:2 together), **3** the first large on the left and two stacked on the right (4:3), **4** two by two
+(squares); tiles are `rounded-md`, `gap-xs`, `object-fit: cover`. A tap opens the photo whole in `UiMediaViewer` (`feed.viewer`, `.viewerImage`, `.viewerClose`), growing out of the tile
+(its own corner radius, 340 ms in, 240 ms out; a cross-fade under Reduce Motion), Esc / tap / swipe down close it; one photo at a time (close, tap another). The URLs are signed
+for 15 minutes and asked for again once ten minutes old, and when a photo fails to load. A photo post without a caption has no text at all. The post page and the pinned card show the
+same grid. Photos cannot be edited: „Bearbeiten“ changes the caption only (`feed.composerEditNote`: „Du änderst nur die Bildunterschrift. Die Fotos lassen sich nicht ändern: lösch den
+Beitrag und teile ihn neu. …“); the delete question says „… mit seinen Reaktionen und Fotos.“
 Reaction: optimistic, a refusal rolls it back with „Deine Reaktion ist nicht angekommen. Bitte versuch es noch einmal.“
 (`feed.actionError`). The same emoji again takes it back.
 Pinned (`feed.pinned`): Libellus' lit card (`UiAmbient` with `announcePoolA/B`, `--opacity-announce`), mono eyebrow „Angepinnt ·
 Ankündigung“, the first line as a serif headline (`feed.headline`; a short text without a break is all headline, a long one has none),
 the rest in Geist (six lines), the author and time, the reactions; above the list in both views, not part of the pages.
 Pill: another member's new post (`feed.new` live) raises „Neue Beiträge“ (`feed.new`), a tap reads page 1 and scrolls to the top.
-Composer (`UiSheet`, `feed.composer`, `.cancel`, `.action` „Teilen“): the layer's text area `feed.composerText` in the serif, counter
+Composer (`UiSheet`, `feed.composer`, `.cancel`, `.action` „Teilen“): the kind pills `feed.kind.text|image` („Text“, „Foto“; `feed.kinds`, not while editing; „Foto“ with none yet opens the
+gallery at once); with „Foto“ a strip of up to four tiles `feed.composerPhotos`: each photo `feed.composerPhoto` with a ✕ `feed.composerPhotoRemove`, a skeleton while a file is made ready,
+and the tile `feed.composerAddPhoto` („+ 3 / 4“) → the gallery (`feed.photoInput`, several files at once); the sentence under it says the photos shrink on the phone, lose place and camera
+data and cannot be changed after sharing (`feed.composerPhotoNote`; „Fotos werden hochgeladen …“ while sharing); the text field is then „Bildunterschrift (optional)“ and „Teilen“ is on with one
+photo and no words. Errors in `feed.composerError`: a file that is no photo „Bitte wähle ein Foto (JPEG, PNG, WebP) oder ein GIF.“, one that cannot be opened, one too large, a fifth photo „Es
+passen höchstens 4 Fotos in einen Beitrag.“, a failed upload „Ein Foto konnte nicht hochgeladen werden. Bitte versuch es noch einmal.“ (the photos already up are not uploaded again on a retry). The layer's text area `feed.composerText` in the serif, counter
 `feed.composerCount` (n / 2000), „Wer sieht das?“ with two pills `feed.visibility.all|friends` and the sentence what it means (`feed.composerWhy`:
 „Alle Mitglieder aus allen Volumes. Nie öffentlich im Netz.“ / „Nur die Mitglieder, mit denen du verbunden bist.“); the default is her last
 choice on this device, the first time „Alle“; „Teilen“ is off while the text is empty; her text survives Cancel (until the app restarts).
@@ -1041,9 +1054,9 @@ Comments (F2, for every post kind, polls included; `components/feed/FeedCommentI
   first name; the database also stores which reply it answers, to push her). Under a comment the first reply shows and „2 weitere Antworten“ (`feed.moreReplies`) opens the rest.
 - A tombstone (the comment has replies): a neutral face, „Kommentar gelöscht“ (`feed.commentDeleted`), no menu, the replies stay. A comment the Orga hid: its author reads her text
   greyed with „Von der Orga ausgeblendet. Nur du siehst diesen Kommentar noch, du kannst ihn löschen.“ (`feed.commentHiddenNote`); everybody else only „Von der Orga
-  ausgeblendet“ (`feed.commentHidden`). The count under a card (`feed.commentsButton`, the bubble and `feed.commentCount`, opens the post) leaves tombstones out.
+  ausgeblendet“ (`feed.commentHidden`). A GIF (`feed.commentGif`, loaded from KLIPY, in its own proportions, 3/5 of the column) stands under the words or alone. The count under a card (`feed.commentsButton`, the bubble and `feed.commentCount`, opens the post) leaves tombstones out.
 - The bar is `ChatComposer` in `comment` mode (`testid="feed.comment"`: `feed.comment.composer`, `.input`, `.send`, `.note`, `.noteClose`; 1000 characters; „Kommentieren …“ /
-  „Antworten …“): the same glass capsule, round send button, growth to five lines, Return only on a desktop; no Foto, GIF or microphone (the GIF button comes in F3). The pill above it
+  „Antworten …“): the same glass capsule, round send button, growth to five lines, Return only on a desktop; no Foto or microphone; one chip „GIF“ (`feed.comment.gifButton`, only with KLIPY configured and not while she changes a comment) opens the chat's picker sheet and a pick is posted as a comment or reply at once (F3). The pill above it
   is „Antwort an <Vorname> ×“ or „Kommentar bearbeiten ×“; a ✕ takes back the offered mention. Sending waits for the database (the text stays and `feed.commentError` says why when
   refused: „Dein Kommentar darf höchstens 1000 Zeichen lang sein.“ …), then the thread is read again; her new top-level comment is scrolled to. A post the Orga hid takes no comment
   („Unter diesem Beitrag kannst du nicht mehr kommentieren.“ `feed.commentsClosed`). Dragging the page closes the keyboard, as in the chat.
@@ -1059,12 +1072,13 @@ Tab: `tabs.feed` (icon `feed`); the dot `tabs.feedDot` only for a pinned post no
 Feed shows it, or when she pins it); read again on every tab change and after a live resync; label „Feed, neue Ankündigung“. Five tabs (admins):
 `tabCompact` 62 each.
 Realtime: `feed.new` (post, author, visibility) to each member who may read the post; the page also reads again when the app comes back.
-Not here yet: images, books, polls (F3–F4), the GIF button in the comment bar (F3).
+Not here yet: books (F3), polls (F4).
 Push and Einstellungen (F2): see „Push-Benachrichtigungen“ and „Einstellungen“.
-Flow: none (the e2e diet removed `feed.spec.ts`, docs/plans/ci-cost.md §2 and §10): friends-only reaches her friend and not Clara,
+Flow: one step of `chat-media.spec.ts` (F3: Ida shares a photo with EXIF for her friends, Berit sees it in her Feed, opens it whole, the stored object has no metadata); otherwise none (the e2e diet removed `feed.spec.ts`, docs/plans/ci-cost.md §2 and §10): friends-only reaches her friend and not Clara,
 edit „bearbeitet“, reaction, Berit's comment and Anna's answer under it, the Orga pins, the dot, the pinned card, Clara reports it —
 `supabase/tests/feed_test.sql`, `supabase/tests/feed_comments_test.sql`, `supabase/tests/feed_push_test.sql`,
-`web/tests/feed.test.ts`, `web/tests/feed-store.test.ts`, `web/tests/feed-pure.test.ts`.
+`supabase/tests/feed_media_test.sql`, `supabase/tests/feed_comment_gifs_test.sql`, `web/tests/feed.test.ts`, `web/tests/feed-store.test.ts`, `web/tests/feed-pure.test.ts`,
+`web/tests/feed-photos.test.ts`, `web/tests/feed-image-grid.test.ts`, `web/tests/ui-flip.test.ts`.
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Blockieren und Melden  (web: `components/safety/*`, `stores/safety.ts`, `copy/safety.ts`, `data/safety.ts`; the "⋯" in `components/member/MemberSheet.vue` and the chat head in `app/pages/friends/[id].vue`)

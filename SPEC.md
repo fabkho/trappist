@@ -218,11 +218,11 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
   profile and the changes in Profil-Auswahl included.
 - No "make Orga" in the app: admin and host are set server-side only.
 
-### 4.7 Feed (a tab, `/feed`; docs/plans/feed.md, waves F1 and F2 of four)
+### 4.7 Feed (a tab, `/feed`; docs/plans/feed.md, waves F1, F2 and F3 (photos, GIFs in comments) of four)
 
 A fourth member tab between Friends and Profil (the app still starts on the map). Members post; F1 holds **text
 posts** (1–2000 characters), F2 adds **comments with one reply level** (they belong to every post kind, polls included),
-later waves add photos (F3), books (F3) and polls (F4).
+F3 adds **photo posts** (1–4 photos and an optional caption) and GIFs in comments; books and polls come later (F3 books, F4).
 - **Newest first, always**, 20 per page by keyset (`created_at`, `id`); a sentinel under the last post loads the next
   page. The filter **Alle** (default) / **Nur Freunde** (posts of her connections and her own).
 - **Who sees a post** is chosen per post and enforced by RLS: **Alle** = every member with a finished profile, of
@@ -231,6 +231,14 @@ later waves add photos (F3), books (F3) and polls (F4).
   with a hidden profile cannot post. Visibility is not editable afterwards.
 - **Write**: the pencil opens a `UiSheet` (text, „Wer sieht das?“ with the sentence what it means; her last choice is the
   default on this device). Idempotent on a client id, 20 posts per 24 h.
+- **Photo posts (F3)**: the sheet's kind pills **Text** / **Foto**; up to **four** photos, each made ready on her phone like a chat photo
+  (≤ 1600 px, JPEG ≤ 2 MB without EXIF; a GIF from the gallery stays one) and uploaded into the private bucket `feed-media` when she shares; an
+  optional caption. The card lays them out as Instagram does (one in its own proportions, two side by side, one large with two beside it, two by
+  two); a tap opens the photo in the viewer (`UiMediaViewer`, growing out of the tile). **Photos are not editable** (delete the post instead);
+  the caption is. Who reads a photo is the post's own rule: the storage policy asks `feed_post_visible()` per object and the app asks for signed
+  URLs (15 minutes) — a public bucket could not hold „Nur Freunde“. A post the Orga hid is unreadable at once; delete (hers, the Orga's, her
+  account) queues the files for the sweep (`chat-media-sweep`, one hour at most); an upload no post uses goes after a day. The Orga reads the
+  photos of a reported post while the report is open.
 - **Edit** her own text any time; a changed text carries **„bearbeitet“**. **Delete** her own post for good.
 - **Reactions**: the chat's six emoji, one per member and post (a heart opens the capsule; the chip lists who).
 - **Pinned announcement**: the Orga (admins; the host is one) pins one „Alle“ post; it stands above the list in both views on
@@ -246,7 +254,8 @@ later waves add photos (F3), books (F3) and polls (F4).
   place; the author of the post deletes any comment under hers). The comment field is **the chat's floating composer** (the glass
   capsule over the page, the round send button; „Antwort an …“ / „Kommentar bearbeiten“ as the pill above it). A comment of a
   blocked or banned member is not there for her. Report a comment from its „⋯“ (the text goes along); the Orga hides, shows and
-  deletes a comment (logged, from the feed or from the report).
+  deletes a comment (logged, from the feed or from the report). **A GIF (F3)**: the bar's „GIF“ chip opens the chat's picker (KLIPY), a pick is posted
+  as a comment or reply (alone or beside the words); the database keeps KLIPY's address and size only.
 - **Push (F2)** like Instagram, name and kind only, never the text: a comment on her post, a reply to her comment (or to the reply
   she wrote), a reaction (at most one per post and hour), the Orga's announcement, a friend's new post, and (F4) the end of her poll.
   Six switches in Einstellungen → „Feed“: **on** for comments, replies, poll ended and announcements, **off** for reactions and
@@ -490,6 +499,17 @@ Row-Level Security (all tables):
   `feed_may_react`), the emoji from `reaction_emojis()`. `reports` gains `post_id` and `excerpt`; `report_feed_item`;
   `admin_reports.from_post`, `admin_report.post`. `feed.new` is broadcast to each member who may read the new post.
   Posts and reactions go with the account; `export_my_data()` lists `feed_posts` and `feed_reactions`.
+- **Feed photos (F3)**: `feed_posts.kind` is `text` | `image`; `feed_post_images (post_id → feed_posts cascade, position 0–3, path unique,
+  width, height, media_kind image|gif)` has no grant (read through `feed_post_images(post)`, which `feed_post` carries as `images`); bucket `feed-media`
+  (private, 2 MB, JPEG/WebP/GIF; `{author}/{uuid}.ext`); policies `feed_media_select` (`feed_media_readable`: her own object, an object of a post
+  `feed_post_visible()` lets her read, the Orga an object of a post with an open report), `feed_media_insert_own` (`feed_media_writable`: her
+  folder, a complete, non-banned, non-hidden member), `feed_media_delete_own`; `create_post(…, p_images)` (1–4 photos for kind image, each in her
+  folder, uploaded, unused; none for text), `edit_post` (the caption of a photo post may be emptied), `my_feed_media()` for the account deletion;
+  `chat_media_trash.bucket` and `chat_media_sweep_batch(limit, grace, bucket)` make the sweep take `feed-media` too (a trigger on `feed_post_images`
+  queues deleted posts' files); `admin_report.post.images`; the export lists the photos.
+- **Feed comment GIFs (F3)**: `feed_comments.media_url / media_width / media_height` (KLIPY's https address on `static*.klipy.com`, checked as
+  `messages.media_url`); a comment holds words, a GIF or both; `add_comment(…, p_media_url, p_media_width, p_media_height)`; a tombstone keeps none;
+  `feed_comments()` carries them; `admin_report.comment.media_url`; the export lists the address.
 - **Feed comments (F2)**: `feed_comments (id, post_id → feed_posts cascade, author_id → profiles set null, parent_id → self cascade,
   reply_to_id, body 1–1000 or null for a tombstone, client_id, created_at, edited_at, deleted_at, hidden_at/by)`; one reply level
   (trigger `feed_comments_one_level`); **no grant at all**: `add_comment` (idempotent, 100 per 24 h), `edit_comment`, `delete_comment`

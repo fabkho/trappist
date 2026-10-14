@@ -3,6 +3,7 @@ import { done, failed, loaded, refusedWith, type Done, type Loaded } from './res
 import { avatarPublicUrl, translateProfileError, type Book, type Genre } from './profile'
 import { moreFromRow, type Handles, type MoreAboutMe } from './more'
 import type { ReportReason } from './safety'
+import { toFeedImages, type FeedImage } from './feed'
 
 // ======================================================================= types
 
@@ -278,6 +279,8 @@ export type ReportedPost = {
   hidden: boolean
   pinned: boolean
   deleted: boolean
+  /** The photos of a photo post (wave F3), read through signed URLs while the report is open; none for a text. */
+  images: FeedImage[]
 }
 
 /** The Feed comment a report is about: what was reported, and what it says now. */
@@ -656,6 +659,7 @@ type ReportDetailRow = {
     hidden: boolean
     pinned: boolean
     deleted: boolean
+    images?: FeedImage[] | null
   } | null
   resolved_at: string | null
   resolved_by: string | null
@@ -1089,6 +1093,7 @@ export function createAdmin(client: SupabaseClient) {
               hidden: r.post.hidden,
               pinned: r.post.pinned,
               deleted: r.post.deleted,
+              images: toFeedImages(r.post.images),
             }
           : null,
         reporter: r.reporter

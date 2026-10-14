@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { firstName } from '~/components/orga/format'
 import { feed as copy } from '~/copy/feed'
-import { FEED_BODY_MAX, FEED_VISIBILITIES, type FeedVisibility } from '~/data/feed'
+import { FEED_BODY_MAX, FEED_IMAGES_MAX, FEED_VISIBILITIES, type FeedKind, type FeedVisibility } from '~/data/feed'
+import { PHOTO_ACCEPT } from '~/data/photo'
 import { useFeedStore } from '~/stores/feed'
 import { useOrgaStore } from '~/stores/orga'
 import { useSafetyStore } from '~/stores/safety'
@@ -31,6 +32,27 @@ const visibility = computed({
   get: () => store.composer.visibility,
   set: (value: FeedVisibility) => (store.composer.visibility = value),
 })
+const KINDS = [
+  { value: 'text', icon: 'quote' },
+  { value: 'image', icon: 'camera' },
+] as const satisfies ReadonlyArray<{ value: FeedKind; icon: 'quote' | 'camera' }>
+const photoPost = computed(() => store.composer.kind === 'image')
+/** A photo post she is changing: only its caption (the photos never change). */
+const editingPhotos = computed(() => editing.value && photoPost.value)
+const picker = ref<HTMLInputElement | null>(null)
+const photoRoom = computed(() => FEED_IMAGES_MAX - store.composer.photos.length - store.composer.preparing)
+function pickKind(kind: FeedKind) {
+  store.setKind(kind)
+  // The way to the gallery is one tap: choosing „Foto“ with none yet opens it.
+  if (kind === 'image' && store.composer.photos.length === 0 && store.composer.preparing === 0) picker.value?.click()
+}
+function picked(event: Event) {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  // The same photo may be picked again later.
+  input.value = ''
+  void store.addPhotos(files)
+}
 const why = computed(() => (visibility.value === 'all' ? copy.composer.whyAll : copy.composer.whyFriends))
 const VISIBILITY = FEED_VISIBILITIES.map((value) => ({ value, label: copy.card.visibility[value], icon: value === 'all' ? 'globe' : 'people' }) as const)
 
@@ -100,9 +122,12 @@ const hideOpen = computed({
   set: (open: boolean) => !open && store.cancelAsk(),
 })
 const askedName = computed(() => askedPost.value?.authorName ?? '')
-const deleteText = computed(() =>
-  askedPost.value?.mine ? copy.deleteAsk.text : copy.deleteAsk.orgaText(firstName(askedName.value) || askedName.value),
-)
+const deleteText = computed(() => {
+  const photos = (askedPost.value?.images.length ?? 0) > 0
+  if (askedPost.value?.mine) return photos ? copy.deleteAsk.textPhotos : copy.deleteAsk.text
+  const who = firstName(askedName.value) || askedName.value
+  return photos ? copy.deleteAsk.orgaTextPhotos(who) : copy.deleteAsk.orgaText(who)
+})
 
 async function confirmDelete() {
   const wasOnDetail = store.detail?.id === askedPost.value?.id
@@ -195,13 +220,74 @@ const reactorsOpen = computed({
       @action="store.submit()"
     >
       <div class="flex flex-col gap-md">
+        <!-- Art: Text oder Foto (wave F3). Not changeable while editing: what a post is stays. -->
+        <div v-if="!editing" class="flex flex-wrap gap-sm" role="radiogroup" :aria-label="copy.composer.kindLabel" data-testid="feed.kinds">
+          <UiPill
+            v-for="kind in KINDS"
+            :key="kind.value"
+            radio
+            :pressed="store.composer.kind === kind.value"
+            :data-testid="`feed.kind.${kind.value}`"
+            @click="pickKind(kind.value)"
+          >
+            <span class="inline-flex items-center gap-xs"><UiIcon :name="kind.icon" :size="15" />{{ copy.composer.kinds[kind.value] }}</span>
+          </UiPill>
+        </div>
+
+        <!-- Die Fotos: up to four, made ready on her phone; the tile at the end adds more. -->
+        <section v-if="photoPost && !editing" class="flex flex-col gap-sm" :aria-label="copy.composer.photos.add" data-testid="feed.composerPhotos">
+          <ul class="grid grid-cols-4 gap-xs">
+            <li v-for="(photo, i) in store.composer.photos" :key="photo.id" class="relative aspect-square overflow-hidden rounded-md bg-fill-strong" data-testid="feed.composerPhoto">
+              <img :src="photo.preview" :alt="copy.composer.photos.preview(i + 1)" class="size-full object-cover" draggable="false" />
+              <button
+                type="button"
+                class="absolute top-0 right-0 flex size-(--size-touch) items-start justify-end p-xs"
+                :aria-label="copy.composer.photos.remove(i + 1)"
+                :disabled="store.composer.busy"
+                data-testid="feed.composerPhotoRemove"
+                @click="store.removePhoto(photo.id)"
+              >
+                <span class="flex size-(--spacing-lg) items-center justify-center rounded-pill bg-ink/60 text-on-ink"><UiIcon name="close" :size="14" /></span>
+              </button>
+            </li>
+            <li v-for="n in store.composer.preparing" :key="`preparing-${n}`" class="aspect-square" role="status" :aria-label="copy.composer.photos.preparing">
+              <UiSkeleton class="size-full rounded-md" />
+            </li>
+            <li v-if="photoRoom > 0" class="aspect-square">
+              <button
+                type="button"
+                class="edge flex size-full flex-col items-center justify-center gap-xxs rounded-md text-ink-muted"
+                :aria-label="copy.composer.photos.addLabel(store.composer.photos.length, FEED_IMAGES_MAX)"
+                :disabled="store.composer.busy"
+                data-testid="feed.composerAddPhoto"
+                @click="picker?.click()"
+              >
+                <UiIcon name="plus" :size="22" />
+                <span class="figures text-meta">{{ store.composer.photos.length }} / {{ FEED_IMAGES_MAX }}</span>
+              </button>
+            </li>
+          </ul>
+          <input
+            ref="picker"
+            type="file"
+            multiple
+            :accept="PHOTO_ACCEPT"
+            class="sr-only"
+            tabindex="-1"
+            aria-hidden="true"
+            data-testid="feed.photoInput"
+            @change="picked"
+          />
+          <p class="text-caption text-ink-muted" data-testid="feed.composerPhotoNote">{{ store.composer.busy ? copy.composer.photos.uploading : copy.composer.photos.note }}</p>
+        </section>
+
         <UiTextArea
           id="feed-body"
           v-model="text"
-          :label="copy.composer.label"
-          :placeholder="copy.composer.placeholder"
+          :label="photoPost ? copy.composer.captionLabel : copy.composer.label"
+          :placeholder="photoPost ? copy.composer.captionPlaceholder : copy.composer.placeholder"
           :maxlength="FEED_BODY_MAX"
-          data-autofocus
+          :data-autofocus="photoPost && !editing ? undefined : ''"
           data-testid="feed.composerText"
         />
         <p class="figures -mt-sm text-right text-footnote text-ink-faint" aria-live="off" data-testid="feed.composerCount">
@@ -225,7 +311,9 @@ const reactorsOpen = computed({
           </div>
           <p class="text-caption text-ink-muted" data-testid="feed.composerWhy">{{ why }}</p>
         </section>
-        <p v-else class="text-caption text-ink-muted" data-testid="feed.composerEditNote">{{ copy.composer.editNote }}</p>
+        <p v-else class="text-caption text-ink-muted" data-testid="feed.composerEditNote">
+          {{ editingPhotos ? copy.composer.editPhotoNote : copy.composer.editNote }}
+        </p>
 
         <ErrorBanner v-if="store.composer.error" data-testid="feed.composerError">{{ store.composer.error }}</ErrorBanner>
       </div>

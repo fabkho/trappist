@@ -394,3 +394,29 @@ Comments, push and the Einstellungen group, as the plan defines them, with these
 - **Reports**: `reports.item_kind` (`post` | `comment`) outlives the item, so the queue can say „Kommentar“ after it was deleted; existing rows were set to `post`.
 - **The comment bar** is `ChatComposer` itself (a `comment` mode with its own words and test ids), not a copy: one place for the capsule's look and
   behaviour. The post page leaves the tab layout for the chat's fixed screen on the keyboard (a bar and a tab bar cannot float in the same place).
+
+## Wave F3 as built (2026-10-14): photos and GIFs in comments
+
+Photo posts and GIFs in comments, as the plan defines them; the **book posts of F3 are not part of this wave** (the dispatch was „images“)
+and come in their own. Decisions made while building:
+
+- **Photos**: up to four per post, never editable (the caption is); the chat's pipeline (`data/photo.ts`, `chatPhoto.ts` re-exports it) and
+  its error sentences; bucket `feed-media` (`{author}/{uuid}.ext`, 2 MB, JPEG/WebP/GIF), private. **Signed URLs, not a public policy**: the
+  policy answers per object through `feed_post_visible()` (own object, an object of a visible post, the Orga an object of a post with an
+  open report) and the app asks `createSignedUrls` (15 min, renewed after ten minutes and when an image fails). A public bucket like
+  `covers` could not hold „Nur Freunde“: a URL, once known, would open for everybody for ever.
+- **Table**: `feed_post_images` with no grant, read through the security-definer `feed_post_images(post)` that `feed_post` (security invoker)
+  carries as `images`; `create_post` took a fifth parameter `p_images` (the other kinds' parameters come with their waves).
+- **Deleting**: a deleted post (hers, the Orga's, her account's cascade) queues its files in `chat_media_trash` (a `bucket` column) and the
+  Edge Function `chat-media-sweep` takes both buckets; an upload no post points at goes after 24 h. **Hiding** (Orga) does not delete: the
+  post comes back with „Wieder einblenden“, and the files are unreadable for everybody but the author while it is hidden.
+- **Grid**: one photo in its own proportions (4:5 … 16:9), two side by side, one large + two, two by two; the mock's „1/3“ counter on one
+  frame is replaced by the grid the dispatch asked for. A tap opens `UiMediaViewer` (growing out of the tile; the layer's morph now takes the
+  origin's own corner radius); one photo at a time (no swiping between them).
+- **Composer**: the kind pills Text / Foto in the sheet; photos are made ready on pick, uploaded when she shares (a photo that is up is not
+  uploaded again on a retry); a photo post's words are a caption, optional.
+- **Account deletion**: `my_feed_media()`; the data layer removes her photos before `delete_my_account()` as for the chat's.
+- **GIFs in comments**: `feed_comments.media_url/width/height` (KLIPY's address, the chat's host check), `add_comment(…, p_media_url, p_media_width,
+  p_media_height)`; the bar's „GIF“ chip opens the chat's picker; a comment keeps one of words and GIF when edited. Not stored in our storage.
+- **e2e**: no `feed.spec.ts` any more (the diet): the photo post is one more step of `chat-media.spec.ts` (the same pipeline, the EXIF check on the
+  stored object); the rules are `feed_media_test.sql` and `feed_comment_gifs_test.sql`, the layer `feed-photos.test.ts`, the grid `feed-image-grid.test.ts`.
