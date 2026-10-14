@@ -468,5 +468,5 @@ Prototype first (three ideas as real components on a dev route, shots in `~/orca
   own colour so the ink reads in both themes. Deviates: no lamp glow (`--opacity-glow` is 0 here), stars as text, a chip for the status.
 - **Reports and the Orga**: the excerpt and the text she reads are the book, the passage, the verdict and the words (`feed_book_text`); the export lists her book posts and the calls she joined; Datenschutz says so.
 - **e2e**: none added. The rules are `feed_book_posts_test.sql` (85 cases), the calls and the store `web/tests/feed-book.test.ts`, the helpers `feed-book-pure.test.ts`; the screens are `scripts/feed-book-shots.spec.ts`.
-- **Shared local stack**: the migration is `20270404120000_feed_book_posts.sql`; it rebuilds `feed_post`, `create_post`, `report_feed_item`, `admin_report` and `export_my_data` from the polls migration's definitions
-  (so polls stay in `feed_post` and the export).
+- **Shared local stack**: the migration is `20270404120000_feed_book_posts.sql`; it rebuilds `feed_post` (from the set-based reactions migration), `create_post`, `report_feed_item`, `admin_report` and `export_my_data` (from the polls migration)
+  (so polls stay in `feed_post` and the export); `feed_post` is rebuilt from #268's set-based definition (`feed_reaction_summary`), so the migration runs after `20270401120000_feed_reactions_set_based.sql`.

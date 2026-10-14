@@ -12,8 +12,8 @@
 --   join_book_read(post)          she joins a buddy read of somebody else (idempotent); leave_book_read takes it back
 --   feed_book_text(post, body)    the book post as plain text for the Orga's report and the excerpt
 --
--- Rebuilt from their latest definitions (20270331120000_feed_polls.sql): feed_post, create_post, report_feed_item,
--- admin_report, export_my_data. edit_post needs no change: a book post's words are edited like a caption, and the
+-- Rebuilt from their latest definitions: feed_post (20270401120000_feed_reactions_set_based.sql: polls and the set-based
+-- reactions stay), create_post, report_feed_item, admin_report, export_my_data (20270331120000_feed_polls.sql). edit_post needs no change: a book post's words are edited like a caption, and the
 -- book, status and fields never change (delete the post and post again, as for visibility). No push for a join (yet).
 
 -- ------------------------------------------------------------------- kind
@@ -279,7 +279,8 @@ grant execute on function public.leave_book_read(uuid) to authenticated;
 
 -- ------------------------------------------------------------ the post, with its book
 
--- As in 20270331120000_feed_polls.sql, plus the book of a post of kind book.
+-- As in 20270401120000_feed_reactions_set_based.sql (polls, and my_reaction / reactions from feed_reaction_summary, once per
+-- post), plus the book of a post of kind book.
 create or replace function public.feed_post(p_id uuid)
 returns jsonb
 language plpgsql
@@ -305,12 +306,8 @@ begin
            'hidden', p.hidden_at is not null,
            'mine', p.author_id = auth.uid(),
            'can_edit', p.author_id = auth.uid() and p.hidden_at is null,
-           'my_reaction', (select r.emoji from public.feed_reactions r
-                            where r.post_id = p.id and r.account_id = auth.uid()),
-           'reactions', coalesce((select jsonb_object_agg(x.emoji, x.n)
-                                    from (select r.emoji, count(*)::int as n
-                                            from public.feed_reactions r
-                                           where r.post_id = p.id group by r.emoji) x), '{}'::jsonb),
+           'my_reaction', rx.j ->> 'my',
+           'reactions', rx.j -> 'counts',
            'comment_count', public.feed_comment_count(p.id),
            'images', public.feed_post_images(p.id),
            'poll', case when p.kind = 'poll' then public.feed_poll(p.id) end,
@@ -318,6 +315,7 @@ begin
     into v
     from public.feed_posts p
     left join public.profiles a on a.id = p.author_id
+   cross join lateral (select public.feed_reaction_summary(p.id) as j) rx
    where p.id = p_id;
   if v is null then
     raise exception 'feed_post_unavailable' using errcode = 'no_data_found';
@@ -329,9 +327,8 @@ $$;
 comment on function public.feed_post(uuid) is
   'One post she may read: {id, author_id, author_name, author_avatar_path, author_updated_at, kind, visibility, '
   'body, created_at, edited_at, pinned, hidden, mine, can_edit, my_reaction, reactions {emoji: count}, '
-  'comment_count, images [{path, width, height, kind}], poll (feed_poll for a poll, else null), book (feed_book for a book post, else null)}. Raises feed_post_unavailable (missing and not visible '
-  'read the same).';
-
+  'comment_count, images [{path, width, height, kind}], poll (feed_poll for a poll, else null), book (feed_book for a '
+  'book post, else null)}. Raises feed_post_unavailable (missing and not visible read the same).';
 
 -- ------------------------------------------------------------------ her writes
 
