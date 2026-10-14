@@ -499,8 +499,12 @@ Preload and stale-while-revalidate: Friends is read **before** she taps the tab.
 shell waits for an idle moment (`requestIdleCallback`, 2 s at most; a 500 ms timer where there is none, i.e. Safari) and
 then reads the inbox, „Vielleicht passt ihr zusammen“, what connects her with the first request, and — the one
 extra thread that is cheap — the newest conversation for the chat (its head, the newest page, the reactions, the
-companion's profile and `shared_with`; nothing is marked read). Opening the tab then shows the data at once; every
-later visit shows what the store holds and reads again quietly, updating in place. The skeleton shows only on a true
+companion's profile and `shared_with`; nothing is marked read). The preload runs once per session, not every time
+the tab bar comes back from a chat or a post. Opening the tab then shows the data at once; every later visit shows
+what the store holds and reads the inbox again quietly, updating in place. „Vielleicht passt ihr zusammen“ and „Was
+euch verbindet“ (in Friends and in the chat's head) are read again only once they are five minutes old (r10: the
+two compare her with every member, the most expensive reads the app has); whom she already knows leaves the shelf at
+once anyway. Their profiles come without the links (`member_handles`), which neither place shows. The skeleton shows only on a true
 first load: nothing yet (`idle`/`loading` with no row) because she was faster than the read, or the first read failed.
 A read that is already on its way is waited for, not started twice. An empty Friends that was read is the empty state,
 never the skeleton. The store belongs to one member: another member on the device starts from nothing. Live events
@@ -1081,9 +1085,10 @@ Comments (F2, for every post kind, polls included; `components/feed/FeedCommentI
   du es abschickst.“ · „Dein Kommentar darf höchstens 1000 Zeichen lang sein.“ · „Du hast in den letzten 24 Stunden schon 100 Kommentare geschrieben. Versuch es morgen wieder.“ · „Auf
   diesen Kommentar kannst du nicht mehr antworten.“
 Tab: `tabs.feed` (icon `feed`); the dot `tabs.feedDot` only for a pinned post not seen on this device (`localStorage`, per member; seen once the
-Feed shows it, or when she pins it); read again on every tab change and after a live resync; label „Feed, neue Ankündigung“. Five tabs (admins):
+Feed shows it, or when she pins it); read again on a tab change once the last read is a minute old, and after a live resync; label „Feed, neue Ankündigung“. Five tabs (admins):
 `tabCompact` 62 each.
-Realtime: `feed.new` (post, author, visibility) to each member who may read the post; the page also reads again when the app comes back.
+Realtime: `feed.new` (post, author, visibility) to each member who may read the post; the page also reads again when the app comes back
+(the live channel's resync; the page's own listener only when the last read is older than 30 s, and both share one read).
 Poll (F4, kind `poll`; `components/feed/FeedPoll.vue`, store `vote`, `votersFor`, `confirmEndPoll`, composer `poll`; `data/feedPoll.ts`):
 - In the card and on the post's page (`feed.poll`, `data-poll-state` open | voted | closed): the mono eyebrow „Umfrage · eine Antwort“ / „· mehrere Antworten“ / „· beendet“, the question
   in the serif (`feed.pollQuestion`; in the list it opens the post), the answers as hairline rows (`feed.pollOption`: a ring for one answer, a square for several; a book answer with its
@@ -1430,7 +1435,7 @@ shown), then the bullets, each with a small `accent` dot. No note at all: "Zu di
 Rich items (r10-whats-new-rich, `docs/plans/whats-new-rich.md`; owner's prototype branch, not merged): a bullet may carry
 `title: …` and `art: …` on lines indented under it (`utils/whatsNew.ts` → `blocks`, absent for a plain list), and the item is
 then drawn as a serif heading (`h3`, `callout`), a picture from the app's own set
-(`utils/whatsNewArt.ts`; `components/whats-new/Art.vue` + `art/*.vue`: `chat-reply`, `feed-comments`) in an inset panel
+(`utils/whatsNewArt.ts`; `components/whats-new/Art.vue` + `art/*.vue`: `chat-reply`, `feed-comments`, `feed-polls`) in an inset panel
 (`bg-surface`, faint hairline), and the sentence under both. Everything else is unchanged, and **a picture is rare on purpose**:
 it is for what a member has to *see* (a gesture, a thread of answers) — a cue, a hint, a limit or a fix stays a sentence.
 An `art:` name this build does not know draws nothing (the sentence stays), and a note that is a plain bullet list renders
@@ -1438,6 +1443,8 @@ exactly as before. The panels are drawn, not screenshots: tokens and the app's s
 words (`copy/settings.ts` → `whatsNew.demo`), no member's data, and `aria-hidden` (the sentence carries the item). The
 chat-reply drawing loops on the app's `wave` tokens and stands still under Reduce Motion with a still that shows the same
 thing (the bubble where the finger left it, the arrow lit, the quote marked).
+The feed-polls drawing (a poll card: question, two answers in words and a book answer with its cover; the tick lands, the bars fill in, hers is
+checked) loops over three turns of `wave` and stands still under Reduce Motion as the result, bars filled and hers checked.
 It is part of the tabs layout (one sheet for the whole app); never on the sign-in screens or the wizard.
 Opening: (1) from Einstellungen' version line, any time; (2) **by itself, once per device, after an update**: the tabs layout asks at start,
 local storage `bookretreats.whatsNew` holds the last version this device has seen. Never seen one (first start, or before this feature): the
@@ -1726,7 +1733,7 @@ admin (no tab, `/orga` closed) and is read again on the next navigation. Admin a
 there is no "Zur Orga machen" in the app.
 Tab bar: admins get a 4th item "ORGA" (clipboard-with-check icon) after Profil; members keep three. Never locked by
 the profile gate. Its dot (`accent`, like Friends') shows while a report is open (`overview.reportsOpen`, read again
-on every tab change); then the tab is announced "Orga, offene Meldungen".
+on a tab change once the last read is a minute old); then the tab is announced "Orga, offene Meldungen".
 Gate rules (added to "Tab bar and the profile gate"):
 - `/orga` and `/orga/**`: an admin goes through, with or without a profile; anybody else → `/karte` (replace)
 - signed in on `/`, `/sign-in`, `/sign-up`, `/verify`: an admin whose profile is not complete → `/orga` (instead of the

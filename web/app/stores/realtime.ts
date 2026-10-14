@@ -1,5 +1,11 @@
 import { defineStore } from 'pinia'
-import { subscribeToMember, type ChannelStatus, type MemberChannel, type RealtimeEvent } from '~/data/realtime'
+import {
+  COLD_START_RESYNC_MS,
+  subscribeToMember,
+  type ChannelStatus,
+  type MemberChannel,
+  type RealtimeEvent,
+} from '~/data/realtime'
 
 /** The events the store hands on: the channel's five, and `resync` (read the tables again). */
 export type LiveEvents = {
@@ -85,8 +91,12 @@ export const useRealtimeStore = defineStore('realtime', () => {
       onStatus: (next) => {
         if (mine === generation) status.value = next
       },
-      onResync: () => {
-        if (mine === generation) emit({ type: 'resync' })
+      onResync: (reason) => {
+        if (mine !== generation) return
+        // A channel the app replaced on a return to the foreground was read for right away (`revive`); its cold
+        // start would read everything a second time three seconds later (r10: the database's load).
+        if (reason === 'coldStart' && Date.now() - revivedAt < COLD_START_RESYNC_MS + 2_000) return
+        emit({ type: 'resync' })
       },
     })
     return channel
@@ -129,6 +139,8 @@ export const useRealtimeStore = defineStore('realtime', () => {
    * `online` and `visibilitychange` often come together: one revival at a time.
    */
   let reviving = false
+  /** When `revive` last read for a fresh channel: that channel's cold-start resync is then not needed. */
+  let revivedAt = 0
   async function revive() {
     const id = memberId.value
     if (!id || reviving) return
@@ -142,7 +154,10 @@ export const useRealtimeStore = defineStore('realtime', () => {
       await close()
       if (generation !== mine || memberId.value !== id) return
       const fresh = open(id)
-      if (fresh && (await fresh.ready) && channel === fresh) emit({ type: 'resync' })
+      if (fresh && (await fresh.ready) && channel === fresh) {
+        revivedAt = Date.now()
+        emit({ type: 'resync' })
+      }
     } finally {
       reviving = false
     }

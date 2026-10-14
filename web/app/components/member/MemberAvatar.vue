@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { initialsAvatar } from '~/data/initialsAvatar'
-import { avatarFaceUrl } from '~/data/avatarFace'
+import { faceToDraw, rememberMissingFace } from '~/data/avatarFace'
 
 // A member's face in layout C: the layer's UiAvatar (Libellus' ring with the
 // initials in mono, or her photo over them), fed from a member instead of from
@@ -41,12 +41,24 @@ const ICON = { xs: 14, sm: 15, md: 18, lg: 22, xl: 32 } as const
  * that have no face yet. Null when this is not a stored avatar URL at all (a
  * member who deleted her account has none either).
  */
-const face = computed(() => avatarFaceUrl(props.photo))
+const face = computed(() => faceToDraw(props.photo))
+
+/**
+ * The face was refused (a photo from before faces, whose owner has not opened the app since): the stored photo is
+ * drawn instead (UiAvatar does that), and the session remembers it, so the next avatar of hers to mount goes
+ * straight to the photo — one failed request per face per session instead of one per mount. (`face` is not
+ * recomputed here: the avatar on screen keeps what it shows.) Not while the device is offline: the face failed
+ * for lack of a network, not for lack of a face, and must be asked for again.
+ */
+function onFallback() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+  rememberMissingFace(face.value)
+}
 </script>
 
 <template>
   <span class="relative inline-flex shrink-0 rounded-pill" aria-hidden="true">
-    <UiAvatar :initials="initials" :photo="memberId ? (face ?? photo) : null" :fallback="memberId && face ? photo : null" :size="size" :solid="solid" />
+    <UiAvatar :initials="initials" :photo="memberId ? (face ?? photo) : null" :fallback="memberId && face ? photo : null" :size="size" :solid="solid" @fallback="onFallback" />
     <span
       v-if="!memberId"
       class="absolute inset-0 flex items-center justify-center text-ink-faint"

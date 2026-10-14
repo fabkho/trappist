@@ -19,6 +19,45 @@ export const POSTER_RETRY_DAYS = 7
 
 export type StoredKind = 'books' | 'screens'
 
+// ---------------------------------------------------------------- batches
+
+/** How many previews one batch call carries: the rows of the search list (BOOK_SEARCH_MAX). */
+export const MAX_PREVIEW_BATCH = 8
+/** A batch answer stops adding images after this many bytes; the rest come back as null and are asked for again. */
+export const MAX_PREVIEW_BATCH_BYTES = 1_500_000
+
+/** Standard base64 of `bytes` (chunked, so a few hundred kB do not overflow the call stack). */
+export function toBase64(bytes: Uint8Array): string {
+  let binary = ''
+  for (let at = 0; at < bytes.length; at += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000))
+  }
+  return btoa(binary)
+}
+
+/**
+ * The previews of a batch call as the answer carries them: one entry per asked-for item, in order, `null` for
+ * one that could not be had or would push the answer over MAX_PREVIEW_BATCH_BYTES. One call replaces one
+ * Edge Function invocation per cover (docs/plans/edge-diet.md).
+ */
+export function previewAnswer(images: readonly (Uint8Array | null)[]): (string | null)[] {
+  let total = 0
+  return images.map((bytes) => {
+    if (!bytes || total + bytes.length > MAX_PREVIEW_BATCH_BYTES) return null
+    total += bytes.length
+    return toBase64(bytes)
+  })
+}
+
+/** The distinct strings of a batch request, at most MAX_PREVIEW_BATCH; anything else is dropped. */
+export function previewRequest(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return [...new Set(value.filter((item): item is string => typeof item === 'string' && item.length > 0 && item.length <= 1024))].slice(
+    0,
+    MAX_PREVIEW_BATCH,
+  )
+}
+
 // ------------------------------------------------------------------ names
 
 /** Lower-case hex of SHA-256 of `text`, cut to 32 characters (128 bits: plenty for a file name). */

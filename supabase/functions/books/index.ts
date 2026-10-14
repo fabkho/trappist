@@ -16,6 +16,9 @@
 //                          or says "too many", or when the words are shorter than two characters
 //   GET  ?cover=<url>    the cover's bytes, fetched by the function from Apple's
 //                        or Open Library's cover hosts only
+//   POST {covers: [url]} the covers of a whole suggestion list in one call (at most 8, the same hosts as
+//                        GET ?cover=) → {covers: [base64 | null, …]} in the order asked; one invocation
+//                        instead of one per cover (docs/plans/edge-diet.md). GET stays for older apps
 //   POST {store: <url>}  the cover of a picked suggestion, fetched once from those hosts and
 //                        kept in our own bucket `covers` → {cover: "books/<hash>.jpg"} (null when it
 //                        could not be kept); the app passes the path on to set_books()
@@ -75,6 +78,8 @@ import {
   imageExtension,
   MIME,
   nameHash,
+  previewAnswer,
+  previewRequest,
   pickWikiArticle,
   posterFromSeasons,
   sameBook,
@@ -116,6 +121,8 @@ const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  // A preflight is an invocation too: let the browser keep the answer (Chrome caps it at 2 h, Safari at 10 min).
+  'Access-Control-Max-Age': '86400',
 }
 
 function json(status: number, body: unknown): Response {
@@ -124,6 +131,9 @@ function json(status: number, body: unknown): Response {
 
 // ------------------------------------------------------------- who asks
 
+// Per isolate, and production boots a fresh isolate for nearly every request (the Edge Logs show `Boot` +
+// `Shutdown (EarlyDrop)` per invocation): this memory almost never hits. What saves the `books_allowed` round
+// trips is asking fewer times, i.e. the batch call (docs/plans/edge-diet.md), not this map.
 const allowedUntil = new Map<string, number>()
 
 /** Signed in, a profile, not banned; remembered for a minute per token (covers come several at a time). */
@@ -314,6 +324,19 @@ async function fetchImage(url: string): Promise<Uint8Array<ArrayBuffer> | null> 
   const bytes = new Uint8Array(await res.arrayBuffer())
   if (bytes.length > MAX_COVER_BYTES || !looksLikeImage(bytes)) return null
   return bytes
+}
+
+/**
+ * The covers of a whole suggestion list in one call (`{covers: [url, …]}`, at most MAX_PREVIEW_BATCH): the
+ * answer is `{covers: [base64 | null, …]}` in the order asked. The app used to ask once per cover; every ask was
+ * an invocation of its own (and a `books_allowed` round trip), and there is one isolate per request, so
+ * nothing was shared. The same hosts, the same limits as `cover()`.
+ */
+async function coverBatch(value: unknown): Promise<Response> {
+  const urls = previewRequest(value)
+  const hosts = extraHosts()
+  const images = await Promise.all(urls.map((url) => (coverHostAllowed(url, hosts) ? fetchImage(url).catch(() => null) : null)))
+  return json(200, { covers: previewAnswer(images) })
 }
 
 async function cover(url: string): Promise<Response> {
@@ -531,6 +554,10 @@ Deno.serve(async (req) => {
       // The picked suggestion's cover, kept by us; null when it cannot be (the book is saved without).
       const path = coverHostAllowed(body.store, extraHosts()) ? await storeCover(body.store, 'books').catch(() => null) : null
       return json(200, { cover: path })
+    }
+    if (body && typeof body === 'object' && 'covers' in body) {
+      failure = { covers: [] }
+      return await coverBatch(body.covers)
     }
     if (body && 'screens' in body) {
       failure = { stored: 0 }

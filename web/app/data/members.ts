@@ -130,8 +130,8 @@ export const MEMBER_UNAVAILABLE = 'Dieses Profil ist gerade nicht zu sehen.'
  * a member whose own profile is not complete gets nobody, herself included.
  */
 export function createMembers(client: SupabaseClient) {
-  const url = (path: string | null, version: string) =>
-    path ? avatarPublicUrl(client, path, version) : null
+  const url = (path: string | null) =>
+    path ? avatarPublicUrl(client, path) : null
   const book = ({
     title,
     author,
@@ -168,7 +168,7 @@ export function createMembers(client: SupabaseClient) {
           city: m.city,
           lat: m.lat,
           lng: m.lng,
-          avatarUrl: url(m.avatar_path, m.updated_at),
+          avatarUrl: url(m.avatar_path),
           weekendIds: m.weekend_ids,
           isMe: m.is_me,
           isHost: m.is_host,
@@ -180,14 +180,20 @@ export function createMembers(client: SupabaseClient) {
      * One member's sheet. Somebody she may not see reads the same as nobody:
      * `MEMBER_UNAVAILABLE`. Her own works once she is complete (the map sends
      * her to the Profil tab instead, but nothing breaks if it does not).
+     *
+     * `handles: false` leaves her links out (`handles` null) and saves their call: for the places that never
+     * show them — the suggestions' shelf (nobody she is connected with) and the chat's head (r10: the
+     * database's load).
      */
-    async getMemberProfile(id: string): Promise<Loaded<MemberProfile>> {
+    async getMemberProfile(id: string, { handles: withHandles = true }: { handles?: boolean } = {}): Promise<Loaded<MemberProfile>> {
       // Her handles come only while the two are connected: their own call, no row otherwise.
       const [{ data, error }, handles] = await Promise.all([
         client.rpc('member_profile', { p_id: id }).maybeSingle<MemberProfileRow>(),
-        client
-          .rpc('member_handles', { p_id: id }, { get: true })
-          .maybeSingle<Handles>(),
+        withHandles
+          ? client
+              .rpc('member_handles', { p_id: id }, { get: true })
+              .maybeSingle<Handles>()
+          : { data: null },
       ])
       if (error) {
         // A malformed id is no member either.
@@ -202,7 +208,7 @@ export function createMembers(client: SupabaseClient) {
         birthday: data.birthday ?? null,
         job: data.job ?? null,
         city: data.city,
-        avatarUrl: url(data.avatar_path, data.updated_at),
+        avatarUrl: url(data.avatar_path),
         weekendVolumes: data.weekend_volumes,
         genres: data.genres,
         genreOther: data.genre_other,

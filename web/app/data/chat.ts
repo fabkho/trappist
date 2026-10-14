@@ -552,7 +552,7 @@ export function createChat(client: SupabaseClient) {
         memberId: data.member_id,
         name: departed ? DELETED_MEMBER_NAME : (data.name ?? ''),
         avatarUrl:
-          data.avatar_path && data.updated_at ? avatarPublicUrl(client, data.avatar_path, data.updated_at) : null,
+          data.avatar_path ? avatarPublicUrl(client, data.avatar_path) : null,
         departed,
         isHost: data.is_host,
       })

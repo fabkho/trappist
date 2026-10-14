@@ -72,7 +72,7 @@ Pure, no client needed: `resumeStep(profile)`, `stepIsFilled(step, profile)`, `a
 (exact, as the database counts it, on `berlinDay()`: the German day, not the device's), `birthdayIn(birthDate, year)` (29 February on the 28th in a common
 year), `birthDateRange()` (`{ earliest, latest }`, ISO, for a date input's `min`/`max`),
 `birthDateInRange(birthDate)`, `parseIsoDate`, `berlinDay(at)` (`YYYY-MM-DD` in Europe/Berlin), `explainProfileError(message)` /
-`translateProfileError(message)`, `parseMissing(message)`, `avatarPublicUrl(client, path, version?)`
+`translateProfileError(message)`, `parseMissing(message)`, `avatarPublicUrl(client, path)`
 (`members.ts` uses it for other members' photos), and the constants `WIZARD_STEPS`, `GENRES`,
 `BIO_MAX`, `GENRE_OTHER_MAX`, `BOOK_TITLE_MAX`, `BOOK_AUTHOR_MAX`, `BOOKS_MAX`, `TOP_BOOKS_MIN`,
 `NAME_MIN`/`NAME_MAX` for counters and `maxlength`.
@@ -153,9 +153,11 @@ skipped; the screens call `passStep(step)` when she leaves a step forwards ("Wei
 
 `uploadAvatar(blob)`: the screen crops square and resizes to ≤ 1024 px first; the bucket takes JPEG
 or WebP up to 2 MB (storage refuses others: "Bitte wähle ein Foto im Format JPEG oder WebP." / "Das
-Foto ist zu groß. Es darf höchstens 2 MB haben."). Always stored at `{user_id}/avatar.jpg`, replacing
-the previous one. `avatarUrl` is the public URL plus `?v=<updated_at>`, so a replaced photo is not
-served from a cache. Without a photo, `initialsAvatar(userId, name)` gives `{ initials, fill }`.
+Foto ist zu groß. Es darf höchstens 2 MB haben."). Every upload is a new object
+`{user_id}/avatar-<unix ms>.jpg` (`newAvatarPath`) plus its 256 px face `…-256.jpg`; the previous pair is deleted after
+the profile points at the new one. The name is the version: `avatarUrl` is the plain public URL, no `?v=`, so a
+profile write that does not touch the photo never changes it (and no member downloads the photo again). Photos
+from before keep `{user_id}/avatar.jpg` until the next upload. Without a photo, `initialsAvatar(userId, name)` gives `{ initials, fill }`.
 
 ## `createMembers(client)` — other members, on the map and in the sheet
 
@@ -167,7 +169,7 @@ too). An admin is no exception here: the map is the members' view, not an admin 
 const members = createMembers(useBackend()!)
 
 listMapMembers(): Promise<Loaded<MapMember[]>>        // one call (rpc map_members), sorted by name
-getMemberProfile(id): Promise<Loaded<MemberProfile>>  // rpc member_profile; MEMBER_UNAVAILABLE if not visible
+getMemberProfile(id, { handles? = true }): Promise<Loaded<MemberProfile>>  // rpc member_profile (+ member_handles unless handles: false); MEMBER_UNAVAILABLE if not visible
 ```
 
 - **`MapMember`** `{ id, name, age, city, lat, lng, avatarUrl, weekendIds, isMe, isHost }`: every member she
@@ -400,7 +402,7 @@ device feeds the inbox, the tab dot and an open chat.
 const live = subscribeToMember(useBackend()!, myId, {
   onEvent(event: RealtimeEvent) {},
   onStatus(status: 'connecting' | 'live' | 'reconnecting' | 'refused' | 'closed') {},
-  onResync() {},          // reload from the tables: after a drop, and once 3 s after the first join
+  onResync(reason: 'rejoin' | 'coldStart') {}, // reload from the tables: after a drop, and once 3 s after the first join
 })
 await live.ready          // true once live, false if refused; never rejects
 live.status()
@@ -434,7 +436,9 @@ read_at }`; `message.read` → `{ conversation_id, reader_id, up_to, read_at }`;
   drop (`reconnecting` → `live`), then `onResync` fires: reload `inbox()` and, for an open chat,
   `messagesSince(id, newest.createdAt)`; drop duplicates by `id`. A Realtime server that was idle
   starts streaming a moment after the first join, so `onResync` also fires once
-  `COLD_START_RESYNC_MS` (3 s) after the first `live`. The tables are the source of truth.
+  `COLD_START_RESYNC_MS` (3 s) after the first `live` (`reason` `coldStart`; a drop is `rejoin`). The tables are
+  the source of truth. `stores/realtime.ts` skips the cold start of a channel it replaced on a return to the
+  foreground and read for right away (r10: one return, one read).
 
 ## `createSafety(client)` — block and report (#19, #20)
 
