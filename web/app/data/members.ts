@@ -130,8 +130,8 @@ export const MEMBER_UNAVAILABLE = 'Dieses Profil ist gerade nicht zu sehen.'
  * a member whose own profile is not complete gets nobody, herself included.
  */
 export function createMembers(client: SupabaseClient) {
-  const url = (path: string | null, version: string) =>
-    path ? avatarPublicUrl(client, path, version) : null
+  const url = (path: string | null) =>
+    path ? avatarPublicUrl(client, path) : null
   const book = ({
     title,
     author,
@@ -168,7 +168,7 @@ export function createMembers(client: SupabaseClient) {
           city: m.city,
           lat: m.lat,
           lng: m.lng,
-          avatarUrl: url(m.avatar_path, m.updated_at),
+          avatarUrl: url(m.avatar_path),
           weekendIds: m.weekend_ids,
           isMe: m.is_me,
           isHost: m.is_host,
@@ -208,7 +208,7 @@ export function createMembers(client: SupabaseClient) {
         birthday: data.birthday ?? null,
         job: data.job ?? null,
         city: data.city,
-        avatarUrl: url(data.avatar_path, data.updated_at),
+        avatarUrl: url(data.avatar_path),
         weekendVolumes: data.weekend_volumes,
         genres: data.genres,
         genreOther: data.genre_other,

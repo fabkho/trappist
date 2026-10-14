@@ -13,9 +13,10 @@
  * costs anything, for as long as the entry lives.
  *
  * The public buckets (a face, a cover) need no such trick: their URL does not
- * change, and a cover's name is a content hash while a face carries `?v=` (the
- * profile's `updated_at`), so the full URL is the key and a replaced picture is
- * a new key. Both are kept because a face is drawn on nearly every screen.
+ * change, and a cover's name is a content hash while a photo's name carries the
+ * time of its upload (`avatar-<unix ms>.jpg`, `newAvatarPath`), so the full URL is
+ * the key and a replaced picture is a new key. (Photos stored before kept `avatar.jpg`
+ * and carried `?v=<profiles.updated_at>`; that query is gone, it changed on any profile write.) Both are kept because a face is drawn on nearly every screen.
  *
  * Only the app's own Storage traffic is touched; everything else (the map's
  * tiles, KLIPY's GIFs, Open Library's author photos) keeps whatever the network

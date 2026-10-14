@@ -399,10 +399,10 @@ describe('the profile photo', () => {
   it('uploads the cropped photo and serves it publicly', async () => {
     const { data, error } = await profile.uploadAvatar(tinyJpeg())
     expect(error).toBeNull()
-    expect(data!.path).toBe(`${ida.id}/avatar.jpg`)
+    expect(data!.path).toMatch(new RegExp(`^${ida.id}/avatar-\\d+\\.jpg$`))
 
     const p = await own(profile)
-    expect(p.avatarPath).toBe(`${ida.id}/avatar.jpg`)
+    expect(p.avatarPath).toBe(data!.path)
     expect(p.avatarUrl).toBe(data!.url)
 
     // Public read: no session, no key, just the URL an <img> would load.
@@ -412,12 +412,20 @@ describe('the profile photo', () => {
     expect([...bytes.slice(0, 3)]).toEqual(JPEG_MAGIC)
   })
 
-  it('replaces it in place, under a new URL so no cache keeps the old one', async () => {
-    const before = (await own(profile)).avatarUrl
+  it('replaces it under a new URL, and deletes the old photo and its face', async () => {
+    const before = await own(profile)
     const { data, error } = await profile.uploadAvatar(tinyJpeg())
     expect(error).toBeNull()
-    expect(data!.url).not.toBe(before)
-    expect(data!.path).toBe(`${ida.id}/avatar.jpg`)
+    expect(data!.url).not.toBe(before.avatarUrl)
+    expect(data!.path).not.toBe(before.avatarPath)
+    expect((await fetch(data!.url)).status).toBe(200)
+    expect((await fetch(before.avatarUrl!)).status).toBe(400)
+  })
+
+  it('keeps the URL of the photo through any other profile write', async () => {
+    const before = (await own(profile)).avatarUrl
+    expect((await profile.setBio('Ich lese gern am Wasser.')).error).toBeNull()
+    expect((await own(profile)).avatarUrl).toBe(before)
   })
 
   it('refuses anything but JPEG or WebP, and anything over 2 MB', async () => {
@@ -435,14 +443,15 @@ describe('the profile photo', () => {
   })
 
   it('cannot be overwritten by another member', async () => {
+    const path = (await own(profile)).avatarPath!
     const { error } = await berit.client.storage
       .from('avatars')
-      .upload(`${ida.id}/avatar.jpg`, tinyJpeg(), { upsert: true, contentType: 'image/jpeg' })
+      .upload(path, tinyJpeg(), { upsert: true, contentType: 'image/jpeg' })
     expect(error).not.toBeNull()
 
     const { error: removeError, data } = await berit.client.storage
       .from('avatars')
-      .remove([`${ida.id}/avatar.jpg`])
+      .remove([path])
     // Storage answers a delete it may not do with "nothing deleted", not an error.
     expect(removeError === null ? data : []).toEqual([])
     expect((await fetch((await own(profile)).avatarUrl!)).status).toBe(200)
