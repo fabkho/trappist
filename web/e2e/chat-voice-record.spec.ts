@@ -36,7 +36,7 @@ const voiceRows = (conversation: string) =>
     [conversation],
   )
 
-test('Ida records a voice message and Berit receives it', async ({ browser }) => {
+test('Ida records a voice message and Berit receives it; a recording stops itself at two minutes, and a send without a connection is sent again by a tap', async ({ browser }) => {
   const [ida, berit] = await Promise.all([signUpMember('Ida Aufnahme'), signUpMember('Berit Empfang')])
   await Promise.all([completeMember(ida), completeMember(berit)])
   const conversation = await connectMembers(ida, berit)
@@ -108,20 +108,10 @@ test('Ida records a voice message and Berit receives it', async ({ browser }) =>
       'Dein Mikrofon ist für diese App ausgeschaltet. Erlaube es in den Einstellungen deines Geräts oder Browsers und versuch es noch einmal.',
     )
     await expect(a.page.getByTestId('chat.recorder')).toHaveCount(0)
-  } finally {
-    await a.context.close()
-    await b.context.close()
-  }
-})
 
-test('a recording stops itself at two minutes, and a send without a connection is sent again by a tap', async ({ browser }) => {
-  const [ida, berit] = await Promise.all([signUpMember('Ida Limit'), signUpMember('Berit Netz')])
-  await Promise.all([completeMember(ida), completeMember(berit)])
-  const conversation = await connectMembers(ida, berit)
-
-  const a = await contextFor(browser, ida)
-  try {
-    // The page's clock runs ahead by itself: two minutes of the timer in a moment.
+    // A recording stops itself at two minutes and can still be sent; a send without a connection
+    // fails and a tap sends it again.
+    // A fresh page (the microphone works again), its clock running ahead by itself: two minutes of the timer in a moment.
     await a.page.clock.install()
     await openChat(a.page, conversation, berit.name)
     await a.page.getByTestId('chat.record').click()
@@ -136,18 +126,19 @@ test('a recording stops itself at two minutes, and a send without a connection i
     // Without a connection the upload fails: the bubble reads failed and waits for a tap.
     await a.context.setOffline(true)
     await a.page.getByTestId('chat.voiceSend').click()
-    await expect(a.page.getByTestId('chat.voice')).toHaveCount(1)
+    await expect(a.page.getByTestId('chat.voice')).toHaveCount(2)
     await expect(a.page.getByTestId('chat.failed')).toBeVisible({ timeout: 15_000 })
-    expect(await voiceRows(conversation)).toHaveLength(0)
+    expect(await voiceRows(conversation)).toHaveLength(1)
 
     await a.context.setOffline(false)
     await a.page.getByTestId('chat.retry').click()
-    await expect.poll(async () => (await voiceRows(conversation)).length, { timeout: 20_000 }).toBe(1)
-    const [row] = await voiceRows(conversation)
-    expect(row!.media_duration_ms).toBe(120_000)
+    await expect.poll(async () => (await voiceRows(conversation)).length, { timeout: 20_000 }).toBe(2)
+    const [, long] = await voiceRows(conversation)
+    expect(long!.media_duration_ms).toBe(120_000)
     await expect(a.page.getByTestId('chat.failed')).toHaveCount(0)
-    await expect(a.page.getByTestId('chat.voiceTime')).toHaveText('2:00')
+    await expect(a.page.getByTestId('chat.voiceTime').last()).toHaveText('2:00')
   } finally {
     await a.context.close()
+    await b.context.close()
   }
 })

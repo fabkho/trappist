@@ -5,10 +5,14 @@ import { sql } from '../tests/support/stack'
 
 /**
  * The 1:1 chat and sharing a number (#16, #17), between two members of the
- * test's own, each in her own browser context: one writes, the other sees it
- * arrive live, without a reload; one reacts, the other sees the reaction live. Members are made and connected through the
- * data layer (`completeMember`, `connectMembers`); each context starts with
- * the session the fixture signed in with, so no code is mailed per test.
+ * test's own, each in her own browser context. Three journeys: live (one writes, the other sees
+ * it arrive without a reload and reads it; both react, a double tap puts a ❤️ and takes it back),
+ * first contact (her number, the question, the card on both sides), and a bad network (an
+ * answer lost on the way, a failing server, then offline: failed, tap to retry, queued, once each).
+ * Members are made and connected through the data layer (`completeMember`, `connectMembers`);
+ * each context starts with the session the fixture signed in with, so no code is mailed per test.
+ * The rules are tests/chat-rules.test.ts, tests/save-queue.test.ts and
+ * supabase/tests/message_reactions_test.sql.
  */
 
 type Pair = { ida: Member; berit: Member; conversation: string }
@@ -99,7 +103,7 @@ async function backlog(conversation: string, from: Member, to: Member, count: nu
 // ------------------------------------------------------------------- live
 
 test.describe('two members, live', () => {
-  test('Ida writes, Berit sees it arrive without a reload, and Ida sees it read', async ({ page, browser }) => {
+  test('Ida writes, Berit sees it arrive live and reads it, both react, a double tap puts a ❤️ and takes it back', async ({ page, browser }) => {
     const { ida, berit, conversation } = await pair()
     await signInWithSession(page, ida)
     const other = await contextFor(browser, berit)
@@ -162,30 +166,16 @@ test.describe('two members, live', () => {
       await expect(bubbles(page, 'Hallo Berit')).toHaveCount(1)
       await expect(bubbles(other.page, 'Hallo Berit')).toHaveCount(1)
       expect(await rowsWith(conversation, 'Hallo Berit, wie war das Wochenende?')).toBe(1)
-    } finally {
-      await other.context.close()
-    }
-  })
-})
 
-// ------------------------------------------------------------ double tap
-
-test.describe('double tap', () => {
-  test('a double tap puts my ❤️ on a message, hers or mine, and the next one takes it back', async ({ page, browser }) => {
-    const { ida, berit, conversation } = await pair()
-    await signInWithSession(page, ida)
-    const other = await contextFor(browser, berit)
-    try {
-      await openChat(page, conversation, 'Berit Leserin')
-      await openChat(other.page, conversation, 'Ida Schreiberin')
+      // A double tap puts my ❤️ on a message, liked or mine, and the next one takes it back.
       await send(page, 'Hallo Berit, schön dich zu sehen.')
       await expect(bubbles(other.page, 'schön dich')).toBeVisible({ timeout: 10_000 })
 
       // Berit double-taps Ida's message: ❤️ on it, and live on Ida's side.
-      const hers = bubbles(other.page, 'schön dich')
-      await hers.getByTestId('chat.bubble').dblclick()
-      await expect(hers.getByTestId('chat.reactions')).toHaveAttribute('data-emoji', '❤️')
-      await expect(hers.getByTestId('chat.heartPop')).toHaveCount(0, { timeout: 5_000 })
+      const liked = bubbles(other.page, 'schön dich')
+      await liked.getByTestId('chat.bubble').dblclick()
+      await expect(liked.getByTestId('chat.reactions')).toHaveAttribute('data-emoji', '❤️')
+      await expect(liked.getByTestId('chat.heartPop')).toHaveCount(0, { timeout: 5_000 })
       await expect(other.page.getByTestId('chat.reactionBar')).toHaveCount(0)
       await expect(bubbles(page, 'schön dich').getByTestId('chat.reactions')).toHaveAttribute('data-emoji', '❤️', {
         timeout: 10_000,
@@ -199,18 +189,18 @@ test.describe('double tap', () => {
         timeout: 10_000,
       })
 
-      // Berit again: hers is gone, Ida's stays.
-      await hers.getByTestId('chat.bubble').dblclick()
-      await expect(hers.getByTestId('chat.reactions')).toHaveAttribute('aria-label', 'Reaktionen: Herz von ihr')
+      // Berit again: liked is gone, Ida's stays.
+      await liked.getByTestId('chat.bubble').dblclick()
+      await expect(liked.getByTestId('chat.reactions')).toHaveAttribute('aria-label', 'Reaktionen: Herz von ihr')
       // Ida again: nothing left.
       await bubbles(page, 'schön dich').getByTestId('chat.bubble').dblclick()
       await expect(bubbles(page, 'schön dich').getByTestId('chat.reactions')).toHaveCount(0)
-      await expect(hers.getByTestId('chat.reactions')).toHaveCount(0, { timeout: 10_000 })
+      await expect(liked.getByTestId('chat.reactions')).toHaveCount(0, { timeout: 10_000 })
 
       // A single tap does nothing, and a long press still opens the bar.
-      await hers.getByTestId('chat.bubble').click()
-      await expect(hers.getByTestId('chat.reactions')).toHaveCount(0)
-      await longPress(other.page, hers.getByTestId('chat.bubble'))
+      await liked.getByTestId('chat.bubble').click()
+      await expect(liked.getByTestId('chat.reactions')).toHaveCount(0)
+      await longPress(other.page, liked.getByTestId('chat.bubble'))
       await expect(other.page.getByTestId('chat.reactionBar')).toBeVisible()
     } finally {
       await other.context.close()
@@ -218,71 +208,9 @@ test.describe('double tap', () => {
   })
 })
 
-// ------------------------------------------------------------ optimistic
+// ------------------------------------------------------------ bad network
 
-test.describe('sending never waits', () => {
-  test('an answer lost on the way, then a failing server: failed, tap to retry, one message', async ({ page, browser }) => {
-    const { ida, berit, conversation } = await pair()
-    await signInWithSession(page, ida)
-    const other = await contextFor(browser, berit)
-    try {
-      await openChat(page, conversation, 'Berit Leserin')
-      await openChat(other.page, conversation, 'Ida Schreiberin')
-
-      let calls = 0
-      let failing = true
-      let release!: () => void
-      const held = new Promise<void>((resolve) => (release = resolve))
-      await page.route('**/rest/v1/rpc/send_message', async (route) => {
-        calls++
-        if (calls === 1) {
-          // A slow server first; then it reaches the database, and the answer never comes back.
-          await held
-          await route.fetch()
-          await route.abort('connectionreset')
-        } else if (failing) {
-          await route.fulfill({ status: 500, json: { message: 'upstream exploded' } })
-        } else {
-          await route.continue()
-        }
-      })
-
-      await send(page, 'Kommt das an?')
-      const bubble = bubbles(page, 'Kommt das an?')
-      // Sending never waits: the bubble is there at once, "Wird gesendet …".
-      await expect(bubble).toHaveAttribute('data-delivery', 'sending')
-      await expect(bubble.getByTestId('chat.sending')).toHaveText('Wird gesendet …')
-      release()
-      // The server's own row reaches her through the channel, matched by its client id:
-      // it is sent, even though her send's answer was lost.
-      await expect(bubble).toHaveAttribute('data-delivery', 'sent', { timeout: 10_000 })
-      await expect(bubbles(other.page, 'Kommt das an?')).toHaveCount(1, { timeout: 10_000 })
-
-      // The next one meets a server that fails: it says so, and a tap sends it again.
-      await send(page, 'Und das hier?')
-      const second = bubbles(page, 'Und das hier?')
-      await expect(second).toHaveAttribute('data-delivery', 'failed', { timeout: 10_000 })
-      await expect(second.getByTestId('chat.failed')).toHaveText('Nicht gesendet. Tippen, um es noch einmal zu versuchen.')
-
-      failing = false
-      await second.getByTestId('chat.retry').click()
-      await expect(second).toHaveAttribute('data-delivery', 'sent', { timeout: 10_000 })
-      await expect(bubbles(other.page, 'Und das hier?')).toHaveCount(1, { timeout: 10_000 })
-
-      // Once each, everywhere.
-      await expect(bubbles(page, 'Kommt das an?')).toHaveCount(1)
-      await expect(bubbles(page, 'Und das hier?')).toHaveCount(1)
-      expect(await rowsWith(conversation, 'Kommt das an?')).toBe(1)
-      expect(await rowsWith(conversation, 'Und das hier?')).toBe(1)
-    } finally {
-      await other.context.close()
-    }
-  })
-})
-
-// ---------------------------------------------------------------- offline
-
-test('offline: the banner, a queued message, and it goes out when she is back', async ({ page, browser }) => {
+test('a bad network: an answer lost on the way, a failing server, then offline: failed, retried, queued, once each', async ({ page, browser }) => {
   const { ida, berit, conversation } = await pair()
   await signInWithSession(page, ida)
   const other = await contextFor(browser, berit)
@@ -290,25 +218,70 @@ test('offline: the banner, a queued message, and it goes out when she is back', 
     await openChat(page, conversation, 'Berit Leserin')
     await openChat(other.page, conversation, 'Ida Schreiberin')
 
+    let calls = 0
+    let failing = true
+    let release!: () => void
+    const held = new Promise<void>((resolve) => (release = resolve))
+    await page.route('**/rest/v1/rpc/send_message', async (route) => {
+      calls++
+      if (calls === 1) {
+        // A slow server first; then it reaches the database, and the answer never comes back.
+        await held
+        await route.fetch()
+        await route.abort('connectionreset')
+      } else if (failing) {
+        await route.fulfill({ status: 500, json: { message: 'upstream exploded' } })
+      } else {
+        await route.continue()
+      }
+    })
+
+    await send(page, 'Kommt das an?')
+    const bubble = bubbles(page, 'Kommt das an?')
+    // Sending never waits: the bubble is there at once, "Wird gesendet …".
+    await expect(bubble).toHaveAttribute('data-delivery', 'sending')
+    await expect(bubble.getByTestId('chat.sending')).toHaveText('Wird gesendet …')
+    release()
+    // The server's own row reaches her through the channel, matched by its client id:
+    // it is sent, even though her send's answer was lost.
+    await expect(bubble).toHaveAttribute('data-delivery', 'sent', { timeout: 10_000 })
+    await expect(bubbles(other.page, 'Kommt das an?')).toHaveCount(1, { timeout: 10_000 })
+
+    // The next one meets a server that fails: it says so, and a tap sends it again.
+    await send(page, 'Und das hier?')
+    const second = bubbles(page, 'Und das hier?')
+    await expect(second).toHaveAttribute('data-delivery', 'failed', { timeout: 10_000 })
+    await expect(second.getByTestId('chat.failed')).toHaveText('Nicht gesendet. Tippen, um es noch einmal zu versuchen.')
+
+    failing = false
+    await second.getByTestId('chat.retry').click()
+    await expect(second).toHaveAttribute('data-delivery', 'sent', { timeout: 10_000 })
+    await expect(bubbles(other.page, 'Und das hier?')).toHaveCount(1, { timeout: 10_000 })
+
+    // Once each, everywhere.
+    await expect(bubbles(page, 'Kommt das an?')).toHaveCount(1)
+    await expect(bubbles(page, 'Und das hier?')).toHaveCount(1)
+    expect(await rowsWith(conversation, 'Kommt das an?')).toBe(1)
+    expect(await rowsWith(conversation, 'Und das hier?')).toBe(1)
+
+    // Offline: the banner, a queued message, and it goes out when she is back.
     await page.context().setOffline(true)
     await expect(page.getByTestId('chat.offline')).toHaveText('Keine Verbindung. Wir versuchen es gleich noch einmal.')
     await send(page, 'Im Funkloch geschrieben')
-    const bubble = bubbles(page, 'Im Funkloch geschrieben')
-    await expect(bubble).toHaveAttribute('data-delivery', 'sending')
+    const queued = bubbles(page, 'Im Funkloch geschrieben')
+    await expect(queued).toHaveAttribute('data-delivery', 'sending')
     await page.waitForTimeout(1_500)
     expect(await rowsWith(conversation, 'Im Funkloch geschrieben')).toBe(0)
 
     await page.context().setOffline(false)
     await expect(page.getByTestId('chat.offline')).toBeHidden({ timeout: 10_000 })
-    await expect(bubble).toHaveAttribute('data-delivery', 'sent', { timeout: 15_000 })
+    await expect(queued).toHaveAttribute('data-delivery', 'sent', { timeout: 15_000 })
     await expect(bubbles(other.page, 'Im Funkloch geschrieben')).toHaveCount(1, { timeout: 15_000 })
     expect(await rowsWith(conversation, 'Im Funkloch geschrieben')).toBe(1)
   } finally {
     await other.context.close()
   }
 })
-
-// ----------------------------------------------------------------- paging
 
 // ------------------------------------------------------------------ phone
 
@@ -395,7 +368,3 @@ test.describe('sharing a number', () => {
     }
   })
 })
-
-// --------------------------------------------------------------- keyboard
-
-// ------------------------------------------------------------- composer
