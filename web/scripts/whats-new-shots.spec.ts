@@ -35,13 +35,10 @@ test('was ist neu, rich', async ({ browser }) => {
     await page.waitForTimeout(800)
     await shot('1-sheet-anfang')
 
-    // The drawing of the Feed's comments, and the one of the chat's reply (the item the loop runs on).
-    await page.locator('[data-art="feed-comments"]').scrollIntoViewIfNeeded()
-    await page.waitForTimeout(400)
-    await shot('2-kommentare')
+    // Down to the drawing of the chat's reply — the item whose loop the motion script records.
     await page.locator('[data-art="chat-reply"]').scrollIntoViewIfNeeded()
     await page.waitForTimeout(400)
-    await shot('3-chat-antwort')
+    await shot('2-chat-antwort')
 
     await context.close()
   }
