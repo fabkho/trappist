@@ -295,7 +295,7 @@ profile_handles profile_id, instagram (normalised handle), tiktok (2–24 a–z 
                 member_handles(id) (herself, or connected and visible both ways), admin_member()
 connections     id, requester_id, addressee_id, status ('pending'|'accepted'|'declined'),
                 created_at, responded_at, withdrawn_at   -- unique(unordered pair)
-connection_request_log requester_id, requested_at   -- the 20/24 h limit; database only
+connection_request_log requester_id, requested_at   -- the 20/24 h limit (members only); database only
 conversations   id, connection_id (unique; accepted only; null once a member deleted her account),
                 member_a, member_b (the two, smaller id first; null once deleted), created_at, last_message_at,
                 kind ('connection'|'host': opened by the host without a connection)
@@ -336,7 +336,8 @@ Row-Level Security (all tables):
 - `connections` are written only through `request_connection(addressee)`, `respond_connection(id,
   accept)` and `withdraw_connection(id)`, and read through `connection_state(other)` → `none |
   requested | incoming | connected` (+ the id to act on). Requests need both members complete and
-  visible to each other, one row per pair, at most **20 per member per 24 h** (counted as sent).
+  visible to each other, one row per pair, at most **20 per member per 24 h** (counted as sent;
+  an admin and the host have no limit — no spam brake to bind the two who greet a whole weekend).
   Only the addressee answers, only the requester withdraws, both only while pending. **A decline is
   never revealed:** the member who asked keeps seeing `requested` (asking again is refused as
   "already asked"; withdrawing it hides it from her, and asking again after that reaches nobody);

@@ -25,7 +25,10 @@ export type ConnectionState = (typeof CONNECTION_STATES)[number]
  */
 export type Connection = { state: ConnectionState; id: string | null }
 
-/** The most requests one member may send in 24 hours (spec 7). The database counts. */
+/**
+ * The most requests one member may send in 24 hours (spec 7). The database counts. An admin and
+ * the host have no limit: `connection_rate_limited` never arrives for them.
+ */
 export const CONNECTION_REQUESTS_PER_DAY = 20
 
 // ------------------------------------------------------------- German errors
