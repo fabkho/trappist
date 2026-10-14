@@ -470,11 +470,24 @@ The SMTP password (the Resend key) is not in the file: with `RESEND_SMTP_KEY` un
 it "not set" and keeps the hosted one. It was put there by Resend's Supabase integration. Turning on
 SSL enforcement restarts the database (about two minutes).
 
-**Mail DNS** (zone `bookretreats-with-nina.com`): DKIM at `resend._domainkey`, SPF and the bounce MX
-on `send.` (Resend's envelope domain), `_dmarc` at `v=DMARC1; p=none;` (raise to `p=quarantine`
-after a few clean weeks), and `v=spf1 -all` on the apex, which sends no mail itself. The website's
-"Coming Soon Gate" redirect rule in that zone matches only the apex and `www`, so `app.` is not
-caught by it.
+**Mail DNS** (zone `bookretreats-with-nina.com`): **sending** is unchanged, as in the sign-in mail row
+above — DKIM at `resend._domainkey`, SPF and the bounce MX on `send.`/`rsend.` (Resend's envelope
+domains). **Inbound** is Cloudflare Email Routing, added 2026-10-14: the zone held no MX records at
+all, so mail to `login@bookretreats-with-nina.com` was refused, and since `login@` is the sender of
+the sign-in mail, a reply to it bounced. Email Routing adds its own three MX
+(`route1.mx.cloudflare.net` 10, `route2.mx.cloudflare.net` 81, `route3.mx.cloudflare.net` 10) and a
+`cf2024-1._domainkey` TXT record, and it refuses to finish configuring while a foreign SPF record
+sits on the apex, so the apex is no longer bare: it reads
+`v=spf1 include:_spf.mx.cloudflare.net -all`. Forwarding runs through that include and the `-all`
+stays hard deliberately, so only Cloudflare's forwarder may put the domain on an envelope — do not
+"restore" the bare `-all`, that is what blocked the setup. Two rules forward `login@` and `dmarc@`
+at `bookretreats-with-nina.com` to the owner's mailbox (`fab.kirchhoff98@gmail.com`, a destination
+already verified in the account, so no confirmation mail was needed); a disabled catch-all drop rule
+means nothing sent to any other address at the domain is delivered. `_dmarc` itself is unchanged —
+`v=DMARC1; p=none; rua=mailto:dmarc@bookretreats-with-nina.com; adkim=r; aspf=r; pct=100` — but the
+reports it asks for can only arrive now that `dmarc@` has somewhere to go; raising `p=none` stays a
+separate, deliberate step after a few clean weeks. The website's "Coming Soon Gate" redirect rule in
+that zone matches only the apex and `www`, so `app.` is not caught by it.
 
 Email confirmations are on locally (`supabase/config.toml`), as they are in the hosted project:
 signing in means reading a six-digit code out of the mailbox anyway, and the confirmation is what
