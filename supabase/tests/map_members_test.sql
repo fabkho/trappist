@@ -84,11 +84,12 @@ update public.accounts set role = 'admin' where id = :'nina_id';
 
 select is(
   (select proargnames from pg_proc where oid = 'public.map_members()'::regprocedure),
-  array['id', 'name', 'age', 'city', 'lat', 'lng', 'avatar_path', 'updated_at', 'weekend_ids', 'is_me', 'is_host'],
+  array['id', 'name', 'age', 'city', 'lat', 'lng', 'city2', 'lat2', 'lng2', 'avatar_path', 'updated_at',
+        'weekend_ids', 'is_me', 'is_host'],
   'map_members() returns what a marker needs, and nothing of the account');
 select is(
   (select proargnames from pg_proc where oid = 'public.member_profile(uuid)'::regprocedure),
-  array['p_id', 'id', 'name', 'age', 'city', 'avatar_path', 'updated_at', 'weekend_volumes', 'genres',
+  array['p_id', 'id', 'name', 'age', 'city', 'city2', 'avatar_path', 'updated_at', 'weekend_volumes', 'genres',
         'genre_other', 'top_books', 'hate_books', 'bio', 'is_host', 'sub_books', 'top_screens',
         'reading_language', 'drinks', 'drink_other', 'emojis', 'hobbies', 'hobby_other', 'top_screen_covers',
         'job', 'birthday', 'screens', 'reading_formats', 'pets', 'sub_range', 'sub_count',
