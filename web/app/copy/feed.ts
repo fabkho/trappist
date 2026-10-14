@@ -183,6 +183,7 @@ export const feed = {
     loadFailed: 'Die Kommentare konnten nicht geladen werden.',
     retry: 'Erneut laden',
     reply: 'Antworten',
+    gif: 'GIF',
     replyLabel: (name: string) => `Auf den Kommentar von ${name} antworten`,
     moreReplies: (n: number) => (n === 1 ? '1 weitere Antwort' : `${n} weitere Antworten`),
     edited: 'bearbeitet',

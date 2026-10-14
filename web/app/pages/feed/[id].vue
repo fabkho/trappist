@@ -4,6 +4,8 @@ import { feed as copy } from '~/copy/feed'
 import { shell } from '~/copy/shell'
 import { FEED_COMMENT_MAX, type FeedComment } from '~/data/feed'
 import type { ReactionEmoji } from '~/data/reactions'
+import type { GifItem } from '~/data/klipy'
+import { useChatStore } from '~/stores/chat'
 import { useFeedStore } from '~/stores/feed'
 import { useProfileStore } from '~/stores/profile'
 import { useRealtimeStore } from '~/stores/realtime'
@@ -114,6 +116,16 @@ watch(
     if (replying || editing) void nextTick(() => composer.value?.focus())
   },
 )
+
+// A GIF from the chat's picker (wave F3): one chip on the bar, the same sheet.
+const chatStore = useChatStore()
+const gifOpen = ref(false)
+async function sendGif(gif: GifItem, q: string) {
+  const before = store.commenter.replying
+  if (!(await store.sendGifComment(id.value, gif, q))) return
+  if (before) expand(before.parentId)
+  else void nextTick(() => scroller.value?.scrollTo({ top: scroller.value.scrollHeight, behavior: 'smooth' }))
+}
 
 async function send() {
   const before = store.commenter.replying
@@ -294,12 +306,15 @@ const frame = computed(() => (dockHeight.value ? { '--feed-dock': `${dockHeight.
           :placeholder="placeholder"
           :note="note"
           :note-label="noteLabel"
+          :gifs="chatStore.gifsConfigured && !store.commenter.editing"
+          @gif="gifOpen = true"
           @send="send"
           @dismiss-note="dismissNote"
         />
       </div>
     </div>
 
+    <ChatGifPicker v-model:open="gifOpen" @pick="sendGif" />
     <FeedHost />
     <MemberSheetHost />
   </div>

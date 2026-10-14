@@ -92,8 +92,10 @@ export type FeedComment = {
   authorName: string
   /** Public URL of her photo, versioned; null → `initialsAvatar`. */
   avatarUrl: string | null
-  /** Empty for a tombstone, and for a hidden one that is not hers. */
+  /** Empty for a tombstone, for a hidden one that is not hers, and for a GIF alone. */
   body: string
+  /** A GIF from KLIPY (wave F3): its address and size; null for words only, a tombstone, a hidden comment of another. */
+  gif: FeedGif | null
   createdAt: string
   /** Set once the text was changed: „bearbeitet“. */
   editedAt: string | null
@@ -106,6 +108,9 @@ export type FeedComment = {
   replies: FeedComment[]
 }
 
+
+/** A GIF in a comment: KLIPY's address (the phone loads it from there) and its size. */
+export type FeedGif = { url: string; width: number; height: number }
 
 /** Where the next page starts: the last post of this one. */
 export type FeedCursor = { createdAt: string; id: string }
@@ -146,6 +151,7 @@ export const FEED_ERRORS = {
   feed_comment_unavailable: 'Diesen Kommentar gibt es nicht mehr.',
   feed_comment_hidden: 'Die Orga hat diesen Kommentar ausgeblendet. Du kannst ihn nicht mehr ändern.',
   feed_comment_empty: 'Schreib erst etwas, bevor du es abschickst.',
+  feed_comment_media_invalid: 'Das GIF konnte nicht geschickt werden. Bitte wähle ein anderes.',
   feed_comment_too_long: 'Dein Kommentar darf höchstens 1000 Zeichen lang sein.',
   feed_comment_rate_limited: 'Du hast in den letzten 24 Stunden schon 100 Kommentare geschrieben. Versuch es morgen wieder.',
   feed_comment_parent_invalid: 'Auf diesen Kommentar kannst du nicht mehr antworten.',
@@ -198,6 +204,9 @@ export type FeedCommentRow = {
   author_avatar_path: string | null
   author_updated_at: string | null
   body: string | null
+  media_url?: string | null
+  media_width?: number | null
+  media_height?: number | null
   created_at: string
   edited_at: string | null
   deleted: boolean
@@ -257,6 +266,7 @@ export function toFeedComment(client: SupabaseClient, row: FeedCommentRow): Feed
         ? avatarPublicUrl(client, row.author_avatar_path, row.author_updated_at)
         : null,
     body: row.body ?? '',
+    gif: row.media_url && row.media_width && row.media_height ? { url: row.media_url, width: row.media_width, height: row.media_height } : null,
     createdAt: row.created_at,
     editedAt: row.edited_at,
     deleted: row.deleted,
@@ -310,7 +320,7 @@ export function withoutComment(comments: FeedComment[], id: string): FeedComment
   const out: FeedComment[] = []
   for (const c of comments) {
     if (c.id === id) {
-      if (c.replies.length > 0) out.push({ ...c, deleted: true, body: '', authorId: null, authorName: '', avatarUrl: null, mine: false, canEdit: false, canDelete: false })
+      if (c.replies.length > 0) out.push({ ...c, deleted: true, body: '', gif: null, authorId: null, authorName: '', avatarUrl: null, mine: false, canEdit: false, canDelete: false })
       continue
     }
     const replies = c.replies.filter((r) => r.id !== id)
@@ -529,13 +539,14 @@ export function createFeed(client: SupabaseClient) {
 
     /**
      * Comments on a post (any kind), or replies under the top-level comment `parentId`; `replyToId` names the reply a
-     * reply answers. Idempotent on `clientId`. Resolves to the new comment's id.
+     * reply answers; `gif` is a GIF from KLIPY (alone: `body` empty). Idempotent on `clientId`. Resolves to the new comment's id.
      */
     async comment(
       postId: string,
       clientId: string,
       body: string,
       reply: { parentId: string; replyToId: string | null } | null = null,
+      gif: FeedGif | null = null,
     ): Promise<Loaded<string>> {
       const { data, error } = await client.rpc('add_comment', {
         p_post: postId,
@@ -543,6 +554,9 @@ export function createFeed(client: SupabaseClient) {
         p_body: body,
         p_client_id: clientId,
         p_reply_to: reply?.replyToId ?? null,
+        p_media_url: gif?.url ?? null,
+        p_media_width: gif ? Math.round(gif.width) : null,
+        p_media_height: gif ? Math.round(gif.height) : null,
       })
       if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
       return loaded(data as string)

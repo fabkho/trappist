@@ -33,7 +33,7 @@ import type { ItemQuote } from '~/stores/chat'
 // keyboard up (the field keeps the focus), so she can write the next one.
 //
 // The Feed's comment bar is this same component (`comment`, owner's addition of 2026-10-13: not a new field): the
-// capsule with the field and send and nothing else, no Foto / GIF / Nummer chips and no microphone. What it says
+// capsule with the field and send and nothing else, no Foto / Nummer chips and no microphone (its one chip is „GIF“, F3). What it says
 // (`placeholder`, `label`), how much it takes (`max`) and what its test ids start with (`testid`) come from the caller,
 // and `note` is the one glass pill above it („Antwort an Dana ×“ / „Kommentar bearbeiten ×“) in the place of the chips.
 // Chat passes none of it (its own addition is the quote, `quote`).
@@ -186,13 +186,25 @@ defineExpose({ focus: () => field.value?.focus(), blur })
 <template>
   <div class="flex flex-col">
     <!-- The three ways of sending something that is not words, floating above the field. -->
-    <div v-if="comment && note" class="status flex" :data-testid="`${testid}.note`">
-      <p class="pill glass edge" role="status">
-        <span>{{ note }}</span>
-        <button type="button" class="note-close" :aria-label="noteLabel" :data-testid="`${testid}.noteClose`" @click="emit('dismissNote')">
-          <UiIcon name="close" :size="14" />
+    <div
+      v-if="comment && (note || props.gifs)"
+      class="actions"
+      :data-folded="(!note && focused) || undefined"
+      :inert="(!note && focused) || undefined"
+      :data-testid="`${testid}.actions`"
+    >
+      <div class="actions-row flex gap-sm">
+        <p v-if="note" class="pill glass edge" role="status" :data-testid="`${testid}.note`">
+          <span>{{ note }}</span>
+          <button type="button" class="note-close" :aria-label="noteLabel" :data-testid="`${testid}.noteClose`" @click="emit('dismissNote')">
+            <UiIcon name="close" :size="14" />
+          </button>
+        </p>
+        <!-- The comment bar's one chip (wave F3): a GIF from the picker. Not while she changes a comment (the caller leaves `gifs` off). -->
+        <button v-if="props.gifs" type="button" class="pill glass edge" :aria-label="chat.composer.gifLabel" :data-testid="`${testid}.gifButton`" @click="emit('gif')">
+          <span class="gif" aria-hidden="true">{{ chat.composer.gif }}</span>
         </button>
-      </p>
+      </div>
     </div>
     <div v-else-if="comment" />
     <div v-else-if="recording" class="status flex" data-testid="chat.recordingStatus">

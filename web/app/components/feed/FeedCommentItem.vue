@@ -7,7 +7,8 @@ import { postTime } from './time'
 // („bearbeitet“ beside it), the text in the app's sans, „Antworten“ under it and the „⋯“ at the end. A reply sits one
 // level in with a smaller face (`reply`); a reply to a reply starts with „@Name“, which is set in the accent. A tombstone
 // reads „Kommentar gelöscht“ with a neutral face and no menu, so the replies under it keep their place. One the Orga
-// hid shows its author her text with the note, everybody else only the line „Von der Orga ausgeblendet“.
+// hid shows its author her text with the note, everybody else only the line „Von der Orga ausgeblendet“. A GIF (wave F3)
+// stands under the words, or alone.
 const props = withDefaults(defineProps<{ comment: FeedComment; reply?: boolean }>(), { reply: false })
 const emit = defineEmits<{ member: []; reply: []; menu: [] }>()
 
@@ -56,10 +57,21 @@ const hiddenForOthers = computed(() => props.comment.hidden && !props.comment.mi
         </div>
         <p v-if="hiddenForOthers" class="text-body text-ink-faint italic" data-testid="feed.commentHidden">{{ copy.comments.hiddenByOrga }}</p>
         <template v-else>
-          <p class="text-body break-words whitespace-pre-line text-ink" data-testid="feed.commentBody">
+          <p v-if="comment.body" class="text-body break-words whitespace-pre-line text-ink" data-testid="feed.commentBody">
             <span v-if="parts.mention" class="text-accent-ink">{{ parts.mention }}</span
             >{{ parts.rest }}
           </p>
+          <!-- A GIF from KLIPY (wave F3): loaded from KLIPY's own address, in its own proportions, as small as a bubble in the chat. -->
+          <img
+            v-if="comment.gif"
+            :src="comment.gif.url"
+            :alt="copy.comments.gif"
+            class="mt-xs w-3/5 max-w-full rounded-md bg-fill"
+            :style="{ aspectRatio: `${comment.gif.width} / ${comment.gif.height}` }"
+            loading="lazy"
+            draggable="false"
+            data-testid="feed.commentGif"
+          />
           <p v-if="comment.hidden" class="mt-xs rounded-md bg-fill px-md py-sm text-caption text-ink-muted" data-testid="feed.commentHiddenNote">
             {{ copy.comments.hiddenMine }}
           </p>

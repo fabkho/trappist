@@ -28,6 +28,8 @@ import {
 import type { ReactionEmoji } from '~/data/reactions'
 import { PhotoError, preparePhoto } from '~/data/photo'
 import { translateProfileError } from '~/data/profile'
+import type { GifItem } from '~/data/klipy'
+import { useChatStore } from '~/stores/chat'
 import { useSessionStore } from '~/stores/session'
 import { feed as copy } from '~/copy/feed'
 
@@ -842,6 +844,40 @@ export const useFeedStore = defineStore('feed', () => {
     return true
   }
 
+  /**
+   * A GIF from the picker as a comment (alone: the words in the bar stay for the next one) or as a reply, under the same
+   * rules as her words. `q` is what she searched, for KLIPY's share count. Resolves to whether it went through.
+   */
+  async function sendGifComment(postId: string, gif: GifItem, q = ''): Promise<boolean> {
+    const data = api()
+    if (commenter.busy || commenter.editing) return false
+    if (!data) {
+      commenter.error = OFFLINE
+      return false
+    }
+    commenter.busy = true
+    commenter.error = null
+    const reply = commenter.replying
+    const result = await data.comment(
+      postId,
+      commenter.clientId,
+      '',
+      reply ? { parentId: reply.parentId, replyToId: reply.replyToId } : null,
+      { url: gif.url, width: gif.sentWidth, height: gif.sentHeight },
+    )
+    if (result.error !== null) {
+      commenter.busy = false
+      commenter.error = result.error
+      return false
+    }
+    commenter.replying = null
+    commenter.clientId = newCommentId()
+    useChatStore().shareGif(gif, q)
+    await loadComments(postId)
+    commenter.busy = false
+    return true
+  }
+
   /** „Löschen“ on a comment, after the question: hers, any under her post, or the Orga's. Gone (or a tombstone) at once. */
   async function confirmDeleteComment(): Promise<boolean> {
     const q = asking.value
@@ -1030,6 +1066,7 @@ export const useFeedStore = defineStore('feed', () => {
     cancelEditComment,
     setCommentText,
     sendComment,
+    sendGifComment,
     confirmDeleteComment,
     confirmHideComment,
     unhideComment,

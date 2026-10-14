@@ -243,6 +243,22 @@ const thread = (): FeedComment[] => [
   toFeedComment(client as never, commentRow({ id: 'c2', body: 'Und ich?' })),
 ]
 
+describe('a GIF in a comment', () => {
+  const gifRow = () =>
+    commentRow({ id: 'g1', body: null, media_url: 'https://static.klipy.com/ii/a/b.webp', media_width: 480, media_height: 288, replies: [commentRow({ id: 'r1', parent_id: 'g1' })] })
+
+  it('is KLIPY’s address with its size, alone or with words; none without both a size and an address', () => {
+    expect(toFeedComment(client as never, gifRow())).toMatchObject({ body: '', gif: { url: 'https://static.klipy.com/ii/a/b.webp', width: 480, height: 288 } })
+    expect(toFeedComment(client as never, commentRow({ id: 'x' })).gif).toBeNull()
+    expect(toFeedComment(client as never, commentRow({ id: 'y', media_url: 'https://static.klipy.com/a.webp' })).gif).toBeNull()
+  })
+
+  it('is gone from a tombstone that keeps its replies', () => {
+    const out = withoutComment([toFeedComment(client as never, gifRow())], 'g1')
+    expect(out[0]).toMatchObject({ id: 'g1', deleted: true, gif: null })
+  })
+})
+
 describe('the comment row', () => {
   it('becomes the app’s comment with its replies, a missing text as empty', () => {
     const [c] = thread()

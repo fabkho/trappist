@@ -6,6 +6,7 @@ import { createFeed, newPostId, type FeedImage } from '../app/data/feed'
 import { connectMembers } from '../tests/support/conversation'
 import { completeMember, signUpMember } from '../tests/support/member'
 import { signInWithSession } from '../e2e/support/session'
+import { sampleGif } from '../e2e/support/gif'
 
 /**
  * Photo posts (wave F3): 390 × 844 in Papier and Blau into FEED_SHOTS — the cards with one, two, three and four
@@ -93,12 +94,18 @@ test('feed photo shots', async ({ browser }) => {
     }
     const created = await createFeed(ida.client).create(newPostId(), 'all', body, images)
     if (created.error) throw new Error(created.error)
+    return created.data.id
   }
   // Oldest first: the four-photo card ends up on top.
   await post(1, 'Mein Platz für den Sonntag.')
   await post(2, 'Die Ausbeute vom Flohmarkt.')
-  await post(3, 'Unser Leseabend, gestern.')
+  const threePhotos = await post(3, 'Unser Leseabend, gestern.')
   await post(4, 'Die vier Neuen im Regal.')
+
+  // Under the three-photo post: words, then a GIF alone (a GIF from KLIPY: its address and size).
+  const gif = { url: 'https://static.klipy.com/ii/e2e/freude.webp', width: 480, height: 288 }
+  await createFeed(berit.client).comment(threePhotos, newPostId(), 'Wie schön, ich wäre gern dabei gewesen!')
+  await createFeed(ida.client).comment(threePhotos, newPostId(), '', null, gif)
 
   for (const theme of ['papier', 'blau'] as const) {
     const context = await browser.newContext({ ...test.info().project.use })
@@ -141,5 +148,18 @@ test('feed photo shots', async ({ browser }) => {
     await page.waitForTimeout(500)
     await shot('composer-fotos')
     await context.close()
+
+    // The comments of the three-photo post, with a GIF, and the bar's GIF chip.
+    const second = await browser.newContext({ ...test.info().project.use })
+    const post3 = await second.newPage()
+    await setTheme(post3, theme)
+    await post3.route('https://static*.klipy.com/**', (route) => route.fulfill({ status: 200, contentType: 'image/gif', body: sampleGif() }))
+    await signInWithSession(post3, berit)
+    await post3.goto(`/feed/${threePhotos}`)
+    await expect(post3.getByTestId('feed.commentGif')).toBeVisible()
+    await post3.getByTestId('feed.commentGif').evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await post3.waitForTimeout(600)
+    await post3.screenshot({ path: join(OUT, `${theme}-kommentar-gif.png`) })
+    await second.close()
   }
 })
