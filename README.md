@@ -84,7 +84,8 @@ do not hammer it). The Vitest suite never calls KLIPY (`tests/klipy.test.ts` rea
 
 ### Chat picture sweep locally
 
-Pictures whose message is gone are removed by the Edge Function `chat-media-sweep`, which the database
+Pictures whose message is gone, and the photos of Feed posts that are gone (bucket `feed-media`, since the Feed's photo posts: the
+same queue, the same function, one bucket after the other), are removed by the Edge Function `chat-media-sweep`, which the database
 asks through pg_net (the seed puts the Vault values in; nothing is sent without them). Without the function
 served the request fails quietly and the objects wait. To try it: add
 `CHAT_MEDIA_SWEEP_SECRET=local-chat-media-sweep-secret` to the secrets file for `supabase functions serve`,
@@ -337,8 +338,9 @@ order. Our server is not involved: no Edge Function, no secret. A GIF message ho
 **Production: sweeping chat pictures.** A chat picture must not outlive its message. The database queues the
 objects of deleted messages and asks the Edge Function `chat-media-sweep` to remove them through the Storage
 API; an hourly pg_cron job (`sweep-chat-media`, created by the migration; `pg_cron` and `pg_net` are already
-on, as for push) asks too and removes uploads older than 24 h that no message points at. Until steps 1-4 are
-done the objects stay (nothing breaks).
+on, as for push) asks too and removes uploads older than 24 h that no message points at. The Feed's photos (`feed-media`) use the
+same queue and function (`chat_media_trash.bucket`): the function now takes both buckets, so it must be deployed with the release that
+ships the Feed's photo posts. Until steps 1-4 are done the objects stay (nothing breaks).
 
 1. `supabase db push` (the migration `20270303120000_chat_media_sweep.sql`: the queue, the triggers, the
    service-role functions, the cron job).
