@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { initialsAvatar } from '~/data/initialsAvatar'
+import { avatarFaceUrl } from '~/data/avatarFace'
 
 // A member's face in layout C: the layer's UiAvatar (Libellus' ring with the
 // initials in mono, or her photo over them), fed from a member instead of from
@@ -33,11 +34,19 @@ const initials = computed(() => (props.memberId ? initialsAvatar(props.name).ini
 
 /** The person outline fills a little over half the circle, as the initials do. */
 const ICON = { xs: 14, sm: 15, md: 18, lg: 22, xl: 32 } as const
+
+/**
+ * The face to draw: the small rendition of her photo (`avatarFace.ts`), 25 kB
+ * instead of the stored 350 kB, with the stored one as the fallback for photos
+ * that have no face yet. Null when this is not a stored avatar URL at all (a
+ * member who deleted her account has none either).
+ */
+const face = computed(() => avatarFaceUrl(props.photo))
 </script>
 
 <template>
   <span class="relative inline-flex shrink-0 rounded-pill" aria-hidden="true">
-    <UiAvatar :initials="initials" :photo="memberId ? photo : null" :size="size" :solid="solid" />
+    <UiAvatar :initials="initials" :photo="memberId ? (face ?? photo) : null" :fallback="memberId && face ? photo : null" :size="size" :solid="solid" />
     <span
       v-if="!memberId"
       class="absolute inset-0 flex items-center justify-center text-ink-faint"

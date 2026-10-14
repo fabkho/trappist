@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 import { bootRecoveryScript } from './app/utils/bootRecovery'
+import { storageRuntimeCaching } from './app/utils/storageCache'
 import { themeBootScript, type ThemeColors } from './app/utils/theme'
 import { releaseNotes } from './app/utils/whatsNew'
 
@@ -228,6 +229,11 @@ export default defineNuxtConfig({
       // script next to the generated worker (public/push-sw.js). generateSW
       // stays; its precache is untouched.
       importScripts: ['/push-sw.js'],
+      // What of Supabase Storage is kept, and how (app/utils/storageCache.ts,
+      // docs/plans/storage-egress.md): the bytes of a photo were downloaded again on
+      // every look, because a signed URL is minted anew each time and a new address
+      // is a miss for every cache. The private rule keys on the object's path.
+      runtimeCaching: storageRuntimeCaching,
     },
     devOptions: { enabled: false },
   },

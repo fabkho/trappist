@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ageFrom } from '../app/data/profile'
 import {
+  avatarFaceObject,
   avatarObject,
   booksOf,
   createNamedWeekend,
@@ -256,9 +257,11 @@ test('a new member walks the steps, offline for some, skips two, finishes from M
     'Lyrik',
   ])
   await expect(page.getByTestId('wizardDone.card')).toContainText(`Volume ${weekend.volume}`)
+  // Every list draws the 256 px face of her photo (`data/avatarFace.ts`); the stored 1024 px picture is
+  // what the viewer enlarges when she taps it.
   await expect(page.getByTestId('wizardDone.card').locator('img')).toHaveAttribute(
     'src',
-    /avatar\.jpg\?v=/,
+    /avatar-256\.jpg\?v=/,
   )
 
   // The database agrees: complete, the photo a JPEG, every answer where it belongs.
@@ -287,6 +290,11 @@ test('a new member walks the steps, offline for some, skips two, finishes from M
   expect(photo?.mimetype).toBe('image/jpeg')
   expect(photo!.size).toBeGreaterThan(0)
   expect(photo!.size).toBeLessThan(2 * 1024 * 1024)
+  // …and the face the lists draw next to it, made on the phone (no server can resize on the free plan).
+  const face = await avatarFaceObject(row.id)
+  expect(face?.mimetype).toBe('image/jpeg')
+  expect(face!.size).toBeGreaterThan(0)
+  expect(face!.size).toBeLessThan(photo!.size)
 
   // The way back in now leads to the end, and the end to the map.
   await page.goto('/profil/assistent')

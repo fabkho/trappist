@@ -24,6 +24,12 @@ behavior explicit and its layers clean.
 - Pages and components render state and forward actions. No Supabase calls in them.
 - `app/data/` is framework-free TypeScript (no Nuxt auto-imports), so Vitest drives it in plain Node.
 - Authorization lives in the database (RLS), never in the client.
+- **Storage images are cached by the service worker** (`app/utils/storageCache.ts`, wired in `nuxt.config.ts`;
+  why and what it saves: `docs/plans/storage-egress.md`). A new bucket or a new kind of picture path belongs in
+  its rules, and a private one needs the signature stripped from the cache key — a signed URL is minted anew on
+  every call, so without that rule every look downloads the picture again. Two things to know when you touch it:
+  a Workbox pattern for a cross-origin request must match the URL from its first character, and a plugin
+  function is copied into the worker by its source (no TypeScript, nothing from outside itself).
 
 ## UI
 - Mobile only: floating tab bar, bottom sheets, 44px touch targets, `env(safe-area-inset-*)`.

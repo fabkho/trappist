@@ -107,7 +107,12 @@ export function stripJpegMetadata(bytes: Uint8Array): Uint8Array {
   return bytes
 }
 
-async function decode(file: Blob): Promise<{ source: CanvasImageSource; width: number; height: number; close: () => void }> {
+/**
+ * The picture's pixels and its size: `createImageBitmap` (which turns it the way it was taken) or,
+ * where that is missing, an `Image` over an object URL; `close` releases whichever it used. Exported
+ * because the face rendition of an avatar (`avatarFace.ts`) decodes the very same way.
+ */
+export async function decodeImage(file: Blob): Promise<{ source: CanvasImageSource; width: number; height: number; close: () => void }> {
   try {
     // Turned the way it was taken (EXIF orientation), before the EXIF goes.
     const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
@@ -136,12 +141,12 @@ export async function preparePhoto(file: Blob): Promise<PreparedPhoto> {
   if (!ACCEPTED.includes(file.type)) throw new PhotoError('type')
   if (file.type === 'image/gif') {
     if (file.size > PHOTO_MAX_BYTES) throw new PhotoError('too_large')
-    const { width, height, close } = await decode(file)
+    const { width, height, close } = await decodeImage(file)
     close()
     return { blob: file, width, height, kind: 'gif' }
   }
 
-  const image = await decode(file)
+  const image = await decodeImage(file)
   try {
     let size = fitWithin(image.width, image.height)
     for (let round = 0; round < 4; round++) {
