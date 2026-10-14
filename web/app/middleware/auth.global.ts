@@ -51,9 +51,6 @@ export default defineNuxtRouteMiddleware(async (to) => {
   // is read before there is an account. They need nothing loaded (and open offline).
   if (to.path.startsWith(PUBLIC_PREFIX)) return
 
-  // Dev only: the prototype of the book posts needs no account (r10-feed-book; dropped from production builds).
-  if (import.meta.dev && to.path === '/dev/book-post') return
-
   const session = useSessionStore()
   const isAuthRoute = AUTH_ROUTES.includes(to.path)
 

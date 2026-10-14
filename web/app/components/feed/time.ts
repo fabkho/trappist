@@ -43,6 +43,24 @@ export function pollEndLabel(iso: string, now: Date = new Date()): string {
   return `${at.getFullYear() === now.getFullYear() ? date : `${date}${at.getFullYear()}`}, ${time}`
 }
 
+const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
+
+/**
+ * The day a buddy read starts, as the card says it after „ab“: „heute“, „morgen“, then „1. November“ (with the year when
+ * it is not this one). `day` is `YYYY-MM-DD`; an unreadable day gives ''. A day already past reads as its date.
+ */
+export function startsLabel(day: string, now: Date = new Date()): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)
+  if (!match) return ''
+  const at = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  if (Number.isNaN(at.getTime()) || at.getMonth() !== Number(match[2]) - 1) return ''
+  const days = Math.round((startOfDay(at) - startOfDay(now)) / DAY)
+  if (days === 0) return 'heute'
+  if (days === 1) return 'morgen'
+  const date = `${at.getDate()}. ${MONTHS[at.getMonth()]}`
+  return at.getFullYear() === now.getFullYear() ? date : `${date} ${at.getFullYear()}`
+}
+
 /**
  * The pinned card splits its text into a headline and the rest: the first line when there is a line break, or the
  * whole text when it is short; a long text without a break has no headline (it reads as the body).
