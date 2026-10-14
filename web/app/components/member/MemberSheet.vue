@@ -221,7 +221,7 @@ onBeforeUnmount(() => window.removeEventListener('pointerup', release, true))
 // next drag jumps back to the detent it thinks it is at. Seen in CI (Linux WebKit),
 // and only there: the flow's first drag across the head selects (65 characters),
 // the next one on the grabber drags that selection and ends in `dragstart`
-// (sheet.spec.ts, "a finger takes the sheet up to large …"; the drag across the
+// (the sheet drag flow, since removed from e2e: docs/plans/ci-cost.md; the drag across the
 // dim below selects the map's labels the same way). Nothing in the app is a drag
 // source, so no native drag starts while the sheet is open.
 function noNativeDrag(event: DragEvent) {

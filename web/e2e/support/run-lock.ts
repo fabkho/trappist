@@ -7,10 +7,9 @@ import { sleep, stack } from '../../tests/support/stack'
  * One e2e run at a time on the shared local stack.
  *
  * `TEST_DOMAIN` keeps two runs' *fixtures* apart, never what the seed owns: the
- * map, sheet and host flows sign in the seeded dev account
- * (`dev@trappist.local`), a flow that answers Johanna's request puts the seed
- * back, `accounts.is_host` holds exactly one account (Nina, until `host.spec`
- * makes a member of its own the host), sign-ups share GoTrue's rate limit and
+ * map flow signs in the seeded dev account
+ * (`dev@trappist.local`), `accounts.is_host` holds exactly one account (Nina,
+ * whom the Orga flows sign in), sign-ups share GoTrue's rate limit and
  * the dev account's connect requests share the 20-per-24-h counter. Two runs
  * side by side therefore break each other — all of it seen on 2026-10-08 — so a
  * run holds a Postgres advisory lock for its whole length and the runs behind

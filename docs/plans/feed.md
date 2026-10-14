@@ -335,7 +335,7 @@ Each wave is one PR (migration + pgTAP / data + store / UI / docs as separate co
   string>`), push payload for the new kinds (`push-payload.test.ts`), `push-sw` tap URLs, component tests (post card
   states: own / friend-only / edited / hidden / pinned; poll before / after / creator; comment tree), route guard
   (`/feed` locked when incomplete), `motion.test.ts` / `ui-layer.test.ts` stay green with the new token.
-- **e2e** (`web/e2e/feed.spec.ts`, one journey, a step per wave; only in the release run, never the CI `flows` job):
+- **e2e** (no `feed.spec.ts` any more: the e2e diet of `docs/plans/ci-cost.md` removed it, F1's visibility, pin and report are `feed_test.sql`, `feed.test.ts` and `feed-store.test.ts`; a later wave adds a step to an existing flow only when no cheaper test can guard it, never a spec file). What the journey was, per wave:
   F1 Anna posts „Nur Freunde“ → her connected Berit sees it and reacts, unconnected Clara does not; the host pins an
   „Alle“ post, Clara sees the pinned card. F2 Berit comments, Anna replies → the reply sits under it. F3 Anna posts a
   photo (EXIF-free on the stored object, as `chat-media.spec.ts` checks). F4 Clara votes → sees the result; Anna opens
