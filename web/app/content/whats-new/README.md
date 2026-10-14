@@ -15,6 +15,23 @@ date: 2026-10-08
 - The file name is the version it describes (`1.2.0.md`, as in `version.txt`); `date` is the release day.
 - Five to seven bullets, a sentence or two each: what a member notices, not what changed in the code.
   Plain text only (no Markdown inside a bullet).
+- A bullet may carry up to two lines **under** it, indented by two spaces (the richer form,
+  `docs/plans/whats-new-rich.md`): `title:` a short heading and `art:` the name of a picture this build
+  draws (`app/utils/whatsNewArt.ts`, one component per name in `app/components/whats-new/art/`). Both are
+  optional and per bullet, and the bullet's own sentence stays the whole sentence: an app that knows
+  neither key — an older build, a native port — reads the same note it always read.
+
+```md
+- Neu im Feed: Kommentare. Schreib unter einen Beitrag, antworte auf Kommentare, …
+  title: Kommentare im Feed
+  art: feed-comments
+```
+
+- **A picture is rare, and that is the point**: it is for what a member has to *see* — a gesture, a
+  thread of answers. A cue, a hint, a limit, a fix stay a sentence, because a drawing beside them is
+  noise in a sheet that is read once, next to a sentence nobody needed a picture for. Adding a picture
+  is one component in `app/components/whats-new/art/` and one name in `app/utils/whatsNewArt.ts`; a note
+  may name a picture this build does not have (nothing is drawn, the sentence is still there).
 - `nuxt.config.ts` embeds, at build time, the note of the version in `version.txt` (`appConfig.release`).
   Without a note for that version the version line still shows, no sheet opens by itself, and
   "Was ist neu" opens the newest older note. A note for a version that is not released yet is ignored.

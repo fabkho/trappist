@@ -6,12 +6,35 @@
 /** What this device keeps in localStorage: the last version whose notes it has had the chance to see. */
 export const WHATS_NEW_KEY = 'bookretreats.whatsNew'
 
+/**
+ * One bullet of a note, with what the richer form adds under it (r10-whats-new-rich): a `title:` heading
+ * and an `art:` picture from the app's own set (utils/whatsNewArt.ts). A bullet without either is plain,
+ * and so is every note written before this form: `title` and `art` are '' then. A third line — the label
+ * of a picture one could try right there — is sketched in `docs/plans/whats-new-rich.md` (Option D) and
+ * deliberately not built: a picture is for what a member has to see, and a thing to press is one more
+ * button in a sheet that is read once.
+ */
+export interface WhatsNewItem {
+  /** The bullet's own sentence: what the plain list shows, and what every reader that knows no keys sees. */
+  text: string
+  /** `title:` on a line under the bullet: the item's heading. '' when the file has none. */
+  title: string
+  /** `art:` under the bullet: which picture to draw for it, by name (`whatsNewArt.ts`). '' when none. */
+  art: string
+}
+
 export interface WhatsNewNote {
   /** The release the note describes (the file's name). */
   version: string
   /** `YYYY-MM-DD`, or '' when the file has none. */
   date: string
   items: string[]
+  /**
+   * The same sentences as `items`, in the same order, each with what its `title:` / `art:` lines add.
+   * Only present when at least one bullet carries one of the two: a note that is a plain bullet list has
+   * none, so every older reader (and every note written before this form) is untouched.
+   */
+  blocks?: WhatsNewItem[]
 }
 
 export interface Release {
@@ -36,9 +59,23 @@ export function compareVersions(a: string, b: string): number {
   return 0
 }
 
+/** The lines the richer form knows, indented under a bullet (`  title: Eins`, `  art: feed-comments`). */
+const RICH_KEY = /^[ \t]+(title|art):[ \t]*(\S.*?)[ \t]*$/
+type RichKey = 'title' | 'art'
+
+/** Whether this bullet says anything the flat list cannot (`blocks` is left out when none does). */
+const isRich = (item: WhatsNewItem) => Boolean(item.title || item.art)
+
 /**
  * One note file: an optional `---` block with `date: YYYY-MM-DD`, then the bullets (`- ` or `* `).
  * Everything else (a heading, an intro line) is not shown. A file without a bullet is no note.
+ *
+ * The richer form (r10-whats-new-rich, docs/plans/whats-new-rich.md): a line *under* a bullet may be
+ * `title: …` or `art: …`; the bullet keeps its sentence, and the sentence, the heading and the picture
+ * together are one item of the sheet. Nothing else changes — a reader that knows no keys (an older
+ * build, a native port, the flat list) skips those lines exactly as it always did, and the note files
+ * of the past are untouched. An indented line that is not one of the two is ignored, and so is one that
+ * has no bullet above it: the richer form only ever decorates a bullet that is already there.
  */
 export function parseNote(version: string, raw: string): WhatsNewNote | null {
   if (!isVersion(version)) return null
@@ -56,11 +93,22 @@ export function parseNote(version: string, raw: string): WhatsNewNote | null {
     }
   }
   const items: string[] = []
+  const blocks: WhatsNewItem[] = []
   for (const line of body) {
     const bullet = /^[*-]\s+(.+?)\s*$/.exec(line)
-    if (bullet) items.push(bullet[1]!)
+    if (bullet) {
+      items.push(bullet[1]!)
+      blocks.push({ text: bullet[1]!, title: '', art: '' })
+      continue
+    }
+    const key = RICH_KEY.exec(line)
+    const item = blocks[blocks.length - 1]
+    // The bullet's own key wins: a second `title:` under the same bullet is not read, and neither is a
+    // key of a bullet that has not been written yet.
+    if (key && item && !item[key[1] as RichKey]) item[key[1] as RichKey] = key[2]!
   }
-  return items.length ? { version, date, items } : null
+  if (!items.length) return null
+  return blocks.some(isRich) ? { version, date, items, blocks } : { version, date, items }
 }
 
 /**
