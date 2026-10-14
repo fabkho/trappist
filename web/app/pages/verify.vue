@@ -3,8 +3,9 @@ import { de } from '~/copy/de'
 import { useSessionStore } from '~/stores/session'
 
 // Dein Code: the same way in as Anmelden (AuthFrame) — the wall, the veil, the wordmark — with
-// the screen's eyebrow, the address the code went to, Libellus' six cells, and the one quiet
-// pill that sends another code. "Andere E-Mail" is the way out at the foot.
+// the screen's eyebrow, the address the code went to, Libellus' six cells, the one quiet pill
+// that sends another code, and the faint line about the spam folder under it (r10: the codes
+// land there while the domain has no sending reputation). "Andere E-Mail" is the way out at the foot.
 const session = useSessionStore()
 
 // One input, not six. Six boxes break iOS autofill and paste: the keyboard's
@@ -89,7 +90,7 @@ async function changeEmail() {
       </p>
     </form>
 
-    <div class="flex flex-col items-center">
+    <div class="flex flex-col items-center gap-sm">
       <UiButton
         tone="quiet"
         size="md"
@@ -101,6 +102,9 @@ async function changeEmail() {
           {{ secondsUntilResend > 0 ? de.verify.resendIn(secondsUntilResend) : de.verify.resend }}
         </span>
       </UiButton>
+      <p class="text-center text-caption text-balance text-ink-faint" data-testid="verify.spamHint">
+        {{ de.verify.spamHint }}
+      </p>
     </div>
 
     <template #footer>
