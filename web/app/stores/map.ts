@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { createMembers, type MapMember } from '~/data/members'
 import { createProfile, type Weekend } from '~/data/profile'
-import { isLonely, membersFor, orderWeekends, restoreFilter } from '~/components/map/weekends'
+import { isLonely, membersFor, orderWeekends, ownWeekendIds, restoreFilter } from '~/components/map/weekends'
 
 export type MapStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -32,10 +32,10 @@ export const useMapStore = defineStore('map', () => {
   const me = computed(() => members.value.find((m) => m.isMe) ?? null)
   const visible = computed(() => membersFor(members.value, weekendId.value))
   const lonely = computed(() => status.value === 'ready' && isLonely(visible.value))
+  /** Her own weekends: their chips carry the mark (#13, docs/DESIGN.md §8). */
+  const own = computed(() => ownWeekendIds(me.value))
   /** The chips after "Alle": her own weekends first (the host is at all of them: the catalogue's order). */
-  const chips = computed(() =>
-    orderWeekends(weekends.value, me.value && !me.value.isHost ? me.value.weekendIds : []),
-  )
+  const chips = computed(() => orderWeekends(weekends.value, own.value))
 
   /** The data layer for the current session. Null without a configured backend. */
   function api() {
@@ -115,6 +115,7 @@ export const useMapStore = defineStore('map', () => {
     visible,
     lonely,
     chips,
+    own,
     open,
     load,
     select,

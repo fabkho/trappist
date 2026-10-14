@@ -30,6 +30,14 @@ export function orderWeekends(weekends: Weekend[], own: string[]): Weekend[] {
 }
 
 /**
+ * The weekends she was at herself, by id: their chips carry the mark (#13, docs/DESIGN.md §8).
+ * The host is at every weekend, so none of them is hers to mark (same rule as the order above).
+ */
+export function ownWeekendIds(me: MapMember | null): string[] {
+  return me && !me.isHost ? me.weekendIds : []
+}
+
+/**
  * A saved selection only comes back while its weekend still has a chip; a
  * retired or unknown one falls back to "Alle".
  */

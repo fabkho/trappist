@@ -123,7 +123,8 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
 ### 4.3 Map (tab 1)
 - Map of Germany, members shown as circular avatar markers at their (jittered) city position.
 - Clustering when markers overlap (MapLibre cluster layer).
-- Filter chip: "All" / by weekend. The host appears under every weekend.
+- Filter chip: "All" / by weekend. The host appears under every weekend. The weekends she was at herself
+  come first and their chips are marked as hers (the order itself is unchanged).
 - Tap avatar → bottom sheet with profile (photo, name, age, city, weekends, genre, top/hate books, bio). For the
   host, one line ("Bei allen Volumes dabei, als Gastgeberin") stands instead of her Volumes. **A weekend has no title: it is "Volume 3", by its number** (members and Orga alike); the Orga's screens say "Wochenenden" and show "Volume 3". `weekends.title` is derived by a trigger (`'Volume ' || volume`), never typed.
 - Primary button: **Connect** (states: Connect / Requested / Connected → "Message").
