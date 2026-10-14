@@ -4,6 +4,7 @@ import { PHOTO_ACCEPT } from '~/data/chatPhoto'
 import { chat } from '~/copy/chat'
 import { clock, VOICE_MAX_MS, type PreparedVoice } from '~/data/chatVoice'
 import { LIVE_BARS, useVoiceRecorder } from '~/composables/useVoiceRecorder'
+import type { ItemQuote } from '~/stores/chat'
 
 // The composer in layout C: Libellus' search palette's query row — a glass
 // capsule floating over the page where the tab bar floats, holding only the
@@ -30,9 +31,15 @@ import { LIVE_BARS, useVoiceRecorder } from '~/composables/useVoiceRecorder'
 // sends on a desktop keyboard only (a fine pointer that can hover); on a phone
 // it is a new line, and the button sends. A tap on the button keeps the
 // keyboard up (the field keeps the focus), so she can write the next one.
+//
+// Answering one message (owner's round r10, as in WhatsApp): while she answers,
+// the quote stands over the capsule — the accent stripe, who wrote it ("Du" for
+// her own) and its first words — with the ✕ that takes it back. It stays while
+// the keyboard is up (the chips fold away, the quote is what she is writing
+// about), and the field keeps the focus through both.
 const text = defineModel<string>({ required: true })
 /** `gifs`: KLIPY is configured (NUXT_PUBLIC_KLIPY_KEY); without it there is no GIF button. */
-const props = withDefaults(defineProps<{ gifs?: boolean }>(), { gifs: true })
+const props = withDefaults(defineProps<{ gifs?: boolean; quote?: ItemQuote | null }>(), { gifs: true, quote: null })
 const emit = defineEmits<{
   send: []
   sharePhone: []
@@ -42,6 +49,8 @@ const emit = defineEmits<{
   voice: [voice: PreparedVoice]
   /** The microphone did not start, or the recording did not come out: the sentence. */
   voiceError: [message: string]
+  /** She takes the quote back: the next message answers nothing. */
+  cancelQuote: []
 }>()
 
 const recorder = useVoiceRecorder()
@@ -130,6 +139,12 @@ function blur() {
   if (document.activeElement === field.value) field.value?.blur()
 }
 
+/** The ✕ takes the quote back and puts the focus where she is writing. */
+function dropQuote() {
+  emit('cancelQuote')
+  void nextTick(() => field.value?.focus())
+}
+
 defineExpose({ focus: () => field.value?.focus(), blur })
 </script>
 
@@ -160,6 +175,24 @@ defineExpose({ focus: () => field.value?.focus(), blur })
           <span aria-hidden="true">{{ chat.composer.sharePhone }}</span>
         </button>
       </div>
+    </div>
+
+    <!-- The message she answers (r10): the accent stripe, who wrote it and its first words. -->
+    <div v-if="quote" class="quote glass edge" data-testid="chat.quoteBar">
+      <span class="stripe" aria-hidden="true" />
+      <span class="flex min-w-0 flex-col">
+        <span class="name truncate" data-testid="chat.quoteBarName">{{ quote.name }}</span>
+        <span class="preview line-clamp-1" data-testid="chat.quoteBarPreview">{{ quote.preview }}</span>
+      </span>
+      <button
+        type="button"
+        class="cancel flex size-(--size-button-md) shrink-0 items-center justify-center rounded-pill text-ink-muted"
+        :aria-label="chat.reply.cancel"
+        data-testid="chat.quoteCancel"
+        @click="dropQuote"
+      >
+        <UiIcon name="close" :size="20" />
+      </button>
     </div>
 
     <form class="capsule glass edge relative flex items-end gap-xs pl-md shadow-palette" data-testid="chat.composer" @submit.prevent="submit">
@@ -280,6 +313,42 @@ defineExpose({ focus: () => field.value?.focus(), blur })
 }
 .status {
   padding-bottom: var(--spacing-sm);
+}
+
+/* The quote bar over the capsule: the same glass as the composer (it floats over the thread),
+   one step narrower than it, so it reads as belonging to the field under it. */
+.quote {
+  display: flex;
+  min-height: var(--size-touch);
+  align-items: center;
+  gap: var(--spacing-sm);
+  margin-bottom: var(--spacing-sm);
+  padding: var(--spacing-xxs) var(--spacing-xs) var(--spacing-xxs) var(--spacing-sm);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-glass);
+  box-shadow: var(--shadow-palette);
+}
+.stripe {
+  width: var(--stroke-focus);
+  align-self: stretch;
+  flex-shrink: 0;
+  margin: var(--spacing-sm) 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-accent);
+}
+.name {
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-accent-ink);
+}
+.preview {
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  color: var(--color-ink-muted);
+}
+.cancel:focus-visible {
+  outline: var(--stroke-focus) solid var(--color-accent);
 }
 
 /* The glass is the page's chrome, not a card: it blurs what scrolls under it. A pill while it

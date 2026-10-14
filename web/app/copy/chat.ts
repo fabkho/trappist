@@ -168,6 +168,29 @@ export const chat = {
     failed: 'Deine Reaktion ist nicht angekommen. Bitte versuch es noch einmal.',
   },
 
+  /**
+   * Answering one message (owner's round r10): the swipe right on a bubble, the
+   * bar above the field, and the quote inside the bubble that was sent.
+   */
+  reply: {
+    /** The way without a swipe: the entry in the message's menu, next to „Kopieren“. */
+    bar: 'Antworten',
+    /** The quote bar's ✕. */
+    cancel: 'Antwort verwerfen',
+    /** Her own message is quoted with "Du", as in WhatsApp. */
+    you: 'Du',
+    /** What the quote says for a message that is not words (the number it shows comes from the bubble). */
+    voice: '🎤 Sprachnachricht',
+    gif: 'GIF',
+    photo: 'Foto',
+    /** The message it answers is gone (deleted meanwhile): the quote says so. */
+    deleted: 'Nachricht gelöscht',
+    /** A tap on a quote jumps to the original. */
+    show: (name: string) => `Zur Nachricht von ${name} springen`,
+    /** Before she may answer: a message still on its way, or a system line. */
+    unavailable: 'Auf diese Nachricht kannst du gerade nicht antworten.',
+  },
+
   /** The phone-share card in the thread (docs/DESIGN.md §6). */
   phoneCard: {
     label: 'Telefonnummer',

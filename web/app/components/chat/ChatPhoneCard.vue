@@ -8,7 +8,8 @@ import { formatPhone } from './timeline'
 // and two quiet actions: "Kopieren" (the E.164 form to the clipboard) and
 // "Anrufen" (a `tel:` link). Hers and mine look the same; only the label says
 // whose it is. A number a member who deleted her account had shared is
-// cleared (`''`, #21): the card stays, saying so, without the two actions.
+// cleared (`''`, #21): the card stays, saying so, without the two actions. The
+// default slot takes the quote of the message it answers (r10), on top.
 const props = defineProps<{ number: string; mine: boolean }>()
 
 const shown = computed(() => formatPhone(props.number))
@@ -39,6 +40,7 @@ onBeforeUnmount(() => clearTimeout(reset))
     class="w-full edge rounded-lg bg-surface-raised p-md text-center shadow-raised"
     data-testid="chat.phoneCard"
   >
+    <slot />
     <span class="mx-auto flex size-(--size-touch) items-center justify-center rounded-pill bg-fill text-ink">
       <ChatIcon name="phone" size="sm" />
     </span>
