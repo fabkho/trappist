@@ -107,6 +107,17 @@ export const settings = {
         mention: '@Mira',
         reply: 'Zum dritten Mal? Dann muss ich es auch lesen.',
       },
+      /** A poll: the question, two answers in words, one book; the third is hers, and the shares add up to 100. */
+      feedPolls: {
+        question: 'Was lesen wir im November?',
+        options: [
+          { text: 'Etwas Leichtes', percent: 30 },
+          { text: 'Einen Krimi', percent: 20 },
+        ],
+        book: { title: 'Der Schwarm', author: 'Frank Schätzing', percent: 50 },
+        /** The voters behind the shares, for the „10 Stimmen“ line under the result. */
+        voters: 10,
+      },
     },
   },
 

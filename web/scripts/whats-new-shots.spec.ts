@@ -36,9 +36,25 @@ test('was ist neu, rich', async ({ browser }) => {
     await shot('1-sheet-anfang')
 
     // Down to the drawing of the chat's reply — the item whose loop the motion script records.
-    await page.locator('[data-art="chat-reply"]').scrollIntoViewIfNeeded()
-    await page.waitForTimeout(400)
-    await shot('2-chat-antwort')
+    // (Only the notes that carry it: the 1.21.0 one does, the 1.25.0 one does not.)
+    if (await page.locator('[data-art="chat-reply"]').count()) {
+      await page.locator('[data-art="chat-reply"]').scrollIntoViewIfNeeded()
+      await page.waitForTimeout(400)
+      await shot('2-chat-antwort')
+    }
+
+    // The poll's drawing (1.25.0 and later), held at two moments of its loop: the tick before the vote and
+    // the result after it. The loop is 3 × `wave` (4800 ms); pausing every animation inside the panel at a
+    // fixed time makes the frame the same on every run.
+    const polls = page.locator('[data-art="feed-polls"]')
+    if (await polls.count()) {
+      await polls.scrollIntoViewIfNeeded()
+      for (const [name, ms] of [['3-umfrage-tick', 1800], ['4-umfrage-ergebnis', 3600]] as const) {
+        await polls.evaluate((el, t) => el.getAnimations({ subtree: true }).forEach((a) => { a.pause(); a.currentTime = t }), ms)
+        await page.waitForTimeout(200)
+        await shot(name)
+      }
+    }
 
     await context.close()
   }
