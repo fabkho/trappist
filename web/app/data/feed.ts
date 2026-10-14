@@ -14,9 +14,20 @@ import {
   type FeedPollVoterRow,
   type PollDraft,
 } from './feedPoll'
+import {
+  bookPayload,
+  toFeedBook,
+  toFeedBookJoiners,
+  type BookDraft,
+  type FeedBook,
+  type FeedBookJoiner,
+  type FeedBookJoinerRow,
+  type FeedBookRow,
+} from './feedBook'
 import { COVER_STORE_WAIT_MS } from './profile'
 
 export * from './feedPoll'
+export * from './feedBook'
 
 // -------------------------------------------------------------------- types
 
@@ -58,8 +69,8 @@ export type FeedImage = {
   kind: 'image' | 'gif'
 }
 
-/** The kinds of a post this build knows (F1 text, F3 image, F4 poll). */
-export type FeedKind = 'text' | 'image' | 'poll'
+/** The kinds of a post this build knows (F1 text, F3 image, F4 poll, F5 book). */
+export type FeedKind = 'text' | 'image' | 'poll' | 'book'
 
 /** One post as the Feed draws it (a text, or photos with an optional caption). */
 export type FeedPost = {
@@ -92,6 +103,8 @@ export type FeedPost = {
   commentCount: number
   /** The poll of a poll post (wave F4): the question lives here, `body` is empty. Null for the other kinds. */
   poll: FeedPoll | null
+  /** The book of a book post (r10-feed-book): the book, its status and what that adds; `body` is her optional words. Null for the other kinds. */
+  book: FeedBook | null
 }
 
 /**
@@ -164,6 +177,12 @@ export const FEED_ERRORS = {
   feed_poll_single: 'Bei dieser Umfrage zählt nur eine Antwort.',
   feed_poll_locked: 'Seit der ersten Stimme lässt sich die Umfrage nicht mehr ändern, nur früher beenden.',
   feed_poll_not_author: 'Nur wer die Umfrage gestellt hat, sieht, wer was gewählt hat.',
+  feed_book_invalid: 'Dieser Buch-Beitrag konnte nicht geteilt werden. Bitte wähle das Buch noch einmal.',
+  feed_book_progress_invalid: 'Prüf die Seitenzahlen: Du kannst nicht weiter sein als das Buch lang ist.',
+  feed_book_rating_invalid: 'Gib 1 bis 5 Sterne und ein Urteil mit höchstens 140 Zeichen an.',
+  feed_book_date_invalid: 'Wähle einen Starttag ab gestern, höchstens ein Jahr voraus.',
+  feed_book_quote_invalid: 'Schreib eine Stelle mit höchstens 400 Zeichen.',
+  feed_book_own: 'Du liest bei deinem eigenen Aufruf ohnehin mit.',
   feed_rate_limited: 'Du hast in den letzten 24 Stunden schon 20 Beiträge geteilt. Versuch es morgen wieder.',
   feed_kind_invalid: 'Diese Art von Beitrag gibt es noch nicht.',
   feed_images_invalid: 'Ein Fotobeitrag hat ein bis vier Fotos.',
@@ -221,6 +240,7 @@ export type FeedPostRow = {
   reactions: Record<string, number> | null
   comment_count?: number | null
   poll?: FeedPollRow | null
+  book?: FeedBookRow | null
 }
 
 export type FeedCommentRow = {
@@ -279,6 +299,7 @@ export function toFeedPost(client: SupabaseClient, row: FeedPostRow): FeedPost {
     reactions,
     commentCount: row.comment_count ?? 0,
     poll: toFeedPoll(client, row.poll),
+    book: toFeedBook(client, row.book),
   }
 }
 
@@ -494,6 +515,48 @@ export function createFeed(client: SupabaseClient) {
       })
       if (error) return failed(translateFeedError(error.message))
       return post(data as string)
+    },
+
+    /**
+     * Posts a book post for `visibility`: the book from the search (its cover kept by our server first), a status with the
+     * fields it takes, and her optional words. Idempotent on `clientId`. Resolves to the new post.
+     */
+    async createBook(clientId: string, visibility: FeedVisibility, body: string, draft: BookDraft): Promise<Loaded<FeedPost>> {
+      const source = draft.book?.source ?? null
+      const cover = source ? await keepCover(source) : null
+      const { data, error } = await client.rpc('create_post', {
+        p_client_id: clientId,
+        p_kind: 'book',
+        p_visibility: visibility,
+        p_body: body,
+        p_images: null,
+        p_book: bookPayload(draft, cover),
+      })
+      if (error) return failed(translateFeedError(error.message))
+      return post(data as string)
+    },
+
+    /** She joins a buddy read (idempotent). Resolves to the book as she now sees it. */
+    async joinBook(postId: string): Promise<Loaded<FeedBook>> {
+      const { data, error } = await client.rpc('join_book_read', { p_post: postId })
+      if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
+      const book = toFeedBook(client, data as FeedBookRow | null)
+      return book ? loaded(book) : failed(translateFeedError('feed_post_unavailable'))
+    },
+
+    /** She takes her join back. Resolves to the book as she now sees it. */
+    async leaveBook(postId: string): Promise<Loaded<FeedBook>> {
+      const { data, error } = await client.rpc('leave_book_read', { p_post: postId })
+      if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
+      const book = toFeedBook(client, data as FeedBookRow | null)
+      return book ? loaded(book) : failed(translateFeedError('feed_post_unavailable'))
+    },
+
+    /** Everyone who joined a buddy read, whom she may see, in the order they joined. */
+    async bookJoiners(postId: string): Promise<Loaded<FeedBookJoiner[]>> {
+      const { data, error } = await client.rpc('feed_book_joiners', { p_post: postId })
+      if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
+      return loaded(toFeedBookJoiners(client, (data ?? []) as FeedBookJoinerRow[]))
     },
 
     /**
