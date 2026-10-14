@@ -12,7 +12,7 @@ and `gh run view --log`, read-only, no Actions run started; flows timed with a l
 3. **Half the minutes are the PR `check` job** (50 %), **a fifth the Playwright `flows` job** (22 %). The rest is
    release bookkeeping and legacy jobs that no longer exist.
 4. **Flows are the flaky part: 9 of 26 release gates failed** (35 %), each failed gate costs about 9 billed minutes
-   and a re-run another 9. 4 of the 5 repeat offenders are in 3 files (`sheet.spec.ts`, `edit-optimistic.spec.ts`,
+   and a re-run another 9. the repeat offenders are in 3 files (`sheet.spec.ts`, `edit-optimistic.spec.ts`,
    `orga-content.spec.ts`).
 5. The suite grew back: **66 flows in 26 spec files** (docs said 47), 437 s of test time, 2.6 min wall locally.
    About 40 of the 66 guard something Vitest or pgTAP already guards, or guard pixel layout and physics, which
@@ -153,7 +153,7 @@ single `check` job; `docs/CI.md`, "Measured minutes").
 
 By week: 40: 303 · 41: 455 · 42 (two days so far): 355. By day (min): 7 Oct 149, 8 Oct 162, 12 Oct 157, 13 Oct 188.
 
-Why 13 Oct was dear: releases ran on almost every merge (13 `flows` jobs that day, 5 failed gates), each a
+Why 13 Oct was dear: releases ran on almost every merge (11 `flows` jobs that day, 4 failed gates), each a
 9-minute job on top of the PR runs. **26 flows jobs in 17 days = 15 % of runs but 22 % of minutes**, and 9 of
 them ended red (35 %).
 
