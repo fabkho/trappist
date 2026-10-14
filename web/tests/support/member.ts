@@ -75,6 +75,9 @@ export const FIXTURE_BIRTH_DATE = '1990-06-15'
 /** Freiburg im Breisgau's centre, as Photon reports it. */
 export const FREIBURG = { name: 'Freiburg im Breisgau', lat: 47.9960901, lng: 7.8494005 }
 
+/** Greifswald's centre, as the search reports it: the second place of the fixtures that have one. */
+export const GREIFSWALD = { name: 'Greifswald', lat: 54.0969, lng: 13.3821 }
+
 /** What `completeMember` filled in, for tests that assert on how it shows. */
 export type CompletedProfile = {
   weekendId: string

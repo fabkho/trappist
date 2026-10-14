@@ -40,6 +40,8 @@ describe('where a refusal stands', () => {
     expect(rowOfRefusal('about', 'birthDate')).toBe('birthday')
     expect(rowOfRefusal('about', 'job')).toBe('job')
     expect(rowOfRefusal('about', 'city')).toBe('city')
+    // The second place lives in the Wohnort row: its sheet holds both fields.
+    expect(rowOfRefusal('about', 'city2')).toBe('city')
     expect(rowOfRefusal('about', null)).toBe('name')
     expect(rowOfRefusal('bio', 'bio')).toBe('bio')
     expect(rowOfRefusal('weekends-genre', 'genreOther')).toBe('genres')
