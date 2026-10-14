@@ -116,7 +116,10 @@ Purpose: the six-digit code from the mail, for both flows (spec 4.1 U1, U4).
 In the way in's frame (see Sign-in): eyebrow „Dein Code“ (`verify.title`), „Wir haben dir einen Code an <address>
 geschickt.“ (`verify.sentTo`), „Sechsstelliger Code“ over Libellus' six cells (the query height, quiet fill, digits
 in mono, the next cell lit in the accent with a blinking caret), „Code noch einmal senden“ as a quiet pill with the
-countdown in it, „Andere E-Mail“ at the foot.
+countdown in it, „Andere E-Mail“ at the foot — and under the pill, always there and faint, the line about the spam
+folder: „Kein Code bekommen? Schau auch im Spam-Ordner nach – und markiere die Mail als ‚Kein Spam‘, dann kommt sie
+künftig direkt an.“ (`verify.spamHint`). It is not a state: the codes still land in the spam folder while the sending
+domain has no reputation, and the „Kein Spam“ click the line asks for is what takes them out of it.
 States: waiting for the code · busy · error · resend locked (60 s countdown)
 Actions → result:
 - sixth digit typed or pasted → verified automatically, no button → `/`, which the gate sends on: the wizard for an
@@ -138,7 +141,7 @@ Edge cases (exact copy):
   after a wrong code every cell's edge turns red and the caret stands in the first one again
 Native note: one field, not six. Six boxes break iOS autofill and paste; the keyboard fills a single field
 with `autocomplete="one-time-code"` (`textContentType = .oneTimeCode` on iOS) and the cells are only a drawing.
-IDs: `verify.wordmark`, `verify.title`, `verify.sentTo`, `verify.code`, `verify.resend`, `verify.changeEmail`, `verify.error`
+IDs: `verify.wordmark`, `verify.title`, `verify.sentTo`, `verify.code`, `verify.resend`, `verify.spamHint`, `verify.changeEmail`, `verify.error`
 Flow: `web/e2e/auth.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 

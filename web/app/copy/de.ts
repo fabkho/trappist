@@ -48,5 +48,10 @@ export const de = {
     resend: 'Code noch einmal senden',
     resendIn: (seconds: number) => `Neuer Code in ${seconds} s`,
     changeEmail: 'Andere E-Mail',
+    // Under the resend pill: the codes still land in the spam folder while the sending domain has
+    // no reputation, so the line points there. A "Kein Spam" click is the signal that gets them
+    // out of it, which is why the sentence asks for exactly that.
+    spamHint:
+      'Kein Code bekommen? Schau auch im Spam-Ordner nach – und markiere die Mail als „Kein Spam“, dann kommt sie künftig direkt an.',
   },
 }
