@@ -2,17 +2,18 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { mailCount, readMailedCode, sleep, sql } from '../tests/support/stack'
 
 /**
- * The member sheet under a finger in its content (#182, #222): the sheet follows the finger move
- * by move (no easing after it, the action footer stands still) while the content scrolls to its
- * top first, then the finger takes the sheet between medium, large and closed.
+ * The member sheet under a finger in its content (#222): a finger up on the content grows the sheet
+ * to large, and on its way there the sheet is under the finger at every move — not easing after it,
+ * with the action footer standing still. When this broke, the sheet trailed the finger by up to
+ * 258 px in WebKit, which no unit test sees: it is how the browser and the sheet's own transition
+ * behave during a real gesture, and there is no component-test runner here (Vitest runs
+ * `environment: 'node'`).
  *
- * The only sheet flow left after the e2e diet (docs/plans/ci-cost.md): what a sheet shows of a
- * member, the query `?mitglied=`, the connect request and Annehmen are steps of `map.spec.ts` and
- * `inbox.spec.ts`, the detent maths and the places are `tests/sheet-drag.test.ts` and
- * `tests/motion.test.ts`, and the refusals are rules (`tests/connection-rules.test.ts`). This
- * property — the sheet's edge under the finger during a real gesture — has no cheaper guard: it is
- * a rendering and browser behavior, and the last time it broke (#222) the sheet trailed the finger
- * by up to 258 px in WebKit, which no unit test sees.
+ * The only sheet flow left after the e2e diet (docs/plans/ci-cost.md §2 and §10): what a sheet shows
+ * of a member, the query `?mitglied=`, the connect request and Annehmen are steps of `map.spec.ts`
+ * and `inbox.spec.ts`; the detents, the drag on the grabber and the places are
+ * `tests/sheet-drag.test.ts` (and by hand, docs/MOTION.md); the refusals are rules
+ * (`tests/connection-rules.test.ts`).
  */
 
 const DEV = 'dev@trappist.local'
@@ -157,9 +158,8 @@ async function touchDrag(
   )
 }
 
-const sheetTop = (page: Page) => page.evaluate(() => document.querySelector('[data-testid="member.sheet"]')!.getBoundingClientRect().top)
 
-test('a finger in the content scrolls it until its top, then takes the sheet: down to medium and away, up again to grow it first', async ({ page }) => {
+test('a finger in the content grows the sheet to large, the sheet under it at every move', async ({ page }) => {
   await signInAs(page, DEV)
   const clara = await idOf('clara@trappist.local')
   await openSheet(page, clara, 'Clara Weber')
@@ -185,35 +185,4 @@ test('a finger in the content scrolls it until its top, then takes the sheet: do
   await expect(sheet).toHaveAttribute('data-detent', 'large')
   await sleep(700)
   await expect.poll(() => scroll.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
-
-  // At large, content scrolled down: a finger down scrolls it back and the sheet stays where it is.
-  await scroll.evaluate((el) => (el.scrollTop = 400))
-  const top = await sheetTop(page)
-  const scrolledBack = await touchDrag(page, await at(), 150)
-  expect(scrolledBack.taken).toBe(0)
-  expect(scrolledBack.scrolled).toBeLessThan(-100)
-  expect(await sheetTop(page)).toBeCloseTo(top, 0)
-  await expect(sheet).toHaveAttribute('data-detent', 'large')
-
-  // One gesture from there: down past the top of the content, the sheet follows the rest of the way
-  // (the content has 250 px left to scroll; the finger goes 250 + span + 40 and lets go slowly).
-  const left = await scroll.evaluate((el) => el.scrollTop)
-  expect(left).toBeGreaterThan(0)
-  const handOff = await touchDrag(page, await at(), left + span + 40, { steps: 30, pause: 30 })
-  expect(handOff.taken).toBeGreaterThan(0)
-  await expect(sheet).toHaveAttribute('data-detent', 'medium')
-  expect(await scroll.evaluate((el) => el.scrollTop)).toBe(0)
-  await sleep(700)
-
-  // Up again from medium: the sheet grows first, and what is left of the finger's way scrolls.
-  await touchDrag(page, await at(), -(span + 60))
-  await expect(sheet).toHaveAttribute('data-detent', 'large')
-  await sleep(700)
-  expect(await scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(20)
-
-  // Back at the top of the content, a long finger down lets the sheet go.
-  await scroll.evaluate((el) => (el.scrollTop = 0))
-  await touchDrag(page, await at(), 250, { steps: 5, pause: 8 })
-  await expect(page).not.toHaveURL(/mitglied/)
-  await expect(sheet).toHaveCount(0)
 })
