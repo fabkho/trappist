@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.20.0](https://github.com/fabkho/trappist/compare/v1.19.1...v1.20.0) (2026-10-14)
+
+
+### Features
+
+* **feed:** switch the Feed off until its full release ([#221](https://github.com/fabkho/trappist/issues/221)) ([92efb97](https://github.com/fabkho/trappist/commit/92efb977cefa717691fc74c0128970c6688017b5))
+
+## [1.19.1](https://github.com/fabkho/trappist/compare/v1.19.0...v1.19.1) (2026-10-14)
+
+
+### Fixes
+
+* **web:** new URLs for every /_nuxt/ asset, so the blank screen after 1.19.0 heals ([#214](https://github.com/fabkho/trappist/issues/214)) ([cf88c33](https://github.com/fabkho/trappist/commit/cf88c33ce8f46aa9755c6d3b6090fce7d7f93f45))
+* **web:** no missing /_nuxt/ file is ever answered and cached as HTML, and a release checks its live assets ([#217](https://github.com/fabkho/trappist/issues/217)) ([5670380](https://github.com/fabkho/trappist/commit/567038089fb7d60eea6c47c81310b894534cc74d))
+
 ## [1.19.0](https://github.com/fabkho/trappist/compare/v1.18.0...v1.19.0) (2026-10-14)
 
 

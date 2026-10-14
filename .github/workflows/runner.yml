@@ -1,0 +1,61 @@
+name: Which runner
+
+# Called by ci.yml and release.yml for the heavy jobs (Supabase stack, Vitest, Playwright).
+# They run on the owner's Mac (the self-hosted runner `trappist-mac`, minutes free) when it
+# is online, and on GitHub's `ubuntu-24.04` when it is not. GitHub has no native fallback: a
+# job for a self-hosted label whose runner is off waits until it is back (and is cancelled
+# after 24 h), so the choice is made here, before the job.
+#
+# How "online" is known without a token: the Mac writes the repository variable
+# RUNNER_HEARTBEAT (epoch seconds) every minute while its runner service runs
+# (`~/actions-runner-trappist/heartbeat.sh`, a launchd agent). An older one than 3 minutes
+# (Mac asleep, off, offline, runner stopped) means GitHub-hosted. No admin token is stored in
+# the repository, and every failure of the heartbeat falls to the safe side (hosted).
+#
+# A self-hosted runner never serves a public repository: a pull request from a fork could run
+# anything on the Mac. A public repo is always GitHub-hosted, whatever the variable says.
+#
+# The variable CI_RUNNER overrides: `github` (always hosted), `self-hosted` (always the Mac,
+# even if it looks offline: jobs wait for it), anything else or unset = `auto` (this workflow).
+# The callers skip this workflow for the two explicit values, so an override costs no
+# hosted minute; their `runs-on` reads the variable itself.
+on:
+  workflow_call:
+    inputs:
+      private:
+        type: string
+        required: true
+      heartbeat:
+        type: string
+        default: ''
+    outputs:
+      runs-on:
+        description: 'JSON for runs-on'
+        value: ${{ jobs.pick.outputs.runs-on }}
+
+permissions: {}
+
+jobs:
+  pick:
+    name: Mac or GitHub
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      runs-on: ${{ steps.pick.outputs.runs-on }}
+    steps:
+      - id: pick
+        env:
+          PRIVATE: ${{ inputs.private }}
+          HEARTBEAT: ${{ inputs.heartbeat }}
+        run: |
+          pick='"ubuntu-24.04"'
+          why="the Mac's heartbeat is missing or old"
+          now=$(date +%s)
+          if [ "$PRIVATE" != true ]; then
+            why="the repository is public (never self-hosted)"
+          elif [[ "$HEARTBEAT" =~ ^[0-9]+$ ]] && [ $((now - HEARTBEAT)) -le 180 ] && [ $((now - HEARTBEAT)) -ge -60 ]; then
+            pick='["self-hosted","trappist-mac"]'
+            why="the Mac's heartbeat is $((now - HEARTBEAT)) s old"
+          fi
+          echo "runs-on=$pick" >> "$GITHUB_OUTPUT"
+          echo "runs-on: $pick ($why)" >> "$GITHUB_STEP_SUMMARY"
