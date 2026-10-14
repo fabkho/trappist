@@ -95,7 +95,9 @@ the map read its durations that way until step 3 (`web/tests/motion.test.ts`, `u
   moves between detents over `sheet`, and falls away over `sheetExit` from wherever the finger
   let go; a drag released more than 35 % of medium's height below medium closes it, a shorter
   one settles back (`components/member/detents.ts`). The footer stands still while the sheet
-  moves under it. Opened for another member while it is open, the content crossfades over
+  moves under it. While a finger holds it (on the grabber or in the content) nothing eases: the
+  sheet, the footer and the scrim are where the finger puts them, frame by frame (`vaul-dragging`,
+  `member-touching`); the curves play only after it lets go. Opened for another member while it is open, the content crossfades over
   `standard`. The simple sheets still on Vaul (the GIF picker, Nummer teilen, Melden, the legal
   sheet) run on the same tokens (`main.css`) until they move to `UiSheet` (steps 4 and 5).
 - **Dialog.** The confirmations at the foot of the screen (Blockieren und Melden's actions, the
