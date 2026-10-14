@@ -45,6 +45,12 @@ async function stubBooks(page: Page): Promise<{ queries: string[]; covers: strin
       return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: cover })
     }
     const body = request.postDataJSON() ?? {}
+    // The covers of a whole list in one call (docs/plans/edge-diet.md): one base64 picture per cover asked, in order.
+    if (Array.isArray(body.covers)) {
+      asked.covers.push(...body.covers.map(String))
+      const image = Buffer.from(cover).toString('base64')
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ covers: body.covers.map(() => image) }) })
+    }
     // Saving a picked suggestion asks the function to keep its cover (`store`): no search.
     if (body.store) {
       asked.kept.push(String(body.store))

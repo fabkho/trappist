@@ -9,6 +9,8 @@ export const map = {
   filter: {
     label: 'Nach Wochenende filtern',
     all: 'Alle',
+    /** A chip of a weekend she was at herself, announced after its Volume: "Volume 3, du warst dabei". */
+    own: (label: string) => `${label}, du warst dabei`,
   },
 
   marker: {

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { done, failed, loaded, refusedWith, type Done, type Loaded } from './result'
-import { avatarPath, berlinDay, translateProfileError } from './profile'
+import { berlinDay, translateProfileError } from './profile'
 
 // -------------------------------------------------------------------- types
 
@@ -166,8 +166,9 @@ export function createAccount(client: SupabaseClient) {
       const avatars = client.storage.from('avatars')
       const { data: objects, error: listError } = await avatars.list(id)
       if (listError) return refusedWith(translateAccountError(listError.message))
-      const paths = [...new Set([avatarPath(id), ...(objects ?? []).map((o) => `${id}/${o.name}`)])]
-      const { error: removeError } = await avatars.remove(paths)
+      const paths = (objects ?? []).map((o) => `${id}/${o.name}`)
+      // An empty list (no photo ever) is nothing to remove: Storage refuses a delete without a name.
+      const { error: removeError } = paths.length ? await avatars.remove(paths) : { error: null }
       if (removeError) return refusedWith(translateAccountError(removeError.message))
 
       const { data: media, error: mediaError } = await client.rpc('my_chat_media')

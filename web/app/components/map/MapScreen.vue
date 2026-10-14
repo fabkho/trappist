@@ -176,7 +176,7 @@ watch(
     />
 
     <div ref="band" class="map-band pointer-events-none absolute inset-x-0 top-0 z-10">
-      <MapFilter :weekends="store.chips" :selected="store.weekendId" @select="store.select" />
+      <MapFilter :weekends="store.chips" :selected="store.weekendId" :own="store.own" @select="store.select" />
     </div>
 
     <div class="map-below-band pointer-events-none absolute inset-x-0 z-10 px-screen" :style="{ top: `${insets.top}px` }">

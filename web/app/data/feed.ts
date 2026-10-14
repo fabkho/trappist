@@ -262,8 +262,8 @@ export function toFeedPost(client: SupabaseClient, row: FeedPostRow): FeedPost {
     authorId: row.author_id,
     authorName: row.author_name ?? '',
     avatarUrl:
-      row.author_avatar_path && row.author_updated_at
-        ? avatarPublicUrl(client, row.author_avatar_path, row.author_updated_at)
+      row.author_avatar_path
+        ? avatarPublicUrl(client, row.author_avatar_path)
         : null,
     kind: row.kind,
     visibility: row.visibility,
@@ -290,8 +290,8 @@ export function toFeedComment(client: SupabaseClient, row: FeedCommentRow): Feed
     authorId: row.author_id,
     authorName: row.author_name ?? '',
     avatarUrl:
-      row.author_avatar_path && row.author_updated_at
-        ? avatarPublicUrl(client, row.author_avatar_path, row.author_updated_at)
+      row.author_avatar_path
+        ? avatarPublicUrl(client, row.author_avatar_path)
         : null,
     body: row.body ?? '',
     gif: row.media_url && row.media_width && row.media_height ? { url: row.media_url, width: row.media_width, height: row.media_height } : null,
@@ -609,7 +609,7 @@ export function createFeed(client: SupabaseClient) {
           .map((r) => ({
             memberId: r.account_id,
             name: r.name ?? '',
-            avatarUrl: r.avatar_path && r.updated_at ? avatarPublicUrl(client, r.avatar_path, r.updated_at) : null,
+            avatarUrl: r.avatar_path ? avatarPublicUrl(client, r.avatar_path) : null,
             emoji: r.emoji as ReactionEmoji,
             createdAt: r.created_at,
           })),

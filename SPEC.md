@@ -123,7 +123,8 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
 ### 4.3 Map (tab 1)
 - Map of Germany, members shown as circular avatar markers at their (jittered) city position.
 - Clustering when markers overlap (MapLibre cluster layer).
-- Filter chip: "All" / by weekend. The host appears under every weekend.
+- Filter chip: "All" / by weekend. The host appears under every weekend. The weekends she was at herself
+  come first and their chips are marked as hers (the order itself is unchanged).
 - Tap avatar → bottom sheet with profile (photo, name, age, city, weekends, genre, top/hate books, bio). For the
   host, one line ("Bei allen Wochenenden dabei, als Gastgeberin") stands instead of her weekends. **A weekend is a numbered Volume — "Volume 3" — or has a title of its own** (owner, 2026-10-14: the London weekend is no Volume and reads "Weekend London"); one helper says how it reads (`weekend_name()` in SQL, `weekendLabel()` in the app: the title if it has one, else "Volume N"). `weekends.title` carries that name: a trigger derives `'Volume ' || volume` whenever the weekend has a number, and the Orga's form writes the title for a weekend without one.
 - Primary button: **Connect** (states: Connect / Requested / Connected → "Message").
@@ -600,7 +601,8 @@ Row-Level Security (all tables):
   unreadable to members (no grant); a revoked one is refused at signup (`invite_code_revoked`).
 - Signup invite-code check in an Edge Function / DB trigger.
 
-Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write on the own
+Storage: bucket `avatars`, path `{user_id}/avatar-<unix ms>.jpg` (a new name per upload is the version of the photo; photos from
+before keep `{user_id}/avatar.jpg`) and its 256 px face `…-256.jpg`, public-read, owner-write on the own
 `{user_id}/` folder, JPEG/WebP only, ≤ 2 MB (the client crops and resizes to ≤ 1024 px first).
 
 The web data layer over this model, and the wizard's resume rule, are described in
@@ -808,6 +810,12 @@ Decided for the length of the book lists (the owner's test round 4):
   never when the numbers in them differ), or a curated row of `book_aliases` says so (German ↔ English, ~80 popular
   titles; plain data, no backfill). Open Library work keys were tried and dropped (6–11 of 20 pairs). `matching_sides()`
   hands out the canonical title key; `matching_compare()` is unchanged.
+- Matching, precomputed (20270402120000_matching_cache.sql, docs/matching/scoring.md, r10): `member_suggestions()`
+  and `shared_with()` read every member's side from `matching_cache` (with the document frequencies and member count
+  of that build in `matching_cache_meta`) instead of rebuilding all sides per call; any write to what a side is made
+  of bumps a version (triggers), and the next call rebuilds the whole cache once. Same answers as before (pgTAP);
+  both functions are VOLATILE now (they may write the cache; the app calls them by POST). Derived data only: no
+  change to `export_my_data()` or the Datenschutz text; a member's row goes with her profile.
 
 Decided for the book search (the owner's request; the worker's decisions where marked):
 

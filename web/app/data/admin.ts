@@ -715,13 +715,13 @@ type LogRow = {
  * (`logEntries`). Admins cannot read chats; nothing here returns a message.
  */
 export function createAdmin(client: SupabaseClient) {
-  const url = (path: string | null | undefined, version: string | null | undefined) =>
-    path && version ? avatarPublicUrl(client, path, version) : null
+  const url = (path: string | null | undefined) =>
+    path ? avatarPublicUrl(client, path) : null
 
   const birthday = (b: BirthdayRow): Birthday => ({
     memberId: b.member_id,
     name: b.name,
-    avatarUrl: url(b.avatar_path, b.updated_at),
+    avatarUrl: url(b.avatar_path),
     city: b.city,
     birthDate: b.birth_date,
     birthday: b.birthday,
@@ -756,12 +756,12 @@ export function createAdmin(client: SupabaseClient) {
     fromPost: r.from_post ?? false,
     fromComment: r.from_comment ?? false,
     reporter: r.reporter_id
-      ? { id: r.reporter_id, name: r.reporter_name, avatarUrl: url(r.reporter_avatar_path, r.reporter_updated_at) }
+      ? { id: r.reporter_id, name: r.reporter_name, avatarUrl: url(r.reporter_avatar_path) }
       : null,
     reported: {
       id: r.reported_id,
       name: r.reported_name,
-      avatarUrl: url(r.reported_avatar_path, r.reported_updated_at),
+      avatarUrl: url(r.reported_avatar_path),
       banned: r.reported_banned,
     },
   })
@@ -895,7 +895,7 @@ export function createAdmin(client: SupabaseClient) {
         result.data.map((a) => ({
           memberId: a.member_id,
           name: a.name,
-          avatarUrl: url(a.avatar_path, a.updated_at),
+          avatarUrl: url(a.avatar_path),
           city: a.city,
           completed: a.completed,
         })),
@@ -919,7 +919,7 @@ export function createAdmin(client: SupabaseClient) {
         memberId: j.member_id,
         name: j.name,
         email: j.email,
-        avatarUrl: url(j.avatar_path, j.updated_at),
+        avatarUrl: url(j.avatar_path),
         joinedAt: j.joined_at,
         completed: j.completed,
         banned: j.banned,
@@ -960,7 +960,7 @@ export function createAdmin(client: SupabaseClient) {
           id: m.id,
           name: m.name,
           email: m.email,
-          avatarUrl: url(m.avatar_path, m.updated_at),
+          avatarUrl: url(m.avatar_path),
           city: m.city,
           role: m.role,
           isHost: m.is_host,
@@ -988,7 +988,7 @@ export function createAdmin(client: SupabaseClient) {
         termsAcceptedAt: m.terms_accepted_at,
         invite: m.invite,
         name: m.name,
-        avatarUrl: url(m.avatar_path, m.updated_at),
+        avatarUrl: url(m.avatar_path),
         city: m.city,
         birthDate: m.birth_date,
         age: m.age,
@@ -1029,7 +1029,7 @@ export function createAdmin(client: SupabaseClient) {
         connections: (m.connections ?? []).map((c) => ({
           id: c.id,
           name: c.name,
-          avatarUrl: url(c.avatar_path, c.updated_at),
+          avatarUrl: url(c.avatar_path),
           since: c.since,
           volumes: c.volumes,
           sharedVolumes: c.shared_volumes,
@@ -1120,12 +1120,12 @@ export function createAdmin(client: SupabaseClient) {
             }
           : null,
         reporter: r.reporter
-          ? { id: r.reporter.id, name: r.reporter.name, avatarUrl: url(r.reporter.avatar_path, r.reporter.updated_at) }
+          ? { id: r.reporter.id, name: r.reporter.name, avatarUrl: url(r.reporter.avatar_path) }
           : null,
         reported: {
           id: r.reported.id,
           name: r.reported.name,
-          avatarUrl: url(r.reported.avatar_path, r.reported.updated_at),
+          avatarUrl: url(r.reported.avatar_path),
           banned: r.reported.banned,
         },
         reportedReports: r.reported.reports,
