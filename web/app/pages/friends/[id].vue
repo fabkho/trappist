@@ -537,7 +537,13 @@ watch(reactingKey, (key) => {
 })
 onBeforeUnmount(() => window.removeEventListener('keydown', onReactionKey))
 
-const viewing = ref<ChatItem | null>(null)
+/**
+ * The picture the full-screen viewer shows. Only its key is held: `store.items` rebuilds its objects on every
+ * change (a new message, a re-signed URL), so the viewer has to look the item up again to follow — holding the
+ * object would keep the URL it was opened with.
+ */
+const viewingKey = ref<string | null>(null)
+const viewing = computed(() => store.items.find((i) => i.key === viewingKey.value) ?? null)
 const viewingLabel = computed(() =>
   viewing.value?.media?.kind === 'gif' ? chat.media.gif(viewing.value.mine) : chat.media.photo(!!viewing.value?.mine),
 )
@@ -675,7 +681,7 @@ const profileLabel = computed(() =>
               :reacting="reactingKey === row.key"
               :placement="placement"
               @retry="store.retry"
-              @open="viewing = $event"
+              @open="viewingKey = $event.key"
               @react-open="openReactions"
               @react-close="closeReactions"
               @react="react"
@@ -776,7 +782,7 @@ const profileLabel = computed(() =>
     <ChatMediaViewer
       :url="viewing?.media?.url ?? null"
       :label="viewingLabel"
-      @close="viewing = null"
+      @close="viewingKey = null"
       @failed="mediaFailed(viewing?.media?.path)"
     />
     <MemberSheetHost />

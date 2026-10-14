@@ -855,10 +855,14 @@ Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatM
   "Dein Foto" / "Foto" / "Dein GIF" / "GIF". The image comes from a signed URL (15 minutes); one that fails reads
   "Bild gerade nicht verfügbar" and a tap tries again, and the thread signs the picture anew for it
   (`store.mediaFailed`: the URL has run out — unless it was signed seconds ago, which means the file is gone; the new
-  URL takes the sentence away). A tap on a loaded one opens it full screen ("Groß ansehen").
+  URL takes the sentence away). The picture stays „nicht verfügbar“ when no new URL comes back at all — the object is
+  gone, or signing failed (`media.unavailable` on the item, `stores/chat.ts`): never the empty loading placeholder
+  that would wait for something that is not coming. A tap on a loaded one opens it full screen ("Groß ansehen").
 - Full screen (`ChatMediaViewer`): `ink` background over everything, the picture fitted (`object-contain`), a white
   "×" top right ("Schließen"); Escape closes it too. It draws the same signed URL, so one that fails to load full
-  screen is signed anew the same way (the viewer asks, the thread re-signs).
+  screen is signed anew the same way (the viewer asks, the thread re-signs) — the page holds only the *key* of the
+  open message (`viewingKey`) and looks the item up in `store.items` again on every change, because the store
+  rebuilds those objects (a re-signed URL in the viewer is what that is for).
 - Sending works like a text (optimistic, same queue, same retry): the bubble at once from the local picture, 70 %
   until stored, "Nicht gesendet. Tippen, um es noch einmal zu versuchen." on failure (an upload that never finished
   is uploaded again on the tap).
