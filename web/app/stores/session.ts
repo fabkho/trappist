@@ -5,6 +5,7 @@ import { createAuth, translateAuthError, type Auth } from '~/data/auth'
 import { useProfileStore } from '~/stores/profile'
 import { usePushStore } from '~/stores/push'
 import { useRealtimeStore } from '~/stores/realtime'
+import { clearMediaCache } from '~/utils/storageCache'
 
 export type SessionStatus = 'loading' | 'signedOut' | 'signedIn'
 
@@ -240,6 +241,10 @@ export const useSessionStore = defineStore('session', () => {
     await usePushStore().signOut()
     await useRealtimeStore().stop()
     await auth()?.signOut()
+    // What the worker kept of her conversations and of the Feed is nobody else's
+    // (app/utils/storageCache.ts): a second member on the same phone must not be
+    // handed the pictures out of its cache.
+    await clearMediaCache(globalThis.caches)
     adopt(null)
   }
 
