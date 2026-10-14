@@ -2,10 +2,12 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  APPLY_INSTALL_WAIT_MS,
   applyUpdate,
   canInterrupt,
   checkForUpdate,
   dueForForegroundCheck,
+  findRegistration,
   isOutdated,
   isTyping,
   latestBuildUrl,
@@ -206,15 +208,14 @@ describe('applyUpdate', () => {
     }
   }
 
-  it('lets the waiting worker take over, then reloads (after the fallback, if the worker does not reload first)', async () => {
+  it('looks first, lets the waiting worker take over, then reloads (after the fallback, if the worker does not reload first)', async () => {
     const d = deps(registration({ waiting: true }))
     const done = applyUpdate(d)
     await vi.advanceTimersByTimeAsync(10)
-    expect(d.calls).toEqual(['skipWaiting'])
+    expect(d.calls).toEqual(['check', 'skipWaiting'])
     await vi.advanceTimersByTimeAsync(4_000)
     await done
-    expect(d.calls).toEqual(['skipWaiting', 'reload'])
-    expect(d.check).not.toHaveBeenCalled()
+    expect(d.calls).toEqual(['check', 'skipWaiting', 'reload'])
   })
 
   it('looks once more when no worker waits, and activates the one it finds', async () => {
@@ -236,6 +237,116 @@ describe('applyUpdate', () => {
     await applyUpdate(d)
     expect(d.calls).toEqual(['check', 'reload'])
     expect(d.activateWaiting).not.toHaveBeenCalled()
+  })
+
+  it('waits for a worker that is still installing, but not for ever: then it reloads once, and nothing repeats', async () => {
+    const reg = registration()
+    reg.installing = worker('installing') // never finishes
+    const d = deps(reg)
+    d.check.mockImplementation(() => new Promise<never>(() => d.calls.push('check'))) // a look that never answers either
+    const done = vi.fn()
+    void applyUpdate(d).then(done)
+    await vi.advanceTimersByTimeAsync(APPLY_INSTALL_WAIT_MS - 1)
+    expect(done).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(10)
+    expect(done).toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect(d.calls).toEqual(['check', 'reload'])
+  })
+})
+
+describe('findRegistration', () => {
+  it('takes the registration vite-pwa knows, else asks the browser (register() waits for an install under way), else none', async () => {
+    const known = registration()
+    const asked = registration()
+    expect(await findRegistration(known, async () => asked)).toBe(known)
+    expect(await findRegistration(undefined, async () => asked)).toBe(asked)
+    expect(await findRegistration(null, undefined)).toBeUndefined()
+    expect(
+      await findRegistration(undefined, async () => {
+        throw new Error('insecure context')
+      }),
+    ).toBeUndefined()
+  })
+})
+
+describe('one tap reaches the build the server deploys, however far behind the device is', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  type Built = WorkerLike & { build: string; move(to: string): void }
+
+  /**
+   * A phone with the installed app, its registration as Chromium keeps it (reproduced with four real builds in
+   * a real Chromium, 2026-10-14): the page runs `running`, a worker from an earlier look may still wait with the
+   * build of that day, and the server deploys `deployed`. `update()` fetches the server's `sw.js`; a worker the
+   * registration does not have yet installs for `installMs` (it downloads every changed file of the precache,
+   * slow on a phone) and then waits, in place of the older waiting one. A reload is answered from the active
+   * worker's precache: the page runs the build of the worker that took over, or the same build again.
+   */
+  function phone(opts: { running: string; waiting?: string; deployed: string; installMs: number }) {
+    const at = (build: string, state: string): Built => Object.assign(worker(state), { build })
+    const reg = {
+      running: opts.running,
+      waiting: (opts.waiting ? at(opts.waiting, 'installed') : null) as Built | null,
+      installing: null as Built | null,
+      async update() {
+        if ((reg.installing ?? reg.waiting)?.build === opts.deployed || (!reg.installing && !reg.waiting && reg.running === opts.deployed)) return
+        const next = at(opts.deployed, 'installing')
+        reg.installing = next
+        setTimeout(() => {
+          reg.installing = null
+          reg.waiting = next
+          next.move('installed')
+        }, opts.installMs)
+      },
+    }
+    return reg
+  }
+
+  /** She taps „Jetzt aktualisieren“ every time a look raises the sheet; how often until it stays away. */
+  async function tapsUntilCurrent(reg: ReturnType<typeof phone>, deployed: string) {
+    const look = () => checkForUpdate({ registration: reg, fetchDeployedBuildId: async () => deployed, runningBuildId: reg.running })
+    let taps = 0
+    while (taps < 5) {
+      const sheet = look().then((found) => found.waiting || found.outdated)
+      await vi.advanceTimersByTimeAsync(20_000)
+      if (!(await sheet)) break
+      taps++
+      let tookOver: string | null = null
+      const done = applyUpdate({
+        registration: reg,
+        activateWaiting: () => {
+          tookOver = reg.waiting?.build ?? null
+          reg.waiting = null
+        },
+        reload: () => {
+          if (tookOver) reg.running = tookOver
+        },
+        check: look,
+      })
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      await done
+    }
+    return taps
+  }
+
+  it('one build behind, its worker waiting: one tap', async () => {
+    const reg = phone({ running: '1.20.0', waiting: '1.21.0', deployed: '1.21.0', installMs: 30_000 })
+    expect(await tapsUntilCurrent(reg, '1.21.0')).toBe(1)
+    expect(reg.running).toBe('1.21.0')
+  })
+
+  it('three builds behind, a worker from an earlier look still waiting with an older build: one tap, straight to the deployed build', async () => {
+    const reg = phone({ running: '1.18.0', waiting: '1.19.1', deployed: '1.21.0', installMs: 30_000 })
+    expect(await tapsUntilCurrent(reg, '1.21.0')).toBe(1)
+    expect(reg.running).toBe('1.21.0')
+  })
+
+  it('three builds behind, the deployed build’s worker still downloading when she taps (longer than a look waits): one tap', async () => {
+    const reg = phone({ running: '1.18.0', deployed: '1.21.0', installMs: 40_000 })
+    expect(await tapsUntilCurrent(reg, '1.21.0')).toBe(1)
+    expect(reg.running).toBe('1.21.0')
   })
 })
 

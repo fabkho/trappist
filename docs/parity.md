@@ -1446,9 +1446,13 @@ client (that is the *new* mode's price — `prompt` — and what the sheet is fo
   both are gone (re-checked every 1.5 s while something is pending). Any way out of a sheet — scrim, swipe, Escape, system Back — is „Später“. „Später“ holds **for this
   visit**: a later start asks again, because the worker still waits and the id still differs. A page change closes an open sheet like any `UiSheet` (= „Später“).
   **Not on the first install:** a first worker never waits, so there is nothing to offer (a first visit has the build it has).
-- *„Jetzt aktualisieren“ / „Neu laden“* (`applyUpdate`): if no worker waits, look once more; then `updateServiceWorker(true)` (posts `SKIP_WAITING`; the worker
-  activates, claims the page, vite-pwa reloads on `controlling`); if the reload has not come after 4 s, `location.reload()`. With no worker to activate (dev, a deploy the
-  browser has not picked up yet) it just reloads. **Nothing is unregistered or cleared**: the registration — which owns the push subscription — and her session stay.
+- *„Jetzt aktualisieren“ / „Neu laden“* (`applyUpdate`): **always** look first, even with a worker waiting (it may be one from an earlier look, holding a release
+  that is no longer the newest: the look fetches `sw.js`, and the deployed build's worker installs and replaces it in `waiting`); a worker still installing is awaited,
+  look and install together 60 s at most (`APPLY_INSTALL_WAIT_MS`; the button shows „Wird aktualisiert …“); then `updateServiceWorker(true)` (posts `SKIP_WAITING`;
+  the worker activates, claims the page, vite-pwa reloads on `controlling`); if the reload has not come after 4 s,
+  `location.reload()`. With no worker to activate (dev, a deploy the browser has not picked up yet) it just reloads, once. The registration comes from
+  `navigator.serviceWorker.getRegistration()` when vite-pwa does not know it yet (`findRegistration`). **Nothing is unregistered or cleared**: the registration —
+  which owns the push subscription — and her session stay.
 - *Web Push* is unaffected: `importScripts('/push-sw.js')` stays in the generated worker; the `push` and `notificationclick` listeners are in every version of it
   and live in the active worker, a waiting one only takes over on „Jetzt aktualisieren“. The registration (and with it the `PushSubscription`) is the same before and after.
 - `workbox.clientsClaim: true` stays in `prompt` mode so a first install controls the page at once (and push needs no reload).
@@ -1487,6 +1491,22 @@ with `?bust=` the same paths were the right files), and so did every browser and
 - *The alarm* (`.github/workflows/release.yml`, job `live-assets`, `web/scripts/check-live-assets.mjs`): after Pages reports the deploy, every file the live
   `sw.js` precaches must come back as what it is; three tries a minute apart, then the job goes red with the list (stale edge copy → purge that URL; missing
   from the deployment → deploy again).
+
+**Three taps to the newest build (2026-10-14).** The owner opened the app after a few days (1.19.1 → 1.21.0 had shipped that day), tapped „Jetzt aktualisieren“,
+the app reloaded and the sheet came back; the third tap brought 1.21.0. Reproduced in a real Chromium with four real builds (A–D, a static server playing Pages,
+the precache's changed files slowed to 1 s each, ~45 s for the install — a phone on mobile data): the device runs A, a worker of B waits from an earlier look,
+the server deploys D; tap 1 → B, then every tap reloads B until D's worker has installed. Two causes, both in the app:
+1. *The tap took over whichever worker waited.* `applyUpdate` looked only when none waited, so a worker installed days ago (an earlier look, Chrome's update check
+   after a push) took over with its old build, while the deployed build's worker was still installing. One build behind this never shows: the waiting worker *is*
+   the newest. Now the tap always looks first (`sw.js` of the deployed build replaces the old waiting worker) and waits for an install under way, bounded.
+2. *A page that starts while the new worker installs did not know its registration.* `navigator.serviceWorker.register()` (vite-pwa) answers only after an
+   install already under way (a registration runs its jobs one at a time); for those ~45 s `$pwa.getSWRegistration()` was undefined, so the look saw only
+   „another build“ and the tap reloaded without activating anything — the active worker answered with the same build, and the sheet came back. This one hits
+   any gap on a slow link (reproduced one build behind as well); the more releases a device skipped, the more files its install fetches and the longer it lasts.
+   Now the registration comes from `navigator.serviceWorker.getRegistration()` (it answers at once) until vite-pwa has it.
+After the fix (same builds, same delays): one tap from A with B waiting, from A with nothing waiting, and from C (one build behind) each runs D; the button stays
+busy while D's worker installs. A device helps itself only from the first release with the fix on: its page code does the tap.
+Rules: `web/tests/app-update.test.ts`, „one tap reaches the build the server deploys, however far behind the device is“.
 
 ### Push-Benachrichtigungen  (web: `public/push-sw.js`, `plugins/push.client.ts`, `stores/push.ts`, `data/push.ts`; server: `supabase/functions/push/`)
 Purpose: tell her about a new message, a request for her and her request accepted, also with the app closed (#18,
