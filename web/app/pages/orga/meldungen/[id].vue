@@ -27,6 +27,7 @@ const r = computed(() => (store.report?.id === id.value ? store.report : null))
 const name = computed(() => r.value?.reported.name ?? orga.log.unknownTarget)
 const first = computed(() => firstName(r.value?.reported.name) || name.value)
 const title = computed(() => (r.value ? REPORT_REASON_LABELS[r.value.reason] : orga.report.title))
+const reportedName = computed(() => r.value?.reported.name ?? '')
 const reporterName = computed(() => r.value?.reporter?.name ?? orga.report.reporterGone)
 
 const now = new Date()
@@ -129,13 +130,18 @@ function ban() {
               {{ post.visibility ? feedCopy.orga.visibility(post.visibility) : '' }}<template v-if="post.hidden"> · {{ feedCopy.orga.hidden }}</template>
             </template>
           </p>
-          <div class="flex flex-col gap-xs rounded-md bg-fill p-md edge-faint">
+          <div v-if="post.excerpt || post.images.length === 0" class="flex flex-col gap-xs rounded-md bg-fill p-md edge-faint">
             <p class="eyebrow">{{ feedCopy.orga.textThen }}</p>
             <p class="font-serif text-callout break-words whitespace-pre-line text-ink" data-testid="orgaReport.postExcerpt">{{ post.excerpt }}</p>
           </div>
           <div v-if="changed" class="flex flex-col gap-xs rounded-md bg-fill p-md edge-faint">
             <p class="eyebrow">{{ feedCopy.orga.textNow }}</p>
             <p class="font-serif text-callout break-words whitespace-pre-line text-ink" data-testid="orgaReport.postBody">{{ post.body }}</p>
+          </div>
+          <!-- The photos (wave F3): the Orga reads them while the report is open, the storage policy asks for it. -->
+          <div v-if="post.images.length > 0" class="flex flex-col gap-xs" data-testid="orgaReport.postImages">
+            <p class="eyebrow">{{ feedCopy.photos.reported }}</p>
+            <FeedImages :images="post.images" :name="reportedName" />
           </div>
           <template v-if="post.id">
             <ErrorBanner v-if="store.postError" data-testid="orgaReport.postError">{{ store.postError }}</ErrorBanner>
