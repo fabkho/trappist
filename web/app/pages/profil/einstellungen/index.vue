@@ -4,7 +4,7 @@ import { settings } from '~/copy/settings'
 import { matching } from '~/copy/matching'
 import { update } from '~/copy/update'
 import { LEGAL_SLUGS, legalPath } from '~/content/legal'
-import { NOTIFICATION_KINDS, type NotificationKind } from '~/data/notifications'
+import { CHAT_NOTIFICATION_KINDS, FEED_NOTIFICATION_KINDS, type NotificationKind } from '~/data/notifications'
 import { push as pushCopy } from '~/copy/push'
 import { useAppUpdateStore } from '~/stores/appUpdate'
 import { useOrgaStore } from '~/stores/orga'
@@ -60,7 +60,8 @@ onMounted(() => {
   for (const slug of LEGAL_SLUGS) void preloadRouteComponents(legalPath(slug))
 })
 
-const icons: Record<NotificationKind, IconName> = {
+/** The chat's three have an icon; the Feed's six are a list of words (mock f1). */
+const icons: Partial<Record<NotificationKind, IconName>> = {
   requests: 'heart',
   messages: 'chat',
   accepts: 'check',
@@ -175,7 +176,7 @@ function back() {
 
           <!-- The three switches: the whole row is the control. -->
           <UiRow
-            v-for="kind in NOTIFICATION_KINDS"
+            v-for="kind in CHAT_NOTIFICATION_KINDS"
             :key="kind"
             as="button"
             role="switch"
@@ -190,6 +191,30 @@ function back() {
             <UiSkeleton v-else class="h-(--size-switch-thumb) w-(--size-switch) rounded-pill" />
           </UiRow>
         </UiRowGroup>
+
+        <!-- Feed: the six switches, in a group of their own. -->
+        <div v-if="store.prefsStatus !== 'error'" class="pt-lg" data-testid="settings.feedPrefs" aria-labelledby="settings-feed-notifications" role="group">
+          <div class="flex h-(--size-touch) items-center">
+            <h3 id="settings-feed-notifications" class="eyebrow">{{ settings.notifications.feedHeading }}</h3>
+          </div>
+          <UiRowGroup>
+            <UiRow
+              v-for="kind in FEED_NOTIFICATION_KINDS"
+              :key="kind"
+              as="button"
+              role="switch"
+              :aria-checked="store.prefs ? store.prefs[kind] : undefined"
+              :disabled="!store.prefs"
+              :label="settings.notifications.labels[kind]"
+              :data-testid="`settings.pref.${kind}`"
+              @click="store.prefs && store.setPref(kind, !store.prefs[kind])"
+            >
+              <UiSwitch v-if="store.prefs" :on="store.prefs[kind]" />
+              <UiSkeleton v-else class="h-(--size-switch-thumb) w-(--size-switch) rounded-pill" />
+            </UiRow>
+          </UiRowGroup>
+          <p class="pt-sm text-caption text-ink-faint" data-testid="settings.feedPrefsNote">{{ settings.notifications.feedNote }}</p>
+        </div>
 
         <div class="flex flex-col gap-xs pt-sm">
           <p v-if="pushShown && pushLine" class="text-caption text-ink-faint" data-testid="settings.pushLine">{{ pushLine }}</p>
