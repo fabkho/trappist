@@ -12,9 +12,9 @@ behavior explicit and its layers clean.
   A test that moves the host (`accounts.is_host`, one account at a time) goes through `withHost`
   (`tests/support/stack.ts`): a Postgres advisory lock keeps the files that do out of each other's way, and
   the previous host comes back afterwards (issue #99).
-- `pnpm e2e` — Playwright, iPhone viewport, WebKit: the critical journeys only (≈ 55 flows, about a minute; first
+- `pnpm e2e` — Playwright, iPhone viewport, WebKit: the critical journeys only (17 flows and one local-only Chromium flow, about half a minute; first
   `pnpm exec playwright install webkit chromium` — Chromium only for the `voice-record` project, which records a voice message with a
-  fake microphone; CI installs WebKit alone and leaves that project out). Not in CI (docs/CI.md).
+  fake microphone; CI installs WebKit alone and leaves that project out). Runs in CI only on a release (docs/CI.md).
 - `pnpm guide` — the install guide's screenshots (`scripts/guide.spec.ts`, docs/guide/README.md). A script, not a test.
 - `pnpm build` — `nuxt generate` to `.output/public`.
 - No full typecheck runs (`nuxi typecheck`) unless asked.
@@ -75,7 +75,7 @@ behavior explicit and its layers clean.
   an existing flow over a new spec file. Every e2e minute is paid on each release, and a flaky flow holds a release.
   Before adding one, name in the commit message which Vitest or pgTAP test could not guard it. The inventory and
   the proposed diet are in `docs/plans/ci-cost.md`.
-- `pnpm e2e` is the suite (66 flows measured on 2026-10-14, 2.6 minutes with the default workers) on WebKit with an iPhone viewport; the
+- `pnpm e2e` is the suite (17 WebKit flows and one local-only Chromium flow after the diet of `docs/plans/ci-cost.md`, 33 s wall with the default workers on 2026-10-14; it was 66 flows, 2.6 minutes) on WebKit with an iPhone viewport; the
   flows run against `nuxt dev` on a port of their own (`E2E_PORT`, default 4317) and the shared local
   stack. **Playwright runs in CI only on a release** (docs/CI.md); you run it before a pull request that touches a
   journey, and never start the CI `flows` job yourself.
@@ -87,8 +87,8 @@ behavior explicit and its layers clean.
   `E2E_NO_LOCK=1` skips it where the stack is nobody else's (a lone checkout, CI). `pnpm guide` shares
   that global setup and waits the same way.
 - `TEST_DOMAIN` only keeps the *fixtures* apart (swept before and after), never the stack's shared
-  state: the seeded dev account (`dev@trappist.local`) that the map and sheet flows sign in, the one
-  host that `host` moves, GoTrue's rate limits and the dev account's connect-request counter (cleared
+  state: the seeded dev account (`dev@trappist.local`) that the map flow signs in, the one
+  host (Nina, whom the Orga flows sign in), GoTrue's rate limits and the dev account's connect-request counter (cleared
   under the lock at setup, 20 per 24 h). **A run without `TEST_DOMAIN` uses its checkout's own
   domain** (`c-<six hex>.test`, a short hash of the checkout's path, `tests/support/stack.ts`), so two
   checkouts on the shared stack never sweep each other's members — neither `pnpm e2e` nor `pnpm test`

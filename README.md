@@ -117,7 +117,7 @@ sources answer a repeated one from their cache in a few ms. Apple allows about 2
 
 With that served, `pnpm test` runs the function part of `tests/books.test.ts` (query, ranking, a failing
 source, covers, who may ask, keeping a cover and a poster, the backfill); without it that part is skipped and says so. The Playwright flow
-(`e2e/book-search.spec.ts`) stubs the function in the browser. Without the function served at all the
+(`e2e/edit-optimistic.spec.ts`) stubs the function in the browser. Without the function served at all the
 fields work as before, just without suggestions.
 
 The same function also has an author mode for the profile field "Auto-Buy-Autor:innen": `POST {author: "colleen hoo"}` →
@@ -522,8 +522,8 @@ A release without a note for its version (only fixes) shows the version line but
    setting in `deploy/supabase/config.toml`); do the ones that must come first. Then **merge it**.
    Release-please rewrites it on every merge, so a hand edit to its branch lasts only until the next one.
 4. The push of that merge runs the workflow again. Its first job tags `vX.Y.Z` and creates the GitHub
-   release. Then, in the same run, **`flows`** runs the 47 Playwright flows against a local Supabase
-   stack (about 9 minutes): red, and the release stops there, with nothing deployed. Then **`deploy`**, in
+   release. Then, in the same run, **`flows`** runs the 17 Playwright flows against a local Supabase
+   stack (the 47 flows of before the e2e diet took about 9 billed minutes; to be measured again): red, and the release stops there, with nothing deployed. Then **`deploy`**, in
    the GitHub environment `production`:
    1. checks that the tag is on `main` and that `production` only moves forward;
    2. links the hosted project (`SUPABASE_PROJECT_REF`), prints `supabase db push --linked --include-all

@@ -1,6 +1,6 @@
 # CI cost audit, e2e diet and CI for a private repository
 
-Status: **proposal, nothing applied** except the e2e rule (§1). Written 2026-10-14 (task r10-ci-audit). Data: `gh api`
+Status: **the e2e diet (§2) is applied** (2026-10-14, owner approved every verdict); the rest (§4 to §7B/C) is still a proposal. The e2e rule is §1. Written 2026-10-14 (task r10-ci-audit). Data: `gh api`
 and `gh run view --log`, read-only, no Actions run started; flows timed with a local `pnpm e2e`.
 
 ## 0. Findings in short
@@ -113,6 +113,8 @@ by the repo's own policy). The numbers in brackets are the gain if applied.
 | orga-content · invite link prefills signup step | 3.8 | prefill | – | **merge** into the sign-up flow |
 
 ### Result of the proposal
+
+**Applied.** 17 WebKit flows in 14 spec files and one local-only Chromium flow (`chat-voice-record`), measured 2026-10-14 on the 18-core laptop with a busy shared stack: 33–37 s wall, about 190 s summed (66 flows, 155 s wall and 437 s summed before). The estimate below said about 16; the chat stayed three journeys (live, first contact, bad network) and the Orga content two (Wochenenden, Einladungen). The `host`, `android` and `dev-account-*` projects are gone: `flows` and `voice-record` are all that is left. Where each removed flow went is in the commit messages (which Vitest or pgTAP file guards it; two cases were missing and were added first: an admin in `tests/route-guard.test.ts`, and a weekend that ends before it starts in `tests/admin.test.ts`).
 
 | | Now | After |
 | --- | ---: | ---: |

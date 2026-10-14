@@ -67,7 +67,7 @@ Edge cases:
   to `/verify` as always and never sees it (M5, spec 4.1 U6)
 IDs: `signIn.wordmark`, `signIn.title`, `signIn.email`, `signIn.submit`, `signIn.error`, `signIn.configProblem`,
 `signIn.farewell`, `signIn.privacy`
-Flow: `web/e2e/auth.spec.ts`; the farewell in `web/e2e/settings.spec.ts`; the pending address that survives a relaunch: `web/tests/session-store.test.ts`
+Flow: `web/e2e/auth.spec.ts` (sign-up from an invite link with its prefilled code, sign out, sign in again); a mistyped code and the resend limit: `web/tests/sign-in.test.ts`; the farewell in `web/e2e/settings.spec.ts`; the pending address that survives a relaunch: `web/tests/session-store.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Sign-up  (web: `app/pages/sign-up.vue`)
@@ -108,7 +108,7 @@ Edge cases (exact copy):
   "Diesen Einladungscode kennen wir nicht."
 IDs: `signUp.wordmark`, `signUp.title`, `signUp.inviteCode`, `signUp.terms`, `signUp.privacy`, `signUp.submit`, `signUp.error`, `signUp.changeEmail`,
 `legal.sheet`, `legal.sheet.action`
-Flow: `web/e2e/auth.spec.ts`; the legal pages in `web/e2e/settings.spec.ts`, open signed out: `web/tests/route-guard.test.ts`
+Flow: `web/e2e/auth.spec.ts`; the legal pages from Einstellungen, also offline: `web/e2e/shell.spec.ts`; open signed out: `web/tests/route-guard.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Verify  (web: `app/pages/verify.vue`)
@@ -215,11 +215,11 @@ resize or scroll, a focus change, a layer on the keyboard closing, `pageshow` or
 keyboard down gets a scroll nudge first, and what stays is subtracted from the bottom of the floating chrome and the
 sheets (`--viewport-pan`, `float-bottom`, `screen-bottom`); a shrunk layout viewport in the installed app gets the display
 flip that makes WebKit measure it again. The decision is `strandedViewport` (utils/keyboard.ts), replayed in
-`web/tests/ui-keyboard.test.ts`; `web/e2e/palette-keyboard.spec.ts` leaves a stand-in keyboard panned. Only a real iPhone
+`web/tests/ui-keyboard.test.ts`; `web/e2e/palette.spec.ts` leaves a stand-in keyboard panned. Only a real iPhone
 can say whether the nudge alone lets go of the pan, and whether the flip brings a shrunk app back.
 Native note: the tab bar is the platform's (`TabView`, Liquid Glass on iOS 26+); the gate is the root view's
 choice between the wizard and the tabs.
-Flow: `web/e2e/shell.spec.ts` (unfinished: wizard, locked tabs, the gate opens; finished: Karte, sign-out); where each address leads: `web/tests/route-guard.test.ts`
+Flow: `web/e2e/shell.spec.ts` (finished: Karte, open tabs, the legal pages offline, sign-out), `web/e2e/wizard.spec.ts` (the gate opens when the profile completes); an unfinished profile (wizard, locked tabs) and where each address leads, an admin without a profile included: `web/tests/route-guard.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Karte  (web: `app/pages/karte.vue`, `components/map/*`, `stores/map.ts`, `assets/map/style.json`, `components/shell/ShellLocked.vue`)
@@ -324,7 +324,7 @@ IDs: `karte.canvas`, `karte.marker` (each other member, `data-member-id`), `kart
 `locked.finish`
 Native note: MapLibre Native with the same style file (resolve the `@token` colours from the generated tokens,
 Geist as a bundled font); the markers are native views (SwiftUI annotations) clustered by the same rule.
-Flow: `web/e2e/map.spec.ts` (faces and attribution, the same map after Friends and back, the weekend filter, a face opens the sheet and a request goes out); locked: `web/e2e/shell.spec.ts`; clusters, the filter, the obstacles under the faces: `web/tests/map-helpers.test.ts`; a failed load, being alone: `web/tests/map-store.test.ts`
+Flow: `web/e2e/map.spec.ts` (one journey: faces and attribution, the weekend filter kept across Friends and back and a reload, a face opens the sheet and a request goes out); clusters, the filter, the obstacles under the faces: `web/tests/map-helpers.test.ts`; a failed load, being alone: `web/tests/map-store.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Profil-Sheet  (web: `components/member/MemberSheetHost.vue`, `MemberSheet.vue`, `stores/member.ts`, `copy/member.ts`)
@@ -411,7 +411,7 @@ IDs: `member.sheet` (`data-detent` = `medium` | `large`), `member.grabber`, `mem
 `member.retry`; the head's `profile.initials` / `profile.photo`, `profile.emojis`, `profile.emoji`, `profile.about`; the
 body's own (see Mein Profil) and `profile.shared` (the card), `profile.sharedReason` (each sentence),
 `profile.sharedSpark`, `profile.sharedNothing`
-Flow: `web/e2e/sheet.spec.ts`, `web/e2e/host.spec.ts` (the host's line), `web/e2e/inbox.spec.ts` (after "Annehmen" a connected member
+Flow: `web/e2e/map.spec.ts` (the sheet from `?mitglied=`: her tiles, never a phone number), `web/e2e/inbox.spec.ts` (after "Annehmen" a connected member
 sees the Online rows, each a link out); a connected member sees the links, one who is not does not: `web/tests/members.test.ts` and pgTAP; what two members share:
 `web/tests/matching.test.ts`, `web/tests/matching-copy.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
@@ -466,7 +466,7 @@ IDs: `member.actions` (`data-state` = `loading` | `none` | `requested` | `withdr
 `member.spark` (each ✦ while it flies). `member.connect`, `member.requestedButton` and `member.message` are the one pill's
 button in its three states
 Haptics (native): medium on "Verbinden" and "Annehmen", success when the pair is connected (docs/MOTION.md).
-Flow: `web/e2e/sheet.spec.ts` (Verbinden → Angefragt → withdraw, Annehmen → Nachricht); refusals: `web/tests/connection-rules.test.ts`, `web/tests/connections.test.ts`
+Flow: `web/e2e/map.spec.ts` (Verbinden → Angefragt → withdraw), `web/e2e/inbox.spec.ts` (Annehmen → Nachricht); refusals: `web/tests/connection-rules.test.ts`, `web/tests/connections.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Friends  (web: `app/pages/friends/index.vue`, `stores/inbox.ts`, `copy/inbox.ts`, `copy/matching.ts`, `data/matching.ts`, `components/shell/ShellLocked.vue`, `ShellTabBar.vue`)
@@ -592,8 +592,8 @@ IDs (they keep the Inbox's name): `shell.header`, `shell.date`, `shell.title`, `
 `inbox.suggestions`, `inbox.suggestion` (`data-member-id`), `inbox.allMembers` (`aria-expanded`), `inbox.memberList`,
 `inbox.member` (`data-member-id`),
 `inbox.pushPrompt`, `inbox.pushPromptEnable`, `inbox.pushPromptDismiss`, `inbox.pushPromptError`
-Flow: `web/e2e/inbox.spec.ts` (empty, accept → chat and the `/inbox` redirects, decline with a second device, withdraw from the unfolded row), `web/e2e/shell.spec.ts`
-(locked), `web/e2e/settings.spec.ts` (a departed member); order, unread counts and the live move-up of a row:
+Flow: `web/e2e/inbox.spec.ts` (one journey: accept in Friends and on the sheet → chat and the `/inbox` redirects, decline, withdraw from the unfolded row), `web/e2e/shell.spec.ts`
+(the empty Friends tab), `web/e2e/settings.spec.ts` (a departed member); order, unread counts and the live move-up of a row:
 `web/tests/inbox.test.ts`, `web/tests/inbox-store.test.ts`; the push prompt after a first message / request, "Nicht jetzt"
 for good, never in Safari: `web/tests/push-prompt.test.ts`; `web/tests/inbox-time.test.ts` (the time column); the
 reasons and suggestions: `web/tests/matching.test.ts`, their sentences: `web/tests/matching-copy.test.ts`
@@ -889,9 +889,9 @@ photos and GIFs: `chat.photo`, `chat.photoInput`, `chat.gifButton`, `chat.mediaE
 `buecher` | `trending`, `aria-checked`), `chat.gifHeading` (only for a search),
 `chat.gifResults` (`data-status`),
 `chat.gif` (`data-id`), `chat.gifMore`, `chat.gifNone`, `chat.gifError`, `chat.gifRetry`, `chat.klipyMark`
-Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts: live send and read, a reaction put, matched
-and taken back live, a slow or failing server and
-the retry, offline, a shared number), `web/e2e/chat-media.spec.ts` (a photo and a GIF on both sides, EXIF gone, full
+Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts, three journeys: live send and read, a reaction and a double tap put, matched
+and taken back live; a lost answer, a failing server and
+the retry, offline; a shared number), `web/e2e/chat-media.spec.ts` (a photo and a GIF on both sides, EXIF gone, full
 screen, the inbox line), the sweep: `supabase/tests/chat_media_sweep_test.sql`, `web/tests/chat-media-sweep.test.ts`, `web/e2e/settings.spec.ts` (a member who left); two tabs of one member queueing offline:
 `web/tests/queue-ownership.test.ts`; a conversation that is not hers, the refusal sentences:
 `web/tests/chat.test.ts`, `web/tests/chat-rules.test.ts`; reactions: `web/tests/chat.test.ts`,
@@ -984,8 +984,8 @@ Feed shows it, or when she pins it); read again on every tab change and after a 
 `tabCompact` 62 each.
 Realtime: `feed.new` (post, author, visibility) to each member who may read the post; the page also reads again when the app comes back.
 Not here yet: images, books, polls, comments, push, Einstellungen group (F2–F4).
-Flow: `web/e2e/feed.spec.ts` (friends-only reaches her friend and not Clara; edit „bearbeitet“; reaction; the Orga pins, the dot, the pinned card;
-Clara reports it). Rules: `supabase/tests/feed_test.sql`, `web/tests/feed*.test.ts`.
+Flow: none (the e2e diet removed `feed.spec.ts`): friends-only reaches her friend and not Clara, edit „bearbeitet“, reaction, the Orga pins, the dot, the pinned card,
+a report: `supabase/tests/feed_test.sql`, `web/tests/feed.test.ts`, `web/tests/feed-store.test.ts`, `web/tests/feed-pure.test.ts`.
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Blockieren und Melden  (web: `components/safety/*`, `stores/safety.ts`, `copy/safety.ts`, `data/safety.ts`; the "⋯" in `components/member/MemberSheet.vue` and the chat head in `app/pages/friends/[id].vue`)
@@ -1032,7 +1032,7 @@ IDs: `member.menu`, `chat.menu`, `safety.sheet` (+ `.cancel`), `safety.explain`,
 `.action` — "Melden", or "Fertig" after it; the body carries `data-step`: `report` | `thanks`), `safety.reason.<key>`,
 `safety.reasonError`, `safety.note`, `safety.noteCount`, `safety.error`, `safety.thanks`, `safety.offerText`,
 `safety.offerBlock`, `safety.later`
-Flow: `web/e2e/safety.spec.ts` (block from the chat, report with its conversation); the optimistic block, a refusal, a report's reason: `web/tests/safety-store.test.ts`, `web/tests/safety.test.ts`
+Flow: `web/e2e/safety.spec.ts` (one journey: report with its conversation, block from the chat); the optimistic block, a refusal, a report's reason: `web/tests/safety-store.test.ts`, `web/tests/safety.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Blockierte Mitglieder  (web: `app/pages/profil/blockiert.vue` at `/profil/einstellungen/blockiert`, `stores/safety.ts`, `copy/safety.ts`)
@@ -1059,7 +1059,7 @@ time the page opens and belongs to the signed-in member only.
 IDs: `blocked.screen` (`data-status`), `blocked.back`, `blocked.title`, `blocked.loading`, `blocked.loadError`,
 `blocked.retry`, `blocked.emptyTitle`, `blocked.empty`, `blocked.intro`, `blocked.list`, `blocked.item`, `blocked.name`,
 `blocked.unblock`, `blocked.dialog` (`.title`, `.text`, `.confirm`, `.cancel`), `blocked.error`
-Flow: `web/e2e/safety.spec.ts` ("Freigeben" asks first); a refused one: `web/tests/safety-store.test.ts`
+Flow: `web/e2e/safety.spec.ts` (the same journey: "Freigeben" asks first); a refused one: `web/tests/safety-store.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Volumes (every weekend is a numbered Volume; owner's round r5)
@@ -1176,7 +1176,7 @@ in the air),
 `profile.settings`, `profile.theme` (the switch row, `role=switch`, `aria-checked`), `profile.error`, `profile.retry`,
 `profile.refusal` (the block), `profile.refusalSentence`, `profile.refusalGo`, `profile.refusalDismiss`, `profile.saving`.
 `profile.weekendCount` is gone (no counts).
-Flow: `web/e2e/shell.spec.ts`, `web/e2e/wizard.spec.ts` (what the wizard saved), `web/e2e/edit-optimistic.spec.ts`, `web/e2e/book-search.spec.ts` (a book added on the shelf), `web/tests/wizard-store.test.ts` (`addBook`, the covers after a save), `web/e2e/host.spec.ts`, `web/e2e/hidden.spec.ts`; "Mehr über dich" and its checks: `web/tests/more.test.ts`, `web/tests/profile.test.ts`; a refused edit: `web/tests/save-queue.test.ts`
+Flow: `web/e2e/shell.spec.ts`, `web/e2e/wizard.spec.ts` (what the wizard saved), `web/e2e/edit-optimistic.spec.ts` (a book added on the shelf), `web/tests/wizard-store.test.ts` (`addBook`, the covers after a save), the host and the hidden profile: `supabase/tests/host_weekends_test.sql`, `web/tests/hidden.test.ts`; "Mehr über dich" and its checks: `web/tests/more.test.ts`, `web/tests/profile.test.ts`; a refused edit: `web/tests/save-queue.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Einstellungen  (web: `app/pages/profil/einstellungen/index.vue`, `components/settings/*`, `stores/settings.ts`, `copy/settings.ts`)
@@ -1278,9 +1278,8 @@ IDs: `settings.back`, `settings.title`, `settings.notifications` (`data-status` 
 `settings.visible` (the switch), `settings.visibleError`, `settings.visibleNote`, `settings.email`, `settings.editProfile`,
 `settings.blocked`, `settings.export`, `settings.exportLine`, `settings.privacy`, `settings.terms`,
 `settings.imprint`, `settings.app` (the group), `settings.appVersion`, `settings.checkUpdate`, `settings.reload`, `settings.updateLine` (`data-result` = `idle` | `checking` | `current` | `available` | `failed`), `settings.showUpdate`, `settings.signOut`, `settings.deleteAccount`, `settings.whatsNew` (the version line)
-Flow: `web/e2e/settings.spec.ts` (switches persist, „In Vorschlägen erscheinen“ too, the version line and its sheet, the export file), `web/e2e/hidden.spec.ts` (an admin hides and
-shows herself, it persists across a reload, a member's map and sheet follow), `web/e2e/shell.spec.ts` (sign-out),
-`web/e2e/push.spec.ts` (on this device and off again); a refused switch (notifications, Sichtbarkeit, Vorschläge):
+Flow: `web/e2e/shell.spec.ts` (sign-out); the switches (they persist, „In Vorschlägen erscheinen“ too), the version line and the export file are `web/tests/settings-store.test.ts`, `supabase/tests/notification_prefs_test.sql`, `web/tests/whats-new.test.ts`, `supabase/tests/data_export_test.sql`; an admin hides and
+shows herself, a member's map and sheet follow: `web/tests/hidden.test.ts`, `supabase/tests/hidden_admin_test.sql`; push on this device and off again: `web/tests/push.test.ts`; a refused switch (notifications, Sichtbarkeit, Vorschläge):
 `web/tests/settings-store.test.ts`; no switch for a member: `web/tests/hidden.test.ts`; the device row in every state, sign-out deletes the subscription:
 `web/tests/push.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
@@ -1304,8 +1303,7 @@ current version is stored and nothing opens. Seen an older version: the version 
 the current version** (an update without a note, such as a fix release, stays quiet). Seen the same or a newer version (a rollback): nothing,
 the stored number stays. Storage blocked: nothing, never on every start.
 IDs: `whatsNew` (the sheet), `whatsNew.action` ("Fertig"), `whatsNew.notes`, `whatsNew.version`, `whatsNew.item`, `whatsNew.none`, `settings.whatsNew`.
-Rules: `web/tests/whats-new.test.ts` (which note a build embeds, when a device opens it, the note files are for members), one step in
-`web/e2e/settings.spec.ts`.
+Rules: `web/tests/whats-new.test.ts` (which note a build embeds, when a device opens it, the note files are for members); no e2e flow.
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### App-Update  (web: `plugins/app-update.client.ts`, `stores/appUpdate.ts`, `utils/appUpdate.ts`, `components/shell/ShellUpdateSheet.vue`, `copy/update.ts`, `public/_headers`, `nuxt.config.ts` → `pwa`, `experimental`)
@@ -1364,8 +1362,8 @@ client (that is the *new* mode's price — `prompt` — and what the sheet is fo
   app by hand once after this release, or mention it in Was ist neu.
 IDs: `update` (the sheet), `update.sheetTitle`, `update.text`, `update.apply`, `update.later`; in Einstellungen the `settings.*` ids above.
 Rules: `web/tests/app-update.test.ts` (build id, when to look, typing/dialog guard, a stand-in registration through `checkForUpdate` and `applyUpdate`, the worker config and
-the headers file); flow: `web/e2e/settings.spec.ts` („a new version“: the sheet holds back for a focused field, rises, „Später“, back at the next start, the check in Einstellungen,
-„Jetzt aktualisieren“ and „Neu laden“ reload; `nuxt dev` has no worker, so the build id is what the flow drives). The worker path was run by hand against two real builds
+the headers file); rules: `web/tests/app-update.test.ts`, `web/tests/idle.test.ts` (the sheet holds back for a focused field, rises, „Später“, back at the next start, the check in Einstellungen,
+„Jetzt aktualisieren“ and „Neu laden“ reload; there is no e2e flow for it any more). The worker path was run by hand against two real builds
 (Chromium and WebKit, a static server with the headers: no sheet on the first install; the new worker waits; foreground → the sheet; „Jetzt aktualisieren“ → the new build runs, one registration).
 Only a real phone confirms (Android Chrome / WebAPK first, then an iPhone): an installed app resumed after hours really fires `visibilitychange` and finds the release; the sheet over the home-indicator inset and the keyboard rules in
 standalone; the push subscription surviving the update; the one-time transition above; Cloudflare really sending `no-cache` for `sw.js` / `push-sw.js` despite its Browser Cache TTL (`curl -sI https://app.bookretreats-with-nina.com/sw.js`).
@@ -1395,7 +1393,7 @@ on sign-out (before the session goes) and with the account. Another member signi
 it off; switching it on moves the device to her.
 Native: APNs/FCM device tokens instead of Web Push subscriptions, the same copy, tags (thread identifiers) and taps.
 Flow: `web/tests/push-delivery.test.ts` (the server path end to end), `web/tests/push-sw.test.ts`,
-`web/tests/push-payload.test.ts`, `web/tests/push.test.ts`, `web/tests/push-prompt.test.ts`, `web/e2e/push.spec.ts`; pgTAP `supabase/tests/push_test.sql`
+`web/tests/push-payload.test.ts`, `web/tests/push.test.ts`, `web/tests/push-prompt.test.ts`; pgTAP `supabase/tests/push_test.sql`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Konto löschen  (web: `app/pages/profil/konto-loeschen.vue`, `stores/settings.ts`, `data/account.ts`)
@@ -1454,7 +1452,7 @@ the same Markdown files.
 IDs: `legal.screen` (`data-slug`), `legal.back`, `legal.document`, `legal.draft`, `legal.heading`,
 `legal.placeholder`, `legal.updated`; on sign-up `legal.sheet`, `legal.sheet.action` (the short title is the top
 bar's heading)
-Flow: `web/e2e/settings.spec.ts` (from settings, offline); open signed out by address: `web/tests/route-guard.test.ts`;
+Flow: `web/e2e/shell.spec.ts` (from settings, offline); open signed out by address: `web/tests/route-guard.test.ts`;
 `web/tests/legal.test.ts` (the Markdown reader, the documents)
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -1505,7 +1503,7 @@ Gate rules (added to "Tab bar and the profile gate"):
 - a banned member (her old token refused, the profile load answers "Dein Konto ist gesperrt. Wende dich bitte an die
   Organisatorin.") is signed out on her next navigation → `/sign-in`, which shows that sentence in its banner
 IDs: `tabs.orga`, `tabs.orgaDot`, `signIn.error`
-Flow: `web/e2e/orga-core.spec.ts` (a member: no tab, `/orga` → Karte; `orga@trappist.local`: `/` → Übersicht); `web/tests/route-guard.test.ts`
+Flow: none (a member: no tab, `/orga` → Karte; an admin without a profile: `/` → Übersicht): `web/tests/route-guard.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Übersicht  (web: `app/pages/orga/index.vue`, `components/orga/format.ts`)
@@ -1543,8 +1541,7 @@ IDs: `orga.screen` (`data-status`), `orga.date`, `orga.title`, `orga.loading`, `
 `orga.rowBirthdays`, `orga.rowMembers`, `orga.membersCount`, `orga.rowNew`, `orga.rowIncomplete`, `orga.rowBanned`,
 `orga.rowNextWeekend`, `orga.rowWeekends`, `orga.rowInvites`, `orga.invitesActive`, `orga.rowReports`,
 `orga.reportsCount`, `orga.rowLog`
-Flow: `web/e2e/orga-core.spec.ts` (`orga@trappist.local`: no "Gratulieren"), `web/e2e/orga-content.spec.ts` ("Gratulieren"
-opens a host conversation); the counts: `web/tests/admin.test.ts`
+Flow: none ("Gratulieren" opens a host conversation, the birthday lists): `web/tests/admin.test.ts`, `web/tests/orga-connection-views.test.ts`; the counts: `web/tests/admin.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Mitglieder  (web: `app/pages/orga/mitglieder/index.vue`, `[id].vue`, `components/orga/BanSheet.vue`)
@@ -1643,8 +1640,7 @@ was `orgaBan.sheet`), `orgaBan.title`, `orgaBan.account`, `orgaBan.email`, `orga
 Flow: `web/e2e/orga-core.spec.ts` (a fixture member banned: gone from another member's map, signed out on her phone,
 her code refused, her address blocked; unbanned: all back); search and filters, herself and the host refused:
 `web/tests/admin.test.ts`;
-`web/e2e/invite-weekends.spec.ts` (a weekend added and removed, both in the Protokoll); `web/e2e/host.spec.ts` (the
-host's line)
+a weekend added and removed, both in the Protokoll: `supabase/tests/invite_weekends_test.sql`; the host's line: `supabase/tests/host_weekends_test.sql`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Meldungen  (web: `app/pages/orga/meldungen/index.vue`, `[id].vue`)
@@ -1723,7 +1719,7 @@ IDs: `shell.back`, `shell.title` (the frame); `orgaLog.screen` (`data-status`), 
 `orgaLog.entry` (`data-action`),
 `orgaLog.text`, `orgaLog.when`, `orgaLog.more`, `orgaLog.moreError`, `orgaLog.caption`, `orgaLog.empty`,
 `orgaLog.loading`, `orgaLog.loadError`, `orgaLog.retry`
-Flow: `web/e2e/orga-core.spec.ts` (the ban with its reason, the unban and the resolved report; a removed genre)
+Flow: `web/e2e/orga-core.spec.ts` (the ban with its reason, the unban and the resolved report, as the journey's last step; a removed genre: `web/tests/options.test.ts`)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Profil-Auswahl  (web: `app/pages/orga/auswahl.vue`, `stores/options.ts`, `data/options.ts`)
@@ -1764,8 +1760,8 @@ IDs: `options.screen` (`data-status`), `options.kind.<genre|drink|hobby>`, `opti
 `options.retired` (`data-key`), `options.error`, `options.addSheet` (`.action`, `.cancel`), `options.addLabel`,
 `options.addError`, `options.editSheet` (`.action`, `.cancel`), `options.editLabel`, `options.editError`,
 `options.remove`, `options.confirm` (`.confirm`, `.cancel`), `options.loading`, `options.loadError`, `options.retry`
-Flow: `web/e2e/orga-core.spec.ts` (Nina adds a genre, a member picks it in Profil bearbeiten, removing it asks first,
-she keeps it, the Protokoll line)
+Flow: none (Nina adds a genre, a member picks it in Profil bearbeiten, removing it asks first,
+she keeps it): `web/tests/options.test.ts`, `supabase/tests/profile_options_test.sql`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ## Profil-Assistent
@@ -1778,7 +1774,7 @@ after it is a bonus with "Überspringen" (photo, genres, Lieblingsbücher, Hat m
 dich) and stays open to a complete profile: Mein Profil's card "Profil vervollständigen" resumes the wizard at the first
 one she left empty. The last one, "Mehr über dich", ends the wizard ("Fertig" or "Überspringen"). Data
 through `useWizardStore` (`app/stores/wizard.ts`) on top of `useProfileStore` and `app/data/profile.ts`;
-copy in `app/copy/wizard.ts`. Flows: `web/e2e/wizard.spec.ts` (walk every step; skip all but Über dich and finish from the card) and `wizard-optimistic.spec.ts` (offline mid-wizard; iPhone 15,
+copy in `app/copy/wizard.ts`. Flow: `web/e2e/wizard.spec.ts` (one journey: walk the steps, offline for two of them, skip two and finish from the card; iPhone 15,
 WebKit, Geoapify stubbed); the rest is Vitest (`tests/profile-rules.test.ts`, `tests/draft.test.ts`, `tests/save-queue.test.ts`, `tests/cities.test.ts`).
 
 **Never waits on the network (decided).** "Weiter" checks the step on the device (`app/data/checks.ts`, the
@@ -1969,7 +1965,7 @@ Genre labels: Literarische Fiktion, Klassiker, Krimi & Thriller, Fantasy & Scien
 Historischer Roman, Sachbuch, Biografie & Memoir, Lyrik, Young Adult, Andere.
 IDs: `wizardGenres.genre.<key>` (`aria-pressed`), `wizardGenres.genreHint`, `wizardGenres.genreError`, `wizardGenres.other`,
 `wizardGenres.otherError`, `wizardGenres.error`
-Flow: `web/e2e/wizard.spec.ts` (four genres, no limit; skipped), `web/e2e/invite-weekends.spec.ts` (a code's weekend is not on the
+Flow: `web/e2e/wizard.spec.ts` (four genres, no limit; a code's weekend is not on the
 step, it stands on her profile)
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -2034,7 +2030,7 @@ Keyboard (r10): the palette stands on the same keyboard reading as the sheets (`
 above the keyboard's edge and its top on the screen (it had floated by the pan, ~155 pt, its far rows out of reach).
 The list is the one thing that scrolls (`overflow-y: auto`, `overscroll-behavior: contain`, `touch-action: pan-y`;
 the card's `touch-action: none` sits only on its parts outside the answers). Flow:
-`web/e2e/palette-keyboard.spec.ts`; the iOS numbers step by step: `web/tests/ui-keyboard.test.ts`.
+`web/e2e/palette.spec.ts`; the iOS numbers step by step: `web/tests/ui-keyboard.test.ts`.
 The list under a finger on iOS (r10, after 1.16.1): the query takes the keyboard while the palette is fully shown, and
 only then does the palette rise and fade in (`UiSearchPalette`, as Libellus' search). It used to fade in from
 `opacity: 0` (a Vue `<Transition>`, whose `enter-from` was on before the focus came): a field that takes the iOS
@@ -2044,7 +2040,7 @@ Measured in the iOS Simulator with real touches (an XCUITest driving a WKWebView
 bearbeiten's Lieblingsbücher sheet): fading in from 0 for two frames is enough to break it, a fade after the keyboard
 is up or a rise without the fade is not; neither `touch-action`, the reversed column, `overscroll-behavior`, the
 lift, the clip, the veil, `inert`, the page's scroll lock nor any touch listener changes it. Android never had it.
-Flow: `web/e2e/palette-scroll.spec.ts` (the focus with nothing transparent; a finger on the list taken by no
+Flow: `web/e2e/palette.spec.ts` (the focus with nothing transparent; a finger on the list taken by no
 listener, the list scrolling while the sheet and the page stand still).
 Search: from two characters (trimmed), after 220 ms without typing (Libellus' `SEARCH_DEBOUNCE_MS`); a newer query
 aborts the one under way; an answer is remembered for the session (and ten minutes on the server). Two steps: the
@@ -2082,7 +2078,7 @@ IDs: on the place's id `<screen>.title` (e.g. `wizardTop.title`, `wizardHate.tit
 `<screen>.titlePalette`, `<screen>.titleQuery`, `<screen>.titleClear`, `<screen>.titleCancel`,
 `<screen>.titleBackdrop`, `<screen>.titleSuggestions` (the list), `<screen>.titleTyped` („so eintragen“),
 `<screen>.titleSuggestion` (a row), `<screen>.titleSuggestionCover`, `<screen>.titleSearching`, `<screen>.titleNone`
-Flow: `web/e2e/book-search.spec.ts` (function stubbed in the browser); function and data layer:
+Flow: `web/e2e/edit-optimistic.spec.ts` (function stubbed in the browser); function and data layer:
 `web/tests/books.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -2213,7 +2209,7 @@ asked). Either way the Friends prompt counts as settled (`trappist.pushPrompt.<i
 twice; Einstellungen still has the switch. Shown only while push is possible here and off (device state `off`) and
 the app has a VAPID key. On an iPhone in Safari outside the home-screen app (state `install`) the card is a quiet line with a bell
 instead, the existing "Auf dem iPhone geht das nur in der App vom Home-Bildschirm." (`wizardDone.pushInstall`, no
-button, no link, not settled). Blocked, unsupported, already on: nothing. Flow: `web/e2e/push.spec.ts` (the offer on
+button, no link, not settled). Blocked, unsupported, already on: nothing. Rules: `web/tests/push-prompt.test.ts` (the offer on
 the done screen).
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -2228,7 +2224,7 @@ The link is `target="_blank" rel="noopener noreferrer"` (never opened directly),
 - Data: a book picked from the search saves its ISBN (Open Library's `isbn`, a German 13-digit one first) and Klappentext (Apple's `description` as plain text, ≤ 2000 characters) with the title (`books.isbn`, `books.blurb`; `set_books` strips the ISBN to digits, keeps what she has when the list is saved again without them; `member_profile` and `export_my_data` carry both). Typed and older books have neither: the sheet shows what exists, the link searches. No backfill. Open Library's own descriptions and Google Books are not asked (the work record is another request per pick, Google would need a Datenschutz line for little gain).
 - The sheet lies outside the profile drawer: while it is open the drawer is not dismissible (`:dismissible="!bookOpen"`), and the layer's sheet is `pointer-events-auto` (the drawer's lock sets `none` on `body`).
 - Libellus has no book-detail sheet (its Book page is a route); this is the layer's `UiSheet` with Libellus' typography (eyebrow, body, large cover).
-- Tests: `tests/book-links.test.ts` (priority, URLs), `tests/books.test.ts` (ISBN/Klappentext from the sources), `supabase/tests/book_isbn_test.sql`, e2e `book-sheet.spec.ts`.
+- Tests: `tests/book-links.test.ts` (priority, URLs), `tests/books.test.ts` (ISBN/Klappentext from the sources), `supabase/tests/book_isbn_test.sql`, e2e `map.spec.ts` (a book on a member sheet opens the viewer).
 
 ### Profil bearbeiten  (web: `app/pages/profil/bearbeiten/index.vue`, `app/components/profile-edit/`)
 Purpose: edit a complete profile as one page of settings rows (Libellus' Profile → Account), a row opening one sheet
@@ -2328,9 +2324,8 @@ goodreads|reado|fable|bookie|instagram|tiktok>` (`profileEdit.languageChoice.<de
 list editor's), `profileEdit.sheet.screen`, `profileEdit.sheet.link` (`…Error`, `…Chip`), `profileEdit.weekend` /
 `.weekendsHost` / `.weekendsNone`, `profileEdit.redeemCode` / `.redeemError` / `.redeemSubmit` / `.redeemDone`; the
 photo, Über-mich and city forms keep the wizard's IDs (`wizardPhoto.*`, `wizardBio.*`, `wizardAbout.city*`).
-Flow: `web/e2e/edit-optimistic.spec.ts` (Beruf, a link with its chip, Über mich; slow and offline), `web/e2e/wizard.spec.ts`,
-`web/e2e/book-search.spec.ts`, `web/e2e/host.spec.ts` (the host's „Alle“, nothing to redeem), `web/e2e/orga-core.spec.ts`
-(a new genre in the sheet), `web/e2e/invite-weekends.spec.ts`
+Flow: `web/e2e/edit-optimistic.spec.ts` (the book search in every list, Über mich offline; the chip, slow writes and refused edits: `web/tests/profile-edit.test.ts`, `web/tests/save-queue.test.ts`), `web/e2e/wizard.spec.ts`;
+the host's „Alle“, nothing to redeem: `supabase/tests/host_weekends_test.sql`; a new genre in the sheet: `web/tests/options.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 Deviations from the prototype (`proto-c/screens/assistent`), on purpose:
@@ -2394,7 +2389,7 @@ IDs: `shell.back`, `shell.title` (the frame); `birthdays.screen` (`data-status`)
 `birthdays.nextMonth`, `birthdays.day` (`data-date`, `data-count`, `aria-current="date"` today),
 `birthdays.dayFace`, `birthdays.monthEmpty`, `birthdays.monthError`, `birthdays.privacy`, `birthdays.hostOnly`,
 `birthdays.error`, `birthdays.retry`, `orga.rowLink`, `orga.groupCount`
-Flow: `web/e2e/orga-content.spec.ts`
+Flow: none (the lists, today / this week / the month, and "Gratulieren"): `web/tests/admin.test.ts`, `web/tests/orga-connection-views.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Wochenenden  (web: `app/pages/orga/wochenenden/index.vue`, `neu.vue`, `[id].vue`, `components/orga/WeekendForm.vue`)
@@ -2444,7 +2439,7 @@ IDs: `shell.back`, `shell.title` (the frame; the weekend's bar title has no `she
 `weekend.attendeesEmpty`, `weekend.retire`,
 `weekend.retireConfirm` (+ `.cancel`, `.confirm`, `.error`), `weekend.restore`, `weekend.actionNote`,
 `weekend.actionError`, `weekend.unavailable`
-Flow: `web/e2e/orga-content.spec.ts`; the shortcut in `web/e2e/invite-weekends.spec.ts`
+Flow: `web/e2e/orga-content.spec.ts` (create, retire with the question); the refusals, edit, restore, delete and the Volume: `web/tests/admin.test.ts`, `supabase/tests/weekends_test.sql`, `supabase/tests/admin_delete_weekend_test.sql`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Einladungen  (web: `app/pages/orga/einladungen/index.vue`, `neu.vue`, `[id].vue`, `components/orga/Qr.vue`)
@@ -2512,7 +2507,7 @@ maxUsesDown|maxUsesUp|expires|weekend|submit`, `inviteNew.labelError|codeError|m
 `invite.redeemedRow` (`data-member-id`), `inviteNew.weekendHint`, `invite.revoke`, `invite.revokeConfirm` (+ `.cancel`,
 `.confirm`, `.error`)
 Flow: `web/e2e/orga-content.spec.ts` (the QR's path is compared with `uqr`'s encoding of the link);
-`web/e2e/invite-weekends.spec.ts` (Neuer Code with a weekend from its page, and without one)
+`web/tests/admin.test.ts` (Neuer Code with a weekend from its page, and without one)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Gastgeberin label  (web: `components/member/MemberHostBadge.vue`)
@@ -2521,7 +2516,7 @@ head, the inbox's conversation and request tiles, the map marker's label ("Nina 
 A small pill "Gastgeberin" (`accentSoft` ground, `accentInk` text, the `eyebrow` mono, uppercase), from `isHost`. Only she
 congratulates and writes to members without a connection; her messages come from her own name and photo.
 IDs: `member.hostBadge`
-Flow: `web/e2e/orga-content.spec.ts`
+Flow: none (the host's badge and a conversation she began): `web/tests/admin.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 Deviations from the prototype (`fabkho/proto-orga`), on purpose:
