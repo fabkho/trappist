@@ -6,7 +6,10 @@ import { chat } from '~/copy/chat'
 // belongs to, as iMessage and WhatsApp float theirs — not a sheet. Six emoji,
 // hers lit; a tap picks one (the same again takes it back) and closes the bar.
 // A text message also offers „Kopieren“ here, since the long press that opens
-// the bar is the press that used to select the text.
+// the bar is the press that used to select the text. A message of the chat that
+// may be answered also offers „Antworten“ (Bookretreats' r10; the swipe right on
+// the bubble is the fast way, this is the one without a gesture and the one a
+// screen reader and a keyboard reach).
 //
 // A toolbar for assistive tech: opened by a button (VoiceOver, a keyboard) it
 // takes the focus (on hers, or the first), the arrow keys move along it, Escape closes it and the focus
@@ -14,10 +17,17 @@ import { chat } from '~/copy/chat'
 // `standard`, leaves over `exit` (the Transition is the message's); with
 // Reduce Motion it is simply there.
 const props = withDefaults(
-  defineProps<{ current: ReactionEmoji | null; copyable?: boolean; focusOnOpen?: boolean; testid?: string }>(),
-  { copyable: false, focusOnOpen: false, testid: 'chat' },
+  defineProps<{
+    current: ReactionEmoji | null
+    copyable?: boolean
+    /** May this message be answered (a stored message of the chat); the Feed passes nothing. */
+    replyable?: boolean
+    focusOnOpen?: boolean
+    testid?: string
+  }>(),
+  { copyable: false, replyable: false, focusOnOpen: false, testid: 'chat' },
 )
-const emit = defineEmits<{ pick: [emoji: ReactionEmoji]; copy: []; close: [] }>()
+const emit = defineEmits<{ pick: [emoji: ReactionEmoji]; copy: []; reply: []; close: [] }>()
 
 const bar = ref<HTMLElement | null>(null)
 const buttons = () => [...(bar.value?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
@@ -74,8 +84,20 @@ const names = chat.reactions.names
     >
       <span aria-hidden="true">{{ emoji }}</span>
     </button>
-    <template v-if="copyable">
+    <template v-if="replyable || copyable">
       <span class="mx-xxs h-md w-(--stroke-hairline) bg-hairline-strong" aria-hidden="true" />
+      <button
+        v-if="replyable"
+        type="button"
+        class="emoji flex size-(--size-button-md) items-center justify-center rounded-pill text-ink-muted"
+        :aria-label="chat.reply.bar"
+        :data-testid="`${testid}.reactionReply`"
+        @click="emit('reply')"
+      >
+        <UiIcon name="reply" :size="18" />
+      </button>
+    </template>
+    <template v-if="copyable">
       <button
         type="button"
         class="emoji flex size-(--size-button-md) items-center justify-center rounded-pill text-ink-muted"

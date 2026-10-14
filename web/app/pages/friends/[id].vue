@@ -3,6 +3,7 @@ import { chat } from '~/copy/chat'
 import { andSentence, reasonSentence, sentenceParts, matching as matchingCopy } from '~/copy/matching'
 import { member as memberCopy } from '~/copy/member'
 import { safety as safetyCopy } from '~/copy/safety'
+import { quoteName, quotePreview } from '~/components/chat/reply'
 import { timeline, type TimelineRow } from '~/components/chat/timeline'
 import type { ReactionEmoji } from '~/data/chat'
 import type { PreparedVoice } from '~/data/chatVoice'
@@ -10,7 +11,8 @@ import type { GifItem } from '~/data/klipy'
 import { coverFrom, reasonBook, type Reason } from '~/data/matching'
 import type { MemberProfile } from '~/data/members'
 import { useVoicePlayer } from '~/composables/useVoicePlayer'
-import { useChatStore, type ChatItem } from '~/stores/chat'
+import { prefersReducedMotion } from '#ui/utils/motion'
+import { useChatStore, type ChatItem, type ItemQuote } from '~/stores/chat'
 import { useProfileStore } from '~/stores/profile'
 import { useSafetyStore } from '~/stores/safety'
 
@@ -309,7 +311,7 @@ onBeforeUnmount(() => dockWatcher?.disconnect())
 // ------------------------------------------------------------- keyboard
 
 const { shown: keyboardShown } = useKeyboardViewport(() => true, { pin: true })
-const composer = useTemplateRef<{ blur: () => void }>('composer')
+const composer = useTemplateRef<{ focus: () => void; blur: () => void }>('composer')
 
 // Her dragging or wheeling the thread closes the keyboard, as in iMessage: the thread gets the room
 // back and the newest message stays where it is. Only a finger or a wheel does it — the thread moving
@@ -434,6 +436,62 @@ watch(
   },
 )
 
+// ------------------------------------------------------------- answering
+
+/**
+ * Answering one message (owner's round r10, as in WhatsApp). The store holds the
+ * message she answers (the composer's quote bar and the next send take it); here
+ * is what needs the screen: the ✕ puts the focus back in the field, and a tap on
+ * a quote finds the original in the thread — paging it in when it is older than
+ * what she has loaded — and lights it up for a moment (docs/MOTION.md, "Quote").
+ */
+const replyingTo = computed<ItemQuote | null>(() => {
+  const item = store.replyingTo
+  if (!item) return null
+  return {
+    id: item.id,
+    mine: item.mine,
+    name: quoteName(item.mine, store.info?.name ?? ''),
+    preview: quotePreview(item),
+  }
+})
+
+/** The swipe on a bubble, or the bar's „Antworten“: she answers that message. */
+function startReply(key: string) {
+  const item = store.items.find((one) => one.key === key)
+  if (!item || !store.startReply(item)) return
+  // She is about to write: the field takes the keyboard, as in WhatsApp.
+  void nextTick(() => composer.value?.focus())
+}
+
+/** The bubble of a message, once it is in the thread (`data-id` is the message's own id). */
+function messageElement(id: string): HTMLElement | null {
+  return scroller.value?.querySelector<HTMLElement>(`[data-testid="chat.message"][data-id="${id}"]`) ?? null
+}
+
+const HIGHLIGHT_MS = 1_400
+/** The message a quote just jumped to: it wears the accent ring for a moment. */
+const highlightId = ref<string | null>(null)
+let highlightTimer: ReturnType<typeof setTimeout> | undefined
+
+/** A tap on the quote inside a bubble: find the message it names and light it up. */
+async function openQuote(id: string) {
+  let element = messageElement(id)
+  // An old answer may quote a message that is further back than the page she has.
+  for (let page = 0; !element && store.thread?.hasMore && page < 5; page++) {
+    if (!(await older())) break
+    element = messageElement(id)
+  }
+  if (!element) return
+  element.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+  clearTimeout(highlightTimer)
+  highlightId.value = null
+  // The class comes off first, so a second tap on the same quote plays the ring again.
+  await nextTick()
+  highlightId.value = id
+  highlightTimer = setTimeout(() => (highlightId.value = null), HIGHLIGHT_MS)
+}
+
 // ------------------------------------------------------------- reactions
 
 // One reaction bar at a time (ChatMessage draws it over its bubble): opened by
@@ -461,6 +519,7 @@ async function react(messageId: string, emoji: ReactionEmoji) {
   if (!(await store.react(messageId, emoji))) mediaError.value = chat.reactions.failed
 }
 watch(id, closeReactions)
+onBeforeUnmount(() => clearTimeout(highlightTimer))
 function onReactionKey(event: KeyboardEvent) {
   if (event.key === 'Escape') closeReactions()
 }
@@ -589,6 +648,8 @@ const profileLabel = computed(() =>
           <li v-else class="msg" :class="{ follows: follows(index), reacting: reactingKey === row.key }">
             <ChatMessage
               :item="itemOf(row)!"
+              :quote="itemOf(row)!.quote"
+              :highlight="!!itemOf(row)!.id && highlightId === itemOf(row)!.id"
               :read="row.key === store.readKey"
               :fresh="store.fresh.has(row.key)"
               :signed="!follows(index)"
@@ -601,6 +662,8 @@ const profileLabel = computed(() =>
               @react-open="openReactions"
               @react-close="closeReactions"
               @react="react"
+              @reply="startReply"
+              @quote-tap="openQuote"
             />
           </li>
         </template>
@@ -678,12 +741,14 @@ const profileLabel = computed(() =>
           ref="composer"
           v-model="draft"
           :gifs="store.gifsConfigured"
+          :quote="replyingTo"
           @send="send"
           @share-phone="phoneOpen = true"
           @photo="sendPhoto"
           @gif="openGifs"
           @voice="sendVoice"
           @voice-error="mediaError = $event"
+          @cancel-quote="store.cancelReply()"
         />
       </div>
     </div>
