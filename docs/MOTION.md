@@ -148,8 +148,12 @@ the map read its durations that way until step 3 (`web/tests/motion.test.ts`, `u
   on, `lg` away, fading in over `standard`; the step left goes the other way over `exit`. The
   current progress dot stretches into its bar over `standard`, without overshoot.
 - **Search palette.** The book search's palette (Libellus' search palette, without its morph out of
-  the tab bar) rises `lg` and fades in over `sheet` with its veil, leaves over `sheetExit`, rides on
-  the keyboard over `keyboard` and follows a drag down 1:1.
+  the tab bar; `UiSearchPalette`) rises `lg` and fades in over `sheet` with its veil, leaves over `sheetExit`,
+  rides on the keyboard over `keyboard` and follows a drag down 1:1. As in Libellus, the query takes the
+  focus first, with the palette fully shown, and the opening plays after (Web Animations): a field that takes
+  the iOS keyboard inside a transparent layer leaves that layer's list dead under the finger (r10). A close
+  mid-opening plays back from where the opening was, and the other way round. Reduce Motion: a cross-fade
+  over `standard`.
 - **A book onto the shelf.** On Mein Profil a „+“ on her shelf opens the book search right there; the
   book she picks takes its place on the shelf at once. The suggestion's cover flies from its row in the
   leaving palette into that place over `sheet` on the `sheet` curve (a copy of it, above the palette and

@@ -2002,7 +2002,7 @@ button), `wizardTop.add` („Buch hinzufügen“), `wizardTop.full`, `wizardTop.
 `wizardTop.error`; `wizardHate.*` and `wizardMore.sub.*` alike
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Buchsuche  (web: `app/components/wizard/BookSearchPalette.vue` from `BookRowsInput.vue`, `app/data/bookSearch.ts`, `stores/wizard.ts`; server: `supabase/functions/books/`)
+### Buchsuche  (web: `app/components/wizard/BookSearchPalette.vue` on the UI layer's `UiSearchPalette`, from `BookRowsInput.vue`, `app/data/bookSearch.ts`, `stores/wizard.ts`; server: `supabase/functions/books/`)
 Purpose: in every book list (Lieblingsbücher, Hat mir nicht gefallen, SuB-Leichen; wizard, Profil bearbeiten, and the "+" on Mein Profil's
 shelf) a place is filled by
 searching, so she need not remember the author. A pick fills title, author and cover; free text stays possible.
@@ -2033,8 +2033,19 @@ Keyboard (r10): the palette stands on the same keyboard reading as the sheets (`
 `useKeyboardViewport`); where iOS pans the visual viewport to the query, the pan is counted, so its bottom stays `sm`
 above the keyboard's edge and its top on the screen (it had floated by the pan, ~155 pt, its far rows out of reach).
 The list is the one thing that scrolls (`overflow-y: auto`, `overscroll-behavior: contain`, `touch-action: pan-y`;
-WebKit starts the touch-action anew at a scroller, so the card's `none` does not reach it). Flow:
+the card's `touch-action: none` sits only on its parts outside the answers). Flow:
 `web/e2e/palette-keyboard.spec.ts`; the iOS numbers step by step: `web/tests/ui-keyboard.test.ts`.
+The list under a finger on iOS (r10, after 1.16.1): the query takes the keyboard while the palette is fully shown, and
+only then does the palette rise and fade in (`UiSearchPalette`, as Libellus' search). It used to fade in from
+`opacity: 0` (a Vue `<Transition>`, whose `enter-from` was on before the focus came): a field that takes the iOS
+keyboard inside a layer that is transparent at that moment leaves that layer's scrolling list dead under the finger,
+and the pan goes to the document — the page and a sheet behind the palette were dragged and snapped back (`pin`).
+Measured in the iOS Simulator with real touches (an XCUITest driving a WKWebView, both on Mein Profil and in Profil
+bearbeiten's Lieblingsbücher sheet): fading in from 0 for two frames is enough to break it, a fade after the keyboard
+is up or a rise without the fade is not; neither `touch-action`, the reversed column, `overscroll-behavior`, the
+lift, the clip, the veil, `inert`, the page's scroll lock nor any touch listener changes it. Android never had it.
+Flow: `web/e2e/palette-scroll.spec.ts` (the focus with nothing transparent; a finger on the list taken by no
+listener, the list scrolling while the sheet and the page stand still).
 Search: from two characters (trimmed), after 220 ms without typing (Libellus' `SEARCH_DEBOUNCE_MS`); a newer query
 aborts the one under way; an answer is remembered for the session (and ten minutes on the server). Two steps: the
 function streams (`{q, stream: true}` → `text/event-stream`) Apple's rows as soon as Apple has answered (about 0.5 s;
@@ -2058,9 +2069,9 @@ the book, the palette closes, the step's error cleared · „… so eintragen“
 title as typed (no author, no cover), closed · Arrow Up/Down move through the rows (up goes away from the field), Return takes
 the chosen one · "Abbrechen", a tap on the page behind, a swipe down on the palette, Escape or the system Back → closed,
 nothing changed.
-Motion (docs/MOTION.md, Sheet): the palette rises `lg` and fades in over `sheet` with the veil; both leave over
-`sheetExit`; it rides up and down with the keyboard on the keyboard's curve and follows a drag 1:1. Reduce Motion:
-at once. Every row keeps its height when the palette is short (keyboard up): the list scrolls, a long title never
+Motion (docs/MOTION.md, Search palette): the palette rises `lg` and fades in over `sheet` with the veil (after the
+query has the focus); both leave over `sheetExit`, a close mid-opening plays back from where it was; it rides up and
+down with the keyboard on the keyboard's curve and follows a drag 1:1. Reduce Motion: a cross-fade over `standard`. Every row keeps its height when the palette is short (keyboard up): the list scrolls, a long title never
 spills over the next row.
 Saving: title (≤ 120) and author (≤ 80) as they stand, `setBooks`/`saveMore`. A picked suggestion hands its cover to
 the data layer (`BookRow.coverSource` → `BookInput.coverSource`, = `BookSuggestion.cover`; typed text or a ✕ lets it
