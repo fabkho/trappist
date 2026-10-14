@@ -1080,12 +1080,31 @@ Tab: `tabs.feed` (icon `feed`); the dot `tabs.feedDot` only for a pinned post no
 Feed shows it, or when she pins it); read again on every tab change and after a live resync; label „Feed, neue Ankündigung“. Five tabs (admins):
 `tabCompact` 62 each.
 Realtime: `feed.new` (post, author, visibility) to each member who may read the post; the page also reads again when the app comes back.
-Not here yet: books (F3), polls (F4).
+Poll (F4, kind `poll`; `components/feed/FeedPoll.vue`, store `vote`, `votersFor`, `confirmEndPoll`, composer `poll`; `data/feedPoll.ts`):
+- In the card and on the post's page (`feed.poll`, `data-poll-state` open | voted | closed): the mono eyebrow „Umfrage · eine Antwort“ / „· mehrere Antworten“ / „· beendet“, the question
+  in the serif (`feed.pollQuestion`; in the list it opens the post), the answers as hairline rows (`feed.pollOption`: a ring for one answer, a square for several; a book answer with its
+  cover, title and author). Before her vote and while the poll is open: tick, then „Abstimmen“ (`feed.pollVote`, disabled with no tick, „Wird gezählt …“ while sending), the hint
+  „Das Ergebnis siehst du, sobald du abgestimmt hast. Deine Stimme ist endgültig.“ and „endet Fr, 18:00“ (`feed.pollMeta`); **no count, no bar, not even the number of voters**.
+- Result (`data-results`: she voted, she wrote the poll, or it is closed): behind each row a bar (`feed.pollBar`, width = share of the voters, hers in the accent wash) with the percent
+  (`feed.pollPercent`, a multi-select poll adds up to more than 100) and a check on her choice (`feed.pollMine`); „14 Stimmen · endet Fr, 18:00“ / „… · beendet“. Closed: the
+  answers in front stay ink, the others quiet. The creator who has not voted sees the result and can still vote.
+- The creator's total is a button (`feed.pollVoters`) → `UiSheet` „Wer hat was gewählt?“ (`feed.votersSheet`, „Fertig“): each answer with its count and the faces (`feed.voter`), „Nur du siehst das.
+  Alle anderen sehen nur die Zahlen.“, the lock note and „Umfrage beenden“ (`feed.votersEnd`) → `UiConfirm` `feed.endConfirm` „Umfrage beenden?“ (also in the post's menu `feed.endPoll`).
+- Composer (`feed.kind.poll`, `feed.composerPoll`): the question (300, `feed.pollQuestionInput`), 2–6 answers (`feed.pollDraftInput`; a book icon `feed.pollDraftFindBook` opens the book search as a
+  palette over the sheet, a pick becomes a book answer with its cover (`feed.pollDraftBook`, ✕ takes it back); `feed.pollDraftRemove` over two answers; „Antwort hinzufügen“ `feed.pollAddOption`), the switch
+  „Mehrere Antworten möglich“ (`feed.pollMulti`), „Mit Ende“ (`feed.pollEnds`: day `feed.pollEndDay`, time `feed.pollEndTime`, tomorrow 18:00 to start), the note about the final vote, then „Wer sieht das?“. „Teilen“ waits for a question,
+  two different answers and a valid end; duplicates and a wrong end say so (`feed.pollProblem`). Changing a poll (menu „Bearbeiten“, not once closed): the question (not once a vote exists) and the end
+  (once a vote exists only earlier); the answers are shown, not editable; „bearbeitet“ follows a changed question.
+- A pinned poll is drawn as an ordinary poll card first in the list (no lit headline card).
+- When the end time comes while the card is on screen the post is read again (closed state and result arrive). Refusals (German, `translateFeedError`): „Diese Umfrage ist beendet.“ · „Du hast schon abgestimmt. Eine Stimme
+  lässt sich nicht mehr ändern.“ · „Wähle mindestens eine Antwort aus.“ · „Bei dieser Umfrage zählt nur eine Antwort.“ · „Seit der ersten Stimme lässt sich die Umfrage nicht mehr ändern, nur früher beenden.“ ·
+  „Eine Umfrage hat zwei bis sechs verschiedene Antworten.“ · „Schreib eine Frage mit höchstens 300 Zeichen.“ · „Wähle ein Ende in der Zukunft: frühestens in 5 Minuten, spätestens 30 Tage nach dem Beitrag.“
+Not here yet: books (F3).
 Push and Einstellungen (F2): see „Push-Benachrichtigungen“ and „Einstellungen“.
 Flow: one step of `chat-media.spec.ts` (F3: Ida shares a photo with EXIF for her friends, Berit sees it in her Feed, opens it whole, the stored object has no metadata); otherwise none (the e2e diet removed `feed.spec.ts`, docs/plans/ci-cost.md §2 and §10): friends-only reaches her friend and not Clara,
 edit „bearbeitet“, reaction, Berit's comment and Anna's answer under it, the Orga pins, the dot, the pinned card, Clara reports it —
 `supabase/tests/feed_test.sql`, `supabase/tests/feed_comments_test.sql`, `supabase/tests/feed_push_test.sql`,
-`supabase/tests/feed_media_test.sql`, `supabase/tests/feed_comment_gifs_test.sql`, `web/tests/feed.test.ts`, `web/tests/feed-store.test.ts`, `web/tests/feed-pure.test.ts`,
+`supabase/tests/feed_media_test.sql`, `supabase/tests/feed_comment_gifs_test.sql`, `web/tests/feed.test.ts`, `web/tests/feed-store.test.ts`, `web/tests/feed-pure.test.ts`, `supabase/tests/feed_polls_test.sql` (F4: shapes, the result gate, final vote, voters for the creator only, lock, end, cron + push once, comments, block, report, export), `web/tests/feed-polls.test.ts`, `web/tests/feed-poll-pure.test.ts`,
 `web/tests/feed-photos.test.ts`, `web/tests/feed-image-grid.test.ts`, `web/tests/ui-flip.test.ts`.
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -1570,7 +1589,7 @@ Feed (F2; the tap opens the post, `/feed/<post id>`; the database writes the eve
 | feed_reaction | the post's author; at most one per post and hour | **off** | "Neue Reaktion" | "<Vorname> hat auf deinen Beitrag reagiert." | `react:<post>` |
 | feed_pinned | every member who may read the post (not the one who pinned) | on | "Neue Ankündigung" | "<Vorname> hat etwas angepinnt." | `pinned` |
 | feed_friend_post | the author's friends, for a friends-only and an all post | **off** | "Neuer Beitrag" | "<Vorname> hat etwas gepostet." | `friend-post` |
-| feed_poll_ended | the poll's author and the voters (F4) | on | "Umfrage beendet" | (F4) | `poll:<post>` |
+| feed_poll_ended | everybody who voted; and the poll's author when it ended by its end time (not when she ended it herself) | on | "Umfrage beendet" | "Die Umfrage von <Vorname> ist beendet. Das Ergebnis steht fest."; the author herself: "Deine Umfrage ist beendet. Das Ergebnis steht fest." | `poll:<post>` |
 Orga (admins only; no actor; the tap opens the Protokoll, `/orga/protokoll`; `orga_mail` switch, **on**; at most one push per kind and hour, whoever asks first; docs/plans/mail-fallback.md):
 | Kind | When | Title | Body | Tag (replaces) |
 |---|---|---|---|---|

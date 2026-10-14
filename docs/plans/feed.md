@@ -420,3 +420,31 @@ and come in their own. Decisions made while building:
   p_media_height)`; the bar's „GIF“ chip opens the chat's picker; a comment keeps one of words and GIF when edited. Not stored in our storage.
 - **e2e**: no `feed.spec.ts` any more (the diet): the photo post is one more step of `chat-media.spec.ts` (the same pipeline, the EXIF check on the
   stored object); the rules are `feed_media_test.sql` and `feed_comment_gifs_test.sql`, the layer `feed-photos.test.ts`, the grid `feed-image-grid.test.ts`.
+
+## Wave F4 as built (2026-10-14): polls
+
+Polls as the plan and the owner's answers define them (result only after the vote or once closed, only the creator sees who voted what, final vote, lock
+after the first vote, 2–6 answers of words or books, single or multi select, optional end, commentable). Decisions made while building:
+
+- **Closing: the clock decides, the job only tells.** A poll is closed from `ends_at` on: `feed_poll`, `vote` and `edit_poll` ask `ends_at <= now()`, so nobody ever
+  reads or votes on a poll the job has not reached. The pg_cron job `feed-polls-close` (every 5 minutes, plain SQL: no Edge Function, pg_net or Vault) sets `closed_at
+  = ends_at` and enqueues „Umfrage beendet“ once (`ended_pushed_at`). Close-on-read alone could not push (nobody is there at that moment), a cron alone would show a stale
+  poll for up to five minutes; both together cost one function. `end_poll` (the creator, now) pushes at once.
+- **Push**: to everybody who voted, and to the creator only when the poll ended by its end time (she knows when she ended it herself). The actor is the creator, so
+  `push_wanted` lets this one kind reach its own actor, and `push_delivery` says `own`; the copy needs no genitive: „Die Umfrage von Eva ist beendet. Das Ergebnis steht fest.“ /
+  „Deine Umfrage ist beendet. Das Ergebnis steht fest.“
+- **The creator sees the result always** (the plan's rule) and may vote herself; the voter list is hers only. „Stimmen“ in the total is the number of **voters** (a
+  multi-select poll's percentages are shares of the voters and add up to more than 100).
+- **Locked, in the database.** Triggers on `feed_polls` and `feed_poll_options` refuse a change of question, single/multi or any option once a vote exists (a cascade is
+  not a change: the trigger lets a post's, poll's or account's deletion through by trigger depth); the end may then only come earlier (a first end where there was none
+  counts as earlier). `edit_poll(post, question, ends_at)` is the one writer; the UI changes the question and the end only: the answers are not editable even before the first vote
+  (delete and ask again), the plan's „edit_poll“ names question and end, not options.
+- **Book answers**: the book search's palette over the composer sheet; our server keeps the picked cover first (`books` function, as a profile list does, 6 s at most) and
+  the path goes into the option (`^books/<hash>.ext`); a cover that could not be kept leaves the book with the cloth. A title typed in the search is a book with only a title.
+- **Votes of blocked or banned members** are not counted for the one who blocked (the Feed's rule everywhere); a third member counts both.
+- **Reports**: a reported poll's excerpt, and the text the Orga reads, is the question and the answers (`feed_poll_text`); the export lists her polls (answers and how many
+  chose each, never who) and her votes.
+- **A pinned poll** is drawn as an ordinary poll card first in the list: the lit announcement card has a headline, a poll has an interaction.
+- **e2e**: none added. The rules are `feed_polls_test.sql` (102 cases), the calls and the store `web/tests/feed-polls.test.ts`, the helpers `feed-poll-pure.test.ts`.
+- **Shared local stack**: another branch's `profile_second_location` migration (kept local on main, #259) redefines `export_my_data` on the shared database; the poll export
+  is verified against this migration's own definition. Whichever of the two merges later rebuilds `export_my_data` from the other.
