@@ -43,6 +43,43 @@ code that can see Resend's refusal, and only the hook gives us that.
    versuch es noch einmal.“ (`translateAuthError`; a test keeps the 502's wording from tripping its rate-limit or code
    sentences); a dedicated sentence would touch the sign-in flow and is left out.
 
+
+**What the log line says about Resend's quota** (added 2026-10-15 on the owner's request: he wants to see where Resend's
+cap stands, not open the dashboard). One line per invocation, and it now carries Resend's own numbers:
+
+```
+send-auth-email: sent via resend [resend=sent daily=37 monthly=412]
+send-auth-email: sent via brevo [resend=daily_quota_exceeded daily=100 monthly=412 brevo=sent]
+send-auth-email: sent via resend [resend=sent daily=none monthly=412]
+```
+
+The numbers are read from the **answer of the send itself**, and a refusal carries the same headers: Resend's "Usage
+Limits" (resend.com/docs/api-reference/rate-limit, "Email Quotas → Response Headers") documents
+`x-resend-daily-quota` as "Your used daily email sending quota. Only sent to free plan users." and
+`x-resend-monthly-quota` as "Your used monthly email sending quota". Both are the **used** count; the docs name no
+limit in them. So the line prints what the answer said and nothing invented: `37` is 37 mails used today, and if a
+header ever spelled out a pair (`37/100`) the line would print that pair (the parser is in `delivery.ts`:
+`quotaCount`, `resendQuota`, `quotaWords`). A header that is missing, empty or not a number is no number — never a 0,
+never `undefined`.
+
+**`daily=none` means: this answer carried no daily number.** Resend sends that header to free-plan teams only, so its
+absence says the team has an active sending subscription and **no daily cap** ("Paid sending plans have no daily
+quota, only the monthly limit", the same page). The monthly number is then the only wall. On the free plan the two
+walls are the documented 100 a day and 3,000 a month ("What are Resend account quotas and limits?",
+resend.com/docs/knowledge-base/account-quotas-and-limits), which the owner reads against the number in the line. The
+daily header's presence is also what makes the numbers readable without guessing a plan: paid teams never carry one.
+
+**Why the limits themselves are not in the line:** `GET /usage` (`{ daily: { used, limit, sent, received, resets_at },
+monthly: { … } }`, resend.com/docs/api-reference/usage/retrieve-usage) would name them, but it needs a **full access**
+key ("Call `GET /usage` with a full access API key", resend.com/changelog/account-usage-api; a sending key is answered
+with `401 restricted_api_key`), the function's key is a sending one by design (§5), and a second request on the
+sign-in path for a log line is not worth its latency or its failure mode. The numbers therefore cost nothing: they
+ride on the send the function was making anyway.
+
+Privacy is unchanged (§3, §9): the two account numbers are all that is added — never the address, the code, the mail
+body or a provider's raw error body (`daily_quota_exceeded`, the error *name* the code already logged and already
+reports to the Orga, stays the only thing taken from a refusal's body). The quota is not handed to the Orga either:
+`mail_trouble_report` still carries provider, status and word per attempt.
 Each provider gets **2 s** (`PROVIDER_TIMEOUT_MS`), so a hung Resend still leaves Brevo its turn inside the 5 s.
 
 ## 4. "Resend's day is over"
@@ -83,7 +120,9 @@ calls it. If the hook was enabled by `config push`, `deploy/supabase/config.toml
 **Local development.** The local stack keeps sending to Mailpit (`supabase/config.toml` sets no hook; it only declares
 `[functions.send-auth-email] verify_jwt = false`). To run the function: `node supabase/functions/send-auth-email/local.mjs
 --resend daily --brevo ok` starts stubs of both providers, the function under Deno on port 3107 with fake secrets, posts one
-signed event and prints answers (README, "Sign-in mail through the hook, locally"). `web/tests/send-auth-email.test.ts`
+signed event and prints the function's own log line and the answer (README, "Sign-in mail through the hook, locally").
+`--resend paid` answers like a team with a sending subscription (no daily number: the line reads `daily=none`).
+`web/tests/send-auth-email.test.ts`
 (pure decisions, stub `fetch`) runs in `pnpm test`; `send-auth-email-function.test.ts` runs the real function the same way
 and is skipped without Deno. No real provider is ever called.
 
@@ -104,8 +143,11 @@ and is skipped without Deno. No real provider is ever called.
    `https://mtgmjgogkmjhsdzsuegl.supabase.co/functions/v1/send-auth-email`, the same secret, on. Or: set `enabled = true` in
    `deploy/supabase/config.toml` and `SEND_EMAIL_HOOK_SECRET=… supabase config push --workdir deploy --project-ref …`.
 6. Sign in once with a real address: the mail arrives and the function's log (Dashboard → Edge Functions → `send-auth-email`
-   → Logs) says `sent via resend`. To see the fallback for real, wait for a day Resend refuses (the log says
-   `sent via brevo [resend=daily_quota_exceeded …]`).
+   → Logs) says `sent via resend [resend=sent daily=37 monthly=412]` — the line §3 describes, with Resend's own numbers
+   for the day and the month, so the owner sees where the cap stands without the dashboard. To see the fallback for real,
+   wait for a day Resend refuses (the log says `sent via brevo [resend=daily_quota_exceeded daily=100 monthly=412
+   brevo=sent]`). Both lines appear with the first mail sent after the function is deployed (§8 step 4): the release
+   after this change, or a hand-run `supabase functions deploy send-auth-email --use-api`.
 
 ## 9. Telling the Orga
 
@@ -139,8 +181,9 @@ status), `web/tests/send-auth-email*.test.ts` (when the function reports and wha
 ## 10. Not done, on purpose
 
 No queue, no retries with backoff (Supabase's budget is 5 s; a retry would only delay the fallback), no third provider, no
-per-member quota, no counting of today's sends (Resend tells us when it is over, which is cheaper than being right about the
-count), no dedicated app sentence for a failed send, no mail for the other action types, no e-mail to the Orga about
+per-member quota, and no counting of the day's sends on our side (Resend's own count now comes back in the log line, and
+Resend tells us when the day is over: reading it is cheaper than being right about it), no dedicated app sentence for a
+failed send, no mail for the other action types, no e-mail to the Orga about
 e-mail trouble (a push and a Protokoll line; mail is what is broken), no push when a day merely *ends* near the cap. The hourly `email_sent` limit
 (`[auth.rate_limit]`, 100) is untouched; Supabase documents it for SMTP, so whether Auth still counts it with the hook on is
 **not verified** (it is a limit, not a failure mode). Resend's quota counts *received* mails too (§1); Email Routing is

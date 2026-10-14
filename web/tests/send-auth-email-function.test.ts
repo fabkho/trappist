@@ -24,7 +24,8 @@ async function run(modes: { resend: string; brevo: string }, send: (url: string)
     const answer = await send(served.url)
     // The Orga is told after the answer; give it a moment (or the quiet that means it is not).
     await until(() => stubs.received.some((r: { provider: string }) => r.provider === 'orga-report'), modes.resend === 'ok' ? 400 : 3000)
-    return { answer, received: stubs.received }
+    // `logs` is the function's own stdout: the one line per invocation, and the Orga line after it.
+    return { answer, received: stubs.received, logs: served.logs }
   } finally {
     served.stop()
     stubs.stop()
@@ -33,7 +34,7 @@ async function run(modes: { resend: string; brevo: string }, send: (url: string)
 
 describe.skipIf(!hasDeno)('the function, against stubs of Resend and Brevo', () => {
   it('Resend’s daily cap: the mail goes to Brevo, with the code in it, and Supabase gets an empty 200', async () => {
-    const { answer, received } = await run({ resend: 'daily', brevo: 'ok' }, (url) => post(url, signedEvent()))
+    const { answer, received, logs } = await run({ resend: 'daily', brevo: 'ok' }, (url) => post(url, signedEvent()))
     expect(answer).toEqual({ status: 200, body: '{}' })
     expect(received.map((r: { provider: string }) => r.provider)).toEqual(['resend', 'brevo', 'orga-report'])
     expect(received[2].headers.authorization).toBe('Bearer fake-local-service-role-key')
@@ -49,14 +50,26 @@ describe.skipIf(!hasDeno)('the function, against stubs of Resend and Brevo', () 
     expect(received[1].body).toMatchObject({ to: [{ email: 'nina@example.test' }], subject: 'Dein Anmelde-Code für Bookretreats' })
     expect(received[1].body.htmlContent).toContain('482913')
     expect(received[1].body.htmlContent).not.toContain('{{')
+    // The one line the function logs, with Resend's own quota that the refusal carried. Nothing about the member.
+    await until(() => logs.join('').includes('send-auth-email: sent via brevo'), 1000)
+    expect(logs.join('')).toContain('send-auth-email: sent via brevo [resend=daily_quota_exceeded daily=100 monthly=412 brevo=sent]')
   })
 
   it('a working Resend is the only provider asked', async () => {
-    const { answer, received } = await run({ resend: 'ok', brevo: 'ok' }, (url) => post(url, signedEvent()))
+    const { answer, received, logs } = await run({ resend: 'ok', brevo: 'ok' }, (url) => post(url, signedEvent()))
     expect(answer.status).toBe(200)
     expect(received.map((r: { provider: string }) => r.provider)).toEqual(['resend'])
     // …and nobody is told: that is the normal day.
     expect(received[0].headers.authorization).toBe('Bearer re_fake_local_key')
+    // The line the owner reads: where Resend's free plan stands today and this month.
+    await until(() => logs.join('').includes('send-auth-email: sent via resend'), 1000)
+    expect(logs.join('')).toContain('send-auth-email: sent via resend [resend=sent daily=37 monthly=412]')
+  })
+
+  it('a paying team’s answer: no daily number, so the line says none and the monthly one stands alone', async () => {
+    const { logs } = await run({ resend: 'paid', brevo: 'ok' }, (url) => post(url, signedEvent()))
+    await until(() => logs.join('').includes('send-auth-email: sent via resend'), 1000)
+    expect(logs.join('')).toContain('send-auth-email: sent via resend [resend=sent daily=none monthly=412]')
   })
 
   it('both refusing: a 502 with Supabase’s error body, and the Orga is told it failed', async () => {

@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest'
 import {
   answerFor,
   answerUnsupported,
+  attemptsWords,
+  attemptWords,
   brevoRequest,
   deliver,
+  DAILY_QUOTA_HEADER,
   isResendDailyCap,
   mailFor,
+  MONTHLY_QUOTA_HEADER,
   PROVIDER_ORDER,
+  quotaWords,
+  resendQuota,
   reportRequest,
   reportTrouble,
   troubleFor,
@@ -26,7 +32,7 @@ import { translateAuthError } from '../app/data/auth'
 const MAIL: Mail = { to: 'nina@example.test', subject: 'Dein Anmelde-Code für Bookretreats', html: '<p>482913</p>' }
 const KEYS = { resend: 're_fake_key', brevo: 'xkeysib-fake-key' }
 
-type Reply = { status: number; body?: unknown } | Error
+type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | Error
 /** A fetch that answers per host in turn and remembers what it was asked. */
 function stub(replies: { resend?: Reply[]; brevo?: Reply[] }) {
   const calls: { host: string; init: RequestInit }[] = []
@@ -36,7 +42,7 @@ function stub(replies: { resend?: Reply[]; brevo?: Reply[] }) {
     calls.push({ host, init: init ?? {} })
     const reply = (host === 'api.resend.com' ? queue.resend : queue.brevo).shift() ?? { status: 500 }
     if (reply instanceof Error) throw reply
-    return new Response(reply.body === undefined ? '' : JSON.stringify(reply.body), { status: reply.status })
+    return new Response(reply.body === undefined ? '' : JSON.stringify(reply.body), { status: reply.status, headers: reply.headers })
   }) as typeof fetch
   return { calls, options: { keys: KEYS, fetch: fetcher } satisfies DeliverOptions }
 }
@@ -55,6 +61,82 @@ describe('Resend’s daily cap', () => {
     expect(isResendDailyCap(500, { name: 'application_error' })).toBe(false)
     expect(isResendDailyCap(429, null)).toBe(false)
     expect(isResendDailyCap(429, 'daily_quota_exceeded')).toBe(false)
+  })
+})
+
+// Resend's own quota in the log line. It rides on the answer of the send itself, a working one and a refusal alike
+// (docs "Usage Limits", resend.com/docs/api-reference/rate-limit, "Email Quotas → Response Headers"): a bare used
+// count, and no limit — Resend names one only if a header ever spells it out. `none` is "the answer carried no
+// number" (a daily number exists on the free plan only), never an invented one.
+describe('Resend’s own quota', () => {
+  const headers = (values: Record<string, string>) => resendQuota({ get: (name) => values[name] ?? null })
+  const QUOTA = { [DAILY_QUOTA_HEADER]: '37', [MONTHLY_QUOTA_HEADER]: '412' }
+
+  it('reads the two headers Resend documents, as Resend names them', () => {
+    expect(headers(QUOTA)).toEqual({ daily: { used: 37, limit: null }, monthly: { used: 412, limit: null } })
+  })
+
+  it('a bare number is the used count; a pair would name the limit too (the docs promise the used one only)', () => {
+    expect(headers({ [DAILY_QUOTA_HEADER]: '37' }).daily).toEqual({ used: 37, limit: null })
+    expect(headers({ [DAILY_QUOTA_HEADER]: '12/100' }).daily).toEqual({ used: 12, limit: 100 })
+    expect(headers({ [MONTHLY_QUOTA_HEADER]: ' 412 ' }).monthly).toEqual({ used: 412, limit: null })
+    expect(headers({ [DAILY_QUOTA_HEADER]: '12/soon' }).daily).toEqual({ used: 12, limit: null })
+  })
+
+  it.each([
+    ['a header that is not there', undefined],
+    ['an empty value', ''],
+    ['spaces', '   '],
+    ['a word', 'lots'],
+    ['a number with words around it', '12 emails'],
+    ['a pair with no number in front', '/100'],
+  ] as [string, string | undefined][])('%s is no number — and not a zero', (_name, value) => {
+    const answers = value === undefined ? {} : { [DAILY_QUOTA_HEADER]: value }
+    expect(headers(answers).daily).toBeNull()
+    expect(quotaWords(headers(answers))).toBe('daily=none monthly=none')
+  })
+
+  it('only the monthly number present: the line says what is missing, it does not go quiet', () => {
+    expect(quotaWords(headers({ [MONTHLY_QUOTA_HEADER]: '412' }))).toBe('daily=none monthly=412')
+    expect(quotaWords(headers({}))).toBe('daily=none monthly=none')
+  })
+
+  it('never says undefined, null or an empty pair, whatever the answer holds', () => {
+    for (const value of ['', '   ', 'lots', '12 emails', 'NaN', '-1', '1.5', '/100', '9999999999999']) {
+      expect(quotaWords(headers({ [DAILY_QUOTA_HEADER]: value, [MONTHLY_QUOTA_HEADER]: value }))).toMatch(
+        /^daily=(\d+(\/\d+)?|none) monthly=(\d+(\/\d+)?|none)$/,
+      )
+    }
+  })
+
+  it('the log line of a delivery: Resend’s numbers on the send that worked, and on the refusal', async () => {
+    const sent = stub({ resend: [{ status: 200, headers: QUOTA }] })
+    expect(attemptsWords(await deliver(MAIL, sent.options))).toBe('resend=sent daily=37 monthly=412')
+
+    const refused = stub({ resend: [{ ...DAILY, headers: { [DAILY_QUOTA_HEADER]: '100', [MONTHLY_QUOTA_HEADER]: '412' } }], brevo: [{ status: 201 }] })
+    const line = attemptsWords(await deliver(MAIL, refused.options))
+    expect(line).toBe('resend=daily_quota_exceeded daily=100 monthly=412 brevo=sent')
+    expect(line).not.toContain(MAIL.to)
+    expect(line).not.toContain('482913')
+  })
+
+  it('an answer without the headers, or a Resend that was never asked, says none rather than nothing', async () => {
+    const silent = stub({ resend: [{ status: 503 }], brevo: [{ status: 201 }] })
+    expect(attemptsWords(await deliver(MAIL, silent.options))).toBe('resend=http_503 daily=none monthly=none brevo=sent')
+
+    const noKey = stub({ brevo: [{ status: 201 }] })
+    expect(attemptsWords(await deliver(MAIL, { ...noKey.options, keys: { brevo: KEYS.brevo } }))).toBe('resend=no_key daily=none monthly=none brevo=sent')
+  })
+
+  it('Brevo reports no quota of its own: its word stays a single word', () => {
+    expect(attemptWords({ provider: 'brevo', ok: true, status: 201, reason: 'sent', quota: null })).toBe('brevo=sent')
+  })
+
+  it('the Orga hears nothing about the quota: the report keeps provider, status and word only', async () => {
+    const { options } = stub({ resend: [{ ...DAILY, headers: { [DAILY_QUOTA_HEADER]: '100' } }], brevo: [{ status: 201 }] })
+    const trouble = troubleFor(await deliver(MAIL, options), null)
+    // `daily_quota_exceeded` is the provider's word and stays; no number of Resend's gets in.
+    expect(JSON.stringify(trouble)).not.toMatch(/daily=|x-resend|used/)
   })
 })
 

@@ -171,7 +171,9 @@ node supabase/functions/send-auth-email/local.mjs --resend daily --brevo down   
 
 It starts stubs of Resend and Brevo, the function on port 3107 (`PORT=…`) with fake secrets, posts one correctly signed
 event and prints the answer and what each stub received, including the call that tells the Orga
-(`mail_trouble_report`; the stubs stand in for the project's API too). `--resend ok|daily|down`, `--brevo ok|down`. To use
+(`mail_trouble_report`; the stubs stand in for the project's API too). `--resend ok|paid|daily|down` (`paid`: a team with a
+sending subscription and so no daily number), `--brevo ok|down`; the Resend stub answers with the quota headers Resend
+really sends, so the function's own log line shows them. To use
 `supabase functions serve --env-file <file>` instead, put `node …/local.mjs --print-env` (a made-up hook secret) and
 `RESEND_API_KEY`/`BREVO_API_KEY` (any text) in the file, `RESEND_API_URL`/`BREVO_API_URL` pointing at stubs the
 function's container can reach, and pass `--url` to the script. `pnpm test` runs `tests/send-auth-email.test.ts` (the
@@ -513,8 +515,11 @@ leaving a member waiting. Nothing changes for a member (`docs/parity.md`). In th
    `https://mtgmjgogkmjhsdzsuegl.supabase.co/functions/v1/send-auth-email`, the same secret. Or `enabled = true` in
    `deploy/supabase/config.toml` (`[auth.hook.send_email]`, off in the file) and
    `SEND_EMAIL_HOOK_SECRET=… supabase config push --workdir deploy --project-ref mtgmjgogkmjhsdzsuegl`.
-5. Sign in once with a real address; Dashboard → Edge Functions → `send-auth-email` → Logs says `sent via resend` (or
-   `sent via brevo [resend=daily_quota_exceeded …]` on a day Resend refuses).
+5. Sign in once with a real address; Dashboard → Edge Functions → `send-auth-email` → Logs says `sent via resend
+   [resend=sent daily=37 monthly=412]` — the mail went out, and the line carries Resend's own count for the day and the
+   month (`daily=none` when its answer has no daily number: a team with a sending subscription has no daily cap). A day
+   Resend refuses reads `sent via brevo [resend=daily_quota_exceeded daily=100 monthly=412 brevo=sent]`; both shapes are
+   in `docs/plans/mail-fallback.md` §3, and both appear only once the function is deployed (step 3).
 
 **The Orga is told when mail has trouble** (plan §9; nothing happens while the hook is off). Whenever Resend did not send
 alone, the function tells the database afterwards (`mail_trouble_report`, service role, through the `SUPABASE_URL` and

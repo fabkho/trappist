@@ -34,6 +34,48 @@ export function isResendDailyCap(status: number, body: unknown): boolean {
   return name === 'daily_quota_exceeded'
 }
 
+// ------------------------------------------------------------- Resend's own quota
+
+export const DAILY_QUOTA_HEADER = 'x-resend-daily-quota'
+export const MONTHLY_QUOTA_HEADER = 'x-resend-monthly-quota'
+
+/**
+ * What Resend's answer says about its own quota, read from the headers of the send itself — the same headers on a
+ * `200` and on a refusal (docs "Usage Limits", resend.com/docs/api-reference/rate-limit, "Email Quotas → Response
+ * Headers"): `x-resend-daily-quota` is "Your used daily email sending quota. Only sent to free plan users." and
+ * `x-resend-monthly-quota` is "Your used monthly email sending quota". The docs therefore name the **used** count
+ * and no limit: each number is `{ used, limit }` with `limit` null unless the answer itself spells one out (a
+ * `37/100` value, which the docs do not promise). `null` for a whole number is "Resend's answer carried none" — a
+ * daily number exists on the free plan only, so a team with a sending subscription has no daily cap — never a zero,
+ * and never something invented.
+ */
+export type QuotaCount = { used: number; limit: number | null }
+export type Quota = { daily: QuotaCount | null; monthly: QuotaCount | null }
+
+/** What of an answer the quota is read from: a `Response`'s `headers` satisfy this, and so does a test's own map. */
+export type QuotaHeaders = { get(name: string): string | null }
+
+/** One header: `37`, or the used half of a `37/100` pair (whose second half, when it is a number, is the limit). */
+function quotaCount(value: string | null): QuotaCount | null {
+  const [used = '', limit = ''] = (value ?? '').split('/')
+  if (!/^\d{1,12}$/.test(used.trim())) return null
+  return { used: Number(used), limit: /^\d{1,12}$/.test(limit.trim()) ? Number(limit) : null }
+}
+
+/** The two numbers of an answer. A header that is missing, empty or no number is null, not 0. */
+export function resendQuota(headers: QuotaHeaders): Quota {
+  return {
+    daily: quotaCount(headers.get(DAILY_QUOTA_HEADER)),
+    monthly: quotaCount(headers.get(MONTHLY_QUOTA_HEADER)),
+  }
+}
+
+/** Only Resend reports a quota; Brevo's attempts have none. Nothing answered at all: two nulls, not nothing. */
+function quotaOf(provider: ProviderName, headers?: QuotaHeaders): Quota | null {
+  if (provider !== 'resend') return null
+  return headers ? resendQuota(headers) : { daily: null, monthly: null }
+}
+
 /** One provider tried: what it answered, in a word that is safe to log and to hand back (no address, no code). */
 export type Attempt = {
   provider: ProviderName
@@ -42,6 +84,8 @@ export type Attempt = {
   status: number | null
   /** `sent`, `daily_quota_exceeded`, the provider's own error name, `http_<status>`, `timeout`, `network`, `no_key`. */
   reason: string
+  /** Resend's own quota, as its answer carried it (`resendQuota`); null for Brevo, which reports none. */
+  quota: Quota | null
 }
 
 export type Delivery = { ok: boolean; provider: ProviderName | null; attempts: Attempt[] }
@@ -89,17 +133,19 @@ function refusal(provider: ProviderName, status: number, body: unknown): string 
 
 async function attempt(provider: ProviderName, mail: Mail, options: DeliverOptions): Promise<Attempt> {
   const key = options.keys[provider]
-  if (!key) return { provider, ok: false, status: null, reason: 'no_key' }
+  if (!key) return { provider, ok: false, status: null, reason: 'no_key', quota: quotaOf(provider) }
   const url = options.urls?.[provider] || (provider === 'resend' ? RESEND_URL : BREVO_URL)
   const init = provider === 'resend' ? resendRequest(mail, key) : brevoRequest(mail, key)
   try {
     const res = await options.fetch(url, { ...init, signal: AbortSignal.timeout(options.timeoutMs ?? PROVIDER_TIMEOUT_MS) })
-    if (res.ok) return { provider, ok: true, status: res.status, reason: 'sent' }
+    // Read before the body: a refusal carries the same quota headers as a send that worked.
+    const quota = quotaOf(provider, res.headers)
+    if (res.ok) return { provider, ok: true, status: res.status, reason: 'sent', quota }
     const body = await res.json().catch(() => null)
-    return { provider, ok: false, status: res.status, reason: refusal(provider, res.status, body) }
+    return { provider, ok: false, status: res.status, reason: refusal(provider, res.status, body), quota }
   } catch (error) {
     const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
-    return { provider, ok: false, status: null, reason: timedOut ? 'timeout' : 'network' }
+    return { provider, ok: false, status: null, reason: timedOut ? 'timeout' : 'network', quota: quotaOf(provider) }
   }
 }
 
@@ -112,6 +158,28 @@ export async function deliver(mail: Mail, options: DeliverOptions): Promise<Deli
     if (result.ok) return { ok: true, provider, attempts }
   }
   return { ok: false, provider: null, attempts }
+}
+
+/** One number as the log line spells it: `37`, `37/100` when the answer named both, `none` when it named none. */
+function quotaWord(count: QuotaCount | null): string {
+  if (!count) return 'none'
+  return count.limit === null ? String(count.used) : `${count.used}/${count.limit}`
+}
+
+/** Resend's numbers for the log line: `daily=37 monthly=412`; a number the answer did not carry says `none`. */
+export function quotaWords(quota: Quota): string {
+  return `daily=${quotaWord(quota.daily)} monthly=${quotaWord(quota.monthly)}`
+}
+
+/** One provider's word, with Resend's own quota when it is Resend's: `resend=sent daily=37 monthly=412`. */
+export function attemptWords(attempt: Attempt): string {
+  const word = `${attempt.provider}=${attempt.reason}`
+  return attempt.quota ? `${word} ${quotaWords(attempt.quota)}` : word
+}
+
+/** What the log line holds between its brackets: one entry per provider tried (`resend=sent daily=37 monthly=412`). */
+export function attemptsWords(result: Delivery): string {
+  return result.attempts.map(attemptWords).join(' ')
 }
 
 /**
