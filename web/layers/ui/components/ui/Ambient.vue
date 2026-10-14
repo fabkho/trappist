@@ -26,7 +26,7 @@ const props = withDefaults(
 
 // Two pool colours as whole colours, so a gradient can take them at any alpha.
 const style = computed(() => {
-  const strength = props.strength ? { '--ambient-strength': props.strength } : {}
+  const strength = props.strength ? { opacity: props.strength } : {}
   if (props.pool) return { '--pool-a': props.pool.a, '--pool-b': props.pool.b, ...strength }
   if (props.cloth) {
     // A cloth is dark: lifted towards white, keeping its hue, so it reads as light.
@@ -48,7 +48,7 @@ const style = computed(() => {
 .ambient {
   position: absolute;
   pointer-events: none;
-  opacity: var(--ambient-strength, var(--opacity-glow));
+  opacity: var(--opacity-glow);
 }
 
 .shape-page {

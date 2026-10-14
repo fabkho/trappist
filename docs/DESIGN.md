@@ -66,7 +66,9 @@ a missing value becomes a token.
   (`utils/theme.ts`, framework-free, `tests/theme.test.ts`). The browser chrome and the installed
   app's status bar follow it.
 - Decorations are theme properties: **glow and halo are 0 in both themes** (no cover lights the
-  room, no gradients, no Lichtschein), set by `--opacity-glow` / `--opacity-halo`.
+  room, no gradients, no Lichtschein), set by `--opacity-glow` / `--opacity-halo`. One named exception:
+  the Feed's pinned announcement is lit (`--opacity-announce` 0.9, pools `announcePoolA/B`: Papier amber,
+  Blau periwinkle; `UiAmbient` `pool` and `strength`), see §11.
 
 ### Colour roles
 
@@ -162,11 +164,12 @@ shadows, no inner highlights beyond the token, no borders on buttons.
 
 ## 5. Chrome
 
-- **Tab bar**: `UiTabBar` (`ShellTabBar`), a floating glass capsule, Karte · Friends · Profil, and
-  Orga for admins. The active tab: ink icon at the bold stroke with the accent dot under it;
+- **Tab bar**: `UiTabBar` (`ShellTabBar`), a floating glass capsule, Karte · Friends · Feed · Profil, and
+  Orga for admins (five tabs: each `tabCompact` 62 wide instead of `tab` 72, so the capsule fits 390 pt). The active tab: ink icon at the bold stroke with the accent dot under it;
   inactive: `inkFaint`. Profil is her own face like Instagram's (her photo or initials, `xs`), the
   active state a ring in ink around it instead of the dot; the neutral face before her profile has
-  loaded. An accent dot on Friends when something is unread or a request waits. A
+  loaded. An accent dot on Friends when something is unread or a request waits, on Feed only while an announcement
+  (the pinned post) is unseen on this device. A
   locked tab carries a small lock. It hides on scroll and is the same before and after a push.
 - **Pushed screens**: `UiTopBar` (round back button, optional title), then a large title. They
   come and go with the push (MOTION.md, Push). The system Back closes the top sheet before it
@@ -233,6 +236,16 @@ The kit is the layer's; read its README for props. How Bookretreats uses it:
     the word is the SVG, drawn inline in the theme's ink with the bow in its accent-soft, and
     "with Nina" is set as text under it, so it stays legible.
 
+### Feed card (docs/plans/feed.md, variant A)
+
+A post is a raised card like Friends' request card: `surface-raised`, `rounded-lg`, hairline, `shadow-raised`. Her
+face (`MemberAvatar md`) and name in the serif italic over a mono line (how long ago · globe / people `Alle` / `Nur
+Freunde` · `bearbeitet`), the „⋯“ at the end; the text in the serif (`callout`); under it the reactions as one quiet
+chip (the top emoji and the count, hers in `accentSoft`) and a heart that opens the reaction capsule (`ReactionBar`,
+the chat's). A post the Orga hid is greyed for its author with a sentence. The pinned announcement is the same card
+on Libellus' lit card: a mono eyebrow with the pin, the first line as a serif headline, the rest in Geist, `edge`
+instead of the faint hairline.
+
 ## 7. Profile and Friends
 
 **Profile — "Kacheln".** "Mein Profil" and the profile sheet draw the **same body** out of one
@@ -294,7 +307,9 @@ the safe area. Place names never lie under a face or under the chips: they are l
 
 ## 11. Don'ts
 
-- No glass beyond floating chrome, no gradients, no glow, no halo.
+- No glass beyond floating chrome, no gradients, no glow, no halo. The one exception: **the pinned
+  announcement's light**, Libellus' lit card (`UiAmbient shape="card"`) in the accent, on the Feed's one pinned post
+  and nowhere else (like the ✦ burst below, one card, never elsewhere).
 - No bow outside its two places. No ✦ as decoration (the connect burst, §6, is the one exception).
   No callout bar. No dashed borders.
 - No more than one accent on a screen; no coloured avatar rings except the own-marker ring.
