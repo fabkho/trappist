@@ -462,7 +462,11 @@ jobs:
     name: live web app serves every precached file
     needs: deploy
     if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.deploy.outputs.moved == 'success' }}
-    runs-on: ubuntu-24.04
+    # The runner is picked, never hard-coded: GitHub-hosted runners are blocked on this account, so a fixed
+    # `ubuntu-24.04` here (until 1.21.0) never started (0 steps, 3 s) and made every release red even when it
+    # had deployed fine. Same two branches as `deploy`, for the same reason: small, network-only job, so hosted
+    # stays the default and `CI_RUNNER=self-hosted` sends it to the Mac.
+    runs-on: ${{ fromJSON(vars.CI_RUNNER == 'self-hosted' && github.event.repository.private && '["self-hosted","trappist-mac"]' || '"ubuntu-24.04"') }}
     timeout-minutes: 25
     permissions:
       contents: read
