@@ -5,6 +5,8 @@ import {
   commentTotal,
   FEED_BODY_MAX,
   FEED_COMMENT_MAX,
+  FEED_IMAGES_MAX,
+  FEED_MEDIA_FRESH_MS,
   FEED_PAGE_SIZE,
   isFeedVisibility,
   mentionFor,
@@ -17,12 +19,17 @@ import {
   withReaction,
   type FeedComment,
   type FeedFilter,
+  type FeedImage,
+  type FeedKind,
   type FeedPost,
   type FeedReactor,
   type FeedVisibility,
 } from '~/data/feed'
 import type { ReactionEmoji } from '~/data/reactions'
+import { PhotoError, preparePhoto } from '~/data/photo'
 import { translateProfileError } from '~/data/profile'
+import type { GifItem } from '~/data/klipy'
+import { useChatStore } from '~/stores/chat'
 import { useSessionStore } from '~/stores/session'
 import { feed as copy } from '~/copy/feed'
 
@@ -33,6 +40,19 @@ const OFFLINE = translateProfileError('failed to fetch')
 /** What the device remembers per member: her last choice of who sees a post, and the announcement she has seen. */
 const visibilityKey = (id: string) => `trappist:feed:visibility:${id}`
 const seenKey = (id: string) => `trappist:feed:pinned-seen:${id}`
+
+/** A photo in the composer: made ready on her phone (`preparePhoto`), shown from a local URL, uploaded once she shares. */
+export type ComposerPhoto = {
+  id: string
+  blob: Blob
+  /** An object URL of `blob`; revoked when the photo goes. */
+  preview: string
+  width: number
+  height: number
+  kind: 'image' | 'gif'
+  /** Set once it is in `feed-media`: a retry after a refusal does not upload it again. */
+  uploaded: FeedImage | null
+}
 
 /** What is asked of her before the Orga's or her own destructive step. */
 export type FeedAsk =
@@ -45,7 +65,7 @@ export type FeedAsk =
 export type ReplyTarget = { parentId: string; replyToId: string | null; name: string }
 
 /**
- * The Feed (docs/plans/feed.md, waves F1 and F2): the stream, the pinned announcement, her reactions, the composer, the
+ * The Feed (docs/plans/feed.md, waves F1 to F3): the stream, the pinned announcement, her reactions, the composer, the
  * menus and the comments under the open post. A page renders what is here and forwards taps.
  *
  * - **Newest first, always.** Page 1 is read when she opens the Feed (quietly again on coming back), the next pages
@@ -58,6 +78,9 @@ export type ReplyTarget = { parentId: string; replyToId: string | null; name: st
  * - **Comments** hang under the open post (`/feed/<id>`): all of it is read at once, again on `feed.comment` and after her
  *   own write. Her comment goes through the chat's composer bar (`commenter`: text, the reply or edit mode); a reply to a
  *   reply hangs under the same top-level comment and starts with „@Name“. Delete is a tombstone when replies hang below.
+ * - **Photos** (wave F3): the composer takes up to four (`addPhotos`: each made ready on her phone, ≤ 1600 px, no EXIF),
+ *   uploads them when she shares and then writes the post. The photos of posts are private objects: `ensureMedia` asks for
+ *   signed URLs in batches and again once one is older than `FEED_MEDIA_FRESH_MS` (`mediaUrl` reads them).
  */
 export const useFeedStore = defineStore('feed', () => {
   const session = useSessionStore()
@@ -110,6 +133,10 @@ export const useFeedStore = defineStore('feed', () => {
     seenPinnedId.value = null
     closeAll()
     composer.text = ''
+    clearPhotos()
+    composer.kind = 'text'
+    for (const key of Object.keys(mediaUrls)) delete mediaUrls[key]
+    mediaAsked.clear()
   }
 
   /** The Feed opens for `memberId`: read from nothing, or quietly again with what is already shown. */
@@ -269,7 +296,12 @@ export const useFeedStore = defineStore('feed', () => {
   const composer = reactive({
     open: false,
     editing: null as FeedPost | null,
+    /** What she writes: words, or photos with an optional caption. */
+    kind: 'text' as FeedKind,
     text: '',
+    photos: [] as ComposerPhoto[],
+    /** How many picked files are being made ready. */
+    preparing: 0,
     visibility: 'all' as FeedVisibility,
     busy: false,
     error: null as string | null,
@@ -293,6 +325,7 @@ export const useFeedStore = defineStore('feed', () => {
 
   function openEdit(post: FeedPost) {
     composer.editing = post
+    composer.kind = post.kind
     composer.text = post.body
     composer.error = null
     composer.busy = false
@@ -306,6 +339,7 @@ export const useFeedStore = defineStore('feed', () => {
     if (composer.editing) {
       composer.editing = null
       composer.text = ''
+      composer.kind = composer.photos.length > 0 ? 'image' : 'text'
     }
   }
 
@@ -314,14 +348,78 @@ export const useFeedStore = defineStore('feed', () => {
     composer.error = null
   }
 
-  const canSubmit = computed(() => composer.text.trim().length > 0 && !composer.busy)
+  function setKind(kind: FeedKind) {
+    if (composer.editing || composer.busy) return
+    composer.kind = kind
+    composer.error = null
+  }
+
+  function releasePhoto(photo: ComposerPhoto) {
+    if (import.meta.client) URL.revokeObjectURL(photo.preview)
+  }
+
+  function clearPhotos() {
+    for (const photo of composer.photos) releasePhoto(photo)
+    composer.photos = []
+    composer.preparing = 0
+  }
+
+  /**
+   * Photos she picked: each is made ready on her phone (`preparePhoto`: ≤ 1600 px, JPEG without EXIF, a GIF stays),
+   * shown at once and kept for the share. At most `FEED_IMAGES_MAX` in all; what does not fit is left out with the
+   * sentence. A file that cannot be read gives its own sentence (the chat's).
+   */
+  async function addPhotos(files: File[]): Promise<void> {
+    if (composer.editing || composer.busy || files.length === 0) return
+    composer.error = null
+    const room = FEED_IMAGES_MAX - composer.photos.length - composer.preparing
+    const take = files.slice(0, Math.max(room, 0))
+    if (files.length > take.length) composer.error = copy.composer.photos.limit(FEED_IMAGES_MAX)
+    composer.preparing += take.length
+    for (const file of take) {
+      try {
+        const prepared = await preparePhoto(file)
+        composer.photos.push({
+          id: newPostId(),
+          blob: prepared.blob,
+          preview: URL.createObjectURL(prepared.blob),
+          width: prepared.width,
+          height: prepared.height,
+          kind: prepared.kind,
+          uploaded: null,
+        })
+      } catch (e) {
+        composer.error = copy.photoErrors[e instanceof PhotoError ? e.reason : 'unreadable']
+      } finally {
+        composer.preparing -= 1
+      }
+    }
+  }
+
+  function removePhoto(id: string) {
+    if (composer.busy) return
+    const photo = composer.photos.find((p) => p.id === id)
+    if (!photo) return
+    releasePhoto(photo)
+    composer.photos = composer.photos.filter((p) => p.id !== id)
+    composer.error = null
+  }
+
+  const canSubmit = computed(() => {
+    if (composer.busy) return false
+    // The words of a photo post are a caption: optional, also when she changes it.
+    if (composer.kind === 'image') return composer.editing !== null || (composer.photos.length > 0 && composer.preparing === 0)
+    return composer.text.trim().length > 0
+  })
 
   /** „Teilen“ / „Speichern“. Resolves to whether it went through; the sheet closes then. */
   async function submit(): Promise<boolean> {
     const data = api()
     const body = composer.text.trim()
     if (composer.busy) return false
-    if (!body) {
+    const editing = composer.editing
+    const photoPost = composer.kind === 'image'
+    if (!body && !(photoPost && (editing || composer.photos.length > 0))) {
       composer.error = translateFeedError('feed_body_empty')
       return false
     }
@@ -331,7 +429,6 @@ export const useFeedStore = defineStore('feed', () => {
     }
     composer.busy = true
     composer.error = null
-    const editing = composer.editing
     if (editing) {
       const result = await data.edit(editing.id, body)
       composer.busy = false
@@ -344,9 +441,26 @@ export const useFeedStore = defineStore('feed', () => {
       composer.open = false
       composer.editing = null
       composer.text = ''
+      composer.kind = composer.photos.length > 0 ? 'image' : 'text'
       return true
     }
-    const result = await data.create(composer.clientId, composer.visibility, body)
+    // Her photos go up one by one, in order; one that is up stays up when a later step fails (a retry skips it).
+    const images: FeedImage[] = []
+    if (photoPost) {
+      for (const photo of composer.photos) {
+        if (!photo.uploaded) {
+          const stored = await data.uploadImage(photo.blob)
+          if (stored.error !== null) {
+            composer.busy = false
+            composer.error = stored.error
+            return false
+          }
+          photo.uploaded = { path: stored.data, width: photo.width, height: photo.height, kind: photo.kind }
+        }
+        images.push(photo.uploaded)
+      }
+    }
+    const result = await data.create(composer.clientId, composer.visibility, body, images)
     composer.busy = false
     if (result.error !== null) {
       composer.error = result.error
@@ -358,8 +472,64 @@ export const useFeedStore = defineStore('feed', () => {
     if (!posts.value.some((p) => p.id === result.data.id)) posts.value = [result.data, ...posts.value]
     composer.open = false
     composer.text = ''
+    clearPhotos()
+    composer.kind = 'text'
     composer.clientId = newPostId()
     return true
+  }
+
+  // ----------------------------------------------------------------- the photos of posts
+
+  /** Signed URLs of the photos on screen, by path; they live 15 minutes (`FEED_MEDIA_URL_SECONDS`). */
+  const mediaUrls = reactive<Record<string, { url: string; at: number }>>({})
+  /** Paths whose URL is on its way. */
+  const mediaAsked = new Set<string>()
+  let mediaQueue: string[] = []
+  let mediaTimer: ReturnType<typeof setTimeout> | null = null
+
+  /** The URL to draw a photo from, or null while it is not there yet (the card shows a skeleton). */
+  function mediaUrl(path: string): string | null {
+    return mediaUrls[path]?.url ?? null
+  }
+
+  /** Asks for the URLs of `paths` that are missing or going stale; the asks of one moment go out as one call. */
+  function ensureMedia(paths: string[]) {
+    const now = Date.now()
+    for (const path of paths) {
+      if (!path || mediaAsked.has(path)) continue
+      const known = mediaUrls[path]
+      if (known && now - known.at < FEED_MEDIA_FRESH_MS) continue
+      mediaAsked.add(path)
+      mediaQueue.push(path)
+    }
+    if (mediaQueue.length === 0 || mediaTimer !== null) return
+    mediaTimer = setTimeout(() => void flushMedia(), 0)
+  }
+
+  async function flushMedia() {
+    mediaTimer = null
+    const batch = mediaQueue
+    mediaQueue = []
+    const data = api()
+    if (!data || batch.length === 0) {
+      for (const path of batch) mediaAsked.delete(path)
+      return
+    }
+    const owned = owner.value
+    const result = await data.mediaUrls(batch)
+    for (const path of batch) mediaAsked.delete(path)
+    // Another member's session started meanwhile: nothing of hers is kept.
+    if (owner.value !== owned || result.error !== null) return
+    const at = Date.now()
+    for (const [path, url] of Object.entries(result.data)) mediaUrls[path] = { url, at }
+  }
+
+  /** A photo did not load (its URL ran out, or the post is gone): the URL is asked for again, once per age. */
+  function mediaFailed(path: string) {
+    const known = mediaUrls[path]
+    if (known && Date.now() - known.at < 5000) return
+    delete mediaUrls[path]
+    ensureMedia([path])
   }
 
   // ---------------------------------------------------------- menus and questions
@@ -674,6 +844,40 @@ export const useFeedStore = defineStore('feed', () => {
     return true
   }
 
+  /**
+   * A GIF from the picker as a comment (alone: the words in the bar stay for the next one) or as a reply, under the same
+   * rules as her words. `q` is what she searched, for KLIPY's share count. Resolves to whether it went through.
+   */
+  async function sendGifComment(postId: string, gif: GifItem, q = ''): Promise<boolean> {
+    const data = api()
+    if (commenter.busy || commenter.editing) return false
+    if (!data) {
+      commenter.error = OFFLINE
+      return false
+    }
+    commenter.busy = true
+    commenter.error = null
+    const reply = commenter.replying
+    const result = await data.comment(
+      postId,
+      commenter.clientId,
+      '',
+      reply ? { parentId: reply.parentId, replyToId: reply.replyToId } : null,
+      { url: gif.url, width: gif.sentWidth, height: gif.sentHeight },
+    )
+    if (result.error !== null) {
+      commenter.busy = false
+      commenter.error = result.error
+      return false
+    }
+    commenter.replying = null
+    commenter.clientId = newCommentId()
+    useChatStore().shareGif(gif, q)
+    await loadComments(postId)
+    commenter.busy = false
+    return true
+  }
+
   /** „Löschen“ on a comment, after the question: hers, any under her post, or the Orga's. Gone (or a tombstone) at once. */
   async function confirmDeleteComment(): Promise<boolean> {
     const q = asking.value
@@ -806,6 +1010,12 @@ export const useFeedStore = defineStore('feed', () => {
     reactingId,
     composer,
     canSubmit,
+    setKind,
+    addPhotos,
+    removePhoto,
+    mediaUrl,
+    ensureMedia,
+    mediaFailed,
     menuFor,
     asking,
     askBusy,
@@ -856,6 +1066,7 @@ export const useFeedStore = defineStore('feed', () => {
     cancelEditComment,
     setCommentText,
     sendComment,
+    sendGifComment,
     confirmDeleteComment,
     confirmHideComment,
     unhideComment,

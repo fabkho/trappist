@@ -123,6 +123,22 @@ describe('the Feed', () => {
     expect(filed).toEqual({ excerpt: 'Etwas Unfreundliches', note: 'Bitte ansehen' })
   })
 
+  it('comments with a GIF from KLIPY, alone or with words, and refuses another address in German', async () => {
+    const post = (await feed(anna).create(newPostId(), 'all', 'GIFs?')).data!
+    const gif = { url: 'https://static.klipy.com/ii/e2e/freude.webp', width: 480, height: 288 }
+    const alone = (await feed(berit).comment(post.id, newPostId(), '', null, gif)).data!
+    const both = (await feed(clara).comment(post.id, newPostId(), 'Ich auch!', null, gif)).data!
+    const thread = (await feed(anna).comments(post.id)).data!
+    expect(thread.find((c) => c.id === alone)).toMatchObject({ body: '', gif })
+    expect(thread.find((c) => c.id === both)).toMatchObject({ body: 'Ich auch!', gif })
+    expect((await feed(anna).post(post.id)).data!.commentCount).toBe(2)
+
+    expect((await feed(berit).comment(post.id, newPostId(), '', null, { ...gif, url: 'https://example.com/a.gif' })).error).toBe(
+      'Das GIF konnte nicht geschickt werden. Bitte wähle ein anderes.',
+    )
+    expect((await feed(berit).comment(post.id, newPostId(), '', null)).error).toBe('Schreib erst etwas, bevor du es abschickst.')
+  })
+
   it('comments, replies one level, edits, tombstones and deletes through the layer', async () => {
     const post = (await feed(anna).create(newPostId(), 'all', 'Wer liest mit?')).data!
     expect((await feed(berit).comments(post.id)).data).toEqual([])

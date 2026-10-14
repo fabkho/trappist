@@ -18,7 +18,9 @@ import { landscapePng } from './support/wizard'
  * message (no copy in our storage), so the rest (send_gif, the other side, the inbox) is the
  * real thing. One journey carries both; the scaling and
  * the EXIF stripping as functions are tests/chat-media.test.ts, here the stored object
- * is looked at (SPEC.md §7: a photo's EXIF never leaves the device).
+ * is looked at (SPEC.md §7: a photo's EXIF never leaves the device). The Feed's photo post (wave F3) is the last step:
+ * the same file input, canvas and upload, a friend sees it in her Feed (the storage policy and the signed URL) and
+ * opens it in the viewer.
  */
 
 const GIF = sampleGif()
@@ -93,7 +95,7 @@ async function stubKlipy(page: Page) {
   return asked
 }
 
-test('a photo from the gallery and a GIF from the picker arrive on both sides, and the inbox says "GIF"', async ({ browser }) => {
+test('a photo from the gallery and a GIF from the picker arrive on both sides, and the inbox says "GIF"; a Feed photo post goes the same way', async ({ browser }) => {
   const { ida, berit, conversation } = await pair()
   const a = await contextFor(browser, ida)
   const b = await contextFor(browser, berit)
@@ -201,6 +203,41 @@ test('a photo from the gallery and a GIF from the picker arrive on both sides, a
     await expect(
       b.page.getByTestId('inbox.conversation').filter({ hasText: ida.name }).getByTestId('inbox.conversationPreview'),
     ).toContainText('GIF')
+
+    // The Feed's photo post is the same pipeline (wave F3): Ida shares the photo with EXIF for her friends, Berit sees it
+    // in her Feed, opens it whole and the stored object has no metadata. (Which Vitest or pgTAP test could not guard
+    // this: none — the canvas, the upload, the storage policy and the signed URL meet only in two real browsers.)
+    await a.page.goto('/feed')
+    await a.page.getByTestId('feed.compose').click()
+    await a.page.getByTestId('feed.kind.image').click()
+    await a.page.getByTestId('feed.photoInput').setInputFiles({
+      name: 'sessel.jpg',
+      mimeType: 'image/jpeg',
+      buffer: Buffer.from(await tinyJpeg().arrayBuffer()),
+    })
+    await expect(a.page.getByTestId('feed.composerPhoto')).toHaveCount(1)
+    await a.page.getByTestId('feed.visibility.friends').click()
+    await a.page.getByTestId('feed.composerText').fill('Mein Lesesessel')
+    await a.page.getByTestId('feed.composer.action').click()
+    await expect(a.page.getByTestId('feed.composer')).toHaveCount(0)
+
+    await b.page.goto('/feed')
+    const card = b.page.getByTestId('feed.post').filter({ hasText: 'Mein Lesesessel' })
+    await expect(card.getByTestId('feed.image')).toHaveCount(1)
+    await expect(card.locator('[data-testid="feed.image"] img')).toBeVisible()
+    await expect.poll(() => card.locator('[data-testid="feed.image"] img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    await card.getByTestId('feed.image').click()
+    await expect(b.page.getByTestId('feed.viewerImage')).toBeVisible()
+    await b.page.getByTestId('feed.viewerClose').click()
+    await expect(b.page.getByTestId('feed.viewer')).toHaveCount(0)
+
+    const [posted] = await sql<{ path: string; visibility: string }>(
+      `select i.path, p.visibility from public.feed_post_images i join public.feed_posts p on p.id = i.post_id where p.author_id = $1`,
+      [ida.id],
+    )
+    expect(posted!.visibility).toBe('friends')
+    const { data: feedObject } = await berit.client.storage.from('feed-media').download(posted!.path)
+    expect(hasMetadata(new Uint8Array(await feedObject!.arrayBuffer()))).toBe(false)
   } finally {
     await a.context.close()
     await b.context.close()

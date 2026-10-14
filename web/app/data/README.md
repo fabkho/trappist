@@ -545,7 +545,10 @@ logEntries({ limit = 50, before? }): Promise<Loaded<LogEntry[]>>  // the Protoko
   herself; `member_weekend_added`, `member_weekend_removed`: target the member, `detail.weekend_id` and
   `detail.weekend_title`); `option_added`, `option_renamed` (`detail.from`), `options_reordered` (no target;
   one line while the same admin keeps ordering the same list), `option_retired` (`detail.members`),
-  `option_restored`: target the option, `detail.kind`; `actorName` is her name, or her address when she has none; `targetLabel` the
+  `option_restored`: target the option, `detail.kind`; `mail_fallback`, `mail_failed`: written by the sign-in mail hook
+  (`mail_trouble_report`, service role), no actor (`actorName` null), target the recipient's account id when known, no label,
+  `detail.attempts` = [{ provider, status, reason }] (`mailAttempts(detail)`), never the code or the address; `admin.mailStatus()`
+  = `{ fallbackToday, failedToday }` for the Orga's home; `actorName` is her name, or her address when she has none; `targetLabel` the
   weekend's title, the code or the member's name as it was. Page with `before: last.at`.
 
 `translateAdminError(message)` (`ADMIN_ERROR_KEYS`), by key:

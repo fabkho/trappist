@@ -52,6 +52,7 @@ const pool = { a: 'var(--color-announce-pool-a)', b: 'var(--color-announce-pool-
     </div>
 
     <button
+      v-if="parts.headline || parts.rest"
       type="button"
       class="relative -mt-xs block w-full text-left"
       :aria-label="copy.card.open(post.authorName)"
@@ -68,6 +69,8 @@ const pool = { a: 'var(--color-announce-pool-a)', b: 'var(--color-announce-pool-
         {{ parts.rest }}
       </p>
     </button>
+
+    <FeedImages v-if="post.images.length > 0" class="relative mt-sm" :images="post.images" :name="post.authorName" />
 
     <div class="relative mt-md flex items-center gap-sm">
       <button type="button" class="shrink-0 rounded-pill" :aria-label="copy.card.face(post.authorName)" data-testid="feed.face" @click="emit('member')">

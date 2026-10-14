@@ -29,6 +29,7 @@ describe('notification settings', () => {
         feedPollEnded: true,
         feedPinned: true,
         feedFriendPosts: false,
+        orgaMail: true,
         updatedAt: null,
       },
       error: null,
@@ -49,6 +50,9 @@ describe('notification settings', () => {
       feedFriendPosts: false,
       messages: false,
     })
+
+    // The Orga's mail switch: on until turned off, changes only itself.
+    expect((await mine.set({ orgaMail: false })).data).toMatchObject({ orgaMail: false, feedReactions: true, messages: false })
 
     expect((await createNotificationPrefs(berit.client).get()).data).toMatchObject({
       requests: true,

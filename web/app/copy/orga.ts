@@ -1,5 +1,11 @@
-import type { LogAction, MemberFilter } from '~/data/admin'
+import { mailAttempts, type LogAction, type MemberFilter } from '~/data/admin'
 import type { OptionKind } from '~/data/options'
+
+const MAIL_PROVIDER = { resend: 'Resend', brevo: 'Brevo' } as const
+
+/** One provider's answer, for the mono line under a mail entry: "Resend 429 daily_quota_exceeded". */
+const mailAttemptLine = (a: { provider: 'resend' | 'brevo'; status: number | null; reason: string }) =>
+  `${MAIL_PROVIDER[a.provider]} ${a.status ?? '–'} ${a.reason}`
 
 const orgaOptionOne: Record<OptionKind, string> = { genre: 'Genre', drink: 'Drink', hobby: 'Hobby' }
 
@@ -74,6 +80,10 @@ export const orga = {
     log: 'Protokoll',
     lastLog: (who: string, when: string) => `Zuletzt: ${who}, ${when}`,
     emptyLog: 'Noch nichts eingetragen',
+    /** Under Sicherheit, only on a day the sign-in mail had trouble: how often Brevo took over / nothing could be sent. */
+    mail: 'Mail',
+    mailToday: (fallback: number, failed: number) =>
+      [fallback > 0 ? `Fallback heute ${fallback}×` : '', failed > 0 ? `heute ${failed}× nicht gesendet` : ''].filter(Boolean).join(' · '),
   },
 
   members: {
@@ -328,8 +338,18 @@ export const orga = {
       comment_hidden: (t: string, d: Record<string, unknown>) => `hat einen Kommentar von ${t} ausgeblendet${postWords(d)}`,
       comment_unhidden: (t: string, d: Record<string, unknown>) => `hat einen Kommentar von ${t} wieder eingeblendet${postWords(d)}`,
       comment_deleted: (t: string, d: Record<string, unknown>) => `hat einen Kommentar von ${t} gelöscht${postWords(d)}`,
+      // The sign-in mail (nobody did it: `orga.log.system` is the name in front). The target is the recipient's account id, never shown.
+      mail_fallback: (_t: string, d: Record<string, unknown>) =>
+        mailAttempts(d).some((a) => a.provider === 'resend' && a.reason === 'daily_quota_exceeded')
+          ? 'ging über Brevo raus: Resend-Limit erreicht'
+          : 'ging über Brevo raus: Resend hat nicht gesendet',
+      mail_failed: () => 'konnte nicht gesendet werden: weder Resend noch Brevo',
     } satisfies Record<LogAction, (target: string, detail: Record<string, unknown>) => string>,
     reason: (r: string) => `Grund: ${r}`,
+    /** Who "did" a line nobody wrote: the sign-in mail's own entries. */
+    system: 'Anmelde-Mail',
+    /** What each provider answered, under a mail entry: "Resend 429 daily_quota_exceeded · Brevo 201 sent". */
+    mailAttempts: (d: Record<string, unknown>) => mailAttempts(d).map(mailAttemptLine).join(' · '),
     unknownTarget: 'ein gelöschtes Mitglied',
   },
 

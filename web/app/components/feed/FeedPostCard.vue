@@ -11,6 +11,9 @@ import { postTime } from './time'
 // the accent wash) and a heart that opens the reaction capsule. The „⋯“ is the menu. Libellus has no post card: this
 // one is built from its parts (the raised card of Home's reading card, UiIcon, the serif).
 //
+// A photo post (wave F3) shows its photos under the caption (`FeedImages`: the grid for one to four, a tap shows one
+// whole in the viewer); its caption is optional, so a card may have no text at all.
+//
 // A post the Orga hid is greyed for its author with the sentence why, and offers the menu only (delete). In the list the
 // text is cut at ten lines and ends on „… mehr“ (r10-feed-more): the cue shows all of it in place, while a tap on
 // the text itself still opens the post; on the post's own page it is whole.
@@ -111,10 +114,10 @@ watch(preview, () => void nextTick(measure))
       {{ copy.card.hidden }}
     </p>
 
-    <p v-if="whole" class="mt-sm font-serif text-callout break-words whitespace-pre-line text-ink" data-testid="feed.body">
+    <p v-if="whole && post.body" class="mt-sm font-serif text-callout break-words whitespace-pre-line text-ink" data-testid="feed.body">
       {{ post.body }}
     </p>
-    <div v-else class="relative mt-sm">
+    <div v-else-if="post.body" class="relative mt-sm">
       <button
         type="button"
         class="block w-full text-left"
@@ -146,6 +149,9 @@ watch(preview, () => void nextTick(measure))
         <span v-if="!open" aria-hidden="true">… </span>{{ open ? copy.card.less : copy.card.more }}
       </button>
     </div>
+
+    <!-- A photo post: its photos under the caption (wave F3), a tap shows one whole. -->
+    <FeedImages v-if="post.images.length > 0" class="mt-sm" :images="post.images" :name="post.authorName" />
 
     <FeedReactionRow
       v-if="!post.hidden"

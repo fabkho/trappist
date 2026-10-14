@@ -246,14 +246,20 @@ A post is a raised card like Friends' request card: `surface-raised`, `rounded-l
 face (`MemberAvatar md`) and name in the serif italic over a mono line (how long ago · globe / people `Alle` / `Nur
 Freunde` · `bearbeitet`), the „⋯“ at the end; the text in the serif (`callout`); under it the reactions as one quiet
 chip (the top emoji and the count, hers in `accentSoft`) and a heart that opens the reaction capsule (`ReactionBar`,
-the chat's). A post the Orga hid is greyed for its author with a sentence. The pinned announcement is the same card
+the chat's). A photo post (F3) puts its one to four photos under the caption, full card width: one in its own proportions (held between 4:5 and
+16:9), two side by side (3:2 together), one large on the left with two stacked beside it (4:3), two by two (squares); every tile
+`rounded-md`, `gap-xs`, `object-fit: cover` on `fill-strong` (a skeleton until it loads), a GIF from her gallery marked by a small
+ink-veiled „GIF“. A tap opens the photo whole in `UiMediaViewer`, growing out of the tile (the mock's „1/3“ count on one frame is not
+built: all photos are visible at once, as Libellus' cover mosaic shows its covers). Libellus has no photo posts; this takes its mosaic's
+gaps and radii and Instagram's layouts. A post the Orga hid is greyed for its author with a sentence. The pinned announcement is the same card
 on Libellus' lit card: a mono eyebrow with the pin, the first line as a serif headline, the rest in Geist, `edge`
 instead of the faint hairline.
 
 Comments (F2) are not cards: one list under the post's card, a face (32; a reply 30, one level in) beside a name over its mono
 time, the text in Geist, „Antworten“ in `footnote` `inkFaint`, a leading „@Name“ in `accentInk`; a tombstone is `inkFaint` italic. The
 comment field is the chat's composer, not a new one: the same glass capsule floating where the tab bar floats, the round ink
-send button, and a glass pill above it in place of the chat's chips („Antwort an …“).
+send button, and glass pills above it in place of the chat's chips („Antwort an …“, and „GIF“ for the chat's KLIPY picker); a GIF stands under
+the words in its own proportions, three fifths of the column.
 
 ## 7. Profile and Friends
 

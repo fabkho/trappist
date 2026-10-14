@@ -18,6 +18,10 @@ export type PushKind =
   | 'feed_poll_ended'
   | 'feed_pinned'
   | 'feed_friend_post'
+  // The Orga's, for admins: the sign-in mail had trouble (no actor, no post; docs/plans/mail-fallback.md).
+  | 'orga_mail_cap'
+  | 'orga_mail_fallback'
+  | 'orga_mail_failed'
 
 /** A message with a picture or a recording: the push names it instead of "hat dir geschrieben". */
 export type PushMedia = 'image' | 'gif' | 'voice'
@@ -61,6 +65,10 @@ export const PUSH_COPY: Record<PushKind, { title: string; body: (name: string) =
   feed_poll_ended: { title: 'Umfrage beendet', body: () => 'Das Ergebnis der Umfrage steht fest.' },
   feed_pinned: { title: 'Neue Ankündigung', body: (name) => `${name} hat etwas angepinnt.` },
   feed_friend_post: { title: 'Neuer Beitrag', body: (name) => `${name} hat etwas gepostet.` },
+  // For the admins; nobody is named, there is nobody. The Protokoll has the providers' answers.
+  orga_mail_cap: { title: 'Orga', body: () => 'Anmelde-Mail: Resend-Limit erreicht, Brevo hat übernommen' },
+  orga_mail_fallback: { title: 'Orga', body: () => 'Anmelde-Mail: Resend hat nicht gesendet, Brevo hat übernommen' },
+  orga_mail_failed: { title: 'Orga', body: () => 'Anmelde-Mail konnte nicht gesendet werden' },
 }
 
 /** A message that is a picture: what it was, never the picture. */
@@ -77,7 +85,8 @@ export const PUSH_MEDIA_COPY: Record<PushMedia, (name: string) => string> = {
  * inbox, and the newest request replaces an older one. A Feed notification opens
  * the post (`/feed/<post id>`) and shares a tag per post and sort (comments and
  * replies one, reactions one, a poll's end one); announcements and friends' posts
- * have a tag each, so the newest replaces the older (docs/plans/feed.md, "Push").
+ * have a tag each, so the newest replaces the older (docs/plans/feed.md, "Push"). The Orga's mail news
+ * (`orga_mail_*`, admins only) opens the Protokoll.
  * Never the text of a post or a comment.
  */
 export function buildPayload(
@@ -85,6 +94,10 @@ export function buildPayload(
 ): PushPayload {
   const name = d.actor_first_name?.trim() || SOMEBODY
   const copy = PUSH_COPY[d.kind]
+  // The Orga's mail news opens the Protokoll, where the line is; one tag per sort, so a newer one replaces an older.
+  if (d.kind.startsWith('orga_mail_')) {
+    return { kind: d.kind, title: copy.title, body: copy.body(name), url: '/orga/protokoll', tag: d.kind }
+  }
   if (d.kind.startsWith('feed_')) {
     const post = d.post_id ?? null
     const tag =

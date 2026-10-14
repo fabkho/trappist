@@ -16,6 +16,9 @@ export const settings = {
     labels: NOTIFICATION_LABELS,
     /** The Feed's own group of six (labels from the data layer). */
     feedHeading: 'Feed',
+    /** Admins only: the one switch for trouble with the sign-in mail (docs/plans/mail-fallback.md). */
+    orgaHeading: 'Orga',
+    orgaNote: 'Du bekommst eine Nachricht, wenn die Anmelde-Mail Probleme hat: Resend-Limit erreicht und Brevo übernimmt, oder sie kommt gar nicht an. Höchstens eine pro Art und Stunde.',
     feedNote: 'Die Schalter gelten für alle Geräte, auf denen du Benachrichtigungen bekommst. Nie mit dem Text, nur wer und was.',
     /** Under the switches: push (#18) is not built yet, so nothing arrives today. */
     hint: 'Push-Benachrichtigungen kommen mit dem nächsten Update. Was du hier einstellst, gilt dann schon.',

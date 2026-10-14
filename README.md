@@ -84,7 +84,8 @@ do not hammer it). The Vitest suite never calls KLIPY (`tests/klipy.test.ts` rea
 
 ### Chat picture sweep locally
 
-Pictures whose message is gone are removed by the Edge Function `chat-media-sweep`, which the database
+Pictures whose message is gone, and the photos of Feed posts that are gone (bucket `feed-media`, since the Feed's photo posts: the
+same queue, the same function, one bucket after the other), are removed by the Edge Function `chat-media-sweep`, which the database
 asks through pg_net (the seed puts the Vault values in; nothing is sent without them). Without the function
 served the request fails quietly and the objects wait. To try it: add
 `CHAT_MEDIA_SWEEP_SECRET=local-chat-media-sweep-secret` to the secrets file for `supabase functions serve`,
@@ -153,7 +154,28 @@ dark, into `web/.email-preview/` (gitignored); `EMAIL_PREVIEW_OUT=<dir>` writes 
 mail as Supabase really sends it is in Mailpit (http://127.0.0.1:54324) after a sign-in.
 
 Hosted: the hosted project reads its copy through `deploy/supabase/config.toml`, which goes out with
-`supabase config push --workdir deploy`, by hand (see "Auth and database settings" above).
+`supabase config push --workdir deploy`, by hand (see "Auth and database settings" above). The generator also
+writes the same mail as a module, `supabase/functions/send-auth-email/magic_link.ts`, for the Send Email Hook
+(below); the same `pnpm emails:check` guards it.
+
+#### Sign-in mail through the hook, locally
+
+The hook function (`supabase/functions/send-auth-email`, plan: `docs/plans/mail-fallback.md`) is never called by the
+local stack, which sends to Mailpit. To see it work without a provider (needs Deno; the first run downloads
+`standardwebhooks`):
+
+```sh
+node supabase/functions/send-auth-email/local.mjs --resend daily --brevo ok     # Resend's day is over → Brevo takes it
+node supabase/functions/send-auth-email/local.mjs --resend daily --brevo down   # both refuse → 502 and its body
+```
+
+It starts stubs of Resend and Brevo, the function on port 3107 (`PORT=…`) with fake secrets, posts one correctly signed
+event and prints the answer and what each stub received, including the call that tells the Orga
+(`mail_trouble_report`; the stubs stand in for the project's API too). `--resend ok|daily|down`, `--brevo ok|down`. To use
+`supabase functions serve --env-file <file>` instead, put `node …/local.mjs --print-env` (a made-up hook secret) and
+`RESEND_API_KEY`/`BREVO_API_KEY` (any text) in the file, `RESEND_API_URL`/`BREVO_API_URL` pointing at stubs the
+function's container can reach, and pass `--url` to the script. `pnpm test` runs `tests/send-auth-email.test.ts` (the
+decisions) and, with Deno on the PATH, `tests/send-auth-email-function.test.ts` (the real function against the stubs).
 
 ### iOS (parked)
 
@@ -258,7 +280,7 @@ backfill, the auth settings) stay by hand: the release pull request says to chec
 |---|---|---|
 | App | Cloudflare Pages project `trappist` | GitHub integration: the branch `production` (moved by a release) → production; every other branch, `main` included (`main.trappist.pages.dev`), and every PR → a preview (`<hash>.trappist.pages.dev`, with a comment on the PR) |
 | Database, auth, photos | Supabase project `trappist` (`mtgmjgogkmjhsdzsuegl`), org "bookretreats", `eu-central-1` | Free plan, kept awake by `.github/workflows/keepalive.yml` (repo variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) |
-| Sign-in mail | Resend, domain `bookretreats-with-nina.com` (region Ireland) | Sender `Bookretreats <login@bookretreats-with-nina.com>`, custom SMTP in Supabase |
+| Sign-in mail | Resend, domain `bookretreats-with-nina.com` (region Ireland) | Sender `Bookretreats <login@bookretreats-with-nina.com>`, custom SMTP in Supabase. Free plan: 100 mails a day. **Fallback, built and switched off:** Brevo (300 a day, branded footer) through the Send Email Hook, see "Production: the sign-in mail through our own hook" |
 | Domain | Cloudflare zone `bookretreats-with-nina.com` | `app` CNAME → `trappist.pages.dev` (proxied) |
 | City search | Geoapify, project "trappist" | Key restricted by Allowed HTTP Origins |
 
@@ -316,8 +338,9 @@ order. Our server is not involved: no Edge Function, no secret. A GIF message ho
 **Production: sweeping chat pictures.** A chat picture must not outlive its message. The database queues the
 objects of deleted messages and asks the Edge Function `chat-media-sweep` to remove them through the Storage
 API; an hourly pg_cron job (`sweep-chat-media`, created by the migration; `pg_cron` and `pg_net` are already
-on, as for push) asks too and removes uploads older than 24 h that no message points at. Until steps 1-4 are
-done the objects stay (nothing breaks).
+on, as for push) asks too and removes uploads older than 24 h that no message points at. The Feed's photos (`feed-media`) use the
+same queue and function (`chat_media_trash.bucket`): the function now takes both buckets, so it must be deployed with the release that
+ships the Feed's photo posts. Until steps 1-4 are done the objects stay (nothing breaks).
 
 1. `supabase db push` (the migration `20270303120000_chat_media_sweep.sql`: the queue, the triggers, the
    service-role functions, the cron job).
@@ -455,7 +478,8 @@ no SQL editor step afterwards.
 **Auth and database settings** live in `deploy/supabase/config.toml`, the hosted project's own small
 config (site URL, redirect URLs, confirmations on, six-digit codes valid an hour, the two German
 templates from `supabase/templates/magic_link.html`, copied to `deploy/supabase/templates/` because the CLI
-refuses paths outside its workdir (CI checks the copy is identical), SMTP, 100 mails an hour, SSL enforced). It
+refuses paths outside its workdir (CI checks the copy is identical), SMTP, 100 mails an hour, SSL enforced, and the Send Email Hook
+block, `enabled = false`). It
 declares only what it means to manage; `config push` leaves everything else alone:
 
 ```sh
@@ -469,6 +493,40 @@ stays by hand.
 The SMTP password (the Resend key) is not in the file: with `RESEND_SMTP_KEY` unset, `push` reports
 it "not set" and keeps the hosted one. It was put there by Resend's Supabase integration. Turning on
 SSL enforcement restarts the database (about two minutes).
+
+**Production: the sign-in mail through our own hook** (manual, owner-run; built and **switched off**, plan
+`docs/plans/mail-fallback.md`). Resend's free plan allows 100 mails a day, the members are about 95: on a busy day
+`signInWithOtp` would fail until 00:00 UTC. Supabase allows one SMTP host, so the fallback runs through the
+**Send Email Hook**: Auth posts every mail to the Edge Function `send-auth-email`, which sends the same sign-in mail
+through Resend and, when Resend refuses (its `429 daily_quota_exceeded`, or anything else), through Brevo (free: 300 a day,
+a Brevo footer in the mail). Both refusing answers `502`, so the app shows its „etwas schiefgegangen“ sentence instead of
+leaving a member waiting. Nothing changes for a member (`docs/parity.md`). In this order:
+
+1. Brevo: account, authenticate the domain (its DKIM/verification records in Cloudflare; leave the apex SPF and `_dmarc` as
+   they are, see Mail DNS below), add the sender `login@bookretreats-with-nina.com`, create an **API v3** key. The privacy
+   policy (`web/app/content/legal/datenschutz.md`) already names Brevo as the fallback sender of the codes.
+2. Secrets on the function: `supabase secrets set RESEND_API_KEY=… BREVO_API_KEY=… SEND_EMAIL_HOOK_SECRET='v1,whsec_…' --project-ref mtgmjgogkmjhsdzsuegl`
+   (`SEND_EMAIL_HOOK_SECRET`: `openssl rand -base64 32`, prefixed `v1,whsec_`, or the one the dashboard generates; before step 4).
+3. The function goes out with the release like every function (`verify_jwt = false`, `supabase/config.toml`); by hand
+   `supabase functions deploy send-auth-email --use-api`. With the hook off nobody calls it.
+4. Enable: Dashboard → Authentication → Hooks → Send Email → HTTPS, URL
+   `https://mtgmjgogkmjhsdzsuegl.supabase.co/functions/v1/send-auth-email`, the same secret. Or `enabled = true` in
+   `deploy/supabase/config.toml` (`[auth.hook.send_email]`, off in the file) and
+   `SEND_EMAIL_HOOK_SECRET=… supabase config push --workdir deploy --project-ref mtgmjgogkmjhsdzsuegl`.
+5. Sign in once with a real address; Dashboard → Edge Functions → `send-auth-email` → Logs says `sent via resend` (or
+   `sent via brevo [resend=daily_quota_exceeded …]` on a day Resend refuses).
+
+**The Orga is told when mail has trouble** (plan §9; nothing happens while the hook is off). Whenever Resend did not send
+alone, the function tells the database afterwards (`mail_trouble_report`, service role, through the `SUPABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY` the runtime provides: no new secret): a Protokoll line `mail_fallback` / `mail_failed`
+(no actor, the recipient's account id, each provider's name, status and word, never the code or the address), and a
+Web Push to the admins („Anmelde-Mail: Resend-Limit erreicht, Brevo hat übernommen“ / „Anmelde-Mail konnte nicht gesendet
+werden“), at most one per kind and hour, on by default, a switch under Einstellungen → Orga. The Orga's home shows
+„Mail: Fallback heute 3×“ on a day with trouble. It needs the push setup of "Production: enabling push".
+
+**Rollback, one step, no deploy:** switch the hook **off** (Dashboard → Authentication → Hooks → Send Email). Supabase's own
+SMTP path through Resend (still in `deploy/supabase/config.toml`) is back at once. Only the sign-in mail is handled: with
+the hook on, an invite from the dashboard or a password reset would be refused (the app has neither).
 
 **Mail DNS** (zone `bookretreats-with-nina.com`): **sending** is unchanged, as in the sign-in mail row
 above — DKIM at `resend._domainkey`, SPF and the bounce MX on `send.`/`rsend.` (Resend's envelope

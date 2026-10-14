@@ -105,6 +105,25 @@ describe('the Feed\'s notifications', () => {
     })
   })
 
+  it('the Orga\'s mail news: no name, the Protokoll, one tag per sort (docs/plans/mail-fallback.md)', () => {
+    const d = { conversation_id: null, post_id: null, actor_first_name: null }
+    expect(buildPayload({ ...d, kind: 'orga_mail_cap' })).toEqual({
+      kind: 'orga_mail_cap',
+      title: 'Orga',
+      body: 'Anmelde-Mail: Resend-Limit erreicht, Brevo hat übernommen',
+      url: '/orga/protokoll',
+      tag: 'orga_mail_cap',
+    })
+    expect(buildPayload({ ...d, kind: 'orga_mail_fallback' })).toMatchObject({
+      body: 'Anmelde-Mail: Resend hat nicht gesendet, Brevo hat übernommen',
+      url: '/orga/protokoll',
+    })
+    expect(buildPayload({ ...d, kind: 'orga_mail_failed' })).toMatchObject({
+      body: 'Anmelde-Mail konnte nicht gesendet werden',
+      tag: 'orga_mail_failed',
+    })
+  })
+
   it('an announcement and a friend\'s post: one tag each for the whole feed', () => {
     expect(buildPayload({ kind: 'feed_pinned', conversation_id: null, post_id: POST, actor_first_name: 'Nina' })).toEqual({
       kind: 'feed_pinned',

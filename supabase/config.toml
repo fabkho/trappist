@@ -412,6 +412,13 @@ verify_jwt = true
 [functions.screens]
 verify_jwt = false
 
+# The sign-in mail through our own hook (supabase/functions/send-auth-email, docs/plans/mail-fallback.md):
+# Resend first, Brevo when Resend refuses. Supabase Auth posts the mail here, signed with standardwebhooks, so no
+# JWT: the function checks the signature (SEND_EMAIL_HOOK_SECRET). Hosted only and off until the owner turns
+# it on (README, "Production"); the local stack keeps sending to Mailpit, `[auth.hook.send_email]` is not set here.
+[functions.send-auth-email]
+verify_jwt = false
+
 [analytics]
 enabled = false
 port = 54327
