@@ -23,15 +23,19 @@
 -- `admin_log` (actor_id), `feed_posts` (hidden_by, pinned_by), `feed_comments`
 -- (hidden_by, reply_to_id) and `feed_poll_votes`' `(option_id, post_id)` — that
 -- one is served by the primary key, which starts at `option_id`.
+--
+-- `if not exists`, so a database that already carries one of them (this workstream's first version, or another
+-- branch's) still applies the rest. That silences a *different* index under the same name, which the pgTAP case
+-- `audit_advisors_test.sql` catches: it checks each one's columns, not just its name.
 
-create index push_events_actor_idx on public.push_events (actor);
-create index push_events_comment_idx on public.push_events (comment_id);
-create index push_events_conversation_idx on public.push_events (conversation_id);
+create index if not exists push_events_actor_idx on public.push_events (actor);
+create index if not exists push_events_comment_idx on public.push_events (comment_id);
+create index if not exists push_events_conversation_idx on public.push_events (conversation_id);
 
-create index reports_reported_idx on public.reports (reported_id);
-create index reports_post_idx on public.reports (post_id);
-create index reports_comment_idx on public.reports (comment_id);
-create index reports_conversation_idx on public.reports (conversation_id);
-create index reports_resolved_by_idx on public.reports (resolved_by);
+create index if not exists reports_reported_idx on public.reports (reported_id);
+create index if not exists reports_post_idx on public.reports (post_id);
+create index if not exists reports_comment_idx on public.reports (comment_id);
+create index if not exists reports_conversation_idx on public.reports (conversation_id);
+create index if not exists reports_resolved_by_idx on public.reports (resolved_by);
 
-create index feed_poll_votes_voter_id_idx on public.feed_poll_votes (voter_id);
+create index if not exists feed_poll_votes_voter_id_idx on public.feed_poll_votes (voter_id);
