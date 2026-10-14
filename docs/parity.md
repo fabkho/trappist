@@ -233,6 +233,9 @@ Flow: `web/e2e/shell.spec.ts` (finished: Karte, open tabs, the legal pages offli
 ### Karte  (web: `app/pages/karte.vue`, `components/map/*`, `stores/map.ts`, `assets/map/style.json`, `components/shell/ShellLocked.vue`)
 Purpose: the map of members (spec 4.3, #10, #11, #13): every complete member she may see as a face at her
 jittered city pin, herself included (never an admin who hid her profile, see Einstellungen), with a weekend filter. Locked until her own profile is complete.
+A member with a **second place** (Wohnort + Zweitwohnsitz, test round 10) has a second face at that place, in
+the same style, and either face opens the same profile; both faces are the same member, so a cluster that holds
+her counts her once.
 States: locked · loading (the paper, no faces yet) · content · alone (empty state) · load failed (banner, with or
 without faces from before) · no map in this browser (no WebGL) · profile could not be loaded (see the gate)
 Layout, top to bottom:
@@ -283,7 +286,9 @@ Markers (DESIGN.md §6, MOTION.md):
   else's; a cluster she is part of carries the `accent` ring inside its disc (`data-me`, the hint "Du bist dabei.
   Zum Vergrößern tippen.") and is drawn on top, so she still finds herself.
   Folding is recomputed each time the camera comes to rest: on screen, closest pair first, merged at their
-  weighted centre, until no two circles are nearer than 64, the pin's 44 plus a 20 margin (`components/map/cluster.ts`); at zoom 13 nothing folds
+  weighted centre, until no two circles are nearer than 64, the pin's 44 plus a 20 margin (`components/map/cluster.ts`); at zoom 13 nothing folds.
+  Every place is its own point (`components/map/faces.ts`): a member with two places draws two faces, and a
+  cluster's disc counts each member once even when both of her places fell into it
 - faces that were not on the map a moment ago arrive with Drop (opacity 0→1, 12 down, the avatar spring, a named exception in docs/MOTION.md), staggered
   40 ms apart from the centre of the map outwards, at most 15; the rest appear at once. The first faces of the
   session drop in, a return to the tab just shows them. Reduce Motion: a `standard` fade, no fall, no stagger
@@ -324,7 +329,8 @@ Accessibility: every face is a button named "Name, Stadt"; her own adds the desc
 dein Profil."; a cluster is named "<n> Mitglieder: <up to three names>[ und <k> weitere]" with "Zum Vergrößern
 tippen."; the chips are toggle buttons (`aria-pressed`) in a group "Nach Volume filtern"; the banner is an
 alert. The list alternative for screen readers: Friends → „Alle Mitglieder“ (DESIGN.md §10, see Friends)
-- the host's marker is announced "Nina Sommer, Gastgeberin, Kassel" (name, the role, the city; M5)
+- the host's marker is announced "Nina Sommer, Gastgeberin, Kassel" (name, the role, the city; M5); a second
+  face names the city of *its* pin ("Nina Sommer, Greifswald" for her second place)
 IDs: `karte.canvas`, `karte.marker` (each other member, `data-member-id`), `karte.markerMe`, `karte.cluster`
 (`data-count`, `data-me` when her face is in it), `karte.filterAll`, `karte.filter` (each weekend, `data-weekend-id`), `karte.locate`,
 `karte.empty` (the card of the alone state; its `UiEmptyState` is `karte.alone`: `karte.alone.emptyTitle`, `karte.alone.empty`),
@@ -1210,7 +1216,7 @@ stand only in the head, her weekends only in the facts.
 States: complete · incomplete (what she has so far) · profile could not be loaded
 Content, in order (parts are left out when there is nothing in them):
 - head, centred: her face (photo, or her initials from `initialsAvatar` in mono in a hairline ring on a solid fill,
-  lifted like a cover), her name (`title`), her Beruf (`subhead`, `inkMuted`, `profile.job`; none: no line), one mono line in capitals "<age> · 🎂 <d. monat> · <city>" (age exact, counted from her
+  lifted like a cover), her name (`title`), her Beruf (`subhead`, `inkMuted`, `profile.job`; none: no line), one mono line in capitals "<age> · 🎂 <d. monat> · <city> · <zweiter Ort>" (her second place stands beside the first, "Hannover · Greifswald", `placeNames` in `app/utils/places.ts`; age exact, counted from her
   date of birth, `ageFrom`, as the database counts it; her own birthday shown the way the others see it: day and month; the cake
   is `UiIcon` `cake`, the birthday part carries aria-label „Geburtstag 12. März“, `profile.birthday`), her emojis large (24), her words ("Über mich") in the serif
   italic, balanced.
@@ -2099,7 +2105,7 @@ IDs: `wizard.preview` (`data-step`), `wizard.previewName`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Step 1 · Über dich  (web: `app/components/wizard/StepAbout.vue`)
-Purpose: name, date of birth ("Geburtstag") and the city (spec 4.2 fields 1, 2, 4).
+Purpose: name, date of birth ("Geburtstag") and the city (spec 4.2 fields 1, 2, 4), and, optionally, a second place ("Zweiter Ort (optional)", Zweitwohnsitz / "zweite Heimat", test round 10).
 States: empty · filled · searching ("Suche …") · results · no results ("Kein Ort in Deutschland gefunden.") ·
 search down · picked (check mark in the field)
 Actions → result:
@@ -2115,8 +2121,14 @@ Actions → result:
   Geoapify alone). Results show name and region (the state, "Niedersachsen"; namesakes in one state also the
   county; Photon: "Landkreis Stade, Niedersachsen"); under them the caption "Ortssuche: © Geoapify · ©
   OpenStreetMap" (or "© Photon"), both links. Tapping one picks it. Typing over a picked city un-picks it.
-- "Weiter" → checked on the device, then `saveAboutYou({ name, birthDate, city })` (`birthDate` ISO `YYYY-MM-DD`) is queued. The stored place is
-  sent back unchanged when she did not pick another, so her pin does not move.
+- second place: under the Wohnort, a dashed "Zweiten Ort hinzufügen" (`wizardAbout.city2Add`, the same shape as
+  the books' and authors' add buttons) opens a second `CityField` — the same search, its own words ("Zweiter Ort
+  (optional)", the hint "Auch dort setzen wir deinen Punkt ein Stück daneben. Du kannst den zweiten Ort jederzeit
+  entfernen."), "Entfernen" (`wizardAbout.city2Remove`) in its label row takes it away again. Optional: the step
+  stays "nur das Nötigste" for everybody who has one place.
+- "Weiter" → checked on the device, then `saveAboutYou({ name, birthDate, city, city2 })` (`birthDate` ISO `YYYY-MM-DD`) is queued. The stored places are
+  sent back unchanged when she did not pick another, so neither pin moves; the second place left out leaves it
+  alone, `city2: null` (the sheet's "Entfernen") clears it.
 Edge cases (exact copy):
 - empty name: "Bitte gib deinen Namen ein." · empty date: "Bitte gib dein Geburtsdatum ein." · not a whole date:
   "Bitte gib dein Geburtsdatum vollständig an." · no picked city: "Bitte wähle deinen Ort aus der Liste."
@@ -2126,15 +2138,20 @@ Edge cases (exact copy):
   Germany: "Bitte wähle einen Ort in Deutschland." (database only; comes back as a refused write)
 - search down (Geoapify failing with a key, or Photon without one): "Die Ortssuche antwortet gerade nicht. Bitte versuch es gleich noch einmal."
 - hint under the city: "Wir speichern nur den Ort und setzen deinen Punkt auf der Karte ein Stück daneben."
+- the same place twice: "Das ist schon dein Wohnort. Zwei gleiche Orte sind einer." (`samePlace`, the first name
+  folded; the database drops a duplicate too, so nothing is stored twice)
 - sentences go as soon as the field they are about changes
 Native note: the result list is a combobox (arrow keys, Enter, Escape on web); a native port uses its search
 field with suggestions.
 Beruf (optional, between name and birthday): `UiField` "Beruf", placeholder "z. B. Buchhändlerin", hint "Steht unter
 deinem Namen. Bis zu 60 Zeichen, kann leer bleiben."; over 60: "Dein Beruf darf höchstens 60 Zeichen lang sein."
-The city search is its own component (`CityField`), shared with Profil bearbeiten's Wohnort sheet.
+The city search is its own component (`CityField`), shared with Profil bearbeiten's Wohnort sheet; it names its
+own ids and test ids per field (`testid`/`name`: the Wohnort keeps `wizardAbout.city`/`wizard-city`, the second
+place is `wizardAbout.city2`/`wizard-city2`), so two of them on one page never share an id.
 IDs: `wizardAbout.name`, `wizardAbout.nameError`, `wizardAbout.job`, `wizardAbout.jobError`, `wizardAbout.birthDate`, `wizardAbout.birthDateError`,
 `wizardAbout.city`, `wizardAbout.cityResult`, `wizardAbout.cityError`, `wizardAbout.searchError`,
-`wizardAbout.attribution`, `wizardAbout.error`
+`wizardAbout.attribution`, `wizardAbout.error`, `wizardAbout.city2Add`,
+`wizardAbout.city2` (+ `.city2Result`, `.city2Error`, `.city2Remove`, `.searchError`, `.attribution`)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Step 2 · Foto  (web: `app/components/wizard/StepPhoto.vue`, `WizardCrop.vue`, `app/composables/useCrop.ts`)
@@ -2491,7 +2508,9 @@ action); body = just that field, from what is stored now (or what she had entere
   crop over the screen, Sichern sends the change.
 - Name (≤ 40, `UiField`, "Vor- und Nachname"), Beruf (≤ 60, optional, hint "Freiwillig, bis 60 Zeichen. Steht unter
   deinem Namen.", placeholder "z. B. Lehrerin, Hebamme, Studentin"), Lieblings-Emojis (hint "Mit der Emoji-Tastatur.").
-- Wohnort: the wizard's city search (`CityField`, shared with the wizard's step); only a picked place counts. The
+- Wohnort: the wizard's city search (`CityField`, shared with the wizard's step) **and the second place**
+  ("Zweiter Ort (optional)", `wizardAbout.city2*`, removable like in the wizard; the row's value names both,
+  "Freiburg im Breisgau · Greifswald"); only a picked place counts. The
   answers open straight under the field (top-anchored) and the field scrolls to the top of the sheet. With the keyboard
   up on iOS, every sheet's body ends at the visual viewport's bottom and the sheet's own surface goes on below it for
   three touch targets (r8: iOS 26's form accessory bar ‹ › ✓ is a pill over the keyboard, outside the visual viewport,

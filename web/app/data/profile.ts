@@ -79,7 +79,7 @@ export type BookInput = {
   blurb?: string | null
 }
 
-/** A picked place: what `searchCities` returns fits, so does a stored one. */
+/** A picked place: what `searchCities` returns fits, so does a stored one — her Wohnort and, optionally, her second place alike. */
 export type Place = { name: string; lat: number; lng: number }
 
 /** One of the retreat weekends the wizard offers. */
@@ -163,6 +163,14 @@ export type OwnProfile = {
   city: string | null
   lat: number | null
   lng: number | null
+  /**
+   * Her second place (Zweitwohnsitz, "zweite Heimat"), optional, in the same shape as `city`:
+   * `lat2`/`lng2` are its own jittered pin (~2 km around the centre she picked). The three go
+   * together: either all of them are null or none.
+   */
+  city2: string | null
+  lat2: number | null
+  lng2: number | null
   /** Any number of distinct keys once chosen; empty before. */
   genres: Genre[]
   /** Her own wording, kept exactly when `genres` contains `andere`. */
@@ -217,6 +225,7 @@ export type ProfileField =
   | 'name'
   | 'birthDate'
   | 'city'
+  | 'city2'
   | 'genres'
   | 'genreOther'
   | 'bio'
@@ -435,6 +444,12 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
   },
   { match: 'profiles_city_len', field: 'city', sentence: 'Bitte wähle deinen Ort aus der Liste.' },
   {
+    match: 'profiles_location2_complete',
+    field: 'city2',
+    sentence: 'Bitte wähle deinen zweiten Ort aus der Liste.',
+  },
+  { match: 'profiles_city2_len', field: 'city2', sentence: 'Bitte wähle deinen zweiten Ort aus der Liste.' },
+  {
     match: 'profiles_genres_count',
     field: 'genres',
     sentence: 'Bitte wähle Genres aus der Liste.',
@@ -652,6 +667,9 @@ type ProfileRow = {
   city: string | null
   lat: number | null
   lng: number | null
+  city2: string | null
+  lat2: number | null
+  lng2: number | null
   genres: Genre[] | null
   genre_other: string | null
   bio: string | null
@@ -695,7 +713,7 @@ const byVolume = (a: Weekend, b: Weekend) => a.volume - b.volume
 // Her links with the weekend each points at; a retired weekend is not readable
 // to members and comes back as null.
 const PROFILE_COLUMNS =
-  'id, name, city, lat, lng, genres, genre_other, bio, job, avatar_path, wizard_step, ' +
+  'id, name, city, lat, lng, city2, lat2, lng2, genres, genre_other, bio, job, avatar_path, wizard_step, ' +
   'reading_language, drinks, drink_other, emojis, hobbies, hobby_other, reading_formats, pets, sub_range, sub_count, ' +
   'completed_at, updated_at, books(kind, position, title, author, cover), ' +
   'screens(position, title, kind, tmdb_id, year, poster), ' +
@@ -990,6 +1008,9 @@ export function createProfile(client: SupabaseClient) {
         city: data.city,
         lat: data.lat,
         lng: data.lng,
+        city2: data.city2,
+        lat2: data.lat2,
+        lng2: data.lng2,
         genres: data.genres ?? [],
         genreOther: data.genre_other,
         bio: data.bio,
@@ -1037,13 +1058,15 @@ export function createProfile(client: SupabaseClient) {
      * pin jittered ~2 km around `city`; passing back the stored place (from
      * `getOwnProfile`) unchanged keeps the pin where it is.
      */
-    saveAboutYou({ name, birthDate, city, job }: { name: string; birthDate: string; city: Place; job?: string | null }) {
+    saveAboutYou({ name, birthDate, city, city2, job }: { name: string; birthDate: string; city: Place; city2?: Place | null; job?: string | null }) {
       return update({
         name,
         birth_date: birthDate,
         city: city.name,
         lat: city.lat,
         lng: city.lng,
+        // Left out means "as it is": a write from before the second place must not clear it.
+        ...(city2 === undefined ? {} : { city2: city2?.name ?? null, lat2: city2?.lat ?? null, lng2: city2?.lng ?? null }),
         ...(job === undefined ? {} : { job: job?.trim() || null }),
       })
     },

@@ -110,6 +110,7 @@ const papier = computed({
           :age="age"
           :birthday="birthday"
           :city="p.city"
+          :city2="p.city2"
           :emojis="p.more?.emojis ?? []"
           :about="p.bio"
           heading="h1"

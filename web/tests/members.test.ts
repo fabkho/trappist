@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { createMembers, MEMBER_UNAVAILABLE, type MapMember } from '@/data/members'
 import { ageFrom, createProfile } from '@/data/profile'
 import { NO_MORE } from '@/data/more'
-import { completeMember, FREIBURG, signUpMember, type CompletedProfile, type Member } from './support/member'
+import { completeMember, FREIBURG, GREIFSWALD, signUpMember, type CompletedProfile, type Member } from './support/member'
 import { tinyJpeg } from './support/photo'
 import { connectMembers } from './support/conversation'
 
@@ -56,6 +56,9 @@ describe('the map', () => {
       city: FREIBURG.name,
       lat: expect.any(Number),
       lng: expect.any(Number),
+      city2: null,
+      lat2: null,
+      lng2: null,
       avatarUrl: null,
       weekendIds: [beritFilled.weekendId],
       isMe: false,
@@ -139,6 +142,8 @@ describe('the profile sheet', () => {
       birthday: beritFilled.birthDate.slice(5),
       job: null,
       city: FREIBURG.name,
+      // Her second place is optional; this fixture has none.
+      city2: null,
       avatarUrl: null,
       // The number, never the title: that stays with the Orga.
       weekendVolumes: [beritFilled.weekendVolume],
@@ -165,6 +170,7 @@ describe('the profile sheet', () => {
       'bio',
       'birthday',
       'city',
+      'city2',
       'genreOther',
       'genres',
       'handles',
@@ -276,5 +282,68 @@ describe('Mehr über dich on the sheet', () => {
     // And never on the map.
     const { data: map } = await createMembers(ida.client).listMapMembers()
     expect(JSON.stringify(map)).not.toContain('berit.liest')
+  })
+})
+
+/**
+ * Her second place (Testrunde 10). It runs last in this file: Berit keeps it from here on, and the
+ * assertions above are about a member with one place.
+ */
+describe('the second place', () => {
+  let ida: Member
+  let berit: Member
+
+  beforeAll(async () => {
+    ida = await signUpMember('Ida Zweitort')
+    berit = await signUpMember('Berit Zweitort')
+    await completeMember(ida)
+    await completeMember(berit)
+    const profile = createProfile(berit.client)
+    const { data: before, error } = await profile.getOwnProfile()
+    if (!before) throw new Error(`Could not read the own profile: ${error}`)
+    const saved = await profile.saveAboutYou({
+      name: 'Berit Zweitort',
+      birthDate: before.birthDate!,
+      // The stored place goes back unchanged, so only the second pin is new.
+      city: { name: before.city!, lat: before.lat!, lng: before.lng! },
+      city2: GREIFSWALD,
+    })
+    if (saved.error) throw new Error(`Could not add the second place: ${saved.error}`)
+  })
+
+  it('gives the map a second pin at her second place, with its own city', async () => {
+    const { data, error } = await createMembers(ida.client).listMapMembers()
+    expect(error).toBeNull()
+    const marker = data!.find((m) => m.id === berit.id)!
+    expect(marker.city).toBe(FREIBURG.name)
+    expect(marker.city2).toBe('Greifswald')
+    // Her own jittered point, like the first one, and never the centre that was picked.
+    expect(kmBetween({ lat: marker.lat2!, lng: marker.lng2! }, GREIFSWALD)).toBeLessThanOrEqual(2.05)
+    expect([marker.lat2, marker.lng2]).not.toEqual([GREIFSWALD.lat, GREIFSWALD.lng])
+    expect(kmBetween({ lat: marker.lat!, lng: marker.lng! }, FREIBURG)).toBeLessThanOrEqual(2.05)
+  })
+
+  it('names both cities on her sheet, and carries no point of hers', async () => {
+    const { data, error } = await createMembers(ida.client).getMemberProfile(berit.id)
+    expect(error).toBeNull()
+    expect(data!.city).toBe(FREIBURG.name)
+    expect(data!.city2).toBe('Greifswald')
+    // The sheet draws names, not places: not a single point of hers is in it.
+    expect(Object.keys(data!).filter((key) => /lat|lng/.test(key))).toEqual([])
+  })
+
+  it('takes the second place away again, and the map loses the pin', async () => {
+    const profile = createProfile(berit.client)
+    const { data: before } = await profile.getOwnProfile()
+    await profile.saveAboutYou({
+      name: 'Berit Zweitort',
+      birthDate: before!.birthDate!,
+      city: { name: before!.city!, lat: before!.lat!, lng: before!.lng! },
+      city2: null,
+    })
+    const marker = (await createMembers(ida.client).listMapMembers()).data!.find((m) => m.id === berit.id)!
+    expect([marker.city2, marker.lat2, marker.lng2]).toEqual([null, null, null])
+    // The first pin stays where the database put it.
+    expect(kmBetween({ lat: marker.lat!, lng: marker.lng! }, FREIBURG)).toBeLessThanOrEqual(2.05)
   })
 })

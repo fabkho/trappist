@@ -37,6 +37,9 @@ const stored: OwnProfile = {
   city: 'Freiburg im Breisgau',
   lat: 47.99,
   lng: 7.85,
+  city2: null,
+  lat2: null,
+  lng2: null,
   genres: [],
   genreOther: null,
   bio: null,
@@ -63,6 +66,7 @@ describe('the draft', () => {
       birthDate: '1990-06-15',
       job: '',
       city: { name: 'Freiburg im Breisgau', lat: 47.99, lng: 7.85 },
+      city2: null,
     })
     editSection(draft, 'about', { name: 'Ida T.', birthDate: '1991-02-03', city: null })
     expect(formValues('about', stored, draft)).toEqual({ name: 'Ida T.', birthDate: '1991-02-03', city: null })

@@ -49,7 +49,7 @@ import type { KeyValueStorage } from './saveQueue'
  * `birthDate`: ISO `YYYY-MM-DD` as the date field gives it, '' while empty. `job` (Beruf, '' for none): a form
  * that has no field for it leaves it out and the write leaves her Beruf alone.
  */
-export type AboutValues = { name: string; birthDate: string; city: Place | null; job?: string }
+export type AboutValues = { name: string; birthDate: string; city: Place | null; city2?: Place | null; job?: string }
 /** Her weekends are not in it: they come from invite codes and the Orga, never from this form. */
 export type WeekendsGenreValues = { genres: Genre[]; genreOther: string }
 /** One field pair of a book list; `coverSource` is the picked suggestion's cover (`BookInput.coverSource`), kept until the list is saved. */
@@ -194,6 +194,9 @@ export function storedValues<S extends DraftStep>(step: S, p: OwnProfile | null)
       // database put it; a newly picked city is jittered afresh.
       city:
         p?.city && p.lat != null && p.lng != null ? { name: p.city, lat: p.lat, lng: p.lng } : null,
+      // The second place the same way (absent means "she has none").
+      city2:
+        p?.city2 && p.lat2 != null && p.lng2 != null ? { name: p.city2, lat: p.lat2, lng: p.lng2 } : null,
     }),
     'weekends-genre': () => ({
       genres: [...(p?.genres ?? [])],
