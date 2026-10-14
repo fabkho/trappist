@@ -26,6 +26,17 @@ export const APPLY_INSTALL_WAIT_MS = 60_000
 /** `updateServiceWorker(true)` reloads by itself once the worker took over; if that never comes, so do we. */
 export const RELOAD_FALLBACK_MS = 4_000
 
+/**
+ * How long the waiting worker is given to take over after `updateServiceWorker(true)` (`SKIP_WAITING` →
+ * it activates, claims the page and vite-pwa reloads on `controllerchange`). Posting the message itself
+ * returns at once — vite-pwa awaits its own registration first, and on iOS the activation can be left
+ * hanging — so the tap may not wait for that promise: normally the reload comes in under a second, and
+ * `RELOAD_FALLBACK_MS` after it, at the latest, so do we.
+ */
+export const ACTIVATE_WAIT_MS = 5_000
+/** A `location.reload()` that did not take (an iPhone home-screen app ignores one now and then) is followed by this. */
+export const RELOAD_RETRY_MS = 1_500
+
 export interface WorkerLike {
   state: string
   addEventListener(type: 'statechange', listener: () => void): void
@@ -176,7 +187,8 @@ export async function checkForUpdate(deps: CheckDeps): Promise<UpdateCheck> {
 }
 
 export interface ApplyDeps {
-  registration: RegistrationLike | null | undefined
+  /** The page's registration — a value, or the promise of one (`getRegistration()`); awaited, but never for ever. */
+  registration: Promise<RegistrationLike | null | undefined> | RegistrationLike | null | undefined
   /** vite-pwa's `updateServiceWorker(true)`: posts SKIP_WAITING and reloads once the worker is in control. */
   activateWaiting: () => Promise<void> | void
   reload: () => void
@@ -199,17 +211,63 @@ export interface ApplyDeps {
  * with no worker taking over, the reload is answered from the active worker's precache. The look and the
  * install together get `installWaitMs` at most; then whatever waits takes over, and the page reloads once.
  * Nothing here repeats by itself.
+ *
+ * Whatever happens, this ends in `reload()` — that is the whole point of the tap (owner, 2026-10-14: an
+ * iPhone tap „did nothing, nothing visible“). Every step is capped (`applyUpdate` returns in `installWaitMs`
+ * + `ACTIVATE_WAIT_MS` + `reloadFallbackMs` at the very most, so `applying` cannot stay true and no button
+ * stays dead) and every failure is swallowed: a look, an activation and vite-pwa's own reload each may
+ * reject, hang, or never come at all (WebKit leaves `controllerchange` out, and its `update()` answers only
+ * after an install under way). A tap that cannot bring a new worker still reloads — into the build the
+ * active worker serves — and says so in Einstellungen (stores/appUpdate.ts, `result: 'failed'`).
  */
 export async function applyUpdate(deps: ApplyDeps): Promise<void> {
   const waitMs = deps.installWaitMs ?? APPLY_INSTALL_WAIT_MS
   const started = Date.now()
-  let timer: ReturnType<typeof setTimeout> | undefined
-  await Promise.race([deps.check(), new Promise((resolve) => (timer = setTimeout(resolve, waitMs)))])
-  clearTimeout(timer)
-  await whenInstalled(deps.registration?.installing ?? null, Math.max(0, waitMs - (Date.now() - started)))
-  if (deps.registration?.waiting) {
-    await deps.activateWaiting()
-    await new Promise((resolve) => setTimeout(resolve, deps.reloadFallbackMs ?? RELOAD_FALLBACK_MS))
+  const left = () => Math.max(0, waitMs - (Date.now() - started))
+  // Every step is bounded and every failure is swallowed: whatever the browser does with the worker,
+  // her tap ends in a reload (the harness: WebKit's `update()` answers only after an install under way,
+  // vite-pwa's `updateServiceWorker` awaits its own registration, and on an iPhone the reload on
+  // `controllerchange` never comes — without this, a tap that hangs on any of those does nothing at all
+  // and leaves the button busy for ever).
+  try {
+    await within(Promise.resolve(deps.check()), undefined, left())
+    // The registration may be a promise (`getRegistration` answers at once, but not in every browser).
+    const registration = await within(Promise.resolve(deps.registration), undefined, Math.min(ACTIVATE_WAIT_MS, left()))
+    await whenInstalled(registration?.installing ?? null, left())
+    if (registration?.waiting) {
+      await within(Promise.resolve(deps.activateWaiting()), undefined, Math.min(ACTIVATE_WAIT_MS, left()))
+      // vite-pwa reloads on `controllerchange`; when that does not come (WebKit), the reload below does.
+      await sleep(Math.min(deps.reloadFallbackMs ?? RELOAD_FALLBACK_MS, left()))
+    }
+  } catch {
+    // Nothing may keep the button busy: the reload is the answer.
   }
   deps.reload()
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/**
+ * `work` gets `ms` at most, and neither a rejection nor a promise that never settles may hold the caller:
+ * the tap's own reload is what closes the sheet, so it may not depend on a step that never answers.
+ */
+export async function within<T>(work: Promise<T>, fallback: T, ms: number): Promise<T> {
+  const done = work.catch(() => fallback)
+  return Promise.race([done, sleep(ms).then(() => fallback)])
+}
+
+/**
+ * The reload that ends the tap and the only way the sheet goes away. An installed iPhone app ignores a
+ * `reload()` now and then (WebKit, standalone); a page that is still there a moment later navigates once
+ * more, so the tap always ends in a navigation. Never more than once: the second try is a page load like
+ * any other, and the code that asked for it is gone with the first.
+ */
+export function reloadApp(
+  location: Pick<Location, 'reload' | 'replace' | 'href'>,
+  later: (fn: () => void, ms: number) => unknown = (fn, ms) => setTimeout(fn, ms),
+): void {
+  location.reload()
+  later(() => location.replace(location.href), RELOAD_RETRY_MS)
 }
