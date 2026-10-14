@@ -909,8 +909,8 @@ create trigger feed_posts_broadcast
 
 -- ------------------------------------------------------------------ the export
 
--- As in 20270318120000_profile_fields_autobuy_authors.sql, plus her Feed posts (text, visibility, when) and her reactions
--- on posts (each with the post's time and its author's name, so she can find it).
+-- As in 20270324120000_book_isbn_blurb.sql (books with isbn and blurb), plus her Feed posts (text, visibility, when) and her
+-- reactions on posts (each with the post's time and its author's name, so she can find it).
 create or replace function public.export_my_data()
 returns jsonb
 language plpgsql
@@ -970,7 +970,7 @@ begin
 
     'books', coalesce((
       select jsonb_agg(jsonb_build_object(
-               'kind', b.kind, 'position', b.position, 'title', b.title, 'author', b.author, 'cover', b.cover,
+               'kind', b.kind, 'position', b.position, 'title', b.title, 'author', b.author, 'cover', b.cover, 'isbn', b.isbn, 'blurb', b.blurb,
                'created_at', b.created_at, 'updated_at', b.updated_at)
              order by b.kind desc, b.position)
         from public.books b

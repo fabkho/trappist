@@ -8,7 +8,7 @@
 -- the live event feed.new, the export.
 
 begin;
-select plan(94);
+select plan(95);
 
 create schema if not exists tests;
 
@@ -332,8 +332,12 @@ select is(tests.events(:'nora_id', :'p_live_a'), 0, 'nor an unfinished profile')
 
 -- ------------------------------------------------------------------ the export
 
+reset role;
+update public.books set isbn = '9783518465080', blurb = 'Ein Klappentext.' where profile_id = :'anna_id' and kind = 'top';
 select tests.act_as(:'anna_id');
 select is(jsonb_array_length(public.export_my_data() -> 'feed_posts'), 3, 'the export lists her posts');
+select is((public.export_my_data() -> 'books' -> 0 ->> 'isbn') || '|' || (public.export_my_data() -> 'books' -> 0 ->> 'blurb'),
+  '9783518465080|Ein Klappentext.', 'and still her books'' isbn and blurb (the export is built on its latest definition)');
 select tests.act_as(:'berit_id');
 select public.create_post(gen_random_uuid(), 'text', 'all', 'x');
 insert into public.feed_reactions (post_id, account_id, emoji) values (:'p_live_a', auth.uid(), '😮');
