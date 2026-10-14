@@ -479,7 +479,10 @@ Row-Level Security (all tables):
   (`push_delivery()`, service role only), sends an RFC 8291-encrypted, VAPID-signed push with the sender's first name
   and the kind only (never the text) to the browsers' push services (Apple, Google, Mozilla), forgets devices answered
   404/410 and marks the event (`push_delivered()`). Old events are swept daily (pg_cron). The export lists her devices
-  (added, last confirmed, browser; never address or keys); they go with her account.
+  (added, last confirmed, browser; never address or keys); they go with her account. On the phone the payload's `tag` is
+  one **thread** (a chat, a Feed post): the worker keeps one notification per thread, counts the newer ones ("3 neue
+  Nachrichten"; an iPhone ignores `tag`, WebKit 258922), closes a thread's others on a tap and when the app says she has
+  read it, and the icon's badge shows what is unread (docs/parity.md, „Push-Benachrichtigungen“).
 - **Unread** is any message that is not a system line and not hers (anonymised ones count).
 - **Reactions**: `message_reactions (message_id, account_id, emoji, created_at)`, primary key (message, member),
   `emoji` one of the six. Written by the member herself under RLS (no function): select for the two members
