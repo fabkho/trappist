@@ -136,7 +136,7 @@ export function createSafety(client: SupabaseClient) {
         ).map((r) => ({
           memberId: r.member_id,
           name: r.name ?? '',
-          avatarUrl: r.avatar_path ? avatarPublicUrl(client, r.avatar_path, r.updated_at) : null,
+          avatarUrl: r.avatar_path ? avatarPublicUrl(client, r.avatar_path) : null,
           blockedAt: r.blocked_at,
         })),
       )

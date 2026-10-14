@@ -280,7 +280,7 @@ export function toFeedPollVoters(client: SupabaseClient, rows: FeedPollVoterRow[
     voters: g.voters.map((v) => ({
       memberId: v.id,
       name: v.name ?? '',
-      avatarUrl: v.avatar_path && v.updated_at ? avatarPublicUrl(client, v.avatar_path, v.updated_at) : null,
+      avatarUrl: v.avatar_path ? avatarPublicUrl(client, v.avatar_path) : null,
       votedAt: v.voted_at,
     })),
   }))

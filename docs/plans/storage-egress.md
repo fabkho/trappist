@@ -103,8 +103,8 @@ A face: 358.8 kB stored → **29.9 kB** as the 256 px rendition (measured on the
    (`ensureAvatarFace`, called when her own profile is read): the free plan resizes nothing on the server, and
    the picture is in her browser's cache anyway, so downloading it again costs nothing. Verified in WebKit: a
    member whose photo had no face ends up with a 29.9 kB `avatar-256.jpg` after one visit to `/profil`.
-3. **A year of `Cache-Control` on an avatar** (`AVATAR_CACHE_CONTROL`): the path never changes, the URL carries
-   `?v=<profiles.updated_at>`, and a replaced photo therefore arrives with a new URL. Before, an hour: every
+3. **A year of `Cache-Control` on an avatar** (`AVATAR_CACHE_CONTROL`): ~~the path never changes, the URL carries
+   `?v=<profiles.updated_at>`~~ — **superseded by §10.1**: the name of the photo is its version. Before, an hour: every
    face on every screen was fetched again every hour of the day.
 4. **`loading="lazy"`** on the Feed's tiles and the chat's photos. Measured honestly: **no effect in WebKit
    here** (all 60 photos of a full page were still fetched; the app's shell scrolls the document). Kept because
@@ -170,3 +170,45 @@ in reach any more unless the number of photos itself grows.
 3. The worker only takes over after her app update (`registerType: 'prompt'`): until she taps
    „Jetzt aktualisieren“, nothing changes for her.
 4. `avatar-256.jpg` objects appear in the bucket as members open the app (the repair), and with every new photo.
+
+## 10. Follow-up after the first day live (audit of 2026-10-14, rows 4 and 5)
+
+The first day of 1.25.0 on prod (35 → 102 members) showed two leaks in what §5 shipped. Avatars were 8.5 GB of that day's
+10.7 GB egress.
+
+### 10.1 The cache-buster was the profile, not the photo
+
+`?v=<profiles.updated_at>` was meant to version the photo, but `updated_at` is bumped by *any* profile write (wizard steps,
+`set_in_suggestions`, handles, bio, genres …). Measured: 94 photos were read under **634 URLs** a day (6.7 each, one member 24),
+each a new CDN entry, a new service-worker entry and a new 297 kB download.
+
+Now **the name of the photo is its version**: `uploadAvatar` writes `{user_id}/avatar-<unix ms>.jpg` (`newAvatarPath`) and its
+face `{user_id}/avatar-<unix ms>-256.jpg`, points the profile at it, then deletes the earlier pair. `avatarPublicUrl(client, path)`
+adds nothing, so a URL changes exactly when the photo does. No migration: `avatar_path` already carries any file name in the
+member's own folder, and the RPCs keep returning `updated_at` (nothing reads it for photos any more). Photos stored before keep
+`{user_id}/avatar.jpg` (now without `?v=`) until their owner uploads a new one; `healAvatarFace` finds the object from the URL
+(`avatarPathOfUrl`), not from a fixed name.
+
+### 10.2 A missing face cost a failed request on every draw
+
+74 of 94 members had no `avatar-256.jpg` yet (the face is made on the owner's own phone), and every mount of such an avatar asked for
+it (Storage answers 400 `NoSuchKey`, a DB lookup behind it), then loaded the 297 kB photo: 1,141 failed requests in an evening.
+
+- **Per session memo** (`rememberMissingFace` / `faceToDraw`, `avatarFace.ts`; `UiAvatar` emits `fallback`, `MemberAvatar` remembers):
+  a face that failed is not asked for again until the app is reloaded — one 400 per missing face per session, not per mount.
+- **One-off backfill** for the owner: `web/scripts/backfill-avatar-faces.mjs` (header: usage, flags, Keychain item
+  `trappist-supabase-service-role`). It reads each `profiles.avatar_path`, skips existing faces, downloads the photo, cuts the same face the
+  phone cuts (biggest centred square, 256 px, JPEG 86 — with macOS `sips`) and uploads it with a year of `Cache-Control`;
+  `--dry-run` first, `--recache-originals` additionally re-uploads each stored photo with the year (the old ones carry one hour).
+  Not run from here: it changes prod data.
+
+### 10.3 Estimated effect (avatars, per day, at the audit's traffic)
+
+| | requests | bytes |
+|---|---|---|
+| Measured, 2026-10-14 | 31.9 k photo requests under 634 URLs | **8.5 GB** |
+| Stable URLs only (94 URLs; ÷ 6.7) | ≈ 4.8 k photo requests, the 74 missing faces still fall back to the photo | ≈ **1.3 GB** |
+| + backfill (every list draws the ≈ 25 kB face; the photo only in the viewer) | ≈ 4.8 k face requests | ≈ **0.12 GB** |
+
+Estimates from the audit's counts (not measured on prod): the service-worker cache (a month, full URL as the key) lowers the last row further for
+members who open the app daily. The failed-face requests (≈ 1 k/day at the evening rate) go to one per face per session.

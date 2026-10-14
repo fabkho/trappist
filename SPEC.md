@@ -593,7 +593,8 @@ Row-Level Security (all tables):
   unreadable to members (no grant); a revoked one is refused at signup (`invite_code_revoked`).
 - Signup invite-code check in an Edge Function / DB trigger.
 
-Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write on the own
+Storage: bucket `avatars`, path `{user_id}/avatar-<unix ms>.jpg` (a new name per upload is the version of the photo; photos from
+before keep `{user_id}/avatar.jpg`) and its 256 px face `…-256.jpg`, public-read, owner-write on the own
 `{user_id}/` folder, JPEG/WebP only, ≤ 2 MB (the client crops and resizes to ≤ 1024 px first).
 
 The web data layer over this model, and the wizard's resume rule, are described in
