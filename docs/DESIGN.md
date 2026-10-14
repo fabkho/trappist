@@ -313,7 +313,7 @@ face or under the chips: they are left out there.
 - Warm, short, no exclamation marks, no emoji in system copy. Sentences, not fragments, for empty
   states and errors.
 - Verbs on buttons: "Verbinden", "Annehmen", "Ablehnen", "Nachricht", "Nummer teilen", "Speichern".
-- Never "User"; say "Mitglied". Never "Match". Weekends are "Volumes" to members (a number, "Volume 3": never the title) and "Wochenenden" on the Orga's screens, which show "Vol. 3" before each title (docs/parity.md, "Volumes"). The organizer is
+- Never "User"; say "Mitglied". Never "Match". A weekend is a numbered Volume ("Volume 3") or has a title of its own ("Weekend London", owner 2026-10-14); the plural is "Wochenenden" where a titled one may be among them, and every name comes from `weekendLabel()` (`app/copy/volumes.ts` — docs/parity.md, "A weekend is a numbered Volume or has a title of its own"). The Orga's screens say "Wochenenden" and show how each one reads. The organizer is
   referred to by name (configurable), not "Admin". The tab is "Friends" (English on purpose).
 - Errors say what happened and what to do: "Keine Verbindung. Wir versuchen es gleich noch einmal."
 

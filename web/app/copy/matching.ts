@@ -1,7 +1,6 @@
 import type { Reason, ReasonKind } from '~/data/matching'
 import { genreNames } from './genres'
 import { drinkNames, hobbyNames } from './more'
-import { volumeLabel } from './volumes'
 
 /**
  * „Was euch verbindet“ and „Vielleicht passt ihr zusammen“ (docs/matching/decision.md):
@@ -49,12 +48,12 @@ export function sharedGenres(names: readonly string[]): string {
   return `${names.slice(0, MOST_GENRES_SAID).join(', ')} und mehr`
 }
 
-/** The Volumes after „Ihr wart beide …“: „bei Volume 3“, „bei Volume 1 und Volume 3“. */
-const atVolumes = (volumes: readonly number[]) => `bei ${andList(volumes.map(volumeLabel))}`
+/** The weekends after „Ihr wart beide …“: „bei Volume 3“, „bei Volume 1 und Weekend London“. */
+const atWeekends = (names: readonly string[]) => `bei ${andList(names)}`
 
 const SENTENCES: { [K in ReasonKind]: (reason: Extract<Reason, { kind: K }>) => string } = {
   book: (r) => `Ihr liebt beide ${quote(r.title)}`,
-  weekend: (r) => `Ihr wart beide ${atVolumes(r.volumes)}`,
+  weekend: (r) => `Ihr wart beide ${atWeekends(r.names)}`,
   dislike: (r) => `Ihr könnt beide nichts mit ${quote(r.title)} anfangen`,
   sub: (r) => `Bei euch beiden liegt ${quote(r.title)} ungelesen`,
   city: (r) => `Ihr wohnt beide in ${r.city}`,
@@ -128,7 +127,7 @@ export function andSentence(reason: Reason): string {
 
 const ABOUT_HER: { [K in ReasonKind]: (reason: Extract<Reason, { kind: K }>) => string } = {
   book: (r) => `liebt auch ${quote(r.title)}`,
-  weekend: (r) => `war auch ${atVolumes(r.volumes)}`,
+  weekend: (r) => `war auch ${atWeekends(r.names)}`,
   dislike: (r) => `kann auch nichts mit ${quote(r.title)} anfangen`,
   sub: (r) => `hat ${quote(r.title)} auch ungelesen liegen`,
   city: (r) => `wohnt auch in ${r.city}`,

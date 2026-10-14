@@ -52,10 +52,10 @@ export const shell = {
     unnamed: 'Dein Name fehlt noch',
     edit: 'Bearbeiten',
     editLabel: 'Profil bearbeiten',
-    /** Her weekends are Volumes to the members (owner's round r5): the Orga keeps „Wochenenden“. */
-    weekends: 'Volumes',
-    /** The host's Volumes part, on her own profile and on her sheet: instead of the numbers. */
-    weekendsHost: 'Bei allen Volumes dabei, als Gastgeberin',
+    /** Her weekends: a numbered Volume or one with a title of its own (owner's round r10). */
+    weekends: 'Wochenenden',
+    /** The host's weekends part, on her own profile and on her sheet: instead of the numbers. */
+    weekendsHost: 'Bei allen Wochenenden dabei, als Gastgeberin',
     genres: 'Lieblingsgenres',
     hate: 'Hat mir nicht gefallen',
     /** The row of her Auto-Buy-Autor:innen under „Online“ (round photos, the name under each). */
@@ -94,7 +94,7 @@ export const shell = {
       reads: 'Liest',
       drinks: 'Trinkt',
       hobbies: 'Hobbys',
-      weekends: 'Volumes',
+      weekends: 'Wochenenden',
       /** Lese-Format, SuB-Höhe, Haustiere (test round 8). */
       format: 'Format',
       sub: 'Sub',
