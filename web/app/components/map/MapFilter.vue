@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { map as copy } from '~/copy/map'
-import { volumeLabel } from '~/copy/volumes'
+import { weekendLabel } from '~/copy/volumes'
 import type { Weekend } from '~/data/profile'
 
 /**
@@ -63,15 +63,15 @@ function choose(id: string | null) {
       type="button"
       class="pointer-events-auto shrink-0 rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       :aria-pressed="selected === weekend.id"
-      :aria-label="isOwn(weekend.id) ? copy.filter.own(volumeLabel(weekend.volume)) : undefined"
+      :aria-label="isOwn(weekend.id) ? copy.filter.own(weekendLabel(weekend)) : undefined"
       :data-weekend-id="weekend.id"
       :data-own="isOwn(weekend.id) || undefined"
       data-testid="karte.filter"
       @click="choose(weekend.id)"
     >
-      <!-- The mark is drawn in CSS (`::before`): the chip's text stays exactly its Volume, which the
-           flows read with an anchored text matcher. -->
-      <span class="chip glass edge" :class="[selected === weekend.id && 'chosen', isOwn(weekend.id) && 'mine']">{{ volumeLabel(weekend.volume) }}</span>
+      <!-- The mark is drawn in CSS (`::before`): the chip's text stays exactly how the weekend reads,
+           which the flows read with an anchored text matcher. -->
+      <span class="chip glass edge" :class="[selected === weekend.id && 'chosen', isOwn(weekend.id) && 'mine']">{{ weekendLabel(weekend) }}</span>
     </button>
   </div>
 </template>

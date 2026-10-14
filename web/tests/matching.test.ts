@@ -120,6 +120,6 @@ describe('matching', () => {
     expect(book({ kind: 'book', title: 'Emma', author: 'Jane Austen' })).toEqual({ title: 'Emma', author: 'Jane Austen' })
     expect(book({ kind: 'dislike', title: 'Ulysses' })).toEqual({ title: 'Ulysses', author: null })
     expect(book({ kind: 'spark', title: 'Fourth Wing', loves: 'her' })).toEqual({ title: 'Fourth Wing', author: null })
-    expect(book({ kind: 'weekend', volumes: [5] })).toBeNull()
+    expect(book({ kind: 'weekend', names: ['Volume 5'], volumes: [5] })).toBeNull()
   })
 })

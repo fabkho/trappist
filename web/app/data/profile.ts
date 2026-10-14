@@ -88,12 +88,17 @@ export type BookInput = {
 /** A picked place: what `searchCities` returns fits, so does a stored one. */
 export type Place = { name: string; lat: number; lng: number }
 
-/** One of the retreat weekends the wizard offers. */
+/**
+ * One of the retreat weekends the wizard offers. A weekend is a numbered Volume („Volume 3“) or has a
+ * title of its own („Weekend London“, owner's round r10): `volume` is null for the latter, and how it
+ * reads is `weekendLabel()` (app/copy/volumes.ts) — the same rule the database keeps.
+ */
 export type Weekend = {
   id: string
-  title: string
-  /** The number members know it by („Volume 3“): the title is the Orga's. */
-  volume: number
+  /** „Volume N“ for a Volume, the Orga's own title for a weekend without a number. */
+  title: string | null
+  /** The number members know a Volume by, or null for a weekend with a title of its own. */
+  volume: number | null
   /** ISO date, `YYYY-MM-DD`. */
   startsOn: string
   endsOn: string
@@ -555,12 +560,12 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
   {
     match: 'invite_code_no_weekend',
     field: 'invite',
-    sentence: 'Dieser Code gehört zu keinem Volume. Frag die Orga nach dem Code deines Volumes.',
+    sentence: 'Dieser Code gehört zu keinem Wochenende. Frag die Orga nach dem Code deines Wochenendes.',
   },
   {
     match: 'invite_weekend_already_yours',
     field: 'invite',
-    sentence: 'Dieses Volume gehört schon zu deinem Profil.',
+    sentence: 'Dieses Wochenende gehört schon zu deinem Profil.',
   },
   { match: 'invite_code_expired', field: 'invite', sentence: 'Dieser Einladungscode ist abgelaufen.' },
   {
@@ -684,7 +689,7 @@ type ProfileRow = {
   profile_weekends: Array<{ weekend_id: string; weekends: WeekendRow | null }>
 }
 
-type WeekendRow = { id: string; title: string; volume: number; starts_on: string; ends_on: string; location: string }
+type WeekendRow = { id: string; title: string | null; volume: number | null; starts_on: string; ends_on: string; location: string }
 
 const weekendFrom = (w: WeekendRow): Weekend => ({
   id: w.id,
@@ -695,8 +700,18 @@ const weekendFrom = (w: WeekendRow): Weekend => ({
   location: w.location,
 })
 
-/** By volume, ascending: as the profile and Profil bearbeiten list them. */
-const byVolume = (a: Weekend, b: Weekend) => a.volume - b.volume
+/**
+ * As the profile and Profil bearbeiten list them: the Volumes first, ascending by their number, then
+ * the weekends with a title of their own, newest first.
+ */
+const byWeekend = (a: Weekend, b: Weekend) =>
+  a.volume != null && b.volume != null
+    ? a.volume - b.volume
+    : a.volume != null
+      ? -1
+      : b.volume != null
+        ? 1
+        : b.startsOn.localeCompare(a.startsOn)
 
 // Her links with the weekend each points at; a retired weekend is not readable
 // to members and comes back as null.
@@ -1014,7 +1029,7 @@ export function createProfile(client: SupabaseClient) {
         weekendIds: data.profile_weekends.map((w) => w.weekend_id),
         weekends: data.profile_weekends
           .flatMap((w) => (w.weekends ? [weekendFrom(w.weekends)] : []))
-          .sort(byVolume),
+          .sort(byWeekend),
         wizardStep: data.wizard_step,
         completedAt: data.completed_at,
         isComplete: data.completed_at != null,

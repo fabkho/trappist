@@ -42,7 +42,7 @@ name "Bookretreats with Nina" (`signIn.wordmark`, `signUp.wordmark`, `verify.wor
 the bow. The screen's own title is a mono eyebrow (h2), its way out sits at the foot.
 Body: eyebrow „Anmelden“ (`signIn.title`), the address as one field with its rule, „Weiter“ as the ink pill, and
 under it beside the mail mark „Schön, dass du da bist. Gib deine E-Mail-Adresse ein, wir schicken dir einen Code.“
-At the foot: „Mit dem Einladungscode für dein Volume kommst du dazu.“ and the link „Datenschutz“ to
+At the foot: „Mit dem Einladungscode für dein Wochenende kommst du dazu.“ and the link „Datenschutz“ to
 `/rechtliches/datenschutz` (`signIn.privacy`).
 States: form · busy (the button is disabled, second tap ignored) · error · config problem (form is replaced)
 Actions → result:
@@ -74,7 +74,7 @@ Flow: `web/e2e/auth.spec.ts` (sign-up from an invite link with its prefilled cod
 Purpose: the invite gate, reached only when the entered address has no account (spec 4.1 U2, U3). Asks for the
 invite code and the privacy consent; no name — the profile wizard collects that (#7). The code is her weekend's:
 signing up with it gives her that weekend (once the address is proved), so the hint under the field reads "Den
-Code für dein Volume bekommst du von der Organisatorin. Er bringt dein Volume gleich mit." A code without a
+Code für dein Wochenende bekommst du von der Organisatorin. Er bringt dein Wochenende gleich mit." A code without a
 weekend (the Orga's) admits her without one.
 In the way in's frame (see Sign-in): eyebrow „Neu dabei“ (`signUp.title`), „Zu <address> gibt es noch kein Konto. Mit
 einem Einladungscode bist du gleich dabei.“, the code as one field with its rule and the hint under it, the box, the
@@ -306,8 +306,8 @@ Actions → result:
 - "Erneut laden" in the banner → loads the members again; coming back online does the same by itself
 Edge cases:
 - fewer than two members on the map → above the tab bar a card: map icon, "Noch ist niemand außer dir hier",
-  "Sobald die anderen von den Volumes ihr Profil fertig haben, siehst du sie hier."; under a weekend:
-  "Von diesem Volume ist sonst noch niemand hier", "Unter „Alle“ siehst du alle, die schon auf der Karte
+  "Sobald die anderen von den Wochenenden ihr Profil fertig haben, siehst du sie hier."; under a weekend:
+  "Von <wie es heißt> ist sonst noch niemand hier" ("Von Volume 7 …", "Von Weekend London …"), "Unter „Alle“ siehst du alle, die schon auf der Karte
   sind." The camera keeps clear of the card: her face flies into the open part above it (at least zoom 6.5),
   and breathes there (1 → 1.03 → 1, `ambient`; not under Reduce Motion)
 - members fail to load → a calm banner under the band (`errorSoft`, the data layer's sentence, e.g. offline:
@@ -326,7 +326,7 @@ Edge cases:
   profile was never completed). Never her weekends: they come from codes and are not required
 Accessibility: every face is a button named "Name, Stadt"; her own adds the description "Das bist du. Öffnet
 dein Profil."; a cluster is named "<n> Mitglieder: <up to three names>[ und <k> weitere]" with "Zum Vergrößern
-tippen."; the chips are toggle buttons (`aria-pressed`) in a group "Nach Volume filtern"; the banner is an
+tippen."; the chips are toggle buttons (`aria-pressed`) in a group "Nach Wochenende filtern"; the banner is an
 alert. The list alternative for screen readers: Friends → „Alle Mitglieder“ (DESIGN.md §10, see Friends)
 - the host's marker is announced "Nina Sommer, Gastgeberin, Kassel" (name, the role, the city; M5)
 IDs: `karte.canvas`, `karte.marker` (each other member, `data-member-id`), `karte.markerMe`, `karte.cluster`
@@ -384,7 +384,7 @@ Content, in order: the head and the body Mein Profil shows too (`ProfileHead`, `
 their copy): her face (photo, or her initials in mono in a hairline ring on a solid fill, lifted like a cover), her name,
 her Beruf (muted `subhead` under the name, when she gave one), one mono line "<AGE> · 🎂 <D. MONAT> · <CITY>" (the cake is the layer's `cake` icon;
 aria-label „Geburtstag 12. März“ on the birthday part; day and month only, the year stays with the Orga), her emojis large, her
-words ("Über mich") in the serif italic; then the facts sheet (Liest, Trinkt, Hobbys, Volumes), **„Online“** (connected
+words ("Über mich") in the serif italic; then the facts sheet (Liest, Trinkt, Hobbys, Wochenenden), **„Online“** (connected
 members only: below), **„Was euch verbindet“** (below), her books in three piles —
 "Lieblingsbücher", "SuB-Leichen" (with "Gekauft, aber noch nicht gelesen."; left out when empty), "Hat mir nicht gefallen" (left out when empty) — each the same row of covers, then "Serien &
 Filme" as the same row, with their posters; over it all the action footer. No "+" here. **Her external links (Goodreads, READO, Fable, Bookie, Instagram, TikTok) only
@@ -422,7 +422,7 @@ Edge cases: unknown, unfinished, malformed id, blocked, an admin who hid her pro
 action area · load failure (offline, server) → the sentence in a banner and "Erneut laden" · the state of the
 connection could not be read → the action area stays a quiet placeholder and the sentence shows over it.
 - the host (Gastgeberin, `isHost`, at most one): a small "Gastgeberin" label (`accentSoft` pill) under her name in
-  the head (M5); in the facts "Volumes" reads "Bei allen Volumes dabei, als Gastgeberin" (no numbers; Volumes she
+  the head (M5); in the facts "Wochenenden" reads "Bei allen Wochenenden dabei, als Gastgeberin" (no numbers; weekends she
   picked before are not shown); no „Was euch verbindet“
 IDs: `member.sheet` (`data-detent` = `medium` | `large`), `member.grabber`, `member.scroll`, `member.content`, `member.head`, `member.name`,
 `member.meta`, `member.job`, `member.birthday`, `member.body`, `member.skeleton`, `member.unavailable`, `member.close`, `member.loadError`,
@@ -1053,7 +1053,7 @@ data and cannot be changed after sharing (`feed.composerPhotoNote`; „Fotos wer
 photo and no words. Errors in `feed.composerError`: a file that is no photo „Bitte wähle ein Foto (JPEG, PNG, WebP) oder ein GIF.“, one that cannot be opened, one too large, a fifth photo „Es
 passen höchstens 4 Fotos in einen Beitrag.“, a failed upload „Ein Foto konnte nicht hochgeladen werden. Bitte versuch es noch einmal.“ (the photos already up are not uploaded again on a retry). The layer's text area `feed.composerText` in the serif, counter
 `feed.composerCount` (n / 2000), „Wer sieht das?“ with two pills `feed.visibility.all|friends` and the sentence what it means (`feed.composerWhy`:
-„Alle Mitglieder aus allen Volumes. Nie öffentlich im Netz.“ / „Nur die Mitglieder, mit denen du verbunden bist.“); the default is her last
+„Alle Mitglieder aus allen Wochenenden. Nie öffentlich im Netz.“ / „Nur die Mitglieder, mit denen du verbunden bist.“); the default is her last
 choice on this device, the first time „Alle“; „Teilen“ is off while the text is empty; her text survives Cancel (until the app restarts).
 Refusals in `feed.composerError` (German, `translateFeedError`). Hers is on top at once. Edit (`feed.edit`): the same sheet „Beitrag
 bearbeiten“ with her text, no visibility, „Speichern“; the card then reads „bearbeitet“.
@@ -1197,24 +1197,38 @@ IDs: `blocked.screen` (`data-status`), `blocked.back`, `blocked.title`, `blocked
 Flow: `web/e2e/safety.spec.ts` (the same journey: "Freigeben" asks first); a refused one: `web/tests/safety-store.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Volumes (every weekend is a numbered Volume; owner's round r5)
-Members know a weekend by its **number** — „Volume 3“ — and a weekend has no title at all (owner, 2026-10-13: always „Volume 1“, „Volume 2“ …). `weekends.volume`
-is filled once by `starts_on` (the earliest is Volume 1, ties by `created_at`), unique, not null, 1 or more; a new weekend
-takes the highest number + 1 (a `BEFORE INSERT` trigger) unless the Orga gives one in the form; the Orga can change it
-(refused with a sentence when another weekend has it). Where members meet it: the facts row „Volumes“ on Mein Profil and the
-member sheet („Volume 1 · Volume 3“, ascending; host: „Bei allen Volumes dabei, als Gastgeberin“; `member_profile()` returns
-`weekend_volumes`), „Deine Volumes“ in Profil bearbeiten and the wizard („Volume 3 · Okt. 2026“), the map's filter chips
-(„Volume 3“, group label „Nach Volume filtern“), the redeem confirmation („Volume 3“ gehört jetzt zu deinem Profil.), the
-invitation copy („Warst du noch bei einem anderen Volume? …“) and „Was euch verbindet“ („Ihr wart beide bei Volume 1 und
-Volume 3“: the reason `weekend` carries `volumes`, no longer `titles`). The Orga's screens keep „Wochenenden“ and show
-„Volume 3“ as well (weekend list, member page rows and choice, the invite form's weekend select). All of it through
-`app/copy/volumes.ts` (`volumeLabel`, `volumesLine`, `volumeWhen`). `weekends.title` stays a column but is derived by
-the `weekends_volume_next` trigger (`'Volume ' || volume`, also on every change of the number; migration
-`20270320120000`), so every function that returns it reads „Volume N“; `admin_save_weekend` has no title parameter any
-more. The seed names the weekends by `seed_weekend_names` (name → volume). Left as they are on
-purpose: the legal texts (the Bücher-Wochenenden are what Bookretreats holds; Datenschutz now says „Volumes“ where it lists
-her data), the Protokoll's lines (Orga), the Orga's invite rows and overview card (their RPCs carry titles only), and
-`export_my_data` (her own file: the title stays, `volume` is added).
+### A weekend is a numbered Volume or has a title of its own (owner's rounds r5, r10)
+Members know a weekend by its **number** — „Volume 3“ — (owner, 2026-10-13: always „Volume 1“, „Volume 2“ …) **or by a
+title of its own** (owner, 2026-10-14: the London weekend is no Volume, has no number and reads „Weekend London“).
+`weekends.volume` is filled once by `starts_on` (the earliest is Volume 1, ties by `created_at`), unique, 1 or more; a new
+weekend takes the highest number + 1 unless the Orga gives one in the form or gives it a title instead; the Orga can change
+it (refused with a sentence when another weekend has it). `weekends.title` carries how it reads: a trigger derives
+`'Volume ' || volume` whenever the weekend has a number (`'Volume ' || volume`, also on every change of the number;
+`20270320120000`), and for a weekend without one the Orga's form writes her title (2–40 characters; the column takes 2–80);
+a blank title is no title. `weekends_volume_or_title` says a stored weekend always has a name; the seed and the fixtures
+that write `title` beside `volume` still work (the number wins and derives the title).
+- **The one rule for the name** is `public.weekend_name(title, volume)` in SQL and `weekendLabel()` in
+  `app/copy/volumes.ts`: the title if it has one, else „Volume N“.
+- Where members meet it: the facts row **„Wochenenden“** on Mein Profil and the member sheet („Volume 1 · Volume 3“,
+  ascending, then the titled ones newest first; host: „Bei allen Wochenenden dabei, als Gastgeberin“; `member_profile()`
+  returns `weekends` [{id, title, volume, starts_on}] beside the old `weekend_volumes`, which leaves the titled ones out),
+  „Deine Wochenenden“ in Profil bearbeiten and the wizard („Volume 3 · Okt. 2026“, „Weekend London · Okt. 2026“), the map's
+  filter chips („Volume 3“ / „Weekend London“, group label „Nach Wochenende filtern“, the empty state under a filter names
+  the weekend), the redeem confirmation („Weekend London“ gehört jetzt zu deinem Profil.), the invitation copy („Warst du
+  noch bei einem anderen Wochenende? …“) and „Was euch verbindet“ („Ihr wart beide bei Volume 1 und Weekend London“: the
+  reason `weekend` carries `names` beside `volumes`, no longer `titles` alone).
+- The Orga's screens keep „Wochenenden“: the form offers **Volume | Eigener Titel** (`OrgaSegments`, `weekendForm.kind`),
+  the list, the member page's rows and choice and the invite form's weekend select show how each one reads. All of it
+  through `app/copy/volumes.ts` (`weekendLabel`, `weekendsLine`, `weekendWhen`, `weekendCodeBase`, `byWeekend`).
+- The **suggested invite code** comes from the name (`public.weekend_code_base()` / `weekendCodeBase()`): `VOLUME3` for a
+  Volume, else the title upper-cased with its umlauts transliterated (ä → AE) and everything else that is not A–Z or 0–9
+  dropped — „Weekend London“ → `WEEKENDLONDON`, „-2“ when taken; at most 27 characters, `WEEKEND` when too little is left.
+  Still editable (`codeHint`).
+- The seed names the weekends by `seed_weekend_names` (name → volume); a weekend the seed does not link to anyone stays a
+  catalogue entry with nobody in it.
+- **Not renamed on purpose:** the legal texts (the Bücher-Wochenenden are what Bookretreats holds; Datenschutz lists her
+  data), the error sentences that say a code belongs to no weekend, the Protokoll's lines (Orga; they carry the name),
+  and the plural „Volumes“ where it means the numbered ones (`export_my_data` carries `name`, `title` and `volume`).
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Mein Profil  (web: `app/pages/profil/index.vue`, `components/profile/*`)
@@ -1250,9 +1264,10 @@ Content, in order (parts are left out when there is nothing in them):
   „Print/Buch, Hörbuch“; `profile.format` per name); "Sub" („87 ungelesene Bücher“ when she gave the number, else the
   range „50–100 ungelesene Bücher“; `profile.subSize`); "Trinkt" (Drink der Wahl); "Hobbys";
   "Haustiere" („🐱 Katze, 🐰 Kaninchen“; „Keine“ in words; `profile.pets`);
-  "Volumes" (her Volumes as numbers, ascending, joined with " · ": "Volume 1 · Volume 3", `OwnProfile.weekends[].volume`, a
-  retired weekend is not listed; the host: "Bei allen Volumes dabei, als Gastgeberin"). Members know a weekend by its
-  number and never by its title.
+  "Wochenenden" (how each weekend reads, the Volumes ascending by their number first and then the weekends with a title
+  of their own, newest first, joined with " · ": "Volume 1 · Volume 3 · Weekend London", `OwnProfile.weekends`,
+  `MemberProfile.weekends`; a retired weekend is not listed; the host: "Bei allen Wochenenden dabei, als Gastgeberin").
+  Members know a Volume by its number („Volume 3“) and a titled weekend by its title ({'app/copy/volumes.ts': `weekendLabel`}).
 - "Online" (eyebrow, then a second facts sheet in the same style as the one above — mono label left, value right, hairline under each row; not an inset settings group, it is a presentation; left out when she filled in no link; on someone else's profile only for a
   connected member): one row per filled platform in the order Goodreads, READO, Fable, Bookie, Instagram, TikTok: the
   platform's mark (`PlatformMark`, a monogram square, no logos) and name as label, "@<name>" at the right as a link in `accentInk` with an underline and a small ↗ (`external`, 14) after
@@ -1300,7 +1315,7 @@ werden. Bitte versuch es noch einmal." with "Erneut laden"
 IDs: `profile.head`, `profile.name`, `profile.meta`, `profile.photo`, `profile.initials`, `profile.emojis`, `profile.emoji`,
 `profile.about`, `profile.hidden`, `profile.unfinished`, `profile.finish`, `profile.completion`, `profile.completionMissing`, `profile.completionAction`, `profile.facts`, `profile.genres` (Liest),
 `profile.genre` (each genre), `profile.readingLanguage`, `profile.drinks`, `profile.drink`, `profile.hobbies`,
-`profile.hobby`, `profile.job`, `profile.birthday`, `profile.weekends` (Volumes), `profile.weekendsHost` (the host's line), `profile.online` (the
+`profile.hobby`, `profile.job`, `profile.birthday`, `profile.weekends` (Wochenenden), `profile.weekendsHost` (the host's line), `profile.online` (the
 section), one row each `profile.goodreads`, `profile.reado`, `profile.fable`, `profile.bookie`, `profile.instagram`, `profile.tiktok` (the `<a>` in the row's value when it has an address, else a plain span), `profile.books` (the Lieblingsbücher part), `profile.topShelf`, `profile.subs` (the SuB-Leichen part),
 `profile.subHint`, `profile.subShelf` (on the shelves each place carries `data-shelf`: `top-<title>`, `add-top`,
 `sub-<title>`, `add-sub`), `profile.top` (each Lieblingsbuch), `profile.hate` (the Nicht-meins part), `profile.hateShelf`, `profile.hateBook`,
@@ -1645,7 +1660,7 @@ Purpose: she deletes her account for good, knowing exactly what happens (spec 4.
 from Einstellungen, with the tab bar; the round glass back button → `/profil/einstellungen`.
 Content (layout C, `docs/design-sketches/sicherheit`): the large title "Konto löschen", under it "Wenn du dein Konto
 löschst, passiert Folgendes:", then one row group, a line per row with its mark (trash, people, chat, sign-out):
-- "Dein Profil, dein Foto, deine Bücher und Volumes werden gelöscht."
+- "Dein Profil, dein Foto, deine Bücher und deine Wochenenden werden gelöscht."
 - "Deine Verbindungen und offenen Anfragen verschwinden."
 - "Deine Nachrichten bleiben bei den Mitgliedern, denen du geschrieben hast, ohne deinen Namen und dein Foto: Dort
   steht dann „Gelöschtes Mitglied“. Eine Nummer, die du geteilt hast, wird entfernt."
@@ -1831,16 +1846,18 @@ profile — her face (`xl`; greyed when banned), her name in the serif (an addre
   und E-Mail sieht nur die Orga."
 - "Verbunden mit" (count): who she is connected with, newest first (`admin_member().connections`; accepted only, a
   banned member is left out), a row group: face (`sm`), name, mono "seit 12. Okt. · Volume 2 gemeinsam" (the year only
-  when not this one; without a shared Volume both sides: "Volume 1 × Volume 3") → her page. None: "Noch keine
+  when not this one; a weekend with a title of its own reads as its title: "Weekend London gemeinsam"; without a shared
+  weekend both sides: "Volume 1 × Weekend London") → her page. None: "Noch keine
   Verbindung." (muted). Caption "Nur für die Orga sichtbar. Nachrichten siehst du nie." Never a request, never a
   message (docs/plans/orga-connections.md). On a member's sheet, under „Verbinden“, one line: "Die Orga sieht
   Verbindungen, nie Nachrichten." (`member.orgaNote`).
-- "Wochenenden" (count): her weekends, newest first, a row group, each a row (calendar mark, "Volume <n>", "1.–3. Mai 2026" in
+- "Wochenenden" (count): her weekends, newest first, a row group, each a row (calendar mark, how it reads — "Volume 3", or
+  "Weekend London" for a weekend with a title of its own —, "1.–3. Mai 2026" in
   mono, "· beendet" for a retired one) with "Entfernen" (a text button in `error`, trailing; aria-label „<Titel>“
   entfernen) → `admin.removeMemberWeekend` (waits; the row dims meanwhile; her last one may go, a weekend is not
   required) → the page is read again. None: "Noch bei keinem Wochenende" (muted). "+ Wochenende hinzufügen" (the last
   row, in ink) opens the choice in the same group: "Welches Wochenende?", the active weekends she does not have (as
-  `admin.weekends()` orders them: upcoming soonest first, then past), each "+ <Titel>" with its dates in mono →
+  `admin.weekends()` orders them: upcoming soonest first, then past), each "+ <wie es heißt>" with its dates in mono →
   `admin.addMemberWeekend` (waits) → the choice closes, the list shows it; "Abbrechen" (a row in ink) closes it; all of
   them hers: "Sie ist schon bei allen Wochenenden eingetragen." Caption under the group: "Kommen über ihren
   Einladungscode. Was du hier änderst, steht im Protokoll." Refused (e.g. "Dieses Wochenende gibt es nicht mehr.", "Das
@@ -2193,7 +2210,7 @@ IDs: `wizardPhoto.avatar`, `wizardPhoto.initials`, `wizardPhoto.photo`, `wizardP
 ### Step 3 · Genres  (web: `app/components/wizard/StepGenres.vue`)
 Purpose: her favourite genres, any number, none included (spec 4.2 field 5); skippable. **Her weekends are no part of the
 wizard** (test round 8): they come from her invite code (and the Orga), never from her, so there is nothing to choose and no
-step shows them; they stand on Mein Profil ("Volumes" in the facts) and in Profil bearbeiten (read-only, with the code to redeem
+step shows them; they stand on Mein Profil ("Wochenenden" in the facts) and in Profil bearbeiten (read-only, with the code to redeem
 another). The step keeps its key `weekends-genre` (what `profiles.wizard_step` and the drafts know it by).
 Name: "Deine Genres"; lead "Was du am liebsten liest. Such dir so viele aus, wie du magst, oder lass es für später."
 States: genre pills under "Lieblingsgenres" (Libellus' `UiPill`: a hairline pill, ink when chosen; multi-select, **no
@@ -2524,9 +2541,10 @@ action); body = just that field, from what is stored now (or what she had entere
   search palette, „Noch 2 Lieblingsbücher“, „Buch hinzufügen“, ✕); a hint line under the title.
 - Serien & Filme: `ScreenRowsInput`, the book lists' editor for series and films (below), hint „Bis zu zehn Titel, mit Poster. Darf auch leer bleiben.“;
   the sheet's ids are `profileEdit.sheet.screen.*`.
-- Volumes: read-only, her volumes as rows ("Volume 3 · Okt. 2026", never the title; host: one line "Als Gastgeberin bist du bei allen Volumes dabei."; none:
-  "Noch kein Volume. Mit dem Code deines Volumes kommt es dazu."); the action says "Fertig".
-- Einladungscode einlösen: the serif question "Warst du noch bei einem anderen Volume? Mit seinem Code kommt es
+- Wochenenden: read-only, as rows ("Volume 3 · Okt. 2026", or "Weekend London · Okt. 2026"; host: one line "Als
+  Gastgeberin bist du bei allen Wochenenden dabei."; none: "Noch kein Wochenende. Mit dem Code deines Wochenendes kommt
+  es dazu."); the action says "Fertig".
+- Einladungscode einlösen: the serif question "Warst du noch bei einem anderen Wochenende? Mit seinem Code kommt es
   dazu.", the field "Einladungscode" (placeholder "z. B. STILLE26"; upper-case keyboard) and "Einlösen"; the action says
   "Fertig".
 - Each platform (`PlatformField`): Goodreads "Link zu deinem Profil" (hint "Goodreads braucht den Link, ein Name allein
@@ -2556,8 +2574,8 @@ Actions → result:
   of the code, like a signup), the field empties and under it „Volume 3“ gehört jetzt zu deinem Profil."
   (`profileEdit.redeemDone`). Refused → the sentence under the field. Copy: blank "Bitte gib einen Einladungscode
   ein." · unknown "Diesen Einladungscode kennen wir nicht." · no weekend (an Orga code) "Dieser Code gehört zu keinem
-  Volume. Frag die Orga nach dem Code deines Volumes." · already hers "Dieses Volume gehört schon zu
-  deinem Profil." · revoked "Dieser Einladungscode gilt nicht mehr." · expired "Dieser Einladungscode ist abgelaufen."
+  Wochenende. Frag die Orga nach dem Code deines Wochenendes." · already hers "Dieses Wochenende gehört
+  schon zu deinem Profil." · revoked "Dieser Einladungscode gilt nicht mehr." · expired "Dieser Einladungscode ist abgelaufen."
   · used up "Dieser Einladungscode ist schon aufgebraucht." (the database's own wording).
 Edge cases (exact copy, from the database, filed under the row's group after the fact): emptying name, date of birth,
 city or all genres: "Name, Geburtsdatum, Wohnort und Genres gehören zu deinem Profil und können nicht leer bleiben."
@@ -2654,22 +2672,35 @@ Members get a weekend from its code (or from the Orga on their member page), nev
 List (frame: the round glass back button → `/orga`, the large title "Wochenenden"): row groups "Kommend" (soonest first;
 always shown, with "+ Neues Wochenende" as its last row, in ink), "Vergangen" (newest first), "Beendet" (with the caption
 "Beendete Wochenenden bleiben in den Profilen stehen, aber niemand wird mehr dazu eingetragen."), as `admin.weekends()`
-sorts them, each with its count; each row: calendar mark in `inkFaint` (crossed out when ended), "Vol. <n> · <title>" in Geist,
+sorts them, each with its count (a titled weekend sorts by its date like any other); each row: calendar mark in `inkFaint` (crossed out when ended), how the weekend reads in Geist ("Volume 3", "Weekend London"; `weekendLabel`),
 "14.–16. Juni 2026 · Schwarzwald" in mono `inkFaint` under it, the attendee count in mono at the end, ghost chevron →
 `/orga/wochenenden/<id>`; past and ended rows are set in `inkMuted`. Loading: three row-high placeholders in the skeleton wave.
-Form (new and edit; the new one has the back button → the list and the large title "Neues Wochenende"): the layer's
-`UiField` for **Volume** (first; `weekendForm.volume`, `inputmode=numeric`; there is **no title input**; prefilled on a new weekend with the next free number = max + 1, hint "Die nächste freie Nummer ist schon eingetragen. Jede Nummer gibt es nur einmal."; on a stored one its number, hint "So heißt dieses Wochenende überall: „Volume 3“. Jede Nummer gibt es nur einmal."; empty: "Bitte gib die Volume-Nummer ein."; refusals under the field, `weekendForm.volumeError`: "Bitte gib eine ganze Zahl ab 1 ein." (device) · "Diese Volume-Nummer hat schon ein anderes Wochenende. Bitte wähle eine andere." (`admin_weekend_volume_taken`) · "Die Volume-Nummer muss 1 oder größer sein."); Beginn and Ende side by side as the platform's date inputs flattened into fields (the whole
+Form (new and edit; the new one has the back button → the list and the large title "Neues Wochenende"): first, how the
+weekend is named (owner, 2026-10-14), the Orga's segmented choice **Volume | Eigener Titel** (`OrgaSegments`,
+`weekendForm.kind`, label "Name"; the stored weekend preselects what it is). Under it, one of two fields: for "Volume" the
+layer's `UiField` (`weekendForm.volume`, `inputmode=numeric`; prefilled on a new weekend with the next free number = max + 1,
+hint "Die nächste freie Nummer ist schon eingetragen. Jede Nummer gibt es nur einmal."; on a stored one its number, hint "So
+heißt dieses Wochenende überall: „Volume 3“. Jede Nummer gibt es nur einmal."; empty: "Bitte gib die Volume-Nummer ein.";
+refusals under the field, `weekendForm.volumeError`: "Bitte gib eine ganze Zahl ab 1 ein." (device) · "Diese Volume-Nummer
+hat schon ein anderes Wochenende. Bitte wähle eine andere." (`admin_weekend_volume_taken`) · "Die Volume-Nummer muss 1 oder
+größer sein."); for "Eigener Titel" a `UiField` (`weekendForm.title`, 40 characters, `autocapitalize=words`, placeholder
+"z. B. Weekend London", hint "So heißt dieses Wochenende überall: „Weekend London“. Eine Nummer hat es dann nicht.", empty:
+"Bitte gib den Titel ein.", under the field `weekendForm.titleError`: "Bitte gib einen Titel mit 2 bis 40 Zeichen ein."
+(device) · "Der Titel braucht 2 bis 40 Zeichen." (`admin_weekend_title_invalid`)). Beginn and Ende side by side as the platform's date inputs flattened into fields (the whole
 field opens the picker), in mono, an empty one `inkFaint` (the platform still writes a date into it; Ende's `min` is
 Beginn); a new one also "Aktiv" as a switch row (`UiSwitchRow`, on) with "Aktiv heißt: Du kannst Codes dafür erstellen
 und Mitglieder dazu eintragen. Beendet heißt: Wer es schon hat, behält es, aber niemand kommt mehr dazu." under it.
 One ink pill at the foot, full width: "Wochenende anlegen" (new) → `admin.saveWeekend` → the new weekend replaces the form
 (`replace`); on a stored weekend "Speichern" only shows once something differs from it (place trimmed, the
-dates, the Volume) → "Gespeichert." under the button.
+dates, the choice, the number or the title) → "Gespeichert." under the button. Switching between the two ways of naming
+it is a change like any other: "Eigener Titel" on a Volume drops the number (the London weekend is no Volume), "Volume"
+on a titled weekend takes the number and drops the title.
 Edge cases (exact copy, under the field): empty place "Bitte gib einen Ort
 ein." · no start "Bitte wähle den Beginn." · no end "Bitte wähle das Ende." · end before start "Das Wochenende kann
 nicht vor seinem Beginn enden." · 2–80 characters "Der Ort braucht 2 bis 80
 Zeichen." (checked on the device, the database's sentences; the database's refusal lands under the same field) ·
-gone "Dieses Wochenende gibt es nicht mehr."
+gone "Dieses Wochenende gibt es nicht mehr." · a name that is both (the form never sends it; the database refuses it)
+"Ein Wochenende hat entweder eine Volume-Nummer oder einen eigenen Titel."
 One weekend (frame: the bar's short title "Wochenende", the back button → the list; no large title): over the form the
 mono eyebrow "14.–16. Juni 2026 · <n> Teilnehmerinnen" and, when ended, a "beendet" mark (hairline ring); the form; for an
 active weekend one row "Einladung für dieses Wochenende" (ticket, chevron) in its own group, with "Wer sich mit dem Code
@@ -2687,15 +2718,19 @@ eingetragen." under it) → "Das Wochenende ist wieder aktiv."
 IDs: `shell.back`, `shell.title` (the frame; the weekend's bar title has no `shell.title`); `weekends.screen`,
 `weekends.loading`, `weekends.loadError`, `weekends.retry`, `weekends.group.upcoming|past|retired`, `weekends.row`
 (`data-weekend-id`, `data-state`),
-`weekends.rowCount`, `weekends.add`, `weekendNew.screen`, `weekendForm`, `weekendForm.volume|start|end|location|active`,
-`weekendForm.volumeError|startError|endError|locationError`, `weekendForm.error`, `weekendForm.save`,
+`weekends.rowCount`, `weekends.add`, `weekendNew.screen`, `weekendForm`, `weekendForm.kind` (`.volume|.title`),
+`weekendForm.volume|title|start|end|location|active`,
+`weekendForm.volumeError|titleError|startError|endError|locationError`, `weekendForm.error`, `weekendForm.save`,
 `weekendForm.saved`, `weekend.screen` (`data-active`), `weekend.loading`, `weekend.loadError`, `weekend.retry`,
 `weekend.summary`, `weekend.retiredBadge`,
 `weekend.inviteGroup`, `weekend.invite`, `weekend.attendees`, `weekend.attendee` (`data-member-id`),
 `weekend.attendeesEmpty`, `weekend.retire`,
 `weekend.retireConfirm` (+ `.cancel`, `.confirm`, `.error`), `weekend.restore`, `weekend.actionNote`,
 `weekend.actionError`, `weekend.unavailable`
-Flow: `web/e2e/orga-content.spec.ts` (create, retire with the question); the refusals, edit, restore, delete and the Volume: `web/tests/admin.test.ts`, `supabase/tests/weekends_test.sql`, `supabase/tests/admin_delete_weekend_test.sql`
+Flow: `web/e2e/orga-content.spec.ts` (create, retire with the question); the refusals, edit, restore, delete, the Volume
+and the title: `web/tests/admin.test.ts`, `web/tests/volumes.test.ts`, `supabase/tests/weekends_test.sql`,
+`supabase/tests/weekends_volume_test.sql`, `supabase/tests/weekends_title_test.sql`,
+`supabase/tests/admin_delete_weekend_test.sql`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Einladungen  (web: `app/pages/orga/einladungen/index.vue`, `neu.vue`, `[id].vue`, `components/orga/Qr.vue`)
@@ -2712,7 +2747,7 @@ usage: a 2px line (`ContentUsage`: the used part in `accent` while the code live
 3 von 20 Anmeldungen genutzt". Loading: three row-high placeholders in the skeleton wave.
 Neuer Code (frame: the back button → the list, the large title "Neuer Code", under it "Wer den Code hat, kommt in den
 Kreis." in `inkMuted`): the layer's `UiField` for Bezeichnung (optional) and Code (optional, upper-cased, in mono
-letter-spaced, placeholder = the Volume code of the chosen weekend (`VOLUME3`), hint "Leer lassen: Der Code ist die Volume des Wochenendes, z. B. VOLUME3 (VOLUME3-2, wenn es ihn schon gibt). Du kannst ihn überschreiben.") · Wie oft nutzbar (the label, and at the end a stepper: round − and + buttons around
+letter-spaced, placeholder = the code of the chosen weekend's name (`weekendCodeBase`: `VOLUME3`, or `WEEKENDLONDON` for a weekend with a title of its own), hint "Leer lassen: Der Code kommt vom Namen des Wochenendes, z. B. VOLUME3, bei eigenem Titel WEEKENDLONDON (mit -2, wenn es ihn schon gibt). Du kannst ihn überschreiben.") · Wie oft nutzbar (the label, and at the end a stepper: round − and + buttons around
 the number, which stays a real input; 1 to 1000, default 20) · Gültig bis (optional date, a flattened native date input
 in mono, faint when empty, from tomorrow; the end of that day in Germany; hint "Optional. Leer: ohne Ablauf.") ·
 Wochenende: a row in a row group (calendar mark, the label, the select at the end) with the active weekends (upcoming
