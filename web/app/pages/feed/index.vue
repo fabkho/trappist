@@ -181,11 +181,28 @@ async function showNew() {
 
       <UiListMotion v-else class="mt-md flex flex-col gap-md" data-testid="feed.list">
         <FeedPinnedCard
-          v-if="store.pinned"
+          v-if="store.pinned && !store.pinned.poll"
           :key="`pinned-${store.pinned.id}`"
           :post="store.pinned"
           :reacting="store.reactingId === store.pinned.id"
           @open="openPost(store.pinned)"
+          @member="openMember(store.pinned.authorId)"
+          @menu="store.openMenu(store.pinned)"
+          @bar="store.openBar(store.pinned.id)"
+          @close-bar="store.closeBar()"
+          @react="(emoji) => react(store.pinned!, emoji)"
+          @reactors="store.openReactors(store.pinned)"
+        />
+        <!-- A pinned poll has no headline to light: it is drawn as the poll card it is, first in the list. -->
+        <FeedPostCard
+          v-if="store.pinned?.poll"
+          :key="`pinned-${store.pinned.id}`"
+          :post="store.pinned"
+          :reacting="store.reactingId === store.pinned.id"
+          :voting="store.votingId === store.pinned.id"
+          @vote="(ids) => store.vote(store.pinned!, ids)"
+          @voters="store.openVoters(store.pinned!)"
+          @open="openPost(store.pinned!)"
           @member="openMember(store.pinned.authorId)"
           @menu="store.openMenu(store.pinned)"
           @bar="store.openBar(store.pinned.id)"
@@ -198,6 +215,9 @@ async function showNew() {
           :key="post.id"
           :post="post"
           :reacting="store.reactingId === post.id"
+          :voting="store.votingId === post.id"
+          @vote="(ids) => store.vote(post, ids)"
+          @voters="store.openVoters(post)"
           @open="openPost(post)"
           @member="openMember(post.authorId)"
           @menu="store.openMenu(post)"

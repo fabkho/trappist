@@ -17,9 +17,10 @@ import { postTime } from './time'
 // A post the Orga hid is greyed for its author with the sentence why, and offers the menu only (delete). In the list the
 // text is cut at ten lines and ends on „… mehr“ (r10-feed-more): the cue shows all of it in place, while a tap on
 // the text itself still opens the post; on the post's own page it is whole.
-const props = withDefaults(defineProps<{ post: FeedPost; reacting?: boolean; whole?: boolean }>(), {
+const props = withDefaults(defineProps<{ post: FeedPost; reacting?: boolean; whole?: boolean; voting?: boolean }>(), {
   reacting: false,
   whole: false,
+  voting: false,
 })
 const emit = defineEmits<{
   open: []
@@ -29,6 +30,8 @@ const emit = defineEmits<{
   bar: []
   closeBar: []
   reactors: []
+  vote: [optionIds: string[]]
+  voters: []
 }>()
 
 const time = computed(() => postTime(props.post.createdAt))
@@ -114,7 +117,18 @@ watch(preview, () => void nextTick(measure))
       {{ copy.card.hidden }}
     </p>
 
-    <p v-if="whole && post.body" class="mt-sm font-serif text-callout break-words whitespace-pre-line text-ink" data-testid="feed.body">
+    <!-- A poll (wave F4): the question and its answers take the body's place; its result is the database's to show. -->
+    <FeedPoll
+      v-if="post.poll"
+      class="mt-sm"
+      :post="post"
+      :busy="voting"
+      :whole="whole"
+      @vote="(ids) => emit('vote', ids)"
+      @voters="emit('voters')"
+      @open="emit('open')"
+    />
+    <p v-else-if="whole && post.body" class="mt-sm font-serif text-callout break-words whitespace-pre-line text-ink" data-testid="feed.body">
       {{ post.body }}
     </p>
     <div v-else-if="post.body" class="relative mt-sm">

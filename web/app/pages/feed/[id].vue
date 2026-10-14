@@ -222,6 +222,9 @@ const frame = computed(() => (dockHeight.value ? { '--feed-dock': `${dockHeight.
                 whole
                 :post="post"
                 :reacting="store.reactingId === post.id"
+                :voting="store.votingId === post.id"
+                @vote="(ids: string[]) => store.vote(post!, ids)"
+                @voters="store.openVoters(post!)"
                 @member="openMember(post.authorId)"
                 @menu="store.openMenu(post)"
                 @bar="store.openBar(post.id)"

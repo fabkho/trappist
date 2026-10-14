@@ -2,6 +2,11 @@ import { defineStore } from 'pinia'
 import {
   createFeed,
   cursorAfter,
+  defaultEnd,
+  draftOfPoll,
+  endsAtOf,
+  newPollDraft,
+  pollDraftProblem,
   commentTotal,
   FEED_BODY_MAX,
   FEED_COMMENT_MAX,
@@ -21,8 +26,11 @@ import {
   type FeedFilter,
   type FeedImage,
   type FeedKind,
+  type FeedPollVoterGroup,
   type FeedPost,
   type FeedReactor,
+  type PollDraft,
+  type PollDraftProblem,
   type FeedVisibility,
 } from '~/data/feed'
 import type { ReactionEmoji } from '~/data/reactions'
@@ -58,6 +66,7 @@ export type ComposerPhoto = {
 export type FeedAsk =
   | { kind: 'delete'; post: FeedPost }
   | { kind: 'hide'; post: FeedPost }
+  | { kind: 'endPoll'; post: FeedPost }
   | { kind: 'deleteComment'; comment: FeedComment; postId: string }
   | { kind: 'hideComment'; comment: FeedComment; postId: string }
 
@@ -133,8 +142,10 @@ export const useFeedStore = defineStore('feed', () => {
     seenPinnedId.value = null
     closeAll()
     composer.text = ''
+    composer.poll = newPollDraft()
     clearPhotos()
     composer.kind = 'text'
+    votingId.value = null
     for (const key of Object.keys(mediaUrls)) delete mediaUrls[key]
     mediaAsked.clear()
   }
@@ -300,6 +311,8 @@ export const useFeedStore = defineStore('feed', () => {
     kind: 'text' as FeedKind,
     text: '',
     photos: [] as ComposerPhoto[],
+    /** The poll she writes (kind poll), or the question and end time of the one she changes. */
+    poll: newPollDraft() as PollDraft,
     /** How many picked files are being made ready. */
     preparing: 0,
     visibility: 'all' as FeedVisibility,
@@ -327,6 +340,7 @@ export const useFeedStore = defineStore('feed', () => {
     composer.editing = post
     composer.kind = post.kind
     composer.text = post.body
+    if (post.poll) composer.poll = draftOfPoll(post.poll)
     composer.error = null
     composer.busy = false
     composer.open = true
@@ -339,6 +353,7 @@ export const useFeedStore = defineStore('feed', () => {
     if (composer.editing) {
       composer.editing = null
       composer.text = ''
+      composer.poll = newPollDraft()
       composer.kind = composer.photos.length > 0 ? 'image' : 'text'
     }
   }
@@ -353,6 +368,18 @@ export const useFeedStore = defineStore('feed', () => {
     composer.kind = kind
     composer.error = null
   }
+
+  /** „Endet“ on: tomorrow at 18:00 to start from; off: no end. */
+  function setPollEnds(on: boolean) {
+    composer.poll.endsOn = on
+    if (on && !composer.poll.day) Object.assign(composer.poll, defaultEnd())
+    composer.error = null
+  }
+
+  /** What is wrong with the poll she writes (null: nothing), for the hint under it and the „Teilen“ button. */
+  const pollProblem = computed<PollDraftProblem | null>(() =>
+    composer.kind === 'poll' ? pollDraftProblem(composer.poll, new Date(), composer.editing !== null) : null,
+  )
 
   function releasePhoto(photo: ComposerPhoto) {
     if (import.meta.client) URL.revokeObjectURL(photo.preview)
@@ -407,6 +434,7 @@ export const useFeedStore = defineStore('feed', () => {
 
   const canSubmit = computed(() => {
     if (composer.busy) return false
+    if (composer.kind === 'poll') return pollProblem.value === null
     // The words of a photo post are a caption: optional, also when she changes it.
     if (composer.kind === 'image') return composer.editing !== null || (composer.photos.length > 0 && composer.preparing === 0)
     return composer.text.trim().length > 0
@@ -419,6 +447,7 @@ export const useFeedStore = defineStore('feed', () => {
     if (composer.busy) return false
     const editing = composer.editing
     const photoPost = composer.kind === 'image'
+    if (composer.kind === 'poll') return submitPoll()
     if (!body && !(photoPost && (editing || composer.photos.length > 0))) {
       composer.error = translateFeedError('feed_body_empty')
       return false
@@ -475,6 +504,142 @@ export const useFeedStore = defineStore('feed', () => {
     clearPhotos()
     composer.kind = 'text'
     composer.clientId = newPostId()
+    return true
+  }
+
+  /** „Teilen“ / „Speichern“ of a poll: the new poll, or the changed question and end time of hers. */
+  async function submitPoll(): Promise<boolean> {
+    const data = api()
+    if (composer.busy || pollProblem.value !== null) return false
+    if (!data) {
+      composer.error = OFFLINE
+      return false
+    }
+    composer.busy = true
+    composer.error = null
+    const editing = composer.editing
+    if (editing?.poll) {
+      const at = composer.poll.endsOn ? endsAtOf(composer.poll.day, composer.poll.time) : null
+      const result = await data.editPoll(editing.id, composer.poll.question.trim(), at ? at.toISOString() : null)
+      composer.busy = false
+      if (result.error !== null) {
+        composer.error = result.error
+        return false
+      }
+      const changed = result.data.question !== editing.poll.question
+      patch(editing.id, (p) => ({ ...p, poll: result.data, editedAt: changed ? new Date().toISOString() : p.editedAt }))
+      composer.open = false
+      composer.editing = null
+      composer.poll = newPollDraft()
+      composer.kind = composer.photos.length > 0 ? 'image' : 'text'
+      return true
+    }
+    const result = await data.createPoll(composer.clientId, composer.visibility, composer.poll)
+    composer.busy = false
+    if (result.error !== null) {
+      composer.error = result.error
+      return false
+    }
+    const id = me()
+    if (id && import.meta.client) window.localStorage.setItem(visibilityKey(id), composer.visibility)
+    if (!posts.value.some((p) => p.id === result.data.id)) posts.value = [result.data, ...posts.value]
+    composer.open = false
+    composer.poll = newPollDraft()
+    composer.kind = 'text'
+    composer.clientId = newPostId()
+    return true
+  }
+
+  // ------------------------------------------------------------------------ polls
+
+  /** The poll she is voting on right now (the button's busy state). */
+  const votingId = ref<string | null>(null)
+
+  /**
+   * Her vote on a poll (final): the database answers with the poll as she now sees it, result included, which replaces the
+   * poll wherever the post is held. Nothing is shown before that: the counts are the database's.
+   */
+  async function vote(post: FeedPost, optionIds: string[]): Promise<boolean> {
+    const data = api()
+    if (votingId.value !== null || !post.poll || optionIds.length === 0) return false
+    actionError.value = null
+    if (!data) {
+      actionError.value = OFFLINE
+      return false
+    }
+    votingId.value = post.id
+    const result = await data.vote(post.id, optionIds)
+    votingId.value = null
+    if (result.error !== null) {
+      actionError.value = result.error
+      // A poll that closed, or a vote that already counted: read what stands now.
+      void refreshPost(post.id)
+      return false
+    }
+    patch(post.id, (p) => ({ ...p, poll: result.data }))
+    return true
+  }
+
+  /** One post again, quietly (after a refusal that says the poll is not as she saw it). */
+  async function refreshPost(id: string) {
+    const data = api()
+    if (!data) return
+    const result = await data.post(id)
+    if (result.error === null) patch(id, () => result.data)
+  }
+
+  /** The poll's end time came while she looked: the same post, read again. */
+  function pollMaybeEnded(post: FeedPost) {
+    if (post.poll && !post.poll.closed) void refreshPost(post.id)
+  }
+
+  /** The creator's sheet „Wer hat was gewählt?“. */
+  const votersFor = ref<FeedPost | null>(null)
+  const voters = ref<FeedPollVoterGroup[]>([])
+  const votersStatus = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
+
+  async function openVoters(post: FeedPost) {
+    const data = api()
+    votersFor.value = post
+    voters.value = []
+    votersStatus.value = 'loading'
+    if (!data) {
+      votersStatus.value = 'error'
+      return
+    }
+    const result = await data.pollVoters(post.id)
+    if (votersFor.value?.id !== post.id) return
+    if (result.error !== null) {
+      votersStatus.value = 'error'
+      return
+    }
+    voters.value = result.data
+    votersStatus.value = 'ready'
+  }
+  function closeVoters() {
+    votersFor.value = null
+  }
+
+  /** „Umfrage beenden“, after the question: the result shows for everybody from now on. */
+  async function confirmEndPoll(): Promise<boolean> {
+    const q = asking.value
+    const data = api()
+    if (!q || q.kind !== 'endPoll' || askBusy.value) return false
+    if (!data) {
+      askError.value = OFFLINE
+      return false
+    }
+    askBusy.value = true
+    askError.value = null
+    const result = await data.endPoll(q.post.id)
+    askBusy.value = false
+    if (result.error !== null) {
+      askError.value = result.error
+      return false
+    }
+    patch(q.post.id, (p) => ({ ...p, poll: result.data }))
+    asking.value = null
+    votersFor.value = null
     return true
   }
 
@@ -658,6 +823,7 @@ export const useFeedStore = defineStore('feed', () => {
     commentMenuFor.value = null
     asking.value = null
     reactorsFor.value = null
+    votersFor.value = null
     reactingId.value = null
   }
 
@@ -1011,6 +1177,17 @@ export const useFeedStore = defineStore('feed', () => {
     composer,
     canSubmit,
     setKind,
+    setPollEnds,
+    pollProblem,
+    votingId,
+    vote,
+    pollMaybeEnded,
+    votersFor,
+    voters,
+    votersStatus,
+    openVoters,
+    closeVoters,
+    confirmEndPoll,
     addPhotos,
     removePhoto,
     mediaUrl,
@@ -1039,6 +1216,7 @@ export const useFeedStore = defineStore('feed', () => {
     applyEvent,
     showNew,
     resync,
+    find,
     dropAuthor,
     openBar,
     closeBar,

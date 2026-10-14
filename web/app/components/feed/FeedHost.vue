@@ -1,7 +1,22 @@
 <script setup lang="ts">
 import { firstName } from '~/components/orga/format'
 import { feed as copy } from '~/copy/feed'
-import { FEED_BODY_MAX, FEED_IMAGES_MAX, FEED_VISIBILITIES, type FeedKind, type FeedVisibility } from '~/data/feed'
+import BookSearchPalette from '~/components/wizard/BookSearchPalette.vue'
+import type { BookSuggestion } from '~/data/bookSearch'
+import {
+  blankPollOption,
+  FEED_BODY_MAX,
+  FEED_IMAGES_MAX,
+  FEED_POLL_OPTIONS_MAX,
+  FEED_POLL_OPTIONS_MIN,
+  FEED_POLL_QUESTION_MAX,
+  FEED_VISIBILITIES,
+  dayOf,
+  endsAtOf,
+  optionText,
+  type FeedKind,
+  type FeedVisibility,
+} from '~/data/feed'
 import { PHOTO_ACCEPT } from '~/data/photo'
 import { useFeedStore } from '~/stores/feed'
 import { useOrgaStore } from '~/stores/orga'
@@ -35,7 +50,8 @@ const visibility = computed({
 const KINDS = [
   { value: 'text', icon: 'quote' },
   { value: 'image', icon: 'camera' },
-] as const satisfies ReadonlyArray<{ value: FeedKind; icon: 'quote' | 'camera' }>
+  { value: 'poll', icon: 'poll' },
+] as const satisfies ReadonlyArray<{ value: FeedKind; icon: 'quote' | 'camera' | 'poll' }>
 const photoPost = computed(() => store.composer.kind === 'image')
 /** A photo post she is changing: only its caption (the photos never change). */
 const editingPhotos = computed(() => editing.value && photoPost.value)
@@ -53,6 +69,78 @@ function picked(event: Event) {
   input.value = ''
   void store.addPhotos(files)
 }
+
+// ------------------------------------------------------------------ the poll (wave F4)
+
+const pollPost = computed(() => store.composer.kind === 'poll')
+const poll = computed(() => store.composer.poll)
+/** A poll she is changing: the question and the end time only; the answers stay as posted. */
+const editingPoll = computed(() => editing.value && pollPost.value)
+/** Votes exist: the question stays, the end time may only come earlier. */
+const pollLocked = computed(() => editingPoll.value && store.composer.editing?.poll?.locked === true)
+const pollEndsOn = computed({
+  get: () => poll.value.endsOn,
+  set: (on: boolean) => store.setPollEnds(on),
+})
+const pollQuestion = computed({
+  get: () => poll.value.question,
+  set: (value: string) => {
+    poll.value.question = value.slice(0, FEED_POLL_QUESTION_MAX)
+    store.composer.error = null
+  },
+})
+const dayFormat = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'long' })
+const pollDayText = computed(() => {
+  const at = endsAtOf(poll.value.day, '12:00')
+  return at ? dayFormat.format(at) : undefined
+})
+const today = dayOf(new Date())
+const pollProblemText = computed(() => {
+  const problem = store.pollProblem
+  if (problem === 'duplicate') return copy.composer.poll.problems.duplicate
+  if (problem === 'end') return editing.value ? copy.composer.poll.problems.endEdit : copy.composer.poll.problems.end
+  return null
+})
+const pollRoom = computed(() => poll.value.options.length < FEED_POLL_OPTIONS_MAX)
+
+function addPollOption() {
+  if (!pollRoom.value) return
+  poll.value.options.push(blankPollOption())
+}
+function removePollOption(index: number) {
+  if (poll.value.options.length <= FEED_POLL_OPTIONS_MIN) return
+  poll.value.options.splice(index, 1)
+}
+function setPollOptionLabel(index: number, value: string) {
+  const o = poll.value.options[index]
+  if (o) o.label = value.slice(0, 120)
+  store.composer.error = null
+}
+
+/** The place the book search fills, while it is open. */
+const searchingAt = ref<number | null>(null)
+const paletteOpen = computed({
+  get: () => searchingAt.value !== null,
+  set: (open: boolean) => !open && (searchingAt.value = null),
+})
+function pickBook(book: BookSuggestion) {
+  const o = searchingAt.value === null ? null : poll.value.options[searchingAt.value]
+  if (!o) return
+  o.book = { title: book.title, author: book.author, source: book.cover }
+  o.label = ''
+}
+/** What she typed in the search, as it is: a book with only its title. */
+function typedBook(title: string) {
+  const o = searchingAt.value === null ? null : poll.value.options[searchingAt.value]
+  if (!o) return
+  o.book = { title, author: '', source: null }
+  o.label = ''
+}
+function clearBook(index: number) {
+  const o = poll.value.options[index]
+  if (o) o.book = null
+}
+
 const why = computed(() => (visibility.value === 'all' ? copy.composer.whyAll : copy.composer.whyFriends))
 const VISIBILITY = FEED_VISIBILITIES.map((value) => ({ value, label: copy.card.visibility[value], icon: value === 'all' ? 'globe' : 'people' }) as const)
 
@@ -75,6 +163,12 @@ const canPin = computed(() => shown.value != null && shown.value.visibility === 
 function edit() {
   const p = shown.value
   if (p) store.openEdit(p)
+}
+/** Her open poll can be ended early. */
+const canEndPoll = computed(() => shown.value?.mine === true && shown.value.poll != null && !shown.value.poll.closed && !shown.value.hidden)
+function endPoll() {
+  const p = shown.value
+  if (p) store.ask({ kind: 'endPoll', post: p })
 }
 function remove() {
   const p = shown.value
@@ -117,6 +211,10 @@ const deleteOpen = computed({
   get: () => store.asking?.kind === 'delete',
   set: (open: boolean) => !open && store.cancelAsk(),
 })
+const endOpen = computed({
+  get: () => store.asking?.kind === 'endPoll',
+  set: (open: boolean) => !open && store.cancelAsk(),
+})
 const hideOpen = computed({
   get: () => store.asking?.kind === 'hide',
   set: (open: boolean) => !open && store.cancelAsk(),
@@ -124,8 +222,10 @@ const hideOpen = computed({
 const askedName = computed(() => askedPost.value?.authorName ?? '')
 const deleteText = computed(() => {
   const photos = (askedPost.value?.images.length ?? 0) > 0
-  if (askedPost.value?.mine) return photos ? copy.deleteAsk.textPhotos : copy.deleteAsk.text
+  const isPoll = askedPost.value?.poll != null
+  if (askedPost.value?.mine) return isPoll ? copy.deleteAsk.textPoll : photos ? copy.deleteAsk.textPhotos : copy.deleteAsk.text
   const who = firstName(askedName.value) || askedName.value
+  if (isPoll) return copy.deleteAsk.orgaTextPoll(who)
   return photos ? copy.deleteAsk.orgaTextPhotos(who) : copy.deleteAsk.orgaText(who)
 })
 
@@ -199,6 +299,31 @@ const commentDeleteText = computed(() =>
     ? copy.commentDeleteAsk.text
     : copy.commentDeleteAsk.orgaText(firstName(commentAskedName.value) || commentAskedName.value),
 )
+
+// ---------------------------------------------------------------------- voters (wave F4)
+
+const votersOpen = computed({
+  get: () => store.votersFor !== null,
+  set: (open: boolean) => !open && store.closeVoters(),
+})
+// The sheet keeps its words through the exit motion.
+const votersPost = ref<typeof store.votersFor>(null)
+watch(
+  () => store.votersFor,
+  (next) => next && (votersPost.value = next),
+)
+/** The poll as it stands now (the sheet may stay open while it ends). */
+const votersPoll = computed(() => (votersPost.value ? (store.find(votersPost.value.id)?.poll ?? votersPost.value.poll) : null))
+const voterGroups = computed(() =>
+  (votersPoll.value?.options ?? []).map((option) => ({
+    option,
+    voters: store.voters.find((g) => g.optionId === option.id)?.voters ?? [],
+  })),
+)
+function endFromVoters() {
+  const p = votersPost.value
+  if (p) store.ask({ kind: 'endPoll', post: p })
+}
 
 // --------------------------------------------------------------------- reactors
 
@@ -281,7 +406,106 @@ const reactorsOpen = computed({
           <p class="text-caption text-ink-muted" data-testid="feed.composerPhotoNote">{{ store.composer.busy ? copy.composer.photos.uploading : copy.composer.photos.note }}</p>
         </section>
 
+        <!-- Umfrage (wave F4): the question, 2–6 answers (words or a book), one answer or several, an end. -->
+        <section v-if="pollPost" class="flex flex-col gap-md" data-testid="feed.composerPoll">
+          <UiTextArea
+            id="feed-poll-question"
+            v-model="pollQuestion"
+            :label="copy.composer.poll.questionLabel"
+            :placeholder="copy.composer.poll.questionPlaceholder"
+            :maxlength="FEED_POLL_QUESTION_MAX"
+            :disabled="pollLocked || undefined"
+            data-autofocus=""
+            data-testid="feed.pollQuestionInput"
+          />
+          <p class="figures -mt-sm text-right text-footnote text-ink-faint" aria-live="off">
+            {{ copy.composer.counter(poll.question.length, FEED_POLL_QUESTION_MAX) }}
+          </p>
+
+          <section class="flex flex-col gap-sm" aria-labelledby="feed-poll-options">
+            <h3 id="feed-poll-options" class="eyebrow">{{ copy.composer.poll.optionsHeading }}</h3>
+            <ul v-if="!editing" class="flex flex-col gap-sm">
+              <li v-for="(option, i) in poll.options" :key="option.key" class="flex items-end gap-xs" data-testid="feed.pollDraftOption">
+                <div v-if="option.book" class="edge flex min-h-(--size-row) min-w-0 flex-1 items-center gap-ms rounded-md px-md py-xs" data-testid="feed.pollDraftBook">
+                  <UiCover size="xxs" :title="option.book.title" :authors="option.book.author ? [option.book.author] : []" decorative />
+                  <span class="flex min-w-0 flex-1 flex-col">
+                    <span class="truncate font-serif text-callout">{{ option.book.title }}</span>
+                    <span v-if="option.book.author" class="truncate text-footnote text-ink-faint">{{ option.book.author }}</span>
+                  </span>
+                  <button
+                    type="button"
+                    class="-mr-sm flex size-(--size-touch) shrink-0 items-center justify-center text-ink-faint"
+                    :aria-label="copy.composer.poll.optionLabel(i + 1) + ': ' + copy.composer.poll.removeOption(i + 1)"
+                    data-testid="feed.pollDraftBookClear"
+                    @click="clearBook(i)"
+                  >
+                    <UiIcon name="close" :size="16" />
+                  </button>
+                </div>
+                <UiField
+                  v-else
+                  :id="`feed-poll-option-${i}`"
+                  class="min-w-0 flex-1"
+                  :model-value="option.label"
+                  :label="copy.composer.poll.optionLabel(i + 1)"
+                  :placeholder="copy.composer.poll.optionPlaceholder"
+                  :maxlength="120"
+                  autocomplete="off"
+                  data-testid="feed.pollDraftInput"
+                  @update:model-value="(value: string) => setPollOptionLabel(i, value)"
+                />
+                <button
+                  v-if="!option.book"
+                  type="button"
+                  class="flex size-(--size-touch) shrink-0 items-center justify-center text-ink-muted"
+                  :aria-label="copy.composer.poll.findBook(i + 1)"
+                  data-testid="feed.pollDraftFindBook"
+                  @click="searchingAt = i"
+                >
+                  <UiIcon name="book" :size="20" />
+                </button>
+                <button
+                  v-if="poll.options.length > FEED_POLL_OPTIONS_MIN"
+                  type="button"
+                  class="flex size-(--size-touch) shrink-0 items-center justify-center text-ink-faint"
+                  :aria-label="copy.composer.poll.removeOption(i + 1)"
+                  data-testid="feed.pollDraftRemove"
+                  @click="removePollOption(i)"
+                >
+                  <UiIcon name="minus" :size="20" />
+                </button>
+              </li>
+            </ul>
+            <ol v-else class="flex flex-col gap-xs" data-testid="feed.pollFixedOptions">
+              <li v-for="option in store.composer.editing?.poll?.options ?? []" :key="option.id" class="text-body text-ink-muted">{{ optionText(option) }}</li>
+            </ol>
+            <UiButton v-if="!editing && pollRoom" tone="secondary" size="md" data-testid="feed.pollAddOption" @click="addPollOption">
+              <span class="inline-flex items-center gap-xs"><UiIcon name="plus" :size="16" />{{ copy.composer.poll.addOption }}</span>
+            </UiButton>
+            <p v-else-if="!editing" class="text-caption text-ink-muted">{{ copy.composer.poll.full(FEED_POLL_OPTIONS_MAX) }}</p>
+          </section>
+
+          <UiRowGroup>
+            <UiSwitchRow v-if="!editing" v-model="poll.multi" :label="copy.composer.poll.multi" icon="checkCircle" testid="feed.pollMulti" />
+            <UiSwitchRow v-model="pollEndsOn" :label="copy.composer.poll.endsSwitch" icon="clock" testid="feed.pollEnds" />
+            <template v-if="poll.endsOn">
+              <UiDateRow
+                v-model="poll.day"
+                :label="copy.composer.poll.endsDay"
+                :text="pollDayText"
+                :min="today"
+                :invalid="store.pollProblem === 'end'"
+                testid="feed.pollEndDay"
+              />
+              <FeedTimeRow v-model="poll.time" :label="copy.composer.poll.endsTime" :invalid="store.pollProblem === 'end'" testid="feed.pollEndTime" />
+            </template>
+          </UiRowGroup>
+          <p v-if="pollProblemText" class="-mt-sm text-footnote text-error" role="alert" data-testid="feed.pollProblem">{{ pollProblemText }}</p>
+          <p class="text-caption text-ink-muted" data-testid="feed.pollNote">{{ pollLocked ? copy.composer.poll.editLocked : copy.composer.poll.note }}</p>
+        </section>
+
         <UiTextArea
+          v-if="!pollPost"
           id="feed-body"
           v-model="text"
           :label="photoPost ? copy.composer.captionLabel : copy.composer.label"
@@ -290,7 +514,7 @@ const reactorsOpen = computed({
           :data-autofocus="photoPost && !editing ? undefined : ''"
           data-testid="feed.composerText"
         />
-        <p class="figures -mt-sm text-right text-footnote text-ink-faint" aria-live="off" data-testid="feed.composerCount">
+        <p v-if="!pollPost" class="figures -mt-sm text-right text-footnote text-ink-faint" aria-live="off" data-testid="feed.composerCount">
           {{ copy.composer.counter(store.composer.text.length, FEED_BODY_MAX) }}
         </p>
 
@@ -312,18 +536,29 @@ const reactorsOpen = computed({
           <p class="text-caption text-ink-muted" data-testid="feed.composerWhy">{{ why }}</p>
         </section>
         <p v-else class="text-caption text-ink-muted" data-testid="feed.composerEditNote">
-          {{ editingPhotos ? copy.composer.editPhotoNote : copy.composer.editNote }}
+          {{ pollPost ? copy.composer.poll.editNote : editingPhotos ? copy.composer.editPhotoNote : copy.composer.editNote }}
         </p>
 
         <ErrorBanner v-if="store.composer.error" data-testid="feed.composerError">{{ store.composer.error }}</ErrorBanner>
       </div>
     </UiSheet>
 
+    <!-- The book search for a poll's answer, over the composer. -->
+    <BookSearchPalette
+      v-model:open="paletteOpen"
+      initial=""
+      :index="(searchingAt ?? 0) + 1"
+      testid="feed.pollBook"
+      @pick="pickBook"
+      @typed="typedBook"
+    />
+
     <!-- „⋯“ -->
     <UiSheet v-model:open="menuOpen" :title="copy.menu.title(firstName(name) || name)" testid="feed.menuSheet">
       <div v-if="shown" class="flex flex-col gap-md">
         <UiRowGroup v-if="mine && !shown.hidden">
-          <UiRow as="button" icon="pencil" :label="copy.menu.edit" data-testid="feed.edit" @click="edit" />
+          <UiRow v-if="!shown.poll?.closed" as="button" icon="pencil" :label="copy.menu.edit" data-testid="feed.edit" @click="edit" />
+          <UiRow v-if="canEndPoll" as="button" icon="checkCircle" :label="copy.menu.endPoll" data-testid="feed.endPoll" @click="endPoll" />
           <UiRow as="button" tone="danger" icon="trash" :label="copy.menu.delete" data-testid="feed.delete" @click="remove" />
         </UiRowGroup>
         <UiRowGroup v-else-if="mine">
@@ -397,6 +632,18 @@ const reactorsOpen = computed({
       @confirm="confirmHide"
     />
 
+    <UiConfirm
+      v-model:open="endOpen"
+      :title="copy.endAsk.title"
+      :text="copy.endAsk.text"
+      :action="copy.endAsk.confirm"
+      tone="primary"
+      :busy="store.askBusy"
+      :error="store.askError"
+      testid="feed.endConfirm"
+      @confirm="store.confirmEndPoll()"
+    />
+
     <!-- Kommentar-„⋯“ -->
     <UiSheet v-model:open="commentMenuOpen" :title="copy.commentMenu.title(firstName(commentName) || commentName)" testid="feed.commentMenuSheet">
       <div v-if="shownComment" class="flex flex-col gap-md">
@@ -460,6 +707,35 @@ const reactorsOpen = computed({
       testid="feed.commentHideConfirm"
       @confirm="store.confirmHideComment()"
     />
+
+    <!-- Wer hat was gewählt? (wave F4): the creator's, with the lock note and „Umfrage beenden“. -->
+    <UiSheet v-model:open="votersOpen" :title="copy.voters.title" :cancel="false" :action="copy.voters.done" testid="feed.votersSheet" @action="store.closeVoters()">
+      <div class="flex flex-col gap-md" :data-status="store.votersStatus">
+        <p class="text-caption text-ink-muted" data-testid="feed.votersOnly">{{ copy.voters.only }}</p>
+        <div v-if="store.votersStatus === 'loading'" class="flex flex-col gap-sm" role="status" :aria-label="copy.loading">
+          <UiSkeleton class="h-(--size-row) rounded-md" />
+          <UiSkeleton class="h-(--size-row) rounded-md" :wave="1" />
+        </div>
+        <ErrorBanner v-else-if="store.votersStatus === 'error'">{{ copy.voters.loadFailed }}</ErrorBanner>
+        <template v-else>
+          <section v-for="group in voterGroups" :key="group.option.id" class="flex flex-col gap-xs" data-testid="feed.votersOption">
+            <h3 class="flex items-baseline justify-between gap-md">
+              <span class="min-w-0 font-serif text-callout break-words">{{ optionText(group.option) }}</span>
+              <span class="figures shrink-0 text-meta text-ink-faint">{{ group.voters.length }}</span>
+            </h3>
+            <ul v-if="group.voters.length > 0" class="flex flex-col">
+              <li v-for="v in group.voters" :key="v.memberId" class="flex min-h-(--size-row) items-center gap-ms" data-testid="feed.voter">
+                <MemberAvatar :member-id="v.memberId" :name="v.name" :photo="v.avatarUrl" size="sm" />
+                <span class="min-w-0 flex-1 truncate text-body">{{ v.name }}</span>
+              </li>
+            </ul>
+            <p v-else class="text-caption text-ink-faint">{{ copy.voters.nobody }}</p>
+          </section>
+        </template>
+        <p class="text-caption text-ink-muted" data-testid="feed.votersLock">{{ copy.voters.lock }}</p>
+        <UiButton v-if="votersPoll && !votersPoll.closed" tone="secondary" size="md" data-testid="feed.votersEnd" @click="endFromVoters">{{ copy.voters.end }}</UiButton>
+      </div>
+    </UiSheet>
 
     <!-- Wer hat reagiert? -->
     <UiSheet v-model:open="reactorsOpen" :title="copy.reactors.title" :cancel="false" :action="copy.reactors.done" testid="feed.reactorsSheet" @action="store.closeReactors()">
