@@ -19,6 +19,7 @@ import { createInbox } from '~/data/inbox'
 import { createMatching, type Reason } from '~/data/matching'
 import { createMembers, type MemberProfile } from '~/data/members'
 import { claimQueue, type TabQueue } from '~/data/queueOwnership'
+import { createReadGate } from '~/utils/readGate'
 import { isRetryable, translateProfileError } from '~/data/profile'
 import type { Loaded } from '~/data/result'
 import {
@@ -174,6 +175,9 @@ const queueKey = (memberId: string) => `trappist.chatQueue.${memberId}`
 /** How often a tab looks for the queue of a tab that is gone, besides when it comes online or back into view. */
 const ORPHAN_SWEEP_MS = 10_000
 
+/** How long the chat head's data (her profile, „Was euch verbindet“) is good for before an open reads it again (r10). */
+const COMPANION_FRESH_MS = 5 * 60_000
+
 /** How long a new bubble keeps its entrance class (longer than the Arrive motion). */
 const FRESH_MS = 1_000
 
@@ -252,6 +256,8 @@ export const useChatStore = defineStore('chat', () => {
    * Kept across visits, so a chat opened again stands in its final shape at once.
    */
   const companions = reactive<Record<string, Companion>>({})
+  /** A companion read less than `COMPANION_FRESH_MS` ago is not read again on the next open (r10). */
+  const companionGate = createReadGate(COMPANION_FRESH_MS)
 
   /**
    * The reactions per conversation: message id → member id → emoji. Read with the thread,
@@ -877,25 +883,30 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   /**
-   * The head's data for `memberId` (`companions`), asked again on every open. A part that cannot
-   * be read is left out (no town, no „Was euch verbindet“), never an error: the head is a greeting,
-   * the thread does not wait on it beyond its answer.
+   * The head's data for `memberId` (`companions`), asked again on an open once the last read is older
+   * than `COMPANION_FRESH_MS` (r10: „Was euch verbindet“ compares her with every member). A part that
+   * cannot be read is left out (no town, no „Was euch verbindet“), never an error: the head is a
+   * greeting, the thread does not wait on it beyond its answer. Her links are never shown here, so
+   * they are not asked for.
    */
-  async function loadCompanion(memberId: string, isHost: boolean): Promise<void> {
-    const client = useBackend()
-    if (!client) {
-      companions[memberId] ??= { profile: null, shared: [] }
-      return
-    }
-    const [profile, reasons] = await Promise.all([
-      createMembers(client).getMemberProfile(memberId),
-      isHost ? null : createMatching(client).sharedWith(memberId),
-    ])
-    const known = companions[memberId]
-    companions[memberId] = {
-      profile: profile.error === null ? profile.data : (known?.profile ?? null),
-      shared: reasons && reasons.error === null && reasons.data ? reasons.data : (known?.shared ?? []),
-    }
+  function loadCompanion(memberId: string, isHost: boolean): Promise<void> {
+    return companionGate.run(memberId, async () => {
+      const client = useBackend()
+      if (!client) {
+        companions[memberId] ??= { profile: null, shared: [] }
+        return false
+      }
+      const [profile, reasons] = await Promise.all([
+        createMembers(client).getMemberProfile(memberId, { handles: false }),
+        isHost ? null : createMatching(client).sharedWith(memberId),
+      ])
+      const known = companions[memberId]
+      companions[memberId] = {
+        profile: profile.error === null ? profile.data : (known?.profile ?? null),
+        shared: reasons && reasons.error === null && reasons.data ? reasons.data : (known?.shared ?? []),
+      }
+      return profile.error === null && (!reasons || reasons.error === null)
+    })
   }
 
   /** The page above the oldest she has; resolves true when something was added. */
@@ -1206,6 +1217,7 @@ export const useChatStore = defineStore('chat', () => {
     for (const key of Object.keys(herReads)) delete herReads[key]
     for (const key of Object.keys(reactionsBy)) delete reactionsBy[key]
     for (const key of Object.keys(companions)) delete companions[key]
+    companionGate.forget()
     reacting.clear()
     for (const key of Object.keys(uploads)) delete uploads[key]
     for (const key of Object.keys(mediaUrls)) delete mediaUrls[key]

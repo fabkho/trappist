@@ -167,7 +167,7 @@ too). An admin is no exception here: the map is the members' view, not an admin 
 const members = createMembers(useBackend()!)
 
 listMapMembers(): Promise<Loaded<MapMember[]>>        // one call (rpc map_members), sorted by name
-getMemberProfile(id): Promise<Loaded<MemberProfile>>  // rpc member_profile; MEMBER_UNAVAILABLE if not visible
+getMemberProfile(id, { handles? = true }): Promise<Loaded<MemberProfile>>  // rpc member_profile (+ member_handles unless handles: false); MEMBER_UNAVAILABLE if not visible
 ```
 
 - **`MapMember`** `{ id, name, age, city, lat, lng, avatarUrl, weekendIds, isMe, isHost }`: every member she
@@ -400,7 +400,7 @@ device feeds the inbox, the tab dot and an open chat.
 const live = subscribeToMember(useBackend()!, myId, {
   onEvent(event: RealtimeEvent) {},
   onStatus(status: 'connecting' | 'live' | 'reconnecting' | 'refused' | 'closed') {},
-  onResync() {},          // reload from the tables: after a drop, and once 3 s after the first join
+  onResync(reason: 'rejoin' | 'coldStart') {}, // reload from the tables: after a drop, and once 3 s after the first join
 })
 await live.ready          // true once live, false if refused; never rejects
 live.status()
@@ -434,7 +434,9 @@ read_at }`; `message.read` → `{ conversation_id, reader_id, up_to, read_at }`;
   drop (`reconnecting` → `live`), then `onResync` fires: reload `inbox()` and, for an open chat,
   `messagesSince(id, newest.createdAt)`; drop duplicates by `id`. A Realtime server that was idle
   starts streaming a moment after the first join, so `onResync` also fires once
-  `COLD_START_RESYNC_MS` (3 s) after the first `live`. The tables are the source of truth.
+  `COLD_START_RESYNC_MS` (3 s) after the first `live` (`reason` `coldStart`; a drop is `rejoin`). The tables are
+  the source of truth. `stores/realtime.ts` skips the cold start of a channel it replaced on a return to the
+  foreground and read for right away (r10: one return, one read).
 
 ## `createSafety(client)` — block and report (#19, #20)
 
