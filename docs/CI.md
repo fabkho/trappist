@@ -43,6 +43,50 @@ The release workflow, the release pull request and rollback are described in the
 workflow's own token starts no workflow anyway. That is why the user flows run in the release run instead
 (`flows`, below), where the deploy waits for them.
 
+## Runners: the Mac first, GitHub-hosted as the fallback
+
+The heavy jobs (`check` and `flows` in `ci.yml`, `flows` in `release.yml`) run on the owner's Mac, a
+self-hosted runner (`trappist-mac`, minutes free), when it is online, and on `ubuntu-24.04` when it is not.
+Everything small (`release-please`, `deploy`, `tokens`, `keepalive`, `pnpm cache`) stays on GitHub: `deploy`
+holds the production secrets, which never go to the Mac. The repository is private; **a self-hosted runner never
+serves a public one** (a pull request from a fork would run its code on the Mac), so `runner.yml` answers
+"hosted" whenever the repo is public, whatever the variable says.
+
+**How the choice is made.** GitHub has no fallback for a self-hosted label: a job whose runner is off waits and is
+cancelled after 24 hours. So `runner.yml` (a called workflow, about 5 s on `ubuntu-24.04`, one billed minute) picks
+before the job runs. It reads the repository variable `RUNNER_HEARTBEAT`, which the Mac writes every minute
+(`~/actions-runner-trappist/heartbeat.sh`, launchd agent `com.fabkho.trappist-runner-heartbeat`, only while the
+runner process and Docker are up). Older than 3 minutes (asleep, off, offline, service stopped, OrbStack closed)
+means GitHub-hosted. No token with admin rights is stored in the repository: the Mac uses its own `gh` login, and
+a broken heartbeat falls to the hosted side. Worst case, the Mac goes off within the 3 minutes after a
+heartbeat: that job waits for it, and "Re-run" after `gh variable set CI_RUNNER --body github` runs it hosted.
+
+**Override** (repository variable `CI_RUNNER`): `auto` (or unset) = the heartbeat; `github` = always hosted;
+`self-hosted` = always the Mac, no picker job and so no hosted minute (jobs wait if it is off). Set it with
+`gh variable set CI_RUNNER --body github|self-hosted|auto`. A new run reads it; a running one does not change.
+
+**The stack of a job.** The Mac also runs the owner's dev stack (`trappist`, ports 54321 …) and other worktrees'.
+`.github/scripts/ci-stack.sh prepare` copies `supabase/` to `$RUNNER_TEMP`, with project id `trappist-ci` and ports
+583xx (`SUPABASE_WORKDIR`), so a job never starts, stops or resets those, and removes a stack a killed job left. The
+job removes its stack at the end (`stop`, self-hosted only). Flows run their dev server on port 4417 against that
+stack's database (`SUPABASE_DB_URL`). Docker is OrbStack (a Docker context like the one the owner uses).
+
+**Operating the runner** (the Mac, `~/actions-runner-trappist`, a launchd agent under the owner's user, so it runs
+while he is logged in):
+
+| What | Command |
+| --- | --- |
+| Status | `cd ~/actions-runner-trappist && ./svc.sh status`; `gh api repos/fabkho/trappist/actions/runners --jq '.runners[]\|{name,status,busy}'` |
+| Stop (jobs go hosted within 3 minutes) | `./svc.sh stop` |
+| Start | `./svc.sh start` |
+| Stop the heartbeat too | `launchctl unload ~/Library/LaunchAgents/com.fabkho.trappist-runner-heartbeat.plist` (load to resume) |
+| Update the runner | `./svc.sh stop`, download the new `actions-runner-osx-arm64` tarball over the directory, `./svc.sh start` (it also updates itself) |
+| Remove | `./svc.sh stop && ./svc.sh uninstall`, `./config.sh remove --token $(gh api -X POST repos/fabkho/trappist/actions/runners/remove-token --jq .token)`; unload the heartbeat agent |
+| A job's logs | the run's job log starts with "Runner name: trappist-mac"; the runner's own in `_diag/` |
+
+Sleep is not prevented (the heartbeat stops with the Mac, and the jobs go hosted). To keep the Mac awake for jobs
+use `caffeinate -s` or Energy settings.
+
 ## Jobs, and why they are shaped so
 
 - **`check`** (`ci.yml`) is one job, so its minutes are rounded up once. In order:
