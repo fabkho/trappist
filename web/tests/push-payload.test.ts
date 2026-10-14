@@ -137,9 +137,15 @@ describe('the Feed\'s notifications', () => {
       body: 'Anna hat etwas gepostet.',
       tag: 'friend-post',
     })
-    expect(buildPayload({ kind: 'feed_poll_ended', conversation_id: null, post_id: POST, actor_first_name: null })).toMatchObject({
+    expect(buildPayload({ kind: 'feed_poll_ended', conversation_id: null, post_id: POST, actor_first_name: 'Eva' })).toMatchObject({
       title: 'Umfrage beendet',
+      body: 'Die Umfrage von Eva ist beendet. Das Ergebnis steht fest.',
       url: `/feed/${POST}`,
+      tag: `poll:${POST}`,
+    })
+    // The creator hears of her own poll: no name, the same tag.
+    expect(buildPayload({ kind: 'feed_poll_ended', conversation_id: null, post_id: POST, actor_first_name: 'Eva', own: true })).toMatchObject({
+      body: 'Deine Umfrage ist beendet. Das Ergebnis steht fest.',
       tag: `poll:${POST}`,
     })
   })

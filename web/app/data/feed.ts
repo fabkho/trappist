@@ -3,6 +3,20 @@ import { done, failed, loaded, refusedWith, type Done, type Loaded } from './res
 import { avatarPublicUrl } from './profile'
 import { isReaction, type ReactionEmoji } from './reactions'
 import { translateSafetyError, type Report } from './safety'
+import {
+  POLL_COVER_PATH,
+  pollPayload,
+  toFeedPoll,
+  toFeedPollVoters,
+  type FeedPoll,
+  type FeedPollRow,
+  type FeedPollVoterGroup,
+  type FeedPollVoterRow,
+  type PollDraft,
+} from './feedPoll'
+import { COVER_STORE_WAIT_MS } from './profile'
+
+export * from './feedPoll'
 
 // -------------------------------------------------------------------- types
 
@@ -44,8 +58,8 @@ export type FeedImage = {
   kind: 'image' | 'gif'
 }
 
-/** The kinds of a post this build knows (F1 text, F3 image). */
-export type FeedKind = 'text' | 'image'
+/** The kinds of a post this build knows (F1 text, F3 image, F4 poll). */
+export type FeedKind = 'text' | 'image' | 'poll'
 
 /** One post as the Feed draws it (a text, or photos with an optional caption). */
 export type FeedPost = {
@@ -76,6 +90,8 @@ export type FeedPost = {
   reactions: Partial<Record<ReactionEmoji, number>>
   /** The comments she sees under it (tombstones and what she may not read not counted). */
   commentCount: number
+  /** The poll of a poll post (wave F4): the question lives here, `body` is empty. Null for the other kinds. */
+  poll: FeedPoll | null
 }
 
 /**
@@ -138,6 +154,16 @@ export const FEED_ERRORS = {
   feed_author_hidden: 'Solange dein Profil für Mitglieder ausgeblendet ist, kannst du nichts posten oder kommentieren.',
   feed_body_empty: 'Schreib erst etwas, bevor du es teilst.',
   feed_body_too_long: 'Dein Beitrag darf höchstens 2000 Zeichen lang sein.',
+  feed_poll_invalid: 'Diese Umfrage konnte nicht geteilt werden. Bitte prüf deine Eingaben.',
+  feed_poll_question_invalid: 'Schreib eine Frage mit höchstens 300 Zeichen.',
+  feed_poll_options_invalid: 'Eine Umfrage hat zwei bis sechs verschiedene Antworten.',
+  feed_poll_end_invalid: 'Wähle ein Ende in der Zukunft: frühestens in 5 Minuten, spätestens 30 Tage nach dem Beitrag.',
+  feed_poll_closed: 'Diese Umfrage ist beendet.',
+  feed_poll_voted: 'Du hast schon abgestimmt. Eine Stimme lässt sich nicht mehr ändern.',
+  feed_poll_choice: 'Wähle mindestens eine Antwort aus.',
+  feed_poll_single: 'Bei dieser Umfrage zählt nur eine Antwort.',
+  feed_poll_locked: 'Seit der ersten Stimme lässt sich die Umfrage nicht mehr ändern, nur früher beenden.',
+  feed_poll_not_author: 'Nur wer die Umfrage gestellt hat, sieht, wer was gewählt hat.',
   feed_rate_limited: 'Du hast in den letzten 24 Stunden schon 20 Beiträge geteilt. Versuch es morgen wieder.',
   feed_kind_invalid: 'Diese Art von Beitrag gibt es noch nicht.',
   feed_images_invalid: 'Ein Fotobeitrag hat ein bis vier Fotos.',
@@ -194,6 +220,7 @@ export type FeedPostRow = {
   my_reaction: string | null
   reactions: Record<string, number> | null
   comment_count?: number | null
+  poll?: FeedPollRow | null
 }
 
 export type FeedCommentRow = {
@@ -251,6 +278,7 @@ export function toFeedPost(client: SupabaseClient, row: FeedPostRow): FeedPost {
     myReaction: isReaction(row.my_reaction) ? row.my_reaction : null,
     reactions,
     commentCount: row.comment_count ?? 0,
+    poll: toFeedPoll(client, row.poll),
   }
 }
 
@@ -382,6 +410,23 @@ export function createFeed(client: SupabaseClient) {
     return done()
   }
 
+  /** Our server keeps the cover of a picked book once (Edge Function `books`); its path, or null (the option then has none). */
+  const keepCover = async (source: string): Promise<string | null> => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      const answer = await Promise.race([
+        client.functions.invoke<{ cover?: unknown }>('books', { body: { store: source } }),
+        new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), COVER_STORE_WAIT_MS))),
+      ])
+      const path = answer?.data?.cover
+      return typeof path === 'string' && POLL_COVER_PATH.test(path) ? path : null
+    } catch {
+      return null
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
   const post = async (id: string): Promise<Loaded<FeedPost>> => {
     const { data, error } = await client.rpc('feed_post', { p_id: id })
     if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
@@ -429,6 +474,63 @@ export function createFeed(client: SupabaseClient) {
       })
       if (error) return failed(translateFeedError(error.message))
       return post(data as string)
+    },
+
+    /**
+     * Posts a poll for `visibility`: the question, 2–6 options (words, or a book from the search whose cover our server keeps
+     * first), single or multi select and an optional end time. Idempotent on `clientId`. Resolves to the new post.
+     */
+    async createPoll(clientId: string, visibility: FeedVisibility, draft: PollDraft): Promise<Loaded<FeedPost>> {
+      const sources = [...new Set(draft.options.map((o) => o.book?.source ?? null).filter((s): s is string => !!s))]
+      const kept: Record<string, string | null> = {}
+      await Promise.all(sources.map(async (source) => (kept[source] = await keepCover(source))))
+      const { data, error } = await client.rpc('create_post', {
+        p_client_id: clientId,
+        p_kind: 'poll',
+        p_visibility: visibility,
+        p_body: null,
+        p_images: null,
+        p_poll: pollPayload(draft, kept),
+      })
+      if (error) return failed(translateFeedError(error.message))
+      return post(data as string)
+    },
+
+    /**
+     * Her vote: the options she ticked (one on a single-select poll), final. Resolves to the poll as she now sees it, with
+     * the result.
+     */
+    async vote(postId: string, optionIds: string[]): Promise<Loaded<FeedPoll>> {
+      const { data, error } = await client.rpc('vote', { p_post: postId, p_option_ids: optionIds })
+      if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
+      const poll = toFeedPoll(client, data as FeedPollRow | null)
+      return poll ? loaded(poll) : failed(translateFeedError('feed_post_unavailable'))
+    },
+
+    /** The creator only: every option with the members who chose it. */
+    async pollVoters(postId: string): Promise<Loaded<FeedPollVoterGroup[]>> {
+      const { data, error } = await client.rpc('feed_poll_voters', { p_post: postId })
+      if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
+      return loaded(toFeedPollVoters(client, (data ?? []) as FeedPollVoterRow[]))
+    },
+
+    /** The creator ends her poll now. Resolves to the poll as it now stands. */
+    async endPoll(postId: string): Promise<Loaded<FeedPoll>> {
+      const { data, error } = await client.rpc('end_poll', { p_post: postId })
+      if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
+      const poll = toFeedPoll(client, data as FeedPollRow | null)
+      return poll ? loaded(poll) : failed(translateFeedError('feed_post_unavailable'))
+    },
+
+    /**
+     * The creator changes her poll's question (before the first vote) and end time (`endsAt` ISO, null = none; once a vote
+     * exists only earlier). Resolves to the poll as it now stands.
+     */
+    async editPoll(postId: string, question: string, endsAt: string | null): Promise<Loaded<FeedPoll>> {
+      const { data, error } = await client.rpc('edit_poll', { p_post: postId, p_question: question, p_ends_at: endsAt })
+      if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
+      const poll = toFeedPoll(client, data as FeedPollRow | null)
+      return poll ? loaded(poll) : failed(translateFeedError('feed_post_unavailable'))
     },
 
     /**

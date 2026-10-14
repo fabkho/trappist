@@ -61,6 +61,47 @@ export const feed = {
     mine: 'Du',
   },
 
+  /** A poll in a card and on the post's page (wave F4). */
+  poll: {
+    eyebrow: (multi: boolean, closed: boolean) => (closed ? 'Umfrage · beendet' : multi ? 'Umfrage · mehrere Antworten' : 'Umfrage · eine Antwort'),
+    optionsLabel: (question: string) => `Antworten auf: ${question}`,
+    vote: 'Abstimmen',
+    voting: 'Wird gezählt …',
+    hintMulti: 'Du kannst mehrere Antworten wählen.',
+    hintFinal: 'Deine Stimme ist endgültig.',
+    hintHidden: 'Das Ergebnis siehst du, sobald du abgestimmt hast.',
+    total: (n: number) => (n === 1 ? '1 Stimme' : `${n} Stimmen`),
+    noVotes: 'Noch keine Stimmen',
+    ends: (when: string) => `endet ${when}`,
+    ended: 'beendet',
+    mine: 'Deine Wahl',
+    /** An option for a screen reader: its text, how many chose it, whether hers. */
+    option: (text: string, count: number | null, percent: number, mine: boolean) =>
+      count === null ? text : `${text}: ${count === 1 ? '1 Stimme' : `${count} Stimmen`}, ${percent} Prozent${mine ? ', deine Wahl' : ''}`,
+    opens: 'Wer hat was gewählt?',
+    opensLabel: (n: number) => `${n === 1 ? '1 Stimme' : `${n} Stimmen`}, wer hat was gewählt?`,
+    byAuthor: (author: string) => `von ${author}`,
+  },
+
+  /** The creator's sheet behind „14 Stimmen“: who chose what. Only she sees it. */
+  voters: {
+    title: 'Wer hat was gewählt?',
+    done: 'Fertig',
+    only: 'Nur du siehst das. Alle anderen sehen nur die Zahlen.',
+    lock: 'Seit der ersten Stimme lassen sich Frage und Antworten nicht mehr ändern. Du kannst die Umfrage früher beenden.',
+    nobody: 'Niemand',
+    empty: 'Noch hat niemand abgestimmt.',
+    loadFailed: 'Die Stimmen konnten nicht geladen werden.',
+    end: 'Umfrage beenden',
+    option: (text: string, n: number) => `${text}, ${n === 1 ? '1 Stimme' : `${n} Stimmen`}`,
+  },
+
+  endAsk: {
+    title: 'Umfrage beenden?',
+    text: 'Danach kann niemand mehr abstimmen, und alle sehen das Ergebnis. Wer abgestimmt hat, bekommt eine Benachrichtigung.',
+    confirm: 'Beenden',
+  },
+
   /** The photos of a post (wave F3): the grid in the card and the viewer a tap opens. */
   photos: {
     /** One photo of the grid, a button: „Foto 2 von 3 von Anna, groß ansehen“. */
@@ -104,7 +145,7 @@ export const feed = {
     editNote: 'Du änderst nur den Text. Wer ihn sieht, bleibt wie es war. Danach steht „bearbeitet“ dabei.',
     /** The kind pills: what she writes (wave F3: words, photos). */
     kindLabel: 'Art des Beitrags',
-    kinds: { text: 'Text', image: 'Foto' },
+    kinds: { text: 'Text', image: 'Foto', poll: 'Umfrage' },
     /** A photo post's words are a caption. */
     captionLabel: 'Bildunterschrift (optional)',
     captionPlaceholder: 'Schreib etwas zu deinen Fotos …',
@@ -117,6 +158,32 @@ export const feed = {
       limit: (max: number) => `Es passen höchstens ${max} Fotos in einen Beitrag.`,
       note: 'Deine Fotos werden auf dem Handy verkleinert, Ort und Kamera-Daten bleiben nicht erhalten. Nach dem Teilen kannst du sie nicht mehr ändern, nur den Beitrag löschen.',
       uploading: 'Fotos werden hochgeladen …',
+    },
+    /** A poll (wave F4): the question, 2–6 answers (words or a book), one answer or several, an end. */
+    poll: {
+      questionLabel: 'Deine Frage',
+      questionPlaceholder: 'Was möchtest du fragen? Zum Beispiel: Was lesen wir im Herbst?',
+      optionsHeading: 'Antworten',
+      optionLabel: (n: number) => `Antwort ${n}`,
+      optionPlaceholder: 'Eine Antwort …',
+      findBook: (n: number) => `Antwort ${n}: Buch suchen`,
+      removeOption: (n: number) => `Antwort ${n} entfernen`,
+      addOption: 'Antwort hinzufügen',
+      full: (max: number) => `Es passen höchstens ${max} Antworten in eine Umfrage.`,
+      multi: 'Mehrere Antworten möglich',
+      endsHeading: 'Ende',
+      endsSwitch: 'Mit Ende',
+      endsDay: 'Endet am',
+      endsTime: 'Uhrzeit',
+      endsNone: 'Ohne Ende: bis du die Umfrage beendest.',
+      note: 'Eine Stimme ist endgültig. Das Ergebnis sehen die anderen erst nach ihrer Stimme, wer was gewählt hat, siehst nur du. Sobald jemand abgestimmt hat, lassen sich Frage und Antworten nicht mehr ändern.',
+      problems: {
+        duplicate: 'Zwei Antworten sind gleich.',
+        end: 'Wähle ein Ende in der Zukunft: frühestens in 5 Minuten, höchstens 30 Tage voraus.',
+        endEdit: 'Das Ende muss in der Zukunft liegen.',
+      },
+      editNote: 'Du änderst die Frage und das Ende. Die Antworten bleiben, wie sie sind. Danach steht „bearbeitet“ dabei.',
+      editLocked: 'Es gibt schon Stimmen: die Frage bleibt, wie sie ist, und das Ende kannst du nur früher setzen.',
     },
     editPhotoNote:
       'Du änderst nur die Bildunterschrift. Die Fotos lassen sich nicht ändern: lösch den Beitrag und teile ihn neu. Danach steht „bearbeitet“ dabei.',
@@ -133,6 +200,7 @@ export const feed = {
     delete: 'Löschen',
     report: 'Beitrag melden',
     block: (name: string) => `${name} blockieren`,
+    endPoll: 'Umfrage beenden',
     orga: 'Orga',
     pin: 'Anpinnen',
     pinReplaces: 'ersetzt die jetzige',
@@ -149,8 +217,11 @@ export const feed = {
     title: 'Beitrag löschen?',
     text: 'Er verschwindet für alle, mit seinen Reaktionen. Das lässt sich nicht rückgängig machen.',
     textPhotos: 'Er verschwindet für alle, mit seinen Reaktionen und Fotos. Das lässt sich nicht rückgängig machen.',
+    textPoll: 'Die Umfrage verschwindet für alle, mit allen Stimmen und Reaktionen. Das lässt sich nicht rückgängig machen.',
     orgaText: (name: string) =>
       `Der Beitrag von ${name} verschwindet für alle, mit seinen Reaktionen. Das lässt sich nicht rückgängig machen und steht im Protokoll.`,
+    orgaTextPoll: (name: string) =>
+      `Die Umfrage von ${name} verschwindet für alle, mit allen Stimmen und Reaktionen. Das lässt sich nicht rückgängig machen und steht im Protokoll.`,
     orgaTextPhotos: (name: string) =>
       `Der Beitrag von ${name} verschwindet für alle, mit seinen Reaktionen und Fotos. Das lässt sich nicht rückgängig machen und steht im Protokoll.`,
     confirm: 'Löschen',

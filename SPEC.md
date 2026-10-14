@@ -218,7 +218,7 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
   profile and the changes in Profil-Auswahl included.
 - No "make Orga" in the app: admin and host are set server-side only.
 
-### 4.7 Feed (a tab, `/feed`; docs/plans/feed.md, waves F1, F2 and F3 (photos, GIFs in comments) of four)
+### 4.7 Feed (a tab, `/feed`; docs/plans/feed.md, waves F1, F2, F3 (photos, GIFs in comments) and F4 (polls) of four)
 
 A fourth member tab between Friends and Profil (the app still starts on the map). Members post; F1 holds **text
 posts** (1–2000 characters), F2 adds **comments with one reply level** (they belong to every post kind, polls included),
@@ -260,6 +260,13 @@ F3 adds **photo posts** (1–4 photos and an optional caption) and GIFs in comme
   she wrote), a reaction (at most one per post and hour), the Orga's announcement, a friend's new post, and (F4) the end of her poll.
   Six switches in Einstellungen → „Feed“: **on** for comments, replies, poll ended and announcements, **off** for reactions and
   friends' posts. A tap opens `/feed/<post>`.
+- **Polls (F4)**: the composer's third kind „Umfrage“: a question (≤ 300), 2–6 answers (words, or a book from the book search with our stored
+  cover), one answer or several, an optional end (5 minutes to 30 days ahead). **The result shows only after she voted**, to everybody once the poll is
+  closed, and to the creator always; others never see a count before their vote, not even how many voted. **Only the creator sees who voted what**
+  („Wer hat was gewählt?“, behind her total). A vote is **final** (no change, no take-back), only while the poll is open; one answer on a single-select
+  poll. Question, answers and single/multi are **locked once the first vote exists**; the end may then only come earlier. The creator ends it early
+  („Umfrage beenden“). A poll is closed as soon as its end time has passed (reads and `vote` ask the clock); the pg_cron job `feed-polls-close`
+  (every 5 minutes) only closes the row and sends „Umfrage beendet“ to the voters and, when it ended by time, the creator. Polls are commentable like every post.
 - **Live**: `feed.new` raises a pill „Neue Beiträge“; nothing is inserted under her thumb. `feed.comment` makes an open post page
   read its comments again.
 - Locked like Karte and Friends until the profile is complete. Personal data: the export lists posts, comments and reactions;
@@ -502,6 +509,14 @@ Row-Level Security (all tables):
   `feed_may_react`), the emoji from `reaction_emojis()`. `reports` gains `post_id` and `excerpt`; `report_feed_item`;
   `admin_reports.from_post`, `admin_report.post`. `feed.new` is broadcast to each member who may read the new post.
   Posts and reactions go with the account; `export_my_data()` lists `feed_posts` and `feed_reactions`.
+- **Feed polls (F4)**: `feed_posts.kind` is `text` | `image` | `poll` (a poll has no body); `feed_polls (post_id pk → feed_posts cascade, question 1–300, multi,
+  ends_at, closed_at, ended_pushed_at)`, `feed_poll_options (id, post_id, position 0–5, label xor book_title/book_author/book_cover (a path in `covers`))`,
+  `feed_poll_votes (option_id, post_id, voter_id → accounts cascade, created_at)`: **no grant, no policy** on all three. Lock triggers refuse a change of
+  question, multi or options once a vote exists (the end only earlier). `feed_poll(post)` (security definer; counts and voter total only after her vote, for the creator,
+  or once closed; votes of blocked/banned members not counted) is carried by `feed_post` as `poll`; `vote(post, option_ids[])` (final, `feed_poll_closed` /
+  `feed_poll_voted` / `feed_poll_choice` / `feed_poll_single`), `feed_poll_voters(post)` (creator only), `edit_poll`, `end_poll`, `feed_polls_close()` (cron);
+  `create_post(…, p_poll)`; `push_wanted` lets `feed_poll_ended` reach the creator; `push_delivery.own`; a report's excerpt and the Orga's text are the question and
+  options; the export lists her polls (counts, never who) and her votes.
 - **Feed photos (F3)**: `feed_posts.kind` is `text` | `image`; `feed_post_images (post_id → feed_posts cascade, position 0–3, path unique,
   width, height, media_kind image|gif)` has no grant (read through `feed_post_images(post)`, which `feed_post` carries as `images`); bucket `feed-media`
   (private, 2 MB, JPEG/WebP/GIF; `{author}/{uuid}.ext`); policies `feed_media_select` (`feed_media_readable`: her own object, an object of a post
