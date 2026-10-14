@@ -3,7 +3,7 @@ import { DrawerContent, DrawerDescription, DrawerOverlay, DrawerPortal, DrawerRo
 import { genreNames } from '~/copy/genres'
 import { member as copy } from '~/copy/member'
 import { useMemberStore } from '~/stores/member'
-import { CLOSE_SHARE, LARGE, closesOnRelease, mediumHeight } from './detents'
+import { CLOSE_SHARE, LARGE, closesOnRelease, mediumHeight, scrimAt } from './detents'
 import { settle } from '#ui/utils/sheetDrag'
 import type { Book } from '~/data/profile'
 
@@ -270,10 +270,7 @@ function placeSheet(position: number) {
   touchPosition = position
   touchSheet.style.transform = `translate3d(0, ${largeTop() + position}px, 0)`
   // The scrim thins out below medium, as Vaul's does (fade-from-index 0).
-  if (touchOverlay) {
-    const below = Math.max(0, position - mediumPosition())
-    touchOverlay.style.opacity = String(1 - Math.min(1, below / Math.max(1, mediumPx.value)))
-  }
+  if (touchOverlay) touchOverlay.style.opacity = String(scrimAt(position, mediumPosition(), mediumPx.value))
 }
 /** Marks the finger's hold on the sheet (and its scrim) for the style: no transition while it lasts. */
 function holding(on: boolean) {
@@ -303,11 +300,14 @@ const touch = useSheetTouch({
       emit('update:open', false)
       return
     }
+    const resting = target === 'large' ? 0 : mediumPosition()
     level.value = target
-    sheet.style.transform = `translate3d(0, ${largeTop() + (target === 'large' ? 0 : mediumPosition())}px, 0)`
-    if (touchOverlay) {
-      touchOverlay.style.removeProperty('opacity')
-    }
+    sheet.style.transform = `translate3d(0, ${largeTop() + resting}px, 0)`
+    // The dim back at its resting value — written, never taken away: with no inline opacity the
+    // overlay falls back to Vaul's stylesheet, which hides it while the sheet stands above
+    // `fadeFromIndex`, i.e. at large, and the dim was gone for good after a pull at the content's
+    // top (r10; `scrimAt` says why).
+    if (touchOverlay) touchOverlay.style.opacity = String(scrimAt(resting, mediumPosition(), mediumPx.value))
   },
   end() {
     if (!(large.value && scrolled.value)) scroll.value?.removeAttribute('data-vaul-no-drag')

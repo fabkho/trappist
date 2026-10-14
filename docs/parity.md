@@ -343,7 +343,10 @@ does the same with its own navigation state: "which member is shown" is the one 
 States: loading (quiet placeholders in the loading wave, on the head's lines) · profile · unavailable · profile could not be loaded
 Frame (layout C): bottom sheet (`vaul-vue` on web; the platform's own on iOS/Android) on `surfaceSheet` with the sheet
 corners and shadow, the grabber (`inkGhost`) on top, detents `medium` (opens here, the map stays in view) and `large`
-(a little under the full height, a strip of the map above it), the `scrim` over what is behind.
+(a little under the full height, a strip of the map above it), the `scrim` over what is behind. The scrim stands at every
+detent, and only a finger below `medium` thins it (`scrimAt`, `components/member/detents.ts`): Vaul hides its overlay as
+soon as the sheet stands above `fadeFromIndex` — at `large` — so the dim is written inline and never left to Vaul's
+stylesheet (r10: a pull at the content's top took the inline opacity away and the dim was gone for good).
 The action area (see Verbinden) is a **fixed footer**: at the bottom of the screen, the sheet's width and surface, a
 hairline on top, the safe area under it, above the sheet. It stands still while the sheet moves between `medium` and
 `large`, by the finger or settling: pulling up pulls the tiles out from behind it, 1:1 with the finger (no fade). The
@@ -355,9 +358,12 @@ inside the sheet (the dialog), moved back by the sheet's own offset with the sam
 **The finger in the content (iOS):** a drag that starts in the content scrolls it while it is not at its top and moves the
 sheet once it is: at `large` with the content at `scrollTop` 0 a downward drag takes the sheet to `medium` (or closes it,
 past the close threshold or on a flick); an upward drag at `medium` grows the sheet to `large` first and scrolls what is
-left of the finger's way; within one gesture the hand-off happens in both directions (scroll up to the top, keep pulling:
-the sheet follows). Content scrolled down is never dismissed mid-scroll. Where the sheet lets go: the nearer detent of
-where the finger's speed would carry it (`settle`, `components/member/` + `layers/ui/utils/sheetDrag.ts`), closed past
+left of the finger's way. Which one a gesture is, is settled where it begins: a drag that came down on content which was
+already at its top is the sheet's, and one that came down on content scrolled down is that content's to the end — it
+scrolls it to its top and goes on scrolling it, iOS' rubber band, while the sheet stands still (`routeMove`'s
+`startedAtTop`; r10: taking the sheet over half way through a scroll cost the content its momentum and let a flick that
+ran to the top drag the sheet down to `medium`). Content scrolled down is never dismissed mid-scroll. Where the sheet
+lets go: the nearer detent of where the finger's speed would carry it (`settle`, `components/member/` + `layers/ui/utils/sheetDrag.ts`), closed past
 `CLOSE_SHARE` of medium below medium or on a flick down from it. Horizontal rows keep scrolling sideways, fields and
 buttons take taps. The grabber, a mouse and a pen stay Vaul's. Every `UiSheet` does the same with one detent
 (a drag down from the content's top dismisses past 80 px or a flick of 0.5 px/ms, else springs back).

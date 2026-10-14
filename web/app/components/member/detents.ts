@@ -28,3 +28,21 @@ export function closesOnRelease(top: number, viewport: number, medium: number, s
   const below = top - (viewport - medium)
   return below > medium * share
 }
+
+/**
+ * The dim over the map at the place the sheet stands (`position`, px below large): full at both
+ * detents, thinning to nothing over medium's height under medium, as Vaul's own fade does
+ * (`fade-from-index` 0). A finger writes it while it drags the sheet below medium, and the sheet
+ * writes it back to rest when the finger lets go.
+ *
+ * The value has to be written, never left to the stylesheet: Vaul hides its overlay as soon as the
+ * sheet stands above `fadeFromIndex` (`[data-vaul-overlay][data-vaul-snap-points=true]:not(
+ * [data-vaul-snap-points-overlay=true]){opacity:0}` — that is the large detent), so at large the dim
+ * lives in the inline opacity alone. r10: a pull at the content's top took the property away instead
+ * of writing it and the dim was gone for good, came back the moment the next drag wrote an opacity
+ * again — the flicker the owner saw.
+ */
+export function scrimAt(position: number, mediumPosition: number, mediumHeight: number): number {
+  const below = Math.max(0, position - mediumPosition)
+  return 1 - Math.min(1, below / Math.max(1, mediumHeight))
+}
