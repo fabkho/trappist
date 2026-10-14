@@ -93,9 +93,8 @@ and is skipped without Deno. No real provider is ever called.
    authenticate `bookretreats-with-nina.com` (Brevo shows its DKIM/verification records; add them in Cloudflare; **leave the
    apex SPF and `_dmarc` alone**, README "Mail DNS"); add the sender `login@bookretreats-with-nina.com` (the verification mail
    arrives through Email Routing); SMTP & API → API keys → create a v3 key.
-   **Before the hook goes on, the privacy policy has to name Brevo** (`web/app/content/legal/datenschutz.md` names only Resend
-   as the sender of the codes; Brevo is the second one, Sendinblue SAS, France: its data processing agreement is accepted
-   in the account). Not changed here: it is the owner's legal text.
+   The privacy policy names Brevo as the fallback sender (`web/app/content/legal/datenschutz.md`, Stand 2026-10-14: Brevo GmbH,
+   Berlin; the address and the code mail, only when Resend fails). Its data processing agreement is part of Brevo's terms.
 2. **Resend**: a sending-access key for the function.
 3. `supabase secrets set RESEND_API_KEY=… BREVO_API_KEY=… SEND_EMAIL_HOOK_SECRET='v1,whsec_…' --project-ref mtgmjgogkmjhsdzsuegl`
    (make the hook secret with `openssl rand -base64 32` and prefix `v1,whsec_`, or take the one the dashboard generates; set it

@@ -502,7 +502,7 @@ leaving a member waiting. Nothing changes for a member (`docs/parity.md`). In th
 
 1. Brevo: account, authenticate the domain (its DKIM/verification records in Cloudflare; leave the apex SPF and `_dmarc` as
    they are, see Mail DNS below), add the sender `login@bookretreats-with-nina.com`, create an **API v3** key. The privacy
-   policy (`web/app/content/legal/datenschutz.md`) names only Resend as the sender of the codes: name Brevo there before the hook goes on.
+   policy (`web/app/content/legal/datenschutz.md`) already names Brevo as the fallback sender of the codes.
 2. Secrets on the function: `supabase secrets set RESEND_API_KEY=… BREVO_API_KEY=… SEND_EMAIL_HOOK_SECRET='v1,whsec_…' --project-ref mtgmjgogkmjhsdzsuegl`
    (`SEND_EMAIL_HOOK_SECRET`: `openssl rand -base64 32`, prefixed `v1,whsec_`, or the one the dashboard generates; before step 4).
 3. The function goes out with the release like every function (`verify_jwt = false`, `supabase/config.toml`); by hand
