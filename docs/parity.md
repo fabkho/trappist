@@ -1487,7 +1487,7 @@ shown), then the bullets, each with a small `accent` dot. No note at all: "Zu di
 Rich items (r10-whats-new-rich, `docs/plans/whats-new-rich.md`; owner's prototype branch, not merged): a bullet may carry
 `title: …` and `art: …` on lines indented under it (`utils/whatsNew.ts` → `blocks`, absent for a plain list), and the item is
 then drawn as a serif heading (`h3`, `callout`), a picture from the app's own set
-(`utils/whatsNewArt.ts`; `components/whats-new/Art.vue` + `art/*.vue`: `chat-reply`, `feed-comments`, `feed-polls`) in an inset panel
+(`utils/whatsNewArt.ts`; `components/whats-new/Art.vue` + `art/*.vue`: `chat-order`, `chat-reply`, `feed-books`, `feed-comments`, `feed-polls`, `profile-recommend`, `two-places`) in an inset panel
 (`bg-surface`, faint hairline), and the sentence under both. Everything else is unchanged, and **a picture is rare on purpose**:
 it is for what a member has to *see* (a gesture, a thread of answers) — a cue, a hint, a limit or a fix stays a sentence.
 An `art:` name this build does not know draws nothing (the sentence stays), and a note that is a plain bullet list renders
@@ -1497,6 +1497,14 @@ chat-reply drawing loops on the app's `wave` tokens and stands still under Reduc
 thing (the bubble where the finger left it, the arrow lit, the quote marked).
 The feed-polls drawing (a poll card: question, two answers in words and a book answer with its cover; the tick lands, the bars fill in, hers is
 checked) loops over three turns of `wave` and stands still under Reduce Motion as the result, bars filled and hers checked.
+The 1.28.0 note carries four more, each a loop of three turns of `wave` and a still under Reduce Motion that shows the end of it:
+`feed-books` (a „Lese gerade“ card whose page bar fills, and a „Wer liest mit?“ row where a tap on „Ich bin dabei“ turns the button into
+„Du bist dabei“ and a third face joins; the still shows the end), `two-places` (a small map in the Karte's own tokens: one member's pin drops at
+her first place and at her second, a dotted line is drawn between them, a second member's pin drops near one and lights up in the accent;
+the still shows both pins, the line and the pin lit), `profile-recommend` (the facts row „Würde gern mal leben in“ and the „Empfiehlt jedem“
+card with cover, title and quote, arriving in that order; the still shows both at once) and `chat-order` (three Friends rows, the bottom
+chat gets a message, its line, „jetzt“ and dot appear and it moves to the top while the others step down, FLIP-like; the still is the new
+order). The request limit and the fix of that note stay plain sentences.
 It is part of the tabs layout (one sheet for the whole app); never on the sign-in screens or the wizard.
 Opening: (1) from Einstellungen' version line, any time; (2) **by itself, once per device, after an update**: the tabs layout asks at start,
 local storage `bookretreats.whatsNew` holds the last version this device has seen. Never seen one (first start, or before this feature): the

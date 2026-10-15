@@ -5,6 +5,9 @@ import type { FeedBookStatus } from '~/data/feedBook'
  * „Wer liest mit?“ and a passage from a book — the card, the sheets they open, the composer. German, "du". The refusals
  * of the database are `FEED_ERRORS` (data/feed.ts). Never the word „Match“.
  */
+/** The viewer's own label on a face and in the joiner line (the line itself turns it into „du“). */
+const ME = 'Du'
+
 export const feedBook = {
   /** The chip on the card and the pills of the composer. */
   status: {
@@ -39,11 +42,21 @@ export const feedBook = {
     /** Under her own call. */
     ownHint: 'Wer mitliest, steht hier.',
     nobody: 'Noch niemand dabei. Sei die Erste.',
-    me: 'Du',
+    me: ME,
+    /**
+     * The line under the faces. `names` are first names, and the viewer's own `me` label („Du“) may be among them; she
+     * always goes last, as „du“, and the verb follows her: „Mira, Jonas und du seid dabei“, „Du bist dabei“,
+     * „Mira, du und 3 weitere seid dabei“. Without her: „Mira und Jonas sind dabei“, „Mira, Jonas und 3 weitere sind dabei“.
+     */
     who: (names: string[], more: number) => {
-      const shown = names.join(', ')
-      if (more > 0) return `${shown} und ${more} weitere sind dabei`
-      return names.length === 1 ? `${shown} ist dabei` : `${shown} sind dabei`
+      const mine = names.includes(ME)
+      const others = names.filter((name) => name !== ME)
+      const items = [...others, ...(mine ? ['du'] : []), ...(more > 0 ? [`${more} weitere`] : [])]
+      if (items.length === 0) return ''
+      const list = items.length === 1 ? items[0]! : `${items.slice(0, -1).join(', ')} und ${items[items.length - 1]}`
+      const shown = list.charAt(0).toUpperCase() + list.slice(1)
+      if (mine) return items.length === 1 ? `${shown} bist dabei` : `${shown} seid dabei`
+      return `${shown} ${items.length === 1 && more === 0 ? 'ist' : 'sind'} dabei`
     },
     whoLabel: 'Wer liest mit? Liste öffnen',
   },

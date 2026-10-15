@@ -2,8 +2,12 @@
 import type { Component } from 'vue'
 import { isKnownArt, type WhatsNewArt } from '~/utils/whatsNewArt'
 import ChatReply from './art/ChatReply.vue'
+import ChatOrder from './art/ChatOrder.vue'
+import FeedBooks from './art/FeedBooks.vue'
 import FeedComments from './art/FeedComments.vue'
 import FeedPolls from './art/FeedPolls.vue'
+import ProfileRecommend from './art/ProfileRecommend.vue'
+import TwoPlaces from './art/TwoPlaces.vue'
 
 // The picture of one „Was ist neu“ item (r10-whats-new-rich, docs/plans/whats-new-rich.md): the drawing
 // a note file asks for with `art: <name>` under its bullet, in an inset panel (the room's own colour, a
@@ -21,9 +25,13 @@ const props = defineProps<{ art: string }>()
 
 /** Every name in the set and the component that draws it; TypeScript holds this map and the names together. */
 const SCENES: Record<WhatsNewArt, Component> = {
+  'chat-order': ChatOrder,
   'chat-reply': ChatReply,
+  'feed-books': FeedBooks,
   'feed-comments': FeedComments,
   'feed-polls': FeedPolls,
+  'profile-recommend': ProfileRecommend,
+  'two-places': TwoPlaces,
 }
 
 const scene = computed(() => (isKnownArt(props.art) ? SCENES[props.art] : null))

@@ -56,6 +56,27 @@ test('was ist neu, rich', async ({ browser }) => {
       }
     }
 
+    // The 1.28.0 drawings, each held at the moments of its loop that carry its point (the loop is 3 × `wave`,
+    // 4800 ms): before and after the tap, before and after the other pin lights up, the profile piece and its
+    // card, the list before and after the message. Paused at a fixed time, the frame is the same on every run.
+    const frames = [
+      ['feed-books', '5-buecher', [['vorher', 400], ['dabei', 3400]]],
+      ['two-places', '6-zwei-orte', [['linie', 2000], ['nah', 3400]]],
+      ['profile-recommend', '7-profil', [['karte', 3400]]],
+      ['chat-order', '8-chat-reihenfolge', [['vorher', 400], ['nachher', 3400]]],
+    ] as const
+    for (const [art, name, times] of frames) {
+      const drawing = page.locator(`[data-art="${art}"]`)
+      if (!(await drawing.count())) continue
+      await drawing.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await page.waitForTimeout(300)
+      for (const [moment, ms] of times) {
+        await drawing.evaluate((el, t) => el.getAnimations({ subtree: true }).forEach((a) => { a.pause(); a.currentTime = t }), ms)
+        await page.waitForTimeout(200)
+        await shot(`${name}-${moment}`)
+      }
+    }
+
     await context.close()
   }
 })
