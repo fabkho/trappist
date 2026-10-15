@@ -8,7 +8,7 @@ import { connectMembers } from './support/conversation'
 import { completeMember, signUpMember, type Member } from './support/member'
 import { closeApp, launchApp, newDevice, type Device } from './support/nuxt'
 import { tinyJpeg } from './support/photo'
-import { sql } from './support/stack'
+import { sql, withPin } from './support/stack'
 
 /**
  * The Feed as the screens drive it (stores/feed.ts): the stream and its filter, the pages, the pill for a new post,
@@ -273,43 +273,48 @@ describe('the Feed store', () => {
     expect(store.composer.photos.map((p) => p.id)).toEqual(['a', 'c', 'd'])
   })
 
-  it('shows the dot only for an announcement not seen on this device, and a new pin brings it back', async () => {
-    const { ida, olga } = await members()
-    const first = await say(olga, 'all', 'Erste Ankündigung')
-    await createFeed(olga.client).pin(first.id)
-    const { store, device } = await opened(ida)
-    expect(store.pinned?.id).toBe(first.id)
-    expect(store.announcementUnseen).toBe(true)
-    store.markPinnedSeen()
-    expect(store.announcementUnseen).toBe(false)
+  // The one pinned announcement is a row of the whole stack (`feed_posts_one_pin`), so the two tests
+  // that pin here wait for the other file that pins (feed.test.ts): `pinned()` only answers about this
+  // post while nobody else is pinning.
+  it('shows the dot only for an announcement not seen on this device, and a new pin brings it back', () =>
+    withPin(async () => {
+      const { ida, olga } = await members()
+      const first = await say(olga, 'all', 'Erste Ankündigung')
+      await createFeed(olga.client).pin(first.id)
+      const { store, device } = await opened(ida)
+      expect(store.pinned?.id).toBe(first.id)
+      expect(store.announcementUnseen).toBe(true)
+      store.markPinnedSeen()
+      expect(store.announcementUnseen).toBe(false)
 
-    // A new start on the same device remembers.
-    closeApp()
-    launchApp(device, { backend: ida.client })
-    await useSessionStore().restore()
-    const relaunched = useFeedStore()
-    await relaunched.refreshPinned(ida.id)
-    expect(relaunched.announcementUnseen).toBe(false)
+      // A new start on the same device remembers.
+      closeApp()
+      launchApp(device, { backend: ida.client })
+      await useSessionStore().restore()
+      const relaunched = useFeedStore()
+      await relaunched.refreshPinned(ida.id)
+      expect(relaunched.announcementUnseen).toBe(false)
 
-    // The next pin replaces the first one: unseen again.
-    const second = await say(olga, 'all', 'Zweite Ankündigung')
-    await createFeed(olga.client).pin(second.id)
-    await relaunched.refreshPinned(ida.id)
-    expect(relaunched.pinned?.id).toBe(second.id)
-    expect(relaunched.announcementUnseen).toBe(true)
-  })
+      // The next pin replaces the first one: unseen again.
+      const second = await say(olga, 'all', 'Zweite Ankündigung')
+      await createFeed(olga.client).pin(second.id)
+      await relaunched.refreshPinned(ida.id)
+      expect(relaunched.pinned?.id).toBe(second.id)
+      expect(relaunched.announcementUnseen).toBe(true)
+    }))
 
-  it('lets the Orga pin from the menu and read again', async () => {
-    const { olga, berit } = await members()
-    const post = await say(berit, 'all', 'Anpinnen bitte')
-    const { store } = await opened(olga)
-    await store.setPinned(store.posts.find((p) => p.id === post.id)!, true)
-    expect(store.pinned?.id).toBe(post.id)
-    expect(store.posts.some((p) => p.id === post.id)).toBe(false)
-    await store.setPinned(store.pinned!, false)
-    expect(store.pinned).toBeNull()
-    expect(store.posts.some((p) => p.id === post.id)).toBe(true)
-  })
+  it('lets the Orga pin from the menu and read again', () =>
+    withPin(async () => {
+      const { olga, berit } = await members()
+      const post = await say(berit, 'all', 'Anpinnen bitte')
+      const { store } = await opened(olga)
+      await store.setPinned(store.posts.find((p) => p.id === post.id)!, true)
+      expect(store.pinned?.id).toBe(post.id)
+      expect(store.posts.some((p) => p.id === post.id)).toBe(false)
+      await store.setPinned(store.pinned!, false)
+      expect(store.pinned).toBeNull()
+      expect(store.posts.some((p) => p.id === post.id)).toBe(true)
+    }))
 
   it('drops a blocked author at once and reads the stream again', async () => {
     const { ida, berit } = await members()
