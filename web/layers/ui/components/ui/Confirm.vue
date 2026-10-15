@@ -66,7 +66,11 @@ onUnmounted(() => import.meta.client && window.removeEventListener('keydown', on
 // ------------------------------------------------------------- the keyboard
 
 const card = useTemplateRef<HTMLElement>('card')
-const { inset: keyboard, room } = useKeyboardViewport(() => open.value, { pin: true })
+const { inset: viewportKeyboard, room: viewportRoom } = useKeyboardViewport(() => open.value, { pin: true })
+/** The keyboard counts only while one of its own fields has the focus (useTypingIn): a viewport iOS left short says nothing else. */
+const typing = useTypingIn(panel, () => open.value)
+const keyboard = computed(() => (typing.value ? viewportKeyboard.value : 0))
+const room = computed(() => (typing.value ? viewportRoom.value : null))
 /** How far the dialog sits up to clear the keyboard (its home-indicator padding may go behind it). */
 const lift = computed(() => {
   if (!keyboard.value || !panel.value) return 0

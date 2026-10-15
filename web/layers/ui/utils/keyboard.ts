@@ -43,6 +43,32 @@ export function keyboardInsetOf(windowHeight: number, viewport: { height: number
  */
 export const MIN_KEYBOARD_HEIGHT = 80
 
+/** The bits of an element `isTextEntry` reads (so it runs on plain objects in Vitest, without a DOM). */
+export interface EntryLike {
+  tagName?: string
+  type?: string
+  disabled?: boolean
+  readOnly?: boolean
+  isContentEditable?: boolean
+}
+
+/**
+ * Whether the element takes typed text, so focusing it can raise the on-screen keyboard (added for Bookretreats):
+ * a textarea, an input that is not a button, checkbox, file picker …, a contenteditable. A layer that stands on
+ * the keyboard only believes the viewport's shrinking while one of its own fields has the focus — iOS 26 can leave
+ * the visual viewport short after a keyboard (the Feed's comment bar) with nothing focused, and a sheet without a
+ * field (the book sheet) then rose by that much, its body clipped (1.28.0).
+ */
+export function isTextEntry(element: EntryLike | null | undefined): boolean {
+  if (!element) return false
+  const tag = element.tagName?.toLowerCase()
+  if (tag === 'textarea') return !element.disabled && !element.readOnly
+  if (tag === 'input') {
+    return !element.disabled && !element.readOnly && !/^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/.test(element.type ?? 'text')
+  }
+  return element.isContentEditable === true
+}
+
 /**
  * How tall the part of the page the member still sees is while the keyboard is
  * up (the visual viewport's height), or null with it down or while

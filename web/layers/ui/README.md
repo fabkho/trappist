@@ -138,6 +138,10 @@ Bookretreats with its named exceptions, `docs/MOTION.md` here): durations and cu
   what it leaves in view (`room`) and whether one is up (`shown`); one shared reader for all users,
   which also sets `--keyboard-inset` on the root while any is active. `{ pin: true }` holds the page
   still while the layer is open (see [the keyboard](#the-keyboard)).
+- `useTypingIn` (added for Bookretreats): whether one of a layer's own text fields has the focus. `UiSheet` and
+  `UiConfirm` believe the visual viewport's shrinking only then (`isTextEntry` in `utils/keyboard.ts`): iOS 26
+  can leave the viewport short after a keyboard with nothing focused, and a sheet without a field (the book sheet
+  from a Feed post) rose by that much with its body clipped (1.28.0).
 - `usePaletteKeyboard` (added for Bookretreats): a search palette on the keyboard — its lift and
   its height within the room left in view, on the same reading as `UiSheet`; `UiSearchPalette` (the book,
   Serien & Filme and author palettes) uses it.
@@ -312,6 +316,8 @@ composables, utils and the parts of `main.css` go; the layer comes in):
 - `UiSheet`: scrim and panel are `pointer-events-auto`. A sheet that rises over a Reka/vaul dialog (Bookretreats' member sheet) is teleported to `body`, where the dialog's lock has set `pointer-events: none`; without it the sheet could be seen but not tapped.
 - `UiSheet`: with the keyboard up (iOS), its surface goes on below the bottom edge (`data-keyboard`), so iOS 26's form
   accessory bar shows plain sheet colour ([the keyboard](#the-keyboard)). Libellus has no such handling.
+- `UiSheet`, `UiConfirm`: lift by the keyboard and cap their height by `room` only while a text field inside them has the
+  focus (`useTypingIn`); Libellus lifts on the viewport alone, which on iOS 26 lifted a sheet without a field (1.28.0).
 - `utils/keyboard.ts`: `keyboardInsetOf` ignores a covered height under `MIN_KEYBOARD_HEIGHT` (80), after Tamagui's Sheet.
 - `useKeyboardViewport` / `useKeyboardInset`: an `options` argument with `pin` (the page holds still under
   a layer on the keyboard, [the keyboard](#the-keyboard)), `shown` (a keyboard is up, also where it resized

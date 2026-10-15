@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   keyboardInsetOf,
   keyboardRoomOf,
+  isTextEntry,
   keyboardShown,
   layoutHeightOf,
   paletteBottomOnScreen,
@@ -383,5 +384,28 @@ describe('where a pinned screen holds the window', () => {
 
   it('stays while the keyboard is up (the focus moves from one field to the next, iOS has panned)', () => {
     expect(pinHold(post, { x: 0, y: 336 }, true)).toEqual(post)
+  })
+})
+
+/**
+ * UiSheet and UiConfirm believe the viewport's shrinking only while one of their own fields has the focus (1.28.0: the
+ * book sheet from a Feed post rose by a keyboard that was not there, its body clipped).
+ */
+describe('a field that takes the keyboard', () => {
+  it('is a text area, a text-like input or a contenteditable', () => {
+    expect(isTextEntry({ tagName: 'TEXTAREA' })).toBe(true)
+    expect(isTextEntry({ tagName: 'INPUT', type: 'text' })).toBe(true)
+    expect(isTextEntry({ tagName: 'INPUT', type: 'search' })).toBe(true)
+    expect(isTextEntry({ tagName: 'DIV', isContentEditable: true })).toBe(true)
+  })
+
+  it('is not a button, a checkbox, a file picker, or anything disabled or read-only', () => {
+    expect(isTextEntry({ tagName: 'BUTTON' })).toBe(false)
+    expect(isTextEntry({ tagName: 'A' })).toBe(false)
+    expect(isTextEntry({ tagName: 'INPUT', type: 'checkbox' })).toBe(false)
+    expect(isTextEntry({ tagName: 'INPUT', type: 'file' })).toBe(false)
+    expect(isTextEntry({ tagName: 'INPUT', type: 'text', disabled: true })).toBe(false)
+    expect(isTextEntry({ tagName: 'TEXTAREA', readOnly: true })).toBe(false)
+    expect(isTextEntry(null)).toBe(false)
   })
 })
