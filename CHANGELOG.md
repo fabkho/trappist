@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.28.0](https://github.com/fabkho/trappist/compare/v1.27.0...v1.28.0) (2026-10-15)
+
+
+### Features
+
+* **chat:** the chat list in one order, by its latest message ([#288](https://github.com/fabkho/trappist/issues/288)) ([c11d846](https://github.com/fabkho/trappist/commit/c11d846675ff92c8a040437f6a4726aeaf18b596))
+* **connections:** no daily limit on connection requests ([#285](https://github.com/fabkho/trappist/issues/285)) ([c96a5ef](https://github.com/fabkho/trappist/commit/c96a5ef830c41198c8cdafee011346fe9c876b24))
+* **feed:** book posts — what I am reading, who reads along, a passage ([#283](https://github.com/fabkho/trappist/issues/283)) ([e85fbb4](https://github.com/fabkho/trappist/commit/e85fbb405dbe66ed8c8c1f39640bfd6e622a8227))
+* **profile:** a city she would like to live in, and one book she recommends to everyone ([#286](https://github.com/fabkho/trappist/issues/286)) ([9293593](https://github.com/fabkho/trappist/commit/9293593462d6953c1a506c23d78d044fd211585d))
+* **profile:** a second place in the profile, mapped and matched like the first ([#265](https://github.com/fabkho/trappist/issues/265)) ([dec3e15](https://github.com/fabkho/trappist/commit/dec3e150ec4c809d3065a2186d3c8aa52123069f))
+
+
+### Fixes
+
+* **db:** migrations give up on a busy lock instead of queuing members behind them ([#292](https://github.com/fabkho/trappist/issues/292)) ([0c552e0](https://github.com/fabkho/trappist/commit/0c552e012d71b5643607966e08d85864feab535f))
+* **db:** the Supabase advisor findings, a clear message for hidden profiles, chat photos re-sign ([#281](https://github.com/fabkho/trappist/issues/281)) ([6abaac1](https://github.com/fabkho/trappist/commit/6abaac1eb990e737baad45c8ff4faaf01e01d0ad))
+
 ## [1.27.0](https://github.com/fabkho/trappist/compare/v1.26.0...v1.27.0) (2026-10-14)
 
 
