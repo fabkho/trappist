@@ -221,6 +221,8 @@ describe('the German for every refusal', () => {
     ['new row for relation "profiles" violates check constraint "profiles_name_len"', 'Dein Name braucht 2 bis 40 Zeichen.', 'name'],
     ['location_outside_germany', 'Bitte wähle einen Ort in Deutschland.', 'city'],
     ['violates check constraint "profiles_location_complete"', 'Bitte wähle deinen Ort aus der Liste.', 'city'],
+    ['violates check constraint "profiles_location2_complete"', 'Bitte wähle deinen zweiten Ort aus der Liste.', 'city2'],
+    ['violates check constraint "profiles_city2_len"', 'Bitte wähle deinen zweiten Ort aus der Liste.', 'city2'],
     ['violates check constraint "profiles_genres_count"', 'Bitte wähle Genres aus der Liste.', 'genres'],
     ['violates check constraint "profiles_genres_known"', 'Bitte wähle Genres aus der Liste.', 'genres'],
     ['violates check constraint "profiles_genres_distinct"', 'Jedes Genre kannst du nur einmal wählen.', 'genres'],
