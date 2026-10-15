@@ -1,3 +1,8 @@
+-- A DDL that cannot get its lock fails fast instead of queueing members behind it (audit 2026-10-14, #7);
+-- and the index and the check on feed_posts must not hold that lock for minutes either.
+set lock_timeout = '3s';
+set statement_timeout = '60s';
+
 -- The Feed's book posts (r10-feed-book; docs/plans/feed.md, kind `book`): what a member reads, a buddy-read call and a
 -- passage from a book. The owner's pick of 2026-10-15: all three.
 --

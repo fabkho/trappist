@@ -1,3 +1,6 @@
+-- A DDL that cannot get its lock fails fast instead of queueing members behind it (audit 2026-10-14, #7).
+set lock_timeout = '3s';
+
 -- Two optional profile fields from the members' wishes (test round 10, „Neues Feld: Stadt, in der man gerne mal für
 -- eine Zeit leben möchte“ and „Neues Feld: Ein Buch, das man jedem empfehlen würde“):
 --

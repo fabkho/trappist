@@ -7,3 +7,9 @@ member-visible flow that no cheaper test (Vitest, pgTAP) can guard; prefer exten
 new spec file. Behaviour that lives in a rule, a query or a store belongs in Vitest or pgTAP. Do not dispatch
 the CI `flows` job or any other Actions run on a branch unless the owner asked: Actions minutes are budgeted
 (`docs/plans/ci-cost.md`).
+
+**A migration that touches a hot table opens with `set lock_timeout = '3s';`** (`profiles`, `feed_posts`,
+`messages`, `conversations`, `connections`, `push_events`, `reports`, …): a DDL that cannot get its lock then
+fails in seconds instead of queueing every member's request behind it. A file that also builds an index or
+backfills adds `set statement_timeout = '60s';`. `supabase db push` applies each file in its own transaction,
+so a file that gives up rolls back cleanly and the release can be retried (audit 2026-10-14, row 7).

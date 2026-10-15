@@ -1,3 +1,6 @@
+-- A DDL that cannot get its lock fails fast instead of queueing members behind it (audit 2026-10-14, #7).
+set lock_timeout = '3s';
+
 -- The performance advisor's `auth_rls_initplan` (audit 2026-10-14, issue 10): ten
 -- policies call `auth.uid()` bare, so the planner treats it as a per-row
 -- expression and calls it once for every row the policy is asked about. Wrapped

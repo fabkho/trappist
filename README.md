@@ -477,6 +477,12 @@ A migration that changes the ban guard (`pgrst.db_pre_request`) carries its own
 `notify pgrst, 'reload config';` at the end (delivered when the migration commits), so the release needs
 no SQL editor step afterwards.
 
+A migration that touches a hot table (`profiles`, `feed_posts`, `messages`, …) opens with
+`set lock_timeout = '3s';` — and `set statement_timeout = '60s';` when it builds an index or backfills — so a
+DDL that cannot get its lock fails in seconds instead of queueing members behind it (audit 2026-10-14, row 7).
+Each file is applied in its own transaction, so the one that gave up rolled back and the release can be re-run
+(the Migrations step waits 30 s and retries itself once on a lock timeout).
+
 **Auth and database settings** live in `deploy/supabase/config.toml`, the hosted project's own small
 config (site URL, redirect URLs, confirmations on, six-digit codes valid an hour, the two German
 templates from `supabase/templates/magic_link.html`, copied to `deploy/supabase/templates/` because the CLI
