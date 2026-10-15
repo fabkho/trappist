@@ -22,8 +22,11 @@ import {
   normaliseInstagram,
   normaliseReado,
   normaliseTiktok,
+  DREAM_CITY_MAX,
   OTHER_MAX,
   parseEmojis,
+  RECOMMEND_NOTE_MAX,
+  RECOMMEND_TITLE_MAX,
   SCREEN_TITLE_MAX,
   SCREENS_MAX,
 } from './more'
@@ -152,6 +155,12 @@ export function checkMore(v: MoreValues): Problems {
   if (new Set(pets).size !== pets.length) problems.pets = sentence('profiles_pets_valid')
   else if (pets.includes(PET_NONE) && pets.length > 1) problems.pets = sentence('profiles_pets_none_alone')
   Object.assign(problems, checkAuthors(v.autobuyAuthors ?? []))
+  if ((v.dreamCity?.trim().length ?? 0) > DREAM_CITY_MAX) problems.dreamCity = sentence('dream_city_too_long')
+  if (v.recommend && v.recommend.title.trim()) {
+    if (v.recommend.title.trim().length > RECOMMEND_TITLE_MAX) problems.recommend = sentence('recommended_books_title_len')
+    else if (v.recommend.author.trim().length > RECOMMEND_TITLE_MAX) problems.recommend = sentence('recommended_books_author_len')
+    else if (v.recommend.note.trim().length > RECOMMEND_NOTE_MAX) problems.recommend = sentence('recommended_books_note_len')
+  }
   if (parseSubCount(v.subCount).problem) problems.subCount = sentence('profiles_sub_count_range')
   if (normaliseInstagram(v.instagram) === null) problems.instagram = sentence('instagram_invalid')
   const goodreads = goodreadsProblem(v.goodreads)

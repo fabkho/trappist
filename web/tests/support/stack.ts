@@ -291,27 +291,41 @@ export function newClient(storage: SessionStorage = memoryStorage()): SupabaseCl
  */
 const HOST_TAG = 'test:the_one_host'
 
-/** How long a test waits for the host before it gives up and says so, in ms. */
-const HOST_WAIT_MS = 20_000
+/** How long a test waits for another's window over one row before it gives up and says so, in ms. */
+const LOCK_WAIT_MS = 20_000
 
 /**
- * Waits for the host. `pg_try_advisory_lock` in a loop rather than a blocking
+ * Waits for `tag`. `pg_try_advisory_lock` in a loop rather than a blocking
  * `pg_advisory_lock`, so a test that waits too long names the reason instead of
  * dying in Vitest's hook timeout as if the stack were down.
  */
-async function takeHostLock(db: PgClient): Promise<void> {
-  const deadline = Date.now() + HOST_WAIT_MS
+async function takeLock(db: PgClient, tag: string, tooLate: string): Promise<void> {
+  const deadline = Date.now() + LOCK_WAIT_MS
   for (;;) {
     const { rows } = await db.query<{ taken: boolean }>(
       'select pg_try_advisory_lock(hashtextextended($1, 0)) as taken',
-      [HOST_TAG],
+      [tag],
     )
     if (rows[0]!.taken) return
-    if (Date.now() > deadline)
-      throw new Error(
-        `Waited ${HOST_WAIT_MS / 1000} s for the host: another test that moves her is still running (issue #99).`,
-      )
+    if (Date.now() > deadline) throw new Error(tooLate)
     await sleep(250)
+  }
+}
+
+/**
+ * `tag` held for the length of `body`, on a connection of its own: the files wait
+ * for each other, and the lock dies with the connection, so a crashed test cannot
+ * wedge the ones after it.
+ */
+async function withLock<T>(tag: string, tooLate: string, body: (db: PgClient) => Promise<T>): Promise<T> {
+  const db = new PgClient({ connectionString: stack.dbUrl })
+  await db.connect()
+  try {
+    await takeLock(db, tag, tooLate)
+    return await body(db)
+  } finally {
+    await db.query('select pg_advisory_unlock(hashtextextended($1, 0))', [tag])
+    await db.end()
   }
 }
 
@@ -354,19 +368,45 @@ async function moveHost(db: PgClient, id: string | null): Promise<void> {
  * test cannot wedge the ones after it.
  */
 export async function withHost<T>(id: string, body: () => Promise<T>): Promise<T> {
-  const db = new PgClient({ connectionString: stack.dbUrl })
-  await db.connect()
-  try {
-    await takeHostLock(db)
-    const previous = (await db.query<{ id: string }>('select id from public.accounts where is_host')).rows[0]?.id ?? null
-    try {
-      await moveHost(db, id)
-      return await body()
-    } finally {
-      await moveHost(db, previous)
-    }
-  } finally {
-    await db.query('select pg_advisory_unlock(hashtextextended($1, 0))', [HOST_TAG])
-    await db.end()
-  }
+  return withLock(
+    HOST_TAG,
+    `Waited ${LOCK_WAIT_MS / 1000} s for the host: another test that moves her is still running (issue #99).`,
+    async (db) => {
+      const previous = (await db.query<{ id: string }>('select id from public.accounts where is_host')).rows[0]?.id ?? null
+      try {
+        await moveHost(db, id)
+        return await body()
+      } finally {
+        await moveHost(db, previous)
+      }
+    },
+  )
+}
+
+// ---------------------------------------------------------------- the pin
+
+/**
+ * The tag of the pin lock. `feed_posts_one_pin` (the partial unique index on
+ * `pinned_at`) is one row for the whole stack, and `feed_pinned()` hands out
+ * whoever pinned last: "this is the announcement" is only true while no other
+ * file pins. `feed.test.ts` and `feed-store.test.ts` both pin, and Vitest runs
+ * the files side by side — the same story as the one host above (issue #99), and
+ * bit the same way (CI run 38706419901: `feed.test.ts` read `Berit Store`'s
+ * „Anpinnen bitte“ where it expected no announcement, because `feed-store.test.ts`
+ * had pinned it in the meantime).
+ */
+const PIN_TAG = 'test:the_one_pin'
+
+/**
+ * The one pinned announcement, for the length of `body`: the files that pin wait
+ * for each other, so what `feed_pinned()` answers means what the assertion says.
+ * The pin itself is a member-visible rule (`supabase/tests/feed_test.sql`), so the
+ * windows only touch the client side. See `PIN_TAG`.
+ */
+export function withPin<T>(body: () => Promise<T>): Promise<T> {
+  return withLock(
+    PIN_TAG,
+    `Waited ${LOCK_WAIT_MS / 1000} s for the pinned announcement: another test that pins is still running.`,
+    async () => body(),
+  )
 }

@@ -86,8 +86,10 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
 | 1 | Name | text, 2–40 chars | yes |
 | 2 | Date of birth | full date; 18–99 years old on the day it is written. Members see her exact age and her birthday's day and month, never the year; the Orga sees the whole date | yes |
 | 2a | Beruf | optional text ≤60 chars, shown under her name | no |
+| 2b | Würde gern mal leben in | optional text ≤60 chars: a city she would like to live in for a while (test round 10). Plain text, no coordinates, not on the map and not in matching; one more labelled row in the facts of her profile. Edited in Profil bearbeiten (Über dich) and in the wizard's last step | no |
+| 2c | Buchempfehlung („Empfiehlt jedem“) | optional: one book picked in the book search (cover, title, author, ISBN, Klappentext) and a sentence why, ≤200 chars (test round 10). Shown as a card on her profile; a tap on another member's card opens the book sheet. Not a matching input. Edited in Profil bearbeiten (Bücher) | no |
 | 3 | Weekends | read-only: from her invite code(s) and the Orga; she never picks or removes one. Another weekend's code is redeemed in Profil bearbeiten ("Einladungscode einlösen") | no (someone who joined with an Orga code has none until a code or the Orga adds one); the host is at every weekend |
-| 4 | Location | city search → pick one result; stored as city name + lat/lng | yes |
+| 4 | Location | city search → pick one result; stored as city name + lat/lng. Optional **second place** (Zweitwohnsitz, "zweite Heimat") in the same shape, removable at any time (test round 10) | yes (the first one); the second place is optional |
 | 5 | Favorite genres | multi-select from the Orga's list (4.6, Profil-Auswahl), any number from none to all (+ "other" with free text) | no |
 | 6 | Lieblingsbücher | 0 to 10 × title (free text with a book search: a suggestion fills title, author and cover; a title as typed is saved alone, there is no author field), in her order | no |
 | 7 | Hat mir nicht gefallen: books I couldn't stand | 0 to 10 × title, same search | no |
@@ -118,10 +120,14 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
   sheet offers the names she gave on another platform as chips („@name übernehmen“); nothing is filled in by itself.
   `/profil/bearbeiten/<section>` is gone (old addresses lead to the page, `?feld=<row>` opens a row's sheet).
 - **No live GPS.** Location is a city picked once; no background tracking.
-- Map pin is **jittered ±~2 km** around the city center so home addresses are never inferable.
+- **A member may give two places** (Wohnort + Zweitwohnsitz / "zweite Heimat", test round 10): the same search,
+  the same rules, optional and removable. She appears at both on the map (a second pin in the same style, either
+  one opens the same profile), the profile head names both ("Hannover · Greifswald"), and matching counts the
+  nearer of the up-to-four pairs — "same city" and "near" hold over both places.
+- A map pin is **jittered ±~2 km** around the city center (the second one around its own center) so home addresses are never inferable.
 
 ### 4.3 Map (tab 1)
-- Map of Germany, members shown as circular avatar markers at their (jittered) city position.
+- Map of Germany, members shown as circular avatar markers at their (jittered) city position; a member with a second place has a second marker at that place, the same style and the same profile behind it.
 - Clustering when markers overlap (MapLibre cluster layer).
 - Filter chip: "All" / by weekend. The host appears under every weekend. The weekends she was at herself
   come first and their chips are marked as hers (the order itself is unchanged).
@@ -289,7 +295,9 @@ accounts        id (=auth.users.id), role ('member'|'admin'), invite_code_id,
                 the host; set_profile_hidden() only)   -- private: own row + admins
 banned_emails   email (citext pk), banned_at, banned_by, member_id   -- the database's only
 profiles        id (=auth.users.id), name (2–40), birth_date (18–99 today; never readable by members), city,
-                lat, lng (jittered ~2 km server-side, Germany only), genres (any number of distinct keys of profile_options),
+                lat, lng (jittered ~2 km server-side, Germany only), city2, lat2, lng2 (the optional second
+                place, the same rules: together or not at all, dropped without a first place or as a duplicate),
+                genres (any number of distinct keys of profile_options),
                 genre_other (≤40, iff 'andere' ∈ genres), bio (≤300), avatar_path,
                 wizard_step (furthest step passed), completed_at (server-set only),
                 created_at, updated_at
@@ -358,8 +366,9 @@ Row-Level Security (all tables):
   invisible there too, to everyone but herself; what already exists between two members asks
   `visible_between` alone and ignores the flag (below).
 - The map and the profile sheet read through `map_members()` (every member she may see, herself as
-  `is_me`: name, age, city, jittered pin, photo, weekend ids) and `member_profile(id)` (what the
-  sheet shows: name, age, city, photo, weekend volumes (numbers; titles stay with the Orga), genres, top/hate books, bio). Both apply
+  `is_me`: name, age, city, jittered pin, the second city and its pin when she gave one, photo, weekend ids) and
+  `member_profile(id)` (what the sheet shows: name, age, city and the second city, photo, weekend volumes
+  (numbers; titles stay with the Orga), genres, top/hate books, bio). Both apply
   `member_visible` themselves, so an admin's map is a member's map; never an `accounts` field.
 - `connections` are written only through `request_connection(addressee)`, `respond_connection(id,
   accept)` and `withdraw_connection(id)`, and read through `connection_state(other)` → `none |
@@ -374,8 +383,8 @@ Row-Level Security (all tables):
   third parties nothing. `accepted` (`connected`) is the pair M3's conversations belong to.
 - Members write only their own profile, and only the columns they edit (column-level update grant).
   `completed_at` is set by `complete_profile()`, which checks the required fields (name, date of birth and a
-  city with its coordinates) and names what is missing. Her genres, her books and everything else are bonuses
-  (`20270314120000_completion_only_about.sql`). A complete profile cannot be edited below those three.
+  city with its coordinates) and names what is missing. Her genres, her books, the second place and everything
+  else are bonuses (`20270314120000_completion_only_about.sql`). A complete profile cannot be edited below those three.
 - **Weekends come from invite codes** (`20261231120000_weekends_from_invites.sql`): `admit_user()` links
   the code's weekend when the code is paid for (on confirmation); `redeem_invite(code)` (a member, not
   banned) adds another weekend's code for one use, recorded in `invite_redemptions`; the Orga's

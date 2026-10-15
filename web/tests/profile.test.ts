@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createProfile, resumeStep, stepIsFilled, type Genre, type Profile } from '@/data/profile'
-import { completeMember, FREIBURG, signUpMember, type Member } from './support/member'
+import { completeMember, FREIBURG, GREIFSWALD, signUpMember, type Member } from './support/member'
 import { tinyJpeg, JPEG_MAGIC } from './support/photo'
 import { createInviteCode, createWeekend, inviteCodeUses, sql, withHost } from './support/stack'
 import { NO_HANDLES, NO_MORE } from '@/data/more'
@@ -32,6 +32,15 @@ const TYPED = { title: `Testtitel Drei ${run}` }
 const readBack = (s: { title: string; kind?: string; tmdbId?: number; year?: number }) => ({
   title: s.title, kind: s.kind ?? null, tmdbId: s.tmdbId ?? null, year: s.year ?? null, cover: null,
 })
+/** The book of the „Mehr über dich“ fixture as the profile reads it back: no cover, no ISBN, no Klappentext. */
+const RECOMMENDED = {
+  title: 'Die Mitternachtsbibliothek',
+  author: 'Matt Haig',
+  cover: null,
+  isbn: null,
+  blurb: null,
+  note: 'Hat mich getröstet.',
+}
 const born34 = `${thisYear - 34}-01-01`
 
 async function own(profile: Profile) {
@@ -90,6 +99,51 @@ describe('the profile wizard', () => {
     expect(km(FREIBURG, { lat: p.lat!, lng: p.lng! })).toBeLessThanOrEqual(2.5)
   })
 
+  it('saves her second place with its own jittered pin, and clears it when none is sent', async () => {
+    await profile.saveAboutYou({ name: 'Ida', birthDate: born34, city: FREIBURG })
+    const before = await own(profile)
+    // The stored place goes back unchanged, so the first pin stays where the database put it.
+    const place = { name: before.city!, lat: before.lat!, lng: before.lng! }
+
+    expect(await profile.saveAboutYou({ name: 'Ida', birthDate: born34, city: place, city2: GREIFSWALD })).toEqual({
+      error: null,
+      field: null,
+    })
+    const two = await own(profile)
+    expect(two.city2).toBe('Greifswald')
+    expect([two.lat2, two.lng2]).not.toEqual([GREIFSWALD.lat, GREIFSWALD.lng])
+    expect(km(GREIFSWALD, { lat: two.lat2!, lng: two.lng2! })).toBeLessThanOrEqual(2.5)
+    expect([two.lat, two.lng]).toEqual([before.lat, before.lng])
+
+    // A write without the field (one from before the second place) leaves it alone; null clears it.
+    await profile.saveAboutYou({ name: 'Ida', birthDate: born34, city: place })
+    expect((await own(profile)).city2).toBe('Greifswald')
+    expect(await profile.saveAboutYou({ name: 'Ida', birthDate: born34, city: place, city2: null })).toEqual({
+      error: null,
+      field: null,
+    })
+    const none = await own(profile)
+    expect([none.city2, none.lat2, none.lng2]).toEqual([null, null, null])
+  })
+
+  it('drops a second place that is her Wohnort, and refuses one abroad on the field it belongs to', async () => {
+    await profile.saveAboutYou({ name: 'Ida', birthDate: born34, city: FREIBURG })
+    const stored = await own(profile)
+    const place = { name: stored.city!, lat: stored.lat!, lng: stored.lng! }
+
+    // Two equal places are one place: the database drops the second one (the form refuses it first).
+    await profile.saveAboutYou({ name: 'Ida', birthDate: born34, city: place, city2: { ...place, name: ' Freiburg im Breisgau ' } })
+    expect((await own(profile)).city2).toBeNull()
+
+    expect(
+      await profile.saveAboutYou({
+        name: 'Ida',
+        birthDate: born34,
+        city: place,
+        city2: { name: 'Wien', lat: 48.2082, lng: 16.3738 },
+      }),
+    ).toEqual({ error: 'Bitte wähle einen Ort in Deutschland.', field: 'city' })
+  })
   it('saves her Beruf with the rest of step 1, or on its own, and leaves it alone when it is not sent', async () => {
     expect(await profile.saveAboutYou({ name: 'Ida', birthDate: born34, city: FREIBURG, job: '  Buchhändlerin ' })).toEqual({
       error: null,
@@ -563,6 +617,9 @@ describe('Mehr über dich', () => {
         { name: 'Lotta Petersen' },
         { name: '', olKey: null, topWork: null },
       ],
+      // The city she would like to live in (trimmed) and the book she recommends, with her sentence.
+      dreamCity: '  Lissabon ',
+      recommend: { title: 'Die Mitternachtsbibliothek', author: 'Matt Haig', note: ' Hat mich getröstet. ' },
       instagram: 'https://www.instagram.com/Lena.Liest/',
       goodreads: 'Lena M.',
       reado: 'https://reado.app/de/profile/Lena_Liest',
@@ -578,6 +635,7 @@ describe('Mehr über dich', () => {
         { title: 'Ulysses', author: null, cover: null },
       ],
       screens: [SERIES, FILM, TYPED].map(readBack),
+      recommend: RECOMMENDED,
     })
     const p = await own(profile)
     expect(p.more).toEqual({
@@ -600,6 +658,8 @@ describe('Mehr über dich', () => {
         { name: 'Rebecca Yarros', olKey: 'OL7825177A', topWork: 'Iron Flame' },
         { name: 'Lotta Petersen', olKey: null, topWork: null },
       ],
+      dreamCity: 'Lissabon',
+      recommend: RECOMMENDED,
     })
     // Each handle as its platform has it: no URL, no @, lower case (READO as typed).
     expect(p.handles).toEqual({
@@ -649,6 +709,17 @@ describe('Mehr über dich', () => {
       await profile.setMore({ ...NO_MORE, autobuyAuthors: Array.from({ length: 11 }, (_, n) => ({ name: `Autor ${n}` })) }),
     ).toEqual({ error: 'Höchstens zehn Autor:innen.', field: 'autobuyAuthors' })
     expect((await profile.setMore({ ...NO_MORE, autobuyAuthors: [{ name: 'x'.repeat(121) }] })).field).toBe('autobuyAuthors')
+    // The city she would like to live in: at most 60 characters. The recommended book: her sentence at most 200.
+    expect(await profile.setMore({ ...NO_MORE, dreamCity: 'x'.repeat(61) })).toEqual({
+      error: 'Die Stadt darf höchstens 60 Zeichen lang sein.',
+      field: 'dreamCity',
+    })
+    expect(await profile.setRecommended({ title: 'Emma', note: 'x'.repeat(201) })).toMatchObject({
+      error: 'Dein Satz darf höchstens 200 Zeichen lang sein.',
+      field: 'recommend',
+    })
+    expect(await profile.setRecommended({ title: 'x'.repeat(201) })).toMatchObject({ field: 'recommend' })
+    expect((await own(profile)).more.recommend).toMatchObject({ title: 'Die Mitternachtsbibliothek' })
     expect((await profile.setHandles({ ...NO_HANDLES, instagram: 'lena liest' })).error).toBe(
       'Das ist kein Instagram-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen.',
     )
@@ -684,6 +755,7 @@ describe('Mehr über dich', () => {
       field: null,
       subBooks: [],
       screens: [],
+      recommend: null,
     })
     const p = await own(profile)
     expect(p.more).toEqual(NO_MORE)

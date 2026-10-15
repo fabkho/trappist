@@ -11,7 +11,9 @@ behavior explicit and its layers clean.
   runs the files that import no stack fixture (milliseconds, no stack needed), `pnpm test:stack` the rest.
   A test that moves the host (`accounts.is_host`, one account at a time) goes through `withHost`
   (`tests/support/stack.ts`): a Postgres advisory lock keeps the files that do out of each other's way, and
-  the previous host comes back afterwards (issue #99).
+  the previous host comes back afterwards (issue #99). The pinned announcement (`feed_posts_one_pin`,
+  one row for the whole stack) goes through `withPin` the same way: the files that pin wait for each
+  other, so what `feed_pinned()` answers says what the test means.
 - `pnpm e2e` — Playwright, iPhone viewport, WebKit: the critical journeys only (18 flows and one local-only Chromium flow, about a minute; first
   `pnpm exec playwright install webkit chromium` — Chromium only for the `voice-record` project, which records a voice message with a
   fake microphone; CI installs WebKit alone and leaves that project out). Runs in CI only on a release (docs/CI.md).

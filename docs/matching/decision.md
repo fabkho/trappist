@@ -57,7 +57,7 @@ rebuilds after every change: `20270402120000_matching_cache.sql`; derived, not n
 | Weekends | `profile_weekends` | strong („Ihr wart beide bei …“) |
 | Genres (+ own word) | `profiles.genres`, `genre_other` | weighted by rarity |
 | Serien & Filme, Lesesprache, Drinks, Hobbys, Emojis | `profiles` („Mehr über dich“) | small weights, nice sentences |
-| City, pin | `profiles.lat/lng` (jittered) | same city / under 60 km, rounded to 5 km |
+| City, pin — and a second place since r10 (`city2/lat2/lng2`) | `profiles.city/lat/lng` (jittered) | same city over both places, or under 60 km rounded to 5 km, over the nearest of the up-to-four pairs |
 | Age | from `birth_date` | small weight, **never a reason**; may be dropped |
 
 Suggested shape: a `security definer` Postgres function, e.g. `member_suggestions()` → the caller's

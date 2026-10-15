@@ -74,6 +74,15 @@ export const wizardCopy = {
     citySearching: 'Suche …',
     cityPicked: (name: string) => `${name} ausgewählt`,
     cityChange: 'Ändern',
+    /** The second, optional place (Zweitwohnsitz, "zweite Heimat"): the same search under its own words. */
+    city2Label: 'Zweiter Ort (optional)',
+    city2Placeholder: 'Stadt oder Ort suchen',
+    city2Hint: 'Auch dort setzen wir deinen Punkt ein Stück daneben. Du kannst den zweiten Ort jederzeit entfernen.',
+    city2Add: 'Zweiten Ort hinzufügen',
+    city2Missing: 'Bitte wähle deinen zweiten Ort aus der Liste.',
+    city2Same: 'Das ist schon dein Wohnort. Zwei gleiche Orte sind einer.',
+    /** The way out of the second place (in the field's label row). */
+    cityRemove: 'Entfernen',
     /** Under the results: who answered (both ask for it). */
     attribution: 'Ortssuche:',
   },

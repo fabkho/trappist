@@ -19,6 +19,7 @@ import type { Book } from '~/data/profile'
 import { birthDateRange } from '~/data/profile'
 import { useProfileStore } from '~/stores/profile'
 import { useWizardStore } from '~/stores/wizard'
+import { placeNames } from '~/utils/places'
 import EditGroupSection from '~/components/profile-edit/EditGroup.vue'
 import EditSheet from '~/components/profile-edit/EditSheet.vue'
 import PlatformMark from '~/components/profile-edit/PlatformMark.vue'
@@ -120,6 +121,9 @@ const shelfIcon = { top: 'heart', hate: 'slash', sub: 'stack' } as const
 const screens = computed(() => me.value?.more.screens ?? [])
 /** Her Auto-Buy-Autor:innen, in her order. */
 const authors = computed(() => me.value?.more.autobuyAuthors ?? [])
+/** The city she would like to live in, and the book she recommends. */
+const dreamCity = computed(() => me.value?.more.dreamCity ?? '')
+const recommend = computed(() => me.value?.more.recommend ?? null)
 const weekendCount = computed(() => me.value?.weekends.length ?? 0)
 
 /** A platform's row value: her name there as @name, Goodreads' link as her name from it or a plain mark. */
@@ -256,7 +260,10 @@ function back() {
             @update:model-value="setBirthday"
           />
           <UiRow as="button" icon="map" :label="copy.rows.city" chevron data-testid="profileEdit.city" @click="openRow('city')">
-            <span class="truncate text-ink-muted">{{ me.city }}</span>
+            <span class="truncate text-ink-muted">{{ placeNames(me.city, me.city2) }}</span>
+          </UiRow>
+          <UiRow as="button" icon="globe" :label="copy.rows.dreamcity" chevron data-testid="profileEdit.dreamcity" @click="openRow('dreamcity')">
+            <span class="truncate" :class="dreamCity ? 'text-ink-muted' : 'text-ink-faint'">{{ dreamCity || empty }}</span>
           </UiRow>
           <UiRow as="button" icon="quote" :label="copy.rows.bio" chevron data-testid="profileEdit.bio" @click="openRow('bio')">
             <span class="quote truncate" :class="me.bio ? 'text-ink-muted' : 'text-ink-faint'">{{ me.bio || empty }}</span>
@@ -327,6 +334,12 @@ function back() {
             <span class="figures text-caption" :class="authors.length ? 'text-ink-muted' : 'text-ink-faint'" data-testid="profileEdit.autobuyCount">
               {{ authors.length || empty }}
             </span>
+          </UiRow>
+          <UiRow as="button" icon="library" :label="copy.rows.recommend" chevron data-testid="profileEdit.recommend" @click="openRow('recommend')">
+            <span v-if="recommend" class="flex shrink-0 items-center gap-xxs" aria-hidden="true">
+              <UiCover :title="recommend.title" :authors="recommend.author ? [recommend.author] : []" :src="recommend.cover" size="xxs" decorative />
+            </span>
+            <span class="truncate" :class="recommend ? 'text-ink-muted' : 'text-ink-faint'" data-testid="profileEdit.recommendValue">{{ recommend?.title || empty }}</span>
           </UiRow>
         </EditGroupSection>
 

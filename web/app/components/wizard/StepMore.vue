@@ -4,6 +4,7 @@ import { OTHER_LABEL } from '~/copy/options'
 import { checkMore, checkScreens } from '~/data/checks'
 import type { MoreValues } from '~/data/draft'
 import {
+  DREAM_CITY_MAX,
   OTHER_MAX,
   PLATFORMS,
   READING_LANGUAGES,
@@ -41,7 +42,7 @@ useStepRefusal(() => 'more', props.mode, errors)
 
 const start = wizard.formValues('more', props.mode)
 // A draft kept from before the new platforms has none of them.
-const form = reactive<MoreValues>({ ...start, reado: start.reado ?? '', tiktok: start.tiktok ?? '', fable: start.fable ?? '', bookie: start.bookie ?? '' })
+const form = reactive<MoreValues>({ ...start, dreamCity: start.dreamCity ?? '', reado: start.reado ?? '', tiktok: start.tiktok ?? '', fable: start.fable ?? '', bookie: start.bookie ?? '' })
 
 const options = useOptionsStore()
 onMounted(() => void options.refresh())
@@ -82,6 +83,7 @@ function toggleHobby(key: Hobby) {
 }
 
 watch(() => form.emojis, () => delete errors.emojis)
+watch(() => form.dreamCity, () => delete errors.dreamCity)
 for (const platform of PLATFORMS) watch(() => form[platform], () => delete errors[platform])
 
 function save(): boolean {
@@ -260,6 +262,22 @@ defineExpose<StepHandle>({ save })
 
     <!-- Haustiere: emoji chips and „Keine“ -->
     <FieldPets v-model="form.pets" :error="errors.pets" @change="delete errors.pets" />
+
+    <!-- Würde gern leben in: one line of text, no place search (no pin, not on the map) -->
+    <UiField
+      id="wizard-more-dream-city"
+      v-model="form.dreamCity"
+      :label="copy.dreamCity"
+      :placeholder="copy.dreamCityPlaceholder"
+      :hint="copy.dreamCityHint"
+      :error="errors.dreamCity"
+      error-testid="wizardMore.dreamCityError"
+      autocomplete="off"
+      autocapitalize="words"
+      enterkeyhint="next"
+      :maxlength="DREAM_CITY_MAX"
+      data-testid="wizardMore.dreamCity"
+    />
 
     <!-- Externe Links: only connected members see them -->
     <section class="flex flex-col gap-lg" aria-labelledby="wizard-more-online">
