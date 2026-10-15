@@ -13,12 +13,25 @@
 --     damit ein zurückgeschriebener Punkt derselbe bleibt). Ohne ersten Ort gibt es keinen zweiten, und
 --     zwei gleiche Orte sind einer (profiles_prepare räumt beides auf, verglichen mit matching_fold, also
 --     ohne Akzente und Schreibweise; der Client fragt es vorher ab).
---  2. map_members() trägt city2/lat2/lng2 (die Karte zeichnet daraus zwei Pins).
---  3. member_profile() trägt city2 (das Profilblatt zeigt "Hannover · Greifswald").
---  4. matching_sides() trägt city2/lat2/lng2, matching_compare() nimmt den nächsten der bis zu vier
---     Abstände (matching_km, eine reine Funktion) und lässt die Stadt-Gemeinsamkeit über beide Orte
---     gelten; die Stadt in der Begründung ist ihre Schreibweise (ihr erster Ort, wenn er passt).
---  5. export_my_data() trägt den zweiten Ort mit (Auskunft, Art. 15 DSGVO).
+--  2. der Matching-Cache (20270402120000_matching_cache.sql): die drei Spalten sind Eingaben des Matchings
+--     wie city/lat/lng, also weckt sie der Trigger auf profiles mit (WHEN in
+--     matching_cache_profiles_update), und die Fassung in matching_cache_state steigt, damit der nächste
+--     Aufruf neu baut — sonst hielte der Cache einen Stand ohne den zweiten Ort.
+--  3. profiles_prepare() (20270308120000_profile_job_birthday_links.sql) trägt den zweiten Ort mit:
+--     getrimmt, gejittert, und weg, wenn es keinen ersten gibt oder beide derselbe Ort sind.
+--  4. map_members() (20261215130000_birth_date.sql) trägt city2/lat2/lng2 (die Karte zeichnet daraus zwei
+--     Pins), member_profile() (20270405120000_weekend_title.sql) city2 (das Profilblatt zeigt
+--     "Hannover · Greifswald").
+--  5. das Matching: matching_sides() (20270402120000_matching_cache.sql, mit dem set-basierten Screens-Teil)
+--     trägt city2/lat2/lng2 am Ende des side, matching_compare() (20270405120000_weekend_title.sql, mit den
+--     Wochenend-Namen) nimmt den nächsten der bis zu vier Abstände (matching_km, eine reine Funktion) und
+--     lässt die Stadt-Gemeinsamkeit über beide Orte gelten; die Stadt in der Begründung ist ihre
+--     Schreibweise (ihr erster Ort, wenn er passt).
+--  6. export_my_data() (20270405120000_weekend_title.sql, mit Umfragen aus 20270331120000 und den
+--     Wochenend-Namen) trägt den zweiten Ort mit (Auskunft, Art. 15 DSGVO).
+--
+-- Jede der neu gebauten Funktionen ist von ihrer Fassung auf main übernommen und nur um den zweiten Ort
+-- erweitert (#268/#271/#276 liegen darunter).
 --
 -- Die Spalten stehen in derselben Zeile wie der erste Ort, also gelten dieselben RLS-Policies und
 -- dieselben Spaltenrechte (select/update, nur die eigenen Felder); gelesen werden sie über dieselben
@@ -49,7 +62,31 @@ comment on column public.profiles.lng2 is
 grant select (city2, lat2, lng2) on public.profiles to authenticated;
 grant update (city2, lat2, lng2) on public.profiles to authenticated;
 
--- -------------------------------------------------------- 2. der Schreibweg
+-- ------------------------------------------------------ 2. der Matching-Cache
+
+-- Derselbe Trigger wie in 20270402120000_matching_cache.sql, mit den drei neuen Spalten im WHEN: city2/lat2/lng2
+-- sind Eingaben eines side (Abstand, "gleiche Stadt"), eine Änderung an ihnen muss die Fassung also heben.
+-- Alles andere bleibt: der statement-Trigger deckt INSERT und DELETE ab, und eine Spalte, die matching nicht
+-- liest (bio, job, …), weckt ihn weiterhin nicht.
+drop trigger matching_cache_profiles_update on public.profiles;
+
+create trigger matching_cache_profiles_update after update on public.profiles
+  for each row when ((old.completed_at, old.city, old.lat, old.lng, old.city2, old.lat2, old.lng2,
+                      old.genres, old.genre_other, old.hobbies, old.hobby_other, old.drinks, old.drink_other,
+                      old.emojis, old.reading_language)
+                     is distinct from
+                     (new.completed_at, new.city, new.lat, new.lng, new.city2, new.lat2, new.lng2,
+                      new.genres, new.genre_other, new.hobbies, new.hobby_other, new.drinks, new.drink_other,
+                      new.emojis, new.reading_language))
+  execute function public.matching_cache_touch();
+
+-- Was ein side ist, hat sich geändert (der Typ matching_side trägt drei Attribute mehr), also steigt die
+-- Fassung: der nächste Aufruf von member_suggestions() oder shared_with() baut den Cache neu
+-- (matching_cache_fresh(), die Regel steht am Kopf von 20270402120000_matching_cache.sql). Der Neuaufbau
+-- bleibt der faule, wie dort entworfen.
+update public.matching_cache_state set version = version + 1 where singleton;
+
+-- -------------------------------------------------------- 3. der Schreibweg
 
 -- As in 20270308120000_profile_job_birthday_links.sql, plus the second place (city2/lat2/lng2,
 -- the same rules as the first one: trimmed, jittered, dropped without a first place or as a duplicate).
@@ -146,7 +183,7 @@ begin
 end;
 $$;
 
--- ------------------------------------------------------- 3. Karte und Blatt
+-- ------------------------------------------------------- 4. Karte und Blatt
 
 -- As in 20261215130000_birth_date.sql, plus city2/lat2/lng2: the map draws her second pin in the
 -- same style. Dropped and created anew (the result type grows), so the comment and the grants
@@ -198,9 +235,8 @@ comment on function public.map_members() is
 revoke all on function public.map_members() from public, anon;
 grant execute on function public.map_members() to authenticated;
 
--- As in 20270324120000_book_isbn_blurb.sql, plus city2 (the second city; the points stay out of the
--- sheet, the map has map_members()). Dropped and created anew, so the comment and the grants
--- come with it.
+-- As in 20270405120000_weekend_title.sql, plus city2 (the second city; the points stay out of the sheet,
+-- the map has map_members()). Dropped and created anew, so the comment and the grants come with it.
 
 drop function public.member_profile(uuid);
 
@@ -236,7 +272,8 @@ returns table (
   pets           text[],
   sub_range      text,
   sub_count      integer,
-  autobuy_authors jsonb
+  autobuy_authors jsonb,
+  weekends        jsonb
 )
 language sql
 stable
@@ -244,7 +281,7 @@ security definer
 set search_path = public, pg_catalog
 as $$
   select p.id, p.name, public.age_from(p.birth_date), p.city, p.city2, p.avatar_path, p.updated_at,
-         coalesce((select array_agg(w.volume order by w.volume)
+         coalesce((select array_agg(w.volume order by w.volume) filter (where w.volume is not null)
                      from public.profile_weekends pw
                      join public.weekends w on w.id = pw.weekend_id
                     where pw.profile_id = p.id), '{}'::integer[]),
@@ -280,32 +317,38 @@ as $$
          p.sub_count,
          coalesce((select jsonb_agg(jsonb_build_object('name', x.name, 'ol_key', x.ol_key, 'top_work', x.top_work)
                                     order by x.position)
-                     from public.autobuy_authors x where x.profile_id = p.id), '[]'::jsonb)
+                     from public.autobuy_authors x where x.profile_id = p.id), '[]'::jsonb),
+         coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'title', w.title, 'volume', w.volume,
+                                                       'starts_on', w.starts_on)
+                                    order by w.volume nulls last, public.weekend_name(w.title, w.volume))
+                     from public.profile_weekends pw
+                     join public.weekends w on w.id = pw.weekend_id
+                    where pw.profile_id = p.id), '[]'::jsonb)
     from public.profiles p
    where p.id = p_id
      and (p.id = auth.uid() or public.member_visible(p.id));
 $$;
 
 comment on function public.member_profile(uuid) is
-  'What the profile sheet shows of one member: name, age (never the date), city, city2 (her second place, '
-  'null without one; the sheet shows "Hannover · Greifswald"), avatar_path (+ updated_at), '
-  'the volumes she was at (their numbers, ascending; the weekend titles stay with the Orga), genres (+ genre_other), top and hate books [{title, author, cover}] in order, bio, is_host (the '
-  'Gastgeberin), and "Mehr über dich": sub_books [{title, author, cover}], screens [{title, kind, tmdb_id, year, poster}] '
-  '(her Serien & Filme in order; poster is a path in the bucket `covers` or null) and, for the app cached from before, '
-  'top_screens (+ top_screen_covers: the poster path of each in the same order, null for none), reading_language, drinks '
-  '(+ drink_other), emojis, hobbies (+ hobby_other), reading_formats, pets, sub_range and sub_count (her Lese-Format, Haustiere, SuB-Höhe) and autobuy_authors [{name, ol_key, top_work}] (her Auto-Buy-Autor:innen in order); empty lists and null when not given; job (her Beruf, null when '
-  'not given) and birthday (''MM-DD'': day and month, never the year). A cover is a path in the '
-  'public bucket `covers` or null. Never her external links (member_handles, connected only). No row when the '
-  'caller may not see her (member_visible) — indistinguishable from no such member. No other accounts field, no phone.';
+  'What the profile sheet shows of one member: name, age (never the date), city, city2 (her second place, null without one; the sheet shows "Hannover · Greifswald"), avatar_path (+ updated_at), '
+  'the volumes she was at (their numbers, ascending, the weekends with a title of their own left out), genres (+ '
+  'genre_other), top and hate books [{title, author, cover, isbn, blurb}] in order, bio, is_host (the '
+  'Gastgeberin), and "Mehr über dich": sub_books [{title, author, cover, isbn, blurb}], screens [{title, kind, tmdb_id, year, poster}] '
+  'in order (+ top_screen_covers), reading_language, drinks (+ drink_other), emojis, hobbies (+ hobby_other), '
+  'reading_formats, pets, sub_range, sub_count, autobuy_authors [{name, ol_key, top_work}] in order, job, '
+  'birthday (MM-DD, never the year) and weekends ([{id, title, volume, starts_on}] — how each one reads: '
+  'its title if it has one, else „Volume N“, the app''s public.weekend_name rule). No row when the caller '
+  'may not see her (member_visible) — indistinguishable from no such member. Never an accounts field, no phone.';
 
 revoke all on function public.member_profile(uuid) from public, anon;
 grant execute on function public.member_profile(uuid) to authenticated;
 
--- ------------------------------------------------------------------ 4. Matching
+-- ------------------------------------------------------------------ 5. Matching
 
 -- Wie in 20270318120000_profile_fields_autobuy_authors.sql, plus der zweite Ort: drei Attribute
 -- hinten am Typ (die Reihenfolge der Attribute ist die Reihenfolge der Spalten im select unten),
--- matching_sides() trägt ihn mit, matching_compare() nimmt den nächsten Abstand.
+-- matching_sides() (neu gebaut auf 20270402120000) trägt sie mit, matching_compare() (neu gebaut
+-- auf 20270405120000) nimmt den nächsten der bis zu vier Abstände.
 alter type public.matching_side add attribute city2 text;
 alter type public.matching_side add attribute lat2 double precision;
 alter type public.matching_side add attribute lng2 double precision;
@@ -331,7 +374,8 @@ comment on function public.matching_km(double precision, double precision, doubl
 revoke all on function public.matching_km(double precision, double precision, double precision, double precision)
   from public, anon, authenticated;
 
--- As in 20270318120000_profile_fields_autobuy_authors.sql, plus city2/lat2/lng2 at the end.
+-- As in 20270402120000_matching_cache.sql, plus the second place (city2/lat2/lng2 at the end of the side, the
+-- order of the type's attributes): a side carries both places, and matching_compare() takes the nearest distance.
 create or replace function public.matching_sides()
 returns setof public.matching_side
 language sql
@@ -343,18 +387,21 @@ as $$
   -- A title with a TMDB entry is the same title for two members by its id, kind included (a film and a series
   -- of one name are two). One she typed (no id) is by its folded title; if somebody has the title with an id,
   -- hers is that entry too (the most common one when titles collide), so a typed „Dark“ meets a picked one.
+  sf as materialized (
+    select s.profile_id, s.position, s.title, s.kind, s.tmdb_id, public.matching_fold(s.title) as f
+      from public.screens s),
+  st as materialized (
+    select distinct on (g.f) g.f, 'tmdb:' || g.kind || ':' || g.tmdb_id as k
+      from (select x.f, x.kind, x.tmdb_id, count(*) as n
+              from sf x where x.tmdb_id is not null
+             group by x.f, x.kind, x.tmdb_id) g
+     order by g.f, g.n desc, g.kind, g.tmdb_id),
   sk as materialized (
     select s.profile_id, s.position, s.title,
            case when s.tmdb_id is not null then 'tmdb:' || s.kind || ':' || s.tmdb_id
-                else coalesce((select 'tmdb:' || x.kind || ':' || x.tmdb_id
-                                 from public.screens x
-                                where x.tmdb_id is not null
-                                  and public.matching_fold(x.title) = public.matching_fold(s.title)
-                                group by x.kind, x.tmdb_id
-                                order by count(*) desc, x.kind, x.tmdb_id
-                                limit 1),
-                              public.matching_fold(s.title)) end as k
-      from public.screens s),
+                else coalesce(t.k, s.f) end as k
+      from sf s
+      left join st t on s.tmdb_id is null and t.f = s.f),
   -- The authors: the name folded once per row (matching_author_key is the costly call), then the identity. Two
   -- entries are one author when their folded names are equal: the Open Library key only joins spellings (every
   -- entry with one key reads as the name most of them carry), because Open Library has several records for one
@@ -400,7 +447,8 @@ as $$
      and not a.hidden;
 $$;
 
--- As in 20270318120000_profile_fields_autobuy_authors.sql, plus the nearest of the two places on both sides.
+revoke all on function public.matching_sides() from public, anon, authenticated;
+
 create or replace function public.matching_compare(
   me public.matching_side, o public.matching_side, p_df jsonb, p_n integer)
 returns table (score double precision, reasons jsonb)
@@ -415,10 +463,12 @@ declare
   v_spark  jsonb;
   v_e      double precision := 0;
   v_shared text[];
+  v_names  text[];
+  v_volumes integer[];
+  v_city   text;
   v_n      integer;
   v_s      double precision;
   v_km     double precision;
-  v_city   text;
   v_keys   text[];
   v_f      double precision := 1;
   v_ab_names text[] := '{}';   -- name keys of the auto-buy authors they share (the book-author reason leaves them out)
@@ -507,14 +557,20 @@ begin
 
   -- Weekends: none 0, one 0.8, two or more 1.
   if jsonb_array_length(me.weekends) > 0 and jsonb_array_length(o.weekends) > 0 then
-    select array_agg(x ->> 'volume' order by (x ->> 'volume')::integer), count(*) into v_shared, v_n
+    select coalesce(array_agg((x ->> 'volume')::integer order by (x ->> 'volume')::integer)
+                      filter (where x ->> 'volume' is not null), '{}'),
+           array_agg(public.weekend_name(x ->> 'title', (x ->> 'volume')::integer)
+                     order by (x ->> 'volume')::integer nulls last, x ->> 'title'),
+           count(*)
+      into v_volumes, v_names, v_n
       from jsonb_array_elements(me.weekends) with ordinality m(x, i)
      where exists (select 1 from jsonb_array_elements(o.weekends) y where y ->> 'id' = x ->> 'id');
     v_sum_ws := v_sum_ws + 3 * case when v_n = 0 then 0 when v_n = 1 then 0.8 else 1 end;
     v_sum_w := v_sum_w + 3;
     if v_n > 0 then
       v_said := v_said || jsonb_build_object('s', least(2.2, 1.6 + 0.3 * v_n),
-                  'r', jsonb_build_object('kind', 'weekend', 'volumes', to_jsonb(v_shared::integer[])));
+                  'r', jsonb_build_object('kind', 'weekend', 'volumes', to_jsonb(v_volumes),
+                                          'names', to_jsonb(v_names)));
     end if;
   end if;
 
@@ -651,10 +707,9 @@ begin
     end if;
   end if;
 
-  -- Distance (the city is required): e^(−km/150) auf dem NÄCHSTEN der bis zu
-  -- vier Paare — jede Seite kann einen zweiten Ort haben, und wer in zwei
-  -- Städten wohnt, ist so nah wie ihr näherer Ort. Gleiche Stadt, oder unter
-  -- 60 km in 5-km-Schritten (die Punkte sind ~2 km gejittert; nie feiner).
+  -- Distance (the city is required): e^(−km/150) over the NEAREST of the up-to-four pairs — either side may
+  -- have a second place, and a member who lives in two cities is as near as her nearer place. Same city, or
+  -- under 60 km in steps of 5 km (the pins are jittered ~2 km; never finer than that).
   if me.lat is not null and o.lat is not null then
     v_km := least(
       public.matching_km(me.lat, me.lng, o.lat, o.lng),
@@ -663,14 +718,14 @@ begin
       public.matching_km(me.lat2, me.lng2, o.lat2, o.lng2));
     v_sum_ws := v_sum_ws + 1.5 * exp(-v_km / 150);
     v_sum_w := v_sum_w + 1.5;
-    -- Dieselbe Stadt über beide Orte; genannt wird ihre Schreibweise — ihr
-    -- erster Ort, wenn er der gemeinsame ist, sonst der zweite.
-    v_city := (select c
-                 from unnest(array[me.city, me.city2]) c
-                where public.matching_fold(c) <> ''
-                  and public.matching_fold(c) = any (array[public.matching_fold(o.city),
+    -- The same city over both places; the reason names her spelling — her first place when it is the shared
+    -- one, else her second.
+    v_city := (select x
+                 from unnest(array[me.city, me.city2]) x
+                where public.matching_fold(x) <> ''
+                  and public.matching_fold(x) = any (array[public.matching_fold(o.city),
                                                           public.matching_fold(o.city2)])
-                order by c is distinct from me.city
+                order by x is distinct from me.city
                 limit 1);
     if v_city is not null then
       v_said := v_said || jsonb_build_object('s', 0.9, 'r', jsonb_build_object('kind', 'city', 'city', v_city));
@@ -695,10 +750,16 @@ begin
 end;
 $$;
 
--- ------------------------------------------------------------------- 5. Auskunft
+comment on function public.matching_compare(matching_side, matching_side, jsonb, integer) is
+  'The score of one pair and the reasons behind it, in the order they are said. A weekend reason is '
+  '{kind: "weekend", volumes: [3], names: ["Volume 3"]} — the numbers as before, a weekend with a title '
+  'of its own left out of them (it has no number), and how each one reads beside them '
+  '(public.weekend_name: Volumes first by number, the titled ones after them). A city reason names her '
+  'spelling — her first place when it is the shared one, else her second — and the distance is the nearest '
+  'of the up-to-four pairs of their places (matching_km).';
 
--- As in 20270331120000_feed_polls.sql, plus the second place: the export carries city2/lat2/lng2
--- next to city/lat/lng (the same personal data, Art. 15 DSGVO).
+-- ------------------------------------------------------------------- 6. Auskunft
+
 create or replace function public.export_my_data()
 returns jsonb
 language plpgsql
@@ -783,9 +844,10 @@ begin
 
     'weekends', coalesce((
       select jsonb_agg(jsonb_build_object(
+               'name', public.weekend_name(w.title, w.volume),
                'title', w.title, 'volume', w.volume,
                'starts_on', w.starts_on, 'ends_on', w.ends_on, 'location', w.location)
-             order by w.starts_on desc, w.title)
+             order by w.starts_on desc, public.weekend_name(w.title, w.volume))
         from public.profile_weekends pw
         join public.weekends w on w.id = pw.weekend_id
        where pw.profile_id = v_uid), '[]'::jsonb),
@@ -955,12 +1017,10 @@ begin
   );
 end;
 $$;
-
-
 comment on function public.export_my_data() is
   'Everything the database holds about the caller as one JSON document (#21, format trappist-export-1): '
   'account (email, role, is_host, hidden, in_suggestions, consent, invite used), profile (her birth_date, job, the second place (city2/lat2/lng2) and the "Mehr über dich" fields included, among them Lese-Format, Haustiere and SuB-Höhe, top_screen_covers: the poster path of each top_screens title or null), books (top, hate, sub; with the path of each cover in covers), autobuy_authors (Auto-Buy-Autor:innen: name, Open Library key, best-known work), screens (Serien & Filme: title, TMDB kind and id, year, the path of the poster in covers), '
-  'weekends (with the number she knows each by — her own export keeps the title too), connections (with the other member''s name; a request of hers that was declined reads '
+  'weekends (how each one reads — her own export keeps its number and its title too), connections (with the other member''s name; a request of hers that was declined reads '
   'requested), conversations with all their messages (a number another member shared is left out; a picture as its '
   'kind, its path in chat-media (a GIF from KLIPY: its address there, "url") and its size; a voice message its path, length in ms and waveform, never the audio; a reply the id of the message it answers, "reply_to", null otherwise), her reactions (the emoji and the message they are on: '
   'its conversation and time), her Feed posts (text, visibility, when posted and edited; a photo post its photos: kind, path in feed-media and size, never the bytes), her reactions on posts (the emoji, the post''s time and author) and her comments (text, the address of a GIF at KLIPY, whether a reply, when written and edited, the post''s time and author; one she deleted reads as deleted, without its text), her votes in polls (the post''s time and author, the question, the option she chose and when; a poll of hers its question, options and how many chose each, never who), her '
