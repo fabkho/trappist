@@ -13,7 +13,7 @@
 --   feed_book_text(post, body)    the book post as plain text for the Orga's report and the excerpt
 --
 -- Rebuilt from their latest definitions: feed_post (20270401120000_feed_reactions_set_based.sql: polls and the set-based
--- reactions stay), create_post, report_feed_item, admin_report, export_my_data (20270331120000_feed_polls.sql). edit_post needs no change: a book post's words are edited like a caption, and the
+-- reactions stay), create_post, report_feed_item, admin_report (20270331120000_feed_polls.sql), export_my_data (20270405120000_weekend_title.sql; the weekend names and the poll keys stay). edit_post needs no change: a book post's words are edited like a caption, and the
 -- book, status and fields never change (delete the post and post again, as for visibility). No push for a join (yet).
 
 -- ------------------------------------------------------------------- kind
@@ -790,8 +790,8 @@ comment on function public.admin_report(uuid) is
 
 -- ------------------------------------------------------------------ the export
 
--- As in 20270331120000_feed_polls.sql, plus her book posts (the book and what she wrote about it; how many joined a call,
--- never who) and the buddy reads she joined (the book, the post's time and author, when).
+-- As in 20270405120000_weekend_title.sql (her weekends with title and Volume, the polls and the votes), plus her book posts (the book and
+-- what she wrote about it; how many joined a call, never who) and the buddy reads she joined (the book, the post's time and author, when).
 create or replace function public.export_my_data()
 returns jsonb
 language plpgsql
@@ -875,9 +875,10 @@ begin
 
     'weekends', coalesce((
       select jsonb_agg(jsonb_build_object(
+               'name', public.weekend_name(w.title, w.volume),
                'title', w.title, 'volume', w.volume,
                'starts_on', w.starts_on, 'ends_on', w.ends_on, 'location', w.location)
-             order by w.starts_on desc, w.title)
+             order by w.starts_on desc, public.weekend_name(w.title, w.volume))
         from public.profile_weekends pw
         join public.weekends w on w.id = pw.weekend_id
        where pw.profile_id = v_uid), '[]'::jsonb),
@@ -1071,15 +1072,13 @@ begin
   );
 end;
 $$;
-
-
 comment on function public.export_my_data() is
   'Everything the database holds about the caller as one JSON document (#21, format trappist-export-1): '
   'account (email, role, is_host, hidden, in_suggestions, consent, invite used), profile (her birth_date, job and the "Mehr über dich" fields included, among them Lese-Format, Haustiere and SuB-Höhe, top_screen_covers: the poster path of each top_screens title or null), books (top, hate, sub; with the path of each cover in covers), autobuy_authors (Auto-Buy-Autor:innen: name, Open Library key, best-known work), screens (Serien & Filme: title, TMDB kind and id, year, the path of the poster in covers), '
-  'weekends (with the number she knows each by — her own export keeps the title too), connections (with the other member''s name; a request of hers that was declined reads '
+  'weekends (how each one reads — her own export keeps its number and its title too), connections (with the other member''s name; a request of hers that was declined reads '
   'requested), conversations with all their messages (a number another member shared is left out; a picture as its '
   'kind, its path in chat-media (a GIF from KLIPY: its address there, "url") and its size; a voice message its path, length in ms and waveform, never the audio; a reply the id of the message it answers, "reply_to", null otherwise), her reactions (the emoji and the message they are on: '
-  'its conversation and time), her Feed posts (text, visibility, when posted and edited; a photo post its photos: kind, path in feed-media and size, never the bytes), her reactions on posts (the emoji, the post''s time and author) and her comments (text, the address of a GIF at KLIPY, whether a reply, when written and edited, the post''s time and author; one she deleted reads as deleted, without its text), her votes in polls (the post''s time and author, the question, the option she chose and when; a poll of hers its question, options and how many chose each, never who), her book posts (the book, status, page, stars, verdict, start day, passage; how many joined, never who), the buddy reads she joined (the book, the post''s time and author, when), her '
+  'its conversation and time), her Feed posts (text, visibility, when posted and edited; a photo post its photos: kind, path in feed-media and size, never the bytes), her reactions on posts (the emoji, the post''s time and author) and her comments (text, the address of a GIF at KLIPY, whether a reply, when written and edited, the post''s time and author; one she deleted reads as deleted, without its text), her votes in polls (the post''s time and author, the question, the option she chose and when; a poll of hers its question, options and how many chose each, never who),, her book posts (the book, status, page, stars, verdict, start day, passage; how many joined, never who), the buddy reads she joined (the book, the post''s time and author, when), her '
   'phone, her external links: Instagram, Goodreads, READO, TikTok, Fable, Bookie (handles), her blocks, notification settings (the Feed''s included), the devices she gets push notifications on (added, last '
   'confirmed, browser; never the address or keys). Never another member''s private data (no date of birth, '
   'no number), never reports. Raises not_signed_in.';

@@ -8,7 +8,7 @@
 -- members she blocked; edit_post changes the words only; reports, export, deleting.
 
 begin;
-select plan(85);
+select plan(90);
 
 create schema if not exists tests;
 
@@ -238,6 +238,36 @@ select is(jsonb_array_length(public.export_my_data() -> 'feed_book_joins'), 1, '
 select is(public.export_my_data() -> 'feed_book_joins' -> 0 ->> 'book_title', 'Homo faber', 'with the book');
 select is(public.export_my_data() -> 'feed_book_joins' -> 0 ->> 'post_author_name', 'Anna', 'and whose call it is');
 reset role;
+
+-- ----------------------------------------- the export keeps what earlier migrations gave it
+-- export_my_data is rebuilt by several migrations in turn; this one must not drop what the others added: the weekend's
+-- name and title (20270405120000), the polls (her poll with its counts, her votes) and the Feed's other lists.
+select tests.act_as(:'olga_id');
+select public.create_post(gen_random_uuid(), 'poll', 'all', null, null,
+  '{"question":"Was lesen wir?","multi":false,"ends_at":null,"options":[{"label":"Emma"},{"label":"Middlemarch"}]}') as guard_poll \gset
+reset role;
+insert into public.weekends (title, starts_on, ends_on, location, is_active)
+values ('Weekend London', '2030-03-01', '2030-03-03', 'London', true) returning id as guard_weekend \gset
+insert into public.profile_weekends (profile_id, weekend_id) values (:'olga_id', :'guard_weekend');
+select tests.act_as(:'berit_id');
+select public.vote(:'guard_poll', array[(select (o ->> 'id')::uuid from jsonb_array_elements(public.feed_poll(:'guard_poll') -> 'options') o where (o ->> 'position')::int = 0)]);
+reset role;
+select tests.act_as(:'olga_id');
+select is((select jsonb_build_object('name', e ->> 'name', 'title', e ->> 'title', 'volume', e -> 'volume')
+             from jsonb_array_elements(public.export_my_data() -> 'weekends') e where e ->> 'name' = 'Weekend London'),
+  '{"name": "Weekend London", "title": "Weekend London", "volume": null}'::jsonb,
+  'the export still carries a weekend with its name and title and no number');
+select is((select x -> 'poll' ->> 'question' from jsonb_array_elements(public.export_my_data() -> 'feed_posts') x where x ->> 'kind' = 'poll'),
+  'Was lesen wir?', 'and her poll with its question');
+select is((select x -> 'poll' -> 'options' -> 0 ->> 'votes' from jsonb_array_elements(public.export_my_data() -> 'feed_posts') x where x ->> 'kind' = 'poll'),
+  '1', 'and how many chose each option');
+reset role;
+select tests.act_as(:'berit_id');
+select is((select x ->> 'question' from jsonb_array_elements(public.export_my_data() -> 'feed_poll_votes') x), 'Was lesen wir?', 'a voter''s export still lists her votes');
+select ok(public.export_my_data() ?& array['account', 'profile', 'books', 'weekends', 'connections', 'conversations', 'feed_posts', 'feed_reactions', 'feed_comments', 'feed_poll_votes', 'feed_book_joins', 'notification_prefs'],
+  'every list the export has had is still in it');
+reset role;
+
 -- ----------------------------------------------------------------- deleting
 
 select tests.act_as(:'anna_id');
