@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { map as copy } from '~/copy/map'
+import { weekendLabel } from '~/copy/volumes'
 import type { MapMember } from '~/data/members'
 import { useMapStore, type Camera } from '~/stores/map'
 import { useProfileStore } from '~/stores/profile'
@@ -138,6 +139,12 @@ function remember(camera: Camera) {
 }
 
 const filtered = computed(() => store.weekendId !== null)
+/** How the weekend the map is filtered on reads: its title, else „Volume N“. */
+const filteredLabel = computed(() => {
+  const weekend = store.weekends.find((w) => w.id === store.weekendId)
+  return weekend ? weekendLabel(weekend) : ''
+})
+
 
 // Alone on the map, the empty state takes the lower half: her face moves up into
 // the open part so it is never under the card.
@@ -169,7 +176,7 @@ watch(
     />
 
     <div ref="band" class="map-band pointer-events-none absolute inset-x-0 top-0 z-10">
-      <MapFilter :weekends="store.chips" :selected="store.weekendId" @select="store.select" />
+      <MapFilter :weekends="store.chips" :selected="store.weekendId" :own="store.own" @select="store.select" />
     </div>
 
     <div class="map-below-band pointer-events-none absolute inset-x-0 z-10 px-screen" :style="{ top: `${insets.top}px` }">
@@ -225,7 +232,7 @@ watch(
         <UiEmptyState
           screen="karte.alone"
           compact
-          :title="filtered ? copy.empty.filteredTitle : copy.empty.title"
+          :title="filtered ? copy.empty.filteredTitle(filteredLabel) : copy.empty.title"
           :text="filtered ? copy.empty.filteredText : copy.empty.text"
           class="px-md pt-lg"
         />

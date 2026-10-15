@@ -1,5 +1,57 @@
 # Changelog
 
+## [1.27.0](https://github.com/fabkho/trappist/compare/v1.26.0...v1.27.0) (2026-10-14)
+
+
+### Features
+
+* **weekends:** a weekend may carry a title of its own instead of a Volume number ([#276](https://github.com/fabkho/trappist/issues/276)) ([f18b8f4](https://github.com/fabkho/trappist/commit/f18b8f4be112524b11737e7e496e4f208dfc00f1))
+
+## [1.26.0](https://github.com/fabkho/trappist/compare/v1.25.1...v1.26.0) (2026-10-14)
+
+
+### Features
+
+* **map:** the chip of her own weekend is marked as hers ([#275](https://github.com/fabkho/trappist/issues/275)) ([d15acee](https://github.com/fabkho/trappist/commit/d15acee5da5c6c6913c956217c075105f0fb977d))
+
+
+### Performance
+
+* **avatars:** a photo changes its URL only when the photo changes ([#274](https://github.com/fabkho/trappist/issues/274)) ([dd2b2ba](https://github.com/fabkho/trappist/commit/dd2b2baacf894f63a128567435678684071c0261))
+* **db:** the matching reads precomputed sides instead of rebuilding them per call ([#271](https://github.com/fabkho/trappist/issues/271)) ([79754d7](https://github.com/fabkho/trappist/commit/79754d7e6efb9fe2bee84fc50205f080f15308d5))
+* **edge:** covers and posters asked for in batches, previews kept on the device ([#273](https://github.com/fabkho/trappist/issues/273)) ([201dbbe](https://github.com/fabkho/trappist/commit/201dbbedd1258ef20097a320a8a5145c116c2ffb))
+
+## [1.25.1](https://github.com/fabkho/trappist/compare/v1.25.0...v1.25.1) (2026-10-14)
+
+
+### Performance
+
+* **db:** Feed reactions and comments checked set-based, not per row ([#268](https://github.com/fabkho/trappist/issues/268)) ([919f163](https://github.com/fabkho/trappist/commit/919f1635b9392fd24fafa2f043ea301532b6e1fc))
+
+## [1.25.0](https://github.com/fabkho/trappist/compare/v1.24.0...v1.25.0) (2026-10-14)
+
+
+### Features
+
+* **feed:** polls — a question, two to six answers, results after your vote ([#263](https://github.com/fabkho/trappist/issues/263)) ([1a05ca5](https://github.com/fabkho/trappist/commit/1a05ca5b7f8902e88f8fe70d60126fa3c9ba9d08))
+* **mail:** log Resend's own quota on every sign-in mail ([#260](https://github.com/fabkho/trappist/issues/260)) ([7e019f4](https://github.com/fabkho/trappist/commit/7e019f4a5872a4190be930d537c608b569ed0bd7))
+* **profile:** a second place, jittered and mapped like the first ([#257](https://github.com/fabkho/trappist/issues/257)) ([00a3018](https://github.com/fabkho/trappist/commit/00a3018ccc2bb5f8948dacacd14692e673298778))
+
+
+### Fixes
+
+* **update:** a tap always ends in a reload, and says what it is doing ([#262](https://github.com/fabkho/trappist/issues/262)) ([9560a16](https://github.com/fabkho/trappist/commit/9560a16f6797af6538d8d65706a88804285ff193))
+
+
+### Performance
+
+* **storage:** cut the egress with 256 px faces, a picture cache and lazy photos ([#261](https://github.com/fabkho/trappist/issues/261)) ([0e12c84](https://github.com/fabkho/trappist/commit/0e12c84271a98c98826db249b32ce9b992e6440a))
+
+
+### Reverts
+
+* keep the second place local for now ([#259](https://github.com/fabkho/trappist/issues/259)) ([255a446](https://github.com/fabkho/trappist/commit/255a446414015dcfabeae20cab249101c73f900d))
+
 ## [1.24.0](https://github.com/fabkho/trappist/compare/v1.23.0...v1.24.0) (2026-10-14)
 
 

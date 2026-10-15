@@ -111,7 +111,7 @@ const memberId = computed(() => p.value?.id ?? null)
       </div>
 
       <template v-if="step === 'weekends-genre'">
-        <ProfileBody v-if="genres.length" :volumes="[]" :genres="genres" :top="[]" :hate="[]" :about="null" own with-head add-top="none" />
+        <ProfileBody v-if="genres.length" :weekends="[]" :genres="genres" :top="[]" :hate="[]" :about="null" own with-head add-top="none" />
         <dl v-else class="ghost-facts" aria-hidden="true">
           <dt class="eyebrow">{{ shell.profile.facts.reads }}</dt>
           <dd><span class="ghost lit h-sm w-[9rem]" /></dd>
@@ -120,7 +120,7 @@ const memberId = computed(() => p.value?.id ?? null)
 
       <ProfileBody
         v-else-if="step === 'top'"
-        :volumes="[]"
+        :weekends="[]"
         :genres="[]"
         :top="top"
         :hate="[]"
@@ -131,7 +131,7 @@ const memberId = computed(() => p.value?.id ?? null)
       />
 
       <template v-else-if="step === 'hate'">
-        <ProfileBody v-if="hate.length" :volumes="[]" :genres="[]" :top="[]" :hate="hate" :about="null" own with-head add-top="none" />
+        <ProfileBody v-if="hate.length" :weekends="[]" :genres="[]" :top="[]" :hate="hate" :about="null" own with-head add-top="none" />
         <div v-else aria-hidden="true">
           <p class="flex h-(--size-touch) items-center eyebrow">{{ shell.profile.hate }}</p>
           <div class="flex gap-ms pt-sm">
@@ -142,7 +142,7 @@ const memberId = computed(() => p.value?.id ?? null)
 
       <ProfileBody
         v-else-if="step === 'more'"
-        :volumes="[]"
+        :weekends="[]"
         :genres="genres"
         :top="[]"
         :hate="[]"

@@ -107,6 +107,17 @@ export const settings = {
         mention: '@Mira',
         reply: 'Zum dritten Mal? Dann muss ich es auch lesen.',
       },
+      /** A poll: the question, two answers in words, one book; the third is hers, and the shares add up to 100. */
+      feedPolls: {
+        question: 'Was lesen wir im November?',
+        options: [
+          { text: 'Etwas Leichtes', percent: 30 },
+          { text: 'Einen Krimi', percent: 20 },
+        ],
+        book: { title: 'Der Schwarm', author: 'Frank Schätzing', percent: 50 },
+        /** The voters behind the shares, for the „10 Stimmen“ line under the result. */
+        voters: 10,
+      },
     },
   },
 
@@ -120,7 +131,7 @@ export const settings = {
     back: 'Zurück zu den Einstellungen',
     lead: 'Wenn du dein Konto löschst, passiert Folgendes:',
     what: [
-      'Dein Profil, dein Foto, deine Bücher und Volumes werden gelöscht.',
+      'Dein Profil, dein Foto, deine Bücher und deine Wochenenden werden gelöscht.',
       'Deine Verbindungen und offenen Anfragen verschwinden.',
       'Deine Nachrichten bleiben bei den Mitgliedern, denen du geschrieben hast, ohne deinen Namen und dein Foto: Dort steht dann „Gelöschtes Mitglied“. Eine Nummer, die du geteilt hast, wird entfernt.',
       'Du wirst abgemeldet. Mit derselben E-Mail kannst du später neu anfangen, aber nur mit einem neuen Einladungscode und einem leeren Profil.',

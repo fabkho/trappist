@@ -42,9 +42,10 @@ export function avatarFacePath(path: string | null | undefined): string | null {
 
 /**
  * The URL of the face that belongs to the public avatar URL `url` — the same
- * address with `-256` before its extension, so the `?v=` that versions the
- * stored photo versions the face with it. Null for anything that is not a
- * public avatar URL.
+ * address with `-256` before its extension. Null for anything that is not a
+ * public avatar URL. (A photo is versioned by its own name, `newAvatarPath`
+ * in `data/profile.ts`, so the face needs no query; a legacy `?v=` is kept
+ * as it was.)
  */
 export function avatarFaceUrl(url: string | null | undefined): string | null {
   if (!url) return null
@@ -53,6 +54,49 @@ export function avatarFaceUrl(url: string | null | undefined): string | null {
   const [, prefix, name, extension, query = ''] = match
   const face = name!.endsWith(AVATAR_FACE_SUFFIX) ? name : `${name}${AVATAR_FACE_SUFFIX}`
   return `${prefix}${face}${extension}${query}`
+}
+
+/** The stored path (`{id}/avatar-….jpg`) a public avatar URL points at; null for anything else. */
+export function avatarPathOfUrl(url: string | null | undefined): string | null {
+  if (!url) return null
+  const match = AVATAR_PUBLIC_URL.exec(url)
+  if (!match) return null
+  const [, prefix, name, extension] = match
+  const folder = /\/avatars\/([^/]+)\/$/.exec(prefix!)?.[1]
+  return folder ? `${folder}/${name}${extension}` : null
+}
+
+/**
+ * The faces this session found missing (a 400/404 from Storage): the face URL is not asked a second
+ * time, the stored photo is drawn straight away. Without it every mount of every avatar whose owner has
+ * not opened the app since 1.25.0 cost a failed request (Storage answers 400, a DB lookup behind it) and
+ * then the full photo — 1,141 of them in an evening (docs/plans/storage-egress.md, §10.2). A plain Set, not
+ * reactive: an avatar already on screen keeps what it draws; the next one to mount skips the face.
+ */
+const missingFaces = new Set<string>()
+
+/** Remembers that the face at `url` was refused, for the rest of the session. */
+export function rememberMissingFace(url: string | null | undefined): void {
+  if (url) missingFaces.add(url)
+}
+
+/** Whether the face at `url` was refused earlier in this session. */
+export function faceIsKnownMissing(url: string | null | undefined): boolean {
+  return !!url && missingFaces.has(url)
+}
+
+/** Forgets what the session knows (a test; a sign-out of one member and in of another). */
+export function forgetMissingFaces(): void {
+  missingFaces.clear()
+}
+
+/**
+ * The face to ask for when drawing the public avatar URL `photo`: its face URL, unless this session
+ * already learned the face is missing — then null, and the caller draws the photo itself.
+ */
+export function faceToDraw(photo: string | null | undefined): string | null {
+  const face = avatarFaceUrl(photo)
+  return faceIsKnownMissing(face) ? null : face
 }
 
 /**

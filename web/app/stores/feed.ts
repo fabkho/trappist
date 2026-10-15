@@ -10,6 +10,7 @@ import {
   commentTotal,
   FEED_BODY_MAX,
   FEED_COMMENT_MAX,
+  FEED_ERRORS,
   FEED_IMAGES_MAX,
   FEED_MEDIA_FRESH_MS,
   FEED_PAGE_SIZE,
@@ -36,14 +37,19 @@ import {
 import type { ReactionEmoji } from '~/data/reactions'
 import { PhotoError, preparePhoto } from '~/data/photo'
 import { translateProfileError } from '~/data/profile'
+import { worthSigningAgain } from '~/data/media'
 import type { GifItem } from '~/data/klipy'
 import { useChatStore } from '~/stores/chat'
+import { useProfileStore } from '~/stores/profile'
 import { useSessionStore } from '~/stores/session'
 import { feed as copy } from '~/copy/feed'
+import { createReadGate } from '~/utils/readGate'
 
 export type FeedStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 const OFFLINE = translateProfileError('failed to fetch')
+/** How young the last read of page 1 may be for the page's own return to the foreground to skip it (r10). */
+const FEED_FRESH_MS = 30_000
 
 /** What the device remembers per member: her last choice of who sees a post, and the announcement she has seen. */
 const visibilityKey = (id: string) => `trappist:feed:visibility:${id}`
@@ -117,9 +123,19 @@ export const useFeedStore = defineStore('feed', () => {
   const actionError = ref<string | null>(null)
 
   let seq = 0
+  /**
+   * Page 1 and the pinned post, one read at a time (r10): the live channel's resync, the page's own return to the
+   * foreground and a tab visit at once share it; the page's return skips it while the last read is `FEED_FRESH_MS`
+   * young. Keyed by the filter, so „Nur Freunde“ never gets the answer for „Alle“.
+   */
+  const pageGate = createReadGate(FEED_FRESH_MS)
+  /** When the pinned post was last read (the tab dot's freshness, `refreshPinned`). */
+  let pinnedAt = 0
 
   function reset() {
     seq++
+    pageGate.forget()
+    pinnedAt = 0
     owner.value = null
     status.value = 'idle'
     error.value = null
@@ -161,35 +177,43 @@ export const useFeedStore = defineStore('feed', () => {
     await load()
   }
 
-  /** Reads page 1 and the pinned post. Quiet while there is something to show. */
-  async function load() {
+  /** Reads page 1 and the pinned post. Quiet while there is something to show; shares a read already on its way. */
+  function load(): Promise<void> {
+    return pageGate.run(filter.value, readPage, { force: true })
+  }
+
+  async function readPage(): Promise<boolean> {
     const data = api()
     if (!data) {
       if (status.value !== 'ready') {
         status.value = 'error'
         error.value = OFFLINE
       }
-      return
+      return false
     }
     if (status.value !== 'ready') status.value = 'loading'
     const mine = ++seq
     const wanted = filter.value
     const [page, pin] = await Promise.all([data.page(wanted), data.pinned()])
-    if (mine !== seq || wanted !== filter.value) return
+    if (mine !== seq || wanted !== filter.value) return false
+    if (pin.error === null) {
+      pinned.value = pin.data
+      pinnedAt = Date.now()
+    }
     if (page.error !== null) {
       if (status.value !== 'ready') {
         status.value = 'error'
         error.value = page.error
       }
-      return
+      return false
     }
     posts.value = page.data
     hasMore.value = page.data.length >= FEED_PAGE_SIZE
     moreError.value = null
     newPosts.value = false
-    if (pin.error === null) pinned.value = pin.data
     status.value = 'ready'
     error.value = null
+    return true
   }
 
   /** „Alle“ / „Nur Freunde“: the stream again, from the top. */
@@ -236,9 +260,13 @@ export const useFeedStore = defineStore('feed', () => {
     await load()
   }
 
-  /** After a drop in the live channel or a return to the app: read again what is on screen. */
-  function resync() {
-    if (status.value === 'ready') void load()
+  /**
+   * After a drop in the live channel or a return to the app: read again what is on screen. The live channel's
+   * resync always reads (`force`, it may have missed something); the page's own return to the foreground passes
+   * `force: false` and is skipped while the last read is fresh. Both share a read on its way.
+   */
+  function resync({ force = true }: { force?: boolean } = {}) {
+    if (status.value === 'ready') void pageGate.run(filter.value, readPage, { force })
   }
 
   /** Somebody she blocked: gone from the stream at once. */
@@ -297,7 +325,10 @@ export const useFeedStore = defineStore('feed', () => {
     const result = await data.react(post.id, id, next)
     if (result.error !== null) {
       patch(post.id, (p) => ({ ...p, ...before }))
-      actionError.value = copy.reactionFailed
+      // The policy on feed_reactions refuses every write while her own profile is hidden (`feed_may_react`):
+      // name the rule instead of sending her into a retry that cannot work. Anything else — a post that
+      // went away between the read and the tap, a dropped connection — keeps the sentence to try again.
+      actionError.value = useProfileStore().profile?.isHidden ? FEED_ERRORS.feed_author_hidden : copy.reactionFailed
     }
   }
 
@@ -689,10 +720,13 @@ export const useFeedStore = defineStore('feed', () => {
     for (const [path, url] of Object.entries(result.data)) mediaUrls[path] = { url, at }
   }
 
-  /** A photo did not load (its URL ran out, or the post is gone): the URL is asked for again, once per age. */
+  /**
+   * A photo did not load: its signed URL ran out (an old page asks for one fifteen minutes old), and it is
+   * asked for again — unless the URL was made a moment ago, which means the file itself is gone
+   * (`worthSigningAgain`). The card shows its skeleton until the new URL is there.
+   */
   function mediaFailed(path: string) {
-    const known = mediaUrls[path]
-    if (known && Date.now() - known.at < 5000) return
+    if (!worthSigningAgain(mediaUrls[path]?.at, Date.now())) return
     delete mediaUrls[path]
     ensureMedia([path])
   }
@@ -1147,19 +1181,24 @@ export const useFeedStore = defineStore('feed', () => {
   }
 
   /**
-   * Reads which post is pinned, for the tab bar's dot, without the list: on every tab change and when the app comes
-   * back. Quiet; a refusal changes nothing.
+   * Reads which post is pinned, for the tab bar's dot, without the list: on tab changes and when the app comes
+   * back. `ifOlderThan` (ms): only when the last read (this one or the Feed's) is older — tab changes, at most once
+   * a minute (r10: `feed_pinned` builds the whole post). Quiet; a refusal changes nothing.
    */
-  async function refreshPinned(memberId: string) {
+  async function refreshPinned(memberId: string, { ifOlderThan = 0 }: { ifOlderThan?: number } = {}) {
     if (owner.value !== memberId) {
       reset()
       owner.value = memberId
       readSeen(memberId)
     }
+    if (ifOlderThan > 0 && Date.now() - pinnedAt < ifOlderThan) return
     const data = api()
     if (!data) return
     const result = await data.pinned()
-    if (result.error === null) pinned.value = result.data
+    if (result.error === null) {
+      pinned.value = result.data
+      pinnedAt = Date.now()
+    }
   }
 
   return {

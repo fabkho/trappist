@@ -21,8 +21,9 @@ beforeAll(() => setOptionBook(OPTIONS))
 /** Every kind of reason the database sends, as she reads it. */
 const EXAMPLES: Array<[Reason, string]> = [
   [{ kind: 'book', title: 'Altes Land', author: 'Dörte Hansen' }, 'Ihr liebt beide ‚Altes Land‘'],
-  [{ kind: 'weekend', volumes: [3] }, 'Ihr wart beide bei Volume 3'],
-  [{ kind: 'weekend', volumes: [1, 3] }, 'Ihr wart beide bei Volume 1 und Volume 3'],
+  [{ kind: 'weekend', names: ['Volume 3'], volumes: [3] }, 'Ihr wart beide bei Volume 3'],
+  [{ kind: 'weekend', names: ['Volume 1', 'Weekend London'], volumes: [1] },
+    'Ihr wart beide bei Volume 1 und Weekend London'],
   [{ kind: 'dislike', title: 'Fifty Shades' }, 'Ihr könnt beide nichts mit ‚Fifty Shades‘ anfangen'],
   [{ kind: 'sub', title: 'Krieg und Frieden' }, 'Bei euch beiden liegt ‚Krieg und Frieden‘ ungelesen'],
   [{ kind: 'city', city: 'Leipzig' }, 'Ihr wohnt beide in Leipzig'],
@@ -76,7 +77,7 @@ describe('matching copy', () => {
   it('keeps Gesprächsstoff apart and the list short', () => {
     const reasons: Reason[] = [
       { kind: 'book', title: 'Altes Land', author: null },
-      { kind: 'weekend', volumes: [5] },
+      { kind: 'weekend', names: ['Volume 5'], volumes: [5] },
       { kind: 'city', city: 'Leipzig' },
       { kind: 'spark', title: 'Fourth Wing', loves: 'you' },
     ]
@@ -103,7 +104,7 @@ describe('matching copy on Friends', () => {
   })
 
   it('runs a second reason on from the first', () => {
-    expect(andSentence({ kind: 'weekend', volumes: [5] })).toBe('und wart beide bei Volume 5')
+    expect(andSentence({ kind: 'weekend', names: ['Volume 5'], volumes: [5] })).toBe('und wart beide bei Volume 5')
     expect(andSentence({ kind: 'autobuy', name: 'Rebecca Yarros' })).toBe('und von Rebecca Yarros kauft ihr beide jedes Buch ungesehen')
     expect(andSentence({ kind: 'sub', title: 'Babel' })).toBe('und bei euch beiden liegt ‚Babel‘ ungelesen')
     expect(andSentence({ kind: 'drink', keys: ['tee'], other: null })).toBe('und beim Lesen trinkt ihr beide am liebsten Tee')
@@ -113,7 +114,8 @@ describe('matching copy on Friends', () => {
   it('words the strongest reason about her, for a suggestion', () => {
     expect(aboutHer([{ kind: 'book', title: 'Altes Land', author: null }])).toBe('liebt auch ‚Altes Land‘')
     expect(aboutHer([{ kind: 'autobuy', name: 'Rebecca Yarros' }])).toBe('kauft auch jedes Buch von Rebecca Yarros')
-    expect(aboutHer([{ kind: 'weekend', volumes: [7] }])).toBe('war auch bei Volume 7')
+    expect(aboutHer([{ kind: 'weekend', names: ['Volume 7'], volumes: [7] }])).toBe('war auch bei Volume 7')
+    expect(aboutHer([{ kind: 'weekend', names: ['Weekend London'], volumes: [] }])).toBe('war auch bei Weekend London')
     expect(aboutHer([{ kind: 'city', city: 'Köln' }])).toBe('wohnt auch in Köln')
     expect(aboutHer([])).toBeNull()
   })

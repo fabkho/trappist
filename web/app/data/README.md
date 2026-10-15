@@ -45,7 +45,7 @@ getOwnProfile(): Promise<Loaded<OwnProfile>>        // fields (birthDate: ISO, h
                                                     // weekendIds, weekends (hers, readable ones), avatarUrl,
                                                     // more (MoreAboutMe), handles (her six links), job (Beruf),
                                                     // wizardStep, completedAt, isComplete
-listActiveWeekends(): Promise<Loaded<Weekend[]>>    // { id, title, startsOn, endsOn, location }, newest first
+listActiveWeekends(): Promise<Loaded<Weekend[]>>    // { id, title, volume, startsOn, endsOn, location }, newest first
 redeemInvite(code): Promise<Loaded<Weekend>>        // "Einladungscode einlösen": the code's weekend becomes hers
 saveAboutYou({ name, birthDate, city, city2?, job? }): Promise<Saved>   // birthDate 'YYYY-MM-DD'; city: Place = { name, lat, lng };
                                                     // city2 (Zweiter Ort, optional): left out = unchanged, null removes it;
@@ -73,7 +73,7 @@ Pure, no client needed: `resumeStep(profile)`, `stepIsFilled(step, profile)`, `a
 (exact, as the database counts it, on `berlinDay()`: the German day, not the device's), `birthdayIn(birthDate, year)` (29 February on the 28th in a common
 year), `birthDateRange()` (`{ earliest, latest }`, ISO, for a date input's `min`/`max`),
 `birthDateInRange(birthDate)`, `parseIsoDate`, `berlinDay(at)` (`YYYY-MM-DD` in Europe/Berlin), `explainProfileError(message)` /
-`translateProfileError(message)`, `parseMissing(message)`, `avatarPublicUrl(client, path, version?)`
+`translateProfileError(message)`, `parseMissing(message)`, `avatarPublicUrl(client, path)`
 (`members.ts` uses it for other members' photos), and the constants `WIZARD_STEPS`, `GENRES`,
 `BIO_MAX`, `GENRE_OTHER_MAX`, `BOOK_TITLE_MAX`, `BOOK_AUTHOR_MAX`, `BOOKS_MAX`, `TOP_BOOKS_MIN`,
 `NAME_MIN`/`NAME_MAX` for counters and `maxlength`.
@@ -134,8 +134,8 @@ she can read them, newest first; a retired weekend is unreadable to members, so 
 |---|---|
 | `invite_code_required` | Bitte gib einen Einladungscode ein. |
 | `invite_code_invalid` | Diesen Einladungscode kennen wir nicht. |
-| `invite_code_no_weekend` | Dieser Code gehört zu keinem Volume. Frag die Orga nach dem Code deines Volumes. |
-| `invite_weekend_already_yours` | Dieses Volume gehört schon zu deinem Profil. |
+| `invite_code_no_weekend` | Dieser Code gehört zu keinem Wochenende. Frag die Orga nach dem Code deines Wochenendes. |
+| `invite_weekend_already_yours` | Dieses Wochenende gehört schon zu deinem Profil. |
 | `invite_code_revoked` | Dieser Einladungscode gilt nicht mehr. |
 | `invite_code_expired` | Dieser Einladungscode ist abgelaufen. |
 | `invite_code_exhausted` | Dieser Einladungscode ist schon aufgebraucht. |
@@ -160,9 +160,11 @@ skipped; the screens call `passStep(step)` when she leaves a step forwards ("Wei
 
 `uploadAvatar(blob)`: the screen crops square and resizes to ≤ 1024 px first; the bucket takes JPEG
 or WebP up to 2 MB (storage refuses others: "Bitte wähle ein Foto im Format JPEG oder WebP." / "Das
-Foto ist zu groß. Es darf höchstens 2 MB haben."). Always stored at `{user_id}/avatar.jpg`, replacing
-the previous one. `avatarUrl` is the public URL plus `?v=<updated_at>`, so a replaced photo is not
-served from a cache. Without a photo, `initialsAvatar(userId, name)` gives `{ initials, fill }`.
+Foto ist zu groß. Es darf höchstens 2 MB haben."). Every upload is a new object
+`{user_id}/avatar-<unix ms>.jpg` (`newAvatarPath`) plus its 256 px face `…-256.jpg`; the previous pair is deleted after
+the profile points at the new one. The name is the version: `avatarUrl` is the plain public URL, no `?v=`, so a
+profile write that does not touch the photo never changes it (and no member downloads the photo again). Photos
+from before keep `{user_id}/avatar.jpg` until the next upload. Without a photo, `initialsAvatar(userId, name)` gives `{ initials, fill }`.
 
 ## `createMembers(client)` — other members, on the map and in the sheet
 
@@ -174,7 +176,7 @@ too). An admin is no exception here: the map is the members' view, not an admin 
 const members = createMembers(useBackend()!)
 
 listMapMembers(): Promise<Loaded<MapMember[]>>        // one call (rpc map_members), sorted by name
-getMemberProfile(id): Promise<Loaded<MemberProfile>>  // rpc member_profile; MEMBER_UNAVAILABLE if not visible
+getMemberProfile(id, { handles? = true }): Promise<Loaded<MemberProfile>>  // rpc member_profile (+ member_handles unless handles: false); MEMBER_UNAVAILABLE if not visible
 ```
 
 - **`MapMember`** `{ id, name, age, city, lat, lng, avatarUrl, weekendIds, isMe, isHost }`: every member she
@@ -192,13 +194,16 @@ getMemberProfile(id): Promise<Loaded<MemberProfile>>  // rpc member_profile; MEM
   waits at most ~6 s per poster and never fails because of it); older rows by the backfills (README, "Covers:
   backfill", "Serien & Filme (TMDB)"). `member_profile` returns the paths, `getMemberProfile` and
   `getOwnProfile` turn them into URLs.
-- **`MemberProfile`** `{ id, name, age, birthday, job, city, avatarUrl, weekendTitles, genres, genreOther, topBooks,
+- **`MemberProfile`** `{ id, name, age, birthday, job, city, avatarUrl, weekends, genres, genreOther, topBooks,
   hateBooks, bio, isHost, more, handles }`: what the sheet shows (spec 4.3). `birthday` is her birthday's day and
   month as `MM-DD`, never the year; `job` her Beruf. `handles` (the six external links) come from `member_handles()` and are null unless the two are connected (and see each other). Never a phone number (there is none) or anything
-  from `accounts`, no pin. `weekendTitles` come from the catalogue, newest first, retired weekends
-  included. Somebody she may not see (unfinished, unknown, a malformed id; later blocked) reads the
+  from `accounts`, no pin. `weekends` (`[{ id, title, volume, starts_on }]`, retired weekends included) is what
+  `member_profile()` hands over: how each one reads is `weekendLabel()` (`app/copy/volumes.ts` — its title if it has
+  one, else „Volume N“), a weekend that is a Volume carries its number, one with a title of its own carries `null`.
+  Somebody she may not see (unfinished, unknown, a malformed id; later blocked) reads the
   same: `error: MEMBER_UNAVAILABLE` ("Dieses Profil ist gerade nicht zu sehen.").
-- **Into `components/profile/ProfileBody.vue`:** `weekends` ← `weekendTitles`, `genres` ←
+- **Into `components/profile/ProfileBody.vue`:** `weekends` ← `MemberProfile.weekends` (drawn with `weekendLabel`,
+  `weekendsLine`), `genres` ←
   `genreNames(genres, genreOther)` (`app/copy/genres.ts`), `top` ← `topBooks`, `hate` ← `hateBooks`,
   `about` ← `bio`. The sheet's head: `name`, `avatarUrl` (or initials), meta `` `${age} · ${city}` ``
   as on Mein Profil.
@@ -407,7 +412,7 @@ device feeds the inbox, the tab dot and an open chat.
 const live = subscribeToMember(useBackend()!, myId, {
   onEvent(event: RealtimeEvent) {},
   onStatus(status: 'connecting' | 'live' | 'reconnecting' | 'refused' | 'closed') {},
-  onResync() {},          // reload from the tables: after a drop, and once 3 s after the first join
+  onResync(reason: 'rejoin' | 'coldStart') {}, // reload from the tables: after a drop, and once 3 s after the first join
 })
 await live.ready          // true once live, false if refused; never rejects
 live.status()
@@ -441,7 +446,9 @@ read_at }`; `message.read` → `{ conversation_id, reader_id, up_to, read_at }`;
   drop (`reconnecting` → `live`), then `onResync` fires: reload `inbox()` and, for an open chat,
   `messagesSince(id, newest.createdAt)`; drop duplicates by `id`. A Realtime server that was idle
   starts streaming a moment after the first join, so `onResync` also fires once
-  `COLD_START_RESYNC_MS` (3 s) after the first `live`. The tables are the source of truth.
+  `COLD_START_RESYNC_MS` (3 s) after the first `live` (`reason` `coldStart`; a drop is `rejoin`). The tables are
+  the source of truth. `stores/realtime.ts` skips the cold start of a channel it replaced on a return to the
+  foreground and read for right away (r10: one return, one read).
 
 ## `createSafety(client)` — block and report (#19, #20)
 
@@ -502,7 +509,8 @@ overview(): Promise<Loaded<Overview>>                 // membersComplete, member
                                                       // birthdaysToday, birthdaysThisWeek (next 6 days), nextWeekend
 birthdays(from, to): Promise<Loaded<Birthday[]>>      // ISO, ≤ 1 year, across a new year; soonest first
 weekends(): Promise<Loaded<AdminWeekend[]>>           // upcoming (soonest first), past (newest first), retired
-saveWeekend({ id?, title, startsOn, endsOn, location, isActive }): Promise<Loaded<string>>  // → id
+saveWeekend({ id?, volume?, title?, startsOn, endsOn, location, isActive }): Promise<Loaded<string>>  // → id
+                                                      // volume XOR title (both → admin_weekend_volume_or_title)
 weekendDeleteImpact(id): Promise<Loaded<{ volume, inviteCodes, members, isActive }>>  // what a delete takes
 deleteWeekend(id): Promise<Done>      // retired weekends only; codes + links go, the Volume is free again
 weekendAttendees(weekendId): Promise<Loaded<Attendee[]>>
@@ -569,6 +577,8 @@ logEntries({ limit = 50, before? }): Promise<Loaded<LogEntry[]>>  // the Protoko
 | `admin_weekend_dates_invalid` | Das Wochenende kann nicht vor seinem Beginn enden. |
 | `admin_weekend_volume_invalid` | Die Volume-Nummer muss 1 oder größer sein. |
 | `admin_weekend_volume_taken` | Diese Volume-Nummer hat schon ein anderes Wochenende. Bitte wähle eine andere. |
+| `admin_weekend_title_invalid` | Der Titel braucht 2 bis 40 Zeichen. |
+| `admin_weekend_volume_or_title` | Ein Wochenende hat entweder eine Volume-Nummer oder einen eigenen Titel. |
 | `admin_weekend_unavailable` | Dieses Wochenende gibt es nicht mehr. |
 | `admin_invite_label_too_long` | Die Bezeichnung darf höchstens 80 Zeichen lang sein. |
 | `admin_invite_max_uses_invalid` | Ein Code gilt für 1 bis 1000 Anmeldungen. |

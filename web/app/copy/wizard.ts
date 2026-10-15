@@ -241,7 +241,7 @@ export const wizardCopy = {
     title: 'Dein Profil steht',
     /** Over her profile on the last screen. */
     seen: 'So sehen dich die anderen.',
-    lead: 'Die Karte ist jetzt für dich offen. Du siehst, wer sonst bei deinen Volumes dabei war, und kannst die Ersten anschreiben.',
+    lead: 'Die Karte ist jetzt für dich offen. Du siehst, wer sonst bei deinen Wochenenden dabei war, und kannst die Ersten anschreiben.',
     toMap: 'Zur Karte',
   },
 }

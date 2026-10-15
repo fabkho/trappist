@@ -96,8 +96,8 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
 | 10 | „Mehr über dich" (wizard's last step; in Profil bearbeiten its fields are rows of their own) | Lieblings-Serien & Filme (0 to 10, picked from TMDB's search, with their posters) · SuB-Leichen (≤10 books, a title, and the author when the book search found it) · SuB-Höhe (a range — unter 20, 20–50, 50–100, 100–200, 200+ — and, optionally, the exact number) · Lesesprache (Deutsch, Englisch, gemischt) · Lese-Format (Print/Buch, eBook, Hörbuch; several) · Auto-Buy-Autor:innen (≤10 authors whose every book she buys unseen, picked in an Open Library author search or typed as it is; a shared one is a reason in matching) · Drink der Wahl (≤3 from the Orga's list, first Kaffee, Matcha, Tee, Red Bull, + "Andere" with own word) · Top 3 Lieblings-Emojis (≤3, each one emoji) · Hobbys (≤5 from the Orga's list + "Andere") · Externe Links: Goodreads, Fable and Bookie (the link to her profile each), READO, Instagram, TikTok (a name each; only connected members see them) | no, every one |
 
 - **Weekends come from invite codes.** The wizard has no step for them (test round 8; it showed hers read-only before): they
-  stand in the facts of Mein Profil ("Volumes", members say Volume for a weekend; the host's line is unchanged) and in Profil
-  bearbeiten (read-only, with the code to redeem).
+  stand in the facts of Mein Profil ("Wochenenden": a numbered Volume, or a weekend with a title of its own — the London
+  weekend, owner 2026-10-14; the host's line is unchanged) and in Profil bearbeiten (read-only, with the code to redeem).
   "Einladungscode einlösen" (Profil bearbeiten) adds another weekend's code: one use of the code, like
   a signup; refused when the code is unknown, revoked, expired, used up, has no weekend, or the weekend
   is already hers.
@@ -127,9 +127,10 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
 ### 4.3 Map (tab 1)
 - Map of Germany, members shown as circular avatar markers at their (jittered) city position; a member with a second place has a second marker at that place, the same style and the same profile behind it.
 - Clustering when markers overlap (MapLibre cluster layer).
-- Filter chip: "All" / by weekend. The host appears under every weekend.
+- Filter chip: "All" / by weekend. The host appears under every weekend. The weekends she was at herself
+  come first and their chips are marked as hers (the order itself is unchanged).
 - Tap avatar → bottom sheet with profile (photo, name, age, city, weekends, genre, top/hate books, bio). For the
-  host, one line ("Bei allen Volumes dabei, als Gastgeberin") stands instead of her Volumes. **A weekend has no title: it is "Volume 3", by its number** (members and Orga alike); the Orga's screens say "Wochenenden" and show "Volume 3". `weekends.title` is derived by a trigger (`'Volume ' || volume`), never typed.
+  host, one line ("Bei allen Wochenenden dabei, als Gastgeberin") stands instead of her weekends. **A weekend is a numbered Volume — "Volume 3" — or has a title of its own** (owner, 2026-10-14: the London weekend is no Volume and reads "Weekend London"); one helper says how it reads (`weekend_name()` in SQL, `weekendLabel()` in the app: the title if it has one, else "Volume N"). `weekends.title` carries that name: a trigger derives `'Volume ' || volume` whenever the weekend has a number, and the Orga's form writes the title for a weekend without one.
 - Primary button: **Connect** (states: Connect / Requested / Connected → "Message").
 - Own avatar highlighted; tapping it opens Profile tab.
 - Empty state when <2 members.
@@ -193,7 +194,7 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
 - Weekends: create (past ones too), edit, retire (active flag); upcoming / past / retired with attendee
   counts; who went; "Einladung für dieses Wochenende" (a new code with it preselected).
 - Invite codes: label, max uses, optional expiry, the weekend it belongs to (preselected; "Ohne
-  Wochenende (nur für die Orga)" is the explicit exception), a generated code (for a weekend its Volume, `VOLUME3`, `VOLUME3-2` when taken; without a weekend a readable one from the label and year) or
+  Wochenende (nur für die Orga)" is the explicit exception), a generated code (for a Volume `VOLUME3`, for a weekend with a title of its own that title read as a code — "Weekend London" → `WEEKENDLONDON`, umlauts transliterated, "-2" when taken; without a weekend a readable one from the label and year) or
   her own; usage, remaining, who joined with it and who redeemed it; revoke (refused at signup like an
   expired code); a QR.
 - Members: search, filters (all, incomplete, admin, banned), one member's profile and account facts
@@ -293,7 +294,10 @@ profiles        id (=auth.users.id), name (2–40), birth_date (18–99 today; n
                 created_at, updated_at
 books           id, profile_id, kind ('top'|'hate'), position 1..3, title (1–120),
                 author (≤80), created_at, updated_at   -- unique(profile, kind, position)
-weekends        id, title (derived: "Volume N"), starts_on, ends_on, location, is_active, volume   -- volume: the number members know it by ("Volume 3"), unique, by starts_on at first
+weekends        id, title, starts_on, ends_on, location, is_active, volume
+                -- title: "Volume N" derived from the number, or the Orga's own title for a weekend without one
+                -- volume: the number members know it by ("Volume 3"), unique, by starts_on at first; null for a weekend with a title of its own
+                -- weekends_volume_or_title: a stored weekend always has a name (volume is not null or title is not null)
 profile_weekends profile_id, weekend_id   -- written by signup (the code's weekend), redeem_invite, the Orga
 invite_codes    id, code, label, max_uses, uses, expires_at, created_by, weekend_id (the weekend it gives;
                 null: an Orga code), revoked_at, revoked_by
@@ -516,6 +520,10 @@ Row-Level Security (all tables):
   `feed_may_react`), the emoji from `reaction_emojis()`. `reports` gains `post_id` and `excerpt`; `report_feed_item`;
   `admin_reports.from_post`, `admin_report.post`. `feed.new` is broadcast to each member who may read the new post.
   Posts and reactions go with the account; `export_my_data()` lists `feed_posts` and `feed_reactions`.
+  Reaction counts, `my_reaction` and `post_reactions` come from the internal `feed_reactions_readable(post)` (`feed_reaction_summary`
+  for `feed_post`): the post's visibility and the viewer's side checked once, the reactors filtered by joins (profile finished,
+  not banned, not a hidden admin, no block either way), so a post with 50 reactions does not run `member_visible` per row
+  (r10, 20270401120000); `feed_comments_readable` is decided the same way. The policy `feed_reactions_select` stays for direct reads.
 - **Feed polls (F4)**: `feed_posts.kind` is `text` | `image` | `poll` (a poll has no body); `feed_polls (post_id pk → feed_posts cascade, question 1–300, multi,
   ends_at, closed_at, ended_pushed_at)`, `feed_poll_options (id, post_id, position 0–5, label xor book_title/book_author/book_cover (a path in `covers`))`,
   `feed_poll_votes (option_id, post_id, voter_id → accounts cascade, created_at)`: **no grant, no policy** on all three. Lock triggers refuse a change of
@@ -600,7 +608,8 @@ Row-Level Security (all tables):
   unreadable to members (no grant); a revoked one is refused at signup (`invite_code_revoked`).
 - Signup invite-code check in an Edge Function / DB trigger.
 
-Storage: bucket `avatars`, path `{user_id}/avatar.jpg`, public-read, owner-write on the own
+Storage: bucket `avatars`, path `{user_id}/avatar-<unix ms>.jpg` (a new name per upload is the version of the photo; photos from
+before keep `{user_id}/avatar.jpg`) and its 256 px face `…-256.jpg`, public-read, owner-write on the own
 `{user_id}/` folder, JPEG/WebP only, ≤ 2 MB (the client crops and resizes to ≤ 1024 px first).
 
 The web data layer over this model, and the wizard's resume rule, are described in
@@ -724,7 +733,7 @@ Decided for M5 (#23–#26; the owner's decisions, and the worker's where marked)
   token at once; GoTrue refuses refresh and sign-in). Nothing is deleted; pending requests are kept
   but invisible and cannot be answered (worker). Not the host, not herself, not the last admin.
 - **A retired weekend can be deleted for good** (`20270322120000_admin_delete_weekend.sql`), which frees
-  its Volume number (owner, 2026-10-13). Per FK to `weekends`: `profile_weekends` links are removed (the
+  its Volume number (owner, 2026-10-13) — a title is free anyway (titles are not unique). Per FK to `weekends`: `profile_weekends` links are removed (the
   profiles stay); the weekend's `invite_codes` are deleted (a code of a vanished weekend would sign people
   up without one, and `VOLUME<n>` must be free again), and with them their `invite_redemptions`
   (`accounts.invite_code_id` becomes null, the accounts stay); the Protokoll keeps working: it has no FK and
@@ -808,6 +817,12 @@ Decided for the length of the book lists (the owner's test round 4):
   never when the numbers in them differ), or a curated row of `book_aliases` says so (German ↔ English, ~80 popular
   titles; plain data, no backfill). Open Library work keys were tried and dropped (6–11 of 20 pairs). `matching_sides()`
   hands out the canonical title key; `matching_compare()` is unchanged.
+- Matching, precomputed (20270402120000_matching_cache.sql, docs/matching/scoring.md, r10): `member_suggestions()`
+  and `shared_with()` read every member's side from `matching_cache` (with the document frequencies and member count
+  of that build in `matching_cache_meta`) instead of rebuilding all sides per call; any write to what a side is made
+  of bumps a version (triggers), and the next call rebuilds the whole cache once. Same answers as before (pgTAP);
+  both functions are VOLATILE now (they may write the cache; the app calls them by POST). Derived data only: no
+  change to `export_my_data()` or the Datenschutz text; a member's row goes with her profile.
 
 Decided for the book search (the owner's request; the worker's decisions where marked):
 

@@ -1,9 +1,11 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createChat, imageType, toMessage } from '@/data/chat'
 import { fitWithin, hasMetadata, PHOTO_MAX_EDGE, stripJpegMetadata } from '@/data/chatPhoto'
 import { createInbox } from '@/data/inbox'
+import { useChatStore } from '@/stores/chat'
 import { connectMembers } from './support/conversation'
 import { completeMember, signUpMember, type Member } from './support/member'
+import { closeApp, launchApp, newDevice } from './support/nuxt'
 import { tinyJpeg } from './support/photo'
 import { sql } from './support/stack'
 
@@ -169,5 +171,81 @@ describe('a photo in the chat', () => {
       [ida.id],
     )
     expect(row!.n).toBe((data as string[]).length)
+  })
+})
+
+describe('a chat picture whose signed URL ran out', () => {
+  let ida: Member
+  let berit: Member
+  let conversation: string
+  let path: string
+
+  beforeAll(async () => {
+    ida = await signUpMember('Ida Nachsigniert')
+    berit = await signUpMember('Berit Nachsigniert')
+    for (const m of [ida, berit]) await completeMember(m)
+    conversation = await connectMembers(ida, berit)
+    path = (await createChat(ida.client).uploadPhoto(conversation, tinyJpeg())).data!
+    await createChat(ida.client).sendMedia(conversation, { kind: 'image', path, width: 2, height: 2 }, crypto.randomUUID())
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    closeApp()
+  })
+
+  /** The thread of the member who reads the picture, and the item it draws it in (with its URL already there). */
+  async function opened() {
+    launchApp(newDevice(), { backend: berit.client })
+    const chat = useChatStore()
+    await chat.open(conversation)
+    const item = () => chat.items.find((i) => i.media?.path === path)!
+    await vi.waitFor(() => expect(item().media!.url).toBeTruthy())
+    return { chat, item }
+  }
+
+  /** A URL older than the retry window: a failed load means it ran out, not that the file is gone. */
+  function aged() {
+    const base = Date.now()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(base + 10_000)
+  }
+
+  it('signs it again, and the item the viewer holds is rebuilt with the new URL', async () => {
+    const { chat, item } = await opened()
+    const before = item()
+    const first = before.media!.url
+    expect(first).toMatch(/object\/sign\/chat-media\//)
+
+    aged()
+    chat.mediaFailed(path)
+    // The URL it could not load is dropped and signed again, so the picture is empty for a moment
+    // (the token of a URL signed in the same second is the same one, so that is what to look at).
+    expect(item().media!.url).toBeNull()
+    await vi.waitFor(() => expect(item().media!.url).toMatch(/object\/sign\/chat-media\//))
+    expect(item().media!.unavailable).toBe(false)
+    // `store.items` rebuilds its objects, so the page's viewer has to look the item up by key again
+    // (pages/friends/[id].vue); holding the object it was opened with would keep the dead URL.
+    expect(item()).not.toBe(before)
+  })
+
+  it('says „nicht verfügbar“ for a picture that was signed a moment ago and refuses anyway', async () => {
+    const { chat, item } = await opened()
+    chat.mediaFailed(path)
+    expect(item().media!.url).toBeNull()
+    expect(item().media!.unavailable).toBe(true)
+  })
+
+  it('says „nicht verfügbar“ when signing itself fails, instead of an empty box', async () => {
+    const { chat, item } = await opened()
+    aged()
+    vi.spyOn(berit.client.storage, 'from').mockReturnValue({
+      createSignedUrls: async () => ({ data: null, error: { message: 'boom' } }),
+    } as never)
+
+    chat.mediaFailed(path)
+    await vi.waitFor(() => expect(item().media!.unavailable).toBe(true))
+    expect(item().media!.url).toBeNull()
   })
 })

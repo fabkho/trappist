@@ -3,11 +3,11 @@ import { orgaContent as copy } from '~/copy/orga-content'
 import type { Attendee, WeekendDeleteImpact } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
 import { dateRange } from '~/components/orga/dates'
-import { volumeLabel } from '~/copy/volumes'
+import { weekendLabel } from '~/copy/volumes'
 
 // One weekend (SPEC.md §4.6, #24; layout C, docs/design-sketches/orga): "Wochenende"
 // in the top bar, its dates and head count as a mono line over the form
-// (OrgaWeekendForm: Volume, Beginn, Ende, Ort; "Speichern" shows once
+// (OrgaWeekendForm: Volume or eigener Titel, Beginn, Ende, Ort; "Speichern" shows once
 // something differs), the shortcut "Einladung für dieses Wochenende" as a row
 // (Neuer Code with it preselected; active weekends only), who has it in her
 // profile (faces → the member detail), and at the foot, plain in `error` with
@@ -23,7 +23,7 @@ const id = computed(() => String(route.params.id))
 const store = useOrgaContentStore()
 
 const weekend = computed(() => store.weekendById(id.value))
-useHead(() => ({ title: weekend.value ? volumeLabel(weekend.value.volume) : copy.weekends.editTitle }))
+useHead(() => ({ title: weekend.value ? weekendLabel(weekend.value) : copy.weekends.editTitle }))
 
 onMounted(() => {
   if (!weekend.value) void store.loadWeekends()
@@ -186,8 +186,8 @@ const unavailable = computed(() => store.weekendsStatus === 'ready' && !weekend.
 
     <OrgaConfirm
       :open="deleting"
-      :title="copy.weekends.deleteTitle(weekend ? volumeLabel(weekend.volume) : '')"
-      :text="impact ? copy.weekends.deleteText(volumeLabel(impact.volume), impact.inviteCodes, impact.members) : ''"
+      :title="copy.weekends.deleteTitle(weekend ? weekendLabel(weekend) : '')"
+      :text="impact ? copy.weekends.deleteText(weekend ? weekendLabel(weekend) : '', impact.inviteCodes, impact.members) : ''"
       :confirm="copy.weekends.deleteConfirm"
       :cancel="copy.cancel"
       :busy="busy"
@@ -199,7 +199,7 @@ const unavailable = computed(() => store.weekendsStatus === 'ready' && !weekend.
 
     <OrgaConfirm
       :open="confirming"
-      :title="copy.weekends.retireTitle(weekend ? volumeLabel(weekend.volume) : '')"
+      :title="copy.weekends.retireTitle(weekend ? weekendLabel(weekend) : '')"
       :text="copy.weekends.retireText"
       :confirm="copy.weekends.retireConfirm"
       :cancel="copy.cancel"

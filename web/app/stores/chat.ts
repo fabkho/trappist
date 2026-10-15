@@ -17,8 +17,10 @@ import { quoteName, quotePreview, type Quoted } from '~/components/chat/reply'
 import { chat as chatCopy } from '~/copy/chat'
 import { createInbox } from '~/data/inbox'
 import { createMatching, type Reason } from '~/data/matching'
+import { worthSigningAgain } from '~/data/media'
 import { createMembers, type MemberProfile } from '~/data/members'
 import { claimQueue, type TabQueue } from '~/data/queueOwnership'
+import { createReadGate } from '~/utils/readGate'
 import { isRetryable, translateProfileError } from '~/data/profile'
 import type { Loaded } from '~/data/result'
 import {
@@ -56,9 +58,16 @@ export type JobMedia =
 export type ItemMedia = {
   kind: MediaKind
   url: string | null
+  /**
+   * The object in `chat-media` the picture is drawn from; null for a GIF's own address (KLIPY) and for a
+   * message whose sender deleted her account. What a failed load is signed again by (`mediaFailed`).
+   */
+  path: string | null
   width: number
   height: number
   removed: boolean
+  /** The picture could not be loaded and no new URL is coming (it is gone): the bubble says „nicht verfügbar“. */
+  unavailable: boolean
   /** A voice message: what it plays for, its waveform (null: none) and the type it was recorded in. */
   durationMs: number | null
   peaks: number[] | null
@@ -174,6 +183,9 @@ const queueKey = (memberId: string) => `trappist.chatQueue.${memberId}`
 /** How often a tab looks for the queue of a tab that is gone, besides when it comes online or back into view. */
 const ORPHAN_SWEEP_MS = 10_000
 
+/** How long the chat head's data (her profile, „Was euch verbindet“) is good for before an open reads it again (r10). */
+const COMPANION_FRESH_MS = 5 * 60_000
+
 /** How long a new bubble keeps its entrance class (longer than the Arrive motion). */
 const FRESH_MS = 1_000
 
@@ -252,6 +264,8 @@ export const useChatStore = defineStore('chat', () => {
    * Kept across visits, so a chat opened again stands in its final shape at once.
    */
   const companions = reactive<Record<string, Companion>>({})
+  /** A companion read less than `COMPANION_FRESH_MS` ago is not read again on the next open (r10). */
+  const companionGate = createReadGate(COMPANION_FRESH_MS)
 
   /**
    * The reactions per conversation: message id → member id → emoji. Read with the thread,
@@ -362,9 +376,11 @@ export const useChatStore = defineStore('chat', () => {
             url: m.media.path
               ? (mediaUrls[m.media.path]?.url ?? (m.clientId ? (localPreviews[m.clientId] ?? null) : null))
               : m.media.url,
+            path: m.media.path,
             width: m.media.width,
             height: m.media.height,
             removed: !m.media.path && !m.media.url,
+            unavailable: m.media.path ? mediaUnavailable[m.media.path] === true : false,
             durationMs: m.media.durationMs,
             peaks: m.media.peaks,
             mime: m.media.kind === 'voice' ? mimeOfPath(m.media.path) : null,
@@ -524,9 +540,11 @@ export const useChatStore = defineStore('chat', () => {
         ? {
             kind: job.media.kind,
             url: 'url' in job.media ? job.media.url : (mediaUrls[job.media.path]?.url ?? localPreviews[job.clientId] ?? null),
+            path: 'url' in job.media ? null : job.media.path,
             width: 'width' in job.media ? job.media.width : 1,
             height: 'height' in job.media ? job.media.height : 1,
             removed: false,
+            unavailable: 'url' in job.media ? false : mediaUnavailable[job.media.path] === true,
             durationMs: job.media.kind === 'voice' ? job.media.durationMs : null,
             peaks: job.media.kind === 'voice' ? job.media.peaks : null,
             mime: job.media.kind === 'voice' ? mimeOfPath(job.media.path) : null,
@@ -563,9 +581,56 @@ export const useChatStore = defineStore('chat', () => {
     for (const path of paths) urlsAsked.add(path)
     const result = await repo.chat.mediaUrls(paths)
     for (const path of paths) urlsAsked.delete(path)
-    if (result.error !== null) return
+    if (result.error !== null) {
+      // Signing failed: nothing is coming for the pictures that failed to load, and an empty box is no answer.
+      for (const path of Object.keys(mediaResigning)) {
+        mediaUnavailable[path] = true
+        delete mediaResigning[path]
+      }
+      return
+    }
     const at = Date.now()
-    for (const [path, url] of Object.entries(result.data)) mediaUrls[path] = { url, at }
+    for (const [path, url] of Object.entries(result.data)) {
+      mediaUrls[path] = { url, at }
+      delete mediaUnavailable[path]
+      delete mediaResigning[path]
+    }
+    // A picture that failed to load and came back without a URL is not there any more: the bubble says so.
+    for (const path of Object.keys(mediaResigning)) {
+      if (!mediaUrls[path]) {
+        mediaUnavailable[path] = true
+        delete mediaResigning[path]
+      }
+    }
+  }
+
+  /**
+   * A picture the browser could not load from the URL it had, until the answer of the sign call that was asked
+   * for it is here: what does not come back is a picture that is not there any more.
+   */
+  const mediaResigning = reactive<Record<string, true>>({})
+  /**
+   * Pictures whose URL could not be signed again — the object is gone, or signing failed. The bubble says
+   * „Bild gerade nicht verfügbar“ for them instead of keeping a box that will never fill (`ItemMedia.unavailable`).
+   */
+  const mediaUnavailable = reactive<Record<string, true>>({})
+
+  /**
+   * A picture in the thread did not load: its signed URL ran out (an old page asks for one fifteen minutes
+   * old; the audit of 2026-10-14 saw 14 chat-media 400s) and is asked for again. A URL that was signed a
+   * moment ago and still refuses is not a signature that ran out — the file is gone — and one the sign call
+   * does not bring back is gone too; both end in „nicht verfügbar“ rather than in an empty box (`resolveMedia`).
+   */
+  function mediaFailed(path: string) {
+    if (!worthSigningAgain(mediaUrls[path]?.at, Date.now())) {
+      delete mediaUrls[path]
+      mediaUnavailable[path] = true
+      return
+    }
+    delete mediaUrls[path]
+    delete mediaUnavailable[path]
+    mediaResigning[path] = true
+    void resolveMedia()
   }
 
   watch(
@@ -877,25 +942,30 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   /**
-   * The head's data for `memberId` (`companions`), asked again on every open. A part that cannot
-   * be read is left out (no town, no „Was euch verbindet“), never an error: the head is a greeting,
-   * the thread does not wait on it beyond its answer.
+   * The head's data for `memberId` (`companions`), asked again on an open once the last read is older
+   * than `COMPANION_FRESH_MS` (r10: „Was euch verbindet“ compares her with every member). A part that
+   * cannot be read is left out (no town, no „Was euch verbindet“), never an error: the head is a
+   * greeting, the thread does not wait on it beyond its answer. Her links are never shown here, so
+   * they are not asked for.
    */
-  async function loadCompanion(memberId: string, isHost: boolean): Promise<void> {
-    const client = useBackend()
-    if (!client) {
-      companions[memberId] ??= { profile: null, shared: [] }
-      return
-    }
-    const [profile, reasons] = await Promise.all([
-      createMembers(client).getMemberProfile(memberId),
-      isHost ? null : createMatching(client).sharedWith(memberId),
-    ])
-    const known = companions[memberId]
-    companions[memberId] = {
-      profile: profile.error === null ? profile.data : (known?.profile ?? null),
-      shared: reasons && reasons.error === null && reasons.data ? reasons.data : (known?.shared ?? []),
-    }
+  function loadCompanion(memberId: string, isHost: boolean): Promise<void> {
+    return companionGate.run(memberId, async () => {
+      const client = useBackend()
+      if (!client) {
+        companions[memberId] ??= { profile: null, shared: [] }
+        return false
+      }
+      const [profile, reasons] = await Promise.all([
+        createMembers(client).getMemberProfile(memberId, { handles: false }),
+        isHost ? null : createMatching(client).sharedWith(memberId),
+      ])
+      const known = companions[memberId]
+      companions[memberId] = {
+        profile: profile.error === null ? profile.data : (known?.profile ?? null),
+        shared: reasons && reasons.error === null && reasons.data ? reasons.data : (known?.shared ?? []),
+      }
+      return profile.error === null && (!reasons || reasons.error === null)
+    })
   }
 
   /** The page above the oldest she has; resolves true when something was added. */
@@ -1206,9 +1276,12 @@ export const useChatStore = defineStore('chat', () => {
     for (const key of Object.keys(herReads)) delete herReads[key]
     for (const key of Object.keys(reactionsBy)) delete reactionsBy[key]
     for (const key of Object.keys(companions)) delete companions[key]
+    companionGate.forget()
     reacting.clear()
     for (const key of Object.keys(uploads)) delete uploads[key]
     for (const key of Object.keys(mediaUrls)) delete mediaUrls[key]
+    for (const key of Object.keys(mediaResigning)) delete mediaResigning[key]
+    for (const key of Object.keys(mediaUnavailable)) delete mediaUnavailable[key]
     for (const key of Object.keys(quoted)) delete quoted[key]
     quoting = new Set()
     replyingTo.value = null
@@ -1342,6 +1415,7 @@ export const useChatStore = defineStore('chat', () => {
     react,
     sentAt,
     retry,
+    mediaFailed,
     gifs,
     gifsConfigured,
     loadOwnPhone,

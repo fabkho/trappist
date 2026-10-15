@@ -537,10 +537,25 @@ watch(reactingKey, (key) => {
 })
 onBeforeUnmount(() => window.removeEventListener('keydown', onReactionKey))
 
-const viewing = ref<ChatItem | null>(null)
+/**
+ * The picture the full-screen viewer shows. Only its key is held: `store.items` rebuilds its objects on every
+ * change (a new message, a re-signed URL), so the viewer has to look the item up again to follow — holding the
+ * object would keep the URL it was opened with.
+ */
+const viewingKey = ref<string | null>(null)
+const viewing = computed(() => store.items.find((i) => i.key === viewingKey.value) ?? null)
 const viewingLabel = computed(() =>
   viewing.value?.media?.kind === 'gif' ? chat.media.gif(viewing.value.mine) : chat.media.photo(!!viewing.value?.mine),
 )
+
+/**
+ * A picture did not load, in the thread or full screen: the signed URL has run out (fifteen minutes; the
+ * audit of 2026-10-14 counted 14 chat photos whose URL had expired) and is signed anew. The URL the
+ * thread draws changes with it, so the bubble and the open viewer both take the picture from there.
+ */
+function mediaFailed(path: string | null | undefined) {
+  if (path) store.mediaFailed(path)
+}
 
 const profileLabel = computed(() =>
   store.info ? chat.openProfile(store.info.isHost ? `${store.info.name}, ${memberCopy.host}` : store.info.name) : '',
@@ -666,12 +681,13 @@ const profileLabel = computed(() =>
               :reacting="reactingKey === row.key"
               :placement="placement"
               @retry="store.retry"
-              @open="viewing = $event"
+              @open="viewingKey = $event.key"
               @react-open="openReactions"
               @react-close="closeReactions"
               @react="react"
               @reply="startReply"
               @quote-tap="openQuote"
+              @media-failed="mediaFailed"
             />
           </li>
         </template>
@@ -763,7 +779,12 @@ const profileLabel = computed(() =>
 
     <ChatPhoneSheet v-model:open="phoneOpen" />
     <ChatGifPicker v-model:open="gifOpen" @pick="sendGif" />
-    <ChatMediaViewer :url="viewing?.media?.url ?? null" :label="viewingLabel" @close="viewing = null" />
+    <ChatMediaViewer
+      :url="viewing?.media?.url ?? null"
+      :label="viewingLabel"
+      @close="viewingKey = null"
+      @failed="mediaFailed(viewing?.media?.path)"
+    />
     <MemberSheetHost />
   </div>
 </template>

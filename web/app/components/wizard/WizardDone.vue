@@ -16,7 +16,7 @@ const emit = defineEmits<{ toMap: [] }>()
 const profileStore = useProfileStore()
 const me = computed(() => profileStore.profile)
 
-const volumes = computed(() => (me.value?.weekends ?? []).map((w) => w.volume))
+const weekends = computed(() => me.value?.weekends ?? [])
 const genres = computed(() => genreNames(me.value?.genres ?? [], me.value?.genreOther))
 const age = computed(() => (me.value?.birthDate ? ageFrom(me.value.birthDate) : null))
 </script>
@@ -46,7 +46,7 @@ const age = computed(() => (me.value?.birthDate ? ageFrom(me.value.birthDate) : 
             testid="wizardDone"
           />
           <ProfileBody
-            :volumes="volumes"
+            :weekends="weekends"
             :host="me.isHost"
             :genres="genres"
             :hate="me.hateBooks"

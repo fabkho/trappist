@@ -39,7 +39,7 @@ const saving = computed(() => (p.value?.isComplete && wizard.offline ? wizardCop
 /** What a complete profile still lacks of photo, genres, Lieblingsbücher and words: the card „Profil vervollständigen“. */
 const gaps = computed(() => profileGaps(p.value))
 
-const volumes = computed(() => (p.value?.weekends ?? []).map((w) => w.volume))
+const weekends = computed(() => p.value?.weekends ?? [])
 
 /** The mono line under her name: her age, her birthday (day and month, like the others see it), her town. */
 const age = computed(() => (p.value?.birthDate ? ageFrom(p.value.birthDate) : null))
@@ -170,7 +170,7 @@ const papier = computed({
         </section>
 
         <ProfileBody
-          :volumes="volumes"
+          :weekends="weekends"
           :host="p.isHost"
           :genres="genres"
           :hate="p.hateBooks"

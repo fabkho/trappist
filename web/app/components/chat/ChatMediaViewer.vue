@@ -4,9 +4,11 @@ import { chat } from '~/copy/chat'
 // A picture of the chat, full screen (a tap on it in the thread): the image as
 // large as the screen allows on a dark ground, "Schließen" in the corner, Esc
 // and a tap beside the image close it too. Shown from the same short-lived URL
-// the thread has; nothing is downloaded or saved.
+// the thread has (fifteen minutes); nothing is downloaded or saved. One that
+// fails to load is asked for again (`failed`, the thread signs it anew — the
+// audit of 2026-10-14 counted 14 chat photos whose URL had run out).
 const props = defineProps<{ url: string | null; label: string }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; failed: [] }>()
 
 const closer = ref<HTMLButtonElement | null>(null)
 
@@ -36,7 +38,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       data-testid="chat.viewer"
       @click.self="emit('close')"
     >
-      <img :src="url" :alt="label" class="size-full object-contain" data-testid="chat.viewerImage" />
+      <img :src="url" :alt="label" class="size-full object-contain" data-testid="chat.viewerImage" @error="emit('failed')" />
       <button
         ref="closer"
         type="button"

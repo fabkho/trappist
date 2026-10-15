@@ -134,14 +134,14 @@ type InboxRow = {
  * store or call `inbox()` again.
  */
 export function createInbox(client: SupabaseClient) {
-  const url = (path: string | null, version: string) =>
-    path ? avatarPublicUrl(client, path, version) : null
+  const url = (path: string | null) =>
+    path ? avatarPublicUrl(client, path) : null
 
   const request = (r: RequestRow): InboxRequest => ({
     connectionId: r.connection_id,
     memberId: r.member_id,
     name: r.name,
-    avatarUrl: url(r.avatar_path, r.updated_at),
+    avatarUrl: url(r.avatar_path),
     city: r.city,
     isHost: r.is_host,
     requestedAt: r.requested_at,
@@ -158,7 +158,7 @@ export function createInbox(client: SupabaseClient) {
           memberId: c.member_id,
           name: c.departed ? DELETED_MEMBER_NAME : (c.name ?? ''),
           isHost: c.is_host,
-          avatarUrl: c.updated_at ? url(c.avatar_path, c.updated_at) : null,
+          avatarUrl: c.avatar_path ? url(c.avatar_path) : null,
           departed: c.departed,
           lastMessage:
             c.last_kind && c.last_at

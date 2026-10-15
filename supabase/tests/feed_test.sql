@@ -8,7 +8,7 @@
 -- the live event feed.new, the export.
 
 begin;
-select plan(95);
+select plan(97);
 
 create schema if not exists tests;
 
@@ -188,10 +188,14 @@ select tests.act_as(:'clara_id');
 select is(tests.sees(:'p_all'), 1, 'an unban brings them back');
 reset role;
 
--- a hidden admin cannot post, still reads
+-- a hidden admin cannot post, still reads; her reaction is refused by the policy, not by a function
+-- (audit 2026-10-14, issue 8) — 42501 is what the Feed's client turns into a German sentence
 select tests.act_as(:'hilde_id');
 select throws_ok($$ select public.create_post(gen_random_uuid(), 'text', 'all', 'x') $$, '23514', 'feed_author_hidden',
   'an admin who hid her profile cannot post');
+select throws_ok(format($$ insert into public.feed_reactions (post_id, account_id, emoji) values (%L, auth.uid(), '🔥') $$, :'p_all'),
+  '42501', null, 'and cannot react: the policy on feed_reactions refuses it');
+select is((select count(*)::int from public.feed_reactions where post_id = :'p_all'), 0, 'nothing of hers is stored');
 reset role;
 
 -- ----------------------------------------------------------------- the stream
@@ -253,6 +257,7 @@ select public.unblock_member(:'clara_id');
 select tests.act_as(:'clara_id');
 select lives_ok(format($$ delete from public.feed_reactions where post_id = %L and account_id = auth.uid() $$, :'p_all'), 'she takes it back');
 reset role;
+
 select ok(public.reaction_emojis() = array(select unnest(array['❤️', '😂', '😮', '😢', '🔥', '📚'])), 'reaction_emojis() is the chat''s six');
 select ok(
   (select pg_get_constraintdef(oid) from pg_constraint where conname = 'message_reactions_emoji_known')

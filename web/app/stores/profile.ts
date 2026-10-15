@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { byWeekend } from '~/copy/volumes'
 import { createProfile, resumeStep, type OwnProfile, type Weekend, type WizardStep } from '~/data/profile'
 import { failed, type Loaded } from '~/data/result'
 
@@ -73,7 +74,8 @@ export const useProfileStore = defineStore('profile', () => {
     if (result.data && p) {
       const weekend = result.data
       p.weekendIds = [...new Set([...p.weekendIds, weekend.id])]
-      p.weekends = [...p.weekends.filter((w) => w.id !== weekend.id), weekend].sort((a, b) => a.volume - b.volume)
+      // The order her lists read in: Volumes ascending, then the weekends with a title of their own.
+      p.weekends = [...p.weekends.filter((w) => w.id !== weekend.id), weekend].sort(byWeekend)
     }
     return result
   }

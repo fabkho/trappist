@@ -8,7 +8,7 @@
 -- named rows only, never of the table.
 
 begin;
-select plan(34);
+select plan(35);
 
 create schema if not exists tests;
 
@@ -93,7 +93,7 @@ select is(
         'genre_other', 'top_books', 'hate_books', 'bio', 'is_host', 'sub_books', 'top_screens',
         'reading_language', 'drinks', 'drink_other', 'emojis', 'hobbies', 'hobby_other', 'top_screen_covers',
         'job', 'birthday', 'screens', 'reading_formats', 'pets', 'sub_range', 'sub_count',
-        'autobuy_authors'],
+        'autobuy_authors', 'weekends'],
   'member_profile() returns what the sheet draws: no phone, no role, no invite, no consent, no pin, no handles');
 select ok(not has_function_privilege('anon', 'public.map_members()', 'execute'),
   'a visitor cannot call map_members()');
@@ -158,6 +158,9 @@ select is((select row(name, age, city, avatar_path)::text from public.member_pro
 select is((select weekend_volumes from public.member_profile(:'bea_id')),
   array[9001, 9002],
   'her weekends as volumes (numbers, ascending; never the titles), the retired one included');
+select is((select weekends from public.member_profile(:'bea_id')),
+  '[{"id":"cccccccc-0000-4000-8000-000000000002","title":"Volume 9001","volume":9001,"starts_on":"2024-05-01"},{"id":"cccccccc-0000-4000-8000-000000000001","title":"Volume 9002","volume":9002,"starts_on":"2026-05-01"}]'::jsonb,
+  'and as the weekends themselves (how each one reads: its title, or „Volume N“), the retired one included');
 select is((select genres from public.member_profile(:'bea_id')), array['lyrik', 'andere'],
   'her genres in her order');
 select is((select genre_other from public.member_profile(:'bea_id')), 'Briefromane',

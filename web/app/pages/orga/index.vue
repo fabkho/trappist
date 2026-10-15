@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { eyebrowDay, firstName, fmtRange, stamp } from '~/components/orga/format'
 import { orga } from '~/copy/orga'
+import { weekendLabel } from '~/copy/volumes'
 import { MAIL_LOG_ACTIONS } from '~/data/admin'
 import { membersPath, useOrgaStore } from '~/stores/orga'
 
@@ -238,7 +239,7 @@ async function congratulate(memberId: string) {
         >
           <UiAmbient :colors="null" shape="card" />
           <div class="relative flex min-w-0 flex-col gap-xxs">
-            <span class="book-title text-book-title">{{ next.title }}</span>
+            <span class="book-title text-book-title">{{ weekendLabel(next) }}</span>
             <span class="figures text-caption text-ink-muted">{{ fmtRange(next.startsOn, next.endsOn) }} · {{ next.location }}</span>
           </div>
           <div class="relative mt-md flex items-center gap-ms">

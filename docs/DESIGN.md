@@ -299,7 +299,13 @@ face at it, in the same style and with the same profile behind it; overlapping f
 cluster: a 44 `surfaceRaised` disc with the hairline edge and `shadow-raised`, the count in mono
 figures in `ink`, and the `accent` ring inside it when her own face is one of its members. The map runs edge to edge, up under the status bar.
 **Filter chips float at the top, over the map, no band**, in one row that scrolls sideways under
-the safe area. Place names never lie under a face or under the chips: they are left out there.
+the safe area: a glass pill with a hairline edge in `inkMuted`, the chosen one with the strong fill and
+`ink`. The chips of the weekends she was at herself sit first (the order is hers, unchanged) and carry a
+mark of their own: `accentSoft` under `accentInk` and a small `accentInk` dot, so hers never reads as the
+chosen one. A chip that is hers *and* chosen takes the chosen state of every other chip (the strong fill,
+`ink`) and keeps only the dot: on the row the fill means chosen, the dot means hers. The host is at every
+weekend, so none of her chips is marked. Place names never lie under a
+face or under the chips: they are left out there.
 
 ## 9. Language and tone (UI copy)
 
@@ -308,7 +314,7 @@ the safe area. Place names never lie under a face or under the chips: they are l
 - Warm, short, no exclamation marks, no emoji in system copy. Sentences, not fragments, for empty
   states and errors.
 - Verbs on buttons: "Verbinden", "Annehmen", "Ablehnen", "Nachricht", "Nummer teilen", "Speichern".
-- Never "User"; say "Mitglied". Never "Match". Weekends are "Volumes" to members (a number, "Volume 3": never the title) and "Wochenenden" on the Orga's screens, which show "Vol. 3" before each title (docs/parity.md, "Volumes"). The organizer is
+- Never "User"; say "Mitglied". Never "Match". A weekend is a numbered Volume ("Volume 3") or has a title of its own ("Weekend London", owner 2026-10-14); the plural is "Wochenenden" where a titled one may be among them, and every name comes from `weekendLabel()` (`app/copy/volumes.ts` — docs/parity.md, "A weekend is a numbered Volume or has a title of its own"). The Orga's screens say "Wochenenden" and show how each one reads. The organizer is
   referred to by name (configurable), not "Admin". The tab is "Friends" (English on purpose).
 - Errors say what happened and what to do: "Keine Verbindung. Wir versuchen es gleich noch einmal."
 
