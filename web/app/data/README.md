@@ -242,10 +242,10 @@ the no is never seen. The raw table hides it too: the two members may select onl
 she withdrew is gone for her like a deleted one.
 
 Rules, all the database's: both complete and visible to each other, not herself, one row per pair;
-only the addressee answers, only while pending; only the requester withdraws; **20 requests per
-24 hours** per member (`CONNECTION_REQUESTS_PER_DAY`), counted as sent — withdrawing does not give
-one back. An admin and the host have no limit (the Orga and the host greet a whole weekend at
-once): `connection_rate_limited` never reaches them, so no hint or countdown is needed. After a
+only the addressee answers, only while pending; only the requester withdraws; **no limit on requests
+per day** (the 20-per-24-hours brake for members, and the Orga's and the host's exemption with it,
+was dropped on 2026-10-15, r10-no-request-cap), so no hint and no countdown:
+`connection_rate_limited` is gone. After a
 refusal about the pair (already asked, asked by her, connected) call `state()` again; the button
 was out of date.
 
@@ -260,7 +260,6 @@ was out of date.
 | `connection_already_requested` | Deine Anfrage ist schon unterwegs. |
 | `connection_already_connected` | Ihr seid schon verbunden. |
 | `connection_incoming_pending` | Sie hat dich schon angefragt. Du kannst ihre Anfrage annehmen. |
-| `connection_rate_limited` | Du hast in den letzten 24 Stunden schon 20 Anfragen geschickt. Bitte versuch es später noch einmal. |
 | `connection_not_found` | Diese Anfrage gibt es nicht mehr. |
 | `connection_not_pending` | Diese Anfrage ist schon beantwortet. |
 | `connection_answer_required` | Bitte nimm die Anfrage an oder lehne sie ab. |

@@ -330,7 +330,8 @@ profile_handles profile_id, instagram (normalised handle), tiktok (2–24 a–z 
                 member_handles(id) (herself, or connected and visible both ways), admin_member()
 connections     id, requester_id, addressee_id, status ('pending'|'accepted'|'declined'),
                 created_at, responded_at, withdrawn_at   -- unique(unordered pair)
-connection_request_log requester_id, requested_at   -- the 20/24 h limit (members only); database only
+connection_request_log requester_id, requested_at   -- a historic log of connect requests, written for
+                -- the 20/24 h limit until 2026-10-15 (r10-no-request-cap); database only, nothing writes or reads it
 conversations   id, connection_id (unique; accepted only; null once a member deleted her account),
                 member_a, member_b (the two, smaller id first; null once deleted), created_at, last_message_at,
                 kind ('connection'|'host': opened by the host without a connection)
@@ -372,8 +373,8 @@ Row-Level Security (all tables):
 - `connections` are written only through `request_connection(addressee)`, `respond_connection(id,
   accept)` and `withdraw_connection(id)`, and read through `connection_state(other)` → `none |
   requested | incoming | connected` (+ the id to act on). Requests need both members complete and
-  visible to each other, one row per pair, at most **20 per member per 24 h** (counted as sent;
-  an admin and the host have no limit — no spam brake to bind the two who greet a whole weekend).
+  visible to each other, one row per pair, no daily limit (the 20-per-24-h brake for members, and
+  with it the Orga's and the host's exemption, was dropped on 2026-10-15, r10-no-request-cap).
   Only the addressee answers, only the requester withdraws, both only while pending. **A decline is
   never revealed:** the member who asked keeps seeing `requested` (asking again is refused as
   "already asked"; withdrawing it hides it from her, and asking again after that reaches nobody);
@@ -669,7 +670,8 @@ The web data layer over this model, and the wizard's resume rule, are described 
 - Offline in the profile wizard: answers are kept on the device (localStorage, per member) and sent in
   the background, in order, until the database confirms them; "Weiter" never waits on the network,
   only finishing the profile does.
-- Security: RLS on everything, signed image uploads, rate limit connect requests (e.g. 20/day).
+- Security: RLS on everything, signed image uploads. (Connect requests had a rate limit of 20 a day
+  for members until 2026-10-15; the owner dropped it, r10-no-request-cap.)
 - Performance: map loads ≤50 markers instantly; avatars cached by the service worker; first load small (latin fonts only).
 - Offline: the installed app opens offline (precached shell); read-only cache of inbox/profile; graceful errors.
 - Accessibility: text scales with the browser/OS font size (type in `rem`), contrast, marker labels, keyboard and screen-reader support via Reka UI.

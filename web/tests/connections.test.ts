@@ -1,13 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createConnections, translateConnectionError } from '@/data/connections'
 import { completeMember, signUpMember, type Member } from './support/member'
-import { sql } from './support/stack'
 
 /**
  * Connect requests through the data layer the profile sheet uses (#14): every
  * call resolves to the state the button shows next, or a German sentence. The
  * paths are covered in full by supabase/tests/connections_test.sql; here they
- * are walked once from the client, decline and rate limit included.
+ * are walked once from the client, decline included.
  */
 
 const sentence = (key: string) => translateConnectionError(key)
@@ -107,46 +106,5 @@ describe('connecting', () => {
       data: null,
       error: sentence('connection_not_found'),
     })
-  })
-
-  it('stops at twenty requests a day, with a sentence that says so', async () => {
-    // Twenty sent today, written where the database counts them: asking twenty
-    // real members first is the pgTAP suite's job.
-    await sql(
-      `insert into public.connection_request_log (requester_id)
-       select $1 from generate_series(1, 20)`,
-      [berit.id],
-    )
-    const refused = await createConnections(berit.client).request(carla.id)
-    expect(refused).toEqual({ data: null, error: sentence('connection_rate_limited') })
-    expect(refused.error).toContain('20 Anfragen')
-    expect((await createConnections(berit.client).state(carla.id)).data?.state).toBe('none')
-  })
-
-  it('lets an admin past twenty a day: the sentence never comes for her', async () => {
-    // The limit is the members' spam brake; the Orga and the host have none
-    // (pgTAP walks both). Here once from the client: an admin who brings a full
-    // day along — she was a member this morning — still gets through, and is
-    // not written down either.
-    const orga = await signUpMember('Ada Admin')
-    await completeMember(orga)
-    await sql(`update public.accounts set role = 'admin' where id = $1`, [orga.id])
-    try {
-      await sql(
-        `insert into public.connection_request_log (requester_id)
-         select $1 from generate_series(1, 25)`,
-        [orga.id],
-      )
-      const asked = await createConnections(orga.client).request(dora.id)
-      expect(asked.error).toBeNull()
-      expect(asked.data?.state).toBe('requested')
-      const [logged] = await sql<{ count: string }>(
-        `select count(*) from public.connection_request_log where requester_id = $1`,
-        [orga.id],
-      )
-      expect(Number(logged!.count)).toBe(25)
-    } finally {
-      await sql(`update public.accounts set role = 'member' where id = $1`, [orga.id])
-    }
   })
 })

@@ -5,12 +5,12 @@
 -- withdraw_connection() and connection_state(), as real members: asking,
 -- asking twice, asking herself, asking or being an unfinished member,
 -- accepting, declining, the decline never shown to the member who asked, taking
--- a request back, asking again, the limit of twenty a day (and none of it for
--- an admin or the host), and that nobody but the two members of a pair can see
+-- a request back, asking again, twenty-one in a day without a limit, and that nobody but
+-- the two members of a pair can see
 -- their row — and nobody can write one directly. Counts are of named rows only.
 
 begin;
-select plan(69);
+select plan(59);
 
 create schema if not exists tests;
 
@@ -70,7 +70,7 @@ select tests.member('Eva')  as eva_id \gset
 select tests.member('Inge', false) as inge_id \gset
 select tests.member('Rita') as rita_id \gset
 
--- Twenty-one members for Rita to ask, one more than a day allows.
+-- Twenty-one members for Rita to ask in one day (r10-no-request-cap).
 create table tests.crowd (n integer primary key, id uuid not null);
 insert into tests.crowd (n, id) select n, tests.member('Crowd' || n) from generate_series(1, 21) as n;
 grant usage on schema tests to authenticated;
@@ -264,87 +264,24 @@ select tests.act_as(:'eva_id');
 select is((select row(state, connection_id)::text from public.connection_state(:'ana_id')),
   row('incoming', :'ae2_id'::uuid)::text, 'and Eva is asked');
 
--- ---------------------------------------------------------- twenty a day
+-- --------------------------------------------------------- no limit a day
 
+-- Owner 2026-10-15 (r10-no-request-cap): the twenty-a-day brake is gone, for
+-- everybody. There is no day to count any more, and nothing counts it: Rita asks
+-- the whole crowd in one day and one member more, and what used to be the limit's
+-- bookkeeping — the request log — stays empty.
 reset role;
+select tests.member('Zoe Zuletzt') as zoe_id \gset
 select tests.act_as(:'rita_id');
 
-select is((select count(public.request_connection(id))::int from tests.crowd where n <= 20), 20,
-  'Rita asks twenty members in a day');
-select throws_ok(format('select public.request_connection(%L)', (select id from tests.crowd where n = 21)),
-  'connection_rate_limited', 'the twenty-first is refused');
-select lives_ok(format('select public.withdraw_connection(%L)',
-    (select connection_id from public.connection_state((select id from tests.crowd where n = 1)))),
-  'withdrawing one of them');
-select throws_ok(format('select public.request_connection(%L)', (select id from tests.crowd where n = 21)),
-  'connection_rate_limited', 'does not buy another: what counts is what was sent');
-
-reset role;
-update public.connection_request_log set requested_at = now() - interval '25 hours' where requester_id = :'rita_id';
-select tests.act_as(:'rita_id');
-select isnt(public.request_connection((select id from tests.crowd where n = 21)), null,
-  'once the day has passed, she may ask again');
-
--- ---------------------------------------- the Orga and the host are exempt
-
--- The daily limit is the members' spam brake. The Orga and the host, who greet
--- a whole weekend of new members at once, have none (r10-request-limit): both
--- ask twenty-one in one day here. A member with twenty behind her still is
--- refused, and nothing an exempt requester sends reaches the log.
-reset role;
--- Server-side, as the README makes her: the guards refuse a role or host change
--- made with a token, and this transaction still carries one from act_as above.
-select set_config('request.jwt.claims', '', true);
-select tests.member('Greta') as greta_id \gset
-select tests.member('Hanna') as hanna_id \gset
-select tests.member('Mara')  as mara_id  \gset
-select tests.member('Olga')  as olga_id  \gset
--- The seed's host steps aside (one host at most), and the host is always an
--- admin too (accounts_host_is_admin), so her exemption is the is_host half.
-update public.accounts set is_host = false where is_host;
-update public.accounts set role = 'admin' where id = :'greta_id';
-update public.accounts set role = 'admin', is_host = true where id = :'hanna_id';
-
-select tests.act_as(:'greta_id');
-
 select is((select count(public.request_connection(id))::int from tests.crowd), 21,
-  'the Orga asks twenty-one members in one day');
+  'Rita asks twenty-one members in one day');
+select isnt(public.request_connection(:'zoe_id'), null,
+  'and a twenty-second one right after: no member is held back by a day');
 
 reset role;
-select is((select count(*)::int from public.connection_request_log where requester_id = :'greta_id'), 0,
-  'and none of them is written to the log: for her there is no day to count');
-select tests.act_as((select id from tests.crowd where n = 21));
-select is((select state from public.connection_state(:'greta_id')), 'incoming',
-  'her twenty-first request is a real one, waiting for an answer');
-
-reset role;
-select tests.act_as(:'hanna_id');
-
-select is((select count(public.request_connection(id))::int from tests.crowd), 21,
-  'the host asks twenty-one members in one day');
-
-reset role;
-select is((select count(*)::int from public.connection_request_log where requester_id = :'hanna_id'), 0,
-  'the host is not in the log either');
-
--- Rows she brought along — she was a member until this morning — do not hold her back.
-reset role;
-insert into public.connection_request_log (requester_id)
-  select :'hanna_id' from generate_series(1, 25);
-select tests.act_as(:'hanna_id');
-select isnt(public.request_connection(:'olga_id'), null,
-  'the host with twenty-five rows behind her is not held back by them');
-
--- A member, otherwise the same: the limit stands.
-reset role;
-insert into public.connection_request_log (requester_id)
-  select :'mara_id' from generate_series(1, 20);
-select tests.act_as(:'mara_id');
-select throws_ok(format('select public.request_connection(%L)', :'olga_id'),
-  'connection_rate_limited', 'a member with twenty sent today is still refused the twenty-first');
-reset role;
-select is((select count(*)::int from public.connection_request_log where requester_id = :'mara_id'), 20,
-  'and a refusal writes nothing to the log');
+select is((select count(*)::int from public.connection_request_log where requester_id = :'rita_id'), 0,
+  'and nothing is written to the log any more');
 
 reset role;
 select * from finish();

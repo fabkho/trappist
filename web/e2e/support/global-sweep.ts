@@ -1,12 +1,6 @@
-import { assertStackRunning, sql } from '../../tests/support/stack'
+import { assertStackRunning } from '../../tests/support/stack'
 import { setup, teardown } from '../../tests/support/global-setup'
 import { acquireRunLock } from './run-lock'
-
-/**
- * The seed's ready-made member: the one the map flow signs in, and the
- * account whose connect requests the counter below is about.
- */
-const DEV_EMAIL = 'dev@trappist.local'
 
 /**
  * The flows create complete members, invite codes and weekends on the shared local stack, under the
@@ -27,7 +21,6 @@ export default async function globalSetup() {
   const lock = await acquireRunLock()
   try {
     await setup()
-    await clearDevRequestLog()
   } catch (error) {
     await lock.release()
     throw error
@@ -40,20 +33,4 @@ export default async function globalSetup() {
       await lock.release()
     }
   }
-}
-
-/**
- * The connect requests the dev account has made. `connection_request` refuses
- * after 20 in 24 h, the log is database-only (no grant reaches it), and every
- * run that signs her in and asks for a connection spends some of it, so a run
- * would inherit the counter of the runs before it and fail on a limit no test
- * of its own touched. Inside the lock, so no other run's request lands in this
- * delete.
- */
-async function clearDevRequestLog() {
-  await sql(
-    `delete from public.connection_request_log
-      where requester_id = (select id from auth.users where email = $1)`,
-    [DEV_EMAIL],
-  )
 }

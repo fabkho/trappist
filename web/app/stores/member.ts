@@ -19,7 +19,7 @@ const ERROR_MS = 8000
  *
  * The actions are optimistic where that is safe: the state flips the moment
  * she taps, and goes back with the database's German sentence when it refuses
- * (the rate limit, a request that was answered in the meantime). After a
+ * (a request that was answered in the meantime). After a
  * refusal about the pair the state is read again, because the button was out
  * of date. Everything the screens call is here; the components only render.
  */
