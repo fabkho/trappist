@@ -11,6 +11,9 @@ import { postTime } from './time'
 // the accent wash) and a heart that opens the reaction capsule. The „⋯“ is the menu. Libellus has no post card: this
 // one is built from its parts (the raised card of Home's reading card, UiIcon, the serif).
 //
+// A book post (r10-feed-book) shows its book (`FeedBookReading`, `FeedBookQuote`, or a call, `FeedBookCall`) with her words as the
+// body; the viewer's own shelf adds a quiet hint (`FeedBookShelf`).
+//
 // A photo post (wave F3) shows its photos under the caption (`FeedImages`: the grid for one to four, a tap shows one
 // whole in the viewer); its caption is optional, so a card may have no text at all.
 //
@@ -117,6 +120,11 @@ watch(preview, () => void nextTick(measure))
       {{ copy.card.hidden }}
     </p>
 
+    <!-- A book post (r10-feed-book): the book, its status and what that adds come first; her words follow as the body, except
+         for a call „Wer liest mit?“, which opens with her words and ends on the book and the answer row. -->
+    <FeedBookQuote v-if="post.book?.status === 'quote'" :post="post" />
+    <FeedBookReading v-else-if="post.book && post.book.status !== 'buddy'" :post="post" />
+
     <!-- A poll (wave F4): the question and its answers take the body's place; its result is the database's to show. -->
     <FeedPoll
       v-if="post.poll"
@@ -128,10 +136,10 @@ watch(preview, () => void nextTick(measure))
       @voters="emit('voters')"
       @open="emit('open')"
     />
-    <p v-else-if="whole && post.body" class="mt-sm font-serif text-callout break-words whitespace-pre-line text-ink" data-testid="feed.body">
+    <p v-else-if="whole && post.body" :class="post.book ? 'mt-md' : 'mt-sm'" class="font-serif text-callout break-words whitespace-pre-line text-ink" data-testid="feed.body">
       {{ post.body }}
     </p>
-    <div v-else-if="post.body" class="relative mt-sm">
+    <div v-else-if="post.body" class="relative" :class="post.book && post.book.status !== 'buddy' ? 'mt-md' : 'mt-sm'">
       <button
         type="button"
         class="block w-full text-left"
@@ -163,6 +171,9 @@ watch(preview, () => void nextTick(measure))
         <span v-if="!open" aria-hidden="true">… </span>{{ open ? copy.card.less : copy.card.more }}
       </button>
     </div>
+
+    <FeedBookCall v-if="post.book?.status === 'buddy'" :post="post" />
+    <FeedBookShelf v-if="post.book" :book="post.book" :mine="post.mine" />
 
     <!-- A photo post: its photos under the caption (wave F3), a tap shows one whole. -->
     <FeedImages v-if="post.images.length > 0" class="mt-sm" :images="post.images" :name="post.authorName" />
