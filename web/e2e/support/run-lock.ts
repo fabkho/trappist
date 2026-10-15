@@ -9,9 +9,8 @@ import { sleep, stack } from '../../tests/support/stack'
  * `TEST_DOMAIN` keeps two runs' *fixtures* apart, never what the seed owns: the
  * map flow signs in the seeded dev account
  * (`dev@trappist.local`), `accounts.is_host` holds exactly one account (Nina,
- * whom the Orga flows sign in), sign-ups share GoTrue's rate limit and
- * the dev account's connect requests share the 20-per-24-h counter. Two runs
- * side by side therefore break each other — all of it seen on 2026-10-08 — so a
+ * whom the Orga flows sign in) and sign-ups share GoTrue's rate limit. Two
+ * runs side by side therefore break each other — all of it seen on 2026-10-08 — so a
  * run holds a Postgres advisory lock for its whole length and the runs behind
  * it wait, instead of tiptoeing around each other with more and more `dependencies`.
  *

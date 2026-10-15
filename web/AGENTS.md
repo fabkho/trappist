@@ -105,8 +105,7 @@ behavior explicit and its layers clean.
   that global setup and waits the same way.
 - `TEST_DOMAIN` only keeps the *fixtures* apart (swept before and after), never the stack's shared
   state: the seeded dev account (`dev@trappist.local`) that the map flow signs in, the one
-  host (Nina, whom the Orga flows sign in), GoTrue's rate limits and the dev account's connect-request counter (cleared
-  under the lock at setup, 20 per 24 h). **A run without `TEST_DOMAIN` uses its checkout's own
+  host (Nina, whom the Orga flows sign in) and GoTrue's rate limits. **A run without `TEST_DOMAIN` uses its checkout's own
   domain** (`c-<six hex>.test`, a short hash of the checkout's path, `tests/support/stack.ts`), so two
   checkouts on the shared stack never sweep each other's members — neither `pnpm e2e` nor `pnpm test`
   (issue #107). `TEST_DOMAIN=mine.test pnpm e2e` names one explicitly; two runs on one domain still
