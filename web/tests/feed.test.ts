@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { createFeed, FEED_PAGE_SIZE, newPostId } from '@/data/feed'
 import { connectMembers } from './support/conversation'
 import { completeMember, signUpMember, type Member } from './support/member'
-import { sql } from './support/stack'
+import { sql, withPin } from './support/stack'
 
 /**
  * The Feed through the data layer the screens use (data/feed.ts, wave F1): who sees a post, the pages, the filter, the
@@ -95,25 +95,33 @@ describe('the Feed', () => {
     expect((await feed(anna).post(made.id)).data!.reactions).toEqual({ '❤️': 1 })
   })
 
-  it('lets only the Orga pin, hide and delete', async () => {
-    const made = (await feed(anna).create(newPostId(), 'all', 'Ankündigung')).data!
-    expect((await feed(anna).pin(made.id)).error).toBe('Das kann nur die Orga.')
-    expect(await feed(olga).pin(made.id)).toEqual({ error: null })
-    expect((await feed(clara).pinned()).data).toMatchObject({ id: made.id, pinned: true })
-    expect((await feed(clara).page('all', null, 50)).data!.some((p) => p.id === made.id)).toBe(false)
+  // The pinned announcement is one row for the whole stack (`feed_posts_one_pin`), so this test and
+  // feed-store.test.ts (which pins too) wait for each other: `pinned()` only answers about this post
+  // while nobody else is pinning. Everything the Orga may do is a member-visible rule of its own
+  // (supabase/tests/feed_test.sql) — keeping it here guards the client path the screens take.
+  it('lets only the Orga pin, hide and delete', () =>
+    withPin(async () => {
+      const made = (await feed(anna).create(newPostId(), 'all', 'Ankündigung')).data!
+      expect((await feed(anna).pin(made.id)).error).toBe('Das kann nur die Orga.')
+      expect(await feed(olga).pin(made.id)).toEqual({ error: null })
+      expect((await feed(clara).pinned()).data).toMatchObject({ id: made.id, pinned: true })
+      expect((await feed(clara).page('all', null, 50)).data!.some((p) => p.id === made.id)).toBe(false)
 
-    const friendsOnly = (await feed(anna).create(newPostId(), 'friends', 'Nicht für alle')).data!
-    expect((await feed(olga).pin(friendsOnly.id)).error).toBe('Angepinnt werden nur Beiträge für „Alle“, die nicht ausgeblendet sind.')
+      const friendsOnly = (await feed(anna).create(newPostId(), 'friends', 'Nicht für alle')).data!
+      expect((await feed(olga).pin(friendsOnly.id)).error).toBe('Angepinnt werden nur Beiträge für „Alle“, die nicht ausgeblendet sind.')
 
-    expect(await feed(olga).hide(made.id)).toEqual({ error: null })
-    expect((await feed(clara).pinned()).data).toBeNull()
-    expect((await feed(clara).post(made.id)).error).not.toBeNull()
-    expect((await feed(anna).post(made.id)).data).toMatchObject({ hidden: true })
-    expect((await feed(anna).edit(made.id, 'neu')).error).toMatch(/ausgeblendet/)
-    expect(await feed(olga).unhide(made.id)).toEqual({ error: null })
-    expect(await feed(olga).adminDelete(made.id)).toEqual({ error: null })
-    expect((await feed(anna).post(made.id)).error).not.toBeNull()
-  })
+      expect(await feed(olga).hide(made.id)).toEqual({ error: null })
+      // `hide` clears the pin; the one pinned row belongs to the whole stack, not to this file, so this
+      // asks about her post and not about a foreign announcement (that none is left at all is
+      // supabase/tests/feed_test.sql's rule).
+      expect((await feed(clara).pinned()).data?.id).not.toBe(made.id)
+      expect((await feed(clara).post(made.id)).error).not.toBeNull()
+      expect((await feed(anna).post(made.id)).data).toMatchObject({ hidden: true })
+      expect((await feed(anna).edit(made.id, 'neu')).error).toMatch(/ausgeblendet/)
+      expect(await feed(olga).unhide(made.id)).toEqual({ error: null })
+      expect(await feed(olga).adminDelete(made.id)).toEqual({ error: null })
+      expect((await feed(anna).post(made.id)).error).not.toBeNull()
+    }))
 
   it('files a report about a post with its text for the Orga, and shares the limit', async () => {
     const made = (await feed(anna).create(newPostId(), 'all', 'Etwas Unfreundliches')).data!
