@@ -270,6 +270,8 @@ the titles below), **Lieblingsgenres** (any number, a ✦ list) and **Nicht mein
 quotation mark). "Mein Profil" adds the head with the avatar and "Bearbeiten", and the
 Einstellungen row below. The sheet adds the grabber, the ⋯ menu and the pinned action area.
 
+**Empfiehlt jedem.** Her one recommended book is a card in the profile body (`ProfileRecommend`): Libellus' review row (cover left, serif title, author, her sentence as a quote in the serif italic) on the `bg-fill` surface with the hairline edge; no new token, no layer component.
+
 **Profil bearbeiten — settings rows.** One page the way Libellus' Profile ends in its Account: the hero
 (her face in a ring, name, Beruf, a mono eyebrow), then groups (Über dich · Lesen · Bücher · Mehr über dich ·
 Externe Links), each an eyebrow over an inset `UiRowGroup` with a footnote where it says who sees what. Every field

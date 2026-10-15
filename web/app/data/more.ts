@@ -121,6 +121,12 @@ export const GOODREADS_LINK_MAX = 200
 export const INSTAGRAM_MAX = 30
 /** Her Beruf (`profiles.job`): free text, at most this long. */
 export const JOB_MAX = 60
+/** The city she would like to live in for a while (`profiles.dream_city`): free text, at most this long. */
+export const DREAM_CITY_MAX = 60
+/** Her sentence on the book she recommends (`recommended_books.note`). */
+export const RECOMMEND_NOTE_MAX = 200
+/** The recommended book's title and author (`recommended_books_title_len`, `_author_len`). */
+export const RECOMMEND_TITLE_MAX = 200
 
 // ----------------------------------------------------------------- the shapes
 
@@ -136,6 +142,19 @@ export type Screen = { title: string; kind: ScreenKind | null; tmdbId: number | 
 
 /** A SuB-Leiche; `cover` is the public URL of our stored copy of its cover (null: none, draw the cloth). */
 export type MoreBook = { title: string; author: string | null; cover?: string | null }
+
+/**
+ * The one book she would recommend to everyone (`recommended_books`): the cover is the public URL of our stored copy
+ * (null: draw the cloth), `note` her sentence on why.
+ */
+export type RecommendedBook = {
+  title: string
+  author: string | null
+  cover: string | null
+  isbn: string | null
+  blurb: string | null
+  note: string | null
+}
 
 /** The public part: everyone who may see her profile sees it (the profile gate). */
 export type MoreAboutMe = {
@@ -159,6 +178,10 @@ export type MoreAboutMe = {
   subCount: number | null
   /** Her Auto-Buy-Autor:innen in her order; empty when not given. */
   autobuyAuthors: AutobuyAuthor[]
+  /** The city she would like to live in for a while (`profiles.dream_city`), plain text; null when not given. */
+  dreamCity: string | null
+  /** The book she would recommend to everyone; null when not given. */
+  recommend: RecommendedBook | null
 }
 
 /**
@@ -199,6 +222,8 @@ export const NO_MORE: MoreAboutMe = {
   subRange: null,
   subCount: null,
   autobuyAuthors: [],
+  dreamCity: null,
+  recommend: null,
 }
 
 export const NO_HANDLES: Handles = { instagram: null, goodreads: null, reado: null, tiktok: null, fable: null, bookie: null }
@@ -216,7 +241,9 @@ export function hasMore(m: MoreAboutMe | null | undefined): boolean {
     m.readingFormats.length > 0 ||
     m.pets.length > 0 ||
     m.subRange !== null ||
-    m.autobuyAuthors.length > 0
+    m.autobuyAuthors.length > 0 ||
+    m.dreamCity !== null ||
+    m.recommend !== null
   )
 }
 
@@ -242,6 +269,16 @@ export function moreFromRow(
     /** Her Auto-Buy-Autor:innen in order (member_profile, admin_member, the profile's embedded rows). */
     autobuy_authors?: Array<{ name: string; ol_key?: string | null; top_work?: string | null }> | null
     sub_books?: Array<{ title: string; author?: string | null; cover?: string | null }> | null
+    dream_city?: string | null
+    /** The recommended book (member_profile, the profile's embedded row); `cover` is a path in the bucket `covers`. */
+    recommended_book?: {
+      title: string
+      author?: string | null
+      cover?: string | null
+      isbn?: string | null
+      blurb?: string | null
+      note?: string | null
+    } | null
   },
   /** Turns a stored path into the URL the app shows (`coverPublicUrl`); without it covers read as null. */
   coverUrl: (path: string) => string = () => '',
@@ -268,6 +305,17 @@ export function moreFromRow(
     subRange: (SUB_RANGES as readonly string[]).includes(row.sub_range ?? '') ? (row.sub_range as SubRange) : null,
     subCount: row.sub_count ?? null,
     autobuyAuthors: (row.autobuy_authors ?? []).map((a) => ({ name: a.name, olKey: a.ol_key ?? null, topWork: a.top_work ?? null })),
+    dreamCity: row.dream_city?.trim() || null,
+    recommend: row.recommended_book?.title
+      ? {
+          title: row.recommended_book.title,
+          author: row.recommended_book.author ?? null,
+          cover: url(row.recommended_book.cover),
+          isbn: row.recommended_book.isbn ?? null,
+          blurb: row.recommended_book.blurb ?? null,
+          note: row.recommended_book.note ?? null,
+        }
+      : null,
   }
 }
 

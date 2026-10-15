@@ -86,6 +86,8 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
 | 1 | Name | text, 2–40 chars | yes |
 | 2 | Date of birth | full date; 18–99 years old on the day it is written. Members see her exact age and her birthday's day and month, never the year; the Orga sees the whole date | yes |
 | 2a | Beruf | optional text ≤60 chars, shown under her name | no |
+| 2b | Würde gern mal leben in | optional text ≤60 chars: a city she would like to live in for a while (test round 10). Plain text, no coordinates, not on the map and not in matching; one more labelled row in the facts of her profile. Edited in Profil bearbeiten (Über dich) and in the wizard's last step | no |
+| 2c | Buchempfehlung („Empfiehlt jedem“) | optional: one book picked in the book search (cover, title, author, ISBN, Klappentext) and a sentence why, ≤200 chars (test round 10). Shown as a card on her profile; a tap on another member's card opens the book sheet. Not a matching input. Edited in Profil bearbeiten (Bücher) | no |
 | 3 | Weekends | read-only: from her invite code(s) and the Orga; she never picks or removes one. Another weekend's code is redeemed in Profil bearbeiten ("Einladungscode einlösen") | no (someone who joined with an Orga code has none until a code or the Orga adds one); the host is at every weekend |
 | 4 | Location | city search → pick one result; stored as city name + lat/lng. Optional **second place** (Zweitwohnsitz, "zweite Heimat") in the same shape, removable at any time (test round 10) | yes (the first one); the second place is optional |
 | 5 | Favorite genres | multi-select from the Orga's list (4.6, Profil-Auswahl), any number from none to all (+ "other" with free text) | no |

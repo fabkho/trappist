@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { avatarFacePath, avatarFaceUrl, avatarPathOfUrl, faceIsThere, resizeToFace } from './avatarFace'
 import { failed, loaded, type Loaded } from './result'
-import { moreFromRow, type Handles, type MoreAboutMe, type Screen, type ScreenKind } from './more'
+import { moreFromRow, type Handles, type MoreAboutMe, type RecommendedBook, type Screen, type ScreenKind } from './more'
 
 // ------------------------------------------------------------------ the wizard
 
@@ -124,6 +124,8 @@ export type MoreFields = Pick<
   'readingLanguage' | 'drinks' | 'drinkOther' | 'emojis' | 'hobbies' | 'hobbyOther' | 'readingFormats' | 'pets' | 'subRange' | 'subCount'
 > & {
   screens: ScreenInput[]
+  /** The city she would like to live in (`profiles.dream_city`); left out (a write from before the field) it stays as it is. */
+  dreamCity?: string | null
 }
 
 /**
@@ -146,9 +148,22 @@ export type AutobuyAuthorInput = { name: string; olKey?: string | null; topWork?
  * The step "Mehr über dich" as one write (`saveMore`). `autobuyAuthors` is the whole list; left out (a write still
  * waiting in the queue from before the field) it leaves the stored list as it is.
  */
-export type MoreInput = MoreFields & HandlesInput & { subBooks: BookInput[]; autobuyAuthors?: AutobuyAuthorInput[] }
+export type MoreInput = MoreFields &
+  HandlesInput & {
+    subBooks: BookInput[]
+    autobuyAuthors?: AutobuyAuthorInput[]
+    /** The recommended book: null removes it, left out (a write from before the field) it stays as it is. */
+    recommend?: RecommendInput | null
+  }
+
+/**
+ * The book she would recommend as it is written (`set_recommended_book`): the book as `BookInput` has it (a picked
+ * suggestion's cover is kept by our server first) and her sentence why.
+ */
+export type RecommendInput = BookInput & { note?: string | null }
 
 const moreColumns = (more: Omit<MoreFields, 'screens'>) => ({
+  ...(more.dreamCity === undefined ? {} : { dream_city: more.dreamCity?.trim() || null }),
   reading_language: more.readingLanguage,
   drinks: more.drinks,
   drink_other: more.drinks.includes('andere') ? more.drinkOther : null,
@@ -257,6 +272,8 @@ export type ProfileField =
   | 'subRange'
   | 'subCount'
   | 'autobuyAuthors'
+  | 'dreamCity'
+  | 'recommend'
   | 'instagram'
   | 'goodreads'
   | 'reado'
@@ -275,7 +292,7 @@ export type Saved = { error: string | null; field: ProfileField | null }
 export type SavedBooks = Saved & { books: Book[] | null }
 
 /** "Mehr über dich" saved: its SuB-Leichen and the posters of its titles as now stored (null as for `SavedBooks`). */
-export type SavedMore = Saved & { subBooks: Book[] | null; screens: Screen[] | null }
+export type SavedMore = Saved & { subBooks: Book[] | null; screens: Screen[] | null; recommend?: RecommendedBook | null }
 
 export type Completion =
   | { completedAt: string; error: null; missing: [] }
@@ -432,6 +449,14 @@ const SOMETHING_WRONG = 'Da ist etwas schiefgegangen. Bitte versuch es noch einm
  * field it belongs to. Order matters only where one key contains another.
  */
 const RULES: Array<{ match: string; field: ProfileField | null; sentence: string }> = [
+  // Before the lists' own rules: `books_title_len` is a part of `recommended_books_title_len`.
+  { match: 'profiles_dream_city_len', field: 'dreamCity', sentence: 'Die Stadt darf höchstens 60 Zeichen lang sein.' },
+  { match: 'dream_city_too_long', field: 'dreamCity', sentence: 'Die Stadt darf höchstens 60 Zeichen lang sein.' },
+  { match: 'recommended_books_title_len', field: 'recommend', sentence: 'Der Titel muss zwischen 1 und 200 Zeichen lang sein.' },
+  { match: 'recommended_books_author_len', field: 'recommend', sentence: 'Der Autor darf höchstens 200 Zeichen lang sein.' },
+  { match: 'recommended_books_note_len', field: 'recommend', sentence: 'Dein Satz darf höchstens 200 Zeichen lang sein.' },
+  { match: 'recommended_books_', field: 'recommend', sentence: 'Das Buch konnte nicht gespeichert werden.' },
+  { match: 'recommend_item_invalid', field: 'recommend', sentence: 'Das Buch ist nicht lesbar.' },
   {
     match: 'birth_date_out_of_range',
     field: 'birthDate',
@@ -704,6 +729,9 @@ type ProfileRow = {
   sub_count: number | null
   /** Her Auto-Buy-Autor:innen, as the embedded rows come (the reader orders them by `position`). */
   autobuy_authors: Array<{ position: number; name: string; ol_key: string | null; top_work: string | null }>
+  dream_city: string | null
+  /** The recommended book: one row (or none) — PostgREST embeds a one-to-one as an object. */
+  recommended_books: { title: string; author: string | null; cover: string | null; isbn: string | null; blurb: string | null; note: string | null } | null
   profile_weekends: Array<{ weekend_id: string; weekends: WeekendRow | null }>
 }
 
@@ -735,10 +763,11 @@ const byWeekend = (a: Weekend, b: Weekend) =>
 // to members and comes back as null.
 const PROFILE_COLUMNS =
   'id, name, city, lat, lng, city2, lat2, lng2, genres, genre_other, bio, job, avatar_path, wizard_step, ' +
-  'reading_language, drinks, drink_other, emojis, hobbies, hobby_other, reading_formats, pets, sub_range, sub_count, ' +
+  'reading_language, drinks, drink_other, emojis, hobbies, hobby_other, reading_formats, pets, sub_range, sub_count, dream_city, ' +
   'completed_at, updated_at, books(kind, position, title, author, cover), ' +
   'screens(position, title, kind, tmdb_id, year, poster), ' +
   'autobuy_authors(position, name, ol_key, top_work), ' +
+  'recommended_books(title, author, cover, isbn, blurb, note), ' +
   'profile_weekends(weekend_id, weekends(id, title, volume, starts_on, ends_on, location))'
 
 const saved = (): Saved => ({ error: null, field: null })
@@ -898,6 +927,45 @@ export function createProfile(client: SupabaseClient) {
     return saved()
   }
 
+  /**
+   * Replaces the book she recommends (`set_recommended_book`; null removes it): a picked suggestion's cover is kept
+   * by our server first, as for her lists. Resolves to the book as the database now holds it, with its cover's URL
+   * (null when it cannot be read, or there is none; the save itself went through).
+   */
+  async function writeRecommend(
+    item: RecommendInput | null,
+  ): Promise<{ error: string | null; field: ProfileField | null; recommend: RecommendedBook | null }> {
+    const title = item?.title.trim() ?? ''
+    let payload: Record<string, unknown> | null = null
+    if (item && title !== '') {
+      const cover = item.coverSource?.trim() ? await keepCover(item.coverSource.trim()) : null
+      payload = {
+        title,
+        author: item.author?.trim() || null,
+        isbn: item.isbn || null,
+        blurb: item.blurb || null,
+        note: item.note?.trim() || null,
+        ...(cover ? { cover } : {}),
+      }
+    }
+    const { error } = await client.rpc('set_recommended_book', { p_item: payload })
+    if (error) return { ...refused(error.message), recommend: null }
+    return { ...saved(), recommend: payload ? await readRecommend() : null }
+  }
+
+  /** The book she recommends as the database holds it, its cover as a URL; null when there is none or it cannot be read. */
+  async function readRecommend(): Promise<RecommendedBook | null> {
+    const id = await ownId()
+    if (!id) return null
+    const { data, error } = await client
+      .from('recommended_books')
+      .select('title, author, cover, isbn, blurb, note')
+      .eq('profile_id', id)
+      .maybeSingle()
+    if (error || !data) return null
+    return moreFromRow({ recommended_book: data }, (path) => coverPublicUrl(client, path)).recommend
+  }
+
   /** Her Serien & Filme as the database now holds them, each with its poster's URL; null when they cannot be read. */
   async function readScreens(): Promise<Screen[] | null> {
     const id = await ownId()
@@ -1043,6 +1111,7 @@ export function createProfile(client: SupabaseClient) {
             screens: [...data.screens].sort((a, b) => a.position - b.position),
             autobuy_authors: [...data.autobuy_authors].sort((a, b) => a.position - b.position),
             sub_books: books.filter((b) => b.kind === 'sub'),
+            recommended_book: Array.isArray(data.recommended_books) ? (data.recommended_books[0] ?? null) : data.recommended_books,
           },
           coverUrl,
         ),
@@ -1125,6 +1194,11 @@ export function createProfile(client: SupabaseClient) {
       return more.autobuyAuthors ? writeAutobuy(more.autobuyAuthors) : saved()
     },
 
+    /** The book she would recommend to everyone, with her sentence; null removes it. */
+    setRecommended(item: RecommendInput | null) {
+      return writeRecommend(item)
+    },
+
     /**
      * Her six external links (a name or @name or a pasted profile link for every platform but Goodreads, which
      * takes the link to her profile), seen only by members she is connected with. All blank removes them.
@@ -1151,11 +1225,17 @@ export function createProfile(client: SupabaseClient) {
         const authors = await writeAutobuy(input.autobuyAuthors)
         if (authors.error) return { ...authors, subBooks: null, screens: null }
       }
+      let recommend: RecommendedBook | null | undefined
+      if (input.recommend !== undefined) {
+        const written = await writeRecommend(input.recommend)
+        if (written.error) return { error: written.error, field: written.field, subBooks: null, screens: null }
+        recommend = written.recommend
+      }
       const books = await writeBooks('sub', input.subBooks)
       if (books.error) return { ...books, subBooks: null, screens: null }
       const { error } = await handlesCall(input)
       if (error) return { ...refused(error.message), subBooks: null, screens: null }
-      return { ...saved(), subBooks: books.books, screens: screens.screens }
+      return { ...saved(), subBooks: books.books, screens: screens.screens, ...(recommend === undefined ? {} : { recommend }) }
     },
 
     /**

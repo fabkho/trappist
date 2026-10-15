@@ -2975,3 +2975,34 @@ The authors whose every book she buys unseen, up to ten, all optional (the owner
 **Matching** (`matching_sides`, `matching_compare` in the same migration; `docs/matching/scoring.md`): a shared author is a reason `{kind: 'autobuy', name}` — „Von Rebecca Yarros kauft ihr beide jedes Buch ungesehen“, in Friends under her name „kauft auch jedes Buch von Rebecca Yarros“ (`copy/matching.ts`) — weight 2.5, at most two of the kind; two entries are one author by their folded name (the Open Library key only joins spellings, so two members who both picked her with different keys still meet), the reason spells her the way Open Library does; it replaces the book-derived `author` reason for the same author, so a pair never reads the same author twice. Pets, Lese-Format and SuB-Höhe are not compared (the owner's brief counts only the authors).
 
 **Taken over from Libellus** (r4): the palette is Libellus' `SearchOverlay` as `BookSearchPalette`/`ScreenSearchPalette` already port it (the card above the keyboard, the veil, the query row, the options' order, the waiting rows, the swipe down), and the result row keeps Libellus' `BookLine` shape. Deviations: the initials avatar where the cover is, the best-known work as the caption and „47 Werke“ in the mono line where Libellus has the year; **Libellus has no author search**, so the data source is Bookretreats' own (the `books` function). The list box is the wizard's Buchlisten-Kasten (Bookretreats'), and Profil bearbeiten's row a `UiRow` with an initials stack and a count, like the Serien & Filme row. Deviations from the mock (taken from the screen editor, so the app stays consistent): one box per entry instead of one box with hairlines; avatars `xs` (30) and `sm` (32) instead of 38 and 40; the caption is `subhead` in `ink-muted`; the row's initials sit side by side instead of overlapping. No e2e step was added (AGENTS.md: a new screen joins an existing flow; the palette is covered by the function test against an Open Library stub and the data layer by Vitest).
+
+## Würde gern mal leben in · Buchempfehlung  (r10-profile-fields-2)
+
+Two optional fields the members asked for (test round 10, „Stadt, in der man gerne mal für eine Zeit leben möchte“, „Ein Buch, das man jedem
+empfehlen würde“). Migration `20270430120000_profile_dream_city_recommendation.sql`; both are part of `MoreAboutMe` (`dreamCity`, `recommend`) and
+go out with the step „Mehr über dich“ (`saveMore`).
+
+**Dream city** (`profiles.dream_city`, text 1–60, trimmed, null when blank; refusals `dream_city_too_long` / `profiles_dream_city_len`: „Die Stadt
+darf höchstens 60 Zeichen lang sein.“, field `dreamCity`). Plain text: no place search, no coordinates, not on the map, not in matching (the matching
+cache does not watch the column). On the profile one more row of the facts sheet, after the Haustiere and before the Wochenenden: label „Würde gern
+mal leben in“, the city as text (`profile.dreamCity`). Profil bearbeiten: row „Würde gern leben in“ (globe) in „Über dich“ under Wohnort, one text
+sheet (`EditSheetText`, `field="dreamCity"`; ids `profileEdit.dreamcity`, `profileEdit.sheet.dreamCity`, `…dreamCityError`). The wizard: a field at the end
+of the last step „Mehr über dich“ (`wizardMore.dreamCity`), trivial because that step already holds the optional fields.
+
+**Buchempfehlung** (`public.recommended_books`, one row per member, written only by `set_recommended_book(jsonb)`: title ≤200, author ≤200, cover a path
+in the bucket `covers`, ISBN, Klappentext ≤2000, note ≤200; a book picked again without cover/ISBN/Klappentext takes what her recommendation or her
+Lieblingsbücher already hold for that title and author; null or a blank title removes it; her own row by RLS, other members through `member_profile()`).
+Not a `books` row: the matching cache watches every write to `books`. Profil bearbeiten: row „Buchempfehlung“ (library) in „Bücher“ with the cover and
+title; its sheet (`EditSheetRecommend`) shows the picked book as a quiet box (✕ removes it; a tap searches again with the wizard's book search,
+`BookSearchPalette`, so cover, Klappentext and ISBN come along) and a `UiTextArea` „Warum? Ein Satz dazu“ with the counter „0/200“ (ids
+`profileEdit.sheet.recommend.{choose,change,remove,note,counter}`). Not in the wizard: a book search plus a sentence is not trivial there.
+On the profile (`ProfileRecommend`): under the heading „Empfiehlt jedem“, after „Was euch verbindet“ and before the Lieblingsbücher, a card (`profile.recommend`,
+`profile.recommendCard`): the cover (`md`) at the left, the serif title, the author, her sentence as a quote in the serif italic (four lines at most).
+Another member's card is a button that opens the book sheet (`BookSheet`: Klappentext, a button to the viewer's reading app). On her own profile the card
+is plain, and while she has none a dashed place „Buchempfehlung ergänzen“ (`profile.addRecommend`) leads to Profil bearbeiten.
+Taken over from Libellus (read-only): the review row of `reading/FinishedList.vue` (small cover left, serif title, author, the review underneath, a fill
+under the finger) and the serif italic quote of `book/History.vue`; deviations: a card (the Bookretreads `bg-fill` surface with the hairline edge) instead
+of a bare row, the larger cover (`md`), no stars or day. No new layer component: the card is Bookretreats' own (`app/components/profile`).
+Refusals: `recommended_books_note_len` „Dein Satz darf höchstens 200 Zeichen lang sein.“, `…_title_len` „Der Titel muss zwischen 1 und 200 Zeichen lang sein.“,
+`…_author_len` „Der Autor darf höchstens 200 Zeichen lang sein.“ (field `recommend`, row `recommend`). `export_my_data()` carries `profile.dream_city` and
+`recommended_book`; the Orga's `admin_member()` both (the book without cover).

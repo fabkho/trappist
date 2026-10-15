@@ -5,6 +5,7 @@ import { drinkNames, hobbyNames, moreCopy, petNames, readingFormatNames, subSize
 import type { Reason } from '~/data/matching'
 import PlatformMark from '~/components/profile-edit/PlatformMark.vue'
 import ProfileAuthors from './ProfileAuthors.vue'
+import ProfileRecommend from './ProfileRecommend.vue'
 import { AUTOBUY_MAX, goodreadsLink, PLATFORMS, platformUrl, SCREENS_MAX, type Handles, type MoreAboutMe } from '~/data/more'
 import { BOOKS_MAX, TOP_BOOKS_MIN, type Book } from '~/data/profile'
 
@@ -15,8 +16,11 @@ import { BOOKS_MAX, TOP_BOOKS_MIN, type Book } from '~/data/profile'
 //   which Volumes she was at;
 // - „Online“: under its own eyebrow, one row per link she filled in (the handles only where the viewer may see them:
 //   herself, a connected member, the Orga), further rows of the facts' style (label left, link out with ↗ right);
+// - her dream city („Würde gern mal leben in“) is one more row of that facts sheet;
 // - „Auto-Buy-Autor:innen“: a row of round photos right under Online (ProfileAuthors, the books' scroller);
 // - „Was euch verbindet“ (ProfileShared), when the screen passes `shared` (the sheet only);
+// - „Empfiehlt jedem“ (ProfileRecommend): the one book she recommends, a card with her sentence as a quote; a tap on another
+//   member's card opens the book sheet;
 // - her books in three piles, each its own part under its own heading (the owner: Lieblingsbücher
 //   and SuB in one row made no sense), each the same row of covers with the title under each
 //   (ProfileShelf, up to ten books, scrolling sideways): „Lieblingsbücher“, „SuB-Leichen“,
@@ -73,6 +77,10 @@ const hobbies = computed(() => (props.more ? hobbyNames(props.more) : []))
 const drinks = computed(() => (props.more ? drinkNames(props.more) : []))
 const formats = computed(() => (props.more ? readingFormatNames(props.more.readingFormats) : []))
 const pets = computed(() => (props.more ? petNames(props.more.pets) : []))
+/** The city she would like to live in: one more row of the facts sheet. */
+const dreamCity = computed(() => props.more?.dreamCity ?? null)
+/** The book she recommends to everyone, a card of its own under the shared reasons. */
+const recommend = computed(() => props.more?.recommend ?? null)
 const subLine = computed(() => (props.more ? subSizeLine(props.more) : ''))
 /** Her Auto-Buy-Autor:innen, in her order: a row of round photos under „Online“. */
 const autobuy = computed(() => props.more?.autobuyAuthors ?? [])
@@ -109,6 +117,7 @@ const hasFacts = computed(
     drinks.value.length > 0 ||
     hobbies.value.length > 0 ||
     pets.value.length > 0 ||
+    !!dreamCity.value ||
     weekendsShown.value,
 )
 /** Mein Profil's „+“ after her SuB-Leichen while there is room (an empty pile is just that place). */
@@ -177,6 +186,10 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
             </template>
           </dd>
         </template>
+        <template v-if="dreamCity">
+          <dt class="eyebrow">{{ facts.dreamCity }}</dt>
+          <dd class="text-subhead text-ink break-words" data-testid="profile.dreamCity">{{ dreamCity }}</dd>
+        </template>
         <template v-if="weekendsShown">
           <dt class="eyebrow">{{ facts.weekends }}</dt>
           <dd v-if="host" class="text-subhead text-ink" data-testid="profile.weekends">
@@ -238,6 +251,15 @@ const books = computed(() => [...props.top, ...sub.value, ...props.hate])
     </ProfileAuthors>
 
     <ProfileShared v-if="shared" :reasons="shared" :books="books" />
+
+    <!-- „Empfiehlt jedem“: the one book she recommends, as a card. On her own profile a dashed place stands in while she has none. -->
+    <ProfileRecommend
+      v-if="recommend || (own && (addTop === 'link' || addTop === 'search'))"
+      :book="recommend"
+      :own="own"
+      :openable="openBooks"
+      @open="emit('open-book', $event)"
+    />
 
     <!-- Her books in three piles, each its own part under its own heading and each the same row of
          covers with the title under each: Lieblingsbücher, SuB-Leichen, Hat mir nicht gefallen (up to ten books

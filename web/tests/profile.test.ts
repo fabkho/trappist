@@ -32,6 +32,15 @@ const TYPED = { title: `Testtitel Drei ${run}` }
 const readBack = (s: { title: string; kind?: string; tmdbId?: number; year?: number }) => ({
   title: s.title, kind: s.kind ?? null, tmdbId: s.tmdbId ?? null, year: s.year ?? null, cover: null,
 })
+/** The book of the „Mehr über dich“ fixture as the profile reads it back: no cover, no ISBN, no Klappentext. */
+const RECOMMENDED = {
+  title: 'Die Mitternachtsbibliothek',
+  author: 'Matt Haig',
+  cover: null,
+  isbn: null,
+  blurb: null,
+  note: 'Hat mich getröstet.',
+}
 const born34 = `${thisYear - 34}-01-01`
 
 async function own(profile: Profile) {
@@ -608,6 +617,9 @@ describe('Mehr über dich', () => {
         { name: 'Lotta Petersen' },
         { name: '', olKey: null, topWork: null },
       ],
+      // The city she would like to live in (trimmed) and the book she recommends, with her sentence.
+      dreamCity: '  Lissabon ',
+      recommend: { title: 'Die Mitternachtsbibliothek', author: 'Matt Haig', note: ' Hat mich getröstet. ' },
       instagram: 'https://www.instagram.com/Lena.Liest/',
       goodreads: 'Lena M.',
       reado: 'https://reado.app/de/profile/Lena_Liest',
@@ -623,6 +635,7 @@ describe('Mehr über dich', () => {
         { title: 'Ulysses', author: null, cover: null },
       ],
       screens: [SERIES, FILM, TYPED].map(readBack),
+      recommend: RECOMMENDED,
     })
     const p = await own(profile)
     expect(p.more).toEqual({
@@ -645,6 +658,8 @@ describe('Mehr über dich', () => {
         { name: 'Rebecca Yarros', olKey: 'OL7825177A', topWork: 'Iron Flame' },
         { name: 'Lotta Petersen', olKey: null, topWork: null },
       ],
+      dreamCity: 'Lissabon',
+      recommend: RECOMMENDED,
     })
     // Each handle as its platform has it: no URL, no @, lower case (READO as typed).
     expect(p.handles).toEqual({
@@ -694,6 +709,17 @@ describe('Mehr über dich', () => {
       await profile.setMore({ ...NO_MORE, autobuyAuthors: Array.from({ length: 11 }, (_, n) => ({ name: `Autor ${n}` })) }),
     ).toEqual({ error: 'Höchstens zehn Autor:innen.', field: 'autobuyAuthors' })
     expect((await profile.setMore({ ...NO_MORE, autobuyAuthors: [{ name: 'x'.repeat(121) }] })).field).toBe('autobuyAuthors')
+    // The city she would like to live in: at most 60 characters. The recommended book: her sentence at most 200.
+    expect(await profile.setMore({ ...NO_MORE, dreamCity: 'x'.repeat(61) })).toEqual({
+      error: 'Die Stadt darf höchstens 60 Zeichen lang sein.',
+      field: 'dreamCity',
+    })
+    expect(await profile.setRecommended({ title: 'Emma', note: 'x'.repeat(201) })).toMatchObject({
+      error: 'Dein Satz darf höchstens 200 Zeichen lang sein.',
+      field: 'recommend',
+    })
+    expect(await profile.setRecommended({ title: 'x'.repeat(201) })).toMatchObject({ field: 'recommend' })
+    expect((await own(profile)).more.recommend).toMatchObject({ title: 'Die Mitternachtsbibliothek' })
     expect((await profile.setHandles({ ...NO_HANDLES, instagram: 'lena liest' })).error).toBe(
       'Das ist kein Instagram-Name. Erlaubt sind Buchstaben, Ziffern, Punkt und Unterstrich, bis zu 30 Zeichen.',
     )
@@ -729,6 +755,7 @@ describe('Mehr über dich', () => {
       field: null,
       subBooks: [],
       screens: [],
+      recommend: null,
     })
     const p = await own(profile)
     expect(p.more).toEqual(NO_MORE)
