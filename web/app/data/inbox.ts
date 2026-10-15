@@ -87,6 +87,45 @@ export function messagePreview(kind: MessageKind, body: string | null, media: Me
   return (body ?? '').replace(/\s+/g, ' ').trim()
 }
 
+/** What the chat list's order needs of a row: her name, and when it last had something to say. */
+export type ChatOrder = { name: string; lastMessage: { at: string } | null }
+
+/** When a row last had something to say, in milliseconds; null: no message yet (or an unreadable time). */
+function lastAt(row: ChatOrder): number | null {
+  const time = row.lastMessage ? Date.parse(row.lastMessage.at) : Number.NaN
+  return Number.isNaN(time) ? null : time
+}
+
+/**
+ * The chat list's one order (owner's round r10, „wie bei WhatsApp“): every
+ * conversation by its last message — hers, the other's, or the system line of a
+ * fresh connection — newest first. A chat a message arrives in therefore moves
+ * to the top of the one list; there is no unread group beside it.
+ *
+ * A conversation without any message yet has nothing to be newest by: it stands
+ * below all of them, by name (German). That is the app's own choice — what the
+ * database keeps for such a row is the moment its connection was accepted, and
+ * the order it gave them was by that.
+ *
+ * The database's time carries microseconds, which a `Date` drops: two rows in
+ * the same millisecond fall back to the string, which sorts right within one
+ * format. `Array.prototype.sort` is stable, so everything else keeps the order
+ * it came in (the database's: `last_message_at` desc, then the conversation id).
+ */
+export function byLatestMessage(a: ChatOrder, b: ChatOrder): number {
+  const at = lastAt(a)
+  const bt = lastAt(b)
+  if (at === null || bt === null) {
+    if (at !== null) return -1
+    if (bt !== null) return 1
+    return a.name.localeCompare(b.name, 'de')
+  }
+  if (at !== bt) return bt - at
+  const aAt = a.lastMessage!.at
+  const bAt = b.lastMessage!.at
+  return aAt < bAt ? 1 : aAt > bAt ? -1 : 0
+}
+
 // ------------------------------------------------------------------- rows
 
 type ConversationRow = {
