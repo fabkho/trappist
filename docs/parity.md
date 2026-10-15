@@ -471,9 +471,8 @@ again, because after a refusal about the pair the button was out of date (asking
 unterwegs."; she was asked in the meantime → `incoming`). A tap on "Angefragt" while the request is still on its way
 waits for it, so there is an id to withdraw by. A decline reads `none` to the addressee (she may ask herself later);
 the requester keeps seeing `requested`, withdraws it and may ask again — it reaches nobody.
-Edge cases (exact copy, `translateConnectionError`): rate limit "Du hast in den letzten 24 Stunden schon 20 Anfragen
-geschickt. Bitte versuch es später noch einmal." (twenty a day, counted as sent; withdrawing gives none back; an
-admin and the host have no limit, so the sentence never arrives for them) ·
+Edge cases (exact copy, `translateConnectionError`): the rate limit is gone (owner 2026-10-15,
+r10-no-request-cap: no twenty a day for anyone, and no `connection_rate_limited` key any more) ·
 "Ihr seid schon verbunden." · "Sie hat dich schon angefragt. Du kannst ihre Anfrage annehmen." · "Diese Anfrage gibt
 es nicht mehr." · "Diese Anfrage ist schon beantwortet." · "Verbinden kannst du dich, sobald dein Profil
 vollständig ist." · "Dieses Mitglied ist gerade nicht zu erreichen." (also: she hid her profile) · an admin who hid her

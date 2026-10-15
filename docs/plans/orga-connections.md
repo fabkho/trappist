@@ -27,7 +27,7 @@ a nice extra but costs the most, has no Libellus pattern and is least readable a
 - Volumes: `weekends.volume` via `profile_weekends` (a member's Volumes). "Gleiche Volume" = pair shares ≥ 1; "übergreifend" = none shared.
 - Skipped: banned members (a ban hides her connections as everywhere), hidden accounts (`accounts.hidden`), not-completed profiles
   (they cannot have connections anyway). Host and admins count as members (the host can write without a connection, that is no connection row).
-- `connection_request_log` is a rate-limit log, not shown.
+- `connection_request_log` was the rate limit's log, never shown; since 2026-10-15 nothing writes it.
 
 ## RPC / RLS
 

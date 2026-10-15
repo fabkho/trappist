@@ -25,12 +25,6 @@ export type ConnectionState = (typeof CONNECTION_STATES)[number]
  */
 export type Connection = { state: ConnectionState; id: string | null }
 
-/**
- * The most requests one member may send in 24 hours (spec 7). The database counts. An admin and
- * the host have no limit: `connection_rate_limited` never arrives for them.
- */
-export const CONNECTION_REQUESTS_PER_DAY = 20
-
 // ------------------------------------------------------------- German errors
 
 /**
@@ -56,11 +50,6 @@ const RULES: Array<{ match: string; sentence: string }> = [
     match: 'connection_incoming_pending',
     sentence: 'Sie hat dich schon angefragt. Du kannst ihre Anfrage annehmen.',
   },
-  {
-    match: 'connection_rate_limited',
-    sentence:
-      'Du hast in den letzten 24 Stunden schon 20 Anfragen geschickt. Bitte versuch es später noch einmal.',
-  },
   { match: 'connection_not_found', sentence: 'Diese Anfrage gibt es nicht mehr.' },
   { match: 'connection_not_pending', sentence: 'Diese Anfrage ist schon beantwortet.' },
   { match: 'connection_answer_required', sentence: 'Bitte nimm die Anfrage an oder lehne sie ab.' },
@@ -78,7 +67,7 @@ const none = (): Connection => ({ state: 'none', id: null })
 
 /**
  * Connect requests from the profile sheet (spec 4.4, #14). Framework-free like
- * `createProfile`. Every rule (who may ask whom, twenty a day, who may answer,
+ * `createProfile`. Every rule (who may ask whom, who may answer,
  * that a decline stays hidden) is the database's; this sends, reads back the
  * new state and turns refusals into German. Every call resolves to the state
  * the button should show next, or a sentence; after a refusal about the pair

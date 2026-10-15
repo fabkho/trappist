@@ -14,10 +14,6 @@ describe('what a refused connect request says', () => {
     ['connection_already_requested', 'Deine Anfrage ist schon unterwegs.'],
     ['connection_already_connected', 'Ihr seid schon verbunden.'],
     ['connection_incoming_pending', 'Sie hat dich schon angefragt. Du kannst ihre Anfrage annehmen.'],
-    [
-      'connection_rate_limited',
-      'Du hast in den letzten 24 Stunden schon 20 Anfragen geschickt. Bitte versuch es später noch einmal.',
-    ],
     ['connection_not_found', 'Diese Anfrage gibt es nicht mehr.'],
     ['connection_not_pending', 'Diese Anfrage ist schon beantwortet.'],
     ['connection_answer_required', 'Bitte nimm die Anfrage an oder lehne sie ab.'],
