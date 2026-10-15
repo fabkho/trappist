@@ -124,7 +124,7 @@ database's biggest cost (14 Oct 2026: `member_suggestions` + `shared_with` 34 % 
 hosted Nano). The sides never depend on who asks, so `matching_cache` keeps every member's side and
 `matching_cache_meta` the document frequencies and the member count of that build. Triggers on everything a side is
 made of (profiles' matching fields — her second place `city2/lat2/lng2` among them since r10,
-`20270415120000_profile_second_location.sql` —, `completed_at`, the account's `hidden`/`banned_at`, books, screens, Auto-Buy
+`20270426120000_profile_second_location.sql` —, `completed_at`, the account's `hidden`/`banned_at`, books, screens, Auto-Buy
 authors, weekends and her weekends, `book_aliases`) bump a version; the next `member_suggestions()` / `shared_with()`
 rebuilds the whole cache once (an advisory lock: one rebuild at a time) and everybody reads it until the next write.
 Whole, not per member, because a side depends on everybody (canonical titles, TMDB entries and author keys are

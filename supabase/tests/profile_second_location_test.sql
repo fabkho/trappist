@@ -1,4 +1,4 @@
--- Der zweite Ort im Profil (Testrunde 10, Auftrag `r10-second-location`; 20270415120000_profile_second_location.sql):
+-- Der zweite Ort im Profil (Testrunde 10, Auftrag `r10-second-location`; 20270426120000_profile_second_location.sql):
 --   supabase test db
 --
 -- Was der zweite Ort speichert und was nicht (Jitter, sechs Nachkommastellen, die Länge, die drei

@@ -27,8 +27,9 @@
 --     Wochenend-Namen) nimmt den nächsten der bis zu vier Abstände (matching_km, eine reine Funktion) und
 --     lässt die Stadt-Gemeinsamkeit über beide Orte gelten; die Stadt in der Begründung ist ihre
 --     Schreibweise (ihr erster Ort, wenn er passt).
---  6. export_my_data() (20270405120000_weekend_title.sql, mit Umfragen aus 20270331120000 und den
---     Wochenend-Namen) trägt den zweiten Ort mit (Auskunft, Art. 15 DSGVO).
+--  6. export_my_data() (20270420120000_feed_book_posts.sql: Umfragen aus 20270331120000, die
+--     Wochenend-Namen aus 20270405120000 und die Buch-Posts aus #283) trägt den zweiten Ort mit
+--     (Auskunft, Art. 15 DSGVO).
 --
 -- Jede der neu gebauten Funktionen ist von ihrer Fassung auf main übernommen und nur um den zweiten Ort
 -- erweitert (#268/#271/#276 liegen darunter).
@@ -759,7 +760,6 @@ comment on function public.matching_compare(matching_side, matching_side, jsonb,
   'of the up-to-four pairs of their places (matching_km).';
 
 -- ------------------------------------------------------------------- 6. Auskunft
-
 create or replace function public.export_my_data()
 returns jsonb
 language plpgsql
@@ -953,6 +953,16 @@ begin
                'edited_at', p.edited_at,
                'pinned', p.pinned_at is not null,
                'hidden_by_orga', p.hidden_at is not null,
+               'book', case when p.kind = 'book' then (
+                 select jsonb_build_object(
+                          'status', b.status, 'title', b.book_title, 'author', b.book_author, 'cover', b.book_cover,
+                          'isbn', b.book_isbn, 'blurb', b.book_blurb,
+                          'progress_page', b.progress_page, 'page_count', b.page_count,
+                          'rating', b.rating, 'verdict', b.verdict, 'starts_on', b.starts_on,
+                          'quote', b.quote, 'quote_page', b.quote_page,
+                          'joiners', (select count(*)::int from public.feed_book_joins j where j.post_id = b.post_id))
+                   from public.feed_book_posts b
+                  where b.post_id = p.id) end,
                'poll', case when p.kind = 'poll' then (
                  select jsonb_build_object(
                           'question', f.question, 'multi', f.multi, 'ends_at', f.ends_at, 'closed_at', f.closed_at,
@@ -1013,7 +1023,21 @@ begin
         join public.feed_polls f on f.post_id = v.post_id
         join public.feed_posts p on p.id = v.post_id
         left join public.profiles pa on pa.id = p.author_id
-       where v.voter_id = v_uid), '[]'::jsonb)
+       where v.voter_id = v_uid), '[]'::jsonb),
+
+    'feed_book_joins', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'post_created_at', p.created_at,
+               'post_author_name', pa.name,
+               'book_title', b.book_title,
+               'book_author', b.book_author,
+               'created_at', j.created_at)
+             order by j.created_at, j.post_id)
+        from public.feed_book_joins j
+        join public.feed_book_posts b on b.post_id = j.post_id
+        join public.feed_posts p on p.id = j.post_id
+        left join public.profiles pa on pa.id = p.author_id
+       where j.account_id = v_uid), '[]'::jsonb)
   );
 end;
 $$;
@@ -1023,7 +1047,7 @@ comment on function public.export_my_data() is
   'weekends (how each one reads — her own export keeps its number and its title too), connections (with the other member''s name; a request of hers that was declined reads '
   'requested), conversations with all their messages (a number another member shared is left out; a picture as its '
   'kind, its path in chat-media (a GIF from KLIPY: its address there, "url") and its size; a voice message its path, length in ms and waveform, never the audio; a reply the id of the message it answers, "reply_to", null otherwise), her reactions (the emoji and the message they are on: '
-  'its conversation and time), her Feed posts (text, visibility, when posted and edited; a photo post its photos: kind, path in feed-media and size, never the bytes), her reactions on posts (the emoji, the post''s time and author) and her comments (text, the address of a GIF at KLIPY, whether a reply, when written and edited, the post''s time and author; one she deleted reads as deleted, without its text), her votes in polls (the post''s time and author, the question, the option she chose and when; a poll of hers its question, options and how many chose each, never who), her '
+  'its conversation and time), her Feed posts (text, visibility, when posted and edited; a photo post its photos: kind, path in feed-media and size, never the bytes), her reactions on posts (the emoji, the post''s time and author) and her comments (text, the address of a GIF at KLIPY, whether a reply, when written and edited, the post''s time and author; one she deleted reads as deleted, without its text), her votes in polls (the post''s time and author, the question, the option she chose and when; a poll of hers its question, options and how many chose each, never who),, her book posts (the book, status, page, stars, verdict, start day, passage; how many joined, never who), the buddy reads she joined (the book, the post''s time and author, when), her '
   'phone, her external links: Instagram, Goodreads, READO, TikTok, Fable, Bookie (handles), her blocks, notification settings (the Feed''s included), the devices she gets push notifications on (added, last '
   'confirmed, browser; never the address or keys). Never another member''s private data (no date of birth, '
   'no number), never reports. Raises not_signed_in.';
