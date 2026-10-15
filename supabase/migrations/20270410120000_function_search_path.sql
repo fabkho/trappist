@@ -1,3 +1,6 @@
+-- A DDL that cannot get its lock fails fast instead of queueing members behind it (audit 2026-10-14, #7).
+set lock_timeout = '3s';
+
 -- The security advisor's `function_search_path_mutable` (audit 2026-10-14, issue 10).
 --
 -- Four functions in `public` carry no `search_path` of their own, so they resolve

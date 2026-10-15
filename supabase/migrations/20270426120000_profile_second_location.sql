@@ -1,3 +1,6 @@
+-- A DDL that cannot get its lock fails fast instead of queueing members behind it (audit 2026-10-14, #7).
+set lock_timeout = '3s';
+
 -- Der zweite Ort im Profil (Testrunde 10, Auftrag `r10-second-location`).
 --
 -- Ein Mitglied lebt in zwei Städten (Wohnort + Zweitwohnsitz, "zweite Heimat") und konnte bisher nur eine

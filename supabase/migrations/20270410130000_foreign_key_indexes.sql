@@ -1,3 +1,8 @@
+-- A DDL that cannot get its lock fails fast instead of queueing members behind it (audit 2026-10-14, #7);
+-- and building an index must not hold that lock for minutes either.
+set lock_timeout = '3s';
+set statement_timeout = '60s';
+
 -- The performance advisor's `unindexed_foreign_keys` (audit 2026-10-14, issue 10):
 -- 22 of them. A foreign key with no index costs a sequential scan of the
 -- referencing table every time the row it points at is deleted — and deleting a

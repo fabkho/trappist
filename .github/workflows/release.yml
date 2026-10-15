@@ -335,7 +335,21 @@ jobs:
         run: |
           set -euo pipefail
           [ -z "$DB_PASSWORD" ] || export SUPABASE_DB_PASSWORD="$DB_PASSWORD"
-          supabase db push --linked --include-all --yes
+          # A migration that hits its own `lock_timeout` rolled back (55P03; each file is one
+          # transaction) and the reader holding the lock finishes in moments: wait and try once
+          # more before failing the release. Any other failure fails here at once.
+          attempt=1
+          while true; do
+            if supabase db push --linked --include-all --yes 2>&1 | tee "$RUNNER_TEMP/db-push.txt"; then
+              break
+            fi
+            if [ "$attempt" -ge 2 ] || ! grep -qE '55P03|lock[ _]timeout' "$RUNNER_TEMP/db-push.txt"; then
+              exit 1
+            fi
+            attempt=2
+            echo "::warning::supabase db push hit a lock timeout; waiting 30 s and retrying once."
+            sleep 30
+          done
 
       # Every function under supabase/functions (not `_shared`-style folders), each
       # with its own settings from config.toml ([functions.<name>]: verify_jwt,

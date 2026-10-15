@@ -1,3 +1,6 @@
+-- A DDL that cannot get its lock fails fast instead of queueing members behind it (audit 2026-10-14, #7).
+set lock_timeout = '3s';
+
 -- The daily limit on connect requests is gone, for everybody (owner 2026-10-15,
 -- r10-no-request-cap). Twenty per 24 h were the spam brake for members; the Orga
 -- and the host were exempted from it one day earlier (20270326130000_request_limit_exempt).
