@@ -219,7 +219,7 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
   profile and the changes in Profil-Auswahl included.
 - No "make Orga" in the app: admin and host are set server-side only.
 
-### 4.7 Feed (a tab, `/feed`; docs/plans/feed.md, waves F1, F2, F3 (photos, GIFs in comments) and F4 (polls) of four)
+### 4.7 Feed (a tab, `/feed`; docs/plans/feed.md, waves F1, F2, F3 (photos, GIFs in comments), F4 (polls) and the book posts)
 
 A fourth member tab between Friends and Profil (the app still starts on the map). Members post; F1 holds **text
 posts** (1–2000 characters), F2 adds **comments with one reply level** (they belong to every post kind, polls included),
@@ -268,6 +268,13 @@ F3 adds **photo posts** (1–4 photos and an optional caption) and GIFs in comme
   poll. Question, answers and single/multi are **locked once the first vote exists**; the end may then only come earlier. The creator ends it early
   („Umfrage beenden“). A poll is closed as soon as its end time has passed (reads and `vote` ask the clock); the pg_cron job `feed-polls-close`
   (every 5 minutes) only closes the row and sends „Umfrage beendet“ to the voters and, when it ended by time, the creator. Polls are commentable like every post.
+- **Book posts**: the composer's fourth kind „Buch“: one book from the book search (with our stored cover, ISBN and Klappentext) and one of five things to share. **„Lese gerade“**
+  (the page she is on, and of how many if she says: the card draws Libellus' hairline bar), **„Gerade beendet“** (1–5 stars as text „★★★★☆“ and a verdict of one line, ≤ 140), **„Lese ich als Nächstes“**,
+  **„Wer liest mit?“** (a buddy-read call: an optional start day from yesterday to a year ahead; others tap **„Ich bin dabei“**, a second tap takes it back; the faces and the names of the first joiners
+  sit on the card, a tap opens the list of everybody who joined; never on her own call; no push yet, a group chat later) or **„Stelle“** (a passage ≤ 400 with its page, drawn over the blurred cover of its book).
+  Her words are optional and editable (the post then says „bearbeitet“); the book and its fields never change (delete and post again). A tap on a book opens the profile's book sheet (cover, Klappentext, „In <App> öffnen“
+  in the viewer's own reading app). A book on the viewer's own SuB or among her Lieblingsbücher carries a quiet hint („Steht auch auf deinem SuB“ / „Eines deiner Lieblingsbücher“), decided on her phone, never for „Nicht meins“ and never on her
+  own post. Visibility, reactions, comments, the Orga's tools and reports are as for every post.
 - **Live**: `feed.new` raises a pill „Neue Beiträge“; nothing is inserted under her thumb. `feed.comment` makes an open post page
   read its comments again.
 - Locked like Karte and Friends until the profile is complete. Personal data: the export lists posts, comments and reactions;
@@ -525,6 +532,12 @@ Row-Level Security (all tables):
   `feed_poll_voted` / `feed_poll_choice` / `feed_poll_single`), `feed_poll_voters(post)` (creator only), `edit_poll`, `end_poll`, `feed_polls_close()` (cron);
   `create_post(…, p_poll)`; `push_wanted` lets `feed_poll_ended` reach the creator; `push_delivery.own`; a report's excerpt and the Orga's text are the question and
   options; the export lists her polls (counts, never who) and her votes.
+- **Feed book posts**: `feed_posts.kind` also `book` (body = her optional words); `feed_book_posts (post_id pk → feed_posts cascade, status reading|finished|next|buddy|quote, book_title 1–200, book_author, book_cover (a path in `covers`),
+  book_isbn, book_blurb ≤ 2000, progress_page / page_count (reading, 1–10000, page ≤ total), rating 1–5 / verdict ≤ 140 (finished), starts_on (buddy), quote ≤ 400 / quote_page (quote))` with check constraints that tie each field to its status;
+  `feed_book_joins (post_id → feed_book_posts cascade, account_id → accounts cascade, created_at)`: **no grant, no policy** on both. `feed_book(post)` (security definer; for a post she may read; `joined`, `join_count` and the first three `joiners`
+  count only members she may see, as the poll counts do) is carried by `feed_post` as `book`; `feed_book_joiners(post)` lists them; `join_book_read(post)` (idempotent; `feed_book_own`, not while her profile is hidden) and `leave_book_read(post)`;
+  `create_post(…, p_poll, p_book)` (`feed_book_invalid`, `feed_book_progress_invalid`, `feed_book_rating_invalid`, `feed_book_date_invalid`, `feed_book_quote_invalid`); `edit_post` changes the words only; a report's excerpt and the Orga's text are the book, passage,
+  verdict and words (`feed_book_text`); the export lists her book posts (with how many joined, never who) and the calls she joined.
 - **Feed photos (F3)**: `feed_posts.kind` is `text` | `image`; `feed_post_images (post_id → feed_posts cascade, position 0–3, path unique,
   width, height, media_kind image|gif)` has no grant (read through `feed_post_images(post)`, which `feed_post` carries as `images`); bucket `feed-media`
   (private, 2 MB, JPEG/WebP/GIF; `{author}/{uuid}.ext`); policies `feed_media_select` (`feed_media_readable`: her own object, an object of a post

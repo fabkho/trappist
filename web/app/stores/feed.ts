@@ -6,6 +6,8 @@ import {
   draftOfPoll,
   endsAtOf,
   newPollDraft,
+  newBookDraft,
+  bookDraftProblem,
   pollDraftProblem,
   commentTotal,
   FEED_BODY_MAX,
@@ -23,6 +25,9 @@ import {
   withCommentBody,
   withoutComment,
   withReaction,
+  type BookDraft,
+  type BookDraftProblem,
+  type FeedBookJoiner,
   type FeedComment,
   type FeedFilter,
   type FeedImage,
@@ -159,6 +164,7 @@ export const useFeedStore = defineStore('feed', () => {
     closeAll()
     composer.text = ''
     composer.poll = newPollDraft()
+    composer.book = newBookDraft()
     clearPhotos()
     composer.kind = 'text'
     votingId.value = null
@@ -344,6 +350,8 @@ export const useFeedStore = defineStore('feed', () => {
     photos: [] as ComposerPhoto[],
     /** The poll she writes (kind poll), or the question and end time of the one she changes. */
     poll: newPollDraft() as PollDraft,
+    /** The book post she writes (kind book): the book, its status and that status's fields. Her words are `text`. */
+    book: newBookDraft() as BookDraft,
     /** How many picked files are being made ready. */
     preparing: 0,
     visibility: 'all' as FeedVisibility,
@@ -385,6 +393,7 @@ export const useFeedStore = defineStore('feed', () => {
       composer.editing = null
       composer.text = ''
       composer.poll = newPollDraft()
+      composer.book = newBookDraft()
       composer.kind = composer.photos.length > 0 ? 'image' : 'text'
     }
   }
@@ -410,6 +419,11 @@ export const useFeedStore = defineStore('feed', () => {
   /** What is wrong with the poll she writes (null: nothing), for the hint under it and the „Teilen“ button. */
   const pollProblem = computed<PollDraftProblem | null>(() =>
     composer.kind === 'poll' ? pollDraftProblem(composer.poll, new Date(), composer.editing !== null) : null,
+  )
+
+  /** What is wrong with the book post she writes (null: nothing), for the hint under it and the „Teilen“ button. */
+  const bookProblem = computed<BookDraftProblem | null>(() =>
+    composer.kind === 'book' && composer.editing === null ? bookDraftProblem(composer.book) : null,
   )
 
   function releasePhoto(photo: ComposerPhoto) {
@@ -466,6 +480,8 @@ export const useFeedStore = defineStore('feed', () => {
   const canSubmit = computed(() => {
     if (composer.busy) return false
     if (composer.kind === 'poll') return pollProblem.value === null
+    // A book post's words are optional; the book and its status's fields are what has to be right.
+    if (composer.kind === 'book') return composer.editing !== null || bookProblem.value === null
     // The words of a photo post are a caption: optional, also when she changes it.
     if (composer.kind === 'image') return composer.editing !== null || (composer.photos.length > 0 && composer.preparing === 0)
     return composer.text.trim().length > 0
@@ -479,7 +495,9 @@ export const useFeedStore = defineStore('feed', () => {
     const editing = composer.editing
     const photoPost = composer.kind === 'image'
     if (composer.kind === 'poll') return submitPoll()
-    if (!body && !(photoPost && (editing || composer.photos.length > 0))) {
+    if (composer.kind === 'book' && !editing) return submitBook()
+    const bookPost = composer.kind === 'book'
+    if (!body && !bookPost && !(photoPost && (editing || composer.photos.length > 0))) {
       composer.error = translateFeedError('feed_body_empty')
       return false
     }
@@ -579,6 +597,100 @@ export const useFeedStore = defineStore('feed', () => {
     composer.kind = 'text'
     composer.clientId = newPostId()
     return true
+  }
+
+  /** „Teilen“ of a book post: the book (its cover kept first), the status's fields and her optional words. */
+  async function submitBook(): Promise<boolean> {
+    const data = api()
+    if (composer.busy || bookProblem.value !== null) return false
+    if (!data) {
+      composer.error = OFFLINE
+      return false
+    }
+    composer.busy = true
+    composer.error = null
+    const result = await data.createBook(composer.clientId, composer.visibility, composer.text.trim(), composer.book)
+    composer.busy = false
+    if (result.error !== null) {
+      composer.error = result.error
+      return false
+    }
+    const id = me()
+    if (id && import.meta.client) window.localStorage.setItem(visibilityKey(id), composer.visibility)
+    if (!posts.value.some((p) => p.id === result.data.id)) posts.value = [result.data, ...posts.value]
+    composer.open = false
+    composer.text = ''
+    composer.book = newBookDraft()
+    composer.kind = 'text'
+    composer.clientId = newPostId()
+    return true
+  }
+
+  // ------------------------------------------------------ the sheets of a book post
+
+  /** The post whose book sheet is open (a tap on the cover), and the one whose passage is shown large. */
+  const bookFor = ref<FeedPost | null>(null)
+  const quoteFor = ref<FeedPost | null>(null)
+  const openBook = (post: FeedPost) => (bookFor.value = post)
+  const closeBook = () => (bookFor.value = null)
+  const openQuote = (post: FeedPost) => (quoteFor.value = post)
+  const closeQuote = () => (quoteFor.value = null)
+
+  // ------------------------------------------------------------------ buddy reads
+
+  /** The buddy read she is joining or leaving right now (the button's busy state). */
+  const joiningId = ref<string | null>(null)
+
+  /**
+   * „Ich bin dabei“ and its way back: the database answers with the book as she now sees it (count and faces included),
+   * which replaces it wherever the post is held.
+   */
+  async function setJoined(post: FeedPost, joined: boolean): Promise<boolean> {
+    const data = api()
+    if (joiningId.value !== null || !post.book || post.book.status !== 'buddy' || post.mine) return false
+    actionError.value = null
+    if (!data) {
+      actionError.value = OFFLINE
+      return false
+    }
+    joiningId.value = post.id
+    const result = joined ? await data.joinBook(post.id) : await data.leaveBook(post.id)
+    joiningId.value = null
+    if (result.error !== null) {
+      actionError.value = result.error
+      void refreshPost(post.id)
+      return false
+    }
+    patch(post.id, (p) => ({ ...p, book: result.data }))
+    // The open list follows her own tap.
+    if (joinersFor.value?.id === post.id) void openJoiners(joinersFor.value)
+    return true
+  }
+
+  /** The sheet „Wer liest mit?“: everyone who joined and whom she may see. */
+  const joinersFor = ref<FeedPost | null>(null)
+  const joiners = ref<FeedBookJoiner[]>([])
+  const joinersStatus = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
+
+  async function openJoiners(post: FeedPost) {
+    const data = api()
+    joinersFor.value = post
+    joinersStatus.value = 'loading'
+    if (!data) {
+      joinersStatus.value = 'error'
+      return
+    }
+    const result = await data.bookJoiners(post.id)
+    if (joinersFor.value?.id !== post.id) return
+    if (result.error !== null) {
+      joinersStatus.value = 'error'
+      return
+    }
+    joiners.value = result.data
+    joinersStatus.value = 'ready'
+  }
+  function closeJoiners() {
+    joinersFor.value = null
   }
 
   // ------------------------------------------------------------------------ polls
@@ -858,6 +970,9 @@ export const useFeedStore = defineStore('feed', () => {
     asking.value = null
     reactorsFor.value = null
     votersFor.value = null
+    joinersFor.value = null
+    bookFor.value = null
+    quoteFor.value = null
     reactingId.value = null
   }
 
@@ -1218,6 +1333,20 @@ export const useFeedStore = defineStore('feed', () => {
     setKind,
     setPollEnds,
     pollProblem,
+    bookProblem,
+    joiningId,
+    setJoined,
+    joinersFor,
+    joiners,
+    joinersStatus,
+    openJoiners,
+    closeJoiners,
+    bookFor,
+    quoteFor,
+    openBook,
+    closeBook,
+    openQuote,
+    closeQuote,
     votingId,
     vote,
     pollMaybeEnded,
