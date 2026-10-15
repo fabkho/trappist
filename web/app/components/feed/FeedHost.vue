@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { firstName } from '~/components/orga/format'
 import { feed as copy } from '~/copy/feed'
+import { feedBook } from '~/copy/feedBook'
 import BookSearchPalette from '~/components/wizard/BookSearchPalette.vue'
 import type { BookSuggestion } from '~/data/bookSearch'
 import {
@@ -51,8 +52,11 @@ const KINDS = [
   { value: 'text', icon: 'quote' },
   { value: 'image', icon: 'camera' },
   { value: 'poll', icon: 'poll' },
-] as const satisfies ReadonlyArray<{ value: FeedKind; icon: 'quote' | 'camera' | 'poll' }>
+  { value: 'book', icon: 'book' },
+] as const satisfies ReadonlyArray<{ value: FeedKind; icon: 'quote' | 'camera' | 'poll' | 'book' }>
 const photoPost = computed(() => store.composer.kind === 'image')
+/** A book post (r10-feed-book): new, the book and its status's fields are `FeedBookFields`; changing one, her words only. */
+const bookPost = computed(() => store.composer.kind === 'book')
 /** A photo post she is changing: only its caption (the photos never change). */
 const editingPhotos = computed(() => editing.value && photoPost.value)
 const picker = ref<HTMLInputElement | null>(null)
@@ -406,6 +410,9 @@ const reactorsOpen = computed({
           <p class="text-caption text-ink-muted" data-testid="feed.composerPhotoNote">{{ store.composer.busy ? copy.composer.photos.uploading : copy.composer.photos.note }}</p>
         </section>
 
+        <!-- Buch (r10-feed-book): the book, what she shares of it and that choice's fields. -->
+        <FeedBookFields v-if="bookPost && !editing" />
+
         <!-- Umfrage (wave F4): the question, 2–6 answers (words or a book), one answer or several, an end. -->
         <section v-if="pollPost" class="flex flex-col gap-md" data-testid="feed.composerPoll">
           <UiTextArea
@@ -508,10 +515,10 @@ const reactorsOpen = computed({
           v-if="!pollPost"
           id="feed-body"
           v-model="text"
-          :label="photoPost ? copy.composer.captionLabel : copy.composer.label"
-          :placeholder="photoPost ? copy.composer.captionPlaceholder : copy.composer.placeholder"
+          :label="bookPost ? feedBook.composer.words : photoPost ? copy.composer.captionLabel : copy.composer.label"
+          :placeholder="bookPost ? feedBook.composer.wordsPlaceholder : photoPost ? copy.composer.captionPlaceholder : copy.composer.placeholder"
           :maxlength="FEED_BODY_MAX"
-          :data-autofocus="photoPost && !editing ? undefined : ''"
+          :data-autofocus="(photoPost || bookPost) && !editing ? undefined : ''"
           data-testid="feed.composerText"
         />
         <p v-if="!pollPost" class="figures -mt-sm text-right text-footnote text-ink-faint" aria-live="off" data-testid="feed.composerCount">
@@ -536,12 +543,15 @@ const reactorsOpen = computed({
           <p class="text-caption text-ink-muted" data-testid="feed.composerWhy">{{ why }}</p>
         </section>
         <p v-else class="text-caption text-ink-muted" data-testid="feed.composerEditNote">
-          {{ pollPost ? copy.composer.poll.editNote : editingPhotos ? copy.composer.editPhotoNote : copy.composer.editNote }}
+          {{ pollPost ? copy.composer.poll.editNote : bookPost ? feedBook.composer.editNote : editingPhotos ? copy.composer.editPhotoNote : copy.composer.editNote }}
         </p>
 
         <ErrorBanner v-if="store.composer.error" data-testid="feed.composerError">{{ store.composer.error }}</ErrorBanner>
       </div>
     </UiSheet>
+
+    <!-- The sheets a book post opens: its book, its passage large, who joined a call. -->
+    <FeedBookHost />
 
     <!-- The book search for a poll's answer, over the composer. -->
     <BookSearchPalette

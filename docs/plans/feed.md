@@ -450,3 +450,25 @@ after the first vote, 2–6 answers of words or books, single or multi select, o
 - **e2e**: none added. The rules are `feed_polls_test.sql` (102 cases), the calls and the store `web/tests/feed-polls.test.ts`, the helpers `feed-poll-pure.test.ts`.
 - **Shared local stack**: another branch's `profile_second_location` migration (kept local on main, #259) redefines `export_my_data` on the shared database; the poll export
   is verified against this migration's own definition. Whichever of the two merges later rebuilds `export_my_data` from the other.
+
+## Book posts as built (2026-10-15)
+
+Prototype first (three ideas as real components on a dev route, shots in `~/orca/specs/trappist/shots/fabkho-r10-feed-book/`), then the owner chose **all three**:
+„Lese gerade / Gerade beendet“ (idea a + d merged: one kind, a status), „Wer liest mit?“ (b) and „Stelle“ (c). Decisions made while building:
+
+- **A satellite table, like polls**: `feed_book_posts` holds the book and the status's fields (the plan's `book_title … book_status` columns on `feed_posts` were not built: five kinds of fields would have made `feed_posts` a
+  grab bag). Check constraints tie every field to its status (a page only while reading, stars only when finished, a start day only for a call, a passage only for a quote), so no later function can break the shapes.
+- **Five statuses, not four**: the plan's four plus `quote`. A passage is a book post of status `quote`, not a kind of its own, so the book sheet, the shelf hint, reports and the export treat it like the others.
+- **The page is optional, the total too**: the book search does not know a book's page count, so she types the page she is on and, if she likes, of how many; only with both the card draws the bar (`UiProgress`, as Libellus' reading card).
+- **Stars are text** (`★★★★☆` in the accent), as the owner asked; Libellus' `UiStars` (quarter stars) is not taken, there is no star token.
+- **Joins**: `feed_book_joins` (no grant, no policy), written only by `join_book_read` / `leave_book_read`; idempotent; not on her own call; the count, the first three faces and her own part come with the post (`feed_book`), the full list from
+  `feed_book_joiners`. Members she may not see (block, ban) are not counted. **No push** for a join and no group chat yet (the sheet says it comes later); both are small follow-ups on `feed_book_joins`.
+- **The shelf hint is client-side**: `shelfHint` compares title (and author, when both have one; case, accents, punctuation and the order of an author's name folded) with her own SuB and Lieblingsbücher on her phone; „Nicht meins“ is never hinted;
+  nothing about her shelf is sent.
+- **The book sheet is the profile's** (`ProfileBookSheet`): cover, Klappentext, „In <App> öffnen“; the post keeps the ISBN and Klappentext the search had, and our copy of the cover (`books` function, 6 s at most, as for a poll's book answer).
+- **Libellus**: taken over from its ReadingCard: the cover large at the left, the serif title, the author, the hairline `UiProgress`; from its covers the blurred copy behind a cover (`--blur-halo`) as the ground of a passage, under a veil of the card's
+  own colour so the ink reads in both themes. Deviates: no lamp glow (`--opacity-glow` is 0 here), stars as text, a chip for the status.
+- **Reports and the Orga**: the excerpt and the text she reads are the book, the passage, the verdict and the words (`feed_book_text`); the export lists her book posts and the calls she joined; Datenschutz says so.
+- **e2e**: none added. The rules are `feed_book_posts_test.sql` (85 cases), the calls and the store `web/tests/feed-book.test.ts`, the helpers `feed-book-pure.test.ts`; the screens are `scripts/feed-book-shots.spec.ts`.
+- **Shared local stack**: the migration is `20270420120000_feed_book_posts.sql`; it rebuilds `feed_post` (from the set-based reactions migration), `create_post`, `report_feed_item`, `admin_report` and `export_my_data` (from the polls migration)
+  (so polls stay in `feed_post` and the export); `feed_post` is rebuilt from #268's set-based definition (`feed_reaction_summary`), so the migration runs after `20270401120000_feed_reactions_set_based.sql`.

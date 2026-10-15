@@ -316,7 +316,7 @@ select tests.act_as(:'anna_id');
 select public.create_post(gen_random_uuid(), 'text', 'all', 'Nur Text') as p_text \gset
 select throws_ok(format($$ select public.edit_post(%L, '  ') $$, :'p_text'), '23514', 'feed_body_empty',
   'a text post''s words may not');
-select throws_ok($$ select public.create_post(gen_random_uuid(), 'book', 'all', 'x') $$, '23514', 'feed_kind_invalid',
+select throws_ok($$ select public.create_post(gen_random_uuid(), 'story', 'all', 'x') $$, '23514', 'feed_kind_invalid',
   'a kind that is not there yet is refused');
 select is((select array_agg(x order by x) from public.my_feed_media() x),
   (select array_agg(n order by n) from storage.objects, lateral (select name n) q

@@ -145,7 +145,7 @@ export const feed = {
     editNote: 'Du änderst nur den Text. Wer ihn sieht, bleibt wie es war. Danach steht „bearbeitet“ dabei.',
     /** The kind pills: what she writes (wave F3: words, photos). */
     kindLabel: 'Art des Beitrags',
-    kinds: { text: 'Text', image: 'Foto', poll: 'Umfrage' },
+    kinds: { text: 'Text', image: 'Foto', poll: 'Umfrage', book: 'Buch' },
     /** A photo post's words are a caption. */
     captionLabel: 'Bildunterschrift (optional)',
     captionPlaceholder: 'Schreib etwas zu deinen Fotos …',
