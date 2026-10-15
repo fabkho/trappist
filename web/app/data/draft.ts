@@ -10,6 +10,7 @@ import {
   type HandlesInput,
   type MoreInput,
   type OwnProfile,
+  type RecommendInput,
   type ScreenInput,
   type PassableStep,
   type Place,
@@ -26,6 +27,7 @@ import {
   type Hobby,
   type MoreAboutMe,
   type ReadingLanguage,
+  type RecommendedBook,
   type Screen,
   type ScreenKind,
 } from './more'
@@ -49,7 +51,7 @@ import type { KeyValueStorage } from './saveQueue'
  * `birthDate`: ISO `YYYY-MM-DD` as the date field gives it, '' while empty. `job` (Beruf, '' for none): a form
  * that has no field for it leaves it out and the write leaves her Beruf alone.
  */
-export type AboutValues = { name: string; birthDate: string; city: Place | null; job?: string }
+export type AboutValues = { name: string; birthDate: string; city: Place | null; city2?: Place | null; job?: string }
 /** Her weekends are not in it: they come from invite codes and the Orga, never from this form. */
 export type WeekendsGenreValues = { genres: Genre[]; genreOther: string }
 /** One field pair of a book list; `coverSource` is the picked suggestion's cover (`BookInput.coverSource`), kept until the list is saved. */
@@ -67,6 +69,13 @@ export type ScreenRow = {
   cover: string | null
   posterSource?: string | null
 }
+
+/**
+ * The book she recommends as its form holds it: a `BookRow` (a picked suggestion's cover as `coverSource`, its ISBN
+ * and Klappentext) and her sentence as typed. `cover` is the public URL of the stored cover, for a book that comes
+ * from the profile (only to draw it).
+ */
+export type RecommendRow = BookRow & { note: string; cover?: string | null }
 
 /**
  * "Mehr über dich" as its form holds it: the Serien & Filme, the SuB-Leichen rows,
@@ -88,6 +97,10 @@ export type MoreValues = {
   subCount: string
   /** Auto-Buy-Autor:innen: the places of the list, a place without a name is one left empty. */
   autobuyAuthors: AuthorRow[]
+  /** The city she would like to live in as typed. A draft kept from before the field has none: the stored one stays. */
+  dreamCity?: string
+  /** The book she recommends, null for none. A draft kept from before the field has none: the stored one stays. */
+  recommend?: RecommendRow | null
   instagram: string
   /** Her Goodreads link (a legacy name stays as it was). */
   goodreads: string
@@ -194,6 +207,9 @@ export function storedValues<S extends DraftStep>(step: S, p: OwnProfile | null)
       // database put it; a newly picked city is jittered afresh.
       city:
         p?.city && p.lat != null && p.lng != null ? { name: p.city, lat: p.lat, lng: p.lng } : null,
+      // The second place the same way (absent means "she has none").
+      city2:
+        p?.city2 && p.lat2 != null && p.lng2 != null ? { name: p.city2, lat: p.lat2, lng: p.lng2 } : null,
     }),
     'weekends-genre': () => ({
       genres: [...(p?.genres ?? [])],
@@ -216,6 +232,8 @@ export function storedValues<S extends DraftStep>(step: S, p: OwnProfile | null)
       subRange: p?.more.subRange ?? null,
       subCount: p?.more.subCount != null ? String(p.more.subCount) : '',
       autobuyAuthors: (p?.more.autobuyAuthors ?? []).map((a) => ({ ...a })),
+      dreamCity: p?.more.dreamCity ?? '',
+      recommend: p?.more.recommend ? recommendRowOf(p.more.recommend) : null,
       instagram: p?.handles.instagram ?? '',
       goodreads: p?.handles.goodreads ?? '',
       reado: p?.handles.reado ?? '',
@@ -246,9 +264,23 @@ export function formValues<S extends DraftStep>(
     more.subRange ??= null
     more.subCount ??= ''
     more.autobuyAuthors ??= []
+    // …nor has one from before the dream city and the recommended book: what is stored stays.
+    const stored = storedValues('more', p)
+    more.dreamCity ??= stored.dreamCity
+    if (more.recommend === undefined) more.recommend = stored.recommend
   }
   return values
 }
+
+/** The stored recommended book as the form's row. */
+export const recommendRowOf = (r: RecommendedBook): RecommendRow => ({
+  title: r.title,
+  author: r.author ?? '',
+  isbn: r.isbn,
+  blurb: r.blurb,
+  note: r.note ?? '',
+  cover: r.cover,
+})
 
 /** A stored screen as the form's row. */
 export const screenRowOf = (s: Screen): ScreenRow => ({ title: s.title, kind: s.kind, tmdbId: s.tmdbId, year: s.year, cover: s.cover })
@@ -417,6 +449,19 @@ export const authorInputs = (rows: readonly AuthorRow[]): AutobuyAuthorInput[] =
     .map((a) => ({ name: a.name.trim(), olKey: a.olKey, topWork: a.topWork }))
     .filter((a) => a.name !== '')
 
+/** The recommended book as the write takes it: null for none (no title), the book and her trimmed sentence else. */
+export function recommendInput(row: RecommendRow | null | undefined): RecommendInput | null {
+  if (!row || row.title.trim() === '') return null
+  return {
+    title: row.title.trim(),
+    author: row.author.trim() || null,
+    ...(row.coverSource ? { coverSource: row.coverSource } : {}),
+    ...(row.isbn ? { isbn: row.isbn } : {}),
+    ...(row.blurb ? { blurb: row.blurb } : {}),
+    note: row.note.trim() || null,
+  }
+}
+
 /** The step's form as the write it becomes (`createProfile().saveMore`). */
 export function moreInput(v: MoreValues): MoreInput {
   return {
@@ -434,6 +479,8 @@ export function moreInput(v: MoreValues): MoreInput {
     pets: [...(v.pets ?? [])],
     // Left out of a form from before the field: the stored list stays as it is.
     ...(v.autobuyAuthors ? { autobuyAuthors: authorInputs(v.autobuyAuthors) } : {}),
+    ...(v.dreamCity === undefined ? {} : { dreamCity: v.dreamCity.trim() || null }),
+    ...(v.recommend === undefined ? {} : { recommend: recommendInput(v.recommend) }),
     instagram: v.instagram.trim() || null,
     ...handlesFromForm(v),
   }
@@ -470,6 +517,26 @@ export function moreShown(
         olKey: a.olKey ?? null,
         topWork: a.topWork ?? null,
       })),
+      dreamCity: input.dreamCity === undefined ? (stored?.dreamCity ?? null) : input.dreamCity,
+      recommend:
+        input.recommend === undefined
+          ? (stored?.recommend ?? null)
+          : input.recommend
+            ? {
+                title: input.recommend.title,
+                author: input.recommend.author ?? null,
+                cover:
+                  (input.recommend.coverSource ? picked?.(input.recommend.coverSource) : null) ??
+                  v.recommend?.cover ??
+                  [stored?.recommend, ...(stored?.subBooks ?? [])].find(
+                    (k) => k?.cover && k.title === input.recommend!.title && (k.author ?? null) === (input.recommend!.author ?? null),
+                  )?.cover ??
+                  null,
+                isbn: input.recommend.isbn ?? null,
+                blurb: input.recommend.blurb ?? null,
+                note: input.recommend.note ?? null,
+              }
+            : null,
     },
     handles: {
       instagram: normaliseInstagram(input.instagram) || null,

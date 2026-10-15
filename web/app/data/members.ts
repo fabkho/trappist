@@ -18,6 +18,13 @@ export type MapMember = {
   /** The jittered pin (~2 km around the city centre she picked), never the centre. */
   lat: number
   lng: number
+  /**
+   * Her second place (Zweitwohnsitz), optional: the same shape as `city`, with its own jittered pin.
+   * The map draws a second face for her there (same style, same profile behind it); null without one.
+   */
+  city2: string | null
+  lat2: number | null
+  lng2: number | null
   /** Public URL of her photo, versioned like `getOwnProfile`'s; null → `initialsAvatar(name)`. */
   avatarUrl: string | null
   /** Every weekend she is linked to (retired ones too): the weekend filter matches on these. */
@@ -49,6 +56,8 @@ export type MemberProfile = {
   /** Her Beruf, shown under her name; null when she gave none. */
   job: string | null
   city: string
+  /** Her second place, optional: the head names both, „Hannover · Greifswald“. */
+  city2: string | null
   avatarUrl: string | null
   /**
    * The weekends she was at, retired ones included, as they read („Volume 3“, „Weekend London“;
@@ -83,6 +92,9 @@ type MapMemberRow = {
   city: string
   lat: number
   lng: number
+  city2: string | null
+  lat2: number | null
+  lng2: number | null
   avatar_path: string | null
   updated_at: string
   weekend_ids: string[]
@@ -98,6 +110,7 @@ type MemberProfileRow = {
   name: string
   age: number
   city: string
+  city2: string | null
   avatar_path: string | null
   updated_at: string
   weekend_volumes: number[]
@@ -124,6 +137,9 @@ type MemberProfileRow = {
   sub_count: number | null
   /** Her Auto-Buy-Autor:innen in order. */
   autobuy_authors?: Array<{ name: string; ol_key: string | null; top_work: string | null }>
+  /** The city she would like to live in for a while, and the book she would recommend to everyone. */
+  dream_city?: string | null
+  recommended_book?: { title: string; author: string | null; cover: string | null; isbn: string | null; blurb: string | null; note: string | null } | null
   job: string | null
   /** `MM-DD`, never the year. */
   birthday: string | null
@@ -176,6 +192,9 @@ export function createMembers(client: SupabaseClient) {
           city: m.city,
           lat: m.lat,
           lng: m.lng,
+          city2: m.city2,
+          lat2: m.lat2,
+          lng2: m.lng2,
           avatarUrl: url(m.avatar_path),
           weekendIds: m.weekend_ids,
           isMe: m.is_me,
@@ -216,6 +235,7 @@ export function createMembers(client: SupabaseClient) {
         birthday: data.birthday ?? null,
         job: data.job ?? null,
         city: data.city,
+        city2: data.city2,
         avatarUrl: url(data.avatar_path),
         weekends: data.weekends,
         genres: data.genres,

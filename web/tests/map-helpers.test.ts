@@ -6,9 +6,33 @@ import { DROP_MAX, dropDelays, springEasing } from '@/components/map/drop'
 import { GERMANY, MAX_BOUNDS, mercator, unmercator, worldSize } from '@/components/map/geo'
 import { OBSTACLE_SIZE, obstacleData, shelterGrid } from '@/components/map/obstacles'
 import { MAP_FONTS, MAP_TOKENS, themedPaint, themeStyle, tokenRefs, type MapColors } from '@/components/map/style'
+import { clusterMembers, memberFaces } from '@/components/map/faces'
 import { isLonely, membersFor, orderWeekends, ownWeekendIds, restoreFilter } from '@/components/map/weekends'
 import type { MapMember } from '@/data/members'
 import type { Weekend } from '@/data/profile'
+
+// ------------------------------------------------ her second place (r10)
+
+describe('the faces of a member with two places', () => {
+  it('draws one face per place, each named after its own city', () => {
+    const faces = memberFaces([member('me', [], true, false, 'Greifswald')])
+    expect(faces.map((face) => face.key)).toEqual(['me#1', 'me#2'])
+    expect(faces.map((face) => face.city)).toEqual(['Leipzig', 'Greifswald'])
+    // Both are hers: either pin opens the same profile.
+    expect(faces.map((face) => face.member.id)).toEqual(['me', 'me'])
+  })
+
+  it('leaves a member without a second place one face, and a half-written place none', () => {
+    expect(memberFaces([member('ida', [])])).toHaveLength(1)
+    const half = { ...member('lea', []), city2: null, lat2: 54.09, lng2: 13.38 }
+    expect(memberFaces([half])).toHaveLength(1)
+  })
+
+  it('counts a member once when both her places fold into one cluster', () => {
+    const faces = memberFaces([member('me', [], true, false, 'Leipzig'), member('ida', [])])
+    expect(clusterMembers(faces).map((face) => face.id)).toEqual(['me', 'ida'])
+  })
+})
 
 /**
  * The map's pure rules (#10, #11, #13): how faces fold into clusters, the order
@@ -160,13 +184,16 @@ describe('springEasing', () => {
 
 // ------------------------------------------------------------ the filter
 
-const member = (id: string, weekendIds: string[], isMe = false, isHost = false): MapMember => ({
+const member = (id: string, weekendIds: string[], isMe = false, isHost = false, second: string | null = null): MapMember => ({
   id,
   name: id,
   age: 30,
   city: 'Leipzig',
   lat: 51.34,
   lng: 12.37,
+  city2: second,
+  lat2: second ? 54.09 : null,
+  lng2: second ? 13.38 : null,
   avatarUrl: null,
   weekendIds,
   isMe,

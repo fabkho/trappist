@@ -408,6 +408,7 @@ let lastMedium = 300
                     :age="p.age"
                     :birthday="p.birthday"
                     :city="p.city"
+                    :city2="p.city2"
                     :emojis="p.more.emojis"
                     :about="p.bio"
                     testid="member"

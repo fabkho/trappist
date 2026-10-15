@@ -130,6 +130,10 @@ export const moreCopy = {
   job: 'Beruf',
   jobPlaceholder: 'z. B. Buchhändlerin',
   jobHint: 'Steht unter deinem Namen. Bis zu 60 Zeichen, kann leer bleiben.',
+  /** The city she would like to live in for a while (Profil bearbeiten, the wizard's last step). */
+  dreamCity: 'Würde gern leben in',
+  dreamCityPlaceholder: 'z. B. Lissabon',
+  dreamCityHint: 'Eine Stadt, in der du gern mal für eine Zeit leben würdest. Bis zu 60 Zeichen, kann leer bleiben.',
   /** On the profile. */
   instagramLink: (handle: string) => `@${handle}`,
   instagramLabel: (handle: string) => `@${handle} auf Instagram öffnen`,

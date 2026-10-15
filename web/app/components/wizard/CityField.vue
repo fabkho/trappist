@@ -14,13 +14,41 @@ import { useWizardStore, type City } from '~/stores/wizard'
  * sits in, so the first rows are the ones in view. On a page (`room`: the wizard) the field adds the keyboard's
  * height as room under itself while it has the keyboard, so the page can scroll the field up that far, and the
  * top bar's buttons do not cover its label. (A sheet needs none: it ends on the keyboard.)
+ *
+ * Zweiter Ort (Testrunde 10): a form may carry two of these. `testid`/`name` name the field's ids and test ids
+ * (`wizardAbout.city`/`wizard-city` for the Wohnort, `wizardAbout.city2`/`wizard-city2` for the second place),
+ * `label`/`placeholder`/`hint` its words, and `removable` adds „Entfernen“ in the label row — the form hears
+ * `remove` and takes the field away (its write then clears the stored second place).
  */
-const props = defineProps<{ error?: string; room?: boolean }>()
-const emit = defineEmits<{ edit: [] }>()
+const props = defineProps<{
+  error?: string
+  room?: boolean
+  /** The prefix of the test ids and the base of the field's ids: `wizardAbout` (`wizardAbout.city`, `wizard-city`). */
+  testid?: string
+  /** Which of the form's two places this field is: `city` (Wohnort) or `city2` (Zweiter Ort). It names the ids. */
+  name?: string
+  /** The label over the field; „Wohnort“ without one. */
+  label?: string
+  placeholder?: string
+  /** The sentence under the field while there is nothing to refuse; the wizard's hint without one. */
+  hint?: string
+  /** The second, optional place: the field carries „Entfernen“ in its label row (the form hears `remove`). */
+  removable?: boolean
+}>()
+const emit = defineEmits<{ edit: []; remove: [] }>()
 const picked = defineModel<Place | null>({ required: true })
 
 const wizard = useWizardStore()
 const query = ref(picked.value?.name ?? '')
+
+// The field's own ids and test ids: the Wohnort keeps the wizard's (`wizard-city`, `wizardAbout.city`), the
+// second place names its own (`wizard-city2`, `wizardAbout.city2`), so two fields on a page never share one.
+const prefix = computed(() => props.testid ?? 'wizardAbout')
+const field = computed(() => props.name ?? 'city')
+const testid = computed(() => `${prefix.value}.${field.value}`)
+const baseId = computed(() => `wizard-${field.value}`)
+const labelText = computed(() => props.label ?? copy.about.cityLabel)
+const hintText = computed(() => props.hint ?? copy.about.cityHint)
 
 // ------------------------------------------------------------ the city search
 
@@ -130,14 +158,26 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="cityField" class="city-field flex scroll-mt-md flex-col gap-xs" :class="room && 'room'">
-    <label for="wizard-city" class="text-footnote text-ink-faint">{{ copy.about.cityLabel }}</label>
+    <!-- The label row: the field's name and, for the optional second place, the way back out. -->
+    <span class="flex items-baseline justify-between gap-md">
+      <label :for="baseId" class="text-footnote text-ink-faint">{{ labelText }}</label>
+      <button
+        v-if="removable"
+        type="button"
+        class="text-footnote text-ink-faint underline underline-offset-2"
+        :data-testid="`${prefix}.${field}Remove`"
+        @click="emit('remove')"
+      >
+        {{ copy.about.cityRemove }}
+      </button>
+    </span>
 
     <div class="relative">
       <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pb-xs" :class="picked ? 'text-accent' : 'text-ink-faint'">
         <UiIcon :name="picked ? 'check' : 'search'" :size="18" />
       </span>
       <input
-        id="wizard-city"
+        :id="baseId"
         v-model="query"
         type="text"
         role="combobox"
@@ -146,15 +186,15 @@ onBeforeUnmount(() => {
         spellcheck="false"
         enterkeyhint="search"
         aria-autocomplete="list"
-        :aria-controls="listOpen ? 'wizard-city-results' : undefined"
+        :aria-controls="listOpen ? `${baseId}-results` : undefined"
         :aria-expanded="listOpen"
-        :aria-activedescendant="active >= 0 ? `wizard-city-${active}` : undefined"
+        :aria-activedescendant="active >= 0 ? `${baseId}-${active}` : undefined"
         :aria-invalid="error ? true : undefined"
-        :aria-describedby="error ? 'wizard-city-error' : 'wizard-city-hint'"
-        :placeholder="copy.about.cityPlaceholder"
+        :aria-describedby="error ? `${baseId}-error` : `${baseId}-hint`"
+        :placeholder="placeholder ?? copy.about.cityPlaceholder"
         class="min-h-(--size-touch) w-full border-b-(length:--stroke-rule) bg-transparent pb-xs pl-xl text-input text-ink caret-accent outline-none transition-colors duration-(--duration-quick) ease-standard placeholder:text-ink-faint"
         :class="error ? 'border-error' : 'border-hairline-strong focus:border-accent'"
-        data-testid="wizardAbout.city"
+        :data-testid="testid"
         @input="onQuery"
         @keydown="onKeydown"
         @blur="onBlur"
@@ -173,23 +213,23 @@ onBeforeUnmount(() => {
           v-if="!searching && searchError"
           class="px-inset py-ms text-caption text-error"
           role="alert"
-          data-testid="wizardAbout.searchError"
+          :data-testid="`${prefix}.searchError`"
         >
           {{ searchError }}
         </p>
         <p v-else-if="!searching && results.length === 0" class="px-inset py-ms text-caption text-ink-muted" role="status">
           {{ copy.about.cityNone }}
         </p>
-        <ul id="wizard-city-results" role="listbox" data-no-swipe :aria-label="copy.about.cityLabel" class="list-none p-0">
+        <ul :id="`${baseId}-results`" role="listbox" data-no-swipe :aria-label="labelText" class="list-none p-0">
           <li
             v-for="(city, index) in results"
-            :id="`wizard-city-${index}`"
+            :id="`${baseId}-${index}`"
             :key="`${city.name}|${city.region}`"
             role="option"
             :aria-selected="index === active"
             class="city-row relative flex min-h-(--size-row) cursor-pointer items-center gap-ms px-inset"
             :class="index === active ? 'bg-fill-strong' : 'hover:bg-fill'"
-            data-testid="wizardAbout.cityResult"
+            :data-testid="`${testid}Result`"
             @mousedown.prevent
             @click="pick(city)"
           >
@@ -202,10 +242,11 @@ onBeforeUnmount(() => {
         </ul>
       </UiRowGroup>
       <!-- Both services ask to be named wherever their answers are shown. -->
+      <!-- Both services ask to be named wherever their answers are shown. -->
       <p
         v-if="results.length > 0 && wizard.cityProvider"
         class="text-footnote text-ink-faint"
-        data-testid="wizardAbout.attribution"
+        :data-testid="`${prefix}.attribution`"
       >
         {{ copy.about.attribution }}
         <a
@@ -237,14 +278,14 @@ onBeforeUnmount(() => {
       </p>
     </div>
 
-    <p v-if="error" id="wizard-city-error" class="text-footnote text-error" data-testid="wizardAbout.cityError">
+    <p v-if="error" :id="`${baseId}-error`" class="text-footnote text-error" :data-testid="`${testid}Error`">
       {{ error }}
     </p>
-    <p v-else id="wizard-city-hint" class="text-footnote text-ink-faint">
-      {{ copy.about.cityHint }}
+    <p v-else :id="`${baseId}-hint`" class="text-footnote text-ink-faint">
+      {{ hintText }}
     </p>
     <!-- Room for the page to scroll the field up (`room`). -->
-    <div v-if="keyboardRoom" :style="{ height: keyboardRoom }" aria-hidden="true" data-testid="wizardAbout.keyboardRoom" />
+    <div v-if="keyboardRoom" :style="{ height: keyboardRoom }" aria-hidden="true" :data-testid="`${prefix}.keyboardRoom`" />
   </div>
 </template>
 

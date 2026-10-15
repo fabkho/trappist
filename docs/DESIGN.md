@@ -270,6 +270,8 @@ the titles below), **Lieblingsgenres** (any number, a ✦ list) and **Nicht mein
 quotation mark). "Mein Profil" adds the head with the avatar and "Bearbeiten", and the
 Einstellungen row below. The sheet adds the grabber, the ⋯ menu and the pinned action area.
 
+**Empfiehlt jedem.** Her one recommended book is a card in the profile body (`ProfileRecommend`): Libellus' review row (cover left, serif title, author, her sentence as a quote in the serif italic) on the `bg-fill` surface with the hairline edge; no new token, no layer component.
+
 **Profil bearbeiten — settings rows.** One page the way Libellus' Profile ends in its Account: the hero
 (her face in a ring, name, Beruf, a mono eyebrow), then groups (Über dich · Lesen · Bücher · Mehr über dich ·
 Externe Links), each an eyebrow over an inset `UiRowGroup` with a footnote where it says who sees what. Every field
@@ -294,7 +296,8 @@ MapLibre on OpenFreeMap's tiles with a style tuned to the palette: land `surface
 roads off below zoom 9 (minor `mapRoad`, main roads and motorways `mapRoadMajor`: quiet steps off the
 land), labels in `inkFaint` set in Geist, country borders `hairlineStrong`, state borders `hairline`.
 No POIs. The map is calm on purpose: the faces are the content. Markers are faces (`MemberAvatar`,
-40, a 2 px `surfaceRaised` ring, her own in the accent); overlapping faces, hers included, fold into a
+40, a 2 px `surfaceRaised` ring, her own in the accent); a member with a second place (r10) draws a second
+face at it, in the same style and with the same profile behind it; overlapping faces, hers included, fold into a
 cluster: a 44 `surfaceRaised` disc with the hairline edge and `shadow-raised`, the count in mono
 figures in `ink`, and the `accent` ring inside it when her own face is one of its members. The map runs edge to edge, up under the status bar.
 **Filter chips float at the top, over the map, no band**, in one row that scrolls sideways under
@@ -322,7 +325,7 @@ face or under the chips: they are left out there.
 - Contrast ≥ 4.5:1 for text in both themes; `inkFaint` is the faintest ink for text.
 - Touch targets ≥ 44×44, including the quiet text buttons.
 - Every field has a real label; the sentence under a field is announced with it.
-- Every face marker has an accessibility label "Name, Stadt".
+- Every face marker has an accessibility label "Name, Stadt" (both of a member's faces name the city of their own pin).
 - The map has a list alternative: Friends → "Alle Mitglieder".
 - Reduce Motion: every transition finishes at once; state still changes.
 

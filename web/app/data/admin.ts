@@ -595,6 +595,9 @@ type MemberDetailRow = {
   sub_range?: string | null
   sub_count?: number | null
   autobuy_authors?: Array<{ name: string; ol_key: string | null; top_work: string | null }>
+  dream_city?: string | null
+  /** The Orga reads the book's title, author and her sentence (no cover). */
+  recommended_book?: { title: string; author?: string | null; note?: string | null } | null
   job?: string | null
   instagram?: string | null
   goodreads?: string | null

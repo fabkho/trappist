@@ -8,6 +8,7 @@ import EditSheetAutobuy from './EditSheetAutobuy.vue'
 import EditSheetBooks from './EditSheetBooks.vue'
 import EditSheetCity from './EditSheetCity.vue'
 import EditSheetFields from './EditSheetFields.vue'
+import EditSheetRecommend from './EditSheetRecommend.vue'
 import EditSheetLink from './EditSheetLink.vue'
 import EditSheetPills from './EditSheetPills.vue'
 import EditSheetScreens from './EditSheetScreens.vue'
@@ -64,12 +65,14 @@ async function act() {
   >
     <template v-if="row">
       <EditSheetText v-if="row === 'name' || row === 'job' || row === 'emojis'" :key="cycle" ref="body" :field="row" @submit="act" />
+      <EditSheetText v-else-if="row === 'dreamcity'" :key="cycle" ref="body" field="dreamCity" @submit="act" />
       <EditSheetCity v-else-if="row === 'city'" :key="cycle" ref="body" />
       <StepBio v-else-if="row === 'bio'" :key="cycle" ref="body" mode="edit" />
       <StepPhoto v-else-if="row === 'photo'" :key="cycle" ref="body" mode="edit" />
       <EditSheetPills v-else-if="row === 'genres' || row === 'drinks' || row === 'hobbies'" :key="cycle" ref="body" :kind="row" />
       <EditSheetFields v-else-if="row === 'format' || row === 'subsize' || row === 'pets'" :key="cycle" ref="body" :kind="row" />
       <EditSheetBooks v-else-if="row === 'top' || row === 'hate' || row === 'sub'" :key="cycle" ref="body" :list="row" />
+      <EditSheetRecommend v-else-if="row === 'recommend'" :key="cycle" ref="body" />
       <EditSheetAutobuy v-else-if="row === 'autobuy'" :key="cycle" ref="body" />
       <EditSheetScreens v-else-if="row === 'screens'" :key="cycle" ref="body" />
       <EditSheetWeekends v-else-if="row === 'weekends'" :key="cycle" />

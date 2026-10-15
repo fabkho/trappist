@@ -13,6 +13,7 @@ export const EDIT_ROWS = [
   'name',
   'job',
   'city',
+  'dreamcity',
   'bio',
   'weekends',
   'invite',
@@ -23,6 +24,7 @@ export const EDIT_ROWS = [
   'sub',
   'subsize',
   'autobuy',
+  'recommend',
   'screens',
   'drinks',
   'hobbies',
@@ -50,6 +52,7 @@ const GROUP_OF: Record<AnyRow, EditGroup> = {
   job: 'about',
   birthday: 'about',
   city: 'about',
+  dreamcity: 'about',
   bio: 'about',
   weekends: 'read',
   invite: 'read',
@@ -61,6 +64,7 @@ const GROUP_OF: Record<AnyRow, EditGroup> = {
   sub: 'books',
   subsize: 'books',
   autobuy: 'books',
+  recommend: 'books',
   screens: 'more',
   drinks: 'more',
   hobbies: 'more',
@@ -83,7 +87,8 @@ export function rowOfRefusal(step: PassableStep, field: ProfileField | null): An
   switch (step) {
     case 'about':
       if (field === 'birthDate') return 'birthday'
-      if (field === 'city') return 'city'
+      // Both places live in the Wohnort row (its sheet holds the second one too).
+      if (field === 'city' || field === 'city2') return 'city'
       if (field === 'job') return 'job'
       return 'name'
     case 'photo':
@@ -111,6 +116,10 @@ export function rowOfRefusal(step: PassableStep, field: ProfileField | null): An
           return 'subsize'
         case 'autobuyAuthors':
           return 'autobuy'
+        case 'dreamCity':
+          return 'dreamcity'
+        case 'recommend':
+          return 'recommend'
         case 'drinks':
         case 'drinkOther':
           return 'drinks'
