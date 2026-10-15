@@ -36,7 +36,7 @@ A field counts **only when both members filled it in** — an empty field is *un
 | Serien & Filme | 1.5 | Shared titles, saturated | „Ihr schaut beide gern ‚Gilmore Girls‘.“ |
 | Hobbys | 1.25 | Dice, weighted by rarity | „Ihr mögt beide Wandern.“ |
 | Lesesprache | 1 | same 1 · one „gemischt“ 0.5 · de/en 0 | only for en / gemischt: „Ihr lest beide am liebsten auf Englisch.“ |
-| Distance | 1.5 | `e^(−km/150)` (same city ≈ 1, Hamburg–Berlin 0.18) | same city, or under 60 km rounded to 5 km |
+| Distance | 1.5 | `e^(−km/150)` over the nearest of the up-to-four pairs of her two places (same city ≈ 1, Hamburg–Berlin 0.18) | same city, or under 60 km rounded to 5 km |
 | Drinks | 0.5 | Dice | „Beim Lesen trinkt ihr beide am liebsten Tee.“ |
 | Emojis | 0.5 | Dice | „Gleiche Lieblings-Emojis: 📚“ |
 | Age | 0.5 | `1 − |Δ|/25` | **never** a reason |
@@ -123,7 +123,8 @@ author-less ones only with titles that share their first or last three letters, 
 database's biggest cost (14 Oct 2026: `member_suggestions` + `shared_with` 34 % of its time, ~670 ms per call on the
 hosted Nano). The sides never depend on who asks, so `matching_cache` keeps every member's side and
 `matching_cache_meta` the document frequencies and the member count of that build. Triggers on everything a side is
-made of (profiles' matching fields, `completed_at`, the account's `hidden`/`banned_at`, books, screens, Auto-Buy
+made of (profiles' matching fields — her second place `city2/lat2/lng2` among them since r10,
+`20270415120000_profile_second_location.sql` —, `completed_at`, the account's `hidden`/`banned_at`, books, screens, Auto-Buy
 authors, weekends and her weekends, `book_aliases`) bump a version; the next `member_suggestions()` / `shared_with()`
 rebuilds the whole cache once (an advisory lock: one rebuild at a time) and everybody reads it until the next write.
 Whole, not per member, because a side depends on everybody (canonical titles, TMDB entries and author keys are
