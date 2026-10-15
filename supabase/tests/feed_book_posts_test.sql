@@ -8,7 +8,7 @@
 -- members she blocked; edit_post changes the words only; reports, export, deleting.
 
 begin;
-select plan(90);
+select plan(106);
 
 create schema if not exists tests;
 
@@ -267,6 +267,76 @@ select is((select x ->> 'question' from jsonb_array_elements(public.export_my_da
 select ok(public.export_my_data() ?& array['account', 'profile', 'books', 'weekends', 'connections', 'conversations', 'feed_posts', 'feed_reactions', 'feed_comments', 'feed_poll_votes', 'feed_book_joins', 'notification_prefs'],
   'every list the export has had is still in it');
 reset role;
+
+
+-- ------------------------------------- who counts as a joiner: banned, hidden, blocked (feed_book_joins_readable)
+select tests.member('Eva') as eva_id \gset
+select tests.member('Frieda') as frieda_id \gset
+select tests.act_as(:'frieda_id');
+select public.create_post(gen_random_uuid(), 'book', 'all', null, null, null, '{"status":"buddy","title":"Wer zählt"}') as b8 \gset
+reset role;
+select tests.act_as(:'berit_id');
+select public.join_book_read(:'b8');
+reset role;
+select tests.act_as(:'eva_id');
+select public.join_book_read(:'b8');
+reset role;
+select tests.act_as(:'olga_id');
+select public.join_book_read(:'b8');
+reset role;
+select tests.act_as(:'dora_id');
+select public.join_book_read(:'b8');
+reset role;
+-- In the order they joined.
+update public.feed_book_joins set created_at = now() - interval '4 hours' where post_id = :'b8' and account_id = :'berit_id';
+update public.feed_book_joins set created_at = now() - interval '3 hours' where post_id = :'b8' and account_id = :'eva_id';
+update public.feed_book_joins set created_at = now() - interval '2 hours' where post_id = :'b8' and account_id = :'olga_id';
+update public.feed_book_joins set created_at = now() - interval '1 hour' where post_id = :'b8' and account_id = :'dora_id';
+
+select tests.act_as(:'clara_id');
+select is((public.feed_post(:'b8') -> 'book' ->> 'join_count')::int, 4, 'four joined, and Clara sees all of them');
+reset role;
+
+-- Eva is banned, Olga hides her profile (an Orga member may), Clara blocks Dora.
+update public.accounts set banned_at = now() where id = :'eva_id';
+select tests.act_as(:'olga_id');
+select public.set_profile_hidden(true);
+reset role;
+select tests.act_as(:'clara_id');
+select public.block_member(:'dora_id');
+select is((public.feed_post(:'b8') -> 'book' ->> 'join_count')::int, 1, 'Clara: a banned, a hidden and a blocked joiner are gone from the count');
+select is(public.feed_post(:'b8') -> 'book' -> 'joiners' -> 0 ->> 'name', 'Berit', 'and only Berit is left among the faces');
+select is(jsonb_array_length(public.feed_post(:'b8') -> 'book' -> 'joiners'), 1, 'one face');
+select is(jsonb_array_length(public.feed_book_joiners(:'b8')), 1, 'and one row in the list');
+reset role;
+select tests.act_as(:'berit_id');
+select is((public.feed_post(:'b8') -> 'book' ->> 'join_count')::int, 2, 'Berit blocked nobody: Dora counts, the banned and the hidden do not');
+select is((select string_agg(x ->> 'name', ',' order by x ->> 'joined_at') from jsonb_array_elements(public.feed_book_joiners(:'b8')) x), 'Berit,Dora', 'the list says the same');
+reset role;
+select tests.act_as(:'olga_id');
+select is((public.feed_post(:'b8') -> 'book' ->> 'join_count')::int, 3, 'the hidden admin still sees herself (and Berit and Dora)');
+select is((public.feed_post(:'b8') -> 'book' ->> 'joined'), 'true', 'and that she joined');
+reset role;
+select tests.act_as(:'frieda_id');
+select is((public.feed_post(:'b8') -> 'book' ->> 'join_count')::int, 2, 'the author sees Berit and Dora');
+reset role;
+
+-- Leaving always works for her own row: Frieda blocks Berit, Berit can no longer read the call and still leaves it.
+select tests.act_as(:'frieda_id');
+select public.block_member(:'berit_id');
+reset role;
+select tests.act_as(:'berit_id');
+select throws_ok(format($$ select public.feed_post(%L) $$, :'b8'), 'P0002', 'feed_post_unavailable', 'a block hides the call from Berit');
+select is(public.leave_book_read(:'b8'), null, 'she can still leave it (nothing to read back)');
+reset role;
+select is((select count(*)::int from public.feed_book_joins where post_id = :'b8' and account_id = :'berit_id'), 0, 'and her row is gone');
+
+-- The checks of the table itself: what slips past a null in a comparison.
+insert into public.feed_posts (author_id, kind, visibility, body, client_id) values (:'frieda_id', 'book', 'all', null, gen_random_uuid()) returning id as c1 \gset
+insert into public.feed_posts (author_id, kind, visibility, body, client_id) values (:'frieda_id', 'book', 'all', null, gen_random_uuid()) returning id as c2 \gset
+select throws_ok(format($$ insert into public.feed_book_posts (post_id, status, book_title) values (%L, 'quote', 'X') $$, :'c1'), '23514', null, 'the table refuses a quote post without a quote');
+select throws_ok(format($$ insert into public.feed_book_posts (post_id, status, book_title, page_count) values (%L, 'reading', 'X', 300) $$, :'c2'), '23514', null, 'and a total without a page');
+select lives_ok(format($$ insert into public.feed_book_posts (post_id, status, book_title, progress_page, page_count) values (%L, 'reading', 'X', 12, 300) $$, :'c2'), 'while a page with its total goes in');
 
 -- ----------------------------------------------------------------- deleting
 

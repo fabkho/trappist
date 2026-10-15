@@ -53,7 +53,7 @@ create table public.feed_book_posts (
   constraint feed_book_posts_blurb_len check (book_blurb is null or char_length(book_blurb) between 1 and 2000),
   constraint feed_book_posts_progress check (
     (progress_page is null and page_count is null)
-    or (status = 'reading' and progress_page between 1 and 10000
+    or (status = 'reading' and coalesce(progress_page between 1 and 10000, false)
         and (page_count is null or (page_count between 1 and 10000 and progress_page <= page_count)))),
   constraint feed_book_posts_rating check (
     (rating is null and verdict is null)
@@ -61,7 +61,8 @@ create table public.feed_book_posts (
         and (verdict is null or char_length(verdict) between 1 and 140))),
   constraint feed_book_posts_starts check (starts_on is null or status = 'buddy'),
   constraint feed_book_posts_quote check (
-    (status = 'quote' and char_length(quote) between 1 and 400 and (quote_page is null or quote_page between 1 and 10000))
+    (status = 'quote' and quote is not null and char_length(quote) between 1 and 400
+        and (quote_page is null or quote_page between 1 and 10000))
     or (status <> 'quote' and quote is null and quote_page is null))
 );
 
@@ -90,12 +91,50 @@ revoke all on public.feed_book_posts, public.feed_book_joins from anon, authenti
 
 -- ----------------------------------------------------------------- the reads
 
+-- The joins of buddy read p_post that the caller may read, set-based like feed_reactions_readable (#268): none unless she
+-- reads the post (feed_post_visible, asked once) and her own profile is complete and not banned; a joiner only when
+-- member_visible would say yes — profile complete, account not banned, not a hidden admin (unless it is her), no block
+-- either way. One pass over the joins and the joiners' rows instead of a chain of calls per joiner. Internal.
+create or replace function public.feed_book_joins_readable(p_post uuid)
+returns setof public.feed_book_joins
+language plpgsql
+stable
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  v_me uuid := auth.uid();
+begin
+  if v_me is null
+     or not public.profile_is_complete(v_me)
+     or public.is_banned(v_me)
+     or not public.feed_post_visible(p_post) then
+    return;
+  end if;
+  return query
+    select j.*
+      from public.feed_book_joins j
+      join public.profiles pr on pr.id = j.account_id and pr.completed_at is not null
+      join public.accounts a on a.id = j.account_id and a.banned_at is null and (a.id = v_me or not a.hidden)
+     where j.post_id = p_post
+       and not exists (select 1 from public.blocks b
+                        where (b.blocker_id = v_me and b.blocked_id = j.account_id)
+                           or (b.blocker_id = j.account_id and b.blocked_id = v_me));
+end;
+$$;
+
+comment on function public.feed_book_joins_readable(uuid) is
+  'The joins of a buddy read the caller may read, set-based: none unless she reads the post; a joiner only when '
+  'member_visible would say yes (complete, not banned, not a hidden admin, no block either way). Internal.';
+
+revoke all on function public.feed_book_joins_readable(uuid) from public, anon, authenticated;
+
 -- The book of post p_post as the app draws it, for a post the caller may read (null for another kind and for a post she
 -- may not read):
 --   {status, title, author, cover, isbn, blurb, progress_page, page_count, rating, verdict, starts_on, quote, quote_page,
 --    joined (bool), join_count, joiners [the first three {id, name, avatar_path, updated_at}]}
 -- `joined`, `join_count` and `joiners` are for a buddy read; others read false, 0, []. Members she may not see (block,
--- ban) are not counted, as nowhere in the Feed.
+-- ban, a hidden admin) are not counted, as nowhere in the Feed (feed_book_joins_readable).
 create or replace function public.feed_book(p_post uuid)
 returns jsonb
 language plpgsql
@@ -106,6 +145,8 @@ as $$
 declare
   v_uid uuid := auth.uid();
   v_book public.feed_book_posts;
+  v_count integer;
+  v_faces jsonb;
 begin
   if v_uid is null or not public.feed_post_visible(p_post) then
     return null;
@@ -114,6 +155,15 @@ begin
   if not found then
     return null;
   end if;
+  -- The count and the first three faces, from one pass over what she may see.
+  select count(*)::int,
+         coalesce(jsonb_agg(jsonb_build_object('id', pr.id, 'name', pr.name, 'avatar_path', pr.avatar_path,
+                                               'updated_at', pr.updated_at)
+                            order by x.n) filter (where x.n <= 3), '[]'::jsonb)
+    into v_count, v_faces
+    from (select r.account_id, row_number() over (order by r.created_at, r.account_id) as n
+            from public.feed_book_joins_readable(p_post) r) x
+    join public.profiles pr on pr.id = x.account_id;
   return jsonb_build_object(
     'status', v_book.status,
     'title', v_book.book_title,
@@ -129,19 +179,8 @@ begin
     'quote', v_book.quote,
     'quote_page', v_book.quote_page,
     'joined', exists (select 1 from public.feed_book_joins j where j.post_id = p_post and j.account_id = v_uid),
-    'join_count', (select count(*)::int
-                     from public.feed_book_joins j
-                    where j.post_id = p_post and (j.account_id = v_uid or public.visible_between(v_uid, j.account_id))),
-    'joiners', coalesce((
-      select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'avatar_path', x.avatar_path,
-                                          'updated_at', x.updated_at)
-                       order by x.created_at, x.id)
-        from (select pr.id, pr.name, pr.avatar_path, pr.updated_at, j.created_at
-                from public.feed_book_joins j
-                join public.profiles pr on pr.id = j.account_id
-               where j.post_id = p_post and (j.account_id = v_uid or public.visible_between(v_uid, j.account_id))
-               order by j.created_at, j.account_id
-               limit 3) x), '[]'::jsonb));
+    'join_count', v_count,
+    'joiners', v_faces);
 end;
 $$;
 
@@ -176,9 +215,8 @@ begin
     select jsonb_agg(jsonb_build_object('id', pr.id, 'name', pr.name, 'avatar_path', pr.avatar_path,
                                         'updated_at', pr.updated_at, 'joined_at', j.created_at)
                      order by j.created_at, j.account_id)
-      from public.feed_book_joins j
-      join public.profiles pr on pr.id = j.account_id
-     where j.post_id = p_post and (j.account_id = v_uid or public.visible_between(v_uid, j.account_id))), '[]'::jsonb);
+      from public.feed_book_joins_readable(p_post) j
+      join public.profiles pr on pr.id = j.account_id), '[]'::jsonb);
 end;
 $$;
 
@@ -249,7 +287,8 @@ comment on function public.join_book_read(uuid) is
 revoke all on function public.join_book_read(uuid) from public, anon;
 grant execute on function public.join_book_read(uuid) to authenticated;
 
--- She takes it back. Nothing to take back is fine. Returns the book as she now sees it.
+-- She takes it back. Nothing to take back is fine. Her own row goes whether or not she can still read the post; returns
+-- the book as she now sees it, or null when she cannot (or it is no call).
 create or replace function public.leave_book_read(p_post uuid)
 returns jsonb
 language plpgsql
@@ -262,17 +301,18 @@ begin
   if v_uid is null then
     raise exception 'not_signed_in' using errcode = 'insufficient_privilege';
   end if;
+  -- Leaving always works for her own row, also on a call she can no longer read (a block, the Orga hid it).
+  delete from public.feed_book_joins where post_id = p_post and account_id = v_uid;
   if not exists (select 1 from public.feed_book_posts b where b.post_id = p_post and b.status = 'buddy')
      or not public.feed_post_visible(p_post) then
-    raise exception 'feed_post_unavailable' using errcode = 'no_data_found';
+    return null;
   end if;
-  delete from public.feed_book_joins where post_id = p_post and account_id = v_uid;
   return public.feed_book(p_post);
 end;
 $$;
 
 comment on function public.leave_book_read(uuid) is
-  'The caller takes back her join of a buddy read she may read. Returns feed_book. Raises feed_post_unavailable, not_signed_in.';
+  'The caller takes back her join of a buddy read: her own row goes even when she can no longer read the post. Returns feed_book, or null when she cannot read the post or it is no call. Raises not_signed_in.';
 
 revoke all on function public.leave_book_read(uuid) from public, anon;
 grant execute on function public.leave_book_read(uuid) to authenticated;
