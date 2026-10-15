@@ -3,13 +3,14 @@
 --
 -- member_suggestions() and shared_with() read the members' sides from matching_cache, rebuilt by
 -- matching_cache_fresh() whenever a write changed what a side is made of. Covered: the cache is out of reach of
--- members; after every kind of write (books, profile fields, screens, Auto-Buy authors, weekends, aliases, hidden,
+-- members; after every kind of write (books, profile fields — the second place included,
+-- 20270426120000_profile_second_location.sql —, screens, Auto-Buy authors, weekends, aliases, hidden,
 -- banned, unfinished) it holds exactly what matching_sides() returns, with the same frequencies and count; writes
 -- that change nothing a side reads leave it alone; the two functions answer exactly as computed without the cache,
 -- in the same transaction as the write; a deleted member's row goes with her at once.
 
 begin;
-select plan(48);
+select plan(49);
 
 create schema if not exists tests;
 
@@ -202,6 +203,12 @@ select ok(tests.version() > :v and tests.cache_matches(), 'genres and hobbies: b
 select tests.version() as v \gset
 update public.profiles set city = 'Fernstadt', lat = 48.57, lng = 13.43 where id = :'fine';
 select ok(tests.version() > :v and tests.cache_matches(), 'the city: bumped, matches');
+
+-- Ein zweiter Ort ist eine Eingabe wie der erste (20270426120000_profile_second_location.sql): Abstand und
+-- "gleiche Stadt" gelten über beide, also muss auch er den Cache wecken.
+select tests.version() as v \gset
+update public.profiles set city2 = 'Nahstadt', lat2 = 54.10, lng2 = 13.40 where id = :'fine';
+select ok(tests.version() > :v and tests.cache_matches(), 'the second place: bumped, matches');
 
 select tests.version() as v \gset
 insert into public.screens (profile_id, position, title, kind, tmdb_id, tmdb_checked_at) values

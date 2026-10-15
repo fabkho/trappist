@@ -449,7 +449,8 @@ after the first vote, 2–6 answers of words or books, single or multi select, o
 - **A pinned poll** is drawn as an ordinary poll card first in the list: the lit announcement card has a headline, a poll has an interaction.
 - **e2e**: none added. The rules are `feed_polls_test.sql` (102 cases), the calls and the store `web/tests/feed-polls.test.ts`, the helpers `feed-poll-pure.test.ts`.
 - **Shared local stack**: another branch's `profile_second_location` migration (kept local on main, #259) redefines `export_my_data` on the shared database; the poll export
-  is verified against this migration's own definition. Whichever of the two merges later rebuilds `export_my_data` from the other.
+  is verified against this migration's own definition. Whichever of the two merges later rebuilds `export_my_data` from the other — both are on main now, and the
+  second place's file (`20270426120000_profile_second_location.sql`, last of the three that rebuild it) is built from the latest of them, so the polls stay in.
 
 ## Book posts as built (2026-10-15)
 
