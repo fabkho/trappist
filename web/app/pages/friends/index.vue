@@ -4,7 +4,6 @@ import { inbox as copy } from '~/copy/inbox'
 import { aboutHer, andSentence, matching as matchingCopy, reasonSentence, sentenceParts } from '~/copy/matching'
 import { member as memberCopy } from '~/copy/member'
 import { shell } from '~/copy/shell'
-import { DELETED_MEMBER_NAME } from '~/data/chat'
 import { coverFrom, reasonBook, type Reason } from '~/data/matching'
 import type { MapMember } from '~/data/members'
 import { useInboxStore } from '~/stores/inbox'
@@ -23,12 +22,14 @@ import { useSessionStore } from '~/stores/session'
 //    answered right there.
 // 2. "Von dir angefragt": the requests she sent, one row of faces that unfolds
 //    (UiReveal) into rows she can take back.
-// 3. "Ungelesen" as Home's tally, leading to the newest unread conversation.
-// 4. Gespräche as Libellus rows (face, name, the last line, the time, a dot).
-// 5. „Vielleicht passt ihr zusammen“ as Home's shelf: a cover each (the book you
+// 3. Gespräche: one list, every chat by its latest message, newest first (the order and the
+//    live move-up are the store's, `stores/inbox.ts` / `data/inbox.ts`); her unread ones
+//    carry their marker in it (a dot, the name in semibold, the line in ink) — there is no
+//    unread section of its own (owner's round r10, „wie bei WhatsApp“).
+// 4. „Vielleicht passt ihr zusammen“ as Home's shelf: a cover each (the book you
 //    share, else one she loves) with her face on it (`member_suggestions()`).
 //    No number, never a ranking: six faces, best first, nothing more.
-// 6. „Alle Mitglieder“: the list alternative to the map (docs/DESIGN.md §10),
+// 5. „Alle Mitglieder“: the list alternative to the map (docs/DESIGN.md §10),
 //    one row that unfolds into every member she can see.
 //
 // An unfinished profile sees the locked state (ShellGate). Every tap is
@@ -85,14 +86,6 @@ const content = computed(() => !store.isEmpty)
 
 type Conversation = (typeof store.conversations)[number]
 
-/** Her first name; "Gelöschtes Mitglied" (#21) is no name and stays whole. */
-const shortName = (name: string) => (name === DELETED_MEMBER_NAME ? name : (name.split(' ')[0] ?? name))
-
-const latest = computed(() => {
-  const row = store.latestUnread
-  return row?.lastMessage ? { name: shortName(row.name), time: activityLabel(row.lastMessage.at) } : null
-})
-
 /** The preview line: "Du: " in front of her own. */
 function preview(conversation: Conversation): string {
   const last = conversation.lastMessage
@@ -106,12 +99,6 @@ const conversationLabel = (conversation: Conversation) =>
   `${copy.conversations.open(conversation.isHost ? `${conversation.name}, ${memberCopy.host}` : conversation.name)}${
     conversation.unread ? `, ${copy.conversations.unread(conversation.unread)}` : ''
   }`
-
-/** The tally leads to the newest unread conversation, when there is one to open. */
-const newestUnread = computed(() => {
-  const row = store.latestUnread
-  return row && openable(row) ? `/friends/${row.conversationId}` : undefined
-})
 
 // ------------------------------------------------------------ sent requests
 
@@ -436,32 +423,7 @@ const memberLabel = (m: MapMember) =>
             </UiReveal>
           </section>
 
-          <!-- 3 · What is unread, as Home's tally. -->
-          <component
-            :is="newestUnread ? 'NuxtLink' : 'section'"
-            v-if="store.unreadTotal > 0"
-            key="unread"
-            :to="newestUnread"
-            class="-mx-sm flex items-center justify-between gap-md border-y-(length:--stroke-hairline) border-hairline-strong px-sm py-ms"
-            :class="newestUnread && 'active:bg-fill-strong'"
-            data-testid="inbox.unread"
-          >
-            <span class="flex min-w-0 flex-col gap-ms">
-              <span class="text-body text-ink-muted" data-testid="inbox.unreadLabel">{{ copy.summary.unreadTally }}</span>
-              <span class="ticks" aria-hidden="true">
-                <span v-for="n in Math.min(store.unreadTotal, 20)" :key="n" class="tick" :class="{ fifth: n % 5 === 0 }" />
-              </span>
-              <span v-if="latest" class="figures truncate text-meta text-ink-faint" data-testid="inbox.unreadFrom">
-                {{ copy.summary.unreadFrom(latest.name, latest.time) }}
-              </span>
-            </span>
-            <span class="flex shrink-0 items-center gap-xs">
-              <span class="text-figure text-ink tabular-nums" data-testid="inbox.unreadCount">{{ store.unreadTotal }}</span>
-              <UiIcon v-if="newestUnread" name="chevron" :size="15" class="text-ink-ghost" />
-            </span>
-          </component>
-
-          <!-- 4 · The conversations, as Libellus rows. -->
+          <!-- 3 · Every chat, one list, by its latest message (no unread group beside it). -->
           <section key="conversations" data-testid="inbox.conversations">
             <div class="flex h-(--size-touch) items-center justify-between">
               <h2 class="eyebrow">{{ copy.conversations.heading }}</h2>
@@ -500,13 +462,19 @@ const memberLabel = (m: MapMember) =>
                     <NuxtLink
                       v-if="openable(conversation)"
                       :to="`/friends/${conversation.conversationId}`"
-                      class="link truncate text-body font-medium text-ink"
+                      class="link truncate text-body text-ink"
+                      :class="conversation.unread ? 'font-semibold' : 'font-medium'"
                       :aria-label="conversationLabel(conversation)"
                       data-testid="inbox.conversationLink"
                     >
                       {{ conversation.name }}
                     </NuxtLink>
-                    <span v-else class="truncate text-body font-medium" data-testid="inbox.conversationName">
+                    <span
+                      v-else
+                      class="truncate text-body"
+                      :class="conversation.unread ? 'font-semibold' : 'font-medium'"
+                      data-testid="inbox.conversationName"
+                    >
                       {{ conversation.name }}
                     </span>
                     <MemberHostBadge v-if="conversation.isHost && !conversation.departed" />
@@ -533,7 +501,7 @@ const memberLabel = (m: MapMember) =>
             </p>
           </section>
 
-          <!-- 5 · Who she might like, each on the cover of a book, as Home's shelf. -->
+          <!-- 4 · Who she might like, each on the cover of a book, as Home's shelf. -->
           <section v-if="suggestions.length" key="suggestions" data-testid="inbox.suggestions">
             <div class="flex h-(--size-touch) items-center">
               <h2 class="eyebrow">{{ matchingCopy.suggestions.title }}</h2>
@@ -581,7 +549,7 @@ const memberLabel = (m: MapMember) =>
             </ul>
           </section>
 
-          <!-- 6 · The list alternative to the map: everybody, one row that unfolds. -->
+          <!-- 5 · The list alternative to the map: everybody, one row that unfolds. -->
           <section key="members">
             <button
               type="button"
@@ -655,23 +623,6 @@ const memberLabel = (m: MapMember) =>
   position: absolute;
   inset: 0;
   content: '';
-}
-
-/* Home's tally marks, in the accent. */
-.ticks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-xs);
-  row-gap: var(--spacing-sm);
-}
-.tick {
-  width: var(--stroke-rule);
-  height: var(--spacing-md);
-  background: var(--color-accent);
-  opacity: 0.85;
-}
-.tick.fifth {
-  margin-right: var(--spacing-xs);
 }
 
 /* Unread: the accent as a small dot at the end of the row. */

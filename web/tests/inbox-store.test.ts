@@ -8,9 +8,11 @@ import { closeApp, launchApp, newDevice } from './support/nuxt'
 
 /**
  * The Inbox store (stores/inbox.ts) is what the screen and the tab dot show:
- * conversations by last activity with their unread counts, moved by what the
- * live channel delivers without reading the whole inbox again. The order and the
+ * one list of conversations by their latest message with their unread counts,
+ * moved by what the live channel delivers without reading the whole inbox again
+ * (r10, „wie bei WhatsApp“: a message puts its chat at the top). The order and the
  * counts as the database gives them are in inbox.test.ts; this is the live step.
+ * The rule itself — also for a chat without any message — is inbox-sort.test.ts.
  */
 
 async function member(name: string): Promise<Member> {
@@ -31,7 +33,7 @@ describe('a message arriving while she looks at the inbox', () => {
   it('moves its row to the top, counts it as unread and lights the dot, without a read', async () => {
     const [bea, anna, cora] = [await member('Bea Live'), await member('Anna Früher'), await member('Cora Später')]
     const annas = await connectMembers(anna, bea)
-    await connectMembers(cora, bea)
+    const coras = await connectMembers(cora, bea)
 
     launchApp(newDevice(), { backend: bea.client })
     const inbox = useInboxStore()
@@ -43,6 +45,8 @@ describe('a message arriving while she looks at the inbox', () => {
 
     inbox.applyEvent({ type: 'message.new', message: await say(anna, annas, 'Bist du am Samstag da?') })
 
+    // The one list, by the latest message: her chat is at the top, the other below it (r10, „wie bei WhatsApp“).
+    expect(inbox.conversations.map((c) => c.conversationId)).toEqual([annas, coras])
     expect(inbox.conversations[0]).toMatchObject({
       conversationId: annas,
       unread: 1,

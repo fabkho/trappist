@@ -513,7 +513,7 @@ once anyway. Their profiles come without the links (`member_handles`), which nei
 first load: nothing yet (`idle`/`loading` with no row) because she was faster than the read, or the first read failed.
 A read that is already on its way is waited for, not started twice. An empty Friends that was read is the empty state,
 never the skeleton. The store belongs to one member: another member on the device starts from nothing. Live events
-(`applyEvent`) patch the preloaded store as before, so the unread tally and the tab dot stay right.
+(`applyEvent`) patch the preloaded store as before — its chat moves up in the list — and the tab dot stays right.
 Layout, top to bottom (r4-quick: no hero, no date eyebrow, no greeting; the page pads to `bar-top` and the list starts
 at the top): (content):
 1. "Wartet auf dich" (eyebrow, the count at the right): the first request as a raised card (`surfaceRaised`,
@@ -527,24 +527,27 @@ at the top): (content):
 2. "Von dir angefragt": one row with up to three of their faces stacked (solid fill, cut out of each other), the label
    and the count, a chevron; a tap unfolds the rows (`UiReveal`, the chevron turns): face, name, city, "Angefragt"
    (plain). Closed again on a tap; it closes by itself when none is left.
-3. Unread (only while something is unread): Home's tally between two hairlines: "Ungelesen", one accent mark per
-   unread message (up to 20, every fifth spaced), "von <first name>, <time>" of the newest, the figure at the right;
-   a tap opens the newest unread conversation.
-4. "Gespräche" (eyebrow, the count at the right): Libellus rows by last activity, newest first: face `lg`, name, the
-   last line (`caption`; `ink` and medium while unread), the time in mono at the top right and an accent dot while
-   unread; inset hairlines between rows. Preview: the data layer's text (`inbox.lastMessage.preview`: the message,
-   "Telefonnummer geteilt", "Ihr seid jetzt verbunden.", "Foto", "GIF"), "Du: " in front of her own text messages;
-   no message → "Noch keine Nachricht". Time: today "10:42", yesterday "Gestern", within the last week the weekday
-   ("Mo"), older "12.03." (this year) or "12.03.25". Device-local time. None yet → "Noch keine Gespräche" (serif) /
-   "Sobald ihr euch verbunden habt, schreibt ihr hier."
-5. „Vielleicht passt ihr zusammen“ (only with suggestions; `member_suggestions()`, up to six, best first; never a
+3. "Gespräche" (eyebrow, the count at the right): **one list, every chat by its latest message, newest first** (owner's
+   round r10, „wie bei WhatsApp“; the rule is `byLatestMessage` in `data/inbox.ts` and the store applies it wherever the
+   list changes, so a chat a message arrives in moves to the top without a read). A chat without a message yet carries
+   no time to be newest by and stands below all of them, by name (German) — the app's own choice; the database ordered
+   those by the moment their connection was accepted. There is **no unread section of its own** (the "Ungelesen" tally
+   that stood here until r10 is gone): an unread chat carries its marker inside the one list — the name in `semibold`,
+   the last line in `ink` and medium, an accent dot at the end of the row; the count is in the row's label for
+   assistive tech (`inbox.conversations.unread`). Libellus rows: face `lg`, name, the last line (`caption`), the time
+   in mono at the top right; inset hairlines between rows. Preview: the data layer's text (`inbox.lastMessage.preview`:
+   the message, "Telefonnummer geteilt", "Ihr seid jetzt verbunden.", "Foto", "GIF"), "Du: " in front of her own text
+   messages; no message → "Noch keine Nachricht". Time: today "10:42", yesterday "Gestern", within the last week the
+   weekday ("Mo"), older "12.03." (this year) or "12.03.25". Device-local time. None yet → "Noch keine Gespräche"
+   (serif) / "Sobald ihr euch verbunden habt, schreibt ihr hier."
+4. „Vielleicht passt ihr zusammen“ (only with suggestions; `member_suggestions()`, up to six, best first; never a
    number, never a ranking, never the word „Match“): a sideways shelf of covers (`coverLg`): the book you share (its
    stored cover, else the cloth), or where what you share is no book the first of her Lieblingsbücher; her face (`sm`, solid)
    on the cover's corner; without any book a quiet board with her face. Under it her name and the strongest reason
    worded about her (`aboutHer`: "liebt auch ‚Altes Land‘" with the title in the serif, "war auch bei der Stille des
    Waldes", "wohnt auch in Köln" …), two lines at most. Members she already has a request or a conversation with are
    left out (the database does that; the screen also drops whom she has just answered).
-6. „Alle Mitglieder“: the list alternative to the map (docs/DESIGN.md §10): one row (people icon, chevron) after a
+5. „Alle Mitglieder“: the list alternative to the map (docs/DESIGN.md §10): one row (people icon, chevron) after a
    hairline that unfolds (`UiReveal`) into every member she can see on the map, by name: face `md`, name (the host's
    label), city in mono; each row is a button named "<Name>, <Stadt>" ("…, Gastgeberin, …" for the host). While it
    loads "Mitglieder werden geladen"; failed "Die Mitglieder konnten nicht geladen werden." with "Erneut versuchen".
