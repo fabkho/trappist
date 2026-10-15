@@ -251,6 +251,8 @@ describe('Mehr über dich on the sheet', () => {
       pets: ['none'],
       subRange: '100_200',
       subCount: 120,
+      dreamCity: 'Lissabon',
+      recommend: { title: 'Die Mitternachtsbibliothek', author: 'Matt Haig', note: 'Hat mich getröstet.' },
       instagram: '@berit.liest',
       goodreads: 'Berit B.',
       reado: 'berit_liest',
@@ -277,7 +279,16 @@ describe('Mehr über dich on the sheet', () => {
       pets: ['none'],
       subRange: '100_200',
       subCount: 120,
+      dreamCity: 'Lissabon',
+      recommend: { title: 'Die Mitternachtsbibliothek', author: 'Matt Haig', cover: null, note: 'Hat mich getröstet.' },
     })
+  })
+
+  it('shows her dream city and recommended book to nobody who may not see her, and not on the map', async () => {
+    const stranger = await signUpMember('Nina Neu')
+    expect((await createMembers(stranger.client).getMemberProfile(berit.id)).data).toBeNull()
+    const { data: map } = await createMembers(ida.client).listMapMembers()
+    expect(JSON.stringify(map)).not.toContain('Lissabon')
   })
 
   it('shows the five external links to a connected member only', async () => {

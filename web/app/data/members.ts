@@ -137,6 +137,9 @@ type MemberProfileRow = {
   sub_count: number | null
   /** Her Auto-Buy-Autor:innen in order. */
   autobuy_authors?: Array<{ name: string; ol_key: string | null; top_work: string | null }>
+  /** The city she would like to live in for a while, and the book she would recommend to everyone. */
+  dream_city?: string | null
+  recommended_book?: { title: string; author: string | null; cover: string | null; isbn: string | null; blurb: string | null; note: string | null } | null
   job: string | null
   /** `MM-DD`, never the year. */
   birthday: string | null

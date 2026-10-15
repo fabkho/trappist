@@ -99,6 +99,8 @@ export const shell = {
       format: 'Format',
       sub: 'Sub',
       pets: 'Haustiere',
+      /** The city she would like to live in for a while (the owner's wording). */
+      dreamCity: 'Würde gern mal leben in',
       /** The section of her links: one row per platform, each a link out. */
       online: 'Online',
       /** A Goodreads link reads like this (her name there is not part of the link). */
@@ -112,6 +114,12 @@ export const shell = {
       /** After her genres: the language she reads in. */
       readsIn: (language: 'de' | 'en' | 'mixed') =>
         language === 'mixed' ? 'auf Deutsch & Englisch' : language === 'en' ? 'auf Englisch' : 'auf Deutsch',
+    },
+    /** The one book she recommends to everyone: the heading over its card, and the empty place on her own profile. */
+    recommend: {
+      heading: 'Empfiehlt jedem',
+      add: 'Buchempfehlung ergänzen',
+      open: (title: string) => `${title} öffnen`,
     },
     /** Her books in three piles, each under its own heading: the Lieblingsbücher, the SuB-Leichen, Hat mir nicht gefallen (`hate`). */
     books: {
