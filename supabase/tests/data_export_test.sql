@@ -2,14 +2,15 @@
 --   supabase test db
 --
 -- As real members: export_my_data() is one JSON document with her own rows
--- (account facts, profile, books, weekends, connections with the other
--- member's name, her conversations with their messages, her phone, her
--- blocks, her notification settings) and nothing of anybody else's private
+-- (account facts, profile with her second place, books, weekends with how
+-- each one reads, connections with the other member's name, her conversations
+-- with their messages, her phone, her blocks, her notification settings, her
+-- polls) and nothing of anybody else's private
 -- data: no other member's number (not even one shared with her), no address,
 -- no reports. A decline stays hidden from the member who asked.
 
 begin;
-select plan(32);
+select plan(36);
 
 create schema if not exists tests;
 
@@ -58,6 +59,8 @@ end;
 $$;
 
 select tests.member('Ana')  as ana_id \gset
+-- Ana lives in two places: the export must carry the second one beside the first (city2/lat2/lng2, #265).
+update public.profiles set city2 = 'Weitstadt', lat2 = 47.996, lng2 = 7.8494 where id = :'ana_id';
 select tests.member('Bea')  as bea_id \gset
 select tests.member('Cleo') as cleo_id \gset
 select tests.member('Dora') as dora_id \gset
@@ -117,6 +120,9 @@ select is((:'ana_export'::jsonb) #>> '{account,role}', 'member', 'her role');
 select is((:'ana_export'::jsonb) #>> '{account,invite,code}', 'EXPORT', 'the invite she came in on');
 select isnt((:'ana_export'::jsonb) #>> '{account,terms_accepted_at}', null, 'when she gave her consent');
 select is((:'ana_export'::jsonb) #>> '{profile,name}', 'Ana', 'her profile');
+select is((:'ana_export'::jsonb) #>> '{profile,city2}', 'Weitstadt', 'her second place, as she named it');
+select isnt((:'ana_export'::jsonb) #>> '{profile,lat2}', null, 'with its own jittered point');
+select isnt((:'ana_export'::jsonb) #>> '{profile,lng2}', null, 'both coordinates, never just one');
 select is((:'ana_export'::jsonb) #>> '{profile,bio}', 'Liest Ana', 'all of it');
 select is((:'ana_export'::jsonb) -> 'books', jsonb_build_array(jsonb_build_object(
     'kind', 'top', 'position', 1, 'title', 'Emma', 'author', 'Jane Austen', 'cover', null, 'isbn', null, 'blurb', null,
@@ -125,6 +131,7 @@ select is((:'ana_export'::jsonb) -> 'books', jsonb_build_array(jsonb_build_objec
 select is((:'ana_export'::jsonb) #>> '{weekends,0,title}', 'Volume 9301', 'her weekends, named „Volume N“ (no title of their own)');
 select is(((:'ana_export'::jsonb) #>> '{weekends,0,volume}')::integer,
   9301, 'and by the volume the members know them by');
+select is((:'ana_export'::jsonb) #>> '{weekends,0,name}', 'Volume 9301', 'and as it reads (public.weekend_name)');
 select is(
   (select jsonb_object_agg(e ->> 'member_name', e ->> 'state') from jsonb_array_elements((:'ana_export'::jsonb) -> 'connections') e),
   jsonb_build_object('Bea', 'connected', 'Cleo', 'declined', 'Dora', 'requested'),

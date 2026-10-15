@@ -1,17 +1,18 @@
--- Der zweite Ort im Profil (Testrunde 10, Auftrag `r10-second-location`; 20270403120000_profile_second_location.sql):
+-- Der zweite Ort im Profil (Testrunde 10, Auftrag `r10-second-location`; 20270415120000_profile_second_location.sql):
 --   supabase test db
 --
 -- Was der zweite Ort speichert und was nicht (Jitter, sechs Nachkommastellen, die Länge, die drei
 -- Spalten zusammen, kein zweiter ohne ersten, zwei gleiche Orte sind einer, nichts außerhalb
 -- Deutschlands), wer ihn sieht (map_members und member_profile wie beim ersten Ort, die Spaltenrechte,
--- RLS in beide Richtungen) und was er im Matching tut (matching_km; gleiche Stadt über beide Orte;
--- der nächste der bis zu vier Abstände), dazu die Auskunft (export_my_data).
+-- RLS in beide Richtungen) und was er im Matching tut (der side trägt beide Orte; matching_km; gleiche
+-- Stadt über beide Orte; der nächste der bis zu vier Abstände), dazu die Auskunft (export_my_data) und
+-- der Matching-Cache, den ein zweiter Ort genau wie den ersten weckt.
 --
 -- Die Fixtures liegen weit weg vom Seed (in „Probstadt“, an Greifswalds Koordinaten) und benutzen
 -- erfundene Städtenamen, damit der Seed nicht hineinredet.
 
 begin;
-select plan(39);
+select plan(40);
 
 create schema if not exists tests;
 
@@ -193,6 +194,12 @@ select is(public.matching_km(null, 13.3821, 47.996, 7.8494), null,
   'matching_km without one of the points says nothing');
 select ok((public.matching_km(54.0969, 13.3821, 54.19, 13.5) between 12 and 14),
   'matching_km over the short distance (Probstadt to Nahstadt ~13 km)');
+
+-- Der side trägt den zweiten Ort mit: die drei Attribute stehen hinten am Typ matching_side, in derselben
+-- Reihenfolge wie im select von matching_sides() — matching_compare liest sie von dort.
+select ok((select s.city2 = 'Probstadt' and s.lat2 is not null and s.lng2 is not null
+             from public.matching_sides() s where s.id = :'ida_id'),
+  'the matching side carries her second place and its point');
 
 -- Die gleiche Stadt zählt über beide Orte.
 select tests.act_as(:'rosa_id');
