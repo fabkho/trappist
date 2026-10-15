@@ -133,7 +133,9 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
 
 ### 4.4 Connections & Friends (tab 2, `/friends`; it was the Inbox)
 - Connect = **request**; recipient accepts or declines. Only connected members can chat.
-- Friends lists: pending requests (incoming/outgoing) + conversations, sorted by last activity, unread badge.
+- Friends lists: pending requests (incoming/outgoing) + conversations in **one list by their latest message, newest
+  first** (r10, „wie bei WhatsApp“; a chat without a message yet stands below all of them), unread badge inside it
+  (no unread section of its own).
 - 1:1 chat: text messages, realtime (Supabase Realtime), read receipts optional.
 - **Photos and GIFs** in the chat: "Foto" picks one from her gallery (scaled on the device to ≤ 1600 px and
   ≤ 2 MB, re-encoded as JPEG, so no EXIF: no place, camera or time); "GIF" opens a picker (search; when empty,

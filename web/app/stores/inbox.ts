@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { createConnections } from '~/data/connections'
 import {
+  byLatestMessage,
   createInbox,
   messagePreview,
   type Inbox,
@@ -74,15 +75,14 @@ export const useInboxStore = defineStore('inbox', () => {
     () => !conversations.value.length && !incoming.value.length && !outgoing.value.length,
   )
 
-  /** Latest unread message for the summary tile: whose, and when. */
-  const latestUnread = computed(() => {
-    let best: ShownConversation | null = null
-    for (const c of conversations.value) {
-      if (!c.unread || !c.lastMessage) continue
-      if (!best || c.lastMessage.at > best.lastMessage!.at) best = c
-    }
-    return best
-  })
+  /**
+   * The list in its one order (`data/inbox.ts`): by the latest message, newest
+   * first, chats without a message below all of them. Every path that changes the
+   * list goes through here, so the order is one rule and not the database's alone.
+   */
+  function ordered(rows: ShownConversation[]): ShownConversation[] {
+    return [...rows].sort(byLatestMessage)
+  }
 
   /** Answers in flight: a read that returns meanwhile must not undo the optimistic state. */
   let inFlight = 0
@@ -125,7 +125,7 @@ export const useInboxStore = defineStore('inbox', () => {
   }
 
   function adopt(data: Inbox) {
-    conversations.value = data.conversations
+    conversations.value = ordered(data.conversations)
     incoming.value = data.incoming
     outgoing.value = data.outgoing
     unreadTotal.value = data.unreadTotal
@@ -276,6 +276,8 @@ export const useInboxStore = defineStore('inbox', () => {
 
     incoming.value = incoming.value.filter((r) => r.connectionId !== connectionId)
     incomingTotal.value = incoming.value.length
+    // Optimistic: the row enters at the top, where it belongs — the accept is what
+    // just happened, and the read that follows orders it by its real last message.
     conversations.value = [
       {
         conversationId: '',
@@ -371,9 +373,10 @@ export const useInboxStore = defineStore('inbox', () => {
   }
 
   /**
-   * One live event from `data/realtime.ts`. A message patches its row (and
-   * moves it to the top); everything the store cannot know alone — a request
-   * arriving, an accept, a conversation it has not listed — reads again.
+   * One live event from `data/realtime.ts`. A message patches its row and the
+   * list takes its order again (its chat moves up, no read); everything the
+   * store cannot know alone — a request arriving, an accept, a conversation it
+   * has not listed — reads again.
    */
   function applyEvent(event: RealtimeEvent) {
     if (status.value !== 'ready') {
@@ -412,7 +415,7 @@ export const useInboxStore = defineStore('inbox', () => {
       unread: mine || message.kind === 'system' ? row.unread : row.unread + 1,
     }
     if (next.unread > row.unread) unreadTotal.value += 1
-    conversations.value = [next, ...conversations.value.filter((_, i) => i !== index)]
+    conversations.value = ordered(conversations.value.map((chat, i) => (i === index ? next : chat)))
   }
 
   // ------------------------------------------------- reading again, for now
@@ -477,7 +480,6 @@ export const useInboxStore = defineStore('inbox', () => {
     incomingTotal,
     hasNews,
     isEmpty,
-    latestUnread,
     suggestions,
     shared,
     open,

@@ -1,6 +1,6 @@
 /**
  * The sentences of Friends (the tab was the Inbox; the name is English on
- * purpose, docs/matching/decision.md). Its sentences (SPEC.md §4.4, #15): the summary tiles, the requests,
+ * purpose, docs/matching/decision.md). Its sentences (SPEC.md §4.4, #15): the requests,
  * the conversations, the empty states and the refusals. German, "du"
  * (docs/DESIGN.md §9). Error sentences of the data layer come from there.
  */
@@ -10,19 +10,6 @@ export const inbox = {
   /** The tab's name while the dot shows. */
   tabNews: (tab: string) => `${tab}, es gibt Neues`,
 
-  summary: {
-    label: 'Übersicht',
-    unread: 'ungelesen',
-    unreadFrom: (name: string, time: string) => `von ${name}, ${time}`,
-    /** The tally's own label: the word, not a sentence. */
-    unreadTally: 'Ungelesen',
-    allRead: 'Alles gelesen',
-    requests: (count: number) => (count === 1 ? '1 Anfrage' : `${count} Anfragen`),
-    requestsWaiting: 'warten auf dich',
-    requestWaiting: 'wartet auf dich',
-    noRequests: 'Keine Anfragen',
-    noRequestsText: 'Nichts offen',
-  },
 
   requests: {
     incoming: 'Anfragen an dich',
