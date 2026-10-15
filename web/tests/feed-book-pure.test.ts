@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { feedBook } from '@/copy/feedBook'
 import { startsLabel } from '@/components/feed/time'
 import {
   bookDraftProblem,
@@ -92,6 +93,28 @@ describe('what the card shows', () => {
     expect(joinerNames(b, 'me', 'Du')).toEqual({ names: ['Du', 'Lena'], more: 3 })
     expect(joinerNames(b, null, 'Du')).toEqual({ names: ['Ida', 'Lena'], more: 3 })
     expect(joinerNames(book(), null, 'Du')).toEqual({ names: [], more: 0 })
+  })
+})
+
+describe('the joiner line (feedBook.buddy.who)', () => {
+  const who = feedBook.buddy.who
+  it('lists the names with „und“ before the last', () => {
+    expect(who(['Mira'], 0)).toBe('Mira ist dabei')
+    expect(who(['Mira', 'Jonas'], 0)).toBe('Mira und Jonas sind dabei')
+    expect(who(['Mira', 'Jonas', 'Lena'], 0)).toBe('Mira, Jonas und Lena sind dabei')
+    expect(who(['Mira', 'Jonas'], 3)).toBe('Mira, Jonas und 3 weitere sind dabei')
+    expect(who(['Mira'], 3)).toBe('Mira und 3 weitere sind dabei')
+  })
+  it('puts her last as „du“ and says „seid“', () => {
+    expect(who(['Du'], 0)).toBe('Du bist dabei')
+    expect(who(['Du', 'Mira'], 0)).toBe('Mira und du seid dabei')
+    expect(who(['Mira', 'Du'], 0)).toBe('Mira und du seid dabei')
+    expect(who(['Mira', 'Jonas', 'Du'], 0)).toBe('Mira, Jonas und du seid dabei')
+    expect(who(['Du', 'Mira'], 3)).toBe('Mira, du und 3 weitere seid dabei')
+    expect(who(['Du'], 3)).toBe('Du und 3 weitere seid dabei')
+  })
+  it('says nothing for nobody', () => {
+    expect(who([], 0)).toBe('')
   })
 })
 
