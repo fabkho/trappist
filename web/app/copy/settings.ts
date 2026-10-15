@@ -85,7 +85,7 @@ export const settings = {
      * message or anybody's photo. Where the app has real words for what a picture shows, the picture
      * uses those instead — „Antworten“ is the Feed's own (copy/feed.ts), the composer's field the chat's.
      *
-     * Only the two features that are about *seeing* something get a picture (a gesture, a thread of
+     * Only the features that are about *seeing* something get a picture (a gesture, a thread of
      * answers). A cue, a hint, a limit, a fix stay a sentence: a drawing for those is noise in a sheet
      * a member reads once (the owner, 2026-10-14).
      */
@@ -117,6 +117,36 @@ export const settings = {
         book: { title: 'Der Schwarm', author: 'Frank Schätzing', percent: 50 },
         /** The voters behind the shares, for the „10 Stimmen“ line under the result. */
         voters: 10,
+      },
+      /** A book post (reading, with her page) and, under it, a call „Wer liest mit?“ she joins with a tap. */
+      feedBooks: {
+        book: { title: 'Die Mitternachtsbibliothek', author: 'Matt Haig', pageCount: 320, pageBefore: 112, pageAfter: 208 },
+        /** Two members are in already; the third face is hers, the one that joins. */
+        joiners: [
+          { name: 'Mira', initials: 'MW' },
+          { name: 'Jonas', initials: 'JK' },
+        ],
+        me: { initials: 'DU' },
+      },
+      /** One member at two places, and another one near the second. The cities are only names of places. */
+      twoPlaces: {
+        member: { name: 'Mira Weber', initials: 'MW' },
+        first: 'Hamburg',
+        second: 'München',
+        near: { name: 'Jonas Keller', initials: 'JK', city: 'Augsburg' },
+      },
+      /** A profile with a city she would like to live in, and the book she recommends to everyone. */
+      profileRecommend: {
+        city: 'Lissabon',
+        book: { title: 'Kleine Dinge wie diese', author: 'Claire Keegan', quote: 'Klein, leise – und noch lange danach im Kopf.' },
+      },
+      /** Three chats; the one at the bottom gets a message and is the newest. */
+      chatOrder: {
+        chats: [
+          { name: 'Jonas', initials: 'JK', preview: 'Bis Samstag!', time: 'Mo' },
+          { name: 'Mira', initials: 'MW', preview: 'Danke für den Tipp.', time: 'So' },
+          { name: 'Ida', initials: 'IN', preview: 'Ich bring Kuchen mit.', time: 'Fr', fresh: 'Hast du schon angefangen?', freshTime: 'jetzt' },
+        ],
       },
     },
   },
