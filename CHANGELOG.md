@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.27.0](https://github.com/fabkho/trappist/compare/v1.26.0...v1.27.0) (2026-10-14)
+
+
+### Features
+
+* **weekends:** a weekend may carry a title of its own instead of a Volume number ([#276](https://github.com/fabkho/trappist/issues/276)) ([f18b8f4](https://github.com/fabkho/trappist/commit/f18b8f4be112524b11737e7e496e4f208dfc00f1))
+
+## [1.26.0](https://github.com/fabkho/trappist/compare/v1.25.1...v1.26.0) (2026-10-14)
+
+
+### Features
+
+* **map:** the chip of her own weekend is marked as hers ([#275](https://github.com/fabkho/trappist/issues/275)) ([d15acee](https://github.com/fabkho/trappist/commit/d15acee5da5c6c6913c956217c075105f0fb977d))
+
+
+### Performance
+
+* **avatars:** a photo changes its URL only when the photo changes ([#274](https://github.com/fabkho/trappist/issues/274)) ([dd2b2ba](https://github.com/fabkho/trappist/commit/dd2b2baacf894f63a128567435678684071c0261))
+* **db:** the matching reads precomputed sides instead of rebuilding them per call ([#271](https://github.com/fabkho/trappist/issues/271)) ([79754d7](https://github.com/fabkho/trappist/commit/79754d7e6efb9fe2bee84fc50205f080f15308d5))
+* **edge:** covers and posters asked for in batches, previews kept on the device ([#273](https://github.com/fabkho/trappist/issues/273)) ([201dbbe](https://github.com/fabkho/trappist/commit/201dbbedd1258ef20097a320a8a5145c116c2ffb))
+
+## [1.25.1](https://github.com/fabkho/trappist/compare/v1.25.0...v1.25.1) (2026-10-14)
+
+
+### Performance
+
+* **db:** Feed reactions and comments checked set-based, not per row ([#268](https://github.com/fabkho/trappist/issues/268)) ([919f163](https://github.com/fabkho/trappist/commit/919f1635b9392fd24fafa2f043ea301532b6e1fc))
+
 ## [1.25.0](https://github.com/fabkho/trappist/compare/v1.24.0...v1.25.0) (2026-10-14)
 
 

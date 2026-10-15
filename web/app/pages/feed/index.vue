@@ -50,8 +50,10 @@ const stopLive = [
   realtime.on('feed.new', (event) => store.applyEvent(event)),
   realtime.on('resync', () => store.resync()),
 ]
+// The live channel's resync is the read on a return (stores/realtime.ts); this one only covers a session without
+// it and is skipped while the last read is fresh (r10).
 function onVisible() {
-  if (document.visibilityState === 'visible') store.resync()
+  if (document.visibilityState === 'visible') store.resync({ force: false })
 }
 onMounted(() => document.addEventListener('visibilitychange', onVisible))
 

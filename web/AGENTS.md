@@ -24,12 +24,23 @@ behavior explicit and its layers clean.
 - Pages and components render state and forward actions. No Supabase calls in them.
 - `app/data/` is framework-free TypeScript (no Nuxt auto-imports), so Vitest drives it in plain Node.
 - Authorization lives in the database (RLS), never in the client.
+- **Every read costs the shared database** (r10: about forty members at once saturated the Free plan's CPU). The tab
+  bar remounts after every chat and post, and a return to the foreground fires the live channel's `resync`, the
+  page's `visibilitychange` and `focus` at once: a read hung on any of these must share one read and skip what is
+  still fresh (`app/utils/readGate.ts`), and expensive reads (anything that compares her with every member) get a
+  freshness window. `web/scripts/rpc-load.spec.ts` counts the requests per member per screen; run it before and after
+  a change to the stores or the shell.
 - **Storage images are cached by the service worker** (`app/utils/storageCache.ts`, wired in `nuxt.config.ts`;
   why and what it saves: `docs/plans/storage-egress.md`). A new bucket or a new kind of picture path belongs in
   its rules, and a private one needs the signature stripped from the cache key — a signed URL is minted anew on
   every call, so without that rule every look downloads the picture again. Two things to know when you touch it:
   a Workbox pattern for a cross-origin request must match the URL from its first character, and a plugin
   function is copied into the worker by its source (no TypeScript, nothing from outside itself).
+
+- **Edge Function calls are invocations on a Free quota** (500 k a month; docs/plans/edge-diet.md): the isolate is
+  new for nearly every request, so a cache inside a function never hits. Collect the asks of one moment into one
+  call (`app/data/previewImages.ts` does it for the search lists' covers and posters), keep results on the
+  device, never call a function on a mount, and give a function's CORS answer `Access-Control-Max-Age`.
 
 ## UI
 - Mobile only: floating tab bar, bottom sheets, 44px touch targets, `env(safe-area-inset-*)`.

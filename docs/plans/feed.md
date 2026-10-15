@@ -149,7 +149,9 @@ public.feed_friends(a, b): exists accepted `connections` row of the unordered pa
 - **Bans**: banned author → everything of hers disappears; unban brings it back (as everywhere). Banned viewer reads
   nothing (`member_visible` is false for her).
 - **Hidden admin** (`accounts.hidden`): cannot post, comment, react or vote (`feed_author_hidden`, like
-  `connection_requester_hidden`); she still reads the feed and moderates.
+  `connection_requester_hidden`). A post, a comment and a vote are refused by the function that writes them; a
+  reaction is written straight into the table, so the policy refuses it (`feed_may_react`) and the client names
+  the same rule itself (stores/feed.ts reads her hidden flag). She still reads the feed and moderates.
 - **Incomplete profile**: the tab is locked like Karte/Friends (`ShellGate kind="feed"`), and RLS refuses anyway.
 - **Moderated (`hidden_at`)**: invisible to everybody but the author, who sees it greyed with „Von der Orga
   ausgeblendet“ and can only delete it.

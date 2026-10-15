@@ -140,8 +140,19 @@ describe('the profile sheet', () => {
       job: null,
       city: FREIBURG.name,
       avatarUrl: null,
-      // The number, never the title: that stays with the Orga.
-      weekendVolumes: [beritFilled.weekendVolume],
+      /**
+       * Her weekends as they read: „Volume N“ for a numbered one (a title of its own would stand here,
+       * owner's round r10), with when each was. `createWeekend()` in tests/support/stack.ts makes
+       * Berit's for 1–3 May 2026.
+       */
+      weekends: [
+        {
+          id: beritFilled.weekendId,
+          title: beritFilled.weekendTitle,
+          volume: beritFilled.weekendVolume,
+          starts_on: '2026-05-01',
+        },
+      ],
       genres: ['lyrik', 'andere'],
       genreOther: 'Briefromane',
       // A book without a pick from the search has no ISBN and no Klappentext.
@@ -175,7 +186,7 @@ describe('the profile sheet', () => {
       'more',
       'name',
       'topBooks',
-      'weekendVolumes',
+      'weekends',
     ])
     expect(JSON.stringify(data)).not.toContain(berit.email)
   })

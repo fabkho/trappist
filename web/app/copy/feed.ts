@@ -140,7 +140,7 @@ export const feed = {
     counter: (used: number, max: number) => `${used} / ${max}`,
     who: 'Wer sieht das?',
     whoLabel: 'Wer sieht das?',
-    whyAll: 'Alle Mitglieder aus allen Volumes. Nie öffentlich im Netz.',
+    whyAll: 'Alle Mitglieder aus allen Wochenenden. Nie öffentlich im Netz.',
     whyFriends: 'Nur die Mitglieder, mit denen du verbunden bist.',
     editNote: 'Du änderst nur den Text. Wer ihn sieht, bleibt wie es war. Danach steht „bearbeitet“ dabei.',
     /** The kind pills: what she writes (wave F3: words, photos). */

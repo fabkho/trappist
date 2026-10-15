@@ -57,17 +57,29 @@ export const orgaContent = {
 
     newTitle: 'Neues Wochenende',
     editTitle: 'Wochenende',
+    /** How a weekend is named (owner's round r10): by a Volume number, or by a title of its own. */
+    nameLabel: 'Name',
+    kindVolume: 'Volume',
+    kindTitle: 'Eigener Titel',
     startLabel: 'Beginn',
     endLabel: 'Ende',
     locationLabel: 'Ort',
     locationPlaceholder: 'z. B. Schwarzwald',
-    /** A weekend has no title: it is „Volume 3“, by its number. */
+    /** A Volume: its number names it, „Volume 3“. */
     volumeLabel: 'Volume',
     volumePlaceholder: 'z. B. 3',
     volumeHintNew: 'Die nächste freie Nummer ist schon eingetragen. Jede Nummer gibt es nur einmal.',
     volumeHint: 'So heißt dieses Wochenende überall: „Volume 3“. Jede Nummer gibt es nur einmal.',
     volumeInvalid: 'Bitte gib eine ganze Zahl ab 1 ein.',
     volumeMissing: 'Bitte gib die Volume-Nummer ein.',
+    /** A title of its own: the London weekend is no Volume and has no number. */
+    titleLabel: 'Titel',
+    titlePlaceholder: 'z. B. Weekend London',
+    titleHint: 'So heißt dieses Wochenende überall: „Weekend London“. Eine Nummer hat es dann nicht.',
+    titleInvalid: 'Bitte gib einen Titel mit 2 bis 40 Zeichen ein.',
+    titleMissing: 'Bitte gib den Titel ein.',
+    /** The one refusal that is about the choice itself (the form never sends both). */
+    kindBoth: 'Ein Wochenende hat entweder eine Volume-Nummer oder einen eigenen Titel.',
     activeLabel: 'Aktiv',
     activeHint:
       'Aktiv heißt: Du kannst Codes dafür erstellen und Mitglieder dazu eintragen. Beendet heißt: Wer es schon hat, behält es, aber niemand kommt mehr dazu.',
@@ -92,12 +104,12 @@ export const orgaContent = {
     restored: 'Das Wochenende ist wieder aktiv.',
     retiredBadge: 'beendet',
     delete: 'Wochenende löschen',
-    deleteHint: 'Nur ein beendetes Wochenende. Seine Nummer wird dabei wieder frei.',
+    deleteHint: 'Nur ein beendetes Wochenende.',
     deleteTitle: (title: string) => `„${title}“ löschen?`,
     /** From the database: its codes and the members who have it. */
     deleteText: (title: string, codes: number, members: number) =>
       `${title} wird endgültig gelöscht, mit ${codes === 1 ? '1 Einladungscode' : `${codes} Einladungscodes`}. ` +
-      `${members === 1 ? '1 Mitglied verliert' : `${members} Mitglieder verlieren`} es aus ihren Volumes. ` +
+      `${members === 1 ? '1 Mitglied verliert' : `${members} Mitglieder verlieren`} es aus ihrem Profil. ` +
       'Das lässt sich nicht rückgängig machen.',
     deleteConfirm: 'Endgültig löschen',
     unavailable: 'Dieses Wochenende gibt es nicht mehr.',
@@ -129,7 +141,7 @@ export const orgaContent = {
     labelPlaceholder: 'z. B. Die Stille des Waldes',
     codeLabel: 'Code',
     codePlaceholder: 'Wird erzeugt',
-    codeHint: 'Leer lassen: Der Code ist die Volume des Wochenendes, z. B. VOLUME3 (VOLUME3-2, wenn es ihn schon gibt). Du kannst ihn überschreiben.',
+    codeHint: 'Leer lassen: Der Code kommt vom Namen des Wochenendes, z. B. VOLUME3, bei eigenem Titel WEEKENDLONDON (mit -2, wenn es ihn schon gibt). Du kannst ihn überschreiben.',
     maxUsesLabel: 'Wie oft nutzbar',
     maxUsesDown: 'Einmal weniger',
     maxUsesUp: 'Einmal mehr',

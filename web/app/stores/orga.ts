@@ -74,7 +74,7 @@ const joinedThisWeek = (m: AdminMemberRow, since: number) =>
  *   device, or nobody, empties the whole store. A failed read is no admin: the
  *   tab stays hidden and `/orga` closed until the next navigation reads again.
  * - **The dot.** `reportsOpen` comes from the overview; the tab bar calls
- *   `refreshDot()` on every tab change.
+ *   `refreshDot({ ifOlderThan })` on tab changes: at most once a minute (r10).
  * - **Optimistic** only where nothing is lost on a refusal: marking a report
  *   done shows her name and the time at once and goes back with the sentence
  *   if the database refuses. A ban is waited for (it signs a member out).
@@ -169,6 +169,7 @@ export const useOrgaStore = defineStore('orga', () => {
       return
     }
     overview.value = head.data
+    overviewAt = Date.now()
     overviewError.value = null
     overviewStatus.value = 'ready'
     const since = Date.now() - WEEK_MS
@@ -183,11 +184,21 @@ export const useOrgaStore = defineStore('orga', () => {
     nextAttendees.value = attendees?.data ?? []
   }
 
-  /** The tab's dot: the open reports, read again on every tab change. */
-  async function refreshDot(): Promise<void> {
+  /** When the overview was last read (the dot's freshness). */
+  let overviewAt = 0
+
+  /**
+   * The tab's dot: the open reports. `ifOlderThan` (ms): only when the last read is older — the tab bar's
+   * tab changes; what the Orga does itself reads always.
+   */
+  async function refreshDot({ ifOlderThan = 0 }: { ifOlderThan?: number } = {}): Promise<void> {
     if (!isAdmin.value) return
+    if (ifOlderThan > 0 && Date.now() - overviewAt < ifOlderThan) return
     const result = await api()?.overview()
-    if (result && result.error === null) overview.value = result.data
+    if (result && result.error === null) {
+      overview.value = result.data
+      overviewAt = Date.now()
+    }
   }
 
   // ------------------------------------------------------------- members
@@ -539,6 +550,7 @@ export const useOrgaStore = defineStore('orga', () => {
     roleOwner.value = null
     roleStatus.value = 'idle'
     overview.value = null
+    overviewAt = 0
     overviewStatus.value = 'idle'
     overviewError.value = null
     newMembers.value = []

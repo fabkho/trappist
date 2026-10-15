@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { imageType } from './chat'
+import { createPreviewLoader, readPreviewBatch, type PreviewStore } from './previewImages'
 
 /**
  * The book search behind every book list of the profile (Lieblingsbücher, Nicht meins,
@@ -150,10 +151,31 @@ export type BookSearch = {
   coverNow: (url: string) => string | null
 }
 
-export function createBookSearch(client: SupabaseClient): BookSearch {
+/** One cover through the function's single-cover GET: what an older function version answers (no batch yet). */
+async function singleCover(client: SupabaseClient, url: string): Promise<Blob | null> {
+  const { data, error } = await client.functions.invoke<Blob>(`books?cover=${encodeURIComponent(url)}`, { method: 'GET' })
+  if (error || !(data instanceof Blob) || data.size === 0) return null
+  const head = new Uint8Array(await data.slice(0, 12).arrayBuffer())
+  const type = imageType(head)
+  return type.startsWith('image/') ? new Blob([data], { type }) : null
+}
+
+/**
+ * `store` keeps covers between sessions (previewImages.ts); without one they are kept for this session only.
+ * The covers of one moment go to the function as one call (`{covers: [...]}`, docs/plans/edge-diet.md).
+ */
+export function createBookSearch(client: SupabaseClient, store?: PreviewStore): BookSearch {
   const answers = new Map<string, BookSuggestion[]>()
-  const covers = new Map<string, Promise<string | null>>()
-  const loadedCovers = new Map<string, string>()
+  const previews = createPreviewLoader({
+    store,
+    async fetchBatch(urls) {
+      const { data, error } = await client.functions.invoke('books', { body: { covers: urls } })
+      if (error) return urls.map(() => null)
+      const blobs = readPreviewBatch(data, 'covers', urls.length)
+      // No batch answer: a function version from before it. One by one, as it always was.
+      return blobs ?? Promise.all(urls.map((url) => singleCover(client, url).catch(() => null)))
+    },
+  })
 
   return {
     async search(text, signal, onFirst) {
@@ -200,30 +222,8 @@ export function createBookSearch(client: SupabaseClient): BookSearch {
       return found
     },
 
-    cover(url) {
-      const remembered = covers.get(url)
-      if (remembered) return remembered
-      const loading = (async () => {
-        const { data, error } = await client.functions.invoke<Blob>(`books?cover=${encodeURIComponent(url)}`, {
-          method: 'GET',
-        })
-        if (error || !(data instanceof Blob) || data.size === 0) return null
-        const head = new Uint8Array(await data.slice(0, 12).arrayBuffer())
-        const type = imageType(head)
-        if (!type.startsWith('image/')) return null
-        return URL.createObjectURL(new Blob([data], { type }))
-      })().catch(() => null)
-      covers.set(url, loading)
-      // A failed cover may load next time.
-      void loading.then((got) => {
-        if (got === null) covers.delete(url)
-        else loadedCovers.set(url, got)
-      })
-      return loading
-    },
+    cover: (url) => previews.load(url),
 
-    coverNow(url) {
-      return loadedCovers.get(url) ?? null
-    },
+    coverNow: (url) => previews.now(url),
   }
 }

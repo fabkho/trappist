@@ -55,9 +55,9 @@ export type MemberChannelHandlers = {
    * live again after a drop, and once `COLD_START_RESYNC_MS` after the first
    * join (a Realtime server that was idle starts streaming the database's
    * broadcasts a moment after the join; what was written in that moment only
-   * the tables have).
+   * the tables have). `reason` says which: `rejoin` or `coldStart`.
    */
-  onResync?: () => void
+  onResync?: (reason: 'rejoin' | 'coldStart') => void
 }
 
 /** How long after the first join the cold-start catch-up fires. */
@@ -169,11 +169,11 @@ export function subscribeToMember(
       if (state === 'SUBSCRIBED') {
         set('live')
         if (wasLive) {
-          onResync?.()
+          onResync?.('rejoin')
         } else {
           coldStart = setTimeout(() => {
             coldStart = null
-            if (status === 'live') onResync?.()
+            if (status === 'live') onResync?.('coldStart')
           }, COLD_START_RESYNC_MS)
         }
         wasLive = true

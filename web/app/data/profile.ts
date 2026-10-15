@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { avatarFacePath, avatarFaceUrl, faceIsThere, resizeToFace } from './avatarFace'
+import { avatarFacePath, avatarFaceUrl, avatarPathOfUrl, faceIsThere, resizeToFace } from './avatarFace'
 import { failed, loaded, type Loaded } from './result'
 import { moreFromRow, type Handles, type MoreAboutMe, type Screen, type ScreenKind } from './more'
 
@@ -47,7 +47,13 @@ export const NAME_MIN = 2
 export const NAME_MAX = 40
 
 /** The object path every photo is stored under, in the `avatars` bucket. */
-export const avatarPath = (userId: string) => `${userId}/avatar.jpg`
+/**
+ * A fresh name for a member's photo: `{user_id}/avatar-<unix ms>.jpg`. The name *is* the version — a new photo is
+ * a new object at a new URL, and nothing else changes it. (Before, the path stayed `avatar.jpg` and the URL
+ * carried `?v=<profiles.updated_at>`, which any profile write bumped: 634 URLs for 94 photos in a day, each a
+ * new 297 kB download. Photos stored before keep `avatar.jpg`, unchanged, until the next upload.)
+ */
+export const newAvatarPath = (userId: string, at: number = Date.now()) => `${userId}/avatar-${at}.jpg`
 
 /**
  * What Storage and the browsers may keep of an avatar: a year. Safe because a
@@ -82,12 +88,17 @@ export type BookInput = {
 /** A picked place: what `searchCities` returns fits, so does a stored one. */
 export type Place = { name: string; lat: number; lng: number }
 
-/** One of the retreat weekends the wizard offers. */
+/**
+ * One of the retreat weekends the wizard offers. A weekend is a numbered Volume („Volume 3“) or has a
+ * title of its own („Weekend London“, owner's round r10): `volume` is null for the latter, and how it
+ * reads is `weekendLabel()` (app/copy/volumes.ts) — the same rule the database keeps.
+ */
 export type Weekend = {
   id: string
-  title: string
-  /** The number members know it by („Volume 3“): the title is the Orga's. */
-  volume: number
+  /** „Volume N“ for a Volume, the Orga's own title for a weekend without a number. */
+  title: string | null
+  /** The number members know a Volume by, or null for a weekend with a title of its own. */
+  volume: number | null
   /** ISO date, `YYYY-MM-DD`. */
   startsOn: string
   endsOn: string
@@ -549,12 +560,12 @@ const RULES: Array<{ match: string; field: ProfileField | null; sentence: string
   {
     match: 'invite_code_no_weekend',
     field: 'invite',
-    sentence: 'Dieser Code gehört zu keinem Volume. Frag die Orga nach dem Code deines Volumes.',
+    sentence: 'Dieser Code gehört zu keinem Wochenende. Frag die Orga nach dem Code deines Wochenendes.',
   },
   {
     match: 'invite_weekend_already_yours',
     field: 'invite',
-    sentence: 'Dieses Volume gehört schon zu deinem Profil.',
+    sentence: 'Dieses Wochenende gehört schon zu deinem Profil.',
   },
   { match: 'invite_code_expired', field: 'invite', sentence: 'Dieser Einladungscode ist abgelaufen.' },
   {
@@ -678,7 +689,7 @@ type ProfileRow = {
   profile_weekends: Array<{ weekend_id: string; weekends: WeekendRow | null }>
 }
 
-type WeekendRow = { id: string; title: string; volume: number; starts_on: string; ends_on: string; location: string }
+type WeekendRow = { id: string; title: string | null; volume: number | null; starts_on: string; ends_on: string; location: string }
 
 const weekendFrom = (w: WeekendRow): Weekend => ({
   id: w.id,
@@ -689,8 +700,18 @@ const weekendFrom = (w: WeekendRow): Weekend => ({
   location: w.location,
 })
 
-/** By volume, ascending: as the profile and Profil bearbeiten list them. */
-const byVolume = (a: Weekend, b: Weekend) => a.volume - b.volume
+/**
+ * As the profile and Profil bearbeiten list them: the Volumes first, ascending by their number, then
+ * the weekends with a title of their own, newest first.
+ */
+const byWeekend = (a: Weekend, b: Weekend) =>
+  a.volume != null && b.volume != null
+    ? a.volume - b.volume
+    : a.volume != null
+      ? -1
+      : b.volume != null
+        ? 1
+        : b.startsOn.localeCompare(a.startsOn)
 
 // Her links with the weekend each points at; a retired weekend is not readable
 // to members and comes back as null.
@@ -737,17 +758,12 @@ async function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> 
 }
 
 /**
- * The public URL of a photo. `version` (the profile's `updated_at`) goes on as a
- * query parameter: the path never changes when a photo is replaced, so without
- * it every cache between here and the member would keep the old face.
+ * The public URL of a photo: the object's path, nothing else. No version query — the path changes when the
+ * photo does (`newAvatarPath`), and only then, so every cache (CDN, browser, service worker) keeps the
+ * picture for as long as it is the same photo.
  */
-export function avatarPublicUrl(
-  client: SupabaseClient,
-  path: string,
-  version?: string | null,
-): string {
-  const { publicUrl } = client.storage.from('avatars').getPublicUrl(path).data
-  return version ? `${publicUrl}?v=${encodeURIComponent(version)}` : publicUrl
+export function avatarPublicUrl(client: SupabaseClient, path: string): string {
+  return client.storage.from('avatars').getPublicUrl(path).data.publicUrl
 }
 
 /**
@@ -764,14 +780,14 @@ export function createProfile(client: SupabaseClient) {
   }
 
   /**
-   * Writes the small face of her photo into `{user_id}/avatar-256.jpg`
+   * Writes the small face of her photo (`avatar-….jpg`) into `avatar-…-256.jpg` next to it
    * (`avatarFace.ts`): the picture every 40 px pin, avatar and list row draws.
    * The stored photo keeps its own, bigger object for the viewer. Its answer is
    * only ever "it is there" or "it is not": nothing of hers depends on it, a
    * missing face falls back to the stored photo.
    */
-  async function storeAvatarFace(id: string, face: Blob): Promise<boolean> {
-    const path = avatarFacePath(avatarPath(id))
+  async function storeAvatarFace(photoPath: string, face: Blob): Promise<boolean> {
+    const path = avatarFacePath(photoPath)
     if (!path) return false
     const { error } = await client.storage
       .from('avatars')
@@ -789,18 +805,20 @@ export function createProfile(client: SupabaseClient) {
    */
   async function healAvatarFace(photoUrl: string): Promise<void> {
     const faceUrl = avatarFaceUrl(photoUrl)
-    if (!faceUrl || typeof fetch !== 'function') return
+    const photoPath = avatarPathOfUrl(photoUrl)
+    if (!faceUrl || !photoPath || typeof fetch !== 'function') return
     // A 404 here is the whole point: the face is not there yet. The service worker
     // keeps a yes for a month (app/utils/storageCache.ts), so this costs a request
     // only the first time.
     if (await faceIsThere(faceUrl)) return
     const id = await ownId()
-    if (!id) return
+    // Only her own photo: the folder is her id, and the upload policy refuses any other.
+    if (!id || !photoPath.startsWith(`${id}/`)) return
     try {
       const response = await fetch(photoUrl, { signal: AbortSignal.timeout(10_000) })
       if (!response.ok) return
       const face = await resizeToFace(await response.blob())
-      if (face) await storeAvatarFace(id, face)
+      if (face) await storeAvatarFace(photoPath, face)
     } catch {
       // Offline, a refused canvas, a half-loaded picture: next start tries again.
     }
@@ -995,7 +1013,7 @@ export function createProfile(client: SupabaseClient) {
         bio: data.bio,
         job: data.job,
         avatarPath: data.avatar_path,
-        avatarUrl: data.avatar_path ? avatarPublicUrl(client, data.avatar_path, data.updated_at) : null,
+        avatarUrl: data.avatar_path ? avatarPublicUrl(client, data.avatar_path) : null,
         topBooks: list('top'),
         hateBooks: list('hate'),
         more: moreFromRow(
@@ -1011,7 +1029,7 @@ export function createProfile(client: SupabaseClient) {
         weekendIds: data.profile_weekends.map((w) => w.weekend_id),
         weekends: data.profile_weekends
           .flatMap((w) => (w.weekends ? [weekendFrom(w.weekends)] : []))
-          .sort(byVolume),
+          .sort(byWeekend),
         wizardStep: data.wizard_step,
         completedAt: data.completed_at,
         isComplete: data.completed_at != null,
@@ -1149,16 +1167,22 @@ export function createProfile(client: SupabaseClient) {
 
     /**
      * Uploads the cropped photo (JPEG or WebP, ≤ 2 MB; the screen resizes to
-     * ≤ 1024 px first) to `{user_id}/avatar.jpg`, replacing any earlier one, and
-     * points the profile at it. The face of the same crop goes next to it
-     * (`{user_id}/avatar-256.jpg`, `avatarFace.ts`): the picture the map, the
+     * ≤ 1024 px first) to a new object `{user_id}/avatar-<unix ms>.jpg` (`newAvatarPath`:
+     * the name is the version of the photo), points the profile at it and then deletes
+     * the earlier photo and its face. The face of the same crop goes next to the new one
+     * (`avatar-<unix ms>-256.jpg`, `avatarFace.ts`): the picture the map, the
      * lists and the Feed draw at 40 px, so no screen fetches the big one for a
      * circle. The big one stays for the viewer.
      */
     async uploadAvatar(photo: Blob): Promise<Loaded<{ path: string; url: string }>> {
       const id = await ownId()
       if (!id) return failed(translateProfileError('not_signed_in'))
-      const path = avatarPath(id)
+      const { data: before } = await client
+        .from('profiles')
+        .select('avatar_path')
+        .eq('id', id)
+        .maybeSingle<{ avatar_path: string | null }>()
+      const path = newAvatarPath(id)
       const contentType = photo.type || 'image/jpeg'
       const { error: uploadError } = await client.storage
         .from('avatars')
@@ -1169,16 +1193,25 @@ export function createProfile(client: SupabaseClient) {
       // is a fallback to the stored picture, never a missing one (a browser without
       // canvas, or a refused second upload, is not worth a failed step).
       const face = await resizeToFace(photo)
-      if (face) await storeAvatarFace(id, face)
+      if (face) await storeAvatarFace(path, face)
 
-      const { data, error } = await client
+      const { error } = await client
         .from('profiles')
         .update({ avatar_path: path })
         .eq('id', id)
-        .select('updated_at')
-        .single<{ updated_at: string }>()
-      if (error || !data) return failed(translateProfileError(error?.message ?? ''))
-      return loaded({ path, url: avatarPublicUrl(client, path, data.updated_at) })
+        .select('id')
+        .single<{ id: string }>()
+      if (error) {
+        // The profile still points at the old photo: the new pair would only linger.
+        await client.storage.from('avatars').remove([path, avatarFacePath(path)].filter((p): p is string => !!p))
+        return failed(translateProfileError(error.message))
+      }
+      // Best effort: a photo nobody points at is only a leftover in a public bucket.
+      const old = before?.avatar_path
+      if (old && old !== path) {
+        await client.storage.from('avatars').remove([old, avatarFacePath(old)].filter((p): p is string => !!p))
+      }
+      return loaded({ path, url: avatarPublicUrl(client, path) })
     },
 
     /**
@@ -1204,7 +1237,7 @@ export function createProfile(client: SupabaseClient) {
         .select('avatar_path')
         .eq('id', id)
         .single<{ avatar_path: string | null }>()
-      const paths = [...new Set([avatarPath(id), row?.avatar_path, avatarFacePath(row?.avatar_path)].filter((p): p is string => !!p))]
+      const paths = [...new Set([row?.avatar_path, avatarFacePath(row?.avatar_path)].filter((p): p is string => !!p))]
       const { error: removeError } = await client.storage.from('avatars').remove(paths)
       if (removeError) return refused(removeError.message)
       return update({ avatar_path: null })

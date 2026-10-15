@@ -26,7 +26,8 @@ export type Birthday = {
 
 export type NextWeekend = {
   id: string
-  title: string
+  title: string | null
+  volume: number | null
   startsOn: string
   endsOn: string
   location: string
@@ -58,13 +59,14 @@ export type WeekendState = 'upcoming' | 'past' | 'retired'
 
 export type AdminWeekend = {
   id: string
-  title: string
+  /** „Volume N“ for a Volume, the Orga's own title for a weekend without a number (owner's round r10). */
+  title: string | null
   /** ISO dates. */
   startsOn: string
   endsOn: string
   location: string
-  /** The number members know it by („Volume 3“), unique; the Orga can change it. */
-  volume: number
+  /** The number members know a Volume by, unique; the Orga can change it. Null for a weekend with a title of its own. */
+  volume: number | null
   /** Offered to the Orga for new links and on the map's chips. Retiring keeps every member's link. */
   isActive: boolean
   state: WeekendState
@@ -73,7 +75,7 @@ export type AdminWeekend = {
 
 /** What deleting a retired weekend takes with it (from the database). */
 export type WeekendDeleteImpact = {
-  volume: number
+  volume: number | null
   inviteCodes: number
   /** Members who have it in their profile. */
   members: number
@@ -89,6 +91,11 @@ export type WeekendInput = {
   isActive: boolean
   /** Its number; left out (or null) a new weekend takes the next free one, an existing one keeps its own. */
   volume?: number | null
+  /**
+   * Its own title (owner's round r10), for a weekend that is no Volume; then `volume` stays null. The
+   * database refuses both at once (`admin_weekend_volume_or_title`).
+   */
+  title?: string | null
 }
 
 export type Attendee = {
@@ -139,8 +146,9 @@ export type InviteJoined = {
 export type InviteDetail = Invite & { joined: InviteJoined[]; redeemed: InviteJoined[] }
 
 /**
- * A new code. Without `code` a weekend's code is its Volume (`VOLUME3`,
- * `VOLUME3-2` when taken), else a readable one from the label and the year. `expiresAt` an ISO timestamp in the future, or null.
+ * A new code. Without `code` a weekend's code comes from its name (`VOLUME3`, for a weekend with a
+ * title of its own from that title: `WEEKENDLONDON`, `-2` when taken — app/copy/volumes.ts), else a
+ * readable one from the label and the year. `expiresAt` an ISO timestamp in the future, or null.
  */
 export type NewInvite = {
   label?: string | null
@@ -180,16 +188,19 @@ export type AdminConnection = {
   avatarUrl: string | null
   /** ISO: when the connection was accepted. */
   since: string
-  /** Her Volumes (numbers, ascending) and the ones both have. */
-  volumes: number[]
-  sharedVolumes: number[]
+  /** Her Volumes (numbers, ascending, a weekend with a title of its own among them as null) and the ones both have. */
+  volumes: (number | null)[]
+  sharedVolumes: (number | null)[]
+  /** The same weekends as they read („Volume 3“, „Weekend London“), and the ones both have. */
+  weekends: string[]
+  sharedWeekends: string[]
 }
 
 /** A weekend a member is linked to, as the Orga sees it (retired ones too). */
 export type MemberWeekend = {
   id: string
-  title: string
-  volume: number
+  title: string | null
+  volume: number | null
   /** ISO dates. */
   startsOn: string
   endsOn: string
@@ -421,6 +432,11 @@ const RULES: Array<{ match: string; sentence: string }> = [
     match: 'admin_weekend_volume_taken',
     sentence: 'Diese Volume-Nummer hat schon ein anderes Wochenende. Bitte wähle eine andere.',
   },
+  { match: 'admin_weekend_title_invalid', sentence: 'Der Titel braucht 2 bis 40 Zeichen.' },
+  {
+    match: 'admin_weekend_volume_or_title',
+    sentence: 'Ein Wochenende hat entweder eine Volume-Nummer oder einen eigenen Titel.',
+  },
   { match: 'admin_weekend_unavailable', sentence: 'Dieses Wochenende gibt es nicht mehr.' },
   { match: 'admin_weekend_active', sentence: 'Nur ein beendetes Wochenende kann gelöscht werden. Beende es zuerst.' },
   { match: 'admin_invite_label_too_long', sentence: 'Die Bezeichnung darf höchstens 80 Zeichen lang sein.' },
@@ -476,7 +492,8 @@ type OverviewRow = {
   birthdays_this_week: BirthdayRow[]
   next_weekend: {
     id: string
-    title: string
+    title: string | null
+    volume: number | null
     starts_on: string
     ends_on: string
     location: string
@@ -486,11 +503,11 @@ type OverviewRow = {
 
 type WeekendRow = {
   id: string
-  title: string
+  title: string | null
   starts_on: string
   ends_on: string
   location: string
-  volume: number
+  volume: number | null
   is_active: boolean
   state: WeekendState
   attendees: number
@@ -585,7 +602,7 @@ type MemberDetailRow = {
   tiktok?: string | null
   fable?: string | null
   bookie?: string | null
-  weekends?: Array<{ id: string; title: string; volume: number; starts_on: string; ends_on: string; is_active: boolean }>
+  weekends?: Array<{ id: string; title: string | null; volume: number | null; starts_on: string; ends_on: string; is_active: boolean }>
   genres: Genre[]
   genre_other: string | null
   top_books: Array<{ title: string; author: string | null }>
@@ -604,8 +621,10 @@ type MemberDetailRow = {
     avatar_path: string | null
     updated_at: string | null
     since: string
-    volumes: number[]
-    shared_volumes: number[]
+    volumes: (number | null)[]
+    shared_volumes: (number | null)[]
+    weekends: string[]
+    shared_weekends: string[]
   }[]
 }
 
@@ -696,13 +715,13 @@ type LogRow = {
  * (`logEntries`). Admins cannot read chats; nothing here returns a message.
  */
 export function createAdmin(client: SupabaseClient) {
-  const url = (path: string | null | undefined, version: string | null | undefined) =>
-    path && version ? avatarPublicUrl(client, path, version) : null
+  const url = (path: string | null | undefined) =>
+    path ? avatarPublicUrl(client, path) : null
 
   const birthday = (b: BirthdayRow): Birthday => ({
     memberId: b.member_id,
     name: b.name,
-    avatarUrl: url(b.avatar_path, b.updated_at),
+    avatarUrl: url(b.avatar_path),
     city: b.city,
     birthDate: b.birth_date,
     birthday: b.birthday,
@@ -737,12 +756,12 @@ export function createAdmin(client: SupabaseClient) {
     fromPost: r.from_post ?? false,
     fromComment: r.from_comment ?? false,
     reporter: r.reporter_id
-      ? { id: r.reporter_id, name: r.reporter_name, avatarUrl: url(r.reporter_avatar_path, r.reporter_updated_at) }
+      ? { id: r.reporter_id, name: r.reporter_name, avatarUrl: url(r.reporter_avatar_path) }
       : null,
     reported: {
       id: r.reported_id,
       name: r.reported_name,
-      avatarUrl: url(r.reported_avatar_path, r.reported_updated_at),
+      avatarUrl: url(r.reported_avatar_path),
       banned: r.reported_banned,
     },
   })
@@ -789,6 +808,7 @@ export function createAdmin(client: SupabaseClient) {
           ? {
               id: o.next_weekend.id,
               title: o.next_weekend.title,
+              volume: o.next_weekend.volume,
               startsOn: o.next_weekend.starts_on,
               endsOn: o.next_weekend.ends_on,
               location: o.next_weekend.location,
@@ -837,12 +857,13 @@ export function createAdmin(client: SupabaseClient) {
         p_location: w.location,
         p_is_active: w.isActive,
         p_volume: w.volume ?? null,
+        p_title: w.title ?? null,
       })
     },
 
     /** What deleting the weekend would take with it: its codes and the members who have it. */
     async weekendDeleteImpact(weekendId: string): Promise<Loaded<WeekendDeleteImpact>> {
-      const result = await call<Array<{ volume: number; invite_codes: number; members: number; is_active: boolean }>>(
+      const result = await call<Array<{ volume: number | null; invite_codes: number; members: number; is_active: boolean }>>(
         'admin_weekend_delete_impact',
         { p_id: weekendId },
       )
@@ -874,7 +895,7 @@ export function createAdmin(client: SupabaseClient) {
         result.data.map((a) => ({
           memberId: a.member_id,
           name: a.name,
-          avatarUrl: url(a.avatar_path, a.updated_at),
+          avatarUrl: url(a.avatar_path),
           city: a.city,
           completed: a.completed,
         })),
@@ -898,7 +919,7 @@ export function createAdmin(client: SupabaseClient) {
         memberId: j.member_id,
         name: j.name,
         email: j.email,
-        avatarUrl: url(j.avatar_path, j.updated_at),
+        avatarUrl: url(j.avatar_path),
         joinedAt: j.joined_at,
         completed: j.completed,
         banned: j.banned,
@@ -939,7 +960,7 @@ export function createAdmin(client: SupabaseClient) {
           id: m.id,
           name: m.name,
           email: m.email,
-          avatarUrl: url(m.avatar_path, m.updated_at),
+          avatarUrl: url(m.avatar_path),
           city: m.city,
           role: m.role,
           isHost: m.is_host,
@@ -967,7 +988,7 @@ export function createAdmin(client: SupabaseClient) {
         termsAcceptedAt: m.terms_accepted_at,
         invite: m.invite,
         name: m.name,
-        avatarUrl: url(m.avatar_path, m.updated_at),
+        avatarUrl: url(m.avatar_path),
         city: m.city,
         birthDate: m.birth_date,
         age: m.age,
@@ -1008,10 +1029,12 @@ export function createAdmin(client: SupabaseClient) {
         connections: (m.connections ?? []).map((c) => ({
           id: c.id,
           name: c.name,
-          avatarUrl: url(c.avatar_path, c.updated_at),
+          avatarUrl: url(c.avatar_path),
           since: c.since,
           volumes: c.volumes,
           sharedVolumes: c.shared_volumes,
+          weekends: c.weekends,
+          sharedWeekends: c.shared_weekends,
         })),
       })
     },
@@ -1097,12 +1120,12 @@ export function createAdmin(client: SupabaseClient) {
             }
           : null,
         reporter: r.reporter
-          ? { id: r.reporter.id, name: r.reporter.name, avatarUrl: url(r.reporter.avatar_path, r.reporter.updated_at) }
+          ? { id: r.reporter.id, name: r.reporter.name, avatarUrl: url(r.reporter.avatar_path) }
           : null,
         reported: {
           id: r.reported.id,
           name: r.reported.name,
-          avatarUrl: url(r.reported.avatar_path, r.reported.updated_at),
+          avatarUrl: url(r.reported.avatar_path),
           banned: r.reported.banned,
         },
         reportedReports: r.reported.reports,

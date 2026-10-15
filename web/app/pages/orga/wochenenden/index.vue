@@ -3,14 +3,15 @@ import { orgaContent as copy } from '~/copy/orga-content'
 import type { AdminWeekend, WeekendState } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
 import { dateRange } from '~/components/orga/dates'
-import { volumeLabel } from '~/copy/volumes'
+import { weekendLabel } from '~/copy/volumes'
 
 // Wochenenden (SPEC.md §4.6, #24; layout C, docs/design-sketches/orga): kommend
 // (soonest first), vergangen (newest first) and beendet, as the database sorts
 // them, one row group each: a calendar, the title, dates · place in mono under
 // it and, at the right, how many members have it in their profile in mono. A row
 // opens the weekend (edit, attendees, beenden); "Neues Wochenende" sits at the
-// foot of the coming ones, in ink. A weekend is its Volume („Volume 3“), never a title.
+// foot of the coming ones, in ink. A weekend is its Volume („Volume 3“) or has a title of its own
+// („Weekend London“, owner's round r10).
 definePageMeta({ layout: 'tabs' })
 useHead({ title: copy.weekends.title })
 
@@ -48,7 +49,7 @@ const sub = (w: AdminWeekend) => `${dateRange(w.startsOn, w.endsOn)} · ${w.loca
               v-for="w in group.weekends"
               :key="w.id"
               :to="`/orga/wochenenden/${w.id}`"
-              :label="`${volumeLabel(w.volume)}, ${sub(w)}, ${copy.weekends.attendeesCount(w.attendees)}`"
+              :label="`${weekendLabel(w)}, ${sub(w)}, ${copy.weekends.attendeesCount(w.attendees)}`"
               :tone="w.state === 'upcoming' ? 'ink' : 'muted'"
               data-testid="weekends.row"
               :data-weekend-id="w.id"
@@ -58,7 +59,7 @@ const sub = (w: AdminWeekend) => `${dateRange(w.startsOn, w.endsOn)} · ${w.loca
                 <UiIcon v-if="w.state === 'retired'" name="calendarOff" :size="18" />
                 <UiIcon v-else name="calendar" :size="18" />
               </template>
-              <span class="block truncate text-body" :class="w.state === 'upcoming' ? 'text-ink' : 'text-ink-muted'">{{ volumeLabel(w.volume) }}</span>
+              <span class="block truncate text-body" :class="w.state === 'upcoming' ? 'text-ink' : 'text-ink-muted'">{{ weekendLabel(w) }}</span>
               <template #sub>{{ sub(w) }}</template>
               <template #trail>
                 <span class="shrink-0 figures text-meta text-ink-faint" data-testid="weekends.rowCount" aria-hidden="true">{{ w.attendees }}</span>

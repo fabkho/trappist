@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { orga } from '~/copy/orga'
 import { orgaContent as copy } from '~/copy/orga-content'
-import { volumeLabel } from '~/copy/volumes'
+import { weekendCodeBase, weekendLabel } from '~/copy/volumes'
 import { translateAdminError } from '~/data/admin'
 import { useOrgaContentStore } from '~/stores/orga-content'
 import { addDays, endOfDayInGermany, todayIso } from '~/components/orga/dates'
 
 // Neuer Code (SPEC.md §4.6, #24; layout C, docs/design-sketches/orga): the large
 // title and its lead sentence over Bezeichnung and the code (empty: the database
-// makes a readable one, `STILLE26`; mono, letter-spaced) as UiFields, how often
+// makes a readable one from the weekend's name, `STILLE26`/`WEEKENDLONDON`; mono, letter-spaced)
+// as UiFields, how often
 // it may be used as a stepper (round minus and plus around the number, which
 // stays a real input), optionally an expiry (the platform's date picker drawn
 // as a field), and the weekend it belongs to as a row with its select: whoever
@@ -57,7 +58,7 @@ watch(
 /** What an empty code becomes for the chosen weekend (the database adds „-2“ if it is taken). */
 const codePlaceholder = computed(() => {
   const w = weekendOptions.value.find((o) => o.id === weekendId.value)
-  return w ? `VOLUME${w.volume}` : copy.invites.codePlaceholder
+  return w ? weekendCodeBase(w) : copy.invites.codePlaceholder
 })
 
 type Field = 'label' | 'code' | 'maxUses' | 'expires' | 'form'
@@ -203,7 +204,7 @@ async function submit() {
                 data-testid="inviteNew.weekend"
               >
                 <option v-if="weekendId === null" :value="null">{{ orga.loading }}</option>
-                <option v-for="w in weekendOptions" :key="w.id" :value="w.id">{{ volumeLabel(w.volume) }}</option>
+                <option v-for="w in weekendOptions" :key="w.id" :value="w.id">{{ weekendLabel(w) }}</option>
                 <option :value="NO_WEEKEND">{{ copy.invites.weekendNone }}</option>
               </select>
               <UiIcon name="chevron" :size="15" bold class="-mr-xs shrink-0 rotate-90 text-ink-ghost" />

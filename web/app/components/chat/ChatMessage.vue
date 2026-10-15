@@ -89,6 +89,8 @@ const emit = defineEmits<{
   reply: [key: string]
   /** A tap on the bubble's quote: find that message and light it up. */
   quoteTap: [id: string]
+  /** A picture did not load (its signed URL has run out): the thread asks for a new one. */
+  mediaFailed: [path: string]
 }>()
 
 // A picture keeps its shape before it loads: as wide as 70 % of the thread or
@@ -107,10 +109,31 @@ const tail = computed(() => (props.endsRun ? (props.item.mine ? 'rounded-br-tail
 const broken = ref(false)
 watch(() => props.item.media?.url, () => (broken.value = false))
 
+/**
+ * „Bild gerade nicht verfügbar“: this picture is not on the screen. Either the browser just refused the URL
+ * it had (`broken`, until a new URL arrives) or the thread could not sign another one — the file is gone, or
+ * signing failed (`media.unavailable`, stores/chat.ts). The second one must not fall back to the loading
+ * placeholder: nothing is coming.
+ */
+const unavailable = computed(() => broken.value || props.item.media?.unavailable === true)
+
+/**
+ * A picture did not load: the URL it was signed from has run out (they live fifteen minutes; 14 chat
+ * photos came back as 400 in the audit of 2026-10-14). The bubble says „nicht verfügbar“ and the thread
+ * asks for a new URL — `item.media.url` changes when it is there, and the watch above takes the sentence
+ * away again. When the thread does not bring one back, the store keeps the picture unavailable and the
+ * sentence stays, which is the truth.
+ */
+function mediaFailed() {
+  broken.value = true
+  const path = props.item.media?.path
+  if (path) emit('mediaFailed', path)
+}
+
 function tapMedia(event: Event) {
   if (swallowAfterPress(event)) return
   if (failed.value) return emit('retry', props.item.key)
-  if (!props.item.media?.url || broken.value) return
+  if (!props.item.media?.url || unavailable.value) return
   if (!reactable.value) return emit('open', props.item)
   // A second tap inside the window is a like; without one the picture opens.
   if (registerTap()) return clearTimeout(openTimer)
@@ -521,11 +544,11 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
             :aria-label="`${mediaLabel}. ${chat.media.open}`"
             data-testid="chat.media"
             :data-media-kind="item.media.kind"
-            :data-loaded="(!!item.media.url && !broken) || undefined"
+            :data-loaded="(!!item.media.url && !unavailable) || undefined"
             @click.stop="tapMedia"
           >
             <img
-              v-if="item.media.url && !broken"
+              v-if="item.media.url && !unavailable"
               :src="item.media.url"
               :alt="mediaLabel"
               class="size-full object-cover"
@@ -533,9 +556,9 @@ const entrance = computed(() => (props.fresh ? (props.item.mine ? 'chat-arrive-o
               loading="lazy"
               decoding="async"
               data-testid="chat.mediaImage"
-              @error="broken = true"
+              @error="mediaFailed"
             />
-            <span v-else-if="broken" class="flex size-full items-center justify-center px-sm text-center text-caption text-ink-faint">
+            <span v-else-if="unavailable" class="flex size-full items-center justify-center px-sm text-center text-caption text-ink-faint">
               {{ chat.media.unavailable }}
             </span>
             <span v-else class="sr-only" role="status">{{ chat.media.loading }}</span>

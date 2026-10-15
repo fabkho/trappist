@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { wizardCopy } from '~/copy/wizard'
 import { createBookSearch, type BookSearch, type BookSuggestion } from '~/data/bookSearch'
 import { createAuthorSearch, type AuthorSearch, type AuthorSuggestion } from '~/data/authorSearch'
+import { cachePreviewStore } from '~/data/previewImages'
 import { createScreenSearch, type ScreenSearch, type ScreenSuggestion } from '~/data/screenSearch'
 import { searchCities, type City, type CitySearchProvider } from '~/data/cities'
 import {
@@ -790,7 +791,7 @@ export const useWizardStore = defineStore('wizard', () => {
   const books = () => {
     if (!bookSearch) {
       const client = useBackend()
-      if (client) bookSearch = createBookSearch(client)
+      if (client) bookSearch = createBookSearch(client, cachePreviewStore(globalThis.caches))
     }
     return bookSearch
   }
@@ -811,7 +812,7 @@ export const useWizardStore = defineStore('wizard', () => {
   const screens = () => {
     if (!screenSearch) {
       const client = useBackend()
-      if (client) screenSearch = createScreenSearch(client)
+      if (client) screenSearch = createScreenSearch(client, cachePreviewStore(globalThis.caches))
     }
     return screenSearch
   }
