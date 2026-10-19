@@ -3,7 +3,9 @@
 Issue #70 ("a shared base-component library (Nuxt layer) with Libellus") is unblocked: the layer
 exists, Bookretreats runs on it, and what is left is to give it a home and move BetterReads onto it.
 Written 2026-10-12, reworked on 2026-10-14 after a fresh review against current code and the owner's
-decisions (§7). Snapshots: `fabkho/trappist` `main` at `0c552e0` (release 1.28.0) and `fabkho/libellus`
+decisions (§7). Updated **2026-10-19** after a comparison with an independent plan (draft PR #295):
+the chat comes earlier and moves unchanged, BetterReads opts in step by step, realtime over
+WebSockets, and the repo keeps the layer's history (§5, §7). Snapshots: `fabkho/trappist` `main` at `0c552e0` (release 1.28.0) and `fabkho/libellus`
 `main` at `13c514d7`. Tracking issue: #154. It blocks #152 (buddy reads).
 
 ## 1. Goal
@@ -61,7 +63,7 @@ Every component and layout primitive the apps share: controls (`UiButton`, `UiCh
 `UiTextArea`, `UiSwitch`, `UiSegmented`, `UiPill`, `UiRow`, `UiRowGroup`), overlays (`UiSheet`,
 `UiConfirm`, `UiSearchPalette`), content pieces (`UiCover`, `UiAvatar`, `UiEmptyState`, `UiSkeleton`,
 `UiListMotion`, `UiReveal`, `UiProgress`, `UiIcon`), shell layouts (`UiTopBar`, `UiTabBar`), and
-later the chat pieces (wave 6). Everything is named for its **role in the interface**, never for a
+the chat pieces Bookretreats has today (wave 4). Everything is named for its **role in the interface**, never for a
 domain: no `book`, `member` or `retreat` in a base name. Domain content comes in through slots over
 a default that stands on its own.
 
@@ -149,7 +151,7 @@ shared layer if the need occurs.* Concretely, for every app component that could
 5. **One component = one file**, with its own props and emits types.
 
 These apply to **new and touched components in both apps**. Both apps' `AGENTS.md` state them, in the
-guardrails wave (wave 5). A component that follows them moves to the base by copying the file.
+guardrails wave (wave 7). A component that follows them moves to the base by copying the file.
 
 ## 4. Reconciliation of the drift
 
@@ -188,46 +190,93 @@ Each wave is its own branch and PR, in order. Done for every wave: `pnpm build` 
 pass, the touched e2e flows pass, screens checked at 390×844 in every theme of the app, docs updated
 where behaviour changed. (Numbers here replace W0–W7 in #154.)
 
+**The order (updated 2026-10-19):** first the base and the wiring in both apps, then Bookretreats'
+chat moves into the base unchanged. From there group chats (Bookretreats) and buddy reads
+(BetterReads, #152) can start. BetterReads does **not** have to finish its switch first: it opts into
+the base's components step by step, beside the feature work. The drift merge is off the critical path.
+
+```
+1 repo ──► 2 Bookretreats switches ──► 3 BetterReads wired ──► 4 chat into the base ──► features can start
+                                         │
+                                         ├──► 5 merge the drift (beside)
+                                         └──► 6 BetterReads switches component by component (beside)
+7 guardrails: folded into 2, 3 and 6
+```
+
 1. **Give the base a repo.** *Repo: `fabkho/ui` (new, public). Size S.*
-   Copy `web/layers/ui/` verbatim plus the nine tests. Make `ui-layer.test.ts` take the consuming
-   app's token CSS as a parameter. Try `@source` inside `ui.css` (fall back to one line per app).
-   Peers `nuxt`/`vue`/`vue-router`, dependency `thumbhash`; release-please for changelog and tags (no
-   npm publish); CI. **Done when:** `v0.1.0` is tagged and CI is green.
-2. **Bookretreats repoints.** *Repo: trappist. Size S/M.*
-   The git dependency, `uiLayer()`, `ui.css` from the package in `main.css`, delete `web/layers/ui/`,
-   repoint the nine tests (`vite-deps.test.ts` scans `node_modules/@fabkho/ui`), keep `#ui`. The
-   contract test runs in CI here. **Done when:** build, unit tests and the full e2e suite pass and
-   screens are unchanged in `papier` and `blau`.
-3. **Merge the drift in the base.** *Repo: `fabkho/ui`. Size M/L.*
+   Create it with `git subtree split` of `web/layers/ui/`, so the layer's history (who changed a line,
+   when, why — e.g. the iOS keyboard fixes) comes along; plus the nine tests. Make `ui-layer.test.ts`
+   take the consuming app's token CSS as a parameter. Try `@source` inside `ui.css` (fall back to one
+   line per app). Peers `nuxt`/`vue`/`vue-router`, dependency `thumbhash`; release-please for changelog
+   and tags (no npm publish); CI. **Done when:** `v0.1.0` is tagged and CI is green.
+2. **Bookretreats switches fully.** *Repo: trappist. Size S/M.*
+   Its UI already is the layer, so it switches in one go: the git dependency, `uiLayer()`, `ui.css` from
+   the package in `main.css`, delete `web/layers/ui/`, repoint the nine tests (`vite-deps.test.ts`
+   scans `node_modules/@fabkho/ui`), keep `#ui`. The contract test runs in CI here. **Done when:**
+   build, unit tests and the full e2e suite pass and screens are unchanged in `papier` and `blau`.
+3. **BetterReads is wired, nothing switches yet.** *Repo: libellus. Size M.*
+   The dependency, `uiLayer()` (next to `regalLayer()`), a plugin that sets `ui.text` from i18n, the
+   `main.css` import, any contract variables missing from `design/tokens.json` (light, dark, sepia).
+   Its own `components/ui/*.vue` keep taking precedence (verify how Nuxt resolves the duplicates, and
+   that base components import their base siblings explicitly), so nothing changes for members. From
+   here BetterReads **opts in step by step** (wave 6), and can already use base-only parts such as
+   the chat. **Done when:** build, Vitest, the Regal variants and `i18n-parity` pass; screens unchanged.
+4. **Bookretreats' chat moves into the base, as it is.** *Repos: `fabkho/ui`, then trappist. Size L,
+   3 PRs.* The first goal is **the chat Bookretreats has today, in the base, reused** — not a new
+   chat. Behaviour, look and tests stay identical; new features are built on top later (§5, "Built on
+   top of the chat").
+   - 4a, pure logic into the base: `timeline.ts` (day separators, runs, tails), `reply.ts` (swipe to
+     reply), and the send queue from `stores/chat.ts` (local outbox, optimistic send, retry,
+     `client_id` idempotency; the actual send injected by the app), with their tests
+     (`chat-timeline`, `chat-reply`, the queue part of `chat.test.ts`).
+   - 4b, components into the base, role-named: the thread frame (fixed on the keyboard, `pin`, drag
+     closes the keyboard, load older at the top, stick to the bottom, accessory-bar fill, from
+     `pages/friends/[id].vue`), the bubble (from `ChatMessage.vue`: mine/theirs, tails, pending, tap to
+     retry, long press, swipe to reply; sender, body, quote, reactions and meta as slots), day
+     separator, quote, reaction bar (emoji list as a prop), composer (from `ChatComposer.vue`; chips in
+     an `actions` slot, `comment` mode), voice bubble with `useVoiceRecorder` / `useVoicePlayer`, the
+     media viewer and the GIF picker (provider as a prop).
+   - 4c, Bookretreats uses them: the chat page, `ChatMessage`, the Feed comment bar. Domain parts stay
+     in the app and fill the slots: phone card and sheet, system messages (`connected`,
+     `host_opened`), `copy/chat.ts`, the GIF provider (`klipy.ts`), the store and the repositories.
+   - The layer README's "the chat composer stays in the app" (`web/layers/ui/README.md`, "Adding to
+     the layer") is superseded; the README changes in 4b.
+   - **Done when:** Bookretreats' chat and Feed comments look and behave exactly as before in both
+     themes, all `chat*` Vitest and the `chat`, `chat-media`, `chat-voice` flows pass, a minor version
+     is tagged. **Then group chats and buddy reads can start.**
+5. **Merge the drift in the base.** *Repo: `fabkho/ui`. Size M/L. Beside 4, not before it.*
    Everything in the §4 table that goes into the base, **built and tested against both apps** via
    `UI_LAYER` (a BetterReads branch pointing at the base checkout, and Bookretreats the same way).
    **Done when:** both apps' suites pass against it, `v1.0.0` is tagged, and Bookretreats' bump PR is
    green.
-4. **BetterReads adopts the base.** *Repo: libellus. Size L, 3–4 PRs.*
-   - 4a, wiring: the dependency, `uiLayer()`, a plugin that sets `ui.text` from i18n, the `main.css`
-     import. Its own `components/ui/*.vue` still take precedence (verify how Nuxt resolves the
-     duplicates), so nothing changes yet.
-   - 4b, the **overlay stack in one PR**: `Sheet`, `Confirm`, `useModalLayer`, `useBackDismiss`, the
+6. **BetterReads switches, component by component.** *Repo: libellus. Size L, several PRs, after the
+   parts each needs are merged in 5.*
+   - 6a, the **overlay stack in one PR**: `Sheet`, `Confirm`, `useModalLayer`, `useBackDismiss`, the
      router `history` option, and the history key `libellusLayer` → `uiLayer`
      (`useBackDismiss.ts:39`, `e2e/support.ts:232`), plus the `cover.ts` split. Two back-dismiss
-     modules side by side would break the system Back.
-   - 4c (and 4d if needed): the remaining shadowed components, utils and tests, deleted in batches.
+     modules side by side would break the system Back. The riskiest PR (iOS focus and keyboard):
+     a manual iPhone check before merge.
+   - 6b onwards: the remaining shadowed components, utils and tests, deleted in batches.
    - **Done when**, for each PR: the full e2e suite and the a11y scan pass in `light`, `dark`, `sepia`.
      After the last: `components/ui/` holds only the domain four (and `LitCard` if it stays); #70
      closes.
-5. **Guardrails.** *Both apps and the base. Size S; folded into waves 2 and 4, not a wave of its own.*
+7. **Guardrails.** *Both apps and the base. Size S; folded into waves 2, 3 and 6, not a wave of its own.*
    The contract test in each app's CI; Renovate or Dependabot on the base's tags; both `AGENTS.md`
    files and `docs/DESIGN.md` / `docs/MOTION.md` point at the base's README and state **Portable by
    default** (§3). **Done when:** both apps' `AGENTS.md` carry the rules.
-6. **The chat UI.** *Repos: `fabkho/ui`, then trappist. Size M/L. After wave 4.*
-   Role-named pieces — `UiBubble`, `UiComposer`, `UiMessageRow` — with the sender, the text and the
-   actions in slots; domain content (quotes, voice, phone cards, media) stays in the apps and fills
-   the slots. Bookretreats' chat (`web/app/components/chat/`, e.g. `ChatComposer.vue`,
-   `ChatMessage.vue`) moves onto them. This is the foundation #152 (buddy reads) builds on, and #152
-   waits only for waves 1–4 plus this one. **The layer README says "the chat composer stays in the
-   app" (`web/layers/ui/README.md`, "Adding to the layer"); this plan supersedes that line, and the
-   README changes in this wave.** **Done when:** Bookretreats' chat screens are unchanged in both
-   themes, its chat e2e flows pass, the README is updated, and a minor version is tagged.
+
+### Built on top of the chat (with the features, not in this effort)
+
+When group chats and buddy reads are built, the chat in the base grows, additively:
+
+- **Runs keyed by sender**, not mine/theirs, with the sender's name and face per run, so a room of
+  N members works and 1:1 is a room of two.
+- **Unread marker** ("new since you left") from a per-member read cursor.
+- **Avatar stack / "seen by"** (BetterReads' `friends/AlsoAvatars.vue` is close).
+- **Spoiler veil** for buddy reads (hidden until the reader reached that section).
+- **Realtime in BetterReads over WebSockets** (Supabase Realtime), **no polling.** BetterReads stubs
+  `@supabase/realtime-js` today to keep the app small; the client is **lazy-loaded only on the chat /
+  buddy-read screens**, so the rest of the app stays as small as now.
 
 ### Later, only when needed
 
@@ -251,21 +300,26 @@ where behaviour changed. (Numbers here replace W0–W7 in #154.)
 - **Vite dependency optimisation.** `tests/vite-deps.test.ts` must scan `node_modules/@fabkho/ui`
   instead of `layers/ui`, and the package goes into `vite.optimizeDeps.include`.
 - **`router.options.ts` merging.** The base's `pages:routerOptions` hook installs `listenForBack` and
-  `keepsForeignLayers`. BetterReads' own `history` option goes in the same PR (4b) or Back doubles up;
+  `keepsForeignLayers`. BetterReads' own `history` option goes in the same PR (6a) or Back doubles up;
   its scroll behaviour and its `routes` hook stay.
 - **i18n severance.** Ten components; `ui.text` must be set before the first sheet opens, in dev and
   after a locale switch.
 - **History key.** `libellusLayer` → `uiLayer` in `useBackDismiss.ts:39` and `e2e/support.ts:232`,
   in the same PR.
-- **Duplicate resolution during 4a–4c.** The app's own `components/ui/*` shadow the base's; verify it
-  early and delete in batches.
+- **Duplicate resolution from wave 3 to the end of wave 6.** The app's own `components/ui/*` shadow
+  the base's; verify it in wave 3, and make base components (the chat above all) import their base
+  siblings explicitly, so an older BetterReads `UiSheet` never leaks into them.
+- **The chat move changes behaviour.** Wave 4 is a move, not a redesign: identical look and behaviour,
+  the existing chat tests and flows as the guard, and an owner check on an iPhone before 4c merges.
+- **Realtime in BetterReads adds weight.** Loaded lazily, only on the chat and buddy-read screens, so
+  the rest of the app keeps its size; checked with a bundle-size look in the buddy-read work.
 - **Version skew.** The apps sit on different tags for a while. Fine, as long as the contract test is
   green in both.
 - **No SSR in either app.** The base stays SPA-safe; nothing in it may assume a server.
 
 ## 7. Decisions
 
-All taken, **2026-10-14**. Nothing is open.
+All taken, **2026-10-14**; 4 changed and 10–13 added on **2026-10-19**. Nothing is open.
 
 1. **Delivery: a tagged git dependency**, `"@fabkho/ui": "github:fabkho/ui#vX.Y.Z"`, with
    `uiLayer()` = `process.env.UI_LAYER || '@fabkho/ui'` for a local checkout (the pattern of
@@ -275,15 +329,24 @@ All taken, **2026-10-14**. Nothing is open.
    giget is **superseded**.
 3. **No auto-imports is dropped** from this effort; may be decided separately after BetterReads is on
    the base.
-4. **The chat UI belongs in the base** (`UiBubble`, `UiComposer`, `UiMessageRow`, domain content via
-   slots) as wave 6, after BetterReads adopts the base, and as the foundation #152 builds on. This
-   supersedes the layer README's "the chat composer stays in the app"; the README changes in wave 6.
+4. **The chat belongs in the base, and it comes first as it is** (wave 4): Bookretreats' existing 1:1
+   chat moves into the base unchanged and Bookretreats uses it from there; group features are built on
+   top later. It no longer waits for BetterReads' full switch. This supersedes the layer README's "the
+   chat composer stays in the app"; the README changes in wave 4 (4b).
 5. **BetterReads' domain components** (`BookLine`, `RatingInput`, `SearchPrompt`, `Stars`) stay in its
    `components/ui/` under their current names; they are not in the base.
 6. **Portable by default** (§3) applies to new and touched components in both apps; both `AGENTS.md`
-   files state it (wave 5).
+   files state it (wave 7).
 7. **The dependency cap**: Vue + Nuxt (+ vue-router types, `thumbhash`); no i18n, Pinia or Supabase;
    a headless library only per widget, as a recorded README exception.
 8. **The base is generous, its names are not**: role names, no domain words, differences as theme
    values or additive props, never a fork. A third app is the test.
 9. **Deferred**: menu/popover, replacing vaul, a shared generator, the screenshot catalogue (§5, "Later").
+10. **The order**: base repo → Bookretreats switches fully → BetterReads is wired only → the chat
+    moves → group chats and buddy reads can start. The drift merge and BetterReads' component-by-component
+    switch run beside, off the critical path.
+11. **BetterReads opts in step by step**: after the wiring its own components keep winning, and each
+    is replaced by the base's in its own PR (wave 6).
+12. **Realtime over WebSockets, no polling.** BetterReads gets Supabase Realtime for buddy reads,
+    lazy-loaded only on the chat and buddy-read screens.
+13. **The base repo keeps the layer's history** (`git subtree split`, wave 1).
