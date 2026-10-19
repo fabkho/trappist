@@ -11,7 +11,7 @@
 // `DEFAULT_THEME` below names the default. Everything else (colours as `#rrggbb`
 // or `rgb(r g b / a)`, shadows, opacity, blur, elevation, composite text styles,
 // easing curves, Tailwind's default namespaces switched off, the check mode) is
-// Libellus'. The list of differences is in web/layers/ui/README.md.
+// Libellus'. The list of differences is in the README of @fabkho/ui (github.com/fabkho/ui).
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'

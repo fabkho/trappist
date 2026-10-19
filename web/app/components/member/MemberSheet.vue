@@ -247,7 +247,7 @@ watch(large, (isLarge) => {
   if (!isLarge) scrolled.value = false
 })
 
-// A finger in the content, the iOS way (layers/ui/composables/useSheetTouch.ts, docs/parity.md,
+// A finger in the content, the iOS way (@fabkho/ui, composables/useSheetTouch.ts, docs/parity.md,
 // Profil-Sheet): content scrolled down scrolls under a downward drag, and at its top the same drag
 // moves the sheet to the lower detent or closes it; an upward drag at medium grows the sheet first,
 // then scrolls. A pan on the scroller is the browser's, which cancels the pointer Vaul listens to,

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { layerFiles } from '@fabkho/ui/testing/contract.mjs'
 import { CLOSE_SHARE, LARGE, closesOnRelease, mediumHeight } from '@/components/member/detents'
 import { bezierFunction, motionFrom } from '@/components/map/motion'
 import { pushDirection, pushPath } from '@/utils/push'
@@ -51,7 +52,7 @@ describe('the motion tokens', () => {
   })
 
   it('keep the exceptions in their own group, every one of them used', () => {
-    const app = [...files(here('../app')), ...files(here('../layers/ui'))].map(read).join('\n')
+    const app = [...files(here('../app')), ...layerFiles(process.env.UI_LAYER || here('../node_modules/@fabkho/ui'))].map(read).join('\n')
     for (const name of Object.keys(tokens.expressive).filter((k) => !k.startsWith('$'))) {
       const css = `--expressive-${name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()}`
       expect(app.includes(css), css).toBe(true)

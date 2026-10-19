@@ -1,4 +1,4 @@
-// The UI layer's own words (layers/ui/app.config.ts), in German.
+// The UI layer's own words (@fabkho/ui, app.config.ts), in German.
 export default defineAppConfig({
   ui: {
     text: {

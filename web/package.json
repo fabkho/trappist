@@ -16,6 +16,7 @@
     "email:preview": "node scripts/preview-email.mjs"
   },
   "dependencies": {
+    "@fabkho/ui": "github:fabkho/ui#feat/w1-package",
     "@fontsource/geist": "5.3.0",
     "@fontsource/geist-mono": "5.3.0",
     "@fontsource/newsreader": "5.3.0",

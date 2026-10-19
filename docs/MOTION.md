@@ -267,8 +267,8 @@ a handful, slow, rising and settling).
 **Web:** CSS transitions and animations on the tokens; Web Animations (`element.animate`) where a
 motion starts from wherever the last one was or is measured when it starts (the member sheet's
 rise, the map's drop and pop, Funkeln), reading the tokens with `durationToken` / `easingToken`;
-the View Transitions API for the push. The shared pieces live in the UI layer (`web/layers/ui`:
-`UiSheet`, `UiConfirm`, `UiReveal`, `UiListMotion`, `UiSkeleton`, `UiTabBar`, `useArrival`,
+the View Transitions API for the push. The shared pieces live in the UI base (`@fabkho/ui`, its README; `UI_LAYER=/path/to/fabkho-ui` works on a local
+checkout of it: `UiSheet`, `UiConfirm`, `UiReveal`, `UiListMotion`, `UiSkeleton`, `UiTabBar`, `useArrival`,
 `useSwipeDown`, `useKeyboardViewport`, `useHideOnScroll`, `utils/motion.ts`).
 
 **iOS (parked):** SwiftUI animations with the curves in `ios/Trappist/UI/Theme/Motion.swift`,

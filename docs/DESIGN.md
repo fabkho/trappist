@@ -41,10 +41,18 @@ the feeling from the bookretreats fair flyer: the sparkle ✦, the bow, the seri
 
 ### The layer and the tokens
 
-The shared components live in the UI layer, `web/layers/ui` (Libellus' design system as a Nuxt
-layer): `Ui*` components, composables, utilities and the base CSS. **Its README is the contract** and
-the list of components. The layer imports nothing from the app and reads design tokens only as CSS
-variables; every change against Libellus is listed there.
+The shared components live in the UI base, `@fabkho/ui` (github.com/fabkho/ui; Libellus' design
+system as a Nuxt layer, shared with BetterReads, installed in `node_modules/@fabkho/ui` and extended
+in `nuxt.config.ts`): `Ui*` components, composables, utilities and the base CSS. **Its README is the
+contract** and the list of components. The base imports nothing from the app and reads design tokens
+only as CSS variables; every change against Libellus is listed there. To work on the base from this
+app, point `UI_LAYER=/path/to/fabkho-ui` at a local checkout (`pnpm dev`, `pnpm test`).
+
+**Portable by default** (`docs/ui-layer-plan.md` §3): a component here that could ever be generic is
+built so that it moves to the base by copying the file: no app state or copy inside a presentational
+component (props and slots instead), no app-coupled imports, role names rather than domain names,
+styling only through the token variables, one component per file with its own props and emits types.
+`web/AGENTS.md` carries the same rules for new and touched components.
 
 One source for the values, `design/tokens.json`. `node design/build.mjs` writes
 `web/app/assets/css/tokens.generated.css` (the Tailwind v4 theme) and the iOS tokens; `--check`

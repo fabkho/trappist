@@ -1,0 +1,44 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { layerContract } from '@fabkho/ui/testing/contract.mjs'
+
+/**
+ * The shared UI base (@fabkho/ui, its README: "The contract") against this app's tokens: it imports nothing from
+ * the app, reads only variables the generated theme defines (or sets itself), has a colour for every cover cloth
+ * and writes no curve of its own. The base's own tests (the layer's utils, its motion, the sheet's drag maths) run
+ * in its repository. The decorations are the theme's: off in Papier and Blau. No stack needed.
+ */
+
+const here = (path: string) => fileURLToPath(new URL(path, import.meta.url))
+const read = (path: string) => readFileSync(path, 'utf8')
+
+describe('the UI base', () => {
+  const found = layerContract({
+    tokensCss: read(here('../app/assets/css/tokens.generated.css')),
+    // The installed package by default; `UI_LAYER=/path/to/fabkho-ui` checks a local checkout instead.
+    ...(process.env.UI_LAYER ? { root: process.env.UI_LAYER.replace(/\/?$/, '/') } : {}),
+  })
+
+  it('imports nothing from the app', () => {
+    expect(found.importsFromApp).toEqual([])
+  })
+
+  it('reads only variables the app supplies (tokens.generated.css) or sets itself', () => {
+    expect(found.missingVariables).toEqual([])
+  })
+
+  it('has a colour for every cloth a generated cover can pick', () => {
+    expect(found.missingCloths).toEqual([])
+  })
+
+  it('writes no curve of its own: the tokens are the only place', () => {
+    expect(found.rawCurves).toEqual([])
+  })
+
+  it('leaves the glow to the theme: off in Papier and Blau', () => {
+    const tokens = JSON.parse(read(here('../../design/tokens.json')))
+    expect(tokens.opacity.glow.$value).toEqual({ papier: 0, blau: 0 })
+    expect(tokens.opacity.halo.$value).toEqual({ papier: 0, blau: 0 })
+  })
+})
