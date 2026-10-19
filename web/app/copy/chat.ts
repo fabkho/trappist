@@ -48,6 +48,8 @@ export const chat = {
     label: 'Nachricht',
     placeholder: 'Nachricht',
     send: 'Senden',
+    /** The chips over the field are a toolbar; this is its name for assistive tech. */
+    actions: 'Aktionen zur Nachricht',
     sharePhone: 'Nummer teilen',
     /** The two picture actions next to "Nummer teilen". */
     photo: 'Foto',

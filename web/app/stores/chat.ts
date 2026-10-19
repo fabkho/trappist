@@ -11,10 +11,10 @@ import {
   type ReactionEmoji,
 } from '~/data/chat'
 import { PhotoError, preparePhoto } from '~/data/chatPhoto'
-import { VOICE_LIMITS, VOICE_MAX_MS, voiceMime } from '~/data/chatVoice'
+import { VOICE_LIMITS, VOICE_MAX_MS } from '~/data/chatVoice'
 import { createKlipy, customerIdFor, type GifFeed, type GifItem } from '~/data/klipy'
 import { quoteName, quotePreview, type Quoted, type ReplyWords } from '#ui/utils/chat/reply'
-import { checkVoice, mimeOfPath, type VoiceMime } from '#ui/utils/chat/voice'
+import { checkVoice, mimeOfPath, voiceMime, type VoiceMime } from '@fabkho/ui/pure/voice'
 import { chat as chatCopy } from '~/copy/chat'
 import { createInbox } from '~/data/inbox'
 import { createMatching, type Reason } from '~/data/matching'

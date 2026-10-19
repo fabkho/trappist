@@ -26,6 +26,7 @@ export default defineAppConfig({
           label: chat.composer.label,
           placeholder: chat.composer.placeholder,
           send: chat.composer.send,
+          actions: chat.composer.actions,
           photo: chat.composer.photo,
           photoLabel: chat.composer.photoLabel,
           gif: chat.composer.gif,
