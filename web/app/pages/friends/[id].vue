@@ -327,224 +327,231 @@ const profileLabel = computed(() =>
 </script>
 
 <template>
-  <UiChatThread
-    ref="thread"
-    :items="store.items"
-    :status="view"
-    :same-run="sameRun"
-    :has-more="!!store.thread?.hasMore"
-    :older-status="store.olderStatus"
-    :load-older="store.loadOlder"
-    :label="chat.title(store.info?.name ?? null)"
-    :conversation-key="id"
-    :offline="store.offline"
-    :error="mediaError"
-    :notice="store.info?.departed ? chat.departed.readOnly : null"
-    :head-shown="headShown"
-  >
-    <template #loading-head>
-      <!-- The head's placeholder, in the head's own boxes: her face, her name, the mono line. -->
-      <div class="head" data-testid="chat.stageSkeleton">
-        <span class="who">
-          <UiSkeleton class="size-(--size-cover-md) rounded-pill" />
-          <span class="name"><UiSkeleton class="ghost-name" :wave="0.15" /></span>
-        </span>
-        <span class="ghost-line mt-sm"><UiSkeleton class="ghost-meta" :wave="0.3" /></span>
-      </div>
-    </template>
-
-    <template #state>
-      <div v-if="view === 'unavailable'" data-testid="chat.unavailable">
-        <UiEmptyState screen="chat" :title="store.error ?? ''" :text="chat.unavailable.text">
-          <UiButton size="md" data-testid="chat.toInbox" @click="router.replace('/friends')">{{ chat.unavailable.back }}</UiButton>
-        </UiEmptyState>
-      </div>
-      <div v-else class="stateError" data-testid="chat.loadError">
-        <ErrorBanner>{{ store.error }}</ErrorBanner>
-        <UiButton tone="secondary" size="md" data-testid="chat.reload" @click="store.open(id)">
-          {{ chat.loadFailed.retry }}
-        </UiButton>
-      </div>
-    </template>
-
-    <template #head>
-      <!-- The head: the conversation begins with her, as a book page begins with its cover. -->
-      <div ref="head" class="head" data-testid="chat.stage">
-        <UiAmbient :colors="null" />
-        <span v-if="store.info!.departed" class="who" data-testid="chat.profile" data-departed="true">
-          <MemberAvatar :member-id="null" :name="store.info!.name" size="xl" solid />
-          <span class="name text-ink-muted" data-testid="chat.name">{{ store.info!.name }}</span>
-        </span>
-        <button v-else type="button" class="who" :aria-label="profileLabel" data-testid="chat.profile" @click="openProfile">
-          <MemberAvatar :member-id="store.info!.memberId" :name="store.info!.name" :photo="store.info!.avatarUrl" size="xl" solid />
-          <span class="name">
-            <span class="truncate" data-testid="chat.name">{{ store.info!.name }}</span>
-            <MemberHostBadge v-if="store.info!.isHost" />
+  <!-- The page is the one landmark: the thread, the head's buttons and the composer all sit in `main`. The
+       UiChatThread is fixed to the screen, so the wrapper takes no room. The h1 is the page's name for
+       assistive tech (the head draws her name as a button). -->
+  <main>
+    <h1 class="sr-only">{{ chat.title(store.info?.name ?? null) }}</h1>
+    <UiChatThread
+      ref="thread"
+      :items="store.items"
+      :status="view"
+      :same-run="sameRun"
+      :has-more="!!store.thread?.hasMore"
+      :older-status="store.olderStatus"
+      :load-older="store.loadOlder"
+      :label="chat.title(store.info?.name ?? null)"
+      :conversation-key="id"
+      :offline="store.offline"
+      :error="mediaError"
+      :notice="store.info?.departed ? chat.departed.readOnly : null"
+      :head-shown="headShown"
+    >
+      <template #loading-head>
+        <!-- The head's placeholder, in the head's own boxes: her face, her name, the mono line. -->
+        <div class="head" data-testid="chat.stageSkeleton">
+          <span class="who">
+            <UiSkeleton class="size-(--size-cover-md) rounded-pill" />
+            <span class="name"><UiSkeleton class="ghost-name" :wave="0.15" /></span>
           </span>
-        </button>
-        <p v-if="store.info!.departed" class="figures relative mt-sm text-meta text-ink-faint">
-          {{ chat.departed.readOnly }}
-        </p>
-        <p v-else-if="headMeta" class="figures relative mt-sm text-meta text-ink-faint" data-testid="chat.stageMeta">
-          {{ headMeta }}
-        </p>
-
-        <div v-if="bond" class="bond" data-testid="chat.bond">
-          <UiCover
-            v-if="bond.book"
-            :title="bond.book.title"
-            :authors="bond.book.author ? [bond.book.author] : []"
-            :src="bond.book.cover"
-            size="sm"
-            decorative
-          />
-          <p class="flex min-w-0 flex-col gap-xxs text-left">
-            <span class="eyebrow">{{ matchingCopy.title }}</span>
-            <span class="text-subhead text-ink">
-              <template v-for="(part, index) in bond.lead" :key="index">
-                <span v-if="part.title" class="book-title">{{ part.text }}</span>
-                <template v-else>{{ part.text }}</template>
-              </template>
-            </span>
-            <span v-if="bond.more" class="text-caption text-ink-faint">{{ bond.more }}</span>
-          </p>
+          <span class="ghost-line mt-sm"><UiSkeleton class="ghost-meta" :wave="0.3" /></span>
         </div>
-      </div>
-    </template>
+      </template>
 
-    <template #message="{ item, signed, endsRun, reacting, placement, highlight, openReactions, closeReactions }">
-      <!-- A system line: centred, quiet, no bubble. -->
-      <p
-        v-if="item.kind === 'system'"
-        class="system px-lg py-xs text-center text-caption text-ink-faint"
-        :class="store.fresh.has(item.key) ? 'chat-arrive' : ''"
-        data-testid="chat.system"
-      >
-        {{ systemText(item.body) }}
-      </p>
-      <UiBubble
-        v-else
-        :item="item"
-        :quote="item.quote"
-        :highlight="highlight"
-        :read="item.key === store.readKey"
-        :fresh="store.fresh.has(item.key)"
-        :signed="signed"
-        :ends-run="endsRun"
-        :can-react="canReact"
-        :emojis="REACTIONS"
-        :reacting="reacting"
-        :placement="placement"
-        :wide="item.kind === 'phone_share'"
-        :data-departed="isFromDeletedMember(item) || undefined"
-        @retry="store.retry"
-        @open="viewingKey = $event.key"
-        @react-open="openReactions"
-        @react-close="closeReactions"
-        @react="react"
-        @reply="startReply"
-        @quote-tap="openQuote"
-        @media-failed="mediaFailed"
-      >
-        <template #sender="{ signed: first }">
-          <p v-if="isFromDeletedMember(item) && first" class="px-xs pb-xs text-caption text-ink-faint" data-testid="chat.departedName">
-            {{ DELETED_MEMBER_NAME }}
+      <template #state>
+        <div v-if="view === 'unavailable'" data-testid="chat.unavailable">
+          <UiEmptyState screen="chat" :title="store.error ?? ''" :text="chat.unavailable.text">
+            <UiButton size="md" data-testid="chat.toInbox" @click="router.replace('/friends')">{{ chat.unavailable.back }}</UiButton>
+          </UiEmptyState>
+        </div>
+        <div v-else class="stateError" data-testid="chat.loadError">
+          <ErrorBanner>{{ store.error }}</ErrorBanner>
+          <UiButton tone="secondary" size="md" data-testid="chat.reload" @click="store.open(id)">
+            {{ chat.loadFailed.retry }}
+          </UiButton>
+        </div>
+      </template>
+
+      <template #head>
+        <!-- The head: the conversation begins with her, as a book page begins with its cover. -->
+        <div ref="head" class="head" data-testid="chat.stage">
+          <UiAmbient :colors="null" />
+          <span v-if="store.info!.departed" class="who" data-testid="chat.profile" data-departed="true">
+            <MemberAvatar :member-id="null" :name="store.info!.name" size="xl" solid />
+            <span class="name text-ink-muted" data-testid="chat.name">{{ store.info!.name }}</span>
+          </span>
+          <button v-else type="button" class="who" data-testid="chat.profile" @click="openProfile">
+            <MemberAvatar :member-id="store.info!.memberId" :name="store.info!.name" :photo="store.info!.avatarUrl" size="xl" solid />
+            <span class="name">
+              <span class="truncate" data-testid="chat.name">{{ store.info!.name }}</span>
+              <MemberHostBadge v-if="store.info!.isHost" />
+            </span>
+            <span class="sr-only">{{ chat.openProfileHint }}</span>
+          </button>
+          <p v-if="store.info!.departed" class="figures relative mt-sm text-meta text-ink-faint">
+            {{ chat.departed.readOnly }}
           </p>
-        </template>
-        <template v-if="item.kind === 'phone_share'" #body="{ quote, tapQuote }">
-          <ChatPhoneCard :number="item.body" :mine="item.mine">
-            <UiQuote v-if="quote" class="mb-sm" :quote="quote" @tap="tapQuote" />
-          </ChatPhoneCard>
-        </template>
-      </UiBubble>
-    </template>
+          <p v-else-if="headMeta" class="figures relative mt-sm text-meta text-ink-faint" data-testid="chat.stageMeta">
+            {{ headMeta }}
+          </p>
 
-    <template #top>
-      <UiRoundButton class="pointer-events-auto" icon="back" :label="chat.back" data-testid="chat.back" @click="back" />
+          <div v-if="bond" class="bond" data-testid="chat.bond">
+            <UiCover
+              v-if="bond.book"
+              :title="bond.book.title"
+              :authors="bond.book.author ? [bond.book.author] : []"
+              :src="bond.book.cover"
+              size="sm"
+              decorative
+            />
+            <p class="flex min-w-0 flex-col gap-xxs text-left">
+              <span class="eyebrow">{{ matchingCopy.title }}</span>
+              <span class="text-subhead text-ink">
+                <template v-for="(part, index) in bond.lead" :key="index">
+                  <span v-if="part.title" class="book-title">{{ part.text }}</span>
+                  <template v-else>{{ part.text }}</template>
+                </template>
+              </span>
+              <span v-if="bond.more" class="text-caption text-ink-faint">{{ bond.more }}</span>
+            </p>
+          </div>
+        </div>
+      </template>
 
-      <!-- Her name while the head is out of sight. The test ids are the head's while it is there. -->
-      <Transition name="chat-title">
-        <span
-          v-if="titleShown && store.info!.departed"
-          key="departed"
-          class="title text-ink-muted"
-          :data-testid="headShown ? undefined : 'chat.profile'"
-          :data-departed="headShown ? undefined : 'true'"
+      <template #message="{ item, signed, endsRun, reacting, placement, highlight, openReactions, closeReactions }">
+        <!-- A system line: centred, quiet, no bubble. -->
+        <p
+          v-if="item.kind === 'system'"
+          class="system px-lg py-xs text-center text-caption text-ink-faint"
+          :class="store.fresh.has(item.key) ? 'chat-arrive' : ''"
+          data-testid="chat.system"
         >
-          <span class="truncate" :data-testid="headShown ? undefined : 'chat.name'">{{ store.info!.name }}</span>
-        </span>
-        <button
-          v-else-if="titleShown"
-          key="member"
-          type="button"
-          class="title pointer-events-auto"
-          :aria-label="profileLabel"
-          :data-testid="headShown ? undefined : 'chat.profile'"
-          @click="openProfile"
+          {{ systemText(item.body) }}
+        </p>
+        <UiBubble
+          v-else
+          :item="item"
+          :quote="item.quote"
+          :highlight="highlight"
+          :read="item.key === store.readKey"
+          :fresh="store.fresh.has(item.key)"
+          :signed="signed"
+          :ends-run="endsRun"
+          :can-react="canReact"
+          :emojis="REACTIONS"
+          :reacting="reacting"
+          :placement="placement"
+          :wide="item.kind === 'phone_share'"
+          :data-departed="isFromDeletedMember(item) || undefined"
+          @retry="store.retry"
+          @open="viewingKey = $event.key"
+          @react-open="openReactions"
+          @react-close="closeReactions"
+          @react="react"
+          @reply="startReply"
+          @quote-tap="openQuote"
+          @media-failed="mediaFailed"
         >
-          <span class="truncate" :data-testid="headShown ? undefined : 'chat.name'">{{ store.info!.name }}</span>
-          <MemberHostBadge v-if="store.info!.isHost" />
-        </button>
-      </Transition>
+          <template #sender="{ signed: first }">
+            <p v-if="isFromDeletedMember(item) && first" class="px-xs pb-xs text-caption text-ink-faint" data-testid="chat.departedName">
+              {{ DELETED_MEMBER_NAME }}
+            </p>
+          </template>
+          <template v-if="item.kind === 'phone_share'" #body="{ quote, tapQuote }">
+            <ChatPhoneCard :number="item.body" :mine="item.mine">
+              <UiQuote v-if="quote" class="mb-sm" :quote="quote" @tap="tapQuote" />
+            </ChatPhoneCard>
+          </template>
+        </UiBubble>
+      </template>
 
-      <UiRoundButton
-        v-if="store.info?.memberId && !store.info.departed"
-        class="pointer-events-auto"
-        icon="more"
-        :label="safetyCopy.menuButton(store.info.name)"
-        aria-haspopup="dialog"
-        data-testid="chat.menu"
-        @click="openMenu"
+      <template #top>
+        <UiRoundButton class="pointer-events-auto" icon="back" :label="chat.back" data-testid="chat.back" @click="back" />
+
+        <!-- Her name while the head is out of sight. The test ids are the head's while it is there. -->
+        <Transition name="chat-title">
+          <span
+            v-if="titleShown && store.info!.departed"
+            key="departed"
+            class="title text-ink-muted"
+            :data-testid="headShown ? undefined : 'chat.profile'"
+            :data-departed="headShown ? undefined : 'true'"
+          >
+            <span class="truncate" :data-testid="headShown ? undefined : 'chat.name'">{{ store.info!.name }}</span>
+          </span>
+          <button
+            v-else-if="titleShown"
+            key="member"
+            type="button"
+            class="title pointer-events-auto"
+            :aria-label="profileLabel"
+            :data-testid="headShown ? undefined : 'chat.profile'"
+            @click="openProfile"
+          >
+            <span class="truncate" :data-testid="headShown ? undefined : 'chat.name'">{{ store.info!.name }}</span>
+            <MemberHostBadge v-if="store.info!.isHost" />
+          </button>
+        </Transition>
+
+        <UiRoundButton
+          v-if="store.info?.memberId && !store.info.departed"
+          class="pointer-events-auto"
+          icon="more"
+          :label="safetyCopy.menuButton(store.info.name)"
+          aria-haspopup="dialog"
+          data-testid="chat.menu"
+          @click="openMenu"
+        />
+        <span v-else class="size-(--size-touch)" aria-hidden="true" />
+      </template>
+
+      <template #composer>
+        <UiComposer
+          ref="composer"
+          v-model="draft"
+          :gifs="store.gifsConfigured"
+          :photo-accept="PHOTO_ACCEPT"
+          :voice-max-ms="VOICE_MAX_MS"
+          :max="MESSAGE_MAX"
+          :quote="store.replyQuote"
+          @send="send"
+          @photo="sendPhoto"
+          @gif="openGifs"
+          @voice="sendVoice"
+          @voice-error="mediaError = $event"
+          @cancel-quote="store.cancelReply()"
+        >
+          <template #actions>
+            <UiComposerChip :label="chat.composer.sharePhone" data-testid="chat.sharePhone" @click="phoneOpen = true">
+              <template #icon>
+                <!-- A handset, on the same grid. -->
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" :style="{ strokeWidth: 'var(--stroke-icon)' }" aria-hidden="true">
+                  <path d="M6.2 4.5h2.4l1.5 3.6-1.8 1.4a10.5 10.5 0 0 0 4.7 4.7l1.4-1.8 3.6 1.5v2.4a1.6 1.6 0 0 1-1.8 1.6A13.8 13.8 0 0 1 4.6 6.3a1.6 1.6 0 0 1 1.6-1.8z" />
+                </svg>
+              </template>
+              {{ chat.composer.sharePhone }}
+            </UiComposerChip>
+          </template>
+        </UiComposer>
+      </template>
+
+      <ChatPhoneSheet v-model:open="phoneOpen" />
+      <UiGifPicker v-model:open="gifOpen" :search="searchGifs" :feeds="gifFeeds" :placeholder="chat.gifPicker.placeholder" @pick="sendGif">
+        <template #attribution><p class="text-caption text-ink-muted" data-testid="chat.klipyMark">{{ chat.gifPicker.powered }}</p></template>
+      </UiGifPicker>
+      <UiMediaViewer
+        :open="!!viewing?.media?.url"
+        :url="viewing?.media?.url ?? null"
+        :label="viewingLabel"
+        :dialog-label="chat.viewer.label"
+        :close-label="chat.viewer.close"
+        testid="chat.viewer"
+        @close="viewingKey = null"
+        @failed="mediaFailed(viewing?.media?.path)"
       />
-      <span v-else class="size-(--size-touch)" aria-hidden="true" />
-    </template>
-
-    <template #composer>
-      <UiComposer
-        ref="composer"
-        v-model="draft"
-        :gifs="store.gifsConfigured"
-        :photo-accept="PHOTO_ACCEPT"
-        :voice-max-ms="VOICE_MAX_MS"
-        :max="MESSAGE_MAX"
-        :quote="store.replyQuote"
-        @send="send"
-        @photo="sendPhoto"
-        @gif="openGifs"
-        @voice="sendVoice"
-        @voice-error="mediaError = $event"
-        @cancel-quote="store.cancelReply()"
-      >
-        <template #actions>
-          <UiComposerChip :label="chat.composer.sharePhone" data-testid="chat.sharePhone" @click="phoneOpen = true">
-            <template #icon>
-              <!-- A handset, on the same grid. -->
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" :style="{ strokeWidth: 'var(--stroke-icon)' }" aria-hidden="true">
-                <path d="M6.2 4.5h2.4l1.5 3.6-1.8 1.4a10.5 10.5 0 0 0 4.7 4.7l1.4-1.8 3.6 1.5v2.4a1.6 1.6 0 0 1-1.8 1.6A13.8 13.8 0 0 1 4.6 6.3a1.6 1.6 0 0 1 1.6-1.8z" />
-              </svg>
-            </template>
-            {{ chat.composer.sharePhone }}
-          </UiComposerChip>
-        </template>
-      </UiComposer>
-    </template>
-
-    <ChatPhoneSheet v-model:open="phoneOpen" />
-    <UiGifPicker v-model:open="gifOpen" :search="searchGifs" :feeds="gifFeeds" :placeholder="chat.gifPicker.placeholder" @pick="sendGif">
-      <template #attribution><p class="text-caption text-ink-muted" data-testid="chat.klipyMark">{{ chat.gifPicker.powered }}</p></template>
-    </UiGifPicker>
-    <UiMediaViewer
-      :open="!!viewing?.media?.url"
-      :url="viewing?.media?.url ?? null"
-      :label="viewingLabel"
-      :dialog-label="chat.viewer.label"
-      :close-label="chat.viewer.close"
-      testid="chat.viewer"
-      @close="viewingKey = null"
-      @failed="mediaFailed(viewing?.media?.path)"
-    />
-    <MemberSheetHost />
-  </UiChatThread>
+      <MemberSheetHost />
+    </UiChatThread>
+  </main>
 </template>
 
 <style scoped>

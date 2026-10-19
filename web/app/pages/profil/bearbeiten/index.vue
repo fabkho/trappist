@@ -207,6 +207,9 @@ function back() {
   <main class="safe-x mx-auto flex min-h-dvh w-full max-w-(--size-max-content) flex-col bg-surface">
     <UiTopBar :back-label="copy.back" back-testid="profileEdit.back" @back="back" />
 
+    <!-- Her name is the h1 once she is loaded; before that (or when she could not be) the page's own. -->
+    <h1 v-if="!me" class="sr-only">{{ copy.eyebrow }}</h1>
+
     <ErrorBanner v-if="profileStore.status === 'error'" class="mx-screen mt-lg" data-testid="profileEdit.loadError">
       {{ profileStore.error ?? wizardCopy.loadFailed }}
     </ErrorBanner>
@@ -217,11 +220,11 @@ function back() {
         <button
           type="button"
           class="inline-flex rounded-pill shadow-cover"
-          :aria-label="wizardCopy.photo.avatarLabel(me.name ?? '')"
           data-testid="profileEdit.avatar"
           @click="openRow('photo')"
         >
           <MemberAvatar :member-id="me.id" :name="me.name" :photo="me.avatarUrl" size="xl" solid />
+          <span class="sr-only">{{ wizardCopy.photo.avatarLabel(me.name ?? '') }}</span>
         </button>
         <h1 class="mt-md max-w-full truncate text-title" data-testid="profileEdit.heroName">{{ me.name }}</h1>
         <p v-if="me.job" class="mt-xs max-w-full truncate text-body text-ink-muted" data-testid="profileEdit.heroJob">{{ me.job }}</p>
