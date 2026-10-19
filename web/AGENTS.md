@@ -47,14 +47,26 @@ behavior explicit and its layers clean.
 ## UI
 - Mobile only: floating tab bar, bottom sheets, 44px touch targets, `env(safe-area-inset-*)`.
   No desktop layouts.
-- **Use the layer.** Shared UI is the `Ui*` components, composables and utilities of `layers/ui`
-  (Libellus' design system as a Nuxt layer): `UiButton`, `UiRow`/`UiRowGroup`, `UiField`,
-  `UiSheet`, `UiConfirm`, `UiEmptyState`, `UiIcon`, … Read `layers/ui/README.md` first: the layer
-  imports nothing from the app, reads tokens only as CSS variables, and every change against
-  Libellus is listed there. Before writing a component, look for the `Ui*` one; a new part goes in
-  the layer only if another app could use it unchanged, otherwise in `app/components/<area>/`.
-  Dialogs are `UiSheet` / `UiConfirm` (the system Back and the keyboard are handled); the member
-  sheet (vaul) is the one exception. No new Reka or vaul usage.
+- **Use the base.** Shared UI is `@fabkho/ui` (Libellus' design system as a Nuxt layer, shared with
+  BetterReads; a tagged git dependency in `node_modules/@fabkho/ui`, extended in `nuxt.config.ts` through
+  `ui.config.ts`): the `Ui*` components, composables and utilities: `UiButton`, `UiRow`/`UiRowGroup`,
+  `UiField`, `UiSheet`, `UiConfirm`, `UiEmptyState`, `UiIcon`, … Read its README first
+  (`node_modules/@fabkho/ui/README.md`, github.com/fabkho/ui): the base imports nothing from the app,
+  reads tokens only as CSS variables, and every change against Libellus is listed there. Before writing a
+  component, look for the `Ui*` one; a new part goes in the base only if another app could use it
+  unchanged, otherwise in `app/components/<area>/`. Dialogs are `UiSheet` / `UiConfirm` (the system Back and
+  the keyboard are handled); the member sheet (vaul) is the one exception. No new Reka or vaul usage.
+  The base's code and tests are not edited here (`node_modules` is read-only): a change to it is a PR to
+  fabkho/ui, tried in this app first with `UI_LAYER=/path/to/fabkho-ui pnpm dev` (a local checkout, no
+  `pnpm link`; `pnpm test` follows it too), then released as a tag and bumped here (`package.json` pins
+  the tag, never a branch). `tests/ui-base.test.ts` runs the base's contract against this app's tokens.
+- **Portable by default** (docs/ui-layer-plan.md §3, the base's README): a component that could ever be
+  generic is built so that it moves to the base by copying the file. No app state in a presentational
+  component (no `~/stores`, Pinia, Supabase or i18n calls: data and copy arrive through props and slots; the
+  page or a container does the fetching and the translating); no app-coupled imports (pure helpers are
+  fine); role names, not domain names (`SearchPalette`, not `BookSearchPalette`); styling only through the
+  token variables; one component, one file, with its own props and emits types. It applies to every new and
+  touched component.
 - **Tokens only.** Colours, spacing, radii, shadows, type: Tailwind utilities from the generated
   theme (`bg-surface`, `px-md`, `rounded-pill`, `text-caption`, `shadow-float`). Never hex values,
   arbitrary pixels or raw `rgb()` in components. Tokens come from `design/tokens.json`

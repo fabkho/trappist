@@ -4,6 +4,7 @@ import { bootRecoveryScript } from './app/utils/bootRecovery'
 import { storageRuntimeCaching } from './app/utils/storageCache'
 import { themeBootScript, type ThemeColors } from './app/utils/theme'
 import { releaseNotes } from './app/utils/whatsNew'
+import { uiLayer } from './ui.config'
 
 // The browser chrome, the installed app's status bar and its splash take their colour from the
 // same token source as the CSS: the room's surface, per theme (design/tokens.json).
@@ -50,6 +51,8 @@ export default defineNuxtConfig({
   ssr: false,
   devtools: { enabled: true },
 
+  // The shared UI base (ui.config.ts): the `Ui*` components, their composables and utils, `#ui`.
+  extends: uiLayer(),
   modules: ['@pinia/nuxt', '@vite-pwa/nuxt'],
   css: ['~/assets/css/main.css'],
   vite: {
@@ -60,7 +63,7 @@ export default defineNuxtConfig({
     // (vaul-vue, thumbhash), the Orga's invite (uqr). The first full `pnpm e2e` of a fresh checkout
     // hit exactly that in whatever flow was starting at the time (docs/CI.md, "The first e2e run").
     // Everything the app imports from node_modules belongs in this list.
-    optimizeDeps: { include: ['@supabase/supabase-js', 'maplibre-gl', 'thumbhash', 'uqr', 'vaul-vue'] },
+    optimizeDeps: { include: ['@supabase/supabase-js', 'maplibre-gl', 'thumbhash', 'uqr', 'vaul-vue', '@fabkho/ui > thumbhash'] },
     // Every chunk's and asset's hash in base36 instead of rolldown's base64, so every URL under /_nuxt/
     // is new (hotfix 1.19.1). At the 1.19.0 deploy Cloudflare Pages answered five new chunks with the SPA
     // fallback (index.html, 200) under `/_nuxt/*`'s `immutable, max-age=31536000`; browsers and service
@@ -83,7 +86,7 @@ export default defineNuxtConfig({
         // to what the keyboard leaves, so whatever sits at the bottom (a sheet,
         // the search palette, the chat's composer) stands on the keyboard by
         // itself, the way an Android app's window resizes. The UI layer's keyboard
-        // code (layers/ui/utils/keyboard.ts) counts on it: without it Chrome lays
+        // code (@fabkho/ui, utils/keyboard.ts) counts on it: without it Chrome lays
         // the keyboard over the page and pans to the field, and a sheet's header
         // goes off the top. Safari ignores it and lays the keyboard over the page,
         // which useKeyboardViewport follows (and holds the page still for).

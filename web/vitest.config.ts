@@ -23,7 +23,9 @@ const unitFiles = testFiles.filter((name) => !needsStack(name)).map((name) => `t
 const shared = {
   resolve: {
     // `~` is Nuxt's name for the app folder; the stores import through it (tests/support/nuxt.ts).
-    alias: { '@': resolve('./app'), '~': resolve('./app'), '#ui': resolve('./layers/ui') },
+    // `#ui` is the shared UI base's folder, the alias its Nuxt layer defines: the installed package, or
+    // the checkout `UI_LAYER` points at (ui.config.ts).
+    alias: { '@': resolve('./app'), '~': resolve('./app'), '#ui': process.env.UI_LAYER || resolve('./node_modules/@fabkho/ui') },
   },
   // Stores branch on `import.meta.client`; a Vitest run stands in for the browser.
   define: { 'import.meta.client': 'true' },

@@ -373,7 +373,7 @@ already at its top is the sheet's, and one that came down on content scrolled do
 scrolls it to its top and goes on scrolling it, iOS' rubber band, while the sheet stands still (`routeMove`'s
 `startedAtTop`; r10: taking the sheet over half way through a scroll cost the content its momentum and let a flick that
 ran to the top drag the sheet down to `medium`). Content scrolled down is never dismissed mid-scroll. Where the sheet
-lets go: the nearer detent of where the finger's speed would carry it (`settle`, `components/member/` + `layers/ui/utils/sheetDrag.ts`), closed past
+lets go: the nearer detent of where the finger's speed would carry it (`settle`, `components/member/` + `@fabkho/ui`'s `utils/sheetDrag.ts`), closed past
 `CLOSE_SHARE` of medium below medium or on a flick down from it. Horizontal rows keep scrolling sideways, fields and
 buttons take taps. The grabber, a mouse and a pen stay Vaul's. Every `UiSheet` does the same with one detent
 (a drag down from the content's top dismisses past 80 px or a flick of 0.5 px/ms, else springs back).
