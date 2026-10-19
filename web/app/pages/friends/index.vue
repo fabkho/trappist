@@ -5,7 +5,6 @@ import { aboutHer, andSentence, matching as matchingCopy, reasonSentence, senten
 import { member as memberCopy } from '~/copy/member'
 import { shell } from '~/copy/shell'
 import { coverFrom, reasonBook, type Reason } from '~/data/matching'
-import type { MapMember } from '~/data/members'
 import { useInboxStore } from '~/stores/inbox'
 import { useMapStore } from '~/stores/map'
 import { useProfileStore } from '~/stores/profile'
@@ -205,12 +204,12 @@ function toggleMembers() {
   membersOpen.value = !membersOpen.value
   if (membersOpen.value && memberId.value) void map.open(memberId.value)
 }
-const memberLabel = (m: MapMember) =>
-  `${m.isHost ? `${m.name}, ${memberCopy.host}` : m.name}, ${m.city}`
 </script>
 
 <template>
   <div class="bar-top">
+    <!-- The tab names the page; no visible title (the sections' eyebrows are h2). -->
+    <h1 class="sr-only">{{ copy.title }}</h1>
     <ShellGate kind="inbox">
       <div v-if="loading" class="flex flex-col gap-lg" role="status" :aria-label="copy.loading" data-testid="inbox.skeleton">
         <UiSkeleton class="h-(--size-cover-xl) rounded-lg" />
@@ -262,11 +261,11 @@ const memberLabel = (m: MapMember) =>
                 <button
                   type="button"
                   class="shrink-0 rounded-pill"
-                  :aria-label="copy.requests.openSheet(firstRequest.name)"
                   data-testid="inbox.requestMember"
                   @click="openMember(firstRequest.memberId)"
                 >
                   <MemberAvatar :member-id="firstRequest.memberId" :name="firstRequest.name" :photo="firstRequest.avatarUrl" size="xl" />
+                  <span class="sr-only">{{ copy.requests.openSheet(firstRequest.name) }}</span>
                 </button>
                 <div class="flex min-w-0 flex-1 flex-col gap-xxs pt-xxs">
                   <span class="flex min-w-0 items-center gap-xs">
@@ -322,11 +321,11 @@ const memberLabel = (m: MapMember) =>
                 <button
                   type="button"
                   class="shrink-0 rounded-pill"
-                  :aria-label="copy.requests.openSheet(request.name)"
                   data-testid="inbox.requestMember"
                   @click="openMember(request.memberId)"
                 >
                   <MemberAvatar :member-id="request.memberId" :name="request.name" :photo="request.avatarUrl" size="lg" />
+                  <span class="sr-only">{{ copy.requests.openSheet(request.name) }}</span>
                 </button>
                 <span class="flex min-w-0 flex-1 flex-col">
                   <span class="flex min-w-0 items-center gap-xs">
@@ -388,11 +387,11 @@ const memberLabel = (m: MapMember) =>
                   <button
                     type="button"
                     class="shrink-0 rounded-pill"
-                    :aria-label="copy.requests.openSheet(request.name)"
                     data-testid="inbox.sentMember"
                     @click="openMember(request.memberId)"
                   >
                     <MemberAvatar :member-id="request.memberId" :name="request.name" :photo="request.avatarUrl" size="md" />
+                    <span class="sr-only">{{ copy.requests.openSheet(request.name) }}</span>
                   </button>
                   <span class="flex min-w-0 flex-1 flex-col">
                     <span class="truncate text-body" data-testid="inbox.sentName">{{ request.name }}</span>
@@ -450,11 +449,11 @@ const memberLabel = (m: MapMember) =>
                   v-else
                   type="button"
                   class="relative z-10 shrink-0 rounded-pill"
-                  :aria-label="copy.requests.openSheet(conversation.name)"
                   data-testid="inbox.conversationAvatar"
                   @click="openMember(conversation.memberId)"
                 >
                   <MemberAvatar :member-id="conversation.memberId" :name="conversation.name" :photo="conversation.avatarUrl" size="lg" />
+                  <span class="sr-only">{{ copy.requests.openSheet(conversation.name) }}</span>
                 </button>
 
                 <span class="flex min-w-0 flex-1 flex-col">
@@ -510,8 +509,7 @@ const memberLabel = (m: MapMember) =>
               <li v-for="one in suggestions" :key="one.memberId" class="flex w-(--size-cover-lg) shrink-0">
                 <button
                   type="button"
-                  class="flex w-full flex-col gap-sm text-left"
-                  :aria-label="copy.requests.openSheet(one.name)"
+                  class="relative flex w-full flex-col gap-sm text-left"
                   data-testid="inbox.suggestion"
                   :data-member-id="one.memberId"
                   @click="openMember(one.memberId)"
@@ -544,6 +542,9 @@ const memberLabel = (m: MapMember) =>
                       </template>
                     </span>
                   </span>
+                  <!-- `relative` on the button keeps this inside the row's scroller: a visually hidden box of a card
+                       out of sight would widen the page. -->
+                  <span class="sr-only">{{ copy.requests.openHint }}</span>
                 </button>
               </li>
             </ul>
@@ -579,7 +580,6 @@ const memberLabel = (m: MapMember) =>
                   <button
                     type="button"
                     class="flex w-full items-center gap-ms py-sm text-left"
-                    :aria-label="memberLabel(m)"
                     data-testid="inbox.member"
                     :data-member-id="m.id"
                     @click="openMember(m.id)"

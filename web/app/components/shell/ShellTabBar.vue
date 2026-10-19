@@ -20,7 +20,11 @@ import { useSessionStore } from '~/stores/session'
 // The Profil tab shows her own face, like Instagram's: her photo or her initials (MemberAvatar,
 // small, with the avatar's hairline ring), and the active tab is a ring in ink around it. Before her
 // profile has loaded it is the neutral face (the outline of a person in the same circle). The tab's
-// label stays "Profil" (assistive tech reads the link's label, the face is decoration).
+// label stays "Profil" (assistive tech reads the link's name, the face is decoration). The name comes from the
+// content, a visually hidden "Profil" next to the face, and the link carries an empty `aria-label`
+// (accname ignores an empty one): the face's initials are visible text, and an `aria-label` that does not
+// contain them fails WCAG 2.5.3 (Label in Name; axe `label-content-name-mismatch`). A base fix would be a
+// UiTabBar that leaves the `aria-label` off a tab whose icon slot is drawn.
 //
 // Karte and Friends stay reachable while the profile is unfinished — they open
 // on their locked state — so a locked tab is a link with a lock on it, not a
@@ -141,7 +145,7 @@ const tabs = computed<UiTab[]>(() => {
     gated('karte', '/karte', shell.tabs.karte, 'map', false),
     gated('inbox', '/friends', shell.tabs.inbox, 'people', showDot.value),
     gated('feed', '/feed', shell.tabs.feed, 'feed', showFeedDot.value, feedCopy.tabNews),
-    { key: 'profil', to: '/profil', icon: 'person', label: shell.tabs.profil, testid: 'tabs.profil' },
+    { key: 'profil', to: '/profil', icon: 'person', label: shell.tabs.profil, ariaLabel: '', testid: 'tabs.profil' },
     ...(orgaStore.isAdmin
       ? [
           {
@@ -170,6 +174,7 @@ const tabs = computed<UiTab[]>(() => {
           size="xs"
         />
       </span>
+      <span class="sr-only">{{ shell.tabs.profil }}</span>
     </template>
   </UiTabBar>
 </template>

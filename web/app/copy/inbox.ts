@@ -27,6 +27,8 @@ export const inbox = {
     keep: 'Behalten',
     from: (name: string) => `Anfrage von ${name}`,
     openSheet: (name: string) => `${name}, Profil öffnen`,
+    /** After a visible name inside a button that opens her profile (read as "Ida Brandt, Profil öffnen"). */
+    openHint: ', Profil öffnen',
   },
 
   conversations: {

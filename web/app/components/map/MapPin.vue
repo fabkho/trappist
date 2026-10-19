@@ -110,7 +110,6 @@ const hintId = useId()
     <button
       type="button"
       class="flex size-(--size-touch) items-center justify-center rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      :aria-label="label"
       :aria-describedby="hint ? hintId : undefined"
       :data-testid="member ? (member.isMe ? 'karte.markerMe' : 'karte.marker') : 'karte.cluster'"
       :data-member-id="member?.id"
@@ -136,7 +135,11 @@ const hintId = useId()
           {{ members?.length }}
         </span>
       </span>
-      <span v-if="hint" :id="hintId" class="sr-only">{{ hint }}</span>
+      <!-- The name is the content, not an `aria-label`: the face's initials and the cluster's count are visible text,
+           and a label that does not contain them fails WCAG 2.5.3 (Label in Name). The hint is a description
+           only, so it stays out of the name. -->
+      <span class="sr-only">{{ label }}</span>
+      <span v-if="hint" :id="hintId" hidden>{{ hint }}</span>
     </button>
   </Teleport>
 </template>

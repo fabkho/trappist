@@ -87,6 +87,12 @@ behavior explicit and its layers clean.
   own (`<testid>.cancel`, `.confirm`, `.action`).
 - Copy is German, "du" form, in one module per area (`app/copy/`). The tab is called "Friends"; the
   files, store and test ids that still say `inbox` stay as they are.
+- **A control with a face on it is named by its content, not by `aria-label`.** An avatar's initials are visible
+  text, and a label that does not contain them fails WCAG 2.5.3 (axe `label-content-name-mismatch`): put the name
+  in a visually hidden `<span class="sr-only">` inside the button (`MemberAvatar` is `aria-hidden`), and give a
+  button that also shows her name a hidden ", Profil öffnen" after it. A hidden box of something scrolled out of
+  sight needs a positioned parent (`relative`), or it widens the page. Every page has one `h1` (a visible title,
+  else `sr-only`) and its content inside `main`.
 
 - **Dev a11y and hints are on** (`nuxt.config.ts`, `$development`: `@nuxt/a11y` with `logIssues`, `@nuxt/hints`).
   They run in `nuxt dev` only: nothing reaches the production bundle (check: no `axe-core` in `.output/public`), and
