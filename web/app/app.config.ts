@@ -9,6 +9,8 @@ export default defineAppConfig({
       cancel: 'Abbrechen',
       offline: 'Offline',
       etAl: 'u. a.',
+      more: 'mehr',
+      less: 'weniger',
       chat: {
         locale: 'de',
         today: chat.today,
