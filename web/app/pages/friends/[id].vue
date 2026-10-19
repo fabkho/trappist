@@ -3,16 +3,15 @@ import { chat } from '~/copy/chat'
 import { andSentence, reasonSentence, sentenceParts, matching as matchingCopy } from '~/copy/matching'
 import { member as memberCopy } from '~/copy/member'
 import { safety as safetyCopy } from '~/copy/safety'
-import { quoteName, quotePreview } from '~/components/chat/reply'
-import { timeline, type TimelineRow } from '~/components/chat/timeline'
-import type { ReactionEmoji } from '~/data/chat'
+import { DELETED_MEMBER_NAME, isFromDeletedMember, MESSAGE_MAX, systemText, type ReactionEmoji } from '~/data/chat'
+import { REACTIONS } from '~/data/reactions'
+import { PHOTO_ACCEPT } from '~/data/chatPhoto'
+import { VOICE_MAX_MS } from '~/data/chatVoice'
 import type { PreparedVoice } from '~/data/chatVoice'
-import type { GifItem } from '~/data/klipy'
+import { GIF_FEEDS, TOPIC_QUERIES, type GifFeed, type GifItem } from '~/data/klipy'
 import { coverFrom, reasonBook, type Reason } from '~/data/matching'
 import type { MemberProfile } from '~/data/members'
-import { useVoicePlayer } from '~/composables/useVoicePlayer'
-import { durationToken, prefersReducedMotion } from '#ui/utils/motion'
-import { useChatStore, type ChatItem, type ItemQuote } from '~/stores/chat'
+import { useChatStore, type ChatItem } from '~/stores/chat'
 import { useProfileStore } from '~/stores/profile'
 import { useSafetyStore } from '~/stores/safety'
 
@@ -32,13 +31,13 @@ import { useSafetyStore } from '~/stores/safety'
 //   verbindet“ (`shared_with()`) with the cover of the book you share. The
 //   host's conversation keeps a quieter head: she is there for the weekend.
 // * The composer is the palette's query row: a glass capsule floating at the
-//   bottom (ChatComposer), with Foto, GIF and Nummer teilen floating above it (and the microphone in place of send while the field is empty);
+//   bottom (UiComposer), with Foto, GIF and Nummer teilen floating above it (and the microphone in place of send while the field is empty);
 //   they fold away while the field has the keyboard. The thread ends behind the
 //   composer and under the bar: opaque `floor` and `veil`, so no bubble shows
 //   through the gaps between the glass (r8).
 // * Bubbles (docs/DESIGN.md §6): hers a raised paper card, mine ink with on-ink
-//   type, the small corner only on the last message of a run (`ChatMessage`
-//   `endsRun`, decided here by `follows`). The marks under them are set in the
+//   type, the small corner only on the last message of a run (`UiBubble`
+//   `endsRun`, decided by the thread from `sameRun`). The marks under them are set in the
 //   thread's scoped CSS below.
 //
 // The keyboard: the screen is fixed, its bottom on the keyboard
@@ -73,22 +72,10 @@ const draft = computed({
   set: (value: string) => (store.drafts[id.value] = value),
 })
 
-// "Heute" turns into "Gestern" at midnight with the screen open.
+// The thread's frame is UiChatThread (@fabkho/ui); the app says what one run is.
 const now = ref(new Date())
-let clock: ReturnType<typeof setInterval> | undefined
-onMounted(() => (clock = setInterval(() => (now.value = new Date()), 60_000)))
-onBeforeUnmount(() => clearInterval(clock))
-
-const rows = computed(() => timeline(store.items, now.value, (item) => item.key))
-
-/** A message right under one from the same person sits closer to it. */
-function follows(index: number): boolean {
-  const row = rows.value[index]
-  const before = rows.value[index - 1]
-  if (!row || row.type !== 'item' || !before || before.type !== 'item') return false
-  return before.item.kind !== 'system' && row.item.kind !== 'system' && before.item.mine === row.item.mine
-}
-const itemOf = (row: TimelineRow<ChatItem>) => (row.type === 'item' ? row.item : null)
+const thread = useTemplateRef<{ scroller: HTMLElement | null; stick: () => void; toNewest: () => void; jumpTo: (id: string) => Promise<void> }>('thread')
+const sameRun = (before: ChatItem, item: ChatItem) => before.kind !== 'system' && item.kind !== 'system' && before.mine === item.mine
 
 // ------------------------------------------------------------- the top bar
 
@@ -188,66 +175,7 @@ const bond = computed(() => {
   }
 })
 
-// ---------------------------------------------------------------- scroll
-
-const scroller = ref<HTMLElement | null>(null)
-/** The thread is at its newest: new messages keep it there. */
-let stick = true
-
-function atBottom(el: HTMLElement) {
-  return el.scrollHeight - el.scrollTop - el.clientHeight < 64
-}
-function toBottom() {
-  const el = scroller.value
-  if (el) el.scrollTop = el.scrollHeight
-}
-
-/**
- * Scrolls the thread a little further up (it keeps what she was reading where it was); resolves
- * true when a page came in, so a quote's jump can page until its message is there.
- */
-async function older(): Promise<boolean> {
-  const el = scroller.value
-  if (!el) return false
-  const fromBottom = el.scrollHeight - el.scrollTop
-  const added = await store.loadOlder()
-  if (!added) return false
-  await nextTick()
-  // The page above came in; what she was reading stays where it was.
-  el.scrollTop = el.scrollHeight - fromBottom
-  return true
-}
-
-/** The thread's height as last seen: a scroll that comes with a new height is the browser's, not hers. */
-let listHeight = 0
-
-function onScroll() {
-  const el = scroller.value
-  if (!el) return
-  // The keyboard changed the thread's height and the browser moved it along
-  // (Chrome's scroll anchoring fires this before the resize is observed): she
-  // stays where she was, at the newest if she was there.
-  if (el.clientHeight !== listHeight) {
-    listHeight = el.clientHeight
-    if (stick) return toBottom()
-  }
-  stick = atBottom(el)
-  if (el.scrollTop < 160 && store.thread?.hasMore && store.olderStatus === 'idle') void older()
-}
-
-// New at the bottom: stay at the newest if she was there, or if it is hers.
-watch(
-  () => [store.items.length, store.items.at(-1)?.key, view.value] as const,
-  (_, previous) => {
-    const last = store.items.at(-1)
-    const first = previous?.[2] !== 'ready' && view.value === 'ready'
-    if (first || stick || (last?.mine && last.key !== previous?.[1])) {
-      stick = true
-      toBottom()
-    }
-  },
-  { flush: 'post' },
-)
+// ---------------------------------------------------------------- head
 
 /** The head is out of sight: her name takes the middle of the top bar. */
 const head = ref<HTMLElement | null>(null)
@@ -260,7 +188,7 @@ watch(head, (el) => {
   headOnScreen.value = !!el
   if (!el || typeof IntersectionObserver === 'undefined') return
   headWatcher = new IntersectionObserver((entries) => (headOnScreen.value = entries[0]?.isIntersecting ?? false), {
-    root: scroller.value,
+    root: thread.value?.scroller ?? null,
     rootMargin: '-72px 0px 0px 0px',
   })
   headWatcher.observe(el)
@@ -269,101 +197,7 @@ onBeforeUnmount(() => headWatcher?.disconnect())
 
 const titleShown = computed(() => view.value === 'ready' && !!store.info && !(headShown.value && headOnScreen.value))
 
-// The head grows a little later than the rest (her town and what connects you
-// are fetched): as long as she is at the newest message, the thread stays
-// there while that happens, so a late card never pushes the newest away.
-const threadEl = ref<HTMLElement | null>(null)
-let threadWatcher: ResizeObserver | null = null
-let threadHeight = 0
-watch(threadEl, (el) => {
-  threadWatcher?.disconnect()
-  threadWatcher = null
-  threadHeight = 0
-  if (!el || typeof ResizeObserver === 'undefined') return
-  threadWatcher = new ResizeObserver(() => {
-    const list = scroller.value
-    if (!list) return
-    const height = list.scrollHeight
-    const grew = Math.max(0, height - threadHeight)
-    threadHeight = height
-    if (!stick && height - list.scrollTop - list.clientHeight - grew >= 64) return
-    stick = true
-    toBottom()
-  })
-  threadWatcher.observe(el)
-})
-onBeforeUnmount(() => threadWatcher?.disconnect())
-
-// The floating composer is as tall as it is (it grows with her text): the
-// thread keeps that much room below its last message, so nothing ever hides
-// under the glass.
-const dock = ref<HTMLElement | null>(null)
-const dockHeight = ref(0)
-let dockWatcher: ResizeObserver | null = null
-watch(dock, (el) => {
-  dockWatcher?.disconnect()
-  dockWatcher = null
-  if (!el || typeof ResizeObserver === 'undefined') return
-  dockWatcher = new ResizeObserver(() => {
-    dockHeight.value = el.offsetHeight
-    if (stick) void nextTick(toBottom)
-  })
-  dockWatcher.observe(el)
-  dockHeight.value = el.offsetHeight
-})
-onBeforeUnmount(() => dockWatcher?.disconnect())
-
-// ------------------------------------------------------------- keyboard
-
-const { shown: keyboardShown } = useKeyboardViewport(() => true, { pin: true })
 const composer = useTemplateRef<{ focus: () => void; blur: () => void }>('composer')
-
-// Her dragging or wheeling the thread closes the keyboard, as in iMessage: the thread gets the room
-// back and the newest message stays where it is. Only a finger or a wheel does it — the thread moving
-// itself to the newest (`toBottom`, the keyboard resizing it) raises neither event — and a tap, or a
-// finger that wobbles, is no drag (`DRAG_PX`). While a voice message is recorded the composer
-// refuses (ChatComposer `blur`). Closing the reaction bar rides on the same events.
-const DRAG_PX = 10
-let touchStartY: number | null = null
-function onThreadTouchStart(event: TouchEvent) {
-  touchStartY = event.touches[0]?.clientY ?? null
-}
-function onThreadTouchMove(event: TouchEvent) {
-  if (reactingKey.value) closeReactions()
-  const y = event.touches[0]?.clientY
-  if (touchStartY === null || y === undefined || Math.abs(y - touchStartY) < DRAG_PX) return
-  composer.value?.blur()
-}
-function onThreadWheel() {
-  if (reactingKey.value) closeReactions()
-  composer.value?.blur()
-}
-
-/** A field of the screen has the keyboard: the composer drops the home indicator's room. */
-const typing = ref(false)
-const keyboardUp = computed(() => typing.value && keyboardShown.value)
-
-function onFocusChange() {
-  const active = document.activeElement
-  typing.value = active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement
-}
-
-// The thread got shorter or taller (the keyboard came or went: on iOS the inset
-// above, on Android the page itself): the newest message stays in view if she was there.
-let listWatcher: ResizeObserver | null = null
-watch(scroller, (el) => {
-  listWatcher?.disconnect()
-  listWatcher = null
-  if (!el || typeof ResizeObserver === 'undefined') return
-  listWatcher = new ResizeObserver(() => {
-    listHeight = el.clientHeight
-    if (stick) toBottom()
-  })
-  listWatcher.observe(el)
-})
-onBeforeUnmount(() => listWatcher?.disconnect())
-
-const frame = computed(() => (dockHeight.value ? { '--chat-dock': `${dockHeight.value}px` } : {}))
 
 // ----------------------------------------------------------- visibility
 
@@ -372,15 +206,10 @@ function onVisibility() {
 }
 
 onMounted(() => {
-  onFocusChange()
-  document.addEventListener('focusin', onFocusChange)
-  document.addEventListener('focusout', onFocusChange)
   document.addEventListener('visibilitychange', onVisibility)
   onVisibility()
 })
 onBeforeUnmount(() => {
-  document.removeEventListener('focusin', onFocusChange)
-  document.removeEventListener('focusout', onFocusChange)
   document.removeEventListener('visibilitychange', onVisibility)
   store.setVisible(false)
 })
@@ -390,7 +219,7 @@ onBeforeUnmount(() => {
 function send() {
   if (store.send(draft.value)) {
     draft.value = ''
-    stick = true
+    thread.value?.stick()
   }
 }
 
@@ -428,6 +257,9 @@ function openGifs() {
   gifOpen.value = true
 }
 
+const gifFeeds = GIF_FEEDS.map((key) => ({ key, label: chat.gifPicker.feeds[key], query: key === 'trending' ? '' : TOPIC_QUERIES[key] }))
+const searchGifs = (q: string, page: number, feed: string) => store.gifs(q, page, feed as GifFeed)
+
 function sendGif(gif: GifItem, q: string) {
   store.sendGif(gif, q)
 }
@@ -435,10 +267,7 @@ function sendGif(gif: GifItem, q: string) {
 // Her own picture sent: the thread goes to the newest.
 watch(
   () => store.sentAt,
-  () => {
-    stick = true
-    void nextTick(toBottom)
-  },
+  () => thread.value?.toNewest(),
 )
 
 // ------------------------------------------------------------- answering
@@ -450,16 +279,6 @@ watch(
  * a quote finds the original in the thread — paging it in when it is older than
  * what she has loaded — and lights it up for a moment (docs/MOTION.md, "Quote").
  */
-const replyingTo = computed<ItemQuote | null>(() => {
-  const item = store.replyingTo
-  if (!item) return null
-  return {
-    id: item.id,
-    mine: item.mine,
-    name: quoteName(item.mine, store.info?.name ?? ''),
-    preview: quotePreview(item),
-  }
-})
 
 /** The swipe on a bubble, or the bar's „Antworten“: she answers that message. */
 function startReply(key: string) {
@@ -469,73 +288,18 @@ function startReply(key: string) {
   void nextTick(() => composer.value?.focus())
 }
 
-/** The bubble of a message, once it is in the thread (`data-id` is the message's own id). */
-function messageElement(id: string): HTMLElement | null {
-  return scroller.value?.querySelector<HTMLElement>(`[data-testid="chat.message"][data-id="${id}"]`) ?? null
-}
-
-/** How long the ring stays on the message a quote jumped to: the animation's own length (`gentle`),
- *  held for a moment longer so it is still there when the smooth scroll lands. */
-const HIGHLIGHT_MS = durationToken('gentle') * 3
-/** The message a quote just jumped to: it wears the accent ring for a moment. */
-const highlightId = ref<string | null>(null)
-let highlightTimer: ReturnType<typeof setTimeout> | undefined
-
-/** A tap on the quote inside a bubble: find the message it names and light it up. */
-async function openQuote(id: string) {
-  let element = messageElement(id)
-  // An old answer may quote a message that is further back than the page she has.
-  for (let page = 0; !element && store.thread?.hasMore && page < 5; page++) {
-    if (!(await older())) break
-    element = messageElement(id)
-  }
-  if (!element) return
-  closeReactions()
-  element.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
-  clearTimeout(highlightTimer)
-  highlightId.value = null
-  // The class comes off first, so a second tap on the same quote plays the ring again.
-  await nextTick()
-  highlightId.value = id
-  highlightTimer = setTimeout(() => (highlightId.value = null), HIGHLIGHT_MS)
+/** A tap on the quote inside a bubble: the thread finds the message it names and lights it up. */
+function openQuote(id: string) {
+  void thread.value?.jumpTo(id)
 }
 
 // ------------------------------------------------------------- reactions
 
-// One reaction bar at a time (ChatMessage draws it over its bubble): opened by
-// a long press, the bubble's „Reagieren“ button or its pill; closed by a pick,
-// a tap anywhere else (the catcher takes that tap, so it opens nothing under
-// it), Escape, or her scrolling the thread (a finger or a wheel; the thread
-// keeping itself at the newest does not count). Not in a conversation that has gone
-// read-only.
-const reactingKey = ref<string | null>(null)
-const placement = ref<'above' | 'below'>('above')
 const canReact = computed(() => view.value === 'ready' && !!store.info && !store.info.departed)
-
-function openReactions(key: string, element: HTMLElement) {
-  // Under the bubble when the bar would run under the top bar.
-  const chrome = document.querySelector('[data-testid="chat.head"]')?.getBoundingClientRect().bottom ?? 0
-  const bar = Number.parseFloat(getComputedStyle(element).getPropertyValue('--size-button-md')) || 40
-  placement.value = element.getBoundingClientRect().top - bar * 1.5 < chrome ? 'below' : 'above'
-  reactingKey.value = key
-}
-function closeReactions() {
-  reactingKey.value = null
-}
-async function react(messageId: string, emoji: ReactionEmoji) {
+async function react(messageId: string, emoji: string) {
   mediaError.value = null
-  if (!(await store.react(messageId, emoji))) mediaError.value = chat.reactions.failed
+  if (!(await store.react(messageId, emoji as ReactionEmoji))) mediaError.value = chat.reactions.failed
 }
-watch(id, closeReactions)
-onBeforeUnmount(() => clearTimeout(highlightTimer))
-function onReactionKey(event: KeyboardEvent) {
-  if (event.key === 'Escape') closeReactions()
-}
-watch(reactingKey, (key) => {
-  if (key) window.addEventListener('keydown', onReactionKey)
-  else window.removeEventListener('keydown', onReactionKey)
-})
-onBeforeUnmount(() => window.removeEventListener('keydown', onReactionKey))
 
 /**
  * The picture the full-screen viewer shows. Only its key is held: `store.items` rebuilds its objects on every
@@ -563,356 +327,227 @@ const profileLabel = computed(() =>
 </script>
 
 <template>
-  <div
-    class="chat-screen"
-    :style="frame"
-    :data-keyboard="keyboardUp || undefined"
-    data-testid="chat.screen"
-    :data-status="view"
+  <UiChatThread
+    ref="thread"
+    :items="store.items"
+    :status="view"
+    :same-run="sameRun"
+    :has-more="!!store.thread?.hasMore"
+    :older-status="store.olderStatus"
+    :load-older="store.loadOlder"
+    :label="chat.title(store.info?.name ?? null)"
+    :conversation-key="id"
+    :offline="store.offline"
+    :error="mediaError"
+    :notice="store.info?.departed ? chat.departed.readOnly : null"
+    :head-shown="headShown"
   >
-    <!-- The thread: the whole screen, scrolling under the glass. -->
-    <div
-      ref="scroller"
-      class="list"
-      data-testid="chat.list"
-      @scroll.passive="onScroll"
-      @touchstart.passive="onThreadTouchStart"
-      @touchmove.passive="onThreadTouchMove"
-      @wheel.passive="onThreadWheel"
-    >
-      <div v-if="view === 'loading'" class="loading" role="status" :aria-label="chat.loading" data-testid="chat.loading">
-        <!-- The head's placeholder, in the head's own boxes: her face, her name, the mono line.
-             The head takes exactly its place, so nothing moves when the chat is there. -->
-        <div class="head" data-testid="chat.stageSkeleton">
-          <span class="who">
-            <UiSkeleton class="size-(--size-cover-md) rounded-pill" />
-            <span class="name"><UiSkeleton class="ghost-name" :wave="0.15" /></span>
-          </span>
-          <span class="ghost-line mt-sm"><UiSkeleton class="ghost-meta" :wave="0.3" /></span>
-        </div>
-        <UiSkeleton class="bubble-skeleton w-3/5" />
-        <UiSkeleton class="bubble-skeleton w-1/2 self-end" :wave="1" />
-        <UiSkeleton class="bubble-skeleton w-2/3" :wave="2" />
+    <template #loading-head>
+      <!-- The head's placeholder, in the head's own boxes: her face, her name, the mono line. -->
+      <div class="head" data-testid="chat.stageSkeleton">
+        <span class="who">
+          <UiSkeleton class="size-(--size-cover-md) rounded-pill" />
+          <span class="name"><UiSkeleton class="ghost-name" :wave="0.15" /></span>
+        </span>
+        <span class="ghost-line mt-sm"><UiSkeleton class="ghost-meta" :wave="0.3" /></span>
       </div>
+    </template>
 
-      <div v-else-if="view === 'unavailable'" class="state" data-testid="chat.unavailable">
+    <template #state>
+      <div v-if="view === 'unavailable'" data-testid="chat.unavailable">
         <UiEmptyState screen="chat" :title="store.error ?? ''" :text="chat.unavailable.text">
           <UiButton size="md" data-testid="chat.toInbox" @click="router.replace('/friends')">{{ chat.unavailable.back }}</UiButton>
         </UiEmptyState>
       </div>
-
-      <div v-else-if="view === 'error'" class="state error" data-testid="chat.loadError">
+      <div v-else class="stateError" data-testid="chat.loadError">
         <ErrorBanner>{{ store.error }}</ErrorBanner>
         <UiButton tone="secondary" size="md" data-testid="chat.reload" @click="store.open(id)">
           {{ chat.loadFailed.retry }}
         </UiButton>
       </div>
+    </template>
 
-      <ol
-        v-else-if="view === 'ready'"
-        ref="threadEl"
-        class="thread"
-        :aria-label="chat.title(store.info?.name ?? null)"
-        data-testid="chat.thread"
-      >
-        <!-- The head: the conversation begins with her, as a book page begins with its cover. -->
-        <li v-if="headShown" ref="head" class="head" data-testid="chat.stage">
-          <UiAmbient :colors="null" />
-          <!-- She deleted her account (#21): no profile to open, a neutral face. -->
-          <span v-if="store.info!.departed" class="who" data-testid="chat.profile" data-departed="true">
-            <MemberAvatar :member-id="null" :name="store.info!.name" size="xl" solid />
-            <span class="name text-ink-muted" data-testid="chat.name">{{ store.info!.name }}</span>
-          </span>
-          <button v-else type="button" class="who" :aria-label="profileLabel" data-testid="chat.profile" @click="openProfile">
-            <MemberAvatar :member-id="store.info!.memberId" :name="store.info!.name" :photo="store.info!.avatarUrl" size="xl" solid />
-            <span class="name">
-              <span class="truncate" data-testid="chat.name">{{ store.info!.name }}</span>
-              <MemberHostBadge v-if="store.info!.isHost" />
-            </span>
-          </button>
-          <p v-if="store.info!.departed" class="figures relative mt-sm text-meta text-ink-faint">
-            {{ chat.departed.readOnly }}
-          </p>
-          <p v-else-if="headMeta" class="figures relative mt-sm text-meta text-ink-faint" data-testid="chat.stageMeta">
-            {{ headMeta }}
-          </p>
-
-          <div v-if="bond" class="bond" data-testid="chat.bond">
-            <UiCover
-              v-if="bond.book"
-              :title="bond.book.title"
-              :authors="bond.book.author ? [bond.book.author] : []"
-              :src="bond.book.cover"
-              size="sm"
-              decorative
-            />
-            <p class="flex min-w-0 flex-col gap-xxs text-left">
-              <span class="eyebrow">{{ matchingCopy.title }}</span>
-              <span class="text-subhead text-ink">
-                <template v-for="(part, index) in bond.lead" :key="index">
-                  <span v-if="part.title" class="book-title">{{ part.text }}</span>
-                  <template v-else>{{ part.text }}</template>
-                </template>
-              </span>
-              <span v-if="bond.more" class="text-caption text-ink-faint">{{ bond.more }}</span>
-            </p>
-          </div>
-        </li>
-
-        <li v-if="store.thread?.hasMore || store.olderStatus !== 'idle'" class="older" data-testid="chat.older">
-          <button v-if="store.olderStatus === 'error'" type="button" class="olderRetry" data-testid="chat.olderRetry" @click="older">
-            {{ chat.olderFailed }} {{ chat.olderRetry }}
-          </button>
-          <span v-else class="eyebrow" role="status">{{ chat.olderLoading }}</span>
-        </li>
-
-        <template v-for="(row, index) in rows" :key="row.key">
-          <li v-if="row.type === 'day'" class="day" data-testid="chat.day">{{ row.label }}</li>
-          <li v-else class="msg" :class="{ follows: follows(index), reacting: reactingKey === row.key }">
-            <ChatMessage
-              :item="itemOf(row)!"
-              :quote="itemOf(row)!.quote"
-              :highlight="!!itemOf(row)!.id && highlightId === itemOf(row)!.id"
-              :read="row.key === store.readKey"
-              :fresh="store.fresh.has(row.key)"
-              :signed="!follows(index)"
-              :ends-run="!follows(index + 1)"
-              :can-react="canReact"
-              :reacting="reactingKey === row.key"
-              :placement="placement"
-              @retry="store.retry"
-              @open="viewingKey = $event.key"
-              @react-open="openReactions"
-              @react-close="closeReactions"
-              @react="react"
-              @reply="startReply"
-              @quote-tap="openQuote"
-              @media-failed="mediaFailed"
-            />
-          </li>
-        </template>
-      </ol>
-    </div>
-
-    <!-- While a reaction bar is open, a tap anywhere else only closes it. -->
-    <div v-if="reactingKey" class="catcher" aria-hidden="true" data-testid="chat.reactionCatcher" @pointerdown.prevent @click="closeReactions" />
-
-    <!-- Libellus' top bar over the page: back, her name once the head is gone, the ⋯. -->
-    <div class="veil" aria-hidden="true" />
-    <header class="top bar-top safe-x pointer-events-none" data-testid="chat.head">
-      <div class="relative flex h-(--size-touch) items-center justify-between px-inset">
-        <UiRoundButton class="pointer-events-auto" icon="back" :label="chat.back" data-testid="chat.back" @click="back" />
-
-        <!-- Her name while the head is out of sight. The test ids are the head's while it is there. -->
-        <Transition name="chat-title">
-          <span
-            v-if="titleShown && store.info!.departed"
-            key="departed"
-            class="title text-ink-muted"
-            :data-testid="headShown ? undefined : 'chat.profile'"
-            :data-departed="headShown ? undefined : 'true'"
-          >
-            <span class="truncate" :data-testid="headShown ? undefined : 'chat.name'">{{ store.info!.name }}</span>
-          </span>
-          <button
-            v-else-if="titleShown"
-            key="member"
-            type="button"
-            class="title pointer-events-auto"
-            :aria-label="profileLabel"
-            :data-testid="headShown ? undefined : 'chat.profile'"
-            @click="openProfile"
-          >
-            <span class="truncate" :data-testid="headShown ? undefined : 'chat.name'">{{ store.info!.name }}</span>
+    <template #head>
+      <!-- The head: the conversation begins with her, as a book page begins with its cover. -->
+      <div ref="head" class="head" data-testid="chat.stage">
+        <UiAmbient :colors="null" />
+        <span v-if="store.info!.departed" class="who" data-testid="chat.profile" data-departed="true">
+          <MemberAvatar :member-id="null" :name="store.info!.name" size="xl" solid />
+          <span class="name text-ink-muted" data-testid="chat.name">{{ store.info!.name }}</span>
+        </span>
+        <button v-else type="button" class="who" :aria-label="profileLabel" data-testid="chat.profile" @click="openProfile">
+          <MemberAvatar :member-id="store.info!.memberId" :name="store.info!.name" :photo="store.info!.avatarUrl" size="xl" solid />
+          <span class="name">
+            <span class="truncate" data-testid="chat.name">{{ store.info!.name }}</span>
             <MemberHostBadge v-if="store.info!.isHost" />
-          </button>
-        </Transition>
-
-        <UiRoundButton
-          v-if="store.info?.memberId && !store.info.departed"
-          class="pointer-events-auto"
-          icon="more"
-          :label="safetyCopy.menuButton(store.info.name)"
-          aria-haspopup="dialog"
-          data-testid="chat.menu"
-          @click="openMenu"
-        />
-        <span v-else class="size-(--size-touch)" aria-hidden="true" />
-      </div>
-    </header>
-
-    <!-- No connection: one quiet line under the buttons. -->
-    <Transition name="chat-offline">
-      <p v-if="store.offline" class="offline glass edge" role="status" data-testid="chat.offline">{{ chat.offline }}</p>
-    </Transition>
-
-    <!-- Under the composer the thread disappears: the glass blurs what is behind it, this takes the rest
-         (the gaps between the chips, the strip down to the keyboard). -->
-    <div class="floor" aria-hidden="true" data-testid="chat.floor" />
-
-    <!-- The composer floats where Libellus floats its palette and its tab bar. -->
-    <div ref="dock" class="dock float-bottom">
-      <div class="mx-auto max-w-(--size-max-content)">
-        <p v-if="mediaError && view === 'ready'" class="mediaError" role="alert" data-testid="chat.mediaError">
-          {{ mediaError }}
-        </p>
-        <!-- Read-only once she deleted her account (#21): one quiet line instead of the composer. -->
-        <p v-if="view === 'ready' && store.info?.departed" class="readOnly glass edge" role="status" data-testid="chat.readOnly">
+          </span>
+        </button>
+        <p v-if="store.info!.departed" class="figures relative mt-sm text-meta text-ink-faint">
           {{ chat.departed.readOnly }}
         </p>
-        <ChatComposer
-          v-else-if="view === 'ready'"
-          ref="composer"
-          v-model="draft"
-          :gifs="store.gifsConfigured"
-          :quote="replyingTo"
-          @send="send"
-          @share-phone="phoneOpen = true"
-          @photo="sendPhoto"
-          @gif="openGifs"
-          @voice="sendVoice"
-          @voice-error="mediaError = $event"
-          @cancel-quote="store.cancelReply()"
-        />
+        <p v-else-if="headMeta" class="figures relative mt-sm text-meta text-ink-faint" data-testid="chat.stageMeta">
+          {{ headMeta }}
+        </p>
+
+        <div v-if="bond" class="bond" data-testid="chat.bond">
+          <UiCover
+            v-if="bond.book"
+            :title="bond.book.title"
+            :authors="bond.book.author ? [bond.book.author] : []"
+            :src="bond.book.cover"
+            size="sm"
+            decorative
+          />
+          <p class="flex min-w-0 flex-col gap-xxs text-left">
+            <span class="eyebrow">{{ matchingCopy.title }}</span>
+            <span class="text-subhead text-ink">
+              <template v-for="(part, index) in bond.lead" :key="index">
+                <span v-if="part.title" class="book-title">{{ part.text }}</span>
+                <template v-else>{{ part.text }}</template>
+              </template>
+            </span>
+            <span v-if="bond.more" class="text-caption text-ink-faint">{{ bond.more }}</span>
+          </p>
+        </div>
       </div>
-    </div>
+    </template>
+
+    <template #message="{ item, signed, endsRun, reacting, placement, highlight, openReactions, closeReactions }">
+      <!-- A system line: centred, quiet, no bubble. -->
+      <p
+        v-if="item.kind === 'system'"
+        class="system px-lg py-xs text-center text-caption text-ink-faint"
+        :class="store.fresh.has(item.key) ? 'chat-arrive' : ''"
+        data-testid="chat.system"
+      >
+        {{ systemText(item.body) }}
+      </p>
+      <UiBubble
+        v-else
+        :item="item"
+        :quote="item.quote"
+        :highlight="highlight"
+        :read="item.key === store.readKey"
+        :fresh="store.fresh.has(item.key)"
+        :signed="signed"
+        :ends-run="endsRun"
+        :can-react="canReact"
+        :emojis="REACTIONS"
+        :reacting="reacting"
+        :placement="placement"
+        :wide="item.kind === 'phone_share'"
+        :data-departed="isFromDeletedMember(item) || undefined"
+        @retry="store.retry"
+        @open="viewingKey = $event.key"
+        @react-open="openReactions"
+        @react-close="closeReactions"
+        @react="react"
+        @reply="startReply"
+        @quote-tap="openQuote"
+        @media-failed="mediaFailed"
+      >
+        <template #sender="{ signed: first }">
+          <p v-if="isFromDeletedMember(item) && first" class="px-xs pb-xs text-caption text-ink-faint" data-testid="chat.departedName">
+            {{ DELETED_MEMBER_NAME }}
+          </p>
+        </template>
+        <template v-if="item.kind === 'phone_share'" #body="{ quote, tapQuote }">
+          <ChatPhoneCard :number="item.body" :mine="item.mine">
+            <UiQuote v-if="quote" class="mb-sm" :quote="quote" @tap="tapQuote" />
+          </ChatPhoneCard>
+        </template>
+      </UiBubble>
+    </template>
+
+    <template #top>
+      <UiRoundButton class="pointer-events-auto" icon="back" :label="chat.back" data-testid="chat.back" @click="back" />
+
+      <!-- Her name while the head is out of sight. The test ids are the head's while it is there. -->
+      <Transition name="chat-title">
+        <span
+          v-if="titleShown && store.info!.departed"
+          key="departed"
+          class="title text-ink-muted"
+          :data-testid="headShown ? undefined : 'chat.profile'"
+          :data-departed="headShown ? undefined : 'true'"
+        >
+          <span class="truncate" :data-testid="headShown ? undefined : 'chat.name'">{{ store.info!.name }}</span>
+        </span>
+        <button
+          v-else-if="titleShown"
+          key="member"
+          type="button"
+          class="title pointer-events-auto"
+          :aria-label="profileLabel"
+          :data-testid="headShown ? undefined : 'chat.profile'"
+          @click="openProfile"
+        >
+          <span class="truncate" :data-testid="headShown ? undefined : 'chat.name'">{{ store.info!.name }}</span>
+          <MemberHostBadge v-if="store.info!.isHost" />
+        </button>
+      </Transition>
+
+      <UiRoundButton
+        v-if="store.info?.memberId && !store.info.departed"
+        class="pointer-events-auto"
+        icon="more"
+        :label="safetyCopy.menuButton(store.info.name)"
+        aria-haspopup="dialog"
+        data-testid="chat.menu"
+        @click="openMenu"
+      />
+      <span v-else class="size-(--size-touch)" aria-hidden="true" />
+    </template>
+
+    <template #composer>
+      <UiComposer
+        ref="composer"
+        v-model="draft"
+        :gifs="store.gifsConfigured"
+        :photo-accept="PHOTO_ACCEPT"
+        :voice-max-ms="VOICE_MAX_MS"
+        :max="MESSAGE_MAX"
+        :quote="store.replyQuote"
+        @send="send"
+        @photo="sendPhoto"
+        @gif="openGifs"
+        @voice="sendVoice"
+        @voice-error="mediaError = $event"
+        @cancel-quote="store.cancelReply()"
+      >
+        <template #actions>
+          <UiComposerChip :label="chat.composer.sharePhone" data-testid="chat.sharePhone" @click="phoneOpen = true">
+            <template #icon>
+              <!-- A handset, on the same grid. -->
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" :style="{ strokeWidth: 'var(--stroke-icon)' }" aria-hidden="true">
+                <path d="M6.2 4.5h2.4l1.5 3.6-1.8 1.4a10.5 10.5 0 0 0 4.7 4.7l1.4-1.8 3.6 1.5v2.4a1.6 1.6 0 0 1-1.8 1.6A13.8 13.8 0 0 1 4.6 6.3a1.6 1.6 0 0 1 1.6-1.8z" />
+              </svg>
+            </template>
+            {{ chat.composer.sharePhone }}
+          </UiComposerChip>
+        </template>
+      </UiComposer>
+    </template>
 
     <ChatPhoneSheet v-model:open="phoneOpen" />
-    <ChatGifPicker v-model:open="gifOpen" @pick="sendGif" />
-    <ChatMediaViewer
+    <UiGifPicker v-model:open="gifOpen" :search="searchGifs" :feeds="gifFeeds" :placeholder="chat.gifPicker.placeholder" @pick="sendGif">
+      <template #attribution><p class="text-caption text-ink-muted" data-testid="chat.klipyMark">{{ chat.gifPicker.powered }}</p></template>
+    </UiGifPicker>
+    <UiMediaViewer
+      :open="!!viewing?.media?.url"
       :url="viewing?.media?.url ?? null"
       :label="viewingLabel"
+      :dialog-label="chat.viewer.label"
+      :close-label="chat.viewer.close"
+      testid="chat.viewer"
       @close="viewingKey = null"
       @failed="mediaFailed(viewing?.media?.path)"
     />
     <MemberSheetHost />
-  </div>
+  </UiChatThread>
 </template>
 
 <style scoped>
-.chat-screen {
-  /* The composer's height until it is measured: the field and the actions above it. */
-  --chat-dock: calc(var(--size-touch) * 2 + var(--spacing-sm));
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: var(--keyboard-inset, 0px);
-  left: 0;
-  background: var(--color-surface);
-}
-/* The keyboard takes the home indicator's room: the capsule sits right on it. */
-.chat-screen[data-keyboard] {
-  --float-bottom: var(--spacing-sm);
-}
-/* iOS 26's form accessory bar (‹ › ✓) is outside the visual viewport, i.e. counted as keyboard, and draws a
-   snapshot of the page under it that no CSS reaches. The screen ends on the keyboard; under it the page colour
-   goes on (the floor's continuation), so the pill shows calm paper and not a bubble or the page behind. */
-.chat-screen[data-keyboard]::after {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  height: calc(var(--size-touch) * 3);
-  background: var(--color-surface);
-  content: '';
-  pointer-events: none;
-}
-
-/* ------------------------------------------------------------------ thread */
-
-.list {
-  position: absolute;
-  inset: 0;
-  overflow-y: auto;
-  /* A bubble pulled right (the swipe to answer, r10) sits past the thread's edge: clipped, never a
-     sideways scroll of the thread. */
-  overflow-x: clip;
-  overscroll-behavior: contain;
-  /* A double tap likes a message (ChatMessage), it does not zoom the page on iOS. */
-  touch-action: manipulation;
-}
-/* The room the floating chrome needs belongs to the thread itself, not to the
-   scroller: a scroller's own bottom padding is not always scrollable (WebKit). */
-.thread,
-.loading,
-.state {
-  padding-top: calc(var(--bar-top) + var(--size-touch));
-  padding-bottom: calc(var(--float-bottom) + var(--chat-dock) + var(--spacing-md));
-}
-.thread {
-  display: flex;
-  /* A pixel taller than the scroller, so it always scrolls: a drag on a short
-     thread is the thread's (and stops there, overscroll-behavior), never a
-     pan of the window behind the keyboard. */
-  min-height: calc(100% + 1px);
-  max-width: var(--size-max-content);
-  flex-direction: column;
-  justify-content: flex-end;
-  margin: 0 auto;
-  padding-right: var(--spacing-md);
-  padding-left: var(--spacing-md);
-  list-style: none;
-}
-/* Everything under the head is positioned, so the head's light stays behind it
-   (as Libellus' book page keeps its content above UiAmbient). */
-.msg,
-.day,
-.older {
-  position: relative;
-}
-.msg {
-  padding-top: var(--spacing-sm);
-}
-/* The message whose reaction bar is open stands over the catcher. */
-.msg.reacting {
-  z-index: 21;
-}
-.catcher {
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-}
-.msg.follows {
-  padding-top: var(--spacing-xs);
-}
-.day {
-  padding: var(--spacing-md) 0 var(--spacing-xs);
-  text-align: center;
-  font-family: var(--font-mono);
-  font-size: var(--text-eyebrow);
-  line-height: var(--text-eyebrow--line-height);
-  letter-spacing: var(--text-eyebrow--letter-spacing);
-  font-weight: var(--text-eyebrow--font-weight);
-  text-transform: uppercase;
-  color: var(--color-ink-faint);
-}
-.older {
-  display: flex;
-  justify-content: center;
-  padding: var(--spacing-sm) 0;
-}
-.olderRetry {
-  min-height: var(--size-touch);
-  font-size: var(--text-caption);
-  color: var(--color-accent-ink);
-}
-
-/* ------------------------------------------------------ the marks under a message */
-
-/* The bubbles themselves (hers a raised paper card, mine ink) are `ChatMessage`'s own. */
-/* The marks under a bubble (time, "Gelesen", "Wird gesendet …") are mono, as every figure is. */
-.thread :deep([data-testid='chat.time']),
-.thread :deep([data-testid='chat.read']),
-.thread :deep([data-testid='chat.sending']) {
-  font-family: var(--font-mono);
-  font-size: var(--text-meta);
-  line-height: var(--text-meta--line-height);
-}
-.thread :deep([data-testid='chat.system']) {
-  font-size: var(--text-caption);
-  color: var(--color-ink-faint);
-}
-
 /* --------------------------------------------------------------- the head */
 
 /* The head stands at the top of the thread, the messages at its foot: while the
@@ -993,37 +628,6 @@ const profileLabel = computed(() =>
   box-shadow: var(--shadow-raised);
 }
 
-/* ------------------------------------------------------- floating chrome */
-
-/* Solid room colour behind the status bar, fading out under the buttons. */
-.veil {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  z-index: 20;
-  /* The bar's row, then `md` of fade. Opaque all the way down to the buttons' lower edge: the thread
-     is gone behind the status bar and the round buttons (a bubble showing through the row beside
-     the title read as clutter; test round r8), and fades out only below them. */
-  height: calc(var(--bar-top) + var(--size-touch) + var(--spacing-md));
-  background: linear-gradient(
-    to bottom,
-    var(--color-surface) calc(var(--bar-top) + var(--size-touch)),
-    transparent
-  );
-  pointer-events: none;
-}
-.top {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  z-index: 30;
-  /* Chrome that does not scroll takes no pan (a drag on it would pan the window with the keyboard up). */
-  touch-action: none;
-  margin: 0 auto;
-  max-width: var(--size-max-content);
-}
 .title {
   position: absolute;
   left: 50%;
@@ -1058,99 +662,12 @@ const profileLabel = computed(() =>
   translate: -50% calc(-1 * var(--spacing-xs));
 }
 
-.offline {
-  position: absolute;
-  top: calc(var(--bar-top) + var(--size-touch) + var(--spacing-xs));
-  right: 0;
-  left: 0;
-  z-index: 25;
-  margin: 0 auto;
-  width: fit-content;
-  max-width: 84%;
-  padding: var(--spacing-xs) var(--spacing-md);
-  border-radius: var(--radius-pill);
-  text-align: center;
+/* The system line, as it was (UiBubble draws no system lines). */
+.system {
   font-size: var(--text-caption);
-  line-height: var(--text-caption--line-height);
-  color: var(--color-ink-muted);
-  box-shadow: var(--shadow-float);
+  color: var(--color-ink-faint);
 }
-.chat-offline-enter-active {
-  transition: opacity var(--duration-standard) var(--ease-standard);
-}
-.chat-offline-leave-active {
-  transition: opacity var(--duration-exit) var(--ease-exit);
-}
-.chat-offline-enter-from,
-.chat-offline-leave-to {
-  opacity: 0;
-}
-
-/* ---------------------------------------------------------------- composer */
-
-/* The thread ends at the composer: from just above the dock (its height is measured, `--chat-dock`)
-   down to the keyboard the page is opaque, with `md` of fade above it, so no bubble shows between
-   the chips or under the capsule's rim. */
-.floor {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 25;
-  height: calc(var(--float-bottom) + var(--chat-dock) + var(--spacing-md));
-  background: linear-gradient(to top, var(--color-surface) calc(100% - var(--spacing-md)), transparent);
-  pointer-events: none;
-}
-
-.dock {
-  position: absolute;
-  right: calc(var(--safe-area-right) + var(--spacing-ms));
-  left: calc(var(--safe-area-left) + var(--spacing-ms));
-  z-index: 30;
-  /* As the top bar. The field still scrolls its own text past five lines (a
-     scroller inside takes its pan; measured in the iOS Simulator). */
-  touch-action: none;
-}
-.mediaError {
-  margin: 0 0 var(--spacing-sm);
-  text-align: center;
-  font-size: var(--text-caption);
-  line-height: var(--text-caption--line-height);
-  color: var(--color-error);
-}
-.readOnly {
-  margin: 0;
-  padding: var(--spacing-ms) var(--spacing-md);
-  border-radius: var(--radius-xl);
-  text-align: center;
-  font-size: var(--text-caption);
-  line-height: var(--text-caption--line-height);
-  color: var(--color-ink-muted);
-  box-shadow: var(--shadow-palette);
-}
-
-/* ------------------------------------------------------- loading and error */
-
-.loading {
-  display: flex;
-  min-height: 100%;
-  max-width: var(--size-max-content);
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: var(--spacing-sm);
-  margin: 0 auto;
-  padding-right: var(--spacing-md);
-  padding-left: var(--spacing-md);
-}
-.bubble-skeleton {
-  height: var(--spacing-xxl);
-  border-radius: var(--radius-lg);
-}
-.state {
-  max-width: var(--size-max-content);
-  margin: 0 auto;
-}
-.state.error {
+.stateError {
   display: flex;
   flex-direction: column;
   align-items: center;

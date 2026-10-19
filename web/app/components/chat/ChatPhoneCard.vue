@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { chat } from '~/copy/chat'
-import { formatPhone } from './timeline'
+import { formatPhone } from './phone'
 
 // A shared number in the thread (#17, docs/DESIGN.md §6, the prototype's
 // "Nummer teilen" card): the one card in the chat, a raised paper card like her

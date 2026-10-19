@@ -6,7 +6,7 @@ import { settings } from '~/copy/settings'
 // Nachricht“). Three things, in the order they happen, in one panel:
 //
 //   1. her bubble is pulled to the right and the reply arrow at the row's left comes with the finger
-//      and lights in the accent (the numbers are `components/chat/reply.ts`: 60 px arms the answer),
+//      and lights in the accent (the numbers are the base's `utils/chat/reply.ts`: 60 px arms the answer),
 //   2. the quote stands over the field — who wrote it, its first words, the ✕ that takes it back,
 //   3. the answer that was sent carries the quote inside it; a tap on it jumps back to the message it
 //      answers, which is why the quote lights up in the accent once per turn of the loop.

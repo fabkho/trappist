@@ -44,13 +44,14 @@ const summary = computed(() => copy.card.reactionsLabel(top.value.map((e) => `${
 
     <div class="relative" :class="comments ? '' : 'ml-auto'" data-reaction-zone>
       <Transition name="feed-react">
-        <ReactionBar
+        <UiReactionBar
           v-if="reacting"
           class="absolute right-0 bottom-full z-10 mb-xs origin-bottom-right"
           testid="feed"
+          :emojis="REACTIONS"
           :current="post.myReaction"
           focus-on-open
-          @pick="(emoji) => emit('react', emoji)"
+          @pick="(emoji) => emit('react', emoji as ReactionEmoji)"
           @close="emit('closeBar')"
         />
       </Transition>
