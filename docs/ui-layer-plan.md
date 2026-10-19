@@ -200,6 +200,13 @@ where behaviour changed. (Numbers here replace W0–W7 in #154.)
 - **Look for a library first.** Before writing a utility or widget logic, a quick search for a
   maintained library or technique that does it and fits the dependency cap (§3). If one fits: use it
   (recorded as a README exception) or copy its MIT technique with attribution. If none: say so in the PR.
+- **Accessibility and naming.** WCAG 2.2 AA and the WAI-ARIA Authoring Practices pattern of each
+  widget (roles, accessible names that contain the visible text, keyboard support, focus management,
+  `prefers-reduced-motion`, 44×44 px targets); the Vue style guide's naming with the `Ui` prefix in
+  the base. Both apps run `@nuxt/a11y` in development.
+- **A story per component.** Every new or changed base component gets a Storybook story
+  (https://fabkho.github.io/ui/): its states in both themes, clean under the a11y addon (axe fails CI),
+  and a keyboard play test for interactive widgets.
 
 **The order (updated 2026-10-19):** first the base and the wiring in both apps, then Bookretreats'
 chat moves into the base unchanged. From there group chats (Bookretreats) and buddy reads
@@ -338,7 +345,7 @@ When group chats and buddy reads are built, the chat in the base grows, additive
 
 ## 7. Decisions
 
-All taken, **2026-10-14**; 4 changed and 10–13 added on **2026-10-19**; 14–17 added on
+All taken, **2026-10-14**; 4 changed and 10–13 added on **2026-10-19**; 14–19 added on
 **2026-10-20**. Nothing is open.
 
 1. **Delivery: a tagged git dependency**, `"@fabkho/ui": "github:fabkho/ui#vX.Y.Z"`, with
@@ -372,7 +379,10 @@ All taken, **2026-10-14**; 4 changed and 10–13 added on **2026-10-19**; 14–1
 13. **The base repo keeps the layer's history** (`git subtree split`, wave 1).
 14. **The send queue stays in Bookretreats' store for now** and moves with the buddy-read work (4a).
 15. **E2E only for what is critical; a library first** — the working rules at the top of §5.
-16. **The repo starts private** and becomes public after the owner has looked over the layer's 43
-    imported commit messages (trappist is private; the history comes along with the subtree split).
+16. **The repo is public** (since 2026-10-20; the layer's 43 imported commit messages came along with
+    the subtree split). Licence MIT.
 17. **Models**: Sonnet 5.5 at `high` for the waves, Opus (one worker at a time) for 4b and 6a, the
     iOS keyboard and gesture work.
+18. **Accessibility, naming and stories** — the rules at the top of §5 (added 2026-10-20).
+19. **Releases are the owner's.** Workers and the coordinator merge to `main` in all three repos; no
+    release pull request is merged by anyone but the owner.
