@@ -62,12 +62,15 @@ describe('inkFaint contrast (WCAG 2.2 AA, 4.5:1 for normal-size text)', () => {
       }
     })
 
-    it(`${theme}: stays lighter than inkMuted, the next step up`, () => {
-      // inkFaint is the faintest ink: its effective colour on the page must sit below inkMuted's in contrast.
-      const page = surfacesOf(theme).page
-      const faint = ratio(over(parse(value('inkFaint', theme)), page), page)
-      const muted = ratio(over(parse(value('inkMuted', theme)), page), page)
-      expect(faint).toBeLessThan(muted)
+    it(`${theme}: inkMuted reaches 4.5:1 and stays a clear step above inkFaint on every surface`, () => {
+      // The hierarchy ink > inkMuted > inkFaint: muted must be ≥4.5:1 too, and its contrast must exceed faint's by
+      // at least 1.0 on each surface, so the two steps still read apart.
+      for (const [name, bg] of Object.entries(surfacesOf(theme))) {
+        const muted = ratio(over(parse(value('inkMuted', theme)), bg), bg)
+        const faint = ratio(over(parse(value('inkFaint', theme)), bg), bg)
+        expect(muted, `${theme} inkMuted on ${name}`).toBeGreaterThanOrEqual(4.5)
+        expect(muted - faint, `${theme} muted minus faint on ${name}`).toBeGreaterThanOrEqual(1)
+      }
     })
   }
 })
