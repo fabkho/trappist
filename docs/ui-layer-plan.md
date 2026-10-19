@@ -190,6 +190,17 @@ Each wave is its own branch and PR, in order. Done for every wave: `pnpm build` 
 pass, the touched e2e flows pass, screens checked at 390×844 in every theme of the app, docs updated
 where behaviour changed. (Numbers here replace W0–W7 in #154.)
 
+**Working rules for every wave (owner, 2026-10-20):**
+
+- **E2E only for what is critical.** Playwright flows are slow and cost CI minutes (trappist
+  `docs/CI.md`, "E2E rule"). Moving a test with its code is fine; a new flow only for a member-visible
+  path that no Vitest test can guard, and extending an existing flow beats a new spec. Workers run the
+  touched flows locally (Docker, local Supabase); a CI flows run on a branch only with the owner's OK
+  (planned: once for wave 2 and once for 4c).
+- **Look for a library first.** Before writing a utility or widget logic, a quick search for a
+  maintained library or technique that does it and fits the dependency cap (§3). If one fits: use it
+  (recorded as a README exception) or copy its MIT technique with attribution. If none: say so in the PR.
+
 **The order (updated 2026-10-19):** first the base and the wiring in both apps, then Bookretreats'
 chat moves into the base unchanged. From there group chats (Bookretreats) and buddy reads
 (BetterReads, #152) can start. BetterReads does **not** have to finish its switch first: it opts into
@@ -226,9 +237,10 @@ the base's components step by step, beside the feature work. The drift merge is 
    chat. Behaviour, look and tests stay identical; new features are built on top later (§5, "Built on
    top of the chat").
    - 4a, pure logic into the base: `timeline.ts` (day separators, runs, tails), `reply.ts` (swipe to
-     reply), and the send queue from `stores/chat.ts` (local outbox, optimistic send, retry,
-     `client_id` idempotency; the actual send injected by the app), with their tests
-     (`chat-timeline`, `chat-reply`, the queue part of `chat.test.ts`).
+     reply) and the pure voice helpers from `data/chatVoice.ts` (`clock`, `PEAK_COUNT`,
+     `canPlayVoice`), with their tests (`chat-timeline`, `chat-reply`). The send queue in
+     `stores/chat.ts` (outbox, optimistic send, retry, `client_id`) is **not** moved now: it is not UI,
+     nothing else needs it yet, and it moves with the buddy-read work when BetterReads does.
    - 4b, components into the base, role-named: the thread frame (fixed on the keyboard, `pin`, drag
      closes the keyboard, load older at the top, stick to the bottom, accessory-bar fill, from
      `pages/friends/[id].vue`), the bubble (from `ChatMessage.vue`: mine/theirs, tails, pending, tap to
@@ -236,6 +248,11 @@ the base's components step by step, beside the feature work. The drift merge is 
      separator, quote, reaction bar (emoji list as a prop), composer (from `ChatComposer.vue`; chips in
      an `actions` slot, `comment` mode), voice bubble with `useVoiceRecorder` / `useVoicePlayer`, the
      media viewer and the GIF picker (provider as a prop).
+     The coupling to cut on the way (2026-10-20, origin/main 0c552e0): all eight chat components
+     import `~/copy/chat` (→ `ui.text.chat.*`, filled by Bookretreats from `copy/chat.ts`);
+     `ChatComposer` imports `MESSAGE_MAX`, `PHOTO_ACCEPT`, `VOICE_MAX_MS` (→ props);
+     `ChatGifPicker` calls `useChatStore()` (→ the provider and the search as props/emits);
+     `ChatPhoneSheet` calls `useChatStore()` and stays in the app.
    - 4c, Bookretreats uses them: the chat page, `ChatMessage`, the Feed comment bar. Domain parts stay
      in the app and fill the slots: phone card and sheet, system messages (`connected`,
      `host_opened`), `copy/chat.ts`, the GIF provider (`klipy.ts`), the store and the repositories.
@@ -244,7 +261,9 @@ the base's components step by step, beside the feature work. The drift merge is 
    - **Done when:** Bookretreats' chat and Feed comments look and behave exactly as before in both
      themes, all `chat*` Vitest and the `chat`, `chat-media`, `chat-voice` flows pass, a minor version
      is tagged. **Then group chats and buddy reads can start.**
-5. **Merge the drift in the base.** *Repo: `fabkho/ui`. Size M/L. Beside 4, not before it.*
+5. **Merge the drift in the base.** *Repo: `fabkho/ui`. Size M/L. Beside 4, not before it.* The two-way `UiSheet` merge
+   waits until 4c is merged (the chat stands on the sheet and keyboard code); the other parts (Glass,
+   `Pill`/`Segmented`/`RoundButton`, icons, CSS utilities, the new generics) run beside 4.
    Everything in the §4 table that goes into the base, **built and tested against both apps** via
    `UI_LAYER` (a BetterReads branch pointing at the base checkout, and Bookretreats the same way).
    **Done when:** both apps' suites pass against it, `v1.0.0` is tagged, and Bookretreats' bump PR is
@@ -319,7 +338,8 @@ When group chats and buddy reads are built, the chat in the base grows, additive
 
 ## 7. Decisions
 
-All taken, **2026-10-14**; 4 changed and 10–13 added on **2026-10-19**. Nothing is open.
+All taken, **2026-10-14**; 4 changed and 10–13 added on **2026-10-19**; 14–17 added on
+**2026-10-20**. Nothing is open.
 
 1. **Delivery: a tagged git dependency**, `"@fabkho/ui": "github:fabkho/ui#vX.Y.Z"`, with
    `uiLayer()` = `process.env.UI_LAYER || '@fabkho/ui'` for a local checkout (the pattern of
@@ -350,3 +370,9 @@ All taken, **2026-10-14**; 4 changed and 10–13 added on **2026-10-19**. Nothin
 12. **Realtime over WebSockets, no polling.** BetterReads gets Supabase Realtime for buddy reads,
     lazy-loaded only on the chat and buddy-read screens.
 13. **The base repo keeps the layer's history** (`git subtree split`, wave 1).
+14. **The send queue stays in Bookretreats' store for now** and moves with the buddy-read work (4a).
+15. **E2E only for what is critical; a library first** — the working rules at the top of §5.
+16. **The repo starts private** and becomes public after the owner has looked over the layer's 43
+    imported commit messages (trappist is private; the history comes along with the subtree split).
+17. **Models**: Sonnet 5.5 at `high` for the waves, Opus (one worker at a time) for 4b and 6a, the
+    iOS keyboard and gesture work.
