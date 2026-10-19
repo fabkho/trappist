@@ -11,9 +11,10 @@ import {
   type ReactionEmoji,
 } from '~/data/chat'
 import { PhotoError, preparePhoto } from '~/data/chatPhoto'
-import { checkVoice, mimeOfPath, voiceMime, VOICE_MAX_MS, type VoiceMime } from '~/data/chatVoice'
+import { VOICE_LIMITS, VOICE_MAX_MS, voiceMime } from '~/data/chatVoice'
 import { createKlipy, customerIdFor, type GifFeed, type GifItem } from '~/data/klipy'
-import { quoteName, quotePreview, type Quoted } from '~/components/chat/reply'
+import { quoteName, quotePreview, type Quoted, type ReplyWords } from '#ui/utils/chat/reply'
+import { checkVoice, mimeOfPath, type VoiceMime } from '#ui/utils/chat/voice'
 import { chat as chatCopy } from '~/copy/chat'
 import { createInbox } from '~/data/inbox'
 import { createMatching, type Reason } from '~/data/matching'
@@ -30,7 +31,7 @@ import {
   type JobOutcome,
   type QueueSnapshot,
 } from '~/data/saveQueue'
-import { compareCreated } from '~/components/chat/timeline'
+import { compareCreated } from '#ui/utils/chat/timeline'
 import { usePushStore } from '~/stores/push'
 import { useRealtimeStore } from '~/stores/realtime'
 import { useSessionStore } from '~/stores/session'
@@ -459,12 +460,20 @@ export const useChatStore = defineStore('chat', () => {
     return { reactions: list, myReaction }
   }
 
+  /** The words a quote says besides her own: the base's `quotePreview` and `quoteName` take them in. */
+  const replyWords: ReplyWords = {
+    reply: { ...chatCopy.reply, gone: chatCopy.departed.phoneGone },
+    media: chatCopy.media,
+    voice: chatCopy.voice,
+  }
+
   /** What a quote is drawn from: the message's own words, or the kind of message it is. */
-  function quotedOf(message: Message): Quoted {
+  function quotedOf(message: Pick<Message, 'kind' | 'body'> & { media: Pick<NonNullable<Message['media']>, 'kind' | 'path' | 'url'> | null }): Quoted {
     const media = message.media
     return {
-      kind: message.kind,
       body: message.body,
+      // A number she shared and that was cleared with her account.
+      gone: message.kind === 'phone_share' && message.body === '',
       media: media ? { kind: media.kind, removed: !media.path && !media.url } : null,
     }
   }
@@ -483,13 +492,25 @@ export const useChatStore = defineStore('chat', () => {
       return {
         id: known.id,
         mine,
-        name: quoteName(mine, mine ? '' : (infos[conversation]?.name ?? '')),
-        preview: quotePreview(quotedOf(known)),
+        name: quoteName(mine, mine ? '' : (infos[conversation]?.name ?? ''), replyWords),
+        preview: quotePreview(quotedOf(known), replyWords),
       }
     }
     if (replyTo in quoted) return { id: null, mine: false, name: '', preview: chatCopy.reply.deleted }
     return null
   }
+
+  /** The quote bar over the composer: the message she is answering, as a quote draws it. */
+  const replyQuote = computed<ItemQuote | null>(() => {
+    const item = replyingTo.value
+    if (!item) return null
+    return {
+      id: item.id,
+      mine: item.mine,
+      name: quoteName(item.mine, info.value?.name ?? '', replyWords),
+      preview: quotePreview(quotedOf(item), replyWords),
+    }
+  })
 
   /** Fetches the originals of the open conversation's answers that it does not have loaded. */
   async function resolveQuotes() {
@@ -747,7 +768,7 @@ export const useChatStore = defineStore('chat', () => {
     const id = conversationId.value
     const repo = api()
     if (!id || !repo) return SOMETHING_WRONG
-    const rejection = checkVoice(voice.blob, voice.durationMs)
+    const rejection = checkVoice(voice.blob, voice.durationMs, VOICE_LIMITS)
     if (rejection) return chatCopy.voice.errors[rejection]
     const mime = voiceMime(voice.blob.type)!
     const durationMs = Math.min(Math.round(voice.durationMs), VOICE_MAX_MS)
@@ -1392,6 +1413,7 @@ export const useChatStore = defineStore('chat', () => {
     fresh,
     drafts,
     replyingTo,
+    replyQuote,
     startReply,
     cancelReply,
     olderStatus,

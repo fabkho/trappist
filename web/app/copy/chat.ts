@@ -16,7 +16,7 @@ export const chat = {
   /** The banner while the device is offline (docs/DESIGN.md §9, the prototype). */
   offline: 'Keine Verbindung. Wir versuchen es gleich noch einmal.',
 
-  /** Day separators; older days are written out (`dayLabel` in `components/chat/timeline.ts`). */
+  /** Day separators; older days are written out (`dayLabel`, @fabkho/ui `utils/chat/timeline.ts`). */
   today: 'Heute',
   yesterday: 'Gestern',
 

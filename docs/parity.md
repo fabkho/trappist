@@ -631,6 +631,14 @@ reasons and suggestions: `web/tests/matching.test.ts`, their sentences: `web/tes
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Chat  (web: `app/pages/friends/[id].vue`, `components/chat/*`, `stores/chat.ts`, `stores/realtime.ts`, `copy/chat.ts`)
+
+> Since wave 4c the thread, the bubble, the quote, the reaction bar, the composer, the voice bubble, the GIF picker and the
+> full-screen picture are `@fabkho/ui`'s (`UiChatThread`, `UiBubble`, `UiQuote`, `UiReactionBar`, `UiComposer`,
+> `UiVoiceBubble`, `UiGifPicker`, `UiMediaViewer`; its README, "Chat"), with this app's words in `ui.text.chat`
+> (`app/app.config.ts`, from `copy/chat.ts`). Where this section names `ChatMessage`, `ChatComposer`, `ChatQuote`,
+> `ChatVoiceBubble`, `ChatMediaViewer`, `ChatGifPicker`, `ReactionBar`, `useVoiceRecorder` or `components/chat/reply.ts`
+> and `timeline.ts`, read the base's component of that role; the behaviour is the same. The phone card and sheet, the
+> system lines, the head, the store and the limits (`data/chatVoice.ts`) stay here.
 Purpose: one conversation between two connected members, live (#16, spec 4.4). Opened by its id: an inbox row, or
 "Nachricht" in her profile sheet (`conversationWith(memberId)` → `/friends/<conversation id>`, the sheet closes);
 `/inbox/<id>` (older push notifications) redirects there. A pushed screen without the tab bar. Layout C: Libellus' chrome floating over one long page.

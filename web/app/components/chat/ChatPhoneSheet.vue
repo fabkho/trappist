@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { chat } from '~/copy/chat'
 import { useChatStore } from '~/stores/chat'
-import { formatPhone } from './timeline'
+import { formatPhone } from './phone'
 
 // "Nummer teilen" (#17): a bottom sheet over the chat. Her number is never on
 // her profile; the first time she shares, the sheet asks for it (stored

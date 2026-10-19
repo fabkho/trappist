@@ -4,7 +4,8 @@ import { feed as copy } from '~/copy/feed'
 import { shell } from '~/copy/shell'
 import { FEED_COMMENT_MAX, type FeedComment } from '~/data/feed'
 import type { ReactionEmoji } from '~/data/reactions'
-import type { GifItem } from '~/data/klipy'
+import { GIF_FEEDS, TOPIC_QUERIES, type GifFeed, type GifItem } from '~/data/klipy'
+import { chat as chatCopy } from '~/copy/chat'
 import { useChatStore } from '~/stores/chat'
 import { useFeedStore } from '~/stores/feed'
 import { useProfileStore } from '~/stores/profile'
@@ -14,7 +15,7 @@ import { useRealtimeStore } from '~/stores/realtime'
 // lands) with its comments (wave F2; mock d1). Polls are commentable like every post: nothing here asks for the kind.
 //
 // The screen is the chat's (friends/[id].vue): it is fixed, its bottom on the keyboard (`--keyboard-inset`), the page
-// scrolls under round glass buttons and a veil, and the comment bar is the chat's composer (`ChatComposer`, `comment`:
+// scrolls under round glass buttons and a veil, and the comment bar is the chat's composer (`UiComposer`, `compact`:
 // the glass capsule floating where the tab bar floats, the round send button; no tab bar on this screen, as in a
 // chat). „Antwort an Dana ×“ / „Kommentar bearbeiten ×“ is the pill above the capsule, where the chat has Foto and GIF.
 // Dragging the page closes the keyboard, as in the chat. A post she may not read is the same screen as one that is gone:
@@ -119,6 +120,9 @@ watch(
 
 // A GIF from the chat's picker (wave F3): one chip on the bar, the same sheet.
 const chatStore = useChatStore()
+// The base's GIF picker takes the provider and its chips as props (KLIPY: `data/klipy.ts`).
+const gifFeeds = GIF_FEEDS.map((key) => ({ key, label: chatCopy.gifPicker.feeds[key], query: key === 'trending' ? '' : TOPIC_QUERIES[key] }))
+const searchGifs = (q: string, page: number, feed: string) => chatStore.gifs(q, page, feed as GifFeed)
 const gifOpen = ref(false)
 async function sendGif(gif: GifItem, q: string) {
   const before = store.commenter.replying
@@ -298,11 +302,11 @@ const frame = computed(() => (dockHeight.value ? { '--feed-dock': `${dockHeight.
       <div class="mx-auto max-w-(--size-max-content)">
         <p v-if="store.commenter.error" class="commentError" role="alert" data-testid="feed.commentError">{{ store.commenter.error }}</p>
         <p v-if="closed" class="closedNote glass edge" role="status" data-testid="feed.commentsClosed">{{ copy.comments.bar.closed }}</p>
-        <ChatComposer
+        <UiComposer
           v-else
           ref="composer"
           v-model="text"
-          comment
+          compact
           testid="feed.comment"
           :max="FEED_COMMENT_MAX"
           :label="copy.comments.bar.label"
@@ -317,7 +321,9 @@ const frame = computed(() => (dockHeight.value ? { '--feed-dock': `${dockHeight.
       </div>
     </div>
 
-    <ChatGifPicker v-model:open="gifOpen" @pick="sendGif" />
+    <UiGifPicker v-model:open="gifOpen" :search="searchGifs" :feeds="gifFeeds" :placeholder="chatCopy.gifPicker.placeholder" @pick="sendGif">
+      <template #attribution><p class="text-caption text-ink-muted" data-testid="chat.klipyMark">{{ chatCopy.gifPicker.powered }}</p></template>
+    </UiGifPicker>
     <FeedHost />
     <MemberSheetHost />
   </div>
