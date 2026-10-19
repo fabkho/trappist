@@ -88,6 +88,11 @@ behavior explicit and its layers clean.
 - Copy is German, "du" form, in one module per area (`app/copy/`). The tab is called "Friends"; the
   files, store and test ids that still say `inbox` stay as they are.
 
+- **Dev a11y and hints are on** (`nuxt.config.ts`, `$development`: `@nuxt/a11y` with `logIssues`, `@nuxt/hints`).
+  They run in `nuxt dev` only: nothing reaches the production bundle (check: no `axe-core` in `.output/public`), and
+  they are off in the e2e run (`TRAPPIST_E2E`). When you touch UI, check the browser console and the Nuxt DevTools
+  for a11y and hints output before you report the screen done.
+
 ## Definition of done for a screen
 1. Works against the local stack on a phone viewport.
 2. Behavior covered where it lives: a rule or a query in `tests/` (Vitest against the local stack), a store or

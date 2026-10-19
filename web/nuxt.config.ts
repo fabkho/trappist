@@ -188,6 +188,16 @@ export default defineNuxtConfig({
   // The app looks for a new release itself (plugins/app-update.client.ts, utils/appUpdate.ts) and asks
   // before it reloads. A chunk that went missing still reloads the page (that part stays).
   experimental: { checkOutdatedBuildInterval: false },
+  // Accessibility and hints in Nuxt DevTools (AGENTS.md, "Dev a11y and hints"): `nuxt dev` only, never in a build
+  // (`$development` keeps both modules out of `nuxt generate` altogether), and off in the Playwright run
+  // (`TRAPPIST_E2E`, e2e/support/server.ts): an axe scan after every tap would only slow WebKit down.
+  $development: {
+    modules: process.env.TRAPPIST_E2E ? [] : ['@nuxt/a11y', '@nuxt/hints'],
+    a11y: { logIssues: true },
+    // A SPA renders nothing on a server: no hydration to compare, no SSR render to find unused
+    // components in. Web vitals, third-party scripts and the HTML check stay on.
+    hints: { features: { hydration: false, lazyLoad: false } },
+  },
 
   // Installable from the home screen; required for Web Push on iOS (16.4+).
   pwa: {

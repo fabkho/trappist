@@ -23,6 +23,8 @@ export function appServer(port: number): NonNullable<PlaywrightTestConfig['webSe
   return {
     command: `./node_modules/.bin/nuxt dev --port ${port}`,
     env: {
+      // Leaves the dev-only accessibility and hints modules out (nuxt.config.ts, $development).
+      TRAPPIST_E2E: '1',
       NUXT_PUBLIC_GEOAPIFY_KEY: process.env.NUXT_PUBLIC_GEOAPIFY_KEY || 'e2e-stub-key',
       NUXT_PUBLIC_KLIPY_KEY: 'e2e-stub-key',
       NUXT_PUBLIC_VAPID_PUBLIC_KEY:
