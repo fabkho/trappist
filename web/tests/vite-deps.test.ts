@@ -29,8 +29,12 @@ function sources(dir: string): string[] {
   })
 }
 
-/** Nuxt pre-bundles these itself; `node:` and type-only imports never reach the browser. */
-const NUXT_OWN = new Set(['vue', 'vue-router', 'pinia', '@nuxt/schema'])
+/**
+ * Nuxt pre-bundles these itself; `node:` and type-only imports never reach the browser. `@fabkho/ui` is the
+ * layer, source Vite compiles with the app (`@fabkho/ui/pure/voice`, the base's Node-safe utils that the data
+ * layer imports), not a dependency to pre-bundle; what it imports itself is scanned below (`uiBase`).
+ */
+const NUXT_OWN = new Set(['vue', 'vue-router', 'pinia', '@nuxt/schema', '@fabkho/ui'])
 
 /** The package a bare import names (`@supabase/supabase-js`, `maplibre-gl/dist/x.css` → `maplibre-gl`). */
 function packageOf(specifier: string): string {

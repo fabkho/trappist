@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { failed, loaded, type Loaded } from './result'
 import { avatarPublicUrl, translateProfileError } from './profile'
-import { voiceExtension, voiceMime } from './chatVoice'
+import { voiceExtension, voiceMime } from '@fabkho/ui/pure/voice'
 
 // -------------------------------------------------------------------- types
 
@@ -11,7 +11,7 @@ export type MessageKind = (typeof MESSAGE_KINDS)[number]
 
 /**
  * What a `media` message holds: a photo from her gallery, a GIF (KLIPY's, shown from KLIPY's own URL) or a
- * voice message (a recording, `data/chatVoice.ts`).
+ * voice message (a recording, `@fabkho/ui/pure/voice`; the limits in `data/chatVoice.ts`).
  */
 export type MediaKind = 'image' | 'gif' | 'voice'
 

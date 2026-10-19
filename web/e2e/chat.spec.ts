@@ -155,7 +155,7 @@ test.describe('two members, live', () => {
       await bubbles(page, 'Welche denn?').getByTestId('chat.react').focus()
       await page.keyboard.press('Enter')
       await page.locator('[data-testid="chat.reactionPick"][data-emoji="📚"]').click()
-      await expect(question.getByTestId('chat.reactions')).toHaveAttribute('aria-label', 'Reaktionen: Bücher von euch beiden', {
+      await expect(question.getByTestId('chat.reactions')).toHaveAttribute('aria-label', 'Reaktionen: Bücher von euch beiden ×2', {
         timeout: 10_000,
       })
       await question.getByTestId('chat.reactions').click()
@@ -210,7 +210,7 @@ test.describe('two members, live', () => {
 
       // Ida double-taps her own message: both hearts, one pill, a 2.
       await bubbles(page, 'schön dich').getByTestId('chat.bubble').dblclick()
-      await expect(bubbles(page, 'schön dich').getByTestId('chat.reactions')).toHaveAttribute('aria-label', 'Reaktionen: Herz von euch beiden', {
+      await expect(bubbles(page, 'schön dich').getByTestId('chat.reactions')).toHaveAttribute('aria-label', 'Reaktionen: Herz von euch beiden ×2', {
         timeout: 10_000,
       })
 

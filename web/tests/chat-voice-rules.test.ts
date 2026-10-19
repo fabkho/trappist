@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { toMessage, translateChatError } from '@/data/chat'
-import { VOICE_LIMITS, VOICE_MAX_BYTES, VOICE_MAX_MS, VOICE_MIN_MS, VOICE_TYPES, voiceExtension, voiceMime } from '@/data/chatVoice'
-import { checkVoice, micProblem, VOICE_TYPES as BASE_TYPES } from '#ui/utils/chat/voice'
+import { VOICE_LIMITS, VOICE_MAX_BYTES, VOICE_MAX_MS, VOICE_MIN_MS } from '@/data/chatVoice'
+import { checkVoice, micProblem } from '@fabkho/ui/pure/voice'
 import { messagePreview } from '@/data/inbox'
 import { chat } from '@/copy/chat'
 
@@ -10,21 +10,6 @@ import { chat } from '@/copy/chat'
  * the app's message and as an inbox line. Which type a phone records, when a device can play it, the
  * waveform and the clock are the base's (`#ui/utils/chat/voice`) and tested there. The upload, `send_voice` and the other member are tests/chat-voice.test.ts.
  */
-
-describe('what is stored', () => {
-  it('takes the real type without its codec, under the extension it has', () => {
-    expect(voiceMime('audio/mp4;codecs=mp4a.40.2')).toBe('audio/mp4')
-    expect(voiceMime('Audio/Ogg; codecs=opus')).toBe('audio/ogg')
-    expect(voiceMime('audio/mpeg')).toBeNull()
-    expect(voiceMime(undefined)).toBeNull()
-    expect(voiceExtension('audio/mp4')).toBe('m4a')
-    expect(voiceExtension('audio/webm')).toBe('webm')
-  })
-
-  it('is the list the base knows (the data layer cannot import it, see data/chatVoice.ts)', () => {
-    expect(VOICE_TYPES).toEqual(BASE_TYPES)
-  })
-})
 
 describe('what may be sent', () => {
   const audio = (size: number, type = 'audio/mp4') => new Blob([new Uint8Array(size)], { type })
