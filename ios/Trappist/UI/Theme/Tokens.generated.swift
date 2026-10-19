@@ -28,7 +28,7 @@ enum Tokens {
         static let hairlineStrong = SwiftUI.Color(.sRGB, red: 0.1490, green: 0.1647, blue: 0.2275, opacity: 0.17)
         static let ink = SwiftUI.Color(.sRGB, red: 0.1490, green: 0.1647, blue: 0.2275, opacity: 1)
         static let inkMuted = SwiftUI.Color(.sRGB, red: 0.3294, green: 0.3529, blue: 0.4235, opacity: 1)
-        static let inkFaint = SwiftUI.Color(.sRGB, red: 0.4745, green: 0.5137, blue: 0.6157, opacity: 1)
+        static let inkFaint = SwiftUI.Color(.sRGB, red: 0.3686, green: 0.4078, blue: 0.5059, opacity: 1)
         static let inkGhost = SwiftUI.Color(.sRGB, red: 0.1490, green: 0.1647, blue: 0.2275, opacity: 0.2)
         static let onInk = SwiftUI.Color(.sRGB, red: 1.0000, green: 1.0000, blue: 1.0000, opacity: 1)
         static let accent = SwiftUI.Color(.sRGB, red: 0.2431, green: 0.3137, blue: 0.5059, opacity: 1)

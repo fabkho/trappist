@@ -44,8 +44,9 @@ export function createKit(tokens) {
 
   // ---- rooms: one set of plain hex colours per scheme
   /**
-   * Light: Blau, from tokens.json. Quiet text is `inkMuted`, not `inkFaint`: Blau's inkFaint is
-   * 3.8:1 on the card, under the 4.5:1 this file enforces (docs/parity.md, "Leftovers for polish").
+   * Light: Blau, from tokens.json. Quiet text is `inkMuted`, not `inkFaint`: the mail keeps
+   * its quiet text at the stronger step. Blau's inkFaint (the app's faintest ink, lightened to WCAG AA in
+   * fix(a11y)) is 5.6:1 on the card, but the mail's text stays on inkMuted (6.9:1), the step this file reads.
    */
   const lightRoom = () => {
     const page = blau('surface')
