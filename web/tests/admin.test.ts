@@ -117,6 +117,10 @@ describe('the Orga', () => {
     const today = new Date()
     const inAMonth = isoDay(new Date(today.getFullYear(), today.getMonth() + 1, today.getDate()))
     const location = `${TEST_WEEKEND_PREFIX} Harz`
+    // What the stack holds before this test makes a weekend of its own: a new weekend gets the highest
+    // number shown here + 1. It is read here rather than after the save because another test file can
+    // make a weekend in between and take the next number, on the stack this suite shares.
+    const beforeCreate = (await admin.weekends()).data!
     const saved = await admin.saveWeekend({ startsOn: inAMonth, endsOn: inAMonth, location, isActive: true })
     expect(saved.error).toBeNull()
     const id = saved.data!
@@ -146,11 +150,19 @@ describe('the Orga', () => {
     )
     // Volumes: a new weekend takes the next number, the Orga can change it, and a taken one is refused.
     const first = list.find((w) => w.id === id)!.volume
-    expect(first).toBeGreaterThan(Math.max(...list.filter((w) => w.id !== id).map((w) => w.volume ?? 0)))
-    const free = first + 1000
+    expect(first).toBeGreaterThan(Math.max(0, ...beforeCreate.map((w) => w.volume ?? 0)))
+    // Two numbers of this test's own: far above every weekend there is, so no other test file's weekend
+    // reaches them, and a random offset so that a second checkout running this file against the same
+    // stack picks its own. They go down, not up: a weekend without a number takes the highest + 1, so
+    // taking the higher of the two first keeps the lower one below the highest, where the trigger cannot
+    // hand it out. The other way round, the next weekend another file makes would take the number after
+    // the lower one, and the save below would be refused for a number that is already taken.
+    const top = Math.max(0, ...list.map((w) => w.volume ?? 0))
+    const volume = top + 1001 + 2 * Math.floor(Math.random() * 500)
+    const another = volume - 1
     const week = { id, startsOn: inAMonth, endsOn: inAMonth, location, isActive: false }
-    expect((await admin.saveWeekend({ ...week, volume: free })).error).toBeNull()
-    expect((await admin.weekends()).data!.find((w) => w.id === id)).toMatchObject({ volume: free, title: `Volume ${free}` })
+    expect((await admin.saveWeekend({ ...week, volume })).error).toBeNull()
+    expect((await admin.weekends()).data!.find((w) => w.id === id)).toMatchObject({ volume, title: `Volume ${volume}` })
     const other = list.find((w) => w.id !== id)!
     expect((await admin.saveWeekend({ ...week, volume: other.volume })).error).toBe(
       'Diese Volume-Nummer hat schon ein anderes Wochenende. Bitte wähle eine andere.',
@@ -163,14 +175,15 @@ describe('the Orga', () => {
       title: 'Weekend London',
     })
     // Both at once is the form's mistake, and the form never sends it.
-    expect((await admin.saveWeekend({ startsOn: inAMonth, endsOn: inAMonth, location, isActive: false, volume: free + 1, title: 'Beides' })).error).toBe(
+    expect((await admin.saveWeekend({ startsOn: inAMonth, endsOn: inAMonth, location, isActive: false, volume: another, title: 'Beides' })).error).toBe(
       'Ein Wochenende hat entweder eine Volume-Nummer oder einen eigenen Titel.',
     )
     // Back to a Volume: the number names it again, and the title goes.
-    await admin.saveWeekend({ id: titled.data!, startsOn: inAMonth, endsOn: inAMonth, location, isActive: false, volume: free + 1 })
+    const backAsVolume = await admin.saveWeekend({ id: titled.data!, startsOn: inAMonth, endsOn: inAMonth, location, isActive: false, volume: another })
+    expect(backAsVolume.error).toBeNull()
     expect((await admin.weekends()).data!.find((w) => w.id === titled.data)).toMatchObject({
-      volume: free + 1,
-      title: `Volume ${free + 1}`,
+      volume: another,
+      title: `Volume ${another}`,
     })
     await admin.saveWeekend({ id: titled.data!, startsOn: inAMonth, endsOn: inAMonth, location, isActive: false, title: 'Weekend London' })
 
