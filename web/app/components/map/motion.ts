@@ -1,4 +1,4 @@
-import { parseDuration, prefersReducedMotion } from '#ui/utils/motion'
+import { parseDuration, prefersReducedMotion } from '#layers/ui/app/utils/motion'
 import { springEasing } from './drop'
 
 /**

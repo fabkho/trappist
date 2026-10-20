@@ -59,7 +59,9 @@ behavior explicit and its layers clean.
   The base's code and tests are not edited here (`node_modules` is read-only): a change to it is a PR to
   fabkho/ui, tried in this app first with `UI_LAYER=/path/to/fabkho-ui pnpm dev` (a local checkout, no
   `pnpm link`; `pnpm test` follows it too), then released as a tag and bumped here (`package.json` pins
-  the tag, never a branch). `tests/ui-base.test.ts` runs the base's contract against this app's tokens.
+  the tag, never a branch). `tests/ui-base.test.ts` runs the base's contract against this app's tokens and
+  pins the overrides: the app replaces no base file (allow-list `[]`; Nuxt gives an app file priority over a base file of the same name, so a copy
+  of `UiCover`, a composable or a util with a base name fails it). The base reaches app code as `#layers/ui` (e.g. `#layers/ui/app/utils/motion`).
 - **Portable by default** (docs/ui-layer-plan.md §3, the base's README): a component that could ever be
   generic is built so that it moves to the base by copying the file. No app state in a presentational
   component (no `~/stores`, Pinia, Supabase or i18n calls: data and copy arrive through props and slots; the

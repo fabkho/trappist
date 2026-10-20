@@ -11,7 +11,7 @@
  * is a token (`durationToken`, `easingToken`); nothing here waits for an animation to finish to be right:
  * cancelled or not, the shelf is the shelf.
  */
-import { durationToken, easingToken, prefersReducedMotion } from '#ui/utils/motion'
+import { durationToken, easingToken, prefersReducedMotion } from '#layers/ui/app/utils/motion'
 
 /** Each place on the shelf carries its name in `data-shelf` (ProfileBody.vue). */
 const PLACE = '[data-shelf]'

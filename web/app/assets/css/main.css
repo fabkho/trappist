@@ -21,9 +21,9 @@
 /* The shared UI base (@fabkho/ui, its README): Libellus' utilities (glass, edge, eyebrow, figures,
    bar-top, float-bottom, skeleton, wave, arrive, …), base styles, keyframes and the global
    Reduce Motion rule, resolved against this app's tokens. ui.css carries the `@source` that makes
-   Tailwind read the base's components for the classes they use. `#ui`, not the package path, so a
+   Tailwind read the base's components for the classes they use. `#layers/ui`, not the package path, so a
    `UI_LAYER` checkout overrides this stylesheet too (as BetterReads does). */
-@import '#ui/assets/css/ui.css';
+@import '#layers/ui/app/assets/css/ui.css';
 
 /* The Orga's date inputs in UiField (Neuer Code, the weekend form): the platform's date input
    flattened into the field. WebKit centres the value and sizes the box itself, Chromium draws its

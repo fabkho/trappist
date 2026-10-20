@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { UiTab } from '#ui/components/ui/TabBar.vue'
+import type { UiTab } from '#layers/ui/app/components/ui/TabBar.vue'
 import { feed as feedCopy } from '~/copy/feed'
 import { inbox as inboxCopy } from '~/copy/inbox'
 import { orga as orgaCopy } from '~/copy/orga'

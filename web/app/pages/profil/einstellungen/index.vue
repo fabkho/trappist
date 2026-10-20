@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { IconName } from '#ui/components/ui/Icon.vue'
+import type { IconName } from '#layers/ui/app/components/ui/Icon.vue'
 import { settings } from '~/copy/settings'
 import { matching } from '~/copy/matching'
 import { update } from '~/copy/update'

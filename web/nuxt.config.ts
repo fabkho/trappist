@@ -51,7 +51,7 @@ export default defineNuxtConfig({
   ssr: false,
   devtools: { enabled: true },
 
-  // The shared UI base (ui.config.ts): the `Ui*` components, their composables and utils, `#ui`.
+  // The shared UI base (ui.config.ts): the `Ui*` components, their composables and utils, `#layers/ui`.
   extends: uiLayer(),
   modules: ['@pinia/nuxt', '@vite-pwa/nuxt'],
   css: ['~/assets/css/main.css'],

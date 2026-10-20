@@ -4,7 +4,7 @@ import { genreNames } from '~/copy/genres'
 import { member as copy } from '~/copy/member'
 import { useMemberStore } from '~/stores/member'
 import { CLOSE_SHARE, LARGE, closesOnRelease, mediumHeight, scrimAt } from './detents'
-import { settle } from '#ui/utils/sheetDrag'
+import { settle } from '#layers/ui/app/utils/sheetDrag'
 import type { Book } from '~/data/profile'
 
 // The profile sheet (#12, docs/DESIGN.md §5/§7; layout C): Libellus' sheet chrome

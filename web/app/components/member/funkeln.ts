@@ -13,7 +13,7 @@
  * mid-flight without a jump.
  */
 
-import { parseDuration } from '#ui/utils/motion'
+import { parseDuration } from '#layers/ui/app/utils/motion'
 
 /**
  * Funkeln's tokens (docs/MOTION.md, Exceptions, Funkeln): Libellus' `quick`,
