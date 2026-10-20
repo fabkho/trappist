@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@fabkho/ui':
-        specifier: github:fabkho/ui#f3c0c4e141549946f27734853857280920bb7087
-        version: https://codeload.github.com/fabkho/ui/tar.gz/f3c0c4e141549946f27734853857280920bb7087(6d958b6cc1017df20a9b5cae44fabe0d)
+        specifier: github:fabkho/ui#v0.6.1
+        version: https://codeload.github.com/fabkho/ui/tar.gz/3bceb9458e85492dd1da90c7440f7b5bc2de23e7(6d958b6cc1017df20a9b5cae44fabe0d)
       '@fontsource/geist':
         specifier: 5.3.0
         version: 5.3.0
@@ -813,9 +813,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fabkho/ui@https://codeload.github.com/fabkho/ui/tar.gz/f3c0c4e141549946f27734853857280920bb7087':
-    resolution: {gitHosted: true, integrity: sha512-vgdW0O/erc4oBhD3Nf5RC4JIbl9N0Eh1PvutrKmC08P3jCRiyL+D63vDGFPc79i2Dq+0x6o37kUj7t2peTnXRA==, tarball: https://codeload.github.com/fabkho/ui/tar.gz/f3c0c4e141549946f27734853857280920bb7087}
-    version: 0.6.0
+  '@fabkho/ui@https://codeload.github.com/fabkho/ui/tar.gz/3bceb9458e85492dd1da90c7440f7b5bc2de23e7':
+    resolution: {gitHosted: true, integrity: sha512-Lr7baRRfdKIPr/DTp5BGg0rQusuQcXFghJeTI1PhhR632ZmWsHv1UAqC5PwZwRoQKIBIKN2ciZyXmuVtrjuY5A==, tarball: https://codeload.github.com/fabkho/ui/tar.gz/3bceb9458e85492dd1da90c7440f7b5bc2de23e7}
+    version: 0.6.1
     peerDependencies:
       nuxt: ^4.5.2
       vue: ^3.5.43
@@ -5835,7 +5835,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@fabkho/ui@https://codeload.github.com/fabkho/ui/tar.gz/f3c0c4e141549946f27734853857280920bb7087(6d958b6cc1017df20a9b5cae44fabe0d)':
+  '@fabkho/ui@https://codeload.github.com/fabkho/ui/tar.gz/3bceb9458e85492dd1da90c7440f7b5bc2de23e7(6d958b6cc1017df20a9b5cae44fabe0d)':
     dependencies:
       nuxt: 4.5.2(@babel/plugin-syntax-jsx@7.29.7(@babel/core@7.29.7(supports-color@10.2.2)))(@babel/plugin-syntax-typescript@7.29.7(@babel/core@7.29.7(supports-color@10.2.2)))(@oxc-project/types@0.151.0)(@rollup/plugin-babel@6.1.0(@babel/core@7.29.7(supports-color@10.2.2))(rollup@4.63.5)(supports-color@10.2.2))(@types/node@26.6.3)(@vue/compiler-sfc@3.5.43)(db0@0.3.4)(esbuild@0.28.2)(ioredis@5.11.1(supports-color@10.2.2))(lightningcss@1.33.0)(magicast@0.5.5)(oxc-parser@0.140.0)(pinia@4.0.3(@vue/devtools-api@8.2.1)(typescript@6.0.3)(vue@3.5.43(typescript@6.0.3)))(rolldown@1.2.11)(rollup-plugin-visualizer@7.1.1(rolldown@1.2.11)(rollup@4.63.5))(rollup@4.63.5)(srvx@0.11.22)(supports-color@10.2.2)(terser@5.51.2)(typescript@6.0.3)(vite@8.3.1(@types/node@26.6.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.2))
       thumbhash: 0.1.1
