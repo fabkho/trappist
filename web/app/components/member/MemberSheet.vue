@@ -368,6 +368,14 @@ let lastMedium = 300
       >
         <DrawerTitle class="sr-only">{{ copy.sheetLabel(p?.name ?? null) }}</DrawerTitle>
         <DrawerDescription class="sr-only">{{ copy.grabber }}</DrawerDescription>
+        <!-- Closing and the second detent without a drag (WCAG 2.5.7), for a screen reader and a keyboard: out of
+             sight until one has the focus, then a pill at the top. The grabber below is the finger's way. -->
+        <div class="member-assist" data-vaul-no-drag>
+          <button type="button" data-testid="member.dismiss" @click="emit('update:open', false)">{{ copy.dismiss }}</button>
+          <button type="button" :aria-expanded="large" data-testid="member.expand" @click="level = large ? 'medium' : 'large'">
+            {{ large ? copy.collapse : copy.expand }}
+          </button>
+        </div>
 
         <!-- The part of the sheet that can come on screen: large's height. At medium the sheet is
              slid further down and the content below the head lies behind the footer. -->
@@ -490,6 +498,33 @@ let lastMedium = 300
 </template>
 
 <style>
+/* Out of sight; a pill at the top of the sheet while one of the two has the focus. */
+.member-assist button {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.member-assist button:focus-visible {
+  top: var(--spacing-sm);
+  left: var(--spacing-sm);
+  z-index: 20;
+  width: auto;
+  height: auto;
+  min-height: var(--size-touch);
+  padding: 0 var(--spacing-md);
+  overflow: visible;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-float);
+  clip-path: none;
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  outline: var(--stroke-focus) solid var(--color-accent);
+}
+
 /* The sheet is a full-height surface that Vaul slides down to the detent, and its
    whole surface is a drag handle: nothing in it is text to select. A drag across the
    head would select her name and the line under it, and the next drag on the grabber

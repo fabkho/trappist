@@ -59,7 +59,7 @@ const emit = defineEmits<{ open: [book: Item] }>()
           :glow="glow"
           decorative
         />
-        <span class="book-title line-clamp-2 text-caption text-ink">{{ book.title }}</span>
+        <span class="book-title line-clamp-2 text-caption text-ink wrap-anywhere">{{ book.title }}</span>
       </component>
       <slot />
     </div>
