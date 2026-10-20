@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * One-off backfill of the 256 px faces (docs/plans/storage-egress.md §5.2, the audit of 2026-10-14, row 5).
+ * One-off backfill of the 256 px faces (web/AGENTS.md, "Storage images", the audit of 2026-10-14, row 5).
  *
  * Since 1.25.0 the lists draw `{id}/avatar-256.jpg` instead of the 1024 px photo, but the face is made on the member's
  * own phone, the next time she opens the app — so 74 of 94 members had none, and every draw of her avatar cost a

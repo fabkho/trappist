@@ -14,7 +14,7 @@ import {
 } from '@/utils/storageCache'
 
 /**
- * The service worker's Storage rules (docs/plans/storage-egress.md): a private
+ * The service worker's Storage rules (web/AGENTS.md, "Storage images"): a private
  * picture is fetched once, however often its signed URL is minted anew. The
  * cache key is the whole trick, so it is what these tests hold on to; no stack,
  * no browser.

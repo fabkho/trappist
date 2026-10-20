@@ -15,7 +15,7 @@ import { avatarPublicUrl, newAvatarPath } from '@/data/profile'
 import { facePathOf, parseArgs } from '../scripts/backfill-avatar-faces.mjs'
 
 /**
- * The face of a member's photo (docs/plans/storage-egress.md): the 256 px
+ * The face of a member's photo (web/AGENTS.md, "Storage images"): the 256 px
  * rendition a 40 px circle is drawn from, next to the stored 1024 px picture the
  * viewer enlarges. The naming is what everything else rests on — the upload
  * writes it, every list draws it, and a photo without one falls back to the

@@ -9,7 +9,7 @@ import { decodeImage } from './photo'
  * The free plan has no image transformations, so the phone makes the face while
  * it uploads, and repairs photos stored before the face existed on the next
  * start (`healAvatarFace`, `data/profile.ts`). Measured: 350 kB → 25 kB
- * (docs/plans/storage-egress.md).
+ * (web/AGENTS.md, "Storage images").
  *
  * Framework-free: the naming and the checks run anywhere, the resize needs a
  * browser (canvas), like `photo.ts`.
@@ -70,7 +70,7 @@ export function avatarPathOfUrl(url: string | null | undefined): string | null {
  * The faces this session found missing (a 400/404 from Storage): the face URL is not asked a second
  * time, the stored photo is drawn straight away. Without it every mount of every avatar whose owner has
  * not opened the app since 1.25.0 cost a failed request (Storage answers 400, a DB lookup behind it) and
- * then the full photo — 1,141 of them in an evening (docs/plans/storage-egress.md, §10.2). A plain Set, not
+ * then the full photo — 1,141 of them in an evening (web/AGENTS.md, "Storage images", §10.2). A plain Set, not
  * reactive: an avatar already on screen keeps what it draws; the next one to mount skips the face.
  */
 const missingFaces = new Set<string>()

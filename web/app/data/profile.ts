@@ -61,7 +61,7 @@ export const newAvatarPath = (userId: string, at: number = Date.now()) => `${use
  * `updated_at`) changes with it — the URL is what versions the picture, and a
  * new one is a miss for every cache anyway. Before this it was an hour, so
  * every face on every screen was fetched again every hour of the day
- * (docs/plans/storage-egress.md).
+ * (web/AGENTS.md, "Storage images").
  */
 export const AVATAR_CACHE_CONTROL = '31536000'
 
@@ -1321,7 +1321,7 @@ export function createProfile(client: SupabaseClient) {
      * Gives a photo stored before faces existed its face, once, on her phone
      * (`healAvatarFace` above). Fire and forget: called when her own profile is
      * read, so a member who never touches her photo again still heals it the next
-     * time she opens the app (docs/plans/storage-egress.md).
+     * time she opens the app (web/AGENTS.md, "Storage images").
      */
     async ensureAvatarFace(photoUrl: string): Promise<void> {
       await healAvatarFace(photoUrl)

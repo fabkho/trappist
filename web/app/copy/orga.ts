@@ -99,7 +99,7 @@ export const orga = {
       alone: 'Ohne Verbindung',
       single: 'Nur eine',
     } satisfies Record<MemberFilter, string>,
-    /** The second row under the segments: who is connected with whom (variant a of docs/plans/orga-connections.md). */
+    /** The second row under the segments: who is connected with whom (variant a of docs/parity.md, "Mitglieder"). */
     connFilter: { label: 'Verbindungen', all: 'Alle' },
     /** The eyebrow over the title in the connection views. */
     connEyebrow: { alone: (n: number) => `${n} ohne Verbindung`, single: (n: number) => `${n} mit einer Verbindung` },

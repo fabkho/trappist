@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MEMBER_VIEW_PARAMS, membersPath, memberViewFromParam, type MemberView } from '@/stores/orga'
 import { orga } from '@/copy/orga'
 
-/** The Mitglieder list's connection views (docs/plans/orga-connections.md): addresses and German. */
+/** The Mitglieder list's connection views (docs/parity.md, "Mitglieder"): addresses and German. */
 describe('the connection views of Mitglieder', () => {
   it('reads and writes `ansicht` for „Ohne Verbindung“ and „Nur eine“', () => {
     expect(membersPath('alone')).toBe('/orga/mitglieder?ansicht=ohne-verbindung')

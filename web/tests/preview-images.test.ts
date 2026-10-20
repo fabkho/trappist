@@ -17,7 +17,7 @@ import { createScreenSearch } from '@/data/screenSearch'
 import { MAX_PREVIEW_BATCH, MAX_PREVIEW_BATCH_BYTES, previewAnswer, previewRequest, toBase64 } from '../../supabase/functions/books/covers'
 
 /**
- * The previews of the search lists without one Edge Function invocation each (docs/plans/edge-diet.md): the
+ * The previews of the search lists without one Edge Function invocation each (web/AGENTS.md, "Edge Function calls"): the
  * pure parts of the batch call (supabase/functions/books/covers.ts), the app's loader that collects the asks of
  * a moment into one call, and the on-device store. No stack: the function itself is not asked here.
  */

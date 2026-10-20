@@ -8,7 +8,7 @@ import { serviceRoleKey, sleep, sql, stack } from './support/stack'
 
 /**
  * The covers of a whole suggestion list in one call to the Edge Function `books` (`POST {covers: [...]}`,
- * docs/plans/edge-diet.md), and the cached preflight. The function runs for real, as a Deno process of its own
+ * web/AGENTS.md, "Edge Function calls"), and the cached preflight. The function runs for real, as a Deno process of its own
  * (port 3122; the stack's edge runtime is not needed) against a cover stub this file serves, so this runs without
  * `supabase functions serve`, unlike the rest of `books.test.ts`. Without `deno` the file is skipped.
  */

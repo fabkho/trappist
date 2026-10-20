@@ -2,7 +2,7 @@ import { imageType } from './chat'
 
 /**
  * The previews of the search lists (a book's cover, a series' poster) without one Edge Function invocation each
- * (docs/plans/edge-diet.md). Before: every row of a suggestion list asked `books?cover=` / `screens?poster=` on
+ * (web/AGENTS.md, "Edge Function calls"). Before: every row of a suggestion list asked `books?cover=` / `screens?poster=` on
  * its own, and every ask was an invocation on a cold isolate plus a `books_allowed` round trip (8.8 k of 14 k
  * invocations a day). Now:
  *

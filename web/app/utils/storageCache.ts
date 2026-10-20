@@ -2,7 +2,7 @@
  * What the service worker keeps of Supabase Storage (`nuxt.config.ts`,
  * `pwa.workbox.runtimeCaching`), and the one thing the app itself does with it.
  *
- * The egress lesson (docs/plans/storage-egress.md): a private object comes back
+ * The egress lesson (web/AGENTS.md, "Storage images"): a private object comes back
  * through a *new* signed URL on every call — `createSignedUrls` mints a fresh
  * `token` (and with it a fresh `Expires`), so the same picture has a different
  * address every fifteen minutes and neither the browser's HTTP cache nor a
@@ -115,7 +115,7 @@ export type CacheStorageLike = {
  * Empties the cache of the private objects. Called when she signs out: the
  * pictures of her conversations and of the Feed are nobody else's, and a second
  * member on the same phone must not be handed them out of the worker's cache
- * (docs/plans/storage-egress.md, "Privacy").
+ * (web/AGENTS.md, "Storage images").
  */
 export async function clearMediaCache(caches: CacheStorageLike | undefined): Promise<void> {
   if (!caches) return

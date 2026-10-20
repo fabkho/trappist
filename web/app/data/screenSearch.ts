@@ -77,7 +77,7 @@ async function singlePoster(client: SupabaseClient, path: string): Promise<Blob 
 
 /**
  * `store` keeps posters between sessions (previewImages.ts; shared with the covers, so keyed `tmdb:<path>`).
- * The posters of one moment go to the function as one call (`{posters: [...]}`, docs/plans/edge-diet.md).
+ * The posters of one moment go to the function as one call (`{posters: [...]}`, web/AGENTS.md, "Edge Function calls").
  */
 export function createScreenSearch(client: SupabaseClient, store?: PreviewStore): ScreenSearch {
   const answers = new Map<string, ScreenSuggestion[]>()
