@@ -752,5 +752,5 @@ ios/                  parked SwiftUI scaffold (XcodeGen), built out only if M7 s
 design/               tokens.json + Style Dictionary build (web CSS + Swift)
 supabase/             migrations, seed, config, pgTAP tests
 deploy/supabase/      the hosted project's Auth and database settings (`supabase config push`)
-docs/                 CI.md (what runs when), DESIGN.md, MOTION.md, parity.md (behavioral reference), Stitch export
+docs/                 CI.md (what runs when), DESIGN.md, MOTION.md, parity.md (behavioral reference)
 ```

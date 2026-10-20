@@ -916,12 +916,7 @@ Rationale and the full version of this: issue #1.
   `proto/design-playground` branch: `/prototype-c?v=v4`, code in `web/app/components/proto-c/`
   (its `README.md` records the decision). It is a prototype — not production code, never imported
   by the app, and `DESIGN.md` wins where the two disagree.
-- `docs/stitch/` — export of the Stitch project **Trappist Book Circle**
-  (`projects/3503603614747880569`): all ten screens as HTML + PNG, plus the design system verbatim
-  in `docs/stitch/DESIGN-SYSTEM.md`.
-
-The Stitch export was the **starting point** for layout and structure; none of its markup is
-authoritative, and its warm off-white surfaces and font pairing are superseded by the playground's
-decision. It is kept for the screen inventory, nothing else.
+- The Stitch export (screens, design system) was removed in the docs clean-up of 2026-10-21 (history in git). It
+  was the starting point for layout only; `docs/DESIGN.md` supersedes it (the playground's decision).
 
 Full spec with user stories and implementation decisions: issue #1 (`spec` label).
