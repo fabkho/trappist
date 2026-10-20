@@ -8,7 +8,7 @@ components, tokens, type and motion, in the app's own two colour themes. The des
 `fabkho/bookretreats-design`), and the app was ported to it screen by screen. This file is the rule
 for everything built after the port: what the design wants, the tokens it is made of, the
 components and when to use them. Motion has its own file, [MOTION.md](MOTION.md); what each screen
-does is [parity.md](parity.md). Where this file and `design/tokens.json` or the layer's README
+does is [parity.md](parity.md). Where this file and `design/tokens.json` or the base's README
 disagree, those win.
 
 The structure comes from Libellus (iOS-native chrome, hairlines, a floating glass tab bar, sheets);
@@ -41,18 +41,10 @@ the feeling from the bookretreats fair flyer: the sparkle ✦, the bow, the seri
 
 ### The layer and the tokens
 
-The shared components live in the UI base, `@fabkho/ui` (github.com/fabkho/ui; Libellus' design
-system as a Nuxt layer, shared with BetterReads, installed in `node_modules/@fabkho/ui` and extended
-in `nuxt.config.ts`): `Ui*` components, composables, utilities and the base CSS. **Its README is the
-contract** and the list of components. The base imports nothing from the app and reads design tokens
-only as CSS variables; every change against Libellus is listed there. To work on the base from this
-app, point `UI_LAYER=/path/to/fabkho-ui` at a local checkout (`pnpm dev`, `pnpm test`).
-
-**Portable by default** (`docs/ui-layer-plan.md` §3): a component here that could ever be generic is
-built so that it moves to the base by copying the file: no app state or copy inside a presentational
-component (props and slots instead), no app-coupled imports, role names rather than domain names,
-styling only through the token variables, one component per file with its own props and emits types.
-`web/AGENTS.md` carries the same rules for new and touched components.
+The shared components live in the UI base, `@fabkho/ui` (github.com/fabkho/ui): `Ui*` components,
+composables, utilities and the base CSS. Its docs are Storybook (https://fabkho.github.io/ui/) and its
+README (the contract: install, tokens, overrides, portable-by-default rules). `web/AGENTS.md` carries the
+rules for working on it from this app.
 
 One source for the values, `design/tokens.json`. `node design/build.mjs` writes
 `web/app/assets/css/tokens.generated.css` (the Tailwind v4 theme) and the iOS tokens; `--check`
@@ -185,7 +177,7 @@ shadows, no inner highlights beyond the token, no borders on buttons.
 - **Sheets**: `UiSheet` — grabber, a title row with a text Cancel at the left, the title in the
   middle and the sheet's one action at the right in `accentInk`; swipe down, scrim, Escape and the
   system Back close it; it rides on the keyboard, directly above it with its field and action in
-  view, and the page under it holds still (layer README, The keyboard). A field takes at least 16 px
+  view, and the page under it holds still (the base's Storybook, the keyboard in `UiSheet`). A field takes at least 16 px
   type where it can: smaller, iOS would zoom the page on focus (the layer stops that on iOS, but a
   native port has no such rule to lean on). A dialog is `UiConfirm`: the question in the
   serif, what is lost beneath it, the destructive action, Cancel. It rises over a scrim above
@@ -195,11 +187,11 @@ shadows, no inner highlights beyond the token, no borders on buttons.
   moves between them. It is built on vaul and sits just under the layer's sheets, so the ⋯ menu
   and the report rise over it.
 - **Icons**: `UiIcon`, one monochrome rounded-line set on the 24 grid (Libellus' and the ones
-  Bookretreats added, listed in the layer's README). No emoji in chrome, no second icon style.
+  Bookretreats added, listed in the base's Storybook). No emoji in chrome, no second icon style.
 
 ## 6. Components
 
-The kit is the layer's; read its README for props. How Bookretreats uses it:
+The kit is the base's; its props and states are in Storybook (https://fabkho.github.io/ui/). How Bookretreats uses it:
 
 - **Button** `UiButton`: `primary` (ink, one per screen), `secondary`, `quiet`, `plain`, `danger`;
   sizes `lg` 50, `md` 40, `sm` 32. Pressed: scale 0.97 over `instant`. Offline: "Offline",

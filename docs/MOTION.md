@@ -116,7 +116,7 @@ the map read its durations that way until step 3 (`web/tests/motion.test.ts`, `u
 - **Sheet on the keyboard.** A sheet, a dialog (`UiConfirm`) or the search palette whose field has
   the iOS keyboard rides up on it over `keyboard` with the `keyboard` curve, and its focused field
   scrolls into view (`useKeyboardViewport`). The page under it holds still: iOS's own pan to the
-  field is stopped (`pin`, layer README, The keyboard), so nothing jumps when the keyboard comes or
+  field is stopped (`pin`; the base's Storybook, `UiChatThread`), so nothing jumps when the keyboard comes or
   goes. On Android the page itself shrinks to the keyboard (`interactive-widget=resizes-content`)
   and nothing is animated by us. The chat screen's bottom stands on the keyboard and follows it at
   once (the thread keeps its newest message in view); it moves with the keyboard only, never with

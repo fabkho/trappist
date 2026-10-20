@@ -242,7 +242,7 @@ Einstellungen: a new group „Feed“ under Benachrichtigungen with the six swit
 
 ## UI
 
-- **Tab**: `ShellTabBar` gains `feed` (new `UiIcon` `feed`, additive, layer README), route `/feed`, locked until the
+- **Tab**: `ShellTabBar` gains `feed` (new `UiIcon` `feed`, additive, the base's Storybook), route `/feed`, locked until the
   profile is complete. Five tabs for admins (Karte · Friends · Feed · Profil · Orga): today's 72 pt tabs make a
   360 pt bar, too wide for 390 pt with the margins, so five tabs take ~62 pt each (`UiTabBar`, measure on a device); an accent dot on Feed only while an unseen pinned announcement exists
   (`localStorage` per device; owner: yes).
@@ -257,7 +257,7 @@ Einstellungen: a new group „Feed“ under Benachrichtigungen with the six swit
   exception in DESIGN.md §11 (like the ✦ burst: „the pinned announcement's light, one card, never elsewhere“), (2) a new
   themed token `opacityAnnounce` (≈ 0.9) and two themed pool colours (`announcePoolA/B`: Papier amber, Blau periwinkle;
   the mock uses the accent, which reads grey-blue in Blau — tune), (3) `UiAmbient` additive prop `strength` (the
-  opacity variable, default `--opacity-glow`) and `pool` colours — both listed in the layer README.
+  opacity variable, default `--opacity-glow`) and `pool` colours — both listed in the base's Storybook.
 - **Poll** (a2, c1): options as hairline rows (radio / square for multi), „Abstimmen“ (`UiButton sm primary`); after: a
   bar per option (`fillStrong`, hers `accentSoft` with a check), percent in mono, total „14 Stimmen · endet Fr, 18:00“.
   The creator taps the total → `UiSheet` „Wer hat was gewählt?“ with the lock note.

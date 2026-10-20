@@ -62,13 +62,8 @@ behavior explicit and its layers clean.
   the tag, never a branch). `tests/ui-base.test.ts` runs the base's contract against this app's tokens and
   pins the overrides: the app replaces no base file (allow-list `[]`; Nuxt gives an app file priority over a base file of the same name, so a copy
   of `UiCover`, a composable or a util with a base name fails it). The base reaches app code as `#layers/ui` (e.g. `#layers/ui/app/utils/motion`).
-- **Portable by default** (docs/ui-layer-plan.md §3, the base's README): a component that could ever be
-  generic is built so that it moves to the base by copying the file. No app state in a presentational
-  component (no `~/stores`, Pinia, Supabase or i18n calls: data and copy arrive through props and slots; the
-  page or a container does the fetching and the translating); no app-coupled imports (pure helpers are
-  fine); role names, not domain names (`SearchPalette`, not `BookSearchPalette`); styling only through the
-  token variables; one component, one file, with its own props and emits types. It applies to every new and
-  touched component.
+- **Portable by default** (the base's README, Rules, `node_modules/@fabkho/ui/README.md`): a component that could
+  ever be generic is built so that it moves to the base by copying the file. It applies to every new and touched component.
 - **Tokens only.** Colours, spacing, radii, shadows, type: Tailwind utilities from the generated
   theme (`bg-surface`, `px-md`, `rounded-pill`, `text-caption`, `shadow-float`). Never hex values,
   arbitrary pixels or raw `rgb()` in components. Tokens come from `design/tokens.json`
