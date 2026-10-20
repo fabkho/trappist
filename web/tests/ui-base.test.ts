@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { layerContract } from '@fabkho/ui/testing/contract.mjs'
+import { layerOverrides } from '@fabkho/ui/testing/overrides.mjs'
 
 /**
  * The shared UI base (@fabkho/ui, its README: "The contract") against this app's tokens: it imports nothing from
@@ -34,6 +35,13 @@ describe('the UI base', () => {
 
   it('writes no curve of its own: the tokens are the only place', () => {
     expect(found.rawCurves).toEqual([])
+  })
+
+  // Nuxt gives the app's own files priority over the base's: `app/components/ui/Cover.vue` here would silently replace `UiCover`.
+  // The names this app replaces on purpose are listed; any other override (a forgotten copy) fails. None today.
+  it('overrides nothing of the base on purpose', () => {
+    const overrides = layerOverrides({ app: fileURLToPath(new URL('../app', import.meta.url)), layer: process.env.UI_LAYER })
+    expect(overrides.map((o) => `${o.name} (${o.outer})`)).toEqual([])
   })
 
   it('leaves the glow to the theme: off in Papier and Blau', () => {

@@ -8,7 +8,7 @@ import { chat } from '@/copy/chat'
 /**
  * Voice messages without a stack (r6): the app's limits, the mic errors in German, and how a row reads as
  * the app's message and as an inbox line. Which type a phone records, when a device can play it, the
- * waveform and the clock are the base's (`#ui/utils/chat/voice`) and tested there. The upload, `send_voice` and the other member are tests/chat-voice.test.ts.
+ * waveform and the clock are the base's (`#layers/ui/app/utils/chat/voice`) and tested there. The upload, `send_voice` and the other member are tests/chat-voice.test.ts.
  */
 
 describe('what may be sent', () => {

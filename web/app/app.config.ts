@@ -5,6 +5,9 @@ import { chat } from './copy/chat'
 // placeholders (`{name}`), which the base fills in again (`fillWords`).
 export default defineAppConfig({
   ui: {
+    // The ambient grain as an inline SVG (no LCP candidate); on WebKit at 2×/3× it differs from the
+    // background-image tile by at most 6/255 on the 7 % grain, accepted by the owner (fabkho/ui#26).
+    ambient: { grain: 'inline' },
     text: {
       cancel: 'Abbrechen',
       offline: 'Offline',

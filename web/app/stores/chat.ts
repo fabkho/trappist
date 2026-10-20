@@ -13,7 +13,7 @@ import {
 import { PhotoError, preparePhoto } from '~/data/chatPhoto'
 import { VOICE_LIMITS, VOICE_MAX_MS } from '~/data/chatVoice'
 import { createKlipy, customerIdFor, type GifFeed, type GifItem } from '~/data/klipy'
-import { quoteName, quotePreview, type Quoted, type ReplyWords } from '#ui/utils/chat/reply'
+import { quoteName, quotePreview, type Quoted, type ReplyWords } from '#layers/ui/app/utils/chat/reply'
 import { checkVoice, mimeOfPath, voiceMime, type VoiceMime } from '@fabkho/ui/pure/voice'
 import { chat as chatCopy } from '~/copy/chat'
 import { createInbox } from '~/data/inbox'
@@ -31,7 +31,7 @@ import {
   type JobOutcome,
   type QueueSnapshot,
 } from '~/data/saveQueue'
-import { compareCreated } from '#ui/utils/chat/timeline'
+import { compareCreated } from '#layers/ui/app/utils/chat/timeline'
 import { usePushStore } from '~/stores/push'
 import { useRealtimeStore } from '~/stores/realtime'
 import { useSessionStore } from '~/stores/session'

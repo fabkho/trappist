@@ -1,5 +1,5 @@
 // The phone card's and sheet's number, spelled out. German phone numbers are this app's domain, so it
-// stays here when the chat's thread logic moved to the UI base (`#ui/utils/chat/timeline`).
+// stays here when the chat's thread logic moved to the UI base (`#layers/ui/app/utils/chat/timeline`).
 
 /**
  * A shared number as it is read out (the card): a German mobile number
