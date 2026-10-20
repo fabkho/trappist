@@ -47,7 +47,7 @@ export const useProfileStore = defineStore('profile', () => {
     }
     profile.value = result.data
     // A photo stored before the small face existed gets one now, on this phone
-    // (`avatarFace.ts`, docs/plans/storage-egress.md). Not awaited: nothing on
+    // (`avatarFace.ts`, web/AGENTS.md, "Storage images"). Not awaited: nothing on
     // screen waits for it, and it is only ever the second look that is cheap.
     if (result.data.avatarUrl) void profileApi.ensureAvatarFace(result.data.avatarUrl)
     status.value = 'ready'

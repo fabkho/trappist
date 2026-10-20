@@ -12,7 +12,7 @@
 //   POST {posters: [path], size?}
 //                            the posters of a whole suggestion list in one call (at most 8) → {posters: [base64 |
 //                            null, …]} in the order asked: one invocation instead of one per poster
-//                            (docs/plans/edge-diet.md). GET stays for older apps
+//                            (web/AGENTS.md, "Edge Function calls"). GET stays for older apps
 //   POST {store: "/x.jpg"}   the poster of a picked suggestion (w342), kept once in our bucket `covers` →
 //                            {poster: "screens/<hash>.jpg"} (null when it could not be kept); the app passes
 //                            the path on to set_screens()
@@ -82,7 +82,7 @@ function json(status: number, body: unknown): Response {
 
 // Per isolate, and production boots a fresh isolate for nearly every request (the Edge Logs show `Boot` +
 // `Shutdown (EarlyDrop)` per invocation): this memory almost never hits. What saves the `books_allowed` round
-// trips is asking fewer times, i.e. the batch call (docs/plans/edge-diet.md), not this map.
+// trips is asking fewer times, i.e. the batch call (web/AGENTS.md, "Edge Function calls"), not this map.
 const allowedUntil = new Map<string, number>()
 
 /** Signed in, a profile, not banned; remembered for a minute per token (posters come several at a time). */
@@ -177,7 +177,7 @@ async function poster(path: string, size: string): Promise<Response> {
 
 /**
  * The posters of a whole suggestion list in one call (`{posters: [path, …], size?}`, at most 8): the answer is
- * `{posters: [base64 | null, …]}` in the order asked. One invocation instead of one per poster (docs/plans/edge-diet.md).
+ * `{posters: [base64 | null, …]}` in the order asked. One invocation instead of one per poster (web/AGENTS.md, "Edge Function calls").
  */
 async function posterBatch(paths: unknown, size: unknown): Promise<Response> {
   const wanted = typeof size === 'string' && isSize(size) ? size : 'w154'

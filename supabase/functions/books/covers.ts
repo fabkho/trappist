@@ -38,7 +38,7 @@ export function toBase64(bytes: Uint8Array): string {
 /**
  * The previews of a batch call as the answer carries them: one entry per asked-for item, in order, `null` for
  * one that could not be had or would push the answer over MAX_PREVIEW_BATCH_BYTES. One call replaces one
- * Edge Function invocation per cover (docs/plans/edge-diet.md).
+ * Edge Function invocation per cover (web/AGENTS.md, "Edge Function calls").
  */
 export function previewAnswer(images: readonly (Uint8Array | null)[]): (string | null)[] {
   let total = 0

@@ -1896,7 +1896,7 @@ profile — her face (`xl`; greyed when banned), her name in the serif (an addre
   when not this one; a weekend with a title of its own reads as its title: "Weekend London gemeinsam"; without a shared
   weekend both sides: "Volume 1 × Weekend London") → her page. None: "Noch keine
   Verbindung." (muted). Caption "Nur für die Orga sichtbar. Nachrichten siehst du nie." Never a request, never a
-  message (docs/plans/orga-connections.md). On a member's sheet, under „Verbinden“, one line: "Die Orga sieht
+  message. On a member's sheet, under „Verbinden“, one line: "Die Orga sieht
   Verbindungen, nie Nachrichten." (`member.orgaNote`).
 - "Wochenenden" (count): her weekends, newest first, a row group, each a row (calendar mark, how it reads — "Volume 3", or
   "Weekend London" for a weekend with a title of its own —, "1.–3. Mai 2026" in

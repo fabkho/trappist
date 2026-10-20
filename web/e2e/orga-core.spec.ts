@@ -100,7 +100,7 @@ test('a ban: locked, blocked and refused in German, lifted; a report that never 
 
   await signInWithSession(page, nina)
 
-  // Who is connected with whom (variant a of docs/plans/orga-connections.md): she is alone first,
+  // Who is connected with whom (variant a of docs/parity.md, "Mitglieder"): she is alone first,
   // then connected with Mona; the list's counter, both filters and „Verbunden mit“ say so.
   await page.goto('/orga/mitglieder?ansicht=ohne-verbindung')
   await page.getByTestId('orgaMembers.search').fill(target.name)

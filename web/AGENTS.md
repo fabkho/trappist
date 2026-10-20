@@ -32,15 +32,22 @@ behavior explicit and its layers clean.
   still fresh (`app/utils/readGate.ts`), and expensive reads (anything that compares her with every member) get a
   freshness window. `web/scripts/rpc-load.spec.ts` counts the requests per member per screen; run it before and after
   a change to the stores or the shell.
-- **Storage images are cached by the service worker** (`app/utils/storageCache.ts`, wired in `nuxt.config.ts`;
-  why and what it saves: `docs/plans/storage-egress.md`). A new bucket or a new kind of picture path belongs in
+- **Storage images are cached by the service worker** (`app/utils/storageCache.ts`, wired in `nuxt.config.ts`).
+  Why: on 2026-10-14 the free plan's 5 GB showed 7.0 GB of cached egress for 20–40 members, because a private picture
+  was downloaded again on every look (the signed URL changes on each call). Avatars: the face is a 256 px copy
+  (`avatar-<ms>-256.jpg`, cut on the owner's phone; `web/scripts/backfill-avatar-faces.mjs` is the owner's one-off for the old photos),
+  a missing face is remembered per session (`avatarFace.ts`), and the photo's name is its version, so the cache never
+  serves a stale one. A new bucket or a new kind of picture path belongs in
   its rules, and a private one needs the signature stripped from the cache key — a signed URL is minted anew on
   every call, so without that rule every look downloads the picture again. Two things to know when you touch it:
   a Workbox pattern for a cross-origin request must match the URL from its first character, and a plugin
   function is copied into the worker by its source (no TypeScript, nothing from outside itself).
 
-- **Edge Function calls are invocations on a Free quota** (500 k a month; docs/plans/edge-diet.md): the isolate is
-  new for nearly every request, so a cache inside a function never hits. Collect the asks of one moment into one
+- **Edge Function calls are invocations on a Free quota** (500 k a month). The audit of 2026-10-14 counted ~14 k
+  invocations a day, mostly one per cover or poster of a list; the batch calls (`{covers: [...]}`, `{posters: [...]}`
+  in `books` and `screens`) take a list in one call, which the audit put at about −54 % (not yet measured on production).
+  Deploy the functions before the web release: a new app asks the batch call, an old function answers it as a search and
+  the app falls back to the GETs, so nothing breaks but nothing is saved either. The isolate is new for nearly every request, so a cache inside a function never hits. Collect the asks of one moment into one
   call (`app/data/previewImages.ts` does it for the search lists' covers and posters), keep results on the
   device, never call a function on a mount, and give a function's CORS answer `Access-Control-Max-Age`.
 

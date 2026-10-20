@@ -162,7 +162,7 @@ async function singleCover(client: SupabaseClient, url: string): Promise<Blob | 
 
 /**
  * `store` keeps covers between sessions (previewImages.ts); without one they are kept for this session only.
- * The covers of one moment go to the function as one call (`{covers: [...]}`, docs/plans/edge-diet.md).
+ * The covers of one moment go to the function as one call (`{covers: [...]}`, web/AGENTS.md, "Edge Function calls").
  */
 export function createBookSearch(client: SupabaseClient, store?: PreviewStore): BookSearch {
   const answers = new Map<string, BookSuggestion[]>()

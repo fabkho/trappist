@@ -27,7 +27,7 @@ export async function stubScreens(page: Page): Promise<{ queries: string[]; post
       return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: poster })
     }
     const body = request.postDataJSON() ?? {}
-    // The posters of a whole list in one call (docs/plans/edge-diet.md): one base64 picture per path asked, in order.
+    // The posters of a whole list in one call (web/AGENTS.md, "Edge Function calls"): one base64 picture per path asked, in order.
     if (Array.isArray(body.posters)) {
       asked.posters.push(...body.posters.map(String))
       const image = Buffer.from(poster).toString('base64')

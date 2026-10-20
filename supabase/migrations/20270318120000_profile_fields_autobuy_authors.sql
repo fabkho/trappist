@@ -1,4 +1,4 @@
--- Auto-Buy-Autor:innen (test round 8, docs/plans/profile-fields-r8.md): the authors whose every book she buys
+-- Auto-Buy-Autor:innen (test round 8): the authors whose every book she buys
 -- unseen, optional, up to ten, in her order. A shared one is a reason in matching, like a shared book.
 --
 --   public.autobuy_authors   one row per author: name as shown, ol_key (Open Library's key, "OL7825177A", null for
@@ -765,7 +765,7 @@ begin
   end if;
 
   -- Auto-Buy-Autor:innen: shared authors, rarity-weighted, scaled like the long book lists
-  -- (docs/plans/profile-fields-r8.md, "Matching"). Counts only when both have a list.
+  -- (an empty list is unknown in matching, never different). Counts only when both have a list.
   if jsonb_array_length(coalesce(me.autobuy, '[]')) > 0 and jsonb_array_length(coalesce(o.autobuy, '[]')) > 0 then
     v_ab_f := sqrt(3.0 / greatest(3, least(jsonb_array_length(me.autobuy), jsonb_array_length(o.autobuy))));
     for r in

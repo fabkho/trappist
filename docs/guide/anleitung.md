@@ -108,7 +108,7 @@ Dein Wochenende brauchst du nicht auszuwählen: es kam mit deinem Einladungscode
 du warst, trägt die Orga es nach; den Code eines weiteren Wochenendes kannst du später in deinem
 Profil unter **„Bearbeiten“** einlösen.
 
-![Schritt 3: die Genres](img/06-genres.png)
+![Schritt 3: die Genres](img/07-genres.png)
 
 **Schritt 4 — Deine Lieblingsbücher.** Die Bücher, die du allen in die Hand drücken würdest.
 Drei brauchst du, bis zu zehn passen hinein. Die Autorin ist freiwillig.

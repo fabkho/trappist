@@ -1,4 +1,4 @@
--- Three new optional profile fields (test round 8, docs/plans/profile-fields-r8.md): Lese-Format, Haustiere, SuB-Höhe.
+-- Three new optional profile fields (test round 8): Lese-Format, Haustiere, SuB-Höhe.
 --
 --   profiles.reading_formats  Lese-Format: print | ebook | audio (up to three)
 --   profiles.pets             Haustiere: dog | cat | rabbit | bird | fish | horse | reptile | none (`none` only alone)

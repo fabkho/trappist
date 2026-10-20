@@ -243,7 +243,7 @@ export default defineNuxtConfig({
       // stays; its precache is untouched.
       importScripts: ['/push-sw.js'],
       // What of Supabase Storage is kept, and how (app/utils/storageCache.ts,
-      // docs/plans/storage-egress.md): the bytes of a photo were downloaded again on
+      // web/AGENTS.md, "Storage images"): the bytes of a photo were downloaded again on
       // every look, because a signed URL is minted anew each time and a new address
       // is a miss for every cache. The private rule keys on the object's path.
       runtimeCaching: storageRuntimeCaching,

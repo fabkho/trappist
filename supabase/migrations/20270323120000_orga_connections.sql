@@ -1,4 +1,4 @@
--- The Orga sees who is connected with whom (r10-orga-connections, variant a; docs/plans/orga-connections.md).
+-- The Orga sees who is connected with whom (r10-orga-connections, variant a; docs/parity.md, "Mitglieder").
 --
 --  1. admin_connection_pairs(): every accepted connection, once per side (member_id, other_id, since), neither
 --     account banned. Pending, declined and withdrawn rows never show (a decline is never revealed, not even
