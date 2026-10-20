@@ -62,7 +62,7 @@ notes=$(mktemp)
 {
   echo "Bumps \`@fabkho/ui\` from \`$current\` to \`$latest\`, the newest release of [$UI_REPO](https://github.com/$UI_REPO/releases/tag/$latest)."
   echo
-  echo "Opened by \`.github/workflows/ui-bump.yml\` (weekly). The job dispatched \`ci.yml\` on this branch itself, because pull requests made with \`GITHUB_TOKEN\` start no workflow; the check run is the CI for this bump."
+  echo "Opened by \`.github/workflows/ui-bump.yml\` (weekly). The job dispatched the checks of \`ci.yml\` on this branch itself (\`flows=false\`: no Playwright flows), because pull requests made with \`GITHUB_TOKEN\` start no workflow; that run is the CI for this bump."
   echo
   echo "### Release notes from $UI_REPO"
   echo
@@ -83,5 +83,5 @@ git push -q -u origin "$branch"
 url=$(gh pr create --base main --head "$branch" \
   --title "chore(web): bump @fabkho/ui to $latest" --body-file "$notes")
 say "opened $url"
-gh workflow run ci.yml --ref "$branch"
-say "dispatched CI on $branch"
+gh workflow run ci.yml --ref "$branch" -f flows=false
+say "dispatched the checks of ci.yml on $branch (no Playwright flows)"

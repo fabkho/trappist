@@ -280,7 +280,7 @@ newer, `.github/scripts/ui-bump.sh` runs `pnpm add -E "@fabkho/ui@github:fabkho/
 write) opens the pull request, and `fabkho/ui` is public.
 
 A pull request opened with `GITHUB_TOKEN` starts no workflow, so the job dispatches `ci.yml` on its branch itself
-(`gh workflow run ci.yml --ref <branch>`: the one event a `GITHUB_TOKEN` may start). That is one `check` run, 3 billed
+(`gh workflow run ci.yml --ref <branch> -f flows=false`: the one event a `GITHUB_TOKEN` may start). That is one `check` run, 3 billed
 minutes, per bump, which is the CI the bump gets; a bump the owner does not want is closed and its run cancelled.
 If the dispatch ever fails, dispatch it by hand (`gh workflow run CI --ref chore/ui-bump-<tag>`). The job itself is
 one billed minute a week, nothing in weeks without a release.
