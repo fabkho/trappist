@@ -407,6 +407,7 @@ common yet (`[]`): "Noch nicht viel. Vielleicht findet ihr es im Gespräch herau
 the host, herself) or not readable (offline): no card, the sheet as before.
 Actions → result:
 - tap the dimmed map / Esc / back button → closes, `?mitglied` removed (replace, no history entry of its own)
+- without a drag (WCAG 2.5.7), for a screen reader and a keyboard: two buttons first in the dialog, out of sight until focused (then a pill at the top): „Schließen“ (`member.dismiss`) and „Ganzes Profil anzeigen“ / „Profil kleiner anzeigen“ (`member.expand`, `aria-expanded`: the grabber's tap, medium ↔ large). The dialog's description no longer says to drag
 - drag down, from the grabber, the head or (at `large`) content scrolled to its top: the sheet
   follows the finger. Released more than 35 % of `medium`'s height below `medium` → closes, however slowly it was
   dragged, from either detent, leaving from where it was let go; released less far → springs back (to `medium`

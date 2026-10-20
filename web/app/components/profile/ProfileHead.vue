@@ -91,7 +91,7 @@ const parts = computed(() =>
         <span v-else>{{ part.text }}</span>
       </template>
     </p>
-    <p v-if="emojis.length" class="head-emojis mt-sm" :aria-label="emojis.join(' ')" data-testid="profile.emojis">
+    <p v-if="emojis.length" class="head-emojis mt-sm" role="img" :aria-label="emojis.join(' ')" data-testid="profile.emojis">
       <span v-for="emoji in emojis" :key="emoji" aria-hidden="true" data-testid="profile.emoji">{{ emoji }}</span>
     </p>
     <p v-if="about" class="head-quote mt-sm px-md text-callout text-ink" data-testid="profile.about">{{ about }}</p>

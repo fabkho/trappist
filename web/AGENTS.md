@@ -47,6 +47,7 @@ behavior explicit and its layers clean.
 ## UI
 - Mobile only: floating tab bar, bottom sheets, 44px touch targets, `env(safe-area-inset-*)`.
   No desktop layouts.
+- **Mobile first: VoiceOver, touch and gestures before desktop/keyboard** (every swipe, drag and long press has a single-tap alternative; text at 200 % reflows).
 - **Use the base.** Shared UI is `@fabkho/ui` (Libellus' design system as a Nuxt layer, shared with
   BetterReads; a tagged git dependency in `node_modules/@fabkho/ui`, extended in `nuxt.config.ts` through
   `ui.config.ts`): the `Ui*` components, composables and utilities: `UiButton`, `UiRow`/`UiRowGroup`,

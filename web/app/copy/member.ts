@@ -6,7 +6,12 @@
 export const member = {
   /** The sheet as a dialog, for a screen reader. */
   sheetLabel: (name: string | null) => (name ? `Profil von ${name}` : 'Profil'),
-  grabber: 'Ziehen, um das Profil zu schließen',
+  /** What the dialog says of itself: the way out is a button (the drag is only the faster way). */
+  grabber: 'Mit „Schließen“ geht es zurück zur Karte.',
+  /** The sheet's buttons for a screen reader and a keyboard: out of sight until they have the focus (no drag needed). */
+  dismiss: 'Schließen',
+  expand: 'Ganzes Profil anzeigen',
+  collapse: 'Profil kleiner anzeigen',
   loading: 'Profil wird geladen',
   /** The small label next to the host's name (SPEC.md §3), wherever members see her. */
   host: 'Gastgeberin',

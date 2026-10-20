@@ -191,8 +191,19 @@ test('Karte: faces, one weekend kept across tabs, a request from a sheet, a shee
   await expect(actions).toHaveAttribute('data-state', 'requested')
   await expect(page.getByTestId('member.requestedButton')).toHaveText('Angefragt')
 
+  // Without a drag (WCAG 2.5.7): a screen reader and a keyboard grow the sheet and close it with a button each.
+  const opened = page.getByTestId('member.sheet')
+  await expect(opened).toHaveAttribute('data-detent', 'medium')
+  await page.getByTestId('member.expand').focus()
+  await page.keyboard.press('Enter')
+  await expect(opened).toHaveAttribute('data-detent', 'large')
+  await expect(page.getByTestId('member.expand')).toHaveAttribute('aria-expanded', 'true')
+  await page.getByTestId('member.expand').press('Enter')
+  await expect(opened).toHaveAttribute('data-detent', 'medium')
+
   // Still requested after the sheet is closed and the face tapped again: it reached the database.
-  await page.keyboard.press('Escape')
+  await page.getByTestId('member.dismiss').focus()
+  await page.keyboard.press('Enter')
   await expect(page.getByTestId('member.sheet')).toHaveCount(0)
   await expect(page).toHaveURL(/\/karte$/)
   await marker(page, LENA.label).click()

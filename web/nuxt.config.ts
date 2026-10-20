@@ -217,7 +217,7 @@ export default defineNuxtConfig({
       start_url: '/',
       scope: '/',
       display: 'standalone',
-      orientation: 'portrait',
+      // No `orientation`: the installed app turns with the phone (WCAG 1.3.4).
       // The splash and the title bar of the installed app: the default theme's (Blau) surface.
       background_color: surface.blau,
       theme_color: surface.blau,

@@ -328,6 +328,7 @@ face or under the chips: they are left out there.
 - Every face marker has an accessibility label "Name, Stadt" (both of a member's faces name the city of their own pin).
 - The map has a list alternative: Friends → "Alle Mitglieder".
 - Reduce Motion: every transition finishes at once; state still changes.
+- Mobile first: VoiceOver, touch and gestures before desktop/keyboard. Every swipe, drag and long press has a single-tap alternative a screen reader reaches (the member sheet's „Schließen“ and „Ganzes Profil anzeigen“, the chat's „Reagieren“ with „Antworten“); text at 200 % reflows without cutting anything; the installed app is not locked to one orientation.
 
 ## 11. Don'ts
 

@@ -350,7 +350,8 @@ onBeforeUnmount(() => motion.clear())
       </div>
     </Transition>
 
-    <div class="grid">
+    <!-- One column as wide as the area, not as wide as its widest layer: at large text a sentence wraps, the pill never runs out of the screen. -->
+    <div class="grid grid-cols-[minmax(0,1fr)]">
       <!-- Not read yet: a quiet pill of the same height. -->
       <div class="member-layer" :data-active="layer === 'loading' || undefined" :inert="layer !== 'loading'" aria-hidden="true">
         <UiSkeleton class="h-(--size-button) rounded-pill" data-testid="member.connectLoading" />

@@ -31,6 +31,8 @@ export const chat = {
   read: 'Gelesen',
   /** Under a message on its way. */
   sending: 'Wird gesendet …',
+  /** Said aloud when a message arrives while the chat is open (the live region, with its words after a colon). */
+  incoming: (name: string) => `Neue Nachricht von ${name}`,
   /** Under a message that did not go out; the bubble is the button. */
   failed: 'Nicht gesendet. Tippen, um es noch einmal zu versuchen.',
   /** After the database's own sentence for a refused message. */
@@ -161,7 +163,7 @@ export const chat = {
     bar: 'Reaktion wählen',
     open: 'Reagieren',
     names: { '❤️': 'Herz', '😂': 'Lachen', '😮': 'Staunen', '😢': 'Traurig', '🔥': 'Feuer', '📚': 'Bücher' },
-    pick: (name: string) => `Mit ${name} reagieren`,
+    pick: (name: string) => `Reagieren: ${name}`,
     takeBack: (name: string) => `${name} zurücknehmen`,
     byYou: (name: string) => `${name} von dir`,
     byHer: (name: string) => `${name} von ihr`,

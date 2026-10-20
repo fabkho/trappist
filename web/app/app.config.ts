@@ -25,6 +25,7 @@ export default defineAppConfig({
         olderRetry: chat.olderRetry,
         read: chat.read,
         sending: chat.sending,
+        incoming: chat.incoming('{name}'),
         failed: chat.failed,
         retryHint: chat.retryHint,
         composer: {
