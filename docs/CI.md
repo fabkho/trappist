@@ -25,6 +25,7 @@ its place (`docs/plans/ci-cost.md` has the inventory and the audit of the minute
 | Retry (`gh workflow run release.yml -f tag=…`, `migrations` on) | `release.yml` → `flows`, then `deploy` | 10 |
 | Rollback (the same with `migrations` off) | `release.yml` → `deploy` only: a tag that already shipped pays nothing for the flows | 1 |
 | Every 3 days | `keepalive.yml` → `ping` | 1 |
+| Every Monday, only when `fabkho/ui` has a newer release than the pin | `ui-bump.yml` → bump, then `ci.yml` → `check` (dispatched on the bump branch) | 1 + 3 (0 when nothing is newer) |
 | By hand: `gh workflow run CI --ref <branch>` / `gh workflow run tokens.yml --ref <branch>` | `check` / `tokens` | 3 / 1 |
 
 A pull request touching both kinds of paths runs both workflows. A new push, a force-pushed rebase or a re-run
@@ -267,6 +268,28 @@ output (`stdout: 'pipe'` in `e2e/support/server.ts`) after the first flow has st
 `.github/workflows/keepalive.yml` reads one row from the hosted database every 3 days (`17 6 */3 * *`, 06:17 UTC),
 because the free Supabase plan pauses a project after 7 days without activity. It is one billed minute a run,
 about 10 a month (it was daily, about 30). Days 31 and 1 can make two runs a day apart; the gap never exceeds 3 days.
+
+## The UI base bump
+
+`.github/workflows/ui-bump.yml` runs on Mondays (05:23 UTC) and by hand. It reads the tag `web/package.json` pins for
+`@fabkho/ui` (`github:fabkho/ui#vX.Y.Z`) and the newest non-draft, non-pre-release of `fabkho/ui`. If the release is
+newer, `.github/scripts/ui-bump.sh` runs `pnpm add -E "@fabkho/ui@github:fabkho/ui#<tag>"`, checks that only
+`web/package.json` and `web/pnpm-lock.yaml` changed, and opens `chore(web): bump @fabkho/ui to <tag>` on
+`chore/ui-bump-<tag>` with the release notes in the body. Nothing newer, or a branch that already has a pull request
+(open or closed): the job ends without a change. It needs no secret: `GITHUB_TOKEN` (contents, pull-requests, actions
+write) opens the pull request, and `fabkho/ui` is public.
+
+A pull request opened with `GITHUB_TOKEN` starts no workflow, so the job dispatches `ci.yml` on its branch itself
+(`gh workflow run ci.yml --ref <branch>`: the one event a `GITHUB_TOKEN` may start). That is one `check` run, 3 billed
+minutes, per bump, which is the CI the bump gets; a bump the owner does not want is closed and its run cancelled.
+If the dispatch ever fails, dispatch it by hand (`gh workflow run CI --ref chore/ui-bump-<tag>`). The job itself is
+one billed minute a week, nothing in weeks without a release.
+
+The owner reviews and merges (never automatic). The app keeps the tag it runs until that merge: a bump is a
+checklist, the base's `CHANGELOG.md` and the pull request's release notes. Why not the alternatives: Dependabot's npm
+updater documents no support for `github:` git dependencies (its issues on git and pnpm dependencies report failures),
+and Renovate follows such tags (`github-tags` datasource) but needs its GitHub App installed on each repository, a
+grant the owner has not given; the scheduled job is the simplest of the three that needs no secret and no install.
 
 ## Measured minutes
 
