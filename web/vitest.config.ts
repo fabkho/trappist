@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vitest/config'
 
 const resolve = (path: string) => fileURLToPath(new URL(path, import.meta.url))
@@ -41,6 +42,20 @@ export default defineConfig({
           include: unitFiles,
           environment: 'node',
           // `pnpm test` runs this project first, then `stack` (they differ in workers).
+          sequence: { groupOrder: 0 },
+        },
+      },
+      {
+        // Components that are props only (`components/book`, `components/chat/ChatBookCard.vue`): the real SFCs mounted with
+        // Vue Test Utils in happy-dom. The base's `Ui*` parts and Nuxt's auto-imports are stood in for by
+        // `tests/components/setup.ts`; no stack, no Nuxt. Runs with `unit` (`pnpm test:unit`).
+        ...shared,
+        plugins: [vue()],
+        test: {
+          name: 'components',
+          include: ['tests/components/**/*.test.ts'],
+          environment: 'happy-dom',
+          setupFiles: ['./tests/components/setup.ts'],
           sequence: { groupOrder: 0 },
         },
       },

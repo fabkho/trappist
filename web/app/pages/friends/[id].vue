@@ -11,7 +11,8 @@ import type { PreparedVoice } from '~/data/chatVoice'
 import { GIF_FEEDS, TOPIC_QUERIES, type GifFeed, type GifItem } from '~/data/klipy'
 import { coverFrom, reasonBook, type Reason } from '~/data/matching'
 import type { MemberProfile } from '~/data/members'
-import { useChatStore, type ChatItem } from '~/stores/chat'
+import { bookOfMoment } from '~/data/bookMoment'
+import { useChatStore, type ChatItem, type ItemBook } from '~/stores/chat'
 import { useProfileStore } from '~/stores/profile'
 import { useSafetyStore } from '~/stores/safety'
 
@@ -224,6 +225,16 @@ function send() {
 }
 
 const phoneOpen = ref(false)
+/** „Lesestand teilen“ (G7), and the book a tap on a card opened (the profile's book sheet). */
+const bookSheetOpen = ref(false)
+const bookShown = ref<ItemBook | null>(null)
+const bookOpen = computed({
+  get: () => bookShown.value !== null,
+  set: (open: boolean) => !open && (bookShown.value = null),
+})
+// The sheet keeps its book through the exit motion.
+const bookKept = ref<ItemBook | null>(null)
+watch(bookShown, (next) => next && (bookKept.value = next))
 // Her stored number is asked for while the chat opens, so "Nummer teilen" opens
 // straight on its step and its field can take the keyboard in the same tap.
 watch(
@@ -443,7 +454,7 @@ const profileLabel = computed(() =>
           :emojis="REACTIONS"
           :reacting="reacting"
           :placement="placement"
-          :wide="item.kind === 'phone_share'"
+          :wide="item.kind === 'phone_share' || (item.kind === 'book' && !!item.book)"
           :data-departed="isFromDeletedMember(item) || undefined"
           @retry="store.retry"
           @open="viewingKey = $event.key"
@@ -463,6 +474,11 @@ const profileLabel = computed(() =>
             <ChatPhoneCard :number="item.body" :mine="item.mine">
               <UiQuote v-if="quote" class="mb-sm" :quote="quote" @tap="tapQuote" />
             </ChatPhoneCard>
+          </template>
+          <template v-else-if="item.kind === 'book' && item.book" #body="{ quote, tapQuote }">
+            <ChatBookCard :book="item.book" :words="item.body" @open="bookShown = item.book">
+              <UiQuote v-if="quote" class="mb-sm" :quote="quote" @tap="tapQuote" />
+            </ChatBookCard>
           </template>
         </UiBubble>
       </template>
@@ -524,6 +540,9 @@ const profileLabel = computed(() =>
           @cancel-quote="store.cancelReply()"
         >
           <template #actions>
+            <UiComposerChip :label="chat.composer.shareBookLabel" icon="book" data-testid="chat.shareBook" @click="bookSheetOpen = true">
+              {{ chat.composer.shareBook }}
+            </UiComposerChip>
             <UiComposerChip :label="chat.composer.sharePhone" data-testid="chat.sharePhone" @click="phoneOpen = true">
               <template #icon>
                 <!-- A handset, on the same grid. -->
@@ -538,6 +557,8 @@ const profileLabel = computed(() =>
       </template>
 
       <ChatPhoneSheet v-model:open="phoneOpen" />
+      <ChatBookSheet v-model:open="bookSheetOpen" />
+      <ProfileBookSheet v-if="bookKept" v-model:open="bookOpen" :book="bookOfMoment(bookKept)" />
       <UiGifPicker v-model:open="gifOpen" :search="searchGifs" :feeds="gifFeeds" :placeholder="chat.gifPicker.placeholder" @pick="sendGif">
         <template #attribution><p class="text-caption text-ink-muted" data-testid="chat.klipyMark">{{ chat.gifPicker.powered }}</p></template>
       </UiGifPicker>

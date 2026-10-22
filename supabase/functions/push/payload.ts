@@ -23,8 +23,11 @@ export type PushKind =
   | 'orga_mail_fallback'
   | 'orga_mail_failed'
 
-/** A message with a picture or a recording: the push names it instead of "hat dir geschrieben". */
-export type PushMedia = 'image' | 'gif' | 'voice'
+/**
+ * A message with a picture, a recording or a book card: the push names it instead of "hat dir geschrieben"
+ * (`push_events.media`; the card's kind is `book_<status>`, G7).
+ */
+export type PushMedia = 'image' | 'gif' | 'voice' | 'book_reading' | 'book_finished' | 'book_quote'
 
 /** One event as `push_delivery()` hands it to the function. */
 export type Delivery = {
@@ -79,6 +82,10 @@ export const PUSH_MEDIA_COPY: Record<PushMedia, (name: string) => string> = {
   image: (name) => `${name} hat dir ein Foto geschickt.`,
   gif: (name) => `${name} hat dir ein GIF geschickt.`,
   voice: (name) => `${name} hat dir eine Sprachnachricht geschickt.`,
+  // A book card (G7): what it was, never the book or her words.
+  book_reading: (name) => `${name} hat ihren Lesestand geteilt.`,
+  book_finished: (name) => `${name} hat ein Buch beendet.`,
+  book_quote: (name) => `${name} hat eine Stelle geteilt.`,
 }
 
 /**

@@ -103,7 +103,7 @@ select ok(to_regprocedure('public.send_gif(uuid, text, integer, integer, uuid, u
 select ok(to_regprocedure('public.send_voice(uuid, text, integer, smallint[], uuid, uuid)') is not null,
   'send_voice too');
 select ok(not has_function_privilege('authenticated',
-    'public.post_message(uuid, text, text, uuid, text, text, integer, integer, text, integer, smallint[], uuid)', 'execute'),
+    'public.post_message(uuid, text, text, uuid, text, text, integer, integer, text, integer, smallint[], uuid, jsonb)', 'execute'),
   'and nobody reaches the shared insert around them');
 select is((select is_nullable from information_schema.columns
             where table_schema = 'public' and table_name = 'messages' and column_name = 'reply_to'),

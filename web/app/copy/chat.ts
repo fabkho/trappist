@@ -55,6 +55,9 @@ export const chat = {
     /** The chips over the field are a toolbar; this is its name for assistive tech. */
     actions: 'Aktionen zur Nachricht',
     sharePhone: 'Nummer teilen',
+    /** The chip that opens „Lesestand teilen“ (G7, D10). */
+    shareBook: 'Lesestand',
+    shareBookLabel: 'Lesestand teilen',
     /** The two picture actions next to "Nummer teilen". */
     photo: 'Foto',
     photoLabel: 'Foto aus deiner Galerie schicken',
@@ -206,6 +209,17 @@ export const chat = {
   },
 
   /** The sheet behind "Nummer teilen": her number first if none is stored, then the question. */
+  /** „Lesestand teilen“ (G7, D10): a book card into the conversation, 1:1 or in a group. */
+  bookSheet: {
+    title: 'Lesestand teilen',
+    send: 'Senden',
+    words: 'Deine Worte (optional)',
+    searchHint: 'Aus der Buchsuche, mit Cover.',
+    wordsPlaceholder: 'Wie gefällt es dir?',
+    note: 'Der Lesestand lässt sich nach dem Senden nicht mehr ändern.',
+    failed: 'Der Lesestand konnte nicht gesendet werden. Bitte versuch es noch einmal.',
+  },
+
   phoneSheet: {
     enterTitle: 'Deine Telefonnummer',
     enterText: 'Sie steht nirgends in deinem Profil. Du teilst sie nur in den Chats, in denen du es willst.',

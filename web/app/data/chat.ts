@@ -2,11 +2,13 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { failed, loaded, type Loaded } from './result'
 import { avatarPublicUrl, translateProfileError } from './profile'
 import { voiceExtension, voiceMime } from '@fabkho/ui/pure/voice'
+import { toMessageBook, type MessageBook, type MessageBookPayload, type MessageBookRow } from './bookMoment'
+import { COVER_STORE_WAIT_MS } from './profile'
 
 // -------------------------------------------------------------------- types
 
 /** What a message is (spec 5). */
-export const MESSAGE_KINDS = ['text', 'phone_share', 'system', 'media'] as const
+export const MESSAGE_KINDS = ['text', 'phone_share', 'system', 'media', 'book'] as const
 export type MessageKind = (typeof MESSAGE_KINDS)[number]
 
 /**
@@ -38,6 +40,9 @@ export type MessageMedia = {
   peaks: number[] | null
 }
 
+/** A path in the bucket `covers` a book's cover is kept under. */
+export const BOOK_COVER_PATH = /^books\/[0-9a-f]{32}\.(jpg|png|webp)$/
+
 /** The private bucket of the chat's pictures. */
 export const CHAT_MEDIA_BUCKET = 'chat-media'
 
@@ -58,6 +63,7 @@ export const CHAT_MEDIA_BUCKET = 'chat-media'
  * cleared then (`body` is ''), so a card with nothing to call.
  *
  * - `media`: a picture (`media`), `body` is ''.
+ * - `book`: a book card (`book`: „Lese gerade“, „Gerade beendet“ or a passage; D10), `body` is her optional words.
  *
  * `clientId` is the id the sending device made up: match an optimistic bubble
  * to its row with it. `readAt` is set once the other member has read it.
@@ -81,6 +87,8 @@ export type Message = {
   replyTo: string | null
   /** The picture of a `media` message; null for any other kind. */
   media: MessageMedia | null
+  /** The card of a `book` message (its `cover` the path in `covers`); null for any other kind. */
+  book: MessageBook | null
 }
 
 // The six reactions (`REACTIONS`, `ReactionEmoji`, `isReaction`) live in `./reactions`, shared with the Feed.
@@ -147,6 +155,7 @@ export function systemText(key: string): string {
 const RULES: Array<{ match: string; sentence: string }> = [
   { match: 'message_conversation_unavailable', sentence: 'Dieses Gespräch ist gerade nicht verfügbar.' },
   { match: 'message_empty', sentence: 'Schreib zuerst etwas.' },
+  { match: 'message_book_invalid', sentence: 'Dieser Lesestand konnte nicht gesendet werden. Bitte prüf die Angaben.' },
   { match: 'message_too_long', sentence: 'Eine Nachricht darf höchstens 2000 Zeichen lang sein.' },
   {
     match: 'message_reply_unavailable',
@@ -238,6 +247,7 @@ export type MessageRow = {
   media_height?: number | null
   media_duration_ms?: number | null
   media_peaks?: number[] | null
+  book?: MessageBookRow | null
 }
 
 /** A message row (RPC or `message.new` payload) as the app's `Message`. */
@@ -264,6 +274,7 @@ export function toMessage(row: MessageRow): Message {
             peaks: row.media_peaks ?? null,
           }
         : null,
+    book: row.kind === 'book' ? toMessageBook(row.book) : null,
   }
 }
 
@@ -352,6 +363,47 @@ export function createChat(client: SupabaseClient) {
       const result = await page(conversationId, { after, limit: 200 })
       if (result.error !== null) return result
       return loaded([...result.data].reverse())
+    },
+
+    /**
+     * Our server keeps the cover of a picked book once (Edge Function `books`, as for a Feed book post), and this resolves
+     * to its path, or to null (the card then has none) when it takes longer than `COVER_STORE_WAIT_MS`. Done before the
+     * job is queued, so the queue's job carries the path and a retry never asks again.
+     */
+    async keepCover(source: string): Promise<string | null> {
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        const answer = await Promise.race([
+          client.functions.invoke<{ cover?: unknown }>('books', { body: { store: source } }),
+          new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), COVER_STORE_WAIT_MS))),
+        ])
+        const path = answer?.data?.cover
+        return typeof path === 'string' && BOOK_COVER_PATH.test(path) ? path : null
+      } catch {
+        return null
+      } finally {
+        clearTimeout(timer)
+      }
+    },
+
+    /**
+     * Posts a book card (`send_book`): `book` is `messageBookPayload(draft, cover)`, `body` her optional words. Idempotent
+     * on `clientId` like `send`; `replyTo` is the message it answers.
+     */
+    sendBook(
+      conversationId: string,
+      book: MessageBookPayload,
+      body: string,
+      clientId: string,
+      replyTo: string | null = null,
+    ): Promise<Loaded<Message>> {
+      return single('send_book', {
+        p_conversation: conversationId,
+        p_book: book,
+        p_body: body,
+        p_client_id: clientId,
+        p_reply_to: replyTo,
+      })
     },
 
     /**

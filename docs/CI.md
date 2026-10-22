@@ -137,6 +137,7 @@ use `caffeinate -s` or Energy settings.
 | Change | Where |
 | --- | --- |
 | Vitest split into `unit` (no stack, runs while the stack starts) and `stack` | `web/vitest.config.ts`, decided from each file's imports |
+| `components` (Vue Test Utils in happy-dom, `web/tests/components/`: props-only components, a few ms) runs with `unit` under `pnpm test:unit` | `web/vitest.config.ts` |
 | `isolate: false` for `stack`: the stores, data layer and supabase-js are imported once, not per file | locally 63 → 48 s, a sixth of the CPU |
 | Fixture members sign in without a mail: `generateLink` (admin API) with the invite in the signup's metadata, `verifyOtp` by her own client. The database still checks the invite on signup and admits her on confirmation | `tests/support/member.ts` |
 | `emailCooldown(email)` waits only the rest of 1.5 s after the last mail to that address, none when there was none; the sign-in tests take a fresh member each | `tests/support/stack.ts` |

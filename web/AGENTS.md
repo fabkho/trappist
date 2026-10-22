@@ -8,7 +8,9 @@ behavior explicit and its layers clean.
 - `pnpm dev` — needs `.env` (copy `.env.example`) and `supabase start` in the repo root.
 - `pnpm test` — Vitest against the local stack: the data layer, and the stores and route guard with a Nuxt stand-in
   (`tests/support/nuxt.ts`). No mocks of the database. Two Vitest projects (`vitest.config.ts`): `pnpm test:unit`
-  runs the files that import no stack fixture (milliseconds, no stack needed), `pnpm test:stack` the rest.
+  runs the files that import no stack fixture (milliseconds, no stack needed), `pnpm test:stack` the rest. A third,
+  `components` (`tests/components/`, Vue Test Utils in happy-dom; `tests/components/setup.ts` stands in for Nuxt's auto-imports and the base's
+  `Ui*` parts), mounts props-only components and runs with `pnpm test:unit`.
   A test that moves the host (`accounts.is_host`, one account at a time) goes through `withHost`
   (`tests/support/stack.ts`): a Postgres advisory lock keeps the files that do out of each other's way, and
   the previous host comes back afterwards (issue #99). The pinned announcement (`feed_posts_one_pin`,

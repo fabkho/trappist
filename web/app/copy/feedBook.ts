@@ -21,6 +21,8 @@ export const feedBook = {
   card: {
     /** A tap on the cover and title: the book sheet (the profile's). */
     openBook: (title: string) => `Buch öffnen: ${title}`,
+    /** Said after the card's words for a screen reader: what a tap does. */
+    openHint: 'Buch öffnen',
     progressLabel: 'Lesefortschritt',
     page: (page: number) => `Seite ${page}`,
     pageOf: (page: number, pages: number) => `Seite ${page} / ${pages}`,

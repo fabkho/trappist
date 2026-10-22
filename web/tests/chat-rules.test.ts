@@ -11,6 +11,7 @@ describe('what a refused message says', () => {
     ['message_conversation_unavailable', 'Dieses Gespräch ist gerade nicht verfügbar.'],
     ['message_empty', 'Schreib zuerst etwas.'],
     ['message_too_long', 'Eine Nachricht darf höchstens 2000 Zeichen lang sein.'],
+    ['message_book_invalid', 'Dieser Lesestand konnte nicht gesendet werden. Bitte prüf die Angaben.'],
     ['message_reply_unavailable', 'Auf diese Nachricht kannst du nicht antworten.'],
     ['message_rate_limited', 'Du hast gerade sehr viele Nachrichten geschickt. Bitte warte einen Moment.'],
     ['message_client_id_required', 'Die Nachricht konnte nicht gesendet werden. Bitte versuch es noch einmal.'],
@@ -80,6 +81,7 @@ describe('a message as the app reads it', () => {
       readAt: null,
       replyTo: null,
       media: null,
+      book: null,
     })
   })
 })

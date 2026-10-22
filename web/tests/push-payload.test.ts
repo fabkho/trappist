@@ -49,6 +49,21 @@ describe('the payload', () => {
     )
   })
 
+  it('a book card: which kind it was, never the book or her words, the chat (G7)', () => {
+    expect(buildPayload({ kind: 'message', conversation_id: CONV, actor_first_name: 'Mira', media: 'book_reading' })).toMatchObject({
+      title: 'Neue Nachricht',
+      body: 'Mira hat ihren Lesestand geteilt.',
+      url: `/inbox/${CONV}`,
+      tag: `chat:${CONV}`,
+    })
+    expect(buildPayload({ kind: 'message', conversation_id: CONV, actor_first_name: 'Mira', media: 'book_finished' }).body).toBe(
+      'Mira hat ein Buch beendet.',
+    )
+    expect(buildPayload({ kind: 'message', conversation_id: CONV, actor_first_name: null, media: 'book_quote' }).body).toBe(
+      'Ein Mitglied hat eine Stelle geteilt.',
+    )
+  })
+
   it('a request: the inbox, and the newest request replaces an older one', () => {
     expect(buildPayload({ kind: 'request', conversation_id: null, actor_first_name: 'Mia' })).toEqual({
       kind: 'request',
