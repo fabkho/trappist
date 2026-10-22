@@ -1,0 +1,373 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type {
+  ChatAction,
+  ChatAdapter,
+  ChatRecord,
+  GroupAdapter,
+  GroupMemberInfo,
+  LiveHandlers,
+  Result,
+  SendJob,
+} from '#layers/chat/app/types/adapter'
+import { failed, loaded, type Loaded } from './result'
+import { avatarPublicUrl, coverPublicUrl, isRetryable } from './profile'
+import { createChat, translateChatError, type Message, type MessageKind, type MediaKind } from './chat'
+
+/**
+ * Group chats on the client (docs/plans/groups.md): the group's own data (`group_info`, leaving, roles), the inbox row's
+ * mappers and the adapter the chat layer (`layers/chat`) is filled by. Framework-free like the rest of `app/data/`.
+ * The messages themselves are the chat's (`createChat`: `conversation_messages`, `send_message`, … serve both kinds);
+ * what a group adds is here and in `stores/chat.ts`.
+ */
+
+// -------------------------------------------------------------------- types
+
+/** A member of a group as the info sheet and the thread's names draw her. */
+export type GroupMember = {
+  id: string
+  name: string
+  /** Public URL of her photo, versioned; null → her initials. */
+  avatarUrl: string | null
+  role: 'admin' | 'member'
+  joinedAt: string
+}
+
+/** A call's group keeps its book as a snapshot (`chat_groups.book`): the cover is a path in the bucket `covers`. */
+export type GroupBook = { title: string; author: string | null; cover: string | null; isbn: string | null }
+
+/**
+ * A group, for its chat's head and its info sheet (`group_info`). `name` is the title, so a group and a 1:1 both have
+ * one. `members` are the members she may see, herself included (a blocked or hidden member is left out by the database
+ * and is not in `memberCount` either).
+ */
+export type GroupInfo = {
+  kind: 'group'
+  conversationId: string
+  name: string
+  /**
+   * The group's own picture. Null until the picture comes (G9: its bucket and signing); a buddy group then shows its
+   * book's cover and a group made by hand two members' faces.
+   */
+  photoUrl: string | null
+  book: (Omit<GroupBook, 'cover'> & { cover: string | null }) | null
+  /** The call this group came from, when she may read it (the info sheet's „Zum Aufruf“). */
+  sourcePostId: string | null
+  history: 'all' | 'since_join'
+  entryClosed: boolean
+  createdAt: string
+  role: 'admin' | 'member'
+  /** ISO time her mute runs until; 'infinity' (always); null: sound on. */
+  mutedUntil: string | null
+  canManage: boolean
+  memberCount: number
+  members: GroupMember[]
+  /** She is not in it any more (left, or removed): read what the store had, write nothing. Set by the store, never by the database. */
+  left?: boolean
+}
+
+/** One of the two faces a group's list row draws when it has neither a picture nor a book. */
+export type GroupFace = { id: string; name: string; avatarUrl: string | null }
+
+/** What a group's list row shows of the last line: the sender's (and a system line's) first names ride along. */
+export type GroupLastMessage = {
+  kind: MessageKind
+  /** The line without „Mira: “: the text, „Foto“, or the system line's key (worded with the names by `copy/groups.ts`). */
+  body: string | null
+  mediaKind: MediaKind | null
+  at: string
+  mine: boolean
+  senderId: string | null
+  senderName: string | null
+  actorId: string | null
+  actorName: string | null
+  subjectId: string | null
+  subjectName: string | null
+}
+
+/** The group's row in `inbox()`, mapped (the preview is worded by the store, which has the words). */
+export type GroupRow = {
+  conversationId: string
+  title: string
+  photoUrl: string | null
+  /** A call's group: the book's cover, as a URL. */
+  bookCover: string | null
+  faces: GroupFace[]
+  memberCount: number
+  lastMessageAt: string
+  last: GroupLastMessage | null
+  /** Capped by the database at 100 (100 means 100 or more). */
+  unread: number
+  muted: boolean
+}
+
+/** The database counts a group's unread messages up to here; a row showing this many has at least as many. */
+export const GROUP_UNREAD_CAP = 100
+
+// ------------------------------------------------------------------- rows
+
+export type GroupInfoRow = {
+  conversation_id: string
+  title: string
+  photo_path: string | null
+  book: { title?: string; author?: string | null; cover?: string | null; isbn?: string | null } | null
+  source_post_id: string | null
+  history: 'all' | 'since_join'
+  entry_closed: boolean
+  created_at: string
+  role: 'admin' | 'member'
+  muted_until: string | null
+  can_manage: boolean
+  member_count: number
+  members: Array<{ id: string; name: string; avatar_path: string | null; updated_at: string; role: 'admin' | 'member'; joined_at: string }>
+}
+
+/** `group_info`'s answer as the app's `GroupInfo`; `avatar` turns a path into a URL (`avatarPublicUrl`). */
+export function toGroupInfo(
+  row: GroupInfoRow,
+  urls: { avatar: (path: string) => string; cover: (path: string) => string },
+): GroupInfo {
+  return {
+    kind: 'group',
+    conversationId: row.conversation_id,
+    name: row.title,
+    photoUrl: null,
+    book: row.book
+      ? {
+          title: row.book.title ?? '',
+          author: row.book.author ?? null,
+          cover: row.book.cover ? urls.cover(row.book.cover) : null,
+          isbn: row.book.isbn ?? null,
+        }
+      : null,
+    sourcePostId: row.source_post_id,
+    history: row.history,
+    entryClosed: row.entry_closed,
+    createdAt: row.created_at,
+    role: row.role,
+    mutedUntil: row.muted_until,
+    canManage: row.can_manage,
+    memberCount: row.member_count,
+    members: row.members.map((m) => ({
+      id: m.id,
+      name: m.name,
+      avatarUrl: m.avatar_path ? urls.avatar(m.avatar_path) : null,
+      role: m.role,
+      joinedAt: m.joined_at,
+    })),
+  }
+}
+
+export type GroupInboxRow = {
+  kind: 'group'
+  conversation_id: string
+  title: string
+  photo_path: string | null
+  book_cover: string | null
+  faces: Array<{ id: string; name: string; avatar_path: string | null; updated_at: string }>
+  member_count: number
+  last_message_at: string
+  last_kind: MessageKind | null
+  last_media_kind?: MediaKind | null
+  last_body: string | null
+  last_at: string | null
+  last_mine: boolean
+  last_sender_id: string | null
+  last_sender_name: string | null
+  last_actor_id: string | null
+  last_actor_name: string | null
+  last_subject_id: string | null
+  last_subject_name: string | null
+  unread: number
+  muted: boolean
+}
+
+/** A group row of `inbox()` as the app's `GroupRow`. */
+export function toGroupRow(
+  row: GroupInboxRow,
+  urls: { avatar: (path: string) => string; cover: (path: string) => string },
+): GroupRow {
+  return {
+    conversationId: row.conversation_id,
+    title: row.title,
+    photoUrl: null,
+    bookCover: row.book_cover ? urls.cover(row.book_cover) : null,
+    faces: row.faces.map((f) => ({ id: f.id, name: f.name, avatarUrl: f.avatar_path ? urls.avatar(f.avatar_path) : null })),
+    memberCount: row.member_count,
+    lastMessageAt: row.last_message_at,
+    last:
+      row.last_kind && row.last_at
+        ? {
+            kind: row.last_kind,
+            body: row.last_body,
+            mediaKind: row.last_media_kind ?? null,
+            at: row.last_at,
+            mine: row.last_mine,
+            senderId: row.last_sender_id,
+            senderName: row.last_sender_name,
+            actorId: row.last_actor_id,
+            actorName: row.last_actor_name,
+            subjectId: row.last_subject_id,
+            subjectName: row.last_subject_name,
+          }
+        : null,
+    unread: row.unread,
+    muted: row.muted,
+  }
+}
+
+/** The first word of a member's name: what a group line says („Mira: …“, „Mira hat Lena hinzugefügt.“). */
+export const firstName = (full: string): string => full.trim().split(/\s+/)[0] ?? full
+
+/** True for a group's unread count at the database's cap: shown „99+“ (the number is a lower bound). */
+export const unreadCapped = (unread: number): boolean => unread >= GROUP_UNREAD_CAP
+
+// ----------------------------------------------------------------- the calls
+
+/**
+ * One group's own calls. Resolve to a `Loaded` with the German sentence (`translateChatError`), like `createChat`.
+ */
+export function createGroups(client: SupabaseClient) {
+  const urls = {
+    avatar: (path: string) => avatarPublicUrl(client, path),
+    cover: (path: string) => coverPublicUrl(client, path),
+  }
+
+  return {
+    /** The group's head, its members and her role (`group_info`); fails with „Diese Gruppe gibt es nicht mehr.“ when she is not in it. */
+    async info(conversationId: string): Promise<Loaded<GroupInfo>> {
+      const { data, error } = await client.rpc('group_info', { p_conversation: conversationId })
+      if (error) {
+        if (error.code === '22P02') return failed(translateChatError('group_unavailable'))
+        return failed(translateChatError(error.message))
+      }
+      if (!data) return failed(translateChatError('group_unavailable'))
+      return loaded(toGroupInfo(data as GroupInfoRow, urls))
+    },
+
+    /** „Gruppe verlassen“: the group leaves her list, a quiet line tells the others. */
+    async leave(conversationId: string): Promise<Loaded<null>> {
+      const { error } = await client.rpc('leave_group', { p_conversation: conversationId })
+      if (error) return failed(translateChatError(error.message))
+      return loaded(null)
+    },
+
+    /** An admin makes a member admin, or takes it back (`set_group_admin`: the last admin stays). */
+    async setAdmin(conversationId: string, memberId: string, admin: boolean): Promise<Loaded<null>> {
+      const { error } = await client.rpc('set_group_admin', { p_conversation: conversationId, p_member: memberId, p_admin: admin })
+      if (error) return failed(translateChatError(error.message))
+      return loaded(null)
+    },
+  }
+}
+
+export type Groups = ReturnType<typeof createGroups>
+
+// ------------------------------------------------------------- the adapter
+
+/** A `Loaded` as the layer's `Result`: the sentence is the error key's German, `retryable` is the queue's own rule. */
+export function toResult<T>(answer: Loaded<T>): Result<T> {
+  if (answer.error === null) return { ok: true, value: answer.data }
+  return { ok: false, error: answer.error, retryable: isRetryable({ error: answer.error, field: null }) }
+}
+
+/** A message as the layer's `ChatRecord` (a group has no chapters yet: `chapterId` null, no spoiler). */
+export function toChatRecord(message: Message): ChatRecord {
+  return {
+    id: message.id,
+    conversationId: message.conversationId,
+    chapterId: null,
+    senderId: message.senderId,
+    clientId: message.clientId,
+    kind: message.kind,
+    body: message.body,
+    createdAt: message.createdAt,
+    replyTo: message.replyTo,
+    spoiler: false,
+    media: message.media
+      ? { kind: message.media.kind, path: message.media.path, url: message.media.url, width: message.media.width, height: message.media.height }
+      : null,
+    payload: { actorId: message.actorId, subjectId: message.subjectId },
+  }
+}
+
+/** The layer's `GroupAdapter` over `createGroups` (its `mute` waits for the push package). */
+export function createGroupAdapter(client: SupabaseClient): GroupAdapter {
+  const groups = createGroups(client)
+  return {
+    async group(conversationId) {
+      const answer = await groups.info(conversationId)
+      if (answer.error !== null) return toResult(answer)
+      const info = answer.data
+      const members: GroupMemberInfo[] = info.members.map((m) => ({ id: m.id, name: m.name, avatar: m.avatarUrl, role: m.role }))
+      return { ok: true, value: { title: info.name, myRole: info.role, muted: info.mutedUntil, members } }
+    },
+    async setAdmin(conversationId, memberId, admin) {
+      const answer = await groups.setAdmin(conversationId, memberId, admin)
+      return answer.error === null ? { ok: true, value: undefined } : toResult(answer)
+    },
+    async leave(conversationId) {
+      const answer = await groups.leave(conversationId)
+      return answer.error === null ? { ok: true, value: undefined } : toResult(answer)
+    },
+  }
+}
+
+/** What an app hands the layer besides the database: who she is, the live channel, the device's storage. */
+export type ChatAdapterDeps = {
+  me: () => string | null
+  can?: (action: ChatAction, conversationId: string) => boolean
+  live: ChatAdapter['live']
+  storage: ChatAdapter['storage']
+  lock?: ChatAdapter['lock']
+}
+
+/**
+ * The layer's `ChatAdapter` over `createChat`. Reads, sends, reactions, uploads and signing are the chat's own calls
+ * (one set serves 1:1 and groups); the live channel, the storage and the lock are the app's, handed in.
+ */
+export function createChatAdapter(client: SupabaseClient, deps: ChatAdapterDeps): ChatAdapter {
+  const chat = createChat(client)
+  return {
+    me: deps.me,
+    can: (action, conversationId) => deps.can?.(action, conversationId) ?? action === 'write',
+    async page({ conversationId, before, after, limit }) {
+      const answer =
+        after !== undefined && after !== null
+          ? await chat.messagesSince(conversationId, after)
+          : await chat.messages(conversationId, { before: before ?? null, limit })
+      if (answer.error !== null) return toResult(answer)
+      const list = Array.isArray(answer.data) ? answer.data : answer.data.messages
+      return { ok: true, value: list.map(toChatRecord) }
+    },
+    async send(job: SendJob) {
+      const answer =
+        job.kind === 'media' && job.media
+          ? await chat.sendMedia(job.conversationId, job.media as Parameters<typeof chat.sendMedia>[1], job.clientId, job.replyTo)
+          : await chat.send(job.conversationId, job.body, job.clientId, job.replyTo)
+      return answer.error === null ? { ok: true, value: toChatRecord(answer.data) } : toResult(answer)
+    },
+    async markRead({ conversationId, upTo }) {
+      const answer = await chat.markRead(conversationId, upTo)
+      return answer.error === null ? { ok: true, value: undefined } : toResult(answer)
+    },
+    async react(messageId, emoji) {
+      const me = deps.me()
+      if (!me) return { ok: false, error: translateChatError('not_signed_in'), retryable: false }
+      const answer = await chat.react(messageId, me, emoji as Parameters<typeof chat.react>[2])
+      return answer.error === null ? { ok: true, value: undefined } : toResult(answer)
+    },
+    async upload(conversationId, file, kind) {
+      const answer = kind === 'voice' ? await chat.uploadVoice(conversationId, file) : await chat.uploadPhoto(conversationId, file)
+      return answer.error === null ? { ok: true, value: { path: answer.data } } : toResult(answer)
+    },
+    async sign(paths) {
+      const answer = await chat.mediaUrls(paths)
+      return answer.error === null ? { ok: true, value: answer.data } : toResult(answer)
+    },
+    live: deps.live,
+    storage: deps.storage,
+    lock: deps.lock,
+  }
+}
+
+export type { LiveHandlers }

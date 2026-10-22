@@ -15,6 +15,8 @@
  */
 
 export const PHOTO_MAX_EDGE = 1600
+/** A photo sent into a group chat: smaller, because up to 30 members download it (docs/plans/groups.md, § Storage, egress). */
+export const GROUP_PHOTO_MAX_EDGE = 1280
 export const PHOTO_MAX_BYTES = 2 * 1024 * 1024
 /** What she may pick: stored as JPEG (photos) or GIF. */
 export const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif'
@@ -136,8 +138,8 @@ function encode(canvas: HTMLCanvasElement, quality: number): Promise<Blob | null
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality))
 }
 
-/** Her picked file as the chat sends it. Throws `PhotoError`. */
-export async function preparePhoto(file: Blob): Promise<PreparedPhoto> {
+/** Her picked file as the chat sends it (`maxEdge`: the long edge's limit). Throws `PhotoError`. */
+export async function preparePhoto(file: Blob, maxEdge = PHOTO_MAX_EDGE): Promise<PreparedPhoto> {
   if (!ACCEPTED.includes(file.type)) throw new PhotoError('type')
   if (file.type === 'image/gif') {
     if (file.size > PHOTO_MAX_BYTES) throw new PhotoError('too_large')
@@ -148,7 +150,7 @@ export async function preparePhoto(file: Blob): Promise<PreparedPhoto> {
 
   const image = await decodeImage(file)
   try {
-    let size = fitWithin(image.width, image.height)
+    let size = fitWithin(image.width, image.height, maxEdge)
     for (let round = 0; round < 4; round++) {
       const canvas = document.createElement('canvas')
       canvas.width = size.width

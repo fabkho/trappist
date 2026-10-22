@@ -44,6 +44,7 @@ describe('the inbox', () => {
     const rows = data!.conversations.filter((c) => [withBerit, withCarla].includes(c.conversationId))
     expect(rows).toEqual([
       {
+        kind: 'direct',
         conversationId: withCarla,
         memberId: carla.id,
         name: 'Carla Inbox',
@@ -54,6 +55,7 @@ describe('the inbox', () => {
         unread: 2,
       },
       {
+        kind: 'direct',
         conversationId: withBerit,
         memberId: berit.id,
         name: 'Berit Inbox',

@@ -66,6 +66,7 @@ describe('deleting her account', () => {
 
     const chat = createChat(berit.client)
     expect((await chat.info(conversation)).data).toEqual({
+      kind: 'direct',
       conversationId: conversation,
       memberId: null,
       name: 'Gelöschtes Mitglied',

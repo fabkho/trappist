@@ -82,6 +82,8 @@ describe('a message as the app reads it', () => {
       replyTo: null,
       media: null,
       book: null,
+      actorId: null,
+      subjectId: null,
     })
   })
 })

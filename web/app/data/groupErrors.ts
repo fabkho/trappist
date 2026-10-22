@@ -1,0 +1,24 @@
+// What the group functions refuse with (`20270502120000_chat_groups.sql`), as the sentences of docs/plans/groups.md
+// (§ UI, Errors). `translateChatError` (data/chat.ts) asks this list after its own, so a group's refusal reads
+// the same wherever it surfaces. The database raises each as the key.
+
+export const GROUP_RULES: Array<{ match: string; sentence: string }> = [
+  { match: 'group_unavailable', sentence: 'Diese Gruppe gibt es nicht mehr.' },
+  { match: 'group_not_admin', sentence: 'Das dürfen nur Admins.' },
+  { match: 'group_not_allowed', sentence: 'Vervollständige zuerst dein Profil, dann kannst du Gruppen nutzen.' },
+  { match: 'group_member_hidden', sentence: 'Dieses Mitglied kannst du gerade nicht hinzufügen.' },
+  { match: 'group_member_unavailable', sentence: 'Dieses Mitglied kannst du gerade nicht hinzufügen.' },
+  { match: 'group_title_invalid', sentence: 'Gib der Gruppe einen Namen mit höchstens 60 Zeichen.' },
+  { match: 'group_members_too_few', sentence: 'Wähle mindestens zwei aus.' },
+  { match: 'group_too_many', sentence: 'Eine Gruppe hat höchstens 30 Mitglieder.' },
+  { match: 'group_not_connected', sentence: 'Du kannst nur Mitglieder hinzufügen, mit denen du verbunden bist.' },
+  { match: 'group_full', sentence: 'Diese Gruppe ist voll.' },
+  { match: 'group_rate_limited', sentence: 'Du hast heute schon viele Gruppen erstellt. Versuch es morgen wieder.' },
+  { match: 'group_remove_self', sentence: 'Dich selbst nimmst du über „Gruppe verlassen“ heraus.' },
+  { match: 'group_last_admin', sentence: 'Die Gruppe braucht mindestens einen Admin.' },
+  { match: 'group_client_id_required', sentence: 'Das hat nicht geklappt. Bitte versuch es noch einmal.' },
+  { match: 'message_phone_group', sentence: 'Deine Nummer teilst du nur in Chats zu zweit.' },
+]
+
+/** The keys, for tests and the parity doc. */
+export const GROUP_ERROR_KEYS = GROUP_RULES.map((rule) => rule.match)

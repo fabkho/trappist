@@ -161,7 +161,7 @@ describe('a conversation', () => {
 
   it('knows who it is with', async () => {
     expect(await createChat(ida.client).info(conversation)).toEqual({
-      data: { conversationId: conversation, memberId: berit.id, name: 'Berit Beispiel', avatarUrl: null, departed: false, isHost: false },
+      data: { kind: 'direct', conversationId: conversation, memberId: berit.id, name: 'Berit Beispiel', avatarUrl: null, departed: false, isHost: false },
       error: null,
     })
   })
@@ -272,7 +272,8 @@ describe('reactions', () => {
 
   it('is closed to a third member, and to anybody in her name', async () => {
     const stranger = createChat(carla.client)
-    expect((await stranger.reactions(conversation)).data).toEqual([])
+    // `conversation_reactions` refuses a stranger (the table read used to answer with nothing).
+    expect((await stranger.reactions(conversation)).error).not.toBeNull()
     expect((await stranger.react(message, carla.id, '🔥')).error).not.toBeNull()
     expect((await createChat(berit.client).react(message, ida.id, '😢')).error).not.toBeNull()
   })

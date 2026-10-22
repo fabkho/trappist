@@ -3,16 +3,22 @@ import { createConnections } from '~/data/connections'
 import {
   byLatestMessage,
   createInbox,
+  groupPreview,
   messagePreview,
   type Inbox,
   type InboxConversation,
+  type InboxGroup,
   type InboxRequest,
 } from '~/data/inbox'
+import { firstName, GROUP_UNREAD_CAP, type GroupLastMessage } from '~/data/groups'
 import { createMatching, type Reason } from '~/data/matching'
 import { createMembers, type MemberProfile } from '~/data/members'
 import type { RealtimeEvent } from '~/data/realtime'
 import { inbox as copy } from '~/copy/inbox'
 import { createReadGate } from '~/utils/readGate'
+
+/** A live `message.new`'s message. */
+type RealtimeMessage = Extract<RealtimeEvent, { type: 'message.new' }>['message']
 
 export type InboxStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -71,6 +77,16 @@ export const useInboxStore = defineStore('inbox', () => {
   const incomingTotal = ref(0)
   const hasNews = computed(() => unreadTotal.value > 0 || incomingTotal.value > 0)
 
+  /**
+   * First names by member id, learnt from the rows (a group's two faces, its last line's people) and from the groups she
+   * opens (`learnNames`): a live line in a group is worded „Mira: …“ from here, and a sender not known yet makes the list
+   * read again instead of showing a wrong name.
+   */
+  const names = new Map<string, string>()
+  function learnNames(members: ReadonlyArray<{ id: string; name: string }>) {
+    for (const member of members) names.set(member.id, firstName(member.name))
+  }
+
   const isEmpty = computed(
     () => !conversations.value.length && !incoming.value.length && !outgoing.value.length,
   )
@@ -115,6 +131,7 @@ export const useInboxStore = defineStore('inbox', () => {
     incomingTotal.value = 0
     suggestions.value = []
     shared.value = {}
+    names.clear()
     inFlight = 0
     reading = null
     loadSeq++
@@ -125,6 +142,14 @@ export const useInboxStore = defineStore('inbox', () => {
   }
 
   function adopt(data: Inbox) {
+    for (const row of data.conversations) {
+      if (row.kind !== 'group') continue
+      learnNames(row.faces)
+      const last = row.last
+      if (last?.senderId && last.senderName) names.set(last.senderId, last.senderName)
+      if (last?.actorId && last.actorName) names.set(last.actorId, last.actorName)
+      if (last?.subjectId && last.subjectName) names.set(last.subjectId, last.subjectName)
+    }
     conversations.value = ordered(data.conversations)
     incoming.value = data.incoming
     outgoing.value = data.outgoing
@@ -280,6 +305,7 @@ export const useInboxStore = defineStore('inbox', () => {
     // just happened, and the read that follows orders it by its real last message.
     conversations.value = [
       {
+        kind: 'direct',
         conversationId: '',
         memberId: request.memberId,
         name: request.name,
@@ -387,12 +413,18 @@ export const useInboxStore = defineStore('inbox', () => {
       void load()
       return
     }
+    if (event.type === 'group.changed') {
+      // Members, name, picture or roles changed, or she was taken out: the list (and its order) is read again.
+      void load()
+      return
+    }
     if (event.type === 'message.read') {
       // Her own read, from another device: the count there drops.
       if (event.readerId !== ownerId.value) return
       const row = conversations.value.find((c) => c.conversationId === event.conversationId)
       if (!row || !row.unread) return
-      unreadTotal.value = Math.max(0, unreadTotal.value - row.unread)
+      // A muted group's count was never in the dot.
+      if (!(row.kind === 'group' && row.muted)) unreadTotal.value = Math.max(0, unreadTotal.value - row.unread)
       row.unread = 0
       return
     }
@@ -404,6 +436,10 @@ export const useInboxStore = defineStore('inbox', () => {
     }
     const mine = message.senderId === ownerId.value
     const row = conversations.value[index]!
+    if (row.kind === 'group') {
+      patchGroup(row, index, message)
+      return
+    }
     const next: ShownConversation = {
       ...row,
       lastMessage: {
@@ -415,6 +451,45 @@ export const useInboxStore = defineStore('inbox', () => {
       unread: mine || message.kind === 'system' ? row.unread : row.unread + 1,
     }
     if (next.unread > row.unread) unreadTotal.value += 1
+    conversations.value = ordered(conversations.value.map((chat, i) => (i === index ? next : chat)))
+  }
+
+  /**
+   * A live message in a group: the row's last line, its order and its count. Somebody else's line is worded „Mira: …“
+   * from the names the store knows; a sender or a system line's person it does not know yet makes the list read again
+   * (once: the answer teaches the names), never a wrong name. A muted group counts in its row and not in the dot.
+   */
+  function patchGroup(row: InboxGroup, index: number, message: RealtimeMessage) {
+    const me = ownerId.value
+    const mine = message.senderId === me
+    const system = message.kind === 'system'
+    const known = (id: string | null) => id === null || id === me || names.has(id)
+    if (!known(message.senderId) || (system && !(known(message.actorId) && known(message.subjectId)))) {
+      void load()
+      return
+    }
+    const name = (id: string | null) => (id === null ? null : (names.get(id) ?? null))
+    const last: GroupLastMessage = {
+      kind: message.kind,
+      body: message.kind === 'text' || system ? message.body : null,
+      mediaKind: message.media?.kind ?? null,
+      at: message.createdAt,
+      mine,
+      senderId: message.senderId,
+      senderName: name(message.senderId),
+      actorId: message.actorId,
+      actorName: name(message.actorId),
+      subjectId: message.subjectId,
+      subjectName: name(message.subjectId),
+    }
+    const unread = mine || system ? row.unread : Math.min(row.unread + 1, GROUP_UNREAD_CAP)
+    const next: InboxGroup = {
+      ...row,
+      last,
+      lastMessage: { kind: last.kind, preview: groupPreview(last, me), at: last.at, mine },
+      unread,
+    }
+    if (unread > row.unread && !row.muted) unreadTotal.value += 1
     conversations.value = ordered(conversations.value.map((chat, i) => (i === index ? next : chat)))
   }
 
@@ -494,6 +569,7 @@ export const useInboxStore = defineStore('inbox', () => {
     keepRequest,
     withdraw,
     applyEvent,
+    learnNames,
     resync,
     follow,
     stop,
