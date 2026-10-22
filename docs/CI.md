@@ -24,7 +24,6 @@ its place (`docs/plans/ci-cost.md` has the inventory and the audit of the minute
 | Release (merging the release pull request) | `release.yml` → `release-please` (tag, GitHub release), then `flows` (the 18 Playwright flows), then `deploy` | 11 (1 + 9 + 1) |
 | Retry (`gh workflow run release.yml -f tag=…`, `migrations` on) | `release.yml` → `flows`, then `deploy` | 10 |
 | Rollback (the same with `migrations` off) | `release.yml` → `deploy` only: a tag that already shipped pays nothing for the flows | 1 |
-| Every 3 days | `keepalive.yml` → `ping` | 1 |
 | Every Monday, only when `fabkho/ui` has a newer release than the pin | `ui-bump.yml` → bump, then `ci.yml` → `check` (dispatched on the bump branch) | 1 + 3 (0 when nothing is newer) |
 | By hand: `gh workflow run CI --ref <branch>` / `gh workflow run tokens.yml --ref <branch>` | `check` / `tokens` | 3 / 1 |
 
@@ -48,7 +47,7 @@ workflow's own token starts no workflow anyway. That is why the user flows run i
 
 The heavy jobs (`check` and `flows` in `ci.yml`, `flows` in `release.yml`) run on the owner's Mac, a
 self-hosted runner (`trappist-mac`, minutes free), when it is online, and on `ubuntu-24.04` when it is not.
-Everything small (`release-please`, `deploy`, `tokens`, `keepalive`, `pnpm cache`) stays on GitHub: `deploy`
+Everything small (`release-please`, `deploy`, `tokens`, `pnpm cache`) stays on GitHub: `deploy`
 holds the production secrets, which never go to the Mac. The repository is private; **a self-hosted runner never
 serves a public one** (a pull request from a fork would run its code on the Mac), so `runner.yml` answers
 "hosted" whenever the repo is public, whatever the variable says.
@@ -262,12 +261,6 @@ bundled at server start and nothing is found later (a cold-cache run now logs on
 none during the flows). `web/tests/vite-deps.test.ts` fails when the app imports a package that is not in the
 list. If a first run on a new checkout ever fails again, look for `dependencies optimized` in the dev server's
 output (`stdout: 'pipe'` in `e2e/support/server.ts`) after the first flow has started.
-
-## Keep Supabase awake
-
-`.github/workflows/keepalive.yml` reads one row from the hosted database every 3 days (`17 6 */3 * *`, 06:17 UTC),
-because the free Supabase plan pauses a project after 7 days without activity. It is one billed minute a run,
-about 10 a month (it was daily, about 30). Days 31 and 1 can make two runs a day apart; the gap never exceeds 3 days.
 
 ## The UI base bump
 

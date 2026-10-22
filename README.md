@@ -281,7 +281,7 @@ backfill, the auth settings) stay by hand: the release pull request says to chec
 | Piece | Where | Notes |
 |---|---|---|
 | App | Cloudflare Pages project `trappist` | GitHub integration: the branch `production` (moved by a release) → production; every other branch, `main` included (`main.trappist.pages.dev`), and every PR → a preview (`<hash>.trappist.pages.dev`, with a comment on the PR) |
-| Database, auth, photos | Supabase project `trappist` (`mtgmjgogkmjhsdzsuegl`), org "bookretreats", `eu-central-1` | Free plan, kept awake by `.github/workflows/keepalive.yml` (repo variables `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) |
+| Database, auth, photos | Supabase project `trappist` (`mtgmjgogkmjhsdzsuegl`), org "bookretreats", `eu-central-1` | Pro plan: never paused, daily backups. The quotas that matter: 250 GB egress, 100 GB file storage, 500 concurrent Realtime connections, 5 M Realtime messages and 2 M Edge Function invocations a month |
 | Sign-in mail | Resend, domain `bookretreats-with-nina.com` (region Ireland) | Sender `Bookretreats <login@bookretreats-with-nina.com>`, custom SMTP in Supabase. Free plan: 100 mails a day. **Fallback, built and switched off:** Brevo (300 a day, branded footer) through the Send Email Hook, see "Production: the sign-in mail through our own hook" |
 | Domain | Cloudflare zone `bookretreats-with-nina.com` | `app` CNAME → `trappist.pages.dev` (proxied) |
 | City search | Geoapify, project "trappist" | Key restricted by Allowed HTTP Origins |
