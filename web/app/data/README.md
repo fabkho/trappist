@@ -15,7 +15,7 @@ back and turns refusals into German. Screens never import from here directly —
 | `members.ts` | `createMembers(client)`: the map's markers and one member's profile sheet. |
 | `connections.ts` | `createConnections(client)`: connect requests (ask, answer, withdraw, state), `translateConnectionError`. |
 | `inbox.ts` | `createInbox(client)`: the inbox (conversations, requests both ways), the tab dot's counts, `conversationWith`. |
-| `chat.ts` | `createChat(client)`: one conversation (pages, send, read, phone sharing, the host's `hostOpen`), `translateChatError`. |
+| `chat.ts` | `createChat(client)`: one conversation, a 1:1 or a group (pages, send, read, reactions and the reply's original through `conversation_reactions` / `conversation_message`, phone sharing, the host's `hostOpen`), `translateChatError`; `ConversationInfo` is `direct \| group`. |
 | `feed.ts` | `createFeed(client)`: the Feed (page, pinned, post, create, edit, remove, react, reactors, report, comments / comment / editComment / removeComment / reportComment, and the Orga's pin / hide / unhide / delete of a post and of a comment); `translateFeedError`, `FEED_ERRORS`, `toFeedPost`, `toFeedComment`, `withReaction`, `withoutComment`, `topReactions`. |
 | `reactions.ts` | The chat's six emoji (`REACTIONS`, `isReaction`), shared by the chat and the Feed. |
 | `realtime.ts` | `subscribeToMember(client, memberId, handlers)`: her private live channel, typed events. |
@@ -27,7 +27,8 @@ back and turns refusals into German. Screens never import from here directly —
 | `cities.ts` | `searchCities(query, fetchImpl?, opts)`: city search, Geoapify (with a key) or Photon (without). |
 | `checks.ts` | The database's rules, checked on the device before the wizard queues a write. |
 | `draft.ts` | The wizard's draft on the device: per-step answers until the database confirms them. |
-| `saveQueue.ts` | `createSaveQueue`: ordered background writes with retry, backoff, persistence. |
+| `saveQueue.ts`, `queueOwnership.ts` | Re-exports of the chat layer's `queue.ts` (`web/layers/chat/`): `createSaveQueue`, ordered background writes with retry, backoff, persistence, and which tab owns which queue (`claimQueue`, the tab id stays at `trappist.tabId`). |
+| `groups.ts`, `groupErrors.ts` | Group chats: `createGroups(client)` (`group_info`, leave, roles), the mappers of `group_info` and of a group's `inbox()` row, `GroupInfo`, `createGroupAdapter` / `createChatAdapter` (the chat layer's contract, `layers/chat/app/types/adapter.ts`), and the German of the group functions' refusals. |
 | `initialsAvatar.ts` | `initialsAvatar(userId, name)`: the no-photo fallback. |
 | `result.ts` | `Loaded<T>`: `{ data, error: null } \| { data: null, error }`; `Done`: `{ error: string \| null }`. |
 
@@ -283,7 +284,13 @@ type Inbox = {
   outgoing: InboxRequest[]             // pending as she sees it ("Angefragt"); newest first
   unreadTotal: number
 }
-type InboxConversation = {
+type InboxConversation = InboxDirect | InboxGroup   // `kind` says which; both have conversationId, name, lastMessage, unread
+type InboxGroup = {                  // a group (docs/plans/groups.md): title as `name`, `photoUrl` / `bookCover` / two `faces`, `memberCount`,
+  kind: 'group', conversationId, name, ...,        // `muted`, `unread` capped by the database at 100 (show „99+“); `last` rebuilds the line live
+  lastMessage: { preview: 'Mira: …' } | null       // already worded: the sender's first name, or the system line's sentence (`groupPreview`)
+}
+type InboxDirect = {
+  kind: 'direct',
   conversationId, memberId: string | null, name, avatarUrl: string | null,   // null → initialsAvatar(memberId, name)
   isHost: boolean,                     // she is the Gastgeberin (the conversation may have no connection)
   departed: boolean,                   // she deleted her account: memberId null, name "Gelöschtes Mitglied", read-only

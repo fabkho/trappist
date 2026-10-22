@@ -15,3 +15,17 @@ export async function connectMembers(asking: Member, answering: Member): Promise
   if (!conversation.data) throw new Error('Fixture: no conversation after the accept')
   return conversation.data
 }
+
+/**
+ * Makes a group the way the app does (`create_group`: the creator is admin, the others are her connections, each
+ * already in) and returns its conversation id. Throws with the database's key when it refuses.
+ */
+export async function makeGroup(creator: Member, others: Member[], title: string): Promise<string> {
+  const { data, error } = await creator.client.rpc('create_group', {
+    p_title: title,
+    p_members: others.map((m) => m.id),
+    p_client_id: crypto.randomUUID(),
+  })
+  if (error) throw new Error(`Fixture group failed: ${error.message}`)
+  return data as string
+}

@@ -154,9 +154,10 @@ export const useSafetyStore = defineStore('safety', () => {
     const inbox = useInboxStore()
     useFeedStore().dropAuthor(memberId)
     if (map.members.some((m) => m.id === memberId)) map.members = map.members.filter((m) => m.id !== memberId)
-    const gone = inbox.conversations.filter((c) => c.memberId === memberId)
+    // A group has no one member (`kind: 'group'`): a block inside a group is the database's (it filters the thread), not the list's.
+    const gone = inbox.conversations.filter((c) => c.kind === 'direct' && c.memberId === memberId)
     if (gone.length) {
-      inbox.conversations = inbox.conversations.filter((c) => c.memberId !== memberId)
+      inbox.conversations = inbox.conversations.filter((c) => !(c.kind === 'direct' && c.memberId === memberId))
       inbox.unreadTotal = Math.max(0, inbox.unreadTotal - gone.reduce((sum, c) => sum + c.unread, 0))
     }
     if (inbox.incoming.some((r) => r.memberId === memberId)) {

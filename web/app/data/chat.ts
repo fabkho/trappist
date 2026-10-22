@@ -4,6 +4,8 @@ import { avatarPublicUrl, translateProfileError } from './profile'
 import { voiceExtension, voiceMime } from '@fabkho/ui/pure/voice'
 import { toMessageBook, type MessageBook, type MessageBookPayload, type MessageBookRow } from './bookMoment'
 import { COVER_STORE_WAIT_MS } from './profile'
+import { GROUP_RULES } from './groupErrors'
+import type { GroupInfo } from './groups'
 
 // -------------------------------------------------------------------- types
 
@@ -89,6 +91,12 @@ export type Message = {
   media: MessageMedia | null
   /** The card of a `book` message (its `cover` the path in `covers`); null for any other kind. */
   book: MessageBook | null
+  /**
+   * A group's system line names people (`body` is the key: `group_added` …): who did it and to whom, as ids the app words
+   * („Du“, „dich“, a name, „Gelöschtes Mitglied“ for a member who has gone). Null on every other message.
+   */
+  actorId: string | null
+  subjectId: string | null
 }
 
 // The six reactions (`REACTIONS`, `ReactionEmoji`, `isReaction`) live in `./reactions`, shared with the Feed.
@@ -110,12 +118,13 @@ export function isFromDeletedMember(message: Pick<Message, 'senderId' | 'kind'>)
 }
 
 /**
- * Who a conversation is with: the chat's head. `departed`: she deleted her
+ * Who a 1:1 conversation is with: the chat's head. `departed`: she deleted her
  * account; `memberId` is null, `name` is "Gelöschtes Mitglied", there is no
  * photo, and the conversation is read-only (sending is refused): show it
  * without the composer and without a profile to open.
  */
-export type ConversationInfo = {
+export type DirectInfo = {
+  kind: 'direct'
   conversationId: string
   memberId: string | null
   name: string
@@ -125,6 +134,9 @@ export type ConversationInfo = {
   /** She is the host (Gastgeberin): a small label in the chat's head. */
   isHost: boolean
 }
+
+/** What a conversation is: a 1:1 (`DirectInfo`) or a group (`GroupInfo`, data/groups.ts). Both have `conversationId` and `name`. */
+export type ConversationInfo = DirectInfo | GroupInfo
 
 /** The longest text message (characters, after trimming). The database decides. */
 export const MESSAGE_MAX = 2000
@@ -203,7 +215,7 @@ const RULES: Array<{ match: string; sentence: string }> = [
 /** German sentence for a refusal from the chat functions (send, read, page, phone). */
 export function translateChatError(message: string): string {
   const m = message.toLowerCase()
-  return RULES.find((r) => m.includes(r.match))?.sentence ?? translateProfileError(message)
+  return (RULES.find((r) => m.includes(r.match)) ?? GROUP_RULES.find((r) => m.includes(r.match)))?.sentence ?? translateProfileError(message)
 }
 
 /**
@@ -248,6 +260,8 @@ export type MessageRow = {
   media_duration_ms?: number | null
   media_peaks?: number[] | null
   book?: MessageBookRow | null
+  actor_id?: string | null
+  subject_id?: string | null
 }
 
 /** A message row (RPC or `message.new` payload) as the app's `Message`. */
@@ -275,6 +289,8 @@ export function toMessage(row: MessageRow): Message {
           }
         : null,
     book: row.kind === 'book' ? toMessageBook(row.book) : null,
+    actorId: row.actor_id ?? null,
+    subjectId: row.subject_id ?? null,
   }
 }
 
@@ -523,11 +539,11 @@ export function createChat(client: SupabaseClient) {
     /**
      * One message of a conversation she is in, by id: the original of an answer
      * that is not in the page she has loaded. Null when there is no such message
-     * (deleted meanwhile), or when it is not one of hers to read (the row is
-     * guarded by `messages_select_parties`, like every read of the thread).
+     * (deleted meanwhile), or when it is not one of hers to read (a group's window
+     * and block filter, a 1:1's parties: `conversation_message` applies both).
      */
     async message(id: string): Promise<Loaded<Message | null>> {
-      const { data, error } = await client.from('messages').select('*').eq('id', id).maybeSingle<MessageRow>()
+      const { data, error } = await client.rpc('conversation_message', { p_id: id }).maybeSingle<MessageRow>()
       if (error) {
         if (error.code === '22P02') return loaded(null)
         return failed(translateChatError(error.message))
@@ -536,15 +552,12 @@ export function createChat(client: SupabaseClient) {
     },
 
     /**
-     * Every reaction in the conversation (both members'; the database shows
-     * them only to its two members). Read with the thread and again after a gap
-     * in the live channel.
+     * Every reaction in the conversation she may see (a 1:1's two members, a group's
+     * members inside her window and without the blocked). Read with the thread and
+     * again after a gap in the live channel.
      */
     async reactions(conversationId: string): Promise<Loaded<Reaction[]>> {
-      const { data, error } = await client
-        .from('message_reactions')
-        .select('message_id, account_id, emoji, messages!inner(conversation_id)')
-        .eq('messages.conversation_id', conversationId)
+      const { data, error } = await client.rpc('conversation_reactions', { p_conversation: conversationId })
       if (error) {
         if (error.code === '22P02') return failed(translateChatError('message_conversation_unavailable'))
         return failed(translateChatError(error.message))
@@ -582,10 +595,10 @@ export function createChat(client: SupabaseClient) {
     },
 
     /**
-     * Who the conversation is with (for the chat's head when opened by its id).
+     * Who a 1:1 conversation is with (for the chat's head when opened by its id); a group is `createGroups(client).info`.
      * `departed` when she deleted her account: read it, never write into it.
      */
-    async info(conversationId: string): Promise<Loaded<ConversationInfo>> {
+    async info(conversationId: string): Promise<Loaded<DirectInfo>> {
       const { data, error } = await client
         .rpc('conversation_info', { p_conversation: conversationId })
         .maybeSingle<{
@@ -600,6 +613,7 @@ export function createChat(client: SupabaseClient) {
       if (!data) return failed(translateChatError('message_conversation_unavailable'))
       const departed = data.member_id === null
       return loaded({
+        kind: 'direct',
         conversationId: data.conversation_id,
         memberId: data.member_id,
         name: departed ? DELETED_MEMBER_NAME : (data.name ?? ''),

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { chat } from '~/copy/chat'
+import { groups as groupsCopy } from '~/copy/groups'
 import { andSentence, reasonSentence, sentenceParts, matching as matchingCopy } from '~/copy/matching'
 import { member as memberCopy } from '~/copy/member'
 import { safety as safetyCopy } from '~/copy/safety'
 import { DELETED_MEMBER_NAME, isFromDeletedMember, MESSAGE_MAX, systemText, type ReactionEmoji } from '~/data/chat'
+import { firstName } from '~/data/groups'
 import { REACTIONS } from '~/data/reactions'
 import { PHOTO_ACCEPT } from '~/data/chatPhoto'
 import { VOICE_MAX_MS } from '~/data/chatVoice'
@@ -13,6 +15,7 @@ import { coverFrom, reasonBook, type Reason } from '~/data/matching'
 import type { MemberProfile } from '~/data/members'
 import { bookOfMoment } from '~/data/bookMoment'
 import { useChatStore, type ChatItem, type ItemBook } from '~/stores/chat'
+import { useThread } from '#layers/chat/app/composables/useThread'
 import { useProfileStore } from '~/stores/profile'
 import { useSafetyStore } from '~/stores/safety'
 
@@ -63,7 +66,9 @@ const router = useRouter()
 const store = useChatStore()
 
 const id = computed(() => String(route.params.id))
-useHead(() => ({ title: chat.title(store.info?.name ?? null) }))
+/** The page's name: the other member's (1:1) or the group's. */
+const pageTitle = computed(() => (store.group ? groupsCopy.head.title(store.group.name) : chat.title(store.info?.name ?? null)))
+useHead(() => ({ title: pageTitle.value }))
 
 watch(id, (next) => void store.open(next), { immediate: true })
 onBeforeUnmount(() => store.close())
@@ -76,12 +81,16 @@ const draft = computed({
 // The thread's frame is UiChatThread (@fabkho/ui); the app says what one run is.
 const now = ref(new Date())
 const thread = useTemplateRef<{ scroller: HTMLElement | null; stick: () => void; toNewest: () => void; jumpTo: (id: string) => Promise<void> }>('thread')
-const sameRun = (before: ChatItem, item: ChatItem) => before.kind !== 'system' && item.kind !== 'system' && before.mine === item.mine
+// A 1:1's runs are hers and mine; a group's are one member's each (the layer's `sameRun`), a name over the first bubble and
+// a face beside the last of a run.
+const groupThread = useThread(() => store.items, { me: () => store.me })
+const sameRun = (before: ChatItem, item: ChatItem) =>
+  store.group ? groupThread.sameRun(before, item) : before.kind !== 'system' && item.kind !== 'system' && before.mine === item.mine
 
 // ------------------------------------------------------------- the top bar
 
 function openProfile() {
-  const memberId = store.info?.memberId
+  const memberId = store.direct?.memberId
   if (memberId) void router.replace({ query: { ...route.query, mitglied: memberId } })
 }
 
@@ -93,7 +102,7 @@ function back() {
 const safety = useSafetyStore()
 /** The ⋯: block or report her, this conversation going along with a report. */
 function openMenu() {
-  const info = store.info
+  const info = store.direct
   if (!info?.memberId) return
   safety.start({ memberId: info.memberId, name: info.name, conversationId: id.value })
 }
@@ -117,13 +126,13 @@ const since = computed(() => {
 // keeps them per member). The host's conversation keeps a quieter head, so it
 // asks for nothing more.
 watch(
-  () => [store.info?.memberId, store.info?.departed, store.info?.isHost] as const,
+  () => [store.direct?.memberId, store.direct?.departed, store.direct?.isHost] as const,
   ([memberId, departed, isHost]) => {
     if (memberId && !departed) void store.loadCompanion(memberId, !!isHost)
   },
   { immediate: true },
 )
-const companion = computed(() => (store.info?.memberId ? (store.companions[store.info.memberId] ?? null) : null))
+const companion = computed(() => (store.direct?.memberId ? (store.companions[store.direct.memberId] ?? null) : null))
 const her = computed<MemberProfile | null>(() => companion.value?.profile ?? null)
 const shared = computed<Reason[]>(() => companion.value?.shared ?? [])
 
@@ -135,7 +144,7 @@ const shared = computed<Reason[]>(() => companion.value?.shared ?? [])
  */
 const view = computed(() => {
   if (store.status !== 'ready') return store.status
-  const info = store.info
+  const info = store.direct
   if (!info || store.thread?.hasMore || !info.memberId || info.departed) return 'ready'
   return companion.value ? 'ready' : 'loading'
 })
@@ -143,7 +152,7 @@ const view = computed(() => {
 /** The mono line under her name: where she lives, and since when you write. */
 const headMeta = computed(() => {
   const parts = [her.value?.city ?? null]
-  if (!store.info?.isHost && since.value) parts.push(chat.since(since.value))
+  if (!store.direct?.isHost && since.value) parts.push(chat.since(since.value))
   return parts.filter(Boolean).join(' · ')
 })
 
@@ -152,7 +161,7 @@ const profile = useProfileStore()
 /** „Was euch verbindet“: the strongest reason (its title in the serif), the next run on, the book's cover. */
 const bond = computed(() => {
   const reasons = shared.value.filter((r) => r.kind !== 'spark').slice(0, 2)
-  if (!reasons[0] || store.info?.isHost) return null
+  if (!reasons[0] || store.direct?.isHost) return null
   const mine = profile.profile
   const hers = her.value
   const about = reasons.map(reasonBook).find(Boolean) ?? null
@@ -238,7 +247,7 @@ watch(bookShown, (next) => next && (bookKept.value = next))
 // Her stored number is asked for while the chat opens, so "Nummer teilen" opens
 // straight on its step and its field can take the keyboard in the same tap.
 watch(
-  () => view.value === 'ready' && !!store.info && !store.info.departed,
+  () => view.value === 'ready' && !!store.direct && !store.direct.departed,
   (ready) => ready && void store.loadOwnPhone(),
   { immediate: true },
 )
@@ -306,7 +315,7 @@ function openQuote(id: string) {
 
 // ------------------------------------------------------------- reactions
 
-const canReact = computed(() => view.value === 'ready' && !!store.info && !store.info.departed)
+const canReact = computed(() => view.value === 'ready' && !!store.info && !store.direct?.departed && !store.group?.left)
 async function react(messageId: string, emoji: string) {
   mediaError.value = null
   if (!(await store.react(messageId, emoji as ReactionEmoji))) mediaError.value = chat.reactions.failed
@@ -333,8 +342,29 @@ function mediaFailed(path: string | null | undefined) {
 }
 
 const profileLabel = computed(() =>
-  store.info ? chat.openProfile(store.info.isHost ? `${store.info.name}, ${memberCopy.host}` : store.info.name) : '',
+  store.direct ? chat.openProfile(store.direct.isHost ? `${store.direct.name}, ${memberCopy.host}` : store.direct.name) : '',
 )
+
+// ------------------------------------------------------------------ a group
+
+/** The group's info sheet (members, leave); opened from the top bar's „Gruppeninfo“. */
+const infoOpen = ref(false)
+
+/** Who wrote a message of a group, for the name over a run and for the screen reader; null for hers (and in a 1:1). */
+function senderOf(item: ChatItem): string | null {
+  if (!store.group || item.mine || item.kind === 'system') return null
+  if (item.senderId === null) return DELETED_MEMBER_NAME
+  const member = store.authorById.get(item.senderId)
+  return member ? firstName(member.name) : groupsCopy.thread.unknownSender
+}
+
+/** The member a bubble's face draws: one who left keeps hers (D8); a deleted account or somebody the database does not tell has none. */
+const memberOf = (item: ChatItem) => (item.senderId ? (store.authorById.get(item.senderId) ?? null) : null)
+
+/** She left the group from its info: up to Friends, where the row is gone. */
+function leftGroup() {
+  void router.replace('/friends')
+}
 </script>
 
 <template>
@@ -342,7 +372,7 @@ const profileLabel = computed(() =>
        UiChatThread is fixed to the screen, so the wrapper takes no room. The h1 is the page's name for
        assistive tech (the head draws her name as a button). -->
   <main>
-    <h1 class="sr-only">{{ chat.title(store.info?.name ?? null) }}</h1>
+    <h1 class="sr-only">{{ pageTitle }}</h1>
     <UiChatThread
       ref="thread"
       :items="store.items"
@@ -351,12 +381,12 @@ const profileLabel = computed(() =>
       :has-more="!!store.thread?.hasMore"
       :older-status="store.olderStatus"
       :load-older="store.loadOlder"
-      :label="chat.title(store.info?.name ?? null)"
-      :author="store.info?.name ?? null"
+      :label="pageTitle"
+      :author="store.direct?.name ?? null"
       :conversation-key="id"
       :offline="store.offline"
       :error="mediaError"
-      :notice="store.info?.departed ? chat.departed.readOnly : null"
+      :notice="store.direct?.departed ? chat.departed.readOnly : store.group?.left ? groupsCopy.head.left : null"
       :head-shown="headShown"
     >
       <template #loading-head>
@@ -388,52 +418,65 @@ const profileLabel = computed(() =>
         <!-- The head: the conversation begins with her, as a book page begins with its cover. -->
         <div ref="head" class="head" data-testid="chat.stage">
           <UiAmbient :colors="null" />
-          <span v-if="store.info!.departed" class="who" data-testid="chat.profile" data-departed="true">
-            <MemberAvatar :member-id="null" :name="store.info!.name" size="xl" solid />
-            <span class="name text-ink-muted" data-testid="chat.name">{{ store.info!.name }}</span>
-          </span>
-          <button v-else type="button" class="who" data-testid="chat.profile" @click="openProfile">
-            <MemberAvatar :member-id="store.info!.memberId" :name="store.info!.name" :photo="store.info!.avatarUrl" size="xl" solid />
-            <span class="name">
-              <span class="truncate" data-testid="chat.name">{{ store.info!.name }}</span>
-              <MemberHostBadge v-if="store.info!.isHost" />
+          <ChatGroupHead v-if="store.group" :info="store.group" :me="store.me" />
+          <template v-else>
+            <span v-if="store.direct!.departed" class="who" data-testid="chat.profile" data-departed="true">
+              <MemberAvatar :member-id="null" :name="store.direct!.name" size="xl" solid />
+              <span class="name text-ink-muted" data-testid="chat.name">{{ store.direct!.name }}</span>
             </span>
-            <span class="sr-only">{{ chat.openProfileHint }}</span>
-          </button>
-          <p v-if="store.info!.departed" class="figures relative mt-sm text-meta text-ink-faint">
-            {{ chat.departed.readOnly }}
-          </p>
-          <p v-else-if="headMeta" class="figures relative mt-sm text-meta text-ink-faint" data-testid="chat.stageMeta">
-            {{ headMeta }}
-          </p>
-
-          <div v-if="bond" class="bond" data-testid="chat.bond">
-            <UiCover
-              v-if="bond.book"
-              :title="bond.book.title"
-              :authors="bond.book.author ? [bond.book.author] : []"
-              :src="bond.book.cover"
-              size="sm"
-              decorative
-            />
-            <p class="flex min-w-0 flex-col gap-xxs text-left">
-              <span class="eyebrow">{{ matchingCopy.title }}</span>
-              <span class="text-subhead text-ink">
-                <template v-for="(part, index) in bond.lead" :key="index">
-                  <span v-if="part.title" class="book-title">{{ part.text }}</span>
-                  <template v-else>{{ part.text }}</template>
-                </template>
+            <button v-else type="button" class="who" data-testid="chat.profile" @click="openProfile">
+              <MemberAvatar :member-id="store.direct!.memberId" :name="store.direct!.name" :photo="store.direct!.avatarUrl" size="xl" solid />
+              <span class="name">
+                <span class="truncate" data-testid="chat.name">{{ store.direct!.name }}</span>
+                <MemberHostBadge v-if="store.direct!.isHost" />
               </span>
-              <span v-if="bond.more" class="text-caption text-ink-faint">{{ bond.more }}</span>
+              <span class="sr-only">{{ chat.openProfileHint }}</span>
+            </button>
+            <p v-if="store.direct!.departed" class="figures relative mt-sm text-meta text-ink-faint">
+              {{ chat.departed.readOnly }}
             </p>
-          </div>
+            <p v-else-if="headMeta" class="figures relative mt-sm text-meta text-ink-faint" data-testid="chat.stageMeta">
+              {{ headMeta }}
+            </p>
+
+            <div v-if="bond" class="bond" data-testid="chat.bond">
+              <UiCover
+                v-if="bond.book"
+                :title="bond.book.title"
+                :authors="bond.book.author ? [bond.book.author] : []"
+                :src="bond.book.cover"
+                size="sm"
+                decorative
+              />
+              <p class="flex min-w-0 flex-col gap-xxs text-left">
+                <span class="eyebrow">{{ matchingCopy.title }}</span>
+                <span class="text-subhead text-ink">
+                  <template v-for="(part, index) in bond.lead" :key="index">
+                    <span v-if="part.title" class="book-title">{{ part.text }}</span>
+                    <template v-else>{{ part.text }}</template>
+                  </template>
+                </span>
+                <span v-if="bond.more" class="text-caption text-ink-faint">{{ bond.more }}</span>
+              </p>
+            </div>
+          </template>
         </div>
       </template>
 
       <template #message="{ item, signed, endsRun, reacting, placement, highlight, openReactions, closeReactions }">
         <!-- A system line: centred, quiet, no bubble. -->
+        <ChatSystemLine
+          v-if="item.kind === 'system' && store.group"
+          :class="store.fresh.has(item.key) ? 'chat-arrive' : ''"
+          :body="item.body"
+          :actor-id="item.actorId"
+          :subject-id="item.subjectId"
+          :members="[...store.authorById.values()]"
+          :me="store.me"
+          :book="store.group.book?.title ?? null"
+        />
         <p
-          v-if="item.kind === 'system'"
+          v-else-if="item.kind === 'system'"
           class="system px-lg py-xs text-center text-caption text-ink-faint"
           :class="store.fresh.has(item.key) ? 'chat-arrive' : ''"
           data-testid="chat.system"
@@ -448,7 +491,7 @@ const profileLabel = computed(() =>
           :read="item.key === store.readKey"
           :fresh="store.fresh.has(item.key)"
           :signed="signed"
-          :author="store.info?.name ?? null"
+          :author="store.group ? senderOf(item) : (store.direct?.name ?? null)"
           :ends-run="endsRun"
           :can-react="canReact"
           :emojis="REACTIONS"
@@ -466,9 +509,17 @@ const profileLabel = computed(() =>
           @media-failed="mediaFailed"
         >
           <template #sender="{ signed: first }">
-            <p v-if="isFromDeletedMember(item) && first" class="px-xs pb-xs text-caption text-ink-faint" data-testid="chat.departedName">
+            <!-- A group: the name over the first bubble of somebody else's run (DESIGN §2: ink-muted, medium, never coloured). -->
+            <p v-if="store.group && first && senderOf(item)" class="px-xs pb-xs text-caption font-medium text-ink-muted" data-testid="chat.sender">
+              {{ senderOf(item) }}
+            </p>
+            <p v-else-if="isFromDeletedMember(item) && first" class="px-xs pb-xs text-caption text-ink-faint" data-testid="chat.departedName">
               {{ DELETED_MEMBER_NAME }}
             </p>
+          </template>
+          <!-- A group: her face beside the last bubble of a run. -->
+          <template v-if="store.group" #face>
+            <MemberAvatar :member-id="item.senderId" :name="memberOf(item)?.name ?? null" :photo="memberOf(item)?.avatarUrl ?? null" size="xs" solid />
           </template>
           <template v-if="item.kind === 'phone_share'" #body="{ quote, tapQuote }">
             <ChatPhoneCard :number="item.body" :mine="item.mine">
@@ -489,14 +540,26 @@ const profileLabel = computed(() =>
         <!-- Her name while the head is out of sight. The test ids are the head's while it is there. -->
         <Transition name="chat-title">
           <span
-            v-if="titleShown && store.info!.departed"
+            v-if="titleShown && store.direct?.departed"
             key="departed"
             class="title text-ink-muted"
             :data-testid="headShown ? undefined : 'chat.profile'"
             :data-departed="headShown ? undefined : 'true'"
           >
-            <span class="truncate" :data-testid="headShown ? undefined : 'chat.name'">{{ store.info!.name }}</span>
+            <span class="truncate" :data-testid="headShown ? undefined : 'chat.name'">{{ store.direct!.name }}</span>
           </span>
+          <!-- A group: its name, which opens its info. -->
+          <button
+            v-else-if="titleShown && store.group"
+            key="group"
+            type="button"
+            class="title pointer-events-auto"
+            :aria-label="groupsCopy.head.info"
+            :data-testid="headShown ? undefined : 'chat.profile'"
+            @click="infoOpen = true"
+          >
+            <span class="truncate" :data-testid="headShown ? undefined : 'chat.name'">{{ store.group.name }}</span>
+          </button>
           <button
             v-else-if="titleShown"
             key="member"
@@ -506,19 +569,28 @@ const profileLabel = computed(() =>
             :data-testid="headShown ? undefined : 'chat.profile'"
             @click="openProfile"
           >
-            <span class="truncate" :data-testid="headShown ? undefined : 'chat.name'">{{ store.info!.name }}</span>
-            <MemberHostBadge v-if="store.info!.isHost" />
+            <span class="truncate" :data-testid="headShown ? undefined : 'chat.name'">{{ store.direct!.name }}</span>
+            <MemberHostBadge v-if="store.direct!.isHost" />
           </button>
         </Transition>
 
         <UiRoundButton
-          v-if="store.info?.memberId && !store.info.departed"
+          v-if="store.direct?.memberId && !store.direct.departed"
           class="pointer-events-auto"
           icon="more"
-          :label="safetyCopy.menuButton(store.info.name)"
+          :label="safetyCopy.menuButton(store.direct.name)"
           aria-haspopup="dialog"
           data-testid="chat.menu"
           @click="openMenu"
+        />
+        <UiRoundButton
+          v-else-if="store.group"
+          class="pointer-events-auto"
+          icon="people"
+          :label="groupsCopy.head.info"
+          aria-haspopup="dialog"
+          data-testid="group.infoButton"
+          @click="infoOpen = true"
         />
         <span v-else class="size-(--size-touch)" aria-hidden="true" />
       </template>
@@ -543,7 +615,7 @@ const profileLabel = computed(() =>
             <UiComposerChip :label="chat.composer.shareBookLabel" icon="book" data-testid="chat.shareBook" @click="bookSheetOpen = true">
               {{ chat.composer.shareBook }}
             </UiComposerChip>
-            <UiComposerChip :label="chat.composer.sharePhone" data-testid="chat.sharePhone" @click="phoneOpen = true">
+            <UiComposerChip v-if="store.direct" :label="chat.composer.sharePhone" data-testid="chat.sharePhone" @click="phoneOpen = true">
               <template #icon>
                 <!-- A handset, on the same grid. -->
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" :style="{ strokeWidth: 'var(--stroke-icon)' }" aria-hidden="true">
@@ -559,6 +631,7 @@ const profileLabel = computed(() =>
       <ChatPhoneSheet v-model:open="phoneOpen" />
       <ChatBookSheet v-model:open="bookSheetOpen" />
       <ProfileBookSheet v-if="bookKept" v-model:open="bookOpen" :book="bookOfMoment(bookKept)" />
+      <ChatGroupInfo v-if="store.group" v-model:open="infoOpen" :conversation-id="id" @left="leftGroup" />
       <UiGifPicker v-model:open="gifOpen" :search="searchGifs" :feeds="gifFeeds" :placeholder="chat.gifPicker.placeholder" @pick="sendGif">
         <template #attribution><p class="text-caption text-ink-muted" data-testid="chat.klipyMark">{{ chat.gifPicker.powered }}</p></template>
       </UiGifPicker>

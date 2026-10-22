@@ -4,7 +4,9 @@ import {
   MESSAGE_MAX,
   newClientId,
   translateChatError,
+  DELETED_MEMBER_NAME,
   type ConversationInfo,
+  type DirectInfo,
   type MediaKind,
   type Message,
   type MessageKind,
@@ -12,13 +14,15 @@ import {
   type ReactionEmoji,
 } from '~/data/chat'
 import { bookPreview, messageBookOf, messageBookPayload, messageBookProblem, type BookDraft, type MessageBook, type MessageBookPayload } from '~/data/bookMoment'
-import { PhotoError, preparePhoto } from '~/data/chatPhoto'
+import { GROUP_PHOTO_MAX_EDGE, PhotoError, preparePhoto } from '~/data/chatPhoto'
 import { VOICE_LIMITS, VOICE_MAX_MS } from '~/data/chatVoice'
 import { createKlipy, customerIdFor, type GifFeed, type GifItem } from '~/data/klipy'
 import { quoteName, quotePreview, type Quoted, type ReplyWords } from '#layers/ui/app/utils/chat/reply'
 import { checkVoice, mimeOfPath, voiceMime, type VoiceMime } from '@fabkho/ui/pure/voice'
 import { chat as chatCopy } from '~/copy/chat'
+import { groups as groupsCopy } from '~/copy/groups'
 import { createInbox } from '~/data/inbox'
+import { createGroups, type GroupInfo, type GroupMember } from '~/data/groups'
 import { createMatching, type Reason } from '~/data/matching'
 import { worthSigningAgain } from '~/data/media'
 import { createMembers, type MemberProfile } from '~/data/members'
@@ -34,7 +38,9 @@ import {
   type QueueSnapshot,
 } from '~/data/saveQueue'
 import { compareCreated } from '#layers/ui/app/utils/chat/timeline'
+import { insertMessage, laterCursor, readPoint } from '#layers/chat/app/utils/thread'
 import { usePushStore } from '~/stores/push'
+import { useInboxStore } from '~/stores/inbox'
 import { useRealtimeStore } from '~/stores/realtime'
 import { useSessionStore } from '~/stores/session'
 
@@ -110,6 +116,9 @@ export type ChatItem = {
   key: string
   id: string | null
   senderId: string | null
+  /** A group's system line: who did it and to whom (the page words it: „Mira hat dich hinzugefügt.“); null elsewhere. */
+  actorId: string | null
+  subjectId: string | null
   kind: MessageKind
   body: string
   createdAt: string
@@ -182,6 +191,8 @@ type Thread = {
 export type ChatStatus = 'idle' | 'loading' | 'ready' | 'unavailable' | 'error'
 
 const UNAVAILABLE = translateChatError('message_conversation_unavailable')
+/** She is not in the group (any more), or there is none: the database's `group_unavailable`. */
+const GROUP_UNAVAILABLE = translateChatError('group_unavailable')
 const SOMETHING_WRONG = translateProfileError('')
 const OFFLINE = translateProfileError('failed to fetch')
 
@@ -296,11 +307,29 @@ export const useChatStore = defineStore('chat', () => {
    */
   const herReads: Record<string, { upTo: string; readAt: string }> = {}
 
+  /**
+   * A group has no read mark per message, only her cursor on the server: how far she has told it she read, per group
+   * (`readPoint` says where it moves next), kept across opens and moved by her other devices' `message.read`.
+   */
+  const groupMarked: Record<string, string | null> = {}
+
   /** The conversation is on screen and the page visible: what comes in is read. */
   const visible = ref(false)
 
   const me = computed(() => session.user?.id ?? null)
   const info = computed(() => (conversationId.value ? (infos[conversationId.value] ?? null) : null))
+  /** The open conversation as a 1:1 (the head, her profile, the phone card are its) or as a group; the other is null. */
+  const direct = computed<DirectInfo | null>(() => (info.value?.kind === 'direct' ? info.value : null))
+  const group = computed<GroupInfo | null>(() => (info.value?.kind === 'group' ? info.value : null))
+  /** The open group's members by id, for names over runs and the face beside the last bubble of one. */
+  const memberById = computed(() => new Map((group.value?.members ?? []).map((m) => [m.id, m])))
+  /**
+   * Everybody a line of the open group can name: its members and those who left (D8: an old line keeps her name). Whoever is
+   * in neither (blocked, hidden, banned) is not told by the database, and a deleted account has no id at all.
+   */
+  const authorById = computed(
+    () => new Map<string, { id: string; name: string; avatarUrl: string | null }>([...(group.value?.formerMembers ?? []), ...(group.value?.members ?? [])].map((m) => [m.id, m])),
+  )
   const thread = computed(() => (conversationId.value ? (threads[conversationId.value] ?? null) : null))
 
   /**
@@ -314,7 +343,7 @@ export const useChatStore = defineStore('chat', () => {
 
   function api() {
     const client = useBackend()
-    return client ? { chat: createChat(client), inbox: createInbox(client) } : null
+    return client ? { chat: createChat(client), inbox: createInbox(client), groups: createGroups(client) } : null
   }
 
   // ------------------------------------------------------------ the thread
@@ -345,18 +374,8 @@ export const useChatStore = defineStore('chat', () => {
     if (read && !message.readAt && message.senderId === me.value && compareCreated(message, { createdAt: read.upTo }) <= 0) {
       message = { ...message, readAt: read.readAt }
     }
-    const at = t.messages.findIndex(
-      (m) => m.id === message.id || (message.clientId !== null && m.clientId === message.clientId && m.senderId === message.senderId),
-    )
-    if (at >= 0) {
-      t.messages[at] = { ...t.messages[at]!, ...message, readAt: message.readAt ?? t.messages[at]!.readAt }
-      return false
-    }
-    // Almost always the newest; a catch-up may bring one from between.
-    let index = t.messages.length
-    while (index > 0 && compareCreated(t.messages[index - 1]!, message) > 0) index--
-    t.messages.splice(index, 0, message)
-    return true
+    // The thread's own rule (`layers/chat`): merge by id or client id, else insert where the time says.
+    return insertMessage(t.messages, message, (old, next) => ({ readAt: next.readAt ?? old.readAt }))
   }
 
   function merge(conversation: string, messages: Message[]) {
@@ -374,6 +393,8 @@ export const useChatStore = defineStore('chat', () => {
       key: m.clientId ?? m.id,
       id: m.id,
       senderId: m.senderId,
+      actorId: m.actorId,
+      subjectId: m.subjectId,
       kind: m.kind,
       body: m.body,
       createdAt: m.createdAt,
@@ -426,6 +447,8 @@ export const useChatStore = defineStore('chat', () => {
         key: upload.clientId,
         id: null,
         senderId: self,
+        actorId: null,
+        subjectId: null,
         kind: 'media',
         body: '',
         createdAt: upload.createdAt,
@@ -503,6 +526,19 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   /**
+   * Who a quoted message's sender is called: a 1:1's other member (her name is the conversation's), a group's member by
+   * her id (a member who has gone, or whom the group no longer lists: „Ehemaliges Mitglied“; a deleted account:
+   * „Gelöschtes Mitglied“).
+   */
+  function nameBehind(conversation: string | null, senderId: string | null): string {
+    const about = conversation ? infos[conversation] : null
+    if (about?.kind !== 'group') return about?.name ?? ''
+    if (senderId === null) return DELETED_MEMBER_NAME
+    const known = about.members.find((m) => m.id === senderId) ?? about.formerMembers.find((m) => m.id === senderId)
+    return known?.name ?? groupsCopy.thread.unknownSender
+  }
+
+  /**
    * The quote a message carries: the message it answers, from the thread or from
    * what was fetched for it. Null while that fetch is out (it comes with the
    * quote a moment later), and null when it answers nothing; a message that is
@@ -516,7 +552,7 @@ export const useChatStore = defineStore('chat', () => {
       return {
         id: known.id,
         mine,
-        name: quoteName(mine, mine ? '' : (infos[conversation]?.name ?? ''), replyWords),
+        name: quoteName(mine, mine ? '' : nameBehind(conversation, known.senderId), replyWords),
         preview: quotePreview(quotedOf(known), replyWords),
       }
     }
@@ -531,7 +567,7 @@ export const useChatStore = defineStore('chat', () => {
     return {
       id: item.id,
       mine: item.mine,
-      name: quoteName(item.mine, info.value?.name ?? '', replyWords),
+      name: quoteName(item.mine, nameBehind(conversationId.value, item.senderId), replyWords),
       preview: quotePreview(quotedOf(item), replyWords),
     }
   })
@@ -571,6 +607,8 @@ export const useChatStore = defineStore('chat', () => {
       key: job.clientId,
       id: null,
       senderId: me.value,
+      actorId: null,
+      subjectId: null,
       kind: job.kind,
       body: job.body,
       createdAt: job.createdAt,
@@ -723,7 +761,7 @@ export const useChatStore = defineStore('chat', () => {
     replyTo: string | null = null,
   ): boolean {
     const id = conversationId.value
-    if (!id) return false
+    if (!id || group.value?.left) return false
     if (!owner.value && me.value) attach(me.value)
     if (!owner.value) return false
     const clientId = newClientId()
@@ -757,7 +795,8 @@ export const useChatStore = defineStore('chat', () => {
     if (!id || !repo) return SOMETHING_WRONG
     let prepared
     try {
-      prepared = await preparePhoto(file)
+      // A group's photos are 1280 px (the egress of up to 30 members); a 1:1's stay 1600.
+      prepared = await preparePhoto(file, group.value ? GROUP_PHOTO_MAX_EDGE : undefined)
     } catch (error) {
       const reason = error instanceof PhotoError ? error.reason : 'unreadable'
       return chatCopy.photoErrors[reason]
@@ -886,6 +925,8 @@ export const useChatStore = defineStore('chat', () => {
 
   /** Her last stored message, once the other one has read it: where "Gelesen" goes. */
   const readKey = computed<string | null>(() => {
+    // „Gelesen“ is 1:1 only: a group has no read receipts (D9).
+    if (info.value?.kind === 'group') return null
     const list = items.value
     const last = [...list].reverse().find((item) => item.mine)
     return last && last.delivery === 'sent' && last.readAt ? last.key : null
@@ -894,6 +935,30 @@ export const useChatStore = defineStore('chat', () => {
   // ------------------------------------------------------------- open / load
 
   let generation = 0
+
+  /**
+   * Who a conversation is with, or what the group is: a 1:1's `conversation_info`, a group's `group_info`. The kind is
+   * known from the cache or Friends' row; a conversation opened by its address alone (a deep link, a push) is asked as a
+   * 1:1 first and as a group when the database knows no such 1:1 (one more call, for groups only). A conversation that
+   * is neither fails with the 1:1 sentence, as it always did.
+   */
+  async function readInfo(repo: NonNullable<ReturnType<typeof api>>, id: string, hint?: 'direct' | 'group'): Promise<Loaded<ConversationInfo>> {
+    const inboxRow = useInboxStore().conversations.find((c) => c.conversationId === id)
+    const kind = hint ?? infos[id]?.kind ?? inboxRow?.kind
+    if (kind === 'group') return repo.groups.info(id)
+    const direct = await repo.chat.info(id)
+    if (direct.error === null || kind === 'direct' || direct.error !== UNAVAILABLE) return direct
+    const asGroup = await repo.groups.info(id)
+    return asGroup.error === GROUP_UNAVAILABLE ? direct : asGroup
+  }
+
+  /** A group's names are what the Friends list words a live line from (`stores/inbox.ts`). */
+  function noteGroup(about: ConversationInfo) {
+    if (about.kind === 'group') useInboxStore().learnNames([...about.formerMembers, ...about.members])
+  }
+
+  /** The conversation is not there for her: no such one, or a group she is not in. */
+  const isUnavailable = (error: string | null) => error === UNAVAILABLE || error === GROUP_UNAVAILABLE
 
   /** Shows `id`: from the cache at once if it was open before, then from the server. */
   async function open(id: string): Promise<void> {
@@ -917,7 +982,7 @@ export const useChatStore = defineStore('chat', () => {
     if (!threads[id]) threads[id] = { messages: [], hasMore: false }
     const newest = held?.messages.at(-1)
     const [head, page, since, reactions] = await Promise.all([
-      repo.chat.info(id),
+      readInfo(repo, id),
       // The newest page: the thread the first time; on a return, the read states as they are now.
       repo.chat.messages(id),
       newest ? repo.chat.messagesSince(id, newest.createdAt) : Promise.resolve(null),
@@ -927,11 +992,12 @@ export const useChatStore = defineStore('chat', () => {
     const failed = head.error ?? (held ? null : page.error)
     if (failed !== null) {
       if (!held) delete threads[id]
-      status.value = failed === UNAVAILABLE ? 'unavailable' : held ? 'ready' : 'error'
+      status.value = isUnavailable(failed) ? 'unavailable' : held ? 'ready' : 'error'
       error.value = failed
       return
     }
     infos[id] = head.data!
+    noteGroup(head.data!)
     const t = threads[id]!
     if (since && since.error === null) merge(id, since.data)
     if (page.error === null) {
@@ -950,20 +1016,21 @@ export const useChatStore = defineStore('chat', () => {
    * read or put on the open conversation; a thread that is open already, or cached, is
    * left alone, and what could not be read is simply not cached.
    */
-  async function warm(id: string, memberId: string | null, isHost: boolean): Promise<void> {
+  async function warm(id: string, memberId: string | null, isHost: boolean, kind: 'direct' | 'group' = 'direct'): Promise<void> {
     if (threads[id] || conversationId.value === id) return
     const repo = api()
     const mine = attachment
     if (!repo) return
     const [head, page, reactions] = await Promise.all([
-      repo.chat.info(id),
+      readInfo(repo, id, kind),
       repo.chat.messages(id),
       repo.chat.reactions(id),
-      memberId ? loadCompanion(memberId, isHost) : null,
+      memberId && kind === 'direct' ? loadCompanion(memberId, isHost) : null,
     ])
     // Signed out meanwhile, or opened by her (then `open` owns the thread).
     if (mine !== attachment || threads[id] || head.error !== null || page.error !== null) return
     infos[id] = head.data
+    noteGroup(head.data)
     threads[id] = { messages: [], hasMore: page.data.hasMore }
     merge(id, [...page.data.messages].reverse())
     if (reactions.error === null) setReactions(id, reactions.data)
@@ -973,8 +1040,15 @@ export const useChatStore = defineStore('chat', () => {
   async function refreshInfo(id: string) {
     const repo = api()
     if (!repo) return
-    const head = await repo.chat.info(id)
-    if (head.error === null) infos[id] = head.data
+    const head = await readInfo(repo, id)
+    if (head.error === null) {
+      infos[id] = head.data
+      noteGroup(head.data)
+      return
+    }
+    // A group she was just taken out of, or left on another device: what is on screen stays to read, nothing more goes in.
+    const was = infos[id]
+    if (was?.kind === 'group' && head.error === GROUP_UNAVAILABLE) infos[id] = { ...was, left: true }
   }
 
   /** She left the chat. The thread stays cached. */
@@ -1133,6 +1207,20 @@ export const useChatStore = defineStore('chat', () => {
     const self = me.value
     if (!id || !t || !self || !visible.value || status.value !== 'ready') return
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+    const about = infos[id]
+    if (about?.kind === 'group') {
+      // A group has her cursor on the server, no mark per message (D9): tell it how far she has read, once per new line.
+      if (about.left) return
+      const point = readPoint(t.messages, groupMarked[id] ?? null, self)
+      const repo = api()
+      if (!point || !repo) return
+      const before = groupMarked[id] ?? null
+      groupMarked[id] = point
+      const result = await repo.chat.markRead(id, point)
+      // Not told: ask again with the next line (or the next visit), not never.
+      if (result.error !== null && groupMarked[id] === point) groupMarked[id] = before
+      return
+    }
     // Hers, a departed member's (`senderId` null) included; never a system line.
     const unread = t.messages.filter((m) => m.kind !== 'system' && m.senderId !== self && !m.readAt)
     if (unread.length === 0) return
@@ -1162,6 +1250,11 @@ export const useChatStore = defineStore('chat', () => {
       if (message.senderId !== me.value) scheduleRead()
     })
     live.on('message.read', ({ conversationId: id, readerId, upTo, readAt }) => {
+      // A group's `message.read` is hers only (another device of hers): the cursor moves, nothing is marked read on a bubble.
+      if (infos[id]?.kind === 'group') {
+        groupMarked[id] = laterCursor(groupMarked[id] ?? null, upTo)
+        return
+      }
       const fromHer = readerId !== me.value
       const before = herReads[id]
       if (fromHer && (!before || compareCreated({ createdAt: upTo }, { createdAt: before.upTo }) > 0)) {
@@ -1182,12 +1275,17 @@ export const useChatStore = defineStore('chat', () => {
       if (accountId === me.value && reacting.has(messageId)) return
       putReaction(id, messageId, accountId, emoji)
     })
+    // A group's members, name or roles changed, or she was taken out of it: the open one reads its head again.
+    live.on('group.changed', ({ conversationId: id }) => {
+      if (id === conversationId.value) void refreshInfo(id)
+    })
     live.on('resync', () => void catchUp())
     // The member of the open chat deleted her account (#21): the head turns
     // into "Gelöschtes Mitglied" and the composer into the read-only line.
     live.on('inbox.changed', ({ memberId, state }) => {
       const id = conversationId.value
-      if (state !== 'none' || !id || infos[id]?.memberId !== memberId) return
+      const about = id ? infos[id] : null
+      if (state !== 'none' || !id || about?.kind !== 'direct' || about.memberId !== memberId) return
       void refreshInfo(id)
     })
   }
@@ -1322,6 +1420,7 @@ export const useChatStore = defineStore('chat', () => {
     for (const key of Object.keys(infos)) delete infos[key]
     for (const key of Object.keys(drafts)) delete drafts[key]
     for (const key of Object.keys(herReads)) delete herReads[key]
+    for (const key of Object.keys(groupMarked)) delete groupMarked[key]
     for (const key of Object.keys(reactionsBy)) delete reactionsBy[key]
     for (const key of Object.keys(companions)) delete companions[key]
     companionGate.forget()
@@ -1342,7 +1441,7 @@ export const useChatStore = defineStore('chat', () => {
 
   function enqueue(kind: OutgoingKind, body: string, replyTo: string | null = null, book?: MessageBookPayload): boolean {
     const id = conversationId.value
-    if (!id) return false
+    if (!id || (group.value && group.value.left)) return false
     if (!owner.value && me.value) attach(me.value)
     if (!owner.value) return false
     const clientId = newClientId()
@@ -1448,11 +1547,58 @@ export const useChatStore = defineStore('chat', () => {
     return repo.inbox.conversationWith(memberId)
   }
 
+  // -------------------------------------------------------------------- group
+
+  /** A group's head as the store has it (the open one, a warmed one, or one a Friends row's face read); null when not read yet. */
+  function groupOf(id: string): GroupInfo | null {
+    const known = infos[id]
+    return known?.kind === 'group' ? known : null
+  }
+
+  /**
+   * Reads a group's info (`group_info`) for the info sheet; what is cached stays until the answer is there. Resolves to the
+   * sentence when it could not be read.
+   */
+  async function loadGroup(id: string): Promise<string | null> {
+    const repo = api()
+    if (!repo) return SOMETHING_WRONG
+    const result = await repo.groups.info(id)
+    if (result.error !== null) return result.error
+    infos[id] = result.data
+    noteGroup(result.data)
+    return null
+  }
+
+  /**
+   * „Gruppe verlassen“, confirmed: the group leaves her list and she reads nothing of it any more; the others see a
+   * quiet line. Its cached thread goes, Friends reads the list again. Resolves to the sentence when it did not work.
+   */
+  async function leaveGroup(id: string): Promise<string | null> {
+    const repo = api()
+    if (!repo || infos[id]?.kind !== 'group') return SOMETHING_WRONG
+    const result = await repo.groups.leave(id)
+    if (result.error !== null) return result.error
+    delete threads[id]
+    delete infos[id]
+    delete reactionsBy[id]
+    delete groupMarked[id]
+    void useInboxStore().load()
+    return null
+  }
+
   return {
     conversationId,
     status,
     error,
     info,
+    direct,
+    group,
+    memberById,
+    authorById,
+    me,
+    groupOf,
+    loadGroup,
+    leaveGroup,
     thread,
     items,
     readKey,

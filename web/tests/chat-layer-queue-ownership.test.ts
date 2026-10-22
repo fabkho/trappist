@@ -1,19 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import {
   claimQueue,
-  TAB_ID_STORAGE_KEY,
-  type LockManagerLike,
-  type ScanStorage,
-} from '@/data/queueOwnership'
-import {
   createSaveQueue,
   parseStoredQueue,
+  TAB_ID_STORAGE_KEY,
   type JobOutcome,
+  type LockManagerLike,
   type QueuedJob,
-} from '@/data/saveQueue'
+  type ScanStorage,
+} from '#layers/chat/app/utils/queue'
 
 /**
- * Whose send queue is whose (app/data/queueOwnership.ts): one localStorage key
+ * Whose send queue is whose (layers/chat/app/utils/queue.ts): one localStorage key
  * per tab, held by a Web Lock while the page lives, and the line of a closed
  * tab taken over by one that is still open. Pure logic: the lock manager and
  * the storages are fakes, and "a page dies" is the tab letting its lock go,
@@ -353,5 +351,34 @@ describe('adopting a line (SaveQueue.adopt)', () => {
     const queue = createSaveQueue<Msg>({ run: async () => ({ ok: true }) })
     queue.adopt([], [{ key: 'r', payload: { text: 'refused' }, error: 'Nein.', field: null }])
     expect(queue.snapshot().refusals.map((r) => r.key)).toEqual(['r'])
+  })
+})
+
+describe('the old paths', () => {
+  it('re-export the layer\'s queue, so the chat store and the wizard keep their imports', async () => {
+    const layer = await import('#layers/chat/app/utils/queue')
+    const saveQueue = await import('@/data/saveQueue')
+    const ownership = await import('@/data/queueOwnership')
+    expect(saveQueue.createSaveQueue).toBe(layer.createSaveQueue)
+    expect(saveQueue.parseStoredQueue).toBe(layer.parseStoredQueue)
+    expect(ownership.tryHold).toBe(layer.tryHold)
+  })
+
+  it('keep the tab id where it has always been in sessionStorage (`trappist.tabId`), so a reload finds its queue', async () => {
+    const ownership = await import('@/data/queueOwnership')
+    expect(ownership.TAB_ID_STORAGE_KEY).toBe('trappist.tabId')
+    const tab = tabStorage()
+    const claimed = await ownership.claimQueue({ storage: memoryStorage(), locks: fakeLocks(), tabStorage: tab, prefix: 'trappist.chatQueue.m1', newId: () => 'tab1' })
+    expect(claimed.key).toBe('trappist.chatQueue.m1.tab1')
+    expect(tab.data.get('trappist.tabId')).toBe('tab1')
+    expect(tab.data.has(TAB_ID_STORAGE_KEY)).toBe(false)
+    claimed.release()
+  })
+
+  it('give the layer its own default tab key, for an app that names none', async () => {
+    const tab = tabStorage()
+    const claimed = await claimQueue({ storage: memoryStorage(), locks: fakeLocks(), tabStorage: tab, prefix: 'app.queue.m1', newId: () => 'tab9' })
+    expect(tab.data.get(TAB_ID_STORAGE_KEY)).toBe('tab9')
+    claimed.release()
   })
 })

@@ -28,7 +28,8 @@ export function usePreloadFriends() {
     await inbox.preload(memberId)
     if (session.user?.id !== memberId || inbox.ownerId !== memberId) return
     const newest = inbox.conversations.find((c) => c.conversationId && !c.pending)
-    if (newest) await chat.warm(newest.conversationId, newest.memberId, !!newest.isHost)
+    if (newest?.kind === 'group') await chat.warm(newest.conversationId, null, false, 'group')
+    else if (newest) await chat.warm(newest.conversationId, newest.memberId, !!newest.isHost)
   }
 
   function schedule(memberId: string) {

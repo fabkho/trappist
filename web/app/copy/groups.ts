@@ -1,0 +1,117 @@
+import { DELETED_MEMBER_NAME } from '../data/chat'
+
+/**
+ * The sentences of group chats (docs/plans/groups.md, § UI): the Friends row, the chat's head, the group's info sheet
+ * and the system lines. German, "du" (docs/DESIGN.md §9). A refusal's sentence is `translateChatError`'s (data/groupErrors.ts).
+ * The system lines are worded from ids, never stored as text: `systemLine` knows „Du“ / „dich“ for herself and
+ * „Gelöschtes Mitglied“ for a member who has gone.
+ */
+
+/** A person in a system line: the id the database named (null: nobody, or a member who has gone) and her first name. */
+export type Person = { id: string | null; name: string | null }
+
+export const groups = {
+  /** The Friends row. */
+  row: {
+    /** The link's name: „Gruppe Krimi-Runde, 3 ungelesen“. */
+    open: (title: string, unread: string | null) => `Gruppe ${title}${unread ? `, ${unread}` : ''}`,
+    /** The count in that name and nowhere else on screen: „99+“ stands for the database's cap (100 or more). */
+    unread: (count: number, capped: boolean) => (capped ? '99+ ungelesen' : `${count} ungelesen`),
+    /** The row's face button, which opens the group's info. */
+    openInfo: (title: string) => `Gruppeninfo zu ${title} öffnen`,
+    muted: 'stumm',
+  },
+
+  /** The chat's head and top bar. */
+  head: {
+    /** The page's title in the browser and for a screen reader. */
+    title: (name: string | null) => (name ? `Gruppenchat ${name}` : 'Gruppenchat'),
+    /** The mono line: „Gruppe · 4 Mitglieder“ / „Buddy-Read · 6 Mitglieder“. */
+    meta: (members: number, buddy: boolean) => `${buddy ? 'Buddy-Read' : 'Gruppe'} · ${members === 1 ? '1 Mitglied' : `${members} Mitglieder`}`,
+    info: 'Gruppeninfo',
+    /** The member who left while the chat is open: the composer's place. */
+    left: 'Du bist nicht mehr in dieser Gruppe.',
+  },
+
+  /** The thread: a name over a run for the screen reader that has none drawn, and the face. */
+  thread: {
+    /** Over a face that opens nothing (decoration): never read. */
+    unknownSender: 'Ehemaliges Mitglied',
+  },
+
+  /** The group's info sheet (read-only in G3: members, leave). */
+  info: {
+    title: 'Gruppe',
+    members: (count: number) => (count === 1 ? '1 Mitglied' : `${count} Mitglieder`),
+    admin: 'Admin',
+    you: 'Du',
+    book: 'Das Buch der Gruppe',
+    leave: 'Gruppe verlassen',
+    footnote: 'Nur Admins ändern Name und Bild, fügen Mitglieder hinzu und kümmern sich um die Buddy-Reads.',
+    close: 'Schließen',
+    leaveAsk: {
+      title: 'Gruppe verlassen?',
+      text: 'Du siehst die Gruppe danach nicht mehr. Die anderen sehen, dass du gegangen bist.',
+      confirm: 'Verlassen',
+    },
+    /** After a member's visible name inside the row that opens her member sheet (read as "Lena Brandt, Profil öffnen"). */
+    openHint: ', Profil öffnen',
+  },
+}
+
+/** A person as a system line says her: „Du“ / „dich“ for herself, her first name, „Gelöschtes Mitglied“ for nobody. */
+function who(person: Person, me: string | null, form: 'subject' | 'object'): string {
+  if (person.id !== null && person.id === me) return form === 'subject' ? 'Du' : 'dich'
+  return person.name?.trim() || DELETED_MEMBER_NAME
+}
+
+const isMe = (person: Person, me: string | null) => person.id !== null && person.id === me
+
+/**
+ * The sentence for a group's system line (`kind = 'system'`, `body` the key; § System lines), worded from the people the
+ * database names. `me` is the signed-in member; `book` the title of a call's group, for the opening line. An unknown key
+ * is the empty string (a newer line than this app knows: nothing is shown rather than a key).
+ */
+export function systemLine(
+  key: string,
+  people: { actor?: Person; subject?: Person },
+  me: string | null,
+  book: string | null = null,
+): string {
+  const actor = people.actor ?? { id: null, name: null }
+  const subject = people.subject ?? { id: null, name: null }
+  const A = who(actor, me, 'subject')
+  const S = who(subject, me, 'subject')
+  const Sobj = who(subject, me, 'object')
+  const hat = isMe(actor, me) ? 'hast' : 'hat'
+  switch (key) {
+    case 'group_created':
+      return `${A} ${hat} die Gruppe erstellt.`
+    case 'call_group_created':
+      return `${A} ${hat} einen Gruppenchat für euer nächstes Buch eröffnet${book ? `: ${book}` : ''}.`
+    case 'group_added':
+      return `${A} ${hat} ${Sobj} hinzugefügt.`
+    case 'group_joined':
+      return `${S} ${isMe(subject, me) ? 'bist' : 'ist'} dazugekommen.`
+    case 'group_left':
+      return `${A} ${hat} die Gruppe verlassen.`
+    case 'group_removed':
+      return `${A} ${hat} ${Sobj} entfernt.`
+    case 'group_renamed':
+      return `${A} ${hat} die Gruppe umbenannt.`
+    case 'group_photo':
+      return `${A} ${hat} das Gruppenbild geändert.`
+    case 'group_admin':
+      return `${S} ${isMe(subject, me) ? 'bist' : 'ist'} jetzt Admin.`
+    case 'group_admin_removed':
+      return `${S} ${isMe(subject, me) ? 'bist' : 'ist'} nicht mehr Admin.`
+    case 'call_gone':
+      return 'Der Aufruf im Feed wurde gelöscht. Die Gruppe bleibt.'
+    case 'call_chat_closed':
+      return `${A} ${hat} den Gruppenchat für neue Mitlesende geschlossen.`
+    case 'call_chat_opened':
+      return `${A} ${hat} den Gruppenchat für neue Mitlesende wieder geöffnet.`
+    default:
+      return ''
+  }
+}

@@ -23,6 +23,8 @@ import { isReaction, toMessage, type Message, type MessageRow, type ReactionEmoj
  *   pill „Neue Beiträge“ and reads page 1 when she taps it; nothing is inserted under her thumb.
  * - `feed.comment`: somebody commented on a post of hers, or on one she commented on: `postId`. An open post page
  *   reads its comments again.
+ * - `group.changed`: a group she is in (or was just taken out of) changed: its members, name, picture, roles. Read
+ *   `group_info` again; for a group she is no longer in, her list drops the row (read the inbox again).
  * - `inbox.changed`: her connection with `memberId` now reads `state` (as
  *   `createConnections().state()` would say): a new request, an accept (the
  *   conversation exists by then), a withdrawn one. Only sent when her own view
@@ -33,6 +35,7 @@ export type RealtimeEvent =
   | { type: 'message.read'; conversationId: string; readerId: string; upTo: string; readAt: string }
   | { type: 'message.reaction'; conversationId: string; messageId: string; accountId: string; emoji: ReactionEmoji | null }
   | { type: 'inbox.changed'; memberId: string; state: ConnectionState }
+  | { type: 'group.changed'; conversationId: string }
   | { type: 'feed.new'; postId: string; authorId: string; visibility: 'all' | 'friends' }
   | { type: 'feed.comment'; postId: string }
 
@@ -106,6 +109,11 @@ export function toRealtimeEvent(event: string, payload: unknown): RealtimeEvent 
         accountId: p.account_id,
         emoji: p.emoji,
       }
+    }
+    case 'group.changed': {
+      const p = payload as { conversation_id?: unknown }
+      if (typeof p.conversation_id !== 'string') return null
+      return { type: 'group.changed', conversationId: p.conversation_id }
     }
     case 'inbox.changed': {
       const p = payload as InboxPayload

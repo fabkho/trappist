@@ -1,8 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { failed, loaded, type Loaded } from './result'
-import { avatarPublicUrl } from './profile'
+import { avatarPublicUrl, coverPublicUrl } from './profile'
 import { bookPreview, toMessageBook, type MessageBookRow } from './bookMoment'
 import { DELETED_MEMBER_NAME, systemText, translateChatError, type MediaKind, type MessageKind } from './chat'
+import { toGroupRow, type GroupFace, type GroupInboxRow, type GroupLastMessage } from './groups'
+import { systemLine } from '../copy/groups'
 
 // -------------------------------------------------------------------- types
 
@@ -12,7 +14,8 @@ import { DELETED_MEMBER_NAME, systemText, translateChatError, type MediaKind, ty
  * system line ("Ihr seid jetzt verbunden.") or, for a shared number,
  * "Telefonnummer geteilt" (the number itself never goes into the list).
  */
-export type InboxConversation = {
+export type InboxDirect = {
+  kind: 'direct'
   conversationId: string
   /** Null when she deleted her account (`departed`). */
   memberId: string | null
@@ -39,6 +42,35 @@ export type InboxConversation = {
   /** Messages from the other member she has not read yet. */
   unread: number
 }
+
+/**
+ * A group in the same list (docs/plans/groups.md, § UI): the row has the shape of a 1:1 row, with the title where her
+ * name stands (`name`, so `byLatestMessage` orders both) and its picture, its book's cover or two members' faces in the
+ * face slot. `lastMessage.preview` already carries „Mira: “ before somebody else's line (the screen adds „Du: “ for hers,
+ * as for a 1:1) or is the system line's sentence („Mira hat dich hinzugefügt.“).
+ */
+export type InboxGroup = {
+  kind: 'group'
+  conversationId: string
+  name: string
+  /** The group's own picture (G9); null until then. */
+  photoUrl: string | null
+  /** A call's group: its book's cover as a URL. */
+  bookCover: string | null
+  /** Two members other than her, the longest in the group: the pair of faces. */
+  faces: GroupFace[]
+  memberCount: number
+  lastMessage: InboxDirect['lastMessage']
+  /** What the last line is made of, so a live message can replace it and word it again (`groupPreview`). */
+  last: GroupLastMessage | null
+  /** The database counts to 100 (`GROUP_UNREAD_CAP`); show „99+“ from there on (`unreadCapped`). */
+  unread: number
+  /** Her mute has not run out: the row keeps its count, the tab's dot does not count it. */
+  muted: boolean
+}
+
+/** One row of the chat list: a 1:1 or a group. Both have `conversationId`, `name`, `lastMessage` and `unread`. */
+export type InboxConversation = InboxDirect | InboxGroup
 
 /**
  * A pending request, either way. Incoming ones are answered with
@@ -96,6 +128,25 @@ export function messagePreview(
   return (body ?? '').replace(/\s+/g, ' ').trim()
 }
 
+/**
+ * One line for a group's row from what the last line is made of: a system line is worded from its people („Mira hat dich
+ * hinzugefügt.“, `me` says who is „du“), somebody else's line gets „Mira: “ in front (a member who has gone:
+ * „Gelöschtes Mitglied: “), hers is the line alone (the screen puts „Du: “ before it, as in a 1:1).
+ */
+export function groupPreview(last: GroupLastMessage, me: string | null): string {
+  if (last.kind === 'system') {
+    const line = systemLine(
+      last.body ?? '',
+      { actor: { id: last.actorId, name: last.actorName }, subject: { id: last.subjectId, name: last.subjectName } },
+      me,
+    )
+    return line
+  }
+  const text = messagePreview(last.kind, last.body, last.mediaKind, last.book)
+  if (last.mine) return text
+  return `${last.senderName?.trim() || DELETED_MEMBER_NAME}: ${text}`
+}
+
 /** What the chat list's order needs of a row: her name, and when it last had something to say. */
 export type ChatOrder = { name: string; lastMessage: { at: string } | null }
 
@@ -138,6 +189,7 @@ export function byLatestMessage(a: ChatOrder, b: ChatOrder): number {
 // ------------------------------------------------------------------- rows
 
 type ConversationRow = {
+  kind?: 'direct'
   conversation_id: string
   member_id: string | null
   name: string | null
@@ -167,8 +219,11 @@ type RequestRow = {
   requested_at: string
 }
 
+const isGroupRow = (c: ConversationRow | GroupInboxRow): c is GroupInboxRow => c.kind === 'group'
+const isDirectRow = (c: ConversationRow | GroupInboxRow): c is ConversationRow => c.kind !== 'group'
+
 type InboxRow = {
-  conversations: ConversationRow[]
+  conversations: Array<ConversationRow | GroupInboxRow>
   incoming: RequestRow[]
   outgoing: RequestRow[]
   unread_total: number
@@ -187,6 +242,23 @@ export function createInbox(client: SupabaseClient) {
   const url = (path: string | null) =>
     path ? avatarPublicUrl(client, path) : null
 
+  const groupConversation = (c: GroupInboxRow, me: string | null): InboxGroup => {
+    const g = toGroupRow(c, { avatar: url as (path: string) => string, cover: (path) => coverPublicUrl(client, path) })
+    return {
+      kind: 'group',
+      conversationId: g.conversationId,
+      name: g.title,
+      photoUrl: g.photoUrl,
+      bookCover: g.bookCover,
+      faces: g.faces,
+      memberCount: g.memberCount,
+      lastMessage: g.last ? { kind: g.last.kind, preview: groupPreview(g.last, me), at: g.last.at, mine: g.last.mine } : null,
+      last: g.last,
+      unread: g.unread,
+      muted: g.muted,
+    }
+  }
+
   const request = (r: RequestRow): InboxRequest => ({
     connectionId: r.connection_id,
     memberId: r.member_id,
@@ -202,8 +274,13 @@ export function createInbox(client: SupabaseClient) {
       const { data, error } = await client.rpc('inbox')
       if (error || !data) return failed(translateChatError(error?.message ?? ''))
       const row = data as InboxRow
+      // Her id for „du“ in a group's system line: read from the session only when there is a group.
+      const hasGroup = row.conversations.some(isGroupRow)
+      const me = hasGroup ? ((await client.auth.getSession()).data.session?.user.id ?? null) : null
       return loaded({
-        conversations: row.conversations.map((c) => ({
+        conversations: [
+        ...row.conversations.filter(isDirectRow).map((c) => ({
+          kind: 'direct' as const,
           conversationId: c.conversation_id,
           memberId: c.member_id,
           name: c.departed ? DELETED_MEMBER_NAME : (c.name ?? ''),
@@ -221,6 +298,8 @@ export function createInbox(client: SupabaseClient) {
               : null,
           unread: c.unread,
         })),
+        ...row.conversations.filter(isGroupRow).map((c) => groupConversation(c, me)),
+        ] satisfies InboxConversation[],
         incoming: row.incoming.map(request),
         outgoing: row.outgoing.map(request),
         unreadTotal: row.unread_total,

@@ -76,6 +76,7 @@ const stopLive = [
   realtime.on('message.new', (event) => inbox.applyEvent(event)),
   realtime.on('message.read', (event) => inbox.applyEvent(event)),
   realtime.on('inbox.changed', (event) => inbox.applyEvent(event)),
+  realtime.on('group.changed', (event) => inbox.applyEvent(event)),
   realtime.on('resync', () => inbox.resync(route.path === '/friends')),
 ]
 onBeforeUnmount(() => stopLive.forEach((stop) => stop()))

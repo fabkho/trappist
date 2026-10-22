@@ -28,6 +28,13 @@ behavior explicit and its layers clean.
 - Pages and components render state and forward actions. No Supabase calls in them.
 - `app/data/` is framework-free TypeScript (no Nuxt auto-imports), so Vitest drives it in plain Node.
 - Authorization lives in the database (RLS), never in the client.
+- **The chat's client logic is a local layer, `layers/chat/`** (docs/plans/groups.md, „Port to BetterReads“): the send queue (`app/utils/queue.ts`,
+  moved from `data/saveQueue.ts` and `queueOwnership.ts`, which re-export it), the thread's pure rules (`utils/thread.ts`, `composables/useThread.ts`)
+  and the adapter contract (`types/adapter.ts`, filled by `data/groups.ts`). It is shaped like `@fabkho/ui` so it can leave by a subtree split, so
+  **it never imports the app**: only itself, `vue` and the base (`#layers/ui/…`, `@fabkho/ui/pure/…`), no `~/`, no Pinia, no Supabase, no
+  auto-import, no word of this app's domain (Orga, Verbinden, Wochenende, Volume, Feed, …). `tests/chat-layer.test.ts` fails the build when it
+  does. The app reaches it as `#layers/chat/app/utils/queue`; `app/data/*.ts` import only its *types* (Playwright resolves `data/` without the
+  alias). The Pinia stores stay in the app and call the layer's rules.
 - **Every read costs the shared database** (r10, still on the Free plan: about forty members at once saturated its CPU). The tab
   bar remounts after every chat and post, and a return to the foreground fires the live channel's `resync`, the
   page's `visibilitychange` and `focus` at once: a read hung on any of these must share one read and skip what is
