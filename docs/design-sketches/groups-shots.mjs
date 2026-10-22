@@ -28,6 +28,7 @@ const PHONES = {
   g12: 'kapitel-faden',
   g13: 'wie-weit-bist-du',
   g14: 'kapitel-einteilen',
+  g15: 'aufruf-chat-schliessen',
 }
 const browser = await webkit.launch()
 for (const theme of ['papier', 'blau']) {

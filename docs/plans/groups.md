@@ -16,8 +16,8 @@ question; the owner decided to replace it (D0).
 
 ## Decisions (owner, 2026-10-22)
 
-The owner answered „y“ to the fifteen questions of the first draft, each with its recommended answer, and added two points (D15, D16).
-The body of the plan refers to them as D0–D16.
+The owner answered „y“ to the fifteen questions of the first draft, each with its recommended answer, added two points (D15, D16) and
+answered the author's closing (D17). The body of the plan refers to them as D0–D17.
 
 - **D0 · Group chats replace SPEC §9 „No group chat“**, with the rules below (who runs a group, the size cap, moderation).
 - **D1 · A buddy read becomes a group by the hybrid H** (§ [From a call to a group](#from-a-call-to-a-group-three-ways)): the author allows it when
@@ -49,10 +49,14 @@ The body of the plan refers to them as D0–D16.
 - **D15 · „Gruppenchat beitreten“ appears only after she tapped „Ich bin dabei“**, under „Du bist dabei“: never before, never for a member who has not
   joined the read, and gone again when she takes „Ich bin dabei“ back (§ UI, G6's tests).
 - **D16 · When a call's group comes into being:** lazily, on the first „Gruppenchat beitreten“ (§ [When the group is created](#when-the-group-is-created)).
+- **D17 · The author may close her call's chat later**, from her post's „⋯“ („Keine neuen Mitglieder im Gruppenchat“, and back with „Gruppenchat für
+  Mitlesende öffnen“). Closing is the same as the switch at posting turned off: **nobody new steps in, the group itself stays writable** (not
+  read-only, not archived), because it is its members' conversation by then and a read-only chat in the middle of a book would punish the readers
+  for the author's choice; the author can leave it, and a problem inside it is reported (D7) (§ When the group is created).
 
 ## Open questions
 
-New points only; D0–D16 above are decided. Recommended answer first; the plan is written to the recommendations.
+New points only; D0–D17 above are decided. Recommended answer first; the plan is written to the recommendations.
 
 1. **Where a buddy read's chapters come from** (§ [Where the chapters come from](#where-the-chapters-come-from)). Recommended: **she types how
    many** („Wie viele Kapitel hat das Buch?“ → „Kapitel 1“ … „Kapitel 22“, each renamable), with **„Nach Seiten“** as the other way (a page count,
@@ -69,11 +73,9 @@ New points only; D0–D16 above are decided. Recommended answer first; the plan 
    (the buddy-read pill and the chapter list). A weekly digest only if members miss it.
 6. **Chapter threads and D2's history window.** Recommended: **every member of the group reads every chapter thread in full**, also in a group made
    by hand: a chapter thread is the read's shared margin, not the private chat whose window D2 sets.
-7. **May the author close her call's chat later?** Recommended: **yes**, from her post's „⋯“: „Keine neuen Mitglieder im Gruppenchat“ (and back).
-   It only stops new joiners stepping in; a group that exists goes on unchanged (§ When the group is created). The plan builds it in G6 unless the
-   owner says no.
-8. **The Supabase plan once groups are used.** Photos in groups multiply egress by the group's size, and the Free plan's 5 GB are already exceeded
-   (§ Storage). Recommended: **decide after the first month** of real groups, from the dashboard's egress and Realtime numbers; Pro is $25 a month.
+
+The hosted project is on **Supabase Pro** (owner, 2026-10-22; README fix in #315), so the earlier question about moving to Pro is gone and
+§ Storage, egress and the Supabase plan compares the groups' use with Pro's quotas.
 
 ## The recommendation in four sentences
 
@@ -102,7 +104,7 @@ passage in any chat, drawn by the Feed's book pieces turned into props-only comp
 | Hidden admin | Her existing conversations keep working both ways; she starts nothing new. | `20261229120000_hidden_admin.sql` |
 | Reports | `report_member(member, reason, note, conversation)`: 5 per 24 h shared with `report_feed_item`; for a chat only the conversation id is stored — **the Orga never reads a message**. Orga → Meldungen (`pages/orga/meldungen/`). Feed reports carry an `excerpt` and an `item_kind`. | `20261201130000_reports.sql`, host_and_ban.sql:694 |
 | Account deletion | The conversation outlives her (read-only, „Gelöschtes Mitglied“); her messages are anonymised by `profiles_before_delete` (number cleared, picture path null); a blocked or already-departed conversation goes with her. Her chat files are removed by the client first (`my_chat_media()`), the rest by the trash and the sweep. | account_deletion.sql, latest `profiles_before_delete` in `20270326120000_feed_comments_push.sql` |
-| Storage and egress | `chat-media` private (2–3 MB, path `{conversation}/{sender}/{uuid}.ext`, readable by the conversation's parties, 15-minute signed URLs, cached by the service worker without the signature). Avatars public (`avatars`, a 256 px face). The Free plan's 5 GB egress already showed 7.0 GB cached egress for 20–40 members (2026-10-14). | `20270112120000_chat_media.sql`, `web/app/utils/storageCache.ts`, `web/AGENTS.md` |
+| Storage and egress | `chat-media` private (2–3 MB, path `{conversation}/{sender}/{uuid}.ext`, readable by the conversation's parties, 15-minute signed URLs, cached by the service worker without the signature). Avatars public (`avatars`, a 256 px face). On 2026-10-14, still on the Free plan's 5 GB, 7.0 GB of cached egress showed for 20–40 members; the project is on Pro now (250 GB egress, 250 GB cached egress a month). | `20270112120000_chat_media.sql`, `web/app/utils/storageCache.ts`, `web/AGENTS.md` |
 | Export | `export_my_data` lists each conversation with all its messages and her reactions. | latest in `20270430120000_profile_dream_city_recommendation.sql` |
 | Base | The chat's components are in `@fabkho/ui` since wave 4: `UiChatThread` (runs via a `sameRun` prop; `author` „Groups: leave it, the message is read with its sender“), `UiBubble` (a `sender` prop: a name over the first bubble of a run; `author` for the screen reader; slots `sender`, `body`, `quote`, `reactions`, `meta`; `wide` for a card), `UiComposer` (+ `UiComposerChip`), `UiReactionBar` (emoji, Copy, Reply), `UiVoiceBubble`, `UiGifPicker`, `UiMediaViewer`. The send queue stays in the app (trappist decision 14). | `fabkho/ui` v0.6.1 |
 
@@ -155,7 +157,7 @@ time plus the admin role (remove, mute, leave). What (a) offers on top, choosing
 
 Rules of H, all in the database:
 
-- `feed_book_posts.group_chat boolean not null default true`: the composer's switch, and later the post's „⋯“ (open question 1).
+- `feed_book_posts.group_chat boolean not null default true`: the composer's switch, and later the post's „⋯“ (D17).
 - `enter_book_chat(post)`: she may read the post and **has joined it** (a `feed_book_joins` row; D15), or she is its author coming back after she
   left her group; the switch is on, she was not removed from the group, the group is not full. It creates the group on the first call (below) and
   adds her on every later one. Idempotent; returns the conversation. The author needs no call of her own: she is put in when the group is created.
@@ -180,10 +182,12 @@ Rules of H, all in the database:
 - **Before the first joiner.** The author cannot open the chat alone: her words for the read are the post itself (the call's text and its start
   day), which is not reason enough for a chat with one member. Under her call she sees the quiet line „Noch niemand im Gruppenchat“ until the first
   joiner steps in; then the push, the group in her list, „Gruppenchat öffnen“. Later joiners do not push her (their system line is enough).
-- **The author closes it later** (open question 1): her post's „⋯“ „Keine neuen Mitglieder im Gruppenchat“ (`set_book_chat(post, false)`, the author
-  only) hides „Gruppenchat beitreten“ for those not in yet and makes `enter_book_chat` refuse (`book_chat_closed`, „Zu diesem Aufruf kommt gerade
+- **The author closes it later** (D17): her post's „⋯“ „Keine neuen Mitglieder im Gruppenchat“ (`set_book_chat(post, false)`, the author
+  only, with the line under it „Wer schon drin ist, schreibt weiter.“) hides „Gruppenchat beitreten“ for those not in yet and makes `enter_book_chat` refuse (`book_chat_closed`, „Zu diesem Aufruf kommt gerade
   niemand neu in den Gruppenchat.“). A group that exists **stays as it is**, not archived and not read-only: it is its members' conversation now; the
-  author may leave it (D5's handover). Without a group yet, none is made. Turned on again, stepping in works again.
+  author may leave it (D5's handover). Without a group yet, none is made. „Gruppenchat für Mitlesende öffnen“ in the same „⋯“ turns it on again,
+  and stepping in works again. A system line tells the members either way („Mira hat den Gruppenchat für neue Mitlesende geschlossen.“ / „… wieder
+  geöffnet.“), so nobody wonders why the joiners stop coming.
 - **The post deleted** (by her, by the Orga, or with her account): `source_post_id` → null (`on delete set null`) and the line `call_gone` („Der
   Aufruf im Feed wurde gelöscht. Die Gruppe bleibt.“). The group stays writable with its whole history; nobody new comes in through the call;
   admins may add their own connections as in a group made by hand (D3).
@@ -265,7 +269,7 @@ alter table public.messages
   back is an update (new `joined_at`). The cap (30) and the last-admin rule are checked in the functions under an advisory lock per group.
 - **System lines** (`kind = 'system'`, `sender_id` null as today, `body` a key): `group_created` (actor: who made it; for a call's group its first joiner), `group_added` (actor adds subject),
   `group_joined` (subject stepped in), `group_left`, `group_removed`, `group_renamed`, `group_photo`, `group_admin` (subject is admin now),
-  `call_gone`. The app words them from the ids, „Du“/„dich“ for herself, „Gelöschtes Mitglied“ for a null.
+  `call_gone`, `call_chat_closed` / `call_chat_opened` (D17). The app words them from the ids, „Du“/„dich“ for herself, „Gelöschtes Mitglied“ for a null.
 - **A buddy group's book** is a snapshot (`chat_groups.book`) so the group keeps its cover and title when the call is deleted, and the „Lesestand“
   sheet is prefilled with it.
 - `messages.read_at` stays the 1:1 receipt and is never set in a group.
@@ -340,15 +344,16 @@ channel each device holds. A group message is sent to each active member's topic
 | Deliveries counted against the quota | n (one per listening device) | at most n (one per listening device; a member with the app closed receives nothing) |
 | The chat list and the tab dot | need the group's events too: either a channel per group, all the time (100 channels per connection, a join per group on every iOS resume), or a second nudge to the member topics anyway | free: the list already listens to `member:<id>` |
 | A member removed or leaving | Realtime checks the policy when she joins: her open channel goes on receiving until it rejoins | the next message is not sent to her |
-| A block inside the group | the same payload reaches everybody: either it leaks to the device of the one who blocked, or it carries no content and every listener reads the message again through the RPC (n reads per message on a database whose CPU forty members already saturated) | the trigger skips that pair |
+| A block inside the group | the same payload reaches everybody: either it leaks to the device of the one who blocked, or it carries no content and every listener reads the message again through the RPC (n reads per message: database CPU is the scarcest thing this project has, § Risks) | the trigger skips that pair |
 
 New and changed events: `message.new` (a chapter comment carries its `chapter_id`) and `message.reaction` (fan-out as above), `buddy_read.changed`, `message.read` (group: only to her own other devices),
 `group.changed {conversation_id}` (members, name, picture, roles; to every active member and to one who was just removed: her list drops the
-row). Limits (supabase.com/docs/guides/realtime/limits, read 2026-10-20): Free 200 concurrent connections, 100 messages a second, 2 M a month,
-256 KB a payload, 100 channels per connection; Pro 500 / 500 / 5 M (then $2.50 per million). Connections do not change (one per device). A
-message in a group of 30 is up to 30 deliveries in one second, so three messages in the same second in the largest group reach the Free
-plan's 100 a second: G2 sends such a burst on the local stack and reads the tenant's limit, and the cap (D4) is the lever. Revisit a topic
-per group only if groups grow past ~50 or need typing indicators.
+row). Limits on Pro, the project's plan (supabase.com/docs/guides/realtime/limits and /pricing, read 2026-10-22): 500 concurrent peak
+connections (then $10 per 1,000), 500 messages a second, 5 M messages a month (then $2.50 per million), 3 MB a payload, 100 channels per
+connection. Connections do not change (one per device). A message in a group of 30 is up to 30 deliveries in one second, so the per-second
+limit is reached only by some 16 messages in the same second in the largest group: not a real risk for a reading circle. G2 still sends
+one such burst on the local stack, and the cap (D4) stays the lever. Revisit a topic per group only if groups grow past ~50 or need typing
+indicators.
 
 ## Push and mute
 
@@ -366,10 +371,11 @@ per group only if groups grow past ~50 or need typing indicators.
 - **Einstellungen** → Benachrichtigungen → the chat group gains „Nachrichten in Gruppen“ (on), with the footnote „Einzelne Gruppen stellst du in
   der Gruppe stumm.“
 - **One function call per message, not per recipient.** Today `push_events_dispatch` posts every row to the Edge Function on its own; a
-  group message to 20 offline members would be 20 invocations (the Free plan has 500 k a month and the audit of 2026-10-14 counted ~14 k a day).
-  The group trigger inserts all its recipients in **one** statement, and the dispatch becomes a statement trigger (`referencing new table`)
-  that posts `{event_ids: [...]}` once; the function takes both shapes (deploy it first, as for the batch covers). A 1:1 message stays one row,
-  one call.
+  group message to 20 offline members would be 20 invocations. Pro includes 2 M a month (then $2 per million); the audit of 2026-10-14
+  counted ~14 k a day (~0.4 M a month, before the batch covers), and per-recipient group pushes would add some 80 k: it would fit. The batch
+  stays in G5 as discipline, not as a gate before launch: the group trigger inserts all its recipients in **one** statement, and the dispatch
+  becomes a statement trigger (`referencing new table`) that posts `{event_ids: [...]}` once; the function takes both shapes (deploy it first,
+  as for the batch covers). A 1:1 message stays one row, one call. If G5 runs long, the batch may move to a later package.
 
 ## The book card: `messages.kind = 'book'`
 
@@ -639,7 +645,7 @@ answered writer only, muted group, switch, block; D7 report and Orga hide on a c
 
 ## UI
 
-Mock: `docs/design-sketches/groups.html` (phones g1–g14, both themes; g10–g14 are the buddy reads). Copy goes into a new `app/copy/groups.ts`; test ids `inbox.*`, `chat.*`,
+Mock: `docs/design-sketches/groups.html` (phones g1–g15, both themes; g10–g14 are the buddy reads, g15 the author closing her call's chat). Copy goes into a new `app/copy/groups.ts`; test ids `inbox.*`, `chat.*`,
 `group.*`, `groupNew.*`.
 
 - **Chat list** (g1, `pages/friends/index.vue`, section 3): the heading row „Gespräche“ gets the button „Neue Gruppe“ (`UiButton` quiet, `sm`,
@@ -669,7 +675,7 @@ Mock: `docs/design-sketches/groups.html` (phones g1–g14, both themes; g10–g1
   (G9; the profile's crop), the field „Name der Gruppe“ (60, counter, placeholder „z. B. Krimi-Runde“), the note „Alle, die du wählst, sind sofort in
   der Gruppe und können sie jederzeit verlassen.“, the action „Erstellen“ → the new chat. Each step's heading takes the focus; Back in step 2 is the
   sheet's left word („Zurück“); the keyboard rides as in every `UiSheet`.
-- **Buddy-read entry** (g8 before the join, g6 after it, g9 the author's own call). Who sees what on the call's card (`FeedBookCall`), from `feed_book`'s
+- **Buddy-read entry** (g8 before the join, g6 after it, g9 the author's own call, g15 her „⋯“ with D17's closing). Who sees what on the call's card (`FeedBookCall`), from `feed_book`'s
   `joined` and the post's group state (`group_chat`, `group_id`, `in_group`):
 
   | Viewer | Card | „Wer liest mit?“ sheet |
@@ -680,7 +686,9 @@ Mock: `docs/design-sketches/groups.html` (phones g1–g14, both themes; g10–g1
   | Took „Ich bin dabei“ back | as „not joined“: the chat button is gone at once (and she left the chat, after the confirm below) | as „not joined“ |
   | The author, no group yet | no join button (as today) and the quiet line „Noch niemand im Gruppenchat“ (chat icon, `inkFaint`) | the same line |
   | The author, a group exists | „Gruppenchat öffnen“ | „Gruppenchat öffnen“ |
-  | Chat off (the switch or the „⋯“) | no chat button for anybody not in it; members keep „Zum Gruppenchat“ | the line „Zu diesem Aufruf gibt es keinen Gruppenchat.“ when none exists |
+  | Chat off at posting, no group | no chat button and no line for anybody | „Zu diesem Aufruf gibt es keinen Gruppenchat.“ |
+  | Closed later (D17), a group exists | joined but not in it: instead of the button the quiet line „Der Gruppenchat nimmt gerade niemanden neu auf.“; members keep „Zum Gruppenchat“ | the same line; members keep the button |
+  | The author's „⋯“ on her call | „Keine neuen Mitglieder im Gruppenchat“ (with „Wer schon drin ist, schreibt weiter.“) or, when closed or off, „Gruppenchat für Mitlesende öffnen“; next to „Bearbeiten“ and „Löschen“; never on anybody else's post (mock g15) | |
 
   The composer's „Wer liest mit?“ fields get a `UiSwitchRow` „Gruppenchat für alle, die mitlesen“ (on) with „Wer „Ich bin dabei“ tippt, kann danach
   dem Gruppenchat beitreten. Du bist Admin.“ Taking back „Ich bin dabei“ while in the chat asks first (`UiConfirm` „Doch nicht dabei?“ / „Du verlässt
@@ -697,7 +705,8 @@ Mock: `docs/design-sketches/groups.html` (phones g1–g14, both themes; g10–g1
   „Du hast heute schon viele Gruppen erstellt. Versuch es morgen wieder.“
 - **System lines:** „Mira hat die Gruppe erstellt.“ (by hand) / „Lena hat den Gruppenchat eröffnet.“ (a call's group, by its first joiner) · „Mira hat Lena hinzugefügt.“ / „Mira hat dich hinzugefügt.“ · „Lena ist dazugekommen.“ ·
   „Lena hat die Gruppe verlassen.“ · „Mira hat Lena entfernt.“ · „Mira hat die Gruppe umbenannt.“ · „Mira hat das Gruppenbild geändert.“ · „Lena ist
-  jetzt Admin.“ · „Der Aufruf im Feed wurde gelöscht. Die Gruppe bleibt.“
+  jetzt Admin.“ · „Der Aufruf im Feed wurde gelöscht. Die Gruppe bleibt.“ · „Mira hat den Gruppenchat für neue Mitlesende geschlossen.“ / „… wieder
+  geöffnet.“
 
 ### What goes in the base (`@fabkho/ui`), what stays in Trappist
 
@@ -743,19 +752,28 @@ no store inside). Nothing is built for BetterReads now.
   signs the faces of all its groups in one `createSignedUrls` call. Old pictures and those of deleted groups go through `chat_media_trash` (its
   `bucket` column) and `chat-media-sweep`. Public like `avatars` would be simpler, but a private circle's picture (often a photo of its members)
   should not be one URL away from the web.
-- **Group photos are the cost driver.** A photo is downloaded once per member who looks at it: 32 photos a day in groups of 12 at ~300 KB is ~3.5 GB
-  a month, against 5 GB of Free egress that 20–40 members already exceed (`web/AGENTS.md`). G3 measures, and photos sent into a group are prepared
-  at 1280 px (instead of 1600) by `preparePhoto`'s parameters; if groups take off, Pro (250 GB egress, $25 a month) is the honest answer (a risk, not a
-  question for now).
+- **Group photos are the largest cost, and it is small on Pro.** A photo is downloaded once per member who looks at it: 32 photos a day in groups of
+  12 at ~300 KB is ~3.5 GB a month, about 1.4 % of Pro's 250 GB egress (the 7.0 GB of cached egress that broke the Free plan's 5 GB in October,
+  `web/AGENTS.md`, is ~3 % of Pro's 250 GB cached egress). The discipline stays because it is cheap and makes phones faster: photos sent into a group
+  are prepared at 1280 px (instead of 1600) by `preparePhoto`'s parameters, and the service worker's cache keys them by path. G3 reads the usage page
+  once after launch.
 
-| Quota (2026-10-20) | Free (today) | Pro | Groups use (100 members, 8 active groups of 12, 40 messages a day each) |
+**The groups' use against Pro's quotas** (supabase.com/pricing and /docs/guides/platform/compute-and-disk, read 2026-10-22; the estimate:
+100 members, 8 active groups of 12, 40 messages a day each, a tenth of them photos):
+
+| Quota | Pro includes (then) | Groups use | Share |
 |---|---|---|---|
-| Realtime connections | 200 | 500 | unchanged: one per device |
-| Realtime messages / month | 2 M | 5 M | ~0.12 M deliveries for messages, ~0.2 M with reactions and reads |
-| Realtime messages / second | 100 | 500 | a message to 30 is 30 (above) |
-| Edge Function calls / month | 500 k | 2 M | with one call per message: +10 k; per recipient it would be +80 k |
-| Database | 500 MB | 8 GB | rows of a few hundred bytes: negligible |
-| Egress | 5 GB | 250 GB | photos: the line above |
+| Realtime peak connections | 500 (then $10 per 1,000) | unchanged: one per open device, ~100–150 at a busy moment | — |
+| Realtime messages / month | 5 M (then $2.50 per million) | ~0.12 M deliveries for messages, ~0.2 M with reactions, reads and chapter events | ~4 % |
+| Realtime messages / second | 500 | a message to 30 is 30 | ~6 % of one second, per message |
+| Edge Function calls / month | 2 M (then $2 per million) | today ~0.4 M; groups +10 k with the batch, +80 k without | ~21–25 % in all |
+| Disk (database) | 8 GB (then $0.125 per GB) | rows of a few hundred bytes: tens of MB a year | <1 % |
+| Egress / cached egress | 250 GB / 250 GB (then $0.09 / $0.03 per GB) | photos ~3.5 GB a month, plus what the app already uses | ~1–3 % |
+| File storage | 100 GB (then $0.0213 per GB) | ~1,000 group photos a month at ~300 KB ≈ 0.3 GB, kept until the group or the account goes | <1 % a month |
+| Compute | Micro (shared CPU, 1 GB RAM, 60 direct connections, 200 pooler clients), paid by Pro's $10 compute credit | set-based reads; the busiest moments are the chat list and a burst of pushes | § Risks |
+
+Spend caps are on by default on Pro: an exceeded quota then restricts the service instead of billing. None of the lines above comes near one; the
+cap is the owner's setting either way.
 
 ## Library research
 
@@ -793,7 +811,7 @@ normal tier (Sonnet 5.5 at high), **simple** = Haiku 5.5. G0 runs beside G1–G2
 | **G3** | **Web: data, store, list and the group chat**: `data/chat.ts` / `data/inbox.ts` types (`direct \| group`), `data/groups.ts`, realtime events, `stores/chat.ts` (info union, runs by sender, no `readKey` in groups), `stores/inbox.ts` rows; Friends rows (stack / cover / picture, „Mira: …“, muted), the group chat page (head, names, faces, system lines), group info sheet read-only (members, leave); `copy/groups.ts`; group photos at 1280 px; `rpc-load.spec.ts` before and after | Vitest: mappers, `messagePreview` for groups and system lines, `byLatestMessage` with groups, the store (send, receive, runs, unread, leave, `group.changed`), component tests (row, head, system line words for „Du“/„dich“/deleted) | L, ~2.5 d | normal |
 | **G4** | **Hand-made groups**: „Neue Gruppe“ in Friends, the two-step sheet with `GroupMemberPicker`, info sheet management (rename, add, remove, admin), confirms; parity; **e2e**: one new `test()` in `e2e/chat.spec.ts` („Ida makes a group with Berit and Clara and writes; Berit sees it arrive live in her list and in the chat and answers; Ida sees Berit's name over it“): create and send in a group are the critical journey a Vitest test cannot guard across two browsers and the live channel | Vitest: picker (filter, count, minimum), create flow store, management actions; e2e above, run locally | M–L, ~2 d | normal |
 | **G5** | **Push and mute**: kinds `group_message` / `group_added`, `notification_prefs.groups`, `get/set_notification_prefs`, `push_wanted` / `push_delivery` cases, the set-based group enqueue, statement-level dispatch with `{event_ids}` (function first), `payload.ts` copy, `set_group_mute` + the mute sheet, Einstellungen switch, the Friends dot without muted groups | pgTAP `chat_groups_push_test.sql` (each kind, the author's push on the first step-in only, mute until/always, switch, block, the sender, left members, one dispatch per statement); `push_test.sql` green; Vitest `push-payload.test.ts`, `push-delivery.test.ts` (both shapes), `notifications.test.ts`, the mute sheet | M, ~2 d | normal |
-| **G6** | **Entry from a call**: `feed_book_posts.group_chat`, the composer switch and the post's „⋯“ (`set_book_chat`), `enter_book_chat` with the lazy, race-safe creation, the author's push, `leave_book_read` leaves the group, `call_gone` on delete, the card's and the sheet's states (the table in § UI), the leave confirm, `create_post` / `feed_book` carry `group_chat`, `group_id`, `in_group` | pgTAP `chat_groups_buddy_test.sql`: only a joiner (not before the join, not after taking it back) or the returning author steps in; the first step-in creates exactly one group with the author as admin, the line and the author's push; a second group for the same post is refused by the unique key and the function falls back to the existing one; a second tap is the same conversation; no group for a call nobody stepped into; switch off before (none made) and after (group stays writable, nobody new); removed stays out; hidden call refuses and unhiding lets in; post deleted keeps the group (`call_gone`, link null); author leaves → handover and she may step in again; banned author → stand-in admin; calls from before carry `group_chat = true`; history `all`; cap. Vitest `feed-book.test.ts` against the stack (enter, leave both, the switch, and two members stepping in at the same moment with `Promise.all`: one group, both in; pgTAP runs in one transaction and cannot race), and a **component test of `FeedBookCall`**: no „Gruppenchat beitreten“ before „Ich bin dabei“; the button after it; gone again when she takes „Ich bin dabei“ back; „Zum Gruppenchat“ once in; the author's „Noch niemand im Gruppenchat“ and „Gruppenchat öffnen“; nothing for anybody not in it when the chat is off | M, ~2 d | normal |
+| **G6** | **Entry from a call**: `feed_book_posts.group_chat`, the composer switch and the post's „⋯“ (`set_book_chat`), `enter_book_chat` with the lazy, race-safe creation, the author's push, `leave_book_read` leaves the group, `call_gone` on delete, the card's and the sheet's states (the table in § UI), the leave confirm, `create_post` / `feed_book` carry `group_chat`, `group_id`, `in_group` | pgTAP `chat_groups_buddy_test.sql`: only a joiner (not before the join, not after taking it back) or the returning author steps in; the first step-in creates exactly one group with the author as admin, the line and the author's push; a second group for the same post is refused by the unique key and the function falls back to the existing one; a second tap is the same conversation; no group for a call nobody stepped into; switch off before (none made) and after (group stays writable, nobody new); `set_book_chat` (D17) only by the author, refused for anybody else and for a hidden or deleted post, closing writes its system line and refuses the next step-in with `book_chat_closed`, members already in still send, reopening lets the next joiner in; removed stays out; hidden call refuses and unhiding lets in; post deleted keeps the group (`call_gone`, link null); author leaves → handover and she may step in again; banned author → stand-in admin; calls from before carry `group_chat = true`; history `all`; cap. Vitest `feed-book.test.ts` against the stack (enter, leave both, the switch, and two members stepping in at the same moment with `Promise.all`: one group, both in; pgTAP runs in one transaction and cannot race), and a **component test of `FeedBookCall`**: no „Gruppenchat beitreten“ before „Ich bin dabei“; the button after it; gone again when she takes „Ich bin dabei“ back; „Zum Gruppenchat“ once in; the author's „Noch niemand im Gruppenchat“ and „Gruppenchat öffnen“; nothing for anybody not in it when the chat is off; closed later: the joined member sees „Der Gruppenchat nimmt gerade niemanden neu auf.“ instead of the button, a member in it keeps „Zum Gruppenchat“; the „⋯“ shows the closing entry to the author only and flips to „Gruppenchat für Mitlesende öffnen“ | M, ~2 d | normal |
 | **G7** | **The book card** (independent of groups for 1:1; may run beside G3–G6): `messages.book`, `message_book_valid`, `send_book`, `data/bookMoment.ts`, `components/book/*` props-only (Feed wrappers), the chip and the „Lesestand teilen“ sheet, the bubble body, previews, quotes, push copy, export | pgTAP `message_book_test.sql` (every shape per status, cover path, 1:1 and group, export, push kind); Vitest `book-moment.test.ts` (pure), `feed-book.test.ts` green, the store's job with a book, component tests of the three cards in the bubble | M–L, ~2.5 d | normal |
 | **G8** | **Reports of a group message and the Orga** (D7): `report_chat_message`, `reports.message_id`, `item_kind` += `message`, `admin_reports` / `admin_report`, `admin_hide_message` / `admin_unhide_message`, `messages.hidden_at`, the bar's „Melden“, `SafetyReportSheet` target, Meldungen row and detail | pgTAP `reports_test.sql` (message target, excerpt, limit shared, only group messages, Orga hide/unhide logged, hidden line for others, author sees hers); Vitest safety store and Orga data | M, ~1.5 d | normal |
 | **G9** | **Group picture**: bucket and policies, `set_group_photo`, upload (face 256), `PhotoCrop` from `WizardCrop`, `storageCache` rule, trash and sweep, rows and head and info | pgTAP `chat_group_photos_test.sql` (member reads, admin writes, others refused, trash); Vitest `storage-cache` rule, the upload path, `crop.test.ts` green | M, ~1.5 d | normal |
@@ -824,11 +842,16 @@ time (it works in 1:1 too). G9 last. ~27 worker days in all.
 
 - **Touching the core of a working chat.** Mitigated by the shape check (groups are invisible to 1:1 paths), a single write gate, the 1:1 suites
   unchanged, and a hard-tier worker for G1–G2.
-- **Database CPU** (forty members saturated the Free plan in r10): group reads are set-based and one call per screen; the picker reuses the inbox; the
-  list stays one `inbox()` call; `rpc-load.spec.ts` before and after G3.
-- **Realtime per-second limit** with large groups (above): measured in G2; the cap is the lever, Pro the fallback.
-- **Egress** from photos in groups (above): smaller group photos, the service worker's cache, watch the dashboard after launch.
-- **Edge Function quota** from group push: one call per message (G5) before groups go live.
+- **Database CPU.** In r10 about forty members at once saturated the Free plan's Nano compute (shared, 0.5 GB). Pro runs on **Micro** (shared CPU,
+  1 GB RAM, 60 direct connections, 200 pooler clients), paid by the plan's $10 compute credit: more room, still shared. A project upgraded from Free
+  keeps Nano until its compute is changed (Supabase does not upgrade it by itself; the change costs a couple of minutes of downtime), so the
+  owner checks Settings → Infrastructure once. If the CPU chart still binds with groups, the lever is a compute add-on: **Small** ($15 a month,
+  2 GB) or **Medium** ($60, 4 GB), both still shared CPU; dedicated vCPUs start at Large ($110). The discipline stays because it is what keeps a
+  small instance enough: group reads are set-based and one call per screen, the picker reuses the inbox, the list stays one `inbox()` call,
+  `rpc-load.spec.ts` runs before and after G3. The risk is smaller than the plan's first draft said: „watch the CPU chart“, not „it saturates“.
+- **Realtime limits:** on Pro, 500 a second and 5 M a month are far above a reading circle's use (above); G2 checks one burst. Hardly a risk now.
+- **Egress** from photos in groups: ~1–3 % of Pro's quotas (above); smaller group photos and the service worker's cache keep it there. A small risk.
+- **Edge Function calls** from group push: they fit Pro's 2 M even per recipient; one call per message (G5) keeps the margin. A small risk.
 - **Social risk**: an unwanted joiner in an „Alle“ call; mitigated by the author's switch, admin removal, per-pair blocks and the message report.
 - **A spoiler through a side door**: the veil is the app's, so every place outside a thread (the pill, the chapter list, Friends' list, push, the
   book card) carries counts and names only, never a comment's words or a veiled chapter's title; G12's component tests pin it.
