@@ -298,7 +298,8 @@ type InboxSummary = { unreadTotal, unreadConversations, incomingRequests, hasNew
   characters), "Telefonnummer geteilt" for a shared number (`PHONE_SHARED_PREVIEW`; the number never
   goes into the list), "Ihr seid jetzt verbunden." for the line that opens a conversation. The screen
   prefixes "Du: " when `mine`. `messagePreview(kind, body)` is the same rule, for a row patched from a
-  live `message.new`.
+  live `message.new`. A book card reads "Lesestand: Middlemarch, S. 120" / "Beendet: Middlemarch ★★★★☆" /
+  "Stelle: Middlemarch" (`bookPreview`, G7): the row's `last_book` carries the card; a row without it says "Lesestand".
 - Requests are answered and taken back with `createConnections`: `respond(connectionId, accept)` for
   incoming, `withdraw(connectionId)` for outgoing. **A decline is never revealed** here either: a
   request she sent that was declined stays in `outgoing`; the member who declined no longer has it in
@@ -400,6 +401,18 @@ type MessagePage = { messages: Message[]; hasMore: boolean }
 
 Anything else (offline, session expired, unexplained) is `translateProfileError`'s sentence; offline
 and "Da ist etwas schiefgegangen" are worth retrying with the same `clientId`, the keys above are not.
+
+### The book card (G7, `data/bookMoment.ts`)
+
+- A message of kind `book` carries `book` (`messages.book`, jsonb: `status` reading | finished | quote, `title`, `author`, `cover`, `isbn`,
+  `progress_page`, `page_count`, `rating`, `verdict`, `quote`, `quote_page`; the database's `message_book_valid`) and her optional words in `body`.
+  `toMessage` maps it to `Message.book` (the cover still the path in `covers`; `coverPublicUrl` makes the URL).
+- `sendBook(conversationId, book, body, clientId, replyTo?)` posts it (`send_book`: 1:1 or a group she is in; idempotent on `clientId`; nulls dropped,
+  strings trimmed, the ISBN kept as digits). `keepCover(source)` has our server keep a picked book's cover first (`books` `{store}`, 6 s at most, else
+  `null`); the store does it before the job is queued, so a retry never asks again. Refusals: `message_book_invalid` and the usual message ones.
+- `data/bookMoment.ts` is the part the Feed's book posts (`data/feedBook.ts` re-exports it) and the chat's cards share, framework-free: `BookMoment`,
+  `bookProgress`, `starsText`, the draft (`BookDraft`, `bookDraftProblem`), `bookPayload` (Feed) and `messageBookPayload` (chat, three statuses),
+  `toMessageBook`, `bookPreview`.
 
 ## `subscribeToMember(client, memberId, handlers)` — live (#15, #16)
 

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { failed, loaded, type Loaded } from './result'
 import { avatarPublicUrl } from './profile'
+import { bookPreview, toMessageBook, type MessageBookRow } from './bookMoment'
 import { DELETED_MEMBER_NAME, systemText, translateChatError, type MediaKind, type MessageKind } from './chat'
 
 // -------------------------------------------------------------------- types
@@ -80,8 +81,16 @@ export const PHONE_SHARED_PREVIEW = 'Telefonnummer geteilt'
 export const MEDIA_PREVIEW: Record<MediaKind, string> = { image: 'Foto', gif: 'GIF', voice: 'Sprachnachricht' }
 
 /** One line for the inbox row from the last message's kind and body (and its picture's kind). */
-export function messagePreview(kind: MessageKind, body: string | null, media: MediaKind | null = null): string {
+export function messagePreview(
+  kind: MessageKind,
+  body: string | null,
+  media: MediaKind | null = null,
+  book: Parameters<typeof bookPreview>[0] = null,
+): string {
   if (kind === 'phone_share') return PHONE_SHARED_PREVIEW
+  // A book card reads „Lesestand: Middlemarch, S. 120“ (`bookPreview`); a row without its card (the list's own read does
+  // not carry it yet) is just „Lesestand“.
+  if (kind === 'book') return bookPreview(book)
   if (kind === 'media') return MEDIA_PREVIEW[media ?? 'image']
   if (kind === 'system') return systemText(body ?? '')
   return (body ?? '').replace(/\s+/g, ' ').trim()
@@ -140,6 +149,8 @@ type ConversationRow = {
   last_kind: MessageKind | null
   last_body: string | null
   last_media_kind?: MediaKind | null
+  /** The card of a last message of kind `book` (`messages.book`), when the list's read carries it. */
+  last_book?: MessageBookRow | null
   last_at: string | null
   last_mine: boolean
   unread: number
@@ -203,7 +214,7 @@ export function createInbox(client: SupabaseClient) {
             c.last_kind && c.last_at
               ? {
                   kind: c.last_kind,
-                  preview: messagePreview(c.last_kind, c.last_body, c.last_media_kind ?? null),
+                  preview: messagePreview(c.last_kind, c.last_body, c.last_media_kind ?? null, toMessageBook(c.last_book)),
                   at: c.last_at,
                   mine: c.last_mine,
                 }
