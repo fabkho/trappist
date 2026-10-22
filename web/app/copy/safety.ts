@@ -45,6 +45,19 @@ export const safety = {
     submit: 'Melden',
   },
 
+  /** One message of a group (D7): the entry in the reaction bar, the sheet, and the line the Orga's hide leaves. */
+  message: {
+    /** The bar's entry (an icon button named by this). */
+    report: 'Melden',
+    title: 'Nachricht melden',
+    text: 'Die Organisatorin sieht nur diese eine Nachricht, den Grund und deine Notiz, sonst nichts aus der Gruppe. Das Mitglied erfährt nichts davon.',
+    /** In place of the message for everybody but its author, and under hers. */
+    hidden: 'Von der Orga ausgeblendet.',
+    /** „Auch blockieren?“ after the report: the block is per pair, the group stays. */
+    offerText: (name: string) =>
+      `Dann seht ihr euch nicht mehr auf der Karte, und ihr lest euch auch in Gruppen nicht mehr. ${firstName(name)} erfährt es nicht.`,
+  },
+
   /** After the report: thanks, and the offer to block (#20). */
   thanks: {
     sheetTitle: 'Danke',

@@ -97,6 +97,11 @@ export type Message = {
    */
   actorId: string | null
   subjectId: string | null
+  /**
+   * The Orga hid this group message (`messages.hidden_at`, D7). Everybody but its author gets it blank (the database blanks
+   * `body`, the picture and the card), so the thread draws „Von der Orga ausgeblendet.“; the author still reads her words.
+   */
+  hidden: boolean
 }
 
 // The six reactions (`REACTIONS`, `ReactionEmoji`, `isReaction`) live in `./reactions`, shared with the Feed.
@@ -252,6 +257,7 @@ export type MessageRow = {
   created_at: string
   read_at: string | null
   reply_to?: string | null
+  hidden_at?: string | null
   media_kind?: MediaKind | null
   media_path?: string | null
   media_url?: string | null
@@ -291,6 +297,7 @@ export function toMessage(row: MessageRow): Message {
     book: row.kind === 'book' ? toMessageBook(row.book) : null,
     actorId: row.actor_id ?? null,
     subjectId: row.subject_id ?? null,
+    hidden: row.hidden_at != null,
   }
 }
 

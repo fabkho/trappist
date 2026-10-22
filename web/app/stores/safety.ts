@@ -24,6 +24,8 @@ export type SafetyTarget = {
   postId?: string | null
   /** A Feed comment: then the report is about that comment, whose author is `memberId`. */
   commentId?: string | null
+  /** One message of a group (D7): then the report is about that message, whose sender is `memberId`. */
+  messageId?: string | null
 }
 
 /**
@@ -84,6 +86,12 @@ export const useSafetyStore = defineStore('safety', () => {
     step.value = 'menu'
   }
 
+  /** „Melden“ in a group message's bar: straight to the reasons, with no ⋯ menu in between. */
+  function startReport(next: SafetyTarget) {
+    start(next)
+    askReport()
+  }
+
   /** Any way out: "Abbrechen", Esc, a tap on the dim, a drag down. */
   function cancel() {
     step.value = 'closed'
@@ -128,7 +136,9 @@ export const useSafetyStore = defineStore('safety', () => {
     busy.value = true
     error.value = null
     const client = useBackend()
-    const result = t.commentId && client
+    const result = t.messageId
+      ? await data.reportMessage(t.messageId, { reason: reason.value, note: note.value.trim() || null })
+      : t.commentId && client
       ? await createFeed(client).reportComment(t.commentId, { reason: reason.value, note: note.value.trim() || null })
       : t.postId && client
       ? await createFeed(client).report(t.postId, { reason: reason.value, note: note.value.trim() || null })
@@ -348,6 +358,7 @@ export const useSafetyStore = defineStore('safety', () => {
     confirmingUnblock,
     unblockError,
     start,
+    startReport,
     cancel,
     askBlock,
     askReport,

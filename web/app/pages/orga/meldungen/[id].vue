@@ -44,6 +44,8 @@ const changed = computed(() => post.value != null && !post.value.deleted && post
 // …or comment (wave F2): the same two texts and the same three actions.
 const comment = computed(() => r.value?.comment ?? null)
 const commentChanged = computed(() => comment.value != null && !comment.value.deleted && comment.value.body !== comment.value.excerpt)
+// …or one message of a group (G8, D7): its excerpt and the group's name, hidden or shown again; nothing else of the group.
+const message = computed(() => r.value?.message ?? null)
 const deleting = ref(false)
 async function deletePost() {
   if (await store.deleteReportedPost()) deleting.value = false
@@ -115,7 +117,7 @@ function ban() {
           <OrgaRow :title="orga.report.where" data-testid="orgaReport.origin">
             <template #trail>
               <span class="min-w-0 truncate text-body text-ink-muted" data-testid="orgaReport.originTitle">
-                {{ r.fromChat ? orga.report.fromChat : r.fromPost ? feedCopy.orga.fromPost : r.fromComment ? feedCopy.orga.fromComment : orga.report.fromProfile }}
+                {{ r.fromMessage ? orga.report.message.fromMessage : r.fromChat ? orga.report.fromChat : r.fromPost ? feedCopy.orga.fromPost : r.fromComment ? feedCopy.orga.fromComment : orga.report.fromProfile }}
               </span>
             </template>
           </OrgaRow>
@@ -204,13 +206,45 @@ function ban() {
           </template>
         </section>
 
+        <!-- The group message (D7): what was reported and the Orga's hide; she never opens the group -->
+        <section v-if="message" class="flex flex-col gap-sm" data-testid="orgaReport.message" :data-deleted="message.deleted || undefined" :data-hidden="message.hidden || undefined">
+          <h2 class="eyebrow">{{ orga.report.message.title }}</h2>
+          <p class="text-caption text-ink-muted">
+            <template v-if="message.deleted">{{ orga.report.message.gone }}</template>
+            <template v-else>
+              <span data-testid="orgaReport.messageGroup">{{ message.groupName ? orga.report.message.group(message.groupName) : '' }}</span><template v-if="message.hidden"> · {{ orga.report.message.hidden }}</template>
+            </template>
+          </p>
+          <div class="flex flex-col gap-xs rounded-md bg-fill p-md edge-faint">
+            <p class="eyebrow">{{ orga.report.message.textThen }}</p>
+            <p class="text-body break-words whitespace-pre-line text-ink" data-testid="orgaReport.messageExcerpt">{{ message.excerpt }}</p>
+          </div>
+          <template v-if="message.id">
+            <ErrorBanner v-if="store.postError" data-testid="orgaReport.messageError">{{ store.postError }}</ErrorBanner>
+            <UiButton
+              v-if="!message.hidden"
+              tone="secondary"
+              block
+              :disabled="store.postBusy"
+              data-testid="orgaReport.hideMessage"
+              @click="store.hideReportedMessage()"
+            >
+              {{ orga.report.message.hide }}
+            </UiButton>
+            <UiButton v-else tone="secondary" block :disabled="store.postBusy" data-testid="orgaReport.unhideMessage" @click="store.unhideReportedMessage()">
+              {{ orga.report.message.unhide }}
+            </UiButton>
+            <p v-if="!message.hidden" class="px-md text-center text-caption text-ink-muted">{{ orga.report.message.hideNote(first) }}</p>
+          </template>
+        </section>
+
         <!-- Notiz, and the plain line about the chat -->
         <section class="flex flex-col gap-sm">
           <h2 class="eyebrow">{{ orga.report.note }}</h2>
           <p v-if="r.note" class="font-serif text-callout break-words text-ink italic" data-testid="orgaReport.note">{{ r.note }}</p>
           <p v-else class="text-body text-ink-muted" data-testid="orgaReport.note">{{ orga.report.noNote }}</p>
           <p class="text-caption text-ink-muted" data-testid="orgaReport.privacy">
-            {{ r.fromChat ? orga.report.privacy : r.fromPost ? feedCopy.orga.privacyPost : r.fromComment ? feedCopy.orga.privacyComment : orga.report.privacyProfile }}
+            {{ r.fromMessage ? orga.report.message.privacy : r.fromChat ? orga.report.privacy : r.fromPost ? feedCopy.orga.privacyPost : r.fromComment ? feedCopy.orga.privacyComment : orga.report.privacyProfile }}
           </p>
         </section>
 
