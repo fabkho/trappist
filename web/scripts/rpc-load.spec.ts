@@ -6,7 +6,7 @@ import { createFeed } from '../app/data/feed'
 import { createInbox } from '../app/data/inbox'
 import { signInWithSession } from '../e2e/support/session'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
-import { sleep } from '../tests/support/stack'
+import { sleep, stack } from '../tests/support/stack'
 
 /**
  * How many requests the app sends to Supabase per member (r10, production saturated by the app's own volume):
@@ -18,7 +18,9 @@ import { sleep } from '../tests/support/stack'
  *   E2E_PORT=3176 TEST_DOMAIN=rpc-load-1.test pnpm exec playwright test -c playwright.guide.config.ts scripts/rpc-load.spec.ts
  *
  * Prints one table per phase; `RPC_LOAD_IDLE_MS` sets the idle phase (default a minute), `RPC_LOAD_TRACE=1` also
- * prints every request with its time.
+ * prints every request with its time. `RPC_LOAD_GROUP=1` adds a group (Anna, Bea and Dora, Bea has written five lines in it, after the
+ * 1:1) to the scene: Friends' list then has a group row on top, Anna's walk opens the group's chat, Bea writes into it too. Needs the
+ * app of docs/plans/groups.md G3 or later (`main` before it cannot read a group row): the baseline of that package is the run without.
  */
 
 type Counts = Map<string, number>
@@ -45,7 +47,7 @@ function track(name: string, page: Page, context: BrowserContext): Client {
   const counts: Counts = new Map()
   page.on('request', (request) => {
     const url = request.url()
-    if (!url.includes(':54321/')) return
+    if (!url.includes(`:${new URL(stack.url).port}/`)) return
     if (request.method() === 'OPTIONS') return
     const key = keyOf(url)
     if (key) counts.set(key, (counts.get(key) ?? 0) + 1)
@@ -108,6 +110,19 @@ test('requests per member: idle, navigation, foreground, fan-out, reload', async
   const conversationId = inbox.data.conversations[0]!.conversationId
   for (let i = 0; i < 5; i++) await createChat(bea.client).send(conversationId, `Hallo ${i}`, randomUUID())
   for (const m of [bea, ...strangers]) await createFeed(m.client).create(randomUUID(), 'all', `Ein Beitrag von ${m.name}`)
+  // With a group: Dora becomes Anna's connection, and the three make a group in which Bea has written (newer than the 1:1).
+  let groupId: string | null = null
+  if (process.env.RPC_LOAD_GROUP) {
+    const dora = strangers[0]!
+    const dAsked = await createConnections(anna.client).request(dora.id)
+    if (dAsked.error !== null) throw new Error(dAsked.error)
+    const dAnswered = await createConnections(dora.client).respond(dAsked.data.id!, true)
+    if (dAnswered.error !== null) throw new Error(dAnswered.error)
+    const made = await anna.client.rpc('create_group', { p_title: 'Lastrunde', p_members: [bea.id, dora.id], p_client_id: randomUUID() })
+    if (made.error) throw new Error(made.error.message)
+    groupId = made.data as string
+    for (let i = 0; i < 5; i++) await createChat(bea.client).send(groupId, `Gruppe ${i}`, randomUUID())
+  }
 
   const clients: Client[] = []
   for (const [name, m] of [
@@ -161,6 +176,7 @@ test('requests per member: idle, navigation, foreground, fan-out, reload', async
 
   // 5. Fan-out: Bea writes Anna, and posts on the Feed.
   await createChat(bea.client).send(conversationId, 'Bist du da?', randomUUID())
+  if (groupId) await createChat(bea.client).send(groupId, 'Und ihr?', randomUUID())
   await createFeed(bea.client).create(randomUUID(), 'all', 'Noch ein Beitrag')
   await sleep(10_000)
   report('bea writes anna + posts (10 s)', clients)

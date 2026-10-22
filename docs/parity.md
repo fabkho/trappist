@@ -1059,6 +1059,62 @@ IDs: `chat.shareBook`, `chat.bookSheet` (+ `.cancel`, `.action`), `chat.composer
 `chat.bookStatus`, `chat.bookTitle`, `chat.bookProgress`, `chat.bookStars`, `chat.bookVerdict`, `chat.quote`, `chat.quoteText`, `chat.bookWords`. The Feed's pieces keep `feed.*`.
 Tests: `supabase/tests/message_book_test.sql` (every shape per status, cover path, 1:1 and group, export, push kind), `web/tests/book-moment.test.ts` (pure), `web/tests/chat-book.test.ts` (the data layer and the store's job),
 `web/tests/components/book-card.test.ts`, `book-fields.test.ts` (the three cards in the bubble, the fields), `web/tests/feed-book.test.ts`, `feed-book-pure.test.ts`, `push-payload.test.ts`
+### Gruppe  (web: `app/pages/friends/[id].vue` (the same route as a 1:1), `components/chat/ChatGroupHead.vue`, `ChatSystemLine.vue`, `ChatGroupInfo.vue`, `components/inbox/InboxGroupRow.vue`, `InboxGroupFace.vue`, `stores/chat.ts`, `stores/inbox.ts`, `data/groups.ts`, `data/groupErrors.ts`, `copy/groups.ts`; the logic in the chat layer `layers/chat/`; docs/plans/groups.md, G3)
+Purpose: a group chat of up to 30 members as a third kind of conversation in Friends' one list and in the chat's own route; read-only
+info (members, leave). Making groups, managing them, mute, push and the entry from a call are the following packages (G4–G6).
+States: the row (a group beside the 1:1 rows) · the chat (loading · ready · unavailable „Diese Gruppe gibt es nicht mehr.“ · error ·
+left: the composer's place says „Du bist nicht mehr in dieser Gruppe.“) · the info sheet (loading · content · error)
+Friends' row (`InboxGroupRow`, the shape of a 1:1 row; sorted with the 1:1 rows by the last line, `byLatestMessage`):
+- The 40 px face slot: the group's own picture (G9: none yet), a call's group's book cover (`UiCover xs`), else two members' faces on
+  the diagonal (`UiAvatarStack layout="pair"`, the two longest in the group other than her). Decoration: the slot is a button
+  (`inbox.conversationAvatar`) named „Gruppeninfo zu Krimi-Runde öffnen“ that opens the info sheet; the title is the link to the chat.
+- The line under the title: „Mira: …“ before somebody else's line („Gelöschtes Mitglied: …“ for a member who has gone), „Du: …“
+  before hers, a system line as its sentence („Mira hat dich hinzugefügt.“), „Noch keine Nachricht“ for a group nobody wrote in.
+- The time, a small bell-off mark for a muted group („stumm“ for a screen reader), the unread dot as in every row. The link's name
+  says „Gruppe Krimi-Runde, 3 ungelesen“; the database counts a group's unread to 100, so a count of 100 or more reads „99+ ungelesen“.
+- A muted group counts in its row and never in the tab's dot (`unread_total` of the database; a live line does not add to it either).
+- Live: `message.new` moves the row up and counts it (to the cap), worded with the names the store knows (faces and last lines,
+  and every group she opens); a sender or a system line's person it has not met reads the list again once instead of guessing.
+  `group.changed` (members, name, roles, or she was taken out) reads the list again; her own `message.read` clears the row.
+The chat (`/friends/<conversation>`, the same route as a 1:1; the store asks `conversation_info` first and `group_info` when the
+database knows no such 1:1, or knows the kind from Friends' row or its cache):
+- Head: the group's face (picture, cover or two faces, never her own), the title in the serif (`chat.name`), a mono line „Gruppe · 4
+  Mitglieder“ / „Buddy-Read · 6 Mitglieder“ for a call's group (`chat.stageMeta`). Top bar: back, the title once the head is
+  scrolled away (opens the info), the info button „Gruppeninfo“ (`group.infoButton`) in place of the 1:1's ⋯.
+- Names and faces: runs are one member's each (`layers/chat` `sameRun`): the name over the first bubble of somebody else's run
+  (`chat.sender`, ink-muted, medium, never coloured; first name), her face (`xs`, `UiBubble` slot `face`) beside the last bubble of a
+  run, `author` per message for VoiceOver („Mira: …“). A member who has gone signs „Gelöschtes Mitglied“, one the group no longer
+  lists „Ehemaliges Mitglied“ (until the database names senders who left, an open point).
+- No „Gelesen“ (D9). Her cursor goes to the server (`mark_read`) once per new line while the chat is open and visible.
+- System lines (`ChatSystemLine`, centred and quiet, `chat.system`) are worded from the ids: „Mira hat die Gruppe erstellt.“ · „Du hast
+  die Gruppe erstellt.“ · „Mira hat Lena hinzugefügt.“ / „… hat dich hinzugefügt.“ / „Du hast Lena hinzugefügt.“ · „Lena ist
+  dazugekommen.“ · „Lena hat die Gruppe verlassen.“ · „Mira hat Lena entfernt.“ · „… hat die Gruppe umbenannt.“ · „… hat das
+  Gruppenbild geändert.“ · „Lena ist jetzt Admin.“ / „nicht mehr Admin.“ · „Der Aufruf im Feed wurde gelöscht. Die Gruppe bleibt.“ ·
+  „… hat den Gruppenchat für neue Mitlesende geschlossen.“ / „… wieder geöffnet.“ · a call's group: „… eröffnet: Effi Briest.“ A
+  key this app does not know draws nothing.
+- Composer: text, Foto (prepared to 1280 px on the long edge, a 1:1's stay at 1600), GIF, voice; no „Nummer teilen“ (D14). Replies,
+  reactions (several members may choose the same emoji: the pill counts them), the quote's name is the quoted member's.
+- The send queue is the 1:1's (`layers/chat` `queue.ts`): optimistic, in order, retried, once per `client_id`.
+- A member taken out while the chat is open (`group.changed`, then `group_info` refuses): what is on screen stays to read, the
+  composer turns into the notice, nothing more goes out.
+Info sheet (`UiSheet` „Gruppe“, `group.info`, read-only here): the face, the title and the mono line; for a call's group the book
+(`group.book`); one row per member she may see („Admin“, „Du“; a tap opens her member sheet, `group.member`); the footnote for
+members „Nur Admins ändern Name und Bild, fügen Mitglieder hinzu und kümmern sich um die Buddy-Reads.“; „Gruppe verlassen“
+(`group.leave`, `tone="danger"`) → `UiConfirm` „Gruppe verlassen?“ / „Du siehst die Gruppe danach nicht mehr. Die anderen sehen, dass
+du gegangen bist.“ / „Verlassen“ (`group.leaveConfirm`); the group leaves her list, she is taken up to Friends.
+Errors (German, `data/groupErrors.ts`): „Diese Gruppe gibt es nicht mehr.“ · „Das dürfen nur Admins.“ · „Wähle mindestens zwei aus.“ ·
+„Gib der Gruppe einen Namen mit höchstens 60 Zeichen.“ · „Eine Gruppe hat höchstens 30 Mitglieder.“ · „Du kannst nur Mitglieder
+hinzufügen, mit denen du verbunden bist.“ · „Diese Gruppe ist voll.“ · „Du hast heute schon viele Gruppen erstellt. Versuch es morgen
+wieder.“ · „Die Gruppe braucht mindestens einen Admin.“ · „Deine Nummer teilst du nur in Chats zu zweit.“
+IDs: `inbox.conversation` (`data-kind="group"`, `data-muted`), `inbox.conversationAvatar`, `inbox.conversationLink`, `inbox.muted`,
+`group.face` / `group.facePhoto` / `group.faceCover` / `group.facePair`, `group.head`, `group.infoButton`, `group.info`, `group.infoBody`,
+`group.title`, `group.meta`, `group.book`, `group.membersHeading`, `group.member`, `group.footnote`, `group.leave`, `group.leaveConfirm`
+Flow: none of its own (the journey „create a group, send in it, it arrives live“ is G4's one e2e); the 1:1 flows run unchanged
+(`web/e2e/chat.spec.ts`, `inbox.spec.ts`, `chat-media.spec.ts`, `chat-voice.spec.ts`, `safety.spec.ts`). Rules: `web/tests/groups-data.test.ts`
+(mappers, previews, system lines, order, events, error keys), `chat-groups.test.ts` (the calls against the stack, the layer's adapter),
+`chat-store-groups.test.ts`, `inbox-store-groups.test.ts` (the stores, live), `group-row.dom.test.ts`, `group-chat.dom.test.ts`
+(components), the layer: `chat-layer.test.ts` (the guard), `chat-layer-thread.test.ts`, `chat-layer-queue*.test.ts`; screenshots:
+`web/scripts/groups-shots.spec.ts` (`docs/screenshots/groups-g3/`)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Feed  (web: `app/pages/feed/index.vue`, `[id].vue`, `components/feed/*`, `components/ReactionBar.vue`, `stores/feed.ts`, `copy/feed.ts`, `data/feed.ts`, `data/photo.ts`; waves F1 to F3, docs/plans/feed.md)
