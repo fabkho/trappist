@@ -14,15 +14,18 @@ A **call** (Aufruf) is the Feed's book post „Wer liest mit?“; a group that c
 SPEC.md §9 says **„No group chat. Deferred past v1 entirely … avoids the question of who owns a group.“** This plan answers that
 question; the owner decided to replace it (D0).
 
-## Decisions (owner, 2026-10-22)
+## Decisions (owner, 2026-10-22 and 2026-10-23)
 
 The owner answered „y“ to the fifteen questions of the first draft, each with its recommended answer, added two points (D15, D16) and
-answered the author's closing (D17). The body of the plan refers to them as D0–D17.
+answered the author's closing (D17). After seeing the mocks (2026-10-23) he changed how a call becomes a group: D1, D15 and D16 are rewritten
+below. *History of that change, in one line: the first drafts had the author allow a chat when posting and each joiner step in with „Gruppenchat
+beitreten“, the group made lazily on the first step-in; the owner replaced both with the author creating the group herself.* The body of the
+plan refers to the decisions as D0–D17.
 
 - **D0 · Group chats replace SPEC §9 „No group chat“**, with the rules below (who runs a group, the size cap, moderation).
-- **D1 · A buddy read becomes a group by the hybrid H** (§ [From a call to a group](#from-a-call-to-a-group-three-ways)): the author allows it when
-  posting („Gruppenchat für alle, die mitlesen“, on by default), **each joiner steps in herself** with „Gruppenchat beitreten“ after „Ich bin dabei“,
-  late joiners at any time; the author is the admin.
+- **D1 · The author creates her call's group herself** (2026-10-23; § [From a call to a group](#from-a-call-to-a-group)): under her call and in „Wer
+  liest mit?“ she sees „Noch kein Gruppenchat“ and, once somebody is dabei, „Gruppenchat erstellen“. The group is made with her as admin and the
+  call's first buddy read; everybody who already said „Ich bin dabei“ is told by a push and a line in the app. No switch at posting any more.
 - **D2 · History for someone who comes later:** **a call's group shows the whole history** (the read's room: everything said since the chat began
   stays visible to a later joiner, like a Telegram group or a Discord channel); **groups made by hand start at her joining** (WhatsApp, Signal).
   One column, `chat_groups.history`, set when the group is made.
@@ -46,17 +49,20 @@ answered the author's closing (D17). The body of the plan refers to them as D0�
   the list but lights neither a push nor the dot on Friends.
 - **D13 · A group made by hand has her and at least two others.**
 - **D14 · No phone sharing in groups** („Nummer teilen“ stays 1:1).
-- **D15 · „Gruppenchat beitreten“ appears only after she tapped „Ich bin dabei“**, under „Du bist dabei“: never before, never for a member who has not
-  joined the read, and gone again when she takes „Ich bin dabei“ back (§ UI, G6's tests).
-- **D16 · When a call's group comes into being:** lazily, on the first „Gruppenchat beitreten“ (§ [When the group is created](#when-the-group-is-created)).
+- **D15 · A chat button only for a member who joined the read** (rewritten 2026-10-23): once a group exists, „Zum Gruppenchat“ stands under „Du bist
+  dabei“ (or „Gruppenchat beitreten“ for one who left the chat but still reads along); never before „Ich bin dabei“, never for a member who has
+  not joined, and gone again when she takes „Ich bin dabei“ back (§ UI, G6's tests).
+- **D16 · When a call's group comes into being** (rewritten 2026-10-23): when the author taps „Gruppenchat erstellen“, which she can only once at
+  least one member is dabei (§ [When the group is created](#when-the-group-is-created)). No group for a call nobody joins.
 - **D17 · The author may close her call's chat later**, from her post's „⋯“ („Keine neuen Mitglieder im Gruppenchat“, and back with „Gruppenchat für
-  Mitlesende öffnen“). Closing is the same as the switch at posting turned off: **nobody new steps in, the group itself stays writable** (not
+  Mitlesende öffnen“). Closing means **nobody new comes in from the call (a later „Ich bin dabei“ joins only the read), the group itself stays writable** (not
   read-only, not archived), because it is its members' conversation by then and a read-only chat in the middle of a book would punish the readers
   for the author's choice; the author can leave it, and a problem inside it is reported (D7) (§ When the group is created).
 
 ## Open questions
 
-New points only; D0–D17 above are decided. Recommended answer first; the plan is written to the recommendations.
+New points only; D0–D17 above are decided. Recommended answer first; the plan is written to the recommendations. 1–6 are the buddy reads';
+7 is new with the owner's change of 2026-10-23.
 
 1. **Where a buddy read's chapters come from** (§ [Where the chapters come from](#where-the-chapters-come-from)). Recommended: **she types how
    many** („Wie viele Kapitel hat das Buch?“ → „Kapitel 1“ … „Kapitel 22“, each renamable), with **„Nach Seiten“** as the other way (a page count,
@@ -73,6 +79,10 @@ New points only; D0–D17 above are decided. Recommended answer first; the plan 
    (the buddy-read pill and the chapter list). A weekly digest only if members miss it.
 6. **Chapter threads and D2's history window.** Recommended: **every member of the group reads every chapter thread in full**, also in a group made
    by hand: a chapter thread is the read's shared margin, not the private chat whose window D2 sets.
+7. **When the author creates the group: are the members who said „Ich bin dabei“ added, or invited?** Recommended: **added**, and later joiners
+   too (§ [Added, not invited](#added-not-invited)). „Ich bin dabei“ was already her yes to reading this book together; the notification says she is
+   in and that leaving is one tap in the group info; a member with a block either way with the author is never added (D6); a member an admin
+   removed is not added again. Inviting would ask the same yes twice and leave the group half-empty for the members who never open the push.
 
 The hosted project is on **Supabase Pro** (owner, 2026-10-22; README fix in #315), so the earlier question about moving to Pro is gone and
 § Storage, egress and the Supabase plan compares the groups' use with Pro's quotas.
@@ -81,9 +91,10 @@ The hosted project is on **Supabase Pro** (owner, 2026-10-22; README fix in #315
 
 Groups become a third kind of conversation in the existing chat (`conversations.kind = 'group'` with a membership table), so the send queue,
 photos, GIFs, voice, replies, reactions, the private bucket, the sweep and the live channel are reused instead of rebuilt, and every
-1:1 rule keeps working untouched. A call's group comes into being when the first joiner taps „Gruppenchat beitreten“ (shown only after „Ich bin
-dabei“), together with its first buddy read for the call's book; every later joiner steps in herself, the author is its admin and is told by a push;
-a group made by hand is created from „Neue Gruppe“ in Friends with her connections, added directly. A buddy read is one book and its chapters inside a
+1:1 rule keeps working untouched. A call's group comes into being when its author taps „Gruppenchat erstellen“ (once somebody is dabei), together
+with its first buddy read for the call's book; everybody who said „Ich bin dabei“ is in it and told by a push and a line in the app, later joiners
+come in with their „Ich bin dabei“, and leaving is one tap; a group made by hand is created from „Neue Gruppe“ in Friends with her connections,
+added directly. A buddy read is one book and its chapters inside a
 group, each chapter a comment thread drawn by the chat's own components (its comments are group messages with a `chapter_id`), veiled ahead of her
 one marker „Bis Kapitel n gelesen“ and otherwise tracking nothing. A book card (`messages.kind = 'book'`) shares her progress, a finished book or a
 passage in any chat, drawn by the Feed's book pieces turned into props-only components.
@@ -129,81 +140,104 @@ the sweep, reactions, replies, push and the export, and every later chat feature
 ask `auth.uid() in (member_a, member_b)`), so groups are invisible to 1:1 code until a group branch is written on purpose. The one
 1:1 helper that would misread a group is `conversation_departed(v)` (null members = departed): it gains `v.kind <> 'group' and …`.
 
-## From a call to a group: three ways
+## From a call to a group
 
 Today: a book post of status `buddy` („Wer liest mit?“), the button „Ich bin dabei“ (`join_book_read`, `feed_book_joins`), the sheet „Wer liest
 mit?“ (`feed_book_joiners`) with the line „Ein Gruppenchat für alle, die mitlesen, kommt später.“ (`copy/feedBook.ts` `joiners.chatSoon`;
 `docs/parity.md` „Not here yet“). A call is visible to „Alle“ (every member) or „Nur Freunde“ (the author's connections), so **joiners are not
 necessarily connected with each other**; they already see each other in the joiners sheet (minus blocks, bans, hidden admins).
 
-| | **(a) The author makes the group** | **(b) Automatic: „Ich bin dabei“ = in the chat** | **H (recommended): the author allows it, each joiner steps in** |
-|---|---|---|---|
-| How | Under her call (and in „Wer liest mit?“) the author taps „Gruppenchat starten“, ticks joiners (all ticked), names it | The first join opens a group (author + joiner); every later „Ich bin dabei“ adds the joiner | When posting the call the author leaves „Gruppenchat für alle, die mitlesen“ on (default). A joiner sees „Gruppenchat beitreten“ only after „Ich bin dabei“ (D15); the first tap creates the group with the author as admin (D16), every later tap adds the joiner (a system line says so) |
-| Consent of the author | explicit, per person | none beyond posting | explicit, once (the switch) |
-| Consent of the joiner | none: she is added by the author | implied: one button means two things (signal interest *and* join a chat with strangers) | explicit, her own tap; joining the read stays a light signal |
-| Who sees whom | joiners already see each other (sheet); the chat adds messages | same | same |
-| Blocks, bans | per pair (D6), as in all three | same | same |
-| Leaving | she leaves the chat; the call keeps her | leaving the call = leaving the chat? (two things on one button again) | leaving the chat keeps her in the call; leaving the call also leaves the chat (a confirm says so) |
-| Late joiners | wait until the author adds them (a push to the author per join would be needed) | in at once | in when they want, without anybody's action |
-| Removed by an admin | stays out | would be re-added by the next tap: needs a „removed“ state anyway | stays out (`left_reason = 'removed'`), still counted in the call |
-| The author withdraws the post | group stays (it is hers) | group stays, no entry point | group stays, writable, loses its link to the call (history kept, admins may add their own connections), a system line says the call is gone |
-| The Orga hides the call | no effect on the group | no new members | no new members; the group itself is untouched (the Orga does not reach into chats) |
-| Friction | high: the author is a bottleneck, the read stalls when she is busy | none | one tap per joiner |
-| Risk for a small trust-based community | an author who forgets; somebody left out by accident reads as exclusion | an unwanted chat; fewer joins because joining now costs a chat | an „Alle“ call can bring in somebody the author would not pick (admin can remove; a block hides per pair) |
+**The flow (D1, D16; the owner, 2026-10-23):**
 
-**Decided: H** (D1). It is the only one where both sides say yes with one tap each, late joiners need nobody, and „Ich bin dabei“ keeps its
-current, light meaning (the count on the card stays honest: people who read, not people who chat). The author's control is the switch at posting
-time plus the admin role (remove, mute, leave). What (a) offers on top, choosing *which* joiners, is exclusion in a community built on trust.
+1. Mira posts her call. Under it she sees „Noch kein Gruppenchat“; while nobody is dabei, with the line „Erstellen kannst du ihn, sobald jemand
+   dabei ist.“ and no button.
+2. Lena, Sofia and Greta tap „Ich bin dabei“. Mira's card now shows „Gruppenchat erstellen“ with „Lena, Sofia und Greta kommen hinein und
+   bekommen Bescheid.“ (the same in „Wer liest mit?“).
+3. Mira taps it and confirms (`UiConfirm` „Gruppenchat erstellen?“ / „Lena, Sofia und Greta kommen hinein und bekommen eine Nachricht. Wer später
+   „Ich bin dabei“ sagt, kommt auch hinein.“ / „Erstellen“ / „Abbrechen“). The group is made: Mira as admin, the three as members, the call's first
+   buddy read with the book.
+4. Lena, Sofia and Greta get a push and find the group in their chat list (§ [The notification](#the-notification)); their call card says „Du bist
+   dabei“ and „Zum Gruppenchat“.
+5. Clara taps „Ich bin dabei“ a week later: she is in the group at once (the button's footnote said so), with „Clara ist dazugekommen.“ for the others.
+6. Anybody leaves the chat with one tap (group info → „Gruppe verlassen“) and still reads along; taking back „Ich bin dabei“ leaves the chat too.
 
-Rules of H, all in the database:
+**Why the author and not a switch:** the owner's call (2026-10-23). It is also simpler: one decision by the person who started the read, taken
+when she sees who is coming, instead of a switch at posting and a step-in per joiner. **The switch „Gruppenchat für alle, die mitlesen“ goes**: its
+one remaining job, saying up front that there will be no chat, is done by not tapping „Gruppenchat erstellen“. D17's „⋯“ entry closes the door later.
 
-- `feed_book_posts.group_chat boolean not null default true`: the composer's switch, and later the post's „⋯“ (D17).
-- `enter_book_chat(post)`: she may read the post and **has joined it** (a `feed_book_joins` row; D15), or she is its author coming back after she
-  left her group; the switch is on, she was not removed from the group, the group is not full. It creates the group on the first call (below) and
-  adds her on every later one. Idempotent; returns the conversation. The author needs no call of her own: she is put in when the group is created.
-- `leave_book_read(post)` also leaves its group (one statement, a `group_left` line); `leave_group` does not touch the call.
+**Before anybody is dabei: no button, a sentence.** A disabled button cannot say why it is disabled (VoiceOver reads „gedimmt“ and nothing else) and
+invites taps; a chat with only the author would be the empty room D16 avoids. So the card says „Noch kein Gruppenchat“ and „Erstellen kannst du ihn,
+sobald jemand dabei ist.“ until the first joiner comes; then the button appears.
+
+### Added, not invited
+
+The owner did not say whether the members who said „Ich bin dabei“ are put into the group or asked to step in (open question 7). The plan is written
+to **added**:
+
+| | **Added** (recommended) | Invited („Gruppenchat beitreten“, one tap each) |
+|---|---|---|
+| Consent | „Ich bin dabei“ was her yes to reading this book with these people; the chat is where that happens. The notification says why she is in and how to leave; leaving is one tap and leaves her in the read | asks the same yes a second time |
+| The owner's words | „hey, this person created a group chat for your next read“: a notice that something is ready for her | an invitation to act |
+| The group on day one | everybody who said yes is there; the first messages reach them all | the members who never open the push are missing; the author writes into a half-empty room |
+| Late joiners | the same rule: „Ich bin dabei“ puts her in (the button's footnote says so before she taps) | „Gruppenchat beitreten“ after „Ich bin dabei“, as before |
+| States on the card | three (not joined / in it / left it) | four (+ joined and not stepped in), and a count of who is in |
+| Risk | an unwanted chat for somebody who only meant to show interest; she leaves with one tap, nobody is told more than D8's quiet line | a group that stays empty because the step-in is forgotten |
+
+What is never added: a member with a **block either way with the author** (D6: she cannot see the post anyway; a block made after her join counts);
+a member an admin **removed** from the group (she stays out, as before); a **banned** or **hidden** member; anybody beyond **30** (D4: the first 29 by
+the time they joined; the others read along without the chat and see „Diese Gruppe ist voll.“). Two joiners with a block between them are both
+added and do not see each other inside (D6). History is the whole chat (D2), so a late joiner reads what was said before her.
+
+A member who **left the chat herself** but still reads along is not put back automatically: her card shows „Gruppenchat beitreten“, one tap back in.
+
+### The notification
+
+- **Push** (kind `group_added`, D3's, under the switch „Nachrichten in Gruppen“; one set-based insert and one function call for all of them, G5):
+  title = the group's name (the book's title), body **„Mira hat einen Gruppenchat für euer nächstes Buch eröffnet. Du bist dabei.“** Where no title
+  can stand above it (a phone that shows only one line, the Einstellungen preview): **„Mira hat einen Gruppenchat für euer nächstes Buch eröffnet:
+  Effi Briest.“** Tap → the group chat.
+- **In the app:** the group appears in Friends' list with its unread dot, its line „Mira hat den Gruppenchat eröffnet.“; the chat's first lines are the
+  system line **„Mira hat einen Gruppenchat für euer nächstes Buch eröffnet: Effi Briest.“** (`call_group_created`) and, for her alone, a quiet note
+  over the composer the first time she opens it: **„Du bist hier, weil du bei „Effi Briest“ mitliest. Verlassen kannst du die Gruppe jederzeit in der
+  Gruppeninfo.“** with „Verstanden“ and „Gruppe verlassen“ (remembered per group on her device). The call's card says „Zum Gruppenchat“.
+- **Later joiners** get no push (she just tapped „Ich bin dabei“ in the app); the card's footnote told her, the others see „Clara ist dazugekommen.“
+- No push to the author for a join (unchanged since the book posts: feed.md); her card's button and count change live.
 
 ### When the group is created
 
-**Lazily, on the first „Gruppenchat beitreten“** (D16). No group for a call nobody joins, no chat with one member in the author's list.
+**When the author taps „Gruppenchat erstellen“** (D16), and only once at least one member is dabei.
 
-- **The first tap.** `enter_book_chat(post)` runs in one transaction under an advisory lock on the post (`book_chat:<post>`, the way `post_message`
-  serialises a conversation). Without a group yet, it inserts the conversation (`kind = 'group'`), `chat_groups` (`source_post_id` = the post,
-  `history = 'all'`, title and `book` from the call, `created_by` = the author), the author as `admin` and the joiner as `member`, the line
-  `group_created` with the joiner as actor („Lena hat den Gruppenchat eröffnet.“), and the push `group_added` to the author („Lena hat den
-  Gruppenchat zu deinem Aufruf „Effi Briest“ eröffnet.“). From then on the group stands in the author's list and her card says „Gruppenchat öffnen“.
-  In the same transaction it creates the group's **first buddy read** for the call's book (`buddy_reads.source_post_id` = the post, the book's
-  title, author, cover and ISBN, no chapters yet; § [Buddy reads](#buddy-reads-one-book-and-its-chapters-inside-a-group)), so the group is never
-  without the read it was made for.
-- **Two joiners at once.** The lock puts them in a row: the first creates, the second finds the group and is added (`group_joined`, „Sofia ist
-  dazugekommen.“). `chat_groups.source_post_id unique` is the backstop: an insert that ever loses on that key reads the existing group and adds
-  her to it instead (`on conflict (source_post_id) do nothing` + a select, inside the same function). A second tap of the same joiner returns the
-  same conversation.
-- **Before the first joiner.** The author cannot open the chat alone: her words for the read are the post itself (the call's text and its start
-  day), which is not reason enough for a chat with one member. Under her call she sees the quiet line „Noch niemand im Gruppenchat“ until the first
-  joiner steps in; then the push, the group in her list, „Gruppenchat öffnen“. Later joiners do not push her (their system line is enough).
-- **The author closes it later** (D17): her post's „⋯“ „Keine neuen Mitglieder im Gruppenchat“ (`set_book_chat(post, false)`, the author
-  only, with the line under it „Wer schon drin ist, schreibt weiter.“) hides „Gruppenchat beitreten“ for those not in yet and makes `enter_book_chat` refuse (`book_chat_closed`, „Zu diesem Aufruf kommt gerade
-  niemand neu in den Gruppenchat.“). A group that exists **stays as it is**, not archived and not read-only: it is its members' conversation now; the
-  author may leave it (D5's handover). Without a group yet, none is made. „Gruppenchat für Mitlesende öffnen“ in the same „⋯“ turns it on again,
-  and stepping in works again. A system line tells the members either way („Mira hat den Gruppenchat für neue Mitlesende geschlossen.“ / „… wieder
-  geöffnet.“), so nobody wonders why the joiners stop coming.
+- **The call.** `create_buddy_group(post)` (the author only) runs in one transaction under an advisory lock on the post (`book_chat:<post>`, the way
+  `post_message` serialises a conversation): it checks the post (hers, status `buddy`, not hidden by the Orga, at least one joiner she may see, else
+  `call_needs_joiner`), inserts the conversation (`kind = 'group'`), `chat_groups` (`source_post_id` = the post, `history = 'all'`, title and `book`
+  from the call, `created_by` = her), her as `admin`, every eligible joiner as `member` (§ Added, not invited) in the order they joined, the line
+  `call_group_created`, the call's **first buddy read** (`buddy_reads.source_post_id` = the post, the book's title, author, cover and ISBN, no chapters
+  yet; § [Buddy reads](#buddy-reads-one-book-and-its-chapters-inside-a-group)), and the pushes. **Idempotent:** a second tap (or a second device)
+  returns the same conversation; `chat_groups.source_post_id unique` is the backstop behind the lock.
+- **A join at the same moment.** `join_book_read` takes the same lock: a member who taps „Ich bin dabei“ while the group is being made is either
+  among the joiners the creation adds, or added by her own join right after it; never both, never neither.
+- **After it.** `join_book_read(post)` adds her to the group when one exists, is open (D17) and has room, and she was not removed (`group_joined`,
+  „Clara ist dazugekommen.“); `leave_book_read(post)` also leaves the group (a `group_left` line, after the card's confirm); `leave_group` does not touch
+  the call; `enter_book_chat(post)` brings back a member who left the chat but still reads along.
+- **The author closes it later** (D17): her post's „⋯“ „Keine neuen Mitglieder im Gruppenchat“ (`set_book_chat(post, false)`, the author only, the line
+  under it „Wer schon drin ist, schreibt weiter.“) sets `chat_groups.entry_closed`: a later „Ich bin dabei“ joins only the read, and her card shows
+  „Der Gruppenchat nimmt gerade niemanden neu auf.“; `enter_book_chat` refuses (`book_chat_closed`). A group that exists **stays as it is**, not
+  archived and not read-only. „Gruppenchat für Mitlesende öffnen“ in the same „⋯“ opens it again. A system line tells the members either way („Mira hat
+  den Gruppenchat für neue Mitlesende geschlossen.“ / „… wieder geöffnet.“).
 - **The post deleted** (by her, by the Orga, or with her account): `source_post_id` → null (`on delete set null`) and the line `call_gone` („Der
   Aufruf im Feed wurde gelöscht. Die Gruppe bleibt.“). The group stays writable with its whole history; nobody new comes in through the call;
   admins may add their own connections as in a group made by hand (D3).
-- **The post hidden by the Orga:** the link stays, but „Zum Aufruf“ shows only to a member who may read the post (`group_info`), and nobody steps in
-  while it is hidden (`enter_book_chat` asks `feed_post_visible`). The group goes on; the Orga does not reach into chats, a message that is the
-  problem is reported (D7). Unhiding opens the door again.
+- **The post hidden by the Orga:** the link stays, but „Zum Aufruf“ shows only to a member who may read the post (`group_info`), and nobody comes in
+  while it is hidden (`join_book_read` and `enter_book_chat` ask `feed_post_visible`); before the group exists, `create_buddy_group` refuses. The group
+  goes on; the Orga does not reach into chats, a message that is the problem is reported (D7). Unhiding opens the door again.
 - **The author leaves, is banned or deletes her account:** the longest member becomes admin (D5). After leaving she is still the call's author and
-  may step in again as a member („Gruppenchat beitreten“ on her card; she was not removed). Banned: everything of hers vanishes as everywhere, her
-  post with it, so nobody new steps in until an unban. Account deleted: her post goes with her (as above), `created_by` becomes null.
-- **Joiners from before the release.** Every existing call has `group_chat = true` (the column's default: the sheet promised „kommt später“). A
-  member who joined such a read sees „Gruppenchat beitreten“ under „Du bist dabei“ from the release on; nobody is put into a chat she did not step
-  into, and no push announces it („Was ist neu“ does).
+  may come back with „Gruppenchat beitreten“ on her card. Banned: everything of hers vanishes as everywhere, her post with it, so nobody new comes in
+  until an unban. Account deleted: her post goes with her (as above), `created_by` becomes null.
+- **Calls from before the release** have no group; their authors see „Gruppenchat erstellen“ once somebody is dabei. Their joiners were told
+  „Ein Gruppenchat für alle, die mitlesen, kommt später.“, so being added keeps that promise; the notification says how to leave.
 
-**Against creating it at posting time:** it would let the author write a welcome before anyone comes and give every call its chat at once; but every
-call, also the many nobody joins, would leave a chat with one member in the author's list, inbox query, export and push settings, and each joiner
-still has to step in herself (D1). Lazy creation costs one race (the lock and the unique key) and is simpler for everybody else.
+**Against making it by itself:** the earlier drafts made the group on the first joiner's step-in (no empty groups, no author needed). The owner
+prefers the author's decision, and it costs little: one tap for her, none for the joiners.
 
 ## Groups made by hand
 
@@ -236,6 +270,7 @@ create table public.chat_groups (
   created_by      uuid references public.profiles on delete set null,
   source_post_id  uuid unique references public.feed_book_posts (post_id) on delete set null,  -- the buddy-read call
   book            jsonb,               -- the call's book, a snapshot: {title, author, cover, isbn}; same checks as feed_book_posts
+  entry_closed    boolean not null default false,   -- D17: a later „Ich bin dabei“ joins only the read
   client_id       uuid,
   created_at      timestamptz not null default now(),
   unique (created_by, client_id)
@@ -245,7 +280,7 @@ create table public.chat_group_members (
   conversation_id uuid not null references public.chat_groups on delete cascade,
   member_id       uuid not null references public.profiles on delete cascade,
   role            text not null default 'member' check (role in ('admin', 'member')),
-  added_by        uuid references public.profiles on delete set null,          -- null: she stepped in herself (buddy read)
+  added_by        uuid references public.profiles on delete set null,          -- null: she came in with her „Ich bin dabei“
   joined_at       timestamptz not null default clock_timestamp(),
   left_at         timestamptz,
   left_reason     text check (left_reason in ('left', 'removed')),
@@ -267,8 +302,8 @@ alter table public.messages
 
 - **Membership is a row per member and group**, kept after she leaves (`left_at`, `left_reason`): the „removed“ rule needs it, and coming
   back is an update (new `joined_at`). The cap (30) and the last-admin rule are checked in the functions under an advisory lock per group.
-- **System lines** (`kind = 'system'`, `sender_id` null as today, `body` a key): `group_created` (actor: who made it; for a call's group its first joiner), `group_added` (actor adds subject),
-  `group_joined` (subject stepped in), `group_left`, `group_removed`, `group_renamed`, `group_photo`, `group_admin` (subject is admin now),
+- **System lines** (`kind = 'system'`, `sender_id` null as today, `body` a key): `group_created` (actor: who made it, by hand), `call_group_created` (actor: the call's author), `group_added` (actor adds subject),
+  `group_joined` (subject came in from the call), `group_left`, `group_removed`, `group_renamed`, `group_photo`, `group_admin` (subject is admin now),
   `call_gone`, `call_chat_closed` / `call_chat_opened` (D17). The app words them from the ids, „Du“/„dich“ for herself, „Gelöschtes Mitglied“ for a null.
 - **A buddy group's book** is a snapshot (`chat_groups.book`) so the group keeps its cover and title when the call is deleted, and the „Lesestand“
   sheet is prefilled with it.
@@ -324,7 +359,8 @@ All `security definer`, revoke `public`/`anon`, grant `authenticated` unless int
 | `send_message`, `send_media`, `send_voice` | G1 | unchanged signatures; the gate inside `post_message` becomes `conversation_writable`; `share_phone` refuses a group (`message_phone_group`) |
 | `mark_read(p_conversation, p_up_to)` | G1 | group: `last_read_at = greatest(last_read_at, up_to)`; `message.read` to her own topic only |
 | `inbox()`, `inbox_summary()` | G2 | group rows beside 1:1 rows: `kind`, `title`, `photo_path`, `book_cover`, `faces` (two members other than her, for the pair), `member_count`, last message with its sender's first name, `unread` (after her cursor, not hers, not system, visible senders), `muted`; a muted group's unread does not count for the tab dot |
-| `enter_book_chat(p_post)`, `set_book_chat(p_post, p_open)` | G6 | see „From a call to a group“ and „When the group is created“; `feed_book` / `feed_post` also answer `group_chat`, `group_id` (when one exists) and `in_group` for the card |
+| `create_buddy_group(p_post)` | G6 | the author only, once somebody is dabei (`call_needs_joiner`); creates the group, adds the joiners (§ Added, not invited), the first buddy read and the pushes in one transaction; idempotent; returns the conversation |
+| `join_book_read(p_post)` (changed), `leave_book_read(p_post)` (changed), `enter_book_chat(p_post)`, `set_book_chat(p_post, p_open)` | G6 | joining the read also joins an open group; leaving it leaves the group; back in after leaving the chat; D17's closing (`chat_groups.entry_closed`); `feed_book` / `feed_post` also answer `group_id` (when one exists), `in_group` and `group_open` for the card |
 | `set_group_mute(p_conversation, p_until)` | G5 | own row; null = sound on, `'infinity'` = always |
 | `send_book(p_conversation, p_book jsonb, p_body, p_client_id, p_reply_to)` | G7 | a book card in any conversation she may write into; cover path from the `books` function (`{store}`), as for a Feed book post |
 | `set_group_photo(p_conversation, p_path)` | G9 | admin; the object in the group's folder, uploaded, unused; the old one to the trash |
@@ -358,12 +394,13 @@ indicators.
 ## Push and mute
 
 - **New kinds** (`push_events.kind`): `group_message` (to every active member but the sender: not muted, not blocked with the sender, switch
-  `notification_prefs.groups` on) and `group_added` (to the member who was added, and to a call's author when its first joiner opens the group;
-  same switch). Never the text: the title is the group's name (member-chosen words, not a message), the body names the sender and the kind.
+  `notification_prefs.groups` on) and `group_added` (to the member who was added: by an admin, or, for a call's group, every joiner the author's
+  „Gruppenchat erstellen“ put in; same switch). Never the text: the title is the group's name (member-chosen words, not a message), the body names the sender and the kind.
 - **Copy** (`functions/push/payload.ts`): title „Krimi-Runde“; „Mira hat geschrieben.“ · „Mira hat ein Foto geschickt.“ · „Mira hat ein GIF
   geschickt.“ · „Mira hat eine Sprachnachricht geschickt.“ · „Mira hat ihren Lesestand geteilt.“ · „Mira hat ein Buch beendet.“ · „Mira hat eine
   Stelle geteilt.“ (the last three in 1:1 too, with the title „Neue Nachricht“); added: title „Neue Gruppe“, „Mira hat dich zur Gruppe
-  „Krimi-Runde“ hinzugefügt.“ / to a call's author „Lena hat den Gruppenchat zu deinem Aufruf „Effi Briest“ eröffnet.“ Tag `chat:<conversation>`
+  „Krimi-Runde“ hinzugefügt.“ / to a call's joiners, title „Effi Briest“, „Mira hat einen Gruppenchat für euer nächstes Buch eröffnet. Du bist
+  dabei.“ (without a title above it: „… eröffnet: Effi Briest.“; § The notification). Tag `chat:<conversation>`
   (the service worker's folding works as for 1:1), tap `/friends/<conversation>`.
 - **Buddy reads** add one kind, `chapter_reply` (a push only when somebody answers her chapter comment; § Buddy reads, Unread and push).
 - **Mute** per group on her membership row: „8 Stunden“, „1 Woche“, „Immer“, „Ton an“. A muted group shows its unread count in the list,
@@ -413,7 +450,7 @@ adds the book and a thread per chapter.
 | **Chapter** | a position, a title, an optional page range; tapping it opens its comment thread |
 | **Her marker** | „Bis Kapitel n gelesen“, one per buddy read: the one thing she records; it opens the threads up to n (§ Spoilers) |
 
-- **From a call:** the first „Gruppenchat beitreten“ creates the group and, in the same transaction, its first buddy read for the call's book,
+- **From a call:** the author's „Gruppenchat erstellen“ creates the group and, in the same transaction, its first buddy read for the call's book,
   linked to the call (`source_post_id`) and without chapters yet (§ [When the group is created](#when-the-group-is-created)). Its first screen asks for
   them (§ Where the chapters come from).
 - **By hand:** any member starts another from the group (the pill, or „Buddy-Reads“ in the group info → „Neuer Buddy-Read“: a book from the book
@@ -634,7 +671,7 @@ deletion takes its buddy reads with it. The export lists her comments (with thei
 
 ### pgTAP (`supabase/tests/buddy_reads_test.sql`)
 
-The first step-in of a call creates exactly one buddy read with the call's book and no chapters, and an old call's group gets one by the migration;
+`create_buddy_group` creates exactly one buddy read with the call's book and no chapters, and an old call's group gets one by the migration;
 `create_buddy_read` by any active member, refused for a left, removed or banned member and above three active; the division by count, by pages, with
 grouping, „Das ganze Buch“ last, any member while empty and only admins after, no removal of a chapter with comments, renaming free; markers: own row only,
 range, visible to members but not across a block; `conversation_messages` with and without `p_chapter` (the group chat never shows chapter comments, a
@@ -675,25 +712,29 @@ Mock: `docs/design-sketches/groups.html` (phones g1–g15, both themes; g10–g1
   (G9; the profile's crop), the field „Name der Gruppe“ (60, counter, placeholder „z. B. Krimi-Runde“), the note „Alle, die du wählst, sind sofort in
   der Gruppe und können sie jederzeit verlassen.“, the action „Erstellen“ → the new chat. Each step's heading takes the focus; Back in step 2 is the
   sheet's left word („Zurück“); the keyboard rides as in every `UiSheet`.
-- **Buddy-read entry** (g8 before the join, g6 after it, g9 the author's own call, g15 her „⋯“ with D17's closing). Who sees what on the call's card (`FeedBookCall`), from `feed_book`'s
-  `joined` and the post's group state (`group_chat`, `group_id`, `in_group`):
+- **Entry from a call** (g8 before the join, g6 after it, g9 the author before and after somebody is dabei, g16 her „Gruppenchat erstellen“ and the
+  joiner's notification, g15 her „⋯“ with D17's closing). Who sees what on the call's card (`FeedBookCall`), from `feed_book`'s `joined` and the
+  post's group state (`group_id` when one exists, `in_group`, `group_open`):
 
   | Viewer | Card | „Wer liest mit?“ sheet |
   |---|---|---|
-  | Not joined (D15) | „Ich bin dabei“ only; **no chat button**, no word about a chat | the list and „Wer mitliest, kann dem Gruppenchat beitreten.“, no button |
-  | Joined, not in the chat | „Du bist dabei“, and **under it** the full-width „Gruppenchat beitreten“ (`secondary`, chat icon; `feed.bookChat`) | the same button under the list |
-  | Joined and in the chat | „Du bist dabei“ and „Zum Gruppenchat“ | „Zum Gruppenchat“ |
+  | Not joined, no group | „Ich bin dabei“ only; **no chat button** (D15) | the list and „Wenn Mira einen Gruppenchat eröffnet, kommen alle, die mitlesen, hinein.“ |
+  | Not joined, a group exists and is open | „Ich bin dabei“ with the footnote „Damit kommst du auch in den Gruppenchat.“ | the same footnote under the list |
+  | Joined, no group | „Du bist dabei“ only | „Noch kein Gruppenchat. Eröffnet Mira einen, bist du drin.“ |
+  | Joined, in the group | „Du bist dabei“ and **under it** „Zum Gruppenchat“ (`secondary`, chat icon; `feed.bookChat`) | „Zum Gruppenchat“ |
+  | Joined, left the chat herself | „Du bist dabei“ and „Gruppenchat beitreten“ (one tap back) | the same |
+  | Joined, removed by an admin | „Du bist dabei“, no chat button | no chat button |
+  | Joined after D17 closed it | „Du bist dabei“ and the quiet line „Der Gruppenchat nimmt gerade niemanden neu auf.“ | the same line |
   | Took „Ich bin dabei“ back | as „not joined“: the chat button is gone at once (and she left the chat, after the confirm below) | as „not joined“ |
-  | The author, no group yet | no join button (as today) and the quiet line „Noch niemand im Gruppenchat“ (chat icon, `inkFaint`) | the same line |
+  | The author, nobody dabei | „Noch kein Gruppenchat“ and „Erstellen kannst du ihn, sobald jemand dabei ist.“ (chat icon, `inkFaint`); **no button** | the same line |
+  | The author, somebody dabei, no group | „Noch kein Gruppenchat“ and the button „Gruppenchat erstellen“ (`secondary`; `feed.bookChatCreate`) with „Lena, Sofia und Greta kommen hinein und bekommen Bescheid.“ (with more: „Lena, Sofia und 4 weitere …“) → the confirm (§ From a call to a group) | the same button and line |
   | The author, a group exists | „Gruppenchat öffnen“ | „Gruppenchat öffnen“ |
-  | Chat off at posting, no group | no chat button and no line for anybody | „Zu diesem Aufruf gibt es keinen Gruppenchat.“ |
-  | Closed later (D17), a group exists | joined but not in it: instead of the button the quiet line „Der Gruppenchat nimmt gerade niemanden neu auf.“; members keep „Zum Gruppenchat“ | the same line; members keep the button |
-  | The author's „⋯“ on her call | „Keine neuen Mitglieder im Gruppenchat“ (with „Wer schon drin ist, schreibt weiter.“) or, when closed or off, „Gruppenchat für Mitlesende öffnen“; next to „Bearbeiten“ and „Löschen“; never on anybody else's post (mock g15) | |
+  | The author's „⋯“ on her call, a group exists | „Keine neuen Mitglieder im Gruppenchat“ (with „Wer schon drin ist, schreibt weiter.“) or, when closed, „Gruppenchat für Mitlesende öffnen“; next to „Bearbeiten“ and „Löschen“; never on anybody else's post (mock g15) | |
 
-  The composer's „Wer liest mit?“ fields get a `UiSwitchRow` „Gruppenchat für alle, die mitlesen“ (on) with „Wer „Ich bin dabei“ tippt, kann danach
-  dem Gruppenchat beitreten. Du bist Admin.“ Taking back „Ich bin dabei“ while in the chat asks first (`UiConfirm` „Doch nicht dabei?“ / „Du verlässt
-  damit auch den Gruppenchat.“ / „Nicht mehr dabei“). The button is a second button, not a change of „Ich bin dabei“'s own (`aria-pressed` stays
-  the join's), so VoiceOver reads two controls with two names.
+  No switch in the composer any more. Taking back „Ich bin dabei“ while in the chat asks first (`UiConfirm` „Doch nicht dabei?“ / „Du verlässt damit auch
+  den Gruppenchat.“ / „Nicht mehr dabei“). The chat button is a second button, not a change of „Ich bin dabei“'s own (`aria-pressed` stays the
+  join's), so VoiceOver reads two controls with two names; the footnote under „Ich bin dabei“ is its `aria-describedby`, so she hears that she comes
+  into the chat before she taps.
 - **Lesestand** (g7): the composer's chip, the sheet, the card in the bubble (above).
 - **Accessibility:** `UiSheet` is the APG dialog (focus in, Escape and system Back close, focus returns); the picker is native checkboxes in a
   `fieldset` with a `legend`, not an ARIA multiselect listbox (VoiceOver announces those badly: WebKit bug 209076, Roselli 2022); every face that
@@ -703,7 +744,7 @@ Mock: `docs/design-sketches/groups.html` (phones g1–g15, both themes; g10–g1
   „Eine Gruppe hat höchstens 30 Mitglieder.“ · „Du kannst nur Mitglieder hinzufügen, mit denen du verbunden bist.“ · „Das dürfen nur Admins.“ ·
   „Diese Gruppe gibt es nicht mehr.“ · „Diese Gruppe ist voll.“ · „Tippe zuerst auf „Ich bin dabei“.“ · „Zu diesem Aufruf kommt gerade niemand neu in den Gruppenchat.“ · „Du bist nicht mehr in diesem Gruppenchat.“ ·
   „Du hast heute schon viele Gruppen erstellt. Versuch es morgen wieder.“
-- **System lines:** „Mira hat die Gruppe erstellt.“ (by hand) / „Lena hat den Gruppenchat eröffnet.“ (a call's group, by its first joiner) · „Mira hat Lena hinzugefügt.“ / „Mira hat dich hinzugefügt.“ · „Lena ist dazugekommen.“ ·
+- **System lines:** „Mira hat die Gruppe erstellt.“ (by hand) / „Mira hat einen Gruppenchat für euer nächstes Buch eröffnet: Effi Briest.“ (a call's group, by its author) · „Mira hat Lena hinzugefügt.“ / „Mira hat dich hinzugefügt.“ · „Lena ist dazugekommen.“ ·
   „Lena hat die Gruppe verlassen.“ · „Mira hat Lena entfernt.“ · „Mira hat die Gruppe umbenannt.“ · „Mira hat das Gruppenbild geändert.“ · „Lena ist
   jetzt Admin.“ · „Der Aufruf im Feed wurde gelöscht. Die Gruppe bleibt.“ · „Mira hat den Gruppenchat für neue Mitlesende geschlossen.“ / „… wieder
   geöffnet.“
@@ -810,20 +851,20 @@ normal tier (Sonnet 5.5 at high), **simple** = Haiku 5.5. G0 runs beside G1–G2
 | **G2** | **Groups in the database, around it**: `inbox()` / `inbox_summary()` group rows, realtime fan-out (`message.new`, `message.reaction`, `message.read` to herself, `group.changed`), account deletion (promote, delete empty, cascade), ban promotes a stand-in admin, `export_my_data` (memberships, her messages and reactions in groups), measure a 30-member burst against the Realtime limit | pgTAP `chat_groups_inbox_test.sql` (rows, unread after the cursor, muted not in the dot, blocked senders not counted), `realtime_test.sql` (fan-out to active members only, not to blocked or left, `group.changed` to the removed), `account_deletion_test.sql`, `data_export_test.sql`, `host_and_ban_test.sql` plan counts | M, ~1.5 d | **hard** (G1's worker) |
 | **G3** | **Web: data, store, list and the group chat**: `data/chat.ts` / `data/inbox.ts` types (`direct \| group`), `data/groups.ts`, realtime events, `stores/chat.ts` (info union, runs by sender, no `readKey` in groups), `stores/inbox.ts` rows; Friends rows (stack / cover / picture, „Mira: …“, muted), the group chat page (head, names, faces, system lines), group info sheet read-only (members, leave); `copy/groups.ts`; group photos at 1280 px; `rpc-load.spec.ts` before and after | Vitest: mappers, `messagePreview` for groups and system lines, `byLatestMessage` with groups, the store (send, receive, runs, unread, leave, `group.changed`), component tests (row, head, system line words for „Du“/„dich“/deleted) | L, ~2.5 d | normal |
 | **G4** | **Hand-made groups**: „Neue Gruppe“ in Friends, the two-step sheet with `GroupMemberPicker`, info sheet management (rename, add, remove, admin), confirms; parity; **e2e**: one new `test()` in `e2e/chat.spec.ts` („Ida makes a group with Berit and Clara and writes; Berit sees it arrive live in her list and in the chat and answers; Ida sees Berit's name over it“): create and send in a group are the critical journey a Vitest test cannot guard across two browsers and the live channel | Vitest: picker (filter, count, minimum), create flow store, management actions; e2e above, run locally | M–L, ~2 d | normal |
-| **G5** | **Push and mute**: kinds `group_message` / `group_added`, `notification_prefs.groups`, `get/set_notification_prefs`, `push_wanted` / `push_delivery` cases, the set-based group enqueue, statement-level dispatch with `{event_ids}` (function first), `payload.ts` copy, `set_group_mute` + the mute sheet, Einstellungen switch, the Friends dot without muted groups | pgTAP `chat_groups_push_test.sql` (each kind, the author's push on the first step-in only, mute until/always, switch, block, the sender, left members, one dispatch per statement); `push_test.sql` green; Vitest `push-payload.test.ts`, `push-delivery.test.ts` (both shapes), `notifications.test.ts`, the mute sheet | M, ~2 d | normal |
-| **G6** | **Entry from a call**: `feed_book_posts.group_chat`, the composer switch and the post's „⋯“ (`set_book_chat`), `enter_book_chat` with the lazy, race-safe creation, the author's push, `leave_book_read` leaves the group, `call_gone` on delete, the card's and the sheet's states (the table in § UI), the leave confirm, `create_post` / `feed_book` carry `group_chat`, `group_id`, `in_group` | pgTAP `chat_groups_buddy_test.sql`: only a joiner (not before the join, not after taking it back) or the returning author steps in; the first step-in creates exactly one group with the author as admin, the line and the author's push; a second group for the same post is refused by the unique key and the function falls back to the existing one; a second tap is the same conversation; no group for a call nobody stepped into; switch off before (none made) and after (group stays writable, nobody new); `set_book_chat` (D17) only by the author, refused for anybody else and for a hidden or deleted post, closing writes its system line and refuses the next step-in with `book_chat_closed`, members already in still send, reopening lets the next joiner in; removed stays out; hidden call refuses and unhiding lets in; post deleted keeps the group (`call_gone`, link null); author leaves → handover and she may step in again; banned author → stand-in admin; calls from before carry `group_chat = true`; history `all`; cap. Vitest `feed-book.test.ts` against the stack (enter, leave both, the switch, and two members stepping in at the same moment with `Promise.all`: one group, both in; pgTAP runs in one transaction and cannot race), and a **component test of `FeedBookCall`**: no „Gruppenchat beitreten“ before „Ich bin dabei“; the button after it; gone again when she takes „Ich bin dabei“ back; „Zum Gruppenchat“ once in; the author's „Noch niemand im Gruppenchat“ and „Gruppenchat öffnen“; nothing for anybody not in it when the chat is off; closed later: the joined member sees „Der Gruppenchat nimmt gerade niemanden neu auf.“ instead of the button, a member in it keeps „Zum Gruppenchat“; the „⋯“ shows the closing entry to the author only and flips to „Gruppenchat für Mitlesende öffnen“ | M, ~2 d | normal |
+| **G5** | **Push and mute**: kinds `group_message` / `group_added`, `notification_prefs.groups`, `get/set_notification_prefs`, `push_wanted` / `push_delivery` cases, the set-based group enqueue, statement-level dispatch with `{event_ids}` (function first), `payload.ts` copy, `set_group_mute` + the mute sheet, Einstellungen switch, the Friends dot without muted groups | pgTAP `chat_groups_push_test.sql` (each kind, one `group_added` per joiner when the author creates a call's group and none for a later joiner, mute until/always, switch, block, the sender, left members, one dispatch per statement); `push_test.sql` green; Vitest `push-payload.test.ts`, `push-delivery.test.ts` (both shapes), `notifications.test.ts`, the mute sheet | M, ~2 d | normal |
+| **G6** | **Entry from a call**: `create_buddy_group` (the author, once somebody is dabei; joiners added in join order up to the cap, never across a block with the author, never a removed one; the first buddy read; the pushes in one statement), `join_book_read` / `leave_book_read` joining and leaving an open group, `enter_book_chat` (back in after leaving), `set_book_chat` and `chat_groups.entry_closed` (D17), `call_gone` on delete, the card's and the sheet's states (the table in § UI), the confirm before creating, the leave confirm, the first-open note in the chat, `feed_book` / `feed_post` carry `group_id`, `in_group`, `group_open`; the composer switch of the earlier drafts is not built | pgTAP `chat_groups_buddy_test.sql`: only the author creates, and only with a joiner she may see (`call_needs_joiner` before); it creates exactly one group with her as admin, every eligible joiner as member, the line `call_group_created`, the buddy read and one `group_added` push per added joiner (switch off: no push, still added); a joiner with a block either way with the author, a banned, hidden or removed one is not added; above 30 the first 29 by join time; a second call returns the same conversation, and a second group for the post is refused by the unique key; a hidden post refuses; no group for a call nobody joined; after it: „Ich bin dabei“ adds her (`group_joined`), taking it back leaves the group, leaving the group keeps the join, `enter_book_chat` brings her back, a removed member stays out; `set_book_chat` (D17) only by the author, closed: a later join joins only the read and `enter_book_chat` refuses `book_chat_closed`, members still send, reopening adds the next joiner; post deleted keeps the group (`call_gone`, link null); author leaves → handover and she may come back; banned author → stand-in admin; history `all`. Vitest `feed-book.test.ts` against the stack (create, join after, leave both, and a join at the same moment as the creation with `Promise.all`: she is in exactly once — pgTAP runs in one transaction and cannot race), and a **component test of `FeedBookCall`**: no chat button before „Ich bin dabei“; the footnote „Damit kommst du auch in den Gruppenchat.“ only when an open group exists; „Zum Gruppenchat“ after joining; gone again when she takes „Ich bin dabei“ back; „Gruppenchat beitreten“ after she left the chat; the author's line without a button while nobody is dabei, the button with the names once somebody is, „Gruppenchat öffnen“ after; the closed line; the „⋯“ entry for the author only | M–L, ~2.5 d | normal |
 | **G7** | **The book card** (independent of groups for 1:1; may run beside G3–G6): `messages.book`, `message_book_valid`, `send_book`, `data/bookMoment.ts`, `components/book/*` props-only (Feed wrappers), the chip and the „Lesestand teilen“ sheet, the bubble body, previews, quotes, push copy, export | pgTAP `message_book_test.sql` (every shape per status, cover path, 1:1 and group, export, push kind); Vitest `book-moment.test.ts` (pure), `feed-book.test.ts` green, the store's job with a book, component tests of the three cards in the bubble | M–L, ~2.5 d | normal |
 | **G8** | **Reports of a group message and the Orga** (D7): `report_chat_message`, `reports.message_id`, `item_kind` += `message`, `admin_reports` / `admin_report`, `admin_hide_message` / `admin_unhide_message`, `messages.hidden_at`, the bar's „Melden“, `SafetyReportSheet` target, Meldungen row and detail | pgTAP `reports_test.sql` (message target, excerpt, limit shared, only group messages, Orga hide/unhide logged, hidden line for others, author sees hers); Vitest safety store and Orga data | M, ~1.5 d | normal |
 | **G9** | **Group picture**: bucket and policies, `set_group_photo`, upload (face 256), `PhotoCrop` from `WizardCrop`, `storageCache` rule, trash and sweep, rows and head and info | pgTAP `chat_group_photos_test.sql` (member reads, admin writes, others refused, trash); Vitest `storage-cache` rule, the upload path, `crop.test.ts` green | M, ~1.5 d | normal |
 | **G0b** | **Base for buddy reads** (fabkho/ui): `UiChatThread` slot `banner` (the list makes room), `UiBubble` prop `veiled` + `ui.text.chat.veiled`; stories (states, both themes, axe, keyboard play for the veil); a minor tag | the base's Vitest and Storybook tests | S, ~1 d | normal |
-| **G11** | **Buddy reads in the database**: `buddy_reads`, `buddy_read_chapters`, `buddy_read_marks`, `buddy_read_cursors`, `messages.chapter_id` / `spoiler` + `messages_chapter_kinds`; `post_message`, `conversation_messages`, `mark_read`, `send_*` gain `p_chapter` (+ `p_spoiler`); `inbox()` ignores chapter comments; the RPCs of § Buddy reads; `enter_book_chat` creates the first buddy read; the backfill for calls' groups made before; push kind `chapter_reply` + `notification_prefs.buddy_replies` + `payload.ts` copy; `message.new` with `chapter_id`, `buddy_read.changed`; `send_book` may point at a chapter; D7's excerpt names the chapter; deletion and export | pgTAP `buddy_reads_test.sql` (§ Buddy reads, pgTAP); `chat_groups_buddy_test.sql` (the first step-in creates the buddy read too), `chat_groups_push_test.sql` (`chapter_reply`), `realtime_test.sql`, `data_export_test.sql`, `account_deletion_test.sql`; the 1:1 and group suites green | L, ~3 d | **hard** |
+| **G11** | **Buddy reads in the database**: `buddy_reads`, `buddy_read_chapters`, `buddy_read_marks`, `buddy_read_cursors`, `messages.chapter_id` / `spoiler` + `messages_chapter_kinds`; `post_message`, `conversation_messages`, `mark_read`, `send_*` gain `p_chapter` (+ `p_spoiler`); `inbox()` ignores chapter comments; the RPCs of § Buddy reads; `create_buddy_group` creates the first buddy read; the backfill for calls' groups made before; push kind `chapter_reply` + `notification_prefs.buddy_replies` + `payload.ts` copy; `message.new` with `chapter_id`, `buddy_read.changed`; `send_book` may point at a chapter; D7's excerpt names the chapter; deletion and export | pgTAP `buddy_reads_test.sql` (§ Buddy reads, pgTAP); `chat_groups_buddy_test.sql` (the creation makes the buddy read too), `chat_groups_push_test.sql` (`chapter_reply`), `realtime_test.sql`, `data_export_test.sql`, `account_deletion_test.sql`; the 1:1 and group suites green | L, ~3 d | **hard** |
 | **G12** | **Buddy reads in the app**: `data/buddyReads.ts`, chapter threads in `stores/chat.ts` (keyed by conversation and chapter; the queue's job carries `chapterId`), the veil rule (a pure `chapterOpen(marker, chapter, peeked)` + peeks in `localStorage`), the pill, the buddy read screen, the chapter thread (the chat page in chapter mode, chips „Stelle“ and „Spoiler“), „Wie weit bist du?“, „Kapitel einteilen“ / „Neuer Buddy-Read“, finish and archive, the group info's „Buddy-Reads“, the „Wer liest mit?“ sheet's row, the book card's chapter link, the Einstellungen switch, `copy/buddyRead.ts`, parity; **e2e**: one more step in G4's journey, no new spec („Ida starts the buddy read „Emma“ with three chapters, marks chapter 1 and comments on it; Berit sees the pill, opens chapter 1 through the confirm and sees the comment arrive“) — commenting on a chapter across two browsers and the live channel is what Vitest cannot guard | Vitest: `buddy-read-pure.test.ts` (open / veiled per marker, the end thread, peeks, grouping and page ranges of the setup), the store (routing by chapter, counts, marker), component tests (a veiled row's name and no title, the marker sheet's radios, the spoiler veil hides the words from the accessibility tree, the pill's counts never carry text) | L, ~3 d | normal |
 | **G10** | **Docs and words**: SPEC §4.4, §5, §9 (the decision), `docs/parity.md` (Friends, Gruppe, Gruppeninfo, Neue Gruppe, entry from a call, Lesestand, Buddy-Read, Kapitel, „Wie weit bist du?“, push table, Einstellungen, Meldungen), `docs/DESIGN.md` §6 (names over runs, faces, group faces), Datenschutz (groups: who sees what, the excerpt for the Orga, export, deletion), „Was ist neu“ — each package carries its own part; G10 is the final read-through | `docs` only | S, ~0.5 d | simple |
 
 **Release order:** G0–G6 and G8 are the first release: groups from a call and by hand share everything but their entry, and G4 holds the one e2e
 journey; G6 may be built before G4. G0b, G11 and G12 are the second: buddy reads with their chapters (the backfill gives every call's group its
 buddy read then); if the owner wants chapters on the first day, the first release waits for them (about a week more). G7 can ship on its own any
-time (it works in 1:1 too). G9 last. ~27 worker days in all.
+time (it works in 1:1 too). G9 last. ~27–28 worker days in all.
 
 ## Test plan (summary)
 
@@ -852,6 +893,8 @@ time (it works in 1:1 too). G9 last. ~27 worker days in all.
 - **Realtime limits:** on Pro, 500 a second and 5 M a month are far above a reading circle's use (above); G2 checks one burst. Hardly a risk now.
 - **Egress** from photos in groups: ~1–3 % of Pro's quotas (above); smaller group photos and the service worker's cache keep it there. A small risk.
 - **Edge Function calls** from group push: they fit Pro's 2 M even per recipient; one call per message (G5) keeps the margin. A small risk.
-- **Social risk**: an unwanted joiner in an „Alle“ call; mitigated by the author's switch, admin removal, per-pair blocks and the message report.
+- **Social risk**: an unwanted joiner in an „Alle“ call; mitigated by the author deciding when to create the group, D17's closing, admin removal,
+  per-pair blocks and the message report. And the other way round, a member put into a chat she did not want (open question 7): the notification
+  and the first-open note say why she is in and how to leave, and leaving keeps her in the read.
 - **A spoiler through a side door**: the veil is the app's, so every place outside a thread (the pill, the chapter list, Friends' list, push, the
   book card) carries counts and names only, never a comment's words or a veiled chapter's title; G12's component tests pin it.
