@@ -304,6 +304,13 @@ export function createGroups(client: SupabaseClient) {
       return loaded(null)
     },
 
+    /** Her mute of the group (`set_group_mute`): null = sound on, 'infinity' = always, else an ISO time. */
+    async setMute(conversationId: string, until: string | null): Promise<Loaded<null>> {
+      const { error } = await client.rpc('set_group_mute', { p_conversation: conversationId, p_until: until })
+      if (error) return failed(translateChatError(error.message))
+      return loaded(null)
+    },
+
     /** An admin makes a member admin, or takes it back (`set_group_admin`: the last admin stays). */
     async setAdmin(conversationId: string, memberId: string, admin: boolean): Promise<Loaded<null>> {
       const { error } = await client.rpc('set_group_admin', { p_conversation: conversationId, p_member: memberId, p_admin: admin })
@@ -343,7 +350,7 @@ export function toChatRecord(message: Message): ChatRecord {
   }
 }
 
-/** The layer's `GroupAdapter` over `createGroups` (its `mute` waits for the push package). */
+/** The layer's `GroupAdapter` over `createGroups`. */
 export function createGroupAdapter(client: SupabaseClient): GroupAdapter {
   const groups = createGroups(client)
   return {
@@ -360,6 +367,10 @@ export function createGroupAdapter(client: SupabaseClient): GroupAdapter {
     },
     async leave(conversationId) {
       const answer = await groups.leave(conversationId)
+      return answer.error === null ? { ok: true, value: undefined } : toResult(answer)
+    },
+    async mute(conversationId, until) {
+      const answer = await groups.setMute(conversationId, until)
       return answer.error === null ? { ok: true, value: undefined } : toResult(answer)
     },
   }

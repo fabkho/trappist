@@ -65,11 +65,12 @@ onMounted(() => {
   for (const slug of LEGAL_SLUGS) void preloadRouteComponents(legalPath(slug))
 })
 
-/** The chat's three have an icon; the Feed's six are a list of words (mock f1). */
+/** The chat's four have an icon; the Feed's six are a list of words (mock f1). */
 const icons: Partial<Record<NotificationKind, IconName>> = {
   requests: 'heart',
   messages: 'chat',
   accepts: 'check',
+  groups: 'people',
 }
 
 const failedSentence = computed(() =>
@@ -196,6 +197,7 @@ function back() {
             <UiSkeleton v-else class="h-(--size-switch-thumb) w-(--size-switch) rounded-pill" />
           </UiRow>
         </UiRowGroup>
+        <p v-if="store.prefsStatus !== 'error'" class="pt-sm text-caption text-ink-faint" data-testid="settings.groupsNote">{{ settings.notifications.groupsNote }}</p>
 
         <!-- Feed: the six switches, in a group of their own. -->
         <div v-if="store.prefsStatus !== 'error'" class="pt-lg" data-testid="settings.feedPrefs" aria-labelledby="settings-feed-notifications" role="group">

@@ -4,6 +4,7 @@
 
 export const GROUP_RULES: Array<{ match: string; sentence: string }> = [
   { match: 'group_unavailable', sentence: 'Diese Gruppe gibt es nicht mehr.' },
+  { match: 'group_mute_invalid', sentence: 'Diese Zeit ist schon vorbei.' },
   { match: 'group_not_admin', sentence: 'Das dürfen nur Admins.' },
   { match: 'group_not_allowed', sentence: 'Vervollständige zuerst dein Profil, dann kannst du Gruppen nutzen.' },
   { match: 'group_member_hidden', sentence: 'Dieses Mitglied kannst du gerade nicht hinzufügen.' },

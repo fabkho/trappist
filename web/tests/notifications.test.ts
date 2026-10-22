@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { NOTIFICATION_KINDS, NOTIFICATION_LABELS, createNotificationPrefs } from '@/data/notifications'
+import { CHAT_NOTIFICATION_KINDS, NOTIFICATION_KINDS, NOTIFICATION_LABELS, createNotificationPrefs } from '@/data/notifications'
 import { signUpMember, type Member } from './support/member'
 
 /**
@@ -30,6 +30,7 @@ describe('notification settings', () => {
         feedPinned: true,
         feedFriendPosts: false,
         orgaMail: true,
+        groups: true,
         updatedAt: null,
       },
       error: null,
@@ -54,6 +55,11 @@ describe('notification settings', () => {
     // The Orga's mail switch: on until turned off, changes only itself.
     expect((await mine.set({ orgaMail: false })).data).toMatchObject({ orgaMail: false, feedReactions: true, messages: false })
 
+    // „Nachrichten in Gruppen“ (G5): on until turned off, changes only itself.
+    expect((await mine.set({ groups: false })).data).toMatchObject({ groups: false, orgaMail: false, messages: false })
+    expect((await mine.set({ messages: true })).data).toMatchObject({ groups: false, messages: true })
+    expect((await mine.set({ groups: true })).data).toMatchObject({ groups: true })
+
     expect((await createNotificationPrefs(berit.client).get()).data).toMatchObject({
       requests: true,
       messages: true,
@@ -63,6 +69,11 @@ describe('notification settings', () => {
     const raw = await ida.client.from('notification_prefs').select('*')
     expect(raw.data).toBeNull()
     expect(raw.error).not.toBeNull()
+  })
+
+  it('names the group switch like the settings do, among the chat\'s', () => {
+    expect(CHAT_NOTIFICATION_KINDS).toEqual(['requests', 'messages', 'accepts', 'groups'])
+    expect(NOTIFICATION_LABELS.groups).toBe('Nachrichten in Gruppen')
   })
 
   it('has a label for every switch', () => {

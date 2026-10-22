@@ -41,6 +41,7 @@ import { compareCreated } from '#layers/ui/app/utils/chat/timeline'
 import { insertMessage, laterCursor, readPoint } from '#layers/chat/app/utils/thread'
 import { usePushStore } from '~/stores/push'
 import { useInboxStore } from '~/stores/inbox'
+import { isMuted } from '~/utils/groupMute'
 import { useRealtimeStore } from '~/stores/realtime'
 import { useSessionStore } from '~/stores/session'
 
@@ -1609,6 +1610,22 @@ export const useChatStore = defineStore('chat', () => {
   /** „Zum Admin machen“ / „Als Admin entfernen“. */
   const setGroupAdmin = (id: string, memberId: string, admin: boolean) => manage(id, (g) => g.setAdmin(id, memberId, admin))
 
+  /**
+   * Her mute of a group, from its info sheet (`set_group_mute`): null = sound on, 'infinity' = always, else an ISO time.
+   * The info and Friends' row follow once the database has said yes. Resolves to the sentence when it did not work.
+   */
+  async function muteGroup(id: string, until: string | null): Promise<string | null> {
+    const repo = api()
+    const known = infos[id]
+    if (!repo || known?.kind !== 'group') return SOMETHING_WRONG
+    const result = await repo.groups.setMute(id, until)
+    if (result.error !== null) return result.error
+    const now = infos[id]
+    if (now?.kind === 'group') infos[id] = { ...now, mutedUntil: until }
+    useInboxStore().setGroupMuted(id, isMuted(until))
+    return null
+  }
+
   return {
     conversationId,
     status,
@@ -1626,6 +1643,7 @@ export const useChatStore = defineStore('chat', () => {
     addGroupMembers,
     removeGroupMember,
     setGroupAdmin,
+    muteGroup,
     thread,
     items,
     readKey,

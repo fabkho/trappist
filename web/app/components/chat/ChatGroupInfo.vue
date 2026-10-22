@@ -228,6 +228,8 @@ function openMember(id: string) {
         <p v-if="info.canManage && room === 0" class="pt-xs text-caption text-ink-faint" data-testid="group.full">{{ copy.info.addSheet.full }}</p>
       </section>
 
+      <ChatGroupMute :conversation-id="conversationId" :muted-until="info.mutedUntil" />
+
       <p v-if="!info.canManage" class="text-caption text-ink-faint" data-testid="group.footnote">{{ copy.info.footnote }}</p>
 
       <UiRowGroup>

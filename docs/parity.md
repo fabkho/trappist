@@ -1506,7 +1506,8 @@ rows). Whatever needs explaining stands in one quiet caption under its group (`c
 States: notifications loading (placeholders in the loading wave in place of the switches) · ready · could not be loaded (banner "Deine
 Benachrichtigungen konnten nicht geladen werden." and "Erneut laden"; the rest of the screen works)
 Benachrichtigungen:
-- three switches, in this order: "Neue Anfragen" (heart), "Neue Nachrichten" (chat), "Angenommene Anfragen" (check);
+- four switches, in this order: "Neue Anfragen" (heart), "Neue Nachrichten" (chat), "Angenommene Anfragen" (check),
+  "Nachrichten in Gruppen" (people; G5), and under them the caption "Einzelne Gruppen stellst du in der Gruppe stumm.";
   all on until she turns one off (`createNotificationPrefs`: `get`, `set`). The whole row is the switch
   (`role="switch"`, `aria-checked`), so a tap anywhere on it flips it. Switch (`UiSwitch`): the lamp (`accent`) on,
   `fillStrong` off, the knob slides over `quick` on the `standard` curve (Reduce Motion: at once).
@@ -1787,6 +1788,12 @@ What it says (German, exact; first name only, never the message text):
 | message | "Neue Nachricht" | "<Vorname> hat dir geschrieben." | the chat, `/inbox/<conversation id>` | `chat:<conversation id>` |
 | request | "Neue Anfrage" | "<Vorname> möchte sich mit dir verbinden." | `/inbox` | `request` |
 | accept | "Anfrage angenommen" | "<Vorname> hat deine Anfrage angenommen." | the chat the accept opened | `chat:<conversation id>` |
+Groups (G5, docs/plans/groups.md "Push and mute"; switch "Nachrichten in Gruppen", **on**; the title is the group's name, the tap opens `/friends/<conversation id>`, tag `chat:<conversation id>`; a group's message is one insert for all active members and one call to the function, `{event_ids}`):
+| Kind | To whom | Title | Body |
+|---|---|---|---|
+| group_message | every active member but the sender, not muted (8 hours, 1 week, always: `set_group_mute`, the group's info sheet), not across a block, not for a hidden sender; no system lines | "<Gruppenname>" | "<Vorname> hat geschrieben." · "… hat ein Foto geschickt." · "… ein GIF geschickt." · "… eine Sprachnachricht geschickt." · "… hat ihren Lesestand geteilt." · "… hat ein Buch beendet." · "… hat eine Stelle geteilt." |
+| group_added | the member somebody put in by hand (create_group, add_group_members, added back); a mute does not silence it | "Neue Gruppe" | "<Vorname> hat dich zur Gruppe „<Gruppenname>“ hinzugefügt." |
+| group_invite | each joiner a call's group invites (G6 calls `group_invite_enqueue`; a later joiner gets none); the tap opens `/feed/<post id>?gruppenchat` | "<Buchtitel>" | "<Vorname> hat einen Gruppenchat für euer nächstes Buch eröffnet. Magst du beitreten?" |
 Feed (F2; the tap opens the post, `/feed/<post id>`; the database writes the event with `post_id`, and `push_wanted` asks that the recipient may still read the post):
 | Kind | To whom | Default | Title | Body | Tag (replaces) |
 |---|---|---|---|---|---|

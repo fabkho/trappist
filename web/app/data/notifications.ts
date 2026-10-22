@@ -4,8 +4,12 @@ import { translateProfileError } from './profile'
 
 // -------------------------------------------------------------------- types
 
-/** The chat's three switches (#21), read by Web Push (#18) before it sends anything. */
-export const CHAT_NOTIFICATION_KINDS = ['requests', 'messages', 'accepts'] as const
+/**
+ * The chat's switches (#21), read by Web Push (#18) before it sends anything: requests, messages, accepts and, since G5,
+ * `groups` („Nachrichten in Gruppen“: a group's message, being added, the invitation to a call's group; one group is
+ * muted in the group, `set_group_mute`).
+ */
+export const CHAT_NOTIFICATION_KINDS = ['requests', 'messages', 'accepts', 'groups'] as const
 /**
  * The Feed's six (docs/plans/feed.md, "Push"). On until she turns one off: comments on her posts, replies to her
  * comments, the end of her poll, the Orga's announcements. Off until she turns one on: reactions, a friend's new post.
@@ -35,6 +39,7 @@ export const NOTIFICATION_LABELS: Record<NotificationKind, string> = {
   requests: 'Neue Anfragen',
   messages: 'Neue Nachrichten',
   accepts: 'Angenommene Anfragen',
+  groups: 'Nachrichten in Gruppen',
   feedComments: 'Kommentare zu deinen Beiträgen',
   feedReplies: 'Antworten auf deine Kommentare',
   feedReactions: 'Reaktionen auf deine Beiträge',
@@ -61,6 +66,7 @@ type PrefsRow = {
   feed_pinned: boolean
   feed_friend_posts: boolean
   orga_mail: boolean
+  groups: boolean
   updated_at: string | null
 }
 
@@ -75,6 +81,7 @@ const toPrefs = (r: PrefsRow): NotificationPrefs => ({
   feedPinned: r.feed_pinned,
   feedFriendPosts: r.feed_friend_posts,
   orgaMail: r.orga_mail,
+  groups: r.groups,
   updatedAt: r.updated_at,
 })
 
@@ -109,6 +116,7 @@ export function createNotificationPrefs(client: SupabaseClient) {
           p_feed_pinned: changes.feedPinned ?? null,
           p_feed_friend_posts: changes.feedFriendPosts ?? null,
           p_orga_mail: changes.orgaMail ?? null,
+          p_groups: changes.groups ?? null,
         })
         .single<PrefsRow>()
       if (error || !data) return failed(translateProfileError(error?.message ?? ''))

@@ -14,6 +14,8 @@ export const settings = {
     heading: 'Benachrichtigungen',
     /** The three switches, named like the data layer names them. */
     labels: NOTIFICATION_LABELS,
+    /** Under the chat's switches: where a single group is switched off (D12). */
+    groupsNote: 'Einzelne Gruppen stellst du in der Gruppe stumm.',
     /** The Feed's own group of six (labels from the data layer). */
     feedHeading: 'Feed',
     /** Admins only: the one switch for trouble with the sign-in mail (docs/plans/mail-fallback.md). */
