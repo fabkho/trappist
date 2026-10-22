@@ -8,7 +8,7 @@
 -- is not in it.
 
 begin;
-select plan(59);
+select plan(63);
 
 create schema if not exists tests;
 
@@ -268,6 +268,29 @@ select is(tests.row(:'gh', 'unread'), '0', 'and her words are no unread');
 reset role;
 select tests.act_as(:'hedda');
 select is(tests.row(:'gh', 'member_count'), '3', 'she sees the group whole');
+reset role;
+
+-- ------------------------------------------------------------ the unread cap
+
+-- A backlog of 130 messages from Berit, 20 of them system lines and 30 of Ida's own in between: the count stops at 100.
+select tests.act_as(:'ida');
+select public.mark_read(:'g');
+reset role;
+insert into public.messages (conversation_id, sender_id, kind, body, client_id, created_at)
+select :'g', :'berit', 'text', 'rückstand ' || n, gen_random_uuid(), clock_timestamp() from generate_series(1, 130) n;
+insert into public.messages (conversation_id, sender_id, kind, body, client_id, created_at)
+select :'g', :'ida', 'text', 'eigene ' || n, gen_random_uuid(), clock_timestamp() from generate_series(1, 30) n;
+select tests.act_as(:'ida');
+select is(tests.row(:'g', 'unread'), '100', 'more than 100 unread: the row says 100 (100 or more)');
+select is((select unread_total from public.inbox_summary()), 101,
+  'the tab counts the same 100 (and the 1:1''s one)');
+select public.mark_read(:'g');
+select is(tests.row(:'g', 'unread'), '0', 'reading clears it, the cap does not hide the rest');
+reset role;
+insert into public.messages (conversation_id, sender_id, kind, body, client_id, created_at)
+select :'g', :'berit', 'text', 'wenige ' || n, gen_random_uuid(), clock_timestamp() from generate_series(1, 7) n;
+select tests.act_as(:'ida');
+select is(tests.row(:'g', 'unread'), '7', 'below the cap it is exact');
 reset role;
 
 select * from finish();

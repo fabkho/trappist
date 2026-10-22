@@ -12,7 +12,7 @@
 -- deleted when she was its last member (G2). The last admin cannot leave. Counts are of named rows only.
 
 begin;
-select plan(70);
+select plan(72);
 
 create schema if not exists tests;
 
@@ -305,6 +305,21 @@ update public.accounts set banned_at = null where id = :'hal_id';
 select tests.act_as(:'hal_id');
 select is(public.rename_group(:'grp2', 'Wieder da'), 'Wieder da', 'unbanned, she acts as its admin');
 select tests.as_server();
+
+-- A group that has no admin (made so by hand) is healed by the deletion of any member, an admin or not.
+select tests.member('Ivo') as ivo_id \gset
+select tests.member('Jan') as jan_id \gset
+select tests.member('Kai') as kai_id \gset
+select tests.connect(:'ivo_id', :'jan_id') \gset
+select tests.connect(:'ivo_id', :'kai_id') \gset
+select tests.act_as(:'ivo_id');
+select public.create_group('Ohne Admin', array[:'jan_id', :'kai_id']::uuid[], gen_random_uuid()) as grp3 \gset
+select tests.as_server();
+update public.chat_group_members set role = 'member' where conversation_id = :'grp3';
+select tests.act_as(:'kai_id');
+select lives_ok($$ select public.delete_my_account() $$, 'a member who is no admin deletes her account from a group without one');
+select tests.as_server();
+select is((select count(*)::int from public.chat_group_members where conversation_id = :'grp3' and role = 'admin'), 1, 'it has an admin again');
 
 -- -------------------------------------------------------- the last admin
 

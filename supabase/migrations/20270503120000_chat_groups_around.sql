@@ -21,6 +21,62 @@
 set lock_timeout = '3s';
 set statement_timeout = '60s';
 
+-- ------------------------------------------------------------ the one read, with filters for a count
+
+-- As in 20270502120000_chat_groups.sql, with two more ways to narrow what she may read so that a count can stop at its
+-- cap inside the one rule instead of reading the whole window: p_not_by (not the messages of this member: her own) and
+-- p_no_system (no system lines), with p_limit as the cap. The inbox's unread count is this, from her cursor, capped.
+drop function public.group_messages_readable(uuid, uuid, timestamptz, timestamptz, integer, boolean);
+
+create or replace function public.group_messages_readable(
+  p_conversation uuid, p_message uuid default null,
+  p_before timestamptz default null, p_after timestamptz default null,
+  p_limit integer default null, p_one boolean default false,
+  p_not_by uuid default null, p_no_system boolean default false)
+returns setof public.messages
+language sql
+stable
+security definer
+set search_path = public, pg_catalog
+as $$
+  with me as materialized (
+    select m.joined_at, g.history
+      from public.chat_group_members m
+      join public.chat_groups g on g.conversation_id = m.conversation_id
+     where m.conversation_id = p_conversation
+       and m.member_id = auth.uid()
+       and public.group_member_active(m.conversation_id, m.member_id)
+  ),
+  seen as materialized (
+    select v as id from public.group_visible_members(p_conversation) v
+  )
+  select msg.*
+    from public.messages msg
+    join me on true
+   where msg.conversation_id = p_conversation
+     and (not p_one or msg.id = p_message)
+     and (p_not_by is null or msg.sender_id is distinct from p_not_by)
+     and (not p_no_system or msg.kind <> 'system')
+     and (p_before is null or msg.created_at < p_before)
+     and (p_after is null or msg.created_at > p_after)
+     and (me.history = 'all' or msg.created_at >= me.joined_at)
+     and (msg.sender_id is null or msg.sender_id in (select id from seen))
+     and (msg.kind <> 'system'
+          or ((msg.actor_id is null or msg.actor_id in (select id from seen))
+              and (msg.subject_id is null or msg.subject_id in (select id from seen))))
+   order by msg.created_at desc, msg.id desc
+   limit p_limit;
+$$;
+comment on function public.group_messages_readable(uuid, uuid, timestamptz, timestamptz, integer, boolean, uuid, boolean) is
+  'The messages of group p_conversation the caller may read, newest first: an active member only; from her joined_at '
+  'on when the group''s history is since_join; without those of a member she may not see (block either way, banned, '
+  'hidden) and without system lines about one. p_message (with p_one) narrows to one message, p_before / p_after bound '
+  'created_at, p_limit cuts the page (null = all), p_not_by leaves out one sender, p_no_system the system lines; p_one '
+  'makes p_message wanted (a null one finds nothing, never everything). Internal: every group read goes through it.';
+
+revoke all on function public.group_messages_readable(uuid, uuid, timestamptz, timestamptz, integer, boolean, uuid, boolean)
+  from public, anon, authenticated;
+
 -- ------------------------------------------------------------------- helpers
 
 -- The members a group event reaches: active members (a row that was not left, complete, not banned), and for every person
@@ -88,10 +144,13 @@ $$;
 revoke all on function public.group_changed(uuid, uuid[], uuid) from public, anon, authenticated;
 
 -- A group always has an admin who can act. If no active admin is left (not counting p_exclude, who is leaving, being
--- banned or deleted), the longest member (the earliest joined_at) becomes admin, an eligible one (active) first; with
--- nobody eligible the longest member whatever her state: the role waits for her unban or her finished profile (a
--- dormant admin counts as one already, so nothing is promoted twice). Says so with the line group_admin (no actor).
--- Returns who was made admin, or null. Internal; the caller holds the group's lock.
+-- banned or deleted), the longest member (the earliest joined_at) becomes admin. Eligible first: an active member whom the
+-- others can see (not a hidden admin: nobody else sees her, so the group would be run by somebody it cannot see). With
+-- nobody eligible the longest of the rest: a hidden member who is active acts at once (hiding does not take a member out
+-- of her groups, G1) and comes before one who cannot, one who is banned or unfinished holds the role until her unban or her finished profile (a dormant
+-- admin counts as one already, so nothing is promoted twice). Says so with the line group_admin (no actor). Returns who
+-- was made admin, or null. Internal; the caller holds the group's lock, and asks it for every group she is in: the
+-- check for an active admin is made here, under the lock.
 create or replace function public.group_stand_in(p_conversation uuid, p_exclude uuid)
 returns uuid
 language plpgsql
@@ -100,7 +159,7 @@ set search_path = public, pg_catalog
 as $$
 declare
   v_next uuid;
-  v_eligible boolean;
+  v_active boolean;
 begin
   if exists (select 1 from public.chat_group_members m
               where m.conversation_id = p_conversation and m.role = 'admin' and m.left_at is null
@@ -109,16 +168,18 @@ begin
     return null;
   end if;
 
-  select m.member_id, public.group_member_active(m.conversation_id, m.member_id) into v_next, v_eligible
+  select m.member_id, public.group_member_active(m.conversation_id, m.member_id) into v_next, v_active
     from public.chat_group_members m
    where m.conversation_id = p_conversation and m.left_at is null and m.member_id is distinct from p_exclude
-   order by not public.group_member_active(m.conversation_id, m.member_id), m.joined_at, m.member_id
+   order by not (public.group_member_active(m.conversation_id, m.member_id) and not public.profile_hidden(m.member_id)),
+            not public.group_member_active(m.conversation_id, m.member_id),
+            m.joined_at, m.member_id
    limit 1;
   if v_next is null then
     return null;
   end if;
-  -- Nobody eligible and an admin waiting already: nothing to do.
-  if not v_eligible and exists (select 1 from public.chat_group_members m
+  -- Nobody active left to take it and an admin waiting already: nothing to do.
+  if not v_active and exists (select 1 from public.chat_group_members m
                                  where m.conversation_id = p_conversation and m.role = 'admin' and m.left_at is null
                                    and m.member_id is distinct from p_exclude) then
     return null;
@@ -638,7 +699,8 @@ $$;
 --   herself included), last_message_at (of the last line she may read, else when the group was made), last_kind,
 --   last_media_kind, last_body (a text, or the key of a system line), last_at, last_mine, last_sender_id / _name (first
 --   name), last_actor_id / _name and last_subject_id / _name (a system line's people, first names), unread (the messages
---   after her cursor that she may read, not hers, no system lines), muted (her mute has not run out).
+--   after her cursor that she may read, not hers, no system lines: counted up to 100, so 100 means 100 or more; the 1:1
+--   rows count all, the client shows what it gets), muted (her mute has not run out).
 -- unread_total counts the 1:1 rows and the groups that are not muted: a muted group shows its count in its row and lights
 -- nothing. `invitations` is the seam for a call's open invitations (G6): an empty list until then.
 create or replace function public.inbox()
@@ -722,10 +784,14 @@ begin
         left join public.profiles sp on sp.id = l.sender_id
         left join public.profiles ap on ap.id = l.actor_id
         left join public.profiles bp on bp.id = l.subject_id
+        join public.conversations cv on cv.id = g.conversation_id
         cross join lateral (
-          select count(*)::int as n
-            from public.group_messages_readable(g.conversation_id, null, null, me.last_read_at) r
-           where r.kind <> 'system' and r.sender_id is distinct from v_uid) u
+          -- A cursor at or after the conversation's newest message (hidden ones included): nothing to count, and the
+          -- read of the window is spared. Otherwise counted up to the cap, inside the one rule.
+          select case when me.last_read_at >= cv.last_message_at then 0
+                      else (select count(*)::int
+                              from public.group_messages_readable(g.conversation_id, p_after => me.last_read_at,
+                                     p_limit => 100, p_not_by => v_uid, p_no_system => true)) end as n) u
         cross join lateral (
           select count(*)::int as n,
                  coalesce(to_jsonb((array_agg(jsonb_build_object(
@@ -803,9 +869,11 @@ as $$
     select x.conversation_id, x.n
       from (
         select me.conversation_id,
-               (select count(*)::int
-                  from public.group_messages_readable(me.conversation_id, null, null, me.last_read_at) r
-                 where r.kind <> 'system' and r.sender_id is distinct from auth.uid()) as n
+               case when me.last_read_at >= (select cv.last_message_at from public.conversations cv where cv.id = me.conversation_id)
+                    then 0
+                    else (select count(*)::int
+                            from public.group_messages_readable(me.conversation_id, p_after => me.last_read_at, p_limit => 100,
+                                                                p_not_by => auth.uid(), p_no_system => true)) end as n
           from public.chat_group_members me
          where me.member_id = auth.uid() and me.left_at is null
            and not coalesce(me.muted_until > now(), false)
@@ -825,7 +893,7 @@ $$;
 
 -- ------------------------------------------------------------------ ban and unban
 
--- As in 20261215120000_host_and_ban.sql (latest in the migrations before), plus the groups she was in.
+-- As in 20261215140000_orga.sql (the latest before), plus the groups she was in.
 create or replace function public.ban_member(p_member uuid, p_reason text DEFAULT NULL::text)
  RETURNS timestamp with time zone
  LANGUAGE plpgsql
@@ -884,12 +952,11 @@ begin
 
   -- A group she was the only admin of gets a stand-in (the longest member), and the others' lists drop her. She stays
   -- a member (unban brings her back), so her row and her role stay.
-  for v_group in select m.conversation_id, m.role from public.chat_group_members m
+  for v_group in select m.conversation_id from public.chat_group_members m
                   where m.member_id = p_member and m.left_at is null loop
     perform public.group_lock(v_group.conversation_id);
-    if v_group.role = 'admin' then
-      perform public.group_stand_in(v_group.conversation_id, null);
-    end if;
+    -- Every group she is in, whatever her role was a moment ago: it looks for an active admin under the lock.
+    perform public.group_stand_in(v_group.conversation_id, null);
     perform public.group_changed(v_group.conversation_id);
   end loop;
 
@@ -954,16 +1021,14 @@ begin
   -- Her groups first. Her membership goes with her (cascade) and her messages stay anonymised, but a group she was
   -- the last admin of gets one (the longest member), and a group left with nobody is deleted (its messages and files
   -- through the trash and the sweep). The others' lists are told.
-  for v_group in select m.conversation_id, m.role from public.chat_group_members m
+  for v_group in select m.conversation_id from public.chat_group_members m
                   where m.member_id = old.id and m.left_at is null loop
     perform public.group_lock(v_group.conversation_id);
     if not exists (select 1 from public.chat_group_members m
                     where m.conversation_id = v_group.conversation_id and m.left_at is null and m.member_id <> old.id) then
       delete from public.conversations where id = v_group.conversation_id;
     else
-      if v_group.role = 'admin' then
-        perform public.group_stand_in(v_group.conversation_id, old.id);
-      end if;
+      perform public.group_stand_in(v_group.conversation_id, old.id);
       perform public.group_changed(v_group.conversation_id, '{}', old.id);
     end if;
   end loop;

@@ -12,7 +12,7 @@
 -- live fan-out and the push skip a group until G2/G5. The 1:1 suites stay green unchanged.
 
 begin;
-select plan(291);
+select plan(294);
 
 create schema if not exists tests;
 
@@ -1109,6 +1109,27 @@ select tests.act_as(:'berit');
 select is(tests.names(:'gh2'), 'Berit,Hedda,Ida', 'shown again: back in the list');
 select is(tests.thread(:'gh2'), '[group_created] | Ich bin Hedda | Noch da', 'with her words');
 reset role;
+
+-- A hidden member is the stand-in only when nobody the others can see is left.
+select tests.group_of(:'ida', 'Verborgene Spitze', array[:'hedda', :'clara']::uuid[]) as gl5 \gset
+select tests.group_of(:'ida', 'Nur Verborgene', array[:'hedda', :'clara']::uuid[]) as gl6 \gset
+update public.chat_group_members set joined_at = now() - interval '3 days' where conversation_id = :'gl5' and member_id = :'hedda';
+update public.accounts set hidden = true where id = :'hedda';
+select tests.act_as(:'ida');
+select public.leave_group(:'gl5');
+reset role;
+select is(tests.roles(:'gl5'), 'Clara=admin Hedda=member', 'the admin leaves: not the longer member nobody else can see, the one they can');
+
+update public.accounts set banned_at = now() where id = :'clara';
+select tests.act_as(:'ida');
+select public.leave_group(:'gl6');
+reset role;
+select is(tests.roles(:'gl6'), 'Hedda=admin Clara=member', 'with nobody else eligible the hidden member who can act is made admin');
+select tests.act_as(:'hedda');
+select is(public.rename_group(:'gl6', 'Hedda führt'), 'Hedda führt', 'and acts as such at once (hiding takes nobody out of her groups)');
+reset role;
+update public.accounts set banned_at = null where id = :'clara';
+update public.accounts set hidden = false where id = :'hedda';
 
 -- ------------------------------------------- a member's account goes (G2 finishes this)
 

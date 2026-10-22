@@ -11,7 +11,7 @@
 -- seed's members and host are in the database too.
 
 begin;
-select plan(92);
+select plan(93);
 
 create schema if not exists tests;
 
@@ -388,7 +388,17 @@ select tests.as_server();
 select is((select string_agg(p.name || '=' || m.role, ' ' order by m.role, p.name) from public.chat_group_members m
              join public.profiles p on p.id = m.member_id where m.conversation_id = :'grp'), 'Fia=admin Hal=admin Gus=member',
   'unbanned: Fia is an admin again, beside Hal');
+-- Whatever the role of whom a ban hits, it looks for an active admin under the lock: a group that lost its admin some
+-- other way (made so by hand here) is healed by the next ban, of a member who is no admin.
+select tests.as_server();
+update public.chat_group_members set role = 'member' where conversation_id = :'grp';
 select tests.act_as(:'olga_id');
+select public.ban_member(:'gus_id');
+select tests.as_server();
+select is((select count(*)::int from public.chat_group_members where conversation_id = :'grp' and role = 'admin'), 1,
+  'a ban of a member with no role at all gives a group without an admin its stand-in');
+select tests.act_as(:'olga_id');
+select public.unban_member(:'gus_id');
 
 -- ---------------------------------------------------------------- unbanned
 
