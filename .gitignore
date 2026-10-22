@@ -25,3 +25,6 @@ web/test-results/
 # Email preview renders (`pnpm email:preview` in web/): screenshots of the sign-in mail.
 web/.email-preview/
 web/playwright-report/
+
+# Screenshots of the group chats (web/scripts/groups-*-shots.spec.ts): kept local, never committed.
+docs/screenshots/groups-*/

@@ -1586,6 +1586,29 @@ export const useChatStore = defineStore('chat', () => {
     return null
   }
 
+  /**
+   * The management calls of the info sheet (admins; the database decides who may). Each reads the group's head again on
+   * success, so the sheet shows what the database has; a change also reaches the others through `group.changed` and the
+   * system line it writes. They resolve to the sentence when it did not work, else null.
+   */
+  async function manage(id: string, call: (groups: NonNullable<ReturnType<typeof api>>['groups']) => Promise<{ error: string | null }>): Promise<string | null> {
+    const repo = api()
+    if (!repo || infos[id]?.kind !== 'group') return SOMETHING_WRONG
+    const result = await call(repo.groups)
+    if (result.error !== null) return result.error
+    await loadGroup(id)
+    return null
+  }
+
+  /** „Name ändern“, „Sichern“. */
+  const renameGroup = (id: string, title: string) => manage(id, (g) => g.rename(id, title))
+  /** „Mitglieder hinzufügen“: ids of her connections. */
+  const addGroupMembers = (id: string, members: string[]) => manage(id, (g) => g.addMembers(id, members))
+  /** „Aus der Gruppe entfernen“, confirmed. */
+  const removeGroupMember = (id: string, memberId: string) => manage(id, (g) => g.removeMember(id, memberId))
+  /** „Zum Admin machen“ / „Als Admin entfernen“. */
+  const setGroupAdmin = (id: string, memberId: string, admin: boolean) => manage(id, (g) => g.setAdmin(id, memberId, admin))
+
   return {
     conversationId,
     status,
@@ -1599,6 +1622,10 @@ export const useChatStore = defineStore('chat', () => {
     groupOf,
     loadGroup,
     leaveGroup,
+    renameGroup,
+    addGroupMembers,
+    removeGroupMember,
+    setGroupAdmin,
     thread,
     items,
     readKey,

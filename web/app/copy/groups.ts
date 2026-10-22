@@ -39,7 +39,7 @@ export const groups = {
     unknownSender: 'Ehemaliges Mitglied',
   },
 
-  /** The group's info sheet (read-only in G3: members, leave). */
+  /** The group's info sheet. */
   info: {
     title: 'Gruppe',
     members: (count: number) => (count === 1 ? '1 Mitglied' : `${count} Mitglieder`),
@@ -56,6 +56,39 @@ export const groups = {
     },
     /** After a member's visible name inside the row that opens her member sheet (read as "Lena Brandt, Profil öffnen"). */
     openHint: ', Profil öffnen',
+    /** Admins: the rows under the title. */
+    rename: 'Name ändern',
+    add: 'Mitglieder hinzufügen',
+    /** The ⋯ of a member's row, named for her: „Optionen für Lena“. */
+    more: (name: string) => `Optionen für ${name}`,
+    makeAdmin: 'Zum Admin machen',
+    removeAdmin: 'Als Admin entfernen',
+    remove: 'Aus der Gruppe entfernen',
+    removeAsk: {
+      title: (name: string) => `${name} aus der Gruppe entfernen?`,
+      text: 'Sie sieht die Gruppe danach nicht mehr. Alle sehen, dass du sie entfernt hast.',
+      confirm: 'Entfernen',
+    },
+    renameSheet: { title: 'Name ändern', label: 'Name der Gruppe', save: 'Sichern' },
+    addSheet: { title: 'Mitglieder hinzufügen', save: 'Hinzufügen', none: 'Alle deine Verbindungen sind schon in der Gruppe.', full: 'Diese Gruppe ist voll.' },
+  },
+
+  /** „Neue Gruppe“ (mock g4, g5): the entry in Friends and the two-step sheet. */
+  new: {
+    button: 'Neue Gruppe',
+    title: 'Neue Gruppe',
+    who: { heading: 'Wer ist dabei?', next: 'Weiter', list: 'Verbindungen', none: 'Du hast noch keine Verbindungen. Sobald ihr euch verbunden habt, kannst du eine Gruppe gründen.' },
+    /** Names the faces row of the chosen ones for a screen reader. */
+    chosen: 'Ausgewählt',
+    name: {
+      heading: 'Name und Bild',
+      label: 'Name der Gruppe',
+      placeholder: 'z. B. Krimi-Runde',
+      note: 'Alle, die du wählst, sind sofort in der Gruppe und können sie jederzeit verlassen.',
+      create: 'Erstellen',
+      back: 'Zurück',
+      counter: (count: number) => `${count} von 60`,
+    },
   },
 }
 
