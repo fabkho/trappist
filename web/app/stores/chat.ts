@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import {
   createChat,
+  MESSAGE_MAX,
   newClientId,
   translateChatError,
   type ConversationInfo,
@@ -10,6 +11,7 @@ import {
   type Reaction,
   type ReactionEmoji,
 } from '~/data/chat'
+import { bookPreview, messageBookOf, messageBookPayload, messageBookProblem, type BookDraft, type MessageBook, type MessageBookPayload } from '~/data/bookMoment'
 import { PhotoError, preparePhoto } from '~/data/chatPhoto'
 import { VOICE_LIMITS, VOICE_MAX_MS } from '~/data/chatVoice'
 import { createKlipy, customerIdFor, type GifFeed, type GifItem } from '~/data/klipy'
@@ -22,7 +24,7 @@ import { worthSigningAgain } from '~/data/media'
 import { createMembers, type MemberProfile } from '~/data/members'
 import { claimQueue, type TabQueue } from '~/data/queueOwnership'
 import { createReadGate } from '~/utils/readGate'
-import { isRetryable, translateProfileError } from '~/data/profile'
+import { coverPublicUrl, isRetryable, translateProfileError } from '~/data/profile'
 import type { Loaded } from '~/data/result'
 import {
   createSaveQueue,
@@ -39,8 +41,14 @@ import { useSessionStore } from '~/stores/session'
 /** Who a conversation is with, for the chat's head (`companions`). */
 export type Companion = { profile: MemberProfile | null; shared: Reason[] }
 
-/** What she sends: a text, her number (`share_phone`), or a picture already stored (`send_media`). */
-export type OutgoingKind = Extract<MessageKind, 'text' | 'phone_share' | 'media'>
+/** What she sends: a text, her number (`share_phone`), a picture already stored (`send_media`), or a book card (`send_book`). */
+export type OutgoingKind = Extract<MessageKind, 'text' | 'phone_share' | 'media' | 'book'>
+
+/**
+ * A book card as a bubble draws it: the card (`MessageBook`) with the cover as a URL (`coverPublicUrl` of the stored
+ * path), so a card of the Feed's and a card of the chat are drawn by the same components.
+ */
+export type ItemBook = Omit<MessageBook, 'cover'> & { cover: string | null }
 
 /**
  * A picture on its way, as the queue keeps it: already in `chat-media` (a `path`), or a GIF
@@ -90,6 +98,8 @@ export type ChatJob = {
   createdAt: string
   /** `media`: the stored picture to post. */
   media?: JobMedia
+  /** `book`: the card to post (its cover already our copy: kept before the job was queued), `body` her words. */
+  book?: MessageBookPayload
   /** The message it answers (#r10): one of this conversation, or null. */
   replyTo?: string | null
 }
@@ -111,6 +121,8 @@ export type ChatItem = {
   error: string | null
   /** A photo, GIF or voice message; null for any other message. */
   media: ItemMedia | null
+  /** A book card (`kind` `book`); null for any other message. */
+  book: ItemBook | null
   /** The reactions on it, one entry per emoji (at most two people: the count is 2 only when both chose it). */
   reactions: ItemReaction[]
   /** Hers, if she reacted. */
@@ -371,6 +383,7 @@ export const useChatStore = defineStore('chat', () => {
       error: null,
       ...reactionsOf(id, m.id, self),
       quote: quoteOf(id, m.replyTo),
+      book: itemBook(m.book),
       media: m.media
         ? {
             kind: m.media.kind,
@@ -433,11 +446,19 @@ export const useChatStore = defineStore('chat', () => {
         reactions: [],
         myReaction: null,
         quote: quoteOf(id, upload.replyTo),
+        book: null,
       })
     }
     pending.sort(compareCreated)
     return [...stored, ...pending]
   })
+
+  /** A card as the bubble draws it: the cover's path as its public URL. */
+  function itemBook(book: MessageBook | null): ItemBook | null {
+    if (!book) return null
+    const client = book.cover ? useBackend() : null
+    return { ...book, cover: book.cover && client ? coverPublicUrl(client, book.cover) : null }
+  }
 
   /** A stored message's reactions as its bubble shows them: her pill first, one entry per emoji. */
   function reactionsOf(conversation: string, messageId: string, self: string | null) {
@@ -468,10 +489,13 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   /** What a quote is drawn from: the message's own words, or the kind of message it is. */
-  function quotedOf(message: Pick<Message, 'kind' | 'body'> & { media: Pick<NonNullable<Message['media']>, 'kind' | 'path' | 'url'> | null }): Quoted {
+  function quotedOf(
+    message: Pick<Message, 'kind' | 'body'> & { media: Pick<NonNullable<Message['media']>, 'kind' | 'path' | 'url'> | null; book?: MessageBook | ItemBook | null },
+  ): Quoted {
     const media = message.media
     return {
-      body: message.body,
+      // A card reads like the chat list's preview: „Lesestand: Middlemarch, S. 120“ (her words stay in the bubble).
+      body: message.kind === 'book' ? bookPreview(message.book ?? null) : message.body,
       // A number she shared and that was cleared with her account.
       gone: message.kind === 'phone_share' && message.body === '',
       media: media ? { kind: media.kind, removed: !media.path && !media.url } : null,
@@ -557,6 +581,7 @@ export const useChatStore = defineStore('chat', () => {
       reactions: [],
       myReaction: null,
       quote: quoteOf(job.conversationId, job.replyTo),
+      book: job.kind === 'book' && job.book ? itemBook(messageBookOf(job.book)) : null,
       media: job.media
         ? {
             kind: job.media.kind,
@@ -1177,9 +1202,11 @@ export const useChatStore = defineStore('chat', () => {
     const result =
       job.kind === 'phone_share'
         ? await repo.chat.sharePhone(job.conversationId, job.clientId)
-        : job.kind === 'media' && job.media
-          ? await repo.chat.sendMedia(job.conversationId, job.media, job.clientId, job.replyTo ?? null)
-          : await repo.chat.send(job.conversationId, job.body, job.clientId, job.replyTo ?? null)
+        : job.kind === 'book' && job.book
+          ? await repo.chat.sendBook(job.conversationId, job.book, job.body, job.clientId, job.replyTo ?? null)
+          : job.kind === 'media' && job.media
+            ? await repo.chat.sendMedia(job.conversationId, job.media, job.clientId, job.replyTo ?? null)
+            : await repo.chat.send(job.conversationId, job.body, job.clientId, job.replyTo ?? null)
     if (result.error === null) {
       receive(result.data)
       // Her message went out: the moment to offer push notifications (#18).
@@ -1313,14 +1340,14 @@ export const useChatStore = defineStore('chat', () => {
     urlsAsked = new Set()
   }
 
-  function enqueue(kind: OutgoingKind, body: string, replyTo: string | null = null): boolean {
+  function enqueue(kind: OutgoingKind, body: string, replyTo: string | null = null, book?: MessageBookPayload): boolean {
     const id = conversationId.value
     if (!id) return false
     if (!owner.value && me.value) attach(me.value)
     if (!owner.value) return false
     const clientId = newClientId()
     markFresh(clientId)
-    const job: ChatJob = { conversationId: id, kind, body, clientId, createdAt: new Date().toISOString(), replyTo }
+    const job: ChatJob = { conversationId: id, kind, body, clientId, createdAt: new Date().toISOString(), replyTo, ...(book ? { book } : {}) }
     if (queue) queue.enqueue(clientId, job)
     else void ready.then(() => queue?.enqueue(clientId, job)) // the tab is still claiming its queue
     return true
@@ -1348,6 +1375,26 @@ export const useChatStore = defineStore('chat', () => {
     if (!body) return false
     const sent = enqueue('text', body, replyingTo.value?.id ?? null)
     if (sent) replyingTo.value = null
+    return sent
+  }
+
+  /**
+   * „Lesestand teilen“, confirmed (D10): our server keeps the picked book's cover first (6 s at most, else the card
+   * has none; the same as for a Feed book post), then the card is queued and shows at once, like any message. Her words
+   * ride along as the body. False for a draft that is no card, or when she has left the conversation meanwhile.
+   */
+  async function sendBook(draft: BookDraft, words: string): Promise<boolean> {
+    const id = conversationId.value
+    if (!id || messageBookProblem(draft) !== null) return false
+    const repo = api()
+    const source = draft.book?.source ?? null
+    const cover = source && repo ? await repo.chat.keepCover(source) : null
+    if (conversationId.value !== id) return false
+    const sent = enqueue('book', words.trim().slice(0, MESSAGE_MAX), replyingTo.value?.id ?? null, messageBookPayload(draft, cover))
+    if (sent) {
+      replyingTo.value = null
+      stick()
+    }
     return sent
   }
 
@@ -1430,6 +1477,7 @@ export const useChatStore = defineStore('chat', () => {
     attach,
     detach,
     send,
+    sendBook,
     sendPhoto,
     sendVoice,
     sendGif,

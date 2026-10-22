@@ -408,7 +408,7 @@ export const useInboxStore = defineStore('inbox', () => {
       ...row,
       lastMessage: {
         kind: message.kind,
-        preview: messagePreview(message.kind, message.body, message.media?.kind ?? null),
+        preview: messagePreview(message.kind, message.body, message.media?.kind ?? null, message.book),
         at: message.createdAt,
         mine,
       },

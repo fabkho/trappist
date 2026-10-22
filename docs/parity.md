@@ -949,7 +949,7 @@ Voice messages (r6; `components/chat/ChatComposer.vue`, `ChatVoiceBubble.vue`, `
   The only mixes that hit it: a webm/ogg from an old Android Chrome or a Firefox to an iPhone. Not testable in CI's WebKit, tried by hand on a phone.
 - **Behind it.** Deleting works as for photos: a message, a conversation or an account that goes puts its object in the sweep's queue; one nobody sent goes after a day.
   Her account deleted: the object is removed by the app before `delete_my_account()` (`my_chat_media()` lists it), the message stays as "Sprachnachricht entfernt".
-  Inbox ("Sprachnachricht" as the last line), push ("Ida hat dir eine Sprachnachricht geschickt."), `export_my_data` (kind `voice` with path, `duration_ms`, `peaks`; never the audio).
+  Inbox ("Sprachnachricht" as the last line), push ("Ida hat dir eine Sprachnachricht geschickt."; a book card: "Mira hat ihren Lesestand geteilt." / "… ein Buch beendet." / "… eine Stelle geteilt.", see Lesestand teilen), `export_my_data` (kind `voice` with path, `duration_ms`, `peaks`; never the audio).
 - **Errors** (`translateVoiceError`, falling back to `translateChatError`): "Die Sprachnachricht konnte nicht gesendet werden. Bitte versuch es noch einmal." ·
   "Die Sprachnachricht ist nicht angekommen. Bitte versuch es noch einmal." · "Dieses Aufnahmeformat können wir nicht verschicken." · "Die Aufnahme ist zu groß."
 - Tests: pgTAP `supabase/tests/chat_voice_test.sql`; Vitest `tests/chat-voice-rules.test.ts` (types, limits, waveform, clock, mic errors, row → message, inbox) and
@@ -1028,6 +1028,37 @@ IDs: `chat.phoneSheet` (the panel; `data-step` on its content), `chat.phoneSheet
 `chat.phoneConfirmText`, `chat.phoneShare`, `chat.phoneChange`, `chat.phoneCard`,
 `chat.phoneNumber`, `chat.phoneCopy`, `chat.phoneCopyFailed`, `chat.phoneCall`
 Flow: `web/e2e/chat.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Lesestand teilen  (web: `components/chat/ChatBookSheet.vue`, `ChatBookCard.vue`, `components/book/*`, `stores/chat.ts` → `sendBook`, `data/bookMoment.ts`, `data/chat.ts` → `sendBook`, `keepCover`, `copy/chat.ts` → `bookSheet`; server: `message_book_valid`, `send_book`, `supabase/migrations/20270503120000_message_book.sql`)
+Purpose: in any chat she may write into (1:1 now, groups with G3+, D10) she shares one book at a moment as a card: „Lese gerade“, „Gerade beendet“ or a
+passage („Stelle“). „Lese ich als Nächstes“ and „Wer liest mit?“ stay in the Feed. Docs/plans/groups.md, „The book card“; mock g7 in `docs/design-sketches/groups.html`.
+States (the sheet): a fresh draft each time it opens (reading, no book yet) · book picked · sending (the action disabled while the cover is kept) · refused.
+Actions → result:
+- The chip „Lesestand“ (`chat.shareBook`, book icon, label „Lesestand teilen“) in the composer's chips (after „Foto“ and „GIF“: the base's
+  `actions` slot comes last) → a bottom sheet „Lesestand teilen“ (`UiSheet`, „Abbrechen“ / „Senden“).
+- The book: „Buch suchen“ (the Feed's `BookSearchPalette`: Open Library, ISBN) → a row with „Ändern“. (A buddy read's group prefills it: G12.)
+- „Was möchtest du teilen?“: three pills, `reading` („Lese gerade“: „Auf Seite“ and „von“, hint about the bar), `finished` („Gerade beendet“: five stars,
+  „Dein Urteil in einem Satz“ ≤ 140), `quote` („Stelle“: the passage ≤ 400 with a counter, „Seite der Stelle“). The Feed's `BookFields`, props only.
+- „Deine Worte (optional)“ (≤ 2000, the card's body) and „Der Lesestand lässt sich nach dem Senden nicht mehr ändern.“
+- „Senden“ → the cover of a picked book is kept by our server first (Edge Function `books`, `{store}`, 6 s at most, else the card has none, as for a Feed
+  post), then the sheet closes and the card shows at once on her side (queued like a message: `send_book`, same `clientId`, retry, order, 30 a minute).
+  Disabled while the draft has a problem (no book, a page past the end, a passage of 0 or over 400 characters).
+- A tap on the book in a card opens the profile's book sheet (cover, „In <App> öffnen“; a card has no Klappentext); a tap on a passage does the same (no large view in the chat).
+- Answering a card is answering a message; a reaction is the same six. The quote of a card reads like the list's preview.
+Card (the bubble's `body` slot, `wide`): a raised paper card like the phone card (hers and mine alike): the Feed's reading card, finished card or passage panel
+(`BookReadingCard` with the `md` cover, `BookQuotePanel`; `flush`), her words under it (`chat.bookWords`), the quote of an answer on top.
+Chat list and quote: „Lesestand: Middlemarch, S. 120“ · „Beendet: Middlemarch ★★★★☆“ · „Stelle: Middlemarch“ (`bookPreview`; a row without its card: „Lesestand“; in
+a group the first name goes in front: „Mira: Lesestand: …“, G2's list). Push (1:1; a group's is G5): „Mira hat ihren Lesestand geteilt.“ / „… ein Buch beendet.“ / „… eine Stelle geteilt.“
+(`push_events.media` = `book_reading` | `book_finished` | `book_quote`; never the book or her words). Export: her book messages with the payload (`book`).
+Edge cases (exact copy): „Dieser Lesestand konnte nicht gesendet werden. Bitte prüf die Angaben.“ (`message_book_invalid`) · „Eine Nachricht darf höchstens 2000 Zeichen lang sein.“ ·
+„Dieses Gespräch ist gerade nicht verfügbar.“ · the Feed's problems under the fields (`copy.feedBook.composer.problems`) · a card of a member who deleted her account stays, signed „Gelöschtes Mitglied“.
+IDs: `chat.shareBook`, `chat.bookSheet` (+ `.cancel`, `.action`), `chat.composerBook`, `chat.composerBookSearch`, `chat.composerBookRow`, `chat.composerBookChange`,
+`chat.bookStatus.reading|finished|quote`, `chat.fieldsReading`, `chat.bookPage`, `chat.bookPageCount`, `chat.fieldsFinished`, `chat.bookStar.1…5`, `chat.bookVerdictInput`, `chat.fieldsQuote`,
+`chat.bookQuoteInput`, `chat.bookQuotePage`, `chat.bookProblem`, `chat.bookNote`, `chat.bookWordsInput`, `chat.bookFailed`; the card: `chat.bookCard` (`data-status`), `chat.bookPost`, `chat.book`,
+`chat.bookStatus`, `chat.bookTitle`, `chat.bookProgress`, `chat.bookStars`, `chat.bookVerdict`, `chat.quote`, `chat.quoteText`, `chat.bookWords`. The Feed's pieces keep `feed.*`.
+Tests: `supabase/tests/message_book_test.sql` (every shape per status, cover path, 1:1 and group, export, push kind), `web/tests/book-moment.test.ts` (pure), `web/tests/chat-book.test.ts` (the data layer and the store's job),
+`web/tests/components/book-card.test.ts`, `book-fields.test.ts` (the three cards in the bubble, the fields), `web/tests/feed-book.test.ts`, `feed-book-pure.test.ts`, `push-payload.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Feed  (web: `app/pages/feed/index.vue`, `[id].vue`, `components/feed/*`, `components/ReactionBar.vue`, `stores/feed.ts`, `copy/feed.ts`, `data/feed.ts`, `data/photo.ts`; waves F1 to F3, docs/plans/feed.md)
