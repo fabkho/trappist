@@ -39,6 +39,15 @@ export const chat = {
   retryHint: 'Tippen, um es noch einmal zu versuchen.',
   retryLabel: 'Noch einmal senden',
 
+  /**
+   * A spoiler (`UiBubble` `veiled`): words and picture stay out of sight until the reader taps, so the bubble's one
+   * button reads „Spoiler · Trotzdem anzeigen“.
+   */
+  veiled: {
+    label: 'Spoiler',
+    show: 'Trotzdem anzeigen',
+  },
+
   /** The conversation cannot be opened (not hers, not connected, gone). */
   unavailable: {
     text: 'Vielleicht seid ihr nicht mehr verbunden. Deine anderen Gespräche findest du in Friends.',

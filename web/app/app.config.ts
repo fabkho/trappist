@@ -21,9 +21,21 @@ export default defineAppConfig({
         atLeast: 'Wähle mindestens {min} aus.',
         none: 'Keine Treffer.',
       },
+      // A row of a book's threads (buddy reads, `UiThreadRow`): what it says besides the title, which the app writes.
+      threadRow: {
+        // Spoken for a row that is still veiled ("Kapitel 9, verborgen, 12").
+        veiled: 'verborgen',
+        comments: '{count} Kommentare',
+        commentsOne: '1 Kommentar',
+        unread: '{count} neu',
+      },
       chat: {
         locale: 'de',
         more: 'und {count} weitere',
+        veiled: {
+          label: chat.veiled.label,
+          show: chat.veiled.show,
+        },
         today: chat.today,
         yesterday: chat.yesterday,
         loading: chat.loading,
