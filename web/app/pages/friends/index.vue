@@ -92,9 +92,23 @@ function preview(conversation: Conversation): string {
   return last.mine && last.kind !== 'system' ? `${copy.conversations.mine}${last.preview}` : last.preview
 }
 const time = (conversation: Conversation) => (conversation.lastMessage ? activityLabel(conversation.lastMessage.at) : '')
+/** A row's key: a member's (a left member's own conversation id), a group's conversation id. */
+const rowKey = (conversation: Conversation) =>
+  conversation.kind === 'group' ? `group:${conversation.conversationId}` : (conversation.memberId ?? `departed:${conversation.conversationId}`)
+
+/** The group whose info is open (a tap on a group row's face). */
+const groupInfoId = ref<string | null>(null)
+const groupInfoOpen = computed({
+  get: () => groupInfoId.value !== null,
+  set: (open: boolean) => !open && (groupInfoId.value = null),
+})
+// The sheet keeps its group through the exit motion.
+const groupInfoKept = ref<string | null>(null)
+watch(groupInfoId, (next) => next && (groupInfoKept.value = next))
+
 /** A conversation the accept has only just opened has no id yet and cannot be opened. */
 const openable = (conversation: Conversation) => !conversation.pending && conversation.conversationId !== ''
-const conversationLabel = (conversation: Conversation) =>
+const conversationLabel = (conversation: Extract<Conversation, { kind: 'direct' }>) =>
   `${copy.conversations.open(conversation.isHost ? `${conversation.name}, ${memberCopy.host}` : conversation.name)}${
     conversation.unread ? `, ${copy.conversations.unread(conversation.unread)}` : ''
   }`
@@ -431,9 +445,10 @@ function toggleMembers() {
 
             <!-- A member who left (#21) has no id any more: her conversation is keyed by its own. -->
             <UiListMotion v-if="store.conversations.length" tag="ul" class="flex flex-col">
+              <template v-for="conversation in store.conversations" :key="rowKey(conversation)">
+              <InboxGroupRow v-if="conversation.kind === 'group'" :conversation="conversation" @info="groupInfoId = conversation.conversationId" />
               <li
-                v-for="conversation in store.conversations"
-                :key="conversation.memberId ?? `departed:${conversation.conversationId}`"
+                v-else
                 class="row flex items-center gap-ms py-ms"
                 data-testid="inbox.conversation"
                 :data-conversation-id="conversation.conversationId"
@@ -492,6 +507,7 @@ function toggleMembers() {
                   <span v-if="conversation.unread" class="unread" data-testid="inbox.unreadBadge" aria-hidden="true" />
                 </span>
               </li>
+              </template>
             </UiListMotion>
 
             <p v-else class="flex flex-col gap-xxs py-sm" data-testid="inbox.noConversations">
@@ -600,6 +616,8 @@ function toggleMembers() {
         </UiListMotion>
       </div>
     </ShellGate>
+    <!-- A group row's face opens its info (members, leave). -->
+    <ChatGroupInfo v-if="groupInfoKept" v-model:open="groupInfoOpen" :conversation-id="groupInfoKept" />
   </div>
 </template>
 
