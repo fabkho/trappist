@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createChat } from '@/data/chat'
 import { createConnections } from '@/data/connections'
 import { createPush } from '@/data/push'
-import { connectMembers } from './support/conversation'
+import { connectMembers, makeGroup } from './support/conversation'
 import { completeMember, signUpMember, type Member } from './support/member'
 import { decryptPush, FakeBrowser, memoryStorage, type FakeSubscription } from './support/push'
 import { sql, stack } from './support/stack'
@@ -109,6 +109,8 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  // The edge runtime keeps its connections to the capture server open; close them, or close() waits for them.
+  server?.closeAllConnections()
   await new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()))
 })
 
@@ -239,5 +241,117 @@ describe.skipIf(!ready)('a push, from the database to the device', () => {
       (r) => r[0]?.error != null,
     )
     expect(event?.error).toBe('subscriptions_gone')
+  }, 60_000)
+})
+
+describe.skipIf(!ready)('a group\'s push, in both shapes of the call', () => {
+  let ida: Member
+  let mona: Member
+  let nora: Member
+  let group: string
+  let device: FakeSubscription
+
+  beforeAll(async () => {
+    ida = await signUpMember('Ida Gruppe')
+    mona = await signUpMember('Mona Gruppe')
+    nora = await signUpMember('Nora Gruppe')
+    await Promise.all([ida, mona, nora].map((m) => completeMember(m)))
+    await connectMembers(ida, mona)
+    await connectMembers(ida, nora)
+    device = await deviceOf(mona)
+    answer = 201
+    // The trigger posts {event_ids}: one call for the statement that made the group (mona and nora are added).
+    group = await makeGroup(ida, [mona, nora], 'Krimi-Runde')
+  }, 120_000)
+
+  it('being added arrives with the group\'s name, from the statement trigger ({event_ids})', async () => {
+    const push = await nextPush()
+    expect(JSON.parse(decryptPush(push.body, device).plaintext)).toEqual({
+      kind: 'group_added',
+      title: 'Neue Gruppe',
+      body: 'Ida hat dich zur Gruppe „Krimi-Runde“ hinzugefügt.',
+      url: `/friends/${group}`,
+      tag: `chat:${group}`,
+    })
+  }, 60_000)
+
+  it('a message in the group: the group\'s name as the title, the sender and the kind, never the text', async () => {
+    const sent = await createChat(ida.client).send(group, 'Streng geheimer Text über Effi Briest', randomUUID())
+    expect(sent.error).toBeNull()
+    const push = await nextPush()
+    expect(push.headers['urgency']).toBe('high')
+    const { plaintext } = decryptPush(push.body, device)
+    expect(JSON.parse(plaintext)).toEqual({
+      kind: 'group_message',
+      title: 'Krimi-Runde',
+      body: 'Ida hat geschrieben.',
+      url: `/friends/${group}`,
+      tag: `chat:${group}`,
+    })
+    expect(plaintext).not.toContain('Effi')
+  }, 60_000)
+
+  it('a muted group sends nothing; one call still carries one event per recipient', async () => {
+    const muted = await mona.client.rpc('set_group_mute', { p_conversation: group, p_until: 'infinity' })
+    expect(muted.error).toBeNull()
+    const before = await sql<{ n: number }>(`select count(*)::int as n from public.push_events where recipient = $1 and kind = 'group_message'`, [mona.id])
+    const sent = await createChat(ida.client).send(group, 'Mona hört das nicht', randomUUID())
+    expect(sent.error).toBeNull()
+    await new Promise((r) => setTimeout(r, 1500))
+    const after = await sql<{ n: number }>(`select count(*)::int as n from public.push_events where recipient = $1 and kind = 'group_message'`, [mona.id])
+    expect(after[0]!.n).toBe(before[0]!.n)
+    expect(captured).toHaveLength(0)
+    await mona.client.rpc('set_group_mute', { p_conversation: group, p_until: null })
+  }, 60_000)
+
+  it('the function still takes the single shape {event_id}', async () => {
+    const id = randomUUID()
+    // Written without the dispatch trigger, so the only call is this test's.
+    await sql(
+      `do $$ begin
+         set local session_replication_role = replica;
+         insert into public.push_events (id, recipient, kind, actor, conversation_id)
+         values ('${id}', '${mona.id}', 'group_message', '${ida.id}', '${group}');
+       end $$`,
+    )
+    answer = 201
+    const res = await fetch(`${stack.url}/functions/v1/push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-push-secret': WEBHOOK_SECRET },
+      body: JSON.stringify({ event_id: id }),
+    })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ status: 'sent', sent: 1 })
+    const push = await nextPush()
+    expect(JSON.parse(decryptPush(push.body, device).plaintext)).toMatchObject({ kind: 'group_message', title: 'Krimi-Runde' })
+
+    // And the list: both of a statement's events in one call, answered one by one.
+    const [a, b] = [randomUUID(), randomUUID()]
+    await sql(
+      `do $$ begin
+         set local session_replication_role = replica;
+         insert into public.push_events (id, recipient, kind, actor, conversation_id)
+         values ('${a}', '${mona.id}', 'group_message', '${ida.id}', '${group}'),
+                ('${b}', '${mona.id}', 'group_message', '${ida.id}', '${group}');
+       end $$`,
+    )
+    const batch = await fetch(`${stack.url}/functions/v1/push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-push-secret': WEBHOOK_SECRET },
+      body: JSON.stringify({ event_ids: [a, b] }),
+    })
+    expect(batch.status).toBe(200)
+    const answered = (await batch.json()) as { status: string; results: { event_id: string; status: string }[] }
+    expect(answered.status).toBe('batch')
+    expect(answered.results.map((r) => [r.event_id, r.status]).sort()).toEqual([[a, 'sent'], [b, 'sent']].sort())
+    await nextPush()
+    await nextPush()
+
+    const bad = await fetch(`${stack.url}/functions/v1/push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-push-secret': WEBHOOK_SECRET },
+      body: JSON.stringify({ event_ids: [] }),
+    })
+    expect(bad.status).toBe(400)
   }, 60_000)
 })

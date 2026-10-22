@@ -494,6 +494,19 @@ export const useInboxStore = defineStore('inbox', () => {
     conversations.value = ordered(conversations.value.map((chat, i) => (i === index ? next : chat)))
   }
 
+  /**
+   * Her mute of a group, from the group's info sheet: the row's „stumm“ mark and the dot follow at once. A muted group's
+   * count is in its row and not in the dot (`inbox_summary`), so muting takes its count out and sound on puts it back;
+   * the next read of the list or the summary is exact again.
+   */
+  function setGroupMuted(conversationId: string, muted: boolean) {
+    const index = conversations.value.findIndex((c) => c.conversationId === conversationId && c.kind === 'group')
+    const row = conversations.value[index]
+    if (!row || row.kind !== 'group' || row.muted === muted) return
+    unreadTotal.value = Math.max(0, unreadTotal.value + (muted ? -row.unread : row.unread))
+    conversations.value = conversations.value.map((c, i) => (i === index ? { ...row, muted } : c))
+  }
+
   // ------------------------------------------------- reading again, for now
 
   let timer: ReturnType<typeof setInterval> | undefined
@@ -570,6 +583,7 @@ export const useInboxStore = defineStore('inbox', () => {
     keepRequest,
     withdraw,
     applyEvent,
+    setGroupMuted,
     learnNames,
     resync,
     follow,

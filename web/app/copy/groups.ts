@@ -54,6 +54,16 @@ export const groups = {
       text: 'Du siehst die Gruppe danach nicht mehr. Die anderen sehen, dass du gegangen bist.',
       confirm: 'Verlassen',
     },
+    /** The mute entry (D12): a row that opens a sheet with four choices. */
+    mute: {
+      row: 'Benachrichtigungen',
+      title: 'Gruppe stumm schalten',
+      choices: { hours8: '8 Stunden', week: '1 Woche', always: 'Immer', off: 'Ton an' },
+      /** The sheet's name for the group of radio buttons. */
+      legend: 'Stumm schalten für',
+      note: 'Eine stumme Gruppe schickt keine Benachrichtigung und leuchtet nicht im Punkt bei Freunde. Ungelesenes siehst du weiter in der Liste.',
+      close: 'Fertig',
+    },
     /** After a member's visible name inside the row that opens her member sheet (read as "Lena Brandt, Profil öffnen"). */
     openHint: ', Profil öffnen',
     /** Admins: the rows under the title. */

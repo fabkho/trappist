@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createChat, newClientId } from '@/data/chat'
 import { GROUP_UNREAD_CAP } from '@/data/groups'
+import { useChatStore } from '@/stores/chat'
 import { useInboxStore } from '@/stores/inbox'
+import { isMuted, muteUntil } from '@/utils/groupMute'
 import { connectMembers, makeGroup } from './support/conversation'
 import { completeMember, signUpMember, type Member } from './support/member'
 import { closeApp, launchApp, newDevice } from './support/nuxt'
@@ -107,6 +109,45 @@ describe('the list with a group', () => {
     expect(inbox.conversations.find((c) => c.conversationId === group)).toMatchObject({ muted: true, unread: 2 })
     expect(inbox.unreadTotal).toBe(0)
     expect(inbox.hasNews).toBe(false)
+  })
+
+  it('mutes from the info sheet: the row\'s mark and the dot follow, sound on brings the count back, the database keeps it', async () => {
+    const { ida, berit, group } = await trio('Stummschalten')
+    await say(berit, group, 'Eins')
+    await say(berit, group, 'Zwei')
+    launchApp(newDevice(), { backend: ida.client })
+    const inbox = useInboxStore()
+    const chat = useChatStore()
+    await inbox.open(ida.id)
+    expect(await chat.loadGroup(group)).toBeNull()
+    expect(inbox.unreadTotal).toBe(2)
+
+    expect(await chat.muteGroup(group, muteUntil('hours8'))).toBeNull()
+    expect(inbox.conversations.find((c) => c.conversationId === group)).toMatchObject({ muted: true, unread: 2 })
+    expect(inbox.unreadTotal).toBe(0)
+    expect(inbox.hasNews).toBe(false)
+    expect(isMuted(chat.groupOf(group)?.mutedUntil)).toBe(true)
+    const [row] = await sql<{ muted_until: string }>(`select muted_until from public.chat_group_members where conversation_id = $1 and member_id = $2`, [group, ida.id])
+    expect(new Date(row!.muted_until).getTime()).toBeGreaterThan(Date.now() + 7 * 3_600_000)
+
+    expect(await chat.muteGroup(group, 'infinity')).toBeNull()
+    expect(chat.groupOf(group)?.mutedUntil).toBe('infinity')
+
+    expect(await chat.muteGroup(group, null)).toBeNull()
+    expect(inbox.conversations.find((c) => c.conversationId === group)).toMatchObject({ muted: false, unread: 2 })
+    expect(inbox.unreadTotal).toBe(2)
+    expect(chat.groupOf(group)?.mutedUntil).toBeNull()
+    await inbox.refreshSummary()
+    expect(inbox.unreadTotal).toBe(2)
+  })
+
+  it('says why when the database refuses a mute (a time in the past), and changes nothing', async () => {
+    const { ida, group } = await trio('Vorbei')
+    launchApp(newDevice(), { backend: ida.client })
+    const chat = useChatStore()
+    await chat.loadGroup(group)
+    expect(await chat.muteGroup(group, new Date(Date.now() - 60_000).toISOString())).toBe('Diese Zeit ist schon vorbei.')
+    expect(chat.groupOf(group)?.mutedUntil).toBeNull()
   })
 
   it('keeps the database\'s cap: a row at 100 stays at 100 when another line comes', async () => {

@@ -90,6 +90,62 @@ describe('the payload', () => {
   })
 })
 
+describe('a group\'s notifications (G5)', () => {
+  const POST = '5b1f3c2a-1111-4222-8333-444455556666'
+  const group = (over: Record<string, unknown> = {}) =>
+    buildPayload({ kind: 'group_message', conversation_id: CONV, actor_first_name: 'Mira', group_title: 'Krimi-Runde', ...over } as never)
+
+  it('a message: the group\'s name as the title, the sender and the kind, never the text', () => {
+    expect(group()).toEqual({
+      kind: 'group_message',
+      title: 'Krimi-Runde',
+      body: 'Mira hat geschrieben.',
+      url: `/friends/${CONV}`,
+      tag: `chat:${CONV}`,
+    })
+  })
+
+  it('a photo, a GIF, a recording: said into the group, without „dir“', () => {
+    expect(group({ media: 'image' }).body).toBe('Mira hat ein Foto geschickt.')
+    expect(group({ media: 'gif' }).body).toBe('Mira hat ein GIF geschickt.')
+    expect(group({ media: 'voice' }).body).toBe('Mira hat eine Sprachnachricht geschickt.')
+  })
+
+  it('a book card: which kind it was, never the book or her words', () => {
+    expect(group({ media: 'book_reading' }).body).toBe('Mira hat ihren Lesestand geteilt.')
+    expect(group({ media: 'book_finished' }).body).toBe('Mira hat ein Buch beendet.')
+    expect(group({ media: 'book_quote' }).body).toBe('Mira hat eine Stelle geteilt.')
+    expect(group({ media: 'book_quote', group_title: null }).title).toBe('Gruppe')
+  })
+
+  it('a member who has gone is „Ein Mitglied“; a group without a name has a fallback title', () => {
+    expect(group({ actor_first_name: null, group_title: '  ' })).toMatchObject({ title: 'Gruppe', body: 'Ein Mitglied hat geschrieben.' })
+  })
+
+  it('being added: „Neue Gruppe“, the group named in the sentence, the chat', () => {
+    expect(group({ kind: 'group_added' })).toEqual({
+      kind: 'group_added',
+      title: 'Neue Gruppe',
+      body: 'Mira hat dich zur Gruppe „Krimi-Runde“ hinzugefügt.',
+      url: `/friends/${CONV}`,
+      tag: `chat:${CONV}`,
+    })
+    expect(group({ kind: 'group_added', group_title: null }).body).toBe('Mira hat dich zu einer Gruppe hinzugefügt.')
+  })
+
+  it('an invitation: the book\'s title as the title, the call with the prompt on a tap, the chat\'s tag', () => {
+    expect(group({ kind: 'group_invite', group_title: 'Effi Briest', post_id: POST })).toEqual({
+      kind: 'group_invite',
+      title: 'Effi Briest',
+      body: 'Mira hat einen Gruppenchat für euer nächstes Buch eröffnet. Magst du beitreten?',
+      url: `/feed/${POST}?gruppenchat`,
+      tag: `chat:${CONV}`,
+    })
+    // The call is gone: the chat is what is left to open.
+    expect(group({ kind: 'group_invite', group_title: 'Effi Briest', post_id: null }).url).toBe(`/friends/${CONV}`)
+  })
+})
+
 describe('the Feed\'s notifications', () => {
   const POST = '5b1f3c2a-1111-4222-8333-444455556666'
 
