@@ -11,6 +11,7 @@
 --   post_message(…, p_book)       the last parameter is new; everything that called it keeps working
 --   send_book(…)                  the caller posts a book card into a conversation she may write into
 --   messages_push()               a book card is a push of its own wording (push_events.media = book_*)
+--   inbox()                       last_book on a row whose last message is a card (1:1 and group)
 --   export_my_data()              her book messages with the payload
 --
 -- Hot tables (messages, push_events): the constraints go in NOT VALID and are validated afterwards, which takes the
@@ -348,16 +349,161 @@ begin
 end;
 $$;
 
--- ------------------------------------------------------------------ export
-
--- As in 20270430120000_profile_dream_city_recommendation.sql, plus the book card's payload on a message.
-create or replace function public.export_my_data()
+-- As in 20270503120000_chat_groups_around.sql, plus last_book: the card of a last message of kind book, taken from the very row
+-- the preview is drawn from (a group's through group_messages_readable: her window, blocks and hidden members apply).
+create or replace function public.inbox()
 returns jsonb
 language plpgsql
 stable
 security definer
 set search_path = public, pg_catalog
 as $$
+declare
+  v_uid uuid := auth.uid();
+  v_conversations jsonb;
+  v_incoming jsonb;
+  v_outgoing jsonb;
+begin
+  if v_uid is null then
+    raise exception 'not_signed_in' using errcode = 'insufficient_privilege';
+  end if;
+
+  select coalesce(jsonb_agg(x.j order by x.at desc, x.id), '[]'::jsonb)
+    into v_conversations
+    from (
+      select to_jsonb(r) || jsonb_build_object('kind', 'direct') as j, r.last_message_at as at, r.conversation_id as id
+        from (
+          select v.id as conversation_id,
+                 p.id as member_id, p.name, p.avatar_path, p.updated_at,
+                 coalesce(a.is_host, false) as is_host,
+                 public.conversation_departed(v) as departed,
+                 v.last_message_at,
+                 l.kind as last_kind,
+                 l.media_kind as last_media_kind,
+                 case when l.kind = 'book' then l.book end as last_book,
+                 case when l.kind = 'text' then left(l.body, 200)
+                      when l.kind = 'system' then l.body end as last_body,
+                 l.created_at as last_at,
+                 coalesce(l.sender_id = v_uid, false) as last_mine,
+                 (select count(*)::int from public.messages u
+                   where u.conversation_id = v.id and u.kind <> 'system'
+                     and u.sender_id is distinct from v_uid and u.read_at is null) as unread
+            from public.conversations v
+            left join public.profiles p on p.id = public.conversation_partner(v.id)
+            left join public.accounts a on a.id = p.id
+            left join lateral (
+              select m.kind, m.body, m.created_at, m.sender_id, m.media_kind, m.book from public.messages m
+               where m.conversation_id = v.id
+               order by m.created_at desc, m.id desc limit 1) l on true
+           -- Hers to write into (connected or the host's, visible both ways), or
+           -- departed and hers to read.
+           where v_uid in (v.member_a, v.member_b)
+             and public.conversation_party(v.id)
+        ) r
+      union all
+      select jsonb_build_object(
+               'kind', 'group',
+               'conversation_id', g.conversation_id,
+               'title', g.title,
+               'photo_path', g.photo_path,
+               'book_cover', g.book ->> 'cover',
+               'faces', f.faces,
+               'member_count', f.n,
+               'last_message_at', coalesce(l.created_at, g.created_at),
+               'last_kind', l.kind,
+               'last_media_kind', l.media_kind,
+               'last_book', case when l.kind = 'book' then l.book end,
+               'last_body', case when l.kind = 'text' then left(l.body, 200)
+                                 when l.kind = 'system' then l.body end,
+               'last_at', l.created_at,
+               'last_mine', coalesce(l.sender_id = v_uid, false),
+               'last_sender_id', l.sender_id,
+               'last_sender_name', split_part(sp.name, ' ', 1),
+               'last_actor_id', l.actor_id,
+               'last_actor_name', split_part(ap.name, ' ', 1),
+               'last_subject_id', l.subject_id,
+               'last_subject_name', split_part(bp.name, ' ', 1),
+               'unread', u.n,
+               'muted', coalesce(me.muted_until > now(), false)) as j,
+             coalesce(l.created_at, g.created_at) as at,
+             g.conversation_id as id
+        from public.chat_group_members me
+        join public.chat_groups g on g.conversation_id = me.conversation_id
+        left join lateral (
+          select r.* from public.group_messages_readable(g.conversation_id, null, null, null, 1) r) l on true
+        left join public.profiles sp on sp.id = l.sender_id
+        left join public.profiles ap on ap.id = l.actor_id
+        left join public.profiles bp on bp.id = l.subject_id
+        join public.conversations cv on cv.id = g.conversation_id
+        cross join lateral (
+          -- A cursor at or after the conversation's newest message (hidden ones included): nothing to count, and the
+          -- read of the window is spared. Otherwise counted up to the cap, inside the one rule.
+          select case when me.last_read_at >= cv.last_message_at then 0
+                      else (select count(*)::int
+                              from public.group_messages_readable(g.conversation_id, p_after => me.last_read_at,
+                                     p_limit => 100, p_not_by => v_uid, p_no_system => true)) end as n) u
+        cross join lateral (
+          select count(*)::int as n,
+                 coalesce(to_jsonb((array_agg(jsonb_build_object(
+                          'id', p.id, 'name', p.name, 'avatar_path', p.avatar_path, 'updated_at', p.updated_at)
+                        order by x.joined_at, p.name, p.id) filter (where p.id <> v_uid))[1:2]), '[]'::jsonb) as faces
+            from public.chat_group_members x
+            join public.profiles p on p.id = x.member_id
+           where x.conversation_id = g.conversation_id and x.left_at is null
+             and public.visible_between(v_uid, x.member_id)
+             and (x.member_id = v_uid or not public.profile_hidden(x.member_id))) f
+       where me.member_id = v_uid and me.left_at is null
+         and public.group_member_active(me.conversation_id, me.member_id)
+    ) x;
+
+  select coalesce(jsonb_agg(row_to_json(r)::jsonb order by r.requested_at desc, r.connection_id), '[]')
+    into v_incoming
+    from (
+      select c.id as connection_id, p.id as member_id, p.name, p.avatar_path, p.updated_at, p.city,
+             a.is_host, c.created_at as requested_at
+        from public.connections c
+        join public.profiles p on p.id = c.requester_id
+        join public.accounts a on a.id = p.id
+       where c.addressee_id = v_uid
+         and public.connection_view(c, v_uid) = 'incoming'
+         and public.visible_between(v_uid, p.id)
+    ) r;
+
+  select coalesce(jsonb_agg(row_to_json(r)::jsonb order by r.requested_at desc, r.connection_id), '[]')
+    into v_outgoing
+    from (
+      select c.id as connection_id, p.id as member_id, p.name, p.avatar_path, p.updated_at, p.city,
+             a.is_host, c.created_at as requested_at
+        from public.connections c
+        join public.profiles p on p.id = c.addressee_id
+        join public.accounts a on a.id = p.id
+       where c.requester_id = v_uid
+         and public.connection_view(c, v_uid) = 'requested'
+         and public.visible_between(v_uid, p.id)
+    ) r;
+
+  return jsonb_build_object(
+    'conversations', v_conversations,
+    'incoming', v_incoming,
+    'outgoing', v_outgoing,
+    -- A call's open invitations (G6): rows beside the requests, here.
+    'invitations', '[]'::jsonb,
+    'unread_total', (select coalesce(sum((e ->> 'unread')::int), 0)
+                       from jsonb_array_elements(v_conversations) e
+                      where not coalesce((e ->> 'muted')::boolean, false))
+  );
+end;
+$$;
+
+-- ------------------------------------------------------------------ export
+
+-- As in 20270503120000_chat_groups_around.sql, plus the book card's payload on a message (1:1 and her own group messages).
+create or replace function public.export_my_data()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_catalog'
+AS $$
 declare
   v_uid uuid := auth.uid();
 begin
@@ -505,7 +651,52 @@ begin
              order by r.created_at, r.message_id)
         from public.message_reactions r
         join public.messages m on m.id = r.message_id
+        join public.conversations c on c.id = m.conversation_id and c.kind <> 'group'
        where r.account_id = v_uid), '[]'::jsonb),
+
+    -- Her groups, those she left too: when she came in and went, her role, and in each only what she herself wrote and
+    -- reacted to (what the others said is theirs). A message of hers stays in the group after she left.
+    'groups', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'conversation_id', g.conversation_id,
+               'title', g.title,
+               'history', g.history,
+               'created_by_me', g.created_by is not distinct from v_uid,
+               'created_at', g.created_at,
+               'role', gm.role,
+               'joined_at', gm.joined_at,
+               'left_at', gm.left_at,
+               'left_reason', gm.left_reason,
+               'muted_until', gm.muted_until,
+               'messages', coalesce((
+                 select jsonb_agg(jsonb_build_object(
+                          'kind', m.kind,
+                          'body', m.body,
+                          'media', case when m.kind = 'media' then jsonb_build_object(
+                                     'kind', m.media_kind, 'path', m.media_path, 'url', m.media_url,
+                                     'width', m.media_width, 'height', m.media_height,
+                                     'duration_ms', m.media_duration_ms, 'peaks', m.media_peaks) end,
+                          'created_at', m.created_at,
+                          'reply_to', m.reply_to,
+                          -- A book card (G7): its payload as it was sent, null for any other kind.
+                          'book', case when m.kind = 'book' then m.book end)
+                        order by m.created_at, m.id)
+                   from public.messages m
+                  where m.conversation_id = g.conversation_id and m.sender_id = v_uid), '[]'::jsonb),
+               'reactions', coalesce((
+                 select jsonb_agg(jsonb_build_object(
+                          'message_created_at', m.created_at,
+                          'message_from_me', m.sender_id is not distinct from v_uid,
+                          'emoji', r.emoji,
+                          'created_at', r.created_at)
+                        order by r.created_at, r.message_id)
+                   from public.message_reactions r
+                   join public.messages m on m.id = r.message_id
+                  where m.conversation_id = g.conversation_id and r.account_id = v_uid), '[]'::jsonb))
+             order by gm.joined_at, g.conversation_id)
+        from public.chat_group_members gm
+        join public.chat_groups g on g.conversation_id = gm.conversation_id
+       where gm.member_id = v_uid), '[]'::jsonb),
 
     'phone', (select ph.phone from public.member_phones ph where ph.profile_id = v_uid),
 
@@ -641,13 +832,11 @@ begin
   );
 end;
 $$;
-comment on function public.export_my_data() is
-  'Everything the database holds about the caller as one JSON document (#21, format trappist-export-1): '
-  'account (email, role, is_host, hidden, in_suggestions, consent, invite used), profile (her birth_date, job, the second place (city2/lat2/lng2) and the "Mehr über dich" fields included, among them Lese-Format, Haustiere and SuB-Höhe, dream_city (the city she would like to live in for a while), top_screen_covers: the poster path of each top_screens title or null), books (top, hate, sub; with the path of each cover in covers), recommended_book (the one book she recommends to everyone: title, author, cover path, ISBN, Klappentext, her sentence), autobuy_authors (Auto-Buy-Autor:innen: name, Open Library key, best-known work), screens (Serien & Filme: title, TMDB kind and id, year, the path of the poster in covers), '
-  'weekends (how each one reads — her own export keeps its number and its title too), connections (with the other member''s name; a request of hers that was declined reads '
-  'requested), conversations with all their messages (a number another member shared is left out; a picture as its '
-  'kind, its path in chat-media (a GIF from KLIPY: its address there, "url") and its size; a voice message its path, length in ms and waveform, never the audio; a reply the id of the message it answers, "reply_to", null otherwise; a book card its payload, "book" (status, title, author, cover path, ISBN, page, stars, verdict, passage), null otherwise), her reactions (the emoji and the message they are on: '
-  'its conversation and time), her Feed posts (text, visibility, when posted and edited; a photo post its photos: kind, path in feed-media and size, never the bytes), her reactions on posts (the emoji, the post''s time and author) and her comments (text, the address of a GIF at KLIPY, whether a reply, when written and edited, the post''s time and author; one she deleted reads as deleted, without its text), her votes in polls (the post''s time and author, the question, the option she chose and when; a poll of hers its question, options and how many chose each, never who),, her book posts (the book, status, page, stars, verdict, start day, passage; how many joined, never who), the buddy reads she joined (the book, the post''s time and author, when), her '
-  'phone, her external links: Instagram, Goodreads, READO, TikTok, Fable, Bookie (handles), her blocks, notification settings (the Feed''s included), the devices she gets push notifications on (added, last '
-  'confirmed, browser; never the address or keys). Never another member''s private data (no date of birth, '
-  'no number), never reports. Raises not_signed_in.';
+
+do $comment$
+begin
+  execute format('comment on function public.export_my_data() is %L',
+    obj_description('public.export_my_data()'::regprocedure, 'pg_proc')
+    || ' A message that is a book card (G7) lists its payload as "book" (status, title, author, cover path, ISBN, page, stars, verdict, passage), null on any other message.');
+end;
+$comment$;

@@ -9,7 +9,7 @@
 -- message; the export lists the payload; a 1:1 push says which kind it was (and a group's is still no push: G5).
 
 begin;
-select plan(89);
+select plan(95);
 
 create schema if not exists tests;
 
@@ -288,6 +288,38 @@ reset role;
 select is((select count(*)::int from public.push_events where media = 'book_finished'), 1, 'a group''s card is no push yet (G5)');
 select throws_ok($$ insert into public.push_events (recipient, kind, media) values (gen_random_uuid(), 'message', 'book_other') $$,
   '23514', null, 'the push event knows no other book kind');
+
+-- ------------------------------------------------------------------- the list
+
+select tests.act_as(:'berit');
+select is((select e -> 'last_book' ->> 'title' from jsonb_array_elements(public.inbox() -> 'conversations') e
+            where e ->> 'conversation_id' = :'c_ib'), null, 'the list row of a conversation whose last message is a text has no card');
+reset role;
+select tests.act_as(:'ida');
+select public.send_book(:'c_ib', '{"status":"finished","title":"Emma","rating":4}', '', gen_random_uuid());
+reset role;
+select tests.act_as(:'berit');
+select is((select e ->> 'last_kind' || ':' || (e -> 'last_book' ->> 'title') || ':' || (e -> 'last_book' ->> 'rating')
+             from jsonb_array_elements(public.inbox() -> 'conversations') e where e ->> 'conversation_id' = :'c_ib'),
+  'book:Emma:4', 'a 1:1 row carries the card of its last message');
+select is((select e -> 'last_book' ->> 'title' from jsonb_array_elements(public.inbox() -> 'conversations') e
+            where e ->> 'conversation_id' = :'g'), 'Verity', 'a group row too, from the message the preview is read from');
+reset role;
+-- a block between her and the sender: the group's last readable message is not the sender's card
+select tests.act_as(:'ida');
+select public.send_book(:'g', '{"status":"quote","title":"Geheim","quote":"Nur Ida."}', '', gen_random_uuid());
+reset role;
+insert into public.blocks (blocker_id, blocked_id) values (:'berit', :'ida');
+select tests.act_as(:'berit');
+select isnt((select e -> 'last_book' ->> 'title' from jsonb_array_elements(public.inbox() -> 'conversations') e
+              where e ->> 'conversation_id' = :'g'), 'Geheim', 'a card of a member she blocked never reaches her list');
+reset role;
+delete from public.blocks where blocker_id = :'berit';
+select tests.act_as(:'berit');
+select is((select e -> 'last_book' ->> 'title' from jsonb_array_elements(public.inbox() -> 'conversations') e
+            where e ->> 'conversation_id' = :'g'), 'Geheim', 'and does again once the block is gone');
+select is((select count(*)::int from jsonb_array_elements(public.inbox() -> 'conversations') e where e ->> 'kind' = 'group'), 1, 'one group row');
+reset role;
 
 -- -------------------------------------------------------------------- export
 

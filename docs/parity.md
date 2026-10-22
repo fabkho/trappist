@@ -1030,7 +1030,7 @@ IDs: `chat.phoneSheet` (the panel; `data-step` on its content), `chat.phoneSheet
 Flow: `web/e2e/chat.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Lesestand teilen  (web: `components/chat/ChatBookSheet.vue`, `ChatBookCard.vue`, `components/book/*`, `stores/chat.ts` → `sendBook`, `data/bookMoment.ts`, `data/chat.ts` → `sendBook`, `keepCover`, `copy/chat.ts` → `bookSheet`; server: `message_book_valid`, `send_book`, `supabase/migrations/20270503120000_message_book.sql`)
+### Lesestand teilen  (web: `components/chat/ChatBookSheet.vue`, `ChatBookCard.vue`, `components/book/*`, `stores/chat.ts` → `sendBook`, `data/bookMoment.ts`, `data/chat.ts` → `sendBook`, `keepCover`, `copy/chat.ts` → `bookSheet`; server: `message_book_valid`, `send_book`, `supabase/migrations/20270504120000_message_book.sql`)
 Purpose: in any chat she may write into (1:1 now, groups with G3+, D10) she shares one book at a moment as a card: „Lese gerade“, „Gerade beendet“ or a
 passage („Stelle“). „Lese ich als Nächstes“ and „Wer liest mit?“ stay in the Feed. Docs/plans/groups.md, „The book card“; mock g7 in `docs/design-sketches/groups.html`.
 States (the sheet): a fresh draft each time it opens (reading, no book yet) · book picked · sending (the action disabled while the cover is kept) · refused.
