@@ -1083,8 +1083,10 @@ database knows no such 1:1, or knows the kind from Friends' row or its cache):
   scrolled away (opens the info), the info button „Gruppeninfo“ (`group.infoButton`) in place of the 1:1's ⋯.
 - Names and faces: runs are one member's each (`layers/chat` `sameRun`): the name over the first bubble of somebody else's run
   (`chat.sender`, ink-muted, medium, never coloured; first name), her face (`xs`, `UiBubble` slot `face`) beside the last bubble of a
-  run, `author` per message for VoiceOver („Mira: …“). A member who has gone signs „Gelöschtes Mitglied“, one the group no longer
-  lists „Ehemaliges Mitglied“ (until the database names senders who left, an open point).
+  run, `author` per message for VoiceOver („Mira: …“). A member who left or was removed keeps her name on her old lines
+  (D8: `group_info` answers `former_members`: those who left, whom she may see and who wrote or are named in a line of her
+  window; the client takes the first name and the face); one she has a block with (either way), a hidden admin, a banned member
+  and a deleted account are not told, and read „Ehemaliges Mitglied“ (a block, hidden, banned) or „Gelöschtes Mitglied“ (deleted).
 - No „Gelesen“ (D9). Her cursor goes to the server (`mark_read`) once per new line while the chat is open and visible.
 - System lines (`ChatSystemLine`, centred and quiet, `chat.system`) are worded from the ids: „Mira hat die Gruppe erstellt.“ · „Du hast
   die Gruppe erstellt.“ · „Mira hat Lena hinzugefügt.“ / „… hat dich hinzugefügt.“ / „Du hast Lena hinzugefügt.“ · „Lena ist
@@ -1092,6 +1094,7 @@ database knows no such 1:1, or knows the kind from Friends' row or its cache):
   Gruppenbild geändert.“ · „Lena ist jetzt Admin.“ / „nicht mehr Admin.“ · „Der Aufruf im Feed wurde gelöscht. Die Gruppe bleibt.“ ·
   „… hat den Gruppenchat für neue Mitlesende geschlossen.“ / „… wieder geöffnet.“ · a call's group: „… eröffnet: Effi Briest.“ A
   key this app does not know draws nothing.
+- A book card (G7: „Lesestand teilen“, the card in the bubble, `last_book` in the list row) works in a group as in a 1:1.
 - Composer: text, Foto (prepared to 1280 px on the long edge, a 1:1's stay at 1600), GIF, voice; no „Nummer teilen“ (D14). Replies,
   reactions (several members may choose the same emoji: the pill counts them), the quote's name is the quoted member's.
 - The send queue is the 1:1's (`layers/chat` `queue.ts`): optimistic, in order, retried, once per `client_id`.
@@ -1112,9 +1115,9 @@ IDs: `inbox.conversation` (`data-kind="group"`, `data-muted`), `inbox.conversati
 Flow: none of its own (the journey „create a group, send in it, it arrives live“ is G4's one e2e); the 1:1 flows run unchanged
 (`web/e2e/chat.spec.ts`, `inbox.spec.ts`, `chat-media.spec.ts`, `chat-voice.spec.ts`, `safety.spec.ts`). Rules: `web/tests/groups-data.test.ts`
 (mappers, previews, system lines, order, events, error keys), `chat-groups.test.ts` (the calls against the stack, the layer's adapter),
-`chat-store-groups.test.ts`, `inbox-store-groups.test.ts` (the stores, live), `group-row.dom.test.ts`, `group-chat.dom.test.ts`
-(components), the layer: `chat-layer.test.ts` (the guard), `chat-layer-thread.test.ts`, `chat-layer-queue*.test.ts`; screenshots:
-`web/scripts/groups-shots.spec.ts` (`docs/screenshots/groups-g3/`)
+`chat-store-groups.test.ts`, `inbox-store-groups.test.ts` (the stores, live), pgTAP `supabase/tests/chat_groups_authors_test.sql` (former members, the stand-in when members are deleted together), `tests/components/group-row.test.ts`, `group-chat.test.ts`
+(components), the layer: `chat-layer.test.ts` (the guard), `chat-layer-thread.test.ts`, `chat-layer-queue*.test.ts`; screenshots (made locally, not committed):
+`web/scripts/groups-shots.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Feed  (web: `app/pages/feed/index.vue`, `[id].vue`, `components/feed/*`, `components/ReactionBar.vue`, `stores/feed.ts`, `copy/feed.ts`, `data/feed.ts`, `data/photo.ts`; waves F1 to F3, docs/plans/feed.md)
