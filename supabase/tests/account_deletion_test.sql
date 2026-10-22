@@ -7,10 +7,12 @@
 -- wrote stays with the member she wrote it to, anonymised (no sender, a shared
 -- number cleared) in a conversation that is read-only from then on. A
 -- conversation hidden by a block, or one whose other member is already gone,
--- goes with her. The last admin cannot leave. Counts are of named rows only.
+-- goes with her. A group she is in loses her membership, keeps what she wrote
+-- anonymised, gets a new admin when she was its last (the longest member), and is
+-- deleted when she was its last member (G2). The last admin cannot leave. Counts are of named rows only.
 
 begin;
-select plan(49);
+select plan(72);
 
 create schema if not exists tests;
 
@@ -225,6 +227,99 @@ select is((select count(*)::int from public.conversations where id = :'ab_conv')
 select is((select count(*)::int from public.messages where conversation_id = :'ab_conv'), 0, 'no message');
 select is(jsonb_array_length(public.inbox() -> 'conversations'), 0, 'an empty inbox');
 select throws_ok($$ select public.export_my_data() $$, '42501', 'not_signed_in', 'and no export');
+
+-- ------------------------------------------------------------------ groups
+
+select tests.as_server();
+select tests.connect(:'dora_id', :'bea_id') \gset
+select tests.connect(:'dora_id', :'cleo_id') \gset
+select tests.connect(:'dora_id', :'eva_id') \gset
+select tests.act_as(:'dora_id');
+select public.create_group('Abschiedsrunde', array[:'bea_id', :'cleo_id', :'eva_id']::uuid[], gen_random_uuid()) as grp \gset
+select tests.as_server();
+-- Cleo is the longest member after Dora.
+update public.chat_group_members set joined_at = now() - interval '3 days' where conversation_id = :'grp' and member_id = :'cleo_id';
+select tests.act_as(:'bea_id');
+select (public.send_message(:'grp', 'Ich bin bald weg', gen_random_uuid())).id as bea_gtext \gset
+insert into public.message_reactions (message_id, account_id, emoji) values (:'bea_gtext', :'bea_id', '📚');
+select tests.act_as(:'dora_id');
+select (public.send_message(:'grp', 'Doras Wort', gen_random_uuid())).id as dora_gtext \gset
+select tests.as_server();
+select count(*)::int as events_before from realtime.messages where event = 'group.changed' and payload ->> 'conversation_id' = :'grp' \gset
+
+select tests.act_as(:'dora_id');
+select lives_ok($$ select public.delete_my_account() $$, 'Dora, the admin of a group, deletes her account');
+select tests.as_server();
+select is((select count(*)::int from public.chat_group_members where conversation_id = :'grp' and member_id = :'dora_id'), 0, 'her membership goes with her');
+select is((select string_agg(p.name || '=' || m.role, ' ' order by m.role, p.name) from public.chat_group_members m
+             join public.profiles p on p.id = m.member_id where m.conversation_id = :'grp'),
+  'Cleo=admin Bea=member Eva=member', 'the longest member became admin: a group always has one');
+select is((select string_agg(m.body || ':' || coalesce(p.name, '-'), ' ' order by m.created_at, m.id) from public.messages m
+             left join public.profiles p on p.id = m.subject_id where m.conversation_id = :'grp' and m.kind = 'system' and m.body = 'group_admin'),
+  'group_admin:Cleo', 'with a line that says so');
+select is((select sender_id from public.messages where id = :'dora_gtext'), null::uuid, 'her words stay, with no sender („Gelöschtes Mitglied“)');
+select is((select created_by from public.chat_groups where conversation_id = :'grp'), null::uuid, 'and the group has no maker any more');
+select is((select count(*)::int from realtime.messages where event = 'group.changed' and payload ->> 'conversation_id' = :'grp') - :events_before, 3,
+  'the three who are left are told, her topic is not');
+
+select tests.act_as(:'bea_id');
+select lives_ok($$ select public.delete_my_account() $$, 'Bea, a member, deletes hers');
+select tests.as_server();
+select is((select count(*)::int from public.message_reactions where message_id = :'bea_gtext'), 0, 'her reaction goes with her');
+select is((select sender_id from public.messages where id = :'bea_gtext'), null::uuid, 'her message stays, anonymised');
+select is((select string_agg(p.name || '=' || m.role, ' ' order by m.role, p.name) from public.chat_group_members m
+             join public.profiles p on p.id = m.member_id where m.conversation_id = :'grp'), 'Cleo=admin Eva=member', 'the admin is the same');
+select tests.act_as(:'eva_id');
+select is((select count(*)::int from public.conversation_messages(:'grp', null, 50) where body = 'Ich bin bald weg' and sender_id is null), 1,
+  'and Eva reads it');
+select tests.act_as(:'cleo_id');
+select lives_ok($$ select public.delete_my_account() $$, 'Cleo, the admin, deletes hers');
+select tests.as_server();
+select is((select string_agg(p.name || '=' || m.role, ' ' order by m.role, p.name) from public.chat_group_members m
+             join public.profiles p on p.id = m.member_id where m.conversation_id = :'grp'), 'Eva=admin', 'Eva is admin now');
+select tests.act_as(:'eva_id');
+select lives_ok($$ select public.delete_my_account() $$, 'Eva, the last member, deletes hers');
+select tests.as_server();
+select is((select count(*)::int from public.conversations where id = :'grp'), 0, 'a group left with nobody is deleted');
+select is((select count(*)::int from public.messages where conversation_id = :'grp'), 0, 'with its messages');
+select is((select count(*)::int from public.chat_groups where conversation_id = :'grp'), 0, 'and its group row');
+
+-- The others are banned or have not finished: the longest member gets the role anyway, and it waits for her.
+select tests.member('Fia') as fia_id \gset
+select tests.member('Gus') as gus_id \gset
+select tests.member('Hal') as hal_id \gset
+select tests.connect(:'fia_id', :'gus_id') \gset
+select tests.connect(:'fia_id', :'hal_id') \gset
+select tests.act_as(:'fia_id');
+select public.create_group('Wartende', array[:'gus_id', :'hal_id']::uuid[], gen_random_uuid()) as grp2 \gset
+select tests.as_server();
+update public.chat_group_members set joined_at = now() - interval '2 days' where conversation_id = :'grp2' and member_id = :'hal_id';
+update public.accounts set banned_at = now() where id in (:'gus_id', :'hal_id');
+select tests.act_as(:'fia_id');
+select lives_ok($$ select public.delete_my_account() $$, 'Fia, the admin, deletes hers while the two others are banned');
+select tests.as_server();
+select is((select string_agg(p.name || '=' || m.role, ' ' order by m.role, p.name) from public.chat_group_members m
+             join public.profiles p on p.id = m.member_id where m.conversation_id = :'grp2'), 'Hal=admin Gus=member',
+  'the group stays, the longest member holds the role (dormant until her unban)');
+update public.accounts set banned_at = null where id = :'hal_id';
+select tests.act_as(:'hal_id');
+select is(public.rename_group(:'grp2', 'Wieder da'), 'Wieder da', 'unbanned, she acts as its admin');
+select tests.as_server();
+
+-- A group that has no admin (made so by hand) is healed by the deletion of any member, an admin or not.
+select tests.member('Ivo') as ivo_id \gset
+select tests.member('Jan') as jan_id \gset
+select tests.member('Kai') as kai_id \gset
+select tests.connect(:'ivo_id', :'jan_id') \gset
+select tests.connect(:'ivo_id', :'kai_id') \gset
+select tests.act_as(:'ivo_id');
+select public.create_group('Ohne Admin', array[:'jan_id', :'kai_id']::uuid[], gen_random_uuid()) as grp3 \gset
+select tests.as_server();
+update public.chat_group_members set role = 'member' where conversation_id = :'grp3';
+select tests.act_as(:'kai_id');
+select lives_ok($$ select public.delete_my_account() $$, 'a member who is no admin deletes her account from a group without one');
+select tests.as_server();
+select is((select count(*)::int from public.chat_group_members where conversation_id = :'grp3' and role = 'admin'), 1, 'it has an admin again');
 
 -- -------------------------------------------------------- the last admin
 

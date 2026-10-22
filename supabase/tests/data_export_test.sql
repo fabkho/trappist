@@ -5,12 +5,12 @@
 -- (account facts, profile with her second place, books, weekends with how
 -- each one reads, connections with the other member's name, her conversations
 -- with their messages, her phone, her blocks, her notification settings, her
--- polls) and nothing of anybody else's private
+-- polls, her groups with what she wrote and reacted to there) and nothing of anybody else's private
 -- data: no other member's number (not even one shared with her), no address,
 -- no reports. A decline stays hidden from the member who asked.
 
 begin;
-select plan(36);
+select plan(50);
 
 create schema if not exists tests;
 
@@ -107,6 +107,22 @@ select tests.act_as(:'bea_id');
 select public.vote(:'ana_poll', array[:'ana_poll_option']::uuid[]);
 select tests.act_as(:'ana_id');
 
+-- Two groups of Ana's with Bea and Fia: in one she writes and reacts, in the other she writes and leaves.
+reset role;
+select tests.member('Fia') as fia_id \gset
+select set_config('request.jwt.claims', '', true);
+insert into public.connections (requester_id, addressee_id, status, responded_at) values (:'ana_id', :'fia_id', 'accepted', now());
+select tests.act_as(:'ana_id');
+select public.create_group('Leserunde', array[:'bea_id', :'fia_id']::uuid[], gen_random_uuid()) as grp1 \gset
+select (public.send_message(:'grp1', 'Mein Wort', gen_random_uuid())).id as ana_gtext \gset
+select tests.act_as(:'bea_id');
+select (public.send_message(:'grp1', 'Beas Wort', gen_random_uuid())).id as bea_gtext \gset
+select tests.act_as(:'ana_id');
+insert into public.message_reactions (message_id, account_id, emoji) values (:'bea_gtext', :'ana_id', '❤️');
+select public.create_group('Kurzbesuch', array[:'bea_id', :'fia_id']::uuid[], gen_random_uuid()) as grp2 \gset
+select public.send_message(:'grp2', 'Ich gehe wieder', gen_random_uuid());
+select public.leave_group(:'grp2');
+
 -- --------------------------------------------------------------- her export
 
 select ok(not has_function_privilege('anon', 'public.export_my_data()', 'execute'), 'a visitor exports nothing');
@@ -134,7 +150,7 @@ select is(((:'ana_export'::jsonb) #>> '{weekends,0,volume}')::integer,
 select is((:'ana_export'::jsonb) #>> '{weekends,0,name}', 'Volume 9301', 'and as it reads (public.weekend_name)');
 select is(
   (select jsonb_object_agg(e ->> 'member_name', e ->> 'state') from jsonb_array_elements((:'ana_export'::jsonb) -> 'connections') e),
-  jsonb_build_object('Bea', 'connected', 'Cleo', 'declined', 'Dora', 'requested'),
+  jsonb_build_object('Bea', 'connected', 'Cleo', 'declined', 'Dora', 'requested', 'Fia', 'connected'),
   'connections by the other member''s name: the one she declined says so, the one that declined her stays requested');
 select is(
   (select array_agg(row(m ->> 'from_me', m ->> 'kind', m ->> 'body')::text order by m ->> 'created_at')
@@ -161,6 +177,28 @@ select is((:'ana_export'::jsonb) #>> '{feed_posts,0,poll,options,1,votes}', '1',
 select is((:'ana_export'::jsonb) -> 'feed_poll_votes', '[]'::jsonb,
   'and the key for her own votes, empty because she did not vote');
 
+-- Her groups: her membership, what she wrote there, her reactions; never what the others wrote.
+select is(jsonb_array_length((:'ana_export'::jsonb) -> 'groups'), 2, 'two groups, the one she left too');
+select is((:'ana_export'::jsonb) #>> '{groups,0,title}', 'Leserunde', 'the first by her joining');
+select is(
+  (select row(g ->> 'role', g ->> 'created_by_me', g ->> 'history', g ->> 'left_at', g ->> 'left_reason')::text
+     from jsonb_array_elements((:'ana_export'::jsonb) -> 'groups') g where g ->> 'title' = 'Leserunde'),
+  row('admin', 'true', 'since_join', null, null)::text, 'her role, that she made it, how much history, and that she is in');
+select is(
+  (select array_agg(m ->> 'body') from jsonb_array_elements((:'ana_export'::jsonb) #> '{groups,0,messages}') m),
+  array['Mein Wort'], 'what she wrote there, not the system lines and not what Bea wrote');
+select ok(position('Beas Wort' in :'ana_export') = 0, 'Bea''s words are in no entry');
+select is((:'ana_export'::jsonb) #>> '{groups,0,reactions,0,emoji}', '❤️', 'her reaction there');
+select is((:'ana_export'::jsonb) #>> '{groups,0,reactions,0,message_from_me}', 'false', 'on a message of somebody else');
+select is(
+  (select row(g ->> 'left_reason', g ->> 'left_at' is not null)::text
+     from jsonb_array_elements((:'ana_export'::jsonb) -> 'groups') g where g ->> 'title' = 'Kurzbesuch'),
+  row('left', true)::text, 'a group she left says when and that she left');
+select is(
+  (select array_agg(m ->> 'body') from jsonb_array_elements((:'ana_export'::jsonb) #> '{groups,1,messages}') m),
+  array['Ich gehe wieder'], 'and her words in it stay in her export');
+select is((:'ana_export'::jsonb) -> 'reactions', '[]'::jsonb, 'the reactions of the 1:1 conversations are not mixed with the groups''');
+
 select ok(position('+491702222222' in :'ana_export') = 0, 'Bea''s number appears nowhere');
 select ok(position(:'bea_email' in :'ana_export') = 0, 'nor Bea''s address');
 select ok(position('Bericht' in :'ana_export') = 0, 'nor any report, hers or about her');
@@ -174,11 +212,17 @@ select is((select v ->> 'option' from jsonb_array_elements(public.export_my_data
   'Middlemarch', 'and the vote she cast, with the option she chose (never with whose it was)');
 select ok(position('+4915111111111' in public.export_my_data()::text) = 0,
   'Ana''s number is not in Bea''s export either');
+select is((select g ->> 'role' from jsonb_array_elements(public.export_my_data() -> 'groups') g where g ->> 'title' = 'Leserunde'), 'member',
+  'Bea''s export has her membership');
+select is((select array_agg(m ->> 'body') from jsonb_array_elements(public.export_my_data() #> '{groups,0,messages}') m), array['Beas Wort'],
+  'and her own words, not Ana''s');
+select ok(position('Mein Wort' in public.export_my_data()::text) = 0, 'Ana''s words are not in it');
 select tests.act_as(:'dora_id');
 select is((select e ->> 'state' from jsonb_array_elements(public.export_my_data() -> 'connections') e
             where e ->> 'member_name' = 'Ana'), 'declined', 'Dora''s export says she declined Ana');
 select tests.act_as(:'eva_id');
 select is(jsonb_array_length(public.export_my_data() -> 'blocks'), 0, 'Eva''s export shows no block against her');
+select is(public.export_my_data() -> 'groups', '[]'::jsonb, 'and no group: she is in none');
 
 reset role;
 select set_config('request.jwt.claims', '', true);
