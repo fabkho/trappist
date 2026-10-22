@@ -14,8 +14,16 @@ export default defineAppConfig({
       etAl: 'u. a.',
       more: 'mehr',
       less: 'weniger',
+      checkList: {
+        filter: 'Filtern',
+        count: '{count} ausgewählt',
+        countMax: '{count} von {max} ausgewählt',
+        atLeast: 'Wähle mindestens {min}.',
+        none: 'Keine Treffer.',
+      },
       chat: {
         locale: 'de',
+        more: 'und {count} weitere',
         today: chat.today,
         yesterday: chat.yesterday,
         loading: chat.loading,
