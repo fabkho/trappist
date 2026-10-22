@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { messageBookPayload, newBookDraft } from '@/data/bookMoment'
 import { createChat, newClientId } from '@/data/chat'
 import { createInbox } from '@/data/inbox'
 import { useChatStore } from '@/stores/chat'
 import { useInboxStore } from '@/stores/inbox'
 import { useRealtimeStore } from '@/stores/realtime'
 import { useSessionStore } from '@/stores/session'
-import { connectMembers, dropMadeGroups, makeGroup } from './support/conversation'
+import { connectMembers, makeGroup } from './support/conversation'
 import { completeMember, signUpMember, type Member } from './support/member'
 import { closeApp, launchApp, newDevice } from './support/nuxt'
 import { sleep } from './support/stack'
@@ -44,7 +45,6 @@ function launchAs(who: Member) {
 }
 
 describe('a group in the chat store', () => {
-  afterAll(dropMadeGroups)
   afterEach(async () => {
     await useRealtimeStore().stop()
     closeApp()
@@ -176,6 +176,26 @@ describe('a group in the chat store', () => {
     expect(await chat.leaveGroup(group)).toBeNull()
     expect(chat.groupOf(group)).toBeNull()
     await until(() => !inbox.conversations.some((c) => c.conversationId === group), 'the list without the group')
+  })
+
+  it('names a member who left on her old lines, and draws a book card from a group member', async () => {
+    const [ida, berit, clara] = [await member('Ida Alt'), await member('Berit Alt'), await member('Clara Alt')]
+    await connectMembers(ida, berit)
+    await connectMembers(ida, clara)
+    const group = await makeGroup(ida, [berit, clara], 'Alte Runde')
+    await createChat(berit.client).send(group, 'Ich war hier', newClientId())
+    const draft = { ...newBookDraft(), book: { title: 'Middlemarch', author: 'George Eliot', source: null, isbn: null, blurb: null }, page: '120', pageCount: '380' }
+    expect((await createChat(clara.client).sendBook(group, messageBookPayload(draft, null), 'Das zieht sich.', newClientId())).error).toBeNull()
+    expect((await berit.client.rpc('leave_group', { p_conversation: group })).error).toBeNull()
+
+    const { chat } = launchAs(ida)
+    await chat.open(group)
+    // She is not a member any more, her name is still known: the thread names her line.
+    expect(chat.group!.members.some((m) => m.id === berit.id)).toBe(false)
+    expect(chat.authorById.get(berit.id)?.name).toBe('Berit Alt')
+    expect(chat.items.find((i) => i.body === 'Ich war hier')?.senderId).toBe(berit.id)
+    const card = chat.items.find((i) => i.kind === 'book')
+    expect(card).toMatchObject({ body: 'Das zieht sich.', book: { title: 'Middlemarch', progressPage: 120 } })
   })
 
   it('warms a group like a chat: head and thread cached before she opens it', async () => {

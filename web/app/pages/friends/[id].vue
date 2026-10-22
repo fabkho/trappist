@@ -354,12 +354,12 @@ const infoOpen = ref(false)
 function senderOf(item: ChatItem): string | null {
   if (!store.group || item.mine || item.kind === 'system') return null
   if (item.senderId === null) return DELETED_MEMBER_NAME
-  const member = store.memberById.get(item.senderId)
+  const member = store.authorById.get(item.senderId)
   return member ? firstName(member.name) : groupsCopy.thread.unknownSender
 }
 
-/** The member a bubble's face draws (a member who has gone or whom the group no longer lists has no face of her own). */
-const memberOf = (item: ChatItem) => (item.senderId ? (store.memberById.get(item.senderId) ?? null) : null)
+/** The member a bubble's face draws: one who left keeps hers (D8); a deleted account or somebody the database does not tell has none. */
+const memberOf = (item: ChatItem) => (item.senderId ? (store.authorById.get(item.senderId) ?? null) : null)
 
 /** She left the group from its info: up to Friends, where the row is gone. */
 function leftGroup() {
@@ -471,7 +471,7 @@ function leftGroup() {
           :body="item.body"
           :actor-id="item.actorId"
           :subject-id="item.subjectId"
-          :members="store.group.members"
+          :members="[...store.authorById.values()]"
           :me="store.me"
           :book="store.group.book?.title ?? null"
         />

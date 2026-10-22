@@ -4,7 +4,7 @@ import ChatGroupHead from '~/components/chat/ChatGroupHead.vue'
 import ChatSystemLine from '~/components/chat/ChatSystemLine.vue'
 import InboxGroupFace from '~/components/inbox/InboxGroupFace.vue'
 import type { GroupInfo } from '~/data/groups'
-import { stubs } from './support/dom'
+import { stubs } from './stubs'
 
 /**
  * The group chat's own pieces (docs/plans/groups.md, g2): the head (face, title, the mono line) and a system line, worded
@@ -89,6 +89,12 @@ describe('a system line', () => {
 
   it('says „Ehemaliges Mitglied“ for one the group no longer lists (she left or was removed)', () => {
     expect(line({ body: 'group_added', actorId: 'former', subjectId: 'lena' }).text()).toBe('Ehemaliges Mitglied hat Lena hinzugefügt.')
+  })
+
+  it('names a member who left (D8) with her name, from the members the page hands it', () => {
+    const withFormer = [...members, { id: 'former', name: 'Greta Winter' }]
+    expect(line({ body: 'group_left', actorId: 'former', members: withFormer }).text()).toBe('Greta hat die Gruppe verlassen.')
+    expect(line({ body: 'group_removed', actorId: 'mira', subjectId: 'former', members: withFormer }).text()).toBe('Mira hat Greta entfernt.')
   })
 
   it('opens a call\'s group with its book', () => {

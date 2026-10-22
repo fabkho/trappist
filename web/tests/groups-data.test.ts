@@ -51,6 +51,24 @@ describe('group_info as the app\'s GroupInfo', () => {
     expect(info.book).toEqual({ title: 'Effi Briest', author: 'Theodor Fontane', cover: 'https://c.test/books/0123456789abcdef0123456789abcdef.jpg', isbn: null })
   })
 
+  it('maps the former members (D8): name, face and why she went', () => {
+    const info = toGroupInfo(
+      {
+        ...infoRow,
+        former_members: [
+          { id: LENA, name: 'Lena Brandt', avatar_path: 'lena/a.jpg', updated_at: '2027-05-03T10:00:00+00:00', left_reason: 'removed' },
+          { id: MIRA, name: 'Mira Schmidt', avatar_path: null, updated_at: '2027-05-03T10:00:00+00:00', left_reason: 'left' },
+        ],
+      },
+      urls,
+    )
+    expect(info.formerMembers).toEqual([
+      { id: LENA, name: 'Lena Brandt', avatarUrl: 'https://a.test/lena/a.jpg', leftReason: 'removed' },
+      { id: MIRA, name: 'Mira Schmidt', avatarUrl: null, leftReason: 'left' },
+    ])
+    expect(toGroupInfo(infoRow, urls).formerMembers).toEqual([])
+  })
+
   it('has no book for a group made by hand, and no picture before the picture package', () => {
     const info = toGroupInfo({ ...infoRow, book: null }, urls)
     expect(info.book).toBeNull()
@@ -125,6 +143,14 @@ describe('the preview of a group\'s last line', () => {
     expect(groupPreview(last({ kind: 'media', mediaKind: 'gif', body: null }), ME)).toBe('Mira: GIF')
     expect(groupPreview(last({ kind: 'media', mediaKind: 'voice', body: null }), ME)).toBe('Mira: Sprachnachricht')
     expect(messagePreview('media', null, 'voice')).toBe('Sprachnachricht')
+  })
+
+  it('reads a book card as the 1:1 list does („Lesestand“ …), after the sender\'s name', () => {
+    const book = { status: 'reading', title: 'Middlemarch', author: 'George Eliot', cover: null, isbn: null, progressPage: 120, pageCount: 380 }
+    const row = toGroupRow({ ...groupRow, last_kind: 'book', last_body: null, last_book: book as never }, urls)
+    expect(row.last?.book?.title).toBe('Middlemarch')
+    expect(groupPreview(row.last!, ME)).toBe('Mira: Lesestand: Middlemarch')
+    expect(groupPreview({ ...row.last!, mine: true }, ME)).toBe('Lesestand: Middlemarch')
   })
 
   it('signs a member who has gone „Gelöschtes Mitglied“', () => {

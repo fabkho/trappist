@@ -12,6 +12,7 @@ import type {
 import { failed, loaded, type Loaded } from './result'
 import { avatarPublicUrl, coverPublicUrl, isRetryable } from './profile'
 import { createChat, translateChatError, type Message, type MessageKind, type MediaKind } from './chat'
+import { toMessageBook, type MessageBook, type MessageBookRow } from './bookMoment'
 
 /**
  * Group chats on the client (docs/plans/groups.md): the group's own data (`group_info`, leaving, roles), the inbox row's
@@ -31,6 +32,13 @@ export type GroupMember = {
   role: 'admin' | 'member'
   joinedAt: string
 }
+
+/**
+ * Somebody who left or was removed (D8): her old lines keep her name. Only those the database tells (`former_members`):
+ * not a member who deleted her account (the client says „Gelöschtes Mitglied“), not one she has a block with, nor a hidden or
+ * banned one.
+ */
+export type GroupFormerMember = { id: string; name: string; avatarUrl: string | null; leftReason: 'left' | 'removed' }
 
 /** A call's group keeps its book as a snapshot (`chat_groups.book`): the cover is a path in the bucket `covers`. */
 export type GroupBook = { title: string; author: string | null; cover: string | null; isbn: string | null }
@@ -61,6 +69,8 @@ export type GroupInfo = {
   canManage: boolean
   memberCount: number
   members: GroupMember[]
+  /** Who left or was removed and wrote (or is named) in her window: names and faces for old lines. */
+  formerMembers: GroupFormerMember[]
   /** She is not in it any more (left, or removed): read what the store had, write nothing. Set by the store, never by the database. */
   left?: boolean
 }
@@ -74,6 +84,8 @@ export type GroupLastMessage = {
   /** The line without „Mira: “: the text, „Foto“, or the system line's key (worded with the names by `copy/groups.ts`). */
   body: string | null
   mediaKind: MediaKind | null
+  /** The card of a last line of kind `book` (G7): the preview reads „Lesestand: Middlemarch, S. 120“. */
+  book: MessageBook | null
   at: string
   mine: boolean
   senderId: string | null
@@ -119,6 +131,7 @@ export type GroupInfoRow = {
   can_manage: boolean
   member_count: number
   members: Array<{ id: string; name: string; avatar_path: string | null; updated_at: string; role: 'admin' | 'member'; joined_at: string }>
+  former_members?: Array<{ id: string; name: string; avatar_path: string | null; updated_at: string; left_reason: 'left' | 'removed' }>
 }
 
 /** `group_info`'s answer as the app's `GroupInfo`; `avatar` turns a path into a URL (`avatarPublicUrl`). */
@@ -154,6 +167,12 @@ export function toGroupInfo(
       role: m.role,
       joinedAt: m.joined_at,
     })),
+    formerMembers: (row.former_members ?? []).map((m) => ({
+      id: m.id,
+      name: m.name,
+      avatarUrl: m.avatar_path ? urls.avatar(m.avatar_path) : null,
+      leftReason: m.left_reason,
+    })),
   }
 }
 
@@ -168,6 +187,7 @@ export type GroupInboxRow = {
   last_message_at: string
   last_kind: MessageKind | null
   last_media_kind?: MediaKind | null
+  last_book?: MessageBookRow | null
   last_body: string | null
   last_at: string | null
   last_mine: boolean
@@ -200,6 +220,7 @@ export function toGroupRow(
             kind: row.last_kind,
             body: row.last_body,
             mediaKind: row.last_media_kind ?? null,
+            book: toMessageBook(row.last_book),
             at: row.last_at,
             mine: row.last_mine,
             senderId: row.last_sender_id,

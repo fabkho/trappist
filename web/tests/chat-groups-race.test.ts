@@ -17,7 +17,6 @@ describe('a group under two requests at once', () => {
   let berit: Member
   let nora: Member
   let group: string
-  const made: string[] = []
 
   beforeAll(async () => {
     ida = await signUpMember('Ida Gruppe')
@@ -48,7 +47,6 @@ describe('a group under two requests at once', () => {
     )
     const [conversation] = await sql<{ id: string }>(`insert into public.conversations (kind) values ('group') returning id`)
     group = conversation!.id
-    made.push(group)
     await sql(
       `insert into public.chat_groups (conversation_id, title, history, created_by, client_id)
        values ($1, 'Volle Runde', 'since_join', $2, gen_random_uuid())`,
@@ -59,11 +57,6 @@ describe('a group under two requests at once', () => {
        select $1::uuid, $2::uuid, 'admin' union all select $1::uuid, unnest($3::uuid[]), 'member'`,
       [group, ida.id, fillers],
     )
-  })
-
-  afterAll(async () => {
-    // The fixture users go with the run's sweep; a group has no owner to take it along.
-    if (made.length > 0) await sql(`delete from public.conversations where id = any($1::uuid[])`, [made])
   })
 
   it('lets one of two adds into the last place through, and refuses the other as full', async () => {
@@ -95,7 +88,6 @@ describe('a group under two requests at once', () => {
     expect(first.error).toBeNull()
     expect(second.error).toBeNull()
     expect(first.data).toBe(second.data)
-    made.push(first.data as string)
     const [{ n }] = await sql<{ n: string }>(`select count(*) as n from public.chat_groups where created_by = $1 and client_id = $2`, [ida.id, clientId])
     expect(Number(n)).toBe(1)
   })
@@ -104,7 +96,6 @@ describe('a group under two requests at once', () => {
 describe('the daily limit of added members, across two groups at once', () => {
   let admin: Member
   let [a, b, c, d]: Member[] = []
-  const made: string[] = []
 
   beforeAll(async () => {
     admin = await signUpMember('Vera Limit')
@@ -113,16 +104,11 @@ describe('the daily limit of added members, across two groups at once', () => {
     for (const m of [a!, b!, c!, d!]) await connectMembers(admin, m)
   })
 
-  afterAll(async () => {
-    if (made.length > 0) await sql(`delete from public.conversations where id = any($1::uuid[])`, [made])
-  })
-
   it('lets one of two adds into two different groups through when one place of the 60 is left', async () => {
     const g1 = await admin.client.rpc('create_group', { p_title: 'Eins', p_members: [a!.id, b!.id], p_client_id: crypto.randomUUID() })
     const g2 = await admin.client.rpc('create_group', { p_title: 'Zwei', p_members: [a!.id, b!.id], p_client_id: crypto.randomUUID() })
     expect(g1.error).toBeNull()
     expect(g2.error).toBeNull()
-    made.push(g1.data as string, g2.data as string)
     // 4 used by the two groups; 55 more makes 59. Each add alone passes the limit, the two together do not.
     await sql(`insert into public.chat_group_rate_log (actor_id, kind, n) values ($1, 'add', 55)`, [admin.id])
 
@@ -158,7 +144,6 @@ describe('a message of a member who is being removed', () => {
 
   afterAll(async () => {
     await db.end()
-    await sql(`delete from public.conversations where id = $1`, [group])
   })
 
   it('is refused when it passed the gate before the removal committed', async () => {

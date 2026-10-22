@@ -10,7 +10,7 @@ import { completeMember, signUpMember, type Member } from '../tests/support/memb
 import { adminClient, newClient, sleep, sql } from '../tests/support/stack'
 
 /**
- * The screenshots of the group chat (docs/plans/groups.md, G3), 390 × 844, both themes, and the proof that the 1:1 chat and
+ * The screenshots of the group chat (docs/plans/groups.md, G3; written to docs/screenshots/groups-g3, git-ignored: never committed), 390 × 844, both themes, and the proof that the 1:1 chat and
  * Friends' list did not move. A script, not a test; run from `web/` against a stack of your own:
  *
  *   SHOTS_PHASE=before   on `main`: makes the scene (four members, 1:1 chats, no group: main cannot read a group row),

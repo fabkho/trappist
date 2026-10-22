@@ -323,6 +323,13 @@ export const useChatStore = defineStore('chat', () => {
   const group = computed<GroupInfo | null>(() => (info.value?.kind === 'group' ? info.value : null))
   /** The open group's members by id, for names over runs and the face beside the last bubble of one. */
   const memberById = computed(() => new Map((group.value?.members ?? []).map((m) => [m.id, m])))
+  /**
+   * Everybody a line of the open group can name: its members and those who left (D8: an old line keeps her name). Whoever is
+   * in neither (blocked, hidden, banned) is not told by the database, and a deleted account has no id at all.
+   */
+  const authorById = computed(
+    () => new Map<string, { id: string; name: string; avatarUrl: string | null }>([...(group.value?.formerMembers ?? []), ...(group.value?.members ?? [])].map((m) => [m.id, m])),
+  )
   const thread = computed(() => (conversationId.value ? (threads[conversationId.value] ?? null) : null))
 
   /**
@@ -527,7 +534,8 @@ export const useChatStore = defineStore('chat', () => {
     const about = conversation ? infos[conversation] : null
     if (about?.kind !== 'group') return about?.name ?? ''
     if (senderId === null) return DELETED_MEMBER_NAME
-    return about.members.find((m) => m.id === senderId)?.name ?? groupsCopy.thread.unknownSender
+    const known = about.members.find((m) => m.id === senderId) ?? about.formerMembers.find((m) => m.id === senderId)
+    return known?.name ?? groupsCopy.thread.unknownSender
   }
 
   /**
@@ -946,7 +954,7 @@ export const useChatStore = defineStore('chat', () => {
 
   /** A group's names are what the Friends list words a live line from (`stores/inbox.ts`). */
   function noteGroup(about: ConversationInfo) {
-    if (about.kind === 'group') useInboxStore().learnNames(about.members)
+    if (about.kind === 'group') useInboxStore().learnNames([...about.formerMembers, ...about.members])
   }
 
   /** The conversation is not there for her: no such one, or a group she is not in. */
@@ -1586,6 +1594,7 @@ export const useChatStore = defineStore('chat', () => {
     direct,
     group,
     memberById,
+    authorById,
     me,
     groupOf,
     loadGroup,

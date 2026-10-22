@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { messageBookPayload, newBookDraft } from '@/data/bookMoment'
 import { createChat, newClientId } from '@/data/chat'
 import { createChatAdapter, createGroupAdapter, createGroups } from '@/data/groups'
 import { createInbox } from '@/data/inbox'
-import { connectMembers, dropMadeGroups, makeGroup } from './support/conversation'
+import { connectMembers, makeGroup } from './support/conversation'
 import { completeMember, signUpMember, type Member } from './support/member'
 
 /**
@@ -19,7 +20,6 @@ async function member(name: string): Promise<Member> {
 }
 
 describe('a group, read and written by its members', () => {
-  afterAll(dropMadeGroups)
   let ida: Member
   let berit: Member
   let clara: Member
@@ -144,6 +144,38 @@ describe('a group, read and written by its members', () => {
     const refused = await createChatAdapter(stranger.client, { me: () => stranger.id, live: () => () => undefined, storage: { get: () => null, set: () => undefined, remove: () => undefined } })
       .send({ conversationId: group, chapterId: null, clientId: newClientId(), kind: 'text', body: 'Hallo', replyTo: null, spoiler: false, createdAt: new Date().toISOString() })
     expect(refused).toEqual({ ok: false, error: 'Dieses Gespräch ist gerade nicht verfügbar.', retryable: false })
+  })
+
+  it('names those who left or were removed (D8), and nobody the caller may not see', async () => {
+    const [anna, bea, cora, dora] = [await member('Anna Früher'), await member('Bea Früher'), await member('Cora Früher'), await member('Dora Früher')]
+    for (const other of [bea, cora, dora]) await connectMembers(anna, other)
+    const g = await makeGroup(anna, [bea, cora, dora], 'Frühere Runde')
+    for (const [who, text] of [[bea, 'Bea war da'], [cora, 'Cora auch'], [dora, 'Dora schweigt nie']] as const) await createChat(who.client).send(g, text, newClientId())
+    expect((await createGroups(bea.client).leave(g)).error).toBeNull()
+    expect((await anna.client.rpc('remove_group_member', { p_conversation: g, p_member: cora.id })).error).toBeNull()
+
+    const info = (await createGroups(dora.client).info(g)).data!
+    expect(info.formerMembers.map((m) => [m.name, m.leftReason]).sort()).toEqual([['Bea Früher', 'left'], ['Cora Früher', 'removed']])
+    expect(info.members.map((m) => m.name).sort()).toEqual(['Anna Früher', 'Dora Früher'])
+
+    // A block either way takes her out of the list; the deleted keep the neutral word (no row at all).
+    expect((await dora.client.rpc('block_member', { p_member: bea.id })).error).toBeNull()
+    expect((await createGroups(dora.client).info(g)).data!.formerMembers.map((m) => m.name)).toEqual(['Cora Früher'])
+    expect((await createGroups(anna.client).info(g)).data!.formerMembers).toHaveLength(2)
+  })
+
+  it('carries a book card in a group: sent by a member, read in the page, and the list row reads it', async () => {
+    const [anna, bea, cora] = [await member('Anna Karte'), await member('Bea Karte'), await member('Cora Karte')]
+    await connectMembers(anna, bea)
+    await connectMembers(anna, cora)
+    const g = await makeGroup(anna, [bea, cora], 'Karten-Runde')
+    const draft = { ...newBookDraft(), book: { title: 'Middlemarch', author: 'George Eliot', source: null, isbn: null, blurb: null }, page: '120', pageCount: '380' }
+    const sent = await createChat(bea.client).sendBook(g, messageBookPayload(draft, null), 'Das zieht sich.', newClientId())
+    expect(sent.error).toBeNull()
+    const page = (await createChat(cora.client).messages(g)).data!.messages
+    expect(page[0]).toMatchObject({ kind: 'book', body: 'Das zieht sich.', book: { title: 'Middlemarch', progressPage: 120 } })
+    const row = (await createInbox(cora.client).inbox()).data!.conversations.find((c) => c.conversationId === g)
+    expect(row).toMatchObject({ kind: 'group', lastMessage: { kind: 'book', preview: 'Bea: Lesestand: Middlemarch, S. 120' } })
   })
 
   it('lets a member leave: the group leaves her list, she reads nothing, the others see a quiet line', async () => {

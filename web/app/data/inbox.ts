@@ -142,7 +142,7 @@ export function groupPreview(last: GroupLastMessage, me: string | null): string 
     )
     return line
   }
-  const text = messagePreview(last.kind, last.body, last.mediaKind)
+  const text = messagePreview(last.kind, last.body, last.mediaKind, last.book)
   if (last.mine) return text
   return `${last.senderName?.trim() || DELETED_MEMBER_NAME}: ${text}`
 }

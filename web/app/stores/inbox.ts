@@ -473,6 +473,7 @@ export const useInboxStore = defineStore('inbox', () => {
       kind: message.kind,
       body: message.kind === 'text' || system ? message.body : null,
       mediaKind: message.media?.kind ?? null,
+      book: message.book,
       at: message.createdAt,
       mine,
       senderId: message.senderId,

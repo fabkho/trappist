@@ -1,8 +1,8 @@
-import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { createChat, newClientId } from '@/data/chat'
 import { GROUP_UNREAD_CAP } from '@/data/groups'
 import { useInboxStore } from '@/stores/inbox'
-import { connectMembers, dropMadeGroups, makeGroup } from './support/conversation'
+import { connectMembers, makeGroup } from './support/conversation'
 import { completeMember, signUpMember, type Member } from './support/member'
 import { closeApp, launchApp, newDevice } from './support/nuxt'
 import { sleep, sql } from './support/stack'
@@ -35,7 +35,6 @@ async function trio(tag: string) {
 }
 
 describe('the list with a group', () => {
-  afterAll(dropMadeGroups)
   afterEach(closeApp)
 
   it('lists the group beside the 1:1 rows by its last line, worded with the sender', async () => {

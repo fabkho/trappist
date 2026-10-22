@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import InboxGroupFace from '~/components/inbox/InboxGroupFace.vue'
 import InboxGroupRow from '~/components/inbox/InboxGroupRow.vue'
 import type { InboxGroup } from '~/data/inbox'
-import { stubs } from './support/dom'
+import { stubs } from './stubs'
 
 /**
  * A group's row in Friends (components/inbox/InboxGroupRow.vue, docs/plans/groups.md, g1): the face slot (picture, a call's
