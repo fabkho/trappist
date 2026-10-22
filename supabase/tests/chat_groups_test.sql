@@ -12,7 +12,7 @@
 -- live fan-out and the push skip a group until G2/G5. The 1:1 suites stay green unchanged.
 
 begin;
-select plan(282);
+select plan(291);
 
 create schema if not exists tests;
 
@@ -327,8 +327,8 @@ select is((select count(*)::int from public.conversation_messages(:'g', null, 50
   'after a time: the catch-up');
 select is((select count(*)::int from public.conversation_messages(:'g', null, 100000)), 3, 'the limit is clamped, not refused');
 select is((select count(*)::int from public.conversation_messages(:'c_ib', null, 50)), 1, '1:1 reads as before');
-select is((select count(*)::int from jsonb_array_elements(public.inbox() -> 'conversations') e where e ->> 'conversation_id' = :'g'), 0,
-  'her inbox lists no group yet (the rows come with G2) and does not choke on one');
+select is((select count(*)::int from jsonb_array_elements(public.inbox() -> 'conversations') e where e ->> 'conversation_id' = :'g'), 1,
+  'her inbox lists the group once (chat_groups_inbox_test.sql has the rows)');
 select lives_ok($$ select public.inbox_summary() $$, 'nor does the summary');
 reset role;
 
@@ -340,10 +340,10 @@ select throws_ok(format($$ select public.send_message(%L, 'Hallo?', gen_random_u
 select throws_ok(format($$ select public.group_info(%L) $$, :'g'), 'group_unavailable', 'nor asks about it');
 reset role;
 
--- Nothing live and no push for a group yet (G2, G5): the triggers skip it explicitly.
-select is((select count(*)::int from realtime.messages where event in ('message.new', 'message.reaction', 'message.read')
-            and payload ->> 'conversation_id' = :'g'), 0, 'no live event for a group yet');
-select is((select count(*)::int from public.push_events where conversation_id = :'g'), 0, 'and no push event');
+-- Live for the members since G2 (realtime_test.sql has the matrix); no push before G5: messages_push skips a group.
+select is((select count(*)::int from realtime.messages where event = 'message.new' and payload ->> 'conversation_id' = :'g'), 3 * 4,
+  'a group''s three messages (the line, two texts) are sent to each of its four members');
+select is((select count(*)::int from public.push_events where conversation_id = :'g'), 0, 'but no push event');
 
 -- ------------------------------------------------------------------ writing
 
@@ -836,8 +836,8 @@ select throws_ok(format($$ select * from public.conversation_reactions(%L) $$, :
 select throws_ok(format($$ insert into public.message_reactions (message_id, account_id, emoji) values (%L, auth.uid(), '😂') $$, :'x1'),
   '42501', null, 'and reacts to nothing');
 reset role;
-select is((select count(*)::int from realtime.messages where event = 'message.reaction' and payload ->> 'conversation_id' = :'gx'), 0,
-  'no live event for it yet (G2)');
+select is((select count(*)::int from realtime.messages where event = 'message.reaction' and payload ->> 'conversation_id' = :'gx'), 9,
+  'the reactions of a group are live to its members (three changes, each sent to the three members; realtime_test.sql has the matrix)');
 -- A later joiner reacts only to what she may read.
 select tests.act_as(:'ida');
 select public.add_group_members(:'gx', array[:'dora']::uuid[]);
@@ -1032,6 +1032,54 @@ select is(public.conversation_with(:'ida'), :'c_ib'::uuid, 'conversation_with st
 reset role;
 select is((select count(*)::int from public.push_events where conversation_id = :'g'), 0, 'a group''s messages never reached push_enqueue');
 
+-- ------------------------------------------- the last admin leaves: who gets the role
+
+-- Everybody else is banned: the longest member gets the role anyway, and it waits for her unban.
+select tests.group_of(:'ida', 'Gesperrte', array[:'berit', :'clara']::uuid[]) as gl1 \gset
+update public.chat_group_members set joined_at = now() - interval '2 days' where conversation_id = :'gl1' and member_id = :'clara';
+update public.accounts set banned_at = now() where id in (:'berit', :'clara');
+select tests.act_as(:'ida');
+select lives_ok(format($$ select public.leave_group(%L) $$, :'gl1'), 'the admin leaves while the others are banned');
+reset role;
+select is(tests.roles(:'gl1'), 'Clara=admin Berit=member', 'the group has an admin row: the longest member, though she cannot act yet');
+select is(tests.lines(:'gl1'), 'group_created:Ida group_left:Ida group_admin>Clara', 'and says so');
+update public.accounts set banned_at = null where id in (:'berit', :'clara');
+select tests.act_as(:'clara');
+select is(public.rename_group(:'gl1', 'Entsperrt'), 'Entsperrt', 'unbanned, she is its admin at once');
+reset role;
+
+-- Everybody else has not finished a profile (Hanna's is not): the same.
+select tests.group_of(:'ida', 'Unfertige', array[:'berit', :'clara']::uuid[]) as gl2 \gset
+update public.profiles set completed_at = null where id in (:'berit', :'clara');
+select tests.act_as(:'ida');
+select lives_ok(format($$ select public.leave_group(%L) $$, :'gl2'), 'the admin leaves while the others have no finished profile');
+reset role;
+select is((select count(*)::int from public.chat_group_members where conversation_id = :'gl2' and role = 'admin' and left_at is null), 1, 'one of them holds the role');
+update public.profiles set completed_at = now() where id in (:'berit', :'clara');
+
+-- One eligible and one banned member who is longer in: the eligible one gets it.
+select tests.group_of(:'ida', 'Gemischt', array[:'berit', :'clara']::uuid[]) as gl3 \gset
+update public.chat_group_members set joined_at = now() - interval '2 days' where conversation_id = :'gl3' and member_id = :'berit';
+update public.accounts set banned_at = now() where id = :'berit';
+select tests.act_as(:'ida');
+select public.leave_group(:'gl3');
+reset role;
+select is(tests.roles(:'gl3'), 'Clara=admin Berit=member', 'an eligible member before a longer one who cannot act');
+update public.accounts set banned_at = null where id = :'berit';
+
+-- A dormant admin is an admin: nothing is promoted twice.
+select tests.group_of(:'ida', 'Zwei', array[:'berit', :'clara']::uuid[]) as gl4 \gset
+select tests.act_as(:'ida');
+select public.set_group_admin(:'gl4', :'berit', true);
+reset role;
+update public.accounts set banned_at = now() where id in (:'berit', :'clara');
+select tests.act_as(:'ida');
+select public.leave_group(:'gl4');
+reset role;
+select is(tests.roles(:'gl4'), 'Berit=admin Clara=member', 'with every other member banned and one of them admin already, nobody else is made one');
+select is(tests.lines(:'gl4'), 'group_created:Ida group_admin:Ida>Berit group_left:Ida', 'and no line');
+update public.accounts set banned_at = null where id in (:'berit', :'clara');
+
 -- ------------------------------------------- a member who hid herself after she was in
 
 select tests.member('Hedda') as hedda \gset
@@ -1085,7 +1133,7 @@ select is(
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
       and p.proname in ('group_member_active', 'group_active_role', 'group_visible_members', 'group_messages_readable',
-                        'group_system_line', 'group_lock', 'group_may_add')
+                        'group_system_line', 'group_lock', 'group_may_add', 'group_recipients', 'group_changed', 'group_stand_in')
       and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))),
   'none', 'the group helpers are internal: neither a member nor anon may call them');
 select is(
@@ -1107,7 +1155,9 @@ select is(
                         'conversation_reactions', 'conversation_messages', 'create_group', 'add_group_members',
                         'remove_group_member', 'leave_group', 'rename_group', 'set_group_admin', 'group_info', 'mark_read',
                         'post_message', 'share_phone', 'chat_media_readable', 'chat_media_writable', 'message_reaction_allowed',
-                        'messages_push', 'messages_broadcast_new', 'message_reactions_broadcast', 'conversation_departed')
+                        'messages_push', 'messages_broadcast_new', 'message_reactions_broadcast', 'conversation_departed',
+                        'group_recipients', 'group_changed', 'group_stand_in', 'inbox', 'inbox_summary', 'profiles_before_delete',
+                        'export_my_data', 'ban_member', 'unban_member')
       and not (coalesce(p.proconfig, '{}') @> array['search_path=public, pg_catalog']::text[])),
   'none', 'every function carries its own search_path');
 select is(
