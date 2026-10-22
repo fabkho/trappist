@@ -4,10 +4,10 @@ import {
   createSaveQueue,
   type JobOutcome,
   type KeyValueStorage,
-} from '@/data/saveQueue'
+} from '#layers/chat/app/utils/queue'
 
 /**
- * The wizard's background saves (app/data/saveQueue.ts): in order, one at a
+ * The send queue (layers/chat/app/utils/queue.ts): in order, one at a
  * time, again after a pause when there is no connection, kept across a
  * reload, and a refusal handed back instead of dropped. Pure logic: the
  * sends are stand-ins, the clock is Vitest's.

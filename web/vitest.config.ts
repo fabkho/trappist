@@ -26,7 +26,13 @@ const shared = {
     // `~` is Nuxt's name for the app folder; the stores import through it (tests/support/nuxt.ts).
     // `#layers/ui` is the shared UI base's folder, the alias Nuxt makes of the layer's name; plain Node does not
     // know it: the installed package, or the checkout `UI_LAYER` points at (ui.config.ts).
-    alias: { '@': resolve('./app'), '~': resolve('./app'), '#layers/ui': process.env.UI_LAYER || resolve('./node_modules/@fabkho/ui') },
+    alias: {
+      '@': resolve('./app'),
+      '~': resolve('./app'),
+      '#layers/ui': process.env.UI_LAYER || resolve('./node_modules/@fabkho/ui'),
+      // The local chat layer (`layers/chat`), the same way.
+      '#layers/chat': resolve('./layers/chat'),
+    },
   },
   // Stores branch on `import.meta.client`; a Vitest run stands in for the browser.
   define: { 'import.meta.client': 'true' },
