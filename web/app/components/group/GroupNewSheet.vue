@@ -6,7 +6,9 @@ import { useGroupNewStore } from '~/stores/groupNew'
 
 // „Neue Gruppe“ (docs/plans/groups.md, § Groups made by hand and § UI, mock g4–g5): one `UiSheet`, two steps. Step 1 „Wer ist dabei?“
 // picks at least two connections (`GroupMemberPicker`); step 2 „Name und Bild“ names the group (the picture is G9's). The sheet's
-// action is „Weiter“, then „Erstellen“; the way back from step 2 is „Zurück“ (the sheet's Cancel would drop the choice).
+// action is „Weiter“, then „Erstellen“; the way back from step 2 is the sheet's own `back` („Zurück“, a configurable
+// left word in v0.8.0: step 1 keeps Cancel, step 2 hands the left side to „Zurück“ and its `back` event), because Cancel
+// would drop the choice.
 // Each step's heading takes the focus. State and the call are `stores/groupNew.ts`; this renders them and opens the new chat.
 const store = useGroupNewStore()
 const heading = useTemplateRef<HTMLElement>('heading')
@@ -35,8 +37,10 @@ async function act() {
     :title="copy.new.title"
     testid="groupNew"
     :cancel="store.step === 'who'"
+    :back="store.step === 'who' ? undefined : copy.new.name.back"
     :action="store.step === 'who' ? copy.new.who.next : copy.new.name.create"
     :action-disabled="store.step === 'who' ? !store.canContinue : !store.canCreate"
+    @back="store.back()"
     @action="act"
   >
     <div v-if="store.step === 'who'" class="flex flex-col gap-md pb-lg" data-testid="groupNew.who">
@@ -46,9 +50,6 @@ async function act() {
     </div>
 
     <form v-else class="flex flex-col gap-md pb-lg" data-testid="groupNew.nameStep" @submit.prevent="act">
-      <div class="flex items-center justify-between">
-        <UiButton tone="plain" size="sm" data-testid="groupNew.back" @click="store.back()">{{ copy.new.name.back }}</UiButton>
-      </div>
       <h2 ref="heading" tabindex="-1" class="book-title text-title outline-none" data-testid="groupNew.heading">{{ copy.new.name.heading }}</h2>
       <UiField
         id="group-new-title"

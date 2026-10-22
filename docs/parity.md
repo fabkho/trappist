@@ -1132,7 +1132,7 @@ States: Friends' „Neue Gruppe“ button · step 1 „Wer ist dabei?“ (no con
   and „Wähle mindestens 2 aus.“ while fewer than two; at 29 the rest are disabled). The list is the 1:1 rows she already has (a deleted
   account and the host's row are left out: the database adds connections only), so the picker costs no request. The city the mock shows is not
   in those rows and is left out. The sheet's action is „Weiter“ (disabled until two).
-- Step 2: „Zurück“ (a quiet button in the body: the sheet's own left word would be „Abbrechen“ and drop the choice; the choice and the name stay),
+- Step 2: „Zurück“ where Cancel stands (the base's `UiSheet` `back`, v0.8.0: its own left word, `groupNew.back`, instead of „Abbrechen“, which would drop the choice; the choice and the name stay),
   heading „Name und Bild“ (takes the focus), the field „Name der Gruppe“ (60, counter, „z. B. Krimi-Runde“), the note „Alle, die du wählst, sind
   sofort in der Gruppe und können sie jederzeit verlassen.“; the picture is G9's. The action is „Erstellen“ (disabled until the name is
   1–60 characters): `create_group(title, members, client_id)`; the `client_id` is made once per opening, so a retry after a lost answer finds
