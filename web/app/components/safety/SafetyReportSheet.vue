@@ -38,7 +38,9 @@ async function submit() {
     :title="
       thanks
         ? copy.thanks.sheetTitle
-        : store.target?.commentId
+        : store.target?.messageId
+          ? copy.message.title
+          : store.target?.commentId
           ? feedCopy.report.commentTitle
           : store.target?.postId
             ? feedCopy.report.title
@@ -57,7 +59,7 @@ async function submit() {
 
       <section class="flex flex-col gap-sm rounded-lg bg-surface-raised p-inset shadow-raised edge-faint" aria-labelledby="safety-offer-title">
         <h3 id="safety-offer-title" class="text-body font-medium text-ink">{{ copy.thanks.offerTitle }}</h3>
-        <p class="text-subhead text-ink-muted" data-testid="safety.offerText">{{ copy.thanks.offerText(name) }}</p>
+        <p class="text-subhead text-ink-muted" data-testid="safety.offerText">{{ store.target?.messageId ? copy.message.offerText(name) : copy.thanks.offerText(name) }}</p>
         <ErrorBanner v-if="store.error" data-testid="safety.error">{{ store.error }}</ErrorBanner>
         <UiButton tone="danger" block data-testid="safety.offerBlock" @click="emit('block')">{{ copy.thanks.block }}</UiButton>
       </section>
@@ -67,7 +69,7 @@ async function submit() {
 
     <!-- Reasons and the note -->
     <div v-else class="flex flex-col gap-md" :data-step="step">
-      <p class="text-body text-ink-muted">{{ copy.report.text(name) }}</p>
+      <p class="text-body text-ink-muted">{{ store.target?.messageId ? copy.message.text : copy.report.text(name) }}</p>
 
       <fieldset class="flex flex-col gap-sm" :aria-describedby="store.reasonMissing ? 'safety-reason-error' : undefined">
         <legend class="eyebrow mb-sm">{{ copy.report.reasons }}</legend>

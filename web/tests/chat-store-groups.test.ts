@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterEach, describe, expect, it } from 'vitest'
 import { messageBookPayload, newBookDraft } from '@/data/bookMoment'
+import { createAdmin } from '@/data/admin'
 import { createChat, newClientId } from '@/data/chat'
 import { createInbox } from '@/data/inbox'
 import { useChatStore } from '@/stores/chat'
@@ -10,7 +11,7 @@ import { useSessionStore } from '@/stores/session'
 import { connectMembers, makeGroup } from './support/conversation'
 import { completeMember, signUpMember, type Member } from './support/member'
 import { closeApp, launchApp, newDevice } from './support/nuxt'
-import { sleep } from './support/stack'
+import { sleep, sql } from './support/stack'
 
 /**
  * The chat store with a group (stores/chat.ts, docs/plans/groups.md, G3): a group opened by its address alone, its thread
@@ -125,6 +126,51 @@ describe('a group in the chat store', () => {
     await createChat(clara.client).send(group, 'Gerade eben', newClientId())
     await until(() => chat.items.some((i) => i.body === 'Gerade eben'), 'the live message')
     expect(chat.items.find((i) => i.body === 'Gerade eben')).toMatchObject({ mine: false, senderId: clara.id })
+  })
+
+  it('follows the Orga\'s hide and show of a message without a reload (message.hidden, D7)', async () => {
+    const [ida, berit, clara, orga] = [await member('Ida Hide'), await member('Berit Hide'), await member('Clara Hide'), await member('Orga Hide')]
+    await sql(`update public.accounts set role = 'admin' where id = $1`, [orga.id])
+    await connectMembers(ida, berit)
+    await connectMembers(ida, clara)
+    const group = await makeGroup(ida, [berit, clara], 'Hide-Runde')
+    const sent = await createChat(clara.client).send(group, 'Das geht zu weit', newClientId())
+    const messageId = sent.data!.id
+
+    const { chat, live } = launchAs(ida)
+    chat.attach(ida.id)
+    await live.start(ida.id)
+    await chat.open(group)
+    await until(() => live.status === 'live', 'the channel')
+    expect(chat.items.find((i) => i.id === messageId)).toMatchObject({ body: 'Das geht zu weit', hidden: false })
+
+    // Hidden: blank for her, at once, no reload.
+    expect(await createAdmin(orga.client).hideMessage(messageId)).toEqual({ error: null })
+    await until(() => chat.items.find((i) => i.id === messageId)?.hidden === true, 'the hide')
+    expect(chat.items.find((i) => i.id === messageId)).toMatchObject({ body: '', kind: 'text', media: null, mine: false })
+
+    // Shown again: her copy reads that one message again.
+    expect(await createAdmin(orga.client).unhideMessage(messageId)).toEqual({ error: null })
+    await until(() => chat.items.find((i) => i.id === messageId)?.hidden === false, 'the show')
+    expect(chat.items.find((i) => i.id === messageId)).toMatchObject({ body: 'Das geht zu weit', kind: 'text' })
+  })
+
+  it('keeps the author\'s own words under the line when the Orga hides her message', async () => {
+    const [ida, berit, clara, orga] = [await member('Ida Own'), await member('Berit Own'), await member('Clara Own'), await member('Orga Own')]
+    await sql(`update public.accounts set role = 'admin' where id = $1`, [orga.id])
+    await connectMembers(ida, berit)
+    await connectMembers(ida, clara)
+    const group = await makeGroup(ida, [berit, clara], 'Own-Runde')
+    const sent = await createChat(clara.client).send(group, 'Meine Worte', newClientId())
+
+    const { chat, live } = launchAs(clara)
+    chat.attach(clara.id)
+    await live.start(clara.id)
+    await chat.open(group)
+    await until(() => live.status === 'live', 'the channel')
+    await createAdmin(orga.client).hideMessage(sent.data!.id)
+    await until(() => chat.items.find((i) => i.id === sent.data!.id)?.hidden === true, 'the hide')
+    expect(chat.items.find((i) => i.id === sent.data!.id)).toMatchObject({ body: 'Meine Worte', mine: true })
   })
 
   it('moves her cursor when she reads, once per new line, and the list shows nothing unread', async () => {

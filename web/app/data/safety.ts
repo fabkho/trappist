@@ -61,6 +61,7 @@ const RULES: Array<{ match: string; sentence: string }> = [
     sentence: 'Deine Nachricht an die Organisatorin darf höchstens 1000 Zeichen lang sein.',
   },
   { match: 'report_member_unavailable', sentence: 'Dieses Mitglied gibt es nicht mehr.' },
+  { match: 'report_message_unavailable', sentence: 'Diese Nachricht gibt es nicht mehr oder lässt sich nicht melden.' },
   {
     match: 'report_conversation_invalid',
     sentence: 'Das Gespräch konnte nicht angehängt werden. Bitte versuch es noch einmal.',
@@ -140,6 +141,20 @@ export function createSafety(client: SupabaseClient) {
           blockedAt: r.blocked_at,
         })),
       )
+    },
+
+    /**
+     * Reports one message of a group (D7): the reported member is its sender, the words go to the organizer as an excerpt
+     * and nothing else of the group does. Same reasons, note and limit (5 a day) as `report`. Only group messages: a 1:1
+     * message is refused (`report_message_unavailable`).
+     */
+    async reportMessage(messageId: string, { reason, note = null }: Pick<Report, 'reason' | 'note'>): Promise<Done> {
+      const { error } = await client.rpc('report_chat_message', { p_message: messageId, p_reason: reason, p_note: note })
+      if (error) {
+        if (error.code === '22P02') return refusedWith(translateSafetyError('report_message_unavailable'))
+        return refusedWith(translateSafetyError(error.message))
+      }
+      return done()
     },
 
     /**

@@ -25,6 +25,8 @@ import { isReaction, toMessage, type Message, type MessageRow, type ReactionEmoj
  *   reads its comments again.
  * - `group.changed`: a group she is in (or was just taken out of) changed: its members, name, picture, roles. Read
  *   `group_info` again; for a group she is no longer in, her list drops the row (read the inbox again).
+ * - `message.hidden`: the Orga hid (`hidden: true`) or showed again one message of a group she may read (D7). It carries no
+ *   words: a hide is blanked where the message is loaded (not her own), a show reads that one message again.
  * - `inbox.changed`: her connection with `memberId` now reads `state` (as
  *   `createConnections().state()` would say): a new request, an accept (the
  *   conversation exists by then), a withdrawn one. Only sent when her own view
@@ -36,6 +38,7 @@ export type RealtimeEvent =
   | { type: 'message.reaction'; conversationId: string; messageId: string; accountId: string; emoji: ReactionEmoji | null }
   | { type: 'inbox.changed'; memberId: string; state: ConnectionState }
   | { type: 'group.changed'; conversationId: string }
+  | { type: 'message.hidden'; conversationId: string; messageId: string; senderId: string | null; hidden: boolean }
   | { type: 'feed.new'; postId: string; authorId: string; visibility: 'all' | 'friends' }
   | { type: 'feed.comment'; postId: string }
 
@@ -114,6 +117,17 @@ export function toRealtimeEvent(event: string, payload: unknown): RealtimeEvent 
       const p = payload as { conversation_id?: unknown }
       if (typeof p.conversation_id !== 'string') return null
       return { type: 'group.changed', conversationId: p.conversation_id }
+    }
+    case 'message.hidden': {
+      const p = payload as { conversation_id?: unknown; message_id?: unknown; sender_id?: unknown; hidden?: unknown }
+      if (typeof p.conversation_id !== 'string' || typeof p.message_id !== 'string' || typeof p.hidden !== 'boolean') return null
+      return {
+        type: 'message.hidden',
+        conversationId: p.conversation_id,
+        messageId: p.message_id,
+        senderId: typeof p.sender_id === 'string' ? p.sender_id : null,
+        hidden: p.hidden,
+      }
     }
     case 'inbox.changed': {
       const p = payload as InboxPayload

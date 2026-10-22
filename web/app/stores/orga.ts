@@ -498,6 +498,25 @@ export const useOrgaStore = defineStore('orga', () => {
     await loadReport(current.id)
     return true
   }
+  // A group message (G8, D7): hidden or shown again from the report, logged. The Orga never opens the group.
+  async function actOnMessage(act: (admin: ReturnType<typeof createAdmin>, id: string) => Promise<{ error: string | null }>): Promise<boolean> {
+    const current = report.value
+    const admin = api()
+    const messageId = current?.message?.id
+    if (!current || !admin || !messageId || postBusy.value) return false
+    postBusy.value = true
+    postError.value = null
+    const { error } = await act(admin, messageId)
+    postBusy.value = false
+    if (error) {
+      postError.value = error
+      return false
+    }
+    await loadReport(current.id)
+    return true
+  }
+  const hideReportedMessage = () => actOnMessage((admin, id) => admin.hideMessage(id))
+  const unhideReportedMessage = () => actOnMessage((admin, id) => admin.unhideMessage(id))
   const hideReportedPost = () => actOnPost((feed, id, comment) => (comment ? feed.hideComment(id) : feed.hide(id)))
   const unhideReportedPost = () => actOnPost((feed, id, comment) => (comment ? feed.unhideComment(id) : feed.unhide(id)))
   const deleteReportedPost = () => actOnPost((feed, id, comment) => (comment ? feed.adminDeleteComment(id) : feed.adminDelete(id)))
@@ -643,6 +662,8 @@ export const useOrgaStore = defineStore('orga', () => {
     hideReportedPost,
     unhideReportedPost,
     deleteReportedPost,
+    hideReportedMessage,
+    unhideReportedMessage,
     log,
     logStatus,
     logError,

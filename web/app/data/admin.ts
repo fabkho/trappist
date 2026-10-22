@@ -257,7 +257,7 @@ export type AdminMember = {
 
 export type ReportMember = { id: string; name: string | null; avatarUrl: string | null }
 
-/** A report in the queue (`admin_reports`). Never a message: the Orga cannot read chats. */
+/** A report in the queue (`admin_reports`). Never a chat: the Orga cannot read one, only the one group message a member reported (D7). */
 export type AdminReport = {
   id: string
   reason: ReportReason
@@ -271,6 +271,8 @@ export type AdminReport = {
   fromPost: boolean
   /** About a Feed comment. */
   fromComment: boolean
+  /** About one message of a group (D7): the report carries its words as an excerpt. */
+  fromMessage: boolean
   /** Null once the reporter deleted her account. */
   reporter: ReportMember | null
   reported: ReportMember & { banned: boolean }
@@ -310,11 +312,27 @@ export type ReportedComment = {
   deleted: boolean
 }
 
+/** The group message a report is about (D7): the words as they were when she reported it, never the group itself. */
+export type ReportedMessage = {
+  /** Null once the message is gone. */
+  id: string | null
+  /** The words when she reported it („Foto“ / „GIF“ / „Sprachnachricht“ for those; a book card as the Feed words it). */
+  excerpt: string | null
+  /** The group's name (nothing else of the group reaches the Orga). */
+  groupName: string | null
+  createdAt: string | null
+  /** The Orga hid it: everybody but its author reads „Von der Orga ausgeblendet.“. */
+  hidden: boolean
+  deleted: boolean
+}
+
 export type AdminReportDetail = AdminReport & {
   /** Set for a report about a Feed post. */
   post: ReportedPost | null
   /** Set for a report about a Feed comment. */
   comment: ReportedComment | null
+  /** Set for a report about a group message (D7). */
+  message: ReportedMessage | null
   resolvedBy: string | null
   /** How many reports there are about her, this one included. */
   reportedReports: number
@@ -348,6 +366,8 @@ export const LOG_ACTIONS = [
   'comment_hidden',
   'comment_unhidden',
   'comment_deleted',
+  'message_hidden',
+  'message_unhidden',
   'mail_fallback',
   'mail_failed',
 ] as const
@@ -457,6 +477,7 @@ const RULES: Array<{ match: string; sentence: string }> = [
   },
   { match: 'admin_ban_reason_too_long', sentence: 'Der Grund darf höchstens 500 Zeichen lang sein.' },
   { match: 'admin_report_unavailable', sentence: 'Diese Meldung gibt es nicht mehr.' },
+  { match: 'admin_message_unavailable', sentence: 'Diese Nachricht gibt es nicht mehr.' },
 ]
 
 /** German sentence for a refusal from the Orga functions. */
@@ -651,6 +672,7 @@ type ReportRow = {
   reported_banned: boolean
   from_post?: boolean
   from_comment?: boolean
+  from_message?: boolean
 }
 
 type ReportDetailRow = {
@@ -661,6 +683,15 @@ type ReportDetailRow = {
   from_chat: boolean
   from_post?: boolean
   from_comment?: boolean
+  from_message?: boolean
+  message?: {
+    id: string | null
+    excerpt: string | null
+    group_name: string | null
+    created_at: string | null
+    hidden: boolean
+    deleted: boolean
+  } | null
   comment?: {
     id: string | null
     post_id: string | null
@@ -758,6 +789,7 @@ export function createAdmin(client: SupabaseClient) {
     fromChat: r.from_chat,
     fromPost: r.from_post ?? false,
     fromComment: r.from_comment ?? false,
+    fromMessage: r.from_message ?? false,
     reporter: r.reporter_id
       ? { id: r.reporter_id, name: r.reporter_name, avatarUrl: url(r.reporter_avatar_path) }
       : null,
@@ -1096,6 +1128,17 @@ export function createAdmin(client: SupabaseClient) {
         fromChat: r.from_chat,
         fromPost: r.from_post ?? false,
         fromComment: r.from_comment ?? false,
+        fromMessage: r.from_message ?? false,
+        message: r.message
+          ? {
+              id: r.message.id,
+              excerpt: r.message.excerpt,
+              groupName: r.message.group_name,
+              createdAt: r.message.created_at,
+              hidden: r.message.hidden,
+              deleted: r.message.deleted,
+            }
+          : null,
         comment: r.comment
           ? {
               id: r.comment.id,
@@ -1133,6 +1176,16 @@ export function createAdmin(client: SupabaseClient) {
         },
         reportedReports: r.reported.reports,
       })
+    },
+
+    /** Hides the group message a report is about (D7): everybody but its author reads „Von der Orga ausgeblendet.“. Logged. */
+    hideMessage(id: string): Promise<Done> {
+      return act('admin_hide_message', { p_id: id })
+    },
+
+    /** Shows it again. Logged. */
+    unhideMessage(id: string): Promise<Done> {
+      return act('admin_unhide_message', { p_id: id })
     },
 
     /** Marks a report done. Idempotent. */

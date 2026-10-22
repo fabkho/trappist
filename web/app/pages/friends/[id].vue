@@ -18,6 +18,7 @@ import { useChatStore, type ChatItem, type ItemBook } from '~/stores/chat'
 import { useThread } from '#layers/chat/app/composables/useThread'
 import { useProfileStore } from '~/stores/profile'
 import { useSafetyStore } from '~/stores/safety'
+import { messageActions } from '~/utils/messageActions'
 
 // One conversation (#16, #17; docs/parity.md, Chat) in layout C: Libellus'
 // chrome over one long page. Libellus knows no chat, so the screen is built out
@@ -105,6 +106,18 @@ function openMenu() {
   const info = store.direct
   if (!info?.memberId) return
   safety.start({ memberId: info.memberId, name: info.name, conversationId: id.value })
+}
+
+/** „Melden“ in a group message's bar (D7): straight to the report sheet, the message and its sender going along. */
+function onAction(actionId: string, key: string) {
+  const item = store.items.find((one) => one.key === key)
+  if (actionId !== 'report' || !item?.id || !item.senderId) return
+  safety.startReport({
+    memberId: item.senderId,
+    name: senderOf(item) ?? groupsCopy.thread.unknownSender,
+    conversationId: id.value,
+    messageId: item.id,
+  })
 }
 
 // ------------------------------------------------------------------- head
@@ -483,6 +496,15 @@ function leftGroup() {
         >
           {{ systemText(item.body) }}
         </p>
+        <!-- The Orga hid it (D7): the others read this line instead; its author reads hers, with the line under it. -->
+        <p
+          v-else-if="item.hidden && !item.mine"
+          class="system px-lg py-xs text-center text-caption text-ink-faint"
+          :class="store.fresh.has(item.key) ? 'chat-arrive' : ''"
+          data-testid="chat.hidden"
+        >
+          {{ safetyCopy.message.hidden }}
+        </p>
         <UiBubble
           v-else
           :item="item"
@@ -494,6 +516,7 @@ function leftGroup() {
           :author="store.group ? senderOf(item) : (store.direct?.name ?? null)"
           :ends-run="endsRun"
           :can-react="canReact"
+          :actions="messageActions(item, { group: !!store.group, reportLabel: safetyCopy.message.report })"
           :emojis="REACTIONS"
           :reacting="reacting"
           :placement="placement"
@@ -505,6 +528,7 @@ function leftGroup() {
           @react-close="closeReactions"
           @react="react"
           @reply="startReply"
+          @action="onAction"
           @quote-tap="openQuote"
           @media-failed="mediaFailed"
         >
@@ -532,6 +556,9 @@ function leftGroup() {
             </ChatBookCard>
           </template>
         </UiBubble>
+        <p v-if="item.hidden && item.mine" class="px-lg pt-xs text-right text-caption text-ink-faint" data-testid="chat.hiddenOwn">
+          {{ safetyCopy.message.hidden }}
+        </p>
       </template>
 
       <template #top>

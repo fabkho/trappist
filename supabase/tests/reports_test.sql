@@ -6,9 +6,13 @@
 -- cannot read it back, the reported member never learns of it (no row, no
 -- event), and only an admin reads reports (the table and admin_reports()).
 -- At most five reports per member per day. Counts are of named rows only.
+--
+-- G8 (D7): a member reports one message of a group: the report carries the words as an excerpt and nothing else of the
+-- group; 1:1 messages stay unreportable; five a day shared with the other reports; the Orga hides and shows the message
+-- (logged), the others read a blank line with hidden_at, its author reads hers.
 
 begin;
-select plan(28);
+select plan(87);
 
 create schema if not exists tests;
 
@@ -168,6 +172,210 @@ update public.reports set created_at = now() - interval '25 hours' where reporte
 select tests.act_as(:'rita_id');
 select lives_ok(format($$ select public.report_member(%L, 'fake') $$, :'cleo_id'),
   'once some are older than a day, she may report again');
+
+-- ------------------------------------------------ a group message (G8, D7)
+
+reset role;
+select tests.member('Gita') as gita_id \gset
+select tests.member('Hugo') as hugo_id \gset
+select tests.member('Ines') as ines_id \gset
+select tests.member('Jan')  as jan_id \gset
+insert into public.connections (requester_id, addressee_id, status, responded_at)
+  values (:'gita_id', :'hugo_id', 'accepted', now()), (:'gita_id', :'ines_id', 'accepted', now());
+
+select tests.act_as(:'gita_id');
+select public.create_group('Lesekreis', array[:'hugo_id', :'ines_id']::uuid[], gen_random_uuid()) as grp \gset
+select tests.act_as(:'hugo_id');
+select (public.send_message(:'grp', 'Das ist unter aller Würde.', gen_random_uuid())).id as hm \gset
+select (public.send_message(:'grp', 'Noch eine Zeile.', gen_random_uuid())).id as hm2 \gset
+select (public.send_book(:'grp', '{"status":"quote","title":"Emma","author":"Austen","quote":"Ein Satz","quote_page":12}'::jsonb,
+                         'Wie schön.', gen_random_uuid())).id as hbook \gset
+select tests.act_as(:'ines_id');
+select (public.send_message(:'grp', 'Von Ines.', gen_random_uuid())).id as im \gset
+reset role;
+insert into public.messages (conversation_id, sender_id, kind, body, client_id, media_kind, media_url, media_width, media_height)
+  values (:'grp', :'hugo_id', 'media', '', gen_random_uuid(), 'gif', 'https://static.klipy.com/x/y.webp', 200, 200)
+  returning id as hgif \gset
+select m.id as sys from public.messages m where m.conversation_id = :'grp' and m.kind = 'system' limit 1 \gset
+-- A 1:1 message: Bea writes to Ana.
+insert into public.messages (conversation_id, sender_id, kind, body, client_id)
+  values (:'ab_conv', :'bea_id', 'text', 'Nur wir zwei.', gen_random_uuid())
+  returning id as one_to_one \gset
+
+select ok(to_regprocedure('public.report_chat_message(uuid, text, text)') is not null, 'report_chat_message exists');
+select ok(not has_function_privilege('anon', 'public.report_chat_message(uuid, text, text)', 'execute'),
+  'a visitor cannot report a message');
+select ok(not has_function_privilege('anon', 'public.admin_hide_message(uuid)', 'execute')
+  and not has_function_privilege('anon', 'public.admin_unhide_message(uuid)', 'execute'),
+  'a visitor cannot hide or show a message');
+
+-- only group messages, only what she may report
+select tests.act_as(:'ines_id');
+select throws_ok(format($$ select public.report_chat_message(%L, 'spam') $$, :'im'),
+  '23514', 'report_self', 'nobody reports her own message');
+select throws_ok(format($$ select public.report_chat_message(%L, 'spam') $$, :'sys'),
+  '23514', 'report_message_unavailable', 'a system line is not reportable');
+select throws_ok(format($$ select public.report_chat_message(%L, 'spam') $$, gen_random_uuid()),
+  '23514', 'report_message_unavailable', 'nor a message that does not exist');
+select throws_ok(format($$ select public.report_chat_message(%L, 'spam') $$, :'one_to_one'),
+  '23514', 'report_message_unavailable', 'a 1:1 message cannot be reported as a message');
+select tests.act_as(:'ana_id');
+select throws_ok(format($$ select public.report_chat_message(%L, 'spam') $$, :'one_to_one'),
+  '23514', 'report_message_unavailable', 'not even by the other party of the 1:1 chat (it stays unreportable)');
+select tests.act_as(:'jan_id');
+select throws_ok(format($$ select public.report_chat_message(%L, 'spam') $$, :'hm'),
+  '23514', 'report_message_unavailable', 'a message of a group she is not in is unavailable');
+select tests.act_as(:'ines_id');
+select throws_ok(format($$ select public.report_chat_message(%L, 'langweilig') $$, :'hm'),
+  '23514', 'report_reason_invalid', 'the reason must be one of the keys');
+select throws_ok(format($$ select public.report_chat_message(%L, 'spam', %L) $$, :'hm', repeat('x', 1001)),
+  '23514', 'report_note_too_long', 'the note is at most 1000 characters');
+
+-- the report and its excerpt
+select lives_ok(format($$ select public.report_chat_message(%L, 'belaestigung', 'Beleidigung') $$, :'hm'), 'Ines reports Hugo''s message');
+select lives_ok(format($$ select public.report_chat_message(%L, 'unangemessen') $$, :'hgif'), 'and his GIF');
+select lives_ok(format($$ select public.report_chat_message(%L, 'spam') $$, :'hbook'), 'and his book card');
+select is((select count(*)::int from public.reports), 0, 'she cannot read the reports back');
+reset role;
+select is((select row(reported_id, conversation_id, message_id, item_kind, excerpt, post_id, comment_id)::text
+             from public.reports where message_id = :'hm'),
+  row(:'hugo_id'::uuid, :'grp'::uuid, :'hm'::uuid, 'message', 'Das ist unter aller Würde.', null::uuid, null::uuid)::text,
+  'the report names the sender, the group, the message and its words');
+select is((select excerpt from public.reports where message_id = :'hgif'), 'GIF', 'a GIF is worded „GIF“');
+select is((select excerpt from public.reports where message_id = :'hbook'),
+  E'Emma – Austen (quote)\n„Ein Satz“, S. 12\nWie schön.', 'a book card as the Feed words it');
+
+-- the Orga reads the excerpt and nothing else of the group
+select tests.act_as(:'olga_id');
+select is((select count(*)::int from public.admin_reports() where from_message and reported_id = :'hugo_id'), 3,
+  'admin_reports says which reports are about a message');
+select ok(not exists (select 1 from public.admin_reports() where from_message and (from_post or from_comment)),
+  'and not about a post or a comment');
+select is((select array_agg(k order by k) from jsonb_object_keys(
+              (public.admin_report((select r.id from public.reports r where r.message_id = :'hm')) -> 'message')) k),
+  array['created_at', 'deleted', 'excerpt', 'group_name', 'hidden', 'id'],
+  'the message is the excerpt, the group''s name and its state: nothing else');
+select is(public.admin_report((select r.id from public.reports r where r.message_id = :'hm')) #>> '{message,excerpt}',
+  'Das ist unter aller Würde.', 'the excerpt is the words as they were');
+select is(public.admin_report((select r.id from public.reports r where r.message_id = :'hm')) #>> '{message,group_name}',
+  'Lesekreis', 'with the group''s name');
+select ok(not (public.admin_report((select r.id from public.reports r where r.message_id = :'hm')) ? 'members'),
+  'no member list');
+select ok(not (public.admin_report((select r.id from public.reports r where r.message_id = :'hm'))::text like '%Noch eine Zeile%'
+               or public.admin_report((select r.id from public.reports r where r.message_id = :'hm'))::text like '%Von Ines%'),
+  'and no other message of the group');
+select is((select count(*)::int from public.messages), 0, 'the Orga reads no message through the table');
+select throws_ok(format($$ select * from public.conversation_messages(%L) $$, :'grp'),
+  '23514', 'message_conversation_unavailable', 'and she cannot open the group');
+
+-- hide and unhide, logged
+select throws_ok(format($$ select public.admin_hide_message(%L) $$, :'one_to_one'),
+  'P0002', 'admin_message_unavailable', 'she hides a group message only, not a 1:1 one');
+select throws_ok(format($$ select public.admin_hide_message(%L) $$, :'sys'),
+  'P0002', 'admin_message_unavailable', 'nor a system line');
+select lives_ok(format($$ select public.admin_hide_message(%L) $$, :'hm'), 'the Orga hides the message');
+select lives_ok(format($$ select public.admin_hide_message(%L) $$, :'hm'), 'twice is harmless');
+select is((select array_agg(action order by id) from public.admin_log_entries(200) where target_id = :'hm'),
+  array['message_hidden'], 'the Protokoll has one line');
+select is((select target_label || ' ' || (detail ->> 'group') from public.admin_log_entries(200) where target_id = :'hm'),
+  'Hugo Lesekreis', 'naming the sender and the group');
+
+select tests.act_as(:'ines_id');
+select throws_ok(format($$ select public.admin_hide_message(%L) $$, :'hm2'),
+  '42501', 'admin_only', 'a member cannot hide a message');
+select throws_ok(format($$ select public.report_chat_message(%L, 'spam') $$, :'hm'),
+  '23514', 'report_message_unavailable', 'a hidden message is reported no more');
+select is((select row(m.kind, m.body, m.hidden_at is not null)::text from public.conversation_messages(:'grp') m where m.id = :'hm'),
+  row('text', '', true)::text, 'the others read a blank line with hidden_at set');
+select is((select row(m.kind, m.body)::text from public.conversation_message(:'hm') m), row('text', '')::text,
+  'also when the thread fetches it as a quote');
+select is((select body from public.conversation_messages(:'grp') m where m.id = :'hm2'), 'Noch eine Zeile.',
+  'the other messages read as they are');
+select tests.act_as(:'gita_id');
+select is((select body from public.conversation_messages(:'grp') m where m.id = :'hm'), '', 'every member reads the line, not the words');
+select tests.act_as(:'hugo_id');
+select is((select row(m.body, m.hidden_at is not null)::text from public.conversation_messages(:'grp') m where m.id = :'hm'),
+  row('Das ist unter aller Würde.', true)::text, 'its author still reads hers, with hidden_at set');
+select is((select body from public.conversation_message(:'hm') m), 'Das ist unter aller Würde.', 'also in the quote fetch');
+
+select tests.act_as(:'olga_id');
+select lives_ok(format($$ select public.admin_unhide_message(%L) $$, :'hm'), 'the Orga shows it again');
+select lives_ok(format($$ select public.admin_unhide_message(%L) $$, :'hm'), 'twice is harmless too');
+select is((select array_agg(action order by id) from public.admin_log_entries(200) where target_id = :'hm'),
+  array['message_hidden', 'message_unhidden'], 'both are in the Protokoll, once each');
+select tests.act_as(:'ines_id');
+select is((select body from public.conversation_messages(:'grp') m where m.id = :'hm'), 'Das ist unter aller Würde.',
+  'the others read it again');
+
+-- the inbox, the push and the live event of a hide
+reset role;
+select tests.member('Kai') as kai_id \gset
+insert into public.connections (requester_id, addressee_id, status, responded_at) values (:'gita_id', :'kai_id', 'accepted', now());
+insert into public.push_subscriptions (profile_id, endpoint, p256dh, auth)
+  values (:'gita_id', 'https://push.example.test/gita', repeat('B', 87), repeat('a', 22)),
+         (:'ines_id', 'https://push.example.test/ines', repeat('B', 87), repeat('a', 22));
+select tests.act_as(:'hugo_id');
+select (public.send_message(:'grp', 'Letzte Zeile, gleich weg.', gen_random_uuid())).id as hp \gset
+reset role;
+select is((select count(*)::int from public.push_events where message_id = :'hp' and sent_at is null and error is null), 2,
+  'the message queued a push for each of the two members with a device');
+select tests.act_as(:'olga_id');
+select public.admin_hide_message(:'hp');
+reset role;
+select is((select count(*)::int from public.push_events where message_id = :'hp' and error = 'message_hidden'), 2,
+  'hidden before it was sent: both pushes are withdrawn');
+select ok(not exists (select 1 from public.push_events e where e.message_id = :'hp' and public.push_delivery(e.id) is not null),
+  'and the function is handed nothing to send');
+select is((select count(*)::int from public.push_events where message_id = :'hm2'), 0, 'no other message is touched');
+
+select tests.act_as(:'ines_id');
+select is((select row(e ->> 'last_hidden', e ->> 'last_body', e ->> 'last_kind')::text
+             from jsonb_array_elements(public.inbox() -> 'conversations') e where e ->> 'conversation_id' = :'grp'),
+  row('true', '', 'text')::text, 'the others read no words as the group''s last line, and last_hidden');
+select tests.act_as(:'hugo_id');
+select is((select row(e ->> 'last_hidden', e ->> 'last_body')::text
+             from jsonb_array_elements(public.inbox() -> 'conversations') e where e ->> 'conversation_id' = :'grp'),
+  row('true', 'Letzte Zeile, gleich weg.')::text, 'its author still reads hers in the inbox');
+reset role;
+select is((select count(*)::int from realtime.messages
+            where event = 'message.hidden' and payload ->> 'message_id' = :'hp' and (payload ->> 'hidden')::boolean
+              and topic in (public.member_topic(:'gita_id'), public.member_topic(:'ines_id'), public.member_topic(:'hugo_id'))), 3,
+  'the members who may read it, its author included, are told');
+select ok(not exists (select 1 from realtime.messages where event = 'message.hidden' and payload::text like '%Letzte Zeile%'),
+  'and the event carries no words');
+-- Kai joins after the message was written (the group reads since_join): she cannot read it, so she is not told.
+select tests.act_as(:'gita_id');
+select public.add_group_members(:'grp', array[:'kai_id']::uuid[]);
+select tests.act_as(:'olga_id');
+select public.admin_unhide_message(:'hp');
+reset role;
+select is((select count(*)::int from realtime.messages
+            where event = 'message.hidden' and payload ->> 'message_id' = :'hp'
+              and topic in (public.member_topic(:'jan_id'), public.member_topic(:'kai_id'), public.member_topic(:'olga_id'))), 0,
+  'nobody else: not an outsider, not a member who joined after it, not the Orga');
+select is((select count(*)::int from realtime.messages
+            where event = 'message.hidden' and payload ->> 'message_id' = :'hp' and not (payload ->> 'hidden')::boolean), 3,
+  'showing it again tells them too');
+
+-- 5 per 24 h, shared with the other reports
+select tests.act_as(:'gita_id');
+select public.report_chat_message(:'hm', 'spam');
+select public.report_member(:'ines_id', 'spam');
+select public.report_member(:'hugo_id', 'spam');
+select public.report_chat_message(:'hm2', 'spam');
+select lives_ok(format($$ select public.report_chat_message(%L, 'spam') $$, :'hgif'), 'five reports of any kind in a day');
+select throws_ok(format($$ select public.report_chat_message(%L, 'spam') $$, :'hbook'),
+  '23514', 'report_rate_limited', 'a sixth, a message, is refused');
+select throws_ok(format($$ select public.report_member(%L, 'spam') $$, :'ines_id'),
+  '23514', 'report_rate_limited', 'and so is a member report: one limit for all');
+
+-- the excerpt outlives the group
+reset role;
+delete from public.conversations where id = :'grp';
+select is((select row(message_id, conversation_id, excerpt, item_kind)::text from public.reports
+            where reporter_id = :'ines_id' and reported_id = :'hugo_id' and excerpt = 'Das ist unter aller Würde.'),
+  row(null::uuid, null::uuid, 'Das ist unter aller Würde.', 'message')::text,
+  'a report of a message stays with its excerpt when the group is deleted');
 
 -- ----------------------------------------------------- after an account goes
 

@@ -17,7 +17,7 @@ import { createProfile } from '@/data/profile'
 import { useOrgaStore } from '@/stores/orga'
 import { useSessionStore } from '@/stores/session'
 import { completeMember, signUpMember, type Member } from './support/member'
-import { connectMembers } from './support/conversation'
+import { connectMembers, makeGroup } from './support/conversation'
 import {
   TEST_INVITE_LABEL,
   TEST_WEEKEND_PREFIX,
@@ -456,6 +456,51 @@ describe('the Orga', () => {
     )
   })
 
+  it('reads one reported group message as an excerpt, hides it and shows it again (D7)', async () => {
+    const [dora, emil, fritz] = [await signUpMember('Dora Gruppe'), await signUpMember('Emil Gruppe'), await signUpMember('Fritz Gruppe')]
+    for (const m of [dora, emil, fritz]) await completeMember(m)
+    await connectMembers(dora, emil)
+    await connectMembers(dora, fritz)
+    const group = await makeGroup(dora, [emil, fritz], 'Lesekreis')
+    const sent = await createChat(emil.client).send(group, 'Das gehört nicht hierher.', newClientId())
+    await createChat(fritz.client).send(group, 'Eine ganz andere Zeile.', newClientId())
+    const messageId = sent.data!.id
+
+    expect(await createSafety(dora.client).reportMessage(messageId, { reason: 'unangemessen', note: 'Bitte ansehen.' })).toEqual({ error: null })
+
+    const row = (await admin.reports()).data!.find((r) => r.reporter?.id === dora.id && r.reported.id === emil.id)!
+    expect(row).toMatchObject({ reason: 'unangemessen', fromMessage: true, fromPost: false, fromComment: false, resolvedAt: null })
+    const detail = (await admin.report(row.id)).data!
+    expect(detail).toMatchObject({ fromMessage: true, note: 'Bitte ansehen.' })
+    expect(detail.message).toEqual({
+      id: messageId,
+      excerpt: 'Das gehört nicht hierher.',
+      groupName: 'Lesekreis',
+      createdAt: expect.any(String),
+      hidden: false,
+      deleted: false,
+    })
+    // Nothing else of the group reaches her: not the other line, not a member, and she cannot open it.
+    expect(JSON.stringify(detail)).not.toContain('Eine ganz andere Zeile')
+    expect(JSON.stringify(detail)).not.toContain('Fritz')
+    expect((await createChat(orga.client).messages(group)).error).toBe('Dieses Gespräch ist gerade nicht verfügbar.')
+
+    // A member cannot hide it; the Orga can, and everybody but its author reads it blank.
+    expect((await createAdmin(dora.client).hideMessage(messageId)).error).not.toBeNull()
+    expect(await admin.hideMessage(messageId)).toEqual({ error: null })
+    expect((await admin.report(row.id)).data!.message).toMatchObject({ hidden: true })
+    const read = async (viewer: Member) => (await createChat(viewer.client).messages(group)).data!.messages.find((m) => m.id === messageId)!
+    expect(await read(fritz)).toMatchObject({ hidden: true, body: '', kind: 'text' })
+    expect(await read(emil)).toMatchObject({ hidden: true, body: 'Das gehört nicht hierher.' })
+
+    expect(await admin.unhideMessage(messageId)).toEqual({ error: null })
+    expect(await read(fritz)).toMatchObject({ hidden: false, body: 'Das gehört nicht hierher.' })
+
+    const log = (await admin.logEntries({ limit: 200 })).data!.filter((l) => l.targetId === messageId)
+    expect(log.map((l) => l.action).sort()).toEqual(['message_hidden', 'message_unhidden'])
+    expect(log[0]).toMatchObject({ targetLabel: 'Emil Gruppe', detail: { group: 'Lesekreis' } })
+  })
+
   it('bans and unbans, and keeps the Protokoll', async () => {
     expect(await admin.ban(berit.id, 'Test')).toEqual({ error: null })
     expect((await createMembers(ida.client).getMemberProfile(berit.id)).error).toBe(
@@ -483,7 +528,7 @@ describe('the Orga', () => {
     for (const key of ADMIN_ERROR_KEYS) {
       expect(translateAdminError(key)).not.toBe('Da ist etwas schiefgegangen. Bitte versuch es noch einmal.')
     }
-    expect(LOG_ACTIONS).toHaveLength(29)
+    expect(LOG_ACTIONS).toHaveLength(31)
   })
 })
 

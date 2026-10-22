@@ -21,6 +21,7 @@ import { quoteName, quotePreview, type Quoted, type ReplyWords } from '#layers/u
 import { checkVoice, mimeOfPath, voiceMime, type VoiceMime } from '@fabkho/ui/pure/voice'
 import { chat as chatCopy } from '~/copy/chat'
 import { groups as groupsCopy } from '~/copy/groups'
+import { safety as safetyCopy } from '~/copy/safety'
 import { createInbox } from '~/data/inbox'
 import { createGroups, type GroupInfo, type GroupMember } from '~/data/groups'
 import { createMatching, type Reason } from '~/data/matching'
@@ -120,6 +121,8 @@ export type ChatItem = {
   /** A group's system line: who did it and to whom (the page words it: „Mira hat dich hinzugefügt.“); null elsewhere. */
   actorId: string | null
   subjectId: string | null
+  /** The Orga hid this group message (D7): blank for everybody but its author, who reads her words under the line. */
+  hidden: boolean
   kind: MessageKind
   body: string
   createdAt: string
@@ -364,6 +367,9 @@ export const useChatStore = defineStore('chat', () => {
    * row again. One of hers that is still waiting in the queue (its answer was
    * lost, the channel brought the row) leaves the queue: it has arrived.
    */
+  /** What the database leaves of a hidden message for everybody but its author (`message_as_read`). */
+  const BLANK_MESSAGE = { kind: 'text', body: '', media: null, book: null, replyTo: null } as const
+
   function receive(message: Message): boolean {
     if (message.clientId && message.senderId === me.value && queue) {
       queue.remove(message.clientId)
@@ -396,6 +402,7 @@ export const useChatStore = defineStore('chat', () => {
       senderId: m.senderId,
       actorId: m.actorId,
       subjectId: m.subjectId,
+      hidden: m.hidden,
       kind: m.kind,
       body: m.body,
       createdAt: m.createdAt,
@@ -450,6 +457,7 @@ export const useChatStore = defineStore('chat', () => {
         senderId: self,
         actorId: null,
         subjectId: null,
+        hidden: false,
         kind: 'media',
         body: '',
         createdAt: upload.createdAt,
@@ -550,11 +558,13 @@ export const useChatStore = defineStore('chat', () => {
     const known = threads[conversation]?.messages.find((m) => m.id === replyTo) ?? quoted[replyTo]
     if (known) {
       const mine = known.senderId !== null && known.senderId === me.value
+      // The Orga hid it: the database sent it blank, so the quote says why (its author still reads hers).
+      const blank = known.hidden && !mine
       return {
         id: known.id,
         mine,
         name: quoteName(mine, mine ? '' : nameBehind(conversation, known.senderId), replyWords),
-        preview: quotePreview(quotedOf(known), replyWords),
+        preview: blank ? safetyCopy.message.hidden : quotePreview(quotedOf(known), replyWords),
       }
     }
     if (replyTo in quoted) return { id: null, mine: false, name: '', preview: chatCopy.reply.deleted }
@@ -610,6 +620,7 @@ export const useChatStore = defineStore('chat', () => {
       senderId: me.value,
       actorId: null,
       subjectId: null,
+      hidden: false,
       kind: job.kind,
       body: job.body,
       createdAt: job.createdAt,
@@ -1238,6 +1249,24 @@ export const useChatStore = defineStore('chat', () => {
 
   // ------------------------------------------------------------------- live
 
+  /**
+   * `message.hidden` (no words in it): a hide blanks the loaded message the way the database serves it to everybody but its
+   * author (hers keeps her words, with the line); a show reads that one message again, `conversation_message` answers with
+   * what she may read. Nothing loaded, nothing to do.
+   */
+  async function applyHidden(event: { conversationId: string; messageId: string; hidden: boolean }) {
+    const known = threads[event.conversationId]?.messages.find((m) => m.id === event.messageId) ?? quoted[event.messageId]
+    if (!known) return
+    if (event.hidden) {
+      known.hidden = true
+      if (known.senderId !== me.value) Object.assign(known, BLANK_MESSAGE)
+      return
+    }
+    const repo = api()
+    const fresh = repo ? await repo.chat.message(event.messageId) : null
+    if (fresh?.data) Object.assign(known, { ...fresh.data, readAt: known.readAt ?? fresh.data.readAt })
+  }
+
   let listening = false
   function listen() {
     if (listening) return
@@ -1280,6 +1309,8 @@ export const useChatStore = defineStore('chat', () => {
     live.on('group.changed', ({ conversationId: id }) => {
       if (id === conversationId.value) void refreshInfo(id)
     })
+    // The Orga hid or showed one message of a group (D7): the loaded copy follows without a reload.
+    live.on('message.hidden', (event) => void applyHidden(event))
     live.on('resync', () => void catchUp())
     // The member of the open chat deleted her account (#21): the head turns
     // into "Gelöschtes Mitglied" and the composer into the read-only line.

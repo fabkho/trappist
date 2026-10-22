@@ -3,9 +3,10 @@ import { createSafety, translateSafetyError } from '@/data/safety'
 import { useInboxStore } from '@/stores/inbox'
 import { useMapStore } from '@/stores/map'
 import { useSafetyStore } from '@/stores/safety'
-import { connectMembers } from './support/conversation'
+import { connectMembers, makeGroup } from './support/conversation'
 import { completeMember, signUpMember, type Member } from './support/member'
 import { closeApp, launchApp, newDevice } from './support/nuxt'
+import { createChat, newClientId } from '@/data/chat'
 import { sql } from './support/stack'
 
 /**
@@ -132,6 +133,74 @@ describe('a report', () => {
     expect(safety.busy).toBe(false)
     expect(safety.error).toBe(translateSafetyError('report_rate_limited'))
     expect(await reports(ida, berit)).toBe(0)
+  })
+})
+
+describe('a report of a group message (D7)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    closeApp()
+  })
+
+  async function group() {
+    const [ida, berit, cora] = [await signUpMember('Ida Meldet'), await signUpMember('Berit Schreibt'), await signUpMember('Cora Liest')]
+    for (const m of [ida, berit, cora]) await completeMember(m)
+    await connectMembers(ida, berit)
+    await connectMembers(ida, cora)
+    const conversation = await makeGroup(ida, [berit, cora], 'Lesekreis')
+    const sent = await createChat(berit.client).send(conversation, 'Das war nicht nett.', newClientId())
+    return { ida, berit, conversation, messageId: sent.data!.id }
+  }
+
+  it('opens on the reasons with no menu, names the message, and stores the excerpt with it', async () => {
+    const { ida, berit, conversation, messageId } = await group()
+    const { safety } = await opened(ida)
+    safety.startReport({ memberId: berit.id, name: 'Berit', conversationId: conversation, messageId })
+    expect(safety.step).toBe('report')
+
+    expect(await safety.sendReport()).toBe(false)
+    expect(safety.reasonMissing).toBe(true)
+    safety.pick('belaestigung')
+    safety.setNote('  Zum dritten Mal.  ')
+    expect(await safety.sendReport()).toBe(true)
+    expect(safety.step).toBe('thanks')
+
+    const [row] = await sql<{ message_id: string; item_kind: string; excerpt: string; note: string; conversation_id: string }>(
+      'select message_id, item_kind, excerpt, note, conversation_id from public.reports where reporter_id = $1 and reported_id = $2',
+      [ida.id, berit.id],
+    )
+    expect(row).toEqual({
+      message_id: messageId,
+      item_kind: 'message',
+      excerpt: 'Das war nicht nett.',
+      note: 'Zum dritten Mal.',
+      conversation_id: conversation,
+    })
+  })
+
+  it('a message of a 1:1 chat is refused with the sentence, and nothing is stored', async () => {
+    const [ida, berit] = [await signUpMember('Ida Eins'), await signUpMember('Berit Eins')]
+    for (const m of [ida, berit]) await completeMember(m)
+    const conversation = await connectMembers(ida, berit)
+    const sent = await createChat(berit.client).send(conversation, 'Nur wir zwei.', newClientId())
+    const { safety } = await opened(ida)
+    safety.startReport({ memberId: berit.id, name: 'Berit', conversationId: conversation, messageId: sent.data!.id })
+    safety.pick('spam')
+
+    expect(await safety.sendReport()).toBe(false)
+    expect(safety.step).toBe('report')
+    expect(safety.error).toBe(translateSafetyError('report_message_unavailable'))
+    expect((await sql('select 1 from public.reports where reporter_id = $1', [ida.id])).length).toBe(0)
+  })
+
+  it('shares the five a day with the other reports', async () => {
+    const { ida, berit, conversation, messageId } = await group()
+    const { safety } = await opened(ida)
+    for (let i = 0; i < 5; i++) expect(await createSafety(ida.client).report(berit.id, { reason: 'spam' })).toEqual({ error: null })
+    safety.startReport({ memberId: berit.id, name: 'Berit', conversationId: conversation, messageId })
+    safety.pick('spam')
+    expect(await safety.sendReport()).toBe(false)
+    expect(safety.error).toBe(translateSafetyError('report_rate_limited'))
   })
 })
 

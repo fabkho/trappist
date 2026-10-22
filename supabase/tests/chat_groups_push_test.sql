@@ -346,7 +346,7 @@ select ok(exists (select 1 from cron.job where jobname = 'resend-push-events' an
 select ok(has_function_privilege('authenticated', 'public.set_group_mute(uuid, timestamptz)', 'execute'), 'a member mutes her own groups');
 select ok(not has_function_privilege('anon', 'public.set_group_mute(uuid, timestamptz)', 'execute'), 'a visitor does not');
 select ok(not has_function_privilege('authenticated', 'public.group_invite_enqueue(uuid, uuid, uuid[], uuid)', 'execute')
-      and not has_function_privilege('authenticated', 'public.push_enqueue_many(uuid[], text, uuid, uuid, text, uuid)', 'execute'),
+      and not has_function_privilege('authenticated', 'public.push_enqueue_many(uuid[], text, uuid, uuid, text, uuid, uuid)', 'execute'),
   'the enqueues are the database''s own');
 
 select * from finish();

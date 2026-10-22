@@ -49,6 +49,9 @@ async function sweep() {
          or (email like '%.test' and banned_at < now() - interval '${STALE_AFTER}')`,
     params,
   )
+  // A report of a group message points at its group; deleting the swept members in one statement would set that
+  // pointer null on a row whose reporter has just gone, which the foreign key refuses. They go first.
+  await sql(`delete from public.reports where reporter_id in (${users}) or reported_id in (${users})`, params)
   // Profiles, books and weekend links cascade from auth.users; invite codes and
   // weekends are marked by their fixtures.
   await sql(`delete from auth.users where id in (${users})`, params)

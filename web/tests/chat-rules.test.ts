@@ -84,6 +84,13 @@ describe('a message as the app reads it', () => {
       book: null,
       actorId: null,
       subjectId: null,
+      hidden: false,
     })
+  })
+
+  it('reads hidden_at as the Orga\'s hide (D7)', () => {
+    const row = { id: 'm', conversation_id: 'c', sender_id: 's', kind: 'text' as const, body: '', client_id: 'k', created_at: 't', read_at: null }
+    expect(toMessage({ ...row, hidden_at: '2027-05-06T10:00:00Z' }).hidden).toBe(true)
+    expect(toMessage({ ...row, hidden_at: null }).hidden).toBe(false)
   })
 })

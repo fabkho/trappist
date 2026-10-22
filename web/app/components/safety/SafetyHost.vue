@@ -31,6 +31,8 @@ const inChat = () => route.path.startsWith('/friends/')
 
 /** Gone from here: the chat of a blocked member ends in the inbox, her sheet closes. */
 function leave(t: SafetyTarget) {
+  // A message of a group: the block is per pair (D6), the group stays where it is.
+  if (t.messageId) return
   if (inChat() && (route.query.mitglied === undefined || route.query.mitglied === t.memberId)) {
     void router.replace('/friends')
     return

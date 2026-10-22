@@ -128,6 +128,9 @@ export function messagePreview(
   return (body ?? '').replace(/\s+/g, ' ').trim()
 }
 
+/** What a hidden message reads as (D7), in the thread and in the inbox: `copy/safety.ts` words it the same. */
+export const HIDDEN_BY_ORGA = 'Von der Orga ausgeblendet.'
+
 /**
  * One line for a group's row from what the last line is made of: a system line is worded from its people („Mira hat dich
  * hinzugefügt.“, `me` says who is „du“), somebody else's line gets „Mira: “ in front (a member who has gone:
@@ -142,6 +145,8 @@ export function groupPreview(last: GroupLastMessage, me: string | null): string 
     )
     return line
   }
+  // The Orga hid it: the thread says the same where the message was, with no name in front (its author reads her own words).
+  if (last.hidden && !last.mine) return HIDDEN_BY_ORGA
   const text = messagePreview(last.kind, last.body, last.mediaKind, last.book)
   if (last.mine) return text
   return `${last.senderName?.trim() || DELETED_MEMBER_NAME}: ${text}`
