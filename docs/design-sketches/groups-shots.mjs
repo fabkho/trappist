@@ -19,8 +19,10 @@ const PHONES = {
   g3: 'gruppeninfo',
   g4: 'neue-gruppe-wer-ist-dabei',
   g5: 'neue-gruppe-name-und-bild',
-  g6: 'feed-aufruf-gruppenchat-beitreten',
+  g6: 'feed-aufruf-nach-ich-bin-dabei',
   g7: 'lesestand-teilen',
+  g8: 'feed-aufruf-vor-ich-bin-dabei',
+  g9: 'feed-aufruf-der-autorin',
 }
 const browser = await webkit.launch()
 for (const theme of ['papier', 'blau']) {
