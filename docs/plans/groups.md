@@ -1,4 +1,4 @@
-# Group chats: from a buddy read and by hand (plan)
+# Group chats and buddy reads: from a Feed call and by hand (plan)
 
 Plan and mock only, no app code, no migrations. Mock: [`docs/design-sketches/groups.html`](../design-sketches/groups.html)
 (renders: `cd web && node scripts/design-sketches.mjs groups`, one PNG per phone with
@@ -6,6 +6,10 @@ Plan and mock only, no app code, no migrations. Mock: [`docs/design-sketches/gro
 [feed.md](feed.md) (the book posts, „Wer liest mit?“) and the base's README (`@fabkho/ui` v0.6.1). The UI-base plan that this
 builds on is finished and removed from main (#310); its rules (the dependency cap, „Built on top of the chat“) are quoted from
 `git show 390cb8a^:docs/ui-layer-plan.md`.
+
+**Words used here.** A **group** (Gruppe) is a group chat of up to 30 members. A **buddy read** (Buddy-Read) is one book read together *inside*
+a group: the book and a list of chapters, each chapter with its own comment thread; a group can hold several (the owner's model, 2026-10-22).
+A **call** (Aufruf) is the Feed's book post „Wer liest mit?“; a group that comes from a call is a **call's group**.
 
 SPEC.md §9 says **„No group chat. Deferred past v1 entirely … avoids the question of who owns a group.“** This plan answers that
 question; the owner decided to replace it (D0).
@@ -16,16 +20,16 @@ The owner answered „y“ to the fifteen questions of the first draft, each wit
 The body of the plan refers to them as D0–D16.
 
 - **D0 · Group chats replace SPEC §9 „No group chat“**, with the rules below (who runs a group, the size cap, moderation).
-- **D1 · A buddy read becomes a group by the hybrid H** (§ [Buddy reads](#buddy-reads-three-ways-from-a-call-to-a-chat)): the author allows it when
+- **D1 · A buddy read becomes a group by the hybrid H** (§ [From a call to a group](#from-a-call-to-a-group-three-ways)): the author allows it when
   posting („Gruppenchat für alle, die mitlesen“, on by default), **each joiner steps in herself** with „Gruppenchat beitreten“ after „Ich bin dabei“,
   late joiners at any time; the author is the admin.
-- **D2 · History for someone who comes later:** **buddy-read groups show the whole history** (the read's room: everything said since the chat began
+- **D2 · History for someone who comes later:** **a call's group shows the whole history** (the read's room: everything said since the chat began
   stays visible to a later joiner, like a Telegram group or a Discord channel); **groups made by hand start at her joining** (WhatsApp, Signal).
   One column, `chat_groups.history`, set when the group is made.
 - **D3 · Adding people by hand: direct add, only from her own connections, only by admins.** The added member gets a push („Mira hat dich zur
   Gruppe „Krimi-Runde“ hinzugefügt.“) and can leave at once. A setting „Wer darf mich zu Gruppen hinzufügen?“ only if members ask for it.
 - **D4 · At most 30 members** (her included), checked in the database. It also bounds the live fan-out and the push cost.
-- **D5 · Two roles, `admin` and `member`.** The creator (the call's author for a buddy read) is the first admin; an admin may make another member
+- **D5 · Two roles, `admin` and `member`.** The creator (the call's author for a call's group) is the first admin; an admin may make another member
   admin; when the last admin leaves, deletes her account or is banned, the longest member becomes admin. Only admins rename, change the picture,
   add and remove.
 - **D6 · A block inside a group follows the Feed's rule:** nobody is removed, nothing is said; the two stop seeing each other inside the group
@@ -44,26 +48,43 @@ The body of the plan refers to them as D0–D16.
 - **D14 · No phone sharing in groups** („Nummer teilen“ stays 1:1).
 - **D15 · „Gruppenchat beitreten“ appears only after she tapped „Ich bin dabei“**, under „Du bist dabei“: never before, never for a member who has not
   joined the read, and gone again when she takes „Ich bin dabei“ back (§ UI, G6's tests).
-- **D16 · When a buddy read's group comes into being:** lazily, on the first „Gruppenchat beitreten“ (§ [When the group is created](#when-the-group-is-created)).
+- **D16 · When a call's group comes into being:** lazily, on the first „Gruppenchat beitreten“ (§ [When the group is created](#when-the-group-is-created)).
 
 ## Open questions
 
-New points only; everything above is decided.
+New points only; D0–D16 above are decided. Recommended answer first; the plan is written to the recommendations.
 
-1. **May the author close her call's chat later?** Recommended: **yes**, from her post's „⋯“: „Keine neuen Mitglieder im Gruppenchat“ (and back).
+1. **Where a buddy read's chapters come from** (§ [Where the chapters come from](#where-the-chapters-come-from)). Recommended: **she types how
+   many** („Wie viele Kapitel hat das Buch?“ → „Kapitel 1“ … „Kapitel 22“, each renamable), with **„Nach Seiten“** as the other way (a page count,
+   about 50 pages a part). No Open Library lookup: BetterReads' probes (libellus#333) found no chapter list for any German novel in copyright.
+2. **The spoiler marker, and whether the others see it** (§ [Spoilers](#spoilers-one-marker-chapters-veiled-ahead-of-it)). Recommended: one marker
+   per buddy read, „Bis Kapitel n gelesen“; threads of later chapters are veiled until she gets there (or opens one anyway); **the group's members see
+   it as her face on the chapter she has read through** („Lena ist bei Kapitel 7“), never a page, and setting it is optional.
+3. **What a chapter comment can be.** Recommended: **text, replies, the six reactions, GIFs, the „Stelle“ card and a „Spoiler“ mark; no photos,
+   no voice** (§ [What a comment can be](#chapter-threads-what-a-comment-can-be)).
+4. **Who starts and runs buddy reads.** Recommended: **any member starts one** (at most three active per group); admins edit the chapters, finish
+   and archive; while a buddy read has no chapters yet, any member may divide it once.
+5. **Push and unread for chapter comments.** Recommended: **a push only when somebody answers her comment** (switch „Antworten in Buddy-Reads“, on;
+   the group's mute silences it too); no push per comment, and chapter comments count neither in Friends' list nor on the tab, only inside the group
+   (the buddy-read pill and the chapter list). A weekly digest only if members miss it.
+6. **Chapter threads and D2's history window.** Recommended: **every member of the group reads every chapter thread in full**, also in a group made
+   by hand: a chapter thread is the read's shared margin, not the private chat whose window D2 sets.
+7. **May the author close her call's chat later?** Recommended: **yes**, from her post's „⋯“: „Keine neuen Mitglieder im Gruppenchat“ (and back).
    It only stops new joiners stepping in; a group that exists goes on unchanged (§ When the group is created). The plan builds it in G6 unless the
    owner says no.
-2. **The Supabase plan once groups are used.** Photos in groups multiply egress by the group's size, and the Free plan's 5 GB are already exceeded
+8. **The Supabase plan once groups are used.** Photos in groups multiply egress by the group's size, and the Free plan's 5 GB are already exceeded
    (§ Storage). Recommended: **decide after the first month** of real groups, from the dashboard's egress and Realtime numbers; Pro is $25 a month.
 
-## The recommendation in three sentences
+## The recommendation in four sentences
 
 Groups become a third kind of conversation in the existing chat (`conversations.kind = 'group'` with a membership table), so the send queue,
 photos, GIFs, voice, replies, reactions, the private bucket, the sweep and the live channel are reused instead of rebuilt, and every
-1:1 rule keeps working untouched. A buddy read's group comes into being when the first joiner taps „Gruppenchat beitreten“ (shown only after „Ich bin
-dabei“); every later joiner steps in herself, the author is its admin and is told by a push; a group made by hand is created from „Neue Gruppe“ in
-Friends with her connections, added directly. A book card (`messages.kind = 'book'`) shares her progress, a finished book or a passage in
-any chat, drawn by the Feed's book pieces turned into props-only components.
+1:1 rule keeps working untouched. A call's group comes into being when the first joiner taps „Gruppenchat beitreten“ (shown only after „Ich bin
+dabei“), together with its first buddy read for the call's book; every later joiner steps in herself, the author is its admin and is told by a push;
+a group made by hand is created from „Neue Gruppe“ in Friends with her connections, added directly. A buddy read is one book and its chapters inside a
+group, each chapter a comment thread drawn by the chat's own components (its comments are group messages with a `chapter_id`), veiled ahead of her
+one marker „Bis Kapitel n gelesen“ and otherwise tracking nothing. A book card (`messages.kind = 'book'`) shares her progress, a finished book or a
+passage in any chat, drawn by the Feed's book pieces turned into props-only components.
 
 ## What exists today: the 1:1 chat, end to end
 
@@ -106,7 +127,7 @@ the sweep, reactions, replies, push and the export, and every later chat feature
 ask `auth.uid() in (member_a, member_b)`), so groups are invisible to 1:1 code until a group branch is written on purpose. The one
 1:1 helper that would misread a group is `conversation_departed(v)` (null members = departed): it gains `v.kind <> 'group' and …`.
 
-## Buddy reads: three ways from a call to a chat
+## From a call to a group: three ways
 
 Today: a book post of status `buddy` („Wer liest mit?“), the button „Ich bin dabei“ (`join_book_read`, `feed_book_joins`), the sheet „Wer liest
 mit?“ (`feed_book_joiners`) with the line „Ein Gruppenchat für alle, die mitlesen, kommt später.“ (`copy/feedBook.ts` `joiners.chatSoon`;
@@ -149,6 +170,9 @@ Rules of H, all in the database:
   `history = 'all'`, title and `book` from the call, `created_by` = the author), the author as `admin` and the joiner as `member`, the line
   `group_created` with the joiner as actor („Lena hat den Gruppenchat eröffnet.“), and the push `group_added` to the author („Lena hat den
   Gruppenchat zu deinem Aufruf „Effi Briest“ eröffnet.“). From then on the group stands in the author's list and her card says „Gruppenchat öffnen“.
+  In the same transaction it creates the group's **first buddy read** for the call's book (`buddy_reads.source_post_id` = the post, the book's
+  title, author, cover and ISBN, no chapters yet; § [Buddy reads](#buddy-reads-one-book-and-its-chapters-inside-a-group)), so the group is never
+  without the read it was made for.
 - **Two joiners at once.** The lock puts them in a row: the first creates, the second finds the group and is added (`group_joined`, „Sofia ist
   dazugekommen.“). `chat_groups.source_post_id unique` is the backstop: an insert that ever loses on that key reads the existing group and adds
   her to it instead (`on conflict (source_post_id) do nothing` + a select, inside the same function). A second tap of the same joiner returns the
@@ -239,7 +263,7 @@ alter table public.messages
 
 - **Membership is a row per member and group**, kept after she leaves (`left_at`, `left_reason`): the „removed“ rule needs it, and coming
   back is an update (new `joined_at`). The cap (30) and the last-admin rule are checked in the functions under an advisory lock per group.
-- **System lines** (`kind = 'system'`, `sender_id` null as today, `body` a key): `group_created` (actor: who made it; for a buddy read its first joiner), `group_added` (actor adds subject),
+- **System lines** (`kind = 'system'`, `sender_id` null as today, `body` a key): `group_created` (actor: who made it; for a call's group its first joiner), `group_added` (actor adds subject),
   `group_joined` (subject stepped in), `group_left`, `group_removed`, `group_renamed`, `group_photo`, `group_admin` (subject is admin now),
   `call_gone`. The app words them from the ids, „Du“/„dich“ for herself, „Gelöschtes Mitglied“ for a null.
 - **A buddy group's book** is a snapshot (`chat_groups.book`) so the group keeps its cover and title when the call is deleted, and the „Lesestand“
@@ -296,7 +320,7 @@ All `security definer`, revoke `public`/`anon`, grant `authenticated` unless int
 | `send_message`, `send_media`, `send_voice` | G1 | unchanged signatures; the gate inside `post_message` becomes `conversation_writable`; `share_phone` refuses a group (`message_phone_group`) |
 | `mark_read(p_conversation, p_up_to)` | G1 | group: `last_read_at = greatest(last_read_at, up_to)`; `message.read` to her own topic only |
 | `inbox()`, `inbox_summary()` | G2 | group rows beside 1:1 rows: `kind`, `title`, `photo_path`, `book_cover`, `faces` (two members other than her, for the pair), `member_count`, last message with its sender's first name, `unread` (after her cursor, not hers, not system, visible senders), `muted`; a muted group's unread does not count for the tab dot |
-| `enter_book_chat(p_post)`, `set_book_chat(p_post, p_open)` | G6 | see „Buddy reads“ and „When the group is created“; `feed_book` / `feed_post` also answer `group_chat`, `group_id` (when one exists) and `in_group` for the card |
+| `enter_book_chat(p_post)`, `set_book_chat(p_post, p_open)` | G6 | see „From a call to a group“ and „When the group is created“; `feed_book` / `feed_post` also answer `group_chat`, `group_id` (when one exists) and `in_group` for the card |
 | `set_group_mute(p_conversation, p_until)` | G5 | own row; null = sound on, `'infinity'` = always |
 | `send_book(p_conversation, p_book jsonb, p_body, p_client_id, p_reply_to)` | G7 | a book card in any conversation she may write into; cover path from the `books` function (`{store}`), as for a Feed book post |
 | `set_group_photo(p_conversation, p_path)` | G9 | admin; the object in the group's folder, uploaded, unused; the old one to the trash |
@@ -318,7 +342,7 @@ channel each device holds. A group message is sent to each active member's topic
 | A member removed or leaving | Realtime checks the policy when she joins: her open channel goes on receiving until it rejoins | the next message is not sent to her |
 | A block inside the group | the same payload reaches everybody: either it leaks to the device of the one who blocked, or it carries no content and every listener reads the message again through the RPC (n reads per message on a database whose CPU forty members already saturated) | the trigger skips that pair |
 
-New and changed events: `message.new` and `message.reaction` (fan-out as above), `message.read` (group: only to her own other devices),
+New and changed events: `message.new` (a chapter comment carries its `chapter_id`) and `message.reaction` (fan-out as above), `buddy_read.changed`, `message.read` (group: only to her own other devices),
 `group.changed {conversation_id}` (members, name, picture, roles; to every active member and to one who was just removed: her list drops the
 row). Limits (supabase.com/docs/guides/realtime/limits, read 2026-10-20): Free 200 concurrent connections, 100 messages a second, 2 M a month,
 256 KB a payload, 100 channels per connection; Pro 500 / 500 / 5 M (then $2.50 per million). Connections do not change (one per device). A
@@ -336,6 +360,7 @@ per group only if groups grow past ~50 or need typing indicators.
   Stelle geteilt.“ (the last three in 1:1 too, with the title „Neue Nachricht“); added: title „Neue Gruppe“, „Mira hat dich zur Gruppe
   „Krimi-Runde“ hinzugefügt.“ / to a call's author „Lena hat den Gruppenchat zu deinem Aufruf „Effi Briest“ eröffnet.“ Tag `chat:<conversation>`
   (the service worker's folding works as for 1:1), tap `/friends/<conversation>`.
+- **Buddy reads** add one kind, `chapter_reply` (a push only when somebody answers her chapter comment; § Buddy reads, Unread and push).
 - **Mute** per group on her membership row: „8 Stunden“, „1 Woche“, „Immer“, „Ton an“. A muted group shows its unread count in the list,
   sends no push and does not light the Friends dot (WhatsApp's way).
 - **Einstellungen** → Benachrichtigungen → the chat group gains „Nachrichten in Gruppen“ (on), with the footnote „Einzelne Gruppen stellst du in
@@ -361,7 +386,7 @@ per group only if groups grow past ~50 or need typing indicators.
 | Reaction | the same six; a ❤️ on a finished book is a reaction like any other |
 | Push | „Mira hat ihren Lesestand geteilt.“ / „… ein Buch beendet.“ / „… eine Stelle geteilt.“ |
 | Export | her book messages with the payload |
-| Later | „Wo stehen alle?“ in a buddy group's info (each member's latest page of the group's book, from her last `reading` card); a spoiler veil for a passage ahead of her page (the base plan's „Spoiler veil“) |
+| Chapters | in a group with a buddy read of the same book the card may point at a chapter (`book.chapter_id`), § [Buddy reads](#buddy-reads-one-book-and-its-chapters-inside-a-group); „Wo stehen alle?“ is the buddy read's marker, not the card |
 
 **What the Feed and the chat share:** the pure data (`data/feedBook.ts` → a framework-free `data/bookMoment.ts`: the type, `bookProgress`, `starsText`,
 `pageNumber`, the draft and its problems, `bookPayload`; the Feed re-exports), the copy (`feedBook.status`, `card`, `quote`, `composer`), and the
@@ -369,9 +394,252 @@ components turned props-only (they take a `post` and call `useFeedStore` today):
 `components/book/`, with `open-book` / `open-quote` emits; the Feed's `FeedBookReading`/`FeedBookQuote` become thin wrappers. `FeedBookCall`
 (the call and the joiners) stays the Feed's.
 
+## Buddy reads: one book and its chapters inside a group
+
+The owner's model (2026-10-22). Members track their reading elsewhere (Goodreads, StoryGraph), so **nothing here tracks reading**: a buddy read is
+a community feature for reading one book together. A group keeps its group chat for everything (the book, other books, anything else); a buddy read
+adds the book and a thread per chapter.
+
+| | |
+|---|---|
+| **Group** | its group chat, and 0…n buddy reads (one to many) |
+| **Buddy read** | one book (as a Feed book post holds it: title, author, our cover, ISBN), a status (`active`, `finished`, `archived`), its chapters |
+| **Chapter** | a position, a title, an optional page range; tapping it opens its comment thread |
+| **Her marker** | „Bis Kapitel n gelesen“, one per buddy read: the one thing she records; it opens the threads up to n (§ Spoilers) |
+
+- **From a call:** the first „Gruppenchat beitreten“ creates the group and, in the same transaction, its first buddy read for the call's book,
+  linked to the call (`source_post_id`) and without chapters yet (§ [When the group is created](#when-the-group-is-created)). Its first screen asks for
+  them (§ Where the chapters come from).
+- **By hand:** any member starts another from the group (the pill, or „Buddy-Reads“ in the group info → „Neuer Buddy-Read“: a book from the book
+  search, then the chapters) — open question 4; at most **three active** per group. The group chat gets the line „Lena hat einen Buddy-Read
+  gestartet: Emma.“
+- **Status:** `active` (in the pill, threads open); `finished` (an admin's „Buddy-Read abschließen“: under „Abgeschlossen“, threads still writable,
+  people talk after the last page); `archived` (an admin's „Archivieren“: read-only, under „Frühere Buddy-Reads“ in the group info). An admin may take
+  either back. Who reads a buddy read is simply the group: no membership of its own.
+
+### Data model
+
+`messages`, `conversations` and `push_events` are hot tables: the migration opens with `set lock_timeout = '3s'; set statement_timeout = '60s';`.
+
+```sql
+create table public.buddy_reads (
+  id              uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references public.chat_groups on delete cascade,
+  source_post_id  uuid unique references public.feed_book_posts (post_id) on delete set null,  -- the call it was made for
+  book_title      text not null,       -- the book, a snapshot with feed_book_posts' checks (title 1–200, author ≤ 200,
+  book_author     text,                --   cover '^books/[0-9a-f]{32}\.(jpg|png|webp)$', ISBN)
+  book_cover      text,
+  book_isbn       text,
+  status          text not null default 'active' check (status in ('active', 'finished', 'archived')),
+  chapters_from   text check (chapters_from in ('count', 'pages')),   -- null: not divided yet
+  created_by      uuid references public.profiles on delete set null,
+  client_id       uuid,
+  created_at      timestamptz not null default now(),
+  finished_at     timestamptz,
+  archived_at     timestamptz,
+  unique (created_by, client_id)
+);
+create index buddy_reads_conversation_idx on public.buddy_reads (conversation_id);
+
+create table public.buddy_read_chapters (
+  id            uuid primary key default gen_random_uuid(),
+  buddy_read_id uuid not null references public.buddy_reads on delete cascade,
+  position      smallint not null check (position between 1 and 101),
+  kind          text not null default 'chapter' check (kind in ('chapter', 'end')),  -- 'end' = „Das ganze Buch“, always last
+  title         text not null check (char_length(title) between 1 and 120),
+  start_page    integer,
+  end_page      integer,
+  check ((start_page is null) = (end_page is null)),
+  check (start_page is null or (start_page between 1 and 10000 and end_page between start_page and 10000)),
+  unique (buddy_read_id, position)
+);
+
+create table public.buddy_read_marks (           -- her marker: the only thing she records
+  buddy_read_id uuid not null references public.buddy_reads on delete cascade,
+  member_id     uuid not null references public.profiles on delete cascade,
+  read_through  smallint not null default 0,      -- the last chapter position she has read; 0 = not started
+  updated_at    timestamptz not null default now(),
+  primary key (buddy_read_id, member_id)
+);
+
+create table public.buddy_read_cursors (         -- unread per chapter
+  chapter_id    uuid not null references public.buddy_read_chapters on delete cascade,
+  member_id     uuid not null references public.profiles on delete cascade,
+  last_read_at  timestamptz not null,
+  primary key (chapter_id, member_id)
+);
+
+alter table public.messages
+  add column chapter_id uuid references public.buddy_read_chapters on delete cascade,  -- a chapter comment; null = the group chat
+  add column spoiler    boolean not null default false;                               -- veiled until tapped (chapter comments only)
+create index messages_chapter_idx on public.messages (chapter_id, created_at desc) where chapter_id is not null;
+-- messages_chapter_kinds: chapter_id is null, or kind = 'text', or a KLIPY GIF (media_url), or kind = 'book' with book->>'status' = 'quote'
+-- spoiler only on chapter comments
+```
+
+- **Chapters:** at most 100 plus „Das ganze Buch“; positions without gaps. Renaming is free; a chapter with comments cannot be removed (its thread would
+  vanish), an empty one can; the division can change only while no chapter has comments (then only renaming and adding at the end).
+- **Who divides and edits:** while a buddy read has no chapters, **any member** may divide it once (a call's buddy read starts empty, and an author who
+  never comes back must not stall it); after that the admins (D5).
+- **A group from a call made before this package** gets its buddy read in the package's migration (from `chat_groups.source_post_id` and `book`).
+- RLS: none of the four tables is readable directly; the functions below ask `group_member_active` and apply D6's block filter, set-based.
+  D2's history window applies to the group chat only: every member reads every chapter thread in full (open question 6).
+
+### Chapter comments are group messages with a `chapter_id`
+
+| | **A · `messages.chapter_id`** (decided) | B · a conversation per chapter | C · a `chapter_comments` table, like `feed_comments` |
+|---|---|---|---|
+| Reuse | everything the group chat has: `post_message` (idempotency, rate, order), the save queue (the job gains `chapterId`), GIFs, replies, reactions, live fan-out, D6, D7 reports and the Orga's hide, deletion's anonymising, the export | same, but every chapter needs its own membership, cursor and mute rows or a delegation to the group's | none of the chat: its own send, read, reactions, report, hide, export, live event and push; no offline queue |
+| Screen | `UiChatThread` + `UiBubble`, the chat members already know | same | a comment list (the Feed's, one reply level) |
+| Cost | every group-chat read adds `chapter_id is null`; a nullable column and a partial index on a hot table | n conversations per buddy read in every query that lists conversations | a second message system to keep in step |
+
+**A.** A chapter thread is a filtered view of the group's conversation: `conversation_messages(conversation, before, limit, after, p_chapter)` returns
+the chapter's comments (or, with `p_chapter` null, the group chat without them); `mark_read(conversation, up_to, p_chapter)` moves
+`buddy_read_cursors`; `inbox()`'s last line and unread count ignore chapter comments; `post_message` checks that the chapter belongs to a
+buddy read of this conversation that is not archived and that the kind is allowed. The reply quote is the threading a comment section needs („Antwort
+an Lena“); a reply stays inside its chapter (`message_reply_unavailable` otherwise). The Feed's comment list would have meant a second pipeline for one
+screen.
+
+### Where the chapters come from
+
+Trappist has no ebooks and its books carry no chapter list. BetterReads' plan (libellus#333, part D) probed the sources with real calls:
+
+| Source | For Trappist | Verdict |
+|---|---|---|
+| **A count** („Wie viele Kapitel hat das Buch?“ → „Kapitel 1“ … „Kapitel 22“), renamable | always works; whoever reads it has the book in hand | **the default** |
+| **Page ranges** from a page count (about 50 pages a part, „Seite 1–50“) | works without chapters; the call's `page_count` (optional) prefills it | **the other way**, in the same sheet |
+| A typed list of titles | precise, slow on a phone | by renaming after the count |
+| Open Library `table_of_contents` | 0 of 5 probed ISBNs, nothing for German novels in copyright, a few English classics | skip |
+| Google Books, Apple, Hardcover, DNB (scanned TOC PDFs) | no TOC field, or fiction rarely | skip |
+| The list of an earlier buddy read of the same book on Trappist (by ISBN, else title and author) | free once a book was read together, grows with use (libellus' `book_chapters`) | **later**: one query, worth it once a book comes round twice |
+
+Above 30 chapters the sheet offers „je 2“ / „je 3 Kapitel zusammen“ (libellus: 61 threads is too many for a handful of readers): rows „Kapitel 1–2“.
+„Das ganze Buch“ is always added last: the thread for the end, open once she has read the last chapter.
+
+### Spoilers: one marker, chapters veiled ahead of it
+
+- **Her marker** „Bis Kapitel n gelesen“ (0 = not started): set in the sheet „Wie weit bist du?“ (radio rows of the chapters, „Noch nicht angefangen“
+  first), or with „Kapitel 7 gelesen“ at the foot of a thread she opened ahead. Optional; nothing else is recorded: no page, no dates, no history.
+- **Open:** the chapters up to her marker, and „Das ganze Buch“ once she has read the last one. **Veiled:** every other chapter. A veiled row shows
+  its number only („Kapitel 9“: a renamed title can spoil, „Effis Tod“), its comment count and who is there, never a line of a comment.
+- **Opening one anyway:** a tap asks first (`UiConfirm` „Kapitel 9 kann dir etwas verraten.“ / „Du bist bis Kapitel 6.“ / „Trotzdem öffnen“ / „Lieber
+  nicht“); the choice is remembered on her device for that chapter, and her marker does not move.
+- **Inside an open thread**, a comment marked „Spoiler“ (for one that reaches beyond its chapter) is veiled for everybody until tapped.
+- **Who sees her marker** (open question 2): the group's members, as her face on the row of the chapter she has read through („Lena und Sofia sind
+  hier“); D6's block filter applies. It is a chapter, never a page. The pace of the others is the point of reading together; a member who wants none of
+  it leaves the marker unset and opens chapters with the confirm.
+- **The veil is drawn by the app, not enforced by the database.** A spoiler among friends is a courtesy, not a secret: the database gives a chapter's
+  comments to every member and the store veils them by her marker, one rule in one place, tested in Vitest (libellus#333 gates in SQL because its
+  sections are long and every message carries an anchor). What must never show a comment's words outside its thread is fixed instead: the pill, the
+  chapter list, Friends' list and push carry counts and names only.
+
+### Chapter threads: what a comment can be
+
+| Kind | In a chapter thread | Why |
+|---|---|---|
+| Text (1–2000) | yes | |
+| Reply (the quote) | yes | the threading a comment section needs |
+| The six reactions | yes | agreement without a message |
+| GIF (KLIPY's address) | yes | no storage, no egress of ours |
+| „Stelle“ (`book` card, status `quote`, the buddy read's book prefilled, a page) | yes | the natural thing to discuss a chapter with |
+| „Spoiler“ mark | yes | the one courtesy the chapter gate cannot give |
+| Photo | **no** | egress times the group, and a photographed page spoils more than words; the group chat has photos |
+| Voice | **no** | a comment section is skimmed; a recording cannot be skimmed or veiled |
+| „Lese gerade“ / „Gerade beendet“ cards | **no** | the marker is her progress; a finished book belongs in the group chat |
+
+No editing or deleting in v1, as in the chat; the Orga hides (D7); a later „Löschen“ comes through `UiReactionBar` `actions`.
+
+### Unread and push
+
+- **Unread per chapter** (`buddy_read_cursors`): comments after her cursor, not hers, from members she may see. Counts show on the chapter's row (as
+  „neu“ only on open chapters; a veiled row shows its total), on the pill in the group chat („4 neue Kommentare“ across her open chapters) and on the
+  buddy read's row in the group info. **Not** in Friends' list, **not** on the tab dot.
+- **Push** `chapter_reply`: to the writer of the comment that was answered (not herself, not a muted group, not blocked, switch
+  `notification_prefs.buddy_replies` „Antworten in Buddy-Reads“, on). Title „Effi Briest · Kapitel 7“, „Lena hat dir geantwortet.“; tap → the thread at the
+  reply. No push per comment, none for a new buddy read (its line in the group chat is an ordinary unread line), none for a moved marker.
+- **Mute:** the group's mute (D12) also silences reply pushes; no mute per buddy read. A weekly digest („12 neue Kommentare in Effi Briest“) only if
+  members miss it.
+- **Live:** chapter comments fan out like group messages (`message.new` carries `chapter_id`, the store routes it); `buddy_read.changed {buddy_read_id}`
+  when chapters, status or someone's marker change. A handful of small events a day per buddy read.
+
+### The Feed and the book card
+
+- **The call and its buddy read** point at each other: `buddy_reads.source_post_id`; the buddy read's head has „Zum Aufruf“ (when she may read the post);
+  the „Wer liest mit?“ sheet gets a row „Buddy-Read: 22 Kapitel“ for members of the group. The call's card stays as D15 draws it. A deleted or hidden
+  call treats the buddy read as it treats the group (§ When the group is created): the link becomes null, the buddy read goes on.
+- **The book card points at a chapter:** a `book` message in the group chat may carry `chapter_id` in its payload (checked by `send_book`: a chapter of a
+  buddy read of this group with the same book). The card then reads „Kapitel 7“ and a tap opens that thread, under the same veil: a card pointing past
+  her marker says „Kapitel 9“ and opens through the confirm. Sharing a card never moves her marker.
+
+### Screens (mock g10–g14)
+
+- **The pill in the group chat** (g10): under the top bar, a glass pill „Buddy-Read · Effi Briest · bis Kapitel 6 · 4 neu“ (with several: „3
+  Buddy-Reads“ → a sheet listing them, active first); a tap opens the buddy read. It needs an additive slot under `UiChatThread`'s top bar (below).
+- **The buddy read** (g11, `/friends/<conversation>/lesen/<buddyRead>`): a pushed screen. The head (cover `md`, title in the serif, author, a mono
+  line „Buddy-Read · 22 Kapitel · ab 1. November“, „Zum Aufruf“); „Dein Stand“ as a row („Bis Kapitel 6 gelesen“ → the marker sheet); the eyebrow
+  „Kapitel“ over a `UiRowGroup`: the number in mono, the title, the faces of who is there (`UiAvatarStack`, `xs`), the count and a „neu“ dot, a chevron;
+  veiled rows with an eye-off icon, the number only, the count, faint; „Das ganze Buch“ last. Without chapters: „Noch keine Kapitel.“ with „Kapitel
+  einteilen“. The top bar's „⋯“ (admins): „Kapitel bearbeiten“, „Buddy-Read abschließen“, „Archivieren“ (each through `UiConfirm`: „Alle können
+  weiter kommentieren.“ / „Danach nur noch lesbar, unter „Frühere Buddy-Reads“.“).
+- **A chapter's thread** (g12, `/friends/<conversation>/lesen/<buddyRead>/<position>`): the group chat's page in chapter mode: `UiChatThread` with the
+  head „Kapitel 7“, its title, the book small and „12 Kommentare“; names over runs and faces as in the group; `UiComposer` with `gifs`, without
+  `photoAccept` and `voiceMaxMs`, and two chips: „Stelle“ and „Spoiler“ (a toggle, `aria-pressed`, for the next comment). A spoiler comment is
+  `UiBubble` `veiled` („Spoiler · Zum Lesen antippen“, a button for VoiceOver; the words are not in the accessibility tree until revealed). A thread
+  opened ahead of her marker ends with „Kapitel 7 gelesen“.
+- **„Wie weit bist du?“** (g13): a `UiSheet` with native radio rows (APG radio group), „Noch nicht angefangen“ first, the current one checked,
+  „Sichern“; the footnote „Die anderen sehen nur das Kapitel, nie die Seite.“
+- **„Kapitel einteilen“** (g14): `UiSegmented` „Nach Kapiteln“ / „Nach Seiten“; „Wie viele Kapitel?“ (digits, 1–100) or „Seitenzahl“ and „Etwa 50 Seiten
+  je Teil“; the preview rows below („Kapitel 1“ … „Kapitel 22“, „Das ganze Buch“); above 30 chapters „je 2 zusammen“ / „je 3 zusammen“; „Einteilen“.
+  „Neuer Buddy-Read“ is the same sheet with the book search first.
+- **Accessibility:** a veiled row is a button named „Kapitel 9, verborgen, 12 Kommentare“; the faces on a row are one image named „Lena und Sofia
+  sind hier“; the confirm is `UiConfirm`; 44 px rows; every swipe and long press in the thread keeps the chat's tap alternatives.
+- **Copy** (new, `app/copy/buddyRead.ts`): „Buddy-Read“, „Kapitel“, „Das ganze Buch“, „Dein Stand“, „Bis Kapitel {n} gelesen“, „Noch nicht angefangen“,
+  „Wie weit bist du?“, „Kapitel {n} gelesen“, „Trotzdem öffnen“, „Lieber nicht“, „Kapitel einteilen“, „Nach Kapiteln“, „Nach Seiten“, „Wie viele Kapitel
+  hat das Buch?“, „Neuer Buddy-Read“, „Abgeschlossen“, „Frühere Buddy-Reads“, „Spoiler · Zum Lesen antippen“, „Noch niemand hat etwas zu diesem Kapitel
+  geschrieben.“; refusals „Höchstens drei Buddy-Reads gleichzeitig in einer Gruppe.“ · „Ein Kapitel mit Kommentaren lässt sich nicht entfernen.“ · „Dieser
+  Buddy-Read ist archiviert.“ · „Fotos und Sprachnachrichten gehören in den Gruppenchat.“
+
+### RPCs (buddy reads)
+
+| Function | What |
+|---|---|
+| `create_buddy_read(p_conversation, p_book jsonb, p_client_id)` | an active member; at most three active; the book with feed_book_posts' checks; the line `buddy_read_started`; idempotent |
+| `set_buddy_chapters(p_buddy_read, p_from, p_count, p_per, p_page_count)`, `rename_buddy_chapter(p_chapter, p_title)`, `add_buddy_chapter(p_buddy_read, p_title)`, `remove_buddy_chapter(p_chapter)` | the rules above (any member while empty, then admins) |
+| `set_buddy_mark(p_buddy_read, p_read_through)` | her own row, 0…last chapter |
+| `buddy_read(p_id)` | the screen: book, status, source post (if readable), chapters `[{id, position, kind, title, pages, count, unread}]`, marks `[{member, read_through}]` of members she may see, hers, `can_manage` |
+| `group_buddy_reads(p_conversation)` | the pill and the group info: each read's book, status, her marker and the new count over her open chapters |
+| `finish_buddy_read`, `archive_buddy_read`, `reopen_buddy_read` | admins |
+| `conversation_messages`, `mark_read`, `send_message`, `send_media` (GIF only), `send_book` (`quote` only) | gain `p_chapter` (and `p_spoiler` for the sends); the group chat passes null |
+
+### Moderation, deletion, export
+
+As decided for groups: D6 per pair inside threads and on the faces; D7's report from the bar of a chapter comment (the excerpt names „Kapitel 7, Effi
+Briest“), the Orga's hide; leaving the group loses its buddy reads; a deleted account's comments stay anonymised, her marks and cursors go; a group's
+deletion takes its buddy reads with it. The export lists her comments (with their chapter and book) and her markers.
+
+### What goes in the base for buddy reads
+
+- **`UiChatThread`** additive slot `banner` (under the top bar, over the list, which makes room for it): the pill. Generic: any pinned line of a thread.
+- **`UiBubble`** additive prop `veiled` (+ `ui.text.chat.veiled`): the spoiler veil the UI-base plan already listed under „Built on top of the chat“;
+  BetterReads' hidden-ahead messages (libellus#333) are the same thing.
+- **The chapter list, the marker sheet and the setup sheet** stay in Trappist (`components/buddyRead/`), props-only: a row takes `{number, title,
+  count, unread, faces, veiled}` and emits `open`; BetterReads' sections (page or percent ranges) fit the same row shape, so the file can move later.
+  Nothing is built for BetterReads now.
+
+### pgTAP (`supabase/tests/buddy_reads_test.sql`)
+
+The first step-in of a call creates exactly one buddy read with the call's book and no chapters, and an old call's group gets one by the migration;
+`create_buddy_read` by any active member, refused for a left, removed or banned member and above three active; the division by count, by pages, with
+grouping, „Das ganze Buch“ last, any member while empty and only admins after, no removal of a chapter with comments, renaming free; markers: own row only,
+range, visible to members but not across a block; `conversation_messages` with and without `p_chapter` (the group chat never shows chapter comments, a
+thread never shows another's); the kinds a chapter accepts (photo and voice refused), `spoiler` only on chapter comments, a reply stays in its chapter;
+archived refuses comments, finished does not; cursors and counts (blocked senders not counted); the inbox ignores chapter comments; the reply push to the
+answered writer only, muted group, switch, block; D7 report and Orga hide on a chapter comment; deletion and export; D6 inside a thread. The 1:1 suites and
+`chat_groups_test.sql` stay green.
+
 ## UI
 
-Mock: `docs/design-sketches/groups.html` (phones g1–g9, both themes). Copy goes into a new `app/copy/groups.ts`; test ids `inbox.*`, `chat.*`,
+Mock: `docs/design-sketches/groups.html` (phones g1–g14, both themes; g10–g14 are the buddy reads). Copy goes into a new `app/copy/groups.ts`; test ids `inbox.*`, `chat.*`,
 `group.*`, `groupNew.*`.
 
 - **Chat list** (g1, `pages/friends/index.vue`, section 3): the heading row „Gespräche“ gets the button „Neue Gruppe“ (`UiButton` quiet, `sm`,
@@ -383,11 +651,11 @@ Mock: `docs/design-sketches/groups.html` (phones g1–g9, both themes). Copy goe
 - **Group chat** (g2, the same route `/friends/<conversation>`): `UiChatThread` with `sameRun` keyed by sender; on theirs the name over the first
   bubble of a run (`UiBubble sender`, `footnote` `inkMuted` medium: no coloured names, DESIGN §2) and her face (`xs`) beside the last bubble of a run
   (a new additive `UiBubble` slot, below); `author` per message for VoiceOver („Mira: …“); no „Gelesen“. The head: the picture / cover / pair (`xl`),
-  the title in the serif, a mono line („Buddy-Read · 6 Mitglieder“ / „Gruppe · 4 Mitglieder“), for a buddy group the book with „Zum Aufruf“. The
+  the title in the serif, a mono line („Buddy-Read · 6 Mitglieder“ / „Gruppe · 4 Mitglieder“), for a call's group the book with „Zum Aufruf“, and under the top bar the buddy-read pill (§ Buddy reads). The
   top bar: back, the title once the head scrolled away, an info button („Gruppeninfo“). System lines centred and quiet as today. A member who
   left while it is open sees the composer's place say „Du bist nicht mehr in dieser Gruppe.“ (`UiChatThread notice`).
-- **Group info** (g3, `UiSheet` „Gruppe“): the picture and title (admins: „Name ändern“, „Bild ändern“ rows, each a sheet with „Sichern“), a buddy
-  group's book (→ book sheet, „Zum Aufruf im Feed“), „Stumm“ (value „Aus“ / „8 Std.“ / „bis Mo., 9:00“ / „Immer“; a sheet with four radio rows and the
+- **Group info** (g3, `UiSheet` „Gruppe“): the picture and title (admins: „Name ändern“, „Bild ändern“ rows, each a sheet with „Sichern“), a call's
+  group's book (→ book sheet, „Zum Aufruf im Feed“), the section „Buddy-Reads“ (§ Buddy reads), „Stumm“ (value „Aus“ / „8 Std.“ / „bis Mo., 9:00“ / „Immer“; a sheet with four radio rows and the
   footnote „Du siehst neue Nachrichten weiter in der Liste, ohne Push und ohne Punkt am Tab.“), the eyebrow „6 Mitglieder“ over one row per member
   (face, name, „Admin“ in mono, „Du“; a tap opens her member sheet, where report and block are as today); admins: a ⋯ per row („Zur Admin machen“,
   „Aus der Gruppe entfernen“ → `UiConfirm` „Lena aus der Gruppe entfernen?“ / „Sie sieht die Gruppe danach nicht mehr. Alle sehen, dass du sie
@@ -427,7 +695,7 @@ Mock: `docs/design-sketches/groups.html` (phones g1–g9, both themes). Copy goe
   „Eine Gruppe hat höchstens 30 Mitglieder.“ · „Du kannst nur Mitglieder hinzufügen, mit denen du verbunden bist.“ · „Das dürfen nur Admins.“ ·
   „Diese Gruppe gibt es nicht mehr.“ · „Diese Gruppe ist voll.“ · „Tippe zuerst auf „Ich bin dabei“.“ · „Zu diesem Aufruf kommt gerade niemand neu in den Gruppenchat.“ · „Du bist nicht mehr in diesem Gruppenchat.“ ·
   „Du hast heute schon viele Gruppen erstellt. Versuch es morgen wieder.“
-- **System lines:** „Mira hat die Gruppe erstellt.“ (by hand) / „Lena hat den Gruppenchat eröffnet.“ (a buddy read's first joiner) · „Mira hat Lena hinzugefügt.“ / „Mira hat dich hinzugefügt.“ · „Lena ist dazugekommen.“ ·
+- **System lines:** „Mira hat die Gruppe erstellt.“ (by hand) / „Lena hat den Gruppenchat eröffnet.“ (a call's group, by its first joiner) · „Mira hat Lena hinzugefügt.“ / „Mira hat dich hinzugefügt.“ · „Lena ist dazugekommen.“ ·
   „Lena hat die Gruppe verlassen.“ · „Mira hat Lena entfernt.“ · „Mira hat die Gruppe umbenannt.“ · „Mira hat das Gruppenbild geändert.“ · „Lena ist
   jetzt Admin.“ · „Der Aufruf im Feed wurde gelöscht. Die Gruppe bleibt.“
 
@@ -439,6 +707,7 @@ Mock: `docs/design-sketches/groups.html` (phones g1–g9, both themes). Copy goe
 | `UiBubble` additive slot `face` (beside theirs on the last bubble of a run, its width reserved on the others) | **base** | runs keyed by sender with a face per run, the base plan's first item for groups; a wrapper in the app would break the bubble's swipe and the reaction bar's placement |
 | `UiReactionBar` / `UiBubble` additive `actions: {id, label, icon}[]` + `action` emit | **base** | „Melden“ on a group message (and later „Löschen“) without a domain word in the base |
 | Runs by sender, names over runs, `author` per message | base already (v0.6.1: `sameRun`, `sender`, `author`) | nothing to build |
+| `UiChatThread` slot `banner`, `UiBubble` prop `veiled` | **base** (G0b) | the buddy-read pill and the spoiler veil, both generic (§ Buddy reads) |
 | Member picker (filter + checkbox rows with faces) | Trappist `components/groups/GroupMemberPicker.vue`, portable by default | one consumer today; props only (`options`, `v-model`, labels), so it moves to the base by copying the file when BetterReads needs it |
 | Photo crop | Trappist: `WizardCrop` + `useCrop` generalised to `components/media/PhotoCrop.vue` | already built, tested (`tests/crop.test.ts`), with a slider for zoom; a base candidate (`UiImageCrop`) only with a second consumer |
 | Group info sheet, create sheet, system lines, the book card, buddy entry | Trappist | domain: connections, calls, books, German copy |
@@ -514,7 +783,7 @@ faq.whatsapp.com (groups privacy, leaving, removing, mute), Signal and Telegram 
 
 In order; each is one PR (migration + pgTAP / data + store / UI / docs as separate commits), with `pnpm --dir web build`, the touched Vitest
 files and the touched flows run locally. Effort = one worker incl. tests and docs. Tier: **hard** = Opus 5.5 (high), **normal** = the coordinator's
-normal tier (Sonnet 5.5 at high), **simple** = Haiku 5.5. G0 runs beside G1–G2.
+normal tier (Sonnet 5.5 at high), **simple** = Haiku 5.5. G0 runs beside G1–G2, G0b beside G11. Buddy reads (G11, G12) come after the group core.
 
 | # | Package | Tests | Effort | Tier |
 |---|---|---|---|---|
@@ -524,26 +793,32 @@ normal tier (Sonnet 5.5 at high), **simple** = Haiku 5.5. G0 runs beside G1–G2
 | **G3** | **Web: data, store, list and the group chat**: `data/chat.ts` / `data/inbox.ts` types (`direct \| group`), `data/groups.ts`, realtime events, `stores/chat.ts` (info union, runs by sender, no `readKey` in groups), `stores/inbox.ts` rows; Friends rows (stack / cover / picture, „Mira: …“, muted), the group chat page (head, names, faces, system lines), group info sheet read-only (members, leave); `copy/groups.ts`; group photos at 1280 px; `rpc-load.spec.ts` before and after | Vitest: mappers, `messagePreview` for groups and system lines, `byLatestMessage` with groups, the store (send, receive, runs, unread, leave, `group.changed`), component tests (row, head, system line words for „Du“/„dich“/deleted) | L, ~2.5 d | normal |
 | **G4** | **Hand-made groups**: „Neue Gruppe“ in Friends, the two-step sheet with `GroupMemberPicker`, info sheet management (rename, add, remove, admin), confirms; parity; **e2e**: one new `test()` in `e2e/chat.spec.ts` („Ida makes a group with Berit and Clara and writes; Berit sees it arrive live in her list and in the chat and answers; Ida sees Berit's name over it“): create and send in a group are the critical journey a Vitest test cannot guard across two browsers and the live channel | Vitest: picker (filter, count, minimum), create flow store, management actions; e2e above, run locally | M–L, ~2 d | normal |
 | **G5** | **Push and mute**: kinds `group_message` / `group_added`, `notification_prefs.groups`, `get/set_notification_prefs`, `push_wanted` / `push_delivery` cases, the set-based group enqueue, statement-level dispatch with `{event_ids}` (function first), `payload.ts` copy, `set_group_mute` + the mute sheet, Einstellungen switch, the Friends dot without muted groups | pgTAP `chat_groups_push_test.sql` (each kind, the author's push on the first step-in only, mute until/always, switch, block, the sender, left members, one dispatch per statement); `push_test.sql` green; Vitest `push-payload.test.ts`, `push-delivery.test.ts` (both shapes), `notifications.test.ts`, the mute sheet | M, ~2 d | normal |
-| **G6** | **Buddy-read entry**: `feed_book_posts.group_chat`, the composer switch and the post's „⋯“ (`set_book_chat`), `enter_book_chat` with the lazy, race-safe creation, the author's push, `leave_book_read` leaves the group, `call_gone` on delete, the card's and the sheet's states (the table in § UI), the leave confirm, `create_post` / `feed_book` carry `group_chat`, `group_id`, `in_group` | pgTAP `chat_groups_buddy_test.sql`: only a joiner (not before the join, not after taking it back) or the returning author steps in; the first step-in creates exactly one group with the author as admin, the line and the author's push; a second group for the same post is refused by the unique key and the function falls back to the existing one; a second tap is the same conversation; no group for a call nobody stepped into; switch off before (none made) and after (group stays writable, nobody new); removed stays out; hidden call refuses and unhiding lets in; post deleted keeps the group (`call_gone`, link null); author leaves → handover and she may step in again; banned author → stand-in admin; calls from before carry `group_chat = true`; history `all`; cap. Vitest `feed-book.test.ts` against the stack (enter, leave both, the switch, and two members stepping in at the same moment with `Promise.all`: one group, both in; pgTAP runs in one transaction and cannot race), and a **component test of `FeedBookCall`**: no „Gruppenchat beitreten“ before „Ich bin dabei“; the button after it; gone again when she takes „Ich bin dabei“ back; „Zum Gruppenchat“ once in; the author's „Noch niemand im Gruppenchat“ and „Gruppenchat öffnen“; nothing for anybody not in it when the chat is off | M, ~2 d | normal |
+| **G6** | **Entry from a call**: `feed_book_posts.group_chat`, the composer switch and the post's „⋯“ (`set_book_chat`), `enter_book_chat` with the lazy, race-safe creation, the author's push, `leave_book_read` leaves the group, `call_gone` on delete, the card's and the sheet's states (the table in § UI), the leave confirm, `create_post` / `feed_book` carry `group_chat`, `group_id`, `in_group` | pgTAP `chat_groups_buddy_test.sql`: only a joiner (not before the join, not after taking it back) or the returning author steps in; the first step-in creates exactly one group with the author as admin, the line and the author's push; a second group for the same post is refused by the unique key and the function falls back to the existing one; a second tap is the same conversation; no group for a call nobody stepped into; switch off before (none made) and after (group stays writable, nobody new); removed stays out; hidden call refuses and unhiding lets in; post deleted keeps the group (`call_gone`, link null); author leaves → handover and she may step in again; banned author → stand-in admin; calls from before carry `group_chat = true`; history `all`; cap. Vitest `feed-book.test.ts` against the stack (enter, leave both, the switch, and two members stepping in at the same moment with `Promise.all`: one group, both in; pgTAP runs in one transaction and cannot race), and a **component test of `FeedBookCall`**: no „Gruppenchat beitreten“ before „Ich bin dabei“; the button after it; gone again when she takes „Ich bin dabei“ back; „Zum Gruppenchat“ once in; the author's „Noch niemand im Gruppenchat“ and „Gruppenchat öffnen“; nothing for anybody not in it when the chat is off | M, ~2 d | normal |
 | **G7** | **The book card** (independent of groups for 1:1; may run beside G3–G6): `messages.book`, `message_book_valid`, `send_book`, `data/bookMoment.ts`, `components/book/*` props-only (Feed wrappers), the chip and the „Lesestand teilen“ sheet, the bubble body, previews, quotes, push copy, export | pgTAP `message_book_test.sql` (every shape per status, cover path, 1:1 and group, export, push kind); Vitest `book-moment.test.ts` (pure), `feed-book.test.ts` green, the store's job with a book, component tests of the three cards in the bubble | M–L, ~2.5 d | normal |
 | **G8** | **Reports of a group message and the Orga** (D7): `report_chat_message`, `reports.message_id`, `item_kind` += `message`, `admin_reports` / `admin_report`, `admin_hide_message` / `admin_unhide_message`, `messages.hidden_at`, the bar's „Melden“, `SafetyReportSheet` target, Meldungen row and detail | pgTAP `reports_test.sql` (message target, excerpt, limit shared, only group messages, Orga hide/unhide logged, hidden line for others, author sees hers); Vitest safety store and Orga data | M, ~1.5 d | normal |
 | **G9** | **Group picture**: bucket and policies, `set_group_photo`, upload (face 256), `PhotoCrop` from `WizardCrop`, `storageCache` rule, trash and sweep, rows and head and info | pgTAP `chat_group_photos_test.sql` (member reads, admin writes, others refused, trash); Vitest `storage-cache` rule, the upload path, `crop.test.ts` green | M, ~1.5 d | normal |
-| **G10** | **Docs and words**: SPEC §4.4, §5, §9 (the decision), `docs/parity.md` (Friends, Gruppe, Gruppeninfo, Neue Gruppe, Buddy-Read entry, Lesestand, push table, Einstellungen, Meldungen), `docs/DESIGN.md` §6 (names over runs, faces, group faces), Datenschutz (groups: who sees what, the excerpt for the Orga, export, deletion), „Was ist neu“ — each package carries its own part; G10 is the final read-through | `docs` only | S, ~0.5 d | simple |
+| **G0b** | **Base for buddy reads** (fabkho/ui): `UiChatThread` slot `banner` (the list makes room), `UiBubble` prop `veiled` + `ui.text.chat.veiled`; stories (states, both themes, axe, keyboard play for the veil); a minor tag | the base's Vitest and Storybook tests | S, ~1 d | normal |
+| **G11** | **Buddy reads in the database**: `buddy_reads`, `buddy_read_chapters`, `buddy_read_marks`, `buddy_read_cursors`, `messages.chapter_id` / `spoiler` + `messages_chapter_kinds`; `post_message`, `conversation_messages`, `mark_read`, `send_*` gain `p_chapter` (+ `p_spoiler`); `inbox()` ignores chapter comments; the RPCs of § Buddy reads; `enter_book_chat` creates the first buddy read; the backfill for calls' groups made before; push kind `chapter_reply` + `notification_prefs.buddy_replies` + `payload.ts` copy; `message.new` with `chapter_id`, `buddy_read.changed`; `send_book` may point at a chapter; D7's excerpt names the chapter; deletion and export | pgTAP `buddy_reads_test.sql` (§ Buddy reads, pgTAP); `chat_groups_buddy_test.sql` (the first step-in creates the buddy read too), `chat_groups_push_test.sql` (`chapter_reply`), `realtime_test.sql`, `data_export_test.sql`, `account_deletion_test.sql`; the 1:1 and group suites green | L, ~3 d | **hard** |
+| **G12** | **Buddy reads in the app**: `data/buddyReads.ts`, chapter threads in `stores/chat.ts` (keyed by conversation and chapter; the queue's job carries `chapterId`), the veil rule (a pure `chapterOpen(marker, chapter, peeked)` + peeks in `localStorage`), the pill, the buddy read screen, the chapter thread (the chat page in chapter mode, chips „Stelle“ and „Spoiler“), „Wie weit bist du?“, „Kapitel einteilen“ / „Neuer Buddy-Read“, finish and archive, the group info's „Buddy-Reads“, the „Wer liest mit?“ sheet's row, the book card's chapter link, the Einstellungen switch, `copy/buddyRead.ts`, parity; **e2e**: one more step in G4's journey, no new spec („Ida starts the buddy read „Emma“ with three chapters, marks chapter 1 and comments on it; Berit sees the pill, opens chapter 1 through the confirm and sees the comment arrive“) — commenting on a chapter across two browsers and the live channel is what Vitest cannot guard | Vitest: `buddy-read-pure.test.ts` (open / veiled per marker, the end thread, peeks, grouping and page ranges of the setup), the store (routing by chapter, counts, marker), component tests (a veiled row's name and no title, the marker sheet's radios, the spoiler veil hides the words from the accessibility tree, the pill's counts never carry text) | L, ~3 d | normal |
+| **G10** | **Docs and words**: SPEC §4.4, §5, §9 (the decision), `docs/parity.md` (Friends, Gruppe, Gruppeninfo, Neue Gruppe, entry from a call, Lesestand, Buddy-Read, Kapitel, „Wie weit bist du?“, push table, Einstellungen, Meldungen), `docs/DESIGN.md` §6 (names over runs, faces, group faces), Datenschutz (groups: who sees what, the excerpt for the Orga, export, deletion), „Was ist neu“ — each package carries its own part; G10 is the final read-through | `docs` only | S, ~0.5 d | simple |
 
-**Release order:** G0–G6 and G8 are the first release: buddy reads (the main purpose) and groups by hand share everything but their entry, and
-G4 holds the one e2e journey; G6 may be built before G4. G7 can ship on its own any time (it works in 1:1 too). G9 last. ~20 worker days in all.
+**Release order:** G0–G6 and G8 are the first release: groups from a call and by hand share everything but their entry, and G4 holds the one e2e
+journey; G6 may be built before G4. G0b, G11 and G12 are the second: buddy reads with their chapters (the backfill gives every call's group its
+buddy read then); if the owner wants chapters on the first day, the first release waits for them (about a week more). G7 can ship on its own any
+time (it works in 1:1 too). G9 last. ~27 worker days in all.
 
 ## Test plan (summary)
 
 - **pgTAP** (`supabase/tests/`): `chat_groups_test.sql`, `chat_groups_inbox_test.sql`, `chat_groups_push_test.sql`, `chat_groups_buddy_test.sql`,
-  `message_book_test.sql`, `chat_group_photos_test.sql`; extended `realtime_test.sql`, `reports_test.sql`, `account_deletion_test.sql`,
+  `message_book_test.sql`, `chat_group_photos_test.sql`, `buddy_reads_test.sql`; extended `realtime_test.sql`, `reports_test.sql`, `account_deletion_test.sql`,
   `data_export_test.sql`, `push_test.sql`, `host_and_ban_test.sql`, `audit_advisors_test.sql` (new FKs indexed, every function's `search_path`).
   The 1:1 suites (`messages_test.sql`, `message_reactions_test.sql`, `message_reply_test.sql`, `chat_media_test.sql`, `chat_voice_test.sql`,
   `blocks_test.sql`) must stay green unchanged: they are the proof that 1:1 did not move.
 - **Vitest**: data mappers and previews, the chat and inbox stores for groups, the picker, the create flow, mute, the book card (pure and components),
-  push payload and delivery, the storage-cache rule.
-- **e2e**: one new journey in the existing `chat.spec.ts` (G4: create a group, send in it, it arrives live). Nothing else: the buddy entry, mute,
-  roles, blocks and the card are rules (pgTAP) or stores (Vitest). Never a CI flows run by hand.
+  push payload and delivery, the storage-cache rule, the buddy reads' veil rule, store and screens.
+- **e2e**: one new journey in the existing `chat.spec.ts` (G4: create a group, send in it, it arrives live), and one step more in it for buddy reads
+  (G12: comment on a chapter, it arrives live). Nothing else: the entry from a call, mute, roles, blocks, the veil and the card are rules (pgTAP),
+  stores or pure functions (Vitest). Never a CI flows run by hand.
 
 ## Risks
 
@@ -555,3 +830,5 @@ G4 holds the one e2e journey; G6 may be built before G4. G7 can ship on its own 
 - **Egress** from photos in groups (above): smaller group photos, the service worker's cache, watch the dashboard after launch.
 - **Edge Function quota** from group push: one call per message (G5) before groups go live.
 - **Social risk**: an unwanted joiner in an „Alle“ call; mitigated by the author's switch, admin removal, per-pair blocks and the message report.
+- **A spoiler through a side door**: the veil is the app's, so every place outside a thread (the pill, the chapter list, Friends' list, push, the
+  book card) carries counts and names only, never a comment's words or a veiled chapter's title; G12's component tests pin it.

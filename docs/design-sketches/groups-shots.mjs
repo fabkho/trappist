@@ -23,6 +23,11 @@ const PHONES = {
   g7: 'lesestand-teilen',
   g8: 'feed-aufruf-vor-ich-bin-dabei',
   g9: 'feed-aufruf-der-autorin',
+  g10: 'gruppenchat-buddy-read-leiste',
+  g11: 'buddy-read-kapitel',
+  g12: 'kapitel-faden',
+  g13: 'wie-weit-bist-du',
+  g14: 'kapitel-einteilen',
 }
 const browser = await webkit.launch()
 for (const theme of ['papier', 'blau']) {

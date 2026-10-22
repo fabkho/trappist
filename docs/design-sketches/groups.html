@@ -2,7 +2,8 @@
 <!-- Group chats (plan: docs/plans/groups.md). The chat list with group rows and „Neue Gruppe“, a buddy-read group's chat
      (names over runs, a face at the end of a run, system lines, a book card), the group info sheet, the two steps of
      „Neue Gruppe“, „Lesestand teilen“, and the Feed's call before „Ich bin dabei“ (no chat button), after it („Gruppenchat beitreten“) and for its author
-     („Noch niemand im Gruppenchat“, the push when the first joiner opens the group). Static, drawn on the
+     („Noch niemand im Gruppenchat“, the push when the first joiner opens the group). Buddy reads (g10–g14): the pill in the group chat, the buddy read's chapters with the marker
+     and the veil, a chapter thread, „Wie weit bist du?“ and „Kapitel einteilen“. Static, drawn on the
      design-sketches kit (_sketch.css) in the app's tokens; no app code. Rendered by docs/design-sketches/groups-shots.mjs
      (one 390 × 844 PNG per phone, Papier and Blau). Names and content are invented. -->
 <html lang="de">
@@ -165,6 +166,43 @@
 .pill.on { background: var(--color-ink); color: var(--color-on-ink); box-shadow: none; }
 .new { outline: 2px dashed color-mix(in srgb, var(--color-accent) 70%, transparent); outline-offset: 3px; border-radius: 99px; }
 .newbox { outline: 2px dashed color-mix(in srgb, var(--color-accent) 70%, transparent); outline-offset: 4px; border-radius: 14px; }
+/* buddy reads */
+.pillbar { position: absolute; top: 56px; left: 14px; right: 14px; z-index: 4; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px 6px 8px; border-radius: 99px; box-shadow: inset 0 0 0 .5px var(--color-hairline-strong), var(--elevation-float); }
+.pillbar .cover { width: 22px; }
+.pillbar .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pillbar .tx b { font-size: var(--text-caption); font-weight: 600; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pillbar .tx span { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .03em; color: var(--color-ink-faint); line-height: 14px; }
+.pillbar .neu { font-family: var(--font-mono); font-size: 10.5px; color: var(--color-accent-ink); background: var(--color-accent-soft); border-radius: 99px; padding: 2px 7px; }
+.pillbar svg.i { width: 16px; height: 16px; color: var(--color-ink-ghost); }
+.brhead { display: flex; gap: 14px; align-items: center; margin-top: 4px; }
+.brhead .cover { width: 64px; }
+.chrow { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; }
+.chrow + .chrow::before { content: ''; position: absolute; top: 0; left: 50px; right: 0; height: .5px; background: var(--color-hairline); }
+.chrow .no { width: 24px; font-family: var(--font-mono); font-size: var(--text-meta); color: var(--color-ink-faint); text-align: right; }
+.chrow .tt { flex: 1; min-width: 0; }
+.chrow .ct { font-family: var(--font-mono); font-size: var(--text-meta); color: var(--color-ink-faint); }
+.chrow .nw { font-family: var(--font-mono); font-size: 10.5px; color: var(--color-accent-ink); background: var(--color-accent-soft); border-radius: 99px; padding: 2px 7px; }
+.chrow .stack .avatar { width: 22px; height: 22px; font-size: 8px; box-shadow: 0 0 0 2px var(--color-fill), inset 0 0 0 .5px var(--color-hairline-strong); }
+.chrow.veiled .tt, .chrow.veiled .ct { color: var(--color-ink-faint); }
+.chrow.veiled svg.i { width: 16px; height: 16px; color: var(--color-ink-faint); }
+.chrow .chev { width: 15px; height: 15px; color: var(--color-ink-ghost); }
+.chrow.here { box-shadow: inset 2px 0 0 var(--color-accent); }
+.veil { display: flex; align-items: center; gap: 8px; color: var(--color-ink-muted); font-size: var(--text-caption); background: var(--color-fill-strong) !important; box-shadow: inset 0 0 0 .5px var(--color-hairline-strong) !important; }
+.veil svg.i { width: 16px; height: 16px; }
+.stelle { width: 250px; padding: 12px 14px; }
+.stelle .q { font-family: var(--font-serif); font-style: italic; font-size: 15px; line-height: 21px; }
+.stelle .src { font-family: var(--font-mono); font-size: var(--text-meta); color: var(--color-ink-faint); margin-top: 8px; }
+.qt { border-radius: 12px; padding: 6px 10px; margin-bottom: 6px; background: rgb(255 255 255 / .1); box-shadow: inset 2px 0 0 var(--color-accent); font-size: var(--text-caption); line-height: 17px; }
+.qt b { display: block; font-weight: 600; }
+.gchip.on { background: var(--color-ink); color: var(--color-on-ink); box-shadow: none; }
+.capsule .send.arrow { background: var(--color-ink); }
+.chap-link { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: .5px solid var(--color-hairline); font-size: var(--text-caption); color: var(--color-accent-ink); }
+.chap-link svg.i { width: 14px; height: 14px; }
+.segm { display: flex; height: 34px; border-radius: 99px; background: var(--color-fill-strong); padding: 3px; }
+.segm span { flex: 1; display: flex; align-items: center; justify-content: center; border-radius: 99px; font-size: var(--text-caption); color: var(--color-ink-muted); }
+.segm span.on { background: var(--color-surface-raised); color: var(--color-ink); font-weight: 500; box-shadow: var(--elevation-button), inset 0 0 0 .5px var(--color-hairline); }
+.rad { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; position: relative; }
+.rad + .rad::before { content: ''; position: absolute; top: 0; left: 48px; right: 0; height: .5px; background: var(--color-hairline); }
 /* a push as the lock screen shows it */
 .push { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border-radius: 18px; box-shadow: inset 0 0 0 .5px var(--color-hairline-strong), var(--elevation-float); }
 .push .appicon { width: 34px; height: 34px; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-serif); font-style: italic; font-weight: 500; font-size: 20px; color: var(--color-accent); background: var(--color-surface); box-shadow: inset 0 0 0 .5px var(--color-hairline-strong); }
@@ -174,7 +212,7 @@
 </head>
 <body>
 <h1>Gruppenchats · Plan: aus einem Buddy-Read und von Hand</h1>
-<p class="intro">Hauptzweck sind Buddy-Reads: Aus einem „Wer liest mit?“-Beitrag im Feed wird eine Gruppe. Die Autorin erlaubt es beim Posten (Schalter, an); wer „Ich bin dabei“ getippt hat, tritt danach selbst mit einem Tipp bei, auch später. Die Gruppe entsteht beim ersten Beitritt. Daneben „Neue Gruppe“ in Friends mit den eigenen Verbindungen. Gruppen stehen in derselben Liste wie die 1:1-Chats. Im Chat teilen Mitglieder ihren Lesestand, ein beendetes Buch oder eine Stelle als Karte (auch im 1:1-Chat). Gestrichelt umrandet: was neu ist. Plan: <code>docs/plans/groups.md</code>.</p>
+<p class="intro">Hauptzweck sind Buddy-Reads: Aus einem „Wer liest mit?“-Beitrag im Feed wird eine Gruppe. Die Autorin erlaubt es beim Posten (Schalter, an); wer „Ich bin dabei“ getippt hat, tritt danach selbst mit einem Tipp bei, auch später. Die Gruppe entsteht beim ersten Beitritt. Daneben „Neue Gruppe“ in Friends mit den eigenen Verbindungen. Gruppen stehen in derselben Liste wie die 1:1-Chats. Im Chat teilen Mitglieder ihren Lesestand, ein beendetes Buch oder eine Stelle als Karte (auch im 1:1-Chat). Darin Buddy-Reads: ein Buch, seine Kapitel, zu jedem Kapitel ein Kommentar-Faden, spätere Kapitel verhüllt bis „Bis Kapitel n gelesen“. Gestrichelt umrandet: was neu ist. Plan: <code>docs/plans/groups.md</code>.</p>
 
 <section class="variant">
 <h2>Liste, Gruppenchat, Gruppeninfo</h2>
@@ -415,6 +453,153 @@
 </div>
 </section>
 
+<section class="variant">
+<h2>Buddy-Reads in der Gruppe: das Buch und seine Kapitel</h2>
+<p class="what">Eine Gruppe hat ihren Gruppenchat für alles und darin einen oder mehrere Buddy-Reads: ein Buch, seine Kapitel, zu jedem Kapitel ein Kommentar-Faden. Der erste Buddy-Read entsteht mit der Gruppe aus dem Aufruf; weitere startet jedes Mitglied („Neuer Buddy-Read“). Kein Lese-Tracking: nur „Bis Kapitel n gelesen“, damit spätere Kapitel verhüllt bleiben.</p>
+<div class="facts">
+  <b>Kommentare</b><span>Nachrichten der Gruppe mit einer <code>chapter_id</code>, gezeichnet mit <code>UiChatThread</code>/<code>UiBubble</code> wie der Gruppenchat. Text, Antworten, Reaktionen, GIFs, „Stelle“, „Spoiler“. Keine Fotos, keine Sprachnachrichten.</span>
+  <b>Spoiler</b><span>Kapitel bis zu ihrer Marke sind offen; spätere zeigen nur Nummer, Anzahl und wer dort ist („Trotzdem öffnen“ fragt nach). Die anderen Mitglieder sehen ihre Marke als Gesicht beim Kapitel, nie eine Seite.</span>
+  <b>Basis</b><span><code>UiChatThread</code> Slot <code>banner</code> (die Leiste unter dem Kopf), <code>UiBubble</code> Prop <code>veiled</code> (Spoiler).</span>
+</div>
+<div class="row-of-phones">
+
+<div class="shot">
+  <h3>g10 · Gruppenchat mit der Buddy-Read-Leiste</h3>
+  <p class="what">Unter der Kopfleiste eine Glas-Leiste: das Buch, „bis Kapitel 6“ und „4 neu“ (neue Kommentare in den Kapiteln, die sie schon erreicht hat). Mehrere Buddy-Reads: „2 Buddy-Reads“ öffnet eine Liste. Miras Lesestand-Karte zeigt auf Kapitel 7: für Ida (bis 6) nur die Nummer.</p>
+  <div class="phone" id="g10"><div class="status"><span>9:41</span><i></i></div>
+    <div class="chat">
+      <div class="ctop"><span class="round"><i data-i="back"></i></span><span class="caption" style="font-weight:600">Effi Briest</span><span class="round"><i data-i="info"></i></span></div>
+      <div class="pillbar glass newbox" style="outline-offset:2px"><span class="cover c-effi"></span><span class="tx"><b>Buddy-Read · Effi Briest</b><span>bis Kapitel 6 · 36 Kapitel</span></span><span class="neu">4 neu</span><i data-i="chevron"></i></div>
+      <div class="body">
+      <div class="thread">
+        <p class="day eyebrow">Heute</p>
+        <div class="run"><span class="face"><span class="avatar">LH</span></span><div class="col"><span class="who">Lena</span><div class="bub tail">Wer schafft bis Sonntag Kapitel 8?</div></div></div>
+        <div class="run"><span class="face"><span class="avatar">MS</span></span><div class="col"><span class="who">Mira</span><div class="bub bcard tail"><div class="inner"><span class="cover c-effi"></span><div class="col" style="gap:0;max-width:none"><span class="chip">Lese gerade</span><span class="t">Effi Briest</span><span class="a">Theodor Fontane</span></div></div><div class="pmeta">Seite 131 / 324 · 40 %</div><div class="progress"><span style="width:40%"></span></div><div class="chap-link newbox" style="outline-offset:2px"><i data-i="eyeOff"></i>Kapitel 7 · verborgen, du bist bis Kapitel 6</div></div></div></div>
+        <div class="run mine"><div class="col"><div class="bub tail">Ich bin knapp dahinter 🙈</div></div></div>
+        <p class="sys">Sofia hat einen Buddy-Read gestartet: Emma.</p>
+      </div>
+      </div>
+      <div class="dock">
+        <div class="chips"><span class="gchip glass"><i data-i="book"></i>Lesestand</span><span class="gchip glass"><i data-i="camera"></i>Foto</span><span class="gchip glass"><span class="figures" style="font-size:10.5px;letter-spacing:.06em">GIF</span></span></div>
+        <div class="capsule glass"><span class="ph">Nachricht</span><span class="send"><i data-i="mic"></i></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="shot">
+  <h3>g11 · Der Buddy-Read: Kapitel und ihr Stand</h3>
+  <p class="what">Das Buch, „Dein Stand: Bis Kapitel 6 gelesen“, dann die Kapitel mit Kommentaren und „neu“. Gesichter zeigen, wer bis wohin gelesen hat. Ab Kapitel 7 verhüllt: nur Nummer, Anzahl, Gesichter, kein Titel, keine Zeile. „Das ganze Buch“ öffnet sich nach dem letzten Kapitel.</p>
+  <div class="phone" id="g11"><div class="status"><span>9:41</span><i></i></div>
+    <div class="pg"><div class="topbar"><span class="round"><i data-i="back"></i></span><span class="round"><i data-i="more"></i></span></div><div class="page col g16">
+      <div class="brhead"><span class="cover c-effi"></span><div class="col g4"><span class="book-title">Effi Briest</span><span class="footnote faint">Theodor Fontane</span><span class="meta">Buddy-Read · 36 Kapitel · ab 1. Nov.</span><span class="caption accent-ink">Zum Aufruf</span></div></div>
+      <div class="group newbox" style="outline-offset:2px"><div class="r"><i data-i="bookmark" class="ic"></i><span class="lbl">Dein Stand</span><span class="val">Bis Kapitel 6 gelesen</span><i data-i="chevron" class="chev"></i></div></div>
+      <div>
+        <p class="eyebrow group-label">Kapitel</p>
+        <div class="group">
+          <div class="chrow"><span class="no">4</span><span class="tt">Kapitel 4</span><span class="ct">8</span><i data-i="chevron" class="chev"></i></div>
+          <div class="chrow"><span class="no">5</span><span class="tt">Kapitel 5</span><span class="stack"><span class="avatar">GV</span></span><span class="ct">6</span><i data-i="chevron" class="chev"></i></div>
+          <div class="chrow here"><span class="no">6</span><span class="tt">Kapitel 6</span><span class="stack"><span class="avatar">IL</span><span class="avatar">MS</span></span><span class="nw">4 neu</span><span class="ct">12</span><i data-i="chevron" class="chev"></i></div>
+          <div class="chrow veiled newbox" style="outline-offset:-2px"><span class="no">7</span><i data-i="eyeOff"></i><span class="tt">verborgen</span><span class="ct">5</span></div>
+          <div class="chrow veiled"><span class="no">8</span><i data-i="eyeOff"></i><span class="tt">verborgen</span><span class="stack"><span class="avatar">SN</span></span><span class="ct">2</span></div>
+          <div class="chrow veiled"><span class="no">9</span><i data-i="eyeOff"></i><span class="tt">verborgen</span><span class="stack"><span class="avatar">LH</span></span><span class="ct">1</span></div>
+          <div class="chrow veiled"><span class="no">10</span><i data-i="eyeOff"></i><span class="tt">verborgen</span><span class="ct">0</span></div>
+          <div class="chrow veiled"><span class="no"></span><i data-i="eyeOff"></i><span class="tt">Das ganze Buch</span><span class="ct">0</span></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+<div class="shot">
+  <h3>g12 · Ein Kapitel-Faden</h3>
+  <p class="what">Der Gruppenchat im Kapitel-Modus: Kommentare als Bubbles mit Namen, eine „Stelle“ mit Seite, ein verhüllter Spoiler (antippen zum Lesen), eine Antwort. Im Feld: „Stelle“, „Spoiler“ (an/aus für den nächsten Kommentar) und GIF, keine Fotos, kein Mikrofon.</p>
+  <div class="phone" id="g12"><div class="status"><span>9:41</span><i></i></div>
+    <div class="chat">
+      <div class="ctop"><span class="round"><i data-i="back"></i></span><span class="caption" style="font-weight:600">Kapitel 6</span><span style="width:40px"></span></div>
+      <div class="body">
+      <div class="chead" style="padding-top:60px"><span class="name" style="margin-top:0">Kapitel 6</span><span class="meta mm">Effi Briest · 12 Kommentare</span></div>
+      <div class="thread">
+        <div class="run"><span class="face"><span class="avatar">MS</span></span><div class="col"><span class="who">Mira</span><div class="bub tail">Der Spuk im Haus: Innstetten nutzt ihn, oder?</div></div></div>
+        <div class="run"><span class="face"><span class="avatar">LH</span></span><div class="col"><span class="who">Lena</span><div class="bub stelle newbox" style="outline-offset:2px"><div class="q">„Es ist ein Spukhaus, und ich glaube, er will, dass ich mich fürchte.“</div><div class="src">Effi Briest · Seite 112</div></div><div class="bub tail">Genau das!</div></div></div>
+        <div class="run"><span class="face"><span class="avatar">SN</span></span><div class="col"><span class="who">Sofia</span><div class="bub tail veil newbox" style="outline-offset:2px"><i data-i="eyeOff"></i>Spoiler · Zum Lesen antippen</div></div></div>
+        <div class="run mine"><div class="col"><div class="bub tail"><div class="qt"><b>Mira</b>Der Spuk im Haus: Innstetten nutzt …</div>Ja, als Erziehungsmittel. Gruselig.</div></div></div>
+      </div>
+      </div>
+      <div class="dock">
+        <div class="chips"><span class="gchip glass newbox"><i data-i="quote"></i>Stelle</span><span class="gchip glass"><i data-i="eyeOff"></i>Spoiler</span><span class="gchip glass"><span class="figures" style="font-size:10.5px;letter-spacing:.06em">GIF</span></span></div>
+        <div class="capsule glass"><span class="ph">Kommentar zu Kapitel 6</span><span class="send"><i data-i="send"></i></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+</section>
+
+<section class="variant">
+<h2>Kapitel einteilen und „Wie weit bist du?“</h2>
+<p class="what">Woher die Kapitel kommen: sie gibt die Zahl ein („36 Kapitel“), oder „Nach Seiten“ aus der Seitenzahl. Umbenennen geht später. Solange ein Buddy-Read keine Kapitel hat, darf jedes Mitglied einteilen, danach die Admins. Ihre Marke setzt sie im Sheet „Wie weit bist du?“ oder unten in einem Faden, den sie vorab geöffnet hat.</p>
+<div class="row-of-phones">
+
+<div class="shot">
+  <h3>g13 · „Wie weit bist du?“</h3>
+  <p class="what">Ein Sheet mit Radio-Zeilen (VoiceOver: eine Radiogruppe), „Noch nicht angefangen“ zuerst. Die Fußnote sagt, was die anderen sehen: nur das Kapitel, nie die Seite.</p>
+  <div class="phone" id="g13"><div class="status"><span>9:41</span><i></i></div>
+    <div class="pg"></div>
+    <div class="scrim" style="z-index:6"></div>
+    <div class="sheetp" style="top:200px">
+      <div class="grabber"></div>
+      <div class="shead"><span class="c">Abbrechen</span><span class="t">Wie weit bist du?</span><span class="a">Sichern</span></div>
+      <div class="page col g12">
+        <div class="group">
+          <div class="rad"><span class="radio"></span><span class="grow">Noch nicht angefangen</span></div>
+          <div class="rad"><span class="radio"></span><span class="grow">Bis Kapitel 4 gelesen</span></div>
+          <div class="rad"><span class="radio"></span><span class="grow">Bis Kapitel 5 gelesen</span></div>
+          <div class="rad"><span class="radio on"></span><span class="grow">Bis Kapitel 6 gelesen</span></div>
+          <div class="rad"><span class="radio"></span><span class="grow">Bis Kapitel 7 gelesen</span></div>
+          <div class="rad"><span class="radio"></span><span class="grow">Bis Kapitel 8 gelesen</span></div>
+          <div class="rad"><span class="radio"></span><span class="grow">Bis Kapitel 9 gelesen</span></div>
+        </div>
+        <p class="group-caption">Die anderen in der Gruppe sehen nur das Kapitel, nie die Seite. Spätere Kapitel bleiben für dich verhüllt.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="shot">
+  <h3>g14 · Kapitel einteilen</h3>
+  <p class="what">„Nach Kapiteln“: die Zahl, darunter die Vorschau. Über 30 Kapitel bietet das Sheet „je 2“ und „je 3 zusammen“ an. „Nach Seiten“ teilt die Seitenzahl in Teile von etwa 50 Seiten. „Das ganze Buch“ kommt immer ans Ende.</p>
+  <div class="phone" id="g14"><div class="status"><span>9:41</span><i></i></div>
+    <div class="pg"></div>
+    <div class="scrim" style="z-index:6"></div>
+    <div class="sheetp" style="top:70px">
+      <div class="grabber"></div>
+      <div class="shead"><span class="c">Abbrechen</span><span class="t">Kapitel einteilen</span><span class="a">Einteilen</span></div>
+      <div class="page col g16">
+        <div class="segm"><span class="on">Nach Kapiteln</span><span>Nach Seiten</span></div>
+        <div class="field"><label>Wie viele Kapitel hat das Buch?</label><div class="in focus">36<span class="caret"></span></div></div>
+        <div class="flex g8"><span class="pill on">einzeln</span><span class="pill">je 2 zusammen</span><span class="pill">je 3 zusammen</span></div>
+        <div>
+          <p class="eyebrow group-label">Vorschau · 37 Fäden</p>
+          <div class="group">
+            <div class="chrow"><span class="no">1</span><span class="tt">Kapitel 1</span></div>
+            <div class="chrow"><span class="no">2</span><span class="tt">Kapitel 2</span></div>
+            <div class="chrow"><span class="no">3</span><span class="tt">Kapitel 3</span></div>
+            <div class="chrow"><span class="no">…</span><span class="tt faint">…</span></div>
+            <div class="chrow"><span class="no">36</span><span class="tt">Kapitel 36</span></div>
+            <div class="chrow"><span class="no"></span><span class="tt">Das ganze Buch</span></div>
+          </div>
+          <p class="group-caption">Jedes Kapitel kannst du später umbenennen. Ein Kapitel mit Kommentaren bleibt stehen.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+</section>
+
 <script>
 const I = {
   back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
@@ -436,6 +621,10 @@ const I = {
   // new (proposal): a bell, struck through, for a muted group
   bellOff: '<path d="M6.5 17.5v-5a5.5 5.5 0 0 1 9-4.2M17.5 11.5v6l1.5 2H8"/><path d="M10.2 19.5a1.9 1.9 0 0 0 3.6 0M4.5 4.5l15 15"/>',
   leave: '<path d="M10 5H6.5A1.5 1.5 0 0 0 5 6.5v11A1.5 1.5 0 0 0 6.5 19H10"/><path d="M14 8l4 4-4 4M18 12H9.5"/>',
+  eyeOff: '<path d="M4 12.5s3.2-5 8-5c1 0 2 .2 2.8.6M20 12.5s-3.2 5-8 5c-1.4 0-2.6-.4-3.6-1"/><path d="m4.5 4.5 15 15"/>',
+  quote: '<path d="M9.4 6.5C6.9 7.8 5.5 9.9 5.5 12.6v4.9h5V12H8.1c0-1.9.7-3.3 2.3-4.2zM18.4 6.5c-2.5 1.3-3.9 3.4-3.9 6.1v4.9h5V12h-2.4c0-1.9.7-3.3 2.3-4.2z"/>',
+  send: '<path d="M20 4 4 10.6l6.4 2.6L13 19.6z"/><path d="m10.4 13.2 3.2-3.2"/>',
+  bookmark: '<path d="M7 4.5h10v15l-5-3.5-5 3.5z"/>',
   more: '<circle cx="5.5" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.1" fill="currentColor" stroke="none"/>',
 }
 for (const el of document.querySelectorAll('i[data-i]')) {
