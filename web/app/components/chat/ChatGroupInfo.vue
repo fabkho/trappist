@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { groups as copy } from '~/copy/groups'
+import { GROUP_TITLE_MAX, hasActions, memberActions, pickableMembers, roomLeft, titleValid } from '~/data/groupManage'
+import type { GroupMember } from '~/data/groups'
 import { useChatStore } from '~/stores/chat'
+import { useInboxStore } from '~/stores/inbox'
 
 // The group's info sheet (docs/plans/groups.md, § UI, g3), read-only in this package: the picture and name, the call's
 // book for a group that came from one, one row per member (face, name, „Admin“, „Du“; a tap opens her member sheet where
 // block and report are as everywhere), the footnote about who may do what, and „Gruppe verlassen“ behind a question.
-// Managing the group (rename, add, remove, roles) is the next package's. Opened from the chat's top bar and from the face of
-// a row in Friends, so it reads the group itself (`store.loadGroup`: the cache first, the database quietly after).
+// Admins also manage it (G4): „Name ändern“, „Mitglieder hinzufügen“ (their connections, `GroupMemberPicker`), and a ⋯ on a
+// member's row with „Zum Admin machen“ / „Als Admin entfernen“ / „Aus der Gruppe entfernen“ (D5: several admins are normal, the
+// last one stays: `memberActions`). A member sees none of it. Opened from the chat's top bar and from the face of a row in
+// Friends, so it reads the group itself (`store.loadGroup`: the cache first, the database quietly after).
 const props = defineProps<{ conversationId: string }>()
 const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ left: [] }>()
@@ -24,6 +29,7 @@ watch(
   async (isOpen) => {
     if (!isOpen) return
     loadFailed.value = null
+    actionError.value = null
     const error = await store.loadGroup(props.conversationId)
     // What was cached stays on screen; only an empty sheet has to say it failed.
     if (error && !info.value) loadFailed.value = error
@@ -55,6 +61,99 @@ async function leave() {
   emit('left')
 }
 
+// ------------------------------------------------------------------ management (admins)
+
+const inbox = useInboxStore()
+const actionError = ref<string | null>(null)
+const me = computed(() => store.me)
+const actionsOf = (member: GroupMember) => (info.value ? memberActions(info.value, member, me.value) : { makeAdmin: false, removeAdmin: false, remove: false })
+
+/** The ⋯ menu of one member's row. */
+const menuFor = ref<GroupMember | null>(null)
+const menuOpen = computed({
+  get: () => menuFor.value !== null,
+  set: (value: boolean) => !value && (menuFor.value = null),
+})
+const menuKept = ref<GroupMember | null>(null)
+watch(menuFor, (next) => next && (menuKept.value = next))
+const menuActions = computed(() => (menuKept.value ? actionsOf(menuKept.value) : null))
+
+async function setAdmin(admin: boolean) {
+  const member = menuFor.value
+  if (!member) return
+  menuFor.value = null
+  actionError.value = await store.setGroupAdmin(props.conversationId, member.id, admin)
+}
+
+const removing = ref<GroupMember | null>(null)
+const removeOpen = computed({
+  get: () => removing.value !== null,
+  set: (value: boolean) => !value && !removeBusy.value && (removing.value = null),
+})
+const removeKept = ref<GroupMember | null>(null)
+watch(removing, (next) => next && (removeKept.value = next))
+const removeBusy = ref(false)
+const removeError = ref<string | null>(null)
+
+function askRemove() {
+  removeError.value = null
+  removing.value = menuFor.value
+  menuFor.value = null
+}
+
+async function remove() {
+  const member = removing.value
+  if (!member || removeBusy.value) return
+  removeBusy.value = true
+  removeError.value = await store.removeGroupMember(props.conversationId, member.id)
+  removeBusy.value = false
+  if (!removeError.value) removing.value = null
+}
+
+/** „Name ändern“. */
+const renameOpen = ref(false)
+const renameTitle = ref('')
+const renameBusy = ref(false)
+const renameError = ref<string | null>(null)
+
+function askRename() {
+  renameTitle.value = info.value?.name ?? ''
+  renameError.value = null
+  renameOpen.value = true
+}
+
+async function saveRename() {
+  if (renameBusy.value || !titleValid(renameTitle.value)) return
+  renameBusy.value = true
+  renameError.value = await store.renameGroup(props.conversationId, renameTitle.value.trim())
+  renameBusy.value = false
+  if (!renameError.value) renameOpen.value = false
+}
+
+/** „Mitglieder hinzufügen“: her connections that are not in it yet. */
+const addOpen = ref(false)
+const addPicked = ref<string[]>([])
+const addBusy = ref(false)
+const addError = ref<string | null>(null)
+const room = computed(() => (info.value ? roomLeft(info.value.memberCount) : 0))
+const addOptions = computed(() => pickableMembers(inbox.conversations, new Set((info.value?.members ?? []).map((m) => m.id))))
+
+async function askAdd() {
+  addPicked.value = []
+  addError.value = null
+  addOpen.value = true
+  // Opened from a chat by its address, the list may not have been read yet.
+  if (!inbox.conversations.length) await inbox.load()
+}
+
+async function saveAdd() {
+  if (addBusy.value || !addPicked.value.length) return
+  addBusy.value = true
+  addError.value = await store.addGroupMembers(props.conversationId, addPicked.value)
+  addBusy.value = false
+  if (!addError.value) addOpen.value = false
+}
+
 /** A tap on a member opens her member sheet (`?mitglied=`), as everywhere. */
 function openMember(id: string) {
   open.value = false
@@ -81,13 +180,42 @@ function openMember(id: string) {
         <UiRow :label="copy.info.book" :value="info.book.title" data-testid="group.book" />
       </UiRowGroup>
 
+      <UiRowGroup v-if="info.canManage">
+        <UiRow as="button" :label="copy.info.rename" :value="info.name" chevron data-testid="group.rename" @click="askRename" />
+      </UiRowGroup>
+
+      <ErrorBanner v-if="actionError" data-testid="group.actionError">{{ actionError }}</ErrorBanner>
+
       <section>
         <h3 class="eyebrow pb-xs" data-testid="group.membersHeading">{{ copy.info.members(info.memberCount) }}</h3>
         <UiRowGroup>
           <template v-for="member in info.members" :key="member.id">
-            <UiRow v-if="member.id === store.me" :label="member.name" data-testid="group.member" :data-member-id="member.id">
+            <UiRow v-if="member.id === store.me && !hasActions(actionsOf(member))" :label="member.name" data-testid="group.member" :data-member-id="member.id">
               <template #lead><MemberAvatar :member-id="member.id" :name="member.name" :photo="member.avatarUrl" size="sm" /></template>
               <span class="figures text-caption">{{ member.role === 'admin' ? `${copy.info.admin} · ` : '' }}{{ copy.info.you }}</span>
+            </UiRow>
+            <!-- An admin's view of another member, or of herself while another admin stays: the face opens the member sheet (not hers), the ⋯ the entries. -->
+            <UiRow v-else-if="hasActions(actionsOf(member))" :label="member.name" data-testid="group.member" :data-member-id="member.id">
+              <template #lead>
+                <MemberAvatar v-if="member.id === store.me" :member-id="member.id" :name="member.name" :photo="member.avatarUrl" size="sm" />
+                <button v-else type="button" class="rounded-pill" data-testid="group.memberOpen" @click="openMember(member.id)">
+                  <MemberAvatar :member-id="member.id" :name="member.name" :photo="member.avatarUrl" size="sm" />
+                  <span class="sr-only">{{ member.name }}{{ copy.info.openHint }}</span>
+                </button>
+              </template>
+              <span v-if="member.role === 'admin' || member.id === store.me" class="figures text-caption">{{ member.role === 'admin' ? copy.info.admin : '' }}{{ member.role === 'admin' && member.id === store.me ? ' · ' : '' }}{{ member.id === store.me ? copy.info.you : '' }}</span>
+              <template #trailing>
+                <button
+                  type="button"
+                  class="-mr-sm flex size-(--size-touch) shrink-0 items-center justify-center rounded-pill text-ink-muted"
+                  :aria-label="copy.info.more(member.name)"
+                  data-testid="group.memberMenu"
+                  :data-member-id="member.id"
+                  @click="menuFor = member"
+                >
+                  <UiIcon name="more" :size="20" />
+                </button>
+              </template>
             </UiRow>
             <UiRow v-else as="button" :label="member.name" data-testid="group.member" :data-member-id="member.id" @click="openMember(member.id)">
               <template #lead><MemberAvatar :member-id="member.id" :name="member.name" :photo="member.avatarUrl" size="sm" /></template>
@@ -95,7 +223,9 @@ function openMember(id: string) {
               <span class="sr-only">{{ copy.info.openHint }}</span>
             </UiRow>
           </template>
+          <UiRow v-if="info.canManage && room > 0" as="button" icon="plus" :label="copy.info.add" data-testid="group.add" @click="askAdd" />
         </UiRowGroup>
+        <p v-if="info.canManage && room === 0" class="pt-xs text-caption text-ink-faint" data-testid="group.full">{{ copy.info.addSheet.full }}</p>
       </section>
 
       <p v-if="!info.canManage" class="text-caption text-ink-faint" data-testid="group.footnote">{{ copy.info.footnote }}</p>
@@ -120,4 +250,62 @@ function openMember(id: string) {
     testid="group.leaveConfirm"
     @confirm="leave"
   />
+
+  <!-- One member's entries (admins). -->
+  <UiSheet v-model:open="menuOpen" :title="menuKept?.name ?? ''" testid="group.menu">
+    <UiRowGroup v-if="menuKept && menuActions" class="mb-lg">
+      <UiRow v-if="menuActions.makeAdmin" as="button" icon="people" :label="copy.info.makeAdmin" data-testid="group.makeAdmin" @click="setAdmin(true)" />
+      <UiRow v-if="menuActions.removeAdmin" as="button" icon="people" :label="copy.info.removeAdmin" data-testid="group.removeAdmin" @click="setAdmin(false)" />
+      <UiRow v-if="menuActions.remove" as="button" tone="danger" icon="signOut" :label="copy.info.remove" data-testid="group.remove" @click="askRemove" />
+    </UiRowGroup>
+  </UiSheet>
+
+  <UiConfirm
+    v-model:open="removeOpen"
+    :title="copy.info.removeAsk.title(removeKept?.name ?? '')"
+    :text="copy.info.removeAsk.text"
+    :action="copy.info.removeAsk.confirm"
+    :busy="removeBusy"
+    :error="removeError"
+    testid="group.removeConfirm"
+    @confirm="remove"
+  />
+
+  <UiSheet
+    v-model:open="renameOpen"
+    :title="copy.info.renameSheet.title"
+    testid="group.renameSheet"
+    :action="copy.info.renameSheet.save"
+    :action-disabled="renameBusy || !titleValid(renameTitle)"
+    @action="saveRename"
+  >
+    <form class="flex flex-col gap-md pb-lg" @submit.prevent="saveRename">
+      <UiField
+        id="group-rename"
+        v-model="renameTitle"
+        :label="copy.info.renameSheet.label"
+        :maxlength="GROUP_TITLE_MAX"
+        autocomplete="off"
+        enterkeyhint="done"
+        data-autofocus
+        data-testid="group.renameField"
+      />
+      <ErrorBanner v-if="renameError" data-testid="group.renameError">{{ renameError }}</ErrorBanner>
+    </form>
+  </UiSheet>
+
+  <UiSheet
+    v-model:open="addOpen"
+    :title="copy.info.addSheet.title"
+    testid="group.addSheet"
+    :action="copy.info.addSheet.save"
+    :action-disabled="addBusy || !addPicked.length"
+    @action="saveAdd"
+  >
+    <div class="flex flex-col gap-md pb-lg">
+      <p v-if="!addOptions.length" class="text-subhead text-ink-muted" data-testid="group.addNone">{{ copy.info.addSheet.none }}</p>
+      <GroupMemberPicker v-else v-model="addPicked" :options="addOptions" :min="1" :max="room" testid="group.addPicker" />
+      <ErrorBanner v-if="addError" data-testid="group.addError">{{ addError }}</ErrorBanner>
+    </div>
+  </UiSheet>
 </template>

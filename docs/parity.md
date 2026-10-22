@@ -1060,8 +1060,9 @@ IDs: `chat.shareBook`, `chat.bookSheet` (+ `.cancel`, `.action`), `chat.composer
 Tests: `supabase/tests/message_book_test.sql` (every shape per status, cover path, 1:1 and group, export, push kind), `web/tests/book-moment.test.ts` (pure), `web/tests/chat-book.test.ts` (the data layer and the store's job),
 `web/tests/components/book-card.test.ts`, `book-fields.test.ts` (the three cards in the bubble, the fields), `web/tests/feed-book.test.ts`, `feed-book-pure.test.ts`, `push-payload.test.ts`
 ### Gruppe  (web: `app/pages/friends/[id].vue` (the same route as a 1:1), `components/chat/ChatGroupHead.vue`, `ChatSystemLine.vue`, `ChatGroupInfo.vue`, `components/inbox/InboxGroupRow.vue`, `InboxGroupFace.vue`, `stores/chat.ts`, `stores/inbox.ts`, `data/groups.ts`, `data/groupErrors.ts`, `copy/groups.ts`; the logic in the chat layer `layers/chat/`; docs/plans/groups.md, G3)
-Purpose: a group chat of up to 30 members as a third kind of conversation in Friends' one list and in the chat's own route; read-only
-info (members, leave). Making groups, managing them, mute, push and the entry from a call are the following packages (G4–G6).
+Purpose: a group chat of up to 30 members as a third kind of conversation in Friends' one list and in the chat's own route; the info
+(members, leave) and, for admins, making and managing groups by hand (G4, below). Mute, push and the entry from a call are the
+following packages (G5, G6).
 States: the row (a group beside the 1:1 rows) · the chat (loading · ready · unavailable „Diese Gruppe gibt es nicht mehr.“ · error ·
 left: the composer's place says „Du bist nicht mehr in dieser Gruppe.“) · the info sheet (loading · content · error)
 Friends' row (`InboxGroupRow`, the shape of a 1:1 row; sorted with the 1:1 rows by the last line, `byLatestMessage`):
@@ -1100,7 +1101,7 @@ database knows no such 1:1, or knows the kind from Friends' row or its cache):
 - The send queue is the 1:1's (`layers/chat` `queue.ts`): optimistic, in order, retried, once per `client_id`.
 - A member taken out while the chat is open (`group.changed`, then `group_info` refuses): what is on screen stays to read, the
   composer turns into the notice, nothing more goes out.
-Info sheet (`UiSheet` „Gruppe“, `group.info`, read-only here): the face, the title and the mono line; for a call's group the book
+Info sheet (`UiSheet` „Gruppe“, `group.info`; admins manage it, see „Neue Gruppe and management“ below): the face, the title and the mono line; for a call's group the book
 (`group.book`); one row per member she may see („Admin“, „Du“; a tap opens her member sheet, `group.member`); the footnote for
 members „Nur Admins ändern Name und Bild, fügen Mitglieder hinzu und kümmern sich um die Buddy-Reads.“; „Gruppe verlassen“
 (`group.leave`, `tone="danger"`) → `UiConfirm` „Gruppe verlassen?“ / „Du siehst die Gruppe danach nicht mehr. Die anderen sehen, dass
@@ -1118,6 +1119,41 @@ Flow: none of its own (the journey „create a group, send in it, it arrives liv
 `chat-store-groups.test.ts`, `inbox-store-groups.test.ts` (the stores, live), pgTAP `supabase/tests/chat_groups_authors_test.sql` (former members, the stand-in when members are deleted together), `tests/components/group-row.test.ts`, `group-chat.test.ts`
 (components), the layer: `chat-layer.test.ts` (the guard), `chat-layer-thread.test.ts`, `chat-layer-queue*.test.ts`; screenshots (made locally, not committed):
 `web/scripts/groups-shots.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Neue Gruppe and management  (web: `components/group/GroupNewSheet.vue`, `GroupMemberPicker.vue`, `components/chat/ChatGroupInfo.vue`, `stores/groupNew.ts`, `stores/chat.ts` (`renameGroup`, `addGroupMembers`, `removeGroupMember`, `setGroupAdmin`), `data/groupManage.ts`, `data/groups.ts` (`create`, `rename`, `addMembers`, `removeMember`), `copy/groups.ts`; docs/plans/groups.md, G4, mock g3–g5)
+Purpose: a member makes a group of her connections by hand and an admin manages it. Everybody she picks is in at once (D3, only her
+connections), 2–29 others (D13, D4), her name is the group's first admin; several admins are normal and the last one stays (D5).
+States: Friends' „Neue Gruppe“ button · step 1 „Wer ist dabei?“ (no connections: „Du hast noch keine Verbindungen. …“ · list · fewer than two: „Weiter“ waits) · step 2 „Name und Bild“ (refusal as a banner, busy, retry) · the new chat.
+- Entry: the heading row „Gespräche“ carries the quiet button „Neue Gruppe“ (`inbox.newGroup`, people icon) where the count stood; the count moves beside the heading.
+- One `UiSheet` (`groupNew`), two steps. Step 1: the heading takes the focus; the faces of the chosen as one image (`UiAvatarStack`, named
+  „Ausgewählt: Berit, Clara“); `GroupMemberPicker`, a thin wrapper over the base's `UiCheckList` (a `<fieldset>`, a filter field „Filtern“ that
+  ignores case and accents, native checkbox rows with her face and name, 44 px, the count line as a polite live region: „2 von 29 ausgewählt“
+  and „Wähle mindestens 2 aus.“ while fewer than two; at 29 the rest are disabled). The list is the 1:1 rows she already has (a deleted
+  account and the host's row are left out: the database adds connections only), so the picker costs no request. The city the mock shows is not
+  in those rows and is left out. The sheet's action is „Weiter“ (disabled until two).
+- Step 2: „Zurück“ (a quiet button in the body: the sheet's own left word would be „Abbrechen“ and drop the choice; the choice and the name stay),
+  heading „Name und Bild“ (takes the focus), the field „Name der Gruppe“ (60, counter, „z. B. Krimi-Runde“), the note „Alle, die du wählst, sind
+  sofort in der Gruppe und können sie jederzeit verlassen.“; the picture is G9's. The action is „Erstellen“ (disabled until the name is
+  1–60 characters): `create_group(title, members, client_id)`; the `client_id` is made once per opening, so a retry after a lost answer finds
+  the same group. Then she is in the new chat (`/friends/<id>`); Friends reads the list again. A refusal is the banner `groupNew.error` in
+  the database's sentence (`data/groupErrors.ts`).
+- Info sheet, admins: the row „Name ändern“ (`group.rename`, value the name → a sheet „Name ändern“ with „Sichern“), a ⋯ on each member's row
+  (`group.memberMenu`, „Optionen für Lena“; the face still opens her member sheet) → a sheet with the entries: „Zum Admin machen“ (on a member),
+  „Als Admin entfernen“ (on an admin, **never while she is the only admin**: on herself alone there is no ⋯ at all), „Aus der Gruppe entfernen“
+  (never on herself) → `UiConfirm` „Lena aus der Gruppe entfernen?“ / „Sie sieht die Gruppe danach nicht mehr. Alle sehen, dass du sie entfernt
+  hast.“ / „Entfernen“; the last row „Mitglieder hinzufügen“ (`group.add`; her connections that are not in it, 1 up to the room left; at 30
+  members the row is gone and „Diese Gruppe ist voll.“ stands under the list). Each call reads the group again, so the sheet shows what the database
+  has; the others get the system line and `group.changed`. A refusal is the banner `group.actionError` (or the sheet's own).
+- Members see no entry and no ⋯, only the footnote „Nur Admins ändern Name und Bild, fügen Mitglieder hinzu und kümmern sich um die Buddy-Reads.“
+IDs: `inbox.newGroup`, `groupNew` (`.cancel`, `.action`), `groupNew.who`, `groupNew.nameStep`, `groupNew.heading`, `groupNew.picker` (`.filter`, `.count`,
+`.option.<id>`, `.chosen`), `groupNew.none`, `groupNew.back`, `groupNew.title`, `groupNew.counter`, `groupNew.error`; `group.rename`, `group.renameSheet`,
+`group.renameField`, `group.renameError`, `group.memberMenu`, `group.memberOpen`, `group.menu`, `group.makeAdmin`, `group.removeAdmin`, `group.remove`,
+`group.removeConfirm`, `group.add`, `group.addSheet`, `group.addPicker`, `group.addNone`, `group.addError`, `group.full`, `group.actionError`
+Flow: `web/e2e/chat.spec.ts`, „a group made by hand“: Ida makes a group with Berit and Clara and writes; Berit sees it arrive live in her list and
+in the chat and answers; Ida sees Berit's name over it. Rules: `web/tests/group-manage.test.ts` (the picker's list, the admin entries per row, the
+last admin), `group-manage-store.test.ts` (the create flow and the management calls against the stack), `tests/components/group-picker.test.ts` (the
+wrapper over the real `UiCheckList`), pgTAP `chat_groups_*`; screenshots (made locally, not committed): `web/scripts/groups-g4-shots.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Feed  (web: `app/pages/feed/index.vue`, `[id].vue`, `components/feed/*`, `components/ReactionBar.vue`, `stores/feed.ts`, `copy/feed.ts`, `data/feed.ts`, `data/photo.ts`; waves F1 to F3, docs/plans/feed.md)

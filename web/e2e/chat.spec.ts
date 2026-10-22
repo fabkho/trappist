@@ -393,3 +393,60 @@ test.describe('sharing a number', () => {
     }
   })
 })
+
+// ------------------------------------------------------------------ a group
+
+test.describe('a group made by hand', () => {
+  test('Ida makes a group with Berit and Clara and writes; Berit sees it arrive live in her list and in the chat and answers; Ida sees Berit\'s name over it', async ({ page, browser }) => {
+    const [ida, berit, clara] = await Promise.all([signUpMember('Ida Schreiberin'), signUpMember('Berit Leserin'), signUpMember('Clara Wandert')])
+    await Promise.all([completeMember(ida), completeMember(berit), completeMember(clara)])
+    await Promise.all([connectMembers(ida, berit), connectMembers(ida, clara)])
+    await signInWithSession(page, ida)
+    // Berit waits on Friends, so the new group has to find her there, live.
+    const other = await contextFor(browser, berit)
+    try {
+      await other.page.goto('/friends')
+      await expect(other.page.getByTestId('inbox.conversation')).toHaveCount(1)
+
+      // „Neue Gruppe“: step 1 waits for two, step 2 names it.
+      await page.goto('/friends')
+      await page.getByTestId('inbox.newGroup').click()
+      const picker = page.getByTestId('groupNew.picker')
+      await expect(picker).toBeVisible()
+      await expect(page.getByTestId('groupNew.action')).toBeDisabled()
+      await picker.getByTestId(`groupNew.picker.option.${berit.id}`).check()
+      await expect(page.getByTestId('groupNew.action')).toBeDisabled()
+      await picker.getByTestId(`groupNew.picker.option.${clara.id}`).check()
+      await expect(page.getByTestId('groupNew.picker.count')).toContainText('2 von 29 ausgewählt')
+      await page.getByTestId('groupNew.action').click()
+      await page.getByTestId('groupNew.title').fill('Krimi-Runde')
+      await page.getByTestId('groupNew.action').click()
+
+      // She lands in the new chat, which opens with the line the database wrote.
+      await expect(page).toHaveURL(/\/friends\/[0-9a-f-]{36}$/)
+      await expect(page.getByTestId('chat.screen')).toHaveAttribute('data-status', 'ready')
+      await expect(page.getByTestId('chat.name').first()).toHaveText('Krimi-Runde')
+      await expect(page.getByTestId('chat.system')).toHaveText('Du hast die Gruppe erstellt.')
+
+      // Berit: the group is in her list at once, without a reload; she opens it.
+      const row = other.page.locator('[data-testid="inbox.conversation"][data-kind="group"]')
+      await expect(row).toBeVisible({ timeout: 10_000 })
+      await expect(row.getByTestId('inbox.conversationLink')).toHaveText('Krimi-Runde')
+      await send(page, 'Willkommen in der Runde!')
+      await expect(row.getByTestId('inbox.conversationPreview')).toContainText('Ida: Willkommen in der Runde!', { timeout: 10_000 })
+      await row.getByTestId('inbox.conversationLink').click()
+      await expect(other.page.getByTestId('chat.screen')).toHaveAttribute('data-status', 'ready')
+      await expect(bubbles(other.page, 'Willkommen in der Runde!')).toBeVisible({ timeout: 10_000 })
+      await expect(other.page.getByTestId('chat.system').first()).toHaveText('Ida hat die Gruppe erstellt.')
+
+      // She answers in the chat; Ida sees it arrive with Berit's name over it.
+      await send(other.page, 'Danke, ich freue mich!')
+      const answer = bubbles(page, 'Danke, ich freue mich!')
+      await expect(answer).toBeVisible({ timeout: 10_000 })
+      await expect(answer.getByTestId('chat.sender')).toHaveText('Berit')
+      await expect(answer).not.toHaveAttribute('data-mine', 'true')
+    } finally {
+      await other.context.close()
+    }
+  })
+})

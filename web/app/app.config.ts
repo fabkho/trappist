@@ -18,7 +18,7 @@ export default defineAppConfig({
         filter: 'Filtern',
         count: '{count} ausgewählt',
         countMax: '{count} von {max} ausgewählt',
-        atLeast: 'Wähle mindestens {min}.',
+        atLeast: 'Wähle mindestens {min} aus.',
         none: 'Keine Treffer.',
       },
       chat: {

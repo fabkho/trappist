@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { activityLabel } from '~/components/inbox/time'
+import { groups as groupsCopy } from '~/copy/groups'
 import { inbox as copy } from '~/copy/inbox'
 import { aboutHer, andSentence, matching as matchingCopy, reasonSentence, sentenceParts } from '~/copy/matching'
 import { member as memberCopy } from '~/copy/member'
 import { shell } from '~/copy/shell'
 import { coverFrom, reasonBook, type Reason } from '~/data/matching'
+import { useGroupNewStore } from '~/stores/groupNew'
 import { useInboxStore } from '~/stores/inbox'
 import { useMapStore } from '~/stores/map'
 import { useProfileStore } from '~/stores/profile'
@@ -38,6 +40,7 @@ definePageMeta({ layout: 'tabs' })
 useHead({ title: shell.tabs.inbox })
 
 const store = useInboxStore()
+const groupNew = useGroupNewStore()
 const session = useSessionStore()
 const profile = useProfileStore()
 const route = useRoute()
@@ -439,8 +442,14 @@ function toggleMembers() {
           <!-- 3 · Every chat, one list, by its latest message (no unread group beside it). -->
           <section key="conversations" data-testid="inbox.conversations">
             <div class="flex h-(--size-touch) items-center justify-between">
-              <h2 class="eyebrow">{{ copy.conversations.heading }}</h2>
-              <span class="eyebrow text-ink-faint">{{ store.conversations.length }}</span>
+              <div class="flex items-baseline gap-sm">
+                <h2 class="eyebrow">{{ copy.conversations.heading }}</h2>
+                <span class="eyebrow text-ink-faint">{{ store.conversations.length }}</span>
+              </div>
+              <UiButton tone="quiet" size="sm" data-testid="inbox.newGroup" @click="groupNew.show()">
+                <UiIcon name="people" :size="14" aria-hidden="true" />
+                {{ groupsCopy.new.button }}
+              </UiButton>
             </div>
 
             <!-- A member who left (#21) has no id any more: her conversation is keyed by its own. -->
@@ -616,7 +625,8 @@ function toggleMembers() {
         </UiListMotion>
       </div>
     </ShellGate>
-    <!-- A group row's face opens its info (members, leave). -->
+    <GroupNewSheet />
+    <!-- A group row's face opens its info (members, management, leave). -->
     <ChatGroupInfo v-if="groupInfoKept" v-model:open="groupInfoOpen" :conversation-id="groupInfoKept" />
   </div>
 </template>

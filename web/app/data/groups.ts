@@ -272,6 +272,38 @@ export function createGroups(client: SupabaseClient) {
       return loaded(null)
     },
 
+    /**
+     * „Erstellen“: a group of her connections (`create_group`: 2–29 others, a name of 1–60). `clientId` makes it idempotent: a retry
+     * after a lost answer finds the same group. Resolves to the conversation's id, which is the chat's address.
+     */
+    async create(title: string, members: string[], clientId: string): Promise<Loaded<string>> {
+      const { data, error } = await client.rpc('create_group', { p_title: title, p_members: members, p_client_id: clientId })
+      if (error) return failed(translateChatError(error.message))
+      if (typeof data !== 'string') return failed(translateChatError('group_unavailable'))
+      return loaded(data)
+    },
+
+    /** „Name ändern“ (admins): resolves to the name as saved (trimmed). */
+    async rename(conversationId: string, title: string): Promise<Loaded<string>> {
+      const { data, error } = await client.rpc('rename_group', { p_conversation: conversationId, p_title: title })
+      if (error) return failed(translateChatError(error.message))
+      return loaded(typeof data === 'string' ? data : title.trim())
+    },
+
+    /** „Mitglieder hinzufügen“ (admins, her connections only): resolves to how many came in. */
+    async addMembers(conversationId: string, members: string[]): Promise<Loaded<number>> {
+      const { data, error } = await client.rpc('add_group_members', { p_conversation: conversationId, p_members: members })
+      if (error) return failed(translateChatError(error.message))
+      return loaded(typeof data === 'number' ? data : 0)
+    },
+
+    /** „Aus der Gruppe entfernen“ (admins; never herself: that is „Gruppe verlassen“). */
+    async removeMember(conversationId: string, memberId: string): Promise<Loaded<null>> {
+      const { error } = await client.rpc('remove_group_member', { p_conversation: conversationId, p_member: memberId })
+      if (error) return failed(translateChatError(error.message))
+      return loaded(null)
+    },
+
     /** An admin makes a member admin, or takes it back (`set_group_admin`: the last admin stays). */
     async setAdmin(conversationId: string, memberId: string, admin: boolean): Promise<Loaded<null>> {
       const { error } = await client.rpc('set_group_admin', { p_conversation: conversationId, p_member: memberId, p_admin: admin })
