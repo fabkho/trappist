@@ -10,7 +10,7 @@
 -- switch in get_/set_notification_prefs. Counts are of named rows only.
 
 begin;
-select plan(53);
+select plan(58);
 
 create schema if not exists tests;
 
@@ -310,6 +310,36 @@ delete from net.http_request_queue;
 select is(public.group_invite_enqueue(:'g3', :'ida', array[:'gina']::uuid[]), 1, 'one invitation');
 select is((select count(*)::int from net.http_request_queue q where q.url = 'http://function.example.test/functions/v1/push'), 1,
   'is one call; a set of joiners would be one too');
+
+-- ------------------------------------------------------------------ the release window
+
+-- The old function answers {event_ids} with 400 and marks nothing: the sweep hands unsent events over again.
+delete from public.push_events;
+delete from net.http_request_queue;
+select tests.act_as(:'berit');
+select public.send_message(:'g2', 'Im Release-Fenster', gen_random_uuid());
+reset role;
+delete from net.http_request_queue;
+select public.push_events_resend();
+select is((select count(*)::int from net.http_request_queue), 0, 'a fresh event is not sent again (a call may be in flight)');
+
+update public.push_events set created_at = now() - interval '5 minutes';
+select public.push_events_resend();
+select is((select jsonb_array_length(convert_from(q.body, 'utf8')::jsonb -> 'event_ids') from net.http_request_queue q), 3,
+  'unsent events older than 90 seconds go again, in one call');
+
+delete from net.http_request_queue;
+update public.push_events set sent_at = now() where recipient = :'ida';
+update public.push_events set error = 'not_wanted' where recipient = :'clara';
+select public.push_events_resend();
+select is((select jsonb_array_length(convert_from(q.body, 'utf8')::jsonb -> 'event_ids') from net.http_request_queue q), 1,
+  'a sent one and a failed one are left alone');
+
+delete from net.http_request_queue;
+update public.push_events set created_at = now() - interval '2 hours';
+select public.push_events_resend();
+select is((select count(*)::int from net.http_request_queue), 0, 'and nothing older than an hour');
+select ok(exists (select 1 from cron.job where jobname = 'resend-push-events' and schedule = '* * * * *'), 'every minute');
 
 -- ------------------------------------------------------------------ who may call what
 

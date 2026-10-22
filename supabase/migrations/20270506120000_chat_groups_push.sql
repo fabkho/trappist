@@ -9,8 +9,8 @@
 --   chat_group_members        a member added by hand (insert) or back (update) hears „hinzugefügt“
 --   group_invite_enqueue()    what G6's call-group creation calls: one group_invite per invited joiner, one insert
 --   set_group_mute()          her mute: 8 hours, 1 week, always (infinity), sound on (null)
---   push_events_dispatch()    a statement trigger: ONE call per statement, {event_ids: […]} (the function takes both shapes;
---                             deploy it first, then this migration)
+--   push_events_dispatch()    a statement trigger: ONE call per statement, {event_ids: […]} (the function takes both shapes);
+--                             push_events_resend(), every minute: events the old function (release window) left unsent go again
 -- A hot table (push_events, messages' trigger): lock_timeout, and the constraint goes in NOT VALID and is validated afterwards.
 
 set lock_timeout = '3s';
@@ -465,9 +465,40 @@ grant execute on function public.set_group_mute(uuid, timestamptz) to authentica
 
 -- ------------------------------------------------------------------ the hand-over
 
--- Each statement's events go to the function once, as {"event_ids": […]} (a hundred at most per call), with the shared
--- secret in `x-push-secret`: a group's message to twenty members is one call, not twenty. pg_net sends it after the
--- transaction commits (never if it rolls back). Both Vault values, or nothing is sent.
+-- Posts events to the function as {"event_ids": […]} (a hundred at most per call) with the shared secret in `x-push-secret`.
+-- pg_net sends after the transaction commits (never if it rolls back). Both Vault values, or nothing is sent. Internal.
+create function public.push_post_events(p_ids uuid[])
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  v_url text;
+  v_secret text;
+  v_from integer;
+begin
+  if p_ids is null or cardinality(p_ids) = 0 then
+    return;
+  end if;
+  select decrypted_secret into v_url from vault.decrypted_secrets where name = 'push_function_url';
+  select decrypted_secret into v_secret from vault.decrypted_secrets where name = 'push_webhook_secret';
+  if coalesce(v_url, '') = '' or coalesce(v_secret, '') = '' then
+    return;
+  end if;
+  for v_from in select generate_series(1, cardinality(p_ids), 100) loop
+    perform net.http_post(
+      url := v_url,
+      body := jsonb_build_object('event_ids', to_jsonb(p_ids[v_from:v_from + 99])),
+      headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', v_secret),
+      timeout_milliseconds := 20000);
+  end loop;
+end;
+$$;
+
+revoke all on function public.push_post_events(uuid[]) from public, anon, authenticated;
+
+-- Each statement's events go to the function once: a group's message to twenty members is one call, not twenty.
 drop trigger push_events_dispatch on public.push_events;
 
 create or replace function public.push_events_dispatch()
@@ -476,29 +507,9 @@ language plpgsql
 security definer
 set search_path = public, pg_catalog
 as $$
-declare
-  v_url text;
-  v_secret text;
-  v_ids uuid[];
-  v_from integer;
 begin
   begin
-    select array_agg(e.id) into v_ids from new_events e;
-    if v_ids is null then
-      return null;
-    end if;
-    select decrypted_secret into v_url from vault.decrypted_secrets where name = 'push_function_url';
-    select decrypted_secret into v_secret from vault.decrypted_secrets where name = 'push_webhook_secret';
-    if coalesce(v_url, '') = '' or coalesce(v_secret, '') = '' then
-      return null;
-    end if;
-    for v_from in select generate_series(1, cardinality(v_ids), 100) loop
-      perform net.http_post(
-        url := v_url,
-        body := jsonb_build_object('event_ids', to_jsonb(v_ids[v_from:v_from + 99])),
-        headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', v_secret),
-        timeout_milliseconds := 20000);
-    end loop;
+    perform public.push_post_events((select array_agg(e.id) from new_events e));
   exception when others then
     raise warning 'push: events not handed over: %', sqlerrm;
   end;
@@ -512,3 +523,31 @@ create trigger push_events_dispatch
   after insert on public.push_events
   referencing new table as new_events
   for each statement execute function public.push_events_dispatch();
+
+-- The release runs the migrations and then deploys the Edge Functions, so for a minute the new trigger posts {event_ids} to
+-- the OLD function, which answers 400 and marks nothing (an event stays unsent, no error). Nothing else ever posts an event
+-- again, so a sweep every minute hands the unsent ones of the last hour over once more (older than 90 s: a call in flight
+-- has long been answered). The function marks each sent or failed, so an event goes out once; a database without the
+-- function deployed simply tries again next minute.
+create index push_events_unsent_idx on public.push_events (created_at) where sent_at is null and error is null;
+
+create function public.push_events_resend()
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+begin
+  perform public.push_post_events(array(
+    select e.id from public.push_events e
+     where e.sent_at is null and e.error is null
+       and e.created_at < now() - interval '90 seconds'
+       and e.created_at > now() - interval '1 hour'
+     order by e.created_at
+     limit 200));
+end;
+$$;
+
+revoke all on function public.push_events_resend() from public, anon, authenticated;
+
+select cron.schedule('resend-push-events', '* * * * *', $$ select public.push_events_resend() $$);
