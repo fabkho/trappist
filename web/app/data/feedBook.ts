@@ -42,7 +42,14 @@ export const FEED_BOOK_STARS_MAX = BOOK_STARS_MAX
 // --------------------------------------------------------------------- types
 
 /** Someone who joined a buddy read. */
-export type FeedBookJoiner = { memberId: string; name: string; avatarUrl: string | null; joinedAt?: string }
+export type FeedBookJoiner = {
+  memberId: string
+  name: string
+  avatarUrl: string | null
+  joinedAt?: string
+  /** The call's author only: this joiner is in the group chat. Undefined for everybody else (nothing marks the others). */
+  inChat?: boolean
+}
 
 /** A book post as one member sees it. `cover` is our copy's public URL. */
 export type FeedBook = BookMoment & {
@@ -55,8 +62,20 @@ export type FeedBook = BookMoment & {
   joinCount: number
   /** The first three, for the faces. */
   joiners: FeedBookJoiner[]
+  /** The call's group chat (docs/plans/groups.md, D24): the conversation when one exists, whether she is in it, invited to it, and whether it takes new readers. */
+  groupId: string | null
+  inGroup: boolean
+  invited: boolean
+  groupOpen: boolean
 }
-export type FeedBookJoinerRow = { id: string; name: string | null; avatar_path: string | null; updated_at: string | null; joined_at?: string }
+export type FeedBookJoinerRow = {
+  id: string
+  name: string | null
+  avatar_path: string | null
+  updated_at: string | null
+  joined_at?: string
+  in_chat?: boolean
+}
 
 export type FeedBookRow = {
   status: string
@@ -75,6 +94,10 @@ export type FeedBookRow = {
   joined: boolean
   join_count: number
   joiners: FeedBookJoinerRow[] | null
+  group_id?: string | null
+  in_group?: boolean
+  invited?: boolean
+  group_open?: boolean
 }
 
 // ------------------------------------------------------------------- mapping
@@ -85,6 +108,7 @@ export function toFeedBookJoiners(client: SupabaseClient, rows: FeedBookJoinerRo
     name: r.name ?? '',
     avatarUrl: r.avatar_path && r.updated_at ? avatarPublicUrl(client, r.avatar_path, r.updated_at) : null,
     ...(r.joined_at ? { joinedAt: r.joined_at } : {}),
+    ...(typeof r.in_chat === 'boolean' ? { inChat: r.in_chat } : {}),
   }))
 }
 
@@ -108,6 +132,56 @@ export function toFeedBook(client: SupabaseClient, row: FeedBookRow | null | und
     joined: row.joined === true,
     joinCount: row.join_count ?? 0,
     joiners: toFeedBookJoiners(client, row.joiners),
+    groupId: row.group_id ?? null,
+    inGroup: row.in_group === true,
+    invited: row.invited === true,
+    groupOpen: row.group_open === true,
+  }
+}
+
+/**
+ * Her row in the call's group, as `inviteState` (the chat layer) takes it, from the four answers of `feed_book`: in it;
+ * invited (left it herself, or never came in); out although the group takes new readers and she joined the read (an admin
+ * removed her: the one case that is neither); none otherwise.
+ */
+export function chatMembership(book: Pick<FeedBook, 'groupId' | 'inGroup' | 'invited' | 'groupOpen' | 'joined'>): 'active' | 'left' | 'removed' | null {
+  if (book.groupId === null) return null
+  if (book.inGroup) return 'active'
+  if (book.invited) return 'left'
+  return book.joined && book.groupOpen ? 'removed' : null
+}
+
+/** What the prompt shows (`preview_buddy_group`): the group of a call she is invited to, who opened it and who is in. */
+export type BuddyGroupPreview = {
+  conversationId: string
+  title: string
+  bookCover: string | null
+  openedBy: { memberId: string; name: string; avatarUrl: string | null }
+  /** The others she may see in it, the opener not counted. */
+  memberCount: number
+  /** The first three of them. */
+  faces: FeedBookJoiner[]
+}
+
+export type BuddyGroupPreviewRow = {
+  conversation_id: string
+  title: string
+  book: { title?: string; author?: string; cover?: string | null } | null
+  opened_by: { id: string; name: string | null; avatar_path: string | null; updated_at: string | null }
+  member_count: number
+  faces: FeedBookJoinerRow[] | null
+}
+
+export function toBuddyGroupPreview(client: SupabaseClient, row: BuddyGroupPreviewRow | null | undefined): BuddyGroupPreview | null {
+  if (!row) return null
+  const [opener] = toFeedBookJoiners(client, [row.opened_by])
+  return {
+    conversationId: row.conversation_id,
+    title: row.title,
+    bookCover: row.book?.cover ? coverPublicUrl(client, row.book.cover) : null,
+    openedBy: { memberId: opener!.memberId, name: opener!.name, avatarUrl: opener!.avatarUrl },
+    memberCount: row.member_count ?? 0,
+    faces: toFeedBookJoiners(client, row.faces),
   }
 }
 
@@ -128,6 +202,12 @@ export function joinerNames(book: Pick<FeedBook, 'joiners' | 'joinCount'>, meId:
   return { names, more: Math.max(0, book.joinCount - names.length) }
 }
 
+/** Whom the author's „Gruppenchat erstellen“ invites, for its sentence: all of them up to three, then two names and the rest. */
+export function inviteeNames(book: Pick<FeedBook, 'joiners' | 'joinCount'>): { names: string[]; more: number } {
+  const all = book.joiners.map((j) => j.name.trim().split(/\s+/)[0] ?? '')
+  if (book.joinCount <= all.length) return { names: all, more: 0 }
+  return { names: all.slice(0, 2), more: book.joinCount - 2 }
+}
 
 // ----------------------------------------------------------------- the shelf
 

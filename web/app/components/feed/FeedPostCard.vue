@@ -3,6 +3,8 @@ import { feed as copy } from '~/copy/feed'
 import type { FeedPost } from '~/data/feed'
 import type { ReactionEmoji } from '~/data/reactions'
 import { isCutOff, previewBody } from './body'
+import { useFeedStore } from '~/stores/feed'
+import { useSessionStore } from '~/stores/session'
 import { postTime } from './time'
 
 // One post as a card (docs/plans/feed.md, variant A, the owner's choice; mock a1): `surface-raised`, `rounded-lg`,
@@ -38,6 +40,22 @@ const emit = defineEmits<{
 }>()
 
 const time = computed(() => postTime(props.post.createdAt))
+
+// A call's group chat: the card (`FeedBookCall`) is props and emits, the store answers.
+const feedStore = useFeedStore()
+const session = useSessionStore()
+const route = useRoute()
+const router = useRouter()
+/** The post's own page, opened by the invitation's push (`/feed/<id>?gruppenchat`): the prompt, or the chat if she is in. */
+const promptRequested = computed(() => props.whole && route.query.gruppenchat !== undefined)
+async function chatThen(call: (post: FeedPost) => Promise<string | null>) {
+  const conversation = await call(props.post)
+  if (conversation) await router.push(`/friends/${conversation}`)
+}
+function openChat() {
+  const id = props.post.book?.groupId
+  if (id) void router.push(`/friends/${id}`)
+}
 const names = copy.card
 const preview = computed(() => previewBody(props.post.body))
 
@@ -172,7 +190,23 @@ watch(preview, () => void nextTick(measure))
       </button>
     </div>
 
-    <FeedBookCall v-if="post.book?.status === 'buddy'" :post="post" />
+    <FeedBookCall
+      v-if="post.book?.status === 'buddy'"
+      :post="post"
+      :me-id="session.user?.id ?? null"
+      :busy="feedStore.joiningId === post.id"
+      :chat-busy="feedStore.chatBusyId === post.id"
+      :preview="feedStore.groupPreviews[post.id] ?? null"
+      :prompt="promptRequested"
+      @open-book="feedStore.openBook(post)"
+      @open-joiners="feedStore.openJoiners(post)"
+      @set-joined="(joined) => feedStore.setJoined(post, joined)"
+      @create-chat="feedStore.askCreate(post)"
+      @join-chat="chatThen(feedStore.joinGroup)"
+      @open-chat="openChat"
+      @dismiss-chat="feedStore.dismissGroup(post)"
+      @prompt-opened="feedStore.loadGroupPreview(post)"
+    />
     <FeedBookShelf v-if="post.book" :book="post.book" :mine="post.mine" />
 
     <!-- A photo post: its photos under the caption (wave F3), a tap shows one whole. -->

@@ -71,7 +71,70 @@ export const feedBook = {
     failed: 'Die Liste konnte nicht geladen werden. Bitte versuch es noch einmal.',
     retry: 'Erneut laden',
     face: (name: string) => `${name}, Profil öffnen`,
-    chatSoon: 'Ein Gruppenchat für alle, die mitlesen, kommt später.',
+    /** After a joiner's name, for the call's author only, once the group exists and the joiner is in it. */
+    inChat: 'im Chat',
+    inChatLabel: (name: string) => `${name}, im Chat`,
+  },
+
+  /**
+   * The call's group chat (docs/plans/groups.md, § UI's table; D15, D16, D17, D24), under the card and in the sheet „Wer liest
+   * mit?“. A button only for a member who joined the read; the author's lines say what she can do next.
+   */
+  chat: {
+    /** The author, no group yet. */
+    none: 'Noch kein Gruppenchat',
+    waiting: 'Erstellen kannst du ihn, sobald jemand dabei ist.',
+    create: 'Gruppenchat erstellen',
+    /** Under the button: whom the creation invites, „Lena, Sofia und Greta“ / „Lena, Sofia und 4 weitere“. */
+    invites: (names: string[], more: number) => {
+      const items = [...names, ...(more > 0 ? [`${more} weitere`] : [])]
+      if (items.length === 0) return ''
+      if (items.length === 1) return `${items[0]} bekommt eine Einladung.`
+      return `${items.slice(0, -1).join(', ')} und ${items[items.length - 1]} bekommen eine Einladung.`
+    },
+    open: 'Gruppenchat öffnen',
+    join: 'Gruppenchat beitreten',
+    enter: 'Zum Gruppenchat',
+    joinBusy: 'Einen Moment …',
+    closed: 'Der Gruppenchat nimmt gerade niemanden neu auf.',
+    /** The sheet, for a member who has not joined the read, and for one who has joined while no group exists. */
+    willInvite: 'Wer mitliest, wird in den Gruppenchat eingeladen.',
+    notYet: (author: string) => `Noch kein Gruppenchat. Eröffnet ${author} einen, wirst du eingeladen.`,
+  },
+
+  createAsk: {
+    title: 'Gruppenchat erstellen?',
+    text: (invitees: string) => `${invitees} Wer später „Ich bin dabei“ sagt, wird auch eingeladen.`,
+    action: 'Erstellen',
+  },
+
+  leaveAsk: {
+    title: 'Doch nicht dabei?',
+    text: 'Du verlässt damit auch den Gruppenchat.',
+    action: 'Nicht mehr dabei',
+  },
+
+  /** The prompt (mock g18): a sheet that rises when she is invited (after a late „Ich bin dabei“, from the push). */
+  prompt: {
+    title: 'Gruppenchat',
+    text: (author: string, book: string) => `${author} hat einen Gruppenchat für „${book}“ eröffnet. Beitreten?`,
+    members: (names: string[], more: number) => {
+      if (names.length === 0) return ''
+      if (more <= 0 && names.length === 1) return `${names[0]} ist schon drin`
+      if (more <= 0) return `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]} sind schon drin`
+      return `${names[0]} und ${more} weitere sind schon drin`
+    },
+    history: 'Du liest alles, was bisher geschrieben wurde. Verlassen kannst du die Gruppe jederzeit.',
+    join: 'Beitreten',
+    later: 'Nicht jetzt',
+    busy: 'Einen Moment …',
+  },
+
+  /** The author's „⋯“ on her call (mock g15, D17). */
+  chatMenu: {
+    close: 'Keine neuen Mitglieder im Gruppenchat',
+    closeNote: 'Wer schon drin ist, schreibt weiter.',
+    open: 'Gruppenchat für Mitlesende öffnen',
   },
 
   quote: {

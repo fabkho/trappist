@@ -8,8 +8,10 @@ import {
   type Inbox,
   type InboxConversation,
   type InboxGroup,
+  type InboxInvitation,
   type InboxRequest,
 } from '~/data/inbox'
+import { createFeed } from '~/data/feed'
 import { firstName, GROUP_UNREAD_CAP, type GroupLastMessage } from '~/data/groups'
 import { createMatching, type Reason } from '~/data/matching'
 import { createMembers, type MemberProfile } from '~/data/members'
@@ -75,7 +77,10 @@ export const useInboxStore = defineStore('inbox', () => {
   /** The dot's counts. Filled by the inbox itself and, when it is not open, by the summary. */
   const unreadTotal = ref(0)
   const incomingTotal = ref(0)
-  const hasNews = computed(() => unreadTotal.value > 0 || incomingTotal.value > 0)
+  /** A call's group she is invited to and has not answered: the rows beside the requests, and a dot like a request's. */
+  const invitations = ref<InboxInvitation[]>([])
+  const invitationTotal = ref(0)
+  const hasNews = computed(() => unreadTotal.value > 0 || incomingTotal.value > 0 || invitationTotal.value > 0)
 
   /**
    * First names by member id, learnt from the rows (a group's two faces, its last line's people) and from the groups she
@@ -88,7 +93,7 @@ export const useInboxStore = defineStore('inbox', () => {
   }
 
   const isEmpty = computed(
-    () => !conversations.value.length && !incoming.value.length && !outgoing.value.length,
+    () => !conversations.value.length && !incoming.value.length && !outgoing.value.length && !invitations.value.length,
   )
 
   /**
@@ -129,6 +134,8 @@ export const useInboxStore = defineStore('inbox', () => {
     confirmingWithdraw.value = null
     unreadTotal.value = 0
     incomingTotal.value = 0
+    invitations.value = []
+    invitationTotal.value = 0
     suggestions.value = []
     shared.value = {}
     names.clear()
@@ -155,6 +162,8 @@ export const useInboxStore = defineStore('inbox', () => {
     outgoing.value = data.outgoing
     unreadTotal.value = data.unreadTotal
     incomingTotal.value = data.incoming.length
+    invitations.value = data.invitations
+    invitationTotal.value = data.invitations.length
   }
 
   /** The Inbox opens: another member than last time starts from nothing. Shows what is here, reads again. */
@@ -236,6 +245,7 @@ export const useInboxStore = defineStore('inbox', () => {
     if (seq !== summarySeq || result.error !== null || inFlight > 0) return
     unreadTotal.value = result.data.unreadTotal
     incomingTotal.value = result.data.incomingRequests
+    invitationTotal.value = result.data.openInvitations
   }
 
   // ---------------------------------------- what you share, who might fit
@@ -562,8 +572,58 @@ export const useInboxStore = defineStore('inbox', () => {
     stopFocus = null
   }
 
+  // ------------------------------------------------- a call's group: the invitation
+
+  /**
+   * „Beitreten“ on an invitation's row: she is in at once (the database answers with the conversation, which the page
+   * opens). The row goes first; a refusal brings it back with the sentence.
+   */
+  async function joinInvitation(postId: string): Promise<string | null> {
+    const client = useBackend()
+    const row = invitations.value.find((i) => i.postId === postId)
+    if (!client || !row) return null
+    actionError.value = null
+    const before = { rows: invitations.value, total: invitationTotal.value }
+    invitations.value = invitations.value.filter((i) => i.postId !== postId)
+    invitationTotal.value = invitations.value.length
+    inFlight++
+    const result = await createFeed(client).joinBuddyGroup(postId)
+    inFlight--
+    if (result.error !== null) {
+      invitations.value = before.rows
+      invitationTotal.value = before.total
+      actionError.value = result.error
+      void load()
+      return null
+    }
+    void load()
+    return result.data
+  }
+
+  /** „Nicht jetzt“: the row and its dot go; the button on the call stays. */
+  async function dismissInvitation(postId: string): Promise<void> {
+    const client = useBackend()
+    if (!client || !invitations.value.some((i) => i.postId === postId)) return
+    actionError.value = null
+    const before = { rows: invitations.value, total: invitationTotal.value }
+    invitations.value = invitations.value.filter((i) => i.postId !== postId)
+    invitationTotal.value = invitations.value.length
+    inFlight++
+    const result = await createFeed(client).dismissBuddyGroupInvite(postId)
+    inFlight--
+    if (result.error !== null) {
+      invitations.value = before.rows
+      invitationTotal.value = before.total
+      actionError.value = result.error
+    }
+  }
+
   return {
     ownerId,
+    invitations,
+    invitationTotal,
+    joinInvitation,
+    dismissInvitation,
     conversations,
     incoming,
     outgoing,

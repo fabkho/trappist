@@ -18,6 +18,11 @@ export const GROUP_RULES: Array<{ match: string; sentence: string }> = [
   { match: 'group_remove_self', sentence: 'Dich selbst nimmst du über „Gruppe verlassen“ heraus.' },
   { match: 'group_last_admin', sentence: 'Die Gruppe braucht mindestens einen Admin.' },
   { match: 'group_client_id_required', sentence: 'Das hat nicht geklappt. Bitte versuch es noch einmal.' },
+  { match: 'call_needs_joiner', sentence: 'Erstellen kannst du den Gruppenchat, sobald jemand dabei ist.' },
+  { match: 'book_join_first', sentence: 'Tippe zuerst auf „Ich bin dabei“.' },
+  { match: 'book_chat_closed', sentence: 'Zu diesem Aufruf kommt gerade niemand neu in den Gruppenchat.' },
+  { match: 'book_chat_removed', sentence: 'Du bist nicht mehr in diesem Gruppenchat.' },
+  { match: 'book_chat_author_only', sentence: 'Das darf nur, wer den Aufruf gepostet hat.' },
   { match: 'message_phone_group', sentence: 'Deine Nummer teilst du nur in Chats zu zweit.' },
 ]
 

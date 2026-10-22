@@ -70,6 +70,12 @@ watch(
   },
 )
 
+/** „Beitreten“ on an invitation: she is in, and the chat opens. */
+async function joinInvitation(postId: string) {
+  const conversation = await store.joinInvitation(postId)
+  if (conversation) await router.push(`/friends/${conversation}`)
+}
+
 function openMember(id: string | null) {
   if (!id) return
   void router.replace({ query: { ...route.query, mitglied: id } })
@@ -259,13 +265,14 @@ function toggleMembers() {
 
         <UiListMotion class="flex flex-col gap-lg" data-testid="inbox.content">
           <!-- 1 · The one thing that waits: her first request, on a raised card. -->
-          <section v-if="firstRequest" key="incoming" data-testid="inbox.incoming">
+          <section v-if="firstRequest || store.invitations.length" key="incoming" data-testid="inbox.incoming">
             <div class="flex h-(--size-touch) items-center justify-between">
               <h2 class="eyebrow">{{ copy.requests.waiting }}</h2>
-              <span class="eyebrow text-ink-faint">{{ store.incoming.length }}</span>
+              <span class="eyebrow text-ink-faint">{{ store.incoming.length + store.invitations.length }}</span>
             </div>
 
             <article
+              v-if="firstRequest"
               :key="firstRequest.connectionId"
               class="relative flex flex-col overflow-hidden rounded-lg bg-surface-raised p-inset shadow-raised edge-faint"
               data-testid="inbox.request"
@@ -362,6 +369,18 @@ function toggleMembers() {
                   </UiButton>
                 </span>
               </li>
+            </UiListMotion>
+
+            <!-- A call's group she is invited to (D24, mock g17): beside the requests, answered right there. -->
+            <UiListMotion v-if="store.invitations.length" tag="ul" class="flex flex-col" data-testid="inbox.invitations">
+              <InboxInvitation
+                v-for="invitation in store.invitations"
+                :key="invitation.postId"
+                :invitation="invitation"
+                @join="joinInvitation(invitation.postId)"
+                @later="store.dismissInvitation(invitation.postId)"
+                @open="router.push(`/feed/${invitation.postId}`)"
+              />
             </UiListMotion>
           </section>
 
