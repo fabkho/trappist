@@ -19,6 +19,7 @@ const book = computed(() => props.post.book!)
 const busy = computed(() => store.joiningId === props.post.id)
 const meId = computed(() => session.user?.id ?? null)
 const faces = computed(() => book.value.joiners.slice(0, 3))
+const toFace = (m: (typeof faces.value)[number]) => ({ initials: '', photo: m.avatarUrl, label: m.name ?? '' })
 const line = computed(() => {
   if (book.value.joinCount === 0) return copy.buddy.nobody
   const { names, more } = joinerNames(book.value, meId.value, copy.buddy.me)
@@ -58,18 +59,18 @@ const day = computed(() => (book.value.startsOn ? startsLabel(book.value.startsO
         data-testid="feed.bookJoiners"
         @click="store.openJoiners(post)"
       >
-        <span v-if="faces.length" class="flex shrink-0 -space-x-xs">
-          <MemberAvatar
-            v-for="m in faces"
-            :key="m.memberId"
-            :member-id="m.memberId"
-            :name="m.name"
-            :photo="m.avatarUrl"
-            size="xs"
-            solid
-            class="ring-(length:--stroke-focus) ring-surface-raised"
-          />
-        </span>
+        <UiAvatarStack v-if="faces.length" :faces="faces.map(toFace)" :max="3" size="xs" class="call-faces">
+          <template #face="{ index }">
+            <MemberAvatar
+              :member-id="faces[index]!.memberId"
+              :name="faces[index]!.name"
+              :photo="faces[index]!.avatarUrl"
+              size="xs"
+              solid
+              class="ring-(length:--stroke-focus) ring-surface-raised"
+            />
+          </template>
+        </UiAvatarStack>
         <span class="min-w-0 line-clamp-2 text-caption text-ink-muted" data-testid="feed.bookWho">{{ line }}</span>
       </button>
       <UiButton
@@ -88,3 +89,13 @@ const day = computed(() => (book.value.startsOn ? startsLabel(book.value.startsO
     </div>
   </div>
 </template>
+
+<style scoped>
+/* The faces overlap by one spacing step and sit on the raised block's colour, as before the stack. */
+.call-faces {
+  --avatar-stack-ring: var(--color-surface-raised);
+}
+.call-faces.row :deep(.face + .face) {
+  margin-inline-start: calc(var(--spacing-xs) * -1);
+}
+</style>
