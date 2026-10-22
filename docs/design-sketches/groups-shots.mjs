@@ -16,7 +16,7 @@ if (copy) mkdirSync(copy, { recursive: true })
 const PHONES = {
   g1: 'friends-gespraeche-mit-gruppen',
   g2: 'gruppenchat-buddy-read',
-  g3: 'gruppeninfo',
+  g3: 'gruppeninfo-admin',
   g4: 'neue-gruppe-wer-ist-dabei',
   g5: 'neue-gruppe-name-und-bild',
   g6: 'feed-aufruf-nach-ich-bin-dabei',
@@ -30,7 +30,8 @@ const PHONES = {
   g14: 'kapitel-einteilen',
   g15: 'aufruf-chat-schliessen',
   g16: 'autorin-gruppenchat-erstellen',
-  g17: 'mitleserin-benachrichtigung',
+  g17: 'mitleserin-einladung',
+  g18: 'frage-beitreten',
 }
 const browser = await webkit.launch()
 for (const theme of ['papier', 'blau']) {

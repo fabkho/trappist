@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Group chats (plan: docs/plans/groups.md). The chat list with group rows and „Neue Gruppe“, a buddy-read group's chat
      (names over runs, a face at the end of a run, system lines, a book card), the group info sheet, the two steps of
-     „Neue Gruppe“, „Lesestand teilen“, and the Feed's call before „Ich bin dabei“ (no chat button), after it („Zum Gruppenchat“), the joiner's notification (g17),
+     „Neue Gruppe“, „Lesestand teilen“, and the Feed's call before „Ich bin dabei“ (no chat button), after it (invited: „Gruppenchat beitreten“), the invitation (g17) and its prompt (g18),
      and for its author („Noch kein Gruppenchat“, „Gruppenchat erstellen“ g16, closing it g15). Buddy reads (g10–g14): the pill in the group chat, the buddy read's chapters with the marker
      and the veil, a chapter thread, „Wie weit bist du?“ and „Kapitel einteilen“. Static, drawn on the
      design-sketches kit (_sketch.css) in the app's tokens; no app code. Rendered by docs/design-sketches/groups-shots.mjs
@@ -203,6 +203,9 @@
 .segm span.on { background: var(--color-surface-raised); color: var(--color-ink); font-weight: 500; box-shadow: var(--elevation-button), inset 0 0 0 .5px var(--color-hairline); }
 .rad { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; position: relative; }
 .rad + .rad::before { content: ''; position: absolute; top: 0; left: 48px; right: 0; height: .5px; background: var(--color-hairline); }
+.adminbtn { white-space: nowrap; font-size: var(--text-footnote); font-weight: 500; color: var(--color-accent-ink); padding: 6px 10px; border-radius: 99px; box-shadow: inset 0 0 0 .5px var(--color-hairline-strong); }
+.photo-bub { position: relative; width: 210px; height: 140px; padding: 0; overflow: hidden; background: color-mix(in srgb, var(--color-cloth-3) 30%, var(--color-fill-strong)); }
+.photo-bub .cover { position: absolute; width: 58px; box-shadow: 0 6px 14px rgb(0 0 0 / .25); }
 /* a push as the lock screen shows it */
 .push { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border-radius: 18px; box-shadow: inset 0 0 0 .5px var(--color-hairline-strong), var(--elevation-float); }
 .push .appicon { width: 34px; height: 34px; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-serif); font-style: italic; font-weight: 500; font-size: 20px; color: var(--color-accent); background: var(--color-surface); box-shadow: inset 0 0 0 .5px var(--color-hairline-strong); }
@@ -212,7 +215,7 @@
 </head>
 <body>
 <h1>Gruppenchats · Plan: aus einem Buddy-Read und von Hand</h1>
-<p class="intro">Hauptzweck sind Buddy-Reads: Aus einem „Wer liest mit?“-Beitrag im Feed wird eine Gruppe. Die Autorin erstellt den Gruppenchat selbst, sobald jemand dabei ist; alle, die „Ich bin dabei“ gesagt haben, sind drin und bekommen Bescheid, spätere Mitlesende kommen mit „Ich bin dabei“ dazu. Daneben „Neue Gruppe“ in Friends mit den eigenen Verbindungen. Gruppen stehen in derselben Liste wie die 1:1-Chats. Im Chat teilen Mitglieder ihren Lesestand, ein beendetes Buch oder eine Stelle als Karte (auch im 1:1-Chat). Darin Buddy-Reads: ein Buch, seine Kapitel, zu jedem Kapitel ein Kommentar-Faden, spätere Kapitel verhüllt bis „Bis Kapitel n gelesen“. Gestrichelt umrandet: was neu ist. Plan: <code>docs/plans/groups.md</code>.</p>
+<p class="intro">Hauptzweck sind Buddy-Reads: Aus einem „Wer liest mit?“-Beitrag im Feed wird eine Gruppe. Die Autorin erstellt den Gruppenchat selbst, sobald jemand dabei ist; alle, die „Ich bin dabei“ gesagt haben, werden eingeladen und treten mit einem Tipp bei, spätere Mitlesende ebenso. Daneben „Neue Gruppe“ in Friends mit den eigenen Verbindungen. Gruppen stehen in derselben Liste wie die 1:1-Chats. Im Chat teilen Mitglieder ihren Lesestand, ein beendetes Buch oder eine Stelle als Karte (auch im 1:1-Chat). Darin Buddy-Reads: ein Buch, seine Kapitel, zu jedem Kapitel ein Kommentar-Faden, spätere Kapitel verhüllt bis „Bis Kapitel n gelesen“. Gestrichelt umrandet: was neu ist. Plan: <code>docs/plans/groups.md</code>.</p>
 
 <section class="variant">
 <h2>Liste, Gruppenchat, Gruppeninfo</h2>
@@ -273,26 +276,27 @@
 </div>
 
 <div class="shot">
-  <h3>g3 · Gruppeninfo</h3>
-  <p class="what">Ein Tipp auf den Kopf oder das ⓘ öffnet das Sheet: Bild und Name (Admins ändern sie), das Buch, Stummschalten, die Mitglieder (ein Tipp öffnet ihr Profil-Sheet mit Melden und Blockieren; Admins haben je ein ⋯ mit „Zur Admin machen“ und „Entfernen“), „Gruppe verlassen“.</p>
+  <h3>g3 · Gruppeninfo, als Admin</h3>
+  <p class="what">Mira ist Admin. Jede Zeile eines Mitglieds hat „Zum Admin machen“; eine andere Admin hat im ⋯ „Als Admin entfernen“ (mehrere Admins wie bei WhatsApp; die letzte kann nicht gehen). Ein Tipp auf die Zeile öffnet ihr Profil-Sheet (Melden, Blockieren). Nur Admins starten Buddy-Reads, teilen Kapitel ein und schließen sie ab.</p>
   <div class="phone" id="g3"><div class="status"><span>9:41</span><i></i></div>
     <div class="chat"><div class="chead"><span class="cover c-effi"></span><span class="name">Effi Briest</span></div></div>
     <div class="scrim" style="z-index:6"></div>
-    <div class="sheetp" style="top:96px">
+    <div class="sheetp" style="top:70px">
       <div class="grabber"></div>
       <div class="shead"><span class="c"></span><span class="t">Gruppe</span><span class="a">Fertig</span></div>
-      <div class="ghead"><span class="cover c-effi" style="width:56px"></span><span class="name">Effi Briest</span><span class="meta" style="margin-top:4px">Buddy-Read von Mira · seit 12. Okt.</span></div>
-      <div class="page col g16">
-        <div class="group"><div class="r"><i data-i="feed" class="ic"></i><span class="lbl">Zum Aufruf im Feed</span><span class="val"></span><i data-i="chevron" class="chev"></i></div><div class="r newbox" style="outline-offset:-2px"><i data-i="bellOff" class="ic"></i><span class="lbl">Stumm</span><span class="val">Aus</span><i data-i="chevron" class="chev"></i></div></div>
+      <div class="ghead" style="padding-bottom:10px"><span class="cover c-effi" style="width:48px"></span><span class="name">Effi Briest</span><span class="meta" style="margin-top:4px">Buddy-Read von Mira · seit 12. Okt.</span></div>
+      <div class="page col g12">
+        <div class="group"><div class="r"><i data-i="book" class="ic"></i><span class="lbl">Buddy-Reads</span><span class="val">Effi Briest, Kapitel 1–36</span><i data-i="chevron" class="chev"></i></div><div class="r"><i data-i="bellOff" class="ic"></i><span class="lbl">Stumm</span><span class="val">Aus</span><i data-i="chevron" class="chev"></i></div></div>
         <div>
-          <p class="eyebrow group-label">6 Mitglieder</p>
+          <p class="eyebrow group-label">5 Mitglieder</p>
           <div class="group">
-            <div class="mrow"><span class="avatar">MS</span><span class="n">Mira</span><span class="tag">Admin</span><span class="dots"></span></div>
-            <div class="mrow"><span class="avatar">IL</span><span class="n">Ida <span class="faint">(Du)</span></span><span class="dots"></span></div>
-            <div class="mrow"><span class="avatar">LH</span><span class="n">Lena</span><span class="dots"></span></div>
-            <div class="mrow"><span class="avatar">SN</span><span class="n">Sofia</span><span class="dots"></span></div>
+            <div class="mrow"><span class="avatar">MS</span><span class="n">Mira <span class="faint">(Du)</span></span><span class="tag">Admin</span><span class="dots"></span></div>
+            <div class="mrow"><span class="avatar">LH</span><span class="n">Lena</span><span class="tag">Admin</span><span class="dots newbox" style="outline-offset:-4px"><i data-i="more"></i></span></div>
+            <div class="mrow"><span class="avatar">SN</span><span class="n">Sofia</span><span class="adminbtn newbox" style="outline-offset:2px">Zum Admin machen</span><span class="dots"><i data-i="more"></i></span></div>
+            <div class="mrow"><span class="avatar">GV</span><span class="n">Greta</span><span class="adminbtn">Zum Admin machen</span><span class="dots"><i data-i="more"></i></span></div>
+            <div class="mrow"><span class="avatar">IL</span><span class="n">Ida</span><span class="adminbtn">Zum Admin machen</span><span class="dots"><i data-i="more"></i></span></div>
           </div>
-          <p class="group-caption">Nur Admins ändern Name und Bild und fügen Mitglieder hinzu.</p>
+          <p class="group-caption">Im ⋯: „Als Admin entfernen“ (bei Admins), „Aus der Gruppe entfernen“. Nur Admins ändern Name und Bild, fügen Mitglieder hinzu und kümmern sich um die Buddy-Reads.</p>
         </div>
         <div class="group"><div class="r"><i data-i="leave" class="ic danger"></i><span class="lbl danger">Gruppe verlassen</span></div></div>
       </div>
@@ -382,13 +386,13 @@
 </section>
 
 <section class="variant">
-<h2>Mitlesende: vor und nach „Ich bin dabei“, und die Nachricht</h2>
-<p class="what">Die Autorin erstellt den Gruppenchat selbst (Entscheidung D1, neu am 2026-10-23). Wer schon „Ich bin dabei“ gesagt hat, ist dann drin und bekommt Bescheid (Push und eine Zeile in der App); wer später dazukommt, ist mit „Ich bin dabei“ auch im Chat. Einen Chat-Knopf gibt es nur für Mitlesende (D15); verlassen ist ein Tipp, mitlesen bleibt.</p>
+<h2>Mitlesende: vor und nach „Ich bin dabei“, die Einladung und die Frage</h2>
+<p class="what">Die Autorin erstellt den Gruppenchat selbst (D1). Wer „Ich bin dabei“ gesagt hat, wird eingeladen (D24): Push und eine Zeile in Friends; beitreten mit einem Tipp, am Aufruf („Gruppenchat beitreten“) oder in der Frage, die der Push öffnet. Wer später dazukommt, bekommt die Frage gleich nach „Ich bin dabei“. Einen Chat-Knopf gibt es nur für Mitlesende (D15).</p>
 <div class="row-of-phones">
 
 <div class="shot">
-  <h3>g8 · Vor „Ich bin dabei“ (es gibt schon einen Chat)</h3>
-  <p class="what">Kein Chat-Knopf, solange sie nicht mitliest. Gibt es den Gruppenchat schon, sagt eine Fußnote unter „Ich bin dabei“, dass sie damit auch hineinkommt (VoiceOver liest sie mit dem Knopf). Ohne Chat fehlt die Fußnote.</p>
+  <h3>g8 · Vor „Ich bin dabei“: kein Chat-Knopf</h3>
+  <p class="what">Kein Chat-Knopf, solange sie nicht mitliest (D15). Gibt es den Gruppenchat schon, öffnet „Ich bin dabei“ gleich danach die Frage „Beitreten?“ (g18); im Sheet „Wer liest mit?“ steht „Wer mitliest, wird in den Gruppenchat eingeladen.“</p>
   <div class="phone" id="g8"><div class="status"><span>9:41</span><i></i></div>
     <div class="pg"><div class="page">
       <h1 class="large-title" style="margin-top:16px">Feed</h1>
@@ -399,7 +403,6 @@
         <div class="joinrow"><span class="stack"><span class="avatar">LH</span><span class="avatar">SN</span><span class="avatar">GV</span></span><span class="caption muted">Lena, Sofia, Greta und 1 weitere sind dabei</span></div>
         <div class="col g8" style="margin-top:14px">
           <span class="btn primary md block"><i data-i="plus"></i>Ich bin dabei</span>
-          <span class="footnote faint tc newbox" style="outline-offset:2px">Damit kommst du auch in den Gruppenchat.</span>
         </div>
       </div>
     </div></div>
@@ -408,8 +411,8 @@
 </div>
 
 <div class="shot">
-  <h3>g6 · Nach „Ich bin dabei“: „Zum Gruppenchat“</h3>
-  <p class="what">Sie ist drin: unter „Du bist dabei“ steht „Zum Gruppenchat“. Hat sie den Chat verlassen, liest aber weiter mit, heißt der Knopf „Gruppenchat beitreten“. Nimmt sie „Ich bin dabei“ zurück, fragt die App erst („Du verlässt damit auch den Gruppenchat.“), dann ist der Knopf weg. Ohne Chat steht hier nur „Du bist dabei“.</p>
+  <h3>g6 · Nach „Ich bin dabei“: eingeladen</h3>
+  <p class="what">Mira hat den Chat erstellt, Ida ist eingeladen: unter „Du bist dabei“ steht „Gruppenchat beitreten“, ein Tipp und sie ist drin (der Knopf ist ihr Ja, keine Rückfrage). Danach heißt er „Zum Gruppenchat“. Nach „Nicht jetzt“ bleibt der Knopf. Ohne Chat steht hier nur „Du bist dabei“.</p>
   <div class="phone" id="g6"><div class="status"><span>9:41</span><i></i></div>
     <div class="pg"><div class="page">
       <h1 class="large-title" style="margin-top:16px">Feed</h1>
@@ -420,7 +423,8 @@
         <div class="joinrow"><span class="stack"><span class="avatar">LH</span><span class="avatar">SN</span><span class="avatar">IL</span></span><span class="caption muted">Lena, Sofia, du und 2 weitere seid dabei</span></div>
         <div class="col g8" style="margin-top:14px">
           <span class="btn quiet md block"><i data-i="check"></i>Du bist dabei</span>
-          <span class="btn secondary md block newbox"><i data-i="chat"></i>Zum Gruppenchat</span>
+          <span class="btn secondary md block newbox"><i data-i="chat"></i>Gruppenchat beitreten</span>
+          <span class="footnote faint tc">Mira hat einen Gruppenchat eröffnet.</span>
         </div>
       </div>
     </div></div>
@@ -429,26 +433,45 @@
 </div>
 
 <div class="shot">
-  <h3>g17 · Die Nachricht: Push und die Zeile in der App</h3>
-  <p class="what">Als Mira den Chat erstellt, bekommt Ida einen Push (Titel: das Buch). Der Chat steht in ihrer Liste; seine erste Zeile sagt, wer ihn eröffnet hat. Beim ersten Öffnen erklärt eine Notiz über dem Feld, warum sie drin ist und wie sie geht.</p>
+  <h3>g17 · Die Einladung: Push und Zeile in Friends</h3>
+  <p class="what">Als Mira den Chat erstellt, bekommt Ida einen Push (Titel: das Buch) und in Friends oben, bei „Wartet auf dich“, eine Zeile mit „Beitreten“ und „Nicht jetzt“; sie lässt den Punkt am Tab leuchten, bis Ida antwortet. „Nicht jetzt“ nimmt die Zeile weg, der Knopf am Aufruf bleibt. Ein Tipp auf den Push öffnet die Frage (g18).</p>
   <div class="phone" id="g17"><div class="status"><span>9:41</span><i></i></div>
-    <div class="chat">
-      <div class="ctop"><span class="round"><i data-i="back"></i></span><span class="caption" style="font-weight:600">Effi Briest</span><span class="round"><i data-i="info"></i></span></div>
-      <div class="push glass newbox" style="position:absolute;top:58px;left:12px;right:12px;z-index:5"><span class="appicon">B</span><span class="grow col"><span class="pt">Effi Briest</span><span class="pb">Mira hat einen Gruppenchat für euer nächstes Buch eröffnet. Du bist dabei.</span></span><span class="meta" style="text-transform:none">jetzt</span></div>
-      <div class="body" style="bottom:200px">
-      <div class="chead">
-        <span class="cover c-effi" style="width:44px"></span>
-        <span class="name">Effi Briest</span>
-        <span class="meta mm">Buddy-Read · 4 Mitglieder</span>
+    <div class="pg"><div class="page">
+      <div class="push glass newbox" style="margin-top:8px"><span class="appicon">B</span><span class="grow col"><span class="pt">Effi Briest</span><span class="pb">Mira hat einen Gruppenchat für euer nächstes Buch eröffnet. Magst du beitreten?</span></span><span class="meta" style="text-transform:none">jetzt</span></div>
+      <h1 class="large-title" style="margin-top:14px">Friends</h1>
+      <div class="sec-head" style="margin-top:8px"><span class="l"><span class="eyebrow">Wartet auf dich</span><span class="eyebrow faint">1</span></span></div>
+      <div class="card newbox" style="display:flex;gap:12px;align-items:flex-start;padding:14px;outline-offset:3px"><span class="cover c-effi" style="width:40px"></span><div class="col g8 grow"><span class="subhead">Mira hat einen Gruppenchat für „Effi Briest“ eröffnet.</span><span class="flex g8"><span class="btn primary sm">Beitreten</span><span class="btn plain sm">Nicht jetzt</span></span></div></div>
+      <div class="sec-head" style="margin-top:14px"><span class="l"><span class="eyebrow">Gespräche</span><span class="eyebrow faint">4</span></span><span class="newgroup"><i data-i="peoplePlus"></i>Neue Gruppe</span></div>
+      <div class="convs">
+        <div class="conv"><span class="avatar" style="width:40px;height:40px">BK</span><span class="txt"><span class="nm">Berit</span><span class="pv">Du: Bis Sonntag!</span></span><span class="side"><span class="t">8:40</span></span></div>
+        <div class="conv"><span class="pair s40"><span class="avatar a1">LH</span><span class="avatar a2">SN</span></span><span class="txt"><span class="nm">Krimi-Runde</span><span class="pv">Lena: Lesestand: Verity, S. 212</span></span><span class="side"><span class="t">Gestern</span></span></div>
       </div>
-      <div class="thread">
-        <p class="sys newbox" style="outline-offset:0">Mira hat einen Gruppenchat für euer nächstes Buch eröffnet: Effi Briest.</p>
-        <div class="run"><span class="face"><span class="avatar">MS</span></span><div class="col"><span class="who">Mira</span><div class="bub tail">Willkommen! Wir starten am 1. November.</div></div></div>
+    </div></div>
+    <div class="tabbar glass"><span><i data-i="map"></i></span><span class="on"><i data-i="people"></i></span><span><i data-i="feed"></i></span><span><span class="avatar face">IL</span></span></div><div class="home"></div>
+  </div>
+</div>
+
+<div class="shot">
+  <h3>g18 · Die Frage: „Beitreten?“</h3>
+  <p class="what">Ein Tipp auf den Push öffnet den Aufruf mit diesem Sheet; nach einem späten „Ich bin dabei“ öffnet es sich gleich. „Beitreten“ öffnet den Chat; „Nicht jetzt“ (auch Zurück und Escape) lässt „Gruppenchat beitreten“ am Aufruf. Sie liest alles, was bisher geschrieben wurde.</p>
+  <div class="phone" id="g18"><div class="status"><span>9:41</span><i></i></div>
+    <div class="pg"><div class="page">
+      <h1 class="large-title" style="margin-top:16px">Feed</h1>
+      <div class="post" style="margin-top:14px">
+        <div class="pwho"><span class="avatar">MS</span><div><div class="n">Mira</div><div class="m">vor 2 Tagen <i data-i="globe"></i> Alle</div></div></div>
+        <div class="bookblock"><span class="cover c-effi"></span><div class="col g4" style="min-width:0"><span class="bstatus"><i data-i="people"></i>Wer liest mit?</span><span class="book-title" style="font-size:19px;line-height:23px;margin-top:4px">Effi Briest</span><span class="footnote faint">Theodor Fontane</span></div></div>
       </div>
-      </div>
-      <div class="dock">
-        <div class="note newbox" style="margin:0 2px 10px;background:var(--color-surface-raised);box-shadow:inset 0 0 0 .5px var(--color-hairline-strong),var(--elevation-raised);outline-offset:2px"><i data-i="people"></i><span>Du bist hier, weil du bei „Effi Briest“ mitliest. Verlassen kannst du die Gruppe jederzeit in der Gruppeninfo.<br><span class="flex g16" style="margin-top:8px"><b class="accent-ink">Verstanden</b><b class="danger">Gruppe verlassen</b></span></span></div>
-        <div class="capsule glass"><span class="ph">Nachricht</span><span class="send"><i data-i="mic"></i></span></div>
+    </div></div>
+    <div class="scrim" style="z-index:6"></div>
+    <div class="sheetp newbox" style="top:380px;outline-offset:-4px">
+      <div class="grabber"></div>
+      <div class="page col g12" style="padding-top:18px;padding-bottom:34px;align-items:center;text-align:center">
+        <span class="cover c-effi" style="width:56px"></span>
+        <p class="serif" style="font-size:21px;line-height:27px;font-weight:500">Mira hat einen Gruppenchat für „Effi Briest“ eröffnet. Beitreten?</p>
+        <span class="flex g8 center"><span class="stack"><span class="avatar">MS</span><span class="avatar">LH</span><span class="avatar">SN</span></span><span class="caption muted">Mira, Lena und Sofia sind schon drin</span></span>
+        <p class="caption muted">Du liest alles, was bisher geschrieben wurde. Verlassen kannst du die Gruppe jederzeit.</p>
+        <span class="btn primary block" style="margin-top:4px">Beitreten</span>
+        <span class="btn plain block">Nicht jetzt</span>
       </div>
     </div>
   </div>
@@ -459,7 +482,7 @@
 
 <section class="variant">
 <h2>Die Autorin: noch niemand dabei, „Gruppenchat erstellen“, später schließen</h2>
-<p class="what">Solange niemand dabei ist, steht unter ihrem Aufruf nur eine Zeile, kein (ausgegrauter) Knopf. Sobald jemand dabei ist, kommt „Gruppenchat erstellen“ mit den Namen derer, die hineinkommen; eine Rückfrage, dann ist die Gruppe da (sie als Admin, der erste Buddy-Read mit dem Buch). Kein Schalter mehr beim Posten. Später schließt sie im „⋯“ die Tür (D17).</p>
+<p class="what">Solange niemand dabei ist, steht unter ihrem Aufruf nur eine Zeile, kein (ausgegrauter) Knopf. Sobald jemand dabei ist, kommt „Gruppenchat erstellen“ mit den Namen derer, die eingeladen werden; eine Rückfrage, dann ist die Gruppe da (sie als Admin, der erste Buddy-Read mit dem Buch). Kein Schalter mehr beim Posten. Später schließt sie im „⋯“ die Tür (D17).</p>
 <div class="row-of-phones">
 
 <div class="shot">
@@ -482,7 +505,7 @@
 
 <div class="shot">
   <h3>g16 · „Gruppenchat erstellen“</h3>
-  <p class="what">Drei sind dabei: der Knopf mit den Namen. Ein Tipp fragt nach (UiConfirm) und sagt, dass alle Bescheid bekommen und spätere Mitlesende auch hineinkommen. „Erstellen“: die Gruppe, der erste Buddy-Read, ein Push an Lena, Sofia und Greta. Danach steht hier „Gruppenchat öffnen“.</p>
+  <p class="what">Drei sind dabei: der Knopf mit den Namen. Ein Tipp fragt nach (UiConfirm): alle bekommen eine Einladung, spätere Mitlesende auch. „Erstellen“: die Gruppe mit Mira als Admin, der erste Buddy-Read, ein Push an Lena, Sofia und Greta. Danach steht hier „Gruppenchat öffnen“, und im Sheet „Wer liest mit?“ steht „im Chat“ hinter jeder, die beigetreten ist; wer (noch) nicht beigetreten ist, bleibt unmarkiert.</p>
   <div class="phone" id="g16"><div class="status"><span>9:41</span><i></i></div>
     <div class="pg"><div class="page">
       <h1 class="large-title" style="margin-top:16px">Feed</h1>
@@ -493,7 +516,7 @@
         <div class="col g8" style="margin-top:14px">
           <span class="caption faint flex g8 center"><i data-i="chat"></i>Noch kein Gruppenchat</span>
           <span class="btn secondary md block newbox"><i data-i="chat"></i>Gruppenchat erstellen</span>
-          <span class="footnote faint tc">Lena, Sofia und Greta kommen hinein und bekommen Bescheid.</span>
+          <span class="footnote faint tc">Lena, Sofia und Greta bekommen eine Einladung.</span>
         </div>
       </div>
     </div></div>
@@ -502,7 +525,7 @@
       <div class="grabber"></div>
       <div class="page col g12" style="padding-top:18px;padding-bottom:34px">
         <p class="serif" style="font-size:22px;line-height:27px;font-weight:500">Gruppenchat erstellen?</p>
-        <p class="subhead muted">Lena, Sofia und Greta kommen hinein und bekommen eine Nachricht. Wer später „Ich bin dabei“ sagt, kommt auch hinein.</p>
+        <p class="subhead muted">Lena, Sofia und Greta bekommen eine Einladung. Wer später „Ich bin dabei“ sagt, wird auch eingeladen.</p>
         <span class="btn primary block" style="margin-top:6px">Erstellen</span>
         <span class="btn plain block">Abbrechen</span>
       </div>
@@ -601,21 +624,21 @@
 
 <div class="shot">
   <h3>g12 · Ein Kapitel-Faden</h3>
-  <p class="what">Der Gruppenchat im Kapitel-Modus: Kommentare als Bubbles mit Namen, eine „Stelle“ mit Seite, ein verhüllter Spoiler (antippen zum Lesen), eine Antwort. Im Feld: „Stelle“, „Spoiler“ (an/aus für den nächsten Kommentar) und GIF, keine Fotos, kein Mikrofon.</p>
+  <p class="what">Der Gruppenchat im Kapitel-Modus: Kommentare als Bubbles mit Namen, eine „Stelle“ mit Seite, ein Foto, ein verhülltes Spoiler-Foto (antippen zum Ansehen; vorher wird es nicht geladen), eine Antwort. Im Feld: „Stelle“, „Foto“, „GIF“ und „Spoiler“ (an/aus für den nächsten Kommentar oder das nächste Foto), kein Mikrofon.</p>
   <div class="phone" id="g12"><div class="status"><span>9:41</span><i></i></div>
     <div class="chat">
       <div class="ctop"><span class="round"><i data-i="back"></i></span><span class="caption" style="font-weight:600">Kapitel 6</span><span style="width:40px"></span></div>
       <div class="body">
       <div class="chead" style="padding-top:60px"><span class="name" style="margin-top:0">Kapitel 6</span><span class="meta mm">Effi Briest · 12 Kommentare</span></div>
       <div class="thread">
-        <div class="run"><span class="face"><span class="avatar">MS</span></span><div class="col"><span class="who">Mira</span><div class="bub tail">Der Spuk im Haus: Innstetten nutzt ihn, oder?</div></div></div>
+        <div class="run"><span class="face"><span class="avatar">MS</span></span><div class="col"><span class="who">Mira</span><div class="bub">Der Spuk im Haus: Innstetten nutzt ihn, oder?</div><div class="bub tail newbox photo-bub" style="outline-offset:2px"><span class="cover c-effi" style="left:22px;top:18px;transform:rotate(-6deg)"></span><span class="cover c-emma" style="left:96px;top:26px;transform:rotate(5deg)"></span></div></div></div>
         <div class="run"><span class="face"><span class="avatar">LH</span></span><div class="col"><span class="who">Lena</span><div class="bub stelle newbox" style="outline-offset:2px"><div class="q">„Es ist ein Spukhaus, und ich glaube, er will, dass ich mich fürchte.“</div><div class="src">Effi Briest · Seite 112</div></div><div class="bub tail">Genau das!</div></div></div>
-        <div class="run"><span class="face"><span class="avatar">SN</span></span><div class="col"><span class="who">Sofia</span><div class="bub tail veil newbox" style="outline-offset:2px"><i data-i="eyeOff"></i>Spoiler · Zum Lesen antippen</div></div></div>
+        <div class="run"><span class="face"><span class="avatar">SN</span></span><div class="col"><span class="who">Sofia</span><div class="bub tail veil newbox" style="outline-offset:2px"><i data-i="eyeOff"></i>Spoiler-Foto · Zum Ansehen antippen</div></div></div>
         <div class="run mine"><div class="col"><div class="bub tail"><div class="qt"><b>Mira</b>Der Spuk im Haus: Innstetten nutzt …</div>Ja, als Erziehungsmittel. Gruselig.</div></div></div>
       </div>
       </div>
       <div class="dock">
-        <div class="chips"><span class="gchip glass newbox"><i data-i="quote"></i>Stelle</span><span class="gchip glass"><i data-i="eyeOff"></i>Spoiler</span><span class="gchip glass"><span class="figures" style="font-size:10.5px;letter-spacing:.06em">GIF</span></span></div>
+        <div class="chips"><span class="gchip glass"><i data-i="quote"></i>Stelle</span><span class="gchip glass newbox"><i data-i="camera"></i>Foto</span><span class="gchip glass"><span class="figures" style="font-size:10.5px;letter-spacing:.06em">GIF</span></span><span class="gchip glass"><i data-i="eyeOff"></i>Spoiler</span></div>
         <div class="capsule glass"><span class="ph">Kommentar zu Kapitel 6</span><span class="send"><i data-i="send"></i></span></div>
       </div>
     </div>
