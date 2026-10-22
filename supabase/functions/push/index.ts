@@ -1,7 +1,8 @@
 // Edge Function `push` (#18): sends one push event to the recipient's devices.
 //
 // Called by the database only (pg_net, trigger push_events_dispatch) with
-// {"event_id": "<uuid>"} and the shared secret in `x-push-secret`; JWT
+// {"event_ids": ["<uuid>", …]} (one call per statement: a group's message to its members; the older
+// {"event_id": "<uuid>"} still works, and answers with that event's outcome) and the shared secret in `x-push-secret`; JWT
 // verification is off for this function (supabase/config.toml), the secret is
 // the check. It asks the database once more whether the push is still wanted
 // (a block, a ban, a switch turned off since), encrypts the payload for each
@@ -23,6 +24,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** A day: news older than that is no news any more. */
 const TTL_SECONDS = 24 * 60 * 60
+
+/** What push_events_dispatch posts at most per call, and how many of them are sent at once. */
+const MAX_BATCH = 100
+const CONCURRENCY = 10
 
 const env = (name: string) => Deno.env.get(name) ?? ''
 
@@ -66,29 +71,50 @@ Deno.serve(async (req) => {
   }
 
   const body = await req.json().catch(() => null)
+
+  // Two shapes: {"event_id"} (one event; the answer is that event's) and {"event_ids": [...]} (a statement's events, as
+  // push_events_dispatch posts them: one call for a group's message to twenty members; the answer lists each).
+  if (body && 'event_ids' in body) {
+    const ids = body.event_ids
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_BATCH || !ids.every((id) => typeof id === 'string' && UUID.test(id))) {
+      return json(400, { error: 'event_ids_invalid' })
+    }
+    const results: { event_id: string; status: string; sent?: number }[] = []
+    for (let i = 0; i < ids.length; i += CONCURRENCY) {
+      const part = ids.slice(i, i + CONCURRENCY) as string[]
+      results.push(...(await Promise.all(part.map(async (id) => ({ event_id: id, ...(await handle(id)).body })))))
+    }
+    return json(200, { status: 'batch', results })
+  }
+
   const eventId = body?.event_id
   if (typeof eventId !== 'string' || !UUID.test(eventId)) return json(400, { error: 'event_id_required' })
-
-  const delivery = await rpc<Delivery | null>('push_delivery', { p_event: eventId })
-  if (!delivery) return json(200, { status: 'unknown_or_done' })
-
-  if (!delivery.wanted) {
-    await rpc('push_delivered', { p_event: eventId, p_error: 'not_wanted', p_gone: [] })
-    return json(200, { status: 'not_wanted' })
-  }
-
-  try {
-    return await send(eventId, delivery)
-  } catch (error) {
-    // Whatever went wrong (keys, the database, the library) is written on the
-    // event, so `select … from push_events` shows it; pg_net does not retry.
-    const message = error instanceof Error ? error.message : String(error)
-    await rpc('push_delivered', { p_event: eventId, p_error: message.slice(0, 500), p_gone: [] }).catch(() => {})
-    return json(500, { status: 'error', error: message })
-  }
+  const one = await handle(eventId)
+  return json(one.status, one.body)
 })
 
-async function send(eventId: string, delivery: Delivery): Promise<Response> {
+/** One event: asks the database, sends, writes the outcome on the event. Never throws. */
+async function handle(eventId: string): Promise<{ status: number; body: Record<string, unknown> }> {
+  try {
+    const delivery = await rpc<Delivery | null>('push_delivery', { p_event: eventId })
+    if (!delivery) return { status: 200, body: { status: 'unknown_or_done' } }
+
+    if (!delivery.wanted) {
+      await rpc('push_delivered', { p_event: eventId, p_error: 'not_wanted', p_gone: [] })
+      return { status: 200, body: { status: 'not_wanted' } }
+    }
+
+    return await send(eventId, delivery)
+  } catch (error) {
+    // Whatever went wrong (keys, the database, the library) is written on the event, so
+    // `select … from push_events` shows it; pg_net does not retry.
+    const message = error instanceof Error ? error.message : String(error)
+    await rpc('push_delivered', { p_event: eventId, p_error: message.slice(0, 500), p_gone: [] }).catch(() => {})
+    return { status: 500, body: { status: 'error', error: message } }
+  }
+}
+
+async function send(eventId: string, delivery: Delivery): Promise<{ status: number; body: Record<string, unknown> }> {
   const payload = new TextEncoder().encode(JSON.stringify(buildPayload(delivery)))
   const extraHosts = parseHosts(env('PUSH_EXTRA_ENDPOINT_HOSTS'))
   const keys = await loadVapidKeys()
@@ -112,7 +138,7 @@ async function send(eventId: string, delivery: Delivery): Promise<Response> {
       })
       await subscriber.pushMessage(payload.slice().buffer, {
         ttl: TTL_SECONDS,
-        urgency: delivery.kind === 'message' ? Urgency.High : Urgency.Normal,
+        urgency: delivery.kind === 'message' || delivery.kind === 'group_message' ? Urgency.High : Urgency.Normal,
       })
       sent++
     } catch (error) {
@@ -129,5 +155,5 @@ async function send(eventId: string, delivery: Delivery): Promise<Response> {
 
   const failure = sent > 0 ? null : (errors[0] ?? (gone.length ? 'subscriptions_gone' : 'no_subscriptions'))
   await rpc('push_delivered', { p_event: eventId, p_error: failure, p_gone: gone })
-  return json(200, { status: failure ? 'failed' : 'sent', sent, gone: gone.length, errors })
+  return { status: 200, body: { status: failure ? 'failed' : 'sent', sent, gone: gone.length, errors } }
 }

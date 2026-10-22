@@ -22,6 +22,10 @@ export type PushKind =
   | 'orga_mail_cap'
   | 'orga_mail_fallback'
   | 'orga_mail_failed'
+  // Group chats (G5, docs/plans/groups.md "Push and mute"): a message, being added by hand, an invitation to a call's group.
+  | 'group_message'
+  | 'group_added'
+  | 'group_invite'
 
 /**
  * A message with a picture, a recording or a book card: the push names it instead of "hat dir geschrieben"
@@ -40,6 +44,8 @@ export type Delivery = {
   media?: PushMedia | null
   /** The recipient is the event's actor: the creator hears that her own poll ended (feed_poll_ended). */
   own?: boolean | null
+  /** The group's name, for a group_* kind (the title of its push); null (or absent from an older database) otherwise. */
+  group_title?: string | null
   wanted: boolean
   actor_first_name: string | null
   subscriptions: { id: string; endpoint: string; p256dh: string; auth: string }[]
@@ -75,6 +81,11 @@ export const PUSH_COPY: Record<PushKind, { title: string; body: (name: string) =
   orga_mail_cap: { title: 'Orga', body: () => 'Anmelde-Mail: Resend-Limit erreicht, Brevo hat übernommen' },
   orga_mail_fallback: { title: 'Orga', body: () => 'Anmelde-Mail: Resend hat nicht gesendet, Brevo hat übernommen' },
   orga_mail_failed: { title: 'Orga', body: () => 'Anmelde-Mail konnte nicht gesendet werden' },
+  // A group's three kinds are worded in buildPayload (the title is the group's name, the body may name it); these are the
+  // fallbacks for a group the database no longer names.
+  group_message: { title: 'Gruppe', body: (name) => `${name} hat geschrieben.` },
+  group_added: { title: 'Neue Gruppe', body: (name) => `${name} hat dich zu einer Gruppe hinzugefügt.` },
+  group_invite: { title: 'Gruppenchat', body: (name) => `${name} hat einen Gruppenchat für euer nächstes Buch eröffnet. Magst du beitreten?` },
 }
 
 /** A message that is a picture: what it was, never the picture. */
@@ -86,6 +97,16 @@ export const PUSH_MEDIA_COPY: Record<PushMedia, (name: string) => string> = {
   book_reading: (name) => `${name} hat ihren Lesestand geteilt.`,
   book_finished: (name) => `${name} hat ein Buch beendet.`,
   book_quote: (name) => `${name} hat eine Stelle geteilt.`,
+}
+
+/** The same, said into a group (nobody is addressed with „dir“): the title already names the group. */
+export const PUSH_GROUP_MEDIA_COPY: Record<PushMedia, (name: string) => string> = {
+  image: (name) => `${name} hat ein Foto geschickt.`,
+  gif: (name) => `${name} hat ein GIF geschickt.`,
+  voice: (name) => `${name} hat eine Sprachnachricht geschickt.`,
+  book_reading: PUSH_MEDIA_COPY.book_reading,
+  book_finished: PUSH_MEDIA_COPY.book_finished,
+  book_quote: PUSH_MEDIA_COPY.book_quote,
 }
 
 /**
@@ -100,7 +121,12 @@ export const PUSH_MEDIA_COPY: Record<PushMedia, (name: string) => string> = {
  * Never the text of a post or a comment.
  */
 export function buildPayload(
-  d: Pick<Delivery, 'kind' | 'conversation_id' | 'actor_first_name'> & { media?: PushMedia | null; post_id?: string | null; own?: boolean | null },
+  d: Pick<Delivery, 'kind' | 'conversation_id' | 'actor_first_name'> & {
+    media?: PushMedia | null
+    post_id?: string | null
+    own?: boolean | null
+    group_title?: string | null
+  },
 ): PushPayload {
   const name = d.actor_first_name?.trim() || SOMEBODY
   const copy = PUSH_COPY[d.kind]
@@ -118,6 +144,35 @@ export function buildPayload(
       : `post:${post}`
     const body = d.kind === 'feed_poll_ended' && d.own ? 'Deine Umfrage ist beendet. Das Ergebnis steht fest.' : copy.body(name)
     return { kind: d.kind, title: copy.title, body, url: post ? `/feed/${post}` : '/feed', tag }
+  }
+  if (d.kind === 'group_message' || d.kind === 'group_added' || d.kind === 'group_invite') {
+    const conversation = d.conversation_id
+    const group = d.group_title?.trim() || null
+    // The group's name is member-chosen words, not a message; the text itself is never in a push.
+    const base = { kind: d.kind, tag: conversation ? `chat:${conversation}` : d.kind }
+    if (d.kind === 'group_added') {
+      return {
+        ...base,
+        title: 'Neue Gruppe',
+        body: group ? `${name} hat dich zur Gruppe „${group}“ hinzugefügt.` : copy.body(name),
+        url: conversation ? `/friends/${conversation}` : '/friends',
+      }
+    }
+    if (d.kind === 'group_invite') {
+      // The tap opens the call with the prompt (D24); a call that is gone leaves the chat.
+      return {
+        ...base,
+        title: group ?? copy.title,
+        body: `${name} hat einen Gruppenchat für euer nächstes Buch eröffnet. Magst du beitreten?`,
+        url: d.post_id ? `/feed/${d.post_id}?gruppenchat` : conversation ? `/friends/${conversation}` : '/friends',
+      }
+    }
+    return {
+      ...base,
+      title: group ?? copy.title,
+      body: d.media ? PUSH_GROUP_MEDIA_COPY[d.media](name) : copy.body(name),
+      url: conversation ? `/friends/${conversation}` : '/friends',
+    }
   }
   const chat = d.kind !== 'request' && d.conversation_id ? d.conversation_id : null
   const media = d.kind === 'message' && d.media ? PUSH_MEDIA_COPY[d.media] : null

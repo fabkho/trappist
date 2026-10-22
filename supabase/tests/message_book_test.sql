@@ -285,7 +285,8 @@ select is(tests.events(:'berit', null), 1, 'a text stays a plain message push');
 select tests.act_as(:'ida');
 select public.send_book(:'g', '{"status":"finished","title":"Verity"}', '', gen_random_uuid());
 reset role;
-select is((select count(*)::int from public.push_events where media = 'book_finished'), 1, 'a group''s card is no push yet (G5)');
+select is((select count(*)::int from public.push_events where media = 'book_finished' and conversation_id = :'c_ib'), 1,
+  'the card in the group is a push of the group (group_message), not of this 1:1 chat');
 select throws_ok($$ insert into public.push_events (recipient, kind, media) values (gen_random_uuid(), 'message', 'book_other') $$,
   '23514', null, 'the push event knows no other book kind');
 

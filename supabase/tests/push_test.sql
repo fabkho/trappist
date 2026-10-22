@@ -117,7 +117,7 @@ select ok(not has_function_privilege('anon', 'public.save_push_subscription(text
   'a visitor saves no device');
 select ok(not has_function_privilege('anon', 'public.delete_push_subscription(text)', 'execute'),
   'nor deletes one');
-select ok(not has_function_privilege('authenticated', 'public.push_wanted(uuid, uuid, text, uuid)', 'execute'),
+select ok(not has_function_privilege('authenticated', 'public.push_wanted(uuid, uuid, text, uuid, uuid)', 'execute'),
   'a member cannot ask the rules about anybody');
 select ok(not has_function_privilege('authenticated', 'public.push_delivery(uuid)', 'execute')
       and not has_function_privilege('authenticated', 'public.push_delivered(uuid, text, uuid[])', 'execute'),
@@ -310,7 +310,7 @@ reset client_min_messages;
 
 select tests.as_server();
 select is((select count(*)::int from net.http_request_queue q
-            where convert_from(q.body, 'utf8')::jsonb ->> 'event_id' in (select id::text from public.push_events)),
+            where convert_from(q.body, 'utf8')::jsonb -> 'event_ids' ?| (select array_agg(id::text) from public.push_events)),
   0, 'without the function''s address and secret in Vault, nothing is posted');
 
 -- Within one transaction every event has the same created_at: the earlier ones go, so the next is the one.
@@ -324,10 +324,10 @@ select id as vault_event from public.push_events where recipient = :'ana_id' and
 select is(
   (select row(q.method, q.url, q.headers ->> 'x-push-secret', convert_from(q.body, 'utf8')::jsonb)::text
      from net.http_request_queue q
-    where convert_from(q.body, 'utf8')::jsonb ->> 'event_id' = :'vault_event'),
+    where convert_from(q.body, 'utf8')::jsonb -> 'event_ids' ? :'vault_event'),
   row('POST', 'http://function.example.test/functions/v1/push', 'test-webhook-secret',
-      jsonb_build_object('event_id', :'vault_event'))::text,
-  'with both, each event is posted to the function with the secret, carrying only its id');
+      jsonb_build_object('event_ids', jsonb_build_array(:'vault_event')))::text,
+  'with both, the statement''s events are posted to the function once with the secret, carrying only their ids');
 
 -- ----------------------------------------------------- the function's calls
 
