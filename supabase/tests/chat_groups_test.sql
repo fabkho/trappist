@@ -12,7 +12,7 @@
 -- live fan-out and the push skip a group until G2/G5. The 1:1 suites stay green unchanged.
 
 begin;
-select plan(264);
+select plan(282);
 
 create schema if not exists tests;
 
@@ -70,7 +70,8 @@ begin
 end;
 $$;
 
--- A group by hand, made as the creator and backdated by two days, so the daily limit counts only what a test wants.
+-- A group by hand, made as the creator and backdated by two days (the group and her rows of the daily log), so the
+-- daily limits count only what a test wants.
 create or replace function tests.group_of(p_creator uuid, p_title text, p_members uuid[])
 returns uuid language plpgsql as $$
 declare v_id uuid;
@@ -79,6 +80,7 @@ begin
   v_id := public.create_group(p_title, p_members, gen_random_uuid());
   reset role;
   update public.chat_groups set created_at = now() - interval '2 days' where conversation_id = v_id;
+  update public.chat_group_rate_log set created_at = now() - interval '2 days' where actor_id = p_creator;
   return v_id;
 end;
 $$;
@@ -289,6 +291,16 @@ select is(:'rn'::int, 9, 'ten groups in a day are fine');
 select throws_ok(format($$ select public.create_group('Rita 11', array[%L, %L]::uuid[], gen_random_uuid()) $$, :'berit', :'clara'),
   'group_rate_limited', 'the eleventh is not');
 select is(public.create_group('Rita 1', array[:'berit', :'clara']::uuid[], :'rk'), :'rg'::uuid, 'a retry of the first still returns it');
+reset role;
+select is((select count(*)::int from public.chat_group_rate_log where actor_id = :'rita' and kind = 'group'), 10, 'every group made is in the daily log');
+select is((select sum(n)::int from public.chat_group_rate_log where actor_id = :'rita' and kind = 'add'), 20,
+  'and the members it started with count as added');
+-- Deleting the groups does not give the day back.
+delete from public.conversations where id in (select conversation_id from public.chat_groups where created_by = :'rita');
+select is((select count(*)::int from public.chat_groups where created_by = :'rita'), 0, 'the groups are gone');
+select tests.act_as(:'rita');
+select throws_ok(format($$ select public.create_group('Rita neu', array[%L, %L]::uuid[], gen_random_uuid()) $$, :'berit', :'clara'),
+  'group_rate_limited', 'but the day''s allowance is not back: deleting groups resets nothing');
 reset role;
 
 -- ------------------------------------------------ gates: tables, kinds, direct reads
@@ -577,10 +589,12 @@ select tests.fillers(:'ida', 29);
 select array_to_string(array(select id from public.profiles where name ~ '^F[0-9]+$' order by name), ',') as f29 \gset
 select array_to_string(array(select id from public.profiles where name ~ '^F[0-9]+$' order by name limit 28), ',') as f28 \gset
 
+update public.chat_group_rate_log set created_at = now() - interval '2 days' where actor_id = :'ida';
 select tests.act_as(:'ida');
 select public.create_group('Neunundzwanzig', string_to_array(:'f28', ',')::uuid[], gen_random_uuid()) as g29 \gset
 select public.create_group('Voll', string_to_array(:'f29', ',')::uuid[], gen_random_uuid()) as g30 \gset
 reset role;
+update public.chat_group_rate_log set created_at = now() - interval '2 days' where actor_id = :'ida';
 select is((select count(*)::int from public.chat_group_members where conversation_id = :'g29' and left_at is null), 29,
   'a group of her and 28 others');
 select is((select count(*)::int from public.chat_group_members where conversation_id = :'g30' and left_at is null), 30,
@@ -613,12 +627,18 @@ select tests.connect(:'vera', :'clara') \gset
 select tests.connect(:'vera', :'dora') \gset
 select tests.connect(:'vera', :'emma') \gset
 select tests.group_of(:'vera', 'Viele', array[:'berit', :'clara']::uuid[]) as gm \gset
-insert into public.messages (conversation_id, kind, body, actor_id, subject_id)
-select :'gm', 'system', 'group_added', :'vera', :'berit' from generate_series(1, 59);
+insert into public.chat_group_rate_log (actor_id, kind, n) values (:'vera', 'add', 59);
 select tests.act_as(:'vera');
 select throws_ok(format($$ select public.add_group_members(%L, array[%L, %L]::uuid[]) $$, :'gm', :'dora', :'emma'),
   'group_rate_limited', '60 additions in a day are the most: 59 and two are too many');
 select is(public.add_group_members(:'gm', array[:'dora']::uuid[]), 1, 'but one more is fine');
+select is(tests.holds_lock('chat_group_rate:' || :'vera'), true, 'a member''s makings and addings are checked under a lock of hers, so two groups at once cannot both pass');
+reset role;
+-- The additions are counted, not the lines or the group: the group goes, the 60 stay, and a new group starts with members.
+delete from public.conversations where id = :'gm';
+select tests.act_as(:'vera');
+select throws_ok(format($$ select public.create_group('Neu', array[%L, %L]::uuid[], gen_random_uuid()) $$, :'berit', :'clara'),
+  'group_rate_limited', 'a group Vera starts counts its members too: 60 used, two more refused, though her group is gone');
 reset role;
 
 -- ----------------------------------------------------------- history, both ways
@@ -746,6 +766,15 @@ select is((select count(*)::int from public.messages m
                   <> (m.id in (select id from public.conversation_messages(:'gb', null, 200)))), 0,
   'and for Dora');
 reset role;
+
+-- A failed lookup never widens to the window: with p_one a null message finds nothing, without it p_message is ignored.
+select tests.claims(:'clara');
+select is((select count(*)::int from public.group_messages_readable(:'gb', null, null, null, null, true)), 0,
+  'p_one with a null message finds no message');
+select is((select count(*)::int from public.group_messages_readable(:'gb', null, null, null, null, false)) > 0, true,
+  'and without p_one the window is the window');
+select is((select count(*)::int from public.group_messages_readable(:'gb', :'cm1', null, null, null, true)), 1,
+  'with a message it is that one');
 select set_config('request.jwt.claims', '', true);
 
 -- An admin can still add a member whom another member blocked (refusing it would tell the admin about the block).
@@ -1002,6 +1031,36 @@ select is((select count(*)::int from public.conversation_info(:'g')), 0, 'and sa
 select is(public.conversation_with(:'ida'), :'c_ib'::uuid, 'conversation_with still finds the 1:1 conversation');
 reset role;
 select is((select count(*)::int from public.push_events where conversation_id = :'g'), 0, 'a group''s messages never reached push_enqueue');
+
+-- ------------------------------------------- a member who hid herself after she was in
+
+select tests.member('Hedda') as hedda \gset
+select set_config('request.jwt.claims', '', true);
+update public.accounts set role = 'admin' where id = :'hedda';
+select tests.connect(:'ida', :'hedda') \gset
+select tests.group_of(:'ida', 'Versteck', array[:'berit', :'hedda']::uuid[]) as gh2 \gset
+select tests.act_as(:'hedda');
+select public.send_message(:'gh2', 'Ich bin Hedda', gen_random_uuid());
+reset role;
+select tests.act_as(:'berit');
+select is(tests.names(:'gh2'), 'Berit,Hedda,Ida', 'a member who is not hidden is in the list');
+reset role;
+update public.accounts set hidden = true where id = :'hedda';
+select tests.act_as(:'berit');
+select is(tests.names(:'gh2'), 'Berit,Ida', 'hidden after she was in: no row, no name and no face for the others (as in the Feed''s joiners)');
+select is(public.group_info(:'gh2') ->> 'member_count', '2', 'the count is what Berit sees');
+select is(tests.thread(:'gh2'), '[group_created]', 'and her words are not read by them (as her Feed comments are not)');
+reset role;
+select tests.act_as(:'hedda');
+select is(tests.names(:'gh2'), 'Berit,Hedda,Ida', 'she still sees the group and herself');
+select is(tests.thread(:'gh2'), '[group_created] | Ich bin Hedda', 'and her own words');
+select lives_ok(format($$ select public.send_message(%L, 'Noch da', gen_random_uuid()) $$, :'gh2'), 'and writes: the group was hers before');
+reset role;
+update public.accounts set hidden = false where id = :'hedda';
+select tests.act_as(:'berit');
+select is(tests.names(:'gh2'), 'Berit,Hedda,Ida', 'shown again: back in the list');
+select is(tests.thread(:'gh2'), '[group_created] | Ich bin Hedda | Noch da', 'with her words');
+reset role;
 
 -- ------------------------------------------- a member's account goes (G2 finishes this)
 

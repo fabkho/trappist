@@ -15,7 +15,7 @@
 --   group_messages_readable(conv, …)  the set-based read of a group: none unless the caller is an active member;
 --                                     then the messages from her `joined_at` on when history is 'since_join', all
 --                                     when 'all', without those of a member she may not see (a block either way,
---                                     banned) and without system lines about one. Takes one message, a page's
+--                                     banned, hidden) and without system lines about one. Takes one message, a page's
 --                                     bounds and a limit as well, so a page, the reply fetch, a reaction's check
 --                                     and the bucket's check are one rule. Internal; every group read asks it (the
 --                                     Feed's feed_comments_readable pattern, #268), the table policies give a
@@ -52,7 +52,7 @@
 --   group_too_many             create: at most 29 others besides her (D4)
 --   group_not_connected        a member who is not an accepted connection she may see both ways
 --   group_full                 30 active members (D4)
---   group_rate_limited         10 groups and 60 added members per 24 hours
+--   group_rate_limited         10 groups and 60 added members (those a group starts with count) per 24 hours
 --   group_member_unavailable   the member is not an active member of this group
 --   group_remove_self          an admin does not remove herself: she leaves
 --   group_last_admin           a group keeps one admin
@@ -147,9 +147,30 @@ create index chat_group_members_active_idx on public.chat_group_members (member_
 create index chat_group_members_member_idx on public.chat_group_members (member_id);
 create index chat_group_members_added_by_idx on public.chat_group_members (added_by);
 
+-- What a member has made and added in the last 24 hours, kept apart from the groups: deleting a group (the last member
+-- leaving) must not give her the day's allowance back. create_group writes a 'group' row and an 'add' row per member
+-- it puts in, add_group_members an 'add' row; the two functions delete her rows older than a day under her lock.
+create table public.chat_group_rate_log (
+  id         bigint generated always as identity primary key,
+  actor_id   uuid not null references public.profiles on delete cascade,
+  kind       text not null,
+  n          integer not null,
+  created_at timestamptz not null default now(),
+  constraint chat_group_rate_log_kind check (kind in ('group', 'add')),
+  constraint chat_group_rate_log_n check (n >= 1)
+);
+
+comment on table public.chat_group_rate_log is
+  'The daily limits of groups: a row per group made (kind group, n 1) and per members added (kind add, n = how many), '
+  'by whom and when. Lives on when the group is deleted; the functions drop a member''s rows older than 24 hours. '
+  'No grant.';
+
+create index chat_group_rate_log_actor_idx on public.chat_group_rate_log (actor_id, created_at);
+
 alter table public.chat_groups enable row level security;
 alter table public.chat_group_members enable row level security;
-revoke all on public.chat_groups, public.chat_group_members from anon, authenticated;
+alter table public.chat_group_rate_log enable row level security;
+revoke all on public.chat_groups, public.chat_group_members, public.chat_group_rate_log from anon, authenticated;
 
 -- ------------------------------------------------ messages: system lines name people
 
@@ -231,9 +252,11 @@ $$;
 
 revoke all on function public.group_active_role(uuid, uuid) from public, anon, authenticated;
 
--- The people of a group (every row, left ones included: their messages stay) whom the caller may see: visible_between,
--- so no block either way, not banned, complete. Internal; the block filter of every group read, computed once per call
--- over at most a few dozen people instead of once per message.
+-- The people of a group (every row, left ones included: their messages stay) whom the caller may see: member_visible's
+-- rule as the Feed has it for a commenter or a joiner, so no block either way, not banned, complete, and not a hidden
+-- admin (unless it is her): a member who hid her profile after she was in is gone for the others, her words and her
+-- row in the list with her. Internal; the block filter of every group read, computed once per call over at most a few
+-- dozen people instead of once per message.
 create or replace function public.group_visible_members(p_conversation uuid)
 returns setof uuid
 language sql
@@ -243,7 +266,8 @@ set search_path = public, pg_catalog
 as $$
   select m.member_id from public.chat_group_members m
    where m.conversation_id = p_conversation
-     and public.visible_between(auth.uid(), m.member_id);
+     and public.visible_between(auth.uid(), m.member_id)
+     and (m.member_id = auth.uid() or not public.profile_hidden(m.member_id));
 $$;
 
 revoke all on function public.group_visible_members(uuid) from public, anon, authenticated;
@@ -279,12 +303,12 @@ grant execute on function public.conversation_writable(uuid) to authenticated;
 -- 'all'), without the messages of a member she may not see (group_visible_members: a block either way, banned), and
 -- without a system line whose actor or subject she may not see. p_message (one message), p_before / p_after (the
 -- page's bounds on created_at) and p_limit narrow it inside, so a page is an index scan that stops early.
--- A null p_message means all of them: callers pass a message id they have read from a row, never a lookup that may fail.
--- Internal.
+-- p_one says p_message is wanted: with it a null p_message finds nothing, so a lookup that failed can never widen to
+-- the whole window; without it p_message is ignored. Internal.
 create or replace function public.group_messages_readable(
   p_conversation uuid, p_message uuid default null,
   p_before timestamptz default null, p_after timestamptz default null,
-  p_limit integer default null)
+  p_limit integer default null, p_one boolean default false)
 returns setof public.messages
 language sql
 stable
@@ -306,7 +330,7 @@ as $$
     from public.messages msg
     join me on true
    where msg.conversation_id = p_conversation
-     and (p_message is null or msg.id = p_message)
+     and (not p_one or msg.id = p_message)
      and (p_before is null or msg.created_at < p_before)
      and (p_after is null or msg.created_at > p_after)
      and (me.history = 'all' or msg.created_at >= me.joined_at)
@@ -318,13 +342,14 @@ as $$
    limit p_limit;
 $$;
 
-comment on function public.group_messages_readable(uuid, uuid, timestamptz, timestamptz, integer) is
+comment on function public.group_messages_readable(uuid, uuid, timestamptz, timestamptz, integer, boolean) is
   'The messages of group p_conversation the caller may read, newest first: an active member only; from her joined_at '
   'on when the group''s history is since_join; without those of a member she may not see (block either way, banned) and '
-  'without system lines about one. p_message narrows to one message, p_before / p_after bound created_at, p_limit '
-  'cuts the page (null = all). Internal: every group read goes through it.';
+  'without system lines about one. p_message (with p_one) narrows to one message, p_before / p_after bound created_at, p_limit '
+  'cuts the page (null = all); p_one makes p_message wanted (a null one finds nothing, never everything). Internal: every '
+  'group read goes through it.';
 
-revoke all on function public.group_messages_readable(uuid, uuid, timestamptz, timestamptz, integer) from public, anon, authenticated;
+revoke all on function public.group_messages_readable(uuid, uuid, timestamptz, timestamptz, integer, boolean) from public, anon, authenticated;
 
 -- As in 20261110120000_conversations.sql (with its paging and the clamp of the limit), for both kinds: a group through
 -- group_messages_readable. A group she is not in reads like a conversation that is not there.
@@ -395,7 +420,7 @@ begin
   end if;
 
   if v_kind = 'group' then
-    return query select * from public.group_messages_readable(v_conversation, p_id);
+    return query select * from public.group_messages_readable(v_conversation, p_id, p_one => true);
   else
     return query select m.* from public.messages m
                   where m.id = p_id and public.conversation_party(m.conversation_id);
@@ -473,7 +498,7 @@ as $$
                   where m.id = p_message
                     and m.kind <> 'system'
                     and case when c.kind = 'group'
-                             then exists (select 1 from public.group_messages_readable(c.id, m.id))
+                             then exists (select 1 from public.group_messages_readable(c.id, m.id, p_one => true))
                              else public.conversation_partner(c.id) is not null end);
 $$;
 
@@ -528,12 +553,20 @@ begin
     raise exception 'message_conversation_unavailable' using errcode = 'check_violation';
   end if;
 
+  -- The conversation's lock, then the gate again: an admin removing her (or a member leaving) holds this lock until the
+  -- change is committed (group_system_line), so a message that passed the gate while it was still running waits here and
+  -- is refused, not written after the member is gone. The first look spares a stranger a place in the queue.
+  perform pg_advisory_xact_lock(hashtextextended('message_conversation:' || p_conversation::text, 0));
+  if not public.conversation_writable(p_conversation) then
+    raise exception 'message_conversation_unavailable' using errcode = 'check_violation';
+  end if;
+
   -- The message she answers has to be one of this conversation's: a quote never
   -- reaches across conversations (nor at a message that is not there at all). In a
   -- group also one she may read: not before her window, not by a member across a block.
   if p_reply_to is not null
      and not (case when exists (select 1 from public.conversations c where c.id = p_conversation and c.kind = 'group')
-                   then exists (select 1 from public.group_messages_readable(p_conversation, p_reply_to))
+                   then exists (select 1 from public.group_messages_readable(p_conversation, p_reply_to, p_one => true))
                    else exists (select 1 from public.messages m
                                  where m.id = p_reply_to and m.conversation_id = p_conversation) end) then
     raise exception 'message_reply_unavailable' using errcode = 'check_violation';
@@ -543,8 +576,6 @@ begin
        where sender_id = v_uid and created_at > now() - interval '1 minute') >= 30 then
     raise exception 'message_rate_limited' using errcode = 'check_violation';
   end if;
-
-  perform pg_advisory_xact_lock(hashtextextended('message_conversation:' || p_conversation::text, 0));
 
   insert into public.messages (conversation_id, sender_id, kind, body, client_id, created_at,
                                media_kind, media_path, media_width, media_height, media_url,
@@ -687,7 +718,7 @@ as $$
              public.group_member_active(c.id, auth.uid())
              and (split_part(p_name, '/', 2) = auth.uid()::text
                   or exists (select 1 from public.messages m
-                               cross join lateral public.group_messages_readable(c.id, m.id) r
+                               cross join lateral public.group_messages_readable(c.id, m.id, p_one => true) r
                               where m.media_path = p_name and m.conversation_id = c.id))
            else coalesce(public.conversation_party(c.id), false) end
       from public.conversations c
@@ -860,6 +891,24 @@ $$;
 
 revoke all on function public.group_may_add(uuid) from public, anon, authenticated;
 
+-- The lock of one member's making and adding (the daily limits are checked under it, so two groups at once cannot both
+-- pass them), and what she has used of them in the last 24 hours (her older rows are dropped here). Internal.
+create or replace function public.group_rate_used(p_member uuid, p_kind text)
+returns integer
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended('chat_group_rate:' || p_member::text, 0));
+  delete from public.chat_group_rate_log l where l.actor_id = p_member and l.created_at < now() - interval '24 hours';
+  return coalesce((select sum(l.n) from public.chat_group_rate_log l
+                    where l.actor_id = p_member and l.kind = p_kind), 0)::integer;
+end;
+$$;
+
+revoke all on function public.group_rate_used(uuid, text) from public, anon, authenticated;
+
 -- ------------------------------------------------------------------ create_group
 
 create or replace function public.create_group(p_title text, p_members uuid[], p_client_id uuid)
@@ -884,7 +933,7 @@ begin
   end if;
 
   -- One creation at a time per member: two tries of the same group meet one row, not a unique violation.
-  perform pg_advisory_xact_lock(hashtextextended('chat_group_create:' || v_uid::text, 0));
+  perform pg_advisory_xact_lock(hashtextextended('chat_group_rate:' || v_uid::text, 0));
 
   -- Made already (a retry after a lost answer): the same group, whatever has happened since. Before every other rule.
   select g.conversation_id into v_id from public.chat_groups g
@@ -913,8 +962,10 @@ begin
     raise exception 'group_too_many' using errcode = 'check_violation';
   end if;
 
-  if (select count(*) from public.chat_groups g
-       where g.created_by = v_uid and g.created_at > now() - interval '24 hours') >= 10 then
+  -- 10 groups and 60 added members a day (the members she makes a group with count as added), from the log, which
+  -- outlives a deleted group, under her lock.
+  if public.group_rate_used(v_uid, 'group') >= 10
+     or public.group_rate_used(v_uid, 'add') + cardinality(v_members) > 60 then
     raise exception 'group_rate_limited' using errcode = 'check_violation';
   end if;
 
@@ -933,6 +984,7 @@ begin
   insert into public.chat_group_members (conversation_id, member_id, role, added_by, joined_at, last_read_at)
   select v_id, m, 'member', v_uid, v_now, v_now from unnest(v_members) m;
   perform public.group_system_line(v_id, 'group_created', v_uid, null);
+  insert into public.chat_group_rate_log (actor_id, kind, n) values (v_uid, 'group', 1), (v_uid, 'add', cardinality(v_members));
   return v_id;
 end;
 $$;
@@ -940,7 +992,7 @@ $$;
 comment on function public.create_group(text, uuid[], uuid) is
   'Makes a group by hand (D3, D13): a name of 1–60 characters, 2–29 other members, each an accepted connection of the '
   'caller''s whom she may see both ways (not a hidden admin); she is its admin, the others are in at once, history is '
-  'since_join, the first line is group_created. 10 groups per 24 hours; idempotent on (caller, p_client_id): a retry '
+  'since_join, the first line is group_created. 10 groups and 60 added members (the ones she starts with count) per 24 hours, from a log that outlives a deleted group; idempotent on (caller, p_client_id): a retry '
   'returns the same conversation. Returns the conversation id. Raises not_signed_in, group_client_id_required, '
   'group_not_allowed, group_member_hidden, group_title_invalid, group_members_too_few, group_too_many, '
   'group_rate_limited, group_not_connected.';
@@ -1005,9 +1057,8 @@ begin
        where m.conversation_id = p_conversation and m.left_at is null) + cardinality(v_new) > 30 then
     raise exception 'group_full' using errcode = 'check_violation';
   end if;
-  if (select count(*) from public.messages x
-       where x.actor_id = v_uid and x.kind = 'system' and x.body = 'group_added'
-         and x.created_at > now() - interval '24 hours') + cardinality(v_new) > 60 then
+  -- Under her own lock after the group's (always in that order), from the log: two groups at once cannot both pass.
+  if public.group_rate_used(v_uid, 'add') + cardinality(v_new) > 60 then
     raise exception 'group_rate_limited' using errcode = 'check_violation';
   end if;
 
@@ -1023,6 +1074,7 @@ begin
   foreach v_member in array v_new loop
     perform public.group_system_line(p_conversation, 'group_added', v_uid, v_member);
   end loop;
+  insert into public.chat_group_rate_log (actor_id, kind, n) values (v_uid, 'add', cardinality(v_new));
   return cardinality(v_new);
 end;
 $$;
@@ -1288,7 +1340,9 @@ begin
    where m.conversation_id = p_conversation and m.member_id = v_uid;
   select * into v_group from public.chat_groups g where g.conversation_id = p_conversation;
 
-  -- The members she may see (herself included): active, and no block either way, not banned.
+  -- The members she may see (herself included): active, and no block either way, not banned, not a hidden admin: the
+  -- Feed's joiners sheet leaves her out the same way, so a member who hid herself after she was in has no row, no name
+  -- and no face for the others (and her messages are not read by them, group_visible_members).
   select coalesce(jsonb_agg(jsonb_build_object(
            'id', p.id, 'name', p.name, 'avatar_path', p.avatar_path, 'updated_at', p.updated_at,
            'role', m.role, 'joined_at', m.joined_at)
@@ -1298,7 +1352,8 @@ begin
     join public.profiles p on p.id = m.member_id
    where m.conversation_id = p_conversation
      and m.left_at is null
-     and public.visible_between(v_uid, m.member_id);
+     and public.visible_between(v_uid, m.member_id)
+     and (m.member_id = v_uid or not public.profile_hidden(m.member_id));
 
   return jsonb_build_object(
     'conversation_id', v_group.conversation_id,

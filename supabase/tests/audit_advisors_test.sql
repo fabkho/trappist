@@ -32,6 +32,7 @@ with wanted(name, columns) as (
   values
     ('chat_group_members_added_by_idx', 'added_by'),
     ('chat_group_members_member_idx', 'member_id'),
+    ('chat_group_rate_log_actor_idx', 'actor_id, created_at'),
     ('chat_groups_client_once', 'created_by, client_id'),
     ('chat_groups_source_post_id_key', 'source_post_id'),
     ('feed_poll_votes_voter_id_idx', 'voter_id'),
