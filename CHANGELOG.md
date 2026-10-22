@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.28.1](https://github.com/fabkho/trappist/compare/v1.28.0...v1.28.1) (2026-10-22)
+
+
+### Fixes
+
+* **a11y:** @fabkho/ui v0.2.0 and the chat's accessible names ([#302](https://github.com/fabkho/trappist/issues/302)) ([4799ae9](https://github.com/fabkho/trappist/commit/4799ae9c832c102621adca7b26562704737ad63b))
+* **a11y:** inkFaint reaches WCAG AA contrast in both themes ([#301](https://github.com/fabkho/trappist/issues/301)) ([caa1a69](https://github.com/fabkho/trappist/commit/caa1a69fbe16c1e1cc0fdb9f8fc7ce2260e5e0b2))
+* **a11y:** names that contain the visible text, one h1 per page, the chat inside main ([#304](https://github.com/fabkho/trappist/issues/304)) ([670c0d7](https://github.com/fabkho/trappist/commit/670c0d7bc23403f552f1406797377adfef22541b))
+* **a11y:** the member sheet closes and grows without a drag, chat messages say who wrote them and arrive aloud, no orientation lock ([#313](https://github.com/fabkho/trappist/issues/313)) ([5bfb937](https://github.com/fabkho/trappist/commit/5bfb937700312e3922bf1b1a7b27369f7d1400c3))
+* **db:** the jittered second point is never the centre that was sent ([#305](https://github.com/fabkho/trappist/issues/305)) ([e24e092](https://github.com/fabkho/trappist/commit/e24e0920c8608941305409a62274507e8c74c609))
+
 ## [1.28.0](https://github.com/fabkho/trappist/compare/v1.27.0...v1.28.0) (2026-10-15)
 
 
