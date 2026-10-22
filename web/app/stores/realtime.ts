@@ -7,13 +7,14 @@ import {
   type RealtimeEvent,
 } from '~/data/realtime'
 
-/** The events the store hands on: the channel's six, and `resync` (read the tables again). */
+/** The events the store hands on: the channel's seven, and `resync` (read the tables again). */
 export type LiveEvents = {
   'message.new': Extract<RealtimeEvent, { type: 'message.new' }>
   'message.read': Extract<RealtimeEvent, { type: 'message.read' }>
   'message.reaction': Extract<RealtimeEvent, { type: 'message.reaction' }>
   'inbox.changed': Extract<RealtimeEvent, { type: 'inbox.changed' }>
   'group.changed': Extract<RealtimeEvent, { type: 'group.changed' }>
+  'message.hidden': Extract<RealtimeEvent, { type: 'message.hidden' }>
   'feed.new': Extract<RealtimeEvent, { type: 'feed.new' }>
   'feed.comment': Extract<RealtimeEvent, { type: 'feed.comment' }>
   /**

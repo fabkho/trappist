@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { createAdmin } from '@/data/admin'
 import { createChat, newClientId } from '@/data/chat'
+import { groupPreview, HIDDEN_BY_ORGA } from '@/data/inbox'
+import { safety } from '@/copy/safety'
 import { GROUP_UNREAD_CAP } from '@/data/groups'
 import { useChatStore } from '@/stores/chat'
 import { useInboxStore } from '@/stores/inbox'
@@ -35,6 +38,41 @@ async function trio(tag: string) {
   const group = await makeGroup(ida, [berit, clara], `${tag}-Runde`)
   return { ida, berit, clara, group, withBerit }
 }
+
+describe('a group\'s last line the Orga hid (D7)', () => {
+  afterEach(closeApp)
+
+  it('reads „Von der Orga ausgeblendet.“ for the others, her own words for its author, and follows message.hidden', async () => {
+    const { ida, berit, clara, group } = await trio('Hide')
+    const orga = await member('Orga Liste')
+    await sql(`update public.accounts set role = 'admin' where id = $1`, [orga.id])
+    const line = await say(berit, group, 'Gleich weg')
+
+    launchApp(newDevice(), { backend: ida.client })
+    const inbox = useInboxStore()
+    await inbox.open(ida.id)
+    expect(inbox.conversations[0]).toMatchObject({ lastMessage: { preview: 'Berit: Gleich weg' } })
+
+    expect(await createAdmin(orga.client).hideMessage(line.id)).toEqual({ error: null })
+    inbox.applyEvent({ type: 'message.hidden', conversationId: group, messageId: line.id, senderId: berit.id, hidden: true })
+    await sleep(600)
+    expect(inbox.conversations[0]).toMatchObject({ lastMessage: { preview: HIDDEN_BY_ORGA, mine: false } })
+
+    closeApp()
+    launchApp(newDevice(), { backend: berit.client })
+    const hers = useInboxStore()
+    await hers.open(berit.id)
+    expect(hers.conversations[0]).toMatchObject({ lastMessage: { preview: 'Gleich weg', mine: true } })
+    expect(clara.id).not.toBe(berit.id)
+  })
+
+  it('words the same in the thread and the list', () => {
+    expect(HIDDEN_BY_ORGA).toBe(safety.message.hidden)
+    const last = { kind: 'text', body: '', mediaKind: null, book: null, at: 't', mine: false, senderId: 'm', senderName: 'Mira', actorId: null, actorName: null, subjectId: null, subjectName: null, hidden: true } as const
+    expect(groupPreview({ ...last }, 'me')).toBe(HIDDEN_BY_ORGA)
+    expect(groupPreview({ ...last, mine: true, body: 'Meine Worte', hidden: true }, 'me')).toBe('Meine Worte')
+  })
+})
 
 describe('the list with a group', () => {
   afterEach(closeApp)

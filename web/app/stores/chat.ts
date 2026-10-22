@@ -367,6 +367,9 @@ export const useChatStore = defineStore('chat', () => {
    * row again. One of hers that is still waiting in the queue (its answer was
    * lost, the channel brought the row) leaves the queue: it has arrived.
    */
+  /** What the database leaves of a hidden message for everybody but its author (`message_as_read`). */
+  const BLANK_MESSAGE = { kind: 'text', body: '', media: null, book: null, replyTo: null } as const
+
   function receive(message: Message): boolean {
     if (message.clientId && message.senderId === me.value && queue) {
       queue.remove(message.clientId)
@@ -1246,6 +1249,24 @@ export const useChatStore = defineStore('chat', () => {
 
   // ------------------------------------------------------------------- live
 
+  /**
+   * `message.hidden` (no words in it): a hide blanks the loaded message the way the database serves it to everybody but its
+   * author (hers keeps her words, with the line); a show reads that one message again, `conversation_message` answers with
+   * what she may read. Nothing loaded, nothing to do.
+   */
+  async function applyHidden(event: { conversationId: string; messageId: string; hidden: boolean }) {
+    const known = threads[event.conversationId]?.messages.find((m) => m.id === event.messageId) ?? quoted[event.messageId]
+    if (!known) return
+    if (event.hidden) {
+      known.hidden = true
+      if (known.senderId !== me.value) Object.assign(known, BLANK_MESSAGE)
+      return
+    }
+    const repo = api()
+    const fresh = repo ? await repo.chat.message(event.messageId) : null
+    if (fresh?.data) Object.assign(known, { ...fresh.data, readAt: known.readAt ?? fresh.data.readAt })
+  }
+
   let listening = false
   function listen() {
     if (listening) return
@@ -1288,6 +1309,8 @@ export const useChatStore = defineStore('chat', () => {
     live.on('group.changed', ({ conversationId: id }) => {
       if (id === conversationId.value) void refreshInfo(id)
     })
+    // The Orga hid or showed one message of a group (D7): the loaded copy follows without a reload.
+    live.on('message.hidden', (event) => void applyHidden(event))
     live.on('resync', () => void catchUp())
     // The member of the open chat deleted her account (#21): the head turns
     // into "Gelöschtes Mitglied" and the composer into the read-only line.

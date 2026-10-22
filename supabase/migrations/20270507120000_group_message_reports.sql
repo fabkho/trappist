@@ -260,6 +260,257 @@ comment on function public.report_chat_message(uuid, text, text) is
 revoke all on function public.report_chat_message(uuid, text, text) from public, anon;
 grant execute on function public.report_chat_message(uuid, text, text) to authenticated;
 
+-- ----------------------------------------------------------- the inbox's last line
+
+-- As in 20270504120000_message_book.sql; a group's last line, when the Orga hid that message, is blank for everybody but its
+-- author (message_as_read) and says last_hidden: the app words it „Von der Orga ausgeblendet.“, as the thread does (not the
+-- message before it: the thread shows the line in its place too). inbox_summary() counts only, so it needs nothing.
+create or replace function public.inbox()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_conversations jsonb;
+  v_incoming jsonb;
+  v_outgoing jsonb;
+begin
+  if v_uid is null then
+    raise exception 'not_signed_in' using errcode = 'insufficient_privilege';
+  end if;
+
+  select coalesce(jsonb_agg(x.j order by x.at desc, x.id), '[]'::jsonb)
+    into v_conversations
+    from (
+      select to_jsonb(r) || jsonb_build_object('kind', 'direct') as j, r.last_message_at as at, r.conversation_id as id
+        from (
+          select v.id as conversation_id,
+                 p.id as member_id, p.name, p.avatar_path, p.updated_at,
+                 coalesce(a.is_host, false) as is_host,
+                 public.conversation_departed(v) as departed,
+                 v.last_message_at,
+                 l.kind as last_kind,
+                 l.media_kind as last_media_kind,
+                 case when l.kind = 'book' then l.book end as last_book,
+                 case when l.kind = 'text' then left(l.body, 200)
+                      when l.kind = 'system' then l.body end as last_body,
+                 l.created_at as last_at,
+                 coalesce(l.sender_id = v_uid, false) as last_mine,
+                 (select count(*)::int from public.messages u
+                   where u.conversation_id = v.id and u.kind <> 'system'
+                     and u.sender_id is distinct from v_uid and u.read_at is null) as unread
+            from public.conversations v
+            left join public.profiles p on p.id = public.conversation_partner(v.id)
+            left join public.accounts a on a.id = p.id
+            left join lateral (
+              select m.kind, m.body, m.created_at, m.sender_id, m.media_kind, m.book from public.messages m
+               where m.conversation_id = v.id
+               order by m.created_at desc, m.id desc limit 1) l on true
+           -- Hers to write into (connected or the host's, visible both ways), or
+           -- departed and hers to read.
+           where v_uid in (v.member_a, v.member_b)
+             and public.conversation_party(v.id)
+        ) r
+      union all
+      select jsonb_build_object(
+               'kind', 'group',
+               'conversation_id', g.conversation_id,
+               'title', g.title,
+               'photo_path', g.photo_path,
+               'book_cover', g.book ->> 'cover',
+               'faces', f.faces,
+               'member_count', f.n,
+               'last_message_at', coalesce(l.created_at, g.created_at),
+               'last_kind', l.kind,
+               'last_media_kind', l.media_kind,
+               'last_book', case when l.kind = 'book' then l.book end,
+               'last_body', case when l.kind = 'text' then left(l.body, 200)
+                                 when l.kind = 'system' then l.body end,
+               'last_at', l.created_at,
+               'last_mine', coalesce(l.sender_id = v_uid, false),
+               'last_hidden', l.hidden_at is not null,
+               'last_sender_id', l.sender_id,
+               'last_sender_name', split_part(sp.name, ' ', 1),
+               'last_actor_id', l.actor_id,
+               'last_actor_name', split_part(ap.name, ' ', 1),
+               'last_subject_id', l.subject_id,
+               'last_subject_name', split_part(bp.name, ' ', 1),
+               'unread', u.n,
+               'muted', coalesce(me.muted_until > now(), false)) as j,
+             coalesce(l.created_at, g.created_at) as at,
+             g.conversation_id as id
+        from public.chat_group_members me
+        join public.chat_groups g on g.conversation_id = me.conversation_id
+        left join lateral (
+          select (public.message_as_read(r)).* from public.group_messages_readable(g.conversation_id, null, null, null, 1) r) l on true
+        left join public.profiles sp on sp.id = l.sender_id
+        left join public.profiles ap on ap.id = l.actor_id
+        left join public.profiles bp on bp.id = l.subject_id
+        join public.conversations cv on cv.id = g.conversation_id
+        cross join lateral (
+          -- A cursor at or after the conversation's newest message (hidden ones included): nothing to count, and the
+          -- read of the window is spared. Otherwise counted up to the cap, inside the one rule.
+          select case when me.last_read_at >= cv.last_message_at then 0
+                      else (select count(*)::int
+                              from public.group_messages_readable(g.conversation_id, p_after => me.last_read_at,
+                                     p_limit => 100, p_not_by => v_uid, p_no_system => true)) end as n) u
+        cross join lateral (
+          select count(*)::int as n,
+                 coalesce(to_jsonb((array_agg(jsonb_build_object(
+                          'id', p.id, 'name', p.name, 'avatar_path', p.avatar_path, 'updated_at', p.updated_at)
+                        order by x.joined_at, p.name, p.id) filter (where p.id <> v_uid))[1:2]), '[]'::jsonb) as faces
+            from public.chat_group_members x
+            join public.profiles p on p.id = x.member_id
+           where x.conversation_id = g.conversation_id and x.left_at is null
+             and public.visible_between(v_uid, x.member_id)
+             and (x.member_id = v_uid or not public.profile_hidden(x.member_id))) f
+       where me.member_id = v_uid and me.left_at is null
+         and public.group_member_active(me.conversation_id, me.member_id)
+    ) x;
+
+  select coalesce(jsonb_agg(row_to_json(r)::jsonb order by r.requested_at desc, r.connection_id), '[]')
+    into v_incoming
+    from (
+      select c.id as connection_id, p.id as member_id, p.name, p.avatar_path, p.updated_at, p.city,
+             a.is_host, c.created_at as requested_at
+        from public.connections c
+        join public.profiles p on p.id = c.requester_id
+        join public.accounts a on a.id = p.id
+       where c.addressee_id = v_uid
+         and public.connection_view(c, v_uid) = 'incoming'
+         and public.visible_between(v_uid, p.id)
+    ) r;
+
+  select coalesce(jsonb_agg(row_to_json(r)::jsonb order by r.requested_at desc, r.connection_id), '[]')
+    into v_outgoing
+    from (
+      select c.id as connection_id, p.id as member_id, p.name, p.avatar_path, p.updated_at, p.city,
+             a.is_host, c.created_at as requested_at
+        from public.connections c
+        join public.profiles p on p.id = c.addressee_id
+        join public.accounts a on a.id = p.id
+       where c.requester_id = v_uid
+         and public.connection_view(c, v_uid) = 'requested'
+         and public.visible_between(v_uid, p.id)
+    ) r;
+
+  return jsonb_build_object(
+    'conversations', v_conversations,
+    'incoming', v_incoming,
+    'outgoing', v_outgoing,
+    -- A call's open invitations (G6): rows beside the requests, here.
+    'invitations', '[]'::jsonb,
+    'unread_total', (select coalesce(sum((e ->> 'unread')::int), 0)
+                       from jsonb_array_elements(v_conversations) e
+                      where not coalesce((e ->> 'muted')::boolean, false))
+  );
+end;
+$$;
+
+-- ------------------------------------------------------------------- the push
+
+-- A message hidden before its push is sent does not push: the event knows its message.
+alter table public.push_events
+  add column message_id uuid references public.messages on delete set null;
+comment on column public.push_events.message_id is
+  'The message a group_message event is about (null for the other kinds): admin_hide_message withdraws the unsent ones.';
+create index push_events_message_idx on public.push_events (message_id) where message_id is not null;
+
+drop function public.push_enqueue_many(uuid[], text, uuid, uuid, text, uuid);
+create function public.push_enqueue_many(
+  p_recipients uuid[], p_kind text, p_actor uuid, p_conversation uuid, p_media text default null,
+  p_post uuid default null, p_message uuid default null)
+returns integer
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  v_n integer;
+begin
+  insert into public.push_events (recipient, kind, actor, conversation_id, media, post_id, message_id)
+  select r, p_kind, p_actor, p_conversation, p_media, p_post, p_message
+    from unnest(p_recipients) as t(r)
+   where public.push_wanted(r, p_actor, p_kind, p_post, p_conversation);
+  get diagnostics v_n = row_count;
+  return v_n;
+exception when others then
+  raise warning 'push: % for % recipients not queued: %', p_kind, cardinality(p_recipients), sqlerrm;
+  return 0;
+end;
+$$;
+
+comment on function public.push_enqueue_many(uuid[], text, uuid, uuid, text, uuid, uuid) is
+  'push_enqueue for many recipients in one insert (and so one call to the Edge Function); p_message is the message a '
+  'group_message is about. Internal; never raises.';
+
+revoke all on function public.push_enqueue_many(uuid[], text, uuid, uuid, text, uuid, uuid) from public, anon, authenticated;
+
+-- As in 20270506120000_chat_groups_push.sql; the event carries its message.
+create or replace function public.messages_push()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  v public.conversations;
+  v_media text := case when new.kind = 'media' then new.media_kind
+                       when new.kind = 'book' then 'book_' || (new.book ->> 'status') end;
+begin
+  if new.sender_id is null or new.kind = 'system' then
+    return null;
+  end if;
+  begin
+    select * into v from public.conversations where id = new.conversation_id;
+    if v.kind = 'group' then
+      perform public.push_enqueue_many(
+        array(select m.member_id from public.chat_group_members m
+               where m.conversation_id = new.conversation_id and m.left_at is null and m.member_id <> new.sender_id),
+        'group_message', new.sender_id, new.conversation_id, v_media, null, new.id);
+      return null;
+    end if;
+    perform public.push_enqueue(
+      case when v.member_a = new.sender_id then v.member_b
+           when v.member_b = new.sender_id then v.member_a end,
+      'message', new.sender_id, new.conversation_id, v_media);
+  exception when others then
+    raise warning 'push: message % not queued: %', new.id, sqlerrm;
+  end;
+  return null;
+end;
+$$;
+
+-- ------------------------------------------------------------------- live
+
+-- message.hidden {conversation_id, message_id, sender_id, hidden} to the members who may read that message (the people of
+-- group_recipients: active, in the group by then, no block with its sender), the author included. Carries no words: a hide
+-- is blanked in the app, a show is read again with conversation_message. Internal.
+create or replace function public.message_hidden_changed(p_message public.messages)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  v_member uuid;
+begin
+  for v_member in
+    select r from public.group_recipients(p_message.conversation_id, array[p_message.sender_id], p_message.created_at) r
+  loop
+    perform realtime.send(
+      jsonb_build_object('conversation_id', p_message.conversation_id, 'message_id', p_message.id,
+                         'sender_id', p_message.sender_id, 'hidden', p_message.hidden_at is not null),
+      'message.hidden', public.member_topic(v_member), true);
+  end loop;
+end;
+$$;
+
+revoke all on function public.message_hidden_changed(public.messages) from public, anon, authenticated;
+
 -- ------------------------------------------------------------------- the Orga
 
 -- As in 20270326120000_feed_comments_push.sql, plus from_message.
@@ -442,14 +693,18 @@ begin
   if v_row.hidden_at is not null then
     return;
   end if;
-  update public.messages set hidden_at = now(), hidden_by = v_uid where id = p_id;
+  update public.messages set hidden_at = now(), hidden_by = v_uid where id = p_id returning * into v_row;
+  -- A push still waiting for its delivery is withdrawn (the Edge Function sends nothing for an event with an error).
+  update public.push_events set error = 'message_hidden' where message_id = p_id and sent_at is null and error is null;
+  perform public.message_hidden_changed(v_row);
   perform public.admin_log_write('message_hidden', p_id, coalesce(public.account_label(v_row.sender_id), '?'),
     jsonb_build_object('group', v_group));
 end;
 $$;
 
 comment on function public.admin_hide_message(uuid) is
-  'The Orga hides a group message (everybody but its author reads „Von der Orga ausgeblendet.“). Idempotent. Logged. '
+  'The Orga hides a group message (everybody but its author reads „Von der Orga ausgeblendet.“, in the thread and in the '
+  'inbox; its unsent push is withdrawn; members with the chat open are told: message.hidden). Idempotent. Logged. '
   'Raises admin_only, admin_message_unavailable (not a group message).';
 
 revoke all on function public.admin_hide_message(uuid) from public, anon;
@@ -477,7 +732,8 @@ begin
   if v_row.hidden_at is null then
     return;
   end if;
-  update public.messages set hidden_at = null, hidden_by = null where id = p_id;
+  update public.messages set hidden_at = null, hidden_by = null where id = p_id returning * into v_row;
+  perform public.message_hidden_changed(v_row);
   perform public.admin_log_write('message_unhidden', p_id, coalesce(public.account_label(v_row.sender_id), '?'),
     jsonb_build_object('group', v_group));
 end;

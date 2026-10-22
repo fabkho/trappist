@@ -218,6 +218,14 @@ describe('reading a broadcast', () => {
     expect(
       toRealtimeEvent('message.read', { conversation_id: 'c', reader_id: 'r', up_to: 't', read_at: 'u', id: 'x' }),
     ).toEqual({ type: 'message.read', conversationId: 'c', readerId: 'r', upTo: 't', readAt: 'u' })
+    expect(toRealtimeEvent('message.hidden', { conversation_id: 'c', message_id: 'm', sender_id: 's', hidden: true })).toEqual({
+      type: 'message.hidden',
+      conversationId: 'c',
+      messageId: 'm',
+      senderId: 's',
+      hidden: true,
+    })
+    expect(toRealtimeEvent('message.hidden', { conversation_id: 'c', message_id: 'm' })).toBeNull()
     expect(toRealtimeEvent('inbox.changed', { member_id: 'm', state: 'incoming', id: 'x' })).toEqual({
       type: 'inbox.changed',
       memberId: 'm',

@@ -12,7 +12,7 @@
 -- (logged), the others read a blank line with hidden_at, its author reads hers.
 
 begin;
-select plan(77);
+select plan(87);
 
 create schema if not exists tests;
 
@@ -306,6 +306,56 @@ select is((select array_agg(action order by id) from public.admin_log_entries(20
 select tests.act_as(:'ines_id');
 select is((select body from public.conversation_messages(:'grp') m where m.id = :'hm'), 'Das ist unter aller Würde.',
   'the others read it again');
+
+-- the inbox, the push and the live event of a hide
+reset role;
+select tests.member('Kai') as kai_id \gset
+insert into public.connections (requester_id, addressee_id, status, responded_at) values (:'gita_id', :'kai_id', 'accepted', now());
+insert into public.push_subscriptions (profile_id, endpoint, p256dh, auth)
+  values (:'gita_id', 'https://push.example.test/gita', repeat('B', 87), repeat('a', 22)),
+         (:'ines_id', 'https://push.example.test/ines', repeat('B', 87), repeat('a', 22));
+select tests.act_as(:'hugo_id');
+select (public.send_message(:'grp', 'Letzte Zeile, gleich weg.', gen_random_uuid())).id as hp \gset
+reset role;
+select is((select count(*)::int from public.push_events where message_id = :'hp' and sent_at is null and error is null), 2,
+  'the message queued a push for each of the two members with a device');
+select tests.act_as(:'olga_id');
+select public.admin_hide_message(:'hp');
+reset role;
+select is((select count(*)::int from public.push_events where message_id = :'hp' and error = 'message_hidden'), 2,
+  'hidden before it was sent: both pushes are withdrawn');
+select ok(not exists (select 1 from public.push_events e where e.message_id = :'hp' and public.push_delivery(e.id) is not null),
+  'and the function is handed nothing to send');
+select is((select count(*)::int from public.push_events where message_id = :'hm2'), 0, 'no other message is touched');
+
+select tests.act_as(:'ines_id');
+select is((select row(e ->> 'last_hidden', e ->> 'last_body', e ->> 'last_kind')::text
+             from jsonb_array_elements(public.inbox() -> 'conversations') e where e ->> 'conversation_id' = :'grp'),
+  row('true', '', 'text')::text, 'the others read no words as the group''s last line, and last_hidden');
+select tests.act_as(:'hugo_id');
+select is((select row(e ->> 'last_hidden', e ->> 'last_body')::text
+             from jsonb_array_elements(public.inbox() -> 'conversations') e where e ->> 'conversation_id' = :'grp'),
+  row('true', 'Letzte Zeile, gleich weg.')::text, 'its author still reads hers in the inbox');
+reset role;
+select is((select count(*)::int from realtime.messages
+            where event = 'message.hidden' and payload ->> 'message_id' = :'hp' and (payload ->> 'hidden')::boolean
+              and topic in (public.member_topic(:'gita_id'), public.member_topic(:'ines_id'), public.member_topic(:'hugo_id'))), 3,
+  'the members who may read it, its author included, are told');
+select ok(not exists (select 1 from realtime.messages where event = 'message.hidden' and payload::text like '%Letzte Zeile%'),
+  'and the event carries no words');
+-- Kai joins after the message was written (the group reads since_join): she cannot read it, so she is not told.
+select tests.act_as(:'gita_id');
+select public.add_group_members(:'grp', array[:'kai_id']::uuid[]);
+select tests.act_as(:'olga_id');
+select public.admin_unhide_message(:'hp');
+reset role;
+select is((select count(*)::int from realtime.messages
+            where event = 'message.hidden' and payload ->> 'message_id' = :'hp'
+              and topic in (public.member_topic(:'jan_id'), public.member_topic(:'kai_id'), public.member_topic(:'olga_id'))), 0,
+  'nobody else: not an outsider, not a member who joined after it, not the Orga');
+select is((select count(*)::int from realtime.messages
+            where event = 'message.hidden' and payload ->> 'message_id' = :'hp' and not (payload ->> 'hidden')::boolean), 3,
+  'showing it again tells them too');
 
 -- 5 per 24 h, shared with the other reports
 select tests.act_as(:'gita_id');

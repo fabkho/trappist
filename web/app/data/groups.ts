@@ -94,6 +94,8 @@ export type GroupLastMessage = {
   actorName: string | null
   subjectId: string | null
   subjectName: string | null
+  /** The Orga hid that message (D7): for everybody but its author the database sent it blank, the preview says why. */
+  hidden: boolean
 }
 
 /** The group's row in `inbox()`, mapped (the preview is worded by the store, which has the words). */
@@ -197,6 +199,7 @@ export type GroupInboxRow = {
   last_actor_name: string | null
   last_subject_id: string | null
   last_subject_name: string | null
+  last_hidden?: boolean
   unread: number
   muted: boolean
 }
@@ -229,6 +232,7 @@ export function toGroupRow(
             actorName: row.last_actor_name,
             subjectId: row.last_subject_id,
             subjectName: row.last_subject_name,
+            hidden: row.last_hidden ?? false,
           }
         : null,
     unread: row.unread,

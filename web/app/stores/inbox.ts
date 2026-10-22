@@ -413,6 +413,11 @@ export const useInboxStore = defineStore('inbox', () => {
       void load()
       return
     }
+    if (event.type === 'message.hidden') {
+      // The Orga hid or showed a message: if it is the one a group's row shows as its last line, the row is read again.
+      if (conversations.value.some((c) => c.conversationId === event.conversationId && c.kind === 'group')) void load()
+      return
+    }
     if (event.type === 'group.changed') {
       // Members, name, picture or roles changed, or she was taken out: the list (and its order) is read again.
       void load()
@@ -482,6 +487,7 @@ export const useInboxStore = defineStore('inbox', () => {
       actorName: name(message.actorId),
       subjectId: message.subjectId,
       subjectName: name(message.subjectId),
+      hidden: message.hidden,
     }
     const unread = mine || system ? row.unread : Math.min(row.unread + 1, GROUP_UNREAD_CAP)
     const next: InboxGroup = {
