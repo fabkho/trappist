@@ -610,6 +610,12 @@ returns meanwhile, so the optimistic state is never undone by a stale list.
   "… Nina Sommer, Gastgeberin …". She is never suggested (the database leaves her out). A conversation the host opened
   without a connection (`kind = host`, "Gratulieren") is listed and opens like any other (M5); a request from her
   carries the label next to her name
+Groups and a call's invitation (docs/plans/groups.md, G3, G6, mock g1 and g17): a group is a row of the same list, sorted with the 1:1 rows by its
+last line (`InboxGroupRow`, see Gruppe). A call's group she is invited to is a row in the first section, beside the waiting requests
+(`inbox.invitation`, `InboxInvitation`): the book's cover (`inbox.invitationCover`, opens the call), „Mira hat einen Gruppenchat für „Effi Briest“
+eröffnet.“ (`inbox.invitationText`), „Beitreten“ (`inbox.invitationJoin`: she is in at once, the chat opens) and „Nicht jetzt“ (`inbox.invitationLater`:
+`chat_dismissed_at` on her own join row; the row and the dot go, the call's button stays). The row lights the tab's dot like a request until she answers;
+a muted group lights neither the dot nor a push. „Neue Gruppe“ (`inbox.newGroup`) sits in the heading „Gespräche“ (see Neue Gruppe).
 IDs (they keep the Inbox's name): `shell.header`, `shell.date`, `shell.title`, `locked.inbox`, `locked.missing`,
 `locked.finish`, `inbox.skeleton`, `inbox.error`, `inbox.retry`, `inbox.emptyTitle`, `inbox.empty`,
 `inbox.toMap`, `inbox.content`, `inbox.actionError`, `inbox.unread`, `inbox.unreadCount`, `inbox.unreadLabel`,
@@ -1031,7 +1037,7 @@ Flow: `web/e2e/chat.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Lesestand teilen  (web: `components/chat/ChatBookSheet.vue`, `ChatBookCard.vue`, `components/book/*`, `stores/chat.ts` → `sendBook`, `data/bookMoment.ts`, `data/chat.ts` → `sendBook`, `keepCover`, `copy/chat.ts` → `bookSheet`; server: `message_book_valid`, `send_book`, `supabase/migrations/20270504120000_message_book.sql`)
-Purpose: in any chat she may write into (1:1 now, groups with G3+, D10) she shares one book at a moment as a card: „Lese gerade“, „Gerade beendet“ or a
+Purpose: in any chat she may write into (1:1 and groups, D10) she shares one book at a moment as a card: „Lese gerade“, „Gerade beendet“ or a
 passage („Stelle“). „Lese ich als Nächstes“ and „Wer liest mit?“ stay in the Feed. Docs/plans/groups.md, „The book card“; mock g7 in `docs/design-sketches/groups.html`.
 States (the sheet): a fresh draft each time it opens (reading, no book yet) · book picked · sending (the action disabled while the cover is kept) · refused.
 Actions → result:
@@ -1049,7 +1055,7 @@ Actions → result:
 Card (the bubble's `body` slot, `wide`): a raised paper card like the phone card (hers and mine alike): the Feed's reading card, finished card or passage panel
 (`BookReadingCard` with the `md` cover, `BookQuotePanel`; `flush`), her words under it (`chat.bookWords`), the quote of an answer on top.
 Chat list and quote: „Lesestand: Middlemarch, S. 120“ · „Beendet: Middlemarch ★★★★☆“ · „Stelle: Middlemarch“ (`bookPreview`; a row without its card: „Lesestand“; in
-a group the first name goes in front: „Mira: Lesestand: …“, G2's list). Push (1:1; a group's is G5): „Mira hat ihren Lesestand geteilt.“ / „… ein Buch beendet.“ / „… eine Stelle geteilt.“
+a group the first name goes in front: „Mira: Lesestand: …“, G2's list). Push (1:1; a group's is G5, the group's name as the title, `group_message` with the same words): „Mira hat ihren Lesestand geteilt.“ / „… ein Buch beendet.“ / „… eine Stelle geteilt.“
 (`push_events.media` = `book_reading` | `book_finished` | `book_quote`; never the book or her words). Export: her book messages with the payload (`book`).
 Edge cases (exact copy): „Dieser Lesestand konnte nicht gesendet werden. Bitte prüf die Angaben.“ (`message_book_invalid`) · „Eine Nachricht darf höchstens 2000 Zeichen lang sein.“ ·
 „Dieses Gespräch ist gerade nicht verfügbar.“ · the Feed's problems under the fields (`copy.feedBook.composer.problems`) · a card of a member who deleted her account stays, signed „Gelöschtes Mitglied“.
@@ -1066,7 +1072,7 @@ following packages (G5, G6).
 States: the row (a group beside the 1:1 rows) · the chat (loading · ready · unavailable „Diese Gruppe gibt es nicht mehr.“ · error ·
 left: the composer's place says „Du bist nicht mehr in dieser Gruppe.“) · the info sheet (loading · content · error)
 Friends' row (`InboxGroupRow`, the shape of a 1:1 row; sorted with the 1:1 rows by the last line, `byLatestMessage`):
-- The 40 px face slot: the group's own picture (G9: none yet), a call's group's book cover (`UiCover xs`), else two members' faces on
+- The 40 px face slot: the group's own picture (G9, when an admin set one), a call's group's book cover (`UiCover xs`), else two members' faces on
   the diagonal (`UiAvatarStack layout="pair"`, the two longest in the group other than her). Decoration: the slot is a button
   (`inbox.conversationAvatar`) named „Gruppeninfo zu Krimi-Runde öffnen“ that opens the info sheet; the title is the link to the chat.
 - The line under the title: „Mira: …“ before somebody else's line („Gelöschtes Mitglied: …“ for a member who has gone), „Du: …“
@@ -1101,7 +1107,7 @@ database knows no such 1:1, or knows the kind from Friends' row or its cache):
 - The send queue is the 1:1's (`layers/chat` `queue.ts`): optimistic, in order, retried, once per `client_id`.
 - A member taken out while the chat is open (`group.changed`, then `group_info` refuses): what is on screen stays to read, the
   composer turns into the notice, nothing more goes out.
-Info sheet (`UiSheet` „Gruppe“, `group.info`; admins manage it, see „Neue Gruppe and management“ below): the face, the title and the mono line; for a call's group the book
+Info sheet (`UiSheet` „Gruppe“, `group.info`; the full sheet is „Gruppeninfo“ below, admins manage it, see „Neue Gruppe and management“): the face, the title and the mono line; for a call's group the book
 (`group.book`); one row per member she may see („Admin“, „Du“; a tap opens her member sheet, `group.member`); the footnote for
 members „Nur Admins ändern Name und Bild, fügen Mitglieder hinzu und kümmern sich um die Buddy-Reads.“; „Gruppe verlassen“
 (`group.leave`, `tone="danger"`) → `UiConfirm` „Gruppe verlassen?“ / „Du siehst die Gruppe danach nicht mehr. Die anderen sehen, dass
@@ -1119,6 +1125,23 @@ Flow: none of its own (the journey „create a group, send in it, it arrives liv
 `chat-store-groups.test.ts`, `inbox-store-groups.test.ts` (the stores, live), pgTAP `supabase/tests/chat_groups_authors_test.sql` (former members, the stand-in when members are deleted together), `tests/components/group-row.test.ts`, `group-chat.test.ts`
 (components), the layer: `chat-layer.test.ts` (the guard), `chat-layer-thread.test.ts`, `chat-layer-queue*.test.ts`; screenshots (made locally, not committed):
 `web/scripts/groups-shots.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Gruppeninfo  (web: `components/chat/ChatGroupInfo.vue`, `components/chat/ChatGroupMute.vue`, `components/photo/PhotoCrop.vue` (over the base's `UiImageCrop`), `stores/chat.ts` (`setGroupPhoto`, `removeGroupPhoto`, `setGroupMute`, `renameGroup`, `setGroupAdmin`, `removeGroupMember`), `data/groupPhoto.ts`, `utils/groupMute.ts`, `copy/groups.ts`; docs/plans/groups.md, G4, G5, G9, mock g4–g5)
+Purpose: who is in the group and what she may change. Read-only for a member except her own leave, the mute and the buddy reads she may see; admins change the picture, the name and the members (D5: several admins are normal, the last one stays).
+Rows, top to bottom:
+- The head: the group's face (the picture, else the call's cover, else two faces: `group.face`, `group.facePhoto` / `group.faceCover` / `group.facePair`), the title (`group.title`), the mono line „Gruppe · 4 Mitglieder“ or „Buddy-Read · 6 Mitglieder“ (`group.meta`). For a call's group the book row (`group.book`, „Buch“).
+- Buddy-Reads (`group.buddy`, when there are any or she is admin): the active ones with her chapter and the news (`group.buddyRow`), „Abgeschlossen“ (`group.buddyFinished`), „Frühere Buddy-Reads“ (`group.buddyArchived`); for admins „Neuer Buddy-Read“ (`group.buddyNew`), and at three active reads „Höchstens drei Buddy-Reads gleichzeitig in einer Gruppe.“ (`group.buddyFull`). See Buddy-Reads.
+- The picture (G9; admins only, `group.photo`, „Gruppenbild“ → „Bild wählen“ / „Bild ändern“): the file, then `PhotoCrop` (the base's `UiImageCrop`, title „Gruppenbild wählen“, hint „Verschieben und zoomen, bis es passt.“), then the upload; the picture is cut to 1024 px and its 256 px face beside it (the bucket holds both). „Bild entfernen“ (`group.photoRemove`, danger) for a set one; the line „Das Gruppenbild ist geändert.“ for the others; a refusal is `group.actionError`. The others get a system line („… hat das Gruppenbild geändert.“).
+- Name (`group.rename`, admins): the value is the name, chevron → the sheet „Name ändern“ with „Sichern“ (`group.renameSheet`, `group.renameField`, `group.renameError`).
+- Benachrichtigungen (`group.mute`, every member, D12): the row „Benachrichtigungen“ with its value: „Ton an“, „Immer stumm“, „Stumm bis 18:30“ (today) or „Stumm bis 03.11.“ (later). The sheet „Gruppe stumm schalten“ (`group.muteSheet`) has four native radio choices (`group.mute.<choice>`, legend „Stumm schalten für“): „8 Stunden“, „1 Woche“, „Immer“, „Ton an“; a choice saves at once and closes the sheet; a refusal is `group.muteError`. Note (`group.muteNote`): „Eine stumme Gruppe schickt keine Benachrichtigung und leuchtet nicht im Punkt bei Freunde. Ungelesenes siehst du weiter in der Liste.“ · „Fertig“ closes. A muted group still counts its unread in its row (`inbox.muted`: „stumm“ for a screen reader).
+- Members (`group.membersHeading`, count in the eyebrow): one row per member she may see (`group.member`, `data-member-id`), with „Admin“ and „Du“; the face opens her member sheet (`group.memberOpen`) for others. Former members who wrote in her window stay named on their old lines, not in this list (`former_members`). For admins a ⋯ on each other member (`group.memberMenu`, „Optionen für Lena“) → the sheet `group.menu`: „Zum Admin machen“ (`group.makeAdmin`, on a member), „Als Admin entfernen“ (`group.removeAdmin`, on an admin; **never while she is the only admin**, and never on herself alone: then there is no ⋯ at all), „Aus der Gruppe entfernen“ (`group.remove`, never on herself) → `UiConfirm` „Lena aus der Gruppe entfernen?“ / „Sie sieht die Gruppe danach nicht mehr. Alle sehen, dass du sie entfernt hast.“ / „Entfernen“ (`group.removeConfirm`).
+- „Mitglieder hinzufügen“ (`group.add`, admins; her connections not in the group, up to the room left; at 30 the row is gone and „Diese Gruppe ist voll.“ stands under the list, `group.full`). Picker and rules: see Neue Gruppe.
+- The footnote for members (`group.footnote`): „Nur Admins ändern Name und Bild, fügen Mitglieder hinzu und kümmern sich um die Buddy-Reads.“
+- „Gruppe verlassen“ (`group.leave`, `tone="danger"`) → `UiConfirm` „Gruppe verlassen?“ (`group.leaveConfirm`); the group leaves her list and she is taken to Friends.
+- States: loading (`group.infoLoading`, placeholders) · content · error (`group.infoError`, the database's sentence). Every change reads the group again, so the sheet shows what the database has.
+IDs: `group.info`, `group.infoBody`, `group.infoLoading`, `group.infoError`, `group.photo`, `group.photoRemove`, `group.rename`, `group.renameSheet`, `group.renameField`, `group.renameError`, `group.mute`, `group.muteSheet`, `group.mute.<choice>`, `group.muteNote`, `group.muteError`, `group.membersHeading`, `group.member`, `group.memberOpen`, `group.memberMenu`, `group.menu`, `group.makeAdmin`, `group.removeAdmin`, `group.remove`, `group.removeConfirm`, `group.add`, `group.full`, `group.footnote`, `group.leave`, `group.leaveConfirm`, `group.actionError`
+Flow: none of its own (G4's e2e journey covers the group chat and its info). Rules: `web/tests/group-mute.test.ts` (the mute values and the sheet), `group-photo.test.ts` (the upload path, the face), `group-manage.test.ts` and `group-manage-store.test.ts` (the admin entries, the last admin, the calls against the stack), `tests/components/group-chat.test.ts`; pgTAP `chat_group_photos_test.sql` (member reads, admin writes, the trash), `chat_groups_push_test.sql` (the mute); screenshots (made locally, not committed): `web/scripts/groups-shots.spec.ts`, `groups-g4-shots.spec.ts`.
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Neue Gruppe and management  (web: `components/group/GroupNewSheet.vue`, `GroupMemberPicker.vue`, `components/chat/ChatGroupInfo.vue`, `stores/groupNew.ts`, `stores/chat.ts` (`renameGroup`, `addGroupMembers`, `removeGroupMember`, `setGroupAdmin`), `data/groupManage.ts`, `data/groups.ts` (`create`, `rename`, `addMembers`, `removeMember`), `copy/groups.ts`; docs/plans/groups.md, G4, mock g3–g5)
@@ -1156,8 +1179,37 @@ last admin), `group-manage-store.test.ts` (the create flow and the management ca
 wrapper over the real `UiCheckList`), pgTAP `chat_groups_*`; screenshots (made locally, not committed): `web/scripts/groups-g4-shots.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
+### Gruppenchat aus einem Aufruf  (web: `components/feed/FeedBookCall.vue`, `FeedBookChat.vue`, `FeedBookChatMenu.vue`, `FeedBookJoinerList.vue`, `FeedBookHost.vue`, `stores/feed.ts`, `copy/feedBook.ts`, `data/feedBook.ts`, `layers/chat/app/utils/inviteState.ts`; server: `create_buddy_group`, `join_buddy_group`, `dismiss_buddy_group_invite`, `set_book_chat`, `feed_book` / `feed_post`; docs/plans/groups.md, „From a call to a group“, G6, mock g8, g15–g17)
+Purpose: the author of a „Wer liest mit?“ call makes its group once somebody is dabei, and the joiners are **invited, not added** (D24): nobody lands in a chat she did not choose. The line under the card (in the call's card and in its sheet) says what she can do next. No button before „Ich bin dabei“.
+States, the chat line (`feed.bookChat`) of the card and the sheet:
+- Author, nobody dabei yet: „Noch kein Gruppenchat“ and „Erstellen kannst du ihn, sobald jemand dabei ist.“ (`feed.bookChatNone`, `feed.bookChatNote`); no button.
+- Author, somebody dabei, no group: „Gruppenchat erstellen“ (`feed.bookChatCreate`) and under it who is invited: „Lena, Sofia und 4 weitere bekommen eine Einladung.“ (`feed.bookChatInvites`). The question first (`feed.createChatAsk`): „Gruppenchat erstellen?“ · „… Wer später „Ich bin dabei“ sagt, wird auch eingeladen.“ · „Erstellen“. She is in as admin, alone; the joiners get their invitation.
+- Author, group open: „Gruppenchat öffnen“ (`feed.bookChatOpen`); in „Wer liest mit?“ a small „im Chat“ after each joiner who is in (`feed.joiner`, `feed.joinersList`; nothing marks the others).
+- Author's ⋯ (`feed.chatMenu`, the author only): „Keine neuen Mitglieder im Gruppenchat“ (`feed.chatClose`) with „Wer schon drin ist, schreibt weiter.“; closed: „Gruppenchat für Mitlesende öffnen“ (`feed.chatOpen`). Closed, for anybody: „Der Gruppenchat nimmt gerade niemanden neu auf.“ (`feed.bookChatClosed`). The group stays as it is; a system line tells the members.
+- A member who joined the read and is invited: „Gruppenchat beitreten“ (`feed.bookChatJoin`): one tap joins and opens nothing else (no prompt).
+- A member in the group: „Zum Gruppenchat“ (`feed.bookChatEnter`).
+- A member not dabei, or dabei with no group yet: „Wer mitliest, wird in den Gruppenchat eingeladen.“ (`feed.bookChatNote`), or „Noch kein Gruppenchat. Eröffnet Mira einen, wirst du eingeladen.“ (the sheet).
+- Leaving the read (`feed.leaveReadAsk`): „Doch nicht dabei?“ · „Du verlässt damit auch den Gruppenchat.“ · „Nicht mehr dabei“. Taking „Ich bin dabei“ back leaves the group; leaving the chat makes her invited again (the button brings her back).
+- A late „Ich bin dabei“ while a group is open: the prompt rises at once (see Einladung below). The author's group is always open to her, also when closed.
+- Errors (`groupErrors.ts`): „Erstellen kannst du den Gruppenchat, sobald jemand dabei ist.“ · „Zu diesem Aufruf kommt gerade niemand neu in den Gruppenchat.“ · „Du bist nicht mehr in diesem Gruppenchat.“ · „Diese Gruppe ist voll.“
+IDs: `feed.bookChat`, `feed.bookChatNone`, `feed.bookChatNote`, `feed.bookChatCreate`, `feed.bookChatInvites`, `feed.createChatAsk`, `feed.bookChatOpen`, `feed.bookChatJoin`, `feed.bookChatEnter`, `feed.bookChatClosed`, `feed.chatMenu`, `feed.chatClose`, `feed.chatOpen`, `feed.joinersList`, `feed.joiner`, `feed.leaveReadAsk`
+Flow: none (a chat-only journey is G4's). Rules: `web/tests/feed-book.test.ts` (create, invited, join, dismiss, close and open, a join at the same moment as the creation: one group, invited once), `chat-layer-invite-state.test.ts` (every state, plain Node), `tests/components/feed-book-call.test.ts` (every state above, the prompt, the leave question, „im Chat“, the ⋯); pgTAP `chat_groups_buddy_test.sql` (only the author creates, `call_needs_joiner`, one group and one push per invited joiner, the derived invitation per case, the closed call, the unique key, the author's return); screenshots (made locally): `web/scripts/groups-g6-shots.spec.ts`.
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Einladung zum Gruppenchat  (web: `components/feed/FeedBookCall.vue` (the prompt, `feed.chatPrompt`), `components/inbox/InboxInvitation.vue`, `pages/feed/[id].vue` (`?gruppenchat`), `stores/feed.ts`, `copy/feedBook.ts` → `prompt`, `copy/inbox.ts` → `invitation`, `data/feedBook.ts`; server: `join_buddy_group`, `dismiss_buddy_group_invite`, push `group_invite`; docs/plans/groups.md, „The invitation“, mock g17–g18)
+Purpose: a joiner learns that the author opened a group for the read, and decides for herself: „Beitreten“ or „Nicht jetzt“. There is no push to the author for a join or an answer.
+- **Push** (`group_invite`, switch „Nachrichten in Gruppen“): title the book's title, body „Mira hat einen Gruppenchat für euer nächstes Buch eröffnet. Magst du beitreten?“; the tap opens `/feed/<post>?gruppenchat`, the call with the prompt. One push per invited joiner, none for a later one.
+- **The prompt** (`feed.chatPrompt`, a `UiSheet` dialog; its heading takes the focus; Escape, Back and a swipe mean „Nicht jetzt“): the cover; „Gruppenchat“; „Mira hat einen Gruppenchat für „Effi Briest“ eröffnet. Beitreten?“ (`feed.chatPromptText`); the members „Lena und 2 weitere sind schon drin“ (`feed.chatPromptMembers`; `Lena und Sofia sind schon drin` with two or fewer); „Du liest alles, was bisher geschrieben wurde. Verlassen kannst du die Gruppe jederzeit.“; „Beitreten“ (primary, `feed.chatPromptJoin`: `join_buddy_group`, then the chat opens) and „Nicht jetzt“ (`feed.chatPromptLater`: `dismiss_buddy_group_invite`, the row in Friends and its dot go, the call's button stays). „Einen Moment …“ while it answers.
+- The prompt rises right after a late „Ich bin dabei“ (the same sheet, no push), from the push's `?gruppenchat`, and not at all when she is already in: then the chat opens. „Nicht jetzt“ after a late „Ich bin dabei“ leaves the card's button and adds no row in Friends.
+- **The row in Friends** (`inbox.invitation`, `InboxInvitation`): see Friends. It lights the dot like a request until she answers.
+- Refused: a closed call („Zu diesem Aufruf kommt gerade niemand neu in den Gruppenchat.“), a removed member („Du bist nicht mehr in diesem Gruppenchat.“), a full group („Diese Gruppe ist voll.“, 30 members). An invitation lapses when the author closes the group or the post goes; the group itself stays.
+- In the chat the others see „Lena ist dazugekommen.“ when she joins; the group's first line is „Mira hat einen Gruppenchat für euer nächstes Buch eröffnet: Effi Briest.“ (`call_group_created`).
+IDs: `feed.chatPrompt`, `feed.chatPromptText`, `feed.chatPromptMembers`, `feed.chatPromptJoin`, `feed.chatPromptLater`, `inbox.invitation`, `inbox.invitationCover`, `inbox.invitationText`, `inbox.invitationJoin`, `inbox.invitationLater`
+Flow: none. Rules: `web/tests/components/feed-book-call.test.ts` (the prompt right after a late „Ich bin dabei“, „Nicht jetzt“ leaves the button, the prompt not opened when in), `web/tests/push-payload.test.ts` (the `group_invite` tap), `web/tests/inbox-store-groups.test.ts` (the row, its dismissal); pgTAP `chat_groups_push_test.sql` and `chat_groups_buddy_test.sql`.
+- [x] Web  - [ ] iOS  - [ ] Android
+
 ### Buddy-Reads  (web: `app/pages/lesen.vue` at `/friends/:id/lesen/:read`, `app/pages/lesen-kapitel.vue` at `/friends/:id/lesen/:read/:position` (the chat page in chapter mode: `components/chat/ChatPage.vue`), `components/buddy/*`, `stores/buddyRead.ts`, `stores/chat.ts`, `data/buddyReads.ts`, `data/chat.ts`, `data/realtime.ts`, `copy/buddyRead.ts`; the logic in the chat layer `layers/chat/` (`chapters.ts`, `veil.ts`, `useBuddyRead.ts`); docs/plans/groups.md, G11 and G12, mock g10–g14)
-Purpose: one book and its chapters inside a group, nothing that tracks reading. Her marker „Bis Kapitel n gelesen“ is the one thing she records; it opens
+Purpose: one book and its chapters inside a group, nothing that tracks reading. Her marker „Bis Kapitel n“ (sheet „Wie weit bist du?“) is the one thing she records; it opens
 the threads up to n, every other chapter is veiled by the app (not the database: a courtesy among readers) until she opens it anyway.
 States: the pill (none · one read · several) · the buddy read (loading · ready · error · no chapters) · a chapter's thread (loading · veiled · ready · unavailable)
 · the sheets (marker, divide, new, edit, the admins' menu).
@@ -1199,6 +1251,29 @@ Flow: `web/e2e/chat.spec.ts`, „a group made by hand“, one more step: Ida, ad
 confirm and sees the comment arrive. Rules: `web/tests/chat-layer-chapters.test.ts`, `chat-layer-veil.test.ts` (plain Node), `buddy-reads.test.ts` (the data layer and the live events against the stack),
 `chat-store-buddy.test.ts` (routing by chapter, counts, marker, a veiled photo never signed), `tests/components/buddy-read.test.ts` (the veiled row, the spoiler veil, the pill, the radios, the divide sheet, no admin entries for a
 member), pgTAP `buddy_reads_test.sql`; screenshots (made locally, not committed): `web/scripts/groups-g12-shots.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Kapitel  (web: `app/pages/lesen-kapitel.vue` (the chat page in chapter mode, `components/chat/ChatPage.vue`), `components/buddy/BuddyChapterHead.vue`, `BuddyChaptersSheet.vue`, `stores/buddyRead.ts`, `stores/chat.ts` (`threadKey(conversation, chapter)`), `copy/buddyRead.ts` → `chapter`, `setup`; the rules in the chat layer `layers/chat/` (`chapters.ts`, `veil.ts`); docs/plans/groups.md, G11 and G12, mock g12, g14)
+Purpose: one chapter is one comment thread inside the buddy read; the book's chapters are numbered (1 to 100) and „Das ganze Buch“ comes last. Nothing is read for her but the thread she opens.
+- The head: „Kapitel 7“ (the mono line; `buddy.threadLabel`), its title, the book and „12 Kommentare“ (`chat.bookChapter`); no cover (it sat under the top bar). A chapter without a title is „Kapitel 7“ alone; „Das ganze Buch“ is „Ende“ in the chapter list.
+- The thread is the chat page in chapter mode: names over runs and faces as in the group; the composer with Foto and GIF and two chips, „Stelle“ (`buddy.quoteChip`: the book card, quote only) and „Spoiler“ (`buddy.spoilerChip`, a toggle with `aria-pressed`, for the next comment or photo); **no microphone** (the database refuses a voice message with „Sprachnachrichten gehören in den Gruppenchat.“).
+- A spoiler comment of somebody else is `UiBubble` `veiled` („Spoiler · Zum Lesen antippen“, `chat.veil`, a button); its words and photo are not in the accessibility tree until tapped. Hers is shown to her.
+- **The veil is the app's, not the database's** (a courtesy among readers): a chapter above her marker opens only after the confirm (see Buddy-Reads). **A photo in a veiled chapter is never signed**, a spoiler photo only after the tap (`mayLoadMedia`).
+- A thread opened ahead of her marker ends above the composer with „Kapitel 7 gelesen“ (`buddy.markRead`), which moves her marker on her word only. Her reads move her own cursor per chapter (`mark_read` with `p_chapter`), never the chat's; no unread of a chapter reaches Friends' list or the tab dot.
+- Archived: read-only, the composer's place says so. Reached by its address (a push, a book card) with the chapter veiled, the page asks first inline (`buddy.veiled`, „Lieber nicht“).
+- Admins only: „Kapitel einteilen“ (`buddy.divide`: by count „Nach Kapiteln“ or by pages „Nach Seiten“, the preview with „Das ganze Buch“ last) and „Kapitel bearbeiten“ (titles, one more at the end, one taken away: refused with comments). Members see neither (`buddy.menu` is admins only).
+IDs: `buddy.chapter.row` (`data-veiled`), `buddy.threadLabel`, `buddy.spoilerChip`, `buddy.quoteChip`, `buddy.markRead`, `buddy.veiled`, `buddy.peek` (`.confirm`, `.cancel`), `chat.veil`, `chat.bookChapter`, `buddy.divide`, `buddy.setup` (`.action`), `buddy.setupCount`, `buddy.setupPages`, `buddy.setupPreviewRow`, `buddy.editSheet`
+Flow: `web/e2e/chat.spec.ts`, the buddy-read step of the group journey (Ida, admin, comments on chapter 1; Berit opens it through the confirm and sees the comment arrive). Rules: `web/tests/chat-layer-chapters.test.ts` (the division by count and pages, the end thread, the page ranges), `chat-layer-veil.test.ts` (open / veiled per marker, peeks, a veiled photo never signed, a spoiler photo signed on tap), `chat-store-buddy.test.ts` (routing by chapter), `tests/components/buddy-read.test.ts` (the veiled row, the spoiler veil, no admin entries for a member); pgTAP `buddy_reads_test.sql` (admins only for starting, dividing, renaming, finishing).
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Wie weit bist du?  (web: `components/buddy/BuddyMarkerSheet.vue`, `pages/lesen.vue` (the row „Dein Stand“), `stores/buddyRead.ts` (`setMarker`), `data/buddyReads.ts` (`setMarker`), `copy/buddyRead.ts` → `marker`; server: `set_buddy_mark`; docs/plans/groups.md, G11 and G12, mock g13)
+Purpose: a member tells the others how far she is, and nothing more: a chapter, never a page.
+- The row „Dein Stand“ on the buddy read's screen (`buddy.stand`) opens the sheet „Wie weit bist du?“ (`buddy.markerSheet`).
+- Native radios in one `fieldset` (`buddy.markerGroup`, legend „Dein Stand“): „Noch nicht angefangen“ first, then „Bis Kapitel n“ for each chapter (`buddy.markerOption.<n>`; „Bis Kapitel 7: Titel“ when the chapter has a title). The whole book is no choice; the end is „Ende“ in the list.
+- Footnote (`buddy.markerNote`): „Die anderen sehen nur das Kapitel, nie die Seite.“ · „Sichern“ saves at once and closes. A refusal (a chapter that no longer exists) goes back as it was, with the database's sentence (`buddy.markerError`).
+- The marker opens the threads up to it for her, and only for her (the veil, see Kapitel). Her marker is hers to move; it moves back too.
+IDs: `buddy.stand`, `buddy.markerSheet`, `buddy.markerGroup`, `buddy.markerOption.<n>` (also `.0`), `buddy.markerNote`, `buddy.markerError`
+Flow: none of its own. Rules: `web/tests/components/buddy-read.test.ts` (the radios, the sheet), `web/tests/buddy-reads.test.ts` (the marker against the stack); pgTAP `buddy_reads_test.sql` (her own row, the range, D6 per pair).
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Feed  (web: `app/pages/feed/index.vue`, `[id].vue`, `components/feed/*`, `components/ReactionBar.vue`, `stores/feed.ts`, `copy/feed.ts`, `data/feed.ts`, `data/photo.ts`; waves F1 to F3, docs/plans/feed.md)
@@ -1557,8 +1632,8 @@ rows). Whatever needs explaining stands in one quiet caption under its group (`c
 States: notifications loading (placeholders in the loading wave in place of the switches) · ready · could not be loaded (banner "Deine
 Benachrichtigungen konnten nicht geladen werden." and "Erneut laden"; the rest of the screen works)
 Benachrichtigungen:
-- four switches, in this order: "Neue Anfragen" (heart), "Neue Nachrichten" (chat), "Angenommene Anfragen" (check),
-  "Nachrichten in Gruppen" (people; G5), and under them the caption "Einzelne Gruppen stellst du in der Gruppe stumm.";
+- five switches, in this order (`CHAT_NOTIFICATION_KINDS`): "Neue Anfragen" (heart), "Neue Nachrichten" (chat), "Angenommene Anfragen" (check),
+  "Nachrichten in Gruppen" (people; G5), "Antworten in Buddy-Reads" (read; G12, `settings.pref.buddyReplies`), and under them the caption "Einzelne Gruppen stellst du in der Gruppe stumm.";
   all on until she turns one off (`createNotificationPrefs`: `get`, `set`). The whole row is the switch
   (`role="switch"`, `aria-checked`), so a tap anywhere on it flips it. Switch (`UiSwitch`): the lamp (`accent`) on,
   `fillStrong` off, the knob slides over `quick` on the `standard` curve (Reduce Motion: at once).
@@ -1845,6 +1920,11 @@ Groups (G5, docs/plans/groups.md "Push and mute"; switch "Nachrichten in Gruppen
 | group_message | every active member but the sender, not muted (8 hours, 1 week, always: `set_group_mute`, the group's info sheet), not across a block, not for a hidden sender; no system lines | "<Gruppenname>" | "<Vorname> hat geschrieben." · "… hat ein Foto geschickt." · "… ein GIF geschickt." · "… eine Sprachnachricht geschickt." · "… hat ihren Lesestand geteilt." · "… hat ein Buch beendet." · "… hat eine Stelle geteilt." |
 | group_added | the member somebody put in by hand (create_group, add_group_members, added back); a mute does not silence it | "Neue Gruppe" | "<Vorname> hat dich zur Gruppe „<Gruppenname>“ hinzugefügt." |
 | group_invite | each joiner a call's group invites (G6 calls `group_invite_enqueue`; a later joiner gets none); the tap opens `/feed/<post id>?gruppenchat` | "<Buchtitel>" | "<Vorname> hat einen Gruppenchat für euer nächstes Buch eröffnet. Magst du beitreten?" |
+Buddy-Reads (G11, G12; switch „Antworten in Buddy-Reads“, **on**; the tap opens the chapter thread; one tag per chapter, so a second answer replaces the first on the device; a comment is never a `group_message`):
+| Kind | To whom | Title | Body | Tap opens | Tag (replaces) |
+|---|---|---|---|---|---|
+| chapter_reply | the writer of the comment that is answered, not when she answers herself; not in a muted group, not across a block, not after she left | "<Buch> · Kapitel <n>" (or "… · Das ganze Buch"; "Buddy-Read" when the book is not named) | "<Vorname> hat dir geantwortet." | `/friends/<conversation>/lesen/<read>/<n>` | `chapter:<read>:<n>` |
+
 Feed (F2; the tap opens the post, `/feed/<post id>`; the database writes the event with `post_id`, and `push_wanted` asks that the recipient may still read the post):
 | Kind | To whom | Default | Title | Body | Tag (replaces) |
 |---|---|---|---|---|---|
@@ -2192,6 +2272,7 @@ IDs: `shell.back`, `shell.title`, `orga.eyebrow` (the frame); `orgaReports.scree
 `orgaReport.write`, `orgaReport.writeError`, `orgaReport.ban`
 Flow: `web/e2e/orga-core.spec.ts` (a report from a chat shows no message of it; a deleted reporter reads "anonym";
 "Erledigt" stores Nina and the time)
+A report about one message of a group (G8, D7; the Feed's and the chat's „Melden“ in a group's message bar, on others' messages only): the row's first words are „Nachricht in einer Gruppe“, the reason is the row's title as usual. The report (`orgaReport.message`): the title „Nachricht in einer Gruppe“ (`orgaReport.message`), the words as they were when she reported it under „Text bei der Meldung“ (`orgaReport.messageExcerpt`: the text, or „Foto“, „GIF“, „Sprachnachricht“, a book card as the Feed words it), the group named as „Gruppe „<Name>““ (`orgaReport.messageGroup`, „· Ausgeblendet“ after it when hidden), and the privacy line „Die Orga sieht nur diese eine Nachricht, den Grund und die Notiz. Die Gruppe selbst bleibt zu.“ Hide or show it again (`orgaReport.hideMessage` „Ausblenden“ / `orgaReport.unhideMessage` „Wieder einblenden“, with the note that the others read „Von der Orga ausgeblendet.“ and the sender still sees it with that hint); the Protokoll has both. A deleted message is marked (`data-deleted`) and reads „Die Nachricht gibt es nicht mehr. Hier steht, was gemeldet wurde.“ Nothing else of the group is reachable from the report.
 - [x] Web  - [ ] iOS  - [ ] Android
 
 > **Groups in Meldungen and the Protokoll (2026-10-23, owner decision):** a reported group message shows the Orga its words, reason, note

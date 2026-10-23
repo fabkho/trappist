@@ -217,6 +217,13 @@ The kit is the base's; its props and states are in Storybook (https://fabkho.git
   and its first words on one or two lines, on a quiet tint (`fill` on the paper card, `onInk` at 10 % on ink). While
   she answers, the same quote stands over the composer as a glass bar with the ✕. A tap on a quote jumps to the
   message and rings it in the accent for a moment (MOTION.md, "Quote").
+- **Names over runs, faces** (group chats, docs/plans/groups.md): a run is one member's bubbles in a row. The first bubble of somebody
+  else's run carries her first name over it (ink-muted, medium, never coloured; `author` per message for VoiceOver: „Mira: …“); her face
+  (`xs`, the base's `UiBubble` `face` slot) sits beside the last bubble of the run. Her own lines carry no name and no face. A member who
+  left keeps her name on her old lines; a blocked, banned or deleted one is not named („Ehemaliges Mitglied“, „Gelöschtes Mitglied“).
+- **Group faces**: where a group stands in a list or a head, its face is, in this order: its own picture (set by an admin, cropped
+  with the base's `UiImageCrop`), a call's book cover (`UiCover xs`), else two members' faces on
+  the diagonal (`UiAvatarStack` `pair`, the two longest other than herself). Never her own face there.
 - **✦ list**: every list of things a member wrote (books, genres) is led by the sparkle in the
   accent; never numbers, never bullets.
 - **✦ on connect**: the one other place the sparkle may appear, sanctioned on its own: when a

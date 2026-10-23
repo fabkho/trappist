@@ -10,7 +10,7 @@
 - Organizer (admin) manages retreat weekends and members.
 - Small, safe, low-maintenance. Privacy-by-default.
 
-Non-goals (v1): public discovery, group chat, payments, event booking, desktop layouts.
+Non-goals (v1): public discovery, payments, event booking, desktop layouts.
 
 ## 2. Platform & Stack
 
@@ -143,6 +143,15 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
   first** (r10, „wie bei WhatsApp“; a chat without a message yet stands below all of them), unread badge inside it
   (no unread section of its own).
 - 1:1 chat: text messages, realtime (Supabase Realtime), read receipts optional.
+- **Group chats** (docs/plans/groups.md): up to 30 members, one list with the 1:1 chats. Made by hand from her connections
+  (Gespräche → „Neue Gruppe“), or from her own „Wer liest mit?“ call (the author creates it, the joiners are invited). Admins
+  rename, change the picture, add and remove members, make and take back admins (the last admin cannot go); a member leaves
+  with a line for everyone. No read receipts, no phone sharing. A block inside a group hides the two from each other only.
+  Mute per group (8 hours, a week, always). A message can be reported; the Orga then sees that one message, nothing else.
+- **Buddy reads** (inside a group): one book with chapters, each chapter its own comment thread. Admins start one (at most three
+  active), divide it into chapters and finish or archive it. A member marks how far she is („Wie weit bist du?“); the threads
+  open up to her mark, the rest is veiled on her device until she opens it. Answers to her comment are pushed (switch
+  „Antworten in Buddy-Reads“).
 - **Photos and GIFs** in the chat: "Foto" picks one from her gallery (scaled on the device to ≤ 1600 px and
   ≤ 2 MB, re-encoded as JPEG, so no EXIF: no place, camera or time); "GIF" opens a picker (search; when empty,
   bookish GIFs by chips — BookTok, where it opens, Lesen, Bücher — or KLIPY's trending; KLIPY, strictest content filter, the
@@ -349,13 +358,21 @@ reports         id, reporter_id (null once she deleted her account), reported_id
                 created_at, resolved_at, resolved_by   -- admins read; written only by report_member() and
                 admin_resolve_report()
 admin_log       id, at, actor_id, actor_label, action, target_id, target_label, detail   -- the Protokoll
-notification_prefs profile_id, requests, messages, accepts (all default true), updated_at
+notification_prefs profile_id, requests, messages, accepts, groups, buddy_replies (all default true), updated_at
                 -- private: only get_/set_notification_prefs() as her; no row = all on
 push_subscriptions id, profile_id, endpoint (unique), p256dh, auth, user_agent, created_at, last_used_at
                 -- one per device; private: only save_/delete_push_subscription() as her, the push function
-push_events     id, recipient, kind ('message'|'request'|'accept'), actor, conversation_id, created_at,
-                sent_at, error   -- written by triggers only; swept after 7 days
+push_events     id, recipient, kind ('message'|'request'|'accept'|'group_message'|'group_added'|'group_invite'|'chapter_reply' …),
+                actor, conversation_id, created_at, sent_at, error   -- written by triggers only; swept after 7 days
 ```
+
+Groups (G1, G2, G5, G6, G9, G11; full columns and rules in docs/plans/groups.md, "Data model"): `conversations.kind` gains
+`'group'` (no member_a/member_b, no connection); `chat_groups` (title 1–60, `history` all | since_join, creator, the call it came
+from, `entry_closed`, the group picture's path); `chat_group_members` (role admin | member, joined/left and why, the unread cursor,
+the mute); `messages` gains system lines (`actor_id`, `subject_id`) and chapter comments (`chapter_id`, `spoiler`); buddy reads:
+`buddy_reads`, `buddy_read_chapters`, `buddy_read_marks`, `buddy_read_cursors`. Storage: `chat-group-photos` (private, members read,
+admins write). Reports of one group message keep only its excerpt (`reports.message_id`, `excerpt`). Every table has RLS on and no
+direct grant; reads and writes go through security-definer functions.
 
 Row-Level Security (all tables):
 - `accounts` holds what a member may do and how she got in, so it is never readable by other
@@ -705,8 +722,12 @@ Every screen that lands gets its entry in `docs/parity.md` in the same PR.
 - **Members see everyone, not only their own weekend.** The point is the circle across weekends;
   someone who lives nearby matters whether or not you shared a retreat with them.
 - **Germany only.** DACH can follow once the map earns its keep; the extent is one constant.
-- **No group chat.** Deferred past v1 entirely. 1:1 only, which keeps moderation to block and
-  report and avoids the question of who owns a group.
+- **Group chats** (replaces „No group chat“, D0 of docs/plans/groups.md, owner 2026-10-22). Groups of up to 30 members,
+  with rules for who owns them: the creator is the first admin, admins make and take back admins, the last admin is never
+  left without one (the longest member takes over). Only admins change the name, the picture, the members and the buddy reads.
+  A call's group is created by its author once somebody is dabei; later joiners are invited, never added. Moderation: a block
+  per pair inside a group, and a reported group message goes to the Orga as that one message. The Orga cannot read chats, groups
+  included.
 
 Decided for M4 (#19, #20, #21; 2026-12-01, by the worker building it, for the owner to confirm):
 
