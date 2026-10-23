@@ -2370,7 +2370,7 @@ IDs: `wizardAbout.name`, `wizardAbout.nameError`, `wizardAbout.job`, `wizardAbou
 `wizardAbout.city2` (+ `.city2Result`, `.city2Error`, `.city2Remove`, `.searchError`, `.attribution`)
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Step 2 · Foto  (web: `app/components/wizard/StepPhoto.vue`, `WizardCrop.vue`, `app/composables/useCrop.ts`)
+### Step 2 · Foto  (web: `app/components/wizard/StepPhoto.vue`, `components/photo/PhotoCrop.vue` (the dialog) over the base's `UiImageCrop`)
 Purpose: an optional photo (spec 4.2 field 0); without one her initials stand for her.
 Frame: in the wizard her face is the button at the top of the preview (`xl`, a small ink camera badge); the sheet
 holds the notes and the two ways to change it ("Anderes Foto" quiet, "Foto entfernen" danger, `UiButton` `md`).
@@ -2398,12 +2398,11 @@ Actions → result:
 Edge cases: a file the browser cannot decode: "Dieses Bild können wir nicht öffnen. Bitte wähle ein anderes.";
 storage refusals: "Bitte wähle ein Foto im Format JPEG oder WebP." / "Das Foto ist zu groß. Es darf höchstens
 2 MB haben." (cannot happen after the resize, kept for safety)
-Native note: PHPicker / photo picker, then the same crop math (`useCrop.ts`, checked by `tests/crop.test.ts`).
+Native note: PHPicker / photo picker, then the same crop math (the base's `utils/imageCrop.ts`, checked by its `tests/image-crop.test.ts`).
 IDs: `wizardPhoto.avatar`, `wizardPhoto.initials`, `wizardPhoto.photo`, `wizardPhoto.file`, `wizardPhoto.note`,
 `wizardPhoto.change`, `wizardPhoto.remove`, `wizardPhoto.uploadRing`, `wizardPhoto.uploadState` (`data-state`:
 `saving`, `waiting`, `saved`, `none`), `wizardPhoto.avatarError`, `wizardPhoto.error`, `wizardCrop.dialog`,
-`wizardCrop.area`, `wizardCrop.zoom`, `wizardCrop.zoomIn`, `wizardCrop.zoomOut`, `wizardCrop.confirm`,
-`wizardCrop.cancel`
+`wizardCrop.confirm`, `wizardCrop.cancel` (the area and the zoom are the base's, found by role: the group „Bildausschnitt …“, the slider „Zoom“, the buttons „Vergrößern“ / „Verkleinern“)
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Step 3 · Genres  (web: `app/components/wizard/StepGenres.vue`)

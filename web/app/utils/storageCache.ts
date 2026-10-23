@@ -55,8 +55,11 @@ export const MEDIA_MAX_AGE_SECONDS = 7 * 24 * 60 * 60
 /** The public objects of ours: a member's face, a book's or a screen's cover. */
 export const PUBLIC_IMAGE_URL = /^https?:\/\/[^/]+\/storage\/v1\/object\/public\/(?:avatars|covers)\//
 
-/** The signed, private objects of ours: the chat's and the Feed's pictures and recordings. */
-export const MEDIA_URL = /^https?:\/\/[^/]+\/storage\/v1\/object\/sign\/(?:chat-media|feed-media)\//
+/**
+ * The signed, private objects of ours: the chat's and the Feed's pictures and recordings, and a group's picture
+ * (`chat-group-photos`: its name is its version, so the picture is the same one for as long as the path stands).
+ */
+export const MEDIA_URL = /^https?:\/\/[^/]+\/storage\/v1\/object\/sign\/(?:chat-media|feed-media|chat-group-photos)\//
 
 /**
  * The cache key of a signed object: its URL without the signature. Two signed

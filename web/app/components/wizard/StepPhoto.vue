@@ -239,6 +239,6 @@ defineExpose<StepHandle>({
       @change="onPicked"
     />
 
-    <WizardCrop v-if="cropping" :image="cropping" @cancel="closeCrop" @confirm="onCropped" />
+    <PhotoCrop v-if="cropping" :image="cropping" @cancel="closeCrop" @confirm="onCropped" />
   </div>
 </template>

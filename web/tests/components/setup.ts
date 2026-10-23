@@ -9,7 +9,7 @@ import BookReadingCard from '../../app/components/book/BookReadingCard.vue'
  * functions, the app's own components by name (Nuxt registers them), and the base's `Ui*` parts as plain elements that
  * keep what they were given where a test can read it (the base has its own tests: `tests/ui-base.test.ts`).
  */
-for (const name of ['ref', 'computed', 'watch', 'reactive', 'onMounted', 'onBeforeUnmount', 'nextTick'] as const) {
+for (const name of ['ref', 'computed', 'watch', 'reactive', 'onMounted', 'onBeforeUnmount', 'nextTick', 'useTemplateRef', 'shallowRef'] as const) {
   ;(globalThis as Record<string, unknown>)[name] = vue[name]
 }
 

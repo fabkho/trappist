@@ -97,8 +97,8 @@ test('a new member walks the steps, offline for some, skips two, finishes from M
   await expect(page.getByTestId('wizardPhoto.initials')).toBeVisible()
   await page.getByTestId('wizardPhoto.file').setInputFiles(landscapePng())
   await expect(page.getByTestId('wizardCrop.dialog')).toBeVisible()
-  await page.getByTestId('wizardCrop.zoomIn').click()
-  const area = (await page.getByTestId('wizardCrop.area').boundingBox())!
+  await page.getByRole('button', { name: 'Vergrößern' }).click()
+  const area = (await page.getByRole('group', { name: /^Bildausschnitt/ }).boundingBox())!
   await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2)
   await page.mouse.down()
   await page.mouse.move(area.x + area.width / 2 + 40, area.y + area.height / 2 + 20, { steps: 5 })

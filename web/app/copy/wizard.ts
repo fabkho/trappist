@@ -101,14 +101,6 @@ export const wizardCopy = {
     removedNote: 'Dein Foto wird entfernt. Dann stehen deine Initialen für dich.',
     unreadable: 'Dieses Bild können wir nicht öffnen. Bitte wähle ein anderes.',
     avatarLabel: (name: string) => `Profilbild von ${name}`,
-    crop: {
-      title: 'Ausschnitt wählen',
-      hint: 'Verschieben und zoomen, bis es passt.',
-      zoom: 'Zoom',
-      cancel: 'Abbrechen',
-      confirm: 'Übernehmen',
-      area: 'Bildausschnitt. Mit einem Finger verschieben, mit zwei zoomen.',
-    },
   },
 
   genres: {

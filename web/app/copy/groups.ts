@@ -68,6 +68,8 @@ export const groups = {
     openHint: ', Profil öffnen',
     /** Admins: the rows under the title. */
     rename: 'Name ändern',
+    /** Admins: the picture's row, its two ways and the question over the crop. */
+    photo: { row: 'Gruppenbild', choose: 'Bild wählen', change: 'Bild ändern', remove: 'Bild entfernen', cropTitle: 'Gruppenbild wählen', cropHint: 'Verschieben und zoomen, bis es passt.', set: 'Das Gruppenbild ist geändert.' },
     add: 'Mitglieder hinzufügen',
     /** The ⋯ of a member's row, named for her: „Optionen für Lena“. */
     more: (name: string) => `Optionen für ${name}`,
@@ -98,6 +100,11 @@ export const groups = {
       create: 'Erstellen',
       back: 'Zurück',
       counter: (count: number) => `${count} von 60`,
+      /** The round slot of step 2: optional, a tap opens the picker and the crop. */
+      photoChoose: 'Bild wählen (optional)',
+      photoChange: 'Bild ändern',
+      photoRemove: 'Bild entfernen',
+      cropTitle: 'Gruppenbild wählen',
     },
   },
 }
