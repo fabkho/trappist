@@ -680,10 +680,10 @@ reset role;
 select tests.act_as(:'berit');
 select lives_ok(format($$ select public.report_chat_message(%L, 'unangemessen') $$, :'hm'), 'Berit reports Dora''s comment');
 reset role;
-select is((select excerpt from public.reports where message_id = :'hm'), E'Kapitel 1, Emma\nHm',
-  'the excerpt names the chapter and the book, then the words');
+select is((select excerpt from public.reports where message_id = :'hm'), E'Kapitel 1\nHm',
+  'the excerpt names the chapter (not the book), then the words');
 select tests.act_as(:'olga');
-select is(public.admin_report((select r.id from public.reports r where r.message_id = :'hm')) #>> '{message,excerpt}', E'Kapitel 1, Emma\nHm',
+select is(public.admin_report((select r.id from public.reports r where r.message_id = :'hm')) #>> '{message,excerpt}', E'Kapitel 1\nHm',
   'the Orga reads it so');
 select lives_ok(format($$ select public.admin_hide_message(%L) $$, :'hm'), 'and hides the comment');
 reset role;

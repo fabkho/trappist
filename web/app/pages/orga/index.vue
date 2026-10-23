@@ -217,6 +217,9 @@ async function congratulate(memberId: string) {
         </div>
       </section>
 
+      <!-- 2b · Groups and buddy reads: numbers only. -->
+      <OrgaGroupStats v-if="store.groupStats" :stats="store.groupStats" />
+
       <!-- 3 · Das nächste Wochenende, as a card with the faces of who is going. -->
       <section>
         <div class="flex h-(--size-touch) items-center justify-between">

@@ -8,6 +8,7 @@ import {
   type AdminReportDetail,
   type AdminWeekend,
   type Attendee,
+  type GroupStats,
   type LogEntry,
   type MailStatus,
   type MemberFilter,
@@ -148,6 +149,8 @@ export const useOrgaStore = defineStore('orga', () => {
   const lastLog = ref<LogEntry | null>(null)
   /** Trouble with the sign-in mail today (null while unknown, or when the database does not know the call yet). */
   const mailStatus = ref<MailStatus | null>(null)
+  /** The numbers about groups and buddy reads (`admin_group_stats`); null until read, or when it failed. */
+  const groupStats = ref<GroupStats | null>(null)
 
   const reportsOpen = computed(() => (isAdmin.value ? (overview.value?.reportsOpen ?? 0) : 0))
 
@@ -156,12 +159,13 @@ export const useOrgaStore = defineStore('orga', () => {
     if (!admin) return
     writeError.value = null
     overviewStatus.value = overview.value ? 'ready' : 'loading'
-    const [head, all, open, log, mail] = await Promise.all([
+    const [head, all, open, log, mail, stats] = await Promise.all([
       admin.overview(),
       admin.members({ filter: 'all' }),
       admin.reports(),
       admin.logEntries({ limit: 1 }),
       admin.mailStatus(),
+      admin.groupStats(),
     ])
     if (head.error !== null) {
       overviewError.value = head.error
@@ -179,6 +183,7 @@ export const useOrgaStore = defineStore('orga', () => {
     newestReportAt.value = open.data?.[0]?.createdAt ?? null
     lastLog.value = log.data?.[0] ?? null
     mailStatus.value = mail.data ?? null
+    groupStats.value = stats.data ?? groupStats.value
     const next = head.data.nextWeekend
     const attendees = next ? await admin.weekendAttendees(next.id) : null
     nextAttendees.value = attendees?.data ?? []
@@ -569,6 +574,7 @@ export const useOrgaStore = defineStore('orga', () => {
     roleOwner.value = null
     roleStatus.value = 'idle'
     overview.value = null
+    groupStats.value = null
     overviewAt = 0
     overviewStatus.value = 'idle'
     overviewError.value = null
@@ -607,6 +613,7 @@ export const useOrgaStore = defineStore('orga', () => {
     ensureRole,
     myName,
     overview,
+    groupStats,
     overviewStatus,
     overviewError,
     newMembers,
