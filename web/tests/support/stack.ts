@@ -86,7 +86,8 @@ export async function assertStackRunning(): Promise<void> {
  * writes and logs `UnableToBroadcastChanges: :too_many_requests`
  * (`Realtime.Tenants.ReplicationConnection.check_rate_limit`). The event is then simply gone: the test
  * that waits for it (`realtime.test.ts`, `chat-store-groups.test.ts`, and every store that learns of a
- * message only from its channel) times out although nothing is wrong with the app.
+ * message only from its channel) times out although nothing is wrong with the app, and so does the e2e
+ * flow that watches a message or a group arrive live (`e2e/chat.spec.ts`).
  *
  * It is the local stack's limit, not the product's: production's tenant belongs to the project's plan,
  * and a member's own client never produces this load. So the limit is raised for the stack (100_000, a
