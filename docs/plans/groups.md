@@ -665,6 +665,13 @@ a later chapter's photo off her screen and off the egress bill.
 | `finish_buddy_read`, `archive_buddy_read`, `reopen_buddy_read` | admins |
 | `conversation_messages`, `mark_read`, `send_message`, `send_media` (photo or GIF, never voice), `send_book` (`quote` only) | gain `p_chapter` (and `p_spoiler` for the sends); the group chat passes null |
 
+**As built in G11** (`20270509120000_buddy_reads.sql`; where it differs from the table above or fills a gap):
+`group_messages_readable` gains `p_chapter` / `p_with_chapters` — by default it returns the group chat only, so `inbox()`, `inbox_summary()` and the chat's `mark_read` ignore chapter comments without being touched; a thread is read in full by every member (D23: the history window does not apply to a comment, nor to its reactions' fan-out).
+`conversation_reactions(p_conversation, p_chapter)` takes the thread like `conversation_messages`; `send_gif` and `send_voice` gain `p_chapter` too (`send_voice` only to refuse it: `message_chapter_kind`, „Sprachnachrichten gehören in den Gruppenchat.“).
+The line `buddy_read_started` names its read through a new column `messages.buddy_read_id` (a system line carries no book). A card in the group chat points at a chapter with `book.chapter_id` (`message_book_valid` allows the key; `send_book` checks the chapter belongs to a read of this group with the same book: the ISBN, or title and author); a „Stelle“ posted into a thread has its chapter on the message instead.
+`set_buddy_chapters(p_buddy_read, p_from, p_count, p_per, p_page_count)`: `count` = 1–100 chapters, `p_per` 1–5 together („Kapitel 1–2“); `pages` = `p_page_count` pages, `p_per` pages a part (50), at most 100 parts. `buddy_read` and `group_buddy_reads` answer jsonb (shapes in the functions' comments); a thread's unread is counted after `buddy_read_cursors`, without a row after her `joined_at`. Errors the app words: `group_not_admin`, `buddy_read_limit`, `buddy_read_archived`, `buddy_read_unavailable`, `buddy_chapter_unavailable`, `buddy_chapter_has_comments`, `buddy_chapters_locked`, `buddy_chapters_invalid`, `buddy_mark_invalid`, `buddy_read_book_invalid`, `message_chapter_unavailable`, `message_chapter_kind`, `message_spoiler_unavailable`, `message_book_chapter_invalid`.
+The excerpt of a reported comment starts with „Kapitel 7, Effi Briest“ (`chapter_label`); `chapter_reply` carries the comment as `message_id`, and `push_delivery` adds `chapter {buddy_read_id, position, kind, book_title}` for the title and the tap (`/friends/<conversation>/lesen/<buddyRead>/<position>`).
+
 ### Moderation, deletion, export
 
 As decided for groups: D6 per pair inside threads and on the faces; D7's report from the bar of a chapter comment (the excerpt names „Kapitel 7, Effi

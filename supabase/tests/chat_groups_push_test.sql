@@ -10,7 +10,7 @@
 -- switch in get_/set_notification_prefs. Counts are of named rows only.
 
 begin;
-select plan(58);
+select plan(66);
 
 create schema if not exists tests;
 
@@ -340,6 +340,47 @@ update public.push_events set created_at = now() - interval '2 hours';
 select public.push_events_resend();
 select is((select count(*)::int from net.http_request_queue), 0, 'and nothing older than an hour');
 select ok(exists (select 1 from cron.job where jobname = 'resend-push-events' and schedule = '* * * * *'), 'every minute');
+
+-- ------------------------------------------------------------------ chapter_reply (G11, D22)
+
+-- A fresh group with a buddy read: a comment is no push, an answer to a comment is one, for the answered writer only.
+select tests.act_as(:'ida');
+select public.create_group('Neue Runde', array[:'berit', :'clara', :'dora']::uuid[], gen_random_uuid()) as g9 \gset
+select public.create_buddy_read(:'g9', '{"title":"Effi Briest"}', gen_random_uuid()) as r9 \gset
+select public.set_buddy_chapters(:'r9', 'count', 3);
+reset role;
+select id as ch1 from public.buddy_read_chapters where buddy_read_id = :'r9' and position = 2 \gset
+
+select tests.act_as(:'berit');
+select (public.send_message(:'g9', 'Kapitel 2 gefällt mir', gen_random_uuid(), p_chapter => :'ch1')).id as k1 \gset
+reset role;
+select is((select count(*)::int from public.push_events where message_id = :'k1'), 0, 'a comment in a chapter is no push for anybody');
+select tests.act_as(:'clara');
+select (public.send_message(:'g9', 'Mir auch', gen_random_uuid(), p_chapter => :'ch1', p_reply_to => :'k1')).id as k2 \gset
+reset role;
+select is((select string_agg(recipient::text, ',') from public.push_events where message_id = :'k2'), :'berit',
+  'an answer is one, to the writer of the comment that was answered and nobody else');
+select is((select kind || ':' || actor::text || ':' || conversation_id::text from public.push_events where message_id = :'k2'),
+  'chapter_reply:' || :'clara' || ':' || :'g9', 'from the answerer, about the group');
+
+set local role service_role;
+select is(
+  (select row(d ->> 'kind', d #>> '{chapter,position}', d #>> '{chapter,kind}', d #>> '{chapter,book_title}', d ->> 'actor_first_name',
+              (d ->> 'wanted')::boolean)::text
+     from public.push_delivery((select id from public.push_events where message_id = :'k2')) d),
+  row('chapter_reply', '2', 'chapter', 'Effi Briest', 'Clara', true)::text,
+  'the function reads the book and the chapter for the title, the answerer''s first name; never the words');
+reset role;
+
+select tests.act_as(:'berit');
+select is((select buddy_replies from public.get_notification_prefs()), true, '„Antworten in Buddy-Reads“ is on by default');
+select is((select buddy_replies from public.set_notification_prefs(p_buddy_replies := false)), false, 'and turns off');
+select is(public.export_my_data() #>> '{notification_prefs,buddy_replies}', 'false', 'the export lists the switch');
+reset role;
+set local role service_role;
+select is((select (d ->> 'wanted')::boolean from public.push_delivery((select id from public.push_events where message_id = :'k2')) d), false,
+  'a switch turned off since is seen by the function before it sends');
+reset role;
 
 -- ------------------------------------------------------------------ who may call what
 

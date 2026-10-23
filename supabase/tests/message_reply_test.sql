@@ -94,16 +94,16 @@ select tests.object(:'ab_voice', 'audio/mp4');
 
 -- -------------------------------------------------------------- the shape
 
-select ok(to_regprocedure('public.send_message(uuid, text, uuid, uuid)') is not null,
+select ok(to_regprocedure('public.send_message(uuid, text, uuid, uuid, uuid, boolean)') is not null,
   'send_message takes the message it answers');
-select ok(to_regprocedure('public.send_media(uuid, text, text, integer, integer, uuid, uuid)') is not null,
+select ok(to_regprocedure('public.send_media(uuid, text, text, integer, integer, uuid, uuid, uuid, boolean)') is not null,
   'send_media too');
-select ok(to_regprocedure('public.send_gif(uuid, text, integer, integer, uuid, uuid)') is not null,
+select ok(to_regprocedure('public.send_gif(uuid, text, integer, integer, uuid, uuid, uuid, boolean)') is not null,
   'send_gif too');
-select ok(to_regprocedure('public.send_voice(uuid, text, integer, smallint[], uuid, uuid)') is not null,
+select ok(to_regprocedure('public.send_voice(uuid, text, integer, smallint[], uuid, uuid, uuid)') is not null,
   'send_voice too');
 select ok(not has_function_privilege('authenticated',
-    'public.post_message(uuid, text, text, uuid, text, text, integer, integer, text, integer, smallint[], uuid, jsonb)', 'execute'),
+    'public.post_message(uuid, text, text, uuid, text, text, integer, integer, text, integer, smallint[], uuid, jsonb, uuid, boolean)', 'execute'),
   'and nobody reaches the shared insert around them');
 select is((select is_nullable from information_schema.columns
             where table_schema = 'public' and table_name = 'messages' and column_name = 'reply_to'),

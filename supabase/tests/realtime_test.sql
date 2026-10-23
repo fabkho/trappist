@@ -14,7 +14,7 @@
 -- (web/tests/realtime.test.ts does the round trip through the Realtime server.)
 
 begin;
-select plan(47);
+select plan(61);
 
 create schema if not exists tests;
 
@@ -315,6 +315,63 @@ select is((select count(*)::int from realtime.messages where event = 'group.chan
             and topic in (select public.member_topic(m) from unnest(array[:'dora_id', :'cleo_id']::uuid[]) m)), 9,
   'a rename is for the members: neither of the two is told again (their counts stay)');
 select is(tests.events(:'eva_id', 'group.changed', :'g', 'conversation_id'), 4, 'Eva was told when she came in, of the leaving, of the removal and of the rename');
+
+-- Buddy reads (G11): a chapter comment is the message row under its own event, chapter.message.new, carrying its chapter_id and spoiler (message.new stays the chat's); buddy_read.changed goes to
+-- every active member (and nobody who is out); D23: a thread is read in full, so a later joiner hears what is said in it.
+select tests.member('Fred') as fred_id \gset
+insert into public.connections (requester_id, addressee_id, status, responded_at) values (:'ana_id', :'fred_id', 'accepted', now());
+select tests.act_as(:'ana_id');
+select public.create_buddy_read(:'g', '{"title":"Emma"}', gen_random_uuid()) as br \gset
+select public.set_buddy_chapters(:'br', 'count', 2);
+reset role;
+select id as ch1 from public.buddy_read_chapters where buddy_read_id = :'br' and position = 1 \gset
+select is(tests.events(:'ana_id', 'buddy_read.changed', :'br', 'buddy_read_id')
+        + tests.events(:'bea_id', 'buddy_read.changed', :'br', 'buddy_read_id')
+        + tests.events(:'eva_id', 'buddy_read.changed', :'br', 'buddy_read_id'), 6,
+  'buddy_read.changed: creating and dividing reach each of the three members twice');
+select is(tests.events(:'dora_id', 'buddy_read.changed', :'br', 'buddy_read_id')
+        + tests.events(:'cleo_id', 'buddy_read.changed', :'br', 'buddy_read_id'), 0, 'and not the one who left or the one removed');
+select is((select payload - 'id' from realtime.messages where event = 'buddy_read.changed' and topic = public.member_topic(:'bea_id') limit 1),
+  jsonb_build_object('buddy_read_id', :'br'::uuid, 'conversation_id', :'g'::uuid), 'the payload names the read and the group, nobody');
+select tests.act_as(:'bea_id');
+select public.set_buddy_mark(:'br', 1);
+reset role;
+select is(tests.events(:'ana_id', 'buddy_read.changed', :'br', 'buddy_read_id'), 3, 'a marker that moved is news for the group');
+select tests.act_as(:'bea_id');
+select public.set_buddy_mark(:'br', 1);
+reset role;
+select is(tests.events(:'ana_id', 'buddy_read.changed', :'br', 'buddy_read_id'), 3, 'the same marker again is none');
+
+select tests.act_as(:'bea_id');
+select (public.send_message(:'g', 'Kapitel 1', gen_random_uuid(), p_chapter => :'ch1', p_spoiler => true)).id as k1 \gset
+reset role;
+select is((select count(*)::int from realtime.messages where event = 'chapter.message.new' and payload ->> 'id' = :'k1'
+            and payload ->> 'chapter_id' = :'ch1' and (payload ->> 'spoiler')::boolean), 3,
+  'a comment goes out as chapter.message.new, with chapter_id and spoiler, to the three members');
+select is((select count(*)::int from realtime.messages where event = 'message.new' and payload ->> 'id' = :'k1'), 0,
+  'and never as message.new: an app from before the buddy reads would draw it in the chat, unveiled');
+select is((select count(*)::int from realtime.messages where event = 'chapter.message.new' and payload ->> 'id' = :'k1'
+            and topic in (select public.member_topic(m) from unnest(array[:'dora_id', :'cleo_id']::uuid[]) m)), 0,
+  'and not to the two who are out');
+
+-- Fred comes in after the comment (a group by hand: the chat starts at her joining), and still hears of it
+select tests.act_as(:'ana_id');
+select public.add_group_members(:'g', array[:'fred_id']::uuid[]);
+insert into public.message_reactions (message_id, account_id, emoji) values (:'k1', :'ana_id', '❤️');
+reset role;
+select is(tests.events(:'fred_id', 'chapter.message.reaction', :'k1', 'message_id'), 1,
+  'a reaction on a comment from before his joining reaches him as chapter.message.reaction: every thread is read in full (D23)');
+select is(tests.events(:'eva_id', 'chapter.message.reaction', :'k1', 'message_id'), 1, 'and the others');
+select is((select payload ->> 'chapter_id' from realtime.messages where event = 'chapter.message.reaction' and payload ->> 'message_id' = :'k1' limit 1),
+  :'ch1', 'it names the chapter');
+select is((select count(*)::int from realtime.messages where event = 'message.reaction' and payload ->> 'message_id' = :'k1'), 0,
+  'and is never a message.reaction');
+select tests.act_as(:'ana_id');
+select public.mark_read(:'g', null, :'ch1'::uuid);
+reset role;
+select is(tests.events(:'ana_id', 'chapter.message.read', :'g', 'conversation_id'), 1, 'reading a thread tells her own devices as chapter.message.read');
+select is((select count(*)::int from realtime.messages where event = 'message.read' and payload ->> 'conversation_id' = :'g'
+            and topic = public.member_topic(:'ana_id') and payload ? 'chapter_id'), 0, 'never as message.read');
 
 select * from finish();
 rollback;

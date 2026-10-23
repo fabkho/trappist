@@ -30,6 +30,11 @@ select is(
 -- Name *and* columns: `create index if not exists` silences an index of the same name over other columns.
 with wanted(name, columns) as (
   values
+    ('buddy_read_cursors_member_idx', 'member_id'),
+    ('buddy_read_marks_member_idx', 'member_id'),
+    ('buddy_reads_conversation_idx', 'conversation_id'),
+    ('buddy_reads_created_by_idx', 'created_by'),
+    ('buddy_reads_source_post_id_key', 'source_post_id'),
     ('chat_group_members_added_by_idx', 'added_by'),
     ('chat_group_members_member_idx', 'member_id'),
     ('chat_group_rate_log_actor_idx', 'actor_id, created_at'),
@@ -37,6 +42,9 @@ with wanted(name, columns) as (
     ('chat_groups_source_post_id_key', 'source_post_id'),
     ('feed_poll_votes_voter_id_idx', 'voter_id'),
     ('messages_actor_idx', 'actor_id'),
+    ('messages_buddy_read_idx', 'buddy_read_id'),
+    ('messages_chapter_idx', 'chapter_id, created_at'),
+    ('messages_chat_idx', 'conversation_id, created_at, id'),
     ('messages_subject_idx', 'subject_id'),
     ('push_events_actor_idx', 'actor'),
     ('push_events_comment_idx', 'comment_id'),
