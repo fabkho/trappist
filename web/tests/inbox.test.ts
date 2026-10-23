@@ -69,7 +69,7 @@ describe('the inbox', () => {
     expect(data!.unreadTotal).toBe(2)
 
     expect(await createInbox(ida.client).summary()).toEqual({
-      data: { unreadTotal: 2, unreadConversations: 1, incomingRequests: 0, hasNews: true },
+      data: { unreadTotal: 2, unreadConversations: 1, incomingRequests: 0, openInvitations: 0, hasNews: true },
       error: null,
     })
 

@@ -11,6 +11,16 @@ export const inbox = {
   tabNews: (tab: string) => `${tab}, es gibt Neues`,
 
 
+  /** A call's group she is invited to (docs/plans/groups.md, D24, mock g17): a row beside the waiting requests. */
+  invitation: {
+    text: (author: string, book: string) => `${author} hat einen Gruppenchat für „${book}“ eröffnet.`,
+    join: 'Beitreten',
+    later: 'Nicht jetzt',
+    joinLabel: (book: string) => `Gruppenchat zu ${book} beitreten`,
+    laterLabel: (book: string) => `Gruppenchat zu ${book}: nicht jetzt`,
+    openCall: (book: string) => `Aufruf zu ${book} öffnen`,
+  },
+
   requests: {
     incoming: 'Anfragen an dich',
     /** The heading over the first request's card and the rows under it. */

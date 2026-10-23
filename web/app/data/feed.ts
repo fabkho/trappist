@@ -1,3 +1,4 @@
+import { GROUP_RULES } from './groupErrors'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { done, failed, loaded, refusedWith, type Done, type Loaded } from './result'
 import { avatarPublicUrl } from './profile'
@@ -18,6 +19,9 @@ import {
   bookPayload,
   toFeedBook,
   toFeedBookJoiners,
+  toBuddyGroupPreview,
+  type BuddyGroupPreview,
+  type BuddyGroupPreviewRow,
   type BookDraft,
   type FeedBook,
   type FeedBookJoiner,
@@ -212,7 +216,8 @@ export type FeedError = keyof typeof FEED_ERRORS
 export function translateFeedError(message: string): string {
   const m = message.toLowerCase()
   const key = (Object.keys(FEED_ERRORS) as FeedError[]).find((k) => m.includes(k))
-  return key ? FEED_ERRORS[key] : translateSafetyError(message)
+  if (key) return FEED_ERRORS[key]
+  return GROUP_RULES.find((rule) => m.includes(rule.match))?.sentence ?? translateSafetyError(message)
 }
 
 /** The keys `translateFeedError` knows, for tests and parity docs. */
@@ -557,6 +562,41 @@ export function createFeed(client: SupabaseClient) {
       const { data, error } = await client.rpc('feed_book_joiners', { p_post: postId })
       if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
       return loaded(toFeedBookJoiners(client, (data ?? []) as FeedBookJoinerRow[]))
+    },
+
+    /** The author makes the group of her call (once somebody is dabei). Idempotent: resolves to the conversation. */
+    async createBuddyGroup(postId: string): Promise<Loaded<string>> {
+      const { data, error } = await client.rpc('create_buddy_group', { p_post: postId })
+      if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
+      return loaded(data as string)
+    },
+
+    /** An invited member joins the call's group (idempotent). Resolves to the conversation. */
+    async joinBuddyGroup(postId: string): Promise<Loaded<string>> {
+      const { data, error } = await client.rpc('join_buddy_group', { p_post: postId })
+      if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
+      return loaded(data as string)
+    },
+
+    /** „Nicht jetzt“: the row in Friends and its dot go; the button on the call stays. */
+    async dismissBuddyGroupInvite(postId: string): Promise<Loaded<null>> {
+      const { error } = await client.rpc('dismiss_buddy_group_invite', { p_post: postId })
+      if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
+      return loaded(null)
+    },
+
+    /** The author closes her call's group to new readers (`open` false) or opens it again (D17). Resolves to the new state. */
+    async setBookChat(postId: string, open: boolean): Promise<Loaded<boolean>> {
+      const { data, error } = await client.rpc('set_book_chat', { p_post: postId, p_open: open })
+      if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
+      return loaded(data === true)
+    },
+
+    /** What the prompt shows for a call's group she is invited to; null when there is nothing to show (not invited, not in). */
+    async buddyGroupPreview(postId: string): Promise<Loaded<BuddyGroupPreview | null>> {
+      const { data, error } = await client.rpc('preview_buddy_group', { p_post: postId })
+      if (error) return failed(translateFeedError(error.code === '22P02' ? 'feed_post_unavailable' : error.message))
+      return loaded(toBuddyGroupPreview(client, data as BuddyGroupPreviewRow | null))
     },
 
     /**

@@ -3,10 +3,12 @@ import { feedBook as copy } from '~/copy/feedBook'
 import { bookOfPost } from '~/data/feed'
 import { useFeedStore } from '~/stores/feed'
 import { useSessionStore } from '~/stores/session'
+import { chatStateOf, inviteesOf } from './callChat'
 
 // What a book post opens over the Feed, mounted once by `FeedHost` like its other sheets: the book sheet (the profile's
 // `BookSheet`: cover, Klappentext, „In <App> öffnen“), the passage large over its blurred cover with „Zum Buch“, and
-// the list of those who joined a buddy read. The state is the store's (`bookFor`, `quoteFor`, `joinersFor`).
+// the list of those who joined a buddy read, with the call's group chat under it (the same states as the card). The state
+// is the store's (`bookFor`, `quoteFor`, `joinersFor`); the author's „Gruppenchat erstellen?“ is asked here for card and sheet.
 const store = useFeedStore()
 const session = useSessionStore()
 const router = useRouter()
@@ -40,6 +42,45 @@ function toBook() {
 }
 
 const meId = computed(() => session.user?.id ?? null)
+
+// The call as the store holds it now (the sheet's snapshot goes stale after a join or a creation).
+const livePost = computed(() => store.postById(call.value?.id) ?? call.value)
+const chatState = computed(() => (livePost.value ? chatStateOf(livePost.value) : 'none'))
+const invitees = computed(() => {
+  if (!livePost.value) return { names: [] as string[], more: 0 }
+  return inviteesOf(livePost.value)
+})
+const invites = computed(() => copy.chat.invites(invitees.value.names, invitees.value.more))
+
+async function toChat(conversation: string | null) {
+  if (!conversation) return
+  store.closeJoiners()
+  await router.push(`/friends/${conversation}`)
+}
+function openChat() {
+  const id = livePost.value?.book?.groupId
+  if (id) void toChat(id)
+}
+async function joinChat() {
+  if (livePost.value) await toChat(await store.joinGroup(livePost.value))
+}
+
+// „Gruppenchat erstellen?“: one question for the card's button and the sheet's.
+const createOpen = computed({
+  get: () => store.createAskFor !== null,
+  set: (open: boolean) => !open && store.closeCreateAsk(),
+})
+const createPost = ref(store.createAskFor)
+watch(() => store.createAskFor, (next) => next && (createPost.value = next))
+const createInvites = computed(() => {
+  const { names, more } = createPost.value ? inviteesOf(createPost.value) : { names: [] as string[], more: 0 }
+  return copy.chat.invites(names, more)
+})
+async function confirmCreate() {
+  const post = store.createAskFor
+  store.closeCreateAsk()
+  if (post) await toChat(await store.createGroup(post))
+}
 function openMember(id: string) {
   store.closeJoiners()
   // The member sheet opens over the page she is on (`?mitglied=`), as for a face on a card.
@@ -80,24 +121,33 @@ function openMember(id: string) {
           <ErrorBanner data-testid="feed.joinersError">{{ copy.joiners.failed }}</ErrorBanner>
           <UiButton tone="secondary" size="md" data-testid="feed.joinersRetry" @click="call && store.openJoiners(call)">{{ copy.joiners.retry }}</UiButton>
         </template>
-        <UiRowGroup v-else-if="store.joiners.length > 0" data-testid="feed.joinersList">
-          <UiRow
-            v-for="m in store.joiners"
-            :key="m.memberId"
-            as="button"
-            :label="m.memberId === meId ? copy.buddy.me : m.name"
-            :aria-label="copy.joiners.face(m.name)"
-            chevron
-            data-testid="feed.joiner"
-            @click="openMember(m.memberId)"
-          >
-            <template #lead><MemberAvatar :member-id="m.memberId" :name="m.name" :photo="m.avatarUrl" size="sm" /></template>
-          </UiRow>
-        </UiRowGroup>
+        <FeedBookJoinerList v-else-if="store.joiners.length > 0" :joiners="store.joiners" :me-id="meId" @member="openMember" />
         <p v-else class="text-caption text-ink-muted">{{ copy.buddy.nobody }}</p>
-        <p class="rounded-md bg-fill px-md py-sm text-caption text-ink-muted">{{ copy.joiners.chatSoon }}</p>
+        <FeedBookChat
+          v-if="livePost?.book"
+          variant="sheet"
+          :state="chatState"
+          :busy="store.chatBusyId === livePost.id"
+          :invites="invites"
+          :author-name="livePost.authorName.split(/\s+/)[0] ?? livePost.authorName"
+          :joined="livePost.book.joined"
+          :group-exists="livePost.book.groupId !== null"
+          @create="store.askCreate(livePost)"
+          @join="joinChat"
+          @open="openChat"
+        />
       </div>
     </UiSheet>
+
+    <UiConfirm
+      v-model:open="createOpen"
+      tone="primary"
+      :title="copy.createAsk.title"
+      :text="copy.createAsk.text(createInvites)"
+      :action="copy.createAsk.action"
+      testid="feed.createChatAsk"
+      @confirm="confirmCreate"
+    />
   </div>
 </template>
 

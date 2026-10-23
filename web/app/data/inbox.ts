@@ -91,10 +91,29 @@ export type InboxRequest = {
   requestedAt: string
 }
 
+/**
+ * A call's group she is invited to and has not answered (docs/plans/groups.md, D24, mock g17): a row beside the waiting
+ * requests with the book's cover, „Mira hat einen Gruppenchat für „Effi Briest“ eröffnet.“, „Beitreten“ and „Nicht jetzt“.
+ */
+export type InboxInvitation = {
+  postId: string
+  conversationId: string
+  /** The group's name (the book's title). */
+  title: string
+  bookTitle: string
+  bookCover: string | null
+  authorId: string
+  authorName: string
+  authorAvatarUrl: string | null
+  createdAt: string
+}
+
 export type Inbox = {
   conversations: InboxConversation[]
   incoming: InboxRequest[]
   outgoing: InboxRequest[]
+  /** The call's open invitations, newest first; they light the tab's dot like a request until she answers. */
+  invitations: InboxInvitation[]
   /** Sum of `unread` over all conversations. */
   unreadTotal: number
 }
@@ -104,6 +123,8 @@ export type InboxSummary = {
   unreadTotal: number
   unreadConversations: number
   incomingRequests: number
+  /** A call's group she is invited to and has not answered. */
+  openInvitations: number
   hasNews: boolean
 }
 
@@ -227,10 +248,24 @@ type RequestRow = {
 const isGroupRow = (c: ConversationRow | GroupInboxRow): c is GroupInboxRow => c.kind === 'group'
 const isDirectRow = (c: ConversationRow | GroupInboxRow): c is ConversationRow => c.kind !== 'group'
 
+type InvitationRow = {
+  post_id: string
+  conversation_id: string
+  title: string
+  book_title: string | null
+  book_cover: string | null
+  author_id: string
+  author_name: string | null
+  author_avatar_path: string | null
+  author_updated_at: string | null
+  created_at: string
+}
+
 type InboxRow = {
   conversations: Array<ConversationRow | GroupInboxRow>
   incoming: RequestRow[]
   outgoing: RequestRow[]
+  invitations?: InvitationRow[]
   unread_total: number
 }
 
@@ -307,6 +342,17 @@ export function createInbox(client: SupabaseClient) {
         ] satisfies InboxConversation[],
         incoming: row.incoming.map(request),
         outgoing: row.outgoing.map(request),
+        invitations: (row.invitations ?? []).map((i) => ({
+          postId: i.post_id,
+          conversationId: i.conversation_id,
+          title: i.title,
+          bookTitle: i.book_title ?? i.title,
+          bookCover: i.book_cover ? coverPublicUrl(client, i.book_cover) : null,
+          authorId: i.author_id,
+          authorName: i.author_name ?? '',
+          authorAvatarUrl: i.author_avatar_path && i.author_updated_at ? avatarPublicUrl(client, i.author_avatar_path, i.author_updated_at) : null,
+          createdAt: i.created_at,
+        })),
         unreadTotal: row.unread_total,
       })
     },
@@ -317,13 +363,15 @@ export function createInbox(client: SupabaseClient) {
         unread_total: number
         unread_conversations: number
         incoming_requests: number
+        open_invitations?: number
       }>()
       if (error || !data) return failed(translateChatError(error?.message ?? ''))
       return loaded({
         unreadTotal: data.unread_total,
         unreadConversations: data.unread_conversations,
         incomingRequests: data.incoming_requests,
-        hasNews: data.unread_total > 0 || data.incoming_requests > 0,
+        openInvitations: data.open_invitations ?? 0,
+        hasNews: data.unread_total > 0 || data.incoming_requests > 0 || (data.open_invitations ?? 0) > 0,
       })
     },
 

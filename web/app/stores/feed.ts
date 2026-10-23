@@ -1,4 +1,6 @@
 import { defineStore } from 'pinia'
+import type { BuddyGroupPreview } from '~/data/feedBook'
+import type { Loaded } from '~/data/result'
 import {
   createFeed,
   cursorAfter,
@@ -290,6 +292,12 @@ export const useFeedStore = defineStore('feed', () => {
     posts.value = posts.value.map((p) => (p.id === id ? change(p) : p))
     if (pinned.value?.id === id) pinned.value = change(pinned.value)
     if (detail.value?.id === id) detail.value = change(detail.value)
+  }
+
+  /** A post as the store holds it now (list, pinned or the open one), for what stays open over the Feed. */
+  function postById(id: string | null | undefined): FeedPost | null {
+    if (!id) return null
+    return posts.value.find((p) => p.id === id) ?? (pinned.value?.id === id ? pinned.value : null) ?? (detail.value?.id === id ? detail.value : null)
   }
 
   function take(id: string) {
@@ -664,6 +672,75 @@ export const useFeedStore = defineStore('feed', () => {
     patch(post.id, (p) => ({ ...p, book: result.data }))
     // The open list follows her own tap.
     if (joinersFor.value?.id === post.id) void openJoiners(joinersFor.value)
+    return true
+  }
+
+  // ------------------------------------------------------- a call's group chat
+
+  /** The chat button's answer is on its way (create, join): its busy state. */
+  const chatBusyId = ref<string | null>(null)
+  /** What the prompt shows (who is in), by post: read when the prompt opens. */
+  const groupPreviews = ref<Record<string, BuddyGroupPreview | null>>({})
+
+  async function loadGroupPreview(post: FeedPost): Promise<void> {
+    const data = api()
+    if (!data) return
+    const result = await data.buddyGroupPreview(post.id)
+    if (result.error === null) groupPreviews.value = { ...groupPreviews.value, [post.id]: result.data }
+  }
+
+  /**
+   * The chat button's three answers. Each resolves to the conversation to open (null: nothing to open, the sentence is
+   * `actionError`) and reads the post again, so the card follows what the database now says.
+   */
+  async function chatCall(post: FeedPost, call: (data: NonNullable<ReturnType<typeof api>>) => Promise<Loaded<string>>): Promise<string | null> {
+    const data = api()
+    if (chatBusyId.value !== null || !post.book) return null
+    actionError.value = null
+    if (!data) {
+      actionError.value = OFFLINE
+      return null
+    }
+    chatBusyId.value = post.id
+    const result = await call(data)
+    chatBusyId.value = null
+    await refreshPost(post.id)
+    if (result.error !== null) {
+      actionError.value = result.error
+      return null
+    }
+    if (joinersFor.value?.id === post.id) void openJoiners(joinersFor.value)
+    return result.data
+  }
+
+  /** The author's „Gruppenchat erstellen“, after her confirm: the group is made, she is in it. Seam: G11 adds the first buddy read to it. */
+  const createGroup = (post: FeedPost) => chatCall(post, (data) => data.createBuddyGroup(post.id))
+  /** The call whose „Gruppenchat erstellen?“ is being confirmed (the card's and the sheet's button ask the same question). */
+  const createAskFor = ref<FeedPost | null>(null)
+  const askCreate = (post: FeedPost) => (createAskFor.value = post)
+  const closeCreateAsk = () => (createAskFor.value = null)
+
+  /** „Gruppenchat beitreten“ and the prompt's „Beitreten“: she is in at once. */
+  const joinGroup = (post: FeedPost) => chatCall(post, (data) => data.joinBuddyGroup(post.id))
+
+  /** „Nicht jetzt“: the row in Friends and its dot go, the button on the call stays. */
+  async function dismissGroup(post: FeedPost): Promise<void> {
+    const data = api()
+    if (!data) return
+    await data.dismissBuddyGroupInvite(post.id)
+  }
+
+  /** The author's „⋯“ on her call: close the group to new readers (D17) or open it again. */
+  async function setChatOpen(post: FeedPost, open: boolean): Promise<boolean> {
+    const data = api()
+    if (!data || !post.mine) return false
+    actionError.value = null
+    const result = await data.setBookChat(post.id, open)
+    if (result.error !== null) {
+      actionError.value = result.error
+      return false
+    }
+    await refreshPost(post.id)
     return true
   }
 
@@ -1336,6 +1413,17 @@ export const useFeedStore = defineStore('feed', () => {
     bookProblem,
     joiningId,
     setJoined,
+    chatBusyId,
+    postById,
+    createAskFor,
+    askCreate,
+    closeCreateAsk,
+    groupPreviews,
+    loadGroupPreview,
+    createGroup,
+    joinGroup,
+    dismissGroup,
+    setChatOpen,
     joinersFor,
     joiners,
     joinersStatus,

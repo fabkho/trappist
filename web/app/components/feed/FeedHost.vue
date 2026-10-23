@@ -160,6 +160,13 @@ const menuOpen = computed({
 })
 const name = computed(() => shown.value?.authorName ?? '')
 const mine = computed(() => shown.value?.mine === true)
+/** Her call's group, as the store holds it now (the menu's snapshot goes stale after a closing). */
+const callNow = computed(() => store.postById(shown.value?.id) ?? shown.value)
+const chatOpen = computed(() => callNow.value?.book?.groupOpen === true)
+function toggleChat(open: boolean) {
+  const p = shown.value
+  if (p) void store.setChatOpen(p, open).then(() => store.closeMenu())
+}
 const isOrga = computed(() => orga.isAdmin)
 /** The Orga's rows: on any post; pinning only for „Alle“ and not hidden. */
 const canPin = computed(() => shown.value != null && shown.value.visibility === 'all' && !shown.value.hidden)
@@ -574,6 +581,15 @@ const reactorsOpen = computed({
         <UiRowGroup v-else-if="mine">
           <UiRow as="button" tone="danger" icon="trash" :label="copy.menu.delete" data-testid="feed.delete" @click="remove" />
         </UiRowGroup>
+
+        <!-- Her call's group (D17, mock g15): close the door for new readers, or open it again. Never on another's post. -->
+        <FeedBookChatMenu
+          v-if="!shown.hidden"
+          :mine="mine"
+          :has-group="callNow?.book?.status === 'buddy' && callNow.book.groupId !== null"
+          :open="chatOpen"
+          @toggle="toggleChat"
+        />
 
         <template v-if="isOrga">
           <section class="flex flex-col gap-sm" aria-labelledby="feed-orga">
