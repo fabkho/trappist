@@ -10,7 +10,7 @@
 -- no reports. A decline stays hidden from the member who asked.
 
 begin;
-select plan(57);
+select plan(59);
 
 create schema if not exists tests;
 
@@ -235,6 +235,7 @@ select public.set_buddy_mark(:'br', 2);
 select tests.act_as(:'bea_id');
 select public.send_message(:'grp1', 'Beas Kapitelwort', gen_random_uuid(), p_chapter => :'ch2'::uuid);
 select tests.act_as(:'ana_id');
+select public.mark_read(:'grp1', null, :'ch2'::uuid);
 select public.export_my_data() as ana_export2 \gset
 
 select is((select array_agg(m ->> 'body' order by m ->> 'created_at') from jsonb_array_elements((:'ana_export2'::jsonb) #> '{groups,0,messages}') m),
@@ -248,6 +249,10 @@ select is((select (m ->> 'buddy_read_id') || ':' || (m ->> 'book_title') || ':' 
              from jsonb_array_elements((:'ana_export2'::jsonb) #> '{groups,0,buddy_marks}') m),
   :'br' || ':Middlemarch:2', 'her marker in that read (one, hers)');
 select is((:'ana_export2'::jsonb) #> '{groups,1,buddy_marks}', '[]'::jsonb, 'none in the other group');
+select is((select (c ->> 'position') || ':' || (c ->> 'book_title') || ':' || ((c ->> 'last_read_at') is not null)::text
+             from jsonb_array_elements((:'ana_export2'::jsonb) #> '{groups,0,buddy_cursors}') c),
+  '2:Middlemarch:true', 'and where she read to in the thread (her cursor)');
+select is((:'ana_export2'::jsonb) #> '{groups,1,buddy_cursors}', '[]'::jsonb, 'none in the other group');
 select is((:'ana_export2'::jsonb) #>> '{notification_prefs,buddy_replies}', 'true', 'and the switch „Antworten in Buddy-Reads“');
 
 reset role;

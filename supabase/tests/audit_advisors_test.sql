@@ -44,6 +44,7 @@ with wanted(name, columns) as (
     ('messages_actor_idx', 'actor_id'),
     ('messages_buddy_read_idx', 'buddy_read_id'),
     ('messages_chapter_idx', 'chapter_id, created_at'),
+    ('messages_chat_idx', 'conversation_id, created_at, id'),
     ('messages_subject_idx', 'subject_id'),
     ('push_events_actor_idx', 'actor'),
     ('push_events_comment_idx', 'comment_id'),

@@ -152,6 +152,9 @@ comment on column public.messages.buddy_read_id is
 -- The chapter's thread (newest first) and the cascade from a chapter; the line's read.
 create index messages_chapter_idx on public.messages (chapter_id, created_at desc) where chapter_id is not null;
 create index messages_buddy_read_idx on public.messages (buddy_read_id) where buddy_read_id is not null;
+-- The group chat's own reads (inbox()'s last line, the unread scans) skip the chapter comments: an index without them, so a thread's
+-- volume never slows the chat.
+create index messages_chat_idx on public.messages (conversation_id, created_at desc, id desc) where chapter_id is null;
 
 alter table public.messages
   drop constraint messages_system_key,
@@ -469,7 +472,7 @@ $$;
 -- ------------------------------------------------------------------ mark_read
 
 -- As in 20270503120000_chat_groups_around.sql, plus p_chapter: a chapter's own cursor (buddy_read_cursors, without a row her
--- joined_at), never the chat's. message.read to her own topic carries the chapter_id.
+-- joined_at), never the chat's. Her other devices hear chapter.message.read (with the chapter_id), never message.read.
 drop function public.mark_read(uuid, timestamptz);
 
 create function public.mark_read(p_conversation uuid, p_up_to timestamptz default null, p_chapter uuid default null)
@@ -519,7 +522,7 @@ begin
         perform realtime.send(
           jsonb_build_object('conversation_id', p_conversation, 'chapter_id', p_chapter, 'reader_id', v_uid,
                              'up_to', v_to, 'read_at', v_now),
-          'message.read', public.member_topic(v_uid), true);
+          'chapter.message.read', public.member_topic(v_uid), true);
       end if;
       return v_count;
     end if;
@@ -2039,6 +2042,31 @@ begin
   end if;
   execute v_new;
 
+
+  -- Chapter comments and the reactions on them go out under their own events (chapter.message.new, chapter.message.reaction): a
+  -- device that still runs the app from before the buddy reads (a cached PWA in the release window) does not know them and would
+  -- draw a comment in the group chat, unveiled. message.new and message.reaction stay the chat's and the 1:1's.
+  v_def := pg_get_functiondef('public.message_reactions_broadcast()'::regprocedure);
+  v_new := replace(v_def, $a$perform realtime.send(v_payload, 'message.reaction', public.member_topic(v_member), true);$a$,
+    $b$perform realtime.send(
+        case when v_message.chapter_id is null then v_payload
+             else v_payload || jsonb_build_object('chapter_id', v_message.chapter_id) end,
+        case when v_message.chapter_id is null then 'message.reaction' else 'chapter.message.reaction' end,
+        public.member_topic(v_member), true);$b$);
+  if v_new = v_def then
+    raise exception 'message_reactions_broadcast: the group send was not found';
+  end if;
+  execute v_new;
+
+  v_def := pg_get_functiondef('public.messages_broadcast_new()'::regprocedure);
+  v_new := replace(v_def, $a$perform realtime.send(to_jsonb(new), 'message.new', public.member_topic(v_member), true);$a$,
+    $b$perform realtime.send(to_jsonb(new), case when new.chapter_id is null then 'message.new' else 'chapter.message.new' end,
+                          public.member_topic(v_member), true);$b$);
+  if v_new = v_def then
+    raise exception 'messages_broadcast_new: the group send was not found';
+  end if;
+  execute v_new;
+
   v_def := pg_get_functiondef('public.message_hidden_changed(public.messages)'::regprocedure);
   v_new := replace(v_def, 'array[p_message.sender_id], p_message.created_at)',
                    'array[p_message.sender_id],
@@ -2047,6 +2075,28 @@ begin
     raise exception 'message_hidden_changed: the group recipients were not found';
   end if;
   execute v_new;
+end;
+$$;
+
+-- ------------------------------------------------------------------ the chat's last message
+
+-- As in 20261110120000_conversations.sql, but a chapter comment is no news for the conversation: last_message_at is the chat's
+-- (inbox() and inbox_summary() skip a group whose cursor is at or past it, and a comment must not defeat that shortcut; a
+-- thread's own unread has its cursors).
+create or replace function public.messages_touch_conversation()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+begin
+  if new.chapter_id is not null then
+    return null;
+  end if;
+  update public.conversations
+     set last_message_at = greatest(last_message_at, new.created_at)
+   where id = new.conversation_id;
+  return null;
 end;
 $$;
 
@@ -2074,8 +2124,8 @@ $$;
 
 -- ------------------------------------------------------------------ export
 
--- Her export: the switch, and in each group her chapter comments with their chapter and book (and the spoiler mark) and her
--- markers.
+-- Her export: the switch, and in each group her chapter comments with their chapter and book (and the spoiler mark), her
+-- markers and her cursors in the threads.
 do $$
 declare
   v_def text := pg_get_functiondef('public.export_my_data()'::regprocedure);
@@ -2121,7 +2171,17 @@ begin
                         order by k.updated_at, k.buddy_read_id)
                    from public.buddy_read_marks k
                    join public.buddy_reads br on br.id = k.buddy_read_id
-                  where br.conversation_id = g.conversation_id and k.member_id = v_uid), '[]'::jsonb),$b$);
+                  where br.conversation_id = g.conversation_id and k.member_id = v_uid), '[]'::jsonb),
+               -- Where she read to in each chapter thread (the unread cursor).
+               'buddy_cursors', coalesce((
+                 select jsonb_agg(jsonb_build_object(
+                          'buddy_read_id', ch.buddy_read_id, 'position', ch.position, 'kind', ch.kind, 'title', ch.title,
+                          'book_title', br.book_title, 'last_read_at', cu.last_read_at)
+                        order by br.created_at, ch.position)
+                   from public.buddy_read_cursors cu
+                   join public.buddy_read_chapters ch on ch.id = cu.chapter_id
+                   join public.buddy_reads br on br.id = ch.buddy_read_id
+                  where br.conversation_id = g.conversation_id and cu.member_id = v_uid), '[]'::jsonb),$b$);
   if v_new = v_tail then
     raise exception 'export_my_data: the group''s muted_until was not found';
   end if;

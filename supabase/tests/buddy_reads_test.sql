@@ -13,7 +13,7 @@
 -- report names the chapter and the Orga hides the comment; her export and her deletion; a group's deletion takes its reads.
 
 begin;
-select plan(200);
+select plan(204);
 
 create schema if not exists tests;
 
@@ -535,9 +535,12 @@ select is(tests.events(:'emma', 'chapter_reply', :'g'), 0, 'one who left the gro
 
 -- ------------------------------------------------------------------ cursors, counts, the inbox
 
+select last_message_at as lma from public.conversations where id = :'g' \gset
 select tests.act_as(:'berit');
 select public.send_message(:'g', 'Spät in Kapitel 9', gen_random_uuid(), p_chapter => tests.ch(:'r1', 9));
 reset role;
+select is((select last_message_at from public.conversations where id = :'g'), :'lma'::timestamptz,
+  'a chapter comment does not touch the conversation''s last_message_at (the chat''s shortcut stays)');
 select tests.act_as(:'ida');
 select is(tests.cnt(:'r1', 1), '10/10', 'Ida''s screen: ten comments in chapter 1, all new to her');
 select is(tests.cnt(:'r1', 4), '0/0', 'none in chapter 4');
@@ -558,6 +561,18 @@ select is(public.mark_read(:'g'), 2, 'the chat''s cursor reads the chat''s two a
 reset role;
 select is((select count(*)::int from public.buddy_read_cursors where chapter_id = tests.ch(:'r1', 1) and member_id = :'ida'), 1,
   'the cursor is a row of the chapter');
+
+-- Her chat cursor is at the chat's end: a new comment in a thread must not defeat the shortcut (last_read_at >= last_message_at)
+select tests.act_as(:'berit');
+select public.send_message(:'g', 'Noch ein Wort zu Kapitel 9', gen_random_uuid(), p_chapter => tests.ch(:'r1', 9));
+reset role;
+select ok((select m.last_read_at >= c.last_message_at from public.chat_group_members m join public.conversations c on c.id = m.conversation_id
+            where m.conversation_id = :'g' and m.member_id = :'ida'), 'her cursor is still at or past the conversation''s last message');
+select tests.act_as(:'ida');
+select is((select e ->> 'unread' from jsonb_array_elements(public.inbox() -> 'conversations') e where e ->> 'conversation_id' = :'g'), '0',
+  'the inbox says nothing new in the chat');
+select is((select unread_total from public.inbox_summary()), 0, 'and so does the tab');
+reset role;
 
 -- ------------------------------------------------------------------ D6 inside a thread
 
