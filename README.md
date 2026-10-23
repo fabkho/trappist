@@ -70,8 +70,39 @@ otherwise it sends only to Apple's, Google's and Mozilla's push services. With t
 file is skipped and says so. For the app, put the public key in `web/.env` as `NUXT_PUBLIC_VAPID_PUBLIC_KEY`
 (empty: no push UI). The Playwright flows use the development key
 `BMNun7aR1NjIFUBW1DtHaW0M3jPuixLPUONC0-BpAke6gcRApY1sn6dlM8-oxjpcnRBVDneTf8U7I12nFh8LSF0` (public, local only;
-its private half was never committed) and stand in for the browser's push side. A real phone needs HTTPS: test
-on a Pages preview against production, see below.
+its private half was never committed) and stand in for the browser's push side. A real phone needs HTTPS: see
+„Testing on a phone before a release“ below (a tunnel to a throwaway local stack, never production).
+
+### Testing on a phone before a release
+
+`scripts/phone-round.sh` tests `main` on real iPhones over HTTPS against a **throwaway local** stack with test members, never
+production (needs Docker, `supabase`, `cloudflared`, Node, pnpm; about a minute):
+
+```sh
+scripts/phone-round.sh            # start: prints the URLs and the logins
+scripts/phone-round.sh code ida@trappist.local   # the sign-in code, if you would rather not open Mailpit
+scripts/phone-round.sh stop       # tunnels, web server and stack gone, nothing left in the repo
+```
+
+- **Stack:** own project id `trappist-phone`, ports 598xx, from a copy of `supabase/` in `$TMPDIR/trappist-phone-round` with the
+  tunnel URLs as auth site and redirect URLs; `supabase/config.toml` is only read. Seed: the dev seed plus `scripts/phone-round/seed.sql`:
+  Ida, Berit, Clara, Mira, Lena (all complete and connected), Ida's Feed call „Wer liest mit?“ joined by Berit and Clara (the group
+  is for Ida to make), Clara's group „Lesekreis Leipzig“ with history, `orga@trappist.local` (admin). The logins are printed;
+  sign in with the e-mail and the code, which Mailpit shows (a third tunnel, so the phone can read it).
+- **Tunnels:** three `cloudflared` quick tunnels (app, Supabase gateway with REST, Realtime, Storage and Functions, Mailpit).
+  Why not a library: `untun` and Nuxt's `--tunnel` wrap the same cloudflared but tunnel only the dev server, one URL; the app needs
+  a second for the API and a third for Mailpit. `localtunnel` is flaky with websockets and shows an interstitial page; ngrok's
+  free plan allows one agent session with a browser warning page. cloudflared needs no account and handles websockets.
+- **App:** `nuxt generate` (production build: the service worker and the manifest only exist there, and iOS push needs both) with
+  `NUXT_PUBLIC_SUPABASE_URL` (the API tunnel), the anon key and the VAPID public key on the command line (no `web/.env`), served
+  as static files on port 3102 (`PORT=…` changes it). A dev server's HMR socket would need a fourth tunnel.
+- **Push:** a fresh VAPID pair per round (private half in the state directory only), `supabase functions serve` runs the `push`
+  function with it, and the dev seed's Vault already points the database trigger at it. On iOS, push works only from the app on the
+  Home Screen (iOS 16.4+): **install it from this round's URL every round** (the URLs change on each start: delete the old icon),
+  then Profil → Einstellungen → Benachrichtigungen.
+- **Caveats:** quick tunnels have no uptime promise (restart if one drops: `stop`, then start); the database is empty again after
+  every start; Playwright's Chromium cannot subscribe to push (no FCM), so the automated proof posts to a capture server instead
+  (`PHONE_ROUND_PUSH_EXTRA_HOSTS=host.docker.internal` lets the function do that; leave it unset for a real round).
 
 ### GIFs locally
 
