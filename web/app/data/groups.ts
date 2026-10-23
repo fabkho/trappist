@@ -12,6 +12,8 @@ import type {
 import { failed, loaded, type Loaded } from './result'
 import { avatarPublicUrl, coverPublicUrl, isRetryable } from './profile'
 import { createChat, translateChatError, type Message, type MessageKind, type MediaKind } from './chat'
+import { GROUP_PHOTO_BUCKET, GROUP_PHOTO_URL_SECONDS, groupFacePath, newGroupPhotoPath } from './groupPhoto'
+import { resizeToFace } from './avatarFace'
 import { toMessageBook, type MessageBook, type MessageBookRow } from './bookMoment'
 
 /**
@@ -53,10 +55,12 @@ export type GroupInfo = {
   conversationId: string
   name: string
   /**
-   * The group's own picture. Null until the picture comes (G9: its bucket and signing); a buddy group then shows its
-   * book's cover and a group made by hand two members' faces.
+   * The group's own picture: the signed URL of its 256 px face. Null without one; a buddy group then shows its book's cover
+   * and a group made by hand two members' faces.
    */
   photoUrl: string | null
+  /** The picture's path in the bucket (the face is `groupFacePath` of it); null: none. Signed into `photoUrl` by `info`. */
+  photoPath: string | null
   book: (Omit<GroupBook, 'cover'> & { cover: string | null }) | null
   /** The call this group came from, when she may read it (the info sheet's „Zum Aufruf“). */
   sourcePostId: string | null
@@ -103,6 +107,8 @@ export type GroupRow = {
   conversationId: string
   title: string
   photoUrl: string | null
+  /** The picture's path; the inbox signs the faces of all its groups in one call (`photoUrls`). */
+  photoPath: string | null
   /** A call's group: the book's cover, as a URL. */
   bookCover: string | null
   faces: GroupFace[]
@@ -146,6 +152,7 @@ export function toGroupInfo(
     conversationId: row.conversation_id,
     name: row.title,
     photoUrl: null,
+    photoPath: row.photo_path,
     book: row.book
       ? {
           title: row.book.title ?? '',
@@ -213,6 +220,7 @@ export function toGroupRow(
     conversationId: row.conversation_id,
     title: row.title,
     photoUrl: null,
+    photoPath: row.photo_path,
     bookCover: row.book_cover ? urls.cover(row.book_cover) : null,
     faces: row.faces.map((f) => ({ id: f.id, name: f.name, avatarUrl: f.avatar_path ? urls.avatar(f.avatar_path) : null })),
     memberCount: row.member_count,
@@ -249,6 +257,27 @@ export const unreadCapped = (unread: number): boolean => unread >= GROUP_UNREAD_
 // ----------------------------------------------------------------- the calls
 
 /**
+ * Short-lived URLs of the 256 px faces of the pictures at `paths` (a private bucket, the database says who may read which),
+ * keyed by the picture's path: one `createSignedUrls` call for all of a list's groups. A path it may not read is left out.
+ */
+export async function signGroupPhotos(client: SupabaseClient, paths: string[]): Promise<Record<string, string>> {
+  const faces = new Map<string, string>()
+  for (const path of paths) {
+    const face = groupFacePath(path)
+    if (face) faces.set(face, path)
+  }
+  if (faces.size === 0) return {}
+  const { data, error } = await client.storage.from(GROUP_PHOTO_BUCKET).createSignedUrls([...faces.keys()], GROUP_PHOTO_URL_SECONDS)
+  if (error) return {}
+  const urls: Record<string, string> = {}
+  for (const item of data ?? []) {
+    const path = item.path ? faces.get(item.path) : undefined
+    if (path && item.signedUrl && !item.error) urls[path] = item.signedUrl
+  }
+  return urls
+}
+
+/**
  * One group's own calls. Resolve to a `Loaded` with the German sentence (`translateChatError`), like `createChat`.
  */
 export function createGroups(client: SupabaseClient) {
@@ -256,6 +285,8 @@ export function createGroups(client: SupabaseClient) {
     avatar: (path: string) => avatarPublicUrl(client, path),
     cover: (path: string) => coverPublicUrl(client, path),
   }
+
+  const photoUrls = (paths: string[]) => signGroupPhotos(client, paths)
 
   return {
     /** The group's head, its members and her role (`group_info`); fails with „Diese Gruppe gibt es nicht mehr.“ when she is not in it. */
@@ -266,7 +297,49 @@ export function createGroups(client: SupabaseClient) {
         return failed(translateChatError(error.message))
       }
       if (!data) return failed(translateChatError('group_unavailable'))
-      return loaded(toGroupInfo(data as GroupInfoRow, urls))
+      const info = toGroupInfo(data as GroupInfoRow, urls)
+      if (info.photoPath) info.photoUrl = (await photoUrls([info.photoPath]))[info.photoPath] ?? null
+      return loaded(info)
+    },
+
+    photoUrls,
+
+    /**
+     * A new picture for the group (admins): the cropped square `photo` goes to `{conversation}/photo-<ms>.jpg`, its 256 px
+     * face next to it (cut here, on her phone), then `set_group_photo` points the group at them and the old pair goes to the
+     * trash. A refused step takes the new objects back. Resolves to the path.
+     */
+    async setPhoto(
+      conversationId: string,
+      photo: Blob,
+      options: { face?: Blob | null; now?: number } = {},
+    ): Promise<Loaded<string>> {
+      const path = newGroupPhotoPath(conversationId, options.now)
+      const facePath = groupFacePath(path)!
+      const face = options.face === undefined ? await resizeToFace(photo) : options.face
+      if (!face) return failed(translateChatError('group_photo_invalid'))
+      const storage = client.storage.from(GROUP_PHOTO_BUCKET)
+      const upload = { contentType: 'image/jpeg', upsert: false, cacheControl: '31536000' }
+      const first = await storage.upload(path, photo, upload)
+      if (first.error) return failed(translateChatError(first.error.message))
+      const second = await storage.upload(facePath, face, upload)
+      if (second.error) {
+        await storage.remove([path])
+        return failed(translateChatError(second.error.message))
+      }
+      const { error } = await client.rpc('set_group_photo', { p_conversation: conversationId, p_path: path })
+      if (error) {
+        await storage.remove([path, facePath])
+        return failed(translateChatError(error.message))
+      }
+      return loaded(path)
+    },
+
+    /** „Bild entfernen“ (admins): the group shows its book's cover or its members' faces again; the old pair goes to the trash. */
+    async removePhoto(conversationId: string): Promise<Loaded<null>> {
+      const { error } = await client.rpc('set_group_photo', { p_conversation: conversationId, p_path: null })
+      if (error) return failed(translateChatError(error.message))
+      return loaded(null)
     },
 
     /** „Gruppe verlassen“: the group leaves her list, a quiet line tells the others. */

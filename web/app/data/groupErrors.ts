@@ -17,6 +17,8 @@ export const GROUP_RULES: Array<{ match: string; sentence: string }> = [
   { match: 'group_rate_limited', sentence: 'Du hast heute schon viele Gruppen erstellt. Versuch es morgen wieder.' },
   { match: 'group_remove_self', sentence: 'Dich selbst nimmst du über „Gruppe verlassen“ heraus.' },
   { match: 'group_last_admin', sentence: 'Die Gruppe braucht mindestens einen Admin.' },
+  { match: 'group_photo_invalid', sentence: 'Dieses Bild können wir nicht als Gruppenbild nehmen. Bitte wähle ein anderes.' },
+  { match: 'group_photo_missing', sentence: 'Das Bild ist nicht angekommen. Bitte versuch es noch einmal.' },
   { match: 'group_client_id_required', sentence: 'Das hat nicht geklappt. Bitte versuch es noch einmal.' },
   { match: 'call_needs_joiner', sentence: 'Erstellen kannst du den Gruppenchat, sobald jemand dabei ist.' },
   { match: 'book_join_first', sentence: 'Tippe zuerst auf „Ich bin dabei“.' },

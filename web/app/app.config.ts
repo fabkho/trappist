@@ -21,6 +21,15 @@ export default defineAppConfig({
         atLeast: 'Wähle mindestens {min} aus.',
         none: 'Keine Treffer.',
       },
+      // UiImageCrop (a profile photo, a group's picture): what a screen reader says of the crop.
+      imageCrop: {
+        area: 'Bildausschnitt. Mit einem Finger verschieben, mit zwei zoomen.',
+        hint: 'Mit den Pfeiltasten verschieben, mit Plus und Minus zoomen.',
+        zoom: 'Zoom',
+        zoomValue: '{percent} %',
+        zoomIn: 'Vergrößern',
+        zoomOut: 'Verkleinern',
+      },
       // A row of a book's threads (buddy reads, `UiThreadRow`): what it says besides the title, which the app writes.
       threadRow: {
         // Spoken for a row that is still veiled ("Kapitel 9, verborgen, 12").

@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, reactive } from 'vue'
 import GroupNewSheet from '~/components/group/GroupNewSheet.vue'
-import { stubs } from './stubs'
+import { uiStubs } from './stubs'
 
 /**
  * „Neue Gruppe“ (components/group/GroupNewSheet.vue, docs/plans/groups.md, g4): one `UiSheet`, two steps. Since @fabkho/ui
@@ -19,6 +19,9 @@ const store = reactive({
   canContinue: true,
   canCreate: false,
   error: null as string | null,
+  photo: null as Blob | null,
+  photoUrl: null as string | null,
+  setPhoto: vi.fn(),
   options: [{ id: 'b', name: 'Berit Brandt', avatarUrl: null }],
   next: vi.fn(() => {
     store.step = 'name'
@@ -64,11 +67,24 @@ const UiField = defineComponent({
   setup: (props, { attrs }) => () => h('label', attrs, [props.label, h('input', { value: props.modelValue })]),
 })
 
-const render = () => mount(GroupNewSheet, { global: { components: { ...stubs, UiSheet, UiField, GroupMemberPicker } } })
+const choose = vi.fn()
+const PhotoChoose = defineComponent({
+  emits: ['picked', 'unreadable'],
+  setup: (_, { expose }) => {
+    expose({ choose })
+    return () => h('div', { 'data-testid': 'photoChoose' })
+  },
+})
+
+const render = () => mount(GroupNewSheet, { global: { components: { ...uiStubs, UiSheet, UiField, GroupMemberPicker, PhotoChoose } } })
 
 beforeEach(() => {
   store.step = 'who'
   store.picked = ['b', 'c']
+  store.photo = null
+  store.photoUrl = null
+  store.setPhoto.mockClear()
+  choose.mockClear()
   store.next.mockClear()
   store.back.mockClear()
 })
@@ -87,9 +103,9 @@ describe('the new group sheet', () => {
     const wrapper = render()
     expect(wrapper.get('[data-testid="groupNew.back"]').text()).toBe('Zurück')
     expect(wrapper.find('[data-testid="groupNew.cancel"]').exists()).toBe(false)
-    // No second way back in the body: the left word is the sheet's, the body holds the heading, the field and the note.
+    // No second way back in the body: the left word is the sheet's, the body holds the heading, the picture slot, the field and the note.
     const body = wrapper.get('[data-testid="groupNew.nameStep"]')
-    expect(body.findAll('button')).toHaveLength(0)
+    expect(body.findAll('button').map((b) => b.attributes('data-testid'))).toEqual(['groupNew.photo'])
     expect(wrapper.get('[data-testid="groupNew"]').attributes('data-action')).toBe('Erstellen')
   })
 
@@ -114,5 +130,37 @@ describe('the new group sheet', () => {
     wrapper.getComponent(UiSheet).vm.$emit('action')
     await wrapper.vm.$nextTick()
     expect(store.create).toHaveBeenCalledOnce()
+  })
+
+  it('offers an optional round picture on step 2: a tap opens the picker, the cropped one is kept in the store', async () => {
+    store.step = 'name'
+    const wrapper = render()
+    const slot = wrapper.get('[data-testid="groupNew.photo"]')
+    expect(slot.attributes('aria-label')).toBe('Bild wählen (optional)')
+    await slot.trigger('click')
+    expect(choose).toHaveBeenCalledOnce()
+    const cropped = new Blob(['x'], { type: 'image/jpeg' })
+    wrapper.getComponent(PhotoChoose).vm.$emit('picked', cropped)
+    expect(store.setPhoto).toHaveBeenCalledWith(cropped)
+  })
+
+  it('shows the chosen picture, lets her change or remove it, and says nothing is wrong without one', async () => {
+    store.step = 'name'
+    store.photo = new Blob(['x'], { type: 'image/jpeg' })
+    store.photoUrl = 'blob:preview'
+    const wrapper = render()
+    expect(wrapper.get('[data-testid="groupNew.photoPreview"]').attributes('src')).toBe('blob:preview')
+    expect(wrapper.get('[data-testid="groupNew.photo"]').attributes('aria-label')).toBe('Bild ändern')
+    await wrapper.get('[data-testid="groupNew.photoRemove"]').trigger('click')
+    expect(store.setPhoto).toHaveBeenCalledWith(null)
+  })
+
+  it('tells her a file the browser cannot open, and keeps the sheet as it was', async () => {
+    store.step = 'name'
+    const wrapper = render()
+    wrapper.getComponent(PhotoChoose).vm.$emit('unreadable', 'Dieses Bild können wir nicht öffnen. Bitte wähle ein anderes.')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('[role="alert"]').text()).toContain('nicht öffnen')
+    expect(store.setPhoto).not.toHaveBeenCalled()
   })
 })

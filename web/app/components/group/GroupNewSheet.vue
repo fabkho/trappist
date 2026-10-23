@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { nextTick, useTemplateRef, watch } from 'vue'
+import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { groups as copy } from '~/copy/groups'
 import { GROUP_MAX_MEMBERS, GROUP_MIN_PICKED, GROUP_TITLE_MAX } from '~/data/groupManage'
 import { useGroupNewStore } from '~/stores/groupNew'
 
 // „Neue Gruppe“ (docs/plans/groups.md, § Groups made by hand and § UI, mock g4–g5): one `UiSheet`, two steps. Step 1 „Wer ist dabei?“
-// picks at least two connections (`GroupMemberPicker`); step 2 „Name und Bild“ names the group (the picture is G9's). The sheet's
+// picks at least two connections (`GroupMemberPicker`); step 2 „Name und Bild“ names the group (and may give it a picture, cropped round as everywhere). The sheet's
 // action is „Weiter“, then „Erstellen“; the way back from step 2 is the sheet's own `back` („Zurück“, a configurable
 // left word in v0.8.0: step 1 keeps Cancel, step 2 hands the left side to „Zurück“ and its `back` event), because Cancel
 // would drop the choice.
 // Each step's heading takes the focus. State and the call are `stores/groupNew.ts`; this renders them and opens the new chat.
 const store = useGroupNewStore()
 const heading = useTemplateRef<HTMLElement>('heading')
+const choose = useTemplateRef<{ choose: () => void }>('choose')
+const photoError = ref<string | null>(null)
 
 watch(
   () => store.step,
@@ -51,6 +53,21 @@ async function act() {
 
     <form v-else class="flex flex-col gap-md pb-lg" data-testid="groupNew.nameStep" @submit.prevent="act">
       <h2 ref="heading" tabindex="-1" class="book-title text-title outline-none" data-testid="groupNew.heading">{{ copy.new.name.heading }}</h2>
+      <div class="flex flex-col items-center gap-xs">
+        <button
+          type="button"
+          class="relative flex size-24 items-center justify-center overflow-hidden rounded-pill bg-fill text-ink-muted"
+          :aria-label="store.photo ? copy.new.name.photoChange : copy.new.name.photoChoose"
+          data-testid="groupNew.photo"
+          @click="choose?.choose()"
+        >
+          <img v-if="store.photoUrl" :src="store.photoUrl" alt="" class="size-full object-cover" data-testid="groupNew.photoPreview" />
+          <UiIcon v-else name="plus" :size="28" />
+        </button>
+        <p v-if="!store.photo" class="text-caption text-ink-faint">{{ copy.new.name.photoChoose }}</p>
+        <UiButton v-else tone="quiet" size="md" data-testid="groupNew.photoRemove" @click="store.setPhoto(null)">{{ copy.new.name.photoRemove }}</UiButton>
+        <p v-if="photoError" class="text-caption text-error" role="alert">{{ photoError }}</p>
+      </div>
       <UiField
         id="group-new-title"
         v-model="store.title"
@@ -66,4 +83,13 @@ async function act() {
       <ErrorBanner v-if="store.error" data-testid="groupNew.error">{{ store.error }}</ErrorBanner>
     </form>
   </UiSheet>
+
+  <PhotoChoose
+    ref="choose"
+    shape="round"
+    :title="copy.new.name.cropTitle"
+    testid="groupNew.photoChoose"
+    @picked="(photo) => ((photoError = null), store.setPhoto(photo))"
+    @unreadable="(message) => (photoError = message)"
+  />
 </template>

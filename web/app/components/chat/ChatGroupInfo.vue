@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { groups as copy } from '~/copy/groups'
 import { GROUP_TITLE_MAX, hasActions, memberActions, pickableMembers, roomLeft, titleValid } from '~/data/groupManage'
 import type { GroupMember } from '~/data/groups'
@@ -110,6 +110,24 @@ async function remove() {
   if (!removeError.value) removing.value = null
 }
 
+/** The picture (admins): „Gruppenbild“ → a file, the crop, then the upload; „Bild entfernen“ for one that is set. */
+const photoChoose = useTemplateRef<{ choose: () => void }>('photoChoose')
+const photoBusy = ref(false)
+
+async function sendPhoto(photo: Blob) {
+  if (photoBusy.value) return
+  photoBusy.value = true
+  actionError.value = await store.setGroupPhoto(props.conversationId, photo)
+  photoBusy.value = false
+}
+
+async function removePhoto() {
+  if (photoBusy.value) return
+  photoBusy.value = true
+  actionError.value = await store.removeGroupPhoto(props.conversationId)
+  photoBusy.value = false
+}
+
 /** „Name ändern“. */
 const renameOpen = ref(false)
 const renameTitle = ref('')
@@ -181,6 +199,16 @@ function openMember(id: string) {
       </UiRowGroup>
 
       <UiRowGroup v-if="info.canManage">
+        <UiRow
+          as="button"
+          :label="copy.info.photo.row"
+          :value="info.photoUrl ? copy.info.photo.change : copy.info.photo.choose"
+          chevron
+          :disabled="photoBusy"
+          data-testid="group.photo"
+          @click="photoChoose?.choose()"
+        />
+        <UiRow v-if="info.photoUrl" as="button" tone="danger" :label="copy.info.photo.remove" :disabled="photoBusy" data-testid="group.photoRemove" @click="removePhoto" />
         <UiRow as="button" :label="copy.info.rename" :value="info.name" chevron data-testid="group.rename" @click="askRename" />
       </UiRowGroup>
 
@@ -271,6 +299,17 @@ function openMember(id: string) {
     :error="removeError"
     testid="group.removeConfirm"
     @confirm="remove"
+  />
+
+  <PhotoChoose
+    ref="photoChoose"
+    shape="round"
+    :output="1024"
+    :title="copy.info.photo.cropTitle"
+    :hint="copy.info.photo.cropHint"
+    testid="group.photoChoose"
+    @picked="sendPhoto"
+    @unreadable="(message) => (actionError = message)"
   />
 
   <UiSheet

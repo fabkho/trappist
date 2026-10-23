@@ -1634,6 +1634,18 @@ export const useChatStore = defineStore('chat', () => {
 
   /** „Name ändern“, „Sichern“. */
   const renameGroup = (id: string, title: string) => manage(id, (g) => g.rename(id, title))
+  /** The group's picture from the info sheet: the cropped square goes up with its face (`setPhoto`); the list reads again to show it. */
+  async function setGroupPhoto(id: string, photo: Blob) {
+    const error = await manage(id, (g) => g.setPhoto(id, photo))
+    if (!error) void useInboxStore().load()
+    return error
+  }
+  /** „Bild entfernen“. */
+  async function removeGroupPhoto(id: string) {
+    const error = await manage(id, (g) => g.removePhoto(id))
+    if (!error) void useInboxStore().load()
+    return error
+  }
   /** „Mitglieder hinzufügen“: ids of her connections. */
   const addGroupMembers = (id: string, members: string[]) => manage(id, (g) => g.addMembers(id, members))
   /** „Aus der Gruppe entfernen“, confirmed. */
@@ -1671,6 +1683,8 @@ export const useChatStore = defineStore('chat', () => {
     loadGroup,
     leaveGroup,
     renameGroup,
+    setGroupPhoto,
+    removeGroupPhoto,
     addGroupMembers,
     removeGroupMember,
     setGroupAdmin,

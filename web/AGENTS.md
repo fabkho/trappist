@@ -43,7 +43,7 @@ behavior explicit and its layers clean.
   a change to the stores or the shell.
 - **Storage images are cached by the service worker** (`app/utils/storageCache.ts`, wired in `nuxt.config.ts`).
   Why: on 2026-10-14, on the Free plan's 5 GB, 7.0 GB of cached egress showed for 20–40 members, because a private picture
-  was downloaded again on every look (the signed URL changes on each call). Avatars: the face is a 256 px copy
+  was downloaded again on every look (the signed URL changes on each call). The group picture (`chat-group-photos`, private; `{conversation}/photo-<ms>.jpg` and its 256 px face, signed in one `createSignedUrls` call per list) rides the private rule. Avatars: the face is a 256 px copy
   (`avatar-<ms>-256.jpg`, cut on the owner's phone; `web/scripts/backfill-avatar-faces.mjs` is the owner's one-off for the old photos),
   a missing face is remembered per session (`avatarFace.ts`), and the photo's name is its version, so the cache never
   serves a stale one. A new bucket or a new kind of picture path belongs in

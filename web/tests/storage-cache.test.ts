@@ -39,6 +39,16 @@ describe('the worker\'s Storage cache', () => {
   // Workbox only asks a pattern about a cross-origin URL when it matches from the
   // first character (`RegExpRoute`), so the pattern has to carry the origin; a
   // path-only pattern matches nothing and every picture is fetched again.
+  it('keeps a group picture under its path: a re-signed URL of the face is the same cache entry', () => {
+    const face = 'https://project.supabase.co/storage/v1/object/sign/chat-group-photos/9f1c2f3e-0000-4000-8000-000000000001/photo-1789000000000-256.jpg'
+    const key = (url: string) => cacheKeyWithoutSignature({ request: new Request(url) })
+    expect(key(`${face}?token=a`)).toBe(face)
+    expect(key(`${face}?token=b`)).toBe(key(`${face}?token=a`))
+    // The private rule owns it, with the signature stripped: it is never routed through the public cache.
+    expect(PUBLIC_IMAGE_URL.test(`${face}?token=a`)).toBe(false)
+    expect(storageRuntimeCaching[0]!.options.plugins).toBeDefined()
+  })
+
   it('anchors both patterns at the start of the URL (Workbox asks a cross-origin URL for a whole match)', () => {
     const cases: Array<[RegExp, string]> = [
       [MEDIA_URL, 'https://project.supabase.co/storage/v1/object/sign/chat-media/me/a.jpg?token=x'],
@@ -58,6 +68,7 @@ describe('the worker\'s Storage cache', () => {
     expect(MEDIA_URL.test('https://project.supabase.co/storage/v1/object/sign/feed-media/me/a.jpg?token=x')).toBe(true)
     expect(MEDIA_URL.test('https://project.supabase.co/storage/v1/object/sign/chat-media/me/a.jpg?token=x')).toBe(true)
     expect(MEDIA_URL.test('https://project.supabase.co/storage/v1/object/public/avatars/me/avatar.jpg')).toBe(false)
+    expect(MEDIA_URL.test('https://project.supabase.co/storage/v1/object/sign/chat-group-photos/c/photo-1-256.jpg?token=x')).toBe(true)
     expect(PUBLIC_IMAGE_URL.test('https://project.supabase.co/storage/v1/object/public/avatars/me/avatar.jpg?v=1')).toBe(true)
     expect(PUBLIC_IMAGE_URL.test('https://project.supabase.co/storage/v1/object/public/covers/books/aa.jpg')).toBe(true)
     // A bucket of our own that is not a picture (the app's own assets) is left alone.

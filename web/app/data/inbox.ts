@@ -3,7 +3,7 @@ import { failed, loaded, type Loaded } from './result'
 import { avatarPublicUrl, coverPublicUrl } from './profile'
 import { bookPreview, toMessageBook, type MessageBookRow } from './bookMoment'
 import { DELETED_MEMBER_NAME, systemText, translateChatError, type MediaKind, type MessageKind } from './chat'
-import { toGroupRow, type GroupFace, type GroupInboxRow, type GroupLastMessage } from './groups'
+import { signGroupPhotos, toGroupRow, type GroupFace, type GroupInboxRow, type GroupLastMessage } from './groups'
 import { systemLine } from '../copy/groups'
 
 // -------------------------------------------------------------------- types
@@ -53,7 +53,7 @@ export type InboxGroup = {
   kind: 'group'
   conversationId: string
   name: string
-  /** The group's own picture (G9); null until then. */
+  /** The group's own picture: the signed URL of its 256 px face; null without one. */
   photoUrl: string | null
   /** A call's group: its book's cover as a URL. */
   bookCover: string | null
@@ -317,6 +317,9 @@ export function createInbox(client: SupabaseClient) {
       // Her id for „du“ in a group's system line: read from the session only when there is a group.
       const hasGroup = row.conversations.some(isGroupRow)
       const me = hasGroup ? ((await client.auth.getSession()).data.session?.user.id ?? null) : null
+      // The faces of all her groups' pictures, signed in one call.
+      const photos = await signGroupPhotos(client, row.conversations.filter(isGroupRow).flatMap((c) => (c.photo_path ? [c.photo_path] : [])))
+      const withPhoto = (g: InboxGroup, c: GroupInboxRow): InboxGroup => ({ ...g, photoUrl: (c.photo_path && photos[c.photo_path]) || null })
       return loaded({
         conversations: [
         ...row.conversations.filter(isDirectRow).map((c) => ({
@@ -338,7 +341,7 @@ export function createInbox(client: SupabaseClient) {
               : null,
           unread: c.unread,
         })),
-        ...row.conversations.filter(isGroupRow).map((c) => groupConversation(c, me)),
+        ...row.conversations.filter(isGroupRow).map((c) => withPhoto(groupConversation(c, me), c)),
         ] satisfies InboxConversation[],
         incoming: row.incoming.map(request),
         outgoing: row.outgoing.map(request),
