@@ -1059,7 +1059,7 @@ IDs: `chat.shareBook`, `chat.bookSheet` (+ `.cancel`, `.action`), `chat.composer
 `chat.bookStatus`, `chat.bookTitle`, `chat.bookProgress`, `chat.bookStars`, `chat.bookVerdict`, `chat.quote`, `chat.quoteText`, `chat.bookWords`. The Feed's pieces keep `feed.*`.
 Tests: `supabase/tests/message_book_test.sql` (every shape per status, cover path, 1:1 and group, export, push kind), `web/tests/book-moment.test.ts` (pure), `web/tests/chat-book.test.ts` (the data layer and the store's job),
 `web/tests/components/book-card.test.ts`, `book-fields.test.ts` (the three cards in the bubble, the fields), `web/tests/feed-book.test.ts`, `feed-book-pure.test.ts`, `push-payload.test.ts`
-### Gruppe  (web: `app/pages/friends/[id].vue` (the same route as a 1:1), `components/chat/ChatGroupHead.vue`, `ChatSystemLine.vue`, `ChatGroupInfo.vue`, `components/inbox/InboxGroupRow.vue`, `InboxGroupFace.vue`, `stores/chat.ts`, `stores/inbox.ts`, `data/groups.ts`, `data/groupErrors.ts`, `copy/groups.ts`; the logic in the chat layer `layers/chat/`; docs/plans/groups.md, G3)
+### Gruppe  (web: `app/pages/friends/[id].vue` (the same route as a 1:1) mounting `components/chat/ChatPage.vue`, `components/chat/ChatGroupHead.vue`, `ChatSystemLine.vue`, `ChatGroupInfo.vue`, `components/inbox/InboxGroupRow.vue`, `InboxGroupFace.vue`, `stores/chat.ts`, `stores/inbox.ts`, `data/groups.ts`, `data/groupErrors.ts`, `copy/groups.ts`; the logic in the chat layer `layers/chat/`; docs/plans/groups.md, G3)
 Purpose: a group chat of up to 30 members as a third kind of conversation in Friends' one list and in the chat's own route; the info
 (members, leave) and, for admins, making and managing groups by hand (G4, below). Mute, push and the entry from a call are the
 following packages (G5, G6).
@@ -1154,6 +1154,51 @@ Flow: `web/e2e/chat.spec.ts`, „a group made by hand“: Ida makes a group with
 in the chat and answers; Ida sees Berit's name over it. Rules: `web/tests/group-manage.test.ts` (the picker's list, the admin entries per row, the
 last admin), `group-manage-store.test.ts` (the create flow and the management calls against the stack), `tests/components/group-picker.test.ts` (the
 wrapper over the real `UiCheckList`), pgTAP `chat_groups_*`; screenshots (made locally, not committed): `web/scripts/groups-g4-shots.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Buddy-Reads  (web: `app/pages/lesen.vue` at `/friends/:id/lesen/:read`, `app/pages/lesen-kapitel.vue` at `/friends/:id/lesen/:read/:position` (the chat page in chapter mode: `components/chat/ChatPage.vue`), `components/buddy/*`, `stores/buddyRead.ts`, `stores/chat.ts`, `data/buddyReads.ts`, `data/chat.ts`, `data/realtime.ts`, `copy/buddyRead.ts`; the logic in the chat layer `layers/chat/` (`chapters.ts`, `veil.ts`, `useBuddyRead.ts`); docs/plans/groups.md, G11 and G12, mock g10–g14)
+Purpose: one book and its chapters inside a group, nothing that tracks reading. Her marker „Bis Kapitel n gelesen“ is the one thing she records; it opens
+the threads up to n, every other chapter is veiled by the app (not the database: a courtesy among readers) until she opens it anyway.
+States: the pill (none · one read · several) · the buddy read (loading · ready · error · no chapters) · a chapter's thread (loading · veiled · ready · unavailable)
+· the sheets (marker, divide, new, edit, the admins' menu).
+- **The pill** (`buddy.pill`, in `UiChatThread`'s `banner` slot under the group chat's top bar): „Buddy-Read · Effi Briest · bis Kapitel 6 · 4 neu“ (a part is
+  left out when it has nothing to say); with several active reads „3 Buddy-Reads · 4 neu“, which opens a sheet that lists them (`buddy.pillSheet`). Counts and names
+  only, never a comment's words. The group's list is `group_buddy_reads`, kept fresh by `buddy_read.changed` and `chapter.message.new`.
+- **The buddy read** (`buddy.screen`): the head (cover, title in the serif, author, the mono line „Buddy-Read · 22 Kapitel · ab 23. Oktober“, „Zum Aufruf“ when she may read
+  the call), „Dein Stand“ as a row (→ „Wie weit bist du?“), „Kapitel“ as one `UiRowGroup` of `UiThreadRow`: the number in mono, the title, the faces of who is
+  there (the members whose marker stands on it: one image named „Lena und Sofia sind hier“), the count and a „neu“ dot (open rows only); „Das ganze Buch“ last
+  („Ende“ in the list), open once she has read the last chapter. A veiled row is a button named „Kapitel 9, 12 Kommentare, verborgen“: its number, count and faces
+  only (an eye-off in the title's place), never the title (a renamed one can spoil) nor a dot. A tap on one asks (`UiConfirm` „Kapitel 9 kann dir etwas verraten.“ /
+  „Du bist bis Kapitel 6.“ / „Trotzdem öffnen“ / „Lieber nicht“); the choice is remembered on this device (`localStorage`, per member) for that chapter and her
+  marker does not move. Without chapters: „Noch keine Kapitel.“ with „Kapitel einteilen“ for admins, „Die Admins teilen sie ein.“ for members.
+- **A chapter's thread** (`chat.screen` in chapter mode): the head „Kapitel 7“, its title, the book and „12 Kommentare“; names over runs and faces as in the group; the
+  composer with `gifs` and `photoAccept`, **no microphone**, and two chips next to Foto and GIF: „Stelle“ (the book card, `quote` only, the buddy read's book fixed)
+  and „Spoiler“ (a toggle, `aria-pressed`, for the next comment or photo, then off again). A spoiler comment of somebody else is `UiBubble` `veiled` („Spoiler · Zum
+  Lesen antippen“, a button; its words and photo are not in the accessibility tree until tapped); hers is shown to her. **A photo in a veiled chapter is never signed**, a
+  spoiler photo only after the tap (`layers/chat` `mayLoadMedia`): no thumbnail, no egress. A thread opened ahead of her marker ends above the composer with
+  „Kapitel 7 gelesen“, which moves her marker on her word only. Archived: read-only (the composer's place says so). Reached by its address (a push, a card) with the
+  chapter veiled, the page asks first (`buddy.veiled`). Her reads move her own cursor per chapter (`mark_read` with `p_chapter`), never the chat's.
+- **„Wie weit bist du?“** (`buddy.markerSheet`): native radios in one `fieldset` („Noch nicht angefangen“ first, then „Bis Kapitel n“), „Sichern“, the footnote „Die anderen
+  sehen nur das Kapitel, nie die Seite.“ The whole book is no choice. A refused marker (out of range) goes back as it was, with the database's sentence.
+- **Admins only** (D21; members see none of this, the database refuses it as „Das dürfen nur Admins.“): the ⋯ of the buddy read's top bar → „Kapitel bearbeiten“ (titles, one
+  more at the end, one taken away: refused with comments), „Buddy-Read abschließen“ / „Archivieren“ (each behind `UiConfirm`: „Alle können weiter kommentieren.“ /
+  „Danach nur noch lesbar, unter „Frühere Buddy-Reads“.“) and either one taken back („Wieder öffnen“); „Kapitel einteilen“ (`UiSegmented` „Nach Kapiteln“ / „Nach Seiten“,
+  1–100 chapters or a page count with the pages a part (50), the preview with „Das ganze Buch“ last, above 30 chapters „je 2 / je 3 zusammen“) and „Neuer Buddy-Read“
+  (the same sheet with the book first, from the group info; at most three active, then the row is gone and the sentence stands under the list).
+- **The group info** has „Buddy-Reads“ (the active ones with her chapter and the news, „Abgeschlossen“, „Frühere Buddy-Reads“ for archived) and, for admins, „Neuer Buddy-Read“.
+  The „Wer liest mit?“ sheet of a call has the row „Buddy-Read: 22 Kapitel“ for members of its group. A book card in the group chat that points at a chapter reads „Kapitel 7“ and opens that
+  thread, under the same veil. The group chat's own line says „Lena hat einen Buddy-Read gestartet: Emma.“
+- **Push and settings:** the switch „Antworten in Buddy-Reads“ (`buddyReplies`, on) in Einstellungen; the push is `chapter_reply` only (the answer to her comment). No unread of a chapter reaches
+  Friends' list or the tab dot.
+- **Live:** `chapter.message.new` / `.reaction` / `.read` (not `message.*`) and `buddy_read.changed`.
+IDs: `buddy.pill`, `buddy.pillText`, `buddy.pillSheet`, `buddy.pillRow`, `buddy.screen`, `buddy.head`, `buddy.title`, `buddy.meta`, `buddy.toCall`, `buddy.stand`, `buddy.chapters`,
+`buddy.chapter.row` (`data-veiled`), `buddy.peek` (`.confirm`, `.cancel`), `buddy.empty`, `buddy.divide`, `buddy.menu`, `buddy.menuSheet`, `buddy.ask`, `buddy.editSheet`, `buddy.markerSheet`,
+`buddy.markerOption.<n>`, `buddy.setup` (`.action`), `buddy.setupCount`, `buddy.setupPages`, `buddy.setupPreviewRow`, `buddy.threadLabel`, `buddy.spoilerChip`, `buddy.quoteChip`, `buddy.markRead`,
+`buddy.veiled`, `chat.veil`, `chat.bookChapter`, `group.buddy`, `group.buddyRow`, `group.buddyNew`, `settings.pref.buddyReplies`
+Flow: `web/e2e/chat.spec.ts`, „a group made by hand“, one more step: Ida, admin, starts „Emma“ with three chapters, marks chapter 1 and comments on it; Berit sees the pill, opens chapter 1 through the
+confirm and sees the comment arrive. Rules: `web/tests/chat-layer-chapters.test.ts`, `chat-layer-veil.test.ts` (plain Node), `buddy-reads.test.ts` (the data layer and the live events against the stack),
+`chat-store-buddy.test.ts` (routing by chapter, counts, marker, a veiled photo never signed), `tests/components/buddy-read.test.ts` (the veiled row, the spoiler veil, the pill, the radios, the divide sheet, no admin entries for a
+member), pgTAP `buddy_reads_test.sql`; screenshots (made locally, not committed): `web/scripts/groups-g12-shots.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Feed  (web: `app/pages/feed/index.vue`, `[id].vue`, `components/feed/*`, `components/ReactionBar.vue`, `stores/feed.ts`, `copy/feed.ts`, `data/feed.ts`, `data/photo.ts`; waves F1 to F3, docs/plans/feed.md)

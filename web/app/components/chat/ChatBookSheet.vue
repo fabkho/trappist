@@ -10,7 +10,12 @@ import { useChatStore } from '~/stores/chat'
 // („Deine Worte (optional)“) and „Senden“. The card shows at once (the queue sends it like a message); the cover is kept by
 // our server first, 6 s at most (`store.sendBook`). A fresh draft each time the sheet opens.
 const open = defineModel<boolean>('open', { required: true })
-const props = defineProps<{ initialBook?: BookDraftBook | null }>()
+const props = defineProps<{
+  initialBook?: BookDraftBook | null
+  /** A chapter thread's „Stelle“ (G12): only a passage, of the buddy read's book (`initialBook`, its cover already ours: `coverPath`). */
+  quoteOnly?: boolean
+  coverPath?: string | null
+}>()
 const store = useChatStore()
 
 const draft = reactive<BookDraft>(newBookDraft())
@@ -20,7 +25,7 @@ const failed = ref(false)
 
 watch(open, (isOpen) => {
   if (!isOpen) return
-  Object.assign(draft, newBookDraft(), { book: props.initialBook ?? null })
+  Object.assign(draft, newBookDraft(), { book: props.initialBook ?? null }, props.quoteOnly ? { status: 'quote' } : {})
   words.value = ''
   busy.value = false
   failed.value = false
@@ -36,7 +41,7 @@ async function send() {
   }
   busy.value = true
   failed.value = false
-  const sent = await store.sendBook({ ...draft }, words.value)
+  const sent = await store.sendBook({ ...draft }, words.value, props.quoteOnly ? (props.coverPath ?? null) : undefined)
   busy.value = false
   if (sent) open.value = false
   else failed.value = true
@@ -46,7 +51,7 @@ async function send() {
 <template>
   <UiSheet v-model:open="open" :title="chat.bookSheet.title" :action="chat.bookSheet.send" :action-disabled="problem !== null || busy" testid="chat.bookSheet" @action="send">
     <div class="flex flex-col gap-md">
-      <BookFields :draft="draft" :problem="problem" :statuses="MESSAGE_BOOK_STATUSES" :busy="busy" note="" :search-hint="chat.bookSheet.searchHint" testid="chat" />
+      <BookFields :draft="draft" :problem="problem" :statuses="quoteOnly ? ['quote'] : MESSAGE_BOOK_STATUSES" :busy="busy || !!quoteOnly" note="" :search-hint="chat.bookSheet.searchHint" testid="chat" />
       <UiTextArea
         id="chat-book-words"
         v-model="words"

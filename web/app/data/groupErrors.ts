@@ -26,6 +26,21 @@ export const GROUP_RULES: Array<{ match: string; sentence: string }> = [
   { match: 'book_chat_removed', sentence: 'Du bist nicht mehr in diesem Gruppenchat.' },
   { match: 'book_chat_author_only', sentence: 'Das darf nur, wer den Aufruf gepostet hat.' },
   { match: 'message_phone_group', sentence: 'Deine Nummer teilst du nur in Chats zu zweit.' },
+  // Buddy reads (`20270509120000_buddy_reads.sql`).
+  { match: 'buddy_read_limit', sentence: 'Höchstens drei Buddy-Reads gleichzeitig in einer Gruppe.' },
+  { match: 'buddy_chapter_has_comments', sentence: 'Ein Kapitel mit Kommentaren lässt sich nicht entfernen.' },
+  { match: 'buddy_read_archived', sentence: 'Dieser Buddy-Read ist archiviert.' },
+  { match: 'message_chapter_kind', sentence: 'Sprachnachrichten gehören in den Gruppenchat.' },
+  { match: 'buddy_read_unavailable', sentence: 'Diesen Buddy-Read gibt es nicht mehr.' },
+  { match: 'buddy_chapter_unavailable', sentence: 'Dieses Kapitel gibt es nicht mehr.' },
+  { match: 'message_chapter_unavailable', sentence: 'Dieses Kapitel gibt es nicht mehr.' },
+  { match: 'buddy_chapters_locked', sentence: 'Die Einteilung lässt sich nicht mehr ändern, es gibt schon Kommentare.' },
+  { match: 'buddy_chapters_invalid', sentence: 'Bitte gib zwischen 1 und 100 Kapitel an.' },
+  { match: 'buddy_mark_invalid', sentence: 'Dieses Kapitel gibt es nicht.' },
+  { match: 'buddy_read_book_invalid', sentence: 'Dieses Buch konnte nicht übernommen werden. Bitte prüf die Angaben.' },
+  { match: 'message_spoiler_unavailable', sentence: 'Die Spoiler-Markierung gibt es nur bei Kommentaren zu einem Kapitel.' },
+  { match: 'message_book_chapter_invalid', sentence: 'Dieses Kapitel passt nicht zu dem Buch.' },
+  { match: 'buddy_read_client_id', sentence: 'Das hat nicht geklappt. Bitte versuch es noch einmal.' },
 ]
 
 /** The keys, for tests and the parity doc. */

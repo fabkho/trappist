@@ -155,6 +155,8 @@ export function systemLine(
       return `${S} ${isMe(subject, me) ? 'bist' : 'ist'} jetzt Admin.`
     case 'group_admin_removed':
       return `${S} ${isMe(subject, me) ? 'bist' : 'ist'} nicht mehr Admin.`
+    case 'buddy_read_started':
+      return `${A} ${hat} einen Buddy-Read gestartet${book ? `: ${book}` : ''}.`
     case 'call_gone':
       return 'Der Aufruf im Feed wurde gelöscht. Die Gruppe bleibt.'
     case 'call_chat_closed':

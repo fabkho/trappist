@@ -7,9 +7,10 @@ import { translateProfileError } from './profile'
 /**
  * The chat's switches (#21), read by Web Push (#18) before it sends anything: requests, messages, accepts and, since G5,
  * `groups` („Nachrichten in Gruppen“: a group's message, being added, the invitation to a call's group; one group is
- * muted in the group, `set_group_mute`).
+ * muted in the group, `set_group_mute`) and, since G12, `buddyReplies` („Antworten in Buddy-Reads“: the answer to her comment in a
+ * chapter thread, `chapter_reply`).
  */
-export const CHAT_NOTIFICATION_KINDS = ['requests', 'messages', 'accepts', 'groups'] as const
+export const CHAT_NOTIFICATION_KINDS = ['requests', 'messages', 'accepts', 'groups', 'buddyReplies'] as const
 /**
  * The Feed's six (docs/plans/feed.md, "Push"). On until she turns one off: comments on her posts, replies to her
  * comments, the end of her poll, the Orga's announcements. Off until she turns one on: reactions, a friend's new post.
@@ -40,6 +41,7 @@ export const NOTIFICATION_LABELS: Record<NotificationKind, string> = {
   messages: 'Neue Nachrichten',
   accepts: 'Angenommene Anfragen',
   groups: 'Nachrichten in Gruppen',
+  buddyReplies: 'Antworten in Buddy-Reads',
   feedComments: 'Kommentare zu deinen Beiträgen',
   feedReplies: 'Antworten auf deine Kommentare',
   feedReactions: 'Reaktionen auf deine Beiträge',
@@ -67,6 +69,7 @@ type PrefsRow = {
   feed_friend_posts: boolean
   orga_mail: boolean
   groups: boolean
+  buddy_replies: boolean
   updated_at: string | null
 }
 
@@ -82,6 +85,7 @@ const toPrefs = (r: PrefsRow): NotificationPrefs => ({
   feedFriendPosts: r.feed_friend_posts,
   orgaMail: r.orga_mail,
   groups: r.groups,
+  buddyReplies: r.buddy_replies,
   updatedAt: r.updated_at,
 })
 
@@ -117,6 +121,7 @@ export function createNotificationPrefs(client: SupabaseClient) {
           p_feed_friend_posts: changes.feedFriendPosts ?? null,
           p_orga_mail: changes.orgaMail ?? null,
           p_groups: changes.groups ?? null,
+          p_buddy_replies: changes.buddyReplies ?? null,
         })
         .single<PrefsRow>()
       if (error || !data) return failed(translateProfileError(error?.message ?? ''))

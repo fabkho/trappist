@@ -41,11 +41,11 @@ export const chat = {
 
   /**
    * A spoiler (`UiBubble` `veiled`): words and picture stay out of sight until the reader taps, so the bubble's one
-   * button reads „Spoiler · Trotzdem anzeigen“.
+   * button reads „Spoiler · Zum Lesen antippen“ (a button for VoiceOver; docs/plans/groups.md, chapter threads).
    */
   veiled: {
     label: 'Spoiler',
-    show: 'Trotzdem anzeigen',
+    show: 'Zum Lesen antippen',
   },
 
   /** The conversation cannot be opened (not hers, not connected, gone). */

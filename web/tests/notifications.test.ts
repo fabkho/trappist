@@ -31,6 +31,7 @@ describe('notification settings', () => {
         feedFriendPosts: false,
         orgaMail: true,
         groups: true,
+        buddyReplies: true,
         updatedAt: null,
       },
       error: null,
@@ -60,6 +61,10 @@ describe('notification settings', () => {
     expect((await mine.set({ messages: true })).data).toMatchObject({ groups: false, messages: true })
     expect((await mine.set({ groups: true })).data).toMatchObject({ groups: true })
 
+    // „Antworten in Buddy-Reads“ (G12): on until turned off, changes only itself.
+    expect((await mine.set({ buddyReplies: false })).data).toMatchObject({ buddyReplies: false, groups: true, messages: true })
+    expect((await mine.set({ buddyReplies: true })).data).toMatchObject({ buddyReplies: true })
+
     expect((await createNotificationPrefs(berit.client).get()).data).toMatchObject({
       requests: true,
       messages: true,
@@ -72,7 +77,7 @@ describe('notification settings', () => {
   })
 
   it('names the group switch like the settings do, among the chat\'s', () => {
-    expect(CHAT_NOTIFICATION_KINDS).toEqual(['requests', 'messages', 'accepts', 'groups'])
+    expect(CHAT_NOTIFICATION_KINDS).toEqual(['requests', 'messages', 'accepts', 'groups', 'buddyReplies'])
     expect(NOTIFICATION_LABELS.groups).toBe('Nachrichten in Gruppen')
   })
 

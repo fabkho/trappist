@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { buddyRead as buddyCopy } from '~/copy/buddyRead'
 import { feedBook as copy } from '~/copy/feedBook'
 import { bookOfPost } from '~/data/feed'
+import { useBuddyReadStore } from '~/stores/buddyRead'
 import { useFeedStore } from '~/stores/feed'
 import { useSessionStore } from '~/stores/session'
 import { chatStateOf, inviteesOf } from './callChat'
@@ -42,6 +44,24 @@ function toBook() {
 }
 
 const meId = computed(() => session.user?.id ?? null)
+
+// „Buddy-Read: 22 Kapitel“ (G12): a member of the call's group gets a row to the buddy read made for this call.
+const buddy = useBuddyReadStore()
+const inGroup = computed(() => chatState.value === 'in' || chatState.value === 'authorOpen')
+const groupId = computed(() => livePost.value?.book?.groupId ?? null)
+watch(
+  () => (joinersOpen.value && inGroup.value ? groupId.value : null),
+  (conversation) => {
+    if (conversation) void buddy.loadList(conversation)
+  },
+  { immediate: true },
+)
+const callRead = computed(() => (groupId.value && livePost.value ? (buddy.lists[groupId.value]?.find((r) => r.sourceId === livePost.value!.id) ?? null) : null))
+function openBuddyRead() {
+  if (!callRead.value || !groupId.value) return
+  store.closeJoiners()
+  void router.push(`/friends/${groupId.value}/lesen/${callRead.value.id}`)
+}
 
 // The call as the store holds it now (the sheet's snapshot goes stale after a join or a creation).
 const livePost = computed(() => store.postById(call.value?.id) ?? call.value)
@@ -136,6 +156,9 @@ function openMember(id: string) {
           @join="joinChat"
           @open="openChat"
         />
+        <UiRowGroup v-if="callRead && inGroup">
+          <UiRow as="button" icon="read" chevron :label="buddyCopy.call.row(callRead.chapterCount)" data-testid="feed.joinersBuddyRead" @click="openBuddyRead" />
+        </UiRowGroup>
       </div>
     </UiSheet>
 

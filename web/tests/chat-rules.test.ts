@@ -85,6 +85,9 @@ describe('a message as the app reads it', () => {
       actorId: null,
       subjectId: null,
       hidden: false,
+      chapterId: null,
+      spoiler: false,
+      buddyReadId: null,
     })
   })
 

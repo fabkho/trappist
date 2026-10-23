@@ -407,19 +407,19 @@ export function toResult<T>(answer: Loaded<T>): Result<T> {
   return { ok: false, error: answer.error, retryable: isRetryable({ error: answer.error, field: null }) }
 }
 
-/** A message as the layer's `ChatRecord` (a group has no chapters yet: `chapterId` null, no spoiler). */
+/** A message as the layer's `ChatRecord` (the group chat has no chapter: `chapterId` null). */
 export function toChatRecord(message: Message): ChatRecord {
   return {
     id: message.id,
     conversationId: message.conversationId,
-    chapterId: null,
+    chapterId: message.chapterId,
     senderId: message.senderId,
     clientId: message.clientId,
     kind: message.kind,
     body: message.body,
     createdAt: message.createdAt,
     replyTo: message.replyTo,
-    spoiler: false,
+    spoiler: message.spoiler,
     media: message.media
       ? { kind: message.media.kind, path: message.media.path, url: message.media.url, width: message.media.width, height: message.media.height }
       : null,
@@ -471,24 +471,25 @@ export function createChatAdapter(client: SupabaseClient, deps: ChatAdapterDeps)
   return {
     me: deps.me,
     can: (action, conversationId) => deps.can?.(action, conversationId) ?? action === 'write',
-    async page({ conversationId, before, after, limit }) {
+    async page({ conversationId, chapterId, before, after, limit }) {
       const answer =
         after !== undefined && after !== null
-          ? await chat.messagesSince(conversationId, after)
-          : await chat.messages(conversationId, { before: before ?? null, limit })
+          ? await chat.messagesSince(conversationId, after, chapterId)
+          : await chat.messages(conversationId, { before: before ?? null, limit, chapterId })
       if (answer.error !== null) return toResult(answer)
       const list = Array.isArray(answer.data) ? answer.data : answer.data.messages
       return { ok: true, value: list.map(toChatRecord) }
     },
     async send(job: SendJob) {
+      const where = { chapterId: job.chapterId, spoiler: job.spoiler }
       const answer =
         job.kind === 'media' && job.media
-          ? await chat.sendMedia(job.conversationId, job.media as Parameters<typeof chat.sendMedia>[1], job.clientId, job.replyTo)
-          : await chat.send(job.conversationId, job.body, job.clientId, job.replyTo)
+          ? await chat.sendMedia(job.conversationId, job.media as Parameters<typeof chat.sendMedia>[1], job.clientId, job.replyTo, where)
+          : await chat.send(job.conversationId, job.body, job.clientId, job.replyTo, where)
       return answer.error === null ? { ok: true, value: toChatRecord(answer.data) } : toResult(answer)
     },
-    async markRead({ conversationId, upTo }) {
-      const answer = await chat.markRead(conversationId, upTo)
+    async markRead({ conversationId, chapterId, upTo }) {
+      const answer = await chat.markRead(conversationId, upTo, chapterId)
       return answer.error === null ? { ok: true, value: undefined } : toResult(answer)
     },
     async react(messageId, emoji) {
