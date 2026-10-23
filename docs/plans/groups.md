@@ -1079,4 +1079,5 @@ Open after G0–G12. Each one is small; none blocks the release.
 - **Composer chip order.** The book card („Lesestand teilen“) is the last chip, not the first as in the mock (G7; the base's `actions` slot comes after Foto and GIF).
 - **Generic radio sheet to the base.** `BuddyMarkerSheet` and `ChatGroupMute` are radio rows in a sheet; `UiRow` has no radio mode. A base radio row would let both move out of the app (D25; G5, G12).
 - **Database CPU with groups.** The plan's risk stands: watch the CPU chart on Pro's Micro with the first real groups (Risks, above). The lever is the compute add-on, not the code.
+- **Orga numbers for groups and buddy reads.** The Datenschutz (G10, approved) says the Orga sees how many groups were created and how many buddy reads were started and finished. The Orga screen that shows these counts is built in its own PR; until it lands the sentence is ahead of the app.
 - **Realtime per-second quota.** A burst of 16 messages in one second in a 30-member group reaches Pro's 500 deliveries a second (G2 measurement); a 30-member group with a burst is the case to watch.
