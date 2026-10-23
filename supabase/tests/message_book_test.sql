@@ -85,12 +85,12 @@ select tests.connect(:'fay', :'dora') as c_fd \gset
 
 -- ------------------------------------------------------------------- the shape
 
-select ok(to_regprocedure('public.send_book(uuid, jsonb, text, uuid, uuid)') is not null, 'send_book exists');
-select ok(has_function_privilege('authenticated', 'public.send_book(uuid, jsonb, text, uuid, uuid)', 'execute'),
+select ok(to_regprocedure('public.send_book(uuid, jsonb, text, uuid, uuid, uuid, boolean)') is not null, 'send_book exists');
+select ok(has_function_privilege('authenticated', 'public.send_book(uuid, jsonb, text, uuid, uuid, uuid, boolean)', 'execute'),
   'for a signed-in member');
-select ok(not has_function_privilege('anon', 'public.send_book(uuid, jsonb, text, uuid, uuid)', 'execute'), 'and not for anon');
+select ok(not has_function_privilege('anon', 'public.send_book(uuid, jsonb, text, uuid, uuid, uuid, boolean)', 'execute'), 'and not for anon');
 select ok(not has_function_privilege('authenticated',
-    'public.post_message(uuid, text, text, uuid, text, text, integer, integer, text, integer, smallint[], uuid, jsonb)', 'execute'),
+    'public.post_message(uuid, text, text, uuid, text, text, integer, integer, text, integer, smallint[], uuid, jsonb, uuid, boolean)', 'execute'),
   'the shared insert stays closed');
 select is((select is_nullable from information_schema.columns
             where table_schema = 'public' and table_name = 'messages' and column_name = 'book'),
