@@ -76,6 +76,55 @@ export async function assertStackRunning(): Promise<void> {
 }
 
 /**
+ * Lifts the local Realtime server's event rate limit, once per run.
+ *
+ * Why: the tenant of a self-hosted stack carries Realtime's own default, 100 events a second
+ * (`TENANT_MAX_EVENTS_PER_SECOND`), and that is far below what this suite produces — one feed post
+ * fans out to every member, and a full run bursts through ~2000 events a second. Realtime counts them
+ * in five-second buckets over the last twelve (`Realtime.RateCounter`: `avg = sum / buckets / 5`), and
+ * while the average sits above the limit the replication connection drops every broadcast a trigger
+ * writes and logs `UnableToBroadcastChanges: :too_many_requests`
+ * (`Realtime.Tenants.ReplicationConnection.check_rate_limit`). The event is then simply gone: the test
+ * that waits for it (`realtime.test.ts`, `chat-store-groups.test.ts`, and every store that learns of a
+ * message only from its channel) times out although nothing is wrong with the app, and so does the e2e
+ * flow that watches a message or a group arrive live (`e2e/chat.spec.ts`).
+ *
+ * It is the local stack's limit, not the product's: production's tenant belongs to the project's plan,
+ * and a member's own client never produces this load. So the limit is raised for the stack (100_000, a
+ * thousandfold the default and still bounded) through Realtime's own admin API, the one path that
+ * restarts the tenant's rate counter — a plain `update _realtime.tenants` is not even allowed for
+ * `postgres`, and it would not take effect. The call is idempotent and survives the run; a stack that
+ * is recreated (`supabase stop --no-backup`, `db reset`, or a restart of the realtime container, whose
+ * seed recreates the tenant) starts at the default again, and the next run raises it again.
+ */
+export async function raiseRealtimeEventLimit(limit = 100_000): Promise<void> {
+  // The admin API is behind the same Kong (`/realtime/v1/api`), and it takes a token signed with the
+  // stack's JWT secret: the service role key already is one. The stack has one tenant (`realtime-dev`),
+  // and its external id is asked for rather than assumed.
+  const headers = { authorization: `Bearer ${serviceRoleKey()}`, 'content-type': 'application/json' }
+  const tenants = await fetch(`${stack.url}/realtime/v1/api/tenants`, { headers }).catch(() => null)
+  if (!tenants?.ok) {
+    throw new Error(
+      `Realtime's admin API did not answer at ${stack.url}/realtime/v1/api/tenants (${tenants?.status ?? 'no response'}). ` +
+        'The suite needs it to lift the local tenant\'s event rate limit (tests/support/stack.ts).',
+    )
+  }
+  for (const tenant of (await tenants.json()).data as { external_id: string; max_events_per_second: number }[]) {
+    if (tenant.max_events_per_second >= limit) continue
+    const patched = await fetch(`${stack.url}/realtime/v1/api/tenants/${tenant.external_id}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ tenant: { max_events_per_second: limit } }),
+    })
+    if (!patched.ok) {
+      throw new Error(
+        `Raising tenant ${tenant.external_id}'s max_events_per_second to ${limit} failed: ${patched.status} ${await patched.text()}`,
+      )
+    }
+  }
+}
+
+/**
  * Every address a run invents ends here, which is what makes a run independent
  * of whatever the developer's database already holds — nothing is counted, and
  * the teardown removes exactly this domain.

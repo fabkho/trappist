@@ -100,15 +100,25 @@ $$;
 
 select is((select count(*)::int from jitter2_sample where lat is null), 0,
   'a second place is stored with its jittered point');
-select is((select count(*)::int from jitter2_sample where lat = 47.996 or lng = 7.8494), 0,
-  'the stored second point is never the centre that was sent');
+-- Der gesendete Mittelpunkt selbst wird nie gespeichert: der Ring von jitter_point() beginnt bei
+-- 100 m, und profiles_prepare rundet auf sechs Nachkommastellen (~11 cm). Ein Zug kann deshalb auf
+-- EINER Achse genau auf dem Mittelpunkt landen (ein fast rechtwinkliger Zug: cos bzw. sin ≈ 0), auf
+-- beiden nie. Gemessen wird darum der Abstand: er bleibt über ~100 m. (Vorher stand hier
+-- „lat = 47.996 or lng = 7.8494" = 0 — das schlug in etwa jedem hundertsten Lauf fehl, als ein Zug
+-- fast senkrecht fiel.)
+select ok((select min(public.matching_km(47.996, 7.8494, lat, lng)) from jitter2_sample) > 0.09,
+  'no stored second point is the centre that was sent: every draw keeps the ring''s ~100 m');
 select ok((select max(public.matching_km(47.996, 7.8494, lat, lng)) from jitter2_sample) <= 2.5,
   'and never further than ~2 km from it');
 select ok((select max(public.matching_km(47.996, 7.8494, lat, lng)) from jitter2_sample) > 1,
   'yet it really moves: some points land well away from the centre');
 select ok((select count(distinct (lat, lng)) from jitter2_sample) = 200,
   'and every write gets its own offset');
-select is((select count(distinct (sign(lat - 47.996), sign(lng - 7.8494)))::int from jitter2_sample), 4,
+-- Die Punkte, deren eine Achse auf dem Mittelpunkt gerundet ist (siehe oben), tragen dort das
+-- Vorzeichen 0 und sind keine Richtung; ihrer sind höchstens ein oder zwei von zweihundert, und sie
+-- zählen hier nicht mit.
+select is((select count(distinct (sign(lat - 47.996), sign(lng - 7.8494)))::int from jitter2_sample
+             where lat <> 47.996 and lng <> 7.8494), 4,
   'the offsets spread in every direction');
 select is((select count(*)::int from jitter2_sample where lat <> round(lat::numeric, 6)::float8
                                                         or lng <> round(lng::numeric, 6)::float8), 0,

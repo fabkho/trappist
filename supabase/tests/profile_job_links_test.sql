@@ -14,9 +14,9 @@ create schema if not exists tests;
 
 insert into public.invite_codes (code, label, max_uses) values ('JOBL', 'job and links tests', 10);
 
-create or replace function tests.signup(p_email text, p_name text)
+create or replace function tests.signup(p_email text, p_name text, p_id uuid default gen_random_uuid())
 returns uuid language plpgsql as $$
-declare v_id uuid := gen_random_uuid();
+declare v_id uuid := p_id;
 begin
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data,
                           email_confirmed_at, created_at, updated_at)
@@ -47,7 +47,10 @@ begin
 end;
 $$;
 
-select tests.signup('jl-lena@example.com', 'Lena') as lena_id \gset
+-- Lena bekommt eine feste Kennung, die „1988" enthält: die Prüfung unten, dass das Geburtsjahr
+-- nirgends steht, darf sich nicht an ihrer uuid stoßen (deren Hex-Text zufällig ein Jahr enthalten
+-- kann — das war der Wackler).
+select tests.signup('jl-lena@example.com', 'Lena', '1988a1b2-0000-4000-8000-000000000001') as lena_id \gset
 select tests.signup('jl-mia@example.com', 'Mia') as mia_id \gset
 select tests.signup('jl-olga@example.com', 'Olga') as olga_id \gset
 select tests.signup('jl-nina@example.com', 'Nina') as nina_id \gset
@@ -77,8 +80,12 @@ select results_eq(format($$ select job, birthday from public.member_profile(%L) 
   $$ values ('Buchhändlerin'::text, '03-12'::text) $$,
   'a member sees her Beruf and her birthday as MM-DD');
 select is((select birthday from public.member_profile(auth.uid())), '07-30', 'her own sheet has it too');
-select ok(not exists (select 1 from public.member_profile(:'lena_id') m
-                       where m::text like '%1988%'),
+-- Jeder Wert, den das Blatt trägt, wird geprüft — außer ihrer Kennung: eine uuid ist Hex, und vier
+-- davon können zufällig „1988" ergeben. Das war der Wackler dieses Tests (etwa jeder zweitausendste
+-- Lauf); mit Lenas fester Kennung oben ist der Fall jetzt immer da.
+select ok(not exists (select 1 from public.member_profile(:'lena_id') m,
+                            jsonb_each_text(to_jsonb(m) - 'id') f
+                       where f.value like '%1988%'),
   'the year of birth is nowhere in what a member reads');
 select is((select job from public.member_profile(:'olga_id')), null::text, 'no Beruf: null');
 select throws_ok(format($$ select birth_date from public.profiles where id = %L $$, :'lena_id'),

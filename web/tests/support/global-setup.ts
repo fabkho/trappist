@@ -1,4 +1,12 @@
-import { assertStackRunning, sql, TEST_DOMAIN, TEST_INVITE_LABEL, TEST_OPTION_PREFIX, TEST_WEEKEND_PREFIX } from './stack'
+import {
+  assertStackRunning,
+  raiseRealtimeEventLimit,
+  sql,
+  TEST_DOMAIN,
+  TEST_INVITE_LABEL,
+  TEST_OPTION_PREFIX,
+  TEST_WEEKEND_PREFIX,
+} from './stack'
 
 /**
  * How old another run's fixtures must be before this run sweeps them too. A
@@ -79,6 +87,12 @@ async function sweep() {
 
 export async function setup() {
   await assertStackRunning()
+  // Once per run, before any file: the local Realtime server drops broadcasts while the run is
+  // above its tenant's 100 events a second, and the tests and flows that wait for one then time out
+  // (`raiseRealtimeEventLimit` in stack.ts says why, and what production has instead). The e2e and
+  // guide runs come through this same `setup()` (`e2e/support/global-sweep.ts`, the guide config),
+  // so the flows that wait on a live event get it too.
+  await raiseRealtimeEventLimit()
   await sweep()
 }
 
