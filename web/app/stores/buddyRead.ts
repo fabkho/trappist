@@ -256,11 +256,9 @@ export const useBuddyReadStore = defineStore('buddyRead', () => {
       const summary = lists[read.conversationId]?.find((r) => r.id === read.id)
       if (summary && chapterOpen(chapter.id)) summary.unread++
     })
-    live.on('resync', () => {
-      gate.forget()
-      for (const id of Object.keys(lists)) void loadList(id, { force: true })
-      for (const id of Object.keys(reads)) void load(id, { force: true })
-    })
+    // A return to the foreground reads nothing by itself (r10: the database's load): what may have been missed is read with the
+    // next open, and the open screens follow `buddy_read.changed`. A resync only makes the cache stale.
+    live.on('resync', () => gate.forget())
   }
 
   /** She left a group: nothing of its buddy reads stays. */

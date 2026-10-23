@@ -435,10 +435,6 @@ watch(
   },
   { immediate: true },
 )
-// Back from a buddy read: the counts moved.
-onMounted(() => {
-  if (!chapterMode.value) void buddy.loadList(id.value)
-})
 
 function openRead(readIdToOpen: string) {
   void navigateTo(`/friends/${id.value}/lesen/${readIdToOpen}`)
