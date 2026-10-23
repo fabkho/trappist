@@ -44,7 +44,7 @@ const changed = computed(() => post.value != null && !post.value.deleted && post
 // …or comment (wave F2): the same two texts and the same three actions.
 const comment = computed(() => r.value?.comment ?? null)
 const commentChanged = computed(() => comment.value != null && !comment.value.deleted && comment.value.body !== comment.value.excerpt)
-// …or one message of a group (G8, D7): its excerpt and the group's name, hidden or shown again; nothing else of the group.
+// …or one message of a group (G8, D7): its excerpt, hidden or shown again; nothing else of the group.
 const message = computed(() => r.value?.message ?? null)
 const deleting = ref(false)
 async function deletePost() {
@@ -117,7 +117,7 @@ function ban() {
           <OrgaRow :title="orga.report.where" data-testid="orgaReport.origin">
             <template #trail>
               <span class="min-w-0 truncate text-body text-ink-muted" data-testid="orgaReport.originTitle">
-                {{ r.fromMessage ? orga.report.message.fromMessage : r.fromChat ? orga.report.fromChat : r.fromPost ? feedCopy.orga.fromPost : r.fromComment ? feedCopy.orga.fromComment : orga.report.fromProfile }}
+                {{ r.fromMessage ? (message?.fromBuddyRead ? orga.report.message.fromBuddyRead : orga.report.message.fromMessage) : r.fromChat ? orga.report.fromChat : r.fromPost ? feedCopy.orga.fromPost : r.fromComment ? feedCopy.orga.fromComment : orga.report.fromProfile }}
               </span>
             </template>
           </OrgaRow>
@@ -208,12 +208,10 @@ function ban() {
 
         <!-- The group message (D7): what was reported and the Orga's hide; she never opens the group -->
         <section v-if="message" class="flex flex-col gap-sm" data-testid="orgaReport.message" :data-deleted="message.deleted || undefined" :data-hidden="message.hidden || undefined">
-          <h2 class="eyebrow">{{ orga.report.message.title }}</h2>
-          <p class="text-caption text-ink-muted">
+          <h2 class="eyebrow" data-testid="orgaReport.messageTitle">{{ message.fromBuddyRead ? orga.report.message.titleBuddyRead : orga.report.message.title }}</h2>
+          <p v-if="message.deleted || message.hidden" class="text-caption text-ink-muted">
             <template v-if="message.deleted">{{ orga.report.message.gone }}</template>
-            <template v-else>
-              <span data-testid="orgaReport.messageGroup">{{ message.groupName ? orga.report.message.group(message.groupName) : '' }}</span><template v-if="message.hidden"> · {{ orga.report.message.hidden }}</template>
-            </template>
+            <template v-else>{{ orga.report.message.hidden }}</template>
           </p>
           <div class="flex flex-col gap-xs rounded-md bg-fill p-md edge-faint">
             <p class="eyebrow">{{ orga.report.message.textThen }}</p>

@@ -2014,6 +2014,10 @@ Head (layout C, a Libellus tab like Friends): the mono date eyebrow ("Samstag ·
   `?ansicht=unvollstaendig`; Gesperrt → `?ansicht=gesperrt`. Neu diese Woche counts complete profiles of the
   last seven days, like Mitglieder and like the list its link opens (#48): a member still in the wizard is
   only Profil unvollständig, and the figure can never be the larger one.
+- Gruppen (`OrgaGroupStats`, `orga.groupStats`; `admin_group_stats()`, owner decision 2026-10-23: the Orga sees only numbers about
+  groups and buddy reads, never a name): four figures, two by two between hairlines, not links — Gruppen angelegt (all that exist),
+  Neu in 30 Tagen, Buddy-Reads gestartet, Buddy-Reads beendet — and under them „Bestehende Gruppen und Buddy-Reads. Gelöschte zählen
+  nicht mit.“ (a deleted group is gone with its reads, nothing keeps its number). Shown once the numbers are read; a failed read leaves them out.
 - Nächstes Wochenende (eyebrow, and "Alle Wochenenden ›" → `/orga/wochenenden`): the next one as a raised card —
   its title in the serif, dates · place in mono, the faces of up to five who are going and "<n> dabei" → 
   `/orga/wochenenden`; none: a row "Gerade ist kein Wochenende geplant."
@@ -2189,6 +2193,12 @@ IDs: `shell.back`, `shell.title`, `orga.eyebrow` (the frame); `orgaReports.scree
 Flow: `web/e2e/orga-core.spec.ts` (a report from a chat shows no message of it; a deleted reporter reads "anonym";
 "Erledigt" stores Nina and the time)
 - [x] Web  - [ ] iOS  - [ ] Android
+
+> **Groups in Meldungen and the Protokoll (2026-10-23, owner decision):** a reported group message shows the Orga its words, reason, note
+> and author, and neither the group's nor the book's name: the row says „Nachricht aus einem Gruppenchat“, the detail's title the same
+> (`orga.report.message.title`, `fromMessage`) or, for a chapter comment (the excerpt starts „Kapitel 7“ / „Das ganze Buch“, no book title), „Kommentar
+> aus einem Buddy-Read“ (`titleBuddyRead`, `fromBuddyRead`). `admin_report` has no `group_name`; the Protokoll's `message_hidden` /
+> `message_unhidden` read „hat eine Nachricht von <Name> ausgeblendet“ with no group in the detail.
 
 ### Protokoll  (web: `app/pages/orga/protokoll.vue`)
 Purpose: what the Orga changed (#26). The database writes each line; reading is not logged; no member's words in it.

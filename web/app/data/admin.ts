@@ -54,6 +54,23 @@ export type Overview = {
   nextWeekend: NextWeekend | null
 }
 
+/** The Orga's numbers about groups and buddy reads (`admin_group_stats`): counts only, no name, no id. */
+export type GroupStats = {
+  /** Groups that exist (a deleted group is gone, and nobody keeps its number). */
+  groups: number
+  /** Of those, made in the last 30 days. */
+  groupsLast30Days: number
+  buddyReadsStarted: number
+  buddyReadsFinished: number
+}
+
+type GroupStatsRow = {
+  groups: number
+  groups_last_30_days: number
+  buddy_reads_started: number
+  buddy_reads_finished: number
+}
+
 /** upcoming: active, not over (soonest first) · past: active, over (newest first) · retired: inactive. */
 export type WeekendState = 'upcoming' | 'past' | 'retired'
 
@@ -312,14 +329,17 @@ export type ReportedComment = {
   deleted: boolean
 }
 
+/** What `chapter_label` puts first in the excerpt of a chapter comment (no book title: the Orga reads no names). */
+const BUDDY_READ_EXCERPT = /^(Kapitel \d+|Das ganze Buch)(\n|$)/
+
 /** The group message a report is about (D7): the words as they were when she reported it, never the group itself. */
 export type ReportedMessage = {
   /** Null once the message is gone. */
   id: string | null
   /** The words when she reported it („Foto“ / „GIF“ / „Sprachnachricht“ for those; a book card as the Feed words it). */
   excerpt: string | null
-  /** The group's name (nothing else of the group reaches the Orga). */
-  groupName: string | null
+  /** A comment from a buddy read's chapter (its excerpt starts with the chapter: „Kapitel 7“ / „Das ganze Buch“), not a group chat line. */
+  fromBuddyRead: boolean
   createdAt: string | null
   /** The Orga hid it: everybody but its author reads „Von der Orga ausgeblendet.“. */
   hidden: boolean
@@ -687,7 +707,6 @@ type ReportDetailRow = {
   message?: {
     id: string | null
     excerpt: string | null
-    group_name: string | null
     created_at: string | null
     hidden: boolean
     deleted: boolean
@@ -850,6 +869,19 @@ export function createAdmin(client: SupabaseClient) {
               attendees: o.next_weekend.attendees,
             }
           : null,
+      })
+    },
+
+    /** The numbers about groups and buddy reads: counts only. */
+    async groupStats(): Promise<Loaded<GroupStats>> {
+      const result = await call<GroupStatsRow>('admin_group_stats')
+      if (result.error !== null) return result
+      const s = result.data
+      return loaded({
+        groups: s.groups,
+        groupsLast30Days: s.groups_last_30_days,
+        buddyReadsStarted: s.buddy_reads_started,
+        buddyReadsFinished: s.buddy_reads_finished,
       })
     },
 
@@ -1133,7 +1165,7 @@ export function createAdmin(client: SupabaseClient) {
           ? {
               id: r.message.id,
               excerpt: r.message.excerpt,
-              groupName: r.message.group_name,
+              fromBuddyRead: BUDDY_READ_EXCERPT.test(r.message.excerpt ?? ''),
               createdAt: r.message.created_at,
               hidden: r.message.hidden,
               deleted: r.message.deleted,

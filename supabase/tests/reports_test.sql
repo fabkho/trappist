@@ -253,12 +253,12 @@ select ok(not exists (select 1 from public.admin_reports() where from_message an
   'and not about a post or a comment');
 select is((select array_agg(k order by k) from jsonb_object_keys(
               (public.admin_report((select r.id from public.reports r where r.message_id = :'hm')) -> 'message')) k),
-  array['created_at', 'deleted', 'excerpt', 'group_name', 'hidden', 'id'],
-  'the message is the excerpt, the group''s name and its state: nothing else');
+  array['created_at', 'deleted', 'excerpt', 'hidden', 'id'],
+  'the message is the excerpt and its state: nothing else');
 select is(public.admin_report((select r.id from public.reports r where r.message_id = :'hm')) #>> '{message,excerpt}',
   'Das ist unter aller Würde.', 'the excerpt is the words as they were');
-select is(public.admin_report((select r.id from public.reports r where r.message_id = :'hm')) #>> '{message,group_name}',
-  'Lesekreis', 'with the group''s name');
+select ok(public.admin_report((select r.id from public.reports r where r.message_id = :'hm'))::text not like '%Lesekreis%',
+  'the report carries no group name');
 select ok(not (public.admin_report((select r.id from public.reports r where r.message_id = :'hm')) ? 'members'),
   'no member list');
 select ok(not (public.admin_report((select r.id from public.reports r where r.message_id = :'hm'))::text like '%Noch eine Zeile%'
@@ -277,8 +277,8 @@ select lives_ok(format($$ select public.admin_hide_message(%L) $$, :'hm'), 'the 
 select lives_ok(format($$ select public.admin_hide_message(%L) $$, :'hm'), 'twice is harmless');
 select is((select array_agg(action order by id) from public.admin_log_entries(200) where target_id = :'hm'),
   array['message_hidden'], 'the Protokoll has one line');
-select is((select target_label || ' ' || (detail ->> 'group') from public.admin_log_entries(200) where target_id = :'hm'),
-  'Hugo Lesekreis', 'naming the sender and the group');
+select is((select target_label || ' ' || detail::text from public.admin_log_entries(200) where target_id = :'hm'),
+  'Hugo {}', 'naming the sender, not the group');
 
 select tests.act_as(:'ines_id');
 select throws_ok(format($$ select public.admin_hide_message(%L) $$, :'hm2'),

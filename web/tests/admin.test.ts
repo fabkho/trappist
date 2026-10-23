@@ -76,6 +76,7 @@ describe('the Orga', () => {
     expect((await member.members()).error).toBe(refused)
     expect((await member.reports()).error).toBe(refused)
     expect((await member.logEntries()).error).toBe(refused)
+    expect((await member.groupStats()).error).toBe(refused)
     expect((await member.ban(berit.id)).error).toBe(refused)
     expect((await member.createInvite({ label: TEST_INVITE_LABEL, maxUses: 1 })).error).toBe(refused)
   })
@@ -475,7 +476,7 @@ describe('the Orga', () => {
     expect(detail.message).toEqual({
       id: messageId,
       excerpt: 'Das gehört nicht hierher.',
-      groupName: 'Lesekreis',
+      fromBuddyRead: false,
       createdAt: expect.any(String),
       hidden: false,
       deleted: false,
@@ -483,6 +484,7 @@ describe('the Orga', () => {
     // Nothing else of the group reaches her: not the other line, not a member, and she cannot open it.
     expect(JSON.stringify(detail)).not.toContain('Eine ganz andere Zeile')
     expect(JSON.stringify(detail)).not.toContain('Fritz')
+    expect(JSON.stringify(detail)).not.toContain('Lesekreis')
     expect((await createChat(orga.client).messages(group)).error).toBe('Dieses Gespräch ist gerade nicht verfügbar.')
 
     // A member cannot hide it; the Orga can, and everybody but its author reads it blank.
@@ -498,7 +500,19 @@ describe('the Orga', () => {
 
     const log = (await admin.logEntries({ limit: 200 })).data!.filter((l) => l.targetId === messageId)
     expect(log.map((l) => l.action).sort()).toEqual(['message_hidden', 'message_unhidden'])
-    expect(log[0]).toMatchObject({ targetLabel: 'Emil Gruppe', detail: { group: 'Lesekreis' } })
+    expect(log[0]).toMatchObject({ targetLabel: 'Emil Gruppe', detail: {} })
+    expect(JSON.stringify(log)).not.toContain('Lesekreis')
+  })
+
+  it('reads the numbers about groups: counts only', async () => {
+    const { data, error } = await admin.groupStats()
+    expect(error).toBeNull()
+    expect(Object.keys(data!).sort()).toEqual(['buddyReadsFinished', 'buddyReadsStarted', 'groups', 'groupsLast30Days'])
+    for (const n of Object.values(data!)) expect(Number.isInteger(n)).toBe(true)
+    // The group of the test above exists, so at least one is counted, and the 30 days are a part of them.
+    expect(data!.groups).toBeGreaterThanOrEqual(1)
+    expect(data!.groupsLast30Days).toBeLessThanOrEqual(data!.groups)
+    expect(data!.buddyReadsFinished).toBeLessThanOrEqual(data!.buddyReadsStarted)
   })
 
   it('bans and unbans, and keeps the Protokoll', async () => {

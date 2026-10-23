@@ -27,9 +27,6 @@ const optionList = (d: Record<string, unknown>, the: 'den' | 'die' = 'den') =>
 const postWords = (d: Record<string, unknown>) =>
   typeof d.excerpt === 'string' && d.excerpt.trim() ? `: „${d.excerpt.trim()}${d.excerpt.length >= 80 ? ' …' : ''}“` : ''
 
-/** A Protokoll line about a group message: „ in „Lesekreis““ from the line's detail. */
-const groupIn = (d: Record<string, unknown>) => (typeof d.group === 'string' && d.group ? ` in „${d.group}“` : '')
-
 export const orga = {
   tab: 'Orga',
   /** The tab's name while a report is open. */
@@ -76,6 +73,14 @@ export const orga = {
     invites: 'Einladungen',
     codes: 'Codes',
     codesActive: (n: number) => `${n} aktiv`,
+
+    /** Groups and buddy reads: only numbers, never a name. */
+    groups: 'Gruppen',
+    groupsCreated: 'Gruppen angelegt',
+    groupsLast30: 'Neu in 30 Tagen',
+    buddyReadsStarted: 'Buddy-Reads gestartet',
+    buddyReadsFinished: 'Buddy-Reads beendet',
+    groupsHint: 'Bestehende Gruppen und Buddy-Reads. Gelöschte zählen nicht mit.',
 
     safety: 'Sicherheit',
     reports: 'Meldungen',
@@ -233,8 +238,8 @@ export const orga = {
     from: (reporter: string) => `von ${reporter}`,
     resolvedBy: (who: string, when: string) => `Erledigt von ${who}, ${when}`,
     privacy: 'Den Chat dahinter kann niemand lesen, auch die Orga nicht. Bei einer Gruppennachricht steht nur diese eine hier.',
-    /** The row's first words for a report about one message of a group (D7). */
-    message: 'Nachricht in einer Gruppe',
+    /** The row's first words for a report about one message of a group (D7): no group, no book. */
+    message: 'Nachricht aus einem Gruppenchat',
     emptyOpen: { title: 'Nichts offen', text: 'Wenn ein Mitglied jemanden meldet, steht es hier.' },
     emptyResolved: { title: 'Noch nichts erledigt', text: 'Erledigte Meldungen bleiben hier stehen, mit Namen und Datum.' },
   },
@@ -262,10 +267,12 @@ export const orga = {
     privacyProfile: 'Die Orga sieht nur den Grund und die Notiz.',
     /** A report about one message of a group (D7): the excerpt and nothing else of the group. */
     message: {
-      title: 'Nachricht in einer Gruppe',
+      title: 'Nachricht aus einem Gruppenchat',
       fromMessage: 'Gruppennachricht gemeldet',
-      privacy: 'Die Orga sieht nur diese eine Nachricht, den Grund und die Notiz. Die Gruppe selbst bleibt zu.',
-      group: (name: string) => `Gruppe „${name}“`,
+      /** A comment from a buddy read's chapter: the chapter's number at most, never the book. */
+      titleBuddyRead: 'Kommentar aus einem Buddy-Read',
+      fromBuddyRead: 'Kommentar im Buddy-Read gemeldet',
+      privacy: 'Die Orga sieht nur diese eine Nachricht, den Grund und die Notiz. Die Gruppe selbst bleibt zu, auch ihr Name.',
       textThen: 'Text bei der Meldung',
       gone: 'Die Nachricht gibt es nicht mehr. Hier steht, was gemeldet wurde.',
       hidden: 'Ausgeblendet',
@@ -356,9 +363,9 @@ export const orga = {
       comment_hidden: (t: string, d: Record<string, unknown>) => `hat einen Kommentar von ${t} ausgeblendet${postWords(d)}`,
       comment_unhidden: (t: string, d: Record<string, unknown>) => `hat einen Kommentar von ${t} wieder eingeblendet${postWords(d)}`,
       comment_deleted: (t: string, d: Record<string, unknown>) => `hat einen Kommentar von ${t} gelöscht${postWords(d)}`,
-      // Group chats (D7): the sender's name, and the group the message was in.
-      message_hidden: (t: string, d: Record<string, unknown>) => `hat eine Nachricht von ${t}${groupIn(d)} ausgeblendet`,
-      message_unhidden: (t: string, d: Record<string, unknown>) => `hat eine Nachricht von ${t}${groupIn(d)} wieder eingeblendet`,
+      // Group chats (D7): the sender's name; never the group's.
+      message_hidden: (t: string) => `hat eine Nachricht von ${t} ausgeblendet`,
+      message_unhidden: (t: string) => `hat eine Nachricht von ${t} wieder eingeblendet`,
       // The sign-in mail (nobody did it: `orga.log.system` is the name in front). The target is the recipient's account id, never shown.
       mail_fallback: (_t: string, d: Record<string, unknown>) =>
         mailAttempts(d).some((a) => a.provider === 'resend' && a.reason === 'daily_quota_exceeded')
