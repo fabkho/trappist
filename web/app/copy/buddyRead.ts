@@ -95,6 +95,8 @@ export const buddyRead = {
     title: (chapter: string) => `${chapter} kann dir etwas verraten.`,
     text: (marker: number) => (marker > 0 ? `Du bist bis Kapitel ${marker}.` : 'Du hast noch nicht angefangen.'),
     confirm: 'Trotzdem öffnen',
+    /** Not „Abbrechen“: the veil is a courtesy, and keeping it is no cancellation. Cancel's word in the confirm
+     *  (`UiConfirm` `cancelLabel`) and the way back from a veiled chapter reached by its address (ChatPage). */
     cancel: 'Lieber nicht',
   },
 

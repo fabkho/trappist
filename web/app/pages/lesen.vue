@@ -233,12 +233,13 @@ async function divide(plan: ChapterPlan | null) {
       </div>
     </main>
 
-    <!-- Opening a veiled chapter anyway. -->
+    <!-- Opening a veiled chapter anyway: Cancel says „Lieber nicht“ (the veil is a courtesy, keeping it is no cancellation). -->
     <UiConfirm
       v-model:open="peekOpen"
       :title="peekingKept ? copy.peek.title(rowName(peekingKept)) : ''"
       :text="copy.peek.text(view.marker.value)"
       :action="copy.peek.confirm"
+      :cancel-label="copy.peek.cancel"
       tone="primary"
       testid="buddy.peek"
       @confirm="confirmPeek"
