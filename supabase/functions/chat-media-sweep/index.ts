@@ -1,5 +1,5 @@
-// Edge Function `chat-media-sweep`: removes chat pictures whose message is gone, and the Feed's photos whose post is
-// gone (the buckets chat-media and feed-media, one after the other).
+// Edge Function `chat-media-sweep`: removes chat pictures whose message is gone, the Feed's photos whose post is
+// gone and replaced or orphaned group pictures (the buckets chat-media, feed-media and chat-group-photos, one after the other).
 //
 // Called by the database only (pg_net: the triggers on messages and the hourly
 // pg_cron job sweep-chat-media, through chat_media_sweep_kick()) with the
@@ -16,7 +16,7 @@
 
 import { removedNames, secretsMatch, sweep } from './sweep.ts'
 
-const BUCKETS = ['chat-media', 'feed-media'] as const
+const BUCKETS = ['chat-media', 'feed-media', 'chat-group-photos'] as const
 const env = (name: string) => Deno.env.get(name) ?? ''
 
 function json(status: number, body: unknown): Response {
