@@ -64,16 +64,24 @@ begin
 end;
 $$;
 
-select is((select count(*)::int from jitter_sample where lat = 47.9960901 or lng = 7.8494005), 0,
-  'the stored point is never the centre that was sent');
+-- The centre itself is never stored: jitter_point()'s ring starts at 100 m and profiles_prepare
+-- rounds to six decimals (~11 cm), so a draw can land on the centre along ONE axis (a nearly
+-- perpendicular draw: cos or sin ≈ 0), never on both. The distance is what is measured, and it
+-- stays above ~100 m. (It used to read "lat = 47.9960901 or lng = 7.8494005" = 0: that failed in
+-- about every hundredth run, whenever a draw fell almost perpendicular.)
+select ok((select min(tests.km(:f_lat, :f_lng, lat, lng)) from jitter_sample) > 0.09,
+  'no stored point is the centre that was sent: every draw keeps the ring''s ~100 m');
 select ok((select max(tests.km(:f_lat, :f_lng, lat, lng)) from jitter_sample) <= 2.5,
   'and never further than ~2 km from it');
 select ok((select max(tests.km(:f_lat, :f_lng, lat, lng)) from jitter_sample) > 1,
   'yet it really moves: some points land well away from the centre');
 select ok((select count(distinct (lat, lng)) from jitter_sample) = 200,
   'and every write gets its own offset');
--- Every quadrant gets used, so the offset is not lopsided in one direction.
-select is((select count(distinct (sign(lat - :f_lat), sign(lng - :f_lng))) ::int from jitter_sample), 4,
+-- Every quadrant gets used, so the offset is not lopsided in one direction. A draw whose one axis
+-- rounded onto the centre (see above) has a zero sign there and is no direction; there are at most
+-- one or two of two hundred, and they do not count here.
+select is((select count(distinct (sign(lat - :f_lat), sign(lng - :f_lng))) ::int from jitter_sample
+            where lat <> :f_lat and lng <> :f_lng), 4,
   'the offsets spread in every direction');
 
 -- ------------------------------------------------------------- as a member
