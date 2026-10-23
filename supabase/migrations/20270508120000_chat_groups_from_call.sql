@@ -587,7 +587,7 @@ create trigger chat_groups_call_gone
 
 -- ------------------------------------------------------------------- Friends
 
--- As in 20270504120000_message_book.sql, plus the open invitations: `invitations` [{post_id, conversation_id, title, book_title,
+-- As in 20270507120000_group_message_reports.sql (last_hidden, G8), plus the open invitations: `invitations` [{post_id, conversation_id, title, book_title,
 -- book_author, book_cover, author_id, author_name, author_avatar_path, author_updated_at, created_at}], newest first.
 create or replace function public.inbox()
 returns jsonb
@@ -656,6 +656,7 @@ begin
                                  when l.kind = 'system' then l.body end,
                'last_at', l.created_at,
                'last_mine', coalesce(l.sender_id = v_uid, false),
+               'last_hidden', l.hidden_at is not null,
                'last_sender_id', l.sender_id,
                'last_sender_name', split_part(sp.name, ' ', 1),
                'last_actor_id', l.actor_id,
@@ -669,7 +670,7 @@ begin
         from public.chat_group_members me
         join public.chat_groups g on g.conversation_id = me.conversation_id
         left join lateral (
-          select r.* from public.group_messages_readable(g.conversation_id, null, null, null, 1) r) l on true
+          select (public.message_as_read(r)).* from public.group_messages_readable(g.conversation_id, null, null, null, 1) r) l on true
         left join public.profiles sp on sp.id = l.sender_id
         left join public.profiles ap on ap.id = l.actor_id
         left join public.profiles bp on bp.id = l.subject_id
