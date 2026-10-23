@@ -65,12 +65,13 @@ onMounted(() => {
   for (const slug of LEGAL_SLUGS) void preloadRouteComponents(legalPath(slug))
 })
 
-/** The chat's four have an icon; the Feed's six are a list of words (mock f1). */
+/** The chat's five have an icon; the Feed's six are a list of words (mock f1). */
 const icons: Partial<Record<NotificationKind, IconName>> = {
   requests: 'heart',
   messages: 'chat',
   accepts: 'check',
   groups: 'people',
+  buddyReplies: 'read',
 }
 
 const failedSentence = computed(() =>

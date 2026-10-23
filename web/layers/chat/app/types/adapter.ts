@@ -85,25 +85,50 @@ export interface GroupAdapter {
   mute?(conversationId: Id, until: string | null): Promise<Result<void>>
 }
 
+/** One chapter of a buddy read as the screen needs it (`kind: 'end'` is the whole book, always last). */
+export interface BuddyChapter {
+  id: Id
+  position: number
+  kind: 'chapter' | 'end'
+  title: string
+  pages: [number, number] | null
+  /** Comments in it, from members she may see. */
+  count: number
+  /** New to her since her cursor; numbers only, never words of a comment. */
+  unread: number
+}
+
+/** A buddy read as its screen is drawn (one read of the database). */
+export interface BuddyReadData {
+  id: Id
+  conversationId: Id
+  book: { title: string; author: string | null; cover: string | null }
+  status: 'active' | 'finished' | 'archived'
+  /** The call it was made for, when she may read it. */
+  sourceId: Id | null
+  chaptersFrom: 'count' | 'pages' | null
+  createdAt: string
+  chapters: BuddyChapter[]
+  /** The other members' markers she may see, hers included. */
+  marks: { memberId: Id; readThrough: number }[]
+  /** Hers: 0 is not started. */
+  readThrough: number
+  /** She may divide, finish and archive (an admin of the group). */
+  canManage: boolean
+}
+
+/** What a division asks for: `count` chapters (`per` of them together), or a book of `pageCount` pages in parts of `per` pages. */
+export interface ChapterPlan {
+  from: 'count' | 'pages'
+  count?: number
+  per?: number
+  pageCount?: number
+}
+
 export interface BuddyReadAdapter {
-  buddyRead(id: Id): Promise<
-    Result<{
-      book: { title: string; author: string | null; cover: string | null }
-      status: 'active' | 'finished' | 'archived'
-      chapters: {
-        id: Id
-        position: number
-        kind: 'chapter' | 'end'
-        title: string
-        pages: [number, number] | null
-        count: number
-        unread: number
-      }[]
-      marks: { memberId: Id; readThrough: number }[]
-    }>
-  >
+  buddyRead(id: Id): Promise<Result<BuddyReadData>>
   setMarker(id: Id, readThrough: number): Promise<Result<void>>
-  setChapters(id: Id, plan: { from: 'count' | 'pages'; count?: number; per?: 1 | 2 | 3; pageCount?: number }): Promise<Result<void>>
+  setChapters(id: Id, plan: ChapterPlan): Promise<Result<void>>
   /** Which veiled chapters she opened anyway; device-local. */
   peeked: { has(chapterId: Id): boolean; add(chapterId: Id): void }
 }

@@ -397,7 +397,7 @@ test.describe('sharing a number', () => {
 // ------------------------------------------------------------------ a group
 
 test.describe('a group made by hand', () => {
-  test('Ida makes a group with Berit and Clara and writes; Berit sees it arrive live in her list and in the chat and answers; Ida sees Berit\'s name over it', async ({ page, browser }) => {
+  test('Ida makes a group with Berit and Clara and writes; Berit sees it arrive live in her list and in the chat and answers; Ida sees Berit\'s name over it; then Ida starts the buddy read „Emma“ in three chapters, marks chapter 1 and comments on it, and Berit sees the pill, opens chapter 1 through the confirm and sees the comment arrive', async ({ page, browser }) => {
     const [ida, berit, clara] = await Promise.all([signUpMember('Ida Schreiberin'), signUpMember('Berit Leserin'), signUpMember('Clara Wandert')])
     await Promise.all([completeMember(ida), completeMember(berit), completeMember(clara)])
     await Promise.all([connectMembers(ida, berit), connectMembers(ida, clara)])
@@ -445,6 +445,62 @@ test.describe('a group made by hand', () => {
       await expect(answer).toBeVisible({ timeout: 10_000 })
       await expect(answer.getByTestId('chat.sender')).toHaveText('Berit')
       await expect(answer).not.toHaveAttribute('data-mine', 'true')
+
+      // Buddy reads (G12), one step more: Ida, admin, starts „Emma“ with three chapters, marks chapter 1 and comments on it;
+      // Berit sees the pill, opens chapter 1 through the confirm and sees the comment arrive.
+      // The book is typed as it is (the search only helps: Return takes the title); the function `books` is not asked for real.
+      await page.route('**/functions/v1/books**', (route) => {
+        if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } })
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], cover: null }) })
+      })
+      await page.getByTestId('group.infoButton').click()
+      await page.getByTestId('group.buddyNew').click()
+      await page.getByTestId('buddy.setupBookSearch').click()
+      await page.getByTestId('buddy.setupSearchQuery').fill('Emma')
+      await page.getByTestId('buddy.setupSearchTyped').click()
+      await expect(page.getByTestId('buddy.setupBook')).toContainText('Emma')
+      await page.getByTestId('buddy.setupCount').fill('3')
+      await expect(page.getByTestId('buddy.setupPreviewRow')).toHaveCount(3)
+      await page.getByTestId('buddy.setup.action').click()
+      await expect(page).toHaveURL(/\/friends\/[0-9a-f-]{36}\/lesen\/[0-9a-f-]{36}$/)
+      await expect(page.getByTestId('buddy.title')).toHaveText('Emma')
+      await expect(page.getByTestId('buddy.chapter.row')).toHaveCount(4)
+
+      // Berit, still in the group chat, sees the pill come, live; a member has none of the admins' entries.
+      const pill = other.page.getByTestId('buddy.pill')
+      await expect(pill).toBeVisible({ timeout: 10_000 })
+      await expect(other.page.getByTestId('buddy.pillText')).toHaveText('Buddy-Read · Emma')
+
+      // Ida marks chapter 1 and opens its thread.
+      await page.getByTestId('buddy.stand').click()
+      await page.getByTestId('buddy.markerOption.1').check()
+      await page.getByTestId('buddy.markerSheet.action').click()
+      await expect(page.getByTestId('buddy.stand')).toContainText('Bis Kapitel 1 gelesen')
+      await page.getByTestId('buddy.chapter.row').first().click()
+      await expect(page.getByTestId('chat.screen')).toHaveAttribute('data-status', 'ready')
+      await expect(page.getByTestId('buddy.threadLabel')).toHaveText('Kapitel 1')
+
+      // Berit opens the buddy read, then chapter 1: it is veiled for her (not started), so she confirms first.
+      await pill.click()
+      await expect(other.page.getByTestId('buddy.title')).toHaveText('Emma')
+      await expect(other.page.getByTestId('buddy.menu')).toHaveCount(0)
+      await expect(other.page.getByTestId('buddy.chapter.row').first()).toHaveAttribute('data-veiled', 'true')
+      await other.page.getByTestId('buddy.chapter.row').first().click()
+      await expect(other.page.getByTestId('buddy.peek')).toContainText('Kapitel 1 kann dir etwas verraten.')
+      await other.page.getByTestId('buddy.peek.confirm').click()
+      await expect(other.page.getByTestId('chat.screen')).toHaveAttribute('data-status', 'ready')
+      await expect(other.page.getByTestId('buddy.threadLabel')).toHaveText('Kapitel 1')
+
+      // Ida comments on chapter 1; it arrives in Berit's thread, live, with Ida's name over it.
+      await send(page, 'Emma ist schrecklich eingebildet.')
+      const comment = bubbles(other.page, 'Emma ist schrecklich eingebildet.')
+      await expect(comment).toBeVisible({ timeout: 10_000 })
+      await expect(comment.getByTestId('chat.sender')).toHaveText('Ida')
+      // Her answer is the group chat's no longer: Berit's chat shows none of it.
+      await other.page.getByTestId('chat.back').click()
+      await other.page.getByTestId('buddy.back').click()
+      await expect(other.page.getByTestId('chat.screen')).toHaveAttribute('data-status', 'ready')
+      await expect(bubbles(other.page, 'Emma ist schrecklich eingebildet.')).toHaveCount(0)
     } finally {
       await other.context.close()
     }

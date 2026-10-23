@@ -27,6 +27,10 @@ import { isReaction, toMessage, type Message, type MessageRow, type ReactionEmoj
  *   `group_info` again; for a group she is no longer in, her list drops the row (read the inbox again).
  * - `message.hidden`: the Orga hid (`hidden: true`) or showed again one message of a group she may read (D7). It carries no
  *   words: a hide is blanked where the message is loaded (not her own), a show reads that one message again.
+ * - `chapter.message.new` / `chapter.message.reaction` / `chapter.message.read` (G11): a comment in a buddy read's chapter, its
+ *   reactions, and her own cursor in that chapter (other devices of hers only). Never `message.*`: those are the chat's, so a
+ *   client that does not know chapters never sees a comment. The payloads carry `chapter_id`.
+ * - `buddy_read.changed`: a buddy read of one of her groups changed (chapters, status, somebody's marker): read it again.
  * - `inbox.changed`: her connection with `memberId` now reads `state` (as
  *   `createConnections().state()` would say): a new request, an accept (the
  *   conversation exists by then), a withdrawn one. Only sent when her own view
@@ -38,6 +42,10 @@ export type RealtimeEvent =
   | { type: 'message.reaction'; conversationId: string; messageId: string; accountId: string; emoji: ReactionEmoji | null }
   | { type: 'inbox.changed'; memberId: string; state: ConnectionState }
   | { type: 'group.changed'; conversationId: string }
+  | { type: 'chapter.message.new'; message: Message }
+  | { type: 'chapter.message.read'; conversationId: string; chapterId: string; readerId: string; upTo: string; readAt: string }
+  | { type: 'chapter.message.reaction'; conversationId: string; chapterId: string; messageId: string; accountId: string; emoji: ReactionEmoji | null }
+  | { type: 'buddy_read.changed'; buddyReadId: string; conversationId: string }
   | { type: 'message.hidden'; conversationId: string; messageId: string; senderId: string | null; hidden: boolean }
   | { type: 'feed.new'; postId: string; authorId: string; visibility: 'all' | 'friends' }
   | { type: 'feed.comment'; postId: string }
@@ -112,6 +120,32 @@ export function toRealtimeEvent(event: string, payload: unknown): RealtimeEvent 
         accountId: p.account_id,
         emoji: p.emoji,
       }
+    }
+    case 'chapter.message.new': {
+      const message = toMessage(payload as MessageRow)
+      return message.chapterId ? { type: 'chapter.message.new', message } : null
+    }
+    case 'chapter.message.read': {
+      const p = payload as ReadPayload & { chapter_id?: unknown }
+      if (typeof p.chapter_id !== 'string') return null
+      return { type: 'chapter.message.read', conversationId: p.conversation_id, chapterId: p.chapter_id, readerId: p.reader_id, upTo: p.up_to, readAt: p.read_at }
+    }
+    case 'chapter.message.reaction': {
+      const p = payload as ReactionPayload & { chapter_id?: unknown }
+      if (typeof p.chapter_id !== 'string' || (p.emoji !== null && !isReaction(p.emoji))) return null
+      return {
+        type: 'chapter.message.reaction',
+        conversationId: p.conversation_id,
+        chapterId: p.chapter_id,
+        messageId: p.message_id,
+        accountId: p.account_id,
+        emoji: p.emoji,
+      }
+    }
+    case 'buddy_read.changed': {
+      const p = payload as { buddy_read_id?: unknown; conversation_id?: unknown }
+      if (typeof p.buddy_read_id !== 'string' || typeof p.conversation_id !== 'string') return null
+      return { type: 'buddy_read.changed', buddyReadId: p.buddy_read_id, conversationId: p.conversation_id }
     }
     case 'group.changed': {
       const p = payload as { conversation_id?: unknown }

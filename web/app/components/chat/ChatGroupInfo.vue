@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
+import { buddyRead as buddyCopy } from '~/copy/buddyRead'
 import { groups as copy } from '~/copy/groups'
 import { GROUP_TITLE_MAX, hasActions, memberActions, pickableMembers, roomLeft, titleValid } from '~/data/groupManage'
 import type { GroupMember } from '~/data/groups'
+import type { ChapterPlan } from '#layers/chat/app/types/adapter'
+import type { BookDraftBook } from '~/data/bookMoment'
+import { useBuddyReadStore } from '~/stores/buddyRead'
 import { useChatStore } from '~/stores/chat'
 import { useInboxStore } from '~/stores/inbox'
 
@@ -18,6 +22,7 @@ const open = defineModel<boolean>('open', { required: true })
 const emit = defineEmits<{ left: [] }>()
 
 const store = useChatStore()
+const buddy = useBuddyReadStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -30,6 +35,7 @@ watch(
     if (!isOpen) return
     loadFailed.value = null
     actionError.value = null
+    void buddy.loadList(props.conversationId)
     const error = await store.loadGroup(props.conversationId)
     // What was cached stays on screen; only an empty sheet has to say it failed.
     if (error && !info.value) loadFailed.value = error
@@ -60,6 +66,53 @@ async function leave() {
   open.value = false
   emit('left')
 }
+
+// ------------------------------------------------------------------ buddy reads (G12)
+
+/** The group's reads in three groups: the active ones, „Abgeschlossen“, „Frühere Buddy-Reads“ (archived). */
+const reads = computed(() => buddy.lists[props.conversationId] ?? [])
+const activeReads = computed(() => reads.value.filter((r) => r.status === 'active'))
+const finishedReads = computed(() => reads.value.filter((r) => r.status === 'finished'))
+const archivedReads = computed(() => reads.value.filter((r) => r.status === 'archived'))
+/** At most three at once (the database says so too). */
+const buddyFull = computed(() => activeReads.value.length >= 3)
+
+function openRead(readId: string) {
+  open.value = false
+  void navigateTo(`/friends/${props.conversationId}/lesen/${readId}`)
+}
+const summaryLine = (read: { readThrough: number; unread: number }) =>
+  [read.readThrough > 0 ? buddyCopy.pill.through(read.readThrough) : buddyCopy.pill.notStarted, read.unread > 0 ? buddyCopy.news(read.unread) : null].filter(Boolean).join(' · ')
+
+const newOpen = ref(false)
+const newBusy = ref(false)
+const newError = ref<string | null>(null)
+function askNew() {
+  newError.value = null
+  newOpen.value = true
+}
+/** „Starten“: the read is made, then divided when she gave a number; either way she lands on its screen. */
+async function startRead(plan: ChapterPlan | null, book: BookDraftBook | null) {
+  if (newBusy.value || !book) return
+  newBusy.value = true
+  newError.value = null
+  const made = await buddy.start(props.conversationId, book, newClientId)
+  if (made.error !== null) {
+    newError.value = made.error
+    newBusy.value = false
+    return
+  }
+  // The same try again (a lost answer) finds the same read; the next sheet opening makes a new one.
+  newClientId = newId()
+  await buddy.load(made.id, { force: true })
+  if (plan) newError.value = await buddy.divide(made.id, plan)
+  newBusy.value = false
+  newOpen.value = false
+  open.value = false
+  void navigateTo(`/friends/${props.conversationId}/lesen/${made.id}`)
+}
+const newId = () => globalThis.crypto.randomUUID()
+let newClientId = newId()
 
 // ------------------------------------------------------------------ management (admins)
 
@@ -198,6 +251,40 @@ function openMember(id: string) {
         <UiRow :label="copy.info.book" :value="info.book.title" data-testid="group.book" />
       </UiRowGroup>
 
+      <!-- Buddy reads (G12): the group's reads, and for admins „Neuer Buddy-Read“ (D21). -->
+      <section v-if="reads.length || info.canManage" data-testid="group.buddy">
+        <h3 class="eyebrow pb-xs">{{ buddyCopy.info.heading }}</h3>
+        <UiRowGroup>
+          <UiRow
+            v-for="read in activeReads"
+            :key="read.id"
+            as="button"
+            chevron
+            :label="read.book.title"
+            data-testid="group.buddyRow"
+            :data-read-id="read.id"
+            :aria-label="buddyCopy.info.row(read.book.title, read.unread)"
+            @click="openRead(read.id)"
+          >
+            <span class="figures text-caption">{{ summaryLine(read) }}</span>
+          </UiRow>
+          <UiRow v-if="info.canManage && !buddyFull" as="button" icon="plus" :label="buddyCopy.info.new" data-testid="group.buddyNew" @click="askNew" />
+        </UiRowGroup>
+        <p v-if="info.canManage && buddyFull" class="pt-xs text-caption text-ink-faint" data-testid="group.buddyFull">{{ buddyCopy.info.full }}</p>
+      </section>
+      <section v-if="finishedReads.length" data-testid="group.buddyFinished">
+        <h3 class="eyebrow pb-xs">{{ buddyCopy.info.finished }}</h3>
+        <UiRowGroup>
+          <UiRow v-for="read in finishedReads" :key="read.id" as="button" chevron :label="read.book.title" data-testid="group.buddyRow" :data-read-id="read.id" @click="openRead(read.id)" />
+        </UiRowGroup>
+      </section>
+      <section v-if="archivedReads.length" data-testid="group.buddyArchived">
+        <h3 class="eyebrow pb-xs">{{ buddyCopy.info.earlier }}</h3>
+        <UiRowGroup>
+          <UiRow v-for="read in archivedReads" :key="read.id" as="button" chevron :label="read.book.title" data-testid="group.buddyRow" :data-read-id="read.id" @click="openRead(read.id)" />
+        </UiRowGroup>
+      </section>
+
       <UiRowGroup v-if="info.canManage">
         <UiRow
           as="button"
@@ -269,6 +356,8 @@ function openMember(id: string) {
       <UiSkeleton class="h-(--size-cover-md) w-full rounded-lg" />
     </div>
   </UiSheet>
+
+  <BuddyChaptersSheet v-if="info?.canManage" v-model:open="newOpen" mode="new" :busy="newBusy" :error="newError" @submit="startRead" />
 
   <UiConfirm
     v-model:open="confirming"

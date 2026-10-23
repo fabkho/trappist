@@ -102,6 +102,12 @@ export type Message = {
    * `body`, the picture and the card), so the thread draws „Von der Orga ausgeblendet.“; the author still reads her words.
    */
   hidden: boolean
+  /** The chapter of a buddy read this is a comment on (G11); null in the group chat and in a 1:1. */
+  chapterId: string | null
+  /** A comment marked „Spoiler“ (chapter comments only): veiled until she taps it. */
+  spoiler: boolean
+  /** The line `buddy_read_started` names its buddy read by this id (the title is the app's to look up); null on every other message. */
+  buddyReadId: string | null
 }
 
 // The six reactions (`REACTIONS`, `ReactionEmoji`, `isReaction`) live in `./reactions`, shared with the Feed.
@@ -268,6 +274,9 @@ export type MessageRow = {
   book?: MessageBookRow | null
   actor_id?: string | null
   subject_id?: string | null
+  chapter_id?: string | null
+  spoiler?: boolean | null
+  buddy_read_id?: string | null
 }
 
 /** A message row (RPC or `message.new` payload) as the app's `Message`. */
@@ -298,6 +307,9 @@ export function toMessage(row: MessageRow): Message {
     actorId: row.actor_id ?? null,
     subjectId: row.subject_id ?? null,
     hidden: row.hidden_at != null,
+    chapterId: row.chapter_id ?? null,
+    spoiler: row.spoiler === true,
+    buddyReadId: row.buddy_read_id ?? null,
   }
 }
 
@@ -321,6 +333,15 @@ export function newClientId(): string {
 
 // ----------------------------------------------------------------- the calls
 
+/** Where a send goes besides the conversation: a buddy read's chapter (G11), and whether it carries the „Spoiler“ mark. */
+export type ChapterTarget = { chapterId?: string | null; spoiler?: boolean }
+
+/** `send_*`'s chapter arguments; none for the group chat and the 1:1 (their older call stays as it was). */
+function chapterArgs(where: ChapterTarget): Record<string, unknown> {
+  if (!where.chapterId) return {}
+  return { p_chapter: where.chapterId, p_spoiler: where.spoiler === true }
+}
+
 /**
  * One conversation (spec 4.4, #16, #17). Framework-free like `createProfile`.
  * Who may write where (the two members of a connected pair, visible to each
@@ -334,13 +355,14 @@ export function newClientId(): string {
 export function createChat(client: SupabaseClient) {
   const page = async (
     conversationId: string,
-    args: { before?: string | null; after?: string | null; limit: number },
+    args: { before?: string | null; after?: string | null; limit: number; chapterId?: string | null },
   ): Promise<Loaded<Message[]>> => {
     const { data, error } = await client.rpc('conversation_messages', {
       p_conversation: conversationId,
       p_before: args.before ?? null,
       p_limit: args.limit,
       p_after: args.after ?? null,
+      p_chapter: args.chapterId ?? null,
     })
     if (error) {
       // A malformed id is no conversation either.
@@ -370,10 +392,10 @@ export function createChat(client: SupabaseClient) {
      */
     async messages(
       conversationId: string,
-      { before = null, limit = MESSAGES_PER_PAGE }: { before?: string | null; limit?: number } = {},
+      { before = null, limit = MESSAGES_PER_PAGE, chapterId = null }: { before?: string | null; limit?: number; chapterId?: string | null } = {},
     ): Promise<Loaded<MessagePage>> {
-      // One more than asked tells whether there are older ones.
-      const result = await page(conversationId, { before, limit: limit + 1 })
+      // One more than asked tells whether there are older ones. `chapterId`: that chapter's comments instead of the chat.
+      const result = await page(conversationId, { before, limit: limit + 1, chapterId })
       if (result.error !== null) return result
       return loaded({ messages: result.data.slice(0, limit), hasMore: result.data.length > limit })
     },
@@ -382,8 +404,8 @@ export function createChat(client: SupabaseClient) {
      * Everything newer than `after` (the `createdAt` of the newest she has),
      * oldest first: what she missed while the channel was down. Up to 200.
      */
-    async messagesSince(conversationId: string, after: string): Promise<Loaded<Message[]>> {
-      const result = await page(conversationId, { after, limit: 200 })
+    async messagesSince(conversationId: string, after: string, chapterId: string | null = null): Promise<Loaded<Message[]>> {
+      const result = await page(conversationId, { after, limit: 200, chapterId })
       if (result.error !== null) return result
       return loaded([...result.data].reverse())
     },
@@ -419,6 +441,7 @@ export function createChat(client: SupabaseClient) {
       body: string,
       clientId: string,
       replyTo: string | null = null,
+      where: ChapterTarget = {},
     ): Promise<Loaded<Message>> {
       return single('send_book', {
         p_conversation: conversationId,
@@ -426,6 +449,7 @@ export function createChat(client: SupabaseClient) {
         p_body: body,
         p_client_id: clientId,
         p_reply_to: replyTo,
+        ...chapterArgs(where),
       })
     },
 
@@ -443,6 +467,7 @@ export function createChat(client: SupabaseClient) {
         | { kind: 'voice'; path: string; durationMs: number; peaks: number[] | null },
       clientId: string,
       replyTo: string | null = null,
+      where: ChapterTarget = {},
     ): Promise<Loaded<Message>> {
       if (media.kind === 'voice') {
         return single(
@@ -454,6 +479,8 @@ export function createChat(client: SupabaseClient) {
             p_peaks: media.peaks && media.peaks.length > 0 ? media.peaks.map((p) => Math.round(p)) : null,
             p_client_id: clientId,
             p_reply_to: replyTo,
+            // Voice never goes into a thread (D20): the database refuses it with the key; the chat passes null.
+            ...(where.chapterId ? { p_chapter: where.chapterId } : {}),
           },
           translateVoiceError,
         )
@@ -466,6 +493,7 @@ export function createChat(client: SupabaseClient) {
           p_height: Math.round(media.height),
           p_client_id: clientId,
           p_reply_to: replyTo,
+          ...chapterArgs(where),
         })
       }
       return single('send_media', {
@@ -476,6 +504,7 @@ export function createChat(client: SupabaseClient) {
         p_height: Math.round(media.height),
         p_client_id: clientId,
         p_reply_to: replyTo,
+        ...chapterArgs(where),
       })
     },
 
@@ -534,12 +563,13 @@ export function createChat(client: SupabaseClient) {
      * conversation, or null): the row comes back with its quote. Resolves to the
      * stored row (the same one again for a retried `clientId`).
      */
-    send(conversationId: string, body: string, clientId: string, replyTo: string | null = null): Promise<Loaded<Message>> {
+    send(conversationId: string, body: string, clientId: string, replyTo: string | null = null, where: ChapterTarget = {}): Promise<Loaded<Message>> {
       return single('send_message', {
         p_conversation: conversationId,
         p_body: body,
         p_client_id: clientId,
         p_reply_to: replyTo,
+        ...chapterArgs(where),
       })
     },
 
@@ -563,8 +593,8 @@ export function createChat(client: SupabaseClient) {
      * members inside her window and without the blocked). Read with the thread and
      * again after a gap in the live channel.
      */
-    async reactions(conversationId: string): Promise<Loaded<Reaction[]>> {
-      const { data, error } = await client.rpc('conversation_reactions', { p_conversation: conversationId })
+    async reactions(conversationId: string, chapterId: string | null = null): Promise<Loaded<Reaction[]>> {
+      const { data, error } = await client.rpc('conversation_reactions', { p_conversation: conversationId, p_chapter: chapterId })
       if (error) {
         if (error.code === '22P02') return failed(translateChatError('message_conversation_unavailable'))
         return failed(translateChatError(error.message))
@@ -595,8 +625,8 @@ export function createChat(client: SupabaseClient) {
      * She has seen the other member's messages up to `upTo` (default: now).
      * Resolves to how many were newly marked; her own are never touched.
      */
-    async markRead(conversationId: string, upTo: string | null = null): Promise<Loaded<number>> {
-      const { data, error } = await client.rpc('mark_read', { p_conversation: conversationId, p_up_to: upTo })
+    async markRead(conversationId: string, upTo: string | null = null, chapterId: string | null = null): Promise<Loaded<number>> {
+      const { data, error } = await client.rpc('mark_read', { p_conversation: conversationId, p_up_to: upTo, p_chapter: chapterId })
       if (error) return failed(translateChatError(error.message))
       return loaded(data as number)
     },

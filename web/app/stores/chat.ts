@@ -39,7 +39,9 @@ import {
   type QueueSnapshot,
 } from '~/data/saveQueue'
 import { compareCreated } from '#layers/ui/app/utils/chat/timeline'
-import { insertMessage, laterCursor, readPoint } from '#layers/chat/app/utils/thread'
+import { insertMessage, laterCursor, readPoint, threadKey } from '#layers/chat/app/utils/thread'
+import { mayLoadMedia, messageVeiled } from '#layers/chat/app/utils/veil'
+import { useBuddyReadStore } from '~/stores/buddyRead'
 import { usePushStore } from '~/stores/push'
 import { useInboxStore } from '~/stores/inbox'
 import { isMuted } from '~/utils/groupMute'
@@ -110,6 +112,9 @@ export type ChatJob = {
   book?: MessageBookPayload
   /** The message it answers (#r10): one of this conversation, or null. */
   replyTo?: string | null
+  /** The chapter of a buddy read it is a comment on (G11), and its „Spoiler“ mark; absent in the chat (and in a line queued before chapters). */
+  chapterId?: string | null
+  spoiler?: boolean
 }
 
 /** A bubble as the thread draws it: a stored message, or one of hers on its way. */
@@ -142,6 +147,12 @@ export type ChatItem = {
   myReaction: ReactionEmoji | null
   /** The message it answers, as the quote inside the bubble draws it; null when it answers nothing. */
   quote: ItemQuote | null
+  /** A comment marked „Spoiler“ in a chapter thread (G11). */
+  spoiler: boolean
+  /** The buddy read a `buddy_read_started` line names (its title is looked up); null elsewhere. */
+  buddyReadId?: string | null
+  /** Somebody else's spoiler comment she has not tapped: the bubble is the veil, its words and picture are not in the page. */
+  veiled: boolean
 }
 
 /**
@@ -168,6 +179,9 @@ export type ItemReaction = { emoji: ReactionEmoji; count: number; mine: boolean;
  */
 type Upload = {
   conversationId: string
+  /** The chapter it is a comment on (G11), null in the chat. */
+  chapterId: string | null
+  spoiler: boolean
   clientId: string
   kind: MediaKind
   createdAt: string
@@ -247,6 +261,12 @@ export const useChatStore = defineStore('chat', () => {
   // ------------------------------------------------------------------ state
 
   const conversationId = ref<string | null>(null)
+  /**
+   * The chapter of a buddy read the open thread is (G11): the chat page in chapter mode. Null: the conversation's own
+   * thread. Threads, reactions, drafts and her read cursor are kept under `threadKey(conversation, chapter)`, the head
+   * (`infos`) and the queue's conversation under the conversation alone.
+   */
+  const chapterId = ref<string | null>(null)
   const status = ref<ChatStatus>('idle')
   /** The sentence for `unavailable` / `error`. */
   const error = ref<string | null>(null)
@@ -334,7 +354,17 @@ export const useChatStore = defineStore('chat', () => {
   const authorById = computed(
     () => new Map<string, { id: string; name: string; avatarUrl: string | null }>([...(group.value?.formerMembers ?? []), ...(group.value?.members ?? [])].map((m) => [m.id, m])),
   )
-  const thread = computed(() => (conversationId.value ? (threads[conversationId.value] ?? null) : null))
+  /** The open thread's key: the conversation, or the conversation and its chapter. */
+  const key = computed(() => (conversationId.value ? threadKey(conversationId.value, chapterId.value) : null))
+  const thread = computed(() => (key.value ? (threads[key.value] ?? null) : null))
+
+  const buddy = useBuddyReadStore()
+  /** The open chapter's thread is open to her (up to her marker, or opened anyway); the chat and a 1:1 always are. */
+  const chapterOpen = computed(() => chapterId.value === null || buddy.chapterOpen(chapterId.value))
+  /** Spoiler comments she tapped, by message key (this session). */
+  const revealed = reactive(new Set<string>())
+  /** The „Spoiler“ chip: the next comment or photo carries the mark. */
+  const spoilerNext = ref(false)
 
   /**
    * No connection: the device says so, or her last send found none. The chat
@@ -359,7 +389,7 @@ export const useChatStore = defineStore('chat', () => {
 
   /** Her message with `clientId` is stored already (its row is in the thread). */
   function delivered(job: ChatJob): boolean {
-    return !!threads[job.conversationId]?.messages.some((m) => m.clientId === job.clientId && m.senderId === me.value)
+    return !!threads[threadKey(job.conversationId, job.chapterId ?? null)]?.messages.some((m) => m.clientId === job.clientId && m.senderId === me.value)
   }
 
   /**
@@ -375,7 +405,7 @@ export const useChatStore = defineStore('chat', () => {
       queue.remove(message.clientId)
       queue.dismissRefusal(message.clientId)
     }
-    const t = threads[message.conversationId]
+    const t = threads[threadKey(message.conversationId, message.chapterId)]
     if (!t) return false
     const read = herReads[message.conversationId]
     if (read && !message.readAt && message.senderId === me.value && compareCreated(message, { createdAt: read.upTo }) <= 0) {
@@ -385,16 +415,19 @@ export const useChatStore = defineStore('chat', () => {
     return insertMessage(t.messages, message, (old, next) => ({ readAt: next.readAt ?? old.readAt }))
   }
 
-  function merge(conversation: string, messages: Message[]) {
+  /** `at` is the thread's key. */
+  function merge(at: string, messages: Message[]) {
     for (const message of messages) receive(message)
-    if (conversation === conversationId.value) scheduleRead()
+    if (at === key.value) scheduleRead()
   }
 
   /** The open conversation as the thread draws it: stored messages, then hers on the way. */
   const items = computed<ChatItem[]>(() => {
     const id = conversationId.value
+    const at = key.value
+    const chapter = chapterId.value
     const t = thread.value
-    if (!id || !t) return []
+    if (!id || !at || !t) return []
     const self = me.value
     const stored = t.messages.map<ChatItem>((m) => ({
       key: m.clientId ?? m.id,
@@ -410,9 +443,12 @@ export const useChatStore = defineStore('chat', () => {
       mine: m.senderId !== null && m.senderId === self,
       delivery: 'sent',
       error: null,
-      ...reactionsOf(id, m.id, self),
-      quote: quoteOf(id, m.replyTo),
+      ...reactionsOf(at, m.id, self),
+      quote: quoteOf(at, m.replyTo),
       book: itemBook(m.book),
+      spoiler: m.spoiler,
+      buddyReadId: m.buddyReadId,
+      veiled: m.senderId !== self && messageVeiled(m, revealed.has(m.clientId ?? m.id)),
       media: m.media
         ? {
             kind: m.media.kind,
@@ -439,18 +475,18 @@ export const useChatStore = defineStore('chat', () => {
       const waiting = offline.value
       for (const job of snapshot.jobs) {
         const p = job.payload
-        if (p.conversationId !== id || sent.has(p.clientId)) continue
+        if (p.conversationId !== id || (p.chapterId ?? null) !== chapter || sent.has(p.clientId)) continue
         const stuck = !waiting && job.attempts > 0 && job.id !== snapshot.inFlight
         pending.push(outgoing(p, stuck ? 'failed' : 'sending', null))
       }
       for (const refusal of snapshot.refusals) {
         const p = refusal.payload
-        if (p.conversationId !== id || sent.has(p.clientId)) continue
+        if (p.conversationId !== id || (p.chapterId ?? null) !== chapter || sent.has(p.clientId)) continue
         pending.push(outgoing(p, 'failed', refusal.error))
       }
     }
     for (const upload of Object.values(uploads)) {
-      if (upload.conversationId !== id) continue
+      if (upload.conversationId !== id || upload.chapterId !== chapter) continue
       pending.push({
         key: upload.clientId,
         id: null,
@@ -477,8 +513,10 @@ export const useChatStore = defineStore('chat', () => {
         },
         reactions: [],
         myReaction: null,
-        quote: quoteOf(id, upload.replyTo),
+        quote: quoteOf(at, upload.replyTo),
         book: null,
+        spoiler: upload.spoiler,
+        veiled: false,
       })
     }
     pending.sort(compareCreated)
@@ -553,9 +591,9 @@ export const useChatStore = defineStore('chat', () => {
    * quote a moment later), and null when it answers nothing; a message that is
    * gone reads "Nachricht gelöscht".
    */
-  function quoteOf(conversation: string, replyTo: string | null | undefined): ItemQuote | null {
+  function quoteOf(at: string, replyTo: string | null | undefined): ItemQuote | null {
     if (!replyTo) return null
-    const known = threads[conversation]?.messages.find((m) => m.id === replyTo) ?? quoted[replyTo]
+    const known = threads[at]?.messages.find((m) => m.id === replyTo) ?? quoted[replyTo]
     if (known) {
       const mine = known.senderId !== null && known.senderId === me.value
       // The Orga hid it: the database sent it blank, so the quote says why (its author still reads hers).
@@ -563,7 +601,7 @@ export const useChatStore = defineStore('chat', () => {
       return {
         id: known.id,
         mine,
-        name: quoteName(mine, mine ? '' : nameBehind(conversation, known.senderId), replyWords),
+        name: quoteName(mine, mine ? '' : nameBehind(known.conversationId, known.senderId), replyWords),
         preview: blank ? safetyCopy.message.hidden : quotePreview(quotedOf(known), replyWords),
       }
     }
@@ -586,7 +624,7 @@ export const useChatStore = defineStore('chat', () => {
   /** Fetches the originals of the open conversation's answers that it does not have loaded. */
   async function resolveQuotes() {
     const conversation = conversationId.value
-    const t = conversation ? threads[conversation] : null
+    const t = key.value ? threads[key.value] : null
     const repo = api()
     if (!conversation || !t || !repo) return
     const loaded = new Set(t.messages.map((m) => m.id))
@@ -596,10 +634,10 @@ export const useChatStore = defineStore('chat', () => {
     }
     for (const m of t.messages) consider(m.replyTo)
     for (const job of queueState.value?.jobs ?? []) {
-      if (job.payload.conversationId === conversation) consider(job.payload.replyTo)
+      if (job.payload.conversationId === conversation && (job.payload.chapterId ?? null) === chapterId.value) consider(job.payload.replyTo)
     }
     for (const upload of Object.values(uploads)) {
-      if (upload.conversationId === conversation) consider(upload.replyTo)
+      if (upload.conversationId === conversation && upload.chapterId === chapterId.value) consider(upload.replyTo)
     }
     for (const id of wanted) {
       quoting.add(id)
@@ -630,7 +668,9 @@ export const useChatStore = defineStore('chat', () => {
       error: reason === SOMETHING_WRONG ? null : reason,
       reactions: [],
       myReaction: null,
-      quote: quoteOf(job.conversationId, job.replyTo),
+      quote: quoteOf(threadKey(job.conversationId, job.chapterId ?? null), job.replyTo),
+      spoiler: job.spoiler === true,
+      veiled: false,
       book: job.kind === 'book' && job.book ? itemBook(messageBookOf(job.book)) : null,
       media: job.media
         ? {
@@ -658,19 +698,21 @@ export const useChatStore = defineStore('chat', () => {
   /** Fetches signed URLs for the open thread's pictures it does not have (fresh) yet. */
   async function resolveMedia() {
     const id = conversationId.value
-    const t = id ? threads[id] : null
+    const t = key.value ? threads[key.value] : null
     const repo = api()
     if (!t || !repo) return
     const now = Date.now()
     const wanted = new Set<string>()
     for (const m of t.messages) {
       const path = m.media?.path
+      // A picture in a chapter she has not opened, or marked „Spoiler“ and not tapped, is not signed: no thumbnail, no egress.
+      if (!mayLoadMedia(m, chapterOpen.value, revealed.has(m.clientId ?? m.id) || m.senderId === me.value)) continue
       if (path && !urlsAsked.has(path) && (!mediaUrls[path] || now - mediaUrls[path]!.at > URL_FRESH_MS)) wanted.add(path)
     }
     for (const job of queueState.value?.jobs ?? []) {
       const media = job.payload.media
       const path = media && 'path' in media ? media.path : null
-      if (path && job.payload.conversationId === id && !urlsAsked.has(path) && !mediaUrls[path]) wanted.add(path)
+      if (path && job.payload.conversationId === id && (job.payload.chapterId ?? null) === chapterId.value && chapterOpen.value && !urlsAsked.has(path) && !mediaUrls[path]) wanted.add(path)
     }
     if (wanted.size === 0) return
     const paths = [...wanted]
@@ -730,7 +772,7 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   watch(
-    () => [conversationId.value, thread.value?.messages.length, queueState.value?.jobs.length] as const,
+    () => [key.value, chapterOpen.value, revealed.size, thread.value?.messages.length, queueState.value?.jobs.length] as const,
     () => {
       void resolveMedia()
       void resolveQuotes()
@@ -759,6 +801,7 @@ export const useChatStore = defineStore('chat', () => {
       createdAt: upload.createdAt,
       media: result.data,
       replyTo: upload.replyTo ?? null,
+      ...(upload.chapterId ? { chapterId: upload.chapterId, spoiler: upload.spoiler } : {}),
     }
     if (queue) queue.enqueue(upload.clientId, job)
     else void ready.then(() => queue?.enqueue(upload.clientId, job))
@@ -778,8 +821,13 @@ export const useChatStore = defineStore('chat', () => {
     if (!owner.value) return false
     const clientId = newClientId()
     markFresh(clientId)
+    // The „Spoiler“ chip marks the next comment or photo, once.
+    const spoiler = chapterId.value !== null && spoilerNext.value
+    spoilerNext.value = false
     uploads[clientId] = {
       conversationId: id,
+      chapterId: chapterId.value,
+      spoiler,
       clientId,
       kind,
       createdAt: new Date().toISOString(),
@@ -843,7 +891,7 @@ export const useChatStore = defineStore('chat', () => {
   function sendVoice(voice: { blob: Blob; durationMs: number; peaks: number[] }): string | null {
     const id = conversationId.value
     const repo = api()
-    if (!id || !repo) return SOMETHING_WRONG
+    if (!id || !repo || chapterId.value) return SOMETHING_WRONG // a recording never goes into a thread (D20)
     const rejection = checkVoice(voice.blob, voice.durationMs, VOICE_LIMITS)
     if (rejection) return chatCopy.voice.errors[rejection]
     const mime = voiceMime(voice.blob.type)!
@@ -972,16 +1020,22 @@ export const useChatStore = defineStore('chat', () => {
   /** The conversation is not there for her: no such one, or a group she is not in. */
   const isUnavailable = (error: string | null) => error === UNAVAILABLE || error === GROUP_UNAVAILABLE
 
-  /** Shows `id`: from the cache at once if it was open before, then from the server. */
-  async function open(id: string): Promise<void> {
+  /**
+   * Shows `id`: from the cache at once if it was open before, then from the server. With `chapter` it is that chapter's
+   * comment thread of a buddy read in the group `id` (G11), under its own key.
+   */
+  async function open(id: string, chapter: string | null = null): Promise<void> {
     const mine = ++generation
-    if (conversationId.value !== id) {
+    const at = threadKey(id, chapter)
+    if (key.value !== at) {
       olderStatus.value = 'idle'
       replyingTo.value = null
+      spoilerNext.value = false
     }
     conversationId.value = id
+    chapterId.value = chapter
     error.value = null
-    status.value = threads[id] && infos[id] ? 'ready' : 'loading'
+    status.value = threads[at] && infos[id] ? 'ready' : 'loading'
     const repo = api()
     if (!repo) {
       status.value = 'error'
@@ -990,33 +1044,33 @@ export const useChatStore = defineStore('chat', () => {
     }
     // A thread held from an earlier visit shows at once and only catches up.
     // Otherwise an empty one takes what arrives live while the first page loads.
-    const held = threads[id]?.messages.length ? threads[id]! : null
-    if (!threads[id]) threads[id] = { messages: [], hasMore: false }
+    const held = threads[at]?.messages.length ? threads[at]! : null
+    if (!threads[at]) threads[at] = { messages: [], hasMore: false }
     const newest = held?.messages.at(-1)
     const [head, page, since, reactions] = await Promise.all([
       readInfo(repo, id),
       // The newest page: the thread the first time; on a return, the read states as they are now.
-      repo.chat.messages(id),
-      newest ? repo.chat.messagesSince(id, newest.createdAt) : Promise.resolve(null),
-      repo.chat.reactions(id),
+      repo.chat.messages(id, { chapterId: chapter }),
+      newest ? repo.chat.messagesSince(id, newest.createdAt, chapter) : Promise.resolve(null),
+      repo.chat.reactions(id, chapter),
     ])
     if (mine !== generation) return
     const failed = head.error ?? (held ? null : page.error)
     if (failed !== null) {
-      if (!held) delete threads[id]
+      if (!held) delete threads[at]
       status.value = isUnavailable(failed) ? 'unavailable' : held ? 'ready' : 'error'
       error.value = failed
       return
     }
     infos[id] = head.data!
     noteGroup(head.data!)
-    const t = threads[id]!
-    if (since && since.error === null) merge(id, since.data)
+    const t = threads[at]!
+    if (since && since.error === null) merge(at, since.data)
     if (page.error === null) {
-      merge(id, [...page.data.messages].reverse())
+      merge(at, [...page.data.messages].reverse())
       if (!held) t.hasMore = page.data.hasMore
     }
-    if (reactions.error === null) setReactions(id, reactions.data)
+    if (reactions.error === null) setReactions(at, reactions.data)
     status.value = 'ready'
     scheduleRead()
   }
@@ -1068,6 +1122,7 @@ export const useChatStore = defineStore('chat', () => {
     generation++
     replyingTo.value = null
     conversationId.value = null
+    chapterId.value = null
     status.value = 'idle'
     visible.value = false
     clearTimeout(readTimer)
@@ -1103,15 +1158,16 @@ export const useChatStore = defineStore('chat', () => {
   /** The page above the oldest she has; resolves true when something was added. */
   async function loadOlder(): Promise<boolean> {
     const id = conversationId.value
-    const t = id ? threads[id] : null
+    const t = key.value ? threads[key.value] : null
     if (!id || !t || !t.hasMore || olderStatus.value === 'loading') return false
     const oldest = t.messages[0]
     if (!oldest) return false
     const repo = api()
     if (!repo) return false
     olderStatus.value = 'loading'
-    const result = await repo.chat.messages(id, { before: oldest.createdAt })
-    if (conversationId.value !== id) return false
+    const at = key.value
+    const result = await repo.chat.messages(id, { before: oldest.createdAt, chapterId: chapterId.value })
+    if (key.value !== at) return false
     if (result.error !== null) {
       olderStatus.value = 'error'
       return false
@@ -1131,17 +1187,19 @@ export const useChatStore = defineStore('chat', () => {
    */
   async function catchUp() {
     const id = conversationId.value
-    const newest = id ? threads[id]?.messages.at(-1) : null
+    const at = key.value
+    const chapter = chapterId.value
+    const newest = at ? threads[at]?.messages.at(-1) : null
     const repo = api()
-    if (!id || !newest || !repo) return
+    if (!id || !at || !newest || !repo) return
     const [since, page, reactions] = await Promise.all([
-      repo.chat.messagesSince(id, newest.createdAt),
-      repo.chat.messages(id),
-      repo.chat.reactions(id),
+      repo.chat.messagesSince(id, newest.createdAt, chapter),
+      repo.chat.messages(id, { chapterId: chapter }),
+      repo.chat.reactions(id, chapter),
     ])
-    if (since.error === null) merge(id, since.data)
-    if (page.error === null) merge(id, [...page.data.messages].reverse())
-    if (reactions.error === null) setReactions(id, reactions.data)
+    if (since.error === null) merge(at, since.data)
+    if (page.error === null) merge(at, [...page.data.messages].reverse())
+    if (reactions.error === null) setReactions(at, reactions.data)
   }
 
   // -------------------------------------------------------------- reactions
@@ -1179,7 +1237,7 @@ export const useChatStore = defineStore('chat', () => {
    * false then.
    */
   async function react(messageId: string, emoji: ReactionEmoji): Promise<boolean> {
-    const id = conversationId.value
+    const id = key.value
     const self = me.value
     const repo = api()
     if (!id || !self || !repo) return false
@@ -1215,22 +1273,28 @@ export const useChatStore = defineStore('chat', () => {
 
   async function markRead() {
     const id = conversationId.value
-    const t = id ? threads[id] : null
+    const at = key.value
+    const chapter = chapterId.value
+    const t = at ? threads[at] : null
     const self = me.value
-    if (!id || !t || !self || !visible.value || status.value !== 'ready') return
+    if (!id || !at || !t || !self || !visible.value || status.value !== 'ready') return
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+    // A chapter she has not opened is not read (nothing of it is on screen: the confirm is).
+    if (!chapterOpen.value) return
     const about = infos[id]
     if (about?.kind === 'group') {
       // A group has her cursor on the server, no mark per message (D9): tell it how far she has read, once per new line.
+      // A chapter thread has its own cursor (`buddy_read_cursors`), under the thread's key here.
       if (about.left) return
-      const point = readPoint(t.messages, groupMarked[id] ?? null, self)
+      const point = readPoint(t.messages, groupMarked[at] ?? null, self)
       const repo = api()
       if (!point || !repo) return
-      const before = groupMarked[id] ?? null
-      groupMarked[id] = point
-      const result = await repo.chat.markRead(id, point)
+      const before = groupMarked[at] ?? null
+      groupMarked[at] = point
+      const result = await repo.chat.markRead(id, point, chapter)
       // Not told: ask again with the next line (or the next visit), not never.
-      if (result.error !== null && groupMarked[id] === point) groupMarked[id] = before
+      if (result.error !== null && groupMarked[at] === point) groupMarked[at] = before
+      else if (result.error === null && chapter) buddy.noteRead(chapter)
       return
     }
     // Hers, a departed member's (`senderId` null) included; never a system line.
@@ -1254,8 +1318,18 @@ export const useChatStore = defineStore('chat', () => {
    * author (hers keeps her words, with the line); a show reads that one message again, `conversation_message` answers with
    * what she may read. Nothing loaded, nothing to do.
    */
+  /** A loaded message of the conversation (its chat or any chapter's thread). */
+  function findLoaded(conversation: string, messageId: string): Message | undefined {
+    for (const [at, t] of Object.entries(threads)) {
+      if (at !== conversation && !at.startsWith(`${conversation}#`)) continue
+      const found = t.messages.find((m) => m.id === messageId)
+      if (found) return found
+    }
+    return undefined
+  }
+
   async function applyHidden(event: { conversationId: string; messageId: string; hidden: boolean }) {
-    const known = threads[event.conversationId]?.messages.find((m) => m.id === event.messageId) ?? quoted[event.messageId]
+    const known = findLoaded(event.conversationId, event.messageId) ?? quoted[event.messageId]
     if (!known) return
     if (event.hidden) {
       known.hidden = true
@@ -1271,13 +1345,25 @@ export const useChatStore = defineStore('chat', () => {
   function listen() {
     if (listening) return
     listening = true
-    live.on('message.new', ({ message }) => {
+    const onNew = ({ message }: { message: Message }) => {
       const added = receive(message)
-      const open = message.conversationId === conversationId.value
+      const open = threadKey(message.conversationId, message.chapterId) === key.value
       if (!added || !open) return
       // Hers with the Arrive motion; one of her own from another device scales in like one sent here.
       markFresh(message.clientId ?? message.id)
       if (message.senderId !== me.value) scheduleRead()
+    }
+    live.on('message.new', onNew)
+    // A comment in a chapter (G11) comes under its own event, so a client without chapters never sees one.
+    live.on('chapter.message.new', onNew)
+    live.on('chapter.message.read', ({ conversationId: id, chapterId: chapter, upTo }) => {
+      // Her own cursor from another device: moved, nothing marked on a bubble.
+      const at = threadKey(id, chapter)
+      groupMarked[at] = laterCursor(groupMarked[at] ?? null, upTo)
+    })
+    live.on('chapter.message.reaction', ({ conversationId: id, chapterId: chapter, messageId, accountId, emoji }) => {
+      if (accountId === me.value && reacting.has(messageId)) return
+      putReaction(threadKey(id, chapter), messageId, accountId, emoji)
     })
     live.on('message.read', ({ conversationId: id, readerId, upTo, readAt }) => {
       // A group's `message.read` is hers only (another device of hers): the cursor moves, nothing is marked read on a bubble.
@@ -1329,14 +1415,15 @@ export const useChatStore = defineStore('chat', () => {
     if (delivered(job)) return { ok: true }
     const repo = api()
     if (!repo) return { ok: false, retry: true, error: SOMETHING_WRONG, giveUpAfter: UNEXPLAINED_ATTEMPTS }
+    const where = { chapterId: job.chapterId ?? null, spoiler: job.spoiler === true }
     const result =
       job.kind === 'phone_share'
         ? await repo.chat.sharePhone(job.conversationId, job.clientId)
         : job.kind === 'book' && job.book
-          ? await repo.chat.sendBook(job.conversationId, job.book, job.body, job.clientId, job.replyTo ?? null)
+          ? await repo.chat.sendBook(job.conversationId, job.book, job.body, job.clientId, job.replyTo ?? null, where)
           : job.kind === 'media' && job.media
-            ? await repo.chat.sendMedia(job.conversationId, job.media, job.clientId, job.replyTo ?? null)
-            : await repo.chat.send(job.conversationId, job.body, job.clientId, job.replyTo ?? null)
+            ? await repo.chat.sendMedia(job.conversationId, job.media, job.clientId, job.replyTo ?? null, where)
+            : await repo.chat.send(job.conversationId, job.body, job.clientId, job.replyTo ?? null, where)
     if (result.error === null) {
       receive(result.data)
       // Her message went out: the moment to offer push notifications (#18).
@@ -1446,7 +1533,11 @@ export const useChatStore = defineStore('chat', () => {
     queueState.value = null
     ownPhone.value = undefined
     generation++
+    buddy.reset()
     conversationId.value = null
+    chapterId.value = null
+    spoilerNext.value = false
+    revealed.clear()
     status.value = 'idle'
     for (const key of Object.keys(threads)) delete threads[key]
     for (const key of Object.keys(infos)) delete infos[key]
@@ -1473,12 +1564,25 @@ export const useChatStore = defineStore('chat', () => {
 
   function enqueue(kind: OutgoingKind, body: string, replyTo: string | null = null, book?: MessageBookPayload): boolean {
     const id = conversationId.value
+    const chapter = chapterId.value
     if (!id || (group.value && group.value.left)) return false
     if (!owner.value && me.value) attach(me.value)
     if (!owner.value) return false
     const clientId = newClientId()
     markFresh(clientId)
-    const job: ChatJob = { conversationId: id, kind, body, clientId, createdAt: new Date().toISOString(), replyTo, ...(book ? { book } : {}) }
+    // A comment in a chapter carries the chapter and, once, the „Spoiler“ mark the chip set.
+    const spoiler = chapter !== null && spoilerNext.value
+    if (chapter !== null) spoilerNext.value = false
+    const job: ChatJob = {
+      conversationId: id,
+      kind,
+      body,
+      clientId,
+      createdAt: new Date().toISOString(),
+      replyTo,
+      ...(book ? { book } : {}),
+      ...(chapter ? { chapterId: chapter, spoiler } : {}),
+    }
     if (queue) queue.enqueue(clientId, job)
     else void ready.then(() => queue?.enqueue(clientId, job)) // the tab is still claiming its queue
     return true
@@ -1514,12 +1618,13 @@ export const useChatStore = defineStore('chat', () => {
    * has none; the same as for a Feed book post), then the card is queued and shows at once, like any message. Her words
    * ride along as the body. False for a draft that is no card, or when she has left the conversation meanwhile.
    */
-  async function sendBook(draft: BookDraft, words: string): Promise<boolean> {
+  async function sendBook(draft: BookDraft, words: string, keptCover?: string | null): Promise<boolean> {
     const id = conversationId.value
     if (!id || messageBookProblem(draft) !== null) return false
     const repo = api()
     const source = draft.book?.source ?? null
-    const cover = source && repo ? await repo.chat.keepCover(source) : null
+    // A „Stelle“ in a chapter thread has the buddy read's book, whose cover our server holds already.
+    const cover = keptCover !== undefined ? keptCover : source && repo ? await repo.chat.keepCover(source) : null
     if (conversationId.value !== id) return false
     const sent = enqueue('book', words.trim().slice(0, MESSAGE_MAX), replyingTo.value?.id ?? null, messageBookPayload(draft, cover))
     if (sent) {
@@ -1610,10 +1715,11 @@ export const useChatStore = defineStore('chat', () => {
     if (!repo || infos[id]?.kind !== 'group') return SOMETHING_WRONG
     const result = await repo.groups.leave(id)
     if (result.error !== null) return result.error
-    delete threads[id]
+    for (const at of Object.keys(threads)) if (at === id || at.startsWith(`${id}#`)) delete threads[at]
+    for (const at of Object.keys(reactionsBy)) if (at === id || at.startsWith(`${id}#`)) delete reactionsBy[at]
+    for (const at of Object.keys(groupMarked)) if (at === id || at.startsWith(`${id}#`)) delete groupMarked[at]
     delete infos[id]
-    delete reactionsBy[id]
-    delete groupMarked[id]
+    buddy.forgetGroup(id)
     void useInboxStore().load()
     return null
   }
@@ -1669,8 +1775,18 @@ export const useChatStore = defineStore('chat', () => {
     return null
   }
 
+  /** „Spoiler · Zum Lesen antippen“: she taps a veiled comment; its words and picture are shown (and the picture signed) from then on. */
+  function reveal(itemKey: string) {
+    revealed.add(itemKey)
+  }
+
   return {
     conversationId,
+    chapterId,
+    key,
+    chapterOpen,
+    spoilerNext,
+    reveal,
     status,
     error,
     info,

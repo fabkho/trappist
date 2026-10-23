@@ -170,7 +170,12 @@ export const isMessageBookStatus = (value: unknown): value is MessageBookStatus 
   typeof value === 'string' && (MESSAGE_BOOK_STATUSES as readonly string[]).includes(value)
 
 /** The card of a `book` message as the app holds it. `cover` is the path in the bucket `covers` (`coverPublicUrl` makes the URL). */
-export type MessageBook = Omit<BookMoment, 'status' | 'cover'> & { status: MessageBookStatus; cover: string | null }
+export type MessageBook = Omit<BookMoment, 'status' | 'cover'> & {
+  status: MessageBookStatus
+  cover: string | null
+  /** A card in the group chat that points at a chapter of a buddy read (G11): the card reads „Kapitel 7“ and opens its thread. Absent otherwise. */
+  chapterId?: string
+}
 
 /** `messages.book` as the database stores it (`message_book_valid`): no nulls, only what the status takes. */
 export type MessageBookRow = {
@@ -185,6 +190,7 @@ export type MessageBookRow = {
   verdict?: unknown
   quote?: unknown
   quote_page?: unknown
+  chapter_id?: unknown
 }
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null)
@@ -207,6 +213,7 @@ export function toMessageBook(row: MessageBookRow | null | undefined): MessageBo
     verdict: text(row.verdict),
     quote: text(row.quote),
     quotePage: whole(row.quote_page),
+    ...(typeof row.chapter_id === 'string' && row.chapter_id !== '' ? { chapterId: row.chapter_id } : {}),
   }
 }
 
