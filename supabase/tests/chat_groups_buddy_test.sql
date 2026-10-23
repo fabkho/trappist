@@ -13,7 +13,7 @@
 -- leaves: a stand-in admin and she may come back. history all. feed_book_joiners tells the author who is in the chat.
 
 begin;
-select plan(118);
+select plan(124);
 
 create schema if not exists tests;
 
@@ -151,6 +151,17 @@ select is(tests.events(:'greta', 'group_invite', :'g'), 1, 'Greta too');
 select is(tests.events(:'sofia', 'group_invite', :'g'), 0, 'Sofia switched „Nachrichten in Gruppen“ off: no push');
 select is(tests.events(:'nora', 'group_invite', :'g') + tests.events(:'hanna', 'group_invite', :'g'), 0, 'no push to the blocked or the banned');
 select is(tests.events(:'mira', 'group_invite', :'g') + tests.events(:'dora', 'group_invite', :'g'), 0, 'none to the author or to somebody who is not dabei');
+
+-- the first buddy read (G11): exactly one, with the call's book and no chapters yet, made with the group
+select is((select count(*)::int from public.buddy_reads where conversation_id = :'g'), 1, 'the creation makes exactly one buddy read');
+select is((select row(source_post_id, book_title, book_author, status, chapters_from, created_by)::text
+             from public.buddy_reads where conversation_id = :'g'),
+  row(:'post'::uuid, 'Effi Briest', 'Theodor Fontane', 'active', null::text, :'mira'::uuid)::text,
+  'with the call''s book, the call, her as its creator, active and not divided');
+select is((select count(*)::int from public.buddy_read_chapters c join public.buddy_reads b on b.id = c.buddy_read_id
+            where b.conversation_id = :'g'), 0, 'without chapters: the admins divide it');
+select is((select count(*)::int from public.messages where conversation_id = :'g' and body = 'buddy_read_started'), 0,
+  'and no „gestartet“ line: the creation''s own line says it');
 select is((select post_id from public.push_events where recipient = :'lena' and kind = 'group_invite'), :'post'::uuid, 'the push carries the call (the tap opens it)');
 select is((select count(*)::int from public.push_events where kind = 'group_message' and conversation_id = :'g'), 0, 'the opening line is no group_message');
 
@@ -158,6 +169,7 @@ select tests.act_as(:'mira');
 select is(public.create_buddy_group(:'post'), :'g'::uuid, 'a second tap returns the same conversation');
 reset role;
 select is((select count(*)::int from public.chat_groups where source_post_id = :'post'), 1, 'still one group');
+select is((select count(*)::int from public.buddy_reads where source_post_id = :'post'), 1, 'and still one buddy read');
 select is(tests.events(:'lena', 'group_invite', :'g'), 1, 'and no second push');
 select throws_ok(format($$ with c as (insert into public.conversations (kind) values ('group') returning id)
                           insert into public.chat_groups (conversation_id, title, history, source_post_id)
@@ -366,6 +378,8 @@ reset role;
 select is((select source_post_id from public.chat_groups where conversation_id = :'g2'), null, 'the post deleted: the link is null');
 select is(tests.lines(:'g2', 'call_gone'), 1, 'and the line call_gone says so');
 select is(tests.active(:'g2'), 2, 'the group stays, with its members');
+select is((select count(*)::int from public.buddy_reads where conversation_id = :'g2' and source_post_id is null), 1,
+  'and its buddy read goes on, the link to the call null');
 select tests.act_as(:'mira');
 select lives_ok(format($$ select public.send_message(%L, 'Wir bleiben hier.', gen_random_uuid()) $$, :'g2'), 'and stays writable');
 reset role;

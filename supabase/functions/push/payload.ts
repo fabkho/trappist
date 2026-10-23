@@ -26,12 +26,24 @@ export type PushKind =
   | 'group_message'
   | 'group_added'
   | 'group_invite'
+  // Buddy reads (G11, D22): somebody answered her comment in a chapter's thread. The only push a chapter gets.
+  | 'chapter_reply'
 
 /**
  * A message with a picture, a recording or a book card: the push names it instead of "hat dir geschrieben"
  * (`push_events.media`; the card's kind is `book_<status>`, G7).
  */
 export type PushMedia = 'image' | 'gif' | 'voice' | 'book_reading' | 'book_finished' | 'book_quote'
+
+/** The chapter thread a `chapter_reply` is about, as `push_delivery()` hands it over (never a comment's words). */
+export type PushChapter = {
+  buddy_read_id: string
+  /** The chapter's position in the buddy read: the thread's address. */
+  position: number
+  /** 'end' is „Das ganze Buch“. */
+  kind: 'chapter' | 'end'
+  book_title: string | null
+}
 
 /** One event as `push_delivery()` hands it to the function. */
 export type Delivery = {
@@ -46,6 +58,8 @@ export type Delivery = {
   own?: boolean | null
   /** The group's name, for a group_* kind (the title of its push); null (or absent from an older database) otherwise. */
   group_title?: string | null
+  /** The chapter a chapter_reply was written in (its position, the book); null (or absent from an older database) otherwise. */
+  chapter?: PushChapter | null
   wanted: boolean
   actor_first_name: string | null
   subscriptions: { id: string; endpoint: string; p256dh: string; auth: string }[]
@@ -86,6 +100,8 @@ export const PUSH_COPY: Record<PushKind, { title: string; body: (name: string) =
   group_message: { title: 'Gruppe', body: (name) => `${name} hat geschrieben.` },
   group_added: { title: 'Neue Gruppe', body: (name) => `${name} hat dich zu einer Gruppe hinzugefügt.` },
   group_invite: { title: 'Gruppenchat', body: (name) => `${name} hat einen Gruppenchat für euer nächstes Buch eröffnet. Magst du beitreten?` },
+  // „Effi Briest · Kapitel 7“ is the title (buildPayload); this is the fallback for a read the database no longer names.
+  chapter_reply: { title: 'Buddy-Read', body: (name) => `${name} hat dir geantwortet.` },
 }
 
 /** A message that is a picture: what it was, never the picture. */
@@ -126,6 +142,7 @@ export function buildPayload(
     post_id?: string | null
     own?: boolean | null
     group_title?: string | null
+    chapter?: PushChapter | null
   },
 ): PushPayload {
   const name = d.actor_first_name?.trim() || SOMEBODY
@@ -144,6 +161,24 @@ export function buildPayload(
       : `post:${post}`
     const body = d.kind === 'feed_poll_ended' && d.own ? 'Deine Umfrage ist beendet. Das Ergebnis steht fest.' : copy.body(name)
     return { kind: d.kind, title: copy.title, body, url: post ? `/feed/${post}` : '/feed', tag }
+  }
+  if (d.kind === 'chapter_reply') {
+    // Title: the book and the chapter („Effi Briest · Kapitel 7“); body: who answered, never what. A tap opens the thread; one
+    // tag per thread, so a second answer replaces the first on the device.
+    const conversation = d.conversation_id
+    const chapter = d.chapter ?? null
+    const book = chapter?.book_title?.trim() || null
+    const where = chapter ? (chapter.kind === 'end' ? 'Das ganze Buch' : `Kapitel ${chapter.position}`) : null
+    return {
+      kind: d.kind,
+      title: book && where ? `${book} · ${where}` : copy.title,
+      body: copy.body(name),
+      url:
+        conversation && chapter ? `/friends/${conversation}/lesen/${chapter.buddy_read_id}/${chapter.position}`
+        : conversation ? `/friends/${conversation}`
+        : '/friends',
+      tag: chapter ? `chapter:${chapter.buddy_read_id}:${chapter.position}` : conversation ? `chat:${conversation}` : d.kind,
+    }
   }
   if (d.kind === 'group_message' || d.kind === 'group_added' || d.kind === 'group_invite') {
     const conversation = d.conversation_id

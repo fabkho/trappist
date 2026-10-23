@@ -146,6 +146,46 @@ describe('a group\'s notifications (G5)', () => {
   })
 })
 
+describe('an answer in a buddy read (G11, D22)', () => {
+  const READ = '9d1f3c2a-1111-4222-8333-444455556666'
+  const reply = (over: Record<string, unknown> = {}) =>
+    buildPayload({
+      kind: 'chapter_reply',
+      conversation_id: CONV,
+      actor_first_name: 'Lena',
+      chapter: { buddy_read_id: READ, position: 7, kind: 'chapter', book_title: 'Effi Briest' },
+      ...over,
+    } as never)
+
+  it('the book and the chapter as the title, who answered, never the words; the tap opens the thread', () => {
+    expect(reply()).toEqual({
+      kind: 'chapter_reply',
+      title: 'Effi Briest · Kapitel 7',
+      body: 'Lena hat dir geantwortet.',
+      url: `/friends/${CONV}/lesen/${READ}/7`,
+      tag: `chapter:${READ}:7`,
+    })
+  })
+
+  it('„Das ganze Buch“ has no number', () => {
+    expect(reply({ chapter: { buddy_read_id: READ, position: 23, kind: 'end', book_title: 'Effi Briest' } }).title).toBe('Effi Briest · Das ganze Buch')
+  })
+
+  it('a read the database no longer names: the chat is what is left to open', () => {
+    expect(reply({ chapter: null })).toEqual({
+      kind: 'chapter_reply',
+      title: 'Buddy-Read',
+      body: 'Lena hat dir geantwortet.',
+      url: `/friends/${CONV}`,
+      tag: `chat:${CONV}`,
+    })
+  })
+
+  it('a member who has gone is „Ein Mitglied“', () => {
+    expect(reply({ actor_first_name: null }).body).toBe('Ein Mitglied hat dir geantwortet.')
+  })
+})
+
 describe('the Feed\'s notifications', () => {
   const POST = '5b1f3c2a-1111-4222-8333-444455556666'
 

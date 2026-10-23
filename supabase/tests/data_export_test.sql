@@ -10,7 +10,7 @@
 -- no reports. A decline stays hidden from the member who asked.
 
 begin;
-select plan(50);
+select plan(57);
 
 create schema if not exists tests;
 
@@ -223,6 +223,32 @@ select is((select e ->> 'state' from jsonb_array_elements(public.export_my_data(
 select tests.act_as(:'eva_id');
 select is(jsonb_array_length(public.export_my_data() -> 'blocks'), 0, 'Eva''s export shows no block against her');
 select is(public.export_my_data() -> 'groups', '[]'::jsonb, 'and no group: she is in none');
+
+-- ------------------------------------------- buddy reads (G11): her chapter comments and her markers
+
+select tests.act_as(:'ana_id');
+select public.create_buddy_read(:'grp1', '{"title":"Middlemarch","author":"George Eliot"}', gen_random_uuid()) as br \gset
+select public.set_buddy_chapters(:'br', 'count', 3);
+select (e ->> 'id') as ch2 from jsonb_array_elements(public.buddy_read(:'br') -> 'chapters') e where e ->> 'position' = '2' \gset
+select public.send_message(:'grp1', 'Zum zweiten Kapitel', gen_random_uuid(), p_chapter => :'ch2'::uuid, p_spoiler => true);
+select public.set_buddy_mark(:'br', 2);
+select tests.act_as(:'bea_id');
+select public.send_message(:'grp1', 'Beas Kapitelwort', gen_random_uuid(), p_chapter => :'ch2'::uuid);
+select tests.act_as(:'ana_id');
+select public.export_my_data() as ana_export2 \gset
+
+select is((select array_agg(m ->> 'body' order by m ->> 'created_at') from jsonb_array_elements((:'ana_export2'::jsonb) #> '{groups,0,messages}') m),
+  array['Mein Wort', 'Zum zweiten Kapitel'], 'her chapter comment is among her words in the group, not Bea''s');
+select is((:'ana_export2'::jsonb) #> '{groups,0,messages,1,chapter}',
+  jsonb_build_object('buddy_read_id', :'br'::uuid, 'position', 2, 'kind', 'chapter', 'title', 'Kapitel 2', 'book_title', 'Middlemarch'),
+  'with its chapter and the book');
+select is((:'ana_export2'::jsonb) #> '{groups,0,messages,1,spoiler}', 'true'::jsonb, 'and the spoiler mark');
+select is((:'ana_export2'::jsonb) #> '{groups,0,messages,0,chapter}', 'null'::jsonb, 'a message of the chat has no chapter');
+select is((select (m ->> 'buddy_read_id') || ':' || (m ->> 'book_title') || ':' || (m ->> 'read_through')
+             from jsonb_array_elements((:'ana_export2'::jsonb) #> '{groups,0,buddy_marks}') m),
+  :'br' || ':Middlemarch:2', 'her marker in that read (one, hers)');
+select is((:'ana_export2'::jsonb) #> '{groups,1,buddy_marks}', '[]'::jsonb, 'none in the other group');
+select is((:'ana_export2'::jsonb) #>> '{notification_prefs,buddy_replies}', 'true', 'and the switch „Antworten in Buddy-Reads“');
 
 reset role;
 select set_config('request.jwt.claims', '', true);

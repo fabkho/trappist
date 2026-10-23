@@ -12,7 +12,7 @@
 -- deleted when she was its last member (G2). The last admin cannot leave. Counts are of named rows only.
 
 begin;
-select plan(72);
+select plan(78);
 
 create schema if not exists tests;
 
@@ -245,6 +245,19 @@ insert into public.message_reactions (message_id, account_id, emoji) values (:'b
 select tests.act_as(:'dora_id');
 select (public.send_message(:'grp', 'Doras Wort', gen_random_uuid())).id as dora_gtext \gset
 select tests.as_server();
+-- A buddy read in it (G11): Dora's and Bea's comments, markers and cursors.
+select tests.act_as(:'dora_id');
+select public.create_buddy_read(:'grp', '{"title":"Effi Briest"}', gen_random_uuid()) as br \gset
+select public.set_buddy_chapters(:'br', 'count', 2);
+select (e ->> 'id') as bch1 from jsonb_array_elements(public.buddy_read(:'br') -> 'chapters') e where e ->> 'position' = '1' \gset
+select (public.send_message(:'grp', 'Doras Kapitelwort', gen_random_uuid(), p_chapter => :'bch1'::uuid)).id as dora_ctext \gset
+select public.set_buddy_mark(:'br', 1);
+select public.mark_read(:'grp', null, :'bch1'::uuid);
+select tests.act_as(:'bea_id');
+select (public.send_message(:'grp', 'Beas Kapitelwort', gen_random_uuid(), p_chapter => :'bch1'::uuid)).id as bea_ctext \gset
+select public.set_buddy_mark(:'br', 2);
+select public.mark_read(:'grp', null, :'bch1'::uuid);
+select tests.as_server();
 select count(*)::int as events_before from realtime.messages where event = 'group.changed' and payload ->> 'conversation_id' = :'grp' \gset
 
 select tests.act_as(:'dora_id');
@@ -259,6 +272,10 @@ select is((select string_agg(m.body || ':' || coalesce(p.name, '-'), ' ' order b
   'group_admin:Cleo', 'with a line that says so');
 select is((select sender_id from public.messages where id = :'dora_gtext'), null::uuid, 'her words stay, with no sender („Gelöschtes Mitglied“)');
 select is((select created_by from public.chat_groups where conversation_id = :'grp'), null::uuid, 'and the group has no maker any more');
+select is((select count(*)::int from public.buddy_read_marks where member_id = :'dora_id')
+        + (select count(*)::int from public.buddy_read_cursors where member_id = :'dora_id'), 0, 'her marker and her cursor go with her (buddy reads)');
+select is((select sender_id from public.messages where id = :'dora_ctext'), null::uuid, 'her chapter comment stays, anonymised');
+select is((select created_by from public.buddy_reads where id = :'br'), null::uuid, 'and the buddy read has no maker any more, and goes on');
 select is((select count(*)::int from realtime.messages where event = 'group.changed' and payload ->> 'conversation_id' = :'grp') - :events_before, 3,
   'the three who are left are told, her topic is not');
 
@@ -267,6 +284,8 @@ select lives_ok($$ select public.delete_my_account() $$, 'Bea, a member, deletes
 select tests.as_server();
 select is((select count(*)::int from public.message_reactions where message_id = :'bea_gtext'), 0, 'her reaction goes with her');
 select is((select sender_id from public.messages where id = :'bea_gtext'), null::uuid, 'her message stays, anonymised');
+select is((select sender_id from public.messages where id = :'bea_ctext'), null::uuid, 'her chapter comment too');
+select is((select count(*)::int from public.buddy_read_marks where member_id = :'bea_id'), 0, 'and her marker goes');
 select is((select string_agg(p.name || '=' || m.role, ' ' order by m.role, p.name) from public.chat_group_members m
              join public.profiles p on p.id = m.member_id where m.conversation_id = :'grp'), 'Cleo=admin Eva=member', 'the admin is the same');
 select tests.act_as(:'eva_id');
@@ -283,6 +302,10 @@ select tests.as_server();
 select is((select count(*)::int from public.conversations where id = :'grp'), 0, 'a group left with nobody is deleted');
 select is((select count(*)::int from public.messages where conversation_id = :'grp'), 0, 'with its messages');
 select is((select count(*)::int from public.chat_groups where conversation_id = :'grp'), 0, 'and its group row');
+select is((select count(*)::int from public.buddy_reads where id = :'br')
+        + (select count(*)::int from public.buddy_read_chapters where buddy_read_id = :'br')
+        + (select count(*)::int from public.messages where id in (:'dora_ctext', :'bea_ctext')), 0,
+  'and its buddy reads, their chapters and the comments');
 
 -- The others are banned or have not finished: the longest member gets the role anyway, and it waits for her.
 select tests.member('Fia') as fia_id \gset
