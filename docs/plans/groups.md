@@ -1,6 +1,6 @@
 # Group chats and buddy reads: from a Feed call and by hand (plan)
 
-Plan and mock only, no app code, no migrations. Mock: [`docs/design-sketches/groups.html`](../design-sketches/groups.html)
+Built: G0–G12 are merged (status table under [Work packages](#work-packages)); the follow-ups are at the end. Original plan and mock (the decisions stand). Mock: [`docs/design-sketches/groups.html`](../design-sketches/groups.html)
 (renders: `cd web && node scripts/design-sketches.mjs groups`, one PNG per phone with
 `node ../docs/design-sketches/groups-shots.mjs <out>`). Request: the owner, 2026-10-20. Read with SPEC.md §4.4 and §9,
 [feed.md](feed.md) (the book posts, „Wer liest mit?“) and the base's README (`@fabkho/ui` v0.6.1). The UI-base plan that this
@@ -985,6 +985,27 @@ base, the adapter for the layer, no app imports, no Trappist words, a unit test 
 
 ## Work packages
 
+**Status (G10, 2026-10-23).** All packages are merged. The PR is the one that carried the package; the decisions above stand as written.
+
+| Package | What | PR |
+|---|---|---|
+| G0 | Base components (`UiAvatarStack`, `UiCheckList`, `UiBubble` face slot, `UiReactionBar` actions), `@fabkho/ui` v0.7.0, the call's faces | [#316](https://github.com/fabkho/trappist/pull/316) |
+| G1 | Groups in the database, the core | [#317](https://github.com/fabkho/trappist/pull/317) |
+| G2 | Groups in the database, around the core (inbox, realtime, stand-in admin, export) | [#319](https://github.com/fabkho/trappist/pull/319) |
+| G3 | The chat layer `layers/chat/`, groups in data and stores, Friends rows, the group chat | [#321](https://github.com/fabkho/trappist/pull/321) |
+| G4 | Hand-made groups and their management, the one e2e journey | [#323](https://github.com/fabkho/trappist/pull/323) |
+| G5 | Push and mute for groups | [#322](https://github.com/fabkho/trappist/pull/322) |
+| G6 | Entry from a call: the invitation, the prompt, `create_buddy_group` | [#325](https://github.com/fabkho/trappist/pull/325) |
+| G7 | The book card in chat messages | [#320](https://github.com/fabkho/trappist/pull/320) |
+| G8 | Reports of a group message and the Orga (D7) | [#324](https://github.com/fabkho/trappist/pull/324) |
+| G9 | Group picture, `UiImageCrop` in the base (v0.9.0) | [#329](https://github.com/fabkho/trappist/pull/329) |
+| G0b | Base for buddy reads (`UiThreadRow`, `UiChatThread` `banner`, `veiled`), `@fabkho/ui` v0.8.0 | [#326](https://github.com/fabkho/trappist/pull/326) |
+| G11 | Buddy reads in the database | [#328](https://github.com/fabkho/trappist/pull/328) |
+| G12 | Buddy reads in the app (pill, buddy read, chapter threads, „Wie weit bist du?“) | [#330](https://github.com/fabkho/trappist/pull/330) |
+| G10 | Docs and words: this read-through | the PR `docs: group chats and buddy reads, the read-through (G10)` |
+
+The package table below is the plan as it was written; read it for the scope and the tests of each row.
+
 In order; each is one PR (migration + pgTAP / data + store / UI / docs as separate commits), with `pnpm --dir web build`, the touched Vitest
 files and the touched flows run locally. Effort = one worker incl. tests and docs. Tier: **hard** = Opus 5.5 (high), **normal** = the coordinator's
 normal tier (Sonnet 5.5 at high), **simple** = Haiku 5.5. G0 runs beside G1–G2, G0b beside G11. Buddy reads (G11, G12) come after the group core.
@@ -1046,3 +1067,16 @@ time (it works in 1:1 too). G9 last. ~28 worker days in all.
   in the read.
 - **A spoiler through a side door**: the veil is the app's, so every place outside a thread (the pill, the chapter list, Friends' list, push, the
   book card) carries counts and names only, never a comment's words or a veiled chapter's title; G12's component tests pin it.
+
+## Follow-ups
+
+Open after G0–G12. Each one is small; none blocks the release.
+
+- **Live invitation nudge.** A fresh invitation (a call's group opened while she is in the app) reaches Friends on the next read or resync, not live (G6). A `group.changed`-like event for the read would fix it.
+- **`UiConfirm` cancel label** in `@fabkho/ui` (G12): the confirm before a veiled chapter says „Abbrechen“ where the plan says „Lieber nicht“. Until the base has the prop, the thread reached by its address asks inline with „Lieber nicht“.
+- **List rows at large text.** The group rows, the buddy read's chapter rows and the Friends rows have not been checked at the largest Dynamic Type size; the truncation of names and the time column need a pass on a phone.
+- **Hidden message in the inbox preview.** `inbox()` still shows the words of a group's last message after it was hidden by the Orga (G8); hidden state is not pushed live either (others see it on the next load).
+- **Composer chip order.** The book card („Lesestand teilen“) is the last chip, not the first as in the mock (G7; the base's `actions` slot comes after Foto and GIF).
+- **Generic radio sheet to the base.** `BuddyMarkerSheet` and `ChatGroupMute` are radio rows in a sheet; `UiRow` has no radio mode. A base radio row would let both move out of the app (D25; G5, G12).
+- **Database CPU with groups.** The plan's risk stands: watch the CPU chart on Pro's Micro with the first real groups (Risks, above). The lever is the compute add-on, not the code.
+- **Realtime per-second quota.** A burst of 16 messages in one second in a 30-member group reaches Pro's 500 deliveries a second (G2 measurement); a 30-member group with a burst is the case to watch.
