@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import * as vue from 'vue'
 import { defineComponent, h } from 'vue'
 import UiBubble from '#layers/ui/app/components/ui/Bubble.vue'
+import UiConfirm from '#layers/ui/app/components/ui/Confirm.vue'
 import UiThreadRow from '#layers/ui/app/components/ui/ThreadRow.vue'
 import BuddyChapterHead from '~/components/buddy/BuddyChapterHead.vue'
 import BuddyChaptersSheet from '~/components/buddy/BuddyChaptersSheet.vue'
@@ -241,6 +242,15 @@ describe('the buddy read\'s screen', () => {
     vi.stubGlobal('useBackend', () => null)
     vi.stubGlobal('navigateTo', vi.fn())
     vi.stubGlobal('useRoute', () => ({ params: { id: 'g1', read: 'r1' } }))
+    // The base's confirm asks the router for the system Back (`useBackDismiss`); there is no router under a test.
+    vi.stubGlobal('useRouter', () => ({
+      beforeEach: () => undefined,
+      beforeResolve: () => undefined,
+      afterEach: () => undefined,
+      onError: () => undefined,
+      options: { history: { go: () => undefined } },
+      currentRoute: { value: { fullPath: '/friends/g1/lesen/r1' } },
+    }))
     vi.stubGlobal('useRealtimeStore', undefined)
     const { useSessionStore } = await import('~/stores/session')
     useSessionStore().user = { id: 'me' } as never
@@ -251,10 +261,14 @@ describe('the buddy read\'s screen', () => {
     return mount(Page, {
       global: {
         plugins: [pinia],
+        // The base's dialogs teleport to `<body>`; a test reads them where the page mounts them.
+        stubs: { Teleport: true },
         components: {
           ...uiStubs,
           UiTopBar,
           UiThreadRow,
+          // The base's own confirm, so a test reads the words it actually says (its Cancel is `cancelLabel` where the app names one).
+          UiConfirm,
           UiRoundButton: passthrough('button'),
           UiEmptyState: defineComponent({ props: { title: String, text: String, screen: String }, setup: (p, { slots }) => () => h('section', [h('h2', p.title), h('p', p.text), slots.default?.()]) }),
           UiSkeleton: passthrough('div'),
@@ -293,6 +307,21 @@ describe('the buddy read\'s screen', () => {
     expect(wrapper.get('[data-testid="buddy.peek"]').text()).toContain('Du bist bis Kapitel 1.')
     await wrapper.get('[data-testid="buddy.peek.confirm"]').trigger('click')
     expect(globalThis.navigateTo).toHaveBeenCalledWith('/friends/g1/lesen/r1/3')
+  })
+
+  it('offers „Lieber nicht“ where Cancel stands, and that answer only closes the question', async () => {
+    // A peek is remembered on the device (`store.peeked`, localStorage): a fresh one, so chapter 3 is still veiled.
+    window.localStorage.clear()
+    const wrapper = await screen()
+    await wrapper.findAll('[data-testid="buddy.chapter.row"]')[2]!.trigger('click')
+    const cancel = wrapper.get('[data-testid="buddy.peek.cancel"]')
+    // Not the app's own „Abbrechen“ (app.config.ts): the veil is a courtesy, keeping it is no cancellation.
+    expect(cancel.text()).toBe('Lieber nicht')
+    await cancel.trigger('click')
+    // Cancel keeps its job: the dialog closes and the veiled chapter stays shut.
+    const open = wrapper.findAllComponents(UiConfirm).some((c) => c.props('testid') === 'buddy.peek' && c.props('open'))
+    expect(open).toBe(false)
+    expect(globalThis.navigateTo).not.toHaveBeenCalled()
   })
 
   it('has no admin entries for a member: no ⋯, no „Kapitel einteilen“', async () => {
