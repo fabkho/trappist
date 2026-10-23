@@ -585,8 +585,8 @@ grant execute on function public.mark_read(uuid, timestamptz, uuid) to authentic
 -- As in 20270504120000_message_book.sql, plus p_chapter and p_spoiler (the last two, so every caller stays as it is).
 -- A chapter comment (D20): the chapter is one of a buddy read of this conversation that is not archived (finished is fine),
 -- the kind is text, a photo, a KLIPY GIF or a „Stelle“ card (never voice, never a phone share, never a „Lese gerade“ card),
--- a reply stays inside its chapter, spoiler only on a chapter comment. The chapter row is locked for share under the
--- conversation's lock, so an archive, a division or a removal that commits first is seen, and one that comes later waits.
+-- a reply stays inside its chapter, spoiler only on a chapter comment. The read and then the chapter row are locked for share
+-- under the conversation's lock, so an archive, a division or a removal that commits first is seen, and one that comes later waits.
 drop function public.post_message(uuid, text, text, uuid, text, text, integer, integer, text, integer, smallint[], uuid, jsonb);
 
 create function public.post_message(
@@ -639,12 +639,19 @@ begin
   end if;
 
   if p_chapter is not null then
+    -- The read first, then its chapter (the order the admins take them in: no deadlock with a division or a removal).
     select b.status into v_status
-      from public.buddy_read_chapters c
-      join public.buddy_reads b on b.id = c.buddy_read_id
-     where c.id = p_chapter and b.conversation_id = p_conversation
-       for share of c, b;
-    if not found then
+      from public.buddy_reads b
+     where b.id = (select c.buddy_read_id from public.buddy_read_chapters c where c.id = p_chapter)
+       and b.conversation_id = p_conversation
+       for share;
+    if v_status is not null then
+      perform 1 from public.buddy_read_chapters c where c.id = p_chapter for share;
+      if not found then
+        v_status := null;
+      end if;
+    end if;
+    if v_status is null then
       raise exception 'message_chapter_unavailable' using errcode = 'check_violation';
     end if;
     if v_status = 'archived' then
@@ -1672,6 +1679,9 @@ begin
   select * into v_me from public.chat_group_members m
    where m.conversation_id = v_read.conversation_id and m.member_id = v_uid;
 
+  with seen as materialized (
+    select v as id from public.group_visible_members(v_read.conversation_id) v
+  )
   select coalesce(jsonb_agg(jsonb_build_object(
            'id', c.id, 'position', c.position, 'kind', c.kind, 'title', c.title,
            'pages', case when c.start_page is not null
@@ -1687,7 +1697,7 @@ begin
         from public.messages m
         left join public.buddy_read_cursors cur on cur.chapter_id = c.id and cur.member_id = v_uid
        where m.chapter_id = c.id
-         and (m.sender_id is null or m.sender_id in (select v from public.group_visible_members(v_read.conversation_id) v))
+         and (m.sender_id is null or m.sender_id in (select id from seen))
     ) t on true
    where c.buddy_read_id = p_id;
 
