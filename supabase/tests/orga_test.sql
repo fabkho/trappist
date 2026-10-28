@@ -10,7 +10,7 @@
 -- absolute counts: the seed's members, codes and reports are there too.
 
 begin;
-select plan(107);
+select plan(108);
 
 create schema if not exists tests;
 
@@ -353,8 +353,22 @@ select is((select (e ->> 'turning')::int from jsonb_array_elements(public.admin_
             where (e ->> 'member_id')::uuid = :'lea_id'), 30, 'today''s birthdays, with the age she turns');
 select ok(not exists (select 1 from jsonb_array_elements(public.admin_overview() -> 'birthdays_this_week') e
                        where (e ->> 'member_id')::uuid = :'lea_id'), 'and not again in the week');
-select ok((public.admin_overview() -> 'next_weekend' ->> 'starts_on')::date >= current_date - 7,
-  'the next weekend is one still to come');
+-- The next weekend is the weekend still to come, not the last one in the seed's calendar. The seed's
+-- dates are the real retreat dates (spec 10) and one day all lie in the past, so the assertion brings
+-- its own weekend instead: one a month ahead, one ten days behind. Every other weekend still ahead is
+-- retired for the length of this transaction, so the one a month ahead is the next one by a margin.
+select tests.as_server();
+select ((now() at time zone 'Europe/Berlin')::date) as today \gset
+update public.weekends set is_active = false where is_active and ends_on >= :'today';
+insert into public.weekends (id, title, starts_on, ends_on, location, is_active, volume) values
+  ('0a0a0a0a-0000-4000-8000-0000000000a1', '', :'today'::date + 30, :'today'::date + 32, 'Harz', true, 9901),
+  ('0a0a0a0a-0000-4000-8000-0000000000a2', '', :'today'::date - 10, :'today'::date - 8, 'Harz', true, 9902);
+select tests.act_as(:'orga_id');
+select is((public.admin_overview() -> 'next_weekend' ->> 'id')::uuid,
+  '0a0a0a0a-0000-4000-8000-0000000000a1'::uuid, 'the next weekend is the one still to come');
+select ok((public.admin_overview() -> 'next_weekend' ->> 'id')::uuid
+            <> '0a0a0a0a-0000-4000-8000-0000000000a2'::uuid,
+  'and never one that already happened');
 
 -- Issue #48: "Neu diese Woche" is "Mitglieder" over a window — complete profiles, not every
 -- account of the last seven days. A member still in the wizard, however new, is only
