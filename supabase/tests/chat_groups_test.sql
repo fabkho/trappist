@@ -1154,7 +1154,7 @@ select is(
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
       and p.proname in ('group_member_active', 'group_active_role', 'group_visible_members', 'group_messages_readable',
-                        'group_system_line', 'group_lock', 'group_may_add', 'group_recipients', 'group_changed', 'group_stand_in')
+                        'group_system_line', 'group_lock', 'group_may_add', 'group_recipients', 'group_changed', 'group_stand_in', 'group_invitees', 'group_invitation_changed')
       and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))),
   'none', 'the group helpers are internal: neither a member nor anon may call them');
 select is(

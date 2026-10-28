@@ -485,13 +485,13 @@ function toggleMembers() {
                 :data-departed="conversation.departed || undefined"
                 :aria-busy="conversation.pending || undefined"
               >
-                <span v-if="conversation.departed" class="shrink-0" data-testid="inbox.conversationAvatar">
+                <span v-if="conversation.departed" class="face-hit shrink-0" data-testid="inbox.conversationAvatar">
                   <MemberAvatar :member-id="null" :name="conversation.name" size="lg" />
                 </span>
                 <button
                   v-else
                   type="button"
-                  class="relative z-10 shrink-0 rounded-pill"
+                  class="face-hit relative z-10 shrink-0 rounded-pill"
                   data-testid="inbox.conversationAvatar"
                   @click="openMember(conversation.memberId)"
                 >
@@ -499,7 +499,7 @@ function toggleMembers() {
                   <span class="sr-only">{{ copy.requests.openSheet(conversation.name) }}</span>
                 </button>
 
-                <span class="flex min-w-0 flex-1 flex-col">
+                <span class="text-column flex min-w-0 flex-1 flex-col">
                   <span class="flex min-w-0 items-center gap-xs">
                     <NuxtLink
                       v-if="openable(conversation)"
@@ -654,6 +654,34 @@ function toggleMembers() {
 /* Libellus' inset divider: a hairline under the text from the second row on. */
 .row {
   position: relative;
+  container-type: inline-size;
+}
+/* The face is a 40 px circle and the control around it a 44 px target, laid over the row's own padding (WCAG 2.5.8). */
+.face-hit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -2px;
+}
+/* Large text (200 %): the faces' circles are fixed, their initials are not: they stay a size the circle holds. */
+.face-hit :deep(.figures) {
+  font-size: min(var(--text-caption), 14px);
+}
+/* And the name may take two lines before it is cut, the time column keeps its width (rem in a container query follows the
+   font size: the row is 22 rem wide at 100 %, 11 rem at 200 %). */
+@container (max-width: 17rem) {
+  .text-column :deep(.link),
+  .text-column :deep([data-testid='inbox.conversationName']) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 .row + .row::before {
   position: absolute;

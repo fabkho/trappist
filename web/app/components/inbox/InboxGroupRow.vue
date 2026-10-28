@@ -34,12 +34,12 @@ const label = computed(() => copy.row.open(props.conversation.name, unread.value
     :data-unread="conversation.unread"
     :data-muted="conversation.muted || undefined"
   >
-    <button type="button" class="relative z-10 shrink-0 rounded-pill" data-testid="inbox.conversationAvatar" @click="emit('info')">
+    <button type="button" class="face-hit relative z-10 shrink-0 rounded-pill" data-testid="inbox.conversationAvatar" @click="emit('info')">
       <InboxGroupFace :title="conversation.name" :photo-url="conversation.photoUrl" :cover="conversation.bookCover" :faces="conversation.faces" />
       <span class="sr-only">{{ copy.row.openInfo(conversation.name) }}</span>
     </button>
 
-    <span class="flex min-w-0 flex-1 flex-col">
+    <span class="text-column flex min-w-0 flex-1 flex-col">
       <span class="flex min-w-0 items-center gap-xs">
         <NuxtLink
           :to="`/friends/${conversation.conversationId}`"
@@ -71,6 +71,36 @@ const label = computed(() => copy.row.open(props.conversation.name, unread.value
 </template>
 
 <style scoped>
+/* Large text (200 %), as in Friends' 1:1 rows (pages/friends/index.vue): the row is the container, rem in a container query follows
+   the font size. The face is a 40 px circle in a 44 px target; its initials stay a size the circle holds; the title may take two lines. */
+.row {
+  container-type: inline-size;
+}
+.face-hit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -2px;
+}
+.face-hit :deep(.figures) {
+  font-size: min(var(--text-caption), 14px);
+}
+.face-hit :deep(.stack .figures) {
+  font-size: min(var(--text-meta), 11px);
+}
+@container (max-width: 17rem) {
+  .text-column .link {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
 /* The whole row opens the chat; the face in it opens the group's info instead. */
 .link::after {
   position: absolute;
