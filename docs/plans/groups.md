@@ -20,7 +20,7 @@ Four rounds. **2026-10-22:** „y“ to the fifteen questions of the first draft
 creates her call's group herself (D1, D15, D16 rewritten). **Round 4:** the six buddy-read questions (D18–D23) and the joiners' question (D24), plus the
 port to BetterReads (§ [Port to BetterReads](#port-to-betterreads)). *History of the call-to-group flow, in one line: first the author allowed a chat
 when posting and each joiner stepped in (the group made on the first step-in); then the author created it and the joiners were added; now the
-author creates it and the joiners are invited.* The body of the plan refers to the decisions as D0–D24.
+author creates it and the joiners are invited.* The body of the plan refers to the decisions as D0–D26.
 
 - **D0 · Group chats replace SPEC §9 „No group chat“**, with the rules below (who runs a group, the size cap, moderation).
 - **D1 · The author creates her call's group herself** (round 3; § [From a call to a group](#from-a-call-to-a-group)): under her call and in „Wer
@@ -76,11 +76,17 @@ author creates it and the joiners are invited.* The body of the plan refers to t
   notification's prompt („Mira hat einen Gruppenchat für „Effi Briest“ eröffnet. Beitreten?“, „Beitreten“ / „Nicht jetzt“). „Nicht jetzt“ keeps the
   button on the call. A later joiner gets the same prompt right after her „Ich bin dabei“. The author sees „im Chat“ per person in „Wer liest mit?“,
   never a list of who has not joined (§ [Invited, not added](#invited-not-added)).
+- **D26 (owner's phone round, 2026-10-28): an admin can put a chapter of any name anywhere in the list** („Prolog“, „Epilog“, „Zwischenspiel“,
+  after „Kapitel einteilen“ made 1–20): „Kapitel einfügen“ in front of or behind a chapter, allowed while there are comments. Only positions move, never
+  titles („Kapitel 1“ stays „Kapitel 1“, the new one has its own) and **no member's marker or veil changes**: her marker is stored as a position, so the
+  insert shifts every marker at or beyond the new position in the same statement, and each marker stays on its chapter (a chapter just ahead of her
+  marker, or at the end, is new to her and veiled; one before it is open). A chapter's name is its title everywhere (row, head, marker sheet, push, the
+  Orga's excerpt). No reordering of existing chapters (a chapter is inserted, or removed while empty).
 - **D25 (owner, 2026-10-22): every new generic piece BetterReads could use goes into `@fabkho/ui`, not into Trappist "for later".** So `UiCheckList` (member picker, G0), `UiThreadRow` (chapter row, G0b) and `UiImageCrop` (G9) are base components from the start; only domain sheets and copy stay in the app. Rule for every package: a new component with no Trappist word in it is a base candidate; the worker says in the PR why a new generic-looking component stayed in the app.
 
 ## Open questions
 
-None at the moment: D0–D24 decide everything the plan needs. A genuinely new point goes here with its recommended answer.
+None at the moment: D0–D26 decide everything the plan needs. A genuinely new point goes here with its recommended answer.
 
 The hosted project is on **Supabase Pro** (owner, 2026-10-22; README fix in #315); § Storage, egress and the Supabase plan compares the groups'
 use with Pro's quotas.

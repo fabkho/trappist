@@ -103,6 +103,59 @@ describe('her marker', () => {
   })
 })
 
+describe('custom chapters (D26)', () => {
+  it('are inserted in front of a chapter with a title, and every marker stays on its chapter', async () => {
+    const { ida, berit, clara, read } = await readOf3()
+    expect((await createBuddyReads(berit.client).setMark(read, 2)).error).toBeNull()
+    expect((await createBuddyReads(clara.client).setMark(read, 0)).error).toBeNull()
+    const reads = createBuddyReads(ida.client)
+    const first = (await reads.get(read)).data!.chapters[0]!
+    expect((await reads.addChapter(read, 'Prolog', first.id)).error).toBeNull()
+
+    const screen = (await reads.get(read)).data!
+    expect(screen.chapters.map((c) => [c.position, c.kind, c.title])).toEqual([
+      [1, 'chapter', 'Prolog'],
+      [2, 'chapter', 'Kapitel 1'],
+      [3, 'chapter', 'Kapitel 2'],
+      [4, 'chapter', 'Kapitel 3'],
+      [5, 'end', 'Das ganze Buch'],
+    ])
+    // Berit was „bis Kapitel 2“ (position 2): she still is, which is position 3 now; her list row says so by title.
+    const seen = (await createBuddyReads(berit.client).get(read)).data!
+    expect(seen.readThrough).toBe(3)
+    expect(seen.chapters.find((c) => c.position === seen.readThrough)!.title).toBe('Kapitel 2')
+    const list = (await createBuddyReads(berit.client).list(screen.conversationId)).data!
+    expect(list[0]).toMatchObject({ readThrough: 3, readThroughTitle: 'Kapitel 2', chapterCount: 4 })
+    expect((await createBuddyReads(clara.client).list(screen.conversationId)).data![0]).toMatchObject({ readThrough: 0, readThroughTitle: null })
+  })
+
+  it('go behind a chapter by the one that follows it, and before „Das ganze Buch“ at the end', async () => {
+    const { ida, read } = await readOf3()
+    const reads = createBuddyReads(ida.client)
+    const chapters = (await reads.get(read)).data!.chapters
+    // „Danach“ on Kapitel 1 is „davor“ on Kapitel 2 (insertBefore).
+    expect((await reads.addChapter(read, 'Zwischenspiel', chapters[1]!.id)).error).toBeNull()
+    expect((await reads.addChapter(read, 'Epilog', chapters[3]!.id)).error).toBeNull()
+    expect((await reads.get(read)).data!.chapters.map((c) => c.title)).toEqual([
+      'Kapitel 1',
+      'Zwischenspiel',
+      'Kapitel 2',
+      'Kapitel 3',
+      'Epilog',
+      'Das ganze Buch',
+    ])
+  })
+
+  it('are an admin\'s: a member is told, a title is needed, a stranger\'s chapter is none', async () => {
+    const { ida, berit, read } = await readOf3()
+    const first = (await createBuddyReads(ida.client).get(read)).data!.chapters[0]!
+    expect((await createBuddyReads(berit.client).addChapter(read, 'Prolog', first.id)).error).toBe('Das dürfen nur Admins.')
+    expect((await createBuddyReads(ida.client).addChapter(read, null, first.id)).error).toBe('Bitte gib zwischen 1 und 100 Kapitel an.')
+    expect((await createBuddyReads(ida.client).addChapter(read, 'Prolog', newClientId())).error).toBe('Dieses Kapitel gibt es nicht mehr.')
+    expect((await createBuddyReads(ida.client).get(read)).data!.chapters).toHaveLength(4)
+  })
+})
+
 describe('a comment in a chapter', () => {
   it('is read in its chapter only, never in the group chat, and counted as numbers', async () => {
     const { ida, berit, group, read } = await readOf3()
@@ -165,6 +218,30 @@ describe('the shapes', () => {
       urls,
     )
     expect(read).toMatchObject({ id: 'r', sourceId: 'p', chapterCount: 22, readThrough: 6, unread: 4 })
+  })
+
+  it('names the chapter her marker stands on: the database\'s title, „Kapitel n“ from an older one, none when not started', () => {
+    const row = { id: 'r', status: 'active' as const, book: { title: 'Emma' }, source_post_id: null, chapter_count: 22, unread: 0, created_at: 'a', finished_at: null, archived_at: null }
+    const [custom, older, none] = toBuddySummaries(
+      [
+        { ...row, read_through: 3, read_through_title: 'Prolog' },
+        { ...row, read_through: 6 },
+        { ...row, read_through: 0, read_through_title: null },
+      ],
+      urls,
+    )
+    expect([custom!.readThroughTitle, older!.readThroughTitle, none!.readThroughTitle]).toEqual(['Prolog', 'Kapitel 6', null])
+  })
+
+  it('asks for a chapter in front of another one: `p_before`, the title in the same call', async () => {
+    const calls: [string, Record<string, unknown>][] = []
+    const reads = createBuddyReads({ rpc: async (name: string, args: Record<string, unknown>) => (calls.push([name, args]), { data: null, error: null }) } as never)
+    await reads.addChapter('r', 'Prolog', 'k1')
+    await reads.addChapter('r')
+    expect(calls).toEqual([
+      ['add_buddy_chapter', { p_buddy_read: 'r', p_title: 'Prolog', p_before: 'k1' }],
+      ['add_buddy_chapter', { p_buddy_read: 'r', p_title: null, p_before: null }],
+    ])
   })
 
   it('asks the database for a division as it counts: one each by default, 50 pages a part', () => {

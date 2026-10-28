@@ -7,9 +7,12 @@ import UiConfirm from '#layers/ui/app/components/ui/Confirm.vue'
 import UiThreadRow from '#layers/ui/app/components/ui/ThreadRow.vue'
 import BuddyChapterHead from '~/components/buddy/BuddyChapterHead.vue'
 import BuddyChaptersSheet from '~/components/buddy/BuddyChaptersSheet.vue'
+import BuddyEditSheet from '~/components/buddy/BuddyEditSheet.vue'
+import BuddyInsertSheet from '~/components/buddy/BuddyInsertSheet.vue'
 import BuddyMarkerSheet from '~/components/buddy/BuddyMarkerSheet.vue'
 import BuddyReadPill from '~/components/buddy/BuddyReadPill.vue'
 import type { BuddyReadSummary } from '~/data/buddyReads'
+import { buddyRead as copy } from '~/copy/buddyRead'
 import { uiStubs } from './stubs'
 
 /**
@@ -35,6 +38,7 @@ const read = (over: Partial<BuddyReadSummary> = {}): BuddyReadSummary => ({
   sourceId: null,
   chapterCount: 22,
   readThrough: 6,
+  readThroughTitle: 'Kapitel 6',
   unread: 4,
   createdAt: '2027-05-03T10:00:00Z',
   finishedAt: null,
@@ -116,8 +120,13 @@ describe('the pill', () => {
     expect(pill.emitted('open')).toEqual([['r1']])
   })
 
+  it('says a custom chapter by its title: „bis Prolog“', () => {
+    const pill = mount(BuddyReadPill, { props: { reads: [read({ readThrough: 2, readThroughTitle: 'Prolog' })] }, global: { components: uiStubs } })
+    expect(pill.get('[data-testid="buddy.pillText"]').text()).toBe('Buddy-Read · Effi Briest · bis Prolog · 4 neu')
+  })
+
   it('leaves out what has nothing to say', () => {
-    const pill = mount(BuddyReadPill, { props: { reads: [read({ readThrough: 0, unread: 0 })] }, global: { components: uiStubs } })
+    const pill = mount(BuddyReadPill, { props: { reads: [read({ readThrough: 0, readThroughTitle: null, unread: 0 })] }, global: { components: uiStubs } })
     expect(pill.get('[data-testid="buddy.pillText"]').text()).toBe('Buddy-Read · Effi Briest')
   })
 
@@ -216,7 +225,8 @@ describe('a chapter thread\'s head', () => {
 })
 
 describe('the buddy read\'s screen', () => {
-  const chapters = [1, 2, 3].map((n) => ({ id: `k${n}`, position: n, kind: 'chapter' as const, title: n === 3 ? 'Effis Tod' : `Titel ${n}`, pages: null as [number, number] | null, count: 12, unread: n === 1 ? 3 : 5 }))
+  const insertSheet = (wrapper: ReturnType<typeof mount>) => wrapper.findAllComponents(actionSheet).find((c) => c.props('testid') === 'buddy.insertSheet')!
+  const chapters = [1, 2, 3].map((n) => ({ id: `k${n}`, position: n, kind: 'chapter' as const, title: ['Prolog', 'Kapitel 1', 'Effis Tod'][n - 1]!, pages: null as [number, number] | null, count: 12, unread: n === 1 ? 3 : 5 }))
   const data = (over: Record<string, unknown> = {}) => ({
     id: 'r1',
     conversationId: 'g1',
@@ -232,7 +242,7 @@ describe('the buddy read\'s screen', () => {
     ...over,
   })
 
-  async function screen(over: Record<string, unknown> = {}) {
+  async function screen(over: Record<string, unknown> = {}, options: { realSheets?: boolean } = {}) {
     const { createPinia, setActivePinia } = await import('pinia')
     const { useBuddyReadStore } = await import('~/stores/buddyRead')
     const pinia = createPinia()
@@ -258,6 +268,9 @@ describe('the buddy read\'s screen', () => {
     const Page = (await import('~/pages/lesen.vue')).default
     const UiTopBar = defineComponent({ props: { backLabel: String, backTestid: String }, emits: ['back'], setup: (_p, { slots }) => () => h('div', [slots.trailing?.()]) })
     const passthrough = (tag: string) => defineComponent({ inheritAttrs: false, setup: (_p, { slots, attrs }) => () => h(tag, attrs, slots.default?.()) })
+    const sheets = options.realSheets
+      ? { BuddyEditSheet, BuddyInsertSheet, UiSegmented: segmented(), UiField: field(), UiPill: pill(), UiIcon: uiStubs.UiIcon, UiSheet: actionSheet }
+      : { BuddyEditSheet: passthrough('div'), BuddyInsertSheet: passthrough('div') }
     return mount(Page, {
       global: {
         plugins: [pinia],
@@ -274,25 +287,27 @@ describe('the buddy read\'s screen', () => {
           UiSkeleton: passthrough('div'),
           ErrorBanner: passthrough('p'),
           BuddyMarkerSheet: passthrough('div'),
-          BuddyEditSheet: passthrough('div'),
+          ...sheets,
           BuddyChaptersSheet: passthrough('div'),
         },
       },
     })
   }
 
-  it('lists the chapters: an open one with its title, a veiled one (past her marker) with its number only, and the whole book last', async () => {
+  it('lists the chapters: an open one with its title, a veiled one (past her marker) without it, and the whole book last', async () => {
     const wrapper = await screen()
     const rows = wrapper.findAll('[data-testid="buddy.chapter.row"]')
     expect(rows.map((r) => r.attributes('aria-label'))).toEqual([
-      'Kapitel 1, Titel 1, 12 Kommentare, 3 neu, Lena ist hier',
-      'Kapitel 2, 12 Kommentare, verborgen',
-      'Kapitel 3, 12 Kommentare, verborgen',
+      'Kapitel, Prolog, 12 Kommentare, 3 neu, Lena ist hier',
+      'Kapitel 1, 12 Kommentare, verborgen',
+      'Kapitel, 12 Kommentare, verborgen',
       'Ende, 0 Kommentare, verborgen',
     ])
-    // The title „Effis Tod“ is nowhere in the page: it can spoil.
+    // The title „Effis Tod“ is nowhere in the page: it can spoil. A division's own „Kapitel 1“ says nothing, so a veiled row keeps it.
     expect(wrapper.html()).not.toContain('Effis Tod')
-    expect(wrapper.get('[data-testid="buddy.stand"]').text()).toContain('Bis Kapitel 1 gelesen')
+    // The mono column: the division's number, a dot for a chapter an admin named (a position is no number once one is inserted).
+    expect(wrapper.findAll('[data-testid="buddy.chapter.row"]').map((r) => r.find('span').text())).toEqual(['·', '1', '·', 'Ende'])
+    expect(wrapper.get('[data-testid="buddy.stand"]').text()).toContain('Bis Prolog gelesen')
   })
 
   it('asks before it opens a veiled chapter, and opens an open one at once', async () => {
@@ -303,8 +318,8 @@ describe('the buddy read\'s screen', () => {
     vi.mocked(globalThis.navigateTo).mockClear()
     await rows[2]!.trigger('click')
     expect(globalThis.navigateTo).not.toHaveBeenCalled()
-    expect(wrapper.get('[data-testid="buddy.peek"]').text()).toContain('Kapitel 3 kann dir etwas verraten.')
-    expect(wrapper.get('[data-testid="buddy.peek"]').text()).toContain('Du bist bis Kapitel 1.')
+    expect(wrapper.get('[data-testid="buddy.peek"]').text()).toContain('Dieses Kapitel kann dir etwas verraten.')
+    expect(wrapper.get('[data-testid="buddy.peek"]').text()).toContain('Du bist bis Prolog.')
     await wrapper.get('[data-testid="buddy.peek.confirm"]').trigger('click')
     expect(globalThis.navigateTo).toHaveBeenCalledWith('/friends/g1/lesen/r1/3')
   })
@@ -333,11 +348,178 @@ describe('the buddy read\'s screen', () => {
     expect(empty.find('[data-testid="buddy.divide"]').exists()).toBe(false)
   })
 
+  it('lets an admin insert a chapter behind another: ⋯, „Kapitel bearbeiten“, the +, a quick pick, „Einfügen“; the call names the chapter it goes in front of', async () => {
+    const wrapper = await screen({ canManage: true }, { realSheets: true })
+    const { useBuddyReadStore } = await import('~/stores/buddyRead')
+    const add = vi.spyOn(useBuddyReadStore(), 'addChapter').mockResolvedValue(null)
+    await wrapper.get('[data-testid="buddy.menu"]').trigger('click')
+    await wrapper.get('[data-testid="buddy.menuEdit"]').trigger('click')
+    // „Kapitel 1“ is the second chapter: the + at it, „Danach“ (the default) is in front of the third.
+    await wrapper.get('[data-testid="buddy.editInsert.2"]').trigger('click')
+    expect(wrapper.find('[data-testid="buddy.editList"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="buddy.insertWhere"]').text()).toBe('Nach „Kapitel 1“')
+    await wrapper.get('[data-testid="buddy.insertPick.Zwischenspiel"]').trigger('click')
+    insertSheet(wrapper).vm.$emit('action')
+    await vue.nextTick()
+    expect(add).toHaveBeenCalledWith('r1', 'Zwischenspiel', 'k3')
+  })
+
+  it('„Davor“ goes in front of the chapter itself, and a refusal stays in the sheet in her words', async () => {
+    const wrapper = await screen({ canManage: true }, { realSheets: true })
+    const { useBuddyReadStore } = await import('~/stores/buddyRead')
+    const add = vi.spyOn(useBuddyReadStore(), 'addChapter').mockResolvedValue('Dieses Kapitel gibt es nicht mehr.')
+    await wrapper.get('[data-testid="buddy.menu"]').trigger('click')
+    await wrapper.get('[data-testid="buddy.menuEdit"]').trigger('click')
+    await wrapper.get('[data-testid="buddy.editInsert.1"]').trigger('click')
+    await wrapper.findAll('[role="radio"]')[0]!.trigger('click')
+    await wrapper.get('[data-testid="buddy.insertTitle"]').setValue('Vorwort')
+    insertSheet(wrapper).vm.$emit('action')
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(add).toHaveBeenCalledWith('r1', 'Vorwort', 'k1')
+    expect(wrapper.get('[data-testid="buddy.insertError"]').text()).toBe('Dieses Kapitel gibt es nicht mehr.')
+  })
+
+  it('gives a member no + and no insert sheet', async () => {
+    const wrapper = await screen({ canManage: false }, { realSheets: true })
+    expect(wrapper.find('[data-testid^="buddy.editInsert."]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="buddy.insertSheet"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="buddy.menu"]').exists()).toBe(false)
+  })
+
   it('gives an admin the ⋯, and „Kapitel einteilen“ while there are no chapters', async () => {
     const wrapper = await screen({ canManage: true })
     expect(wrapper.find('[data-testid="buddy.menu"]').exists()).toBe(true)
     const empty = await screen({ canManage: true, chapters: [], chaptersFrom: null, readThrough: 0 })
     expect(empty.get('[data-testid="buddy.divide"]').text()).toBe('Kapitel einteilen')
+  })
+})
+
+describe('„Wie weit bist du?“ with custom chapters', () => {
+  it('names a chapter by its title, whatever its position', () => {
+    const chapters = [
+      { id: 'p', position: 1, kind: 'chapter' as const, title: 'Prolog' },
+      { id: 'k1', position: 2, kind: 'chapter' as const, title: 'Kapitel 1' },
+      { id: 'z', position: 3, kind: 'chapter' as const, title: 'Zwischenspiel' },
+      { id: 'e', position: 4, kind: 'end' as const, title: 'Das ganze Buch' },
+    ].map((c) => ({ ...c, pages: null, count: 0, unread: 0 }))
+    const sheet = mount(BuddyMarkerSheet, { props: { open: true, chapters, current: 2 }, global: { components: uiStubs } })
+    expect(sheet.findAll('label').map((l) => l.text())).toEqual(['Noch nicht angefangen', 'Bis Prolog', 'Bis Kapitel 1', 'Bis Zwischenspiel'])
+    expect(sheet.findAll('input[type="radio"]').map((r) => (r.element as HTMLInputElement).checked)).toEqual([false, false, true, false])
+  })
+})
+
+describe('the words of a chapter (D26)', () => {
+  const chapter = (title: string, kind: 'chapter' | 'end' = 'chapter') => ({ kind, title })
+
+  it('calls a chapter by its title and the end by its own', () => {
+    expect(copy.chapterName(chapter('Prolog'))).toBe('Prolog')
+    expect(copy.chapterName(chapter('Kapitel 3'))).toBe('Kapitel 3')
+    expect(copy.chapterName(chapter('Das ganze Buch', 'end'))).toBe('Das ganze Buch')
+  })
+
+  it('keeps a title a veiled row must not say out of it, except the division\'s own', () => {
+    expect(copy.veiledName(chapter('Kapitel 3'))).toBe('Kapitel 3')
+    expect(copy.veiledName(chapter('Kapitel 1–2'))).toBe('Kapitel 1–2')
+    expect(copy.veiledName(chapter('Effis Tod'))).toBe('Dieses Kapitel')
+    expect(copy.rowLabel(chapter('Effis Tod'))).toBe('Kapitel')
+    expect(copy.rowNumber(chapter('Kapitel 1–2'))).toBe('1–2')
+    expect(copy.rowNumber(chapter('Prolog'))).toBe('·')
+  })
+
+  it('says the marker and the foot of a thread by title', () => {
+    expect(copy.screen.stand('Zwischenspiel')).toBe('Bis Zwischenspiel gelesen')
+    expect(copy.screen.stand(null)).toBe('Noch nicht angefangen')
+    expect(copy.thread.read('Epilog')).toBe('Epilog gelesen')
+    expect(copy.peek.text(null)).toBe('Du hast noch nicht angefangen.')
+  })
+})
+
+describe('„Kapitel bearbeiten“ (admins)', () => {
+  const chapters = [
+    { id: 'k1', position: 1, kind: 'chapter' as const, title: 'Kapitel 1', pages: null, count: 0, unread: 0 },
+    { id: 'k2', position: 2, kind: 'chapter' as const, title: 'Kapitel 2', pages: null, count: 0, unread: 0 },
+    { id: 'e', position: 3, kind: 'end' as const, title: 'Das ganze Buch', pages: null, count: 0, unread: 0 },
+  ]
+  const sheet = () => mount(BuddyEditSheet, { props: { open: true, chapters }, global: { components: { ...uiStubs, UiField: field() } } })
+
+  it('has a + on every chapter, the whole book too, named by what it opens', () => {
+    const wrapper = sheet()
+    expect(wrapper.findAll('[data-testid^="buddy.editInsert."]').map((b) => b.attributes('aria-label'))).toEqual([
+      'Kapitel bei Kapitel 1 einfügen',
+      'Kapitel bei Kapitel 2 einfügen',
+      'Kapitel bei Das ganze Buch einfügen',
+    ])
+    // The whole book cannot be removed; it can have a chapter put in front of it.
+    expect(wrapper.find('[data-testid="buddy.editRemove.3"]').exists()).toBe(false)
+  })
+
+  it('says which chapter the + was on', async () => {
+    const wrapper = sheet()
+    await wrapper.get('[data-testid="buddy.editInsert.2"]').trigger('click')
+    expect(wrapper.emitted('insert')).toEqual([[chapters[1]]])
+  })
+})
+
+// The base's sheet as far as the action goes: a test reads whether „Einfügen“ is available.
+const actionSheet = defineComponent({
+  props: { open: Boolean, title: { type: String, default: '' }, testid: { type: String, default: '' }, action: { type: String, default: '' }, actionDisabled: Boolean },
+  emits: ['update:open', 'action'],
+  setup: (props, { slots }) => () => (props.open ? h('div', { role: 'dialog', 'aria-label': props.title }, [h('h2', props.title), slots.default?.()]) : null),
+})
+
+describe('„Kapitel einfügen“ (admins)', () => {
+  const chapters = [
+    { id: 'k1', position: 1, kind: 'chapter' as const, title: 'Kapitel 1', pages: null, count: 0, unread: 0 },
+    { id: 'e', position: 2, kind: 'end' as const, title: 'Das ganze Buch', pages: null, count: 0, unread: 0 },
+  ]
+  const sheet = (props: Record<string, unknown> = {}) =>
+    mount(BuddyInsertSheet, {
+      props: { open: true, anchor: chapters[0], chapters, ...props },
+      global: { components: { ...uiStubs, UiSheet: actionSheet, UiSegmented: segmented(), UiField: field(), UiPill: pill(), ErrorBanner: { template: '<p><slot /></p>' } } },
+    })
+  const action = (wrapper: ReturnType<typeof sheet>) => wrapper.getComponent(actionSheet).vm.$emit('action')
+  const disabled = (wrapper: ReturnType<typeof sheet>) => wrapper.getComponent(actionSheet).props('actionDisabled')
+
+  it('offers „Davor“ and „Danach“, the three quick picks and a free title, and says where it goes', async () => {
+    const wrapper = sheet()
+    expect(wrapper.findAll('[role="radio"]').map((b) => b.text())).toEqual(['Davor', 'Danach'])
+    expect(wrapper.findAll('[data-testid^="buddy.insertPick."]').map((b) => b.text())).toEqual(['Prolog', 'Epilog', 'Zwischenspiel'])
+    expect(wrapper.get('[data-testid="buddy.insertWhere"]').text()).toBe('Nach „Kapitel 1“')
+    await wrapper.findAll('[role="radio"]')[0]!.trigger('click')
+    expect(wrapper.get('[data-testid="buddy.insertWhere"]').text()).toBe('Vor „Kapitel 1“')
+  })
+
+  it('takes a quick pick as the title, and the title may be changed after it', async () => {
+    const wrapper = sheet()
+    await wrapper.get('[data-testid="buddy.insertPick.Prolog"]').trigger('click')
+    expect((wrapper.get('[data-testid="buddy.insertTitle"]').element as HTMLInputElement).value).toBe('Prolog')
+    await wrapper.get('[data-testid="buddy.insertTitle"]').setValue('Vorwort der Autorin')
+    await wrapper.findAll('[role="radio"]')[0]!.trigger('click')
+    action(wrapper)
+    expect(wrapper.emitted('submit')).toEqual([[{ title: 'Vorwort der Autorin', placement: 'before' }]])
+  })
+
+  it('sends nothing without a title, and trims the one typed', async () => {
+    const wrapper = sheet()
+    expect(disabled(wrapper)).toBe(true)
+    action(wrapper)
+    expect(wrapper.emitted('submit')).toBeUndefined()
+    await wrapper.get('[data-testid="buddy.insertTitle"]').setValue('  Epilog ')
+    expect(disabled(wrapper)).toBe(false)
+    action(wrapper)
+    expect(wrapper.emitted('submit')).toEqual([[{ title: 'Epilog', placement: 'after' }]])
+  })
+
+  it('has only „davor“ at the whole book: nothing comes after it', () => {
+    const wrapper = sheet({ anchor: chapters[1] })
+    expect(wrapper.find('[role="radiogroup"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="buddy.insertWhere"]').text()).toBe('Vor „Das ganze Buch“')
+  })
+
+  it('shows what the database answered, and is shut while it works', () => {
+    const wrapper = sheet({ error: 'Dieses Kapitel gibt es nicht mehr.', busy: true })
+    expect(wrapper.get('[data-testid="buddy.insertError"]').text()).toBe('Dieses Kapitel gibt es nicht mehr.')
+    expect(disabled(wrapper)).toBe(true)
   })
 })
 

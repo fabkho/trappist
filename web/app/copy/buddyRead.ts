@@ -1,4 +1,4 @@
-import type { ChapterRange } from '#layers/chat/app/utils/chapters'
+import { numberedTitle, type ChapterRange } from '#layers/chat/app/utils/chapters'
 import { chat } from './chat'
 
 /**
@@ -15,8 +15,23 @@ export const buddyRead = {
   name: 'Buddy-Read',
   chapter: 'Kapitel',
   whole: 'Das ganze Buch',
-  /** „Kapitel 9“; the whole book keeps its own title. */
-  chapterNumber: (position: number) => `Kapitel ${position}`,
+  /**
+   * What a chapter is called where its title may be said (an open row, a thread's head, a card): its title, „Das ganze Buch“ for the
+   * end. An admin inserts „Prolog“ or „Zwischenspiel“ anywhere (D26), so a position is no name: „Kapitel 1“ stays „Kapitel 1“.
+   */
+  chapterName: (chapter: { kind: 'chapter' | 'end'; title: string }) => (chapter.kind === 'end' ? 'Das ganze Buch' : chapter.title),
+  /**
+   * What a chapter is called where its title must not be said (a veiled row, the question before a veiled thread): a title a
+   * division wrote („Kapitel 7“) says nothing; any other can spoil („Effis Tod“), so it is just „Kapitel“ / „Dieses Kapitel“.
+   */
+  veiledName: (chapter: { kind: 'chapter' | 'end'; title: string }) =>
+    chapter.kind === 'end' ? 'Das ganze Buch' : numberedTitle(chapter.title) !== null ? chapter.title : 'Dieses Kapitel',
+  /** The number a row draws in the mono column: the division's own („7“, „1–2“), a dot for a chapter an admin named. */
+  rowNumber: (chapter: { kind: 'chapter' | 'end'; title: string }) =>
+    chapter.kind === 'end' ? 'Ende' : (numberedTitle(chapter.title) ?? '·'),
+  /** What the row's accessible name starts with (the title follows it on an open row, nothing on a veiled one). */
+  rowLabel: (chapter: { kind: 'chapter' | 'end'; title: string }) =>
+    chapter.kind === 'end' ? 'Ende' : numberedTitle(chapter.title) !== null ? chapter.title : 'Kapitel',
   /** A range of a plan: „Kapitel 3“, „Kapitel 1–2“. */
   range: (range: ChapterRange) => (range.from === range.to ? `Kapitel ${range.from}` : `Kapitel ${range.from}–${range.to}`),
   pages: (start: number, end: number) => `S. ${start}–${end}`,
@@ -28,16 +43,17 @@ export const buddyRead = {
 
   /** The pill under the group chat's top bar (g10): counts and names only. */
   pill: {
-    /** „Buddy-Read · Effi Briest · bis Kapitel 6 · 4 neu“; one part is left out when it has nothing to say. */
-    one: (title: string, readThrough: number, unread: number) =>
-      ['Buddy-Read', title, readThrough > 0 ? `bis Kapitel ${readThrough}` : null, unread > 0 ? `${unread} neu` : null].filter(Boolean).join(' · '),
+    /** „Buddy-Read · Effi Briest · bis Kapitel 6 · 4 neu“ („bis Prolog“): one part is left out when it has nothing to say. */
+    one: (title: string, through: string | null, unread: number) =>
+      ['Buddy-Read', title, through ? `bis ${through}` : null, unread > 0 ? `${unread} neu` : null].filter(Boolean).join(' · '),
     /** With several: „3 Buddy-Reads · 4 neu“. */
     many: (count: number, unread: number) => [`${count} Buddy-Reads`, unread > 0 ? `${unread} neu` : null].filter(Boolean).join(' · '),
     /** The sheet that lists them. */
     sheetTitle: 'Buddy-Reads',
     close: 'Fertig',
     notStarted: 'Noch nicht angefangen',
-    through: (n: number) => `Bis Kapitel ${n} gelesen`,
+    /** „Bis Kapitel 6 gelesen“, „Bis Prolog gelesen“: the title of the chapter her marker stands on. */
+    through: (title: string) => `Bis ${title} gelesen`,
   },
 
   /** The buddy read's screen (g11). */
@@ -47,7 +63,7 @@ export const buddyRead = {
     meta: (chapters: number, since: string | null) => ['Buddy-Read', chapters > 0 ? plural(chapters, 'Kapitel', 'Kapitel') : null, since ? `ab ${since}` : null].filter(Boolean).join(' · '),
     toCall: 'Zum Aufruf',
     standHeading: 'Dein Stand',
-    stand: (n: number) => (n > 0 ? `Bis Kapitel ${n} gelesen` : 'Noch nicht angefangen'),
+    stand: (title: string | null) => (title ? `Bis ${title} gelesen` : 'Noch nicht angefangen'),
     chaptersHeading: 'Kapitel',
     /** The faces on a row: one image, named. */
     here: (names: string[]) => (names.length === 0 ? '' : names.length === 1 ? `${names[0]} ist hier` : `${names.slice(0, -1).join(', ')} und ${names.at(-1)} sind hier`),
@@ -74,12 +90,28 @@ export const buddyRead = {
     reopenAsk: { title: 'Buddy-Read wieder öffnen?', text: 'Er steht dann wieder bei den aktiven Buddy-Reads.', confirm: 'Öffnen' },
     editSheet: {
       title: 'Kapitel bearbeiten',
-      rename: (position: number) => `Name von Kapitel ${position}`,
+      rename: (position: number) => `Name von Eintrag ${position}`,
       save: 'Sichern',
       add: 'Kapitel hinzufügen',
+      insert: (title: string) => `Kapitel bei ${title} einfügen`,
       remove: (title: string) => `${title} entfernen`,
       divide: 'Neu einteilen',
-      divideNote: 'Neu einteilen geht nur, solange niemand etwas kommentiert hat.',
+      divideNote: 'Neu einteilen geht nur, solange niemand etwas kommentiert hat. Eigene Kapitel wie „Prolog“ gehen dabei verloren.',
+    },
+    /** „Kapitel einfügen“ (D26): an admin puts „Prolog“, „Epilog“, „Zwischenspiel“ or any title in front of or behind a chapter. */
+    insertSheet: {
+      title: 'Kapitel einfügen',
+      action: 'Einfügen',
+      placementLabel: 'Wohin?',
+      before: 'Davor',
+      after: 'Danach',
+      /** The line that says where, so the choice is read and not only seen. */
+      where: (placement: 'before' | 'after', title: string) => `${placement === 'before' ? 'Vor' : 'Nach'} „${title}“`,
+      beforeEnd: 'Vor „Das ganze Buch“',
+      picksLabel: 'Vorschläge',
+      picks: ['Prolog', 'Epilog', 'Zwischenspiel'] as const,
+      titleLabel: 'Name des Kapitels',
+      titleHint: 'Die anderen Kapitel behalten ihren Namen und ihren Stand. Wer schon weiter ist, bleibt, wo er ist.',
     },
   },
 
@@ -93,7 +125,7 @@ export const buddyRead = {
   },
   peek: {
     title: (chapter: string) => `${chapter} kann dir etwas verraten.`,
-    text: (marker: number) => (marker > 0 ? `Du bist bis Kapitel ${marker}.` : 'Du hast noch nicht angefangen.'),
+    text: (through: string | null) => (through ? `Du bist bis ${through}.` : 'Du hast noch nicht angefangen.'),
     confirm: 'Trotzdem öffnen',
     /** Not „Abbrechen“: the veil is a courtesy, and keeping it is no cancellation. Cancel's word in the confirm
      *  (`UiConfirm` `cancelLabel`) and the way back from a veiled chapter reached by its address (ChatPage). */
@@ -106,7 +138,7 @@ export const buddyRead = {
     comments: (n: number) => plural(n, 'Kommentar', 'Kommentare'),
     empty: 'Noch niemand hat etwas zu diesem Kapitel geschrieben.',
     /** At the foot of a thread she opened ahead of her marker. */
-    read: (n: number) => `Kapitel ${n} gelesen`,
+    read: (title: string) => `${title} gelesen`,
     readWhole: 'Das ganze Buch gelesen',
     back: 'Zum Buddy-Read',
     /** The chips over the composer. */
@@ -132,7 +164,7 @@ export const buddyRead = {
     notStarted: 'Noch nicht angefangen',
     save: 'Sichern',
     note: 'Die anderen sehen nur das Kapitel, nie die Seite.',
-    option: (position: number, title: string) => (title === `Kapitel ${position}` || !title ? `Bis Kapitel ${position}` : `Bis Kapitel ${position}: ${title}`),
+    option: (title: string) => `Bis ${title}`,
   },
 
   /** „Kapitel einteilen“ and „Neuer Buddy-Read“ (g14). */
@@ -176,8 +208,8 @@ export const buddyRead = {
 
   /** The line in the group chat: the rest of it is `systemLine`. */
   card: {
-    /** A book card that points at a chapter: „Kapitel 7“ opens its thread. */
-    chapter: (n: number) => `Kapitel ${n}`,
+    /** A book card that points at a chapter: „Kapitel 7“, „Prolog“ opens its thread. */
+    chapter: (title: string) => title,
     open: (title: string) => `${title} öffnen`,
   },
 }

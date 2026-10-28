@@ -12,7 +12,7 @@ const emit = defineEmits<{ open: [id: string] }>()
 const listOpen = ref(false)
 const unread = computed(() => props.reads.reduce((sum, r) => sum + r.unread, 0))
 const single = computed(() => (props.reads.length === 1 ? props.reads[0]! : null))
-const text = computed(() => (single.value ? copy.pill.one(single.value.book.title, single.value.readThrough, single.value.unread) : copy.pill.many(props.reads.length, unread.value)))
+const text = computed(() => (single.value ? copy.pill.one(single.value.book.title, single.value.readThroughTitle, single.value.unread) : copy.pill.many(props.reads.length, unread.value)))
 
 function press() {
   if (single.value) emit('open', single.value.id)
@@ -52,7 +52,7 @@ function openRead(id: string) {
           @click="openRead(read.id)"
         >
           <template #lead><UiCover size="sm" :title="read.book.title" :authors="read.book.author ? [read.book.author] : []" :src="read.book.cover ?? undefined" decorative /></template>
-          <span class="text-caption text-ink-muted">{{ [read.readThrough > 0 ? copy.pill.through(read.readThrough) : copy.pill.notStarted, read.unread > 0 ? copy.news(read.unread) : null].filter(Boolean).join(' · ') }}</span>
+          <span class="text-caption text-ink-muted">{{ [read.readThroughTitle ? copy.pill.through(read.readThroughTitle) : copy.pill.notStarted, read.unread > 0 ? copy.news(read.unread) : null].filter(Boolean).join(' · ') }}</span>
         </UiRow>
       </UiRowGroup>
     </UiSheet>

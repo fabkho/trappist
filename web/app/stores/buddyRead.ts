@@ -196,7 +196,8 @@ export const useBuddyReadStore = defineStore('buddyRead', () => {
   /** „Einteilen“: the plan as the database divides it (only while no chapter has comments). */
   const divide = (id: string, plan: ChapterPlan) => manage(id, (r) => r.setChapters(id, plan))
   const renameChapter = (id: string, chapterId: string, title: string) => manage(id, (r) => r.rename(chapterId, title))
-  const addChapter = (id: string) => manage(id, (r) => r.addChapter(id))
+  /** „Kapitel hinzufügen“ at the end, or „Kapitel einfügen“ in front of the chapter `before` with a `title` (D26). */
+  const addChapter = (id: string, title: string | null = null, before: string | null = null) => manage(id, (r) => r.addChapter(id, title, before))
   const removeChapter = (id: string, chapterId: string) => manage(id, (r) => r.removeChapter(chapterId))
   /** „Buddy-Read abschließen“, „Archivieren“ and either taken back. */
   const finish = (id: string) => manage(id, (r) => r.finish(id))

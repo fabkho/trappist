@@ -69,3 +69,34 @@ export function whoIsAt<Member>(
   if (chapter.kind === 'end') return last >= 1 ? marks.filter((m) => m.readThrough >= last).map((m) => m.memberId) : []
   return marks.filter((m) => m.readThrough === chapter.position).map((m) => m.memberId)
 }
+
+/** What a division writes as a chapter's title: „Kapitel 7“, or „Kapitel 1–2“ when several are grouped. */
+const NUMBERED_TITLE = /^Kapitel (\d+(?:–\d+)?)$/
+
+/**
+ * The number a title carries: `'7'` for „Kapitel 7“, `'1–2'` for „Kapitel 1–2“, null for any other title („Prolog“, „Effis
+ * Tod“). An admin may insert a chapter anywhere (D26), so a chapter's position is no longer its number: what a row says about
+ * itself is its title, and a title that is not a division's own is a custom one.
+ */
+export function numberedTitle(title: string): string | null {
+  return NUMBERED_TITLE.exec(title)?.[1] ?? null
+}
+
+/** The chapter (not „Das ganze Buch“) at `position`, e.g. the one her marker stands on; null for 0 or none. */
+export function chapterAt<C extends { position: number; kind: 'chapter' | 'end' }>(chapters: readonly C[], position: number): C | null {
+  return chapters.find((c) => c.kind === 'chapter' && c.position === position) ?? null
+}
+
+/**
+ * Where an inserted chapter goes, as `add_buddy_chapter`'s „in front of“: „davor“ is in front of the chapter itself, „danach“ in
+ * front of the one that follows it („Das ganze Buch“ for the last chapter). Null when there is none to stand in front of (after
+ * „Das ganze Buch“, or a list that has no follower): then the call cannot be made.
+ */
+export function insertBefore<C extends { id: string; position: number }>(
+  chapters: readonly C[],
+  anchor: Pick<C, 'id' | 'position'>,
+  placement: 'before' | 'after',
+): string | null {
+  if (placement === 'before') return anchor.id
+  return chapters.find((c) => c.position === anchor.position + 1)?.id ?? null
+}

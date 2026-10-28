@@ -81,8 +81,8 @@ function openRead(readId: string) {
   open.value = false
   void navigateTo(`/friends/${props.conversationId}/lesen/${readId}`)
 }
-const summaryLine = (read: { readThrough: number; unread: number }) =>
-  [read.readThrough > 0 ? buddyCopy.pill.through(read.readThrough) : buddyCopy.pill.notStarted, read.unread > 0 ? buddyCopy.news(read.unread) : null].filter(Boolean).join(' · ')
+const summaryLine = (read: { readThroughTitle: string | null; unread: number }) =>
+  [read.readThroughTitle ? buddyCopy.pill.through(read.readThroughTitle) : buddyCopy.pill.notStarted, read.unread > 0 ? buddyCopy.news(read.unread) : null].filter(Boolean).join(' · ')
 
 const newOpen = ref(false)
 const newBusy = ref(false)

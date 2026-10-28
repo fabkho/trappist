@@ -49,7 +49,7 @@ const regular = computed(() => props.chapters.filter((c) => c.kind === 'chapter'
             :value="chapter.position"
             :data-testid="`buddy.markerOption.${chapter.position}`"
           />
-          <span class="radio-label">{{ copy.marker.option(chapter.position, chapter.title) }}</span>
+          <span class="radio-label">{{ copy.marker.option(chapter.title) }}</span>
         </label>
       </UiRowGroup>
     </fieldset>
