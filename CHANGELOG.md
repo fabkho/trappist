@@ -1,5 +1,41 @@
 # Changelog
 
+## [1.29.0](https://github.com/fabkho/trappist/compare/v1.28.1...v1.29.0) (2026-10-28)
+
+
+### Features
+
+* **chat:** buddy reads in the app (G12) ([#330](https://github.com/fabkho/trappist/issues/330)) ([3fe9fda](https://github.com/fabkho/trappist/commit/3fe9fdaf0f38109e3d3563124770fa48353950a0))
+* **chat:** buddy reads in the database (G11) ([287bb45](https://github.com/fabkho/trappist/commit/287bb450aac09857f16f6794f604bfd2d6f0e0a1))
+* **chat:** buddy reads in the database, with chapter threads, markers and reply pushes (G11) ([2460a83](https://github.com/fabkho/trappist/commit/2460a839b6350f043cd3ec94335d95f279c672f0))
+* **chat:** custom chapters anywhere in a buddy read (Prolog, Zwischenspiel) ([#337](https://github.com/fabkho/trappist/issues/337)) ([866ff68](https://github.com/fabkho/trappist/commit/866ff68dbc2362742071c7fe51d8971a0c431bff))
+* **chat:** former members' names in group_info and a stand-in that survives a multi-row delete ([889e35a](https://github.com/fabkho/trappist/commit/889e35af1092a2db568141996cb5328e9b029918))
+* **chat:** G3, the chat layer, groups in data and stores, Friends rows and the group chat ([cdf514f](https://github.com/fabkho/trappist/commit/cdf514f2e16fc20106f303c0bbfa1d7444c4ea65))
+* **chat:** group rows in Friends, the group chat and its info sheet ([66efe51](https://github.com/fabkho/trappist/commit/66efe51d5c7cfbdc030525ca3528121e5910c131))
+* **chat:** groups in the data layer and the stores ([8a5914f](https://github.com/fabkho/trappist/commit/8a5914f7b5c3a6e07c858d2d51dc910ee8adce89))
+* **chat:** groups in the database, around the core ([ef1b4e2](https://github.com/fabkho/trappist/commit/ef1b4e213a2923d1cd76ac79fc6f5287f18cbd85))
+* **chat:** groups in the database, around the core (G2) ([580e0df](https://github.com/fabkho/trappist/commit/580e0dfc86392a785c48146ac45bec6df574839e))
+* **chat:** groups in the database, the core ([77d4f67](https://github.com/fabkho/trappist/commit/77d4f6708863ba4cb47f25fd81ac879142628c5e))
+* **chat:** groups in the database, the core (G1) ([1395b71](https://github.com/fabkho/trappist/commit/1395b7197dde89a998a643cb23ae68ae9fb8b998))
+* **chat:** make a group from a Feed call, with invitations and the prompt (G6) ([#325](https://github.com/fabkho/trappist/issues/325)) ([ce9248a](https://github.com/fabkho/trappist/commit/ce9248ac6173c321678d07bcd4a256cf2ec5aebf))
+* **chat:** make groups by hand and manage them (G4) ([#323](https://github.com/fabkho/trappist/issues/323)) ([0116951](https://github.com/fabkho/trappist/commit/0116951a79ad2c0cd906be371871f6830425d65f))
+* **chat:** report a group message to the Orga, who can hide it (G8) ([#324](https://github.com/fabkho/trappist/issues/324)) ([7c3e47f](https://github.com/fabkho/trappist/commit/7c3e47f2f240ec5050d5b0ad89f21560d529dc58))
+* **chat:** the book card and former members' names in the group chat ([e8ce754](https://github.com/fabkho/trappist/commit/e8ce754b919f66a8ce48da7c76b9c439b424aa72))
+* **chat:** the book card in chat messages (G7) ([#320](https://github.com/fabkho/trappist/issues/320)) ([5919004](https://github.com/fabkho/trappist/commit/59190043d057aa826a3a8f2d97e0008899424aaa))
+* **chat:** the chat layer, the send queue moved into it, the thread's rules and the adapter contract ([2384dc8](https://github.com/fabkho/trappist/commit/2384dc89e1d37ad7cbfd31544228da97f892837b))
+* **chat:** the group picture, cropped with the base's UiImageCrop ([#329](https://github.com/fabkho/trappist/issues/329)) ([18cd721](https://github.com/fabkho/trappist/commit/18cd721a64c34937a883d5fee526642aeb8573a6))
+* **orga:** group and buddy-read numbers, reports without the group's name ([#334](https://github.com/fabkho/trappist/issues/334)) ([b0848c4](https://github.com/fabkho/trappist/commit/b0848c40ef17344d447549e1b95207758f715894))
+* **push:** push and mute for groups (G5) ([#322](https://github.com/fabkho/trappist/issues/322)) ([c465fb1](https://github.com/fabkho/trappist/commit/c465fb1e95a311eb821dcfc0a0f7045ce163ee0e))
+
+
+### Fixes
+
+* **chat:** a group with one other member shows her face like a 1:1, the picture opens its change ([#335](https://github.com/fabkho/trappist/issues/335)) ([399a7b3](https://github.com/fabkho/trappist/commit/399a7b3d5d2a7192f323a313bb1366780b8d90ad))
+* **chat:** a veiled custom chapter reads „Bis Kapitel 7“ in the marker sheet ([#338](https://github.com/fabkho/trappist/issues/338)) ([34f95dc](https://github.com/fabkho/trappist/commit/34f95dca2b06caab150e506f4c634cd70a9a5969))
+* **chat:** chapter comments under their own realtime events, a chat-only index, last_message_at stays the chat's, cursors in the export ([261808e](https://github.com/fabkho/trappist/commit/261808e09fbf58563f6849d98d286a6362f342bf))
+* **chat:** review fixes for the group core ([790436e](https://github.com/fabkho/trappist/commit/790436e927aee73c0b9ca0540064a657b2f58a06))
+* **chat:** review fixes for the group stand-in and the unread count ([0ffa79c](https://github.com/fabkho/trappist/commit/0ffa79c84b4cd91efdd59c1e34e4adfe9d4a5cdc))
+
 ## [1.28.1](https://github.com/fabkho/trappist/compare/v1.28.0...v1.28.1) (2026-10-22)
 
 
