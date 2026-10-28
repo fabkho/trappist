@@ -127,6 +127,10 @@ test('list rows at large text', async ({ browser }) => {
       await checkRow(chapterRows.nth(i), { name: '[data-testid="buddy.chapter.title"]', side: ['[data-testid="buddy.chapter.count"]'], targets: [] }, `chapter row ${i} at ${size} %`)
       expect.soft((await chapterRows.nth(i).boundingBox())!.height, `chapter row ${i} at ${size} %: under 44 px`).toBeGreaterThanOrEqual(43.5)
     }
+    // The faces are decoration: from about 130 % text the row makes room for the title (base v0.10.2).
+    if (size >= 150) {
+      expect.soft(await page.locator('[data-testid="buddy.chapter.row"] .faces-box:visible').count(), `chapter faces still drawn at ${size} %`).toBe(0)
+    }
     await context.close()
   }
 })
