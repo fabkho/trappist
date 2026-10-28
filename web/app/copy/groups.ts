@@ -69,7 +69,7 @@ export const groups = {
     /** Admins: the rows under the title. */
     rename: 'Name ändern',
     /** Admins: the picture's row, its two ways and the question over the crop. */
-    photo: { row: 'Gruppenbild', choose: 'Bild wählen', change: 'Bild ändern', remove: 'Bild entfernen', cropTitle: 'Gruppenbild wählen', cropHint: 'Verschieben und zoomen, bis es passt.', set: 'Das Gruppenbild ist geändert.' },
+    photo: { tap: 'Gruppenbild ändern', row: 'Gruppenbild', choose: 'Bild wählen', change: 'Bild ändern', remove: 'Bild entfernen', cropTitle: 'Gruppenbild wählen', cropHint: 'Verschieben und zoomen, bis es passt.', set: 'Das Gruppenbild ist geändert.' },
     add: 'Mitglieder hinzufügen',
     /** The ⋯ of a member's row, named for her: „Optionen für Lena“. */
     more: (name: string) => `Optionen für ${name}`,
