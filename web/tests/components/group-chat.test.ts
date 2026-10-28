@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
+import { defineComponent, h } from 'vue'
 import ChatGroupHead from '~/components/chat/ChatGroupHead.vue'
 import ChatSystemLine from '~/components/chat/ChatSystemLine.vue'
 import InboxGroupFace from '~/components/inbox/InboxGroupFace.vue'
@@ -37,7 +38,8 @@ const info = (over: Partial<GroupInfo> = {}): GroupInfo => ({
   ...over,
 })
 
-const head = (over: Partial<GroupInfo> = {}) => mount(ChatGroupHead, { props: { info: info(over), me: ME }, global: { components: { ...stubs, InboxGroupFace } } })
+const UiAvatar = defineComponent({ props: { initials: { type: String, default: '' }, size: { type: String, default: 'sm' } }, setup: (p, { attrs }) => () => h('span', { 'data-initials': p.initials, 'data-size': p.size, ...attrs }) })
+const head = (over: Partial<GroupInfo> = {}) => mount(ChatGroupHead, { props: { info: info(over), me: ME }, global: { components: { ...stubs, UiAvatar, InboxGroupFace } } })
 
 describe('the group chat\'s head', () => {
   it('names the group and counts its members on the mono line', () => {
@@ -61,6 +63,22 @@ describe('the group chat\'s head', () => {
     expect(wrapper.get('[data-testid="group.facePair"]').attributes('data-count')).toBe('2')
     expect(wrapper.findAll('[data-avatar]').map((a) => a.attributes('data-avatar'))).toEqual(['mira', 'lena'])
     expect(wrapper.get('[data-testid="group.face"]').classes()).toContain('face-head')
+  })
+
+  it('draws one other member like a 1:1 chat\'s avatar (xl, centered), not as the first of a pair', () => {
+    const wrapper = head({ members: info().members.slice(0, 2) })
+    expect(wrapper.find('[data-testid="group.facePair"]').exists()).toBe(false)
+    const avatars = wrapper.findAll('[data-avatar]')
+    expect(avatars.map((a) => a.attributes('data-avatar'))).toEqual(['mira'])
+    expect(avatars[0]!.attributes('data-size')).toBe('xl')
+    expect(wrapper.get('[data-testid="group.face"]').classes()).toEqual(expect.arrayContaining(['items-center', 'justify-center']))
+  })
+
+  it('draws the title\'s initials when everyone else has left, and the picture still wins over a face', () => {
+    expect(head({ members: info().members.slice(0, 1) }).find('[data-testid="group.faceNone"]').exists()).toBe(true)
+    const withPhoto = head({ members: info().members.slice(0, 2), photoUrl: 'https://p.test/g.jpg' })
+    expect(withPhoto.find('[data-testid="group.facePhoto"]').exists()).toBe(true)
+    expect(withPhoto.find('[data-avatar]').exists()).toBe(false)
   })
 })
 
