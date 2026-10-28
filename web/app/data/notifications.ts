@@ -24,10 +24,11 @@ export const FEED_NOTIFICATION_KINDS = [
   'feedFriendPosts',
 ] as const
 /**
- * The Orga's own (docs/plans/mail-fallback.md, "Telling the Orga"): a push when the sign-in mail has trouble. Shown to
- * admins only, on until she turns it off; nobody else's is ever asked.
+ * The Orga's own: `orgaMail` (docs/plans/mail-fallback.md, "Telling the Orga": a push when the sign-in mail has trouble) and
+ * `birthdays` („Geburtstage der Mitglieder“: a push at 08:00 when members have their birthday). Shown to admins only, on
+ * until she turns it off; nobody else's is ever asked.
  */
-export const ORGA_NOTIFICATION_KINDS = ['orgaMail'] as const
+export const ORGA_NOTIFICATION_KINDS = ['orgaMail', 'birthdays'] as const
 export const NOTIFICATION_KINDS = [
   ...CHAT_NOTIFICATION_KINDS,
   ...FEED_NOTIFICATION_KINDS,
@@ -49,6 +50,7 @@ export const NOTIFICATION_LABELS: Record<NotificationKind, string> = {
   feedPinned: 'Ankündigungen der Orga',
   feedFriendPosts: 'Neue Beiträge von Freunden',
   orgaMail: 'Probleme mit der Anmelde-Mail',
+  birthdays: 'Geburtstage der Mitglieder',
 }
 
 /**
@@ -70,6 +72,7 @@ type PrefsRow = {
   orga_mail: boolean
   groups: boolean
   buddy_replies: boolean
+  birthdays: boolean
   updated_at: string | null
 }
 
@@ -86,6 +89,7 @@ const toPrefs = (r: PrefsRow): NotificationPrefs => ({
   orgaMail: r.orga_mail,
   groups: r.groups,
   buddyReplies: r.buddy_replies,
+  birthdays: r.birthdays,
   updatedAt: r.updated_at,
 })
 
@@ -122,6 +126,7 @@ export function createNotificationPrefs(client: SupabaseClient) {
           p_orga_mail: changes.orgaMail ?? null,
           p_groups: changes.groups ?? null,
           p_buddy_replies: changes.buddyReplies ?? null,
+          p_birthdays: changes.birthdays ?? null,
         })
         .single<PrefsRow>()
       if (error || !data) return failed(translateProfileError(error?.message ?? ''))

@@ -32,6 +32,7 @@ describe('notification settings', () => {
         orgaMail: true,
         groups: true,
         buddyReplies: true,
+        birthdays: true,
         updatedAt: null,
       },
       error: null,
@@ -64,6 +65,10 @@ describe('notification settings', () => {
     // „Antworten in Buddy-Reads“ (G12): on until turned off, changes only itself.
     expect((await mine.set({ buddyReplies: false })).data).toMatchObject({ buddyReplies: false, groups: true, messages: true })
     expect((await mine.set({ buddyReplies: true })).data).toMatchObject({ buddyReplies: true })
+
+    // „Geburtstage der Mitglieder“: on until turned off, changes only itself.
+    expect((await mine.set({ birthdays: false })).data).toMatchObject({ birthdays: false, buddyReplies: true, groups: true })
+    expect((await mine.set({ birthdays: true })).data).toMatchObject({ birthdays: true })
 
     expect((await createNotificationPrefs(berit.client).get()).data).toMatchObject({
       requests: true,
