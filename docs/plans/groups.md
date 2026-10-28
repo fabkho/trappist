@@ -81,7 +81,8 @@ author creates it and the joiners are invited.* The body of the plan refers to t
   titles („Kapitel 1“ stays „Kapitel 1“, the new one has its own) and **no member's marker or veil changes**: her marker is stored as a position, so the
   insert shifts every marker at or beyond the new position in the same statement, and each marker stays on its chapter (a chapter just ahead of her
   marker, or at the end, is new to her and veiled; one before it is open). A chapter's name is its title everywhere (row, head, marker sheet, push, the
-  Orga's excerpt). No reordering of existing chapters (a chapter is inserted, or removed while empty).
+  Orga's excerpt); a custom title ahead of a member's marker is not sent to her phone at all (`buddy_read()` leaves it null, admins have every title,
+  a chapter she opens anyway asks for its own). No reordering of existing chapters (a chapter is inserted, or removed while empty).
 - **D25 (owner, 2026-10-22): every new generic piece BetterReads could use goes into `@fabkho/ui`, not into Trappist "for later".** So `UiCheckList` (member picker, G0), `UiThreadRow` (chapter row, G0b) and `UiImageCrop` (G9) are base components from the start; only domain sheets and copy stay in the app. Rule for every package: a new component with no Trappist word in it is a base candidate; the worker says in the PR why a new generic-looking component stayed in the app.
 
 ## Open questions

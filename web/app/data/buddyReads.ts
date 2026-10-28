@@ -79,7 +79,7 @@ export type BuddyReadRow = {
     id: string
     position: number
     kind: 'chapter' | 'end'
-    title: string
+    title: string | null
     pages: { start: number; end: number } | null
     count: number
     unread: number
@@ -123,7 +123,8 @@ export function toBuddyRead(row: BuddyReadRow, urls: Urls): BuddyRead {
     id: c.id,
     position: c.position,
     kind: c.kind,
-    title: c.title,
+    // Null: the chapter is ahead of her marker and its title is a custom one (`buddy_read`); „“ says so, `chapterTitle` fills it.
+    title: c.title ?? '',
     pages: c.pages ? [c.pages.start, c.pages.end] : null,
     count: c.count,
     unread: c.unread,
@@ -198,6 +199,13 @@ export function createBuddyReads(client: SupabaseClient) {
       const { data, error } = await client.rpc('set_buddy_chapters', { p_buddy_read: id, ...chapterArgs(plan) })
       if (error) return failed(translateChatError(error.message))
       return loaded(typeof data === 'number' ? data : 0)
+    },
+
+    /** The title of one chapter she opens anyway (`buddy_chapter_title`): what `get` leaves out while it is ahead of her marker. */
+    async chapterTitle(chapterId: string): Promise<Loaded<string | null>> {
+      const { data, error } = await client.rpc('buddy_chapter_title', { p_chapter: chapterId })
+      if (error) return failed(translateChatError(error.code === '22P02' ? 'buddy_chapter_unavailable' : error.message))
+      return loaded(typeof data === 'string' ? data : null)
     },
 
     rename: (chapterId: string, title: string) => act('rename_buddy_chapter', { p_chapter: chapterId, p_title: title }),

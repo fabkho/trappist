@@ -130,6 +130,9 @@ describe('custom chapters (D26): a position is no number, the title is the name'
     expect(numberedTitle('Prolog')).toBeNull()
     expect(numberedTitle('Kapitel 7: Effis Tod')).toBeNull()
     expect(numberedTitle('Kapitel')).toBeNull()
+    // No number to count on: five digits and more are a title like any other.
+    expect(numberedTitle('Kapitel 99999999999')).toBeNull()
+    expect(numberedTitle('Kapitel 9999')).toBe('9999')
   })
 
   it('finds the chapter a marker stands on by position, never „Das ganze Buch“', () => {

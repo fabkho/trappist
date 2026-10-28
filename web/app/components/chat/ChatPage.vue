@@ -83,6 +83,32 @@ const read = computed(() => (readId.value ? (buddy.reads[readId.value] ?? null) 
 const readFailure = computed(() => (readId.value ? (buddy.failures[readId.value] ?? null) : null))
 const chapter = computed(() => read.value?.chapters.find((c) => c.position === Number(route.params.position)) ?? null)
 const buddyView = useBuddyRead(read, { peeked: buddy.peeked, version: () => buddy.peekTick })
+// The address says a position (`/lesen/<read>/<position>`), and an admin may insert a chapter in front of the one she is reading
+// (`buddy_read.changed` reads the screen again): the thread stays the chapter she opened, its address moves with it.
+const openedChapter = ref<{ read: string; id: string } | null>(null)
+// A new address is a new chapter; the one that is there once the read is loaded is the chapter she opened.
+watch(
+  () => [readId.value, route.params.position] as const,
+  ([rid]) => {
+    openedChapter.value = rid && chapter.value ? { read: rid, id: chapter.value.id } : null
+  },
+  { flush: 'sync' },
+)
+watch(
+  () => chapter.value?.id,
+  (cid) => {
+    if (cid && readId.value && !openedChapter.value) openedChapter.value = { read: readId.value, id: cid }
+  },
+  { immediate: true },
+)
+watch(
+  () => read.value?.chapters.map((c) => `${c.id}:${c.position}`).join(),
+  () => {
+    const opened = openedChapter.value
+    const now = opened && opened.read === readId.value ? read.value?.chapters.find((c) => c.id === opened.id) : null
+    if (now && now.position !== Number(route.params.position)) void navigateTo(`/friends/${id.value}/lesen/${opened!.read}/${now.position}`, { replace: true })
+  },
+)
 const chapterLabel = computed(() => (chapter.value ? buddyCopy.chapterName(chapter.value) : ''))
 /** What the question in front of a veiled thread calls it: never a title that may spoil. */
 const veiledLabel = computed(() => (chapter.value ? buddyCopy.veiledName(chapter.value) : ''))

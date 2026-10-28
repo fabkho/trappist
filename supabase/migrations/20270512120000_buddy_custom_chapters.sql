@@ -18,6 +18,10 @@
 --   push_delivery().chapter.title            the title of the chapter a chapter_reply was written in (the push says „Buch · Prolog“)
 --   admin_report().message.from_buddy_read  the Orga's report says it is a chapter comment by the message itself: the excerpt no longer
 --                                            starts with „Kapitel n“ (a title may be „Prolog“), so the app cannot tell by the words
+--   buddy_read().chapters[].title            null for a member while the chapter is ahead of her marker and its title is not a division's own
+--                                            („Kapitel 3“, „Kapitel 1–2“): a custom title („Effis Tod“) must not reach a phone before
+--                                            she has read that far. Admins get every title (they edit them). A chapter she opened
+--                                            anyway asks for its title: buddy_chapter_title(chapter)
 --   group_buddy_reads().read_through_title   the title of the chapter her marker stands on (the pill says „bis Prolog“)
 
 -- ------------------------------------------------------------------ add a chapter anywhere
@@ -53,10 +57,11 @@ begin
 
   if p_before is null then
     v_pos := v_n + 1;
-    -- The next number after the numbered ones („Kapitel 1–2“ counts as 2), not the count: a „Prolog“ is no chapter 1.
+    -- The next number after the numbered ones („Kapitel 1–2“ counts as 2), not the count: a „Prolog“ is no chapter 1. Up to four
+    -- digits: a title may be renamed to „Kapitel 99999999999“, which is no number to count on (and would overflow an integer).
     select coalesce(max(substring(c.title from '([0-9]+)$')::integer), v_n) + 1 into v_k
       from public.buddy_read_chapters c
-     where c.buddy_read_id = p_buddy_read and c.kind = 'chapter' and c.title ~ '^Kapitel [0-9]+(–[0-9]+)?$';
+     where c.buddy_read_id = p_buddy_read and c.kind = 'chapter' and c.title ~ '^Kapitel [0-9]{1,4}(–[0-9]{1,4})?$';
     v_title := coalesce(v_title, 'Kapitel ' || v_k);
   else
     select c.position into v_pos from public.buddy_read_chapters c where c.id = p_before and c.buddy_read_id = p_buddy_read;
@@ -74,7 +79,7 @@ begin
   -- One statement: the chapter in front of which it goes, and every later one, one down („Das ganze Buch“ with them).
   update public.buddy_read_chapters c set position = c.position + 1 where c.buddy_read_id = p_buddy_read and c.position >= v_pos;
   -- Her marker stays on her chapter: the ones at or beyond the new position move with it (see the header).
-  update public.buddy_read_marks k set read_through = k.read_through + 1
+  update public.buddy_read_marks k set read_through = k.read_through + 1, updated_at = now()
    where k.buddy_read_id = p_buddy_read and k.read_through >= v_pos;
   if not exists (select 1 from public.buddy_read_chapters c where c.buddy_read_id = p_buddy_read and c.kind = 'end') then
     insert into public.buddy_read_chapters (buddy_read_id, position, kind, title)
@@ -115,7 +120,9 @@ stable
 security definer
 set search_path = public, pg_catalog
 as $$
-  select case when c.kind = 'end' then 'Das ganze Buch' else left(c.title, 60) end
+  select case when c.kind = 'end' then 'Das ganze Buch'
+              -- Blanks and line breaks of a title are one blank: it cannot start a line of its own in the excerpt.
+              else left(btrim(regexp_replace(c.title, '\s+', ' ', 'g')), 60) end
     from public.buddy_read_chapters c
    where c.id = p_chapter;
 $$;
@@ -186,3 +193,70 @@ comment on function public.admin_report(uuid) is
   'admin_report_unavailable, admin_only. from_message and message {id, excerpt (the words when she reported it), '
   'created_at, hidden, deleted, from_buddy_read (a comment in a buddy read''s chapter; null once the message is gone)}: a report about one group message reaches '
   'the Orga only like this (D7), nothing else of the group, not even its name.';
+
+-- ------------------------------------------------------------------ a veiled chapter's custom title stays on the server
+
+-- The screen of a buddy read: as before, but a chapter ahead of her marker carries no custom title. The veil is the app's courtesy
+-- (D19), and the app has always hidden a veiled row's title; but a free title („Effis Tod“) used to travel to every phone in the
+-- group in this answer. Now it does not: `title` is null for a member where the chapter is ahead of her marker (position > marker)
+-- and the title is not one a division wrote („Kapitel 3“, „Kapitel 1–2“: those say nothing, and the row names itself by them).
+-- „Das ganze Buch“ and the chapters up to her marker keep theirs; an admin gets every title (the edit sheet renames them). The
+-- counts and faces are the veil's as before.
+do $$
+declare
+  v_def text := pg_get_functiondef('public.buddy_read(uuid)'::regprocedure);
+  v_new text;
+begin
+  v_new := replace(v_def, $a$'title', c.title,$a$,
+    $b$'title', case when c.kind = 'end' or v_me.role = 'admin'
+                              or c.title ~ '^Kapitel [0-9]{1,4}(–[0-9]{1,4})?$'
+                              or c.position <= coalesce((select k.read_through from public.buddy_read_marks k
+                                                          where k.buddy_read_id = v_read.id and k.member_id = v_uid), 0)
+                         then c.title end,$b$);
+  if v_new = v_def then
+    raise exception 'buddy_read: the chapter title was not found';
+  end if;
+  execute v_new;
+end;
+$$;
+
+comment on function public.buddy_read(uuid) is
+  'The screen of one buddy read: {id, conversation_id, status, book, source_post_id (if she may read the call), chapters_from, '
+  'created_at, finished_at, archived_at, chapters [{id, position, kind, title, pages, count, unread}], marks [{id, name, '
+  'avatar_path, updated_at, read_through}] (members she may see), read_through (hers), can_manage}. A chapter''s title is null '
+  'for a member while the chapter is ahead of her marker and the title is not a division''s own („Kapitel n“); admins, „Das '
+  'ganze Buch“ and the chapters up to her marker have it. Raises not_signed_in, buddy_read_unavailable.';
+
+-- The title of a chapter she opens anyway („Trotzdem öffnen“, or a thread reached by its address): her own step, one chapter at a
+-- time. Only for an active member of the group; null is a chapter that has none to give (no such chapter, another group's).
+create function public.buddy_chapter_title(p_chapter uuid)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public, pg_catalog
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_conversation uuid;
+  v_title text;
+begin
+  if v_uid is null then
+    raise exception 'not_signed_in' using errcode = 'insufficient_privilege';
+  end if;
+  select b.conversation_id, case when c.kind = 'end' then 'Das ganze Buch' else c.title end into v_conversation, v_title
+    from public.buddy_read_chapters c join public.buddy_reads b on b.id = c.buddy_read_id
+   where c.id = p_chapter;
+  if v_conversation is null or not public.group_member_active(v_conversation, v_uid) then
+    raise exception 'buddy_chapter_unavailable' using errcode = 'check_violation';
+  end if;
+  return v_title;
+end;
+$$;
+
+comment on function public.buddy_chapter_title(uuid) is
+  'The title of one chapter of a buddy read in a group she is an active member of: what buddy_read() leaves out while the chapter is '
+  'ahead of her marker, asked for when she opens it anyway. Raises not_signed_in, buddy_chapter_unavailable.';
+
+revoke all on function public.buddy_chapter_title(uuid) from public, anon;
+grant execute on function public.buddy_chapter_title(uuid) to authenticated;

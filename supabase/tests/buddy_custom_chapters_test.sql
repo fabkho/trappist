@@ -9,7 +9,7 @@
 -- chapter by its title, the push delivery carries it, the pill names the chapter her marker stands on.
 
 begin;
-select plan(77);
+select plan(94);
 
 create schema if not exists tests;
 
@@ -130,6 +130,21 @@ create or replace function tests.comments(p_read uuid)
 returns text language sql security definer as $$
   select coalesce(string_agg(m.body || '@' || c.title, ' ' order by m.body), '')
     from public.messages m join public.buddy_read_chapters c on c.id = m.chapter_id where c.buddy_read_id = p_read;
+$$;
+
+-- The titles the caller is told, in the list's order (∅: none was told).
+create or replace function tests.seen_titles(p_read uuid)
+returns text language sql as $$
+  select string_agg(coalesce(e ->> 'title', '∅'), ' | ' order by (e ->> 'position')::int)
+    from jsonb_array_elements(public.buddy_read(p_read) -> 'chapters') e;
+$$;
+create or replace function tests.age_marks(p_read uuid)
+returns void language sql security definer as $$
+  update public.buddy_read_marks set updated_at = now() - interval '1 day' where buddy_read_id = p_read;
+$$;
+create or replace function tests.mark_fresh(p_read uuid, p_member uuid)
+returns boolean language sql security definer as $$
+  select updated_at > now() - interval '1 hour' from public.buddy_read_marks where buddy_read_id = p_read and member_id = p_member;
 $$;
 
 grant usage on schema tests to authenticated;
@@ -391,6 +406,75 @@ reset role;
 select is(tests.titles(:'r'), 'Prolog | Kapitel 1 | Kapitel 2 | Zwischenspiel | Kapitel 3 | Kapitel 4 | Kapitel 5 | Epilog | Das ganze Buch',
   'the read, as the admin left it');
 select is(tests.mark_titles(:'r'), :'marks1', 'and the markers, where they were');
+
+-- ------------------------------------------------------------------ a veiled chapter's custom title never reaches a member's phone
+
+-- Ida renames the chapter Dora stands on, and one behind every marker but hers.
+select tests.act_as(:'ida');
+select public.rename_buddy_chapter(tests.ct(:'r', 'Kapitel 5'), 'Effis Tod');
+select public.rename_buddy_chapter(tests.ct(:'r', 'Kapitel 4'), 'Das Duell');
+select is(tests.seen_titles(:'r'), 'Prolog | Kapitel 1 | Kapitel 2 | Zwischenspiel | Kapitel 3 | Das Duell | Effis Tod | Epilog | Das ganze Buch',
+  'an admin gets every title: she edits them');
+reset role;
+select tests.act_as(:'clara');
+select is(tests.seen_titles(:'r'), 'Prolog | Kapitel 1 | Kapitel 2 | ∅ | Kapitel 3 | ∅ | ∅ | ∅ | Das ganze Buch',
+  'Clara (through Kapitel 2): Prolog and the chapters up to her marker, the division''s own titles and the whole book; no custom title ahead of her (Zwischenspiel, Das Duell, Effis Tod, Epilog)');
+select is(public.buddy_read(:'r') #>> '{chapters,6,count}', '0', 'the count and the position of a veiled chapter are still told');
+select is(public.buddy_read(:'r') #>> '{chapters,6,position}', '7', 'and its position');
+select is(public.buddy_chapter_title(tests.ct(:'r', 'Effis Tod')), 'Effis Tod', 'a chapter she opens anyway gives her its title when she asks');
+select is(public.buddy_chapter_title(tests.ct(:'r', 'Das ganze Buch')), 'Das ganze Buch', 'also the whole book');
+reset role;
+select tests.act_as(:'dora');
+select is(tests.seen_titles(:'r'), 'Prolog | Kapitel 1 | Kapitel 2 | Zwischenspiel | Kapitel 3 | Das Duell | Effis Tod | ∅ | Das ganze Buch',
+  'Dora (through the renamed chapter, not through the last: the Epilog is ahead of her): hers is told, the Epilog is not; „Das ganze Buch“ is always told');
+reset role;
+select tests.act_as(:'berit');
+select is(tests.seen_titles(:'r'), '∅ | Kapitel 1 | Kapitel 2 | ∅ | Kapitel 3 | ∅ | ∅ | ∅ | Das ganze Buch',
+  'Berit (not started): no custom title at all, the numbered ones and the whole book as the row says them');
+reset role;
+select tests.act_as(:'fay');
+select throws_ok(format($$ select public.buddy_chapter_title(%L) $$, tests.ct(:'r', 'Effis Tod')), '23514', 'buddy_chapter_unavailable',
+  'a stranger to the group is told no title');
+reset role;
+select tests.act_as(:'ida');
+select throws_ok(format($$ select public.buddy_chapter_title(%L) $$, gen_random_uuid()), '23514', 'buddy_chapter_unavailable', 'nor one of a chapter that is none');
+reset role;
+select ok(has_function_privilege('authenticated', 'public.buddy_chapter_title(uuid)', 'execute')
+          and not has_function_privilege('anon', 'public.buddy_chapter_title(uuid)', 'execute'), 'for a member, not for a visitor');
+select tests.act_as(:'clara');
+select is((select e ->> 'read_through_title' from jsonb_array_elements(public.group_buddy_reads(:'g')) e where e ->> 'id' = :'r'), 'Kapitel 2',
+  'the pill names only the chapter her marker stands on');
+reset role;
+
+-- ------------------------------------------------------------------ a number of any length is no number to count on
+
+select tests.act_as(:'ida');
+select public.archive_buddy_read(:'rd');
+select public.create_buddy_read(:'g', '{"title":"Dubliners"}', gen_random_uuid()) as re \gset
+select public.set_buddy_chapters(:'re', 'count', 3);
+select public.rename_buddy_chapter(tests.ch(:'re', 3), 'Kapitel 99999999999');
+select lives_ok(format($$ select public.add_buddy_chapter(%L) $$, :'re'), 'a chapter renamed „Kapitel 99999999999“ does not break the next append');
+select is(tests.titles(:'re'), 'Kapitel 1 | Kapitel 2 | Kapitel 99999999999 | Kapitel 3 | Das ganze Buch',
+  'the append counts the numbers a division could have written (up to four digits): the next is „Kapitel 3“');
+select public.rename_buddy_chapter(tests.ch(:'re', 4), 'Kapitel 9999');
+select public.add_buddy_chapter(:'re') as k10000 \gset
+select is(tests.title_of(:'k10000'), 'Kapitel 10000', 'four digits are numbers');
+
+-- the shifted markers are touched, as a removal touches them
+select public.set_buddy_mark(:'re', 2);
+reset role;
+select tests.age_marks(:'re');
+select tests.act_as(:'ida');
+select public.add_buddy_chapter(:'re', 'Prolog', tests.ch(:'re', 1));
+select is(tests.mark_fresh(:'re', :'ida'), true, 'an insert marks the moved markers as changed (updated_at), as a removal does');
+reset role;
+
+-- ------------------------------------------------------------------ a title cannot forge a line of the excerpt
+
+select tests.act_as(:'ida');
+select public.rename_buddy_chapter(tests.ch(:'re', 1), E'Prolog\n\n  Kapitel 7 ');
+reset role;
+select is(public.chapter_label(tests.ch(:'re', 1)), 'Prolog Kapitel 7', 'a title''s line breaks and blanks are one blank in the Orga''s excerpt');
 
 select * from finish();
 rollback;

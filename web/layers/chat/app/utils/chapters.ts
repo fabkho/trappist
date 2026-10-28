@@ -71,7 +71,7 @@ export function whoIsAt<Member>(
 }
 
 /** What a division writes as a chapter's title: „Kapitel 7“, or „Kapitel 1–2“ when several are grouped. */
-const NUMBERED_TITLE = /^Kapitel (\d+(?:–\d+)?)$/
+const NUMBERED_TITLE = /^Kapitel (\d{1,4}(?:–\d{1,4})?)$/
 
 /**
  * The number a title carries: `'7'` for „Kapitel 7“, `'1–2'` for „Kapitel 1–2“, null for any other title („Prolog“, „Effis

@@ -56,6 +56,20 @@ export const useBuddyReadStore = defineStore('buddyRead', () => {
   function peek(chapterId: string) {
     peeks()?.add(chapterId)
     peekTick.value++
+    void fillTitle(chapterId)
+  }
+
+  /**
+   * A chapter ahead of her marker comes without its custom title (`buddy_read`: the title would spoil, and it would travel to every
+   * phone). She opens it anyway, or she did before on this device: the title is asked for, that one, and set where the screen reads it.
+   */
+  async function fillTitle(chapterId: string) {
+    if (readOfChapter(chapterId)?.chapters.find((c) => c.id === chapterId)?.title) return
+    const repo = api()
+    if (!repo) return
+    const result = await repo.reads.chapterTitle(chapterId)
+    const chapter = readOfChapter(chapterId)?.chapters.find((c) => c.id === chapterId)
+    if (chapter && result.error === null && result.data) chapter.title = result.data
   }
   const peeked = (chapterId: string): boolean => {
     peekTick.value
@@ -135,6 +149,8 @@ export const useBuddyReadStore = defineStore('buddyRead', () => {
         }
         delete failures[id]
         reads[id] = result.data
+        // What she opened anyway before keeps its title on this device's screen.
+        for (const chapter of result.data.chapters) if (!chapter.title && chapter.kind === 'chapter' && peeked(chapter.id)) void fillTitle(chapter.id)
         return true
       },
       options,

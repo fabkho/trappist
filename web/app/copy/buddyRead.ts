@@ -19,7 +19,7 @@ export const buddyRead = {
    * What a chapter is called where its title may be said (an open row, a thread's head, a card): its title, „Das ganze Buch“ for the
    * end. An admin inserts „Prolog“ or „Zwischenspiel“ anywhere (D26), so a position is no name: „Kapitel 1“ stays „Kapitel 1“.
    */
-  chapterName: (chapter: { kind: 'chapter' | 'end'; title: string }) => (chapter.kind === 'end' ? 'Das ganze Buch' : chapter.title),
+  chapterName: (chapter: { kind: 'chapter' | 'end'; title: string }) => (chapter.kind === 'end' ? 'Das ganze Buch' : chapter.title || 'Kapitel'),
   /**
    * What a chapter is called where its title must not be said (a veiled row, the question before a veiled thread): a title a
    * division wrote („Kapitel 7“) says nothing; any other can spoil („Effis Tod“), so it is just „Kapitel“ / „Dieses Kapitel“.
@@ -164,7 +164,8 @@ export const buddyRead = {
     notStarted: 'Noch nicht angefangen',
     save: 'Sichern',
     note: 'Die anderen sehen nur das Kapitel, nie die Seite.',
-    option: (title: string) => `Bis ${title}`,
+    /** A chapter ahead of her marker whose title is a custom one comes without it (the server keeps it back): „Bis Eintrag 7“. */
+    option: (title: string, position: number) => (title ? `Bis ${title}` : `Bis Eintrag ${position}`),
   },
 
   /** „Kapitel einteilen“ and „Neuer Buddy-Read“ (g14). */
@@ -209,7 +210,7 @@ export const buddyRead = {
   /** The line in the group chat: the rest of it is `systemLine`. */
   card: {
     /** A book card that points at a chapter: „Kapitel 7“, „Prolog“ opens its thread. */
-    chapter: (title: string) => title,
+    chapter: (title: string) => title || 'Kapitel',
     open: (title: string) => `${title} öffnen`,
   },
 }

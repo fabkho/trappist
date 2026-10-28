@@ -146,6 +146,27 @@ describe('custom chapters (D26)', () => {
     ])
   })
 
+  it('keep their title back from a member until her marker is past them, and an admin always has it', async () => {
+    const { ida, berit, group, read } = await readOf3()
+    const reads = createBuddyReads(ida.client)
+    const chapters = (await reads.get(read)).data!.chapters
+    await reads.addChapter(read, 'Effis Tod', chapters[2]!.id)
+    const asAdmin = (await reads.get(read)).data!
+    expect(asAdmin.chapters.map((c) => c.title)).toEqual(['Kapitel 1', 'Kapitel 2', 'Effis Tod', 'Kapitel 3', 'Das ganze Buch'])
+
+    const member = createBuddyReads(berit.client)
+    const seen = (await member.get(read)).data!
+    // Counts and positions are still told; the title of the custom chapter is not (the app has no word for it: an empty one).
+    expect(seen.chapters.map((c) => [c.position, c.title])).toEqual([[1, 'Kapitel 1'], [2, 'Kapitel 2'], [3, ''], [4, 'Kapitel 3'], [5, 'Das ganze Buch']])
+    expect((await member.chapterTitle(seen.chapters[2]!.id)).data).toBe('Effis Tod')
+    await member.setMark(read, 3)
+    expect((await member.get(read)).data!.chapters[2]!.title).toBe('Effis Tod')
+    expect((await member.list(group)).data![0]).toMatchObject({ readThrough: 3, readThroughTitle: 'Effis Tod' })
+    const stranger = await signUpMember('Fremde Lesende')
+    await completeMember(stranger)
+    expect((await createBuddyReads(stranger.client).chapterTitle(seen.chapters[2]!.id)).error).toBe('Dieses Kapitel gibt es nicht mehr.')
+  })
+
   it('are an admin\'s: a member is told, a title is needed, a stranger\'s chapter is none', async () => {
     const { ida, berit, read } = await readOf3()
     const first = (await createBuddyReads(ida.client).get(read)).data!.chapters[0]!
@@ -231,6 +252,17 @@ describe('the shapes', () => {
       urls,
     )
     expect([custom!.readThroughTitle, older!.readThroughTitle, none!.readThroughTitle]).toEqual(['Prolog', 'Kapitel 6', null])
+  })
+
+  it('maps a title the database kept back to an empty one', () => {
+    const screen = toBuddyRead(
+      {
+        id: 'r', conversation_id: 'g', status: 'active', book: { title: 'Emma' }, source_post_id: null, chapters_from: 'count', created_at: 't',
+        chapters: [{ id: 'k', position: 1, kind: 'chapter', title: null, pages: null, count: 0, unread: 0 }], marks: [], read_through: 0, can_manage: false,
+      },
+      urls,
+    )
+    expect(screen.chapters[0]!.title).toBe('')
   })
 
   it('asks for a chapter in front of another one: `p_before`, the title in the same call', async () => {
