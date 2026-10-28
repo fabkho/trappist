@@ -436,7 +436,7 @@ describe('the words of a chapter (D26)', () => {
   it('has a word for a chapter whose title the server kept back', () => {
     expect(copy.chapterName(chapter(''))).toBe('Kapitel')
     expect(copy.veiledName(chapter(''))).toBe('Dieses Kapitel')
-    expect(copy.marker.option('', 7)).toBe('Bis Eintrag 7')
+    expect(copy.marker.option('', 7)).toBe('Bis Kapitel 7')
     expect(copy.marker.option('Prolog', 1)).toBe('Bis Prolog')
     expect(copy.card.chapter('')).toBe('Kapitel')
   })
