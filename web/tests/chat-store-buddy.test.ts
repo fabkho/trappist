@@ -214,6 +214,11 @@ describe('a chapter thread in the chat store', () => {
     await live.start(ida.id)
     chat.attach(ida.id)
     await chat.open(group, one)
+    // Joined, not joining: a broadcast written before the join is gone, Realtime replays nothing, so a comment
+    // sent into that window never arrives and the wait below times out. `live.start` resolves as soon as the
+    // socket is asked to join (about 20 ms on an idle stack, longer while CI's three files run), and this test
+    // failed exactly there in run 40667747250. `chat-store-groups.test.ts` waits the same way before it sends.
+    await until(() => live.status === 'live', 'the channel')
 
     await createChat(berit.client).send(group, 'Live in Kapitel eins', newClientId(), null, { chapterId: one })
     await until(() => chat.items.some((i) => i.body === 'Live in Kapitel eins'), 'the comment live')
