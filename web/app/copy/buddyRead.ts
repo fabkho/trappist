@@ -164,8 +164,8 @@ export const buddyRead = {
     notStarted: 'Noch nicht angefangen',
     save: 'Sichern',
     note: 'Die anderen sehen nur das Kapitel, nie die Seite.',
-    /** A chapter ahead of her marker whose title is a custom one comes without it (the server keeps it back): „Bis Eintrag 7“. */
-    option: (title: string, position: number) => (title ? `Bis ${title}` : `Bis Eintrag ${position}`),
+    /** A chapter ahead of her marker whose title is a custom one comes without it (the server keeps it back): „Bis Kapitel 7“. */
+    option: (title: string, position: number) => (title ? `Bis ${title}` : `Bis Kapitel ${position}`),
   },
 
   /** „Kapitel einteilen“ and „Neuer Buddy-Read“ (g14). */
