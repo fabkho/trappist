@@ -72,7 +72,7 @@ const label = computed(() => copy.row.open(props.conversation.name, unread.value
 
 <style scoped>
 /* Large text (200 %), as in Friends' 1:1 rows (pages/friends/index.vue): the row is the container, rem in a container query follows
-   the font size. The face is a 40 px circle in a 44 px target; its initials stay a size the circle holds; the title may take two lines. */
+   the font size. The face is a 40 px circle in a 44 px target; the title may take two lines. */
 .row {
   container-type: inline-size;
 }
@@ -83,12 +83,6 @@ const label = computed(() => copy.row.open(props.conversation.name, unread.value
   min-width: 44px;
   min-height: 44px;
   margin: -2px;
-}
-.face-hit :deep(.figures) {
-  font-size: min(var(--text-caption), 14px);
-}
-.face-hit :deep(.stack .figures) {
-  font-size: min(var(--text-meta), 11px);
 }
 @container (max-width: 17rem) {
   .text-column .link {

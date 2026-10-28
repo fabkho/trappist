@@ -227,7 +227,7 @@ async function divide(plan: ChapterPlan | null) {
 
         <section v-if="hasChapters" :aria-labelledby="`buddy-chapters`">
           <h2 id="buddy-chapters" class="eyebrow px-inset pb-xs">{{ copy.screen.chaptersHeading }}</h2>
-          <div class="chapters mx-inset overflow-hidden rounded-md bg-fill edge-faint" data-testid="buddy.chapters">
+          <div class="mx-inset overflow-hidden rounded-md bg-fill edge-faint" data-testid="buddy.chapters">
             <UiThreadRow
               v-for="row in view.rows.value"
               :key="row.id"
@@ -321,33 +321,3 @@ async function divide(plan: ChapterPlan | null) {
     </template>
   </div>
 </template>
-
-<style scoped>
-/* Large text (Dynamic Type at its largest, 200 %): every size in a row grows with the root font size, the circles of the faces do
-   not, and the title is left a few letters. Rem units in a container query follow the font size, so this holds from about 130 %
-   on (the list is 21 rem wide at 100 %, 10 rem at 200 %): the faces (decoration, the row's name says who is here) make way,
-   the number column gives back its minimum, and the title may take two lines before it is cut. */
-.chapters {
-  container-type: inline-size;
-}
-@container (max-width: 17rem) {
-  .chapters :deep(.faces-box) {
-    display: none;
-  }
-  .chapters :deep(.thread-row > :first-child) {
-    min-width: 0;
-  }
-  .chapters :deep(.thread-row > .truncate) {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .chapters :deep(.thread-row) {
-    padding-block: var(--spacing-sm);
-  }
-}
-</style>

@@ -665,10 +665,6 @@ function toggleMembers() {
   min-height: 44px;
   margin: -2px;
 }
-/* Large text (200 %): the faces' circles are fixed, their initials are not: they stay a size the circle holds. */
-.face-hit :deep(.figures) {
-  font-size: min(var(--text-caption), 14px);
-}
 /* And the name may take two lines before it is cut, the time column keeps its width (rem in a container query follows the
    font size: the row is 22 rem wide at 100 %, 11 rem at 200 %). */
 @container (max-width: 17rem) {
