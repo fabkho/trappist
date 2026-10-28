@@ -64,6 +64,8 @@ test('was ist neu, rich', async ({ browser }) => {
       ['two-places', '6-zwei-orte', [['linie', 2000], ['nah', 3400]]],
       ['profile-recommend', '7-profil', [['karte', 3400]]],
       ['chat-order', '8-chat-reihenfolge', [['vorher', 400], ['nachher', 3400]]],
+      ['group-chat', '9-gruppenchat', [['vorher', 400], ['nachricht', 3400]]],
+      ['buddy-read', '10-buddy-read', [['verborgen', 400], ['offen', 3400]]],
     ] as const
     for (const [art, name, times] of frames) {
       const drawing = page.locator(`[data-art="${art}"]`)

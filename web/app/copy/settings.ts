@@ -142,6 +142,26 @@ export const settings = {
         city: 'Lissabon',
         book: { title: 'Kleine Dinge wie diese', author: 'Claire Keegan', quote: 'Klein, leise – und noch lange danach im Kopf.' },
       },
+      /** A group with five members: two others write, she answers; the newest line of the others comes in last. */
+      groupChat: {
+        name: 'Lesekreis Hamburg',
+        count: '5 Mitglieder',
+        members: [
+          { initials: 'MW' },
+          { initials: 'JK' },
+          { initials: 'IN' },
+        ],
+        lines: [
+          { name: 'Mira', text: 'Wer hat Lust auf den Roman im November?' },
+          { name: 'Du', text: 'Ich bin dabei!', hers: true },
+          { name: 'Jonas', text: 'Ich auch – ich hol das Buch heute noch.' },
+        ],
+      },
+      /** A buddy read: the book and five chapters; she has read two, the third is the next one she opens. */
+      buddyRead: {
+        book: 'Effi Briest',
+        chapters: ['Kapitel 1', 'Kapitel 2', 'Kapitel 3', 'Kapitel 4', 'Kapitel 5'],
+      },
       /** Three chats; the one at the bottom gets a message and is the newest. */
       chatOrder: {
         chats: [

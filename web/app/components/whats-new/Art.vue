@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
 import { isKnownArt, type WhatsNewArt } from '~/utils/whatsNewArt'
+import BuddyRead from './art/BuddyRead.vue'
+import GroupChat from './art/GroupChat.vue'
 import ChatReply from './art/ChatReply.vue'
 import ChatOrder from './art/ChatOrder.vue'
 import FeedBooks from './art/FeedBooks.vue'
@@ -25,11 +27,13 @@ const props = defineProps<{ art: string }>()
 
 /** Every name in the set and the component that draws it; TypeScript holds this map and the names together. */
 const SCENES: Record<WhatsNewArt, Component> = {
+  'buddy-read': BuddyRead,
   'chat-order': ChatOrder,
   'chat-reply': ChatReply,
   'feed-books': FeedBooks,
   'feed-comments': FeedComments,
   'feed-polls': FeedPolls,
+  'group-chat': GroupChat,
   'profile-recommend': ProfileRecommend,
   'two-places': TwoPlaces,
 }
