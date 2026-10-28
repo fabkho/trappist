@@ -28,6 +28,7 @@ const router = useRouter()
 
 const info = computed(() => store.groupOf(props.conversationId))
 const loadFailed = ref<string | null>(null)
+const actionError = ref<string | null>(null)
 
 watch(
   open,
@@ -117,7 +118,6 @@ let newClientId = newId()
 // ------------------------------------------------------------------ management (admins)
 
 const inbox = useInboxStore()
-const actionError = ref<string | null>(null)
 const me = computed(() => store.me)
 const actionsOf = (member: GroupMember) => (info.value ? memberActions(info.value, member, me.value) : { makeAdmin: false, removeAdmin: false, remove: false })
 
@@ -236,13 +236,33 @@ function openMember(id: string) {
   <UiSheet v-model:open="open" :title="copy.info.title" testid="group.info" :cancel="false" :action="copy.info.close" @action="open = false">
     <div v-if="info" class="flex flex-col gap-lg pb-lg" data-testid="group.infoBody">
       <div class="flex flex-col items-center gap-sm text-center">
-        <InboxGroupFace
-          size="head"
-          :title="info.name"
-          :photo-url="info.photoUrl"
-          :cover="info.book?.cover ?? null"
-          :faces="info.members.filter((m) => m.id !== store.me).slice(0, 2)"
-        />
+        <!-- An admin taps the picture to change it (the same flow as the „Gruppenbild“ row); a member's is not a button. -->
+        <button
+          v-if="info.canManage"
+          type="button"
+          class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-pill"
+          :disabled="photoBusy"
+          :aria-label="copy.info.photo.tap"
+          data-testid="group.picture"
+          @click="photoChoose?.choose()"
+        >
+          <InboxGroupFace
+            size="head"
+            :title="info.name"
+            :photo-url="info.photoUrl"
+            :cover="info.book?.cover ?? null"
+            :faces="info.members.filter((m) => m.id !== store.me).slice(0, 2)"
+          />
+        </button>
+        <template v-else>
+          <InboxGroupFace
+            size="head"
+            :title="info.name"
+            :photo-url="info.photoUrl"
+            :cover="info.book?.cover ?? null"
+            :faces="info.members.filter((m) => m.id !== store.me).slice(0, 2)"
+          />
+        </template>
         <h2 class="book-title text-title" data-testid="group.title">{{ info.name }}</h2>
         <p class="figures text-meta text-ink-faint" data-testid="group.meta">{{ copy.head.meta(info.memberCount, info.book !== null) }}</p>
       </div>
