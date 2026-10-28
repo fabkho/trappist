@@ -63,7 +63,7 @@ export default defineNuxtConfig({
     // (vaul-vue, thumbhash), the Orga's invite (uqr). The first full `pnpm e2e` of a fresh checkout
     // hit exactly that in whatever flow was starting at the time (docs/CI.md, "The first e2e run").
     // Everything the app imports from node_modules belongs in this list.
-    optimizeDeps: { include: ['@supabase/supabase-js', 'maplibre-gl', 'thumbhash', 'uqr', 'vaul-vue', '@fabkho/ui > thumbhash'] },
+    optimizeDeps: { include: ['@supabase/supabase-js', 'maplibre-gl', 'thumbhash', 'uqr', 'vaul-vue', '@fabkho/ui > thumbhash', '@sentry/nuxt'] },
     // Every chunk's and asset's hash in base36 instead of rolldown's base64, so every URL under /_nuxt/
     // is new (hotfix 1.19.1). At the 1.19.0 deploy Cloudflare Pages answered five new chunks with the SPA
     // fallback (index.html, 200) under `/_nuxt/*`'s `immutable, max-age=31536000`; browsers and service
@@ -71,7 +71,18 @@ export default defineNuxtConfig({
     // JavaScript-or-Wasm module script but the server responded with a MIME type of text/html"). A
     // purge cleans the edge, not their caches: only new URLs do. Leave it at base36 (going back to
     // base64 would bring the old, poisoned URLs back).
-    build: { rolldownOptions: { output: { hashCharacters: 'base36' } } },
+    //
+    // Sentry's chunk (utils/sentryInit.ts, only imported when a DSN is set) is the one chunk with a name: the
+    // service worker must not precache it (`pwa.workbox.globIgnores` below), or every member would download
+    // ~55 kB gzip of an SDK that is off. The other chunks keep Nuxt's `[hash].js`.
+    build: {
+      rolldownOptions: {
+        output: {
+          hashCharacters: 'base36',
+          chunkFileNames: (chunk: { name: string }) => (chunk.name === 'sentryInit' ? '_nuxt/sentry-[hash].js' : '_nuxt/[hash].js'),
+        },
+      },
+    },
   },
 
   app: {
@@ -179,8 +190,26 @@ export default defineNuxtConfig({
   // no push notifications at all. NUXT_PUBLIC_KLIPY_KEY is KLIPY's app key for the
   // chat's GIF picker (#68): it sits in the request path, so it ships in the bundle;
   // without it the chat has no GIF button.
+  // Source maps only for the one build that uploads them to Sentry (.github/workflows/release.yml, „Source maps
+  // to Sentry“): `hidden` writes the `.map` files without a `sourceMappingURL` comment, which changes no chunk, so
+  // the file names equal those of Cloudflare's build. The Pages build never sets this: members get no maps.
+  sourcemap: process.env.SENTRY_SOURCEMAPS ? { client: 'hidden', server: false } : undefined,
+
+  // Nuxt writes a `<link rel="prefetch">` into the page for every lazy chunk. Sentry's must not be one: a build
+  // without a DSN would still download it (and the one with a DSN fetches it by itself).
+  hooks: {
+    'build:manifest': (manifest) => {
+      for (const item of Object.values(manifest)) {
+        if (/(^|\/)sentry-[\w-]+\.js$/.test(item.file ?? '')) {
+          item.prefetch = false
+          item.preload = false
+        }
+      }
+    },
+  },
+
   runtimeConfig: {
-    public: { supabaseUrl: '', supabaseAnonKey: '', geoapifyKey: '', vapidPublicKey: '', klipyKey: '' },
+    public: { supabaseUrl: '', supabaseAnonKey: '', geoapifyKey: '', vapidPublicKey: '', klipyKey: '', sentryDsn: '' },
   },
 
   // Nuxt's own "outdated build" poll (hourly `latest.json`) makes the *next navigation* a hard reload,
@@ -238,6 +267,8 @@ export default defineNuxtConfig({
       // The module's defaults only picked up the build-meta JSON under `nuxt generate`;
       // the app shell, chunks and fonts have to be listed to be precached.
       globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+      // Not Sentry's chunk (see `vite.build` above): fetched only by a build that has a DSN, when it is needed.
+      globIgnores: ['**/_nuxt/sentry-*.js'],
       // Web Push (#18): the `push` and `notificationclick` listeners, a static
       // script next to the generated worker (public/push-sw.js). generateSW
       // stays; its precache is untouched.

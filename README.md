@@ -440,6 +440,45 @@ seeded members' covers from the real Apple, Open Library and Wikipedia, serve th
 **without** the `BOOKS_*` / `SCREENS_*` lines and run the script against `http://127.0.0.1:54321` with the local
 service role key (`supabase status -o env | grep SERVICE_ROLE_KEY`).
 
+### Sentry (errors and performance, issue #278)
+
+`@sentry/nuxt` in `web/`, **off until a DSN is set**: `NUXT_PUBLIC_SENTRY_DSN` empty means no Sentry code is
+downloaded and no request goes out (the SDK sits in its own lazy chunk, `sentry-<hash>.js`, which the service
+worker does not precache and the page does not prefetch). Only an **EU DSN** (`*.ingest.de.sentry.io`) is accepted; a US
+one is ignored. Edge Functions are **not** covered (the Deno SDK is a separate decision).
+
+What it does: unhandled errors, unhandled promise rejections and Vue errors; traces for about 10 % of sessions
+(route changes and the requests to Supabase with status and duration, no headers); crash-free sessions per release
+(release = `version.txt`); environment `production` (the live address), `preview` (`*.pages.dev`) or `dev`.
+No session replay, no feedback widget, no user, no IP. `app/utils/sentryScrub.ts` strips e-mail addresses, member ids, query
+strings, headers, cookies, bodies, console output and click selectors from every event and transaction before it
+leaves the phone (`tests/sentry.test.ts`).
+
+**„UI frozen“:** a timer (`app/utils/uiFrozen.ts`) asks for a tick every second; when the main thread was
+blocked for 5 s or more, the next tick reports one warning „UI frozen for N s“ with the duration and the route pattern
+(`/members/:id`), at most 3 a page load, never while the app was in the background. Sentry's own long-task / INP
+spans come with the traces as well.
+
+**What the owner does once**
+1. sentry.io → create an account, organisation with **data region EU (Frankfurt)**, a project of platform *Vue*
+   (name e.g. `trappist-web`). Settings → Security & Privacy of the organisation and the project: **Prevent storing of IP
+   addresses** on, **Data scrubbing** and **Use default scrubbers** on. Check what retention the plan really keeps (Free: 30 days; the Datenschutz text says 90 days, "possibly 30"; adjust it to the plan).
+2. Cloudflare Pages → project `trappist` → Settings → Variables: `NUXT_PUBLIC_SENTRY_DSN=<the project's DSN,
+   Settings → Client Keys>` for **Production and Preview** (it is public by nature, like the other `NUXT_PUBLIC_*`),
+   then redeploy. Remove it again and redeploy: Sentry is off.
+3. Source maps (optional): create an organisation auth token (Settings → Auth Tokens, scopes `project:releases` +
+   `org:read`). GitHub → Settings → Environments → `production` → **secret `SENTRY_AUTH_TOKEN`**, and repository
+   **variables** `SENTRY_ORG` and `SENTRY_PROJECT` (the slugs). The release workflow's job „source maps to Sentry“
+   then builds the released commit once more with maps (`SENTRY_SOURCEMAPS=1`) and uploads them for the release;
+   without the secret the job does nothing and stays green. The maps are never deployed.
+4. Alerts (Sentry → Alerts): new issue, error spike, and a failed-request rate for requests to `/rest/v1/rpc/*`
+   (transactions with `http.response.status_code` ≥ 500) to the owner's mail.
+5. Datenschutz: the owner approves the new paragraph in `web/app/content/legal/datenschutz.md` (processor
+   Sentry; the DPA is accepted in Sentry → Settings → Legal & Compliance) before the DSN is set in Production.
+
+Local: leave `NUXT_PUBLIC_SENTRY_DSN` empty. To try it, put an EU DSN into `web/.env` and open the app on `localhost`
+(environment `dev`).
+
 ### Serien & Filme (TMDB)
 
 „Lieblings-Serien & Filme“ (none, or three to ten) are searched in **TMDB** (themoviedb.org) through the Edge Function `screens`
