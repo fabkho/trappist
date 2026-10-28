@@ -253,8 +253,8 @@ select ok(not exists (select 1 from public.admin_reports() where from_message an
   'and not about a post or a comment');
 select is((select array_agg(k order by k) from jsonb_object_keys(
               (public.admin_report((select r.id from public.reports r where r.message_id = :'hm')) -> 'message')) k),
-  array['created_at', 'deleted', 'excerpt', 'hidden', 'id'],
-  'the message is the excerpt and its state: nothing else');
+  array['created_at', 'deleted', 'excerpt', 'from_buddy_read', 'hidden', 'id'],
+  'the message is the excerpt, its state and whether it is a chapter comment: nothing else');
 select is(public.admin_report((select r.id from public.reports r where r.message_id = :'hm')) #>> '{message,excerpt}',
   'Das ist unter aller Würde.', 'the excerpt is the words as they were');
 select ok(public.admin_report((select r.id from public.reports r where r.message_id = :'hm'))::text not like '%Lesekreis%',

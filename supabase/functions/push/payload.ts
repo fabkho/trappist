@@ -38,10 +38,12 @@ export type PushMedia = 'image' | 'gif' | 'voice' | 'book_reading' | 'book_finis
 /** The chapter thread a `chapter_reply` is about, as `push_delivery()` hands it over (never a comment's words). */
 export type PushChapter = {
   buddy_read_id: string
-  /** The chapter's position in the buddy read: the thread's address. */
+  /** The chapter's position in the buddy read: the thread's address (not its name: an admin may insert a „Prolog“ before „Kapitel 1“). */
   position: number
   /** 'end' is „Das ganze Buch“. */
   kind: 'chapter' | 'end'
+  /** The chapter's title („Kapitel 7“, „Prolog“); absent from a database older than 20270512120000. */
+  title?: string | null
   book_title: string | null
 }
 
@@ -100,7 +102,7 @@ export const PUSH_COPY: Record<PushKind, { title: string; body: (name: string) =
   group_message: { title: 'Gruppe', body: (name) => `${name} hat geschrieben.` },
   group_added: { title: 'Neue Gruppe', body: (name) => `${name} hat dich zu einer Gruppe hinzugefügt.` },
   group_invite: { title: 'Gruppenchat', body: (name) => `${name} hat einen Gruppenchat für euer nächstes Buch eröffnet. Magst du beitreten?` },
-  // „Effi Briest · Kapitel 7“ is the title (buildPayload); this is the fallback for a read the database no longer names.
+  // „Effi Briest · Kapitel 7“ (or „· Prolog“) is the title (buildPayload); this is the fallback for a read the database no longer names.
   chapter_reply: { title: 'Buddy-Read', body: (name) => `${name} hat dir geantwortet.` },
 }
 
@@ -168,7 +170,9 @@ export function buildPayload(
     const conversation = d.conversation_id
     const chapter = d.chapter ?? null
     const book = chapter?.book_title?.trim() || null
-    const where = chapter ? (chapter.kind === 'end' ? 'Das ganze Buch' : `Kapitel ${chapter.position}`) : null
+    // The title is the chapter's name (D26: a position is no number once a chapter can be inserted); a database that does not
+    // hand it over yet still has its positions as the numbers.
+    const where = chapter ? (chapter.kind === 'end' ? 'Das ganze Buch' : chapter.title?.trim() || `Kapitel ${chapter.position}`) : null
     return {
       kind: d.kind,
       title: book && where ? `${book} · ${where}` : copy.title,

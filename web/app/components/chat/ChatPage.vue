@@ -83,7 +83,37 @@ const read = computed(() => (readId.value ? (buddy.reads[readId.value] ?? null) 
 const readFailure = computed(() => (readId.value ? (buddy.failures[readId.value] ?? null) : null))
 const chapter = computed(() => read.value?.chapters.find((c) => c.position === Number(route.params.position)) ?? null)
 const buddyView = useBuddyRead(read, { peeked: buddy.peeked, version: () => buddy.peekTick })
-const chapterLabel = computed(() => (chapter.value ? (chapter.value.kind === 'end' ? buddyCopy.whole : buddyCopy.chapterNumber(chapter.value.position)) : ''))
+// The address says a position (`/lesen/<read>/<position>`), and an admin may insert a chapter in front of the one she is reading
+// (`buddy_read.changed` reads the screen again): the thread stays the chapter she opened, its address moves with it.
+const openedChapter = ref<{ read: string; id: string } | null>(null)
+// A new address is a new chapter; the one that is there once the read is loaded is the chapter she opened.
+watch(
+  () => [readId.value, route.params.position] as const,
+  ([rid]) => {
+    openedChapter.value = rid && chapter.value ? { read: rid, id: chapter.value.id } : null
+  },
+  { flush: 'sync' },
+)
+watch(
+  () => chapter.value?.id,
+  (cid) => {
+    if (cid && readId.value && !openedChapter.value) openedChapter.value = { read: readId.value, id: cid }
+  },
+  { immediate: true },
+)
+watch(
+  () => read.value?.chapters.map((c) => `${c.id}:${c.position}`).join(),
+  () => {
+    const opened = openedChapter.value
+    const now = opened && opened.read === readId.value ? read.value?.chapters.find((c) => c.id === opened.id) : null
+    if (now && now.position !== Number(route.params.position)) void navigateTo(`/friends/${id.value}/lesen/${opened!.read}/${now.position}`, { replace: true })
+  },
+)
+const chapterLabel = computed(() => (chapter.value ? buddyCopy.chapterName(chapter.value) : ''))
+/** What the question in front of a veiled thread calls it: never a title that may spoil. */
+const veiledLabel = computed(() => (chapter.value ? buddyCopy.veiledName(chapter.value) : ''))
+/** The chapter her marker stands on: the sentence „Du bist bis …“ says its title. */
+const markerTitle = computed(() => chapterAt(read.value?.chapters ?? [], buddyView.marker.value)?.title ?? null)
 /** She may not comment: an archived read is read-only. */
 const archived = computed(() => chapterMode.value && read.value?.status === 'archived')
 
@@ -449,7 +479,7 @@ const buddyTitleOf = (buddyReadId: string | null | undefined) => (buddyReadId ? 
  */
 const chapterLinkOf = (book: ItemBook): string | null => {
   const found = book.chapterId ? buddy.chapterOf(book.chapterId) : null
-  return found ? buddyCopy.card.chapter(found.chapter.position) : null
+  return found ? buddyCopy.card.chapter(found.chapter.title) : null
 }
 function openChapterOf(book: ItemBook) {
   const found = book.chapterId ? buddy.chapterOf(book.chapterId) : null
@@ -472,7 +502,7 @@ function peekHere() {
 /** „Kapitel 7 gelesen“ at the foot of a thread opened ahead of her marker. */
 const markerBusy = ref(false)
 const offersMarker = computed(() => !!chapter.value && !archived.value && view.value === 'ready' && buddyView.offersMarker(chapter.value))
-const markerLabel = computed(() => (chapter.value?.kind === 'end' ? buddyCopy.thread.readWhole : buddyCopy.thread.read(chapter.value ? buddyView.markerFor(chapter.value) : 0)))
+const markerLabel = computed(() => (chapter.value?.kind === 'end' ? buddyCopy.thread.readWhole : buddyCopy.thread.read(chapter.value?.title ?? '')))
 async function markReadThrough() {
   if (!chapter.value || !readId.value || markerBusy.value) return
   markerBusy.value = true
@@ -527,7 +557,7 @@ const quoteBook = computed<BookDraftBook | null>(() =>
 
       <template #state>
         <div v-if="view === 'veiled'" class="stateError" data-testid="buddy.veiled">
-          <UiEmptyState screen="buddy" :title="buddyCopy.peek.title(chapterLabel)" :text="buddyCopy.peek.text(buddyView.marker.value)">
+          <UiEmptyState screen="buddy" :title="buddyCopy.peek.title(veiledLabel)" :text="buddyCopy.peek.text(markerTitle)">
             <div class="flex flex-col gap-sm">
               <UiButton size="md" data-testid="buddy.veiledOpen" @click="peekHere">{{ buddyCopy.peek.confirm }}</UiButton>
               <UiButton tone="secondary" size="md" data-testid="buddy.veiledBack" @click="back">{{ buddyCopy.peek.cancel }}</UiButton>

@@ -167,6 +167,13 @@ describe('an answer in a buddy read (G11, D22)', () => {
     })
   })
 
+  it('a custom chapter is named by its title, not by its position', () => {
+    const custom = reply({ chapter: { buddy_read_id: READ, position: 1, kind: 'chapter', book_title: 'Effi Briest', title: 'Prolog' } })
+    expect(custom.title).toBe('Effi Briest · Prolog')
+    expect(custom.url).toBe(`/friends/${CONV}/lesen/${READ}/1`)
+    expect(reply({ chapter: { buddy_read_id: READ, position: 4, kind: 'chapter', book_title: 'Effi Briest', title: 'Kapitel 3' } }).title).toBe('Effi Briest · Kapitel 3')
+  })
+
   it('„Das ganze Buch“ has no number', () => {
     expect(reply({ chapter: { buddy_read_id: READ, position: 23, kind: 'end', book_title: 'Effi Briest' } }).title).toBe('Effi Briest · Das ganze Buch')
   })

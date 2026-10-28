@@ -180,6 +180,31 @@ describe('a chapter thread in the chat store', () => {
     expect(buddy.newCommentsOf(group)).toBe(0)
   })
 
+  it('has no custom title of a chapter ahead of her marker; opening it anyway asks for that one, and a later read keeps it', async () => {
+    const { ida, berit, read, chapters } = await setup()
+    await createBuddyReads(ida.client).rename(chapters[1]!.id, 'Effis Tod')
+    const ahead = chapters[1]!.id
+
+    const { buddy } = launchAs(berit)
+    window.localStorage.clear()
+    expect(await buddy.load(read)).toBeNull()
+    // Not started: the renamed chapter is told without a title; the division's own „Kapitel 1“ is told.
+    expect(buddy.reads[read]!.chapters.map((c) => c.title)).toEqual(['Kapitel 1', '', 'Kapitel 3', 'Das ganze Buch'])
+    // „Trotzdem öffnen“: the title is asked for, that chapter's only.
+    buddy.peek(ahead)
+    await until(() => buddy.reads[read]!.chapters[1]!.title === 'Effis Tod', 'the title of the chapter she opened')
+    expect(buddy.reads[read]!.chapters[2]!.title).toBe('Kapitel 3')
+    // A later read of the screen (a live `buddy_read.changed`) brings it back from the device's peek.
+    expect(await buddy.load(read, { force: true })).toBeNull()
+    await until(() => buddy.reads[read]!.chapters[1]!.title === 'Effis Tod', 'the peeked title after a new read')
+    // Her marker past it: the database tells it without asking.
+    expect(await buddy.setMarker(read, 2)).toBeNull()
+    await until(() => buddy.reads[read]!.readThrough === 2, 'the marker')
+    window.localStorage.clear()
+    expect(await buddy.load(read, { force: true })).toBeNull()
+    expect(buddy.reads[read]!.chapters[1]!.title).toBe('Effis Tod')
+  })
+
   it('receives a comment over the live channel under its chapter, and only there', async () => {
     const { ida, berit, group, read, chapters } = await setup()
     const one = chapters[0]!.id

@@ -2,8 +2,9 @@
 import type { BuddyChapter } from '#layers/chat/app/types/adapter'
 import { buddyRead as copy } from '~/copy/buddyRead'
 
-// „Kapitel bearbeiten“ (admins, D21): the chapters' names (a title is free text; „Das ganze Buch“ too), one more at the end,
-// one taken away (refused while it has comments), and „Neu einteilen“, which opens the division again (only while nobody has
+// „Kapitel bearbeiten“ (admins, D21): the chapters' names (a title is free text; „Das ganze Buch“ too), one more at the end, one
+// put in anywhere (the + at a chapter opens „Kapitel einfügen“, D26: „Prolog“, „Zwischenspiel“ …), one taken away (refused while
+// it has comments), and „Neu einteilen“, which opens the division again (only while nobody has
 // commented). Props only: the screen makes the calls and says what the database answered (`error`). The chapters keep their
 // numbers: the order is the division's.
 const props = defineProps<{
@@ -12,7 +13,7 @@ const props = defineProps<{
   error?: string | null
 }>()
 const open = defineModel<boolean>('open', { required: true })
-const emit = defineEmits<{ save: [renames: { chapterId: string; title: string }[]]; add: []; remove: [chapter: BuddyChapter]; divide: [] }>()
+const emit = defineEmits<{ save: [renames: { chapterId: string; title: string }[]]; add: []; insert: [chapter: BuddyChapter]; remove: [chapter: BuddyChapter]; divide: [] }>()
 
 const titles = reactive<Record<string, string>>({})
 // A new chapter's title comes in; what she typed stays while the list is read again, and a fresh open starts from the database's.
@@ -48,6 +49,16 @@ const id = useId()
             autocomplete="off"
             :data-testid="`buddy.editTitle.${chapter.position}`"
           />
+          <button
+            type="button"
+            class="mb-xs flex size-(--size-touch) shrink-0 items-center justify-center rounded-pill text-ink-muted"
+            :aria-label="copy.screen.editSheet.insert(chapter.kind === 'end' ? copy.whole : chapter.title)"
+            :disabled="busy"
+            :data-testid="`buddy.editInsert.${chapter.position}`"
+            @click="emit('insert', chapter)"
+          >
+            <UiIcon name="plus" :size="20" />
+          </button>
           <button
             v-if="chapter.kind !== 'end'"
             type="button"

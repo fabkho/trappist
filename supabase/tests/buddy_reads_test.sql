@@ -477,7 +477,7 @@ select is((select kind || ':' || actor::text || ':' || coalesce(media, '-') from
 select is((select count(*)::int from public.push_events where recipient = :'clara' and kind = 'chapter_reply'), 0,
   'nobody else is told: Clara wrote a reply and has none');
 select is(public.push_delivery((select id from public.push_events where message_id = :'c2')) -> 'chapter',
-  jsonb_build_object('buddy_read_id', :'r1'::uuid, 'position', 1, 'kind', 'chapter', 'book_title', 'Emma'),
+  jsonb_build_object('buddy_read_id', :'r1'::uuid, 'position', 1, 'kind', 'chapter', 'book_title', 'Emma', 'title', 'Kapitel 1'),
   'the delivery says the chapter, for the title „Emma · Kapitel 1“ and the tap');
 select is((public.push_delivery((select id from public.push_events where message_id = :'c2')) ->> 'wanted')::boolean, true,
   'and that the answer is still wanted');
@@ -680,10 +680,10 @@ reset role;
 select tests.act_as(:'berit');
 select lives_ok(format($$ select public.report_chat_message(%L, 'unangemessen') $$, :'hm'), 'Berit reports Dora''s comment');
 reset role;
-select is((select excerpt from public.reports where message_id = :'hm'), E'Kapitel 1\nHm',
-  'the excerpt names the chapter (not the book), then the words');
+select is((select excerpt from public.reports where message_id = :'hm'), E'Anfang\nHm',
+  'the excerpt names the chapter by its title (not the book), then the words');
 select tests.act_as(:'olga');
-select is(public.admin_report((select r.id from public.reports r where r.message_id = :'hm')) #>> '{message,excerpt}', E'Kapitel 1\nHm',
+select is(public.admin_report((select r.id from public.reports r where r.message_id = :'hm')) #>> '{message,excerpt}', E'Anfang\nHm',
   'the Orga reads it so');
 select lives_ok(format($$ select public.admin_hide_message(%L) $$, :'hm'), 'and hides the comment');
 reset role;

@@ -30,6 +30,8 @@ export type BuddyReadSummary = {
   chapterCount: number
   /** Hers: 0 is not started. */
   readThrough: number
+  /** The title of the chapter her marker stands on („Kapitel 6“, „Prolog“); null when she has not started. */
+  readThroughTitle: string | null
   /** New comments over her open chapters. */
   unread: number
   createdAt: string
@@ -57,6 +59,8 @@ export type BuddySummaryRow = {
   source_post_id: string | null
   chapter_count: number
   read_through: number
+  /** Absent from a database that has not got `20270512120000_buddy_custom_chapters.sql` yet. */
+  read_through_title?: string | null
   unread: number
   created_at: string
   finished_at: string | null
@@ -75,7 +79,7 @@ export type BuddyReadRow = {
     id: string
     position: number
     kind: 'chapter' | 'end'
-    title: string
+    title: string | null
     pages: { start: number; end: number } | null
     count: number
     unread: number
@@ -104,6 +108,8 @@ export function toBuddySummaries(rows: BuddySummaryRow[] | null, urls: Urls): Bu
     sourceId: row.source_post_id,
     chapterCount: row.chapter_count,
     readThrough: row.read_through,
+    // An older database does not name it: the position is the number then (nothing was inserted before the migration).
+    readThroughTitle: row.read_through > 0 ? (row.read_through_title ?? `Kapitel ${row.read_through}`) : null,
     unread: row.unread,
     createdAt: row.created_at,
     finishedAt: row.finished_at,
@@ -117,7 +123,8 @@ export function toBuddyRead(row: BuddyReadRow, urls: Urls): BuddyRead {
     id: c.id,
     position: c.position,
     kind: c.kind,
-    title: c.title,
+    // Null: the chapter is ahead of her marker and its title is a custom one (`buddy_read`); „“ says so, `chapterTitle` fills it.
+    title: c.title ?? '',
     pages: c.pages ? [c.pages.start, c.pages.end] : null,
     count: c.count,
     unread: c.unread,
@@ -194,8 +201,20 @@ export function createBuddyReads(client: SupabaseClient) {
       return loaded(typeof data === 'number' ? data : 0)
     },
 
+    /** The title of one chapter she opens anyway (`buddy_chapter_title`): what `get` leaves out while it is ahead of her marker. */
+    async chapterTitle(chapterId: string): Promise<Loaded<string | null>> {
+      const { data, error } = await client.rpc('buddy_chapter_title', { p_chapter: chapterId })
+      if (error) return failed(translateChatError(error.code === '22P02' ? 'buddy_chapter_unavailable' : error.message))
+      return loaded(typeof data === 'string' ? data : null)
+    },
+
     rename: (chapterId: string, title: string) => act('rename_buddy_chapter', { p_chapter: chapterId, p_title: title }),
-    addChapter: (id: string, title: string | null = null) => act('add_buddy_chapter', { p_buddy_read: id, p_title: title }),
+    /**
+     * „Kapitel hinzufügen“ (at the end, a title optional) and „Kapitel einfügen“ (D26): `before` is the chapter the new one goes in
+     * front of („Das ganze Buch“ is the end); its title is then required (the database says `buddy_chapters_invalid`).
+     */
+    addChapter: (id: string, title: string | null = null, before: string | null = null) =>
+      act('add_buddy_chapter', { p_buddy_read: id, p_title: title, p_before: before }),
     removeChapter: (chapterId: string) => act('remove_buddy_chapter', { p_chapter: chapterId }),
 
     /** „Bis Kapitel n gelesen“: her own marker, 0 (not started) … the last chapter. */

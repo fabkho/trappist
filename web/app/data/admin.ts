@@ -329,8 +329,12 @@ export type ReportedComment = {
   deleted: boolean
 }
 
-/** What `chapter_label` puts first in the excerpt of a chapter comment (no book title: the Orga reads no names). */
-const BUDDY_READ_EXCERPT = /^(Kapitel \d+|Das ganze Buch)(\n|$)/
+/**
+ * What `chapter_label` puts first in the excerpt of a chapter comment (its title; no book title: the Orga reads no names). The
+ * database says it by the message (`from_buddy_read`); this is only for a report whose message is gone and whose chapter is
+ * numbered, the one thing the words still tell: a custom title („Prolog“) is no different from a chat line then.
+ */
+const BUDDY_READ_EXCERPT = /^(Kapitel \d+(–\d+)?|Das ganze Buch)(\n|$)/
 
 /** The group message a report is about (D7): the words as they were when she reported it, never the group itself. */
 export type ReportedMessage = {
@@ -710,6 +714,8 @@ type ReportDetailRow = {
     created_at: string | null
     hidden: boolean
     deleted: boolean
+    /** A comment in a buddy read's chapter; null once the message is gone, absent from an older database. */
+    from_buddy_read?: boolean | null
   } | null
   comment?: {
     id: string | null
@@ -1165,7 +1171,7 @@ export function createAdmin(client: SupabaseClient) {
           ? {
               id: r.message.id,
               excerpt: r.message.excerpt,
-              fromBuddyRead: BUDDY_READ_EXCERPT.test(r.message.excerpt ?? ''),
+              fromBuddyRead: r.message.from_buddy_read ?? BUDDY_READ_EXCERPT.test(r.message.excerpt ?? ''),
               createdAt: r.message.created_at,
               hidden: r.message.hidden,
               deleted: r.message.deleted,

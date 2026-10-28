@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  chapterAt,
   DEFAULT_PAGES_PER_PART,
   groupingsFor,
+  insertBefore,
+  numberedTitle,
   planByCount,
   planByPages,
   planProblem,
@@ -109,5 +112,45 @@ describe('a chapter thread', () => {
     expect(threadKey('c1', null)).toBe('c1')
     expect(threadKey('c1', 'k1')).toBe('c1#k1')
     expect(threadKey('c1', 'k1')).not.toBe(threadKey('c1', 'k2'))
+  })
+})
+
+describe('custom chapters (D26): a position is no number, the title is the name', () => {
+  const list = [
+    { id: 'p', position: 1, kind: 'chapter' as const, title: 'Prolog' },
+    { id: 'k1', position: 2, kind: 'chapter' as const, title: 'Kapitel 1' },
+    { id: 'z', position: 3, kind: 'chapter' as const, title: 'Zwischenspiel' },
+    { id: 'k2', position: 4, kind: 'chapter' as const, title: 'Kapitel 2' },
+    { id: 'end', position: 5, kind: 'end' as const, title: 'Das ganze Buch' },
+  ]
+
+  it('knows the number a division wrote, and none in any other title', () => {
+    expect(numberedTitle('Kapitel 7')).toBe('7')
+    expect(numberedTitle('Kapitel 1–2')).toBe('1–2')
+    expect(numberedTitle('Prolog')).toBeNull()
+    expect(numberedTitle('Kapitel 7: Effis Tod')).toBeNull()
+    expect(numberedTitle('Kapitel')).toBeNull()
+    // No number to count on: five digits and more are a title like any other.
+    expect(numberedTitle('Kapitel 99999999999')).toBeNull()
+    expect(numberedTitle('Kapitel 9999')).toBe('9999')
+  })
+
+  it('finds the chapter a marker stands on by position, never „Das ganze Buch“', () => {
+    expect(chapterAt(list, 3)?.title).toBe('Zwischenspiel')
+    expect(chapterAt(list, 0)).toBeNull()
+    expect(chapterAt(list, 5)).toBeNull()
+  })
+
+  it('puts „davor“ in front of the chapter and „danach“ in front of the one that follows (the whole book for the last)', () => {
+    expect(insertBefore(list, list[1]!, 'before')).toBe('k1')
+    expect(insertBefore(list, list[1]!, 'after')).toBe('z')
+    expect(insertBefore(list, list[3]!, 'after')).toBe('end')
+    expect(insertBefore(list, list[4]!, 'after')).toBeNull()
+  })
+
+  it('keeps who is „here“ on the chapter she read through, whatever its position', () => {
+    // Berit's marker was Kapitel 1 (position 1); after a Prolog in front of it the database has moved it to 2.
+    expect(whoIsAt(list[1]!, [{ memberId: 'berit', readThrough: 2 }], 4)).toEqual(['berit'])
+    expect(whoIsAt(list[0]!, [{ memberId: 'berit', readThrough: 2 }], 4)).toEqual([])
   })
 })

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useBuddyRead, type BuddyRow } from '#layers/chat/app/composables/useBuddyRead'
-import type { ChapterPlan } from '#layers/chat/app/types/adapter'
+import type { BuddyChapter, ChapterPlan } from '#layers/chat/app/types/adapter'
+import { chapterAt, insertBefore } from '#layers/chat/app/utils/chapters'
 import { buddyRead as copy } from '~/copy/buddyRead'
 import { initialsAvatar } from '~/data/initialsAvatar'
 import { firstName } from '~/data/groups'
@@ -77,7 +78,8 @@ function confirmPeek() {
   peeking.value = null
   go(row)
 }
-const rowName = (row: BuddyRow) => (row.kind === 'end' ? copy.whole : copy.chapterNumber(row.position))
+// The title of the chapter her marker stands on („Bis Prolog gelesen“); a position is no number once a chapter can be inserted (D26).
+const markerTitle = computed(() => chapterAt(read.value?.chapters ?? [], view.marker.value)?.title ?? null)
 
 // ------------------------------------------------------------------ her marker
 
@@ -146,6 +148,33 @@ async function saveTitles(renames: { chapterId: string; title: string }[]) {
   })
 }
 
+// „Kapitel einfügen“ (D26): from a chapter of the edit sheet, „Davor“ / „Danach“, a title (quick picks „Prolog“, „Epilog“,
+// „Zwischenspiel“). The edit sheet makes way for it and comes back, so the admin goes on from the list with the new chapter in it.
+const insertOpen = ref(false)
+const insertBusy = ref(false)
+const insertError = ref<string | null>(null)
+const insertAnchor = ref<BuddyChapter | null>(null)
+function openInsert(chapter: BuddyChapter) {
+  editOpen.value = false
+  insertError.value = null
+  insertAnchor.value = chapter
+  insertOpen.value = true
+}
+watch(insertOpen, (isOpen) => {
+  // Cancel, Back or a done insert: the edit sheet is where she was.
+  if (!isOpen && insertAnchor.value) editOpen.value = true
+})
+async function insertChapter(entry: { title: string; placement: 'before' | 'after' }) {
+  const anchor = insertAnchor.value
+  if (!anchor || insertBusy.value || !read.value) return
+  const before = insertBefore(read.value.chapters, anchor, entry.placement)
+  if (!before) return
+  insertBusy.value = true
+  insertError.value = await store.addChapter(readId.value, entry.title, before)
+  insertBusy.value = false
+  if (!insertError.value) insertOpen.value = false
+}
+
 const divideOpen = ref(false)
 const divideBusy = ref(false)
 const divideError = ref<string | null>(null)
@@ -192,7 +221,7 @@ async function divide(plan: ChapterPlan | null) {
         <section v-if="hasChapters" class="px-inset" :aria-labelledby="`buddy-stand`">
           <h2 id="buddy-stand" class="eyebrow pb-xs">{{ copy.screen.standHeading }}</h2>
           <UiRowGroup>
-            <UiRow as="button" chevron :label="copy.screen.stand(view.marker.value)" data-testid="buddy.stand" @click="markerOpen = true" />
+            <UiRow as="button" chevron :label="copy.screen.stand(markerTitle)" data-testid="buddy.stand" @click="markerOpen = true" />
           </UiRowGroup>
         </section>
 
@@ -202,8 +231,8 @@ async function divide(plan: ChapterPlan | null) {
             <UiThreadRow
               v-for="row in view.rows.value"
               :key="row.id"
-              :number="row.kind === 'end' ? copy.row.end : row.position"
-              :label="row.kind === 'end' ? copy.row.end : copy.chapterNumber(row.position)"
+              :number="copy.rowNumber(row)"
+              :label="copy.rowLabel(row)"
               :title="row.title"
               :count="row.count"
               :unread="row.unread"
@@ -236,8 +265,8 @@ async function divide(plan: ChapterPlan | null) {
     <!-- Opening a veiled chapter anyway: Cancel says „Lieber nicht“ (the veil is a courtesy, keeping it is no cancellation). -->
     <UiConfirm
       v-model:open="peekOpen"
-      :title="peekingKept ? copy.peek.title(rowName(peekingKept)) : ''"
-      :text="copy.peek.text(view.marker.value)"
+      :title="peekingKept ? copy.peek.title(copy.veiledName(peekingKept)) : ''"
+      :text="copy.peek.text(markerTitle)"
       :action="copy.peek.confirm"
       :cancel-label="copy.peek.cancel"
       tone="primary"
@@ -276,8 +305,17 @@ async function divide(plan: ChapterPlan | null) {
         :error="editError"
         @save="saveTitles"
         @add="runEdit(() => store.addChapter(readId))"
+        @insert="openInsert"
         @remove="(chapter) => runEdit(() => store.removeChapter(readId, chapter.id))"
         @divide="openDivide"
+      />
+ <BuddyInsertSheet
+        v-model:open="insertOpen"
+        :anchor="insertAnchor"
+        :chapters="read.chapters"
+        :busy="insertBusy"
+        :error="insertError"
+        @submit="insertChapter"
       />
       <BuddyChaptersSheet v-model:open="divideOpen" mode="divide" :book-title="read.book.title" :busy="divideBusy" :error="divideError" @submit="divide" />
     </template>
