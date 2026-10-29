@@ -53,6 +53,11 @@ behavior explicit and its layers clean.
   a Workbox pattern for a cross-origin request must match the URL from its first character, and a plugin
   function is copied into the worker by its source (no TypeScript, nothing from outside itself).
 
+- **Sentry is off without a DSN** (`NUXT_PUBLIC_SENTRY_DSN`, README „Sentry“): `plugins/sentry.client.ts` imports the SDK lazily
+  (`utils/sentryInit.ts`, own chunk `sentry-<hash>.js`, kept out of the service worker's precache and the page's prefetch in
+  `nuxt.config.ts`). Everything that leaves the phone goes through `utils/sentryScrub.ts` (tests/sentry.test.ts); a new field
+  in an event, a new integration or a `dataCollection` switch needs a look at what it carries (no member data, no text she wrote).
+
 - **Edge Function calls are invocations on a Free quota** (500 k a month). The audit of 2026-10-14 counted ~14 k
   invocations a day, mostly one per cover or poster of a list; the batch calls (`{covers: [...]}`, `{posters: [...]}`
   in `books` and `screens`) take a list in one call, which the audit put at about −54 % (not yet measured on production).
