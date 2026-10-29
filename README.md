@@ -451,8 +451,11 @@ What it does: unhandled errors, unhandled promise rejections and Vue errors; tra
 (route changes and the requests to Supabase with status and duration, no headers); crash-free sessions per release
 (release = `version.txt`); environment `production` (the live address), `preview` (`*.pages.dev`) or `dev`.
 No session replay, no feedback widget, no user, no IP. `app/utils/sentryScrub.ts` strips e-mail addresses, member ids, query
-strings, headers, cookies, bodies, console output and click selectors from every event and transaction before it
-leaves the phone (`tests/sentry.test.ts`).
+strings, headers, cookies, bodies, console output and Sentry's click selectors from every event and transaction before it
+leaves the phone (`tests/sentry.test.ts`). What it adds back for finding a fault: the browser (name, major version), the
+system (name, version) and the device family (iPhone, iPad, Android, Mac, …; never a model), read from the User-Agent,
+which itself never goes out; and where a tap landed, as tag names and the app's test ids
+(`div[data-testid="member.sheet"] > button[data-testid="profile.photoButton"]`; no id, class, label or text).
 
 **„UI frozen“:** a timer (`app/utils/uiFrozen.ts`) asks for a tick every second; when the main thread was
 blocked for 5 s or more, the next tick reports one warning „UI frozen for N s“ with the duration and the route pattern

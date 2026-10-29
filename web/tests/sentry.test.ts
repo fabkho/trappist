@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sentryDsn, sentryEnvironment } from '~/utils/sentryConfig'
-import { scrubEvent, scrubString } from '~/utils/sentryScrub'
+import { clickPath, deviceContexts, scrubEvent, scrubString } from '~/utils/sentryScrub'
 import { FROZEN_MS, MAX_REPORTS, WATCH_TICK_MS, watchFrozen } from '~/utils/uiFrozen'
 
 /** Sentry (issue #278): what may leave the phone, when Sentry runs at all, and the „UI frozen“ watchdog. */
@@ -118,6 +118,67 @@ describe('scrubEvent', () => {
     const loop: Record<string, unknown> = {}
     Object.defineProperty(loop, 'boom', { enumerable: true, get() { throw new Error('x') } })
     expect(scrubEvent(loop)).toBeNull()
+  })
+})
+
+describe('what an event says about the device and the tap (for finding a fault, never who)', () => {
+  const IPHONE_SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1'
+  const IPHONE_HOME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148'
+  const IPAD_CHROME = 'Mozilla/5.0 (iPad; CPU OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/141.0.7390.96 Mobile/15E148 Safari/604.1'
+  const ANDROID_CHROME = 'Mozilla/5.0 (Linux; Android 15; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36'
+  const ANDROID_SAMSUNG = 'Mozilla/5.0 (Linux; Android 14; SM-A546B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36'
+  const MAC_FIREFOX = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:144.0) Gecko/20100101 Firefox/144.0'
+
+  it('names browser and major version, system and version, and the device family, never a model', () => {
+    expect(deviceContexts(IPHONE_SAFARI)).toEqual({ browser: { name: 'Safari', version: '18' }, os: { name: 'iOS', version: '18.6' }, device: { family: 'iPhone' } })
+    expect(deviceContexts(IPAD_CHROME)).toEqual({ browser: { name: 'Chrome', version: '141' }, os: { name: 'iOS', version: '17.4' }, device: { family: 'iPad' } })
+    expect(deviceContexts(ANDROID_CHROME)).toEqual({ browser: { name: 'Chrome', version: '141' }, os: { name: 'Android', version: '15' }, device: { family: 'Android' } })
+    expect(deviceContexts(ANDROID_SAMSUNG).browser).toEqual({ name: 'Samsung Internet', version: '28' })
+    expect(deviceContexts(MAC_FIREFOX)).toEqual({ browser: { name: 'Firefox', version: '144' }, os: { name: 'macOS' }, device: { family: 'Mac' } })
+    expect(JSON.stringify(deviceContexts(ANDROID_CHROME))).not.toMatch(/SM-S918B/)
+  })
+  it('says so when the app runs from the home screen (no browser in the User-Agent)', () => {
+    expect(deviceContexts(IPHONE_HOME).browser).toEqual({ name: 'Safari (Home-Bildschirm)', version: '26' })
+  })
+  it('adds nothing it cannot read', () => {
+    expect(deviceContexts('')).toEqual({})
+  })
+  it('scrubEvent puts them into the contexts, beside what is there', () => {
+    const out = scrubEvent({ contexts: { trace: { trace_id: 'a' } } }, deviceContexts(IPHONE_SAFARI)) as { contexts: Record<string, unknown> }
+    expect(out.contexts).toEqual({ trace: { trace_id: 'a' }, browser: { name: 'Safari', version: '18' }, os: { name: 'iOS', version: '18.6' }, device: { family: 'iPhone' } })
+  })
+
+  /** A stand-in element: tag, test id, parent. */
+  const el = (tagName: string, attrs: Record<string, string> = {}, parentElement: unknown = null) => ({ tagName, parentElement, getAttribute: (name: string) => attrs[name] ?? null })
+
+  it('a tap is named by tag names and test ids, never an id, a class, a label or text', () => {
+    const body = el('BODY')
+    const sheet = el('DIV', { 'data-testid': 'member.sheet', id: 'x', class: 'fixed', 'aria-label': 'Anna Becker' }, body)
+    const head = el('HEADER', {}, sheet)
+    const button = el('BUTTON', { 'data-testid': 'profile.photoButton', 'aria-label': 'Foto von Anna vergrößern' }, head)
+    const icon = el('svg', {}, button)
+    expect(clickPath(icon)).toBe('div[data-testid="member.sheet"] > header > button[data-testid="profile.photoButton"] > svg')
+    expect(clickPath(null)).toBeUndefined()
+    // At most five steps, from the tapped element up.
+    let deep: unknown = body
+    for (let i = 0; i < 8; i++) deep = el('DIV', {}, deep)
+    expect(clickPath(el('SPAN', {}, deep))).toBe('div > div > div > div > span')
+  })
+  it('scrubEvent keeps that path, with an id in a test id replaced, and drops any other selector', () => {
+    const out = scrubEvent({
+      breadcrumbs: [
+        { category: 'ui.click', message: 'div[data-testid="member.sheet"] > button[data-testid="profile.photoButton"]' },
+        { category: 'ui.click', message: `li[data-testid="feed.post.${ID}"]` },
+        { category: 'ui.click', message: 'body > div#__nuxt > button.inline-flex[aria-label="Ida Müller"]' },
+        { category: 'ui.click', message: 'button[data-testid="x"][aria-label="Ida"]' },
+      ],
+    }) as { breadcrumbs: { message?: string }[] }
+    expect(out.breadcrumbs.map((crumb) => crumb.message)).toEqual([
+      'div[data-testid="member.sheet"] > button[data-testid="profile.photoButton"]',
+      'li[data-testid="feed.post.:id"]',
+      undefined,
+      undefined,
+    ])
   })
 })
 
