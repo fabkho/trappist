@@ -1,0 +1,9 @@
+# Security pins for transitive packages no parent carries a fixed version of yet (Dependabot
+# triage, #341 follow-up). Here, not in package.json's "pnpm" field: pnpm 12 reads only this
+# file, and the tokens workflow's pnpm 10 reads the same one.
+overrides:
+  # url 0.11.4 (`qs: ^6.12.3`) through @bundled-es-modules/glob and style-dictionary.
+  qs: 6.16.1
+
+# Left alone on purpose: deepmerge 4.3.1 (alert #24) has no fixed release. It arrives through
+# @bundled-es-modules/deepmerge and style-dictionary, so it never reaches a rendered page or mail.
