@@ -9,8 +9,17 @@ allowBuilds:
   vue-demi: true
 
 # Security pins for transitive packages no parent carries a fixed version of yet (Dependabot
-# triage, #341). Here, not in package.json's "pnpm" field: pnpm 12 reads only this file.
+# triage, #341 and its follow-up). Here, not in package.json's "pnpm" field: pnpm 12 reads
+# only this file.
 overrides:
   source-map-js: 1.2.2
   node-forge: 1.4.2
   fast-uri: 3.1.9
+  # vite-node 6 asks for `vite: ^8.0.0`, and the lockfile kept a stale 8.3.1 next to the
+  # 8.3.5 the rest of the tree resolved. One copy, the patched one (advisory 8.3.0–8.3.2,
+  # first patched 8.3.3).
+  # Left alone on purpose: deepmerge 4.3.1 (alert #38) has no fixed release; it comes in
+  # through @rollup/plugin-node-resolve at build time only.
+  vite: 8.3.5
+  # @rollup/plugin-terser 1 (`^7.0.3`) through nitropack and workbox-build: build only.
+  serialize-javascript: 7.1.3
