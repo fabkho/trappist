@@ -7,7 +7,7 @@ import type { NuxtApp } from '#app'
 import type { Router } from 'vue-router'
 import { browserTracingIntegration, captureException, captureMessage, getClient, init, withScope } from '@sentry/nuxt'
 import { DENIED_URLS, IGNORED_ERRORS, TRACES_SAMPLE_RATE } from './sentryConfig'
-import { scrubEvent } from './sentryScrub'
+import { clickPath, deviceContexts, scrubEvent } from './sentryScrub'
 import { FROZEN_MS, watchFrozen } from './uiFrozen'
 
 export interface SentryStart {
@@ -18,6 +18,8 @@ export interface SentryStart {
 }
 
 export function startSentry(nuxtApp: NuxtApp, { dsn, environment, release }: SentryStart) {
+  // Browser and system by name and version, the kind of device: read once, the User-Agent itself never goes out.
+  const device = deviceContexts(navigator.userAgent)
   init({
     dsn,
     environment,
@@ -43,8 +45,14 @@ export function startSentry(nuxtApp: NuxtApp, { dsn, environment, release }: Sen
     tracePropagationTargets: [],
     ignoreErrors: IGNORED_ERRORS,
     denyUrls: DENIED_URLS,
-    beforeSend: (event) => scrubEvent(event),
-    beforeSendTransaction: (event) => scrubEvent(event),
+    beforeSend: (event) => scrubEvent(event, device),
+    beforeSendTransaction: (event) => scrubEvent(event, device),
+    // A tap's breadcrumb names where it landed by tag names and test ids only (`clickPath`); Sentry's own path
+    // (ids, classes, a label) never leaves, `scrubEvent` drops any other.
+    beforeBreadcrumb: (crumb, hint) => {
+      if (crumb.category === 'ui.click') crumb.message = clickPath((hint?.event as Event | undefined)?.target)
+      return crumb
+    },
   })
   const client = getClient()
   if (!client) return
