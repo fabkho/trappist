@@ -7,3 +7,10 @@
 allowBuilds:
   esbuild: true
   vue-demi: true
+
+# Security pins for transitive packages no parent carries a fixed version of yet (Dependabot
+# triage, #341). Here, not in package.json's "pnpm" field: pnpm 12 reads only this file.
+overrides:
+  source-map-js: 1.2.2
+  node-forge: 1.4.2
+  fast-uri: 3.1.9
