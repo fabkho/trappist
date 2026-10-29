@@ -428,6 +428,11 @@ export const useInboxStore = defineStore('inbox', () => {
       if (conversations.value.some((c) => c.conversationId === event.conversationId && c.kind === 'group')) void load()
       return
     }
+    if (event.type === 'group.invitation') {
+      // A call's group was opened for her (or the invitation lapsed): the rows beside the requests and the dot read again.
+      void load()
+      return
+    }
     if (event.type === 'group.changed') {
       // Members, name, picture or roles changed, or she was taken out: the list (and its order) is read again.
       void load()

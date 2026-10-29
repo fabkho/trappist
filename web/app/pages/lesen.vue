@@ -205,8 +205,8 @@ async function divide(plan: ChapterPlan | null) {
         <header class="flex items-start gap-md px-inset" data-testid="buddy.head">
           <UiCover size="md" :title="read.book.title" :authors="read.book.author ? [read.book.author] : []" :src="read.book.cover ?? undefined" decorative />
           <div class="flex min-w-0 flex-col gap-xs">
-            <h1 class="book-title text-large-title" data-testid="buddy.title">{{ read.book.title }}</h1>
-            <p v-if="read.book.author" class="text-subhead text-ink-muted" data-testid="buddy.author">{{ read.book.author }}</p>
+            <h1 class="book-title wrap-anywhere text-large-title" data-testid="buddy.title">{{ read.book.title }}</h1>
+            <p v-if="read.book.author" class="wrap-anywhere text-subhead text-ink-muted" data-testid="buddy.author">{{ read.book.author }}</p>
             <p class="figures text-meta text-ink-faint" data-testid="buddy.meta">{{ copy.screen.meta(regular.length, since) }}</p>
             <p v-if="read.status !== 'active'" class="figures text-meta text-ink-muted" data-testid="buddy.statusBadge">
               {{ read.status === 'finished' ? copy.screen.finishedBadge : copy.screen.archivedBadge }}
