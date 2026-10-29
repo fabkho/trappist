@@ -242,6 +242,32 @@ describe('the Feed\'s notifications', () => {
     })
   })
 
+  it('the Orga\'s birthdays: first names and the age, the Geburtstage, one tag', () => {
+    const d = { kind: 'birthday' as const, conversation_id: null, post_id: null, actor_first_name: null }
+    expect(buildPayload({ ...d, birthdays: [{ first_name: 'Mira', age: 34 }] })).toEqual({
+      kind: 'birthday',
+      title: 'Geburtstag heute',
+      body: 'Mira wird 34',
+      url: '/orga/geburtstage',
+      tag: 'birthday',
+    })
+    // The age only when the database gave it; a name it no longer has is „Ein Mitglied“.
+    expect(buildPayload({ ...d, birthdays: [{ first_name: 'Mira', age: null }] }).body).toBe('Mira hat heute Geburtstag')
+    expect(buildPayload({ ...d, birthdays: [{ first_name: null, age: 30 }] }).body).toBe('Ein Mitglied wird 30')
+    // Several: no ages, up to three names, then „n weitere“.
+    const two = buildPayload({ ...d, birthdays: [{ first_name: 'Mira', age: 34 }, { first_name: 'Jonas', age: 29 }] })
+    expect(two).toMatchObject({ title: 'Geburtstage heute', body: 'Mira und Jonas haben heute Geburtstag' })
+    const three = [{ first_name: 'Mira', age: 34 }, { first_name: 'Jonas', age: 29 }, { first_name: 'Lena', age: 41 }]
+    expect(buildPayload({ ...d, birthdays: three }).body).toBe('Mira, Jonas und Lena haben heute Geburtstag')
+    expect(buildPayload({ ...d, birthdays: [...three, { first_name: 'Kai', age: 20 }, { first_name: 'Ute', age: 22 }] }).body).toBe(
+      'Mira, Jonas, Lena und 2 weitere haben heute Geburtstag',
+    )
+    // An older database names nobody: still a push that opens the Geburtstage.
+    expect(buildPayload(d)).toMatchObject({ title: 'Geburtstag heute', body: 'Heute hat jemand Geburtstag.', url: '/orga/geburtstage' })
+    // Nothing of a birth date but the age: no year, no day in the payload.
+    expect(JSON.stringify(buildPayload({ ...d, birthdays: three }))).not.toMatch(/19\d\d|20\d\d/)
+  })
+
   it('an announcement and a friend\'s post: one tag each for the whole feed', () => {
     expect(buildPayload({ kind: 'feed_pinned', conversation_id: null, post_id: POST, actor_first_name: 'Nina' })).toEqual({
       kind: 'feed_pinned',

@@ -54,8 +54,10 @@ describe('the home line', () => {
 
 describe('the admins’ switch', () => {
   it('is one more notification kind with a label', () => {
-    expect(ORGA_NOTIFICATION_KINDS).toEqual(['orgaMail'])
+    expect(ORGA_NOTIFICATION_KINDS).toEqual(['orgaMail', 'birthdays'])
     expect(NOTIFICATION_KINDS).toContain('orgaMail')
     expect(NOTIFICATION_LABELS.orgaMail).toBe('Probleme mit der Anmelde-Mail')
+    expect(NOTIFICATION_KINDS).toContain('birthdays')
+    expect(NOTIFICATION_LABELS.birthdays).toBe('Geburtstage der Mitglieder')
   })
 })
