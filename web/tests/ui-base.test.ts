@@ -39,6 +39,14 @@ describe('the UI base', () => {
 
   // Nuxt gives the app's own files priority over the base's: `app/components/ui/Cover.vue` here would silently replace `UiCover`.
   // The names this app replaces on purpose are listed; any other override (a forgotten copy) fails. None today.
+  // `extends` must be a list: nuxt 4.6.3's dev server drops a scalar one, so the base never loads there, `#layers/ui`
+  // stops resolving and every page stays blank — in `nuxt dev` only, which is why `check` (unit, stack, `nuxt generate`)
+  // was green and the release's flows found it (1.30.0, run 40841424723; ui.config.ts carries the rest).
+  it('is asked for as a list, which the dev server keeps', async () => {
+    const { uiLayer } = await import('../ui.config')
+    expect(uiLayer()).toEqual([process.env.UI_LAYER || '@fabkho/ui'])
+  })
+
   it('overrides nothing of the base on purpose', () => {
     const overrides = layerOverrides({ app: fileURLToPath(new URL('../app', import.meta.url)), layer: process.env.UI_LAYER })
     expect(overrides.map((o) => `${o.name} (${o.outer})`)).toEqual([])
