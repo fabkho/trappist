@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.30.2](https://github.com/fabkho/trappist/compare/v1.30.1...v1.30.2) (2026-10-29)
+
+
+### Fixes
+
+* **member:** the photo viewer and the member sheet no longer bounce focus on the map ([#354](https://github.com/fabkho/trappist/issues/354)) ([349fecd](https://github.com/fabkho/trappist/commit/349fecd59973d78d37e6dd2302337dc5efeed740))
+
 ## [1.30.1](https://github.com/fabkho/trappist/compare/v1.30.0...v1.30.1) (2026-10-29)
 
 
