@@ -223,8 +223,15 @@ resize or scroll, a focus change, a layer on the keyboard closing, `pageshow` or
 keyboard down gets a scroll nudge first, and what stays is subtracted from the bottom of the floating chrome and the
 sheets (`--viewport-pan`, `float-bottom`, `screen-bottom`); a shrunk layout viewport in the installed app gets the display
 flip that makes WebKit measure it again. The decision is `strandedViewport` (utils/keyboard.ts), replayed in
-`web/tests/ui-keyboard.test.ts`; `web/e2e/palette.spec.ts` leaves a stand-in keyboard panned. Only a real iPhone
+the base's `tests/ui-keyboard.test.ts`; `web/e2e/palette.spec.ts` leaves a stand-in keyboard panned. Only a real iPhone
 can say whether the nudge alone lets go of the pan, and whether the flip brings a shrunk app back.
+Only after a keyboard (P0, 2026-10-28, @fabkho/ui v0.10.3): both faults are left behind by one, so the watcher acts only
+if a field had the focus (or a keyboard was seen) since the viewport last read clear. Before, a pan iOS reported while a
+member only scrolled a Feed post's comments moved the comment bar and every sheet under the screen (`--viewport-pan`):
+the „…“ sheet rose out of sight and, as a modal layer, left the app inert — no tap, no Back, until she closed the app —
+and the flip put the comments back to their top. The pin of a screen that stands on the keyboard (a Feed post, the chat)
+holds the window only while a field has the focus or the keyboard is up; a post opened from far down the Feed no longer
+scrolls the window back to the Feed's place on every scroll. Guarded in `web/tests/components/post-viewport.test.ts`.
 Native note: the tab bar is the platform's (`TabView`, Liquid Glass on iOS 26+); the gate is the root view's
 choice between the wizard and the tabs.
 Flow: `web/e2e/shell.spec.ts` (finished: Karte, open tabs, the legal pages offline, sign-out), `web/e2e/wizard.spec.ts` (the gate opens when the profile completes); an unfinished profile (wizard, locked tabs) and where each address leads, an admin without a profile included: `web/tests/route-guard.test.ts`
