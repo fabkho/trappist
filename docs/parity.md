@@ -430,6 +430,10 @@ Actions → result:
   scroll that was still going)
 - her own id in the query → redirected to `/profil` (no sheet); another member while one is open → the sheet shows
   the new one, at `medium`
+- a tap on her photo in the head shows it large over the sheet (`UiMediaViewer`): focus goes to its close button and
+  stays there without the sheet's own focus trap pulling it back (1.30.1 crashed WebKit here, „Maximum call stack size
+  exceeded“: the two bounced focus between them; fixed in the base, `utils/layerFocus.ts`); closing it gives focus back
+  to the sheet
 Edge cases: unknown, unfinished, malformed id, blocked, an admin who hid her profile (also from a chat with her) →
 "Dieses Profil ist gerade nicht zu sehen." with
 "Vielleicht ist es noch nicht fertig. Du findest die anderen Mitglieder weiter auf der Karte." and "Schließen"; no
@@ -440,11 +444,11 @@ connection could not be read → the action area stays a quiet placeholder and t
   picked before are not shown); no „Was euch verbindet“
 IDs: `member.sheet` (`data-detent` = `medium` | `large`), `member.grabber`, `member.scroll`, `member.content`, `member.head`, `member.name`,
 `member.meta`, `member.job`, `member.birthday`, `member.body`, `member.skeleton`, `member.unavailable`, `member.close`, `member.loadError`,
-`member.retry`; the head's `profile.initials` / `profile.photo`, `profile.emojis`, `profile.emoji`, `profile.about`; the
+`member.retry`; the head's `profile.initials` / `profile.photo` (`profile.photoButton`, `profile.viewer`, `profile.viewerClose`), `profile.emojis`, `profile.emoji`, `profile.about`; the
 body's own (see Mein Profil) and `profile.shared` (the card), `profile.sharedReason` (each sentence),
 `profile.sharedSpark`, `profile.sharedNothing`
 Flow: `web/e2e/map.spec.ts` (the sheet from `?mitglied=`: her tiles, never a phone number), `web/e2e/inbox.spec.ts` (after "Annehmen" a connected member
-sees the Online rows, each a link out); a connected member sees the links, one who is not does not: `web/tests/members.test.ts` and pgTAP; what two members share:
+sees the Online rows, each a link out); the photo viewer over the sheet's focus trap: `web/tests/components/member-photo-viewer.test.ts`; a connected member sees the links, one who is not does not: `web/tests/members.test.ts` and pgTAP; what two members share:
 `web/tests/matching.test.ts`, `web/tests/matching-copy.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
