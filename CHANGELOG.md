@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.30.1](https://github.com/fabkho/trappist/compare/v1.30.0...v1.30.1) (2026-10-29)
+
+
+### Fixes
+
+* **web:** ask for the base layer as a list, which nuxt 4.6's dev server keeps ([#350](https://github.com/fabkho/trappist/issues/350)) ([3e00e21](https://github.com/fabkho/trappist/commit/3e00e21fa25309f6de1468b3d2b6a222939275fd))
+
 ## [1.30.0](https://github.com/fabkho/trappist/compare/v1.29.0...v1.30.0) (2026-10-29)
 
 
