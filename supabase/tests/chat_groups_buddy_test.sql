@@ -13,7 +13,7 @@
 -- leaves: a stand-in admin and she may come back. history all. feed_book_joiners tells the author who is in the chat.
 
 begin;
-select plan(124);
+select plan(135);
 
 create schema if not exists tests;
 
@@ -75,6 +75,14 @@ begin
     values (p_conv, v_id, 'member', clock_timestamp());
   end loop;
 end;
+$$;
+
+-- group.invitation events a member's own topic got for a call's group (follow-up: the invitation is live).
+create or replace function tests.nudges(p_member uuid, p_conv uuid)
+returns integer language sql security definer as $$
+  select count(*)::int from realtime.messages
+   where topic = 'member:' || p_member::text and event = 'group.invitation' and private
+     and payload ->> 'conversation_id' = p_conv::text;
 $$;
 
 grant usage on schema tests to authenticated;
@@ -150,6 +158,11 @@ select is(tests.events(:'lena', 'group_invite', :'g'), 1, 'Lena gets one group_i
 select is(tests.events(:'greta', 'group_invite', :'g'), 1, 'Greta too');
 select is(tests.events(:'sofia', 'group_invite', :'g'), 0, 'Sofia switched „Nachrichten in Gruppen“ off: no push');
 select is(tests.events(:'nora', 'group_invite', :'g') + tests.events(:'hanna', 'group_invite', :'g'), 0, 'no push to the blocked or the banned');
+select is(tests.nudges(:'lena', :'g'), 1, 'Lena''s open app hears group.invitation (live, no read needed)');
+select is(tests.nudges(:'greta', :'g'), 1, 'Greta''s too');
+select is(tests.nudges(:'sofia', :'g'), 1, 'also a joiner who switched push off: the nudge is no push');
+select is(tests.nudges(:'mira', :'g') + tests.nudges(:'nora', :'g') + tests.nudges(:'hanna', :'g'), 0,
+  'the author, and a blocked or banned joiner, hear nothing');
 select is(tests.events(:'mira', 'group_invite', :'g') + tests.events(:'dora', 'group_invite', :'g'), 0, 'none to the author or to somebody who is not dabei');
 
 -- the first buddy read (G11): exactly one, with the call's book and no chapters yet, made with the group
@@ -291,6 +304,14 @@ select public.unblock_member(:'mira');
 select is(public.feed_book(:'post') ->> 'invited', 'true', 'the block lifted: invited again');
 reset role;
 
+-- A joiner after the group exists is invited at once and hears it on her other devices.
+select tests.act_as(:'clara');
+select public.join_book_read(:'post');
+reset role;
+select is(tests.nudges(:'clara', :'g'), 1, 'Clara says „Ich bin dabei“ to a call that has a group: she is invited, her devices hear it');
+select is(tests.nudges(:'lena', :'g'), 2, 'Lena''s own join of the read did the same (creation + this)');
+select is(tests.nudges(:'dora', :'g'), 0, 'somebody who is not dabei hears nothing');
+
 -- ------------------------------------------------------------------ closing the door (D17)
 
 select tests.act_as(:'sofia');
@@ -302,6 +323,9 @@ select is(public.set_book_chat(:'post', false), false, 'twice is the same');
 select is(public.feed_book(:'post') ->> 'group_open', 'false', 'the call says so');
 reset role;
 select is(tests.lines(:'g', 'call_chat_closed'), 1, 'one line tells the members (once)');
+select is(tests.nudges(:'clara', :'g'), 2, 'closing tells the invited that the invitation lapsed');
+select is(tests.nudges(:'greta', :'g'), 1, 'a member who is in has no invitation: no second nudge');
+
 select tests.act_as(:'sofia');
 select is(public.feed_book(:'post') ->> 'invited', 'false', 'the invitation lapses');
 select is((select open_invitations from public.inbox_summary()), 0, 'and the dot');
@@ -314,6 +338,9 @@ select tests.act_as(:'mira');
 select is(public.set_book_chat(:'post', true), true, 'she opens it again');
 reset role;
 select is(tests.lines(:'g', 'call_chat_opened'), 1, 'with its line');
+select is(tests.nudges(:'clara', :'g'), 3, 'opening brings her invitation back: she hears it');
+select is(tests.nudges(:'greta', :'g'), 1, 'Greta is in, so nothing');
+
 select tests.act_as(:'sofia');
 select is(public.feed_book(:'post') ->> 'invited', 'true', 'the invitations are back');
 reset role;

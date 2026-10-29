@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createAdmin } from '@/data/admin'
 import { createChat, newClientId } from '@/data/chat'
+import { createFeed, newBookDraft, newPostId } from '@/data/feed'
 import { groupPreview, HIDDEN_BY_ORGA } from '@/data/inbox'
 import { safety } from '@/copy/safety'
 import { GROUP_UNREAD_CAP } from '@/data/groups'
@@ -231,3 +232,35 @@ describe('the list with a group', () => {
     expect(inbox.conversations.some((c) => c.conversationId === group)).toBe(false)
   })
 })
+
+describe('a call\'s group opened while she is in Friends', () => {
+  afterEach(closeApp)
+
+  it('shows the invitation on group.invitation, without a resync, and drops it when the author closes the group', async () => {
+    const ida = await member('Ida Ruf')
+    const berit = await member('Berit Ruf')
+    const feed = createFeed(ida.client)
+    const post = (await feed.createBook(newPostId(), 'all', '', {
+      ...newBookDraft(),
+      status: 'buddy',
+      book: { title: 'Homo faber', author: 'Max Frisch', source: null, isbn: null, blurb: null },
+    })).data!
+    await createFeed(berit.client).joinBook(post.id)
+
+    launchApp(newDevice(), { backend: berit.client })
+    const inbox = useInboxStore()
+    await inbox.open(berit.id)
+    expect(inbox.invitations.filter((i) => i.postId === post.id)).toHaveLength(0)
+
+    const group = (await feed.createBuddyGroup(post.id)).data!
+    inbox.applyEvent({ type: 'group.invitation', postId: post.id, conversationId: group })
+    await sleep(600)
+    expect(inbox.invitations.filter((i) => i.postId === post.id)).toHaveLength(1)
+
+    await feed.setBookChat(post.id, false)
+    inbox.applyEvent({ type: 'group.invitation', postId: post.id, conversationId: group })
+    await sleep(600)
+    expect(inbox.invitations.filter((i) => i.postId === post.id)).toHaveLength(0)
+  })
+})
+

@@ -236,6 +236,15 @@ describe('what comes in live and what refuses', () => {
     expect(toRealtimeEvent('group.changed', {})).toBeNull()
   })
 
+  it('knows group.invitation', () => {
+    expect(toRealtimeEvent('group.invitation', { post_id: 'p1', conversation_id: 'g1' })).toEqual({
+      type: 'group.invitation',
+      postId: 'p1',
+      conversationId: 'g1',
+    })
+    expect(toRealtimeEvent('group.invitation', { conversation_id: 'g1' })).toBeNull()
+  })
+
   it('carries a system line\'s people in message.new', () => {
     const event = toRealtimeEvent('message.new', {
       id: 'm1', conversation_id: 'g1', sender_id: null, kind: 'system', body: 'group_added', client_id: null,

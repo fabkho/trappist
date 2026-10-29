@@ -25,6 +25,8 @@ import { isReaction, toMessage, type Message, type MessageRow, type ReactionEmoj
  *   reads its comments again.
  * - `group.changed`: a group she is in (or was just taken out of) changed: its members, name, picture, roles. Read
  *   `group_info` again; for a group she is no longer in, her list drops the row (read the inbox again).
+ * - `group.invitation`: her invitation to a call's group appeared or lapsed (the author made the group, opened or closed it, or she
+ *   said „Ich bin dabei“ on another device): Friends reads the inbox again, the tab's dot the summary. No words in it.
  * - `message.hidden`: the Orga hid (`hidden: true`) or showed again one message of a group she may read (D7). It carries no
  *   words: a hide is blanked where the message is loaded (not her own), a show reads that one message again.
  * - `chapter.message.new` / `chapter.message.reaction` / `chapter.message.read` (G11): a comment in a buddy read's chapter, its
@@ -42,6 +44,7 @@ export type RealtimeEvent =
   | { type: 'message.reaction'; conversationId: string; messageId: string; accountId: string; emoji: ReactionEmoji | null }
   | { type: 'inbox.changed'; memberId: string; state: ConnectionState }
   | { type: 'group.changed'; conversationId: string }
+  | { type: 'group.invitation'; postId: string; conversationId: string }
   | { type: 'chapter.message.new'; message: Message }
   | { type: 'chapter.message.read'; conversationId: string; chapterId: string; readerId: string; upTo: string; readAt: string }
   | { type: 'chapter.message.reaction'; conversationId: string; chapterId: string; messageId: string; accountId: string; emoji: ReactionEmoji | null }
@@ -151,6 +154,11 @@ export function toRealtimeEvent(event: string, payload: unknown): RealtimeEvent 
       const p = payload as { conversation_id?: unknown }
       if (typeof p.conversation_id !== 'string') return null
       return { type: 'group.changed', conversationId: p.conversation_id }
+    }
+    case 'group.invitation': {
+      const p = payload as { post_id?: unknown; conversation_id?: unknown }
+      if (typeof p.post_id !== 'string' || typeof p.conversation_id !== 'string') return null
+      return { type: 'group.invitation', postId: p.post_id, conversationId: p.conversation_id }
     }
     case 'message.hidden': {
       const p = payload as { conversation_id?: unknown; message_id?: unknown; sender_id?: unknown; hidden?: unknown }

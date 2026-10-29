@@ -28,6 +28,8 @@ export type PushKind =
   | 'group_invite'
   // Buddy reads (G11, D22): somebody answered her comment in a chapter's thread. The only push a chapter gets.
   | 'chapter_reply'
+  // The Orga's morning push about today's birthdays (admins only; no actor, no post): who it names comes with the delivery.
+  | 'birthday'
 
 /**
  * A message with a picture, a recording or a book card: the push names it instead of "hat dir geschrieben"
@@ -47,6 +49,9 @@ export type PushChapter = {
   book_title: string | null
 }
 
+/** A member's birthday for the Orga's morning push: her first name and the age she turns (the Orga may see the year). */
+export type PushBirthday = { first_name: string | null; age: number | null }
+
 /** One event as `push_delivery()` hands it to the function. */
 export type Delivery = {
   id: string
@@ -62,6 +67,8 @@ export type Delivery = {
   group_title?: string | null
   /** The chapter a chapter_reply was written in (its position, the book); null (or absent from an older database) otherwise. */
   chapter?: PushChapter | null
+  /** The members whose birthday it is (a `birthday` event): first name and the age she turns, as they are when it is sent. */
+  birthdays?: PushBirthday[] | null
   wanted: boolean
   actor_first_name: string | null
   subscriptions: { id: string; endpoint: string; p256dh: string; auth: string }[]
@@ -104,6 +111,29 @@ export const PUSH_COPY: Record<PushKind, { title: string; body: (name: string) =
   group_invite: { title: 'Gruppenchat', body: (name) => `${name} hat einen Gruppenchat für euer nächstes Buch eröffnet. Magst du beitreten?` },
   // „Effi Briest · Kapitel 7“ (or „· Prolog“) is the title (buildPayload); this is the fallback for a read the database no longer names.
   chapter_reply: { title: 'Buddy-Read', body: (name) => `${name} hat dir geantwortet.` },
+  // For the admins; the words depend on how many (birthdayCopy), this is the fallback for a database that names nobody.
+  birthday: { title: 'Geburtstag heute', body: () => 'Heute hat jemand Geburtstag.' },
+}
+
+/** How many names the Orga's birthday push says before „und n weitere“. */
+const BIRTHDAY_NAMES = 3
+
+/**
+ * The Orga's morning push: „Mira wird 34“ for one (the age only when the database gave it), „Mira und Jonas haben heute
+ * Geburtstag“ for two, „Mira, Jonas und Lena …“ for three, then „Mira, Jonas, Lena und 2 weitere …“. First names and an age,
+ * nothing else (docs/parity.md, „Push-Benachrichtigungen“).
+ */
+export function birthdayCopy(birthdays: PushBirthday[] | null | undefined): { title: string; body: string } {
+  const list = (birthdays ?? []).map((b) => ({ name: b.first_name?.trim() || SOMEBODY, age: typeof b.age === 'number' ? b.age : null }))
+  if (list.length === 0) return { title: PUSH_COPY.birthday.title, body: PUSH_COPY.birthday.body(SOMEBODY) }
+  if (list.length === 1) {
+    const only = list[0]!
+    return { title: 'Geburtstag heute', body: only.age === null ? `${only.name} hat heute Geburtstag` : `${only.name} wird ${only.age}` }
+  }
+  const names = list.slice(0, BIRTHDAY_NAMES).map((b) => b.name)
+  const more = list.length - names.length
+  const last = more > 0 ? `${more} weitere` : names.pop()!
+  return { title: 'Geburtstage heute', body: `${names.join(', ')} und ${last} haben heute Geburtstag` }
 }
 
 /** A message that is a picture: what it was, never the picture. */
@@ -145,11 +175,16 @@ export function buildPayload(
     own?: boolean | null
     group_title?: string | null
     chapter?: PushChapter | null
+    birthdays?: PushBirthday[] | null
   },
 ): PushPayload {
   const name = d.actor_first_name?.trim() || SOMEBODY
   const copy = PUSH_COPY[d.kind]
   // The Orga's mail news opens the Protokoll, where the line is; one tag per sort, so a newer one replaces an older.
+  // The Orga's birthdays open the Geburtstage; one tag, so today's replaces yesterday's if it is still on the lock screen.
+  if (d.kind === 'birthday') {
+    return { kind: d.kind, ...birthdayCopy(d.birthdays), url: '/orga/geburtstage', tag: 'birthday' }
+  }
   if (d.kind.startsWith('orga_mail_')) {
     return { kind: d.kind, title: copy.title, body: copy.body(name), url: '/orga/protokoll', tag: d.kind }
   }
