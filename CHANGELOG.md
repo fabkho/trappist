@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.30.0](https://github.com/fabkho/trappist/compare/v1.29.0...v1.30.0) (2026-10-29)
+
+
+### Features
+
+* **orga:** a morning push about today's birthdays for the Orga ([#343](https://github.com/fabkho/trappist/issues/343)) ([206332a](https://github.com/fabkho/trappist/commit/206332ab9b90c3cd70bccb465ec4f1dbb12df18b))
+* **web:** Sentry for errors and performance, off without a DSN ([#345](https://github.com/fabkho/trappist/issues/345)) ([fb3b7ae](https://github.com/fabkho/trappist/commit/fb3b7ae74fdcf86e3fc5745bce9823a41307df6a))
+
+
+### Fixes
+
+* **chat:** live invitations, hidden previews, rows at large text ([#344](https://github.com/fabkho/trappist/issues/344)) ([c2805bf](https://github.com/fabkho/trappist/commit/c2805bff62e5f045016d62a2d0deec557a3a5026))
+* **feed:** scrolling a post's comments no longer freezes the app (@fabkho/ui v0.10.3) ([#346](https://github.com/fabkho/trappist/issues/346)) ([2cac55f](https://github.com/fabkho/trappist/commit/2cac55f36ab8f37e8da8aef1109b44f298bede07))
+
 ## [1.29.0](https://github.com/fabkho/trappist/compare/v1.28.1...v1.29.0) (2026-10-28)
 
 
