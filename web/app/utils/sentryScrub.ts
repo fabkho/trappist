@@ -162,7 +162,7 @@ function scrubBreadcrumbs(crumbs: unknown): unknown {
 
 /**
  * `beforeSend` / `beforeSendTransaction`. Typed loosely on purpose: the SDK's event types stay out of this file.
- * Returns `null` (drop) when the event cannot be cleaned.
+ * A scrubber failure never drops the event silently (that would swallow errors): `minimalEvent` goes out instead.
  */
 export function scrubEvent<T extends object>(event: T, device?: DeviceContexts): T | null {
   try {
@@ -180,6 +180,43 @@ export function scrubEvent<T extends object>(event: T, device?: DeviceContexts):
     }
     return cleaned as T
   } catch {
-    return null
+    return minimalEvent(event)
+  }
+}
+
+/**
+ * What goes out when the scrubber itself throws: type, message (scrubbed, cut), level, release, environment, route
+ * and the tag `scrub.failed`. No stack, breadcrumbs, contexts, extras or request: nothing that was not cleaned.
+ * Written to never throw; the last resort is an event with the tag alone.
+ */
+function minimalEvent<T extends object>(event: T): T {
+  const safe = (v: unknown) => {
+    try {
+      return typeof v === 'string' ? scrubString(v).slice(0, 500) : undefined
+    } catch {
+      return undefined
+    }
+  }
+  const plain = (v: unknown) => (typeof v === 'string' ? v.slice(0, 200) : undefined)
+  try {
+    const source = event as Record<string, any>
+    const exception = source.exception?.values?.[0]
+    const route = source.tags?.route
+    const out: Record<string, unknown> = {
+      event_id: plain(source.event_id),
+      timestamp: typeof source.timestamp === 'number' ? source.timestamp : undefined,
+      platform: 'javascript',
+      level: plain(source.level),
+      release: plain(source.release),
+      environment: plain(source.environment),
+      fingerprint: Array.isArray(source.fingerprint) ? source.fingerprint.filter((f: unknown) => typeof f === 'string') : undefined,
+      tags: { 'scrub.failed': 'true', ...(typeof route === 'string' ? { route: route.slice(0, 200) } : {}) },
+    }
+    if (source.type === 'transaction') out.type = 'transaction'
+    if (exception) out.exception = { values: [{ type: plain(exception.type), value: safe(exception.value) }] }
+    else if (typeof source.message === 'string') out.message = safe(source.message)
+    return out as T
+  } catch {
+    return { tags: { 'scrub.failed': 'true' } } as unknown as T
   }
 }

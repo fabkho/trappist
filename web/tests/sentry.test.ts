@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sentryDsn, sentryEnvironment } from '~/utils/sentryConfig'
 import { clickPath, deviceContexts, scrubEvent, scrubString } from '~/utils/sentryScrub'
-import { FROZEN_MS, MAX_REPORTS, WATCH_TICK_MS, watchFrozen } from '~/utils/uiFrozen'
+import { FROZEN_MS, MAX_PLAUSIBLE_MS, MAX_REPORTS, WATCH_TICK_MS, watchFrozen } from '~/utils/uiFrozen'
 
 /** Sentry (issue #278): what may leave the phone, when Sentry runs at all, and the „UI frozen“ watchdog. */
 
@@ -46,6 +46,28 @@ describe('scrubString', () => {
   })
   it('leaves an ordinary message alone', () => {
     expect(scrubString("Cannot read properties of undefined (reading 'name')")).toBe("Cannot read properties of undefined (reading 'name')")
+  })
+})
+
+describe('scrubEvent failure', () => {
+  it('sends a minimal safe event instead of dropping when the scrubber throws', () => {
+    const event = {
+      event_id: 'e1', release: '1.30.2', environment: 'production', level: 'error',
+      tags: { route: '/members/:id', other: 'x' },
+      exception: { values: [{ type: 'TypeError', value: 'bad for ida@example.com', stacktrace: { frames: [{ vars: { secret: 1 } }] } }] },
+      breadcrumbs: [{ message: 'tap' }], extra: { a: 1 },
+      get contexts(): unknown { throw new Error('boom') },
+    }
+    const out = scrubEvent(event) as Record<string, any>
+    expect(out).not.toBeNull()
+    expect(out.tags).toEqual({ 'scrub.failed': 'true', route: '/members/:id' })
+    expect(out.release).toBe('1.30.2')
+    expect(out.exception.values[0]).toEqual({ type: 'TypeError', value: 'bad for [email]' })
+    for (const key of ['breadcrumbs', 'extra', 'contexts', 'request', 'user']) expect(out[key]).toBeUndefined()
+  })
+  it('still returns an event when even the minimal path hits a hostile object', () => {
+    const hostile = new Proxy({}, { get() { throw new Error('boom') }, ownKeys() { throw new Error('boom') } })
+    expect(scrubEvent(hostile)).toEqual({ tags: { 'scrub.failed': 'true' } })
   })
 })
 
@@ -114,10 +136,10 @@ describe('scrubEvent', () => {
     expect(input).toEqual(copy)
     expect(scrubEvent({ message: 'hello' })).toEqual({ message: 'hello' })
   })
-  it('drops an event it cannot read instead of sending it raw', () => {
+  it('sends only a minimal event when it cannot read the original', () => {
     const loop: Record<string, unknown> = {}
     Object.defineProperty(loop, 'boom', { enumerable: true, get() { throw new Error('x') } })
-    expect(scrubEvent(loop)).toBeNull()
+    expect((scrubEvent(loop) as { tags: unknown }).tags).toEqual({ 'scrub.failed': 'true' })
   })
 })
 
@@ -183,7 +205,7 @@ describe('what an event says about the device and the tap (for finding a fault, 
 })
 
 describe('watchFrozen', () => {
-  function rig() {
+  function rig(longWork?: (from: number, to: number) => number | undefined) {
     let t = 0
     let tick = () => {}
     let visibility = () => {}
@@ -195,10 +217,13 @@ describe('watchFrozen', () => {
       every: (fn) => { tick = fn; return () => { stops.timer += 1 } },
       onVisibility: (fn) => { visibility = fn; return () => { stops.visibility += 1 } },
       isVisible: () => visible,
+      longWork: longWork && ((a, b) => longWork(a, b)),
     })
     return {
       reports, stop, stops,
       advance(ms: number) { t += ms; tick() },
+      pass(ms: number) { t += ms },
+      sleepSignal() { visibility() },
       hide() { visible = false; visibility() },
       show() { visible = true; visibility() },
     }
@@ -223,6 +248,37 @@ describe('watchFrozen', () => {
     w.show()
     w.advance(WATCH_TICK_MS)
     expect(w.reports).toEqual([])
+  })
+  it('treats a sleep signal (freeze/pagehide/blur) since the last tick as sleep', () => {
+    const w = rig()
+    w.advance(WATCH_TICK_MS)
+    w.pass(20_000) // timers frozen, clock runs
+    w.sleepSignal() // resume/pageshow fires
+    w.advance(WATCH_TICK_MS)
+    expect(w.reports).toEqual([])
+  })
+  it('without a long-task API (iOS) reports up to 60 s and calls longer gaps sleep', () => {
+    const w = rig(() => undefined)
+    w.advance(WATCH_TICK_MS + MAX_PLAUSIBLE_MS)
+    w.advance(WATCH_TICK_MS + MAX_PLAUSIBLE_MS + 1)
+    expect(w.reports).toEqual([MAX_PLAUSIBLE_MS])
+  })
+  it('with a long-task API reports only when long work covered the gap', () => {
+    let covered = 0
+    const w = rig(() => covered)
+    w.advance(WATCH_TICK_MS + 227_000) // phone asleep: no long task
+    expect(w.reports).toEqual([])
+    covered = 20_000
+    w.advance(WATCH_TICK_MS + 25_000) // 20 s of 25 s busy
+    expect(w.reports).toEqual([25_000])
+    covered = 1_000
+    w.advance(WATCH_TICK_MS + 8_000) // one short task only
+    expect(w.reports).toEqual([25_000])
+  })
+  it('reports a long real block above 60 s when long work proves it', () => {
+    const w = rig((from, to) => to - from)
+    w.advance(WATCH_TICK_MS + 90_000)
+    expect(w.reports).toEqual([90_000])
   })
   it('reports at most MAX_REPORTS a page load and stops cleanly', () => {
     const w = rig()
