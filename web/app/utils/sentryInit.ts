@@ -5,7 +5,7 @@
  */
 import type { NuxtApp } from '#app'
 import type { Router } from 'vue-router'
-import { browserTracingIntegration, captureException, captureMessage, getClient, init, withScope } from '@sentry/nuxt'
+import { browserTracingIntegration, captureException, getClient, init, withScope } from '@sentry/nuxt'
 import { DENIED_URLS, IGNORED_ERRORS, TRACES_SAMPLE_RATE } from './sentryConfig'
 import { clickPath, deviceContexts, scrubEvent } from './sentryScrub'
 import { FROZEN_MS, watchFrozen } from './uiFrozen'
@@ -74,6 +74,9 @@ export function startSentry(nuxtApp: NuxtApp, { dsn, environment, release }: Sen
   // Unhandled promise rejections and `window.onerror` are the SDK's default integrations (GlobalHandlers).
 
   // „UI frozen“: README „Sentry“.
+  // Long tasks / long animation frames prove a real block (uiFrozen.ts); without the API (iOS Safari) the
+  // watchdog falls back to its time-only rule.
+  const longWork = observeLongWork()
   watchFrozen(
     (blockedMs) => {
       withScope((scope) => {
@@ -82,7 +85,12 @@ export function startSentry(nuxtApp: NuxtApp, { dsn, environment, release }: Sen
         scope.setTag('ui.frozen', 'true')
         scope.setTag('route', router?.currentRoute.value.matched.at(-1)?.path ?? 'unknown')
         scope.setExtra('blockedMs', blockedMs)
-        captureMessage(`UI frozen for ${Math.round(blockedMs / 1000)} s (more than ${FROZEN_MS / 1000} s)`)
+        // An exception with its own type and value: a message with a synthetic stack was titled by a minified
+        // function name („Os“). The stack points at this reporter, not at the block, so it goes.
+        const error = new Error(`UI frozen for ${Math.round(blockedMs / 1000)} s (more than ${FROZEN_MS / 1000} s)`)
+        error.name = 'UIFrozen'
+        error.stack = undefined
+        captureException(error, { mechanism: { type: 'ui-frozen', handled: true } })
       })
     },
     {
@@ -92,10 +100,36 @@ export function startSentry(nuxtApp: NuxtApp, { dsn, environment, release }: Sen
         return () => clearInterval(id)
       },
       onVisibility: (fn) => {
-        document.addEventListener('visibilitychange', fn)
-        return () => document.removeEventListener('visibilitychange', fn)
+        const targets: [EventTarget, string][] = [
+          [document, 'visibilitychange'], [document, 'freeze'], [document, 'resume'],
+          [window, 'pagehide'], [window, 'pageshow'], [window, 'blur'], [window, 'focus'],
+        ]
+        for (const [target, name] of targets) target.addEventListener(name, fn)
+        return () => { for (const [target, name] of targets) target.removeEventListener(name, fn) }
       },
       isVisible: () => document.visibilityState === 'visible',
+      longWork,
     },
   )
+}
+
+/** Collects long tasks and long animation frames; returns how much of a window they cover, or undefined if unsupported. */
+function observeLongWork(): ((from: number, to: number) => number | undefined) | undefined {
+  if (typeof PerformanceObserver === 'undefined') return undefined
+  const types = (PerformanceObserver.supportedEntryTypes ?? []).filter((t) => t === 'long-animation-frame' || t === 'longtask')
+  if (!types.length) return undefined
+  let entries: { start: number; end: number }[] = []
+  const keep = (list: PerformanceEntryList) => {
+    for (const e of list) entries.push({ start: e.startTime, end: e.startTime + e.duration })
+    if (entries.length > 200) entries = entries.slice(-100)
+  }
+  const observer = new PerformanceObserver((list) => keep(list.getEntries()))
+  // Prefer frames (long-animation-frame) and fall back to long tasks: both would double count.
+  observer.observe({ type: types.includes('long-animation-frame') ? 'long-animation-frame' : 'longtask' })
+  return (from, to) => {
+    keep(observer.takeRecords())
+    let covered = 0
+    for (const e of entries) covered += Math.max(0, Math.min(e.end, to) - Math.max(e.start, from))
+    return covered
+  }
 }

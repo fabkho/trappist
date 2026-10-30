@@ -459,7 +459,12 @@ which itself never goes out; and where a tap landed, as tag names and the app's 
 
 **„UI frozen“:** a timer (`app/utils/uiFrozen.ts`) asks for a tick every second; when the main thread was
 blocked for 5 s or more, the next tick reports one warning „UI frozen for N s“ with the duration and the route pattern
-(`/members/:id`), at most 3 a page load, never while the app was in the background. Sentry's own long-task / INP
+(`/members/:id`), at most 3 a page load, never while the app was in the background. Sleep is not a freeze: a sleep signal (`freeze`/`resume`, `pagehide`/`pageshow`,
+`blur`/`focus`, visibility) resets the clock, and where the browser has long tasks / long animation frames (Chrome, Android)
+a gap counts only when they cover at least half of it. iOS Safari has neither, so there a gap over 60 s is taken for sleep and
+anything from 5 to 60 s is reported. It is an exception `UIFrozen` (no stack, fingerprint `ui-frozen`), not a message.
+`scrubEvent` never drops an event: if it throws, a minimal event (type, scrubbed message, release, route, tag `scrub.failed`)
+goes out. Sentry's own long-task / INP
 spans come with the traces as well.
 
 **What the owner does once**
