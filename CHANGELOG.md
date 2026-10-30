@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.30.3](https://github.com/fabkho/trappist/compare/v1.30.2...v1.30.3) (2026-10-30)
+
+
+### Fixes
+
+* **sentry:** only real freezes, a readable title, no silent drops ([#357](https://github.com/fabkho/trappist/issues/357)) ([82f5fec](https://github.com/fabkho/trappist/commit/82f5fecf340a88c77249d240d7c97fa78723d68d))
+
 ## [1.30.2](https://github.com/fabkho/trappist/compare/v1.30.1...v1.30.2) (2026-10-29)
 
 
