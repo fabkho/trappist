@@ -1,256 +1,228 @@
-# Buch des Monats: one shared list a month (plan)
+# Buch des Monats: a Feed post and a month-end question (plan, v2)
 
 Plan only, nothing built. Request: a member, through Nina (2026-10): „Wie wäre es, wenn wir alle einmal im Monat in eine gemeinsame Liste
 unser liebstes Buch des Monats aufschreiben könnten? Um das ‚Bookretreat-Buch des Monats‘ zu sehen oder auch Leute mit ähnlichem Geschmack oder
-Inspiration für neue Bücher zu finden.“ Read with SPEC.md §4.5 (the three piles), §4.7 (Feed, book posts, polls), §7 (book search, covers),
-[groups.md](groups.md) (the Orga's numbers-only stance, D25 for the base), [docs/matching/scoring.md](../matching/scoring.md) (when two titles are one book).
+Inspiration für neue Bücher zu finden.“ The owner's shape (2026-10-30), which replaces v1 (own page, Feed strip, monthly winner): **a Feed post**,
+a „fancy book post“ built on the Feed's book posts (r10-feed-book), and **a question in the last days of a month** that leads to it.
+Read with SPEC.md §4.7 (Feed, book posts), [feed.md](feed.md), docs/parity.md („Feed“, „Lesestand teilen“), docs/DESIGN.md (§6 Feed card, §11).
 
-**Words used here.** A **pick** (Wahl) is the one book a member names for a month. The **month's list** is every pick of that month.
-The **Buch des Monats** is the book named most once the month is over. Months are Berlin months (`Europe/Berlin`).
+**Words used here.** A **Buch-des-Monats-Beitrag** (BdM post) is a book post with a month: her favourite book of that month, her stars and a short
+„Warum“. The **window** is the last three days of a month (29.–31. Oktober; 26.–28. Februar, 27.–29. in a leap year). Months are Berlin months.
 
-## Open questions
+Everything the owner should decide is at the end, under [Fragen an den Owner](#fragen-an-den-owner), each with a default. The body is written as if
+he says „y“.
 
-All of them are at the end, under [Fragen an den Owner](#fragen-an-den-owner), each with the plan's default. The body is written as if he says „y“.
+## In five sentences
 
-## The recommendation in five sentences
+In the window, when she opens the app, one calm sheet asks „Dein Buch des Monats?“ and offers her own recent book posts as one-tap picks, plus the
+book search. She gives stars and one or two sentences why, and it is posted to the Feed for all members as a book post marked „Buch des Monats ·
+Oktober“, drawn distinct from a normal book post. The question comes at most once a day and never again once she posted or said „Diesen Monat
+nicht“; it never stacks on another start sheet and there is no grace into the next month. A tap on the mark opens „Bücher des Monats Oktober“: every
+book of the month once, most named first, with the faces. Reactions, comments, reports, blocks and the Orga's hide are the Feed's, unchanged.
 
-Each member names one book a month (from the book search, with our stored cover, and an optional sentence why), can change it until the month
-ends, and sees everybody's picks live, grouped by book, most named first. The Feed carries one quiet strip that leads to the page
-`/feed/buch-des-monats`; no new tab, no Feed post. On the 1st an hourly job freezes last month's count: the book named by most members (at least
-two) is the „Buch des Monats Oktober“, a tie shares the title, and one push says so. From any pick she opens the book sheet she knows (Klappentext,
-„In <App> öffnen“) with a new „Auf meinen SuB“, and the page shows her, only her, up to three members who chose like her. Everything is visible to
-members by the app's usual rule (finished profile, no block, no ban, no hidden admin); the Orga sees numbers only.
+## Mock-ups (choose one per row)
+
+PNGs in [book-of-the-month/](book-of-the-month/) (390 × 844 @2x, Papier and Blau; source `docs/design-sketches/book-of-the-month.html`, rendered
+by `book-of-the-month-shots.mjs`).
+
+| | A | B | C |
+|---|---|---|---|
+| **The question** | `prompt-a-*`: bottom sheet, her last three book covers as one-tap picks + „Suchen“; „Später“, „Diesen Monat nicht“ | `prompt-b-*`: full screen, a fan of three covers others chose, large serif „Der Oktober ist fast vorbei.“, faces „Mira, Lena und 9 weitere haben schon geteilt“ | `prompt-c-*`: no interruption; a lit banner above the Feed's posts for the window, „Buch auswählen“ / „Diesen Monat nicht“ / ✕ |
+| **Sharing** | `composer-a-*`: one sheet: book row, five stars, „Warum dieses Buch?“ (280), note | `composer-b1-*`, `composer-b2-*`: two steps: „Welches Buch war es?“ (her posts first, then the search), then cover `xl`, stars, „Warum empfiehlst du es?“ | — |
+| **The post** | `post-a-*`: the normal card with an `accentSoft` band on top, „Buch des Monats · Oktober“, „Alle 12 ›“ | `post-b-*`: the card on `accentSoft` (a lit card), the mark as a chip, cover 116 px centred, stars, the Warum in serif italic | `post-c-*`: editorial: kicker „Miras Buch des Monats · Oktober“, the Warum as a large serif pull quote, the book row under a hairline, the byline at the foot |
+| **The month** | `month-list-*` (D, core, one variant): sheet „Bücher des Monats“, one row per book, faces and „3×“, „Auch deins“ | | |
+
+Each post variant stands above a normal „Gerade beendet“ post for contrast. All stay inside DESIGN.md: tokens only, one accent, no gradient, no
+glow (the pinned card keeps the only light), no ✦ and no bow; the mark's icon is a new rosette on the 24-grid (`award`), the one new glyph.
+**Defaults: question A, sharing A, post C** (reasons in Fragen 1–3).
 
 ## What exists and is reused
 
 | Piece | Where | Used for |
 |---|---|---|
-| Book search (Apple Books + Open Library through the Edge Function `books`) | `components/wizard/BookSearchPalette.vue` on `UiSearchPalette`, `data/bookSearch.ts` | picking the book; „„…“ so eintragen“ stays possible |
-| Cover pipeline (our copy in the public bucket `covers`) | `keepCover(source)` in `data/feed.ts` / `data/profile.ts`, function `{store}` | the pick's cover; no phone ever asks Apple |
-| ISBN and Klappentext from the pick | `BookSuggestion` → `feed_book_posts.book_isbn/blurb` pattern | the book sheet's text and „In <App> öffnen“ |
-| Book sheet | `components/profile/BookSheet.vue`, `data/bookLinks.ts` | tap on a book; gains „Auf meinen SuB“ |
-| Shelf hint („Steht auch auf deinem SuB“ / „Eines deiner Lieblingsbücher“) | Feed book posts, computed on her phone | under a book in the list |
-| One book = one key (folding, `book_aliases`, trigram per author) | `matching_fold`, `matching_author_key`, `20270311120000_matching_titles.sql` | grouping picks of the same book |
-| SuB-Leichen (`books.kind = 'sub'`, ≤ 10) | `set_books`, Mein Profil's „+“ | „Auf meinen SuB“ |
-| Visibility (`member_visible`, `visible_between`, set-based readers like `feed_reactions_readable`) | Feed migrations | who sees which pick |
-| Push pipeline (`push_enqueue` set-based, `{event_ids}`, `push_wanted`, `notification_prefs`, payload copy) | G5, `supabase/functions/push/payload.ts` | reminder and result |
-| pg_cron (`feed-polls-close` pattern; reads ask the clock themselves) | `20270331120000_feed_polls.sql` | closing a month |
-| Reports with an excerpt (`report_feed_item`, `item_kind`) and the Orga's hide | Feed F2 | a pick's sentence or a typed title |
-| Orga figures (`OrgaGroupStats`, `admin_group_stats()`) | Orga Übersicht | the same block for picks |
-| Base: `UiCover`, `UiAvatarStack`, `UiSheet`, `UiRowGroup`/`UiRow`, `UiEmptyState`, `UiSwitchRow`, `UiTextArea`, `UiButton` | `@fabkho/ui` v0.10.0 | every screen here; **no new base component expected** (if a cover fan for the strip turns out generic, it goes to the base first, D25) |
+| Book posts (`feed_posts.kind = 'book'`, `feed_book_posts`, status `finished`: `rating` 1–5, `verdict`) | `20270420120000_feed_book_posts.sql`, `create_post(… p_book)`, `feed_book(post)` | the post itself: a BdM post **is** a `finished` book post with a month |
+| Composer fields, book search, cover pipeline | `components/book/BookFields.vue`, `wizard/BookSearchPalette.vue`, `keepCover` in `data/feed.ts` | the sharing sheet (the book row, the stars radiogroup) |
+| The card | `FeedPostCard.vue`, `book/BookReadingCard.vue` | the highlighted card is a variant of these, props only |
+| Book sheet | `profile/BookSheet.vue` | a tap on the cover, as for every book post |
+| Start sheets | `ShellUpdateSheet` (app.vue), `ShellWhatsNewSheet` (`useWhatsNew().check()` in `layouts/tabs.vue`), the group invitation (`feed.chatPrompt`, from a push) | the order rule below |
+| Feed moderation | `report_feed_item`, the Orga's hide, `delete_post`, blocks | nothing new: it is a Feed post |
+| One book = one key | `matching_fold`, `matching_author_key`, `book_aliases` | grouping the month's books |
+| Base | `UiSheet`, `UiCover`, `UiAvatarStack`, `UiTextArea`, `UiButton`, `UiRow` (`@fabkho/ui`) | every screen; no new base component |
 
-## Where it lives
+## The question
 
-- **Not a tab.** Members have four tabs, admins five (`tabCompact`); a monthly list does not earn one. There is no „Lesen“ tab (`lesen.vue` is a buddy read).
-- **The Feed** is where the community's books already are. One **strip** under the pinned card (first in the list without one), in both
-  „Alle“ and „Nur Freunde“: a raised row with up to three covers fanned (the most named), the eyebrow „BUCH DES MONATS · OKTOBER“ and one line:
-  „12 haben gewählt · Deins fehlt noch“ / „Du hast ‚Effi Briest‘ gewählt“ / „Sei die Erste“. In the first seven days of a month it shows last month's
-  result instead („Buch des Monats September: ‚Altes Land‘“, the winner's cover) with „Oktober: jetzt eintragen“. A tap opens the page. Not a post:
-  no reactions, no comments, never pinned.
-- **The page** `/feed/buch-des-monats` (`?monat=2026-09` for a past month; a static route beats `[id]`). Top bar „Feed“ back, title „Buch des Monats“.
-- **Her profile** shows nothing in the first release; her picks as a shelf is W7, if wanted (Frage 13).
+**Who:** a member with a finished profile, not banned, not hidden (who may post at all), the Feed not locked.
 
-## What a member sees
+**When it may appear** (all of these):
 
-**The current month** (mobile first, one column, mock in W1):
+1. Berlin today is in the window of this month.
+2. She has no BdM post this month (deleted ones do not count) and has not said „Diesen Monat nicht“ this month (both from the database).
+3. Not already shown today on this device (`bookretreats.bookMonth.shown` = the Berlin date) — „Später“ therefore means „morgen wieder“; at most
+   three times a month.
+4. **An opening of the app:** a cold start, or back in the foreground after 60 min or more.
+5. On a tab's root (Karte, Friends, Feed, Profil, Orga), not on a pushed screen (chat, post page, wizard), **not when the start came from a push
+   or a deep link** (she came for something else).
+6. **No other start sheet this opening.** Order, one at most: ① „Neue Version verfügbar“ (update) → ② „Was ist neu“ → ③ the group invitation of a
+   push → ④ Buch des Monats. If ①–③ showed, ④ waits for the next opening. The push offer and the install hint are inline cards (Inbox, wizard's
+   done screen), never sheets, so they do not compete. A pure function `startSheet(now, state)` in `utils/startSheets.ts` decides, Vitest-tested.
+7. 1.2 s after the tab is painted, never while the keyboard is up or another sheet is open.
 
-1. Head: eyebrow „OKTOBER · NOCH 5 TAGE“ (mono), the serif title „Buch des Monats“. Her pick as a row (cover `sm`, title, author, her sentence in the
-   serif italic, „Ändern“) or, without one, the one primary button „Dein Buch eintragen“ and „Welches Buch hat dir diesen Monat am besten gefallen?“.
-2. „Bisher genannt“ (eyebrow, „12 Mitglieder“ at the right): one row per book, most named first, then newest: cover `sm`, title in the serif, author,
-   „3×“ in mono, the pickers' faces (`UiAvatarStack`, three and „+2“), the shelf hint under it. Her own book carries „Auch deins“ in accent ink.
-   A tap opens the **book's sheet**: the book (cover `xl`, Klappentext, „In <App> öffnen“, **„Auf meinen SuB“**) and „Genannt von“: one row per member
-   (face, name, her sentence), a tap opens her member sheet (Verbinden is there, as everywhere).
-3. „Ähnlicher Geschmack“ (only with something to say; § Similar taste).
-4. „Frühere Monate“: one row per closed month, „September · ‚Altes Land‘ · 5×“ (or „Gleich beliebt: …“ / „Kein klarer Favorit“) → `?monat=`.
-5. Empty month: `UiEmptyState` „Noch hat niemand gewählt.“ / „Fang du an: Welches Buch war dein liebstes im Oktober?“ / „Dein Buch eintragen“.
+**Its words** (prompt A; du, warm, short, no exclamation mark):
 
-**The pick sheet** (`UiSheet` „Dein Buch des Monats“, action „Eintragen“ / „Sichern“ top right): the book as a row with „Ändern“ or „Buch suchen“
-(the `BookSearchPalette` over the sheet; a pick takes title, author, cover source, ISBN, Klappentext; „so eintragen“ a title only), „Warum? (optional)“
-(`UiTextArea`, 140, counter), the note „Alle Mitglieder sehen dein Buch. Ändern kannst du es bis zum 31. Oktober.“; for an existing pick a quiet
-„Doch keins“ (danger, `UiConfirm`).
+- eyebrow „OKTOBER · NOCH 3 TAGE“ („NOCH 2 TAGE“, „NUR NOCH HEUTE“), title „Dein Buch des Monats“,
+- „Der Oktober ist fast vorbei. Welches Buch hat dich diesen Monat am meisten begeistert? Empfiehl es den anderen.“
+- „Zuletzt bei dir im Feed“: up to three covers of her own book posts of the last 60 days (any status; one tap = that book prefilled), then
+  „Suchen“ (the book search); without posts only the search button „Buch auswählen“.
+- „Später“ (plain) and „Diesen Monat nicht“ (plain, faint). A swipe down, the scrim, Escape = „Später“.
 
-**A closed month**: the head says „Buch des Monats September“; the winner as a raised card (cover `lg`, title, author, „von 5 Mitgliedern genannt“).
-A tie (2–3 books): the covers side by side, „Gleich beliebt“. No winner: „Diesen Monat hatte jede ihr eigenes Lieblingsbuch.“ Then the month's
-list, read-only. Members who were banned or deleted since are gone from the list; the frozen count stays (it names nobody).
+**After the window** (the 1st of the next month): nothing. No question, no BdM post for the past month (no grace, Frage 5). The banner of variant C,
+if chosen, disappears with the window.
 
-**Accessibility (WCAG 2.2 AA):** every row is one button named in words („Effi Briest von Theodor Fontane, 3-mal genannt, von Lena, Sofia und
-Greta“); faces are `aria-hidden` inside it; „3×“ reads „3-mal“; the strip is a link named with its line; 44 px targets, text at 200 % reflows
-without cutting; the countdown is text, never a ring; the sheet's counter is announced politely at 20 left; Reduce Motion stops the fan's arrival.
+**Other way in:** in the window, the composer's book kind has a sixth status pill „Buch des Monats“ (only while she has none this month), which
+turns the fields into the sharing sheet's. Outside the window the pill is not there.
 
-## The monthly cycle
+## Sharing (composer A)
 
-- **Open**: from the 1st, 00:00, to the last day, 23:59:59 Berlin. **One pick per member and month**, any book she liked best this month (the app
-  does not check when she read it).
-- **Change** any time while open (book or sentence); **„Doch keins“** removes it. After the end nothing changes; a past month cannot be filled in.
-- **Who may pick:** a finished profile, not banned, not an admin with a hidden profile (as for posting).
-- **The end**: reads ask the clock (like polls), so the month is closed at 00:00 sharp. The hourly job `book_month_tick()` then freezes it once
-  (`book_month_results`): every pick of members not banned and not hidden then, grouped by book key, counted.
-- **The Buch des Monats** is the book with the most picks, **at least two**. **A tie shares the title** (two or three books, „Gleich beliebt“);
-  more than three tied at the top, or no book with two picks: no title, the list stands alone. No tie-breaker by time (earliest would reward
-  speed, not taste).
-- **First month** is the month W4 ships; nothing back-filled.
+`UiSheet` „Buch des Monats“, „Abbrechen“ / „Teilen“: the line „Dein Buch des Monats Oktober. Es steht im Feed, hervorgehoben, für alle
+Mitglieder.“; **Buch** (the row with „Ändern“, or „Buch suchen“; „so eintragen“ keeps working, without cover); **Deine Bewertung** (the five stars
+of `BookFields`, **required**: „Teilen“ stays off without them); **Warum dieses Buch?** (`UiTextArea` in the serif, **required**, 1–280, counter,
+placeholder „Was hat dich gepackt? Ein, zwei Sätze für die anderen.“); the note „Das Buch und die Sterne bleiben, wie sie sind; dein ‚Warum‘ kannst
+du später bearbeiten. Ein anderes Buch: löschen und bis 31. Oktober neu teilen.“ No „Wer sieht das?“: always „Alle“. Errors German, under the
+fields (`book_month_closed` „Der Oktober ist vorbei. Im nächsten Monat fragen wir wieder.“, `book_month_taken` „Du hast dein Buch des Monats
+Oktober schon geteilt.“).
 
-## Visibility
+## In the Feed
 
-- **A pick is seen by every member who may see its author** (`member_visible` both ways: finished profile, no block either way, not banned, not a
-  hidden admin). No „Nur Freunde“: the month's list is the community's, and a friends-only pick would make the shared count a riddle.
-- **Live counts are per viewer** (a book's „3×“ counts the picks she may see, like poll counts and joiners). **The frozen result is global** (the
-  same title for everybody); it carries a count and covers, never names, so a blocked member's pick inside it says nothing about her.
-- **A block** hides both ways at once; an unblock brings the picks back. **A ban** takes her picks out of every list at once and out of the count of
-  a month still open; a month already frozen keeps its number. **A hidden admin** neither picks nor shows.
-- **Her sentence** is the only free text; report and Orga hide as for a Feed comment (below).
+- Chronological like every post, in „Alle“ (and in „Nur Freunde“ when the author is her friend, as for any „Alle“ post). Never pinned by itself.
+- The card (variant C): the mark „Miras Buch des Monats · Oktober“ (eyebrow, `accentInk`, rosette), the Warum as the serif pull quote, the book row
+  (cover `md`, title, author, stars), the byline (face, name, time) and the reactions at the foot; `edge` instead of the faint hairline. The month
+  in the mark is the post's own month, so an old post keeps saying „Oktober“.
+- **A tap on the mark** opens „Bücher des Monats Oktober“; on the cover/title the book sheet; on the quote the post page; the face her member sheet.
+- **VoiceOver:** the article is labelled „Buch des Monats Oktober von Mira“; the book button reads „Die sieben Männer der Evelyn Hugo, Taylor
+  Jenkins Reid, 5 von 5 Sternen, Buch öffnen“; the mark „Alle Bücher des Monats Oktober anzeigen“. Stars stay text with `role="img"` (as now).
+  Contrast AA in both themes (`accentInk` on `surfaceRaised` / `accentSoft` measured in W2); 44 px targets; 200 % text reflows (the pull quote
+  wraps, never truncates in the list beyond six lines + „… mehr“).
+- **Old app versions** (a PWA not yet updated) draw it as a normal „Gerade beendet“ post with stars and her words: nothing breaks.
 
-## Similar taste, without the creepy feel
+## The month's books (core)
 
-Section „Ähnlicher Geschmack“ on the page, **only for her** (the note „Nur du siehst das.“), up to three members, only members she may see and is
-not yet connected with or asked (as „Vielleicht passt ihr zusammen“ leaves them out). Reasons, strongest first, one line each, worded about the
-other member like matching's `aboutHer`:
+Sheet „Bücher des Monats“ (mock D): eyebrow „OKTOBER · NOCH 3 TAGE“ or, after the month, „OKTOBER“; „14 Mitglieder haben ihr Buch des Monats
+geteilt, 11 verschiedene Bücher.“; one row per book (cover `sm`, title, author, `UiAvatarStack` of up to three, „3×“), most named first, then newest;
+hers says „Auch deins“. A row with one post opens that post; with several, the row expands to the posts' authors and their first line, each a link.
+Counts are per viewer (only posts she may read). No winner, no freeze, no ranking push: the list is the inspiration; the most named book is simply
+first. Months reachable: the post's own (from its mark).
 
-- „hat wie du schon zweimal dasselbe Buch gewählt“ (two or more shared picks, any months),
-- „hat diesen Monat auch ‚Effi Briest‘ gewählt“,
-- „mag auch Bücher von Jane Austen“ (same author this month or her pick's author among the other's picks).
+## Data model (delta on the Feed)
 
-A tap opens the member sheet; „Verbinden“ is there, nothing new. Never a score, never a ranking, never „Match“, no push to the other member, nothing
-stored: computed per call (`book_month_similar()`), so it disappears with a block. With no reason the section is not there (no „Niemand wie du“).
-
-## Inspiration: „Auf meinen SuB“
-
-In the book sheet (and so everywhere the sheet opens: this page, Feed book posts, a member's Lieblingsbücher): **„Auf meinen SuB“** adds the book
-to her SuB-Leichen with title, author, our cover, ISBN and Klappentext (new `add_sub_book`, appending at the end). Already there (same book key):
-the button reads „Steht auf deinem SuB“, disabled with that text. Full (10): „Dein SuB ist voll (10 Bücher).“ with „SuB bearbeiten“ → Profil
-bearbeiten. A small check flies to the Profil tab (MOTION.md's existing „flight“, none under Reduce Motion). Not on her own pick, not for „Nicht meins“.
-
-## Notifications
-
-One new group in Einstellungen, eyebrow „Buch des Monats“, two `UiSwitchRow`s, **both on**:
-
-| Kind | To whom | When | Title | Body | Tap | Tag |
-|---|---|---|---|---|---|---|
-| `book_month_reminder` | finished, not banned, not hidden, a device, **no pick this month**, switch „Erinnerung“ on | once a month, 3 days before the end, 18:00 Berlin | „Buch des Monats“ | „Noch 3 Tage: Welches Buch war dein liebstes im Oktober?“ | `/feed/buch-des-monats` | `book-month` |
-| `book_month_result` | the same members (with or without a pick), switch „Ergebnis“ on | the 1st, 10:00 Berlin, **only with a winner** | „Buch des Monats Oktober“ | „‚Effi Briest‘, von 5 Mitgliedern genannt.“ · tie: „‚Effi Briest‘ und ‚Altes Land‘, gleich beliebt.“ | `/feed/buch-des-monats?monat=2026-10` | `book-month` |
-
-No actor, so no block check; one set-based insert and one function call per send (`{event_ids}`, G5). No push when somebody picks, or picks the same
-book as her: the page is enough, and a „Lena hat auch …“ push would be exactly the creepy kind. The tick stamps `reminded_at` / `result_pushed_at`,
-so a late or repeated run sends nothing twice; a month that ships after its reminder day sends none.
-
-## Orga
-
-Übersicht gains a block „Buch des Monats“ like „Gruppen“ (`admin_book_month_stats()`): four figures, not links — „Genannt im Oktober“ (picks so
-far), „Verschiedene Bücher“, „Mitgemacht im September“, and the last winner's title with its count (members see it anyway). **Never who picked
-what**, no list, no member page entry. A reported pick reaches Meldungen like a Feed comment: the book and the sentence as the excerpt at report time
-and now, the reported member as every report names her; the Orga hides the pick („Ausblenden“: out of every list and every open count, logged in the
-Protokoll, the author sees it greyed with the sentence „Die Orga hat dein Buch des Monats ausgeblendet.“ and may name another book) or shows it again.
-
-## Datenschutz
-
-A new paragraph (W8, before release): what is stored (month, book, cover copy, ISBN, Klappentext, her optional sentence), who sees it (every member
-by the usual rule; the Orga only numbers, and a reported pick's text), that the month's result keeps only counts and books after she leaves,
-that „Ähnlicher Geschmack“ is computed and never stored, the two pushes and their switches, the export (her picks) and the deletion (her picks
-go with her account; frozen counts stay). The book search's existing sentence covers the search.
-
-## Data model
-
-Migration `…_book_month.sql`; `set lock_timeout = '3s'` at the top (it touches `reports`, `push_events`, `notification_prefs`).
+Migration `…_book_month.sql`, starting `set lock_timeout = '3s'; set statement_timeout = '60s';` (`feed_posts` is hot, an index is built).
 
 ```
-book_month_picks   month date (the 1st, Berlin), member_id → profiles cascade, title 1–200, author ≤ 80, cover (path in `covers`),
-                   isbn, blurb ≤ 2000, note ≤ 140, book_key, author_key (trigger: matching_fold / book_aliases / matching_author_key),
-                   created_at, updated_at, hidden_at, hidden_by        -- pk (month, member_id); index (month, book_key)
-book_month_results month pk, closed_at, pick_count, member_count, winners jsonb ([{title, author, cover, count}], 0–3),
-                   reminded_at, result_pushed_at
-notification_prefs (+) book_month_reminder, book_month_result (default true)
-push_events.kind   (+) 'book_month_reminder' | 'book_month_result'
-reports            (+) item_kind 'book_pick', pick_month (with reported_id = the member), excerpt
+feed_posts         (+) book_month date        -- the 1st of the Berlin month; null for every other post
+                   check: book_month is null or (kind = 'book' and visibility = 'all' and extract(day from book_month) = 1)
+                   unique index feed_posts_one_book_month on (author_id, book_month) where book_month is not null
+                   index (book_month, created_at) where book_month is not null and hidden_at is null   -- the month's list
+feed_book_posts    unchanged: a BdM post is status 'finished' with rating (required by create_post for a month), verdict null;
+                   the Warum is the post's body (≤ 280 for a month post, checked in create_post and edit_post)
+book_month_skips   member_id → profiles on delete cascade, month date, created_at; pk (member_id, month)   -- „Diesen Monat nicht“
 ```
 
-RLS on both new tables, **no grant, no policy**: every read and write is a security-definer function (the Feed's pattern). Grouping key: a
-trigram merge of two typed titles by the same author (scoring.md's ≥ 0.6) is done by the read, not stored, so a fix to `book_aliases` regroups at once.
+RLS on `book_month_skips` with **no grant and no policy** (security-definer functions only, the Feed's pattern). `feed_posts` keeps its policy.
 
 **RPCs**
 
 | Function | Who | What |
 |---|---|---|
-| `book_month(p_month date default null)` | member | one call per page: month, `closes_at`, `closed`, my pick, `pick_count`, books (title, author, cover, count, first three pickers, `mine`), winners (closed), the list of closed months with winners |
-| `book_month_pickers(p_month, p_book_key)` | member | the book's sheet: every visible picker (id, name, face, note) |
-| `book_month_strip()` | member | the strip: current count, her pick, three covers, and last month's winners during days 1–7 |
-| `set_book_month_pick(title, author, cover, isbn, blurb, note)` | member | upsert for the open month; `book_month_closed`, `book_month_profile` (unfinished, hidden), `book_month_invalid`, a cover only from `covers` |
-| `clear_book_month_pick()` | member | deletes hers for the open month |
-| `book_month_similar()` | member | up to three (member, reason, book or author), set-based, visible and unconnected only |
-| `add_sub_book(title, author, cover, isbn, blurb)` | member | appends to `books` kind `sub`; `books_sub_full`, idempotent on the book key |
-| `report_book_pick(member, month, reason, note)` | member | the shared 5 per 24 h |
-| `admin_hide_book_pick` / `admin_unhide_book_pick` | admin | logged (`book_pick_hide` / `_unhide`) |
-| `admin_book_month_stats()` | admin | the four figures |
-| `book_month_tick()` | pg_cron hourly (`book-month-tick`, `7 * * * *`) | freeze closed months, the reminder, the result push; idempotent |
+| `create_post(…, p_book)` | member | `p_book.month = true` makes it a BdM post: server sets `book_month` to the current Berlin month; refuses `book_month_closed` (outside the window), `book_month_taken` (one already), `book_month_invalid` (no stars, status ≠ finished, body empty or > 280, visibility friends) |
+| `edit_post` | member | for a month post the body stays 1–280 |
+| `feed_book(post)` (latest definition) | member | adds `month` (date or null), so `feed_page`, `feed_post`, `feed_pinned` carry it without a change of their own |
+| `book_month_state()` | member | for the question, called only when the phone thinks it is the window: `{month, window_open, closes_on, posted_id, skipped, recent: [≤ 3 of her book posts of 60 days: title, author, cover, isbn, blurb]}`; one call per opening |
+| `skip_book_month()` | member | inserts the skip for the current month (idempotent; refused outside the window) |
+| `book_month_books(p_month date)` | member | the sheet: per book (folded title + author key, alias-aware, computed in the read) `title, author, cover, count, mine, posts: [{id, author_id, name, face, first line}]` and the totals; set-based reader as `feed_reactions_readable` (visible authors, not hidden, `visibility = 'all'`) |
 
-Readers are set-based (`book_month_picks_readable(month)`: the viewer's side once, authors filtered by joins as `feed_reactions_readable` does),
-one call per screen, so 50 members × a month's picks cost nothing on Micro. `export_my_data` lists her picks; `profiles_before_delete` needs nothing
-(cascade). `push_wanted` / `push_delivery` gain the two kinds (no actor; switch, device, finished, not banned).
+`export_my_data` adds her skips (her BdM posts are already in it as posts). Account deletion: cascade. No push in the core.
 
-**pgTAP** (`supabase/tests/book_month_test.sql`): one pick per month, change and clear, refused when closed (clock mocked), unfinished/hidden/banned
-refused; visibility per viewer (block both ways, ban, hidden admin, unfinished); per-viewer counts vs. the global freeze; grouping (case, umlauts,
-alias, same-author typo, different authors never merged); winner rules (min 2, tie of 2 and 3, four tied = none); freeze once; reminder only without
-a pick, once; result only with a winner, once; switches; `book_month_similar` (never herself, never connected, never blocked); `add_sub_book`
-(append, full, idempotent); report + hide + unhide + log; Orga stats name nobody; export; deletion. Plus `audit_advisors_test.sql` (indexes,
-`search_path`) and `push_test.sql` unchanged otherwise.
+**pgTAP** (`supabase/tests/book_month_test.sql`; clock mocked): window edges (28./29. Okt, 31. 23:59 / 1. 00:00, Feb 26–28, leap year 27–29);
+one per month, a second refused, after `delete_post` allowed again; friends refused; stars required; body 0 / 281 refused, `edit_post` to 281
+refused; unfinished, hidden, banned refused (create_post's own rules stay); no grace on the 1st; `book_month_state` (posted, skipped, recent ≤ 3, only
+hers); `skip_book_month` idempotent, refused outside the window, never visible to others; `book_month_books` per viewer (block both ways, ban,
+hidden admin, Orga-hidden post out, unfinished author out), grouping (case, umlauts, `book_aliases`, same author typo, different authors never
+merged), `mine`; `feed_book` returns `month`; export; deletion. `feed_book_posts_test.sql` and `audit_advisors_test.sql` (indexes, `search_path`)
+stay green.
+
+## Core and add-ons
+
+**Core (one release):** the column and rules, the question (one variant), the sharing sheet, the highlighted card, the month's books sheet, docs.
+
+**Optional add-ons** (each its own PR, after the release, if wanted):
+
+| # | Add-on | Note |
+|---|---|---|
+| O1 | **Erinnerung per Push** on the last day, 18:00 Berlin, only without a BdM post or skip; switch „Buch des Monats“ in Einstellungen (on) | `push_events.kind` + `book_month_reminder`, `notification_prefs`, `book_month_tick()` on pg_cron, `payload.ts`; pgTAP once-only |
+| O2 | **Monatsrückblick-Karte** on the 1st–3rd above the Feed's posts (not a post, like the pinned card's place): „Die Bücher des Monats Oktober: 14 Mitglieder, 11 Bücher, am häufigsten ‚Evelyn Hugo‘ (3×)“ → the sheet | reads `book_month_books` once; no push |
+| O3 | **„Auf meinen SuB“** in the book sheet (everywhere): appends to SuB-Leichen (≤ 10) | v1's `add_sub_book`; Frage 15 |
+| O4 | **Ähnlicher Geschmack** in the month sheet, only for her: up to three unconnected members with the same book or author this month | computed per call, nothing stored, no push (v1's rules) |
+| O5 | **Orga: numbers only** in Übersicht: BdM posts this month, distinct books, last month's most named. Never who skipped | `admin_book_month_stats()` |
+| O6 | **Profile shelf** „Bücher des Monats“ (her last 12) | via `member_profile` |
+| — | *Not recommended:* a Feed filter „Buch des Monats“ (a third segment for a few posts a month; the sheet covers it), a winner title and result push (v1; the list's first row says it without a contest) | |
+
+Dropped from v1: the page `/feed/buch-des-monats`, the strip, `book_month_picks` / `book_month_results`, the freeze, the result push, the pick's
+own report and hide (the Feed's cover it).
+
+## Datenschutz
+
+One sentence in the Feed paragraph (W5): a BdM post is a Feed post for all members; „Diesen Monat nicht“ is stored as the month only, seen by no
+one, exported, deleted with the account.
 
 ## Work packages
 
-Each one PR (migration + pgTAP / data + store / UI / docs as commits), `pnpm --dir web build` and the touched Vitest files run locally, **no e2e**
-(every rule is pgTAP, every screen state Vitest; no Actions run by hand). Tier = the coordinator's tiers (hard / normal / simple).
+Each one PR (migration + pgTAP / data + store / UI / docs as commits); `pnpm --dir web build` and the touched Vitest files locally; **no e2e**
+(the rules are pgTAP, the start-sheet order and the window are a pure function in Vitest, the card states are component tests). Tiers as the
+coordinator's.
 
 | # | Package | Tests | Size | Tier |
 |---|---|---|---|---|
-| **W1** | **Mock**: `docs/design-sketches/book-of-the-month.html` + phone PNGs (strip in both states, open month with and without her pick, pick sheet, book sheet with „Auf meinen SuB“, closed month: winner, tie, none; Orga block), both themes. Owner looks before W4 | renders | S, ~0.5 d | normal |
-| **W2** | **Database**: tables, key trigger, the member RPCs, readers, `book_month_tick()` freeze, `add_sub_book`, export, cron | pgTAP above (all but push/report) | M, ~1.5 d | hard |
-| **W3** | **Push and switches**: two kinds, prefs, `push_wanted`/`push_delivery`, tick's reminder and result, `payload.ts` copy, Einstellungen group | pgTAP push cases; Vitest payload, settings | S, ~1 d | normal |
-| **W4** | **Web, the page**: `data/bookMonth.ts`, `stores/bookMonth.ts`, `copy/bookMonth.ts`, the strip in the Feed, `/feed/buch-des-monats` (open, closed, empty, error, skeleton), pick sheet on `BookSearchPalette` + `keepCover`, the book's sheet, parity entry | Vitest store, mappers, strip and page states, axe-style label checks | M, ~2 d | normal |
-| **W5** | **Inspiration and taste**: „Auf meinen SuB“ in `BookSheet` (everywhere), „Ähnlicher Geschmack“, „Frühere Monate“ | Vitest sheet states (there, full, own), section wording | S, ~1 d | normal |
-| **W6** | **Moderation and Orga**: `report_book_pick`, hide/unhide, Meldungen row and detail, the author's greyed pick, Übersicht block | pgTAP report/hide/stats; Vitest Orga block | S, ~1 d | normal |
-| **W7** | *(Frage 13)* **Profile shelf** „Bücher des Monats“ (her last 12 picks, `ProfileShelf`, via `member_profile`) | pgTAP visibility; Vitest body | S, ~0.5 d | normal |
-| **W8** | **Docs and words**: SPEC §4.7 and §5, parity (page, strip, sheets, push table, Einstellungen, Orga, Meldungen), Datenschutz, „Was ist neu“ note, the Guide if it lists Feed features | — | S, ~0.5 d | simple |
+| **W1** | **Database**: `book_month` column, checks, indexes, `create_post` / `edit_post` / `feed_book` rebuilt from their latest definitions, `book_month_skips`, `book_month_state`, `skip_book_month`, `book_month_books`, export | pgTAP above | M, ~1 d | hard |
+| **W2** | **The card**: the chosen variant in `FeedPostCard` / a props-only `BookMonthCard`, `copy/bookMonth.ts`, mapper `month` in `data/feed.ts`, VoiceOver names, contrast check in both themes, the `award` icon in the app's icon set | component tests (mark, quote, stars, labels), mapper | S, ~0.5 d | normal |
+| **W3** | **Question and sharing**: `utils/startSheets.ts` (window in Berlin, once a day, after other sheets, not after a push/deep link), the sheet, `stores/bookMonth.ts`, `data/bookMonth.ts`, the sharing sheet on `BookFields` + `BookSearchPalette` + `keepCover`, the composer's sixth pill in the window | Vitest table tests for `startSheet` (dates incl. Feb, leap year, DST change on 25.10.), store, sheet states | M, ~1.5 d | normal |
+| **W4** | **Bücher des Monats** sheet from the mark: rows, expand, states (loading, error, one book, empty after deletions) | component tests, data mapper | S, ~0.5 d | normal |
+| **W5** | **Docs and words**: SPEC §4.7, parity (Feed card, the question, the sheet, start-sheet order), DESIGN §6 (the BdM card as a named exception of the Feed card), Datenschutz sentence, „Was ist neu“ note | — | S, ~0.5 d | simple |
 
-**Order:** W1 ∥ W2 → W3 ∥ W4 → W5, W6 → W8 → release (W2–W6, W8 together). W7 after, if wanted. ~8 worker days.
+**Order:** W1 → W2 ∥ W3 ∥ W4 → W5 → release (all together). ~4 worker days. Add-ons O1–O6 after, ~0.5–1 d each. Ship before the 26th of a month
+so the first window is not cut short (or the first window is simply the month after).
 
 ## Risks
 
-- **One book, many spellings.** Editions, translations and typed titles split a book's votes. Mitigated by matching's folding, aliases and the
-  same-author trigram; the search makes most picks identical anyway. A missed pair is fixed by one `book_aliases` row, no deploy (scoring.md).
-- **A thin month.** Ten members, ten different books: no winner. The page says so warmly and the list is still the inspiration; the minimum of two
-  keeps a single vote from being „the Buch des Monats“.
-- **Pressure and comparison.** No streaks, no „X hat noch nicht gewählt“, no member counts on anybody's profile, one reminder a month and only
-  without a pick, both switches off in one tap.
-- **Bandwagon** from live counts: accepted for a reading circle (seeing what others loved is the point); Frage 6 hides counts until the end if the
-  owner prefers.
-- **A free-typed title or sentence that hurts**: report and hide, as for Feed comments.
-- **Time zones**: all month math in `Europe/Berlin` in the database (`(now() at time zone 'Europe/Berlin')::date`); the phone only shows it.
-- **Database CPU**: one set-based read per screen; similar taste reads one month's and one member's picks. Negligible.
-
-## Follow-ups (not in this plan)
-
-- „Wer liest mit?“ from the winner: the composer with the book prefilled.
-- Picks as a matching reason in „Vielleicht passt ihr zusammen“ (Frage 14).
-- A year's review in December („Eure Bücher 2027“).
+- **Nagging.** At most three appearances, never over another sheet, never after a push, one tap ends it for the month on every device. O1's push
+  doubles the pressure: off the core on purpose.
+- **A quiet Feed of BdM posts at the end of the month** (30 posts in three days). Accepted: it is the point; the card is shorter in variant C than
+  in B. If it crowds, O2 plus a collapsed „12 weitere Bücher des Monats“ group is the follow-up.
+- **Time zones and DST:** month and window from `(now() at time zone 'Europe/Berlin')::date` in the database; the phone computes the window only to
+  skip the call, the database decides.
+- **One book, many spellings** in the month's list: matching's folding and aliases; one `book_aliases` row fixes a missed pair without a deploy.
+- **Database CPU:** `book_month_state` only in the window and once per opening; the sheet one set-based read on demand. Negligible on Micro.
 
 ## Fragen an den Owner
 
 Answer „y“ to take every default, or the number and your choice.
 
-1. **Ort:** a strip in the Feed and its own page `/feed/buch-des-monats`; no new tab, no Feed post. *Default: ja.*
-2. **Was zählt:** „das Buch, das dir diesen Monat am besten gefallen hat“, any book, no check when she read it. *Default: ja.*
-3. **Ändern:** any time until the month ends, and „Doch keins“ removes it. *Default: ja.*
-4. **Frist:** the last day, 23:59 Berlin, no grace days into the next month. *Default: ja (alternative: until the 3rd of the next month).*
-5. **Gewinner:** most picks, at least two members on the same book; a tie of two or three shares the title; more than three tied, no title. *Default: ja.*
-6. **Zahlen live:** everybody sees each book's count during the month, the list sorted by it. *Default: ja (alternative: counts only after the month, like polls).*
-7. **Sichtbarkeit:** every member with a finished profile sees every pick (blocks, bans, hidden admins as everywhere), no „Nur Freunde“. *Default: ja.*
-8. **Ein Satz „Warum?“** (optional, ≤ 140), reportable, the Orga can hide it. *Default: ja.*
-9. **„Ähnlicher Geschmack“:** only she sees it, at most three members she is not connected with, no push to anybody, nothing stored. *Default: ja.*
-10. **„Auf meinen SuB“** adds to her SuB-Leichen (≤ 10, visible on her profile), in every book sheet (here, Feed, profiles). The pile is called
-    „Gekauft, aber noch nicht gelesen“, so a book she only wants to read stretches it a little. *Default: ja (alternative: a private „Merkliste“,
-    a new list and about a day more).*
-11. **Erinnerung:** one push 3 days before the month ends, 18:00, only without a pick; switch on by default. *Default: ja.*
-12. **Ergebnis-Push:** on the 1st, 10:00, only when there is a winner; switch on by default. *Default: ja.*
-13. **Profil:** her picks as a shelf „Bücher des Monats“ on her profile, after the release (W7). *Default: ja.*
-14. **Matching:** picks are no reason in „Vielleicht passt ihr zusammen“ for now. *Default: ja (keep out; a follow-up).*
-15. **Orga:** four numbers and the last winner, never who; a reported pick shows its text like a Feed report. *Default: ja.*
-16. **Name:** „Buch des Monats“ in the app and pushes; „Bookretreats-Buch des Monats“ only in the „Was ist neu“ note. *Default: ja.*
-17. **Start:** the first month is the month it ships, nothing filled in backwards. *Default: ja.*
+1. **Die Frage — Variante:** A (Sheet mit ihren letzten Büchern), B (ganzer Bildschirm) oder C (Banner im Feed, keine Unterbrechung)? *Default: A —
+   one tap from her own covers, an interruption as small as „Was ist neu“; C if no interruption at all is wanted.*
+2. **Teilen — Variante:** A (ein Sheet) oder B (zwei Schritte mit großem Cover)? *Default: A — the Feed's composer pattern, one screen.*
+3. **Der Beitrag — Variante:** A (Band oben), B (getönte Karte, großes Cover) oder C (Editorial mit ihrem Warum als Zitat)? *Default: C — her words
+   lead (faces and words first), distinct without a tinted surface, the shortest of the three; B if the cover should carry it.*
+4. **Fenster:** the last three days of the month (question and posting). *Default: ja (alternative: the last seven days).*
+5. **Keine Nachfrist:** on the 1st nothing about last month. *Default: ja (alternative: until the 2nd, 23:59).*
+6. **Einmal pro Monat:** one BdM post per member and month; another book = delete and post again, in the window. *Default: ja.*
+7. **Sterne Pflicht**, **Warum Pflicht** (1–280, editable afterwards). *Default: ja, beides (alternative: Warum optional).*
+8. **Immer „Alle“:** a BdM post is never friends-only. *Default: ja.*
+9. **„Später“** = again tomorrow (at most three times); **„Diesen Monat nicht“** = silence until next month on all her devices. *Default: ja.*
+10. **Reihenfolge der Start-Sheets:** Update → Was ist neu → Gruppenchat-Einladung → Buch des Monats, only one per opening, never after a push.
+    *Default: ja.*
+11. **Zweiter Weg:** the composer's „Buch des Monats“ pill in the window. *Default: ja.*
+12. **„Bücher des Monats“-Sheet** from the mark is core. *Default: ja.*
+13. **Push-Erinnerung (O1)** on the last day, 18:00. *Default: nein in the first release (the question is enough); later if participation is low.*
+14. **Monatsrückblick-Karte (O2)** on the 1st–3rd. *Default: ja, as the first add-on after the release.*
+15. **„Auf meinen SuB“ (O3), Ähnlicher Geschmack (O4), Orga-Zahlen (O5), Profil-Regal (O6):** later, one by one. *Default: ja, after O2, in this
+    order.*
+16. **Name:** „Buch des Monats“ in the app; „Bookretreats-Buch des Monats“ only in the „Was ist neu“ note. *Default: ja.*
+17. **Start:** the first window is the first one after the release; nothing back-filled. *Default: ja.*
