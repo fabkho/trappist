@@ -114,6 +114,10 @@ use `caffeinate -s` or Energy settings.
      before the stack, so they cost no time; the pulls get the CPU first.
   3. Once the stack is up: pgTAP (`supabase test db`), then the Vitest **stack** project (the data layer
      and the stores against the real stack, three files at a time in CI (two locally), one module graph).
+  4. After the snapshot check, still no stack: the **applied-migration guard** (seconds). It compares
+     the merge tree with the base branch's tip and fails when a file under `supabase/migrations/` was
+     modified or deleted; only additions pass (below). It runs after the stack steps on purpose: a
+     failure before `supabase start` leaves "Wait for Supabase" waiting 300 s for a file nobody writes.
 
   The steps after the install run even if an earlier one failed, so one run reports every broken check.
   No `supabase stop`: the runner is thrown away anyway and the step cost about 20 s.
@@ -164,6 +168,16 @@ than the local image), and from the publications only `supabase_realtime` (the r
 `supabase_realtime_messages_publication` gains a `realtime.messages_YYYY_MM_DD` table every day).
 `extensions.sql` holds what `pg_extension` says, so an extension the dashboard enables
 (`hypopg` and `index_advisor`, the Index Advisor) needs its migration like any other object.
+
+**An applied migration is never edited.** `supabase db push` records each file's version in
+`supabase_migrations.schema_migrations` and never reads the file again, so an edit after the deploy changes
+only the local and CI stacks and production keeps the old definition: the drift stays until the next migration
+restates it (PR #312 edited a comment inside `public.matching_compare` that way and the drift check found it
+three weeks later). `check` fails a pull request that modifies or deletes a file under `supabase/migrations/`
+(the base branch's tip against the merge tree, `git diff --name-status`, seconds); additions pass. No escape
+hatch: a wrong migration is corrected by a new one. It does not catch the sibling problem, a new migration whose
+version sorts *below* one that is already applied: production then applies it last and a fresh stack replays it
+in version order, so column order and alike diverge for good.
 
 ## Playwright runs on a release
 
