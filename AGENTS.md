@@ -13,3 +13,7 @@ the CI `flows` job or any other Actions run on a branch unless the owner asked: 
 fails in seconds instead of queueing every member's request behind it. A file that also builds an index or
 backfills adds `set statement_timeout = '60s';`. `supabase db push` applies each file in its own transaction,
 so a file that gives up rolls back cleanly and the release can be retried (audit 2026-10-14, row 7).
+
+**The current definition of a database object is in `supabase/schema-snapshot/`** (generated, read-only, one file per
+function, table, policy set, trigger set, grants, cron). After a migration run `pnpm schema:snapshot` (from `web/`, local
+stack up and migrated) and commit the result; CI fails on a stale snapshot. Never edit the snapshot by hand.

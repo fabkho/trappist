@@ -175,6 +175,20 @@ jobs:
         if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
         run: supabase test db
 
+      # The migrations are applied on this stack: what the catalog says now must equal the
+      # committed supabase/schema-snapshot/ (a catalog query through `docker exec`, about 1 s).
+      # `pnpm schema:snapshot` regenerates it; the stack is the job's own (SUPABASE_WORKDIR).
+      - name: Schema snapshot is fresh
+        if: ${{ !cancelled() && steps.stack.outcome == 'success' }}
+        run: |
+          node scripts/schema-snapshot/run.mjs
+          if ! git diff --exit-code --stat supabase/schema-snapshot || [ -n "$(git ls-files --others --exclude-standard supabase/schema-snapshot)" ]; then
+            git status --short supabase/schema-snapshot
+            echo "::error::supabase/schema-snapshot/ is stale: a migration changed the database and the snapshot was not regenerated. Run 'supabase db reset && pnpm -C web schema:snapshot' and commit the result."
+            git diff supabase/schema-snapshot | head -200
+            exit 1
+          fi
+
       # The suite asks `supabase status` itself when these are unset; setting them
       # here keeps the CI run explicit about which stack it talks to. The service
       # role key is the local stack's (the member fixture asks the admin API for

@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "guide": "playwright test -c playwright.guide.config.ts",
-    "email:preview": "node scripts/preview-email.mjs"
+    "email:preview": "node scripts/preview-email.mjs",
+    "schema:snapshot": "node ../scripts/schema-snapshot/run.mjs"
   },
   "dependencies": {
     "@fabkho/ui": "github:fabkho/ui#v0.10.5",
