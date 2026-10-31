@@ -189,6 +189,32 @@ jobs:
             exit 1
           fi
 
+      # An applied migration is history. `supabase db push` records each file's version in
+      # supabase_migrations.schema_migrations and never reads the file again, so an edit after the
+      # deploy changes only the local and CI stacks and production keeps the old definition: the
+      # drift then stays until the next migration restates it (PR #312 edited a comment inside
+      # public.matching_compare this way and the drift check found it three weeks later). Additions
+      # are the only change allowed under supabase/migrations/.
+      #
+      # Seconds and no stack: a tree comparison against the base branch's tip, so no history, merge
+      # base or fetch depth matters. Placed after the stack steps on purpose: the steps above and
+      # below carry `if: !cancelled()`, but "Start Supabase" does not, so a failure before it leaves
+      # "Wait for Supabase" waiting 300 s for a file nobody will write. No escape hatch either: a
+      # migration that is wrong is corrected by the next one.
+      - name: Applied migrations are not edited
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "+refs/heads/$BASE:refs/remotes/origin/$BASE"
+          # A rename shows as a delete plus an add (`--no-renames`), so it fails like an edit.
+          changed="$(git diff --name-status --no-renames "origin/$BASE" HEAD -- supabase/migrations | awk '$1 != "A"')"
+          if [ -n "$changed" ]; then
+            echo "$changed"
+            echo "::error::supabase/migrations/ holds a modified or deleted file. Never edit an applied migration: 'supabase db push' has already recorded its version and will not re-read the file, so production keeps the old definition. Write a new migration instead and leave the old file as it is."
+            exit 1
+          fi
+
       # The suite asks `supabase status` itself when these are unset; setting them
       # here keeps the CI run explicit about which stack it talks to. The service
       # role key is the local stack's (the member fixture asks the admin API for
