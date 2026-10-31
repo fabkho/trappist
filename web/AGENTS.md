@@ -22,6 +22,15 @@ behavior explicit and its layers clean.
 - `pnpm guide` — the install guide's screenshots (`scripts/guide.spec.ts`, docs/guide/README.md). A script, not a test.
 - `pnpm build` — `nuxt generate` to `.output/public`.
 - No full typecheck runs (`nuxi typecheck`) unless asked.
+- `pnpm schema:snapshot` — regenerates `supabase/schema-snapshot/` from the running local stack.
+
+## Database (`supabase/`)
+- The current definition of a function, policy, trigger, table or grant is in `supabase/schema-snapshot/` (generated,
+  read-only, one file per object; its README has the layout), not in the newest migration that touched it. Read it
+  there; change it with a new migration, never by editing the snapshot.
+- After a migration: `supabase db reset` (or `start`), then `pnpm schema:snapshot`, and commit the result with the
+  migration. The PR check fails on a stale snapshot (`git diff --exit-code supabase/schema-snapshot`).
+- A release compares production with the snapshot (grants, functions, policies, cron) and warns on drift (docs/CI.md).
 
 ## Architecture
 - Page → Pinia store → repository in `app/data/` → `useBackend()`.

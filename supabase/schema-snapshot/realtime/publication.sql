@@ -1,0 +1,2 @@
+-- publication supabase_realtime (insert=t update=t delete=t truncate=t all tables=f)
+-- no tables
