@@ -14,6 +14,7 @@ import { dropDelays } from './drop'
 import { clusterMembers, memberFaces, type Face } from './faces'
 import { GERMANY, LOCATE_ZOOM, MAX_BOUNDS, MAX_ZOOM, MIN_ZOOM, REGION_ZOOM, type LngLat } from './geo'
 import { nextInstance } from './instances'
+import { edge, insetsPadding } from './insets'
 import { readMotion, type MapMotion } from './motion'
 import { addObstacles, setObstacles, setShelter, shelterGrid } from './obstacles'
 import { readColors, themedPaint, themeStyle } from './style'
@@ -68,8 +69,17 @@ let animate = props.dropFirst
 
 const MARGIN = 16
 
+/** How tall the map is, for the padding's ceiling: the container's own, else the screen's. */
+function height(): number {
+  return container.value?.clientHeight || window.innerHeight || 0
+}
+
+/**
+ * The chrome's room as MapLibre takes it (`insets.ts`): finite and never negative, whatever the page
+ * measured. A bad value here does not stop at one call — the camera keeps it and throws every frame.
+ */
 function padding() {
-  return { top: props.insets.top, bottom: props.insets.bottom, left: 0, right: 0 }
+  return insetsPadding(props.insets, height())
 }
 
 /** The faces for the current zoom: everyone folded where they overlap, her own face included. */
@@ -116,8 +126,9 @@ function refresh() {
 
 /** Where the obstacles under the chip row go: the strip above the top inset, as map points now. */
 function shelter(m: MapLibreMap): LngLat[] {
-  const { clientWidth } = m.getContainer()
-  return shelterGrid(clientWidth, props.insets.top).map(({ x, y }) => {
+  const { clientWidth, clientHeight } = m.getContainer()
+  // The same ceiling as the padding: no strip taller than the map, whatever the page measured.
+  return shelterGrid(clientWidth, edge(props.insets.top, clientHeight || height())).map(({ x, y }) => {
     const p = m.unproject([x, y])
     return [p.lng, p.lat]
   })

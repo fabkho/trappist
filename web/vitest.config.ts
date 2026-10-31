@@ -29,6 +29,8 @@ const shared = {
     alias: {
       '@': resolve('./app'),
       '~': resolve('./app'),
+      // Nuxt's name for the app's root, which the map's font files come in through.
+      '~~': resolve('./'),
       '#layers/ui': process.env.UI_LAYER || resolve('./node_modules/@fabkho/ui'),
       // The local chat layer (`layers/chat`), the same way.
       '#layers/chat': resolve('./layers/chat'),

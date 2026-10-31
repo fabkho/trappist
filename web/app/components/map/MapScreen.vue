@@ -4,6 +4,7 @@ import { weekendLabel } from '~/copy/volumes'
 import type { MapMember } from '~/data/members'
 import { useMapStore, type Camera } from '~/stores/map'
 import { useProfileStore } from '~/stores/profile'
+import { keepInsets } from './insets'
 
 /**
  * Karte for a complete profile (SPEC.md §4.3, docs/DESIGN.md §8): the map from
@@ -31,10 +32,15 @@ const attempt = ref(0)
 // the attribution), which sits on the tab bar.
 const bottom = ref<HTMLElement | null>(null)
 const insets = ref({ top: 0, bottom: 0 })
+/**
+ * Measures the chrome's room (`insets.ts`). Nothing is measured while the page is away or has no
+ * layout: a detached page reads zeros, and iOS hands out numbers below the viewport once its toolbar or
+ * the keyboard has moved (`bottom < 0`), which the camera cannot take at all. The last good value stays.
+ */
 function measure() {
-  const top = band.value?.getBoundingClientRect().bottom ?? 0
-  const floor = bottom.value ? window.innerHeight - bottom.value.getBoundingClientRect().top : 0
-  if (top !== insets.value.top || floor !== insets.value.bottom) insets.value = { top, bottom: floor }
+  if (!active) return
+  const next = keepInsets(insets.value, band.value, bottom.value, window.innerHeight)
+  if (next.top !== insets.value.top || next.bottom !== insets.value.bottom) insets.value = next
 }
 
 // The canvas waits until the store is hers (`open` forgets another member's
@@ -44,13 +50,9 @@ const opened = ref(false)
 // Karte stays in memory across tab switches (`definePageMeta({ keepalive: true })` on the page): the
 // map, its tiles, its camera and its faces are the same ones when she comes back. While the page is
 // away its DOM is detached, where every measurement reads zero, so nothing here may measure or load
-// until it is activated again.
+// until it is activated again (`measure` guards itself on `active`).
 let active = true
 let entered = false
-
-function onResize() {
-  if (active) measure()
-}
 
 /** Opens the map for the signed-in member: first visit and every return alike. */
 async function enter() {
@@ -64,10 +66,10 @@ async function enter() {
 
 let observer: ResizeObserver | undefined
 onMounted(() => {
-  observer = new ResizeObserver(onResize)
+  observer = new ResizeObserver(measure)
   if (band.value) observer.observe(band.value)
   if (bottom.value) observer.observe(bottom.value)
-  window.addEventListener('resize', onResize)
+  window.addEventListener('resize', measure)
   window.addEventListener('online', onOnline)
   void enter()
 })
@@ -103,7 +105,7 @@ watch(
 
 onBeforeUnmount(() => {
   observer?.disconnect()
-  window.removeEventListener('resize', onResize)
+  window.removeEventListener('resize', measure)
   window.removeEventListener('online', onOnline)
 })
 
