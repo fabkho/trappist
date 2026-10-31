@@ -30,9 +30,6 @@ behavior explicit and its layers clean.
   there; change it with a new migration, never by editing the snapshot.
 - After a migration: `supabase db reset` (or `start`), then `pnpm schema:snapshot`, and commit the result with the
   migration. The PR check fails on a stale snapshot (`git diff --exit-code supabase/schema-snapshot`).
-- An applied migration is never edited: a new migration carries the change. `check` fails when a pull request modifies or
-  deletes a file under `supabase/migrations/` (only additions pass); `supabase db push` will not re-read a file it
-  already recorded, so an edit after the deploy silently reaches the local stack alone.
 - A release compares production with the snapshot (grants, functions, policies, cron) and warns on drift (docs/CI.md).
 
 ## Architecture

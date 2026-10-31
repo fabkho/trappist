@@ -102,20 +102,17 @@ use `caffeinate -s` or Energy settings.
 ## Jobs, and why they are shaped so
 
 - **`check`** (`ci.yml`) is one job, so its minutes are rounded up once. In order:
-  1. First, before the stack: the **applied-migration guard**, a tree comparison against the base branch's
-     tip (`git diff --name-status`, a shallow fetch, seconds). Modifying or deleting a file under
-     `supabase/migrations/` fails it; only additions pass (below).
-  2. `supabase start` **in the background**, right after checkout and the CLI. It leaves out what the suites
+  1. `supabase start` **in the background**, right after checkout and the CLI. It leaves out what the suites
      never touch: Studio, imgproxy, the edge runtime, logs, vector, postgres-meta (`-x ...`); the push Edge
      Function is not served in CI, so `push-delivery.test.ts` skips itself. The images come from GitHub's
      registry (`SUPABASE_INTERNAL_IMAGE_REGISTRY=ghcr.io`): the CLI's default, AWS's public registry,
      throttled nearly every run ("toomanyrequests: Rate exceeded"). Each line of its log carries the time.
      Supabase's images are **not** cached: in Libellus restoring a `docker save` tarball measured slower than
      a plain pull. The pgTAP image is pulled alongside.
-  3. Meanwhile, at low priority (`nice`): `pnpm install`, `nuxt generate`, and the Vitest **unit** project
+  2. Meanwhile, at low priority (`nice`): `pnpm install`, `nuxt generate`, and the Vitest **unit** project
      (the files that import no stack fixture, about 370 tests in seconds). They are done about 40 seconds
      before the stack, so they cost no time; the pulls get the CPU first.
-  4. Once the stack is up: pgTAP (`supabase test db`), then the Vitest **stack** project (the data layer
+  3. Once the stack is up: pgTAP (`supabase test db`), then the Vitest **stack** project (the data layer
      and the stores against the real stack, three files at a time in CI (two locally), one module graph).
 
   The steps after the install run even if an earlier one failed, so one run reports every broken check.
@@ -167,13 +164,6 @@ than the local image), and from the publications only `supabase_realtime` (the r
 `supabase_realtime_messages_publication` gains a `realtime.messages_YYYY_MM_DD` table every day).
 `extensions.sql` holds what `pg_extension` says, so an extension the dashboard enables
 (`hypopg` and `index_advisor`, the Index Advisor) needs its migration like any other object.
-
-**An applied migration is never edited.** `supabase db push` records each file's version in
-`supabase_migrations.schema_migrations` and never reads the file again, so an edit after the deploy changes
-only the local and CI stacks and production keeps the old definition: the drift then stays until the next
-migration restates it. `check` fails a pull request that modifies or deletes a file under
-`supabase/migrations/` (base branch tip against the merge tree, `git diff --name-status`, seconds); additions
-pass. No escape hatch: a wrong migration is corrected by a new one.
 
 ## Playwright runs on a release
 
