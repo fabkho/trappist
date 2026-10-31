@@ -91,6 +91,27 @@ jobs:
       - name: Undo a sparse checkout left by an earlier job
         run: git sparse-checkout disable
 
+      # An applied migration is history. `supabase db push` records each file's version in
+      # supabase_migrations.schema_migrations and never reads the file again, so an edit after the
+      # deploy changes only the local and CI stacks and production keeps the old text (PR #312 did
+      # that to a comment inside public.matching_compare and the drift check found it three weeks
+      # later). Additions are the only change allowed under supabase/migrations/. Seconds, no
+      # stack: a tree comparison against the base branch's tip, no history or merge base needed.
+      # No escape: a migration that is wrong is corrected by the next migration.
+      - name: Applied migrations are not edited
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "+refs/heads/$BASE:refs/remotes/origin/$BASE"
+          # A rename shows as a delete plus an add (`--no-renames`), so it fails like an edit.
+          changed="$(git diff --name-status --no-renames "origin/$BASE" HEAD -- supabase/migrations | awk '$1 != "A"')"
+          if [ -n "$changed" ]; then
+            echo "$changed"
+            echo "::error::supabase/migrations/ holds a modified or deleted file. Never edit an applied migration: the next 'supabase db push' has already recorded its version and will not re-read the file, so production keeps the old definition. Write a new migration instead and leave the old file as it is."
+            exit 1
+          fi
+
       - uses: supabase/setup-cli@v3
         with:
           version: 2.119.0 # pinned: "latest" resolves via the GitHub API and gets rate-limited; matches local

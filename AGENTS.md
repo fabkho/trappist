@@ -17,3 +17,8 @@ so a file that gives up rolls back cleanly and the release can be retried (audit
 **The current definition of a database object is in `supabase/schema-snapshot/`** (generated, read-only, one file per
 function, table, policy set, trigger set, grants, cron). After a migration run `pnpm schema:snapshot` (from `web/`, local
 stack up and migrated) and commit the result; CI fails on a stale snapshot. Never edit the snapshot by hand.
+
+**An applied migration is never edited.** `supabase db push` records each file's version and never reads it again, so
+a change after the deploy reaches the local and CI stacks only and production keeps the old definition: the snapshot
+then differs from production for good. Fix a migrated object with a new migration; the PR check fails when a pull
+request modifies or deletes a file under `supabase/migrations/` (only additions pass, `.github/workflows/ci.yml`).
