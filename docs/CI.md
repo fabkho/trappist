@@ -157,6 +157,14 @@ stack the migrations just built, and fails when `git diff` finds a change (no ex
 `::warning::` and a step summary, never a failed deploy (a dashboard change, grants included, that no migration made).
 Nothing runs against production in a PR.
 
+The query records only what the app owns or relies on, because the platform's half drifts with Supabase's
+hosted images, not with a migration: from `storage` nothing but the grants of `storage.objects` and
+`storage.buckets` (hosted storage carries `iceberg_*`, `buckets_vectors` and friends in a different version
+than the local image), and from the publications only `supabase_realtime` (the realtime platform's
+`supabase_realtime_messages_publication` gains a `realtime.messages_YYYY_MM_DD` table every day).
+`extensions.sql` holds what `pg_extension` says, so an extension the dashboard enables
+(`hypopg` and `index_advisor`, the Index Advisor) needs its migration like any other object.
+
 ## Playwright runs on a release
 
 The e2e flows (`web/e2e`: 18 WebKit flows and one Chromium flow that stays local, since the e2e diet of 2026-10-14, `docs/plans/ci-cost.md` §2 and §10; there were 66 before it) run on a developer's machine:

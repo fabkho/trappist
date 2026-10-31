@@ -183,7 +183,7 @@ begin
   end if;
 
   -- Auto-Buy-Autor:innen: shared authors, rarity-weighted, scaled like the long book lists
-  -- (an empty list is unknown in matching, never different). Counts only when both have a list.
+  -- (docs/plans/profile-fields-r8.md, "Matching"). Counts only when both have a list.
   if jsonb_array_length(coalesce(me.autobuy, '[]')) > 0 and jsonb_array_length(coalesce(o.autobuy, '[]')) > 0 then
     v_ab_f := sqrt(3.0 / greatest(3, least(jsonb_array_length(me.autobuy), jsonb_array_length(o.autobuy))));
     for r in

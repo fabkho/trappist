@@ -18,8 +18,12 @@ The migrations in `supabase/migrations/` stay the source of truth; this folder i
 | `realtime/publication.sql` | realtime publications and their tables |
 | `extensions.sql` | installed extensions |
 
-Left out on purpose: `auth`, `storage` (except its policies and our triggers on it), `realtime`,
-`extensions` and the other platform schemas; versions, OIDs, timestamps and data.
+Left out on purpose: `auth`, `realtime`, `extensions` and the other platform schemas; versions, OIDs,
+timestamps and data. From `storage` only what the app owns or relies on: the policies, triggers and grants
+of `storage.objects`, and the grants of `storage.buckets`. The rest of `storage` is the platform's own and
+differs between the hosted version and the local image. Same for publications: only `supabase_realtime`,
+never the realtime platform's `supabase_realtime_messages_publication`, which gains a
+`realtime.messages_YYYY_MM_DD` table every day. So the release's drift check compares like with like.
 
 ## Regenerate
 

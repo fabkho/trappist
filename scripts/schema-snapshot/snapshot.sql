@@ -17,6 +17,15 @@ with
        and c.oid not in (select objid from ext_objs)
   ),
   app_rels as (select * from rels where nspname = 'public'),
+  -- Objects whose grants are recorded: `public`, and the two storage tables the app owns a policy
+  -- on. The rest of `storage` (`buckets_analytics`, `s3_multipart_uploads*`, `buckets_vectors`,
+  -- `iceberg_*`, ...) is platform-managed: hosted storage and the local image do not carry the
+  -- same tables, and no migration grants on them, so recording them only produced drift.
+  grant_rels as (
+    select * from rels
+     where nspname = 'public'
+        or (nspname = 'storage' and relname in ('objects', 'buckets'))
+  ),
   -- grantee 0 is PUBLIC
   fmt_grantee as (select 0::oid as oid, 'public'::text as name
                   union all select r.oid, r.rolname from pg_roles r where r.rolname in (select name from roles)),
@@ -73,7 +82,7 @@ with
     select r.oid, r.qname, r.relkind, g.name as grantee, p.privilege_type,
            format('grant %s on %s %s to %s;', lower(p.privilege_type),
                   case when r.relkind in ('v', 'm') then 'table' else 'table' end, r.qname, g.name) as line
-      from rels r
+      from grant_rels r
       cross join lateral aclexplode(coalesce(r.relacl, acldefault('r', r.relowner))) p
       join fmt_grantee g on g.oid = p.grantee
   ),
@@ -81,7 +90,7 @@ with
   col_priv as (
     select r.oid, r.qname, g.name as grantee,
            format('grant %s (%I) on table %s to %s;', lower(p.privilege_type), a.attname, r.qname, g.name) as line
-      from rels r
+      from grant_rels r
       join pg_attribute a on a.attrelid = r.oid and a.attnum > 0 and not a.attisdropped and a.attacl is not null
       cross join lateral aclexplode(a.attacl) p
       join fmt_grantee g on g.oid = p.grantee
@@ -234,6 +243,9 @@ with
     select 'realtime/publication.sql' as path,
            coalesce(string_agg(body, E'\n\n' order by pubname), '-- no publications') || E'\n' as content
       from (
+        -- Only the app's own publication. `supabase_realtime_messages_publication` and the
+        -- `realtime.messages_YYYY_MM_DD` tables it carries are platform-managed (a new partition
+        -- every day), and Postgres' own `pg_*` publications are never the app's.
         select p.pubname,
                format(E'-- publication %I (insert=%s update=%s delete=%s truncate=%s all tables=%s)\n%s',
                       p.pubname, p.pubinsert, p.pubupdate, p.pubdelete, p.pubtruncate, p.puballtables,
@@ -245,7 +257,7 @@ with
                                                  E'\n' order by pt.schemaname, pt.tablename)
                                   from pg_publication_tables pt where pt.pubname = p.pubname), '-- no tables')) as body
           from pg_publication p
-         where p.pubname not like 'pg\_%'
+         where p.pubname = 'supabase_realtime'
       ) pubs
   ),
 
