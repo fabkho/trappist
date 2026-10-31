@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.30.4](https://github.com/fabkho/trappist/compare/v1.30.3...v1.30.4) (2026-10-31)
+
+
+### Fixes
+
+* **map:** the camera's padding is never negative or NaN ([#359](https://github.com/fabkho/trappist/issues/359)) ([af7d2d1](https://github.com/fabkho/trappist/commit/af7d2d13cd388d051ca7683015687cdb79447cd2))
+
 ## [1.30.3](https://github.com/fabkho/trappist/compare/v1.30.2...v1.30.3) (2026-10-30)
 
 
