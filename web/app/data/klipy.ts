@@ -1,50 +1,36 @@
-import type { Loaded } from './result'
-import { failed, loaded } from './result'
+import {
+  createKlipy as createLayerKlipy,
+  customerIdFor as layerCustomerIdFor,
+  klipyUrl as layerKlipyUrl,
+  type GifPage,
+  type KlipyOptions as LayerKlipyOptions,
+} from '#layers/chat/app/utils/klipy'
+import { failed, loaded, type Loaded } from './result'
 import { translateChatError } from './chat'
 
 /**
- * The chat's GIF picker talks to KLIPY (https://docs.klipy.com) straight from the member's
- * phone, as KLIPY's integration requirements ask: requests and media loads come from the
- * end user's client, the media URLs are used as the API returns them (never copied into our
- * storage), the results are shown in the order they come (no blending, no filtering of ours;
- * filtering is the Partner Panel's), and KLIPY's content is its own grid.
- *
- * The app key is part of the request path (`/api/v1/{key}/gifs/search`), so it ships in the
- * bundle on purpose (NUXT_PUBLIC_KLIPY_KEY, like the other public keys). KLIPY allows the
- * browser to call (CORS `*`) and answers with `Cache-Control: public, max-age=21600`, so a
- * repeated search costs the browser's cache, not a call (a test key has 100 calls an hour).
- *
- * What KLIPY learns: the search words, the member's IP address and device data (it is the
- * phone asking), and an opaque id (`customer_id`, see `customerIdFor`). Nothing else.
+ * The GIF picker's KLIPY client lives in the chat layer (`layers/chat/app/utils/klipy.ts`, docs/plans/groups.md, „Port to
+ * BetterReads“): the URLs, the answers' reading, the request guard and the calls, with codes for what goes wrong. What stays
+ * here is this app's: the topic chips and their search words (German chips, English words), the language, the salt of the
+ * `customer_id` hash, and the sentences. The rest is re-exported, so the stores, the pages and the tests keep their imports.
  */
 
-export const KLIPY_BASE = 'https://api.klipy.com'
-/** Where KLIPY's media lives (docs: "Network requirements"); the database accepts only these hosts. */
-export const KLIPY_MEDIA_HOST = /^https:\/\/static[0-9]*\.klipy\.com\//
+export {
+  CONTENT_FILTER,
+  KLIPY_BASE,
+  KLIPY_MEDIA_HOST,
+  klipyShareUrl,
+  latestRequest,
+  MAX_QUERY,
+  PAGE_SIZE,
+  toGif,
+  toPage,
+  type GifItem,
+  type GifPage,
+} from '#layers/chat/app/utils/klipy'
 
-/** Results per page: a dozen, so a screen of the grid is one call. */
-export const PAGE_SIZE = 12
-/** KLIPY's strictest content filter level, on every request (the Partner Panel's setting is the same). */
-export const CONTENT_FILTER = 'high'
 /** The language of the member (ISO 3166 alpha-2 country, as KLIPY wants `locale`). */
 export const LOCALE = 'de'
-
-/** A GIF in the picker: KLIPY's slug, the grid's preview, and what a tap sends. */
-export type GifItem = {
-  /** KLIPY's slug: its id for the share call. */
-  id: string
-  /** The preview's size (the grid keeps the shape before it loads). */
-  width: number
-  height: number
-  /** The preview in the grid (a small animated WebP). */
-  preview: string
-  /** The rendition the chat message holds (a bigger animated WebP) and its size. */
-  url: string
-  sentWidth: number
-  sentHeight: number
-}
-/** One page; `next` is the number of the next page, null on the last. */
-export type GifPage = { items: GifItem[]; next: number | null }
 
 /**
  * What the picker shows while nothing is searched: a bookish topic (one KLIPY search each;
@@ -60,185 +46,36 @@ export const TOPIC_QUERIES: Record<Exclude<GifFeed, 'trending'>, string> = {
   buecher: 'books',
 }
 
-export const MAX_QUERY = 50
-
-// --------------------------------------------------------------- responses
-
-type Rendition = { url?: unknown; width?: unknown; height?: unknown }
-type Sizes = Record<string, Record<string, Rendition | undefined> | undefined>
-
-const num = (value: unknown): number => {
-  const n = typeof value === 'number' ? value : Number.parseInt(String(value ?? ''), 10)
-  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0
-}
-
-/** The first of `sizes` that has an animated WebP: its URL and size, or null. */
-function webp(file: Sizes | undefined, sizes: readonly string[]): { url: string; width: number; height: number } | null {
-  for (const size of sizes) {
-    const r = file?.[size]?.webp
-    if (!r || typeof r.url !== 'string' || !KLIPY_MEDIA_HOST.test(r.url)) continue
-    const width = num(r.width)
-    const height = num(r.height)
-    if (width > 0 && height > 0) return { url: r.url, width, height }
-  }
-  return null
-}
-
-/** One result as the picker's item; null when it has no usable WebP or no slug. */
-export function toGif(raw: unknown): GifItem | null {
-  const gif = raw as { slug?: unknown; file?: Sizes } | null
-  if (!gif || typeof gif.slug !== 'string' || gif.slug === '') return null
-  const preview = webp(gif.file, ['sm', 'md', 'xs', 'hd'])
-  const sent = webp(gif.file, ['md', 'sm', 'hd', 'xs'])
-  if (!preview || !sent) return null
-  return {
-    id: gif.slug,
-    width: preview.width,
-    height: preview.height,
-    preview: preview.url,
-    url: sent.url,
-    sentWidth: sent.width,
-    sentHeight: sent.height,
-  }
-}
-
-/** A page from the body of a search or trending answer; null when it is not one. */
-export function toPage(body: unknown): GifPage | null {
-  const root = body as { result?: unknown; data?: { data?: unknown; current_page?: unknown; has_next?: unknown } } | null
-  if (!root || root.result !== true || !root.data || !Array.isArray(root.data.data)) return null
-  const items: GifItem[] = []
-  const seen = new Set<string>()
-  for (const raw of root.data.data) {
-    const gif = toGif(raw)
-    if (gif && !seen.has(gif.id)) {
-      seen.add(gif.id)
-      items.push(gif)
-    }
-  }
-  const page = num(root.data.current_page) || 1
-  return { items, next: root.data.has_next === true ? page + 1 : null }
-}
-
-// ---------------------------------------------------------------- requests
-
-/**
- * The search URL, or trending without `q`. The key is in the path, as KLIPY has it; the
- * member's words are `q`, the language `locale`, the strictest `content_filter`, and only
- * WebP is asked for (the grid and the bubble use nothing else).
- */
+/** The search URL in this app's language (see the layer's `klipyUrl`). */
 export function klipyUrl(key: string, q: string | null, page: number, customerId: string | null): string {
-  const params = new URLSearchParams({
-    page: String(Math.max(1, Math.floor(page))),
-    per_page: String(PAGE_SIZE),
-    locale: LOCALE,
-    content_filter: CONTENT_FILTER,
-    format_filter: 'webp',
-  })
-  if (q) params.set('q', q)
-  if (customerId) params.set('customer_id', customerId)
-  return `${KLIPY_BASE}/api/v1/${encodeURIComponent(key)}/gifs/${q ? 'search' : 'trending'}?${params}`
-}
-
-/** KLIPY's share trigger: which GIF a search led to (`POST /gifs/share/{slug}`), so its ranking learns. */
-export function klipyShareUrl(key: string, slug: string): string {
-  return `${KLIPY_BASE}/api/v1/${encodeURIComponent(key)}/gifs/share/${encodeURIComponent(slug)}`
+  return layerKlipyUrl(key, q, page, customerId, LOCALE)
 }
 
 /**
- * An opaque, stable id for KLIPY's `customer_id` (it asks for one per user to rank and to
- * count users): the SHA-256 of our own label and the member's id, in hex. KLIPY gets neither
- * her id nor her e-mail address, and cannot get from it to her.
+ * The opaque id KLIPY ranks by, from this app's own label and the member's id. The label is unchanged since the first release
+ * on purpose: a new one would make every member a new user to KLIPY.
  */
-export async function customerIdFor(memberId: string): Promise<string | null> {
-  const subtle = globalThis.crypto?.subtle
-  if (!subtle) return null
-  const bytes = await subtle.digest('SHA-256', new TextEncoder().encode(`bookretreats-klipy:${memberId}`))
-  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('')
+export function customerIdFor(memberId: string): Promise<string | null> {
+  return layerCustomerIdFor(memberId, 'bookretreats-klipy:')
 }
 
-export type KlipyOptions = {
-  /** The app key (NUXT_PUBLIC_KLIPY_KEY). */
-  key: string
-  /** The opaque id of the signed-in member (`customerIdFor`), or null. */
-  customerId?: () => Promise<string | null>
-  fetchImpl?: typeof fetch
-}
-
-/**
- * Which of several overlapping requests may still show: the last one started. A chip tapped
- * while another topic is loading starts a new one, and the answer that comes back late is
- * dropped, so the grid always ends on the last tap.
- */
-export function latestRequest() {
-  let current = 0
-  return {
-    /** A new request; the ones before it are stale from now on. */
-    start(): number {
-      return ++current
-    },
-    /** Whether `ticket` is still the newest request. */
-    isCurrent(ticket: number): boolean {
-      return ticket === current
-    },
-    /** Stale every request in flight, without starting one. */
-    cancel(): void {
-      current++
-    },
-  }
-}
+export type KlipyOptions = Pick<LayerKlipyOptions, 'key' | 'customerId' | 'fetchImpl'>
 
 /** The GIF picker's calls to KLIPY, with the sentences of the app for what goes wrong. */
-export function createKlipy({ key, customerId, fetchImpl = fetch }: KlipyOptions) {
-  const id = async () => (customerId ? await customerId().catch(() => null) : null)
-  /** Each topic's first page, kept for this client's life (see `gifs`). */
-  const firstPages = new Map<GifFeed, Promise<Loaded<GifPage>>>()
-
-  async function get(q: string | null, page: number): Promise<Loaded<GifPage>> {
-    let res: Response
-    try {
-      res = await fetchImpl(klipyUrl(key, q, page, await id()))
-    } catch {
-      return failed(translateChatError('failed to fetch'))
-    }
-    if (!res.ok) return failed(translateChatError('klipy_unavailable'))
-    const body = await res.json().catch(() => null)
-    const result = toPage(body)
-    return result ? loaded(result) : failed(translateChatError('klipy_unavailable'))
-  }
+export function createKlipy({ key, customerId, fetchImpl }: KlipyOptions) {
+  const klipy = createLayerKlipy({ key, locale: LOCALE, topics: { ...TOPIC_QUERIES, trending: null }, customerId, fetchImpl })
 
   return {
     /**
      * Search (`q` set), or with `q` empty the `feed`: a topic's search or trending. `page` starts
      * at 1; the page's `next` is the one after.
      */
-    gifs(q: string, page = 1, feed: GifFeed = 'trending'): Promise<Loaded<GifPage>> {
-      const words = q.trim().slice(0, MAX_QUERY)
-      if (words) return get(words, page)
-      if (page > 1) return get(feed === 'trending' ? null : TOPIC_QUERIES[feed], page)
-      // A topic's first page is kept for as long as this client lives (the picker's, the session's):
-      // switching back costs no call. A failure is not kept, and a call in flight is shared.
-      const kept = firstPages.get(feed)
-      if (kept) return kept
-      const pending = get(feed === 'trending' ? null : TOPIC_QUERIES[feed], 1)
-      firstPages.set(feed, pending)
-      void pending.then((result) => {
-        if (result.error !== null) firstPages.delete(feed)
-      })
-      return pending
+    async gifs(q: string, page = 1, feed: GifFeed = 'trending'): Promise<Loaded<GifPage>> {
+      const result = await klipy.gifs(q, page, feed)
+      if (result.ok) return loaded(result.value)
+      return failed(translateChatError(result.error === 'network' ? 'failed to fetch' : 'klipy_unavailable'))
     },
 
-    /** Tells KLIPY which GIF she sent (and the words that found it); fire and forget. */
-    async share(gif: GifItem, q: string): Promise<void> {
-      try {
-        const customer = await id()
-        await fetchImpl(klipyShareUrl(key, gif.id), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...(customer ? { customer_id: customer } : {}), ...(q ? { q } : {}) }),
-        })
-      } catch {
-        // Analytics only: a failure changes nothing for her.
-      }
-    },
+    share: klipy.share,
   }
 }

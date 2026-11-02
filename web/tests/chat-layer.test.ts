@@ -63,6 +63,9 @@ describe('the chat layer', () => {
         'app/utils/thread.ts',
         'app/utils/chapters.ts',
         'app/utils/veil.ts',
+        'app/utils/photo.ts',
+        'app/utils/klipy.ts',
+        'app/utils/errors.ts',
         'app/composables/useThread.ts',
         'app/composables/useBuddyRead.ts',
       ]),
@@ -121,6 +124,18 @@ describe('the chat layer', () => {
             return hit ? [`${nameOf(file)}:${index + 1} says „${hit[0]}“`] : []
           }),
       )
+    expect(offenders).toEqual([])
+  })
+
+  it('has no German in it, comments included', () => {
+    const offenders = files.flatMap((file) =>
+      sourceOf(file)
+        .split('\n')
+        .flatMap((line, index) => {
+          const hit = /[äöüß]/i.exec(line)
+          return hit ? [`${nameOf(file)}:${index + 1} has „${hit[0]}“`] : []
+        }),
+    )
     expect(offenders).toEqual([])
   })
 
