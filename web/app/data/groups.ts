@@ -407,12 +407,15 @@ export function toResult<T>(answer: Loaded<T>): Result<T> {
   return { ok: false, error: answer.error, retryable: isRetryable({ error: answer.error, field: null }) }
 }
 
-/** A message as the layer's `ChatRecord` (the group chat has no chapter: `chapterId` null). */
+/**
+ * A message as the layer's `ChatRecord`: the app's `chapterId` (the `chapter_id` column) is the layer's `threadId`, and the
+ * group chat has none.
+ */
 export function toChatRecord(message: Message): ChatRecord {
   return {
     id: message.id,
     conversationId: message.conversationId,
-    chapterId: message.chapterId,
+    threadId: message.chapterId,
     senderId: message.senderId,
     clientId: message.clientId,
     kind: message.kind,
@@ -471,25 +474,25 @@ export function createChatAdapter(client: SupabaseClient, deps: ChatAdapterDeps)
   return {
     me: deps.me,
     can: (action, conversationId) => deps.can?.(action, conversationId) ?? action === 'write',
-    async page({ conversationId, chapterId, before, after, limit }) {
+    async page({ conversationId, threadId, before, after, limit }) {
       const answer =
         after !== undefined && after !== null
-          ? await chat.messagesSince(conversationId, after, chapterId)
-          : await chat.messages(conversationId, { before: before ?? null, limit, chapterId })
+          ? await chat.messagesSince(conversationId, after, threadId)
+          : await chat.messages(conversationId, { before: before ?? null, limit, chapterId: threadId })
       if (answer.error !== null) return toResult(answer)
       const list = Array.isArray(answer.data) ? answer.data : answer.data.messages
       return { ok: true, value: list.map(toChatRecord) }
     },
     async send(job: SendJob) {
-      const where = { chapterId: job.chapterId, spoiler: job.spoiler }
+      const where = { chapterId: job.threadId, spoiler: job.spoiler }
       const answer =
         job.kind === 'media' && job.media
           ? await chat.sendMedia(job.conversationId, job.media as Parameters<typeof chat.sendMedia>[1], job.clientId, job.replyTo, where)
           : await chat.send(job.conversationId, job.body, job.clientId, job.replyTo, where)
       return answer.error === null ? { ok: true, value: toChatRecord(answer.data) } : toResult(answer)
     },
-    async markRead({ conversationId, chapterId, upTo }) {
-      const answer = await chat.markRead(conversationId, upTo, chapterId)
+    async markRead({ conversationId, threadId, upTo }) {
+      const answer = await chat.markRead(conversationId, upTo, threadId)
       return answer.error === null ? { ok: true, value: undefined } : toResult(answer)
     },
     async react(messageId, emoji) {

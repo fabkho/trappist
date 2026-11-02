@@ -42,11 +42,13 @@ behavior explicit and its layers clean.
 - Authorization lives in the database (RLS), never in the client.
 - **The chat layer, `layers/chat/`** (docs/plans/groups.md, „Port to BetterReads“): framework-free TypeScript behind an adapter
   (`types/adapter.ts`, filled by `data/groups.ts` and `data/buddyReads.ts`): the send queue (`utils/queue.ts`), the thread
-  (`utils/thread.ts`, `composables/useThread.ts`), the invitation state (`utils/inviteState.ts`), a buddy read's chapters and veil
+  (`utils/thread.ts`, `composables/useThread.ts`), a buddy read's chapters and veil
   (`utils/chapters.ts`, `utils/veil.ts`, `composables/useBuddyRead.ts`). **Rules:** it never imports the app (no `~/`, no Pinia, no
   Supabase, no auto-imports), only itself, `vue` and the base (`#layers/ui/…`, `@fabkho/ui/pure/…`); no word of this app's domain
   (Orga, Verbinden, Wochenende, Volume, Feed, Gastgeberin). `tests/chat-layer.test.ts` fails the build when a rule breaks. The app
   reaches it as `#layers/chat/app/…`; `app/data/*.ts` import only its types; the Pinia stores stay in the app and call its rules.
+  Its contract names a thread, not this app's chapter: `ChatRecord` and `SendJob` carry `threadId`, and `Message.chapterId` (the `chapter_id`
+  column) is mapped onto it in `data/groups.ts`. The call's invitation state is the app's (`components/feed/inviteState.ts`).
   The layer holds rules, not components: a generic component goes to the base (D25). The layer has no README of its own; this block is it.
 - **Every read costs the shared database** (r10, still on the Free plan: about forty members at once saturated its CPU). The tab
   bar remounts after every chat and post, and a return to the foreground fires the live channel's `resync`, the

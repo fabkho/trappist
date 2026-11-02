@@ -19,8 +19,8 @@ export interface ThreadMessage {
 }
 
 /** A thread is one conversation, or one chapter of a buddy read inside a conversation. */
-export function threadKey(conversationId: Id, chapterId: Id | null = null): string {
-  return chapterId ? `${conversationId}#${chapterId}` : conversationId
+export function threadKey(conversationId: Id, threadId: Id | null = null): string {
+  return threadId ? `${conversationId}#${threadId}` : conversationId
 }
 
 /** The server's time order: oldest first, microseconds kept (a `Date` drops them). */

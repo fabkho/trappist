@@ -140,9 +140,9 @@ export function toFeedBook(client: SupabaseClient, row: FeedBookRow | null | und
 }
 
 /**
- * Her row in the call's group, as `inviteState` (the chat layer) takes it, from the four answers of `feed_book`: in it;
- * invited (left it herself, or never came in); out although the group takes new readers and she joined the read (an admin
- * removed her: the one case that is neither); none otherwise.
+ * Her row in the call's group, as `inviteState` (components/feed/inviteState.ts) takes it, from the four answers of `feed_book`:
+ * in it; invited (left it herself, or never came in); out although the group takes new readers and she joined the read (an
+ * admin removed her: the one case that is neither); none otherwise.
  */
 export function chatMembership(book: Pick<FeedBook, 'groupId' | 'inGroup' | 'invited' | 'groupOpen' | 'joined'>): 'active' | 'left' | 'removed' | null {
   if (book.groupId === null) return null

@@ -90,11 +90,11 @@ export function createPeeks(storage: PeekStorage, key: string) {
     }
   }
   return {
-    has: (chapterId: Id) => read().has(chapterId),
-    add(chapterId: Id) {
+    has: (threadId: Id) => read().has(threadId),
+    add(threadId: Id) {
       const all = read()
-      if (all.has(chapterId)) return
-      all.add(chapterId)
+      if (all.has(threadId)) return
+      all.add(threadId)
       try {
         storage.set(key, JSON.stringify([...all]))
       } catch {

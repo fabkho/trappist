@@ -1,9 +1,9 @@
-import { inviteState, type InviteState } from '#layers/chat/app/utils/inviteState'
+import { inviteState, type InviteState } from '~/components/feed/inviteState'
 import type { FeedPost } from '~/data/feed'
 import { chatMembership, inviteeNames } from '~/data/feedBook'
 
 /**
- * What a call's group chat shows to its viewer (docs/plans/groups.md, § UI's table): the chat layer's `inviteState` from the
+ * What a call's group chat shows to its viewer (docs/plans/groups.md, § UI's table): `inviteState` from the
  * post's book, the same for the card under the call and for the sheet „Wer liest mit?“.
  */
 export function chatStateOf(post: FeedPost): InviteState {

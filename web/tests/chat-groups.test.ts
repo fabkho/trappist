@@ -132,17 +132,17 @@ describe('a group, read and written by its members', () => {
       live: () => () => undefined,
       storage: { get: () => null, set: () => undefined, remove: () => undefined },
     })
-    const sent = await adapter.send({ conversationId: group, chapterId: null, clientId: newClientId(), kind: 'text', body: 'Über den Adapter', replyTo: null, spoiler: false, createdAt: new Date().toISOString() })
+    const sent = await adapter.send({ conversationId: group, threadId: null, clientId: newClientId(), kind: 'text', body: 'Über den Adapter', replyTo: null, spoiler: false, createdAt: new Date().toISOString() })
     expect(sent.ok).toBe(true)
     if (!sent.ok) return
-    expect(sent.value).toMatchObject({ conversationId: group, kind: 'text', body: 'Über den Adapter', senderId: berit.id, chapterId: null })
-    const page = await adapter.page({ conversationId: group, chapterId: null, limit: 3 })
+    expect(sent.value).toMatchObject({ conversationId: group, kind: 'text', body: 'Über den Adapter', senderId: berit.id, threadId: null })
+    const page = await adapter.page({ conversationId: group, threadId: null, limit: 3 })
     expect(page.ok && page.value.map((r) => r.body)).toContain('Über den Adapter')
-    expect((await adapter.markRead({ conversationId: group, chapterId: null, upTo: sent.value.createdAt })).ok).toBe(true)
+    expect((await adapter.markRead({ conversationId: group, threadId: null, upTo: sent.value.createdAt })).ok).toBe(true)
     expect(adapter.can('write', group)).toBe(true)
     const stranger = await member('Sven Fremd')
     const refused = await createChatAdapter(stranger.client, { me: () => stranger.id, live: () => () => undefined, storage: { get: () => null, set: () => undefined, remove: () => undefined } })
-      .send({ conversationId: group, chapterId: null, clientId: newClientId(), kind: 'text', body: 'Hallo', replyTo: null, spoiler: false, createdAt: new Date().toISOString() })
+      .send({ conversationId: group, threadId: null, clientId: newClientId(), kind: 'text', body: 'Hallo', replyTo: null, spoiler: false, createdAt: new Date().toISOString() })
     expect(refused).toEqual({ ok: false, error: 'Dieses Gespräch ist gerade nicht verfügbar.', retryable: false })
   })
 

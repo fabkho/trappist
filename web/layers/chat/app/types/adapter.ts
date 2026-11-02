@@ -4,6 +4,8 @@
 //
 // Words never pass through it: the pure modules return codes, the composables return state, the app's components
 // word them. Types only: this file has no runtime code, so it may be imported from anywhere.
+//
+// The app's words are no part of it: a thread is a chapter of a buddy read, a Section in another app.
 
 export type Id = string
 
@@ -14,8 +16,11 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: string; ret
 export interface ChatRecord {
   id: Id
   conversationId: Id
-  /** The buddy-read chapter it belongs to; null in the conversation itself. */
-  chapterId: Id | null
+  /**
+   * The thread it belongs to, when the conversation has more than one: a thread is a chapter of a buddy read, a Section in
+   * another app. Null in the conversation itself.
+   */
+  threadId: Id | null
   /** Null for a system line and for a member who has gone. */
   senderId: Id | null
   clientId: Id | null
@@ -31,7 +36,7 @@ export interface ChatRecord {
 /** One send, as the queue keeps it until the app has delivered it. */
 export interface SendJob {
   conversationId: Id
-  chapterId: Id | null
+  threadId: Id | null
   clientId: Id
   kind: string
   body: string
@@ -57,9 +62,9 @@ export interface ChatAdapter {
   /** The signed-in member. */
   me(): Id | null
   can(action: ChatAction, conversationId: Id): boolean
-  page(q: { conversationId: Id; chapterId: Id | null; before?: string; after?: string; limit: number }): Promise<Result<ChatRecord[]>>
+  page(q: { conversationId: Id; threadId: Id | null; before?: string; after?: string; limit: number }): Promise<Result<ChatRecord[]>>
   send(job: SendJob): Promise<Result<ChatRecord>>
-  markRead(q: { conversationId: Id; chapterId: Id | null; upTo: string }): Promise<Result<void>>
+  markRead(q: { conversationId: Id; threadId: Id | null; upTo: string }): Promise<Result<void>>
   react(messageId: Id, emoji: string | null): Promise<Result<void>>
   upload(conversationId: Id, file: Blob, kind: 'image' | 'voice'): Promise<Result<{ path: string }>>
   sign(paths: string[]): Promise<Result<Record<string, string>>>
@@ -130,7 +135,7 @@ export interface BuddyReadAdapter {
   setMarker(id: Id, readThrough: number): Promise<Result<void>>
   setChapters(id: Id, plan: ChapterPlan): Promise<Result<void>>
   /** Which veiled chapters she opened anyway; device-local. */
-  peeked: { has(chapterId: Id): boolean; add(chapterId: Id): void }
+  peeked: { has(threadId: Id): boolean; add(threadId: Id): void }
 }
 
 /** The app's way into a group: a call to read together, a link or an invitation. */

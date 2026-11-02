@@ -1191,7 +1191,7 @@ last admin), `group-manage-store.test.ts` (the create flow and the management ca
 wrapper over the real `UiCheckList`), pgTAP `chat_groups_*`; screenshots (made locally, not committed): `web/scripts/groups-g4-shots.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Gruppenchat aus einem Aufruf  (web: `components/feed/FeedBookCall.vue`, `FeedBookChat.vue`, `FeedBookChatMenu.vue`, `FeedBookJoinerList.vue`, `FeedBookHost.vue`, `stores/feed.ts`, `copy/feedBook.ts`, `data/feedBook.ts`, `layers/chat/app/utils/inviteState.ts`; server: `create_buddy_group`, `join_buddy_group`, `dismiss_buddy_group_invite`, `set_book_chat`, `feed_book` / `feed_post`; docs/plans/groups.md, „From a call to a group“, G6, mock g8, g15–g17)
+### Gruppenchat aus einem Aufruf  (web: `components/feed/FeedBookCall.vue`, `FeedBookChat.vue`, `FeedBookChatMenu.vue`, `FeedBookJoinerList.vue`, `FeedBookHost.vue`, `stores/feed.ts`, `copy/feedBook.ts`, `data/feedBook.ts`, `components/feed/inviteState.ts`; server: `create_buddy_group`, `join_buddy_group`, `dismiss_buddy_group_invite`, `set_book_chat`, `feed_book` / `feed_post`; docs/plans/groups.md, „From a call to a group“, G6, mock g8, g15–g17)
 Purpose: the author of a „Wer liest mit?“ call makes its group once somebody is dabei, and the joiners are **invited, not added** (D24): nobody lands in a chat she did not choose. The line under the card (in the call's card and in its sheet) says what she can do next. No button before „Ich bin dabei“.
 States, the chat line (`feed.bookChat`) of the card and the sheet:
 - Author, nobody dabei yet: „Noch kein Gruppenchat“ and „Erstellen kannst du ihn, sobald jemand dabei ist.“ (`feed.bookChatNone`, `feed.bookChatNote`); no button.
