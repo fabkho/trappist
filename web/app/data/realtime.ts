@@ -1,4 +1,13 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js'
+import {
+  COLD_START_RESYNC_MS,
+  subscribeTopic,
+  type ChannelLike,
+  type ChannelStatus,
+  type RealtimeLike,
+  type TopicChannel,
+  type TopicHandlers,
+} from '#layers/chat/app/utils/liveChannel'
 import type { ConnectionState } from './connections'
 import { isReaction, toMessage, type Message, type MessageRow, type ReactionEmoji } from './chat'
 
@@ -53,39 +62,11 @@ export type RealtimeEvent =
   | { type: 'feed.new'; postId: string; authorId: string; visibility: 'all' | 'friends' }
   | { type: 'feed.comment'; postId: string }
 
-/**
- * - `connecting`: joining for the first time.
- * - `live`: joined; events arrive.
- * - `reconnecting`: the connection dropped; supabase-js rejoins by itself. When
- *   it is `live` again, `onResync` fires: read what was missed.
- * - `refused`: the database would not let her join (not signed in, or not her
- *   topic). Nothing is retried; subscribe again after signing in.
- * - `closed`: unsubscribed.
- */
-export type ChannelStatus = 'connecting' | 'live' | 'reconnecting' | 'refused' | 'closed'
-
-export type MemberChannelHandlers = {
-  onEvent: (event: RealtimeEvent) => void
-  onStatus?: (status: ChannelStatus) => void
-  /**
-   * Read from the tables what may have been missed: fires when the channel is
-   * live again after a drop, and once `COLD_START_RESYNC_MS` after the first
-   * join (a Realtime server that was idle starts streaming the database's
-   * broadcasts a moment after the join; what was written in that moment only
-   * the tables have). `reason` says which: `rejoin` or `coldStart`.
-   */
-  onResync?: (reason: 'rejoin' | 'coldStart') => void
-}
-
-/** How long after the first join the cold-start catch-up fires. */
-export const COLD_START_RESYNC_MS = 3_000
-
-export type MemberChannel = {
-  /** Resolves true once live, false if refused (never rejects). */
-  ready: Promise<boolean>
-  status: () => ChannelStatus
-  unsubscribe: () => Promise<void>
-}
+// The channel's mechanics (status, resync, the cold start) live in the chat layer; these are the names this app uses.
+export { COLD_START_RESYNC_MS }
+export type { ChannelStatus }
+export type MemberChannelHandlers = TopicHandlers<RealtimeEvent>
+export type MemberChannel = TopicChannel
 
 /** Her private topic. */
 export const memberTopic = (memberId: string) => `member:${memberId}`
@@ -192,88 +173,19 @@ export function toRealtimeEvent(event: string, payload: unknown): RealtimeEvent 
 
 // ---------------------------------------------------------------- subscribe
 
+/** supabase-js behind the layer's small `RealtimeLike` (`setAuth` lives on `client.realtime`). */
+const adaptClient = (client: SupabaseClient): RealtimeLike => ({
+  setAuth: () => client.realtime.setAuth(),
+  channel: (topic, opts) => client.channel(topic, opts) as unknown as ChannelLike,
+  removeChannel: (channel) => client.removeChannel(channel as unknown as RealtimeChannel),
+})
+
 /**
  * Joins the signed-in member's private channel. One per signed-in device is
  * enough: the inbox, the tab dot and an open chat all listen to it. Call it
  * after sign-in with her own id (anybody else's is refused) and `unsubscribe()`
  * on sign-out.
  */
-export function subscribeToMember(
-  client: SupabaseClient,
-  memberId: string,
-  { onEvent, onStatus, onResync }: MemberChannelHandlers,
-): MemberChannel {
-  let status: ChannelStatus = 'connecting'
-  let wasLive = false
-  let channel: RealtimeChannel | null = null
-  let coldStart: ReturnType<typeof setTimeout> | null = null
-  let settle: (live: boolean) => void = () => {}
-  const ready = new Promise<boolean>((resolve) => {
-    settle = resolve
-  })
-
-  const set = (next: ChannelStatus) => {
-    if (next === status) return
-    status = next
-    onStatus?.(next)
-  }
-
-  const start = async () => {
-    // Private channels are authorised with her access token; supabase-js
-    // keeps it current on refresh, this makes sure the first join has it.
-    await client.realtime.setAuth()
-    if (status === 'closed') return
-    channel = client.channel(memberTopic(memberId), { config: { private: true } })
-    channel.on('broadcast', { event: '*' }, (message: { event: string; payload: unknown }) => {
-      const event = toRealtimeEvent(message.event, message.payload)
-      if (event) onEvent(event)
-    })
-    channel.subscribe((state, error) => {
-      if (status === 'closed' || status === 'refused') return
-      if (state === 'SUBSCRIBED') {
-        set('live')
-        if (wasLive) {
-          onResync?.('rejoin')
-        } else {
-          coldStart = setTimeout(() => {
-            coldStart = null
-            if (status === 'live') onResync?.('coldStart')
-          }, COLD_START_RESYNC_MS)
-        }
-        wasLive = true
-        settle(true)
-      } else if (state === 'CHANNEL_ERROR' && /unauthori[sz]ed|permission/i.test(error?.message ?? '')) {
-        // The database said no: retrying will not change that.
-        set('refused')
-        settle(false)
-        const refused = channel
-        channel = null
-        if (refused) void client.removeChannel(refused)
-      } else if (state === 'CHANNEL_ERROR' || state === 'TIMED_OUT') {
-        set(wasLive ? 'reconnecting' : 'connecting')
-      } else if (state === 'CLOSED') {
-        // Closed by the server or the socket; supabase-js rejoins.
-        set(wasLive ? 'reconnecting' : 'connecting')
-      }
-    })
-  }
-
-  void start().catch(() => {
-    set('refused')
-    settle(false)
-  })
-
-  return {
-    ready,
-    status: () => status,
-    async unsubscribe() {
-      set('closed')
-      settle(false)
-      if (coldStart) clearTimeout(coldStart)
-      coldStart = null
-      const current = channel
-      channel = null
-      if (current) await client.removeChannel(current)
-    },
-  }
+export function subscribeToMember(client: SupabaseClient, memberId: string, handlers: MemberChannelHandlers): MemberChannel {
+  return subscribeTopic(adaptClient(client), memberTopic(memberId), toRealtimeEvent, handlers)
 }

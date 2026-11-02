@@ -90,6 +90,15 @@ describe('the chat layer', () => {
     expect(offenders).toEqual([])
   })
 
+  it('the live channel takes its client as an injected `RealtimeLike` and imports no realtime-js', () => {
+    const file = files.find((f) => nameOf(f) === 'app/utils/liveChannel.ts')
+    expect(file).toBeDefined()
+    const source = sourceOf(file!)
+    expect(source).toContain('RealtimeLike')
+    expect(importsOf(source).filter((specifier) => specifier.startsWith('@supabase'))).toEqual([])
+    expect(source).not.toMatch(/supabase|realtime-js/i)
+  })
+
   it('uses no auto-import', () => {
     const offenders = files.flatMap((file) => {
       const source = sourceOf(file)
