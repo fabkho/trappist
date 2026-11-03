@@ -5,7 +5,7 @@ import { chat } from './chat'
  * The sentences of buddy reads (docs/plans/groups.md, „Buddy reads“, § Screens, mock g10–g14): the pill in the group chat, the
  * buddy read's screen, a chapter's thread, „Wie weit bist du?“, „Kapitel einteilen“ and „Neuer Buddy-Read“, the admins' menu and
  * the group info's „Buddy-Reads“. German, "du" (docs/DESIGN.md §9). A refusal's sentence is `translateChatError`'s
- * (data/groupErrors.ts: „Höchstens drei Buddy-Reads gleichzeitig in einer Gruppe.“, …). The layer (`layers/chat`) has no words:
+ * (data/groupErrors.ts: „Höchstens drei Buddy-Reads gleichzeitig in einer Gruppe.“, …). The layer (`@fabkho/chat`) has no words:
  * everything it returns as numbers and codes is said here. A count is a number, never a comment's words.
  */
 /** What the division writes as a chapter's title here: „Kapitel 7“, „Kapitel 1–2“ (the layer takes the format, it has no language). */

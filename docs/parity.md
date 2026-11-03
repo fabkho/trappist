@@ -1076,7 +1076,7 @@ IDs: `chat.shareBook`, `chat.bookSheet` (+ `.cancel`, `.action`), `chat.composer
 `chat.bookStatus`, `chat.bookTitle`, `chat.bookProgress`, `chat.bookStars`, `chat.bookVerdict`, `chat.quote`, `chat.quoteText`, `chat.bookWords`. The Feed's pieces keep `feed.*`.
 Tests: `supabase/tests/message_book_test.sql` (every shape per status, cover path, 1:1 and group, export, push kind), `web/tests/book-moment.test.ts` (pure), `web/tests/chat-book.test.ts` (the data layer and the store's job),
 `web/tests/components/book-card.test.ts`, `book-fields.test.ts` (the three cards in the bubble, the fields), `web/tests/feed-book.test.ts`, `feed-book-pure.test.ts`, `push-payload.test.ts`
-### Gruppe  (web: `app/pages/friends/[id].vue` (the same route as a 1:1) mounting `components/chat/ChatPage.vue`, `components/chat/ChatGroupHead.vue`, `ChatSystemLine.vue`, `ChatGroupInfo.vue`, `components/inbox/InboxGroupRow.vue`, `InboxGroupFace.vue`, `stores/chat.ts`, `stores/inbox.ts`, `data/groups.ts`, `data/groupErrors.ts`, `copy/groups.ts`; the logic in the chat layer `layers/chat/`; docs/plans/groups.md, G3)
+### Gruppe  (web: `app/pages/friends/[id].vue` (the same route as a 1:1) mounting `components/chat/ChatPage.vue`, `components/chat/ChatGroupHead.vue`, `ChatSystemLine.vue`, `ChatGroupInfo.vue`, `components/inbox/InboxGroupRow.vue`, `InboxGroupFace.vue`, `stores/chat.ts`, `stores/inbox.ts`, `data/groups.ts`, `data/groupErrors.ts`, `copy/groups.ts`; the logic in the chat layer `@fabkho/chat`; docs/plans/groups.md, G3)
 Purpose: a group chat of up to 30 members as a third kind of conversation in Friends' one list and in the chat's own route; the info
 (members, leave) and, for admins, making and managing groups by hand (G4, below). Mute, push and the entry from a call are the
 following packages (G5, G6).
@@ -1099,7 +1099,7 @@ database knows no such 1:1, or knows the kind from Friends' row or its cache):
 - Head: the group's face (picture, cover or two faces, never her own), the title in the serif (`chat.name`), a mono line „Gruppe · 4
   Mitglieder“ / „Buddy-Read · 6 Mitglieder“ for a call's group (`chat.stageMeta`). Top bar: back, the title once the head is
   scrolled away (opens the info), the info button „Gruppeninfo“ (`group.infoButton`) in place of the 1:1's ⋯.
-- Names and faces: runs are one member's each (`layers/chat` `sameRun`): the name over the first bubble of somebody else's run
+- Names and faces: runs are one member's each (`@fabkho/chat` `sameRun`): the name over the first bubble of somebody else's run
   (`chat.sender`, ink-muted, medium, never coloured; first name), her face (`xs`, `UiBubble` slot `face`) beside the last bubble of a
   run, `author` per message for VoiceOver („Mira: …“). A member who left or was removed keeps her name on her old lines
   (D8: `group_info` answers `former_members`: those who left, whom she may see and who wrote or are named in a line of her
@@ -1115,7 +1115,7 @@ database knows no such 1:1, or knows the kind from Friends' row or its cache):
 - A book card (G7: „Lesestand teilen“, the card in the bubble, `last_book` in the list row) works in a group as in a 1:1.
 - Composer: text, Foto (prepared to 1280 px on the long edge, a 1:1's stay at 1600), GIF, voice; no „Nummer teilen“ (D14). Replies,
   reactions (several members may choose the same emoji: the pill counts them), the quote's name is the quoted member's.
-- The send queue is the 1:1's (`layers/chat` `queue.ts`): optimistic, in order, retried, once per `client_id`.
+- The send queue is the 1:1's (`@fabkho/chat` `queue.ts`): optimistic, in order, retried, once per `client_id`.
 - A member taken out while the chat is open (`group.changed`, then `group_info` refuses): what is on screen stays to read, the
   composer turns into the notice, nothing more goes out.
 Info sheet (`UiSheet` „Gruppe“, `group.info`; the full sheet is „Gruppeninfo“ below, admins manage it, see „Neue Gruppe and management“): the face, the title and the mono line; for a call's group the book
@@ -1220,7 +1220,7 @@ IDs: `feed.chatPrompt`, `feed.chatPromptText`, `feed.chatPromptMembers`, `feed.c
 Flow: none. Rules: `web/tests/components/feed-book-call.test.ts` (the prompt right after a late „Ich bin dabei“, „Nicht jetzt“ leaves the button, the prompt not opened when in), `web/tests/push-payload.test.ts` (the `group_invite` tap), `web/tests/inbox-store-groups.test.ts` (the row, its dismissal); pgTAP `chat_groups_push_test.sql` and `chat_groups_buddy_test.sql`.
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Buddy-Reads  (web: `app/pages/lesen.vue` at `/friends/:id/lesen/:read`, `app/pages/lesen-kapitel.vue` at `/friends/:id/lesen/:read/:position` (the chat page in chapter mode: `components/chat/ChatPage.vue`), `components/buddy/*`, `stores/buddyRead.ts`, `stores/chat.ts`, `data/buddyReads.ts`, `data/chat.ts`, `data/realtime.ts`, `copy/buddyRead.ts`; the logic in the chat layer `layers/chat/` (`chapters.ts`, `veil.ts`, `useBuddyRead.ts`); docs/plans/groups.md, G11 and G12, mock g10–g14)
+### Buddy-Reads  (web: `app/pages/lesen.vue` at `/friends/:id/lesen/:read`, `app/pages/lesen-kapitel.vue` at `/friends/:id/lesen/:read/:position` (the chat page in chapter mode: `components/chat/ChatPage.vue`), `components/buddy/*`, `stores/buddyRead.ts`, `stores/chat.ts`, `data/buddyReads.ts`, `data/chat.ts`, `data/realtime.ts`, `copy/buddyRead.ts`; the logic in the chat layer `@fabkho/chat` (`chapters.ts`, `veil.ts`, `useBuddyRead.ts`); docs/plans/groups.md, G11 and G12, mock g10–g14)
 Purpose: one book and its chapters inside a group, nothing that tracks reading. Her marker „Bis Kapitel n“ (sheet „Wie weit bist du?“) is the one thing she records; it opens
 the threads up to n, every other chapter is veiled by the app (not the database: a courtesy among readers) until she opens it anyway.
 States: the pill (none · one read · several) · the buddy read (loading · ready · error · no chapters) · a chapter's thread (loading · veiled · ready · unavailable)
@@ -1239,7 +1239,7 @@ States: the pill (none · one read · several) · the buddy read (loading · rea
   composer with `gifs` and `photoAccept`, **no microphone**, and two chips next to Foto and GIF: „Stelle“ (the book card, `quote` only, the buddy read's book fixed)
   and „Spoiler“ (a toggle, `aria-pressed`, for the next comment or photo, then off again). A spoiler comment of somebody else is `UiBubble` `veiled` („Spoiler · Zum
   Lesen antippen“, a button; its words and photo are not in the accessibility tree until tapped); hers is shown to her. **A photo in a veiled chapter is never signed**, a
-  spoiler photo only after the tap (`layers/chat` `mayLoadMedia`): no thumbnail, no egress. A thread opened ahead of her marker ends above the composer with
+  spoiler photo only after the tap (`@fabkho/chat` `mayLoadMedia`): no thumbnail, no egress. A thread opened ahead of her marker ends above the composer with
   „Kapitel 7 gelesen“, which moves her marker on her word only. Archived: read-only (the composer's place says so). Reached by its address (a push, a card) with the
   chapter veiled, the page asks first (`buddy.veiled`). Her reads move her own cursor per chapter (`mark_read` with `p_chapter`), never the chat's.
 - **„Wie weit bist du?“** (`buddy.markerSheet`): native radios in one `fieldset` („Noch nicht angefangen“ first, then „Bis Kapitel n“), „Sichern“, the footnote „Die anderen
@@ -1265,7 +1265,7 @@ confirm and sees the comment arrive. Rules: `web/tests/chat-layer-chapters.test.
 member), pgTAP `buddy_reads_test.sql`; screenshots (made locally, not committed): `web/scripts/groups-g12-shots.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Kapitel  (web: `app/pages/lesen-kapitel.vue` (the chat page in chapter mode, `components/chat/ChatPage.vue`), `components/buddy/BuddyChapterHead.vue`, `BuddyChaptersSheet.vue`, `stores/buddyRead.ts`, `stores/chat.ts` (`threadKey(conversation, chapter)`), `copy/buddyRead.ts` → `chapter`, `setup`; the rules in the chat layer `layers/chat/` (`chapters.ts`, `veil.ts`); docs/plans/groups.md, G11 and G12, mock g12, g14)
+### Kapitel  (web: `app/pages/lesen-kapitel.vue` (the chat page in chapter mode, `components/chat/ChatPage.vue`), `components/buddy/BuddyChapterHead.vue`, `BuddyChaptersSheet.vue`, `stores/buddyRead.ts`, `stores/chat.ts` (`threadKey(conversation, chapter)`), `copy/buddyRead.ts` → `chapter`, `setup`; the rules in the chat layer `@fabkho/chat` (`chapters.ts`, `veil.ts`); docs/plans/groups.md, G11 and G12, mock g12, g14)
 Purpose: one chapter is one comment thread inside the buddy read; the book's chapters are numbered (1 to 100) and „Das ganze Buch“ comes last. Nothing is read for her but the thread she opens.
 - The head: the chapter's title („Kapitel 7“, „Prolog“; the mono line; `buddy.threadLabel`), the book and „12 Kommentare“ (`chat.bookChapter`); no cover (it sat under the top bar). „Das ganze Buch“ is „Ende“ in the chapter list.
 - The thread is the chat page in chapter mode: names over runs and faces as in the group; the composer with Foto and GIF and two chips, „Stelle“ (`buddy.quoteChip`: the book card, quote only) and „Spoiler“ (`buddy.spoilerChip`, a toggle with `aria-pressed`, for the next comment or photo); **no microphone** (the database refuses a voice message with „Sprachnachrichten gehören in den Gruppenchat.“).

@@ -4,6 +4,7 @@ import { bootRecoveryScript } from './app/utils/bootRecovery'
 import { storageRuntimeCaching } from './app/utils/storageCache'
 import { themeBootScript, type ThemeColors } from './app/utils/theme'
 import { releaseNotes } from './app/utils/whatsNew'
+import { chatLayer } from './chat.config'
 import { uiLayer } from './ui.config'
 
 // The browser chrome, the installed app's status bar and its splash take their colour from the
@@ -51,8 +52,9 @@ export default defineNuxtConfig({
   ssr: false,
   devtools: { enabled: true },
 
-  // The shared UI base (ui.config.ts): the `Ui*` components, their composables and utils, `#layers/ui`.
-  extends: uiLayer(),
+  // The shared UI base (ui.config.ts): the `Ui*` components, their composables and utils, `#layers/ui`; and the chat layer
+  // (chat.config.ts, @fabkho/chat): the chat's client rules, `#layers/chat`.
+  extends: [...uiLayer(), ...chatLayer()],
   modules: ['@pinia/nuxt', '@vite-pwa/nuxt'],
   css: ['~/assets/css/main.css'],
   vite: {

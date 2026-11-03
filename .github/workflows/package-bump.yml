@@ -1,17 +1,17 @@
-name: UI base bump
+name: Package bump
 
-# Weekly: when fabkho/ui publishes a release newer than the tag web/package.json pins, open the bump
-# pull request (.github/scripts/ui-bump.sh; docs/CI.md, "The UI base bump"). Nothing newer, nothing
-# opened. No secret: GITHUB_TOKEN opens the pull request, and the job dispatches ci.yml on its branch,
+# Weekly: when fabkho/ui or fabkho/chat publishes a release newer than the tag web/package.json pins, open
+# the bump pull request, one per package (.github/scripts/package-bump.sh; docs/CI.md, "The package bumps").
+# Nothing newer, nothing opened. No secret: GITHUB_TOKEN opens the pull request, and the job dispatches ci.yml on its branch,
 # because a pull request made with GITHUB_TOKEN starts no workflow (workflow_dispatch is the one
-# exception). About one billed minute a week, plus the dispatched CI run only when a bump is opened.
+# exception). About one billed minute a week, plus a dispatched CI run per bump opened.
 on:
   schedule:
     - cron: '23 5 * * 1' # Mondays 05:23 UTC
   workflow_dispatch:
 
 concurrency:
-  group: ui-bump
+  group: package-bump
   cancel-in-progress: false
 
 permissions:
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   bump:
-    name: open the @fabkho/ui bump
+    name: open the @fabkho/ui and @fabkho/chat bumps
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: 24
 
-      - name: Open the bump pull request if fabkho/ui has a newer release
+      - name: Open a bump pull request for each package with a newer release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: .github/scripts/ui-bump.sh
+        run: .github/scripts/package-bump.sh

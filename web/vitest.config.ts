@@ -32,8 +32,8 @@ const shared = {
       // Nuxt's name for the app's root, which the map's font files come in through.
       '~~': resolve('./'),
       '#layers/ui': process.env.UI_LAYER || resolve('./node_modules/@fabkho/ui'),
-      // The local chat layer (`layers/chat`), the same way.
-      '#layers/chat': resolve('./layers/chat'),
+      // The chat layer (@fabkho/chat), the same way: the installed package, or the checkout `CHAT_LAYER` points at (chat.config.ts).
+      '#layers/chat': process.env.CHAT_LAYER || resolve('./node_modules/@fabkho/chat'),
     },
   },
   // Stores branch on `import.meta.client`; a Vitest run stands in for the browser.

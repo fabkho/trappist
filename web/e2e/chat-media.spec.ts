@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Page, type Route } from '@playwright/test'
-import { hasMetadata } from '../app/data/chatPhoto'
+import { hasMetadata } from './support/metadata'
 import { connectMembers } from '../tests/support/conversation'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
 import { tinyJpeg } from '../tests/support/photo'

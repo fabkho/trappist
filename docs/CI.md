@@ -24,7 +24,7 @@ its place (`docs/plans/ci-cost.md` has the inventory and the audit of the minute
 | Release (merging the release pull request) | `release.yml` → `release-please` (tag, GitHub release), then `flows` (the 18 Playwright flows), then `deploy` | 11 (1 + 9 + 1) |
 | Retry (`gh workflow run release.yml -f tag=…`, `migrations` on) | `release.yml` → `flows`, then `deploy` | 10 |
 | Rollback (the same with `migrations` off) | `release.yml` → `deploy` only: a tag that already shipped pays nothing for the flows | 1 |
-| Every Monday, only when `fabkho/ui` has a newer release than the pin | `ui-bump.yml` → bump, then `ci.yml` → `check` (dispatched on the bump branch) | 1 + 3 (0 when nothing is newer) |
+| Every Monday, only when `fabkho/ui` or `fabkho/chat` has a newer release than its pin | `package-bump.yml` → bump, then `ci.yml` → `check` (dispatched on each bump branch) | 1 + 3 per bump (1 when nothing is newer) |
 | By hand: `gh workflow run CI --ref <branch>` / `gh workflow run tokens.yml --ref <branch>` | `check` / `tokens` | 3 / 1 |
 
 A pull request touching both kinds of paths runs both workflows. A new push, a force-pushed rebase or a re-run
@@ -295,24 +295,28 @@ none during the flows). `web/tests/vite-deps.test.ts` fails when the app imports
 list. If a first run on a new checkout ever fails again, look for `dependencies optimized` in the dev server's
 output (`stdout: 'pipe'` in `e2e/support/server.ts`) after the first flow has started.
 
-## The UI base bump
+## The package bumps
 
-`.github/workflows/ui-bump.yml` runs on Mondays (05:23 UTC) and by hand. It reads the tag `web/package.json` pins for
-`@fabkho/ui` (`github:fabkho/ui#vX.Y.Z`) and the newest non-draft, non-pre-release of `fabkho/ui`. If the release is
-newer, `.github/scripts/ui-bump.sh` runs `pnpm add -E "@fabkho/ui@github:fabkho/ui#<tag>"`, checks that only
-`web/package.json` and `web/pnpm-lock.yaml` changed, and opens `chore(web): bump @fabkho/ui to <tag>` on
-`chore/ui-bump-<tag>` with the release notes in the body. Nothing newer, or a branch that already has a pull request
-(open or closed): the job ends without a change. It needs no secret: `GITHUB_TOKEN` (contents, pull-requests, actions
-write) opens the pull request, and `fabkho/ui` is public.
+`.github/workflows/package-bump.yml` runs on Mondays (05:23 UTC) and by hand. For each of the two shared packages,
+`@fabkho/ui` (the UI base) and `@fabkho/chat` (the chat layer), it reads the tag `web/package.json` pins
+(`github:fabkho/<name>#vX.Y.Z`) and the newest non-draft, non-pre-release of that repository. If the release is
+newer, `.github/scripts/package-bump.sh` runs `pnpm add -E "@fabkho/<name>@github:fabkho/<name>#<tag>"`, checks that only
+`web/package.json` and `web/pnpm-lock.yaml` changed, and opens `chore(web): bump @fabkho/<name> to <tag>` on
+`chore/<ui|chat>-bump-<tag>` with the release notes in the body: one pull request per package, each from the same
+commit of `main`. Nothing newer, or a branch that already has a pull request (open or closed): that package ends
+without a change; one package failing does not stop the other (the job then fails). `DRY_RUN=1 .github/scripts/package-bump.sh`
+(from a clean checkout, `gh` logged in) prints the plan for each package and the pull request body, changes nothing
+that stays and pushes nothing; `.github/scripts/package-bump.sh @fabkho/chat` does only the one named. It needs no
+secret: `GITHUB_TOKEN` (contents, pull-requests, actions write) opens the pull requests, and both repositories are public.
 
 A pull request opened with `GITHUB_TOKEN` starts no workflow, so the job dispatches `ci.yml` on its branch itself
 (`gh workflow run ci.yml --ref <branch> -f flows=false`: the one event a `GITHUB_TOKEN` may start). That is one `check` run, 3 billed
 minutes, per bump, which is the CI the bump gets; a bump the owner does not want is closed and its run cancelled.
-If the dispatch ever fails, dispatch it by hand (`gh workflow run CI --ref chore/ui-bump-<tag>`). The job itself is
-one billed minute a week, nothing in weeks without a release.
+If the dispatch ever fails, dispatch it by hand (`gh workflow run CI --ref chore/<ui|chat>-bump-<tag>`). The job itself is
+one billed minute a week, nothing more in weeks without a release.
 
 The owner reviews and merges (never automatic). The app keeps the tag it runs until that merge: a bump is a
-checklist, the base's `CHANGELOG.md` and the pull request's release notes. Why not the alternatives: Dependabot's npm
+checklist, the package's `CHANGELOG.md` and the pull request's release notes. Why not the alternatives: Dependabot's npm
 updater documents no support for `github:` git dependencies (its issues on git and pnpm dependencies report failures),
 and Renovate follows such tags (`github-tags` datasource) but needs its GitHub App installed on each repository, a
 grant the owner has not given; the scheduled job is the simplest of the three that needs no secret and no install.

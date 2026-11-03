@@ -9,7 +9,7 @@ import { failed, loaded, type Loaded } from './result'
 import { translateChatError } from './chat'
 
 /**
- * The GIF picker's KLIPY client lives in the chat layer (`layers/chat/app/utils/klipy.ts`, docs/plans/groups.md, „Port to
+ * The GIF picker's KLIPY client lives in the chat layer (`@fabkho/chat` `app/utils/klipy.ts`, docs/plans/groups.md, „Port to
  * BetterReads“): the URLs, the answers' reading, the request guard and the calls, with codes for what goes wrong. What stays
  * here is this app's: the topic chips and their search words (German chips, English words), the language, the salt of the
  * `customer_id` hash, and the sentences. The rest is re-exported, so the stores, the pages and the tests keep their imports.

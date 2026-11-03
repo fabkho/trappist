@@ -411,7 +411,7 @@ export const useChatStore = defineStore('chat', () => {
     if (read && !message.readAt && message.senderId === me.value && compareCreated(message, { createdAt: read.upTo }) <= 0) {
       message = { ...message, readAt: read.readAt }
     }
-    // The thread's own rule (`layers/chat`): merge by id or client id, else insert where the time says.
+    // The thread's own rule (`@fabkho/chat`): merge by id or client id, else insert where the time says.
     return insertMessage(t.messages, message, (old, next) => ({ readAt: next.readAt ?? old.readAt }))
   }
 

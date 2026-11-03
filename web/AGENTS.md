@@ -40,19 +40,22 @@ behavior explicit and its layers clean.
 - Pages and components render state and forward actions. No Supabase calls in them.
 - `app/data/` is framework-free TypeScript (no Nuxt auto-imports), so Vitest drives it in plain Node.
 - Authorization lives in the database (RLS), never in the client.
-- **The chat layer, `layers/chat/`** (docs/plans/groups.md, „Port to BetterReads“): framework-free TypeScript behind an adapter
-  (`types/adapter.ts`, filled by `data/groups.ts` and `data/buddyReads.ts`): the send queue (`utils/queue.ts`), the thread
-  (`utils/thread.ts`, `composables/useThread.ts`), a buddy read's chapters and veil
-  (`utils/chapters.ts`, `utils/veil.ts`, `composables/useBuddyRead.ts`), the live channel's mechanics
-  (`utils/liveChannel.ts`: join, status, resync, revival; **the layer's live channel takes the client as an injected `RealtimeLike`; it never
-  imports realtime-js**), the picked photo's pipeline (`utils/photo.ts`), the KLIPY client (`utils/klipy.ts`: URLs, answers, calls; topics, language
-  and the `customer_id` salt are parameters) and the chat's error codes (`utils/errors.ts`: codes only). **Rules:** it never imports the app (no `~/`, no Pinia, no
-  Supabase, no auto-imports), only itself (by relative paths, never `#layers/chat/`), `vue` and the base (`#layers/ui/…`, `@fabkho/ui/pure/…`); no word of this app's domain
-  (Orga, Verbinden, Wochenende, Volume, Feed, Gastgeberin). `tests/chat-layer.test.ts` fails the build when a rule breaks. The app
-  reaches it as `#layers/chat/app/…`; `app/data/*.ts` import its types and, where they wrap it, its values (`data/klipy.ts`, `data/photo.ts`, `data/realtime.ts`, `data/saveQueue.ts`, `data/queueOwnership.ts`: the app's words, topics and wiring stay in the wrapper); the Pinia stores stay in the app and call its rules.
-  Its contract names a thread, not this app's chapter: `ChatRecord` and `SendJob` carry `threadId`, and `Message.chapterId` (the `chapter_id`
-  column) is mapped onto it in `data/groups.ts`. The call's invitation state is the app's (`components/feed/inviteState.ts`).
-  The layer holds rules, not components: a generic component goes to the base (D25). The layer has no README of its own; this block is it.
+- **The chat layer, `@fabkho/chat`** (node_modules/@fabkho/chat, github.com/fabkho/chat; docs/plans/groups.md, „Port to BetterReads“;
+  `chat.config.ts`, extended after the base in `nuxt.config.ts`): the chat's client logic, framework-free TypeScript behind an adapter
+  (`app/types/adapter.ts`, filled by `data/groups.ts` and `data/buddyReads.ts`): the send queue, the thread, a buddy read's chapters and
+  veil, the live channel's mechanics, the picked photo's pipeline, the KLIPY client and the chat's error codes. **Read its README first**
+  (`node_modules/@fabkho/chat/README.md`): it holds the layer's rules (it never imports the app, no words of this app's domain, the live
+  channel takes the client as an injected `RealtimeLike`, …), its contract and its guard test, which runs in the package, not here.
+  The package's code and tests are not edited here (`node_modules` is read-only): a change to it is a PR to fabkho/chat, tried in this
+  app first with `CHAT_LAYER=/path/to/fabkho-chat pnpm dev` (a local checkout; `pnpm test` follows it too), then released as a tag and
+  bumped here (`package.json` pins the tag, never a branch). The app reaches it as `#layers/chat/app/…`; `app/data/*.ts` import its
+  types and, where they wrap it, its values (`data/klipy.ts`, `data/photo.ts`, `data/realtime.ts`, `data/saveQueue.ts`,
+  `data/queueOwnership.ts`: the app's words, topics and wiring stay in the wrapper); the Pinia stores stay in the app and call its rules.
+  What stays here: the call's invitation state (`components/feed/inviteState.ts`), the sentence for every error code
+  (`data/chat.ts`), and the old paths and the `trappist.tabId` key of the queue (`tests/chat-layer-*.test.ts` hold those three).
+  Playwright's loader reaches neither the Nuxt alias nor a `.ts` file in node_modules, so a spec does not import the layer:
+  `e2e/support/metadata.ts` is the specs' copy of `hasMetadata` (`tests/e2e-metadata.test.ts` keeps it equal to the layer's).
+  The layer holds rules, not components: a generic component goes to the base (D25).
 - **Every read costs the shared database** (r10, still on the Free plan: about forty members at once saturated its CPU). The tab
   bar remounts after every chat and post, and a return to the foreground fires the live channel's `resync`, the
   page's `visibilitychange` and `focus` at once: a read hung on any of these must share one read and skip what is
