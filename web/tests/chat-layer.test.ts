@@ -54,7 +54,19 @@ describe('the chat layer', () => {
   it('has files to guard', () => {
     expect(files.length).toBeGreaterThan(0)
     expect(existsSync(join(layer, 'nuxt.config.ts'))).toBe(true)
-    expect(files.map(nameOf)).toEqual(expect.arrayContaining(['app/utils/queue.ts', 'app/utils/thread.ts', 'app/types/adapter.ts', 'app/composables/useThread.ts']))
+    // The layer's files, with the app's own parts left out (they were never the layer's: `inviteState` lives in the app since
+    // the split's first step, `app/components/feed/inviteState.ts`). A later file is guarded without being named here.
+    expect(files.map(nameOf)).toEqual(
+      expect.arrayContaining([
+        'app/types/adapter.ts',
+        'app/utils/queue.ts',
+        'app/utils/thread.ts',
+        'app/utils/chapters.ts',
+        'app/utils/veil.ts',
+        'app/composables/useThread.ts',
+        'app/composables/useBuddyRead.ts',
+      ]),
+    )
   })
 
   it('imports only from itself, Vue and the UI base', () => {

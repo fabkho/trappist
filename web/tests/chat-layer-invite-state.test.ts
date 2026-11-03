@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { inviteState, type InviteInput } from '#layers/chat/app/utils/inviteState'
+import { inviteState, type InviteInput } from '~/components/feed/inviteState'
 
 /**
- * What a call's group chat shows (layers/chat/app/utils/inviteState.ts, docs/plans/groups.md, § UI's table) in plain Node:
+ * What a call's group chat shows (app/components/feed/inviteState.ts, docs/plans/groups.md, § UI's table) in plain Node:
  * every state, from the same inputs the database's `feed_book` gives.
  */
 

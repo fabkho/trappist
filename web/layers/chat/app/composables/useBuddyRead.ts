@@ -19,7 +19,7 @@ export interface BuddyRow extends BuddyChapter, ChapterView {
  */
 export function useBuddyRead(
   read: MaybeRefOrGetter<BuddyReadData | null>,
-  options: { peeked: (chapterId: Id) => boolean; version?: MaybeRefOrGetter<unknown> },
+  options: { peeked: (threadId: Id) => boolean; version?: MaybeRefOrGetter<unknown> },
 ) {
   /** How many chapters there are (the whole-book thread is not one). */
   const last = computed(() => toValue(read)?.chapters.filter((c) => c.kind === 'chapter').length ?? 0)
@@ -33,7 +33,7 @@ export function useBuddyRead(
       return { ...chapter, ...chapterView(chapter, marker.value, last.value, peeked), here: whoIsAt(chapter, data.marks, last.value), peeked }
     })
   })
-  const rowOf = (chapterId: Id) => rows.value.find((r) => r.id === chapterId) ?? null
+  const rowOf = (threadId: Id) => rows.value.find((r) => r.id === threadId) ?? null
   const rowAt = (position: number) => rows.value.find((r) => r.position === position) ?? null
   /** New comments over her open chapters: what the pill and the group info show. */
   const unread = computed(() => rows.value.reduce((sum, row) => sum + (row.showUnread ? row.unread : 0), 0))

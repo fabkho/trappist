@@ -11,8 +11,8 @@ import { startsLabel } from './time'
 // the one button „Ich bin dabei“, which turns into „Du bist dabei“ (a second tap takes it back). The faces open the list
 // of joiners. On her own call there is no button: she reads anyway. A tap on the block opens the book sheet.
 //
-// Under the answer, the call's group chat (docs/plans/groups.md, § From a call to a group; `FeedBookChat`, whose state is the
-// chat layer's `inviteState`): a second button, only for a member who joined the read. Two questions and the prompt belong
+// Under the answer, the call's group chat (docs/plans/groups.md, § From a call to a group; `FeedBookChat`, whose state is
+// `inviteState`): a second button, only for a member who joined the read. Two questions and the prompt belong
 // to the card because they follow its buttons: „Doch nicht dabei?“ (taking the read back while in the chat) and the prompt
 // (mock g18) that rises right after a late „Ich bin dabei“ and when a push brings her here (`prompt`). The author's „Gruppenchat
 // erstellen?“ is asked once for the Feed (`FeedBookHost`), because the sheet „Wer liest mit?“ has the same button. Props in,

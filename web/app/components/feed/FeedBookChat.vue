@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { InviteState } from '#layers/chat/app/utils/inviteState'
+import type { InviteState } from '~/components/feed/inviteState'
 import { feedBook as copy } from '~/copy/feedBook'
 
 // A call's group chat under the card and in the sheet „Wer liest mit?“ (docs/plans/groups.md, § UI's table; D15, D16, D17,
-// D24): props in, emits out. `state` is the chat layer's `inviteState`; this draws what each state says and nothing else
-// decides. The chat button is a second button beside „Ich bin dabei“, never a change of its own (that one keeps its
+// D24): props in, emits out. `state` is `inviteState` (components/feed/inviteState.ts); this draws what each state says and
+// nothing else decides. The chat button is a second button beside „Ich bin dabei“, never a change of its own (that one keeps its
 // `aria-pressed`), so VoiceOver reads two controls with two names. In the sheet a member who has not joined, or joined while no
 // group exists, reads one quiet line about what comes.
 const props = withDefaults(
