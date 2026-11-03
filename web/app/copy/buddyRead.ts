@@ -1,4 +1,4 @@
-import { numberedTitle, type ChapterRange } from '#layers/chat/app/utils/chapters'
+import { numberedTitle as numberedTitleIn, type ChapterRange } from '#layers/chat/app/utils/chapters'
 import { chat } from './chat'
 
 /**
@@ -8,6 +8,10 @@ import { chat } from './chat'
  * (data/groupErrors.ts: „Höchstens drei Buddy-Reads gleichzeitig in einer Gruppe.“, …). The layer (`layers/chat`) has no words:
  * everything it returns as numbers and codes is said here. A count is a number, never a comment's words.
  */
+/** What the division writes as a chapter's title here: „Kapitel 7“, „Kapitel 1–2“ (the layer takes the format, it has no language). */
+export const CHAPTER_TITLE_FORMAT = 'Kapitel {n}'
+const numberedTitle = (title: string) => numberedTitleIn(title, CHAPTER_TITLE_FORMAT)
+
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
 
 export const buddyRead = {

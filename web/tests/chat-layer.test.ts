@@ -47,6 +47,10 @@ function allowed(file: string, specifier: string): boolean {
 // The domain words of this app: none of them in an identifier, a string or a comment of the layer.
 const DOMAIN_WORDS = /\b(trappist|orga|verbind\w*|wochenend\w*|volume\w*|feed\w*|friends|gespräch\w*|inbox)\b/i
 
+// German in a layer that goes public: an umlaut, the „ “ quotes of a German sentence, and the words of this app's own language that
+// would be its book club's (`\b` keeps `Prologue` and `chat` out of it).
+const GERMAN = /[äöüß„“]|\b(?:kapitel|prolog|buch|bücher|gruppe|gruppen|gastgeberin|nachricht|nachrichten|lesestand|stelle|davor|danach|zusammen|gelesen|neu|je)\b/i
+
 // Nuxt would auto-import these; the layer imports them from `vue`.
 const AUTO_IMPORTS = ['ref', 'computed', 'reactive', 'watch', 'watchEffect', 'toValue', 'toRef', 'onMounted', 'onBeforeUnmount', 'shallowRef', 'defineStore', 'useRoute', 'useRouter', 'navigateTo']
 
@@ -133,7 +137,7 @@ describe('the chat layer', () => {
       sourceOf(file)
         .split('\n')
         .flatMap((line, index) => {
-          const hit = /[äöüß]/i.exec(line)
+          const hit = GERMAN.exec(line)
           return hit ? [`${nameOf(file)}:${index + 1} has „${hit[0]}“`] : []
         }),
     )
@@ -154,5 +158,7 @@ describe('the chat layer', () => {
     ])
     expect(DOMAIN_WORDS.test('the Orga hides a message')).toBe(true)
     expect(DOMAIN_WORDS.test('a message in a thread')).toBe(false)
+    for (const german of ['Kapitel 7', 'a „quote“', 'Größe', 'Das ganze Buch', 'je 3 zusammen']) expect(GERMAN.test(german), german).toBe(true)
+    for (const english of ['Chapter 7', 'the Prologue', 'a chat message', 'a new thread', 'a book, a group', 'the stellar view']) expect(GERMAN.test(english), english).toBe(false)
   })
 })

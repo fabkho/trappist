@@ -77,14 +77,14 @@ export function runsOf(messages: readonly Pick<ThreadMessage, 'kind' | 'senderId
   return runs
 }
 
-/** A message another member wrote and that counts for „unread“: not hers, not a system line. */
+/** A message another member wrote and that counts for "unread": not hers, not a system line. */
 export function countsAsUnread(message: Pick<ThreadMessage, 'kind' | 'senderId'>, me: Id | null): boolean {
   return message.kind !== 'system' && message.senderId !== me
 }
 
 /**
  * How many messages are after her cursor (`readUpTo`, the `createdAt` of the newest she has read; null: nothing
- * read) and count as unread. Capped: a number past `cap` says only „that many or more“.
+ * read) and count as unread. Capped: a number past `cap` says only "that many or more".
  */
 export function unreadAfter(
   messages: readonly Pick<ThreadMessage, 'kind' | 'senderId' | 'createdAt'>[],

@@ -1,7 +1,7 @@
 // The spoiler veil of a buddy read, drawn by the app and not enforced by the database (a spoiler among readers is a
-// courtesy, not a secret): one rule in one place, in plain TypeScript. Her marker „read through chapter n“ opens
+// courtesy, not a secret): one rule in one place, in plain TypeScript. Her marker "read through chapter n" opens
 // chapters 1…n, and the whole-book thread once she has read the last one; every other chapter is veiled until she opens it
-// anyway (a „peek“, remembered on her device, her marker does not move). Nothing here has words.
+// anyway (a "peek", remembered on her device, her marker does not move). Nothing here has words.
 
 import type { Id } from '../types/adapter'
 
@@ -13,7 +13,7 @@ export interface VeilChapter {
 }
 
 /**
- * Whether the chapter's thread is open to her: up to her marker, „the whole book“ once she is through the last
+ * Whether the chapter's thread is open to her: up to her marker, the whole-book thread once she is through the last
  * chapter (`last`: how many chapters there are; none, no end thread), or opened anyway (`peeked`).
  */
 export function chapterOpen(chapter: VeilChapter, marker: number, last: number, peeked: boolean): boolean {
@@ -27,9 +27,9 @@ export interface ChapterView {
   open: boolean
   /** Not opened, not reached: the row shows its number, count and faces only, as a thread she must confirm first. */
   veiled: boolean
-  /** The title is drawn (and spoken) only on an open row: a renamed title can spoil („Effis Tod“). */
+  /** The title is drawn (and spoken) only on an open row: a renamed title can spoil (a chapter named after what happens in it). */
   showTitle: boolean
-  /** The „neu“ dot: only on an open row (a veiled row's news is a spoiler as well). */
+  /** The "new" dot: only on an open row (a veiled row's news is a spoiler as well). */
   showUnread: boolean
 }
 
@@ -45,14 +45,14 @@ export interface VeilMessage {
   media: { kind: string } | null
 }
 
-/** A comment is veiled for her: it carries the „Spoiler“ mark and she has not tapped it. */
+/** A comment is veiled for her: it carries the spoiler mark and she has not tapped it. */
 export function messageVeiled(message: Pick<VeilMessage, 'spoiler'>, revealed: boolean): boolean {
   return message.spoiler && !revealed
 }
 
 /**
  * Whether a picture of a message may be signed and loaded: **never** while the chapter is veiled (no thumbnail, no
- * egress until she opens it), and a picture with the „Spoiler“ mark only after she tapped it (`revealed`). A message
+ * egress until she opens it), and a picture with the spoiler mark only after she tapped it (`revealed`). A message
  * without a picture has nothing to load.
  */
 export function mayLoadMedia(message: Pick<VeilMessage, 'spoiler'>, open: boolean, revealed: boolean): boolean {
@@ -60,13 +60,13 @@ export function mayLoadMedia(message: Pick<VeilMessage, 'spoiler'>, open: boolea
   return !messageVeiled(message, revealed)
 }
 
-/** The marker a „Kapitel n gelesen“ at the foot of a thread sets: the chapter's own number, the last one for the whole book. */
+/** The marker a "read through chapter n" at the foot of a thread sets: the chapter's own number, the last one for the whole book. */
 export function markerFor(chapter: VeilChapter, last: number): number {
   return chapter.kind === 'end' ? last : chapter.position
 }
 
 /**
- * Whether the thread ends with „Kapitel n gelesen“: only when she opened it ahead of her marker (it would move forward;
+ * Whether the thread ends with "read through chapter n": only when she opened it ahead of her marker (it would move forward;
  * a thread she has reached ends without it).
  */
 export function offersMarker(chapter: VeilChapter, marker: number, last: number): boolean {

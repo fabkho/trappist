@@ -44,7 +44,7 @@ export function useBuddyRead(
     rowOf,
     rowAt,
     unread,
-    /** What a „Kapitel n gelesen“ on this chapter would set. */
+    /** What a "read through chapter n" on this chapter would set. */
     markerFor: (chapter: BuddyChapter) => markerFor(chapter, last.value),
     offersMarker: (chapter: BuddyChapter) => offersMarker(chapter, marker.value, last.value),
   }
