@@ -1,4 +1,4 @@
-// The chat layer's contract with an app (docs/plans/groups.md, „Port to BetterReads“): what the layer needs to
+// The chat layer's contract with an app (docs/plans/groups.md, "Port to BetterReads"): what the layer needs to
 // read and write a conversation, and nothing about how the app does it (a database, a transport, a store). An app
 // fills these interfaces; the layer's pure modules and thin composables only ever talk to them.
 //

@@ -124,15 +124,29 @@ describe('custom chapters (D26): a position is no number, the title is the name'
     { id: 'end', position: 5, kind: 'end' as const, title: 'Das ganze Buch' },
   ]
 
-  it('knows the number a division wrote, and none in any other title', () => {
-    expect(numberedTitle('Kapitel 7')).toBe('7')
-    expect(numberedTitle('Kapitel 1–2')).toBe('1–2')
-    expect(numberedTitle('Prolog')).toBeNull()
-    expect(numberedTitle('Kapitel 7: Effis Tod')).toBeNull()
-    expect(numberedTitle('Kapitel')).toBeNull()
+  it('knows the number a division wrote, and none in any other title (German format)', () => {
+    const de = 'Kapitel {n}'
+    expect(numberedTitle('Kapitel 7', de)).toBe('7')
+    expect(numberedTitle('Kapitel 1–2', de)).toBe('1–2')
+    expect(numberedTitle('Prolog', de)).toBeNull()
+    expect(numberedTitle('Kapitel 7: Effis Tod', de)).toBeNull()
+    expect(numberedTitle('Kapitel', de)).toBeNull()
     // No number to count on: five digits and more are a title like any other.
-    expect(numberedTitle('Kapitel 99999999999')).toBeNull()
-    expect(numberedTitle('Kapitel 9999')).toBe('9999')
+    expect(numberedTitle('Kapitel 99999999999', de)).toBeNull()
+    expect(numberedTitle('Kapitel 9999', de)).toBe('9999')
+  })
+
+  it('knows it for any app\'s format (English, a number first, a format with regex characters)', () => {
+    expect(numberedTitle('Chapter 7', 'Chapter {n}')).toBe('7')
+    expect(numberedTitle('Chapter 1–2', 'Chapter {n}')).toBe('1–2')
+    expect(numberedTitle('Prologue', 'Chapter {n}')).toBeNull()
+    expect(numberedTitle('Chapter 7: The Storm', 'Chapter {n}')).toBeNull()
+    // A title in another language is a custom one here.
+    expect(numberedTitle('Kapitel 7', 'Chapter {n}')).toBeNull()
+    expect(numberedTitle('3rd part', '{n}rd part')).toBe('3')
+    expect(numberedTitle('Part (3).', 'Part ({n}).')).toBe('3')
+    expect(numberedTitle('Part x3y.', 'Part ({n}).')).toBeNull()
+    expect(numberedTitle('Chapter 99999', 'Chapter {n}')).toBeNull()
   })
 
   it('finds the chapter a marker stands on by position, never „Das ganze Buch“', () => {
