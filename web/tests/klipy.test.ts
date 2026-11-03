@@ -115,6 +115,11 @@ describe('what the picker asks KLIPY', () => {
     expect(await customerIdFor('0b8a7b0c-1111-4222-8333-444455556667')).not.toBe(hash)
   })
 
+  it('keeps every member\'s customer id as it always was (KLIPY ranks by it)', async () => {
+    // Known answer: sha256 of "bookretreats-klipy:<member id>", computed independently of this code.
+    expect(await customerIdFor('0b8a7b0c-1111-4222-8333-444455556666')).toBe('686ce5dd5866c7d5d47e3706f78dce108027aac135eb9af9d138750c5a7048bb')
+  })
+
   it('has the feeds the picker shows: three topics, each one search, and KLIPY\'s trending', () => {
     expect(GIF_FEEDS).toEqual(['booktok', 'lesen', 'buecher', 'trending'])
     expect(TOPIC_QUERIES).toEqual({ booktok: 'booktok', lesen: 'reading', buecher: 'books' })

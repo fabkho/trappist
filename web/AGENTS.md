@@ -45,10 +45,11 @@ behavior explicit and its layers clean.
   (`utils/thread.ts`, `composables/useThread.ts`), a buddy read's chapters and veil
   (`utils/chapters.ts`, `utils/veil.ts`, `composables/useBuddyRead.ts`), the live channel's mechanics
   (`utils/liveChannel.ts`: join, status, resync, revival; **the layer's live channel takes the client as an injected `RealtimeLike`; it never
-  imports realtime-js**). **Rules:** it never imports the app (no `~/`, no Pinia, no
-  Supabase, no auto-imports), only itself, `vue` and the base (`#layers/ui/…`, `@fabkho/ui/pure/…`); no word of this app's domain
+  imports realtime-js**), the picked photo's pipeline (`utils/photo.ts`), the KLIPY client (`utils/klipy.ts`: URLs, answers, calls; topics, language
+  and the `customer_id` salt are parameters) and the chat's error codes (`utils/errors.ts`: codes only). **Rules:** it never imports the app (no `~/`, no Pinia, no
+  Supabase, no auto-imports), only itself (by relative paths, never `#layers/chat/`), `vue` and the base (`#layers/ui/…`, `@fabkho/ui/pure/…`); no word of this app's domain
   (Orga, Verbinden, Wochenende, Volume, Feed, Gastgeberin). `tests/chat-layer.test.ts` fails the build when a rule breaks. The app
-  reaches it as `#layers/chat/app/…`; `app/data/*.ts` import only its types; the Pinia stores stay in the app and call its rules.
+  reaches it as `#layers/chat/app/…`; `app/data/*.ts` import its types and, where they wrap it, its values (`data/klipy.ts`, `data/photo.ts`, `data/realtime.ts`, `data/saveQueue.ts`, `data/queueOwnership.ts`: the app's words, topics and wiring stay in the wrapper); the Pinia stores stay in the app and call its rules.
   Its contract names a thread, not this app's chapter: `ChatRecord` and `SendJob` carry `threadId`, and `Message.chapterId` (the `chapter_id`
   column) is mapped onto it in `data/groups.ts`. The call's invitation state is the app's (`components/feed/inviteState.ts`).
   The layer holds rules, not components: a generic component goes to the base (D25). The layer has no README of its own; this block is it.
