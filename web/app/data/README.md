@@ -27,9 +27,9 @@ back and turns refusals into German. Screens never import from here directly —
 | `cities.ts` | `searchCities(query, fetchImpl?, opts)`: city search, Geoapify (with a key) or Photon (without). |
 | `checks.ts` | The database's rules, checked on the device before the wizard queues a write. |
 | `draft.ts` | The wizard's draft on the device: per-step answers until the database confirms them. |
-| `saveQueue.ts`, `queueOwnership.ts` | Re-exports of the chat layer's `queue.ts` (`web/layers/chat/`): `createSaveQueue`, ordered background writes with retry, backoff, persistence, and which tab owns which queue (`claimQueue`, the tab id stays at `trappist.tabId`). |
+| `saveQueue.ts`, `queueOwnership.ts` | Re-exports of the chat layer's `queue.ts` (`@fabkho/chat`): `createSaveQueue`, ordered background writes with retry, backoff, persistence, and which tab owns which queue (`claimQueue`, the tab id stays at `trappist.tabId`). |
 | `buddyReads.ts` | Buddy reads: `createBuddyReads(client)` (`buddy_read`, `group_buddy_reads`, the admins' calls, her marker), the mappers, `createBuddyReadAdapter` (the chat layer's `BuddyReadAdapter`; her peeks in the device's storage). The comments are `createChat`'s (`chapterId`). |
-| `groups.ts`, `groupErrors.ts` | Group chats: `createGroups(client)` (`group_info`, leave, roles), the mappers of `group_info` and of a group's `inbox()` row, `GroupInfo`, `createGroupAdapter` / `createChatAdapter` (the chat layer's contract, `layers/chat/app/types/adapter.ts`), and the German of the group functions' refusals. |
+| `groups.ts`, `groupErrors.ts` | Group chats: `createGroups(client)` (`group_info`, leave, roles), the mappers of `group_info` and of a group's `inbox()` row, `GroupInfo`, `createGroupAdapter` / `createChatAdapter` (the chat layer's contract, `@fabkho/chat` `app/types/adapter.ts`), and the German of the group functions' refusals. |
 | `initialsAvatar.ts` | `initialsAvatar(userId, name)`: the no-photo fallback. |
 | `result.ts` | `Loaded<T>`: `{ data, error: null } \| { data: null, error }`; `Done`: `{ error: string \| null }`. |
 

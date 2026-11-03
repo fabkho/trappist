@@ -18,7 +18,7 @@ import { toMessageBook, type MessageBook, type MessageBookRow } from './bookMome
 
 /**
  * Group chats on the client (docs/plans/groups.md): the group's own data (`group_info`, leaving, roles), the inbox row's
- * mappers and the adapter the chat layer (`layers/chat`) is filled by. Framework-free like the rest of `app/data/`.
+ * mappers and the adapter the chat layer (`@fabkho/chat`) is filled by. Framework-free like the rest of `app/data/`.
  * The messages themselves are the chat's (`createChat`: `conversation_messages`, `send_message`, … serve both kinds);
  * what a group adds is here and in `stores/chat.ts`.
  */

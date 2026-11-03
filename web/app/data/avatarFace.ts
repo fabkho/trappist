@@ -1,4 +1,6 @@
-import { decodeImage } from './photo'
+// `./photo` is the chat layer's (node_modules/@fabkho/chat) and is loaded when a face is made, not with this file: the Playwright
+// specs load this file (tests/support/member → data/profile) in a loader that cannot import a .ts file out of node_modules.
+type DecodeImage = typeof import('./photo').decodeImage
 
 /**
  * The small rendition of a member's photo: the *face* her 40 px pin, avatar and
@@ -107,7 +109,8 @@ export function faceToDraw(photo: string | null | undefined): string | null {
  */
 export async function resizeToFace(photo: Blob): Promise<Blob | null> {
   if (typeof document === 'undefined') return null
-  let image: Awaited<ReturnType<typeof decodeImage>>
+  const { decodeImage } = await import('./photo')
+  let image: Awaited<ReturnType<DecodeImage>>
   try {
     image = await decodeImage(photo)
   } catch {

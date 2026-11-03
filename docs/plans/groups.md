@@ -101,8 +101,8 @@ with its first buddy read for the call's book; everybody who said „Ich bin dab
 later joiners the same way; a group made by hand is created from „Neue Gruppe“ in Friends with her connections, added directly. A buddy read is one
 book and its chapters inside a group, run by its admins, each chapter a comment thread (text, photos, GIFs, „Stelle“) drawn by the chat's own
 components (its comments are group messages with a `chapter_id`), veiled ahead of her one marker „Bis Kapitel n gelesen“ and otherwise tracking
-nothing. The client logic that BetterReads will want lives in a local Nuxt layer, `layers/chat/`, framework-free behind an adapter, so it can leave
-the app by a subtree split like `@fabkho/ui` did.
+nothing. The client logic that BetterReads will want lives in a Nuxt layer, framework-free behind an adapter (first `web/layers/chat/`, since S5 the package `@fabkho/chat`), so it could leave
+the app like `@fabkho/ui` did.
 
 ## What exists today: the 1:1 chat, end to end
 
@@ -791,13 +791,13 @@ Mock: `docs/design-sketches/groups.html` (phones g1–g15, both themes; g10–g1
 | Member picker (filter + checkbox rows with faces) | **base** (D25): **`UiCheckList`** (`options: {id, label, sublabel?, face?}[]`, `v-model`, filter, `min`/`max`, count line, a `face` slot); Trappist's `GroupMemberPicker` is a thin wrapper with its copy and connections | BetterReads needs the same to pick friends for a buddy read (libellus#333); a picker is generic (APG listbox/checkbox group) |
 | Photo crop | **base** (D25): **`UiImageCrop`** from `WizardCrop` + `useCrop` (zoom slider, drag, round or square mask, emits a Blob at a given size); Trappist's wizard and the group picture use it | BetterReads crops avatars too; built and tested already, so moving it is cheap |
 | Group info sheet, create sheet, system lines, the book card, buddy entry | Trappist | domain: connections, calls, books, German copy |
-| The send queue | the local layer `web/layers/chat/` (`queue.ts`, moved in G3) | trappist decision 14 kept it out of the base; the layer is not the base (§ Port to BetterReads) |
+| The send queue | the chat layer (`queue.ts`, moved in G3; since S5 `@fabkho/chat`) | trappist decision 14 kept it out of the base; the layer is not the base (§ Port to BetterReads) |
 
 **Portable for BetterReads' buddy reads (libellus#333, plan only):** that plan has a chat per section with spoiler gates, invites by link and a
 nudge on a topic per read; the transport differs on purpose (it has no always-on member channel). What makes the pieces travel: the base parts
 above take faces and words through props and `ui.text.chat.*` (new keys: `report`, `more` for „+N“), never a member, a connection or a book;
 the bubble's `face` slot and the stack know nothing of who the faces are; the app's own parts follow „Portable by default“ (props in, emits out,
-no store inside). Nothing is built for BetterReads now; the client logic's seam, the local layer `web/layers/chat/`, is § [Port to
+no store inside). Nothing is built for BetterReads now; the client logic's seam, the chat layer (`@fabkho/chat` since S5), is § [Port to
 BetterReads](#port-to-betterreads).
 
 ## Moderation and reports
@@ -883,7 +883,7 @@ round 4).
 | Home | What lives there | Rule |
 |---|---|---|
 | `@fabkho/ui` (exists) | presentational pieces only: props in, events out, words through `ui.text.*` | no store, no data, no domain words |
-| **`web/layers/chat/`** (new, local; later `@fabkho/chat`) | the chat's client logic: framework-free TypeScript, thin composables over it, the adapter contract | never imports from the app; no Trappist words |
+| **`@fabkho/chat`** (was `web/layers/chat/` until S5) | the chat's client logic: framework-free TypeScript, thin composables over it, the adapter contract | never imports from the app; no Trappist words |
 | the app (`web/app/`) | data calls (Supabase), Pinia stores, routes, copy, the Feed, connections, the Orga | fills the adapter |
 
 **UI pieces that go to `@fabkho/ui` right away** (already listed; nothing else): G0: `UiAvatarStack`, `UiBubble`'s `face` slot, `UiReactionBar`'s
@@ -892,6 +892,11 @@ round 4).
 with. Later, with a second consumer only: the member picker (`UiCheckList`) and the chapter row (`UiThreadRow`), both built props-only in the app.
 
 ### The local layer `web/layers/chat/`
+
+> **S5 (done):** the layer left the app. `web/layers/chat/` is gone; Trappist takes `@fabkho/chat` as a tagged git dependency
+> (`web/package.json` pins the tag; `web/chat.config.ts` beside `ui.config.ts`, `CHAT_LAYER=/path` for a local checkout; the bump job
+> opens the pull request for a newer release). The package's own tests hold the pure rules and the guard below; what stays here is the
+> invitation state, the sentence for every error code and the queue's old paths. Read the rest of this section as the layer's design.
 
 Shaped like `@fabkho/ui` so the extraction is the same move (`git subtree split --prefix web/layers/chat`, then a tagged git dependency and a
 `chatLayer()` beside `uiLayer()`):
