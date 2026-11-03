@@ -43,7 +43,9 @@ behavior explicit and its layers clean.
 - **The chat layer, `layers/chat/`** (docs/plans/groups.md, „Port to BetterReads“): framework-free TypeScript behind an adapter
   (`types/adapter.ts`, filled by `data/groups.ts` and `data/buddyReads.ts`): the send queue (`utils/queue.ts`), the thread
   (`utils/thread.ts`, `composables/useThread.ts`), a buddy read's chapters and veil
-  (`utils/chapters.ts`, `utils/veil.ts`, `composables/useBuddyRead.ts`). **Rules:** it never imports the app (no `~/`, no Pinia, no
+  (`utils/chapters.ts`, `utils/veil.ts`, `composables/useBuddyRead.ts`), the live channel's mechanics
+  (`utils/liveChannel.ts`: join, status, resync, revival; **the layer's live channel takes the client as an injected `RealtimeLike`; it never
+  imports realtime-js**). **Rules:** it never imports the app (no `~/`, no Pinia, no
   Supabase, no auto-imports), only itself, `vue` and the base (`#layers/ui/…`, `@fabkho/ui/pure/…`); no word of this app's domain
   (Orga, Verbinden, Wochenende, Volume, Feed, Gastgeberin). `tests/chat-layer.test.ts` fails the build when a rule breaks. The app
   reaches it as `#layers/chat/app/…`; `app/data/*.ts` import only its types; the Pinia stores stay in the app and call its rules.

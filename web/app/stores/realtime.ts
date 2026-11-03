@@ -1,11 +1,6 @@
 import { defineStore } from 'pinia'
-import {
-  COLD_START_RESYNC_MS,
-  subscribeToMember,
-  type ChannelStatus,
-  type MemberChannel,
-  type RealtimeEvent,
-} from '~/data/realtime'
+import { createLiveConnection, type LiveStatus } from '#layers/chat/app/utils/liveChannel'
+import { subscribeToMember, type RealtimeEvent } from '~/data/realtime'
 
 /** The events the store hands on: the channel's twelve, and `resync` (read the tables again). */
 export type LiveEvents = {
@@ -32,8 +27,7 @@ export type LiveEvents = {
 export type LiveEventType = keyof LiveEvents
 export type LiveHandler<K extends LiveEventType> = (event: LiveEvents[K]) => void
 
-/** `idle`: nobody signed in (or not started yet); otherwise the channel's own status. */
-export type LiveStatus = 'idle' | ChannelStatus
+export type { LiveStatus }
 
 /**
  * The member's one live channel per session (`member:<her id>`, #15, #16): the
@@ -61,136 +55,42 @@ export const useRealtimeStore = defineStore('realtime', () => {
   /** The device's own word on the network (`navigator.onLine` and its events). */
   const online = ref(import.meta.client ? navigator.onLine : true)
 
-  let channel: MemberChannel | null = null
-  /** A newer start or stop makes an older channel's callbacks stale. */
-  let generation = 0
-  const handlers = new Map<LiveEventType, Set<(event: never) => void>>()
-
-  function emit(event: LiveEvents[LiveEventType]) {
-    for (const handler of handlers.get(event.type) ?? []) {
-      try {
-        ;(handler as (event: LiveEvents[LiveEventType]) => void)(event)
-      } catch (error) {
-        // One listener failing must not keep the event from the others.
-        console.error(error)
-      }
-    }
-  }
+  /** The mechanics (join, generation guard, revival) are the chat layer's; this wires them to the browser and to the refs. */
+  const connection = createLiveConnection<RealtimeEvent>({
+    open: (id, handlers) => {
+      const client = useBackend()
+      return client ? subscribeToMember(client, id, handlers) : null
+    },
+    now: () => Date.now(),
+    env: {
+      isOnline: () => (import.meta.client ? navigator.onLine : true),
+      listen: (events) => {
+        if (!import.meta.client) return
+        window.addEventListener('online', events.online)
+        window.addEventListener('offline', events.offline)
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden') events.hidden()
+          else events.visible()
+        })
+      },
+    },
+    onChange: (next) => {
+      status.value = next.status
+      memberId.value = next.memberId
+      online.value = next.online
+    },
+  })
 
   /** Listen to one kind of event; returns the function that stops listening. */
   function on<K extends LiveEventType>(type: K, handler: LiveHandler<K>): () => void {
-    let set = handlers.get(type)
-    if (!set) handlers.set(type, (set = new Set()))
-    set.add(handler as (event: never) => void)
-    return () => set.delete(handler as (event: never) => void)
-  }
-
-  function open(id: string) {
-    const client = useBackend()
-    if (!client) return
-    const mine = ++generation
-    memberId.value = id
-    status.value = 'connecting'
-    channel = subscribeToMember(client, id, {
-      onEvent: (event) => {
-        if (mine === generation) emit(event)
-      },
-      onStatus: (next) => {
-        if (mine === generation) status.value = next
-      },
-      onResync: (reason) => {
-        if (mine !== generation) return
-        // A channel the app replaced on a return to the foreground was read for right away (`revive`); its cold
-        // start would read everything a second time three seconds later (r10: the database's load).
-        if (reason === 'coldStart' && Date.now() - revivedAt < COLD_START_RESYNC_MS + 2_000) return
-        emit({ type: 'resync' })
-      },
-    })
-    return channel
-  }
-
-  /**
-   * Leaves the current channel and resolves once it is gone: supabase-js hands
-   * back the same channel for the same topic while the old one is still
-   * there, so a new join has to wait for the leave.
-   */
-  function close(): Promise<void> {
-    generation++
-    const current = channel
-    channel = null
-    return current ? current.unsubscribe().catch(() => {}) : Promise.resolve()
+    return connection.on(type, handler as (event: LiveEvents[LiveEventType]) => void)
   }
 
   /** Joins `id`'s channel (harmless when it is already hers and alive). */
-  async function start(id: string) {
-    listen()
-    if (memberId.value === id && channel && status.value !== 'refused' && status.value !== 'closed') return
-    memberId.value = id
-    const mine = generation + 1
-    await close()
-    // Signed out or somebody else in the meantime.
-    if (generation !== mine || memberId.value !== id) return
-    open(id)
-  }
+  const start = (id: string) => connection.start(id)
 
   /** Leaves the channel: sign-out, or somebody else signing in. */
-  async function stop() {
-    memberId.value = null
-    status.value = 'idle'
-    await close()
-  }
-
-  /**
-   * Back online, or back from the background: a channel that is not live is
-   * replaced, and once it is live everybody reads what they may have missed.
-   * `online` and `visibilitychange` often come together: one revival at a time.
-   */
-  let reviving = false
-  /** When `revive` last read for a fresh channel: that channel's cold-start resync is then not needed. */
-  let revivedAt = 0
-  async function revive() {
-    const id = memberId.value
-    if (!id || reviving) return
-    if (status.value === 'live') {
-      emit({ type: 'resync' })
-      return
-    }
-    reviving = true
-    try {
-      const mine = generation + 1
-      await close()
-      if (generation !== mine || memberId.value !== id) return
-      const fresh = open(id)
-      if (fresh && (await fresh.ready) && channel === fresh) {
-        revivedAt = Date.now()
-        emit({ type: 'resync' })
-      }
-    } finally {
-      reviving = false
-    }
-  }
-
-  let listening = false
-  let hiddenAt: number | null = null
-  function listen() {
-    if (listening || !import.meta.client) return
-    listening = true
-    window.addEventListener('online', () => {
-      online.value = true
-      void revive()
-    })
-    window.addEventListener('offline', () => (online.value = false))
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') {
-        hiddenAt = Date.now()
-        return
-      }
-      // A glance away (a notification pulled down) changes nothing worth a reload.
-      const away = hiddenAt === null ? 0 : Date.now() - hiddenAt
-      hiddenAt = null
-      if (away > 2_000 || status.value !== 'live') void revive()
-    })
-  }
+  const stop = () => connection.stop()
 
   return { status, memberId, online, on, start, stop }
 })
