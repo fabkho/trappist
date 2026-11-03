@@ -36,7 +36,7 @@ function importsOf(source: string): string[] {
 function allowed(file: string, specifier: string): boolean {
   if (specifier === 'vue') return true
   if (specifier.startsWith('#layers/ui/') || specifier.startsWith('@fabkho/ui/pure/')) return true
-  if (specifier.startsWith('#layers/chat/')) return true
+  // Inside the layer a file reaches another by a relative path: the `#layers/chat/` alias is the app's way in, and the package has none.
   if (specifier.startsWith('.')) {
     const target = resolve(dirname(file), specifier)
     return target === layer.replace(/\/$/, '') || target.startsWith(layer)
@@ -70,9 +70,10 @@ describe('the chat layer', () => {
         'app/composables/useBuddyRead.ts',
       ]),
     )
+    expect(files.map(nameOf)).not.toContain('app/utils/inviteState.ts')
   })
 
-  it('imports only from itself, Vue and the UI base', () => {
+  it('imports only from itself (relative paths), Vue and the UI base', () => {
     const offenders = files.flatMap((file) =>
       importsOf(sourceOf(file))
         .filter((specifier) => !allowed(file, specifier))
@@ -144,6 +145,7 @@ describe('the chat layer', () => {
     expect(allowed(join(layer, 'app/utils/x.ts'), 'pinia')).toBe(false)
     expect(allowed(join(layer, 'app/utils/x.ts'), '../../../../app/data/chat')).toBe(false)
     expect(allowed(join(layer, 'app/utils/x.ts'), '../types/adapter')).toBe(true)
+    expect(allowed(join(layer, 'app/utils/x.ts'), '#layers/chat/app/types/adapter')).toBe(false)
     expect(allowed(join(layer, 'app/utils/x.ts'), '@fabkho/ui/pure/timeline')).toBe(true)
     expect(importsOf("import { a } from '~/x'\nexport * from '@supabase/supabase-js'\nconst m = await import('./y')")).toEqual([
       '~/x',

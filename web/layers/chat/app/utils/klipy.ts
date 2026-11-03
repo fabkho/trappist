@@ -1,4 +1,4 @@
-import type { Result } from '#layers/chat/app/types/adapter'
+import type { Result } from '../types/adapter'
 
 /**
  * The chat's GIF picker talks to KLIPY (https://docs.klipy.com) straight from the member's
@@ -8,7 +8,7 @@ import type { Result } from '#layers/chat/app/types/adapter'
  * filtering is the Partner Panel's), and KLIPY's content is its own grid.
  *
  * The app key is part of the request path (`/api/v1/{key}/gifs/search`), so it ships in the
- * bundle on purpose (NUXT_PUBLIC_KLIPY_KEY, like the other public keys). KLIPY allows the
+ * bundle on purpose (the app's public key, like its other public keys). KLIPY allows the
  * browser to call (CORS `*`) and answers with `Cache-Control: public, max-age=21600`, so a
  * repeated search costs the browser's cache, not a call (a test key has 100 calls an hour).
  *
