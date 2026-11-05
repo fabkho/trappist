@@ -91,6 +91,11 @@ export default defineAppConfig({
         },
         voice: {
           record: chat.voice.record,
+          recordHint: chat.voice.recordHint,
+          slideToCancel: chat.voice.slideToCancel,
+          locked: chat.voice.locked,
+          discarded: chat.voice.discarded,
+          tooShort: chat.voice.tooShort,
           recording: chat.voice.recording,
           stopped: chat.voice.stopped,
           timer: chat.voice.timer('{elapsed}', '{max}'),

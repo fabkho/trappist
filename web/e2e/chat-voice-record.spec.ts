@@ -3,6 +3,7 @@ import { connectMembers } from '../tests/support/conversation'
 import { completeMember, signUpMember, type Member } from '../tests/support/member'
 import { sql } from '../tests/support/stack'
 import { signInWithSession } from './support/session'
+import { putFinger } from './support/voice'
 
 /**
  * Recording a voice message (docs/parity.md, "Sprachnachrichten"), in Chromium with a fake microphone
@@ -13,6 +14,8 @@ import { signInWithSession } from './support/session'
  * shows at once on Ida's side and live on Berit's, in the best type the browser records (audio/mp4, else
  * webm), with a length and a waveform; a denied microphone is told in German; a recording stops
  * itself at two minutes and can still be sent; a send without a connection fails and a tap sends it again.
+ * (The click here is a mouse click: the composer's tap fallback, the hands-free panel. The second test is the
+ * hold gesture with a finger.)
  */
 
 async function contextFor(browser: Browser, member: Member): Promise<{ context: BrowserContext; page: Page }> {
@@ -140,5 +143,78 @@ test('Ida records a voice message and Berit receives it; a recording stops itsel
   } finally {
     await a.context.close()
     await b.context.close()
+  }
+})
+
+test('Ida holds the microphone: release sends one message, a slide up locks it for Send, a slide to the side throws it away and uploads nothing, a short tap records hands-free', async ({ browser }) => {
+  const [ida, berit] = await Promise.all([signUpMember('Ida Halten'), signUpMember('Berit Zuhören')])
+  await Promise.all([completeMember(ida), completeMember(berit)])
+  const conversation = await connectMembers(ida, berit)
+
+  const a = await contextFor(browser, ida)
+  try {
+    await openChat(a.page, conversation, berit.name)
+    // What leaves the phone for the storage: a recording that is thrown away must never get here.
+    let uploads = 0
+    a.page.on('request', (request) => {
+      if (request.method() !== 'GET' && request.url().includes('/storage/v1/object/chat-media')) uploads += 1
+    })
+    const mic = a.page.getByTestId('chat.record')
+    const rows = async () => (await voiceRows(conversation)).length
+
+    // Hold and release: it records while the finger is down (the bar, the hint to slide) and release sends ONE message.
+    let finger = await putFinger(a.page, mic)
+    await expect(a.page.getByTestId('chat.recorder')).toBeVisible()
+    await expect(a.page.getByTestId('chat.holdHint')).toBeVisible()
+    await expect(a.page.getByTestId('chat.voiceTimer')).toHaveAttribute('data-ms', /^[1-9]\d{3}$/, { timeout: 10_000 })
+    await finger.release()
+    await expect(a.page.getByTestId('chat.recorder')).toHaveCount(0)
+    await expect(a.page.getByTestId('chat.voice')).toHaveCount(1)
+    await expect.poll(rows, { timeout: 15_000 }).toBe(1)
+    expect(uploads).toBe(1)
+
+    // Slide up: locked. The finger lifts and it keeps recording (✕ and Send in the panel); Send sends it.
+    finger = await putFinger(a.page, mic)
+    await expect(a.page.getByTestId('chat.voiceTimer')).toHaveAttribute('data-ms', /^[1-9]\d{3}$/, { timeout: 10_000 })
+    await finger.slide(0, -100)
+    await expect(a.page.getByTestId('chat.voiceSend')).toBeVisible()
+    await expect(a.page.getByTestId('chat.voiceCancel')).toBeVisible()
+    await finger.release()
+    await a.page.waitForTimeout(800)
+    await expect(a.page.getByTestId('chat.recorder')).toBeVisible()
+    expect(await rows()).toBe(1)
+    expect(uploads).toBe(1)
+    await a.page.getByTestId('chat.voiceSend').click()
+    await expect(a.page.getByTestId('chat.recorder')).toHaveCount(0)
+    await expect.poll(rows, { timeout: 15_000 }).toBe(2)
+    expect(uploads).toBe(2)
+    await expect(a.page.getByTestId('chat.voice')).toHaveCount(2)
+
+    // Slide toward the start side (left, in German) and release: cancelled, nothing is sent, nothing uploaded.
+    finger = await putFinger(a.page, mic)
+    await expect(a.page.getByTestId('chat.voiceTimer')).toHaveAttribute('data-ms', /^[1-9]\d{3}$/, { timeout: 10_000 })
+    await finger.slide(-130, 0)
+    await finger.release()
+    await expect(a.page.getByTestId('chat.recorder')).toHaveCount(0)
+    await expect(a.page.getByTestId('chat.input')).toBeVisible()
+    await expect(a.page.getByTestId('chat.voiceAnnounce')).toHaveText('Aufnahme verworfen.')
+    await a.page.waitForTimeout(1_500)
+    await expect(a.page.getByTestId('chat.voice')).toHaveCount(2)
+    expect(await rows()).toBe(2)
+    expect(uploads).toBe(2)
+
+    // A short tap falls back to the hands-free panel: no send, no discard, it records until ✕ or Send.
+    const box = (await mic.boundingBox())!
+    await a.page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(a.page.getByTestId('chat.recorder')).toBeVisible()
+    await expect(a.page.getByTestId('chat.voiceTimer')).not.toHaveText('0:00', { timeout: 5_000 })
+    await a.page.waitForTimeout(800)
+    await expect(a.page.getByTestId('chat.recorder')).toBeVisible()
+    await a.page.getByTestId('chat.voiceCancel').click()
+    await expect(a.page.getByTestId('chat.recorder')).toHaveCount(0)
+    expect(await rows()).toBe(2)
+    expect(uploads).toBe(2)
+  } finally {
+    await a.context.close()
   }
 })

@@ -920,8 +920,12 @@ Voice messages (r6; `components/chat/ChatComposer.vue`, `ChatVoiceBubble.vue`, `
   object's `mimetype` and the extension, and `send_voice` checks they agree). Posted by `send_voice(conversation, path,
   duration_ms, peaks, client_id)`, idempotent on `client_id`, same rate limit. A photo is still ≤ 2 MB (`send_media` checks the
   object's size: `media_too_large`).
-- **Recording: tap to start, tap to send** (not hold). Two minutes is a long time to hold a thumb, the iPhone's long press
-  brings up the text callout and a hold has no way for VoiceOver or Switch Control; Libellus has no voice precedent to follow.
+- **Recording: hold to record, release to send** (@fabkho/ui v0.11, as WhatsApp does it). While the field is empty the finger held on
+  the microphone records and its release sends ONE message; sliding up (~70 px) **locks** it (the hands-free panel below, ✕ and
+  send), sliding toward the start side (~90 px, "nach links") and releasing **cancels** (nothing is sent or uploaded, "Aufnahme
+  verworfen."); a hold under 0.7 s is thrown away. A short tap (under 300 ms, or while the permission sheet shows), Enter or Space
+  on the microphone, VoiceOver's double tap and a mouse click fall back to the tap-to-record panel described next (`voiceHold`
+  on the composer, default on). Two minutes is a long time to hold a thumb, hence the lock and the tap.
   While the field is empty the **microphone** (`chat.record`, label "Sprachnachricht aufnehmen", `UiIcon` `mic`) takes the send button's
   place (with text in the field it is send again). A tap asks the phone for the microphone (its own permission sheet) and starts:
   the capsule becomes the recording bar (`chat.recorder`) — **✕** "Aufnahme verwerfen" (`chat.voiceCancel`), 28 live level bars
