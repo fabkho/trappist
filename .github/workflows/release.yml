@@ -365,6 +365,16 @@ jobs:
           DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
           set -uo pipefail
+          # GNU `timeout` is not on macOS (the self-hosted Mac runner): use `timeout`, then coreutils'
+          # `gtimeout`, then perl's alarm (present on macOS and ubuntu). With none of them the command
+          # fails with 127 and the step warns and writes a summary; it never passes silently.
+          run_timeout() {
+            if command -v timeout >/dev/null 2>&1; then timeout "$@"
+            elif command -v gtimeout >/dev/null 2>&1; then gtimeout "$@"
+            elif command -v perl >/dev/null 2>&1; then perl -e 'alarm shift; exec @ARGV or die "exec: $!\n"' "$@"
+            else echo "drift check: no timeout, gtimeout or perl on this runner; cannot bound the pg-delta diff" >&2; return 127
+            fi
+          }
           [ -z "$DB_PASSWORD" ] || export SUPABASE_DB_PASSWORD="$DB_PASSWORD"
           prod="$RUNNER_TEMP/prod-snapshot"
           drift=false
@@ -399,7 +409,7 @@ jobs:
           fi
 
           # pg-delta: a shadow built from supabase/migrations against production.
-          if timeout 600 supabase db diff --linked --use-pg-delta > "$RUNNER_TEMP/drift-pgdelta.sql" 2> "$RUNNER_TEMP/drift-pgdelta.err"; then
+          if run_timeout 600 supabase db diff --linked --use-pg-delta > "$RUNNER_TEMP/drift-pgdelta.sql" 2> "$RUNNER_TEMP/drift-pgdelta.err"; then
             if [ -s "$RUNNER_TEMP/drift-pgdelta.sql" ]; then
               drift=true
               {
