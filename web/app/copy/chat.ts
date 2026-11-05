@@ -100,6 +100,17 @@ export const chat = {
    */
   voice: {
     record: 'Sprachnachricht aufnehmen',
+    /** The microphone's description (read out by a screen reader): hold, and the real directions. */
+    recordHint:
+      'Halten zum Aufnehmen, Loslassen zum Senden. Nach oben wischen zum Feststellen, nach links zum Abbrechen. Oder tippen für freihändiges Aufnehmen.',
+    /** The hint in the recording bar while the finger is down. */
+    slideToCancel: 'Zum Abbrechen wischen',
+    /** Said once the hold is locked (a slide up, or a tap). */
+    locked: 'Aufnahme festgestellt. Drücke auf Senden, wenn du fertig bist.',
+    /** Said when a slide to the side threw the recording away. */
+    discarded: 'Aufnahme verworfen.',
+    /** A hold under 0,7 seconds is thrown away. */
+    tooShort: 'Aufnahme zu kurz und deshalb verworfen. Halte das Mikrofon länger oder tippe darauf für freihändiges Aufnehmen.',
     /** The recording bar replaces the field. */
     recording: 'Aufnahme läuft',
     stopped: 'Aufnahme beendet',

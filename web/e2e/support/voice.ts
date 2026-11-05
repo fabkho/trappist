@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { createChat } from '../../app/data/chat'
 import type { Member } from '../../tests/support/member'
@@ -34,4 +35,44 @@ export async function seedVoice(
   )
   if (sent.error !== null) throw new Error(sent.error)
   return uploaded.data
+}
+
+/**
+ * A finger on the microphone, as a phone sends it: CDP touch events (Playwright's own `touchscreen` can only
+ * tap, not hold or slide), which Chromium turns into `pointerdown` / `pointermove` / `pointerup` with
+ * `pointerType: 'touch'`, the stream UiComposer's hold gesture listens to. Chromium only (the `voice-record` project).
+ */
+export interface Finger {
+  /** Moves the finger by (dx, dy) from where it went down, in CSS pixels, in a few steps like a thumb. */
+  slide(dx: number, dy: number): Promise<void>
+  /** Lifts the finger. */
+  release(): Promise<void>
+}
+
+export async function putFinger(page: Page, target: Locator): Promise<Finger> {
+  const box = await target.boundingBox()
+  if (box === null) throw new Error('the microphone has no box on screen')
+  const x0 = box.x + box.width / 2
+  const y0 = box.y + box.height / 2
+  const cdp = await page.context().newCDPSession(page)
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] })
+  await send('touchStart', x0, y0)
+  let x = x0
+  let y = y0
+  return {
+    async slide(dx, dy) {
+      const steps = 6
+      for (let i = 1; i <= steps; i++) {
+        x = x0 + (dx * i) / steps
+        y = y0 + (dy * i) / steps
+        await send('touchMove', x, y)
+        await page.waitForTimeout(30)
+      }
+    },
+    async release() {
+      await send('touchEnd', x, y)
+      await cdp.detach()
+    },
+  }
 }
