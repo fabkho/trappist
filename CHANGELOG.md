@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.0](https://github.com/fabkho/trappist/compare/v1.30.4...v1.31.0) (2026-11-05)
+
+
+### Features
+
+* **web:** hold to record a voice message, slide up to lock ([#371](https://github.com/fabkho/trappist/issues/371)) ([7e34842](https://github.com/fabkho/trappist/commit/7e34842051a06ee2a849eef0d4b307f366527392))
+
 ## [1.30.4](https://github.com/fabkho/trappist/compare/v1.30.3...v1.30.4) (2026-10-31)
 
 
