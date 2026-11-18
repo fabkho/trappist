@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.1](https://github.com/fabkho/trappist/compare/v1.31.0...v1.31.1) (2026-11-18)
+
+
+### Fixes
+
+* **web:** @fabkho/ui to v0.13.2, the version the UI base released ([#376](https://github.com/fabkho/trappist/issues/376)) ([943ec3f](https://github.com/fabkho/trappist/commit/943ec3f5d8a031bc896051c0dd5a0fc71cbaf633))
+
 ## [1.31.0](https://github.com/fabkho/trappist/compare/v1.30.4...v1.31.0) (2026-11-05)
 
 
