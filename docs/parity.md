@@ -1729,11 +1729,14 @@ the app. They load with this screen (`preloadRouteComponents`), so they open eve
 "Abmelden" (sign-out icon, the last row of Konto) → this device's push subscription is deleted first (database, then the browser's), then the
 session ends, the profile store is emptied → `/sign-in`. Signed out anywhere else
 (expired token, another tab) → `/sign-in` as well.
-Between Rechtliches and Über die App, **App**: a group of three rows — "App-Version" (mono value, this build's `version.txt`, "Entwicklung" without
-one), "Nach Updates suchen" (button; looks now, spinner while it does) and "Neu laden" (button, the hard fallback) — and under it one `caption` line
-for the last look: "Bookretreats sucht von selbst nach einer neuen Version, auch beim Öffnen. „Neu laden“ lädt die App neu und holt dabei das Neueste."
-(none yet) · "Ich schaue nach …" · "Du hast die neueste Version." · "Es gibt eine neue Version." with an „Anzeigen“ link · in `error`: "Das hat gerade nicht
-geklappt. Prüf deine Verbindung und versuch es noch einmal." (App-Update, below).
+Between Rechtliches and Über die App, **App**: a group of two rows — "App-Version" (mono value, this build's `version.txt`, "Entwicklung" without
+one) and **one** button, "Nach Updates suchen" (looks now; when a worker waits it installs it and the page reloads, and the row says "Wird
+aktualisiert …" with a spinner until the page is back). There is no "Neu laden" row: a hard reload was the forced reload the owner ruled out
+(2026-11-18). Under the group one `caption` line for what the last look found: "Bookretreats sucht von selbst nach einer neuen Version, auch beim
+Öffnen. Ein Update installiert sich im Hintergrund und ist beim nächsten Start da." (none yet) · "Ich schaue nach …" · "Du hast die neueste
+Version." · "Es gibt eine neue Version." (a worker waits, the press installs it) · **"Ein Update ist unterwegs. Es wird beim nächsten Öffnen der
+App installiert."** (a build is deployed and no worker waits — nothing a press could install) · in `error`: "Das hat gerade nicht geklappt. Prüf
+deine Verbindung und versuch es noch einmal." (App-Update, below).
 At the foot, alone, in `error` (docs/DESIGN.md §6): a group of one row "Konto löschen" (trash, chevron), under it
 "Dein Profil und alles, was dazugehört, wird endgültig gelöscht." → `/profil/konto-loeschen`.
 Under that, centred, one quiet 44-high line (`caption`, `inkFaint`, mono figures): "Version 1.2.0 · **Was ist neu**" ("Was ist neu"
@@ -1747,7 +1750,7 @@ IDs: `settings.back`, `settings.title`, `settings.notifications` (`data-status` 
 `settings.inSuggestions` (the switch row), `settings.inSuggestionsError`, `settings.inSuggestionsNote`, `settings.visibility` (the group),
 `settings.visible` (the switch), `settings.visibleError`, `settings.visibleNote`, `settings.email`, `settings.editProfile`,
 `settings.blocked`, `settings.export`, `settings.exportLine`, `settings.privacy`, `settings.terms`,
-`settings.imprint`, `settings.app` (the group), `settings.appVersion`, `settings.checkUpdate`, `settings.reload`, `settings.updateLine` (`data-result` = `idle` | `checking` | `current` | `available` | `failed`), `settings.showUpdate`, `settings.signOut`, `settings.deleteAccount`, `settings.whatsNew` (the version line)
+`settings.imprint`, `settings.app` (the group), `settings.appVersion`, `settings.checkUpdate`, `settings.updateLine` (`data-result` = `idle` | `checking` | `current` | `available` | `failed`), `settings.signOut`, `settings.deleteAccount`, `settings.whatsNew` (the version line)
 Flow: `web/e2e/shell.spec.ts` (sign-out); the switches (they persist, „In Vorschlägen erscheinen“ too), the version line and the export file are `web/tests/settings-store.test.ts`, `supabase/tests/notification_prefs_test.sql`, `web/tests/whats-new.test.ts`, `supabase/tests/data_export_test.sql`; an admin hides and
 shows herself, a member's map and sheet follow: `web/tests/hidden.test.ts`, `supabase/tests/hidden_admin_test.sql`; push on this device and off again: `web/tests/push.test.ts`; a refused switch (notifications, Sichtbarkeit, Vorschläge):
 `web/tests/settings-store.test.ts`; no switch for a member: `web/tests/hidden.test.ts`; the device row in every state, sign-out deletes the subscription:
@@ -1798,9 +1801,11 @@ Rules: `web/tests/whats-new.test.ts` (which note a build embeds, when a device o
 (the sheet is still driven end to end by `web/scripts/whats-new-shots.spec.ts`, a shot script, not a flow).
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### App-Update  (web: `plugins/app-update.client.ts`, `stores/appUpdate.ts`, `utils/appUpdate.ts`, `components/shell/ShellUpdateSheet.vue`, `copy/update.ts`, `public/_headers`, `nuxt.config.ts` → `pwa`, `experimental`)
+### App-Update  (web: `plugins/app-update.client.ts`, `stores/appUpdate.ts`, `utils/appUpdate.ts`, `copy/update.ts`, `public/_headers`, `nuxt.config.ts` → `pwa`, `experimental`)
 Purpose: the installed app (home screen; the owner sees it on **Android**, Chrome / WebAPK — an iPhone behaves the same way in principle) finds a new
-release reliably, and asks before it takes it (r10, owner 2026-10-13: a new version only arrives after many reloads, unpredictably).
+release reliably, installs it in the background, and the member meets it on the next start (r10, owner 2026-10-13: a new version only arrives after many
+reloads, unpredictably; **2026-11-18**: „press Update now fifty times and nothing happens for two or three minutes“ — the sheet and the hard reload went,
+see „There is no sheet any more“ below).
 
 **Cause (diagnosed, 2026-10-13; the live headers read with `curl -sI`).** Several things together, none of them a bug in a single line:
 1. *The app only looked on a navigation.* Chrome checks for a new service worker when the page navigates inside the scope (cold start of the
@@ -1820,7 +1825,7 @@ release reliably, and asks before it takes it (r10, owner 2026-10-13: a new vers
    cache: a change to `push-sw.js` alone could take up to 4 h to be seen. `web/public/_headers` now makes `sw.js`, `push-sw.js`, the manifest and the shell `no-cache`.
    (If the zone's Cloudflare **Browser Cache TTL** still rewrites it, set it to „Respect Existing Headers“ in the dashboard, Caching → Configuration.)
 Not the cause: the precache (`globPatterns` lists the shell, chunks and fonts), `scope: '/'` / `id: '/'`, and a waiting worker that is kept from activating by an open
-client (that is the *new* mode's price — `prompt` — and what the sheet is for). Evidence: the built `sw.js` (generateSW) before the change had `skipWaiting()` +
+client (that is the price of `prompt`, which stays: the update takes over on the next start). Evidence: the built `sw.js` (generateSW) before the change had `skipWaiting()` +
 `clientsClaim()` and no message handler; after, a `SKIP_WAITING` handler + `clientsClaim()` only; `.output/public` had no `_headers` before.
 
 **What the app does now.**
@@ -1828,37 +1833,34 @@ client (that is the *new* mode's price — `prompt` — and what the sheet is fo
   `persisted`; not more than once a minute), when the connection returns (`online`), and every 30 min while open and visible. Each look does two things in
   parallel (`utils/appUpdate.ts`, `checkForUpdate`): `registration.update()` (fetches `sw.js` past every cache; a worker that starts installing is awaited,
   15 s at most) and a plain `fetch` of `/_nuxt/builds/latest.json?t=…` with `cache: 'no-store'`, whose `id` is compared with `useRuntimeConfig().app.buildId`.
-- *Why both.* The worker is what actually holds the new files, and what „Jetzt aktualisieren“ activates; a worker in `waiting` state is the truth. The build-id
+- *Why both.* The worker is what actually holds the new files, and what the one press in Einstellungen activates; a worker in `waiting` state is the truth. The build-id
   comparison is a plain request that needs no service worker event — which is exactly what an iOS standalone app does not deliver — so it notices a deploy
   even when the browser has not looked at `sw.js` yet, and then forces `registration.update()` itself. Build ids are random (no order), so any difference counts;
   an unreadable answer (offline, 404) never does. (`?t=` also keeps the request out of Workbox's precache of `latest.json`.)
-- *Asking* (`ShellUpdateSheet`, in `app.vue`: every screen, signed in or not; `UiSheet`, `testid` `update`, no Cancel): title „Neue Version verfügbar“, one line „Ein kurzer Neustart
-  holt das Neueste.“, „Jetzt aktualisieren“ (primary) and „Später“ (plain). **Never over typing or another sheet:** while a text field has the cursor (input of a
-  text type, textarea, contenteditable) or any `[role=dialog][aria-modal]` is open (the member sheet, Was ist neu, a confirm), the sheet waits and rises when
-  both are gone (re-checked every 1.5 s while something is pending). Any way out of a sheet — scrim, swipe, Escape, system Back — is „Später“. „Später“ holds **for this
-  visit**: a later start asks again, because the worker still waits and the id still differs. A page change closes an open sheet like any `UiSheet` (= „Später“).
-  **Not on the first install:** a first worker never waits, so there is nothing to offer (a first visit has the build it has).
-- *„Jetzt aktualisieren“ / „Neu laden“* (`applyUpdate`): **always** look first, even with a worker waiting (it may be one from an earlier look, holding a release
-  that is no longer the newest: the look fetches `sw.js`, and the deployed build's worker installs and replaces it in `waiting`); a worker still installing is awaited,
-  look and install together 60 s at most (`APPLY_INSTALL_WAIT_MS`). Then `updateServiceWorker(true)` (posts `SKIP_WAITING`; the worker activates, claims the page,
-  vite-pwa reloads on `controlling`), the activation 5 s at most (`ACTIVATE_WAIT_MS`), and if that reload has not come 4 s later (`RELOAD_FALLBACK_MS`),
-  `location.reload()` — plus one `location.replace(location.href)` 1.5 s after it (`RELOAD_RETRY_MS`), for a device that ignores a reload (`reloadApp`).
-  **Every step is bounded and every failure is swallowed**, and the tap ends in a reload in every case — with no worker to activate (dev, a deploy the browser has
-  not picked up yet) it just reloads, once. *(r10-update-tap, owner 2026-10-14: „tapping does nothing, nothing visible“ on an iPhone. The tap returned no reload at
-  all whenever one of its awaits never settled — vite-pwa's `updateServiceWorker` awaits its own `register()` promise, WebKit's `registration.update()` answers only
-  after an install under way, and iOS leaves `controllerchange` out — and `applying` stayed true, so the sheet's buttons stayed disabled: a dead button. Reproduced in
-  WebKit behind a Pages-like server with two real builds and the live 4 h `Cache-Control` on `sw.js`: a tap on the unfixed page never reloads when the activation
-  does not answer, and the same tap on this one reloads; `tests/app-update.test.ts` fails on HEAD's `applyUpdate` for exactly these cases.)*
-  While `applying` waits: **the sheet's button says „Wird aktualisiert …“ and Einstellungen's „Neu laden“ row says it too** (a spinner, `aria-busy`, the check row's
-  pattern; without it a tap that can legitimately wait a minute looked like a dead row). The registration comes from
-  `navigator.serviceWorker.getRegistration()` when vite-pwa does not know it yet (`findRegistration`). **Nothing is unregistered or cleared**: the registration —
-  which owns the push subscription — and her session stay.
+- *There is no sheet any more* (owner decision, 2026-11-18; Libellus fixed the same code first, `fabkho/libellus#595`). `skipWaiting` stays **off**
+  (`registerType: 'prompt'`), so the worker waits for the page to be replaced and that replacement happens on the next start, silently — no sheet, no
+  forced refresh, no reload under a member's feet. The consequence is member-visible and is not hidden: **with no waiting worker, no press can install
+  an update**, so nothing claims one is ready. The plugin only looks; it draws nothing and reloads nothing.
+- *Einstellungen → App* is the one place a member asks on purpose: "App-Version" (mono value, this build's `version.txt`, "Entwicklung" without one)
+  and **one row**, "Nach Updates suchen" — look, and install it when a worker waits (`updateServiceWorker(true)`, the page reloads into the new build;
+  the row says "Wird aktualisiert …" with a spinner and `aria-busy` until the page comes back). Under it one `caption` line for what the last look
+  found: "Du hast die neueste Version." · "Es gibt eine neue Version." (a worker waits, the press installs it) · **"Ein Update ist unterwegs. Es wird
+  beim nächsten Öffnen der App installiert."** (a build is deployed and no worker waits: the state the owner sat in, where a press cannot do anything)
+  · in `error`: "Das hat gerade nicht geklappt. Prüf deine Verbindung und versuch es noch einmal." The **"Neu laden" (hard reload) row is gone**: it
+  was the forced reload, and it reloaded the same old shell whenever no worker waited.
+- *The press* (`applyUpdate`, `stores/appUpdate.ts`): **look first** always, then `updateServiceWorker(true)` and a reload — **only when a worker
+  waits**, else it returns `false` and does nothing at all. A look that rejects or hangs, an activation that throws or never answers, a registration
+  that never resolves: every step is capped, every failure is swallowed, and none of them ends in a reload of the build that is already running
+  (`APPLY_INSTALL_WAIT_MS` + `ACTIVATE_WAIT_MS` + `RELOAD_FALLBACK_MS` at the very most, so the row cannot stay dead). Nothing repeats by itself and
+  nothing is on a timer that reloads. *(The fix: before, `applyUpdate` reloaded unconditionally, so with `outdated` true and no waiting worker every
+  press reloaded the same old shell, `check()` found the same newer id again and the sheet re-raised — the owner's "press Update now fifty times and
+  nothing happens".)*
 - *A tap that did not land says so.* The build she was on goes into `sessionStorage` before the reload and is read again on the next page: a page that comes back on the
   very build it was meant to leave shows the honest `failed` line in Einstellungen („Das hat gerade nicht geklappt …“) instead of the same quiet „Es gibt eine neue
-  Version“ — that is the „nothing happens“ case (no worker to activate, a release that did not arrive, or a switch between two builds the same content). The sheet may
-  still offer the new version again: the next look usually finds the worker now.
+  Version“ — that is the „nothing happens“ case (a release that did not arrive, or a switch between two builds the same content). The row may still report the new
+  version again: the next look usually finds the worker now.
 - *Web Push* is unaffected: `importScripts('/push-sw.js')` stays in the generated worker; the `push` and `notificationclick` listeners are in every version of it
-  and live in the active worker, a waiting one only takes over on „Jetzt aktualisieren“. The registration (and with it the `PushSubscription`) is the same before and after.
+  and live in the active worker, a waiting one only takes over when the page is replaced on the next start. The registration (and with it the `PushSubscription`) is the same before and after.
 - `workbox.clientsClaim: true` stays in `prompt` mode so a first install controls the page at once (and push needs no reload).
 - *Nuxt's hourly outdated-build hard reload is off* (`experimental.checkOutdatedBuildInterval: false`); a missing chunk still reloads the page (`app:chunkError`).
 - *Headers* (`public/_headers`, `tests/app-update.test.ts` reads them): `Cache-Control: no-cache` for `/sw.js`, `/push-sw.js`, `/manifest.webmanifest`, `/`, `/index.html`,
@@ -1869,19 +1871,19 @@ client (that is the *new* mode's price — `prompt` — and what the sheet is fo
   So this file is right and the zone is not: **Caching → Configuration → Browser Cache TTL has to be „Respect Existing Headers“** (or `push-sw.js` gets a hash in its
   name). WebKit re-fetched `sw.js` for `registration.update()` in the harness anyway (`updateViaCache: 'imports'`, the workbox default, has the main script
   revalidated rather than cached), so an update is found within the TTL, but what `importScripts` pulls in (`push-sw.js`) can be up to four hours old.
-- **One-time transition.** Installed copies run the old `autoUpdate` worker and old page code, which cannot show a sheet and only look on a navigation. The release that
-  brings this is installed as a *waiting* worker (it has no `skipWaiting`) the next time the browser looks, and takes over **after the app has been closed completely and
-  opened again** (swipe it out of the recents / app switcher; closing the window ends the old client). From then on every release comes with the sheet. Close and reopen the
-  app by hand once after this release, or mention it in Was ist neu.
-IDs: `update` (the sheet), `update.sheetTitle`, `update.text`, `update.apply`, `update.later`; in Einstellungen the `settings.*` ids above
-(`settings.reload`'s label turns into „Wird aktualisiert …“ while `applying`, `tests/app-update.test.ts` reads the page for it).
-Rules: `web/tests/app-update.test.ts` (build id, when to look, typing/dialog guard, a stand-in registration through `checkForUpdate` and `applyUpdate`, **the bounded,
-always-reloading tap** — an activation that throws, one that never answers, a look that rejects, a registration that never resolves —, `reloadApp`, the store's
-`sessionStorage` marker after a tap that did not land, and the headers file). The worker path was run by hand against **real builds behind a Pages-like static server
+- **One-time transition.** Installed copies run the old `autoUpdate` worker and old page code, which only look on a navigation. The release that brings this is installed as
+  a *waiting* worker (it has no `skipWaiting`) the next time the browser looks, and takes over **after the app has been closed completely and opened again** (swipe it out of
+  the recents / app switcher; closing the window ends the old client). From then on every release arrives that way: installed in the background, running after the next start.
+IDs: in Einstellungen `settings.app`, `settings.appVersion`, `settings.checkUpdate` (its label turns into „Wird aktualisiert …“ while `applying`)
+and `settings.updateLine` (`data-result` = `idle` | `checking` | `current` | `available` | `failed`); `settings.reload` and `settings.showUpdate`
+are gone with the hard reload and the sheet. No `update.*` id exists any more.
+Rules: `web/tests/app-update.test.ts` (build id, when to look, a stand-in registration through `checkForUpdate` and `applyUpdate`, **the bounded press that
+reloads only with a waiting worker** — the fifty-presses regression test, an activation that throws, one that never answers, a look or a registration that never
+resolves, an install that never ends —, `reloadApp`, the store's `sessionStorage` marker after a tap that did not land, and the headers file). The worker path was run by hand against **real builds behind a Pages-like static server
 (Playwright WebKit, the harness of #244 with the live 4 h `Cache-Control` on `sw.js` and on a slow link, releases A and D, plus the fixed build)**: no sheet on the first
-install; the new worker waits; the deploy → the sheet; „Jetzt aktualisieren“ → `SKIP_WAITING`, `controllerchange`, one reload, the new build runs, one registration. Only in
-that harness the page keeps a *touch* distance from the real thing: an installed iPhone app is what confirms the sheet over the home-indicator inset, the keyboard rules in
-standalone, a `location.reload()` that took, the push subscription surviving the update, and the one-time transition above.
+install; the new worker waits; the deploy → the row; the press → `SKIP_WAITING`, `controllerchange`, one reload, the new build runs, one registration. Only in that harness
+the page keeps a *touch* distance from the real thing: an installed iPhone app is what confirms a `location.reload()` that took, the push subscription surviving the update,
+and the one-time transition above. (That harness ran with the sheet; the look and the install path it exercised are the ones the one row uses now.)
 Cloudflare really sending `no-cache` for `sw.js` / `push-sw.js` is still open (the zone's Browser Cache TTL above; `curl -sI https://app.bookretreats-with-nina.com/sw.js`
 says `max-age=14400`).
 - [x] Web  - [ ] iOS  - [ ] Android

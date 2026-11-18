@@ -1,9 +1,11 @@
 import { useAppUpdateStore } from '~/stores/appUpdate'
-import { CHECK_INTERVAL_MS, canInterrupt, isTyping } from '~/utils/appUpdate'
+import { CHECK_INTERVAL_MS } from '~/utils/appUpdate'
 
 /**
- * Looks for a new release of the installed app and raises „Neue Version verfügbar“
- * (stores/appUpdate.ts, components/shell/ShellUpdateSheet.vue; docs/parity.md „App-Update“):
+ * Looks for a new release of the installed app (stores/appUpdate.ts; docs/parity.md „App-Update“). It raises
+ * nothing: an update installs itself and the member meets it on a later start, through „Was ist neu“
+ * (composables/useWhatsNew.ts). The owner's decision, 2026-11-18 — the sheet was a dead end he had to press
+ * fifty times (docs/plans/app-update.md).
  *
  * - at the start of the app (once it is ready),
  * - whenever it comes back to the foreground (`visibilitychange`, and `pageshow` for a page the browser
@@ -11,9 +13,9 @@ import { CHECK_INTERVAL_MS, canInterrupt, isTyping } from '~/utils/appUpdate'
  *   only moment the browser looks for a new worker by itself,
  * - when the connection comes back, and every 30 minutes while it stays open.
  *
- * A worker that installed and waits (`$pwa.needRefresh`) counts at once. The sheet never takes the screen
- * from somebody typing (a text field has the cursor) or from another sheet: it waits, and rises when the
- * field loses the cursor (a moment after, so jumping from one field to the next does not trigger it).
+ * A worker that installed and waits (`$pwa.needRefresh`) counts at once. Nothing is offered and nothing is
+ * drawn: with `skipWaiting` off the worker waits for the page to be replaced, and that happens on a later
+ * start, silently. Looking is all this plugin does — nothing is on a timer that reloads.
  */
 export default defineNuxtPlugin({
   name: 'app-update',
@@ -44,28 +46,5 @@ export default defineNuxtPlugin({
     setInterval(() => {
       if (document.visibilityState === 'visible') void store.check()
     }, CHECK_INTERVAL_MS)
-
-    // ---------------------------------------------------------------- when to ask
-    const mayInterrupt = () =>
-      canInterrupt({
-        typing: isTyping(document.activeElement),
-        dialogOpen: Boolean(document.querySelector('[role="dialog"][aria-modal="true"]')),
-      })
-    function offer() {
-      if (store.pending && document.visibilityState === 'visible' && mayInterrupt()) store.open()
-    }
-
-    // Something new and unanswered: ask now, or as soon as she stops typing / the other sheet is gone.
-    let retry: ReturnType<typeof setInterval> | undefined
-    watch(
-      () => store.pending,
-      (pending) => {
-        clearInterval(retry)
-        if (!pending) return
-        offer()
-        if (store.pending) retry = setInterval(offer, 1_500)
-      },
-      { immediate: true },
-    )
   },
 })

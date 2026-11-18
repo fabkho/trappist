@@ -4,13 +4,13 @@
  * The app's entry is one module script, `<script type="module" src="/_nuxt/…">`; when any file of its
  * import graph cannot be loaded (missing, or answered with HTML: "Expected a JavaScript-or-Wasm module
  * script but the server responded with a MIME type of text/html"), the browser fires `error` on that
- * script, none of the app runs, and the page stays blank, with no tab bar and no „Jetzt aktualisieren“.
+ * script, none of the app runs, and the page stays blank, with no tab bar and no way to ask for an update.
  * Nuxt's own chunk-error reload lives in that app, so it never gets the chance.
  *
  * This inline script (nuxt.config.ts, `app.head`, before the entry) listens for exactly that and reloads,
  * at most once a minute (sessionStorage), so a deployment that is still settling gets a second try and
  * a file that is really gone does not loop. A new service worker waiting behind the broken page is told to
- * take over first (`SKIP_WAITING`, the message the update sheet sends), so the reload runs on the new
+ * take over first (`SKIP_WAITING`, the message `updateServiceWorker(true)` sends), so the reload runs on the new
  * release instead of the old worker's precache.
  */
 export const BOOT_RELOAD_KEY = 'trappist:boot-reload'
