@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.32.0](https://github.com/fabkho/trappist/compare/v1.31.1...v1.32.0) (2026-11-18)
+
+
+### Features
+
+* **update:** kein Sheet mehr — ein Update installiert sich und kommt beim nächsten Start ([#378](https://github.com/fabkho/trappist/issues/378)) ([0761b3c](https://github.com/fabkho/trappist/commit/0761b3c7514148d74034677bf579e3e2fb8b79a3))
+
 ## [1.31.1](https://github.com/fabkho/trappist/compare/v1.31.0...v1.31.1) (2026-11-18)
 
 
