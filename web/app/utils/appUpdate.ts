@@ -96,22 +96,6 @@ export function dueForForegroundCheck(now: number, lastCheckAt: number | null, g
   return lastCheckAt === null || now - lastCheckAt >= gapMs
 }
 
-const NON_TEXT_INPUTS = new Set(['button', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'reset', 'submit'])
-
-/** A text field has the cursor (the keyboard is, or is about to be, up): nothing may take the screen then. */
-export function isTyping(active: Element | null): boolean {
-  if (!active) return false
-  const tag = active.tagName?.toLowerCase()
-  if (tag === 'textarea') return true
-  if (tag === 'input') return !NON_TEXT_INPUTS.has((active as HTMLInputElement).type?.toLowerCase() ?? 'text')
-  return (active as HTMLElement).isContentEditable === true
-}
-
-/** The sheet may rise: nobody is typing and no other dialog or sheet is open. */
-export function canInterrupt(now: { typing: boolean; dialogOpen: boolean }): boolean {
-  return !now.typing && !now.dialogOpen
-}
-
 export interface UpdateCheck {
   /** A new worker has installed and waits for her go. */
   waiting: boolean
@@ -198,51 +182,50 @@ export interface ApplyDeps {
 }
 
 /**
- * „Jetzt aktualisieren“ and „Neu laden“: make sure the worker of the build the server deploys *now* waits,
- * let it take over and reload. Nothing is unregistered or cleared, so the push subscription (it belongs
- * to the registration) and her session stay. Without a worker to activate (dev; a deploy the browser has
- * not picked up) it still reloads.
+ * „Nach Updates suchen“ in Einstellungen: make sure the worker of the build the server deploys *now* waits,
+ * let it take over and reload — **but only when one waits**. Nothing is unregistered or cleared, so the push
+ * subscription (it belongs to the registration) and her session stay. With no worker to activate (dev; a deploy
+ * the browser has not picked up yet; an `outdated` build with no waiting worker) it does nothing and returns
+ * `false`: reloading the same old shell is the fifty-presses dead end the owner reported (2026-11-18,
+ * docs/plans/app-update.md). Returns whether it activated a worker and reloaded.
  *
  * Always looks first, even with a worker waiting: that worker may be one the browser installed days ago
- * (an earlier look, the update check after a push) and hold a build that is no longer the newest. Taking it
- * over brings her one release forward and the sheet back. The look fetches the server's `sw.js`, and a newer
- * worker that installs replaces the old one in `waiting`. A worker still installing after the look (a phone
- * downloads a release file by file) is awaited instead of reloading into the build the page already runs:
- * with no worker taking over, the reload is answered from the active worker's precache. The look and the
- * install together get `installWaitMs` at most; then whatever waits takes over, and the page reloads once.
- * Nothing here repeats by itself.
+ * (an earlier look, the update check after a push) and hold a build that is no longer the newest, because
+ * `skipWaiting` is off and a waiting worker is only ever replaced by an install. The look fetches the server's
+ * `sw.js`, and a newer worker that installs replaces the old one in `waiting`. A worker still installing after
+ * the look (a phone downloads a release file by file) is awaited, bounded by `installWaitMs`. Nothing here
+ * repeats by itself and nothing is on a timer.
  *
- * Whatever happens, this ends in `reload()` — that is the whole point of the tap (owner, 2026-10-14: an
- * iPhone tap „did nothing, nothing visible“). Every step is capped (`applyUpdate` returns in `installWaitMs`
- * + `ACTIVATE_WAIT_MS` + `reloadFallbackMs` at the very most, so `applying` cannot stay true and no button
- * stays dead) and every failure is swallowed: a look, an activation and vite-pwa's own reload each may
- * reject, hang, or never come at all (WebKit leaves `controllerchange` out, and its `update()` answers only
- * after an install under way). A tap that cannot bring a new worker still reloads — into the build the
- * active worker serves — and says so in Einstellungen (stores/appUpdate.ts, `result: 'failed'`).
+ * Every step is capped (`applyUpdate` returns in `APPLY_INSTALL_WAIT_MS` + `ACTIVATE_WAIT_MS` +
+ * `reloadFallbackMs` at the very most, so `applying` cannot stay true and no row stays dead) and every failure
+ * is swallowed: a look and vite-pwa's own activation each may reject, hang, or never come at all (WebKit
+ * leaves `controllerchange` out, and its `update()` answers only after an install under way). A failed look
+ * is not a reload either — with `skipWaiting` off there is nothing to activate, and the row says what it found.
  */
-export async function applyUpdate(deps: ApplyDeps): Promise<void> {
+export async function applyUpdate(deps: ApplyDeps): Promise<boolean> {
   const waitMs = deps.installWaitMs ?? APPLY_INSTALL_WAIT_MS
   const started = Date.now()
   const left = () => Math.max(0, waitMs - (Date.now() - started))
-  // Every step is bounded and every failure is swallowed: whatever the browser does with the worker,
-  // her tap ends in a reload (the harness: WebKit's `update()` answers only after an install under way,
-  // vite-pwa's `updateServiceWorker` awaits its own registration, and on an iPhone the reload on
-  // `controllerchange` never comes — without this, a tap that hangs on any of those does nothing at all
-  // and leaves the button busy for ever).
+  let registration: RegistrationLike | null | undefined
   try {
     await within(Promise.resolve(deps.check()), undefined, left())
     // The registration may be a promise (`getRegistration` answers at once, but not in every browser).
-    const registration = await within(Promise.resolve(deps.registration), undefined, Math.min(ACTIVATE_WAIT_MS, left()))
+    registration = await within(Promise.resolve(deps.registration), undefined, Math.min(ACTIVATE_WAIT_MS, left()))
     await whenInstalled(registration?.installing ?? null, left())
-    if (registration?.waiting) {
-      await within(Promise.resolve(deps.activateWaiting()), undefined, Math.min(ACTIVATE_WAIT_MS, left()))
-      // vite-pwa reloads on `controllerchange`; when that does not come (WebKit), the reload below does.
-      await sleep(Math.min(deps.reloadFallbackMs ?? RELOAD_FALLBACK_MS, left()))
-    }
   } catch {
-    // Nothing may keep the button busy: the reload is the answer.
+    // Nothing may keep the row busy: what it found is the answer, and it never reloads by itself.
   }
+  if (!registration?.waiting) return false
+  try {
+    await within(Promise.resolve(deps.activateWaiting()), undefined, Math.min(ACTIVATE_WAIT_MS, left()))
+  } catch {
+    // vite-pwa's `updateServiceWorker` may reject (a redundant worker) or never answer; the reload below is
+    // what ends the tap either way, since the worker does wait.
+  }
+  // vite-pwa reloads on `controllerchange`; when that does not come (WebKit), the reload below does.
+  await sleep(Math.min(deps.reloadFallbackMs ?? RELOAD_FALLBACK_MS, left()))
   deps.reload()
+  return true
 }
 
 function sleep(ms: number): Promise<void> {
