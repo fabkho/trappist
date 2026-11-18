@@ -1729,11 +1729,14 @@ the app. They load with this screen (`preloadRouteComponents`), so they open eve
 "Abmelden" (sign-out icon, the last row of Konto) → this device's push subscription is deleted first (database, then the browser's), then the
 session ends, the profile store is emptied → `/sign-in`. Signed out anywhere else
 (expired token, another tab) → `/sign-in` as well.
-Between Rechtliches and Über die App, **App**: a group of three rows — "App-Version" (mono value, this build's `version.txt`, "Entwicklung" without
-one), "Nach Updates suchen" (button; looks now, spinner while it does) and "Neu laden" (button, the hard fallback) — and under it one `caption` line
-for the last look: "Bookretreats sucht von selbst nach einer neuen Version, auch beim Öffnen. „Neu laden“ lädt die App neu und holt dabei das Neueste."
-(none yet) · "Ich schaue nach …" · "Du hast die neueste Version." · "Es gibt eine neue Version." with an „Anzeigen“ link · in `error`: "Das hat gerade nicht
-geklappt. Prüf deine Verbindung und versuch es noch einmal." (App-Update, below).
+Between Rechtliches and Über die App, **App**: a group of two rows — "App-Version" (mono value, this build's `version.txt`, "Entwicklung" without
+one) and **one** button, "Nach Updates suchen" (looks now; when a worker waits it installs it and the page reloads, and the row says "Wird
+aktualisiert …" with a spinner until the page is back). There is no "Neu laden" row: a hard reload was the forced reload the owner ruled out
+(2026-11-18). Under the group one `caption` line for what the last look found: "Bookretreats sucht von selbst nach einer neuen Version, auch beim
+Öffnen. Ein Update installiert sich im Hintergrund und ist beim nächsten Start da." (none yet) · "Ich schaue nach …" · "Du hast die neueste
+Version." · "Es gibt eine neue Version." (a worker waits, the press installs it) · **"Ein Update ist unterwegs. Es wird beim nächsten Öffnen der
+App installiert."** (a build is deployed and no worker waits — nothing a press could install) · in `error`: "Das hat gerade nicht geklappt. Prüf
+deine Verbindung und versuch es noch einmal." (App-Update, below).
 At the foot, alone, in `error` (docs/DESIGN.md §6): a group of one row "Konto löschen" (trash, chevron), under it
 "Dein Profil und alles, was dazugehört, wird endgültig gelöscht." → `/profil/konto-loeschen`.
 Under that, centred, one quiet 44-high line (`caption`, `inkFaint`, mono figures): "Version 1.2.0 · **Was ist neu**" ("Was ist neu"
@@ -1747,7 +1750,7 @@ IDs: `settings.back`, `settings.title`, `settings.notifications` (`data-status` 
 `settings.inSuggestions` (the switch row), `settings.inSuggestionsError`, `settings.inSuggestionsNote`, `settings.visibility` (the group),
 `settings.visible` (the switch), `settings.visibleError`, `settings.visibleNote`, `settings.email`, `settings.editProfile`,
 `settings.blocked`, `settings.export`, `settings.exportLine`, `settings.privacy`, `settings.terms`,
-`settings.imprint`, `settings.app` (the group), `settings.appVersion`, `settings.checkUpdate`, `settings.reload`, `settings.updateLine` (`data-result` = `idle` | `checking` | `current` | `available` | `failed`), `settings.showUpdate`, `settings.signOut`, `settings.deleteAccount`, `settings.whatsNew` (the version line)
+`settings.imprint`, `settings.app` (the group), `settings.appVersion`, `settings.checkUpdate`, `settings.updateLine` (`data-result` = `idle` | `checking` | `current` | `available` | `failed`), `settings.signOut`, `settings.deleteAccount`, `settings.whatsNew` (the version line)
 Flow: `web/e2e/shell.spec.ts` (sign-out); the switches (they persist, „In Vorschlägen erscheinen“ too), the version line and the export file are `web/tests/settings-store.test.ts`, `supabase/tests/notification_prefs_test.sql`, `web/tests/whats-new.test.ts`, `supabase/tests/data_export_test.sql`; an admin hides and
 shows herself, a member's map and sheet follow: `web/tests/hidden.test.ts`, `supabase/tests/hidden_admin_test.sql`; push on this device and off again: `web/tests/push.test.ts`; a refused switch (notifications, Sichtbarkeit, Vorschläge):
 `web/tests/settings-store.test.ts`; no switch for a member: `web/tests/hidden.test.ts`; the device row in every state, sign-out deletes the subscription:
