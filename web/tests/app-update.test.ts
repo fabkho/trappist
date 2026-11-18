@@ -7,12 +7,10 @@ import {
   ACTIVATE_WAIT_MS,
   APPLY_INSTALL_WAIT_MS,
   applyUpdate,
-  canInterrupt,
   checkForUpdate,
   dueForForegroundCheck,
   findRegistration,
   isOutdated,
-  isTyping,
   latestBuildUrl,
   parseBuildId,
   reloadApp,
@@ -26,8 +24,9 @@ import {
 import { useAppUpdateStore } from '../app/stores/appUpdate'
 
 // A new release of the installed app (docs/parity.md, „App-Update“): when the page counts a build as
-// outdated, when it may raise the sheet, what a look and „Jetzt aktualisieren“ do with the service worker
-// registration, and the config the whole thing rests on. Pure rules with a stand-in registration, no stack.
+// outdated, what a look does with the service worker registration, when the one press in Einstellungen may
+// install anything at all (only with a waiting worker — `skipWaiting` is off), and the config the whole thing
+// rests on. Pure rules with a stand-in registration, no stack.
 
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 
@@ -99,24 +98,6 @@ describe('when the app looks and when it may ask', () => {
     expect(dueForForegroundCheck(1_000_000, null)).toBe(true)
     expect(dueForForegroundCheck(1_000_000, 1_000_000 - 30_000)).toBe(false)
     expect(dueForForegroundCheck(1_000_000, 1_000_000 - 60_000)).toBe(true)
-  })
-
-  it('counts a cursor in a text field, a textarea or an editable element as typing; a button or a switch is not', () => {
-    const el = (tagName: string, extra: Record<string, unknown> = {}) => ({ tagName, ...extra }) as unknown as Element
-    expect(isTyping(null)).toBe(false)
-    expect(isTyping(el('TEXTAREA'))).toBe(true)
-    expect(isTyping(el('INPUT', { type: 'text' }))).toBe(true)
-    expect(isTyping(el('INPUT', { type: 'tel' }))).toBe(true)
-    expect(isTyping(el('INPUT', { type: 'checkbox' }))).toBe(false)
-    expect(isTyping(el('BUTTON'))).toBe(false)
-    expect(isTyping(el('DIV', { isContentEditable: true }))).toBe(true)
-    expect(isTyping(el('BODY'))).toBe(false)
-  })
-
-  it('never takes the screen from typing or from another sheet', () => {
-    expect(canInterrupt({ typing: false, dialogOpen: false })).toBe(true)
-    expect(canInterrupt({ typing: true, dialogOpen: false })).toBe(false)
-    expect(canInterrupt({ typing: false, dialogOpen: true })).toBe(false)
   })
 })
 
@@ -240,14 +221,32 @@ describe('applyUpdate', () => {
     expect(d.calls).toEqual(['check', 'skipWaiting', 'reload'])
   })
 
-  it('still reloads with no worker to activate (dev, or a deploy the browser has not picked up)', async () => {
+  // The owner's fifty presses (2026-11-18, docs/plans/app-update.md): with `outdated` true and no waiting worker,
+  // the press used to reload into the SAME old shell, so every press was a no-op and the sheet re-raised. This is
+  // that state, encoded: pressing again and again activates nothing and reloads nothing, and it says so (`false`)
+  // so Einstellungen can tell the truth instead of pretending. Restoring the old expectation (['check', 'reload'])
+  // restores the bug.
+  it('reloads nothing when no worker waits — fifty presses are fifty no-ops, and it says so', async () => {
     const d = deps(undefined)
-    await applyUpdate(d)
-    expect(d.calls).toEqual(['check', 'reload'])
+    expect(await applyUpdate(d)).toBe(false)
+    expect(d.calls).toEqual(['check'])
     expect(d.activateWaiting).not.toHaveBeenCalled()
+    expect(d.reload).not.toHaveBeenCalled()
+    // and again: nothing accumulates, nothing gets closer
+    expect(await applyUpdate(d)).toBe(false)
+    expect(d.calls).toEqual(['check', 'check'])
+    expect(d.reload).not.toHaveBeenCalled()
   })
 
-  it('waits for a worker that is still installing, but not for ever: then it reloads once, and nothing repeats', async () => {
+  it('reloads into the new build only once a worker is actually waiting', async () => {
+    const d = deps(registration({ waiting: true }))
+    const done = applyUpdate(d)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(await done).toBe(true)
+    expect(d.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives up on an install that never ends, bounded, and reloads nothing for it (nothing waits)', async () => {
     const reg = registration()
     reg.installing = worker('installing') // never finishes
     const d = deps(reg)
@@ -258,8 +257,26 @@ describe('applyUpdate', () => {
     expect(done).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(10)
     expect(done).toHaveBeenCalled()
+    expect(done.mock.calls[0]?.[0]).toBe(false)
     await vi.advanceTimersByTimeAsync(10 * 60_000)
-    expect(d.calls).toEqual(['check', 'reload'])
+    expect(d.calls).toEqual(['check'])
+    expect(d.reload).not.toHaveBeenCalled()
+  })
+
+  it('waits for a worker that is still installing when it does land, and then installs it', async () => {
+    const installing = worker('installing')
+    const reg = registration()
+    reg.installing = installing
+    const d = deps(reg)
+    const done = applyUpdate(d)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(d.activateWaiting).not.toHaveBeenCalled() // an install under way is awaited, not skipped
+    reg.waiting = installing
+    reg.installing = null
+    installing.move('installed')
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(await done).toBe(true)
+    expect(d.calls).toEqual(['check', 'skipWaiting', 'reload'])
   })
 
   it('reloads even when the activation never answers (vite-pwa awaits its registration; WebKit leaves controllerchange out)', async () => {
@@ -278,23 +295,26 @@ describe('applyUpdate', () => {
     expect(d.calls).toEqual(['check', 'skipWaiting', 'reload'])
   })
 
-  it('reloads when the activation throws — a rejection may never leave her with a dead button', async () => {
+  it('reloads when the activation throws — a rejection may never leave her with a dead row', async () => {
     const d = deps(registration({ waiting: true }))
     d.activateWaiting = vi.fn(() => {
       throw new Error('InvalidStateError: the worker is redundant')
     }) as never
-    await expect(applyUpdate(d)).resolves.toBeUndefined()
+    const done = applyUpdate(d)
+    await vi.advanceTimersByTimeAsync(RELOAD_FALLBACK_MS + 10)
+    expect(await done).toBe(true)
     expect(d.calls).toEqual(['check', 'reload'])
   })
 
-  it('reloads when the look itself rejects', async () => {
+  it('is no reload when the look itself rejects: there is still nothing to activate', async () => {
     const d = deps(undefined)
     d.check.mockRejectedValue(new Error('offline'))
-    await expect(applyUpdate(d)).resolves.toBeUndefined()
-    expect(d.calls).toEqual(['reload'])
+    await expect(applyUpdate(d)).resolves.toBe(false)
+    expect(d.check).toHaveBeenCalledTimes(1)
+    expect(d.reload).not.toHaveBeenCalled()
   })
 
-  it('reloads when the registration is a promise that never answers, and activates nothing meanwhile', async () => {
+  it('gives up on a registration that never answers, without activating or reloading', async () => {
     const d = deps(undefined)
     d.registration = new Promise(() => {})
     const done = vi.fn()
@@ -302,8 +322,11 @@ describe('applyUpdate', () => {
     await vi.advanceTimersByTimeAsync(ACTIVATE_WAIT_MS - 1)
     expect(done).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(10)
-    expect(d.calls).toEqual(['check', 'reload'])
+    expect(done).toHaveBeenCalled()
+    expect(done.mock.calls[0]?.[0]).toBe(false)
+    expect(d.calls).toEqual(['check'])
     expect(d.activateWaiting).not.toHaveBeenCalled()
+    expect(d.reload).not.toHaveBeenCalled()
   })
 })
 
@@ -546,13 +569,29 @@ describe('the update store', () => {
     })
     vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')))
     const tapped = store.apply()
-    expect(session.get('bookretreats.update-attempt')).toBe(BUILD)
+    // nothing is written before a page really leaves: a press that cannot install must leave no trace of a tap
+    expect(session.get('bookretreats.update-attempt')).toBeUndefined()
     expect(store.applying).toBe(true)
     await vi.advanceTimersByTimeAsync(ACTIVATE_WAIT_MS + RELOAD_FALLBACK_MS + 10)
-    await tapped
+    expect(await tapped).toBe(true)
+    expect(session.get('bookretreats.update-attempt')).toBe(BUILD)
     expect(location.reload).toHaveBeenCalledTimes(1)
     // and the second navigation stands ready, should the first not take (an iPhone app ignores one now and then)
     await vi.advanceTimersByTimeAsync(RELOAD_RETRY_MS)
     expect(location.replace).toHaveBeenCalledWith(location.href)
+  })
+
+  it('a press with no waiting worker touches nothing: no reload, no navigation, no marker for the next page', async () => {
+    vi.useFakeTimers()
+    const registration = { waiting: null, installing: null, update: async () => undefined }
+    const { store, session, location } = launch({ session: {}, pwa: { getSWRegistration: () => registration } })
+    vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({ id: BUILD }) }))
+    const tapped = store.apply()
+    await vi.advanceTimersByTimeAsync(APPLY_INSTALL_WAIT_MS + ACTIVATE_WAIT_MS + RELOAD_FALLBACK_MS + RELOAD_RETRY_MS + 10)
+    expect(await tapped).toBe(false)
+    expect(location.reload).not.toHaveBeenCalled()
+    expect(location.replace).not.toHaveBeenCalled()
+    expect(session.size).toBe(0)
+    expect(store.applying).toBe(false)
   })
 })

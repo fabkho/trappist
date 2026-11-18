@@ -40,11 +40,21 @@ const orga = useOrgaStore()
 const whatsNew = useWhatsNew()
 const appUpdate = useAppUpdateStore()
 
-// App: the running version, „Nach Updates suchen“ (a look now; a new version raises the sheet at once) and
-// „Neu laden“ (the hard fallback: the waiting version takes over, the page reloads; nothing is unregistered).
+// App: the running version and the one row — look now, and install it when a worker waits (stores/appUpdate.ts).
+// A deploy with no waiting worker cannot be installed by pressing (`skipWaiting` off), so the row says that the
+// update is on its way rather than reloading the same old shell (the fifty-presses dead end, 2026-11-18).
 async function checkForUpdates() {
-  if ((await appUpdate.check({ manual: true })) === 'available') appUpdate.reopen()
+  if (appUpdate.checking || appUpdate.applying) return
+  if ((await appUpdate.check({ manual: true })) === 'available') await appUpdate.apply()
 }
+
+/**
+ * What the caption says. „Es gibt eine neue Version“ is only true when pressing installs it; with `skipWaiting`
+ * off, a build that is merely deployed and has no waiting worker arrives by itself on a later start.
+ */
+const updateLine = computed(() =>
+  appUpdate.result === 'available' && !appUpdate.installable ? update.settings.status.onItsWay : update.settings.status[appUpdate.result],
+)
 
 // Only an admin may hide her profile, and never the host: members must reach her.
 const canHide = computed(() => orga.isAdmin && !orga.isHost)
@@ -371,7 +381,7 @@ function back() {
         </UiRowGroup>
       </section>
 
-      <!-- App: which version runs, a look for a newer one now, and the hard reload (stores/appUpdate.ts). -->
+      <!-- App: which version runs, and the one row that looks and installs (stores/appUpdate.ts). -->
       <section aria-labelledby="settings-app" data-testid="settings.app">
         <div class="flex h-(--size-touch) items-center">
           <h2 id="settings-app" class="eyebrow">{{ update.settings.heading }}</h2>
@@ -387,28 +397,14 @@ function back() {
           <UiRow
             as="button"
             icon="sync"
-            :label="update.settings.check"
-            :aria-busy="appUpdate.checking || undefined"
+            :label="appUpdate.applying ? update.settings.reloading : update.settings.check"
+            :aria-busy="appUpdate.checking || appUpdate.applying || undefined"
             :disabled="appUpdate.checking || appUpdate.applying"
             aria-describedby="settings-app-line"
             data-testid="settings.checkUpdate"
             @click="checkForUpdates"
           >
-            <span v-if="appUpdate.checking" class="spin" aria-hidden="true" />
-          </UiRow>
-          <!-- „Neu laden“ can wait up to a minute (utils/appUpdate.ts, APPLY_INSTALL_WAIT_MS): the row says
-               that it is working, the same way the check above does and Libellus' busy buttons do. -->
-          <UiRow
-            as="button"
-            icon="repeat"
-            :label="appUpdate.applying ? update.settings.reloading : update.settings.reload"
-            :aria-busy="appUpdate.applying || undefined"
-            :disabled="appUpdate.applying"
-            aria-describedby="settings-app-line"
-            data-testid="settings.reload"
-            @click="appUpdate.apply()"
-          >
-            <span v-if="appUpdate.applying" class="spin" aria-hidden="true" />
+            <span v-if="appUpdate.checking || appUpdate.applying" class="spin" aria-hidden="true" />
           </UiRow>
         </UiRowGroup>
         <p
@@ -419,16 +415,7 @@ function back() {
           data-testid="settings.updateLine"
           :data-result="appUpdate.result"
         >
-          {{ update.settings.status[appUpdate.result] }}
-          <button
-            v-if="appUpdate.available && !appUpdate.sheetOpen"
-            type="button"
-            class="min-h-(--size-touch) px-xs text-accent-ink"
-            data-testid="settings.showUpdate"
-            @click="appUpdate.reopen()"
-          >
-            {{ update.settings.show }}
-          </button>
+          {{ updateLine }}
         </p>
       </section>
 

@@ -62,6 +62,21 @@ describe('releaseNotes', () => {
     expect(releaseNotes('1.0.5', files).notes).toBeNull()
   })
 
+  // The notes are the *running* build's own (`appConfig.release`, embedded at build time by nuxt.config.ts
+  // from `version.txt` and `app/content/whats-new/`), so a device running an older build cannot be shown a
+  // newer version's notes — it does not carry them. That is what makes "the announcement only after the new
+  // version is installed" true without any extra bookkeeping (owner, 2026-11-18): a deploy that merely sits on
+  // the server changes nothing here, and nothing is fetched at runtime.
+  it('only ever the version this build carries: an older build cannot show a newer version’s notes', () => {
+    // A build that predates the release the server deploys: its own version is older and it already saw it.
+    expect(releaseNotes('1.2.0', files).notes?.version).toBe('1.2.0')
+    expect(releaseNotes('1.2.0', files).notes?.version).not.toBe('1.3.0')
+    expect(whatsNewOnStart('1.2.0', releaseNotes('1.2.0', files))).toEqual({ show: false, remember: false })
+    // Only a device that saw an older version, now running the build that carries a note of exactly this
+    // version, opens one by itself.
+    expect(whatsNewOnStart('1.1.0', releaseNotes('1.2.0', files))).toEqual({ show: true, remember: true })
+  })
+
   it('has no release without a version file, and a release without notes', () => {
     expect(releaseNotes('', files)).toEqual({ version: '', notes: null })
     expect(releaseNotes('1.2.0', {})).toEqual({ version: '1.2.0', notes: null })
