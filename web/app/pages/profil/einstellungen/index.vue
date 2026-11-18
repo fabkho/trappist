@@ -45,7 +45,9 @@ const appUpdate = useAppUpdateStore()
 // update is on its way rather than reloading the same old shell (the fifty-presses dead end, 2026-11-18).
 async function checkForUpdates() {
   if (appUpdate.checking || appUpdate.applying) return
-  if ((await appUpdate.check({ manual: true })) === 'available') await appUpdate.apply()
+  // Only a waiting worker is worth a second look and a busy row: with `skipWaiting` off, an update that is merely
+  // deployed has nothing to install, and the line below says so instead of pretending to work.
+  if ((await appUpdate.check({ manual: true })) === 'available' && appUpdate.installable) await appUpdate.apply()
 }
 
 /**
