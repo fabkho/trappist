@@ -8,7 +8,7 @@ import { accountExists, createInviteCode, readMailedCode, sql } from '../tests/s
  * Deleting the account (#21), the one destructive journey: with members of the test's own
  * (`signUpMember`), signed in by handing the fixture's session to the page, so no code is mailed.
  * Never the seeded dev account. What the database does is supabase/tests/account_deletion_test.sql
- * and tests/account.test.ts; the switches, the data export, the update prompt and push are
+ * and tests/account.test.ts; the switches, the data export, the update row and push are
  * rules (tests/settings-store.test.ts, supabase/tests/data_export_test.sql, tests/app-update.test.ts,
  * tests/push.test.ts), the legal pages open offline in e2e/shell.spec.ts.
  */

@@ -8,7 +8,7 @@ import { emailCooldown, mailCount, readMailedCode, sleep } from '../tests/suppor
  * legal pages (also offline) and signing out: the one smoke test of the app shell. The
  * member is created through the data layer; only the way in is driven through the screens,
  * as a member would. Where each address leads, and what an unfinished profile sees,
- * is the route guard's rule (tests/route-guard.test.ts), the update prompt and the switches
+ * is the route guard's rule (tests/route-guard.test.ts), the update row and the switches
  * are tests/app-update.test.ts and tests/settings-store.test.ts.
  */
 
