@@ -5,7 +5,7 @@
 //
 // Two independent signals say „there is a new version“:
 //  1. a service worker that has installed and waits (`registration.waiting`) — what actually has the
-//     new files, and what „Jetzt aktualisieren“ activates;
+//     new files, and the only thing a press can activate (`skipWaiting` is off);
 //  2. the build id the server deploys now (`/_nuxt/builds/latest.json`) differing from the one this page
 //     was built with. A plain `fetch`, so it does not depend on service worker lifecycle events, which an
 //     installed iPhone app resumes without (no navigation, no new check). It also tells the page when the
@@ -18,7 +18,7 @@ export const FOREGROUND_GAP_MS = 60_000
 /** How long a check waits for a worker that is installing to finish. */
 export const INSTALL_WAIT_MS = 15_000
 /**
- * After she tapped „Jetzt aktualisieren“: how long the look and the install of the deployed build's worker may
+ * After she pressed „Nach Updates suchen“: how long the look and the install of the deployed build's worker may
  * take together (a release changes dozens of files, which a phone on a slow link downloads one after the
  * other). The button shows that it is busy meanwhile; after it, whatever waits takes over.
  */
@@ -54,7 +54,7 @@ export interface RegistrationLike {
  * The page's registration. vite-pwa learns it from `navigator.serviceWorker.register()`, which the browser
  * answers only once an install already under way has ended (a registration runs its jobs one at a time): a
  * page that starts while the new worker downloads a release does not know it for that long, so a look cannot
- * wait for that worker and „Jetzt aktualisieren“ cannot let it take over (it reloaded into the same build).
+ * wait for that worker and no press can let it take over (it used to reload into the same build).
  * `navigator.serviceWorker.getRegistration()` (`lookup`) answers at once.
  */
 export async function findRegistration(

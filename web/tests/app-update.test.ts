@@ -417,7 +417,7 @@ describe('one tap reaches the build the server deploys, however far behind the d
     return reg
   }
 
-  /** She taps „Jetzt aktualisieren“ every time a look raises the sheet; how often until it stays away. */
+  /** She presses the row every time a look reports news; how many presses until it stays away. */
   async function tapsUntilCurrent(reg: ReturnType<typeof phone>, deployed: string) {
     const look = () => checkForUpdate({ registration: reg, fetchDeployedBuildId: async () => deployed, runningBuildId: reg.running })
     let taps = 0
