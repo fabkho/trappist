@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { createConnections } from '~/data/connections'
 import {
-  byLatestMessage,
   createInbox,
   groupPreview,
   messagePreview,
@@ -12,6 +11,9 @@ import {
   type InboxRequest,
 } from '~/data/inbox'
 import { createFeed } from '~/data/feed'
+import { createChatList } from '~/data/chatList'
+import { byPinnedLatest } from '~/data/chatListPure'
+import { useChatStore } from '~/stores/chat'
 import { firstName, GROUP_UNREAD_CAP, type GroupLastMessage } from '~/data/groups'
 import { createMatching, type Reason } from '~/data/matching'
 import { createMembers, type MemberProfile } from '~/data/members'
@@ -92,8 +94,13 @@ export const useInboxStore = defineStore('inbox', () => {
     for (const member of members) names.set(member.id, firstName(member.name))
   }
 
+  /** The list she sees: every group and every visible 1:1; a hidden 1:1 stays for search and contact exclusion. */
+  const visibleConversations = computed(() =>
+    ordered(conversations.value.filter((c) => c.kind === 'group' || !c.hidden)),
+  )
+
   const isEmpty = computed(
-    () => !conversations.value.length && !incoming.value.length && !outgoing.value.length && !invitations.value.length,
+    () => !visibleConversations.value.length && !incoming.value.length && !outgoing.value.length && !invitations.value.length,
   )
 
   /**
@@ -102,7 +109,7 @@ export const useInboxStore = defineStore('inbox', () => {
    * list goes through here, so the order is one rule and not the database's alone.
    */
   function ordered(rows: ShownConversation[]): ShownConversation[] {
-    return [...rows].sort(byLatestMessage)
+    return [...rows].sort(byPinnedLatest)
   }
 
   /** Answers in flight: a read that returns meanwhile must not undo the optimistic state. */
@@ -117,6 +124,7 @@ export const useInboxStore = defineStore('inbox', () => {
     return client
       ? {
           inbox: createInbox(client),
+          chatList: createChatList(client),
           connections: createConnections(client),
           matching: createMatching(client),
           members: createMembers(client),
@@ -311,9 +319,9 @@ export const useInboxStore = defineStore('inbox', () => {
 
     incoming.value = incoming.value.filter((r) => r.connectionId !== connectionId)
     incomingTotal.value = incoming.value.length
-    // Optimistic: the row enters at the top, where it belongs — the accept is what
-    // just happened, and the read that follows orders it by its real last message.
-    conversations.value = [
+    // Optimistic: the row enters the list through its order — pinned rows stay above it, it is the newest unpinned —
+    // and the read that follows orders it by its real last message.
+    conversations.value = ordered([
       {
         kind: 'direct',
         conversationId: '',
@@ -327,10 +335,12 @@ export const useInboxStore = defineStore('inbox', () => {
           mine: false,
         },
         unread: 0,
+        pinned: false,
+        hidden: false,
         pending: true,
       },
       ...conversations.value,
-    ]
+    ])
 
     inFlight++
     const result = await data.connections.respond(connectionId, true)
@@ -398,6 +408,199 @@ export const useInboxStore = defineStore('inbox', () => {
     await load()
   }
 
+  // ----------------------------------------------------------- pin, hide, delete
+
+  /** A known row by its id; an optimistic accept row (`conversationId === ''`) is nobody the selection actions address. */
+  function findConversation(conversationId: string): ShownConversation | undefined {
+    if (!conversationId) return undefined
+    return conversations.value.find((c) => c.conversationId === conversationId)
+  }
+
+  /** Replaces one row in place and puts the list in its one order. */
+  function replaceRow(row: ShownConversation) {
+    conversations.value = ordered(conversations.value.map((c) => (c.conversationId === row.conversationId ? row : c)))
+  }
+
+  /** Restores failed rows from their snapshots and the dot's share each had taken out; succeeded rows stay. */
+  function restoreRows(snapshots: ShownConversation[], addBack: Map<string, number>) {
+    for (const snapshot of snapshots) {
+      const extra = addBack.get(snapshot.conversationId) ?? 0
+      if (extra) unreadTotal.value += extra
+    }
+    const byId = new Map(snapshots.map((s) => [s.conversationId, s]))
+    const next = conversations.value.map((c) => byId.get(c.conversationId) ?? c)
+    for (const snapshot of snapshots) {
+      if (!next.some((c) => c.conversationId === snapshot.conversationId)) next.push(snapshot)
+    }
+    conversations.value = ordered(next)
+  }
+
+  /** Hides a direct row optimistically; returns what it took out of the dot so a failure can put it back. */
+  function applyDirectHide(row: InboxDirect): number {
+    const taken = Math.min(unreadTotal.value, row.unread)
+    unreadTotal.value = Math.max(0, unreadTotal.value - taken)
+    replaceRow({ ...row, hidden: true, unread: 0 })
+    return taken
+  }
+
+  /** Leaves a group optimistically (its row goes); returns what it took out of the dot. */
+  function removeGroupRow(row: InboxGroup): number {
+    const taken = row.muted ? 0 : Math.min(unreadTotal.value, row.unread)
+    unreadTotal.value = Math.max(0, unreadTotal.value - taken)
+    conversations.value = ordered(conversations.value.filter((c) => c.conversationId !== row.conversationId))
+    return taken
+  }
+
+  /**
+   * Pin or unpin one chat (a 1:1 or a group), optimistic: the row takes its place at once and comes back, in its old
+   * place, when the database refuses. Resolves to the sentence on a refusal, else null.
+   */
+  async function setPinned(conversationId: string, pinned: boolean): Promise<string | null> {
+    const data = api()
+    const row = findConversation(conversationId)
+    if (!row || !data) return null
+    actionError.value = null
+    const before = row
+    replaceRow({ ...row, pinned })
+    inFlight++
+    const result = await data.chatList.setConversationPin(conversationId, pinned)
+    inFlight--
+    if (result.error !== null) {
+      if (conversations.value.some((c) => c.conversationId === conversationId)) replaceRow(before)
+      actionError.value = result.error
+      return result.error
+    }
+    return null
+  }
+
+  /**
+   * Pin or unpin many chats, per row: every row moves at once, failed rows come back from their own snapshots and
+   * succeeded rows stay as they were set. Unknown ids and optimistic accept rows are ignored. First refusal returned.
+   */
+  async function setPinnedMany(ids: string[], pinned: boolean): Promise<string | null> {
+    const data = api()
+    if (!data) return null
+    actionError.value = null
+    const targets = ids
+      .filter((id, index) => id && ids.indexOf(id) === index)
+      .map((id) => findConversation(id))
+      .filter((row): row is ShownConversation => !!row)
+    if (!targets.length) return null
+    const snapshots = new Map(targets.map((row) => [row.conversationId, row]))
+    const targetIds = new Set(snapshots.keys())
+    conversations.value = ordered(conversations.value.map((c) => (targetIds.has(c.conversationId) ? { ...c, pinned } : c)))
+    inFlight++
+    const results = await Promise.all(
+      targets.map(async (row) => ({ id: row.conversationId, result: await data.chatList.setConversationPin(row.conversationId, pinned) })),
+    )
+    inFlight--
+    const failed = new Map<string, ShownConversation>()
+    let firstError: string | null = null
+    for (const { id, result } of results) {
+      if (result.error === null) continue
+      firstError ??= result.error
+      failed.set(id, snapshots.get(id)!)
+    }
+    if (failed.size) {
+      conversations.value = ordered(conversations.value.map((c) => failed.get(c.conversationId) ?? c))
+      actionError.value = firstError
+    }
+    return firstError
+  }
+
+  /**
+   * Hide a 1:1 chat (optimistic: hidden, unread 0, its unread out of the dot), rolling back on refusal. A group cannot
+   * be hidden, so a group id takes the delete path (leaving it).
+   */
+  async function hideChat(conversationId: string): Promise<string | null> {
+    const data = api()
+    const row = findConversation(conversationId)
+    if (!row || !data) return null
+    if (row.kind === 'group') return deleteChats([conversationId])
+    actionError.value = null
+    const before = row
+    const taken = applyDirectHide(row)
+    inFlight++
+    const result = await data.chatList.hideConversation(conversationId)
+    inFlight--
+    if (result.error !== null) {
+      restoreRows([before], new Map([[conversationId, taken]]))
+      actionError.value = result.error
+      return result.error
+    }
+    return null
+  }
+
+  /**
+   * Show a hidden 1:1 chat again: optimistic, rolling back on refusal; on success the inbox is read again because its
+   * unread count and the dot cannot be known from this call.
+   */
+  async function unhideChat(conversationId: string): Promise<string | null> {
+    const data = api()
+    const row = findConversation(conversationId)
+    if (!row || !data || row.kind !== 'direct') return null
+    actionError.value = null
+    const before = row
+    replaceRow({ ...row, hidden: false })
+    inFlight++
+    const result = await data.chatList.unhideConversation(conversationId)
+    inFlight--
+    if (result.error !== null) {
+      if (conversations.value.some((c) => c.conversationId === conversationId)) replaceRow(before)
+      actionError.value = result.error
+      return result.error
+    }
+    await load()
+    return null
+  }
+
+  /**
+   * Delete (hide a 1:1, leave a group/community through the chat store's shared leave path), per row: every row goes at
+   * once, failed rows come back from their own snapshots and succeeded rows stay gone. First refusal returned.
+   */
+  async function deleteChats(ids: string[]): Promise<string | null> {
+    const data = api()
+    if (!data) return null
+    actionError.value = null
+    const targets = ids
+      .filter((id, index) => id && ids.indexOf(id) === index)
+      .map((id) => findConversation(id))
+      .filter((row): row is ShownConversation => !!row)
+    if (!targets.length) return null
+    const snapshots = new Map<string, ShownConversation>()
+    const taken = new Map<string, number>()
+    for (const row of targets) {
+      snapshots.set(row.conversationId, row)
+      taken.set(row.conversationId, row.kind === 'direct' ? applyDirectHide(row) : removeGroupRow(row))
+    }
+    const chats = useChatStore()
+    inFlight++
+    const results = await Promise.all(
+      targets.map(async (row) => {
+        if (row.kind === 'direct') {
+          const result = await data.chatList.hideConversation(row.conversationId)
+          return { id: row.conversationId, error: result.error }
+        }
+        return { id: row.conversationId, error: await chats.leaveGroup(row.conversationId) }
+      }),
+    )
+    inFlight--
+    const failed: ShownConversation[] = []
+    const addBack = new Map<string, number>()
+    let firstError: string | null = null
+    for (const { id, error } of results) {
+      if (error === null) continue
+      firstError ??= error
+      failed.push(snapshots.get(id)!)
+      addBack.set(id, taken.get(id) ?? 0)
+    }
+    if (failed.length) {
+      restoreRows(failed, addBack)
+      actionError.value = firstError
+    }
+    return firstError
+  }
+
   // ------------------------------------------------------------------ live
 
   /**
@@ -438,11 +641,40 @@ export const useInboxStore = defineStore('inbox', () => {
       void load()
       return
     }
+    if (event.type === 'conversation.state') {
+      const row = conversations.value.find((c) => c.conversationId === event.conversationId)
+      if (!row) {
+        void load()
+        return
+      }
+      if (row.kind === 'group') {
+        // A group is never hidden: only its pin changes.
+        replaceRow({ ...row, pinned: event.pinned })
+        return
+      }
+      const wasHidden = row.hidden
+      if (event.hidden) {
+        // Turning hidden on: a visible row's unread leaves the dot and the row; a hidden row already had none.
+        const taken = wasHidden ? 0 : Math.min(unreadTotal.value, row.unread)
+        unreadTotal.value = Math.max(0, unreadTotal.value - taken)
+        replaceRow({ ...row, pinned: event.pinned, hidden: true, unread: 0 })
+        return
+      }
+      replaceRow({ ...row, pinned: event.pinned, hidden: false })
+      // An unhide (from another device) carries no unread count: read the exact one and the dot.
+      if (wasHidden) void load()
+      return
+    }
     if (event.type === 'message.read') {
       // Her own read, from another device: the count there drops.
       if (event.readerId !== ownerId.value) return
       const row = conversations.value.find((c) => c.conversationId === event.conversationId)
       if (!row || !row.unread) return
+      // A hidden row contributed nothing to the dot.
+      if (row.kind === 'direct' && row.hidden) {
+        row.unread = 0
+        return
+      }
       // A muted group's count was never in the dot.
       if (!(row.kind === 'group' && row.muted)) unreadTotal.value = Math.max(0, unreadTotal.value - row.unread)
       row.unread = 0
@@ -458,6 +690,13 @@ export const useInboxStore = defineStore('inbox', () => {
     const row = conversations.value[index]!
     if (row.kind === 'group') {
       patchGroup(row, index, message)
+      return
+    }
+    if (row.kind === 'direct' && row.hidden) {
+      // A new message brings a hidden 1:1 back; its old unread count was hidden (0 here but possibly not in the
+      // database), so do not count from 0 — read the list again instead.
+      replaceRow({ ...row, hidden: false })
+      void load()
       return
     }
     const next: ShownConversation = {
@@ -630,6 +869,7 @@ export const useInboxStore = defineStore('inbox', () => {
     joinInvitation,
     dismissInvitation,
     conversations,
+    visibleConversations,
     incoming,
     outgoing,
     status,
@@ -656,6 +896,11 @@ export const useInboxStore = defineStore('inbox', () => {
     applyEvent,
     setGroupMuted,
     learnNames,
+    setPinned,
+    setPinnedMany,
+    hideChat,
+    unhideChat,
+    deleteChats,
     resync,
     follow,
     stop,
