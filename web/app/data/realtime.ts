@@ -46,6 +46,7 @@ import { isReaction, toMessage, type Message, type MessageRow, type ReactionEmoj
  *   `createConnections().state()` would say): a new request, an accept (the
  *   conversation exists by then), a withdrawn one. Only sent when her own view
  *   changed, so a decline never reaches the member who asked.
+ * - `conversation.state`: her own pin/hide of one conversation changed (D2): the resulting `pinned` and `hidden`.
  */
 export type RealtimeEvent =
   | { type: 'message.new'; message: Message }
@@ -61,6 +62,7 @@ export type RealtimeEvent =
   | { type: 'message.hidden'; conversationId: string; messageId: string; senderId: string | null; hidden: boolean }
   | { type: 'feed.new'; postId: string; authorId: string; visibility: 'all' | 'friends' }
   | { type: 'feed.comment'; postId: string }
+  | { type: 'conversation.state'; conversationId: string; pinned: boolean; hidden: boolean }
 
 // The channel's mechanics (status, resync, the cold start) live in the chat layer; these are the names this app uses.
 export { COLD_START_RESYNC_MS }
@@ -151,6 +153,11 @@ export function toRealtimeEvent(event: string, payload: unknown): RealtimeEvent 
         senderId: typeof p.sender_id === 'string' ? p.sender_id : null,
         hidden: p.hidden,
       }
+    }
+    case 'conversation.state': {
+      const p = payload as { conversation_id?: unknown; pinned?: unknown; hidden?: unknown }
+      if (typeof p.conversation_id !== 'string' || typeof p.pinned !== 'boolean' || typeof p.hidden !== 'boolean') return null
+      return { type: 'conversation.state', conversationId: p.conversation_id, pinned: p.pinned, hidden: p.hidden }
     }
     case 'inbox.changed': {
       const p = payload as InboxPayload
