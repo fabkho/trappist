@@ -22,7 +22,7 @@
 .phone-heading { min-height: 48px; }
 .phone-heading .round { width: 44px; height: 44px; }
 .phone-heading .quiet-action { background: var(--color-fill); box-shadow: none; }
-.toolbar, .segment { margin-top: var(--spacing-ms); }
+.search-field, .segment { margin-top: var(--spacing-ms); }
 .search-field {
   min-height: 48px; display: flex; align-items: center; gap: var(--spacing-ms);
   padding-inline: var(--spacing-inset); border-radius: 99px; background: var(--color-fill-strong);
@@ -31,8 +31,6 @@
 .phone[data-radius='rectangle'] .search-field { border-radius: 12px; }
 .search-field input { flex: 1; min-width: 0; padding: 0; border: 0; background: none; font: var(--text-input)/var(--text-input--line-height) var(--font-sans); color: var(--color-ink); }
 .search-field input::placeholder { color: var(--color-ink-muted); }
-.tool-actions { justify-content: flex-end; margin-top: var(--spacing-ms); }
-.tool-actions .btn { min-height: 44px; }
 button { appearance: none; border: 0; font: inherit; color: inherit; background: none; }
 .clear { display: grid; place-items: center; min-width: 44px; min-height: 44px; color: var(--color-ink-muted); }
 .group-label { margin: var(--spacing-inset) 0 var(--spacing-ms); }
@@ -81,7 +79,7 @@ button { appearance: none; border: 0; font: inherit; color: inherit; background:
   <div class="row-of-phones">
     <article class="shot">
       <h3>m1 · Gespräche und Gruppen</h3>
-      <p class="what">Communities oben rechts, darunter die Suche als Kapsel. Die Nadel markiert angeheftete Chats, der Punkt ungelesene Nachrichten.</p>
+      <p class="what">Communities und „Neue Gruppe“ oben rechts. Darunter die Suche als Kapsel. Die Nadel markiert angeheftete Chats, der Punkt ungelesene Nachrichten.</p>
       <div class="phone" id="m1-friends-sections" data-state="list"></div>
     </article>
     <article class="shot">
@@ -91,7 +89,7 @@ button { appearance: none; border: 0; font: inherit; color: inherit; background:
     </article>
     <article class="shot">
       <h3>m3 · Zwei Chats ausgewählt</h3>
-      <p class="what">Langes Drücken oder „Auswählen“ startet die Auswahl. Die Aktionen stehen oben rechts. Tippen wählt Zeilen an und ab; die Suche beendet die Auswahl.</p>
+      <p class="what">Halte einen Chat oder eine Gruppe gedrückt, um die Auswahl zu starten. Tippen wählt Zeilen an und ab. Das X oder die Suche beendet die Auswahl.</p>
       <div class="phone" id="m3-friends-selection" data-state="selection"></div>
     </article>
   </div>
@@ -163,7 +161,7 @@ button { appearance: none; border: 0; font: inherit; color: inherit; background:
   <div><dt class="eyebrow">Lokale Suche</dt><dd>Über die ganze Breite: Kapsel oder alternativ ein Rechteck mit 12 px Radius. Filtert beide Abschnitte, auch ausgeblendete Einzelchats. Keine Vorschläge im Suchmodus.</dd></div>
   <div><dt class="eyebrow">Anheften</dt><dd>Angeheftete Chats stehen in ihrem Abschnitt zuerst. Innerhalb der angehefteten und übrigen Chats gilt weiter: neueste Nachricht zuerst.</dd></div>
   <div><dt class="eyebrow">Löschen</dt><dd>Einzelchats werden nur für dich ausgeblendet und kehren bei einer neuen Nachricht zurück. Gruppen löschen heißt verlassen; die anderen sehen eine Systemzeile.</dd></div>
-  <div><dt class="eyebrow">Mehrfachauswahl</dt><dd>Langes Drücken oder „Auswählen“ startet den Modus. Tippen wechselt die Auswahl. Oben links steht die Anzahl; oben rechts kannst du anheften, lösen, löschen oder abbrechen.</dd></div>
+  <div><dt class="eyebrow">Mehrfachauswahl</dt><dd>Halte einen beliebigen Chat oder eine Gruppe gedrückt, um die Auswahl zu starten. Tippe auf Zeilen, um sie an- oder abzuwählen. Oben rechts kannst du anheften, lösen, löschen oder mit dem X abbrechen.</dd></div>
   <div><dt class="eyebrow">A · Tab</dt><dd>Direkt von überall erreichbar, dafür fünf statt vier Tabs; mit Orga sind es sechs. Platz bei 390 px und 200 % Text prüfen.</dd></div>
   <div><dt class="eyebrow">B · Eigene Route</dt><dd>Kein zusätzlicher Tab. Die Weltkugel oben rechts in Friends öffnet <code>/communities</code>; mit Zurück landest du wieder bei deinen Chats.</dd></div>
   <div><dt class="eyebrow">C · Segment</dt><dd>Ohne Routenwechsel, aber zusätzlicher Platzbedarf über der Suche. Chatposition beim Umschalten halten und Resync bündeln, ohne doppelt zu laden.</dd></div>
@@ -224,14 +222,11 @@ function section(label, rows, selection) {
   return `<section><h5 class="eyebrow group-label">${label} <span class="faint">${rows.length}</span></h5><div class="group">${rows.map(row => chat(row, selection)).join('')}</div></section>`
 }
 
-function toolbar(search, selection) {
+function searchField(search) {
   const label = 'Chats und Gruppen durchsuchen'
-  return `<div class="toolbar">
-    <div class="search-field${search ? ' has-query' : ''}">
-      <span class="flex muted">${icon('search')}</span><input aria-label="${label}" placeholder="${label}" value="${search ? 'kr' : ''}" readonly>
-      ${search ? `<button class="clear" aria-label="Suche leeren">${icon('x')}</button>` : ''}
-    </div>
-    ${selection ? '' : `<div class="tool-actions flex g8"><button class="btn secondary sm">Auswählen</button><button class="btn quiet sm">${icon('plus')} Neue Gruppe</button></div>`}
+  return `<div class="search-field${search ? ' has-query' : ''}">
+    <span class="flex muted">${icon('search')}</span><input aria-label="${label}" placeholder="${label}" value="${search ? 'kr' : ''}" readonly>
+    ${search ? `<button class="clear" aria-label="Suche leeren">${icon('x')}</button>` : ''}
   </div>`
 }
 
@@ -241,7 +236,10 @@ function heading(isCommunities, selection) {
     <button class="round" aria-label="Anheften oder lösen">${icon('pin')}</button>
     <button class="round err" aria-label="Löschen">${icon('trash')}</button>
     <button class="round" aria-label="Auswahl abbrechen">${icon('x')}</button>
-  </div>` : isCommunities ? '' : `<button class="round quiet-action" aria-label="Communities">${icon('globe')}</button>`
+  </div>` : isCommunities ? '' : `<div class="flex g8">
+    <button class="round quiet-action" aria-label="Communities">${icon('globe')}</button>
+    <button class="round quiet-action" aria-label="Neue Gruppe">${icon('plus')}</button>
+  </div>`
   return `<div class="phone-heading flex center between"><h4 class="${selection ? 'headline' : 'large-title'}">${title}</h4>${actions}</div>`
 }
 
@@ -274,7 +272,7 @@ for (const phone of document.querySelectorAll('.phone')) {
       ${heading(isCommunities, selection)}
       ${isCommunities ? communityPreview : `
         ${state === 'segment' ? segment : ''}
-        ${toolbar(search, selection)}
+        ${searchField(search)}
         ${section('Gespräche', match(search ? [...direct, hidden] : direct), selection)}
         ${section('Gruppen', match(groups), selection)}
         ${state === 'list' ? suggestions : ''}`}
