@@ -1,0 +1,444 @@
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, nextTick, reactive } from 'vue'
+import InboxChatSections from '~/components/inbox/InboxChatSections.vue'
+import InboxDirectRow from '~/components/inbox/InboxDirectRow.vue'
+import InboxGroupRow from '~/components/inbox/InboxGroupRow.vue'
+import InboxSelectionConfirm from '~/components/inbox/InboxSelectionConfirm.vue'
+import { uiStubs } from './stubs'
+
+/**
+ * Friends' flat list, search, selection and confirm sheet (pages/friends/index.vue, components/inbox/*,
+ * docs/plans/chat-list-and-communities.md F6b, mock m1c). The real page, rows, selection composable and confirm
+ * sheet are mounted; the stores and the base's sheet/list components stand in for.
+ */
+
+const mocks = vi.hoisted(() => ({
+  inbox: null as unknown as Record<string, unknown>,
+  profile: { profile: { id: 'me', topBooks: [], hateBooks: [], more: { subBooks: [] } }, isComplete: true },
+  session: { user: { id: 'me' } },
+  map: { members: [], status: 'ready', open: vi.fn(), load: vi.fn() },
+  groupNew: { show: vi.fn() },
+}))
+vi.mock('~/stores/inbox', () => ({ useInboxStore: () => mocks.inbox }))
+vi.mock('~/stores/profile', () => ({ useProfileStore: () => mocks.profile }))
+vi.mock('~/stores/session', () => ({ useSessionStore: () => mocks.session }))
+vi.mock('~/stores/map', () => ({ useMapStore: () => mocks.map }))
+vi.mock('~/stores/groupNew', () => ({ useGroupNewStore: () => mocks.groupNew }))
+
+type Row = Record<string, unknown>
+
+const direct = (over: Row = {}) => ({
+  kind: 'direct' as const,
+  conversationId: 'd1',
+  memberId: 'm1',
+  name: 'Mara Müller',
+  isHost: false,
+  avatarUrl: null,
+  departed: false,
+  lastMessage: { kind: 'text' as const, preview: 'Bist du Sonntag dabei?', at: '2027-05-03T09:24:00Z', mine: false },
+  unread: 0,
+  pinned: false,
+  hidden: false,
+  ...over,
+})
+
+const group = (over: Row = {}) => ({
+  kind: 'group' as const,
+  conversationId: 'g1',
+  name: 'Krimi zu zweit',
+  photoUrl: null,
+  bookCover: null,
+  faces: [],
+  memberCount: 3,
+  lastMessage: { kind: 'text' as const, preview: 'Mira: Glasflut · Anruf am Freitag', at: '2027-05-03T09:17:00Z', mine: false },
+  last: null,
+  unread: 0,
+  muted: false,
+  pinned: false,
+  visibility: 'private' as const,
+  ...over,
+})
+
+function makeStore(conversations: Row[] = [], over: Row = {}) {
+  const store = reactive({
+    conversations,
+    incoming: [],
+    outgoing: [],
+    invitations: [],
+    suggestions: [],
+    shared: {},
+    status: 'ready',
+    error: null,
+    actionError: null,
+    confirmingWithdraw: null,
+    get visibleConversations() {
+      return [...store.conversations]
+        .filter((c) => c.kind === 'group' || !c.hidden)
+        .sort((a, b) => {
+          const pin = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
+          if (pin) return pin
+          return String((b.lastMessage as { at?: string } | null)?.at ?? '').localeCompare(String((a.lastMessage as { at?: string } | null)?.at ?? ''))
+        })
+    },
+    get isEmpty() {
+      return !store.visibleConversations.length && !store.incoming.length && !store.outgoing.length && !store.invitations.length
+    },
+    open: vi.fn(async () => undefined),
+    load: vi.fn(async () => undefined),
+    loadSuggestions: vi.fn(async () => undefined),
+    loadShared: vi.fn(async () => undefined),
+    joinInvitation: vi.fn(async () => null),
+    dismissInvitation: vi.fn(),
+    accept: vi.fn(async () => null),
+    decline: vi.fn(async () => null),
+    askWithdraw: vi.fn(),
+    keepRequest: vi.fn(),
+    withdraw: vi.fn(async () => null),
+    setPinnedMany: vi.fn(async (ids: string[], pinned: boolean) => {
+      for (const c of store.conversations) if (ids.includes(c.conversationId)) c.pinned = pinned
+      return null
+    }),
+    deleteChats: vi.fn(async (ids: string[]) => {
+      store.conversations = store.conversations.filter((c) => !(c.kind === 'group' && ids.includes(c.conversationId)))
+      for (const c of store.conversations) {
+        if (c.kind === 'direct' && ids.includes(c.conversationId)) c.hidden = true
+      }
+      return null
+    }),
+    ...over,
+  })
+  return store
+}
+
+const passthrough = (tag = 'div') =>
+  defineComponent({
+    inheritAttrs: false,
+    setup: (_props, { slots, attrs }) => () => h(tag, attrs, slots.default?.()),
+  })
+const UiListMotion = defineComponent({
+  props: { tag: { type: String, default: 'div' } },
+  inheritAttrs: false,
+  setup: (props, { slots, attrs }) => () => h(props.tag, attrs, slots.default?.()),
+})
+const UiEmptyState = defineComponent({
+  props: { screen: String, title: String, text: String },
+  setup: (props, { slots }) => () => h('section', [h('h2', props.title), h('p', { 'data-testid': `${props.screen}.empty` }, props.text), slots.default?.()]),
+})
+
+async function screen(conversations: Row[] = [], over: Row = {}) {
+  mocks.inbox = makeStore(conversations, over) as unknown as Record<string, unknown>
+  vi.stubGlobal('definePageMeta', () => undefined)
+  vi.stubGlobal('useHead', () => undefined)
+  vi.stubGlobal('navigateTo', vi.fn())
+  vi.stubGlobal('useRoute', () => ({ query: {} }))
+  vi.stubGlobal('useRouter', () => ({ push: vi.fn(), replace: vi.fn() }))
+  const Page = (await import('~/pages/friends/index.vue')).default
+  return mount(Page, {
+    global: {
+      stubs: { Teleport: true, InboxGroupFace: true },
+      components: {
+        ...uiStubs,
+        InboxChatSections,
+        InboxDirectRow,
+        InboxGroupRow,
+        InboxSelectionConfirm,
+        ShellGate: passthrough('div'),
+        InboxPushPrompt: passthrough('div'),
+        UiListMotion,
+        UiReveal: passthrough('div'),
+        UiAmbient: passthrough('div'),
+        UiEmptyState,
+        UiSkeleton: passthrough('div'),
+        ErrorBanner: passthrough('p'),
+        MemberHostBadge: passthrough('span'),
+        InboxInvitation: passthrough('li'),
+        GroupNewSheet: passthrough('div'),
+        ChatGroupInfo: defineComponent({ setup: () => () => h('div', { 'data-testid': 'groupInfo' }) }),
+      },
+    },
+  })
+}
+
+const storeOf = () => mocks.inbox as unknown as ReturnType<typeof makeStore>
+const rowMenu = (wrapper: VueWrapper, index = 0) => wrapper.findAll('[data-testid="inbox.rowMenu"]')[index]!
+const chatRows = (wrapper: VueWrapper) => wrapper.findAll('[data-testid="inbox.conversation"]')
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('Friends heading row', () => {
+  it('shows Friends, the Communities link and Neue Gruppe by default; selection swaps the row for count and actions', async () => {
+    const wrapper = await screen([direct(), group()])
+    expect(wrapper.get('[data-testid="inbox.title"]').text()).toBe('Friends')
+    const communities = wrapper.get('[data-testid="inbox.communities"]')
+    expect(communities.attributes('href')).toBe('/communities')
+    expect(communities.attributes('aria-label')).toBe('Communities')
+    expect(wrapper.get('[data-testid="inbox.newGroup"]').attributes('aria-label')).toBe('Neue Gruppe')
+    expect(wrapper.find('[data-testid="inbox.selectionPin"]').exists()).toBe(false)
+    // No visible „Auswählen“ toolbar button.
+    expect(wrapper.findAll('button').some((b) => b.text().trim() === 'Auswählen')).toBe(false)
+
+    await rowMenu(wrapper).trigger('click')
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('1 ausgewählt')
+    expect(wrapper.find('[data-testid="inbox.title"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="inbox.selectionPin"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="inbox.selectionDelete"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="inbox.selectionCancel"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="inbox.communities"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="inbox.newGroup"]').exists()).toBe(false)
+  })
+})
+
+describe('Friends search', () => {
+  it('filters direct chats, groups and communities by folded name or preview, and finds hidden chats', async () => {
+    const wrapper = await screen([
+      direct(),
+      direct({ conversationId: 'd2', memberId: 'm2', name: 'Kilian Kroll', hidden: true, lastMessage: { kind: 'text', preview: 'Danke für den Tipp!', at: '2027-05-02T10:00:00Z', mine: false } }),
+      group(),
+      group({ conversationId: 'g2', name: 'Seitenwechsel', visibility: 'public' }),
+    ])
+    const search = wrapper.get('[data-testid="inbox.search"]')
+    expect(search.attributes('placeholder')).toBe('Chats und Gruppen durchsuchen')
+
+    // Hidden chat is not in the normal list but the search finds it and renders it normally.
+    expect(wrapper.text()).not.toContain('Kilian Kroll')
+    await search.setValue('kroll')
+    expect(wrapper.find('[data-testid="inbox.conversations"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="inbox.conversations"]').text()).toContain('Kilian Kroll')
+    expect(wrapper.find('[data-testid="inbox.groups"]').exists()).toBe(false)
+
+    // Accents folded, case-insensitive.
+    await search.setValue('MULLER')
+    expect(wrapper.get('[data-testid="inbox.conversations"]').text()).toContain('Mara Müller')
+
+    // Matches a preview too.
+    await search.setValue('anruf')
+    expect(wrapper.get('[data-testid="inbox.groups"]').text()).toContain('Krimi zu zweit')
+
+    // Only communities/groups remain in the Gruppen section.
+    await search.setValue('seiten')
+    expect(wrapper.find('[data-testid="inbox.conversations"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="inbox.groups"]').text()).toContain('Seitenwechsel')
+
+    // No match says so; the clear button restores the normal sections.
+    await search.setValue('zzz')
+    expect(wrapper.get('[data-testid="inbox.searchNone"]').text()).toBe('Nichts gefunden')
+    expect(wrapper.find('[data-testid="inbox.conversations"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="inbox.searchClear"]').attributes('aria-label')).toBe('Suche leeren')
+    await wrapper.get('[data-testid="inbox.searchClear"]').trigger('click')
+    expect((wrapper.get('[data-testid="inbox.search"]').element as HTMLInputElement).value).toBe('')
+    expect(wrapper.get('[data-testid="inbox.conversations"]').text()).toContain('Mara Müller')
+    expect(wrapper.get('[data-testid="inbox.groups"]').text()).toContain('Seitenwechsel')
+    expect(wrapper.text()).not.toContain('Kilian Kroll')
+  })
+
+  it('is shown above the empty state and results replace it for a matching hidden chat', async () => {
+    const hidden = direct({ name: 'Kilian Kroll', hidden: true })
+    const wrapper = await screen([hidden])
+    expect(wrapper.get('[data-testid="inbox.title"]').text()).toBe('Friends')
+    expect(wrapper.find('[data-testid="inbox.search"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="inbox.empty"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="inbox.search"]').setValue('kilian')
+    expect(wrapper.find('[data-testid="inbox.empty"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="inbox.searchResults"]').text()).toContain('Kilian Kroll')
+
+    await wrapper.get('[data-testid="inbox.search"]').setValue('')
+    expect(wrapper.find('[data-testid="inbox.empty"]').exists()).toBe(true)
+  })
+
+  it('leaves selection mode when a query is typed', async () => {
+    const wrapper = await screen([direct(), group()])
+    await rowMenu(wrapper).trigger('click')
+    expect(wrapper.find('[data-testid="inbox.selectionCount"]').exists()).toBe(true)
+    await wrapper.get('[data-testid="inbox.search"]').setValue('krimi')
+    expect(wrapper.find('[data-testid="inbox.selectionCount"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="inbox.title"]').text()).toBe('Friends')
+  })
+})
+
+describe('Friends sections and marks', () => {
+  it('splits visible chats into Gespräche and Gruppen, showing pin marks and the public mark', async () => {
+    const wrapper = await screen([
+      direct({ pinned: true }),
+      direct({ conversationId: 'd2', memberId: 'm2', name: 'Jonte', lastMessage: null }),
+      group({ pinned: true }),
+      group({ conversationId: 'g2', name: 'Seitenwechsel', visibility: 'public' }),
+    ])
+    expect(wrapper.get('[data-testid="inbox.directHeading"]').text()).toBe('Gespräche')
+    expect(wrapper.get('[data-testid="inbox.groupsHeading"]').text()).toBe('Gruppen')
+    expect(wrapper.get('[data-testid="inbox.conversations"]').text()).toContain('Mara Müller')
+    expect(wrapper.get('[data-testid="inbox.conversations"]').text()).not.toContain('Krimi zu zweit')
+    expect(wrapper.get('[data-testid="inbox.groups"]').text()).toContain('Krimi zu zweit')
+    expect(wrapper.get('[data-testid="inbox.groups"]').text()).toContain('Seitenwechsel')
+
+    const pins = wrapper.findAll('[data-testid="inbox.pinMark"]')
+    expect(pins).toHaveLength(2)
+    expect(pins.every((pin) => pin.attributes('aria-label') === 'Angeheftet')).toBe(true)
+    const publicMark = wrapper.get('[data-testid="inbox.publicMark"]')
+    expect(publicMark.text()).toContain('Community')
+    expect(publicMark.attributes('aria-label')).toBe('Öffentliche Community')
+  })
+})
+
+describe('Friends selection', () => {
+  it('enters selection on a hold, makes the row a checkbox, toggles on tap, suppresses links and face clicks, and cancels', async () => {
+    vi.useFakeTimers()
+    const wrapper = await screen([direct(), group()])
+    const first = chatRows(wrapper)[0]!
+    const down = new Event('pointerdown', { bubbles: true })
+    Object.assign(down, { pointerId: 1, button: 0, isPrimary: true, clientX: 0, clientY: 0 })
+    first.element.dispatchEvent(down)
+    vi.advanceTimersByTime(500)
+    await nextTick()
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('1 ausgewählt')
+    expect(first.attributes('role')).toBe('checkbox')
+    expect(first.attributes('aria-checked')).toBe('true')
+    expect(first.attributes('tabindex')).toBe('0')
+    expect(wrapper.find('[data-testid="inbox.conversationLink"]').exists()).toBe(false)
+
+    // The click after a recognized hold is swallowed (still one selected).
+    const up = new Event('pointerup', { bubbles: true })
+    Object.assign(up, { pointerId: 1, button: 0 })
+    first.element.dispatchEvent(up)
+    await first.trigger('click')
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('1 ausgewählt')
+
+    // A tap on another row (even its face) toggles that row while selecting; it never opens the group info.
+    const second = chatRows(wrapper)[1]!
+    const groupFace = wrapper.get('[data-testid="inbox.groups"] [data-testid="inbox.conversationAvatar"]')
+    await groupFace.trigger('click')
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('2 ausgewählt')
+    expect(second.attributes('aria-checked')).toBe('true')
+    expect(wrapper.find('[data-testid="groupInfo"]').exists()).toBe(false)
+
+    // Keyboard: Enter and Space on the row toggle it.
+    await first.trigger('keydown.enter')
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('1 ausgewählt')
+    expect(first.attributes('aria-checked')).toBe('false')
+    await second.trigger('keydown.space')
+    expect(wrapper.find('[data-testid="inbox.selectionCount"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="inbox.title"]').text()).toBe('Friends')
+
+    // Cancel exits selection too, and Escape does as well.
+    await rowMenu(wrapper).trigger('click')
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('1 ausgewählt')
+    await wrapper.get('[data-testid="inbox.selectionCancel"]').trigger('click')
+    expect(wrapper.find('[data-testid="inbox.selectionCount"]').exists()).toBe(false)
+    await rowMenu(wrapper).trigger('click')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect(wrapper.find('[data-testid="inbox.selectionCount"]').exists()).toBe(false)
+  })
+
+  it('pins or unpins the selection with setPinnedMany, the label following pinAction', async () => {
+    const wrapper = await screen([direct({ pinned: true }), group({ pinned: true })])
+    await rowMenu(wrapper).trigger('click')
+    await chatRows(wrapper)[1]!.trigger('click')
+    const pin = wrapper.get('[data-testid="inbox.selectionPin"]')
+    expect(pin.attributes('aria-label')).toBe('Lösen')
+    await pin.trigger('click')
+    expect(storeOf().setPinnedMany).toHaveBeenCalledWith(['d1', 'g1'], false)
+    // Selection stays after pinning.
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('2 ausgewählt')
+
+    await wrapper.get('[data-testid="inbox.selectionCancel"]').trigger('click')
+    await rowMenu(wrapper).trigger('click')
+    const pinAgain = wrapper.get('[data-testid="inbox.selectionPin"]')
+    expect(pinAgain.attributes('aria-label')).toBe('Anheften')
+    await pinAgain.trigger('click')
+    expect(storeOf().setPinnedMany).toHaveBeenLastCalledWith(['d1'], true)
+  })
+
+  it('offers the row menu Auswählen as keyboard-accessible button, and never selects requests or suggestions', async () => {
+    const request = { connectionId: 'c1', memberId: 'r1', name: 'Eva Fragt', avatarUrl: null, city: 'Berlin', isHost: false }
+    const suggestion = {
+      memberId: 's1',
+      reasons: [],
+      profile: { name: 'Nele Neu', avatarUrl: null, topBooks: [], hateBooks: [], more: { subBooks: [] } },
+    }
+    const wrapper = await screen([direct()], { incoming: [request], suggestions: [suggestion] })
+    const menu = rowMenu(wrapper)
+    expect(menu.element.tagName).toBe('BUTTON')
+    expect(menu.attributes('aria-label')).toBe('Auswählen')
+    await menu.trigger('click')
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('1 ausgewählt')
+
+    const requestLi = wrapper.get('[data-testid="inbox.request"]')
+    expect(requestLi.attributes('role')).not.toBe('checkbox')
+    expect(requestLi.find('[data-testid="inbox.rowMenu"]').exists()).toBe(false)
+    const suggestionButton = wrapper.get('[data-testid="inbox.suggestion"]')
+    expect(suggestionButton.attributes('role')).not.toBe('checkbox')
+    expect(suggestionButton.find('[data-testid="inbox.rowMenu"]').exists()).toBe(false)
+
+    // A suggestion remains a profile action while selecting (no selection added).
+    await suggestionButton.trigger('click')
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('1 ausgewählt')
+  })
+})
+
+describe('Friends confirm sheet', () => {
+  it('adapts wording to direct, group and mixed selections; cancel closes and keeps selection', async () => {
+    const wrapper = await screen([direct(), group()])
+    await rowMenu(wrapper).trigger('click')
+    await wrapper.get('[data-testid="inbox.selectionDelete"]').trigger('click')
+    expect(wrapper.get('[data-testid="inbox.confirm"]').text()).toContain('Chat ausblenden?')
+    expect(wrapper.get('[data-testid="inbox.confirm"]').text()).toContain('Du findest ihn weiter über die Suche')
+    expect(wrapper.get('[data-testid="inbox.confirm.confirm"]').text()).toBe('Ausblenden')
+    await wrapper.get('[data-testid="inbox.confirm.cancel"]').trigger('click')
+    expect(wrapper.find('[data-testid="inbox.confirm"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('1 ausgewählt')
+
+    await wrapper.get('[data-testid="inbox.selectionCancel"]').trigger('click')
+    await rowMenu(wrapper, 1).trigger('click')
+    await wrapper.get('[data-testid="inbox.selectionDelete"]').trigger('click')
+    expect(wrapper.get('[data-testid="inbox.confirm"]').text()).toContain('Gruppe verlassen?')
+    expect(wrapper.get('[data-testid="inbox.confirm"]').text()).toContain('Die anderen sehen das als Nachricht im Gruppenchat')
+    expect(wrapper.get('[data-testid="inbox.confirm.confirm"]').text()).toBe('Verlassen')
+    await wrapper.get('[data-testid="inbox.confirm.cancel"]').trigger('click')
+
+    // Mixed: direct + group.
+    await chatRows(wrapper)[0]!.trigger('click')
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('2 ausgewählt')
+    await wrapper.get('[data-testid="inbox.selectionDelete"]').trigger('click')
+    expect(wrapper.get('[data-testid="inbox.confirm"]').text()).toContain('Chats ausblenden und Gruppen verlassen?')
+    expect(wrapper.get('[data-testid="inbox.confirm"]').text()).toContain('Ausblenden und verlassen')
+  })
+
+  it('confirm calls store.deleteChats, closes the sheet and clears selection', async () => {
+    const wrapper = await screen([direct(), group()])
+    await rowMenu(wrapper).trigger('click')
+    await wrapper.get('[data-testid="inbox.selectionDelete"]').trigger('click')
+    await wrapper.get('[data-testid="inbox.confirm.confirm"]').trigger('click')
+    expect(storeOf().deleteChats).toHaveBeenCalledWith(['d1'])
+    expect(wrapper.find('[data-testid="inbox.confirm"]').exists()).toBe(false)
+    await flushPromises()
+    await nextTick()
+    expect(wrapper.find('[data-testid="inbox.selectionCount"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="inbox.conversations"]').exists()).toBe(false)
+  })
+
+  it('clears selection on a partial failure while failed rows stay visible and the store sentence shows', async () => {
+    const wrapper = await screen([direct(), group({ pinned: false })])
+    vi.spyOn(storeOf(), 'deleteChats').mockImplementation(async () => {
+      storeOf().actionError = 'Das hat nicht geklappt.'
+      return 'Das hat nicht geklappt.'
+    })
+    await rowMenu(wrapper).trigger('click')
+    await chatRows(wrapper)[1]!.trigger('click')
+    await wrapper.get('[data-testid="inbox.selectionDelete"]').trigger('click')
+    await wrapper.get('[data-testid="inbox.confirm.confirm"]').trigger('click')
+    await flushPromises()
+    await nextTick()
+    expect(wrapper.find('[data-testid="inbox.selectionCount"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="inbox.conversations"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="inbox.groups"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="inbox.actionError"]').text()).toBe('Das hat nicht geklappt.')
+  })
+})

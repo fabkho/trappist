@@ -52,6 +52,48 @@ export const inbox = {
     noMessages: 'Noch keine Nachricht',
   },
 
+  /** The Friends heading's actions and the search under it (docs/plans/chat-list-and-communities.md, F6b). */
+  communities: 'Communities',
+  search: {
+    placeholder: 'Chats und Gruppen durchsuchen',
+    clear: 'Suche leeren',
+    none: 'Nichts gefunden',
+  },
+  sections: {
+    groups: 'Gruppen',
+  },
+  selection: {
+    count: (count: number) => (count === 1 ? '1 ausgewählt' : `${count} ausgewählt`),
+    pin: 'Anheften',
+    unpin: 'Lösen',
+    delete: 'Löschen',
+    cancel: 'Auswahl abbrechen',
+    selectRow: 'Auswählen',
+  },
+  marks: {
+    pinned: 'Angeheftet',
+    community: 'Community',
+    communityLabel: 'Öffentliche Community',
+  },
+  confirm: {
+    direct: {
+      title: 'Chat ausblenden?',
+      text: 'Der Chat verschwindet nur für dich aus der Liste. Du findest ihn weiter über die Suche, und sobald eine neue Nachricht kommt, erscheint er wieder.',
+      action: 'Ausblenden',
+    },
+    group: {
+      title: 'Gruppe verlassen?',
+      text: 'Du verlässt die Gruppe. Die anderen sehen das als Nachricht im Gruppenchat.',
+      action: 'Verlassen',
+    },
+    mixed: {
+      title: 'Chats ausblenden und Gruppen verlassen?',
+      text: 'Einzelne Chats verschwinden nur für dich und bleiben über die Suche auffindbar, bis eine neue Nachricht kommt. Die Gruppen und Communities verlässt du; die anderen sehen das als Nachricht im Chat.',
+      action: 'Ausblenden und verlassen',
+    },
+    cancel: 'Abbrechen',
+  },
+
   /** The list alternative to the map (docs/DESIGN.md §10): every member she can see. */
   members: {
     heading: 'Alle Mitglieder',

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { activityLabel } from '~/components/inbox/time'
+import { useListSelection } from '~/composables/useListSelection'
+import { filterChats, foldText, pinAction } from '~/data/chatListPure'
 import { groups as groupsCopy } from '~/copy/groups'
 import { inbox as copy } from '~/copy/inbox'
 import { aboutHer, andSentence, matching as matchingCopy, reasonSentence, sentenceParts } from '~/copy/matching'
-import { member as memberCopy } from '~/copy/member'
 import { shell } from '~/copy/shell'
 import { coverFrom, reasonBook, type Reason } from '~/data/matching'
 import { useGroupNewStore } from '~/stores/groupNew'
@@ -47,6 +47,24 @@ const route = useRoute()
 const router = useRouter()
 
 const memberId = computed(() => session.user?.id ?? profile.profile?.id ?? null)
+
+// ------------------------------------------------------- search + selection
+
+// The list's local search and multi-select (docs/plans/chat-list-and-communities.md, L5, F6b): no toolbar row, no
+// server query. A typed query leaves selection mode; Escape or the header's cancel exits it.
+const selection = useListSelection()
+const query = ref('')
+const searching = computed(() => foldText(query.value).length > 0)
+const confirmOpen = ref(false)
+
+watch(query, (value) => {
+  if (value.trim()) selection.clear()
+})
+function onKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && selection.selecting.value && !confirmOpen.value) selection.clear()
+}
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 // Coming here (from another tab, back from a chat) shows what is already known
 // and reads again quietly; a profile that is only just completed opens it too.
@@ -93,17 +111,33 @@ const content = computed(() => !store.isEmpty)
 // -------------------------------------------------------- conversations
 
 type Conversation = (typeof store.conversations)[number]
+type DirectRow = Extract<Conversation, { kind: 'direct' }>
+type GroupRow = Extract<Conversation, { kind: 'group' }>
 
-/** The preview line: "Du: " in front of her own. */
-function preview(conversation: Conversation): string {
-  const last = conversation.lastMessage
-  if (!last) return copy.conversations.noMessages
-  return last.mine && last.kind !== 'system' ? `${copy.conversations.mine}${last.preview}` : last.preview
+/** Search is local and only looks at her own list entries: 1:1 chats (hidden ones too), groups and communities. */
+const directRows = computed<DirectRow[]>(() =>
+  searching.value
+    ? filterChats(store.conversations.filter((c): c is DirectRow => c.kind === 'direct'), query.value)
+    : store.visibleConversations.filter((c): c is DirectRow => c.kind === 'direct'),
+)
+const groupRows = computed<GroupRow[]>(() =>
+  searching.value
+    ? filterChats(store.conversations.filter((c): c is GroupRow => c.kind === 'group'), query.value)
+    : store.visibleConversations.filter((c): c is GroupRow => c.kind === 'group'),
+)
+const searchHasResults = computed(() => directRows.value.length > 0 || groupRows.value.length > 0)
+
+/** The selected chats: the confirm sheet's wording and the pin action read their kind and pin state. */
+const selectedRows = computed(() => store.conversations.filter((c) => selection.selectedIds.value.includes(c.conversationId)))
+const pinnedById = computed<Record<string, boolean>>(() => Object.fromEntries(store.conversations.map((c) => [c.conversationId, c.pinned])))
+const pinMode = computed(() => pinAction(selection.selectedIds.value, pinnedById.value))
+const pinLabel = computed(() => (pinMode.value === 'unpin' ? copy.selection.unpin : copy.selection.pin))
+
+async function pinSelected() {
+  const ids = [...selection.selectedIds.value]
+  if (!ids.length) return
+  await store.setPinnedMany(ids, pinMode.value === 'pin')
 }
-const time = (conversation: Conversation) => (conversation.lastMessage ? activityLabel(conversation.lastMessage.at) : '')
-/** A row's key: a member's (a left member's own conversation id), a group's conversation id. */
-const rowKey = (conversation: Conversation) =>
-  conversation.kind === 'group' ? `group:${conversation.conversationId}` : (conversation.memberId ?? `departed:${conversation.conversationId}`)
 
 /** The group whose info is open (a tap on a group row's face). */
 const groupInfoId = ref<string | null>(null)
@@ -114,13 +148,6 @@ const groupInfoOpen = computed({
 // The sheet keeps its group through the exit motion.
 const groupInfoKept = ref<string | null>(null)
 watch(groupInfoId, (next) => next && (groupInfoKept.value = next))
-
-/** A conversation the accept has only just opened has no id yet and cannot be opened. */
-const openable = (conversation: Conversation) => !conversation.pending && conversation.conversationId !== ''
-const conversationLabel = (conversation: Extract<Conversation, { kind: 'direct' }>) =>
-  `${copy.conversations.open(conversation.isHost ? `${conversation.name}, ${memberCopy.host}` : conversation.name)}${
-    conversation.unread ? `, ${copy.conversations.unread(conversation.unread)}` : ''
-  }`
 
 // ------------------------------------------------------------ sent requests
 
@@ -231,10 +258,99 @@ function toggleMembers() {
 
 <template>
   <div class="bar-top">
-    <!-- The tab names the page; no visible title (the sections' eyebrows are h2). -->
-    <h1 class="sr-only">{{ copy.title }}</h1>
     <ShellGate kind="inbox">
-      <div v-if="loading" class="flex flex-col gap-lg" role="status" :aria-label="copy.loading" data-testid="inbox.skeleton">
+      <header class="flex min-h-(--size-touch) items-center justify-between gap-ms" data-testid="inbox.header">
+        <template v-if="selection.selecting.value">
+          <h1 class="truncate text-large-title" data-testid="inbox.selectionCount">{{ copy.selection.count(selection.count.value) }}</h1>
+          <div class="flex shrink-0 items-center gap-xs">
+            <button
+              type="button"
+              class="flex size-(--size-touch) items-center justify-center rounded-pill bg-fill text-ink"
+              :aria-label="pinLabel"
+              :title="pinLabel"
+              data-testid="inbox.selectionPin"
+              @click="pinSelected"
+            >
+              <UiIcon name="pin" :size="20" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="flex size-(--size-touch) items-center justify-center rounded-pill bg-fill text-error"
+              :aria-label="copy.selection.delete"
+              :title="copy.selection.delete"
+              data-testid="inbox.selectionDelete"
+              @click="confirmOpen = true"
+            >
+              <UiIcon name="trash" :size="20" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="flex size-(--size-touch) items-center justify-center rounded-pill bg-fill text-ink"
+              :aria-label="copy.selection.cancel"
+              :title="copy.selection.cancel"
+              data-testid="inbox.selectionCancel"
+              @click="selection.clear()"
+            >
+              <UiIcon name="close" :size="20" aria-hidden="true" />
+            </button>
+          </div>
+        </template>
+        <template v-else>
+          <h1 class="truncate text-large-title" data-testid="inbox.title">{{ copy.title }}</h1>
+          <div class="flex shrink-0 items-center gap-xs">
+            <NuxtLink
+              to="/communities"
+              class="flex size-(--size-touch) items-center justify-center rounded-pill bg-fill text-ink"
+              :aria-label="copy.communities"
+              :title="copy.communities"
+              data-testid="inbox.communities"
+            >
+              <UiIcon name="globe" :size="20" aria-hidden="true" />
+            </NuxtLink>
+            <button
+              type="button"
+              class="flex size-(--size-touch) items-center justify-center rounded-pill bg-fill text-ink"
+              :aria-label="groupsCopy.new.button"
+              :title="groupsCopy.new.button"
+              data-testid="inbox.newGroup"
+              @click="groupNew.show()"
+            >
+              <UiIcon name="plus" :size="20" aria-hidden="true" />
+            </button>
+          </div>
+        </template>
+      </header>
+
+      <div
+        class="mt-ms flex min-h-(--size-touch) items-center gap-ms rounded-pill bg-fill-strong"
+        :class="query ? 'pl-inset' : 'px-inset'"
+        data-testid="inbox.searchField"
+      >
+        <UiIcon name="search" :size="18" class="shrink-0 text-ink-muted" aria-hidden="true" />
+        <input
+          v-model="query"
+          type="search"
+          enterkeyhint="search"
+          autocomplete="off"
+          :placeholder="copy.search.placeholder"
+          :aria-label="copy.search.placeholder"
+          class="h-(--size-touch) min-w-0 flex-1 bg-transparent text-body text-ink placeholder:text-ink-muted focus:outline-none"
+          data-testid="inbox.search"
+        />
+        <button
+          v-if="query"
+          type="button"
+          class="flex size-(--size-touch) shrink-0 items-center justify-center rounded-pill text-ink-muted"
+          :aria-label="copy.search.clear"
+          :title="copy.search.clear"
+          data-testid="inbox.searchClear"
+          @click="query = ''"
+        >
+          <UiIcon name="close" :size="18" aria-hidden="true" />
+        </button>
+      </div>
+
+      <div v-if="loading" class="mt-lg flex flex-col gap-lg" role="status" :aria-label="copy.loading" data-testid="inbox.skeleton">
         <UiSkeleton class="h-(--size-cover-xl) rounded-lg" />
         <div class="flex flex-col gap-md">
           <div v-for="n in 3" :key="n" class="flex items-center gap-ms">
@@ -247,19 +363,34 @@ function toggleMembers() {
         </div>
       </div>
 
-      <div v-else-if="failed" class="flex flex-col gap-md">
+      <div v-else-if="failed" class="mt-lg flex flex-col gap-md">
         <ErrorBanner data-testid="inbox.error">{{ store.error ?? copy.loadFailed }}</ErrorBanner>
         <UiButton tone="secondary" size="md" data-testid="inbox.retry" @click="store.load()">{{ copy.retry }}</UiButton>
       </div>
 
-      <div v-else-if="empty" class="pt-xl">
+      <div v-else-if="empty && !searching" class="pt-xl">
         <UiEmptyState screen="inbox" :title="copy.empty.title" :text="copy.empty.text">
           <UiButton size="md" data-testid="inbox.toMap" @click="navigateTo('/karte')">{{ copy.empty.toMap }}</UiButton>
         </UiEmptyState>
       </div>
 
-      <div v-else-if="content" class="flex flex-col gap-lg">
+      <div v-else class="mt-lg flex flex-col gap-lg">
         <ErrorBanner v-if="store.actionError" data-testid="inbox.actionError">{{ store.actionError }}</ErrorBanner>
+
+        <template v-if="searching">
+          <div v-if="searchHasResults" class="flex flex-col" data-testid="inbox.searchResults">
+            <InboxChatSections
+              :direct="directRows"
+              :groups="groupRows"
+              :selection="selection"
+              @open-member="openMember"
+              @group-info="groupInfoId = $event"
+            />
+          </div>
+          <p v-else class="py-sm text-subhead text-ink-muted" data-testid="inbox.searchNone">{{ copy.search.none }}</p>
+        </template>
+
+        <template v-else>
         <!-- Push notifications, asked once after her first request or message (#18). -->
         <InboxPushPrompt />
 
@@ -458,91 +589,19 @@ function toggleMembers() {
             </UiReveal>
           </section>
 
-          <!-- 3 · Every chat, one list, by its latest message (no unread group beside it). -->
-          <section key="conversations" data-testid="inbox.conversations">
-            <div class="flex h-(--size-touch) items-center justify-between">
-              <div class="flex items-baseline gap-sm">
-                <h2 class="eyebrow">{{ copy.conversations.heading }}</h2>
-                <span class="eyebrow text-ink-faint">{{ store.conversations.length }}</span>
-              </div>
-              <UiButton tone="quiet" size="sm" data-testid="inbox.newGroup" @click="groupNew.show()">
-                <UiIcon name="people" :size="14" aria-hidden="true" />
-                {{ groupsCopy.new.button }}
-              </UiButton>
-            </div>
-
-            <!-- A member who left (#21) has no id any more: her conversation is keyed by its own. -->
-            <UiListMotion v-if="store.conversations.length" tag="ul" class="flex flex-col">
-              <template v-for="conversation in store.conversations" :key="rowKey(conversation)">
-              <InboxGroupRow v-if="conversation.kind === 'group'" :conversation="conversation" @info="groupInfoId = conversation.conversationId" />
-              <li
-                v-else
-                class="row flex items-center gap-ms py-ms"
-                data-testid="inbox.conversation"
-                :data-conversation-id="conversation.conversationId"
-                :data-member-id="conversation.memberId"
-                :data-unread="conversation.unread"
-                :data-departed="conversation.departed || undefined"
-                :aria-busy="conversation.pending || undefined"
-              >
-                <span v-if="conversation.departed" class="face-hit shrink-0" data-testid="inbox.conversationAvatar">
-                  <MemberAvatar :member-id="null" :name="conversation.name" size="lg" />
-                </span>
-                <button
-                  v-else
-                  type="button"
-                  class="face-hit relative z-10 shrink-0 rounded-pill"
-                  data-testid="inbox.conversationAvatar"
-                  @click="openMember(conversation.memberId)"
-                >
-                  <MemberAvatar :member-id="conversation.memberId" :name="conversation.name" :photo="conversation.avatarUrl" size="lg" />
-                  <span class="sr-only">{{ copy.requests.openSheet(conversation.name) }}</span>
-                </button>
-
-                <span class="text-column flex min-w-0 flex-1 flex-col">
-                  <span class="flex min-w-0 items-center gap-xs">
-                    <NuxtLink
-                      v-if="openable(conversation)"
-                      :to="`/friends/${conversation.conversationId}`"
-                      class="link truncate text-body text-ink"
-                      :class="conversation.unread ? 'font-semibold' : 'font-medium'"
-                      :aria-label="conversationLabel(conversation)"
-                      data-testid="inbox.conversationLink"
-                    >
-                      {{ conversation.name }}
-                    </NuxtLink>
-                    <span
-                      v-else
-                      class="truncate text-body"
-                      :class="conversation.unread ? 'font-semibold' : 'font-medium'"
-                      data-testid="inbox.conversationName"
-                    >
-                      {{ conversation.name }}
-                    </span>
-                    <MemberHostBadge v-if="conversation.isHost && !conversation.departed" />
-                  </span>
-                  <span
-                    class="truncate text-caption"
-                    :class="conversation.unread ? 'font-medium text-ink' : 'text-ink-faint'"
-                    data-testid="inbox.conversationPreview"
-                  >
-                    {{ preview(conversation) }}
-                  </span>
-                </span>
-
-                <span class="flex shrink-0 items-center gap-sm self-start pt-xs">
-                  <span class="figures text-meta text-ink-faint" data-testid="inbox.conversationTime">{{ time(conversation) }}</span>
-                  <span v-if="conversation.unread" class="unread" data-testid="inbox.unreadBadge" aria-hidden="true" />
-                </span>
-              </li>
-              </template>
-            </UiListMotion>
-
-            <p v-else class="flex flex-col gap-xxs py-sm" data-testid="inbox.noConversations">
-              <span class="book-title text-callout">{{ copy.conversations.none }}</span>
-              <span class="text-subhead text-ink-muted">{{ copy.conversations.noneText }}</span>
-            </p>
-          </section>
+          <!-- 3 · Every chat: flat sections „Gespräche“ and „Gruppen“, no card fills or dividers (mock m1c). -->
+          <InboxChatSections
+            v-if="directRows.length || groupRows.length"
+            :direct="directRows"
+            :groups="groupRows"
+            :selection="selection"
+            @open-member="openMember"
+            @group-info="groupInfoId = $event"
+          />
+          <p v-else class="flex flex-col gap-xxs py-sm" data-testid="inbox.noConversations">
+            <span class="book-title text-callout">{{ copy.conversations.none }}</span>
+            <span class="text-subhead text-ink-muted">{{ copy.conversations.noneText }}</span>
+          </p>
 
           <!-- 4 · Who she might like, each on the cover of a book, as Home's shelf. -->
           <section v-if="suggestions.length" key="suggestions" data-testid="inbox.suggestions">
@@ -642,11 +701,13 @@ function toggleMembers() {
             </UiReveal>
           </section>
         </UiListMotion>
+        </template>
       </div>
     </ShellGate>
     <GroupNewSheet />
     <!-- A group row's face opens its info (members, management, leave). -->
     <ChatGroupInfo v-if="groupInfoKept" v-model:open="groupInfoOpen" :conversation-id="groupInfoKept" />
+    <InboxSelectionConfirm v-model:open="confirmOpen" :rows="selectedRows" @done="selection.clear()" />
   </div>
 </template>
 
