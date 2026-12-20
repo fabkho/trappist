@@ -1,10 +1,11 @@
 import { ref } from 'vue'
 
 /**
- * The dot on Friends' globe button (Communities): shown until the member has opened the Communities screen on this
- * device, then gone for good. Kept per member in localStorage like the Feed's `seenKey` (stores/feed.ts), beside a
- * module-level record so the Friends heading drops the dot the moment the Communities screen marks the visit and the
- * next visit to Friends in the same session does not need a reload.
+ * The dot on Friends' globe button (Communities): a one-time discovery hint until the member has opened the
+ * Communities screen on this device (kept per member in localStorage like the Feed's `seenKey`, beside a module-level
+ * record so Friends drops the hint the moment Communities marks the visit without a reload), and after that an
+ * unread marker while any joined community has unread messages (`hasCommunityUnread`). `markVisited` only clears the
+ * discovery hint, never unread.
  */
 export const communityGlobeDotKey = (memberId: string) => `trappist:communities:visited:${memberId}`
 
@@ -27,6 +28,21 @@ function hasVisited(memberId: string): boolean {
   } catch {
     return false
   }
+}
+
+/** The shape the globe dot reads from the inbox's conversation rows (a community is a group with `visibility: 'public'`). */
+export type CommunityUnreadRow = {
+  kind: 'direct' | 'group'
+  visibility?: 'private' | 'public'
+  unread: number
+}
+
+/**
+ * Any joined community (public group) with unread messages. Muted communities count too: the row keeps its unread
+ * count and a mute only silences pushes and the tab's total (data/inbox.ts); private groups and buddy reads never count.
+ */
+export function hasCommunityUnread(conversations: readonly CommunityUnreadRow[]): boolean {
+  return conversations.some((c) => c.kind === 'group' && c.visibility === 'public' && c.unread > 0)
 }
 
 export function useCommunityGlobeDot() {

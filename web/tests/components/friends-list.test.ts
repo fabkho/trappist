@@ -748,6 +748,40 @@ describe('Friends globe Communities dot', () => {
     other.unmount()
   })
 
+  it('after the visit shows the dot only for unread joined communities, not private groups or read ones', async () => {
+    localStorage.clear()
+    const id = 'dot-unread'
+    const { markVisited } = useCommunityGlobeDot()
+    markVisited(id)
+    const wrapper = await withMember(id)
+    expect(wrapper.find('[data-testid="inbox.communitiesDot"]').exists()).toBe(false)
+
+    // Unread public community -> dot; muted still counts.
+    await wrapper.unmount()
+    const unread = await withMember(id)
+    storeOf().conversations = [direct(), group({ conversationId: 'c1', visibility: 'public', unread: 3, muted: true })]
+    await nextTick()
+    expect(unread.find('[data-testid="inbox.communitiesDot"]').exists()).toBe(true)
+    // markVisited only clears the discovery hint, not the unread dot.
+    markVisited(id)
+    await nextTick()
+    expect(unread.find('[data-testid="inbox.communitiesDot"]').exists()).toBe(true)
+
+    // Reading the community clears it reactively; a new unread brings it back.
+    storeOf().conversations = [direct(), group({ conversationId: 'c1', visibility: 'public', unread: 0 })]
+    await nextTick()
+    expect(unread.find('[data-testid="inbox.communitiesDot"]').exists()).toBe(false)
+    storeOf().conversations = [direct(), group({ conversationId: 'c1', visibility: 'public', unread: 1 })]
+    await nextTick()
+    expect(unread.find('[data-testid="inbox.communitiesDot"]').exists()).toBe(true)
+
+    // Private groups' unread and public communities with unread 0 never count.
+    storeOf().conversations = [direct(), group({ conversationId: 'g-private', visibility: 'private', unread: 5 }), group({ conversationId: 'c-read', visibility: 'public', unread: 0 })]
+    await nextTick()
+    expect(unread.find('[data-testid="inbox.communitiesDot"]').exists()).toBe(false)
+    unread.unmount()
+  })
+
   it('does not throw without a window and treats Communities as unseen there', () => {
     const { beenVisited, markVisited } = useCommunityGlobeDot()
     const hadWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')

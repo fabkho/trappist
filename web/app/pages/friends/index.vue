@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useListSelection } from '~/composables/useListSelection'
-import { useCommunityGlobeDot } from '~/composables/useCommunityGlobeDot'
+import { hasCommunityUnread, useCommunityGlobeDot } from '~/composables/useCommunityGlobeDot'
 import { filterChats, foldText, pinAction } from '~/data/chatListPure'
 import { groups as groupsCopy } from '~/copy/groups'
 import { inbox as copy } from '~/copy/inbox'
@@ -50,11 +50,13 @@ const router = useRouter()
 
 const memberId = computed(() => session.user?.id ?? profile.profile?.id ?? null)
 
-// The little dot on the globe (Communities) until she has opened that screen on this device.
+// The little dot on the globe (Communities): the one-time discovery hint until she has opened that screen on this
+// device, then unread messages in any community she is in.
 const communityGlobeDot = useCommunityGlobeDot()
 const communitiesUnseen = computed(() => {
   const id = memberId.value
-  return id ? !communityGlobeDot.beenVisited(id) : true
+  const discoveryHint = id ? !communityGlobeDot.beenVisited(id) : true
+  return discoveryHint || hasCommunityUnread(store.conversations)
 })
 
 // ------------------------------------------------------- search + selection
