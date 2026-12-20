@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.35.0](https://github.com/fabkho/trappist/compare/v1.34.3...v1.35.0) (2026-12-20)
+
+
+### Features
+
+* **friends:** one-time "Gut zu wissen" feature intro sheet ([#422](https://github.com/fabkho/trappist/issues/422)) ([9fbf536](https://github.com/fabkho/trappist/commit/9fbf536e2259ed1d2f4203ae6ebf5324d0acd174))
+
 ## [1.34.3](https://github.com/fabkho/trappist/compare/v1.34.2...v1.34.3) (2026-12-20)
 
 
