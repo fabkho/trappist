@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import CommunityNewSheet from '~/components/communities/CommunityNewSheet.vue'
+import CommunityRow from '~/components/communities/CommunityRow.vue'
 import { communities as copy } from '~/copy/communities'
 import { foldText } from '~/data/chatListPure'
 import type { CommunityRow as Row } from '~/data/communities'
