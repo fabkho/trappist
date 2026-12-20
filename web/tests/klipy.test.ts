@@ -3,40 +3,43 @@ import { describe, expect, it } from 'vitest'
 import { createChat } from '@/data/chat'
 import {
   createKlipy,
-  customerIdFor,
+  GIF_ERROR_WORDS,
   GIF_FEEDS,
   KLIPY_MEDIA_HOST,
+  klipySearch,
   latestRequest,
-  klipyShareUrl,
-  klipyUrl,
-  PAGE_SIZE,
+  LOCALE,
+  MAX_QUERY,
   toGif,
   toPage,
   TOPIC_QUERIES,
+  type GifInvoke,
 } from '@/data/klipy'
 import { connectMembers } from './support/conversation'
 import { completeMember, signUpMember } from './support/member'
 import { sql } from './support/stack'
 
 /**
- * The chat's GIF picker and KLIPY (#68). The picker's calls are KLIPY's, made by the phone
- * itself; nothing here reaches KLIPY: the answers are recorded ones (fixtures/klipy-*.json,
- * a search for "booktok" and trending, as the API sent them with `format_filter=webp`, the
- * long `blur_preview` left out), the calls a fake `fetch`. Posting a GIF (`send_gif`) runs
- * against the local stack, as the other chat tests do.
+ * The chat's GIF picker and KLIPY (#68; server-side since the `klipy-gif` port). The picker's calls
+ * go through the authenticated `klipy-gif` edge function, never with a browser key: the phone sends
+ * the words, the page, the feed and its locale; the function holds `KLIPY_API_KEY` and answers a
+ * page of normalised GIFs or a code the app words. Nothing here reaches KLIPY: the answers are
+ * recorded ones (fixtures/klipy-*.json, a search for "booktok" and trending, as the API sent them
+ * with `format_filter=webp`, the long `blur_preview` left out), and the function call is a fake
+ * `invoke`. Posting a GIF (`send_gif`) runs against the local stack, as the other chat tests do.
  */
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'))
 const SEARCH = fixture('klipy-search.json')
 const TRENDING = fixture('klipy-trending.json')
-const KEY = 'test-app-key'
+const SEARCH_PAGE = toPage(SEARCH)!
+const TRENDING_PAGE = toPage(TRENDING)!
 
 describe('what KLIPY answers', () => {
   it('reads a search page: the preview, the sent rendition, KLIPY\'s order, the next page', () => {
-    const page = toPage(SEARCH)!
-    expect(page.items).toHaveLength(SEARCH.data.data.length)
-    expect(page.items.map((g) => g.id)).toEqual(SEARCH.data.data.map((g: { slug: string }) => g.slug))
-    const first = page.items[0]!
+    expect(SEARCH_PAGE.items).toHaveLength(SEARCH.data.data.length)
+    expect(SEARCH_PAGE.items.map((g) => g.id)).toEqual(SEARCH.data.data.map((g: { slug: string }) => g.slug))
+    const first = SEARCH_PAGE.items[0]!
     const raw = SEARCH.data.data[0].file
     expect(first).toMatchObject({
       preview: raw.sm.webp.url,
@@ -46,12 +49,12 @@ describe('what KLIPY answers', () => {
       sentWidth: raw.md.webp.width,
       sentHeight: raw.md.webp.height,
     })
-    expect(page.next).toBe(2)
-    expect(toPage(TRENDING)!.items.length).toBeGreaterThan(0)
+    expect(SEARCH_PAGE.next).toBe(2)
+    expect(TRENDING_PAGE.items.length).toBeGreaterThan(0)
   })
 
   it('uses KLIPY\'s URLs as they are, and only from KLIPY\'s media hosts', () => {
-    for (const gif of [...toPage(SEARCH)!.items, ...toPage(TRENDING)!.items]) {
+    for (const gif of [...SEARCH_PAGE.items, ...TRENDING_PAGE.items]) {
       expect(gif.preview).toMatch(KLIPY_MEDIA_HOST)
       expect(gif.url).toMatch(KLIPY_MEDIA_HOST)
     }
@@ -78,47 +81,6 @@ describe('what KLIPY answers', () => {
     expect(toPage('<html>')).toBeNull()
     expect(toPage(null)).toBeNull()
   })
-})
-
-describe('what the picker asks KLIPY', () => {
-  it('searches with the key in the path, German, the strictest filter, only WebP', () => {
-    const url = new URL(klipyUrl(KEY, 'Freude', 2, null))
-    expect(url.origin).toBe('https://api.klipy.com')
-    expect(url.pathname).toBe(`/api/v1/${KEY}/gifs/search`)
-    expect(Object.fromEntries(url.searchParams)).toEqual({
-      q: 'Freude',
-      page: '2',
-      per_page: String(PAGE_SIZE),
-      locale: 'de',
-      content_filter: 'high',
-      format_filter: 'webp',
-    })
-  })
-
-  it('asks for trending without words, and sends an opaque customer id only when it has one', () => {
-    const url = new URL(klipyUrl(KEY, null, 1, 'abc123'))
-    expect(url.pathname).toBe(`/api/v1/${KEY}/gifs/trending`)
-    expect(url.searchParams.get('q')).toBeNull()
-    expect(url.searchParams.get('content_filter')).toBe('high')
-    expect(url.searchParams.get('customer_id')).toBe('abc123')
-    expect(new URL(klipyUrl(KEY, null, 1, null)).searchParams.has('customer_id')).toBe(false)
-    expect(new URL(klipyUrl(KEY, 'x', 0.4, null)).searchParams.get('page')).toBe('1')
-    expect(klipyUrl('a/b', 'x', 1, null)).toContain('/api/v1/a%2Fb/gifs/search')
-  })
-
-  it('makes the customer id an opaque, stable hash of the member id', async () => {
-    const id = '0b8a7b0c-1111-4222-8333-444455556666'
-    const hash = await customerIdFor(id)
-    expect(hash).toMatch(/^[0-9a-f]{64}$/)
-    expect(hash).not.toContain(id)
-    expect(await customerIdFor(id)).toBe(hash)
-    expect(await customerIdFor('0b8a7b0c-1111-4222-8333-444455556667')).not.toBe(hash)
-  })
-
-  it('keeps every member\'s customer id as it always was (KLIPY ranks by it)', async () => {
-    // Known answer: sha256 of "bookretreats-klipy:<member id>", computed independently of this code.
-    expect(await customerIdFor('0b8a7b0c-1111-4222-8333-444455556666')).toBe('686ce5dd5866c7d5d47e3706f78dce108027aac135eb9af9d138750c5a7048bb')
-  })
 
   it('has the feeds the picker shows: three topics, each one search, and KLIPY\'s trending', () => {
     expect(GIF_FEEDS).toEqual(['booktok', 'lesen', 'buecher', 'trending'])
@@ -126,91 +88,80 @@ describe('what the picker asks KLIPY', () => {
   })
 })
 
-describe('the calls', () => {
-  function fake(body: unknown = SEARCH, status = 200) {
-    const calls: Array<{ url: URL; init?: RequestInit }> = []
-    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
-      calls.push({ url: new URL(String(input)), init })
-      return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
-    }) as typeof fetch
-    return { calls, fetchImpl }
+describe('the provider through the klipy-gif function', () => {
+  function fake(answer: { data?: unknown; error?: unknown; status?: number } = {}) {
+    const calls: Array<Parameters<GifInvoke>[0]> = []
+    const invoke: GifInvoke = async (body) => {
+      calls.push(body)
+      return {
+        data: answer.error ? null : ('data' in answer ? answer.data : { items: SEARCH_PAGE.items, next: SEARCH_PAGE.next }),
+        error: answer.error ?? null,
+        response: new Response(null, { status: answer.status ?? 200 }),
+      }
+    }
+    return { calls, invoke }
   }
 
-  it('searches her words in KLIPY\'s order, trimmed and cut at 50 characters', async () => {
-    const { calls, fetchImpl } = fake()
-    const klipy = createKlipy({ key: KEY, fetchImpl })
-    const result = await klipy.gifs('  Freude  ', 1, 'lesen')
+  it('sends the words, page, feed and locale; never a key, customer id or share ping', async () => {
+    const { calls, invoke } = fake()
+    const search = klipySearch(invoke, (code) => code, LOCALE)
+    const result = await search('  Freude  ', 1.9, 'lesen')
     expect(result.error).toBeNull()
-    expect(result.data!.items.map((g) => g.id)).toEqual(toPage(SEARCH)!.items.map((g) => g.id))
-    expect(calls).toHaveLength(1)
-    expect(calls[0]!.url.searchParams.get('q')).toBe('Freude')
-    await klipy.gifs('x'.repeat(80))
-    expect(calls[1]!.url.searchParams.get('q')).toHaveLength(50)
+    expect(result.data!.items).toEqual(SEARCH_PAGE.items)
+    expect(result.data!.next).toBe(SEARCH_PAGE.next)
+    expect(calls[0]).toEqual({ q: 'Freude', page: 1, feed: 'lesen', locale: 'de' })
+    expect(Object.keys(calls[0]!).sort()).toEqual(['feed', 'locale', 'page', 'q'])
+    await search('x'.repeat(80), 0, 'booktok')
+    expect(calls[1]!.q).toHaveLength(MAX_QUERY)
+    expect(calls[1]!.page).toBe(1)
   })
 
-  it('shows a topic as one search, and trending as trending', async () => {
-    const { calls, fetchImpl } = fake()
-    const klipy = createKlipy({ key: KEY, fetchImpl })
-    await klipy.gifs('', 1, 'booktok')
-    await klipy.gifs('', 2, 'buecher')
-    await klipy.gifs('', 1, 'trending')
-    expect(calls.map((c) => [c.url.pathname.split('/').pop(), c.url.searchParams.get('q'), c.url.searchParams.get('page')])).toEqual([
-      ['search', 'booktok', '1'],
-      ['search', 'books', '2'],
-      ['trending', null, '1'],
-    ])
+  it('asks with the app locale: en becomes us, another valid code passes, absent leaves it to the function', async () => {
+    const { calls, invoke } = fake()
+    await klipySearch(invoke, (code) => code, 'en')('', 1, 'booktok')
+    await klipySearch(invoke, (code) => code, 'fr')('', 1, 'trending')
+    await klipySearch(invoke, (code) => code, undefined)('', 1, 'buecher')
+    expect(calls.map((c) => c.locale)).toEqual(['us', 'fr', undefined])
+    expect('locale' in calls[2]!).toBe(false)
   })
 
-  it('sends her customer id with the call, and still works without one', async () => {
-    const { calls, fetchImpl } = fake()
-    await createKlipy({ key: KEY, fetchImpl, customerId: async () => 'opaque' }).gifs('x')
-    expect(calls[0]!.url.searchParams.get('customer_id')).toBe('opaque')
-    const without = fake()
-    await createKlipy({ key: KEY, fetchImpl: without.fetchImpl, customerId: async () => { throw new Error('no crypto') } }).gifs('x')
-    expect(without.calls[0]!.url.searchParams.has('customer_id')).toBe(false)
-  })
-  it('keeps each topic\'s first page for the client\'s life: switching back costs no call', async () => {
-    const { calls, fetchImpl } = fake()
-    const klipy = createKlipy({ key: KEY, fetchImpl })
-    const booktok = await klipy.gifs('', 1, 'booktok')
-    await klipy.gifs('', 1, 'lesen')
-    await klipy.gifs('', 1, 'trending')
-    const again = await klipy.gifs('', 1, 'booktok')
-    expect(calls).toHaveLength(3)
-    expect(again).toEqual(booktok)
-    expect(again.data!.next).toBe(booktok.data!.next)
+  it('normalises the function\'s page and refuses an answer that is not one', async () => {
+    const ok = await createKlipy({ invoke: fake({ data: { items: TRENDING_PAGE.items, next: null } }).invoke }).gifs('', 1, 'trending')
+    expect(ok.error).toBeNull()
+    expect(ok.data).toEqual({ items: TRENDING_PAGE.items, next: null })
+    for (const bad of [{ data: { items: [], next: 0 } }, { data: { items: 'nope', next: 1 } }, { data: null }, { data: {} }]) {
+      const result = await createKlipy({ invoke: fake(bad).invoke }).gifs('x')
+      expect(result.data).toBeNull()
+      expect(result.error).toBe(GIF_ERROR_WORDS.unknown)
+    }
   })
 
-  it('shares one call between two requests for the same topic in flight', async () => {
-    const { calls, fetchImpl } = fake()
-    const klipy = createKlipy({ key: KEY, fetchImpl })
-    const [a, b] = await Promise.all([klipy.gifs('', 1, 'buecher'), klipy.gifs('', 1, 'buecher')])
-    expect(calls).toHaveLength(1)
-    expect(a).toEqual(b)
+  it('words not_configured, gif_unavailable, rate limits, network and unknown failures, never throwing', async () => {
+    expect(await createKlipy({ invoke: fake({ data: { error: 'not_configured' } }).invoke }).gifs('x')).toEqual({
+      data: null,
+      error: GIF_ERROR_WORDS.not_configured,
+    })
+    expect(await createKlipy({ invoke: fake({ data: { error: 'gif_unavailable' } }).invoke }).gifs('x')).toEqual({
+      data: null,
+      error: GIF_ERROR_WORDS.gif_unavailable,
+    })
+    expect(await createKlipy({ invoke: fake({ error: { message: 'boom' }, status: 429 }).invoke }).gifs('x')).toEqual({
+      data: null,
+      error: GIF_ERROR_WORDS.rate_limited,
+    })
+    expect(await createKlipy({ invoke: fake({ error: { message: 'boom' }, status: 500 }).invoke }).gifs('x')).toEqual({
+      data: null,
+      error: GIF_ERROR_WORDS.unknown,
+    })
+    const offline: GifInvoke = async () => {
+      throw new TypeError('Failed to fetch')
+    }
+    expect(await createKlipy({ invoke: offline }).gifs('x')).toEqual({ data: null, error: GIF_ERROR_WORDS.offline })
+    for (const sentence of Object.values(GIF_ERROR_WORDS)) expect(sentence.length).toBeGreaterThan(0)
+    expect(GIF_ERROR_WORDS.gif_unavailable).toBe('KLIPY antwortet gerade nicht. Bitte versuch es gleich noch einmal.')
   })
 
-  it('does not keep a failure, a search or a later page: each of those asks KLIPY again', async () => {
-    let answer = new Response('{}', { status: 500 })
-    const calls: string[] = []
-    const flaky = (async (input: string | URL | Request) => {
-      calls.push(String(input))
-      return answer
-    }) as typeof fetch
-    const klipy = createKlipy({ key: KEY, fetchImpl: flaky })
-    expect((await klipy.gifs('', 1, 'lesen')).error).not.toBeNull()
-    answer = new Response(JSON.stringify(SEARCH), { status: 200, headers: { 'content-type': 'application/json' } })
-    expect((await klipy.gifs('', 1, 'lesen')).error).toBeNull()
-    expect((await klipy.gifs('', 1, 'lesen')).error).toBeNull()
-    expect(calls).toHaveLength(2)
-    await klipy.gifs('Freude', 1, 'lesen')
-    await klipy.gifs('Freude', 1, 'lesen')
-    expect(calls).toHaveLength(4)
-    await klipy.gifs('', 2, 'lesen')
-    await klipy.gifs('', 2, 'lesen')
-    expect(calls).toHaveLength(6)
-  })
-
-  it('ends on the last tap: a stale answer that comes back late is dropped', async () => {
+  it('ends on the last tap: a stale answer that comes back late is dropped', () => {
     const latest = latestRequest()
     const first = latest.start()
     const second = latest.start()
@@ -222,38 +173,10 @@ describe('the calls', () => {
     latest.cancel()
     expect(latest.isCurrent(third)).toBe(false)
   })
-
-
-  it('says it in German when KLIPY does not answer, or the phone has no connection', async () => {
-    const down = createKlipy({ key: KEY, fetchImpl: fake({ error: 'nope' }, 500).fetchImpl })
-    expect((await down.gifs('x')).error).toBe('KLIPY antwortet gerade nicht. Bitte versuch es gleich noch einmal.')
-    const limited = createKlipy({ key: KEY, fetchImpl: fake({}, 429).fetchImpl })
-    expect((await limited.gifs('x')).error).toBe('KLIPY antwortet gerade nicht. Bitte versuch es gleich noch einmal.')
-    const nonsense = createKlipy({ key: KEY, fetchImpl: fake({ result: false }).fetchImpl })
-    expect((await nonsense.gifs('x')).error).toBe('KLIPY antwortet gerade nicht. Bitte versuch es gleich noch einmal.')
-    const offline = createKlipy({ key: KEY, fetchImpl: (async () => { throw new TypeError('Failed to fetch') }) as typeof fetch })
-    const result = await offline.gifs('x')
-    expect(result.data).toBeNull()
-    expect(result.error).not.toContain('KLIPY antwortet')
-  })
-
-  it('tells KLIPY which GIF she sent, with her words and her opaque id, and never fails her', async () => {
-    const { calls, fetchImpl } = fake({ result: true })
-    const klipy = createKlipy({ key: KEY, fetchImpl, customerId: async () => 'opaque' })
-    const gif = toPage(SEARCH)!.items[0]!
-    await klipy.share(gif, 'Freude')
-    expect(calls[0]!.url.href).toBe(klipyShareUrl(KEY, gif.id))
-    expect(calls[0]!.init?.method).toBe('POST')
-    expect(JSON.parse(String(calls[0]!.init?.body))).toEqual({ customer_id: 'opaque', q: 'Freude' })
-    await klipy.share(gif, '')
-    expect(JSON.parse(String(calls[1]!.init?.body))).toEqual({ customer_id: 'opaque' })
-    const broken = createKlipy({ key: KEY, fetchImpl: (async () => { throw new Error('down') }) as typeof fetch })
-    await expect(broken.share(gif, 'x')).resolves.toBeUndefined()
-  })
 })
 
 describe('posting a GIF from KLIPY (the local stack)', () => {
-  const url = toPage(SEARCH)!.items[0]!.url
+  const url = SEARCH_PAGE.items[0]!.url
 
   it('posts KLIPY\'s address; the other member gets it, the sender again on a retry', async () => {
     const [ida, berit] = await Promise.all([signUpMember('Ida Klipy'), signUpMember('Berit Klipy')])

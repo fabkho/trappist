@@ -11,9 +11,8 @@ import type { PlaywrightTestConfig } from '@playwright/test'
  * the flows answer api.geoapify.com themselves (`stubGeoapify`), and a
  * failing answer shows the search unavailable (no Photon with a key, #47).
  *
- * A stand-in KLIPY key, so the chat offers GIFs; the flows answer api.klipy.com and
- * static.klipy.com themselves (chat-media.spec's `stubKlipy`), never the real KLIPY (a test
- * key allows 100 calls an hour). Always the stand-in, whatever the environment says.
+ * The GIF picker calls the `klipy-gif` edge function; the flows answer that call and
+ * static.klipy.com themselves (chat-media.spec's `stubKlipy`), never the real KLIPY.
  *
  * A VAPID public key, so push (#18) is offered as in production: the local
  * development key of the README (public by nature; the flows stand in for
@@ -26,7 +25,6 @@ export function appServer(port: number): NonNullable<PlaywrightTestConfig['webSe
       // Leaves the dev-only accessibility and hints modules out (nuxt.config.ts, $development).
       TRAPPIST_E2E: '1',
       NUXT_PUBLIC_GEOAPIFY_KEY: process.env.NUXT_PUBLIC_GEOAPIFY_KEY || 'e2e-stub-key',
-      NUXT_PUBLIC_KLIPY_KEY: 'e2e-stub-key',
       NUXT_PUBLIC_VAPID_PUBLIC_KEY:
         process.env.NUXT_PUBLIC_VAPID_PUBLIC_KEY ||
         'BMNun7aR1NjIFUBW1DtHaW0M3jPuixLPUONC0-BpAke6gcRApY1sn6dlM8-oxjpcnRBVDneTf8U7I12nFh8LSF0',

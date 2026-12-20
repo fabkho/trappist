@@ -184,6 +184,7 @@ grant execute on function public.delete_push_subscription(text) to authenticated
 grant execute on function public.delete_push_subscription(text) to service_role;
 grant execute on function public.dismiss_buddy_group_invite(uuid) to authenticated;
 grant execute on function public.dismiss_buddy_group_invite(uuid) to service_role;
+grant execute on function public.edge_rate_hit(uuid,text,integer,integer) to service_role;
 grant execute on function public.edit_comment(uuid,text) to authenticated;
 grant execute on function public.edit_comment(uuid,text) to service_role;
 grant execute on function public.edit_poll(uuid,text,timestampwithtimezone) to authenticated;

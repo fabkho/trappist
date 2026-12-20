@@ -11,7 +11,7 @@ import { REACTIONS } from '~/data/reactions'
 import { PHOTO_ACCEPT } from '~/data/chatPhoto'
 import { VOICE_MAX_MS } from '~/data/chatVoice'
 import type { PreparedVoice } from '~/data/chatVoice'
-import { GIF_FEEDS, TOPIC_QUERIES, type GifFeed, type GifItem } from '~/data/klipy'
+import { GIF_FEEDS, TOPIC_QUERIES, type GifItem } from '~/data/klipy'
 import { coverFrom, reasonBook, type Reason } from '~/data/matching'
 import type { MemberProfile } from '~/data/members'
 import { bookOfMoment } from '~/data/bookMoment'
@@ -354,10 +354,26 @@ watch(
 const gifOpen = ref(false)
 /** Why a picked photo could not be sent (shown over the composer until the next try). */
 const mediaError = ref<string | null>(null)
+const photoInput = useTemplateRef<HTMLInputElement>('photoInput')
+/** The measured composer dock (rail + capsule): the GIF palette sits above all of it. */
+const composerDock = useTemplateRef<HTMLElement>('composerDock')
 
 async function sendPhoto(file: File) {
   mediaError.value = null
   mediaError.value = await store.sendPhoto(file)
+}
+
+/** The rail's Photo chip opens the gallery input (the input itself stays out of the tab order). */
+function openPhotoPicker() {
+  mediaError.value = null
+  photoInput.value?.click()
+}
+
+async function photoPicked(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0] ?? null
+  input.value = ''
+  if (file) await sendPhoto(file)
 }
 
 /** A finished recording from the composer: shown at once, uploaded, posted (`store.sendVoice`). */
@@ -374,11 +390,27 @@ function openGifs() {
   gifOpen.value = true
 }
 
-const gifFeeds = GIF_FEEDS.map((key) => ({ key, label: chat.gifPicker.feeds[key], query: key === 'trending' ? '' : TOPIC_QUERIES[key] }))
-const searchGifs = (q: string, page: number, feed: string) => store.gifs(q, page, feed as GifFeed)
+/** The chapter's spoiler toggle lives on the rail; the store holds the per-draft flag and resets it after a send. */
+const railSpoiler = computed({
+  get: () => store.spoilerNext,
+  set: (on: boolean) => {
+    store.spoilerNext = on
+  },
+})
 
-function sendGif(gif: GifItem, q: string) {
-  store.sendGif(gif, q)
+const gifFeeds = GIF_FEEDS.map((key) => ({
+  key,
+  label: chat.gifPicker.feeds[key],
+  query: key === 'trending' ? '' : TOPIC_QUERIES[key],
+  icon: key === 'trending' ? ('trendingUp' as const) : ('book' as const),
+}))
+const searchGifs = (q: string, page: number, feed: string) => store.gifs(q, page, feed)
+
+function sendGif(gif: GifItem) {
+  // The palette fades out after picking: a second tap in the fade must not send again.
+  if (!gifOpen.value) return
+  gifOpen.value = false
+  store.sendGif(gif)
 }
 
 // Her own picture sent: the thread goes to the newest.
@@ -789,57 +821,54 @@ const quoteBook = computed<BookDraftBook | null>(() =>
       </template>
 
       <template #composer>
-        <!-- A thread opened ahead of her marker ends with „Kapitel 7 gelesen“: the marker moves, on her word only. -->
-        <div v-if="offersMarker" class="mb-xs flex justify-center">
-          <UiButton tone="secondary" size="md" :disabled="markerBusy" data-testid="buddy.markRead" @click="markReadThrough">{{ markerLabel }}</UiButton>
-        </div>
-        <UiComposer
-          ref="composer"
-          v-model="draft"
-          :gifs="store.gifsConfigured"
-          :photo-accept="PHOTO_ACCEPT"
-          :voice-max-ms="chapterMode ? undefined : VOICE_MAX_MS"
-          :placeholder="chapterMode ? buddyCopy.thread.placeholder : undefined"
-          :max="MESSAGE_MAX"
-          :quote="store.replyQuote"
-          @send="send"
-          @photo="sendPhoto"
-          @gif="openGifs"
-          @voice="sendVoice"
-          @voice-error="mediaError = $event"
-          @cancel-quote="store.cancelReply()"
-        >
-          <template #actions>
-            <!-- A chapter's thread: „Stelle“ (a passage of this book) and „Spoiler“ (the next comment or photo is veiled for the others); never a reading status, a number or a voice message. -->
-            <template v-if="chapterMode">
-              <UiComposerChip :label="buddyCopy.thread.quoteLabel" icon="quote" data-testid="buddy.quoteChip" @click="bookSheetOpen = true">
+        <div ref="composerDock">
+          <!-- A thread opened ahead of her marker ends with „Kapitel 7 gelesen“: the marker moves, on her word only. -->
+          <div v-if="offersMarker" class="mb-xs flex justify-center">
+            <UiButton tone="secondary" size="md" :disabled="markerBusy" data-testid="buddy.markRead" @click="markReadThrough">{{ markerLabel }}</UiButton>
+          </div>
+          <!-- The shared rail above the capsule: the thread's own chips lead („Stelle“ + Spoiler in a chapter,
+               „Lesestand“ and, in a 1:1, „Nummer teilen“ elsewhere), the Photo, GIF and (in a chapter) Spoiler
+               tools follow. Always there in every chat kind; one 34 px row, scrolling sideways with a fade. -->
+          <UiComposerRail
+            v-model:spoiler="railSpoiler"
+            :gif-open="gifOpen"
+            :show-spoiler="chapterMode"
+            @photo="openPhotoPicker"
+            @gif="openGifs"
+          >
+            <template #lead>
+              <UiComposerChip v-if="chapterMode" key="buddy-quote" :label="buddyCopy.thread.quoteLabel" icon="quote" data-testid="buddy.quoteChip" @click="bookSheetOpen = true">
                 {{ buddyCopy.thread.quote }}
               </UiComposerChip>
-              <UiComposerChip
-                class="spoiler-chip"
-                icon="eyeOff"
-                :label="buddyCopy.thread.spoilerLabel"
-                :aria-pressed="store.spoilerNext"
-                data-testid="buddy.spoilerChip"
-                @click="store.spoilerNext = !store.spoilerNext"
-              >
-                {{ buddyCopy.thread.spoiler }}
-              </UiComposerChip>
-            </template>
-            <UiComposerChip v-else :label="chat.composer.shareBookLabel" icon="book" data-testid="chat.shareBook" @click="bookSheetOpen = true">
-              {{ chat.composer.shareBook }}
-            </UiComposerChip>
-            <UiComposerChip v-if="store.direct && !chapterMode" :label="chat.composer.sharePhone" data-testid="chat.sharePhone" @click="phoneOpen = true">
-              <template #icon>
-                <!-- A handset, on the same grid. -->
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" :style="{ strokeWidth: 'var(--stroke-icon)' }" aria-hidden="true">
-                  <path d="M6.2 4.5h2.4l1.5 3.6-1.8 1.4a10.5 10.5 0 0 0 4.7 4.7l1.4-1.8 3.6 1.5v2.4a1.6 1.6 0 0 1-1.8 1.6A13.8 13.8 0 0 1 4.6 6.3a1.6 1.6 0 0 1 1.6-1.8z" />
-                </svg>
+              <template v-else>
+                <UiComposerChip key="share-book" :label="chat.composer.shareBookLabel" icon="book" data-testid="chat.shareBook" @click="bookSheetOpen = true">
+                  {{ chat.composer.shareBook }}
+                </UiComposerChip>
+                <UiComposerChip v-if="store.direct" key="share-phone" :label="chat.composer.sharePhone" data-testid="chat.sharePhone" @click="phoneOpen = true">
+                  <template #icon>
+                    <!-- A handset, on the same grid. -->
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" :style="{ strokeWidth: 'var(--stroke-icon)' }" aria-hidden="true">
+                      <path d="M6.2 4.5h2.4l1.5 3.6-1.8 1.4a10.5 10.5 0 0 0 4.7 4.7l1.4-1.8 3.6 1.5v2.4a1.6 1.6 0 0 1-1.8 1.6A13.8 13.8 0 0 1 4.6 6.3a1.6 1.6 0 0 1 1.6-1.8z" />
+                    </svg>
+                  </template>
+                  {{ chat.composer.sharePhone }}
+                </UiComposerChip>
               </template>
-              {{ chat.composer.sharePhone }}
-            </UiComposerChip>
-          </template>
-        </UiComposer>
+            </template>
+          </UiComposerRail>
+          <UiComposer
+            ref="composer"
+            v-model="draft"
+            :voice-max-ms="chapterMode ? undefined : VOICE_MAX_MS"
+            :placeholder="chapterMode ? buddyCopy.thread.placeholder : undefined"
+            :max="MESSAGE_MAX"
+            :quote="store.replyQuote"
+            @send="send"
+            @voice="sendVoice"
+            @voice-error="mediaError = $event"
+            @cancel-quote="store.cancelReply()"
+          />
+        </div>
       </template>
 
       <ChatPhoneSheet v-model:open="phoneOpen" />
@@ -851,9 +880,31 @@ const quoteBook = computed<BookDraftBook | null>(() =>
       />
       <ProfileBookSheet v-if="bookKept" v-model:open="bookOpen" :book="bookOfMoment(bookKept)" />
       <ChatGroupInfo v-if="store.group" v-model:open="infoOpen" :conversation-id="id" @left="leftGroup" />
-      <UiGifPicker v-model:open="gifOpen" :search="searchGifs" :feeds="gifFeeds" :placeholder="chat.gifPicker.placeholder" @pick="sendGif">
-        <template #attribution><p class="text-caption text-ink-muted" data-testid="chat.klipyMark">{{ chat.gifPicker.powered }}</p></template>
-      </UiGifPicker>
+      <UiGifPalette
+        v-model:open="gifOpen"
+        :dock="composerDock"
+        :search="searchGifs"
+        :feeds="gifFeeds"
+        :placeholder="chat.gifPicker.placeholder"
+        :hint="chat.gifPicker.hint"
+        :close-label="chat.gifPicker.close"
+        @pick="sendGif"
+      >
+        <template #attribution>
+          <span class="text-caption text-ink-muted" data-testid="chat.klipyMark">{{ chat.gifPicker.poweredBy }} <strong class="brand">KLIPY</strong></span>
+        </template>
+      </UiGifPalette>
+      <input
+        ref="photoInput"
+        type="file"
+        :accept="PHOTO_ACCEPT"
+        class="sr-only"
+        tabindex="-1"
+        aria-hidden="true"
+        :aria-label="chat.composer.photoLabel"
+        data-testid="chat.photoInput"
+        @change="photoPicked"
+      />
       <UiMediaViewer
         :open="!!viewing?.media?.url"
         :url="viewing?.media?.url ?? null"
@@ -982,12 +1033,6 @@ const quoteBook = computed<BookDraftBook | null>(() =>
 .chat-title-leave-to {
   opacity: 0;
   translate: -50% calc(-1 * var(--spacing-xs));
-}
-
-/* The „Spoiler“ chip is a toggle: on, it takes the ink. */
-.spoiler-chip[aria-pressed='true'] {
-  background-color: var(--color-ink);
-  color: var(--color-on-ink);
 }
 
 /* The system line, as it was (UiBubble draws no system lines). */

@@ -1,4 +1,5 @@
 import { chat } from './copy/chat'
+import { buddyRead as buddyCopy } from './copy/buddyRead'
 
 // The UI layer's own words (@fabkho/ui, app.config.ts), in German. The chat's (`ui.text.chat`) are the
 // words of `copy/chat.ts`, so there is one source: a function in the copy is handed over filled with its
@@ -37,6 +38,16 @@ export default defineAppConfig({
         comments: '{count} Kommentare',
         commentsOne: '1 Kommentar',
         unread: '{count} neu',
+      },
+      // UiComposerRail: the row above the composer capsule (its name and the standard tool chips' words).
+      composerRail: {
+        label: chat.composer.actions,
+        photo: chat.composer.photo,
+        photoLabel: chat.composer.photoLabel,
+        gif: chat.composer.gif,
+        gifLabel: chat.composer.gifLabel,
+        spoiler: buddyCopy.thread.spoiler,
+        spoilerLabel: buddyCopy.thread.spoilerLabel,
       },
       chat: {
         locale: 'de',
@@ -123,6 +134,8 @@ export default defineAppConfig({
           none: chat.gifPicker.none('{q}'),
           more: chat.gifPicker.more,
           loading: chat.gifPicker.loading,
+          close: chat.gifPicker.close,
+          hint: chat.gifPicker.hint,
           pick: `GIF {n} ${chat.gifPicker.pick.toLowerCase()}`,
           pickTitled: `{title} ${chat.gifPicker.pick.toLowerCase()}`,
           retry: chat.gifPicker.retry,

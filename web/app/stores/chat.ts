@@ -16,7 +16,7 @@ import {
 import { bookPreview, messageBookOf, messageBookPayload, messageBookProblem, type BookDraft, type MessageBook, type MessageBookPayload } from '~/data/bookMoment'
 import { GROUP_PHOTO_MAX_EDGE, PhotoError, preparePhoto } from '~/data/chatPhoto'
 import { VOICE_LIMITS, VOICE_MAX_MS } from '~/data/chatVoice'
-import { createKlipy, customerIdFor, type GifFeed, type GifItem } from '~/data/klipy'
+import { createKlipy, LOCALE, type GifFeed, type GifInvoke, type GifItem } from '~/data/klipy'
 import { quoteName, quotePreview, type Quoted, type ReplyWords } from '#layers/ui/app/utils/chat/reply'
 import { checkVoice, mimeOfPath, voiceMime, type VoiceMime } from '@fabkho/ui/pure/voice'
 import { chat as chatCopy } from '~/copy/chat'
@@ -922,40 +922,30 @@ export const useChatStore = defineStore('chat', () => {
     return null
   }
 
-  // ------------------------------------------------------------ KLIPY
+  // ------------------------------------------------------------ KLIPY (server-side)
 
   /**
-   * KLIPY's key is public (it is in the request path; NUXT_PUBLIC_KLIPY_KEY); without it the
-   * composer offers no GIFs, as without a VAPID key there is no push.
+   * The GIF picker's provider (`data/klipy.ts`): KLIPY through the authenticated `klipy-gif` edge
+   * function, never with a browser key. There is no configuration gate: the chip is always there
+   * and a missing key or upstream failure is a sentence with Retry in the picker.
    */
-  const gifsConfigured = computed(() => String(useRuntimeConfig().public.klipyKey ?? '').trim() !== '')
-  let klipy: ReturnType<typeof createKlipy> | null = null
-  let klipyFor: string | null = null
-  let customer: Promise<string | null> | null = null
-
-  /** The calls to KLIPY, with an opaque id of the signed-in member (never her id). */
-  function klipyApi() {
-    const key = String(useRuntimeConfig().public.klipyKey ?? '').trim()
-    if (!key) return null
-    const who = me.value
-    if (!klipy || klipyFor !== who) {
-      customer = who ? customerIdFor(who) : null
-      klipy = createKlipy({ key, customerId: () => customer ?? Promise.resolve(null) })
-      klipyFor = who
-    }
-    return klipy
+  const invokeGif: GifInvoke = async (body) => {
+    const client = useBackend()
+    if (!client || !live.online) throw new Error('offline')
+    return client.functions.invoke('klipy-gif', { body })
   }
+  const klipy = createKlipy({ invoke: invokeGif, locale: LOCALE })
 
   /** The GIF picker's search, or its `feed` while the words are empty; `page` from 1. */
-  function gifs(q: string, page = 1, feed?: GifFeed) {
-    return klipyApi()?.gifs(q, page, feed) ?? Promise.resolve({ data: null, error: SOMETHING_WRONG })
+  function gifs(q: string, page = 1, feed = 'trending') {
+    return klipy.gifs(q, page, feed as GifFeed)
   }
 
   /**
-   * A GIF from the picker: shown at once, posted as KLIPY's address (nothing is copied; `q`
-   * is the search words that found it, for KLIPY's share count).
+   * A GIF from the picker: shown at once, posted as KLIPY's address (nothing is copied; the
+   * provider's function answers with its normalised `url` and size).
    */
-  function sendGif(gif: GifItem, q = ''): boolean {
+  function sendGif(gif: GifItem): boolean {
     const started = beginUpload(
       'gif',
       { width: gif.sentWidth, height: gif.sentHeight },
@@ -968,14 +958,8 @@ export const useChatStore = defineStore('chat', () => {
     if (started) {
       replyingTo.value = null
       stick()
-      void klipyApi()?.share(gif, q)
     }
     return started
-  }
-
-  /** Tells KLIPY a GIF was sent (its share count; `q` the words that found it): the Feed's comments use the picker too. */
-  function shareGif(gif: GifItem, q = '') {
-    void klipyApi()?.share(gif, q)
   }
 
   /** The page keeps the thread at its newest when she sends; it listens for this. */
@@ -1847,13 +1831,11 @@ export const useChatStore = defineStore('chat', () => {
     sendPhoto,
     sendVoice,
     sendGif,
-    shareGif,
     react,
     sentAt,
     retry,
     mediaFailed,
     gifs,
-    gifsConfigured,
     loadOwnPhone,
     savePhone,
     sharePhone,

@@ -4,7 +4,7 @@ import { feed as copy } from '~/copy/feed'
 import { shell } from '~/copy/shell'
 import { FEED_COMMENT_MAX, type FeedComment } from '~/data/feed'
 import type { ReactionEmoji } from '~/data/reactions'
-import { GIF_FEEDS, TOPIC_QUERIES, type GifFeed, type GifItem } from '~/data/klipy'
+import { GIF_FEEDS, TOPIC_QUERIES, type GifItem } from '~/data/klipy'
 import { chat as chatCopy } from '~/copy/chat'
 import { useChatStore } from '~/stores/chat'
 import { useFeedStore } from '~/stores/feed'
@@ -122,11 +122,11 @@ watch(
 const chatStore = useChatStore()
 // The base's GIF picker takes the provider and its chips as props (KLIPY: `data/klipy.ts`).
 const gifFeeds = GIF_FEEDS.map((key) => ({ key, label: chatCopy.gifPicker.feeds[key], query: key === 'trending' ? '' : TOPIC_QUERIES[key] }))
-const searchGifs = (q: string, page: number, feed: string) => chatStore.gifs(q, page, feed as GifFeed)
+const searchGifs = (q: string, page: number, feed: string) => chatStore.gifs(q, page, feed)
 const gifOpen = ref(false)
-async function sendGif(gif: GifItem, q: string) {
+async function sendGif(gif: GifItem) {
   const before = store.commenter.replying
-  if (!(await store.sendGifComment(id.value, gif, q))) return
+  if (!(await store.sendGifComment(id.value, gif))) return
   if (before) expand(before.parentId)
   else void nextTick(() => scroller.value?.scrollTo({ top: scroller.value.scrollHeight, behavior: 'smooth' }))
 }
@@ -313,7 +313,7 @@ const frame = computed(() => (dockHeight.value ? { '--feed-dock': `${dockHeight.
           :placeholder="placeholder"
           :note="note"
           :note-label="noteLabel"
-          :gifs="chatStore.gifsConfigured && !store.commenter.editing"
+          :gifs="!store.commenter.editing"
           @gif="gifOpen = true"
           @send="send"
           @dismiss-note="dismissNote"
