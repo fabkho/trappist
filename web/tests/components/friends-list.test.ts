@@ -730,6 +730,28 @@ describe('Friends row styles', () => {
     search.dispatchEvent(select)
     expect(select.defaultPrevented).toBe(false)
   })
+
+  it('keeps the hidden row menu out of layout until keyboard focus, so the time sits at the right edge', async () => {
+    const wrapper = await screen([direct(), group()])
+    const menus = wrapper.findAll('[data-testid="inbox.rowMenu"]')
+    expect(menus).toHaveLength(2)
+    const layoutUtilities = ['relative', 'z-10', 'flex', 'size-(--size-touch)', 'shrink-0', 'items-center', 'justify-center']
+    for (const menu of menus) {
+      expect(menu.classes()).toContain('sr-only')
+      for (const utility of layoutUtilities) expect(menu.classes()).not.toContain(utility)
+      expect(menu.attributes('aria-label')).toBe('Auswählen')
+      expect(menu.attributes('tabindex')).toBeUndefined()
+    }
+    for (const file of ['InboxDirectRow.vue', 'InboxGroupRow.vue']) {
+      const source = readFileSync(resolve(process.cwd(), 'app/components/inbox', file), 'utf8')
+      // The reveal must live in scoped CSS (higher specificity than sr-only), not in layout utilities the hidden button also carries.
+      expect(source).toMatch(/\.row-menu:focus-visible \{/)
+      expect(source).toMatch(/class="row-menu rounded-pill text-ink-faint sr-only"/)
+      expect(source).toMatch(/\.row-menu:focus-visible \{[^}]*width: var\(--size-touch\)/)
+      expect(source).toMatch(/\.row-menu:focus-visible \{[^}]*position: relative/)
+      expect(source).toMatch(/\.row-menu:focus-visible \{[^}]*clip: auto/)
+    }
+  })
 })
 
 
