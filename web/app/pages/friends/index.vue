@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useListSelection } from '~/composables/useListSelection'
+import { useCommunityGlobeDot } from '~/composables/useCommunityGlobeDot'
 import { filterChats, foldText, pinAction } from '~/data/chatListPure'
 import { groups as groupsCopy } from '~/copy/groups'
 import { inbox as copy } from '~/copy/inbox'
@@ -48,6 +49,13 @@ const route = useRoute()
 const router = useRouter()
 
 const memberId = computed(() => session.user?.id ?? profile.profile?.id ?? null)
+
+// The little dot on the globe (Communities) until she has opened that screen on this device.
+const communityGlobeDot = useCommunityGlobeDot()
+const communitiesUnseen = computed(() => {
+  const id = memberId.value
+  return id ? !communityGlobeDot.beenVisited(id) : true
+})
 
 // ------------------------------------------------------- search + selection
 
@@ -301,12 +309,18 @@ function toggleMembers() {
           <div class="flex shrink-0 items-center gap-xs">
             <NuxtLink
               to="/communities"
-              class="flex size-(--size-touch) items-center justify-center rounded-pill border border-hairline-strong text-ink"
+              class="relative flex size-(--size-touch) items-center justify-center rounded-pill border border-hairline-strong text-ink"
               :aria-label="copy.communities"
               :title="copy.communities"
               data-testid="inbox.communities"
             >
               <UiIcon name="globe" :size="20" aria-hidden="true" />
+              <span
+                v-if="communitiesUnseen"
+                class="pointer-events-none absolute -top-xxs -right-xxs size-sm rounded-pill bg-accent ring-2 ring-surface"
+                aria-hidden="true"
+                data-testid="inbox.communitiesDot"
+              />
             </NuxtLink>
             <button
               type="button"

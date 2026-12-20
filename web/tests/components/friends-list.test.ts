@@ -7,6 +7,7 @@ import InboxChatSections from '~/components/inbox/InboxChatSections.vue'
 import InboxDirectRow from '~/components/inbox/InboxDirectRow.vue'
 import InboxGroupRow from '~/components/inbox/InboxGroupRow.vue'
 import InboxSelectionConfirm from '~/components/inbox/InboxSelectionConfirm.vue'
+import { communityGlobeDotKey, useCommunityGlobeDot } from '~/composables/useCommunityGlobeDot'
 import { uiStubs } from './stubs'
 
 /**
@@ -701,5 +702,63 @@ describe('Friends row styles', () => {
     const select = new Event('selectstart', { bubbles: true, cancelable: true })
     search.dispatchEvent(select)
     expect(select.defaultPrevented).toBe(false)
+  })
+})
+
+
+describe('Friends globe Communities dot', () => {
+  const withMember = async (id: string) => {
+    mocks.session = { user: { id } }
+    mocks.profile = { profile: { id, topBooks: [], hateBooks: [], more: { subBooks: [] } }, isComplete: true }
+    return screen([direct()])
+  }
+
+  it('shows an aria-hidden accent dot on the globe by default and leaves the link name alone', async () => {
+    const wrapper = await withMember('dot-initial')
+    const link = wrapper.get('[data-testid="inbox.communities"]')
+    expect(link.attributes('href')).toBe('/communities')
+    expect(link.attributes('aria-label')).toBe('Communities')
+    expect(link.attributes('title')).toBe('Communities')
+    const dot = link.get('[data-testid="inbox.communitiesDot"]')
+    expect(dot.attributes('aria-hidden')).toBe('true')
+    expect(dot.classes()).toEqual(expect.arrayContaining(['bg-accent', 'rounded-pill']))
+    expect(link.text()).not.toContain('•')
+  })
+
+  it('hides the dot immediately when Communities is marked visited, persists across remount, and is per member', async () => {
+    localStorage.clear()
+    const id = 'dot-persist'
+    const wrapper = await withMember(id)
+    expect(wrapper.find('[data-testid="inbox.communitiesDot"]').exists()).toBe(true)
+
+    const { markVisited } = useCommunityGlobeDot()
+    markVisited(id)
+    await nextTick()
+    expect(wrapper.find('[data-testid="inbox.communitiesDot"]').exists()).toBe(false)
+    expect(localStorage.getItem(communityGlobeDotKey(id))).toBe('1')
+    wrapper.unmount()
+
+    const again = await withMember(id)
+    expect(again.find('[data-testid="inbox.communitiesDot"]').exists()).toBe(false)
+    again.unmount()
+
+    // Another member on the same device still sees the dot.
+    const other = await withMember('dot-other')
+    expect(other.find('[data-testid="inbox.communitiesDot"]').exists()).toBe(true)
+    other.unmount()
+  })
+
+  it('does not throw without a window and treats Communities as unseen there', () => {
+    const { beenVisited, markVisited } = useCommunityGlobeDot()
+    const hadWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+    Object.defineProperty(globalThis, 'window', { value: undefined, configurable: true, writable: true })
+    try {
+      expect(typeof window).toBe('undefined')
+      expect(() => markVisited('dot-ssr')).not.toThrow()
+      expect(beenVisited('dot-ssr')).toBe(false)
+    } finally {
+      if (hadWindow) Object.defineProperty(globalThis, 'window', hadWindow)
+      else delete (globalThis as Record<string, unknown>).window
+    }
   })
 })

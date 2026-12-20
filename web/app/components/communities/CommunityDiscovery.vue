@@ -5,6 +5,7 @@ import CommunityRow from '~/components/communities/CommunityRow.vue'
 import { communities as copy } from '~/copy/communities'
 import { foldText } from '~/data/chatListPure'
 import type { CommunityRow as Row } from '~/data/communities'
+import { useCommunityGlobeDot } from '~/composables/useCommunityGlobeDot'
 import { useCommunitiesStore } from '~/stores/communities'
 import { useCommunityNewStore } from '~/stores/communityNew'
 import { useProfileStore } from '~/stores/profile'
@@ -27,6 +28,16 @@ const router = useRouter()
 
 const query = ref('')
 const memberId = computed(() => session.user?.id ?? profile.profile?.id ?? null)
+
+// Opening discovery (or the preview over it) means she has seen Communities: the Friends globe's dot goes away.
+const communityGlobeDot = useCommunityGlobeDot()
+watch(
+  memberId,
+  (id) => {
+    if (id) communityGlobeDot.markVisited(id)
+  },
+  { immediate: true },
+)
 
 watch(
   [memberId, () => profile.isComplete],

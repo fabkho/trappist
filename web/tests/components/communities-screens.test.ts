@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, reactive } from 'vue'
 import type { CommunityRow as Row } from '~/data/communities'
 import { uiStubs } from './stubs'
+import { communityGlobeDotKey } from '~/composables/useCommunityGlobeDot'
 
 /**
  * The community screens (docs/plans/chat-list-and-communities.md, C2; mocks C1/C2): `/communities` discovery (joined
@@ -210,6 +211,12 @@ afterEach(() => {
 })
 
 describe('the communities discovery page', () => {
+  it('marks Communities as visited for the member on this device', async () => {
+    localStorage.removeItem(communityGlobeDotKey('me'))
+    await screenDiscovery()
+    expect(localStorage.getItem(communityGlobeDotKey('me'))).toBe('1')
+  })
+
   it('renders joined communities first and the others under Entdecken, in the store\'s order, with their marks', async () => {
     const { wrapper } = await screenDiscovery({
       items: [
