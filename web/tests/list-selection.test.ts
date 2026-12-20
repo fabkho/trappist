@@ -1,0 +1,242 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, type EffectScope } from 'vue'
+import { useListSelection, type ListSelectionOptions, type PressPointerEvent } from '@/composables/useListSelection'
+
+/**
+ * The Friends chat list's selection composable (F6a) in plain Node: fake timers
+ * drive the ~450 ms hold, plain pointer-event objects stand in for the DOM, and
+ * an `effectScope` stands in for the component that unmounts.
+ */
+
+type TestPointerEvent = PressPointerEvent & {
+  preventDefault: ReturnType<typeof vi.fn>
+  currentTarget: { setPointerCapture: ReturnType<typeof vi.fn>; releasePointerCapture: ReturnType<typeof vi.fn> }
+}
+
+const pointer = (over: Partial<PressPointerEvent> = {}): TestPointerEvent => ({
+  pointerId: 1,
+  button: 0,
+  isPrimary: true,
+  clientX: 0,
+  clientY: 0,
+  preventDefault: vi.fn(),
+  currentTarget: { setPointerCapture: vi.fn(), releasePointerCapture: vi.fn() },
+  ...over,
+})
+
+const clickEvent = () => ({ preventDefault: vi.fn() })
+
+const scopes: EffectScope[] = []
+const setup = (options?: ListSelectionOptions) => {
+  const scope = effectScope()
+  scopes.push(scope)
+  const selection = scope.run(() => useListSelection(options))!
+  return { scope, selection }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+
+afterEach(() => {
+  while (scopes.length) scopes.pop()!.stop()
+  Reflect.deleteProperty(globalThis, 'window')
+  vi.useRealTimers()
+})
+
+describe('useListSelection', () => {
+  it('long press selects the row and enters selection mode', () => {
+    const { selection } = setup()
+    const handlers = selection.pressHandlers('a')
+    const down = pointer()
+    handlers.onPointerdown(down)
+    expect(down.currentTarget.setPointerCapture).toHaveBeenCalledWith(1)
+
+    vi.advanceTimersByTime(449)
+    expect(selection.selecting.value).toBe(false)
+    expect(selection.selectedIds.value).toEqual([])
+
+    vi.advanceTimersByTime(1)
+    expect(selection.selecting.value).toBe(true)
+    expect(selection.selectedIds.value).toEqual(['a'])
+    expect(selection.isSelected('a')).toBe(true)
+    expect(selection.count.value).toBe(1)
+
+    handlers.onPointerup(pointer())
+    expect(down.currentTarget.releasePointerCapture).toHaveBeenCalledWith(1)
+  })
+
+  it('short press does not select and the click passes through', () => {
+    const { selection } = setup()
+    const handlers = selection.pressHandlers('a')
+    handlers.onPointerdown(pointer())
+    vi.advanceTimersByTime(200)
+    handlers.onPointerup(pointer())
+
+    expect(selection.selecting.value).toBe(false)
+    const ev = clickEvent()
+    expect(selection.onRowClick('a', ev)).toBe(false)
+    expect(ev.preventDefault).not.toHaveBeenCalled()
+    expect(selection.selectedIds.value).toEqual([])
+  })
+
+  it('movement beyond tolerance cancels the hold, movement within it does not', () => {
+    const { selection } = setup()
+    const handlers = selection.pressHandlers('b')
+
+    handlers.onPointerdown(pointer({ clientX: 10, clientY: 10 }))
+    handlers.onPointermove(pointer({ clientX: 18, clientY: 14 }))
+    vi.advanceTimersByTime(450)
+    expect(selection.selectedIds.value).toEqual(['b'])
+
+    const { selection: other } = setup()
+    const otherHandlers = other.pressHandlers('a')
+    otherHandlers.onPointerdown(pointer({ clientX: 10, clientY: 10 }))
+    otherHandlers.onPointermove(pointer({ clientX: 25, clientY: 10 }))
+    vi.advanceTimersByTime(500)
+    expect(other.selecting.value).toBe(false)
+    expect(other.selectedIds.value).toEqual([])
+  })
+
+  it('pointercancel cancels the hold', () => {
+    const { selection } = setup()
+    const handlers = selection.pressHandlers('a')
+    handlers.onPointerdown(pointer())
+    handlers.onPointercancel(pointer())
+    vi.advanceTimersByTime(500)
+    expect(selection.selecting.value).toBe(false)
+  })
+
+  it('scroll cancels the hold', () => {
+    const win = new EventTarget()
+    ;(globalThis as Record<string, unknown>).window = win
+    const { selection } = setup()
+    const handlers = selection.pressHandlers('a')
+    handlers.onPointerdown(pointer())
+    win.dispatchEvent(new Event('scroll'))
+    vi.advanceTimersByTime(500)
+    expect(selection.selecting.value).toBe(false)
+  })
+
+  it('ignores right/middle mouse buttons and secondary pointers', () => {
+    const { selection } = setup()
+    const handlers = selection.pressHandlers('a')
+
+    handlers.onPointerdown(pointer({ button: 2 }))
+    handlers.onPointerdown(pointer({ button: 1 }))
+    handlers.onPointerdown(pointer({ isPrimary: false }))
+    vi.advanceTimersByTime(1000)
+    expect(selection.selecting.value).toBe(false)
+  })
+
+  it('prevents the context menu only while a hold is active', () => {
+    const { selection } = setup()
+    const handlers = selection.pressHandlers('a')
+
+    const idle = clickEvent()
+    handlers.onContextmenu(idle)
+    expect(idle.preventDefault).not.toHaveBeenCalled()
+
+    handlers.onPointerdown(pointer())
+    const holding = clickEvent()
+    handlers.onContextmenu(holding)
+    expect(holding.preventDefault).toHaveBeenCalled()
+
+    vi.advanceTimersByTime(450)
+    const completed = clickEvent()
+    handlers.onContextmenu(completed)
+    expect(completed.preventDefault).toHaveBeenCalled()
+
+    handlers.onPointerup(pointer())
+    const after = clickEvent()
+    handlers.onContextmenu(after)
+    expect(after.preventDefault).not.toHaveBeenCalled()
+  })
+
+  it('swallows the click generated by a completed long press', () => {
+    const { selection } = setup()
+    const handlers = selection.pressHandlers('a')
+    handlers.onPointerdown(pointer())
+    vi.advanceTimersByTime(450)
+    handlers.onPointerup(pointer())
+
+    const ev = clickEvent()
+    expect(selection.onRowClick('a', ev)).toBe(true)
+    expect(ev.preventDefault).toHaveBeenCalled()
+    // The swallow did not toggle the newly selected row.
+    expect(selection.selectedIds.value).toEqual(['a'])
+
+    // The next click in selection mode is a normal toggle.
+    const next = clickEvent()
+    expect(selection.onRowClick('a', next)).toBe(true)
+    expect(next.preventDefault).toHaveBeenCalled()
+    expect(selection.selectedIds.value).toEqual([])
+    expect(selection.selecting.value).toBe(false)
+  })
+
+  it('in selection mode a click toggles a row and prevents default; outside it navigates', () => {
+    const { selection } = setup()
+    expect(selection.onRowClick('a', clickEvent())).toBe(false)
+
+    selection.select('a')
+    const on = clickEvent()
+    expect(selection.onRowClick('b', on)).toBe(true)
+    expect(on.preventDefault).toHaveBeenCalled()
+    expect(selection.selectedIds.value).toEqual(['a', 'b'])
+
+    const off = clickEvent()
+    expect(selection.onRowClick('b', off)).toBe(true)
+    expect(off.preventDefault).toHaveBeenCalled()
+    expect(selection.selectedIds.value).toEqual(['a'])
+    expect(selection.selecting.value).toBe(true)
+
+    expect(selection.onRowClick('a', clickEvent())).toBe(true)
+    expect(selection.selectedIds.value).toEqual([])
+    expect(selection.selecting.value).toBe(false)
+  })
+
+  it('clear and remove drop ids and leave selection mode when none remain', () => {
+    const { selection } = setup()
+    selection.toggle('a')
+    selection.toggle('b')
+    selection.toggle('c')
+    expect(selection.selectedIds.value).toEqual(['a', 'b', 'c'])
+
+    selection.remove(['b', 'c'])
+    expect(selection.selectedIds.value).toEqual(['a'])
+    expect(selection.selecting.value).toBe(true)
+
+    selection.remove(['a'])
+    expect(selection.selectedIds.value).toEqual([])
+    expect(selection.selecting.value).toBe(false)
+
+    selection.toggleFromMenu('x')
+    selection.toggleFromMenu('y')
+    selection.clear()
+    expect(selection.selectedIds.value).toEqual([])
+    expect(selection.selecting.value).toBe(false)
+  })
+
+  it('toggleFromMenu enters and leaves selection without a long press', () => {
+    const { selection } = setup()
+    selection.toggleFromMenu('a')
+    expect(selection.selecting.value).toBe(true)
+    expect(selection.selectedIds.value).toEqual(['a'])
+
+    selection.toggleFromMenu('a')
+    expect(selection.selectedIds.value).toEqual([])
+    expect(selection.selecting.value).toBe(false)
+  })
+
+  it('cleans up the hold timer on unmount', () => {
+    const { scope, selection } = setup()
+    selection.pressHandlers('a').onPointerdown(pointer())
+    expect(vi.getTimerCount()).toBe(1)
+
+    scope.stop()
+    expect(vi.getTimerCount()).toBe(0)
+    vi.advanceTimersByTime(1000)
+    expect(selection.selecting.value).toBe(false)
+    expect(selection.selectedIds.value).toEqual([])
+  })
+})
