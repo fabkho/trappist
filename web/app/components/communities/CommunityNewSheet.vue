@@ -104,9 +104,9 @@ async function startEmpty() {
             data-testid="communityNew.photo"
             @click="choose?.choose()"
           >
-            <span class="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-pill border border-dashed border-hairline-strong bg-fill text-ink-muted">
+            <span class="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-pill border border-dashed border-hairline-strong bg-fill text-ink-muted">
               <img v-if="store.photoUrl" :src="store.photoUrl" alt="" class="size-full object-cover" data-testid="communityNew.photoPreview" />
-              <UiIcon v-else name="camera" :size="20" aria-hidden="true" />
+              <UiIcon v-else name="camera" :size="28" aria-hidden="true" />
             </span>
           </button>
 
