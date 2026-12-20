@@ -65,7 +65,7 @@ export default defineNuxtConfig({
     // (vaul-vue, thumbhash), the Orga's invite (uqr). The first full `pnpm e2e` of a fresh checkout
     // hit exactly that in whatever flow was starting at the time (docs/CI.md, "The first e2e run").
     // Everything the app imports from node_modules belongs in this list.
-    optimizeDeps: { include: ['@supabase/supabase-js', 'maplibre-gl', 'thumbhash', 'uqr', 'vaul-vue', '@fabkho/ui > thumbhash', '@sentry/nuxt'] },
+    optimizeDeps: { include: ['@supabase/supabase-js', 'maplibre-gl', 'thumbhash', 'uqr', 'vaul-vue', '@fabkho/ui > thumbhash', '@sentry/nuxt', 'fuse.js'] },
     // Every chunk's and asset's hash in base36 instead of rolldown's base64, so every URL under /_nuxt/
     // is new (hotfix 1.19.1). At the 1.19.0 deploy Cloudflare Pages answered five new chunks with the SPA
     // fallback (index.html, 200) under `/_nuxt/*`'s `immutable, max-age=31536000`; browsers and service

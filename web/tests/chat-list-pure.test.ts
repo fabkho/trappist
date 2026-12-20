@@ -56,6 +56,79 @@ describe('filterChats', () => {
   it('handles rows with no last message', () => {
     expect(filterChats(rows, 'cora').map((r) => r.name)).toEqual(['Cora'])
   })
+
+  it('ranks "Ing" with Inga first, then …ing names, fuzzy names, and preview matches last', () => {
+    const friends: ChatFilterRow[] = [
+      { name: 'Sophie Neuling' },
+      { name: 'Hanna Finke' },
+      { name: 'Lisa-Sophie Schwinge' },
+      { name: 'Maria Döring' },
+      { name: 'Eva Pommerening' },
+      { name: 'Verena Heuer' },
+      { name: 'Mara', lastMessage: { preview: 'Schöne Dinge' } },
+      { name: 'Inga Angenent' },
+    ]
+    expect(filterChats(friends, 'Ing').map((r) => r.name)).toEqual([
+      'Inga Angenent',
+      'Sophie Neuling',
+      'Lisa-Sophie Schwinge',
+      'Maria Döring',
+      'Eva Pommerening',
+      'Hanna Finke',
+      'Mara',
+    ])
+  })
+
+  it('ranks exact > prefix > word start > substring > fuzzy name > preview, stable within a tier', () => {
+    const ranked: ChatFilterRow[] = [
+      { name: 'Lena', lastMessage: { preview: 'Mara kommt mit' } },
+      { name: 'Mare' },
+      { name: 'Tamara' },
+      { name: 'Anna Mara' },
+      { name: 'Mara Müller' },
+      { name: 'Mara' },
+    ]
+    expect(filterChats(ranked, 'mara').map((r) => r.name)).toEqual([
+      'Mara',
+      'Mara Müller',
+      'Anna Mara',
+      'Tamara',
+      'Mare',
+      'Lena',
+    ])
+  })
+
+  it('folds accents and case for exact, substring and fuzzy matches', () => {
+    expect(filterChats(rows, 'doring')).toEqual([])
+    expect(filterChats([{ name: 'Maria Döring' }], 'doring').map((r) => r.name)).toEqual(['Maria Döring'])
+    expect(filterChats([{ name: 'Maria Döring' }], 'DÖRING').map((r) => r.name)).toEqual(['Maria Döring'])
+    expect(filterChats(rows, 'MULLR').map((r) => r.name)).toEqual(['Anna Müller'])
+    expect(filterChats([{ name: 'Inga Angenent' }], 'ING').map((r) => r.name)).toEqual(['Inga Angenent'])
+  })
+
+  it('finds hidden direct rows and ranks group/community names the same way', () => {
+    const hidden = { name: 'Kilian Kroll', hidden: true, lastMessage: null }
+    expect(filterChats([...rows, hidden], 'kroll').map((r) => r.name)).toEqual(['Kilian Kroll'])
+
+    const groups: ChatFilterRow[] = [
+      { name: 'Lieblingskrimi' },
+      { name: 'Mega Krimi' },
+      { name: 'Krimi zu zweit' },
+      { name: 'Krimi' },
+    ]
+    expect(filterChats(groups, 'krimi').map((r) => r.name)).toEqual([
+      'Krimi',
+      'Krimi zu zweit',
+      'Mega Krimi',
+      'Lieblingskrimi',
+    ])
+  })
+
+  it('keeps single-character queries as substrings and does not fuzzy-match unrelated short queries', () => {
+    expect(filterChats(rows, 'z')).toEqual([])
+    expect(filterChats(rows, 'xyz')).toEqual([])
+    expect(filterChats(rows, 'qq')).toEqual([])
+  })
 })
 
 describe('byPinnedLatest', () => {
