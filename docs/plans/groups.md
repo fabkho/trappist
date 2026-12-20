@@ -350,7 +350,7 @@ public.group_messages_readable(p_conversation uuid) returns setof public.message
 | Two members with a block (either way) | neither sees the other's messages, reactions or system lines about her; she is left out of the member list for the other; replies quoting a hidden message show „Nachricht nicht verfügbar“; no push from the other; nobody is told. An admin can still add a member whom another member blocked (refusing it would tell the admin about a block) |
 | A banned member | everything of hers disappears for everybody (as everywhere); her membership row stays, unban brings it back. If she was the only admin, `ban_member` makes the longest member admin |
 | A member who deletes her account | her membership goes with her (cascade), her messages stay anonymised („Gelöschtes Mitglied“, by today's trigger), a group she was the last admin of gets one, a group left with nobody is deleted (messages and files through the trash and the sweep) |
-| A hidden admin | cannot create, enter or be added (`group_member_hidden`, like `feed_author_hidden`); groups she was in before keep working, as her 1:1 chats do |
+| A hidden admin | cannot enter or be added (`group_member_hidden`, like `feed_author_hidden`); she may still create a group/community or add visible members (`20270522120000_admin_group_add.sql`); groups she was in before keep working, as her 1:1 chats do |
 | An incomplete profile | nothing (Friends is locked; the functions refuse) |
 | The host | an ordinary member; her right to open a 1:1 chat without a connection does not extend to groups |
 | The Orga | reads nothing of a group; a reported message reaches her with its excerpt (D7) |

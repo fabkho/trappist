@@ -25,7 +25,7 @@ begin
   if v_role <> 'admin' then
     raise exception 'group_not_admin' using errcode = 'check_violation';
   end if;
-  if public.profile_hidden(v_uid) then
+  if public.profile_hidden(v_uid) and not public.is_admin() then
     raise exception 'group_member_hidden' using errcode = 'check_violation';
   end if;
 

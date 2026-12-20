@@ -47,9 +47,6 @@ const pickerLabels = {
   add: copy.new.members.add,
   remove: copy.new.members.remove,
   chosen: copy.new.members.chosen,
-  empty: copy.new.members.empty,
-  count: copy.new.members.count,
-  directNote: copy.new.members.directNote,
   loading: copy.new.members.loading,
   retry: copy.new.members.retry,
   none: copy.new.members.none,
@@ -102,7 +99,7 @@ async function startEmpty() {
         <div class="grid grid-cols-[80px_minmax(0,1fr)] items-center gap-md">
           <button
             type="button"
-            class="flex min-h-(--size-touch) flex-col items-center gap-xs text-center"
+            class="inline-flex min-h-(--size-touch) min-w-(--size-touch) items-center justify-center self-start"
             :aria-label="store.photo ? copy.new.photo.change : copy.new.photo.choose"
             data-testid="communityNew.photo"
             @click="choose?.choose()"
@@ -111,15 +108,14 @@ async function startEmpty() {
               <img v-if="store.photoUrl" :src="store.photoUrl" alt="" class="size-full object-cover" data-testid="communityNew.photoPreview" />
               <UiIcon v-else name="camera" :size="20" aria-hidden="true" />
             </span>
-            <span class="flex min-w-0 flex-col">
-              <span class="text-caption font-medium text-ink">{{ store.photo ? copy.new.photo.change : copy.new.photo.choose }}</span>
-              <span class="text-meta text-ink-faint">{{ copy.new.photo.optional }}</span>
-            </span>
           </button>
 
           <div class="flex min-w-0 flex-col">
             <div class="flex items-center justify-between gap-sm">
-              <label for="community-new-title" class="eyebrow">{{ copy.new.titleLabel }}</label>
+              <label for="community-new-title" class="flex min-w-0 items-baseline gap-xs">
+                <span class="eyebrow">{{ copy.new.titleLabel }}</span>
+                <span class="text-meta text-ink-faint" data-testid="communityNew.titleMaxHint">{{ copy.new.titleHint }}</span>
+              </label>
               <span class="figures shrink-0 text-meta text-ink-faint" aria-hidden="true" data-testid="communityNew.titleCounter">
                 {{ copy.new.titleCounter([...store.title].length) }}
               </span>

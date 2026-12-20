@@ -26,9 +26,6 @@ const pickerLabels = {
   add: copy.new.who.add,
   remove: copy.new.who.remove,
   chosen: copy.new.chosen,
-  empty: copy.new.who.empty,
-  count: copy.new.who.count,
-  directNote: copy.new.who.directNote,
   loading: copy.new.who.loading,
   retry: copy.new.who.retry,
   none: copy.new.who.none,
@@ -65,7 +62,7 @@ async function act() {
         <div class="grid grid-cols-[80px_minmax(0,1fr)] items-center gap-md">
           <button
             type="button"
-            class="flex min-h-(--size-touch) flex-col items-center gap-xs text-center"
+            class="inline-flex min-h-(--size-touch) min-w-(--size-touch) items-center justify-center self-start"
             :aria-label="store.photo ? copy.new.name.photoChange : copy.new.name.photoChoose"
             data-testid="groupNew.photo"
             @click="choose?.choose()"
@@ -74,15 +71,14 @@ async function act() {
               <img v-if="store.photoUrl" :src="store.photoUrl" alt="" class="size-full object-cover" data-testid="groupNew.photoPreview" />
               <UiIcon v-else name="camera" :size="20" aria-hidden="true" />
             </span>
-            <span class="flex min-w-0 flex-col">
-              <span class="text-caption font-medium text-ink">{{ store.photo ? copy.new.name.photoChange : copy.new.name.photoChoose }}</span>
-              <span class="text-meta text-ink-faint">{{ copy.new.name.photoOptional }}</span>
-            </span>
           </button>
 
           <div class="flex min-w-0 flex-col">
             <div class="flex items-center justify-between gap-sm">
-              <label for="group-new-title" class="eyebrow">{{ copy.new.name.label }}</label>
+              <label for="group-new-title" class="flex min-w-0 items-baseline gap-xs">
+                <span class="eyebrow">{{ copy.new.name.label }}</span>
+                <span class="text-meta text-ink-faint" data-testid="groupNew.maxHint">{{ copy.new.name.maxHint }}</span>
+              </label>
               <span class="figures shrink-0 text-meta text-ink-faint" aria-hidden="true" data-testid="groupNew.counter">
                 {{ copy.new.name.counter([...store.title].length) }}
               </span>
@@ -115,6 +111,7 @@ async function act() {
           :min="GROUP_MIN_PICKED"
           :max="store.maxPicked"
           :heading="copy.new.who.heading"
+          :tag="copy.new.who.minTag"
           :labels="pickerLabels"
           testid="groupNew"
           @retry="store.reload()"

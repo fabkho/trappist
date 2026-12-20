@@ -107,9 +107,7 @@ export const groups = {
       noneFound: 'Keine weiteren Mitglieder gefunden.',
       add: (name: string) => `${name} hinzufügen`,
       remove: (name: string) => `${name} entfernen`,
-      empty: 'Niemand ausgewählt',
-      count: (count: number) => `${count} ausgewählt · mind. 2 weitere`,
-      directNote: 'Alle, die du wählst, sind sofort in der Gruppe und können sie jederzeit verlassen.',
+      minTag: 'Mind. 2',
       minMissing: 'Wähle mindestens 2 weitere Mitglieder aus.',
     },
     /** Names the chosen ones for a screen reader. */
@@ -118,10 +116,10 @@ export const groups = {
       label: 'Name der Gruppe',
       placeholder: 'z. B. Krimi-Runde',
       create: 'Erstellen',
-      counter: (count: number) => `${count} von 60`,
+      counter: (count: number) => `${count} / 60`,
+      maxHint: 'Max. 60 Zeichen',
       /** The round slot: optional, a tap opens the picker and the crop. */
       photoChoose: 'Bild wählen',
-      photoOptional: 'Optional',
       photoChange: 'Bild ändern',
       photoRemove: 'Bild entfernen',
       cropTitle: 'Gruppenbild wählen',

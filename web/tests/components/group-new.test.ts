@@ -6,10 +6,11 @@ import { uiStubs } from './stubs'
 
 /**
  * „Neue Gruppe“ (components/group/GroupNewSheet.vue, docs/plans/groups.md, g4–g5; mock idea B · Aufklappbare
- * Personensuche): one single sheet — the serif name on a writing line with its counter, the optional round
- * picture, the collapsible „Wer ist dabei?“ member search (Friends pill, direct-add suggestions, the selected
- * tray always visible with the minimum-two hint) and one footer action „Erstellen“. The store and the base's
- * sheet stand in for here; `tests/group-manage-store.test.ts` holds the real store to the stack.
+ * Personensuche): one single sheet — the serif name on a writing line with its max hint and counter, the optional
+ * icon-only round picture, the collapsible „Wer ist dabei?“ member search (folded by default, „Mind. 2“ in the
+ * header; Friends pill, direct-add suggestions; only the selected chips show below the header, no tray text, with
+ * a quiet validation line outside the tray) and one footer action „Erstellen“. The store and the base's sheet
+ * stand in for here; `tests/group-manage-store.test.ts` holds the real store to the stack.
  */
 
 const store = reactive({
@@ -102,63 +103,82 @@ beforeEach(() => {
 })
 
 describe('the new group sheet', () => {
-  it('is one idea B sheet: serif name line + counter, optional photo, collapsible members with search pill, tray and Erstellen footer', () => {
+  it('is one idea B sheet: name line + max hint + counter, icon-only photo, collapsed members with Mind. 2 and Erstellen footer', async () => {
     const wrapper = render()
     expect(wrapper.get('[data-testid="groupNew"] h2').text()).toBe('Neue Gruppe')
     expect(wrapper.get('[data-testid="groupNew.cancel"]').text()).toBe('Abbrechen')
     expect(wrapper.find('[data-testid="groupNew.back"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="groupNew.nameStep"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="groupNew.title"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="groupNew.counter"]').text()).toBe('0 von 60')
+    expect(wrapper.get('[data-testid="groupNew.counter"]').text()).toBe('0 / 60')
+    expect(wrapper.get('[data-testid="groupNew.maxHint"]').text()).toBe('Max. 60 Zeichen')
     expect(wrapper.text()).toContain('Name der Gruppe')
 
     expect(wrapper.get('[data-testid="groupNew.photo"]').attributes('aria-label')).toBe('Bild wählen')
     expect(wrapper.get('[data-testid="groupNew.photo"] [data-icon="camera"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="groupNew.photo"]').text()).toContain('Optional')
+    expect(wrapper.get('[data-testid="groupNew.photo"]').text()).toBe('')
 
     const heading = wrapper.get('[data-testid="groupNew.heading"]')
     expect(heading.text()).toContain('Wer ist dabei?')
-    expect(heading.attributes('aria-expanded')).toBe('true')
+    expect(heading.text()).toContain('Mind. 2')
+    expect(heading.attributes('aria-expanded')).toBe('false')
     expect(heading.attributes('aria-controls')).toBe('groupNew-members')
+    expect(wrapper.find('[data-testid="groupNew.search"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="groupNew.results"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="groupNew.picker"]').text()).not.toContain('Dora Winter')
+
+    expect(wrapper.get('[data-testid="groupNew.tray"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-testid="groupNew.tray"]').text()).toContain('Berit')
+    expect(wrapper.get('[data-testid="groupNew.tray"]').text()).toContain('Clara')
+    expect(wrapper.find('[data-testid="groupNew.picker.count"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="groupNew.directNote"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="groupNew.empty"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="groupNew.validation"]').exists()).toBe(false)
+
+    await heading.trigger('click')
+    expect(heading.attributes('aria-expanded')).toBe('true')
     expect(wrapper.get('[data-testid="groupNew.picker"]').text()).toContain('Dora Winter')
     expect(wrapper.get('[data-testid="groupNew.searchField"]').classes()).toEqual(expect.arrayContaining(['rounded-pill', 'bg-fill-strong']))
     expect(wrapper.get('[data-testid="groupNew.search"]').attributes('placeholder')).toBe('Namen suchen')
     expect(wrapper.get('[data-testid="groupNew.resultsLabel"]').text()).toBe('Vorschläge')
 
-    expect(wrapper.get('[data-testid="groupNew.picker.count"]').text()).toBe('2 ausgewählt · mind. 2 weitere')
-    expect(wrapper.get('[data-testid="groupNew.directNote"]').text()).toBe(
-      'Alle, die du wählst, sind sofort in der Gruppe und können sie jederzeit verlassen.',
-    )
-    expect(wrapper.find('[data-testid="groupNew.validation"]').exists()).toBe(false)
     const action = wrapper.get('[data-testid="groupNew.action"]')
     expect(action.text()).toBe('Erstellen')
     expect(action.attributes('disabled')).toBeDefined()
   })
 
-  it('collapses search and suggestions while the tray stays visible; the header toggles with aria-expanded and is a keyboard button', async () => {
+  it('starts collapsed, keeps only the selected chips visible and puts the min validation outside the tray; header is a keyboard button', async () => {
     store.picked = ['b']
     const wrapper = render()
     const heading = wrapper.get('[data-testid="groupNew.heading"]')
     expect(heading.element.tagName).toBe('BUTTON')
-    expect(wrapper.get('[data-testid="groupNew.search"]').isVisible()).toBe(true)
-    expect(wrapper.get('[data-testid="groupNew.validation"]').text()).toBe('Wähle mindestens 2 weitere Mitglieder aus.')
-
-    await heading.trigger('click')
     expect(heading.attributes('aria-expanded')).toBe('false')
     expect(wrapper.find('[data-testid="groupNew.search"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="groupNew.results"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="groupNew.tray"]').isVisible()).toBe(true)
-    expect(wrapper.get('[data-testid="groupNew.picker.count"]').text()).toBe('1 ausgewählt · mind. 2 weitere')
     expect(wrapper.get('[data-testid="groupNew.remove.b"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-testid="groupNew.tray"]').text()).toBe('Berit')
+    expect(wrapper.find('[data-testid="groupNew.picker.count"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="groupNew.directNote"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="groupNew.validation"]').text()).toBe('Wähle mindestens 2 weitere Mitglieder aus.')
+    expect(wrapper.get('[data-testid="groupNew.tray"]').find('[data-testid="groupNew.validation"]').exists()).toBe(false)
 
     await heading.trigger('click')
     expect(heading.attributes('aria-expanded')).toBe('true')
     expect(wrapper.get('[data-testid="groupNew.search"]').isVisible()).toBe(true)
+
+    await heading.trigger('click')
+    expect(heading.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.find('[data-testid="groupNew.search"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="groupNew.remove.b"]').isVisible()).toBe(true)
   })
 
   it('uses the pill to search, adds directly from the suggestions, shows and removes chips, enforces the minimum and the cap', async () => {
     store.picked = []
     const wrapper = render()
+    expect(wrapper.find('[data-testid="groupNew.tray"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="groupNew.validation"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="groupNew.heading"]').trigger('click')
     const search = wrapper.get('[data-testid="groupNew.search"]')
     await search.setValue('dora')
     expect(wrapper.get('[data-testid="groupNew.resultsLabel"]').text()).toBe('Suchergebnisse')
@@ -169,18 +189,19 @@ describe('the new group sheet', () => {
 
     await wrapper.get('[data-testid="groupNew.picker.option.c"]').trigger('click')
     expect(store.picked).toEqual(['c'])
-    expect(wrapper.get('[data-testid="groupNew.picker.count"]').text()).toBe('1 ausgewählt · mind. 2 weitere')
+    expect(wrapper.get('[data-testid="groupNew.tray"]').text()).toBe('Clara')
     expect(wrapper.get('[data-testid="groupNew.validation"]').text()).toBe('Wähle mindestens 2 weitere Mitglieder aus.')
     await wrapper.get('[data-testid="groupNew.picker.option.d"]').trigger('click')
     expect(store.picked).toEqual(['c', 'd'])
     expect(wrapper.find('[data-testid="groupNew.validation"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="groupNew.picker.count"]').text()).toBe('2 ausgewählt · mind. 2 weitere')
+    expect(wrapper.get('[data-testid="groupNew.tray"]').text()).toContain('Clara')
+    expect(wrapper.get('[data-testid="groupNew.tray"]').text()).toContain('Dora')
     const chip = wrapper.get('[data-testid="groupNew.remove.c"]')
     expect(chip.attributes('aria-label')).toBe('Clara Keller entfernen')
     expect(chip.text()).toContain('Clara')
     await chip.trigger('click')
     expect(store.picked).toEqual(['d'])
-    expect(wrapper.get('[data-testid="groupNew.validation"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="groupNew.validation"]').exists()).toBe(true)
 
     await wrapper.get('[data-testid="groupNew.picker.option.c"]').trigger('click')
     expect(store.picked).toEqual(['d', 'c'])
@@ -193,7 +214,7 @@ describe('the new group sheet', () => {
   it('counts the title, enables Erstellen only when the store says so, creates and opens the new chat; a refusal stays in the sheet', async () => {
     store.title = 'Krimi-Runde'
     const wrapper = render()
-    expect(wrapper.get('[data-testid="groupNew.counter"]').text()).toBe('11 von 60')
+    expect(wrapper.get('[data-testid="groupNew.counter"]').text()).toBe('11 / 60')
     expect(wrapper.get('[data-testid="groupNew.action"]').attributes('disabled')).toBeDefined()
 
     store.canCreate = true
@@ -240,17 +261,20 @@ describe('the new group sheet', () => {
     expect(store.setPhoto).not.toHaveBeenCalled()
   })
 
-  it('shows loading, a retryable error or nobody to add in the collapsible body, keeping the tray', async () => {
+  it('shows loading, a retryable error or nobody to add when expanded, keeping only the selected chips below', async () => {
     store.optionsLoading = true
     const loading = render()
+    expect(loading.find('[data-testid="groupNew.loading"]').exists()).toBe(false)
+    expect(loading.get('[data-testid="groupNew.tray"]').isVisible()).toBe(true)
+    await loading.get('[data-testid="groupNew.heading"]').trigger('click')
     expect(loading.get('[data-testid="groupNew.loading"]').text()).toContain('geladen')
     expect(loading.find('[data-testid="groupNew.search"]').exists()).toBe(false)
-    expect(loading.get('[data-testid="groupNew.tray"]').isVisible()).toBe(true)
     loading.unmount()
 
     store.optionsLoading = false
     store.optionsError = 'Die Mitglieder konnten nicht geladen werden.'
     const failed = render()
+    await failed.get('[data-testid="groupNew.heading"]').trigger('click')
     expect(failed.get('[data-testid="groupNew.optionsError"]').text()).toContain('nicht geladen')
     await failed.get('[data-testid="groupNew.retry"]').trigger('click')
     expect(store.reload).toHaveBeenCalledOnce()
@@ -259,6 +283,7 @@ describe('the new group sheet', () => {
     store.optionsError = null
     store.options = []
     const none = render()
+    await none.get('[data-testid="groupNew.heading"]').trigger('click')
     expect(none.get('[data-testid="groupNew.none"]').text()).toBe('Es gibt gerade niemanden, den du hinzufügen kannst.')
   })
 

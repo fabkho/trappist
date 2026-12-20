@@ -58,3 +58,11 @@ defineExpose({ focus: () => input.value?.focus() })
     </button>
   </div>
 </template>
+
+<style scoped>
+/* WebKit draws its own clear button inside a search input; the pill has its own. */
+input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+</style>

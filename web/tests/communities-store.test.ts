@@ -10,6 +10,7 @@ import { useSessionStore } from '@/stores/session'
 import { makeGroup } from './support/conversation'
 import { completeMember, signUpMember, type Member } from './support/member'
 import { closeApp, launchApp, newDevice } from './support/nuxt'
+import { sql } from './support/stack'
 
 /**
  * The communities stores against the real stack (docs/plans/chat-list-and-communities.md, C1): discovery (load, the
@@ -255,6 +256,21 @@ describe('the create-community sheet', () => {
     const second = await flow.create()
     expect(second).toMatch(/^[0-9a-f-]{36}$/)
     expect(second).not.toBe(first)
+  })
+
+  it('lets an Orga admin whose profile is hidden list and create a community with a visible member', async () => {
+    const [owner, berit] = [await member('Orga Community'), await member('Berit Community')]
+    await sql("update public.accounts set role = 'admin', hidden = true where id = $1", [owner.id])
+    const { flow } = launchAs(owner)
+    flow.show()
+    await settled(flow)
+    expect(flow.optionsError).toBeNull()
+    expect(flow.options.map((o) => o.id)).toContain(berit.id)
+    flow.title = 'Orga-Club'
+    flow.description = 'Von der Orga erstellt.'
+    flow.picked = [berit.id]
+    expect(await flow.create()).toMatch(/^[0-9a-f-]{36}$/)
+    expect(flow.error).toBeNull()
   })
 
   it('resets the form and the picture on close', async () => {

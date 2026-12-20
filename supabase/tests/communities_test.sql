@@ -264,9 +264,10 @@ select throws_ok(
 reset role;
 
 select tests.act_as(:'gus');
-select throws_ok($$ select public.create_community('Verborgen', 'Text', null, gen_random_uuid()) $$,
-  'group_member_hidden', 'a hidden admin creates no community');
+select public.create_community('Verborgen', 'Text', array[:'ben']::uuid[], gen_random_uuid()) as gus_c \gset
 reset role;
+select is(tests.roles(:'gus_c'), 'Gus=admin Ben=member',
+  'a hidden Orga admin creates a community with a visible initial member');
 select tests.act_as(:'hal');
 select throws_ok($$ select public.create_community('Unfertig', 'Text', null, gen_random_uuid()) $$,
   'group_not_allowed', 'an unfinished profile creates no community');

@@ -6,11 +6,11 @@ import { uiStubs } from './stubs'
 
 /**
  * „Neue Community“ (components/communities/CommunityNewSheet.vue, docs/plans/chat-list-and-communities.md, C2;
- * mock idea B · Aufklappbare Personensuche): the serif title on a writing line with its counter, the optional
- * picture beside it, the collapsible member search (Friends pill, direct-add suggestions, the selected tray
- * staying visible; added/removed chips and the cap), the required description below the selection (counter and
- * validation), and the two footer actions („Leer starten“ keeps the picks on an incomplete form). The store and
- * the base's sheet stand in for.
+ * mock idea B · Aufklappbare Personensuche): the serif title on a writing line with its max hint and counter, the
+ * optional circle picture beside it, the collapsible member search (folded by default; Friends pill, direct-add
+ * suggestions; only the selected chips show below the header, no tray text, absent when nobody is picked) and the
+ * required description below it (counter and validation), plus the two footer actions („Leer starten“ keeps the
+ * picks on an incomplete form). The store and the base's sheet stand in for.
  */
 
 const store = reactive({
@@ -109,32 +109,39 @@ beforeEach(() => {
 })
 
 describe('the create-community sheet', () => {
-  it('lays out idea B: title line + counter, photo, collapsible members with search pill, tray and the description below', async () => {
+  it('lays out idea B: title line + max hint + counter, icon-only photo circle, collapsed members with the description below', async () => {
     const wrapper = render()
     expect(wrapper.get('[data-testid="communityNew"] h2').text()).toBe('Neue Community')
     expect(wrapper.get('[data-testid="communityNew.submit"]').attributes('disabled')).toBeDefined()
     expect(wrapper.get('[data-testid="communityNew.emptyStart"]').attributes('disabled')).toBeUndefined()
     expect(wrapper.get('[data-testid="communityNew.title"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="communityNew.titleCounter"]').text()).toBe('0 von 60')
+    expect(wrapper.get('[data-testid="communityNew.titleCounter"]').text()).toBe('0 / 60')
+    expect(wrapper.get('[data-testid="communityNew.titleMaxHint"]').text()).toBe('Max. 60 Zeichen')
     expect(wrapper.find('[data-testid="communityNew.titleError"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="communityNew.photo"]').attributes('aria-label')).toBe('Bild wählen')
     expect(wrapper.get('[data-testid="communityNew.photo"] [data-icon="camera"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="communityNew.photo"]').text()).toContain('Optional')
+    expect(wrapper.get('[data-testid="communityNew.photo"]').text()).toBe('')
 
     const heading = wrapper.get('[data-testid="communityNew.heading"]')
     expect(heading.text()).toContain('Mitglieder hinzufügen')
     expect(heading.text()).toContain('Optional')
-    expect(heading.attributes('aria-expanded')).toBe('true')
+    expect(heading.attributes('aria-expanded')).toBe('false')
     expect(heading.attributes('aria-controls')).toBe('communityNew-members')
+    expect(wrapper.find('[data-testid="communityNew.searchField"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="communityNew.search"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="communityNew.results"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="communityNew.tray"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="communityNew.picker.count"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="communityNew.empty"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="communityNew.directNote"]').exists()).toBe(false)
+
+    await heading.trigger('click')
+    expect(heading.attributes('aria-expanded')).toBe('true')
     expect(wrapper.get('[data-testid="communityNew.searchField"]').classes()).toEqual(expect.arrayContaining(['rounded-pill', 'bg-fill-strong']))
     expect(wrapper.get('[data-testid="communityNew.search"]').attributes('placeholder')).toBe('Namen suchen')
     expect(wrapper.get('[data-testid="communityNew.resultsLabel"]').text()).toBe('Vorschläge')
     expect(wrapper.get('[data-testid="communityNew.picker"]').text()).toContain('Berit Brandt')
-
-    expect(wrapper.get('[data-testid="communityNew.picker.count"]').text()).toBe('0 ausgewählt')
-    expect(wrapper.get('[data-testid="communityNew.empty"]').text()).toBe('Niemand ausgewählt')
-    expect(wrapper.get('[data-testid="communityNew.directNote"]').text()).toBe('Die ausgewählten Personen sind sofort dabei.')
-    expect(wrapper.get('[data-testid="communityNew.tray"]').isVisible()).toBe(true)
+    expect(wrapper.find('[data-testid="communityNew.tray"]').exists()).toBe(false)
 
     expect(wrapper.get('[data-testid="communityNew.description"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="communityNew.descriptionCounter"]').text()).toBe('0 / 200')
@@ -146,7 +153,7 @@ describe('the create-community sheet', () => {
     store.title = 'x'.repeat(61)
     store.description = '   '
     await wrapper.vm.$nextTick()
-    expect(wrapper.get('[data-testid="communityNew.titleCounter"]').text()).toBe('61 von 60')
+    expect(wrapper.get('[data-testid="communityNew.titleCounter"]').text()).toBe('61 / 60')
     expect(wrapper.get('[data-testid="communityNew.titleError"]').text()).toBe('Gib der Community einen Titel mit höchstens 60 Zeichen.')
     expect(wrapper.get('[data-testid="communityNew.descriptionError"]').text()).toBe('Gib eine Beschreibung mit 1 bis 200 Zeichen an (Pflichtfeld).')
 
@@ -155,7 +162,7 @@ describe('the create-community sheet', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[data-testid="communityNew.titleError"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="communityNew.descriptionError"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="communityNew.titleCounter"]').text()).toBe('11 von 60')
+    expect(wrapper.get('[data-testid="communityNew.titleCounter"]').text()).toBe('11 / 60')
     expect(wrapper.get('[data-testid="communityNew.descriptionCounter"]').text()).toBe('14 / 200')
     expect(wrapper.get('[data-testid="communityNew.submit"]').attributes('disabled')).toBeUndefined()
   })
@@ -174,7 +181,7 @@ describe('the create-community sheet', () => {
     expect(store.setPhoto).toHaveBeenCalledWith(null)
   })
 
-  it('collapses the search and suggestions while the selected tray stays visible and the header toggles, accessible by keyboard', async () => {
+  it('starts collapsed and keeps only the selected chips visible: header toggles with aria-expanded, no tray text', async () => {
     store.options = [
       { id: 'b', name: 'Berit Brandt', avatarUrl: null },
       { id: 'c', name: 'Clara Keller', avatarUrl: null },
@@ -183,20 +190,25 @@ describe('the create-community sheet', () => {
     const wrapper = render()
     const heading = wrapper.get('[data-testid="communityNew.heading"]')
     expect(heading.element.tagName).toBe('BUTTON')
-    expect(heading.attributes('aria-expanded')).toBe('true')
-    expect(wrapper.get('[data-testid="communityNew.search"]').isVisible()).toBe(true)
-
-    await heading.trigger('click')
     expect(heading.attributes('aria-expanded')).toBe('false')
     expect(wrapper.find('[data-testid="communityNew.search"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="communityNew.results"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="communityNew.tray"]').isVisible()).toBe(true)
-    expect(wrapper.get('[data-testid="communityNew.picker.count"]').text()).toBe('1 ausgewählt')
     expect(wrapper.get('[data-testid="communityNew.remove.b"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-testid="communityNew.tray"]').text()).toBe('Berit')
+    expect(wrapper.find('[data-testid="communityNew.picker.count"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="communityNew.empty"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="communityNew.directNote"]').exists()).toBe(false)
 
     await heading.trigger('click')
     expect(heading.attributes('aria-expanded')).toBe('true')
     expect(wrapper.get('[data-testid="communityNew.search"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-testid="communityNew.searchField"]').classes()).toEqual(expect.arrayContaining(['rounded-pill', 'bg-fill-strong']))
+
+    await heading.trigger('click')
+    expect(heading.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.find('[data-testid="communityNew.search"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="communityNew.remove.b"]').isVisible()).toBe(true)
   })
 
   it('searches with the pill (folded accents, clear), adds suggestions directly, shows chips and removes them, and stops at the cap', async () => {
@@ -206,6 +218,7 @@ describe('the create-community sheet', () => {
       { id: 'c', name: 'Clara Keller', avatarUrl: null },
     ]
     const wrapper = render()
+    await wrapper.get('[data-testid="communityNew.heading"]').trigger('click')
     const search = wrapper.get('[data-testid="communityNew.search"]')
     await search.setValue('jose')
     expect(wrapper.get('[data-testid="communityNew.resultsLabel"]').text()).toBe('Suchergebnisse')
@@ -222,7 +235,7 @@ describe('the create-community sheet', () => {
     await row.trigger('click')
     expect(store.picked).toEqual(['j'])
     expect(wrapper.find('[data-testid="communityNew.picker.option.j"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="communityNew.picker.count"]').text()).toBe('1 ausgewählt')
+    expect(wrapper.get('[data-testid="communityNew.tray"]').text()).toBe('José')
     const chip = wrapper.get('[data-testid="communityNew.remove.j"]')
     expect(chip.attributes('aria-label')).toBe('José Álvarez entfernen')
     expect(chip.text()).toContain('José')
@@ -235,20 +248,23 @@ describe('the create-community sheet', () => {
     await wrapper.get('[data-testid="communityNew.picker.option.b"]').trigger('click')
     expect(store.picked).toEqual(['b'])
     expect(wrapper.get('[data-testid="communityNew.picker.option.j"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('[data-testid="communityNew.picker.count"]').text()).toBe('1 ausgewählt')
+    expect(wrapper.get('[data-testid="communityNew.tray"]').text()).toBe('Berit')
   })
 
-  it('shows loading, a retryable error or nobody to add in the collapsible body, keeping the tray', async () => {
+  it('shows loading, a retryable error or nobody to add when expanded, with no tray while nobody is picked', async () => {
     store.optionsLoading = true
     const loading = render()
+    expect(loading.find('[data-testid="communityNew.loading"]').exists()).toBe(false)
+    expect(loading.find('[data-testid="communityNew.tray"]').exists()).toBe(false)
+    await loading.get('[data-testid="communityNew.heading"]').trigger('click')
     expect(loading.get('[data-testid="communityNew.loading"]').text()).toContain('geladen')
     expect(loading.find('[data-testid="communityNew.search"]').exists()).toBe(false)
-    expect(loading.get('[data-testid="communityNew.tray"]').isVisible()).toBe(true)
     loading.unmount()
 
     store.optionsLoading = false
     store.optionsError = 'Die Mitglieder konnten nicht geladen werden.'
     const failed = render()
+    await failed.get('[data-testid="communityNew.heading"]').trigger('click')
     expect(failed.get('[data-testid="communityNew.optionsError"]').text()).toContain('nicht geladen')
     await failed.get('[data-testid="communityNew.retry"]').trigger('click')
     expect(store.reload).toHaveBeenCalledOnce()
@@ -257,6 +273,7 @@ describe('the create-community sheet', () => {
     store.optionsError = null
     store.options = []
     const none = render()
+    await none.get('[data-testid="communityNew.heading"]').trigger('click')
     expect(none.get('[data-testid="communityNew.none"]').text()).toBe('Es gibt gerade niemanden, den du hinzufügen kannst.')
   })
 

@@ -5,8 +5,9 @@ import { foldText } from '~/data/chatListPure'
 import type { Pickable } from '~/data/groupManage'
 
 // The member picker of the two creation sheets (docs/plans/chat-list-and-communities.md,
-// idea B · Aufklappbare Personensuche): a collapsible card whose header unfolds the Friends
-// search pill and the suggestions, while the selected tray stays visible below it. Suggestions
+// idea B · Aufklappbare Personensuche): a collapsible card, folded by default, whose header
+// unfolds the Friends search pill and the suggestions. Selected chips stay visible below the
+// header even while it is folded; the tray is gone when nobody is selected. Suggestions
 // direct-add (no invitation flow); the `×` chips take a choice back. `v-model` is the ids
 // chosen, in the order they were picked; `max` disables the rest at the cap.
 type MemberSearchLabels = {
@@ -20,9 +21,6 @@ type MemberSearchLabels = {
   add: (name: string) => string
   remove: (name: string) => string
   chosen: string
-  empty: string
-  count: (count: number) => string
-  directNote: string
   loading: string
   retry: string
   none: string
@@ -41,13 +39,15 @@ const props = withDefaults(
     testid: string
     /** The most that can be chosen: 29 for a new group, 199 for a new community. */
     max?: number
-    /** The least that is needed: the count line and a quiet validation line say so while there are fewer. */
+    /** The least that is needed: a quiet validation line says so while one is picked and more are needed. */
     min?: number
+    /** Whether the search starts unfolded; the creation sheets start collapsed. */
+    defaultExpanded?: boolean
     loading?: boolean
     error?: string | null
     labels: MemberSearchLabels
   }>(),
-  { tag: undefined, max: undefined, min: 0, loading: false, error: null },
+  { tag: undefined, max: undefined, min: 0, defaultExpanded: false, loading: false, error: null },
 )
 const picked = defineModel<string[]>({ required: true })
 const emit = defineEmits<{ retry: [] }>()
@@ -56,7 +56,7 @@ const root = useTemplateRef<HTMLElement>('root')
 const results = useTemplateRef<HTMLElement>('results')
 const toggle = useTemplateRef<HTMLButtonElement>('toggle')
 const search = useTemplateRef<{ focus: () => void }>('search')
-const expanded = ref(true)
+const expanded = ref(props.defaultExpanded)
 const query = ref('')
 
 const regionId = computed(() => `${props.testid}-members`)
@@ -199,13 +199,13 @@ defineExpose({ focusHeading })
     </div>
 
     <div
+      v-if="picked.length"
       class="bg-accent-soft px-ms py-sm"
       :class="expanded && 'border-t border-hairline'"
       :data-testid="`${props.testid}.tray`"
     >
-      <span class="eyebrow" role="status" :data-testid="`${props.testid}.picker.count`">{{ labels.count(picked.length) }}</span>
       <div
-        class="mt-xxs flex flex-wrap gap-xs"
+        class="flex flex-wrap gap-xs"
         role="group"
         :aria-label="labels.chosen"
         :data-testid="`${props.testid}.chips`"
@@ -228,19 +228,15 @@ defineExpose({ focusHeading })
             <UiIcon name="close" :size="12" class="text-accent-ink" aria-hidden="true" />
           </span>
         </button>
-        <p v-if="!picked.length" class="py-sm text-footnote text-ink-muted" :data-testid="`${props.testid}.empty`">
-          {{ labels.empty }}
-        </p>
       </div>
-      <p class="mt-xs text-footnote text-ink-muted" :data-testid="`${props.testid}.directNote`">{{ labels.directNote }}</p>
-      <p
-        v-if="props.min > 0 && picked.length < props.min && labels.minMissing"
-        class="mt-xs text-footnote text-error"
-        role="status"
-        :data-testid="`${props.testid}.validation`"
-      >
-        {{ labels.minMissing }}
-      </p>
     </div>
+    <p
+      v-if="props.min > 0 && picked.length > 0 && picked.length < props.min && labels.minMissing"
+      class="border-t border-hairline px-ms py-xs text-footnote text-error"
+      role="status"
+      :data-testid="`${props.testid}.validation`"
+    >
+      {{ labels.minMissing }}
+    </p>
   </section>
 </template>
