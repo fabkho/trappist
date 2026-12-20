@@ -12,7 +12,12 @@ AS $function$
   ), unread as (
     select m.conversation_id, count(*)::int as n
       from public.messages m
+      join public.conversations v on v.id = m.conversation_id
+      left join public.conversation_states cs
+        on cs.member_id = auth.uid() and cs.conversation_id = v.id
      where m.conversation_id in (select id from visible)
+       and not (cs.hidden_at is not null
+                and coalesce(v.last_message_at, '-infinity'::timestamptz) <= cs.hidden_at)
        and m.kind <> 'system' and m.sender_id is distinct from auth.uid() and m.read_at is null
      group by m.conversation_id
   ), group_unread as (

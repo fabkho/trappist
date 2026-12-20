@@ -32,12 +32,18 @@ begin
                       when l.kind = 'system' then l.body end as last_body,
                  l.created_at as last_at,
                  coalesce(l.sender_id = v_uid, false) as last_mine,
-                 (select count(*)::int from public.messages u
-                   where u.conversation_id = v.id and u.kind <> 'system'
-                     and u.sender_id is distinct from v_uid and u.read_at is null) as unread
+                 case when cs.hidden_at is not null
+                           and coalesce(v.last_message_at, '-infinity'::timestamptz) <= cs.hidden_at then 0
+                      else (select count(*)::int from public.messages u
+                             where u.conversation_id = v.id and u.kind <> 'system'
+                               and u.sender_id is distinct from v_uid and u.read_at is null) end as unread,
+                 coalesce(cs.pinned_at is not null, false) as pinned,
+                 (cs.hidden_at is not null
+                  and coalesce(v.last_message_at, '-infinity'::timestamptz) <= cs.hidden_at) as hidden
             from public.conversations v
             left join public.profiles p on p.id = public.conversation_partner(v.id)
             left join public.accounts a on a.id = p.id
+            left join public.conversation_states cs on cs.member_id = v_uid and cs.conversation_id = v.id
             left join lateral (
               select m.kind, m.body, m.created_at, m.sender_id, m.media_kind, m.book from public.messages m
                where m.conversation_id = v.id
@@ -72,7 +78,9 @@ begin
                'last_subject_id', l.subject_id,
                'last_subject_name', split_part(bp.name, ' ', 1),
                'unread', u.n,
-               'muted', coalesce(me.muted_until > now(), false)) as j,
+               'muted', coalesce(me.muted_until > now(), false),
+               'pinned', cs.pinned_at is not null,
+               'hidden', false) as j,
              coalesce(l.created_at, g.created_at) as at,
              g.conversation_id as id
         from public.chat_group_members me
@@ -83,6 +91,7 @@ begin
         left join public.profiles ap on ap.id = l.actor_id
         left join public.profiles bp on bp.id = l.subject_id
         join public.conversations cv on cv.id = g.conversation_id
+        left join public.conversation_states cs on cs.member_id = v_uid and cs.conversation_id = g.conversation_id
         cross join lateral (
           -- A cursor at or after the conversation's newest message (hidden ones included): nothing to count, and the
           -- read of the window is spared. Otherwise counted up to the cap, inside the one rule.
@@ -159,7 +168,8 @@ begin
     'invitations', v_invitations,
     'unread_total', (select coalesce(sum((e ->> 'unread')::int), 0)
                        from jsonb_array_elements(v_conversations) e
-                      where not coalesce((e ->> 'muted')::boolean, false))
+                      where not coalesce((e ->> 'muted')::boolean, false)
+                        and not coalesce((e ->> 'hidden')::boolean, false))
   );
 end;
 $function$
