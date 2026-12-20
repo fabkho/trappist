@@ -23,6 +23,7 @@ import { chat as chatCopy } from '~/copy/chat'
 import { groups as groupsCopy } from '~/copy/groups'
 import { safety as safetyCopy } from '~/copy/safety'
 import { createInbox } from '~/data/inbox'
+import { createChatList, type ChatList } from '~/data/chatList'
 import { createGroups, type GroupInfo, type GroupMember } from '~/data/groups'
 import { createMatching, type Reason } from '~/data/matching'
 import { worthSigningAgain } from '~/data/media'
@@ -377,7 +378,7 @@ export const useChatStore = defineStore('chat', () => {
 
   function api() {
     const client = useBackend()
-    return client ? { chat: createChat(client), inbox: createInbox(client), groups: createGroups(client) } : null
+    return client ? { chat: createChat(client), inbox: createInbox(client), groups: createGroups(client), list: createChatList(client) } : null
   }
 
   // ------------------------------------------------------------ the thread
@@ -1021,6 +1022,18 @@ export const useChatStore = defineStore('chat', () => {
   const isUnavailable = (error: string | null) => error === UNAVAILABLE || error === GROUP_UNAVAILABLE
 
   /**
+   * Opening a 1:1 brings it back into the list when she had hidden it, or when the list has not been read yet (cold
+   * start): `unhide_conversation` is idempotent and the server's `conversation.state` follows. Groups are never hidden
+   * this way; a failure does not keep the chat from opening.
+   */
+  function unhideOnOpen(list: ChatList, id: string, kind: ConversationInfo['kind']) {
+    if (kind !== 'direct') return
+    const row = useInboxStore().conversations.find((c) => c.conversationId === id)
+    if (row?.kind === 'direct' && !row.hidden) return
+    void list.unhideConversation(id).catch(() => {})
+  }
+
+  /**
    * Shows `id`: from the cache at once if it was open before, then from the server. With `chapter` it is that chapter's
    * comment thread of a buddy read in the group `id` (G11), under its own key.
    */
@@ -1064,6 +1077,7 @@ export const useChatStore = defineStore('chat', () => {
     }
     infos[id] = head.data!
     noteGroup(head.data!)
+    unhideOnOpen(repo.list, id, head.data!.kind)
     const t = threads[at]!
     if (since && since.error === null) merge(at, since.data)
     if (page.error === null) {
@@ -1712,7 +1726,7 @@ export const useChatStore = defineStore('chat', () => {
    */
   async function leaveGroup(id: string): Promise<string | null> {
     const repo = api()
-    if (!repo || infos[id]?.kind !== 'group') return SOMETHING_WRONG
+    if (!repo) return SOMETHING_WRONG
     const result = await repo.groups.leave(id)
     if (result.error !== null) return result.error
     for (const at of Object.keys(threads)) if (at === id || at.startsWith(`${id}#`)) delete threads[at]
