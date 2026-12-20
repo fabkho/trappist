@@ -171,9 +171,12 @@ export const chat = {
     more: 'Mehr laden',
     loading: 'GIFs werden geladen',
     close: 'Schließen',
+    /** The line under the results (the compact palette). */
+    hint: 'Tippe auf ein GIF, um es zu senden',
     pick: 'Schicken',
     /** The attribution KLIPY's guidelines suggest wherever its content is shown. */
     powered: 'Powered by KLIPY',
+    poweredBy: 'Powered by',
     retry: 'Erneut laden',
   },
 

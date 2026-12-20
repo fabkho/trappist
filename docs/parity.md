@@ -899,35 +899,38 @@ warte einen Moment." (30 a minute, texts and numbers together) · "Die Nachricht
 versuch es noch einmal." · offline/expired session: the profile layer's sentences, waited out.
 The Feed's comment bar is this composer too (`ChatComposer` with `comment`, `testid`, `placeholder`, `label`, `max`, `note`; Feed section): the same capsule, no chips, no
 microphone; the chat passes none of it and is unchanged.
-Photos and GIFs (`components/chat/ChatComposer.vue`, `ChatGifPicker.vue`, `ChatMessage.vue`, `ChatMediaViewer.vue`,
-`data/chatPhoto.ts`, `data/chat.ts`, `data/klipy.ts`; no server part: the phone asks KLIPY itself):
-- Composer chips, before "Nummer teilen": "Foto" (photo icon; label "Foto aus deiner Galerie schicken") opens the
-  gallery (`accept` JPEG, PNG, WebP, GIF; on iOS the system picker, which hands HEIC photos over as JPEG) and "GIF"
-  (label "GIF suchen und schicken") opens the picker. Part of the composer, so gone with it when she has left.
+Photos and GIFs (`components/chat/ChatPage.vue`, `ChatMessage.vue`, `ChatMediaViewer.vue`,
+`data/chatPhoto.ts`, `data/chat.ts`, `data/klipy.ts`; the base's `UiComposerRail` and `UiGifPalette`; server part:
+Edge Function `supabase/functions/klipy-gif` with the `KLIPY_API_KEY` secret — the phone never asks KLIPY's search
+and carries no key):
+- The composer rail (`UiComposerRail`) is one fixed 34 px row above the capsule in **every** chat page kind: 1:1,
+  private group, community and buddy-read chapter. The app's chips lead (`#lead`): in a 1:1 „Lesestand“
+  (`chat.shareBook`, opening `ChatBookSheet`) and „Nummer teilen“ (`chat.sharePhone`, direct only); in a group or
+  community only „Lesestand“; in a chapter „Stelle“ (`buddy.quoteChip`) and the standard Spoiler toggle
+  (`chat.rail.spoiler`, bound to `store.spoilerNext`). The standard Photo (`chat.rail.photo`) and GIF
+  (`chat.rail.gif`) tools are always there (no configuration gate); Spoiler is shown in a chapter only. Overflow
+  scrolls sideways with a trailing fade; chips enter/leave/move with the shared `TransitionGroup` motion; the
+  capsule never moves. The Photo chip opens a hidden `chat.photoInput` (`accept` JPEG, PNG, WebP, GIF; on iOS the
+  system picker, which hands HEIC photos over as JPEG). The rail is part of the composer, so gone with it when she
+  has left.
 - A photo is scaled on the device to at most 1600 px on the long side and re-encoded as JPEG (quality 0.86, 0.78,
   0.68, then 80 % smaller, until ≤ 2 MB), its metadata dropped; a gallery GIF ≤ 2 MB is sent as it is. Refused
   before anything is sent, in a line in `error` over the composer (`chat.mediaError`): "Bitte wähle ein Foto (JPEG, PNG, WebP) oder ein GIF." ·
   "Dieses Bild können wir nicht öffnen. Bitte wähle ein anderes." · "Das Bild ist zu groß. Bitte wähle ein kleineres."
-- The GIF picker is a sheet (`UiSheet`, opening tall) over the chat: "Abbrechen" and the title "GIF schicken" in its
-  title row; a search field that stays at the top while the grid scrolls ("GIFs suchen", placeholder "Search KLIPY":
-  KLIPY's attribution guidelines require exactly that text, so it stays English, on the quiet fill); under it, in the same sticky header, four chips (`UiPill`, one chosen, a
-  radiogroup "GIFs zum Thema"): „BookTok“ (where the picker opens), „Lesen“, „Bücher“ and „Trending“ (KLIPY's
-  trending). KLIPY has no BookTok feed, so each bookish chip is one KLIPY search (BookTok = "booktok", Lesen = "reading",
-  Bücher = "books"), shown in KLIPY's order; KLIPY's terms forbid blending searches or reordering results. A chip clears the search and
-  shows its GIFs at once; while she searches no chip is chosen, and a mono eyebrow over the grid says
-  "Zu „Freude“" (after 400 ms of quiet); two columns of previews in their own proportions (radius `md`,
-  the quiet fill until loaded); "Mehr laden" at the end while there are more (12 a page); none: "Kein GIF zu „…“.";
-  failed: the sentence in a banner and "Erneut laden"; at the foot of the sheet, always in view, "Powered by KLIPY"
-  (`chat.klipyMark`, caption, `inkFaint`; KLIPY's logo is a download from a Drive folder the build could not open: swap it in).
-  A chip switch keeps the grid on screen while the next topic loads (no skeleton after the first open, which has nothing yet),
-  then crossfades the new grid in over `standard` (instant with Reduce Motion) and puts the list back at the top. Each topic's
-  first page is kept for the client's life (`createKlipy`, the session's member), so switching back costs no call; searches and
-  later pages are not kept. A quick run of taps ends on the last chip (`latestRequest`: a late answer is dropped). A tap on a
-  GIF sends the topic it was found under, even while the next one loads.
-  A tap on a GIF ("Schicken") closes the sheet and sends it. The previews (small animated WebP, `file.sm`) load from
-  `static*.klipy.com` by the phone itself, and so does a sent GIF in the thread (`file.md`; the message holds that address);
-  without `NUXT_PUBLIC_KLIPY_KEY` the composer has no "GIF" chip. GIFs sent before the switch to KLIPY are copies in
-  our storage and show as photos do (signed URL).
+- The GIF picker is the compact `UiGifPalette` anchored above the measured composer dock (rail + capsule): topic
+  pills lead („BookTok“ where it opens, „Lesen“, „Bücher“, „Trending“), with “Powered by KLIPY” and Close; then the
+  three columns of previews, the hint „Tippe auf ein GIF, um es zu senden“, and the "Search KLIPY" field (the
+  placeholder stays English as KLIPY's guidelines require). KLIPY has no BookTok feed, so the `klipy-gif` function
+  maps `booktok` → "booktok", `lesen` → "reading", `buecher` → "books"; `trending`, empty or unknown asks KLIPY's
+  trending; results keep KLIPY's order and the strictest `content_filter=high`, WebP only, 12 a page. Typing waits
+  400 ms; clearing returns to the chosen topic; a pick sends at once and closes the palette (a second tap during the
+  fade sends nothing). The palette closes on the backdrop, Escape, swipe down, the close button, a pick or system
+  Back and follows the soft keyboard. Failed/missing-key/offline calls show a sentence in the palette with “Erneut
+  laden” (never a crash and never a silently missing chip). The search calls our authenticated `klipy-gif` Edge
+  Function with `{ q, page, feed, locale }` (`locale` `de` — `en` maps to KLIPY's `us`); the function holds
+  `KLIPY_API_KEY`, sends no `customer_id`, member id, device id, ad data or share ping. Previews and sent GIFs load
+  from `static*.klipy.com` by the phone itself (the message holds that address, nothing is copied into our storage);
+  GIFs sent before the switch to KLIPY are copies in our storage and show as photos do (signed URL).
 - In the thread a picture is the card's content (radius `lg`, the small `tail` corner on the last message of a run, as
   a text; as wide as 20 rem high would make it, at most 70 % of the screen) in its own aspect ratio, `object-cover`,
   `fill` while it loads; the image fills the whole shape: hers with the hairline drawn over the picture and
@@ -1038,12 +1041,13 @@ else in the bar), `chat.stage`, `chat.stageSkeleton` (the head's placeholder), `
 pill, `data-emoji` = its emoji in order), `chat.reactionBar`, `chat.reactionPick` (`data-emoji`, `aria-pressed`),
 `chat.reactionCopy`, `chat.copied`, `chat.reactionCatcher`, `chat.heartPop` (the double tap's heart), `chat.actions` (`data-folded` while the field has the keyboard), `chat.floor`, `chat.composer`, `chat.input`, `chat.send`, `chat.sharePhone`,
 `chat.readOnly`, `chat.phoneGone`; `chat.profile` carries `data-departed` when she left;
-photos and GIFs: `chat.photo`, `chat.photoInput`, `chat.gifButton`, `chat.mediaError`, `chat.media` (`data-media-kind`
-= `image` | `gif`, `data-loaded`), `chat.mediaImage`, `chat.mediaRemoved`, `chat.viewer`, `chat.viewerImage`,
-`chat.viewerClose`, `chat.gifPicker` (the panel), `chat.gifPicker.cancel`, `chat.gifSearch`, `chat.gifFeeds`, `chat.gifFeed` (`data-feed` = `booktok` | `lesen` |
-`buecher` | `trending`, `aria-checked`), `chat.gifHeading` (only for a search),
-`chat.gifResults` (`data-status`),
-`chat.gif` (`data-id`), `chat.gifMore`, `chat.gifNone`, `chat.gifError`, `chat.gifRetry`, `chat.klipyMark`
+photos and GIFs: `chat.rail` (`.status`, `.photo`, `.gif`, `.spoiler`), `chat.shareBook`, `chat.sharePhone`,
+`buddy.quoteChip`, `chat.photoInput`, `chat.mediaError`, `chat.media` (`data-media-kind` = `image` | `gif`,
+`data-loaded`), `chat.mediaImage`, `chat.mediaRemoved`, `chat.viewer`, `chat.viewerImage`, `chat.viewerClose`,
+`chat.gifPicker` (the panel), `chat.gifPicker.close`, `chat.gifSearch`, `chat.gifFeeds`, `chat.gifFeed` (`data-feed`
+= `booktok` | `lesen` | `buecher` | `trending`, `aria-checked`), `chat.gifHeading`,
+`chat.gifResults` (`data-status`), `chat.gif` (`data-gif-id`), `chat.gifMore`, `chat.gifNone`, `chat.gifError`,
+`chat.gifRetry`, `chat.gifHint`, `chat.gifAttribution`, `chat.klipyMark`
 Flow: `web/e2e/chat.spec.ts` (two members in two browser contexts, three journeys: live send and read, a reaction and a double tap put, matched
 and taken back live; a lost answer, a failing server and
 the retry, offline; a shared number), `web/e2e/chat-media.spec.ts` (a photo and a GIF on both sides, EXIF gone, full
@@ -1051,7 +1055,7 @@ screen, the inbox line), the sweep: `supabase/tests/chat_media_sweep_test.sql`, 
 `web/tests/queue-ownership.test.ts`; a conversation that is not hers, the refusal sentences:
 `web/tests/chat.test.ts`, `web/tests/chat-rules.test.ts`; reactions: `web/tests/chat.test.ts`,
 `web/tests/realtime.test.ts`, `supabase/tests/message_reactions_test.sql`;
-helpers `web/tests/chat-timeline.test.ts`, `web/tests/chat-media.test.ts`, `web/tests/klipy.test.ts` (recorded KLIPY answers, `supabase/tests/klipy_gifs_test.sql`),
+helpers `web/tests/chat-timeline.test.ts`, `web/tests/chat-media.test.ts`, `web/tests/klipy.test.ts` (recorded KLIPY answers, server-side function path, `supabase/tests/klipy_gifs_test.sql`), `web/tests/klipy-shared-parity.test.ts` (the function's `_shared/klipy.ts` copy equal to the chat layer), `web/tests/components/chat-composer-rail.test.ts` (the rail and palette in all four chat kinds), Deno tests in `supabase/functions/klipy-gif/handler_test.ts`,
 a picture whose URL ran out and is signed again: `web/tests/media-url.test.ts` (the rule both stores ask)
 - [x] Web  - [ ] iOS  - [ ] Android
 
@@ -1460,7 +1464,7 @@ Comments (F2, for every post kind, polls included; `components/feed/FeedCommentI
   greyed with „Von der Orga ausgeblendet. Nur du siehst diesen Kommentar noch, du kannst ihn löschen.“ (`feed.commentHiddenNote`); everybody else only „Von der Orga
   ausgeblendet“ (`feed.commentHidden`). A GIF (`feed.commentGif`, loaded from KLIPY, in its own proportions, 3/5 of the column) stands under the words or alone. The count under a card (`feed.commentsButton`, the bubble and `feed.commentCount`, opens the post) leaves tombstones out.
 - The bar is `ChatComposer` in `comment` mode (`testid="feed.comment"`: `feed.comment.composer`, `.input`, `.send`, `.note`, `.noteClose`; 1000 characters; „Kommentieren …“ /
-  „Antworten …“): the same glass capsule, round send button, growth to five lines, Return only on a desktop; no Foto or microphone; one chip „GIF“ (`feed.comment.gifButton`, only with KLIPY configured and not while she changes a comment) opens the chat's picker sheet and a pick is posted as a comment or reply at once (F3). The pill above it
+  „Antworten …“): the same glass capsule, round send button, growth to five lines, Return only on a desktop; no Foto or microphone; one chip „GIF“ (`feed.comment.gifButton`, not while she changes a comment; the `klipy-gif` function has no key gate) opens the chat's picker sheet and a pick is posted as a comment or reply at once (F3). The pill above it
   is „Antwort an <Vorname> ×“ or „Kommentar bearbeiten ×“; a ✕ takes back the offered mention. Sending waits for the database (the text stays and `feed.commentError` says why when
   refused: „Dein Kommentar darf höchstens 1000 Zeichen lang sein.“ …), then the thread is read again; her new top-level comment is scrolled to. A post the Orga hid takes no comment
   („Unter diesem Beitrag kannst du nicht mehr kommentieren.“ `feed.commentsClosed`). Dragging the page closes the keyboard, as in the chat.

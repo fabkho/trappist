@@ -61,29 +61,33 @@ Each statement was read on the provider's own page.
   The privacy policy names Sendinblue SAS, Paris, for requests to Brevo as a controller. Only the address
   and the code mail reach Brevo, only on a send Resend did not make. Free plan: a Brevo footer in the mail.
   Not checked: how long Brevo keeps transactional logs (the text says nothing about it).
-- **KLIPY** (the chat's GIF search, #68, replaces GIPHY; owner's decision, checked 2026-10-08): the
-  privacy policy (https://klipy.com/support/privacy-policy) and the terms
-  (https://klipy.com/support/terms-services) name **Kikliko, Inc.** ("KLIPY"), 505 Montgomery St. Ste 1100,
-  San Francisco, CA 94111, USA; the policy names an EU representative (Art. 27 GDPR): Rickert
-  Rechtsanwaltsgesellschaft mbH, Colmantstraße 15, 53115 Bonn. The API terms
-  (https://klipy.com/support/api-terms) require visible KLIPY attribution and forbid caching or storing KLIPY
-  content (thumbnails in the app excepted) and mixing its results with other sources; the integration
-  requirements (https://docs.klipy.com/integration-requirements) say requests and media loads must come
-  from the end user's client, media is used from the URLs the API returns (not re-hosted), results keep
-  KLIPY's order, and filtering is the Partner Panel's. That is why the GIF picker is **client-direct**
-  (unlike GIPHY's server-side design before): the phone asks `api.klipy.com` and loads `static*.klipy.com`
-  itself, a GIF message holds KLIPY's URL (`messages.media_url`), nothing is copied into our storage.
-  What reaches KLIPY: the member's IP address and device data (it is her phone asking), the search words
-  or the topic's word, the GIFs she looks at and sends (the `share` call), and `customer_id`, the SHA-256 of
-  `bookretreats-klipy:<member id>` (opaque; neither her id nor her e-mail). The app key is public by nature
-  (it is in KLIPY's request path; `NUXT_PUBLIC_KLIPY_KEY`). Legal basis in the text: legitimate interest
-  (Art. 6 (1) f). **Open points for the owner:** (1) KLIPY's policy says data may be transferred outside the
-  country and names no transfer mechanism (we did not find a DPF entry or SCCs; the policy says KLIPY
-  collects the IP address, search terms and a history of viewed content, and "does not sell or share"); the
-  text says "die Daten gehen in die USA" and that there is no processing agreement. Worth a lawyer's look, or
-  a question to developers@klipy.com, before the production request. (2) The attribution assets (logo) are on
-  a Google Drive folder linked from the docs that the build agent could not open: the picker shows the text
-  "Powered by KLIPY" and the required placeholder "Search KLIPY"; swap in the logo when it is to hand.
+- **KLIPY** (the chat's and feed's GIF search, #68, replaces GIPHY; owner's decision, checked 2026-10-08;
+  server-side since the composer-rail port, 2026-12-20): the privacy policy
+  (https://klipy.com/support/privacy-policy) and the terms (https://klipy.com/support/terms-services)
+  name **Kikliko, Inc.** ("KLIPY"), 505 Montgomery St. Ste 1100, San Francisco, CA 94111, USA; the
+  policy names an EU representative (Art. 27 GDPR): Rickert Rechtsanwaltsgesellschaft mbH,
+  Colmantstraße 15, 53115 Bonn. The API terms (https://klipy.com/support/api-terms) require visible
+  KLIPY attribution and forbid caching or storing KLIPY content (thumbnails in the app excepted) and
+  mixing its results with other sources; the integration requirements
+  (https://docs.klipy.com/integration-requirements) say media loads must come from the end user's
+  client and media is used from the URLs the API returns (not re-hosted), results keep KLIPY's order,
+  and filtering is the Partner Panel's. Search requests now go through our authenticated Edge
+  Function `klipy-gif` (supabase/functions/klipy-gif; secret **`KLIPY_API_KEY`**, never in the app):
+  the phone sends the search words or topic, the page and the locale to our function, which asks
+  KLIPY with `content_filter=high`, WebP only and no `customer_id`, member id, device id or share
+  ping. A GIF message holds KLIPY's URL (`messages.media_url`), nothing is copied into our storage;
+  the device still loads the preview and sent GIF media from `static*.klipy.com`, where KLIPY sees
+  the member's IP address and device data and which GIFs she views (the Datenschutz says so). What
+  reaches KLIPY from our server: the words or topic, the page and the locale. The app key stays
+  server-side; `NUXT_PUBLIC_KLIPY_KEY` and the `customer_id` hash are gone. Legal basis in the text:
+  legitimate interest (Art. 6 (1) f). **Open points for the owner:** (1) KLIPY's policy says data may
+  be transferred outside the country and names no transfer mechanism (we did not find a DPF entry or
+  SCCs; the policy says KLIPY collects the IP address, search terms and a history of viewed content,
+  and "does not sell or share"); the text says "die Daten gehen in die USA" and that there is no
+  processing agreement. Worth a lawyer's look, or a question to developers@klipy.com, before the
+  production request. (2) The attribution assets (logo) are on a Google Drive folder linked from the
+  docs that the build agent could not open: the picker shows the text "Powered by KLIPY" and the
+  required placeholder "Search KLIPY"; swap in the logo when it is to hand.
 - **Apple Books and Open Library** (the book search in the book lists, checked 2026-10-08): the Edge
   Function `books` asks both from our server; the phone talks to neither, and covers are streamed
   through the function. What reaches them: the words typed into a title field (Open Library gets the

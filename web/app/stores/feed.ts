@@ -46,7 +46,6 @@ import { PhotoError, preparePhoto } from '~/data/photo'
 import { translateProfileError } from '~/data/profile'
 import { worthSigningAgain } from '~/data/media'
 import type { GifItem } from '~/data/klipy'
-import { useChatStore } from '~/stores/chat'
 import { useProfileStore } from '~/stores/profile'
 import { useSessionStore } from '~/stores/session'
 import { feed as copy } from '~/copy/feed'
@@ -1238,9 +1237,9 @@ export const useFeedStore = defineStore('feed', () => {
 
   /**
    * A GIF from the picker as a comment (alone: the words in the bar stay for the next one) or as a reply, under the same
-   * rules as her words. `q` is what she searched, for KLIPY's share count. Resolves to whether it went through.
+   * rules as her words. Resolves to whether it went through.
    */
-  async function sendGifComment(postId: string, gif: GifItem, q = ''): Promise<boolean> {
+  async function sendGifComment(postId: string, gif: GifItem): Promise<boolean> {
     const data = api()
     if (commenter.busy || commenter.editing) return false
     if (!data) {
@@ -1264,7 +1263,6 @@ export const useFeedStore = defineStore('feed', () => {
     }
     commenter.replying = null
     commenter.clientId = newCommentId()
-    useChatStore().shareGif(gif, q)
     await loadComments(postId)
     commenter.busy = false
     return true

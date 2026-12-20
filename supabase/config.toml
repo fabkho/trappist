@@ -419,6 +419,13 @@ verify_jwt = false
 [functions.send-auth-email]
 verify_jwt = false
 
+# The GIF picker's KLIPY search (supabase/functions/klipy-gif; docs/plans/composer-rail.md): the app
+# calls it with the member's token, never with KLIPY's key. verify_jwt is off because the function
+# checks the caller itself (a signed-in member, held to 30 calls a minute via edge_rate_hit, or the
+# service role; the anon key does not pass). Secret KLIPY_API_KEY (README, "Production: enabling GIFs").
+[functions.klipy-gif]
+verify_jwt = false
+
 [analytics]
 enabled = false
 port = 54327

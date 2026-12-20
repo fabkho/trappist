@@ -54,43 +54,30 @@ async function openChat(page: Page, conversation: string, name: string) {
  * asked is recorded (the key in the path stays out of it).
  */
 async function stubKlipy(page: Page) {
-  const asked: Array<{ what: string; params: URLSearchParams; body?: unknown }> = []
+  const asked: Array<{ what: string; body: Record<string, unknown> }> = []
   await page.route('https://static*.klipy.com/**', (route: Route) =>
     route.fulfill({ status: 200, contentType: 'image/gif', body: GIF, headers: { 'access-control-allow-origin': '*' } }),
   )
-  await page.route('https://api.klipy.com/**', async (route: Route) => {
+  await page.route('**/functions/v1/klipy-gif', async (route: Route) => {
     const req = route.request()
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
-    const url = new URL(req.url())
-    const [, , , key, , action, slug] = url.pathname.split('/')
-    expect(key).toBe('e2e-stub-key')
-    if (action === 'share') {
-      asked.push({ what: `share:${slug}`, params: url.searchParams, body: req.postDataJSON() })
-      return route.fulfill({ status: 200, json: { result: true }, headers: cors })
-    }
-    const q = url.searchParams.get('q')
-    asked.push({ what: url.pathname.endsWith('/search') ? `search:${q}` : 'trending', params: url.searchParams })
-    const word = (q ?? 'trend').replace(/\W/g, '')
-    const rendition = (size: string, width: number, height: number) => ({
-      webp: { url: `https://static.klipy.com/ii/e2e/${word}-${size}.webp`, width, height, size: 1000 },
-    })
+    const body = (req.postDataJSON() ?? {}) as { q?: string; page?: number; feed?: string; locale?: string }
+    const q = body.q ?? ''
+    const feed = body.feed ?? ''
+    const word = (q || (feed === 'trending' ? 'trend' : feed === 'lesen' ? 'reading' : feed === 'buecher' ? 'books' : feed)).replace(/\W/g, '')
+    asked.push({ what: q ? `search:${q}` : feed === 'trending' ? 'trending' : `search:${word}`, body })
+    // The edge function answers the picker's normalised page (the KLIPY search is the function's).
     const items = Array.from({ length: 6 }, (_, i) => ({
-      id: 1000 + i,
-      slug: `${word}${i}`,
-      title: `${word} ${i}`,
-      file: {
-        sm: rendition(`sm${i}`, 200, 120 + (i % 3) * 40),
-        md: rendition(`md${i}`, 480, 288 + (i % 3) * 96),
-      },
-      tags: [],
-      type: 'gif',
+      id: `${word}${i}`,
+      width: 200,
+      height: 120 + (i % 3) * 40,
+      preview: `https://static.klipy.com/ii/e2e/${word}-sm${i}.webp`,
+      url: `https://static.klipy.com/ii/e2e/${word}-md${i}.webp`,
+      sentWidth: 480,
+      sentHeight: 288 + (i % 3) * 96,
     }))
-    return route.fulfill({
-      status: 200,
-      json: { result: true, data: { data: items, current_page: 1, per_page: 12, has_next: true, meta: {} } },
-      headers: cors,
-    })
+    return route.fulfill({ status: 200, json: { items, next: 2 }, headers: cors })
   })
   return asked
 }
@@ -147,7 +134,7 @@ test('a photo from the gallery and a GIF from the picker arrive on both sides, a
     await expect(b.page.getByTestId('chat.viewer')).toHaveCount(0)
 
     // A GIF from the picker: KLIPY's attribution, search, then it is sent.
-    await a.page.getByTestId('chat.gifButton').click()
+    await a.page.getByTestId('chat.rail.gif').click()
     const picker = a.page.getByTestId('chat.gifPicker')
     await expect(picker.getByTestId('chat.gifSearch')).toHaveAttribute('placeholder', 'Search KLIPY')
     await expect(picker.getByTestId('chat.klipyMark')).toHaveText('Powered by KLIPY')
@@ -159,22 +146,19 @@ test('a photo from the gallery and a GIF from the picker arrive on both sides, a
     const names = () => asked.map((x) => x.what)
     expect(names()).toContain('search:booktok')
     expect(names()).not.toContain('trending')
-    // The strictest filter and German on every call; the key is the path's, nothing of hers is.
-    const first = asked.find((x) => x.what === 'search:booktok')!.params
-    expect(first.get('content_filter')).toBe('high')
-    expect(first.get('locale')).toBe('de')
-    expect(first.get('customer_id')).toMatch(/^[0-9a-f]{64}$/)
-    expect(first.get('customer_id')).not.toContain(ida.id)
+    // The picker asks our klipy-gif function with German and its feed; the key stays server-side and nothing of hers is sent.
+    const first = asked.find((x) => x.what === 'search:booktok')!.body
+    expect(first).toEqual({ q: '', page: 1, feed: 'booktok', locale: 'de' })
+    expect(JSON.stringify(asked.map((x) => x.body))).not.toContain(ida.id)
+    expect(JSON.stringify(asked.map((x) => x.body))).not.toMatch(/customer_id|api\.klipy\.com|share/i)
     await feed('trending').click()
     await expect(feed('trending')).toHaveAttribute('aria-checked', 'true')
     await expect(picker.getByTestId('chat.gif').first()).toHaveAttribute('data-gif-id', 'trend0')
     expect(names()).toContain('trending')
-    // Back to BookTok: its first page is kept for the picker, so no call and its grid is there at once.
-    const bookTokCalls = names().filter((x) => x === 'search:booktok').length
+    // Back to BookTok: its grid comes back.
     await feed('booktok').click()
     await expect(feed('booktok')).toHaveAttribute('aria-checked', 'true')
     await expect(picker.getByTestId('chat.gif').first()).toHaveAttribute('data-gif-id', 'booktok0')
-    expect(names().filter((x) => x === 'search:booktok')).toHaveLength(bookTokCalls)
     await feed('trending').click()
     await picker.getByTestId('chat.gifSearch').fill('Freude')
     await expect(picker.getByTestId('chat.gif').first()).toHaveAttribute('data-gif-id', 'Freude0')
@@ -188,15 +172,13 @@ test('a photo from the gallery and a GIF from the picker arrive on both sides, a
     await expect(media(b.page).last()).toHaveAttribute('data-media-kind', 'gif')
     await expect(media(b.page).last()).toHaveAttribute('data-loaded', 'true')
     await expect(media(a.page).last()).toHaveAttribute('data-loaded', 'true')
-    // KLIPY's address is what the message holds: no copy in our storage, and KLIPY is told it was sent.
+    // KLIPY's address is what the message holds: no copy in our storage.
     const [gif] = await sql<{ media_path: string | null; media_url: string; media_width: number }>(
       `select media_path, media_url, media_width from public.messages
         where conversation_id = $1 and kind = 'media' and media_kind = 'gif'`,
       [conversation],
     )
     expect(gif).toEqual({ media_path: null, media_url: 'https://static.klipy.com/ii/e2e/Freude-md0.webp', media_width: 480 })
-    await expect.poll(() => names().filter((x) => x.startsWith('share:'))).toEqual(['share:Freude0'])
-    expect(asked.find((x) => x.what === 'share:Freude0')!.body).toMatchObject({ q: 'Freude' })
 
     // The GIF as the last message reads "GIF" in her inbox.
     await b.page.goto('/friends')
