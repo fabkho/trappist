@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { ownPin } from './support/karte'
 import { emailCooldown, mailCount, readMailedCode, sleep, sql } from '../tests/support/stack'
+import { seedFeatureIntroSeen } from './support/feature-intro'
 
 /**
  * Karte for a complete profile (SPEC.md §4.3, #10, #11, #12, #13, #14), as the seeded dev
@@ -35,6 +36,7 @@ const PAULA = { id: seedId(10), label: 'Paula Neumann, Bremen', at: [8.81, 53.08
  * coming too soon after theirs, or a newer code can replace hers. Either way: wait, then try again.
  */
 async function signIn(page: Page) {
+  await seedFeatureIntroSeen(page, seedId(1))
   for (let attempt = 1; ; attempt++) {
     try {
       await emailCooldown()
