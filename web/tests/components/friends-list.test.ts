@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, reactive } from 'vue'
@@ -163,6 +165,30 @@ async function screen(conversations: Row[] = [], over: Row = {}) {
 const storeOf = () => mocks.inbox as unknown as ReturnType<typeof makeStore>
 const rowMenu = (wrapper: VueWrapper, index = 0) => wrapper.findAll('[data-testid="inbox.rowMenu"]')[index]!
 const chatRows = (wrapper: VueWrapper) => wrapper.findAll('[data-testid="inbox.conversation"]')
+
+/** Real DOM pointer events (bubbling, cancelable) like a browser sends for touch and mouse. */
+const pointerEvent = (type: string, over: Record<string, unknown> = {}) => {
+  const event = new Event(type, { bubbles: true, cancelable: true })
+  Object.assign(event, { pointerId: 1, button: 0, isPrimary: true, clientX: 0, clientY: 0, ...over })
+  return event
+}
+
+/** Holds a row for the hold duration; deliberately no release click, as on desktop where the link left the DOM. */
+const holdRow = async (element: Element, holdMs = 500) => {
+  element.dispatchEvent(pointerEvent('pointerdown'))
+  vi.advanceTimersByTime(holdMs)
+  await nextTick()
+  element.dispatchEvent(pointerEvent('pointerup'))
+  await nextTick()
+}
+
+/** A full tap: pointerdown, pointerup, then the browser's click. */
+const tap = async (element: Element) => {
+  element.dispatchEvent(pointerEvent('pointerdown'))
+  element.dispatchEvent(pointerEvent('pointerup'))
+  element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+  await nextTick()
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -367,6 +393,83 @@ describe('Friends selection', () => {
     expect(storeOf().setPinnedMany).toHaveBeenLastCalledWith(['d1'], true)
   })
 
+  it('taps toggle rows once selection is active; a hold without a release click does not swallow the next tap', async () => {
+    vi.useFakeTimers()
+    const wrapper = await screen([direct(), group()])
+    await holdRow(chatRows(wrapper)[0]!.element)
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('1 ausgewählt')
+    expect(chatRows(wrapper)[0]!.attributes('aria-checked')).toBe('true')
+    expect(chatRows(wrapper)[0]!.find('.tick').exists()).toBe(true)
+
+    // A normal tap on another row toggles it; no second hold needed.
+    await tap(chatRows(wrapper)[1]!.element)
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('2 ausgewählt')
+    expect(chatRows(wrapper)[1]!.attributes('aria-checked')).toBe('true')
+
+    // A tap on a selected row toggles it off again.
+    await tap(chatRows(wrapper)[0]!.element)
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('1 ausgewählt')
+    expect(chatRows(wrapper)[0]!.attributes('aria-checked')).toBe('false')
+  })
+
+  it('header Delete after a hold opens the confirm sheet without toggling a row and deletes exactly the selected ids', async () => {
+    vi.useFakeTimers()
+    const wrapper = await screen([direct(), group()])
+    await holdRow(chatRows(wrapper)[0]!.element)
+    await tap(chatRows(wrapper)[1]!.element)
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('2 ausgewählt')
+
+    await tap(wrapper.get('[data-testid="inbox.selectionDelete"]').element)
+    expect(wrapper.get('[data-testid="inbox.confirm"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('2 ausgewählt')
+    expect(chatRows(wrapper).map((row) => row.attributes('aria-checked'))).toEqual(['true', 'true'])
+    expect(wrapper.get('[data-testid="inbox.confirm"]').text()).toContain('Chats ausblenden und Gruppen verlassen?')
+
+    await tap(wrapper.get('[data-testid="inbox.confirm.confirm"]').element)
+    await flushPromises()
+    await nextTick()
+    expect(storeOf().deleteChats).toHaveBeenCalledWith(['d1', 'g1'])
+    expect(wrapper.find('[data-testid="inbox.confirm"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="inbox.selectionCount"]').exists()).toBe(false)
+  })
+
+  it('header Pin uses exactly the selected ids and X / Escape clear selection immediately', async () => {
+    vi.useFakeTimers()
+    const wrapper = await screen([direct({ pinned: true }), group()])
+    await holdRow(chatRows(wrapper)[0]!.element)
+    await tap(chatRows(wrapper)[1]!.element)
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('2 ausgewählt')
+
+    const pin = wrapper.get('[data-testid="inbox.selectionPin"]')
+    expect(pin.attributes('aria-label')).toBe('Anheften')
+    await tap(pin.element)
+    await flushPromises()
+    await nextTick()
+    expect(storeOf().setPinnedMany).toHaveBeenLastCalledWith(['d1', 'g1'], true)
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('2 ausgewählt')
+
+    const unpin = wrapper.get('[data-testid="inbox.selectionPin"]')
+    expect(unpin.attributes('aria-label')).toBe('Lösen')
+    await tap(unpin.element)
+    await flushPromises()
+    await nextTick()
+    expect(storeOf().setPinnedMany).toHaveBeenLastCalledWith(['d1', 'g1'], false)
+
+    // Header actions never toggle a row; X leaves selection at once.
+    await tap(wrapper.get('[data-testid="inbox.selectionCancel"]').element)
+    expect(wrapper.find('[data-testid="inbox.selectionCount"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="inbox.title"]').text()).toBe('Friends')
+
+    // The Auswählen row menu enters selection, taps toggle, Escape exits.
+    await tap(rowMenu(wrapper).element)
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('1 ausgewählt')
+    await tap(chatRows(wrapper)[1]!.element)
+    expect(wrapper.get('[data-testid="inbox.selectionCount"]').text()).toBe('2 ausgewählt')
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect(wrapper.find('[data-testid="inbox.selectionCount"]').exists()).toBe(false)
+  })
+
   it('offers the row menu Auswählen as keyboard-accessible button, and never selects requests or suggestions', async () => {
     const request = { connectionId: 'c1', memberId: 'r1', name: 'Eva Fragt', avatarUrl: null, city: 'Berlin', isHost: false }
     const suggestion = {
@@ -460,5 +563,15 @@ describe('Friends confirm sheet', () => {
     expect(wrapper.find('[data-testid="inbox.conversations"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="inbox.groups"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="inbox.actionError"]').text()).toBe('Das hat nicht geklappt.')
+  })
+})
+
+describe('Friends row styles', () => {
+  it('keeps selected rows unhighlighted: no selected-row background fill in either row type', () => {
+    for (const file of ['InboxDirectRow.vue', 'InboxGroupRow.vue']) {
+      const source = readFileSync(resolve(process.cwd(), 'app/components/inbox', file), 'utf8')
+      expect(source).not.toMatch(/\.chat-row\[aria-checked='true'\]/)
+      expect(source).not.toContain('--color-fill-strong')
+    }
   })
 })

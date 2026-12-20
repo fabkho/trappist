@@ -147,10 +147,6 @@ function onToggleKey() {
   position: relative;
   container-type: inline-size;
 }
-.chat-row[aria-checked='true'] {
-  border-radius: var(--radius-md);
-  background: var(--color-fill-strong);
-}
 /* The face is a 40 px circle and the control around it a 44 px target, laid over the row's own padding (WCAG 2.5.8). */
 .face-hit {
   display: flex;

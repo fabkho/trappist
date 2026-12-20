@@ -146,10 +146,6 @@ function onToggleKey() {
   position: relative;
   container-type: inline-size;
 }
-.chat-row[aria-checked='true'] {
-  border-radius: var(--radius-md);
-  background: var(--color-fill-strong);
-}
 .face-hit {
   display: flex;
   align-items: center;

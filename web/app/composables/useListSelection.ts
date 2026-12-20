@@ -9,15 +9,19 @@ import { removeFromSelection, toggleSelection } from '~/data/chatListPure'
  * in one go. Pure framework code — no Nuxt auto-imports, no stores — so the
  * unit project can test it in plain Node.
  *
- * A normal press is not captured on pointerdown: capturing there would retarget
- * the click of a short tap to the row and away from the link inside it. The row
- * is captured only once the hold timer fires, so a long press still retargets
- * and swallows its click while a short tap navigates normally.
+ * A normal press is not captured: pointer capture retargets the pointer's
+ * events (and the click computed from them) to the row and can outlive the
+ * gesture when the row's content changes under the finger, stealing the next
+ * tap on another row or a header action. The window only watches the press
+ * until it ends, and the post-hold click is swallowed for that one row id
+ * only, never for the next tap.
  *
  * F6b contract:
  * - bind each row's pointer events to `pressHandlers(row.id)` and call
  *   `onRowClick(row.id, event)` from the row's click handler; navigate only
  *   when it returns `false` (the caller ignores `true`: toggled or swallowed).
+ * - while selection mode is active rows are plain tap targets: no hold timer,
+ *   no window listeners and no capture; a click toggles them.
  * - no toolbar button: the row menu item „Auswählen“ calls
  *   `toggleFromMenu(row.id)`, which enters or leaves selection the same way a
  *   long press and a tap in selection mode do.
@@ -51,28 +55,25 @@ export type RowPressHandlers = {
   onContextmenu: (event: ClickEvent) => void
 }
 
-type CaptureTarget = {
-  setPointerCapture?: (pointerId: number) => void
-  releasePointerCapture?: (pointerId: number) => void
-}
-
 type PressState = {
   id: string
   pointerId: number | undefined
   startX: number
   startY: number
-  target: CaptureTarget | null
   timer: ReturnType<typeof setTimeout> | null
   longPressed: boolean
-  captured: boolean
 }
+
+/** Long enough for the browser's synthetic click after a hold, short enough not to leak into a later tap. */
+const CLICK_SUPPRESS_MS = 350
 
 export function useListSelection(options: ListSelectionOptions = {}) {
   const holdMs = options.holdMs ?? 450
   const moveTolerance = options.moveTolerance ?? 10
 
   const selectedIds: Ref<string[]> = ref([])
-  const suppressClick: Ref<boolean> = ref(false)
+  /** The one row whose release click must be swallowed after its long press; never a global click blocker. */
+  const suppressedClickId: Ref<string | null> = ref(null)
   const selecting: ComputedRef<boolean> = computed(() => selectedIds.value.length > 0)
   const count: ComputedRef<number> = computed(() => selectedIds.value.length)
 
@@ -89,6 +90,8 @@ export function useListSelection(options: ListSelectionOptions = {}) {
 
   /** Drops every row and leaves selection mode. */
   function clear() {
+    endPress()
+    clearSuppressedClick()
     selectedIds.value = []
   }
 
@@ -99,12 +102,33 @@ export function useListSelection(options: ListSelectionOptions = {}) {
 
   /** Row-menu fallback („Auswählen“): enters or toggles selection without a long press. */
   function toggleFromMenu(id: string) {
+    endPress()
+    clearSuppressedClick()
     toggle(id)
   }
 
   let press: PressState | null = null
   let scrollBound = false
+  let suppressTimer: ReturnType<typeof setTimeout> | null = null
   const handlerCache = new Map<string, RowPressHandlers>()
+
+  function clearSuppressedClick() {
+    if (suppressTimer !== null) {
+      clearTimeout(suppressTimer)
+      suppressTimer = null
+    }
+    suppressedClickId.value = null
+  }
+
+  /** Arms the one-shot swallow for the row whose long press just ended. */
+  function suppressClickFor(id: string) {
+    clearSuppressedClick()
+    suppressedClickId.value = id
+    suppressTimer = setTimeout(() => {
+      suppressTimer = null
+      if (suppressedClickId.value === id) suppressedClickId.value = null
+    }, CLICK_SUPPRESS_MS)
+  }
 
   function onScroll() {
     if (press) endPress()
@@ -155,7 +179,7 @@ export function useListSelection(options: ListSelectionOptions = {}) {
     pointerBound = false
   }
 
-  /** Stops the hold in flight (timer, scroll watch, pointer capture) without selecting. */
+  /** Stops the hold in flight (timer, scroll watch, window listeners) without selecting. */
   function endPress() {
     const current = press
     if (!current) return
@@ -163,13 +187,6 @@ export function useListSelection(options: ListSelectionOptions = {}) {
     if (current.timer !== null) clearTimeout(current.timer)
     unbindScroll()
     unbindPointer()
-    if (current.captured && current.target?.releasePointerCapture && current.pointerId !== undefined) {
-      try {
-        current.target.releasePointerCapture(current.pointerId)
-      } catch {
-        // The pointer is already gone; release is best effort.
-      }
-    }
   }
 
   function samePointer(state: PressState, event: PressPointerEvent) {
@@ -182,31 +199,23 @@ export function useListSelection(options: ListSelectionOptions = {}) {
     if (event.isPrimary === false) return
 
     endPress()
-    const target = (event.currentTarget as CaptureTarget | null | undefined) ?? null
-    const pointerId = event.pointerId
+    // Any fresh press supersedes the previous hold's release click.
+    clearSuppressedClick()
+    // While selecting, rows are plain tap targets: the click toggles them, no hold timer or capture.
+    if (selecting.value) return
+
     const state: PressState = {
       id,
-      pointerId,
+      pointerId: event.pointerId,
       startX: event.clientX ?? 0,
       startY: event.clientY ?? 0,
-      target,
       timer: null,
       longPressed: false,
-      captured: false,
     }
     state.timer = setTimeout(() => {
       if (press !== state) return
       state.timer = null
       state.longPressed = true
-      // Capture only now that the hold is recognised, so the release click is retargeted to the row.
-      if (!state.captured && state.pointerId !== undefined && state.target?.setPointerCapture) {
-        try {
-          state.target.setPointerCapture(state.pointerId)
-          state.captured = true
-        } catch {
-          // Synthetic or uncapturable pointer; the hold still works without capture.
-        }
-      }
       select(id)
     }, holdMs)
     press = state
@@ -226,8 +235,8 @@ export function useListSelection(options: ListSelectionOptions = {}) {
     if (press !== state || !samePointer(state, event)) return
     const completed = state.longPressed
     endPress()
-    // Swallow the click the browser fires after a completed long press.
-    if (completed) suppressClick.value = true
+    // Swallow only this row's click after a completed hold; the next tap is a fresh press.
+    if (completed) suppressClickFor(state.id)
   }
 
   function pressHandlers(id: string): RowPressHandlers {
@@ -259,8 +268,8 @@ export function useListSelection(options: ListSelectionOptions = {}) {
    * prevented), `false` when the caller's link navigation should run.
    */
   function onRowClick(id: string, event?: ClickEvent): boolean {
-    if (suppressClick.value) {
-      suppressClick.value = false
+    if (suppressedClickId.value === id) {
+      clearSuppressedClick()
       event?.preventDefault?.()
       return true
     }
@@ -272,7 +281,7 @@ export function useListSelection(options: ListSelectionOptions = {}) {
 
   function dispose() {
     endPress()
-    suppressClick.value = false
+    clearSuppressedClick()
     handlerCache.clear()
   }
 
@@ -281,7 +290,6 @@ export function useListSelection(options: ListSelectionOptions = {}) {
   return {
     selectedIds,
     selecting,
-    suppressClick,
     count,
     isSelected,
     select,
