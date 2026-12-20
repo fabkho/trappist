@@ -293,6 +293,25 @@ describe('ChatPage composer rail and GIF palette', () => {
     expect(wrapper.findAll('[data-testid="chat.sharePhone"]')).toHaveLength(1)
     expect(wrapper.find('[data-testid="buddy.quoteChip"]').exists()).toBe(false)
 
+    // Lead chips carry the rail's `.tool` styling, as do the built-in tool chips.
+    for (const id of ['chat.shareBook', 'chat.sharePhone', 'chat.rail.photo', 'chat.rail.gif']) {
+      expect(wrapper.get(`[data-testid="${id}"]`).classes()).toContain('tool')
+    }
+
+    // The rail is a labelled group; every chip is a reachable button (the photo chip icon-only, its name stays).
+    const rail = wrapper.get('[data-testid="chat.rail"]')
+    expect(rail.attributes('role')).toBe('group')
+    expect(rail.attributes('aria-label')).toBe(RAIL_WORDS.label)
+    const photo = wrapper.get('[data-testid="chat.rail.photo"]')
+    expect(photo.element.tagName).toBe('BUTTON')
+    expect(photo.attributes('aria-label')).toBe(RAIL_WORDS.photoLabel)
+    expect(photo.text()).toBe('')
+    expect(photo.get('svg').attributes('aria-hidden')).toBe('true')
+    expect(wrapper.get('[data-testid="chat.rail.gif"]').attributes('aria-label')).toBe(RAIL_WORDS.gifLabel)
+    for (const chip of wrapper.findAll('[data-testid="chat.rail"] button')) {
+      expect(chip.attributes('disabled')).toBeUndefined()
+    }
+
     // The existing chips work: the book sheet and the phone sheet open.
     await wrapper.get('[data-testid="chat.shareBook"]').trigger('click')
     expect(wrapper.get('[data-testid="chat.bookSheet"]').attributes('data-open')).toBe('true')
@@ -355,6 +374,9 @@ describe('ChatPage composer rail and GIF palette', () => {
     expect(wrapper.findAll('[data-testid="chat.rail.photo"]')).toHaveLength(1)
     expect(wrapper.findAll('[data-testid="chat.rail.gif"]')).toHaveLength(1)
     expect(wrapper.find('[data-testid="chat.rail.spoiler"]').exists()).toBe(false)
+    for (const id of ['chat.shareBook', 'chat.rail.photo', 'chat.rail.gif']) {
+      expect(wrapper.get(`[data-testid="${id}"]`).classes()).toContain('tool')
+    }
     await wrapper.get('[data-testid="chat.rail.gif"]').trigger('click')
     await flushPromises()
     expect(store.gifs).toHaveBeenCalledWith('', 1, 'booktok')
@@ -371,6 +393,9 @@ describe('ChatPage composer rail and GIF palette', () => {
     expect(wrapper.findAll('[data-testid="chat.rail.photo"]')).toHaveLength(1)
     expect(wrapper.findAll('[data-testid="chat.rail.gif"]')).toHaveLength(1)
     expect(wrapper.find('[data-testid="chat.rail.spoiler"]').exists()).toBe(false)
+    for (const id of ['chat.shareBook', 'chat.rail.photo', 'chat.rail.gif']) {
+      expect(wrapper.get(`[data-testid="${id}"]`).classes()).toContain('tool')
+    }
     await wrapper.get('[data-testid="chat.rail.gif"]').trigger('click')
     await flushPromises()
     expect(store.gifs).toHaveBeenCalledWith('', 1, 'booktok')
@@ -388,7 +413,11 @@ describe('ChatPage composer rail and GIF palette', () => {
     expect(wrapper.find('[data-testid="chat.sharePhone"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid="chat.rail.photo"]')).toHaveLength(1)
     expect(wrapper.findAll('[data-testid="chat.rail.gif"]')).toHaveLength(1)
+    for (const id of ['buddy.quoteChip', 'chat.rail.photo', 'chat.rail.gif', 'chat.rail.spoiler']) {
+      expect(wrapper.get(`[data-testid="${id}"]`).classes()).toContain('tool')
+    }
     const spoiler = wrapper.get('[data-testid="chat.rail.spoiler"]')
+    expect(spoiler.attributes('aria-label')).toBe(RAIL_WORDS.spoilerLabel)
     expect(spoiler.attributes('aria-pressed')).toBe('false')
     await spoiler.trigger('click')
     expect(store.spoilerNext).toBe(true)
