@@ -2122,9 +2122,11 @@ Head (layout C, a Libellus tab like Friends): the mono date eyebrow ("Samstag ·
   last seven days, like Mitglieder and like the list its link opens (#48): a member still in the wizard is
   only Profil unvollständig, and the figure can never be the larger one.
 - Gruppen (`OrgaGroupStats`, `orga.groupStats`; `admin_group_stats()`, owner decision 2026-10-23: the Orga sees only numbers about
-  groups and buddy reads, never a name): four figures, two by two between hairlines, not links — Gruppen angelegt (all that exist),
-  Neu in 30 Tagen, Buddy-Reads gestartet, Buddy-Reads beendet — and under them „Bestehende Gruppen und Buddy-Reads. Gelöschte zählen
-  nicht mit.“ (a deleted group is gone with its reads, nothing keeps its number). Shown once the numbers are read; a failed read leaves them out.
+  groups, communities and buddy reads, never a name): figures, two by two between hairlines, not links — Gruppen angelegt (private
+  groups that exist), Neu in 30 Tagen, Buddy-Reads gestartet, Buddy-Reads beendet, Communities (public communities that exist),
+  Communities (30 Tage), Mitglieder in Communities (active members across public communities) — and under them „Bestehende Gruppen,
+  Communities und Buddy-Reads. Gelöschte zählen nicht mit.“ (a deleted group is gone with its reads, nothing keeps its number).
+  Shown once the numbers are read; a failed read leaves them out.
 - Nächstes Wochenende (eyebrow, and "Alle Wochenenden ›" → `/orga/wochenenden`): the next one as a raised card —
   its title in the serif, dates · place in mono, the faces of up to five who are going and "<n> dabei" → 
   `/orga/wochenenden`; none: a row "Gerade ist kein Wochenende geplant."

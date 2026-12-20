@@ -74,13 +74,16 @@ export const orga = {
     codes: 'Codes',
     codesActive: (n: number) => `${n} aktiv`,
 
-    /** Groups and buddy reads: only numbers, never a name. */
+    /** Groups, communities and buddy reads: only numbers, never a name. */
     groups: 'Gruppen',
     groupsCreated: 'Gruppen angelegt',
     groupsLast30: 'Neu in 30 Tagen',
     buddyReadsStarted: 'Buddy-Reads gestartet',
     buddyReadsFinished: 'Buddy-Reads beendet',
-    groupsHint: 'Bestehende Gruppen und Buddy-Reads. Gelöschte zählen nicht mit.',
+    communities: 'Communities',
+    communitiesLast30: 'Communities (30 Tage)',
+    communityMembers: 'Mitglieder in Communities',
+    groupsHint: 'Bestehende Gruppen, Communities und Buddy-Reads. Gelöschte zählen nicht mit.',
 
     safety: 'Sicherheit',
     reports: 'Meldungen',
