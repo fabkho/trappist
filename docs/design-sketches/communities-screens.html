@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="de" data-theme="papier">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Communities · Designskizzen</title>
+<script>
+  if (new URLSearchParams(location.search).get('theme') === 'blau') {
+    document.documentElement.dataset.theme = 'blau'
+  }
+</script>
+<link rel="stylesheet" href="_tokens.css">
+<link rel="stylesheet" href="_sketch.css">
+<style>
+.defs { position: absolute; width: 0; height: 0; }
+.variant { margin-bottom: 12px; }
+.shot { width: 390px; }
+.shot > h3 { font: 600 17px/1.25 var(--font-sans); margin-bottom: 4px; }
+.shot > p.what { color: #555; font-size: 13px; line-height: 1.5; min-height: 78px; margin-bottom: 14px; }
+.facts { width: 2070px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px 24px; padding: 18px 22px; background: rgb(255 255 255 / .55); border-radius: 12px; }
+.facts dt { font: 500 11px/20px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: #666; }
+.facts dd { font: 400 13px/1.5 var(--font-sans); color: #444; }
+button, input, textarea { font: inherit; color: inherit; }
+button { border: 0; background: none; }
+.search { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 99px; background: var(--color-fill); }
+.search input, .field input, .textarea textarea { width: 100%; min-width: 0; outline-offset: 3px; border: 0; background: transparent; }
+input::placeholder, textarea::placeholder { opacity: 1; color: var(--color-ink-faint); }
+.art { width: 46px; height: 46px; border-radius: 50%; flex: none; display: block; box-shadow: var(--elevation-cover); }
+.art.hero { width: 84px; height: 84px; }
+.public { display: inline-flex; align-items: center; gap: 5px; }
+.public .i { width: 13px; height: 13px; }
+.discovery { padding-top: 16px; }
+.discovery > .btn { margin-top: 12px; }
+.directory { display: grid; gap: 18px; margin-top: 23px; }
+.community { display: flex; align-items: center; gap: 10px; min-height: 81px; padding: 7px 0; border-top: var(--stroke-hairline) solid var(--color-hairline); }
+.community .headline { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.community .headline .i { width: 13px; height: 13px; color: var(--color-accent-ink); }
+.community .desc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.community .meta { font-size: 10px; margin-top: 3px; }
+.state { padding: 4px 8px; border-radius: 99px; background: var(--color-accent-soft); color: var(--color-accent-ink); }
+.state.open { background: var(--color-fill); color: var(--color-ink-muted); }
+[data-backdrop] { position: absolute; inset: 47px 0 0; isolation: isolate; }
+[data-backdrop] .chat { top: 0; }
+.sheet { padding-bottom: 32px; }
+.sheet.compact { padding-bottom: 36px; }
+.shead { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; height: 52px; padding: 0 var(--spacing-screen); }
+.shead .action { justify-self: end; color: var(--color-accent-ink); font-weight: 500; }
+.shead .cancel { justify-self: start; color: var(--color-ink-muted); }
+.identity { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 7px; padding: 7px var(--spacing-screen) 15px; }
+.identity .title { margin-top: 5px; }
+.identity .caption { max-width: 292px; }
+.preview .identity { gap: 10px; padding: 14px var(--spacing-screen) 24px; }
+.info .identity .art { width: 66px; height: 66px; }
+.member .avatar, .pick .avatar, .run .avatar { width: 30px; height: 30px; font-size: 10px; }
+.member, .pick { min-height: 43px; }
+.member .meta { font-size: 10px; }
+.info .settings .r { gap: 9px; }
+.info .settings .switch { margin-left: auto; }
+.info .group-caption { margin-top: 5px; }
+.danger, .r .danger { color: var(--color-error); }
+.chat { position: absolute; inset: 47px 0 0; }
+.ctop { position: absolute; top: 8px; left: 14px; right: 14px; z-index: 1; }
+.chat .identity { padding-top: 64px; padding-bottom: 16px; }
+.chat .identity .art { width: 60px; height: 60px; }
+.chat .identity .title { font-family: var(--font-serif); }
+.thread { display: flex; flex-direction: column; justify-content: flex-end; gap: 11px; position: absolute; top: 218px; bottom: 130px; left: 12px; right: 12px; }
+.sys { text-align: center; color: var(--color-ink-faint); font-size: var(--text-caption); line-height: 18px; }
+.run { display: flex; align-items: flex-end; gap: 6px; }
+.run .col { align-items: flex-start; gap: 3px; max-width: 78%; }
+.who { font-size: var(--text-footnote); font-weight: 500; color: var(--color-ink-muted); padding: 0 6px 2px; }
+.bub { background: var(--color-surface-raised); padding: 9px 13px; border-radius: var(--radius-lg); line-height: 20px; box-shadow: inset 0 0 0 .5px var(--color-hairline), var(--elevation-raised); }
+.bub.tail { border-bottom-left-radius: var(--radius-tail); }
+.mine { justify-content: flex-end; }
+.mine .bub { background: var(--color-accent-soft); color: var(--color-accent-ink); border-bottom-left-radius: var(--radius-lg); border-bottom-right-radius: var(--radius-tail); }
+.dock { position: absolute; inset: auto 12px 30px; }
+.chips { display: flex; gap: 8px; padding: 0 2px 8px; }
+.gchip { height: 32px; border-radius: 99px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-caption); }
+.gchip .i { width: 15px; height: 15px; }
+.capsule { display: flex; align-items: center; justify-content: space-between; min-height: 48px; border-radius: 24px; padding: 0 6px 0 16px; box-shadow: inset 0 0 0 .5px var(--color-hairline-strong), var(--elevation-float); }
+.send { width: 36px; height: 36px; border-radius: 99px; background: var(--color-ink); color: var(--color-on-ink); display: grid; place-items: center; }
+.create .page { padding-top: 8px; }
+.create .textarea textarea { resize: none; }
+.photo { display: flex; align-items: center; gap: 12px; text-align: left; }
+.photo .slot { display: grid; place-items: center; width: 58px; height: 58px; border: 1px dashed var(--color-hairline-strong); border-radius: 50%; color: var(--color-ink-muted); }
+.picker { display: grid; gap: 8px; }
+.pick input { width: 19px; height: 19px; accent-color: var(--color-ink); }
+</style>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="back" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M10 20a2 2 0 0 0 4 0M18 8a6 6 0 1 0-12 0c0 6-2 8-2 8h16s-2-2-2-8Z"/></symbol>
+  <symbol id="bell-off" viewBox="0 0 24 24"><path d="m3 3 18 18M10 20a2 2 0 0 0 4 0M18 13V8a6 6 0 0 0-9-5M6 8c0 6-2 8-2 8h12"/></symbol>
+  <symbol id="leave" viewBox="0 0 24 24"><path d="M11 4H5v16h6m-2-8h11m-4-4 4 4-4 4"/></symbol>
+  <symbol id="camera" viewBox="0 0 24 24"><path d="M4 7h4l2-3h4l2 3h4v13H4Z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M6 11v1a6 6 0 0 0 12 0v-1m-6 7v3"/></symbol>
+  <symbol id="walk" viewBox="0 0 80 80"><rect width="80" height="80" fill="#45575b"/><circle cx="55" cy="24" r="10" fill="#ebc582"/><path fill="#78908a" d="M0 49 23 25l23 24 15-12 19 18v25H0Z"/><path fill="#2f4446" d="M0 58 22 47l17 12 19-9 22 12v18H0Z"/><path d="M18 80q33-11 24-19" fill="none" stroke="#d5b682" stroke-width="3"/></symbol>
+  <symbol id="studio" viewBox="0 0 80 80"><rect width="80" height="80" fill="#b97862"/><ellipse cx="40" cy="61" rx="30" ry="6" fill="#a26350"/><path fill="#efd4ac" d="M25 29h30l-5 29H30Z"/><path d="M53 34h6a7 7 0 0 1-7 12M35 21q-5-7 0-12m10 12q-5-7 0-12" fill="none" stroke="#efd4ac" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="window" viewBox="0 0 80 80"><rect width="80" height="80" fill="#536674"/><rect x="18" y="16" width="44" height="48" rx="4" fill="#c6d6c3"/><path d="M18 49q14-16 29-8l15 7v16H18Z" fill="#8da69c"/><path d="M40 16v48M18 39h44" fill="none" stroke="#536674" stroke-width="3"/><circle cx="48" cy="29" r="5" fill="#f2d89e"/></symbol>
+  <symbol id="leaves" viewBox="0 0 80 80"><rect width="80" height="80" fill="#dbc797"/><path d="M38 66q10-24 5-49" fill="none" stroke="#485d49" stroke-width="3"/><path fill="#68835f" d="M44 40q0-24 19-27 4 21-19 27m-1 12q-3-24-25-25-1 23 25 25m-2 9q8-18 25-16-5 17-25 16"/></symbol>
+  <symbol id="post" viewBox="0 0 80 80"><rect width="80" height="80" fill="#927780"/><rect x="15" y="23" width="50" height="35" rx="4" fill="#eed8c1"/><path d="m16 26 24 19 24-19M17 56l16-15m30 15L47 41" fill="none" stroke="#927780" stroke-width="2"/></symbol>
+</svg>
+<h1>Communities · Fünf Ansichten</h1>
+<p class="intro">Von der Suche bis zur eigenen Community: So unterscheiden sich der öffentliche Einblick und das, was du siehst, wenn du dabei bist.</p>
+<main>
+<section class="variant" aria-label="Community-Ansichten">
+<div class="row-of-phones">
+  <article class="shot">
+    <p class="cap">C1 · Übersicht</p>
+    <h3>Communities entdecken</h3>
+    <p class="what">Deine Communities stehen oben. Unter „Entdecken“ findest du weitere öffentliche Communities, sortiert nach letzter Aktivität.</p>
+    <div class="phone" id="c1-discovery">
+      <div class="status"><span>9:41</span><i></i></div>
+      <div class="discovery-body">
+        <header class="topbar"><span class="round"><svg class="i" aria-hidden="true"><use href="#back"/></svg></span><span class="mid headline">Communities</span></header>
+        <div class="page discovery">
+          <label class="search"><svg class="i faint" aria-hidden="true"><use href="#search"/></svg><input type="search" aria-label="Community suchen" placeholder="Community suchen"></label>
+          <button type="button" class="btn primary md block"><svg class="i" aria-hidden="true"><use href="#plus"/></svg>Neue Community</button>
+          <div class="directory">
+            <section>
+              <h4 class="eyebrow group-label">Deine Communities</h4>
+              <div class="community">
+                <svg class="art" aria-hidden="true"><use href="#walk"/></svg>
+                <div class="grow"><p class="headline">Abendspaziergänge <svg class="i" role="img" aria-label="Öffentlich"><use href="#globe"/></svg></p><p class="caption muted desc">Kleine Runden nach Feierabend</p><p class="meta">18 Mitglieder</p></div>
+                <span class="state caption">Dabei</span>
+              </div>
+              <div class="community">
+                <svg class="art" aria-hidden="true"><use href="#studio"/></svg>
+                <div class="grow"><p class="headline">Offenes Atelier <svg class="i" role="img" aria-label="Öffentlich"><use href="#globe"/></svg></p><p class="caption muted desc">Was gerade auf dem Tisch liegt</p><p class="meta">31 Mitglieder</p></div>
+                <span class="state caption">Dabei</span>
+              </div>
+            </section>
+            <section>
+              <h4 class="eyebrow group-label">Entdecken</h4>
+              <div class="community">
+                <svg class="art" aria-hidden="true"><use href="#window"/></svg>
+                <div class="grow"><p class="headline">Stadtfenster <svg class="i" role="img" aria-label="Öffentlich"><use href="#globe"/></svg></p><p class="caption muted desc">Kleine Entdeckungen ums Eck</p><p class="meta">42 Mitglieder</p></div>
+                <button type="button" class="btn secondary sm">Beitreten</button>
+              </div>
+              <div class="community">
+                <svg class="art" aria-hidden="true"><use href="#leaves"/></svg>
+                <div class="grow"><p class="headline">Grün am Fenster <svg class="i" role="img" aria-label="Öffentlich"><use href="#globe"/></svg></p><p class="caption muted desc">Ableger und Tipps für die Fensterbank</p><p class="meta">24 Mitglieder</p></div>
+                <span class="state open caption">Offen</span>
+              </div>
+              <div class="community">
+                <svg class="art" aria-hidden="true"><use href="#post"/></svg>
+                <div class="grow"><p class="headline">Sonntagspost <svg class="i" role="img" aria-label="Öffentlich"><use href="#globe"/></svg></p><p class="caption muted desc">Eine gute Nachricht zum Wochenende</p><p class="meta">16 Mitglieder</p></div>
+                <span class="state open caption">Offen</span>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+      <div class="home"></div>
+    </div>
+  </article>
+
+  <article class="shot">
+    <p class="cap">C2 · Vor dem Beitritt</p>
+    <h3>Öffentliche Vorschau</h3>
+    <p class="what">Wenn du nicht dabei bist, siehst du nur diese öffentlichen Angaben. Bilder sehen nur angemeldete Mitglieder der App. Keine Mitgliederlisten (auch keine früheren Mitglieder), Nachrichten oder Chatmedien.</p>
+    <div class="phone" id="c2-preview">
+      <div class="status"><span>9:41</span><i></i></div>
+      <div data-backdrop=".discovery-body" aria-hidden="true" inert></div>
+      <div class="scrim"></div>
+      <div class="sheet compact preview">
+        <div class="grabber"></div>
+        <header class="shead"><span></span><span class="headline">Community</span><button type="button" class="action">Fertig</button></header>
+        <div class="identity">
+          <svg class="art hero" aria-hidden="true"><use href="#window"/></svg>
+          <p class="meta public"><svg class="i" aria-hidden="true"><use href="#globe"/></svg>Öffentlich</p>
+          <p class="title">Stadtfenster</p>
+          <p class="callout muted">Kleine Entdeckungen ums Eck: ein schöner Innenhof, ein neuer Kiosk oder der beste Platz für die Abendsonne.</p>
+          <p class="meta">42 Mitglieder</p>
+        </div>
+        <div class="page"><button type="button" class="btn primary block">Beitreten</button></div>
+      </div>
+      <div class="home"></div>
+    </div>
+  </article>
+
+  <article class="shot">
+    <p class="cap">C3 · Als Mitglied</p>
+    <h3>Community-Info</h3>
+    <p class="what">Wenn du dabei bist, siehst du die Mitglieder. Benachrichtigungen sind zunächst aus; du kannst sie einschalten. „Stumm“ bleibt eine eigene Einstellung.</p>
+    <div class="phone" id="c3-info-member">
+      <div class="status"><span>9:41</span><i></i></div>
+      <div data-backdrop="#c4-community-chat .chat" aria-hidden="true" inert></div>
+      <div class="scrim"></div>
+      <div class="sheet info">
+        <div class="grabber"></div>
+        <header class="shead"><span></span><span class="headline">Community-Info</span><button type="button" class="action">Fertig</button></header>
+        <div class="identity">
+          <svg class="art hero" aria-hidden="true"><use href="#walk"/></svg>
+          <p class="title">Abendspaziergänge</p>
+          <p class="caption muted">Kleine Runden nach Feierabend. Teile deine Lieblingswege oder verabrede dich für eine Runde.</p>
+          <p class="meta public"><svg class="i" role="img" aria-label="Öffentlich"><use href="#globe"/></svg>Community · 18 Mitglieder</p>
+        </div>
+        <div class="page col g16">
+          <section>
+            <h4 class="eyebrow group-label">Mitglieder</h4>
+            <div class="group">
+              <div class="r member"><span class="avatar">MS</span><span class="grow">Mira</span><span class="meta">Admin</span><svg class="i chev" aria-hidden="true"><use href="#chev"/></svg></div>
+              <div class="r member"><span class="avatar">LB</span><span class="grow">Lena <span class="faint">(du)</span></span><svg class="i chev" aria-hidden="true"><use href="#chev"/></svg></div>
+              <div class="r member"><span class="avatar">NT</span><span class="grow">Nele</span><svg class="i chev" aria-hidden="true"><use href="#chev"/></svg></div>
+              <div class="r member"><span class="grow">Alle 18 Mitglieder</span><svg class="i chev" aria-hidden="true"><use href="#chev"/></svg></div>
+            </div>
+          </section>
+          <section class="settings">
+            <h4 class="eyebrow group-label">Einstellungen</h4>
+            <div class="group">
+              <div class="r indent"><svg class="i ic" aria-hidden="true"><use href="#bell"/></svg><span class="lbl" id="notifications-label">Benachrichtigungen</span><button type="button" class="switch" role="switch" aria-checked="false" aria-labelledby="notifications-label"></button></div>
+              <div class="r indent"><svg class="i ic" aria-hidden="true"><use href="#bell-off"/></svg><span class="lbl">Stumm</span><span class="val">Aus</span><svg class="i chev" aria-hidden="true"><use href="#chev"/></svg></div>
+            </div>
+            <p class="group-caption">Schalte Benachrichtigungen ein, wenn du über neue Nachrichten informiert werden möchtest.</p>
+          </section>
+          <div class="group"><div class="r"><svg class="i danger" aria-hidden="true"><use href="#leave"/></svg><span class="danger">Community verlassen</span></div></div>
+        </div>
+      </div>
+      <div class="home"></div>
+    </div>
+  </article>
+
+  <article class="shot">
+    <p class="cap">C4 · Gespräch</p>
+    <h3>Community-Chat</h3>
+    <p class="what">Der Kopf zeigt, dass die Community öffentlich ist. Über einer Nachrichtenfolge steht der Name. Foto, GIF und Sprachnachricht bleiben wie gewohnt.</p>
+    <div class="phone" id="c4-community-chat">
+      <div class="status"><span>9:41</span><i></i></div>
+      <div class="chat">
+        <header class="ctop flex between"><button type="button" class="round" aria-label="Zurück"><svg class="i" aria-hidden="true"><use href="#back"/></svg></button><button type="button" class="round" aria-label="Community-Info"><svg class="i" aria-hidden="true"><use href="#info"/></svg></button></header>
+        <div class="identity">
+          <svg class="art hero" aria-hidden="true"><use href="#walk"/></svg>
+          <p class="title">Abendspaziergänge</p>
+          <p class="meta public"><svg class="i" role="img" aria-label="Öffentlich"><use href="#globe"/></svg>Community · 18 Mitglieder</p>
+        </div>
+        <div class="thread">
+          <div class="tc meta">Heute</div>
+          <div class="sys"><p>Mira hat die Community erstellt.</p><p>Lena ist beigetreten.</p></div>
+          <div class="run"><span class="avatar" aria-hidden="true">MS</span><div class="col"><span class="who">Mira</span><p class="bub">Wer mag heute noch eine Runde drehen?</p><p class="bub tail">Ich bin ab sieben am Kanal.</p></div></div>
+          <div class="run"><span class="avatar" aria-hidden="true">NT</span><div class="col"><span class="who">Nele</span><p class="bub tail">Gern! Treffen wir uns an der kleinen Brücke?</p></div></div>
+          <div class="run mine"><div class="col"><p class="bub tail">Ich bringe Tee mit.</p></div></div>
+        </div>
+        <div class="dock">
+          <div class="chips"><button type="button" class="gchip glass edge"><svg class="i" aria-hidden="true"><use href="#camera"/></svg>Foto</button><button type="button" class="gchip glass edge figures">GIF</button></div>
+          <div class="capsule glass"><span class="faint">Nachricht</span><button type="button" class="send" aria-label="Sprachnachricht"><svg class="i" aria-hidden="true"><use href="#mic"/></svg></button></div>
+        </div>
+      </div>
+      <div class="home"></div>
+    </div>
+  </article>
+
+  <article class="shot">
+    <p class="cap">C5 · Erstellen</p>
+    <h3>Neue Community</h3>
+    <p class="what">Du kannst 0–199 Mitglieder direkt hinzufügen. Du wirst Admin. Benachrichtigungen sind standardmäßig aus.</p>
+    <div class="phone" id="c5-create">
+      <div class="status"><span>9:41</span><i></i></div>
+      <div data-backdrop=".discovery-body" aria-hidden="true" inert></div>
+      <div class="scrim"></div>
+      <div class="sheet create">
+        <div class="grabber"></div>
+        <header class="shead"><button type="button" class="cancel subhead">Abbrechen</button><span class="headline">Neue Community</span><span></span></header>
+        <div class="page col g16">
+          <div class="field"><label for="community-title">Titel</label><div class="in"><input id="community-title" value="Küchentisch" required></div></div>
+          <div class="field">
+            <label for="community-desc">Beschreibung · optional</label>
+            <div class="textarea"><textarea id="community-desc" rows="2" maxlength="200" placeholder="Worum geht’s bei euch?"></textarea><p class="meta">0 / 200</p></div>
+          </div>
+          <button type="button" class="photo"><span class="slot"><svg class="i" aria-hidden="true"><use href="#camera"/></svg></span><span><span class="headline">Bild wählen</span><br><span class="caption muted">Optional</span></span></button>
+          <section class="picker" aria-label="Mitglieder hinzufügen">
+            <div class="flex between center"><h4 class="headline">Mitglieder hinzufügen</h4><span class="caption muted">Optional</span></div>
+            <label class="search"><svg class="i faint" aria-hidden="true"><use href="#search"/></svg><input type="search" aria-label="Namen suchen" placeholder="Namen suchen"></label>
+            <div class="group">
+              <label class="r pick"><span class="avatar" aria-hidden="true">JM</span><span class="grow">Juna</span><input type="checkbox" checked></label>
+              <label class="r pick"><span class="avatar" aria-hidden="true">NT</span><span class="grow">Nele</span><input type="checkbox"></label>
+            </div>
+            <p class="caption muted">1 ausgewählt · Die ausgewählten Personen sind sofort dabei.</p>
+          </section>
+          <div class="flex g8"><button type="button" class="btn secondary md grow">Leer starten</button><button type="button" class="btn primary md">Community erstellen</button></div>
+        </div>
+      </div>
+      <div class="home"></div>
+    </div>
+  </article>
+</div>
+</section>
+
+<dl class="facts" aria-label="Regeln für Communities">
+  <div><dt>Sichtbarkeit</dt><dd>Öffentlich für alle registrierten Mitglieder der App.</dd></div>
+  <div><dt>Reihenfolge</dt><dd>Eigene Communities zuerst, danach weitere nach letzter Aktivität.</dd></div>
+  <div><dt>Beitritt &amp; Austritt</dt><dd>Du kannst jederzeit beitreten und wieder austreten.</dd></div>
+  <div><dt>Verlauf</dt><dd>Wenn du beitrittst, siehst du auch alle früheren Nachrichten.</dd></div>
+  <div><dt>Buddy-Reads</dt><dd>Gibt es in Communities nicht.</dd></div>
+  <div><dt>Benachrichtigungen</dt><dd>Standardmäßig aus; „Stumm“ bleibt separat.</dd></div>
+  <div><dt>Beschreibung</dt><dd>Optional. Wenn angegeben: 1–200 Zeichen.</dd></div>
+  <div><dt>Bild</dt><dd>Wie beim Gruppenbild; sichtbar für angemeldete Mitglieder der App.</dd></div>
+  <div><dt>Blockieren</dt><dd>Blockierte Paare sehen einander in der Community nicht. Die Community bleibt gelistet.</dd></div>
+  <div><dt>Erstellen</dt><dd>Für das Erstellen von Communities gilt ein Rate-Limit.</dd></div>
+</dl>
+<script>
+  for (const backdrop of document.querySelectorAll('[data-backdrop]')) {
+    backdrop.append(document.querySelector(backdrop.dataset.backdrop).cloneNode(true))
+  }
+</script>
+</body>
+</html>
