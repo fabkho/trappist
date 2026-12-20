@@ -1,41 +1,40 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, reactive } from 'vue'
 import GroupNewSheet from '~/components/group/GroupNewSheet.vue'
 import { uiStubs } from './stubs'
 
 /**
- * „Neue Gruppe“ (components/group/GroupNewSheet.vue, docs/plans/groups.md, g4): one `UiSheet`, two steps. Since @fabkho/ui
- * v0.8.0 the way back from step 2 is the sheet's own `back` (a configurable left word: „Zurück“ where Cancel stands),
- * not a quiet button in the body — Cancel stays on step 1 and the sheet's Cancel would drop the choice. The store and the
- * base's sheet stand in for here; `tests/group-manage-store.test.ts` holds the real store to the stack.
+ * „Neue Gruppe“ (components/group/GroupNewSheet.vue, docs/plans/groups.md, g4–g5; mock idea B · Aufklappbare
+ * Personensuche): one single sheet — the serif name on a writing line with its counter, the optional round
+ * picture, the collapsible „Wer ist dabei?“ member search (Friends pill, direct-add suggestions, the selected
+ * tray always visible with the minimum-two hint) and one footer action „Erstellen“. The store and the base's
+ * sheet stand in for here; `tests/group-manage-store.test.ts` holds the real store to the stack.
  */
 
 const store = reactive({
   open: true,
-  step: 'who' as 'who' | 'name',
   picked: ['b', 'c'] as string[],
   title: '',
-  canContinue: true,
   canCreate: false,
   error: null as string | null,
   photo: null as Blob | null,
   photoUrl: null as string | null,
-  setPhoto: vi.fn(),
-  options: [{ id: 'b', name: 'Berit Brandt', avatarUrl: null }],
+  setPhoto: vi.fn((blob: Blob | null) => {
+    store.photo = blob
+    store.photoUrl = blob ? 'blob:group' : null
+  }),
+  options: [
+    { id: 'b', name: 'Berit Brandt', avatarUrl: null },
+    { id: 'c', name: 'Clara Keller', avatarUrl: null },
+    { id: 'd', name: 'Dora Winter', avatarUrl: null },
+  ] as Array<{ id: string; name: string; avatarUrl: string | null }>,
   optionsLoading: false,
   optionsError: null as string | null,
   maxPicked: 29,
   reload: vi.fn(),
-  next: vi.fn(() => {
-    store.step = 'name'
-    return true
-  }),
-  back: vi.fn(() => {
-    store.step = 'who'
-  }),
   close: vi.fn(),
-  create: vi.fn(async () => null),
+  create: vi.fn(async (): Promise<string | null> => null),
 })
 vi.mock('~/stores/groupNew', () => ({ useGroupNewStore: () => store }))
 
@@ -44,33 +43,17 @@ const UiSheet = defineComponent({
     open: Boolean,
     title: { type: String, default: '' },
     testid: { type: String, default: '' },
-    cancel: { type: Boolean, default: true },
-    back: { type: String, default: undefined },
-    action: { type: String, default: undefined },
   },
-  emits: ['update:open', 'action', 'back'],
+  emits: ['update:open'],
   setup: (props, { slots, emit }) => () =>
     props.open
-      ? h('section', { 'data-testid': props.testid, 'data-action': props.action ?? '' }, [
-          // The left word: `back` takes Cancel's place (UiSheet's own precedence).
-          props.back
-            ? h('button', { type: 'button', 'data-testid': `${props.testid}.back`, onClick: () => emit('back') }, props.back)
-            : props.cancel
-              ? h('button', { type: 'button', 'data-testid': `${props.testid}.cancel` }, 'Abbrechen')
-              : null,
+      ? h('section', { 'data-testid': props.testid }, [
+          h('button', { type: 'button', 'data-testid': `${props.testid}.cancel`, onClick: () => emit('update:open', false) }, 'Abbrechen'),
+          h('h2', props.title),
           slots.default?.(),
         ])
       : null,
 })
-const GroupMemberPicker = defineComponent({
-  props: { options: { type: Array, default: () => [] }, modelValue: { type: Array, default: () => [] } },
-  setup: () => () => h('div', { 'data-testid': 'picker' }),
-})
-const UiField = defineComponent({
-  props: { modelValue: { type: String, default: '' }, label: { type: String, default: '' } },
-  setup: (props, { attrs }) => () => h('label', attrs, [props.label, h('input', { value: props.modelValue })]),
-})
-
 const choose = vi.fn()
 const PhotoChoose = defineComponent({
   emits: ['picked', 'unreadable'],
@@ -79,116 +62,220 @@ const PhotoChoose = defineComponent({
     return () => h('div', { 'data-testid': 'photoChoose' })
   },
 })
+const ErrorBanner = defineComponent({
+  inheritAttrs: false,
+  setup: (_, { slots, attrs }) => () => h('p', { role: 'alert', ...attrs }, slots.default?.()),
+})
 
-const ErrorBanner = defineComponent({ setup: (_, { slots }) => () => h('p', { role: 'alert' }, slots.default?.()) })
-const render = () => mount(GroupNewSheet, { global: { components: { ...uiStubs, UiSheet, UiField, GroupMemberPicker, PhotoChoose, ErrorBanner } } })
+const navigateTo = vi.fn()
+const render = (attach = false) => {
+  vi.stubGlobal('navigateTo', navigateTo)
+  return mount(GroupNewSheet, {
+    attachTo: attach ? document.body : undefined,
+    global: { components: { ...uiStubs, UiSheet, PhotoChoose, ErrorBanner } },
+  })
+}
 
 beforeEach(() => {
-  store.step = 'who'
+  navigateTo.mockReset()
+  choose.mockClear()
+  store.open = true
+  store.title = ''
+  store.canCreate = false
   store.picked = ['b', 'c']
   store.photo = null
   store.photoUrl = null
-  store.options = [{ id: 'b', name: 'Berit Brandt', avatarUrl: null }]
+  store.error = null
+  store.options = [
+    { id: 'b', name: 'Berit Brandt', avatarUrl: null },
+    { id: 'c', name: 'Clara Keller', avatarUrl: null },
+    { id: 'd', name: 'Dora Winter', avatarUrl: null },
+  ]
   store.optionsLoading = false
   store.optionsError = null
+  store.maxPicked = 29
   store.setPhoto.mockClear()
-  choose.mockClear()
-  store.next.mockClear()
-  store.back.mockClear()
-  store.reload.mockClear()
+  store.reload.mockReset()
+  store.create.mockReset()
+  store.create.mockResolvedValue(null)
+  store.close.mockClear()
 })
 
 describe('the new group sheet', () => {
-  it('opens on „Wer ist dabei?“ with Cancel at the sheet’s left', () => {
+  it('is one idea B sheet: serif name line + counter, optional photo, collapsible members with search pill, tray and Erstellen footer', () => {
     const wrapper = render()
-    expect(wrapper.get('[data-testid="groupNew.heading"]').text()).toBe('Wer ist dabei?')
+    expect(wrapper.get('[data-testid="groupNew"] h2').text()).toBe('Neue Gruppe')
     expect(wrapper.get('[data-testid="groupNew.cancel"]').text()).toBe('Abbrechen')
     expect(wrapper.find('[data-testid="groupNew.back"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="groupNew"]').attributes('data-action')).toBe('Weiter')
+    expect(wrapper.find('[data-testid="groupNew.nameStep"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="groupNew.title"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="groupNew.counter"]').text()).toBe('0 von 60')
+    expect(wrapper.text()).toContain('Name der Gruppe')
+
+    expect(wrapper.get('[data-testid="groupNew.photo"]').attributes('aria-label')).toBe('Bild wählen')
+    expect(wrapper.get('[data-testid="groupNew.photo"] [data-icon="camera"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="groupNew.photo"]').text()).toContain('Optional')
+
+    const heading = wrapper.get('[data-testid="groupNew.heading"]')
+    expect(heading.text()).toContain('Wer ist dabei?')
+    expect(heading.attributes('aria-expanded')).toBe('true')
+    expect(heading.attributes('aria-controls')).toBe('groupNew-members')
+    expect(wrapper.get('[data-testid="groupNew.picker"]').text()).toContain('Dora Winter')
+    expect(wrapper.get('[data-testid="groupNew.searchField"]').classes()).toEqual(expect.arrayContaining(['rounded-pill', 'bg-fill-strong']))
+    expect(wrapper.get('[data-testid="groupNew.search"]').attributes('placeholder')).toBe('Namen suchen')
+    expect(wrapper.get('[data-testid="groupNew.resultsLabel"]').text()).toBe('Vorschläge')
+
+    expect(wrapper.get('[data-testid="groupNew.picker.count"]').text()).toBe('2 ausgewählt · mind. 2 weitere')
+    expect(wrapper.get('[data-testid="groupNew.directNote"]').text()).toBe(
+      'Alle, die du wählst, sind sofort in der Gruppe und können sie jederzeit verlassen.',
+    )
+    expect(wrapper.find('[data-testid="groupNew.validation"]').exists()).toBe(false)
+    const action = wrapper.get('[data-testid="groupNew.action"]')
+    expect(action.text()).toBe('Erstellen')
+    expect(action.attributes('disabled')).toBeDefined()
   })
 
-  it('hands the left side to „Zurück“ on step 2 and keeps it out of the body', () => {
-    store.step = 'name'
+  it('collapses search and suggestions while the tray stays visible; the header toggles with aria-expanded and is a keyboard button', async () => {
+    store.picked = ['b']
     const wrapper = render()
-    expect(wrapper.get('[data-testid="groupNew.back"]').text()).toBe('Zurück')
-    expect(wrapper.find('[data-testid="groupNew.cancel"]').exists()).toBe(false)
-    // No second way back in the body: the left word is the sheet's, the body holds the heading, the picture slot, the field and the note.
-    const body = wrapper.get('[data-testid="groupNew.nameStep"]')
-    expect(body.findAll('button').map((b) => b.attributes('data-testid'))).toEqual(['groupNew.photo'])
-    expect(wrapper.get('[data-testid="groupNew"]').attributes('data-action')).toBe('Erstellen')
+    const heading = wrapper.get('[data-testid="groupNew.heading"]')
+    expect(heading.element.tagName).toBe('BUTTON')
+    expect(wrapper.get('[data-testid="groupNew.search"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-testid="groupNew.validation"]').text()).toBe('Wähle mindestens 2 weitere Mitglieder aus.')
+
+    await heading.trigger('click')
+    expect(heading.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.find('[data-testid="groupNew.search"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="groupNew.results"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="groupNew.tray"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-testid="groupNew.picker.count"]').text()).toBe('1 ausgewählt · mind. 2 weitere')
+    expect(wrapper.get('[data-testid="groupNew.remove.b"]').isVisible()).toBe(true)
+
+    await heading.trigger('click')
+    expect(heading.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('[data-testid="groupNew.search"]').isVisible()).toBe(true)
   })
 
-  it('goes back to step 1 on the sheet’s back, the choice and the name staying', async () => {
-    store.step = 'name'
+  it('uses the pill to search, adds directly from the suggestions, shows and removes chips, enforces the minimum and the cap', async () => {
+    store.picked = []
+    const wrapper = render()
+    const search = wrapper.get('[data-testid="groupNew.search"]')
+    await search.setValue('dora')
+    expect(wrapper.get('[data-testid="groupNew.resultsLabel"]').text()).toBe('Suchergebnisse')
+    expect(wrapper.find('[data-testid="groupNew.picker.option.d"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="groupNew.picker.option.b"]').exists()).toBe(false)
+    await wrapper.get('[data-testid="groupNew.searchClear"]').trigger('click')
+    expect(wrapper.get('[data-testid="groupNew.resultsLabel"]').text()).toBe('Vorschläge')
+
+    await wrapper.get('[data-testid="groupNew.picker.option.c"]').trigger('click')
+    expect(store.picked).toEqual(['c'])
+    expect(wrapper.get('[data-testid="groupNew.picker.count"]').text()).toBe('1 ausgewählt · mind. 2 weitere')
+    expect(wrapper.get('[data-testid="groupNew.validation"]').text()).toBe('Wähle mindestens 2 weitere Mitglieder aus.')
+    await wrapper.get('[data-testid="groupNew.picker.option.d"]').trigger('click')
+    expect(store.picked).toEqual(['c', 'd'])
+    expect(wrapper.find('[data-testid="groupNew.validation"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="groupNew.picker.count"]').text()).toBe('2 ausgewählt · mind. 2 weitere')
+    const chip = wrapper.get('[data-testid="groupNew.remove.c"]')
+    expect(chip.attributes('aria-label')).toBe('Clara Keller entfernen')
+    expect(chip.text()).toContain('Clara')
+    await chip.trigger('click')
+    expect(store.picked).toEqual(['d'])
+    expect(wrapper.get('[data-testid="groupNew.validation"]').exists()).toBe(true)
+
+    await wrapper.get('[data-testid="groupNew.picker.option.c"]').trigger('click')
+    expect(store.picked).toEqual(['d', 'c'])
+    store.maxPicked = 2
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('[data-testid="groupNew.picker.option.b"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-testid="groupNew.picker.option.c"]').exists()).toBe(false)
+  })
+
+  it('counts the title, enables Erstellen only when the store says so, creates and opens the new chat; a refusal stays in the sheet', async () => {
     store.title = 'Krimi-Runde'
     const wrapper = render()
-    await wrapper.get('[data-testid="groupNew.back"]').trigger('click')
-    expect(store.back).toHaveBeenCalledOnce()
-    await wrapper.vm.$nextTick()
-    expect(wrapper.get('[data-testid="groupNew.heading"]').text()).toBe('Wer ist dabei?')
-    expect(store.picked).toEqual(['b', 'c'])
-    expect(store.title).toBe('Krimi-Runde')
-  })
+    expect(wrapper.get('[data-testid="groupNew.counter"]').text()).toBe('11 von 60')
+    expect(wrapper.get('[data-testid="groupNew.action"]').attributes('disabled')).toBeDefined()
 
-  it('takes the sheet’s action as „Weiter“ on step 1 and as „Erstellen“ on step 2', async () => {
-    const wrapper = render()
-    wrapper.getComponent(UiSheet).vm.$emit('action')
+    store.canCreate = true
+    store.create.mockResolvedValue('g-new')
     await wrapper.vm.$nextTick()
-    expect(store.next).toHaveBeenCalledOnce()
-    expect(wrapper.get('[data-testid="groupNew"]').attributes('data-action')).toBe('Erstellen')
-    wrapper.getComponent(UiSheet).vm.$emit('action')
-    await wrapper.vm.$nextTick()
+    expect(wrapper.get('[data-testid="groupNew.action"]').attributes('disabled')).toBeUndefined()
+    await wrapper.get('[data-testid="groupNew.action"]').trigger('click')
     expect(store.create).toHaveBeenCalledOnce()
+    expect(navigateTo).toHaveBeenCalledWith('/friends/g-new')
+
+    store.error = 'Das hat nicht geklappt.'
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('[data-testid="groupNew.error"]').text()).toBe('Das hat nicht geklappt.')
   })
 
-  it('offers an optional round picture on step 2: a tap opens the picker, the cropped one is kept in the store', async () => {
-    store.step = 'name'
+  it('offers an optional round picture: a tap opens the picker, the cropped one is kept in the store', async () => {
     const wrapper = render()
     const slot = wrapper.get('[data-testid="groupNew.photo"]')
-    expect(slot.attributes('aria-label')).toBe('Bild wählen (optional)')
+    expect(slot.attributes('aria-label')).toBe('Bild wählen')
     await slot.trigger('click')
     expect(choose).toHaveBeenCalledOnce()
     const cropped = new Blob(['x'], { type: 'image/jpeg' })
     wrapper.getComponent(PhotoChoose).vm.$emit('picked', cropped)
+    await wrapper.vm.$nextTick()
     expect(store.setPhoto).toHaveBeenCalledWith(cropped)
+    expect(wrapper.get('[data-testid="groupNew.photoPreview"]').attributes('src')).toBe('blob:group')
+    expect(wrapper.get('[data-testid="groupNew.photo"]').attributes('aria-label')).toBe('Bild ändern')
   })
 
-  it('shows the chosen picture, lets her change or remove it, and says nothing is wrong without one', async () => {
-    store.step = 'name'
+  it('shows the chosen picture, lets her remove it, and says nothing is wrong without one', async () => {
     store.photo = new Blob(['x'], { type: 'image/jpeg' })
     store.photoUrl = 'blob:preview'
     const wrapper = render()
     expect(wrapper.get('[data-testid="groupNew.photoPreview"]').attributes('src')).toBe('blob:preview')
-    expect(wrapper.get('[data-testid="groupNew.photo"]').attributes('aria-label')).toBe('Bild ändern')
     await wrapper.get('[data-testid="groupNew.photoRemove"]').trigger('click')
     expect(store.setPhoto).toHaveBeenCalledWith(null)
   })
 
   it('tells her a file the browser cannot open, and keeps the sheet as it was', async () => {
-    store.step = 'name'
     const wrapper = render()
     wrapper.getComponent(PhotoChoose).vm.$emit('unreadable', 'Dieses Bild können wir nicht öffnen. Bitte wähle ein anderes.')
     await wrapper.vm.$nextTick()
     expect(wrapper.get('[role="alert"]').text()).toContain('nicht öffnen')
     expect(store.setPhoto).not.toHaveBeenCalled()
   })
-  it('shows loading and a retryable error in step 1 instead of an empty picker', async () => {
+
+  it('shows loading, a retryable error or nobody to add in the collapsible body, keeping the tray', async () => {
     store.optionsLoading = true
     const loading = render()
     expect(loading.get('[data-testid="groupNew.loading"]').text()).toContain('geladen')
-    expect(loading.find('[data-testid="groupNew.picker"]').exists()).toBe(false)
+    expect(loading.find('[data-testid="groupNew.search"]').exists()).toBe(false)
+    expect(loading.get('[data-testid="groupNew.tray"]').isVisible()).toBe(true)
     loading.unmount()
+
     store.optionsLoading = false
     store.optionsError = 'Die Mitglieder konnten nicht geladen werden.'
     const failed = render()
     expect(failed.get('[data-testid="groupNew.optionsError"]').text()).toContain('nicht geladen')
     await failed.get('[data-testid="groupNew.retry"]').trigger('click')
     expect(store.reload).toHaveBeenCalledOnce()
+    failed.unmount()
+
+    store.optionsError = null
+    store.options = []
+    const none = render()
+    expect(none.get('[data-testid="groupNew.none"]').text()).toBe('Es gibt gerade niemanden, den du hinzufügen kannst.')
   })
 
-  it('says nobody can be added yet without mentioning connections', () => {
-    store.options = []
+  it('takes the focus to the member heading when the sheet opens', async () => {
+    const wrapper = render(true)
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.get('[data-testid="groupNew.heading"]').element)
+    wrapper.unmount()
+    document.body.innerHTML = ''
+  })
+
+  it('closes through the sheet and keeps the form state until the next show', async () => {
+    store.title = 'Krimi-Runde'
     const wrapper = render()
-    expect(wrapper.get('[data-testid="groupNew.none"]').text()).toBe('Es gibt gerade niemanden, den du hinzufügen kannst.')
+    wrapper.getComponent(UiSheet).vm.$emit('update:open', false)
+    await wrapper.vm.$nextTick()
+    expect(store.open).toBe(false)
+    expect(wrapper.find('[data-testid="groupNew"]').exists()).toBe(false)
   })
 })

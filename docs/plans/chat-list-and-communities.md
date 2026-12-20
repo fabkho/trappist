@@ -5,6 +5,7 @@ Status: owner decisions 2026-12-20; **O1 settled: placement B + m1c flat list (p
 **Delivered:** M0a (#383), M0b (#382), O1, D1 (#381), D2 (#387), D3 (#389), D4 (#391), D5 (#394), F1 (#380), F2 (#390),
 F3 (#388), F4 (#393), F5 (#392), F6a (#385), F6b (#395), C1 (#397), C2 (#398), C3 (#396), C4 (this docs PR). All
 implementation tasks are merged on `main`; the plan is complete.
+**Creation sheets (2026-12-20):** **Idea B · Aufklappbare Personensuche** is the chosen design for both „Neue Community“ and „Neue Gruppe“ (Papier only; sources and renders in `docs/plans/chat-list-and-communities/mock-create/`). Large serif name on a writing line, optional picture beside it, a collapsible member search with the selected tray always visible, direct-add semantics only; the community keeps its required description below the selection and both footer actions, the group is one single sheet with „Erstellen“.
 **Deviations recorded:** (1) D3 originally omitted `visibility` from `inbox()` to keep the row contract; D5 added it to
 the group branch so the public mark is drawn from one read (doc comment in `20270520120000_communities_read.sql`).
 (2) `create_community` requires a description of 1–200 characters (`group_description_invalid`; optional in the

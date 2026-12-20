@@ -6,22 +6,20 @@ import { createGroups } from '~/data/groups'
 import { useInboxStore } from '~/stores/inbox'
 
 /**
- * „Neue Gruppe“ (docs/plans/groups.md, § Groups made by hand, mock g4–g5): the two-step sheet's state. Step 1 „Wer ist dabei?“
- * picks at least two members from `addable_members()` (everyone she may add, not only her connections), read once when the
- * sheet opens; step 2 „Name und Bild“ names the group and may give it a picture. `create` resolves to the conversation's id
- * (the chat's address) or null with `error`. The `clientId` lives as long as one sheet opening, so a retry after a lost
- * answer meets the same group, never a second.
+ * „Neue Gruppe“ (docs/plans/groups.md, § Groups made by hand, mock g4–g5; idea B): the single sheet's state. One
+ * sheet per opening: the name (1–60), the optional picture and at least two members picked from `addable_members()`
+ * (everyone she may add, not only her connections), read once when the sheet opens; a private group takes at most
+ * 29 others beside her (30 with her). `create` resolves to the conversation's id (the chat's address) or null with
+ * `error`. The `clientId` lives as long as one sheet opening, so a retry after a lost answer meets the same group,
+ * never a second.
  */
-export type NewGroupStep = 'who' | 'name'
-
 export const useGroupNewStore = defineStore('groupNew', () => {
   const open = ref(false)
-  const step = ref<NewGroupStep>('who')
   const picked = ref<string[]>([])
   const title = ref('')
   const busy = ref(false)
   const error = ref<string | null>(null)
-  /** The picture she chose in step 2 (a cropped JPEG), kept until „Erstellen“; the group needs to exist before it can go up. */
+  /** The picture she chose (a cropped JPEG), kept until „Erstellen“; the group needs to exist before it can go up. */
   const photo = ref<Blob | null>(null)
   const photoUrl = ref<string | null>(null)
   /** Everyone she may add (`addable_members`), by name. */
@@ -31,10 +29,15 @@ export const useGroupNewStore = defineStore('groupNew', () => {
   let optionsSeq = 0
   let clientId = newClientId()
 
-  /** „Weiter“ waits for two (D13); a private group takes at most 29 others beside her (D4). */
+  /** At least two others (D13); a private group takes at most 29 others beside her (D4). */
   const maxPicked = computed(() => groupCap() - 1)
-  const canContinue = computed(() => picked.value.length >= GROUP_MIN_PICKED && picked.value.length <= maxPicked.value)
-  const canCreate = computed(() => canContinue.value && titleValid(title.value) && !busy.value)
+  const canCreate = computed(
+    () =>
+      picked.value.length >= GROUP_MIN_PICKED &&
+      picked.value.length <= maxPicked.value &&
+      titleValid(title.value) &&
+      !busy.value,
+  )
 
   function setPhoto(blob: Blob | null) {
     if (photoUrl.value) URL.revokeObjectURL(photoUrl.value)
@@ -70,7 +73,6 @@ export const useGroupNewStore = defineStore('groupNew', () => {
     setPhoto(null)
     picked.value = []
     title.value = ''
-    step.value = 'who'
     error.value = null
     busy.value = false
     clientId = newClientId()
@@ -80,20 +82,6 @@ export const useGroupNewStore = defineStore('groupNew', () => {
 
   function close() {
     open.value = false
-  }
-
-  /** „Weiter“: only with two or more. */
-  function next(): boolean {
-    if (!canContinue.value) return false
-    error.value = null
-    step.value = 'name'
-    return true
-  }
-
-  /** „Zurück“ in step 2: the choice and the name stay. */
-  function back() {
-    error.value = null
-    step.value = 'who'
   }
 
   /** „Erstellen“. Resolves to the new conversation's id; the list reads again quietly so the row is there on arrival. */
@@ -119,7 +107,6 @@ export const useGroupNewStore = defineStore('groupNew', () => {
 
   return {
     open,
-    step,
     picked,
     title,
     busy,
@@ -130,14 +117,11 @@ export const useGroupNewStore = defineStore('groupNew', () => {
     optionsLoading,
     optionsError,
     maxPicked,
-    canContinue,
     canCreate,
     show,
     close,
     setPhoto,
     reload,
-    next,
-    back,
     create,
   }
 })

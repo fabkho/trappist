@@ -408,18 +408,18 @@ test.describe('a group made by hand', () => {
       await other.page.goto('/friends')
       await expect(other.page.getByTestId('inbox.conversation')).toHaveCount(1)
 
-      // „Neue Gruppe“: step 1 waits for two, step 2 names it.
+      // „Neue Gruppe“: one sheet — name it and pick at least two others.
       await page.goto('/friends')
       await page.getByTestId('inbox.newGroup').click()
       const picker = page.getByTestId('groupNew.picker')
       await expect(picker).toBeVisible()
       await expect(page.getByTestId('groupNew.action')).toBeDisabled()
-      await picker.getByTestId(`groupNew.picker.option.${berit.id}`).check()
-      await expect(page.getByTestId('groupNew.action')).toBeDisabled()
-      await picker.getByTestId(`groupNew.picker.option.${clara.id}`).check()
-      await expect(page.getByTestId('groupNew.picker.count')).toContainText('2 von 29 ausgewählt')
-      await page.getByTestId('groupNew.action').click()
       await page.getByTestId('groupNew.title').fill('Krimi-Runde')
+      await picker.getByTestId(`groupNew.picker.option.${berit.id}`).click()
+      await expect(page.getByTestId('groupNew.action')).toBeDisabled()
+      await picker.getByTestId(`groupNew.picker.option.${clara.id}`).click()
+      await expect(page.getByTestId('groupNew.picker.count')).toContainText('2 ausgewählt · mind. 2 weitere')
+      await expect(page.getByTestId('groupNew.action')).toBeEnabled()
       await page.getByTestId('groupNew.action').click()
 
       // She lands in the new chat, which opens with the line the database wrote.

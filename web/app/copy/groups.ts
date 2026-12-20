@@ -87,23 +87,41 @@ export const groups = {
     addSheet: { title: 'Mitglieder hinzufügen', save: 'Hinzufügen', loading: 'Mitglieder werden geladen …', loadFailed: 'Die Mitglieder konnten nicht geladen werden.', retry: 'Erneut laden', none: 'Alle, die du hinzufügen kannst, sind schon in der Gruppe.', full: 'Diese Gruppe ist voll.' },
   },
 
-  /** „Neue Gruppe“ (mock g4, g5): the entry in Friends and the two-step sheet. */
+  /** „Neue Gruppe“ (mock g4, g5; idea B): the entry in Friends and the single create sheet. */
   new: {
     button: 'Neue Gruppe',
     title: 'Neue Gruppe',
-    who: { heading: 'Wer ist dabei?', next: 'Weiter', list: 'Mitglieder', loading: 'Mitglieder werden geladen …', loadFailed: 'Die Mitglieder konnten nicht geladen werden.', retry: 'Erneut laden', none: 'Es gibt gerade niemanden, den du hinzufügen kannst.' },
-    /** Names the faces row of the chosen ones for a screen reader. */
+    who: {
+      heading: 'Wer ist dabei?',
+      collapse: 'Einklappen',
+      expand: 'Ausklappen',
+      list: 'Mitglieder',
+      loading: 'Mitglieder werden geladen …',
+      loadFailed: 'Die Mitglieder konnten nicht geladen werden.',
+      retry: 'Erneut laden',
+      none: 'Es gibt gerade niemanden, den du hinzufügen kannst.',
+      search: 'Namen suchen',
+      searchClear: 'Suche löschen',
+      suggestions: 'Vorschläge',
+      searchResults: 'Suchergebnisse',
+      noneFound: 'Keine weiteren Mitglieder gefunden.',
+      add: (name: string) => `${name} hinzufügen`,
+      remove: (name: string) => `${name} entfernen`,
+      empty: 'Niemand ausgewählt',
+      count: (count: number) => `${count} ausgewählt · mind. 2 weitere`,
+      directNote: 'Alle, die du wählst, sind sofort in der Gruppe und können sie jederzeit verlassen.',
+      minMissing: 'Wähle mindestens 2 weitere Mitglieder aus.',
+    },
+    /** Names the chosen ones for a screen reader. */
     chosen: 'Ausgewählt',
     name: {
-      heading: 'Name und Bild',
       label: 'Name der Gruppe',
       placeholder: 'z. B. Krimi-Runde',
-      note: 'Alle, die du wählst, sind sofort in der Gruppe und können sie jederzeit verlassen.',
       create: 'Erstellen',
-      back: 'Zurück',
       counter: (count: number) => `${count} von 60`,
-      /** The round slot of step 2: optional, a tap opens the picker and the crop. */
-      photoChoose: 'Bild wählen (optional)',
+      /** The round slot: optional, a tap opens the picker and the crop. */
+      photoChoose: 'Bild wählen',
+      photoOptional: 'Optional',
       photoChange: 'Bild ändern',
       photoRemove: 'Bild entfernen',
       cropTitle: 'Gruppenbild wählen',

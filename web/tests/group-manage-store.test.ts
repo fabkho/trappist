@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createGroups } from '@/data/groups'
@@ -46,7 +47,6 @@ describe('the create flow', () => {
     await connectMembers(ida, clara)
     const { flow } = launchAs(ida)
     flow.show()
-    expect(flow.step).toBe('who')
     expect(flow.optionsLoading).toBe(true)
     await settled(flow)
     expect(flow.optionsError).toBeNull()
@@ -54,21 +54,22 @@ describe('the create flow', () => {
     expect(ids).toEqual(expect.arrayContaining([berit.id, clara.id, dora.id]))
     expect(ids).not.toContain(ida.id)
 
-    flow.picked = [berit.id]
-    expect(flow.canContinue).toBe(false)
-    expect(flow.next()).toBe(false)
-    expect(flow.step).toBe('who')
-    flow.picked = [berit.id, clara.id]
-    expect(flow.next()).toBe(true)
-    expect(flow.step).toBe('name')
-
     expect(flow.canCreate).toBe(false)
+    flow.picked = [berit.id]
+    expect(flow.canCreate).toBe(false)
+    flow.title = 'Krimi-Runde'
+    expect(flow.canCreate).toBe(false)
+    flow.picked = [berit.id, clara.id]
+    expect(flow.canCreate).toBe(true)
     flow.title = '   '
     expect(flow.canCreate).toBe(false)
-    flow.back()
-    expect(flow.picked).toEqual([berit.id, clara.id])
-    flow.next()
+    flow.title = 'x'.repeat(61)
+    expect(flow.canCreate).toBe(false)
     flow.title = ' Krimi-Runde '
+    expect(flow.canCreate).toBe(true)
+    flow.picked = Array.from({ length: 30 }, () => randomUUID())
+    expect(flow.canCreate).toBe(false)
+    flow.picked = [berit.id, clara.id]
     expect(flow.canCreate).toBe(true)
 
     const id = await flow.create()
@@ -138,7 +139,6 @@ describe('the create flow', () => {
     await settled(flow)
     expect(flow.options.map((o) => o.id)).toContain(stranger.id)
     flow.picked = [berit.id, stranger.id]
-    flow.next()
     flow.title = 'Fremde'
     const first = await flow.create()
     expect(first).toMatch(/^[0-9a-f-]{36}$/)
