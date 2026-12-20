@@ -41,6 +41,10 @@ export type InboxDirect = {
   } | null
   /** Messages from the other member she has not read yet. */
   unread: number
+  /** She pinned the conversation above the rest (`set_conversation_pin`). */
+  pinned: boolean
+  /** She hid the conversation (`hide_conversation`); a new message brings it back. */
+  hidden: boolean
 }
 
 /**
@@ -67,6 +71,10 @@ export type InboxGroup = {
   unread: number
   /** Her mute has not run out: the row keeps its count, the tab's dot does not count it. */
   muted: boolean
+  /** She pinned the group above the rest (`set_conversation_pin`). */
+  pinned: boolean
+  /** A community's chat is `'public'`; anything unknown or absent reads as `'private'`. */
+  visibility: 'private' | 'public'
 }
 
 /** One row of the chat list: a 1:1 or a group. Both have `conversationId`, `name`, `lastMessage` and `unread`. */
@@ -232,6 +240,18 @@ type ConversationRow = {
   last_at: string | null
   last_mine: boolean
   unread: number
+  /** D3: she pinned this 1:1 (`conversation_states.pinned_at`). Absent in older payloads reads as false. */
+  pinned?: boolean
+  /** D3: she hid this 1:1 (`conversation_states.hidden_at`). Absent in older payloads reads as false. */
+  hidden?: boolean
+}
+
+/** A group row of `inbox()` with the fields D3/D4 add beside what `toGroupRow` reads. */
+type GroupListRow = GroupInboxRow & {
+  pinned?: boolean
+  hidden?: boolean
+  /** D4: `'public'` for a community's chat; validated on mapping. */
+  visibility?: unknown
 }
 
 type RequestRow = {
@@ -245,8 +265,8 @@ type RequestRow = {
   requested_at: string
 }
 
-const isGroupRow = (c: ConversationRow | GroupInboxRow): c is GroupInboxRow => c.kind === 'group'
-const isDirectRow = (c: ConversationRow | GroupInboxRow): c is ConversationRow => c.kind !== 'group'
+const isGroupRow = (c: ConversationRow | GroupListRow): c is GroupListRow => c.kind === 'group'
+const isDirectRow = (c: ConversationRow | GroupListRow): c is ConversationRow => c.kind !== 'group'
 
 type InvitationRow = {
   post_id: string
@@ -262,7 +282,7 @@ type InvitationRow = {
 }
 
 type InboxRow = {
-  conversations: Array<ConversationRow | GroupInboxRow>
+  conversations: Array<ConversationRow | GroupListRow>
   incoming: RequestRow[]
   outgoing: RequestRow[]
   invitations?: InvitationRow[]
@@ -282,7 +302,7 @@ export function createInbox(client: SupabaseClient) {
   const url = (path: string | null) =>
     path ? avatarPublicUrl(client, path) : null
 
-  const groupConversation = (c: GroupInboxRow, me: string | null): InboxGroup => {
+  const groupConversation = (c: GroupListRow, me: string | null): InboxGroup => {
     const g = toGroupRow(c, { avatar: url as (path: string) => string, cover: (path) => coverPublicUrl(client, path) })
     return {
       kind: 'group',
@@ -296,6 +316,8 @@ export function createInbox(client: SupabaseClient) {
       last: g.last,
       unread: g.unread,
       muted: g.muted,
+      pinned: c.pinned === true,
+      visibility: c.visibility === 'public' ? 'public' : 'private',
     }
   }
 
@@ -319,7 +341,7 @@ export function createInbox(client: SupabaseClient) {
       const me = hasGroup ? ((await client.auth.getSession()).data.session?.user.id ?? null) : null
       // The faces of all her groups' pictures, signed in one call.
       const photos = await signGroupPhotos(client, row.conversations.filter(isGroupRow).flatMap((c) => (c.photo_path ? [c.photo_path] : [])))
-      const withPhoto = (g: InboxGroup, c: GroupInboxRow): InboxGroup => ({ ...g, photoUrl: (c.photo_path && photos[c.photo_path]) || null })
+      const withPhoto = (g: InboxGroup, c: GroupListRow): InboxGroup => ({ ...g, photoUrl: (c.photo_path && photos[c.photo_path]) || null })
       return loaded({
         conversations: [
         ...row.conversations.filter(isDirectRow).map((c) => ({
@@ -340,6 +362,8 @@ export function createInbox(client: SupabaseClient) {
                 }
               : null,
           unread: c.unread,
+          pinned: c.pinned === true,
+          hidden: c.hidden === true,
         })),
         ...row.conversations.filter(isGroupRow).map((c) => withPhoto(groupConversation(c, me), c)),
         ] satisfies InboxConversation[],

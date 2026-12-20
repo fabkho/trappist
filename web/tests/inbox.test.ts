@@ -53,6 +53,8 @@ describe('the inbox', () => {
         isHost: false,
         lastMessage: { kind: 'text', preview: 'Bis Samstag!', at: expect.any(String), mine: false },
         unread: 2,
+        pinned: false,
+        hidden: false,
       },
       {
         kind: 'direct',
@@ -64,6 +66,8 @@ describe('the inbox', () => {
         isHost: false,
         lastMessage: { kind: 'text', preview: 'Hallo Berit', at: expect.any(String), mine: true },
         unread: 0,
+        pinned: false,
+        hidden: false,
       },
     ])
     expect(data!.unreadTotal).toBe(2)
