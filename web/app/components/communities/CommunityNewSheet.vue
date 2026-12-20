@@ -6,12 +6,13 @@ import { COMMUNITY_DESCRIPTION_MAX, COMMUNITY_TITLE_MAX, descriptionValid } from
 import { titleValid } from '~/data/groupManage'
 import { useCommunityNewStore } from '~/stores/communityNew'
 
-// „Neue Community“ (docs/plans/chat-list-and-communities.md, C2; mock idea B · Aufklappbare Personensuche):
-// one sheet, one scroll: the picture and the serif title on a writing line, the collapsible member search
-// (the Friends search pill, direct-add suggestions; the selected tray stays visible while it folds) and the
-// required description below the selection. „Leer starten“ creates with her alone; both footer actions validate
-// first and keep the picked members when the form is incomplete, surfacing and focusing the missing fields.
-// State and the call are `stores/communityNew.ts`; this renders them and opens the new chat on success.
+// „Neue Community“ (docs/plans/chat-list-and-communities.md, C2; mock idea B · Suche zuerst): one sheet, one scroll:
+// the picture and the serif title on a writing line, the flat collapsible member search (collapsed by default; Friends
+// search pill, three recent-first suggestions direct-add; the AUSGEWÄHLT label and selected chips stay visible while it
+// folds, absent when nobody is picked) and the required description below the selection. „Leer starten“ creates with
+// her alone; both footer actions validate first and keep the picked members when the form is incomplete, surfacing and
+// focusing the missing fields. State and the call are `stores/communityNew.ts`; this renders them and opens the new
+// chat on success.
 const store = useCommunityNewStore()
 const choose = useTemplateRef<{ choose: () => void }>('choose')
 const heading = useTemplateRef<{ focusHeading: () => void }>('heading')
@@ -141,6 +142,8 @@ async function startEmpty() {
           ref="heading"
           v-model="store.picked"
           :options="store.options"
+          :suggestion-ids="store.suggestions"
+          :default-expanded="false"
           :loading="store.optionsLoading"
           :error="store.optionsError"
           :min="0"

@@ -5,11 +5,12 @@ import { groups as copy } from '~/copy/groups'
 import { GROUP_MIN_PICKED, GROUP_TITLE_MAX } from '~/data/groupManage'
 import { useGroupNewStore } from '~/stores/groupNew'
 
-// „Neue Gruppe“ (docs/plans/groups.md, mock g4–g5; idea B · Aufklappbare Personensuche): one single sheet —
-// optional picture beside the serif group name on a writing line, the collapsible „Wer ist dabei?“ member
-// search (the Friends search pill, suggestions direct-add; the selected tray stays visible while it folds) and
-// one primary footer action „Erstellen“. At least two others (max 29 beside her, 30 with her) and a name of
-// 1–60 characters. The heading takes the focus when the sheet opens; state and the call are `stores/groupNew.ts`.
+// „Neue Gruppe“ (docs/plans/groups.md, mock g4–g5; idea B · Suche zuerst): one single sheet —
+// optional picture beside the serif group name on a writing line, the flat collapsible „Wer ist dabei?“ member
+// search (expanded by default; Friends search pill at the top, three recent-first suggestions direct-add; the
+// AUSGEWÄHLT label and selected chips stay visible while it folds, and are absent when nobody is picked) and one
+// primary footer action „Erstellen“. At least two others (max 29 beside her, 30 with her) and a name of 1–60
+// characters. The heading takes the focus when the sheet opens; state and the call are `stores/groupNew.ts`.
 const store = useGroupNewStore()
 const heading = useTemplateRef<{ focusHeading: () => void }>('heading')
 const choose = useTemplateRef<{ choose: () => void }>('choose')
@@ -98,6 +99,8 @@ async function act() {
           ref="heading"
           v-model="store.picked"
           :options="store.options"
+          :suggestion-ids="store.suggestions"
+          :default-expanded="true"
           :loading="store.optionsLoading"
           :error="store.optionsError"
           :min="GROUP_MIN_PICKED"

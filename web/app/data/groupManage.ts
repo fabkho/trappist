@@ -20,6 +20,92 @@ export const groupCap = (visibility: GroupVisibility = 'private'): number =>
 /** A person the picker offers: someone she may add to a group. */
 export type Pickable = { id: string; name: string; avatarUrl: string | null }
 
+/** How many suggestions the creation sheets' picker offers under an empty search. */
+export const PICKER_SUGGESTION_COUNT = 3
+
+/**
+ * What the recent-connection suggestion rule needs of an inbox row: direct rows she has not hidden, whose partner has
+ * not departed, and no optimistic pending row.
+ */
+export type SuggestionConversation = {
+  kind: 'direct' | 'group'
+  memberId?: string | null
+  name: string
+  lastMessage: { at: string } | null
+  hidden?: boolean
+  departed?: boolean
+  pending?: boolean
+}
+
+function suggestionTime(row: SuggestionConversation): number | null {
+  if (!row.lastMessage) return null
+  const at = Date.parse(row.lastMessage.at)
+  return Number.isNaN(at) ? null : at
+}
+
+/** The inbox's own order (newest first, chats without a message below, ties by name), kept local to avoid a cycle. */
+function byLatestSuggestion(a: SuggestionConversation, b: SuggestionConversation): number {
+  const at = suggestionTime(a)
+  const bt = suggestionTime(b)
+  if (at === null || bt === null) {
+    if (at !== null) return -1
+    if (bt !== null) return 1
+    return a.name.localeCompare(b.name, 'de')
+  }
+  if (at !== bt) return bt - at
+  const aAt = a.lastMessage!.at
+  const bAt = b.lastMessage!.at
+  return aAt < bAt ? 1 : aAt > bAt ? -1 : 0
+}
+
+/**
+ * Her recent 1:1 connections in the order the suggestions use them: direct inbox rows only, without hidden, departed
+ * or pending rows, most recent first, each member once.
+ */
+export function recentConnectionIds(rows: readonly SuggestionConversation[]): string[] {
+  const direct = rows.filter(
+    (row) => row.kind === 'direct' && !!row.memberId && !row.hidden && !row.departed && !row.pending,
+  )
+  direct.sort(byLatestSuggestion)
+  const seen = new Set<string>()
+  const ids: string[] = []
+  for (const row of direct) {
+    const id = row.memberId!
+    if (seen.has(id)) continue
+    seen.add(id)
+    ids.push(id)
+  }
+  return ids
+}
+
+/**
+ * The picker's suggestions under an empty search: up to three, recent connections first (in the order given), then
+ * filled from the remaining addable options by name so there are three when available. Picked people are left out.
+ */
+export function suggestionOptions(
+  suggestionIds: readonly string[],
+  options: readonly Pickable[],
+  picked: readonly string[] = [],
+  limit = PICKER_SUGGESTION_COUNT,
+): Pickable[] {
+  const byId = new Map(options.map((option) => [option.id, option]))
+  const taken = new Set(picked)
+  const out: Pickable[] = []
+  const take = (option: Pickable | undefined) => {
+    if (!option || taken.has(option.id) || out.length >= limit) return
+    taken.add(option.id)
+    out.push(option)
+  }
+  for (const id of suggestionIds) take(byId.get(id))
+  if (out.length < limit) {
+    for (const option of [...options].sort((a, b) => a.name.localeCompare(b.name, 'de'))) {
+      if (out.length >= limit) break
+      take(option)
+    }
+  }
+  return out
+}
+
 /** A row of `addable_members()`: everyone she may add (complete, visible both ways, not hidden or banned, not herself). */
 export type AddableMemberRow = { id: string; name: string; avatar_path: string | null; updated_at: string }
 

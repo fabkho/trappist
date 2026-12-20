@@ -1,17 +1,19 @@
 import { defineStore } from 'pinia'
 import { groups as copy } from '~/copy/groups'
 import { newClientId } from '~/data/chat'
-import { GROUP_MIN_PICKED, groupCap, pickableMembers, titleValid, type Pickable } from '~/data/groupManage'
+import { GROUP_MIN_PICKED, groupCap, pickableMembers, recentConnectionIds, titleValid, type Pickable } from '~/data/groupManage'
 import { createGroups } from '~/data/groups'
 import { useInboxStore } from '~/stores/inbox'
+import { useSessionStore } from '~/stores/session'
 
 /**
- * „Neue Gruppe“ (docs/plans/groups.md, § Groups made by hand, mock g4–g5; idea B): the single sheet's state. One
- * sheet per opening: the name (1–60), the optional picture and at least two members picked from `addable_members()`
- * (everyone she may add, not only her connections), read once when the sheet opens; a private group takes at most
- * 29 others beside her (30 with her). `create` resolves to the conversation's id (the chat's address) or null with
- * `error`. The `clientId` lives as long as one sheet opening, so a retry after a lost answer meets the same group,
- * never a second.
+ * „Neue Gruppe“ (docs/plans/groups.md, § Groups made by hand, mock g4–g5; idea B · Suche zuerst): the single sheet's
+ * state. One sheet per opening: the name (1–60), the optional picture and at least two members picked from
+ * `addable_members()` (everyone she may add, not only her connections), read once when the sheet opens; a private
+ * group takes at most 29 others beside her (30 with her). `suggestions` are her recent visible 1:1 inbox connections
+ * that the picker may offer (the picker shows up to three, then fills by name). `create` resolves to the
+ * conversation's id (the chat's address) or null with `error`. The `clientId` lives as long as one sheet opening, so a
+ * retry after a lost answer meets the same group, never a second.
  */
 export const useGroupNewStore = defineStore('groupNew', () => {
   const open = ref(false)
@@ -28,6 +30,21 @@ export const useGroupNewStore = defineStore('groupNew', () => {
   const optionsError = ref<string | null>(null)
   let optionsSeq = 0
   let clientId = newClientId()
+
+  /** Her recent 1:1 connections that `addable_members()` offers, most recent first (the picker's empty-query suggestions). */
+  const inbox = useInboxStore()
+  const suggestions = computed(() => {
+    const addable = new Set(options.value.map((option) => option.id))
+    return recentConnectionIds(inbox.conversations).filter((id) => addable.has(id))
+  })
+
+  /** The recent 1:1 connections need the inbox; read it once if the shell's preload has not landed yet. */
+  function ensureInbox() {
+    const memberId = useSessionStore().user?.id
+    if (!memberId) return
+    if (inbox.ownerId !== memberId) void inbox.open(memberId)
+    else if (inbox.status === 'idle') void inbox.load()
+  }
 
   /** At least two others (D13); a private group takes at most 29 others beside her (D4). */
   const maxPicked = computed(() => groupCap() - 1)
@@ -78,6 +95,7 @@ export const useGroupNewStore = defineStore('groupNew', () => {
     clientId = newClientId()
     open.value = true
     void reload()
+    ensureInbox()
   }
 
   function close() {
@@ -116,6 +134,7 @@ export const useGroupNewStore = defineStore('groupNew', () => {
     options,
     optionsLoading,
     optionsError,
+    suggestions,
     maxPicked,
     canCreate,
     show,
