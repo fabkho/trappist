@@ -1,6 +1,7 @@
 // From web/: node scripts/design-sketches.mjs communities   # generates the token CSS
 // Then: node ../docs/design-sketches/communities-shots.mjs <outDir>
 // Writes a Papier contact sheet and individual 390 × 844 phone PNGs.
+// Phone IDs come from communities.html; that sheet is the only specimen list.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { webkit } from '../../web/node_modules/@playwright/test/index.mjs'
