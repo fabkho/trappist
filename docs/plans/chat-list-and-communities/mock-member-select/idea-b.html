@@ -72,9 +72,12 @@ svg { display: block; flex: none; }
 
 /* Shared paper controls; each idea orders them differently. */
 .picker { min-width: 0; }
-.picker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.picker-head h2, .disclosure { font-size: 15px; font-weight: 600; }
+.picker-head { display: flex; align-items: center; gap: 8px; }
+.picker-head h2 { flex: 1; font-size: 15px; font-weight: 600; }
 .picker-head .mono { flex: none; }
+.disclosure { display: grid; flex: none; place-items: center; width: var(--tap); height: var(--tap); margin-right: -6px; border-radius: 50%; color: var(--ink); }
+.disclosure[aria-expanded="true"] svg { transform: rotate(180deg); }
+.search-panel { margin-top: 4px; }
 .search { display: flex; align-items: center; gap: 11px; min-height: var(--tap); padding-left: 14px; border-radius: var(--pill); background: var(--strong); color: var(--muted); }
 .search input { flex: 1; width: 0; height: var(--tap); border: none; background: transparent; color: var(--ink); padding: 0 0 0 1px; }
 .search input:focus { outline: none; }
@@ -88,19 +91,14 @@ svg { display: block; flex: none; }
 .avatar { flex: none; width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: 50%; background: var(--fill); box-shadow: inset 0 0 0 .5px var(--edge); color: var(--muted); font: 500 11px Plex, ui-monospace, monospace; }
 .member-name { flex: 1; font-size: 14px; }
 .add { width: var(--tap); min-height: var(--tap); display: grid; place-items: center; color: var(--accent); }
-.chosen { display: flex; align-items: center; flex-wrap: wrap; gap: 0 6px; }
-.selected { min-height: var(--tap); }
-.selection { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.chosen-line { margin-top: 6px; }
+.search-panel:not([hidden]) + .chosen-line { margin-top: 12px; }
+.chosen { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.selected { min-height: var(--tap); border-radius: var(--pill); }
+.selection { display: flex; align-items: center; gap: 6px; padding: 3px 8px 3px 4px; border: 1px solid var(--hairline); border-radius: var(--pill); font-size: 13px; }
+.selection .avatar { width: 22px; height: 22px; font-size: 9px; }
 .selection svg { color: var(--muted); }
 .empty { padding: 9px 0; color: var(--muted); font-size: 13px; }
-
-.picker-head { margin: 0 0 7px; }
-.picker-head h2 { font-size: 13px; }
-.chosen { gap: 0 14px; }
-.chosen-line:not([hidden]) { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 13px; border-top: .5px solid var(--hairline); margin-top: 6px; }
-.selection .avatar { width: 22px; height: 22px; font-size: 9px; }
-.selection { gap: 5px; }
-.selection svg { margin-right: 1px; }
 </style>
 </head>
 <body>
@@ -114,7 +112,9 @@ const marks = {
   camera: '<path d="M8 6.5 9.5 4h5L16 6.5h3.5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2z"/><circle cx="12" cy="13.5" r="3"/>'
 };
 const icon = (mark, size = 18) => `<svg aria-hidden="true" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${marks[mark]}</svg>`;
-const people = ['Anna Berger', 'Greta Hahn', 'Clara Weber', 'Claudia Roth', 'Mira Klein', 'Leonie Vogt'];
+// The three latest 1:1 chats in the sample Friends list.
+const recentConnections = ['Anna Berger', 'Greta Hahn', 'Clara Weber'];
+const people = [...recentConnections, 'Claudia Roth', 'Mira Klein', 'Leonie Vogt'];
 const avatar = name => `<span class="avatar" aria-hidden="true">${name.split(' ').map(word => word[0]).join('')}</span>`;
 const params = new URLSearchParams(location.search);
 const only = ['community', 'group'].includes(params.get('sheet')) ? params.get('sheet') : null;
@@ -133,8 +133,7 @@ function underlay(community) {
     : `<div class="behind-title"><span>Friends</span>${circle('globe')}${circle('plus')}</div>
        <div class="behind-search">${icon('search')} Chats und Gruppen durchsuchen</div>
        <div class="behind-list"><span class="mono">Gespräche</span>
-         <div class="member-row">${avatar('Lena Vogt')} Lena Vogt</div>
-         <div class="member-row">${avatar('Mira Klein')} Mira Klein</div>
+         ${recentConnections.map(person => `<div class="member-row">${avatar(person)} ${person}</div>`).join('')}
        </div>`;
 }
 
@@ -144,13 +143,16 @@ function searchPanel(id) {
       ${icon('search')}<input type="text" inputmode="search" autocomplete="off" aria-label="Namen suchen" placeholder="Namen suchen">
       <button type="button" data-action="clear" aria-label="Suche löschen" hidden>${icon('close', 16)}</button>
     </div>
-    <div class="results" aria-live="polite" hidden></div>
+    <div class="results" aria-live="polite"></div>
   </div>`;
 }
 
 function picker(id, heading, tag) {
   return `<section class="picker" aria-labelledby="${id}-people">
-    <div class="picker-head"><h2 id="${id}-people">${heading}</h2><span class="mono">${tag}</span></div>
+    <div class="picker-head">
+      <h2 id="${id}-people">${heading}</h2><span class="mono">${tag}</span>
+      <button type="button" class="disclosure" data-action="toggle" aria-controls="${id}-search-panel" aria-label="Personensuche">${icon('chevron', 21)}</button>
+    </div>
     ${searchPanel(id)}
     <div class="chosen-line" role="group" aria-labelledby="${id}-chosen-label">
       <span class="mono" id="${id}-chosen-label">Ausgewählt</span><div class="chosen"></div>
@@ -206,10 +208,9 @@ function mount(kind) {
   const results = get('.results');
   const toggle = get('[data-action="toggle"]');
   const maxOthers = community ? 199 : 29;
-  let chosen = blank ? [] : people.slice(0, 2);
-  let expanded = demo;
+  let chosen = [];
+  let expanded = !community || demo;
   let photoUrl;
-  if (demo) search.value = 'Cla';
   const fold = value => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
   const action = key => get(`[data-action="${key}"]`);
   const setOpen = visible => {
@@ -225,10 +226,13 @@ function mount(kind) {
   }
   function updateResults() {
     const query = fold(search.value);
-    results.hidden = panel.hidden || (!toggle && !query);
     action('clear').hidden = !search.value;
-    if (results.hidden) return;
-    const matches = people.filter(person => (!query || fold(person).includes(query)) && !chosen.includes(person)).slice(0, 2);
+    const matches = (query ? people.filter(person => fold(person).includes(query)) : recentConnections)
+      .filter(person => !chosen.includes(person));
+    if (!matches.length && !query) {
+      results.innerHTML = '';
+      return;
+    }
     results.innerHTML = `<span class="mono results-label">${query ? 'Suchergebnisse' : 'Vorschläge'}</span>` + (matches.length
       ? matches.map(person => `<button type="button" class="member-row" data-action="add" data-person="${person}" aria-label="${person} hinzufügen" ${chosen.length >= maxOthers ? 'disabled' : ''}>
           ${avatar(person)}<span class="member-name">${person}</span><span class="add">${icon('plus', 17)}</span>
@@ -238,14 +242,16 @@ function mount(kind) {
   function updatePicker() {
     const list = get('.chosen');
     list.innerHTML = chosen.map(renderSelected).join('');
-    list.hidden = !chosen.length;
     get('.chosen-line').hidden = !chosen.length;
-    panel.hidden = Boolean(toggle && !expanded);
-    if (toggle) toggle.setAttribute('aria-expanded', expanded);
+    updateDisclosure();
     updateResults();
     updateForm();
   }
 
+  function updateDisclosure() {
+    panel.hidden = !expanded;
+    toggle.setAttribute('aria-expanded', expanded);
+  }
   stage.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button) return;
@@ -255,8 +261,7 @@ function mount(kind) {
     if (command === 'photo') get('.photo-file').click();
     if (command === 'toggle') {
       expanded = !expanded;
-      updatePicker();
-      if (expanded && toggle.classList.contains('roster-toggle')) search.focus();
+      updateDisclosure();
     }
     if (command === 'clear') {
       search.value = '';
@@ -271,7 +276,7 @@ function mount(kind) {
     if (command === 'remove') {
       chosen = chosen.filter(member => member !== person);
       updatePicker();
-      (action('remove') ?? toggle ?? search).focus();
+      (action('remove') ?? toggle).focus();
     }
   });
   get('.photo-file').addEventListener('change', event => {
