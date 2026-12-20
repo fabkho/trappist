@@ -5,6 +5,8 @@ grant execute on function public.add_comment(uuid,uuid,text,uuid,uuid,text,integ
 grant execute on function public.add_comment(uuid,uuid,text,uuid,uuid,text,integer,integer) to service_role;
 grant execute on function public.add_group_members(uuid,uuid[]) to authenticated;
 grant execute on function public.add_group_members(uuid,uuid[]) to service_role;
+grant execute on function public.addable_members() to authenticated;
+grant execute on function public.addable_members() to service_role;
 grant execute on function public.admin_add_member_weekend(uuid,uuid) to authenticated;
 grant execute on function public.admin_add_member_weekend(uuid,uuid) to service_role;
 grant execute on function public.admin_add_profile_option(text,text) to authenticated;

@@ -12,7 +12,7 @@
 -- live fan-out and the push skip a group until G2/G5. The 1:1 suites stay green unchanged.
 
 begin;
-select plan(294);
+select plan(319);
 
 create schema if not exists tests;
 
@@ -229,8 +229,8 @@ reset role;
 select is((select count(*)::int from public.chat_groups where created_by = :'ida'), 1, 'one group');
 
 select tests.act_as(:'ida');
-select throws_ok(format($$ select public.create_group('Ohne Verbindung', array[%L, %L]::uuid[], gen_random_uuid()) $$, :'berit', :'fay'),
-  'group_not_connected', 'only her own connections: Fay is none');
+select lives_ok(format($$ select public.create_group('Offen', array[%L, %L]::uuid[], gen_random_uuid()) $$, :'berit', :'fay'),
+  'a visible stranger can be added to a new group');
 select throws_ok(format($$ select public.create_group('Unfertig', array[%L, %L]::uuid[], gen_random_uuid()) $$, :'berit', :'hanna'),
   'group_not_connected', 'a connection whose profile is not finished is not one she may see');
 select throws_ok(format($$ select public.create_group('Versteckt', array[%L, %L]::uuid[], gen_random_uuid()) $$, :'berit', :'greta'),
@@ -253,6 +253,8 @@ select throws_ok(
   format($$ select public.create_group('Zu viele', (select array_agg(gen_random_uuid()) from generate_series(1, 30)), gen_random_uuid()) $$),
   'group_too_many', '30 others are too many (29 and her are 30 members)');
 reset role;
+select is(tests.roles((select conversation_id from public.chat_groups where created_by = :'ida' and title = 'Offen')),
+  'Ida=admin Berit=member Fay=member', 'and the visible stranger is in it at once');
 
 select tests.act_as(null);
 select throws_ok(format($$ select public.create_group('Anonym', array[%L, %L]::uuid[], gen_random_uuid()) $$, :'berit', :'clara'),
@@ -500,8 +502,7 @@ reset role;
 select tests.act_as(:'ida');
 select is(public.add_group_members(:'ga', array[:'dora']::uuid[]), 1, 'an admin adds one of her connections');
 select is(public.add_group_members(:'ga', array[:'dora', :'berit']::uuid[]), 0, 'one who is in already is skipped');
-select throws_ok(format($$ select public.add_group_members(%L, array[%L]::uuid[]) $$, :'ga', :'fay'),
-  'group_not_connected', 'not a stranger');
+select is(public.add_group_members(:'ga', array[:'fay']::uuid[]), 1, 'an admin adds a visible stranger');
 select throws_ok(format($$ select public.add_group_members(%L, array[%L]::uuid[]) $$, :'ga', :'greta'),
   'group_not_connected', 'not a hidden admin');
 select throws_ok(format($$ select public.add_group_members(%L, array[%L]::uuid[]) $$, :'ga', :'hanna'),
@@ -511,8 +512,8 @@ select throws_ok(format($$ select public.add_group_members(%L, '{}') $$, :'ga'),
 select throws_ok(format($$ select public.add_group_members(%L, array[%L]::uuid[]) $$, gen_random_uuid(), :'emma'),
   'group_unavailable', 'a group that is not there');
 reset role;
-select is(tests.roles(:'ga'), 'Ida=admin Berit=member Clara=member Dora=member', 'Dora is a member');
-select is(tests.lines(:'ga'), 'group_created:Ida group_added:Ida>Dora', 'one line for her, none for the skipped');
+select is(tests.roles(:'ga'), 'Ida=admin Berit=member Clara=member Dora=member Fay=member', 'Dora and Fay are members');
+select is(tests.lines(:'ga'), 'group_created:Ida group_added:Ida>Dora group_added:Ida>Fay', 'one line for each, none for the skipped');
 select is((select added_by from public.chat_group_members where conversation_id = :'ga' and member_id = :'dora'), :'ida'::uuid, 'added by Ida');
 
 -- Berit becomes admin and can add only her own connections: Emma knows only Ida.
@@ -520,16 +521,15 @@ select tests.act_as(:'ida');
 select public.set_group_admin(:'ga', :'berit', true);
 reset role;
 select tests.act_as(:'berit');
-select throws_ok(format($$ select public.add_group_members(%L, array[%L]::uuid[]) $$, :'ga', :'emma'),
-  'group_not_connected', 'an admin adds only from her own connections');
+select is(public.add_group_members(:'ga', array[:'emma']::uuid[]), 1, 'an admin adds a visible stranger of her own');
 reset role;
 
 select tests.act_as(:'ida');
 select throws_ok(format($$ select public.remove_group_member(%L, %L) $$, :'ga', :'ida'),
   'group_remove_self', 'an admin does not remove herself');
-select throws_ok(format($$ select public.remove_group_member(%L, %L) $$, :'ga', :'emma'),
-  'group_member_unavailable', 'nor one who is not in');
+select lives_ok(format($$ select public.remove_group_member(%L, %L) $$, :'ga', :'emma'), 'an admin removes her again');
 reset role;
+select is((select left_reason from public.chat_group_members where conversation_id = :'ga' and member_id = :'emma'), 'removed', 'Emma was in and is removed now');
 select tests.act_as(:'dora');
 select (public.send_message(:'ga', 'Hallo zusammen', gen_random_uuid())).id as d1 \gset
 reset role;
@@ -537,7 +537,7 @@ select tests.act_as(:'ida');
 select lives_ok(format($$ select public.remove_group_member(%L, %L) $$, :'ga', :'dora'), 'an admin removes a member');
 reset role;
 select is((select left_reason from public.chat_group_members where conversation_id = :'ga' and member_id = :'dora'), 'removed', 'removed, not left');
-select is(tests.lines(:'ga'), 'group_created:Ida group_added:Ida>Dora group_admin:Ida>Berit group_removed:Ida>Dora', 'and the line says who removed whom');
+select is(tests.lines(:'ga'), 'group_created:Ida group_added:Ida>Dora group_added:Ida>Fay group_admin:Ida>Berit group_added:Berit>Emma group_removed:Ida>Emma group_removed:Ida>Dora', 'and the line says who added and removed whom');
 
 select tests.act_as(:'dora');
 select throws_ok(format($$ select * from public.conversation_messages(%L) $$, :'ga'),
@@ -550,7 +550,7 @@ select throws_ok(format($$ select public.leave_group(%L) $$, :'ga'), 'group_unav
 reset role;
 
 select tests.act_as(:'berit');
-select is(tests.thread(:'ga'), '[group_created] | [group_added] | [group_admin] | Hallo zusammen | [group_removed]',
+select is(tests.thread(:'ga'), '[group_created] | [group_added] | [group_added] | [group_admin] | [group_added] | [group_removed] | Hallo zusammen | [group_removed]',
   'her messages stay for the others, under her name');
 reset role;
 select is((select sender_id from public.messages where id = :'d1'), :'dora'::uuid, 'under her name');
@@ -1146,6 +1146,91 @@ select is(tests.thread(:'gz'), '[group_created] | Tschüss', 'her message stays 
 select is((select count(*)::int from public.conversation_messages(:'gz', null, 50) where sender_id is null and kind = 'text'), 1, 'anonymised');
 reset role;
 
+-- ------------------------------------------------ open to every registered member (D1)
+
+select tests.member('Nora') as nora \gset
+select tests.member('Oskar') as oskar \gset
+select tests.member('Pia') as pia \gset
+select tests.member('Quinn') as quinn \gset
+select tests.member('Rolf') as rolf \gset
+select tests.member('Sven') as sven \gset
+select tests.member('Rina') as rina \gset
+select tests.member('Ute') as ute \gset
+select tests.member('Tina', false) as tina \gset
+select set_config('request.jwt.claims', '', true);
+update public.accounts set role = 'admin', hidden = true where id = :'rina';
+update public.accounts set banned_at = now() where id = :'sven';
+-- Nora has no connection to any of them. Quinn blocks Nora; Nora blocks Rolf.
+select tests.act_as(:'quinn');
+select public.block_member(:'nora');
+reset role;
+select tests.act_as(:'nora');
+select public.block_member(:'rolf');
+reset role;
+
+select tests.act_as(:'nora');
+select public.create_group('Offen', array[:'oskar', :'pia']::uuid[], gen_random_uuid()) as open1 \gset
+reset role;
+select is(tests.roles(:'open1'), 'Nora=admin Oskar=member Pia=member', 'a visible stranger is added by create_group');
+
+select tests.act_as(:'nora');
+select throws_ok(format($$ select public.create_group('Blockiert', array[%L, %L]::uuid[], gen_random_uuid()) $$, :'oskar', :'quinn'),
+  'group_not_connected', 'a group cannot be started with one who blocked her');
+select throws_ok(format($$ select public.create_group('Blockiert', array[%L, %L]::uuid[], gen_random_uuid()) $$, :'oskar', :'rolf'),
+  'group_not_connected', 'nor with one she blocked');
+select throws_ok(format($$ select public.create_group('Gesperrt', array[%L, %L]::uuid[], gen_random_uuid()) $$, :'oskar', :'sven'),
+  'group_not_connected', 'nor with a banned member');
+select throws_ok(format($$ select public.create_group('Versteckt', array[%L, %L]::uuid[], gen_random_uuid()) $$, :'oskar', :'rina'),
+  'group_not_connected', 'nor with a hidden one');
+select throws_ok(format($$ select public.create_group('Unfertig', array[%L, %L]::uuid[], gen_random_uuid()) $$, :'oskar', :'tina'),
+  'group_not_connected', 'nor with an unfinished profile');
+select is(public.add_group_members(:'open1', array[:'ute']::uuid[]), 1, 'a visible stranger is added by add_group_members');
+select throws_ok(format($$ select public.add_group_members(%L, array[%L]::uuid[]) $$, :'open1', :'quinn'),
+  'group_not_connected', 'not one who blocked her');
+select throws_ok(format($$ select public.add_group_members(%L, array[%L]::uuid[]) $$, :'open1', :'rolf'),
+  'group_not_connected', 'not one she blocked');
+select throws_ok(format($$ select public.add_group_members(%L, array[%L]::uuid[]) $$, :'open1', :'sven'),
+  'group_not_connected', 'not a banned member');
+select throws_ok(format($$ select public.add_group_members(%L, array[%L]::uuid[]) $$, :'open1', :'rina'),
+  'group_not_connected', 'not a hidden one');
+select throws_ok(format($$ select public.add_group_members(%L, array[%L]::uuid[]) $$, :'open1', :'tina'),
+  'group_not_connected', 'not an unfinished profile');
+reset role;
+select is(tests.roles(:'open1'), 'Nora=admin Oskar=member Pia=member Ute=member', 'Ute is in too');
+
+select tests.act_as(:'nora');
+select is((select count(*)::int from public.addable_members() a where a.id in (:'oskar', :'pia', :'ute')),
+  3, 'addable_members lists the visible strangers');
+select is((select count(*)::int from public.addable_members() a where a.id in (:'nora', :'quinn', :'rolf', :'sven', :'rina', :'tina')),
+  0, 'without herself, the blocked both ways, the banned, the hidden and the unfinished');
+select is((select array_agg(id) from public.addable_members()),
+  (select array_agg(id order by name, id) from public.addable_members()),
+  'ordered by name, then id');
+select is((select row(a.id, a.name, a.avatar_path, a.updated_at)::text from public.addable_members() a where a.id = :'oskar'),
+  (select row(p.id, p.name, p.avatar_path, p.updated_at)::text from public.profiles p where p.id = :'oskar'),
+  'the row is id, name, avatar_path and updated_at');
+reset role;
+
+select tests.act_as(:'tina');
+select throws_ok($$ select * from public.addable_members() $$, 'group_not_allowed', 'an unfinished profile cannot list addable members');
+reset role;
+select tests.act_as(:'sven');
+select throws_ok($$ select * from public.addable_members() $$, 'group_not_allowed', 'a banned member neither');
+reset role;
+select set_config('request.jwt.claims', '', true);
+update public.accounts set role = 'admin', hidden = true where id = :'nora';
+select tests.act_as(:'nora');
+select throws_ok($$ select * from public.addable_members() $$, 'group_member_hidden', 'a hidden member neither');
+reset role;
+select set_config('request.jwt.claims', '', true);
+update public.accounts set role = 'member', hidden = false where id = :'nora';
+select tests.act_as(null);
+select throws_ok($$ select * from public.addable_members() $$, 'not_signed_in', 'nobody signed in lists nobody');
+reset role;
+set local role anon;
+select throws_ok($$ select * from public.addable_members() $$, '42501', null, 'anon cannot call addable_members');
+reset role;
+
 -- ------------------------------------------------------------- grants and form
 
 reset role;
@@ -1161,7 +1246,7 @@ select is(
   (select string_agg(w.name, ', ' order by w.name)
      from (values ('create_group'), ('add_group_members'), ('remove_group_member'), ('leave_group'), ('rename_group'),
                   ('set_group_admin'), ('group_info'), ('conversation_writable'), ('conversation_message'),
-                  ('conversation_reactions')) w(name)
+                  ('conversation_reactions'), ('addable_members')) w(name)
     where not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                        where n.nspname = 'public' and p.proname = w.name
                          and has_function_privilege('authenticated', p.oid, 'execute')
@@ -1173,7 +1258,7 @@ select is(
     where n.nspname = 'public'
       and p.proname in ('group_member_active', 'group_active_role', 'group_visible_members', 'group_messages_readable',
                         'group_system_line', 'group_lock', 'group_may_add', 'conversation_writable', 'conversation_message',
-                        'conversation_reactions', 'conversation_messages', 'create_group', 'add_group_members',
+                        'conversation_reactions', 'conversation_messages', 'addable_members', 'create_group', 'add_group_members',
                         'remove_group_member', 'leave_group', 'rename_group', 'set_group_admin', 'group_info', 'mark_read',
                         'post_message', 'share_phone', 'chat_media_readable', 'chat_media_writable', 'message_reaction_allowed',
                         'messages_push', 'messages_broadcast_new', 'message_reactions_broadcast', 'conversation_departed',
@@ -1185,6 +1270,10 @@ select is(
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and c.relname in ('chat_groups', 'chat_group_members') and c.relrowsecurity),
   2, 'row level security is on for both tables');
+
+select ok(has_function_privilege('authenticated', 'public.addable_members()', 'execute')
+          and not has_function_privilege('anon', 'public.addable_members()', 'execute'),
+  'addable_members is for a member, not for a visitor');
 
 select * from finish();
 rollback;
