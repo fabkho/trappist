@@ -37,6 +37,8 @@ button { appearance: none; border: 0; font: inherit; color: inherit; background:
 .chat { min-height: 60px; }
 .chat .headline { font-size: var(--text-body-large); line-height: var(--text-body-large--line-height); }
 .chat + .chat::before { background: var(--color-hairline-strong); }
+.phone[data-list='flat'] .chat { padding-inline: 0; }
+.phone[data-list='flat'] .chat + .chat::before { content: none; }
 .chat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-copy { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-meta { align-self: stretch; justify-content: center; align-items: flex-end; }
@@ -85,7 +87,7 @@ button { appearance: none; border: 0; font: inherit; color: inherit; background:
     </article>
     <article class="shot">
       <h3>m1c · Flache Chatliste</h3>
-      <p class="what">Die Suche bleibt eine Kapsel. Die Chatzeilen liegen direkt auf dem Seitenhintergrund und sind nur durch feine Linien getrennt.</p>
+      <p class="what">Die Suche bleibt eine Kapsel. Die Chatzeilen liegen ohne Kartenrand oder Trennlinien direkt auf dem Seitenhintergrund und nutzen die volle Inhaltsbreite.</p>
       <div class="phone" id="m1c-flat-list" data-state="list" data-list="flat"></div>
     </article>
   </div>
@@ -133,7 +135,7 @@ button { appearance: none; border: 0; font: inherit; color: inherit; background:
   <div><dt class="eyebrow">Löschen</dt><dd>Einzelchats werden nur für dich ausgeblendet und kehren bei einer neuen Nachricht zurück. Gruppen löschen heißt verlassen; die anderen sehen eine Systemzeile.</dd></div>
   <div><dt class="eyebrow">Mehrfachauswahl</dt><dd>Halte einen beliebigen Chat oder eine Gruppe gedrückt, um die Auswahl zu starten. Tippe auf Zeilen, um sie an- oder abzuwählen. Oben rechts kannst du anheften, lösen, löschen oder mit dem X abbrechen.</dd></div>
   <div><dt class="eyebrow">Communities</dt><dd>Die Weltkugel oben rechts in Friends öffnet <code>/communities</code>; mit Zurück landest du wieder bei deinen Chats.</dd></div>
-  <div><dt class="eyebrow">Basis und Varianten</dt><dd>Basis: Suche als Kapsel und Abschnitte als Karten. Zur Wahl stehen ein Suchfeld mit 18 px Feldradius oder flache Chatlisten mit Trennlinien.</dd></div>
+  <div><dt class="eyebrow">Basis und Varianten</dt><dd>Basis: Suche als Kapsel und Abschnitte als Karten. Zur Wahl stehen ein Suchfeld mit 18 px Feldradius oder flache Chatlisten ohne Trennlinien.</dd></div>
 </dl>
 
 <script>
