@@ -146,6 +146,11 @@ function onToggleKey() {
 .chat-row {
   position: relative;
   container-type: inline-size;
+  /* A long press enters selection; it must not start iOS text selection / callout or drag the row. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
 }
 /* The face is a 40 px circle and the control around it a 44 px target, laid over the row's own padding (WCAG 2.5.8). */
 .face-hit {
