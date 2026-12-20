@@ -144,3 +144,57 @@ describe('„In Vorschlägen erscheinen“', () => {
     expect(await stored(ida)).toBe(true)
   })
 })
+
+describe('deleting her account and what the device kept for her', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    closeApp()
+  })
+
+  function settingsOn(device: ReturnType<typeof newDevice>, member: Member) {
+    launchApp(device, { backend: member.client })
+    useSessionStore().user = { id: member.id } as never
+    return useSettingsStore()
+  }
+
+  function seedKeys(device: ReturnType<typeof newDevice>, ida: string, berit: string) {
+    const keys = [
+      `trappist:feature-intro:2026-12:${ida}`,
+      `trappist:communities:visited:${ida}`,
+      `trappist:feed:pinned-seen:${ida}`,
+      `trappist:feed:visibility:${ida}`,
+      `trappist.chatQueue.${ida}`,
+      `trappist.wizardDraft.${ida}`,
+    ]
+    for (const key of keys) device.localStorage.setItem(key, 'x')
+    device.localStorage.setItem(`trappist:feature-intro:2026-12:${berit}`, 'x')
+    device.localStorage.setItem('trappist:whats-new', '1.35.1')
+    return keys
+  }
+
+  it('keeps her keys on the device when deletion fails', async () => {
+    const ida = await signUpMember('Ida Löschfehler')
+    const device = newDevice()
+    const settings = settingsOn(device, ida)
+    const keys = seedKeys(device, ida.id, '22222222-2222-4222-8222-222222222222')
+
+    offline(ida)
+    expect(await settings.deleteAccount()).toBe(false)
+    expect(settings.farewell).toBe(false)
+    for (const key of keys) expect(device.localStorage.getItem(key)).toBe('x')
+    expect(device.localStorage.getItem('trappist:whats-new')).toBe('1.35.1')
+  })
+
+  it('removes only her keys once deletion succeeds', async () => {
+    const ida = await signUpMember('Ida Gelöscht')
+    const berit = '22222222-2222-4222-8222-222222222222'
+    const device = newDevice()
+    const settings = settingsOn(device, ida)
+    const keys = seedKeys(device, ida.id, berit)
+
+    expect(await settings.deleteAccount()).toBe(true)
+    for (const key of keys) expect(device.localStorage.getItem(key)).toBeNull()
+    expect(device.localStorage.getItem(`trappist:feature-intro:2026-12:${berit}`)).toBe('x')
+    expect(device.localStorage.getItem('trappist:whats-new')).toBe('1.35.1')
+  })
+})
