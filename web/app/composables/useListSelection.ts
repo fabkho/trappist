@@ -9,6 +9,11 @@ import { removeFromSelection, toggleSelection } from '~/data/chatListPure'
  * in one go. Pure framework code — no Nuxt auto-imports, no stores — so the
  * unit project can test it in plain Node.
  *
+ * A normal press is not captured on pointerdown: capturing there would retarget
+ * the click of a short tap to the row and away from the link inside it. The row
+ * is captured only once the hold timer fires, so a long press still retargets
+ * and swallows its click while a short tap navigates normally.
+ *
  * F6b contract:
  * - bind each row's pointer events to `pressHandlers(row.id)` and call
  *   `onRowClick(row.id, event)` from the row's click handler; navigate only
@@ -118,6 +123,38 @@ export function useListSelection(options: ListSelectionOptions = {}) {
     scrollBound = false
   }
 
+  let pointerBound = false
+
+  function onWindowPointermove(event: Event) {
+    if (press) move(press, event as PressPointerEvent)
+  }
+
+  function onWindowPointerup(event: Event) {
+    if (press) release(press, event as PressPointerEvent)
+  }
+
+  function onWindowPointercancel(event: Event) {
+    if (press && samePointer(press, event as PressPointerEvent)) endPress()
+  }
+
+  /** Watches moves and the release outside the row too, so a drag-away cannot leave a dead press. */
+  function bindPointer() {
+    if (pointerBound || typeof window === 'undefined') return
+    window.addEventListener('pointermove', onWindowPointermove)
+    window.addEventListener('pointerup', onWindowPointerup)
+    window.addEventListener('pointercancel', onWindowPointercancel)
+    pointerBound = true
+  }
+
+  function unbindPointer() {
+    if (pointerBound && typeof window !== 'undefined') {
+      window.removeEventListener('pointermove', onWindowPointermove)
+      window.removeEventListener('pointerup', onWindowPointerup)
+      window.removeEventListener('pointercancel', onWindowPointercancel)
+    }
+    pointerBound = false
+  }
+
   /** Stops the hold in flight (timer, scroll watch, pointer capture) without selecting. */
   function endPress() {
     const current = press
@@ -125,6 +162,7 @@ export function useListSelection(options: ListSelectionOptions = {}) {
     press = null
     if (current.timer !== null) clearTimeout(current.timer)
     unbindScroll()
+    unbindPointer()
     if (current.captured && current.target?.releasePointerCapture && current.pointerId !== undefined) {
       try {
         current.target.releasePointerCapture(current.pointerId)
@@ -146,34 +184,34 @@ export function useListSelection(options: ListSelectionOptions = {}) {
     endPress()
     const target = (event.currentTarget as CaptureTarget | null | undefined) ?? null
     const pointerId = event.pointerId
-    let captured = false
-    if (pointerId !== undefined && target?.setPointerCapture) {
-      try {
-        target.setPointerCapture(pointerId)
-        captured = true
-      } catch {
-        // Synthetic or uncapturable pointer; the hold still works without capture.
-      }
-    }
-
     const state: PressState = {
       id,
       pointerId,
       startX: event.clientX ?? 0,
       startY: event.clientY ?? 0,
-      target: captured ? target : null,
+      target,
       timer: null,
       longPressed: false,
-      captured,
+      captured: false,
     }
     state.timer = setTimeout(() => {
       if (press !== state) return
       state.timer = null
       state.longPressed = true
+      // Capture only now that the hold is recognised, so the release click is retargeted to the row.
+      if (!state.captured && state.pointerId !== undefined && state.target?.setPointerCapture) {
+        try {
+          state.target.setPointerCapture(state.pointerId)
+          state.captured = true
+        } catch {
+          // Synthetic or uncapturable pointer; the hold still works without capture.
+        }
+      }
       select(id)
     }, holdMs)
     press = state
     bindScroll()
+    bindPointer()
   }
 
   function move(state: PressState, event: PressPointerEvent) {

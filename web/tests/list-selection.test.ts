@@ -50,13 +50,16 @@ describe('useListSelection', () => {
     const handlers = selection.pressHandlers('a')
     const down = pointer()
     handlers.onPointerdown(down)
-    expect(down.currentTarget.setPointerCapture).toHaveBeenCalledWith(1)
+    // A normal first press must not capture yet: a short tap's link click has to reach the link.
+    expect(down.currentTarget.setPointerCapture).not.toHaveBeenCalled()
 
     vi.advanceTimersByTime(449)
     expect(selection.selecting.value).toBe(false)
     expect(selection.selectedIds.value).toEqual([])
+    expect(down.currentTarget.setPointerCapture).not.toHaveBeenCalled()
 
     vi.advanceTimersByTime(1)
+    expect(down.currentTarget.setPointerCapture).toHaveBeenCalledWith(1)
     expect(selection.selecting.value).toBe(true)
     expect(selection.selectedIds.value).toEqual(['a'])
     expect(selection.isSelected('a')).toBe(true)
@@ -69,15 +72,32 @@ describe('useListSelection', () => {
   it('short press does not select and the click passes through', () => {
     const { selection } = setup()
     const handlers = selection.pressHandlers('a')
-    handlers.onPointerdown(pointer())
+    const down = pointer()
+    handlers.onPointerdown(down)
     vi.advanceTimersByTime(200)
     handlers.onPointerup(pointer())
 
+    expect(down.currentTarget.setPointerCapture).not.toHaveBeenCalled()
     expect(selection.selecting.value).toBe(false)
     const ev = clickEvent()
     expect(selection.onRowClick('a', ev)).toBe(false)
     expect(ev.preventDefault).not.toHaveBeenCalled()
     expect(selection.selectedIds.value).toEqual([])
+  })
+
+  it('the click after a recognised hold is swallowed and prevents default', () => {
+    const { selection } = setup()
+    const handlers = selection.pressHandlers('a')
+    const down = pointer()
+    handlers.onPointerdown(down)
+    vi.advanceTimersByTime(450)
+    expect(down.currentTarget.setPointerCapture).toHaveBeenCalledWith(1)
+    handlers.onPointerup(pointer())
+
+    const ev = clickEvent()
+    expect(selection.onRowClick('a', ev)).toBe(true)
+    expect(ev.preventDefault).toHaveBeenCalled()
+    expect(selection.selectedIds.value).toEqual(['a'])
   })
 
   it('movement beyond tolerance cancels the hold, movement within it does not', () => {
@@ -105,6 +125,37 @@ describe('useListSelection', () => {
     handlers.onPointercancel(pointer())
     vi.advanceTimersByTime(500)
     expect(selection.selecting.value).toBe(false)
+  })
+
+  it('window pointerup ends a press that left the row before the hold', () => {
+    const win = new EventTarget()
+    ;(globalThis as Record<string, unknown>).window = win
+    const { selection } = setup()
+    const handlers = selection.pressHandlers('a')
+    const down = pointer()
+    handlers.onPointerdown(down)
+    const up = Object.assign(new Event('pointerup'), { pointerId: 1 })
+    win.dispatchEvent(up)
+    vi.advanceTimersByTime(1000)
+    expect(selection.selecting.value).toBe(false)
+    expect(down.currentTarget.setPointerCapture).not.toHaveBeenCalled()
+  })
+
+  it('window pointermove beyond tolerance cancels the hold and pointercancel ends it', () => {
+    const win = new EventTarget()
+    ;(globalThis as Record<string, unknown>).window = win
+    const { selection } = setup()
+    const handlers = selection.pressHandlers('a')
+    handlers.onPointerdown(pointer({ clientX: 10, clientY: 10 }))
+    win.dispatchEvent(Object.assign(new Event('pointermove'), { pointerId: 1, clientX: 40, clientY: 10 }))
+    vi.advanceTimersByTime(1000)
+    expect(selection.selecting.value).toBe(false)
+
+    const { selection: other } = setup()
+    other.pressHandlers('b').onPointerdown(pointer({ clientX: 10, clientY: 10 }))
+    win.dispatchEvent(Object.assign(new Event('pointercancel'), { pointerId: 1 }))
+    vi.advanceTimersByTime(1000)
+    expect(other.selecting.value).toBe(false)
   })
 
   it('scroll cancels the hold', () => {
