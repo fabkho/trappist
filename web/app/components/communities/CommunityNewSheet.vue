@@ -183,7 +183,7 @@ async function submit() {
         <ErrorBanner v-if="store.error" data-testid="communityNew.error">{{ store.error }}</ErrorBanner>
       </div>
 
-      <div class="sticky bottom-0 z-10 -mx-ml -mb-md mt-auto border-t border-hairline bg-surface-sheet px-ml pt-sm pb-md">
+      <div class="sticky bottom-0 z-10 -mx-ml -mb-md mt-auto bg-surface-sheet px-ml pt-sm pb-md">
         <UiButton size="lg" block :disabled="!store.canCreate" data-testid="communityNew.submit" @click="submit">
           {{ copy.new.submit }}
         </UiButton>
