@@ -837,14 +837,14 @@ const quoteBook = computed<BookDraftBook | null>(() =>
             @gif="openGifs"
           >
             <template #lead>
-              <UiComposerChip v-if="chapterMode" key="buddy-quote" :label="buddyCopy.thread.quoteLabel" icon="quote" data-testid="buddy.quoteChip" @click="bookSheetOpen = true">
+              <UiComposerChip v-if="chapterMode" key="buddy-quote" class="tool" :label="buddyCopy.thread.quoteLabel" icon="quote" data-testid="buddy.quoteChip" @click="bookSheetOpen = true">
                 {{ buddyCopy.thread.quote }}
               </UiComposerChip>
               <template v-else>
-                <UiComposerChip key="share-book" :label="chat.composer.shareBookLabel" icon="book" data-testid="chat.shareBook" @click="bookSheetOpen = true">
+                <UiComposerChip key="share-book" class="tool" :label="chat.composer.shareBookLabel" icon="book" data-testid="chat.shareBook" @click="bookSheetOpen = true">
                   {{ chat.composer.shareBook }}
                 </UiComposerChip>
-                <UiComposerChip v-if="store.direct" key="share-phone" :label="chat.composer.sharePhone" data-testid="chat.sharePhone" @click="phoneOpen = true">
+                <UiComposerChip v-if="store.direct" key="share-phone" class="tool" :label="chat.composer.sharePhone" data-testid="chat.sharePhone" @click="phoneOpen = true">
                   <template #icon>
                     <!-- A handset, on the same grid. -->
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" :style="{ strokeWidth: 'var(--stroke-icon)' }" aria-hidden="true">
