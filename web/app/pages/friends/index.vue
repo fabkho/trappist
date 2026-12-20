@@ -8,6 +8,9 @@ import { aboutHer, andSentence, matching as matchingCopy, reasonSentence, senten
 import { shell } from '~/copy/shell'
 import { coverFrom, reasonBook, type Reason } from '~/data/matching'
 import SearchPill from '~/components/inbox/SearchPill.vue'
+import FeatureIntroSheet from '~/components/shell/FeatureIntroSheet.vue'
+import { useFeatureIntro } from '~/composables/useFeatureIntro'
+import { currentFeatureIntro } from '~/copy/featureIntro'
 import { useGroupNewStore } from '~/stores/groupNew'
 import { useInboxStore } from '~/stores/inbox'
 import { useMapStore } from '~/stores/map'
@@ -58,6 +61,27 @@ const communitiesUnseen = computed(() => {
   const discoveryHint = id ? !communityGlobeDot.beenVisited(id) : true
   return discoveryHint || hasCommunityUnread(store.conversations)
 })
+
+// The one-time „Gut zu wissen“ introduction (copy/featureIntro.ts): shown once per member and device, once the inbox
+// is ready and there is at least one selectable chat row (a 1:1 or group with a conversation id). If the inbox
+// arrives without one, it waits for the first row. Dismissing marks it seen and never touches the globe dot above.
+const featureIntro = useFeatureIntro()
+const introOpen = ref(false)
+const hasSelectableRow = computed(() =>
+  store.visibleConversations.some((row) => (row.kind === 'direct' || row.kind === 'group') && row.conversationId !== ''),
+)
+watch(
+  [memberId, () => store.status === 'ready', hasSelectableRow],
+  ([id, ready, row]) => {
+    if (!id || !ready || !row || introOpen.value) return
+    if (!featureIntro.beenSeen(currentFeatureIntro.id, id)) introOpen.value = true
+  },
+  { immediate: true },
+)
+function dismissIntro() {
+  featureIntro.markSeen(currentFeatureIntro.id, memberId.value)
+  introOpen.value = false
+}
 
 // ------------------------------------------------------- search + selection
 
@@ -706,6 +730,7 @@ function toggleMembers() {
     <!-- A group row's face opens its info (members, management, leave). -->
     <ChatGroupInfo v-if="groupInfoKept" v-model:open="groupInfoOpen" :conversation-id="groupInfoKept" />
     <InboxSelectionConfirm v-model:open="confirmOpen" :rows="selectedRows" @done="selection.clear()" />
+    <FeatureIntroSheet v-if="memberId" v-model:open="introOpen" :intro="currentFeatureIntro" @dismiss="dismissIntro" />
   </div>
 </template>
 

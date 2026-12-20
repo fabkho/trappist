@@ -8,6 +8,8 @@ import InboxDirectRow from '~/components/inbox/InboxDirectRow.vue'
 import InboxGroupRow from '~/components/inbox/InboxGroupRow.vue'
 import InboxSelectionConfirm from '~/components/inbox/InboxSelectionConfirm.vue'
 import { communityGlobeDotKey, useCommunityGlobeDot } from '~/composables/useCommunityGlobeDot'
+import { featureIntroSeenKey, useFeatureIntro } from '~/composables/useFeatureIntro'
+import { currentFeatureIntro } from '~/copy/featureIntro'
 import { uiStubs } from './stubs'
 
 /**
@@ -129,8 +131,12 @@ const UiEmptyState = defineComponent({
   setup: (props, { slots }) => () => h('section', [h('h2', props.title), h('p', { 'data-testid': `${props.screen}.empty` }, props.text), slots.default?.()]),
 })
 
-async function screen(conversations: Row[] = [], over: Row = {}) {
+async function screen(conversations: Row[] = [], over: Row = {}, { showIntro = false }: { showIntro?: boolean } = {}) {
   mocks.inbox = makeStore(conversations, over) as unknown as Record<string, unknown>
+  const currentMember = (mocks.session as { user?: { id?: string } }).user?.id ?? null
+  // The existing list tests are about the list: the one-time introduction is already dismissed for them. The
+  // introduction's own tests below mount freshly with `showIntro: true` and their own member.
+  if (!showIntro) useFeatureIntro().markSeen(currentFeatureIntro.id, currentMember)
   vi.stubGlobal('definePageMeta', () => undefined)
   vi.stubGlobal('useHead', () => undefined)
   vi.stubGlobal('navigateTo', vi.fn())
@@ -815,5 +821,99 @@ describe('Friends globe Communities dot', () => {
       if (hadWindow) Object.defineProperty(globalThis, 'window', hadWindow)
       else delete (globalThis as Record<string, unknown>).window
     }
+  })
+})
+
+describe('Friends one-time feature introduction', () => {
+  const withIntroMember = async (id: string, conversations: Row[] = [direct()], over: Row = {}) => {
+    mocks.session = { user: { id } }
+    mocks.profile = { profile: { id, topBooks: [], hateBooks: [], more: { subBooks: [] } }, isComplete: true }
+    return screen(conversations, over, { showIntro: true })
+  }
+
+  it('shows the current „Gut zu wissen“ sheet once when a selectable chat row exists', async () => {
+    localStorage.clear()
+    const id = 'intro-shows'
+    const wrapper = await withIntroMember(id)
+    await nextTick()
+
+    expect(wrapper.get('[data-testid="featureIntro"]').attributes('role')).toBe('dialog')
+    expect(wrapper.get('[data-testid="featureIntro"]').attributes('aria-modal')).toBe('true')
+    expect(wrapper.get('[data-testid="featureIntro.eyebrow"]').text()).toBe('Zwei Tipps')
+    expect(wrapper.get('[data-testid="featureIntro.title"]').text()).toBe('Gut zu wissen')
+    expect(wrapper.get('[data-testid="featureIntro.title"]').classes()).toEqual(expect.arrayContaining(['font-serif']))
+    expect(wrapper.findAll('[data-testid="featureIntro.tip"]')).toHaveLength(2)
+    expect(wrapper.findAll('[data-testid="featureIntro.tipTitle"]').map((n) => n.text())).toEqual(['Chats auswählen', 'Communities entdecken'])
+    expect(wrapper.get('[data-testid="featureIntro.action"]').text()).toBe('Verstanden')
+    expect(wrapper.find('[data-testid="inbox.communitiesDot"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('waits for the inbox to be ready and a selectable row with a conversationId before showing', async () => {
+    localStorage.clear()
+    const id = 'intro-waits'
+    const wrapper = await withIntroMember(id, [], { status: 'loading' })
+    await nextTick()
+    expect(wrapper.find('[data-testid="featureIntro"]').exists()).toBe(false)
+
+    storeOf().status = 'ready'
+    await nextTick()
+    expect(wrapper.find('[data-testid="featureIntro"]').exists()).toBe(false)
+
+    // An optimistic row without a conversation id is not selectable yet.
+    storeOf().conversations = [direct({ conversationId: '' })]
+    await nextTick()
+    expect(wrapper.find('[data-testid="featureIntro"]').exists()).toBe(false)
+
+    storeOf().conversations = [direct()]
+    await nextTick()
+    expect(wrapper.find('[data-testid="featureIntro"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('hides on Verstanden, persists per member and leaves the globe dot and its visited marker alone', async () => {
+    localStorage.clear()
+    const id = 'intro-verstanden'
+    const wrapper = await withIntroMember(id)
+    await nextTick()
+
+    await wrapper.get('[data-testid="featureIntro.action"]').trigger('click')
+    await nextTick()
+    expect(wrapper.find('[data-testid="featureIntro"]').exists()).toBe(false)
+    expect(localStorage.getItem(featureIntroSeenKey(currentFeatureIntro.id, id))).toBe('1')
+    expect(localStorage.getItem(communityGlobeDotKey(id))).toBeNull()
+    expect(useCommunityGlobeDot().beenVisited(id)).toBe(false)
+    expect(wrapper.find('[data-testid="inbox.communitiesDot"]').exists()).toBe(true)
+    wrapper.unmount()
+
+    const again = await withIntroMember(id)
+    await nextTick()
+    expect(again.find('[data-testid="featureIntro"]').exists()).toBe(false)
+    expect(again.find('[data-testid="inbox.communitiesDot"]').exists()).toBe(true)
+
+    // Opening Communities afterwards still takes the globe dot away, independently of the intro.
+    useCommunityGlobeDot().markVisited(id)
+    await nextTick()
+    expect(again.find('[data-testid="inbox.communitiesDot"]').exists()).toBe(false)
+    again.unmount()
+  })
+
+  it('hides on the round ✕ too and does not show when the intro was already seen on this device', async () => {
+    localStorage.clear()
+    const id = 'intro-close'
+    const wrapper = await withIntroMember(id)
+    await nextTick()
+    await wrapper.get('[data-testid="featureIntro.close"]').trigger('click')
+    await nextTick()
+    expect(wrapper.find('[data-testid="featureIntro"]').exists()).toBe(false)
+    expect(localStorage.getItem(featureIntroSeenKey(currentFeatureIntro.id, id))).toBe('1')
+    wrapper.unmount()
+
+    const seenId = 'intro-already-seen'
+    localStorage.setItem(featureIntroSeenKey(currentFeatureIntro.id, seenId), '1')
+    const alreadySeen = await withIntroMember(seenId)
+    await nextTick()
+    expect(alreadySeen.find('[data-testid="featureIntro"]').exists()).toBe(false)
+    alreadySeen.unmount()
   })
 })
