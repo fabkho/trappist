@@ -504,14 +504,23 @@ describe('the Orga', () => {
     expect(JSON.stringify(log)).not.toContain('Lesekreis')
   })
 
-  it('reads the numbers about groups: counts only', async () => {
+  it('reads the numbers about groups and communities: counts only', async () => {
     const { data, error } = await admin.groupStats()
     expect(error).toBeNull()
-    expect(Object.keys(data!).sort()).toEqual(['buddyReadsFinished', 'buddyReadsStarted', 'groups', 'groupsLast30Days'])
+    expect(Object.keys(data!).sort()).toEqual([
+      'buddyReadsFinished',
+      'buddyReadsStarted',
+      'communities',
+      'communitiesLast30Days',
+      'communityMembers',
+      'groups',
+      'groupsLast30Days',
+    ])
     for (const n of Object.values(data!)) expect(Number.isInteger(n)).toBe(true)
     // The group of the test above exists, so at least one is counted, and the 30 days are a part of them.
     expect(data!.groups).toBeGreaterThanOrEqual(1)
     expect(data!.groupsLast30Days).toBeLessThanOrEqual(data!.groups)
+    expect(data!.communitiesLast30Days).toBeLessThanOrEqual(data!.communities)
     expect(data!.buddyReadsFinished).toBeLessThanOrEqual(data!.buddyReadsStarted)
   })
 

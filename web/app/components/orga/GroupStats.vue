@@ -2,16 +2,32 @@
 import { orga } from '~/copy/orga'
 import type { GroupStats } from '~/data/admin'
 
-// The Orga's numbers about groups and buddy reads (owner decision 2026-10-23): four figures between hairlines, as the Kreis
-// above them, and nothing to tap: the Orga sees no group, no name, no member of one. Props only.
+// The Orga's numbers about groups, communities and buddy reads (owner decision 2026-10-23): figures between hairlines,
+// as the Kreis above them, and nothing to tap: the Orga sees no group, no community, no name, no member of one. Props only.
 const props = defineProps<{ stats: GroupStats }>()
 
-const cells = computed(() => [
-  { key: 'groups', label: orga.overview.groupsCreated, value: props.stats.groups, edge: 'border-r-(length:--stroke-hairline) border-b-(length:--stroke-hairline) pr-md' },
-  { key: 'last30', label: orga.overview.groupsLast30, value: props.stats.groupsLast30Days, edge: 'border-b-(length:--stroke-hairline) pl-md' },
-  { key: 'started', label: orga.overview.buddyReadsStarted, value: props.stats.buddyReadsStarted, edge: 'border-r-(length:--stroke-hairline) pr-md' },
-  { key: 'finished', label: orga.overview.buddyReadsFinished, value: props.stats.buddyReadsFinished, edge: 'pl-md' },
-])
+const cells = computed(() => {
+  const list = [
+    { key: 'groups', label: orga.overview.groupsCreated, value: props.stats.groups },
+    { key: 'last30', label: orga.overview.groupsLast30, value: props.stats.groupsLast30Days },
+    { key: 'started', label: orga.overview.buddyReadsStarted, value: props.stats.buddyReadsStarted },
+    { key: 'finished', label: orga.overview.buddyReadsFinished, value: props.stats.buddyReadsFinished },
+    { key: 'communities', label: orga.overview.communities, value: props.stats.communities },
+    { key: 'communitiesLast30', label: orga.overview.communitiesLast30, value: props.stats.communitiesLast30Days },
+    { key: 'communityMembers', label: orga.overview.communityMembers, value: props.stats.communityMembers },
+  ]
+  const lastRowStart = list.length - (list.length % 2 || 2)
+  return list.map((cell, i) => {
+    const right = i % 2 === 0
+    const bottom = i < lastRowStart
+    const edge = [
+      right && i !== list.length - 1 ? 'border-r-(length:--stroke-hairline) pr-md' : '',
+      bottom ? 'border-b-(length:--stroke-hairline)' : '',
+      right ? '' : 'pl-md',
+    ].filter(Boolean).join(' ')
+    return { ...cell, edge }
+  })
+})
 </script>
 
 <template>

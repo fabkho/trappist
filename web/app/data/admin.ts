@@ -54,14 +54,20 @@ export type Overview = {
   nextWeekend: NextWeekend | null
 }
 
-/** The Orga's numbers about groups and buddy reads (`admin_group_stats`): counts only, no name, no id. */
+/** The Orga's numbers about groups, communities and buddy reads (`admin_group_stats`): counts only, no name, no id. */
 export type GroupStats = {
-  /** Groups that exist (a deleted group is gone, and nobody keeps its number). */
+  /** Private groups that exist (a deleted group is gone, and nobody keeps its number). */
   groups: number
   /** Of those, made in the last 30 days. */
   groupsLast30Days: number
   buddyReadsStarted: number
   buddyReadsFinished: number
+  /** Public communities that exist. */
+  communities: number
+  /** Of those, made in the last 30 days. */
+  communitiesLast30Days: number
+  /** Active members across public communities. */
+  communityMembers: number
 }
 
 type GroupStatsRow = {
@@ -69,6 +75,9 @@ type GroupStatsRow = {
   groups_last_30_days: number
   buddy_reads_started: number
   buddy_reads_finished: number
+  communities: number
+  communities_last_30_days: number
+  community_members: number
 }
 
 /** upcoming: active, not over (soonest first) · past: active, over (newest first) · retired: inactive. */
@@ -888,6 +897,9 @@ export function createAdmin(client: SupabaseClient) {
         groupsLast30Days: s.groups_last_30_days,
         buddyReadsStarted: s.buddy_reads_started,
         buddyReadsFinished: s.buddy_reads_finished,
+        communities: s.communities,
+        communitiesLast30Days: s.communities_last_30_days,
+        communityMembers: s.community_members,
       })
     },
 
