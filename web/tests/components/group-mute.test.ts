@@ -24,15 +24,23 @@ const UiSheet = defineComponent({
   setup: (props, { slots }) => () => (props.open ? h('section', { 'data-testid': props.testid, 'aria-label': props.title }, slots.default?.()) : null),
 })
 
-const render = (mutedUntil: string | null) =>
+const render = (mutedUntil: string | null, community = false) =>
   mount(ChatGroupMute, {
-    props: { conversationId: 'g1', mutedUntil },
+    props: { conversationId: 'g1', mutedUntil, community },
     global: { components: { ...stubs, UiRowGroup, UiRow, UiSheet } },
   })
 
 beforeEach(() => muteGroup.mockReset())
 
 describe('the mute entry', () => {
+  it('calls the community\'s row „Stumm“ and says „Community“ in its sheet, keeping it apart from notifications', async () => {
+    const wrapper = render(null, true)
+    expect(wrapper.get('[data-testid="group.mute"]').text()).toContain('Stumm')
+    await wrapper.get('[data-testid="group.mute"]').trigger('click')
+    expect(wrapper.get('[data-testid="group.muteSheet"]').attributes('aria-label')).toBe('Community stumm schalten')
+    expect(wrapper.get('[data-testid="group.muteNote"]').text()).toContain('Eine stumme Community')
+  })
+
   it('says where the mute stands on its row', () => {
     expect(render(null).get('[data-testid="group.mute"]').text()).toContain('Ton an')
     expect(render('infinity').get('[data-testid="group.mute"]').text()).toContain('Immer stumm')

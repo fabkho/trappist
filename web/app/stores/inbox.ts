@@ -747,7 +747,7 @@ export const useInboxStore = defineStore('inbox', () => {
     const next: InboxGroup = {
       ...row,
       last,
-      lastMessage: { kind: last.kind, preview: groupPreview(last, me), at: last.at, mine },
+      lastMessage: { kind: last.kind, preview: groupPreview(last, me, row.visibility), at: last.at, mine },
       unread,
     }
     if (unread > row.unread && !row.muted) unreadTotal.value += 1

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { groups as copy } from '~/copy/groups'
+import { communities as communityCopy } from '~/copy/communities'
 import { useChatStore } from '~/stores/chat'
 import { muteChoiceOf, muteSummary, muteUntil, MUTE_CHOICES, type MuteChoice } from '~/utils/groupMute'
 
@@ -9,7 +10,9 @@ import { muteChoiceOf, muteSummary, muteUntil, MUTE_CHOICES, type MuteChoice } f
 // „Immer“, „Ton an“. A choice is made by touching it: it saves at once and the sheet closes. Its own component so the
 // management rows of the info sheet (G4) and this one never edit the same lines. Not in the shared base: it speaks to the
 // chat store and carries the group's own German; the parts it is made of (UiSheet, UiRow) are the base's.
-const props = defineProps<{ conversationId: string; mutedUntil: string | null }>()
+const props = withDefaults(defineProps<{ conversationId: string; mutedUntil: string | null; community?: boolean }>(), {
+  community: false,
+})
 
 const store = useChatStore()
 const open = ref(false)
@@ -17,6 +20,12 @@ const busy = ref(false)
 const error = ref<string | null>(null)
 
 const summary = computed(() => muteSummary(props.mutedUntil))
+/** A community keeps „Stumm“ apart from its notifications switch and says „Community“ in the sheet. */
+const muteCopy = computed(() =>
+  props.community
+    ? { row: communityCopy.info.mute, title: communityCopy.mute.title, note: communityCopy.mute.note, close: communityCopy.mute.close }
+    : { row: copy.info.mute.row, title: copy.info.mute.title, note: copy.info.mute.note, close: copy.info.mute.close },
+)
 /** The choice that is the state (a running timer has none: no radio is on, the row says until when). */
 const current = computed(() => muteChoiceOf(props.mutedUntil))
 
@@ -41,10 +50,10 @@ async function choose(choice: MuteChoice) {
 
 <template>
   <UiRowGroup>
-    <UiRow as="button" icon="bell" :label="copy.info.mute.row" :value="summary" chevron data-testid="group.mute" @click="show" />
+    <UiRow as="button" icon="bell" :label="muteCopy.row" :value="summary" chevron data-testid="group.mute" @click="show" />
   </UiRowGroup>
 
-  <UiSheet v-model:open="open" :title="copy.info.mute.title" testid="group.muteSheet" :cancel="false" :action="copy.info.mute.close" @action="open = false">
+  <UiSheet v-model:open="open" :title="muteCopy.title" testid="group.muteSheet" :cancel="false" :action="muteCopy.close" @action="open = false">
     <div class="flex flex-col gap-md pb-lg">
       <!-- A native radio group: arrow keys move and select, VoiceOver says „1 of 4“; each row is a 44 px target. -->
       <fieldset class="m-0 border-0 p-0" :disabled="busy">
@@ -69,7 +78,7 @@ async function choose(choice: MuteChoice) {
           </label>
         </UiRowGroup>
       </fieldset>
-      <p class="text-caption text-ink-faint" data-testid="group.muteNote">{{ copy.info.mute.note }}</p>
+      <p class="text-caption text-ink-faint" data-testid="group.muteNote">{{ muteCopy.note }}</p>
       <p v-if="error" class="text-subhead text-error" role="alert" data-testid="group.muteError">{{ error }}</p>
     </div>
   </UiSheet>

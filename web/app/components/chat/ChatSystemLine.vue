@@ -18,6 +18,8 @@ const props = defineProps<{
   me: string | null
   /** The title of a call's group's book, for its opening line. */
   book?: string | null
+  /** A public group's lines say „Community“ instead of „Gruppe“ (`copy/groups.ts`). */
+  visibility?: 'private' | 'public'
 }>()
 
 function person(id: string | null): Person {
@@ -26,7 +28,9 @@ function person(id: string | null): Person {
   return { id, name: known ? firstName(known.name) : copy.thread.unknownSender }
 }
 
-const words = computed(() => systemLine(props.body, { actor: person(props.actorId), subject: person(props.subjectId) }, props.me, props.book ?? null))
+const words = computed(() =>
+  systemLine(props.body, { actor: person(props.actorId), subject: person(props.subjectId) }, props.me, props.book ?? null, props.visibility ?? 'private'),
+)
 </script>
 
 <template>
