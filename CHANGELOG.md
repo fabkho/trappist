@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.3](https://github.com/fabkho/trappist/compare/v1.33.2...v1.33.3) (2026-12-20)
+
+
+### Fixes
+
+* **design:** R1 Papier design-conformance fixes ([#404](https://github.com/fabkho/trappist/issues/404)) ([a931e13](https://github.com/fabkho/trappist/commit/a931e13d42ae195a5a60584dbdeead75f310f702))
+
 ## [1.33.2](https://github.com/fabkho/trappist/compare/v1.33.1...v1.33.2) (2026-12-20)
 
 
