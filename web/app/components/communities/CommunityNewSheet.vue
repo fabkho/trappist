@@ -9,10 +9,10 @@ import { useCommunityNewStore } from '~/stores/communityNew'
 // „Neue Community“ (docs/plans/chat-list-and-communities.md, C2; mock idea B · Suche zuerst): one sheet, one scroll:
 // the picture and the serif title on a writing line, the flat collapsible member search (collapsed by default; Friends
 // search pill, three recent-first suggestions direct-add; the AUSGEWÄHLT label and selected chips stay visible while it
-// folds, absent when nobody is picked) and the required description below the selection. „Leer starten“ creates with
-// her alone; both footer actions validate first and keep the picked members when the form is incomplete, surfacing and
-// focusing the missing fields. State and the call are `stores/communityNew.ts`; this renders them and opens the new
-// chat on success.
+// folds, absent when nobody is picked) and the required description below the selection. One primary footer action
+// „Community erstellen“ validates first and keeps the picked members when the form is incomplete, surfacing and
+// focusing the missing fields; with nobody picked it creates the community with her alone. State and the call are
+// `stores/communityNew.ts`; this renders them and opens the new chat on success.
 const store = useCommunityNewStore()
 const choose = useTemplateRef<{ choose: () => void }>('choose')
 const heading = useTemplateRef<{ focusHeading: () => void }>('heading')
@@ -81,11 +81,6 @@ async function submit() {
   if (id) await navigateTo(`/friends/${id}`)
 }
 
-async function startEmpty() {
-  if (!validate()) return
-  store.picked = []
-  await submit()
-}
 </script>
 
 <template>
@@ -189,21 +184,9 @@ async function startEmpty() {
       </div>
 
       <div class="sticky bottom-0 z-10 -mx-ml -mb-md mt-auto border-t border-hairline bg-surface-sheet px-ml pt-sm pb-md">
-        <div class="flex items-center gap-sm">
-          <UiButton
-            tone="secondary"
-            size="lg"
-            class="flex-1"
-            :disabled="store.busy"
-            data-testid="communityNew.emptyStart"
-            @click="startEmpty"
-          >
-            {{ copy.new.emptyStart }}
-          </UiButton>
-          <UiButton size="lg" class="flex-2" :disabled="!store.canCreate" data-testid="communityNew.submit" @click="submit">
-            {{ copy.new.submit }}
-          </UiButton>
-        </div>
+        <UiButton size="lg" block :disabled="!store.canCreate" data-testid="communityNew.submit" @click="submit">
+          {{ copy.new.submit }}
+        </UiButton>
       </div>
     </div>
   </UiSheet>

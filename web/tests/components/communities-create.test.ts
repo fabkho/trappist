@@ -9,8 +9,9 @@ import { uiStubs } from './stubs'
  * mock idea B · Suche zuerst): the serif title on a writing line, the optional circle picture beside it, the flat
  * collapsible member search (collapsed by default; Friends pill and three recent-first suggestions direct-add; the
  * AUSGEWÄHLT label and selected chips stay below the header while folded, and are absent when nobody is picked) and
- * the required description below it (counter and validation), plus the two footer actions („Leer starten“ keeps the
- * picks on an incomplete form). The store and the base's sheet stand in for.
+ * the required description below it (counter and validation), plus one footer action („Community erstellen“, which
+ * keeps the picks on an incomplete form and creates with her alone when nobody is picked). The store and the base's
+ * sheet stand in for.
  */
 
 const store = reactive({
@@ -115,7 +116,8 @@ describe('the create-community sheet', () => {
     const wrapper = render()
     expect(wrapper.get('[data-testid="communityNew"] h2').text()).toBe('Neue Community')
     expect(wrapper.get('[data-testid="communityNew.submit"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('[data-testid="communityNew.emptyStart"]').attributes('disabled')).toBeUndefined()
+    expect(wrapper.find('[data-testid="communityNew.emptyStart"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Leer starten')
     expect(wrapper.get('[data-testid="communityNew.title"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="communityNew.titleError"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="communityNew.photo"]').attributes('aria-label')).toBe('Bild wählen')
@@ -320,29 +322,29 @@ describe('the create-community sheet', () => {
     expect(none.get('[data-testid="communityNew.none"]').text()).toBe('Es gibt gerade niemanden, den du hinzufügen kannst.')
   })
 
-  it('validates first on „Leer starten“: an incomplete form keeps the picks, surfaces the missing fields and focuses the title', async () => {
+  it('disables „Community erstellen“ on an incomplete form and keeps the picks', async () => {
     store.title = ''
     store.description = ''
     store.picked = ['b']
     const wrapper = render(true)
-    await wrapper.get('[data-testid="communityNew.emptyStart"]').trigger('click')
+    const submit = wrapper.get('[data-testid="communityNew.submit"]')
+    expect(submit.attributes('disabled')).toBeDefined()
+    await submit.trigger('click')
     await flushPromises()
     expect(store.picked).toEqual(['b'])
     expect(store.create).not.toHaveBeenCalled()
-    expect(wrapper.get('[data-testid="communityNew.titleError"]').text()).toContain('Titel')
-    expect(wrapper.get('[data-testid="communityNew.descriptionError"]').text()).toContain('Pflichtfeld')
-    expect(document.activeElement).toBe(document.getElementById('community-new-title'))
     wrapper.unmount()
     document.body.innerHTML = ''
   })
 
-  it('starts with nobody when „Leer starten“ is pressed: clears the picked members, creates and opens the chat', async () => {
+  it('creates with her alone when „Community erstellen“ is pressed with nobody picked', async () => {
     store.title = 'Küchentisch'
     store.description = 'Worum es geht.'
-    store.picked = ['b']
+    store.picked = []
     store.create.mockResolvedValue('c-new')
     const wrapper = render()
-    await wrapper.get('[data-testid="communityNew.emptyStart"]').trigger('click')
+    expect(wrapper.get('[data-testid="communityNew.submit"]').attributes('disabled')).toBeUndefined()
+    await wrapper.get('[data-testid="communityNew.submit"]').trigger('click')
     expect(store.picked).toEqual([])
     expect(store.create).toHaveBeenCalledOnce()
     expect(navigateTo).toHaveBeenCalledWith('/friends/c-new')

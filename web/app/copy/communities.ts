@@ -123,7 +123,6 @@ export const communities = {
       remove: (name: string) => `${name} entfernen`,
       chosen: 'Ausgewählt',
     },
-    emptyStart: 'Leer starten',
     submit: 'Community erstellen',
     error: 'Das hat nicht geklappt. Bitte versuch es noch einmal.',
   },

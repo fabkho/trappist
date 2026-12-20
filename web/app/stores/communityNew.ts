@@ -10,7 +10,7 @@ import { useSessionStore } from '~/stores/session'
 /**
  * „Neue Community“ (docs/plans/chat-list-and-communities.md, C2; idea B · Suche zuerst): the create sheet's state. One
  * sheet (no steps): a title (1–60), a description (1–200), an optional picture and the initial members (0–199 others,
- * picked from `addable_members()`, read once when the sheet opens; „Leer starten“ is an empty pick). `suggestions` are
+ * picked from `addable_members()`, read once when the sheet opens; nobody picked creates it with her alone). `suggestions` are
  * her recent visible 1:1 inbox connections that the picker may offer (the picker shows up to three, then fills by
  * name). `create` resolves to the new conversation's id (the chat's address) or null with `error`. The `clientId` lives
  * as long as one sheet opening, so a retry after a lost answer meets the same community, never a second; a new opening
