@@ -65,25 +65,26 @@ describe('the create flow', () => {
     expect(rows.find((r) => r.conversationId === id)).toMatchObject({ kind: 'group', name: 'Krimi-Runde' })
   })
 
-  it('says the database\'s sentence when a pick is not her connection, and a retry meets no second group', async () => {
+  it('adds a visible stranger and a retry meets no second group', async () => {
     const [ida, berit, clara, stranger] = [await member('Ida Fremd'), await member('Berit Fremd'), await member('Clara Fremd'), await member('Stefan Fremd')]
     await connectMembers(ida, berit)
     await connectMembers(ida, clara)
-    const { flow } = launchAs(ida)
+    const { flow, chat } = launchAs(ida)
     flow.show()
     flow.picked = [berit.id, stranger.id]
     flow.next()
     flow.title = 'Fremde'
-    expect(await flow.create()).toBeNull()
-    expect(flow.error).toBe('Du kannst nur Mitglieder hinzufügen, mit denen du verbunden bist.')
-    expect(flow.open).toBe(true)
-    expect(flow.busy).toBe(false)
-
-    flow.picked = [berit.id, clara.id]
     const first = await flow.create()
-    expect(first).not.toBeNull()
+    expect(first).toMatch(/^[0-9a-f-]{36}$/)
+    expect(flow.error).toBeNull()
+    expect(flow.open).toBe(false)
+    expect(flow.busy).toBe(false)
+    expect(await chat.loadGroup(first!)).toBeNull()
+    expect(chat.groupOf(first!)?.members.map((m) => m.id).sort()).toEqual([ida.id, berit.id, stranger.id].sort())
+
     // The same opening, the same client id: a lost answer asked again finds the same group.
     flow.open = true
+    flow.picked = [berit.id, clara.id]
     flow.title = 'Fremde'
     const again = await flow.create()
     expect(again).toBe(first)
@@ -124,14 +125,15 @@ describe('managing a group through the chat store', () => {
     expect(chat.groupOf(group)?.memberCount).toBe(3)
   })
 
-  it('refuses what the rules refuse, in their sentences: the last admin, herself, a stranger, a member\'s own try', async () => {
+  it('refuses what the rules refuse, in their sentences: the last admin, herself, a member\'s own try', async () => {
     const { ida, berit, clara, group } = await scene()
     const stranger = await member('Stefan Admin')
     const { chat } = launchAs(ida)
     await chat.open(group)
     expect(await chat.setGroupAdmin(group, ida.id, false)).toBe('Die Gruppe braucht mindestens einen Admin.')
     expect(await chat.removeGroupMember(group, ida.id)).toBe('Dich selbst nimmst du über „Gruppe verlassen“ heraus.')
-    expect(await chat.addGroupMembers(group, [stranger.id])).toBe('Du kannst nur Mitglieder hinzufügen, mit denen du verbunden bist.')
+    expect(await chat.addGroupMembers(group, [stranger.id])).toBeNull()
+    expect(chat.groupOf(group)?.members.map((m) => m.id)).toContain(stranger.id)
     expect(chat.groupOf(group)?.members.find((m) => m.id === ida.id)?.role).toBe('admin')
     closeApp()
 
