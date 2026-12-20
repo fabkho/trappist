@@ -505,13 +505,14 @@ Haptics (native): medium on "Verbinden" and "Annehmen", success when the pair is
 Flow: `web/e2e/map.spec.ts` (Verbinden → Angefragt → withdraw), `web/e2e/inbox.spec.ts` (Annehmen → Nachricht); refusals: `web/tests/connection-rules.test.ts`, `web/tests/connections.test.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Friends  (web: `app/pages/friends/index.vue`, `stores/inbox.ts`, `copy/inbox.ts`, `copy/matching.ts`, `data/matching.ts`, `components/shell/ShellLocked.vue`, `ShellTabBar.vue`)
+### Friends  (web: `app/pages/friends/index.vue`, `components/inbox/InboxChatSections.vue`, `InboxDirectRow.vue`, `InboxGroupRow.vue`, `InboxSelectionConfirm.vue`, `composables/useListSelection.ts`, `stores/inbox.ts`, `copy/inbox.ts`, `data/chatListPure.ts`, `data/inbox.ts`, `copy/matching.ts`, `data/matching.ts`, `components/shell/ShellLocked.vue`, `ShellTabBar.vue`)
 Purpose: everything between members (SPEC §4.4, #15; docs/matching/decision.md): requests both ways, the
 conversations, who she might like, and everybody as a list; and the dot on the tab. The tab was the Inbox; its name is
 „Friends“, English on purpose in the German UI. The route is `/friends`; `/inbox` redirects there (see the tab bar).
 The chat itself is `/friends/<conversationId>` (its own entry). Layout C: Libellus' Home.
 States: locked · loading (skeleton: a card and three rows on the `wave`) · error · empty · content (any mix of
-incoming requests, requests she sent, conversations)
+incoming requests, requests she sent, conversations) · searching (results in the two sections, or „Nichts gefunden“) ·
+selection mode (header count and actions; rows are checkboxes)
 Preload and stale-while-revalidate: Friends is read **before** she taps the tab. Once her profile is complete the tabs
 shell waits for an idle moment (`requestIdleCallback`, 2 s at most; a 500 ms timer where there is none, i.e. Safari) and
 then reads the inbox, „Vielleicht passt ihr zusammen“, what connects her with the first request, and — the one
@@ -527,7 +528,20 @@ A read that is already on its way is waited for, not started twice. An empty Fri
 never the skeleton. The store belongs to one member: another member on the device starts from nothing. Live events
 (`applyEvent`) patch the preloaded store as before — its chat moves up in the list — and the tab dot stays right.
 Layout, top to bottom (r4-quick: no hero, no date eyebrow, no greeting; the page pads to `bar-top` and the list starts
-at the top): (content):
+at the top): (content). The heading row (`inbox.header`) carries the large title „Friends“ on the left and two quiet
+round actions on the right: a globe to `/communities` (`inbox.communities`, aria-label „Communities“) and a plus for
+„Neue Gruppe“ (`inbox.newGroup`). In selection mode the row swaps to „n ausgewählt“ (`inbox.selectionCount`) on the left
+and three round actions on the right: pin/unpin (`inbox.selectionPin`, label „Anheften“ or „Lösen“ from `pinAction` —
+all selected pinned → unpin, else pin all), trash (`inbox.selectionDelete`) and cancel (`inbox.selectionCancel`). Under
+the heading row stands one full-width pill search (`inbox.searchField`, placeholder and aria-label „Chats und Gruppen
+durchsuchen“, clear button `inbox.searchClear` when non-empty), local over her own rows only (nothing on the server):
+folded case- and accent-insensitively (`foldText`) on the title and last-line preview, over 1:1 chats, groups and
+communities — **hidden 1:1 chats included** — never individual members or unjoined communities. While searching, the
+page shows only the two chat sections (`inbox.searchResults`) or „Nichts gefunden“ (`inbox.searchNone`), no requests,
+suggestions or members; a query leaves selection mode, and Escape also cancels it. The two sections are flat lists
+directly on the page background (no card fills, no dividers): „Gespräche“ (`inbox.conversations`, heading
+`inbox.directHeading`) for 1:1 chats, then „Gruppen“ (`inbox.groups`, heading `inbox.groupsHeading`) for private
+groups, buddy-read groups and joined communities. Requests, invitations, suggestions and members stay as below.
 1. "Wartet auf dich" (eyebrow, the count at the right): the first request as a raised card (`surfaceRaised`,
    `shadowRaised`, radius `lg`): her face at `xl`, her name in `bookTitle` (the host's label after it), "möchte dich
    kennenlernen", her city in mono; „Was euch verbindet“ (eyebrow) with the cover of the book it is about (`UiCover` sm,
@@ -539,19 +553,34 @@ at the top): (content):
 2. "Von dir angefragt": one row with up to three of their faces stacked (solid fill, cut out of each other), the label
    and the count, a chevron; a tap unfolds the rows (`UiReveal`, the chevron turns): face, name, city, "Angefragt"
    (plain). Closed again on a tap; it closes by itself when none is left.
-3. "Gespräche" (eyebrow, the count at the right): **one list, every chat by its latest message, newest first** (owner's
-   round r10, „wie bei WhatsApp“; the rule is `byLatestMessage` in `data/inbox.ts` and the store applies it wherever the
-   list changes, so a chat a message arrives in moves to the top without a read). A chat without a message yet carries
-   no time to be newest by and stands below all of them, by name (German) — the app's own choice; the database ordered
-   those by the moment their connection was accepted. There is **no unread section of its own** (the "Ungelesen" tally
-   that stood here until r10 is gone): an unread chat carries its marker inside the one list — the name in `semibold`,
-   the last line in `ink` and medium, an accent dot at the end of the row; the count is in the row's label for
-   assistive tech (`inbox.conversations.unread`). Libellus rows: face `lg`, name, the last line (`caption`), the time
-   in mono at the top right; inset hairlines between rows. Preview: the data layer's text (`inbox.lastMessage.preview`:
-   the message, "Telefonnummer geteilt", "Ihr seid jetzt verbunden.", "Foto", "GIF"), "Du: " in front of her own text
-   messages; no message → "Noch keine Nachricht". Time: today "10:42", yesterday "Gestern", within the last week the
-   weekday ("Mo"), older "12.03." (this year) or "12.03.25". Device-local time. None yet → "Noch keine Gespräche"
-   (serif) / "Sobald ihr euch verbunden habt, schreibt ihr hier."
+3. „Gespräche“ and „Gruppen“: **two flat sections** (owner's decision 2026-12-20, docs/plans/chat-list-and-communities.md
+   L1–L5): „Gespräche“ holds the 1:1 chats, „Gruppen“ every group, call/buddy-read group and joined community. Inside
+   each section rows order **pinned first, then by latest message, newest first** (`byPinnedLatest` over `byLatestMessage`
+   in `data/chatListPure.ts`, `data/inbox.ts`; the store applies it wherever the list changes, so a live message never
+   reorders a pinned row below an unpinned one and a chat with no message yet stands below its section's dated rows, by
+   name in German). There is **no unread section of its own**: an unread row carries the name in `semibold`, the last
+   line in `ink` and medium, an accent dot at the end; the count is in the row's label for assistive tech. A pinned row
+   carries a small pin mark (`inbox.pinMark`, named „Angeheftet“). Rows: face `lg` (or a group's face, `InboxGroupFace`),
+   name/title, last line (`caption`), time in mono at the top right; a muted group also has the bell-off mark
+   (`inbox.muted`, „stumm“); a community's group row carries the accent globe + „Community“ mark (`inbox.publicMark`,
+   aria-label „Öffentliche Community“). A group row's face opens its info („Gruppeninfo zu <Titel> öffnen“), the title
+   the chat; a 1:1 face opens her sheet. Preview: the data layer's text (`inbox.lastMessage.preview`: the message,
+   "Telefonnummer geteilt", "Ihr seid jetzt verbunden.", "Foto", "GIF", or a system line's sentence), "Du: " in front
+   of her own text messages or group lines; no message → "Noch keine Nachricht". Time: today "10:42", yesterday
+   "Gestern", within the last week the weekday ("Mo"), older "12.03." (this year) or "12.03.25"; device-local. No
+   conversations at all → empty state „Noch keine Nachrichten“ / „Sobald du dich mit einem Mitglied verbindest, findest du
+   eure Gespräche hier.“ / „Zur Karte“; while a search has no hit, „Nichts gefunden“ instead of the empty state.
+   **Long-press multi-select** (row is a checkbox, `useListSelection`): press-and-hold a chat or group row for about
+   450–500 ms (cancelled when the pointer moves more than the tolerance, on scroll, pointer cancel or context menu; the
+   hold suppresses the click and the row's links/faces); a row-menu button (`inbox.rowMenu`, aria-label „Auswählen“)
+   gives the keyboard/screen-reader path. In selection mode a tap toggles, the header shows the count and the three
+   actions, and rows have no face navigation; a query, Escape, cancel or a completed confirm leaves selection mode.
+   Pin/unpin is optimistic per row through `set_conversation_pin` (`conversation.state` live event), a mixed multi-pin
+   applies row by row and restores only failed rows. Delete (`inbox.selectionDelete`) opens one adaptive `UiConfirm`
+   (`inbox.confirm`, copy from `copy/inbox.ts`): direct only „Chat ausblenden?“ / „Ausblenden“ (hides for her only:
+   `hide_conversation`, unread leaves the dot, row leaves the list, search still finds it, a new message or opening it
+   unhides it), group only „Gruppe verlassen?“ / „Verlassen“ (`leave_group`), mixed „Chats ausblenden und Gruppen
+   verlassen?“ / „Ausblenden und verlassen“; partial failure keeps failed rows visible and shows `inbox.actionError`.
 4. „Vielleicht passt ihr zusammen“ (only with suggestions; `member_suggestions()`, up to six, best first; never a
    number, never a ranking, never the word „Match“): a sideways shelf of covers (`coverLg`): the book you share (its
    stored cover, else the cloth), or where what you share is no book the first of her Lieblingsbücher; her face (`sm`, solid)
@@ -602,10 +631,16 @@ connect request or message sent from this device (never on first launch) — onc
 on an iPhone in Safari, never when blocked or already on). The offer on the end of sign-up (Fertig) settles the same
 memory: whoever tapped "Benachrichtigungen aktivieren" or "Später" there is not asked here. The card is the shared
 `PushOfferCard` (`place="inbox"`).
-Live updates: the store's `applyEvent(event)` takes the events of `data/realtime.ts` — `message.new` patches the row
-(preview, time, unread +1 unless it is hers or the system line) and moves it to the top, `message.read` by herself
-zeroes the count, `inbox.changed` reads the inbox again; an unknown conversation reads it again; `resync()` after a
-reconnect. Until the realtime store is merged, the timers above do the job.
+Live updates and events: the store's `applyEvent(event)` takes the events of `data/realtime.ts` — `message.new`
+patches the row (preview, time, unread +1 unless it is hers or the system line) and moves it up within its order
+(pinned rows stay above unpinned; a hidden 1:1 returns on a new message and its missing unread is read again),
+`message.read` by herself zeroes the count, `message.hidden` patches the preview, `inbox.changed` reads the inbox
+again, and `group.changed` reads it again when members/title/roles change or she was taken out; an unknown
+conversation reads it again; `resync()` after a reconnect. `conversation.state {conversation_id, pinned, hidden}`
+(from pin/unpin and hide/unhide on any of her devices) patches that row and its totals in place — hidden drops its
+unread from the dot, an unknown row triggers a full read — and follows the same hide predicate as the database.
+Unread totals exclude muted and hidden rows; a muted group's live line is not added to the dot. Until the realtime
+store is merged, the timers above do the job.
 Edge cases: an inbox that cannot be read while something is already shown keeps showing it (quietly); with nothing
 shown: "Friends konnte nicht geladen werden. Bitte versuch es noch einmal." (or the data layer's sentence) and
 "Erneut laden". A second member on the same device starts from nothing. An answer in flight holds back any read that
@@ -621,12 +656,15 @@ returns meanwhile, so the optimistic state is never undone by a stale list.
   "… Nina Sommer, Gastgeberin …". She is never suggested (the database leaves her out). A conversation the host opened
   without a connection (`kind = host`, "Gratulieren") is listed and opens like any other (M5); a request from her
   carries the label next to her name
-Groups and a call's invitation (docs/plans/groups.md, G3, G6, mock g1 and g17): a group is a row of the same list, sorted with the 1:1 rows by its
-last line (`InboxGroupRow`, see Gruppe). A call's group she is invited to is a row in the first section, beside the waiting requests
-(`inbox.invitation`, `InboxInvitation`): the book's cover (`inbox.invitationCover`, opens the call), „Mira hat einen Gruppenchat für „Effi Briest“
-eröffnet.“ (`inbox.invitationText`), „Beitreten“ (`inbox.invitationJoin`: she is in at once, the chat opens) and „Nicht jetzt“ (`inbox.invitationLater`:
-`chat_dismissed_at` on her own join row; the row and the dot go, the call's button stays). The row lights the tab's dot like a request until she answers;
-a muted group lights neither the dot nor a push. „Neue Gruppe“ (`inbox.newGroup`) sits in the heading „Gespräche“ (see Neue Gruppe).
+Groups, communities and a call's invitation (docs/plans/groups.md, G3, G6; docs/plans/chat-list-and-communities.md;
+mock g1, g17, m1c): a group or joined community is a row in the „Gruppen“ section (`InboxGroupRow`, see Gruppe and
+Communities), ordered by `byPinnedLatest` inside that section. „Neue Gruppe“ (`inbox.newGroup`) sits in the Friends
+heading row (see Neue Gruppe); Communities is the globe beside it. A call's group she is invited to is a row beside the
+waiting requests (`inbox.invitation`, `InboxInvitation`): the book's cover (`inbox.invitationCover`, opens the call),
+„Mira hat einen Gruppenchat für „Effi Briest“ eröffnet.“ (`inbox.invitationText`), „Beitreten“ (`inbox.invitationJoin`:
+she is in at once, the chat opens) and „Nicht jetzt“ (`inbox.invitationLater`: `chat_dismissed_at` on her own join row;
+the row and the dot go, the call's button stays). The row lights the tab's dot like a request until she answers; a
+muted group lights neither the dot nor a push.
 IDs (they keep the Inbox's name): `shell.header`, `shell.date`, `shell.title`, `locked.inbox`, `locked.missing`,
 `locked.finish`, `inbox.skeleton`, `inbox.error`, `inbox.retry`, `inbox.emptyTitle`, `inbox.empty`,
 `inbox.toMap`, `inbox.content`, `inbox.actionError`, `inbox.unread`, `inbox.unreadCount`, `inbox.unreadLabel`,
@@ -634,10 +672,13 @@ IDs (they keep the Inbox's name): `shell.header`, `shell.date`, `shell.title`, `
 `inbox.requestMember`, `inbox.requestName`, `inbox.requestShared`, `inbox.accept`, `inbox.decline`,
 `inbox.outgoing` (`aria-expanded`), `inbox.sentList`, `inbox.sent`,
 `inbox.sentMember`, `inbox.sentName`, `inbox.sentButton`, `inbox.withdrawAsk`, `inbox.withdrawKeep`,
-`inbox.withdrawConfirm`, `inbox.conversations`, `inbox.noConversations`, `inbox.conversation`
-(`data-conversation-id`, `data-member-id`, `data-unread`, `data-departed`), `inbox.conversationLink`,
-`inbox.conversationAvatar` (with `avatar.departed` inside for a departed member),
-`inbox.conversationName`, `inbox.conversationTime`, `inbox.conversationPreview`, `inbox.unreadBadge`, `tabs.inboxDot`,
+`inbox.withdrawConfirm`, `inbox.conversations`, `inbox.directHeading`, `inbox.groups`, `inbox.groupsHeading`,
+`inbox.noConversations`, `inbox.conversation` (`data-conversation-id`, `data-member-id`, `data-kind`, `data-unread`,
+`data-departed`, `data-muted`), `inbox.conversationLink`, `inbox.conversationAvatar` (with `avatar.departed` inside for
+a departed member), `inbox.conversationName`, `inbox.conversationTime`, `inbox.conversationPreview`, `inbox.unreadBadge`,
+`tabs.inboxDot`, `inbox.communities`, `inbox.newGroup`, `inbox.searchField`, `inbox.search`, `inbox.searchClear`,
+`inbox.searchResults`, `inbox.searchNone`, `inbox.pinMark`, `inbox.publicMark`, `inbox.rowMenu`, `inbox.selectionCount`,
+`inbox.selectionPin`, `inbox.selectionDelete`, `inbox.selectionCancel`, `inbox.confirm`,
 `inbox.suggestions`, `inbox.suggestion` (`data-member-id`), `inbox.allMembers` (`aria-expanded`), `inbox.memberList`,
 `inbox.member` (`data-member-id`),
 `inbox.pushPrompt`, `inbox.pushPromptEnable`, `inbox.pushPromptDismiss`, `inbox.pushPromptError`
@@ -645,7 +686,12 @@ Flow: `web/e2e/inbox.spec.ts` (one journey: accept in Friends and on the sheet �
 (the empty Friends tab), `web/e2e/settings.spec.ts` (a departed member); order, unread counts and the live move-up of a row:
 `web/tests/inbox.test.ts`, `web/tests/inbox-store.test.ts`; the push prompt after a first message / request, "Nicht jetzt"
 for good, never in Safari: `web/tests/push-prompt.test.ts`; `web/tests/inbox-time.test.ts` (the time column); the
-reasons and suggestions: `web/tests/matching.test.ts`, their sentences: `web/tests/matching-copy.test.ts`
+reasons and suggestions: `web/tests/matching.test.ts`, their sentences: `web/tests/matching-copy.test.ts`; the flat
+sections, search incl. hidden rows, pin marks, long-press/multi-select, confirm texts and the heading actions:
+`web/tests/components/friends-list.test.ts`; search/pin/selection rules: `web/tests/chat-list-pure.test.ts`; actions,
+live state, hidden totals and partial failures: `web/tests/inbox-store-actions.test.ts`, `web/tests/chat-list-data.test.ts`;
+pgTAP `chat_list_state_test.sql`; selection composable/keyboard: `web/tests/components/list-selection.test.ts` (or its
+sibling under `components/`), `chat-store-leave-unhide.test.ts`; hidden search and `rpc-load.spec.ts` stay green.
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Chat  (web: `app/pages/friends/[id].vue`, `components/chat/*`, `stores/chat.ts`, `stores/realtime.ts`, `copy/chat.ts`)
@@ -1080,20 +1126,26 @@ IDs: `chat.shareBook`, `chat.bookSheet` (+ `.cancel`, `.action`), `chat.composer
 `chat.bookStatus`, `chat.bookTitle`, `chat.bookProgress`, `chat.bookStars`, `chat.bookVerdict`, `chat.quote`, `chat.quoteText`, `chat.bookWords`. The Feed's pieces keep `feed.*`.
 Tests: `supabase/tests/message_book_test.sql` (every shape per status, cover path, 1:1 and group, export, push kind), `web/tests/book-moment.test.ts` (pure), `web/tests/chat-book.test.ts` (the data layer and the store's job),
 `web/tests/components/book-card.test.ts`, `book-fields.test.ts` (the three cards in the bubble, the fields), `web/tests/feed-book.test.ts`, `feed-book-pure.test.ts`, `push-payload.test.ts`
-### Gruppe  (web: `app/pages/friends/[id].vue` (the same route as a 1:1) mounting `components/chat/ChatPage.vue`, `components/chat/ChatGroupHead.vue`, `ChatSystemLine.vue`, `ChatGroupInfo.vue`, `components/inbox/InboxGroupRow.vue`, `InboxGroupFace.vue`, `stores/chat.ts`, `stores/inbox.ts`, `data/groups.ts`, `data/groupErrors.ts`, `copy/groups.ts`; the logic in the chat layer `@fabkho/chat`; docs/plans/groups.md, G3)
-Purpose: a group chat of up to 30 members as a third kind of conversation in Friends' one list and in the chat's own route; the info
+### Gruppe  (web: `app/pages/friends/[id].vue` (the same route as a 1:1) mounting `components/chat/ChatPage.vue`, `components/chat/ChatGroupHead.vue`, `ChatSystemLine.vue`, `ChatGroupInfo.vue`, `components/inbox/InboxGroupRow.vue`, `InboxGroupFace.vue`, `stores/chat.ts`, `stores/inbox.ts`, `stores/communities.ts`, `data/groups.ts`, `data/communities.ts`, `data/groupErrors.ts`, `copy/groups.ts`, `copy/communities.ts`; the logic in the chat layer `@fabkho/chat`; docs/plans/groups.md, G3; docs/plans/chat-list-and-communities.md)
+Purpose: a group chat as its own kind of conversation in Friends' „Gruppen“ section and in the chat's own route; the info
 (members, leave) and, for admins, making and managing groups by hand (G4, below). Mute, push and the entry from a call are the
-following packages (G5, G6).
+following packages (G5, G6). A **community** is a public group (`visibility = 'public'`): the same chat and info with
+community wording, up to 200 members, description and public mark, no buddy reads; its discovery, preview, creation and
+notification opt-in are in the Communities sections below and in Gruppeninfo.
 States: the row (a group beside the 1:1 rows) · the chat (loading · ready · unavailable „Diese Gruppe gibt es nicht mehr.“ · error ·
 left: the composer's place says „Du bist nicht mehr in dieser Gruppe.“) · the info sheet (loading · content · error)
-Friends' row (`InboxGroupRow`, the shape of a 1:1 row; sorted with the 1:1 rows by the last line, `byLatestMessage`):
+Friends' row (`InboxGroupRow`, the shape of a 1:1 row; in the „Gruppen“ section, ordered there by `byPinnedLatest`:
+pinned first, then by the last line / `byLatestMessage`):
 - The 40 px face slot: the group's own picture (G9, when an admin set one), a call's group's book cover (`UiCover xs`), else (one other member: her face drawn as a 1:1 row's avatar, `lg`, centered: `group.faceSingle`; none left: the title's initials, `group.faceNone`) two members' faces on
   the diagonal (`UiAvatarStack layout="pair"`, the two longest in the group other than her). Decoration: the slot is a button
   (`inbox.conversationAvatar`) named „Gruppeninfo zu Krimi-Runde öffnen“ that opens the info sheet; the title is the link to the chat.
 - The line under the title: „Mira: …“ before somebody else's line („Gelöschtes Mitglied: …“ for a member who has gone), „Du: …“
   before hers, a system line as its sentence („Mira hat dich hinzugefügt.“), „Noch keine Nachricht“ for a group nobody wrote in.
-- The time, a small bell-off mark for a muted group („stumm“ for a screen reader), the unread dot as in every row. The link's name
-  says „Gruppe Krimi-Runde, 3 ungelesen“; the database counts a group's unread to 100, so a count of 100 or more reads „99+ ungelesen“.
+- The time, a small bell-off mark for a muted group („stumm“ for a screen reader), the unread dot as in every row, a pin
+  mark (`inbox.pinMark`, named „Angeheftet“) when pinned, and for a community the accent globe + „Community“ mark
+  (`inbox.publicMark`, aria-label „Öffentliche Community“). The link's name says „Gruppe Krimi-Runde, 3 ungelesen“; the
+  database counts a group's unread to 100, so a count of 100 or more reads „99+ ungelesen“. The row is one selectable
+  chat in Friends' long-press multi-select (see Friends).
 - A muted group counts in its row and never in the tab's dot (`unread_total` of the database; a live line does not add to it either).
 - Live: `message.new` moves the row up and counts it (to the cap), worded with the names the store knows (faces and last lines,
   and every group she opens); a sender or a system line's person it has not met reads the list again once instead of guessing.
@@ -1101,8 +1153,10 @@ Friends' row (`InboxGroupRow`, the shape of a 1:1 row; sorted with the 1:1 rows 
 The chat (`/friends/<conversation>`, the same route as a 1:1; the store asks `conversation_info` first and `group_info` when the
 database knows no such 1:1, or knows the kind from Friends' row or its cache):
 - Head: the group's face (picture, cover or two faces, never her own), the title in the serif (`chat.name`), a mono line „Gruppe · 4
-  Mitglieder“ / „Buddy-Read · 6 Mitglieder“ for a call's group (`chat.stageMeta`). Top bar: back, the title once the head is
-  scrolled away (opens the info), the info button „Gruppeninfo“ (`group.infoButton`) in place of the 1:1's ⋯.
+  Mitglieder“ / „Buddy-Read · 6 Mitglieder“ for a call's group, and for a community a globe mark before „Community · n Mitglieder“
+  (`chat.stageMeta`, `chat.publicMark`). Top bar: back, the title once the head is scrolled away (opens the info), the info
+  button „Gruppeninfo“ (`group.infoButton`) in place of the 1:1's ⋯ (a community's page title is „Community <Titel>“, its
+  info button „Community-Info“).
 - Names and faces: runs are one member's each (`@fabkho/chat` `sameRun`): the name over the first bubble of somebody else's run
   (`chat.sender`, ink-muted, medium, never coloured; first name), her face (`xs`, `UiBubble` slot `face`) beside the last bubble of a
   run, `author` per message for VoiceOver („Mira: …“). A member who left or was removed keeps her name on her old lines
@@ -1114,26 +1168,39 @@ database knows no such 1:1, or knows the kind from Friends' row or its cache):
   die Gruppe erstellt.“ · „Mira hat Lena hinzugefügt.“ / „… hat dich hinzugefügt.“ / „Du hast Lena hinzugefügt.“ · „Lena ist
   dazugekommen.“ · „Lena hat die Gruppe verlassen.“ · „Mira hat Lena entfernt.“ · „… hat die Gruppe umbenannt.“ · „… hat das
   Gruppenbild geändert.“ · „Lena ist jetzt Admin.“ / „nicht mehr Admin.“ · „Der Aufruf im Feed wurde gelöscht. Die Gruppe bleibt.“ ·
-  „… hat den Gruppenchat für neue Mitlesende geschlossen.“ / „… wieder geöffnet.“ · a call's group: „… eröffnet: Effi Briest.“ A
-  key this app does not know draws nothing.
+  „… hat den Gruppenchat für neue Mitlesende geschlossen.“ / „… wieder geöffnet.“ · a call's group: „… eröffnet: Effi Briest.“
+  In a community the visibility words change: „Mira hat die Community erstellt.“ · „Mira hat Lena zur Community hinzugefügt.“ /
+  „… hat dich zur Community hinzugefügt.“ · „Lena ist beigetreten.“ · „Lena hat die Community verlassen.“ · „Mira hat Lena aus der
+  Community entfernt.“ · „… hat die Community umbenannt.“ · „… hat das Bild der Community geändert.“ (admin lines stay „Lena ist
+  jetzt Admin.“). A key this app does not know draws nothing.
 - A book card (G7: „Lesestand teilen“, the card in the bubble, `last_book` in the list row) works in a group as in a 1:1.
 - Composer: text, Foto (prepared to 1280 px on the long edge, a 1:1's stay at 1600), GIF, voice; no „Nummer teilen“ (D14). Replies,
   reactions (several members may choose the same emoji: the pill counts them), the quote's name is the quoted member's.
 - The send queue is the 1:1's (`@fabkho/chat` `queue.ts`): optimistic, in order, retried, once per `client_id`.
 - A member taken out while the chat is open (`group.changed`, then `group_info` refuses): what is on screen stays to read, the
   composer turns into the notice, nothing more goes out.
-Info sheet (`UiSheet` „Gruppe“, `group.info`; the full sheet is „Gruppeninfo“ below, admins manage it, see „Neue Gruppe and management“): the face, the title and the mono line; for a call's group the book
-(`group.book`); one row per member she may see („Admin“, „Du“; a tap opens her member sheet, `group.member`); the footnote for
-members „Nur Admins ändern Name und Bild, fügen Mitglieder hinzu und kümmern sich um die Buddy-Reads.“; „Gruppe verlassen“
-(`group.leave`, `tone="danger"`) → `UiConfirm` „Gruppe verlassen?“ / „Du siehst die Gruppe danach nicht mehr. Die anderen sehen, dass
-du gegangen bist.“ / „Verlassen“ (`group.leaveConfirm`); the group leaves her list, she is taken up to Friends.
-Errors (German, `data/groupErrors.ts`): „Diese Gruppe gibt es nicht mehr.“ · „Das dürfen nur Admins.“ · „Wähle mindestens zwei aus.“ ·
-„Gib der Gruppe einen Namen mit höchstens 60 Zeichen.“ · „Eine Gruppe hat höchstens 30 Mitglieder.“ · „Du kannst nur Mitglieder
-hinzufügen, mit denen du verbunden bist.“ · „Diese Gruppe ist voll.“ · „Du hast heute schon viele Gruppen erstellt. Versuch es morgen
-wieder.“ · „Die Gruppe braucht mindestens einen Admin.“ · „Deine Nummer teilst du nur in Chats zu zweit.“
+Info sheet (`UiSheet` „Gruppe“ / „Community-Info“, `group.info`; the full sheet is „Gruppeninfo“ below, admins manage it, see „Neue Gruppe and management“): the face, the title and the mono line; for a call's group the book
+(`group.book`); for a community its public mark and description (`group.publicMark`, `group.description`), no buddy-read section;
+one row per member she may see („Admin“, „Du“; a tap opens her member sheet, `group.member`); the footnote for members
+„Nur Admins ändern Name und Bild, fügen Mitglieder hinzu und kümmern sich um die Buddy-Reads.“ (community: „Nur Admins ändern
+Name und Bild und fügen Mitglieder hinzu. Buddy-Reads gibt es in einer Community nicht.“); „Gruppe verlassen“ / „Community
+verlassen“ (`group.leave`, `tone="danger"`) → `UiConfirm` „Gruppe verlassen?“ / „Du siehst die Gruppe danach nicht mehr. Die
+anderen sehen, dass du gegangen bist.“ / „Verlassen“ (community: „Community verlassen?“ / „Du siehst die Community danach
+nicht mehr. Die anderen sehen, dass du gegangen bist.“) (`group.leaveConfirm`); the group/community leaves her list, she is
+taken up to Friends. The full info sheet with the notification opt-in is Gruppeninfo.
+Errors (German, `data/groupErrors.ts` and `copy/communities.ts`): „Diese Gruppe gibt es nicht mehr.“ · „Das dürfen nur Admins.“ ·
+„Wähle mindestens zwei aus.“ · „Gib der Gruppe einen Namen mit höchstens 60 Zeichen.“ · „Eine Gruppe hat höchstens 30 Mitglieder.“ ·
+„Dieses Mitglied kannst du gerade nicht hinzufügen.“ (the add picker offers only `addable_members()`; the old „… nur Mitglieder, mit
+denen du verbunden bist.“ is gone) · „Diese Gruppe ist voll.“ · „Du hast heute schon viele Gruppen erstellt. Versuch es morgen
+wieder.“ · „Die Gruppe braucht mindestens einen Admin.“ · „Deine Nummer teilst du nur in Chats zu zweit.“ · „Das darf nur, wer den
+Aufruf gepostet hat.“ A community adds: „Eine Community hat höchstens 200 Mitglieder.“ / „Diese Community ist voll.“ · „Du hast
+heute schon drei Communities erstellt. Versuch es morgen wieder.“ · „Du bist heute schon zu vielen Communities beigetreten.
+Versuch es morgen wieder.“ · „Du wurdest aus dieser Community entfernt. Ein Admin muss dich erneut hinzufügen.“ · „Gib der
+Community einen Titel mit höchstens 60 Zeichen.“ · „Gib eine Beschreibung mit 1 bis 200 Zeichen an.“ · „Diese Community gibt es
+nicht mehr.“ · „Das ist in einer Community nicht möglich.“ · „Eine Gruppe kannst du nicht ausblenden. Verlass sie stattdessen.“
 IDs: `inbox.conversation` (`data-kind="group"`, `data-muted`), `inbox.conversationAvatar`, `inbox.conversationLink`, `inbox.muted`,
-`group.face` / `group.facePhoto` / `group.faceCover` / `group.facePair`, `group.head`, `group.infoButton`, `group.info`, `group.infoBody`,
-`group.title`, `group.meta`, `group.book`, `group.membersHeading`, `group.member`, `group.footnote`, `group.leave`, `group.leaveConfirm`
+`inbox.pinMark`, `inbox.publicMark`, `group.face` / `group.facePhoto` / `group.faceCover` / `group.facePair` / `group.faceSingle` / `group.faceNone`, `group.head`, `chat.publicMark`, `group.infoButton`, `group.info`, `group.infoBody`,
+`group.title`, `group.meta`, `group.description`, `group.publicMark`, `group.book`, `group.membersHeading`, `group.member`, `group.footnote`, `group.leave`, `group.leaveConfirm`
 Flow: none of its own (the journey „create a group, send in it, it arrives live“ is G4's one e2e); the 1:1 flows run unchanged
 (`web/e2e/chat.spec.ts`, `inbox.spec.ts`, `chat-media.spec.ts`, `chat-voice.spec.ts`, `safety.spec.ts`). Rules: `web/tests/groups-data.test.ts`
 (mappers, previews, system lines, order, events, error keys), `chat-groups.test.ts` (the calls against the stack, the layer's adapter),
@@ -1142,35 +1209,38 @@ Flow: none of its own (the journey „create a group, send in it, it arrives liv
 `web/scripts/groups-shots.spec.ts`
 - [x] Web  - [ ] iOS  - [ ] Android
 
-### Gruppeninfo  (web: `components/chat/ChatGroupInfo.vue`, `components/chat/ChatGroupMute.vue`, `components/photo/PhotoCrop.vue` (over the base's `UiImageCrop`), `stores/chat.ts` (`setGroupPhoto`, `removeGroupPhoto`, `setGroupMute`, `renameGroup`, `setGroupAdmin`, `removeGroupMember`), `data/groupPhoto.ts`, `utils/groupMute.ts`, `copy/groups.ts`; docs/plans/groups.md, G4, G5, G9, mock g4–g5)
-Purpose: who is in the group and what she may change. Read-only for a member except her own leave, the mute and the buddy reads she may see; admins change the picture, the name and the members (D5: several admins are normal, the last one stays).
+### Gruppeninfo  (web: `components/chat/ChatGroupInfo.vue`, `components/chat/ChatGroupMute.vue`, `components/photo/PhotoCrop.vue` (over the base's `UiImageCrop`), `stores/chat.ts` (`setGroupPhoto`, `removeGroupPhoto`, `setGroupMute`, `renameGroup`, `setGroupAdmin`, `removeGroupMember`), `stores/communities.ts` (`setNotify`), `data/groupPhoto.ts`, `data/communities.ts`, `utils/groupMute.ts`, `copy/groups.ts`, `copy/communities.ts`; docs/plans/groups.md, G4, G5, G9; docs/plans/chat-list-and-communities.md, C1–C3, mock g4–g5, C3)
+Purpose: who is in the group and what she may change. Read-only for a member except her own leave, the mute, the community notification opt-in and the buddy reads she may see; admins change the picture, the name and the members (D5: several admins are normal, the last one stays). The same sheet serves a community: title „Community-Info“, description, public mark, a notifications switch (opt-in, default off for added/joined members, on for the creator), picker up to 200 members, no buddy reads.
 Rows, top to bottom:
-- The head: the group's face (the picture, else the call's cover, else two faces: `group.face`, `group.facePhoto` / `group.faceCover` / `group.facePair`), the title (`group.title`), the mono line „Gruppe · 4 Mitglieder“ or „Buddy-Read · 6 Mitglieder“ (`group.meta`). For a call's group the book row (`group.book`, „Buch“).
-- Buddy-Reads (`group.buddy`, when there are any or she is admin): the active ones with her chapter and the news (`group.buddyRow`), „Abgeschlossen“ (`group.buddyFinished`), „Frühere Buddy-Reads“ (`group.buddyArchived`); for admins „Neuer Buddy-Read“ (`group.buddyNew`), and at three active reads „Höchstens drei Buddy-Reads gleichzeitig in einer Gruppe.“ (`group.buddyFull`). See Buddy-Reads.
-- The picture at the top is a button for an admin (`group.picture`, „Gruppenbild ändern“, 44 px) that opens the same chooser as the row below; for a member it is no button. (Profil bearbeiten: her avatar `profileEdit.avatar` already opens her photo flow.)
+- The head: the group's face (the picture, else the call's cover, else two faces: `group.face`, `group.facePhoto` / `group.faceCover` / `group.facePair`), the title (`group.title`), the mono line „Gruppe · 4 Mitglieder“ or „Buddy-Read · 6 Mitglieder“ (`group.meta`). For a call's group the book row (`group.book`, „Buch“). For a community: the globe mark (`group.publicMark`, „Öffentlich“), the description under the title (`group.description`, 1–200 characters), the mono line „Community · n Mitglieder“.
+- Buddy-Reads (`group.buddy`, private groups only, when there are any or she is admin): the active ones with her chapter and the news (`group.buddyRow`), „Abgeschlossen“ (`group.buddyFinished`), „Frühere Buddy-Reads“ (`group.buddyArchived`); for admins „Neuer Buddy-Read“ (`group.buddyNew`), and at three active reads „Höchstens drei Buddy-Reads gleichzeitig in einer Gruppe.“ (`group.buddyFull`). See Buddy-Reads. A community hides the section, does not read the buddy list and starts no read (the database refuses with „Das ist in einer Community nicht möglich.“).
+- The picture at the top is a button for an admin (`group.picture`, „Gruppenbild ändern“ / community „Community-Bild wählen“ in the crop, 44 px) that opens the same chooser as the row below; for a member it is no button. (Profil bearbeiten: her avatar `profileEdit.avatar` already opens her photo flow.)
 - The picture (G9; admins only, `group.photo`, „Gruppenbild“ → „Bild wählen“ / „Bild ändern“): the file, then `PhotoCrop` (the base's `UiImageCrop`, title „Gruppenbild wählen“, hint „Verschieben und zoomen, bis es passt.“), then the upload; the picture is cut to 1024 px and its 256 px face beside it (the bucket holds both). „Bild entfernen“ (`group.photoRemove`, danger) for a set one; the line „Das Gruppenbild ist geändert.“ for the others; a refusal is `group.actionError`. The others get a system line („… hat das Gruppenbild geändert.“).
 - Name (`group.rename`, admins): the value is the name, chevron → the sheet „Name ändern“ with „Sichern“ (`group.renameSheet`, `group.renameField`, `group.renameError`).
-- Benachrichtigungen (`group.mute`, every member, D12): the row „Benachrichtigungen“ with its value: „Ton an“, „Immer stumm“, „Stumm bis 18:30“ (today) or „Stumm bis 03.11.“ (later). The sheet „Gruppe stumm schalten“ (`group.muteSheet`) has four native radio choices (`group.mute.<choice>`, legend „Stumm schalten für“): „8 Stunden“, „1 Woche“, „Immer“, „Ton an“; a choice saves at once and closes the sheet; a refusal is `group.muteError`. Note (`group.muteNote`): „Eine stumme Gruppe schickt keine Benachrichtigung und leuchtet nicht im Punkt bei Freunde. Ungelesenes siehst du weiter in der Liste.“ · „Fertig“ closes. A muted group still counts its unread in its row (`inbox.muted`: „stumm“ for a screen reader).
+- Benachrichtigungen (`group.mute`, every member, D12): the row „Benachrichtigungen“ with its value: „Ton an“, „Immer stumm“, „Stumm bis 18:30“ (today) or „Stumm bis 03.11.“ (later). The sheet „Gruppe stumm schalten“ (`group.muteSheet`) has four native radio choices (`group.mute.<choice>`, legend „Stumm schalten für“): „8 Stunden“, „1 Woche“, „Immer“, „Ton an“; a choice saves at once and closes the sheet; a refusal is `group.muteError`. Note (`group.muteNote`): „Eine stumme Gruppe schickt keine Benachrichtigung und leuchtet nicht im Punkt bei Freunde. Ungelesenes siehst du weiter in der Liste.“ · „Fertig“ closes. A muted group still counts its unread in its row (`inbox.muted`: „stumm“ for a screen reader). **A community keeps two controls apart:** the section „Einstellungen“ (`group.communitySettings`) has a switch row „Benachrichtigungen“ (`group.notify`, `role="switch"`, `aria-checked`; optimistic through `set_group_notify`, refusal puts it back in `group.actionError`) with the note „Schalte Benachrichtigungen ein, wenn du über neue Nachrichten informiert werden möchtest.“ (`group.notifyNote`), and below it the separate mute row „Stumm“ (`group.mute`, sheet „Community stumm schalten“; same four choices and note with „Community“ for „Gruppe“).
 - Members (`group.membersHeading`, count in the eyebrow): one row per member she may see (`group.member`, `data-member-id`), with „Admin“ and „Du“; the face opens her member sheet (`group.memberOpen`) for others. Former members who wrote in her window stay named on their old lines, not in this list (`former_members`). For admins a ⋯ on each other member (`group.memberMenu`, „Optionen für Lena“) → the sheet `group.menu`: „Zum Admin machen“ (`group.makeAdmin`, on a member), „Als Admin entfernen“ (`group.removeAdmin`, on an admin; **never while she is the only admin**, and never on herself alone: then there is no ⋯ at all), „Aus der Gruppe entfernen“ (`group.remove`, never on herself) → `UiConfirm` „Lena aus der Gruppe entfernen?“ / „Sie sieht die Gruppe danach nicht mehr. Alle sehen, dass du sie entfernt hast.“ / „Entfernen“ (`group.removeConfirm`).
-- „Mitglieder hinzufügen“ (`group.add`, admins; her connections not in the group, up to the room left; at 30 the row is gone and „Diese Gruppe ist voll.“ stands under the list, `group.full`). Picker and rules: see Neue Gruppe.
-- The footnote for members (`group.footnote`): „Nur Admins ändern Name und Bild, fügen Mitglieder hinzu und kümmern sich um die Buddy-Reads.“
-- „Gruppe verlassen“ (`group.leave`, `tone="danger"`) → `UiConfirm` „Gruppe verlassen?“ (`group.leaveConfirm`); the group leaves her list and she is taken to Friends.
+- „Mitglieder hinzufügen“ (`group.add`, admins; every addable member not in the group/community from `addable_members()`, not only her connections, up to the room left; at 30 / 200 the row is gone and „Diese Gruppe ist voll.“ / „Diese Community ist voll.“ stands under the list, `group.full`). Picker and rules: see Neue Gruppe and Neue Community.
+- The footnote for members (`group.footnote`): „Nur Admins ändern Name und Bild, fügen Mitglieder hinzu und kümmern sich um die Buddy-Reads.“ In a community: „Nur Admins ändern Name und Bild und fügen Mitglieder hinzu. Buddy-Reads gibt es in einer Community nicht.“
+- „Gruppe verlassen“ / community „Community verlassen“ (`group.leave`, `tone="danger"`) → `UiConfirm` „Gruppe verlassen?“ / „Community verlassen?“ (`group.leaveConfirm`); the row leaves her list and she is taken to Friends.
 - States: loading (`group.infoLoading`, placeholders) · content · error (`group.infoError`, the database's sentence). Every change reads the group again, so the sheet shows what the database has.
-IDs: `group.info`, `group.infoBody`, `group.infoLoading`, `group.infoError`, `group.photo`, `group.photoRemove`, `group.rename`, `group.renameSheet`, `group.renameField`, `group.renameError`, `group.mute`, `group.muteSheet`, `group.mute.<choice>`, `group.muteNote`, `group.muteError`, `group.membersHeading`, `group.member`, `group.memberOpen`, `group.memberMenu`, `group.menu`, `group.makeAdmin`, `group.removeAdmin`, `group.remove`, `group.removeConfirm`, `group.add`, `group.full`, `group.footnote`, `group.leave`, `group.leaveConfirm`, `group.actionError`
-Flow: none of its own (G4's e2e journey covers the group chat and its info). Rules: `web/tests/group-mute.test.ts` (the mute values and the sheet), `group-photo.test.ts` (the upload path, the face), `group-manage.test.ts` and `group-manage-store.test.ts` (the admin entries, the last admin, the calls against the stack), `tests/components/group-chat.test.ts`; pgTAP `chat_group_photos_test.sql` (member reads, admin writes, the trash), `chat_groups_push_test.sql` (the mute); screenshots (made locally, not committed): `web/scripts/groups-shots.spec.ts`, `groups-g4-shots.spec.ts`.
+IDs: `group.info`, `group.infoBody`, `group.infoLoading`, `group.infoError`, `group.publicMark`, `group.description`, `group.photo`, `group.photoRemove`, `group.rename`, `group.renameSheet`, `group.renameField`, `group.renameError`, `group.mute`, `group.muteSheet`, `group.mute.<choice>`, `group.muteNote`, `group.muteError`, `group.communitySettings`, `group.notify`, `group.notifyNote`, `group.membersHeading`, `group.member`, `group.memberOpen`, `group.memberMenu`, `group.menu`, `group.makeAdmin`, `group.removeAdmin`, `group.remove`, `group.removeConfirm`, `group.add`, `group.full`, `group.footnote`, `group.leave`, `group.leaveConfirm`, `group.actionError`
+Flow: none of its own (G4's e2e journey covers the group chat and its info). Rules: `web/tests/group-mute.test.ts` (the mute values and the sheet), `group-photo.test.ts` (the upload path, the face), `group-manage.test.ts` and `group-manage-store.test.ts` (the admin entries, the last admin, the calls against the stack), `tests/components/group-chat.test.ts`, `web/tests/components/group-mute.test.ts`, `web/tests/components/community-info.test.ts` (community wording, description, notify switch, no buddy reads, cap 200, separate mute, leave ask); pgTAP `chat_group_photos_test.sql` (member reads, admin writes, the trash), `chat_groups_push_test.sql` (the mute), `communities_test.sql`; screenshots (made locally, not committed): `web/scripts/groups-shots.spec.ts`, `groups-g4-shots.spec.ts`.
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Neue Gruppe and management  (web: `components/group/GroupNewSheet.vue`, `GroupMemberPicker.vue`, `components/chat/ChatGroupInfo.vue`, `stores/groupNew.ts`, `stores/chat.ts` (`renameGroup`, `addGroupMembers`, `removeGroupMember`, `setGroupAdmin`), `data/groupManage.ts`, `data/groups.ts` (`create`, `rename`, `addMembers`, `removeMember`), `copy/groups.ts`; docs/plans/groups.md, G4, mock g3–g5)
-Purpose: a member makes a group of her connections by hand and an admin manages it. Everybody she picks is in at once (D3, only her
-connections), 2–29 others (D13, D4), her name is the group's first admin; several admins are normal and the last one stays (D5).
-States: Friends' „Neue Gruppe“ button · step 1 „Wer ist dabei?“ (no connections: „Du hast noch keine Verbindungen. …“ · list · fewer than two: „Weiter“ waits) · step 2 „Name und Bild“ (refusal as a banner, busy, retry) · the new chat.
-- Entry: the heading row „Gespräche“ carries the quiet button „Neue Gruppe“ (`inbox.newGroup`, people icon) where the count stood; the count moves beside the heading.
+Purpose: a member makes a group by hand and an admin manages it. Everybody she picks is in at once (D3 relaxed: any addable
+visible member from `addable_members()`, not only her connections), 2–29 others (D13 still holds for a hand-made private
+group, D4), her name is the group's first admin; several admins are normal and the last one stays (D5).
+States: Friends' „Neue Gruppe“ button · step 1 „Wer ist dabei?“ (nobody addable: „Es gibt gerade niemanden, den du hinzufügen kannst.“ · loading/retry · list · fewer than two: „Weiter“ waits) · step 2 „Name und Bild“ (refusal as a banner, busy, retry) · the new chat.
+- Entry: the Friends heading row carries the round plus „Neue Gruppe“ (`inbox.newGroup`) beside the Communities globe; it is no longer in a „Gespräche“ heading.
 - One `UiSheet` (`groupNew`), two steps. Step 1: the heading takes the focus; the faces of the chosen as one image (`UiAvatarStack`, named
   „Ausgewählt: Berit, Clara“); `GroupMemberPicker`, a thin wrapper over the base's `UiCheckList` (a `<fieldset>`, a filter field „Filtern“ that
   ignores case and accents, native checkbox rows with her face and name, 44 px, the count line as a polite live region: „2 von 29 ausgewählt“
-  and „Wähle mindestens 2 aus.“ while fewer than two; at 29 the rest are disabled). The list is the 1:1 rows she already has (a deleted
-  account and the host's row are left out: the database adds connections only), so the picker costs no request. The city the mock shows is not
-  in those rows and is left out. The sheet's action is „Weiter“ (disabled until two).
+  and „Wähle mindestens 2 aus.“ while fewer than two; at 29 the rest are disabled). The list is read once when the sheet opens
+  from `addable_members()` — every complete, visible, non-banned, non-hidden member she may add (not only her connections);
+  the host's row and deleted accounts are left out, and the city the mock shows is not in those rows and is left out. Loading,
+  a failed read with retry and an empty list have their own sentences (`groupNew.none`). The sheet's action is „Weiter“
+  (disabled until two).
 - Step 2: „Zurück“ where Cancel stands (the base's `UiSheet` `back`, v0.8.0: its own left word, `groupNew.back`, instead of „Abbrechen“, which would drop the choice; the choice and the name stay),
   heading „Name und Bild“ (takes the focus), the field „Name der Gruppe“ (60, counter, „z. B. Krimi-Runde“), the note „Alle, die du wählst, sind
   sofort in der Gruppe und können sie jederzeit verlassen.“; the picture is G9's. The action is „Erstellen“ (disabled until the name is
@@ -1181,7 +1251,7 @@ States: Friends' „Neue Gruppe“ button · step 1 „Wer ist dabei?“ (no con
   (`group.memberMenu`, „Optionen für Lena“; the face still opens her member sheet) → a sheet with the entries: „Zum Admin machen“ (on a member),
   „Als Admin entfernen“ (on an admin, **never while she is the only admin**: on herself alone there is no ⋯ at all), „Aus der Gruppe entfernen“
   (never on herself) → `UiConfirm` „Lena aus der Gruppe entfernen?“ / „Sie sieht die Gruppe danach nicht mehr. Alle sehen, dass du sie entfernt
-  hast.“ / „Entfernen“; the last row „Mitglieder hinzufügen“ (`group.add`; her connections that are not in it, 1 up to the room left; at 30
+  hast.“ / „Entfernen“; the last row „Mitglieder hinzufügen“ (`group.add`; every addable member not in it (not only her connections), 1 up to the room left; at 30
   members the row is gone and „Diese Gruppe ist voll.“ stands under the list). Each call reads the group again, so the sheet shows what the database
   has; the others get the system line and `group.changed`. A refusal is the banner `group.actionError` (or the sheet's own).
 - Members see no entry and no ⋯, only the footnote „Nur Admins ändern Name und Bild, fügen Mitglieder hinzu und kümmern sich um die Buddy-Reads.“
@@ -1193,6 +1263,35 @@ Flow: `web/e2e/chat.spec.ts`, „a group made by hand“: Ida makes a group with
 in the chat and answers; Ida sees Berit's name over it. Rules: `web/tests/group-manage.test.ts` (the picker's list, the admin entries per row, the
 last admin), `group-manage-store.test.ts` (the create flow and the management calls against the stack), `tests/components/group-picker.test.ts` (the
 wrapper over the real `UiCheckList`), pgTAP `chat_groups_*`; screenshots (made locally, not committed): `web/scripts/groups-g4-shots.spec.ts`
+- [x] Web  - [ ] iOS  - [ ] Android
+
+
+### Communities (discovery)  (web: `app/pages/communities/index.vue`, `components/communities/CommunityRow.vue`, `CommunityNewSheet.vue`, `stores/communities.ts`, `stores/communityNew.ts`, `data/communities.ts`, `copy/communities.ts`, `components/inbox/InboxGroupFace.vue`; server: `communities()`; docs/plans/chat-list-and-communities.md, C1/C2/C4, mock C1/C5)
+Purpose: find and join public communities and create one. Opened from the globe in the Friends heading (`inbox.communities`), route `/communities`, inside the shell gate (locked until her profile is complete), no tab or segment. Back goes to Friends.
+States: loading (skeleton rows) · error (banner + „Erneut laden“) · empty („Noch keine Communities“ / „Sobald jemand eine Community eröffnet, findest du sie hier.“) · content · search with no hit („Keine Community gefunden“).
+Layout: a pushed screen with the top bar title „Communities“ and back „Zurück zu Friends“; then a pill search field (placeholder „Community suchen“, clear button), a full-width primary button „Neue Community“ (`communities.create`, opens the create sheet), then two sections: „Deine Communities“ (joined rows first, `communities.joined`) and „Entdecken“ (the others, `communities.discover`), in the store's order (joined first, then recent activity, then newest). Search is local over title and description, folded case/accent-insensitively.
+Row (`communities.row`, `data-conversation-id`, `data-joined`): the face (picture or title initials, `InboxGroupFace`), the title with the accent globe mark (`communities.rowPublicMark`, „Öffentlich“), a one-line description snippet when there is one, the member count („1 Mitglied“ / „n Mitglieder“), and the state „Dabei“ for a joined community or „Offen“ for another. A tap on a joined row opens the chat `/friends/<id>`; on an unjoined row the public preview `/communities/<id>`. The name says „Community <Titel> öffnen“.
+Live: read on open, on returning to the foreground/focus and on `group.changed`/`resync`; quiet while rows are already shown. Create is in „Neue Community“ below.
+IDs: `communities`, `communities.back`, `communities.searchField`, `communities.search`, `communities.searchClear`, `communities.create`, `communities.loading`, `communities.error`, `communities.retry`, `communities.empty`, `communities.searchNone`, `communities.joined`, `communities.discover`, `communities.row`, `communities.rowPublicMark`, `communities.rowTitle`, `communities.rowDescription`, `communities.rowCount`, `communities.rowState`
+Flow: none of its own. Rules: `web/tests/components/communities-screens.test.ts` (order, marks, search, joined → chat / unjoined → preview, loading/error/retry, gate, back), `web/tests/communities-store.test.ts`; pgTAP `communities_test.sql` (discovery order, visibility, blocks stay listed).
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Community preview  (web: `app/pages/communities/[id].vue`, `components/communities/CommunityPreview.vue`, `stores/communities.ts`, `data/communities.ts`, `copy/communities.ts`; server: `community_public()`, `join_community()`; docs/plans/chat-list-and-communities.md, C2/C4, mock C2)
+Purpose: the public face of a community for a complete member who is not in it, and the one-tap join. Address `/communities/<id>`; a member who lands there is sent on to `/friends/<id>` at once. Back leads to discovery.
+States: loading · ready · error with retry · missing („Diese Community gibt es nicht mehr.“ + „Zu den Communities“).
+Content: the face (picture or initials), the globe + „Öffentlich“ mark, the title (serif), the description, the member count, and the primary button „Beitreten“ (`communityPreview.join`; busy „Wird beigetreten …“). No roster, no messages, no chat media. A refusal keeps the preview and shows its sentence in a banner (`communityPreview.joinError`), e.g. the 200-member cap „Eine Community hat höchstens 200 Mitglieder.“ or „Du wurdest aus dieser Community entfernt. Ein Admin muss dich erneut hinzufügen.“ Join is optimistic in the store and opens `/friends/<id>` on success.
+IDs: `communityPreview`, `communityPreview.back`, `communityPreview.loading`, `communityPreview.error`, `communityPreview.retry`, `communityPreview.missing`, `communityPreview.toCommunities`, `communityPreview.title`, `communityPreview.description`, `communityPreview.memberCount`, `communityPreview.publicMark`, `communityPreview.join`, `communityPreview.joinError`
+Flow: none. Rules: `web/tests/components/communities-screens.test.ts` (preview content, join success and cap refusal, joined redirect, loading/error/missing), `web/tests/communities-store.test.ts`; pgTAP `communities_test.sql` (preview, join, cap, removed, photo signing).
+- [x] Web  - [ ] iOS  - [ ] Android
+
+### Neue Community  (web: `components/communities/CommunityNewSheet.vue`, `stores/communityNew.ts`, `data/communities.ts` (`createCommunity`, `descriptionValid`), `data/groups.ts` (`addableMembers`, `setPhoto`), `data/groupManage.ts`, `copy/communities.ts`; server: `addable_members()`, `create_community()`, `set_group_photo()`; docs/plans/chat-list-and-communities.md, C2, mock C5)
+Purpose: any complete member creates a public community (title, required description, optional picture, optional initial members), rate-limited to 3 per rolling 24 h (Orga admins unlimited).
+States: closed · open with loading/ready/failed options for the picker · busy · error banner in the sheet · success opens the new chat.
+- Entry: „Neue Community“ (`communities.create`) on the discovery screen. One `UiSheet` „Neue Community“ (`communityNew`), no steps.
+- Fields: „Titel“ (`communityNew.title`, 1–60 with counter `communityNew.titleCounter`, invalid sentence „Gib der Community einen Titel mit höchstens 60 Zeichen.“), „Beschreibung“ (`communityNew.description`, 1–200 with hint „1 bis 200 Zeichen“ and counter `communityNew.descriptionCounter`, invalid „Gib eine Beschreibung mit 1 bis 200 Zeichen an.“), optional picture (`communityNew.photo`: „Bild wählen“ / „Bild ändern“ / „Bild entfernen“, crop title „Community-Bild wählen“, hint „Verschieben und zoomen, bis es passt.“; uploaded after the community exists), optional initial members section „Mitglieder hinzufügen“ (`communityNew.chosenCount`: „n ausgewählt · Die ausgewählten Personen sind sofort dabei.“) from `addable_members()` up to 199 others, with loading/retry/none sentences.
+- Actions: primary „Community erstellen“ (`communityNew.submit`, disabled until title 1–60, description 1–200 and ≤199 picked; busy); plain „Leer starten“ (`communityNew.emptyStart`) clears the picked members and creates with none. `create_community(title, description, members, client_id)` with one client id per opening (a retry after a lost answer meets the same community; a private group's client id is refused). Success closes the sheet, reads the inbox quietly and opens `/friends/<new id>`; a refusal stays in the sheet as `communityNew.error` (e.g. rate limit „Du hast heute schon drei Communities erstellt. Versuch es morgen wieder.“, a blocked/hidden member „Dieses Mitglied kannst du gerade nicht hinzufügen.“). Closing resets the form.
+IDs: `communityNew`, `communityNew.body`, `communityNew.title`, `communityNew.titleCounter`, `communityNew.description`, `communityNew.descriptionCounter`, `communityNew.photo`, `communityNew.photoPreview`, `communityNew.photoRemove`, `communityNew.chosenCount`, `communityNew.loading`, `communityNew.retry`, `communityNew.none`, `communityNew.optionsError`, `communityNew.emptyStart`, `communityNew.submit`, `communityNew.error`
+Flow: none. Rules: `web/tests/components/communities-create.test.ts` (fields, counters, validation, picture optional, picker states, empty start, create with members, refusal, reset), `web/tests/communities-store.test.ts`, `web/tests/communities-data.test.ts`; pgTAP `communities_test.sql` (create, rate limit, Orga bypass, idempotency, initial members, description 1–200).
 - [x] Web  - [ ] iOS  - [ ] Android
 
 ### Gruppenchat aus einem Aufruf  (web: `components/feed/FeedBookCall.vue`, `FeedBookChat.vue`, `FeedBookChatMenu.vue`, `FeedBookJoinerList.vue`, `FeedBookHost.vue`, `stores/feed.ts`, `copy/feedBook.ts`, `data/feedBook.ts`, `components/feed/inviteState.ts`; server: `create_buddy_group`, `join_buddy_group`, `dismiss_buddy_group_invite`, `set_book_chat`, `feed_book` / `feed_post`; docs/plans/groups.md, „From a call to a group“, G6, mock g8, g15–g17)
@@ -1651,7 +1750,7 @@ States: notifications loading (placeholders in the loading wave in place of the 
 Benachrichtigungen konnten nicht geladen werden." and "Erneut laden"; the rest of the screen works)
 Benachrichtigungen:
 - five switches, in this order (`CHAT_NOTIFICATION_KINDS`): "Neue Anfragen" (heart), "Neue Nachrichten" (chat), "Angenommene Anfragen" (check),
-  "Nachrichten in Gruppen" (people; G5), "Antworten in Buddy-Reads" (read; G12, `settings.pref.buddyReplies`), and under them the caption "Einzelne Gruppen stellst du in der Gruppe stumm.";
+  "Nachrichten in Gruppen" (people; G5), "Antworten in Buddy-Reads" (read; G12, `settings.pref.buddyReplies`), and under them the caption "Einzelne Gruppen stellst du in der Gruppe stumm." A community has its own per-community notifications switch in the Community-Info (default off for added/joined members, on for the creator; `set_group_notify`), separate from the global switch and from mute;
   all on until she turns one off (`createNotificationPrefs`: `get`, `set`). The whole row is the switch
   (`role="switch"`, `aria-checked`), so a tap anywhere on it flips it. Switch (`UiSwitch`): the lamp (`accent`) on,
   `fillStrong` off, the knob slides over `quick` on the `standard` curve (Reduce Motion: at once).
@@ -1723,7 +1822,9 @@ Konto (the eyebrow, and beside it at the right the address she signed in with, m
   an `<a download>`), named `bookretreats-daten-YYYY-MM-DD.json` (the day in Germany) → "Gespeichert als <file>." Refused
   (offline …): the data layer's sentence in `error` in the same place. The file holds only her own rows (format
   `trappist-export-1`, see `app/data/README.md`): a number another member shared with her is `null`, no other
-  member's address. A native app hands the same JSON to the share sheet.
+  member's address. App settings stay out of the file: a chat's pinned/hidden state (`conversation_states`) and a
+  community member's notification switch (`chat_group_members.notify`) are not exported. A native app hands the same
+  JSON to the share sheet.
 Rechtliches: "Datenschutz" (lock), "Nutzungsbedingungen" (document), "Impressum" (book) → `/rechtliches/<slug>` in
 the app. They load with this screen (`preloadRouteComponents`), so they open even without a connection.
 "Abmelden" (sign-out icon, the last row of Konto) → this device's push subscription is deleted first (database, then the browser's), then the
@@ -1936,16 +2037,16 @@ What it says (German, exact; first name only, never the message text):
 | message | "Neue Nachricht" | "<Vorname> hat dir geschrieben." | the chat, `/inbox/<conversation id>` | `chat:<conversation id>` |
 | request | "Neue Anfrage" | "<Vorname> möchte sich mit dir verbinden." | `/inbox` | `request` |
 | accept | "Anfrage angenommen" | "<Vorname> hat deine Anfrage angenommen." | the chat the accept opened | `chat:<conversation id>` |
-Groups (G5, docs/plans/groups.md "Push and mute"; switch "Nachrichten in Gruppen", **on**; the title is the group's name, the tap opens `/friends/<conversation id>`, tag `chat:<conversation id>`; a group's message is one insert for all active members and one call to the function, `{event_ids}`):
+Groups and communities (G5, docs/plans/groups.md "Push and mute"; docs/plans/chat-list-and-communities.md, C5; switch "Nachrichten in Gruppen", **on**; the title is the group's or community's name, the tap opens `/friends/<conversation id>`, tag `chat:<conversation id>`; a group's message is one insert for all active members and one call to the function, `{event_ids}`):
 | Kind | To whom | Title | Body |
 |---|---|---|---|
-| group_message | every active member but the sender, not muted (8 hours, 1 week, always: `set_group_mute`, the group's info sheet), not across a block, not for a hidden sender; no system lines | "<Gruppenname>" | "<Vorname> hat geschrieben." · "… hat ein Foto geschickt." · "… ein GIF geschickt." · "… eine Sprachnachricht geschickt." · "… hat ihren Lesestand geteilt." · "… hat ein Buch beendet." · "… hat eine Stelle geteilt." |
-| group_added | the member somebody put in by hand (create_group, add_group_members, added back); a mute does not silence it | "Neue Gruppe" | "<Vorname> hat dich zur Gruppe „<Gruppenname>“ hinzugefügt." |
-| group_invite | each joiner a call's group invites (G6 calls `group_invite_enqueue`; a later joiner gets none); the tap opens `/feed/<post id>?gruppenchat` | "<Buchtitel>" | "<Vorname> hat einen Gruppenchat für euer nächstes Buch eröffnet. Magst du beitreten?" |
+| group_message | every active member but the sender, not muted (8 hours, 1 week, always: `set_group_mute`, the group's info sheet), not across a block, not for a hidden sender; no system lines. **In a community additionally only when her own notifications switch is on** (`chat_group_members.notify`, `push_wanted` checks it on enqueue and delivery; default off for added/joined members and on for the creator; `set_group_notify` in the Community-Info) | "<Gruppenname>" / "<Communityname>" | "<Vorname> hat geschrieben." · "… hat ein Foto geschickt." · "… ein GIF geschickt." · "… eine Sprachnachricht geschickt." · "… hat ihren Lesestand geteilt." · "… hat ein Buch beendet." · "… hat eine Stelle geteilt." |
+| group_added | the member somebody put in by hand (create_group, create_community's initial members, add_group_members, added back); a mute or the community's notify switch does not silence it | "Neue Gruppe" | "<Vorname> hat dich zur Gruppe „<Gruppenname>“ hinzugefügt." |
+| group_invite | each joiner a call's group invites (G6 calls `group_invite_enqueue`; a later joiner gets none; not for communities, which have no call); the tap opens `/feed/<post id>?gruppenchat` | "<Buchtitel>" | "<Vorname> hat einen Gruppenchat für euer nächstes Buch eröffnet. Magst du beitreten?" |
 Buddy-Reads (G11, G12; switch „Antworten in Buddy-Reads“, **on**; the tap opens the chapter thread; one tag per chapter, so a second answer replaces the first on the device; a comment is never a `group_message`):
 | Kind | To whom | Title | Body | Tap opens | Tag (replaces) |
 |---|---|---|---|---|---|
-| chapter_reply | the writer of the comment that is answered, not when she answers herself; not in a muted group, not across a block, not after she left | "<Buch> · Kapitel <n>" (or "… · Das ganze Buch"; "Buddy-Read" when the book is not named) | "<Vorname> hat dir geantwortet." | `/friends/<conversation>/lesen/<read>/<n>` | `chapter:<read>:<n>` |
+| chapter_reply | the writer of the comment that is answered, not when she answers herself; not in a muted group, not across a block, not after she left; private groups only (a community has no buddy reads) | "<Buch> · Kapitel <n>" (or "… · Das ganze Buch"; "Buddy-Read" when the book is not named) | "<Vorname> hat dir geantwortet." | `/friends/<conversation>/lesen/<read>/<n>` | `chapter:<read>:<n>` |
 
 Feed (F2; the tap opens the post, `/feed/<post id>`; the database writes the event with `post_id`, and `push_wanted` asks that the recipient may still read the post):
 | Kind | To whom | Default | Title | Body | Tag (replaces) |
@@ -2126,7 +2227,10 @@ Head (layout C, a Libellus tab like Friends): the mono date eyebrow ("Samstag ·
   groups that exist), Neu in 30 Tagen, Buddy-Reads gestartet, Buddy-Reads beendet, Communities (public communities that exist),
   Communities (30 Tage), Mitglieder in Communities (active members across public communities) — and under them „Bestehende Gruppen,
   Communities und Buddy-Reads. Gelöschte zählen nicht mit.“ (a deleted group is gone with its reads, nothing keeps its number).
-  Shown once the numbers are read; a failed read leaves them out.
+  Shown once the numbers are read; a failed read leaves them out. IDs: `orga.groupStats`, `orga.groupStat.<key>` (`groups`,
+  `last30`, `started`, `finished`, `communities`, `communitiesLast30`, `communityMembers`) and `orga.groupStatValue`; tests
+  `web/tests/admin-group-stats.test.ts`, `admin.test.ts`, `components/orga-group-stats.test.ts`, pgTAP
+  `admin_group_stats_test.sql`.
 - Nächstes Wochenende (eyebrow, and "Alle Wochenenden ›" → `/orga/wochenenden`): the next one as a raised card —
   its title in the serif, dates · place in mono, the faces of up to five who are going and "<n> dabei" → 
   `/orga/wochenenden`; none: a row "Gerade ist kein Wochenende geplant."
@@ -3328,3 +3432,20 @@ of a bare row, the larger cover (`md`), no stars or day. No new layer component:
 Refusals: `recommended_books_note_len` „Dein Satz darf höchstens 200 Zeichen lang sein.“, `…_title_len` „Der Titel muss zwischen 1 und 200 Zeichen lang sein.“,
 `…_author_len` „Der Autor darf höchstens 200 Zeichen lang sein.“ (field `recommend`, row `recommend`). `export_my_data()` carries `profile.dream_city` and
 `recommended_book`; the Orga's `admin_member()` both (the book without cover).
+
+
+## Issue triage notes (C4, 2026-12-20)
+
+Read-only triage from the chat-list/communities work; no GitHub issue was edited or closed here. Current states checked
+with `gh issue view`.
+
+- **#278 — narrow** (open). Sentry (`@sentry/nuxt`, error/performance reports described in Datenschutz) and own-data
+  Orga statistics (`admin_group_stats()`, `OrgaGroupStats` with private group and community counts) exist. What remains
+  unverified/later is production alerting and a usage dashboard (PostHog deferred); narrow the issue to that.
+- **#152 — narrow/close with scope note** (open). The chat layer is extracted to `@fabkho/chat` (queue, thread,
+  chapters/veil, realtime core, adapter), not a shared SQL/adapter layer; the scope left is at most that, not a second
+  app's chat UI.
+- **#342 — remains parked** (open). „Buch des Monats“ v2 plan in `docs/plans/book-of-the-month.md`; not part of this
+  work and needs the owner's answers before anything is built.
+- **#293 — unrelated** (open). Feed: a hidden post can only be shown again from a report; a Feed/Orga menu bug, not
+  touched by the chat-list or communities work.

@@ -2,6 +2,18 @@
 
 Status: **owner decisions taken 2026-12-20; revised after the three-way review (DB/RLS, web, process) the same day.**
 Status: owner decisions 2026-12-20; **O1 settled: placement B + m1c flat list (pill search, flat sections)**.
+**Delivered:** M0a (#383), M0b (#382), O1, D1 (#381), D2 (#387), D3 (#389), D4 (#391), D5 (#394), F1 (#380), F2 (#390),
+F3 (#388), F4 (#393), F5 (#392), F6a (#385), F6b (#395), C1 (#397), C2 (#398), C3 (#396), C4 (this docs PR). All
+implementation tasks are merged on `main`; the plan is complete.
+**Deviations recorded:** (1) D3 originally omitted `visibility` from `inbox()` to keep the row contract; D5 added it to
+the group branch so the public mark is drawn from one read (doc comment in `20270520120000_communities_read.sql`).
+(2) `create_community` requires a description of 1–200 characters (`group_description_invalid`; optional in the
+first draft, now required because a public preview needs it). (3) The non-member preview is the route
+`/communities/[id]`; discovery is `/communities`. (4) C2/C3 are done: discovery/preview/member info/create sheet/public
+marks and Orga community stats (`communities`, `communities_last_30_days`, `community_members`).
+**Issue triage (read-only, no issue closed here):** #278 narrow to production alerting/usage dashboard (Sentry and
+own-data Orga stats exist; production alerting/dashboard unverified); #152 narrow/close with scope note (chat layer
+extracted to `@fabkho/chat`, not a shared SQL/adapter layer); #342 remains parked; #293 unrelated (Feed hidden-post menu).
 Read with `groups.md` (G0–G12; D2, D3, D5, D6, D7, D13, D17,
 D24), `SPEC.md` §4.4 and §9, `docs/parity.md` (Friends, Gruppe, Gruppeninfo, Neue Gruppe, entry from a call), `feed.md`
 („Wer liest mit?“), `web/AGENTS.md` (the chat layer, the request diet) and `docs/CI.md` (what CI runs and costs).

@@ -293,9 +293,16 @@ stands as a sentence under its group with a link back into the sheet. The edit p
 state changes with "Funkeln"; the question and the incoming pair crossfade over it.
 
 **Friends** (the tab was the Inbox; the route is `/friends`, the test ids and the store keep the
-old name): Libellus' Home. The date in mono over the greeting, then what matters now: the first
-request as a raised card, her conversations, who she sent a request to, and "Alle Mitglieder" — the
-list alternative to the map.
+old name): Libellus' Home. The heading row carries „Friends“ at the left and two quiet round actions at
+the right — the globe to `/communities` and the plus for „Neue Gruppe“; in selection mode the row
+becomes „n ausgewählt“ with pin/unpin, trash and cancel. Under it one full-width pill search
+(„Chats und Gruppen durchsuchen“), local over her own rows, hidden 1:1 chats included. The flat
+list uses two eyebrow sections — „Gespräche“ (1:1 chats) then „Gruppen“ (groups, buddy reads and
+joined communities with a globe + „Community“ mark) — rows directly on the page background with no
+cards or dividers; pinned rows first in each section with a small pin mark, then by latest message.
+A long press enters multi-select on chat/group rows only. Above the list stay the first request as a
+raised card, the incoming/outgoing requests and call invitations; below the list the suggestions
+shelf and „Alle Mitglieder“ — the list alternative to the map.
 
 ## 8. Map
 

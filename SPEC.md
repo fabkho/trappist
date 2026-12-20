@@ -139,15 +139,34 @@ words are empty Mein Profil offers a card "Profil vervollständigen" that resume
 
 ### 4.4 Connections & Friends (tab 2, `/friends`; it was the Inbox)
 - Connect = **request**; recipient accepts or declines. Only connected members can chat.
-- Friends lists: pending requests (incoming/outgoing) + conversations in **one list by their latest message, newest
-  first** (r10, „wie bei WhatsApp“; a chat without a message yet stands below all of them), unread badge inside it
-  (no unread section of its own).
+- Friends lists: pending requests (incoming/outgoing) stay as they are; below them two flat sections:
+  **„Gespräche“** (1:1 chats) and **„Gruppen“** (private groups, call/buddy-read groups and joined communities,
+  marked public). Each section orders pinned rows first, then by latest message, newest first (r10; a chat without
+  a message yet stands below all of them), with the unread badge inside the row (no unread section of its own).
+- **Search, pin, hide, multi-select** (docs/plans/chat-list-and-communities.md, L1–L5): one full-width pill search
+  above both sections, local over her own chats, groups and communities (name/title and last-line preview); hidden
+  1:1 chats are found too, never unjoined communities. Pin is per member and unlimited, with a pin mark on the row.
+  Deleting a 1:1 hides it for her only (connection and history stay; a new message or opening it brings it back);
+  deleting a group/community leaves it. Press-and-hold on a chat/group row enters selection mode (about 450–500 ms,
+  cancelled by movement; tap toggles), with pin/unpin, delete/leave and cancel in the header and one adaptive confirm
+  sheet; a row-menu action gives keyboard/screen-reader access. A query or Escape leaves selection mode.
 - 1:1 chat: text messages, realtime (Supabase Realtime), read receipts optional.
-- **Group chats** (docs/plans/groups.md): up to 30 members, one list with the 1:1 chats. Made by hand from her connections
-  (Gespräche → „Neue Gruppe“), or from her own „Wer liest mit?“ call (the author creates it, the joiners are invited). Admins
-  rename, change the picture, add and remove members, make and take back admins (the last admin cannot go); a member leaves
-  with a line for everyone. No read receipts, no phone sharing. A block inside a group hides the two from each other only.
-  Mute per group (8 hours, a week, always). A message can be reported; the Orga then sees that one message, nothing else.
+- **Group chats** (docs/plans/groups.md): up to 30 members. Made by hand from „Neue Gruppe“ (Gespräche → „Neue Gruppe“),
+  or from her own „Wer liest mit?“ call (the author creates it, the joiners are invited). Her hand-made group still
+  starts with her and at least two others; the picker offers every addable visible member, not only her connections,
+  and admins may add any such member later. Admins rename, change the picture, add and remove members, make and take
+  back admins (the last admin cannot go); a member leaves with a line for everyone. No read receipts, no phone
+  sharing. A block inside a group hides the two from each other only. Mute per group (8 hours, a week, always). A
+  message can be reported; the Orga then sees that one message, nothing else.
+- **Communities** (docs/plans/chat-list-and-communities.md): public group chats open to every registered member,
+  up to 200 members, `history = 'all'`, no buddy reads, no call book. Any complete member creates one from the
+  Communities screen with title 1–60, required description 1–200, optional picture and optional initial members
+  (0–199); 3 per rolling 24 h (Orga admins unlimited). Anyone complete joins (30 per rolling 24 h), sees discovery
+  (joined first, then others, by recent activity) and a non-member preview `/communities/<id>` with title,
+  description, picture and member count, never a roster. A community's notifications start **off** for added/joined
+  members (on for the creator) and are an opt-in switch; mute stays separate. `group_added`/`group_invite` pushes
+  still go out, `group_message` is gated on that opt-in. Joined communities appear in „Gruppen“ with the public
+  mark; leaving deletes an empty community; the last admin hands over as in a group.
 - **Buddy reads** (inside a group): one book with chapters, each chapter its own comment thread. Admins start one (at most three
   active), divide it into chapters and finish or archive it. A member marks how far she is („Wie weit bist du?“); the threads
   open up to her mark, the rest is veiled on her device until she opens it. Answers to her comment are pushed (switch
@@ -366,13 +385,21 @@ push_events     id, recipient, kind ('message'|'request'|'accept'|'group_message
                 actor, conversation_id, created_at, sent_at, error   -- written by triggers only; swept after 7 days
 ```
 
-Groups (G1, G2, G5, G6, G9, G11; full columns and rules in docs/plans/groups.md, "Data model"): `conversations.kind` gains
-`'group'` (no member_a/member_b, no connection); `chat_groups` (title 1–60, `history` all | since_join, creator, the call it came
-from, `entry_closed`, the group picture's path); `chat_group_members` (role admin | member, joined/left and why, the unread cursor,
-the mute); `messages` gains system lines (`actor_id`, `subject_id`) and chapter comments (`chapter_id`, `spoiler`); buddy reads:
-`buddy_reads`, `buddy_read_chapters`, `buddy_read_marks`, `buddy_read_cursors`. Storage: `chat-group-photos` (private, members read,
-admins write). Reports of one group message keep only its excerpt (`reports.message_id`, `excerpt`). Every table has RLS on and no
-direct grant; reads and writes go through security-definer functions.
+Groups and communities (G1, G2, G5, G6, G9, G11; docs/plans/groups.md and docs/plans/chat-list-and-communities.md, "Data model"):
+`conversations.kind` gains `'group'` (no member_a/member_b, no connection); `chat_groups` (title 1–60, `history` all |
+since_join, creator, the call it came from, `entry_closed`, the group picture's path, `visibility` private | public
+default private, `description` 1–200 required for public); `chat_group_members` (role admin | member, joined/left and
+why, the unread cursor, the mute, `notify` boolean default true — false on every community entry path except the
+creator); `conversation_states` (`member_id`, `conversation_id`, `pinned_at`, `hidden_at`; one row per member and
+conversation, app settings not exported); `messages` gains system lines (`actor_id`, `subject_id`) and chapter comments
+(`chapter_id`, `spoiler`); buddy reads: `buddy_reads`, `buddy_read_chapters`, `buddy_read_marks`, `buddy_read_cursors`.
+Caps: `group_cap(visibility)` 30 private, 200 public. Discovery `communities()` and preview `community_public()`, join
+`join_community()`, create `create_community()`, notify `set_group_notify()`, pin/hide `set_conversation_pin()` /
+`hide_conversation()` / `unhide_conversation()` (hide is 1:1 only; effective while `last_message_at <= hidden_at`).
+Storage: `chat-group-photos` (private, members read, admins write; a public community's picture is signable by any
+complete visible member for discovery/preview). Reports of one group/community message keep only its excerpt
+(`reports.message_id`, `excerpt`). Every table has RLS on and no direct grant; reads and writes go through
+security-definer functions.
 
 Row-Level Security (all tables):
 - `accounts` holds what a member may do and how she got in, so it is never readable by other
@@ -728,6 +755,19 @@ Every screen that lands gets its entry in `docs/parity.md` in the same PR.
   A call's group is created by its author once somebody is dabei; later joiners are invited, never added. Moderation: a block
   per pair inside a group, and a reported group message goes to the Orga as that one message. The Orga cannot read chats, groups
   included.
+- **Communities** (docs/plans/chat-list-and-communities.md, owner 2026-12-20). A community is a public group chat
+  (`chat_groups.visibility = 'public'`), open to every complete member, capped at 200, history all, no book or buddy
+  read. Any complete member creates one (title 1–60, description 1–200, optional picture, optional initial members;
+  3 per rolling 24 h; Orga admins unlimited); anyone complete joins (30 per rolling 24 h) and leaves; a removed
+  member needs an admin to re-add her. Communities appear in Friends' „Gruppen“ section with a public mark, and in
+  their own discovery screen with search and a non-member preview. Notifications are opt-in per community: off when
+  added or joining, on for the creator; `group_message` checks it, `group_added`/`group_invite` still push, and mute
+  remains a separate control. The Orga sees only counts (groups, communities, members in communities, buddy reads)
+  and, on a report, that one message as an excerpt.
+- **Friends chat list** (docs/plans/chat-list-and-communities.md, owner 2026-12-20). Two flat sections, „Gespräche“
+  and „Gruppen“, with a local pill search above them; hidden 1:1 chats stay searchable and return on a new message or
+  on open. Pin is per member and unlimited; delete hides a 1:1 for her only and leaves a group/community. A long
+  press selects rows for pin/unpin and delete/leave with one adaptive confirm sheet.
 
 Decided for M4 (#19, #20, #21; 2026-12-01, by the worker building it, for the owner to confirm):
 
