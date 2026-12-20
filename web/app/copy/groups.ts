@@ -102,7 +102,6 @@ export const groups = {
       none: 'Es gibt gerade niemanden, den du hinzufügen kannst.',
       search: 'Namen suchen',
       searchClear: 'Suche löschen',
-      suggestions: 'Vorschläge',
       searchResults: 'Suchergebnisse',
       noneFound: 'Keine weiteren Mitglieder gefunden.',
       add: (name: string) => `${name} hinzufügen`,

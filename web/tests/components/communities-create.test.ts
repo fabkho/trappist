@@ -142,7 +142,7 @@ describe('the create-community sheet', () => {
     expect(heading.attributes('aria-expanded')).toBe('true')
     expect(wrapper.get('[data-testid="communityNew.searchField"]').classes()).toEqual(expect.arrayContaining(['rounded-pill', 'bg-fill-strong']))
     expect(wrapper.get('[data-testid="communityNew.search"]').attributes('placeholder')).toBe('Namen suchen')
-    expect(wrapper.get('[data-testid="communityNew.resultsLabel"]').text()).toBe('Vorschläge')
+    expect(wrapper.find('[data-testid="communityNew.resultsLabel"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="communityNew.picker"]').text()).toContain('Berit Brandt')
     expect(wrapper.find('[data-testid="communityNew.tray"]').exists()).toBe(false)
 
@@ -226,7 +226,7 @@ describe('the create-community sheet', () => {
     const wrapper = render()
     expect(wrapper.findAll('[data-testid^="communityNew.picker.option."]')).toHaveLength(0)
     await wrapper.get('[data-testid="communityNew.heading"]').trigger('click')
-    expect(wrapper.get('[data-testid="communityNew.resultsLabel"]').text()).toBe('Vorschläge')
+    expect(wrapper.find('[data-testid="communityNew.resultsLabel"]').exists()).toBe(false)
     const rows = wrapper.get('[data-testid="communityNew.results"]').findAll('button')
     expect(rows).toHaveLength(3)
     expect(rows.map((row) => row.text())).toEqual(['Greta Hahn', 'Anna Berger', 'Clara Weber'])
@@ -267,7 +267,7 @@ describe('the create-community sheet', () => {
     expect(wrapper.get('[data-testid="communityNew.searchClear"]').attributes('aria-label')).toBe('Suche löschen')
     await wrapper.get('[data-testid="communityNew.searchClear"]').trigger('click')
     expect((search.element as HTMLInputElement).value).toBe('')
-    expect(wrapper.get('[data-testid="communityNew.resultsLabel"]').text()).toBe('Vorschläge')
+    expect(wrapper.find('[data-testid="communityNew.resultsLabel"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="communityNew.picker.option.b"]').exists()).toBe(true)
 
     const row = wrapper.get('[data-testid="communityNew.picker.option.j"]')

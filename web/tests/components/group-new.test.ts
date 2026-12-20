@@ -127,7 +127,7 @@ describe('the new group sheet', () => {
     expect(wrapper.get('[data-testid="groupNew.picker"]').text()).toContain('Dora Winter')
     expect(wrapper.get('[data-testid="groupNew.searchField"]').classes()).toEqual(expect.arrayContaining(['rounded-pill', 'bg-fill-strong']))
     expect(wrapper.get('[data-testid="groupNew.search"]').attributes('placeholder')).toBe('Namen suchen')
-    expect(wrapper.get('[data-testid="groupNew.resultsLabel"]').text()).toBe('Vorschläge')
+    expect(wrapper.find('[data-testid="groupNew.resultsLabel"]').exists()).toBe(false)
 
     expect(wrapper.get('[data-testid="groupNew.tray"]').isVisible()).toBe(true)
     expect(wrapper.get('[data-testid="groupNew.chosenLabel"]').text()).toBe('Ausgewählt')
@@ -192,7 +192,7 @@ describe('the new group sheet', () => {
     store.suggestions = ['g', 'a']
     store.picked = ['m']
     const wrapper = render()
-    expect(wrapper.get('[data-testid="groupNew.resultsLabel"]').text()).toBe('Vorschläge')
+    expect(wrapper.find('[data-testid="groupNew.resultsLabel"]').exists()).toBe(false)
     const rows = wrapper.get('[data-testid="groupNew.results"]').findAll('button')
     expect(rows).toHaveLength(3)
     expect(rows.map((row) => row.text())).toEqual(['Greta Hahn', 'Anna Berger', 'Clara Weber'])
@@ -216,7 +216,7 @@ describe('the new group sheet', () => {
     expect(wrapper.find('[data-testid="groupNew.picker.option.d"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="groupNew.picker.option.b"]').exists()).toBe(false)
     await wrapper.get('[data-testid="groupNew.searchClear"]').trigger('click')
-    expect(wrapper.get('[data-testid="groupNew.resultsLabel"]').text()).toBe('Vorschläge')
+    expect(wrapper.find('[data-testid="groupNew.resultsLabel"]').exists()).toBe(false)
 
     await wrapper.get('[data-testid="groupNew.picker.option.c"]').trigger('click')
     expect(store.picked).toEqual(['c'])

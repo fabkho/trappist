@@ -86,7 +86,6 @@ const labels = {
   expand: 'Ausklappen',
   search: 'Namen suchen',
   searchClear: 'Suche löschen',
-  suggestions: 'Vorschläge',
   searchResults: 'Suchergebnisse',
   noneFound: 'Keine weiteren Mitglieder gefunden.',
   add: (name: string) => `${name} hinzufügen`,
@@ -126,7 +125,7 @@ describe('the search-first member picker (idea B)', () => {
     await picker.get('[data-testid="m.heading"]').trigger('click')
     expect(picker.get('[data-testid="m.heading"]').attributes('aria-expanded')).toBe('true')
     expect(picker.get('[data-testid="m.search"]').isVisible()).toBe(true)
-    expect(picker.get('[data-testid="m.resultsLabel"]').text()).toBe('Vorschläge')
+    expect(picker.find('[data-testid="m.resultsLabel"]').exists()).toBe(false)
     const rows = picker.get('[data-testid="m.results"]').findAll('button')
     expect(rows.map((row) => row.text())).toEqual(['José Álvarez', 'Berit Brandt', 'Clara Keller'])
 

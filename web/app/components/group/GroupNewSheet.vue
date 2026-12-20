@@ -21,7 +21,6 @@ const pickerLabels = {
   expand: copy.new.who.expand,
   search: copy.new.who.search,
   searchClear: copy.new.who.searchClear,
-  suggestions: copy.new.who.suggestions,
   searchResults: copy.new.who.searchResults,
   noneFound: copy.new.who.noneFound,
   add: copy.new.who.add,

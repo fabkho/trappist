@@ -42,7 +42,6 @@ const pickerLabels = {
   expand: copy.new.members.expand,
   search: copy.new.members.search,
   searchClear: copy.new.members.searchClear,
-  suggestions: copy.new.members.suggestions,
   searchResults: copy.new.members.searchResults,
   noneFound: copy.new.members.noneFound,
   add: copy.new.members.add,

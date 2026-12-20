@@ -16,7 +16,6 @@ type MemberSearchLabels = {
   expand: string
   search: string
   searchClear: string
-  suggestions: string
   searchResults: string
   noneFound: string
   add: (name: string) => string
@@ -79,7 +78,7 @@ const shown = computed(() => {
   if (!needle.value) return suggested.value
   return props.options.filter((option) => !picked.value.includes(option.id) && foldText(option.name).includes(needle.value))
 })
-/** With an empty query and no suggestions left, the results block (label included) stays hidden. */
+/** With an empty query and no suggestions left, the results block stays hidden; the query label only shows while typing. */
 const hasResults = computed(() => !!needle.value || suggested.value.length > 0)
 
 /** The chip shows her first name, as the mock does; the button's name has the full one. */
@@ -171,8 +170,8 @@ defineExpose({ focusHeading })
         </template>
         <template v-else-if="hasResults">
           <div class="mt-sm">
-            <span class="eyebrow block" :data-testid="`${props.testid}.resultsLabel`">
-              {{ needle ? labels.searchResults : labels.suggestions }}
+            <span v-if="needle" class="eyebrow block" :data-testid="`${props.testid}.resultsLabel`">
+              {{ labels.searchResults }}
             </span>
             <div ref="results" class="member-list flex flex-col" :data-testid="`${props.testid}.results`">
               <button
