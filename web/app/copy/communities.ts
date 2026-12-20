@@ -92,8 +92,6 @@ export const communities = {
     cancel: 'Abbrechen',
     titleLabel: 'Titel',
     titlePlaceholder: 'z. B. Küchentisch',
-    titleCounter: (count: number) => `${count} / 60`,
-    titleHint: 'Max. 60 Zeichen',
     titleInvalid: 'Gib der Community einen Titel mit höchstens 60 Zeichen.',
     descriptionLabel: 'Beschreibung',
     descriptionHint: '1 bis 200 Zeichen · Pflichtfeld',

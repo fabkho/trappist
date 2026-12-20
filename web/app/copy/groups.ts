@@ -116,8 +116,6 @@ export const groups = {
       label: 'Name der Gruppe',
       placeholder: 'z. B. Krimi-Runde',
       create: 'Erstellen',
-      counter: (count: number) => `${count} / 60`,
-      maxHint: 'Max. 60 Zeichen',
       /** The round slot: optional, a tap opens the picker and the crop. */
       photoChoose: 'Bild wählen',
       photoChange: 'Bild ändern',

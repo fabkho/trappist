@@ -111,15 +111,7 @@ async function startEmpty() {
           </button>
 
           <div class="flex min-w-0 flex-col">
-            <div class="flex items-center justify-between gap-sm">
-              <label for="community-new-title" class="flex min-w-0 items-baseline gap-xs">
-                <span class="eyebrow">{{ copy.new.titleLabel }}</span>
-                <span class="text-meta text-ink-faint" data-testid="communityNew.titleMaxHint">{{ copy.new.titleHint }}</span>
-              </label>
-              <span class="figures shrink-0 text-meta text-ink-faint" aria-hidden="true" data-testid="communityNew.titleCounter">
-                {{ copy.new.titleCounter([...store.title].length) }}
-              </span>
-            </div>
+            <label for="community-new-title" class="eyebrow">{{ copy.new.titleLabel }}</label>
             <input
               id="community-new-title"
               v-model="store.title"

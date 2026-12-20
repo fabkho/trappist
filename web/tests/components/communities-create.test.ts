@@ -6,7 +6,7 @@ import { uiStubs } from './stubs'
 
 /**
  * „Neue Community“ (components/communities/CommunityNewSheet.vue, docs/plans/chat-list-and-communities.md, C2;
- * mock idea B · Aufklappbare Personensuche): the serif title on a writing line with its max hint and counter, the
+ * mock idea B · Aufklappbare Personensuche): the serif title on a writing line, the
  * optional circle picture beside it, the collapsible member search (folded by default; Friends pill, direct-add
  * suggestions; only the selected chips show below the header, no tray text, absent when nobody is picked) and the
  * required description below it (counter and validation), plus the two footer actions („Leer starten“ keeps the
@@ -109,14 +109,12 @@ beforeEach(() => {
 })
 
 describe('the create-community sheet', () => {
-  it('lays out idea B: title line + max hint + counter, icon-only photo circle, collapsed members with the description below', async () => {
+  it('lays out idea B: title line, icon-only photo circle, collapsed members with the description below', async () => {
     const wrapper = render()
     expect(wrapper.get('[data-testid="communityNew"] h2').text()).toBe('Neue Community')
     expect(wrapper.get('[data-testid="communityNew.submit"]').attributes('disabled')).toBeDefined()
     expect(wrapper.get('[data-testid="communityNew.emptyStart"]').attributes('disabled')).toBeUndefined()
     expect(wrapper.get('[data-testid="communityNew.title"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="communityNew.titleCounter"]').text()).toBe('0 / 60')
-    expect(wrapper.get('[data-testid="communityNew.titleMaxHint"]').text()).toBe('Max. 60 Zeichen')
     expect(wrapper.find('[data-testid="communityNew.titleError"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="communityNew.photo"]').attributes('aria-label')).toBe('Bild wählen')
     expect(wrapper.get('[data-testid="communityNew.photo"] [data-icon="camera"]').exists()).toBe(true)
@@ -148,12 +146,11 @@ describe('the create-community sheet', () => {
     expect(wrapper.text()).toContain('1 bis 200 Zeichen · Pflichtfeld')
   })
 
-  it('validates the title (max 60) and description (1–200) with the counters', async () => {
+  it('validates the title (max 60) and description (1–200) with the description counter', async () => {
     const wrapper = render()
     store.title = 'x'.repeat(61)
     store.description = '   '
     await wrapper.vm.$nextTick()
-    expect(wrapper.get('[data-testid="communityNew.titleCounter"]').text()).toBe('61 / 60')
     expect(wrapper.get('[data-testid="communityNew.titleError"]').text()).toBe('Gib der Community einen Titel mit höchstens 60 Zeichen.')
     expect(wrapper.get('[data-testid="communityNew.descriptionError"]').text()).toBe('Gib eine Beschreibung mit 1 bis 200 Zeichen an (Pflichtfeld).')
 
@@ -162,7 +159,6 @@ describe('the create-community sheet', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[data-testid="communityNew.titleError"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="communityNew.descriptionError"]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="communityNew.titleCounter"]').text()).toBe('11 / 60')
     expect(wrapper.get('[data-testid="communityNew.descriptionCounter"]').text()).toBe('14 / 200')
     expect(wrapper.get('[data-testid="communityNew.submit"]').attributes('disabled')).toBeUndefined()
   })

@@ -74,15 +74,7 @@ async function act() {
           </button>
 
           <div class="flex min-w-0 flex-col">
-            <div class="flex items-center justify-between gap-sm">
-              <label for="group-new-title" class="flex min-w-0 items-baseline gap-xs">
-                <span class="eyebrow">{{ copy.new.name.label }}</span>
-                <span class="text-meta text-ink-faint" data-testid="groupNew.maxHint">{{ copy.new.name.maxHint }}</span>
-              </label>
-              <span class="figures shrink-0 text-meta text-ink-faint" aria-hidden="true" data-testid="groupNew.counter">
-                {{ copy.new.name.counter([...store.title].length) }}
-              </span>
-            </div>
+            <label for="group-new-title" class="eyebrow">{{ copy.new.name.label }}</label>
             <input
               id="group-new-title"
               v-model="store.title"

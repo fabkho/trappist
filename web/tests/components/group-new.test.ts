@@ -6,7 +6,7 @@ import { uiStubs } from './stubs'
 
 /**
  * „Neue Gruppe“ (components/group/GroupNewSheet.vue, docs/plans/groups.md, g4–g5; mock idea B · Aufklappbare
- * Personensuche): one single sheet — the serif name on a writing line with its max hint and counter, the optional
+ * Personensuche): one single sheet — the serif name on a writing line, the optional
  * icon-only round picture, the collapsible „Wer ist dabei?“ member search (folded by default, „Mind. 2“ in the
  * header; Friends pill, direct-add suggestions; only the selected chips show below the header, no tray text, with
  * a quiet validation line outside the tray) and one footer action „Erstellen“. The store and the base's sheet
@@ -103,15 +103,13 @@ beforeEach(() => {
 })
 
 describe('the new group sheet', () => {
-  it('is one idea B sheet: name line + max hint + counter, icon-only photo, collapsed members with Mind. 2 and Erstellen footer', async () => {
+  it('is one idea B sheet: name line, icon-only photo, collapsed members with Mind. 2 and Erstellen footer', async () => {
     const wrapper = render()
     expect(wrapper.get('[data-testid="groupNew"] h2').text()).toBe('Neue Gruppe')
     expect(wrapper.get('[data-testid="groupNew.cancel"]').text()).toBe('Abbrechen')
     expect(wrapper.find('[data-testid="groupNew.back"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="groupNew.nameStep"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="groupNew.title"]').exists()).toBe(true)
-    expect(wrapper.get('[data-testid="groupNew.counter"]').text()).toBe('0 / 60')
-    expect(wrapper.get('[data-testid="groupNew.maxHint"]').text()).toBe('Max. 60 Zeichen')
     expect(wrapper.text()).toContain('Name der Gruppe')
 
     expect(wrapper.get('[data-testid="groupNew.photo"]').attributes('aria-label')).toBe('Bild wählen')
@@ -211,10 +209,9 @@ describe('the new group sheet', () => {
     expect(wrapper.find('[data-testid="groupNew.picker.option.c"]').exists()).toBe(false)
   })
 
-  it('counts the title, enables Erstellen only when the store says so, creates and opens the new chat; a refusal stays in the sheet', async () => {
+  it('enables Erstellen only when the store says so, creates and opens the new chat; a refusal stays in the sheet', async () => {
     store.title = 'Krimi-Runde'
     const wrapper = render()
-    expect(wrapper.get('[data-testid="groupNew.counter"]').text()).toBe('11 / 60')
     expect(wrapper.get('[data-testid="groupNew.action"]').attributes('disabled')).toBeDefined()
 
     store.canCreate = true
