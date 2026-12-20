@@ -15,6 +15,7 @@ import { createChat, translateChatError, type Message, type MessageKind, type Me
 import { GROUP_PHOTO_BUCKET, GROUP_PHOTO_URL_SECONDS, groupFacePath, newGroupPhotoPath } from './groupPhoto'
 import { resizeToFace } from './avatarFace'
 import { toMessageBook, type MessageBook, type MessageBookRow } from './bookMoment'
+import { toPickable, type AddableMemberRow, type Pickable } from './groupManage'
 
 /**
  * Group chats on the client (docs/plans/groups.md): the group's own data (`group_info`, leaving, roles), the inbox row's
@@ -300,6 +301,17 @@ export function createGroups(client: SupabaseClient) {
       const info = toGroupInfo(data as GroupInfoRow, urls)
       if (info.photoPath) info.photoUrl = (await photoUrls([info.photoPath]))[info.photoPath] ?? null
       return loaded(info)
+    },
+
+    /**
+     * Everyone she may add to a group (`addable_members`: complete, visible both ways, not hidden or banned, not herself),
+     * mapped for the picker and ordered by name. „Neue Gruppe“ and „Mitglieder hinzufügen“ read their list from here.
+     */
+    async addableMembers(): Promise<Loaded<Pickable[]>> {
+      const { data, error } = await client.rpc('addable_members')
+      if (error) return failed(translateChatError(error.message))
+      const rows = (data ?? []) as AddableMemberRow[]
+      return loaded(rows.map((row) => toPickable(row, urls.avatar)))
     },
 
     photoUrls,

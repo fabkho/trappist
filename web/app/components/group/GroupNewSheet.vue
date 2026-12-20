@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
 import { groups as copy } from '~/copy/groups'
-import { GROUP_MAX_MEMBERS, GROUP_MIN_PICKED, GROUP_TITLE_MAX } from '~/data/groupManage'
+import { GROUP_MIN_PICKED, GROUP_TITLE_MAX } from '~/data/groupManage'
 import { useGroupNewStore } from '~/stores/groupNew'
 
 // „Neue Gruppe“ (docs/plans/groups.md, § Groups made by hand and § UI, mock g4–g5): one `UiSheet`, two steps. Step 1 „Wer ist dabei?“
-// picks at least two connections (`GroupMemberPicker`); step 2 „Name und Bild“ names the group (and may give it a picture, cropped round as everywhere). The sheet's
+// picks at least two members (`GroupMemberPicker`, everyone she may add); step 2 „Name und Bild“ names the group (and may give it a picture, cropped round as everywhere). The sheet's
 // action is „Weiter“, then „Erstellen“; the way back from step 2 is the sheet's own `back` („Zurück“, a configurable
 // left word in v0.8.0: step 1 keeps Cancel, step 2 hands the left side to „Zurück“ and its `back` event), because Cancel
 // would drop the choice.
@@ -47,8 +47,13 @@ async function act() {
   >
     <div v-if="store.step === 'who'" class="flex flex-col gap-md pb-lg" data-testid="groupNew.who">
       <h2 ref="heading" tabindex="-1" class="book-title text-title outline-none" data-testid="groupNew.heading">{{ copy.new.who.heading }}</h2>
-      <p v-if="!store.options.length" class="text-subhead text-ink-muted" data-testid="groupNew.none">{{ copy.new.who.none }}</p>
-      <GroupMemberPicker v-else v-model="store.picked" :options="store.options" :min="GROUP_MIN_PICKED" :max="GROUP_MAX_MEMBERS - 1" testid="groupNew.picker" />
+      <p v-if="store.optionsLoading" role="status" class="text-subhead text-ink-muted" data-testid="groupNew.loading">{{ copy.new.who.loading }}</p>
+      <div v-else-if="store.optionsError" class="flex flex-col gap-sm" data-testid="groupNew.optionsError">
+        <ErrorBanner>{{ store.optionsError }}</ErrorBanner>
+        <UiButton tone="secondary" size="md" data-testid="groupNew.retry" @click="store.reload()">{{ copy.new.who.retry }}</UiButton>
+      </div>
+      <p v-else-if="!store.options.length" class="text-subhead text-ink-muted" data-testid="groupNew.none">{{ copy.new.who.none }}</p>
+      <GroupMemberPicker v-else v-model="store.picked" :options="store.options" :min="GROUP_MIN_PICKED" :max="store.maxPicked" testid="groupNew.picker" />
     </div>
 
     <form v-else class="flex flex-col gap-md pb-lg" data-testid="groupNew.nameStep" @submit.prevent="act">

@@ -2,18 +2,17 @@
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { buddyRead as buddyCopy } from '~/copy/buddyRead'
 import { groups as copy } from '~/copy/groups'
-import { GROUP_TITLE_MAX, hasActions, memberActions, pickableMembers, roomLeft, titleValid } from '~/data/groupManage'
-import type { GroupMember } from '~/data/groups'
+import { GROUP_TITLE_MAX, hasActions, memberActions, pickableMembers, roomLeft, titleValid, type Pickable } from '~/data/groupManage'
+import { createGroups, type GroupMember } from '~/data/groups'
 import type { ChapterPlan } from '#layers/chat/app/types/adapter'
 import type { BookDraftBook } from '~/data/bookMoment'
 import { useBuddyReadStore } from '~/stores/buddyRead'
 import { useChatStore } from '~/stores/chat'
-import { useInboxStore } from '~/stores/inbox'
 
 // The group's info sheet (docs/plans/groups.md, § UI, g3), read-only in this package: the picture and name, the call's
 // book for a group that came from one, one row per member (face, name, „Admin“, „Du“; a tap opens her member sheet where
 // block and report are as everywhere), the footnote about who may do what, and „Gruppe verlassen“ behind a question.
-// Admins also manage it (G4): „Name ändern“, „Mitglieder hinzufügen“ (their connections, `GroupMemberPicker`), and a ⋯ on a
+// Admins also manage it (G4): „Name ändern“, „Mitglieder hinzufügen“ (everyone she may add, `GroupMemberPicker`), and a ⋯ on a
 // member's row with „Zum Admin machen“ / „Als Admin entfernen“ / „Aus der Gruppe entfernen“ (D5: several admins are normal, the
 // last one stays: `memberActions`). A member sees none of it. Opened from the chat's top bar and from the face of a row in
 // Friends, so it reads the group itself (`store.loadGroup`: the cache first, the database quietly after).
@@ -117,7 +116,6 @@ let newClientId = newId()
 
 // ------------------------------------------------------------------ management (admins)
 
-const inbox = useInboxStore()
 const me = computed(() => store.me)
 const actionsOf = (member: GroupMember) => (info.value ? memberActions(info.value, member, me.value) : { makeAdmin: false, removeAdmin: false, remove: false })
 
@@ -201,20 +199,47 @@ async function saveRename() {
   if (!renameError.value) renameOpen.value = false
 }
 
-/** „Mitglieder hinzufügen“: her connections that are not in it yet. */
+/** „Mitglieder hinzufügen“: everyone she may add who is not in the group yet (`addable_members`). */
 const addOpen = ref(false)
 const addPicked = ref<string[]>([])
 const addBusy = ref(false)
 const addError = ref<string | null>(null)
+const addable = ref<Pickable[]>([])
+const addLoading = ref(false)
+const addLoadError = ref<string | null>(null)
+let addSeq = 0
 const room = computed(() => (info.value ? roomLeft(info.value.memberCount) : 0))
-const addOptions = computed(() => pickableMembers(inbox.conversations, new Set((info.value?.members ?? []).map((m) => m.id))))
+const addOptions = computed(() => pickableMembers(addable.value, new Set((info.value?.members ?? []).map((m) => m.id))))
+
+/** Reads everyone she may add; the sheet shows loading/error/retry around it. */
+async function loadAdd() {
+  const seq = ++addSeq
+  addLoading.value = true
+  addLoadError.value = null
+  const client = useBackend()
+  if (!client) {
+    if (seq !== addSeq) return
+    addable.value = []
+    addLoadError.value = copy.info.addSheet.loadFailed
+    addLoading.value = false
+    return
+  }
+  const result = await createGroups(client).addableMembers()
+  if (seq !== addSeq) return
+  addLoading.value = false
+  if (result.error !== null) {
+    addable.value = []
+    addLoadError.value = result.error
+    return
+  }
+  addable.value = result.data
+}
 
 async function askAdd() {
   addPicked.value = []
   addError.value = null
   addOpen.value = true
-  // Opened from a chat by its address, the list may not have been read yet.
-  if (!inbox.conversations.length) await inbox.load()
+  void loadAdd()
 }
 
 async function saveAdd() {
@@ -449,11 +474,16 @@ function openMember(id: string) {
     :title="copy.info.addSheet.title"
     testid="group.addSheet"
     :action="copy.info.addSheet.save"
-    :action-disabled="addBusy || !addPicked.length"
+    :action-disabled="addBusy || addLoading || !addPicked.length"
     @action="saveAdd"
   >
     <div class="flex flex-col gap-md pb-lg">
-      <p v-if="!addOptions.length" class="text-subhead text-ink-muted" data-testid="group.addNone">{{ copy.info.addSheet.none }}</p>
+      <p v-if="addLoading" role="status" class="text-subhead text-ink-muted" data-testid="group.addLoading">{{ copy.info.addSheet.loading }}</p>
+      <div v-else-if="addLoadError" class="flex flex-col gap-sm" data-testid="group.addLoadFailed">
+        <ErrorBanner>{{ addLoadError }}</ErrorBanner>
+        <UiButton tone="secondary" size="md" data-testid="group.addRetry" @click="loadAdd()">{{ copy.info.addSheet.retry }}</UiButton>
+      </div>
+      <p v-else-if="!addOptions.length" class="text-subhead text-ink-muted" data-testid="group.addNone">{{ copy.info.addSheet.none }}</p>
       <GroupMemberPicker v-else v-model="addPicked" :options="addOptions" :min="1" :max="room" testid="group.addPicker" />
       <ErrorBanner v-if="addError" data-testid="group.addError">{{ addError }}</ErrorBanner>
     </div>

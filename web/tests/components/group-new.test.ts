@@ -23,6 +23,10 @@ const store = reactive({
   photoUrl: null as string | null,
   setPhoto: vi.fn(),
   options: [{ id: 'b', name: 'Berit Brandt', avatarUrl: null }],
+  optionsLoading: false,
+  optionsError: null as string | null,
+  maxPicked: 29,
+  reload: vi.fn(),
   next: vi.fn(() => {
     store.step = 'name'
     return true
@@ -76,17 +80,22 @@ const PhotoChoose = defineComponent({
   },
 })
 
-const render = () => mount(GroupNewSheet, { global: { components: { ...uiStubs, UiSheet, UiField, GroupMemberPicker, PhotoChoose } } })
+const ErrorBanner = defineComponent({ setup: (_, { slots }) => () => h('p', { role: 'alert' }, slots.default?.()) })
+const render = () => mount(GroupNewSheet, { global: { components: { ...uiStubs, UiSheet, UiField, GroupMemberPicker, PhotoChoose, ErrorBanner } } })
 
 beforeEach(() => {
   store.step = 'who'
   store.picked = ['b', 'c']
   store.photo = null
   store.photoUrl = null
+  store.options = [{ id: 'b', name: 'Berit Brandt', avatarUrl: null }]
+  store.optionsLoading = false
+  store.optionsError = null
   store.setPhoto.mockClear()
   choose.mockClear()
   store.next.mockClear()
   store.back.mockClear()
+  store.reload.mockClear()
 })
 
 describe('the new group sheet', () => {
@@ -162,5 +171,24 @@ describe('the new group sheet', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.get('[role="alert"]').text()).toContain('nicht öffnen')
     expect(store.setPhoto).not.toHaveBeenCalled()
+  })
+  it('shows loading and a retryable error in step 1 instead of an empty picker', async () => {
+    store.optionsLoading = true
+    const loading = render()
+    expect(loading.get('[data-testid="groupNew.loading"]').text()).toContain('geladen')
+    expect(loading.find('[data-testid="groupNew.picker"]').exists()).toBe(false)
+    loading.unmount()
+    store.optionsLoading = false
+    store.optionsError = 'Die Mitglieder konnten nicht geladen werden.'
+    const failed = render()
+    expect(failed.get('[data-testid="groupNew.optionsError"]').text()).toContain('nicht geladen')
+    await failed.get('[data-testid="groupNew.retry"]').trigger('click')
+    expect(store.reload).toHaveBeenCalledOnce()
+  })
+
+  it('says nobody can be added yet without mentioning connections', () => {
+    store.options = []
+    const wrapper = render()
+    expect(wrapper.get('[data-testid="groupNew.none"]').text()).toBe('Es gibt gerade niemanden, den du hinzufügen kannst.')
   })
 })
