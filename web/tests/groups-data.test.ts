@@ -74,6 +74,21 @@ describe('group_info as the app\'s GroupInfo', () => {
     expect(info.book).toBeNull()
     expect(info.photoUrl).toBeNull()
   })
+  it('reads the D5 fields (visibility, description, notify) and keeps the safe defaults for an older payload', () => {
+    // An older payload (or a private group's row) carries no visibility, description or notify.
+    const old = toGroupInfo({ ...infoRow, visibility: undefined, description: undefined, notify: undefined }, urls)
+    expect(old).toMatchObject({ visibility: 'private', description: null, notify: true })
+    const plain = toGroupInfo(infoRow, urls)
+    expect(plain).toMatchObject({ visibility: 'private', description: null, notify: true })
+
+    const community = toGroupInfo({ ...infoRow, visibility: 'public', description: 'Bücher zusammen lesen.', notify: false }, urls)
+    expect(community).toMatchObject({ visibility: 'public', description: 'Bücher zusammen lesen.', notify: false })
+
+    // Only the exact word counts as public; anything else is a private group.
+    expect(toGroupInfo({ ...infoRow, visibility: 'PUBLIC' as never }, urls).visibility).toBe('private')
+    expect(toGroupInfo({ ...infoRow, visibility: 'shared' as never }, urls).visibility).toBe('private')
+    expect(toGroupInfo({ ...infoRow, notify: null }, urls).notify).toBe(true)
+  })
 })
 
 const groupRow: GroupInboxRow = {

@@ -76,6 +76,12 @@ export type GroupInfo = {
   members: GroupMember[]
   /** Who left or was removed and wrote (or is named) in her window: names and faces for old lines. */
   formerMembers: GroupFormerMember[]
+  /** A private group is by invitation (a group made by hand caps at 30); a public one is a community (`chat_groups.visibility`). */
+  visibility: 'private' | 'public'
+  /** A community's description (1–200 characters in the database); null for a group without one. */
+  description: string | null
+  /** Whether a message here notifies her (`chat_group_members.notify`): true for private groups as today, off by default in a community. */
+  notify: boolean
   /** She is not in it any more (left, or removed): read what the store had, write nothing. Set by the store, never by the database. */
   left?: boolean
 }
@@ -141,6 +147,10 @@ export type GroupInfoRow = {
   member_count: number
   members: Array<{ id: string; name: string; avatar_path: string | null; updated_at: string; role: 'admin' | 'member'; joined_at: string }>
   former_members?: Array<{ id: string; name: string; avatar_path: string | null; updated_at: string; left_reason: 'left' | 'removed' }>
+  /** D5's additions; optional, so a payload from before them still maps to the safe defaults. */
+  visibility?: 'private' | 'public' | null
+  description?: string | null
+  notify?: boolean | null
 }
 
 /** `group_info`'s answer as the app's `GroupInfo`; `avatar` turns a path into a URL (`avatarPublicUrl`). */
@@ -183,6 +193,10 @@ export function toGroupInfo(
       avatarUrl: m.avatar_path ? urls.avatar(m.avatar_path) : null,
       leftReason: m.left_reason,
     })),
+    // Only the exact word makes a community; anything else (an older payload, a future value) reads as a private group.
+    visibility: row.visibility === 'public' ? 'public' : 'private',
+    description: row.description ?? null,
+    notify: typeof row.notify === 'boolean' ? row.notify : true,
   }
 }
 
