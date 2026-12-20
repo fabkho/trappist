@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.35.2](https://github.com/fabkho/trappist/compare/v1.35.1...v1.35.2) (2026-12-20)
+
+
+### Fixes
+
+* **account:** clear member-scoped local state on deletion ([#426](https://github.com/fabkho/trappist/issues/426)) ([6dd39f4](https://github.com/fabkho/trappist/commit/6dd39f465db593486c7a9b4c0486cf8fa4a32c6d))
+* **friends:** align chat times to the right edge ([#427](https://github.com/fabkho/trappist/issues/427)) ([a66accf](https://github.com/fabkho/trappist/commit/a66accfdb0dc099b1cc6856ea23f3f3693c02bdb))
+
 ## [1.35.1](https://github.com/fabkho/trappist/compare/v1.35.0...v1.35.1) (2026-12-20)
 
 
