@@ -159,7 +159,10 @@ test('requests per member: idle, navigation, foreground, fan-out, reload', async
     await sleep(3_000)
   }
   await tab('inbox')
-  await a!.page.getByTestId('inbox.conversation').first().click()
+  const firstChat = groupId
+    ? a!.page.locator('[data-testid="inbox.groups"] [data-testid="inbox.conversation"]').first()
+    : a!.page.getByTestId('inbox.conversation').first()
+  await firstChat.click()
   await sleep(3_000)
   await a!.page.goBack()
   await sleep(3_000)
