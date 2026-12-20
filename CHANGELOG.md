@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.34.2](https://github.com/fabkho/trappist/compare/v1.34.1...v1.34.2) (2026-12-20)
+
+
+### Fixes
+
+* **e2e:** assert group picker options are visible when expanded ([#415](https://github.com/fabkho/trappist/issues/415)) ([bc9ed7b](https://github.com/fabkho/trappist/commit/bc9ed7b8a36cc2276d90e0f1b7a30ae964ded814))
+
 ## [1.34.1](https://github.com/fabkho/trappist/compare/v1.34.0...v1.34.1) (2026-12-20)
 
 
