@@ -7,9 +7,13 @@
 -- group refused), join_community (idempotent active, reactivates a left row, refuses a removed one, pairwise
 -- blocks do not gate it), set_group_notify (own active row only); leave_group unchanged (handover, last leave
 -- deletes); the system lines reuse group_created/group_joined/group_added/group_left.
+--
+-- Part 2 (D5): communities()/community_public() discovery and preview, public photo sign, group_info visibility/
+-- description/notify, push notify gate on group_message only, no buddy reads in a community, admin stats keys,
+-- inbox() group visibility.
 
 begin;
-select plan(174);
+select plan(246);
 
 create schema if not exists tests;
 
@@ -657,6 +661,216 @@ select lives_ok(format($$ select public.leave_group(%L) $$, :'m2'), 'the last me
 reset role;
 select is((select count(*)::int from public.chat_groups where conversation_id = :'m2'), 0,
   'nobody left: the community is deleted');
+
+-- ================================================================ communities part 2 (D5)
+
+select tests.member('D5Admin') as d5a \gset
+select tests.member('D5Member') as d5b \gset
+select tests.member('D5Outsider') as d5c \gset
+select tests.member('D5Left') as d5d \gset
+select tests.member('D5DelAdmin') as d5e \gset
+select tests.member('D5DelMember') as d5f \gset
+
+create or replace function tests.discovery()
+returns jsonb language sql as $$
+  with x as (select c, row_number() over () as o from public.communities() c)
+  select coalesce(jsonb_agg(to_jsonb(c) order by o), '[]'::jsonb) from x;
+$$;
+grant execute on function tests.discovery() to authenticated;
+
+select tests.act_as(:'d5a');
+select public.create_community('D5 Alpha', 'Alpha-Beschreibung', array[:'d5b', :'d5d']::uuid[], gen_random_uuid()) as alpha \gset
+select public.create_community('D5 Gamma', 'Gamma-Beschreibung', array[:'d5c']::uuid[], gen_random_uuid()) as gamma \gset
+select tests.act_as(:'d5b');
+select public.create_community('D5 Beta', 'Beta-Beschreibung', null, gen_random_uuid()) as beta \gset
+reset role;
+
+select tests.act_as(:'d5d');
+select lives_ok(format($$ select public.leave_group(%L) $$, :'alpha'), 'a member leaves the community');
+reset role;
+
+select tests.act_as(:'d5a');
+select (public.send_message(:'alpha', 'GEHEIMNACHICHT', gen_random_uuid())).id as d5msg \gset
+reset role;
+
+update public.chat_groups set created_at = now() - interval '4 days', photo_path = format('%s/photo-1234.jpg', :'alpha')
+ where conversation_id = :'alpha';
+update public.chat_groups set created_at = now() - interval '4 days' where conversation_id = :'gamma';
+update public.chat_groups set created_at = now() - interval '2 days' where conversation_id = :'beta';
+update public.messages set created_at = now() - interval '4 days' where conversation_id in (:'alpha', :'gamma');
+delete from public.messages where conversation_id = :'beta';
+select is((select count(*)::int from public.chat_group_members where conversation_id = :'alpha'), 3,
+  'the left row still exists in the table');
+
+-- Discovery as a non-member of Alpha/Beta, member of Gamma (the oldest): joined first, then recent activity,
+-- then newest, then id; a community without a message has a null last_message_at.
+select tests.act_as(:'d5c');
+select is(tests.discovery() -> 0 ->> 'conversation_id', :'gamma', 'the joined community is first even with the oldest activity');
+select is(tests.discovery() -> 0 ->> 'joined', 'true', 'the joined flag is true for her community');
+select is((select o from jsonb_array_elements(tests.discovery()) with ordinality t(e, o) where e ->> 'conversation_id' = :'alpha'::text) <
+          (select o from jsonb_array_elements(tests.discovery()) with ordinality t(e, o) where e ->> 'conversation_id' = :'beta'::text), true,
+  'the others by last_message_at descending, a null last');
+select is((select e ->> 'last_message_at' from jsonb_array_elements(tests.discovery()) e where e ->> 'conversation_id' = :'beta'::text),
+  null, 'a community with no message has a null last_message_at');
+select is((select e ->> 'last_message_at' from jsonb_array_elements(tests.discovery()) e where e ->> 'conversation_id' = :'gamma'::text) is not null,
+  true, 'a community with a message has its last_message_at');
+select is((select e ->> 'title' from jsonb_array_elements(tests.discovery()) e where e ->> 'conversation_id' = :'gamma'::text),
+  'D5 Gamma', 'discovery carries the title');
+select is((select e ->> 'description' from jsonb_array_elements(tests.discovery()) e where e ->> 'conversation_id' = :'gamma'::text),
+  'Gamma-Beschreibung', 'and the description');
+select is((select e ->> 'member_count' from jsonb_array_elements(tests.discovery()) e where e ->> 'conversation_id' = :'gamma'::text),
+  '2', 'and the active member count');
+select is((select e ->> 'photo_path' from jsonb_array_elements(tests.discovery()) e where e ->> 'conversation_id' = :'alpha'::text),
+  format('%s/photo-1234.jpg', :'alpha'), 'and the picture path');
+select is((select e ->> 'member_count' from jsonb_array_elements(tests.discovery()) e where e ->> 'conversation_id' = :'alpha'::text),
+  '2', 'a member who left is not counted (raw active rows only)');
+select is((select e ->> 'member_count' from jsonb_array_elements(tests.discovery()) e where e ->> 'conversation_id' = :'beta'::text),
+  '1', 'a one-member community counts one');
+select is((select e ->> 'joined' from jsonb_array_elements(tests.discovery()) e where e ->> 'conversation_id' = :'alpha'::text),
+  'false', 'a non-member sees joined false');
+select is((select array_agg(k order by k) from jsonb_object_keys(tests.discovery() -> 0) k),
+  array['conversation_id', 'created_at', 'description', 'joined', 'last_message_at', 'member_count', 'photo_path', 'title'],
+  'a discovery row carries eight fields and no roster or text');
+select ok(tests.discovery()::text not like '%GEHEIMNACHICHT%' and tests.discovery()::text not like '%D5Member%',
+  'no message text and no member name in the discovery payload');
+select ok(not (tests.discovery() -> 0 ? 'members') and not (tests.discovery() -> 0 ? 'messages'),
+  'no roster and no message list');
+
+select is((select to_jsonb(p) from public.community_public(:'alpha') p),
+          (select e from jsonb_array_elements(tests.discovery()) e where e ->> 'conversation_id' = :'alpha'::text),
+          'the public preview of one community is the same row for a non-member');
+select is((select count(*)::int from public.community_public(:'gamma')), 1, 'one row for a community');
+select is((select joined from public.community_public(:'gamma')), true, 'the preview says she is joined');
+select is((select count(*)::int from public.community_public(:'gp')), 0, 'a private group has no public preview');
+select is((select count(*)::int from public.community_public(gen_random_uuid())), 0, 'an unknown conversation has no preview');
+
+select is(public.group_photo_readable(format('%s/photo-1234.jpg', :'alpha')), true, 'a non-member may sign a public community picture');
+select is(public.group_photo_readable(format('%s/photo-1234.jpg', :'gp')), false, 'a non-member may not sign a private group picture');
+
+reset role;
+select tests.act_as(null);
+select throws_ok($$ select * from public.communities() $$, 'not_signed_in', 'nobody signed in lists no community');
+select throws_ok(format($$ select * from public.community_public(%L) $$, :'alpha'), 'not_signed_in', 'nor previews one');
+reset role;
+select tests.act_as(:'gus');
+select throws_ok($$ select * from public.communities() $$, 'group_member_hidden', 'a hidden admin lists no community');
+reset role;
+select tests.act_as(:'hal');
+select throws_ok($$ select * from public.communities() $$, 'group_not_allowed', 'an unfinished profile lists no community');
+select is(public.group_photo_readable(format('%s/photo-1234.jpg', :'alpha')), false, 'an unfinished profile signs no community picture');
+reset role;
+select tests.act_as(:'ivy');
+select throws_ok($$ select * from public.communities() $$, 'group_not_allowed', 'a banned member lists no community');
+select throws_ok(format($$ select * from public.community_public(%L) $$, :'alpha'), 'group_not_allowed', 'nor previews one');
+select is(public.group_photo_readable(format('%s/photo-1234.jpg', :'alpha')), false, 'a banned member signs no community picture');
+reset role;
+select tests.act_as(:'gus');
+select is(public.group_photo_readable(format('%s/photo-1234.jpg', :'alpha')), false, 'a hidden member signs no community picture');
+reset role;
+set local role anon;
+select throws_ok($$ select * from public.communities() $$, '42501', null, 'anon cannot list communities');
+select throws_ok(format($$ select * from public.community_public(%L) $$, :'alpha'), '42501', null, 'nor preview one');
+reset role;
+
+select ok(has_function_privilege('authenticated', 'public.communities()', 'execute')
+          and not has_function_privilege('anon', 'public.communities()', 'execute'),
+  'communities is for authenticated, not anon');
+select ok(has_function_privilege('authenticated', 'public.community_public(uuid)', 'execute')
+          and not has_function_privilege('anon', 'public.community_public(uuid)', 'execute'),
+  'community_public is for authenticated, not anon');
+select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public' and p.proname in ('communities', 'community_public')
+              and coalesce(p.proconfig, '{}') @> array['search_path=public, pg_catalog']::text[]),
+  2, 'both carry their own search_path');
+
+-- group_info: old keys and order stay; the three new fields at the end for private and public.
+select tests.act_as(:'d5c');
+select is((public.group_info(:'gamma') ->> 'visibility'), 'public', 'group_info: a community says public');
+select is((public.group_info(:'gamma') ->> 'description'), 'Gamma-Beschreibung', 'with its description');
+select is((public.group_info(:'gamma') ->> 'notify'), 'false', 'and her own notification switch (off by default)');
+select throws_ok(format($$ select public.group_info(%L) $$, :'alpha'), 'group_unavailable', 'a non-member still gets no group_info');
+select lives_ok(format($$ select public.set_group_notify(%L, true) $$, :'gamma'), 'she turns notifications on');
+select is((public.group_info(:'gamma') ->> 'notify'), 'true', 'group_info shows her switch on');
+reset role;
+select tests.act_as(:'d5a');
+select is((public.group_info(:'alpha') ->> 'visibility'), 'public', 'a creator sees the community visibility');
+select is((public.group_info(:'alpha') ->> 'description'), 'Alpha-Beschreibung', 'and description');
+select is((public.group_info(:'alpha') ->> 'notify'), 'true', 'the creator notifies by default');
+reset role;
+select tests.act_as(:'ben');
+select is((public.group_info(:'gp') ->> 'visibility'), 'private', 'a private group says private');
+select is((public.group_info(:'gp') ->> 'description'), null, 'with a null description');
+select is((public.group_info(:'gp') ->> 'notify'), 'false', 'and the caller''s own notify value');
+reset role;
+
+-- No buddy reads in a community: old clients and direct row entry.
+insert into public.buddy_reads (conversation_id, book_title, created_by)
+values (:'alpha', 'Alt', :'d5a') returning id as altread \gset
+select tests.act_as(:'d5a');
+select throws_ok(format($$ select public.create_buddy_read(%L, '{"title":"Emma"}', gen_random_uuid()) $$, :'alpha'),
+  'community_not_allowed', 'no buddy read starts in a community');
+select throws_ok(format($$ select public.add_buddy_chapter(%L, 'Kapitel 1') $$, :'altread'),
+  'community_not_allowed', 'no chapter is added to a community read');
+select throws_ok(format($$ select public.set_buddy_chapters(%L, 'count', 2) $$, :'altread'),
+  'community_not_allowed', 'nor divided (the same manage gate)');
+select throws_ok(format($$ select public.finish_buddy_read(%L) $$, :'altread'),
+  'community_not_allowed', 'nor finished');
+select throws_ok(format($$ select public.set_buddy_mark(%L, 0) $$, :'altread'),
+  'community_not_allowed', 'nor marked');
+select throws_ok(format($$ select public.buddy_read(%L) $$, :'altread'),
+  'buddy_read_unavailable', 'buddy_read returns nothing for a community');
+select is(public.group_buddy_reads(:'alpha'), '[]'::jsonb, 'the buddy list of a community is empty');
+reset role;
+select throws_ok(format($$ select public.buddy_read_manage(%L) $$, :'altread'),
+  'community_not_allowed', 'buddy_read_manage itself refuses the community');
+
+select tests.act_as(:'d5a');
+select public.create_group('D5 Privat', array[:'d5b', :'d5c']::uuid[], gen_random_uuid()) as priv \gset
+select public.create_buddy_read(:'priv', '{"title":"Emma"}', gen_random_uuid()) as privread \gset
+select is(jsonb_typeof(public.buddy_read(:'privread')), 'object', 'a private group''s buddy read still reads');
+select is(jsonb_array_length(public.group_buddy_reads(:'priv')), 1, 'and still lists');
+reset role;
+
+-- Moderation: a community message reports as any group message; no new label, no group name.
+select tests.act_as(:'d5b');
+select lives_ok(format($$ select public.report_chat_message(%L, 'spam', 'D5 Meldung') $$, :'d5msg'),
+  'a message in a community is reported as any group message');
+reset role;
+select id as d5report from public.reports where message_id = :'d5msg' \gset
+select tests.act_as(:'kim');
+select ok(exists (select 1 from public.admin_reports() where from_message and reported_id = :'d5a'),
+  'the report queue names it as a message report');
+select is(public.admin_report(:'d5report') #>> '{message,excerpt}', 'GEHEIMNACHICHT', 'with the excerpt, as before');
+select is((select array_agg(k order by k) from jsonb_object_keys(public.admin_report(:'d5report') -> 'message') k),
+  array['created_at', 'deleted', 'excerpt', 'from_buddy_read', 'hidden', 'id'],
+  'no new type label or group field in the report');
+select ok(public.admin_report(:'d5report')::text not like '%D5 Alpha%', 'and no group name in the report');
+reset role;
+
+-- Export: memberships under groups; visibility/notify are app settings and not exported.
+select tests.act_as(:'d5b');
+select ok(exists (select 1 from jsonb_array_elements(public.export_my_data() -> 'groups') g
+                   where g ->> 'conversation_id' = :'alpha'::text and g ->> 'title' = 'D5 Alpha'),
+  'export_my_data lists a community membership under groups');
+select ok(not exists (select 1 from jsonb_array_elements(public.export_my_data() -> 'groups') g
+                       where g ? 'visibility' or g ? 'notify'),
+  'and exports no visibility or notify (app settings)');
+reset role;
+
+-- Deletion: handover in a community, and the last member deletes it.
+select tests.act_as(:'d5e');
+select public.create_community('D5 Löschen', 'Text', array[:'d5f']::uuid[], gen_random_uuid()) as delc \gset
+select lives_ok($$ select public.delete_my_account() $$, 'the admin of a community deletes her account');
+reset role;
+select is((select role from public.chat_group_members where conversation_id = :'delc' and member_id = :'d5f'), 'admin',
+  'the remaining member takes over the community');
+select is((select created_by from public.chat_groups where conversation_id = :'delc'), null::uuid, 'the community has no maker');
+select tests.act_as(:'d5f');
+select lives_ok($$ select public.delete_my_account() $$, 'the last member deletes hers');
+reset role;
+select is((select count(*)::int from public.chat_groups where conversation_id = :'delc')
+        + (select count(*)::int from public.conversations where id = :'delc'), 0,
+  'a community left with nobody is deleted');
 
 select * from finish();
 rollback;

@@ -18,6 +18,10 @@ begin
   if not found or not public.group_member_active(v_read.conversation_id, v_uid) then
     raise exception 'buddy_read_unavailable' using errcode = 'check_violation';
   end if;
+  if exists (select 1 from public.chat_groups g
+              where g.conversation_id = v_read.conversation_id and g.visibility = 'public') then
+    raise exception 'buddy_read_unavailable' using errcode = 'check_violation';
+  end if;
   select * into v_me from public.chat_group_members m
    where m.conversation_id = v_read.conversation_id and m.member_id = v_uid;
 

@@ -8,7 +8,7 @@
 -- never; a deleted group queues its pictures; an old upload nothing points at is swept after its grace.
 
 begin;
-select plan(37);
+select plan(47);
 
 create schema if not exists tests;
 
@@ -96,6 +96,12 @@ select tests.member('Berit') as berit \gset
 select tests.member('Clara') as clara \gset
 select tests.member('Dora')  as dora \gset
 select tests.member('Emma')  as emma \gset
+
+select tests.member('Hanna', false) as hanna \gset
+select tests.member('Ines') as ines \gset
+select tests.member('Jana') as jana \gset
+update public.accounts set banned_at = now() where id = :'ines';
+update public.accounts set role = 'admin', hidden = true where id = :'jana';
 select tests.connect(:'ida', :'berit') \gset
 select tests.connect(:'ida', :'clara') \gset
 select tests.connect(:'ida', :'dora') \gset
@@ -209,6 +215,32 @@ select is(tests.in_batch(:'other'), false, 'a used one is not');
 delete from public.conversations where id = :'g2';
 select is((select count(*)::int from public.chat_media_trash where bucket = 'chat-group-photos' and path = :'other'), 1,
   'a deleted group queues its picture');
+
+-- ------------------------------------------------- a community's picture (D5)
+
+select tests.act_as(:'ida');
+select public.create_community('Offene Foto', 'Text', null, gen_random_uuid()) as c \gset
+select format('%s/photo-4000.jpg', :'c') as cp \gset
+select format('%s/photo-4000-256.jpg', :'c') as cf \gset
+select lives_ok(format($$ select tests.upload(%L) $$, :'cp'), 'a community admin uploads into the community''s folder');
+select lives_ok(format($$ select tests.upload(%L) $$, :'cf'), 'and its face');
+select lives_ok(format($$ select public.set_group_photo(%L, %L) $$, :'c', :'cp'), 'set_group_photo works for a community admin');
+select is((public.group_info(:'c') ->> 'photo_path'), :'cp', 'group_info says it');
+reset role;
+select tests.act_as(:'emma');
+select is(tests.seen(:'cp'), 1, 'a non-member reads the public community picture');
+select is(tests.seen(:'cf'), 1, 'and its face');
+select is(tests.seen(:'p1'), 0, 'a non-member still reads no private group picture');
+reset role;
+select tests.act_as(:'hanna');
+select is(tests.seen(:'cp'), 0, 'an unfinished profile reads no community picture');
+reset role;
+select tests.act_as(:'ines');
+select is(tests.seen(:'cp'), 0, 'a banned member reads no community picture');
+reset role;
+select tests.act_as(:'jana');
+select is(tests.seen(:'cp'), 0, 'a hidden member reads no community picture');
+reset role;
 
 select * from finish();
 rollback;
