@@ -16,7 +16,7 @@ vi.mock('~/stores/chat', () => ({ useChatStore: () => ({ muteGroup }) }))
 const UiRowGroup = defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) })
 const UiRow = defineComponent({
   props: { label: { type: String, default: '' }, value: { type: String, default: '' } },
-  setup: (props, { attrs }) => () => h('button', { type: 'button', ...attrs }, [props.label, ' ', h('span', { 'data-value': '' }, props.value)]),
+  setup: (props, { attrs, slots }) => () => h('button', { type: 'button', ...attrs }, [slots.lead?.(), props.label, ' ', h('span', { 'data-value': '' }, props.value)]),
 })
 const UiSheet = defineComponent({
   props: { open: Boolean, title: { type: String, default: '' }, testid: { type: String, default: '' } },
@@ -39,6 +39,12 @@ describe('the mute entry', () => {
     await wrapper.get('[data-testid="group.mute"]').trigger('click')
     expect(wrapper.get('[data-testid="group.muteSheet"]').attributes('aria-label')).toBe('Community stumm schalten')
     expect(wrapper.get('[data-testid="group.muteNote"]').text()).toContain('Eine stumme Community')
+  })
+
+  it('draws the crossed-out bell on the mute row', () => {
+    const wrapper = render(null, true)
+    const svg = wrapper.get('[data-testid="group.mute"] svg')
+    expect(svg.find('path').attributes('d')).toContain('M3 3l18 18')
   })
 
   it('says where the mute stands on its row', () => {

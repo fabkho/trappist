@@ -43,6 +43,15 @@ const footnote = computed(() => (isCommunity.value ? communityCopy.info.footnote
 const addFull = computed(() => (isCommunity.value ? communityCopy.info.addSheet.full : copy.info.addSheet.full))
 const addNone = computed(() => (isCommunity.value ? communityCopy.info.addSheet.none : copy.info.addSheet.none))
 
+/** A community's info shows only a short roster preview; „Alle N Mitglieder“ unfolds the rest without pushing settings down. */
+const rosterOpen = ref(false)
+const shownMembers = computed(() =>
+  isCommunity.value && !rosterOpen.value ? (info.value?.members ?? []).slice(0, 3) : (info.value?.members ?? []),
+)
+const allMembersLabel = computed(() =>
+  rosterOpen.value ? communityCopy.info.fewerMembers : communityCopy.info.allMembers(info.value?.memberCount ?? 0),
+)
+
 /** Her own notifications opt-in (a community only): optimistic, put back with the refusal sentence when the database says no. */
 const notify = ref(true)
 const notifyBusy = ref(false)
@@ -401,7 +410,7 @@ function openMember(id: string) {
       <section>
         <h3 class="eyebrow pb-xs" data-testid="group.membersHeading">{{ copy.info.members(info.memberCount) }}</h3>
         <UiRowGroup>
-          <template v-for="member in info.members" :key="member.id">
+          <template v-for="member in shownMembers" :key="member.id">
             <UiRow v-if="member.id === store.me && !hasActions(actionsOf(member))" :label="member.name" data-testid="group.member" :data-member-id="member.id">
               <template #lead><MemberAvatar :member-id="member.id" :name="member.name" :photo="member.avatarUrl" size="sm" /></template>
               <span class="figures text-caption">{{ member.role === 'admin' ? `${copy.info.admin} · ` : '' }}{{ copy.info.you }}</span>
@@ -435,6 +444,15 @@ function openMember(id: string) {
               <span class="sr-only">{{ copy.info.openHint }}</span>
             </UiRow>
           </template>
+          <UiRow
+            v-if="isCommunity && ((info?.memberCount ?? 0) > 3 || (info?.members.length ?? 0) > 3)"
+            as="button"
+            :label="allMembersLabel"
+            chevron
+            :aria-expanded="rosterOpen"
+            data-testid="group.allMembers"
+            @click="rosterOpen = !rosterOpen"
+          />
           <UiRow v-if="info.canManage && room > 0" as="button" icon="plus" :label="copy.info.add" data-testid="group.add" @click="askAdd" />
         </UiRowGroup>
         <p v-if="info.canManage && room === 0" class="pt-xs text-caption text-ink-faint" data-testid="group.full">{{ addFull }}</p>
@@ -455,13 +473,14 @@ function openMember(id: string) {
           >
             <UiSwitch :on="notify" />
           </UiRow>
+          <ChatGroupMute :conversation-id="conversationId" :muted-until="info.mutedUntil" :community="true" inline />
         </UiRowGroup>
         <p class="text-caption text-ink-faint" data-testid="group.notifyNote">{{ communityCopy.info.notificationsNote }}</p>
       </section>
 
-      <ChatGroupMute :conversation-id="conversationId" :muted-until="info.mutedUntil" :community="isCommunity" />
+      <ChatGroupMute v-if="!isCommunity" :conversation-id="conversationId" :muted-until="info.mutedUntil" />
 
-      <p v-if="!info.canManage" class="text-caption text-ink-faint" data-testid="group.footnote">{{ footnote }}</p>
+      <p v-if="!info.canManage && !isCommunity" class="text-caption text-ink-faint" data-testid="group.footnote">{{ footnote }}</p>
 
       <UiRowGroup>
         <UiRow as="button" tone="danger" icon="signOut" :label="leaveLabel" data-testid="group.leave" @click="ask" />

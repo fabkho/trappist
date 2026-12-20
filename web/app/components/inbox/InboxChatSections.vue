@@ -39,8 +39,9 @@ function listeners(row: { conversationId: string }) {
 
 <template>
   <section v-if="direct.length" data-testid="inbox.conversations">
-    <div class="flex h-(--size-touch) items-center">
+    <div class="flex h-(--size-touch) items-center gap-xs">
       <h2 class="eyebrow" data-testid="inbox.directHeading">{{ copy.conversations.heading }}</h2>
+      <span class="figures text-meta text-ink-faint" data-testid="inbox.directCount">{{ direct.length }}</span>
     </div>
     <UiListMotion tag="ul" class="flex flex-col">
       <InboxDirectRow
@@ -59,8 +60,9 @@ function listeners(row: { conversationId: string }) {
   </section>
 
   <section v-if="groups.length" data-testid="inbox.groups">
-    <div class="flex h-(--size-touch) items-center">
+    <div class="flex h-(--size-touch) items-center gap-xs">
       <h2 class="eyebrow" data-testid="inbox.groupsHeading">{{ copy.sections.groups }}</h2>
+      <span class="figures text-meta text-ink-faint" data-testid="inbox.groupsCount">{{ groups.length }}</span>
     </div>
     <UiListMotion tag="ul" class="flex flex-col">
       <InboxGroupRow

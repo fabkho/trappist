@@ -42,9 +42,10 @@ const UiAvatar = defineComponent({ props: { initials: { type: String, default: '
 const head = (over: Partial<GroupInfo> = {}) => mount(ChatGroupHead, { props: { info: info(over), me: ME }, global: { components: { ...stubs, UiAvatar, InboxGroupFace } } })
 
 describe('the group chat\'s head', () => {
-  it('names the group and counts its members on the mono line', () => {
+  it('names the group in the serif and counts its members on the mono line', () => {
     const wrapper = head()
     expect(wrapper.get('[data-testid="chat.name"]').text()).toBe('Krimi-Runde')
+    expect(wrapper.get('[data-testid="chat.name"]').element.parentElement?.classList.contains('book-title')).toBe(true)
     expect(wrapper.get('[data-testid="chat.stageMeta"]').text()).toBe('Gruppe · 4 Mitglieder')
   })
 

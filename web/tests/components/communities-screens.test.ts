@@ -46,6 +46,7 @@ vi.mock('~/stores/realtime', () => ({ useRealtimeStore: () => mocks.realtime }))
 
 const navigateTo = vi.fn()
 const push = vi.fn()
+let pageMeta: Record<string, unknown> | null = null
 const replace = vi.fn()
 
 const row = (over: Partial<Row> = {}): Row => ({
@@ -101,6 +102,26 @@ const UiTopBar = defineComponent({
       h('button', { type: 'button', 'data-testid': p.backTestid, 'aria-label': p.backLabel, onClick: () => emit('back') }, p.backLabel),
     ]),
 })
+const UiRoundButton = defineComponent({
+  inheritAttrs: false,
+  props: { icon: String, label: { type: String, default: '' } },
+  emits: ['click'],
+  setup: (p, { emit, attrs }) => () =>
+    h('button', { type: 'button', 'aria-label': p.label, ...attrs, onClick: () => emit('click') }, p.label),
+})
+const SheetStub = defineComponent({
+  props: { open: Boolean, title: { type: String, default: '' }, testid: { type: String, default: '' }, action: String, cancel: { type: Boolean, default: true } },
+  emits: ['update:open', 'action'],
+  setup: (p, { emit, slots }) => () =>
+    p.open
+      ? h('div', { role: 'dialog', 'aria-label': p.title, 'data-testid': p.testid }, [
+          h('h2', p.title),
+          p.action ? h('button', { type: 'button', 'data-testid': `${p.testid}.action`, onClick: () => emit('action') }, p.action) : null,
+          h('button', { type: 'button', 'data-testid': `${p.testid}.scrim`, onClick: () => emit('update:open', false) }, 'scrim'),
+          slots.default?.(),
+        ])
+      : null,
+})
 const ShellGate = defineComponent({
   props: { kind: String },
   setup: (p, { slots }) => () => h('div', { 'data-testid': 'shellGate', 'data-kind': p.kind }, slots.default?.()),
@@ -115,6 +136,8 @@ const PhotoChoose = passthrough('i')
 
 const ui = () => ({
   ...uiStubs,
+  UiSheet: SheetStub,
+  UiRoundButton,
   UiTopBar,
   ShellGate,
   UiSkeleton,
@@ -129,7 +152,8 @@ const ui = () => ({
 async function screenDiscovery(over: Record<string, unknown> = {}) {
   const store = makeDiscovery(over)
   makeRealtime()
-  vi.stubGlobal('definePageMeta', () => undefined)
+  pageMeta = null
+  vi.stubGlobal('definePageMeta', (meta: Record<string, unknown>) => (pageMeta = meta))
   vi.stubGlobal('useHead', () => undefined)
   vi.stubGlobal('navigateTo', navigateTo)
   vi.stubGlobal('useRoute', () => ({}))
@@ -203,7 +227,8 @@ describe('the communities discovery page', () => {
     expect(joined[0]!.get('[data-testid="communities.rowPublicMark"]').attributes('aria-label')).toBe('Öffentlich')
     const others = wrapper.findAll('[data-testid="communities.discover"] [data-testid="communities.row"]')
     expect(others.map((r) => r.get('[data-testid="communities.rowTitle"]').text())).toEqual(['Stadtfenster', 'Grün am Fenster'])
-    expect(others[0]!.get('[data-testid="communities.rowState"]').text()).toBe('Offen')
+    expect(others[0]!.find('[data-testid="communities.rowState"]').exists()).toBe(false)
+    expect(others[0]!.get('[data-testid="communities.rowJoin"]').text()).toBe('Beitreten')
     expect(others[0]!.get('[data-testid="communities.rowDescription"]').text()).toBe('Kleine Entdeckungen ums Eck')
     expect(wrapper.get('[data-testid="communities.discover"]').text()).toContain('Entdecken')
   })
@@ -241,6 +266,22 @@ describe('the communities discovery page', () => {
     expect(push).toHaveBeenCalledWith('/friends/c1')
     await wrapper.get('[data-testid="communities.row"][data-conversation-id="c3"] button').trigger('click')
     expect(push).toHaveBeenLastCalledWith('/communities/c3')
+  })
+
+  it('quick-joins from the outlined Beitreten row pill without opening the preview', async () => {
+    const { wrapper, store } = await screenDiscovery({
+      items: [row({ conversationId: 'c3', title: 'Stadtfenster', joined: false })],
+    })
+    await wrapper.get('[data-testid="communities.row"][data-conversation-id="c3"] [data-testid="communities.rowJoin"]').trigger('click')
+    expect(store.join).toHaveBeenCalledWith('c3')
+    expect(push).not.toHaveBeenCalled()
+  })
+
+  it('has no tab bar chrome, offers the larger title and uses the plain pushed-screen layout', async () => {
+    const { wrapper } = await screenDiscovery({ items: [row()] })
+    expect(pageMeta?.layout).toBe('plain')
+    expect(wrapper.get('[data-testid="communities.title"]').text()).toBe('Communities')
+    expect(wrapper.find('[data-testid="tabs.bar"]').exists()).toBe(false)
   })
 
   it('shows loading, then an error with retry', async () => {
@@ -281,13 +322,15 @@ describe('the communities discovery page', () => {
 })
 
 async function screenPreview(preview = vi.fn(async () => ({ data: row({ joined: false }), error: null })), id = 'c1') {
-  mocks.discovery = null as never
-  mocks.preview = {
+  const store = makeDiscovery({
+    items: [row({ conversationId: 'c1', joined: true }), row({ conversationId: 'c3', title: 'Stadtfenster', joined: false })],
     preview,
     join: vi.fn(async () => null),
-  } as unknown as Record<string, unknown>
-  const store = mocks.preview as unknown as { preview: typeof preview; join: ReturnType<typeof vi.fn> }
-  vi.stubGlobal('definePageMeta', () => undefined)
+  })
+  mocks.preview = store as unknown as Record<string, unknown>
+  makeRealtime()
+  pageMeta = null
+  vi.stubGlobal('definePageMeta', (meta: Record<string, unknown>) => (pageMeta = meta))
   vi.stubGlobal('useHead', () => undefined)
   vi.stubGlobal('navigateTo', navigateTo)
   vi.stubGlobal('useRoute', () => ({ params: { id } }))
@@ -301,17 +344,30 @@ async function screenPreview(preview = vi.fn(async () => ({ data: row({ joined: 
 }
 
 describe('the public community preview', () => {
-  it('shows only the public face and the Beitreten action for a non-member, with Back to discovery', async () => {
+  it('renders the public face in a bottom sheet over dimmed discovery, closed by Fertig or the backdrop', async () => {
     const { wrapper, store } = await screenPreview()
     expect(store.preview).toHaveBeenCalledWith('c1')
+    expect(pageMeta?.layout).toBe('plain')
     expect(wrapper.get('[data-testid="shellGate"]').attributes('data-kind')).toBe('inbox')
+    expect(wrapper.get('[data-testid="communities"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="tabs.bar"]').exists()).toBe(false)
+    const sheet = wrapper.get('[data-testid="communityPreviewSheet"]')
+    expect(sheet.attributes('role')).toBe('dialog')
+    expect(sheet.attributes('aria-label')).toBe('Community')
     expect(wrapper.get('[data-testid="communityPreview.title"]').text()).toBe('Abendspaziergänge')
+    expect(wrapper.get('[data-testid="communityPreview.title"]').classes()).not.toContain('book-title')
     expect(wrapper.get('[data-testid="communityPreview.description"]').text()).toBe('Kleine Runden nach Feierabend')
     expect(wrapper.get('[data-testid="communityPreview.memberCount"]').text()).toBe('18 Mitglieder')
     expect(wrapper.get('[data-testid="communityPreview.publicMark"]').text()).toContain('Öffentlich')
     expect(wrapper.get('[data-testid="communityPreview.join"]').text()).toBe('Beitreten')
-    await wrapper.get('[data-testid="communityPreview.back"]').trigger('click')
-    expect(navigateTo).toHaveBeenCalledWith('/communities')
+    expect(wrapper.get('[data-testid="communityPreviewSheet.action"]').text()).toBe('Fertig')
+    await wrapper.get('[data-testid="communityPreviewSheet.action"]').trigger('click')
+    expect(navigateTo).toHaveBeenCalledWith('/communities', { replace: true })
+
+    navigateTo.mockClear()
+    const backdrop = await screenPreview()
+    await backdrop.wrapper.get('[data-testid="communityPreviewSheet.scrim"]').trigger('click')
+    expect(navigateTo).toHaveBeenCalledWith('/communities', { replace: true })
   })
 
   it('joins through the store and opens the chat on success', async () => {
@@ -348,6 +404,6 @@ describe('the public community preview', () => {
     const missing = await screenPreview(vi.fn(async () => ({ data: null, error: null })))
     expect(missing.wrapper.get('[data-testid="communityPreview.missing"]').text()).toContain('Diese Community gibt es nicht mehr.')
     await missing.wrapper.get('[data-testid="communityPreview.toCommunities"]').trigger('click')
-    expect(navigateTo).toHaveBeenCalledWith('/communities')
+    expect(navigateTo).toHaveBeenCalledWith('/communities', { replace: true })
   })
 })

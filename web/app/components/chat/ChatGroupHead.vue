@@ -27,7 +27,7 @@ const meta = computed(() => copy.head.meta(props.info.memberCount, props.info.bo
 <template>
   <span class="who" data-testid="group.head">
     <InboxGroupFace size="head" :title="info.name" :photo-url="info.photoUrl" :cover="info.book?.cover ?? null" :faces="faces" />
-    <span class="name">
+    <span class="name book-title">
       <span class="truncate" data-testid="chat.name">{{ info.name }}</span>
     </span>
   </span>
@@ -63,5 +63,6 @@ const meta = computed(() => copy.head.meta(props.info.memberCount, props.info.bo
   line-height: var(--text-title--line-height);
   letter-spacing: var(--text-title--letter-spacing);
   font-weight: var(--text-title--font-weight);
+  font-family: var(--font-serif);
 }
 </style>
