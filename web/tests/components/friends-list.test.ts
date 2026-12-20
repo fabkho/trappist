@@ -273,6 +273,27 @@ describe('Friends search', () => {
     expect(wrapper.text()).not.toContain('Kilian Kroll')
   })
 
+  it('ranks direct and group search results by relevance and keeps counts on the filtered sections', async () => {
+    const wrapper = await screen([
+      direct({ name: 'Sophie Neuling' }),
+      direct({ conversationId: 'd2', memberId: 'm2', name: 'Maria Döring' }),
+      direct({ conversationId: 'd3', memberId: 'm3', name: 'Inga Angenent' }),
+      group({ conversationId: 'g2', name: 'Ingolstadt Lesekreis' }),
+    ])
+    await wrapper.get('[data-testid="inbox.search"]').setValue('ing')
+    const directOrder = wrapper
+      .findAll('[data-testid="inbox.conversations"] [data-testid="inbox.conversation"]')
+      .map((row) => row.text())
+    expect(directOrder).toEqual([
+      expect.stringContaining('Inga Angenent'),
+      expect.stringContaining('Sophie Neuling'),
+      expect.stringContaining('Maria Döring'),
+    ])
+    expect(wrapper.get('[data-testid="inbox.directCount"]').text()).toBe('3')
+    expect(wrapper.get('[data-testid="inbox.groups"]').text()).toContain('Ingolstadt Lesekreis')
+    expect(wrapper.get('[data-testid="inbox.groupsCount"]').text()).toBe('1')
+  })
+
   it('is shown above the empty state and results replace it for a matching hidden chat', async () => {
     const hidden = direct({ name: 'Kilian Kroll', hidden: true })
     const wrapper = await screen([hidden])
