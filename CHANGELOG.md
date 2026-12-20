@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.1](https://github.com/fabkho/trappist/compare/v1.33.0...v1.33.1) (2026-12-20)
+
+
+### Fixes
+
+* **friends:** capture row pointer only after long-press hold ([#400](https://github.com/fabkho/trappist/issues/400)) ([7a6e152](https://github.com/fabkho/trappist/commit/7a6e152a66a5ba6abcb3fa16fb502ddb2e223fbe))
+
 ## [1.33.0](https://github.com/fabkho/trappist/compare/v1.32.0...v1.33.0) (2026-12-20)
 
 
