@@ -59,14 +59,15 @@ describe('useListSelection', () => {
     expect(down.currentTarget.setPointerCapture).not.toHaveBeenCalled()
 
     vi.advanceTimersByTime(1)
-    expect(down.currentTarget.setPointerCapture).toHaveBeenCalledWith(1)
+    // No pointer capture at all: capture would retarget later pointer events and can outlive the gesture.
+    expect(down.currentTarget.setPointerCapture).not.toHaveBeenCalled()
     expect(selection.selecting.value).toBe(true)
     expect(selection.selectedIds.value).toEqual(['a'])
     expect(selection.isSelected('a')).toBe(true)
     expect(selection.count.value).toBe(1)
 
     handlers.onPointerup(pointer())
-    expect(down.currentTarget.releasePointerCapture).toHaveBeenCalledWith(1)
+    expect(down.currentTarget.releasePointerCapture).not.toHaveBeenCalled()
   })
 
   it('short press does not select and the click passes through', () => {
@@ -91,7 +92,7 @@ describe('useListSelection', () => {
     const down = pointer()
     handlers.onPointerdown(down)
     vi.advanceTimersByTime(450)
-    expect(down.currentTarget.setPointerCapture).toHaveBeenCalledWith(1)
+    expect(down.currentTarget.setPointerCapture).not.toHaveBeenCalled()
     handlers.onPointerup(pointer())
 
     const ev = clickEvent()
@@ -289,5 +290,80 @@ describe('useListSelection', () => {
     vi.advanceTimersByTime(1000)
     expect(selection.selecting.value).toBe(false)
     expect(selection.selectedIds.value).toEqual([])
+  })
+
+  it('a hold whose synthetic click never arrives does not swallow the next row tap', () => {
+    const { selection } = setup()
+    const a = selection.pressHandlers('a')
+    a.onPointerdown(pointer())
+    vi.advanceTimersByTime(450)
+    a.onPointerup(pointer())
+    // The browser emitted no click for the hold (its pointerdown target was the removed link).
+    const b = selection.pressHandlers('b')
+    b.onPointerdown(pointer())
+    b.onPointerup(pointer())
+    const ev = clickEvent()
+    expect(selection.onRowClick('b', ev)).toBe(true)
+    expect(ev.preventDefault).toHaveBeenCalled()
+    expect(selection.selectedIds.value).toEqual(['a', 'b'])
+  })
+
+  it('tapping a row while selecting is a plain click: no hold timer, no window press, one toggle', () => {
+    const win = new EventTarget()
+    ;(globalThis as Record<string, unknown>).window = win
+    const { selection } = setup()
+    selection.select('a')
+    const handlers = selection.pressHandlers('b')
+    handlers.onPointerdown(pointer())
+    expect(vi.getTimerCount()).toBe(0)
+    vi.advanceTimersByTime(1000)
+    expect(selection.selectedIds.value).toEqual(['a'])
+    handlers.onPointerup(pointer())
+    expect(selection.onRowClick('b', clickEvent())).toBe(true)
+    expect(selection.selectedIds.value).toEqual(['a', 'b'])
+    expect(selection.onRowClick('b', clickEvent())).toBe(true)
+    expect(selection.selectedIds.value).toEqual(['a'])
+  })
+
+  it('the post-hold click swallow applies only to the held row and expires', () => {
+    const { selection } = setup()
+    const a = selection.pressHandlers('a')
+    a.onPointerdown(pointer())
+    vi.advanceTimersByTime(450)
+    a.onPointerup(pointer())
+
+    // A click on another row toggles it instead of being swallowed.
+    expect(selection.onRowClick('b', clickEvent())).toBe(true)
+    expect(selection.selectedIds.value).toEqual(['a', 'b'])
+
+    // The held row's own stale release click is swallowed once.
+    const stale = clickEvent()
+    expect(selection.onRowClick('a', stale)).toBe(true)
+    expect(stale.preventDefault).toHaveBeenCalled()
+    expect(selection.selectedIds.value).toEqual(['a', 'b'])
+
+    // Without any click at all the swallow expires, so a later click on the row still toggles.
+    const { selection: other } = setup()
+    const c = other.pressHandlers('c')
+    c.onPointerdown(pointer())
+    vi.advanceTimersByTime(450)
+    c.onPointerup(pointer())
+    vi.advanceTimersByTime(350)
+    expect(other.onRowClick('c', clickEvent())).toBe(true)
+    expect(other.selectedIds.value).toEqual([])
+    expect(other.selecting.value).toBe(false)
+  })
+
+  it('clear cancels an in-flight hold and its pending swallow', () => {
+    const { selection } = setup()
+    const handlers = selection.pressHandlers('a')
+    handlers.onPointerdown(pointer())
+    vi.advanceTimersByTime(450)
+    handlers.onPointerup(pointer())
+    expect(selection.selectedIds.value).toEqual(['a'])
+    selection.clear()
+    vi.advanceTimersByTime(500)
+    expect(selection.selectedIds.value).toEqual([])
+    expect(selection.selecting.value).toBe(false)
   })
 })
