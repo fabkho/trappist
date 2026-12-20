@@ -132,7 +132,7 @@ function onToggleKey() {
     <button
       v-if="!selecting && selectable && conversation.conversationId !== ''"
       type="button"
-      class="relative z-10 flex size-(--size-touch) shrink-0 items-center justify-center rounded-pill text-ink-faint"
+      class="row-menu relative z-10 flex size-(--size-touch) shrink-0 items-center justify-center rounded-pill text-ink-faint sr-only focus-visible:not-sr-only"
       :aria-label="copy.selection.selectRow"
       data-testid="inbox.rowMenu"
       @click.stop="emit('selectFromMenu')"

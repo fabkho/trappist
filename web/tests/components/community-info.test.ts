@@ -90,7 +90,7 @@ const render = (value: GroupInfo) => {
         UiField: PromiseStub(),
         GroupMemberPicker: PromiseStub(),
         BuddyChaptersSheet,
-        ChatGroupMute: defineComponent({ props: { community: Boolean }, setup: (p) => () => h('div', { 'data-testid': 'chatGroupMute', 'data-community': String(p.community) }) }),
+        ChatGroupMute: defineComponent({ props: { community: Boolean, inline: Boolean }, setup: (p) => () => h('div', { 'data-testid': 'chatGroupMute', 'data-community': String(p.community), 'data-inline': String(p.inline) }) }),
       },
     },
   })
@@ -113,7 +113,7 @@ describe('the member\'s community info', () => {
     expect(meta.text()).toContain('Community · 18 Mitglieder')
     expect(meta.find('[data-testid="group.publicMark"]').attributes('aria-label')).toBe('Öffentlich')
     expect(wrapper.get('[data-testid="group.leave"]').text()).toContain('Community verlassen')
-    expect(wrapper.get('[data-testid="group.footnote"]').text()).toContain('Buddy-Reads gibt es in einer Community nicht.')
+    expect(wrapper.find('[data-testid="group.footnote"]').exists()).toBe(false)
   })
 
   it('hides every buddy-read section, does not read the buddy list and does not open the chapter sheet', async () => {
@@ -159,11 +159,40 @@ describe('the member\'s community info', () => {
     expect(confirm.text()).toContain('Du siehst die Community danach nicht mehr.')
   })
 
-  it('keeps the mute row as its own control, named „Stumm“ for a community', async () => {
+  it('groups the notifications switch and the mute row in one settings card, with the help sentence below both', async () => {
     const wrapper = render(info())
     await flushPromises()
-    const mute = wrapper.get('[data-testid="chatGroupMute"]')
+    const settings = wrapper.get('[data-testid="group.communitySettings"]')
+    expect(settings.find('[data-testid="group.notify"]').exists()).toBe(true)
+    expect(settings.find('[data-testid="chatGroupMute"]').exists()).toBe(true)
+    const mute = settings.get('[data-testid="chatGroupMute"]')
     expect(mute.attributes('data-community')).toBe('true')
+    expect(mute.attributes('data-inline')).toBe('true')
+    const html = settings.html()
+    expect(html.indexOf('group.notify')).toBeLessThan(html.indexOf('chatGroupMute'))
+    expect(html.indexOf('chatGroupMute')).toBeLessThan(html.indexOf('group.notifyNote'))
+  })
+
+  it('shows a short roster preview with „Alle N Mitglieder“ unfolding the rest without pushing settings down', async () => {
+    const many = ['me', 'a', 'b', 'c', 'd'].map((id, i) => ({
+      id,
+      name: `Mitglied ${i}`,
+      avatarUrl: null,
+      role: id === 'me' ? ('member' as const) : ('member' as const),
+      joinedAt: '2027-05-03T10:00:00Z',
+    }))
+    const wrapper = render(info({ memberCount: 18, members: many }))
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="group.member"]')).toHaveLength(3)
+    const all = wrapper.get('[data-testid="group.allMembers"]')
+    expect(all.text()).toContain('Alle 18 Mitglieder')
+    expect(all.attributes('aria-expanded')).toBe('false')
+    await all.trigger('click')
+    expect(wrapper.findAll('[data-testid="group.member"]')).toHaveLength(5)
+    expect(wrapper.get('[data-testid="group.allMembers"]').text()).toContain('Weniger anzeigen')
+    expect(wrapper.get('[data-testid="group.allMembers"]').attributes('aria-expanded')).toBe('true')
+    await wrapper.get('[data-testid="group.allMembers"]').trigger('click')
+    expect(wrapper.findAll('[data-testid="group.member"]')).toHaveLength(3)
   })
 
   it('offers „Mitglieder hinzufügen“ up to the 200-member community cap, not the private 30', async () => {
@@ -188,5 +217,6 @@ describe('a private group\'s info stays as it was', () => {
     expect(wrapper.find('[data-testid="buddyChaptersSheet"]').exists()).toBe(true)
     expect(loadList).toHaveBeenCalledWith('g1')
     expect(wrapper.get('[data-testid="chatGroupMute"]').attributes('data-community')).toBe('false')
+    expect(wrapper.get('[data-testid="chatGroupMute"]').attributes('data-inline')).toBe('false')
   })
 })

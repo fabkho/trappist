@@ -27,6 +27,7 @@ export const communities = {
   },
   row: {
     open: (title: string) => `Community ${title} öffnen`,
+    join: (title: string) => `Community ${title} beitreten`,
   },
   memberCount: (count: number) => (count === 1 ? '1 Mitglied' : `${count} Mitglieder`),
   loading: 'Communities werden geladen',
@@ -41,6 +42,7 @@ export const communities = {
   preview: {
     title: 'Community',
     back: 'Zurück',
+    close: 'Fertig',
     join: 'Beitreten',
     joining: 'Wird beigetreten …',
     loading: 'Community wird geladen',
@@ -58,6 +60,8 @@ export const communities = {
     notifications: 'Benachrichtigungen',
     notificationsNote: 'Schalte Benachrichtigungen ein, wenn du über neue Nachrichten informiert werden möchtest.',
     mute: 'Stumm',
+    allMembers: (count: number) => (count === 1 ? 'Alle 1 Mitglied' : `Alle ${count} Mitglieder`),
+    fewerMembers: 'Weniger anzeigen',
     leave: 'Community verlassen',
     leaveAsk: {
       title: 'Community verlassen?',
@@ -91,10 +95,10 @@ export const communities = {
     titleCounter: (count: number) => `${count} von 60`,
     titleInvalid: 'Gib der Community einen Titel mit höchstens 60 Zeichen.',
     descriptionLabel: 'Beschreibung',
-    descriptionHint: '1 bis 200 Zeichen',
+    descriptionHint: '1 bis 200 Zeichen · Pflichtfeld',
     descriptionPlaceholder: 'Worum geht’s bei euch?',
     descriptionCounter: (count: number) => `${count} / 200`,
-    descriptionInvalid: 'Gib eine Beschreibung mit 1 bis 200 Zeichen an.',
+    descriptionInvalid: 'Gib eine Beschreibung mit 1 bis 200 Zeichen an (Pflichtfeld).',
     photo: {
       choose: 'Bild wählen',
       optional: 'Optional',

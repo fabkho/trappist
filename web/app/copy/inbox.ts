@@ -97,6 +97,8 @@ export const inbox = {
   /** The list alternative to the map (docs/DESIGN.md §10): every member she can see. */
   members: {
     heading: 'Alle Mitglieder',
+    combinedHeading: 'Vorschläge · Alle Mitglieder',
+    more: 'Neue und weitere Mitglieder',
     loading: 'Mitglieder werden geladen',
     loadFailed: 'Die Mitglieder konnten nicht geladen werden.',
     retry: 'Erneut versuchen',

@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, reactive } from 'vue'
 import CommunityNewSheet from '~/components/communities/CommunityNewSheet.vue'
@@ -78,7 +78,7 @@ const UiField = defineComponent({
   setup: (p, { emit, attrs }) => () =>
     h('div', [
       h('label', { for: p.id }, p.label),
-      h('input', { ...attrs, value: p.modelValue, onInput: (e: Event) => emit('update:modelValue', (e.target as HTMLInputElement).value) }),
+      h('input', { ...attrs, id: p.id, value: p.modelValue, onInput: (e: Event) => emit('update:modelValue', (e.target as HTMLInputElement).value) }),
       p.error ? h('p', { 'data-testid': p.errorTestid }, p.error) : null,
     ]),
 })
@@ -111,9 +111,10 @@ const ErrorBanner = defineComponent({
 })
 
 const navigateTo = vi.fn()
-const render = () => {
+const render = (attach = false) => {
   vi.stubGlobal('navigateTo', navigateTo)
   return mount(CommunityNewSheet, {
+    attachTo: attach ? document.body : undefined,
     global: { components: { ...uiStubs, UiSheet, UiField, UiTextArea, GroupMemberPicker, PhotoChoose, ErrorBanner } },
   })
 }
@@ -147,7 +148,9 @@ describe('the create-community sheet', () => {
     expect(wrapper.get('[data-testid="communityNew.title"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="communityNew.description"]').exists()).toBe(true)
     expect(wrapper.get('[data-testid="communityNew.descriptionCounter"]').text()).toBe('0 / 200')
+    expect(wrapper.find('[data-testid="communityNew.titleCounter"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="communityNew.photo"]').attributes('aria-label')).toBe('Bild wählen')
+    expect(wrapper.get('[data-testid="communityNew.photo"] [data-icon="camera"]').exists()).toBe(true)
     const picker = wrapper.get('[data-testid="communityNew.picker"]')
     expect(picker.attributes('data-min')).toBe('0')
     expect(picker.attributes('data-max')).toBe('199')
@@ -161,8 +164,7 @@ describe('the create-community sheet', () => {
     store.description = '   '
     await wrapper.vm.$nextTick()
     expect(wrapper.get('[data-testid="communityNew.titleError"]').text()).toBe('Gib der Community einen Titel mit höchstens 60 Zeichen.')
-    expect(wrapper.get('[data-testid="communityNew.descriptionError"]').text()).toBe('Gib eine Beschreibung mit 1 bis 200 Zeichen an.')
-    expect(wrapper.get('[data-testid="communityNew.titleCounter"]').text()).toBe('61 von 60')
+    expect(wrapper.get('[data-testid="communityNew.descriptionError"]').text()).toBe('Gib eine Beschreibung mit 1 bis 200 Zeichen an (Pflichtfeld).')
 
     store.title = 'Küchentisch'
     store.description = 'Worum es geht.'
@@ -206,6 +208,22 @@ describe('the create-community sheet', () => {
     store.options = []
     const none = render()
     expect(none.get('[data-testid="communityNew.none"]').text()).toBe('Es gibt gerade niemanden, den du hinzufügen kannst.')
+  })
+
+  it('validates first on „Leer starten“: an incomplete form keeps the picks, surfaces the missing fields and focuses the title', async () => {
+    store.title = ''
+    store.description = ''
+    store.picked = ['b']
+    const wrapper = render(true)
+    await wrapper.get('[data-testid="communityNew.emptyStart"]').trigger('click')
+    await flushPromises()
+    expect(store.picked).toEqual(['b'])
+    expect(store.create).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="communityNew.titleError"]').text()).toContain('Titel')
+    expect(wrapper.get('[data-testid="communityNew.descriptionError"]').text()).toContain('Pflichtfeld')
+    expect(document.activeElement).toBe(document.getElementById('community-new-title'))
+    wrapper.unmount()
+    document.body.innerHTML = ''
   })
 
   it('starts with nobody when „Leer starten“ is pressed: clears the picked members, creates and opens the chat', async () => {

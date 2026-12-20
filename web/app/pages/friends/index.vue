@@ -265,7 +265,7 @@ function toggleMembers() {
           <div class="flex shrink-0 items-center gap-xs">
             <button
               type="button"
-              class="flex size-(--size-touch) items-center justify-center rounded-pill bg-fill text-ink"
+              class="flex size-(--size-touch) items-center justify-center rounded-pill border border-hairline-strong text-ink"
               :aria-label="pinLabel"
               :title="pinLabel"
               data-testid="inbox.selectionPin"
@@ -275,7 +275,7 @@ function toggleMembers() {
             </button>
             <button
               type="button"
-              class="flex size-(--size-touch) items-center justify-center rounded-pill bg-fill text-error"
+              class="flex size-(--size-touch) items-center justify-center rounded-pill border border-hairline-strong text-error"
               :aria-label="copy.selection.delete"
               :title="copy.selection.delete"
               data-testid="inbox.selectionDelete"
@@ -285,7 +285,7 @@ function toggleMembers() {
             </button>
             <button
               type="button"
-              class="flex size-(--size-touch) items-center justify-center rounded-pill bg-fill text-ink"
+              class="flex size-(--size-touch) items-center justify-center rounded-pill border border-hairline-strong text-ink"
               :aria-label="copy.selection.cancel"
               :title="copy.selection.cancel"
               data-testid="inbox.selectionCancel"
@@ -300,7 +300,7 @@ function toggleMembers() {
           <div class="flex shrink-0 items-center gap-xs">
             <NuxtLink
               to="/communities"
-              class="flex size-(--size-touch) items-center justify-center rounded-pill bg-fill text-ink"
+              class="flex size-(--size-touch) items-center justify-center rounded-pill border border-hairline-strong text-ink"
               :aria-label="copy.communities"
               :title="copy.communities"
               data-testid="inbox.communities"
@@ -309,7 +309,7 @@ function toggleMembers() {
             </NuxtLink>
             <button
               type="button"
-              class="flex size-(--size-touch) items-center justify-center rounded-pill bg-fill text-ink"
+              class="flex size-(--size-touch) items-center justify-center rounded-pill border border-hairline-strong text-ink"
               :aria-label="groupsCopy.new.button"
               :title="groupsCopy.new.button"
               data-testid="inbox.newGroup"
@@ -603,102 +603,104 @@ function toggleMembers() {
             <span class="text-subhead text-ink-muted">{{ copy.conversations.noneText }}</span>
           </p>
 
-          <!-- 4 · Who she might like, each on the cover of a book, as Home's shelf. -->
-          <section v-if="suggestions.length" key="suggestions" data-testid="inbox.suggestions">
+          <!-- 4 · „Vorschläge · Alle Mitglieder“: the suggestion shelf and the list alternative to the map, one section as in mock m1c. -->
+          <section key="people" data-testid="inbox.people">
             <div class="flex h-(--size-touch) items-center">
-              <h2 class="eyebrow">{{ matchingCopy.suggestions.title }}</h2>
+              <h2 class="eyebrow" data-testid="inbox.peopleHeading">{{ copy.members.combinedHeading }}</h2>
             </div>
-            <ul class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-sm pb-md">
-              <li v-for="one in suggestions" :key="one.memberId" class="flex w-(--size-cover-lg) shrink-0">
-                <button
-                  type="button"
-                  class="relative flex w-full flex-col gap-sm text-left"
-                  data-testid="inbox.suggestion"
-                  :data-member-id="one.memberId"
-                  @click="openMember(one.memberId)"
-                >
-                  <span class="relative">
-                    <UiCover
-                      v-if="one.book"
-                      :title="one.book.title"
-                      :authors="one.book.author ? [one.book.author] : []"
-                      :src="one.book.cover"
-                      size="lg"
-                      decorative
-                    />
-                    <span
-                      v-else
-                      class="flex aspect-2/3 w-(--size-cover-lg) items-center justify-center rounded-cover bg-fill edge-faint"
-                    >
-                      <MemberAvatar :member-id="one.memberId" :name="one.name" :photo="one.avatarUrl" size="lg" solid />
-                    </span>
-                    <span v-if="one.book" class="face absolute -right-xxs -bottom-xs">
-                      <MemberAvatar :member-id="one.memberId" :name="one.name" :photo="one.avatarUrl" size="sm" solid />
-                    </span>
-                  </span>
-                  <span class="flex min-w-0 flex-col gap-xxs">
-                    <span class="truncate text-caption font-medium text-ink">{{ one.name }}</span>
-                    <span v-if="one.line" class="line-clamp-2 text-meta text-ink-faint">
-                      <template v-for="(part, index) in sentenceParts(one.line)" :key="index">
-                        <span v-if="part.title" class="book-title">{{ part.text }}</span>
-                        <template v-else>{{ part.text }}</template>
-                      </template>
-                    </span>
-                  </span>
-                  <!-- `relative` on the button keeps this inside the row's scroller: a visually hidden box of a card
-                       out of sight would widen the page. -->
-                  <span class="sr-only">{{ copy.requests.openHint }}</span>
-                </button>
-              </li>
-            </ul>
-          </section>
-
-          <!-- 5 · The list alternative to the map: everybody, one row that unfolds. -->
-          <section key="members">
-            <button
-              type="button"
-              class="flex min-h-(--size-touch) w-full items-center gap-ms border-t-(length:--stroke-hairline) border-hairline py-ms text-left"
-              data-testid="inbox.allMembers"
-              :aria-expanded="membersOpen"
-              aria-controls="inbox-members"
-              @click="toggleMembers"
-            >
-              <UiIcon name="people" class="text-ink-muted" />
-              <span class="min-w-0 flex-1 truncate text-body">{{ copy.members.heading }}</span>
-              <UiIcon name="chevron" :size="15" bold class="chev -mr-xs text-ink-ghost" :class="membersOpen && 'rotate-90'" />
-            </button>
-            <UiReveal id="inbox-members" :show="membersOpen" data-testid="inbox.memberList">
-              <p v-if="map.status === 'loading' && !everybody.length" class="py-sm text-caption text-ink-faint" role="status">
-                {{ copy.members.loading }}
-              </p>
-              <p v-else-if="map.status === 'error' && !everybody.length" class="flex items-center gap-sm py-sm text-caption text-ink-muted">
-                {{ copy.members.loadFailed }}
-                <UiButton tone="plain" size="sm" @click="map.load()">{{ copy.members.retry }}</UiButton>
-              </p>
-              <p v-else-if="map.status === 'ready' && !everybody.length" class="py-sm text-caption text-ink-faint">
-                {{ copy.members.none }}
-              </p>
-              <ul v-else class="flex flex-col">
-                <li v-for="m in everybody" :key="m.id" class="row">
+            <div v-if="suggestions.length" data-testid="inbox.suggestions">
+              <ul class="scrollbar-none -mx-screen flex gap-ms overflow-x-auto px-screen pt-sm pb-md">
+                <li v-for="one in suggestions" :key="one.memberId" class="flex w-(--size-cover-lg) shrink-0">
                   <button
                     type="button"
-                    class="flex w-full items-center gap-ms py-sm text-left"
-                    data-testid="inbox.member"
-                    :data-member-id="m.id"
-                    @click="openMember(m.id)"
+                    class="relative flex w-full flex-col gap-sm text-left"
+                    data-testid="inbox.suggestion"
+                    :data-member-id="one.memberId"
+                    @click="openMember(one.memberId)"
                   >
-                    <MemberAvatar :member-id="m.id" :name="m.name" :photo="m.avatarUrl" size="md" />
-                    <span class="flex min-w-0 flex-1 flex-col">
-                      <span class="flex min-w-0 items-center gap-xs">
-                        <span class="truncate text-body">{{ m.name }}</span>
-                        <MemberHostBadge v-if="m.isHost" />
+                    <span class="relative">
+                      <UiCover
+                        v-if="one.book"
+                        :title="one.book.title"
+                        :authors="one.book.author ? [one.book.author] : []"
+                        :src="one.book.cover"
+                        size="lg"
+                        decorative
+                      />
+                      <span
+                        v-else
+                        class="flex aspect-2/3 w-(--size-cover-lg) items-center justify-center rounded-cover bg-fill edge-faint"
+                      >
+                        <MemberAvatar :member-id="one.memberId" :name="one.name" :photo="one.avatarUrl" size="lg" solid />
                       </span>
-                      <span class="figures truncate text-meta text-ink-faint">{{ m.city }}</span>
+                      <span v-if="one.book" class="face absolute -right-xxs -bottom-xs">
+                        <MemberAvatar :member-id="one.memberId" :name="one.name" :photo="one.avatarUrl" size="sm" solid />
+                      </span>
                     </span>
+                    <span class="flex min-w-0 flex-col gap-xxs">
+                      <span class="truncate text-caption font-medium text-ink">{{ one.name }}</span>
+                      <span v-if="one.line" class="line-clamp-2 text-meta text-ink-faint">
+                        <template v-for="(part, index) in sentenceParts(one.line)" :key="index">
+                          <span v-if="part.title" class="book-title">{{ part.text }}</span>
+                          <template v-else>{{ part.text }}</template>
+                        </template>
+                      </span>
+                    </span>
+                    <!-- `relative` on the button keeps this inside the row's scroller: a visually hidden box of a card
+                         out of sight would widen the page. -->
+                    <span class="sr-only">{{ copy.requests.openHint }}</span>
                   </button>
                 </li>
               </ul>
-            </UiReveal>
+            </div>
+            <div class="flex flex-col rounded-lg bg-fill p-xs edge-faint">
+              <button
+                type="button"
+                class="flex min-h-(--size-touch) w-full items-center gap-ms rounded-md px-xs text-left"
+                data-testid="inbox.allMembers"
+                :aria-expanded="membersOpen"
+                aria-controls="inbox-members"
+                @click="toggleMembers"
+              >
+                <span class="flex size-10 shrink-0 items-center justify-center rounded-pill bg-surface text-ink-muted edge-faint" aria-hidden="true">
+                  <UiIcon name="people" :size="18" />
+                </span>
+                <span class="min-w-0 flex-1 truncate text-body">{{ copy.members.more }}</span>
+                <UiIcon name="chevron" :size="15" bold class="chev -mr-xs text-ink-ghost" :class="membersOpen && 'rotate-90'" />
+              </button>
+              <UiReveal id="inbox-members" :show="membersOpen" data-testid="inbox.memberList">
+                <p v-if="map.status === 'loading' && !everybody.length" class="py-sm text-caption text-ink-faint" role="status">
+                  {{ copy.members.loading }}
+                </p>
+                <p v-else-if="map.status === 'error' && !everybody.length" class="flex items-center gap-sm py-sm text-caption text-ink-muted">
+                  {{ copy.members.loadFailed }}
+                  <UiButton tone="plain" size="sm" @click="map.load()">{{ copy.members.retry }}</UiButton>
+                </p>
+                <p v-else-if="map.status === 'ready' && !everybody.length" class="py-sm text-caption text-ink-faint">
+                  {{ copy.members.none }}
+                </p>
+                <ul v-else class="flex flex-col">
+                  <li v-for="m in everybody" :key="m.id" class="row">
+                    <button
+                      type="button"
+                      class="flex w-full items-center gap-ms py-sm text-left"
+                      data-testid="inbox.member"
+                      :data-member-id="m.id"
+                      @click="openMember(m.id)"
+                    >
+                      <MemberAvatar :member-id="m.id" :name="m.name" :photo="m.avatarUrl" size="md" />
+                      <span class="flex min-w-0 flex-1 flex-col">
+                        <span class="flex min-w-0 items-center gap-xs">
+                          <span class="truncate text-body">{{ m.name }}</span>
+                          <MemberHostBadge v-if="m.isHost" />
+                        </span>
+                        <span class="figures truncate text-meta text-ink-faint">{{ m.city }}</span>
+                      </span>
+                    </button>
+                  </li>
+                </ul>
+              </UiReveal>
+            </div>
           </section>
         </UiListMotion>
         </template>

@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { communities as copy } from '~/copy/communities'
 import { COMMUNITY_DESCRIPTION_MAX, COMMUNITY_TITLE_MAX, descriptionValid } from '~/data/communities'
 import { titleValid } from '~/data/groupManage'
 import { useCommunityNewStore } from '~/stores/communityNew'
 
 // „Neue Community“ (docs/plans/chat-list-and-communities.md, C2; mock C5): one sheet, no steps. Title (1–60),
-// description (1–200 with counter), an optional picture (cropped round, uploaded after the community exists) and
-// optional initial members (0–199, everyone `addable_members()` returns; „Leer starten“ creates with none). State and
-// the calls are `stores/communityNew.ts`; this renders them and opens the new chat on success.
+// description (1–200, required per D4, with the counter inside the field bottom-left), an optional picture (dashed
+// camera affordance; cropped round, uploaded after the community exists) and optional initial members (0–199,
+// everyone `addable_members()` returns; „Leer starten“ creates with none). State and the calls are
+// `stores/communityNew.ts`; this renders them and opens the new chat on success. „Leer starten“ validates first and
+// keeps the picked members when the form is incomplete, surfacing the fields that need filling.
 const store = useCommunityNewStore()
 const choose = useTemplateRef<{ choose: () => void }>('choose')
 const photoError = ref<string | null>(null)
+const descriptionFocused = ref(false)
+const attempted = ref(false)
 
 const sheetOpen = computed({
   get: () => store.open,
@@ -21,26 +25,44 @@ const sheetOpen = computed({
   },
 })
 
-const titleError = computed(() => (store.title.length > 0 && !titleValid(store.title) ? copy.new.titleInvalid : null))
+const titleError = computed(() =>
+  (attempted.value || store.title.length > 0) && !titleValid(store.title) ? copy.new.titleInvalid : null,
+)
 const descriptionError = computed(() =>
-  store.description.length > 0 && !descriptionValid(store.description) ? copy.new.descriptionInvalid : null,
+  (attempted.value || store.description.length > 0) && !descriptionValid(store.description)
+    ? copy.new.descriptionInvalid
+    : null,
 )
 
 watch(
   () => store.open,
   (isOpen) => {
-    if (!isOpen) photoError.value = null
+    if (!isOpen) {
+      photoError.value = null
+      attempted.value = false
+    }
   },
 )
 
+/** Checks the two required text fields, marks missing ones and moves focus to the first. */
+function validate(): boolean {
+  attempted.value = true
+  if (titleValid(store.title) && descriptionValid(store.description)) return true
+  const target = !titleValid(store.title) ? 'community-new-title' : 'community-new-description'
+  void nextTick(() => document.getElementById(target)?.focus())
+  return false
+}
+
 async function submit() {
+  if (!validate()) return
   const id = await store.create()
   if (id) await navigateTo(`/friends/${id}`)
 }
 
 async function startEmpty() {
+  if (!validate()) return
   store.picked = []
-  if (store.canCreate) await submit()
+  await submit()
 }
 </script>
 
@@ -63,23 +85,34 @@ async function startEmpty() {
         enterkeyhint="done"
         data-testid="communityNew.title"
       />
-      <p class="figures text-footnote text-ink-faint" aria-hidden="true" data-testid="communityNew.titleCounter">{{ copy.new.titleCounter([...store.title].length) }}</p>
 
-      <UiTextArea
-        id="community-new-description"
-        v-model="store.description"
-        :label="copy.new.descriptionLabel"
-        :hint="copy.new.descriptionHint"
-        :placeholder="copy.new.descriptionPlaceholder"
-        :maxlength="COMMUNITY_DESCRIPTION_MAX"
-        rows="2"
-        :error="descriptionError"
-        error-testid="communityNew.descriptionError"
-        data-testid="communityNew.description"
-      />
-      <p class="figures -mt-sm text-right text-footnote text-ink-faint" aria-hidden="true" data-testid="communityNew.descriptionCounter">
-        {{ copy.new.descriptionCounter([...store.description].length) }}
-      </p>
+      <div class="flex flex-col gap-xs">
+        <label for="community-new-description" class="text-footnote text-ink-muted">
+          {{ copy.new.descriptionLabel }}<span class="text-ink-faint"> · {{ copy.new.descriptionHint }}</span>
+        </label>
+        <div
+          class="flex flex-col gap-xs rounded-md bg-fill px-inset pt-sm pb-sm transition-shadow"
+          :class="descriptionError ? 'shadow-[inset_0_0_0_var(--stroke-rule)_var(--color-error)]' : descriptionFocused ? 'shadow-[inset_0_0_0_var(--stroke-rule)_var(--color-accent)]' : 'edge-faint'"
+        >
+          <textarea
+            id="community-new-description"
+            v-model="store.description"
+            :placeholder="copy.new.descriptionPlaceholder"
+            :maxlength="COMMUNITY_DESCRIPTION_MAX"
+            rows="3"
+            :aria-invalid="descriptionError ? true : undefined"
+            :aria-describedby="descriptionError ? 'community-new-description-error' : undefined"
+            class="w-full resize-none bg-transparent text-body text-ink caret-accent outline-none placeholder:text-ink-faint"
+            data-testid="communityNew.description"
+            @focus="descriptionFocused = true"
+            @blur="descriptionFocused = false"
+          />
+          <span class="figures text-footnote text-ink-faint" aria-hidden="true" data-testid="communityNew.descriptionCounter">
+            {{ copy.new.descriptionCounter([...store.description].length) }}
+          </span>
+        </div>
+        <p v-if="descriptionError" id="community-new-description-error" class="text-footnote text-error" data-testid="communityNew.descriptionError">{{ descriptionError }}</p>
+      </div>
 
       <div class="flex flex-col gap-xs">
         <button
@@ -89,9 +122,9 @@ async function startEmpty() {
           data-testid="communityNew.photo"
           @click="choose?.choose()"
         >
-          <span class="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-pill bg-fill text-ink-muted edge-faint">
+          <span class="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-pill border border-dashed border-hairline-strong text-ink-muted">
             <img v-if="store.photoUrl" :src="store.photoUrl" alt="" class="size-full object-cover" data-testid="communityNew.photoPreview" />
-            <UiIcon v-else name="plus" :size="24" aria-hidden="true" />
+            <UiIcon v-else name="camera" :size="22" aria-hidden="true" />
           </span>
           <span class="flex flex-col">
             <span class="text-body">{{ store.photo ? copy.new.photo.change : copy.new.photo.choose }}</span>
