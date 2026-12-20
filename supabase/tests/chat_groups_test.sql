@@ -2,7 +2,7 @@
 --   supabase test db
 --
 -- A group is a conversation of kind group with a membership table. Made by hand from the caller's own connections
--- (2–29 others, a name, hidden admins refused, 10 a day, idempotent on the client id); two roles, as many admins as
+-- (2–29 others, a name, hidden admins cannot be added, 10 a day, idempotent on the client id); two roles, as many admins as
 -- the group likes, the last admin cannot be taken back or step down; the last admin leaving makes the longest member
 -- admin, nobody left deletes the group; add, remove, leave, rename; at most 30 under a lock; a later joiner reads
 -- from her joining on (since_join) or everything (all); a member who left or was removed reads nothing; a block
@@ -12,7 +12,7 @@
 -- live fan-out and the push skip a group until G2/G5. The 1:1 suites stay green unchanged.
 
 begin;
-select plan(319);
+select plan(321);
 
 create schema if not exists tests;
 
@@ -261,13 +261,15 @@ select throws_ok(format($$ select public.create_group('Anonym', array[%L, %L]::u
   'not_signed_in', 'nobody signed in makes none');
 reset role;
 
--- A hidden admin starts nothing; an unfinished profile neither; a banned member neither.
+-- A hidden Orga admin may still create a group with members she may see (she stays hidden to everybody else: she
+-- cannot be added, above); an unfinished profile and a banned member still start nothing.
 select tests.connect(:'greta', :'berit') \gset
 select tests.connect(:'greta', :'clara') \gset
 select tests.act_as(:'greta');
-select throws_ok(format($$ select public.create_group('Verborgen', array[%L, %L]::uuid[], gen_random_uuid()) $$, :'berit', :'clara'),
-  'group_member_hidden', 'a hidden admin makes no group');
+select public.create_group('Verborgen', array[:'berit', :'clara']::uuid[], gen_random_uuid()) as greta_g \gset
 reset role;
+select is(tests.roles(:'greta_g'), 'Greta=admin Berit=member Clara=member',
+  'a hidden Orga admin creates a group with visible members');
 select tests.connect(:'hanna', :'berit') \gset
 select tests.connect(:'hanna', :'clara') \gset
 select tests.act_as(:'hanna');
@@ -1156,6 +1158,7 @@ select tests.member('Rolf') as rolf \gset
 select tests.member('Sven') as sven \gset
 select tests.member('Rina') as rina \gset
 select tests.member('Ute') as ute \gset
+select tests.member('Vera') as vera \gset
 select tests.member('Tina', false) as tina \gset
 select set_config('request.jwt.claims', '', true);
 update public.accounts set role = 'admin', hidden = true where id = :'rina';
@@ -1220,8 +1223,11 @@ reset role;
 select set_config('request.jwt.claims', '', true);
 update public.accounts set role = 'admin', hidden = true where id = :'nora';
 select tests.act_as(:'nora');
-select throws_ok($$ select * from public.addable_members() $$, 'group_member_hidden', 'a hidden member neither');
+select is((select count(*)::int from public.addable_members() a where a.id = :'oskar'), 1,
+  'a hidden Orga admin lists the members she may add');
+select is(public.add_group_members(:'open1', array[:'vera']::uuid[]), 1, 'and adds a visible member');
 reset role;
+select is(tests.roles(:'open1'), 'Nora=admin Oskar=member Pia=member Ute=member Vera=member', 'Vera is in too');
 select set_config('request.jwt.claims', '', true);
 update public.accounts set role = 'member', hidden = false where id = :'nora';
 select tests.act_as(null);

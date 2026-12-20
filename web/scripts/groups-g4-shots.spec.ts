@@ -53,6 +53,7 @@ test('hand-made groups', async ({ browser }) => {
     await page.getByTestId('inbox.newGroup').click()
     await expect(page.getByTestId('groupNew.picker')).toBeVisible()
     await shot(page, `new-empty-${theme}`)
+    await page.getByTestId('groupNew.heading').click()
     await page.getByTestId(`groupNew.picker.option.${e.id}`).click()
     await page.getByTestId(`groupNew.picker.option.${c.id}`).click()
     await page.getByTestId('groupNew.title').fill('Sonntagsleser')

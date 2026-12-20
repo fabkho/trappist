@@ -2,27 +2,25 @@
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import SearchPill from '~/components/inbox/SearchPill.vue'
 import { foldText } from '~/data/chatListPure'
-import type { Pickable } from '~/data/groupManage'
+import { suggestionOptions, type Pickable } from '~/data/groupManage'
 
-// The member picker of the two creation sheets (docs/plans/chat-list-and-communities.md,
-// idea B · Aufklappbare Personensuche): a collapsible card whose header unfolds the Friends
-// search pill and the suggestions, while the selected tray stays visible below it. Suggestions
-// direct-add (no invitation flow); the `×` chips take a choice back. `v-model` is the ids
-// chosen, in the order they were picked; `max` disables the rest at the cap.
+// The member picker of the two creation sheets (docs/plans/chat-list-and-communities.md, idea B · Suche zuerst): a flat
+// section with a header and a disclosure chevron, no card around it. Collapsed, the search and results stay hidden; the
+// selected chips (with their `AUSGEWÄHLT` label) stay visible below the header, and the whole block is gone when nobody
+// is picked. Expanded, the Friends search pill sits at the top: with an empty query it offers three suggestions (recent
+// 1:1 connections first, filled by name), while typing switches to folded matches across the addable options. Every
+// row direct-adds (no invitation flow); the `×` chips take a choice back. `v-model` is the ids chosen, in the order they
+// were picked; `max` disables the rest at the cap.
 type MemberSearchLabels = {
   collapse: string
   expand: string
   search: string
   searchClear: string
-  suggestions: string
   searchResults: string
   noneFound: string
   add: (name: string) => string
   remove: (name: string) => string
   chosen: string
-  empty: string
-  count: (count: number) => string
-  directNote: string
   loading: string
   retry: string
   none: string
@@ -33,7 +31,9 @@ const props = withDefaults(
   defineProps<{
     /** Who she may add (`addable_members()` rows already mapped). */
     options: readonly Pickable[]
-    /** The heading in the collapsible header. */
+    /** Recent 1:1 connection ids, most recent first; the empty-query suggestions draw from these, then the rest by name. */
+    suggestionIds?: readonly string[]
+    /** The heading in the flat section header. */
     heading: string
     /** A quiet tag at the right of the heading („Optional“ in the community sheet). */
     tag?: string
@@ -41,13 +41,15 @@ const props = withDefaults(
     testid: string
     /** The most that can be chosen: 29 for a new group, 199 for a new community. */
     max?: number
-    /** The least that is needed: the count line and a quiet validation line say so while there are fewer. */
+    /** The least that is needed: a quiet validation line says so while one is picked and more are needed. */
     min?: number
+    /** Whether the search starts expanded: the group sheet starts expanded, the community sheet collapsed. */
+    defaultExpanded?: boolean
     loading?: boolean
     error?: string | null
     labels: MemberSearchLabels
   }>(),
-  { tag: undefined, max: undefined, min: 0, loading: false, error: null },
+  { suggestionIds: () => [], tag: undefined, max: undefined, min: 0, defaultExpanded: false, loading: false, error: null },
 )
 const picked = defineModel<string[]>({ required: true })
 const emit = defineEmits<{ retry: [] }>()
@@ -56,7 +58,7 @@ const root = useTemplateRef<HTMLElement>('root')
 const results = useTemplateRef<HTMLElement>('results')
 const toggle = useTemplateRef<HTMLButtonElement>('toggle')
 const search = useTemplateRef<{ focus: () => void }>('search')
-const expanded = ref(true)
+const expanded = ref(props.defaultExpanded)
 const query = ref('')
 
 const regionId = computed(() => `${props.testid}-members`)
@@ -68,13 +70,18 @@ const chosenOptions = computed(() =>
 )
 const full = computed(() => props.max !== undefined && picked.value.length >= props.max)
 
-/** Suggestions leave out whoever is already picked, and the query folds accents and case. */
+/** Under an empty search: up to three suggestions (recent connections, then by name), never anyone already picked. */
+const suggested = computed(() => suggestionOptions(props.suggestionIds, props.options, picked.value))
+const needle = computed(() => foldText(query.value))
+/** Typed queries search every addable option; an empty one shows the suggestions. */
 const shown = computed(() => {
-  const needle = foldText(query.value)
-  return props.options.filter((option) => !picked.value.includes(option.id) && (!needle || foldText(option.name).includes(needle)))
+  if (!needle.value) return suggested.value
+  return props.options.filter((option) => !picked.value.includes(option.id) && foldText(option.name).includes(needle.value))
 })
+/** With an empty query and no suggestions left, the results block stays hidden; the query label only shows while typing. */
+const hasResults = computed(() => !!needle.value || suggested.value.length > 0)
 
-/** The tray chip shows her first name, as the mock does; the button's name has the full one. */
+/** The chip shows her first name, as the mock does; the button's name has the full one. */
 function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name
 }
@@ -110,7 +117,7 @@ defineExpose({ focusHeading })
 <template>
   <section
     ref="root"
-    class="overflow-hidden rounded-lg border border-hairline"
+    class="min-w-0"
     :aria-labelledby="headingId"
     :data-testid="`${props.testid}.picker`"
   >
@@ -119,45 +126,27 @@ defineExpose({ focusHeading })
         ref="toggle"
         :id="headingId"
         type="button"
-        class="flex min-h-(--size-touch) w-full items-center justify-between gap-sm bg-fill px-ms text-left"
-        :class="expanded && 'border-b border-hairline'"
+        class="flex min-h-(--size-touch) w-full items-center gap-sm text-left"
         :aria-expanded="expanded"
         :aria-controls="regionId"
         :data-testid="`${props.testid}.heading`"
         @click="toggleExpanded"
       >
-        <span class="text-subhead font-semibold text-ink">{{ heading }}</span>
-        <span class="flex shrink-0 items-center gap-sm text-ink-muted">
-          <span v-if="tag" class="eyebrow">{{ tag }}</span>
-          <UiIcon
-            name="down"
-            :size="17"
-            class="transition-transform duration-(--duration-quick) ease-standard"
-            :class="expanded && 'rotate-180'"
-            aria-hidden="true"
-          />
-          <span class="sr-only">{{ expanded ? labels.collapse : labels.expand }}</span>
-        </span>
+        <span class="min-w-0 flex-1 text-subhead font-semibold text-ink">{{ heading }}</span>
+        <span v-if="tag" class="eyebrow shrink-0">{{ tag }}</span>
+        <UiIcon
+          name="down"
+          :size="21"
+          class="shrink-0 text-ink transition-transform duration-(--duration-quick) ease-standard"
+          :class="expanded && 'rotate-180'"
+          aria-hidden="true"
+        />
+        <span class="sr-only">{{ expanded ? labels.collapse : labels.expand }}</span>
       </button>
     </h2>
 
     <div :id="regionId" :data-testid="`${props.testid}.region`">
-      <div v-if="expanded" class="flex flex-col gap-sm px-ms pb-sm pt-sm">
-      <template v-if="loading">
-        <p role="status" class="text-subhead text-ink-muted" :data-testid="`${props.testid}.loading`">{{ labels.loading }}</p>
-      </template>
-      <template v-else-if="error">
-        <div class="flex flex-col gap-sm" :data-testid="`${props.testid}.optionsError`">
-          <ErrorBanner>{{ error }}</ErrorBanner>
-          <UiButton tone="secondary" size="md" :data-testid="`${props.testid}.retry`" @click="emit('retry')">
-            {{ labels.retry }}
-          </UiButton>
-        </div>
-      </template>
-      <template v-else-if="!options.length">
-        <p class="text-subhead text-ink-muted" :data-testid="`${props.testid}.none`">{{ labels.none }}</p>
-      </template>
-      <template v-else>
+      <div v-if="expanded" class="flex flex-col pt-xs">
         <SearchPill
           ref="search"
           v-model="query"
@@ -165,47 +154,60 @@ defineExpose({ focusHeading })
           :placeholder="labels.search"
           :clear-label="labels.searchClear"
         />
-        <div>
-          <span class="eyebrow block" :data-testid="`${props.testid}.resultsLabel`">
-            {{ query.trim() ? labels.searchResults : labels.suggestions }}
-          </span>
-          <div ref="results" class="flex flex-col" :data-testid="`${props.testid}.results`">
-            <button
-              v-for="option in shown"
-              :key="option.id"
-              type="button"
-              class="flex min-h-(--size-touch) w-full items-center gap-ms px-xs text-left disabled:opacity-50"
-              :disabled="full"
-              :aria-label="labels.add(option.name)"
-              :data-testid="`${props.testid}.picker.option.${option.id}`"
-              @click="add(option.id)"
-            >
-              <MemberAvatar :member-id="option.id" :name="option.name" :photo="option.avatarUrl" size="sm" />
-              <span class="min-w-0 flex-1 truncate text-subhead font-medium text-ink">{{ option.name }}</span>
-              <span
-                class="flex size-7 shrink-0 items-center justify-center rounded-pill border border-hairline-strong text-accent-ink"
-                aria-hidden="true"
-              >
-                <UiIcon name="plus" :size="15" aria-hidden="true" />
-              </span>
-            </button>
-            <p v-if="!shown.length" class="py-sm text-footnote text-ink-muted" :data-testid="`${props.testid}.noneFound`">
-              {{ labels.noneFound }}
-            </p>
+        <template v-if="loading">
+          <p role="status" class="py-sm text-subhead text-ink-muted" :data-testid="`${props.testid}.loading`">{{ labels.loading }}</p>
+        </template>
+        <template v-else-if="error">
+          <div class="mt-sm flex flex-col gap-sm" :data-testid="`${props.testid}.optionsError`">
+            <ErrorBanner>{{ error }}</ErrorBanner>
+            <UiButton tone="secondary" size="md" :data-testid="`${props.testid}.retry`" @click="emit('retry')">
+              {{ labels.retry }}
+            </UiButton>
           </div>
-        </div>
-      </template>
+        </template>
+        <template v-else-if="!options.length">
+          <p class="py-sm text-subhead text-ink-muted" :data-testid="`${props.testid}.none`">{{ labels.none }}</p>
+        </template>
+        <template v-else-if="hasResults">
+          <div class="mt-sm">
+            <span v-if="needle" class="eyebrow block" :data-testid="`${props.testid}.resultsLabel`">
+              {{ labels.searchResults }}
+            </span>
+            <div ref="results" class="member-list flex flex-col" :data-testid="`${props.testid}.results`">
+              <button
+                v-for="option in shown"
+                :key="option.id"
+                type="button"
+                class="member-row relative flex min-h-(--size-touch) w-full items-center gap-ms text-left disabled:opacity-50"
+                :disabled="full"
+                :aria-label="labels.add(option.name)"
+                :data-testid="`${props.testid}.picker.option.${option.id}`"
+                @click="add(option.id)"
+              >
+                <MemberAvatar :member-id="option.id" :name="option.name" :photo="option.avatarUrl" size="sm" />
+                <span class="min-w-0 flex-1 truncate text-body font-medium text-ink">{{ option.name }}</span>
+                <span class="flex size-(--size-touch) shrink-0 items-center justify-center text-accent-ink" aria-hidden="true">
+                  <UiIcon name="plus" :size="18" aria-hidden="true" />
+                </span>
+              </button>
+              <p v-if="!shown.length" class="py-sm text-footnote text-ink-muted" :data-testid="`${props.testid}.noneFound`">
+                {{ labels.noneFound }}
+              </p>
+            </div>
+          </div>
+        </template>
       </div>
     </div>
 
     <div
-      class="bg-accent-soft px-ms py-sm"
-      :class="expanded && 'border-t border-hairline'"
+      v-if="picked.length"
+      class="flex flex-col gap-xs"
+      :class="expanded ? 'mt-ms' : 'mt-[6px]'"
       :data-testid="`${props.testid}.tray`"
     >
-      <span class="eyebrow" role="status" :data-testid="`${props.testid}.picker.count`">{{ labels.count(picked.length) }}</span>
+      <span class="eyebrow" :data-testid="`${props.testid}.chosenLabel`">{{ labels.chosen }}</span>
       <div
-        class="mt-xxs flex flex-wrap gap-xs"
+        class="flex flex-wrap gap-x-sm gap-y-xs"
         role="group"
         :aria-label="labels.chosen"
         :data-testid="`${props.testid}.chips`"
@@ -228,19 +230,26 @@ defineExpose({ focusHeading })
             <UiIcon name="close" :size="12" class="text-accent-ink" aria-hidden="true" />
           </span>
         </button>
-        <p v-if="!picked.length" class="py-sm text-footnote text-ink-muted" :data-testid="`${props.testid}.empty`">
-          {{ labels.empty }}
-        </p>
       </div>
-      <p class="mt-xs text-footnote text-ink-muted" :data-testid="`${props.testid}.directNote`">{{ labels.directNote }}</p>
-      <p
-        v-if="props.min > 0 && picked.length < props.min && labels.minMissing"
-        class="mt-xs text-footnote text-error"
-        role="status"
-        :data-testid="`${props.testid}.validation`"
-      >
-        {{ labels.minMissing }}
-      </p>
     </div>
+
+    <p
+      v-if="props.min > 0 && picked.length > 0 && picked.length < props.min && labels.minMissing"
+      class="mt-xs border-t border-hairline pt-xs text-footnote text-error"
+      role="status"
+      :data-testid="`${props.testid}.validation`"
+    >
+      {{ labels.minMissing }}
+    </p>
   </section>
 </template>
+
+<style scoped>
+/* Hairline between two suggestion/result rows, starting at the name as the mock draws it. */
+.member-row + .member-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 42px;
+  border-top: 0.5px solid var(--color-hairline);
+}
+</style>

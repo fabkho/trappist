@@ -6,12 +6,13 @@ import { COMMUNITY_DESCRIPTION_MAX, COMMUNITY_TITLE_MAX, descriptionValid } from
 import { titleValid } from '~/data/groupManage'
 import { useCommunityNewStore } from '~/stores/communityNew'
 
-// „Neue Community“ (docs/plans/chat-list-and-communities.md, C2; mock idea B · Aufklappbare Personensuche):
-// one sheet, one scroll: the picture and the serif title on a writing line, the collapsible member search
-// (the Friends search pill, direct-add suggestions; the selected tray stays visible while it folds) and the
-// required description below the selection. „Leer starten“ creates with her alone; both footer actions validate
-// first and keep the picked members when the form is incomplete, surfacing and focusing the missing fields.
-// State and the call are `stores/communityNew.ts`; this renders them and opens the new chat on success.
+// „Neue Community“ (docs/plans/chat-list-and-communities.md, C2; mock idea B · Suche zuerst): one sheet, one scroll:
+// the picture and the serif title on a writing line, the flat collapsible member search (collapsed by default; Friends
+// search pill, three recent-first suggestions direct-add; the AUSGEWÄHLT label and selected chips stay visible while it
+// folds, absent when nobody is picked) and the required description below the selection. One primary footer action
+// „Community erstellen“ validates first and keeps the picked members when the form is incomplete, surfacing and
+// focusing the missing fields; with nobody picked it creates the community with her alone. State and the call are
+// `stores/communityNew.ts`; this renders them and opens the new chat on success.
 const store = useCommunityNewStore()
 const choose = useTemplateRef<{ choose: () => void }>('choose')
 const heading = useTemplateRef<{ focusHeading: () => void }>('heading')
@@ -41,15 +42,11 @@ const pickerLabels = {
   expand: copy.new.members.expand,
   search: copy.new.members.search,
   searchClear: copy.new.members.searchClear,
-  suggestions: copy.new.members.suggestions,
   searchResults: copy.new.members.searchResults,
   noneFound: copy.new.members.noneFound,
   add: copy.new.members.add,
   remove: copy.new.members.remove,
   chosen: copy.new.members.chosen,
-  empty: copy.new.members.empty,
-  count: copy.new.members.count,
-  directNote: copy.new.members.directNote,
   loading: copy.new.members.loading,
   retry: copy.new.members.retry,
   none: copy.new.members.none,
@@ -84,11 +81,6 @@ async function submit() {
   if (id) await navigateTo(`/friends/${id}`)
 }
 
-async function startEmpty() {
-  if (!validate()) return
-  store.picked = []
-  await submit()
-}
 </script>
 
 <template>
@@ -102,28 +94,19 @@ async function startEmpty() {
         <div class="grid grid-cols-[80px_minmax(0,1fr)] items-center gap-md">
           <button
             type="button"
-            class="flex min-h-(--size-touch) flex-col items-center gap-xs text-center"
+            class="inline-flex min-h-(--size-touch) min-w-(--size-touch) items-center justify-center self-start"
             :aria-label="store.photo ? copy.new.photo.change : copy.new.photo.choose"
             data-testid="communityNew.photo"
             @click="choose?.choose()"
           >
-            <span class="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-pill border border-dashed border-hairline-strong bg-fill text-ink-muted">
+            <span class="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-pill border border-dashed border-hairline-strong bg-fill text-ink-muted">
               <img v-if="store.photoUrl" :src="store.photoUrl" alt="" class="size-full object-cover" data-testid="communityNew.photoPreview" />
-              <UiIcon v-else name="camera" :size="20" aria-hidden="true" />
-            </span>
-            <span class="flex min-w-0 flex-col">
-              <span class="text-caption font-medium text-ink">{{ store.photo ? copy.new.photo.change : copy.new.photo.choose }}</span>
-              <span class="text-meta text-ink-faint">{{ copy.new.photo.optional }}</span>
+              <UiIcon v-else name="camera" :size="28" aria-hidden="true" />
             </span>
           </button>
 
           <div class="flex min-w-0 flex-col">
-            <div class="flex items-center justify-between gap-sm">
-              <label for="community-new-title" class="eyebrow">{{ copy.new.titleLabel }}</label>
-              <span class="figures shrink-0 text-meta text-ink-faint" aria-hidden="true" data-testid="communityNew.titleCounter">
-                {{ copy.new.titleCounter([...store.title].length) }}
-              </span>
-            </div>
+            <label for="community-new-title" class="eyebrow">{{ copy.new.titleLabel }}</label>
             <input
               id="community-new-title"
               v-model="store.title"
@@ -153,6 +136,8 @@ async function startEmpty() {
           ref="heading"
           v-model="store.picked"
           :options="store.options"
+          :suggestion-ids="store.suggestions"
+          :default-expanded="false"
           :loading="store.optionsLoading"
           :error="store.optionsError"
           :min="0"
@@ -198,22 +183,10 @@ async function startEmpty() {
         <ErrorBanner v-if="store.error" data-testid="communityNew.error">{{ store.error }}</ErrorBanner>
       </div>
 
-      <div class="sticky bottom-0 z-10 -mx-ml -mb-md mt-auto border-t border-hairline bg-surface-sheet px-ml pt-sm pb-md">
-        <div class="flex items-center gap-sm">
-          <UiButton
-            tone="secondary"
-            size="lg"
-            class="flex-1"
-            :disabled="store.busy"
-            data-testid="communityNew.emptyStart"
-            @click="startEmpty"
-          >
-            {{ copy.new.emptyStart }}
-          </UiButton>
-          <UiButton size="lg" class="flex-2" :disabled="!store.canCreate" data-testid="communityNew.submit" @click="submit">
-            {{ copy.new.submit }}
-          </UiButton>
-        </div>
+      <div class="sticky bottom-0 z-10 -mx-ml -mb-md mt-auto bg-surface-sheet px-ml pt-sm pb-md">
+        <UiButton size="lg" block :disabled="!store.canCreate" data-testid="communityNew.submit" @click="submit">
+          {{ copy.new.submit }}
+        </UiButton>
       </div>
     </div>
   </UiSheet>

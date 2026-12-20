@@ -155,6 +155,31 @@ describe('the create flow', () => {
     const again = await flow.create()
     expect(again).toBe(first)
   })
+
+  it('lets an Orga admin whose profile is hidden list, create with and add a visible member', async () => {
+    const [owner, berit, clara, dora] = [
+      await member('Orga Sicht'),
+      await member('Berit Sicht'),
+      await member('Clara Sicht'),
+      await member('Dora Sicht'),
+    ]
+    await sql("update public.accounts set role = 'admin', hidden = true where id = $1", [owner.id])
+    const { flow, chat } = launchAs(owner)
+    flow.show()
+    await settled(flow)
+    expect(flow.optionsError).toBeNull()
+    expect(flow.options.map((o) => o.id)).toEqual(expect.arrayContaining([berit.id, clara.id]))
+
+    flow.picked = [berit.id, clara.id]
+    flow.title = 'Orga-Runde'
+    const group = await flow.create()
+    expect(group).toMatch(/^[0-9a-f-]{36}$/)
+    expect(flow.error).toBeNull()
+
+    await chat.open(group!)
+    expect(await chat.addGroupMembers(group!, [dora.id])).toBeNull()
+    expect(chat.groupOf(group!)?.members.map((m) => m.id)).toContain(dora.id)
+  })
 })
 
 describe('managing a group through the chat store', () => {

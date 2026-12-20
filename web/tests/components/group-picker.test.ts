@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import * as vue from 'vue'
 import UiCheckList from '../../node_modules/@fabkho/ui/app/components/ui/CheckList.vue'
 import GroupMemberPicker from '~/components/group/GroupMemberPicker.vue'
+import MemberSearchPicker from '~/components/group/MemberSearchPicker.vue'
 import { stubs } from './stubs'
 
 /**
@@ -77,5 +78,80 @@ describe('the member picker', () => {
     w = render(['b', 'c'], { max: 2 })
     expect(w.get('[data-testid="p.option.j"]').attributes('disabled')).toBeDefined()
     expect(w.get('[data-testid="p.option.b"]').attributes('disabled')).toBeUndefined()
+  })
+})
+
+const labels = {
+  collapse: 'Einklappen',
+  expand: 'Ausklappen',
+  search: 'Namen suchen',
+  searchClear: 'Suche löschen',
+  searchResults: 'Suchergebnisse',
+  noneFound: 'Keine weiteren Mitglieder gefunden.',
+  add: (name: string) => `${name} hinzufügen`,
+  remove: (name: string) => `${name} entfernen`,
+  chosen: 'Ausgewählt',
+  loading: 'Mitglieder werden geladen …',
+  retry: 'Erneut laden',
+  none: 'Es gibt gerade niemanden, den du hinzufügen kannst.',
+}
+
+const mountPicker = (props: Record<string, unknown> = {}) =>
+  mount(MemberSearchPicker, {
+    props: {
+      options,
+      suggestionIds: ['j', 'b'],
+      heading: 'Mitglieder hinzufügen',
+      tag: 'Optional',
+      testid: 'm',
+      labels,
+      modelValue: [] as string[],
+      'onUpdate:modelValue': (value: string[]) => picker.setProps({ modelValue: value }),
+      ...props,
+    },
+    global: { components: { ...stubs } },
+  })
+let picker: ReturnType<typeof mountPicker>
+
+describe('the search-first member picker (idea B)', () => {
+  it('is flat, starts collapsed unless asked, and expands to the pill with three recent-first suggestions', async () => {
+    picker = mountPicker()
+    expect(picker.get('[data-testid="m.picker"]').classes()).toEqual(['min-w-0'])
+    expect(picker.get('[data-testid="m.heading"]').attributes('aria-expanded')).toBe('false')
+    expect(picker.find('[data-testid="m.search"]').exists()).toBe(false)
+    expect(picker.find('[data-testid="m.results"]').exists()).toBe(false)
+    expect(picker.find('[data-testid="m.chosenLabel"]').exists()).toBe(false)
+
+    await picker.get('[data-testid="m.heading"]').trigger('click')
+    expect(picker.get('[data-testid="m.heading"]').attributes('aria-expanded')).toBe('true')
+    expect(picker.get('[data-testid="m.search"]').isVisible()).toBe(true)
+    expect(picker.find('[data-testid="m.resultsLabel"]').exists()).toBe(false)
+    const rows = picker.get('[data-testid="m.results"]').findAll('button')
+    expect(rows.map((row) => row.text())).toEqual(['José Álvarez', 'Berit Brandt', 'Clara Keller'])
+
+    await picker.get('[data-testid="m.search"]').setValue('jose')
+    expect(picker.get('[data-testid="m.resultsLabel"]').text()).toBe('Suchergebnisse')
+    expect(picker.findAll('[data-testid^="m.picker.option."]')).toHaveLength(1)
+    await picker.get('[data-testid="m.search"]').setValue('zzz')
+    expect(picker.get('[data-testid="m.noneFound"]').text()).toBe('Keine weiteren Mitglieder gefunden.')
+  })
+
+  it('direct-adds a suggestion, shows the selected label and chips, and keeps them when collapsed', async () => {
+    picker = mountPicker({ defaultExpanded: true })
+    await picker.get('[data-testid="m.picker.option.j"]').trigger('click')
+    expect(picker.props('modelValue')).toEqual(['j'])
+    expect(picker.get('[data-testid="m.chosenLabel"]').text()).toBe('Ausgewählt')
+    expect(picker.get('[data-testid="m.chips"]').text()).toContain('José')
+    expect(picker.find('[data-testid="m.picker.option.j"]').exists()).toBe(false)
+
+    await picker.get('[data-testid="m.heading"]').trigger('click')
+    expect(picker.find('[data-testid="m.search"]').exists()).toBe(false)
+    expect(picker.get('[data-testid="m.chosenLabel"]').isVisible()).toBe(true)
+    expect(picker.get('[data-testid="m.remove.j"]').isVisible()).toBe(true)
+
+    await picker.get('[data-testid="m.remove.j"]').trigger('click')
+    expect(picker.props('modelValue')).toEqual([])
+    expect(picker.find('[data-testid="m.chosenLabel"]').exists()).toBe(false)
+    expect(picker.find('[data-testid="m.tray"]').exists()).toBe(false)
   })
 })

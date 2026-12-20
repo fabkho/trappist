@@ -13,7 +13,7 @@ begin
   if not public.profile_is_complete(v_uid) or public.is_banned(v_uid) then
     raise exception 'group_not_allowed' using errcode = 'check_violation';
   end if;
-  if public.profile_hidden(v_uid) then
+  if public.profile_hidden(v_uid) and not public.is_admin() then
     raise exception 'group_member_hidden' using errcode = 'check_violation';
   end if;
 

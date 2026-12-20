@@ -28,3 +28,6 @@ web/playwright-report/
 
 # Screenshots of the group chats (web/scripts/groups-*-shots.spec.ts): kept local, never committed.
 docs/screenshots/groups-*/
+
+# Review screenshots: kept local, never committed.
+.review/
