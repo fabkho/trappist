@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.34.1](https://github.com/fabkho/trappist/compare/v1.34.0...v1.34.1) (2026-12-20)
+
+
+### Fixes
+
+* **create-sheets:** polish photo circle, picker tray/default and admin add ([#411](https://github.com/fabkho/trappist/issues/411)) ([eb9ac5d](https://github.com/fabkho/trappist/commit/eb9ac5d9da6bca81a2811d7075e4130b3e8edc05))
+
 ## [1.34.0](https://github.com/fabkho/trappist/compare/v1.33.3...v1.34.0) (2026-12-20)
 
 
