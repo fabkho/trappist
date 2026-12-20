@@ -129,7 +129,7 @@ function onToggleKey() {
     <button
       v-if="!selecting && selectable"
       type="button"
-      class="row-menu relative z-10 flex size-(--size-touch) shrink-0 items-center justify-center rounded-pill text-ink-faint sr-only focus-visible:not-sr-only"
+      class="row-menu rounded-pill text-ink-faint sr-only"
       :aria-label="inboxCopy.selection.selectRow"
       data-testid="inbox.rowMenu"
       @click.stop="emit('selectFromMenu')"
@@ -197,5 +197,25 @@ function onToggleKey() {
   flex-shrink: 0;
   border-radius: var(--radius-pill);
   background: var(--color-accent);
+}
+/* The row menu is sr-only until keyboard focus. It must take no flex slot then (the time sits at the row's right
+   edge); layout utilities on the button would outrank sr-only, so the reveal lives in scoped CSS and the button keeps
+   only sr-only and paint classes. */
+.row-menu:focus-visible {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-touch);
+  height: var(--size-touch);
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+  white-space: normal;
+  border-width: 0;
 }
 </style>
