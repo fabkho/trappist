@@ -7,6 +7,7 @@ AS $function$
 declare
   v_uid uuid := auth.uid();
   v_role text;
+  v_visibility text;
   v_members uuid[];
   v_member uuid;
   v_new uuid[] := '{}';
@@ -27,6 +28,8 @@ begin
   if public.profile_hidden(v_uid) then
     raise exception 'group_member_hidden' using errcode = 'check_violation';
   end if;
+
+  select g.visibility into v_visibility from public.chat_groups g where g.conversation_id = p_conversation;
 
   select coalesce(array_agg(distinct m), '{}') into v_members
     from unnest(p_members) m
@@ -50,7 +53,8 @@ begin
   end if;
 
   if (select count(*) from public.chat_group_members m
-       where m.conversation_id = p_conversation and m.left_at is null) + cardinality(v_new) > 30 then
+       where m.conversation_id = p_conversation and m.left_at is null) + cardinality(v_new)
+       > public.group_cap(v_visibility) then
     raise exception 'group_full' using errcode = 'check_violation';
   end if;
   -- Under her own lock after the group's (always in that order), from the log: two groups at once cannot both pass.
@@ -59,13 +63,15 @@ begin
   end if;
 
   -- A member who left or was removed comes back as an update, with a new joined_at (so a since_join group does not
-  -- show her what was said while she was away) and as a plain member.
+  -- show her what was said while she was away) and as a plain member. In a public group (a community) she starts
+  -- with notifications off, as every entry path into a community does.
   v_now := clock_timestamp();
-  insert into public.chat_group_members (conversation_id, member_id, role, added_by, joined_at, last_read_at)
-  select p_conversation, m, 'member', v_uid, v_now, v_now from unnest(v_new) m
+  insert into public.chat_group_members as t (conversation_id, member_id, role, added_by, joined_at, last_read_at, notify)
+  select p_conversation, m, 'member', v_uid, v_now, v_now, (v_visibility is distinct from 'public') from unnest(v_new) m
   on conflict (conversation_id, member_id) do update
      set role = 'member', added_by = excluded.added_by, joined_at = excluded.joined_at,
-         left_at = null, left_reason = null, last_read_at = excluded.last_read_at;
+         left_at = null, left_reason = null, last_read_at = excluded.last_read_at,
+         notify = case when v_visibility = 'public' then false else t.notify end;
 
   foreach v_member in array v_new loop
     perform public.group_system_line(p_conversation, 'group_added', v_uid, v_member);

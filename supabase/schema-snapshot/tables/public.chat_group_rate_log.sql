@@ -8,7 +8,7 @@ create table public.chat_group_rate_log (
 
 -- constraints
 alter table public.chat_group_rate_log add constraint chat_group_rate_log_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES profiles(id) ON DELETE CASCADE;
-alter table public.chat_group_rate_log add constraint chat_group_rate_log_kind CHECK ((kind = ANY (ARRAY['group'::text, 'add'::text])));
+alter table public.chat_group_rate_log add constraint chat_group_rate_log_kind CHECK ((kind = ANY (ARRAY['group'::text, 'add'::text, 'community'::text, 'join'::text])));
 alter table public.chat_group_rate_log add constraint chat_group_rate_log_n CHECK ((n >= 1));
 alter table public.chat_group_rate_log add constraint chat_group_rate_log_pkey PRIMARY KEY (id);
 
