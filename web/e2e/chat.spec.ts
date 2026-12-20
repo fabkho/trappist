@@ -414,6 +414,7 @@ test.describe('a group made by hand', () => {
       const picker = page.getByTestId('groupNew.picker')
       await expect(picker).toBeVisible()
       await expect(page.getByTestId('groupNew.heading')).toHaveAttribute('aria-expanded', 'true')
+      await expect(picker.getByTestId(`groupNew.picker.option.${berit.id}`)).toBeVisible()
       await expect(page.getByTestId('groupNew.action')).toBeDisabled()
       await page.getByTestId('groupNew.title').fill('Krimi-Runde')
       await picker.getByTestId(`groupNew.picker.option.${berit.id}`).click()
